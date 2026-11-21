@@ -31,7 +31,7 @@ const CUSTOMERS_DEF: BaseGridDef = {
     },
     { key: "rank", label: "Rank", type: "integer" },
   ],
-  defaultSort: { field: "rank", direction: "asc" },
+  defaultSort: [{ field: "rank", direction: "asc" }],
   facet: { field: "status" },
   orderField: "rank",
 };
@@ -57,10 +57,9 @@ describe("the key field", () => {
 
   test("rows that tie on every sort column fall back to the key", () => {
     const tied = listRows().map((row) => ({ ...row, rank: 1 }));
-    const sorted = sortRows(CUSTOMERS_DEF, tied, {
-      field: "rank",
-      direction: "asc",
-    });
+    const sorted = sortRows(CUSTOMERS_DEF, tied, [
+      { field: "rank", direction: "asc" },
+    ]);
     expect(sorted.map((row) => row.customer_no)).toEqual(["c-1", "c-2", "c-3"]);
   });
 
@@ -72,7 +71,7 @@ describe("the key field", () => {
       ),
     };
     const rows = [10, 9, 100].map((no) => ({ customer_no: no, rank: 1 }));
-    const sorted = sortRows(def, rows, { field: "rank", direction: "asc" });
+    const sorted = sortRows(def, rows, [{ field: "rank", direction: "asc" }]);
     expect(sorted.map((row) => row.customer_no)).toEqual([9, 10, 100]);
     const changed = reorderRows("rank", "customer_no", rows, {
       id: "100",
@@ -147,7 +146,7 @@ describe("a stored def's key", () => {
       { key: "customer_no", label: "Customer", type: "text" },
       { key: "rank", label: "Rank", type: "integer" },
     ],
-    defaultSort: { field: "rank", direction: "asc" },
+    defaultSort: [{ field: "rank", direction: "asc" }],
     indexes: [{ filter: [], sort: ["rank"] }],
     ...extra,
   });

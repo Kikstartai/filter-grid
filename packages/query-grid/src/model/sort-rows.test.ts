@@ -53,11 +53,13 @@ describe("sort rows properties", () => {
           arbitrarySort,
           arbitraryThenBy,
           (rows, sort, thenBy) => {
-            const sorted = sortRows(WIDE_DEF, rows, sort, thenBy);
+            const sorted = sortRows(WIDE_DEF, rows, [sort, ...thenBy]);
             expect([...listIds(sorted)].sort()).toEqual(
               [...listIds(rows)].sort(),
             );
-            expect(sortRows(WIDE_DEF, sorted, sort, thenBy)).toEqual(sorted);
+            expect(sortRows(WIDE_DEF, sorted, [sort, ...thenBy])).toEqual(
+              sorted,
+            );
           },
         ),
         FC_PARAMS,
@@ -81,9 +83,9 @@ describe("sort rows properties", () => {
           arbitrarySort,
           arbitraryThenBy,
           ([rows, shuffled], sort, thenBy) => {
-            expect(listIds(sortRows(WIDE_DEF, shuffled, sort, thenBy))).toEqual(
-              listIds(sortRows(WIDE_DEF, rows, sort, thenBy)),
-            );
+            expect(
+              listIds(sortRows(WIDE_DEF, shuffled, [sort, ...thenBy])),
+            ).toEqual(listIds(sortRows(WIDE_DEF, rows, [sort, ...thenBy])));
           },
         ),
         FC_PARAMS,
@@ -100,8 +102,10 @@ describe("sort rows properties", () => {
           arbitraryRows,
           fc.constantFrom(...SORT_KEYS),
           (rows, field) => {
-            const asc = sortRows(WIDE_DEF, rows, { field, direction: "asc" });
-            const desc = sortRows(WIDE_DEF, rows, { field, direction: "desc" });
+            const asc = sortRows(WIDE_DEF, rows, [{ field, direction: "asc" }]);
+            const desc = sortRows(WIDE_DEF, rows, [
+              { field, direction: "desc" },
+            ]);
             expect(listIds(desc)).toEqual(listIds(asc).reverse());
           },
         ),
@@ -120,10 +124,9 @@ describe("sort rows properties", () => {
           fc.constantFrom(...SORT_KEYS),
           (rows, key) => {
             const field = getWideField(key);
-            const values = sortRows(WIDE_DEF, rows, {
-              field: key,
-              direction: "asc",
-            }).map((row) => toComparable(field, row[key] ?? null));
+            const values = sortRows(WIDE_DEF, rows, [
+              { field: key, direction: "asc" },
+            ]).map((row) => toComparable(field, row[key] ?? null));
             for (let at = 1; at < values.length; at++) {
               expect(
                 compareNullsLast(values[at - 1], values[at]),
@@ -163,7 +166,7 @@ describe("the value a row sorts by", () => {
   test("a sort by an unknown field leaves the rows as they came", () => {
     const rows: GridRow[] = [{ id: "b" }, { id: "a" }];
     expect(
-      sortRows(WIDE_DEF, rows, { field: "missing", direction: "asc" }),
+      sortRows(WIDE_DEF, rows, [{ field: "missing", direction: "asc" }]),
     ).toBe(rows);
   });
 
@@ -173,7 +176,7 @@ describe("the value a row sorts by", () => {
       { id: "b", created_at: "junk" },
       { id: "c", created_at: "2026-01-01" },
     ];
-    const sort: SortState = { field: "created_at", direction: "asc" };
+    const sort: SortState[] = [{ field: "created_at", direction: "asc" }];
     expect(listIds(sortRows(WIDE_DEF, rows, sort))).toEqual(["c", "a", "b"]);
     expect(listIds(sortRows(WIDE_DEF, [...rows].reverse(), sort))).toEqual([
       "c",
@@ -214,7 +217,7 @@ describe("sort rows over unreadable values", () => {
           fc.constantFrom("number", "created_at"),
           fc.constantFrom("asc" as const, "desc" as const),
           ([rows, shuffled], field, direction) => {
-            const sort = { field, direction };
+            const sort = [{ field, direction }];
             expect(listIds(sortRows(WIDE_DEF, shuffled, sort))).toEqual(
               listIds(sortRows(WIDE_DEF, rows, sort)),
             );

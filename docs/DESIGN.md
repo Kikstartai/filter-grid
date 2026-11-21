@@ -180,8 +180,7 @@ interface QueryState {
   filters: Filter[];
   combine: "and" | "or";
   search: string | null;
-  sort: { field: string; direction: "asc" | "desc" };
-  thenBy?: { field: string; direction: "asc" | "desc" }[];
+  sort: { field: string; direction: "asc" | "desc" }[];
   group: string | null;
   cursor: string | null;
 }
@@ -219,7 +218,8 @@ interface QueryState {
 - **Intent becomes literal filters at the source.** `withLiteralFilters` wraps a data source: every fetch sees literal values and bounds, the capability checks (`canRun`, `isNarrowed`, `isFacetCountExact`) see the same rewrite against a fixed day, and `narrowBasis` sees a period by its name. It adds `in_period` and `none_of` to `filterOps` wherever `between` or `any_of` is listed. Both built-in sources are wrapped. The server never sees either and refuses both as `literal_required`.
 - **Text** operators ignore case, except `equals` and `not_equals`, which compare the exact text. **Array** `any_of` holds any of the values, `all_of` every one, `none_of` none. **Match any** ORs every filter. **Group** names one field to group the grid by; on a server grid it runs over the narrowed set unless it is the counted field.
 - **A negation keeps a blank cell.** `not_equals`, `not_between`, `not_contains` and `none_of` match a row whose field is blank, unless `none_of` lists blank itself.
-- **Sort.** `sort` is the first column and `thenBy` up to two more, each with its own direction; the key breaks ties the first column's way. `setSort` replaces the sort, and reaches a declared composite order when its first column has no index of its own; `addSort` adds or turns a column; `removeSort` drops one and falls back to the default sort when what is left does not run.
+- **Sort.** A sort is one list of one to `SORT_MAX` (3) columns, each with its own direction; the key breaks ties the first column's way. The def's `defaultSort` is the same list, and the query starts in it. `setSort` replaces the sort, and reaches a declared composite order when its first column has no index of its own; `addSort` adds or turns a column; `removeSort` drops one and falls back to the default order when what is left does not run; `resetSort` returns to the default order, and is what the sort chip's clear sends. Every fallback (a search that cannot keep an order, a cleared filter, a board lane) restores the whole default list. `isDefaultSort` compares whole lists, and the URL leaves the sort out exactly when it is the default.
+- **The default order on a server grid** must run one way and be answered by an index with no filter whose `sort` is exactly its columns: `listDefaultSortProblems` reports `default_sort_empty`, `default_sort_mixed_direction`, `default_sort_no_index` and the index rules' unknown, repeated and too-long codes, and `validateGridDef` refuses the def with them. A client grid takes any default order.
 - The actions on filters are `setFilter` (the at-th filter on its field, or a new one), `removeFilter` (one, or every filter on a field) and `removeFilterValue`.
 - The search takes 3 to 80 characters. On a server grid it combines with filters an index answers as equalities, and with nothing else.
 - The search is an unranked, case-insensitive substring match (`ILIKE '%term%'`) over the def's `search` columns joined with spaces, backed by a `pg_trgm` GIN index. It is not full-text search: no stemming, no ranking, no order.
@@ -326,7 +326,7 @@ interface QueryState {
 
 - **Out of the grid features, deliberately:** page-number pagination (keyset scrolling stays: an offset is a cost that grows with the page); Excel and PDF export (core has no dependencies; `walkExportPages` and the CSV pieces are what a host's own encoder plugs into); an export shaped for re-import; edit and delete dialogs and form modals (`onRowOpen`, `rowActions` and `onRowAction` are the seam); permissions (a host shows and wires only the actions a user may take, and the handler's hooks are where it enforces them); translations beyond the one English messages object; and settings toggles, which stay layout props on the parts.
 - A composite order with mixed directions at any size: it needs a `DESC` column in the index and a keyset written as a union of ranges. It runs over the narrowed set today.
-- A first sort column with no index, a nullable sort column on a server grid, a default sort of several columns, and a text sort value longer than 2,000 characters, which a cursor refuses.
+- A first sort column with no index, a nullable sort column on a server grid, and a text sort value longer than 2,000 characters, which a cursor refuses.
 - Reorder on a server result larger than one loaded page, and reorder inside a group.
 - An export of the selected ids alone, an export of a grouped view as groups, and an export above `exportLimit` as a background job.
 - A row actions menu on right click, and select-everything-matching in a grouped grid.

@@ -13,7 +13,6 @@ import {
 } from "./operators.ts";
 import {
   FILTER_MAX,
-  listSorts,
   SORT_MAX,
   TEXT_MAX_LENGTH,
   type Filter,
@@ -219,22 +218,21 @@ function checkFilters(def: BaseGridDef, query: QueryState): Problem | null {
 }
 
 function checkSorts(def: BaseGridDef, query: QueryState): Problem | null {
-  const sorts = listSorts(query);
-  if (sorts.length > SORT_MAX) {
+  if (query.sort.length > SORT_MAX) {
     return { code: "too_many_sorts", params: { max: SORT_MAX } };
   }
-  for (const sort of sorts) {
+  for (const sort of query.sort) {
     if (sort.direction !== "asc" && sort.direction !== "desc") {
       return { code: "invalid_sort_direction", params: {} };
     }
   }
-  const [, ...thenBy] = sorts.map((sort) => sort.field);
+  const [lead, ...thenBy] = query.sort.map((sort) => sort.field);
   const stray = thenBy.find((key) => !getField(def, key));
   if (stray !== undefined) {
     return unknown(stray);
   }
   const repeated = thenBy.find(
-    (key, at) => key === query.sort.field || thenBy.indexOf(key) !== at,
+    (key, at) => key === lead || thenBy.indexOf(key) !== at,
   );
   return repeated === undefined ? null : invalid(repeated);
 }

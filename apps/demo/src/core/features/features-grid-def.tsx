@@ -16,7 +16,7 @@ const assigneeLink = createLinkCell((value) =>
 export const FEATURES_GRID_DEF: GridDef = {
   ...TASKS_GRID_DEF,
   id: "features",
-  defaultSort: { field: FEATURES_ORDER_FIELD, direction: "asc" },
+  defaultSort: [{ field: FEATURES_ORDER_FIELD, direction: "asc" }],
   fields: TASKS_GRID_DEF.fields.map((field) =>
     field.key === "assignee" ? { ...field, cell: assigneeLink } : field,
   ),

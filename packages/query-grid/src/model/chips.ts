@@ -5,7 +5,6 @@ import {
   isDateType,
   isDefaultSort,
   type BaseGridDef,
-  type SortDirection,
   type SortState,
 } from "./grid-def.ts";
 import { formatValue, labelKey } from "./format.ts";
@@ -14,7 +13,6 @@ import type { FilterOp } from "./operators.ts";
 import type { QueryAction } from "./query-actions.ts";
 import {
   listFieldFilters,
-  listThenBy,
   type Filter,
   type QueryState,
 } from "./query-state.ts";
@@ -46,9 +44,7 @@ export interface SearchChip {
 export interface SortChip {
   id: string;
   kind: "sort";
-  field: string;
-  direction: SortDirection;
-  then: SortState[];
+  sort: SortState[];
   clear: QueryAction | null;
 }
 
@@ -181,13 +177,8 @@ export function listFilterChips(
   chips.push({
     id: "sort",
     kind: "sort",
-    field: query.sort.field,
-    direction: query.sort.direction,
-    then: listThenBy(query),
-    clear:
-      isDefaultSort(def, query.sort) && listThenBy(query).length === 0
-        ? null
-        : { type: "setSort", ...def.defaultSort },
+    sort: query.sort,
+    clear: isDefaultSort(def, query.sort) ? null : { type: "resetSort" },
   });
   return chips;
 }

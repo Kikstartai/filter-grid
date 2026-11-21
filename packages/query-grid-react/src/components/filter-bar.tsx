@@ -21,11 +21,9 @@ import { SelectOption } from "./select-option.tsx";
 
 export interface SortControlProps extends ControlState {
   options: ControlOption[];
-  value: string;
-  direction: SortDirection;
+  sort: SortState[];
   onSortChange: (field: string, direction: SortDirection) => void;
   thenOptions?: ControlOption[];
-  thenBy?: SortState[];
   onSortAdd?: (field: string, direction: SortDirection) => void;
   onSortRemove?: (field: string) => void;
 }
@@ -41,18 +39,12 @@ function DirectionIcon({ direction }: { direction: SortDirection }) {
 
 type ThenByProps = Pick<
   SortControlProps,
-  | "thenOptions"
-  | "thenBy"
-  | "direction"
-  | "onSortAdd"
-  | "onSortRemove"
-  | "disabled"
+  "thenOptions" | "sort" | "onSortAdd" | "onSortRemove" | "disabled"
 >;
 
 function ThenBy({
   thenOptions = [],
-  thenBy = [],
-  direction,
+  sort: [lead, ...thenBy],
   onSortAdd,
   onSortRemove,
   disabled,
@@ -61,6 +53,7 @@ function ThenBy({
   if (!onSortAdd || !onSortRemove || thenOptions.length === 0) {
     return null;
   }
+  const { direction } = lead;
   const chosen = thenBy.map((sort) => sort.field);
   const labelOf = (field: string) =>
     thenOptions.find((option) => option.value === field)?.label ?? field;
@@ -122,7 +115,8 @@ function ThenBy({
 }
 
 export function SortControl(props: SortControlProps) {
-  const { options, value, direction, onSortChange, disabled, reason } = props;
+  const { options, sort, onSortChange, disabled, reason } = props;
+  const [{ field: value, direction }] = sort;
   const messages = useMessages();
   const descending = direction === "desc";
   return (

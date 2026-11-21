@@ -144,7 +144,7 @@ describe("the in-memory source exports what the query matches", () => {
   const signal = new AbortController().signal;
   const sorted = {
     ...defaultQuery(TEST_DEF),
-    sort: { field: "number", direction: "asc" as const },
+    sort: [{ field: "number", direction: "asc" as const }],
   };
 
   test("every matching row, sorted as the grid is, in the columns asked for", async () => {

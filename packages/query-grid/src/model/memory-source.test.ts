@@ -41,7 +41,7 @@ describe("the in-memory source", () => {
         { field: "region", op: "any_of", values: ["south"] },
         { field: "total", op: "between", min: "500", max: "2000" },
       ],
-      sort: { field: "total", direction: "desc" },
+      sort: [{ field: "total", direction: "desc" }],
     };
     const first = await source.fetchPage(query, 3, signal);
     expect(first.rows.map((row) => row.total)).toEqual([2000, 1800, 1600]);
@@ -56,7 +56,7 @@ describe("the in-memory source", () => {
 
   test("nulls sort last and ties break on the key", async () => {
     const page = await source.fetchPage(
-      { ...BASE, sort: { field: "note", direction: "asc" } },
+      { ...BASE, sort: [{ field: "note", direction: "asc" }] },
       5,
       signal,
     );

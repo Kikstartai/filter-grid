@@ -6,12 +6,13 @@ import { isDefaultSort } from "./grid-def.ts";
 import { toLiteralQuery } from "./literal-filters.ts";
 import { FILTER_OPS } from "./operators.ts";
 import { defaultQuery } from "./query-actions.ts";
-import { listThenBy, type QueryState } from "./query-state.ts";
+import type { QueryState } from "./query-state.ts";
 import { normalizeQuery } from "./query-store.ts";
 import { decodeQuery, encodeQuery, listQueryKeys } from "./query-url.ts";
 import { validateQueryValues } from "./query-validate.ts";
 import {
   arbitraryQuery,
+  arbitrarySorts,
   arbitraryText,
   FC_PARAMS,
   FC_TIMEOUT,
@@ -289,13 +290,30 @@ describe("query url properties", () => {
   );
 
   test(
-    "the url names a sort exactly when the query's sort is not the default or it sorts by more",
+    "the url names a sort exactly when the query's sort is not the default order",
     () => {
       fc.assert(
         fc.property(arbitraryQuery, (query) => {
           expect(encodeQuery(DEF, query).has("sort")).toBe(
-            !isDefaultSort(DEF, query.sort) || listThenBy(query).length > 0,
+            !isDefaultSort(DEF, query.sort),
           );
+        }),
+        PARAMS,
+      );
+    },
+    TIMEOUT,
+  );
+
+  test(
+    "whatever the default order, the url omits exactly it and reads every order back whole",
+    () => {
+      fc.assert(
+        fc.property(arbitrarySorts, arbitraryQuery, (defaultSort, query) => {
+          const def = { ...DEF, defaultSort };
+          const params = encodeQuery(def, query);
+          expect(params.has("sort")).toBe(!isDefaultSort(def, query.sort));
+          expect(decodeQuery(def, params).sort).toEqual(query.sort);
+          expect(defaultQuery(def).sort).toEqual(defaultSort);
         }),
         PARAMS,
       );

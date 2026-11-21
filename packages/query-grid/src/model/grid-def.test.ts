@@ -91,10 +91,16 @@ describe("the parts of a grid def", () => {
     expect(hasFixedValues(field({ type: "enum" }))).toBe(false);
   });
 
-  test("the default sort is its field and direction, and the value cap has a default", () => {
+  test("the default sort is its whole order, and the value cap has a default", () => {
     expect(isDefaultSort(TEST_DEF, TEST_DEF.defaultSort)).toBe(true);
     expect(
-      isDefaultSort(TEST_DEF, { field: "created_at", direction: "asc" }),
+      isDefaultSort(TEST_DEF, [{ field: "created_at", direction: "asc" }]),
+    ).toBe(false);
+    expect(
+      isDefaultSort(TEST_DEF, [
+        ...TEST_DEF.defaultSort,
+        { field: "total", direction: "desc" },
+      ]),
     ).toBe(false);
     expect(resolveMaxValues(field({}))).toBe(DEFAULT_MAX_VALUES);
     expect(resolveMaxValues(field({ maxValues: 3 }))).toBe(3);

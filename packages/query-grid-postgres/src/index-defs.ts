@@ -3,8 +3,8 @@ import {
   indexId,
   isCurrencyCode,
   resolveKeyField,
+  listDefaultSortProblems,
   listIndexProblems,
-  listSortIndexes,
   type BaseFieldDef,
   type IndexDef,
   type IndexProblem,
@@ -92,6 +92,11 @@ const INDEX_MESSAGES: Record<IndexRuleCode, IndexMessage> = {
   index_order_too_long: ({ max }) => `an order has at most ${max} columns`,
   index_not_text: ({ field }) => `${field} is not a text field without options`,
   index_not_array: ({ field }) => `${field} is not an array field`,
+  default_sort_empty: () => "the default order names no field",
+  default_sort_mixed_direction: ({ field }) =>
+    `${field} runs against the first column, and one index read gives every column one direction`,
+  default_sort_no_index: ({ value }) =>
+    `no index with no filter sorts on exactly ${String(value).split(">").join(", ")}`,
 };
 
 function describeIndexProblem(
@@ -122,15 +127,19 @@ function isWellFormed(index: IndexDef): boolean {
 function validateIndexes(def: PostgresGridDef): string[] {
   const indexes = def.indexes.filter(isWellFormed);
   const shapes = def.indexes.length - indexes.length;
+  const checked = { ...def, indexes };
+  const ordered = Array.isArray(def.defaultSort);
   return [
     ...Array.from(
       { length: shapes },
       () =>
         "an index is { filter, sort }, { text } or { array }; the search columns are `search` on the def",
     ),
-    ...listIndexProblems({ ...def, indexes }).map((problem) =>
-      describeIndexProblem(indexes, problem),
-    ),
+    ...(ordered ? [] : ["the default order is a list of { field, direction }"]),
+    ...[
+      ...listIndexProblems(checked),
+      ...(ordered ? listDefaultSortProblems(checked) : []),
+    ].map((problem) => describeIndexProblem(indexes, problem)),
   ];
 }
 
@@ -167,17 +176,6 @@ export function validateGridDef(def: PostgresGridDef): string[] {
     problems.push(...validateSearch(def, def.search));
   }
   problems.push(...validateIndexes(def));
-  const base = listSortIndexes(def.indexes).some(
-    (index) =>
-      Array.isArray(index.filter) &&
-      index.filter.length === 0 &&
-      Array.isArray(index.sort) &&
-      index.sort.length === 1 &&
-      index.sort[0] === def.defaultSort.field,
-  );
-  if (!base) {
-    problems.push("the default sort with no filter is not a declared index");
-  }
   problems.push(...validateTotals(def));
   for (const field of def.fields) {
     if (field.currency !== undefined && !isCurrencyCode(field.currency)) {

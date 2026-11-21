@@ -12,7 +12,7 @@ const TABLE = "query_grid_backfill_probe";
 const PROBE: PostgresGridDef = {
   id: "backfill-probe",
   table: TABLE,
-  defaultSort: { field: "created_at", direction: "desc" },
+  defaultSort: [{ field: "created_at", direction: "desc" }],
   facet: { field: "kind", counterTable: `${TABLE}_counts` },
   totals: ["amount", "units"],
   fields: [

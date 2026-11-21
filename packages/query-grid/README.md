@@ -25,7 +25,7 @@ import { createHttpSource } from "@kikstart/query-grid/http";
 
 const ORDERS: IndexedGridDef = {
   id: "orders",
-  defaultSort: { field: "created_at", direction: "desc" },
+  defaultSort: [{ field: "created_at", direction: "desc" }],
   fields: [
     { key: "id", label: "ID", type: "id" },
     {

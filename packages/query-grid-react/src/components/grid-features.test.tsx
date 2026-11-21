@@ -95,8 +95,10 @@ describe("several sort columns", () => {
     const control = render(
       <SortControl
         options={[{ value: "total", label: "Total" }]}
-        value="total"
-        direction="desc"
+        sort={[
+          { field: "total", direction: "desc" },
+          { field: "number", direction: "asc" },
+        ]}
         onSortChange={noop}
         thenOptions={[
           { value: "number", label: "Number" },
@@ -107,7 +109,6 @@ describe("several sort columns", () => {
             reason: "Narrow first",
           },
         ]}
-        thenBy={[{ field: "number", direction: "asc" }]}
         onSortAdd={noop}
         onSortRemove={noop}
       />,
@@ -119,8 +120,7 @@ describe("several sort columns", () => {
     const plain = render(
       <SortControl
         options={[{ value: "total", label: "Total" }]}
-        value="total"
-        direction="desc"
+        sort={[{ field: "total", direction: "desc" }]}
         onSortChange={noop}
       />,
     );

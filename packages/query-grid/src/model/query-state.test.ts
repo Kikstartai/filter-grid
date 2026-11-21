@@ -8,7 +8,6 @@ import {
   isListFilter,
   listFieldFilters,
   listFilteredFields,
-  listThenBy,
 } from "./query-state.ts";
 import {
   arbitraryFilter,
@@ -78,8 +77,8 @@ describe("query state properties", () => {
   );
 });
 
-describe("the further sorts of a query", () => {
-  test("are none when the query has none", () => {
-    expect(listThenBy(defaultQuery(WIDE_DEF))).toEqual([]);
+describe("the sort of a query", () => {
+  test("starts as the def's default order", () => {
+    expect(defaultQuery(WIDE_DEF).sort).toEqual(WIDE_DEF.defaultSort);
   });
 });

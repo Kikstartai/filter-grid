@@ -86,7 +86,7 @@ export function getLaneQueries(
   const statuses = listKeptValues(field, own, listFixedValues(field) ?? []);
   const base: QueryState = holdsAllRows
     ? { ...query, cursor: null }
-    : { ...query, sort: def.defaultSort, thenBy: undefined, cursor: null };
+    : { ...query, sort: def.defaultSort, cursor: null };
   const queries = new Map<string, QueryState>(
     statuses.map((status) => [
       status,

@@ -50,8 +50,7 @@ export interface QueryState {
   filters: Filter[];
   combine: Combinator;
   search: string | null;
-  sort: SortState;
-  thenBy?: SortState[];
+  sort: SortState[];
   group: string | null;
   cursor: string | null;
 }
@@ -59,18 +58,6 @@ export interface QueryState {
 export const TEXT_MAX_LENGTH = 80;
 export const FILTER_MAX = 20;
 export const SORT_MAX = 3;
-
-export function listThenBy(query: QueryState): SortState[] {
-  return query.thenBy ?? [];
-}
-
-export function listSorts(query: QueryState): SortState[] {
-  return [query.sort, ...listThenBy(query)];
-}
-
-export function withThenBy(query: QueryState, thenBy: SortState[]): QueryState {
-  return { ...query, thenBy: thenBy.length > 0 ? thenBy : undefined };
-}
 
 export function listFieldFilters(query: QueryState, key: string): Filter[] {
   return query.filters.filter((filter) => filter.field === key);

@@ -47,7 +47,7 @@ export const TEST_ROWS: GridRow[] = Array.from({ length: 6 }, (_, index) => ({
 export const TEST_GRID_DEF: BaseGridDef = {
   id: "things",
   fields: TEST_FIELDS,
-  defaultSort: { field: "created_at", direction: "desc" },
+  defaultSort: [{ field: "created_at", direction: "desc" }],
   facet: { field: "status" },
   search: ["name"],
 };

@@ -245,7 +245,7 @@ describe("actions", () => {
   test("setting the search returns to the default sort on a server", () => {
     const byTotal: QueryState = {
       ...BASE,
-      sort: { field: "total", direction: "asc" },
+      sort: [{ field: "total", direction: "asc" }],
     };
     const action = { type: "setSearch", value: "abc" } as const;
     expect(applyAction(TEST_DEF, byTotal, action, CAPPED).sort).toEqual(
@@ -261,7 +261,7 @@ describe("the reason a control is unavailable", () => {
   const byTotal: QueryState = {
     ...BASE,
     filters: [{ field: "status", op: "any_of", values: ["open"] }],
-    sort: { field: "total", direction: "desc" },
+    sort: [{ field: "total", direction: "desc" }],
   };
 
   test("it is a code with the fields that block it, never a sentence", () => {
@@ -342,7 +342,7 @@ describe("the memory source", () => {
         { field: "total", op: "greater_or_equal", value: "1" },
       ],
       search: "abc",
-      sort: { field: "name", direction: "asc" },
+      sort: [{ field: "name", direction: "asc" }],
     };
     expect(MEMORY.capabilities.canRun(busy)).toBe(true);
     const offers = listOffers(TEST_DEF, busy, MEMORY);
@@ -402,7 +402,7 @@ describe("the memory source", () => {
         { field: "region", op: "any_of", values: ["north"] },
         { field: "total", op: "between", min: "5", max: "9" },
       ],
-      sort: { field: "name", direction: "asc" },
+      sort: [{ field: "name", direction: "asc" }],
     });
   });
 });
@@ -462,11 +462,13 @@ describe("the store and browser history", () => {
     store.replace({
       ...before,
       filters: listOpen(),
-      sort: { field: "total", direction: "asc" },
+      sort: [{ field: "total", direction: "asc" }],
     });
     expect(store.getQuery()).not.toBe(before);
     expect(store.getQuery().filters).toBe(before.filters);
-    expect(store.getQuery().sort).toEqual({ field: "total", direction: "asc" });
+    expect(store.getQuery().sort).toEqual([
+      { field: "total", direction: "asc" },
+    ]);
   });
 
   test("a query from outside that nothing answers becomes the default", () => {
@@ -490,7 +492,7 @@ describe("the store and browser history", () => {
     expect(
       createQueryStore(TEST_DEF, SERVER, {
         ...BASE,
-        sort: { field: "missing", direction: "asc" },
+        sort: [{ field: "missing", direction: "asc" }],
         filters: [{ field: "region", op: "any_of", values: ["north"] }],
       }).getQuery(),
     ).toEqual(BASE);
@@ -505,7 +507,7 @@ describe("the URL", () => {
         { field: "status", op: "any_of", values: ["open"] },
         { field: "total", op: "greater_or_equal", value: "100" },
       ],
-      sort: { field: "total", direction: "asc" },
+      sort: [{ field: "total", direction: "asc" }],
       cursor: "abc",
     };
     const params = encodeQuery(TEST_DEF, query);
@@ -647,7 +649,7 @@ describe("chips", () => {
         { field: "status", op: "any_of", values: ["open", "done"] },
         { field: "total", op: "greater_or_equal", value: "1000" },
       ],
-      sort: { field: "total", direction: "asc" },
+      sort: [{ field: "total", direction: "asc" }],
     };
     const chips = listFilterChips(TEST_DEF, query);
     expect(chips).toEqual([
@@ -695,10 +697,8 @@ describe("chips", () => {
       {
         id: "sort",
         kind: "sort",
-        field: "total",
-        direction: "asc",
-        then: [],
-        clear: { type: "setSort", field: "created_at", direction: "desc" },
+        sort: [{ field: "total", direction: "asc" }],
+        clear: { type: "resetSort" },
       },
     ]);
     const idle = listFilterChips(TEST_DEF, BASE);
@@ -718,7 +718,7 @@ describe("the sort under an unordered search", () => {
     const stuck: QueryState = {
       ...BASE,
       search: "abc",
-      sort: { field: "total", direction: "desc" },
+      sort: [{ field: "total", direction: "desc" }],
     };
     expect(
       applyAction(
@@ -732,7 +732,7 @@ describe("the sort under an unordered search", () => {
       applyAction(
         TEST_DEF,
         stuck,
-        { type: "setSort", ...TEST_DEF.defaultSort },
+        { type: "setSort", ...TEST_DEF.defaultSort[0] },
         context,
       ).sort,
     ).toEqual(TEST_DEF.defaultSort);

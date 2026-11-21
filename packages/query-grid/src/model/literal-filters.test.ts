@@ -458,7 +458,7 @@ describe("several bound filters", () => {
     const server = { capabilities, allSearchMatchesLoaded: false };
     const byTotal: QueryState = {
       ...BASE,
-      sort: { field: "total", direction: "asc" },
+      sort: [{ field: "total", direction: "asc" }],
       filters: [{ field: "total", op: "greater_or_equal", value: "1" }],
     };
     expect(capabilities.canRun(byTotal)).toBe(true);

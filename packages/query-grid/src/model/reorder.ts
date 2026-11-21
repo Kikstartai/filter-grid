@@ -5,7 +5,7 @@ import {
   type GridValue,
 } from "./grid-def.ts";
 import type { Problem } from "./problems.ts";
-import { listThenBy, type QueryState } from "./query-state.ts";
+import type { QueryState } from "./query-state.ts";
 
 export interface RowMove {
   id: string;
@@ -41,10 +41,9 @@ export function explainReorder(
   feed: ReorderWindow,
 ): Problem | null {
   const field = def.orderField ?? "";
+  const [lead] = query.sort;
   const ordered =
-    query.sort.field === field &&
-    query.sort.direction === "asc" &&
-    listThenBy(query).length === 0;
+    query.sort.length === 1 && lead.field === field && lead.direction === "asc";
   if (query.group !== null) {
     return { code: "reorder_grouped", params: { field } };
   }

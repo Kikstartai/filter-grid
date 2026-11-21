@@ -22,7 +22,6 @@ import {
   FILTER_MAX,
   SORT_MAX,
   TEXT_MAX_LENGTH,
-  withThenBy,
   type Filter,
   type QueryState,
 } from "./query-state.ts";
@@ -191,7 +190,7 @@ function filterIdentity(filter: Filter): string {
     : JSON.stringify(filter);
 }
 
-const arbitrarySorts: fc.Arbitrary<SortState[]> = fc.uniqueArray(
+export const arbitrarySorts: fc.Arbitrary<SortState[]> = fc.uniqueArray(
   fc.record({
     field: fc.constantFrom(...WIDE_CAPABILITIES.sortFields),
     direction: fc.constantFrom("asc" as const, "desc" as const),
@@ -226,9 +225,7 @@ export const arbitraryQuery: fc.Arbitrary<QueryState> = fc
     group: fc.option(fc.constantFrom(...WIDE_CAPABILITIES.groupFields)),
     cursor: fc.option(arbitraryText),
   })
-  .map(({ sorts: [sort, ...thenBy], ...rest }) =>
-    withThenBy({ ...rest, sort }, thenBy),
-  )
+  .map(({ sorts, ...rest }) => ({ ...rest, sort: sorts }))
   .filter(isUsable);
 
 export function arbitraryCell(field: BaseFieldDef): fc.Arbitrary<GridValue> {

@@ -50,12 +50,12 @@ export function CountDisplay() {
   );
 }
 
-export function TotalFooter() {
+export function useTotalCells(): TotalCell[] {
   const { def } = useQueryGridMeta();
   const messages = useMessages();
   const locale = useLocale();
   const state = useTotalState();
-  const totals = listTotalFields(def).map((field): TotalCell => {
+  return listTotalFields(def).map((field): TotalCell => {
     const result = state.result.find((item) => item.field === field.key);
     const refused = result && !result.available ? result : null;
     const problem = state.error ?? refused;
@@ -65,7 +65,10 @@ export function TotalFooter() {
       reason: problem ? formatProblemMessage(messages, problem, locale) : null,
     };
   });
-  return <BaseTotalFooter totals={totals} />;
+}
+
+export function TotalFooter() {
+  return <BaseTotalFooter totals={useTotalCells()} />;
 }
 
 export function FacetPanel() {

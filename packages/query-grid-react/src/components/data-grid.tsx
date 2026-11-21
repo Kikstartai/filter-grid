@@ -45,6 +45,7 @@ import {
   type GridColumn,
 } from "./column-state.ts";
 import { ColumnsMenu } from "./columns-menu.tsx";
+import type { TotalCell } from "./count-display.tsx";
 import { FeedNotice, isWindowBlank, LoadedText } from "./feed-notice.tsx";
 import type { FieldDef, RowWindow } from "./fields.ts";
 import {
@@ -71,6 +72,7 @@ import {
   useLocale,
   useMessages,
 } from "./messages.tsx";
+import { GridTotals, TOTALS_HEIGHT } from "./grid-totals.tsx";
 import { FILL_COLUMN_STYLE, withData } from "./part-props.ts";
 import { rowRail, type RailView } from "./row-rail.ts";
 import { useColumnState } from "./use-column-state.ts";
@@ -136,6 +138,7 @@ export interface DataGridProps extends RowWindow {
   onRowAction?: (value: string, row: GridRow) => unknown;
   reorder?: GridReorder;
   onRowReorder?: (move: RowMove) => void;
+  totals?: TotalCell[];
 }
 
 export interface DataGridRootProps extends DataGridProps {
@@ -734,6 +737,7 @@ function RowsFrame({ mounted, size, grouped, children }: RowsFrameProps) {
       data-mounted={mounted}
       style={{
         position: "relative",
+        flexShrink: 0,
         height: size,
         width: layout.totalWidth,
       }}
@@ -1280,11 +1284,14 @@ function DataGridBody() {
         className: "qg-grid-scroller",
         style: {
           position: "relative" as const,
+          display: "flex",
+          flexDirection: "column" as const,
           overflow: "auto",
           minHeight: 0,
           flex: "1 1 0%",
           scrollPaddingTop: HEADER_HEIGHT,
           scrollPaddingInlineStart: layout.lead + layout.pinnedWidth,
+          scrollPaddingBottom: props.totals?.length ? TOTALS_HEIGHT : undefined,
         },
         children: (
           <>
@@ -1298,6 +1305,13 @@ function DataGridBody() {
               trailing={<ActionsHeaderCell />}
             />
             <GridBody />
+            <GridTotals
+              totals={props.totals ?? []}
+              columns={layout.columns}
+              lead={layout.lead}
+              trail={props.rowActions ? ACTIONS_COLUMN_WIDTH : 0}
+              totalWidth={layout.totalWidth}
+            />
           </>
         ),
       },

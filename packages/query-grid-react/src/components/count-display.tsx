@@ -115,11 +115,11 @@ function TotalUnavailable({ reason }: { reason: string }) {
   );
 }
 
-interface TotalCellProps {
+export interface TotalCellProps {
   cell: TotalCell;
 }
 
-function TotalCellValue({ cell }: TotalCellProps) {
+export function TotalCellValue({ cell }: TotalCellProps) {
   const messages = useMessages();
   const locale = useLocale();
   const currency = useCurrency();
@@ -140,7 +140,7 @@ function TotalCellValue({ cell }: TotalCellProps) {
   );
 }
 
-function resolveCellState(cell: TotalCell): string {
+export function resolveCellState(cell: TotalCell): string {
   if (cell.reason) {
     return "unavailable";
   }
@@ -163,9 +163,40 @@ function TotalCellView({ cell }: TotalCellProps) {
   );
 }
 
-export function TotalFooter({ totals }: TotalFooterProps) {
+export function resolveTotalsState(totals: TotalCell[]): string {
+  if (totals.length > 0 && totals.every((cell) => cell.reason)) {
+    return "unavailable";
+  }
+  return totals.find((cell) => cell.value)?.value?.source ?? "loading";
+}
+
+export function TotalCaption({ totals }: TotalFooterProps) {
   const messages = useMessages();
   const locale = useLocale();
+  if (resolveTotalsState(totals) === "unavailable") {
+    const reasons = new Set(totals.flatMap((cell) => cell.reason || []));
+    return (
+      <bdi className="qg-muted" data-total-reason>
+        {messages.noTotal} {[...reasons].join(" ")}
+      </bdi>
+    );
+  }
+  const first = totals.find((cell) => cell.value)?.value;
+  if (!first) {
+    return <bdi className="qg-muted">{messages.totalling}</bdi>;
+  }
+  const rows = formatRows(messages, first.rows, locale);
+  return (
+    <bdi className="qg-muted">
+      {first.source === "counter"
+        ? messages.totalFromCounter({ rows })
+        : messages.totalLive({ rows })}
+    </bdi>
+  );
+}
+
+export function TotalFooter({ totals }: TotalFooterProps) {
+  const messages = useMessages();
   if (totals.length === 0) {
     return null;
   }
@@ -181,17 +212,12 @@ export function TotalFooter({ totals }: TotalFooterProps) {
       </div>
     );
   }
-  const rows = formatRows(messages, first.rows, locale);
   return (
     <div className="qg-total" data-part="total" data-total={first.source}>
       {totals.map((cell) => (
         <TotalCellView key={cell.field.key} cell={cell} />
       ))}
-      <bdi className="qg-muted">
-        {first.source === "counter"
-          ? messages.totalFromCounter({ rows })
-          : messages.totalLive({ rows })}
-      </bdi>
+      <TotalCaption totals={totals} />
     </div>
   );
 }

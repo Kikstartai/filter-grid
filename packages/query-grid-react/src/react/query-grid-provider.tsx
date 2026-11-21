@@ -13,6 +13,7 @@ import {
   createStore,
   createTotalStore,
   isScopeEmpty,
+  readRowKey,
   withScope,
   type DataSource,
   type QueryScope,
@@ -133,7 +134,9 @@ function createValue(
           key: selection.get().key + 1,
         }),
       reorderRow: async (move) => {
-        const moved = feed.getState().rows.find((row) => row.id === move.id);
+        const moved = feed
+          .getState()
+          .rows.find((row) => readRowKey(def, row) === move.id);
         if (!moved) {
           return;
         }
@@ -143,7 +146,7 @@ function createValue(
         saving = saved.catch(ignoreFailure);
         try {
           const changed = await saved;
-          changed.forEach((row) => feed.patchRow(row.id, row));
+          changed.forEach((row) => feed.patchRow(readRowKey(def, row), row));
         } catch (error) {
           feed.reload();
           throw error;

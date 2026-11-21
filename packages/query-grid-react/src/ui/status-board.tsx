@@ -7,6 +7,7 @@ import {
   formatValue,
   getFacetField,
   getLaneQueries,
+  resolveKeyField,
   toProblem,
   type QueryState,
 } from "@kikstart/query-grid";
@@ -98,6 +99,7 @@ function BoardLanes({
         };
       })}
       fields={def.fields}
+      keyField={resolveKeyField(def)}
       titleField={titleField}
       detailFields={detailFields}
       onMove={onMove}

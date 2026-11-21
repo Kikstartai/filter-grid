@@ -3,7 +3,7 @@ import {
   FIELD_RENDERS,
   FIELD_TONES,
   FIELD_TYPES,
-  KEY_FIELD,
+  resolveKeyField,
   type BaseFieldDef,
   type FacetDef,
   type FieldLookup,
@@ -88,6 +88,7 @@ const ROOT_KEYS = [
   "totals",
   "search",
   "orderField",
+  "key",
   "indexes",
 ];
 const FIELD_KEYS = [
@@ -130,6 +131,10 @@ function isOrderable(field: BaseFieldDef): boolean {
   return (
     (field.type === "integer" || field.type === "decimal") && !field.nullable
   );
+}
+
+function isKeyable(field: BaseFieldDef): boolean {
+  return !field.nullable && field.type !== "array";
 }
 
 function hasOptions(field: BaseFieldDef): boolean {
@@ -547,9 +552,6 @@ function readFields(value: unknown, run: Run): BaseFieldDef[] | null {
     }
   }
   reportUnknownLookups(parsed, run);
-  if (!run.keys.has(KEY_FIELD)) {
-    report(run, "stored_unknown_field", { path, field: KEY_FIELD });
-  }
   return parsed.map((entry) => entry.field);
 }
 
@@ -670,6 +672,9 @@ function readDefExtras(source: Source, run: Run): DefExtras {
   readOptional(extras, "orderField", source, ROOT_PATH, (value, at) =>
     readFieldRef(value, at, run, isOrderable),
   );
+  readOptional(extras, "key", source, ROOT_PATH, (value, at) =>
+    readFieldRef(value, at, run, isKeyable),
+  );
   return extras;
 }
 
@@ -682,6 +687,10 @@ function readDef(input: unknown, run: Run): IndexedGridDef | null {
   const fields = readFields(pick(source, "fields"), run);
   const defaultSort = readSort(pick(source, "defaultSort"), "defaultSort", run);
   const extras = readDefExtras(source, run);
+  const key = resolveKeyField(extras);
+  if (fields !== null && extras.key === undefined && !run.keys.has(key)) {
+    report(run, "stored_unknown_field", { path: "fields", field: key });
+  }
   const indexes = readIndexes(pick(source, "indexes"), run);
   if (
     id === null ||

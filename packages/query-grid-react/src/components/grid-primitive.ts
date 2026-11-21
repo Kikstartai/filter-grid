@@ -13,6 +13,7 @@ import {
 
 import {
   formatValue,
+  readRowKey,
   type BaseFieldDef,
   type GridRow,
 } from "@kikstart/query-grid";
@@ -28,6 +29,7 @@ export interface SheetLayout {
 
 interface SheetOptions {
   rows: GridRow[];
+  keyField?: string;
   columns: BaseFieldDef[];
   locale: string;
   currency?: string;
@@ -134,6 +136,7 @@ export const sheet = definePrimitive({
   name: "query-grid-sheet",
   options: {
     rows: "value",
+    keyField: "value",
     columns: "value",
     locale: "value",
     currency: "value",
@@ -155,7 +158,12 @@ export const sheet = definePrimitive({
     const columns = () => context.options().columns;
     const rowCount = () => rows().length;
     const colCount = () => columns().length;
-    const rowId = (row: number) => rows()[row]?.id ?? null;
+    const keyOf = (row: GridRow) =>
+      readRowKey({ key: context.options().keyField }, row);
+    const rowId = (row: number) => {
+      const found = rows()[row];
+      return found ? keyOf(found) : null;
+    };
     const layout = () => context.options().layout ?? null;
     const itemOf = (row: number) => layout()?.rowItems[row] ?? row;
     const cellText = (cell: GridCell) => {
@@ -205,7 +213,7 @@ export const sheet = definePrimitive({
     const selection = createSelection(context, {
       key: "selected",
       set: (value, details) => change("selected", value, details),
-      order: () => rows().map((row) => row.id),
+      order: () => rows().map(keyOf),
       multiple: () => true,
     });
     const pressRow = (id: string, event: MouseEvent | KeyboardEvent) => {
@@ -269,12 +277,7 @@ export const sheet = definePrimitive({
       pressRow,
       rowKey,
       toggleAll: () => selection.toggleAll(imperative),
-      selectAll: () =>
-        change(
-          "selected",
-          rows().map((row) => row.id),
-          imperative,
-        ),
+      selectAll: () => change("selected", rows().map(keyOf), imperative),
       clearSelection,
       copy,
       clear,

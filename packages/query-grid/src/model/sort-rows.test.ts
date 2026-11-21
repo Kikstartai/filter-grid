@@ -24,7 +24,7 @@ const arbitraryThenBy = fc.uniqueArray(arbitrarySort, {
 });
 
 function listIds(rows: GridRow[]): string[] {
-  return rows.map((row) => row.id);
+  return rows.map((row) => String(row.id));
 }
 
 function compareNullsLast(

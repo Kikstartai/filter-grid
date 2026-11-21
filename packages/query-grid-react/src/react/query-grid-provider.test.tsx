@@ -310,7 +310,7 @@ describe("the actions", () => {
     );
     const lanes = getLaneQueries(DEF, BASE, counting.capabilities);
     const board = createBoard(DEF, counting, lanes ?? new Map());
-    const id = TEST_ROWS[0].id;
+    const id = String(TEST_ROWS[0].id);
     const moved = await captured[0].moveRow(board, {
       id,
       from: "open",

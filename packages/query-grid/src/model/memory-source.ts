@@ -9,6 +9,8 @@ import {
   type FieldOption,
   type BaseGridDef,
   type GridRow,
+  readRowKey,
+  resolveKeyField,
 } from "./grid-def.ts";
 import type { QueryState } from "./query-state.ts";
 import type { DataSourceCapabilities } from "./capabilities.ts";
@@ -303,22 +305,22 @@ export function createMemorySource(
     fetchTransitions: async () => listAllTransitions(def),
     changeFacetValue: async (id, to) => {
       const key = def.facet?.field;
-      const current = rows.find((row) => row.id === id);
+      const current = rows.find((row) => readRowKey(def, row) === id);
       if (!key || !current) {
         throw new SourceError("unknown_row", { id });
       }
       const updated: GridRow = { ...current, [key]: to };
-      rows = rows.map((row) => (row.id === id ? updated : row));
+      rows = rows.map((row) => (readRowKey(def, row) === id ? updated : row));
       return updated;
     },
     reorderRow: async (move) => {
       const field = def.orderField;
-      if (!field || !rows.some((row) => row.id === move.id)) {
+      if (!field || !rows.some((row) => readRowKey(def, row) === move.id)) {
         throw new SourceError("unknown_row", { id: move.id });
       }
-      const changed = reorderRows(field, rows, move);
-      const byId = new Map(changed.map((row) => [row.id, row]));
-      rows = rows.map((row) => byId.get(row.id) ?? row);
+      const changed = reorderRows(field, resolveKeyField(def), rows, move);
+      const byId = new Map(changed.map((row) => [readRowKey(def, row), row]));
+      rows = rows.map((row) => byId.get(readRowKey(def, row)) ?? row);
       return changed;
     },
   });

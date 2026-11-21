@@ -10,6 +10,7 @@ import { useEffect, useState } from "react";
 
 import {
   formatCount,
+  readRowKey,
   type BaseFieldDef,
   type GridRow,
 } from "@kikstart/query-grid";
@@ -59,6 +60,7 @@ export interface StatusBoardProps {
   ) => void | Promise<unknown>;
   canMove: (from: string, to: string) => boolean;
   message?: string | null;
+  keyField?: string;
 }
 
 interface BoardCardBodyProps {
@@ -175,6 +177,7 @@ function LaneCards({ ids, virtual, rows, ...content }: LaneCardsProps) {
 }
 
 interface BoardLaneProps extends LaneContent {
+  keyField: string | undefined;
   handle: BoardHandle;
   lane: BoardLane;
   syncVersion: number;
@@ -184,6 +187,7 @@ function BoardLaneColumn({
   handle,
   lane,
   syncVersion,
+  keyField,
   ...content
 }: BoardLaneProps) {
   const locale = useLocale();
@@ -193,9 +197,9 @@ function BoardLaneColumn({
   useEffect(() => {
     handle.api.setList(
       lane.id,
-      laneRows.map((row) => row.id),
+      laneRows.map((row) => readRowKey({ key: keyField }, row)),
     );
-  }, [handle, lane.id, laneRows, syncVersion]);
+  }, [handle, keyField, lane.id, laneRows, syncVersion]);
 
   const list = usePart(
     handle,
@@ -236,18 +240,27 @@ function BoardLaneColumn({
 
 const laneIds = new WeakMap<BoardLane["rows"], Set<string>>();
 
-function listLaneIds(rows: BoardLane["rows"]): Set<string> {
-  const ids = laneIds.get(rows) ?? new Set(rows.map((row) => row.id));
+function listLaneIds(
+  rows: BoardLane["rows"],
+  keyField: string | undefined,
+): Set<string> {
+  const ids =
+    laneIds.get(rows) ??
+    new Set(rows.map((row) => readRowKey({ key: keyField }, row)));
   laneIds.set(rows, ids);
   return ids;
 }
 
-function laneOf(lanes: BoardLane[], id: string): BoardLane | null {
-  return lanes.find((lane) => listLaneIds(lane.rows).has(id)) ?? null;
+function laneOf(
+  lanes: BoardLane[],
+  id: string,
+  keyField: string | undefined,
+): BoardLane | null {
+  return lanes.find((lane) => listLaneIds(lane.rows, keyField).has(id)) ?? null;
 }
 
 export function StatusBoard(props: StatusBoardProps) {
-  const { lanes, fields, titleField, detailFields, message } = props;
+  const { lanes, fields, titleField, detailFields, message, keyField } = props;
   const messages = useMessages();
   const latest = useLatest(props);
   const [syncVersion, setSyncVersion] = useState(0);
@@ -268,7 +281,8 @@ export function StatusBoard(props: StatusBoardProps) {
   };
 
   const [source] = useState<BoardSource>(() => ({
-    statusOf: (id) => laneOf(latest.current.lanes, id)?.id ?? null,
+    statusOf: (id) =>
+      laneOf(latest.current.lanes, id, latest.current.keyField)?.id ?? null,
     allows: (from, to) => latest.current.canMove(from, to),
     loadMore: (list) =>
       latest.current.lanes.find((lane) => lane.id === list)?.onEndReached(),
@@ -283,7 +297,11 @@ export function StatusBoard(props: StatusBoardProps) {
     (key) => fields.find((field) => field.key === key) ?? [],
   );
   const rows = new Map(
-    lanes.flatMap((lane) => lane.rows.map((row) => [row.id, row] as const)),
+    lanes.flatMap((lane) =>
+      lane.rows.map(
+        (row) => [readRowKey({ key: keyField }, row), row] as const,
+      ),
+    ),
   );
   return (
     <div className="qg-board" data-part="board" style={FILL_COLUMN_STYLE}>
@@ -308,6 +326,7 @@ export function StatusBoard(props: StatusBoardProps) {
             key={lane.id}
             handle={handle}
             lane={lane}
+            keyField={keyField}
             rows={rows}
             title={title}
             details={details}

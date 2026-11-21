@@ -1,4 +1,9 @@
-import { getField, type BaseGridDef, type GridRow } from "./grid-def.ts";
+import {
+  getField,
+  type BaseGridDef,
+  type GridRow,
+  type GridValue,
+} from "./grid-def.ts";
 import type { Problem } from "./problems.ts";
 import { listThenBy, type QueryState } from "./query-state.ts";
 
@@ -81,9 +86,21 @@ export function resolveRowMove(
   };
 }
 
-function compareOrder(field: string, a: GridRow, b: GridRow): number {
+function compareKeys(a: GridValue, b: GridValue): number {
+  if (typeof a === "number" && typeof b === "number") {
+    return a - b;
+  }
+  return String(a) < String(b) ? -1 : 1;
+}
+
+function compareOrder(
+  field: string,
+  key: string,
+  a: GridRow,
+  b: GridRow,
+): number {
   return (
-    Number(a[field] ?? 0) - Number(b[field] ?? 0) || (a.id < b.id ? -1 : 1)
+    Number(a[field] ?? 0) - Number(b[field] ?? 0) || compareKeys(a[key], b[key])
   );
 }
 
@@ -100,17 +117,18 @@ function listSlotValues(field: string, sorted: GridRow[]): number[] {
 // The moved row takes its place beside its new neighbour and the order values are dealt out again over the same slots, so a row a filter hides keeps a place; values that repeat or are missing cannot hold an order, so those lists are numbered afresh.
 export function reorderRows(
   field: string,
+  key: string,
   rows: GridRow[],
   move: RowMove,
 ): GridRow[] {
-  const sorted = [...rows].sort((a, b) => compareOrder(field, a, b));
-  const moved = sorted.find((row) => row.id === move.id);
+  const sorted = [...rows].sort((a, b) => compareOrder(field, key, a, b));
+  const moved = sorted.find((row) => String(row[key]) === move.id);
   const anchor = move.after ?? move.before;
   if (!moved || anchor === null) {
     return [];
   }
   const rest = sorted.filter((row) => row !== moved);
-  const at = rest.findIndex((row) => row.id === anchor);
+  const at = rest.findIndex((row) => String(row[key]) === anchor);
   if (at < 0) {
     return [];
   }

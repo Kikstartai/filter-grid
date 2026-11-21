@@ -10,7 +10,8 @@ import {
   isQueryBudgeted,
   isQueryRunnable,
   isValidFieldValue,
-  KEY_FIELD,
+  readRowKey,
+  resolveKeyField,
   listSearchFields,
   listSorts,
   PAGE_LIMIT_MAX,
@@ -418,7 +419,10 @@ function listOrderKeys(def: PostgresGridDef, query: QueryState): OrderKey[] {
       field: requireField(def, sort.field),
       direction: sort.direction,
     })),
-    { field: requireField(def, KEY_FIELD), direction: query.sort.direction },
+    {
+      field: requireField(def, resolveKeyField(def)),
+      direction: query.sort.direction,
+    },
   ];
 }
 
@@ -512,7 +516,7 @@ export function buildPageSql(
 }
 
 export function buildRowSql(def: PostgresGridDef, id: string): SqlQuery {
-  const keyField = requireField(def, KEY_FIELD);
+  const keyField = requireField(def, resolveKeyField(def));
   const params = new Params();
   return {
     text: `SELECT ${selectList(def)} FROM ${from(def)} WHERE ${column(keyField.key)} = ${params.add(id, keyField)}`,
@@ -576,7 +580,7 @@ export function buildCappedTotalSql(
   );
   const core = planQuery(def, query)?.core ?? query;
   const order = isTotalOrdered(def, query)
-    ? ` ORDER BY ${[...listSorts(core).map((sort) => sort.field), KEY_FIELD].map(column).join(", ")}`
+    ? ` ORDER BY ${[...listSorts(core).map((sort) => sort.field), resolveKeyField(def)].map(column).join(", ")}`
     : "";
   return {
     text: `SELECT count(*)::int AS count, ${sums.join(", ")} FROM (SELECT ${amounts.join(", ")} FROM ${from(def)}${whereClause(clauses)}${order} LIMIT ${cap + 1}) capped`,
@@ -661,7 +665,7 @@ export function toPageResult(
   });
   return {
     rows: page,
-    nextCursor: encodeCursor({ sortValues, id: last.id }),
+    nextCursor: encodeCursor({ sortValues, id: readRowKey(def, last) }),
     hasNext: true,
   };
 }

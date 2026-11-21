@@ -7,6 +7,8 @@ import {
   type GridRow,
   type GridValue,
   type SortState,
+  readRowKey,
+  resolveKeyField,
 } from "./grid-def.ts";
 
 export function toComparable(
@@ -51,6 +53,13 @@ function compareValues(
   return a < b ? -1 : 1;
 }
 
+function toKeyComparable(def: BaseGridDef): (row: GridRow) => string | number {
+  const field = getField(def, resolveKeyField(def));
+  return field && isNumberType(field.type)
+    ? (row) => Number(row[field.key])
+    : (row) => readRowKey(def, row);
+}
+
 interface SortKey {
   field: BaseFieldDef;
   sign: number;
@@ -72,9 +81,11 @@ export function sortRows(
     return rows;
   }
   const keys = [first, ...thenBy.flatMap((item) => toSortKey(def, item) ?? [])];
+  const keyOf = toKeyComparable(def);
   return rows
     .map((row) => ({
       row,
+      key: keyOf(row),
       values: keys.map((key) =>
         normalizeSortValue(toComparable(key.field, row[key.field.key] ?? null)),
       ),
@@ -86,7 +97,7 @@ export function sortRows(
           return order * keys[at].sign;
         }
       }
-      return compareValues(a.row.id, b.row.id) * first.sign;
+      return compareValues(a.key, b.key) * first.sign;
     })
     .map((keyed) => keyed.row);
 }

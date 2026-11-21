@@ -327,7 +327,7 @@ describe("index helper properties", () => {
     () => {
       fc.assert(
         fc.property(arbitraryFields, (fields) => {
-          expect(listThenByFields(fields)).toEqual(
+          expect(listThenByFields({ ...TEST_DEF, fields })).toEqual(
             fields
               .filter(
                 (field) =>

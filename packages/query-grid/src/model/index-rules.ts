@@ -1,6 +1,6 @@
 import {
   getField,
-  KEY_FIELD,
+  resolveKeyField,
   type BaseFieldDef,
   type IndexDef,
   type IndexedGridDef,
@@ -88,7 +88,7 @@ function checkSortColumns(
     if (index.filter.includes(key)) {
       report(check, "index_sort_is_filter", params);
     }
-    if (at > 0 && key === KEY_FIELD) {
+    if (at > 0 && key === resolveKeyField(check.def)) {
       report(check, "index_sort_repeats", params);
     }
   }

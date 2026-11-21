@@ -650,6 +650,7 @@ describe("a group a server offers", () => {
     const name = getWideField("name");
     expect(toGroupValue(name, "")).toBeNull();
     expect(toGroupValue(name, "  ")).toBeNull();
+    expect(toGroupValue(name, "a\u0000b")).toBeNull();
     expect(toGroupValue(name, "Acme ")).toBeNull();
     expect(toGroupValue(name, "x".repeat(81))).toBeNull();
     expect(toGroupValue(name, "Acme")).toBe("Acme");

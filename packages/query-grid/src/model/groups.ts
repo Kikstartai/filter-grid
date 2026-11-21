@@ -83,7 +83,10 @@ export function toGroupFilter(field: BaseFieldDef, value: string): Filter {
 // An equals filter trims its text and caps its length, so a text it would read as another value heads no group, since its group query could never open on it.
 function isGroupText(text: string): boolean {
   return (
-    text.length > 0 && text.length <= TEXT_MAX_LENGTH && text === text.trim()
+    text.length > 0 &&
+    text.length <= TEXT_MAX_LENGTH &&
+    text === text.trim() &&
+    !text.includes("\u0000")
   );
 }
 

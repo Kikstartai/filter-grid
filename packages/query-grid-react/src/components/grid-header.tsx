@@ -227,6 +227,32 @@ function pressNextSort(
   );
 }
 
+// A held sort disables only its arrow, so the label keeps its look and the column still reads as one that can be dragged.
+function HeldSort({ field, controls }: HeaderPartProps) {
+  const messages = useMessages();
+  const sorts = listHeaderSorts(controls);
+  const position = sorts.findIndex((sort) => sort.field === field.key);
+  const direction = sorts[position]?.direction ?? null;
+  return (
+    <>
+      <span className="qg-header-label">{field.label}</span>
+      <Button
+        className="qg-header-sort qg-header-sort-held"
+        data-header-sort={field.key}
+        data-sorted={direction ?? undefined}
+        data-sort-position={position >= 0 ? position + 1 : undefined}
+        aria-label={messages.sortByField({ label: field.label })}
+        title={controls.sortReasons?.[field.key]}
+        disabled
+        focusableWhenDisabled
+      >
+        <SortIcon direction={direction} />
+        <SortPosition position={position} count={sorts.length} />
+      </Button>
+    </>
+  );
+}
+
 function HeaderLabel({ field, controls }: HeaderPartProps) {
   const messages = useMessages();
   const { onSortChange } = controls;
@@ -243,10 +269,13 @@ function HeaderLabel({ field, controls }: HeaderPartProps) {
     return <span className="qg-header-label">{field.label}</span>;
   }
   const label = { label: field.label };
+  if (!enabled) {
+    return <HeldSort field={field} controls={controls} />;
+  }
   return (
     <Button
       className="qg-header-sort"
-      data-no-drag={enabled || undefined}
+      data-no-drag
       data-header-sort={field.key}
       data-sorted={direction ?? undefined}
       data-sort-position={position >= 0 ? position + 1 : undefined}
@@ -255,9 +284,6 @@ function HeaderLabel({ field, controls }: HeaderPartProps) {
           ? messages.sortPosition({ ...label, position: position + 1 })
           : messages.sortByField(label)
       }
-      title={enabled ? undefined : reason}
-      disabled={!enabled}
-      focusableWhenDisabled
       onClick={(event) => {
         if (addable && (event.shiftKey || !sortable)) {
           pressNextSort(controls, sorts, field.key);

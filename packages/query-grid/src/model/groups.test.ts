@@ -184,6 +184,29 @@ describe("review fixes", () => {
     ]);
   });
 
+  test("an empty text is counted in the blank group, which opens on it", async () => {
+    const rows: GridRow[] = [
+      { id: "a", status: "open", note: "" },
+      { id: "b", status: "open", note: null },
+      { id: "c", status: "open", note: "x" },
+    ];
+    const source = createMemorySource(TEST_DEF, rows);
+    const query: QueryState = { ...BASE, group: "note" };
+    const { groups } = await source.fetchGroups(query, signal);
+    const blank = groups.find((group) => group.value === BLANK_GROUP);
+    expect(groups.map((group) => group.value).sort()).toEqual([
+      BLANK_GROUP,
+      "x",
+    ]);
+    expect(blank?.count).toBe(2);
+    const page = await source.fetchPage(
+      getGroupQuery(query, BLANK_GROUP),
+      10,
+      signal,
+    );
+    expect(page.rows.map((row) => row.id).sort()).toEqual(["a", "b"]);
+  });
+
   test("the core of a plan carries no group, so sizing a grouped query asks for no group index", () => {
     const plan = planQuery(DEF, {
       ...BASE,

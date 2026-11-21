@@ -273,7 +273,8 @@ export function createMemorySource(
       const labelField = field?.lookup?.labelField;
       const headers = new Map<string, GroupHeader>();
       for (const row of matching(query)) {
-        const value = toGroupValue(field, row[key]);
+        // The in-memory filters take an empty text as blank, so its row is counted in the blank group the group query opens.
+        const value = toGroupValue(field, row[key] === "" ? null : row[key]);
         if (value === null) {
           continue;
         }

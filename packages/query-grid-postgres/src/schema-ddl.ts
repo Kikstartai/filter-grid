@@ -180,7 +180,7 @@ export function listAggregateObjects(
     columns: [
       ...keys.map(identifier),
       ROW_COUNT,
-      ...(def.totals ?? []).map(sumColumn),
+      ...(def.totalFields ?? []).map(sumColumn),
     ],
     functions: [shortenIdentifier(`${table}_bump`)],
     triggers: [
@@ -200,7 +200,7 @@ function aggregateSteps(def: PostgresGridDef): MigrationStep[] {
   const keys = listAggregateBy(def).map(identifier);
   const key = keys.join(", ");
   const params = keys.map((_, at) => `p_key${at + 1}`);
-  const totals = (def.totals ?? []).map(identifier);
+  const totals = (def.totalFields ?? []).map(identifier);
   const sums = totals.map(sumColumn);
   const counted = [ROW_COUNT, ...sums];
   const ct = objects.table;

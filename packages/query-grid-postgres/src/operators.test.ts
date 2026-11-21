@@ -41,7 +41,7 @@ const DEF: PostgresGridDef = {
   id: "files",
   table: "files",
   defaultSort: [{ field: "created_at", direction: "desc" }],
-  totals: ["size"],
+  totalFields: ["size"],
   fields: [
     { key: "id", label: "ID", type: "id" },
     { key: "name", label: "Name", type: "text" },

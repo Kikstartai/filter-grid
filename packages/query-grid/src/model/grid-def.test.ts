@@ -83,11 +83,18 @@ describe("the parts of a grid def", () => {
 
   test("search and total fields default to none, and an unknown total is dropped", () => {
     expect(listSearchFields(TEST_DEF)).toEqual(["name", "number"]);
-    expect(listSearchFields({ ...TEST_DEF, search: undefined })).toEqual([]);
+    expect(listSearchFields({ ...TEST_DEF, searchFields: undefined })).toEqual(
+      [],
+    );
     expect(
-      listTotalFields({ ...TEST_DEF, totals: ["number", "missing", "total"] }),
+      listTotalFields({
+        ...TEST_DEF,
+        totalFields: ["number", "missing", "total"],
+      }),
     ).toEqual([getWideField("number"), getWideField("total")]);
-    expect(listTotalFields({ ...TEST_DEF, totals: undefined })).toEqual([]);
+    expect(listTotalFields({ ...TEST_DEF, totalFields: undefined })).toEqual(
+      [],
+    );
   });
 
   test("fixed values are options or a boolean", () => {

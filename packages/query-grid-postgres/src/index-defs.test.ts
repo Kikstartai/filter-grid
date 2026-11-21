@@ -18,11 +18,11 @@ describe("validateGridDef", () => {
   test("bad indexes are named", () => {
     const broken: PostgresGridDef = {
       ...TEST_DEF,
-      totals: ["name", "total", "total"],
+      totalFields: ["name", "total", "total"],
       fields: TEST_DEF.fields.map((field) =>
         field.key === "total" ? { ...field, currency: "rand" } : field,
       ),
-      search: ["created_at", "missing"],
+      searchFields: ["created_at", "missing"],
       indexes: [
         { filter: [], sort: ["note"] },
         { filter: ["missing"], sort: ["total"] },

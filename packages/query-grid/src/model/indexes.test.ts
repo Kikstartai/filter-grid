@@ -116,7 +116,7 @@ describe("getIndex", () => {
   test("a search combines with equality filters on indexed fields, and with no range", () => {
     const search = { ...BASE, search: "abc" };
     expect(isQueryIndexed(DEF, search)).toBe(true);
-    expect(isQueryIndexed({ ...DEF, search: [] }, search)).toBe(false);
+    expect(isQueryIndexed({ ...DEF, searchFields: [] }, search)).toBe(false);
     expect(
       isQueryIndexed(DEF, {
         ...search,

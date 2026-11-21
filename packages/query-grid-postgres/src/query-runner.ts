@@ -100,7 +100,10 @@ function readSums(
   row: Record<string, string | number | null>,
 ): Record<string, number> {
   return Object.fromEntries(
-    (def.totals ?? []).map((field) => [field, Number(row[sumColumn(field)])]),
+    (def.totalFields ?? []).map((field) => [
+      field,
+      Number(row[sumColumn(field)]),
+    ]),
   );
 }
 
@@ -606,7 +609,7 @@ export async function listGridTotals(
   limits: GridLimits = DEFAULT_LIMITS,
 ): Promise<TotalResult[]> {
   assertDeclared(def, query);
-  const totals = def.totals ?? [];
+  const totals = def.totalFields ?? [];
   if (totals.length === 0) {
     return [];
   }

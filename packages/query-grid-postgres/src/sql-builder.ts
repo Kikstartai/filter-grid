@@ -572,7 +572,7 @@ export function buildCappedTotalSql(
   query: QueryState,
   cap: number = DEFAULT_LIMITS.countCap,
 ): SqlQuery {
-  const totals = def.totals ?? [];
+  const totals = def.totalFields ?? [];
   if (totals.length === 0) {
     throw new Error("the grid declares no totals");
   }
@@ -613,7 +613,7 @@ export function buildGroupSql(
   const label = field.lookup
     ? `, min(${column(requireField(def, field.lookup.labelField).key)})::text AS label`
     : "";
-  const sums = (def.totals ?? [])
+  const sums = (def.totalFields ?? [])
     .map(
       (key) =>
         `, coalesce(sum(${column(requireField(def, key).key)}), 0)::float8 AS ${sumColumn(key)}`,
@@ -642,7 +642,7 @@ export function buildAggregateSql(
         ]
       : [],
   );
-  const sums = (def.totals ?? [])
+  const sums = (def.totalFields ?? [])
     .map(sumColumn)
     .map((name) => `, coalesce(sum(${name}), 0)::float8 AS ${name}`);
   const key = by === null ? null : identifier(by);

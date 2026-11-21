@@ -97,7 +97,7 @@ export function SkeletonGrid() {
 }
 
 function SkeletonTotal({ def }: SkeletonProps) {
-  if (!def.totals?.length) {
+  if (!def.totalFields?.length) {
     return null;
   }
   return (

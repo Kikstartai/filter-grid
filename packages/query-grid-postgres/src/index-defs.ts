@@ -54,12 +54,12 @@ function validateSearch(def: PostgresGridDef, columns: string[]): string[] {
   for (const key of columns) {
     const field = getField(def, key);
     if (!field) {
-      problems.push(`search: unknown field ${key}`);
+      problems.push(`searchFields: unknown field ${key}`);
       continue;
     }
     if (!SEARCH_TYPES.includes(field.type)) {
       problems.push(
-        `search: ${key} is a ${field.type}, which has no immutable text form to index`,
+        `searchFields: ${key} is a ${field.type}, which has no immutable text form to index`,
       );
     }
   }
@@ -187,7 +187,7 @@ function validateAggregate(def: PostgresGridDef): string[] {
 
 function validateTotals(def: PostgresGridDef): string[] {
   const problems: string[] = [];
-  const totals = def.totals ?? [];
+  const totals = def.totalFields ?? [];
   for (const key of totals) {
     const field = getField(def, key);
     const summable = field?.type === "money" || field?.type === "integer";
@@ -211,8 +211,8 @@ export function validateGridDef(def: PostgresGridDef): string[] {
   } else if (keyField.nullable || keyField.type === "array") {
     problems.push(`the key field "${key}" must hold one value in every row`);
   }
-  if (def.search) {
-    problems.push(...validateSearch(def, def.search));
+  if (def.searchFields) {
+    problems.push(...validateSearch(def, def.searchFields));
   }
   problems.push(...validateIndexes(def));
   problems.push(...validateAggregate(def), ...validateTotals(def));

@@ -50,5 +50,5 @@ export const TEST_GRID_DEF: BaseGridDef = {
   defaultSort: [{ field: "created_at", direction: "desc" }],
   aggregateBy: ["status"],
   laneField: "status",
-  search: ["name"],
+  searchFields: ["name"],
 };

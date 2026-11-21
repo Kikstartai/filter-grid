@@ -204,7 +204,10 @@ describe("the in-memory source", () => {
   });
 
   test("a grid without totals answers none", async () => {
-    const bare = createMemorySource({ ...TEST_DEF, totals: undefined }, ROWS);
+    const bare = createMemorySource(
+      { ...TEST_DEF, totalFields: undefined },
+      ROWS,
+    );
     expect(await bare.fetchTotals(BASE, signal)).toEqual([]);
   });
 

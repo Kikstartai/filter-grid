@@ -574,7 +574,7 @@ describe("the tier of every operator", () => {
     expect(gridDefCapabilities(def).filterOps.deleted_at).toContain("blank");
     expect(
       isQueryRunnable(
-        { ...def, search: ["name"] },
+        { ...def, searchFields: ["name"] },
         { ...withFilters(live), search: "invoice" },
       ),
     ).toBe(true);
@@ -742,7 +742,7 @@ describe("the tier of every operator", () => {
   });
 
   test("the search takes no text match or array filter beside it", () => {
-    const def = { ...DEF, search: ["name"] };
+    const def = { ...DEF, searchFields: ["name"] };
     const search = (...filters: Filter[]) =>
       isQueryRunnable(def, { ...withFilters(filters), search: "invoice" });
     expect(search()).toBe(true);

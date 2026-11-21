@@ -85,8 +85,8 @@ const ROOT_KEYS = [
   "defaultSort",
   "aggregateBy",
   "laneField",
-  "totals",
-  "search",
+  "totalFields",
+  "searchFields",
   "orderField",
   "key",
   "indexes",
@@ -677,10 +677,10 @@ function readDefExtras(source: Source, run: Run): DefExtras {
   readOptional(extras, "laneField", source, ROOT_PATH, (value, at) =>
     readFieldRef(value, at, run, hasOptions),
   );
-  readOptional(extras, "totals", source, ROOT_PATH, (value, at) =>
+  readOptional(extras, "totalFields", source, ROOT_PATH, (value, at) =>
     readFieldRefs(value, at, TOTALS_RULE, run),
   );
-  readOptional(extras, "search", source, ROOT_PATH, (value, at) =>
+  readOptional(extras, "searchFields", source, ROOT_PATH, (value, at) =>
     readFieldRefs(value, at, SEARCH_RULE, run),
   );
   readOptional(extras, "orderField", source, ROOT_PATH, (value, at) =>

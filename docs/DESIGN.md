@@ -86,12 +86,12 @@ Three npm packages in one repo, released together at one version.
 
 A host writes one object per grid and checks it with `satisfies GridDef & PostgresGridDef`.
 
-| Type              | Package  | Adds                                                                                               |
-| ----------------- | -------- | -------------------------------------------------------------------------------------------------- |
-| `BaseGridDef`     | core     | `id`, `fields`, `defaultSort`, `aggregateBy`, `laneField`, `totals`, `search`, `orderField`, `key` |
-| `IndexedGridDef`  | core     | `indexes`                                                                                          |
-| `GridDef`         | React    | a `cell` on any field                                                                              |
-| `PostgresGridDef` | Postgres | `table` and `aggregateTable`                                                                       |
+| Type              | Package  | Adds                                                                                                          |
+| ----------------- | -------- | ------------------------------------------------------------------------------------------------------------- |
+| `BaseGridDef`     | core     | `id`, `fields`, `defaultSort`, `aggregateBy`, `laneField`, `totalFields`, `searchFields`, `orderField`, `key` |
+| `IndexedGridDef`  | core     | `indexes`                                                                                                     |
+| `GridDef`         | React    | a `cell` on any field                                                                                         |
+| `PostgresGridDef` | Postgres | `table` and `aggregateTable`                                                                                  |
 
 - `key` names the field that identifies a row, `id` when left out; `resolveKeyField(def)` gives the name and `readRowKey(def, row)` the value. Row ids, selection, board moves, reorders, the stable last sort and the cursor all read it, and on a Postgres grid it is the column of that name.
 - A field is `key`, `label`, `type` (`id`, `text`, `enum`, `integer`, `decimal`, `money`, `boolean`, `date`, `datetime`, `array`), `nullable`, `options`, a `lookup` for a large option list, `maxValues`, `currency` on a money field, `grouping: false` on an integer that names a row (an order number) so it drops the thousands separator, and the layout hints `width`, `pinned`, `hidden`, `wrap`, `render` (`text`, `badge`, `list`) and `tones`.
@@ -99,8 +99,8 @@ A host writes one object per grid and checks it with `satisfies GridDef & Postgr
 - `nullable` is what makes a field optional: only such a field takes `blank` and `not_blank`.
 - The React package ignores `table` and `aggregateTable`. The Postgres package ignores `cell`. The memory source ignores indexes and storage.
 - `aggregateBy` names the fields to aggregate by: one row is kept per distinct set of their values, holding its row count and a sum for every total field, so a selection made only on those fields gets exact counts and totals at any size. Each is a non-null field with fixed options. `laneField` is the board's lane field, one of them; a board move changes it.
-- `totals` names the number fields summed over the selected rows. Each is also a sum column in the aggregate, so it is read exactly from the aggregate when the selection allows; otherwise it is summed live, only up to a cap.
-- An index is the unit the data layer answers. Each is one `CREATE INDEX`; the search's columns are `search` on the def, with one index of their own.
+- `totalFields` names the number fields summed over the selected rows. Each is also a sum column in the aggregate, so it is read exactly from the aggregate when the selection allows; otherwise it is summed live, only up to a cap.
+- An index is the unit the data layer answers. Each is one `CREATE INDEX`; the search's columns are `searchFields` on the def, with one index of their own.
 
 ```ts
 // A btree over the filter columns, the sort columns and the key.
@@ -223,7 +223,7 @@ interface QueryState {
 - **The default order on a server grid** must run one way and be answered by an index with no filter whose `sort` is exactly its columns: `listDefaultSortProblems` reports `default_sort_empty`, `default_sort_mixed_direction`, `default_sort_no_index` and the index rules' unknown, repeated and too-long codes, and `validateGridDef` refuses the def with them. A client grid takes any default order.
 - The actions on filters are `setFilter` (the at-th filter on its field, or a new one), `removeFilter` (one, or every filter on a field) and `removeFilterValue`.
 - The search takes 3 to 80 characters. On a server grid it combines with filters an index answers as equalities, and with nothing else.
-- The search is an unranked, case-insensitive substring match (`ILIKE '%term%'`) over the def's `search` columns joined with spaces, backed by a `pg_trgm` GIN index. It is not full-text search: no stemming, no ranking, no order.
+- The search is an unranked, case-insensitive substring match (`ILIKE '%term%'`) over the def's `searchFields` columns joined with spaces, backed by a `pg_trgm` GIN index. It is not full-text search: no stemming, no ranking, no order.
 - The URL is the source of truth: `f.<field>.<op>=<value>` per filter, repeated per list value (`f.status.any_of=open&f.status.any_of=paid`), `_empty` for blank in a list (the token lives only in the codec), `min..max` for a pair (`f.total.between=500..900`), a preset's name (`f.created_at.in_period=last-7-days`), and an empty value for `blank` and `not_blank` (`f.note.blank=`). Then `match=any` (`combine: "or"`), `group=<field>`, `q`, `sort=<field>.<direction>` with further columns after commas (`sort=item_count.desc,total.desc`) and `view`. Keys of the earlier format are ignored. Core's `encodeQuery` and `decodeQuery` are the only codec, in the browser and on the server.
 - A filter, sort, view or reset pushes a history entry. The search replaces. A URL nothing answers is rewritten to the default.
 - Column layout stays out of the URL.
@@ -265,7 +265,7 @@ interface QueryState {
 
 ## Storage
 
-- **One declared index, one `CREATE INDEX`.** A sort index is a btree over its filter columns, its sort columns and the key, with no `WHERE`. The def's `search` is one trigram index over the concatenated columns. A `{ text }` index is a trigram GIN index on that column, and an `{ array }` index a GIN index on the array.
+- **One declared index, one `CREATE INDEX`.** A sort index is a btree over its filter columns, its sort columns and the key, with no `WHERE`. The def's `searchFields` is one trigram index over the concatenated columns. A `{ text }` index is a trigram GIN index on that column, and an `{ array }` index a GIN index on the array.
 - **Paging is keyset**, on the sort and the key, in both directions. With further sort columns the key is every sort column and then the row key. Columns that all run one way compare as one row, `(a, b, id) < ($1, $2, $3)`, which a composite index reads as one range. Mixed directions are spelled out column by column behind a bound on the first, `a <= $1 AND (a < $1 OR (a = $1 AND (b > $2 OR …)))`, and run only over a narrowed set.
 - **A composite order** is one btree over the filter columns, the sort columns and the key. A live total of a query it answers is read in that same order, so the scan still stops at the cap.
 - **An export** is the capped count of the query up to `exportLimit`, then the keyset walk in pages of 1,000, each page encoded and sent as it is read. The narrowed set is sized once for the walk. CSV cells are plain values. Every text cell is quoted, and one that starts with `=`, `+`, `-`, `@`, a tab or a carriage return is led by an apostrophe. `exportLimit: 0` turns the route off.

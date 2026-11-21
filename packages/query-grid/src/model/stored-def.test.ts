@@ -47,8 +47,8 @@ const FULL_DEF: IndexedGridDef = {
   defaultSort: [{ field: "created_at", direction: "desc" }],
   aggregateBy: ["status"],
   laneField: "status",
-  totals: ["total", "quantity"],
-  search: ["customer_name", "note"],
+  totalFields: ["total", "quantity"],
+  searchFields: ["customer_name", "note"],
   orderField: "position",
   indexes: [
     { filter: [], sort: ["created_at"] },
@@ -105,7 +105,7 @@ describe("normalizeStoredGridDef", () => {
     (fields[1].options as unknown[]).pop();
     (fields[1].tones as Record<string, string>).open = "danger";
     (indexes[1].filter as string[]).push("note");
-    (input.totals as string[]).pop();
+    (input.totalFields as string[]).pop();
     fields.pop();
     input.id = "changed";
     expect(result).toEqual({ ok: true, def: FULL_DEF });
@@ -249,8 +249,8 @@ describe("normalizeStoredGridDef", () => {
       [storedWith({ defaultSort: undefined }), "defaultSort"],
       [storedWith({ defaultSort: "id" }), "defaultSort"],
       [storedWith({ indexes: {} }), "indexes"],
-      [storedWith({ search: "note" }), "search"],
-      [storedWith({ totals: [7] }), "totals.0"],
+      [storedWith({ searchFields: "note" }), "searchFields"],
+      [storedWith({ totalFields: [7] }), "totalFields.0"],
       [storedWith({ aggregateBy: null }), "aggregateBy"],
       [storedWith({ orderField: 7 }), "orderField"],
       [storedField(2, { key: "Customer" }), "fields.2.key"],
@@ -388,8 +388,8 @@ describe("normalizeStoredGridDef", () => {
       const fields = def.fields as Record<string, unknown>[];
       fields[2].lookup = { labelField: "gone_a" };
       def.aggregateBy = ["gone_b"];
-      def.totals = ["total", "gone_c"];
-      def.search = ["gone_d"];
+      def.totalFields = ["total", "gone_c"];
+      def.searchFields = ["gone_d"];
       def.orderField = "gone_e";
       def.indexes = [
         { filter: ["gone_f"], sort: ["gone_g", "gone_h"] },
@@ -406,8 +406,8 @@ describe("normalizeStoredGridDef", () => {
     ).toEqual([
       ["stored_unknown_field", "fields.2.lookup.labelField", "gone_a"],
       ["stored_unknown_field", "aggregateBy.0", "gone_b"],
-      ["stored_unknown_field", "totals.1", "gone_c"],
-      ["stored_unknown_field", "search.0", "gone_d"],
+      ["stored_unknown_field", "totalFields.1", "gone_c"],
+      ["stored_unknown_field", "searchFields.0", "gone_d"],
       ["stored_unknown_field", "orderField", "gone_e"],
       ["stored_unknown_field", "indexes.0.filter.0", "gone_f"],
       ["stored_unknown_field", "indexes.0.sort.0", "gone_g"],
@@ -431,11 +431,11 @@ describe("normalizeStoredGridDef", () => {
     expect(listProblems(storedWith({ laneField: "note" }))).toEqual([
       invalidAt("laneField"),
     ]);
-    expect(listProblems(storedWith({ totals: ["total", "position"] }))).toEqual(
-      [invalidAt("totals.1")],
-    );
+    expect(
+      listProblems(storedWith({ totalFields: ["total", "position"] })),
+    ).toEqual([invalidAt("totalFields.1")]);
     expect(listProblems(storedField(5, { nullable: true }))).toEqual([
-      invalidAt("totals.1"),
+      invalidAt("totalFields.1"),
     ]);
     expect(listProblems(storedWith({ orderField: "total" }))).toEqual([
       invalidAt("orderField"),
@@ -450,8 +450,8 @@ describe("normalizeStoredGridDef", () => {
       const fields = def.fields as Record<string, unknown>[];
       fields.push({ key: "note", label: "Note again", type: "text" });
       (fields[1].options as unknown[]).push({ value: "open", label: "Open 2" });
-      def.totals = ["total", "total"];
-      def.search = ["note", "note"];
+      def.totalFields = ["total", "total"];
+      def.searchFields = ["note", "note"];
       def.indexes = [
         {
           filter: ["status", "status"],
@@ -470,9 +470,12 @@ describe("normalizeStoredGridDef", () => {
       },
       {
         code: "stored_duplicate",
-        params: { path: "totals.1", value: "total" },
+        params: { path: "totalFields.1", value: "total" },
       },
-      { code: "stored_duplicate", params: { path: "search.1", value: "note" } },
+      {
+        code: "stored_duplicate",
+        params: { path: "searchFields.1", value: "note" },
+      },
       {
         code: "stored_duplicate",
         params: { path: "indexes.0.sort.2", value: "total" },
@@ -485,8 +488,8 @@ describe("normalizeStoredGridDef", () => {
       Array.from({ length: count }, () => value);
     const cases: [Record<string, unknown>, string, number][] = [
       [storedWith({ fields: many(201, {}) }), "fields", 200],
-      [storedWith({ totals: many(21, "total") }), "totals", 20],
-      [storedWith({ search: many(21, "note") }), "search", 20],
+      [storedWith({ totalFields: many(21, "total") }), "totalFields", 20],
+      [storedWith({ searchFields: many(21, "note") }), "searchFields", 20],
       [storedWith({ indexes: many(101, {}) }), "indexes", 100],
       [storedField(7, { options: many(501, {}) }), "fields.7.options", 500],
       [

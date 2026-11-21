@@ -71,8 +71,8 @@ export interface BaseGridDef<F extends BaseFieldDef = BaseFieldDef> {
   defaultSort: SortState[];
   aggregateBy?: string[];
   laneField?: string;
-  totals?: string[];
-  search?: string[];
+  totalFields?: string[];
+  searchFields?: string[];
   orderField?: string;
   key?: string;
 }
@@ -148,13 +148,13 @@ export function getFieldLabel(def: BaseGridDef, key: string): string {
 }
 
 export function listSearchFields(def: BaseGridDef): string[] {
-  return def.search ?? [];
+  return def.searchFields ?? [];
 }
 
 export function listTotalFields<F extends BaseFieldDef>(
   def: BaseGridDef<F>,
 ): F[] {
-  return (def.totals ?? []).flatMap((key) => getField(def, key) ?? []);
+  return (def.totalFields ?? []).flatMap((key) => getField(def, key) ?? []);
 }
 
 const RANGE_TYPES: FieldType[] = [

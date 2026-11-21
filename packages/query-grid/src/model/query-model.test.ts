@@ -361,7 +361,7 @@ describe("the memory source", () => {
   });
 
   test("no search fields means no search", () => {
-    const bare = memoryCapabilities({ ...TEST_DEF, search: undefined });
+    const bare = memoryCapabilities({ ...TEST_DEF, searchFields: undefined });
     expect(bare.canRun({ ...BASE, search: "abc" })).toBe(false);
     expect(bare.searchFields).toEqual([]);
   });
@@ -370,7 +370,7 @@ describe("the memory source", () => {
     const keys = ["status", "total", "created_at"];
     const small = {
       ...TEST_DEF,
-      search: [],
+      searchFields: [],
       fields: TEST_DEF.fields.filter((field) => keys.includes(field.key)),
     };
     const context = { ...MEMORY, capabilities: memoryCapabilities(small) };

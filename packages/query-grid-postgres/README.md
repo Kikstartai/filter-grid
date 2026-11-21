@@ -26,7 +26,7 @@ const ORDERS: PostgresGridDef = {
     { filter: ["status_code"], sort: ["created_at"] },
     { text: "customer_name" },
   ],
-  search: ["customer_name", "order_number"],
+  searchFields: ["customer_name", "order_number"],
   aggregateBy: ["status_code"],
   aggregateTable: "order_status_counts",
   laneField: "status_code",
@@ -46,7 +46,7 @@ export const POST = (request: Request) => handle(request);
 ```
 
 - **`createGridHandler({ def, execute, basePath?, limits?, options?, moves?, onError? })`** turns a fetch-standard `Request` into a `Response`. It answers the page, `/count`, `/total`, `/facets`, `/groups`, `/narrowed` and `/limits` itself, and `/options`, `/transitions` and `POST /lane` through the `options` and `moves` hooks, with `to` checked against `laneField`; an omitted hook is a 404. A refusal is a 400, a refused transition a 409, anything else a 500. Every read gets `request.signal` as the third argument of `execute` and of the `options` and `transitions` hooks, so the host can cancel the statement of a dropped request; an aborted request is a 499 and is not passed to `onError`. Error bodies are `{ error, message, code, params }`: codes, never sentences.
-- **Indexes.** An `IndexDef` is a sort index `{ filter, sort }`, a text index `{ text }` or an array index `{ array }`; the def's `search` columns get one more index, a trigram GIN. The `IndexDef` type, `getIndex` and the other index helpers come from core; here `validateGridDef` checks a def against Postgres's rules, and `generateGridMigration` writes one `CREATE INDEX` per `IndexDef` plus the aggregate table and its triggers. `listMissingIndexes` compares the def with `pg_indexes`; a partial index never counts. `listAggregateObjects` names the aggregate table's columns, functions and triggers.
+- **Indexes.** An `IndexDef` is a sort index `{ filter, sort }`, a text index `{ text }` or an array index `{ array }`; the def's `searchFields` columns get one more index, a trigram GIN. The `IndexDef` type, `getIndex` and the other index helpers come from core; here `validateGridDef` checks a def against Postgres's rules, and `generateGridMigration` writes one `CREATE INDEX` per `IndexDef` plus the aggregate table and its triggers. `listMissingIndexes` compares the def with `pg_indexes`; a partial index never counts. `listAggregateObjects` names the aggregate table's columns, functions and triggers.
 - **Data source capabilities** are core's: `createHttpSource(def, basePath)` builds them from the def's indexes, so the client offers what this server accepts.
 - **One def per grid.** `PostgresGridDef` is core's `BaseGridDef` plus `table`, `indexes` and `aggregateTable`. A host's grid def can also carry React `cell`s for the React package; this package ignores them.
 - **Limits.** `limits` on the handler, or the last argument of a runner function, overrides any of `pageLimit` (200), `countCap` (10,000), `searchLimit` (500), `searchBudgetMs` (120) and `narrowLimit`. Passing nothing keeps the defaults, and a value that is no positive integer throws when the handler is made.

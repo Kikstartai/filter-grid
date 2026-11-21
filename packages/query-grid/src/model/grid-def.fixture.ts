@@ -18,8 +18,8 @@ export const TEST_DEF: BaseGridDef = {
   defaultSort: [{ field: "created_at", direction: "desc" }],
   aggregateBy: ["status"],
   laneField: "status",
-  totals: ["total", "number"],
-  search: TEST_SEARCH_FIELDS,
+  totalFields: ["total", "number"],
+  searchFields: TEST_SEARCH_FIELDS,
   fields: [
     { key: "id", label: "ID", type: "id" },
     { key: "number", label: "Number", type: "integer" },

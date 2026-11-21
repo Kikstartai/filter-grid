@@ -509,7 +509,7 @@ async function benchAggregate(client: Client): Promise<Result[]> {
   if (!sql) {
     return [];
   }
-  const totals = ORDERS_GRID_DEF.totals.join(", ");
+  const totals = ORDERS_GRID_DEF.totalFields.join(", ");
   return [
     await measure(
       client,
@@ -932,10 +932,10 @@ async function main(): Promise<void> {
   const exported = await benchExport(client, total);
   results.push(...exported);
   console.log(`export: ${exported.length} queries`);
-  const search = await benchSearch(client, ORDERS_GRID_DEF.search);
+  const search = await benchSearch(client, ORDERS_GRID_DEF.searchFields);
   results.push(...search);
   console.log(
-    `${describeSearch(ORDERS_GRID_DEF.search)}: ${search.length} queries`,
+    `${describeSearch(ORDERS_GRID_DEF.searchFields)}: ${search.length} queries`,
   );
   const aggregated = await benchAggregate(client);
   results.push(...aggregated);

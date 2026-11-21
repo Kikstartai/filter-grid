@@ -186,6 +186,6 @@ export const ORDERS_GRID_DEF = {
   aggregateBy: [ORDERS_LANE_FIELD],
   aggregateTable: "order_status_counts",
   laneField: ORDERS_LANE_FIELD,
-  totals: ["total", "item_count"],
-  search: ["customer_name", "order_number"],
+  totalFields: ["total", "item_count"],
+  searchFields: ["customer_name", "order_number"],
 } satisfies GridDef & PostgresGridDef;

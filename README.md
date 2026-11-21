@@ -70,7 +70,7 @@ export const ORDERS_GRID_DEF = {
   aggregateBy: ["status_code"],
   aggregateTable: "order_status_counts",
   laneField: "status_code",
-  totals: ["total", "item_count"],
+  totalFields: ["total", "item_count"],
   fields: [
     { key: "id", label: "ID", type: "id", hidden: true },
     {
@@ -101,16 +101,16 @@ export const ORDERS_GRID_DEF = {
     { filter: ["status_code"], sort: ["total"] },
     { text: "customer_name" },
   ],
-  search: ["customer_name", "order_number"],
+  searchFields: ["customer_name", "order_number"],
 } satisfies GridDef & PostgresGridDef;
 ```
 
 - The React package reads the fields, their cells, the sort, `aggregateBy`, `laneField` and the totals, and ignores `table` and `aggregateTable`.
-- The Postgres package reads the fields, the indexes, `search`, `aggregateBy`, `totals` and the storage, and ignores `cell`.
+- The Postgres package reads the fields, the indexes, `searchFields`, `aggregateBy`, `totalFields` and the storage, and ignores `cell`.
 - **Aggregate by** keeps one row per distinct set of values of the named fields. Each row holds its row count and a sum for every total field, so a selection made only on those fields gets exact counts and totals at any size. Each field is non-null with fixed options, and the aggregate holds at most 10,000 rows (`AGGREGATE_ROWS_MAX`, the product of the option counts).
 - **Totals** sum the named number fields over the selected rows. Each is also a sum column in the aggregate, so it is read exactly from the aggregate when the selection allows; otherwise it is summed live, only up to a cap.
 - `laneField` is the board's lane field, one of the aggregated fields; a board move changes it.
-- The in-memory source reads the fields and `search`, and ignores indexes and storage.
+- The in-memory source reads the fields and `searchFields`, and ignores indexes and storage.
 - The types are layers, each with its own name: core's `BaseGridDef` and `BaseFieldDef`, the React package's `GridDef` and `FieldDef` (the base plus `cell`), the Postgres package's `PostgresGridDef` (the base plus `table`, `indexes` and `aggregateTable`). A `BaseGridDef` passes wherever a `GridDef` is expected.
 - One object means the table and aggregate-table names are in the browser bundle, and the def file is a `.tsx` the server imports. A host that wants neither writes the layers as separate objects; the types allow both.
 
@@ -778,7 +778,7 @@ if (!result.ok) {
 const def = { ...result.def, table: "orders" } satisfies PostgresGridDef;
 ```
 
-- It accepts the core def and its indexes: `id`, `fields`, `defaultSort`, `aggregateBy`, `laneField`, `totals`, `search`, `orderField`, `key` and `indexes`, each `{ filter, sort }`, `{ text }` or `{ array }`.
+- It accepts the core def and its indexes: `id`, `fields`, `defaultSort`, `aggregateBy`, `laneField`, `totalFields`, `searchFields`, `orderField`, `key` and `indexes`, each `{ filter, sort }`, `{ text }` or `{ array }`.
 - **It checks the shape, not the truth.** A stored def can name any column and claim any index. Pass `{ fields: [...] }` to hold it to the columns it may show, so a stored def cannot reach one the host never meant to expose, and run `listMissingIndexes` against the database before serving it: an index the def declares and the table lacks is a sort over the whole table.
 - An unknown key is `stored_unknown_key`, a wrong shape `stored_invalid`, a reference to a field the def lacks `stored_unknown_field`, a repeat `stored_duplicate` and an oversized list `stored_too_many`. It never throws and reports up to 50 problems.
 - **Storage is the host's.** `table` and `aggregateTable` are refused, so stored JSON never names a table; the host adds them and runs `validateGridDef` for the Postgres rules.
@@ -939,7 +939,7 @@ Without React at all, core is the whole model: `createQueryStore`, `createFeed`,
 
 ## The in-memory data source
 
-`createMemorySource(def, rows)` from `@kikstart/query-grid/memory` runs the same parts and hooks over rows already loaded in full. It filters, sorts, counts and totals in JavaScript. Indexes do not apply: every field is a filter and a sort, offered in any combination, with several values per field, and the facet counts follow every other filter. The def's `search` lists the fields the search looks in; without it there is no search, and on a server grid it is also the columns of the trigram index. The source reports every move between lanes as allowed; a host that restricts them passes `transitions` to `StatusBoard`.
+`createMemorySource(def, rows)` from `@kikstart/query-grid/memory` runs the same parts and hooks over rows already loaded in full. It filters, sorts, counts and totals in JavaScript. Indexes do not apply: every field is a filter and a sort, offered in any combination, with several values per field, and the facet counts follow every other filter. The def's `searchFields` lists the fields the search looks in; without it there is no search, and on a server grid it is also the columns of the trigram index. The source reports every move between lanes as allowed; a host that restricts them passes `transitions` to `StatusBoard`.
 
 ```tsx
 import { createMemorySource } from "@kikstart/query-grid/memory";
@@ -978,7 +978,7 @@ type IndexDef = SortIndexDef | TextIndexDef | ArrayIndexDef;
 
 - a sort index answers `any_of`, `equals`, `blank` and `not_blank` on its `filter` fields, its order, and a range on `sort[0]` when that is a number or a date
 - a text index answers `contains`, `starts_with` and `ends_with`, and an array index `any_of` and `all_of`, under the search budget
-- the def's `search` is a list of columns matched by substring
+- the def's `searchFields` is a list of columns matched by substring
 
 The demo's orders grid declares eleven sort indexes, one text index and the search:
 
@@ -1046,7 +1046,7 @@ The search is `(<columns joined with spaces>) ILIKE '%term%'` through the trigra
 
 ### Totals
 
-`totals` lists the money or integer fields the footer sums, one cell per field. `/total` answers one result per field, and only in the two cases an index or the aggregate answers:
+`totalFields` lists the money or integer fields the footer sums, one cell per field. `/total` answers one result per field, and only in the two cases an index or the aggregate answers:
 
 - **From the aggregate table.** The query is an aggregate query (nothing, or one or more statuses): the aggregate table holds one `<field>_sum` column per total field, and the totals are one `SUM … GROUP BY` read of it.
 - **Live, under the cap.** The filtered result has at most 10,000 rows: one query sums every total field over the index scan, which stops at row 10,001. With one plain value per field that scan is read in sort order; with several values, not empty or Match any it is capped unordered, like the count, so it reads the matching rows and never walks a sort index to its end.

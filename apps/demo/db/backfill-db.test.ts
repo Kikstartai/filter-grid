@@ -15,7 +15,7 @@ const PROBE: PostgresGridDef = {
   defaultSort: [{ field: "created_at", direction: "desc" }],
   aggregateBy: ["kind"],
   aggregateTable: `${TABLE}_counts`,
-  totals: ["amount", "units"],
+  totalFields: ["amount", "units"],
   fields: [
     { key: "id", label: "ID", type: "id" },
     {
@@ -211,7 +211,7 @@ describe("the counter backfill", () => {
   test("a total added later is exact after the next run, and the switch waits for its count", async () => {
     const WIDER: PostgresGridDef = {
       ...PROBE,
-      totals: [...(PROBE.totals ?? []), "weight"],
+      totalFields: [...(PROBE.totalFields ?? []), "weight"],
       fields: [
         ...PROBE.fields,
         { key: "weight", label: "Weight", type: "integer" },

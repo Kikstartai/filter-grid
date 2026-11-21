@@ -30,7 +30,7 @@ const TAMPERED = {
   ...VALID,
   table: "users",
   onLoad: "alert(1)",
-  totals: ["salary"],
+  totalFields: ["salary"],
   fields: [
     ...VALID.fields,
     { key: "constructor", label: "Constructor", type: "text" },

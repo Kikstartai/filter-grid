@@ -262,7 +262,7 @@ describe("counts and totals", () => {
       values: ["north"],
     });
     expect(() =>
-      buildCappedTotalSql({ ...TEST_DEF, totals: undefined }, query),
+      buildCappedTotalSql({ ...TEST_DEF, totalFields: undefined }, query),
     ).toThrow("no totals");
   });
 
@@ -353,7 +353,7 @@ describe("counts and totals", () => {
       values: [["open"], ["north", "south"]],
     });
     expect(
-      buildAggregateSql({ ...TWO_DEF, totals: undefined }, [], "region"),
+      buildAggregateSql({ ...TWO_DEF, totalFields: undefined }, [], "region"),
     ).toEqual({
       text: "SELECT region AS value, coalesce(sum(row_count), 0)::float8 AS count FROM thing_counts GROUP BY region",
       values: [],
@@ -455,7 +455,7 @@ describe("counts and totals", () => {
 
   test("a grid without totals answers none and reads nothing", async () => {
     const { execute, seen } = recordingExecutor([]);
-    const bare = { ...TEST_DEF, totals: undefined };
+    const bare = { ...TEST_DEF, totalFields: undefined };
     expect(await listGridTotals(bare, execute, BASE)).toEqual([]);
     expect(seen).toEqual([]);
   });
@@ -654,7 +654,7 @@ describe("generated DDL", () => {
       table: long,
       aggregateBy: undefined,
       aggregateTable: undefined,
-      search: undefined,
+      searchFields: undefined,
       indexes: [
         { filter: [], sort: ["created_at"] },
         { filter: ["status", "region"], sort: ["created_at"] },
@@ -714,7 +714,7 @@ describe("generated DDL", () => {
     expect(
       validateGridDefs([
         TEST_DEF,
-        { ...TEST_DEF, id: "things-untotalled", totals: undefined },
+        { ...TEST_DEF, id: "things-untotalled", totalFields: undefined },
       ]),
     ).toEqual([
       "things-untotalled: aggregate table thing_status_counts is declared with two definitions",

@@ -125,7 +125,7 @@ describe("GET /export", () => {
     expect(fake.seen[0].text).toContain("LIMIT 6) capped");
   });
 
-  test("a query the counter table counts is refused from the counter alone", async () => {
+  test("a query the aggregate counts is refused from the aggregate alone", async () => {
     const fake = createFake(8);
     const response = await createHandler(fake, 5)("/export");
     expect(response.status).toBe(400);

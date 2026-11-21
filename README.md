@@ -20,7 +20,7 @@ Three packages, released together at the same version.
 | ------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `@kikstart/query-grid`          | nothing                   | the core: the query contract, indexes and data source capabilities, URL codec, validation, offers, feeds, the board, the data source contract. No React, no DOM, no `pg` |
 | `@kikstart/query-grid-react`    | core, React, UI SDK, nuqs | controlled base components, the provider and hooks, and the same components bound to the query state                                                                     |
-| `@kikstart/query-grid-postgres` | core                      | the server: def validation, the SQL builder over the declared indexes, keyset paging, index and counter DDL, and one request handler. No React, no `pg` either           |
+| `@kikstart/query-grid-postgres` | core                      | the server: def validation, the SQL builder over the declared indexes, keyset paging, index and aggregate DDL, and one request handler. No React, no `pg` either         |
 
 There is one query contract, in core. The React package encodes a query with core's `encodeQuery`, the Postgres package decodes it with core's `decodeQuery`, and both validate with core's `validateQueryValues`.
 
@@ -56,7 +56,7 @@ import "@kikstart/query-grid-react/styles.css";
 
 ## Quick start
 
-Write one def per grid: its fields (with a `cell` on any field that needs one), its indexes, its sort, facet and totals, and its storage. Each package reads its own slice of it, so the keys and types cannot drift. The library has no domain names of its own; a host passes its defs in.
+Write one def per grid: its fields (with a `cell` on any field that needs one), its indexes, its sort, the fields it aggregates by, its lane field and totals, and its storage. Each package reads its own slice of it, so the keys and types cannot drift. The library has no domain names of its own; a host passes its defs in.
 
 ```tsx
 // orders-grid-def.tsx
@@ -67,7 +67,9 @@ export const ORDERS_GRID_DEF = {
   id: "orders",
   table: "orders",
   defaultSort: [{ field: "created_at", direction: "desc" }],
-  facet: { field: "status_code", counterTable: "order_status_counts" },
+  aggregateBy: ["status_code"],
+  aggregateTable: "order_status_counts",
+  laneField: "status_code",
   totals: ["total", "item_count"],
   fields: [
     { key: "id", label: "ID", type: "id", hidden: true },
@@ -103,13 +105,16 @@ export const ORDERS_GRID_DEF = {
 } satisfies GridDef & PostgresGridDef;
 ```
 
-- The React package reads the fields, their cells, the sort, the facet and the totals, and ignores `table` and `counterTable`.
-- The Postgres package reads the fields, the indexes, `search` and the storage, and ignores `cell`.
+- The React package reads the fields, their cells, the sort, `aggregateBy`, `laneField` and the totals, and ignores `table` and `aggregateTable`.
+- The Postgres package reads the fields, the indexes, `search`, `aggregateBy`, `totals` and the storage, and ignores `cell`.
+- **Aggregate by** keeps one row per distinct set of values of the named fields. Each row holds its row count and a sum for every total field, so a selection made only on those fields gets exact counts and totals at any size. Each field is non-null with fixed options, and the aggregate holds at most 10,000 rows (`AGGREGATE_ROWS_MAX`, the product of the option counts).
+- **Totals** sum the named number fields over the selected rows. Each is also a sum column in the aggregate, so it is read exactly from the aggregate when the selection allows; otherwise it is summed live, only up to a cap.
+- `laneField` is the board's lane field, one of the aggregated fields; a board move changes it.
 - The in-memory source reads the fields and `search`, and ignores indexes and storage.
-- The types are layers, each with its own name: core's `BaseGridDef` and `BaseFieldDef`, the React package's `GridDef` and `FieldDef` (the base plus `cell`), the Postgres package's `PostgresGridDef` (the base plus `table`, `indexes` and `facet.counterTable`). A `BaseGridDef` passes wherever a `GridDef` is expected.
-- One object means the table and counter-table names are in the browser bundle, and the def file is a `.tsx` the server imports. A host that wants neither writes the layers as separate objects; the types allow both.
+- The types are layers, each with its own name: core's `BaseGridDef` and `BaseFieldDef`, the React package's `GridDef` and `FieldDef` (the base plus `cell`), the Postgres package's `PostgresGridDef` (the base plus `table`, `indexes` and `aggregateTable`). A `BaseGridDef` passes wherever a `GridDef` is expected.
+- One object means the table and aggregate-table names are in the browser bundle, and the def file is a `.tsx` the server imports. A host that wants neither writes the layers as separate objects; the types allow both.
 
-Generate the DDL from it: one `CREATE INDEX` per declared index, then the counter table and its triggers. `listTableMigrations` takes every grid def you have and returns one migration per table.
+Generate the DDL from it: one `CREATE INDEX` per declared index, then the aggregate table and its triggers. `listTableMigrations` takes every grid def you have and returns one migration per table.
 
 ```ts
 import { listTableMigrations } from "@kikstart/query-grid-postgres";
@@ -122,7 +127,7 @@ for (const migration of listTableMigrations([ORDERS_GRID_DEF])) {
 }
 ```
 
-Run its statements one at a time, outside a transaction (`psql -f` does; or send each of `migration.steps` on its own): the indexes are built `CONCURRENTLY`, and the counter steps open their own short transactions.
+Run its statements one at a time, outside a transaction (`psql -f` does; or send each of `migration.steps` on its own): the indexes are built `CONCURRENTLY`, and the aggregate steps open their own short transactions.
 
 Serve it with one handler. The executor is yours; the handler validates the index before any SQL exists.
 
@@ -148,17 +153,17 @@ export const POST = (request: Request) => handle(request);
 
 `createGridHandler` takes a fetch-standard `Request` and returns a `Response`, so it runs under Next.js, Hono, Bun or a Worker. It answers the routes `createHttpSource` calls:
 
-| Route              | Answers                                                                                                              | From                         |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
-| `GET /`            | a keyset page: `{ rows, nextCursor, hasNext }`; `limit` sets the page size                                           | built in                     |
-| `GET /count`       | `{ count, capped, source }`; `exact=1` asks for the exact count                                                      | built in                     |
-| `GET /total`       | one result per total field: `{ field, available, sum, rows, source }` or `{ field, available: false, code, params }` | built in                     |
-| `GET /facets`      | `[{ value, count, sums }]` from the counter table, `sums` keyed by total field; it ignores the query                 | built in                     |
-| `GET /export`      | the whole filtered result as CSV, streamed; `columns` names the fields (see "Export")                                | built in                     |
-| `GET /options`     | `[{ value, label }]` for a lookup field (`field`, `query`, `value`)                                                  | the `options` hook           |
-| `GET /transitions` | `[[from, to]]`, for the board                                                                                        | the `moves.transitions` hook |
-| `POST /status`     | `{ id, to }` moves one row and returns it, for the board                                                             | the `moves.change` hook      |
-| `POST /order`      | `{ id, after, before }` moves one row in a manual order and returns the rows it changed (see "Row reorder")          | the `reorder.move` hook      |
+| Route              | Answers                                                                                                               | From                         |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| `GET /`            | a keyset page: `{ rows, nextCursor, hasNext }`; `limit` sets the page size                                            | built in                     |
+| `GET /count`       | `{ count, capped, source }`; `exact=1` asks for the exact count                                                       | built in                     |
+| `GET /total`       | one result per total field: `{ field, available, sum, rows, source }` or `{ field, available: false, code, params }`  | built in                     |
+| `GET /facets`      | `[{ field, value, count, sums }]` from the aggregate table, one set per aggregated field, `sums` keyed by total field | built in                     |
+| `GET /export`      | the whole filtered result as CSV, streamed; `columns` names the fields (see "Export")                                 | built in                     |
+| `GET /options`     | `[{ value, label }]` for a lookup field (`field`, `query`, `value`)                                                   | the `options` hook           |
+| `GET /transitions` | `[[from, to]]`, for the board                                                                                         | the `moves.transitions` hook |
+| `POST /lane`       | `{ id, to }` moves one row to another lane and returns it, for the board; `to` is checked against `laneField`         | the `moves.change` hook      |
+| `POST /order`      | `{ id, after, before }` moves one row in a manual order and returns the rows it changed (see "Row reorder")           | the `reorder.move` hook      |
 
 - A refusal is a 400, a refused transition a 409, an omitted hook or an unknown route a 404, the wrong method a 405 and anything else a 500 that carries no detail.
 - A `POST` body is read only as `application/json`, so a form posted from another site never reaches a hook.
@@ -205,7 +210,7 @@ export function Orders() {
       <FilterBar />
       <FilterSidebar />
       <FilterChips />
-      <FacetPanel />
+      <FacetPanel field="status_code" />
       <DataGrid />
       <TotalFooter />
     </OrdersQueryProvider>
@@ -213,7 +218,8 @@ export function Orders() {
 }
 ```
 
-- `createHttpSource(def, basePath)` builds its capabilities from the def's own indexes and facet, so the host passes none.
+- `createHttpSource(def, basePath)` builds its capabilities from the def's own indexes and `aggregateBy`, so the host passes none.
+- The bound `FacetPanel` takes `field`, the aggregated field it shows: a layout choice, like `fields` on `FilterBar`.
 - The provider always takes a `source`. An HTTP source holds no rows, so it can sit at module scope, as above. A memory source holds its rows, so create it once per mount (`useState(() => createMemorySource(…))`).
 - A def carries `cell` functions and a source is functions, so neither crosses from a server component to a client one: the provider module is the client boundary, and a server component composes the parts inside it.
 - `def.id` names the grid: it keys the column state the provider keeps in `localStorage`. Pass `columnPersistence` to keep it elsewhere, or `NO_PERSISTENCE` to keep it nowhere.
@@ -237,13 +243,12 @@ import { NuqsAdapter } from "nuqs/adapters/next/app";
 
 ## Data source capabilities
 
-The client parts read no table, no index and no counter table. What they need to know about the server is one small object:
+The client parts read no table, no index and no aggregate table. What they need to know about the server is one small object:
 
 ```ts
 interface DataSourceCapabilities {
   holdsAllRows: boolean;
   searchIsOrdered: boolean;
-  facetCountsFollowFilters: boolean;
   narrowLimited: boolean;
   combineOr: boolean;
   canRun(query: QueryState): boolean;
@@ -255,13 +260,13 @@ interface DataSourceCapabilities {
   thenByFields: string[];
   sortOrders: string[][];
   searchFields: string[];
-  isFacetCountExact(query: QueryState): boolean;
+  isFacetCountExact(query: QueryState, field: string): boolean;
 }
 ```
 
 - Core's `gridDefCapabilities(def)` builds it from the same indexes the server enforces, so the controls offer exactly what the handler accepts. `createHttpSource` calls it with the def, once per source. The index types and `getIndex` live in core for that reason: they describe what can be answered, and only what talks to Postgres lives in the Postgres package.
 - `memoryCapabilities(def)` builds it for the in-memory source, where every field takes every operator of its kind.
-- `holdsAllRows`, `searchIsOrdered` and `facetCountsFollowFilters` say how the source behaves instead of which kind it is: true for the in-memory source, false for an index-backed one.
+- `holdsAllRows` and `searchIsOrdered` say how the source behaves instead of which kind it is: true for the in-memory source, false for an index-backed one.
 - **What may be filtered comes from the data alone.** A field def says nothing about filtering. `filterOps` names, per field, the operators the source could ever answer: on a server grid every operator of the field's kind that some tier answers (a choice field's `any of` and `none of` only when an index names it), on a client grid every operator of the field's kind. `canRun` then says, query by query, which can be used now. An operator that cannot be used now stays in the menu, disabled, with its reason.
 - **Every field gets one control**: an operator select and a value editor picked by the operator's shape (see "Operators"). `groupFields` is every field in an index's `filter` but a bare id. On a server grid many operators run over a narrowed set (see "The narrowed set"); `isNarrowed` says which query does, and `narrowLimited` that the source limits it at all.
 - Everything in the client that used to read indexes reads this instead: the provider's URL guard, `applyAction`, `listOffers`, the sort control, the search, the facet panel and the board.
@@ -269,7 +274,7 @@ interface DataSourceCapabilities {
 ## The two patterns
 
 - **The SQL executor is a Strategy.** `SqlExecutor` is one function, `(sql, settings?, signal?) => Promise<rows>`. The runner decides what to run and under which statement budget, and hands every read the `signal` of its request, so an executor can cancel the statement of a request the client dropped (the demo's does: it starts each statement with a `/* qg:<uuid> */` marker and cancels through `pg_stat_activity` by that marker, never by a pid, so the cancel holds behind any transaction pooler, and its 5 s budget is a `SET LOCAL` in each statement's transaction); such a request is answered 499 and is not reported; the host decides how: `pg`, a serverless driver, a tenant router, a read replica. A value in `sql.values` is a string or, for several values of one field, an array of strings. The client's `DataSource` is the same pattern one layer up: `createHttpSource` and `createMemorySource` are two strategies behind the same parts.
-- **The defs are models the engine reads.** Fields, indexes, the facet and the totals are plain data. The offers, the SQL, the DDL, the chips and the controls are all derived from them, so the design is metadata-driven and a host can build its defs from its own database or configuration at runtime. The library accepts a def as input and never imports one.
+- **The defs are models the engine reads.** Fields, indexes, the aggregated fields and the totals are plain data. The offers, the SQL, the DDL, the chips and the controls are all derived from them, so the design is metadata-driven and a host can build its defs from its own database or configuration at runtime. The library accepts a def as input and never imports one.
 
 ## Base components
 
@@ -370,7 +375,7 @@ Filters are AND-combined unless Match any is on (see "The narrowed set"). Within
 - A list takes at most `maxValues` values, 20 unless the field says otherwise. Core validates it, `applyAction` refuses to pass it, and the server refuses it with `too_many_values` and the cap in `params`.
 - Every index takes several values on its filter fields. No index opts out, and every list editor takes several values.
 - A list editor is a UI SDK Select in `multiple` mode, or a Combobox with chips for a lookup field. `FilterChips` shows one chip per filter, listing its values, each with its own remove button.
-- Several values of the facet field read the sum of their counters, for the count, the totals and the facet panel. The board shows one lane per selected value.
+- Several values of an aggregated field read the sum of their aggregate rows, for the count, the totals and the facet panel. The board shows one lane per selected value.
 - The in-memory source matches any of the values.
 
 ## Operators
@@ -514,7 +519,7 @@ A scope is a filter the user did not choose and cannot see: the folder a file li
 - **It is never the user's.** The query, the URL, the chips and the active-filter count hold only what the user picked. A scoped field has no control, no URL key and is no group, so the page's address bar cannot widen the scope either. A request written by hand still can: see the last point.
 - **It decides what runs.** The capabilities answer for the scoped query, so on a server grid a scope needs an index like any filter: the scope's fields sit in the `filter` of the indexes the grid uses.
 - **Match any is withdrawn** while a scope is set. It would OR the scope with the user's filters.
-- **Facet counts** follow the scope on a client grid. A server grid's counter table counts the whole table, so its facet counts are not shown under a scope.
+- **Facet counts** follow the scope on a client grid. On a server grid they show while the scoped query is still an aggregate query, that is when the scope's fields are aggregated, and hide otherwise.
 - **Lookup options are not scoped.** `fetchOptions` takes a field and a search text, never the query, so a lookup under a scope may list a value no row in the scope has.
 - **A scope is read once**, like the def. A grid whose scope changes is another grid: give the provider a `key`, as above, and it starts again with the new scope and the same URL.
 - A scope narrows what a user sees for convenience. It is not access control: the request still carries the filter, so the rows a user may not read are the handler's and the database's to refuse.
@@ -592,7 +597,7 @@ Some operations have no index to answer them at any size: an OR across fields, a
 - **Ranges on any date or number field.** A range on a number or date field that is an index's `sort[0]` is still answered by that index while the grid sorts by it. Any other range, and a second one, is a filter over the narrowed rows.
 - **Text filters.** `?f.note.contains=gift` is `note ILIKE '%gift%'` over the narrowed rows; a field with a `{ text }` index skips the narrowed set (see "Text and array indexes").
 - **Negations, blanks and arrays.** `not_between`, `not_equals`, `not_contains` and `none_of` on a lookup are always filters over the narrowed rows. So are `blank` and `not_blank` on a field no index holds, and an array filter on a field with no index.
-- **The size** comes from the count the grid already has: the indexed filters counted up to the limit, or read exactly from the counter table when they filter on the facet alone. A small table qualifies with no filter at all. `GET /narrowed` answers it and the offers read it.
+- **The size** comes from the count the grid already has: the indexed filters counted up to the limit, or read exactly from the aggregate table for an aggregate query. A small table qualifies with no filter at all. `GET /narrowed` answers it and the offers read it.
 - **Over the limit** the controls stay visible and are held with the reason: `Narrow by Status or Customer account first: 620 000 rows.` in the control's `title`, and as text in the sidebar.
 - **The server checks again.** Before a narrowed query runs it counts the core itself and refuses past the limit with `narrow_first`, so a typed URL cannot run one. The statement then runs with `enable_seqscan = off`; the executor's statement timeout stays the safety net.
 - **The in-memory source** takes all of them with no limit.
@@ -603,7 +608,7 @@ Some operations have no index to answer them at any size: an OR across fields, a
 
 `?group=status_code` groups the grid by one field. There are no nested groups.
 
-- **By the counted field** the headers are the counter table: each value's count and every total, in one read, at any table size. With another filter active they fall back to one capped live count per value, like the grid's own count, and carry no sums.
+- **By an aggregated field** the headers are the aggregate table: each value's count and every total, in one read, at any table size. With a filter the aggregate cannot hold they fall back to one capped live count per value, like the grid's own count, and carry no sums.
 - **By any other filter field** the headers are one live `GROUP BY` over the narrowed rows, so the option is held until the indexed filters leave at most `narrowLimit` rows. A lookup field's label is read in the same statement; an empty value is its own group; past 200 groups the list is cut and says so.
 - **Rows** load per group. Opening a group starts a keyset feed for the query with that value added, the same feed a board lane uses; a collapsed group loads nothing, and each open group has its own Load more.
 - `DataGrid` takes `groups`, and renders header rows, the rows of open groups and a load-more row in the one virtual list. The bound `DataGrid` builds them from `createGrouping`. `GroupControl` is the select that sets the field, in the default filter bar after the sort.
@@ -651,7 +656,7 @@ import { DataGrid, ExportButton } from "@kikstart/query-grid-react/ui";
 </DataGrid.Root>;
 ```
 
-- **Bounded by `exportLimit`**, 50,000 rows by default, set on the server. Before the first page is read the result is counted up to the limit (from the counter table when it can be), and an export over it is a 400 `export_too_large` with the limit in `params`. A search exports what it returns and is refused past `searchLimit`.
+- **Bounded by `exportLimit`**, 50,000 rows by default, set on the server. Before the first page is read the result is counted up to the limit (from the aggregate table when it can be), and an export over it is a 400 `export_too_large` with the limit in `params`. A search exports what it returns and is refused past `searchLimit`.
 - **Streamed in keyset pages** of 1,000 by `walkExportPages`, the page walker with that count in front. Nothing is buffered on the server, and a deep page costs what the first does. The narrowed set is sized once for the walk.
 - **The columns** are the `columns` parameter, field keys in order; the bound `ExportButton` sends the visible columns in their current order. Without it every field that is not hidden is sent. An unknown column is a 400.
 - **The cells** are plain values: money in major units (`1234.56`), a date as stored, an option as its label, a list joined with commas. The header row is the field labels. The file is UTF-8 with a byte order mark and CRLF line ends. Every text cell is quoted and a number is not.
@@ -773,10 +778,10 @@ if (!result.ok) {
 const def = { ...result.def, table: "orders" } satisfies PostgresGridDef;
 ```
 
-- It accepts the core def and its indexes: `id`, `fields`, `defaultSort`, `facet`, `totals`, `search`, `orderField`, `key` and `indexes`, each `{ filter, sort }`, `{ text }` or `{ array }`.
+- It accepts the core def and its indexes: `id`, `fields`, `defaultSort`, `aggregateBy`, `laneField`, `totals`, `search`, `orderField`, `key` and `indexes`, each `{ filter, sort }`, `{ text }` or `{ array }`.
 - **It checks the shape, not the truth.** A stored def can name any column and claim any index. Pass `{ fields: [...] }` to hold it to the columns it may show, so a stored def cannot reach one the host never meant to expose, and run `listMissingIndexes` against the database before serving it: an index the def declares and the table lacks is a sort over the whole table.
 - An unknown key is `stored_unknown_key`, a wrong shape `stored_invalid`, a reference to a field the def lacks `stored_unknown_field`, a repeat `stored_duplicate` and an oversized list `stored_too_many`. It never throws and reports up to 50 problems.
-- **Storage is the host's.** `table` and `counterTable` are refused, so stored JSON never names a table; the host adds them and runs `validateGridDef` for the Postgres rules.
+- **Storage is the host's.** `table` and `aggregateTable` are refused, so stored JSON never names a table; the host adds them and runs `validateGridDef` for the Postgres rules.
 - A field key is a plain identifier and never `__proto__`, `constructor` or `prototype`.
 - A `cell` is a function, so it is never stored: `render` and `tones` are the stored form.
 - Which filters, columns and actions a screen shows stays the layout's: props on the parts, never keys of a def.
@@ -934,7 +939,7 @@ Without React at all, core is the whole model: `createQueryStore`, `createFeed`,
 
 ## The in-memory data source
 
-`createMemorySource(def, rows)` from `@kikstart/query-grid/memory` runs the same parts and hooks over rows already loaded in full. It filters, sorts, counts and totals in JavaScript. Indexes do not apply: every field is a filter and a sort, offered in any combination, with several values per field, and the facet counts follow the other filters. The def's `search` lists the fields the search looks in; without it there is no search, and on a server grid it is also the columns of the trigram index. The source reports every move between facet values as allowed; a host that restricts them passes `transitions` to `StatusBoard`.
+`createMemorySource(def, rows)` from `@kikstart/query-grid/memory` runs the same parts and hooks over rows already loaded in full. It filters, sorts, counts and totals in JavaScript. Indexes do not apply: every field is a filter and a sort, offered in any combination, with several values per field, and the facet counts follow every other filter. The def's `search` lists the fields the search looks in; without it there is no search, and on a server grid it is also the columns of the trigram index. The source reports every move between lanes as allowed; a host that restricts them passes `transitions` to `StatusBoard`.
 
 ```tsx
 import { createMemorySource } from "@kikstart/query-grid/memory";
@@ -950,7 +955,7 @@ A source carries its own capabilities. Create it once per mount, because it hold
 
 ### Field defs and indexes
 
-One field description drives the grid and the filters. Core's `BaseFieldDef` carries `key`, `label`, `type`, `options`, a `lookup` for large option lists, `maxValues`, `nullable`, a `currency` on a money field, `grouping: false` on an integer that names a row rather than counts, and layout hints (`width`, `pinned`, `hidden`, `wrap`). The React package's `FieldDef` extends it with `cell`; the Postgres package never reads it. A core `BaseGridDef` is an `id`, the fields, the default order (`defaultSort`, a list of one to three sort columns), the facet field, the total fields and `key`, the field that names a row (`id` when left out); `readRowKey(def, row)` reads it. On a Postgres grid the key field's name is its column. A host writes one object per grid that satisfies the layers it uses. A field says nothing about filtering: the indexes do, on a server grid, and on a client grid every field is a filter.
+One field description drives the grid and the filters. Core's `BaseFieldDef` carries `key`, `label`, `type`, `options`, a `lookup` for large option lists, `maxValues`, `nullable`, a `currency` on a money field, `grouping: false` on an integer that names a row rather than counts, and layout hints (`width`, `pinned`, `hidden`, `wrap`). The React package's `FieldDef` extends it with `cell`; the Postgres package never reads it. A core `BaseGridDef` is an `id`, the fields, the default order (`defaultSort`, a list of one to three sort columns), the fields it aggregates by, the lane field, the total fields and `key`, the field that names a row (`id` when left out); `readRowKey(def, row)` reads it. On a Postgres grid the key field's name is its column. A host writes one object per grid that satisfies the layers it uses. A field says nothing about filtering: the indexes do, on a server grid, and on a client grid every field is a filter.
 
 The def then declares its **indexes**. An index is the unit the data layer answers, because a filter plus a sort is fast only when one index serves both:
 
@@ -997,11 +1002,11 @@ The demo's orders grid declares eleven sort indexes, one text index and the sear
 
 ### One declared index, one `CREATE INDEX`
 
-- `generateGridMigration` derives the DDL: the filter columns, then the sort columns, then the key column (`def.key`, `id` by default); one trigram GIN index over the search columns joined with spaces; one GIN index per `{ text }` and `{ array }` member; then the counter table, its functions and its three triggers. The file is safe to re-run. `listGridMigrationSteps` gives the same thing as steps to send one at a time, and `listTableMigrations(defs)` merges every def on a table into one migration, with an index two defs share written once.
+- `generateGridMigration` derives the DDL: the filter columns, then the sort columns, then the key column (`def.key`, `id` by default); one trigram GIN index over the search columns joined with spaces; one GIN index per `{ text }` and `{ array }` member; then the aggregate table, its functions and its three triggers. The file is safe to re-run. `listGridMigrationSteps` gives the same thing as steps to send one at a time, and `listTableMigrations(defs)` merges every def on a table into one migration, with an index two defs share written once.
 - **Indexes are built `CONCURRENTLY`**, each as its own statement outside any transaction, so a build never blocks writes. `{ concurrently: false }` turns that off for a migration runner that insists on one transaction.
-- **The counter backfill takes no lock across its scan.** It runs in three short steps. The first installs the triggers in a mode that keeps the counters current and also logs each change to a `_pending` table. The second reads the whole table in one `REPEATABLE READ` snapshot, writes the counts into `_pending`, and deletes the logged changes it can see, which are exactly the ones already in its snapshot. The third replaces the counters with that count plus the changes logged since, and switches the triggers to write to the counters only. The table lock is held for the trigger swap and for the replacement, never for the scan, and a test runs the three steps with writes between each and a transaction open across the scan. The counters stay current throughout, so a run that stops after any step leaves a table whose counters still follow every write. Run the steps again, from the top or from the one that failed: a finished step does nothing the second time, and the third refuses to run before the second has counted. An existing `listCounterObjects(def).pending` table means a migration half done.
+- **The aggregate backfill takes no lock across its scan.** It runs in three short steps, keyed by every aggregated column. The first installs the triggers in a mode that keeps the aggregate current and also logs each change to a `_pending` table. The second reads the whole table in one `REPEATABLE READ` snapshot, writes the counts into `_pending`, and deletes the logged changes it can see, which are exactly the ones already in its snapshot. The third replaces the aggregate with that count plus the changes logged since, and switches the triggers to write to the aggregate only. The table lock is held for the trigger swap and for the replacement, never for the scan, and a test runs the three steps with writes between each and a transaction open across the scan. The aggregate stays current throughout, so a run that stops after any step leaves a table whose aggregate still follows every write. Run the steps again, from the top or from the one that failed: a finished step does nothing the second time, and the third refuses to run before the second has counted. An existing `listAggregateObjects(def).pending` table means a migration half done. `CREATE TABLE IF NOT EXISTS` never changes the key, so changing the aggregated fields of an existing grid needs a new `aggregateTable` name.
 - **A name past Postgres's 63 characters is shortened**, to its first 54 characters and an eight-character hash of the whole name. Postgres would otherwise truncate it silently, two long names could collide, and the second `IF NOT EXISTS` would do nothing. `validateGridDefs(defs)` checks every def and that no index name is declared with two definitions.
-- `listMissingIndexes` compares the def with `pg_indexes` by method and column order, not by name; a partial index never counts, and neither does one a failed concurrent build left invalid, when the caller passes `valid`. `listCounterObjects` names the counter table's columns, functions and triggers for the same check.
+- `listMissingIndexes` compares the def with `pg_indexes` by method and column order, not by name; a partial index never counts, and neither does one a failed concurrent build left invalid, when the caller passes `valid`. `listAggregateObjects` names the aggregate table's columns, functions and triggers for the same check.
 - `getIndex` decides whether an ordered query is declared (`isQueryIndexed` adds the search). The set of filter fields must match exactly, a range must sit on the index's `sort[0]`, a number or a date, and the search combines only with filters a `filter` index answers.
 - `gridDefCapabilities(def)` wraps the same functions for the client, so the two cannot disagree. Both are core's; `validateGridDef` and `describeIndex` stay in the Postgres package, because their rules and their words are Postgres's.
 
@@ -1025,7 +1030,7 @@ The search is `(<columns joined with spaces>) ILIKE '%term%'` through the trigra
 - it returns at most 500 rows, unordered, with no cursor
 - it combines with the filters an index answers as equalities (`any_of`, `blank`, `not_blank` and `equals` on an indexed field, several values and a rewritten `none_of` included): each is one more clause on the same statement, under the same budget and limit, and no extra index is built
 - every other filter and Match any are held while it is active, and it is held while one of them is
-- the count and the totals are capped at the 500-row limit, and the facet counts hide
+- the count and the totals are capped at the 500-row limit, and the facet counts hide, since a search is never an aggregate query
 - when all matches arrive under the cap, the client sorts them in memory and the sort controls come back; over the cap they stay disabled, with the reason
 
 ### Query state
@@ -1034,19 +1039,19 @@ The search is `(<columns joined with spaces>) ILIKE '%term%'` through the trigra
 
 ### Counts
 
-- An unfiltered or status-only query reads the counter table: exact, one row per status, summed over the selected statuses.
+- An aggregate query (no search, not Match any, every filter a non-null `any of` on `status_code`) reads the aggregate table: exact, one row per status, summed over the selected statuses.
 - Any other query counts inside `LIMIT 10001` and shows `10 000+` above the cap.
 - The exact count runs only from the Exact count button, under a 60 s statement timeout.
-- The facet panel shows counts only while no filter other than status is active, because no counter answers the rest.
+- The facet panel shows counts only for an aggregate query, because the aggregate answers nothing else. They reload on every filter change, and the status counts ignore the status filter itself.
 
 ### Totals
 
-`totals` lists the money or integer fields the footer sums, one cell per field. `/total` answers one result per field, and only in the two cases an index or a counter answers:
+`totals` lists the money or integer fields the footer sums, one cell per field. `/total` answers one result per field, and only in the two cases an index or the aggregate answers:
 
-- **From the counter table.** The filter is a declared grouping (nothing, or one or more statuses): the counter table holds one `<field>_sum` column per total field, and the totals are a read of one row per status.
+- **From the aggregate table.** The query is an aggregate query (nothing, or one or more statuses): the aggregate table holds one `<field>_sum` column per total field, and the totals are one `SUM … GROUP BY` read of it.
 - **Live, under the cap.** The filtered result has at most 10,000 rows: one query sums every total field over the index scan, which stops at row 10,001. With one plain value per field that scan is read in sort order; with several values, not empty or Match any it is capped unordered, like the count, so it reads the matching rows and never walks a sort index to its end.
 
-Any other filter shows `No total for this filter` with the reason, which the server sends per field as `over_cap` and the cap. The counter table is maintained by three row triggers, on insert, delete and update of the status or of a total field. A total added to a def is a new counter column: run the generated migration again, and the new sum is exact once its switch step has run.
+Any other filter shows `No total for this filter` with the reason, which the server sends per field as `over_cap` and the cap. The aggregate table is maintained by three row triggers, on insert, delete and update of the status or of a total field. A total added to a def is a new aggregate column: run the generated migration again, and the new sum is exact once its switch step has run.
 
 ### Parts
 
@@ -1056,13 +1061,13 @@ Any other filter shows `No total for this filter` with the reason, which the ser
 | `FilterSidebar`                                            | query, offers, with each reason shown                                       | filters, sort                               |
 | `FilterChips`                                              | query                                                                       | clears one filter, the sort, or everything  |
 | header sort and filter controls                            | query, offers                                                               | sort, filters                               |
-| `FacetPanel`                                               | query, offers, facet counts                                                 | status filter                               |
+| `FacetPanel`                                               | query, offers, the facet counts of its `field`                              | that field's filter                         |
 | `CountDisplay`                                             | count store                                                                 | exact-count request                         |
 | `TotalFooter`                                              | total store                                                                 | –                                           |
 | `DataGrid`, `ColumnsMenu`                                  | feed, query, column state                                                   | sort, filters, column state                 |
 | `DataGrid.Selection`, `ExportButton`                       | the grid's selection, the count; the query, the visible columns, the limits | the selection; nothing: it downloads a file |
 | `CardList`                                                 | feed                                                                        | –                                           |
-| `StatusBoard`                                              | query, facet counts, one keyset feed per status                             | the status of one row, through the server   |
+| `StatusBoard`                                              | query, the facet counts of `laneField`, one keyset feed per lane            | the lane of one row, through the server     |
 | `ViewSwitch`                                               | view                                                                        | view                                        |
 
 The table is the bound wrappers in `./ui`. Each renders the base component of the same name from `./components` with props read from the provider.
@@ -1085,64 +1090,64 @@ The handle on a header's inline-end edge is a focusable `separator`. `bindDrag` 
 
 ### Status board
 
-The base `StatusBoard` knows lanes, `onMove` and `canMove` and nothing else. The bound one is one lane per status over the `status_code =` indexes, so it stays inside the declared indexes: a region or channel filter narrows every lane, a status filter leaves the selected lanes, and a search, range or customer filter makes the board unavailable. Each lane is its own query store and keyset feed of 50, behind its own virtualiser. Core's `createBoard(def, source, laneQueries)` owns the lane feeds, loads the transitions once per source and moves a row between two lanes; `useQueryGridActions().moveRow(board, move)` runs the move, patches the grid's own feed and reloads the count, the total and the facet counts. The wrapper only renders. `createTransfer` moves a card by pointer or keyboard; `accepts` reads the transitions, so a column a status cannot move to is skipped, and a drop outside the column the card is shown in puts it back. A drop posts to the host, which updates the row only where its transitions allow it and answers 409 otherwise; the counter triggers then move the two counts and sums.
+The base `StatusBoard` knows lanes, `onMove` and `canMove` and nothing else. The bound one is one lane per status over the `status_code =` indexes, so it stays inside the declared indexes: a region or channel filter narrows every lane, a status filter leaves the selected lanes, and a search, range or customer filter makes the board unavailable. Each lane is its own query store and keyset feed of 50, behind its own virtualiser. Core's `createBoard(def, source, laneQueries)` owns the lane feeds, loads the transitions once per source and moves a row between two lanes; `useQueryGridActions().moveRow(board, move)` runs the move, patches the grid's own feed and reloads the count, the total and the facet counts. The wrapper only renders. `createTransfer` moves a card by pointer or keyboard; `accepts` reads the transitions, so a column a status cannot move to is skipped, and a drop outside the column the card is shown in puts it back. A drop posts to the host, which updates the row only where its transitions allow it and answers 409 otherwise; the aggregate triggers then move the two counts and sums.
 
 ## Decisions
 
-| Decision                                                                                                     | Why                                                                                                                                                                                            |
-| ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A range off the sort column runs only over a narrowed set                                                    | One index cannot serve a range on one column and an order on another, so the range is a filter over rows an index has already bounded                                                          |
-| An OR across fields, a contains and a group by an uncounted field also run only over a narrowed set          | None has an index at any size; bounding the rows they read bounds their cost whatever the table holds                                                                                          |
-| The narrowed-set limit defaults to 100,000 rows and a host may raise it                                      | At that size every expensive operation and a live GROUP BY measured well under 500 ms at p95; the number is a latency choice, so it is the host's to change                                    |
-| A text filter on a field with a trigram index keeps the grid's order and paging, under the search budget     | The planner walks the sort index for a common term and reads the trigram index for a rare one; the budget refuses the term neither answers in time                                             |
-| A text filter with an index joins the narrowed set when anything else in the query needs it                  | A narrowed core is counted up to the limit, and that count must stay a plain index scan                                                                                                        |
-| A negation keeps a blank cell                                                                                | Not between, not contains, not equals and none of all mean "anything but", and a blank cell is anything but                                                                                    |
-| Text equality and is not compare the exact text                                                              | Lowering a column would take its plain index out of use                                                                                                                                        |
-| A scope is a wrapper around the data source, read once                                                       | The server needs nothing new, the user's query stays the user's, and a grid under another scope is another grid with its own rows                                                              |
-| Blank mixes with real values in an `any_of` list                                                             | `col = ANY(…) OR col IS NULL` measured inside the page budget; `not_blank` is an operator of its own                                                                                           |
-| `none_of` on fixed values is rewritten in the browser                                                        | The server needs nothing new, and `<>` has no index to read                                                                                                                                    |
-| The search combines with equality filters and not with a range                                               | A filter is one clause more on a statement the budget already bounds; a range beside it measured over the budget in the tail                                                                   |
-| Limits are set on the server and sent to the browser                                                         | A cap the browser assumed would drift from the one the server enforces                                                                                                                         |
-| An equality filter takes up to `maxValues` values, and an index can refuse more than one                     | `= ANY` over an ordered index is fast only when the planner can still read the order from an index; the benchmark decides per index                                                            |
-| The contract lives in one React-free core that both other packages import                                    | The encoder and the decoder cannot drift, and the server installs no React                                                                                                                     |
-| The object a source describes itself with is `DataSourceCapabilities`                                        | `RunnableQueries` named only `canRun`, while the flags and field lists describe the source, not queries; bare `Capabilities`, the name before commit `1e5dce4`, did not say whose capabilities |
-| Core and the server send codes and params, never sentences                                                   | The words belong to the app's language, and only the React package knows it                                                                                                                    |
-| Base components take props and know no query                                                                 | They are usable for any list, and the constraint is one layer on top instead of a condition inside every part                                                                                  |
-| A nullable column is never a sort                                                                            | The NULL-safe keyset predicate is an `OR`, which loses the index range scan on a deep page                                                                                                     |
-| A composite order is answered by an index only when every column runs the same way                           | One btree read forward or backward gives one direction; mixed directions need a `DESC` column in the index and a keyset written as a union of ranges                                           |
-| A further sort column with no index runs over the narrowed set, and the first column keeps its index         | The rows are bounded before they are sorted, and the bound on the first column lets a deep page start at the cursor                                                                            |
-| An export is counted up to its limit before the first page is read                                           | A refusal has to be a status and a code, and a response that has started streaming can only stop                                                                                               |
-| The export limit is a row count the server sets                                                              | An export costs what it sends: the limit is the longest request a host will hold open, so it is the host's number                                                                              |
-| A CSV text cell that starts like a formula is led by an apostrophe                                           | A spreadsheet runs `=`, `+`, `-` and `@` cells; the apostrophe is the form the spreadsheets themselves show as text                                                                            |
-| Everything matching is selected as the query, not as ids                                                     | The ids of 620,000 rows are a query the page never needed; the filter already names them, and the host's action runs it on the server                                                          |
-| The row actions are one UI SDK Menu for the grid, with a trigger a row                                       | One menu instance a row costs frames while scrolling; a controller with the row as its payload keeps UI SDK's keyboard and focus                                                               |
-| Reorder is offered only on a whole set in its manual order                                                   | A move between two loaded rows of a longer or differently sorted list lands somewhere the user never saw                                                                                       |
-| A stored def is rebuilt from known keys and never names a table                                              | JSON from a database is input: an unknown key is an error, not a pass-through, and storage stays the host's code                                                                               |
-| The search returns 500 unordered rows and no cursor                                                          | A bitmap scan has no order; ordering it means a Sort over every match                                                                                                                          |
-| The search is refused past 120 ms                                                                            | Its cost follows the match count, so only a time budget bounds it                                                                                                                              |
-| Setting the search returns to the default sort                                                               | A capped result has no order; a complete one is sorted in memory by the default sort first                                                                                                     |
-| The search covers customer name and order number, not email                                                  | `orders` carries no email column; the demo database is already about 524 MB of the Free plan's 1 GB cap                                                                                        |
-| The live total orders its inner scan by the index and runs with `enable_sort = off`                          | The plan is then always an index scan that stops at row 10,001; left alone the planner picks a sequential scan or a sort, bounded only by luck                                                 |
-| Clearing a filter falls back: same sort, then the default sort, then the default query                       | The result must stay a declared index                                                                                                                                                          |
-| The URL carries the cursor the feed starts from                                                              | A view is shareable; changing a filter or sort resets it                                                                                                                                       |
-| A filter, sort or view change is a new history entry; the search replaces the current one                    | Back should undo the last deliberate change, not every search term tried on the way                                                                                                            |
-| URL state goes through nuqs, inside the provider only                                                        | Back, Forward, router navigations and throttled writes are a library's job; the parsers sit on core's codec, so the server still reads one format                                              |
-| The counter backfill reads one snapshot instead of working in batches                                        | It is exact with no table lock; batches would need a watermark every write reads for ever                                                                                                      |
-| Facet counts hide while another filter is active                                                             | Only the per-status totals have a counter                                                                                                                                                      |
-| The filter sidebar is a non-modal Drawer                                                                     | The grid stays in view and usable while filters change                                                                                                                                         |
-| Grid rows use a behaviour-driven `role="checkbox"` cell, not a Checkbox per row                              | One primitive instance per row costs frames; selection is UI SDK's `createSelection` either way                                                                                                |
-| The exact count is unbounded but opt-in                                                                      | It never runs on the request path                                                                                                                                                              |
-| UI SDK components keep UI SDK's own stylesheet; the package styles only its own elements, on `--ui-*` tokens | A consumer restyles by repointing one set of tokens instead of overriding the package's selectors                                                                                              |
-| The package is compiled with the React Compiler and ships no `useMemo`                                       | A consumer's compiler does not reach into `node_modules`                                                                                                                                       |
-| The demo dataset is 620,000 orders on Neon, with the 10M run local                                           | The Free plan caps a project at 1 GB, the demo uses about 524 MB, and 10M orders with their indexes are 6.9 GB                                                                                 |
+| Decision                                                                                                        | Why                                                                                                                                                                                            |
+| --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A range off the sort column runs only over a narrowed set                                                       | One index cannot serve a range on one column and an order on another, so the range is a filter over rows an index has already bounded                                                          |
+| An OR across fields, a contains and a group by a field that is not aggregated also run only over a narrowed set | None has an index at any size; bounding the rows they read bounds their cost whatever the table holds                                                                                          |
+| The narrowed-set limit defaults to 100,000 rows and a host may raise it                                         | At that size every expensive operation and a live GROUP BY measured well under 500 ms at p95; the number is a latency choice, so it is the host's to change                                    |
+| A text filter on a field with a trigram index keeps the grid's order and paging, under the search budget        | The planner walks the sort index for a common term and reads the trigram index for a rare one; the budget refuses the term neither answers in time                                             |
+| A text filter with an index joins the narrowed set when anything else in the query needs it                     | A narrowed core is counted up to the limit, and that count must stay a plain index scan                                                                                                        |
+| A negation keeps a blank cell                                                                                   | Not between, not contains, not equals and none of all mean "anything but", and a blank cell is anything but                                                                                    |
+| Text equality and is not compare the exact text                                                                 | Lowering a column would take its plain index out of use                                                                                                                                        |
+| A scope is a wrapper around the data source, read once                                                          | The server needs nothing new, the user's query stays the user's, and a grid under another scope is another grid with its own rows                                                              |
+| Blank mixes with real values in an `any_of` list                                                                | `col = ANY(…) OR col IS NULL` measured inside the page budget; `not_blank` is an operator of its own                                                                                           |
+| `none_of` on fixed values is rewritten in the browser                                                           | The server needs nothing new, and `<>` has no index to read                                                                                                                                    |
+| The search combines with equality filters and not with a range                                                  | A filter is one clause more on a statement the budget already bounds; a range beside it measured over the budget in the tail                                                                   |
+| Limits are set on the server and sent to the browser                                                            | A cap the browser assumed would drift from the one the server enforces                                                                                                                         |
+| An equality filter takes up to `maxValues` values, and an index can refuse more than one                        | `= ANY` over an ordered index is fast only when the planner can still read the order from an index; the benchmark decides per index                                                            |
+| The contract lives in one React-free core that both other packages import                                       | The encoder and the decoder cannot drift, and the server installs no React                                                                                                                     |
+| The object a source describes itself with is `DataSourceCapabilities`                                           | `RunnableQueries` named only `canRun`, while the flags and field lists describe the source, not queries; bare `Capabilities`, the name before commit `1e5dce4`, did not say whose capabilities |
+| Core and the server send codes and params, never sentences                                                      | The words belong to the app's language, and only the React package knows it                                                                                                                    |
+| Base components take props and know no query                                                                    | They are usable for any list, and the constraint is one layer on top instead of a condition inside every part                                                                                  |
+| A nullable column is never a sort                                                                               | The NULL-safe keyset predicate is an `OR`, which loses the index range scan on a deep page                                                                                                     |
+| A composite order is answered by an index only when every column runs the same way                              | One btree read forward or backward gives one direction; mixed directions need a `DESC` column in the index and a keyset written as a union of ranges                                           |
+| A further sort column with no index runs over the narrowed set, and the first column keeps its index            | The rows are bounded before they are sorted, and the bound on the first column lets a deep page start at the cursor                                                                            |
+| An export is counted up to its limit before the first page is read                                              | A refusal has to be a status and a code, and a response that has started streaming can only stop                                                                                               |
+| The export limit is a row count the server sets                                                                 | An export costs what it sends: the limit is the longest request a host will hold open, so it is the host's number                                                                              |
+| A CSV text cell that starts like a formula is led by an apostrophe                                              | A spreadsheet runs `=`, `+`, `-` and `@` cells; the apostrophe is the form the spreadsheets themselves show as text                                                                            |
+| Everything matching is selected as the query, not as ids                                                        | The ids of 620,000 rows are a query the page never needed; the filter already names them, and the host's action runs it on the server                                                          |
+| The row actions are one UI SDK Menu for the grid, with a trigger a row                                          | One menu instance a row costs frames while scrolling; a controller with the row as its payload keeps UI SDK's keyboard and focus                                                               |
+| Reorder is offered only on a whole set in its manual order                                                      | A move between two loaded rows of a longer or differently sorted list lands somewhere the user never saw                                                                                       |
+| A stored def is rebuilt from known keys and never names a table                                                 | JSON from a database is input: an unknown key is an error, not a pass-through, and storage stays the host's code                                                                               |
+| The search returns 500 unordered rows and no cursor                                                             | A bitmap scan has no order; ordering it means a Sort over every match                                                                                                                          |
+| The search is refused past 120 ms                                                                               | Its cost follows the match count, so only a time budget bounds it                                                                                                                              |
+| Setting the search returns to the default sort                                                                  | A capped result has no order; a complete one is sorted in memory by the default sort first                                                                                                     |
+| The search covers customer name and order number, not email                                                     | `orders` carries no email column; the demo database is already about 524 MB of the Free plan's 1 GB cap                                                                                        |
+| The live total orders its inner scan by the index and runs with `enable_sort = off`                             | The plan is then always an index scan that stops at row 10,001; left alone the planner picks a sequential scan or a sort, bounded only by luck                                                 |
+| Clearing a filter falls back: same sort, then the default sort, then the default query                          | The result must stay a declared index                                                                                                                                                          |
+| The URL carries the cursor the feed starts from                                                                 | A view is shareable; changing a filter or sort resets it                                                                                                                                       |
+| A filter, sort or view change is a new history entry; the search replaces the current one                       | Back should undo the last deliberate change, not every search term tried on the way                                                                                                            |
+| URL state goes through nuqs, inside the provider only                                                           | Back, Forward, router navigations and throttled writes are a library's job; the parsers sit on core's codec, so the server still reads one format                                              |
+| The aggregate backfill reads one snapshot instead of working in batches                                         | It is exact with no table lock; batches would need a watermark every write reads for ever                                                                                                      |
+| Facet counts hide unless the query is an aggregate query                                                        | Only the aggregated fields have exact counts at any size                                                                                                                                       |
+| The filter sidebar is a non-modal Drawer                                                                        | The grid stays in view and usable while filters change                                                                                                                                         |
+| Grid rows use a behaviour-driven `role="checkbox"` cell, not a Checkbox per row                                 | One primitive instance per row costs frames; selection is UI SDK's `createSelection` either way                                                                                                |
+| The exact count is unbounded but opt-in                                                                         | It never runs on the request path                                                                                                                                                              |
+| UI SDK components keep UI SDK's own stylesheet; the package styles only its own elements, on `--ui-*` tokens    | A consumer restyles by repointing one set of tokens instead of overriding the package's selectors                                                                                              |
+| The package is compiled with the React Compiler and ships no `useMemo`                                          | A consumer's compiler does not reach into `node_modules`                                                                                                                                       |
+| The demo dataset is 620,000 orders on Neon, with the 10M run local                                              | The Free plan caps a project at 1 GB, the demo uses about 524 MB, and 10M orders with their indexes are 6.9 GB                                                                                 |
 
 ## Cost at scale
 
 - **Storage per index.** At 10M orders the heap is 1.7 GB and nine ordered indexes are about 510 MB each; the trigram index was 237 MB over one column. Indexes scale with the table: at 620,000 rows the same ratio holds, 128 MB of heap under 378 MB of indexes: 24 MB for a two-column index, 29 MB for the `assignee` one, 39 MB for a four-column one and 32 MB for the search trigram index over two columns. Roughly three times the heap for ten ordered indexes is why indexes are declared deliberately, per grid, and never generated per column.
 - **Write amplification.** Each insert maintains every index plus the primary key, twelve index writes here, and each status change rewrites the indexes that carry `status_code`. Write cost is proportional to the index count.
-- **Counters.** One counter-row upsert per insert or delete, two per change of status or of a total field. Each total field is one more column in that same upsert, not another statement. The counter row is a hot row under concurrent writes to one status, and two concurrent status moves in opposite directions take their row locks in opposite order.
-- **Rollout.** Indexes ship as migrations, built `CONCURRENTLY`, so a build takes roughly twice as long as a plain one and never blocks writes; a build that fails leaves an invalid index to drop before the next run. The counter backfill is one snapshot read of the table, with two brief table locks around it. The 10M build took 117 s for all ten indexes, built plainly.
-- **Many tables.** Every declared index is a real index and every facet is three row triggers, on every table that has a grid. That is the price of principle 1, not a defect: two hundred tables with ten indexes each are two thousand indexes to build, store and write through. The tooling takes all the defs at once and gives one migration per table, but nothing makes the indexes cheaper. Declare an index because a screen needs it.
+- **The aggregate.** One aggregate-row upsert per insert or delete, two per change of an aggregated or a total field. Each total field is one more column in that same upsert, not another statement. An aggregate row is a hot row under concurrent writes to one status, and two concurrent status moves in opposite directions take their row locks in opposite order.
+- **Rollout.** Indexes ship as migrations, built `CONCURRENTLY`, so a build takes roughly twice as long as a plain one and never blocks writes; a build that fails leaves an invalid index to drop before the next run. The aggregate backfill is one snapshot read of the table, with two brief table locks around it. The 10M build took 117 s for all ten indexes, built plainly.
+- **Many tables.** Every declared index is a real index and every aggregate is three row triggers, on every table that has a grid. That is the price of principle 1, not a defect: two hundred tables with ten indexes each are two thousand indexes to build, store and write through. The tooling takes all the defs at once and gives one migration per table, but nothing makes the indexes cheaper. Declare an index because a screen needs it.
 - **Several values per field.** `= ANY` has no single index order to read. The planner either walks the sort index and filters, which is fast when the values are common, or collects the matches from the equality index and sorts them, which is fast when they are few. Between the two the cost grows with about the square root of the table. At 620,000 rows every case is a few milliseconds; where a page misses the budget on your data, lower the field's `maxValues`.
 - **Request path.** One interaction is one indexed page read, one capped count and one statement for every total, each bounded by the page size or the cap.
 - **The narrowed set.** A narrowed query costs the count of its core, up to `narrowLimit` rows of an index-only scan, and then one pass over at most that many rows. Both repeat on every page, count and total, so the limit is a latency setting: it is the worst case a user waits for, and it does not grow with the table.
@@ -1296,7 +1301,7 @@ The demo needs `apps/demo/.env.local` holding `QUERY_GRID_DATABASE_URL`, a direc
 | `db:migrate`                       | the schema and the generated steps, one statement at a time, no seeding                                                                                                                                                                            |
 | `db:generate`, `db:check`          | writes, or checks, one `db/migrations/0002_query_grid_<table>.sql` per table from the server defs                                                                                                                                                  |
 | `test`                             | def validity, the control enumeration with one and several values, migration parity (no database)                                                                                                                                                  |
-| `test:db`                          | indexes and triggers exist, keyset pages are gap-free, counters and totals stay exact, several values per field                                                                                                                                    |
+| `test:db`                          | indexes and triggers exist, keyset pages are gap-free, aggregates and totals stay exact, several values per field                                                                                                                                  |
 | `e2e`                              | the browser suite against `next start` on port 3040 (or `E2E_PORT`): refusals, counts, filters, grid, sort columns, export, selection, row open and actions, reorder, views, board, right to left, theme, layout shift                             |
 | `db:bench`                         | p50 and p95 of every index with `EXPLAIN (ANALYZE)`, with one value and with several, empty values, the search with filters, each expensive operation over a 100,000-row narrowed set and an export at its limit, written to `db/bench-results.md` |
 | `db:bench:quick`                   | the per-release check: a handful of representative cases with 5 runs each, about a minute, nothing written                                                                                                                                         |

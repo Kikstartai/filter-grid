@@ -20,7 +20,7 @@ import {
 import {
   buildCappedCountSql,
   buildCappedTotalSql,
-  buildFacetSql,
+  buildAggregateSql,
   buildGroupSql,
   buildPageSql,
   buildRowSql,
@@ -82,7 +82,7 @@ interface Explain {
 type ResultKind =
   | "single"
   | "several"
-  | "counter"
+  | "aggregate"
   | "empty"
   | "search"
   | "text"
@@ -198,7 +198,7 @@ function isPlanAllowed(
   types: string[],
   scansByIndex: boolean,
 ): boolean {
-  if (kind === "counter" || kind === "empty" || kind === "narrow") {
+  if (kind === "aggregate" || kind === "empty" || kind === "narrow") {
     return true;
   }
   if (kind === "export") {
@@ -504,8 +504,8 @@ async function benchTextIndexes(client: Client): Promise<Result[]> {
   return results;
 }
 
-async function benchCounters(client: Client): Promise<Result[]> {
-  const sql = buildFacetSql(ORDERS_GRID_DEF);
+async function benchAggregate(client: Client): Promise<Result[]> {
+  const sql = buildAggregateSql(ORDERS_GRID_DEF, [], ORDERS_GRID_DEF.laneField);
   if (!sql) {
     return [];
   }
@@ -513,11 +513,11 @@ async function benchCounters(client: Client): Promise<Result[]> {
   return [
     await measure(
       client,
-      `${ORDERS_GRID_DEF.facet.field} counters`,
+      `aggregate by ${ORDERS_GRID_DEF.aggregateBy.join(", ")}`,
       `every count and the sums of ${totals}`,
       sql,
       null,
-      "counter",
+      "aggregate",
     ),
   ];
 }
@@ -708,7 +708,7 @@ async function benchExport(client: Client, total: number): Promise<Result[]> {
 async function benchNarrowed(client: Client, total: number): Promise<Result[]> {
   const size = Math.min(DEFAULT_LIMITS.narrowLimit, total);
   const counters = await client.query<{ rows: string }>(
-    `SELECT min(row_count) AS rows FROM ${ORDERS_GRID_DEF.facet.counterTable}`,
+    `SELECT min(row_count) AS rows FROM ${ORDERS_GRID_DEF.aggregateTable}`,
   );
   const core: QueryState = {
     ...BASE,
@@ -835,7 +835,7 @@ function summarize(results: Result[]): string {
 function toMarkdown(results: Result[], total: number): string {
   const single = results.filter((result) => result.kind === "single");
   const several = results.filter((result) => result.kind === "several");
-  const counters = results.filter((result) => result.kind === "counter");
+  const aggregated = results.filter((result) => result.kind === "aggregate");
   const empty = results.filter((result) => result.kind === "empty");
   const searched = results.filter((result) => result.kind === "search");
   const narrowed = results.filter((result) => result.kind === "narrow");
@@ -854,11 +854,11 @@ function toMarkdown(results: Result[], total: number): string {
     "",
     ...toTable(several),
     "",
-    `## Counts and totals from the counter table: ${summarize(counters)}`,
+    `## Counts and totals from the aggregate table: ${summarize(aggregated)}`,
     "",
-    "One read answers the facet counts, the count and every total of a query that filters on the facet alone. The table holds one row per facet value, so the bar is the p95 budget alone.",
+    "One read answers the facet counts, the count and every total of a query that filters on the aggregated fields alone. The table holds one row per distinct set of their values, so the bar is the p95 budget alone.",
     "",
-    ...toTable(counters),
+    ...toTable(aggregated),
     "",
     `## Blank values: ${summarize(empty)}`,
     "",
@@ -937,9 +937,9 @@ async function main(): Promise<void> {
   console.log(
     `${describeSearch(ORDERS_GRID_DEF.search)}: ${search.length} queries`,
   );
-  const counters = await benchCounters(client);
-  results.push(...counters);
-  console.log(`counter table: ${counters.length} queries`);
+  const aggregated = await benchAggregate(client);
+  results.push(...aggregated);
+  console.log(`aggregate table: ${aggregated.length} queries`);
   await client.end();
   const failed = results.filter((result) => !result.ok);
   if (QUICK) {

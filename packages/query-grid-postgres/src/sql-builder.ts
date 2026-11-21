@@ -191,6 +191,11 @@ class Params {
     return `$${this.values.length}::${SQL_CASTS[field.type]}`;
   }
 
+  addTextList(values: string[]): string {
+    this.values.push(values);
+    return `$${this.values.length}::text[]`;
+  }
+
   addText(value: string): string {
     this.values.push(value);
     return `$${this.values.length}`;
@@ -620,16 +625,35 @@ export function buildGroupSql(
   };
 }
 
-export function buildFacetSql(def: PostgresGridDef): SqlQuery | null {
-  if (!def.facet) {
+// The aggregate's key columns hold text, so a filter's values are compared as text.
+export function buildAggregateSql(
+  def: PostgresGridDef,
+  filters: Filter[],
+  by: string | null,
+): SqlQuery | null {
+  if (!def.aggregateTable) {
     return null;
   }
+  const params = new Params();
+  const clauses = filters.flatMap((filter) =>
+    filter.op === "any_of"
+      ? [
+          `${identifier(filter.field)} = ANY(${params.addTextList(listReal(filter.values))})`,
+        ]
+      : [],
+  );
   const sums = (def.totals ?? [])
     .map(sumColumn)
-    .map((name) => `, ${name}::float8 AS ${name}`);
+    .map((name) => `, coalesce(sum(${name}), 0)::float8 AS ${name}`);
+  const key = by === null ? null : identifier(by);
+  const select = [
+    ...(key === null ? [] : [`${key} AS value`]),
+    `coalesce(sum(row_count), 0)::float8 AS count${sums.join("")}`,
+  ].join(", ");
+  const grouped = key === null ? "" : ` GROUP BY ${key}`;
   return {
-    text: `SELECT ${identifier(def.facet.field)} AS value, row_count::float8 AS count${sums.join("")} FROM ${identifier(def.facet.counterTable)}`,
-    values: [],
+    text: `SELECT ${select} FROM ${identifier(def.aggregateTable)}${whereClause(clauses)}${grouped}`,
+    values: params.values,
   };
 }
 

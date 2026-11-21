@@ -60,10 +60,6 @@ export interface BaseFieldDef {
   tones?: Record<string, FieldTone>;
 }
 
-export interface FacetDef {
-  field: string;
-}
-
 export interface SortState {
   field: string;
   direction: SortDirection;
@@ -73,7 +69,8 @@ export interface BaseGridDef<F extends BaseFieldDef = BaseFieldDef> {
   id: string;
   fields: F[];
   defaultSort: SortState[];
-  facet?: FacetDef;
+  aggregateBy?: string[];
+  laneField?: string;
   totals?: string[];
   search?: string[];
   orderField?: string;
@@ -136,10 +133,14 @@ export function getField<F extends BaseFieldDef>(
   return def.fields.find((field) => field.key === key) ?? null;
 }
 
-export function getFacetField<F extends BaseFieldDef>(
+export function getLaneField<F extends BaseFieldDef>(
   def: BaseGridDef<F>,
 ): F | null {
-  return def.facet ? getField(def, def.facet.field) : null;
+  return def.laneField ? getField(def, def.laneField) : null;
+}
+
+export function listAggregateBy(def: BaseGridDef): string[] {
+  return def.aggregateBy ?? [];
 }
 
 export function getFieldLabel(def: BaseGridDef, key: string): string {

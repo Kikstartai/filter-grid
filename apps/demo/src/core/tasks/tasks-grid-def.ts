@@ -1,6 +1,7 @@
 import type { FieldOption, BaseGridDef, GridRow } from "@kikstart/query-grid";
 
 export const TASK_COUNT = 400;
+export const TASK_FACET_FIELDS = ["status"];
 export const TASK_FILTER_FIELDS = [
   "title",
   "status",
@@ -89,7 +90,8 @@ const SUBJECTS = [
 export const TASKS_GRID_DEF: BaseGridDef = {
   id: "tasks",
   defaultSort: [{ field: "due_at", direction: "asc" }],
-  facet: { field: "status" },
+  aggregateBy: ["status"],
+  laneField: "status",
   totals: ["budget"],
   search: ["title", "assignee", "number"],
   orderField: "rank",

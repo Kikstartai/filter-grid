@@ -6,7 +6,11 @@ import { ByKikstart, SiteBrand } from "@/lib/site-brand";
 import { WorkspaceParts } from "@/lib/workspace-parts";
 import { WorkspaceSkeleton } from "@/lib/workspace-skeleton";
 
-import { ORDER_BAR_FIELDS, ORDERS_GRID_DEF } from "../orders-grid-def";
+import {
+  ORDER_BAR_FIELDS,
+  ORDER_FACET_FIELDS,
+  ORDERS_GRID_DEF,
+} from "../orders-grid-def";
 import { OrdersQueryProvider } from "../orders-provider";
 import { OrdersView } from "./orders-view";
 
@@ -32,7 +36,10 @@ export function OrdersWorkspace({ title, dir }: OrdersWorkspaceProps) {
         }
       >
         <OrdersQueryProvider>
-          <WorkspaceParts barFields={ORDER_BAR_FIELDS}>
+          <WorkspaceParts
+            facetFields={ORDER_FACET_FIELDS}
+            barFields={ORDER_BAR_FIELDS}
+          >
             <OrdersView />
           </WorkspaceParts>
         </OrdersQueryProvider>

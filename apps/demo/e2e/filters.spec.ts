@@ -75,7 +75,7 @@ test("several values per field", async ({ page }) => {
     .poll(() => attrs(chip.locator("[data-chip-remove]"), "data-chip-value"))
     .toEqual(["paid", "shipped"]);
   await expectCount(page, paid + shipped);
-  await expect(total(page)).toHaveAttribute("data-total", "counter");
+  await expect(total(page)).toHaveAttribute("data-total", "aggregate");
   await expect
     .poll(() =>
       attrs(page.locator('[data-facet][aria-pressed="true"]'), "data-facet"),

@@ -32,7 +32,8 @@ const CUSTOMERS_DEF: BaseGridDef = {
     { key: "rank", label: "Rank", type: "integer" },
   ],
   defaultSort: [{ field: "rank", direction: "asc" }],
-  facet: { field: "status" },
+  aggregateBy: ["status"],
+  laneField: "status",
   orderField: "rank",
 };
 
@@ -87,7 +88,7 @@ describe("the key field", () => {
 
   test("a memory source changes and reorders rows found by the key", async () => {
     const source = createMemorySource(CUSTOMERS_DEF, listRows());
-    const updated = await source.changeFacetValue("c-1", "done");
+    const updated = await source.changeLane("c-1", "done");
     expect(updated).toEqual({ customer_no: "c-1", status: "done", rank: 2 });
     const changed = await source.reorderRow({
       id: "c-2",
@@ -100,7 +101,7 @@ describe("the key field", () => {
       ["c-3", 2],
       ["c-1", 3],
     ]);
-    await expect(source.changeFacetValue("missing", "done")).rejects.toThrow();
+    await expect(source.changeLane("missing", "done")).rejects.toThrow();
   });
 
   test("reorderRows finds the moved row and its neighbour by the key", () => {

@@ -5,7 +5,7 @@ import { useState } from "react";
 import {
   createBoard,
   formatValue,
-  getFacetField,
+  getLaneField,
   getLaneQueries,
   resolveKeyField,
   toProblem,
@@ -58,7 +58,7 @@ function BoardLanes({
   );
   const state = useStoreValue(board.subscribe, board.getState);
   const [error, setError] = useState<string | null>(null);
-  const facetField = getFacetField(def);
+  const laneField = getLaneField(def);
 
   if (!state.transitions) {
     return (
@@ -86,11 +86,13 @@ function BoardLanes({
   return (
     <BaseStatusBoard
       lanes={[...state.lanes].map(([status, lane]) => {
-        const facet = facetState.result.find((item) => item.value === status);
+        const facet = facetState.result.find(
+          (item) => item.field === laneField?.key && item.value === status,
+        );
         return {
           id: status,
-          label: facetField
-            ? formatValue(facetField, status, locale, currency)
+          label: laneField
+            ? formatValue(laneField, status, locale, currency)
             : status,
           count: showCounts && facet ? facet.count : null,
           rows: lane.rows,
@@ -125,7 +127,10 @@ export function StatusBoard(props: StatusBoardProps) {
     <BoardLanes
       key={JSON.stringify([...queries.values()])}
       queries={queries}
-      showCounts={source.capabilities.isFacetCountExact(query)}
+      showCounts={source.capabilities.isFacetCountExact(
+        query,
+        def.laneField ?? "",
+      )}
       {...props}
     />
   );

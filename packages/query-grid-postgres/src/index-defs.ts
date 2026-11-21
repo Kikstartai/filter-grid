@@ -143,11 +143,50 @@ function validateIndexes(def: PostgresGridDef): string[] {
   ];
 }
 
+export const AGGREGATE_ROWS_MAX = 10_000;
+
+function validateAggregate(def: PostgresGridDef): string[] {
+  const problems: string[] = [];
+  const keys = def.aggregateBy ?? [];
+  for (const key of keys) {
+    const field = getField(def, key);
+    if (!field?.options || field.nullable) {
+      problems.push(
+        `aggregateBy: ${key} is not a non-null field with fixed options`,
+      );
+    }
+  }
+  const repeated = keys.filter((key, at) => keys.indexOf(key) !== at);
+  for (const key of new Set(repeated)) {
+    problems.push(`aggregateBy: ${key} is declared twice`);
+  }
+  if (keys.length > 0 && !def.aggregateTable) {
+    problems.push("aggregateBy needs an aggregateTable");
+  }
+  if (keys.length === 0 && def.aggregateTable) {
+    problems.push("aggregateTable needs at least one aggregateBy field");
+  }
+  const rows = keys.reduce(
+    (product, key) => product * (getField(def, key)?.options?.length ?? 1),
+    1,
+  );
+  if (rows > AGGREGATE_ROWS_MAX) {
+    problems.push(
+      `aggregateBy: ${keys.join(", ")} make ${rows} aggregate rows, over ${AGGREGATE_ROWS_MAX}`,
+    );
+  }
+  const lane = def.laneField;
+  if (lane !== undefined && !getField(def, lane)?.options) {
+    problems.push(`laneField: ${lane} is not a field with options`);
+  }
+  if (lane !== undefined && keys.length > 0 && !keys.includes(lane)) {
+    problems.push(`laneField: ${lane} is not one of aggregateBy`);
+  }
+  return problems;
+}
+
 function validateTotals(def: PostgresGridDef): string[] {
   const problems: string[] = [];
-  if (def.facet && !getField(def, def.facet.field)?.options) {
-    problems.push(`facet: ${def.facet.field} is not a field with options`);
-  }
   const totals = def.totals ?? [];
   for (const key of totals) {
     const field = getField(def, key);
@@ -176,7 +215,7 @@ export function validateGridDef(def: PostgresGridDef): string[] {
     problems.push(...validateSearch(def, def.search));
   }
   problems.push(...validateIndexes(def));
-  problems.push(...validateTotals(def));
+  problems.push(...validateAggregate(def), ...validateTotals(def));
   for (const field of def.fields) {
     if (field.currency !== undefined && !isCurrencyCode(field.currency)) {
       problems.push(`${field.key}: ${field.currency} is not a currency code`);

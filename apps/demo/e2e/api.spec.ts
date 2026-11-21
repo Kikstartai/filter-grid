@@ -63,7 +63,7 @@ test.describe("the server refuses the rest", () => {
       "/api/orders?f.status_code.any_of=completed&limit=1",
     );
     const { rows } = (await page.json()) as { rows: { id: string }[] };
-    const response = await request.post("/api/orders/status", {
+    const response = await request.post("/api/orders/lane", {
       data: { id: rows[0].id, to: "pending" },
     });
     expect(response.status()).toBe(409);
@@ -72,8 +72,8 @@ test.describe("the server refuses the rest", () => {
     expect(body.params).toMatchObject({ to: "pending" });
   });
 
-  test("GET /status is 405", async ({ request }) => {
-    expect((await request.get("/api/orders/status")).status()).toBe(405);
+  test("GET /lane is 405", async ({ request }) => {
+    expect((await request.get("/api/orders/lane")).status()).toBe(405);
   });
 
   test("responses are no-store with server timing", async ({ request }) => {

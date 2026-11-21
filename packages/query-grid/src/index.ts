@@ -70,7 +70,8 @@ export {
   FIELD_RENDERS,
   FIELD_TONES,
   FIELD_TYPES,
-  getFacetField,
+  getLaneField,
+  listAggregateBy,
   listSearchFields,
   getField,
   getFieldLabel,
@@ -85,7 +86,6 @@ export {
   resolveKeyField,
   listTotalFields,
   resolveMaxValues,
-  type FacetDef,
   type BaseFieldDef,
   type FieldLookup,
   type FieldOption,
@@ -226,7 +226,8 @@ export {
 export { createFeed, type Feed, type FeedState } from "./model/row-feed.ts";
 export {
   gridDefCapabilities,
-  isFacetOnlyQuery,
+  isAggregateFilter,
+  isAggregateQuery,
   isGroupField,
   isGroupNarrowed,
   isCombineOr,

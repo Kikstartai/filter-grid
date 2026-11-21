@@ -1,10 +1,6 @@
-import type { FacetDef, IndexedGridDef } from "@kikstart/query-grid";
-
-export interface FacetStorage extends FacetDef {
-  counterTable: string;
-}
+import type { IndexedGridDef } from "@kikstart/query-grid";
 
 export interface PostgresGridDef extends IndexedGridDef {
   table: string;
-  facet?: FacetStorage;
+  aggregateTable?: string;
 }

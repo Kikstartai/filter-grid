@@ -5,7 +5,6 @@ import type { QueryState } from "./query-state.ts";
 export interface DataSourceCapabilities {
   holdsAllRows: boolean;
   searchIsOrdered: boolean;
-  facetCountsFollowFilters: boolean;
   narrowLimited: boolean;
   combineOr: boolean;
   canRun: (query: QueryState) => boolean;
@@ -17,7 +16,7 @@ export interface DataSourceCapabilities {
   thenByFields: string[];
   sortOrders: string[][];
   searchFields: string[];
-  isFacetCountExact: (query: QueryState) => boolean;
+  isFacetCountExact: (query: QueryState, field: string) => boolean;
 }
 
 export interface SizeResult {

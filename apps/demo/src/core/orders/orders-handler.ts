@@ -16,7 +16,7 @@ import { executeSql } from "@/lib/db";
 
 import {
   ORDERS_API,
-  ORDERS_FACET_FIELD,
+  ORDERS_LANE_FIELD,
   ORDERS_GRID_DEF,
 } from "./orders-grid-def";
 
@@ -76,11 +76,11 @@ async function listStatusTransitions(
 
 async function changeOrderStatus(id: string, to: string): Promise<GridRow> {
   const updated = await executeSql<{ id: string }>({
-    text: `UPDATE orders t SET ${ORDERS_FACET_FIELD} = $2, updated_at = now()
+    text: `UPDATE orders t SET ${ORDERS_LANE_FIELD} = $2, updated_at = now()
            WHERE t.id = $1::uuid
              AND EXISTS (
                SELECT 1 FROM order_status_transitions x
-               WHERE x.from_code = t.${ORDERS_FACET_FIELD} AND x.to_code = $2
+               WHERE x.from_code = t.${ORDERS_LANE_FIELD} AND x.to_code = $2
              )
            RETURNING t.id`,
     values: [id, to],

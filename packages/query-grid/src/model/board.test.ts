@@ -49,7 +49,7 @@ function createSource(calls: Calls): DataSource {
       calls.transitions += 1;
       return [["open", "done"]];
     },
-    changeFacetValue: async (id, to) => {
+    changeLane: async (id, to) => {
       calls.moves.push([id, to]);
       if (to === "open") {
         throw new SourceError("invalid_transition", {});

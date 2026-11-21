@@ -4,7 +4,9 @@ export const TEST_DEF: PostgresGridDef = {
   id: "things",
   table: "things",
   defaultSort: [{ field: "created_at", direction: "desc" }],
-  facet: { field: "status", counterTable: "thing_status_counts" },
+  aggregateBy: ["status"],
+  aggregateTable: "thing_status_counts",
+  laneField: "status",
   totals: ["total", "number"],
   fields: [
     { key: "id", label: "ID", type: "id" },

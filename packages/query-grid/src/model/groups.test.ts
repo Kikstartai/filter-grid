@@ -30,7 +30,7 @@ import {
   getWideField,
   WIDE_DEF,
 } from "./query.fixture.ts";
-import { gridDefCapabilities, isFacetOnlyQuery, planQuery } from "./indexes.ts";
+import { gridDefCapabilities, isAggregateQuery, planQuery } from "./indexes.ts";
 import type { IndexedGridDef } from "./grid-def.ts";
 import { createMemorySource } from "./memory-source.ts";
 import {
@@ -242,7 +242,7 @@ describe("review fixes", () => {
 
   test("a reserved value on the counted field is not answered by the counters", () => {
     expect(
-      isFacetOnlyQuery("status", {
+      isAggregateQuery(["status"], {
         ...BASE,
         filters: [{ field: "status", op: "any_of", values: ["open"] }],
       }),
@@ -254,7 +254,7 @@ describe("review fixes", () => {
       { field: "status", op: "none_of", values: ["open"] },
     ];
     for (const filter of blanks) {
-      expect(isFacetOnlyQuery("status", { ...BASE, filters: [filter] })).toBe(
+      expect(isAggregateQuery(["status"], { ...BASE, filters: [filter] })).toBe(
         false,
       );
     }
@@ -270,7 +270,7 @@ describe("review fixes", () => {
             () =>
               resolve({
                 groups: [header("open", 1)],
-                source: "counter",
+                source: "aggregate",
                 truncated: false,
               }),
             5,
@@ -345,7 +345,7 @@ describe("a grouping", () => {
     const source = createTestSource(CAPABILITIES, {
       fetchGroups: async () => ({
         groups: [header("done", 4), header("open", 8)],
-        source: "counter",
+        source: "aggregate",
         truncated: false,
       }),
       fetchPage: async (query) => {
@@ -374,7 +374,7 @@ describe("a grouping", () => {
     grouping.subscribe(() => undefined);
     await settle();
     const state = grouping.getState();
-    expect(state).toMatchObject({ loaded: true, source: "counter" });
+    expect(state).toMatchObject({ loaded: true, source: "aggregate" });
     expect(state.groups.map((group) => group.header.value)).toEqual([
       "open",
       "done",

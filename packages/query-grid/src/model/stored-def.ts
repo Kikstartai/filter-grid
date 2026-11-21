@@ -5,7 +5,6 @@ import {
   FIELD_TYPES,
   resolveKeyField,
   type BaseFieldDef,
-  type FacetDef,
   type FieldLookup,
   type FieldOption,
   type FieldTone,
@@ -84,7 +83,8 @@ const ROOT_KEYS = [
   "id",
   "fields",
   "defaultSort",
-  "facet",
+  "aggregateBy",
+  "laneField",
   "totals",
   "search",
   "orderField",
@@ -111,13 +111,13 @@ const FIELD_KEYS = [
 const OPTION_KEYS = ["value", "label"];
 const LOOKUP_KEYS = ["labelField"];
 const SORT_KEYS = ["field", "direction"];
-const FACET_KEYS = ["field"];
 const SORT_INDEX_KEYS = ["filter", "sort"];
 const TEXT_INDEX_KEYS = ["text"];
 const ARRAY_INDEX_KEYS = ["array"];
 
 const TOTALS_RULE: RefRule = { max: 20, unique: true, accepts: isSummable };
 const SEARCH_RULE: RefRule = { max: 20, unique: true };
+const AGGREGATE_RULE: RefRule = { max: 8, unique: true, accepts: hasOptions };
 const INDEX_COLUMNS_RULE: RefRule = { max: FIELDS_MAX, unique: false };
 const SORT_RULE: RefRule = { max: SORT_MAX, unique: true };
 
@@ -602,20 +602,6 @@ function readSorts(value: unknown, run: Run): SortState[] | null {
   return sorts.length === list.length ? sorts : null;
 }
 
-function readFacet(value: unknown, path: string, run: Run): FacetDef | null {
-  const source = readObject(value, path, FACET_KEYS, run);
-  if (source === null) {
-    return null;
-  }
-  const field = readFieldRef(
-    pick(source, "field"),
-    joinPath(path, "field"),
-    run,
-    hasOptions,
-  );
-  return field === null ? null : { field };
-}
-
 function readSortIndex(
   source: Source,
   path: string,
@@ -685,8 +671,11 @@ function readIndexes(value: unknown, run: Run): IndexDef[] | null {
 
 function readDefExtras(source: Source, run: Run): DefExtras {
   const extras: DefExtras = {};
-  readOptional(extras, "facet", source, ROOT_PATH, (value, at) =>
-    readFacet(value, at, run),
+  readOptional(extras, "aggregateBy", source, ROOT_PATH, (value, at) =>
+    readFieldRefs(value, at, AGGREGATE_RULE, run),
+  );
+  readOptional(extras, "laneField", source, ROOT_PATH, (value, at) =>
+    readFieldRef(value, at, run, hasOptions),
   );
   readOptional(extras, "totals", source, ROOT_PATH, (value, at) =>
     readFieldRefs(value, at, TOTALS_RULE, run),

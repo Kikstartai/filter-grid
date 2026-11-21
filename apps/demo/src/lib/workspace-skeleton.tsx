@@ -70,7 +70,7 @@ export function SkeletonChips() {
 }
 
 function SkeletonFacets({ def }: SkeletonProps) {
-  if (!def.facet) {
+  if (!def.aggregateBy?.length) {
     return null;
   }
   return (

@@ -20,7 +20,6 @@ const SERVER: DataSourceCapabilities = {
   ...UNTIERED,
   holdsAllRows: false,
   searchIsOrdered: false,
-  facetCountsFollowFilters: false,
   canRun: () => true,
   filterOps: {},
   sortFields: ["created_at", "total"],

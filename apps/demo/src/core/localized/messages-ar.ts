@@ -29,7 +29,7 @@ export const AR_MESSAGES: QueryGridMessages = {
   counting: "جارٍ العدّ…",
   exactCount: "العدد الدقيق",
   countSources: {
-    counter: "دقيق، من جدول العدّاد",
+    aggregate: "دقيق، من جدول التجميع",
     capped: "عدد بحدّ أقصى",
     exact: "عدد دقيق",
     underCap: "دقيق، تم عدّه تحت الحدّ الأقصى",
@@ -47,8 +47,9 @@ export const AR_MESSAGES: QueryGridMessages = {
   all: "الكل",
   facetNotes: {
     following: "الأعداد تتبع عوامل التصفية الأخرى.",
-    counter: "الأعداد تأتي من جدول عدّاد يحدّثه مشغِّل في قاعدة البيانات.",
-    hidden: "الأعداد مخفية ما دام عامل تصفية آخر نشطًا: لا عدّاد يجيب عنها.",
+    aggregate: "الأعداد تأتي من جدول تجميع يحدّثه مشغِّل في قاعدة البيانات.",
+    hidden:
+      "الأعداد مخفية ما دام عامل تصفية آخر نشطًا: لا يجيب عنها جدول التجميع.",
   },
   sort: "فرز",
   sortBy: "فرز حسب",
@@ -271,7 +272,7 @@ export const AR_MESSAGES: QueryGridMessages = {
     transition_refused: ({ to }) => `النقل إلى ${to} غير مسموح.`,
     unknown_row: () => "هذا الصف لم يعد موجودًا.",
     over_cap: ({ cap }) =>
-      `أكثر من ${cap} صف مطابق ولا عدّاد يجمع هذه التصفية.`,
+      `أكثر من ${cap} صف مطابق ولا يجمع جدول التجميع هذه التصفية.`,
     not_found: () => "الخادم لا يجيب عن هذا الطلب.",
     internal: () => "فشل الاستعلام.",
     request_failed: () => "فشل الطلب.",

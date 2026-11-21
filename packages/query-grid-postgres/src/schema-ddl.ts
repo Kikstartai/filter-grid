@@ -1,4 +1,5 @@
 import {
+  listAggregateBy,
   resolveKeyField,
   listArrayIndexed,
   listSearchFields,
@@ -39,7 +40,7 @@ export interface PgIndexRow {
   valid?: boolean;
 }
 
-export interface CounterObjects {
+export interface AggregateObjects {
   table: string;
   pending: string;
   columns: string[];
@@ -165,18 +166,19 @@ export function listIndexDdl(
   ];
 }
 
-export function listCounterObjects(
+export function listAggregateObjects(
   def: PostgresGridDef,
-): CounterObjects | null {
-  if (!def.facet) {
+): AggregateObjects | null {
+  const keys = listAggregateBy(def);
+  if (!def.aggregateTable || keys.length === 0) {
     return null;
   }
-  const table = identifier(def.facet.counterTable);
+  const table = identifier(def.aggregateTable);
   return {
     table,
     pending: shortenIdentifier(`${table}_pending`),
     columns: [
-      identifier(def.facet.field),
+      ...keys.map(identifier),
       ROW_COUNT,
       ...(def.totals ?? []).map(sumColumn),
     ],
@@ -189,46 +191,51 @@ export function listCounterObjects(
   };
 }
 
-function counterSteps(def: PostgresGridDef): MigrationStep[] {
-  const counter = listCounterObjects(def);
-  if (!def.facet || !counter) {
+function aggregateSteps(def: PostgresGridDef): MigrationStep[] {
+  const objects = listAggregateObjects(def);
+  if (!objects) {
     return [];
   }
   const table = identifier(def.table);
-  const facet = identifier(def.facet.field);
+  const keys = listAggregateBy(def).map(identifier);
+  const key = keys.join(", ");
+  const params = keys.map((_, at) => `p_key${at + 1}`);
   const totals = (def.totals ?? []).map(identifier);
   const sums = totals.map(sumColumn);
   const counted = [ROW_COUNT, ...sums];
-  const ct = counter.table;
-  const pending = counter.pending;
-  const [bump] = counter.functions;
-  const [onInsert, onDelete, onUpdate] = counter.triggers;
-  const columns = counter.columns.join(", ");
+  const ct = objects.table;
+  const pending = objects.pending;
+  const [bump] = objects.functions;
+  const [onInsert, onDelete, onUpdate] = objects.triggers;
+  const columns = objects.columns.join(", ");
   const amounts = (row: string, sign: string) =>
     `ARRAY[${totals.map((total) => `${sign}${row}.${total}`).join(", ")}]::bigint[]`;
-  const changed = [facet, ...totals]
+  const changed = [...keys, ...totals]
     .map((name) => `OLD.${name} IS DISTINCT FROM NEW.${name}`)
     .join(" OR ");
   const bumped = [
-    "p_value",
+    ...params,
     "p_rows",
     ...sums.map((_, at) => `p_sums[${at + 1}]`),
   ].join(", ");
-  const signature = `${bump}(p_value text, p_rows bigint, p_sums bigint[]) RETURNS void LANGUAGE sql`;
+  const signature = `${bump}(${params.map((param) => `${param} text`).join(", ")}, p_rows bigint, p_sums bigint[]) RETURNS void LANGUAGE sql`;
+  const passed = (row: string) =>
+    keys.map((name) => `${row}.${name}`).join(", ");
   const lock = `LOCK TABLE ${table} IN SHARE ROW EXCLUSIVE MODE;`;
-  const bumpCounter = `INSERT INTO ${ct} (${columns}) VALUES (${bumped})
-  ON CONFLICT (${facet}) DO UPDATE SET ${counted.map((name) => `${name} = ${ct}.${name} + EXCLUDED.${name}`).join(", ")};`;
+  const bumpAggregate = `INSERT INTO ${ct} (${columns}) VALUES (${bumped})
+  ON CONFLICT (${key}) DO UPDATE SET ${counted.map((name) => `${name} = ${ct}.${name} + EXCLUDED.${name}`).join(", ")};`;
   const skipWithoutPending = `IF to_regclass('${pending}') IS NULL THEN
     RETURN;
   END IF;`;
+  const keyColumns = keys.map((name) => `${name} text NOT NULL`);
   const pendingColumns = [
-    `${facet} text NOT NULL`,
+    ...keyColumns,
     ...counted.map((name) => `${name} bigint NOT NULL`),
   ].join(", ");
   const install = [
     "BEGIN;",
     lock,
-    `CREATE TABLE IF NOT EXISTS ${ct} (${facet} text PRIMARY KEY, ${ROW_COUNT} bigint NOT NULL DEFAULT 0);`,
+    `CREATE TABLE IF NOT EXISTS ${ct} (${[...keyColumns, `${ROW_COUNT} bigint NOT NULL DEFAULT 0`, `PRIMARY KEY (${key})`].join(", ")});`,
     ...(sums.length > 0
       ? [
           `ALTER TABLE ${ct} ${sums.map((sum) => `ADD COLUMN IF NOT EXISTS ${sum} bigint NOT NULL DEFAULT 0`).join(", ")};`,
@@ -236,27 +243,27 @@ function counterSteps(def: PostgresGridDef): MigrationStep[] {
       : []),
     `DROP TABLE IF EXISTS ${pending};`,
     `CREATE TABLE ${pending} (${pendingColumns});`,
-    `DROP FUNCTION IF EXISTS ${bump}(text, bigint, bigint);`,
+    `DROP FUNCTION IF EXISTS ${bump}(${[...keys.map(() => "text"), "bigint", "bigint[]"].join(", ")});`,
     `CREATE OR REPLACE FUNCTION ${signature} AS $$
-  ${bumpCounter}
+  ${bumpAggregate}
   INSERT INTO ${pending} (${columns}) VALUES (${bumped});
 $$;`,
     `CREATE OR REPLACE FUNCTION ${onInsert}() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-  PERFORM ${bump}(NEW.${facet}, 1, ${amounts("NEW", "")});
+  PERFORM ${bump}(${passed("NEW")}, 1, ${amounts("NEW", "")});
   RETURN NULL;
 END;
 $$;`,
     `CREATE OR REPLACE FUNCTION ${onDelete}() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-  PERFORM ${bump}(OLD.${facet}, -1, ${amounts("OLD", "-")});
+  PERFORM ${bump}(${passed("OLD")}, -1, ${amounts("OLD", "-")});
   RETURN NULL;
 END;
 $$;`,
     `CREATE OR REPLACE FUNCTION ${onUpdate}() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-  PERFORM ${bump}(OLD.${facet}, -1, ${amounts("OLD", "-")});
-  PERFORM ${bump}(NEW.${facet}, 1, ${amounts("NEW", "")});
+  PERFORM ${bump}(${passed("OLD")}, -1, ${amounts("OLD", "-")});
+  PERFORM ${bump}(${passed("NEW")}, 1, ${amounts("NEW", "")});
   RETURN NULL;
 END;
 $$;`,
@@ -265,11 +272,11 @@ $$;`,
     `DROP TRIGGER IF EXISTS ${onUpdate} ON ${table};`,
     `CREATE TRIGGER ${onInsert} AFTER INSERT ON ${table} FOR EACH ROW EXECUTE FUNCTION ${onInsert}();`,
     `CREATE TRIGGER ${onDelete} AFTER DELETE ON ${table} FOR EACH ROW EXECUTE FUNCTION ${onDelete}();`,
-    `CREATE TRIGGER ${onUpdate} AFTER UPDATE OF ${[facet, ...totals].join(", ")} ON ${table} FOR EACH ROW WHEN (${changed}) EXECUTE FUNCTION ${onUpdate}();`,
+    `CREATE TRIGGER ${onUpdate} AFTER UPDATE OF ${[...keys, ...totals].join(", ")} ON ${table} FOR EACH ROW WHEN (${changed}) EXECUTE FUNCTION ${onUpdate}();`,
     "COMMIT;",
   ];
   const snapshot = [
-    facet,
+    ...keys,
     "count(*)",
     ...totals.map((total) => `coalesce(sum(${total}), 0)`),
   ].join(", ");
@@ -280,7 +287,7 @@ BEGIN
   ${skipWithoutPending}
   DELETE FROM ${pending};
   INSERT INTO ${pending} (${columns})
-    SELECT ${snapshot} FROM ${table} GROUP BY ${facet};
+    SELECT ${snapshot} FROM ${table} GROUP BY ${key};
   COMMENT ON TABLE ${pending} IS '${BACKFILLED}';
 END
 $backfill$;`,
@@ -295,20 +302,21 @@ BEGIN
   ${lock}
   UPDATE ${ct} SET ${counted.map((name) => `${name} = 0`).join(", ")};
   INSERT INTO ${ct} (${columns})
-    SELECT ${[facet, ...counted.map((name) => `sum(${name})`)].join(", ")} FROM ${pending} GROUP BY ${facet}
-    ON CONFLICT (${facet}) DO UPDATE SET ${counted.map((name) => `${name} = EXCLUDED.${name}`).join(", ")};
+    SELECT ${[...keys, ...counted.map((name) => `sum(${name})`)].join(", ")} FROM ${pending} GROUP BY ${key}
+    ON CONFLICT (${key}) DO UPDATE SET ${counted.map((name) => `${name} = EXCLUDED.${name}`).join(", ")};
   CREATE OR REPLACE FUNCTION ${signature} AS $bump$
-  ${bumpCounter}
+  ${bumpAggregate}
 $bump$;
   DROP TABLE ${pending};
 END
 $switch$;`;
-  const subject = [facet, ...totals.map((total) => `the sum of ${total}`)].join(
-    " and ",
-  );
+  const subject = [
+    `the rows by ${keys.join(" and ")}`,
+    ...totals.map((total) => `the sum of ${total}`),
+  ].join(", ");
   return [
     {
-      note: `Counter table for ${subject}: install the triggers. They keep ${ct} current and also log each change to ${pending}. The table lock is taken first, so no write is half way through a trigger while the counter objects change, and is held only for this short step. The pending table starts empty, so a count taken before this step no longer stands: the switch waits for a new one.`,
+      note: `Aggregate table of ${subject}: install the triggers. They keep ${ct} current and also log each change to ${pending}. The table lock is taken first, so no write is half way through a trigger while the aggregate objects change, and is held only for this short step. The pending table starts empty, so a count taken before this step no longer stands: the switch waits for a new one.`,
       sql: install.join("\n"),
       transaction: true,
     },
@@ -358,13 +366,13 @@ export function listGridMigrationSteps(
   def: PostgresGridDef,
   options: MigrationOptions = {},
 ): MigrationStep[] {
-  return [...indexSteps(def, options), ...counterSteps(def)];
+  return [...indexSteps(def, options), ...aggregateSteps(def)];
 }
 
 function renderMigration(table: string, steps: MigrationStep[]): string {
   const lines = [
-    `-- Generated from the ${table} grid def. One CREATE INDEX per declared index, then the counter table and its triggers. Safe to re-run, whole or from the step that failed.`,
-    "-- Run each statement on its own, outside a transaction: an index is built CONCURRENTLY, and the counter steps open their own transactions.",
+    `-- Generated from the ${table} grid def. One CREATE INDEX per declared index, then the aggregate table and its triggers. Safe to re-run, whole or from the step that failed.`,
+    "-- Run each statement on its own, outside a transaction: an index is built CONCURRENTLY, and the aggregate steps open their own transactions.",
     ...steps.flatMap((step) => [`-- ${step.note}`, step.sql]),
   ];
   return `${lines.join("\n")}\n`;
@@ -393,7 +401,7 @@ export function listTableMigrations(
     const own = defs.filter((def) => def.table === table);
     const steps = mergeSteps([
       ...own.flatMap((def) => indexSteps(def, options)),
-      ...own.flatMap(counterSteps),
+      ...own.flatMap(aggregateSteps),
     ]);
     return { table, steps, sql: renderMigration(table, steps) };
   });
@@ -433,13 +441,13 @@ export function validateGridDefs(defs: PostgresGridDef[]): string[] {
       ),
     ),
     ...listConflicts(
-      "counter table",
+      "aggregate table",
       defs.flatMap((def) =>
-        counterSteps(def)
+        aggregateSteps(def)
           .slice(0, 1)
           .map((install) => ({
             owner: def.id,
-            name: def.facet?.counterTable ?? "",
+            name: def.aggregateTable ?? "",
             definition: install.sql,
           })),
       ),

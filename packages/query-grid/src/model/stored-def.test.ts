@@ -45,7 +45,8 @@ const FULL_DEF: IndexedGridDef = {
     { key: "created_at", label: "Created", type: "datetime" },
   ],
   defaultSort: [{ field: "created_at", direction: "desc" }],
-  facet: { field: "status" },
+  aggregateBy: ["status"],
+  laneField: "status",
   totals: ["total", "quantity"],
   search: ["customer_name", "note"],
   orderField: "position",
@@ -166,7 +167,6 @@ describe("normalizeStoredGridDef", () => {
       fields[0].cell = "x";
       (fields[1].options as Record<string, unknown>[])[0].color = "red";
       (def.indexes as Record<string, unknown>[])[0].where = "x";
-      (def.facet as Record<string, unknown>).other = true;
       (def.defaultSort as Record<string, unknown>[])[0].nulls = "last";
       (fields[2].lookup as Record<string, unknown>).table = "customers";
     });
@@ -176,19 +176,18 @@ describe("normalizeStoredGridDef", () => {
       unknownKeyAt("fields.1.options.0.color"),
       unknownKeyAt("fields.2.lookup.table"),
       unknownKeyAt("defaultSort.0.nulls"),
-      unknownKeyAt("facet.other"),
       unknownKeyAt("indexes.0.where"),
     ]);
   });
 
-  test("storage names are the host's: table and counterTable are refused", () => {
+  test("storage names are the host's: table and aggregateTable are refused", () => {
     const input = stored((def) => {
       def.table = "orders";
-      (def.facet as Record<string, unknown>).counterTable = "order_counts";
+      def.aggregateTable = "order_counts";
     });
     expect(listProblems(input)).toEqual([
       unknownKeyAt("table"),
-      unknownKeyAt("facet.counterTable"),
+      unknownKeyAt("aggregateTable"),
     ]);
   });
 
@@ -252,7 +251,7 @@ describe("normalizeStoredGridDef", () => {
       [storedWith({ indexes: {} }), "indexes"],
       [storedWith({ search: "note" }), "search"],
       [storedWith({ totals: [7] }), "totals.0"],
-      [storedWith({ facet: null }), "facet"],
+      [storedWith({ aggregateBy: null }), "aggregateBy"],
       [storedWith({ orderField: 7 }), "orderField"],
       [storedField(2, { key: "Customer" }), "fields.2.key"],
       [storedField(2, { key: "c".repeat(64) }), "fields.2.key"],
@@ -360,7 +359,8 @@ describe("normalizeStoredGridDef", () => {
     expect(
       listProblems(
         stored((def) => {
-          delete def.facet;
+          delete def.aggregateBy;
+          delete def.laneField;
           (def.fields as Record<string, unknown>[])[1] = {
             key: "status",
             label: "Status",
@@ -387,7 +387,7 @@ describe("normalizeStoredGridDef", () => {
     const input = stored((def) => {
       const fields = def.fields as Record<string, unknown>[];
       fields[2].lookup = { labelField: "gone_a" };
-      def.facet = { field: "gone_b" };
+      def.aggregateBy = ["gone_b"];
       def.totals = ["total", "gone_c"];
       def.search = ["gone_d"];
       def.orderField = "gone_e";
@@ -405,7 +405,7 @@ describe("normalizeStoredGridDef", () => {
       ]),
     ).toEqual([
       ["stored_unknown_field", "fields.2.lookup.labelField", "gone_a"],
-      ["stored_unknown_field", "facet.field", "gone_b"],
+      ["stored_unknown_field", "aggregateBy.0", "gone_b"],
       ["stored_unknown_field", "totals.1", "gone_c"],
       ["stored_unknown_field", "search.0", "gone_d"],
       ["stored_unknown_field", "orderField", "gone_e"],
@@ -424,9 +424,12 @@ describe("normalizeStoredGridDef", () => {
     ]);
   });
 
-  test("a facet, a total and an order field must suit the field they name", () => {
-    expect(listProblems(storedWith({ facet: { field: "note" } }))).toEqual([
-      invalidAt("facet.field"),
+  test("an aggregate, a lane, a total and an order field must suit the field they name", () => {
+    expect(
+      listProblems(storedWith({ aggregateBy: ["status", "note"] })),
+    ).toEqual([invalidAt("aggregateBy.1")]);
+    expect(listProblems(storedWith({ laneField: "note" }))).toEqual([
+      invalidAt("laneField"),
     ]);
     expect(listProblems(storedWith({ totals: ["total", "position"] }))).toEqual(
       [invalidAt("totals.1")],

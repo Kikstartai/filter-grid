@@ -79,7 +79,6 @@ export function createFacetStore(
     {
       initial: [],
       keepResult: true,
-      followsFilters: source.capabilities.facetCountsFollowFilters,
     },
   );
 }

@@ -59,7 +59,7 @@ describe("mapping a source's queries", () => {
     mapped.capabilities.canRun(BASE);
     mapped.capabilities.isNarrowed(BASE);
     mapped.capabilities.narrowBasis(BASE);
-    mapped.capabilities.isFacetCountExact(BASE);
+    mapped.capabilities.isFacetCountExact(BASE, "status");
     await mapped.fetchPage(BASE, 10, signal);
     await mapped.fetchCount(BASE, false, signal);
     await mapped.fetchTotals(BASE, signal);

@@ -1368,14 +1368,9 @@ describe("a scope", () => {
     expect(CAPABILITIES.canRun(starred)).toBe(true);
   });
 
-  test("keeps a server grid from showing whole-table facet counts", async () => {
-    const whole = createTestSource(CAPABILITIES, {
-      fetchFacets: async () => [{ value: "x", count: 9 }],
-    });
-    const scoped = withScope(whole, scope);
-    const signal = new AbortController().signal;
-    expect(await scoped.fetchFacets(BASE, signal)).toEqual([]);
-    expect(scoped.capabilities.isFacetCountExact(BASE)).toBe(false);
+  test("hides a server grid's facet counts when its aggregate cannot answer the scope", () => {
+    const scoped = withScope(createTestSource(CAPABILITIES), scope);
+    expect(scoped.capabilities.isFacetCountExact(BASE, "status")).toBe(false);
   });
 
   test("filters a client grid's rows by any operator", async () => {

@@ -23,7 +23,6 @@ type ResourceFetch<R> = (query: QueryState, signal: AbortSignal) => Promise<R>;
 interface ResourceOptions<R> {
   initial: R;
   keepResult?: boolean;
-  followsFilters?: boolean;
 }
 
 export interface QueryResource<R> {
@@ -81,13 +80,11 @@ export function createQueryResource<R>(
     subscribe: (listener) => {
       if (!started) {
         started = true;
-        if (options.followsFilters ?? true) {
-          queryStore.subscribe(() => {
-            if (!sameFilters(queryStore.getQuery(), store.get().query)) {
-              reload();
-            }
-          });
-        }
+        queryStore.subscribe(() => {
+          if (!sameFilters(queryStore.getQuery(), store.get().query)) {
+            reload();
+          }
+        });
         reload();
       }
       return store.subscribe(listener);

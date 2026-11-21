@@ -1,7 +1,7 @@
 import type { DataSource } from "./data-source.ts";
 import type { Listener } from "./store.ts";
 import {
-  getFacetField,
+  getLaneField,
   getField,
   type BaseGridDef,
   type GridRow,
@@ -76,7 +76,7 @@ export function getLaneQueries(
   query: QueryState,
   capabilities: DataSourceCapabilities,
 ): Map<string, QueryState> | null {
-  const field = getFacetField(def);
+  const field = getLaneField(def);
   if (!field?.options) {
     return null;
   }
@@ -182,7 +182,7 @@ export function createBoard(
         ([start, end]) => start === from && end === to,
       ),
     move: async ({ id, from, to, index }) => {
-      const updated = await source.changeFacetValue(id, to);
+      const updated = await source.changeLane(id, to);
       feeds.get(from)?.removeRow(id);
       feeds.get(to)?.insertRow(index, updated);
       return updated;

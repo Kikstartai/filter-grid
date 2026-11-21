@@ -23,6 +23,7 @@ export const AF_MESSAGES: QueryGridMessages = {
     underCap: "presies, onder die perk getel",
   },
   noTotal: "Geen totaal vir hierdie filter nie.",
+  totalRow: "Totaal",
   totalling: "Tel op…",
   totalSum: ({ label }) => `Som van ${label}`,
   totalFromCounter: ({ rows }) => `uit die tellertabel, ${rows}`,

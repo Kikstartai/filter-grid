@@ -24,8 +24,12 @@ test("default and Paid counts come from the counter table", async ({
   await expectCount(page, paid);
   expect(await urlPath(page)).toBe("/orders?f.status_code.any_of=paid");
   await expect(total(page)).toHaveAttribute("data-total", "counter");
-  await expect(total(page)).toContainText("Total sum");
-  await expect(total(page)).toContainText("Items sum");
+  await expect(
+    total(page).locator("[data-total-field=total] [data-total-sum]"),
+  ).toBeVisible();
+  await expect(
+    total(page).locator("[data-total-field=item_count] [data-total-sum]"),
+  ).toBeVisible();
   await expect(total(page)).toContainText("from the counter table");
 });
 
@@ -71,4 +75,31 @@ test("Paid in a week is summed live", async ({ page }) => {
   await expect(
     total(page).locator("[data-total-field=total] [data-total-sum]"),
   ).toHaveText(/^R\s[\d\s]+,\d\d$/);
+});
+
+test("the totals row keeps each sum under its column while the grid scrolls sideways", async ({
+  page,
+}) => {
+  await openGrid(page, "/orders");
+  const header = page.locator('[data-header="total"]');
+  const sum = page.locator(".qg-total-row [data-total-field=total]");
+  await expect(sum.locator("[data-total-sum]")).toBeVisible();
+  const startOf = async () => {
+    const [head, cell] = await Promise.all([
+      header.boundingBox(),
+      sum.boundingBox(),
+    ]);
+    return [head?.x, cell?.x];
+  };
+  const [before, beforeCell] = await startOf();
+  expect(beforeCell).toBe(before);
+  await page
+    .locator("[data-part=grid-scroller]")
+    .evaluate((element) => element.scrollBy({ left: 300 }));
+  await expect.poll(startOf).not.toEqual([before, beforeCell]);
+  const [after, afterCell] = await startOf();
+  expect(afterCell).toBe(after);
+  await expect(page.locator("[data-part=grid-total-caption]")).toContainText(
+    "from the counter table",
+  );
 });

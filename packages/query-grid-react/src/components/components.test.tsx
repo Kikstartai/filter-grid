@@ -896,6 +896,45 @@ describe("each base component mounts alone, with plain props and no provider", (
     ).toContain("Totalling…");
     expect(render(<TotalFooter totals={[]} />)).toBe("");
   });
+
+  test("DataGrid totals render one cell per column, the sum under its own field", () => {
+    const html = render(
+      <DataGrid
+        fields={TEST_FIELDS}
+        {...ROW_WINDOW}
+        totals={[
+          { field: TOTAL, value: { sum: 123456, rows: 2, source: "counter" } },
+        ]}
+      />,
+    );
+    expect(html).toContain('data-part="grid-totals"');
+    expect(html).toContain(
+      'data-type="money" data-total-field="total" data-total="counter"',
+    );
+    expect(html).toContain("1,234.56");
+    expect(html).toContain("from the counter table, 2 rows");
+    expect(html).toContain('class="qg-total-label">Total<');
+    const refused = render(
+      <DataGrid
+        fields={TEST_FIELDS}
+        {...ROW_WINDOW}
+        totals={[{ field: TOTAL, value: null, reason: "Too many" }]}
+      />,
+    );
+    expect(refused).toContain("No total for this filter. Too many");
+    const pending = render(
+      <DataGrid
+        fields={TEST_FIELDS}
+        {...ROW_WINDOW}
+        totals={[{ field: TOTAL, value: null }]}
+      />,
+    );
+    expect(pending).toContain('data-total="loading"');
+    expect(pending).toContain("Totalling…");
+    expect(
+      render(<DataGrid fields={TEST_FIELDS} {...ROW_WINDOW} totals={[]} />),
+    ).not.toContain("grid-totals");
+  });
 });
 
 describe("messages", () => {

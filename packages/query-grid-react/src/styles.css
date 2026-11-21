@@ -797,6 +797,44 @@
   border-inline-end: 0;
 }
 
+:where(.qg-totals) {
+  border-block-start: 1px solid var(--ui-border);
+  background: var(--ui-background);
+  font-size: var(--ui-font-size);
+}
+
+:where(.qg-total-row) {
+  background: var(--ui-muted);
+}
+
+:where(.qg-total-row) > :where(.qg-cell) {
+  display: flex;
+  align-items: center;
+}
+
+:where(.qg-total-row)
+  > :where(.qg-cell[data-type="money"], .qg-cell[data-type="integer"]) {
+  justify-content: flex-end;
+}
+
+:where(.qg-total-row) > :where(.qg-cell[data-total-field]) {
+  overflow: visible;
+}
+
+:where(.qg-total-row)
+  > :where(.qg-cell[data-total="unavailable"])
+  > :where(bdi) {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+:where(.qg-total-caption) {
+  padding-inline: calc(var(--ui-spacing) * 2);
+  font-size: calc(var(--ui-font-size) - 0.125rem);
+  white-space: nowrap;
+}
+
 :where(.qg-reorder-handle) {
   display: inline-flex;
   align-items: center;

@@ -72,6 +72,7 @@ export interface QueryGridMessages {
   exactCount: string;
   countSources: Record<"counter" | "capped" | "exact" | "underCap", string>;
   noTotal: string;
+  totalRow: string;
   totalling: string;
   totalSum: (params: LabelParams) => string;
   totalFromCounter: (params: { rows: string }) => string;
@@ -233,6 +234,7 @@ export const DEFAULT_MESSAGES: QueryGridMessages = {
     underCap: "exact, counted under the cap",
   },
   noTotal: "No total for this filter.",
+  totalRow: "Total",
   totalling: "Totalling…",
   totalSum: ({ label }) => `${label} sum`,
   totalFromCounter: ({ rows }) => `from the counter table, ${rows}`,

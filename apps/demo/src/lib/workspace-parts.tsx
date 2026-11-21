@@ -6,13 +6,13 @@ import {
   FilterBar,
   FilterChips,
   FilterSidebar,
-  TotalFooter,
   ViewSwitch,
   type ViewOption,
 } from "@kikstart/query-grid-react/ui";
 
 import { PhoneDefaultView } from "./phone-view";
 import { VIEWS } from "./site";
+import { WorkspaceTotal } from "./workspace-total";
 
 interface WorkspacePartsProps {
   filterFields?: string[];
@@ -49,9 +49,7 @@ export function WorkspaceParts({
         </div>
         <div className="workspace-main">{children}</div>
       </div>
-      <div className="workspace-total">
-        <TotalFooter />
-      </div>
+      <WorkspaceTotal />
     </>
   );
 }

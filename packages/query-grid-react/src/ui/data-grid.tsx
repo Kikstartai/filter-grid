@@ -58,6 +58,7 @@ import {
   useQueryGridState,
 } from "../react/query-grid-context.tsx";
 import { FieldFilter } from "./filters.tsx";
+import { useTotalCells } from "./summaries.tsx";
 
 function useRowWindow(): RowWindow {
   const { loadMore } = useQueryGridActions();
@@ -201,9 +202,11 @@ function FlatRoot({ children, ...host }: DataGridRootProps) {
   const controls = useGridControls();
   const selection = useGridSelection();
   const reorder = useGridReorder();
+  const totals = useTotalCells();
   return (
     <BaseDataGrid.Root
       {...host}
+      totals={totals}
       {...controls}
       {...rowWindow}
       {...selection}
@@ -271,9 +274,11 @@ function GroupedRoot({ children, ...host }: DataGridRootProps) {
   const state = useStoreValue(grouping.subscribe, grouping.getState);
   const field = getField(def, query.group ?? "");
   const totals = listTotalFields(def);
+  const totalCells = useTotalCells();
   return (
     <BaseDataGrid.Root
       {...host}
+      totals={totalCells}
       {...controls}
       onSelectionChange={onSelectionChange}
       selectionKey={selectionKey}

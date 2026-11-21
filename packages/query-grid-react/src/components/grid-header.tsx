@@ -503,6 +503,7 @@ export function GridHeader({
         top: 0,
         zIndex: 4,
         display: "flex",
+        flexShrink: 0,
         height: HEADER_HEIGHT,
         width: totalWidth,
       }}

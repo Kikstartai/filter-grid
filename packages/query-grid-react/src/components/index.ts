@@ -46,6 +46,9 @@ export {
   type DataGridProps,
   type DataGridRootProps,
   type DataGridSelectionProps,
+  type DataGridBodyProps,
+  type DataGridTotalsProps,
+  type DefaultDataGridProps,
   type DataGridToolbarProps,
 } from "./data-grid.tsx";
 export { ExportButton, type ExportButtonProps } from "./export-button.tsx";

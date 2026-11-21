@@ -139,7 +139,6 @@ export interface DataGridProps extends RowWindow {
   onRowAction?: (value: string, row: GridRow) => unknown;
   reorder?: GridReorder;
   onRowReorder?: (move: RowMove) => void;
-  totals?: TotalCell[];
   keyField?: string;
 }
 
@@ -153,6 +152,14 @@ export interface DataGridToolbarProps {
 
 export interface DataGridSelectionProps {
   children?: ReactNode;
+}
+
+export interface DataGridBodyProps {
+  children?: ReactNode;
+}
+
+export interface DataGridTotalsProps {
+  totals: TotalCell[];
 }
 
 interface GridLayout {
@@ -1273,7 +1280,20 @@ function ActionsHeaderCell() {
   );
 }
 
-function DataGridBody() {
+function DataGridTotals({ totals }: DataGridTotalsProps) {
+  const { props, layout } = useDataGrid();
+  return (
+    <GridTotals
+      totals={totals}
+      columns={layout.columns}
+      lead={layout.lead}
+      trail={props.rowActions ? ACTIONS_COLUMN_WIDTH : 0}
+      totalWidth={layout.totalWidth}
+    />
+  );
+}
+
+function DataGridBody({ children }: DataGridBodyProps) {
   const { props, handle, update, layout, setScroller } = useDataGrid();
   const controls: HeaderControls = {
     sort: props.sort,
@@ -1309,7 +1329,7 @@ function DataGridBody() {
           flex: "1 1 0%",
           scrollPaddingTop: HEADER_HEIGHT,
           scrollPaddingInlineStart: layout.lead + layout.pinnedWidth,
-          scrollPaddingBottom: props.totals?.length ? TOTALS_HEIGHT : undefined,
+          scrollPaddingBottom: children ? TOTALS_HEIGHT : undefined,
         },
         children: (
           <>
@@ -1323,13 +1343,7 @@ function DataGridBody() {
               trailing={<ActionsHeaderCell />}
             />
             <GridBody />
-            <GridTotals
-              totals={props.totals ?? []}
-              columns={layout.columns}
-              lead={layout.lead}
-              trail={props.rowActions ? ACTIONS_COLUMN_WIDTH : 0}
-              totalWidth={layout.totalWidth}
-            />
+            {children}
           </>
         ),
       },
@@ -1339,7 +1353,7 @@ function DataGridBody() {
   );
 }
 
-export function DataGridDefaultParts() {
+export function DataGridDefaultParts({ children }: DataGridBodyProps) {
   return (
     <>
       <DataGridToolbar>
@@ -1347,15 +1361,21 @@ export function DataGridDefaultParts() {
         <DataGridColumnsMenu />
       </DataGridToolbar>
       <DataGridSelection />
-      <DataGridBody />
+      <DataGridBody>{children}</DataGridBody>
     </>
   );
 }
 
-function DefaultDataGrid(props: DataGridProps) {
+export interface DefaultDataGridProps extends DataGridProps {
+  totals?: TotalCell[];
+}
+
+function DefaultDataGrid({ totals, ...props }: DefaultDataGridProps) {
   return (
     <DataGridRoot {...props}>
-      <DataGridDefaultParts />
+      <DataGridDefaultParts>
+        {totals?.length ? <DataGridTotals totals={totals} /> : null}
+      </DataGridDefaultParts>
     </DataGridRoot>
   );
 }
@@ -1367,4 +1387,5 @@ export const DataGrid = Object.assign(DefaultDataGrid, {
   ColumnsMenu: DataGridColumnsMenu,
   Selection: DataGridSelection,
   Body: DataGridBody,
+  Totals: DataGridTotals,
 });

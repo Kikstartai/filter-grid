@@ -204,11 +204,9 @@ function FlatRoot({ children, ...host }: DataGridRootProps) {
   const controls = useGridControls();
   const selection = useGridSelection();
   const reorder = useGridReorder();
-  const totals = useTotalCells();
   return (
     <BaseDataGrid.Root
       {...host}
-      totals={totals}
       {...controls}
       {...rowWindow}
       {...selection}
@@ -276,11 +274,9 @@ function GroupedRoot({ children, ...host }: DataGridRootProps) {
   const state = useStoreValue(grouping.subscribe, grouping.getState);
   const field = getField(def, query.group ?? "");
   const totals = listTotalFields(def);
-  const totalCells = useTotalCells();
   return (
     <BaseDataGrid.Root
       {...host}
-      totals={totalCells}
       {...controls}
       onSelectionChange={onSelectionChange}
       selectionKey={selectionKey}
@@ -346,10 +342,41 @@ function DataGridRoot({ children, ...host }: DataGridRootProps) {
   );
 }
 
+function DataGridTotals() {
+  return <BaseDataGrid.Totals totals={useTotalCells()} />;
+}
+
+function useHasTotals(): boolean {
+  const { def } = useQueryGridMeta();
+  return listTotalFields(def).length > 0;
+}
+
+function DataGridBody() {
+  if (!useHasTotals()) {
+    return <BaseDataGrid.Body />;
+  }
+  return (
+    <BaseDataGrid.Body>
+      <DataGridTotals />
+    </BaseDataGrid.Body>
+  );
+}
+
+function DefaultParts() {
+  if (!useHasTotals()) {
+    return <DataGridDefaultParts />;
+  }
+  return (
+    <DataGridDefaultParts>
+      <DataGridTotals />
+    </DataGridDefaultParts>
+  );
+}
+
 function DefaultDataGrid(host: DataGridProps) {
   return (
     <DataGridRoot {...host}>
-      <DataGridDefaultParts />
+      <DefaultParts />
     </DataGridRoot>
   );
 }
@@ -360,7 +387,8 @@ export const DataGrid = Object.assign(DefaultDataGrid, {
   Status: BaseDataGrid.Status,
   ColumnsMenu: BaseDataGrid.ColumnsMenu,
   Selection: BaseDataGrid.Selection,
-  Body: BaseDataGrid.Body,
+  Body: DataGridBody,
+  Totals: DataGridTotals,
 });
 
 export function ColumnsMenu() {

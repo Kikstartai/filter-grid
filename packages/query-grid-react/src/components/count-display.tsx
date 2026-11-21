@@ -183,8 +183,8 @@ function TotalSource({ totals }: TotalFooterProps) {
   const rows = formatRows(messages, first.rows, locale);
   return (
     <bdi className="qg-muted">
-      {first.source === "counter"
-        ? messages.totalFromCounter({ rows })
+      {first.source === "aggregate"
+        ? messages.totalFromAggregate({ rows })
         : messages.totalLive({ rows })}
     </bdi>
   );

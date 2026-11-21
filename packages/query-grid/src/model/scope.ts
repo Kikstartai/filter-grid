@@ -49,7 +49,6 @@ export function withScope(source: DataSource, scope: QueryScope): DataSource {
   if (isScopeEmpty(scope)) {
     return source;
   }
-  const { facetCountsFollowFilters } = source.capabilities;
   const scoped = listScoped(scope);
   // The checks get a scoper of their own: an offer probes many queries, and each would push the fetches' merged filters out of the one that remembers them.
   const mapped = mapSourceQueries(source, {
@@ -74,10 +73,6 @@ export function withScope(source: DataSource, scope: QueryScope): DataSource {
         (key) => !scoped.includes(key),
       ),
       canRun: (query) => isOwn(query) && capabilities.canRun(query),
-      isFacetCountExact: (query) =>
-        facetCountsFollowFilters && capabilities.isFacetCountExact(query),
     },
-    fetchFacets: async (query, signal) =>
-      facetCountsFollowFilters ? mapped.fetchFacets(query, signal) : [],
   };
 }

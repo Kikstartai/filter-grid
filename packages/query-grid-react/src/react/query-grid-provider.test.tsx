@@ -288,7 +288,7 @@ describe("the actions", () => {
         calls.push("total");
         return source.fetchTotals(query, signal);
       },
-      changeFacetValue: async (id, to) => {
+      changeLane: async (id, to) => {
         calls.push(`move ${id} ${to}`);
         return { ...TEST_ROWS[0], id, status: to };
       },

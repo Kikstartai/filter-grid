@@ -57,6 +57,55 @@ describe("validateGridDef", () => {
       }),
     ).toContain("the default sort with no filter is not a declared index");
   });
+
+  test("an aggregate is by non-null fields with fixed options, small enough to keep", () => {
+    expect(
+      validateGridDef({ ...TEST_DEF, aggregateBy: ["status", "region"] }),
+    ).toEqual([]);
+    expect(
+      validateGridDef({ ...TEST_DEF, aggregateBy: ["status", "note"] }),
+    ).toEqual(["aggregateBy: note is not a non-null field with fixed options"]);
+    expect(
+      validateGridDef({
+        ...TEST_DEF,
+        fields: TEST_DEF.fields.map((field) =>
+          field.key === "region" ? { ...field, nullable: true } : field,
+        ),
+        aggregateBy: ["status", "region"],
+      }),
+    ).toEqual([
+      "aggregateBy: region is not a non-null field with fixed options",
+    ]);
+    const many = Array.from({ length: 101 }, (_, at) => ({
+      value: String(at),
+      label: String(at),
+    }));
+    const wide: PostgresGridDef = {
+      ...TEST_DEF,
+      fields: TEST_DEF.fields.map((field) =>
+        field.key === "status" || field.key === "region"
+          ? { ...field, options: many }
+          : field,
+      ),
+      aggregateBy: ["status", "region"],
+    };
+    expect(validateGridDef(wide)).toEqual([
+      "aggregateBy: status, region make 10201 aggregate rows, over 10000",
+    ]);
+    expect(validateGridDef({ ...TEST_DEF, aggregateTable: undefined })).toEqual(
+      ["aggregateBy needs an aggregateTable"],
+    );
+    expect(validateGridDef({ ...TEST_DEF, aggregateBy: undefined })).toEqual([
+      "aggregateTable needs at least one aggregateBy field",
+    ]);
+    expect(
+      validateGridDef({
+        ...TEST_DEF,
+        aggregateBy: ["region"],
+        laneField: "status",
+      }),
+    ).toEqual(["laneField: status is not one of aggregateBy"]);
+  });
 });
 
 describe("describeIndex", () => {
@@ -71,10 +120,9 @@ describe("describeIndex", () => {
 });
 
 describe("a stored def and validateGridDef agree on the index rules", () => {
-  const { table, ...storable } = TEST_DEF;
+  const { table, aggregateTable, ...storable } = TEST_DEF;
   const STORED: IndexedGridDef = {
     ...storable,
-    facet: { field: "status" },
     fields: [...TEST_DEF.fields, { key: "tags", label: "Tags", type: "array" }],
   };
 
@@ -82,7 +130,7 @@ describe("a stored def and validateGridDef agree on the index rules", () => {
     return {
       ...def,
       table,
-      facet: def.facet && { ...def.facet, counterTable: "thing_counts" },
+      aggregateTable: def.aggregateBy && aggregateTable,
     };
   }
 

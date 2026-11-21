@@ -12,7 +12,7 @@ export interface PageResult {
   hasNext: boolean;
 }
 
-export type CountSource = "counter" | "capped" | "exact";
+export type CountSource = "aggregate" | "capped" | "exact";
 
 export interface CountResult {
   count: number;
@@ -21,6 +21,7 @@ export interface CountResult {
 }
 
 export interface FacetCount {
+  field: string;
   value: string;
   count: number;
   sums?: Record<string, number>;
@@ -31,7 +32,7 @@ export interface TotalAvailable {
   available: true;
   sum: number;
   rows: number;
-  source: "counter" | "live";
+  source: "aggregate" | "live";
 }
 
 export interface TotalUnavailable extends Problem {
@@ -49,7 +50,7 @@ export interface GroupHeader {
   sums: Record<string, number> | null;
 }
 
-export type GroupSource = "counter" | "capped" | "live";
+export type GroupSource = "aggregate" | "capped" | "live";
 
 export interface GroupsResult {
   groups: GroupHeader[];
@@ -108,7 +109,7 @@ export interface DataSource {
     signal: AbortSignal,
   ) => Promise<string>;
   fetchTransitions: (signal: AbortSignal) => Promise<[string, string][]>;
-  changeFacetValue: (id: string, to: string) => Promise<GridRow>;
+  changeLane: (id: string, to: string) => Promise<GridRow>;
   reorderRow: (move: RowMove) => Promise<GridRow[]>;
 }
 

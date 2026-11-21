@@ -228,7 +228,7 @@ describe("the narrowed-set limit on the server", () => {
     expect(calls[0].settings).toBeUndefined();
   });
 
-  test("a core on the facet alone is sized from the counter table", async () => {
+  test("a core on the aggregated fields alone is sized from the aggregate table", async () => {
     const { calls, execute } = counting(() => [
       { value: "open", count: 30, total_sum: 0, number_sum: 0 },
       { value: "done", count: 900, total_sum: 0, number_sum: 0 },
@@ -344,7 +344,7 @@ describe("/narrowed", () => {
     });
   });
 
-  test("the unfiltered table is sized exactly from the counter table", async () => {
+  test("the unfiltered table is sized exactly from the aggregate table", async () => {
     const { get } = serve(0);
     const response = await get("/narrowed");
     expect(await response.json()).toEqual({

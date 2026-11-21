@@ -2,6 +2,7 @@ import {
   getField,
   isRangeType,
   KEY_FIELD,
+  listAggregateBy,
   listArrayIndexed,
   listSearchFields,
   listSortIndexes,
@@ -474,10 +475,10 @@ export function isQueryBudgeted(
 }
 
 export function isGroupNarrowed(
-  facetField: string | undefined,
+  aggregateBy: string[],
   query: QueryState,
 ): boolean {
-  return query.group !== null && query.group !== facetField;
+  return query.group !== null && !aggregateBy.includes(query.group);
 }
 
 function canonical(filters: Filter[]): string[] {
@@ -500,17 +501,17 @@ function describeBasis(def: IndexedGridDef, query: QueryState): string {
   return JSON.stringify(["or", canonical(query.filters)]);
 }
 
-export function isFacetOnlyQuery(
-  facetField: string | undefined,
+export function isAggregateQuery(
+  aggregateBy: string[],
   query: QueryState,
 ): boolean {
   return (
-    facetField !== undefined &&
+    aggregateBy.length > 0 &&
     query.search === null &&
     !isCombineOr(query) &&
     query.filters.every(
       (filter) =>
-        filter.field === facetField &&
+        aggregateBy.includes(filter.field) &&
         filter.op === "any_of" &&
         !filter.values.includes(null),
     )
@@ -521,7 +522,7 @@ export function gridDefCapabilities(
   def: IndexedGridDef,
 ): DataSourceCapabilities {
   const tier = readTier(def);
-  const facetField = def.facet?.field;
+  const aggregateBy = listAggregateBy(def);
   return {
     holdsAllRows: false,
     searchIsOrdered: false,
@@ -530,7 +531,7 @@ export function gridDefCapabilities(
     combineOr: true,
     canRun: (query) => isTierRunnable(tier, query),
     isNarrowed: (query) =>
-      isGroupNarrowed(facetField, query) ||
+      isGroupNarrowed(aggregateBy, query) ||
       (planQuery(def, query)?.narrowed ?? false),
     narrowBasis: (query) => describeBasis(def, query),
     filterOps: tier.filterOps,
@@ -539,6 +540,6 @@ export function gridDefCapabilities(
     thenByFields: tier.thenByFields,
     sortOrders: listSortOrders(def.indexes),
     searchFields: listSearchFields(def),
-    isFacetCountExact: (query) => isFacetOnlyQuery(facetField, query),
+    isFacetCountExact: (query) => isAggregateQuery(aggregateBy, query),
   };
 }

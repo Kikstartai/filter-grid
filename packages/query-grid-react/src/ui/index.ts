@@ -24,6 +24,7 @@ export { StatusBoard, type StatusBoardProps } from "./status-board.tsx";
 export {
   CountDisplay,
   FacetPanel,
+  type FacetPanelProps,
   TotalFooter,
   ViewSwitch,
   type ViewOption,

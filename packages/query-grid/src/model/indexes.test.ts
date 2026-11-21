@@ -22,6 +22,7 @@ import {
   hasValidThenBy,
   indexId,
   isGroupField,
+  isAggregateQuery,
   isGroupNarrowed,
   isOverlapField,
   isQueryIndexed,
@@ -260,7 +261,9 @@ describe("gridDefCapabilities", () => {
       }),
     ).toBe(false);
     expect(
-      gridDefCapabilities({ ...DEF, facet: undefined }).isFacetCountExact(BASE),
+      gridDefCapabilities({ ...DEF, aggregateBy: undefined }).isFacetCountExact(
+        BASE,
+      ),
     ).toBe(false);
   });
 });
@@ -451,11 +454,45 @@ describe("what a field takes", () => {
     expect(isOverlapField(field({}))).toBe(false);
   });
 
-  test("a group narrows unless it is the counted field", () => {
-    expect(isGroupNarrowed("status", { ...BASE, group: "region" })).toBe(true);
-    expect(isGroupNarrowed("status", { ...BASE, group: "status" })).toBe(false);
-    expect(isGroupNarrowed("status", BASE)).toBe(false);
-    expect(isGroupNarrowed(undefined, { ...BASE, group: "status" })).toBe(true);
+  test("a group narrows unless the aggregate is by its field", () => {
+    const by = ["status", "region"];
+    expect(isGroupNarrowed(["status"], { ...BASE, group: "region" })).toBe(
+      true,
+    );
+    expect(isGroupNarrowed(by, { ...BASE, group: "region" })).toBe(false);
+    expect(isGroupNarrowed(by, { ...BASE, group: "status" })).toBe(false);
+    expect(isGroupNarrowed(by, { ...BASE, group: "name" })).toBe(true);
+    expect(isGroupNarrowed(by, BASE)).toBe(false);
+    expect(isGroupNarrowed([], { ...BASE, group: "status" })).toBe(true);
+  });
+
+  test("an aggregate query picks plain values of aggregated fields only", () => {
+    const by = ["status", "region"];
+    const both: QueryState = {
+      ...BASE,
+      filters: [
+        { field: "status", op: "any_of", values: ["open", "done"] },
+        { field: "region", op: "any_of", values: ["north"] },
+      ],
+    };
+    expect(isAggregateQuery(by, BASE)).toBe(true);
+    expect(isAggregateQuery(by, both)).toBe(true);
+    expect(isAggregateQuery(["status"], both)).toBe(false);
+    expect(isAggregateQuery([], BASE)).toBe(false);
+    expect(isAggregateQuery(by, { ...both, combine: "or" })).toBe(false);
+    expect(isAggregateQuery(by, { ...both, search: "x" })).toBe(false);
+    expect(
+      isAggregateQuery(by, {
+        ...BASE,
+        filters: [{ field: "region", op: "any_of", values: [null] }],
+      }),
+    ).toBe(false);
+    expect(
+      isAggregateQuery(by, {
+        ...BASE,
+        filters: [{ field: "name", op: "any_of", values: ["x"] }],
+      }),
+    ).toBe(false);
   });
 
   test("the filter operators come from the indexes", () => {

@@ -37,7 +37,7 @@ async function cells(page: Page, field: string): Promise<string[]> {
 }
 
 test.describe("grouping by the counted field", () => {
-  test("the headers come from the counter table and a collapsed group loads no rows", async ({
+  test("the headers come from the aggregate table and a collapsed group loads no rows", async ({
     page,
   }) => {
     const pages: string[] = [];

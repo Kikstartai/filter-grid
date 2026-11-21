@@ -11,7 +11,7 @@ import {
   urlPath,
 } from "./fixtures";
 
-test("default and Paid counts come from the counter table", async ({
+test("default and Paid counts come from the aggregate table", async ({
   page,
 }) => {
   await openGrid(page, "/orders");
@@ -23,14 +23,14 @@ test("default and Paid counts come from the counter table", async ({
   await pick(page, "status_code", "paid");
   await expectCount(page, paid);
   expect(await urlPath(page)).toBe("/orders?f.status_code.any_of=paid");
-  await expect(total(page)).toHaveAttribute("data-total", "counter");
+  await expect(total(page)).toHaveAttribute("data-total", "aggregate");
   await expect(
     total(page).locator("[data-total-field=total] [data-total-sum]"),
   ).toBeVisible();
   await expect(
     total(page).locator("[data-total-field=item_count] [data-total-sum]"),
   ).toBeVisible();
-  await expect(total(page)).toContainText("from the counter table");
+  await expect(total(page)).toContainText("from the aggregate table");
 });
 
 test("facet counts hide once another filter is active", async ({ page }) => {
@@ -52,7 +52,7 @@ test("capped count, then exact", async ({ page }) => {
   await expect(countValue(page)).toHaveText(/^10\s000\+ rows$/);
   await expect(total(page)).toHaveAttribute("data-total", "unavailable");
   await expect(total(page)).toContainText(
-    "More than 10 000 rows match and no counter totals this filter.",
+    "More than 10 000 rows match and the aggregate does not total this filter.",
   );
   await page.locator("[data-count-exact]").click();
   await expect(countValue(page)).toHaveAttribute("data-count-source", "exact");
@@ -100,6 +100,6 @@ test("the totals row keeps each sum under its column while the grid scrolls side
   const [after, afterCell] = await startOf();
   expect(afterCell).toBe(after);
   await expect(page.locator("[data-part=grid-total-caption]")).toContainText(
-    "from the counter table",
+    "from the aggregate table",
   );
 });

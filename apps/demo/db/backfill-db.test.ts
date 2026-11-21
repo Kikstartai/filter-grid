@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Client } from "pg";
 
 import {
-  listCounterObjects,
+  listAggregateObjects,
   listGridMigrationSteps,
   type PostgresGridDef,
 } from "@kikstart/query-grid-postgres";
@@ -13,7 +13,8 @@ const PROBE: PostgresGridDef = {
   id: "backfill-probe",
   table: TABLE,
   defaultSort: { field: "created_at", direction: "desc" },
-  facet: { field: "kind", counterTable: `${TABLE}_counts` },
+  aggregateBy: ["kind"],
+  aggregateTable: `${TABLE}_counts`,
   totals: ["amount", "units"],
   fields: [
     { key: "id", label: "ID", type: "id" },
@@ -40,7 +41,7 @@ interface Counter {
   units: number;
 }
 
-const counter = listCounterObjects(PROBE)!;
+const counter = listAggregateObjects(PROBE)!;
 const migrator = new Client({
   connectionString: process.env.QUERY_GRID_DATABASE_URL,
 });
@@ -158,7 +159,7 @@ describe("the counter backfill", () => {
     expect(await hasPending()).toBe(false);
   }, 120_000);
 
-  test("after the switch the triggers write to the counter table directly", async () => {
+  test("after the switch the triggers write to the aggregate table directly", async () => {
     await churn(writer);
     expect(await readCounters()).toEqual(await readGrouped());
   }, 60_000);

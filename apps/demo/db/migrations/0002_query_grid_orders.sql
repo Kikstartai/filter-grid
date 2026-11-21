@@ -1,5 +1,5 @@
--- Generated from the orders grid def. One CREATE INDEX per declared index, then the counter table and its triggers. Safe to re-run, whole or from the step that failed.
--- Run each statement on its own, outside a transaction: an index is built CONCURRENTLY, and the counter steps open their own transactions.
+-- Generated from the orders grid def. One CREATE INDEX per declared index, then the aggregate table and its triggers. Safe to re-run, whole or from the step that failed.
+-- Run each statement on its own, outside a transaction: an index is built CONCURRENTLY, and the aggregate steps open their own transactions.
 -- The search and the text indexes are trigram indexes.
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
 -- no filter, sort created_at
@@ -54,18 +54,18 @@ COMMENT ON INDEX auto_orders_search IS 'Auto-created.';
 CREATE INDEX CONCURRENTLY IF NOT EXISTS auto_orders_customer_name_trgm ON orders USING gin (customer_name gin_trgm_ops);
 -- Mark auto_orders_customer_name_trgm as auto-created.
 COMMENT ON INDEX auto_orders_customer_name_trgm IS 'Auto-created.';
--- Counter table for status_code and the sum of total and the sum of item_count: install the triggers. They keep order_status_counts current and also log each change to order_status_counts_pending. The table lock is taken first, so no write is half way through a trigger while the counter objects change, and is held only for this short step. The pending table starts empty, so a count taken before this step no longer stands: the switch waits for a new one.
+-- Aggregate table of the rows by status_code, the sum of total, the sum of item_count: install the triggers. They keep order_status_counts current and also log each change to order_status_counts_pending. The table lock is taken first, so no write is half way through a trigger while the aggregate objects change, and is held only for this short step. The pending table starts empty, so a count taken before this step no longer stands: the switch waits for a new one.
 BEGIN;
 LOCK TABLE orders IN SHARE ROW EXCLUSIVE MODE;
-CREATE TABLE IF NOT EXISTS order_status_counts (status_code text PRIMARY KEY, row_count bigint NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS order_status_counts (status_code text NOT NULL, row_count bigint NOT NULL DEFAULT 0, PRIMARY KEY (status_code));
 ALTER TABLE order_status_counts ADD COLUMN IF NOT EXISTS total_sum bigint NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS item_count_sum bigint NOT NULL DEFAULT 0;
 DROP TABLE IF EXISTS order_status_counts_pending;
 CREATE TABLE order_status_counts_pending (status_code text NOT NULL, row_count bigint NOT NULL, total_sum bigint NOT NULL, item_count_sum bigint NOT NULL);
-DROP FUNCTION IF EXISTS order_status_counts_bump(text, bigint, bigint);
-CREATE OR REPLACE FUNCTION order_status_counts_bump(p_value text, p_rows bigint, p_sums bigint[]) RETURNS void LANGUAGE sql AS $$
-  INSERT INTO order_status_counts (status_code, row_count, total_sum, item_count_sum) VALUES (p_value, p_rows, p_sums[1], p_sums[2])
+DROP FUNCTION IF EXISTS order_status_counts_bump(text, bigint, bigint[]);
+CREATE OR REPLACE FUNCTION order_status_counts_bump(p_key1 text, p_rows bigint, p_sums bigint[]) RETURNS void LANGUAGE sql AS $$
+  INSERT INTO order_status_counts (status_code, row_count, total_sum, item_count_sum) VALUES (p_key1, p_rows, p_sums[1], p_sums[2])
   ON CONFLICT (status_code) DO UPDATE SET row_count = order_status_counts.row_count + EXCLUDED.row_count, total_sum = order_status_counts.total_sum + EXCLUDED.total_sum, item_count_sum = order_status_counts.item_count_sum + EXCLUDED.item_count_sum;
-  INSERT INTO order_status_counts_pending (status_code, row_count, total_sum, item_count_sum) VALUES (p_value, p_rows, p_sums[1], p_sums[2]);
+  INSERT INTO order_status_counts_pending (status_code, row_count, total_sum, item_count_sum) VALUES (p_key1, p_rows, p_sums[1], p_sums[2]);
 $$;
 CREATE OR REPLACE FUNCTION order_status_counts_on_insert() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
@@ -121,8 +121,8 @@ BEGIN
   INSERT INTO order_status_counts (status_code, row_count, total_sum, item_count_sum)
     SELECT status_code, sum(row_count), sum(total_sum), sum(item_count_sum) FROM order_status_counts_pending GROUP BY status_code
     ON CONFLICT (status_code) DO UPDATE SET row_count = EXCLUDED.row_count, total_sum = EXCLUDED.total_sum, item_count_sum = EXCLUDED.item_count_sum;
-  CREATE OR REPLACE FUNCTION order_status_counts_bump(p_value text, p_rows bigint, p_sums bigint[]) RETURNS void LANGUAGE sql AS $bump$
-  INSERT INTO order_status_counts (status_code, row_count, total_sum, item_count_sum) VALUES (p_value, p_rows, p_sums[1], p_sums[2])
+  CREATE OR REPLACE FUNCTION order_status_counts_bump(p_key1 text, p_rows bigint, p_sums bigint[]) RETURNS void LANGUAGE sql AS $bump$
+  INSERT INTO order_status_counts (status_code, row_count, total_sum, item_count_sum) VALUES (p_key1, p_rows, p_sums[1], p_sums[2])
   ON CONFLICT (status_code) DO UPDATE SET row_count = order_status_counts.row_count + EXCLUDED.row_count, total_sum = order_status_counts.total_sum + EXCLUDED.total_sum, item_count_sum = order_status_counts.item_count_sum + EXCLUDED.item_count_sum;
 $bump$;
   DROP TABLE order_status_counts_pending;

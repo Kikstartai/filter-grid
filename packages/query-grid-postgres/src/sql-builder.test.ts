@@ -11,13 +11,15 @@ import { TEST_DEF } from "./grid-def.fixture.ts";
 import { decodeCursor, encodeCursor } from "./cursor.ts";
 import {
   getGridCount,
+  listFacetCounts,
+  listGridGroups,
   listGridTotals,
   walkGridPages,
   type SqlExecutor,
 } from "./query-runner.ts";
 import {
   generateGridMigration,
-  listCounterObjects,
+  listAggregateObjects,
   listGridMigrationSteps,
   listMissingIndexes,
   listIndexDdl,
@@ -28,7 +30,7 @@ import {
   buildCappedCountSql,
   buildCappedTotalSql,
   buildExactCountSql,
-  buildFacetSql,
+  buildAggregateSql,
   buildPageSql,
   IDENTIFIER_MAX_LENGTH,
   QueryRejected,
@@ -263,24 +265,21 @@ describe("counts and totals", () => {
     ).toThrow("no totals");
   });
 
-  const counters = [
-    { value: "open", count: 30, total_sum: 9000, number_sum: 30300 },
-    { value: "done", count: 10, total_sum: 1000, number_sum: 10100 },
-  ];
-  const fromCounters: TotalResult[] = [
+  const whole = [{ count: 40, total_sum: 10000, number_sum: 40400 }];
+  const fromAggregate: TotalResult[] = [
     {
       field: "total",
       available: true,
       sum: 10000,
       rows: 40,
-      source: "counter",
+      source: "aggregate",
     },
     {
       field: "number",
       available: true,
       sum: 40400,
       rows: 40,
-      source: "counter",
+      source: "aggregate",
     },
   ];
 
@@ -302,44 +301,8 @@ describe("counts and totals", () => {
     return { execute, seen, settings };
   }
 
-  test("a status grouping reads its count and totals from the counter table", async () => {
-    const { execute, seen } = recordingExecutor(counters);
-    const query: QueryState = {
-      ...BASE,
-      filters: [{ field: "status", op: "any_of", values: ["open"] }],
-    };
-    expect(await getGridCount(TEST_DEF, execute, query, false)).toEqual({
-      count: 30,
-      capped: false,
-      source: "counter",
-    });
-    expect(await listGridTotals(TEST_DEF, execute, BASE)).toEqual(fromCounters);
-    expect(await listGridTotals(TEST_DEF, execute, query)).toEqual([
-      {
-        field: "total",
-        available: true,
-        sum: 9000,
-        rows: 30,
-        source: "counter",
-      },
-      {
-        field: "number",
-        available: true,
-        sum: 30300,
-        rows: 30,
-        source: "counter",
-      },
-    ]);
-    expect(seen[0].text).toBe(
-      "SELECT status AS value, row_count::float8 AS count, total_sum::float8 AS total_sum, number_sum::float8 AS number_sum FROM thing_status_counts",
-    );
-    expect(buildFacetSql({ ...TEST_DEF, totals: undefined })?.text).toBe(
-      "SELECT status AS value, row_count::float8 AS count FROM thing_status_counts",
-    );
-  });
-
-  test("several facet values read the sum of their counters", async () => {
-    const { execute } = recordingExecutor(counters);
+  test("a status selection reads its count and totals from the aggregate", async () => {
+    const { execute, seen } = recordingExecutor(whole);
     const query: QueryState = {
       ...BASE,
       filters: [{ field: "status", op: "any_of", values: ["open", "done"] }],
@@ -347,10 +310,110 @@ describe("counts and totals", () => {
     expect(await getGridCount(TEST_DEF, execute, query, false)).toEqual({
       count: 40,
       capped: false,
-      source: "counter",
+      source: "aggregate",
     });
     expect(await listGridTotals(TEST_DEF, execute, query)).toEqual(
-      fromCounters,
+      fromAggregate,
+    );
+    expect(await listGridTotals(TEST_DEF, execute, BASE)).toEqual(
+      fromAggregate,
+    );
+    expect(seen[0]).toEqual({
+      text: "SELECT coalesce(sum(row_count), 0)::float8 AS count, coalesce(sum(total_sum), 0)::float8 AS total_sum, coalesce(sum(number_sum), 0)::float8 AS number_sum FROM thing_status_counts WHERE status = ANY($1::text[])",
+      values: [["open", "done"]],
+    });
+    expect(seen[2].text).toEndWith("FROM thing_status_counts");
+  });
+
+  const TWO_DEF: PostgresGridDef = {
+    ...TEST_DEF,
+    aggregateBy: ["status", "region"],
+    aggregateTable: "thing_counts",
+    indexes: [
+      ...TEST_DEF.indexes,
+      { filter: ["status", "region"], sort: ["created_at"] },
+    ],
+  };
+
+  test("an aggregate by two fields answers any mix of their values", async () => {
+    const both: QueryState = {
+      ...BASE,
+      filters: [
+        { field: "status", op: "any_of", values: ["open"] },
+        { field: "region", op: "any_of", values: ["north", "south"] },
+      ],
+    };
+    const { execute, seen } = recordingExecutor(whole);
+    expect((await getGridCount(TWO_DEF, execute, both, false)).source).toBe(
+      "aggregate",
+    );
+    expect(seen[0]).toEqual({
+      text: "SELECT coalesce(sum(row_count), 0)::float8 AS count, coalesce(sum(total_sum), 0)::float8 AS total_sum, coalesce(sum(number_sum), 0)::float8 AS number_sum FROM thing_counts WHERE status = ANY($1::text[]) AND region = ANY($2::text[])",
+      values: [["open"], ["north", "south"]],
+    });
+    expect(
+      buildAggregateSql({ ...TWO_DEF, totals: undefined }, [], "region"),
+    ).toEqual({
+      text: "SELECT region AS value, coalesce(sum(row_count), 0)::float8 AS count FROM thing_counts GROUP BY region",
+      values: [],
+    });
+    expect(
+      buildAggregateSql({ ...TWO_DEF, aggregateTable: undefined }, [], null),
+    ).toBeNull();
+  });
+
+  test("each aggregated field is counted under the other fields' filters, never its own", async () => {
+    const { execute, seen } = recordingExecutor([
+      { value: "x", count: 1, total_sum: 0, number_sum: 0 },
+    ]);
+    const facets = await listFacetCounts(TWO_DEF, execute, {
+      ...BASE,
+      filters: [
+        { field: "status", op: "any_of", values: ["open"] },
+        { field: "region", op: "any_of", values: ["north"] },
+        { field: "name", op: "contains", value: "x" },
+      ],
+    });
+    expect(facets.map((facet) => facet.field)).toEqual(["status", "region"]);
+    expect(
+      seen.map((sql) => [sql.text.split(" FROM ")[1], sql.values]),
+    ).toEqual([
+      [
+        "thing_counts WHERE region = ANY($1::text[]) GROUP BY status",
+        [["north"]],
+      ],
+      [
+        "thing_counts WHERE status = ANY($1::text[]) GROUP BY region",
+        [["open"]],
+      ],
+    ]);
+  });
+
+  test("a group by an aggregated field reads its headers from the aggregate", async () => {
+    const { execute, seen } = recordingExecutor([
+      { value: "north", count: 3, total_sum: 30, number_sum: 3 },
+      { value: "south", count: 0, total_sum: 0, number_sum: 0 },
+    ]);
+    const grouped = await listGridGroups(TWO_DEF, execute, {
+      ...BASE,
+      group: "region",
+      filters: [{ field: "status", op: "any_of", values: ["open"] }],
+    });
+    expect(grouped).toEqual({
+      groups: [
+        {
+          value: "north",
+          label: null,
+          count: 3,
+          capped: false,
+          sums: { total: 30, number: 3 },
+        },
+      ],
+      source: "aggregate",
+      truncated: false,
+    });
+    expect(seen[0].text).toEndWith(
+      "FROM thing_counts WHERE status = ANY($1::text[]) GROUP BY region",
     );
   });
 
@@ -474,7 +537,7 @@ describe("generated DDL", () => {
     expect(steps).toHaveLength(3);
     const [install, backfill, switchOver] = steps.map((step) => step.sql);
     expect(install).toContain(
-      "CREATE TABLE IF NOT EXISTS thing_status_counts (status text PRIMARY KEY, row_count bigint NOT NULL DEFAULT 0);",
+      "CREATE TABLE IF NOT EXISTS thing_status_counts (status text NOT NULL, row_count bigint NOT NULL DEFAULT 0, PRIMARY KEY (status));",
     );
     expect(install).toStartWith(
       "BEGIN;\nLOCK TABLE things IN SHARE ROW EXCLUSIVE MODE;\nCREATE TABLE IF NOT EXISTS thing_status_counts",
@@ -486,16 +549,16 @@ describe("generated DDL", () => {
       "DROP TABLE IF EXISTS thing_status_counts_pending;\nCREATE TABLE thing_status_counts_pending (status text NOT NULL, row_count bigint NOT NULL, total_sum bigint NOT NULL, number_sum bigint NOT NULL);",
     );
     expect(install).toContain(
-      "DROP FUNCTION IF EXISTS thing_status_counts_bump(text, bigint, bigint);",
+      "DROP FUNCTION IF EXISTS thing_status_counts_bump(text, bigint, bigint[]);",
     );
     expect(install.match(/LOCK TABLE/g)).toHaveLength(1);
     expect(install).toContain(
-      "thing_status_counts_bump(p_value text, p_rows bigint, p_sums bigint[])",
+      "thing_status_counts_bump(p_key1 text, p_rows bigint, p_sums bigint[])",
     );
-    const bumpCounter =
-      "INSERT INTO thing_status_counts (status, row_count, total_sum, number_sum) VALUES (p_value, p_rows, p_sums[1], p_sums[2])\n  ON CONFLICT (status) DO UPDATE SET row_count = thing_status_counts.row_count + EXCLUDED.row_count, total_sum = thing_status_counts.total_sum + EXCLUDED.total_sum, number_sum = thing_status_counts.number_sum + EXCLUDED.number_sum;";
+    const bumpAggregate =
+      "INSERT INTO thing_status_counts (status, row_count, total_sum, number_sum) VALUES (p_key1, p_rows, p_sums[1], p_sums[2])\n  ON CONFLICT (status) DO UPDATE SET row_count = thing_status_counts.row_count + EXCLUDED.row_count, total_sum = thing_status_counts.total_sum + EXCLUDED.total_sum, number_sum = thing_status_counts.number_sum + EXCLUDED.number_sum;";
     expect(install).toContain(
-      `${bumpCounter}\n  INSERT INTO thing_status_counts_pending (status, row_count, total_sum, number_sum) VALUES (p_value, p_rows, p_sums[1], p_sums[2]);\n$$;`,
+      `${bumpAggregate}\n  INSERT INTO thing_status_counts_pending (status, row_count, total_sum, number_sum) VALUES (p_key1, p_rows, p_sums[1], p_sums[2]);\n$$;`,
     );
     expect(install).toContain(
       "PERFORM thing_status_counts_bump(OLD.status, -1, ARRAY[-OLD.total, -OLD.number]::bigint[]);",
@@ -522,7 +585,7 @@ describe("generated DDL", () => {
     expect(switchOver).toContain(
       "ON CONFLICT (status) DO UPDATE SET row_count = EXCLUDED.row_count, total_sum = EXCLUDED.total_sum, number_sum = EXCLUDED.number_sum;",
     );
-    expect(switchOver).toContain(`${bumpCounter}\n$bump$;`);
+    expect(switchOver).toContain(`${bumpAggregate}\n$bump$;`);
     expect(switchOver).toContain("DROP TABLE thing_status_counts_pending;");
     const skip =
       "IF to_regclass('thing_status_counts_pending') IS NULL THEN\n    RETURN;";
@@ -534,7 +597,7 @@ describe("generated DDL", () => {
     const migration = generateGridMigration(TEST_DEF);
     expect(migration).toContain("CREATE EXTENSION IF NOT EXISTS pg_trgm;");
     expect(migration.match(/LOCK TABLE/g)).toHaveLength(2);
-    expect(listCounterObjects(TEST_DEF)).toEqual({
+    expect(listAggregateObjects(TEST_DEF)).toEqual({
       table: "thing_status_counts",
       pending: "thing_status_counts_pending",
       columns: ["status", "row_count", "total_sum", "number_sum"],
@@ -547,12 +610,43 @@ describe("generated DDL", () => {
     });
   });
 
+  test("an aggregate by two fields keys its table, triggers and backfill by both", () => {
+    const steps = listGridMigrationSteps({
+      ...TEST_DEF,
+      aggregateBy: ["status", "region"],
+      aggregateTable: "thing_counts",
+    }).filter((step) => step.transaction);
+    const [install, backfill, switchOver] = steps.map((step) => step.sql);
+    expect(install).toContain(
+      "CREATE TABLE IF NOT EXISTS thing_counts (status text NOT NULL, region text NOT NULL, row_count bigint NOT NULL DEFAULT 0, PRIMARY KEY (status, region));",
+    );
+    expect(install).toContain(
+      "thing_counts_bump(p_key1 text, p_key2 text, p_rows bigint, p_sums bigint[])",
+    );
+    expect(install).toContain(
+      "VALUES (p_key1, p_key2, p_rows, p_sums[1], p_sums[2])\n  ON CONFLICT (status, region) DO UPDATE",
+    );
+    expect(install).toContain(
+      "PERFORM thing_counts_bump(OLD.status, OLD.region, -1, ARRAY[-OLD.total, -OLD.number]::bigint[]);\n  PERFORM thing_counts_bump(NEW.status, NEW.region, 1, ARRAY[NEW.total, NEW.number]::bigint[]);",
+    );
+    expect(install).toContain(
+      "AFTER UPDATE OF status, region, total, number ON things FOR EACH ROW WHEN (OLD.status IS DISTINCT FROM NEW.status OR OLD.region IS DISTINCT FROM NEW.region OR",
+    );
+    expect(backfill).toContain(
+      "SELECT status, region, count(*), coalesce(sum(total), 0), coalesce(sum(number), 0) FROM things GROUP BY status, region",
+    );
+    expect(switchOver).toContain(
+      "FROM thing_counts_pending GROUP BY status, region\n    ON CONFLICT (status, region) DO UPDATE",
+    );
+  });
+
   test("a name past 63 characters is shortened with a hash, never truncated by Postgres", () => {
     const long = "a_table_with_a_rather_long_name_for_its_rows";
     const wide: PostgresGridDef = {
       ...TEST_DEF,
       table: long,
-      facet: undefined,
+      aggregateBy: undefined,
+      aggregateTable: undefined,
       search: undefined,
       indexes: [
         { filter: [], sort: ["created_at"] },
@@ -578,7 +672,8 @@ describe("generated DDL", () => {
     const other: PostgresGridDef = {
       ...TEST_DEF,
       id: "things-by-region",
-      facet: undefined,
+      aggregateBy: undefined,
+      aggregateTable: undefined,
       indexes: [
         { filter: [], sort: ["created_at"] },
         { filter: ["region"], sort: ["total"] },
@@ -588,7 +683,7 @@ describe("generated DDL", () => {
       ...TEST_DEF,
       id: "widgets",
       table: "widgets",
-      facet: { field: "status", counterTable: "widget_status_counts" },
+      aggregateTable: "widget_status_counts",
     };
     const migrations = listTableMigrations([TEST_DEF, other, widgets]);
     expect(migrations.map((migration) => migration.table)).toEqual([
@@ -615,7 +710,7 @@ describe("generated DDL", () => {
         { ...TEST_DEF, id: "things-untotalled", totals: undefined },
       ]),
     ).toEqual([
-      "things-untotalled: counter table thing_status_counts is declared with two definitions",
+      "things-untotalled: aggregate table thing_status_counts is declared with two definitions",
     ]);
     expect(
       validateGridDefs([

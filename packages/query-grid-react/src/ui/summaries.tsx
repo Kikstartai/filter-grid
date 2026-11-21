@@ -1,7 +1,7 @@
 "use client";
 
 import {
-  getFacetField,
+  getField,
   listFieldFilters,
   listTotalFields,
   listKeptValues,
@@ -71,16 +71,19 @@ export function TotalFooter() {
   return <BaseTotalFooter totals={useTotalCells()} />;
 }
 
-export function FacetPanel() {
+export interface FacetPanelProps {
+  field: string;
+}
+
+export function FacetPanel({ field: key }: FacetPanelProps) {
   const { def } = useQueryGridMeta();
   const messages = useMessages();
   const query = useQueryState();
   const { capabilities } = useOfferContext();
   const facets = useFacetState();
-  const key = def.facet?.field ?? "";
   const { dispatch } = useQueryGridActions();
   const anyOf = useFilterOps(key).find((item) => item.op === "any_of");
-  const field = getFacetField(def);
+  const field = getField(def, key);
   if (!field?.options) {
     return null;
   }
@@ -108,9 +111,10 @@ export function FacetPanel() {
   };
   const counted = capabilities.isFacetCountExact(query);
   const showCounts = counted && facets.loaded;
+  const counts = facets.result.filter((item) => item.field === key);
   const countOf = (value: string) =>
-    facets.result.find((item) => item.value === value)?.count ?? 0;
-  const shown = counted ? "counter" : "hidden";
+    counts.find((item) => item.value === value)?.count ?? 0;
+  const shown = counted ? "aggregate" : "hidden";
   const note = capabilities.facetCountsFollowFilters ? "following" : shown;
   return (
     <BaseFacetPanel
@@ -121,9 +125,7 @@ export function FacetPanel() {
       }))}
       {...equals}
       total={
-        showCounts
-          ? facets.result.reduce((sum, facet) => sum + facet.count, 0)
-          : null
+        showCounts ? counts.reduce((sum, facet) => sum + facet.count, 0) : null
       }
       note={messages.facetNotes[note]}
       {...offer}

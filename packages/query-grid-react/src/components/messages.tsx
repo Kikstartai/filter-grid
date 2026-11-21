@@ -70,12 +70,12 @@ export interface QueryGridMessages {
   countUnavailable: string;
   counting: string;
   exactCount: string;
-  countSources: Record<"counter" | "capped" | "exact" | "underCap", string>;
+  countSources: Record<"aggregate" | "capped" | "exact" | "underCap", string>;
   noTotal: string;
   totalRow: string;
   totalling: string;
   totalSum: (params: LabelParams) => string;
-  totalFromCounter: (params: { rows: string }) => string;
+  totalFromAggregate: (params: { rows: string }) => string;
   totalLive: (params: { rows: string }) => string;
   filters: string;
   closeFilters: string;
@@ -83,7 +83,7 @@ export interface QueryGridMessages {
   reset: string;
   done: string;
   all: string;
-  facetNotes: Record<"following" | "counter" | "hidden", string>;
+  facetNotes: Record<"following" | "aggregate" | "hidden", string>;
   sort: string;
   sortBy: string;
   ascending: string;
@@ -228,7 +228,7 @@ export const DEFAULT_MESSAGES: QueryGridMessages = {
   counting: "Counting…",
   exactCount: "Exact count",
   countSources: {
-    counter: "exact, from the counter table",
+    aggregate: "exact, from the aggregate table",
     capped: "capped count",
     exact: "exact count",
     underCap: "exact, counted under the cap",
@@ -237,7 +237,7 @@ export const DEFAULT_MESSAGES: QueryGridMessages = {
   totalRow: "Total",
   totalling: "Totalling…",
   totalSum: ({ label }) => `${label} sum`,
-  totalFromCounter: ({ rows }) => `from the counter table, ${rows}`,
+  totalFromAggregate: ({ rows }) => `from the aggregate table, ${rows}`,
   totalLive: ({ rows }) => `summed live over ${rows}`,
   filters: "Filters",
   closeFilters: "Close filters",
@@ -248,9 +248,9 @@ export const DEFAULT_MESSAGES: QueryGridMessages = {
   all: "All",
   facetNotes: {
     following: "Counts follow the other filters.",
-    counter: "Counts come from a trigger-maintained counter table.",
+    aggregate: "Counts come from a trigger-maintained aggregate table.",
     hidden:
-      "Counts are hidden while another filter is active: no counter answers them.",
+      "Counts are hidden while another filter is active: the aggregate does not answer them.",
   },
   sort: "Sort",
   sortBy: "Sort by",
@@ -474,7 +474,7 @@ export const DEFAULT_MESSAGES: QueryGridMessages = {
     transition_refused: ({ to }) => `A move to ${to} is not allowed.`,
     unknown_row: () => "That row no longer exists.",
     over_cap: ({ cap }) =>
-      `More than ${cap} rows match and no counter totals this filter.`,
+      `More than ${cap} rows match and the aggregate does not total this filter.`,
     not_found: () => "The server does not answer this request.",
     internal: () => "The query failed.",
     request_failed: () => "The request failed.",

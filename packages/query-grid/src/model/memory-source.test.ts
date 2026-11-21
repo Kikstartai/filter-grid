@@ -164,6 +164,45 @@ describe("the in-memory source", () => {
     expect(facets.reduce((sum, facet) => sum + facet.count, 0)).toBe(40);
   });
 
+  test("each aggregated field gets its own counts, following the others' filters", async () => {
+    const both = createMemorySource(
+      { ...TEST_DEF, aggregateBy: ["status", "region"] },
+      ROWS,
+    );
+    const facets = await both.fetchFacets(
+      {
+        ...BASE,
+        filters: [
+          { field: "status", op: "any_of", values: ["done"] },
+          { field: "region", op: "any_of", values: ["north"] },
+        ],
+      },
+      signal,
+    );
+    const countOf = (field: string, value: string) =>
+      ROWS.filter(
+        (row) =>
+          row[field] === value &&
+          (field === "status" ? row.region === "north" : row.status === "done"),
+      ).length;
+    expect(
+      facets.map((facet) => [facet.field, facet.value, facet.count]).sort(),
+    ).toEqual(
+      [
+        ["region", "north", countOf("region", "north")],
+        ["region", "south", countOf("region", "south")],
+        ["status", "done", countOf("status", "done")],
+        ["status", "open", countOf("status", "open")],
+      ].filter(([, , count]) => count !== 0),
+    );
+    expect(
+      await createMemorySource(
+        { ...TEST_DEF, aggregateBy: undefined },
+        ROWS,
+      ).fetchFacets(BASE, signal),
+    ).toEqual([]);
+  });
+
   test("a grid without totals answers none", async () => {
     const bare = createMemorySource({ ...TEST_DEF, totals: undefined }, ROWS);
     expect(await bare.fetchTotals(BASE, signal)).toEqual([]);
@@ -171,7 +210,7 @@ describe("the in-memory source", () => {
 
   test("a status change is kept", async () => {
     const mutable = createMemorySource(TEST_DEF, ROWS);
-    const updated = await mutable.changeFacetValue("row-01", "done");
+    const updated = await mutable.changeLane("row-01", "done");
     expect(updated.status).toBe("done");
     const count = await mutable.fetchCount(
       {

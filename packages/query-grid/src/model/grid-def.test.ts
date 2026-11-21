@@ -5,7 +5,8 @@ import { TEST_DEF } from "./grid-def.fixture.ts";
 import {
   DEFAULT_MAX_VALUES,
   FIELD_TYPES,
-  getFacetField,
+  getLaneField,
+  listAggregateBy,
   getFieldLabel,
   hasFixedValues,
   isDateType,
@@ -72,8 +73,12 @@ describe("the parts of a grid def", () => {
   test("a label falls back to the key, and the facet field is the def's", () => {
     expect(getFieldLabel(TEST_DEF, "status")).toBe("Status");
     expect(getFieldLabel(TEST_DEF, "missing")).toBe("missing");
-    expect(getFacetField(TEST_DEF)?.key).toBe("status");
-    expect(getFacetField({ ...TEST_DEF, facet: undefined })).toBeNull();
+    expect(getLaneField(TEST_DEF)?.key).toBe("status");
+    expect(getLaneField({ ...TEST_DEF, laneField: undefined })).toBeNull();
+    expect(listAggregateBy(TEST_DEF)).toEqual(["status"]);
+    expect(listAggregateBy({ ...TEST_DEF, aggregateBy: undefined })).toEqual(
+      [],
+    );
   });
 
   test("search and total fields default to none, and an unknown total is dropped", () => {

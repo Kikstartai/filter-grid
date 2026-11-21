@@ -15,6 +15,7 @@ import { VIEWS } from "./site";
 import { WorkspaceTotal } from "./workspace-total";
 
 interface WorkspacePartsProps {
+  facetFields: string[];
   filterFields?: string[];
   barFields?: string[];
   views?: ViewOption[];
@@ -23,6 +24,7 @@ interface WorkspacePartsProps {
 }
 
 export function WorkspaceParts({
+  facetFields,
   filterFields,
   barFields,
   views = VIEWS,
@@ -41,7 +43,9 @@ export function WorkspaceParts({
         <ViewSwitch views={views} />
       </div>
       <div className="workspace-body">
-        <FacetPanel />
+        {facetFields.map((field) => (
+          <FacetPanel key={field} field={field} />
+        ))}
         <FilterBar fields={barFields ?? filterFields} />
         <div className="workspace-chips">
           <FilterSidebar fields={filterFields} />

@@ -17,7 +17,7 @@ export const AF_MESSAGES: QueryGridMessages = {
   counting: "Tel…",
   exactCount: "Presiese telling",
   countSources: {
-    counter: "presies, uit die tellertabel",
+    aggregate: "presies, uit die aggregaattabel",
     capped: "begrensde telling",
     exact: "presiese telling",
     underCap: "presies, onder die perk getel",
@@ -26,7 +26,7 @@ export const AF_MESSAGES: QueryGridMessages = {
   totalRow: "Totaal",
   totalling: "Tel op…",
   totalSum: ({ label }) => `Som van ${label}`,
-  totalFromCounter: ({ rows }) => `uit die tellertabel, ${rows}`,
+  totalFromAggregate: ({ rows }) => `uit die aggregaattabel, ${rows}`,
   totalLive: ({ rows }) => `regstreeks opgetel oor ${rows}`,
   filters: "Filters",
   closeFilters: "Maak filters toe",
@@ -37,10 +37,10 @@ export const AF_MESSAGES: QueryGridMessages = {
   all: "Alles",
   facetNotes: {
     following: "Tellings volg die ander filters.",
-    counter:
-      "Tellings kom uit 'n tellertabel wat deur 'n sneller onderhou word.",
+    aggregate:
+      "Tellings kom uit 'n aggregaattabel wat deur 'n sneller onderhou word.",
     hidden:
-      "Tellings is versteek terwyl 'n ander filter aktief is: geen teller beantwoord hulle nie.",
+      "Tellings is versteek terwyl 'n ander filter aktief is: die aggregaat beantwoord hulle nie.",
   },
   sort: "Sorteer",
   sortBy: "Sorteer volgens",
@@ -267,7 +267,7 @@ export const AF_MESSAGES: QueryGridMessages = {
     transition_refused: ({ to }) => `'n Skuif na ${to} word nie toegelaat nie.`,
     unknown_row: () => "Daardie ry bestaan nie meer nie.",
     over_cap: ({ cap }) =>
-      `Meer as ${cap} rye pas en geen teller tel hierdie filter op nie.`,
+      `Meer as ${cap} rye pas en die aggregaat tel hierdie filter nie op nie.`,
     not_found: () => "Die bediener beantwoord nie hierdie versoek nie.",
     internal: () => "Die navraag het misluk.",
     request_failed: () => "Die versoek het misluk.",

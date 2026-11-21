@@ -23,13 +23,13 @@ export {
 } from "./query-runner.ts";
 export {
   generateGridMigration,
-  listCounterObjects,
+  listAggregateObjects,
   listGridMigrationSteps,
   listMissingIndexes,
   listIndexDdl,
   listTableMigrations,
   validateGridDefs,
-  type CounterObjects,
+  type AggregateObjects,
   type MigrationOptions,
   type MigrationStep,
   type PgIndexRow,
@@ -42,6 +42,7 @@ export {
   describeSearch,
   describeIndex,
   describeTextIndex,
+  AGGREGATE_ROWS_MAX,
   validateGridDef,
 } from "./index-defs.ts";
 export {
@@ -49,7 +50,7 @@ export {
   buildCappedCountSql,
   buildCappedTotalSql,
   buildExactCountSql,
-  buildFacetSql,
+  buildAggregateSql,
   buildGroupSql,
   buildPageSql,
   buildRowSql,
@@ -64,4 +65,4 @@ export {
   type SqlQuery,
   type SqlValue,
 } from "./sql-builder.ts";
-export type { FacetStorage, PostgresGridDef } from "./storage.ts";
+export type { PostgresGridDef } from "./storage.ts";

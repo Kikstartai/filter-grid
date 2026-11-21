@@ -1,15 +1,14 @@
 import {
   BLANK_GROUP,
   DEFAULT_LIMITS,
-  getFacetField,
   getField,
+  listAggregateBy,
   GROUP_LIMIT,
   listFieldFilters,
-  listKeptValues,
   matchesFilter,
   toGroupFilter,
   toGroupValue,
-  isFacetOnlyQuery,
+  isAggregateQuery,
   isCombineOr,
   isQueryBudgeted,
   planQuery,
@@ -35,7 +34,7 @@ import {
   buildCappedCountSql,
   buildCappedTotalSql,
   buildExactCountSql,
-  buildFacetSql,
+  buildAggregateSql,
   buildGroupSql,
   buildPageSql,
   isTotalOrdered,
@@ -96,10 +95,6 @@ async function runFiltered<T extends object>(
   }
 }
 
-function sumCounts(counters: FacetCount[]): number {
-  return counters.reduce((sum, facet) => sum + facet.count, 0);
-}
-
 function readSums(
   def: PostgresGridDef,
   row: Record<string, string | number | null>,
@@ -118,6 +113,13 @@ function assertUnderLimit(size: SizeResult, limit: number): void {
   }
 }
 
+function isAggregated(def: PostgresGridDef, query: QueryState): boolean {
+  return (
+    def.aggregateTable !== undefined &&
+    isAggregateQuery(listAggregateBy(def), query)
+  );
+}
+
 async function sizeOf(
   def: PostgresGridDef,
   execute: SqlExecutor,
@@ -125,9 +127,15 @@ async function sizeOf(
   limit: number,
   signal?: AbortSignal,
 ): Promise<SizeResult> {
-  if (isFacetOnlyQuery(def.facet?.field, query)) {
-    const counters = await listSelectedCounters(def, execute, query, signal);
-    const rows = sumCounts(counters);
+  if (isAggregated(def, query)) {
+    const [whole] = await readAggregate(
+      def,
+      execute,
+      query.filters,
+      null,
+      signal,
+    );
+    const rows = whole?.count ?? 0;
     return { rows, over: rows > limit, capped: false };
   }
   const [row] = await execute<{ count: number }>(
@@ -253,7 +261,7 @@ async function listNarrowSettings(
   return NARROW_SETTINGS;
 }
 
-function listFacetGroupValues(
+function listAggregateGroupValues(
   field: BaseFieldDef,
   selected: Filter[],
 ): string[] {
@@ -266,7 +274,7 @@ function listFacetGroupValues(
   );
 }
 
-async function listFacetGroups(
+async function listAggregateGroups(
   def: PostgresGridDef,
   execute: SqlExecutor,
   query: QueryState,
@@ -274,10 +282,16 @@ async function listFacetGroups(
   limits: GridLimits,
   signal?: AbortSignal,
 ): Promise<GroupsResult> {
-  if (isFacetOnlyQuery(key, query)) {
-    const counters = await listSelectedCounters(def, execute, query, signal);
+  if (isAggregated(def, query)) {
+    const counts = await readAggregate(
+      def,
+      execute,
+      query.filters,
+      key,
+      signal,
+    );
     return {
-      groups: counters
+      groups: counts
         .filter((facet) => facet.count > 0)
         .map((facet) => ({
           value: facet.value,
@@ -286,7 +300,7 @@ async function listFacetGroups(
           capped: false,
           sums: facet.sums ?? null,
         })),
-      source: "counter",
+      source: "aggregate",
       truncated: false,
     };
   }
@@ -297,7 +311,7 @@ async function listFacetGroups(
   if (!field) {
     return { groups: [], source: "live", truncated: false };
   }
-  const values = listFacetGroupValues(field, own);
+  const values = listAggregateGroupValues(field, own);
   const cap = limits.countCap;
   const groups = await Promise.all(
     values.map(async (value): Promise<GroupHeader> => {
@@ -350,8 +364,8 @@ export async function listGridGroups(
     });
   }
   const filters: QueryState = { ...query, group: null, cursor: null };
-  if (key === def.facet?.field) {
-    return listFacetGroups(def, execute, filters, key, limits, signal);
+  if (def.aggregateTable && listAggregateBy(def).includes(key)) {
+    return listAggregateGroups(def, execute, filters, key, limits, signal);
   }
   const plan = planOrdered(def, filters);
   const limit = limits.narrowLimit;
@@ -477,45 +491,62 @@ export async function* walkExportPages(
   );
 }
 
-type CounterRow = Record<string, string | number> & {
-  value: string;
+type AggregateRow = Record<string, string | number> & {
+  value?: string;
   count: number;
 };
 
-export async function listFacetCounts(
+function isAggregateFilter(aggregateBy: string[], filter: Filter): boolean {
+  return (
+    aggregateBy.includes(filter.field) &&
+    filter.op === "any_of" &&
+    !filter.values.includes(null)
+  );
+}
+
+async function readAggregate(
   def: PostgresGridDef,
   execute: SqlExecutor,
+  filters: Filter[],
+  by: string | null,
   signal?: AbortSignal,
 ): Promise<FacetCount[]> {
-  const sql = buildFacetSql(def);
+  const sql = buildAggregateSql(def, filters, by);
   if (!sql) {
     return [];
   }
-  const rows = await execute<CounterRow>(sql, undefined, signal);
+  const rows = await execute<AggregateRow>(sql, undefined, signal);
   return rows.map((row) => ({
-    value: row.value,
+    field: by ?? "",
+    value: row.value ?? "",
     count: row.count,
     sums: readSums(def, row),
   }));
 }
 
-async function listSelectedCounters(
+// Each field is counted under the other aggregated filters and never its own; a filter the aggregate cannot hold is left out.
+export async function listFacetCounts(
   def: PostgresGridDef,
   execute: SqlExecutor,
   query: QueryState,
   signal?: AbortSignal,
 ): Promise<FacetCount[]> {
-  const counts = await listFacetCounts(def, execute, signal);
-  const field = getFacetField(def);
-  if (!field) {
-    return counts;
-  }
-  const kept = listKeptValues(
-    field,
-    listFieldFilters(query, field.key),
-    counts.map((facet) => facet.value),
+  const aggregateBy = listAggregateBy(def);
+  const counted = query.filters.filter((filter) =>
+    isAggregateFilter(aggregateBy, filter),
   );
-  return counts.filter((facet) => kept.includes(facet.value));
+  const perField = await Promise.all(
+    aggregateBy.map((key) =>
+      readAggregate(
+        def,
+        execute,
+        counted.filter((filter) => filter.field !== key),
+        key,
+        signal,
+      ),
+    ),
+  );
+  return perField.flat();
 }
 
 export async function getGridCount(
@@ -527,12 +558,18 @@ export async function getGridCount(
   limits: GridLimits = DEFAULT_LIMITS,
 ): Promise<CountResult> {
   assertDeclared(def, query);
-  if (isFacetOnlyQuery(def.facet?.field, query)) {
-    const counters = await listSelectedCounters(def, execute, query, signal);
+  if (isAggregated(def, query)) {
+    const [whole] = await readAggregate(
+      def,
+      execute,
+      query.filters,
+      null,
+      signal,
+    );
     return {
-      count: sumCounts(counters),
+      count: whole?.count ?? 0,
       capped: false,
-      source: "counter",
+      source: "aggregate",
     };
   }
   const narrow = await listNarrowSettings(def, execute, query, limits, signal);
@@ -577,15 +614,20 @@ export async function listGridTotals(
   if (totals.length === 0) {
     return [];
   }
-  if (isFacetOnlyQuery(def.facet?.field, query)) {
-    const counters = await listSelectedCounters(def, execute, query, signal);
-    const rows = sumCounts(counters);
+  if (isAggregated(def, query)) {
+    const [whole] = await readAggregate(
+      def,
+      execute,
+      query.filters,
+      null,
+      signal,
+    );
     return totals.map((field) => ({
       field,
       available: true,
-      sum: counters.reduce((sum, facet) => sum + (facet.sums?.[field] ?? 0), 0),
-      rows,
-      source: "counter",
+      sum: whole?.sums?.[field] ?? 0,
+      rows: whole?.count ?? 0,
+      source: "aggregate",
     }));
   }
   const cap = resolveCap(query, limits);

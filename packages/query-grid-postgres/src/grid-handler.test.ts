@@ -143,19 +143,23 @@ describe("the routes", () => {
     ]);
   });
 
-  test("/facets reads the counter table and ignores the query", async () => {
-    const counters = [
+  test("/facets reads the aggregate under the query's aggregated filters only", async () => {
+    const counts = [
       { value: "open", count: 30, total_sum: 9000, number_sum: 30030 },
     ];
-    const { handle, seen } = createHandler(counters);
-    const response = await handle(
-      "/facets?f.region.any_of=north&sort=nope.asc",
-    );
+    const { handle, seen } = createHandler(counts);
+    const response = await handle("/facets?f.region.any_of=north");
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual([
-      { value: "open", count: 30, sums: { total: 9000, number: 30030 } },
+      {
+        field: "status",
+        value: "open",
+        count: 30,
+        sums: { total: 9000, number: 30030 },
+      },
     ]);
     expect(seen[0].values).toEqual([]);
+    expect(seen[0].text).toEndWith("FROM thing_status_counts GROUP BY status");
   });
 
   test("/options and /transitions answer from the host hooks", async () => {
@@ -174,12 +178,9 @@ describe("the routes", () => {
     expect(await transitions.json()).toEqual([["open", "done"]]);
   });
 
-  test("POST /status moves one row through the host hook", async () => {
+  test("POST /lane moves one row through the host hook", async () => {
     const { handle } = createHandler([], { moves: MOVES });
-    const response = await handle(
-      "/status",
-      postStatus({ id: ID, to: "done" }),
-    );
+    const response = await handle("/lane", postStatus({ id: ID, to: "done" }));
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ id: ID, status: "done" });
   });
@@ -468,22 +469,19 @@ describe("refusals", () => {
       expect(response.status).toBe(404);
       expect((await readError(response)).error).toBe("not_found");
     }
-    const status = await handle("/status", postStatus({ id: ID, to: "done" }));
+    const status = await handle("/lane", postStatus({ id: ID, to: "done" }));
     expect(status.status).toBe(404);
   });
 
   test("the wrong method is a 405", async () => {
     const { handle } = createHandler([], { moves: MOVES });
-    expect((await handle("/status")).status).toBe(405);
+    expect((await handle("/lane")).status).toBe(405);
     expect((await handle("/count", { method: "POST" })).status).toBe(405);
   });
 
   test("a refused transition is a 409", async () => {
     const { handle } = createHandler([], { moves: MOVES });
-    const response = await handle(
-      "/status",
-      postStatus({ id: ID, to: "open" }),
-    );
+    const response = await handle("/lane", postStatus({ id: ID, to: "open" }));
     expect(response.status).toBe(409);
     expect(await readError(response)).toEqual({
       error: "transition_refused",
@@ -500,7 +498,7 @@ describe("refusals", () => {
       { id: "x", to: "done" },
       { id: ID, to: "nope" },
     ]) {
-      const response = await handle("/status", postStatus(body));
+      const response = await handle("/lane", postStatus(body));
       expect(response.status).toBe(400);
       expect((await readError(response)).error).toBe("invalid_value");
     }
@@ -533,7 +531,9 @@ describe("routing without a base path", () => {
     const { execute, seen } = recordingExecutor([{ count: 1 }]);
     const handler = createGridHandler({ def: TEST_DEF, execute });
     const count = await handler(new Request(`${ORIGIN}/any/where/count`));
-    expect(((await count.json()) as { source: string }).source).toBe("counter");
+    expect(((await count.json()) as { source: string }).source).toBe(
+      "aggregate",
+    );
     const page = await handler(new Request(`${ORIGIN}/any/where`));
     expect(page.status).toBe(200);
     expect(seen).toHaveLength(2);

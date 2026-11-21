@@ -880,7 +880,8 @@ describe("each base component mounts alone, with plain props and no provider", (
     expect(live).toContain('data-total-field="number"');
     expect(live).toContain("Number sum");
     expect(live).toContain("2,001");
-    expect(live.match(/summed live over 2 rows/g)).toHaveLength(1);
+    expect(live).toContain('data-total="live"');
+    expect(live).not.toContain("summed live");
     const refused = render(
       <TotalFooter
         totals={[
@@ -912,7 +913,7 @@ describe("each base component mounts alone, with plain props and no provider", (
       'data-type="money" data-total-field="total" data-total="counter"',
     );
     expect(html).toContain("1,234.56");
-    expect(html).toContain("from the counter table, 2 rows");
+    expect(html).not.toContain('data-part="grid-total-caption"');
     expect(html).toContain('class="qg-total-label">Total<');
     const refused = render(
       <DataGrid
@@ -946,7 +947,7 @@ describe("each base component mounts alone, with plain props and no provider", (
     expect(hidden).toMatch(
       /data-part="grid-total-caption".*Total sum.*1,234\.56/,
     );
-    expect(pending).toContain("Totalling…");
+    expect(pending).not.toContain('data-part="grid-total-caption"');
     expect(
       render(<DataGrid fields={TEST_FIELDS} {...ROW_WINDOW} totals={[]} />),
     ).not.toContain("grid-totals");
@@ -1000,7 +1001,6 @@ describe("messages", () => {
     expect(html).toContain("1.234,56 ZAR");
     expect(html).toContain("1.234,56 €");
     expect(html).toContain("2.001");
-    expect(html).toContain("summed live over 1.200 rows");
     expect(html).toContain("2.500,00 €");
     expect(html).toContain("1,00 $");
     const plain = render(

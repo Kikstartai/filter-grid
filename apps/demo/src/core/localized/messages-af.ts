@@ -26,8 +26,6 @@ export const AF_MESSAGES: QueryGridMessages = {
   totalRow: "Totaal",
   totalling: "Tel op…",
   totalSum: ({ label }) => `Som van ${label}`,
-  totalFromCounter: ({ rows }) => `uit die tellertabel, ${rows}`,
-  totalLive: ({ rows }) => `regstreeks opgetel oor ${rows}`,
   filters: "Filters",
   closeFilters: "Maak filters toe",
   filtersDescription:

@@ -75,8 +75,6 @@ export interface QueryGridMessages {
   totalRow: string;
   totalling: string;
   totalSum: (params: LabelParams) => string;
-  totalFromCounter: (params: { rows: string }) => string;
-  totalLive: (params: { rows: string }) => string;
   filters: string;
   closeFilters: string;
   filtersDescription: string;
@@ -237,8 +235,6 @@ export const DEFAULT_MESSAGES: QueryGridMessages = {
   totalRow: "Total",
   totalling: "Totalling…",
   totalSum: ({ label }) => `${label} sum`,
-  totalFromCounter: ({ rows }) => `from the counter table, ${rows}`,
-  totalLive: ({ rows }) => `summed live over ${rows}`,
   filters: "Filters",
   closeFilters: "Close filters",
   filtersDescription:

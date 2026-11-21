@@ -30,7 +30,6 @@ test("default and Paid counts come from the counter table", async ({
   await expect(
     total(page).locator("[data-total-field=item_count] [data-total-sum]"),
   ).toBeVisible();
-  await expect(total(page)).toContainText("from the counter table");
 });
 
 test("facet counts hide once another filter is active", async ({ page }) => {
@@ -71,7 +70,6 @@ test("Paid in a week is summed live", async ({ page }) => {
   expect(Number(rows)).toBeGreaterThan(0);
   expect(Number(rows)).toBeLessThan(10000);
   await expect(total(page)).toHaveAttribute("data-total", "live");
-  await expect(total(page)).toContainText("summed live over");
   await expect(
     total(page).locator("[data-total-field=total] [data-total-sum]"),
   ).toHaveText(/^R\s[\d\s]+,\d\d$/);
@@ -99,7 +97,5 @@ test("the totals row keeps each sum under its column while the grid scrolls side
   await expect.poll(startOf).not.toEqual([before, beforeCell]);
   const [after, afterCell] = await startOf();
   expect(afterCell).toBe(after);
-  await expect(page.locator("[data-part=grid-total-caption]")).toContainText(
-    "from the counter table",
-  );
+  await expect(page.locator("[data-part=grid-total-caption]")).toHaveCount(0);
 });

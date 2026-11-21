@@ -38,8 +38,6 @@ export const AR_MESSAGES: QueryGridMessages = {
   totalRow: "الإجمالي",
   totalling: "جارٍ الجمع…",
   totalSum: ({ label }) => `مجموع ${label}`,
-  totalFromCounter: ({ rows }) => `من جدول العدّاد، ${rows}`,
-  totalLive: ({ rows }) => `جُمع مباشرةً على ${rows}`,
   filters: "عوامل التصفية",
   closeFilters: "إغلاق عوامل التصفية",
   filtersDescription:

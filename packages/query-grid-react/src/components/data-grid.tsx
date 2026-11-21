@@ -73,7 +73,7 @@ import {
   useLocale,
   useMessages,
 } from "./messages.tsx";
-import { GridTotals, TOTALS_HEIGHT } from "./grid-totals.tsx";
+import { GridTotals, TOTAL_ROW_HEIGHT } from "./grid-totals.tsx";
 import { FILL_COLUMN_STYLE, withData } from "./part-props.ts";
 import { rowRail, type RailView } from "./row-rail.ts";
 import { useColumnState } from "./use-column-state.ts";
@@ -1329,7 +1329,7 @@ function DataGridBody({ children }: DataGridBodyProps) {
           flex: "1 1 0%",
           scrollPaddingTop: HEADER_HEIGHT,
           scrollPaddingInlineStart: layout.lead + layout.pinnedWidth,
-          scrollPaddingBottom: children ? TOTALS_HEIGHT : undefined,
+          scrollPaddingBottom: children ? TOTAL_ROW_HEIGHT : undefined,
         },
         children: (
           <>

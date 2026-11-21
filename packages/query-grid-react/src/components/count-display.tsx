@@ -170,32 +170,23 @@ export function resolveTotalsState(totals: TotalCell[]): string {
   return totals.find((cell) => cell.value)?.value?.source ?? "loading";
 }
 
-function TotalSource({ totals }: TotalFooterProps) {
+export function listTotalReasons(totals: TotalCell[]): string[] {
+  return [...new Set(totals.flatMap((cell) => cell.reason || []))];
+}
+
+function NoTotal({ totals }: TotalFooterProps) {
   const messages = useMessages();
-  const locale = useLocale();
-  if (resolveTotalsState(totals) === "unavailable") {
-    return <bdi className="qg-muted">{messages.noTotal}</bdi>;
+  if (resolveTotalsState(totals) !== "unavailable") {
+    return null;
   }
-  const first = totals.find((cell) => cell.value)?.value;
-  if (!first) {
-    return <bdi className="qg-muted">{messages.totalling}</bdi>;
-  }
-  const rows = formatRows(messages, first.rows, locale);
-  return (
-    <bdi className="qg-muted">
-      {first.source === "counter"
-        ? messages.totalFromCounter({ rows })
-        : messages.totalLive({ rows })}
-    </bdi>
-  );
+  return <bdi className="qg-muted">{messages.noTotal}</bdi>;
 }
 
 export function TotalCaption({ totals }: TotalFooterProps) {
-  const reasons = [...new Set(totals.flatMap((cell) => cell.reason || []))];
   return (
     <>
-      <TotalSource totals={totals} />
-      {reasons.map((reason) => (
+      <NoTotal totals={totals} />
+      {listTotalReasons(totals).map((reason) => (
         <bdi key={reason} className="qg-muted" data-total-reason>
           {reason}
         </bdi>
@@ -225,7 +216,6 @@ export function TotalFooter({ totals }: TotalFooterProps) {
       {totals.map((cell) => (
         <TotalCellView key={cell.field.key} cell={cell} />
       ))}
-      <TotalSource totals={totals} />
     </div>
   );
 }

@@ -5,6 +5,7 @@ import type { CSSProperties } from "react";
 import type { GridColumn } from "./column-state.ts";
 import {
   resolveCellState,
+  listTotalReasons,
   resolveTotalsState,
   TotalCaption,
   TotalCellValue,
@@ -15,9 +16,8 @@ import type { FieldDef } from "./fields.ts";
 import { SELECT_COLUMN_WIDTH } from "./grid-header.tsx";
 import { useMessages } from "./messages.tsx";
 
-const TOTAL_ROW_HEIGHT = 36;
+export const TOTAL_ROW_HEIGHT = 36;
 const TOTAL_CAPTION_HEIGHT = 24;
-export const TOTALS_HEIGHT = TOTAL_ROW_HEIGHT + TOTAL_CAPTION_HEIGHT;
 
 const EDGE_CELL_STYLE: CSSProperties = {
   position: "sticky",
@@ -129,6 +129,36 @@ function TrailCell({ width }: { width: number }) {
   );
 }
 
+interface GridTotalCaptionProps {
+  totals: TotalCell[];
+  hidden: TotalCell[];
+}
+
+function GridTotalCaption({ totals, hidden }: GridTotalCaptionProps) {
+  if (hidden.length === 0 && listTotalReasons(totals).length === 0) {
+    return null;
+  }
+  return (
+    <div
+      className="qg-total-caption"
+      data-part="grid-total-caption"
+      style={{
+        position: "sticky",
+        insetInlineStart: 0,
+        display: "flex",
+        alignItems: "center",
+        width: "fit-content",
+        height: TOTAL_CAPTION_HEIGHT,
+      }}
+    >
+      {hidden.map((cell) => (
+        <TotalCellView key={cell.field.key} cell={cell} />
+      ))}
+      <TotalCaption totals={totals} />
+    </div>
+  );
+}
+
 export function GridTotals({
   totals,
   columns,
@@ -176,23 +206,7 @@ export function GridTotals({
         ))}
         <TrailCell width={trail} />
       </div>
-      <div
-        className="qg-total-caption"
-        data-part="grid-total-caption"
-        style={{
-          position: "sticky",
-          insetInlineStart: 0,
-          display: "flex",
-          alignItems: "center",
-          width: "fit-content",
-          height: TOTAL_CAPTION_HEIGHT,
-        }}
-      >
-        {hidden.map((cell) => (
-          <TotalCellView key={cell.field.key} cell={cell} />
-        ))}
-        <TotalCaption totals={totals} />
-      </div>
+      <GridTotalCaption totals={totals} hidden={hidden} />
     </div>
   );
 }

@@ -669,7 +669,7 @@ function GroupHeaderRow({ handle, item, start, group, layout }: GroupRowProps) {
       <div
         className="qg-group-cell"
         role="gridcell"
-        aria-colspan={layout.columns.length + 1}
+        aria-colspan={layout.columns.length + (props.rowNumbers ? 2 : 1)}
         style={GROUP_CELL_STYLE}
       >
         <Button
@@ -715,6 +715,7 @@ function GroupMoreContent({ group }: { group: GridGroup }) {
 }
 
 function GroupMoreRow({ handle, item, start, group, layout }: GroupRowProps) {
+  const { props } = useDataGrid();
   return (
     <div
       ref={(el) => handle.api.virtual.measure(item, el)}
@@ -725,7 +726,7 @@ function GroupMoreRow({ handle, item, start, group, layout }: GroupRowProps) {
       <div
         className="qg-group-cell"
         role="gridcell"
-        aria-colspan={layout.columns.length + 1}
+        aria-colspan={layout.columns.length + (props.rowNumbers ? 2 : 1)}
         style={GROUP_CELL_STYLE}
       >
         <GroupMoreContent group={group} />
@@ -1113,6 +1114,10 @@ function GridFrame({ children, rail, keepRow, ...props }: GridFrameProps) {
   useEffect(() => {
     const pending = switching.current;
     if (!pending || pending.from === resetKey || loading) {
+      return;
+    }
+    if (props.reorder?.mode !== "ready") {
+      switching.current = null;
       return;
     }
     const index = rows.findIndex((row) => keyOf(row) === pending.key);

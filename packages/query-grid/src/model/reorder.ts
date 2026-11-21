@@ -84,7 +84,6 @@ function roundOrder(value: number): number {
   return Number(value.toPrecision(ORDER_DIGITS));
 }
 
-// Halfway between two neighbours, kept to digits a double prints back exactly; null when no such value fits between them.
 export function placeBetween(
   prev: number | null,
   next: number | null,
@@ -157,14 +156,15 @@ function renumber(field: string, rows: GridRow[]): GridRow[] {
   );
 }
 
-// Rows with no order value follow the last one, in key order.
 export function numberRows(
   field: string,
   key: string,
   rows: GridRow[],
 ): GridRow[] {
-  const valued = rows.filter((row) => readOrder(row, field) !== null);
-  const last = Math.max(0, ...valued.map((row) => readOrder(row, field) ?? 0));
+  const last = rows.reduce(
+    (most, row) => Math.max(most, readOrder(row, field) ?? 0),
+    0,
+  );
   const loose = rows
     .filter((row) => readOrder(row, field) === null)
     .sort((a, b) => compareKeys(a[key], b[key]));
@@ -177,7 +177,6 @@ export function numberRows(
   return rows.map((row) => placed.get(row) ?? row);
 }
 
-// The moved row takes the value halfway between its new neighbours in the whole list, so one row is written; when no value fits between them, the whole list is numbered afresh.
 export function reorderRows(
   field: string,
   key: string,

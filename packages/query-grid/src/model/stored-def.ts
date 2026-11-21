@@ -677,7 +677,6 @@ function readDefExtras(source: Source, run: Run): DefExtras {
   return extras;
 }
 
-// The reorder column is no field, so no other part of the def may name it but a sort.
 function readReorderField(source: Source, run: Run): DefExtras {
   const value = pick(source, "reorderField");
   if (value === undefined) {

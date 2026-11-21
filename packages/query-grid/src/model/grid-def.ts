@@ -154,7 +154,6 @@ export function isManualOrderField(def: BaseGridDef, key: string): boolean {
   return getReorderField(def)?.key === key;
 }
 
-// The reorder column is no field: it is never shown, filtered or exported, but it sorts like a decimal.
 export function getSortField(
   def: BaseGridDef,
   key: string,
@@ -165,7 +164,6 @@ export function getSortField(
   );
 }
 
-// The reorder column implies the btree its order reads from.
 export function listGridIndexes(def: IndexedGridDef): IndexDef[] {
   const key = getReorderField(def)?.key;
   const declared = def.indexes.some(

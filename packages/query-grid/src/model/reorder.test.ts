@@ -412,3 +412,14 @@ describe("a server grid with a reorder column", () => {
     expect(listGridIndexes({ ...TEST_DEF, indexes: [] })).toEqual([]);
   });
 });
+
+describe("numbering a large list on load", () => {
+  test("half a million rows are numbered without running out of stack", () => {
+    const list: GridRow[] = Array.from({ length: 500_000 }, (_, at) => ({
+      id: String(at).padStart(7, "0"),
+      position: at % 2 === 0 ? at : null,
+    }));
+    const numbered = numberRows("position", "id", list);
+    expect(numbered[1].position).toBe(499_999);
+  });
+});

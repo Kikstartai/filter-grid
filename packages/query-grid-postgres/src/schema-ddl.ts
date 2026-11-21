@@ -328,7 +328,6 @@ $switch$;`;
   ];
 }
 
-// The reorder column holds decimals written halfway between neighbours, so it is a plain numeric; an integer column is converted once, by hand.
 function reorderSteps(def: PostgresGridDef): MigrationStep[] {
   const reorder = getReorderField(def);
   if (!reorder) {
@@ -338,6 +337,7 @@ function reorderSteps(def: PostgresGridDef): MigrationStep[] {
   const column = identifier(reorder.key);
   const key = identifier(resolveKeyField(def));
   const name = `${table}.${column}`;
+  const present = shortenIdentifier(`${table}_${column}_present`);
   return [
     {
       note: `The reorder column ${name}: one numeric value per row, never shown, filtered or exported.`,
@@ -365,6 +365,19 @@ $reorder$;`,
   SELECT ${key}, (SELECT coalesce(floor(max(${column})), 0) FROM ${table}) + row_number() OVER (ORDER BY ${key}) AS value
   FROM ${table} WHERE ${column} IS NULL
 ) numbered WHERE t.${key} = numbered.${key};`,
+      transaction: false,
+    },
+    {
+      note: `Hold every row of ${name} to a value: a check added unvalidated and then validated takes no lock that blocks writes, and lets SET NOT NULL skip its own scan. A new row must bring its value.`,
+      sql: `DO $present$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = '${table}'::regclass AND conname = '${present}') THEN
+    ALTER TABLE ${table} ADD CONSTRAINT ${present} CHECK (${column} IS NOT NULL) NOT VALID;
+  END IF;
+END
+$present$;
+ALTER TABLE ${table} VALIDATE CONSTRAINT ${present};
+ALTER TABLE ${table} ALTER COLUMN ${column} SET NOT NULL;`,
       transaction: false,
     },
   ];

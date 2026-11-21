@@ -194,3 +194,21 @@ describe("manual order on the server", () => {
     ]);
   });
 });
+
+describe("the reorder column holds a value in every row", () => {
+  test("the migration holds the column to NOT NULL without a blocking scan, and the move skips a row with none", () => {
+    const migration = generateGridMigration(DEF);
+    expect(migration).toContain(
+      "ADD CONSTRAINT things_position_present CHECK (position IS NOT NULL) NOT VALID;",
+    );
+    expect(migration).toContain(
+      "ALTER TABLE things VALIDATE CONSTRAINT things_position_present;",
+    );
+    expect(migration).toContain(
+      "ALTER TABLE things ALTER COLUMN position SET NOT NULL;",
+    );
+    expect(buildMoveSql(DEF, { id: A, after: B, before: null }).text).toContain(
+      "position IS NOT NULL",
+    );
+  });
+});

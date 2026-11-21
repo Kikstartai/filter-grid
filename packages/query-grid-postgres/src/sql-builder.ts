@@ -720,7 +720,8 @@ export function buildMoveSql(def: PostgresGridDef, move: MoveTarget): SqlQuery {
   const flag = down ? 1 : -1;
   const text = `WITH a AS (
   SELECT ${o} AS v, ${k} AS k FROM ${table}
-  WHERE ${k} = ${anchor} AND EXISTS (SELECT 1 FROM ${table} WHERE ${k} = ${moved})
+  WHERE ${k} = ${anchor} AND ${o} IS NOT NULL
+    AND EXISTS (SELECT 1 FROM ${table} WHERE ${k} = ${moved})
   FOR UPDATE
 ), n AS (
   SELECT t.${o} AS v FROM ${table} t, a

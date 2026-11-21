@@ -20,7 +20,7 @@ const ORDERS: PostgresGridDef = {
   id: "orders",
   table: "orders",
   fields: ORDER_FIELDS,
-  defaultSort: { field: "created_at", direction: "desc" },
+  defaultSort: [{ field: "created_at", direction: "desc" }],
   indexes: [
     { filter: [], sort: ["created_at"] },
     { filter: ["status_code"], sort: ["created_at"] },

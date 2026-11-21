@@ -66,7 +66,7 @@ import type { GridDef } from "@kikstart/query-grid-react/components";
 export const ORDERS_GRID_DEF = {
   id: "orders",
   table: "orders",
-  defaultSort: { field: "created_at", direction: "desc" },
+  defaultSort: [{ field: "created_at", direction: "desc" }],
   facet: { field: "status_code", counterTable: "order_status_counts" },
   totals: ["total", "item_count"],
   fields: [
@@ -449,7 +449,7 @@ export const FILES_GRID_DEF = {
     { text: "name" },
     { array: "tags" },
   ],
-  defaultSort: { field: "created_at", direction: "desc" },
+  defaultSort: [{ field: "created_at", direction: "desc" }],
 } satisfies GridDef & PostgresGridDef;
 ```
 
@@ -611,7 +611,7 @@ Some operations have no index to answer them at any size: an OR across fields, a
 
 ## Sorting by several columns
 
-A sort is a first column and up to two more (`SORT_MAX` is 3). `QueryState.sort` is the first, as before, and `QueryState.thenBy` lists the rest. The URL holds them all: `?sort=item_count.desc,total.desc`.
+A sort is one list of up to three columns (`SORT_MAX` is 3): `QueryState.sort` is `[{ field, direction }, …]`, first column first. The def's `defaultSort` is the same list, so a grid can start sorted by status, then due date. The URL holds every column (`?sort=item_count.desc,total.desc`) and leaves the sort out when it is the default order.
 
 ```ts
 indexes: [
@@ -629,7 +629,8 @@ indexes: [
 - **A column only a composite index sorts brings the rest of its order.** Clicking Items on the demo sorts by Items, then Total: `capabilities.sortOrders` lists the declared orders and `setSort` reaches them.
 - **Headers show the order.** A sorted header carries its direction and, with more than one, its place (1, 2, 3). Click sorts by that column alone. Shift+click adds it as the next column, turns it, then removes it. A column the data cannot sort by now is a disabled button with the reason as its `title`; a column that can never sort is a plain label.
 - **The sort control** in the filter bar has a Then by select beside it, with a direction button per chosen column. The sort chip reads `Sort: Items ↓, then Total ↓`.
-- Actions: `setSort` replaces the sort, `addSort` adds or turns a column, `removeSort` drops one. `Offers.thenBy` lists the columns that may be added now, and `capabilities.thenByFields` the ones that ever can.
+- **A default order of several columns** starts the grid, comes back from Reset, the sort chip's clear (`resetSort`) and every fallback, and on a server grid must run one way and be an index with no filter on exactly those columns, or `validateGridDef` refuses it.
+- Actions: `setSort` replaces the sort, `addSort` adds or turns a column, `removeSort` drops one, `resetSort` returns to the default order. `Offers.thenBy` lists the columns that may be added now, and `capabilities.thenByFields` the ones that ever can.
 
 On 620,000 orders a page of the composite order, first or 200,000 rows deep, takes 1.0 ms at the median and 1.2 ms at p95, read from `auto_orders_item_count__total` with no Sort. A second column the other way over a 100,000-row narrowed set is 1.0 / 1.1 ms for the first page and 1.2 / 1.4 ms for a keyset page at its far end.
 
@@ -727,7 +728,7 @@ A list with a manual order is reordered by dragging a row's handle, or with the 
 export const STAGES_GRID_DEF = {
   id: "stages",
   orderField: "position",
-  defaultSort: { field: "position", direction: "asc" },
+  defaultSort: [{ field: "position", direction: "asc" }],
   fields: [
     { key: "id", label: "ID", type: "id", hidden: true },
     { key: "name", label: "Name", type: "text" },
@@ -949,7 +950,7 @@ A source carries its own capabilities. Create it once per mount, because it hold
 
 ### Field defs and indexes
 
-One field description drives the grid and the filters. Core's `BaseFieldDef` carries `key`, `label`, `type`, `options`, a `lookup` for large option lists, `maxValues`, `nullable`, a `currency` on a money field, `grouping: false` on an integer that names a row rather than counts, and layout hints (`width`, `pinned`, `hidden`, `wrap`). The React package's `FieldDef` extends it with `cell`; the Postgres package never reads it. A core `BaseGridDef` is an `id`, the fields, the default sort, the facet field, the total fields and `key`, the field that names a row (`id` when left out); `readRowKey(def, row)` reads it. On a Postgres grid the key field's name is its column. A host writes one object per grid that satisfies the layers it uses. A field says nothing about filtering: the indexes do, on a server grid, and on a client grid every field is a filter.
+One field description drives the grid and the filters. Core's `BaseFieldDef` carries `key`, `label`, `type`, `options`, a `lookup` for large option lists, `maxValues`, `nullable`, a `currency` on a money field, `grouping: false` on an integer that names a row rather than counts, and layout hints (`width`, `pinned`, `hidden`, `wrap`). The React package's `FieldDef` extends it with `cell`; the Postgres package never reads it. A core `BaseGridDef` is an `id`, the fields, the default order (`defaultSort`, a list of one to three sort columns), the facet field, the total fields and `key`, the field that names a row (`id` when left out); `readRowKey(def, row)` reads it. On a Postgres grid the key field's name is its column. A host writes one object per grid that satisfies the layers it uses. A field says nothing about filtering: the indexes do, on a server grid, and on a client grid every field is a filter.
 
 The def then declares its **indexes**. An index is the unit the data layer answers, because a filter plus a sort is fast only when one index serves both:
 
@@ -992,7 +993,7 @@ The demo's orders grid declares eleven sort indexes, one text index and the sear
 | text match on `customer_name`                   | `gin (customer_name gin_trgm_ops)`             |
 | search over `customer_name`, `order_number`     | one trigram GIN over both, joined with a space |
 
-`validateGridDef` rejects a sort index with no sort, one that sorts on a nullable or an array field, filters on an array field, puts a field in both lists, names the key in its sort, repeats a field or orders by more than `SORT_MAX` columns; a text index on a field that is not plain text and an array index on one that is not an array; an index declared twice, a field the def lacks and a timestamp in the search. It requires `{ filter: [], sort: [defaultSort.field] }`.
+`validateGridDef` rejects a sort index with no sort, one that sorts on a nullable or an array field, filters on an array field, puts a field in both lists, names the key in its sort, repeats a field or orders by more than `SORT_MAX` columns; a text index on a field that is not plain text and an array index on one that is not an array; an index declared twice, a field the def lacks and a timestamp in the search. It requires an index `{ filter: [], sort }` whose `sort` is exactly the `defaultSort` fields, in order, and a `defaultSort` of one to `SORT_MAX` known, distinct fields that all run one way.
 
 ### One declared index, one `CREATE INDEX`
 

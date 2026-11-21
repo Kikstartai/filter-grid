@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
+import fc from "fast-check";
 
 import { listFilterChips } from "./chips.ts";
-import type { GridRow } from "./grid-def.ts";
+import type { BaseFieldDef, GridRow, GridValue } from "./grid-def.ts";
 import type { Filter, QueryState } from "./query-state.ts";
 import type { NarrowedState, OfferContext } from "./capabilities.ts";
 import {
@@ -15,7 +16,16 @@ import {
   createGrouping,
   getGroupQuery,
   sortGroups,
+  toGroupFilter,
+  toGroupValue,
 } from "./groups.ts";
+import { matchesFilter } from "./filter-values.ts";
+import {
+  arbitraryCell,
+  FC_PARAMS,
+  FC_TIMEOUT,
+  getWideField,
+} from "./query.fixture.ts";
 import { gridDefCapabilities, isFacetOnlyQuery, planQuery } from "./indexes.ts";
 import type { IndexedGridDef } from "./grid-def.ts";
 import { createMemorySource } from "./memory-source.ts";
@@ -536,4 +546,39 @@ describe("the main feed and a group change", () => {
     await settle();
     expect(pages).toBe(2);
   });
+});
+
+const GROUPED = ["status", "kind", "flag", "number", "name", "note", "day"].map(
+  getWideField,
+);
+
+// Postgres groups an empty text apart from NULL, so only the in-memory source folds it into the blank group, and the pure pair is checked without it.
+function arbitraryGroupCell(field: BaseFieldDef): fc.Arbitrary<GridValue> {
+  return arbitraryCell(field).filter((cell) => cell !== "");
+}
+
+describe("group properties", () => {
+  test(
+    "the filter of a cell's group matches that cell, and a blank cell has a group only on a nullable field",
+    () => {
+      const arbitrary = fc
+        .constantFrom(...GROUPED)
+        .chain((field) =>
+          fc.tuple(fc.constant(field), arbitraryGroupCell(field)),
+        );
+      fc.assert(
+        fc.property(arbitrary, ([field, cell]) => {
+          const value = toGroupValue(field, cell);
+          if (value === null) {
+            expect(cell === null && field.nullable !== true).toBe(true);
+            return;
+          }
+          const filter = toGroupFilter(field.key, value);
+          expect(matchesFilter(field, filter, cell)).toBe(true);
+        }),
+        FC_PARAMS,
+      );
+    },
+    FC_TIMEOUT,
+  );
 });

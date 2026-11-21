@@ -2,10 +2,11 @@ import { describe, expect, test } from "bun:test";
 import fc from "fast-check";
 
 import { DATE_PRESETS } from "./date-presets.ts";
+import { isDefaultSort } from "./grid-def.ts";
 import { toLiteralQuery } from "./literal-filters.ts";
 import { FILTER_OPS } from "./operators.ts";
 import { defaultQuery } from "./query-actions.ts";
-import type { QueryState } from "./query-state.ts";
+import { listThenBy, type QueryState } from "./query-state.ts";
 import { normalizeQuery } from "./query-store.ts";
 import { decodeQuery, encodeQuery, listQueryKeys } from "./query-url.ts";
 import { validateQueryValues } from "./query-validate.ts";
@@ -232,4 +233,90 @@ describe("query url properties", () => {
     },
     TIMEOUT,
   );
+
+  test(
+    "a repeated parameter or an unknown one decodes to the same query",
+    () => {
+      const unknownName = text
+        .map((name) => `x.${name}`)
+        .filter((name) => !KEY_NAMES.includes(name));
+      const arbitrary = arbitraryQuery.chain((query) => {
+        const pairs = [...encodeQuery(DEF, query)];
+        return fc.record({
+          query: fc.constant(query),
+          pairs: fc.constant(pairs),
+          repeat: fc.nat({ max: Math.max(pairs.length - 1, 0) }),
+          unknown: fc.tuple(unknownName, arbitraryValue),
+        });
+      });
+      fc.assert(
+        fc.property(arbitrary, ({ query, pairs, repeat, unknown }) => {
+          const repeated = pairs.length > 0 ? [pairs[repeat]] : [];
+          const params = new URLSearchParams([...pairs, ...repeated, unknown]);
+          expect(decodeQuery(DEF, params)).toEqual(query);
+        }),
+        PARAMS,
+      );
+    },
+    TIMEOUT,
+  );
+
+  test(
+    "the order of the parameters changes only the order of the filters and of the values in one list",
+    () => {
+      const arbitrary = arbitraryQuery.chain((query) => {
+        const pairs = [...encodeQuery(DEF, query)];
+        return fc.record({
+          query: fc.constant(query),
+          shuffled: fc.shuffledSubarray(pairs, { minLength: pairs.length }),
+        });
+      });
+      fc.assert(
+        fc.property(arbitrary, ({ query, shuffled }) => {
+          const decoded = decodeQuery(DEF, new URLSearchParams(shuffled));
+          expect({ ...decoded, filters: [] }).toEqual({
+            ...query,
+            filters: [],
+          });
+          expect(listCanonicalFilters(decoded)).toEqual(
+            listCanonicalFilters(query),
+          );
+        }),
+        PARAMS,
+      );
+    },
+    TIMEOUT,
+  );
+
+  test(
+    "the url names a sort exactly when the query's sort is not the default or it sorts by more",
+    () => {
+      fc.assert(
+        fc.property(arbitraryQuery, (query) => {
+          expect(encodeQuery(DEF, query).has("sort")).toBe(
+            !isDefaultSort(DEF, query.sort) || listThenBy(query).length > 0,
+          );
+        }),
+        PARAMS,
+      );
+    },
+    TIMEOUT,
+  );
 });
+
+function listCanonicalFilters(query: QueryState): string[] {
+  return query.filters
+    .map((filter) =>
+      JSON.stringify(
+        "values" in filter
+          ? {
+              ...filter,
+              values: [...filter.values].sort((a, b) =>
+                String(a).localeCompare(String(b)),
+              ),
+            }
+          : filter,
+      ),
+    )
+    .sort();
+}

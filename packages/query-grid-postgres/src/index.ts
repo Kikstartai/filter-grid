@@ -4,7 +4,6 @@ export {
   type GridHandler,
   type GridHandlerConfig,
   type GridMoves,
-  type GridReorder,
 } from "./grid-handler.ts";
 export {
   getGridCount,
@@ -52,6 +51,7 @@ export {
   buildFacetSql,
   buildGroupSql,
   buildPageSql,
+  buildMoveSql,
   buildRowSql,
   escapeLike,
   IDENTIFIER_MAX_LENGTH,
@@ -60,6 +60,7 @@ export {
   searchExpression,
   shortenIdentifier,
   toPageResult,
+  type MoveTarget,
   type RejectionCode,
   type SqlQuery,
   type SqlValue,

@@ -1,5 +1,6 @@
 import {
   getField,
+  getSortField,
   resolveKeyField,
   type BaseFieldDef,
   type IndexDef,
@@ -75,7 +76,8 @@ function checkSortColumns(
   }
   for (const [at, key] of index.sort.entries()) {
     const params = { path: `${path}.sort.${at}`, field: key };
-    const field = getKnownField(check, key, params.path);
+    const field =
+      getSortField(check.def, key) ?? getKnownField(check, key, params.path);
     if (!field) {
       continue;
     }

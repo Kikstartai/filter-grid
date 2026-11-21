@@ -29,11 +29,10 @@ const CUSTOMERS_DEF: BaseGridDef = {
         { value: "done", label: "Done" },
       ],
     },
-    { key: "rank", label: "Rank", type: "integer" },
   ],
   defaultSort: { field: "rank", direction: "asc" },
   facet: { field: "status" },
-  orderField: "rank",
+  reorderField: "rank",
 };
 
 function listRows(): GridRow[] {
@@ -81,8 +80,7 @@ describe("the key field", () => {
       before: "9",
     });
     expect(changed.map((row) => [row.customer_no, row.rank])).toEqual([
-      [9, 2],
-      [10, 3],
+      [100, 0],
     ]);
   });
 
@@ -97,9 +95,7 @@ describe("the key field", () => {
       before: "c-3",
     });
     expect(changed.map((row) => [row.customer_no, row.rank])).toEqual([
-      ["c-2", 1],
-      ["c-3", 2],
-      ["c-1", 3],
+      ["c-2", 0],
     ]);
     await expect(source.changeFacetValue("missing", "done")).rejects.toThrow();
   });
@@ -112,9 +108,7 @@ describe("the key field", () => {
       before: null,
     });
     expect(changed.map((row) => [row.customer_no, row.rank])).toEqual([
-      ["c-1", 1],
-      ["c-2", 2],
-      ["c-3", 3],
+      ["c-3", 4],
     ]);
   });
 

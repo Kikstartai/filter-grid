@@ -1,4 +1,6 @@
 import {
+  getReorderField,
+  listGridIndexes,
   resolveKeyField,
   listArrayIndexed,
   listSearchFields,
@@ -149,17 +151,18 @@ export function listIndexDdl(
   options: MigrationOptions = {},
 ): IndexDdl[] {
   const concurrently = options.concurrently ?? true;
-  const ordered = listSortIndexes(def.indexes).map((index) =>
+  const indexes = listGridIndexes(def);
+  const ordered = listSortIndexes(indexes).map((index) =>
     indexDdl(def, index, concurrently),
   );
   const search = listSearchFields(def);
   return [
     ...ordered,
     ...(search.length > 0 ? [searchIndex(def, search, concurrently)] : []),
-    ...listTextIndexed(def.indexes).map((key) =>
+    ...listTextIndexed(indexes).map((key) =>
       fieldIndex(def, key, "text", concurrently),
     ),
-    ...listArrayIndexed(def.indexes).map((key) =>
+    ...listArrayIndexed(indexes).map((key) =>
       fieldIndex(def, key, "array", concurrently),
     ),
   ];
@@ -325,6 +328,48 @@ $switch$;`;
   ];
 }
 
+// The reorder column holds decimals written halfway between neighbours, so it is a plain numeric; an integer column is converted once, by hand.
+function reorderSteps(def: PostgresGridDef): MigrationStep[] {
+  const reorder = getReorderField(def);
+  if (!reorder) {
+    return [];
+  }
+  const table = identifier(def.table);
+  const column = identifier(reorder.key);
+  const key = identifier(resolveKeyField(def));
+  const name = `${table}.${column}`;
+  return [
+    {
+      note: `The reorder column ${name}: one numeric value per row, never shown, filtered or exported.`,
+      sql: `ALTER TABLE ${table} ADD COLUMN IF NOT EXISTS ${column} numeric;`,
+      transaction: false,
+    },
+    {
+      note: `Refuse a ${name} of another type by name.`,
+      sql: `DO $reorder$
+DECLARE
+  found text;
+BEGIN
+  SELECT format_type(atttypid, atttypmod) INTO found FROM pg_attribute
+    WHERE attrelid = '${table}'::regclass AND attname = '${column}' AND NOT attisdropped;
+  IF found IS DISTINCT FROM 'numeric' THEN
+    RAISE EXCEPTION '${name} is %, not numeric: convert it once with ALTER TABLE ${table} ALTER COLUMN ${column} TYPE numeric', found;
+  END IF;
+END
+$reorder$;`,
+      transaction: false,
+    },
+    {
+      note: `Number the rows of ${name} that have no value after the last one, in ${key} order. A new row takes the largest value plus one.`,
+      sql: `UPDATE ${table} AS t SET ${column} = numbered.value FROM (
+  SELECT ${key}, (SELECT coalesce(floor(max(${column})), 0) FROM ${table}) + row_number() OVER (ORDER BY ${key}) AS value
+  FROM ${table} WHERE ${column} IS NULL
+) numbered WHERE t.${key} = numbered.${key};`,
+      transaction: false,
+    },
+  ];
+}
+
 function indexSteps(
   def: PostgresGridDef,
   options: MigrationOptions,
@@ -358,7 +403,11 @@ export function listGridMigrationSteps(
   def: PostgresGridDef,
   options: MigrationOptions = {},
 ): MigrationStep[] {
-  return [...indexSteps(def, options), ...counterSteps(def)];
+  return [
+    ...reorderSteps(def),
+    ...indexSteps(def, options),
+    ...counterSteps(def),
+  ];
 }
 
 function renderMigration(table: string, steps: MigrationStep[]): string {
@@ -392,6 +441,7 @@ export function listTableMigrations(
   return tables.map((table) => {
     const own = defs.filter((def) => def.table === table);
     const steps = mergeSteps([
+      ...own.flatMap(reorderSteps),
       ...own.flatMap((def) => indexSteps(def, options)),
       ...own.flatMap(counterSteps),
     ]);

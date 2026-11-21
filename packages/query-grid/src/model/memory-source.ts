@@ -3,6 +3,7 @@ import type { DataSource, GroupHeader } from "./data-source.ts";
 import {
   getFacetField,
   getField,
+  getReorderField,
   listSearchFields,
   listTotalFields,
   type BaseFieldDef,
@@ -26,7 +27,7 @@ import { sameFilters } from "./load.ts";
 import { isLiteralOp, listFieldOps, resolveFieldKind } from "./operators.ts";
 import { SourceError } from "./problems.ts";
 import { withLiteralFilters } from "./literal-filters.ts";
-import { reorderRows } from "./reorder.ts";
+import { numberRows, reorderRows } from "./reorder.ts";
 import { sortRows } from "./sort-rows.ts";
 
 const OPTION_LIMIT = 50;
@@ -46,7 +47,9 @@ export function memoryCapabilities(def: BaseGridDef): DataSourceCapabilities {
     })
     .map((field) => field.key);
   const groupFields = listGroupFields(def.fields, valueFields);
-  const sortFields = def.fields.map((field) => field.key);
+  const thenByFields = def.fields.map((field) => field.key);
+  const reorder = getReorderField(def);
+  const sortFields = reorder ? [...thenByFields, reorder.key] : thenByFields;
   return {
     holdsAllRows: true,
     searchIsOrdered: true,
@@ -63,9 +66,9 @@ export function memoryCapabilities(def: BaseGridDef): DataSourceCapabilities {
       hasFilterOps(filterOps, query) &&
       (query.search === null || searchFields.length > 0) &&
       sortFields.includes(query.sort.field) &&
-      hasValidThenBy(query, sortFields),
+      hasValidThenBy(query, thenByFields),
     sortFields,
-    thenByFields: sortFields,
+    thenByFields,
     sortOrders: [],
     searchFields,
     isFacetCountExact: () => true,
@@ -178,7 +181,11 @@ export function createMemorySource(
   def: BaseGridDef,
   initialRows: GridRow[],
 ): DataSource {
-  let rows = initialRows;
+  const reorderField = getReorderField(def)?.key;
+  let rows =
+    reorderField === undefined
+      ? initialRows
+      : numberRows(reorderField, resolveKeyField(def), initialRows);
   let selected: Selection | null = null;
   const searchFields = listSearchFields(def);
   const totals = listTotalFields(def).map((field) => field.key);
@@ -314,7 +321,7 @@ export function createMemorySource(
       return updated;
     },
     reorderRow: async (move) => {
-      const field = def.orderField;
+      const field = reorderField;
       if (!field || !rows.some((row) => readRowKey(def, row) === move.id)) {
         throw new SourceError("unknown_row", { id: move.id });
       }

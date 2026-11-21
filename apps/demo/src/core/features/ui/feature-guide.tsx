@@ -120,10 +120,17 @@ function ReorderStatus() {
   if (!offer) {
     return null;
   }
-  if (offer.offered) {
+  if (offer.mode === "ready") {
     return (
       <output className="feature-readout" data-feature-reorder="on">
         Reorder is on.
+      </output>
+    );
+  }
+  if (offer.mode === "switch") {
+    return (
+      <output className="feature-readout" data-feature-reorder="switch">
+        Press any row&apos;s handle to switch to manual order.
       </output>
     );
   }
@@ -139,10 +146,12 @@ function ReorderPanel() {
   return (
     <div className="feature-panel">
       <p>
-        With the grid sorted by Rank ascending and by nothing else, drag a row
-        by its handle, or press Space on the handle and move it with the arrow
-        keys. A filter is fine. Any other sort, or a grouping, leaves the
-        handles in place but disabled, with the reason.
+        In manual order, drag a row by its handle, or press Space on the handle
+        and move it with the arrow keys; the new place is saved, one row at a
+        time, on a list of any size and under any filter. Under any other sort
+        the handle reads Switch to manual order: press it and the grid switches
+        and keeps that row in view. Only a grouping holds it, with the reason.
+        The # column counts the rows as they stand.
       </p>
       <ReorderStatus />
       <Button
@@ -155,7 +164,7 @@ function ReorderPanel() {
           })
         }
       >
-        Sort by Rank
+        Manual order
       </Button>
     </div>
   );

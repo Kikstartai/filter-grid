@@ -76,7 +76,7 @@ export interface BaseGridDef<F extends BaseFieldDef = BaseFieldDef> {
   facet?: FacetDef;
   totals?: string[];
   search?: string[];
-  orderField?: string;
+  reorderField?: string;
   key?: string;
 }
 
@@ -140,6 +140,44 @@ export function getFacetField<F extends BaseFieldDef>(
   def: BaseGridDef<F>,
 ): F | null {
   return def.facet ? getField(def, def.facet.field) : null;
+}
+
+export function getReorderField(def: BaseGridDef): BaseFieldDef | null {
+  const key = def.reorderField;
+  if (key === undefined || getField(def, key) !== null) {
+    return null;
+  }
+  return { key, label: key, type: "decimal", hidden: true };
+}
+
+export function isManualOrderField(def: BaseGridDef, key: string): boolean {
+  return getReorderField(def)?.key === key;
+}
+
+// The reorder column is no field: it is never shown, filtered or exported, but it sorts like a decimal.
+export function getSortField(
+  def: BaseGridDef,
+  key: string,
+): BaseFieldDef | null {
+  return (
+    getField(def, key) ??
+    (isManualOrderField(def, key) ? getReorderField(def) : null)
+  );
+}
+
+// The reorder column implies the btree its order reads from.
+export function listGridIndexes(def: IndexedGridDef): IndexDef[] {
+  const key = getReorderField(def)?.key;
+  const declared = def.indexes.some(
+    (index) =>
+      isSortIndex(index) &&
+      index.filter.length === 0 &&
+      index.sort.length === 1 &&
+      index.sort[0] === key,
+  );
+  return key === undefined || declared
+    ? def.indexes
+    : [...def.indexes, { filter: [], sort: [key] }];
 }
 
 export function getFieldLabel(def: BaseGridDef, key: string): string {

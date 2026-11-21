@@ -40,7 +40,7 @@ export function TaskViews({ children }: TaskViewsProps) {
 export function TasksView({ def = TASKS_GRID_DEF }: TasksViewProps) {
   return (
     <TaskViews>
-      <DemoGrid def={def} labelField="title" />
+      <DemoGrid def={def} labelField="title" rowNumbers />
     </TaskViews>
   );
 }

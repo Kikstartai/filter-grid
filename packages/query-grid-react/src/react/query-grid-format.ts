@@ -2,6 +2,7 @@ import {
   getField,
   getFieldLabel,
   getOperatorShape,
+  isManualOrderField,
   resolveFieldKind,
   type BaseGridDef,
   type ChipValue,
@@ -20,13 +21,25 @@ import {
   type QueryGridMessages,
 } from "../components/messages.tsx";
 
+export function formatSortLabel(
+  messages: QueryGridMessages,
+  def: BaseGridDef,
+  key: string,
+): string {
+  return isManualOrderField(def, key)
+    ? messages.manualOrder
+    : getFieldLabel(def, key);
+}
+
 export function formatReason(
   messages: QueryGridMessages,
   def: BaseGridDef,
   reason: UnavailableReason,
   locale: string,
 ): string {
-  const label = reason.field ? getFieldLabel(def, reason.field) : "";
+  const label = reason.field
+    ? formatSortLabel(messages, def, reason.field)
+    : "";
   const rows = formatRows(messages, reason.rows ?? 0, locale, reason.capped);
   const narrowBy = formatList(
     locale,
@@ -40,7 +53,7 @@ export function formatReason(
     ...reason.ranges.map((key) =>
       messages.reasonParts.range(getFieldLabel(def, key)),
     ),
-    messages.reasonParts.sort(getFieldLabel(def, reason.sort)),
+    messages.reasonParts.sort(formatSortLabel(messages, def, reason.sort)),
   ]);
   return messages.reasons[reason.code]({ label, blockers, rows, narrowBy });
 }
@@ -96,7 +109,9 @@ export function formatChip(
   chip: FilterChip,
 ): ChipItem {
   const label =
-    "field" in chip ? getFieldLabel(def, chip.field) : messages.searchFilter;
+    "field" in chip
+      ? formatSortLabel(messages, def, chip.field)
+      : messages.searchFilter;
   const removable = chip.clear !== null;
   switch (chip.kind) {
     case "filter": {
@@ -144,7 +159,7 @@ export function formatChip(
           messages.chipSort({ label, direction: formatArrow(chip.direction) }),
           ...chip.then.map((sort) =>
             messages.chipSortThen({
-              label: getFieldLabel(def, sort.field),
+              label: formatSortLabel(messages, def, sort.field),
               direction: formatArrow(sort.direction),
             }),
           ),

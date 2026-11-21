@@ -6,6 +6,7 @@ import {
   encodeCsvRows,
   formatProblem,
   getField,
+  getReorderField,
   isValidFieldValue,
   resolveKeyField,
   listExportFields,
@@ -41,7 +42,7 @@ import {
   walkExportPages,
   type SqlExecutor,
 } from "./query-runner.ts";
-import { QueryRejected } from "./sql-builder.ts";
+import { buildMoveSql, QueryRejected } from "./sql-builder.ts";
 import type { PostgresGridDef } from "./storage.ts";
 
 type Route = "page" | SubRoute;
@@ -62,10 +63,6 @@ export interface GridMoves {
   change: (id: string, to: string) => Promise<GridRow>;
 }
 
-export interface GridReorder {
-  move: (move: ReorderBody) => Promise<GridRow[]>;
-}
-
 export interface GridHandlerConfig {
   def: PostgresGridDef;
   execute: SqlExecutor;
@@ -77,7 +74,6 @@ export interface GridHandlerConfig {
     signal: AbortSignal,
   ) => Promise<FieldOption[]>;
   moves?: GridMoves;
-  reorder?: GridReorder;
   onError?: (error: unknown) => void;
 }
 
@@ -215,6 +211,18 @@ async function readReorder(
     });
   }
   return { id, after, before };
+}
+
+async function moveRow(
+  def: PostgresGridDef,
+  execute: SqlExecutor,
+  move: ReorderBody,
+): Promise<GridRow[]> {
+  const changed = await execute<GridRow>(buildMoveSql(def, move));
+  if (changed.length === 0) {
+    throw new QueryRejected("invalid_value", "unknown_row", { id: move.id });
+  }
+  return changed;
 }
 
 function listExportColumns(
@@ -381,10 +389,10 @@ export function createGridHandler(config: GridHandlerConfig): GridHandler {
         return config.moves.change(move.id, move.to);
       }
       case "order":
-        if (!config.reorder) {
+        if (!getReorderField(def)) {
           throw new QueryRejected("not_found");
         }
-        return config.reorder.move(await readReorder(def, request));
+        return moveRow(def, execute, await readReorder(def, request));
     }
   };
 

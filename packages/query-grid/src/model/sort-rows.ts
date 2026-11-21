@@ -1,5 +1,6 @@
 import {
   getField,
+  getSortField,
   isDateType,
   isNumberType,
   type BaseFieldDef,
@@ -66,7 +67,7 @@ interface SortKey {
 }
 
 function toSortKey(def: BaseGridDef, sort: SortState): SortKey | null {
-  const field = getField(def, sort.field);
+  const field = getSortField(def, sort.field);
   return field ? { field, sign: sort.direction === "asc" ? 1 : -1 } : null;
 }
 

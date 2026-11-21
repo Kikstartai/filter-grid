@@ -11,7 +11,7 @@ const workspace = (page: Page) => page.locator(".workspace");
 const html = (page: Page) => page.locator("html");
 
 test.describe("grid features page", () => {
-  test("the guide sorts by two columns and says when reorder is on", async ({
+  test("the guide sorts by two columns and says when reorder is ready or a switch away", async ({
     page,
   }) => {
     await openGrid(page, "/features");
@@ -25,7 +25,7 @@ test.describe("grid features page", () => {
     await expect(page).toHaveURL(/sort=team\.asc(,|%2C)budget\.desc/);
     await tab(page, "Reorder").click();
     await expect(page.locator("[data-feature-reorder]")).toHaveText(
-      "Reorder is off: Sort by Rank ascending, and by nothing else, to reorder.",
+      "Press any row's handle to switch to manual order.",
     );
     await page.locator('[data-feature-action="reorder"]').click();
     await expect(page.locator("[data-feature-reorder]")).toHaveAttribute(

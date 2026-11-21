@@ -3,6 +3,7 @@ import {
   isRangeType,
   resolveKeyField,
   listArrayIndexed,
+  listGridIndexes,
   listSearchFields,
   listSortIndexes,
   listTextIndexed,
@@ -83,7 +84,8 @@ function readPlanner(def: IndexedGridDef, ordered = false): Planner {
   if (known) {
     return known;
   }
-  const sorts = listSortIndexes(def.indexes);
+  const indexes = listGridIndexes(def);
+  const sorts = listSortIndexes(indexes);
   const planner: Planner = {
     sorts,
     filtered: unique(sorts.flatMap((index) => index.filter)),
@@ -92,8 +94,8 @@ function readPlanner(def: IndexedGridDef, ordered = false): Planner {
         .map((index) => index.sort[0])
         .filter((key) => isRangeSort(def, key)),
     ),
-    texts: ordered ? [] : listTextIndexed(def.indexes),
-    arrays: ordered ? [] : listArrayIndexed(def.indexes),
+    texts: ordered ? [] : listTextIndexed(indexes),
+    arrays: ordered ? [] : listArrayIndexed(indexes),
   };
   cache.set(def, planner);
   return planner;
@@ -265,7 +267,7 @@ export function isQueryIndexed(
     listSearchFields(def).length > 0 &&
     !isCombineOr(query) &&
     query.filters.every((filter) => classify(planner, filter) === "equality") &&
-    listSortFields(def.indexes).includes(query.sort.field)
+    listSortFields(listGridIndexes(def)).includes(query.sort.field)
   );
 }
 
@@ -538,9 +540,9 @@ export function gridDefCapabilities(
     narrowBasis: (query) => describeBasis(def, query),
     filterOps: tier.filterOps,
     groupFields: tier.groupFields,
-    sortFields: listSortFields(def.indexes),
+    sortFields: listSortFields(listGridIndexes(def)),
     thenByFields: tier.thenByFields,
-    sortOrders: listSortOrders(def.indexes),
+    sortOrders: listSortOrders(listGridIndexes(def)),
     searchFields: listSearchFields(def),
     isFacetCountExact: (query) => isFacetOnlyQuery(facetField, query),
   };

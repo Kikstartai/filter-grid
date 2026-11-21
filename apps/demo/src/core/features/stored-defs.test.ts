@@ -27,12 +27,12 @@ describe("the stored def samples", () => {
       problems: [
         { code: "stored_unknown_key", params: { path: "table" } },
         { code: "stored_unknown_key", params: { path: "onLoad" } },
-        { code: "stored_invalid", params: { path: "fields.4.key" } },
+        { code: "stored_invalid", params: { path: "fields.3.key" } },
         {
           code: "stored_duplicate",
-          params: { path: "fields.5.key", value: "name" },
+          params: { path: "fields.4.key", value: "name" },
         },
-        { code: "stored_invalid", params: { path: "fields.6.type" } },
+        { code: "stored_invalid", params: { path: "fields.5.type" } },
         {
           code: "stored_unknown_field",
           params: { path: "totals.0", field: "salary" },

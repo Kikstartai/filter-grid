@@ -41,12 +41,14 @@ interface Run {
   declared: boolean;
   keys: Set<string>;
   fields: Map<string, BaseFieldDef>;
+  reorder: string | null;
 }
 
 interface RefRule {
   max: number;
   unique: boolean;
   accepts?: FieldTest;
+  sorts?: boolean;
 }
 
 interface ParsedField {
@@ -87,7 +89,7 @@ const ROOT_KEYS = [
   "facet",
   "totals",
   "search",
-  "orderField",
+  "reorderField",
   "key",
   "indexes",
 ];
@@ -119,17 +121,11 @@ const ARRAY_INDEX_KEYS = ["array"];
 const TOTALS_RULE: RefRule = { max: 20, unique: true, accepts: isSummable };
 const SEARCH_RULE: RefRule = { max: 20, unique: true };
 const INDEX_COLUMNS_RULE: RefRule = { max: FIELDS_MAX, unique: false };
-const SORT_RULE: RefRule = { max: SORT_MAX, unique: true };
+const SORT_RULE: RefRule = { max: SORT_MAX, unique: true, sorts: true };
 
 function isSummable(field: BaseFieldDef): boolean {
   return (
     (field.type === "money" || field.type === "integer") && !field.nullable
-  );
-}
-
-function isOrderable(field: BaseFieldDef): boolean {
-  return (
-    (field.type === "integer" || field.type === "decimal") && !field.nullable
   );
 }
 
@@ -277,9 +273,13 @@ function readFieldRef(
   path: string,
   run: Run,
   accepts?: FieldTest,
+  sorts = false,
 ): string | null {
   if (typeof value !== "string") {
     return invalid(run, path);
+  }
+  if (sorts && value === run.reorder) {
+    return value;
   }
   if (run.declared && !run.keys.has(value)) {
     report(run, "stored_unknown_field", { path, field: value });
@@ -305,7 +305,7 @@ function readFieldRefs(
   const refs: string[] = [];
   for (const [index, item] of list.entries()) {
     const at = joinPath(path, index);
-    const ref = readFieldRef(item, at, run, rule.accepts);
+    const ref = readFieldRef(item, at, run, rule.accepts, rule.sorts);
     if (ref === null) {
       continue;
     }
@@ -564,6 +564,8 @@ function readSort(value: unknown, path: string, run: Run): SortState | null {
     pick(source, "field"),
     joinPath(path, "field"),
     run,
+    undefined,
+    true,
   );
   const direction = readOneOf(
     pick(source, "direction"),
@@ -669,13 +671,25 @@ function readDefExtras(source: Source, run: Run): DefExtras {
   readOptional(extras, "search", source, ROOT_PATH, (value, at) =>
     readFieldRefs(value, at, SEARCH_RULE, run),
   );
-  readOptional(extras, "orderField", source, ROOT_PATH, (value, at) =>
-    readFieldRef(value, at, run, isOrderable),
-  );
   readOptional(extras, "key", source, ROOT_PATH, (value, at) =>
     readFieldRef(value, at, run, isKeyable),
   );
   return extras;
+}
+
+// The reorder column is no field, so no other part of the def may name it but a sort.
+function readReorderField(source: Source, run: Run): DefExtras {
+  const value = pick(source, "reorderField");
+  if (value === undefined) {
+    return {};
+  }
+  const key = readFieldKey(value, "reorderField", run);
+  if (key === null) {
+    return {};
+  }
+  run.keys.delete(key);
+  run.reorder = key;
+  return { reorderField: key };
 }
 
 function readDef(input: unknown, run: Run): IndexedGridDef | null {
@@ -685,6 +699,7 @@ function readDef(input: unknown, run: Run): IndexedGridDef | null {
   }
   const id = readString(pick(source, "id"), "id", ID_MAX, run, ID_PATTERN);
   const fields = readFields(pick(source, "fields"), run);
+  const reorder = readReorderField(source, run);
   const defaultSort = readSort(pick(source, "defaultSort"), "defaultSort", run);
   const extras = readDefExtras(source, run);
   const key = resolveKeyField(extras);
@@ -700,7 +715,7 @@ function readDef(input: unknown, run: Run): IndexedGridDef | null {
   ) {
     return null;
   }
-  return { id, fields, defaultSort, indexes, ...extras };
+  return { id, fields, defaultSort, indexes, ...extras, ...reorder };
 }
 
 export function normalizeStoredGridDef(
@@ -713,6 +728,7 @@ export function normalizeStoredGridDef(
     declared: false,
     keys: new Set(),
     fields: new Map(),
+    reorder: null,
   };
   let def: IndexedGridDef | null = null;
   try {

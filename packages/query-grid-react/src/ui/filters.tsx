@@ -36,7 +36,7 @@ import {
   useMessages,
   type QueryGridMessages,
 } from "../components/messages.tsx";
-import { formatReason } from "../react/query-grid-format.ts";
+import { formatReason, formatSortLabel } from "../react/query-grid-format.ts";
 import {
   useFieldLabels,
   useFilterChips,
@@ -165,7 +165,7 @@ export function SortControl() {
     <BaseSortControl
       options={context.capabilities.sortFields.map((key) => ({
         value: key,
-        label: getFieldLabel(def, key),
+        label: formatSortLabel(messages, def, key),
         disabled: !offers.sorts.includes(key),
       }))}
       value={query.sort.field}

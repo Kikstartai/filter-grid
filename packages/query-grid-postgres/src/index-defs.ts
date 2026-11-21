@@ -3,6 +3,7 @@ import {
   indexId,
   isCurrencyCode,
   resolveKeyField,
+  listGridIndexes,
   listIndexProblems,
   listSortIndexes,
   type BaseFieldDef,
@@ -154,6 +155,24 @@ function validateTotals(def: PostgresGridDef): string[] {
   return problems;
 }
 
+const PLAIN_COLUMN = /^[a-z_][a-z0-9_]*$/;
+
+function validateReorderField(def: PostgresGridDef): string[] {
+  const key = def.reorderField;
+  if (key === undefined) {
+    return [];
+  }
+  if (!PLAIN_COLUMN.test(key)) {
+    return [`reorderField: ${key} is not a plain column name`];
+  }
+  if (getField(def, key)) {
+    return [
+      `reorderField: ${key} is a field; the reorder column is never one of the fields`,
+    ];
+  }
+  return [];
+}
+
 export function validateGridDef(def: PostgresGridDef): string[] {
   const problems: string[] = [];
   const key = resolveKeyField(def);
@@ -167,7 +186,8 @@ export function validateGridDef(def: PostgresGridDef): string[] {
     problems.push(...validateSearch(def, def.search));
   }
   problems.push(...validateIndexes(def));
-  const base = listSortIndexes(def.indexes).some(
+  problems.push(...validateReorderField(def));
+  const base = listSortIndexes(listGridIndexes(def)).some(
     (index) =>
       Array.isArray(index.filter) &&
       index.filter.length === 0 &&

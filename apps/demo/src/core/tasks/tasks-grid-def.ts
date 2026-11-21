@@ -92,7 +92,7 @@ export const TASKS_GRID_DEF: BaseGridDef = {
   facet: { field: "status" },
   totals: ["budget"],
   search: ["title", "assignee", "number"],
-  orderField: "rank",
+  reorderField: "rank",
   fields: [
     {
       key: "number",
@@ -180,7 +180,6 @@ export const TASKS_GRID_DEF: BaseGridDef = {
       type: "datetime",
       width: 180,
     },
-    { key: "rank", label: "Rank", type: "integer", width: 80 },
     { key: "id", label: "ID", type: "id", hidden: true },
   ],
 };

@@ -19,6 +19,7 @@ import {
   createContext,
   use,
   useEffect,
+  useRef,
   useState,
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
@@ -29,6 +30,7 @@ import {
   readRowKey,
   resolveRowMove,
   type GridRow,
+  type ReorderMode,
   type RowMove,
   type SortDirection,
   type SortState,
@@ -84,6 +86,9 @@ type RailHandle = PrimitiveHandle<typeof rowRail>;
 type Column = GridColumn<FieldDef>;
 
 const REORDER_COLUMN_WIDTH = 32;
+const ROW_NUMBER_COLUMN_WIDTH = 48;
+const SWITCH_FOCUS_FRAMES = 30;
+const SWITCH_PAGE_LIMIT = 10;
 const ACTIONS_COLUMN_WIDTH = 44;
 
 export interface GridGroup {
@@ -104,7 +109,7 @@ export interface GridSelection {
 }
 
 export interface GridReorder {
-  disabled?: boolean;
+  mode: ReorderMode;
   reason?: string | null;
   error?: string | null;
 }
@@ -139,6 +144,8 @@ export interface DataGridProps extends RowWindow {
   onRowAction?: (value: string, row: GridRow) => unknown;
   reorder?: GridReorder;
   onRowReorder?: (move: RowMove) => void;
+  onReorderSwitch?: (row: GridRow) => void;
+  rowNumbers?: boolean;
   keyField?: string;
 }
 
@@ -229,6 +236,7 @@ interface DataGridContextValue {
   selection: SelectionControls;
   labelOf: (row: GridRow) => string;
   keyOf: (row: GridRow) => string;
+  switchOrder: (row: GridRow) => void;
   state: ColumnState[];
   update: (change: ColumnUpdate) => void;
   layout: GridLayout;
@@ -309,8 +317,10 @@ interface ReorderHandleProps extends ReachableProps {
 }
 
 function ReorderHandle({ rail, row, reachable }: ReorderHandleProps) {
-  const { props, labelOf, keyOf } = useDataGrid();
+  const { props, labelOf, keyOf, switchOrder } = useDataGrid();
   const messages = useMessages();
+  const mode = props.reorder?.mode ?? "ready";
+  const switches = mode === "switch";
   return usePart(
     rail,
     "handle",
@@ -319,14 +329,19 @@ function ReorderHandle({ rail, row, reachable }: ReorderHandleProps) {
       {
         type: "button" as const,
         className: "qg-reorder-handle",
-        "aria-label": messages.reorderRow({ label: labelOf(row) }),
-        "aria-disabled": props.reorder?.disabled ? true : undefined,
+        "aria-label": switches
+          ? messages.reorderSwitch
+          : messages.reorderRow({ label: labelOf(row) }),
+        "aria-disabled": mode === "held" ? true : undefined,
         tabIndex: reachable ? 0 : -1,
-        title: props.reorder?.reason ?? undefined,
+        title: switches
+          ? messages.reorderSwitch
+          : (props.reorder?.reason ?? undefined),
         style: { touchAction: "none" as const },
+        onClick: switches ? () => switchOrder(row) : undefined,
         children: <GripIcon />,
       },
-      { "data-reorder-handle": keyOf(row) },
+      { "data-reorder-handle": keyOf(row), "data-reorder-mode": mode },
     ),
     "button",
   );
@@ -348,6 +363,32 @@ function ReorderCell({ row, reachable }: ReachableProps) {
       }}
     >
       <ReorderHandle rail={rail} row={row} reachable={reachable} />
+    </div>
+  );
+}
+
+interface RowNumberCellProps {
+  index: number;
+}
+
+function RowNumberCell({ index }: RowNumberCellProps) {
+  const { props, layout } = useDataGrid();
+  const locale = useLocale();
+  if (!props.rowNumbers) {
+    return null;
+  }
+  return (
+    <div
+      className="qg-cell qg-row-number-cell"
+      role="gridcell"
+      data-row-number={index + 1}
+      style={{
+        ...LEAD_CELL_STYLE,
+        insetInlineStart: layout.lead - ROW_NUMBER_COLUMN_WIDTH,
+        width: ROW_NUMBER_COLUMN_WIDTH,
+      }}
+    >
+      <bdi>{new Intl.NumberFormat(locale).format(index + 1)}</bdi>
     </div>
   );
 }
@@ -474,16 +515,18 @@ function CellContent({ column, row, opens }: CellContentProps) {
 interface GridCellsProps {
   view: RowView;
   row: GridRow;
+  index: number;
   columns: Column[];
 }
 
-function GridCells({ view, row, columns }: GridCellsProps) {
+function GridCells({ view, row, index, columns }: GridCellsProps) {
   const { layout } = useDataGrid();
   const reachable = view.cells.some((cell) => cell.tabIndex === 0);
   return (
     <>
       <SelectCell row={row} view={view} />
       <ReorderCell row={row} reachable={reachable} />
+      <RowNumberCell index={index} />
       {columns.map((column, col) => {
         const cell = view.cells[col];
         return (
@@ -553,7 +596,12 @@ function GridRowPart({
         className: "qg-row",
         style: rowStyle(start, layout),
         children: (view: RowView) => (
-          <GridCells view={view} row={row} columns={layout.columns} />
+          <GridCells
+            view={view}
+            row={row}
+            index={index}
+            columns={layout.columns}
+          />
         ),
       },
       { "data-row": index, "data-row-id": keyOf(row) },
@@ -985,7 +1033,10 @@ function GridFrame({ children, rail, keepRow, ...props }: GridFrameProps) {
     setSelectionEpoch(selectionEpoch + 1);
     setAllMatching(false);
   }
-  const lead = SELECT_COLUMN_WIDTH + (rail ? REORDER_COLUMN_WIDTH : 0);
+  const lead =
+    SELECT_COLUMN_WIDTH +
+    (rail ? REORDER_COLUMN_WIDTH : 0) +
+    (props.rowNumbers ? ROW_NUMBER_COLUMN_WIDTH : 0);
   const trail = props.rowActions ? ACTIONS_COLUMN_WIDTH : 0;
   const layout: GridLayout = {
     columns,
@@ -1057,6 +1108,26 @@ function GridFrame({ children, rail, keepRow, ...props }: GridFrameProps) {
     }
   }, [handle, allMatching, loadedCount]);
 
+  const switching = useRef<SwitchingRow | null>(null);
+  const { loading, hasNext, onEndReached } = props;
+  useEffect(() => {
+    const pending = switching.current;
+    if (!pending || pending.from === resetKey || loading) {
+      return;
+    }
+    const index = rows.findIndex((row) => keyOf(row) === pending.key);
+    if (index < 0 && hasNext && pending.pages < SWITCH_PAGE_LIMIT) {
+      pending.pages += 1;
+      onEndReached();
+      return;
+    }
+    switching.current = null;
+    if (index >= 0) {
+      handle.api.virtual.scrollToIndex(index);
+      focusHandle(scroller, pending.key, SWITCH_FOCUS_FRAMES);
+    }
+  });
+
   return (
     <div className="qg-grid" data-part="grid" style={FILL_COLUMN_STYLE}>
       <DataGridContext
@@ -1079,6 +1150,10 @@ function GridFrame({ children, rail, keepRow, ...props }: GridFrameProps) {
           },
           labelOf,
           keyOf,
+          switchOrder: (row: GridRow) => {
+            switching.current = { key: keyOf(row), from: resetKey, pages: 0 };
+            props.onReorderSwitch?.(row);
+          },
           state,
           update,
           layout,
@@ -1090,6 +1165,31 @@ function GridFrame({ children, rail, keepRow, ...props }: GridFrameProps) {
       </DataGridContext>
     </div>
   );
+}
+
+interface SwitchingRow {
+  key: string;
+  from: unknown;
+  pages: number;
+}
+
+// The switched row mounts only once the virtualizer has scrolled to it, so its handle is looked for over a few frames.
+function focusHandle(
+  scroller: HTMLElement | null,
+  key: string,
+  frames: number,
+): void {
+  const handle = [
+    ...(scroller?.querySelectorAll<HTMLElement>("[data-reorder-handle]") ?? []),
+  ].find((element) => element.dataset.reorderHandle === key);
+  if (handle) {
+    handle.focus({ preventScroll: true });
+    handle.scrollIntoView({ block: "nearest" });
+    return;
+  }
+  if (frames > 0) {
+    requestAnimationFrame(() => focusHandle(scroller, key, frames - 1));
+  }
 }
 
 function formatRowLabel(
@@ -1120,6 +1220,10 @@ function orderRows(
   return ordered.length === rows.length ? ordered : rows;
 }
 
+function ignoreEnd(): void {
+  return;
+}
+
 function ReorderableGrid(props: DataGridRootProps) {
   const messages = useMessages();
   const locale = useLocale();
@@ -1136,7 +1240,7 @@ function ReorderableGrid(props: DataGridRootProps) {
   };
   const rail = usePrimitive(rowRail, {
     order: ids,
-    disabled: props.reorder?.disabled === true,
+    disabled: props.reorder !== undefined && props.reorder.mode !== "ready",
     labelOf,
     describe: (message: ReorderMessage) =>
       messages.reorderSteps[message.type](message),
@@ -1157,6 +1261,7 @@ function ReorderableGrid(props: DataGridRootProps) {
         <GridFrame
           {...props}
           rows={orderRows(rows, view.order, keyOf)}
+          onEndReached={view.moving === null ? props.onEndReached : ignoreEnd}
           rail={rail}
           keepRow={
             view.moving === null ? null : view.order.indexOf(view.moving)
@@ -1250,13 +1355,36 @@ function ReorderHeaderCell() {
       aria-label={messages.reorderColumn}
       title={props.reorder?.reason ?? messages.reorderHelp}
       data-reorder-header
-      data-unavailable={props.reorder?.disabled ? "" : undefined}
+      data-unavailable={props.reorder?.mode === "held" ? "" : undefined}
       style={{
         ...HEADER_CELL_STYLE,
         insetInlineStart: SELECT_COLUMN_WIDTH,
         width: REORDER_COLUMN_WIDTH,
       }}
     />
+  );
+}
+
+function RowNumberHeaderCell() {
+  const { props, layout } = useDataGrid();
+  const messages = useMessages();
+  if (!props.rowNumbers) {
+    return null;
+  }
+  return (
+    <div
+      className="qg-header-cell qg-row-number-cell"
+      role="columnheader"
+      aria-label={messages.rowNumberColumn}
+      data-row-number-header
+      style={{
+        ...HEADER_CELL_STYLE,
+        insetInlineStart: layout.lead - ROW_NUMBER_COLUMN_WIDTH,
+        width: ROW_NUMBER_COLUMN_WIDTH,
+      }}
+    >
+      <bdi>{messages.rowNumberHeader}</bdi>
+    </div>
   );
 }
 
@@ -1339,7 +1467,12 @@ function DataGridBody({ children }: DataGridBodyProps) {
               totalWidth={layout.totalWidth}
               lead={layout.lead}
               selectAll={<SelectAll />}
-              leading={<ReorderHeaderCell />}
+              leading={
+                <>
+                  <ReorderHeaderCell />
+                  <RowNumberHeaderCell />
+                </>
+              }
               trailing={<ActionsHeaderCell />}
             />
             <GridBody />

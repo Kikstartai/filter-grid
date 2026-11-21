@@ -16,6 +16,7 @@ import { MenuItem } from "@ui-sdk/react/menu";
 interface DemoGridProps {
   def: GridDef;
   labelField: string;
+  rowNumbers?: boolean;
 }
 
 interface BulkActionProps {
@@ -60,13 +61,14 @@ function RowMenuItems() {
   );
 }
 
-export function DemoGrid({ def, labelField }: DemoGridProps) {
+export function DemoGrid({ def, labelField, rowNumbers }: DemoGridProps) {
   const [note, setNote] = useState("");
   const labelOf = (row: GridRow) =>
     String(row[labelField] ?? readRowKey(def, row));
   return (
     <DataGrid.Root
       rowLabel={labelOf}
+      rowNumbers={rowNumbers}
       onRowOpen={(row) => setNote(`Opened ${labelOf(row)}`)}
       rowActions={RowMenuItems}
       onRowAction={(value, row) => setNote(`${value}: ${labelOf(row)}`)}

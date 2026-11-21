@@ -1,12 +1,11 @@
 "use client";
 
 import {
-  canReorder,
-  explainReorder,
   explainUnavailable,
-  getFieldLabel,
+  getReorderField,
   listFilterChips,
   listOffers,
+  resolveReorderState,
   type BaseGridDef,
   type CountState,
   type FacetState,
@@ -19,6 +18,7 @@ import {
   type OfferTarget,
   type QueryScope,
   type QueryState,
+  type ReorderMode,
   type TotalState,
 } from "@kikstart/query-grid";
 
@@ -236,30 +236,40 @@ export function useMatchingCount(): string | null {
 }
 
 export interface ReorderOffer {
-  offered: boolean;
+  mode: ReorderMode;
   reason: string | null;
 }
 
 export function useReorderOffer(): ReorderOffer | null {
-  const { def } = useQueryGridMeta();
+  const { def, source } = useQueryGridMeta();
   const messages = useMessages();
+  const locale = useLocale();
   const query = useQueryState();
-  const feed = useFeedState();
-  if (!canReorder(def)) {
+  const context = useOfferContext();
+  const offers = useOffers();
+  const field = getReorderField(def)?.key ?? "";
+  const state = resolveReorderState(def, query, offers.sorts.includes(field));
+  if (!state) {
     return null;
   }
-  const problem = explainReorder(def, query, {
-    loaded: feed.pages > 0 && feed.status === "idle",
-    hasNext: feed.hasNext,
-  });
-  if (!problem) {
-    return { offered: true, reason: null };
+  if (!state.problem) {
+    return { mode: state.mode, reason: null };
   }
-  const code = problem.code as keyof typeof messages.reorderReasons;
-  return {
-    offered: false,
-    reason: messages.reorderReasons[code]({
-      label: getFieldLabel(def, def.orderField ?? ""),
-    }),
-  };
+  const sortable =
+    state.problem.code === "reorder_unsortable" &&
+    source.capabilities.sortFields.includes(field);
+  if (sortable) {
+    const reason = explainUnavailable(
+      def,
+      query,
+      { kind: "sort", field },
+      context,
+    );
+    return {
+      mode: state.mode,
+      reason: formatReason(messages, def, reason, locale),
+    };
+  }
+  const code = state.problem.code as keyof typeof messages.reorderReasons;
+  return { mode: state.mode, reason: messages.reorderReasons[code]() };
 }

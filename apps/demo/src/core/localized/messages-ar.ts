@@ -187,12 +187,13 @@ export const AR_MESSAGES: QueryGridMessages = {
     cancel: ({ label }) => `أُعيد ${label} إلى مكانه.`,
   },
   reorderReasons: {
-    reorder_needs_order: ({ label }) =>
-      `افرز تصاعديًا حسب ${label} وحده لإعادة الترتيب.`,
-    reorder_needs_all_rows: () =>
-      "إعادة الترتيب تتطلب تحميل كل الصفوف: ضيّق عوامل التصفية أولًا.",
     reorder_grouped: () => "ألغِ التجميع لإعادة الترتيب.",
+    reorder_unsortable: () => "لا يمكن وضع هذه القائمة في ترتيب يدوي.",
   },
+  reorderSwitch: "التبديل إلى الترتيب اليدوي",
+  manualOrder: "الترتيب اليدوي",
+  rowNumberColumn: "رقم الصف",
+  rowNumberHeader: "#",
   moreItems: ({ count }) => `+${count}`,
   columns: "الأعمدة",
   pinColumn: ({ label }) => `تثبيت ${label}`,

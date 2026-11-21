@@ -48,7 +48,7 @@ const FULL_DEF: IndexedGridDef = {
   facet: { field: "status" },
   totals: ["total", "quantity"],
   search: ["customer_name", "note"],
-  orderField: "position",
+  reorderField: "manual_rank",
   indexes: [
     { filter: [], sort: ["created_at"] },
     { filter: ["status"], sort: ["created_at", "total", "quantity"] },
@@ -72,6 +72,10 @@ function storedField(index: number, change: Record<string, unknown>) {
     const fields = def.fields as Record<string, unknown>[];
     fields[index] = { ...fields[index], ...change };
   });
+}
+
+function listAllowed(): string[] {
+  return FULL_DEF.fields.map((field) => field.key);
 }
 
 function listProblems(input: unknown): Problem[] {
@@ -253,7 +257,7 @@ describe("normalizeStoredGridDef", () => {
       [storedWith({ search: "note" }), "search"],
       [storedWith({ totals: [7] }), "totals.0"],
       [storedWith({ facet: null }), "facet"],
-      [storedWith({ orderField: 7 }), "orderField"],
+      [storedWith({ reorderField: 7 }), "reorderField"],
       [storedField(2, { key: "Customer" }), "fields.2.key"],
       [storedField(2, { key: "c".repeat(64) }), "fields.2.key"],
       [storedField(2, { key: undefined }), "fields.2.key"],
@@ -359,7 +363,6 @@ describe("normalizeStoredGridDef", () => {
       def.facet = { field: "gone_b" };
       def.totals = ["total", "gone_c"];
       def.search = ["gone_d"];
-      def.orderField = "gone_e";
       def.indexes = [
         { filter: ["gone_f"], sort: ["gone_g", "gone_h"] },
         { text: "gone_i" },
@@ -377,7 +380,6 @@ describe("normalizeStoredGridDef", () => {
       ["stored_unknown_field", "facet.field", "gone_b"],
       ["stored_unknown_field", "totals.1", "gone_c"],
       ["stored_unknown_field", "search.0", "gone_d"],
-      ["stored_unknown_field", "orderField", "gone_e"],
       ["stored_unknown_field", "indexes.0.filter.0", "gone_f"],
       ["stored_unknown_field", "indexes.0.sort.0", "gone_g"],
       ["stored_unknown_field", "indexes.0.sort.1", "gone_h"],
@@ -387,13 +389,13 @@ describe("normalizeStoredGridDef", () => {
   });
 
   test("a def whose fields cannot be read reports no reference to them", () => {
-    expect(listProblems(storedWith({ fields: "x", orderField: 7 }))).toEqual([
+    expect(listProblems(storedWith({ fields: "x", reorderField: 7 }))).toEqual([
       invalidAt("fields"),
-      invalidAt("orderField"),
+      invalidAt("reorderField"),
     ]);
   });
 
-  test("a facet, a total and an order field must suit the field they name", () => {
+  test("a facet and a total must suit the field they name", () => {
     expect(listProblems(storedWith({ facet: { field: "note" } }))).toEqual([
       invalidAt("facet.field"),
     ]);
@@ -403,12 +405,36 @@ describe("normalizeStoredGridDef", () => {
     expect(listProblems(storedField(5, { nullable: true }))).toEqual([
       invalidAt("totals.1"),
     ]);
-    expect(listProblems(storedWith({ orderField: "total" }))).toEqual([
-      invalidAt("orderField"),
+  });
+
+  test("the reorder column is no field: a sort may name it, nothing else may", () => {
+    const result = normalizeStoredGridDef(
+      storedWith({
+        defaultSort: { field: "manual_rank", direction: "asc" },
+        indexes: [{ filter: ["status"], sort: ["manual_rank"] }],
+      }),
+    );
+    expect(result.ok && result.def.reorderField).toBe("manual_rank");
+    expect(listProblems(storedWith({ reorderField: "total" }))).toEqual([
+      {
+        code: "stored_duplicate",
+        params: { path: "reorderField", value: "total" },
+      },
     ]);
-    expect(listProblems(storedField(6, { nullable: true }))).toEqual([
-      invalidAt("orderField"),
+    expect(listProblems(storedWith({ reorderField: "Bad Key" }))).toEqual([
+      invalidAt("reorderField"),
     ]);
+    expect(
+      listProblems(storedWith({ totals: ["total", "manual_rank"] })),
+    ).toEqual([
+      {
+        code: "stored_unknown_field",
+        params: { path: "totals.1", field: "manual_rank" },
+      },
+    ]);
+    expect(normalizeStoredGridDef(stored(), { fields: listAllowed() }).ok).toBe(
+      false,
+    );
   });
 
   test("a repeated key, option, total, search column or sort column is a duplicate", () => {
@@ -527,7 +553,7 @@ describe("normalizeStoredGridDef", () => {
   });
 
   test("every problem is collected, up to fifty", () => {
-    const few = storedWith({ id: "", extra: 1, orderField: "gone" });
+    const few = storedWith({ id: "", extra: 1, key: "gone" });
     expect(listProblems(few).map((problem) => problem.code)).toEqual([
       "stored_unknown_key",
       "stored_invalid",
@@ -753,7 +779,7 @@ describe("a stored def that reads cleanly must also suit its indexes", () => {
 
 describe("a host limits the fields a stored def may name", () => {
   test("a field outside the list is an unknown field, and the def is refused", () => {
-    const allowed = FULL_DEF.fields.map((field) => field.key);
+    const allowed = [...listAllowed(), "manual_rank"];
     expect(normalizeStoredGridDef(FULL_DEF, { fields: allowed }).ok).toBe(true);
     const result = normalizeStoredGridDef(FULL_DEF, {
       fields: allowed.filter((key) => key !== "note"),

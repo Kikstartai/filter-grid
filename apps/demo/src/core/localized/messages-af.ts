@@ -178,12 +178,14 @@ export const AF_MESSAGES: QueryGridMessages = {
     cancel: ({ label }) => `${label} teruggesit.`,
   },
   reorderReasons: {
-    reorder_needs_order: ({ label }) =>
-      `Sorteer stygend volgens ${label}, en volgens niks anders nie, om te herrangskik.`,
-    reorder_needs_all_rows: () =>
-      "Herrangskikking vereis dat elke ry gelaai is: vernou eers die filters.",
     reorder_grouped: () => "Verwyder die groepering om te herrangskik.",
+    reorder_unsortable: () =>
+      "Hierdie lys kan nie in 'n eie volgorde gesit word nie.",
   },
+  reorderSwitch: "Skakel oor na eie volgorde",
+  manualOrder: "Eie volgorde",
+  rowNumberColumn: "Rynommer",
+  rowNumberHeader: "#",
   moreItems: ({ count }) => `+${count}`,
   columns: "Kolomme",
   pinColumn: ({ label }) => `Speld ${label} vas`,

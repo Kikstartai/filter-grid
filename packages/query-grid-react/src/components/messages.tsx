@@ -155,7 +155,11 @@ export interface QueryGridMessages {
     "grab" | "move" | "drop" | "cancel",
     (params: { label: string; position: number; total: number }) => string
   >;
-  reorderReasons: Record<ReorderCode, (params: LabelParams) => string>;
+  reorderReasons: Record<ReorderCode, () => string>;
+  reorderSwitch: string;
+  manualOrder: string;
+  rowNumberColumn: string;
+  rowNumberHeader: string;
   moreItems: (params: { count: number }) => string;
   columns: string;
   pinColumn: (params: LabelParams) => string;
@@ -385,12 +389,13 @@ export const DEFAULT_MESSAGES: QueryGridMessages = {
     cancel: ({ label }) => `${label} put back.`,
   },
   reorderReasons: {
-    reorder_needs_order: ({ label }) =>
-      `Sort by ${label} ascending, and by nothing else, to reorder.`,
-    reorder_needs_all_rows: () =>
-      "Reordering needs every row loaded: narrow the filters first.",
     reorder_grouped: () => "Clear the grouping to reorder.",
+    reorder_unsortable: () => "This list cannot be put in manual order.",
   },
+  reorderSwitch: "Switch to manual order",
+  manualOrder: "Manual order",
+  rowNumberColumn: "Row number",
+  rowNumberHeader: "#",
   moreItems: ({ count }) => `+${count}`,
   columns: "Columns",
   pinColumn: ({ label }) => `Pin ${label}`,

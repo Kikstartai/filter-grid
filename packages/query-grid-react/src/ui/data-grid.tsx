@@ -13,6 +13,7 @@ import {
   listTotalFields,
   listFilterFields,
   listFilteredFields,
+  manualOrderAction,
   type BaseFieldDef,
   toProblem,
   type GroupHeader,
@@ -80,7 +81,12 @@ function useRowWindow(): RowWindow {
 
 export type DataGridProps = Pick<
   BaseDataGridProps,
-  "rowLabel" | "onRowOpen" | "rowHref" | "rowActions" | "onRowAction"
+  | "rowLabel"
+  | "onRowOpen"
+  | "rowHref"
+  | "rowActions"
+  | "onRowAction"
+  | "rowNumbers"
 >;
 
 export interface DataGridRootProps extends DataGridProps {
@@ -109,11 +115,12 @@ interface ReorderFailure {
 }
 
 function useGridReorder() {
+  const { def } = useQueryGridMeta();
   const messages = useMessages();
   const locale = useLocale();
   const offer = useReorderOffer();
   const query = useQueryState();
-  const { reorderRow } = useQueryGridActions();
+  const { reorderRow, dispatch } = useQueryGridActions();
   const [failure, setFailure] = useState<ReorderFailure | null>(null);
   if (!offer) {
     return {};
@@ -121,7 +128,7 @@ function useGridReorder() {
   const problem = failure?.query === query ? failure.problem : null;
   return {
     reorder: {
-      disabled: !offer.offered,
+      mode: offer.mode,
       reason: offer.reason,
       error: problem
         ? messages.reorderFailed({
@@ -134,6 +141,12 @@ function useGridReorder() {
         () => setFailure(null),
         (error: unknown) => setFailure({ problem: toProblem(error), query }),
       );
+    },
+    onReorderSwitch: () => {
+      const action = manualOrderAction(def);
+      if (action) {
+        dispatch(action);
+      }
     },
   };
 }

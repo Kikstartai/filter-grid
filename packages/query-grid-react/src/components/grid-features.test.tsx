@@ -276,16 +276,36 @@ describe("row reorder", () => {
         {...ROW_WINDOW}
         onRowReorder={noop}
         reorder={{
-          disabled: true,
-          reason: "Sort by Rank ascending",
+          mode: "held",
+          reason: "Clear the grouping to reorder.",
           error: "The new order was not saved",
         }}
       />,
     );
     expect(html.match(/aria-disabled="true"/g)).toHaveLength(TEST_ROWS.length);
-    expect(html).toContain('title="Sort by Rank ascending"');
+    expect(html).toContain('title="Clear the grouping to reorder."');
     expect(html).toContain("data-reorder-error");
     expect(html).toContain("The new order was not saved");
+  });
+
+  test("under another sort every handle looks enabled and offers the switch", () => {
+    const html = render(
+      <DataGrid
+        fields={TEST_FIELDS}
+        {...ROW_WINDOW}
+        onRowReorder={noop}
+        onReorderSwitch={noop}
+        reorder={{ mode: "switch" }}
+      />,
+    );
+    expect(html).not.toContain('aria-disabled="true"');
+    expect(
+      html.match(/aria-label="Switch to manual order"/g) ?? [],
+    ).toHaveLength(TEST_ROWS.length);
+    expect(html.match(/data-reorder-mode="switch"/g)).toHaveLength(
+      TEST_ROWS.length,
+    );
+    expect(html).not.toContain("data-unavailable");
   });
 
   test("a grouped grid and a grid with no hook have no handles", () => {
@@ -300,6 +320,24 @@ describe("row reorder", () => {
       />,
     );
     expect(grouped).not.toContain("data-reorder-handle");
+  });
+});
+
+describe("row numbers", () => {
+  test("a # column numbers the rows in view, 1, 2, 3, under a header of its own", () => {
+    const html = render(
+      <DataGrid fields={TEST_FIELDS} {...ROW_WINDOW} rowNumbers />,
+    );
+    expect(html).toContain('aria-label="Row number"');
+    expect(html).toContain("<bdi>#</bdi>");
+    expect([...(html.match(/data-row-number="\d+"/g) ?? [])]).toEqual(
+      TEST_ROWS.map((_, at) => `data-row-number="${at + 1}"`),
+    );
+  });
+
+  test("without the prop there is no # column", () => {
+    const html = render(<DataGrid fields={TEST_FIELDS} {...ROW_WINDOW} />);
+    expect(html).not.toContain("data-row-number");
   });
 });
 

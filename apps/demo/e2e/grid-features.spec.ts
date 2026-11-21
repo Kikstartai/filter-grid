@@ -370,25 +370,46 @@ test.describe("row open and row actions", () => {
 
 test.describe("row reorder", () => {
   const handles = (page: Page) => page.locator("[data-reorder-handle]");
+  const numbers = async (page: Page, n: number) =>
+    (await texts(page.locator(".qg-row [data-row-number]"))).slice(0, n);
 
-  test("it is held, with the reason, until the grid is in its manual order", async ({
+  async function drag(page: Page, from: number, to: number): Promise<void> {
+    const start = await center(handles(page).nth(from));
+    const end = await center(handles(page).nth(to));
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(start.x, start.y + 8, { steps: 2 });
+    await page.mouse.move(end.x, end.y + 6, { steps: 10 });
+    await page.mouse.up();
+  }
+
+  test("under another sort the handle switches to manual order, keeps the row in view, then drags", async ({
     page,
   }) => {
     await openGrid(page, "/memory");
-    await expect(handles(page).first()).toHaveAttribute(
-      "aria-disabled",
-      "true",
+    const handle = handles(page).nth(2);
+    await expect(handle).not.toHaveAttribute("aria-disabled");
+    await expect(handle).toHaveAttribute(
+      "aria-label",
+      "Switch to manual order",
     );
-    await expect(handles(page).first()).toHaveAttribute(
-      "title",
-      "Sort by Rank ascending, and by nothing else, to reorder.",
-    );
+    const id = await handle.getAttribute("data-reorder-handle");
+    await handle.click();
+    await expect(page).toHaveURL(/sort=rank\.asc/);
+    const switched = page.locator(`[data-reorder-handle="${id}"]`);
+    await expect(switched).toBeFocused();
+    await expect(switched).toBeInViewport();
+    await expect(switched).toHaveAttribute("data-reorder-mode", "ready");
+    await page.locator(".qg-grid-scroller").evaluate((el) => el.scrollTo(0, 0));
     const before = await column(page, "number", 4);
-    await handles(page).first().focus();
-    await page.keyboard.press("Space");
-    await page.keyboard.press("ArrowDown");
-    await page.keyboard.press("Space");
-    expect(await column(page, "number", 4)).toEqual(before);
+    await drag(page, 0, 2);
+    await expect
+      .poll(() => column(page, "number", 4))
+      .toEqual([before[1], before[2], before[0], before[3]]);
+    expect(await numbers(page, 4)).toEqual(["1", "2", "3", "4"]);
+  });
+
+  test("a grouped list has no handles", async ({ page }) => {
     await openGrid(page, "/memory?sort=rank.asc&group=team");
     await expect(handles(page)).toHaveCount(0);
     await expect(page.locator("[data-part=grid]")).toBeVisible();
@@ -409,7 +430,7 @@ test.describe("row reorder", () => {
     await expect
       .poll(() => column(page, "number", 4))
       .toEqual([before[1], before[2], before[0], before[3]]);
-    expect(await column(page, "rank", 4)).toEqual(["1", "2", "3", "4"]);
+    expect(await numbers(page, 4)).toEqual(["1", "2", "3", "4"]);
     await expect(handles(page).nth(2)).toBeFocused();
     await page.keyboard.press("ArrowDown");
     await expect(page.locator("[data-status=active]")).toHaveAttribute(
@@ -426,29 +447,36 @@ test.describe("row reorder", () => {
       before[3],
     ]);
     await page.locator("[data-header-sort=number]").click();
-    await page.locator("[data-header-sort=rank]").click();
-    await page.locator("[data-header-sort=rank]").click();
+    await expect(page).toHaveURL(/sort=number\.desc|sort=number\.asc/);
+    await handles(page).first().press("Enter");
     await expect(page).toHaveURL(/sort=rank\.asc/);
+    await page.locator(".qg-grid-scroller").evaluate((el) => el.scrollTo(0, 0));
     await expect
       .poll(() => column(page, "number", 3))
       .toEqual([before[1], before[2], before[0]]);
   });
 
-  test("a row is dragged by its handle to a new place", async ({ page }) => {
+  test("a row is dragged by its handle to a new place under a filter", async ({
+    page,
+  }) => {
     await openGrid(page, "/memory?sort=rank.asc&f.team.any_of=growth");
     const before = await column(page, "number", 4);
-    const from = await center(handles(page).nth(0));
-    const to = await center(handles(page).nth(2));
-    await page.mouse.move(from.x, from.y);
-    await page.mouse.down();
-    await page.mouse.move(from.x, from.y + 8, { steps: 2 });
-    await page.mouse.move(to.x, to.y + 6, { steps: 10 });
-    await page.mouse.up();
+    await drag(page, 0, 2);
     await expect
       .poll(() => column(page, "number", 4))
       .toEqual([before[1], before[2], before[0], before[3]]);
-    const ranks = (await column(page, "rank", 4)).map(Number);
-    expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
+    expect(await numbers(page, 4)).toEqual(["1", "2", "3", "4"]);
+  });
+});
+
+test.describe("row numbers", () => {
+  test("the # column counts the rows in view under any sort and counts on as pages load", async ({
+    page,
+  }) => {
+    await openGrid(page, "/memory?sort=budget.desc&f.team.any_of=growth");
+    const numbers = page.locator(".qg-row [data-row-number]");
+    expect((await texts(numbers)).slice(0, 3)).toEqual(["1", "2", "3"]);
+    await expect(page.locator("[data-row-number-header]")).toHaveText("#");
   });
 });
 

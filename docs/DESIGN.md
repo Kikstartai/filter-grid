@@ -38,7 +38,7 @@ Three npm packages in one repo, released together at one version.
 | `./http`   | `createHttpSource` and the protocol it shares with the handler: route names, parameter names, the error and move bodies                                                                                                                                                                                                                                                                                                                                                                    |
 | `./memory` | `createMemorySource`, `memoryCapabilities`, `filterRows`                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 
-- Core also holds what the grid features need and no browser does: `sortRows` over several columns, the CSV encoder (`encodeCsv`, `formatExportValue`, `listExportFields`), the reorder model (`canReorder`, `explainReorder`, `resolveRowMove`, `reorderRows`) and `normalizeStoredGridDef`.
+- Core also holds what the grid features need and no browser does: `sortRows` over several columns, the CSV encoder (`encodeCsv`, `formatExportValue`, `listExportFields`), the reorder model (`canReorder`, `resolveReorderState`, `manualOrderAction`, `placeBetween`, `resolveRowMove`, `reorderRows`) and `normalizeStoredGridDef`.
 - The stores are plain objects with `subscribe` and a getter, built on one emitter. There is no store library.
 - The count, totals and facet counts are one kind of resource: it follows the query store, starts on its first subscriber and aborts the request it replaces.
 
@@ -58,7 +58,8 @@ Three npm packages in one repo, released together at one version.
 - A header's sort button shows the direction and, with several sort columns, the column's place. Click replaces the sort; Shift+click adds the column, turns it, then removes it. A column the data cannot sort by now is a disabled button with its reason; one that never sorts is a label.
 - `DataGrid` reports its selection (`onSelectionChange`), and `DataGrid.Selection` is the bar that shows it and holds the host's bulk actions. When every loaded row is selected and more match, the bar offers everything matching: a flag, not ids, kept true while all loaded rows stay selected.
 - A row opens through `rowHref` or `onRowOpen`: the first visible column with no `cell` of its own holds the link or button, and Enter on any cell of the row opens it. `rowActions` adds a trailing column of triggers and one UI SDK Menu for the grid, opened through a menu controller with the row as its payload; Shift+F10 on a cell presses that row's trigger. A press on a link or a button inside a cell never starts a cell range.
-- `onRowReorder` adds a column of handles. The handles are parts of a second primitive, a rail built on UI SDK's `createReorder`: its draft order is the order the rows render in, so the list reorders under the pointer and the keyboard, and the moving row is kept mounted by the virtualizer.
+- `onRowReorder` adds a column of handles. The handles are parts of a second primitive, a rail built on UI SDK's `createReorder`: its draft order is the order the rows render in, so the list reorders under the pointer and the keyboard, and the moving row is kept mounted by the virtualizer. `reorder.mode` is ready (the rail drags), switch (the rail is off and a press calls `onReorderSwitch`, after which the grid scrolls to that row and focuses its handle) or held (disabled with the reason). No page loads while a row is moving.
+- `rowNumbers` adds a "#" column after the handles: each row's index in the rows the grid holds, plus one.
 - A field with no `cell` renders through `FieldCell`: a badge for `render: "badge"`, a list for `render: "list"`, the formatted value otherwise.
 - `ExportButton` asks the source for the CSV of the current query and saves it; it is held with its reason when the count is known to be over the export limit.
 - `DataGrid` also takes `groups`. Each group is a header row, the rows of an open group and a load-more row, all mixed into the one virtual list. The cell focus, the range and the selection run over the data rows alone, so the arrow keys step from row to row past a header, and a header is a button on its own tab stop.
@@ -85,16 +86,16 @@ Three npm packages in one repo, released together at one version.
 
 A host writes one object per grid and checks it with `satisfies GridDef & PostgresGridDef`.
 
-| Type              | Package  | Adds                                                                            |
-| ----------------- | -------- | ------------------------------------------------------------------------------- |
-| `BaseGridDef`     | core     | `id`, `fields`, `defaultSort`, `facet`, `totals`, `search`, `orderField`, `key` |
-| `IndexedGridDef`  | core     | `indexes`                                                                       |
-| `GridDef`         | React    | a `cell` on any field                                                           |
-| `PostgresGridDef` | Postgres | `table` and `facet.counterTable`                                                |
+| Type              | Package  | Adds                                                                              |
+| ----------------- | -------- | --------------------------------------------------------------------------------- |
+| `BaseGridDef`     | core     | `id`, `fields`, `defaultSort`, `facet`, `totals`, `search`, `reorderField`, `key` |
+| `IndexedGridDef`  | core     | `indexes`                                                                         |
+| `GridDef`         | React    | a `cell` on any field                                                             |
+| `PostgresGridDef` | Postgres | `table` and `facet.counterTable`                                                  |
 
 - `key` names the field that identifies a row, `id` when left out; `resolveKeyField(def)` gives the name and `readRowKey(def, row)` the value. Row ids, selection, board moves, reorders, the stable last sort and the cursor all read it, and on a Postgres grid it is the column of that name.
 - A field is `key`, `label`, `type` (`id`, `text`, `enum`, `integer`, `decimal`, `money`, `boolean`, `date`, `datetime`, `array`), `nullable`, `options`, a `lookup` for a large option list, `maxValues`, `currency` on a money field, `grouping: false` on an integer that names a row (an order number) so it drops the thousands separator, and the layout hints `width`, `pinned`, `hidden`, `wrap`, `render` (`text`, `badge`, `list`) and `tones`.
-- `orderField` names the number a manual order is kept in. Only a def with one reorders.
+- `reorderField` names a hidden decimal column a manual order is kept in. It is no field: `getSortField` gives it as a hidden decimal for the sort, page select and cursor, and nothing filters or exports it. It implies the sort index `{ filter: [], sort: [column] }` (`listGridIndexes`). Only a def with one reorders.
 - `nullable` is what makes a field optional: only such a field takes `blank` and `not_blank`.
 - The React package ignores `table` and `counterTable`. The Postgres package ignores `cell`. The memory source ignores indexes and storage.
 - `facet` names one field with options. `totals` lists the money or integer fields the footer sums.
@@ -244,7 +245,7 @@ interface QueryState {
 | `GET /options`     | `[{ value, label }]` for a lookup field                                                                                    | the `options` hook           |
 | `GET /transitions` | `[[from, to]]`, for the board                                                                                              | the `moves.transitions` hook |
 | `POST /status`     | `{ id, to }` moves one row and returns it                                                                                  | the `moves.change` hook      |
-| `POST /order`      | `{ id, after, before }` moves one row in a manual order and returns the rows whose order value changed                     | the `reorder.move` hook      |
+| `POST /order`      | `{ id, after, before }` moves one row in a manual order and returns the rows whose order value changed                     | a def with `reorderField`    |
 
 - The query travels as the same URL parameters the page uses.
 - An error body is `{ error, message, code, params }`. `error` is the category, `code` the specific reason, `message` the code and its params for logs.
@@ -310,7 +311,7 @@ interface QueryState {
 - **A composite order** costs one more index, like any declared index, and nothing on the request path: a page is one range read of it.
 - **An export** costs one capped count and one page read per 1,000 rows, at most `exportLimit` rows. It holds one request open for as long as that takes; the limit is the host's latency and memory choice.
 - **Selection** costs no request: everything matching is the query the page already ran, with the count it already has.
-- **Reorder** runs only over a set held whole, at most one page of rows, so the client's work is bounded and the server's is the host's hook.
+- **Reorder** writes one row per move: one statement locks the neighbour, reads the next row from the `(column, id)` index and writes the halfway value. When the 15 significant digits a double prints back run out between two rows, the rows packed in a two-unit window around the gap are spread out, which is rare and bounded by the moves made into that gap.
 - **The narrowed set** is bounded by `narrowLimit` rows whatever the table holds. Its cost is the count of the core plus one pass over at most that many rows, on every page, count and total of a narrowed query.
 - **Rollout.** Indexes are built `CONCURRENTLY` and never block writes. The counter backfill is one snapshot read of the table with two brief table locks around it.
 
@@ -327,7 +328,7 @@ interface QueryState {
 - **Out of the grid features, deliberately:** page-number pagination (keyset scrolling stays: an offset is a cost that grows with the page); Excel and PDF export (core has no dependencies; `walkExportPages` and the CSV pieces are what a host's own encoder plugs into); an export shaped for re-import; edit and delete dialogs and form modals (`onRowOpen`, `rowActions` and `onRowAction` are the seam); permissions (a host shows and wires only the actions a user may take, and the handler's hooks are where it enforces them); translations beyond the one English messages object; and settings toggles, which stay layout props on the parts.
 - A composite order with mixed directions at any size: it needs a `DESC` column in the index and a keyset written as a union of ranges. It runs over the narrowed set today.
 - A first sort column with no index, a nullable sort column on a server grid, a default sort of several columns, and a text sort value longer than 2,000 characters, which a cursor refuses.
-- Reorder on a server result larger than one loaded page, and reorder inside a group.
+- Reorder inside a group, and a manual order under a filter that no `{ filter, sort: [column] }` index answers above the narrowed-set limit.
 - An export of the selected ids alone, an export of a grouped view as groups, and an export above `exportLimit` as a background job.
 - A row actions menu on right click, and select-everything-matching in a grouped grid.
 - Nested groups, full-text or vector search, and an OR, a second range or a negated filter above the narrowed-set limit.

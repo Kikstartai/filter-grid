@@ -29,11 +29,10 @@ import { StaticQueryGridProvider } from "./query-grid-provider.tsx";
 const DEF: BaseGridDef = {
   id: "stages",
   defaultSort: { field: "position", direction: "asc" },
-  orderField: "position",
+  reorderField: "position",
   fields: [
     { key: "id", label: "ID", type: "id", hidden: true },
     { key: "name", label: "Name", type: "text" },
-    { key: "position", label: "Order", type: "integer" },
     {
       key: "kind",
       label: "Kind",
@@ -99,14 +98,14 @@ const names = (state: QueryGridState) =>
 describe("reorderRow", () => {
   const move = { id: "four", index: 1, after: "one", before: "two" };
 
-  test("moves the row at once, saves it and takes the source's new order values", async () => {
+  test("moves the row at once, saves it and takes the one value the source wrote", async () => {
     const { actions, state } = mount(createMemorySource(DEF, listRows()));
     await loadFeed(state);
     const saving = actions.reorderRow(move);
     expect(names(state)).toEqual(["one", "four", "two", "three"]);
     await saving;
     expect(state.feed.getState().rows.map((row) => row.position)).toEqual([
-      1, 2, 3, 4,
+      1, 1.5, 2, 3,
     ]);
   });
 
@@ -181,21 +180,23 @@ describe("the reorder offer", () => {
     return seen[0];
   }
 
-  test("a def with no order field has no reorder at all", () => {
-    expect(read("", { ...DEF, orderField: undefined })).toBeNull();
+  test("a def with no reorder column has no reorder at all", () => {
+    expect(read("", { ...DEF, reorderField: undefined })).toBeNull();
   });
 
-  test("another sort holds it with the reason, in the messages' words", () => {
-    expect(read("sort=name.asc")).toEqual({
-      offered: false,
-      reason: "Sort by Order ascending, and by nothing else, to reorder.",
+  test("manual order is ready before a row is loaded, and any other sort offers the switch", () => {
+    expect(read("")).toEqual({ mode: "ready", reason: null });
+    expect(read("sort=name.asc")).toEqual({ mode: "switch", reason: null });
+    expect(read("sort=position.desc")).toEqual({
+      mode: "switch",
+      reason: null,
     });
   });
 
-  test("before the rows are in hand it is held, never offered on a guess", () => {
-    expect(read("")).toEqual({
-      offered: false,
-      reason: "Reordering needs every row loaded: narrow the filters first.",
+  test("a grouped list is held with the reason, in the messages' words", () => {
+    expect(read("group=kind")).toEqual({
+      mode: "held",
+      reason: "Clear the grouping to reorder.",
     });
   });
 });
@@ -267,13 +268,13 @@ describe("the selection a host reads", () => {
 });
 
 describe("fetchExport", () => {
-  test("is the current query, in the columns asked for", async () => {
+  test("is the current query, in the columns asked for, never the reorder column", async () => {
     const { actions } = mount(
       createMemorySource(DEF, listRows()),
       "f.kind.any_of=a&sort=position.desc",
     );
     expect(await actions.fetchExport(["name", "position"])).toBe(
-      `${CSV_BOM}"Name","Order"\r\n"three",3\r\n"one",1\r\n`,
+      `${CSV_BOM}"Name"\r\n"three"\r\n"one"\r\n`,
     );
   });
 });

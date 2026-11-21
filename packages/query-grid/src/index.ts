@@ -83,6 +83,9 @@ export {
   readRowKey,
   resolveKeyField,
   listTotalFields,
+  getReorderField,
+  getSortField,
+  isManualOrderField,
   resolveMaxValues,
   type FacetDef,
   type BaseFieldDef,
@@ -259,6 +262,7 @@ export {
 } from "./model/index-rules.ts";
 export {
   isSortIndex,
+  listGridIndexes,
   listArrayIndexed,
   listSortIndexes,
   listTextIndexed,
@@ -270,12 +274,18 @@ export {
 } from "./model/grid-def.ts";
 export {
   canReorder,
-  explainReorder,
+  isManualOrder,
+  manualOrderAction,
+  numberRows,
+  ORDER_DIGITS,
+  placeBetween,
   REORDER_CODES,
   reorderRows,
+  resolveReorderState,
   resolveRowMove,
   type ReorderCode,
-  type ReorderWindow,
+  type ReorderMode,
+  type ReorderState,
   type RowMove,
 } from "./model/reorder.ts";
 export { sortRows } from "./model/sort-rows.ts";

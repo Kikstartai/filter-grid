@@ -3,6 +3,8 @@ import {
   DEFAULT_LIMITS,
   formatProblem,
   getField,
+  getReorderField,
+  getSortField,
   GROUP_LIMIT,
   isCombineOr,
   isPointBounds,
@@ -14,6 +16,7 @@ import {
   resolveKeyField,
   listSearchFields,
   listSorts,
+  ORDER_DIGITS,
   PAGE_LIMIT_MAX,
   planQuery,
   resolveFieldKind,
@@ -152,6 +155,15 @@ function requireField(def: PostgresGridDef, key: string): BaseFieldDef {
   return field;
 }
 
+function requireSortField(def: PostgresGridDef, key: string): BaseFieldDef {
+  return getSortField(def, key) ?? requireField(def, key);
+}
+
+function listReadFields(def: PostgresGridDef): BaseFieldDef[] {
+  const reorder = getReorderField(def);
+  return reorder ? [...def.fields, reorder] : def.fields;
+}
+
 function searchPart(field: BaseFieldDef, prefix: string): string {
   const name = `${prefix}${identifier(field.key)}`;
   const text =
@@ -202,8 +214,8 @@ export function escapeLike(value: string): string {
   return value.replace(/[\\%_]/g, (match) => `\\${match}`);
 }
 
-function selectList(def: PostgresGridDef): string {
-  return def.fields.map(selectExpression).join(", ");
+export function selectList(def: PostgresGridDef): string {
+  return listReadFields(def).map(selectExpression).join(", ");
 }
 
 interface Filtered {
@@ -416,7 +428,7 @@ const CURSOR_NUMBER = /^-?\d{1,40}(\.\d{1,40})?(e[+-]?\d{1,3})?$/i;
 function listOrderKeys(def: PostgresGridDef, query: QueryState): OrderKey[] {
   return [
     ...listSorts(query).map((sort) => ({
-      field: requireField(def, sort.field),
+      field: requireSortField(def, sort.field),
       direction: sort.direction,
     })),
     {
@@ -483,7 +495,11 @@ export function buildPageSql(
   const select = selectList(def);
   // An OR across fields has no index that also gives the order, so its rows are read first, behind OFFSET 0, and sorted after: an ordered walk of the sort index would not stop when few rows match.
   const table = or
-    ? `(SELECT ${def.fields.map((field) => column(field.key)).join(", ")} FROM ${from(def)}${whereClause(filtered.clauses)} OFFSET 0) ${TABLE_ALIAS}`
+    ? `(SELECT ${listReadFields(def)
+        .map((field) => column(field.key))
+        .join(
+          ", ",
+        )} FROM ${from(def)}${whereClause(filtered.clauses)} OFFSET 0) ${TABLE_ALIAS}`
     : from(def);
   const clauses = or ? [] : filtered.clauses;
   if (query.search !== null) {
@@ -668,4 +684,73 @@ export function toPageResult(
     nextCursor: encodeCursor({ sortValues, id: readRowKey(def, last) }),
     hasNext: true,
   };
+}
+
+export interface MoveTarget {
+  id: string;
+  after: string | null;
+  before: string | null;
+}
+
+const SPREAD_WIDTH = 2;
+
+// Rounds to the digits a double prints back exactly, so the float8 the page reads is the value stored and a keyset cursor lands on its row.
+function roundOrder(value: string): string {
+  return `(CASE WHEN ${value} = 0 THEN 0 ELSE round(${value}, ${ORDER_DIGITS - 1} - floor(log(abs(${value})))::int) END)`;
+}
+
+// One statement is one transaction: it locks the anchor, reads its neighbour in the whole table from the order index and writes the halfway value to the moved row; when no value fits, the rows packed around the gap are spread out with the moved row among them.
+export function buildMoveSql(def: PostgresGridDef, move: MoveTarget): SqlQuery {
+  const reorder = getReorderField(def);
+  const anchorId = move.after ?? move.before;
+  if (!reorder || anchorId === null) {
+    throw new QueryRejected("not_found");
+  }
+  const keyField = requireField(def, resolveKeyField(def));
+  const params = new Params();
+  const moved = params.add(move.id, keyField);
+  const anchor = params.add(anchorId, keyField);
+  const table = identifier(def.table);
+  const o = identifier(reorder.key);
+  const k = identifier(keyField.key);
+  const down = move.after !== null;
+  const beyond = down ? ">" : "<";
+  const direction = down ? "ASC" : "DESC";
+  const end = down ? "floor(a.v) + 1" : "ceil(a.v) - 1";
+  const flag = down ? 1 : -1;
+  const text = `WITH a AS (
+  SELECT ${o} AS v, ${k} AS k FROM ${table}
+  WHERE ${k} = ${anchor} AND EXISTS (SELECT 1 FROM ${table} WHERE ${k} = ${moved})
+  FOR UPDATE
+), n AS (
+  SELECT t.${o} AS v FROM ${table} t, a
+  WHERE (t.${o}, t.${k}) ${beyond} (a.v, a.k) AND t.${k} <> ${moved}
+  ORDER BY t.${o} ${direction}, t.${k} ${direction} LIMIT 1
+), gap AS (
+  SELECT a.v AS anchor, a.k AS anchor_key, n.v AS neighbour,
+    CASE WHEN n.v IS NULL THEN ${end} ELSE ${roundOrder("((a.v + n.v) * 0.5)")} END AS mid
+  FROM a LEFT JOIN n ON true
+), fit AS (
+  SELECT *,
+    neighbour IS NULL OR (mid > least(anchor, neighbour) AND mid < greatest(anchor, neighbour)) AS fits,
+    floor(least(anchor, coalesce(neighbour, anchor))) AS low
+  FROM gap
+), packed AS (
+  SELECT t.${k} AS target, t.${o} AS v, t.${k} AS k, 0 AS flag
+  FROM ${table} t, fit
+  WHERE NOT fit.fits AND t.${o} > fit.low AND t.${o} < fit.low + ${SPREAD_WIDTH} AND t.${k} <> ${moved}
+  UNION ALL
+  SELECT ${moved}, fit.anchor, fit.anchor_key, ${flag} FROM fit WHERE NOT fit.fits
+), spread AS (
+  SELECT target, ${roundOrder(`(fit.low + row_number() OVER (ORDER BY packed.v, packed.k, packed.flag) * ${SPREAD_WIDTH}::numeric / (count(*) OVER () + 1))`)} AS v
+  FROM packed, fit
+), changes AS (
+  SELECT ${moved} AS target, mid AS v FROM fit WHERE fits
+  UNION ALL
+  SELECT target, v FROM spread
+)
+UPDATE ${table} AS t SET ${o} = changes.v FROM changes
+WHERE t.${k} = changes.target
+RETURNING ${selectList(def)}`;
+  return { text, values: params.values };
 }

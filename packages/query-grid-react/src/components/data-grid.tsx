@@ -1130,8 +1130,12 @@ function GridFrame({ children, rail, keepRow, ...props }: GridFrameProps) {
     }
     switching.current = null;
     if (index >= 0) {
-      handle.api.virtual.scrollToIndex(index);
-      focusHandle(scroller, pending.key, SWITCH_FOCUS_FRAMES);
+      focusHandle(
+        scroller,
+        pending.key,
+        () => handle.api.virtual.scrollToIndex(index),
+        SWITCH_FOCUS_FRAMES,
+      );
     }
   });
 
@@ -1180,10 +1184,11 @@ interface SwitchingRow {
   pages: number;
 }
 
-// The switched row mounts only once the virtualizer has scrolled to it, so its handle is looked for over a few frames.
+// The grid resets its scroll after a sort change and the row mounts only once the virtualizer reaches it, so the scroll and the look-up repeat over a few frames.
 function focusHandle(
   scroller: HTMLElement | null,
   key: string,
+  reveal: () => void,
   frames: number,
 ): void {
   const handle = scroller?.querySelector<HTMLElement>(
@@ -1195,7 +1200,8 @@ function focusHandle(
     return;
   }
   if (frames > 0) {
-    requestAnimationFrame(() => focusHandle(scroller, key, frames - 1));
+    reveal();
+    requestAnimationFrame(() => focusHandle(scroller, key, reveal, frames - 1));
   }
 }
 

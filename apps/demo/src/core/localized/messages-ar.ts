@@ -35,6 +35,7 @@ export const AR_MESSAGES: QueryGridMessages = {
     underCap: "دقيق، تم عدّه تحت الحدّ الأقصى",
   },
   noTotal: "لا إجمالي لهذه التصفية.",
+  totalRow: "الإجمالي",
   totalling: "جارٍ الجمع…",
   totalSum: ({ label }) => `مجموع ${label}`,
   totalFromCounter: ({ rows }) => `من جدول العدّاد، ${rows}`,

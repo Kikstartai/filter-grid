@@ -34,7 +34,8 @@ export { expect };
 
 export const bar = (page: Page) => page.locator("[data-part=filter-bar]");
 export const countValue = (page: Page) => page.locator("[data-count]");
-export const total = (page: Page) => page.locator("[data-part=total]");
+export const total = (page: Page) =>
+  page.locator("[data-part=total], [data-part=grid-totals]");
 export const loaded = (page: Page) => page.locator("[data-status=loaded]");
 export const scroller = (page: Page) =>
   page.locator("[data-part=grid-scroller]");

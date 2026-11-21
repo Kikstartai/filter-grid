@@ -1,12 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import fc from "fast-check";
 
-import {
-  SORT_MAX,
-  withThenBy,
-  type Filter,
-  type QueryState,
-} from "./query-state.ts";
+import { SORT_MAX, type Filter, type QueryState } from "./query-state.ts";
 import { TEST_DEF, TEST_INDEXES } from "./grid-def.fixture.ts";
 import {
   listSortIndexes,
@@ -19,9 +14,10 @@ import {
   getIndex,
   gridDefCapabilities,
   hasFilterOps,
-  hasValidThenBy,
+  hasValidSort,
   indexId,
   isGroupField,
+  isAggregateQuery,
   isGroupNarrowed,
   isOverlapField,
   isQueryIndexed,
@@ -84,7 +80,7 @@ describe("getIndex", () => {
     expect(
       getIndex(DEF, {
         ...BASE,
-        sort: { field: "total", direction: "asc" },
+        sort: [{ field: "total", direction: "asc" }],
         filters: [range],
       }),
     ).toBeNull();
@@ -93,7 +89,7 @@ describe("getIndex", () => {
   test("a text sort is never a range", () => {
     const def: IndexedGridDef = {
       ...TEST_DEF,
-      defaultSort: { field: "name", direction: "asc" },
+      defaultSort: [{ field: "name", direction: "asc" }],
       indexes: [{ filter: [], sort: ["name"] }],
     };
     const query: QueryState = {
@@ -120,7 +116,7 @@ describe("getIndex", () => {
   test("a search combines with equality filters on indexed fields, and with no range", () => {
     const search = { ...BASE, search: "abc" };
     expect(isQueryIndexed(DEF, search)).toBe(true);
-    expect(isQueryIndexed({ ...DEF, search: [] }, search)).toBe(false);
+    expect(isQueryIndexed({ ...DEF, searchFields: [] }, search)).toBe(false);
     expect(
       isQueryIndexed(DEF, {
         ...search,
@@ -187,12 +183,12 @@ describe("the HTTP source", () => {
     const source = createHttpSource(DEF, "/things");
     expect(source.capabilities.holdsAllRows).toBe(false);
     expect(source.capabilities.sortFields).toEqual(["created_at", "total"]);
-    expect(source.capabilities.isFacetCountExact(BASE)).toBe(true);
+    expect(source.capabilities.isFacetCountExact(BASE, "status")).toBe(true);
     expect(
       source.capabilities.canRun({
         ...BASE,
         filters: [{ field: "region", op: "any_of", values: ["north"] }],
-        sort: { field: "total", direction: "asc" },
+        sort: [{ field: "total", direction: "asc" }],
       }),
     ).toBe(false);
   });
@@ -238,7 +234,7 @@ describe("gridDefCapabilities", () => {
     const undeclared: QueryState = {
       ...BASE,
       filters: [{ field: "region", op: "any_of", values: ["north"] }],
-      sort: { field: "total", direction: "asc" },
+      sort: [{ field: "total", direction: "asc" }],
     };
     expect(caps.canRun(BASE)).toBe(true);
     expect(caps.canRun(undeclared)).toBe(false);
@@ -246,22 +242,32 @@ describe("gridDefCapabilities", () => {
   });
 
   test("facet counts show only while the facet is the only filter", () => {
-    expect(caps.isFacetCountExact(BASE)).toBe(true);
+    expect(caps.isFacetCountExact(BASE, "status")).toBe(true);
     expect(
-      caps.isFacetCountExact({
-        ...BASE,
-        filters: [{ field: "status", op: "any_of", values: ["open"] }],
-      }),
+      caps.isFacetCountExact(
+        {
+          ...BASE,
+          filters: [{ field: "status", op: "any_of", values: ["open"] }],
+        },
+        "status",
+      ),
     ).toBe(true);
     expect(
-      caps.isFacetCountExact({
-        ...BASE,
-        filters: [{ field: "region", op: "any_of", values: ["north"] }],
-      }),
+      caps.isFacetCountExact(
+        {
+          ...BASE,
+          filters: [{ field: "region", op: "any_of", values: ["north"] }],
+        },
+        "status",
+      ),
     ).toBe(false);
     expect(
-      gridDefCapabilities({ ...DEF, facet: undefined }).isFacetCountExact(BASE),
+      gridDefCapabilities({ ...DEF, aggregateBy: undefined }).isFacetCountExact(
+        BASE,
+        "status",
+      ),
     ).toBe(false);
+    expect(caps.isFacetCountExact(BASE, "region")).toBe(false);
   });
 });
 
@@ -345,7 +351,7 @@ describe("index helper properties", () => {
   );
 
   test(
-    "further sorts are valid when there are at most three distinct sorts and each further one is allowed",
+    "a sort is valid when it has one to three distinct keys and each further one is allowed",
     () => {
       fc.assert(
         fc.property(
@@ -353,9 +359,9 @@ describe("index helper properties", () => {
           fc.array(arbitrarySortState, { maxLength: 4 }),
           fc.subarray(WIDE_KEYS),
           (sort, thenBy, allowed) => {
-            const query = withThenBy({ ...BASE, sort }, thenBy);
-            const keys = [sort, ...thenBy].map((item) => item.field);
-            expect(hasValidThenBy(query, allowed)).toBe(
+            const query = { ...BASE, sort: [sort, ...thenBy] };
+            const keys = query.sort.map((item) => item.field);
+            expect(hasValidSort(query, allowed)).toBe(
               keys.length <= SORT_MAX &&
                 new Set(keys).size === keys.length &&
                 keys.slice(1).every((key) => allowed.includes(key)),
@@ -451,11 +457,45 @@ describe("what a field takes", () => {
     expect(isOverlapField(field({}))).toBe(false);
   });
 
-  test("a group narrows unless it is the counted field", () => {
-    expect(isGroupNarrowed("status", { ...BASE, group: "region" })).toBe(true);
-    expect(isGroupNarrowed("status", { ...BASE, group: "status" })).toBe(false);
-    expect(isGroupNarrowed("status", BASE)).toBe(false);
-    expect(isGroupNarrowed(undefined, { ...BASE, group: "status" })).toBe(true);
+  test("a group narrows unless the aggregate is by its field", () => {
+    const by = ["status", "region"];
+    expect(isGroupNarrowed(["status"], { ...BASE, group: "region" })).toBe(
+      true,
+    );
+    expect(isGroupNarrowed(by, { ...BASE, group: "region" })).toBe(false);
+    expect(isGroupNarrowed(by, { ...BASE, group: "status" })).toBe(false);
+    expect(isGroupNarrowed(by, { ...BASE, group: "name" })).toBe(true);
+    expect(isGroupNarrowed(by, BASE)).toBe(false);
+    expect(isGroupNarrowed([], { ...BASE, group: "status" })).toBe(true);
+  });
+
+  test("an aggregate query picks plain values of aggregated fields only", () => {
+    const by = ["status", "region"];
+    const both: QueryState = {
+      ...BASE,
+      filters: [
+        { field: "status", op: "any_of", values: ["open", "done"] },
+        { field: "region", op: "any_of", values: ["north"] },
+      ],
+    };
+    expect(isAggregateQuery(by, BASE)).toBe(true);
+    expect(isAggregateQuery(by, both)).toBe(true);
+    expect(isAggregateQuery(["status"], both)).toBe(false);
+    expect(isAggregateQuery([], BASE)).toBe(false);
+    expect(isAggregateQuery(by, { ...both, combine: "or" })).toBe(false);
+    expect(isAggregateQuery(by, { ...both, search: "x" })).toBe(false);
+    expect(
+      isAggregateQuery(by, {
+        ...BASE,
+        filters: [{ field: "region", op: "any_of", values: [null] }],
+      }),
+    ).toBe(false);
+    expect(
+      isAggregateQuery(by, {
+        ...BASE,
+        filters: [{ field: "name", op: "any_of", values: ["x"] }],
+      }),
+    ).toBe(false);
   });
 
   test("the filter operators come from the indexes", () => {

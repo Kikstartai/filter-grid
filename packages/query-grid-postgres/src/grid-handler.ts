@@ -158,13 +158,13 @@ async function readMove(
       field: resolveKeyField(def),
     });
   }
-  const facet = def.facet?.field;
+  const lane = def.laneField;
   if (
     typeof to !== "string" ||
-    (facet !== undefined && !isValidFieldValue(def, facet, to))
+    (lane !== undefined && !isValidFieldValue(def, lane, to))
   ) {
     throw new QueryRejected("invalid_value", "invalid_value", {
-      field: facet ?? "to",
+      field: lane ?? "to",
     });
   }
   return { id, to };
@@ -325,7 +325,7 @@ export function createGridHandler(config: GridHandlerConfig): GridHandler {
           limits,
         );
       case "facets":
-        return listFacetCounts(def, execute, signal);
+        return listFacetCounts(def, execute, decodeQuery(def, params), signal);
       case "options":
         if (!config.options) {
           throw new QueryRejected("not_found");
@@ -381,7 +381,7 @@ export function createGridHandler(config: GridHandlerConfig): GridHandler {
           throw new QueryRejected("not_found");
         }
         return config.moves.transitions(signal);
-      case "status": {
+      case "lane": {
         if (!config.moves) {
           throw new QueryRejected("not_found");
         }

@@ -19,7 +19,7 @@ const SLOW = 60_000;
 const DEF: PostgresGridDef = {
   id: "reorder",
   table: TABLE,
-  defaultSort: { field: "name", direction: "asc" },
+  defaultSort: [{ field: "name", direction: "asc" }],
   reorderField: "place",
   fields: [
     { key: "id", label: "ID", type: "id", hidden: true },

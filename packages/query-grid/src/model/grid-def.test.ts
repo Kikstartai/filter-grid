@@ -5,7 +5,8 @@ import { TEST_DEF } from "./grid-def.fixture.ts";
 import {
   DEFAULT_MAX_VALUES,
   FIELD_TYPES,
-  getFacetField,
+  getLaneField,
+  listAggregateBy,
   getFieldLabel,
   hasFixedValues,
   isDateType,
@@ -72,17 +73,28 @@ describe("the parts of a grid def", () => {
   test("a label falls back to the key, and the facet field is the def's", () => {
     expect(getFieldLabel(TEST_DEF, "status")).toBe("Status");
     expect(getFieldLabel(TEST_DEF, "missing")).toBe("missing");
-    expect(getFacetField(TEST_DEF)?.key).toBe("status");
-    expect(getFacetField({ ...TEST_DEF, facet: undefined })).toBeNull();
+    expect(getLaneField(TEST_DEF)?.key).toBe("status");
+    expect(getLaneField({ ...TEST_DEF, laneField: undefined })).toBeNull();
+    expect(listAggregateBy(TEST_DEF)).toEqual(["status"]);
+    expect(listAggregateBy({ ...TEST_DEF, aggregateBy: undefined })).toEqual(
+      [],
+    );
   });
 
   test("search and total fields default to none, and an unknown total is dropped", () => {
     expect(listSearchFields(TEST_DEF)).toEqual(["name", "number"]);
-    expect(listSearchFields({ ...TEST_DEF, search: undefined })).toEqual([]);
+    expect(listSearchFields({ ...TEST_DEF, searchFields: undefined })).toEqual(
+      [],
+    );
     expect(
-      listTotalFields({ ...TEST_DEF, totals: ["number", "missing", "total"] }),
+      listTotalFields({
+        ...TEST_DEF,
+        totalFields: ["number", "missing", "total"],
+      }),
     ).toEqual([getWideField("number"), getWideField("total")]);
-    expect(listTotalFields({ ...TEST_DEF, totals: undefined })).toEqual([]);
+    expect(listTotalFields({ ...TEST_DEF, totalFields: undefined })).toEqual(
+      [],
+    );
   });
 
   test("fixed values are options or a boolean", () => {
@@ -91,10 +103,16 @@ describe("the parts of a grid def", () => {
     expect(hasFixedValues(field({ type: "enum" }))).toBe(false);
   });
 
-  test("the default sort is its field and direction, and the value cap has a default", () => {
+  test("the default sort is its whole order, and the value cap has a default", () => {
     expect(isDefaultSort(TEST_DEF, TEST_DEF.defaultSort)).toBe(true);
     expect(
-      isDefaultSort(TEST_DEF, { field: "created_at", direction: "asc" }),
+      isDefaultSort(TEST_DEF, [{ field: "created_at", direction: "asc" }]),
+    ).toBe(false);
+    expect(
+      isDefaultSort(TEST_DEF, [
+        ...TEST_DEF.defaultSort,
+        { field: "total", direction: "desc" },
+      ]),
     ).toBe(false);
     expect(resolveMaxValues(field({}))).toBe(DEFAULT_MAX_VALUES);
     expect(resolveMaxValues(field({ maxValues: 3 }))).toBe(3);

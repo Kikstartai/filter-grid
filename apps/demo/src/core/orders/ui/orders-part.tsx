@@ -11,6 +11,7 @@ import {
 import type { PartName } from "@/lib/site";
 import { SiteBrand } from "@/lib/site-brand";
 
+import { ORDERS_LANE_FIELD } from "../orders-grid-def";
 import { OrdersQueryProvider } from "../orders-provider";
 import {
   OrdersBoard,
@@ -20,11 +21,15 @@ import {
 } from "./orders-view";
 import { QueryReadout } from "./query-readout";
 
+function OrdersFacetPanel() {
+  return <FacetPanel field={ORDERS_LANE_FIELD} />;
+}
+
 const PARTS: Record<PartName, ComponentType> = {
   "filter-bar": OrdersFilterBar,
   chips: FilterChips,
   sidebar: OrdersFilterSidebar,
-  facets: FacetPanel,
+  facets: OrdersFacetPanel,
   count: CountDisplay,
   total: TotalFooter,
   grid: DataGrid,

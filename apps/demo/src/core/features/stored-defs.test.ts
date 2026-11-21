@@ -35,7 +35,7 @@ describe("the stored def samples", () => {
         { code: "stored_invalid", params: { path: "fields.5.type" } },
         {
           code: "stored_unknown_field",
-          params: { path: "totals.0", field: "salary" },
+          params: { path: "totalFields.0", field: "salary" },
         },
       ],
     });

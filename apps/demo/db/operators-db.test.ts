@@ -50,8 +50,8 @@ const TAGS = ["red", "green", "blue", "amber"];
 const DEF: PostgresGridDef = {
   id: "operator-files",
   table: TABLE,
-  defaultSort: { field: "created_at", direction: "desc" },
-  totals: ["size"],
+  defaultSort: [{ field: "created_at", direction: "desc" }],
+  totalFields: ["size"],
   fields: [
     { key: "id", label: "ID", type: "id" },
     { key: "name", label: "Name", type: "text" },
@@ -271,7 +271,7 @@ describe("the schema of the new indexes", () => {
     const page = await listGridPage(
       DEF,
       execute,
-      { ...BASE, sort: { field: "created_at", direction: "asc" } },
+      { ...BASE, sort: [{ field: "created_at", direction: "asc" }] },
       50,
     );
     expect(page.rows).toEqual(
@@ -438,7 +438,7 @@ describe("every operator answers as the memory source does", () => {
 
   test("an ascending sort on a number pages the same way", async () => {
     await expectSame("ascending size", {
-      sort: { field: "size", direction: "asc" },
+      sort: [{ field: "size", direction: "asc" }],
       filters: [
         one("size", "greater_than", "100"),
         one("size", "less_or_equal", "400"),
@@ -558,8 +558,7 @@ describe("several sort columns answer as the memory source does", () => {
     for (const direction of ["asc", "desc"] as const) {
       calls.length = 0;
       const ids = await expectSame(`size then created, ${direction}`, {
-        sort: by("size", direction),
-        thenBy: [by("created_at", direction)],
+        sort: [by("size", direction), by("created_at", direction)],
       });
       expect(ids).toHaveLength(ROW_COUNT);
       expect(calls.some((call) => call.sql.text.includes(") capped"))).toBe(
@@ -572,26 +571,28 @@ describe("several sort columns answer as the memory source does", () => {
     const cases: [string, Partial<QueryState>][] = [
       [
         "created desc, size asc",
-        { sort: by("created_at", "desc"), thenBy: [by("size", "asc")] },
+        { sort: [by("created_at", "desc"), by("size", "asc")] },
       ],
       [
         "size asc, starred desc, created asc",
         {
-          sort: by("size", "asc"),
-          thenBy: [by("starred", "desc"), by("created_at", "asc")],
+          sort: [
+            by("size", "asc"),
+            by("starred", "desc"),
+            by("created_at", "asc"),
+          ],
         },
       ],
       [
         "starred filter, size desc, created asc",
         {
           filters: [anyOf("starred", "true")],
-          sort: by("created_at", "asc"),
-          thenBy: [by("size", "desc")],
+          sort: [by("created_at", "asc"), by("size", "desc")],
         },
       ],
       [
         "size desc, created asc: mixed, so not the composite index",
-        { sort: by("size", "desc"), thenBy: [by("created_at", "asc")] },
+        { sort: [by("size", "desc"), by("created_at", "asc")] },
       ],
     ];
     for (const [name, filters] of cases) {
@@ -607,8 +608,7 @@ describe("several sort columns answer as the memory source does", () => {
       DEF,
       {
         ...BASE,
-        sort: by("size", "asc"),
-        thenBy: [by("created_at", "asc")],
+        sort: [by("size", "asc"), by("created_at", "asc")],
       },
       20,
     );
@@ -628,8 +628,10 @@ describe("a composite order on the orders table", () => {
   const base = defaultQuery(ORDERS_GRID_DEF);
   const composite: QueryState = {
     ...base,
-    sort: { field: "item_count", direction: "desc" },
-    thenBy: [{ field: "total", direction: "desc" }],
+    sort: [
+      { field: "item_count", direction: "desc" },
+      { field: "total", direction: "desc" },
+    ],
   };
 
   test("pages in order by keyset at any table size, with one statement a page", async () => {
@@ -672,11 +674,11 @@ describe("a composite order on the orders table", () => {
   }, 60_000);
 
   test("a further column with no index is refused on the whole table and runs once narrowed", async () => {
-    const thenBy = [{ field: "total", direction: "asc" as const }];
+    const sort = [...base.sort, { field: "total", direction: "asc" as const }];
     const refusal = await listGridPage(
       ORDERS_GRID_DEF,
       execute,
-      { ...base, thenBy },
+      { ...base, sort },
       50,
     ).catch((error: unknown) => error);
     expect(refusal).toBeInstanceOf(QueryRejected);
@@ -684,8 +686,10 @@ describe("a composite order on the orders table", () => {
     const narrowed: QueryState = {
       ...base,
       filters: [anyOf("status_code", "failed"), anyOf("channel", "phone")],
-      sort: { field: "created_at", direction: "desc" },
-      thenBy: [{ field: "region", direction: "asc" }],
+      sort: [
+        { field: "created_at", direction: "desc" },
+        { field: "region", direction: "asc" },
+      ],
     };
     expect(planQuery(ORDERS_GRID_DEF, narrowed)?.narrowed).toBe(true);
     const page = await listGridPage(ORDERS_GRID_DEF, execute, narrowed, 50);
@@ -712,8 +716,10 @@ describe("an export is the memory source's file", () => {
       { filters: [anyOf("starred", "true")] },
       { filters: [one("name", "contains", "invoice")] },
       {
-        sort: { field: "size", direction: "desc" },
-        thenBy: [{ field: "created_at", direction: "asc" }],
+        sort: [
+          { field: "size", direction: "desc" },
+          { field: "created_at", direction: "asc" },
+        ],
       },
     ];
     for (const filters of cases) {
@@ -764,8 +770,17 @@ describe("the text index on the orders table", () => {
       filters: [one("customer_name", "contains", "Mokoena")],
     };
     expect(isQueryBudgeted(ORDERS_GRID_DEF, query)).toBe(true);
+    // This checks the order, not the speed, so a slow moment on the shared database must not trip the search budget.
+    const limits = { ...DEFAULT_LIMITS, searchBudgetMs: 2_000 };
     calls.length = 0;
-    const first = await listGridPage(ORDERS_GRID_DEF, execute, query, 50);
+    const first = await listGridPage(
+      ORDERS_GRID_DEF,
+      execute,
+      query,
+      50,
+      undefined,
+      limits,
+    );
     expect(calls).toHaveLength(1);
     expect(first.rows).toHaveLength(50);
     for (const row of first.rows) {
@@ -778,6 +793,8 @@ describe("the text index on the orders table", () => {
       execute,
       { ...query, cursor: first.nextCursor },
       50,
+      undefined,
+      limits,
     );
     expect(second.rows[0].id).not.toBe(first.rows[49].id);
     expect(String(second.rows[0].created_at) <= stamps[49]).toBe(true);

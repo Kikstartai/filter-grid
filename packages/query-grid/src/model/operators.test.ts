@@ -42,7 +42,7 @@ import { applyScope, withScope, type QueryScope } from "./scope.ts";
 
 const DEF: IndexedGridDef = {
   id: "files",
-  defaultSort: { field: "created_at", direction: "desc" },
+  defaultSort: [{ field: "created_at", direction: "desc" }],
   fields: [
     { key: "id", label: "ID", type: "id" },
     { key: "name", label: "Name", type: "text" },
@@ -105,7 +105,7 @@ function withFilters(
   sort = "created_at",
   direction: SortDirection = "desc",
 ): QueryState {
-  return { ...BASE, filters, sort: { field: sort, direction } };
+  return { ...BASE, filters, sort: [{ field: sort, direction }] };
 }
 
 function plan(filters: Filter[], sort?: string) {
@@ -574,7 +574,7 @@ describe("the tier of every operator", () => {
     expect(gridDefCapabilities(def).filterOps.deleted_at).toContain("blank");
     expect(
       isQueryRunnable(
-        { ...def, search: ["name"] },
+        { ...def, searchFields: ["name"] },
         { ...withFilters(live), search: "invoice" },
       ),
     ).toBe(true);
@@ -742,7 +742,7 @@ describe("the tier of every operator", () => {
   });
 
   test("the search takes no text match or array filter beside it", () => {
-    const def = { ...DEF, search: ["name"] };
+    const def = { ...DEF, searchFields: ["name"] };
     const search = (...filters: Filter[]) =>
       isQueryRunnable(def, { ...withFilters(filters), search: "invoice" });
     expect(search()).toBe(true);
@@ -1368,14 +1368,9 @@ describe("a scope", () => {
     expect(CAPABILITIES.canRun(starred)).toBe(true);
   });
 
-  test("keeps a server grid from showing whole-table facet counts", async () => {
-    const whole = createTestSource(CAPABILITIES, {
-      fetchFacets: async () => [{ value: "x", count: 9 }],
-    });
-    const scoped = withScope(whole, scope);
-    const signal = new AbortController().signal;
-    expect(await scoped.fetchFacets(BASE, signal)).toEqual([]);
-    expect(scoped.capabilities.isFacetCountExact(BASE)).toBe(false);
+  test("hides a server grid's facet counts when its aggregate cannot answer the scope", () => {
+    const scoped = withScope(createTestSource(CAPABILITIES), scope);
+    expect(scoped.capabilities.isFacetCountExact(BASE, "status")).toBe(false);
   });
 
   test("filters a client grid's rows by any operator", async () => {

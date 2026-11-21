@@ -30,8 +30,9 @@ const CUSTOMERS_DEF: BaseGridDef = {
       ],
     },
   ],
-  defaultSort: { field: "rank", direction: "asc" },
-  facet: { field: "status" },
+  defaultSort: [{ field: "rank", direction: "asc" }],
+  aggregateBy: ["status"],
+  laneField: "status",
   reorderField: "rank",
 };
 
@@ -56,10 +57,9 @@ describe("the key field", () => {
 
   test("rows that tie on every sort column fall back to the key", () => {
     const tied = listRows().map((row) => ({ ...row, rank: 1 }));
-    const sorted = sortRows(CUSTOMERS_DEF, tied, {
-      field: "rank",
-      direction: "asc",
-    });
+    const sorted = sortRows(CUSTOMERS_DEF, tied, [
+      { field: "rank", direction: "asc" },
+    ]);
     expect(sorted.map((row) => row.customer_no)).toEqual(["c-1", "c-2", "c-3"]);
   });
 
@@ -71,7 +71,7 @@ describe("the key field", () => {
       ),
     };
     const rows = [10, 9, 100].map((no) => ({ customer_no: no, rank: 1 }));
-    const sorted = sortRows(def, rows, { field: "rank", direction: "asc" });
+    const sorted = sortRows(def, rows, [{ field: "rank", direction: "asc" }]);
     expect(sorted.map((row) => row.customer_no)).toEqual([9, 10, 100]);
     const changed = reorderRows("rank", "customer_no", rows, {
       id: "100",
@@ -86,7 +86,7 @@ describe("the key field", () => {
 
   test("a memory source changes and reorders rows found by the key", async () => {
     const source = createMemorySource(CUSTOMERS_DEF, listRows());
-    const updated = await source.changeFacetValue("c-1", "done");
+    const updated = await source.changeLane("c-1", "done");
     expect(updated).toEqual({ customer_no: "c-1", status: "done", rank: 2 });
     const changed = await source.reorderRow({
       id: "c-2",
@@ -97,7 +97,7 @@ describe("the key field", () => {
     expect(changed.map((row) => [row.customer_no, row.rank])).toEqual([
       ["c-2", 0],
     ]);
-    await expect(source.changeFacetValue("missing", "done")).rejects.toThrow();
+    await expect(source.changeLane("missing", "done")).rejects.toThrow();
   });
 
   test("reorderRows finds the moved row and its neighbour by the key", () => {
@@ -141,7 +141,7 @@ describe("a stored def's key", () => {
       { key: "customer_no", label: "Customer", type: "text" },
       { key: "rank", label: "Rank", type: "integer" },
     ],
-    defaultSort: { field: "rank", direction: "asc" },
+    defaultSort: [{ field: "rank", direction: "asc" }],
     indexes: [{ filter: [], sort: ["rank"] }],
     ...extra,
   });

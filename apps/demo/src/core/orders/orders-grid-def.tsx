@@ -16,7 +16,8 @@ import {
 } from "./orders-reference";
 
 export const ORDERS_API = "/api/orders";
-export const ORDERS_FACET_FIELD = "status_code";
+export const ORDERS_LANE_FIELD = "status_code";
+export const ORDER_FACET_FIELDS = [ORDERS_LANE_FIELD];
 export const ORDER_BAR_FIELDS = [
   "status_code",
   "customer_id",
@@ -34,7 +35,7 @@ function toOptions(options: WeightedOption[]): FieldOption[] {
 }
 
 const ORDER_STATUS_FIELD: FieldDef = {
-  key: ORDERS_FACET_FIELD,
+  key: ORDERS_LANE_FIELD,
   label: "Status",
   type: "enum",
   options: toOptions(ORDER_STATUSES),
@@ -181,8 +182,10 @@ export const ORDERS_GRID_DEF = {
   table: "orders",
   fields: ORDER_FIELDS,
   indexes: ORDER_INDEXES,
-  defaultSort: { field: "created_at", direction: "desc" },
-  facet: { field: ORDERS_FACET_FIELD, counterTable: "order_status_counts" },
-  totals: ["total", "item_count"],
-  search: ["customer_name", "order_number"],
+  defaultSort: [{ field: "created_at", direction: "desc" }],
+  aggregateBy: [ORDERS_LANE_FIELD],
+  aggregateTable: "order_status_counts",
+  laneField: ORDERS_LANE_FIELD,
+  totalFields: ["total", "item_count"],
+  searchFields: ["customer_name", "order_number"],
 } satisfies GridDef & PostgresGridDef;

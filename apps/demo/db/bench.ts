@@ -8,10 +8,8 @@ import {
   isListFilter,
   isRangeType,
   listSortIndexes,
-  listSorts,
   listTextIndexed,
   resolveMaxValues,
-  withThenBy,
   type Filter,
   type GridRow,
   type ListFilter,
@@ -22,7 +20,7 @@ import {
 import {
   buildCappedCountSql,
   buildCappedTotalSql,
-  buildFacetSql,
+  buildAggregateSql,
   buildGroupSql,
   buildPageSql,
   buildRowSql,
@@ -84,7 +82,7 @@ interface Explain {
 type ResultKind =
   | "single"
   | "several"
-  | "counter"
+  | "aggregate"
   | "empty"
   | "search"
   | "text"
@@ -200,7 +198,7 @@ function isPlanAllowed(
   types: string[],
   scansByIndex: boolean,
 ): boolean {
-  if (kind === "counter" || kind === "empty" || kind === "narrow") {
+  if (kind === "aggregate" || kind === "empty" || kind === "narrow") {
     return true;
   }
   if (kind === "export") {
@@ -285,7 +283,7 @@ async function benchSeveral(
       const query: QueryState = {
         ...defaultQuery(ORDERS_GRID_DEF),
         filters,
-        sort: { field: index.sort[0], direction: "desc" },
+        sort: [{ field: index.sort[0], direction: "desc" }],
       };
       results.push(
         await measure(
@@ -340,8 +338,8 @@ async function pickDeepCursor(
   const where = lists.length
     ? `WHERE ${lists.map((filter, index) => `${filter.field} = ANY($${index + 1})`).join(" AND ")}`
     : "";
-  const direction = query.sort.direction.toUpperCase();
-  const sorts = listSorts(query).map((sort) => sort.field);
+  const direction = query.sort[0].direction.toUpperCase();
+  const sorts = query.sort.map((sort) => sort.field);
   const order = [...sorts, "id"]
     .map((column) => `${column} ${direction}`)
     .join(", ");
@@ -369,15 +367,11 @@ async function benchOrdered(
 ): Promise<Result[]> {
   const filters = await pickEqualsValues(client, index);
   const results: Result[] = [];
-  const ordered = (direction: "asc" | "desc"): QueryState =>
-    withThenBy(
-      {
-        ...defaultQuery(ORDERS_GRID_DEF),
-        filters,
-        sort: { field: index.sort[0], direction },
-      },
-      index.sort.slice(1).map((field) => ({ field, direction })),
-    );
+  const ordered = (direction: "asc" | "desc"): QueryState => ({
+    ...defaultQuery(ORDERS_GRID_DEF),
+    filters,
+    sort: index.sort.map((field) => ({ field, direction })),
+  });
   for (const direction of ["desc", "asc"] as const) {
     const query = ordered(direction);
     const cursor = await pickDeepCursor(client, query);
@@ -510,20 +504,20 @@ async function benchTextIndexes(client: Client): Promise<Result[]> {
   return results;
 }
 
-async function benchCounters(client: Client): Promise<Result[]> {
-  const sql = buildFacetSql(ORDERS_GRID_DEF);
+async function benchAggregate(client: Client): Promise<Result[]> {
+  const sql = buildAggregateSql(ORDERS_GRID_DEF, [], ORDERS_GRID_DEF.laneField);
   if (!sql) {
     return [];
   }
-  const totals = ORDERS_GRID_DEF.totals.join(", ");
+  const totals = ORDERS_GRID_DEF.totalFields.join(", ");
   return [
     await measure(
       client,
-      `${ORDERS_GRID_DEF.facet.field} counters`,
+      `aggregate by ${ORDERS_GRID_DEF.aggregateBy.join(", ")}`,
       `every count and the sums of ${totals}`,
       sql,
       null,
-      "counter",
+      "aggregate",
     ),
   ];
 }
@@ -560,7 +554,7 @@ async function benchEmpty(
     const query: QueryState = {
       ...BASE,
       filters: [filter],
-      sort: { field: index.sort[0], direction: "desc" },
+      sort: [{ field: index.sort[0], direction: "desc" }],
     };
     results.push(
       await measure(
@@ -650,7 +644,11 @@ async function pickBound(client: Client, size: number): Promise<string> {
   return rows[0].bound;
 }
 
-const SECOND_SORT = [{ field: "region", direction: "asc" as const }];
+const SECOND_SORT = { field: "region", direction: "asc" as const };
+
+function withSecondSort(query: QueryState): QueryState {
+  return { ...query, sort: [...query.sort, SECOND_SORT] };
+}
 
 async function pickNewestCursor(
   client: Client,
@@ -710,7 +708,7 @@ async function benchExport(client: Client, total: number): Promise<Result[]> {
 async function benchNarrowed(client: Client, total: number): Promise<Result[]> {
   const size = Math.min(DEFAULT_LIMITS.narrowLimit, total);
   const counters = await client.query<{ rows: string }>(
-    `SELECT min(row_count) AS rows FROM ${ORDERS_GRID_DEF.facet.counterTable}`,
+    `SELECT min(row_count) AS rows FROM ${ORDERS_GRID_DEF.aggregateTable}`,
   );
   const core: QueryState = {
     ...BASE,
@@ -722,7 +720,7 @@ async function benchNarrowed(client: Client, total: number): Promise<Result[]> {
   const either: QueryState = {
     ...BASE,
     combine: "or",
-    sort: { field: "total", direction: "desc" },
+    sort: [{ field: "total", direction: "desc" }],
     filters: [
       anyOf("status_code", smallest?.value ?? ""),
       since(
@@ -780,14 +778,14 @@ async function benchNarrowed(client: Client, total: number): Promise<Result[]> {
     ],
     [
       "a second sort column the other way: first page",
-      buildPageSql(ORDERS_GRID_DEF, withThenBy(core, SECOND_SORT), PAGE),
+      buildPageSql(ORDERS_GRID_DEF, withSecondSort(core), PAGE),
     ],
     [
       "a second sort column the other way: keyset page from the far end",
       buildPageSql(
         ORDERS_GRID_DEF,
         {
-          ...withThenBy(core, SECOND_SORT),
+          ...withSecondSort(core),
           cursor: await pickNewestCursor(client, size - PAGE - 1, [
             "created_at",
             "region",
@@ -837,7 +835,7 @@ function summarize(results: Result[]): string {
 function toMarkdown(results: Result[], total: number): string {
   const single = results.filter((result) => result.kind === "single");
   const several = results.filter((result) => result.kind === "several");
-  const counters = results.filter((result) => result.kind === "counter");
+  const aggregated = results.filter((result) => result.kind === "aggregate");
   const empty = results.filter((result) => result.kind === "empty");
   const searched = results.filter((result) => result.kind === "search");
   const narrowed = results.filter((result) => result.kind === "narrow");
@@ -856,11 +854,11 @@ function toMarkdown(results: Result[], total: number): string {
     "",
     ...toTable(several),
     "",
-    `## Counts and totals from the counter table: ${summarize(counters)}`,
+    `## Counts and totals from the aggregate table: ${summarize(aggregated)}`,
     "",
-    "One read answers the facet counts, the count and every total of a query that filters on the facet alone. The table holds one row per facet value, so the bar is the p95 budget alone.",
+    "One read answers the facet counts, the count and every total of a query that filters on the aggregated fields alone. The table holds one row per distinct set of their values, so the bar is the p95 budget alone.",
     "",
-    ...toTable(counters),
+    ...toTable(aggregated),
     "",
     `## Blank values: ${summarize(empty)}`,
     "",
@@ -934,14 +932,14 @@ async function main(): Promise<void> {
   const exported = await benchExport(client, total);
   results.push(...exported);
   console.log(`export: ${exported.length} queries`);
-  const search = await benchSearch(client, ORDERS_GRID_DEF.search);
+  const search = await benchSearch(client, ORDERS_GRID_DEF.searchFields);
   results.push(...search);
   console.log(
-    `${describeSearch(ORDERS_GRID_DEF.search)}: ${search.length} queries`,
+    `${describeSearch(ORDERS_GRID_DEF.searchFields)}: ${search.length} queries`,
   );
-  const counters = await benchCounters(client);
-  results.push(...counters);
-  console.log(`counter table: ${counters.length} queries`);
+  const aggregated = await benchAggregate(client);
+  results.push(...aggregated);
+  console.log(`aggregate table: ${aggregated.length} queries`);
   await client.end();
   const failed = results.filter((result) => !result.ok);
   if (QUICK) {

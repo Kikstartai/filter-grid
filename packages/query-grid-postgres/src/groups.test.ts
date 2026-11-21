@@ -81,8 +81,8 @@ describe("buildGroupSql", () => {
   });
 });
 
-describe("grouping by the counted field", () => {
-  test("with no other filter the headers are one read of the counter table, with the sums", async () => {
+describe("grouping by an aggregated field", () => {
+  test("with no other filter the headers are one read of the aggregate table, with the sums", async () => {
     const { calls, execute } = answering(() => COUNTERS);
     const result = await listGridGroups(
       TEST_DEF,
@@ -94,7 +94,7 @@ describe("grouping by the counted field", () => {
     expect(calls).toHaveLength(1);
     expect(calls[0].sql.text).toContain("FROM thing_status_counts");
     expect(result).toEqual({
-      source: "counter",
+      source: "aggregate",
       truncated: false,
       groups: [
         {
@@ -115,8 +115,8 @@ describe("grouping by the counted field", () => {
     });
   });
 
-  test("a filter on the counted field keeps only its groups", async () => {
-    const { execute } = answering(() => COUNTERS);
+  test("a filter on the aggregated field keeps only its groups", async () => {
+    const { calls, execute } = answering(() => COUNTERS.slice(1));
     const result = await listGridGroups(
       TEST_DEF,
       execute,
@@ -129,6 +129,8 @@ describe("grouping by the counted field", () => {
       LIMITS,
     );
     expect(result.groups.map((group) => group.value)).toEqual(["done"]);
+    expect(calls[0].sql.values).toEqual([["done"]]);
+    expect(calls[0].sql.text).toContain("WHERE status = ANY($1::text[])");
   });
 
   test("with another filter each value is a capped live count, like the grid's own count", async () => {
@@ -137,7 +139,7 @@ describe("grouping by the counted field", () => {
     const query: QueryState = {
       ...BASE,
       group: "status",
-      sort: { field: "total", direction: "asc" },
+      sort: [{ field: "total", direction: "asc" }],
       filters: [{ field: "total", op: "greater_or_equal", value: "100" }],
     };
     const result = await listGridGroups(
@@ -276,7 +278,7 @@ describe("/groups", () => {
     const response = await get("/groups?group=status");
     expect(response.status).toBe(200);
     expect(((await response.json()) as { source: string }).source).toBe(
-      "counter",
+      "aggregate",
     );
     expect((await get("/groups")).status).toBe(400);
     expect((await get("/groups?group=name")).status).toBe(400);
@@ -293,7 +295,7 @@ describe("a nullable counted field", () => {
   const filtered: QueryState = {
     ...BASE,
     group: "status",
-    sort: { field: "total", direction: "asc" },
+    sort: [{ field: "total", direction: "asc" }],
     filters: [{ field: "total", op: "greater_or_equal", value: "100" }],
   };
 

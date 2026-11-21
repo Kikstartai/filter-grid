@@ -18,11 +18,11 @@ describe("validateGridDef", () => {
   test("bad indexes are named", () => {
     const broken: PostgresGridDef = {
       ...TEST_DEF,
-      totals: ["name", "total", "total"],
+      totalFields: ["name", "total", "total"],
       fields: TEST_DEF.fields.map((field) =>
         field.key === "total" ? { ...field, currency: "rand" } : field,
       ),
-      search: ["created_at", "missing"],
+      searchFields: ["created_at", "missing"],
       indexes: [
         { filter: [], sort: ["note"] },
         { filter: ["missing"], sort: ["total"] },
@@ -55,7 +55,127 @@ describe("validateGridDef", () => {
         ...TEST_DEF,
         indexes: [{ filter: [], sort: ["total"] }],
       }),
-    ).toContain("the default sort with no filter is not a declared index");
+    ).toContain(
+      "defaultSort: no index with no filter sorts on exactly created_at",
+    );
+  });
+
+  test("a default order of several columns needs an unfiltered index on exactly those columns", () => {
+    const byStatus = {
+      ...TEST_DEF,
+      defaultSort: [
+        { field: "status", direction: "asc" as const },
+        { field: "created_at", direction: "asc" as const },
+      ],
+    };
+    expect(
+      validateGridDef({
+        ...byStatus,
+        indexes: [
+          ...TEST_DEF.indexes,
+          { filter: [], sort: ["status", "created_at"] },
+        ],
+      }),
+    ).toEqual([]);
+    expect(validateGridDef(byStatus)).toEqual([
+      "defaultSort: no index with no filter sorts on exactly status, created_at",
+    ]);
+    expect(
+      validateGridDef({
+        ...byStatus,
+        indexes: [
+          ...TEST_DEF.indexes,
+          { filter: [], sort: ["status", "created_at", "total"] },
+        ],
+      }),
+    ).toEqual([
+      "defaultSort: no index with no filter sorts on exactly status, created_at",
+    ]);
+  });
+
+  test("a default order runs one way, names known fields once and has at most three", () => {
+    const sort = (field: string, direction: "asc" | "desc" = "desc") => ({
+      field,
+      direction,
+    });
+    const withOrder = (defaultSort: ReturnType<typeof sort>[]) =>
+      validateGridDef({
+        ...TEST_DEF,
+        defaultSort,
+        indexes: [
+          ...TEST_DEF.indexes,
+          { filter: [], sort: defaultSort.map((item) => item.field) },
+        ],
+      });
+    expect(withOrder([sort("created_at"), sort("total", "asc")])).toEqual([
+      "defaultSort: total runs against the first column, and one index read gives every column one direction",
+    ]);
+    expect(withOrder([])).toContain(
+      "defaultSort: the default order names no field",
+    );
+    expect(withOrder([sort("created_at"), sort("created_at")])).toContain(
+      "defaultSort: created_at is declared twice",
+    );
+    expect(withOrder([sort("created_at"), sort("gone")])).toContain(
+      "defaultSort: unknown field gone",
+    );
+    expect(
+      withOrder([
+        sort("created_at"),
+        sort("total"),
+        sort("status"),
+        sort("region"),
+      ]),
+    ).toContain("defaultSort: an order has at most 3 columns");
+  });
+
+  test("an aggregate is by non-null fields with fixed options, small enough to keep", () => {
+    expect(
+      validateGridDef({ ...TEST_DEF, aggregateBy: ["status", "region"] }),
+    ).toEqual([]);
+    expect(
+      validateGridDef({ ...TEST_DEF, aggregateBy: ["status", "note"] }),
+    ).toEqual(["aggregateBy: note is not a non-null field with fixed options"]);
+    expect(
+      validateGridDef({
+        ...TEST_DEF,
+        fields: TEST_DEF.fields.map((field) =>
+          field.key === "region" ? { ...field, nullable: true } : field,
+        ),
+        aggregateBy: ["status", "region"],
+      }),
+    ).toEqual([
+      "aggregateBy: region is not a non-null field with fixed options",
+    ]);
+    const many = Array.from({ length: 101 }, (_, at) => ({
+      value: String(at),
+      label: String(at),
+    }));
+    const wide: PostgresGridDef = {
+      ...TEST_DEF,
+      fields: TEST_DEF.fields.map((field) =>
+        field.key === "status" || field.key === "region"
+          ? { ...field, options: many }
+          : field,
+      ),
+      aggregateBy: ["status", "region"],
+    };
+    expect(validateGridDef(wide)).toEqual([
+      "aggregateBy: status, region make 10201 aggregate rows, over 10000",
+    ]);
+    expect(validateGridDef({ ...TEST_DEF, aggregateTable: undefined })).toEqual(
+      ["aggregateBy needs an aggregateTable"],
+    );
+    expect(validateGridDef({ ...TEST_DEF, aggregateBy: undefined })).toEqual([
+      "aggregateTable needs at least one aggregateBy field",
+    ]);
+    expect(
+      validateGridDef({
+        ...TEST_DEF,
+        aggregateBy: ["region"],
+        laneField: "status",
+      }),
+    ).toEqual(["laneField: status is not one of aggregateBy"]);
   });
 });
 
@@ -71,10 +191,9 @@ describe("describeIndex", () => {
 });
 
 describe("a stored def and validateGridDef agree on the index rules", () => {
-  const { table, ...storable } = TEST_DEF;
+  const { table, aggregateTable, ...storable } = TEST_DEF;
   const STORED: IndexedGridDef = {
     ...storable,
-    facet: { field: "status" },
     fields: [...TEST_DEF.fields, { key: "tags", label: "Tags", type: "array" }],
   };
 
@@ -82,7 +201,7 @@ describe("a stored def and validateGridDef agree on the index rules", () => {
     return {
       ...def,
       table,
-      facet: def.facet && { ...def.facet, counterTable: "thing_counts" },
+      aggregateTable: def.aggregateBy && aggregateTable,
     };
   }
 

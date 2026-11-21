@@ -7,7 +7,7 @@ export interface StoredDefSample {
 const VALID = {
   id: "stages",
   reorderField: "position",
-  defaultSort: { field: "position", direction: "asc" },
+  defaultSort: [{ field: "position", direction: "asc" }],
   fields: [
     { key: "id", label: "ID", type: "id", hidden: true },
     { key: "name", label: "Name", type: "text" },
@@ -29,7 +29,7 @@ const TAMPERED = {
   ...VALID,
   table: "users",
   onLoad: "alert(1)",
-  totals: ["salary"],
+  totalFields: ["salary"],
   fields: [
     ...VALID.fields,
     { key: "constructor", label: "Constructor", type: "text" },

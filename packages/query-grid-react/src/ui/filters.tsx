@@ -9,7 +9,6 @@ import {
   hasFixedValues,
   labelKey,
   listFilterFields,
-  listThenBy,
   resolveFieldKind,
   SEARCH_MAX_LENGTH,
   SEARCH_MIN_LENGTH,
@@ -161,6 +160,7 @@ export function SortControl() {
   const offers = useOffers();
   const { dispatch } = useQueryGridActions();
   const offered = offers.sorts.length > 0;
+  const [lead] = query.sort;
   return (
     <BaseSortControl
       options={context.capabilities.sortFields.map((key) => ({
@@ -168,21 +168,20 @@ export function SortControl() {
         label: formatSortLabel(messages, def, key),
         disabled: !offers.sorts.includes(key),
       }))}
-      value={query.sort.field}
-      direction={query.sort.direction}
+      sort={query.sort}
       onSortChange={(field, direction) =>
         dispatch(
-          listThenBy(query).length > 0 && field === query.sort.field
+          query.sort.length > 1 && field === lead.field
             ? { type: "addSort", field, direction }
             : { type: "setSort", field, direction },
         )
       }
       thenOptions={context.capabilities.thenByFields
-        .filter((key) => key !== query.sort.field)
+        .filter((key) => key !== lead.field)
         .map((key) => {
           const held =
             !offers.thenBy.includes(key) &&
-            !listThenBy(query).some((sort) => sort.field === key);
+            !query.sort.some((sort) => sort.field === key);
           return {
             value: key,
             label: getFieldLabel(def, key),
@@ -202,7 +201,6 @@ export function SortControl() {
               : null,
           };
         })}
-      thenBy={listThenBy(query)}
       onSortAdd={(field, direction) =>
         dispatch({ type: "addSort", field, direction })
       }
@@ -217,7 +215,7 @@ export function SortControl() {
               explainUnavailable(
                 def,
                 query,
-                { kind: "sort", field: query.sort.field },
+                { kind: "sort", field: lead.field },
                 context,
               ),
               locale,

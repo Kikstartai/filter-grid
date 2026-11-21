@@ -1,6 +1,6 @@
 import {
   getField,
-  isDefaultSort,
+  isSameSort,
   resolveMaxValues,
   type BaseFieldDef,
   type BaseGridDef,
@@ -8,10 +8,7 @@ import {
 } from "./grid-def.ts";
 import {
   listFieldFilters,
-  listSorts,
-  listThenBy,
   SORT_MAX,
-  withThenBy,
   type Combinator,
   type Filter,
   type QueryState,
@@ -43,6 +40,7 @@ export type QueryAction =
   | { type: "setSort"; field: string; direction: SortDirection }
   | { type: "addSort"; field: string; direction: SortDirection }
   | { type: "removeSort"; field: string }
+  | { type: "resetSort" }
   | { type: "setSearch"; value: string }
   | { type: "clearSearch" }
   | { type: "reset" };
@@ -185,7 +183,6 @@ function proposeRemove(
       cursor: null,
       filters: filters.filter((filter) => !isBoundFilter(def, filter)),
       sort: def.defaultSort,
-      thenBy: undefined,
     },
     defaultQuery(def),
   ];
@@ -270,25 +267,26 @@ function proposeAddSort(
   direction: SortDirection,
 ): QueryState[] {
   const top = { ...query, cursor: null };
-  const thenBy = listThenBy(query);
-  if (field === query.sort.field) {
-    const turned = { ...top, sort: { field, direction } };
+  const [first, ...then] = query.sort;
+  if (field === first.field) {
     return [
-      turned,
-      withThenBy(
-        turned,
-        thenBy.map((sort) => ({ field: sort.field, direction })),
-      ),
+      { ...top, sort: [{ field, direction }, ...then] },
+      {
+        ...top,
+        sort: query.sort.map((sort) => ({ field: sort.field, direction })),
+      },
     ];
   }
-  const known = thenBy.some((sort) => sort.field === field);
-  if (!known && thenBy.length + 1 >= SORT_MAX) {
+  const known = then.some((sort) => sort.field === field);
+  if (!known && query.sort.length >= SORT_MAX) {
     return [];
   }
-  const next = known
-    ? thenBy.map((sort) => (sort.field === field ? { field, direction } : sort))
-    : [...thenBy, { field, direction }];
-  return [withThenBy(top, next)];
+  const sort = known
+    ? query.sort.map((item) =>
+        item.field === field ? { field, direction } : item,
+      )
+    : [...query.sort, { field, direction }];
+  return [{ ...top, sort }];
 }
 
 function proposeRemoveSort(
@@ -297,15 +295,9 @@ function proposeRemoveSort(
   field: string,
 ): QueryState[] {
   const top = { ...query, cursor: null };
-  const fallback = { ...top, sort: def.defaultSort, thenBy: undefined };
-  const [next, ...rest] = listThenBy(query);
-  if (field !== query.sort.field) {
-    const kept = listThenBy(query).filter((sort) => sort.field !== field);
-    return [withThenBy(top, kept), fallback];
-  }
-  return next
-    ? [withThenBy({ ...top, sort: next }, rest), fallback]
-    : [fallback];
+  const fallback = { ...top, sort: def.defaultSort };
+  const kept = query.sort.filter((sort) => sort.field !== field);
+  return kept.length > 0 ? [{ ...top, sort: kept }, fallback] : [fallback];
 }
 
 function proposeAction(
@@ -338,21 +330,23 @@ function proposeAction(
         !searchIsOrdered &&
         query.search !== null &&
         !context.allSearchMatchesLoaded;
-      if (unordered && !isDefaultSort(def, action)) {
-        return [];
-      }
       const sort = { field: action.field, direction: action.direction };
-      const single = { ...top, sort, thenBy: undefined };
+      if (unordered) {
+        return isSameSort([sort], def.defaultSort.slice(0, 1))
+          ? [{ ...top, sort: def.defaultSort }]
+          : [];
+      }
       return [
-        single,
+        { ...top, sort: [sort] },
         ...context.capabilities.sortOrders
           .filter(([first]) => first === action.field)
-          .map(([, ...then]) =>
-            withThenBy(
-              single,
-              then.map((field) => ({ field, direction: action.direction })),
-            ),
-          ),
+          .map((fields) => ({
+            ...top,
+            sort: fields.map((field) => ({
+              field,
+              direction: action.direction,
+            })),
+          })),
       ];
     }
     case "addSort": {
@@ -366,6 +360,8 @@ function proposeAction(
     }
     case "removeSort":
       return proposeRemoveSort(def, query, action.field);
+    case "resetSort":
+      return [{ ...top, sort: def.defaultSort }];
     case "setSearch":
       if (searchIsOrdered) {
         return [{ ...top, search: action.value }];
@@ -375,7 +371,6 @@ function proposeAction(
           ...top,
           search: action.value,
           sort: def.defaultSort,
-          thenBy: undefined,
         },
       ];
     case "clearSearch":
@@ -505,11 +500,11 @@ function listCoreOffers(
     ),
     thenBy: context.capabilities.thenByFields.filter(
       (field) =>
-        !listSorts(query).some((sort) => sort.field === field) &&
+        !query.sort.some((sort) => sort.field === field) &&
         isOffered(
           def,
           query,
-          { type: "addSort", field, direction: query.sort.direction },
+          { type: "addSort", field, direction: query.sort[0].direction },
           context,
         ),
     ),
@@ -582,7 +577,7 @@ function describeQuery(
           .map((filter) => filter.field),
       ),
     ],
-    sort: query.sort.field,
+    sort: query.sort[0].field,
     rows: null,
     capped: false,
     narrowBy: [],
@@ -609,11 +604,17 @@ function toCandidate(
       return { ...query, combine: "or" };
     case "group":
       return { ...query, group: target.field };
-    case "thenBy":
-      return withThenBy(query, [
-        ...listThenBy(query).filter((sort) => sort.field !== target.field),
-        { field: target.field, direction: query.sort.direction },
-      ]);
+    case "thenBy": {
+      const [first, ...then] = query.sort;
+      return {
+        ...query,
+        sort: [
+          first,
+          ...then.filter((sort) => sort.field !== target.field),
+          { field: target.field, direction: first.direction },
+        ],
+      };
+    }
     default:
       return query;
   }
@@ -680,7 +681,7 @@ function explainFilter(
   }
   return describeQuery(
     query,
-    query.sort.field === target.field ? "no_range_with" : "range_needs_sort",
+    query.sort[0].field === target.field ? "no_range_with" : "range_needs_sort",
     target.field,
   );
 }
@@ -725,7 +726,7 @@ export function explainUnavailable(
   if (query.search !== null) {
     return describeQuery(query, "search_no_combine", target.field);
   }
-  if (target.kind === "thenBy" && listSorts(query).length >= SORT_MAX) {
+  if (target.kind === "thenBy" && query.sort.length >= SORT_MAX) {
     return describeQuery(query, "sort_limit", target.field);
   }
   if (sorting) {
@@ -749,9 +750,7 @@ function stateKey(query: QueryState): string {
     query.combine,
     query.group ?? "",
     query.search !== null ? "search" : "",
-    listSorts(query)
-      .map((sort) => sort.field)
-      .join(">"),
+    query.sort.map((sort) => sort.field).join(">"),
   ].join("|");
 }
 

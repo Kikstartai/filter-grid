@@ -3,9 +3,8 @@ import {
   indexId,
   isCurrencyCode,
   resolveKeyField,
-  listGridIndexes,
+  listDefaultSortProblems,
   listIndexProblems,
-  listSortIndexes,
   type BaseFieldDef,
   type IndexDef,
   type IndexProblem,
@@ -55,12 +54,12 @@ function validateSearch(def: PostgresGridDef, columns: string[]): string[] {
   for (const key of columns) {
     const field = getField(def, key);
     if (!field) {
-      problems.push(`search: unknown field ${key}`);
+      problems.push(`searchFields: unknown field ${key}`);
       continue;
     }
     if (!SEARCH_TYPES.includes(field.type)) {
       problems.push(
-        `search: ${key} is a ${field.type}, which has no immutable text form to index`,
+        `searchFields: ${key} is a ${field.type}, which has no immutable text form to index`,
       );
     }
   }
@@ -93,6 +92,11 @@ const INDEX_MESSAGES: Record<IndexRuleCode, IndexMessage> = {
   index_order_too_long: ({ max }) => `an order has at most ${max} columns`,
   index_not_text: ({ field }) => `${field} is not a text field without options`,
   index_not_array: ({ field }) => `${field} is not an array field`,
+  default_sort_empty: () => "the default order names no field",
+  default_sort_mixed_direction: ({ field }) =>
+    `${field} runs against the first column, and one index read gives every column one direction`,
+  default_sort_no_index: ({ value }) =>
+    `no index with no filter sorts on exactly ${String(value).split(">").join(", ")}`,
 };
 
 function describeIndexProblem(
@@ -123,24 +127,67 @@ function isWellFormed(index: IndexDef): boolean {
 function validateIndexes(def: PostgresGridDef): string[] {
   const indexes = def.indexes.filter(isWellFormed);
   const shapes = def.indexes.length - indexes.length;
+  const checked = { ...def, indexes };
+  const ordered = Array.isArray(def.defaultSort);
   return [
     ...Array.from(
       { length: shapes },
       () =>
         "an index is { filter, sort }, { text } or { array }; the search columns are `search` on the def",
     ),
-    ...listIndexProblems({ ...def, indexes }).map((problem) =>
-      describeIndexProblem(indexes, problem),
-    ),
+    ...(ordered ? [] : ["the default order is a list of { field, direction }"]),
+    ...[
+      ...listIndexProblems(checked),
+      ...(ordered ? listDefaultSortProblems(checked) : []),
+    ].map((problem) => describeIndexProblem(indexes, problem)),
   ];
+}
+
+export const AGGREGATE_ROWS_MAX = 10_000;
+
+function validateAggregate(def: PostgresGridDef): string[] {
+  const problems: string[] = [];
+  const keys = def.aggregateBy ?? [];
+  for (const key of keys) {
+    const field = getField(def, key);
+    if (!field?.options || field.nullable) {
+      problems.push(
+        `aggregateBy: ${key} is not a non-null field with fixed options`,
+      );
+    }
+  }
+  const repeated = keys.filter((key, at) => keys.indexOf(key) !== at);
+  for (const key of new Set(repeated)) {
+    problems.push(`aggregateBy: ${key} is declared twice`);
+  }
+  if (keys.length > 0 && !def.aggregateTable) {
+    problems.push("aggregateBy needs an aggregateTable");
+  }
+  if (keys.length === 0 && def.aggregateTable) {
+    problems.push("aggregateTable needs at least one aggregateBy field");
+  }
+  const rows = keys.reduce(
+    (product, key) => product * (getField(def, key)?.options?.length ?? 1),
+    1,
+  );
+  if (rows > AGGREGATE_ROWS_MAX) {
+    problems.push(
+      `aggregateBy: ${keys.join(", ")} make ${rows} aggregate rows, over ${AGGREGATE_ROWS_MAX}`,
+    );
+  }
+  const lane = def.laneField;
+  if (lane !== undefined && !getField(def, lane)?.options) {
+    problems.push(`laneField: ${lane} is not a field with options`);
+  }
+  if (lane !== undefined && keys.length > 0 && !keys.includes(lane)) {
+    problems.push(`laneField: ${lane} is not one of aggregateBy`);
+  }
+  return problems;
 }
 
 function validateTotals(def: PostgresGridDef): string[] {
   const problems: string[] = [];
-  if (def.facet && !getField(def, def.facet.field)?.options) {
-    problems.push(`facet: ${def.facet.field} is not a field with options`);
-  }
-  const totals = def.totals ?? [];
+  const totals = def.totalFields ?? [];
   for (const key of totals) {
     const field = getField(def, key);
     const summable = field?.type === "money" || field?.type === "integer";
@@ -182,23 +229,12 @@ export function validateGridDef(def: PostgresGridDef): string[] {
   } else if (keyField.nullable || keyField.type === "array") {
     problems.push(`the key field "${key}" must hold one value in every row`);
   }
-  if (def.search) {
-    problems.push(...validateSearch(def, def.search));
+  if (def.searchFields) {
+    problems.push(...validateSearch(def, def.searchFields));
   }
   problems.push(...validateIndexes(def));
   problems.push(...validateReorderField(def));
-  const base = listSortIndexes(listGridIndexes(def)).some(
-    (index) =>
-      Array.isArray(index.filter) &&
-      index.filter.length === 0 &&
-      Array.isArray(index.sort) &&
-      index.sort.length === 1 &&
-      index.sort[0] === def.defaultSort.field,
-  );
-  if (!base) {
-    problems.push("the default sort with no filter is not a declared index");
-  }
-  problems.push(...validateTotals(def));
+  problems.push(...validateAggregate(def), ...validateTotals(def));
   for (const field of def.fields) {
     if (field.currency !== undefined && !isCurrencyCode(field.currency)) {
       problems.push(`${field.key}: ${field.currency} is not a currency code`);

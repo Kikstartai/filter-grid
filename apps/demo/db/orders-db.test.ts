@@ -16,7 +16,7 @@ import {
   buildPageSql,
   getGridCount,
   getNarrowedSizes,
-  listCounterObjects,
+  listAggregateObjects,
   listGridGroups,
   listGridPage,
   listGridTotals,
@@ -100,8 +100,8 @@ describe("generated schema", () => {
     expect(missing.map((index) => index.name)).toEqual([]);
   });
 
-  test("the counter table has its columns, the table its three triggers, and no backfill is left half done", async () => {
-    const counter = listCounterObjects(ORDERS_GRID_DEF)!;
+  test("the aggregate table has its columns, the table its three triggers, and no backfill is left half done", async () => {
+    const counter = listAggregateObjects(ORDERS_GRID_DEF)!;
     const columns = await client.query<{ column_name: string }>(
       "SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = $1",
       [counter.table],
@@ -138,8 +138,7 @@ describe("keyset paging", () => {
           filters: Object.entries(sample.rows[0]).map(([field, value]) =>
             anyOf(field, value),
           ),
-          sort: { field: index.sort[0], direction },
-          thenBy: index.sort.slice(1).map((field) => ({ field, direction })),
+          sort: index.sort.map((field) => ({ field, direction })),
         };
         const whole = await listPage(query, 150);
         const paged: string[] = [];
@@ -162,7 +161,7 @@ describe("keyset paging", () => {
     const query: QueryState = {
       ...defaultQuery(ORDERS_GRID_DEF),
       filters: [anyOf("channel", "web")],
-      sort: { field: "total", direction: "desc" },
+      sort: [{ field: "total", direction: "desc" }],
     };
     expect(() => buildPageSql(ORDERS_GRID_DEF, query, 50)).toThrow(
       QueryRejected,
@@ -466,12 +465,12 @@ describe("grouping", () => {
     return rows;
   }
 
-  test("by the counted field the headers are the counter table: every count and both sums", async () => {
+  test("by the aggregated field the headers are the aggregate table: every count and both sums", async () => {
     const result = await listGridGroups(ORDERS_GRID_DEF, execute, {
       ...base,
       group: "status_code",
     });
-    expect(result.source).toBe("counter");
+    expect(result.source).toBe("aggregate");
     const real = await groupWhere("status_code", "true");
     expect(result.groups).toHaveLength(real.length);
     for (const group of result.groups) {
@@ -587,7 +586,7 @@ describe("grouping", () => {
 });
 
 describe("status counters", () => {
-  test("the counter table's counts and sums equal a GROUP BY", async () => {
+  test("the aggregate table's counts and sums equal a GROUP BY", async () => {
     expect(withoutEmpty(await readCounters())).toEqual(await readGrouped());
   }, 120_000);
 
@@ -679,7 +678,10 @@ describe("status counters", () => {
 const SUMS =
   "count(*)::float8 AS rows, sum(total)::float8 AS sum, sum(item_count)::float8 AS items";
 
-function totalsOf(counter: Counter, source: "counter" | "live"): TotalResult[] {
+function totalsOf(
+  counter: Counter,
+  source: "aggregate" | "live",
+): TotalResult[] {
   return [
     {
       field: "total",
@@ -701,7 +703,7 @@ function totalsOf(counter: Counter, source: "counter" | "live"): TotalResult[] {
 describe("totals", () => {
   const base = defaultQuery(ORDERS_GRID_DEF);
 
-  test("a status grouping is a one-row read of the counter table, for every total", async () => {
+  test("a status selection is a one-row read of the aggregate table, for every total", async () => {
     const totals = await listGridTotals(ORDERS_GRID_DEF, execute, {
       ...base,
       filters: [anyOf("status_code", "failed")],
@@ -709,7 +711,7 @@ describe("totals", () => {
     const real = await client.query<Counter>(
       `SELECT ${SUMS} FROM orders WHERE status_code = 'failed'`,
     );
-    expect(totals).toEqual(totalsOf(real.rows[0], "counter"));
+    expect(totals).toEqual(totalsOf(real.rows[0], "aggregate"));
   }, 60_000);
 
   test("a result under the cap is summed live, every total in one statement", async () => {
@@ -761,7 +763,7 @@ describe("several values of one field", () => {
     );
   }, 60_000);
 
-  test("several facet values count and total as the sum of their counters", async () => {
+  test("several status values count and total as one sum over the aggregate", async () => {
     const query: QueryState = {
       ...base,
       filters: [anyOf("status_code", "failed", "refunded")],
@@ -772,10 +774,10 @@ describe("several values of one field", () => {
     expect(await getGridCount(ORDERS_GRID_DEF, execute, query, false)).toEqual({
       count: real.rows[0].rows,
       capped: false,
-      source: "counter",
+      source: "aggregate",
     });
     expect(await listGridTotals(ORDERS_GRID_DEF, execute, query)).toEqual(
-      totalsOf(real.rows[0], "counter"),
+      totalsOf(real.rows[0], "aggregate"),
     );
   }, 60_000);
 

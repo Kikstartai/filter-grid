@@ -26,7 +26,7 @@ import {
 const DEF: BaseGridDef = { ...TEST_DEF, reorderField: "position" };
 const MANUAL = {
   ...defaultQuery(DEF),
-  sort: { field: "position", direction: "asc" as const },
+  sort: [{ field: "position", direction: "asc" as const }],
 };
 
 function rows(): GridRow[] {
@@ -73,18 +73,18 @@ describe("the reorder column", () => {
     expect(
       isManualOrder(DEF, {
         ...MANUAL,
-        sort: { field: "position", direction: "desc" },
+        sort: [{ field: "position", direction: "desc" }],
       }),
     ).toBe(false);
     expect(
       isManualOrder(DEF, {
         ...MANUAL,
-        thenBy: [{ field: "total", direction: "asc" }],
+        sort: [...MANUAL.sort, { field: "total", direction: "asc" }],
       }),
     ).toBe(false);
   });
 
-  test("the switch action sorts by the column ascending and clears the then-by", () => {
+  test("the switch action sorts by the column ascending alone", () => {
     const action = manualOrderAction(DEF);
     expect(action).toEqual({
       type: "setSort",
@@ -94,7 +94,10 @@ describe("the reorder column", () => {
     expect(manualOrderAction(TEST_DEF)).toBeNull();
     const sorted = {
       ...defaultQuery(DEF),
-      thenBy: [{ field: "total", direction: "asc" as const }],
+      sort: [
+        { field: "created_at", direction: "desc" as const },
+        { field: "total", direction: "asc" as const },
+      ],
     };
     const context = {
       capabilities: createMemorySource(DEF, rows()).capabilities,

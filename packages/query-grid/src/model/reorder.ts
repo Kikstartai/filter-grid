@@ -6,7 +6,7 @@ import {
 } from "./grid-def.ts";
 import type { Problem } from "./problems.ts";
 import type { QueryAction } from "./query-actions.ts";
-import { listThenBy, type QueryState } from "./query-state.ts";
+import type { QueryState } from "./query-state.ts";
 
 export interface RowMove {
   id: string;
@@ -38,11 +38,12 @@ export function canReorder(def: BaseGridDef): boolean {
 
 export function isManualOrder(def: BaseGridDef, query: QueryState): boolean {
   const field = getReorderField(def)?.key;
+  const [lead] = query.sort;
   return (
     field !== undefined &&
-    query.sort.field === field &&
-    query.sort.direction === "asc" &&
-    listThenBy(query).length === 0
+    query.sort.length === 1 &&
+    lead.field === field &&
+    lead.direction === "asc"
   );
 }
 

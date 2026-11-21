@@ -28,7 +28,7 @@ import { StaticQueryGridProvider } from "./query-grid-provider.tsx";
 
 const DEF: BaseGridDef = {
   id: "stages",
-  defaultSort: { field: "position", direction: "asc" },
+  defaultSort: [{ field: "position", direction: "asc" }],
   reorderField: "position",
   fields: [
     { key: "id", label: "ID", type: "id", hidden: true },
@@ -245,10 +245,9 @@ describe("the selection a host reads", () => {
       scope: { filters: [{ field: "kind", op: "any_of", values: ["a"] }] },
       capped: false,
     });
-    expect(selection.kind === "matching" && selection.query.sort).toEqual({
-      field: "name",
-      direction: "asc",
-    });
+    expect(selection.kind === "matching" && selection.query.sort).toEqual([
+      { field: "name", direction: "asc" },
+    ]);
     expect(selection.kind === "matching" && selection.query.filters).toEqual(
       [],
     );

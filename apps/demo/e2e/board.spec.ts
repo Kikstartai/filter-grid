@@ -31,7 +31,7 @@ async function firstCard(page: Page, lane: string): Promise<string> {
 
 test.describe.configure({ mode: "serial" });
 
-test("board moves by keyboard and pointer, through the counters", async ({
+test("board moves by keyboard and pointer, through the aggregate", async ({
   page,
 }) => {
   await open(page, "/orders?view=board");

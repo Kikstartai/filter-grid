@@ -3,9 +3,11 @@ import type { PostgresGridDef } from "./storage.ts";
 export const TEST_DEF: PostgresGridDef = {
   id: "things",
   table: "things",
-  defaultSort: { field: "created_at", direction: "desc" },
-  facet: { field: "status", counterTable: "thing_status_counts" },
-  totals: ["total", "number"],
+  defaultSort: [{ field: "created_at", direction: "desc" }],
+  aggregateBy: ["status"],
+  aggregateTable: "thing_status_counts",
+  laneField: "status",
+  totalFields: ["total", "number"],
   fields: [
     { key: "id", label: "ID", type: "id" },
     { key: "number", label: "Number", type: "integer" },
@@ -41,7 +43,7 @@ export const TEST_DEF: PostgresGridDef = {
       nullable: true,
     },
   ],
-  search: ["name", "number"],
+  searchFields: ["name", "number"],
   indexes: [
     { filter: [], sort: ["created_at"] },
     { filter: [], sort: ["total"] },

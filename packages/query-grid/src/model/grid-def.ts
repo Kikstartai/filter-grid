@@ -60,10 +60,6 @@ export interface BaseFieldDef {
   tones?: Record<string, FieldTone>;
 }
 
-export interface FacetDef {
-  field: string;
-}
-
 export interface SortState {
   field: string;
   direction: SortDirection;
@@ -72,10 +68,11 @@ export interface SortState {
 export interface BaseGridDef<F extends BaseFieldDef = BaseFieldDef> {
   id: string;
   fields: F[];
-  defaultSort: SortState;
-  facet?: FacetDef;
-  totals?: string[];
-  search?: string[];
+  defaultSort: SortState[];
+  aggregateBy?: string[];
+  laneField?: string;
+  totalFields?: string[];
+  searchFields?: string[];
   reorderField?: string;
   key?: string;
 }
@@ -136,10 +133,14 @@ export function getField<F extends BaseFieldDef>(
   return def.fields.find((field) => field.key === key) ?? null;
 }
 
-export function getFacetField<F extends BaseFieldDef>(
+export function getLaneField<F extends BaseFieldDef>(
   def: BaseGridDef<F>,
 ): F | null {
-  return def.facet ? getField(def, def.facet.field) : null;
+  return def.laneField ? getField(def, def.laneField) : null;
+}
+
+export function listAggregateBy(def: BaseGridDef): string[] {
+  return def.aggregateBy ?? [];
 }
 
 export function getReorderField(def: BaseGridDef): BaseFieldDef | null {
@@ -183,13 +184,13 @@ export function getFieldLabel(def: BaseGridDef, key: string): string {
 }
 
 export function listSearchFields(def: BaseGridDef): string[] {
-  return def.search ?? [];
+  return def.searchFields ?? [];
 }
 
 export function listTotalFields<F extends BaseFieldDef>(
   def: BaseGridDef<F>,
 ): F[] {
-  return (def.totals ?? []).flatMap((key) => getField(def, key) ?? []);
+  return (def.totalFields ?? []).flatMap((key) => getField(def, key) ?? []);
 }
 
 const RANGE_TYPES: FieldType[] = [
@@ -219,11 +220,18 @@ export function hasFixedValues(field: BaseFieldDef): boolean {
   return field.options !== undefined || field.type === "boolean";
 }
 
-export function isDefaultSort(def: BaseGridDef, sort: SortState): boolean {
+export function isSameSort(a: SortState[], b: SortState[]): boolean {
   return (
-    sort.field === def.defaultSort.field &&
-    sort.direction === def.defaultSort.direction
+    a.length === b.length &&
+    a.every(
+      (sort, at) =>
+        sort.field === b[at].field && sort.direction === b[at].direction,
+    )
   );
+}
+
+export function isDefaultSort(def: BaseGridDef, sort: SortState[]): boolean {
+  return isSameSort(sort, def.defaultSort);
 }
 
 export function resolveMaxValues(field: BaseFieldDef): number {

@@ -5,7 +5,6 @@ import {
   FIELD_TYPES,
   resolveKeyField,
   type BaseFieldDef,
-  type FacetDef,
   type FieldLookup,
   type FieldOption,
   type FieldTone,
@@ -86,9 +85,10 @@ const ROOT_KEYS = [
   "id",
   "fields",
   "defaultSort",
-  "facet",
-  "totals",
-  "search",
+  "aggregateBy",
+  "laneField",
+  "totalFields",
+  "searchFields",
   "reorderField",
   "key",
   "indexes",
@@ -113,13 +113,13 @@ const FIELD_KEYS = [
 const OPTION_KEYS = ["value", "label"];
 const LOOKUP_KEYS = ["labelField"];
 const SORT_KEYS = ["field", "direction"];
-const FACET_KEYS = ["field"];
 const SORT_INDEX_KEYS = ["filter", "sort"];
 const TEXT_INDEX_KEYS = ["text"];
 const ARRAY_INDEX_KEYS = ["array"];
 
 const TOTALS_RULE: RefRule = { max: 20, unique: true, accepts: isSummable };
 const SEARCH_RULE: RefRule = { max: 20, unique: true };
+const AGGREGATE_RULE: RefRule = { max: 8, unique: true, accepts: hasOptions };
 const INDEX_COLUMNS_RULE: RefRule = { max: FIELDS_MAX, unique: false };
 const SORT_RULE: RefRule = { max: SORT_MAX, unique: true, sorts: true };
 
@@ -579,18 +579,29 @@ function readSort(value: unknown, path: string, run: Run): SortState | null {
   return { field, direction };
 }
 
-function readFacet(value: unknown, path: string, run: Run): FacetDef | null {
-  const source = readObject(value, path, FACET_KEYS, run);
-  if (source === null) {
+function readSorts(value: unknown, run: Run): SortState[] | null {
+  const path = "defaultSort";
+  const list = readList(value, path, SORT_MAX, run);
+  if (list === null) {
     return null;
   }
-  const field = readFieldRef(
-    pick(source, "field"),
-    joinPath(path, "field"),
-    run,
-    hasOptions,
-  );
-  return field === null ? null : { field };
+  if (list.length === 0) {
+    return invalid(run, path);
+  }
+  const sorts: SortState[] = [];
+  for (const [index, item] of list.entries()) {
+    const at = joinPath(path, index);
+    const sort = readSort(item, at, run);
+    if (sort === null) {
+      continue;
+    }
+    if (sorts.some((known) => known.field === sort.field)) {
+      report(run, "stored_duplicate", { path: at, value: sort.field });
+      continue;
+    }
+    sorts.push(sort);
+  }
+  return sorts.length === list.length ? sorts : null;
 }
 
 function readSortIndex(
@@ -662,13 +673,16 @@ function readIndexes(value: unknown, run: Run): IndexDef[] | null {
 
 function readDefExtras(source: Source, run: Run): DefExtras {
   const extras: DefExtras = {};
-  readOptional(extras, "facet", source, ROOT_PATH, (value, at) =>
-    readFacet(value, at, run),
+  readOptional(extras, "aggregateBy", source, ROOT_PATH, (value, at) =>
+    readFieldRefs(value, at, AGGREGATE_RULE, run),
   );
-  readOptional(extras, "totals", source, ROOT_PATH, (value, at) =>
+  readOptional(extras, "laneField", source, ROOT_PATH, (value, at) =>
+    readFieldRef(value, at, run, hasOptions),
+  );
+  readOptional(extras, "totalFields", source, ROOT_PATH, (value, at) =>
     readFieldRefs(value, at, TOTALS_RULE, run),
   );
-  readOptional(extras, "search", source, ROOT_PATH, (value, at) =>
+  readOptional(extras, "searchFields", source, ROOT_PATH, (value, at) =>
     readFieldRefs(value, at, SEARCH_RULE, run),
   );
   readOptional(extras, "key", source, ROOT_PATH, (value, at) =>
@@ -699,7 +713,7 @@ function readDef(input: unknown, run: Run): IndexedGridDef | null {
   const id = readString(pick(source, "id"), "id", ID_MAX, run, ID_PATTERN);
   const fields = readFields(pick(source, "fields"), run);
   const reorder = readReorderField(source, run);
-  const defaultSort = readSort(pick(source, "defaultSort"), "defaultSort", run);
+  const defaultSort = readSorts(pick(source, "defaultSort"), run);
   const extras = readDefExtras(source, run);
   const key = resolveKeyField(extras);
   if (fields !== null && extras.key === undefined && !run.keys.has(key)) {

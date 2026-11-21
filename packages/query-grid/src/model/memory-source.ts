@@ -1,9 +1,10 @@
 import { encodeCsv, listExportFields } from "./csv.ts";
 import type { DataSource, GroupHeader } from "./data-source.ts";
 import {
-  getFacetField,
   getField,
+  getLaneField,
   getReorderField,
+  listAggregateBy,
   listSearchFields,
   listTotalFields,
   type BaseFieldDef,
@@ -19,7 +20,7 @@ import { createFilterTest } from "./filter-values.ts";
 import { GROUP_LIMIT, sortGroups, toGroupValue } from "./groups.ts";
 import {
   hasFilterOps,
-  hasValidThenBy,
+  hasValidSort,
   isCombineOr,
   listGroupFields,
 } from "./indexes.ts";
@@ -33,6 +34,7 @@ import { sortRows } from "./sort-rows.ts";
 const OPTION_LIMIT = 50;
 
 export function memoryCapabilities(def: BaseGridDef): DataSourceCapabilities {
+  const aggregateBy = listAggregateBy(def);
   const searchFields = listSearchFields(def);
   const filterOps = Object.fromEntries(
     def.fields.map((field) => [
@@ -53,7 +55,6 @@ export function memoryCapabilities(def: BaseGridDef): DataSourceCapabilities {
   return {
     holdsAllRows: true,
     searchIsOrdered: true,
-    facetCountsFollowFilters: true,
     narrowLimited: false,
     combineOr: true,
     isNarrowed: () => false,
@@ -61,17 +62,17 @@ export function memoryCapabilities(def: BaseGridDef): DataSourceCapabilities {
     filterOps,
     groupFields,
     canRun: (query) =>
+      hasValidSort(query, thenByFields) &&
       (query.group === null ||
         (!isCombineOr(query) && groupFields.includes(query.group))) &&
       hasFilterOps(filterOps, query) &&
       (query.search === null || searchFields.length > 0) &&
-      sortFields.includes(query.sort.field) &&
-      hasValidThenBy(query, thenByFields),
+      sortFields.includes(query.sort[0].field),
     sortFields,
     thenByFields,
     sortOrders: [],
     searchFields,
-    isFacetCountExact: () => true,
+    isFacetCountExact: (_query, field) => aggregateBy.includes(field),
   };
 }
 
@@ -141,7 +142,7 @@ function listLookupOptions(
 }
 
 function listAllTransitions(def: BaseGridDef): [string, string][] {
-  const values = (getFacetField(def)?.options ?? []).map(
+  const values = (getLaneField(def)?.options ?? []).map(
     (option) => option.value,
   );
   return values.flatMap((from) =>
@@ -152,6 +153,7 @@ function listAllTransitions(def: BaseGridDef): [string, string][] {
 }
 
 interface FacetTally {
+  field: string;
   value: string;
   count: number;
   sums: Record<string, number>;
@@ -196,13 +198,12 @@ export function createMemorySource(
       selected !== null &&
       selected.source === rows &&
       selected.query.sort === query.sort &&
-      selected.query.thenBy === query.thenBy &&
       sameFilters(selected.query, query);
     if (!fresh) {
       selected = {
         source: rows,
         query,
-        rows: sortRows(def, matching(query), query.sort, query.thenBy),
+        rows: sortRows(def, matching(query), query.sort),
       };
     }
     return (selected as Selection).rows;
@@ -239,26 +240,24 @@ export function createMemorySource(
         source: "live",
       }));
     },
-    fetchFacets: async (query) => {
-      const key = def.facet?.field;
-      if (!key) {
-        return [];
-      }
-      const others = query.filters.filter((filter) => filter.field !== key);
-      const tallies = new Map<string, FacetTally>();
-      for (const row of matching({ ...query, filters: others })) {
-        const value = String(row[key] ?? "");
-        const tally = tallies.get(value) ?? {
-          value,
-          count: 0,
-          sums: emptySums(totals),
-        };
-        tally.count += 1;
-        addToSums(tally.sums, totals, row);
-        tallies.set(value, tally);
-      }
-      return [...tallies.values()];
-    },
+    fetchFacets: async (query) =>
+      listAggregateBy(def).flatMap((key) => {
+        const others = query.filters.filter((filter) => filter.field !== key);
+        const tallies = new Map<string, FacetTally>();
+        for (const row of matching({ ...query, filters: others })) {
+          const value = String(row[key] ?? "");
+          const tally = tallies.get(value) ?? {
+            field: key,
+            value,
+            count: 0,
+            sums: emptySums(totals),
+          };
+          tally.count += 1;
+          addToSums(tally.sums, totals, row);
+          tallies.set(value, tally);
+        }
+        return [...tallies.values()];
+      }),
     fetchOptions: async (key, search) => {
       const field = getField(def, key);
       if (!field) {
@@ -310,8 +309,8 @@ export function createMemorySource(
     fetchExport: async (query, request) =>
       encodeCsv(listExportFields(def, request.columns), select(query)),
     fetchTransitions: async () => listAllTransitions(def),
-    changeFacetValue: async (id, to) => {
-      const key = def.facet?.field;
+    changeLane: async (id, to) => {
+      const key = def.laneField;
       const current = rows.find((row) => readRowKey(def, row) === id);
       if (!key || !current) {
         throw new SourceError("unknown_row", { id });

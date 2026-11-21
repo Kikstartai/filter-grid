@@ -27,11 +27,11 @@ export const SUB_ROUTES = [
   "limits",
   "export",
   "transitions",
-  "status",
+  "lane",
   "order",
 ] as const;
 
-export const POST_ROUTES: readonly SubRoute[] = ["status", "order"];
+export const POST_ROUTES: readonly SubRoute[] = ["lane", "order"];
 
 export type SubRoute = (typeof SUB_ROUTES)[number];
 
@@ -108,8 +108,10 @@ export function createHttpSource(
       readJson<TotalResult[]>(`${route("total")}?${filterParams(query)}`, {
         signal,
       }),
-    fetchFacets: (_query, signal) =>
-      readJson<FacetCount[]>(route("facets"), { signal }),
+    fetchFacets: (query, signal) =>
+      readJson<FacetCount[]>(`${route("facets")}?${filterParams(query)}`, {
+        signal,
+      }),
     fetchOptions: (field, search, signal) => {
       const params = new URLSearchParams({ field });
       if (search.query) {
@@ -144,9 +146,9 @@ export function createHttpSource(
     },
     fetchTransitions: (signal) =>
       readJson<[string, string][]>(route("transitions"), { signal }),
-    changeFacetValue: (id, to) => {
+    changeLane: (id, to) => {
       const body: MoveBody = { id, to };
-      return readJson<GridRow>(route("status"), postJson(body));
+      return readJson<GridRow>(route("lane"), postJson(body));
     },
     reorderRow: ({ id, after, before }) => {
       const body: ReorderBody = { id, after, before };

@@ -138,8 +138,7 @@ function DisabledSort() {
   return (
     <SortControl
       options={[{ value: "total", label: "Total" }]}
-      value="total"
-      direction="asc"
+      sort={[{ field: "total", direction: "asc" }]}
       onSortChange={noop}
       disabled
       reason="Not now"
@@ -396,8 +395,7 @@ describe("each base component mounts alone, with plain props and no provider", (
             { value: "created_at", label: "Created" },
             { value: "total", label: "Total", disabled: true },
           ]}
-          value="created_at"
-          direction="desc"
+          sort={[{ field: "created_at", direction: "desc" }]}
           onSortChange={noop}
         />
       </FilterBar>,
@@ -904,13 +902,16 @@ describe("each base component mounts alone, with plain props and no provider", (
         fields={TEST_FIELDS}
         {...ROW_WINDOW}
         totals={[
-          { field: TOTAL, value: { sum: 123456, rows: 2, source: "counter" } },
+          {
+            field: TOTAL,
+            value: { sum: 123456, rows: 2, source: "aggregate" },
+          },
         ]}
       />,
     );
     expect(html).toContain('data-part="grid-totals"');
     expect(html).toContain(
-      'data-type="money" data-total-field="total" data-total="counter"',
+      'data-type="money" data-total-field="total" data-total="aggregate"',
     );
     expect(html).toContain("1,234.56");
     expect(html).not.toContain('data-part="grid-total-caption"');
@@ -1094,10 +1095,10 @@ describe("messages", () => {
       <QueryGridMessagesProvider messages={{ countSources: { exact: "x" } }}>
         <CountDisplay
           status="idle"
-          value={{ count: 7, capped: false, source: "counter" }}
+          value={{ count: 7, capped: false, source: "aggregate" }}
         />
       </QueryGridMessagesProvider>,
     );
-    expect(html).toContain("exact, from the counter table");
+    expect(html).toContain("exact, from the aggregate table");
   });
 });

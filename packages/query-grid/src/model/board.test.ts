@@ -49,7 +49,7 @@ function createSource(calls: Calls): DataSource {
       calls.transitions += 1;
       return [["open", "done"]];
     },
-    changeFacetValue: async (id, to) => {
+    changeLane: async (id, to) => {
       calls.moves.push([id, to]);
       if (to === "open") {
         throw new SourceError("invalid_transition", {});
@@ -86,7 +86,7 @@ describe("lane queries", () => {
   test("each facet value gets the default sort with that value alone", () => {
     const sorted: QueryState = {
       ...BASE,
-      sort: { field: "total", direction: "asc" },
+      sort: [{ field: "total", direction: "asc" }],
     };
     expect(listLanes(sorted)).toEqual(["open", "done"]);
     expect(getLaneQueries(TEST_DEF, sorted, CAPABILITIES)?.get("open")).toEqual(

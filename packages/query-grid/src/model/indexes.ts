@@ -1,6 +1,7 @@
 import {
   getField,
   isRangeType,
+  listAggregateBy,
   resolveKeyField,
   listArrayIndexed,
   listGridIndexes,
@@ -20,14 +21,7 @@ import {
   resolveFieldKind,
   type FilterOp,
 } from "./operators.ts";
-import {
-  listSorts,
-  listThenBy,
-  SORT_MAX,
-  withThenBy,
-  type Filter,
-  type QueryState,
-} from "./query-state.ts";
+import { SORT_MAX, type Filter, type QueryState } from "./query-state.ts";
 import type { DataSourceCapabilities } from "./capabilities.ts";
 
 const GROUP_PROBE = ["x"];
@@ -127,9 +121,10 @@ export function listThenByFields(def: BaseGridDef): string[] {
     .map((field) => field.key);
 }
 
-export function hasValidThenBy(query: QueryState, allowed: string[]): boolean {
-  const keys = listSorts(query).map((sort) => sort.field);
+export function hasValidSort(query: QueryState, allowed: string[]): boolean {
+  const keys = query.sort.map((sort) => sort.field);
   return (
+    keys.length > 0 &&
     keys.length <= SORT_MAX &&
     new Set(keys).size === keys.length &&
     keys.slice(1).every((key) => allowed.includes(key))
@@ -204,14 +199,12 @@ function answersEquality(index: SortIndexDef, filters: Filter[]): boolean {
 
 // One btree read forward or backward gives every column the same direction, so a composite order is answered only when its columns all run the way the first does.
 function answersSort(index: SortIndexDef, query: QueryState): boolean {
-  const [first, ...then] = index.sort;
-  const thenBy = listThenBy(query);
+  const [lead] = query.sort;
   return (
-    first === query.sort.field &&
-    then.length === thenBy.length &&
-    thenBy.every(
+    index.sort.length === query.sort.length &&
+    query.sort.every(
       (sort, at) =>
-        sort.field === then[at] && sort.direction === query.sort.direction,
+        sort.field === index.sort[at] && sort.direction === lead.direction,
     )
   );
 }
@@ -267,8 +260,12 @@ export function isQueryIndexed(
     listSearchFields(def).length > 0 &&
     !isCombineOr(query) &&
     query.filters.every((filter) => classify(planner, filter) === "equality") &&
-    listSortFields(listGridIndexes(def)).includes(query.sort.field)
+    listSortFields(listGridIndexes(def)).includes(query.sort[0].field)
   );
+}
+
+function withLeadSort(query: QueryState): QueryState {
+  return { ...query, sort: query.sort.slice(0, 1) };
 }
 
 export function withoutFilters(query: QueryState): QueryState {
@@ -282,7 +279,7 @@ export function withoutFilters(query: QueryState): QueryState {
 }
 
 function listTerms(planner: Planner, query: QueryState): QueryState[] | null {
-  const base = withThenBy(withoutFilters(query), []);
+  const base = withLeadSort(withoutFilters(query));
   const terms: QueryState[] = [];
   for (const filter of query.filters) {
     const access = classify(planner, filter);
@@ -293,18 +290,20 @@ function listTerms(planner: Planner, query: QueryState): QueryState[] | null {
       (item) => sameSet(item.filter, [filter.field]) && item.sort.length === 1,
     );
     const sort =
-      access === "range" ? filter.field : (index?.sort[0] ?? base.sort.field);
+      access === "range"
+        ? filter.field
+        : (index?.sort[0] ?? base.sort[0].field);
     terms.push({
       ...base,
       filters: [filter],
-      sort: { ...base.sort, field: sort },
+      sort: [{ ...base.sort[0], field: sort }],
     });
   }
   return terms;
 }
 
 function planAny(planner: Planner, query: QueryState): QueryPlan | null {
-  if (!planner.sorts.some((index) => index.sort[0] === query.sort.field)) {
+  if (!planner.sorts.some((index) => index.sort[0] === query.sort[0].field)) {
     return null;
   }
   const terms = listTerms(planner, query);
@@ -326,7 +325,7 @@ function planAll(planner: Planner, query: QueryState): QueryPlan | null {
   const budgeted = pick(planner, query.filters, "budgeted");
   const narrow = pick(planner, query.filters, "narrow");
   const onSort = ranges
-    .filter((range) => range.field === query.sort.field)
+    .filter((range) => range.field === query.sort[0].field)
     .slice(0, 1);
   const indexed =
     budgeted.length > 0 &&
@@ -334,16 +333,16 @@ function planAll(planner: Planner, query: QueryState): QueryPlan | null {
     ranges.length === onSort.length;
   const ranged = { ...base, filters: [...equality, ...onSort] };
   const plain = { ...base, filters: equality };
-  const sorted = listThenBy(query).length > 0;
+  const sorted = query.sort.length > 1;
   // A core that drops a sort column is a narrowed one, so it never keeps a text or an array filter, and it keeps the range before it keeps the order: the range is what bounds the rows.
   const cores: QueryState[] = [
     ...(indexed
       ? [{ ...base, filters: [...equality, ...onSort, ...budgeted] }]
       : []),
     ranged,
-    ...(sorted ? [withThenBy(ranged, [])] : []),
+    ...(sorted ? [withLeadSort(ranged)] : []),
     plain,
-    ...(sorted ? [withThenBy(plain, [])] : []),
+    ...(sorted ? [withLeadSort(plain)] : []),
   ];
   const core = cores.find((candidate) => findIndex(planner, candidate));
   if (!core) {
@@ -355,7 +354,7 @@ function planAll(planner: Planner, query: QueryState): QueryPlan | null {
     narrow.length > 0 ||
     (!coreBudgeted && budgeted.length > 0) ||
     ranges.length > coreRanges.length ||
-    listThenBy(query).length > listThenBy(core).length;
+    query.sort.length > core.sort.length;
   return { core, narrowed, budgeted: coreBudgeted, terms: null };
 }
 
@@ -451,8 +450,8 @@ function isGroupRunnable(tier: Tier, query: QueryState): boolean {
 
 function isTierRunnable(tier: Tier, query: QueryState): boolean {
   if (
+    !hasValidSort(query, tier.thenByFields) ||
     !isGroupRunnable(tier, query) ||
-    !hasValidThenBy(query, tier.thenByFields) ||
     !hasFilterOps(tier.filterOps, query)
   ) {
     return false;
@@ -479,10 +478,10 @@ export function isQueryBudgeted(
 }
 
 export function isGroupNarrowed(
-  facetField: string | undefined,
+  aggregateBy: string[],
   query: QueryState,
 ): boolean {
-  return query.group !== null && query.group !== facetField;
+  return query.group !== null && !aggregateBy.includes(query.group);
 }
 
 function canonical(filters: Filter[]): string[] {
@@ -505,20 +504,26 @@ function describeBasis(def: IndexedGridDef, query: QueryState): string {
   return JSON.stringify(["or", canonical(query.filters)]);
 }
 
-export function isFacetOnlyQuery(
-  facetField: string | undefined,
+export function isAggregateFilter(
+  aggregateBy: string[],
+  filter: Filter,
+): boolean {
+  return (
+    aggregateBy.includes(filter.field) &&
+    filter.op === "any_of" &&
+    !filter.values.includes(null)
+  );
+}
+
+export function isAggregateQuery(
+  aggregateBy: string[],
   query: QueryState,
 ): boolean {
   return (
-    facetField !== undefined &&
+    aggregateBy.length > 0 &&
     query.search === null &&
     !isCombineOr(query) &&
-    query.filters.every(
-      (filter) =>
-        filter.field === facetField &&
-        filter.op === "any_of" &&
-        !filter.values.includes(null),
-    )
+    query.filters.every((filter) => isAggregateFilter(aggregateBy, filter))
   );
 }
 
@@ -526,16 +531,15 @@ export function gridDefCapabilities(
   def: IndexedGridDef,
 ): DataSourceCapabilities {
   const tier = readTier(def);
-  const facetField = def.facet?.field;
+  const aggregateBy = listAggregateBy(def);
   return {
     holdsAllRows: false,
     searchIsOrdered: false,
-    facetCountsFollowFilters: false,
     narrowLimited: true,
     combineOr: true,
     canRun: (query) => isTierRunnable(tier, query),
     isNarrowed: (query) =>
-      isGroupNarrowed(facetField, query) ||
+      isGroupNarrowed(aggregateBy, query) ||
       (planQuery(def, query)?.narrowed ?? false),
     narrowBasis: (query) => describeBasis(def, query),
     filterOps: tier.filterOps,
@@ -544,6 +548,7 @@ export function gridDefCapabilities(
     thenByFields: tier.thenByFields,
     sortOrders: listSortOrders(listGridIndexes(def)),
     searchFields: listSearchFields(def),
-    isFacetCountExact: (query) => isFacetOnlyQuery(facetField, query),
+    isFacetCountExact: (query, field) =>
+      aggregateBy.includes(field) && isAggregateQuery(aggregateBy, query),
   };
 }

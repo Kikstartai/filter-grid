@@ -15,10 +15,11 @@ export const TEST_INDEXES: IndexDef[] = [
 
 export const TEST_DEF: BaseGridDef = {
   id: "things",
-  defaultSort: { field: "created_at", direction: "desc" },
-  facet: { field: "status" },
-  totals: ["total", "number"],
-  search: TEST_SEARCH_FIELDS,
+  defaultSort: [{ field: "created_at", direction: "desc" }],
+  aggregateBy: ["status"],
+  laneField: "status",
+  totalFields: ["total", "number"],
+  searchFields: TEST_SEARCH_FIELDS,
   fields: [
     { key: "id", label: "ID", type: "id" },
     { key: "number", label: "Number", type: "integer" },
@@ -83,7 +84,7 @@ export function createTestSource(
     fetchLimits: async () => null,
     fetchExport: async () => "",
     fetchTransitions: none,
-    changeFacetValue: async (id) => ({ id }),
+    changeLane: async (id) => ({ id }),
     reorderRow: none,
     ...overrides,
   };

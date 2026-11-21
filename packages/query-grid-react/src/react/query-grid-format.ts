@@ -155,15 +155,14 @@ export function formatChip(
       return {
         id: chip.id,
         kind: chip.kind,
-        label: [
-          messages.chipSort({ label, direction: formatArrow(chip.direction) }),
-          ...chip.then.map((sort) =>
-            messages.chipSortThen({
+        label: chip.sort
+          .map((sort, at) =>
+            (at === 0 ? messages.chipSort : messages.chipSortThen)({
               label: formatSortLabel(messages, def, sort.field),
               direction: formatArrow(sort.direction),
             }),
-          ),
-        ].join(""),
+          )
+          .join(""),
         removable,
       };
   }

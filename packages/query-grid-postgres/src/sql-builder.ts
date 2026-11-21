@@ -15,7 +15,6 @@ import {
   readRowKey,
   resolveKeyField,
   listSearchFields,
-  listSorts,
   ORDER_DIGITS,
   PAGE_LIMIT_MAX,
   planQuery,
@@ -202,6 +201,11 @@ class Params {
   add(value: string, field: BaseFieldDef): string {
     this.values.push(value);
     return `$${this.values.length}::${SQL_CASTS[field.type]}`;
+  }
+
+  addTextList(values: string[]): string {
+    this.values.push(values);
+    return `$${this.values.length}::text[]`;
   }
 
   addText(value: string): string {
@@ -427,13 +431,13 @@ const CURSOR_NUMBER = /^-?\d{1,40}(\.\d{1,40})?(e[+-]?\d{1,3})?$/i;
 // The key follows the first sort column, so one index read forward or backward gives the whole order.
 function listOrderKeys(def: PostgresGridDef, query: QueryState): OrderKey[] {
   return [
-    ...listSorts(query).map((sort) => ({
+    ...query.sort.map((sort) => ({
       field: requireSortField(def, sort.field),
       direction: sort.direction,
     })),
     {
       field: requireField(def, resolveKeyField(def)),
-      direction: query.sort.direction,
+      direction: query.sort[0].direction,
     },
   ];
 }
@@ -584,7 +588,7 @@ export function buildCappedTotalSql(
   query: QueryState,
   cap: number = DEFAULT_LIMITS.countCap,
 ): SqlQuery {
-  const totals = def.totals ?? [];
+  const totals = def.totalFields ?? [];
   if (totals.length === 0) {
     throw new Error("the grid declares no totals");
   }
@@ -596,7 +600,7 @@ export function buildCappedTotalSql(
   );
   const core = planQuery(def, query)?.core ?? query;
   const order = isTotalOrdered(def, query)
-    ? ` ORDER BY ${[...listSorts(core).map((sort) => sort.field), resolveKeyField(def)].map(column).join(", ")}`
+    ? ` ORDER BY ${[...core.sort.map((sort) => sort.field), resolveKeyField(def)].map(column).join(", ")}`
     : "";
   return {
     text: `SELECT count(*)::int AS count, ${sums.join(", ")} FROM (SELECT ${amounts.join(", ")} FROM ${from(def)}${whereClause(clauses)}${order} LIMIT ${cap + 1}) capped`,
@@ -625,7 +629,7 @@ export function buildGroupSql(
   const label = field.lookup
     ? `, min(${column(requireField(def, field.lookup.labelField).key)})::text AS label`
     : "";
-  const sums = (def.totals ?? [])
+  const sums = (def.totalFields ?? [])
     .map(
       (key) =>
         `, coalesce(sum(${column(requireField(def, key).key)}), 0)::float8 AS ${sumColumn(key)}`,
@@ -637,16 +641,35 @@ export function buildGroupSql(
   };
 }
 
-export function buildFacetSql(def: PostgresGridDef): SqlQuery | null {
-  if (!def.facet) {
+// The aggregate's key columns hold text, so a filter's values are compared as text.
+export function buildAggregateSql(
+  def: PostgresGridDef,
+  filters: Filter[],
+  by: string | null,
+): SqlQuery | null {
+  if (!def.aggregateTable) {
     return null;
   }
-  const sums = (def.totals ?? [])
+  const params = new Params();
+  const clauses = filters.flatMap((filter) =>
+    filter.op === "any_of"
+      ? [
+          `${identifier(filter.field)} = ANY(${params.addTextList(listReal(filter.values))})`,
+        ]
+      : [],
+  );
+  const sums = (def.totalFields ?? [])
     .map(sumColumn)
-    .map((name) => `, ${name}::float8 AS ${name}`);
+    .map((name) => `, coalesce(sum(${name}), 0)::float8 AS ${name}`);
+  const key = by === null ? null : identifier(by);
+  const select = [
+    ...(key === null ? [] : [`${key} AS value`]),
+    `coalesce(sum(row_count), 0)::float8 AS count${sums.join("")}`,
+  ].join(", ");
+  const grouped = key === null ? "" : ` GROUP BY ${key}`;
   return {
-    text: `SELECT ${identifier(def.facet.field)} AS value, row_count::float8 AS count${sums.join("")} FROM ${identifier(def.facet.counterTable)}`,
-    values: [],
+    text: `SELECT ${select} FROM ${identifier(def.aggregateTable)}${whereClause(clauses)}${grouped}`,
+    values: params.values,
   };
 }
 
@@ -672,7 +695,7 @@ export function toPageResult(
   if (!hasNext || !last) {
     return { rows: page, nextCursor: null, hasNext: false };
   }
-  const sortValues = listSorts(query).map((sort) => {
+  const sortValues = query.sort.map((sort) => {
     const value = last[sort.field];
     if (value === null || value === undefined) {
       throw new Error(`sort column ${sort.field} is missing from the row`);

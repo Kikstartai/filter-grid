@@ -56,7 +56,7 @@ describe("the bound DataGrid", () => {
 
 describe("the bound FacetPanel", () => {
   test("it shows no count before the facet counts have loaded", () => {
-    const html = render(<FacetPanel />);
+    const html = render(<FacetPanel field="status" />);
     expect(html).toContain('data-facet="open"');
     expect(html.match(/data-facet-count="true"><\/bdi>/g)).toHaveLength(3);
   });
@@ -142,7 +142,7 @@ describe("an exclusion and a preset, bound", () => {
   });
 
   test("the facet panel presses the values that remain", () => {
-    const html = render(<FacetPanel />, "f.status.none_of=open");
+    const html = render(<FacetPanel field="status" />, "f.status.none_of=open");
     expect(html).toMatch(/data-facet="done"[^>]*aria-pressed="true"/);
     expect(html).toMatch(/data-facet="open"[^>]*aria-pressed="false"/);
   });

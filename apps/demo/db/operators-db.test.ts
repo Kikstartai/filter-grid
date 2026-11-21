@@ -770,8 +770,17 @@ describe("the text index on the orders table", () => {
       filters: [one("customer_name", "contains", "Mokoena")],
     };
     expect(isQueryBudgeted(ORDERS_GRID_DEF, query)).toBe(true);
+    // This checks the order, not the speed, so a slow moment on the shared database must not trip the search budget.
+    const limits = { ...DEFAULT_LIMITS, searchBudgetMs: 2_000 };
     calls.length = 0;
-    const first = await listGridPage(ORDERS_GRID_DEF, execute, query, 50);
+    const first = await listGridPage(
+      ORDERS_GRID_DEF,
+      execute,
+      query,
+      50,
+      undefined,
+      limits,
+    );
     expect(calls).toHaveLength(1);
     expect(first.rows).toHaveLength(50);
     for (const row of first.rows) {
@@ -784,6 +793,8 @@ describe("the text index on the orders table", () => {
       execute,
       { ...query, cursor: first.nextCursor },
       50,
+      undefined,
+      limits,
     );
     expect(second.rows[0].id).not.toBe(first.rows[49].id);
     expect(String(second.rows[0].created_at) <= stamps[49]).toBe(true);

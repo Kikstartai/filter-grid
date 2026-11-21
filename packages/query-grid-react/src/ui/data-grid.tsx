@@ -17,6 +17,7 @@ import {
   toProblem,
   type GroupHeader,
   type Problem,
+  resolveKeyField,
   type QueryState,
   type RowMove,
   type SortDirection,
@@ -174,6 +175,7 @@ function useGridControls() {
   const sortReasons = useSortReasons();
   return {
     fields: def.fields,
+    keyField: resolveKeyField(def),
     columns,
     onColumnsChange: store.setColumns,
     sorts: listSorts(query),
@@ -379,6 +381,7 @@ export function CardList({ titleField, badgeField }: CardListProps) {
   return (
     <BaseCardList
       fields={def.fields}
+      keyField={resolveKeyField(def)}
       {...rowWindow}
       titleField={titleField}
       badgeField={badgeField}

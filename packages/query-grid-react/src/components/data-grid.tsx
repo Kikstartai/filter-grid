@@ -26,6 +26,7 @@ import {
 
 import {
   formatValue,
+  readRowKey,
   resolveRowMove,
   type GridRow,
   type RowMove,
@@ -136,6 +137,7 @@ export interface DataGridProps extends RowWindow {
   onRowAction?: (value: string, row: GridRow) => unknown;
   reorder?: GridReorder;
   onRowReorder?: (move: RowMove) => void;
+  keyField?: string;
 }
 
 export interface DataGridRootProps extends DataGridProps {
@@ -174,7 +176,10 @@ function needsMoreRow(group: GridGroup): boolean {
   return group.hasNext || group.loading || Boolean(group.error);
 }
 
-function layoutGroups(groups: GridGroup[]): GroupedRows {
+function layoutGroups(
+  groups: GridGroup[],
+  keyOf: (row: GridRow) => string,
+): GroupedRows {
   const rows: GridRow[] = [];
   const entries: GridEntry[] = [];
   const rowItems: number[] = [];
@@ -185,7 +190,7 @@ function layoutGroups(groups: GridGroup[]): GroupedRows {
     }
     for (const row of group.rows) {
       rowItems.push(entries.length);
-      entries.push({ kind: "row", key: row.id, row: rows.length });
+      entries.push({ kind: "row", key: keyOf(row), row: rows.length });
       rows.push(row);
     }
     if (needsMoreRow(group)) {
@@ -213,6 +218,7 @@ interface DataGridContextValue {
   menu: MenuController<GridRow>;
   selection: SelectionControls;
   labelOf: (row: GridRow) => string;
+  keyOf: (row: GridRow) => string;
   state: ColumnState[];
   update: (change: ColumnUpdate) => void;
   layout: GridLayout;
@@ -250,7 +256,7 @@ interface SelectCellProps extends RowCellProps {
 }
 
 function SelectCell({ row, view }: SelectCellProps) {
-  const { handle } = useDataGrid();
+  const { handle, keyOf } = useDataGrid();
   const messages = useMessages();
   return (
     <div
@@ -266,15 +272,15 @@ function SelectCell({ row, view }: SelectCellProps) {
         role="checkbox"
         aria-label={messages.selectRow}
         aria-checked={view.selected}
-        data-select-row={row.id}
+        data-select-row={keyOf(row)}
         data-checked={view.selected ? "" : undefined}
         tabIndex={0}
-        onClick={(event) => handle.api.pressRow(row.id, event.nativeEvent)}
+        onClick={(event) => handle.api.pressRow(keyOf(row), event.nativeEvent)}
         onKeyDown={(event) => {
           if (event.key === " " || event.key === "Enter") {
             event.preventDefault();
             event.stopPropagation();
-            handle.api.pressRow(row.id, event.nativeEvent);
+            handle.api.pressRow(keyOf(row), event.nativeEvent);
           }
         }}
       >
@@ -293,12 +299,12 @@ interface ReorderHandleProps extends ReachableProps {
 }
 
 function ReorderHandle({ rail, row, reachable }: ReorderHandleProps) {
-  const { props, labelOf } = useDataGrid();
+  const { props, labelOf, keyOf } = useDataGrid();
   const messages = useMessages();
   return usePart(
     rail,
     "handle",
-    { value: row.id },
+    { value: keyOf(row) },
     withData(
       {
         type: "button" as const,
@@ -310,7 +316,7 @@ function ReorderHandle({ rail, row, reachable }: ReorderHandleProps) {
         style: { touchAction: "none" as const },
         children: <GripIcon />,
       },
-      { "data-reorder-handle": row.id },
+      { "data-reorder-handle": keyOf(row) },
     ),
     "button",
   );
@@ -351,7 +357,7 @@ interface OpenTargetProps extends RowCellProps {
 }
 
 function OpenTarget({ row, children }: OpenTargetProps) {
-  const { props } = useDataGrid();
+  const { props, keyOf } = useDataGrid();
   const { onRowOpen } = props;
   const href = props.rowHref?.(row);
   if (isSafeHref(href)) {
@@ -360,7 +366,7 @@ function OpenTarget({ row, children }: OpenTargetProps) {
         className="qg-row-open"
         href={href}
         tabIndex={-1}
-        data-row-open={row.id}
+        data-row-open={keyOf(row)}
         onClick={(event) => {
           if (onRowOpen && isPlainClick(event)) {
             event.preventDefault();
@@ -379,7 +385,7 @@ function OpenTarget({ row, children }: OpenTargetProps) {
     <Button
       className="qg-row-open"
       tabIndex={-1}
-      data-row-open={row.id}
+      data-row-open={keyOf(row)}
       onClick={() => onRowOpen(row)}
     >
       {children}
@@ -388,7 +394,7 @@ function OpenTarget({ row, children }: OpenTargetProps) {
 }
 
 function ActionsCell({ row, reachable }: ReachableProps) {
-  const { props, menu, labelOf } = useDataGrid();
+  const { props, menu, labelOf, keyOf } = useDataGrid();
   const messages = useMessages();
   if (!props.rowActions) {
     return null;
@@ -408,7 +414,7 @@ function ActionsCell({ row, reachable }: ReachableProps) {
         payload={row}
         className="qg-row-actions"
         aria-label={messages.rowActions({ label: labelOf(row) })}
-        data-row-actions={row.id}
+        data-row-actions={keyOf(row)}
         tabIndex={reachable ? 0 : -1}
       >
         <MoreIcon />
@@ -525,6 +531,7 @@ function GridRowPart({
   row,
   layout,
 }: GridRowPartProps) {
+  const { keyOf } = useDataGrid();
   return usePart(
     handle,
     "row",
@@ -539,7 +546,7 @@ function GridRowPart({
           <GridCells view={view} row={row} columns={layout.columns} />
         ),
       },
-      { "data-row": index, "data-row-id": row.id },
+      { "data-row": index, "data-row-id": keyOf(row) },
     ),
     "div",
   );
@@ -943,7 +950,8 @@ interface GridFrameProps extends DataGridRootProps {
 
 function GridFrame({ children, rail, keepRow, ...props }: GridFrameProps) {
   const { fields, resetKey, selectionKey, onSelectionChange } = props;
-  const grouped = props.groups ? layoutGroups(props.groups) : null;
+  const keyOf = (row: GridRow) => readRowKey({ key: props.keyField }, row);
+  const grouped = props.groups ? layoutGroups(props.groups, keyOf) : null;
   const rows = grouped?.rows ?? props.rows;
   const locale = useLocale();
   const currency = useCurrency();
@@ -991,6 +999,7 @@ function GridFrame({ children, rail, keepRow, ...props }: GridFrameProps) {
   };
   const handle = usePrimitive(sheet, {
     rows,
+    keyField: props.keyField,
     columns: columns.map((column) => column.field),
     locale,
     currency,
@@ -1052,12 +1061,13 @@ function GridFrame({ children, rail, keepRow, ...props }: GridFrameProps) {
             selectMatching: () => {
               setAllMatching(true);
               onSelectionChange?.({
-                ids: rows.map((row) => row.id),
+                ids: rows.map(keyOf),
                 allMatching: true,
               });
             },
           },
           labelOf,
+          keyOf,
           state,
           update,
           layout,
@@ -1083,12 +1093,19 @@ function formatRowLabel(
   }
   return first
     ? formatValue(first, row[first.key] ?? null, locale, currency)
-    : row.id;
+    : readRowKey({ key: props.keyField }, row);
 }
 
-function orderRows(rows: GridRow[], order: string[]): GridRow[] {
-  const byId = new Map(rows.map((row) => [row.id, row]));
-  const ordered = order.flatMap((id) => byId.get(id) ?? []);
+function orderRows(
+  rows: GridRow[],
+  order: string[],
+  keyOf: (row: GridRow) => string,
+): GridRow[] {
+  const byId = new Map(rows.map((row) => [keyOf(row), row]));
+  const ordered = order.flatMap((id) => {
+    const row = byId.get(id);
+    return row ? [row] : [];
+  });
   return ordered.length === rows.length ? ordered : rows;
 }
 
@@ -1097,10 +1114,11 @@ function ReorderableGrid(props: DataGridRootProps) {
   const locale = useLocale();
   const currency = useCurrency();
   const { rows, onRowReorder } = props;
-  const ids = rows.map((row) => row.id);
+  const keyOf = (row: GridRow) => readRowKey({ key: props.keyField }, row);
+  const ids = rows.map(keyOf);
   const first = props.fields.find((field) => !field.hidden);
   const labelOf = (id: string) => {
-    const row = rows.find((item) => item.id === id);
+    const row = rows.find((item) => keyOf(item) === id);
     return row
       ? formatRowLabel(props, first, row, locale, currency)
       : undefined;
@@ -1127,7 +1145,7 @@ function ReorderableGrid(props: DataGridRootProps) {
       children: (view: RailView) => (
         <GridFrame
           {...props}
-          rows={orderRows(rows, view.order)}
+          rows={orderRows(rows, view.order, keyOf)}
           rail={rail}
           keepRow={
             view.moving === null ? null : view.order.indexOf(view.moving)

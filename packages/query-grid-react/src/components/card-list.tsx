@@ -3,7 +3,7 @@
 import { createVirtualizer } from "@ui-sdk/core";
 import { useEffect, useState, type RefObject } from "react";
 
-import type { GridRow } from "@kikstart/query-grid";
+import { readRowKey, type GridRow } from "@kikstart/query-grid";
 
 import { FeedNotice, isWindowBlank, LoadedText } from "./feed-notice.tsx";
 import type { FieldDef, RowWindow } from "./fields.ts";
@@ -19,13 +19,22 @@ import { useVirtualItems } from "./use-virtual-items.ts";
 
 const CARD_ESTIMATE = 92;
 
-type LatestWindow = RefObject<Pick<RowWindow, "rows" | "onEndReached">>;
+interface ListWindow extends Pick<RowWindow, "rows" | "onEndReached"> {
+  keyField?: string;
+}
+
+type LatestWindow = RefObject<ListWindow>;
 
 function createListVirtualizer(latest: LatestWindow) {
   return createVirtualizer({
     count: () => latest.current.rows.length,
     estimate: () => CARD_ESTIMATE,
-    key: (index) => latest.current.rows[index]?.id ?? String(index),
+    key: (index) => {
+      const row = latest.current.rows[index];
+      return row
+        ? readRowKey({ key: latest.current.keyField }, row)
+        : String(index);
+    },
     overscan: 6,
     endThreshold: 40,
     onEnd: () => latest.current.onEndReached(),
@@ -54,11 +63,12 @@ interface CardProps {
   virtual: ListVirtualizer;
   index: number;
   start: number;
+  id: string;
   row: GridRow;
   fields: FieldDef[];
 }
 
-function Card({ virtual, index, start, row, fields }: CardProps) {
+function Card({ virtual, index, start, id, row, fields }: CardProps) {
   const messages = useMessages();
   const locale = useLocale();
   const currency = useCurrency();
@@ -66,7 +76,7 @@ function Card({ virtual, index, start, row, fields }: CardProps) {
   return (
     <article
       ref={(el) => virtual.measure(index, el)}
-      data-card={row.id}
+      data-card={id}
       data-index={index}
       className="qg-card-slot"
       style={{
@@ -118,11 +128,12 @@ export interface CardListProps extends RowWindow {
   fields: FieldDef[];
   titleField: string;
   badgeField: string;
+  keyField?: string;
 }
 
 export function CardList(props: CardListProps) {
-  const { rows, onEndReached, titleField, badgeField } = props;
-  const latest = useLatest({ rows, onEndReached });
+  const { rows, onEndReached, titleField, badgeField, keyField } = props;
+  const latest = useLatest({ rows, onEndReached, keyField });
   const [virtual] = useState(() => createListVirtualizer(latest));
   const { items, size } = useVirtualItems(virtual);
 
@@ -164,6 +175,7 @@ export function CardList(props: CardListProps) {
                     virtual={virtual}
                     index={item.index}
                     start={item.start}
+                    id={readRowKey({ key: keyField }, row)}
                     row={row}
                     fields={fields}
                   />,

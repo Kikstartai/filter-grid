@@ -7,7 +7,7 @@ import {
   formatProblem,
   getField,
   isValidFieldValue,
-  KEY_FIELD,
+  resolveKeyField,
   listExportFields,
   resolveLimits,
   type BaseFieldDef,
@@ -154,9 +154,12 @@ async function readMove(
   } | null;
   const id = body?.id;
   const to = body?.to;
-  if (typeof id !== "string" || !isValidFieldValue(def, KEY_FIELD, id)) {
+  if (
+    typeof id !== "string" ||
+    !isValidFieldValue(def, resolveKeyField(def), id)
+  ) {
     throw new QueryRejected("invalid_value", "invalid_value", {
-      field: KEY_FIELD,
+      field: resolveKeyField(def),
     });
   }
   const facet = def.facet?.field;
@@ -172,7 +175,16 @@ async function readMove(
 }
 
 function isRowId(def: PostgresGridDef, value: unknown): value is string {
-  return typeof value === "string" && isValidFieldValue(def, KEY_FIELD, value);
+  return (
+    typeof value === "string" &&
+    isValidFieldValue(def, resolveKeyField(def), value)
+  );
+}
+
+function normalizeRowId(def: PostgresGridDef, value: string): string {
+  return getField(def, resolveKeyField(def))?.type === "id"
+    ? value.toLowerCase()
+    : value;
 }
 
 async function readReorder(
@@ -185,7 +197,7 @@ async function readReorder(
     before?: unknown;
   } | null;
   const [id, after, before] = [body?.id, body?.after, body?.before].map(
-    (value) => (isRowId(def, value) ? value.toLowerCase() : null),
+    (value) => (isRowId(def, value) ? normalizeRowId(def, value) : null),
   );
   const given = [body?.after, body?.before].filter(
     (value) => value !== undefined && value !== null,
@@ -199,7 +211,7 @@ async function readReorder(
     !neighbours.includes(id);
   if (!valid) {
     throw new QueryRejected("invalid_value", "invalid_value", {
-      field: KEY_FIELD,
+      field: resolveKeyField(def),
     });
   }
   return { id, after, before };

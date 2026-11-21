@@ -7,6 +7,7 @@ import {
   type GridRow,
   type GridValue,
   type SortState,
+  readRowKey,
 } from "./grid-def.ts";
 
 export function toComparable(
@@ -79,7 +80,10 @@ export function sortRows(
           return order * keys[at].sign;
         }
       }
-      return compareValues(a.row.id, b.row.id) * first.sign;
+      return (
+        compareValues(readRowKey(def, a.row), readRowKey(def, b.row)) *
+        first.sign
+      );
     })
     .map((keyed) => keyed.row);
 }

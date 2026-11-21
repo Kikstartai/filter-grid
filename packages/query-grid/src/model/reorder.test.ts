@@ -111,7 +111,7 @@ describe("a move between two orders", () => {
 
 describe("the order values after a move", () => {
   test("the same values are dealt out again, and only the rows that changed come back", () => {
-    const changed = reorderRows("number", rows(), {
+    const changed = reorderRows("number", "id", rows(), {
       id: "d",
       index: 1,
       after: "a",
@@ -125,7 +125,7 @@ describe("the order values after a move", () => {
   });
 
   test("a move to the top goes before its new neighbour", () => {
-    const changed = reorderRows("number", rows(), {
+    const changed = reorderRows("number", "id", rows(), {
       id: "c",
       index: 0,
       after: null,
@@ -139,7 +139,7 @@ describe("the order values after a move", () => {
   });
 
   test("under a filter the moved row lands beside its visible neighbour and hidden rows keep a place", () => {
-    const changed = reorderRows("number", rows(), {
+    const changed = reorderRows("number", "id", rows(), {
       id: "e",
       index: 1,
       after: "a",
@@ -154,7 +154,7 @@ describe("the order values after a move", () => {
       { id: "b", number: 1 },
       { id: "c", number: 2 },
     ];
-    const first = reorderRows("number", tied, {
+    const first = reorderRows("number", "id", tied, {
       id: "b",
       index: 0,
       after: null,
@@ -168,7 +168,7 @@ describe("the order values after a move", () => {
       id,
       number: null,
     }));
-    const numbered = reorderRows("number", empty, {
+    const numbered = reorderRows("number", "id", empty, {
       id: "z",
       index: 0,
       after: null,
@@ -183,7 +183,7 @@ describe("the order values after a move", () => {
 
   test("an unknown row or neighbour changes nothing", () => {
     expect(
-      reorderRows("number", rows(), {
+      reorderRows("number", "id", rows(), {
         id: "z",
         index: 0,
         after: null,
@@ -191,7 +191,7 @@ describe("the order values after a move", () => {
       }),
     ).toEqual([]);
     expect(
-      reorderRows("number", rows(), {
+      reorderRows("number", "id", rows(), {
         id: "a",
         index: 0,
         after: "z",

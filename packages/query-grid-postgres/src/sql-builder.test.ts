@@ -403,7 +403,7 @@ describe("toPageResult", () => {
     expect(page.hasNext).toBe(true);
     expect(decodeCursor(page.nextCursor!)).toEqual({
       sortValues: [row(2).created_at as string],
-      id: row(2).id,
+      id: String(row(2).id),
     });
   });
 

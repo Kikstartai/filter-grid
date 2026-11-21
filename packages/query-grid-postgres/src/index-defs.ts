@@ -2,7 +2,7 @@ import {
   getField,
   indexId,
   isCurrencyCode,
-  KEY_FIELD,
+  resolveKeyField,
   listIndexProblems,
   listSortIndexes,
   type BaseFieldDef,
@@ -156,8 +156,9 @@ function validateTotals(def: PostgresGridDef): string[] {
 
 export function validateGridDef(def: PostgresGridDef): string[] {
   const problems: string[] = [];
-  if (!getField(def, KEY_FIELD)) {
-    problems.push(`the grid has no "${KEY_FIELD}" field`);
+  const key = resolveKeyField(def);
+  if (!getField(def, key)) {
+    problems.push(`the grid has no "${key}" field`);
   }
   if (def.search) {
     problems.push(...validateSearch(def, def.search));

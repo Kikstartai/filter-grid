@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { encodeQuery, type GridRow } from "@kikstart/query-grid";
+import { encodeQuery, readRowKey, type GridRow } from "@kikstart/query-grid";
 import {
   useQueryGridActions,
   useRowSelection,
@@ -62,7 +62,8 @@ function RowMenuItems() {
 
 export function DemoGrid({ def, labelField }: DemoGridProps) {
   const [note, setNote] = useState("");
-  const labelOf = (row: GridRow) => String(row[labelField] ?? row.id);
+  const labelOf = (row: GridRow) =>
+    String(row[labelField] ?? readRowKey(def, row));
   return (
     <DataGrid.Root
       rowLabel={labelOf}

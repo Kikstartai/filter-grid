@@ -1,5 +1,5 @@
 import {
-  KEY_FIELD,
+  resolveKeyField,
   listArrayIndexed,
   listSearchFields,
   listSortIndexes,
@@ -99,7 +99,7 @@ function indexDdl(
   const table = identifier(def.table);
   const create = createIndex(concurrently);
   const order = [...index.filter, ...index.sort];
-  const columns = [...order, KEY_FIELD]
+  const columns = [...order, resolveKeyField(def)]
     .map(identifier)
     .filter((column, position, all) => all.indexOf(column) === position);
   const name = shortenIdentifier(`${AUTO_PREFIX}${table}_${order.join("__")}`);

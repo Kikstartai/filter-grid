@@ -1,12 +1,13 @@
 import {
   getField,
   isRangeType,
-  KEY_FIELD,
+  resolveKeyField,
   listArrayIndexed,
   listSearchFields,
   listSortIndexes,
   listTextIndexed,
   type BaseFieldDef,
+  type BaseGridDef,
   type IndexDef,
   type IndexedGridDef,
   type SortIndexDef,
@@ -113,11 +114,13 @@ export function listSortOrders(indexes: IndexDef[]): string[][] {
 }
 
 // Over a narrowed set a further sort column is read and sorted in one pass, so it needs no index, only a value in every row: a nullable column has no keyset.
-export function listThenByFields(fields: BaseFieldDef[]): string[] {
-  return fields
+export function listThenByFields(def: BaseGridDef): string[] {
+  return def.fields
     .filter(
       (field) =>
-        !field.nullable && !isOverlapField(field) && field.key !== KEY_FIELD,
+        !field.nullable &&
+        !isOverlapField(field) &&
+        field.key !== resolveKeyField(def),
     )
     .map((field) => field.key);
 }
@@ -413,7 +416,7 @@ function readTier(def: IndexedGridDef): Tier {
     def,
     filterOps: listFilterOps(def),
     groupFields: listGroupFields(def.fields, readPlanner(def).filtered),
-    thenByFields: listThenByFields(def.fields),
+    thenByFields: listThenByFields(def),
   };
   tiers.set(def, tier);
   return tier;

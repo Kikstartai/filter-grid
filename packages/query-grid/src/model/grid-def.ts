@@ -17,7 +17,7 @@ export type SortDirection = "asc" | "desc";
 
 export type GridValue = string | number | boolean | string[] | null;
 
-export type GridRow = Record<string, GridValue> & { id: string };
+export type GridRow = Record<string, GridValue>;
 
 export const FIELD_RENDERS = ["text", "badge", "list"] as const;
 
@@ -77,6 +77,7 @@ export interface BaseGridDef<F extends BaseFieldDef = BaseFieldDef> {
   totals?: string[];
   search?: string[];
   orderField?: string;
+  key?: string;
 }
 
 // A btree over the filter columns, the sort columns and the key.
@@ -117,7 +118,15 @@ export function listArrayIndexed(indexes: IndexDef[]): string[] {
   return indexes.flatMap((index) => ("array" in index ? [index.array] : []));
 }
 
-export const KEY_FIELD = "id";
+export const DEFAULT_KEY_FIELD = "id";
+
+export function resolveKeyField(def: { key?: string }): string {
+  return def.key ?? DEFAULT_KEY_FIELD;
+}
+
+export function readRowKey(def: { key?: string }, row: GridRow): string {
+  return String(row[resolveKeyField(def)]);
+}
 export const DEFAULT_MAX_VALUES = 20;
 
 export function getField<F extends BaseFieldDef>(

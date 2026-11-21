@@ -63,7 +63,7 @@ function listLaneIds(board: Board): Record<string, string[]> {
   return Object.fromEntries(
     [...board.getState().lanes].map(([lane, feed]) => [
       lane,
-      feed.rows.map((row) => row.id),
+      feed.rows.map((row) => String(row.id)),
     ]),
   );
 }

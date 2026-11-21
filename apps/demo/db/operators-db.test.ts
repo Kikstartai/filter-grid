@@ -209,14 +209,20 @@ async function walk(
 function listFromPostgres(query: QueryState): Promise<string[]> {
   return walk(async (paged) => {
     const page = await listGridPage(DEF, execute, paged, 400);
-    return { ids: page.rows.map((row) => row.id), next: page.nextCursor };
+    return {
+      ids: page.rows.map((row) => String(row.id)),
+      next: page.nextCursor,
+    };
   }, query);
 }
 
 function listFromMemory(query: QueryState): Promise<string[]> {
   return walk(async (paged) => {
     const page = await memory.fetchPage(paged, 400, signal);
-    return { ids: page.rows.map((row) => row.id), next: page.nextCursor };
+    return {
+      ids: page.rows.map((row) => String(row.id)),
+      next: page.nextCursor,
+    };
   }, query);
 }
 

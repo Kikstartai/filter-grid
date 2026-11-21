@@ -85,13 +85,14 @@ Three npm packages in one repo, released together at one version.
 
 A host writes one object per grid and checks it with `satisfies GridDef & PostgresGridDef`.
 
-| Type              | Package  | Adds                                                                     |
-| ----------------- | -------- | ------------------------------------------------------------------------ |
-| `BaseGridDef`     | core     | `id`, `fields`, `defaultSort`, `facet`, `totals`, `search`, `orderField` |
-| `IndexedGridDef`  | core     | `indexes`                                                                |
-| `GridDef`         | React    | a `cell` on any field                                                    |
-| `PostgresGridDef` | Postgres | `table` and `facet.counterTable`                                         |
+| Type              | Package  | Adds                                                                            |
+| ----------------- | -------- | ------------------------------------------------------------------------------- |
+| `BaseGridDef`     | core     | `id`, `fields`, `defaultSort`, `facet`, `totals`, `search`, `orderField`, `key` |
+| `IndexedGridDef`  | core     | `indexes`                                                                       |
+| `GridDef`         | React    | a `cell` on any field                                                           |
+| `PostgresGridDef` | Postgres | `table` and `facet.counterTable`                                                |
 
+- `key` names the field that identifies a row, `id` when left out; `resolveKeyField(def)` gives the name and `readRowKey(def, row)` the value. Row ids, selection, board moves, reorders, the stable last sort and the cursor all read it, and on a Postgres grid it is the column of that name.
 - A field is `key`, `label`, `type` (`id`, `text`, `enum`, `integer`, `decimal`, `money`, `boolean`, `date`, `datetime`, `array`), `nullable`, `options`, a `lookup` for a large option list, `maxValues`, `currency` on a money field, `grouping: false` on an integer that names a row (an order number) so it drops the thousands separator, and the layout hints `width`, `pinned`, `hidden`, `wrap`, `render` (`text`, `badge`, `list`) and `tones`.
 - `orderField` names the number a manual order is kept in. Only a def with one reorders.
 - `nullable` is what makes a field optional: only such a field takes `blank` and `not_blank`.

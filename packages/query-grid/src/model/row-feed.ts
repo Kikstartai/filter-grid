@@ -1,6 +1,6 @@
 import type { DataSource } from "./data-source.ts";
 import type { Listener } from "./store.ts";
-import type { GridRow } from "./grid-def.ts";
+import { readRowKey, type GridRow } from "./grid-def.ts";
 import type { QueryState } from "./query-state.ts";
 import {
   createAbortable,
@@ -87,7 +87,9 @@ export function createFeed(
       }
       nextCursor = page.nextCursor;
       const capped = page.hasNext && page.nextCursor === null;
-      const fresh = page.rows.filter((row) => !insertedIds.has(row.id));
+      const fresh = page.rows.filter(
+        (row) => !insertedIds.has(readRowKey(def, row)),
+      );
       const sortLocally =
         sortsSearchLocally && query.search !== null && !capped;
       const state = feed.get();
@@ -161,7 +163,7 @@ export function createFeed(
     },
     patchRow: (id, patch) => {
       const rows = feed.get().rows.slice();
-      const index = rows.findIndex((row) => row.id === id);
+      const index = rows.findIndex((row) => readRowKey(def, row) === id);
       if (index < 0) {
         return;
       }
@@ -171,12 +173,12 @@ export function createFeed(
     removeRow: (id) => {
       insertedIds.delete(id);
       const { rows } = feed.get();
-      if (rows.some((row) => row.id === id)) {
-        set({ rows: rows.filter((row) => row.id !== id) });
+      if (rows.some((row) => readRowKey(def, row) === id)) {
+        set({ rows: rows.filter((row) => readRowKey(def, row) !== id) });
       }
     },
     insertRow: (index, row) => {
-      insertedIds.add(row.id);
+      insertedIds.add(readRowKey(def, row));
       const { rows } = feed.get();
       set({ rows: [...rows.slice(0, index), row, ...rows.slice(index)] });
     },

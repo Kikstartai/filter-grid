@@ -146,13 +146,13 @@ describe("keyset paging", () => {
         let cursor: string | null = null;
         for (let page = 0; page < 3; page++) {
           const result = await listPage({ ...query, cursor }, 50);
-          paged.push(...result.rows.map((row) => row.id));
+          paged.push(...result.rows.map((row) => String(row.id)));
           cursor = result.nextCursor;
           if (!cursor) {
             break;
           }
         }
-        expect(paged).toEqual(whole.rows.map((row) => row.id));
+        expect(paged).toEqual(whole.rows.map((row) => String(row.id)));
         expect(new Set(paged).size).toBe(paged.length);
       }
     }

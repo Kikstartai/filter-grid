@@ -64,6 +64,28 @@ describe("the key field", () => {
     expect(sorted.map((row) => row.customer_no)).toEqual(["c-1", "c-2", "c-3"]);
   });
 
+  test("a numeric key breaks ties by number, not text", () => {
+    const def: BaseGridDef = {
+      ...CUSTOMERS_DEF,
+      fields: CUSTOMERS_DEF.fields.map((field) =>
+        field.key === "customer_no" ? { ...field, type: "integer" } : field,
+      ),
+    };
+    const rows = [10, 9, 100].map((no) => ({ customer_no: no, rank: 1 }));
+    const sorted = sortRows(def, rows, { field: "rank", direction: "asc" });
+    expect(sorted.map((row) => row.customer_no)).toEqual([9, 10, 100]);
+    const changed = reorderRows("rank", "customer_no", rows, {
+      id: "100",
+      index: 0,
+      after: null,
+      before: "9",
+    });
+    expect(changed.map((row) => [row.customer_no, row.rank])).toEqual([
+      [9, 2],
+      [10, 3],
+    ]);
+  });
+
   test("a memory source changes and reorders rows found by the key", async () => {
     const source = createMemorySource(CUSTOMERS_DEF, listRows());
     const updated = await source.changeFacetValue("c-1", "done");

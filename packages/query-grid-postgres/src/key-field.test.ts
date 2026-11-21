@@ -40,6 +40,15 @@ describe("a grid keyed on customer_no", () => {
     );
   });
 
+  test("a nullable key is a problem", () => {
+    const fields = CUSTOMERS_DEF.fields.map((field) =>
+      field.key === "customer_no" ? { ...field, nullable: true } : field,
+    );
+    expect(validateGridDef({ ...CUSTOMERS_DEF, fields })).toContain(
+      'the key field "customer_no" must hold one value in every row',
+    );
+  });
+
   test("pages order by the key last", () => {
     expect(buildPageSql(CUSTOMERS_DEF, BASE, 50).text).toEndWith(
       "ORDER BY t.rank ASC, t.customer_no ASC LIMIT 51",

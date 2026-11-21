@@ -1,4 +1,9 @@
-import { getField, type BaseGridDef, type GridRow } from "./grid-def.ts";
+import {
+  getField,
+  type BaseGridDef,
+  type GridRow,
+  type GridValue,
+} from "./grid-def.ts";
 import type { Problem } from "./problems.ts";
 import { listThenBy, type QueryState } from "./query-state.ts";
 
@@ -81,6 +86,13 @@ export function resolveRowMove(
   };
 }
 
+function compareKeys(a: GridValue, b: GridValue): number {
+  if (typeof a === "number" && typeof b === "number") {
+    return a - b;
+  }
+  return String(a) < String(b) ? -1 : 1;
+}
+
 function compareOrder(
   field: string,
   key: string,
@@ -88,8 +100,7 @@ function compareOrder(
   b: GridRow,
 ): number {
   return (
-    Number(a[field] ?? 0) - Number(b[field] ?? 0) ||
-    (String(a[key]) < String(b[key]) ? -1 : 1)
+    Number(a[field] ?? 0) - Number(b[field] ?? 0) || compareKeys(a[key], b[key])
   );
 }
 

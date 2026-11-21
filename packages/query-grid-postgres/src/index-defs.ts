@@ -157,8 +157,11 @@ function validateTotals(def: PostgresGridDef): string[] {
 export function validateGridDef(def: PostgresGridDef): string[] {
   const problems: string[] = [];
   const key = resolveKeyField(def);
-  if (!getField(def, key)) {
+  const keyField = getField(def, key);
+  if (!keyField) {
     problems.push(`the grid has no "${key}" field`);
+  } else if (keyField.nullable || keyField.type === "array") {
+    problems.push(`the key field "${key}" must hold one value in every row`);
   }
   if (def.search) {
     problems.push(...validateSearch(def, def.search));

@@ -369,13 +369,15 @@ describe("index helper properties", () => {
   );
 
   test(
-    "the group fields are the equality fields in the def's order, never a bare id",
+    "the group fields are the equality fields in the def's order, never a bare id or a list",
     () => {
       fc.assert(
         fc.property(fc.subarray(WIDE_KEYS), (equals) => {
           const groups = listGroupFields(WIDE_DEF.fields, equals);
           expect(groups).toEqual(
-            WIDE_KEYS.filter((key) => equals.includes(key) && key !== "id"),
+            WIDE_KEYS.filter(
+              (key) => equals.includes(key) && key !== "id" && key !== "tags",
+            ),
           );
         }),
         FC_PARAMS,
@@ -436,12 +438,13 @@ describe("what a field takes", () => {
     ...patch,
   });
 
-  test("an id groups only through a lookup, text is text, an array overlaps", () => {
+  test("an id groups only through a lookup, a list never groups, text is text, an array overlaps", () => {
     expect(isGroupField(field({ type: "id" }))).toBe(false);
     expect(
       isGroupField(field({ type: "id", lookup: { labelField: "name" } })),
     ).toBe(true);
     expect(isGroupField(field({ type: "enum" }))).toBe(true);
+    expect(isGroupField(field({ type: "array" }))).toBe(false);
     expect(isTextField(field({}))).toBe(true);
     expect(isTextField(field({ type: "text", options: [] }))).toBe(false);
     expect(isOverlapField(field({ type: "array" }))).toBe(true);

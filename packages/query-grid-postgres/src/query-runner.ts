@@ -254,17 +254,15 @@ async function listNarrowSettings(
 }
 
 function listFacetGroupValues(
-  field: BaseFieldDef | null,
+  field: BaseFieldDef,
   selected: Filter[],
 ): string[] {
-  const options = (field?.options ?? []).map((option) => option.value);
-  const values = field?.nullable ? [...options, BLANK_GROUP] : options;
-  return values.filter(
-    (value) =>
-      field === null ||
-      selected.every((filter) =>
-        matchesFilter(field, filter, value === BLANK_GROUP ? null : value),
-      ),
+  const options = (field.options ?? []).map((option) => option.value);
+  const values = field.nullable ? [...options, BLANK_GROUP] : options;
+  return values.filter((value) =>
+    selected.every((filter) =>
+      matchesFilter(field, filter, value === BLANK_GROUP ? null : value),
+    ),
   );
 }
 
@@ -295,13 +293,17 @@ async function listFacetGroups(
   const narrow = await listNarrowSettings(def, execute, query, limits, signal);
   const own = listFieldFilters(query, key);
   const others = query.filters.filter((filter) => filter.field !== key);
-  const values = listFacetGroupValues(getField(def, key), own);
+  const field = getField(def, key);
+  if (!field) {
+    return { groups: [], source: "live", truncated: false };
+  }
+  const values = listFacetGroupValues(field, own);
   const cap = limits.countCap;
   const groups = await Promise.all(
     values.map(async (value): Promise<GroupHeader> => {
       const valued = {
         ...query,
-        filters: [...others, toGroupFilter(key, value)],
+        filters: [...others, toGroupFilter(field, value)],
       };
       const [row] = await runFiltered<{ count: number }>(
         def,

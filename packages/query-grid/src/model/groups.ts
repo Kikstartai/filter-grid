@@ -7,8 +7,13 @@ import {
   type GridRow,
   type GridValue,
 } from "./grid-def.ts";
-import type { Filter, QueryState } from "./query-state.ts";
+import {
+  TEXT_MAX_LENGTH,
+  type Filter,
+  type QueryState,
+} from "./query-state.ts";
 import { createAbortable, isAbort, type LoadStatus } from "./load.ts";
+import { resolveFieldKind } from "./operators.ts";
 import { toProblem, type Problem } from "./problems.ts";
 import { createQueryStore } from "./query-store.ts";
 import { createFeed, type Feed } from "./row-feed.ts";
@@ -43,8 +48,13 @@ export interface Grouping {
   loadMore: (value: string) => void;
 }
 
-export function getGroupQuery(query: QueryState, value: string): QueryState {
-  if (query.group === null) {
+export function getGroupQuery(
+  def: BaseGridDef,
+  query: QueryState,
+  value: string,
+): QueryState {
+  const field = query.group === null ? null : getField(def, query.group);
+  if (!field) {
     return query;
   }
   return {
@@ -52,26 +62,43 @@ export function getGroupQuery(query: QueryState, value: string): QueryState {
     group: null,
     cursor: null,
     filters: [
-      ...query.filters.filter((filter) => filter.field !== query.group),
-      toGroupFilter(query.group, value),
+      ...query.filters.filter((filter) => filter.field !== field.key),
+      toGroupFilter(field, value),
     ],
   };
 }
 
-export function toGroupFilter(field: string, value: string): Filter {
-  return value === BLANK_GROUP
-    ? { field, op: "blank" }
-    : { field, op: "any_of", values: [value] };
+// A set field takes its value as a one-item list; every other kind takes equals, the operator its equality index answers.
+export function toGroupFilter(field: BaseFieldDef, value: string): Filter {
+  const { key } = field;
+  if (value === BLANK_GROUP) {
+    return { field: key, op: "blank" };
+  }
+  const kind = resolveFieldKind(field);
+  return kind === "choice" || kind === "array"
+    ? { field: key, op: "any_of", values: [value] }
+    : { field: key, op: "equals", value };
+}
+
+// An equals filter trims its text and caps its length, so a text it would read as another value heads no group, since its group query could never open on it.
+function isGroupText(text: string): boolean {
+  return (
+    text.length > 0 && text.length <= TEXT_MAX_LENGTH && text === text.trim()
+  );
 }
 
 export function toGroupValue(
   field: BaseFieldDef | null,
   value: GridValue | undefined,
 ): string | null {
-  if (value !== null && value !== undefined) {
-    return String(value);
+  if (value === null || value === undefined) {
+    return field?.nullable ? BLANK_GROUP : null;
   }
-  return field?.nullable ? BLANK_GROUP : null;
+  const text = String(value);
+  if (field && resolveFieldKind(field) === "text" && !isGroupText(text)) {
+    return null;
+  }
+  return text;
 }
 
 export function sortGroups(
@@ -165,7 +192,7 @@ export function createGrouping(
     if (known) {
       return known;
     }
-    const groupQuery = getGroupQuery(query, value);
+    const groupQuery = getGroupQuery(def, query, value);
     const rows = createQueryStore(def, source.capabilities, groupQuery);
     if (rows.getQuery() !== groupQuery) {
       return null;

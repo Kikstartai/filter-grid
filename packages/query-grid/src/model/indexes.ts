@@ -131,7 +131,11 @@ export function hasValidThenBy(query: QueryState, allowed: string[]): boolean {
   );
 }
 
+// A row holds many values of a list, so it would sit in no one group.
 export function isGroupField(field: BaseFieldDef): boolean {
+  if (isOverlapField(field)) {
+    return false;
+  }
   return field.type !== "id" || field.lookup !== undefined;
 }
 

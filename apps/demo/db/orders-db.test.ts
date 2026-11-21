@@ -565,7 +565,7 @@ describe("grouping", () => {
     const page = await listGridPage(
       ORDERS_GRID_DEF,
       execute,
-      getGroupQuery(query, largest.value),
+      getGroupQuery(ORDERS_GRID_DEF, query, largest.value),
       1000,
     );
     expect(page.rows).toHaveLength(largest.count);

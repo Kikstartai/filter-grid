@@ -3,6 +3,8 @@ import fc from "fast-check";
 
 import { listFilterChips } from "./chips.ts";
 import type { BaseFieldDef, GridRow, GridValue } from "./grid-def.ts";
+import { checkFilterOps, validateQueryValues } from "./query-validate.ts";
+import { resolveFieldKind } from "./operators.ts";
 import type { Filter, QueryState } from "./query-state.ts";
 import type { NarrowedState, OfferContext } from "./capabilities.ts";
 import {
@@ -22,9 +24,11 @@ import {
 import { matchesFilter } from "./filter-values.ts";
 import {
   arbitraryCell,
+  arbitraryDecimal,
   FC_PARAMS,
   FC_TIMEOUT,
   getWideField,
+  WIDE_DEF,
 } from "./query.fixture.ts";
 import { gridDefCapabilities, isFacetOnlyQuery, planQuery } from "./indexes.ts";
 import type { IndexedGridDef } from "./grid-def.ts";
@@ -210,7 +214,7 @@ describe("review fixes", () => {
     ]);
     expect(blank?.count).toBe(2);
     const page = await source.fetchPage(
-      getGroupQuery(query, BLANK_GROUP),
+      getGroupQuery(TEST_DEF, query, BLANK_GROUP),
       10,
       signal,
     );
@@ -293,7 +297,7 @@ describe("the query of one group", () => {
       group: "region",
       filters: [{ field: "status", op: "any_of", values: ["open"] }],
     };
-    expect(getGroupQuery(query, "north")).toEqual({
+    expect(getGroupQuery(TEST_DEF, query, "north")).toEqual({
       ...query,
       group: null,
       filters: [
@@ -303,6 +307,7 @@ describe("the query of one group", () => {
     });
     expect(
       getGroupQuery(
+        TEST_DEF,
         {
           ...query,
           filters: [
@@ -312,7 +317,7 @@ describe("the query of one group", () => {
         "south",
       ).filters,
     ).toEqual([{ field: "region", op: "any_of", values: ["south"] }]);
-    expect(getGroupQuery(query, BLANK_GROUP).filters).toEqual([
+    expect(getGroupQuery(TEST_DEF, query, BLANK_GROUP).filters).toEqual([
       { field: "status", op: "any_of", values: ["open"] },
       { field: "region", op: "blank" },
     ]);
@@ -493,7 +498,7 @@ describe("the in-memory source groups", () => {
       [BLANK_GROUP, 3],
     ]);
     const page = await source.fetchPage(
-      getGroupQuery({ ...BASE, group: "note" }, BLANK_GROUP),
+      getGroupQuery(TEST_DEF, { ...BASE, group: "note" }, BLANK_GROUP),
       20,
       signal,
     );
@@ -552,28 +557,25 @@ const GROUPED = ["status", "kind", "flag", "number", "name", "note", "day"].map(
   getWideField,
 );
 
-// Postgres groups an empty text apart from NULL, so only the in-memory source folds it into the blank group, and the pure pair is checked without it.
-function arbitraryGroupCell(field: BaseFieldDef): fc.Arbitrary<GridValue> {
-  return arbitraryCell(field).filter((cell) => cell !== "");
-}
-
 describe("group properties", () => {
   test(
-    "the filter of a cell's group matches that cell, and a blank cell has a group only on a nullable field",
+    "the filter of a cell's group matches that cell; a blank cell has a group only on a nullable field, and only text may have none",
     () => {
       const arbitrary = fc
         .constantFrom(...GROUPED)
-        .chain((field) =>
-          fc.tuple(fc.constant(field), arbitraryGroupCell(field)),
-        );
+        .chain((field) => fc.tuple(fc.constant(field), arbitraryCell(field)));
       fc.assert(
         fc.property(arbitrary, ([field, cell]) => {
           const value = toGroupValue(field, cell);
           if (value === null) {
-            expect(cell === null && field.nullable !== true).toBe(true);
+            expect(
+              cell === null
+                ? field.nullable !== true
+                : resolveFieldKind(field) === "text",
+            ).toBe(true);
             return;
           }
-          const filter = toGroupFilter(field.key, value);
+          const filter = toGroupFilter(field, value);
           expect(matchesFilter(field, filter, cell)).toBe(true);
         }),
         FC_PARAMS,
@@ -581,4 +583,75 @@ describe("group properties", () => {
     },
     FC_TIMEOUT,
   );
+});
+
+const EVERY_FIELD_INDEXED: IndexedGridDef = {
+  ...WIDE_DEF,
+  indexes: WIDE_DEF.fields.map((field) => ({
+    filter: [field.key],
+    sort: ["created_at"],
+  })),
+};
+
+// A server reads each group value as Postgres writes it as text, which never puts a number in exponent form.
+function arbitraryServerCell(field: BaseFieldDef): fc.Arbitrary<GridValue> {
+  return field.type === "decimal"
+    ? fc.option(arbitraryDecimal)
+    : arbitraryCell(field);
+}
+
+describe("a group a server offers", () => {
+  test(
+    "opens with a query the server accepts, whatever the group field's kind",
+    () => {
+      const groupFields =
+        gridDefCapabilities(EVERY_FIELD_INDEXED).groupFields.map(getWideField);
+      const arbitrary = fc
+        .constantFrom(...groupFields)
+        .chain((field) =>
+          fc.tuple(fc.constant(field), arbitraryServerCell(field)),
+        );
+      fc.assert(
+        fc.property(arbitrary, ([field, cell]) => {
+          const value = toGroupValue(field, cell);
+          if (value === null) {
+            return;
+          }
+          const query = getGroupQuery(
+            EVERY_FIELD_INDEXED,
+            { ...defaultQuery(EVERY_FIELD_INDEXED), group: field.key },
+            value,
+          );
+          expect(checkFilterOps(EVERY_FIELD_INDEXED, query)).toBeNull();
+          expect(validateQueryValues(EVERY_FIELD_INDEXED, query)).toBeNull();
+        }),
+        FC_PARAMS,
+      );
+    },
+    FC_TIMEOUT,
+  );
+
+  test("a text or number group opens on equals, a choice on a one-value list", () => {
+    const query = { ...defaultQuery(EVERY_FIELD_INDEXED), group: "name" };
+    expect(getGroupQuery(EVERY_FIELD_INDEXED, query, "Acme").filters).toEqual([
+      { field: "name", op: "equals", value: "Acme" },
+    ]);
+    expect(
+      getGroupQuery(EVERY_FIELD_INDEXED, { ...query, group: "number" }, "7")
+        .filters,
+    ).toEqual([{ field: "number", op: "equals", value: "7" }]);
+    expect(
+      getGroupQuery(EVERY_FIELD_INDEXED, { ...query, group: "kind" }, "a")
+        .filters,
+    ).toEqual([{ field: "kind", op: "any_of", values: ["a"] }]);
+  });
+
+  test("a text the equals filter would read as another value heads no group", () => {
+    const name = getWideField("name");
+    expect(toGroupValue(name, "")).toBeNull();
+    expect(toGroupValue(name, "  ")).toBeNull();
+    expect(toGroupValue(name, "Acme ")).toBeNull();
+    expect(toGroupValue(name, "x".repeat(81))).toBeNull();
+    expect(toGroupValue(name, "Acme")).toBe("Acme");
+  });
 });

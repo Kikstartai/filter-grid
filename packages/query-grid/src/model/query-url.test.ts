@@ -2,221 +2,31 @@ import { describe, expect, test } from "bun:test";
 import fc from "fast-check";
 
 import { DATE_PRESETS } from "./date-presets.ts";
-import {
-  getField,
-  type BaseFieldDef,
-  type BaseGridDef,
-  type SortState,
-} from "./grid-def.ts";
-import { TEST_DEF } from "./grid-def.fixture.ts";
-import { createMemorySource } from "./memory-source.ts";
 import { toLiteralQuery } from "./literal-filters.ts";
-import {
-  FILTER_OPS,
-  getOperatorShape,
-  listFixedValues,
-  resolveFieldKind,
-  type FilterOp,
-} from "./operators.ts";
+import { FILTER_OPS } from "./operators.ts";
 import { defaultQuery } from "./query-actions.ts";
-import {
-  FILTER_MAX,
-  SORT_MAX,
-  TEXT_MAX_LENGTH,
-  withThenBy,
-  type Filter,
-  type QueryState,
-} from "./query-state.ts";
+import type { QueryState } from "./query-state.ts";
 import { normalizeQuery } from "./query-store.ts";
 import { decodeQuery, encodeQuery, listQueryKeys } from "./query-url.ts";
+import { validateQueryValues } from "./query-validate.ts";
 import {
-  SEARCH_MAX_LENGTH,
-  SEARCH_MIN_LENGTH,
-  validateQueryValues,
-} from "./query-validate.ts";
+  arbitraryQuery,
+  arbitraryText,
+  FC_PARAMS,
+  FC_TIMEOUT,
+  SEPARATORS,
+  WIDE_CAPABILITIES,
+  WIDE_DEF,
+} from "./query.fixture.ts";
 
-const DEF: BaseGridDef = {
-  ...TEST_DEF,
-  fields: [
-    ...TEST_DEF.fields,
-    {
-      key: "kind",
-      label: "Kind",
-      type: "enum",
-      nullable: true,
-      options: [
-        { value: "a", label: "A" },
-        { value: "b", label: "B" },
-        { value: "c", label: "C" },
-      ],
-    },
-    { key: "flag", label: "Flag", type: "boolean" },
-    { key: "ratio", label: "Ratio", type: "decimal" },
-    { key: "day", label: "Day", type: "date" },
-    { key: "tags", label: "Tags", type: "array" },
-  ],
-};
-const CAPABILITIES = createMemorySource(DEF, []).capabilities;
-const FC_RUNS = Number(process.env.FC_RUNS) || 0;
-const PARAMS = FC_RUNS > 0 ? { numRuns: FC_RUNS } : {};
-const TIMEOUT = FC_RUNS > 0 ? 600_000 : 5_000;
-const SEPARATORS = ["..", "!", "(", ")", ",", ".", "&", "=", "+", "%", " "];
+const DEF = WIDE_DEF;
+const CAPABILITIES = WIDE_CAPABILITIES;
+const PARAMS = FC_PARAMS;
+const TIMEOUT = FC_TIMEOUT;
 const KEY_NAMES = ["q", "sort", "match", "group", "cursor"];
 const OLD_PREFIXES = ["f.", "o.", "r.", "c.", "nc.", "sw.", "ew.", "ne."];
 const BLANK_TOKEN = "_empty";
-
-const unit = fc.oneof(
-  fc.constantFrom(...SEPARATORS),
-  fc.string({ unit: "binary", minLength: 1, maxLength: 1 }),
-);
-const text = fc.string({ unit, maxLength: 12 });
-
-const day = fc
-  .date({
-    min: new Date("1000-01-01T00:00:00Z"),
-    max: new Date("9999-12-31T23:59:59Z"),
-    noInvalidDate: true,
-  })
-  .map((date) => date.toISOString());
-
-function listBoundValues(field: BaseFieldDef): fc.Arbitrary<string> {
-  switch (field.type) {
-    case "decimal":
-      return fc
-        .tuple(fc.integer(), fc.option(fc.nat({ max: 999_999_999 })))
-        .map(([whole, part]) =>
-          part === null ? `${whole}` : `${whole}.${part}`,
-        );
-    case "date":
-      return day.map((value) => value.slice(0, 10));
-    case "datetime":
-      return fc.oneof(
-        day,
-        day.map((value) => value.slice(0, 10)),
-      );
-    default:
-      return fc.integer().map(String);
-  }
-}
-
-const textValue = text.filter((value) => {
-  const length = value.trim().length;
-  return length > 0 && length <= TEXT_MAX_LENGTH;
-});
-
-function listOperandValues(field: BaseFieldDef): fc.Arbitrary<string> {
-  return resolveFieldKind(field) === "text"
-    ? textValue
-    : listBoundValues(field);
-}
-
-function listChoiceValues(field: BaseFieldDef): fc.Arbitrary<string[]> {
-  const fixed = listFixedValues(field);
-  if (fixed) {
-    return fc.subarray(fixed, { minLength: 1 });
-  }
-  if (field.type === "id") {
-    return fc.uniqueArray(fc.uuid(), { minLength: 1, maxLength: 3 });
-  }
-  return fc.uniqueArray(
-    text.filter((value) => value.length > 0),
-    { minLength: 1, maxLength: 4 },
-  );
-}
-
-function listListValues(
-  field: BaseFieldDef,
-  op: FilterOp,
-): fc.Arbitrary<(string | null)[]> {
-  const values = listChoiceValues(field);
-  if (field.nullable !== true || op === "all_of") {
-    return values;
-  }
-  return fc
-    .tuple(values, fc.boolean())
-    .map(([picked, blank]): (string | null)[] =>
-      blank ? [...picked, null] : picked,
-    );
-}
-
-function listFilter(field: BaseFieldDef, op: FilterOp): fc.Arbitrary<Filter> {
-  const { key } = field;
-  switch (getOperatorShape(op)) {
-    case "one":
-      return listOperandValues(field).map(
-        (value) => ({ field: key, op, value }) as Filter,
-      );
-    case "pair":
-      return fc
-        .tuple(listOperandValues(field), listOperandValues(field))
-        .map(([min, max]) => ({ field: key, op, min, max }) as Filter);
-    case "list":
-      return listListValues(field, op).map(
-        (values) => ({ field: key, op, values }) as Filter,
-      );
-    case "preset":
-      return fc
-        .constantFrom(...DATE_PRESETS)
-        .map((preset) => ({ field: key, op: "in_period", preset }) as Filter);
-    case "none":
-      return fc.constant({ field: key, op } as Filter);
-  }
-}
-
-const filterArbitraries = Object.entries(CAPABILITIES.filterOps).flatMap(
-  ([key, ops]) => {
-    const field = getField(DEF, key);
-    return field ? ops.map((op) => listFilter(field, op)) : [];
-  },
-);
-
-// The URL holds one key per field and operator, so a list or a valueless filter appears once per field and operator.
-function filterIdentity(filter: Filter): string {
-  const shape = getOperatorShape(filter.op);
-  return shape === "list" || shape === "none"
-    ? `${filter.field}:${filter.op}`
-    : JSON.stringify(filter);
-}
-
-const arbitrarySorts: fc.Arbitrary<SortState[]> = fc.uniqueArray(
-  fc.record({
-    field: fc.constantFrom(...CAPABILITIES.sortFields),
-    direction: fc.constantFrom("asc" as const, "desc" as const),
-  }),
-  {
-    minLength: 1,
-    maxLength: SORT_MAX,
-    selector: (sort) => sort.field,
-  },
-);
-
-const searchValue = fc
-  .string({ unit, minLength: SEARCH_MIN_LENGTH, maxLength: SEARCH_MAX_LENGTH })
-  .filter((value) => {
-    const length = value.trim().length;
-    return length >= SEARCH_MIN_LENGTH && length <= SEARCH_MAX_LENGTH;
-  });
-
-function isUsable(query: QueryState): boolean {
-  return normalizeQuery(DEF, CAPABILITIES, query) === query;
-}
-
-const arbitraryQuery: fc.Arbitrary<QueryState> = fc
-  .record({
-    filters: fc.uniqueArray(fc.oneof(...filterArbitraries), {
-      maxLength: FILTER_MAX,
-      selector: filterIdentity,
-    }),
-    combine: fc.constantFrom("and" as const, "or" as const),
-    search: fc.option(searchValue),
-    sorts: arbitrarySorts,
-    group: fc.option(fc.constantFrom(...CAPABILITIES.groupFields)),
-    cursor: fc.option(text),
-  })
-  .map(({ sorts: [sort, ...thenBy], ...rest }) =>
-    withThenBy({ ...rest, sort }, thenBy),
-  )
-  .filter(isUsable);
+const text = arbitraryText;
 
 const fieldKey = fc.oneof(
   fc.constantFrom(...DEF.fields.map((field) => field.key)),

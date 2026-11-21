@@ -1,10 +1,21 @@
 import { describe, expect, test } from "bun:test";
+import fc from "fast-check";
 
+import { matchesFilter } from "./filter-values.ts";
 import type { GridRow } from "./grid-def.ts";
-import type { QueryState } from "./query-state.ts";
+import type { Filter, QueryState } from "./query-state.ts";
 import { TEST_DEF } from "./grid-def.fixture.ts";
-import { createMemorySource } from "./memory-source.ts";
+import { createMemorySource, filterRows } from "./memory-source.ts";
 import { defaultQuery } from "./query-actions.ts";
+import {
+  arbitraryFilter,
+  arbitraryRows,
+  arbitrarySearch,
+  FC_PARAMS,
+  FC_TIMEOUT,
+  getWideField,
+  WIDE_DEF,
+} from "./query.fixture.ts";
 
 const ROWS: GridRow[] = Array.from({ length: 40 }, (_, index) => ({
   id: `row-${String(index).padStart(2, "0")}`,
@@ -191,4 +202,84 @@ describe("the in-memory source", () => {
       "Smith 15",
     ]);
   });
+});
+
+const WIDE_BASE = defaultQuery(WIDE_DEF);
+const SEARCH_FIELDS = ["name", "note"];
+
+function filterOne(rows: GridRow[], filter: Filter): GridRow[] {
+  return filterRows(WIDE_DEF, rows, { ...WIDE_BASE, filters: [filter] });
+}
+
+describe("filter rows properties", () => {
+  test(
+    "one filter keeps exactly the rows whose cell it matches, in their order",
+    () => {
+      fc.assert(
+        fc.property(arbitraryRows, arbitraryFilter, (rows, filter) => {
+          const field = getWideField(filter.field);
+          expect(filterOne(rows, filter)).toEqual(
+            rows.filter((row) => matchesFilter(field, filter, row[field.key])),
+          );
+        }),
+        FC_PARAMS,
+      );
+    },
+    FC_TIMEOUT,
+  );
+
+  test(
+    "match all keeps the rows every filter keeps, and match any the rows some filter keeps",
+    () => {
+      const filters = fc.array(arbitraryFilter, { minLength: 1, maxLength: 4 });
+      fc.assert(
+        fc.property(arbitraryRows, filters, (rows, list) => {
+          const kept = list.map((filter) => filterOne(rows, filter));
+          const all = filterRows(WIDE_DEF, rows, {
+            ...WIDE_BASE,
+            filters: list,
+          });
+          const any = filterRows(WIDE_DEF, rows, {
+            ...WIDE_BASE,
+            filters: list,
+            combine: "or",
+          });
+          expect(all).toEqual(
+            rows.filter((row) => kept.every((each) => each.includes(row))),
+          );
+          expect(any).toEqual(
+            rows.filter((row) => kept.some((each) => each.includes(row))),
+          );
+        }),
+        FC_PARAMS,
+      );
+    },
+    FC_TIMEOUT,
+  );
+
+  test(
+    "a search only removes rows",
+    () => {
+      fc.assert(
+        fc.property(
+          arbitraryRows,
+          fc.array(arbitraryFilter, { maxLength: 2 }),
+          arbitrarySearch,
+          (rows, filters, search) => {
+            const query = { ...WIDE_BASE, filters };
+            const without = filterRows(WIDE_DEF, rows, query, SEARCH_FIELDS);
+            const searched = filterRows(
+              WIDE_DEF,
+              rows,
+              { ...query, search },
+              SEARCH_FIELDS,
+            );
+            expect(searched.every((row) => without.includes(row))).toBe(true);
+          },
+        ),
+        FC_PARAMS,
+      );
+    },
+    FC_TIMEOUT,
+  );
 });

@@ -17,7 +17,7 @@ import {
   toFilterBounds,
   toNumberBound,
 } from "./filter-values.ts";
-import type { BaseFieldDef, GridValue } from "./grid-def.ts";
+import type { BaseFieldDef } from "./grid-def.ts";
 import {
   FILTER_OPS,
   getOperatorShape,
@@ -30,11 +30,11 @@ import {
 } from "./operators.ts";
 import type { Filter, ListFilter } from "./query-state.ts";
 import {
+  arbitraryCell,
   arbitraryDay,
   arbitraryFilterOf,
   arbitraryInstant,
   arbitraryOperand,
-  arbitraryText,
   arbitraryTextValue,
   FC_PARAMS,
   FC_TIMEOUT,
@@ -531,30 +531,6 @@ const NUMBER_FIELDS = WIDE_DEF.fields.filter(
 const TEXT_FIELDS = WIDE_DEF.fields.filter(
   (field) => resolveFieldKind(field) === "text",
 );
-
-function arbitraryCell(field: BaseFieldDef): fc.Arbitrary<GridValue> {
-  const fixed = listFixedValues(field);
-  if (fixed) {
-    return fc.option(fc.constantFrom(...fixed));
-  }
-  switch (field.type) {
-    case "integer":
-    case "money":
-      return fc.option(fc.integer());
-    case "decimal":
-      return fc.option(fc.double({ noNaN: true, noDefaultInfinity: true }));
-    case "date":
-      return fc.option(arbitraryDay);
-    case "datetime":
-      return fc.option(arbitraryInstant);
-    case "id":
-      return fc.option(fc.uuid());
-    case "array":
-      return fc.option(fc.array(arbitraryText, { maxLength: 4 }));
-    default:
-      return fc.option(fc.oneof(arbitraryText, fc.constant("")));
-  }
-}
 
 function listFieldOpPairs(ops: FilterOp[]): [BaseFieldDef, FilterOp][] {
   return WIDE_DEF.fields.flatMap((field) =>

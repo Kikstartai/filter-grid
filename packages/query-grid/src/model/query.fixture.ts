@@ -5,6 +5,8 @@ import {
   getField,
   type BaseFieldDef,
   type BaseGridDef,
+  type GridRow,
+  type GridValue,
   type SortState,
 } from "./grid-def.ts";
 import { TEST_DEF } from "./grid-def.fixture.ts";
@@ -227,3 +229,39 @@ export const arbitraryQuery: fc.Arbitrary<QueryState> = fc
     withThenBy({ ...rest, sort }, thenBy),
   )
   .filter(isUsable);
+
+export function arbitraryCell(field: BaseFieldDef): fc.Arbitrary<GridValue> {
+  const fixed = listFixedValues(field);
+  if (fixed) {
+    return fc.option(fc.constantFrom(...fixed));
+  }
+  switch (field.type) {
+    case "integer":
+    case "money":
+      return fc.option(fc.integer());
+    case "decimal":
+      return fc.option(fc.double({ noNaN: true, noDefaultInfinity: true }));
+    case "date":
+      return fc.option(arbitraryDay);
+    case "datetime":
+      return fc.option(arbitraryInstant);
+    case "id":
+      return fc.option(fc.uuid());
+    case "array":
+      return fc.option(fc.array(arbitraryText, { maxLength: 4 }));
+    default:
+      return fc.option(fc.oneof(arbitraryText, fc.constant("")));
+  }
+}
+
+export const arbitraryRows: fc.Arbitrary<GridRow[]> = fc.uniqueArray(
+  fc.record(
+    Object.fromEntries(
+      WIDE_DEF.fields.map((field) => [
+        field.key,
+        field.key === "id" ? fc.uuid() : arbitraryCell(field),
+      ]),
+    ),
+  ) as fc.Arbitrary<GridRow>,
+  { maxLength: 12, selector: (row) => row.id },
+);

@@ -1,9 +1,12 @@
 import { describe, expect, test } from "bun:test";
+import fc from "fast-check";
 
 import {
   CSV_BOM,
   encodeCsv,
   encodeCsvCell,
+  encodeCsvHeader,
+  encodeCsvRow,
   encodeCsvRows,
   formatExportValue,
   listExportFields,
@@ -12,6 +15,7 @@ import { TEST_DEF } from "./grid-def.fixture.ts";
 import type { BaseFieldDef, BaseGridDef, GridRow } from "./grid-def.ts";
 import { createMemorySource } from "./memory-source.ts";
 import { defaultQuery } from "./query-actions.ts";
+import { FC_PARAMS, FC_TIMEOUT } from "./query.fixture.ts";
 import { withScope } from "./scope.ts";
 
 const TEXT: BaseFieldDef = { key: "name", label: "Name", type: "text" };
@@ -163,5 +167,87 @@ describe("the in-memory source exports what the query matches", () => {
     });
     const csv = await scoped.fetchExport(sorted, { columns: ["name"] }, signal);
     expect(csv).toBe(`${CSV_BOM}"Name"\r\n"'=y"\r\n`);
+  });
+});
+
+const FORMULA = /^(\s*[=+\-@＝＋－＠]|[\t\r])/;
+
+function parseCsvLine(line: string): string[] {
+  const cells: string[] = [];
+  let at = 0;
+  while (at <= line.length) {
+    if (line[at] !== '"') {
+      const end = line.indexOf(",", at);
+      const stop = end < 0 ? line.length : end;
+      cells.push(line.slice(at, stop));
+      at = stop + 1;
+      continue;
+    }
+    let cell = "";
+    at += 1;
+    while (at < line.length) {
+      if (line[at] === '"' && line[at + 1] === '"') {
+        cell += '"';
+        at += 2;
+        continue;
+      }
+      if (line[at] === '"') {
+        break;
+      }
+      cell += line[at];
+      at += 1;
+    }
+    cells.push(cell);
+    at += 2;
+  }
+  return cells;
+}
+
+describe("csv properties", () => {
+  test(
+    "a row reads back as its cells, text led by an apostrophe only where a spreadsheet would run it, ending in one CRLF",
+    () => {
+      const text = fc.oneof(
+        fc.string({ maxLength: 12 }),
+        fc.string({
+          unit: fc.constantFrom('"', ",", "\r", "\n", "\t", " ", "=", "-", "a"),
+          maxLength: 8,
+        }),
+      );
+      const number = fc
+        .oneof(
+          fc.integer(),
+          fc.double({ noNaN: true, noDefaultInfinity: true }),
+        )
+        .map(String);
+      const cell = fc.oneof(
+        text.map((value) => ({ value, numeric: false })),
+        number.map((value) => ({ value, numeric: true })),
+      );
+      fc.assert(
+        fc.property(fc.array(cell, { minLength: 1, maxLength: 6 }), (cells) => {
+          const line = encodeCsvRow(
+            cells.map(({ value, numeric }) => encodeCsvCell(value, numeric)),
+          );
+          expect(line.endsWith("\r\n")).toBe(true);
+          const parsed = parseCsvLine(line.slice(0, -2));
+          expect(parsed).toHaveLength(cells.length);
+          cells.forEach(({ value, numeric }, index) => {
+            const led = !numeric && FORMULA.test(value);
+            expect(parsed[index]).toBe(led ? `'${value}` : value);
+            expect(!numeric && FORMULA.test(parsed[index])).toBe(false);
+          });
+        }),
+        FC_PARAMS,
+      );
+    },
+    FC_TIMEOUT,
+  );
+});
+
+describe("the header", () => {
+  test("is the quoted labels of the fields, as one row", () => {
+    expect(encodeCsvHeader([TEXT, MONEY])).toBe(`"Name","Total"\r\n`);
+    expect(encodeCsvHeader([{ ...TEXT, label: "=Sum" }])).toBe(`"'=Sum"\r\n`);
   });
 });

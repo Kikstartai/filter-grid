@@ -1,18 +1,53 @@
 import { describe, expect, test } from "bun:test";
+import fc from "fast-check";
 
-import type { Filter, QueryState } from "./query-state.ts";
+import {
+  SORT_MAX,
+  withThenBy,
+  type Filter,
+  type QueryState,
+} from "./query-state.ts";
 import { TEST_DEF, TEST_INDEXES } from "./grid-def.fixture.ts";
-import { listSortIndexes, type IndexedGridDef } from "./grid-def.ts";
+import {
+  listSortIndexes,
+  type BaseFieldDef,
+  type IndexedGridDef,
+  type SortState,
+} from "./grid-def.ts";
 import { createHttpSource } from "./http-source.ts";
 import {
   getIndex,
   gridDefCapabilities,
+  hasFilterOps,
+  hasValidThenBy,
   indexId,
+  isGroupField,
+  isGroupNarrowed,
+  isOverlapField,
   isQueryIndexed,
+  isTextField,
+  listFilterOps,
+  listGroupFields,
+  listSortFields,
+  listSortOrders,
+  listThenByFields,
   planQuery,
+  withoutFilters,
 } from "./indexes.ts";
-import { listIndexKinds, OPERATORS, type FilterOp } from "./operators.ts";
+import {
+  FILTER_OPS,
+  listIndexKinds,
+  OPERATORS,
+  type FilterOp,
+} from "./operators.ts";
 import { defaultQuery } from "./query-actions.ts";
+import {
+  arbitraryIndexes,
+  arbitraryQuery,
+  FC_PARAMS,
+  FC_TIMEOUT,
+  WIDE_DEF,
+} from "./query.fixture.ts";
 
 const INDEXES = TEST_INDEXES;
 const DEF: IndexedGridDef = { ...TEST_DEF, indexes: INDEXES };
@@ -227,5 +262,204 @@ describe("gridDefCapabilities", () => {
     expect(
       gridDefCapabilities({ ...DEF, facet: undefined }).isFacetCountExact(BASE),
     ).toBe(false);
+  });
+});
+
+const WIDE_KEYS = WIDE_DEF.fields.map((field) => field.key);
+
+const arbitraryFields = fc
+  .subarray(WIDE_DEF.fields)
+  .chain((fields) =>
+    fc.tuple(
+      ...fields.map((field) =>
+        fc.boolean().map((nullable) => ({ ...field, nullable })),
+      ),
+    ),
+  );
+
+const arbitrarySortState: fc.Arbitrary<SortState> = fc.record({
+  field: fc.constantFrom(...WIDE_KEYS),
+  direction: fc.constantFrom("asc" as const, "desc" as const),
+});
+
+const arbitraryFilterOps = fc.dictionary(
+  fc.constantFrom(...WIDE_KEYS),
+  fc.subarray(FILTER_OPS),
+);
+
+describe("index helper properties", () => {
+  test(
+    "the sort fields are the first column of each sort index, once each, in order",
+    () => {
+      fc.assert(
+        fc.property(arbitraryIndexes, (indexes) => {
+          const firsts = listSortIndexes(indexes).map((index) => index.sort[0]);
+          expect(listSortFields(indexes)).toEqual([...new Set(firsts)]);
+        }),
+        FC_PARAMS,
+      );
+    },
+    FC_TIMEOUT,
+  );
+
+  test(
+    "the sort orders are the sort indexes of more than one column, once each",
+    () => {
+      fc.assert(
+        fc.property(arbitraryIndexes, (indexes) => {
+          const orders = listSortOrders(indexes).map((order) =>
+            order.join(">"),
+          );
+          const expected = listSortIndexes(indexes)
+            .filter((index) => index.sort.length > 1)
+            .map((index) => index.sort.join(">"));
+          expect(new Set(orders).size).toBe(orders.length);
+          expect([...orders].sort()).toEqual([...new Set(expected)].sort());
+        }),
+        FC_PARAMS,
+      );
+    },
+    FC_TIMEOUT,
+  );
+
+  test(
+    "a further sort is any field with a value in every row, never an array or the key",
+    () => {
+      fc.assert(
+        fc.property(arbitraryFields, (fields) => {
+          expect(listThenByFields(fields)).toEqual(
+            fields
+              .filter(
+                (field) =>
+                  !field.nullable &&
+                  field.type !== "array" &&
+                  field.key !== "id",
+              )
+              .map((field) => field.key),
+          );
+        }),
+        FC_PARAMS,
+      );
+    },
+    FC_TIMEOUT,
+  );
+
+  test(
+    "further sorts are valid when there are at most three distinct sorts and each further one is allowed",
+    () => {
+      fc.assert(
+        fc.property(
+          arbitrarySortState,
+          fc.array(arbitrarySortState, { maxLength: 4 }),
+          fc.subarray(WIDE_KEYS),
+          (sort, thenBy, allowed) => {
+            const query = withThenBy({ ...BASE, sort }, thenBy);
+            const keys = [sort, ...thenBy].map((item) => item.field);
+            expect(hasValidThenBy(query, allowed)).toBe(
+              keys.length <= SORT_MAX &&
+                new Set(keys).size === keys.length &&
+                keys.slice(1).every((key) => allowed.includes(key)),
+            );
+          },
+        ),
+        FC_PARAMS,
+      );
+    },
+    FC_TIMEOUT,
+  );
+
+  test(
+    "the group fields are the equality fields in the def's order, never a bare id",
+    () => {
+      fc.assert(
+        fc.property(fc.subarray(WIDE_KEYS), (equals) => {
+          const groups = listGroupFields(WIDE_DEF.fields, equals);
+          expect(groups).toEqual(
+            WIDE_KEYS.filter((key) => equals.includes(key) && key !== "id"),
+          );
+        }),
+        FC_PARAMS,
+      );
+    },
+    FC_TIMEOUT,
+  );
+
+  test(
+    "a query without filters keeps its sorts and search, and losing them again changes nothing",
+    () => {
+      fc.assert(
+        fc.property(arbitraryQuery, (query) => {
+          const bare = withoutFilters(query);
+          expect(withoutFilters(bare)).toEqual(bare);
+          expect(bare).toEqual({
+            ...query,
+            filters: [],
+            combine: "and",
+            group: null,
+            cursor: null,
+          });
+        }),
+        FC_PARAMS,
+      );
+    },
+    FC_TIMEOUT,
+  );
+
+  test(
+    "a query has its filter operators exactly when each filter's operator is listed for its field, and dropping a filter keeps that",
+    () => {
+      fc.assert(
+        fc.property(arbitraryFilterOps, arbitraryQuery, (filterOps, query) => {
+          const has = hasFilterOps(filterOps, query);
+          expect(has).toBe(
+            query.filters.every(
+              (filter) => filterOps[filter.field]?.includes(filter.op) ?? false,
+            ),
+          );
+          if (has && query.filters.length > 0) {
+            const fewer = { ...query, filters: query.filters.slice(1) };
+            expect(hasFilterOps(filterOps, fewer)).toBe(true);
+          }
+        }),
+        FC_PARAMS,
+      );
+    },
+    FC_TIMEOUT,
+  );
+});
+
+describe("what a field takes", () => {
+  const field = (patch: Partial<BaseFieldDef>): BaseFieldDef => ({
+    key: "k",
+    label: "K",
+    type: "text",
+    ...patch,
+  });
+
+  test("an id groups only through a lookup, text is text, an array overlaps", () => {
+    expect(isGroupField(field({ type: "id" }))).toBe(false);
+    expect(
+      isGroupField(field({ type: "id", lookup: { labelField: "name" } })),
+    ).toBe(true);
+    expect(isGroupField(field({ type: "enum" }))).toBe(true);
+    expect(isTextField(field({}))).toBe(true);
+    expect(isTextField(field({ type: "text", options: [] }))).toBe(false);
+    expect(isOverlapField(field({ type: "array" }))).toBe(true);
+    expect(isOverlapField(field({}))).toBe(false);
+  });
+
+  test("a group narrows unless it is the counted field", () => {
+    expect(isGroupNarrowed("status", { ...BASE, group: "region" })).toBe(true);
+    expect(isGroupNarrowed("status", { ...BASE, group: "status" })).toBe(false);
+    expect(isGroupNarrowed("status", BASE)).toBe(false);
+    expect(isGroupNarrowed(undefined, { ...BASE, group: "status" })).toBe(true);
+  });
+
+  test("the filter operators come from the indexes", () => {
+    const ops = listFilterOps(DEF);
+    expect(ops.status).toEqual(["any_of"]);
+    expect(ops.total).toContain("between");
+    expect(ops.note).toContain("blank");
+    expect(Object.hasOwn(ops, "id")).toBe(false);
   });
 });

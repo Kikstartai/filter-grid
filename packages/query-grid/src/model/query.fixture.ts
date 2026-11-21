@@ -7,6 +7,7 @@ import {
   type BaseGridDef,
   type GridRow,
   type GridValue,
+  type IndexDef,
   type SortState,
 } from "./grid-def.ts";
 import { TEST_DEF } from "./grid-def.fixture.ts";
@@ -264,4 +265,21 @@ export const arbitraryRows: fc.Arbitrary<GridRow[]> = fc.uniqueArray(
     ),
   ) as fc.Arbitrary<GridRow>,
   { maxLength: 12, selector: (row) => row.id },
+);
+
+const INDEX_KEYS = WIDE_DEF.fields.map((field) => field.key);
+
+export const arbitraryIndexes: fc.Arbitrary<IndexDef[]> = fc.array(
+  fc.oneof(
+    fc.record({
+      filter: fc.subarray(INDEX_KEYS),
+      sort: fc.array(fc.constantFrom(...INDEX_KEYS), {
+        minLength: 1,
+        maxLength: 3,
+      }),
+    }),
+    fc.record({ text: fc.constantFrom(...INDEX_KEYS) }),
+    fc.record({ array: fc.constantFrom(...INDEX_KEYS) }),
+  ),
+  { maxLength: 8 },
 );

@@ -1,13 +1,89 @@
 import { describe, expect, test } from "bun:test";
+import fc from "fast-check";
 
 import type { BaseFieldDef } from "./grid-def.ts";
 import {
   formatCount,
+  formatList,
   formatMoney,
   formatSum,
   formatValue,
+  isCurrencyCode,
+  labelKey,
+  moneyFormatOptions,
   resolveCurrency,
 } from "./format.ts";
+import { FC_PARAMS, FC_TIMEOUT } from "./query.fixture.ts";
+
+// A field key is an identifier from a def, so it never holds the separator; a key that did could collide with another field's value.
+const arbitraryFieldKey = fc.stringMatching(/^[a-z_][a-z0-9_]{0,11}$/);
+
+describe("format properties", () => {
+  test(
+    "two different fields and values never share a label key",
+    () => {
+      fc.assert(
+        fc.property(
+          arbitraryFieldKey,
+          fc.string(),
+          arbitraryFieldKey,
+          fc.string(),
+          (field, value, otherField, otherValue) => {
+            const same = field === otherField && value === otherValue;
+            expect(
+              labelKey(field, value) === labelKey(otherField, otherValue),
+            ).toBe(same);
+          },
+        ),
+        FC_PARAMS,
+      );
+    },
+    FC_TIMEOUT,
+  );
+
+  test(
+    "every currency the runtime lists is a currency code, and nothing but three letters is",
+    () => {
+      const listed = fc.constantFrom(...Intl.supportedValuesOf("currency"));
+      const raw = fc.string({ maxLength: 5 });
+      fc.assert(
+        fc.property(listed, raw, (code, other) => {
+          expect(isCurrencyCode(code)).toBe(true);
+          if (!/^[A-Za-z]{3}$/.test(other)) {
+            expect(isCurrencyCode(other)).toBe(false);
+          }
+        }),
+        FC_PARAMS,
+      );
+    },
+    FC_TIMEOUT,
+  );
+});
+
+describe("lists, codes and money options", () => {
+  test("a list follows the locale's words for and and or", () => {
+    expect(formatList("en", ["a", "b", "c"])).toBe("a, b, and c");
+    expect(formatList("en", ["a", "b"], "disjunction")).toBe("a or b");
+    expect(formatList("de", ["a", "b"])).toBe("a und b");
+  });
+
+  test("any well-formed three-letter code passes, listed or not", () => {
+    expect(isCurrencyCode("usd")).toBe(true);
+    expect(isCurrencyCode("XYZ")).toBe(true);
+    expect(isCurrencyCode("US")).toBe(false);
+  });
+
+  test("money is a currency when there is one, else two fraction digits", () => {
+    expect(moneyFormatOptions("EUR")).toEqual({
+      style: "currency",
+      currency: "EUR",
+    });
+    expect(moneyFormatOptions(undefined)).toEqual({
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    });
+  });
+});
 
 const PRICE: BaseFieldDef = { key: "price", label: "Price", type: "money" };
 const FEE: BaseFieldDef = { ...PRICE, key: "fee", currency: "EUR" };

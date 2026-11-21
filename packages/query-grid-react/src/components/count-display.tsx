@@ -115,7 +115,7 @@ function TotalUnavailable({ reason }: { reason: string }) {
   );
 }
 
-export interface TotalCellProps {
+interface TotalCellProps {
   cell: TotalCell;
 }
 
@@ -209,12 +209,11 @@ export function TotalFooter({ totals }: TotalFooterProps) {
   if (totals.length === 0) {
     return null;
   }
-  const reasons = totals.flatMap((cell) => cell.reason || []);
-  if (reasons.length === totals.length) {
-    return <TotalUnavailable reason={reasons[0]} />;
+  const state = resolveTotalsState(totals);
+  if (state === "unavailable") {
+    return <TotalUnavailable reason={totals[0].reason ?? ""} />;
   }
-  const first = totals.find((cell) => cell.value)?.value;
-  if (!first) {
+  if (state === "loading") {
     return (
       <div className="qg-total qg-muted" data-part="total" data-total="loading">
         {messages.totalling}
@@ -222,7 +221,7 @@ export function TotalFooter({ totals }: TotalFooterProps) {
     );
   }
   return (
-    <div className="qg-total" data-part="total" data-total={first.source}>
+    <div className="qg-total" data-part="total" data-total={state}>
       {totals.map((cell) => (
         <TotalCellView key={cell.field.key} cell={cell} />
       ))}

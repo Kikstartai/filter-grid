@@ -827,15 +827,10 @@
 }
 
 :where(.qg-total-row)
-  > :where(.qg-cell[data-total-field] + .qg-cell[data-total-field])
-  > :where(bdi) {
-  min-inline-size: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-:where(.qg-total-row)
-  > :where(.qg-cell[data-total="unavailable"])
+  > :where(
+    .qg-cell[data-total-field] + .qg-cell[data-total-field],
+    .qg-cell[data-total="unavailable"]
+  )
   > :where(bdi) {
   min-inline-size: 0;
   overflow: hidden;
@@ -845,7 +840,6 @@
 :where(.qg-total-caption) {
   gap: calc(var(--ui-spacing) * 2);
   padding-inline: calc(var(--ui-spacing) * 2);
-  font-size: calc(var(--ui-font-size) - 0.125rem);
   white-space: nowrap;
 }
 

@@ -15,8 +15,8 @@ import type { FieldDef } from "./fields.ts";
 import { SELECT_COLUMN_WIDTH } from "./grid-header.tsx";
 import { useMessages } from "./messages.tsx";
 
-export const TOTAL_ROW_HEIGHT = 36;
-export const TOTAL_CAPTION_HEIGHT = 24;
+const TOTAL_ROW_HEIGHT = 36;
+const TOTAL_CAPTION_HEIGHT = 24;
 export const TOTALS_HEIGHT = TOTAL_ROW_HEIGHT + TOTAL_CAPTION_HEIGHT;
 
 const EDGE_CELL_STYLE: CSSProperties = {
@@ -140,12 +140,9 @@ export function GridTotals({
   if (totals.length === 0) {
     return null;
   }
-  const cellOf = (key: string) => totals.find((cell) => cell.field.key === key);
-  const hidden = totals.filter(
-    (cell) => !columns.some((column) => column.field.key === cell.field.key),
-  );
-  const labelKey =
-    columns[0] && !cellOf(columns[0].field.key) ? columns[0].field.key : null;
+  const byKey = new Map(totals.map((cell) => [cell.field.key, cell]));
+  const shown = new Set(columns.map((column) => column.field.key));
+  const hidden = totals.filter((cell) => !shown.has(cell.field.key));
   return (
     <div
       className="qg-totals"
@@ -168,13 +165,13 @@ export function GridTotals({
         style={{ display: "flex", height: TOTAL_ROW_HEIGHT }}
       >
         <LeadCells lead={lead} />
-        {columns.map((column) => (
+        {columns.map((column, index) => (
           <TotalColumnCell
             key={column.field.key}
             column={column}
-            cell={cellOf(column.field.key)}
+            cell={byKey.get(column.field.key)}
             lead={lead}
-            labelled={column.field.key === labelKey}
+            labelled={index === 0 && !byKey.has(column.field.key)}
           />
         ))}
         <TrailCell width={trail} />

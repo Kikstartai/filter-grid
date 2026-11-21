@@ -42,7 +42,7 @@ import { applyScope, withScope, type QueryScope } from "./scope.ts";
 
 const DEF: IndexedGridDef = {
   id: "files",
-  defaultSort: { field: "created_at", direction: "desc" },
+  defaultSort: [{ field: "created_at", direction: "desc" }],
   fields: [
     { key: "id", label: "ID", type: "id" },
     { key: "name", label: "Name", type: "text" },
@@ -105,7 +105,7 @@ function withFilters(
   sort = "created_at",
   direction: SortDirection = "desc",
 ): QueryState {
-  return { ...BASE, filters, sort: { field: sort, direction } };
+  return { ...BASE, filters, sort: [{ field: sort, direction }] };
 }
 
 function plan(filters: Filter[], sort?: string) {

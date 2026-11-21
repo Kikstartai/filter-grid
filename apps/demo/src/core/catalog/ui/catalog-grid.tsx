@@ -104,8 +104,7 @@ export function CatalogGrid() {
               value: field.key,
               label: field.label,
             }))}
-            value={sort.field}
-            direction={sort.direction}
+            sort={[sort]}
             onSortChange={(field, direction) => setSort({ field, direction })}
           />
           <FilterChips

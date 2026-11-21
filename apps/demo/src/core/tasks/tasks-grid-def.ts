@@ -88,7 +88,7 @@ const SUBJECTS = [
 
 export const TASKS_GRID_DEF: BaseGridDef = {
   id: "tasks",
-  defaultSort: { field: "due_at", direction: "asc" },
+  defaultSort: [{ field: "due_at", direction: "asc" }],
   facet: { field: "status" },
   totals: ["budget"],
   search: ["title", "assignee", "number"],

@@ -138,8 +138,7 @@ describe("keyset paging", () => {
           filters: Object.entries(sample.rows[0]).map(([field, value]) =>
             anyOf(field, value),
           ),
-          sort: { field: index.sort[0], direction },
-          thenBy: index.sort.slice(1).map((field) => ({ field, direction })),
+          sort: index.sort.map((field) => ({ field, direction })),
         };
         const whole = await listPage(query, 150);
         const paged: string[] = [];
@@ -162,7 +161,7 @@ describe("keyset paging", () => {
     const query: QueryState = {
       ...defaultQuery(ORDERS_GRID_DEF),
       filters: [anyOf("channel", "web")],
-      sort: { field: "total", direction: "desc" },
+      sort: [{ field: "total", direction: "desc" }],
     };
     expect(() => buildPageSql(ORDERS_GRID_DEF, query, 50)).toThrow(
       QueryRejected,

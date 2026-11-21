@@ -335,7 +335,8 @@ describe("the problem a query gets", () => {
     expectCode({ search: "ab" }, "search_length");
     expectCode(
       {
-        thenBy: [
+        sort: [
+          { field: "created_at", direction: "desc" },
           { field: "total", direction: "asc" },
           { field: "number", direction: "asc" },
           { field: "name", direction: "asc" },
@@ -344,15 +345,25 @@ describe("the problem a query gets", () => {
       "too_many_sorts",
     );
     expectCode(
-      { sort: { field: "total", direction: "up" as "asc" } },
+      { sort: [{ field: "total", direction: "up" as "asc" }] },
       "invalid_sort_direction",
     );
     expectCode(
-      { thenBy: [{ field: "missing", direction: "asc" }] },
+      {
+        sort: [
+          { field: "created_at", direction: "desc" },
+          { field: "missing", direction: "asc" },
+        ],
+      },
       "unknown_field",
     );
     expectCode(
-      { thenBy: [{ field: "created_at", direction: "asc" }] },
+      {
+        sort: [
+          { field: "created_at", direction: "desc" },
+          { field: "created_at", direction: "asc" },
+        ],
+      },
       "invalid_value",
     );
   });

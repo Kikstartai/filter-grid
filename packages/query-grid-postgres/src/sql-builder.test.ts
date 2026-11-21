@@ -4,6 +4,7 @@ import {
   type Filter,
   type GridRow,
   type QueryState,
+  type SortState,
   type TotalResult,
 } from "@kikstart/query-grid";
 
@@ -47,7 +48,7 @@ const BASE: QueryState = {
   cursor: null,
 };
 const ID = "018f4b5e-0000-7000-8000-000000000001";
-const BY_TOTAL = { field: "total", direction: "asc" } as const;
+const BY_TOTAL: SortState[] = [{ field: "total", direction: "asc" }];
 
 describe("buildPageSql", () => {
   test("the first page orders by the sort then the key and probes one extra row", () => {
@@ -210,7 +211,7 @@ describe("buildPageSql", () => {
     expect(() =>
       buildPageSql(
         TEST_DEF,
-        { ...BASE, sort: { field: "id; drop", direction: "asc" } },
+        { ...BASE, sort: [{ field: "id; drop", direction: "asc" }] },
         10,
       ),
     ).toThrow(QueryRejected);
@@ -622,7 +623,7 @@ describe("generated DDL", () => {
         { ...other, indexes: [{ filter: [], sort: ["total"] }] },
       ]),
     ).toEqual([
-      "things-by-region: the default sort with no filter is not a declared index",
+      "things-by-region: defaultSort: no index with no filter sorts on exactly created_at",
     ]);
   });
 

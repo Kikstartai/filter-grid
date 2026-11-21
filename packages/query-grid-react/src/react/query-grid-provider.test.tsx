@@ -114,7 +114,7 @@ describe("the URL parsers", () => {
           statusAnyOf(["open", "done"]),
           regionAnyOf(["north"]),
         ],
-        sort: { field: "total", direction: "asc" as const },
+        sort: [{ field: "total", direction: "asc" as const }],
       },
       view: "list" as const,
     };
@@ -157,7 +157,7 @@ describe("the provider under a nuqs adapter", () => {
       query: {
         ...BASE,
         filters: [statusAnyOf(["open", "done"])],
-        sort: { field: "total", direction: "asc" },
+        sort: [{ field: "total", direction: "asc" }],
       },
       view: "board",
     });

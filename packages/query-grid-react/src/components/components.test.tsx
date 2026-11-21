@@ -138,8 +138,7 @@ function DisabledSort() {
   return (
     <SortControl
       options={[{ value: "total", label: "Total" }]}
-      value="total"
-      direction="asc"
+      sort={[{ field: "total", direction: "asc" }]}
       onSortChange={noop}
       disabled
       reason="Not now"
@@ -396,8 +395,7 @@ describe("each base component mounts alone, with plain props and no provider", (
             { value: "created_at", label: "Created" },
             { value: "total", label: "Total", disabled: true },
           ]}
-          value="created_at"
-          direction="desc"
+          sort={[{ field: "created_at", direction: "desc" }]}
           onSortChange={noop}
         />
       </FilterBar>,

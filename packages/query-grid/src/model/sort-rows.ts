@@ -73,14 +73,14 @@ function toSortKey(def: BaseGridDef, sort: SortState): SortKey | null {
 export function sortRows(
   def: BaseGridDef,
   rows: GridRow[],
-  sort: SortState,
-  thenBy: SortState[] = [],
+  sort: SortState[],
 ): GridRow[] {
-  const first = toSortKey(def, sort);
+  const [lead, ...then] = sort;
+  const first = lead ? toSortKey(def, lead) : null;
   if (!first) {
     return rows;
   }
-  const keys = [first, ...thenBy.flatMap((item) => toSortKey(def, item) ?? [])];
+  const keys = [first, ...then.flatMap((item) => toSortKey(def, item) ?? [])];
   const keyOf = toKeyComparable(def);
   return rows
     .map((row) => ({

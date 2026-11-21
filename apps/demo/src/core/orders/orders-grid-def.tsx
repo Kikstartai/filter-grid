@@ -181,7 +181,7 @@ export const ORDERS_GRID_DEF = {
   table: "orders",
   fields: ORDER_FIELDS,
   indexes: ORDER_INDEXES,
-  defaultSort: { field: "created_at", direction: "desc" },
+  defaultSort: [{ field: "created_at", direction: "desc" }],
   facet: { field: ORDERS_FACET_FIELD, counterTable: "order_status_counts" },
   totals: ["total", "item_count"],
   search: ["customer_name", "order_number"],

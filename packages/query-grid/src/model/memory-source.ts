@@ -18,7 +18,7 @@ import { createFilterTest } from "./filter-values.ts";
 import { GROUP_LIMIT, sortGroups, toGroupValue } from "./groups.ts";
 import {
   hasFilterOps,
-  hasValidThenBy,
+  hasValidSort,
   isCombineOr,
   listGroupFields,
 } from "./indexes.ts";
@@ -62,8 +62,8 @@ export function memoryCapabilities(def: BaseGridDef): DataSourceCapabilities {
         (!isCombineOr(query) && groupFields.includes(query.group))) &&
       hasFilterOps(filterOps, query) &&
       (query.search === null || searchFields.length > 0) &&
-      sortFields.includes(query.sort.field) &&
-      hasValidThenBy(query, sortFields),
+      sortFields.includes(query.sort[0].field) &&
+      hasValidSort(query, sortFields),
     sortFields,
     thenByFields: sortFields,
     sortOrders: [],
@@ -189,13 +189,12 @@ export function createMemorySource(
       selected !== null &&
       selected.source === rows &&
       selected.query.sort === query.sort &&
-      selected.query.thenBy === query.thenBy &&
       sameFilters(selected.query, query);
     if (!fresh) {
       selected = {
         source: rows,
         query,
-        rows: sortRows(def, matching(query), query.sort, query.thenBy),
+        rows: sortRows(def, matching(query), query.sort),
       };
     }
     return (selected as Selection).rows;

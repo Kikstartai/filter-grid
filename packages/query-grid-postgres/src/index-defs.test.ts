@@ -55,7 +55,78 @@ describe("validateGridDef", () => {
         ...TEST_DEF,
         indexes: [{ filter: [], sort: ["total"] }],
       }),
-    ).toContain("the default sort with no filter is not a declared index");
+    ).toContain(
+      "defaultSort: no index with no filter sorts on exactly created_at",
+    );
+  });
+
+  test("a default order of several columns needs an unfiltered index on exactly those columns", () => {
+    const byStatus = {
+      ...TEST_DEF,
+      defaultSort: [
+        { field: "status", direction: "asc" as const },
+        { field: "created_at", direction: "asc" as const },
+      ],
+    };
+    expect(
+      validateGridDef({
+        ...byStatus,
+        indexes: [
+          ...TEST_DEF.indexes,
+          { filter: [], sort: ["status", "created_at"] },
+        ],
+      }),
+    ).toEqual([]);
+    expect(validateGridDef(byStatus)).toEqual([
+      "defaultSort: no index with no filter sorts on exactly status, created_at",
+    ]);
+    expect(
+      validateGridDef({
+        ...byStatus,
+        indexes: [
+          ...TEST_DEF.indexes,
+          { filter: [], sort: ["status", "created_at", "total"] },
+        ],
+      }),
+    ).toEqual([
+      "defaultSort: no index with no filter sorts on exactly status, created_at",
+    ]);
+  });
+
+  test("a default order runs one way, names known fields once and has at most three", () => {
+    const sort = (field: string, direction: "asc" | "desc" = "desc") => ({
+      field,
+      direction,
+    });
+    const withOrder = (defaultSort: ReturnType<typeof sort>[]) =>
+      validateGridDef({
+        ...TEST_DEF,
+        defaultSort,
+        indexes: [
+          ...TEST_DEF.indexes,
+          { filter: [], sort: defaultSort.map((item) => item.field) },
+        ],
+      });
+    expect(withOrder([sort("created_at"), sort("total", "asc")])).toEqual([
+      "defaultSort: total runs against the first column, and one index read gives every column one direction",
+    ]);
+    expect(withOrder([])).toContain(
+      "defaultSort: the default order names no field",
+    );
+    expect(withOrder([sort("created_at"), sort("created_at")])).toContain(
+      "defaultSort: created_at is declared twice",
+    );
+    expect(withOrder([sort("created_at"), sort("gone")])).toContain(
+      "defaultSort: unknown field gone",
+    );
+    expect(
+      withOrder([
+        sort("created_at"),
+        sort("total"),
+        sort("status"),
+        sort("region"),
+      ]),
+    ).toContain("defaultSort: an order has at most 3 columns");
   });
 });
 

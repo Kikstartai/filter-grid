@@ -13,7 +13,6 @@ import {
   readRowKey,
   resolveKeyField,
   listSearchFields,
-  listSorts,
   PAGE_LIMIT_MAX,
   planQuery,
   resolveFieldKind,
@@ -415,13 +414,13 @@ const CURSOR_NUMBER = /^-?\d{1,40}(\.\d{1,40})?(e[+-]?\d{1,3})?$/i;
 // The key follows the first sort column, so one index read forward or backward gives the whole order.
 function listOrderKeys(def: PostgresGridDef, query: QueryState): OrderKey[] {
   return [
-    ...listSorts(query).map((sort) => ({
+    ...query.sort.map((sort) => ({
       field: requireField(def, sort.field),
       direction: sort.direction,
     })),
     {
       field: requireField(def, resolveKeyField(def)),
-      direction: query.sort.direction,
+      direction: query.sort[0].direction,
     },
   ];
 }
@@ -580,7 +579,7 @@ export function buildCappedTotalSql(
   );
   const core = planQuery(def, query)?.core ?? query;
   const order = isTotalOrdered(def, query)
-    ? ` ORDER BY ${[...listSorts(core).map((sort) => sort.field), resolveKeyField(def)].map(column).join(", ")}`
+    ? ` ORDER BY ${[...core.sort.map((sort) => sort.field), resolveKeyField(def)].map(column).join(", ")}`
     : "";
   return {
     text: `SELECT count(*)::int AS count, ${sums.join(", ")} FROM (SELECT ${amounts.join(", ")} FROM ${from(def)}${whereClause(clauses)}${order} LIMIT ${cap + 1}) capped`,
@@ -656,7 +655,7 @@ export function toPageResult(
   if (!hasNext || !last) {
     return { rows: page, nextCursor: null, hasNext: false };
   }
-  const sortValues = listSorts(query).map((sort) => {
+  const sortValues = query.sort.map((sort) => {
     const value = last[sort.field];
     if (value === null || value === undefined) {
       throw new Error(`sort column ${sort.field} is missing from the row`);

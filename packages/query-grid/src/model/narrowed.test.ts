@@ -187,7 +187,7 @@ describe("the plan of a query", () => {
       [REGION_NORTH],
       [TOTAL_RANGE],
     ]);
-    expect(plan?.terms?.map((term) => term.sort.field)).toEqual([
+    expect(plan?.terms?.map((term) => term.sort[0].field)).toEqual([
       "created_at",
       "created_at",
       "total",
@@ -587,7 +587,7 @@ describe("the in-memory source takes all three with no limit", () => {
   const source = createMemorySource(TEST_DEF, rows);
   const ids = async (query: Partial<QueryState>) => {
     const page = await source.fetchPage(
-      { ...BASE, sort: { field: "name", direction: "asc" }, ...query },
+      { ...BASE, sort: [{ field: "name", direction: "asc" }], ...query },
       10,
       signal,
     );

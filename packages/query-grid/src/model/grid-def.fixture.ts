@@ -15,7 +15,7 @@ export const TEST_INDEXES: IndexDef[] = [
 
 export const TEST_DEF: BaseGridDef = {
   id: "things",
-  defaultSort: { field: "created_at", direction: "desc" },
+  defaultSort: [{ field: "created_at", direction: "desc" }],
   facet: { field: "status" },
   totals: ["total", "number"],
   search: TEST_SEARCH_FIELDS,

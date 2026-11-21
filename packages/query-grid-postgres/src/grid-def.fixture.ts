@@ -3,7 +3,7 @@ import type { PostgresGridDef } from "./storage.ts";
 export const TEST_DEF: PostgresGridDef = {
   id: "things",
   table: "things",
-  defaultSort: { field: "created_at", direction: "desc" },
+  defaultSort: [{ field: "created_at", direction: "desc" }],
   facet: { field: "status", counterTable: "thing_status_counts" },
   totals: ["total", "number"],
   fields: [

@@ -195,7 +195,7 @@ describe("the URL codec", () => {
       group: null,
       combine: "and",
       search: null,
-      sort: { field: "total", direction: "asc" },
+      sort: [{ field: "total", direction: "asc" }],
       cursor: null,
     };
     const params = encodeQuery(TEST_DEF, query);
@@ -242,7 +242,7 @@ describe("the URL codec", () => {
       expect(seen[0].values).toEqual([["north", "south"]]);
       await expect(
         source.fetchPage(
-          { ...query, sort: { field: "total", direction: "asc" } },
+          { ...query, sort: [{ field: "total", direction: "asc" }] },
           50,
           signal,
         ),

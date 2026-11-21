@@ -1,5 +1,6 @@
 import {
   getField,
+  listSortIndexes,
   resolveKeyField,
   type BaseFieldDef,
   type IndexDef,
@@ -22,6 +23,9 @@ export const INDEX_RULE_CODES = [
   "index_order_too_long",
   "index_not_text",
   "index_not_array",
+  "default_sort_empty",
+  "default_sort_mixed_direction",
+  "default_sort_no_index",
 ] as const;
 
 export type IndexRuleCode = (typeof INDEX_RULE_CODES)[number];
@@ -152,6 +156,51 @@ function checkIndex(check: Check, index: IndexDef, path: string): void {
   }
   checkSortColumns(check, index, path);
   checkFilterColumns(check, index, path);
+}
+
+function isBaseIndex(index: SortIndexDef, fields: string[]): boolean {
+  return (
+    index.filter.length === 0 &&
+    index.sort.length === fields.length &&
+    index.sort.every((key, at) => key === fields[at])
+  );
+}
+
+// On a server grid the default order is read from one index with no filter, and one btree read gives every column the direction of the first.
+export function listDefaultSortProblems(def: IndexedGridDef): IndexProblem[] {
+  const check: Check = { def, problems: [] };
+  checkDefaultSort(check);
+  return check.problems;
+}
+
+function checkDefaultSort(check: Check): void {
+  const path = "defaultSort";
+  const sorts = check.def.defaultSort;
+  if (sorts.length === 0) {
+    report(check, "default_sort_empty", { path });
+    return;
+  }
+  const fields = sorts.map((sort) => sort.field);
+  for (const [at, key] of fields.entries()) {
+    getKnownField(check, key, `${path}.${at}`);
+  }
+  reportRepeats(check, fields, path);
+  if (sorts.length > SORT_MAX) {
+    report(check, "index_order_too_long", { path, max: SORT_MAX });
+  }
+  const [lead] = sorts;
+  const turned = sorts.find((sort) => sort.direction !== lead.direction);
+  if (turned) {
+    report(check, "default_sort_mixed_direction", {
+      path,
+      field: turned.field,
+    });
+    return;
+  }
+  const indexes = listSortIndexes(check.def.indexes);
+  if (!indexes.some((index) => isBaseIndex(index, fields))) {
+    report(check, "default_sort_no_index", { path, value: fields.join(">") });
+  }
 }
 
 export function listIndexProblems(def: IndexedGridDef): IndexProblem[] {

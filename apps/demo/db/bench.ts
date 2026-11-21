@@ -8,10 +8,8 @@ import {
   isListFilter,
   isRangeType,
   listSortIndexes,
-  listSorts,
   listTextIndexed,
   resolveMaxValues,
-  withThenBy,
   type Filter,
   type GridRow,
   type ListFilter,
@@ -285,7 +283,7 @@ async function benchSeveral(
       const query: QueryState = {
         ...defaultQuery(ORDERS_GRID_DEF),
         filters,
-        sort: { field: index.sort[0], direction: "desc" },
+        sort: [{ field: index.sort[0], direction: "desc" }],
       };
       results.push(
         await measure(
@@ -340,8 +338,8 @@ async function pickDeepCursor(
   const where = lists.length
     ? `WHERE ${lists.map((filter, index) => `${filter.field} = ANY($${index + 1})`).join(" AND ")}`
     : "";
-  const direction = query.sort.direction.toUpperCase();
-  const sorts = listSorts(query).map((sort) => sort.field);
+  const direction = query.sort[0].direction.toUpperCase();
+  const sorts = query.sort.map((sort) => sort.field);
   const order = [...sorts, "id"]
     .map((column) => `${column} ${direction}`)
     .join(", ");
@@ -369,15 +367,11 @@ async function benchOrdered(
 ): Promise<Result[]> {
   const filters = await pickEqualsValues(client, index);
   const results: Result[] = [];
-  const ordered = (direction: "asc" | "desc"): QueryState =>
-    withThenBy(
-      {
-        ...defaultQuery(ORDERS_GRID_DEF),
-        filters,
-        sort: { field: index.sort[0], direction },
-      },
-      index.sort.slice(1).map((field) => ({ field, direction })),
-    );
+  const ordered = (direction: "asc" | "desc"): QueryState => ({
+    ...defaultQuery(ORDERS_GRID_DEF),
+    filters,
+    sort: index.sort.map((field) => ({ field, direction })),
+  });
   for (const direction of ["desc", "asc"] as const) {
     const query = ordered(direction);
     const cursor = await pickDeepCursor(client, query);
@@ -560,7 +554,7 @@ async function benchEmpty(
     const query: QueryState = {
       ...BASE,
       filters: [filter],
-      sort: { field: index.sort[0], direction: "desc" },
+      sort: [{ field: index.sort[0], direction: "desc" }],
     };
     results.push(
       await measure(
@@ -650,7 +644,11 @@ async function pickBound(client: Client, size: number): Promise<string> {
   return rows[0].bound;
 }
 
-const SECOND_SORT = [{ field: "region", direction: "asc" as const }];
+const SECOND_SORT = { field: "region", direction: "asc" as const };
+
+function withSecondSort(query: QueryState): QueryState {
+  return { ...query, sort: [...query.sort, SECOND_SORT] };
+}
 
 async function pickNewestCursor(
   client: Client,
@@ -722,7 +720,7 @@ async function benchNarrowed(client: Client, total: number): Promise<Result[]> {
   const either: QueryState = {
     ...BASE,
     combine: "or",
-    sort: { field: "total", direction: "desc" },
+    sort: [{ field: "total", direction: "desc" }],
     filters: [
       anyOf("status_code", smallest?.value ?? ""),
       since(
@@ -780,14 +778,14 @@ async function benchNarrowed(client: Client, total: number): Promise<Result[]> {
     ],
     [
       "a second sort column the other way: first page",
-      buildPageSql(ORDERS_GRID_DEF, withThenBy(core, SECOND_SORT), PAGE),
+      buildPageSql(ORDERS_GRID_DEF, withSecondSort(core), PAGE),
     ],
     [
       "a second sort column the other way: keyset page from the far end",
       buildPageSql(
         ORDERS_GRID_DEF,
         {
-          ...withThenBy(core, SECOND_SORT),
+          ...withSecondSort(core),
           cursor: await pickNewestCursor(client, size - PAGE - 1, [
             "created_at",
             "region",

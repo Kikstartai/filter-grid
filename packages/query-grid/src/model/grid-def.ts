@@ -72,7 +72,7 @@ export interface SortState {
 export interface BaseGridDef<F extends BaseFieldDef = BaseFieldDef> {
   id: string;
   fields: F[];
-  defaultSort: SortState;
+  defaultSort: SortState[];
   facet?: FacetDef;
   totals?: string[];
   search?: string[];
@@ -183,11 +183,18 @@ export function hasFixedValues(field: BaseFieldDef): boolean {
   return field.options !== undefined || field.type === "boolean";
 }
 
-export function isDefaultSort(def: BaseGridDef, sort: SortState): boolean {
+export function isSameSort(a: SortState[], b: SortState[]): boolean {
   return (
-    sort.field === def.defaultSort.field &&
-    sort.direction === def.defaultSort.direction
+    a.length === b.length &&
+    a.every(
+      (sort, at) =>
+        sort.field === b[at].field && sort.direction === b[at].direction,
+    )
   );
+}
+
+export function isDefaultSort(def: BaseGridDef, sort: SortState[]): boolean {
+  return isSameSort(sort, def.defaultSort);
 }
 
 export function resolveMaxValues(field: BaseFieldDef): number {

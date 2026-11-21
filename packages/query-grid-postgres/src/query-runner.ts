@@ -144,7 +144,6 @@ function wholeTable(def: PostgresGridDef, query: QueryState): QueryState {
     ...withoutFilters(query),
     search: null,
     sort: def.defaultSort,
-    thenBy: undefined,
   };
 }
 

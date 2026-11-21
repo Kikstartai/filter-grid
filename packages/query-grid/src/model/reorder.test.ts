@@ -15,7 +15,7 @@ const DEF: BaseGridDef = { ...TEST_DEF, orderField: "number" };
 const WHOLE = { loaded: true, hasNext: false };
 const ORDERED = {
   ...defaultQuery(DEF),
-  sort: { field: "number", direction: "asc" as const },
+  sort: [{ field: "number", direction: "asc" as const }],
 };
 
 function rows(): GridRow[] {
@@ -53,14 +53,17 @@ describe("when a manual order may be changed", () => {
     expect(
       explainReorder(
         DEF,
-        { ...ORDERED, sort: { field: "number", direction: "desc" } },
+        { ...ORDERED, sort: [{ field: "number", direction: "desc" }] },
         WHOLE,
       ),
     ).toEqual(needs);
     expect(
       explainReorder(
         DEF,
-        { ...ORDERED, thenBy: [{ field: "total", direction: "asc" }] },
+        {
+          ...ORDERED,
+          sort: [...ORDERED.sort, { field: "total", direction: "asc" }],
+        },
         WHOLE,
       ),
     ).toEqual(needs);

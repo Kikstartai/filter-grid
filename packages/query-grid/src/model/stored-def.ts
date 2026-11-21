@@ -577,6 +577,31 @@ function readSort(value: unknown, path: string, run: Run): SortState | null {
   return { field, direction };
 }
 
+function readSorts(value: unknown, run: Run): SortState[] | null {
+  const path = "defaultSort";
+  const list = readList(value, path, SORT_MAX, run);
+  if (list === null) {
+    return null;
+  }
+  if (list.length === 0) {
+    return invalid(run, path);
+  }
+  const sorts: SortState[] = [];
+  for (const [index, item] of list.entries()) {
+    const at = joinPath(path, index);
+    const sort = readSort(item, at, run);
+    if (sort === null) {
+      continue;
+    }
+    if (sorts.some((known) => known.field === sort.field)) {
+      report(run, "stored_duplicate", { path: at, value: sort.field });
+      continue;
+    }
+    sorts.push(sort);
+  }
+  return sorts.length === list.length ? sorts : null;
+}
+
 function readFacet(value: unknown, path: string, run: Run): FacetDef | null {
   const source = readObject(value, path, FACET_KEYS, run);
   if (source === null) {
@@ -685,7 +710,7 @@ function readDef(input: unknown, run: Run): IndexedGridDef | null {
   }
   const id = readString(pick(source, "id"), "id", ID_MAX, run, ID_PATTERN);
   const fields = readFields(pick(source, "fields"), run);
-  const defaultSort = readSort(pick(source, "defaultSort"), "defaultSort", run);
+  const defaultSort = readSorts(pick(source, "defaultSort"), run);
   const extras = readDefExtras(source, run);
   const key = resolveKeyField(extras);
   if (fields !== null && extras.key === undefined && !run.keys.has(key)) {

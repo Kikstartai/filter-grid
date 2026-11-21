@@ -12,7 +12,7 @@ const CUSTOMERS_DEF: PostgresGridDef = {
   id: "customers",
   table: "customers",
   key: "customer_no",
-  defaultSort: { field: "rank", direction: "asc" },
+  defaultSort: [{ field: "rank", direction: "asc" }],
   fields: [
     { key: "customer_no", label: "Customer", type: "text" },
     { key: "rank", label: "Rank", type: "integer" },

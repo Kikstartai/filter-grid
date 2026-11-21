@@ -115,7 +115,7 @@ describe("offers from declared indexes", () => {
     };
     const byTotal: QueryState = {
       ...BASE,
-      sort: { field: "total", direction: "desc" },
+      sort: [{ field: "total", direction: "desc" }],
     };
     const offered = listOffered(listOffers(TEST_DEF, byTotal, context));
     expect(offered.status).toEqual(["any_of", "none_of"]);
@@ -125,7 +125,7 @@ describe("offers from declared indexes", () => {
   test("an action with no index leaves the query alone", () => {
     const byTotal: QueryState = {
       ...BASE,
-      sort: { field: "total", direction: "desc" },
+      sort: [{ field: "total", direction: "desc" }],
     };
     expect(
       applyAction(
@@ -147,7 +147,7 @@ describe("offers from declared indexes", () => {
         { field: "status", op: "any_of", values: ["open"] },
         { field: "total", op: "greater_or_equal", value: "100" },
       ],
-      sort: { field: "total", direction: "asc" },
+      sort: [{ field: "total", direction: "asc" }],
     };
     const cleared = applyAction(
       TEST_DEF,
@@ -224,7 +224,7 @@ describe("offers from declared indexes", () => {
     const filtered: QueryState = {
       ...BASE,
       filters: [{ field: "status", op: "any_of", values: ["open"] }],
-      sort: { field: "total", direction: "asc" },
+      sort: [{ field: "total", direction: "asc" }],
     };
     expect(listOffers(TEST_DEF, filtered, CAPPED).search).toBe(true);
     expect(

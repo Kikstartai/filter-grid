@@ -1,12 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import fc from "fast-check";
 
-import {
-  SORT_MAX,
-  withThenBy,
-  type Filter,
-  type QueryState,
-} from "./query-state.ts";
+import { SORT_MAX, type Filter, type QueryState } from "./query-state.ts";
 import { TEST_DEF, TEST_INDEXES } from "./grid-def.fixture.ts";
 import {
   listSortIndexes,
@@ -19,7 +14,7 @@ import {
   getIndex,
   gridDefCapabilities,
   hasFilterOps,
-  hasValidThenBy,
+  hasValidSort,
   indexId,
   isGroupField,
   isGroupNarrowed,
@@ -84,7 +79,7 @@ describe("getIndex", () => {
     expect(
       getIndex(DEF, {
         ...BASE,
-        sort: { field: "total", direction: "asc" },
+        sort: [{ field: "total", direction: "asc" }],
         filters: [range],
       }),
     ).toBeNull();
@@ -93,7 +88,7 @@ describe("getIndex", () => {
   test("a text sort is never a range", () => {
     const def: IndexedGridDef = {
       ...TEST_DEF,
-      defaultSort: { field: "name", direction: "asc" },
+      defaultSort: [{ field: "name", direction: "asc" }],
       indexes: [{ filter: [], sort: ["name"] }],
     };
     const query: QueryState = {
@@ -192,7 +187,7 @@ describe("the HTTP source", () => {
       source.capabilities.canRun({
         ...BASE,
         filters: [{ field: "region", op: "any_of", values: ["north"] }],
-        sort: { field: "total", direction: "asc" },
+        sort: [{ field: "total", direction: "asc" }],
       }),
     ).toBe(false);
   });
@@ -238,7 +233,7 @@ describe("gridDefCapabilities", () => {
     const undeclared: QueryState = {
       ...BASE,
       filters: [{ field: "region", op: "any_of", values: ["north"] }],
-      sort: { field: "total", direction: "asc" },
+      sort: [{ field: "total", direction: "asc" }],
     };
     expect(caps.canRun(BASE)).toBe(true);
     expect(caps.canRun(undeclared)).toBe(false);
@@ -345,7 +340,7 @@ describe("index helper properties", () => {
   );
 
   test(
-    "further sorts are valid when there are at most three distinct sorts and each further one is allowed",
+    "a sort is valid when it has one to three distinct keys and each further one is allowed",
     () => {
       fc.assert(
         fc.property(
@@ -353,9 +348,9 @@ describe("index helper properties", () => {
           fc.array(arbitrarySortState, { maxLength: 4 }),
           fc.subarray(WIDE_KEYS),
           (sort, thenBy, allowed) => {
-            const query = withThenBy({ ...BASE, sort }, thenBy);
-            const keys = [sort, ...thenBy].map((item) => item.field);
-            expect(hasValidThenBy(query, allowed)).toBe(
+            const query = { ...BASE, sort: [sort, ...thenBy] };
+            const keys = query.sort.map((item) => item.field);
+            expect(hasValidSort(query, allowed)).toBe(
               keys.length <= SORT_MAX &&
                 new Set(keys).size === keys.length &&
                 keys.slice(1).every((key) => allowed.includes(key)),

@@ -137,7 +137,7 @@ describe("grouping by the counted field", () => {
     const query: QueryState = {
       ...BASE,
       group: "status",
-      sort: { field: "total", direction: "asc" },
+      sort: [{ field: "total", direction: "asc" }],
       filters: [{ field: "total", op: "greater_or_equal", value: "100" }],
     };
     const result = await listGridGroups(
@@ -293,7 +293,7 @@ describe("a nullable counted field", () => {
   const filtered: QueryState = {
     ...BASE,
     group: "status",
-    sort: { field: "total", direction: "asc" },
+    sort: [{ field: "total", direction: "asc" }],
     filters: [{ field: "total", op: "greater_or_equal", value: "100" }],
   };
 

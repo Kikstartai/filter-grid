@@ -15,7 +15,7 @@ import { FilterBar, FilterChips } from "./filters.tsx";
 
 const DEF: GridDef = {
   id: "files",
-  defaultSort: { field: "created_at", direction: "desc" },
+  defaultSort: [{ field: "created_at", direction: "desc" }],
   fields: [
     { key: "id", label: "ID", type: "id" },
     { key: "name", label: "Name", type: "text" },

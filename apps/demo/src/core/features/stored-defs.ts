@@ -7,7 +7,7 @@ export interface StoredDefSample {
 const VALID = {
   id: "stages",
   orderField: "position",
-  defaultSort: { field: "position", direction: "asc" },
+  defaultSort: [{ field: "position", direction: "asc" }],
   fields: [
     { key: "id", label: "ID", type: "id", hidden: true },
     { key: "name", label: "Name", type: "text" },

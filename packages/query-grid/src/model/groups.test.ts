@@ -107,7 +107,7 @@ describe("what may be grouped", () => {
   test("a group needs an index for the rows of one group, and never joins the search or match any", () => {
     const byTotal: QueryState = {
       ...BASE,
-      sort: { field: "total", direction: "asc" },
+      sort: [{ field: "total", direction: "asc" }],
     };
     expect(CAPABILITIES.canRun({ ...byTotal, group: "status" })).toBe(true);
     expect(CAPABILITIES.canRun({ ...byTotal, group: "region" })).toBe(false);
@@ -510,7 +510,11 @@ describe("the in-memory source groups", () => {
     const grouping = createGrouping(
       TEST_DEF,
       source,
-      { ...BASE, group: "status", sort: { field: "total", direction: "asc" } },
+      {
+        ...BASE,
+        group: "status",
+        sort: [{ field: "total", direction: "asc" }],
+      },
       2,
     );
     grouping.subscribe(() => undefined);

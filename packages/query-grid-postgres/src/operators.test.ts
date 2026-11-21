@@ -40,7 +40,7 @@ const FOLDER = "11111111-1111-4111-8111-111111111111";
 const DEF: PostgresGridDef = {
   id: "files",
   table: "files",
-  defaultSort: { field: "created_at", direction: "desc" },
+  defaultSort: [{ field: "created_at", direction: "desc" }],
   totals: ["size"],
   fields: [
     { key: "id", label: "ID", type: "id" },
@@ -511,7 +511,9 @@ describe("the def rules of the new indexes", () => {
           ...DEF.indexes.slice(1),
         ],
       }),
-    ).toEqual(["the default sort with no filter is not a declared index"]);
+    ).toEqual([
+      "defaultSort: no index with no filter sorts on exactly created_at",
+    ]);
   });
 
   test("an array is neither a filter nor a sort column, and its index needs an array", () => {

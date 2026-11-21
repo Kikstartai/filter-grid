@@ -20,6 +20,7 @@ import {
   listOffers,
 } from "./query-actions.ts";
 import type { QueryState } from "./query-state.ts";
+import { normalizeQuery } from "./query-store.ts";
 import { decodeQuery, encodeQuery } from "./query-url.ts";
 import { validateQueryValues } from "./query-validate.ts";
 
@@ -556,5 +557,27 @@ describe("a default order of several columns", () => {
     expect(listDefaultSortProblems({ ...BY_ORDER, defaultSort: [] })).toEqual([
       { code: "default_sort_empty", params: { path: "defaultSort" } },
     ]);
+    expect(
+      listDefaultSortProblems({
+        ...BY_ORDER,
+        defaultSort: [{ field: "gone", direction: "asc" }],
+      }),
+    ).toEqual([
+      {
+        code: "index_unknown_field",
+        params: { path: "defaultSort.0", field: "gone" },
+      },
+    ]);
+  });
+
+  test("an empty sort runs on no source, so a query from outside falls back to the default", () => {
+    const empty = { ...start, sort: [] };
+    expect(open.capabilities.canRun(empty)).toBe(false);
+    expect(createMemorySource(TEST_DEF, []).capabilities.canRun(empty)).toBe(
+      false,
+    );
+    expect(normalizeQuery(BY_ORDER, open.capabilities, empty).sort).toEqual(
+      ORDER,
+    );
   });
 });

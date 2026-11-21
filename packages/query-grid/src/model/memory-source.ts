@@ -58,12 +58,12 @@ export function memoryCapabilities(def: BaseGridDef): DataSourceCapabilities {
     filterOps,
     groupFields,
     canRun: (query) =>
+      hasValidSort(query, sortFields) &&
       (query.group === null ||
         (!isCombineOr(query) && groupFields.includes(query.group))) &&
       hasFilterOps(filterOps, query) &&
       (query.search === null || searchFields.length > 0) &&
-      sortFields.includes(query.sort[0].field) &&
-      hasValidSort(query, sortFields),
+      sortFields.includes(query.sort[0].field),
     sortFields,
     thenByFields: sortFields,
     sortOrders: [],

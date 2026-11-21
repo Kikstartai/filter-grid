@@ -447,8 +447,8 @@ function isGroupRunnable(tier: Tier, query: QueryState): boolean {
 
 function isTierRunnable(tier: Tier, query: QueryState): boolean {
   if (
-    !isGroupRunnable(tier, query) ||
     !hasValidSort(query, tier.thenByFields) ||
+    !isGroupRunnable(tier, query) ||
     !hasFilterOps(tier.filterOps, query)
   ) {
     return false;

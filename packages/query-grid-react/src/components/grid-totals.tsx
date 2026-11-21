@@ -8,9 +8,11 @@ import {
   resolveTotalsState,
   TotalCaption,
   TotalCellValue,
+  TotalCellView,
   type TotalCell,
 } from "./count-display.tsx";
 import type { FieldDef } from "./fields.ts";
+import { SELECT_COLUMN_WIDTH } from "./grid-header.tsx";
 import { useMessages } from "./messages.tsx";
 
 export const TOTAL_ROW_HEIGHT = 36;
@@ -86,6 +88,34 @@ function TotalColumnCell({
   );
 }
 
+function LeadCells({ lead }: { lead: number }) {
+  const rail = lead - SELECT_COLUMN_WIDTH;
+  return (
+    <>
+      <div
+        className="qg-cell qg-select-cell"
+        role="gridcell"
+        style={{
+          ...EDGE_CELL_STYLE,
+          insetInlineStart: 0,
+          width: SELECT_COLUMN_WIDTH,
+        }}
+      />
+      {rail > 0 ? (
+        <div
+          className="qg-cell qg-reorder-cell"
+          role="gridcell"
+          style={{
+            ...EDGE_CELL_STYLE,
+            insetInlineStart: SELECT_COLUMN_WIDTH,
+            width: rail,
+          }}
+        />
+      ) : null}
+    </>
+  );
+}
+
 function TrailCell({ width }: { width: number }) {
   if (width === 0) {
     return null;
@@ -111,6 +141,9 @@ export function GridTotals({
     return null;
   }
   const cellOf = (key: string) => totals.find((cell) => cell.field.key === key);
+  const hidden = totals.filter(
+    (cell) => !columns.some((column) => column.field.key === cell.field.key),
+  );
   const labelKey =
     columns[0] && !cellOf(columns[0].field.key) ? columns[0].field.key : null;
   return (
@@ -134,11 +167,7 @@ export function GridTotals({
         aria-label={messages.totalRow}
         style={{ display: "flex", height: TOTAL_ROW_HEIGHT }}
       >
-        <div
-          className="qg-cell qg-select-cell"
-          role="gridcell"
-          style={{ ...EDGE_CELL_STYLE, insetInlineStart: 0, width: lead }}
-        />
+        <LeadCells lead={lead} />
         {columns.map((column) => (
           <TotalColumnCell
             key={column.field.key}
@@ -162,6 +191,9 @@ export function GridTotals({
           height: TOTAL_CAPTION_HEIGHT,
         }}
       >
+        {hidden.map((cell) => (
+          <TotalCellView key={cell.field.key} cell={cell} />
+        ))}
         <TotalCaption totals={totals} />
       </div>
     </div>

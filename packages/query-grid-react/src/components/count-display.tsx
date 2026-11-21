@@ -147,7 +147,7 @@ export function resolveCellState(cell: TotalCell): string {
   return cell.value?.source ?? "loading";
 }
 
-function TotalCellView({ cell }: TotalCellProps) {
+export function TotalCellView({ cell }: TotalCellProps) {
   const messages = useMessages();
   return (
     <div
@@ -170,16 +170,11 @@ export function resolveTotalsState(totals: TotalCell[]): string {
   return totals.find((cell) => cell.value)?.value?.source ?? "loading";
 }
 
-export function TotalCaption({ totals }: TotalFooterProps) {
+function TotalSource({ totals }: TotalFooterProps) {
   const messages = useMessages();
   const locale = useLocale();
   if (resolveTotalsState(totals) === "unavailable") {
-    const reasons = new Set(totals.flatMap((cell) => cell.reason || []));
-    return (
-      <bdi className="qg-muted" data-total-reason>
-        {messages.noTotal} {[...reasons].join(" ")}
-      </bdi>
-    );
+    return <bdi className="qg-muted">{messages.noTotal}</bdi>;
   }
   const first = totals.find((cell) => cell.value)?.value;
   if (!first) {
@@ -192,6 +187,20 @@ export function TotalCaption({ totals }: TotalFooterProps) {
         ? messages.totalFromCounter({ rows })
         : messages.totalLive({ rows })}
     </bdi>
+  );
+}
+
+export function TotalCaption({ totals }: TotalFooterProps) {
+  const reasons = [...new Set(totals.flatMap((cell) => cell.reason || []))];
+  return (
+    <>
+      <TotalSource totals={totals} />
+      {reasons.map((reason) => (
+        <bdi key={reason} className="qg-muted" data-total-reason>
+          {reason}
+        </bdi>
+      ))}
+    </>
   );
 }
 
@@ -217,7 +226,7 @@ export function TotalFooter({ totals }: TotalFooterProps) {
       {totals.map((cell) => (
         <TotalCellView key={cell.field.key} cell={cell} />
       ))}
-      <TotalCaption totals={totals} />
+      <TotalSource totals={totals} />
     </div>
   );
 }

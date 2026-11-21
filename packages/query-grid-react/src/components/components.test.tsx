@@ -921,7 +921,8 @@ describe("each base component mounts alone, with plain props and no provider", (
         totals={[{ field: TOTAL, value: null, reason: "Too many" }]}
       />,
     );
-    expect(refused).toContain("No total for this filter. Too many");
+    expect(refused).toContain("No total for this filter.");
+    expect(refused.match(/>Too many<\/bdi>/g)).toHaveLength(2);
     const pending = render(
       <DataGrid
         fields={TEST_FIELDS}
@@ -930,6 +931,21 @@ describe("each base component mounts alone, with plain props and no provider", (
       />,
     );
     expect(pending).toContain('data-total="loading"');
+    const hidden = render(
+      <DataGrid
+        fields={TEST_FIELDS}
+        {...ROW_WINDOW}
+        columns={defaultColumns(TEST_FIELDS).map((column) =>
+          column.key === "total" ? { ...column, visible: false } : column,
+        )}
+        totals={[
+          { field: TOTAL, value: { sum: 123456, rows: 2, source: "live" } },
+        ]}
+      />,
+    );
+    expect(hidden).toMatch(
+      /data-part="grid-total-caption".*Total sum.*1,234\.56/,
+    );
     expect(pending).toContain("Totalling…");
     expect(
       render(<DataGrid fields={TEST_FIELDS} {...ROW_WINDOW} totals={[]} />),

@@ -1370,7 +1370,7 @@ describe("a scope", () => {
 
   test("hides a server grid's facet counts when its aggregate cannot answer the scope", () => {
     const scoped = withScope(createTestSource(CAPABILITIES), scope);
-    expect(scoped.capabilities.isFacetCountExact(BASE)).toBe(false);
+    expect(scoped.capabilities.isFacetCountExact(BASE, "status")).toBe(false);
   });
 
   test("filters a client grid's rows by any operator", async () => {

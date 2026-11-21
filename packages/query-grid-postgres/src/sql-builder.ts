@@ -191,6 +191,11 @@ class Params {
     return `$${this.values.length}::${SQL_CASTS[field.type]}`;
   }
 
+  addTextList(values: string[]): string {
+    this.values.push(values);
+    return `$${this.values.length}::text[]`;
+  }
+
   addText(value: string): string {
     this.values.push(value);
     return `$${this.values.length}`;
@@ -626,14 +631,14 @@ export function buildAggregateSql(
   if (!def.aggregateTable) {
     return null;
   }
-  const values: SqlValue[] = [];
-  const clauses = filters.flatMap((filter) => {
-    if (filter.op !== "any_of") {
-      return [];
-    }
-    values.push(filter.values.filter((value) => value !== null));
-    return [`${identifier(filter.field)} = ANY($${values.length}::text[])`];
-  });
+  const params = new Params();
+  const clauses = filters.flatMap((filter) =>
+    filter.op === "any_of"
+      ? [
+          `${identifier(filter.field)} = ANY(${params.addTextList(listReal(filter.values))})`,
+        ]
+      : [],
+  );
   const sums = (def.totals ?? [])
     .map(sumColumn)
     .map((name) => `, coalesce(sum(${name}), 0)::float8 AS ${name}`);
@@ -645,7 +650,7 @@ export function buildAggregateSql(
   const grouped = key === null ? "" : ` GROUP BY ${key}`;
   return {
     text: `SELECT ${select} FROM ${identifier(def.aggregateTable)}${whereClause(clauses)}${grouped}`,
-    values,
+    values: params.values,
   };
 }
 

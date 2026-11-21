@@ -249,7 +249,6 @@ The client parts read no table, no index and no aggregate table. What they need 
 interface DataSourceCapabilities {
   holdsAllRows: boolean;
   searchIsOrdered: boolean;
-  facetCountsFollowFilters: boolean;
   narrowLimited: boolean;
   combineOr: boolean;
   canRun(query: QueryState): boolean;
@@ -261,13 +260,13 @@ interface DataSourceCapabilities {
   thenByFields: string[];
   sortOrders: string[][];
   searchFields: string[];
-  isFacetCountExact(query: QueryState): boolean;
+  isFacetCountExact(query: QueryState, field: string): boolean;
 }
 ```
 
 - Core's `gridDefCapabilities(def)` builds it from the same indexes the server enforces, so the controls offer exactly what the handler accepts. `createHttpSource` calls it with the def, once per source. The index types and `getIndex` live in core for that reason: they describe what can be answered, and only what talks to Postgres lives in the Postgres package.
 - `memoryCapabilities(def)` builds it for the in-memory source, where every field takes every operator of its kind.
-- `holdsAllRows`, `searchIsOrdered` and `facetCountsFollowFilters` say how the source behaves instead of which kind it is: true for the in-memory source, false for an index-backed one.
+- `holdsAllRows` and `searchIsOrdered` say how the source behaves instead of which kind it is: true for the in-memory source, false for an index-backed one.
 - **What may be filtered comes from the data alone.** A field def says nothing about filtering. `filterOps` names, per field, the operators the source could ever answer: on a server grid every operator of the field's kind that some tier answers (a choice field's `any of` and `none of` only when an index names it), on a client grid every operator of the field's kind. `canRun` then says, query by query, which can be used now. An operator that cannot be used now stays in the menu, disabled, with its reason.
 - **Every field gets one control**: an operator select and a value editor picked by the operator's shape (see "Operators"). `groupFields` is every field in an index's `filter` but a bare id. On a server grid many operators run over a narrowed set (see "The narrowed set"); `isNarrowed` says which query does, and `narrowLimited` that the source limits it at all.
 - Everything in the client that used to read indexes reads this instead: the provider's URL guard, `applyAction`, `listOffers`, the sort control, the search, the facet panel and the board.

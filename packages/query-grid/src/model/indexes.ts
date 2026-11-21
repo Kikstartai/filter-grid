@@ -501,6 +501,17 @@ function describeBasis(def: IndexedGridDef, query: QueryState): string {
   return JSON.stringify(["or", canonical(query.filters)]);
 }
 
+export function isAggregateFilter(
+  aggregateBy: string[],
+  filter: Filter,
+): boolean {
+  return (
+    aggregateBy.includes(filter.field) &&
+    filter.op === "any_of" &&
+    !filter.values.includes(null)
+  );
+}
+
 export function isAggregateQuery(
   aggregateBy: string[],
   query: QueryState,
@@ -509,12 +520,7 @@ export function isAggregateQuery(
     aggregateBy.length > 0 &&
     query.search === null &&
     !isCombineOr(query) &&
-    query.filters.every(
-      (filter) =>
-        aggregateBy.includes(filter.field) &&
-        filter.op === "any_of" &&
-        !filter.values.includes(null),
-    )
+    query.filters.every((filter) => isAggregateFilter(aggregateBy, filter))
   );
 }
 
@@ -526,7 +532,6 @@ export function gridDefCapabilities(
   return {
     holdsAllRows: false,
     searchIsOrdered: false,
-    facetCountsFollowFilters: false,
     narrowLimited: true,
     combineOr: true,
     canRun: (query) => isTierRunnable(tier, query),
@@ -540,6 +545,7 @@ export function gridDefCapabilities(
     thenByFields: tier.thenByFields,
     sortOrders: listSortOrders(def.indexes),
     searchFields: listSearchFields(def),
-    isFacetCountExact: (query) => isAggregateQuery(aggregateBy, query),
+    isFacetCountExact: (query, field) =>
+      aggregateBy.includes(field) && isAggregateQuery(aggregateBy, query),
   };
 }

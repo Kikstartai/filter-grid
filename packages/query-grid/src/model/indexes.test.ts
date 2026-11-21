@@ -188,7 +188,7 @@ describe("the HTTP source", () => {
     const source = createHttpSource(DEF, "/things");
     expect(source.capabilities.holdsAllRows).toBe(false);
     expect(source.capabilities.sortFields).toEqual(["created_at", "total"]);
-    expect(source.capabilities.isFacetCountExact(BASE)).toBe(true);
+    expect(source.capabilities.isFacetCountExact(BASE, "status")).toBe(true);
     expect(
       source.capabilities.canRun({
         ...BASE,
@@ -247,24 +247,32 @@ describe("gridDefCapabilities", () => {
   });
 
   test("facet counts show only while the facet is the only filter", () => {
-    expect(caps.isFacetCountExact(BASE)).toBe(true);
+    expect(caps.isFacetCountExact(BASE, "status")).toBe(true);
     expect(
-      caps.isFacetCountExact({
-        ...BASE,
-        filters: [{ field: "status", op: "any_of", values: ["open"] }],
-      }),
+      caps.isFacetCountExact(
+        {
+          ...BASE,
+          filters: [{ field: "status", op: "any_of", values: ["open"] }],
+        },
+        "status",
+      ),
     ).toBe(true);
     expect(
-      caps.isFacetCountExact({
-        ...BASE,
-        filters: [{ field: "region", op: "any_of", values: ["north"] }],
-      }),
+      caps.isFacetCountExact(
+        {
+          ...BASE,
+          filters: [{ field: "region", op: "any_of", values: ["north"] }],
+        },
+        "status",
+      ),
     ).toBe(false);
     expect(
       gridDefCapabilities({ ...DEF, aggregateBy: undefined }).isFacetCountExact(
         BASE,
+        "status",
       ),
     ).toBe(false);
+    expect(caps.isFacetCountExact(BASE, "region")).toBe(false);
   });
 });
 

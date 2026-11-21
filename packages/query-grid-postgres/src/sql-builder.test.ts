@@ -371,7 +371,6 @@ describe("counts and totals", () => {
       filters: [
         { field: "status", op: "any_of", values: ["open"] },
         { field: "region", op: "any_of", values: ["north"] },
-        { field: "name", op: "contains", value: "x" },
       ],
     });
     expect(facets.map((facet) => facet.field)).toEqual(["status", "region"]);
@@ -387,6 +386,13 @@ describe("counts and totals", () => {
         [["open"]],
       ],
     ]);
+    expect(
+      await listFacetCounts(TWO_DEF, execute, {
+        ...BASE,
+        filters: [{ field: "name", op: "contains", value: "x" }],
+      }),
+    ).toEqual([]);
+    expect(seen).toHaveLength(2);
   });
 
   test("a group by an aggregated field reads its headers from the aggregate", async () => {

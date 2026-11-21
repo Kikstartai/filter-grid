@@ -109,13 +109,13 @@ export function FacetPanel({ field: key }: FacetPanelProps) {
     disabled: anyOf?.disabled ?? true,
     reason: anyOf?.reason ?? null,
   };
-  const counted = capabilities.isFacetCountExact(query);
+  const counted = capabilities.isFacetCountExact(query, key);
   const showCounts = counted && facets.loaded;
   const counts = facets.result.filter((item) => item.field === key);
   const countOf = (value: string) =>
     counts.find((item) => item.value === value)?.count ?? 0;
   const shown = counted ? "aggregate" : "hidden";
-  const note = capabilities.facetCountsFollowFilters ? "following" : shown;
+  const note = capabilities.holdsAllRows ? "following" : shown;
   return (
     <BaseFacetPanel
       label={field.label}

@@ -226,6 +226,7 @@ export {
 export { createFeed, type Feed, type FeedState } from "./model/row-feed.ts";
 export {
   gridDefCapabilities,
+  isAggregateFilter,
   isAggregateQuery,
   isGroupField,
   isGroupNarrowed,

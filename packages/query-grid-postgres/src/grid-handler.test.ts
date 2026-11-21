@@ -143,12 +143,12 @@ describe("the routes", () => {
     ]);
   });
 
-  test("/facets reads the aggregate under the query's aggregated filters only", async () => {
+  test("/facets reads the aggregate, never under a field's own filter, and nothing the aggregate cannot answer", async () => {
     const counts = [
       { value: "open", count: 30, total_sum: 9000, number_sum: 30030 },
     ];
     const { handle, seen } = createHandler(counts);
-    const response = await handle("/facets?f.region.any_of=north");
+    const response = await handle("/facets?f.status.any_of=open");
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual([
       {
@@ -160,6 +160,9 @@ describe("the routes", () => {
     ]);
     expect(seen[0].values).toEqual([]);
     expect(seen[0].text).toEndWith("FROM thing_status_counts GROUP BY status");
+    const other = await handle("/facets?f.region.any_of=north");
+    expect(await other.json()).toEqual([]);
+    expect(seen).toHaveLength(1);
   });
 
   test("/options and /transitions answer from the host hooks", async () => {

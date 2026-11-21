@@ -39,7 +39,6 @@ const SERVER: DataSourceCapabilities = {
   ...UNTIERED,
   holdsAllRows: false,
   searchIsOrdered: false,
-  facetCountsFollowFilters: false,
   canRun: (query) =>
     query.filters.every(
       (filter) =>

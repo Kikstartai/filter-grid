@@ -133,7 +133,6 @@ The capabilities are what a data source can answer fast. Every control reads the
 interface DataSourceCapabilities {
   holdsAllRows: boolean;
   searchIsOrdered: boolean;
-  facetCountsFollowFilters: boolean;
   narrowLimited: boolean;
   combineOr: boolean;
   canRun: (query: QueryState) => boolean;
@@ -145,7 +144,7 @@ interface DataSourceCapabilities {
   thenByFields: string[];
   sortOrders: string[][];
   searchFields: string[];
-  isFacetCountExact: (query: QueryState) => boolean;
+  isFacetCountExact: (query: QueryState, field: string) => boolean;
 }
 ```
 
@@ -156,7 +155,7 @@ interface DataSourceCapabilities {
 - Each `OPERATORS` entry declares the index kinds that answer it (`filter`, `sort`, `text`, `array`), or `null` when only the narrowed set does; `listIndexKinds(op)` reads it. The planner tries those kinds in order and the first the def declares for the field decides where the filter runs.
 - `planQuery(def, query, ordered?)` splits a query into the core an index answers (the filter-index filters, the sort and a range on it) and the parts that run over that core's rows. `ordered` ignores the text and array indexes, for sizing. Further sort columns stay in the core when an index declares that order, every column one way; otherwise the core keeps the first column alone and the query is narrowed. A core that drops a sort column keeps its range before it keeps the order, and never keeps a text or an array filter: those join the narrowed set, so the size probe stays a plain index scan. A text or array filter whose field has an index of its own stays in the core, and the plan is `budgeted`; beside any narrowed part it joins the narrowed set instead. `isNarrowed` says a query has such a part, or groups by a field that is not aggregated. `narrowBasis` names the rows they run over, so a size known for one query answers another over the same rows.
 - `canRun` is the answer for one query. `filterOps` is what could ever be asked.
-- Flags say how the source behaves, never which kind it is: `holdsAllRows` (every row is in hand, so a board lane keeps the whole query), `searchIsOrdered` (search results sort like any query, rather than arriving as one capped unordered batch the feed sorts itself) and `facetCountsFollowFilters` (facet counts are recounted under every other filter, rather than read from the aggregate table) are true for the memory source and false for an index-backed one. `narrowLimited` is the reverse: an index-backed source limits the narrowed set and the memory source does not.
+- Flags say how the source behaves, never which kind it is: `holdsAllRows` (every row is in hand, so a board lane keeps the whole query) and `searchIsOrdered` (search results sort like any query, rather than arriving as one capped unordered batch the feed sorts itself) are true for the memory source and false for an index-backed one. `isFacetCountExact(query, field)` says whether a field's facet counts are exact under a query: on the memory source for every aggregated field, on an index-backed one for an aggregated field under an aggregate query. `narrowLimited` is the reverse: an index-backed source limits the narrowed set and the memory source does not.
 - `OfferContext` is the capabilities, whether every search match is loaded, and `narrowed`: the size of the rows the current filters leave, as the source last counted it.
 - An action whose result is a narrowed query is offered only when that size is known and within the limit. A query already over a narrowed set may change its filters freely: the server decides, and a refusal shows in the grid with the limit.
 - `listOffers(def, query, context)` says what the next action may be. `applyAction` refuses an action whose result the capabilities do not answer. Its `filters` hold, per field and operator, `{ op, offered, reason, minLength? }`. `explainUnavailable(def, query, target, context)` gives the reason as a code.
@@ -257,7 +256,7 @@ interface QueryState {
 - The cursor is the sort values of the last row, one per sort column, and its key. A cursor of another length, or with a value outside its column's type, is `invalid_cursor`.
 - `/order` validates `id`, `after` and `before` as keys, and needs one neighbour that is not the row itself, before the hook runs. A `POST` body is read only as `application/json`.
 - A value is checked to what Postgres takes before any SQL exists: an instant is an ISO date with an optional time and zone, a day is a real day, and text carries no NUL byte. A cursor is checked the same way, a little wider: it holds what the server printed, so a decimal may carry an exponent and a text value may be empty.
-- `/facets` reads the query. Each aggregated field is counted under the other aggregated filters, never its own, and a filter the aggregate cannot hold is ignored. The client reloads the counts on every filter change and shows them only while `isFacetCountExact` holds, which on a server grid means an aggregate query.
+- `/facets` reads the query. Each aggregated field is counted under the other filters, never its own, and only when the query is an aggregate query; any other query answers `[]`. The client reloads the counts on every filter change and shows a field's counts only while `isFacetCountExact(query, field)` holds.
 - A total is unavailable per field, as `over_cap` with the cap.
 - Every read runs under `request.signal`, which is the third argument of the host's `execute` and of the hooks.
 - The demo's executor starts each statement with a per-call marker, `/* qg:<uuid> */`, and cancels an aborted one through `pg_stat_activity` by that marker, from a one-connection pool of its own, and retries while the statement has not started. It never names a backend pid, so the cancel is correct behind any transaction pooler. Its 5 s statement budget is a `SET LOCAL` inside each statement's transaction, so a pooler that drops startup parameters still applies it.

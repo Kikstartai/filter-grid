@@ -43,9 +43,12 @@ describe("orders grid def", () => {
       "customer_name",
       "order_number",
     ]);
-    expect(CAPABILITIES.isFacetCountExact(defaultQuery(ORDERS_GRID_DEF))).toBe(
-      true,
-    );
+    expect(
+      CAPABILITIES.isFacetCountExact(
+        defaultQuery(ORDERS_GRID_DEF),
+        "status_code",
+      ),
+    ).toBe(true);
     expect(ORDERS_GRID_DEF.fields.filter((field) => field.cell)).toHaveLength(
       1,
     );

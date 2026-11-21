@@ -126,8 +126,8 @@ export function mapSourceQueries(
       canRun: (query) => capabilities.canRun(check(query)),
       isNarrowed: (query) => capabilities.isNarrowed(check(query)),
       narrowBasis: (query) => capabilities.narrowBasis(basis(query)),
-      isFacetCountExact: (query) =>
-        capabilities.isFacetCountExact(check(query)),
+      isFacetCountExact: (query, field) =>
+        capabilities.isFacetCountExact(check(query), field),
     },
     fetchPage: (query, limit, signal) =>
       source.fetchPage(fetch(query), limit, signal),

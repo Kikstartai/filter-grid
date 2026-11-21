@@ -114,10 +114,7 @@ function assertUnderLimit(size: SizeResult, limit: number): void {
 }
 
 function isAggregated(def: PostgresGridDef, query: QueryState): boolean {
-  return (
-    def.aggregateTable !== undefined &&
-    isAggregateQuery(listAggregateBy(def), query)
-  );
+  return isAggregateQuery(listAggregateBy(def), query);
 }
 
 async function sizeOf(
@@ -128,15 +125,8 @@ async function sizeOf(
   signal?: AbortSignal,
 ): Promise<SizeResult> {
   if (isAggregated(def, query)) {
-    const [whole] = await readAggregate(
-      def,
-      execute,
-      query.filters,
-      null,
-      signal,
-    );
-    const rows = whole?.count ?? 0;
-    return { rows, over: rows > limit, capped: false };
+    const { count } = await getAggregateTotal(def, execute, query, signal);
+    return { rows: count, over: count > limit, capped: false };
   }
   const [row] = await execute<{ count: number }>(
     buildCappedCountSql(def, query, limit),
@@ -364,7 +354,7 @@ export async function listGridGroups(
     });
   }
   const filters: QueryState = { ...query, group: null, cursor: null };
-  if (def.aggregateTable && listAggregateBy(def).includes(key)) {
+  if (listAggregateBy(def).includes(key)) {
     return listAggregateGroups(def, execute, filters, key, limits, signal);
   }
   const plan = planOrdered(def, filters);
@@ -496,14 +486,6 @@ type AggregateRow = Record<string, string | number> & {
   count: number;
 };
 
-function isAggregateFilter(aggregateBy: string[], filter: Filter): boolean {
-  return (
-    aggregateBy.includes(filter.field) &&
-    filter.op === "any_of" &&
-    !filter.values.includes(null)
-  );
-}
-
 async function readAggregate(
   def: PostgresGridDef,
   execute: SqlExecutor,
@@ -524,7 +506,28 @@ async function readAggregate(
   }));
 }
 
-// Each field is counted under the other aggregated filters and never its own; a filter the aggregate cannot hold is left out.
+interface AggregateTotal {
+  count: number;
+  sums: Record<string, number>;
+}
+
+async function getAggregateTotal(
+  def: PostgresGridDef,
+  execute: SqlExecutor,
+  query: QueryState,
+  signal?: AbortSignal,
+): Promise<AggregateTotal> {
+  const [whole] = await readAggregate(
+    def,
+    execute,
+    query.filters,
+    null,
+    signal,
+  );
+  return { count: whole?.count ?? 0, sums: whole?.sums ?? {} };
+}
+
+// Each field is counted under the other filters and never its own, and only when the aggregate answers them all.
 export async function listFacetCounts(
   def: PostgresGridDef,
   execute: SqlExecutor,
@@ -532,15 +535,15 @@ export async function listFacetCounts(
   signal?: AbortSignal,
 ): Promise<FacetCount[]> {
   const aggregateBy = listAggregateBy(def);
-  const counted = query.filters.filter((filter) =>
-    isAggregateFilter(aggregateBy, filter),
-  );
+  if (!isAggregated(def, query)) {
+    return [];
+  }
   const perField = await Promise.all(
     aggregateBy.map((key) =>
       readAggregate(
         def,
         execute,
-        counted.filter((filter) => filter.field !== key),
+        query.filters.filter((filter) => filter.field !== key),
         key,
         signal,
       ),
@@ -559,15 +562,9 @@ export async function getGridCount(
 ): Promise<CountResult> {
   assertDeclared(def, query);
   if (isAggregated(def, query)) {
-    const [whole] = await readAggregate(
-      def,
-      execute,
-      query.filters,
-      null,
-      signal,
-    );
+    const { count } = await getAggregateTotal(def, execute, query, signal);
     return {
-      count: whole?.count ?? 0,
+      count,
       capped: false,
       source: "aggregate",
     };
@@ -615,18 +612,12 @@ export async function listGridTotals(
     return [];
   }
   if (isAggregated(def, query)) {
-    const [whole] = await readAggregate(
-      def,
-      execute,
-      query.filters,
-      null,
-      signal,
-    );
+    const whole = await getAggregateTotal(def, execute, query, signal);
     return totals.map((field) => ({
       field,
       available: true,
-      sum: whole?.sums?.[field] ?? 0,
-      rows: whole?.count ?? 0,
+      sum: whole.sums[field] ?? 0,
+      rows: whole.count,
       source: "aggregate",
     }));
   }

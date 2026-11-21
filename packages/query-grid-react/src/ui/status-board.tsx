@@ -125,7 +125,10 @@ export function StatusBoard(props: StatusBoardProps) {
     <BoardLanes
       key={JSON.stringify([...queries.values()])}
       queries={queries}
-      showCounts={source.capabilities.isFacetCountExact(query)}
+      showCounts={source.capabilities.isFacetCountExact(
+        query,
+        def.laneField ?? "",
+      )}
       {...props}
     />
   );

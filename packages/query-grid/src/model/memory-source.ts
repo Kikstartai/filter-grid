@@ -31,6 +31,7 @@ import { sortRows } from "./sort-rows.ts";
 const OPTION_LIMIT = 50;
 
 export function memoryCapabilities(def: BaseGridDef): DataSourceCapabilities {
+  const aggregateBy = listAggregateBy(def);
   const searchFields = listSearchFields(def);
   const filterOps = Object.fromEntries(
     def.fields.map((field) => [
@@ -49,7 +50,6 @@ export function memoryCapabilities(def: BaseGridDef): DataSourceCapabilities {
   return {
     holdsAllRows: true,
     searchIsOrdered: true,
-    facetCountsFollowFilters: true,
     narrowLimited: false,
     combineOr: true,
     isNarrowed: () => false,
@@ -67,7 +67,7 @@ export function memoryCapabilities(def: BaseGridDef): DataSourceCapabilities {
     thenByFields: sortFields,
     sortOrders: [],
     searchFields,
-    isFacetCountExact: () => true,
+    isFacetCountExact: (_query, field) => aggregateBy.includes(field),
   };
 }
 

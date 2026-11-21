@@ -152,7 +152,7 @@ export function getReorderField(def: BaseGridDef): BaseFieldDef | null {
 }
 
 export function isManualOrderField(def: BaseGridDef, key: string): boolean {
-  return getReorderField(def)?.key === key;
+  return def.reorderField === key && getField(def, key) === null;
 }
 
 export function getSortField(
@@ -161,22 +161,27 @@ export function getSortField(
 ): BaseFieldDef | null {
   return (
     getField(def, key) ??
-    (isManualOrderField(def, key) ? getReorderField(def) : null)
+    (def.reorderField === key ? getReorderField(def) : null)
+  );
+}
+
+export function isBaseIndex(index: SortIndexDef, fields: string[]): boolean {
+  return (
+    index.filter.length === 0 &&
+    index.sort.length === fields.length &&
+    index.sort.every((key, at) => key === fields[at])
   );
 }
 
 export function listGridIndexes(def: IndexedGridDef): IndexDef[] {
   const key = getReorderField(def)?.key;
-  const declared = def.indexes.some(
-    (index) =>
-      isSortIndex(index) &&
-      index.filter.length === 0 &&
-      index.sort.length === 1 &&
-      index.sort[0] === key,
+  if (key === undefined) {
+    return def.indexes;
+  }
+  const declared = listSortIndexes(def.indexes).some((index) =>
+    isBaseIndex(index, [key]),
   );
-  return key === undefined || declared
-    ? def.indexes
-    : [...def.indexes, { filter: [], sort: [key] }];
+  return declared ? def.indexes : [...def.indexes, { filter: [], sort: [key] }];
 }
 
 export function getFieldLabel(def: BaseGridDef, key: string): string {

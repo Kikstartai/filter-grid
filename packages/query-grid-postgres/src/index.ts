@@ -61,7 +61,6 @@ export {
   searchExpression,
   shortenIdentifier,
   toPageResult,
-  type MoveTarget,
   type RejectionCode,
   type SqlQuery,
   type SqlValue,

@@ -259,12 +259,8 @@ export function useReorderOffer(): ReorderOffer | null {
     state.problem.code === "reorder_unsortable" &&
     source.capabilities.sortFields.includes(field);
   if (sortable) {
-    const reason = explainUnavailable(
-      def,
-      query,
-      { kind: "sort", field },
-      context,
-    );
+    const target = { kind: "sort" as const, field };
+    const reason = explainUnavailable(def, query, target, context);
     return {
       mode: state.mode,
       reason: formatReason(messages, def, reason, locale),

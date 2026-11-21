@@ -13,6 +13,7 @@ import {
   type SortIndexDef,
 } from "@kikstart/query-grid";
 
+import { isIdentifier } from "./sql-builder.ts";
 import type { PostgresGridDef } from "./storage.ts";
 
 type IndexMessage = (params: ProblemParams, role: string) => string;
@@ -202,14 +203,12 @@ function validateTotals(def: PostgresGridDef): string[] {
   return problems;
 }
 
-const PLAIN_COLUMN = /^[a-z_][a-z0-9_]*$/;
-
 function validateReorderField(def: PostgresGridDef): string[] {
   const key = def.reorderField;
   if (key === undefined) {
     return [];
   }
-  if (!PLAIN_COLUMN.test(key)) {
+  if (!isIdentifier(key)) {
     return [`reorderField: ${key} is not a plain column name`];
   }
   if (getField(def, key)) {

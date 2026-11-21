@@ -26,6 +26,7 @@ import {
 } from "react";
 
 import {
+  formatCount,
   formatValue,
   readRowKey,
   resolveRowMove,
@@ -174,6 +175,7 @@ interface GridLayout {
   totalWidth: number;
   pinnedWidth: number;
   lead: number;
+  colspan: number;
   openColumn: number;
   layoutKey: string;
 }
@@ -388,7 +390,7 @@ function RowNumberCell({ index }: RowNumberCellProps) {
         width: ROW_NUMBER_COLUMN_WIDTH,
       }}
     >
-      <bdi>{new Intl.NumberFormat(locale).format(index + 1)}</bdi>
+      <bdi>{formatCount(index + 1, locale)}</bdi>
     </div>
   );
 }
@@ -669,7 +671,7 @@ function GroupHeaderRow({ handle, item, start, group, layout }: GroupRowProps) {
       <div
         className="qg-group-cell"
         role="gridcell"
-        aria-colspan={layout.columns.length + (props.rowNumbers ? 2 : 1)}
+        aria-colspan={layout.colspan}
         style={GROUP_CELL_STYLE}
       >
         <Button
@@ -715,7 +717,6 @@ function GroupMoreContent({ group }: { group: GridGroup }) {
 }
 
 function GroupMoreRow({ handle, item, start, group, layout }: GroupRowProps) {
-  const { props } = useDataGrid();
   return (
     <div
       ref={(el) => handle.api.virtual.measure(item, el)}
@@ -726,7 +727,7 @@ function GroupMoreRow({ handle, item, start, group, layout }: GroupRowProps) {
       <div
         className="qg-group-cell"
         role="gridcell"
-        aria-colspan={layout.columns.length + (props.rowNumbers ? 2 : 1)}
+        aria-colspan={layout.colspan}
         style={GROUP_CELL_STYLE}
       >
         <GroupMoreContent group={group} />
@@ -1044,6 +1045,7 @@ function GridFrame({ children, rail, keepRow, ...props }: GridFrameProps) {
     totalWidth: lead + sumWidths(columns) + trail,
     pinnedWidth: sumWidths(columns.filter((column) => column.pinned)),
     lead,
+    colspan: columns.length + (props.rowNumbers ? 2 : 1),
     openColumn: columns.findIndex((column) => !column.field.cell),
     layoutKey: `${epoch}:${columns.map((column) => column.field.key).join(",")}`,
   };
@@ -1184,9 +1186,9 @@ function focusHandle(
   key: string,
   frames: number,
 ): void {
-  const handle = [
-    ...(scroller?.querySelectorAll<HTMLElement>("[data-reorder-handle]") ?? []),
-  ].find((element) => element.dataset.reorderHandle === key);
+  const handle = scroller?.querySelector<HTMLElement>(
+    `[data-reorder-handle="${CSS.escape(key)}"]`,
+  );
   if (handle) {
     handle.focus({ preventScroll: true });
     handle.scrollIntoView({ block: "nearest" });

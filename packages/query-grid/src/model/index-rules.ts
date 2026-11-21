@@ -1,6 +1,7 @@
 import {
   getField,
   getSortField,
+  isBaseIndex,
   listGridIndexes,
   listSortIndexes,
   resolveKeyField,
@@ -159,14 +160,6 @@ function checkIndex(check: Check, index: IndexDef, path: string): void {
   }
   checkSortColumns(check, index, path);
   checkFilterColumns(check, index, path);
-}
-
-function isBaseIndex(index: SortIndexDef, fields: string[]): boolean {
-  return (
-    index.filter.length === 0 &&
-    index.sort.length === fields.length &&
-    index.sort.every((key, at) => key === fields[at])
-  );
 }
 
 // On a server grid the default order is read from one index with no filter, and one btree read gives every column the direction of the first.

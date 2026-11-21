@@ -34,6 +34,8 @@ import {
   type SortDirection,
 } from "@kikstart/query-grid";
 
+import type { ReorderBody } from "@kikstart/query-grid/http";
+
 import { decodeCursor, encodeCursor } from "./cursor.ts";
 import type { PostgresGridDef } from "./storage.ts";
 
@@ -93,8 +95,12 @@ const SQL_CASTS: Record<FieldType, string> = {
 
 const TABLE_ALIAS = "t";
 
+export function isIdentifier(name: string): boolean {
+  return IDENTIFIER.test(name);
+}
+
 export function identifier(name: string): string {
-  if (!IDENTIFIER.test(name)) {
+  if (!isIdentifier(name)) {
     throw new Error(`"${name}" is not a plain SQL identifier`);
   }
   return name;
@@ -709,12 +715,6 @@ export function toPageResult(
   };
 }
 
-export interface MoveTarget {
-  id: string;
-  after: string | null;
-  before: string | null;
-}
-
 const SPREAD_WIDTH = 2;
 
 // Rounds to the digits a double prints back exactly, so the float8 the page reads is the value stored and a keyset cursor lands on its row.
@@ -723,7 +723,10 @@ function roundOrder(value: string): string {
 }
 
 // One statement is one transaction: it locks the anchor, reads its neighbour in the whole table from the order index and writes the halfway value to the moved row; when no value fits, the rows packed around the gap are spread out with the moved row among them.
-export function buildMoveSql(def: PostgresGridDef, move: MoveTarget): SqlQuery {
+export function buildMoveSql(
+  def: PostgresGridDef,
+  move: ReorderBody,
+): SqlQuery {
   const reorder = getReorderField(def);
   const anchorId = move.after ?? move.before;
   if (!reorder || anchorId === null) {

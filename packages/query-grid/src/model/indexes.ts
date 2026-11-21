@@ -260,7 +260,7 @@ export function isQueryIndexed(
     listSearchFields(def).length > 0 &&
     !isCombineOr(query) &&
     query.filters.every((filter) => classify(planner, filter) === "equality") &&
-    listSortFields(listGridIndexes(def)).includes(query.sort[0].field)
+    listSortFields(planner.sorts).includes(query.sort[0].field)
   );
 }
 
@@ -544,9 +544,9 @@ export function gridDefCapabilities(
     narrowBasis: (query) => describeBasis(def, query),
     filterOps: tier.filterOps,
     groupFields: tier.groupFields,
-    sortFields: listSortFields(listGridIndexes(def)),
+    sortFields: listSortFields(readPlanner(def).sorts),
     thenByFields: tier.thenByFields,
-    sortOrders: listSortOrders(listGridIndexes(def)),
+    sortOrders: listSortOrders(readPlanner(def).sorts),
     searchFields: listSearchFields(def),
     isFacetCountExact: (query, field) =>
       aggregateBy.includes(field) && isAggregateQuery(aggregateBy, query),

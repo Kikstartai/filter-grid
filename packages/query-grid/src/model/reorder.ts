@@ -1,5 +1,7 @@
 import {
   getReorderField,
+  isSameSort,
+  type SortState,
   type BaseGridDef,
   type GridRow,
   type GridValue,
@@ -36,22 +38,19 @@ export function canReorder(def: BaseGridDef): boolean {
   return getReorderField(def) !== null;
 }
 
-export function isManualOrder(def: BaseGridDef, query: QueryState): boolean {
+function listManualOrder(def: BaseGridDef): SortState[] | null {
   const field = getReorderField(def)?.key;
-  const [lead] = query.sort;
-  return (
-    field !== undefined &&
-    query.sort.length === 1 &&
-    lead.field === field &&
-    lead.direction === "asc"
-  );
+  return field === undefined ? null : [{ field, direction: "asc" }];
+}
+
+export function isManualOrder(def: BaseGridDef, query: QueryState): boolean {
+  const manual = listManualOrder(def);
+  return manual !== null && isSameSort(query.sort, manual);
 }
 
 export function manualOrderAction(def: BaseGridDef): QueryAction | null {
-  const field = getReorderField(def)?.key;
-  return field === undefined
-    ? null
-    : { type: "setSort", field, direction: "asc" };
+  const [manual] = listManualOrder(def) ?? [];
+  return manual ? { type: "setSort", ...manual } : null;
 }
 
 export function resolveReorderState(
@@ -135,6 +134,9 @@ function compareKeys(a: GridValue, b: GridValue): number {
   if (typeof a === "number" && typeof b === "number") {
     return a - b;
   }
+  if (String(a) === String(b)) {
+    return 0;
+  }
   return String(a) < String(b) ? -1 : 1;
 }
 
@@ -143,11 +145,15 @@ function readOrder(row: GridRow, field: string): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
-function sortByOrder(field: string, key: string, rows: GridRow[]): GridRow[] {
-  return [...rows].sort(
-    (a, b) =>
-      (readOrder(a, field) ?? 0) - (readOrder(b, field) ?? 0) ||
-      compareKeys(a[key], b[key]),
+function compareOrder(
+  field: string,
+  key: string,
+  a: GridRow,
+  b: GridRow,
+): number {
+  return (
+    (readOrder(a, field) ?? 0) - (readOrder(b, field) ?? 0) ||
+    compareKeys(a[key], b[key])
   );
 }
 
@@ -184,20 +190,27 @@ export function reorderRows(
   rows: GridRow[],
   move: RowMove,
 ): GridRow[] {
-  const sorted = sortByOrder(field, key, rows);
-  const moved = sorted.find((row) => String(row[key]) === move.id);
-  const anchor = move.after ?? move.before;
-  if (!moved || anchor === null) {
+  const byKey = (id: string | null) =>
+    rows.find((row) => String(row[key]) === id);
+  const moved = byKey(move.id);
+  const anchor = byKey(move.after ?? move.before);
+  if (!moved || !anchor) {
     return [];
   }
-  const rest = sorted.filter((row) => row !== moved);
-  const at = rest.findIndex((row) => String(row[key]) === anchor);
-  if (at < 0) {
-    return [];
+  const sign = move.after === null ? -1 : 1;
+  let neighbour: GridRow | null = null;
+  for (const row of rows) {
+    const beyond =
+      row !== moved && compareOrder(field, key, row, anchor) * sign > 0;
+    if (
+      beyond &&
+      (neighbour === null ||
+        compareOrder(field, key, row, neighbour) * sign < 0)
+    ) {
+      neighbour = row;
+    }
   }
-  const place = move.after === null ? at : at + 1;
-  const prev = rest[place - 1];
-  const next = rest[place];
+  const [prev, next] = sign > 0 ? [anchor, neighbour] : [neighbour, anchor];
   const value = placeBetween(
     prev ? readOrder(prev, field) : null,
     next ? readOrder(next, field) : null,
@@ -205,6 +218,10 @@ export function reorderRows(
   if (value !== null) {
     return [{ ...moved, [field]: value }];
   }
+  const rest = rows
+    .filter((row) => row !== moved)
+    .sort((a, b) => compareOrder(field, key, a, b));
+  const place = rest.indexOf(anchor) + (sign > 0 ? 1 : 0);
   return renumber(field, [
     ...rest.slice(0, place),
     moved,

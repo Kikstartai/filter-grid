@@ -28,6 +28,13 @@ export function toComparable(
   return String(value).toLowerCase();
 }
 
+// NaN compares false with everything, so a value that does not read as a number or a date sorts as blank instead of scrambling the rows around it.
+function normalizeSortValue(
+  value: string | number | null,
+): string | number | null {
+  return Number.isNaN(value) ? null : value;
+}
+
 function compareValues(
   a: string | number | null,
   b: string | number | null,
@@ -69,7 +76,7 @@ export function sortRows(
     .map((row) => ({
       row,
       values: keys.map((key) =>
-        toComparable(key.field, row[key.field.key] ?? null),
+        normalizeSortValue(toComparable(key.field, row[key.field.key] ?? null)),
       ),
     }))
     .sort((a, b) => {

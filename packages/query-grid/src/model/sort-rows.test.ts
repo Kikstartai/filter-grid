@@ -166,4 +166,63 @@ describe("the value a row sorts by", () => {
       sortRows(WIDE_DEF, rows, { field: "missing", direction: "asc" }),
     ).toBe(rows);
   });
+
+  test("a value that reads as no date sorts as blank, whatever order the rows came in", () => {
+    const rows: GridRow[] = [
+      { id: "a", created_at: "2026-01-02" },
+      { id: "b", created_at: "junk" },
+      { id: "c", created_at: "2026-01-01" },
+    ];
+    const sort: SortState = { field: "created_at", direction: "asc" };
+    expect(listIds(sortRows(WIDE_DEF, rows, sort))).toEqual(["c", "a", "b"]);
+    expect(listIds(sortRows(WIDE_DEF, [...rows].reverse(), sort))).toEqual([
+      "c",
+      "a",
+      "b",
+    ]);
+  });
+});
+
+const arbitraryJunkRows = arbitraryRows.chain((rows) =>
+  fc.tuple(
+    ...rows.map((row) =>
+      fc
+        .record({
+          number: fc.constantFrom("junk", "1e", "", "12"),
+          created_at: fc.constantFrom("junk", "2026-13-45", "2026-01-01"),
+        })
+        .chain((junk) =>
+          fc.boolean().map((spoil) => (spoil ? { ...row, ...junk } : row)),
+        ),
+    ),
+  ),
+);
+
+describe("sort rows over unreadable values", () => {
+  test(
+    "rows holding values that read as no number or date still sort the same whatever order they came in",
+    () => {
+      const arbitrary = arbitraryJunkRows.chain((rows) =>
+        fc.tuple(
+          fc.constant(rows),
+          fc.shuffledSubarray(rows, { minLength: rows.length }),
+        ),
+      );
+      fc.assert(
+        fc.property(
+          arbitrary,
+          fc.constantFrom("number", "created_at"),
+          fc.constantFrom("asc" as const, "desc" as const),
+          ([rows, shuffled], field, direction) => {
+            const sort = { field, direction };
+            expect(listIds(sortRows(WIDE_DEF, shuffled, sort))).toEqual(
+              listIds(sortRows(WIDE_DEF, rows, sort)),
+            );
+          },
+        ),
+        FC_PARAMS,
+      );
+    },
+    FC_TIMEOUT,
+  );
 });

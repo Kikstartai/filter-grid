@@ -127,26 +127,20 @@ function isWellFormed(index: IndexDef): boolean {
 function validateIndexes(def: PostgresGridDef): string[] {
   const indexes = def.indexes.filter(isWellFormed);
   const shapes = def.indexes.length - indexes.length;
+  const checked = { ...def, indexes };
+  const ordered = Array.isArray(def.defaultSort);
   return [
     ...Array.from(
       { length: shapes },
       () =>
         "an index is { filter, sort }, { text } or { array }; the search columns are `search` on the def",
     ),
-    ...listIndexProblems({ ...def, indexes }).map((problem) =>
-      describeIndexProblem(indexes, problem),
-    ),
+    ...(ordered ? [] : ["the default order is a list of { field, direction }"]),
+    ...[
+      ...listIndexProblems(checked),
+      ...(ordered ? listDefaultSortProblems(checked) : []),
+    ].map((problem) => describeIndexProblem(indexes, problem)),
   ];
-}
-
-function validateDefaultSort(def: PostgresGridDef): string[] {
-  if (!Array.isArray(def.defaultSort)) {
-    return ["the default order is a list of { field, direction }"];
-  }
-  const indexes = def.indexes.filter(isWellFormed);
-  return listDefaultSortProblems({ ...def, indexes }).map((problem) =>
-    describeIndexProblem(indexes, problem),
-  );
 }
 
 function validateTotals(def: PostgresGridDef): string[] {
@@ -181,7 +175,7 @@ export function validateGridDef(def: PostgresGridDef): string[] {
   if (def.search) {
     problems.push(...validateSearch(def, def.search));
   }
-  problems.push(...validateIndexes(def), ...validateDefaultSort(def));
+  problems.push(...validateIndexes(def));
   problems.push(...validateTotals(def));
   for (const field of def.fields) {
     if (field.currency !== undefined && !isCurrencyCode(field.currency)) {

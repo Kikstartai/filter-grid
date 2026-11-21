@@ -197,10 +197,10 @@ function checkDefaultSort(check: Check): void {
     });
     return;
   }
-  const indexes = listSortIndexes(check.def.indexes);
   if (check.problems.length > 0) {
     return;
   }
+  const indexes = listSortIndexes(check.def.indexes);
   if (!indexes.some((index) => isBaseIndex(index, fields))) {
     report(check, "default_sort_no_index", { path, value: fields.join(">") });
   }

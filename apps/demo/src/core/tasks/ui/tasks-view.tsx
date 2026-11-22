@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import { useGridView } from "@kikstart/query-grid-react";
 import type { GridDef } from "@kikstart/query-grid-react/components";
@@ -8,6 +8,7 @@ import { StatusBoard } from "@kikstart/query-grid-react/ui";
 
 import { DemoCardList } from "@/lib/demo-card-list";
 import { DemoGrid } from "@/lib/demo-grid";
+import { useDemoRowFeatures } from "@/lib/demo-row-features";
 
 import { TASK_TRANSITIONS, TASKS_GRID_DEF } from "../tasks-grid-def";
 
@@ -21,21 +22,47 @@ interface TasksViewProps {
   def?: GridDef;
 }
 
-export function TaskViews({ children }: TaskViewsProps) {
-  const view = useGridView();
+interface TaskViewProps {
+  view: string;
+}
+
+function TaskView({ view }: TaskViewProps) {
+  const [note, setNote] = useState("");
+  const features = useDemoRowFeatures(TASKS_GRID_DEF, "title", setNote);
   if (view === "list") {
     return (
-      <DemoCardList titleField="number" badgeField="status" maxColumns={2} />
+      <div className="demo-view">
+        <output className="grid-note" data-grid-note>
+          {note}
+        </output>
+        <DemoCardList
+          {...features}
+          titleField="number"
+          badgeField="status"
+          maxColumns={2}
+        />
+      </div>
     );
   }
-  if (view === "board") {
-    return (
+  return (
+    <div className="demo-view">
+      <output className="grid-note" data-grid-note>
+        {note}
+      </output>
       <StatusBoard
+        {...features}
         titleField="number"
         detailFields={BOARD_DETAIL_FIELDS}
         transitions={TASK_TRANSITIONS}
       />
-    );
+    </div>
+  );
+}
+
+export function TaskViews({ children }: TaskViewsProps) {
+  const view = useGridView();
+  if (view === "list" || view === "board") {
+    return <TaskView key={view} view={view} />;
   }
   return children;
 }

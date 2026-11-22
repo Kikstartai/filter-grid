@@ -6,6 +6,7 @@ import {
   FilterBar,
   FilterChips,
   FilterSidebar,
+  SavedViews,
   ViewSwitch,
   type ViewOption,
 } from "@kikstart/query-grid-react/ui";
@@ -40,6 +41,7 @@ export function WorkspaceParts({
       <div className="workspace-tools">
         <CountDisplay />
         <span className="workspace-spacer" />
+        <SavedViews />
         <ViewSwitch views={views} />
       </div>
       <div className="workspace-body">

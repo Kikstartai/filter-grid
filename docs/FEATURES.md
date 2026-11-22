@@ -33,7 +33,7 @@ A client grid holds its rows in memory and takes every feature with no limit.
 - **Several values.** Any of takes up to 20 values per field (or the field's own cap), by an index.
 - **Blank in a list.** "Glen or nobody" is one filter, by an index.
 - **Date periods.** Today, Yesterday, Last 7 days, Last 30 days, This month, Last month and This year, in the viewer's time zone; a range like any other, by an index on the date the grid sorts by.
-- **None of on fixed values.** Becomes any of the remaining values, so it stays on the index and a value added later is included.
+- **None of on fixed values.** On a field with a fixed list of options, "Status is none of Cancelled" is sent as "Status is any of New, Open, Shipped", which an index answers. The URL keeps "none of Cancelled", so an option the application adds later is included.
 - **Several filters.** A field can carry more than one filter, up to 20 per query.
 - **Match all or Match any.** A toggle; Match any runs over the narrowed set.
 - **Ranges.** A range on the field the grid sorts by is answered by an index; any other range runs over the narrowed set.

@@ -230,6 +230,23 @@ pre {
   margin-top: 10px;
 }
 
+.demo-card-list {
+  display: flex;
+  flex: 1 1 0%;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.demo-card-columns {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ui-muted-foreground);
+  font-size: 13px;
+}
+
 .workspace-chips {
   display: flex;
   flex-wrap: wrap;

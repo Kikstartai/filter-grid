@@ -4,8 +4,9 @@ import type { ReactNode } from "react";
 
 import { useGridView } from "@kikstart/query-grid-react";
 import type { GridDef } from "@kikstart/query-grid-react/components";
-import { CardList, StatusBoard } from "@kikstart/query-grid-react/ui";
+import { StatusBoard } from "@kikstart/query-grid-react/ui";
 
+import { DemoCardList } from "@/lib/demo-card-list";
 import { DemoGrid } from "@/lib/demo-grid";
 
 import { TASK_TRANSITIONS, TASKS_GRID_DEF } from "../tasks-grid-def";
@@ -23,7 +24,9 @@ interface TasksViewProps {
 export function TaskViews({ children }: TaskViewsProps) {
   const view = useGridView();
   if (view === "list") {
-    return <CardList titleField="number" badgeField="status" />;
+    return (
+      <DemoCardList titleField="number" badgeField="status" maxColumns={2} />
+    );
   }
   if (view === "board") {
     return (

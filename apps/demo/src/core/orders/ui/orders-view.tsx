@@ -2,12 +2,12 @@
 
 import { useGridView } from "@kikstart/query-grid-react";
 import {
-  CardList,
   FilterBar,
   FilterSidebar,
   StatusBoard,
 } from "@kikstart/query-grid-react/ui";
 
+import { DemoCardList } from "@/lib/demo-card-list";
 import { DemoGrid } from "@/lib/demo-grid";
 
 import { ORDER_BAR_FIELDS, ORDERS_GRID_DEF } from "../orders-grid-def";
@@ -23,7 +23,7 @@ export function OrdersFilterSidebar() {
 }
 
 export function OrdersCardList() {
-  return <CardList titleField="order_number" badgeField="status_code" />;
+  return <DemoCardList titleField="order_number" badgeField="status_code" />;
 }
 
 export function OrdersBoard() {

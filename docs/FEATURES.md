@@ -45,6 +45,7 @@ A client grid holds its rows in memory and takes every feature with no limit.
 - **Held, never hidden.** A filter the current query cannot use stays visible, disabled, with its reason, such as "Narrow by Status first: 620 000 rows".
 - **Filter bar and sidebar.** The bar sits above the grid; the sidebar is a drawer on either side that keeps the grid usable, shows each reason as text and has a reset.
 - **Header filters.** Each column's header opens its field's filter in a popover.
+- **Add filter.** A menu over the fields the source can filter adds and removes filter controls at runtime; the layout's `fields` is the starting list, removing a control clears its filter, and an active filter keeps its control.
 - **The layout picks the filters.** One grid can show three filters in its bar and eight in its sidebar.
 - **Chips.** Each filter and the sort read as a sentence; remove one value, one filter, the sort or everything.
 - **Facet panel.** Click a value to filter by it, with its count beside it.
@@ -102,6 +103,8 @@ A client grid holds its rows in memory and takes every feature with no limit.
 ## Columns
 
 - **Columns menu.** Show, hide and pin columns.
+- **Header menu.** Each column's menu sorts it either way, adds it to or removes it from the sort, pins or hides it, and opens its filter; a sort the data cannot answer now is disabled with its reason.
+- **Quiet headers.** A header's controls show on hover or focus, stay visible while the column is sorted or filtered, and always show on touch screens.
 - **Reorder.** Drag a header, or move it by keyboard.
 - **Resize.** Drag a header's edge, or use the arrow keys on it (10 px, 50 px with Shift), between 60 and 600 px.
 - **Pinned and sticky.** Pinned columns stay in view as you scroll sideways, and the header stays at the top.
@@ -111,7 +114,7 @@ A client grid holds its rows in memory and takes every feature with no limit.
 ## Rows
 
 - **Open a row.** A link (middle click opens a new tab) or a callback; Enter on any cell opens its row.
-- **Row actions.** A menu per row, opened by its button, Shift+F10 or the menu key.
+- **Row actions.** A menu per row, opened by its button, Shift+F10, the menu key or a right click, which opens it at the pointer.
 - **Manual order.** Drag a row by its handle, or move it by keyboard, to keep your own order, filtered or not; one row is written per move at any size.
 - **Switch to manual order.** Under another sort the handle switches the sort and keeps that row in view; it is held with its reason while grouped.
 - **Row numbers.** A "#" column numbering the rows in the current view.
@@ -124,6 +127,7 @@ A client grid holds its rows in memory and takes every feature with no limit.
 - **Lists.** An array shows its first three items and "+2" for the rest.
 - **Links.** A link cell opens only web, mail, phone or same-site addresses; anything else shows as text.
 - **Custom cells.** The application can draw any field its own way, in the grid and on cards.
+- **Full value on demand.** A cell whose text is cut off shows its whole value in a tooltip on hover or keyboard focus; a cell that fits shows none.
 - **Stored look.** Badges and tones are plain data, so a stored def carries them.
 
 ## Editing

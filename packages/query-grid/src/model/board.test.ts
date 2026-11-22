@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { createBoard, getLaneQueries, type Board } from "./board.ts";
+import { createBoardStore, getLaneQueries, type BoardStore } from "./board.ts";
 import type { DataSource } from "./data-source.ts";
 import type { GridRow } from "./grid-def.ts";
 import type { QueryState } from "./query-state.ts";
@@ -59,7 +59,7 @@ function createSource(calls: Calls): DataSource {
   });
 }
 
-function listLaneIds(board: Board): Record<string, string[]> {
+function listLaneIds(board: BoardStore): Record<string, string[]> {
   return Object.fromEntries(
     [...board.getState().lanes].map(([lane, feed]) => [
       lane,
@@ -74,9 +74,9 @@ function listLanes(query: QueryState): string[] {
   ];
 }
 
-async function openBoard(source: DataSource): Promise<Board> {
+async function openBoard(source: DataSource): Promise<BoardStore> {
   const queries = getLaneQueries(TEST_DEF, BASE, source.capabilities);
-  const board = createBoard(TEST_DEF, source, queries ?? new Map());
+  const board = createBoardStore(TEST_DEF, source, queries ?? new Map());
   board.subscribe(() => undefined);
   await settle();
   return board;
@@ -140,7 +140,7 @@ describe("the board", () => {
     const calls: Calls = { transitions: 0, moves: [] };
     const source = createSource(calls);
     const queries = getLaneQueries(TEST_DEF, BASE, source.capabilities);
-    const board = createBoard(TEST_DEF, source, queries ?? new Map(), [
+    const board = createBoardStore(TEST_DEF, source, queries ?? new Map(), [
       ["done", "open"],
     ]);
     board.subscribe(() => undefined);

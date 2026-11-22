@@ -16,19 +16,19 @@ import { createAbortable, isAbort, type LoadStatus } from "./load.ts";
 import { resolveFieldKind } from "./operators.ts";
 import { toProblem, type Problem } from "./problems.ts";
 import { createQueryStore } from "./query-store.ts";
-import { createFeed, type Feed } from "./row-feed.ts";
+import { createRowStore, type RowStore } from "./row-store.ts";
 import { createStore } from "./store.ts";
 
 export const GROUP_PAGE_SIZE = 50;
 export const GROUP_LIMIT = 200;
 export const BLANK_GROUP = "_empty";
 
-export interface GroupState {
+export interface GroupNode {
   key: string;
   path: string[];
   header: GroupHeader;
   averages: Record<string, number | null> | null;
-  children: GroupState[] | null;
+  children: GroupNode[] | null;
   expanded: boolean;
   rows: GridRow[];
   hasNext: boolean;
@@ -36,17 +36,17 @@ export interface GroupState {
   error: Problem | null;
 }
 
-export interface GroupingState {
+export interface GroupStoreState {
   status: LoadStatus;
   error: Problem | null;
   loaded: boolean;
   source: GroupsResult["source"] | null;
   truncated: boolean;
-  groups: GroupState[];
+  groups: GroupNode[];
 }
 
-export interface Grouping {
-  getState: () => GroupingState;
+export interface GroupStore {
+  getState: () => GroupStoreState;
   subscribe: (listener: Listener) => () => void;
   toggle: (key: string) => void;
   loadMore: (key: string) => void;
@@ -156,7 +156,7 @@ function closedGroup(
   group: string[],
   header: GroupHeader,
   parent: string[],
-): GroupState {
+): GroupNode {
   const path = [...parent, header.value];
   const nested = group[path.length];
   return {
@@ -179,10 +179,10 @@ function closedGroup(
 }
 
 function patchGroups(
-  groups: GroupState[],
+  groups: GroupNode[],
   key: string,
-  patch: Partial<GroupState>,
-): GroupState[] {
+  patch: Partial<GroupNode>,
+): GroupNode[] {
   return groups.map((group) => {
     if (group.key === key) {
       return { ...group, ...patch };
@@ -194,10 +194,7 @@ function patchGroups(
   });
 }
 
-export function findGroup(
-  groups: GroupState[],
-  key: string,
-): GroupState | null {
+export function findGroup(groups: GroupNode[], key: string): GroupNode | null {
   for (const group of groups) {
     if (group.key === key) {
       return group;
@@ -212,13 +209,13 @@ export function findGroup(
 
 const UNANSWERED: Problem = { code: "unindexed_query", params: {} };
 
-export function createGrouping(
+export function createGroupStore(
   def: BaseGridDef,
   source: DataSource,
   query: QueryState,
   pageSize: number = GROUP_PAGE_SIZE,
-): Grouping {
-  const store = createStore<GroupingState>({
+): GroupStore {
+  const store = createStore<GroupStoreState>({
     status: "idle",
     error: null,
     loaded: false,
@@ -226,12 +223,12 @@ export function createGrouping(
     truncated: false,
     groups: [],
   });
-  const feeds = new Map<string, Feed>();
+  const rowStores = new Map<string, RowStore>();
   const begin = createAbortable();
   let readers = 0;
   let pending: AbortController | null = null;
 
-  const patchGroup = (key: string, patch: Partial<GroupState>) => {
+  const patchGroup = (key: string, patch: Partial<GroupNode>) => {
     const state = store.get();
     store.set({ ...state, groups: patchGroups(state.groups, key, patch) });
   };
@@ -262,8 +259,8 @@ export function createGrouping(
     }
   };
 
-  const openFeed = (group: GroupState): Feed | null => {
-    const known = feeds.get(group.key);
+  const openRowStore = (group: GroupNode): RowStore | null => {
+    const known = rowStores.get(group.key);
     if (known) {
       return known;
     }
@@ -272,13 +269,13 @@ export function createGrouping(
     if (rows.getQuery() !== groupQuery) {
       return null;
     }
-    const feed = createFeed(rows, source, pageSize);
-    feeds.set(group.key, feed);
-    feed.subscribe(() => {
-      const { rows: loaded, hasNext, status, error } = feed.getState();
+    const rowStore = createRowStore(rows, source, pageSize);
+    rowStores.set(group.key, rowStore);
+    rowStore.subscribe(() => {
+      const { rows: loaded, hasNext, status, error } = rowStore.getState();
       patchGroup(group.key, { rows: loaded, hasNext, status, error });
     });
-    return feed;
+    return rowStore;
   };
 
   return {
@@ -306,8 +303,8 @@ export function createGrouping(
         patchGroup(key, { expanded: !group.expanded });
         return;
       }
-      const feed = openFeed(group);
-      if (!feed) {
+      const rowStore = openRowStore(group);
+      if (!rowStore) {
         patchGroup(key, {
           expanded: true,
           status: "error",
@@ -315,9 +312,9 @@ export function createGrouping(
         });
         return;
       }
-      const { rows, hasNext, status, error } = feed.getState();
+      const { rows, hasNext, status, error } = rowStore.getState();
       patchGroup(key, { expanded: true, rows, hasNext, status, error });
     },
-    loadMore: (key) => feeds.get(key)?.loadMore(),
+    loadMore: (key) => rowStores.get(key)?.loadMore(),
   };
 }

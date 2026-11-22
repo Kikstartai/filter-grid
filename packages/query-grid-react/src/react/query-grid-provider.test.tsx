@@ -4,7 +4,7 @@ import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import {
-  createBoard,
+  createBoardStore,
   createQueryStore,
   defaultQuery,
   getLaneQueries,
@@ -309,7 +309,7 @@ describe("the actions", () => {
       </StaticQueryGridProvider>,
     );
     const lanes = getLaneQueries(DEF, BASE, counting.capabilities);
-    const board = createBoard(DEF, counting, lanes ?? new Map());
+    const board = createBoardStore(DEF, counting, lanes ?? new Map());
     const id = String(TEST_ROWS[0].id);
     const moved = await captured[0].moveRow(board, {
       id,

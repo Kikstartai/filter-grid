@@ -74,7 +74,7 @@ function isModified({ state }: Mounted): boolean {
   if (!view) {
     throw new Error("no view applied");
   }
-  return isViewModified(view, readViewSnapshot(state.store, state.columns));
+  return isViewModified(view, readViewSnapshot(state.query, state.columns));
 }
 
 const OPEN = "f.status.any_of=open&sort=total.asc&view=list";
@@ -117,7 +117,7 @@ describe("saved view persistence", () => {
     const views = first.state.views.getState().views;
     const second = mount(OPEN, memoryPersistence(views).persistence);
     await restoreSavedViews(
-      second.state.store,
+      second.state.query,
       second.state.columns,
       second.state.views,
     );
@@ -182,7 +182,7 @@ describe("saved view actions", () => {
     state.columns.setColumns(columns);
     await actions.saveView("Open");
     const writes: HistoryWrite[] = [];
-    const sync = createUrlSync(state.store, OPEN, (_, history) =>
+    const sync = createUrlSync(state.query, OPEN, (_, history) =>
       writes.push(history),
     );
     const disconnect = sync.connect();
@@ -191,7 +191,7 @@ describe("saved view actions", () => {
     expect(isModified(mounted)).toBe(true);
     await actions.applyView(state.views.getState().views[0].id);
     disconnect();
-    expect(encodeStore(state.store)).toBe(OPEN);
+    expect(encodeStore(state.query)).toBe(OPEN);
     expect(writes.at(-1)).toBe("push");
     expect(state.columns.getColumns()).toEqual(columns);
     expect(isModified(mounted)).toBe(false);
@@ -213,10 +213,10 @@ describe("saved view actions", () => {
       source,
     );
     await mounted.actions.applyView("a");
-    expect(mounted.state.store.getQuery()).toEqual(
+    expect(mounted.state.query.getQuery()).toEqual(
       readUrlState(DEF, source.capabilities, stored).query,
     );
-    expect(encodeStore(mounted.state.store)).toBe("f.status.any_of=open");
+    expect(encodeStore(mounted.state.query)).toBe("f.status.any_of=open");
     expect(isModified(mounted)).toBe(true);
   });
 

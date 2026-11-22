@@ -3,18 +3,18 @@
 import { createContext, use } from "react";
 
 import type {
-  Board,
+  BoardStore,
   BoardMove,
   CountStore,
   DataSource,
   FacetStore,
-  Feed,
+  RowStore,
   FieldOption,
   GridRow,
   GridView,
   LabelStore,
   LimitsStore,
-  NarrowedStore,
+  NarrowedSync,
   QueryAction,
   QueryScope,
   QueryStore,
@@ -35,14 +35,14 @@ export interface SelectionState {
 }
 
 export interface QueryGridState {
-  store: QueryStore;
-  feed: Feed;
-  counts: CountStore;
-  totals: TotalStore;
-  facets: FacetStore;
-  labels: LabelStore;
+  query: QueryStore;
+  rows: RowStore;
+  count: CountStore;
+  total: TotalStore;
+  facet: FacetStore;
+  label: LabelStore;
   limits: LimitsStore;
-  narrowed: NarrowedStore;
+  narrowed: NarrowedSync;
   columns: ColumnStore;
   views: SavedViewStore;
   selection: Store<SelectionState>;
@@ -59,7 +59,7 @@ export interface QueryGridActions {
     text: string,
     signal: AbortSignal,
   ) => Promise<FieldOption[]>;
-  moveRow: (board: Board, move: BoardMove) => Promise<GridRow>;
+  moveRow: (board: BoardStore, move: BoardMove) => Promise<GridRow>;
   fetchExport: (columns?: string[]) => Promise<string>;
   clearSelection: () => void;
   reorderRow: (move: RowMove) => Promise<void>;

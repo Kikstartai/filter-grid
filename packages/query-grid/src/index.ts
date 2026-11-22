@@ -1,8 +1,8 @@
 export {
-  createBoard,
+  createBoardStore,
   getLaneQueries,
   LANE_PAGE_SIZE,
-  type Board,
+  type BoardStore,
   type BoardLaneState,
   type BoardMove,
   type BoardState,
@@ -47,7 +47,7 @@ export type {
 } from "./model/data-source.ts";
 export {
   BLANK_GROUP,
-  createGrouping,
+  createGroupStore,
   findGroup,
   getAverage,
   getGroupQuery,
@@ -58,9 +58,9 @@ export {
   GROUP_PAGE_SIZE,
   sortGroups,
   toGroupValue,
-  type Grouping,
-  type GroupingState,
-  type GroupState,
+  type GroupStore,
+  type GroupStoreState,
+  type GroupNode,
 } from "./model/groups.ts";
 export {
   DATE_PRESETS,
@@ -250,7 +250,11 @@ export {
   SEARCH_MIN_LENGTH,
   validateQueryValues,
 } from "./model/query-validate.ts";
-export { createFeed, type Feed, type FeedState } from "./model/row-feed.ts";
+export {
+  createRowStore,
+  type RowStore,
+  type RowsState,
+} from "./model/row-store.ts";
 export {
   gridDefCapabilities,
   isAggregateFilter,
@@ -328,20 +332,18 @@ export {
   type Listener,
   type Store,
 } from "./model/store.ts";
+export { createLabelStore, type LabelStore } from "./model/label-store.ts";
+export { createLimitsStore, type LimitsStore } from "./model/limits-store.ts";
 export {
   createCountStore,
   createFacetStore,
-  createLabelStore,
-  createLimitsStore,
-  createNarrowedStore,
+  createNarrowedSync,
   createTotalStore,
   type CountState,
   type CountStore,
   type FacetState,
   type FacetStore,
-  type LabelStore,
-  type LimitsStore,
-  type NarrowedStore,
+  type NarrowedSync,
   type TotalState,
   type TotalStore,
 } from "./model/summary-stores.ts";

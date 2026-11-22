@@ -5,10 +5,10 @@ import { useEffect, useState, type ReactNode } from "react";
 import {
   createCountStore,
   createFacetStore,
-  createFeed,
+  createRowStore,
   createLabelStore,
   createLimitsStore,
-  createNarrowedStore,
+  createNarrowedSync,
   createQueryStore,
   createStore,
   createTotalStore,
@@ -92,11 +92,15 @@ function createValue(
     props.viewPersistence ??
       createLocalStoragePersistence(`query-grid:${def.id}:views`),
   );
-  const feed = createFeed(store, source, props.pageSize ?? DEFAULT_PAGE_SIZE);
-  const counts = createCountStore(store, source);
-  const labels = createLabelStore(store, source);
-  const totals = createTotalStore(store, source);
-  const facets = createFacetStore(store, source);
+  const rows = createRowStore(
+    store,
+    source,
+    props.pageSize ?? DEFAULT_PAGE_SIZE,
+  );
+  const count = createCountStore(store, source);
+  const label = createLabelStore(store, source);
+  const total = createTotalStore(store, source);
+  const facet = createFacetStore(store, source);
   const selection = createStore<SelectionState>({
     ids: [],
     allMatching: false,
@@ -107,14 +111,14 @@ function createValue(
   let saving: Promise<unknown> = Promise.resolve();
   return {
     state: {
-      store,
-      feed,
-      counts,
-      totals,
-      facets,
-      labels,
+      query: store,
+      rows,
+      count,
+      total,
+      facet,
+      label,
       limits: createLimitsStore(source),
-      narrowed: createNarrowedStore(store, source),
+      narrowed: createNarrowedSync(store, source),
       columns,
       views,
       selection,
@@ -122,18 +126,18 @@ function createValue(
     actions: {
       ...createSavedViewActions(store, columns, views),
       dispatch: store.dispatch,
-      loadMore: feed.loadMore,
-      requestExact: counts.requestExact,
+      loadMore: rows.loadMore,
+      requestExact: count.requestExact,
       setView: store.setView,
-      rememberLabel: labels.remember,
+      rememberLabel: label.remember,
       loadOptions: (field, text, signal) =>
         source.fetchOptions(field, { query: text }, signal),
       moveRow: async (board, move) => {
         const updated = await board.move(move);
-        feed.patchRow(move.id, updated);
-        facets.reload();
-        counts.reload();
-        totals.reload();
+        rows.patchRow(move.id, updated);
+        facet.reload();
+        count.reload();
+        total.reload();
         return updated;
       },
       fetchExport: (columns) =>
@@ -149,21 +153,21 @@ function createValue(
           key: selection.get().key + 1,
         }),
       reorderRow: async (move) => {
-        const moved = feed
+        const moved = rows
           .getState()
           .rows.find((row) => readRowKey(def, row) === move.id);
         if (!moved) {
           return;
         }
-        feed.removeRow(move.id);
-        feed.insertRow(move.index, moved);
+        rows.removeRow(move.id);
+        rows.insertRow(move.index, moved);
         const saved = saving.then(() => source.reorderRow(move));
         saving = saved.catch(ignoreFailure);
         try {
           const changed = await saved;
-          changed.forEach((row) => feed.patchRow(readRowKey(def, row), row));
+          changed.forEach((row) => rows.patchRow(readRowKey(def, row), row));
         } catch (error) {
-          feed.reload();
+          rows.reload();
           throw error;
         }
       },
@@ -191,7 +195,7 @@ function useGridSession(
 ): GridSession {
   const [value] = useState(() => createValue(props, source, queryString));
   const [sync] = useState(() =>
-    createUrlSync(value.state.store, queryString, write),
+    createUrlSync(value.state.query, queryString, write),
   );
   return { value, sync };
 }
@@ -201,7 +205,7 @@ function useGridEffects(
   queryString: string,
 ): void {
   const { source } = value.meta;
-  const { narrowed, columns, views, store } = value.state;
+  const { narrowed, columns, views, query: store } = value.state;
 
   useEffect(() => {
     restoreSavedViews(store, columns, views).catch(ignoreFailure);
@@ -211,7 +215,7 @@ function useGridEffects(
     if (!source.capabilities.narrowLimited) {
       return;
     }
-    return narrowed.connect();
+    return narrowed.start();
   }, [source, narrowed]);
 
   useEffect(() => {

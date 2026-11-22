@@ -19,7 +19,7 @@ import {
 import {
   useColumns,
   useCountState,
-  useGridLimits,
+  useLimitsState,
 } from "../react/query-grid-hooks.ts";
 
 export interface ExportButtonProps {
@@ -37,7 +37,7 @@ const IDLE: ExportState = { exporting: false, problem: null };
 function useExportReason(): string | null {
   const messages = useMessages();
   const locale = useLocale();
-  const limits = useGridLimits();
+  const limits = useLimitsState();
   const { result } = useCountState();
   if (!limits || !result || result.capped) {
     return null;

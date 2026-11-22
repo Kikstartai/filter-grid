@@ -13,7 +13,7 @@ import type { QueryStore } from "./query-store.ts";
 import { sortRows } from "./sort-rows.ts";
 import { createStore } from "./store.ts";
 
-export interface FeedState {
+export interface RowsState {
   query: QueryState;
   rows: GridRow[];
   status: LoadStatus;
@@ -23,8 +23,8 @@ export interface FeedState {
   error: Problem | null;
 }
 
-export interface Feed {
-  getState: () => FeedState;
+export interface RowStore {
+  getState: () => RowsState;
   subscribe: (listener: Listener) => () => void;
   loadMore: () => void;
   patchRow: (id: string, patch: Partial<GridRow>) => void;
@@ -33,7 +33,7 @@ export interface Feed {
   reload: () => void;
 }
 
-function initialFeedState(query: QueryState): FeedState {
+function initialRowsState(query: QueryState): RowsState {
   return {
     query,
     rows: [],
@@ -45,20 +45,20 @@ function initialFeedState(query: QueryState): FeedState {
   };
 }
 
-export function createFeed(
+export function createRowStore(
   store: QueryStore,
   source: DataSource,
   pageSize: number,
-): Feed {
+): RowStore {
   const def = store.def;
   const sortsSearchLocally = !source.capabilities.searchIsOrdered;
-  const feed = createStore(initialFeedState(store.getQuery()));
+  const feed = createStore(initialRowsState(store.getQuery()));
   const begin = createAbortable();
   const insertedIds = new Set<string>();
   let started = false;
   let nextCursor: string | null = null;
 
-  const set = (patch: Partial<FeedState>) =>
+  const set = (patch: Partial<RowsState>) =>
     feed.set({ ...feed.get(), ...patch });
 
   const areAllSearchMatchesLoaded = () => {
@@ -72,7 +72,7 @@ export function createFeed(
     );
   };
 
-  const load = async (base: FeedState) => {
+  const load = async (base: RowsState) => {
     const query = base.query;
     const controller = begin();
     feed.set({ ...base, status: "loading", error: null });
@@ -111,7 +111,7 @@ export function createFeed(
   };
 
   const restart = () => {
-    const initial = initialFeedState(store.getQuery());
+    const initial = initialRowsState(store.getQuery());
     insertedIds.clear();
     nextCursor = initial.query.cursor;
     void load(initial);

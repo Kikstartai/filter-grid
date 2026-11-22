@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import {
-  createBoard,
+  createBoardStore,
   formatValue,
   getLaneField,
   getLaneQueries,
@@ -65,7 +65,7 @@ function BoardLanes({
   const currency = useCurrency();
   const facetState = useFacetState();
   const [board] = useState(() =>
-    createBoard(def, source, queries, transitions ?? null),
+    createBoardStore(def, source, queries, transitions ?? null),
   );
   const state = useStoreValue(board.subscribe, board.getState);
   const [error, setError] = useState<string | null>(null);

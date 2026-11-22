@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 
 import {
-  createGrouping,
+  createGroupStore,
   encodeQuery,
   explainUnavailable,
   formatAverage,
@@ -17,7 +17,7 @@ import {
   type BaseFieldDef,
   toProblem,
   type GroupHeader,
-  type GroupState,
+  type GroupNode,
   type Problem,
   resolveKeyField,
   type QueryState,
@@ -52,7 +52,7 @@ import { useStoreValue } from "../components/use-store-value.ts";
 import { formatReason } from "../react/query-grid-format.ts";
 import {
   useColumns,
-  useFeedState,
+  useRowsState,
   useMatchingCount,
   useOfferContext,
   useOffers,
@@ -71,7 +71,7 @@ function useRowWindow(): RowWindow {
   const { loadMore } = useQueryGridActions();
   const messages = useMessages();
   const locale = useLocale();
-  const state = useFeedState();
+  const state = useRowsState();
   return {
     rows: state.rows,
     hasNext: state.hasNext,
@@ -218,7 +218,7 @@ function useGridControls() {
 
 function FlatRoot({ children, ...host }: DataGridRootProps) {
   const rowWindow = useRowWindow();
-  const state = useFeedState();
+  const state = useRowsState();
   const controls = useGridControls();
   const selection = useGridSelection();
   const reorder = useGridReorder();
@@ -262,7 +262,7 @@ function formatGroupLabel(
 function formatGroupSums(
   messages: QueryGridMessages,
   totals: BaseFieldDef[],
-  group: GroupState,
+  group: GroupNode,
   locale: string,
   currency: string | undefined,
 ): string | null {
@@ -294,7 +294,7 @@ interface GroupFormat {
   currency: string | undefined;
 }
 
-function toGridGroup(group: GroupState, format: GroupFormat): GridGroup {
+function toGridGroup(group: GroupNode, format: GroupFormat): GridGroup {
   const { messages, locale, currency } = format;
   const depth = group.path.length - 1;
   return {
@@ -333,7 +333,7 @@ function GroupedRoot({ children, ...host }: DataGridRootProps) {
   const currency = useCurrency();
   const controls = useGridControls();
   const { onSelectionChange, selectionKey } = useGridSelection();
-  const [grouping] = useState(() => createGrouping(def, source, query));
+  const [grouping] = useState(() => createGroupStore(def, source, query));
   const state = useStoreValue(grouping.subscribe, grouping.getState);
   const format: GroupFormat = {
     messages,
@@ -459,7 +459,7 @@ export interface CardListProps extends Pick<
 export function CardList(props: CardListProps) {
   const { def } = useQueryGridMeta();
   const rowWindow = useRowWindow();
-  const state = useFeedState();
+  const state = useRowsState();
   const selection = useGridSelection();
   return (
     <BaseCardList

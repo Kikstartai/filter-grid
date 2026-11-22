@@ -14,7 +14,7 @@ import { isCombineOr } from "./indexes.ts";
 import { listFixedValues, resolveFieldKind } from "./operators.ts";
 import { createQueryStore } from "./query-store.ts";
 import { isManualOrder, listManualOrder, type RowMove } from "./reorder.ts";
-import { createFeed, type Feed } from "./row-feed.ts";
+import { createRowStore, type RowStore } from "./row-store.ts";
 import { SourceError } from "./problems.ts";
 import { createStore } from "./store.ts";
 
@@ -39,7 +39,7 @@ export interface BoardState {
   transitions: [string, string][] | null;
 }
 
-export interface Board {
+export interface BoardStore {
   getState: () => BoardState;
   subscribe: (listener: Listener) => () => void;
   loadMore: (lane: string) => void;
@@ -139,16 +139,16 @@ function sameLanes(
   });
 }
 
-export function createBoard(
+export function createBoardStore(
   def: BaseGridDef,
   source: DataSource,
   laneQueries: Map<string, QueryState>,
   transitions: [string, string][] | null = null,
-): Board {
-  const feeds = new Map<string, Feed>(
+): BoardStore {
+  const rowStores = new Map<string, RowStore>(
     [...laneQueries].map(([lane, query]) => [
       lane,
-      createFeed(
+      createRowStore(
         createQueryStore(def, source.capabilities, query, "board"),
         source,
         LANE_PAGE_SIZE,
@@ -157,8 +157,8 @@ export function createBoard(
   );
   const readLanes = () =>
     new Map<string, BoardLaneState>(
-      [...feeds].map(([lane, feed]) => {
-        const { rows, hasNext } = feed.getState();
+      [...rowStores].map(([lane, rowStore]) => {
+        const { rows, hasNext } = rowStore.getState();
         return [lane, { rows, hasNext }];
       }),
     );
@@ -190,14 +190,14 @@ export function createBoard(
     subscribe: (listener) => {
       if (!started) {
         started = true;
-        feeds.forEach((feed) => feed.subscribe(followLanes));
+        rowStores.forEach((rowStore) => rowStore.subscribe(followLanes));
         if (!transitions) {
           void followTransitions();
         }
       }
       return store.subscribe(listener);
     },
-    loadMore: (lane) => feeds.get(lane)?.loadMore(),
+    loadMore: (lane) => rowStores.get(lane)?.loadMore(),
     canMove: (from, to) =>
       (store.get().transitions ?? []).some(
         ([start, end]) => start === from && end === to,
@@ -219,13 +219,13 @@ export function createBoard(
       } catch (error) {
         // An ordered move can land its lane and then fail its place, or fail because the lane changed under it, so both lanes are read again rather than trusted.
         if (ordered) {
-          feeds.get(from)?.reload();
-          feeds.get(to)?.reload();
+          rowStores.get(from)?.reload();
+          rowStores.get(to)?.reload();
         }
         throw error;
       }
-      feeds.get(from)?.removeRow(id);
-      feeds.get(to)?.insertRow(index, updated);
+      rowStores.get(from)?.removeRow(id);
+      rowStores.get(to)?.insertRow(index, updated);
       return updated;
     },
   };

@@ -15,7 +15,7 @@ import {
 } from "./grid-def.fixture.ts";
 import {
   BLANK_GROUP,
-  createGrouping,
+  createGroupStore,
   getGroupQuery,
   sortGroups,
   toGroupFilter,
@@ -40,7 +40,7 @@ import {
   listOffers,
 } from "./query-actions.ts";
 import { createQueryStore } from "./query-store.ts";
-import { createFeed } from "./row-feed.ts";
+import { createRowStore } from "./row-store.ts";
 import { decodeQuery, encodeQuery } from "./query-url.ts";
 import type { GroupHeader } from "./data-source.ts";
 
@@ -284,7 +284,7 @@ describe("review fixes", () => {
         );
       },
     });
-    const grouping = createGrouping(DEF, source, {
+    const grouping = createGroupStore(DEF, source, {
       ...BASE,
       group: ["status"],
     });
@@ -373,7 +373,7 @@ describe("a grouping", () => {
         };
       },
     });
-    const grouping = createGrouping(
+    const grouping = createGroupStore(
       DEF,
       source,
       { ...BASE, group: ["status"] },
@@ -432,7 +432,7 @@ describe("a grouping", () => {
         throw new Error("down");
       },
     });
-    const grouping = createGrouping(DEF, source, {
+    const grouping = createGroupStore(DEF, source, {
       ...BASE,
       group: ["status"],
     });
@@ -458,7 +458,7 @@ describe("a grouping", () => {
         return { rows: [], nextCursor: null, hasNext: false };
       },
     });
-    const grouping = createGrouping(DEF, source, {
+    const grouping = createGroupStore(DEF, source, {
       ...BASE,
       group: ["region"],
     });
@@ -525,7 +525,7 @@ describe("the in-memory source groups", () => {
   });
 
   test("a grouping over it pages each group on its own", async () => {
-    const grouping = createGrouping(
+    const grouping = createGroupStore(
       TEST_DEF,
       source,
       {
@@ -558,7 +558,7 @@ describe("the main feed and a group change", () => {
       },
     });
     const store = createQueryStore(DEF, CAPABILITIES, BASE);
-    const feed = createFeed(store, source, 50);
+    const feed = createRowStore(store, source, 50);
     feed.subscribe(() => undefined);
     await settle();
     expect(pages).toBe(1);

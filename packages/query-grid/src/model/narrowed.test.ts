@@ -34,7 +34,7 @@ import { withLiteralFilters } from "./literal-filters.ts";
 import { createQueryStore } from "./query-store.ts";
 import { decodeQuery, encodeQuery, listQueryKeys } from "./query-url.ts";
 import { validateQueryValues } from "./query-validate.ts";
-import { createNarrowedStore } from "./summary-stores.ts";
+import { createNarrowedSync } from "./summary-stores.ts";
 
 const DEF: IndexedGridDef = { ...TEST_DEF, indexes: TEST_INDEXES };
 const BASE = defaultQuery(DEF);
@@ -459,14 +459,14 @@ describe("the narrowed-size store", () => {
       },
     });
     const store = createQueryStore(DEF, CAPABILITIES, BASE);
-    const narrowed = createNarrowedStore(store, source);
+    const narrowed = createNarrowedSync(store, source);
     const texts = () =>
       listOfferedFields(
         listOffers(DEF, store.getQuery(), store.getOfferContext()),
         "contains",
       );
     expect(store.getOfferContext().narrowed).toBeNull();
-    narrowed.connect();
+    narrowed.start();
     await settle();
     expect(store.getOfferContext().narrowed).toMatchObject({
       and: { rows: 1, over: false, capped: false },

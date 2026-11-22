@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { createBoard, getLaneQueries, type Board } from "./board.ts";
+import { createBoardStore, getLaneQueries, type BoardStore } from "./board.ts";
 import type { DataSource } from "./data-source.ts";
 import {
   listGridIndexes,
@@ -25,7 +25,7 @@ const ROWS: GridRow[] = [
   { id: "e", status: "done", rank: 5 },
 ];
 
-function listLaneIds(board: Board): Record<string, string[]> {
+function listLaneIds(board: BoardStore): Record<string, string[]> {
   return Object.fromEntries(
     [...board.getState().lanes].map(([lane, state]) => [
       lane,
@@ -34,9 +34,9 @@ function listLaneIds(board: Board): Record<string, string[]> {
   );
 }
 
-async function openBoard(source: DataSource): Promise<Board> {
+async function openBoard(source: DataSource): Promise<BoardStore> {
   const queries = getLaneQueries(DEF, BASE, source.capabilities);
-  const board = createBoard(DEF, source, queries ?? new Map(), [
+  const board = createBoardStore(DEF, source, queries ?? new Map(), [
     ["open", "done"],
     ["done", "open"],
   ]);
@@ -102,7 +102,7 @@ describe("manual order in lanes", () => {
   test("a board in manual order is reorderable, one in another order is not", async () => {
     const board = await openBoard(createMemorySource(DEF, ROWS));
     expect(board.reorderable).toBe(true);
-    const plain = createBoard(
+    const plain = createBoardStore(
       TEST_DEF,
       createMemorySource(TEST_DEF, ROWS),
       getLaneQueries(TEST_DEF, BASE, gridDefCapabilities(INDEXED)) ?? new Map(),

@@ -43,7 +43,7 @@ import {
 } from "../components/messages.tsx";
 import { formatReason, formatSortLabel } from "../react/query-grid-format.ts";
 import {
-  useFieldLabels,
+  useLabelState,
   useFilterChips,
   useOfferContext,
   useOfferState,
@@ -127,7 +127,7 @@ function BoundChoiceFilter({ field }: FieldFilterProps) {
 
 function BoundLookupFilter({ field }: FieldFilterProps) {
   const { loadOptions, rememberLabel } = useQueryGridActions();
-  const known = useFieldLabels();
+  const known = useLabelState();
   const bound = useFieldFilter(field.key);
   const values =
     bound.filter && "values" in bound.filter ? bound.filter.values : [];

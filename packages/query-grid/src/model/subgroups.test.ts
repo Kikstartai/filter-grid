@@ -6,7 +6,7 @@ import type { QueryState } from "./query-state.ts";
 import { listFilterChips } from "./chips.ts";
 import { settle, TEST_DEF, TEST_INDEXES } from "./grid-def.fixture.ts";
 import {
-  createGrouping,
+  createGroupStore,
   getAverage,
   getGroupQuery,
   listAverages,
@@ -230,7 +230,7 @@ describe("a second group level", () => {
 
   test("a parent toggles its children and a leaf loads its own rows", async () => {
     const source = createMemorySource(NESTED_DEF, ROWS);
-    const grouping = createGrouping(NESTED_DEF, source, {
+    const grouping = createGroupStore(NESTED_DEF, source, {
       ...BASE,
       group: ["status", "region"],
     });

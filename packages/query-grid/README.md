@@ -6,17 +6,17 @@ The core of [query-grid](https://github.com/Kikstartai/query-grid): a composable
 npm install @kikstart/query-grid
 ```
 
-| Entry point                   | Holds                                                                                                                                                                                                                                                                                                                    |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `@kikstart/query-grid`        | Field and query types, `DataSourceCapabilities`, indexes, `gridDefCapabilities` and `planQuery`, the URL codec, validation, reserved values, exclusion and date presets, actions and offers, the stores, the row feed, the board and the grouping, chips, formatting, `GridLimits`, problem codes, the wire result types |
-| `@kikstart/query-grid/http`   | `createHttpSource`, and the protocol it shares with `createGridHandler`: the route names, the query parameters and the error and move bodies                                                                                                                                                                             |
-| `@kikstart/query-grid/memory` | `createMemorySource` and `memoryCapabilities`, for rows already in the browser                                                                                                                                                                                                                                           |
+| Entry point                   | Holds                                                                                                                                                                                                                                                                                                       |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@kikstart/query-grid`        | Field and query types, `DataSourceCapabilities`, indexes, `gridDefCapabilities` and `planQuery`, the URL codec, validation, reserved values, exclusion and date presets, actions and offers, the stores: query, row, group and board, chips, formatting, `GridLimits`, problem codes, the wire result types |
+| `@kikstart/query-grid/http`   | `createHttpSource`, and the protocol it shares with `createGridHandler`: the route names, the query parameters and the error and move bodies                                                                                                                                                                |
+| `@kikstart/query-grid/memory` | `createMemorySource` and `memoryCapabilities`, for rows already in the browser                                                                                                                                                                                                                              |
 
 Declare the fields once, then hold a query and follow its rows:
 
 ```ts
 import {
-  createFeed,
+  createRowStore,
   createQueryStore,
   defaultQuery,
   type IndexedGridDef,
@@ -52,7 +52,7 @@ const store = createQueryStore(
   source.capabilities,
   defaultQuery(ORDERS),
 );
-const feed = createFeed(store, source, 100);
+const rows = createRowStore(store, source, 100);
 
 store.dispatch({
   type: "setFilter",
@@ -70,14 +70,14 @@ store.dispatch({
 - **The URL.** `f.<field>.<op>=<value>`, repeated per list value, `_empty` for blank in a list, `min..max` for a pair. `convertFilter` keeps what it can of a value when a control changes operator, and `toFilterBounds` reads a comparison as bounds (a day on a datetime is the whole day).
 - **Field types.** `id`, `text`, `enum`, `integer`, `decimal`, `money`, `boolean`, `date`, `datetime` and `array`. A row value is a `GridValue`.
 - **Scopes.** `withScope(source, scope)` ANDs a `QueryScope` into every read of a data source and keeps it out of the query, the URL and the chips.
-- **The narrowed set.** `planQuery(def, query)` splits a query into the core an index answers and the parts that run over that core's rows: a negation, a text or array filter with no index of its own, `blank` on a field no index holds, a range no index bounds and `combine: "or"`. A text or array filter on a field with a `{ text }` or `{ array }` index stays in the core, and the plan is `budgeted`. A server answers those only when the core leaves at most `narrowLimit` rows, and `createNarrowedStore` feeds that size to the offers, so a control that needs a smaller set is held with the size as its reason.
-- **Grouping.** `query.group` names a field. `createGrouping(def, source, query)` loads the group headers, then one keyset feed per group a reader opens; a collapsed group loads nothing.
+- **The narrowed set.** `planQuery(def, query)` splits a query into the core an index answers and the parts that run over that core's rows: a negation, a text or array filter with no index of its own, `blank` on a field no index holds, a range no index bounds and `combine: "or"`. A text or array filter on a field with a `{ text }` or `{ array }` index stays in the core, and the plan is `budgeted`. A server answers those only when the core leaves at most `narrowLimit` rows, and `createNarrowedSync` copies that size to the offers, so a control that needs a smaller set is held with the size as its reason.
+- **Grouping.** `query.group` names a field. `createGroupStore(def, source, query)` loads the group headers, then one keyset row store per group a reader opens; a collapsed group loads nothing.
 - **Sort columns.** `QueryState.sort` is the first sort column and `thenBy` up to two more. An index declares a composite order with several `sort` columns; `capabilities.thenByFields` and `sortOrders` say what a further column may be, `Offers.thenBy` what may be added now, and `sortRows` orders rows in memory the same way.
 - **Export.** `source.fetchExport(query, { columns })` returns the whole filtered result as CSV. `encodeCsv`, `formatExportValue` and `listExportFields` are its pieces, and a text cell that starts like a formula is neutralised.
 - **Reorder.** A def with a `reorderField` has a manual order, the sort by that hidden decimal column ascending. `resolveReorderState` says whether it is ready, a switch away or held, `placeBetween` gives the halfway value, `resolveRowMove` turns two orders into one move and `source.reorderRow(move)` saves it.
 - **Stored defs.** `normalizeStoredGridDef(input, { fields })` turns a def read from a database into one built only from known keys and allowed columns, or a list of problem codes.
 - **Limits.** `GridLimits` (`pageLimit`, `countCap`, `searchLimit`, `searchBudgetMs`, `narrowLimit`, `exportLimit`) with `DEFAULT_LIMITS` and `resolveLimits`. A server sets them; the browser holds no copy and reads them through `source.fetchLimits`.
-- **Stores.** `createQueryStore`, `createFeed` and the count, total, facet and label stores are plain objects with `subscribe` and a getter, ready for `useSyncExternalStore` or any other reader. `createBoard(def, source, getLaneQueries(…))` is the status board's model: one feed per lane, the transitions loaded once per source, and `move`.
+- **Stores.** `createQueryStore`, `createRowStore` and the count, total, facet, label and limits stores are plain objects with `subscribe` and `getState` (the query store reads through `getQuery` and `getView`), ready for `useSyncExternalStore` or any other reader. `createBoardStore(def, source, getLaneQueries(…))` is the status board's model: one row store per lane, the transitions loaded once per source, and `move`.
 - **Data sources.** `DataSource` is the contract; `createHttpSource` talks to a server that runs [`@kikstart/query-grid-postgres`](https://www.npmjs.com/package/@kikstart/query-grid-postgres), and `createMemorySource` answers from an array.
 - **Codes, never sentences.** Problems and reasons are codes with params; the words are the UI's, in [`@kikstart/query-grid-react`](https://www.npmjs.com/package/@kikstart/query-grid-react).
 

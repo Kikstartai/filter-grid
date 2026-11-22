@@ -4,23 +4,18 @@ import type {
   FacetCount,
   TotalResult,
 } from "./data-source.ts";
-import type { Listener } from "./store.ts";
-import { getField, hasFixedValues } from "./grid-def.ts";
 import type { QueryState } from "./query-state.ts";
 import type {
   NarrowedResult,
   NarrowedState,
   DataSourceCapabilities,
 } from "./capabilities.ts";
-import { labelKey } from "./format.ts";
-import type { GridLimits } from "./limits.ts";
 import {
   createQueryResource,
   type QueryResource,
   type ResourceState,
 } from "./query-resource.ts";
 import type { QueryStore } from "./query-store.ts";
-import { createStore } from "./store.ts";
 
 export type CountState = ResourceState<CountResult | null>;
 export type TotalState = ResourceState<TotalResult[]>;
@@ -83,8 +78,8 @@ export function createFacetStore(
   );
 }
 
-export interface NarrowedStore {
-  connect: () => () => void;
+export interface NarrowedSync {
+  start: () => () => void;
 }
 
 function toNarrowedState(
@@ -99,10 +94,10 @@ function toNarrowedState(
   };
 }
 
-export function createNarrowedStore(
+export function createNarrowedSync(
   store: QueryStore,
   source: DataSource,
-): NarrowedStore {
+): NarrowedSync {
   const resource = createQueryResource<NarrowedResult | null>(
     store,
     (query, signal) => source.fetchNarrowed(query, signal),
@@ -114,99 +109,5 @@ export function createNarrowedStore(
       store.setNarrowed(toNarrowedState(source.capabilities, query, result));
     }
   };
-  return { connect: () => resource.subscribe(publish) };
-}
-
-export interface LimitsStore {
-  getLimits: () => GridLimits | null;
-  subscribe: (listener: Listener) => () => void;
-}
-
-export function createLimitsStore(source: DataSource): LimitsStore {
-  const limits = createStore<GridLimits | null>(null);
-  let started = false;
-  const load = async () => {
-    try {
-      limits.set(await source.fetchLimits(new AbortController().signal));
-    } catch {
-      started = false;
-    }
-  };
-  return {
-    getLimits: limits.get,
-    subscribe: (listener) => {
-      if (!started) {
-        started = true;
-        void load();
-      }
-      return limits.subscribe(listener);
-    },
-  };
-}
-
-export interface LabelStore {
-  getLabels: () => Record<string, string>;
-  subscribe: (listener: Listener) => () => void;
-  remember: (field: string, value: string, label: string) => void;
-}
-
-export function createLabelStore(
-  store: QueryStore,
-  source: DataSource,
-): LabelStore {
-  const labels = createStore<Record<string, string>>({});
-  const requested = new Set<string>();
-  let started = false;
-  const remember = (field: string, value: string, label: string) => {
-    const key = labelKey(field, value);
-    if (labels.get()[key] !== label) {
-      labels.set({ ...labels.get(), [key]: label });
-    }
-  };
-  const resolve = async (field: string, value: string) => {
-    try {
-      const options = await source.fetchOptions(
-        field,
-        { value },
-        new AbortController().signal,
-      );
-      const match = options.find((option) => option.value === value);
-      if (match) {
-        remember(field, value, match.label);
-      }
-    } catch {
-      requested.delete(labelKey(field, value));
-    }
-  };
-  const request = (field: string, value: string) => {
-    const key = labelKey(field, value);
-    if (!requested.has(key) && labels.get()[key] === undefined) {
-      requested.add(key);
-      void resolve(field, value);
-    }
-  };
-  const requestSelected = () => {
-    for (const filter of store.getQuery().filters) {
-      const field = getField(store.def, filter.field);
-      if (field && !hasFixedValues(field) && "values" in filter) {
-        for (const value of filter.values) {
-          if (value !== null) {
-            request(filter.field, value);
-          }
-        }
-      }
-    }
-  };
-  return {
-    getLabels: labels.get,
-    subscribe: (listener) => {
-      if (!started) {
-        started = true;
-        store.subscribe(requestSelected);
-        requestSelected();
-      }
-      return labels.subscribe(listener);
-    },
-    remember,
-  };
+  return { start: () => resource.subscribe(publish) };
 }

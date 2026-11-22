@@ -11,7 +11,7 @@ import {
   type BaseGridDef,
   type CountState,
   type FacetState,
-  type FeedState,
+  type RowsState,
   type FilterChip,
   type GridLimits,
   type GridView,
@@ -67,17 +67,17 @@ export interface LabelledChip {
 }
 
 export function useQueryState(): QueryState {
-  const { store } = useQueryGridState();
+  const { query: store } = useQueryGridState();
   return useStoreValue(store.subscribe, store.getQuery);
 }
 
 export function useGridView(): GridView {
-  const { store } = useQueryGridState();
+  const { query: store } = useQueryGridState();
   return useStoreValue(store.subscribe, store.getView);
 }
 
 export function useOfferContext(): OfferContext {
-  const { store } = useQueryGridState();
+  const { query: store } = useQueryGridState();
   return useStoreValue(store.subscribe, store.getOfferContext);
 }
 
@@ -101,34 +101,34 @@ export function useOffers(): Offers {
   return readOffers(def, useQueryState(), useOfferContext());
 }
 
-export function useFeedState(): FeedState {
-  const { feed } = useQueryGridState();
-  return useStoreValue(feed.subscribe, feed.getState);
+export function useRowsState(): RowsState {
+  const { rows } = useQueryGridState();
+  return useStoreValue(rows.subscribe, rows.getState);
 }
 
 export function useCountState(): CountState {
-  const { counts } = useQueryGridState();
-  return useStoreValue(counts.subscribe, counts.getState);
+  const { count } = useQueryGridState();
+  return useStoreValue(count.subscribe, count.getState);
 }
 
 export function useTotalState(): TotalState {
-  const { totals } = useQueryGridState();
-  return useStoreValue(totals.subscribe, totals.getState);
+  const { total } = useQueryGridState();
+  return useStoreValue(total.subscribe, total.getState);
 }
 
 export function useFacetState(): FacetState {
-  const { facets } = useQueryGridState();
-  return useStoreValue(facets.subscribe, facets.getState);
+  const { facet } = useQueryGridState();
+  return useStoreValue(facet.subscribe, facet.getState);
 }
 
-export function useFieldLabels(): Record<string, string> {
-  const { labels } = useQueryGridState();
-  return useStoreValue(labels.subscribe, labels.getLabels);
+export function useLabelState(): Record<string, string> {
+  const { label } = useQueryGridState();
+  return useStoreValue(label.subscribe, label.getState);
 }
 
-export function useGridLimits(): GridLimits | null {
+export function useLimitsState(): GridLimits | null {
   const { limits } = useQueryGridState();
-  return useStoreValue(limits.subscribe, limits.getLimits);
+  return useStoreValue(limits.subscribe, limits.getState);
 }
 
 function isOffered(offers: Offers, target: OfferTarget): boolean {
@@ -178,7 +178,7 @@ export function useFilterChips(): LabelledChip[] {
   const locale = useLocale();
   const currency = useCurrency();
   const query = useQueryState();
-  const known = useFieldLabels();
+  const known = useLabelState();
   return listFilterChips(def, query, known, locale, currency).map((chip) => ({
     chip,
     item: formatChip(messages, def, chip),
@@ -228,10 +228,10 @@ function subscribeNothing(): () => void {
 
 // The count is read only while a selection needs it, so selecting adds no request the page was not already making.
 function useSelectionCount(wanted: boolean): CountState {
-  const { counts } = useQueryGridState();
+  const { count } = useQueryGridState();
   return useStoreValue(
-    wanted ? counts.subscribe : subscribeNothing,
-    counts.getState,
+    wanted ? count.subscribe : subscribeNothing,
+    count.getState,
   );
 }
 

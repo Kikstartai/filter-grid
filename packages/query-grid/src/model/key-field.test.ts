@@ -11,7 +11,7 @@ import { memoryCapabilities, createMemorySource } from "./memory-source.ts";
 import { defaultQuery } from "./query-actions.ts";
 import { createQueryStore } from "./query-store.ts";
 import { reorderRows } from "./reorder.ts";
-import { createFeed } from "./row-feed.ts";
+import { createRowStore } from "./row-store.ts";
 import { sortRows } from "./sort-rows.ts";
 import { normalizeStoredGridDef } from "./stored-def.ts";
 
@@ -119,7 +119,7 @@ describe("the key field", () => {
       memoryCapabilities(CUSTOMERS_DEF),
       defaultQuery(CUSTOMERS_DEF),
     );
-    const feed = createFeed(store, source, 50);
+    const feed = createRowStore(store, source, 50);
     feed.subscribe(() => undefined);
     await settle();
     const keys = () => feed.getState().rows.map((row) => row.customer_no);

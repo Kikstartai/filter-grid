@@ -88,12 +88,12 @@ function mount(
 }
 
 async function loadFeed(state: QueryGridState): Promise<void> {
-  state.feed.subscribe(() => undefined);
+  state.rows.subscribe(() => undefined);
   await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
 const names = (state: QueryGridState) =>
-  state.feed.getState().rows.map((row) => row.name);
+  state.rows.getState().rows.map((row) => row.name);
 
 describe("reorderRow", () => {
   const move = { id: "four", index: 1, after: "one", before: "two" };
@@ -104,7 +104,7 @@ describe("reorderRow", () => {
     const saving = actions.reorderRow(move);
     expect(names(state)).toEqual(["one", "four", "two", "three"]);
     await saving;
-    expect(state.feed.getState().rows.map((row) => row.position)).toEqual([
+    expect(state.rows.getState().rows.map((row) => row.position)).toEqual([
       1, 1.5, 2, 3,
     ]);
   });

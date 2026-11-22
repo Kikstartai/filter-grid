@@ -13,7 +13,7 @@ import {
 } from "./grid-def.fixture.ts";
 import { defaultQuery } from "./query-actions.ts";
 import { createQueryStore } from "./query-store.ts";
-import { createFeed } from "./row-feed.ts";
+import { createRowStore } from "./row-store.ts";
 import { createCountStore } from "./summary-stores.ts";
 
 const SERVER: DataSourceCapabilities = {
@@ -58,7 +58,7 @@ describe("the row feed", () => {
       ...defaultQuery(TEST_DEF),
       search: "abc",
     });
-    const feed = createFeed(store, createSource(calls), 50);
+    const feed = createRowStore(store, createSource(calls), 50);
     feed.subscribe(() => undefined);
     await settle();
     expect(calls.pages).toHaveLength(1);
@@ -75,7 +75,7 @@ describe("the row feed", () => {
       ...defaultQuery(TEST_DEF),
       search: "abc",
     });
-    const feed = createFeed(store, createSource(calls), 50);
+    const feed = createRowStore(store, createSource(calls), 50);
     feed.subscribe(() => undefined);
     await settle();
     store.dispatch({ type: "setSort", field: "total", direction: "asc" });

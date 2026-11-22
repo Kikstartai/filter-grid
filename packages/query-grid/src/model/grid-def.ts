@@ -173,15 +173,36 @@ export function isBaseIndex(index: SortIndexDef, fields: string[]): boolean {
   );
 }
 
+function hasSortIndex(
+  indexes: IndexDef[],
+  filter: string[],
+  sort: string[],
+): boolean {
+  return listSortIndexes(indexes).some(
+    (index) =>
+      index.filter.length === filter.length &&
+      index.filter.every((key) => filter.includes(key)) &&
+      index.sort.length === sort.length &&
+      index.sort.every((key, at) => key === sort[at]),
+  );
+}
+
 export function listGridIndexes(def: IndexedGridDef): IndexDef[] {
   const key = getReorderField(def)?.key;
   if (key === undefined) {
     return def.indexes;
   }
-  const declared = listSortIndexes(def.indexes).some((index) =>
-    isBaseIndex(index, [key]),
-  );
-  return declared ? def.indexes : [...def.indexes, { filter: [], sort: [key] }];
+  const lane = def.laneField;
+  const implied: SortIndexDef[] = [
+    { filter: [], sort: [key] },
+    ...(lane === undefined ? [] : [{ filter: [lane], sort: [key] }]),
+  ];
+  return [
+    ...def.indexes,
+    ...implied.filter(
+      (index) => !hasSortIndex(def.indexes, index.filter, index.sort),
+    ),
+  ];
 }
 
 export function getFieldLabel(def: BaseGridDef, key: string): string {

@@ -54,6 +54,7 @@ export interface ReorderBody {
   id: string;
   after: string | null;
   before: string | null;
+  lane?: string;
 }
 
 async function request(url: string, init: RequestInit): Promise<Response> {
@@ -150,8 +151,8 @@ export function createHttpSource(
       const body: MoveBody = { id, to };
       return readJson<GridRow>(route("lane"), postJson(body));
     },
-    reorderRow: ({ id, after, before }) => {
-      const body: ReorderBody = { id, after, before };
+    reorderRow: ({ id, after, before, lane }) => {
+      const body: ReorderBody = { id, after, before, lane };
       return readJson<GridRow[]>(route("order"), postJson(body));
     },
   });

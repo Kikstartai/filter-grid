@@ -407,11 +407,12 @@ describe("a server grid with a reorder column", () => {
     expect(listGridIndexes(def)).toEqual([
       { filter: [], sort: ["created_at"] },
       { filter: [], sort: ["position"] },
+      { filter: ["status"], sort: ["position"] },
     ]);
     expect(gridDefCapabilities(def).sortFields).toContain("position");
     expect(isQueryIndexed(def, MANUAL)).toBe(true);
     const declared = { ...DEF, indexes: [{ filter: [], sort: ["position"] }] };
-    expect(listGridIndexes(declared)).toHaveLength(1);
+    expect(listGridIndexes(declared)).toHaveLength(2);
     expect(listGridIndexes({ ...TEST_DEF, indexes: [] })).toEqual([]);
   });
 });

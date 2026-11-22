@@ -67,7 +67,7 @@ const rowName = (row: number) => `r${row}`;
 
 const selectedSets = new WeakMap<string[], Set<string>>();
 
-function readSelectedSet(ids: string[]): Set<string> {
+export function readSelectedSet(ids: string[]): Set<string> {
   const known = selectedSets.get(ids) ?? new Set(ids);
   selectedSets.set(ids, known);
   return known;

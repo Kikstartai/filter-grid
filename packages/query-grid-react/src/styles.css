@@ -436,9 +436,13 @@
   background: color-mix(in oklab, var(--ui-primary) 12%, var(--ui-background));
 }
 
-:where(.qg-header-cell, .qg-resize-handle, .qg-row-check, .qg-board-card):where(
-  :focus-visible
-) {
+:where(
+  .qg-header-cell,
+  .qg-resize-handle,
+  .qg-row-check,
+  .qg-board-card,
+  .qg-card-slot
+):where(:focus-visible) {
   outline: 4px solid var(--ui-ring);
   outline-offset: -2px;
 }
@@ -715,7 +719,30 @@
 }
 
 :where(.qg-card-title, .qg-board-card-title) {
+  flex: 1 1 auto;
+  min-inline-size: 0;
   font-weight: 600;
+}
+
+:where(.qg-board-card-head) {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-spacing);
+}
+
+:where(.qg-card-slot) {
+  border-radius: var(--ui-radius);
+}
+
+:where(
+  .qg-card:has(.qg-row-check[data-checked]),
+  .qg-board-card:has(.qg-row-check[data-checked])
+) {
+  background: var(--ui-muted);
+}
+
+:where(.qg-board-card) :where(.qg-row-check, .qg-row-actions, .qg-row-open) {
+  cursor: pointer;
 }
 
 :where(.qg-badge) {
@@ -1086,4 +1113,76 @@
 
 :where(.qg-add-filter) {
   gap: calc(var(--ui-spacing) * 1.5);
+}
+
+:where(.qg-saved-views-trigger) {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--ui-spacing) * 1.5);
+}
+
+:where(.qg-saved-views-applied) {
+  color: var(--ui-muted-foreground);
+}
+
+:where(.qg-saved-views) {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--ui-spacing) * 2);
+  inline-size: 18rem;
+}
+
+:where(.qg-saved-views-list) {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-block-size: 18rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+:where(.qg-saved-view) {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--ui-spacing) * 1);
+}
+
+:where(.qg-saved-view-apply) {
+  flex: 1;
+  justify-content: flex-start;
+  min-inline-size: 0;
+}
+
+:where(.qg-saved-view-apply[aria-pressed="true"]) {
+  color: var(--ui-primary);
+  font-weight: 600;
+}
+
+:where(.qg-saved-view-rename, .qg-saved-views-save) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: calc(var(--ui-spacing) * 1);
+}
+
+:where(.qg-saved-views-name) {
+  display: flex;
+  gap: calc(var(--ui-spacing) * 1);
+}
+
+:where(.qg-saved-views-name > input) {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+:where(.qg-saved-views-empty, .qg-saved-views-problem) {
+  margin: 0;
+  color: var(--ui-muted-foreground);
+  font-size: 0.875em;
+}
+
+:where(.qg-saved-views-problem) {
+  color: var(--ui-destructive);
 }

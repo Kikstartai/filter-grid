@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react";
 
-import { CardList } from "@kikstart/query-grid-react/ui";
+import { CardList, type CardListProps } from "@kikstart/query-grid-react/ui";
 import {
   SegmentedControl,
   SegmentedControlItem,
@@ -12,17 +12,7 @@ import { SegmentedIndicator } from "./segmented-indicator";
 
 const COLUMN_CHOICES = [1, 2, 3, 4];
 
-interface DemoCardListProps {
-  titleField: string;
-  badgeField: string;
-  maxColumns?: number;
-}
-
-export function DemoCardList({
-  titleField,
-  badgeField,
-  maxColumns = 4,
-}: DemoCardListProps) {
+export function DemoCardList({ maxColumns = 4, ...props }: CardListProps) {
   const [columns, setColumns] = useState(maxColumns);
   const labelId = useId();
   return (
@@ -52,11 +42,7 @@ export function DemoCardList({
           ))}
         </SegmentedControl>
       </div>
-      <CardList
-        titleField={titleField}
-        badgeField={badgeField}
-        maxColumns={columns}
-      />
+      <CardList {...props} maxColumns={columns} />
     </div>
   );
 }

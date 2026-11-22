@@ -3,6 +3,7 @@ import {
   DEFAULT_LIMITS,
   formatProblem,
   getField,
+  getLaneField,
   getReorderField,
   getSortField,
   GROUP_LIMIT,
@@ -726,6 +727,7 @@ function roundOrder(value: string): string {
 export function buildMoveSql(
   def: PostgresGridDef,
   move: ReorderBody,
+  froms: string[] = [],
 ): SqlQuery {
   const reorder = getReorderField(def);
   const anchorId = move.after ?? move.before;
@@ -744,10 +746,33 @@ export function buildMoveSql(
   const direction = down ? "ASC" : "DESC";
   const end = down ? "floor(a.v) + 1" : "ceil(a.v) - 1";
   const flag = down ? 1 : -1;
+  const target = move.lane;
+  const lane = target === undefined ? null : getLaneField(def);
+  if (target !== undefined && !lane) {
+    throw new QueryRejected("not_found");
+  }
+  if (target !== undefined && froms.length === 0) {
+    throw new QueryRejected("transition_refused", "transition_refused", {
+      to: target,
+    });
+  }
+  const l = lane ? identifier(lane.key) : "";
+  const to = lane && target !== undefined ? params.add(target, lane) : "";
+  const sources = lane
+    ? froms.map((value) => params.add(value, lane)).join(", ")
+    : "";
+  const allowed = lane ? ` AND ${l} IN (${sources})` : "";
+  const laneSet = lane
+    ? `, ${l} = CASE WHEN t.${k} = ${moved} THEN ${to} ELSE t.${l} END`
+    : "";
+  // The update checks the lane again, so a concurrent move of the row is re-read under READ COMMITTED rather than trusted from the CTE.
+  const laneHeld = lane
+    ? ` AND (t.${k} <> ${moved} OR t.${l} IN (${sources}))`
+    : "";
   const text = `WITH a AS (
   SELECT ${o} AS v, ${k} AS k FROM ${table}
   WHERE ${k} = ${anchor} AND ${o} IS NOT NULL
-    AND EXISTS (SELECT 1 FROM ${table} WHERE ${k} = ${moved})
+    AND EXISTS (SELECT 1 FROM ${table} WHERE ${k} = ${moved}${allowed})
   FOR UPDATE
 ), n AS (
   SELECT t.${o} AS v FROM ${table} t, a
@@ -776,8 +801,8 @@ export function buildMoveSql(
   UNION ALL
   SELECT target, v FROM spread
 )
-UPDATE ${table} AS t SET ${o} = changes.v FROM changes
-WHERE t.${k} = changes.target
+UPDATE ${table} AS t SET ${o} = changes.v${laneSet} FROM changes
+WHERE t.${k} = changes.target${laneHeld}
 RETURNING ${selectList(def)}`;
   return { text, values: params.values };
 }

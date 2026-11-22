@@ -200,6 +200,19 @@ export const AF_MESSAGES: QueryGridMessages = {
   hideColumn: "Versteek kolom",
   filterMenuItem: "Filtreer…",
   addFilter: "Voeg filter by",
+  savedViews: "Aansigte",
+  noSavedViews: "Nog geen gestoorde aansigte nie.",
+  viewModified: "Gewysig",
+  saveViewAs: "Stoor huidige aansig as",
+  saveView: "Stoor",
+  cancelRename: "Kanselleer",
+  saveOverView: ({ name }) => `Stoor oor ${name}`,
+  renameView: ({ name }) => `Hernoem ${name}`,
+  deleteView: ({ name }) => `Skrap ${name}`,
+  viewNameProblems: {
+    view_name_blank: "Voer 'n naam in.",
+    view_name_taken: "'n Aansig met daardie naam bestaan reeds.",
+  },
   feedLoading: "laai…",
   feedCapped: "resultaat begrens, verfyn die filter",
   feedEnd: "einde van resultate",
@@ -216,6 +229,8 @@ export const AF_MESSAGES: QueryGridMessages = {
     `'n Uitvoer neem hoogstens ${limit}: ${rows} pas. Vernou eers die filters.`,
   boardHelp:
     "Sleep 'n kaart, of druk Spasie daarop en gebruik die pyltjiesleutels, om sy status te verander. 'n Kolom waarheen die kaart nie mag skuif nie, word oorgeslaan, en 'n val buite die kolom waarin dit gewys word, sit dit terug.",
+  boardReorderHelp:
+    "Sleep 'n kaart, of druk Spasie daarop en gebruik die pyltjiesleutels, om sy plek in 'n kolom of sy status te verander. 'n Kolom waarheen die kaart nie mag skuif nie, word oorgeslaan, en 'n val buite die kolom waarin dit gewys word, sit dit terug.",
   boardUnavailable:
     "Geen indeks beantwoord die bord met hierdie filters nie. Verwyder die filters wat die bord nie met 'n status kan kombineer nie.",
   moveFailed: "Die skuif het misluk",

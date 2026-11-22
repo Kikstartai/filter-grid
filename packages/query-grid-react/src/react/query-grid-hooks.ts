@@ -3,6 +3,8 @@
 import {
   explainUnavailable,
   getReorderField,
+  getSavedView,
+  isViewModified,
   listFilterChips,
   listOffers,
   resolveReorderState,
@@ -19,6 +21,7 @@ import {
   type QueryScope,
   type QueryState,
   type ReorderMode,
+  type SavedView,
   type TotalState,
 } from "@kikstart/query-grid";
 
@@ -38,12 +41,19 @@ import {
 } from "../components/messages.tsx";
 import { useStoreValue } from "../components/use-store-value.ts";
 import { formatChip, formatReason } from "./query-grid-format.ts";
+import { encodeUrlState } from "./url-state.ts";
 import { useQueryGridMeta, useQueryGridState } from "./query-grid-context.tsx";
 
 export interface ColumnsModel {
   state: ColumnState[];
   layout: GridColumn<FieldDef>[];
   store: ColumnStore;
+}
+
+export interface SavedViewsModel {
+  views: SavedView[];
+  applied: SavedView | null;
+  modified: boolean;
 }
 
 export interface OfferState {
@@ -178,6 +188,25 @@ export function useColumns(): ColumnsModel {
   const { columns } = useQueryGridState();
   const state = useStoreValue(columns.subscribe, columns.getColumns);
   return { state, layout: layoutColumns(def.fields, state), store: columns };
+}
+
+export function useSavedViews(): SavedViewsModel {
+  const { def, source } = useQueryGridMeta();
+  const { views, columns } = useQueryGridState();
+  const state = useStoreValue(views.subscribe, views.getState);
+  const columnState = useStoreValue(columns.subscribe, columns.getColumns);
+  const query = useQueryState();
+  const view = useGridView();
+  const applied = getSavedView(state.views, state.appliedId);
+  const snapshot = {
+    query: encodeUrlState(def, source.capabilities, { query, view }),
+    columns: columnState,
+  };
+  return {
+    views: state.views,
+    applied,
+    modified: applied !== null && isViewModified(applied, snapshot),
+  };
 }
 
 export type RowSelection =

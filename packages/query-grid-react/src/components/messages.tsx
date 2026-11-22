@@ -16,6 +16,7 @@ import {
   type ProblemParams,
   type ReasonCode,
   type ReorderCode,
+  type ViewNameProblem,
 } from "@kikstart/query-grid";
 
 export { formatList } from "@kikstart/query-grid";
@@ -174,6 +175,16 @@ export interface QueryGridMessages {
   hideColumn: string;
   filterMenuItem: string;
   addFilter: string;
+  savedViews: string;
+  noSavedViews: string;
+  viewModified: string;
+  saveViewAs: string;
+  saveView: string;
+  cancelRename: string;
+  saveOverView: (params: { name: string }) => string;
+  renameView: (params: { name: string }) => string;
+  deleteView: (params: { name: string }) => string;
+  viewNameProblems: Record<ViewNameProblem, string>;
   feedLoading: string;
   feedCapped: string;
   feedEnd: string;
@@ -188,6 +199,7 @@ export interface QueryGridMessages {
   exporting: string;
   exportOverLimit: (params: { limit: string; rows: string }) => string;
   boardHelp: string;
+  boardReorderHelp: string;
   boardUnavailable: string;
   moveFailed: string;
   reasons: Record<ReasonCode, (params: ReasonParams) => string>;
@@ -420,6 +432,19 @@ export const DEFAULT_MESSAGES: QueryGridMessages = {
   hideColumn: "Hide column",
   filterMenuItem: "Filter…",
   addFilter: "Add filter",
+  savedViews: "Views",
+  noSavedViews: "No saved views yet.",
+  viewModified: "Modified",
+  saveViewAs: "Save current view as",
+  saveView: "Save",
+  cancelRename: "Cancel",
+  saveOverView: ({ name }) => `Save over ${name}`,
+  renameView: ({ name }) => `Rename ${name}`,
+  deleteView: ({ name }) => `Delete ${name}`,
+  viewNameProblems: {
+    view_name_blank: "Enter a name.",
+    view_name_taken: "A view with that name already exists.",
+  },
   feedLoading: "loading…",
   feedCapped: "result capped, refine the filter",
   feedEnd: "end of results",
@@ -436,6 +461,8 @@ export const DEFAULT_MESSAGES: QueryGridMessages = {
     `An export takes at most ${limit}: ${rows} match. Narrow the filters first.`,
   boardHelp:
     "Drag a card, or press Space on it and use the arrow keys, to change its status. A column the card may not move to is skipped, and a drop outside the column it is shown in puts it back.",
+  boardReorderHelp:
+    "Drag a card, or press Space on it and use the arrow keys, to change its place in a column or its status. A column the card may not move to is skipped, and a drop outside the column it is shown in puts it back.",
   boardUnavailable:
     "No index answers the board with these filters. Clear the filters the board cannot combine with a status.",
   moveFailed: "The move failed",

@@ -209,6 +209,19 @@ export const AR_MESSAGES: QueryGridMessages = {
   hideColumn: "إخفاء العمود",
   filterMenuItem: "تصفية…",
   addFilter: "إضافة عامل تصفية",
+  savedViews: "طرق العرض",
+  noSavedViews: "لا توجد طرق عرض محفوظة بعد.",
+  viewModified: "معدّلة",
+  saveViewAs: "حفظ طريقة العرض الحالية باسم",
+  saveView: "حفظ",
+  cancelRename: "إلغاء",
+  saveOverView: ({ name }) => `الحفظ فوق ${name}`,
+  renameView: ({ name }) => `إعادة تسمية ${name}`,
+  deleteView: ({ name }) => `حذف ${name}`,
+  viewNameProblems: {
+    view_name_blank: "أدخل اسمًا.",
+    view_name_taken: "توجد طريقة عرض بهذا الاسم بالفعل.",
+  },
   feedLoading: "جارٍ التحميل…",
   feedCapped: "النتيجة محدودة، ضيّق التصفية",
   feedEnd: "نهاية النتائج",
@@ -225,6 +238,8 @@ export const AR_MESSAGES: QueryGridMessages = {
     `التصدير يأخذ ${limit} على الأكثر، والمطابق ${rows}. ضيّق عوامل التصفية أولًا.`,
   boardHelp:
     "اسحب بطاقة، أو اضغط مفتاح المسافة عليها واستخدم مفاتيح الأسهم، لتغيير حالتها. يُتخطّى العمود الذي لا يجوز نقل البطاقة إليه، والإفلات خارج العمود المعروضة فيه يعيدها.",
+  boardReorderHelp:
+    "اسحب بطاقة، أو اضغط مفتاح المسافة عليها واستخدم مفاتيح الأسهم، لتغيير مكانها في العمود أو حالتها. يُتخطّى العمود الذي لا يجوز نقل البطاقة إليه، والإفلات خارج العمود المعروضة فيه يعيدها.",
   boardUnavailable:
     "لا فهرس يجيب عن اللوحة مع عوامل التصفية هذه. امسح عوامل التصفية التي لا تستطيع اللوحة جمعها مع الحالة.",
   moveFailed: "فشل النقل",

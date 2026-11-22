@@ -29,7 +29,11 @@ export interface QueryStore {
   subscribe: (listener: () => void) => () => void;
   dispatch: (action: QueryAction) => void;
   setView: (view: GridView) => void;
-  replace: (query: QueryState, view?: GridView) => void;
+  replace: (
+    query: QueryState,
+    view?: GridView,
+    historyWrite?: HistoryWrite,
+  ) => void;
   setAllSearchMatchesLoaded: (complete: boolean) => void;
   setNarrowed: (narrowed: NarrowedState | null) => void;
 }
@@ -108,14 +112,14 @@ export function createQueryStore(
         change({ view, historyWrite: "push" });
       }
     },
-    replace: (next, view = store.get().view) =>
+    replace: (next, view = store.get().view, historyWrite = "replace") =>
       change({
         query: reuseQuery(
           store.get().query,
           normalizeQuery(def, capabilities, next),
         ),
         view,
-        historyWrite: "replace",
+        historyWrite,
       }),
     setAllSearchMatchesLoaded: (allSearchMatchesLoaded) => {
       const { context } = store.get();

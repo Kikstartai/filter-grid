@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import { useGridView } from "@kikstart/query-grid-react";
 import type { GridDef } from "@kikstart/query-grid-react/components";
@@ -8,6 +8,7 @@ import { StatusBoard } from "@kikstart/query-grid-react/ui";
 
 import { DemoCardList } from "@/lib/demo-card-list";
 import { DemoGrid } from "@/lib/demo-grid";
+import { createDemoRowFeatures } from "@/lib/demo-row-features";
 
 import { TASK_TRANSITIONS, TASKS_GRID_DEF } from "../tasks-grid-def";
 
@@ -21,21 +22,53 @@ interface TasksViewProps {
   def?: GridDef;
 }
 
-export function TaskViews({ children }: TaskViewsProps) {
-  const view = useGridView();
+interface TaskCardsProps {
+  view: string;
+  onNote: (note: string) => void;
+}
+
+function TaskCards({ view, onNote }: TaskCardsProps) {
+  const features = createDemoRowFeatures(TASKS_GRID_DEF, "title", onNote);
   if (view === "list") {
     return (
-      <DemoCardList titleField="number" badgeField="status" maxColumns={2} />
-    );
-  }
-  if (view === "board") {
-    return (
-      <StatusBoard
+      <DemoCardList
+        {...features}
         titleField="number"
-        detailFields={BOARD_DETAIL_FIELDS}
-        transitions={TASK_TRANSITIONS}
+        badgeField="status"
+        maxColumns={2}
       />
     );
+  }
+  return (
+    <StatusBoard
+      {...features}
+      titleField="number"
+      detailFields={BOARD_DETAIL_FIELDS}
+      transitions={TASK_TRANSITIONS}
+    />
+  );
+}
+
+interface TaskViewProps {
+  view: string;
+}
+
+function TaskView({ view }: TaskViewProps) {
+  const [note, setNote] = useState("");
+  return (
+    <div className="demo-view">
+      <output className="grid-note" data-grid-note>
+        {note}
+      </output>
+      <TaskCards view={view} onNote={setNote} />
+    </div>
+  );
+}
+
+export function TaskViews({ children }: TaskViewsProps) {
+  const view = useGridView();
+  if (view === "list" || view === "board") {
+    return <TaskView key={view} view={view} />;
   }
   return children;
 }

@@ -153,17 +153,17 @@ export const POST = (request: Request) => handle(request);
 
 `createGridHandler` takes a fetch-standard `Request` and returns a `Response`, so it runs under Next.js, Hono, Bun or a Worker. It answers the routes `createHttpSource` calls:
 
-| Route              | Answers                                                                                                               | From                         |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
-| `GET /`            | a keyset page: `{ rows, nextCursor, hasNext }`; `limit` sets the page size                                            | built in                     |
-| `GET /count`       | `{ count, capped, source }`; `exact=1` asks for the exact count                                                       | built in                     |
-| `GET /total`       | one result per total field: `{ field, available, sum, rows, source }` or `{ field, available: false, code, params }`  | built in                     |
-| `GET /facets`      | `[{ field, value, count, sums }]` from the aggregate table, one set per aggregated field, `sums` keyed by total field | built in                     |
-| `GET /export`      | the whole filtered result as CSV, streamed; `columns` names the fields (see "Export")                                 | built in                     |
-| `GET /options`     | `[{ value, label }]` for a lookup field (`field`, `query`, `value`)                                                   | the `options` hook           |
-| `GET /transitions` | `[[from, to]]`, for the board                                                                                         | the `moves.transitions` hook |
-| `POST /lane`       | `{ id, to }` moves one row to another lane and returns it, for the board; `to` is checked against `laneField`         | the `moves.change` hook      |
-| `POST /order`      | `{ id, after, before }` moves one row in a manual order and returns the rows it changed (see "Row reorder")           | a def with `reorderField`    |
+| Route              | Answers                                                                                                                                             | From                                                              |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `GET /`            | a keyset page: `{ rows, nextCursor, hasNext }`; `limit` sets the page size                                                                          | built in                                                          |
+| `GET /count`       | `{ count, capped, source }`; `exact=1` asks for the exact count                                                                                     | built in                                                          |
+| `GET /total`       | one result per total field: `{ field, available, sum, rows, source }` or `{ field, available: false, code, params }`                                | built in                                                          |
+| `GET /facets`      | `[{ field, value, count, sums }]` from the aggregate table, one set per aggregated field, `sums` keyed by total field                               | built in                                                          |
+| `GET /export`      | the whole filtered result as CSV, streamed; `columns` names the fields (see "Export")                                                               | built in                                                          |
+| `GET /options`     | `[{ value, label }]` for a lookup field (`field`, `query`, `value`)                                                                                 | the `options` hook                                                |
+| `GET /transitions` | `[[from, to]]`, for the board                                                                                                                       | the `moves.transitions` hook                                      |
+| `POST /lane`       | `{ id, to }` moves one row to another lane and returns it, for the board; `to` is checked against `laneField`                                       | the `moves.change` hook                                           |
+| `POST /order`      | `{ id, after, before, lane? }` moves one row in a manual order, and with `lane` into that lane, and returns the rows it changed (see "Row reorder") | a def with `reorderField`; `lane` also needs `moves.orderInLanes` |
 
 - A refusal is a 400, a refused transition a 409, an omitted hook or an unknown route a 404, the wrong method a 405 and anything else a 500 that carries no detail.
 - A `POST` body is read only as `application/json`, so a form posted from another site never reaches a hook.
@@ -222,7 +222,7 @@ export function Orders() {
 - The bound `FacetPanel` takes `field`, the aggregated field it shows: a layout choice, like `fields` on `FilterBar`.
 - The provider always takes a `source`. An HTTP source holds no rows, so it can sit at module scope, as above. A memory source holds its rows, so create it once per mount (`useState(() => createMemorySource(…))`).
 - A def carries `cell` functions and a source is functions, so neither crosses from a server component to a client one: the provider module is the client boundary, and a server component composes the parts inside it.
-- `def.id` names the grid: it keys the column state the provider keeps in `localStorage`. Pass `columnPersistence` to keep it elsewhere, or `NO_PERSISTENCE` to keep it nowhere.
+- `def.id` names the grid: it keys the column state and the saved views the provider keeps in `localStorage`. Pass `columnPersistence` or `viewPersistence` to keep them elsewhere, or `NO_PERSISTENCE` to keep them nowhere.
 
 The provider keeps the query in the URL through [nuqs](https://nuqs.dev), so mount a nuqs adapter once, above it: the one for your framework, or the plain React one where there is no router.
 
@@ -304,8 +304,8 @@ import { DataGrid, FacetPanel } from "@kikstart/query-grid-react/components";
 | `DataGrid`, or `DataGrid.Root` around its parts            | `fields`, `rows`, `hasNext`, `onEndReached`, `loading`; optionally `error`, `sorts` and `onSortChange`, header `filters`, column state, selection, row open, row actions and reorder |
 | `ExportButton`                                             | `onExport`, `exporting`, `error`, and `disabled` with a `reason`                                                                                                                     |
 | `BadgeCell`, `ListCell`, `LinkCell`, `FieldCell`           | a label and a tone, a list of items, an `href`, or a field with its value                                                                                                            |
-| `CardList`                                                 | the same row window, plus `titleField`, `badgeField` and `maxColumns`                                                                                                                |
-| `StatusBoard`                                              | generic `lanes`, `onMove(id, to, { from, index })` and `canMove(from, to)`                                                                                                           |
+| `CardList`                                                 | the same row window, plus `titleField`, `badgeField` and `maxColumns`; optionally selection, row open and row actions as on `DataGrid`, and `selectionActions`                       |
+| `StatusBoard`                                              | generic `lanes`, `onMove(id, to, { from, index, after, before })` and `canMove(from, to)`; optionally `reorderable`, selection, row open, row actions and `selectionActions`         |
 | `FilterBar`, `FilterSidebar`                               | children; the sidebar also takes `side: "start" \| "end"`, `activeCount` and `onReset`                                                                                               |
 | `FieldFilter`                                              | a `field`, its `ops` (each `{ op, disabled, reason, minLength }`), the `filter` and `onFilterChange`; `loadOptions` for a lookup                                                     |
 | `EqualsSelect`                                             | a `field` with `options`, `values` (`null` is blank) and `onValuesChange`; `multiple`, `blank`                                                                                       |
@@ -321,7 +321,7 @@ import { DataGrid, FacetPanel } from "@kikstart/query-grid-react/components";
 - **A control's `reason` is its `title`.** Inside a `FilterSidebar` it is also shown as text: the sidebar sets `ReasonDisplayContext`, which a host's own container can set too.
 - **`CardList` renders a field through its `cell`** when it has one, as the grid rows do: in the title, inside the badge and in the body. The card's own frame stays.
 - **`CardList` fits more cards per row as the list widens**: one below 640px of its own width, two from 640, three from 1024 and four from 1440, never more than `maxColumns` (default 4). It virtualises rows of cards, so a wide list still renders only what is in view.
-- **`StatusBoard`** moves a card at once and calls `onMove`. If `onMove` returns a promise that rejects, the board puts the card back.
+- **`StatusBoard`** moves a card at once and calls `onMove`. If `onMove` returns a promise that rejects, the board puts the card back. With `reorderable`, a card also moves within its lane, and `after` and `before` name its new neighbours there.
 - **`./ui` holds one bound wrapper per base component, under the same name.** A wrapper reads the provider and renders the base component; none of the base component files imports a provider hook. The bound `DataGrid` has the same parts.
 - **Which filters show is the layout's call, never the def's.** The bound `FilterBar` and `FilterSidebar` take `fields`, a list of field keys: the search, the default control for each of those fields in that order, then the sort. Without it they show every filterable field: the fields an index names on a server grid, every field on a client grid. One grid can show three filters in its bar and eight in its sidebar. `children` replaces the lot for a fully custom layout.
 - **`fields` is where the containers start.** Each container also has an Add filter menu listing every field the source can filter; checking one adds its control, unchecking removes it. The list is the container's own layout state, never the def's and not persisted. A field with an active filter, from the URL say, always shows its control, and unchecking that control also removes its filter. The base `AddFilterMenu` takes `fields` (`{ key, label }`), `shown` and `onShownChange`.
@@ -704,6 +704,7 @@ function ArchiveSelected() {
 - **No extra query.** The count shown is the one the page already has, read from the count store only while a selection is up. Selecting sends nothing.
 - Deselecting one row of an everything-matching selection leaves the loaded rows by id. A new query clears the selection. `clearSelection()` clears it from the host.
 - The base `DataGrid` takes `onSelectionChange({ ids, allMatching })`, `matchingCount` (the text of the offer) and `selectionKey` (a change clears the selection). `DataGrid.Selection` is the bar, hidden while nothing is selected, and its children are the host's actions.
+- **The card list and the board select too.** Each card has a check; Shift extends a selection, and Space on a card in the list toggles it. They take the same `onSelectionChange`, `matchingCount` and `selectionKey`, and their bar holds `selectionActions`. The bound `CardList` and `StatusBoard` write the provider's one selection, so `useRowSelection()` and a host's bulk action work the same in all three views; switching views clears it. On the board, everything matching is the grid's query across every lane.
 
 ## Row open and row actions
 
@@ -725,6 +726,7 @@ function ArchiveSelected() {
 - **Actions.** `rowActions(row)` returns UI SDK `MenuItem`s. The grid adds one trailing column, sticky at the inline end, with a trigger per row and one UI SDK Menu for the whole grid, so the menu's keyboard, typeahead, dismissal and focus return are UI SDK's. Shift+F10 or the menu key on a cell opens that row's menu, and a right click anywhere on a row opens it at the pointer. Without `rowActions` a right click keeps the browser's own menu. `onRowAction(value, row)` runs the chosen item; a returned promise keeps the item pending.
 - The triggers are named for their row (`Actions for 566601`) through `rowLabel`, which defaults to the first visible column. One trigger is in the tab order, on the row that holds the grid's tab stop, and the same goes for the reorder handles.
 - A link or a button inside a cell keeps its own click: a press on one does not start a cell range.
+- **The card list and the board** take the same `rowHref`, `onRowOpen`, `rowActions`, `onRowAction` and `rowLabel`. The card's title is the open target and each card has an actions trigger, with one Menu per view. The cards are one tab stop: the arrows move between them, Enter opens the focused card, and Shift+F10 or the menu key opens its actions. On the board Space still lifts a card to move it, and a press on a card's check, title or actions button never starts a drag.
 - The package ships no edit or delete dialog and no form: the callbacks are the seam.
 
 ## Row reorder
@@ -751,6 +753,32 @@ export const STAGES_GRID_DEF = {
 - **In memory**, rows with no value are numbered after the last one on load, in key order.
 - The grid moves the row at once. Moves are saved one after another, a save that fails reloads the rows and says so, and no page loads during a drag.
 - The base `DataGrid` takes `onRowReorder(move)`, `reorder: { mode, reason, error }` and `onReorderSwitch(row)`. `useReorderOffer()` gives the bound grid's mode and the sentence for a held one.
+
+### Manual order in board lanes
+
+With a `laneField` and a `reorderField`, the board's lanes are in manual order, whatever the grid's sort, like cards on a Trello board. Drag a card up or down its lane, or press Space, the arrows and Space, and the order is saved; a card dropped into another lane takes the place it was dropped at.
+
+- **The def implies the index `{ filter: [laneField], sort: [reorderField] }`** (`listGridIndexes`), beside the plain reorder index, so each lane is one index walk and a move one write at any size. When the lane queries cannot run in manual order (another filter no index combines with it), the lanes fall back to the default sort and a card moves between lanes only.
+- **A move within a lane** is the grid's `RowMove` to `POST /order`. The order is one column across the table, and the new value sits halfway between the card and its neighbour in the whole table, never past its neighbour in the lane, so it lands in the right place in the lane.
+- **A move into another lane** is `POST /order` with `lane`, and the handler takes it only when `moves.orderInLanes` is `true`; otherwise it is a 404 and the board moves cards between lanes only. The handler reads `moves.transitions`, and one statement sets the lane and the order value of a row whose lane may move there, checking the lane again in the update itself so a concurrent move cannot slip past. A row the transitions keep out and a missing row are the same 409 `transition_refused`. A move into an empty lane has no neighbour, so it goes through `POST /lane`.
+- **`orderInLanes` writes the lane column directly, so `moves.change` does not run for that move.** Turn it on only when `change` holds no authorization or side effect (an audit row, an `updated_at`, a notification) that a lane change must go through.
+- `createBoard` reports `reorderable`, and the bound `StatusBoard` passes it on; the board's help text then says a card can change its place.
+
+## Saved views
+
+A saved view is a name, the grid's query string (filters, Match, group, search, sort and the `view` key) and its column state (order, width, visibility, pin). The bound `SavedViews` saves the current state under a name, lists the grid's views, applies, renames and deletes them, and marks the applied one **Modified** once any of those parts differs from it, with **Save over** to keep the change.
+
+```tsx
+import { SavedViews } from "@kikstart/query-grid-react/ui";
+
+<SavedViews />;
+```
+
+- **One grid, many views.** Views are kept per `def.id`, and a name is unique within a grid, ignoring case and outer spaces. A taken or blank name is refused with `view_name_taken` or `view_name_blank`, shown from `messages.viewNameProblems`.
+- **The application owns the storage.** The provider keeps views through a `ViewPersistence` (`load` and `save(views)`, sync or async), like `ColumnPersistence`. The default is `localStorage` under `query-grid:<id>:views`; pass `viewPersistence` to keep them in a database, or `NO_PERSISTENCE` to keep them for the session only. What `load` returns goes through core's `normalizeSavedViews`, so a stored list from an older version cannot break the grid.
+- **Applying is an ordinary change.** `applyView` decodes the stored query string with the same codec as the URL and replaces the query store with a push, so Back returns to the state before it. A view no index answers falls back like a URL nobody answers, and then shows as Modified.
+- **The applied view is session state.** It is not in the URL. On load the first saved view equal to the current state counts as applied.
+- Core holds the model (`addSavedView`, `renameSavedView`, `removeSavedView`, `overwriteSavedView`, `checkViewName`, `isViewModified`, `getMatchingView`, `normalizeSavedViews`); `useSavedViews()` and the actions `saveView`, `applyView`, `renameView`, `deleteView` and `saveOverView` serve a control of your own. The base `SavedViews` in `./components` takes `views`, `appliedId`, `modified` and the callbacks.
 
 ## Row numbers
 
@@ -1088,6 +1116,7 @@ Every control is a UI SDK component: Select, in `multiple` mode where a field ta
 - UI SDK supplies the behaviour: `createVirtualizer` (measured variable heights, `onEnd` loads the next keyset page), `createGridFocus` and `createCellRange` (arrows, Home/End, Page keys, Shift ranges, copy as TSV across unmounted rows), `createSelection` (row checkboxes, Shift extends, select all loaded), `createReorder` (column headers and, on a manually ordered list, rows, by pointer and keyboard), `createMenuController` (one actions menu for every row) and `bindDrag` (column resize).
 - One part per row; cells are plain elements bound to the focus registry from the row's `bind`.
 - Column state is one small array, `{ key, width, visible, pinned }[]`. The base grid holds it itself unless it is given `columns` and `onColumnsChange`; under the provider it lives in one store, so the grid and a `ColumnsMenu` mounted elsewhere share it. It persists through a host-supplied `ColumnPersistence` (`load` and `save`, sync or async); under the provider `localStorage` is the default, keyed by `def.id`, and `NO_PERSISTENCE` turns it off. It is restored after mount, so the server render and the first client render agree.
+- Saved views live in a second store beside the column store, persisted through a `ViewPersistence` keyed the same way. Each holds the query string `encodeStore` writes and the column array, so modified is one string and one array compared; applying goes through `readUrlState` and the query store, never the URL.
 - Pinned columns and the select column are `position: sticky` on `inset-inline-start`; the header row is sticky to the top. The Columns menu shows, hides and pins.
 - **Header menu.** Each header has a menu button: sort ascending or descending, add to or remove from the sort, pin or unpin, hide, and Filter… when the grid passes a header filter for the column (it opens in a popover on the header). A sort the data cannot answer now is listed disabled with its reason, the same as the header's sort button. One UI SDK Menu serves every header.
 - **Quiet headers.** A header's sort arrow and menu button show on hover or focus inside it. A sorted column keeps its arrow, a filtered column its button, and a touch screen (`hover: none`) shows them all.

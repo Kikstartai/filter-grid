@@ -3,6 +3,7 @@ import type { Listener } from "./store.ts";
 import {
   getLaneField,
   getField,
+  readRowKey,
   type BaseGridDef,
   type GridRow,
 } from "./grid-def.ts";
@@ -12,7 +13,9 @@ import { listKeptValues } from "./filter-values.ts";
 import { isCombineOr } from "./indexes.ts";
 import { listFixedValues, resolveFieldKind } from "./operators.ts";
 import { createQueryStore } from "./query-store.ts";
+import { isManualOrder, listManualOrder, type RowMove } from "./reorder.ts";
 import { createFeed, type Feed } from "./row-feed.ts";
+import { SourceError } from "./problems.ts";
 import { createStore } from "./store.ts";
 
 export const LANE_PAGE_SIZE = 50;
@@ -22,6 +25,8 @@ export interface BoardMove {
   from: string;
   to: string;
   index: number;
+  after?: string | null;
+  before?: string | null;
 }
 
 export interface BoardLaneState {
@@ -39,6 +44,7 @@ export interface Board {
   subscribe: (listener: Listener) => () => void;
   loadMore: (lane: string) => void;
   canMove: (from: string, to: string) => boolean;
+  reorderable: boolean;
   move: (move: BoardMove) => Promise<GridRow>;
 }
 
@@ -84,30 +90,43 @@ export function getLaneQueries(
   const own = listFieldFilters(query, field.key);
   const others = query.filters.filter((filter) => filter.field !== field.key);
   const statuses = listKeptValues(field, own, listFixedValues(field) ?? []);
-  const base: QueryState = holdsAllRows
-    ? { ...query, cursor: null }
-    : { ...query, sort: def.defaultSort, cursor: null };
-  const queries = new Map<string, QueryState>(
-    statuses.map((status) => [
-      status,
-      {
-        ...base,
-        filters: [
-          ...others,
-          { field: field.key, op: "any_of", values: [status] },
-        ],
-      },
-    ]),
-  );
   const plain = others.every((filter) => {
     const target = getField(def, filter.field);
     return target !== null && resolveFieldKind(target) === "choice";
   });
   const combinable =
     !isCombineOr(query) && (holdsAllRows || (query.search === null && plain));
-  const answerable =
-    combinable && [...queries.values()].every(capabilities.canRun);
-  return answerable ? queries : null;
+  if (!combinable) {
+    return null;
+  }
+  const laneQueries = (base: QueryState) =>
+    new Map<string, QueryState>(
+      statuses.map((status) => [
+        status,
+        {
+          ...base,
+          filters: [
+            ...others,
+            { field: field.key, op: "any_of", values: [status] },
+          ],
+        },
+      ]),
+    );
+  const answerable = (queries: Map<string, QueryState>) =>
+    [...queries.values()].every(capabilities.canRun);
+  const manual = listManualOrder(def);
+  const ordered = manual
+    ? laneQueries({ ...query, sort: manual, cursor: null })
+    : null;
+  if (ordered && answerable(ordered)) {
+    return ordered;
+  }
+  const fallback = laneQueries(
+    holdsAllRows
+      ? { ...query, cursor: null }
+      : { ...query, sort: def.defaultSort, cursor: null },
+  );
+  return answerable(fallback) ? fallback : null;
 }
 
 function sameLanes(
@@ -148,6 +167,8 @@ export function createBoard(
     transitions: transitions ?? transitionLoads.get(source)?.value ?? null,
   });
   let started = false;
+  const [first] = laneQueries.values();
+  const reorderable = first !== undefined && isManualOrder(def, first);
 
   const followLanes = () => {
     const lanes = readLanes();
@@ -181,11 +202,34 @@ export function createBoard(
       (store.get().transitions ?? []).some(
         ([start, end]) => start === from && end === to,
       ),
-    move: async ({ id, from, to, index }) => {
-      const updated = await source.changeLane(id, to);
+    reorderable,
+    move: async ({ id, from, to, index, after = null, before = null }) => {
+      const updated =
+        reorderable && (after !== null || before !== null)
+          ? await moveInOrder(source, def, {
+              id,
+              index,
+              after,
+              before,
+              lane: from === to ? undefined : to,
+            })
+          : await source.changeLane(id, to);
       feeds.get(from)?.removeRow(id);
       feeds.get(to)?.insertRow(index, updated);
       return updated;
     },
   };
+}
+
+async function moveInOrder(
+  source: DataSource,
+  def: BaseGridDef,
+  move: RowMove,
+): Promise<GridRow> {
+  const changed = await source.reorderRow(move);
+  const moved = changed.find((row) => readRowKey(def, row) === move.id);
+  if (!moved) {
+    throw new SourceError("unknown_row", { id: move.id });
+  }
+  return moved;
 }

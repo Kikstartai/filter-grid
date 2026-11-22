@@ -345,22 +345,33 @@ function DefaultFilters({ fields }: DefaultFiltersProps) {
   const query = useQueryState();
   const { dispatch } = useQueryGridActions();
   const [picked, setPicked] = useState<string[] | null>(null);
+  const [dropping, setDropping] = useState<string[]>([]);
   const allowed = listFilterFields(def, source.capabilities);
   const active = listFilteredFields(query);
+  if (dropping.some((key) => !active.includes(key))) {
+    setDropping(dropping.filter((key) => active.includes(key)));
+  }
+  const base =
+    picked ??
+    listFilterFields(def, source.capabilities, fields).map(
+      (field) => field.key,
+    );
   const shown = resolveShownFilters(
     allowed.map((field) => field.key),
-    picked ??
-      listFilterFields(def, source.capabilities, fields).map(
-        (field) => field.key,
-      ),
-    active,
+    base,
+    active.filter((key) => !dropping.includes(key)),
   );
+  if (shown.some((key) => !base.includes(key))) {
+    setPicked(shown);
+  }
   const changeShown = (next: string[]) => {
-    for (const key of shown) {
-      if (!next.includes(key) && active.includes(key)) {
-        dispatch({ type: "removeFilter", field: key });
-      }
+    const removed = shown.filter(
+      (key) => !next.includes(key) && active.includes(key),
+    );
+    for (const field of removed) {
+      dispatch({ type: "removeFilter", field });
     }
+    setDropping(removed);
     setPicked(next);
   };
   return (

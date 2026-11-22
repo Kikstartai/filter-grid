@@ -529,16 +529,16 @@ export function GridHeader({
         ))}
         <ReorderHeaders columns={center} controls={controls} />
         {trailing}
-        <HeaderMenu
-          menus={menus}
-          columns={columns}
-          controls={controls}
-          getAnchor={(key) =>
-            row.current?.querySelector(`[data-header="${CSS.escape(key)}"]`) ??
-            null
-          }
-        />
       </div>
+      <HeaderMenu
+        menus={menus}
+        columns={columns}
+        controls={controls}
+        getAnchor={(key) =>
+          row.current?.querySelector(`[data-header="${CSS.escape(key)}"]`) ??
+          null
+        }
+      />
     </HeaderMenusContext>
   );
 }

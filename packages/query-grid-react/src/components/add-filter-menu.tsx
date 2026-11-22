@@ -60,7 +60,7 @@ export function AddFilterMenu({
     >
       <MenuTrigger className="qg-add-filter" data-part="add-filter-trigger">
         <PlusIcon size={14} />
-        {messages.addFilter}
+        <bdi>{messages.addFilter}</bdi>
       </MenuTrigger>
       <MenuContent align="start" data-part="add-filter-menu">
         {fields.map((field) => (
@@ -74,7 +74,7 @@ export function AddFilterMenu({
             <MenuItemIndicator keepMounted>
               <CheckIcon size={14} />
             </MenuItemIndicator>
-            {field.label}
+            <bdi>{field.label}</bdi>
           </MenuCheckboxItem>
         ))}
       </MenuContent>

@@ -197,7 +197,7 @@ function HeaderMenuEntry({ item, label, separated }: HeaderMenuEntryProps) {
         data-header-menu-item={item.action}
       >
         <span className="qg-menu-item-text">
-          {label}
+          <bdi>{label}</bdi>
           <HeldReason reason={item.reason} />
         </span>
       </MenuItem>

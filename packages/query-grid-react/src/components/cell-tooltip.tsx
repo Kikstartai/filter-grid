@@ -94,7 +94,11 @@ export function createCellTooltip(): CellTooltip {
       }
     },
     onBlur: hide,
-    onScroll: hide,
+    onScroll: () => {
+      if (shown && (!shown.isConnected || shown !== document.activeElement)) {
+        hide();
+      }
+    },
   };
 }
 

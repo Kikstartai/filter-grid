@@ -4,6 +4,7 @@ import type { Locator, Page } from "@playwright/test";
 
 import {
   apiCount,
+  bar,
   center,
   expect,
   loaded,
@@ -365,6 +366,121 @@ test.describe("row open and row actions", () => {
     await expect(note(page)).toHaveText(`open: ${order}`);
     await page.locator("[data-row-open]").nth(3).click();
     await expect(note(page)).toHaveText(/^Opened \d+$/);
+  });
+});
+
+test.describe("header menu, row context menu, cell tooltips and add filter", () => {
+  const headerMenu = (page: Page, field: string) =>
+    page.locator(`[data-header-menu="${field}"]`);
+  const menu = (page: Page) => page.locator("[data-part=header-menu]");
+  const item = (page: Page, action: string) =>
+    menu(page).locator(`[data-header-menu-item="${action}"]`);
+
+  test("a header's controls show on hover, and its menu sorts, pins, hides and filters", async ({
+    page,
+  }) => {
+    await openGrid(page, "/orders");
+    const header = page.locator('[data-header="total"]');
+    await page.mouse.move(0, 0);
+    await expect(headerMenu(page, "total")).toHaveCSS("opacity", "0");
+    await header.hover();
+    await expect(headerMenu(page, "total")).toHaveCSS("opacity", "1");
+    await headerMenu(page, "total").click();
+    await item(page, "sort-desc").click();
+    await expect(page).toHaveURL(/sort=total\.desc/);
+    await expect(headerSort(page, "total")).toHaveAttribute(
+      "data-sorted",
+      "desc",
+    );
+    await headerMenu(page, "customer_name").click();
+    await expect(item(page, "sort-asc")).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    await expect(item(page, "sort-asc")).toContainText(/\S/);
+    await item(page, "filter").click();
+    await expect(page.locator("[data-part=header-filter]")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await headerMenu(page, "total").click();
+    await item(page, "pin").click();
+    await expect(header).toHaveAttribute("data-pinned", "");
+    await headerMenu(page, "region").click();
+    await item(page, "hide").click();
+    await expect(page.locator('[data-header="region"]')).toHaveCount(0);
+  });
+
+  test("a right click on a row opens its actions at the pointer", async ({
+    page,
+  }) => {
+    await openGrid(page, "/orders");
+    const cell = page.locator('[data-row="2"] [data-field="region"]');
+    const box = await center(cell);
+    await cell.click({ button: "right" });
+    const actions = page.locator("[data-part=row-actions-menu]");
+    await expect(actions).toBeVisible();
+    const near = await actions.boundingBox();
+    const edges = [near?.x ?? 0, (near?.x ?? 0) + (near?.width ?? 0)];
+    expect(
+      Math.min(...edges.map((edge) => Math.abs(edge - box.x))),
+    ).toBeLessThan(8);
+    await page.keyboard.press("Enter");
+    const order = await page
+      .locator('[data-row="2"] [data-field="order_number"]')
+      .textContent();
+    await expect(note(page)).toHaveText(`open: ${order}`);
+  });
+
+  test("a cut-off cell shows its full value on hover and on focus", async ({
+    page,
+  }) => {
+    await openGrid(page, "/orders");
+    const handle = page.locator('[data-resize="customer_name"]');
+    await handle.focus();
+    for (let step = 0; step < 8; step += 1) {
+      await page.keyboard.press("ArrowLeft");
+    }
+    const tooltip = page.locator("[data-part=cell-tooltip]");
+    const names = page.locator('.qg-row [data-field="customer_name"]');
+    const index = await names.evaluateAll((all) =>
+      all.findIndex((el) =>
+        [el, ...el.querySelectorAll("*")].some(
+          (inner) => inner.scrollWidth > inner.clientWidth + 1,
+        ),
+      ),
+    );
+    expect(index).toBeGreaterThanOrEqual(0);
+    const cut = names.nth(index);
+    const full = (await cut.textContent())?.trim() ?? "";
+    await cut.hover();
+    await expect(tooltip).toBeVisible();
+    await expect(tooltip).toHaveText(full);
+    await page.locator('[data-row="0"] [data-field="channel"]').hover();
+    await expect(tooltip).toBeHidden();
+    const row = await cut.locator("xpath=..").getAttribute("data-row");
+    await page.locator(`[data-row="${row}"] [data-field="total"]`).click();
+    await expect(tooltip).toBeHidden();
+    await page.keyboard.press("ArrowLeft");
+    await expect(cut).toBeFocused();
+    await expect(tooltip).toHaveText(full);
+  });
+
+  test("Add filter shows and removes controls, and removing one clears its filter", async ({
+    page,
+  }) => {
+    await openGrid(page, "/orders?f.status_code.any_of=paid");
+    const trigger = bar(page).locator("[data-part=add-filter-trigger]");
+    const control = (field: string) =>
+      bar(page).locator(`[data-field="${field}"]`);
+    await expect(control("status_code")).toBeVisible();
+    await expect(control("currency")).toHaveCount(0);
+    await trigger.click();
+    await page.locator('[data-add-filter="currency"]').click();
+    await expect(control("currency")).toBeVisible();
+    await expect(page.locator("[data-part=add-filter-menu]")).toBeHidden();
+    await trigger.click();
+    await page.locator('[data-add-filter="status_code"]').click();
+    await expect(page).not.toHaveURL(/f\.status_code/);
+    await expect(control("status_code")).toHaveCount(0);
   });
 });
 

@@ -28,6 +28,11 @@ export {
   type LinkCellProps,
   type ListCellProps,
 } from "./cells.tsx";
+export {
+  AddFilterMenu,
+  type AddFilterField,
+  type AddFilterMenuProps,
+} from "./add-filter-menu.tsx";
 export { ColumnsMenu, type ColumnsMenuProps } from "./columns-menu.tsx";
 export {
   CountDisplay,

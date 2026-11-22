@@ -200,7 +200,10 @@ describe("each base component mounts alone, with plain props and no provider", (
     );
     expect(html).toContain('data-header-sort="total"');
     expect(html).toContain('data-sorted="asc"');
-    expect(html).toContain('aria-label="Filter Status"');
+    expect(html).toContain('aria-label="Status options"');
+    expect(html).toMatch(
+      /<button(?=[^>]*data-header-menu="status")(?=[^>]*data-active="")/,
+    );
     expect(html).not.toContain('data-header="note"');
   });
 

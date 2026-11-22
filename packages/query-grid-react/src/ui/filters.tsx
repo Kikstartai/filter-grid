@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import {
   explainUnavailable,
@@ -8,6 +8,7 @@ import {
   getFieldLabel,
   hasFixedValues,
   labelKey,
+  listFilteredFields,
   listFilterFields,
   resolveFieldKind,
   SEARCH_MAX_LENGTH,
@@ -17,6 +18,10 @@ import {
   type Filter,
 } from "@kikstart/query-grid";
 
+import {
+  AddFilterMenu,
+  resolveShownFilters,
+} from "../components/add-filter-menu.tsx";
 import { CombineToggle as BaseCombineToggle } from "../components/combine-toggle.tsx";
 import {
   FieldFilter as BaseFieldFilter,
@@ -337,12 +342,42 @@ interface DefaultFiltersProps {
 
 function DefaultFilters({ fields }: DefaultFiltersProps) {
   const { def, source } = useQueryGridMeta();
+  const query = useQueryState();
+  const { dispatch } = useQueryGridActions();
+  const [picked, setPicked] = useState<string[] | null>(null);
+  const allowed = listFilterFields(def, source.capabilities);
+  const active = listFilteredFields(query);
+  const shown = resolveShownFilters(
+    allowed.map((field) => field.key),
+    picked ??
+      listFilterFields(def, source.capabilities, fields).map(
+        (field) => field.key,
+      ),
+    active,
+  );
+  const changeShown = (next: string[]) => {
+    for (const key of shown) {
+      if (!next.includes(key) && active.includes(key)) {
+        dispatch({ type: "removeFilter", field: key });
+      }
+    }
+    setPicked(next);
+  };
   return (
     <>
       <SearchFilter />
-      {listFilterFields(def, source.capabilities, fields).map((field) => (
-        <FieldFilter key={field.key} field={field} />
-      ))}
+      {shown.flatMap((key) => {
+        const field = allowed.find((item) => item.key === key);
+        return field ? [<FieldFilter key={key} field={field} />] : [];
+      })}
+      <AddFilterMenu
+        fields={allowed.map((field) => ({
+          key: field.key,
+          label: field.label,
+        }))}
+        shown={shown}
+        onShownChange={changeShown}
+      />
       <CombineToggle />
       <SortControl />
       <GroupControl />

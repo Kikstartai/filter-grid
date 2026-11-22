@@ -10,16 +10,11 @@ import {
   type ReorderDraft,
 } from "@ui-sdk/core";
 import { Button } from "@ui-sdk/react/button";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTitle,
-  PopoverTrigger,
-} from "@ui-sdk/react/popover";
 import { usePart, usePrimitive } from "@ui-sdk/react/primitive";
 import {
   useEffect,
   useRef,
+  useState,
   type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
@@ -44,11 +39,13 @@ import {
 } from "./column-state.ts";
 import { HEADER_HEIGHT } from "./grid-primitive.ts";
 import {
-  ArrowDownIcon,
-  ArrowUpDownIcon,
-  ArrowUpIcon,
-  FilterIcon,
-} from "./icons.tsx";
+  createHeaderMenus,
+  HeaderMenu,
+  HeaderMenuButton,
+  HeaderMenusContext,
+  listHeaderSorts,
+} from "./header-menu.tsx";
+import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon } from "./icons.tsx";
 import { useMessages } from "./messages.tsx";
 import { withData } from "./part-props.ts";
 
@@ -65,6 +62,8 @@ export interface HeaderControls {
   onSortRemove?: (field: string) => void;
   filters?: Record<string, ReactNode>;
   activeFilters?: string[];
+  onPin?: (key: string, pinned: boolean) => void;
+  onHide?: (key: string) => void;
   onResize: (key: string, width: number) => void;
   onReorder: (keys: string[]) => void;
 }
@@ -185,13 +184,6 @@ function flip(direction: SortDirection | null): SortDirection {
   return direction === "desc" ? "asc" : "desc";
 }
 
-function listHeaderSorts(controls: HeaderControls): SortState[] {
-  if (controls.sorts) {
-    return controls.sorts;
-  }
-  return controls.sort ? [controls.sort] : [];
-}
-
 interface SortPositionProps {
   position: number;
   count: number;
@@ -299,33 +291,6 @@ function HeaderLabel({ field, controls }: HeaderPartProps) {
   );
 }
 
-function HeaderFilter({ field, controls }: HeaderPartProps) {
-  const messages = useMessages();
-  const filter = controls.filters?.[field.key];
-  if (!filter) {
-    return null;
-  }
-  const active = controls.activeFilters?.includes(field.key) === true;
-  const label = messages.filterField({ label: field.label });
-  return (
-    <span data-no-drag data-header-filter={field.key}>
-      <Popover>
-        <PopoverTrigger
-          className="qg-header-filter"
-          aria-label={label}
-          data-active={active ? "" : undefined}
-        >
-          <FilterIcon />
-        </PopoverTrigger>
-        <PopoverContent className="qg-popover-filter" align="start">
-          <PopoverTitle>{label}</PopoverTitle>
-          {filter}
-        </PopoverContent>
-      </Popover>
-    </span>
-  );
-}
-
 interface HeaderCellProps {
   column: GridColumn;
   controls: HeaderControls;
@@ -402,7 +367,7 @@ function HeaderCellContent({ column, controls }: HeaderCellProps) {
   return (
     <>
       <HeaderLabel field={column.field} controls={controls} />
-      <HeaderFilter field={column.field} controls={controls} />
+      <HeaderMenuButton column={column} controls={controls} />
       <ResizeHandle column={column} controls={controls} />
     </>
   );
@@ -517,49 +482,63 @@ export function GridHeader({
   leading,
   trailing,
 }: GridHeaderProps) {
+  const [menus] = useState(createHeaderMenus);
+  const row = useRef<HTMLDivElement>(null);
   const pinned = columns.filter((column) => column.pinned);
   const center = columns.filter((column) => !column.pinned);
   return (
-    <div
-      className="qg-header-row"
-      role="row"
-      data-part="grid-header"
-      style={{
-        position: "sticky",
-        top: 0,
-        zIndex: 4,
-        display: "flex",
-        flexShrink: 0,
-        height: HEADER_HEIGHT,
-        width: totalWidth,
-      }}
-    >
+    <HeaderMenusContext value={menus}>
       <div
-        className="qg-header-cell qg-select-cell"
-        role="columnheader"
+        ref={row}
+        className="qg-header-row"
+        role="row"
+        data-part="grid-header"
         style={{
           position: "sticky",
-          insetInlineStart: 0,
-          zIndex: 3,
+          top: 0,
+          zIndex: 4,
           display: "flex",
           flexShrink: 0,
-          boxSizing: "border-box",
-          width: SELECT_COLUMN_WIDTH,
+          height: HEADER_HEIGHT,
+          width: totalWidth,
         }}
       >
-        {selectAll}
-      </div>
-      {leading}
-      {pinned.map((column) => (
-        <PinnedHeaderCell
-          key={column.field.key}
-          column={column}
+        <div
+          className="qg-header-cell qg-select-cell"
+          role="columnheader"
+          style={{
+            position: "sticky",
+            insetInlineStart: 0,
+            zIndex: 3,
+            display: "flex",
+            flexShrink: 0,
+            boxSizing: "border-box",
+            width: SELECT_COLUMN_WIDTH,
+          }}
+        >
+          {selectAll}
+        </div>
+        {leading}
+        {pinned.map((column) => (
+          <PinnedHeaderCell
+            key={column.field.key}
+            column={column}
+            controls={controls}
+            lead={lead}
+          />
+        ))}
+        <ReorderHeaders columns={center} controls={controls} />
+        {trailing}
+        <HeaderMenu
+          menus={menus}
+          columns={columns}
           controls={controls}
-          lead={lead}
+          getAnchor={(key) =>
+            row.current?.querySelector(`[data-header="${CSS.escape(key)}"]`) ??
+            null
+          }
         />
-      ))}
-      <ReorderHeaders columns={center} controls={controls} />
-      {trailing}
-    </div>
+      </div>
+    </HeaderMenusContext>
   );
 }

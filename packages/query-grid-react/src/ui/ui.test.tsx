@@ -99,6 +99,18 @@ describe("the bound filter containers", () => {
     expect(withText).toContain("Note");
   });
 
+  test("an active filter shows its control even when fields leaves it out", () => {
+    const html = render(
+      <FilterBar fields={["region"]} />,
+      "f.status.any_of=open",
+    );
+    const shown = [...html.matchAll(/data-field="([a-z_]+)"/g)].map(
+      (match) => match[1],
+    );
+    expect(shown.slice(0, 3)).toEqual(["search", "region", "status"]);
+    expect(html).toContain('data-part="add-filter-trigger"');
+  });
+
   test("without fields a client grid shows a filter for every field", () => {
     const html = render(<FilterBar />);
     for (const field of DEF.fields) {

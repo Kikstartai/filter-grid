@@ -48,6 +48,7 @@ import {
   type ColumnUpdate,
   type GridColumn,
 } from "./column-state.ts";
+import { CellTooltipContent, createCellTooltip } from "./cell-tooltip.tsx";
 import { ColumnsMenu } from "./columns-menu.tsx";
 import type { TotalCell } from "./count-display.tsx";
 import { FeedNotice, isWindowBlank, LoadedText } from "./feed-notice.tsx";
@@ -586,7 +587,17 @@ function GridRowPart({
   row,
   layout,
 }: GridRowPartProps) {
-  const { keyOf } = useDataGrid();
+  const { keyOf, props, menu } = useDataGrid();
+  const openMenu = (event: ReactMouseEvent) => {
+    if (!props.rowActions) {
+      return;
+    }
+    event.preventDefault();
+    void menu.open({
+      payload: row,
+      anchor: { x: event.clientX, y: event.clientY },
+    });
+  };
   return usePart(
     handle,
     "row",
@@ -597,6 +608,7 @@ function GridRowPart({
           handle.api.virtual.measure(item, el),
         className: "qg-row",
         style: rowStyle(start, layout),
+        onContextMenu: openMenu,
         children: (view: RowView) => (
           <GridCells
             view={view}
@@ -1436,6 +1448,7 @@ function DataGridTotals({ totals }: DataGridTotalsProps) {
 
 function DataGridBody({ children }: DataGridBodyProps) {
   const { props, handle, update, layout, setScroller } = useDataGrid();
+  const [tooltip] = useState(createCellTooltip);
   const controls: HeaderControls = {
     sort: props.sort,
     sorts: props.sorts,
@@ -1447,6 +1460,10 @@ function DataGridBody({ children }: DataGridBodyProps) {
     onSortRemove: props.onSortRemove,
     filters: props.filters,
     activeFilters: props.activeFilters,
+    onPin: (key, pinned) =>
+      update((current) => patchColumn(current, key, { pinned })),
+    onHide: (key) =>
+      update((current) => patchColumn(current, key, { visible: false })),
     onResize: (key, width) =>
       update((current) =>
         patchColumn(current, key, { width: clampWidth(width) }),
@@ -1461,6 +1478,11 @@ function DataGridBody({ children }: DataGridBodyProps) {
       {
         ref: setScroller,
         className: "qg-grid-scroller",
+        onPointerOver: tooltip.onPointerOver,
+        onPointerOut: tooltip.onPointerOut,
+        onFocus: tooltip.onFocus,
+        onBlur: tooltip.onBlur,
+        onScroll: tooltip.onScroll,
         style: {
           position: "relative" as const,
           display: "flex",
@@ -1490,6 +1512,7 @@ function DataGridBody({ children }: DataGridBodyProps) {
             />
             <GridBody />
             {children}
+            <CellTooltipContent controller={tooltip.controller} />
           </>
         ),
       },

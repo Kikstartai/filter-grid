@@ -164,6 +164,16 @@ export interface QueryGridMessages {
   columns: string;
   pinColumn: (params: LabelParams) => string;
   resetColumns: string;
+  columnMenu: (params: LabelParams) => string;
+  sortAscending: string;
+  sortDescending: string;
+  addToSort: string;
+  removeFromSort: string;
+  pin: string;
+  unpin: string;
+  hideColumn: string;
+  filterMenuItem: string;
+  addFilter: string;
   feedLoading: string;
   feedCapped: string;
   feedEnd: string;
@@ -400,6 +410,16 @@ export const DEFAULT_MESSAGES: QueryGridMessages = {
   columns: "Columns",
   pinColumn: ({ label }) => `Pin ${label}`,
   resetColumns: "Reset columns",
+  columnMenu: ({ label }) => `${label} options`,
+  sortAscending: "Sort ascending",
+  sortDescending: "Sort descending",
+  addToSort: "Add to sort",
+  removeFromSort: "Remove from sort",
+  pin: "Pin",
+  unpin: "Unpin",
+  hideColumn: "Hide column",
+  filterMenuItem: "Filter…",
+  addFilter: "Add filter",
   feedLoading: "loading…",
   feedCapped: "result capped, refine the filter",
   feedEnd: "end of results",

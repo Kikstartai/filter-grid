@@ -42,7 +42,7 @@ import {
   walkExportPages,
   type SqlExecutor,
 } from "./query-runner.ts";
-import { buildMoveSql, buildRowSql, QueryRejected } from "./sql-builder.ts";
+import { buildMoveSql, QueryRejected } from "./sql-builder.ts";
 import type { PostgresGridDef } from "./storage.ts";
 
 type Route = "page" | SubRoute;
@@ -61,6 +61,7 @@ const CLIENT_CLOSED_REQUEST = 499;
 export interface GridMoves {
   transitions: (signal: AbortSignal) => Promise<[string, string][]>;
   change: (id: string, to: string) => Promise<GridRow>;
+  orderInLanes?: boolean;
 }
 
 export interface GridHandlerConfig {
@@ -233,7 +234,7 @@ async function listLaneSources(
   lane: string,
   signal: AbortSignal,
 ): Promise<string[]> {
-  if (!moves) {
+  if (!moves?.orderInLanes) {
     throw new QueryRejected("not_found");
   }
   const transitions = await moves.transitions(signal);
@@ -255,14 +256,10 @@ async function moveRow(
   if (changed.length > 0) {
     return changed;
   }
-  const lane = move.lane;
-  if (lane !== undefined) {
-    const [row] = await execute<GridRow>(buildRowSql(def, move.id));
-    if (row) {
-      throw new QueryRejected("transition_refused", "transition_refused", {
-        to: lane,
-      });
-    }
+  if (move.lane !== undefined) {
+    throw new QueryRejected("transition_refused", "transition_refused", {
+      to: move.lane,
+    });
   }
   throw new QueryRejected("invalid_value", "unknown_row", { id: move.id });
 }

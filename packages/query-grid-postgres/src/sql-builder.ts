@@ -758,11 +758,16 @@ export function buildMoveSql(
   }
   const l = lane ? identifier(lane.key) : "";
   const to = lane && target !== undefined ? params.add(target, lane) : "";
-  const allowed = lane
-    ? ` AND ${l} IN (${froms.map((value) => params.add(value, lane)).join(", ")})`
+  const sources = lane
+    ? froms.map((value) => params.add(value, lane)).join(", ")
     : "";
+  const allowed = lane ? ` AND ${l} IN (${sources})` : "";
   const laneSet = lane
     ? `, ${l} = CASE WHEN t.${k} = ${moved} THEN ${to} ELSE t.${l} END`
+    : "";
+  // The update checks the lane again, so a concurrent move of the row is re-read under READ COMMITTED rather than trusted from the CTE.
+  const laneHeld = lane
+    ? ` AND (t.${k} <> ${moved} OR t.${l} IN (${sources}))`
     : "";
   const text = `WITH a AS (
   SELECT ${o} AS v, ${k} AS k FROM ${table}
@@ -797,7 +802,7 @@ export function buildMoveSql(
   SELECT target, v FROM spread
 )
 UPDATE ${table} AS t SET ${o} = changes.v${laneSet} FROM changes
-WHERE t.${k} = changes.target
+WHERE t.${k} = changes.target${laneHeld}
 RETURNING ${selectList(def)}`;
   return { text, values: params.values };
 }

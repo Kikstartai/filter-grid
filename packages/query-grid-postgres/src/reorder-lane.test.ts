@@ -21,6 +21,7 @@ const MOVES: GridMoves = {
     ["done", "open"],
   ],
   change: async (id, to) => ({ id, status: to }),
+  orderInLanes: true,
 };
 
 function post(body: unknown): RequestInit {
@@ -63,6 +64,9 @@ describe("POST /order with a lane", () => {
     expect(seen[0].values).toEqual([A, B, "done", "done", "open"]);
     expect(seen[0].text).toContain("status IN (");
     expect(seen[0].text).toContain("status = CASE WHEN");
+    expect(seen[0].text).toMatch(
+      /WHERE t\.id = changes\.target AND \(t\.id <> \$1::uuid OR t\.status IN \(/,
+    );
   });
 
   test("a move with no lane writes no lane", () => {
@@ -71,8 +75,8 @@ describe("POST /order with a lane", () => {
     expect(sql.text).not.toContain("status = CASE");
   });
 
-  test("a row the transitions keep out is refused with 409", async () => {
-    const { handle, seen } = createHandler([[], [{ id: A, status: "open" }]]);
+  test("a row the transitions keep out and a missing row get the same 409, so it says nothing of which rows exist", async () => {
+    const { handle, seen } = createHandler([[]]);
     const response = await handle(
       "/order",
       post({ id: A, after: B, lane: "done" }),
@@ -81,17 +85,20 @@ describe("POST /order with a lane", () => {
     expect(((await response.json()) as ErrorBody).code).toBe(
       "transition_refused",
     );
-    expect(seen).toHaveLength(2);
+    expect(seen).toHaveLength(1);
   });
 
-  test("a missing row is still unknown_row", async () => {
-    const { handle } = createHandler([[], []]);
+  test("moves that do not opt in to order in lanes refuse a lane with 404", async () => {
+    const { handle, seen } = createHandler([], {
+      ...MOVES,
+      orderInLanes: false,
+    });
     const response = await handle(
       "/order",
       post({ id: A, after: B, lane: "done" }),
     );
-    expect(response.status).toBe(400);
-    expect(((await response.json()) as ErrorBody).code).toBe("unknown_row");
+    expect(response.status).toBe(404);
+    expect(seen).toHaveLength(0);
   });
 
   test("a lane that is not one of the field's values never runs", async () => {

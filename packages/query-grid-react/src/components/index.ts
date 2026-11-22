@@ -20,7 +20,6 @@ export {
 } from "./column-state.ts";
 export {
   createSavedViewStore,
-  normalizeViewColumns,
   type SavedViewStore,
   type SavedViewsState,
 } from "./saved-view-store.ts";

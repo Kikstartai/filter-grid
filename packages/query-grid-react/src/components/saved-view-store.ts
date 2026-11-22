@@ -21,7 +21,7 @@ export interface SavedViewStore {
   restore: () => Promise<void>;
 }
 
-export function normalizeViewColumns(
+function normalizeViewColumns(
   fields: BaseFieldDef[],
   views: SavedView[],
 ): SavedView[] {

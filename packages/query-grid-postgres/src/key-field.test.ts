@@ -22,7 +22,7 @@ const CUSTOMERS_DEF: PostgresGridDef = {
 
 const BASE: QueryState = {
   filters: [],
-  group: null,
+  group: [],
   combine: "and",
   search: null,
   sort: CUSTOMERS_DEF.defaultSort,

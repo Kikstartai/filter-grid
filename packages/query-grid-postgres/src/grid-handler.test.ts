@@ -196,7 +196,7 @@ describe("the URL codec", () => {
         { field: "status", op: "any_of", values: ["open", "done"] },
         { field: "total", op: "greater_or_equal", value: "100" },
       ],
-      group: null,
+      group: [],
       combine: "and",
       search: null,
       sort: [{ field: "total", direction: "asc" }],
@@ -232,7 +232,7 @@ describe("the URL codec", () => {
         filters: [
           { field: "region", op: "any_of", values: ["north", "south"] },
         ],
-        group: null,
+        group: [],
         combine: "and",
         search: null,
         sort: TEST_DEF.defaultSort,
@@ -654,7 +654,7 @@ describe("intent the browser resolves", () => {
       const signal = new AbortController().signal;
       const query: QueryState = {
         filters: [{ field: "status", op: "none_of", values: ["open"] }],
-        group: null,
+        group: [],
         combine: "and",
         search: null,
         sort: TEST_DEF.defaultSort,

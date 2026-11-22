@@ -43,7 +43,7 @@ import type { PostgresGridDef } from "./storage.ts";
 
 const BASE: QueryState = {
   filters: [],
-  group: null,
+  group: [],
   combine: "and",
   search: null,
   sort: TEST_DEF.defaultSort,
@@ -353,13 +353,13 @@ describe("counts and totals", () => {
       values: [["open"], ["north", "south"]],
     });
     expect(
-      buildAggregateSql({ ...TWO_DEF, totalFields: undefined }, [], "region"),
+      buildAggregateSql({ ...TWO_DEF, totalFields: undefined }, [], ["region"]),
     ).toEqual({
       text: "SELECT region AS value, coalesce(sum(row_count), 0)::float8 AS count FROM thing_counts GROUP BY region",
       values: [],
     });
     expect(
-      buildAggregateSql({ ...TWO_DEF, aggregateTable: undefined }, [], null),
+      buildAggregateSql({ ...TWO_DEF, aggregateTable: undefined }, [], []),
     ).toBeNull();
   });
 
@@ -403,7 +403,7 @@ describe("counts and totals", () => {
     ]);
     const grouped = await listGridGroups(TWO_DEF, execute, {
       ...BASE,
-      group: "region",
+      group: ["region"],
       filters: [{ field: "status", op: "any_of", values: ["open"] }],
     });
     expect(grouped).toEqual({

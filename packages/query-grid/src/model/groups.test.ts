@@ -100,8 +100,8 @@ describe("what may be grouped", () => {
       "status",
       "region",
     ]);
-    expect(CAPABILITIES.isNarrowed({ ...BASE, group: "region" })).toBe(true);
-    expect(CAPABILITIES.isNarrowed({ ...BASE, group: "status" })).toBe(false);
+    expect(CAPABILITIES.isNarrowed({ ...BASE, group: ["region"] })).toBe(true);
+    expect(CAPABILITIES.isNarrowed({ ...BASE, group: ["status"] })).toBe(false);
   });
 
   test("a group needs an index for the rows of one group, and never joins the search or match any", () => {
@@ -109,8 +109,8 @@ describe("what may be grouped", () => {
       ...BASE,
       sort: [{ field: "total", direction: "asc" }],
     };
-    expect(CAPABILITIES.canRun({ ...byTotal, group: "status" })).toBe(true);
-    expect(CAPABILITIES.canRun({ ...byTotal, group: "region" })).toBe(false);
+    expect(CAPABILITIES.canRun({ ...byTotal, group: ["status"] })).toBe(true);
+    expect(CAPABILITIES.canRun({ ...byTotal, group: ["region"] })).toBe(false);
     expect(
       explainUnavailable(
         DEF,
@@ -120,7 +120,7 @@ describe("what may be grouped", () => {
       ).code,
     ).toBe("no_group_with");
     expect(
-      CAPABILITIES.canRun({ ...BASE, search: "abc", group: "status" }),
+      CAPABILITIES.canRun({ ...BASE, search: "abc", group: ["status"] }),
     ).toBe(false);
     expect(
       CAPABILITIES.canRun({
@@ -130,10 +130,10 @@ describe("what may be grouped", () => {
           { field: "status", op: "any_of", values: ["open"] },
           { field: "region", op: "any_of", values: ["north"] },
         ],
-        group: "status",
+        group: ["status"],
       }),
     ).toBe(false);
-    expect(CAPABILITIES.canRun({ ...BASE, group: "name" })).toBe(false);
+    expect(CAPABILITIES.canRun({ ...BASE, group: ["name"] })).toBe(false);
   });
 
   test("the action, the URL and the chip", () => {
@@ -144,7 +144,7 @@ describe("what may be grouped", () => {
       { type: "setGroup", field: "region" },
       context,
     );
-    expect(grouped.group).toBe("region");
+    expect(grouped.group).toEqual(["region"]);
     const params = encodeQuery(DEF, grouped);
     expect(params.get("group")).toBe("region");
     expect(decodeQuery(DEF, params)).toEqual(grouped);
@@ -161,7 +161,7 @@ describe("what may be grouped", () => {
     expect(
       applyAction(DEF, grouped, { type: "setGroup", field: null }, context)
         .group,
-    ).toBeNull();
+    ).toEqual([]);
   });
 });
 
@@ -177,8 +177,8 @@ describe("review fixes", () => {
       ],
     };
     expect(memory.canRun(either)).toBe(true);
-    expect(memory.canRun({ ...either, group: "status" })).toBe(false);
-    expect(memory.canRun({ ...BASE, combine: "or", group: "status" })).toBe(
+    expect(memory.canRun({ ...either, group: ["status"] })).toBe(false);
+    expect(memory.canRun({ ...BASE, combine: "or", group: ["status"] })).toBe(
       true,
     );
   });
@@ -189,9 +189,15 @@ describe("review fixes", () => {
       { id: "b", status: "open", name: "B", note: "x" },
     ];
     const source = createMemorySource(TEST_DEF, rows);
-    const byName = await source.fetchGroups({ ...BASE, group: "name" }, signal);
+    const byName = await source.fetchGroups(
+      { ...BASE, group: ["name"] },
+      signal,
+    );
     expect(byName.groups.map((group) => group.value)).toEqual(["B"]);
-    const byNote = await source.fetchGroups({ ...BASE, group: "note" }, signal);
+    const byNote = await source.fetchGroups(
+      { ...BASE, group: ["note"] },
+      signal,
+    );
     expect(byNote.groups.map((group) => group.value).sort()).toEqual([
       BLANK_GROUP,
       "x",
@@ -205,7 +211,7 @@ describe("review fixes", () => {
       { id: "c", status: "open", note: "x" },
     ];
     const source = createMemorySource(TEST_DEF, rows);
-    const query: QueryState = { ...BASE, group: "note" };
+    const query: QueryState = { ...BASE, group: ["note"] };
     const { groups } = await source.fetchGroups(query, signal);
     const blank = groups.find((group) => group.value === BLANK_GROUP);
     expect(groups.map((group) => group.value).sort()).toEqual([
@@ -214,7 +220,7 @@ describe("review fixes", () => {
     ]);
     expect(blank?.count).toBe(2);
     const page = await source.fetchPage(
-      getGroupQuery(TEST_DEF, query, BLANK_GROUP),
+      getGroupQuery(TEST_DEF, query, [BLANK_GROUP]),
       10,
       signal,
     );
@@ -224,20 +230,20 @@ describe("review fixes", () => {
   test("the core of a plan carries no group, so sizing a grouped query asks for no group index", () => {
     const plan = planQuery(DEF, {
       ...BASE,
-      group: "region",
+      group: ["region"],
       filters: [{ field: "note", op: "contains", value: "gift" }],
     });
-    expect(plan?.core.group).toBeNull();
+    expect(plan?.core.group).toEqual([]);
     const any = planQuery(DEF, {
       ...BASE,
-      group: "region",
+      group: ["region"],
       combine: "or",
       filters: [
         { field: "status", op: "any_of", values: ["open"] },
         { field: "region", op: "any_of", values: ["north"] },
       ],
     });
-    expect(any?.terms?.every((term) => term.group === null)).toBe(true);
+    expect(any?.terms?.every((term) => term.group.length === 0)).toBe(true);
   });
 
   test("a reserved value on the counted field is not answered by the counters", () => {
@@ -278,7 +284,10 @@ describe("review fixes", () => {
         );
       },
     });
-    const grouping = createGrouping(DEF, source, { ...BASE, group: "status" });
+    const grouping = createGrouping(DEF, source, {
+      ...BASE,
+      group: ["status"],
+    });
     const stop = grouping.subscribe(() => undefined);
     stop();
     expect(signals[0].aborted).toBe(true);
@@ -294,12 +303,12 @@ describe("the query of one group", () => {
   test("it is the query with that value and no group", () => {
     const query: QueryState = {
       ...BASE,
-      group: "region",
+      group: ["region"],
       filters: [{ field: "status", op: "any_of", values: ["open"] }],
     };
-    expect(getGroupQuery(TEST_DEF, query, "north")).toEqual({
+    expect(getGroupQuery(TEST_DEF, query, ["north"])).toEqual({
       ...query,
-      group: null,
+      group: [],
       filters: [
         { field: "status", op: "any_of", values: ["open"] },
         { field: "region", op: "any_of", values: ["north"] },
@@ -314,10 +323,10 @@ describe("the query of one group", () => {
             { field: "region", op: "any_of", values: ["north", "south"] },
           ],
         },
-        "south",
+        ["south"],
       ).filters,
     ).toEqual([{ field: "region", op: "any_of", values: ["south"] }]);
-    expect(getGroupQuery(TEST_DEF, query, BLANK_GROUP).filters).toEqual([
+    expect(getGroupQuery(TEST_DEF, query, [BLANK_GROUP]).filters).toEqual([
       { field: "status", op: "any_of", values: ["open"] },
       { field: "region", op: "blank" },
     ]);
@@ -367,7 +376,7 @@ describe("a grouping", () => {
     const grouping = createGrouping(
       DEF,
       source,
-      { ...BASE, group: "status" },
+      { ...BASE, group: ["status"] },
       3,
     );
     expect(grouping.getState().loaded).toBe(false);
@@ -390,7 +399,7 @@ describe("a grouping", () => {
     await settle();
     expect(pages).toHaveLength(1);
     expect(pages[0]).toMatchObject({
-      group: null,
+      group: [],
       filters: [{ field: "status", op: "any_of", values: ["done"] }],
       cursor: null,
     });
@@ -423,7 +432,10 @@ describe("a grouping", () => {
         throw new Error("down");
       },
     });
-    const grouping = createGrouping(DEF, source, { ...BASE, group: "status" });
+    const grouping = createGrouping(DEF, source, {
+      ...BASE,
+      group: ["status"],
+    });
     grouping.subscribe(() => undefined);
     await settle();
     expect(grouping.getState()).toMatchObject({
@@ -446,7 +458,10 @@ describe("a grouping", () => {
         return { rows: [], nextCursor: null, hasNext: false };
       },
     });
-    const grouping = createGrouping(DEF, source, { ...BASE, group: "region" });
+    const grouping = createGrouping(DEF, source, {
+      ...BASE,
+      group: ["region"],
+    });
     grouping.subscribe(() => undefined);
     await settle();
     grouping.toggle("nowhere");
@@ -467,7 +482,7 @@ describe("the in-memory source groups", () => {
     const result = await source.fetchGroups(
       {
         ...BASE,
-        group: "region",
+        group: ["region"],
         filters: [{ field: "status", op: "any_of", values: ["open"] }],
       },
       signal,
@@ -492,13 +507,16 @@ describe("the in-memory source groups", () => {
   });
 
   test("an empty value is its own group, and its rows are the rows with no value", async () => {
-    const result = await source.fetchGroups({ ...BASE, group: "note" }, signal);
+    const result = await source.fetchGroups(
+      { ...BASE, group: ["note"] },
+      signal,
+    );
     expect(result.groups.map((group) => [group.value, group.count])).toEqual([
       ["gift", 9],
       [BLANK_GROUP, 3],
     ]);
     const page = await source.fetchPage(
-      getGroupQuery(TEST_DEF, { ...BASE, group: "note" }, BLANK_GROUP),
+      getGroupQuery(TEST_DEF, { ...BASE, group: ["note"] }, [BLANK_GROUP]),
       20,
       signal,
     );
@@ -512,7 +530,7 @@ describe("the in-memory source groups", () => {
       source,
       {
         ...BASE,
-        group: "status",
+        group: ["status"],
         sort: [{ field: "total", direction: "asc" }],
       },
       2,
@@ -547,7 +565,7 @@ describe("the main feed and a group change", () => {
     store.dispatch({ type: "setGroup", field: "status" });
     await settle();
     expect(pages).toBe(1);
-    expect(feed.getState().query.group).toBe("status");
+    expect(feed.getState().query.group).toEqual(["status"]);
     store.dispatch({
       type: "setFilter",
       filter: { field: "status", op: "any_of", values: ["open"] },
@@ -623,8 +641,8 @@ describe("a group a server offers", () => {
           }
           const query = getGroupQuery(
             EVERY_FIELD_INDEXED,
-            { ...defaultQuery(EVERY_FIELD_INDEXED), group: field.key },
-            value,
+            { ...defaultQuery(EVERY_FIELD_INDEXED), group: [field.key] },
+            [value],
           );
           expect(checkFilterOps(EVERY_FIELD_INDEXED, query)).toBeNull();
           expect(validateQueryValues(EVERY_FIELD_INDEXED, query)).toBeNull();
@@ -636,16 +654,16 @@ describe("a group a server offers", () => {
   );
 
   test("a text or number group opens on equals, a choice on a one-value list", () => {
-    const query = { ...defaultQuery(EVERY_FIELD_INDEXED), group: "name" };
-    expect(getGroupQuery(EVERY_FIELD_INDEXED, query, "Acme").filters).toEqual([
-      { field: "name", op: "equals", value: "Acme" },
-    ]);
+    const query = { ...defaultQuery(EVERY_FIELD_INDEXED), group: ["name"] };
+    expect(getGroupQuery(EVERY_FIELD_INDEXED, query, ["Acme"]).filters).toEqual(
+      [{ field: "name", op: "equals", value: "Acme" }],
+    );
     expect(
-      getGroupQuery(EVERY_FIELD_INDEXED, { ...query, group: "number" }, "7")
+      getGroupQuery(EVERY_FIELD_INDEXED, { ...query, group: ["number"] }, ["7"])
         .filters,
     ).toEqual([{ field: "number", op: "equals", value: "7" }]);
     expect(
-      getGroupQuery(EVERY_FIELD_INDEXED, { ...query, group: "kind" }, "a")
+      getGroupQuery(EVERY_FIELD_INDEXED, { ...query, group: ["kind"] }, ["a"])
         .filters,
     ).toEqual([{ field: "kind", op: "any_of", values: ["a"] }]);
   });

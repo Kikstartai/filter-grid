@@ -63,7 +63,7 @@ export function resolveReorderState(
   if (field === undefined) {
     return null;
   }
-  if (query.group !== null) {
+  if (query.group.length > 0) {
     return {
       mode: "held",
       problem: { code: "reorder_grouped", params: { field } },

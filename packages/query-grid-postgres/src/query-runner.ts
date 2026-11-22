@@ -203,7 +203,7 @@ export async function getNarrowedSizes(
   const filters: QueryState = {
     ...query,
     search: null,
-    group: null,
+    group: [],
     cursor: null,
   };
   const andPlan = planOrdered(def, { ...filters, combine: "and" });
@@ -336,6 +336,54 @@ async function listAggregateGroups(
   };
 }
 
+function toAggregateHeader(
+  value: string,
+  count: number,
+  sums: Record<string, number>,
+): GroupHeader {
+  return { value, label: null, count, capped: false, sums };
+}
+
+// Both levels come from one read of the aggregate table, which holds a row for every pair of values, so each header is exact at any table size.
+async function listNestedGroups(
+  def: PostgresGridDef,
+  execute: SqlExecutor,
+  query: QueryState,
+  signal?: AbortSignal,
+): Promise<GroupsResult> {
+  const sql = buildAggregateSql(def, query.filters, query.group);
+  const rows = sql ? await execute<AggregateRow>(sql, undefined, signal) : [];
+  const parents = new Map<string, GroupHeader>();
+  for (const row of rows) {
+    if (row.count <= 0) {
+      continue;
+    }
+    const value = row.value ?? "";
+    const sums = readSums(def, row);
+    const parent = parents.get(value) ?? {
+      ...toAggregateHeader(value, 0, emptySums(def)),
+      children: [],
+    };
+    parent.count += row.count;
+    for (const key of Object.keys(sums)) {
+      (parent.sums ?? {})[key] += sums[key];
+    }
+    parent.children?.push(
+      toAggregateHeader(row.subvalue ?? "", row.count, sums),
+    );
+    parents.set(value, parent);
+  }
+  return {
+    groups: [...parents.values()],
+    source: "aggregate",
+    truncated: false,
+  };
+}
+
+function emptySums(def: PostgresGridDef): Record<string, number> {
+  return Object.fromEntries((def.totalFields ?? []).map((key) => [key, 0]));
+}
+
 interface GroupRow extends Record<string, string | number | null> {
   value: string | null;
   count: number;
@@ -349,13 +397,21 @@ export async function listGridGroups(
   limits: GridLimits = DEFAULT_LIMITS,
 ): Promise<GroupsResult> {
   assertDeclared(def, query);
-  const key = query.group;
-  if (key === null) {
+  const [key] = query.group;
+  if (key === undefined) {
     throw new QueryRejected("invalid_value", "invalid_value", {
       field: "group",
     });
   }
-  const filters: QueryState = { ...query, group: null, cursor: null };
+  const filters: QueryState = { ...query, group: [], cursor: null };
+  if (query.group.length > 1) {
+    return listNestedGroups(
+      def,
+      execute,
+      { ...filters, group: query.group },
+      signal,
+    );
+  }
   if (listAggregateBy(def).includes(key)) {
     return listAggregateGroups(def, execute, filters, key, limits, signal);
   }
@@ -463,7 +519,7 @@ export async function* walkExportPages(
   signal?: AbortSignal,
   limits: GridLimits = DEFAULT_LIMITS,
 ): AsyncGenerator<GridRow[]> {
-  const whole: QueryState = { ...query, group: null, cursor: null };
+  const whole: QueryState = { ...query, group: [], cursor: null };
   const limit = resolveExportCap(whole, limits);
   const size = await getGridCount(def, execute, whole, false, signal, {
     ...limits,
@@ -485,6 +541,7 @@ export async function* walkExportPages(
 
 type AggregateRow = Record<string, string | number> & {
   value?: string;
+  subvalue?: string;
   count: number;
 };
 
@@ -495,7 +552,7 @@ async function readAggregate(
   by: string | null,
   signal?: AbortSignal,
 ): Promise<FacetCount[]> {
-  const sql = buildAggregateSql(def, filters, by);
+  const sql = buildAggregateSql(def, filters, by === null ? [] : [by]);
   if (!sql) {
     return [];
   }

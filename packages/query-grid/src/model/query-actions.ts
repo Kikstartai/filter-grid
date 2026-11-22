@@ -37,6 +37,7 @@ export type QueryAction =
     }
   | { type: "setCombine"; combine: Combinator }
   | { type: "setGroup"; field: string | null }
+  | { type: "setSubgroup"; field: string | null }
   | { type: "setSort"; field: string; direction: SortDirection }
   | { type: "addSort"; field: string; direction: SortDirection }
   | { type: "removeSort"; field: string }
@@ -57,6 +58,8 @@ export type ReasonCode =
   | "narrow_first"
   | "narrow_counting"
   | "no_group_with"
+  | "subgroup_unaggregated"
+  | "subgroup_filtered"
   | "no_combine_or"
   | "sort_limit";
 
@@ -84,6 +87,7 @@ export interface Offers {
   thenBy: string[];
   combineOr: boolean;
   groups: string[];
+  subgroups: string[];
   search: boolean;
 }
 
@@ -93,6 +97,7 @@ export type OfferTarget =
   | { kind: "thenBy"; field: string }
   | { kind: "combine" }
   | { kind: "group"; field: string }
+  | { kind: "subgroup"; field: string }
   | { kind: "search" };
 
 const PROBE = ["x", "y"];
@@ -103,7 +108,7 @@ export function defaultQuery(def: BaseGridDef): QueryState {
     combine: "and",
     search: null,
     sort: def.defaultSort,
-    group: null,
+    group: [],
     cursor: null,
   };
 }
@@ -300,6 +305,47 @@ function proposeRemoveSort(
   return kept.length > 0 ? [{ ...top, sort: kept }, fallback] : [fallback];
 }
 
+function proposeGroup(query: QueryState, field: string | null): QueryState[] {
+  const top = { ...query, cursor: null };
+  if (field === null) {
+    return [{ ...top, group: [] }];
+  }
+  const kept = query.group.slice(1).filter((key) => key !== field);
+  return kept.length > 0
+    ? [
+        { ...top, group: [field, ...kept] },
+        { ...top, group: [field] },
+      ]
+    : [{ ...top, group: [field] }];
+}
+
+function proposeSubgroup(
+  query: QueryState,
+  field: string | null,
+): QueryState[] {
+  const [lead] = query.group;
+  if (lead === undefined || lead === field) {
+    return [];
+  }
+  const group = field === null ? [lead] : [lead, field];
+  return [{ ...query, cursor: null, group }];
+}
+
+// A change the second level cannot follow keeps the first level alone, so the second level never holds a filter or a sort.
+function withSubgroupFallback(
+  action: QueryAction,
+  candidates: QueryState[],
+): QueryState[] {
+  if (action.type === "setSubgroup") {
+    return candidates;
+  }
+  return candidates.flatMap((candidate) =>
+    candidate.group.length > 1
+      ? [candidate, { ...candidate, group: candidate.group.slice(0, 1) }]
+      : [candidate],
+  );
+}
+
 function proposeAction(
   def: BaseGridDef,
   query: QueryState,
@@ -324,7 +370,9 @@ function proposeAction(
     case "setCombine":
       return [{ ...top, combine: action.combine }];
     case "setGroup":
-      return [{ ...top, group: action.field }];
+      return proposeGroup(query, action.field);
+    case "setSubgroup":
+      return proposeSubgroup(query, action.field);
     case "setSort": {
       const unordered =
         !searchIsOrdered &&
@@ -422,9 +470,10 @@ export function applyAction(
   action: QueryAction,
   context: OfferContext,
 ): QueryState {
-  const next = proposeAction(def, query, action, context).find((candidate) =>
-    isAnswerable(query, candidate, context),
-  );
+  const next = withSubgroupFallback(
+    action,
+    proposeAction(def, query, action, context),
+  ).find((candidate) => isAnswerable(query, candidate, context));
   return next ?? query;
 }
 
@@ -435,7 +484,12 @@ function isOffered(
   context: OfferContext,
 ): boolean {
   const [first] = proposeAction(def, query, action, context);
-  return first !== undefined && isAnswerable(query, first, context);
+  if (first === undefined) {
+    return false;
+  }
+  return withSubgroupFallback(action, [first]).some((candidate) =>
+    isAnswerable(query, candidate, context),
+  );
 }
 
 function isOpOffered(
@@ -513,6 +567,12 @@ function listCoreOffers(
       isOffered(def, query, { type: "setCombine", combine: "or" }, context),
     groups: context.capabilities.groupFields.filter((field) =>
       isOffered(def, query, { type: "setGroup", field }, context),
+    ),
+    subgroups: context.capabilities.subgroupFields.filter(
+      (field) =>
+        query.group.length > 0 &&
+        query.group[0] !== field &&
+        isOffered(def, query, { type: "setSubgroup", field }, context),
     ),
     search: isOffered(def, query, { type: "setSearch", value: "xxx" }, context),
   };
@@ -603,7 +663,11 @@ function toCandidate(
     case "combine":
       return { ...query, combine: "or" };
     case "group":
-      return { ...query, group: target.field };
+      return { ...query, group: [target.field] };
+    case "subgroup":
+      return query.group.length === 0
+        ? query
+        : { ...query, group: [query.group[0], target.field] };
     case "thenBy": {
       const [first, ...then] = query.sort;
       return {
@@ -686,6 +750,23 @@ function explainFilter(
   );
 }
 
+function explainSubgroup(
+  query: QueryState,
+  field: string,
+  context: OfferContext,
+): UnavailableReason {
+  const { capabilities } = context;
+  const [lead] = query.group;
+  if (lead === undefined || !capabilities.subgroupFields.includes(lead)) {
+    return describeQuery(query, "subgroup_unaggregated", lead ?? field);
+  }
+  const ungrouped = { ...query, group: [] };
+  if (!capabilities.isFacetCountExact(ungrouped, lead)) {
+    return describeQuery(query, "subgroup_filtered", field);
+  }
+  return describeQuery(query, "no_group_with", field);
+}
+
 export function explainUnavailable(
   def: BaseGridDef,
   query: QueryState,
@@ -707,6 +788,9 @@ export function explainUnavailable(
   }
   if (target.kind === "combine") {
     return describeQuery(query, "no_combine_or", null);
+  }
+  if (target.kind === "subgroup") {
+    return explainSubgroup(query, target.field, context);
   }
   if (target.kind === "group") {
     return describeQuery(
@@ -748,7 +832,7 @@ function stateKey(query: QueryState): string {
       .sort()
       .join("+"),
     query.combine,
-    query.group ?? "",
+    query.group.join(">"),
     query.search !== null ? "search" : "",
     query.sort.map((sort) => sort.field).join(">"),
   ].join("|");
@@ -791,8 +875,14 @@ export function listControlActions(
   for (const field of offers.groups) {
     actions.push({ type: "setGroup", field });
   }
-  if (query.group !== null) {
+  if (query.group.length > 0) {
     actions.push({ type: "setGroup", field: null });
+  }
+  for (const field of offers.subgroups) {
+    actions.push({ type: "setSubgroup", field });
+  }
+  if (query.group.length > 1) {
+    actions.push({ type: "setSubgroup", field: null });
   }
   if (offers.search) {
     actions.push({ type: "setSearch", value: "xxx" });

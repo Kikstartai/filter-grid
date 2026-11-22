@@ -13,6 +13,7 @@ import {
 } from "./operators.ts";
 import {
   FILTER_MAX,
+  GROUP_MAX,
   SORT_MAX,
   TEXT_MAX_LENGTH,
   type Filter,
@@ -237,6 +238,18 @@ function checkSorts(def: BaseGridDef, query: QueryState): Problem | null {
   return repeated === undefined ? null : invalid(repeated);
 }
 
+function checkGroup(def: BaseGridDef, group: string[]): Problem | null {
+  if (!Array.isArray(group) || group.length > GROUP_MAX) {
+    return invalid("group");
+  }
+  const stray = group.find((key) => !getField(def, key));
+  if (stray !== undefined) {
+    return unknown(stray);
+  }
+  const repeated = group.find((key, at) => group.indexOf(key) !== at);
+  return repeated === undefined ? null : invalid(repeated);
+}
+
 export function validateQueryValues(
   def: BaseGridDef,
   query: QueryState,
@@ -245,8 +258,9 @@ export function validateQueryValues(
   if (problem) {
     return problem;
   }
-  if (query.group !== null && !getField(def, query.group)) {
-    return unknown(query.group);
+  const grouping = checkGroup(def, query.group);
+  if (grouping) {
+    return grouping;
   }
   if (query.combine !== "and" && query.combine !== "or") {
     return invalid("combine");

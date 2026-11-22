@@ -324,6 +324,7 @@ import { DataGrid, FacetPanel } from "@kikstart/query-grid-react/components";
 - **`StatusBoard`** moves a card at once and calls `onMove`. If `onMove` returns a promise that rejects, the board puts the card back.
 - **`./ui` holds one bound wrapper per base component, under the same name.** A wrapper reads the provider and renders the base component; none of the base component files imports a provider hook. The bound `DataGrid` has the same parts.
 - **Which filters show is the layout's call, never the def's.** The bound `FilterBar` and `FilterSidebar` take `fields`, a list of field keys: the search, the default control for each of those fields in that order, then the sort. Without it they show every filterable field: the fields an index names on a server grid, every field on a client grid. One grid can show three filters in its bar and eight in its sidebar. `children` replaces the lot for a fully custom layout.
+- **`fields` is where the containers start.** Each container also has an Add filter menu listing every field the source can filter; checking one adds its control, unchecking removes it. The list is the container's own layout state, never the def's and not persisted. A field with an active filter, from the URL say, always shows its control, and unchecking that control also removes its filter. The base `AddFilterMenu` takes `fields` (`{ key, label }`), `shown` and `onShownChange`.
 
 The demo's [`/components`](https://query-grid.vercel.app/components) route is these components over sixty rows in a constant and two `useState` calls.
 
@@ -721,7 +722,7 @@ function ArchiveSelected() {
 ```
 
 - **Open.** The open target is the first visible column the grid renders itself (a field with a `cell` of its own is the host's, and is skipped): a link with `rowHref` (so a middle click and a new tab work), a button with `onRowOpen` alone. With both, a plain click calls `onRowOpen` and anything else follows the link. Enter on any cell of the row opens it. A `rowHref` that is no web or same-site address is not rendered as a link.
-- **Actions.** `rowActions(row)` returns UI SDK `MenuItem`s. The grid adds one trailing column, sticky at the inline end, with a trigger per row and one UI SDK Menu for the whole grid, so the menu's keyboard, typeahead, dismissal and focus return are UI SDK's. Shift+F10 or the menu key on a cell opens that row's menu. `onRowAction(value, row)` runs the chosen item; a returned promise keeps the item pending.
+- **Actions.** `rowActions(row)` returns UI SDK `MenuItem`s. The grid adds one trailing column, sticky at the inline end, with a trigger per row and one UI SDK Menu for the whole grid, so the menu's keyboard, typeahead, dismissal and focus return are UI SDK's. Shift+F10 or the menu key on a cell opens that row's menu, and a right click anywhere on a row opens it at the pointer. Without `rowActions` a right click keeps the browser's own menu. `onRowAction(value, row)` runs the chosen item; a returned promise keeps the item pending.
 - The triggers are named for their row (`Actions for 566601`) through `rowLabel`, which defaults to the first visible column. One trigger is in the tab order, on the row that holds the grid's tab stop, and the same goes for the reorder handles.
 - A link or a button inside a cell keeps its own click: a press on one does not start a cell range.
 - The package ships no edit or delete dialog and no form: the callbacks are the seam.
@@ -1088,6 +1089,9 @@ Every control is a UI SDK component: Select, in `multiple` mode where a field ta
 - One part per row; cells are plain elements bound to the focus registry from the row's `bind`.
 - Column state is one small array, `{ key, width, visible, pinned }[]`. The base grid holds it itself unless it is given `columns` and `onColumnsChange`; under the provider it lives in one store, so the grid and a `ColumnsMenu` mounted elsewhere share it. It persists through a host-supplied `ColumnPersistence` (`load` and `save`, sync or async); under the provider `localStorage` is the default, keyed by `def.id`, and `NO_PERSISTENCE` turns it off. It is restored after mount, so the server render and the first client render agree.
 - Pinned columns and the select column are `position: sticky` on `inset-inline-start`; the header row is sticky to the top. The Columns menu shows, hides and pins.
+- **Header menu.** Each header has a menu button: sort ascending or descending, add to or remove from the sort, pin or unpin, hide, and Filter… when the grid passes a header filter for the column (it opens in a popover on the header). A sort the data cannot answer now is listed disabled with its reason, the same as the header's sort button. One UI SDK Menu serves every header.
+- **Quiet headers.** A header's sort arrow and menu button show on hover or focus inside it. A sorted column keeps its arrow, a filtered column its button, and a touch screen (`hover: none`) shows them all.
+- **Cut-off cells.** A cell whose text is cut off shows its full value in a UI SDK Tooltip on hover and on keyboard focus. One tooltip serves the grid, opened from listeners on the scroller, so no cell gets a part of its own.
 - Every mutable UI SDK object is read through `useSyncExternalStore` or a part's `state` / `children` function.
 
 ### Column resize

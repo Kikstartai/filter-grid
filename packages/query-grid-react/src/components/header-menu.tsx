@@ -18,14 +18,14 @@ import {
 } from "@ui-sdk/react/popover";
 import { createContext, use } from "react";
 
-import type {
-  BaseFieldDef,
-  SortDirection,
-  SortState,
-} from "@kikstart/query-grid";
+import type { BaseFieldDef } from "@kikstart/query-grid";
 
 import type { GridColumn } from "./column-state.ts";
-import type { HeaderControls } from "./grid-header.tsx";
+import {
+  listHeaderSorts,
+  pressNextSort,
+  type HeaderControls,
+} from "./header-sorts.ts";
 import { MoreIcon } from "./icons.tsx";
 import { useMessages, type QueryGridMessages } from "./messages.tsx";
 
@@ -44,13 +44,6 @@ export interface HeaderMenuItem {
   disabled: boolean;
   reason?: string;
   group: "sort" | "column" | "filter";
-}
-
-export function listHeaderSorts(controls: HeaderControls): SortState[] {
-  if (controls.sorts) {
-    return controls.sorts;
-  }
-  return controls.sort ? [controls.sort] : [];
 }
 
 export function listHeaderMenuItems(
@@ -216,10 +209,6 @@ function HeldReason({ reason }: { reason: string | undefined }) {
   );
 }
 
-function firstDirection(controls: HeaderControls): SortDirection {
-  return listHeaderSorts(controls)[0]?.direction ?? "asc";
-}
-
 interface HeaderMenuProps {
   menus: HeaderMenus;
   columns: GridColumn[];
@@ -236,32 +225,46 @@ export function HeaderMenu({
   const messages = useMessages();
   const columnOf = (key: string | undefined) =>
     columns.find((column) => column.field.key === key);
-  const run = (action: string) => {
-    const column = columnOf(menus.menu.getPayload());
-    if (!column) {
-      return;
+  const runAction = (action: HeaderMenuAction, key: string) => {
+    switch (action) {
+      case "sort-asc": {
+        controls.onSortChange?.(key, "asc");
+        return;
+      }
+      case "sort-desc": {
+        controls.onSortChange?.(key, "desc");
+        return;
+      }
+      case "sort-add": {
+        pressNextSort(controls, listHeaderSorts(controls), key);
+        return;
+      }
+      case "sort-remove": {
+        controls.onSortRemove?.(key);
+        return;
+      }
+      case "pin":
+      case "unpin": {
+        controls.onPin?.(key, action === "pin");
+        return;
+      }
+      case "hide": {
+        controls.onHide?.(key);
+        return;
+      }
+      case "filter": {
+        const anchor = getAnchor(key) ?? undefined;
+        requestAnimationFrame(() => {
+          void menus.filter.open({ payload: key, anchor });
+        });
+        return;
+      }
     }
-    const { key } = column.field;
-    if (action === "sort-asc" || action === "sort-desc") {
-      controls.onSortChange?.(key, action === "sort-asc" ? "asc" : "desc");
-    }
-    if (action === "sort-add") {
-      controls.onSortAdd?.(key, firstDirection(controls));
-    }
-    if (action === "sort-remove") {
-      controls.onSortRemove?.(key);
-    }
-    if (action === "pin" || action === "unpin") {
-      controls.onPin?.(key, action === "pin");
-    }
-    if (action === "hide") {
-      controls.onHide?.(key);
-    }
-    if (action === "filter") {
-      const anchor = getAnchor(key);
-      requestAnimationFrame(() => {
-        void menus.filter.open({ payload: key, anchor: anchor ?? undefined });
-      });
+  };
+  const run = (value: string) => {
+    const key = columnOf(menus.menu.getPayload())?.field.key;
+    if (key) {
+      runAction(value as HeaderMenuAction, key);
     }
   };
   return (

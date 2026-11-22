@@ -21,11 +21,7 @@ import {
   type ReactNode,
 } from "react";
 
-import type {
-  BaseFieldDef,
-  SortDirection,
-  SortState,
-} from "@kikstart/query-grid";
+import type { BaseFieldDef, SortDirection } from "@kikstart/query-grid";
 
 import {
   beginResize,
@@ -43,30 +39,20 @@ import {
   HeaderMenu,
   HeaderMenuButton,
   HeaderMenusContext,
-  listHeaderSorts,
 } from "./header-menu.tsx";
+import {
+  flip,
+  listHeaderSorts,
+  pressNextSort,
+  type HeaderControls,
+} from "./header-sorts.ts";
 import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon } from "./icons.tsx";
 import { useMessages } from "./messages.tsx";
 import { withData } from "./part-props.ts";
 
-export const SELECT_COLUMN_WIDTH = 40;
+export type { HeaderControls } from "./header-sorts.ts";
 
-export interface HeaderControls {
-  sort?: SortState | null;
-  sorts?: SortState[];
-  sortableFields?: string[];
-  addableSortFields?: string[];
-  sortReasons?: Record<string, string>;
-  onSortChange?: (field: string, direction: SortDirection) => void;
-  onSortAdd?: (field: string, direction: SortDirection) => void;
-  onSortRemove?: (field: string) => void;
-  filters?: Record<string, ReactNode>;
-  activeFilters?: string[];
-  onPin?: (key: string, pinned: boolean) => void;
-  onHide?: (key: string) => void;
-  onResize: (key: string, width: number) => void;
-  onReorder: (keys: string[]) => void;
-}
+export const SELECT_COLUMN_WIDTH = 40;
 
 interface HeaderOptions {
   order: string[];
@@ -180,10 +166,6 @@ interface HeaderPartProps {
   controls: HeaderControls;
 }
 
-function flip(direction: SortDirection | null): SortDirection {
-  return direction === "desc" ? "asc" : "desc";
-}
-
 interface SortPositionProps {
   position: number;
   count: number;
@@ -197,25 +179,6 @@ function SortPosition({ position, count }: SortPositionProps) {
     <bdi className="qg-header-sort-position" aria-hidden="true">
       {position + 1}
     </bdi>
-  );
-}
-
-// A further sort column cycles with Shift: added the way the first runs, then turned, then removed.
-function pressNextSort(
-  controls: HeaderControls,
-  sorts: SortState[],
-  field: string,
-): void {
-  const [first, ...thenBy] = sorts;
-  const known = thenBy.find((sort) => sort.field === field);
-  if (known && first && known.direction !== first.direction) {
-    controls.onSortRemove?.(field);
-    return;
-  }
-  const direction = sorts.find((sort) => sort.field === field)?.direction;
-  controls.onSortAdd?.(
-    field,
-    direction ? flip(direction) : (first?.direction ?? "asc"),
   );
 }
 

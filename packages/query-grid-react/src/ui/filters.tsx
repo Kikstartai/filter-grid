@@ -351,13 +351,11 @@ function DefaultFilters({ fields }: DefaultFiltersProps) {
   if (dropping.some((key) => !active.includes(key))) {
     setDropping(dropping.filter((key) => active.includes(key)));
   }
-  const base =
-    picked ??
-    listFilterFields(def, source.capabilities, fields).map(
-      (field) => field.key,
-    );
+  const byKey = new Map(allowed.map((field) => [field.key, field]));
+  const allowedKeys = [...byKey.keys()];
+  const base = picked ?? fields?.filter((key) => byKey.has(key)) ?? allowedKeys;
   const shown = resolveShownFilters(
-    allowed.map((field) => field.key),
+    allowedKeys,
     base,
     active.filter((key) => !dropping.includes(key)),
   );
@@ -378,14 +376,11 @@ function DefaultFilters({ fields }: DefaultFiltersProps) {
     <>
       <SearchFilter />
       {shown.flatMap((key) => {
-        const field = allowed.find((item) => item.key === key);
+        const field = byKey.get(key);
         return field ? [<FieldFilter key={key} field={field} />] : [];
       })}
       <AddFilterMenu
-        fields={allowed.map((field) => ({
-          key: field.key,
-          label: field.label,
-        }))}
+        fields={allowed}
         shown={shown}
         onShownChange={changeShown}
       />

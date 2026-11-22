@@ -26,59 +26,49 @@ export function isTruncated(el: Element): boolean {
   return el.scrollWidth > el.clientWidth + 1;
 }
 
-export function getTruncatedCell(
-  target: EventTarget | null,
-): HTMLElement | null {
-  if (!(target instanceof Element)) {
-    return null;
-  }
-  const cell = target.closest<HTMLElement>('[role="gridcell"][data-field]');
-  if (!cell || cell.hasAttribute("data-wrap")) {
-    return null;
-  }
-  const cut =
-    isTruncated(cell) ||
-    Array.from(cell.querySelectorAll("*")).some((el) => isTruncated(el));
-  return cut ? cell : null;
+const CELL = '[role="gridcell"][data-field]';
+
+function cellOf(target: EventTarget | null): HTMLElement | null {
+  return target instanceof Element ? target.closest<HTMLElement>(CELL) : null;
 }
 
-function cellOf(target: EventTarget | null): Element | null {
-  return target instanceof Element
-    ? target.closest('[role="gridcell"][data-field]')
-    : null;
+function isCellCut(cell: HTMLElement): boolean {
+  return (
+    !cell.hasAttribute("data-wrap") &&
+    (isTruncated(cell) ||
+      Array.from(cell.querySelectorAll("*")).some((el) => isTruncated(el)))
+  );
 }
 
 export function createCellTooltip(): CellTooltip {
   const controller = createTooltipController<string>();
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let shown: Element | null = null;
-  const cancel = () => {
-    clearTimeout(timer);
-    timer = undefined;
-  };
+  let target: HTMLElement | null = null;
+  let shown: HTMLElement | null = null;
   const hide = () => {
-    cancel();
+    clearTimeout(timer);
+    target = null;
     shown = null;
     controller.close();
   };
-  const show = (target: EventTarget | null, delay: number) => {
-    const cell = getTruncatedCell(target);
-    if (!cell || cell === shown) {
+  const open = (cell: HTMLElement) => {
+    if (cell !== target || !cell.isConnected || !isCellCut(cell)) {
       return;
     }
-    cancel();
-    const open = () => {
-      shown = cell;
-      void controller.open({
-        payload: cell.textContent?.trim() ?? "",
-        anchor: cell,
-      });
-    };
-    if (delay === 0) {
-      open();
+    shown = cell;
+    void controller.open({
+      payload: cell.textContent?.trim() ?? "",
+      anchor: cell,
+    });
+  };
+  const show = (from: EventTarget | null, delay: number) => {
+    const cell = cellOf(from);
+    if (!cell || cell === target) {
       return;
     }
-    timer = setTimeout(open, delay);
+    clearTimeout(timer);
+    target = cell;
+    timer = setTimeout(() => open(cell), delay);
   };
   return {
     controller,

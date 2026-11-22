@@ -518,9 +518,6 @@ function GridRowPart({
 }: GridRowPartProps) {
   const { keyOf, props, menu } = useDataGrid();
   const openMenu = (event: ReactMouseEvent) => {
-    if (!props.rowActions) {
-      return;
-    }
     event.preventDefault();
     void menu.open({
       payload: row,
@@ -537,7 +534,7 @@ function GridRowPart({
           handle.api.virtual.measure(item, el),
         className: "qg-row",
         style: rowStyle(start, layout),
-        onContextMenu: openMenu,
+        onContextMenu: props.rowActions ? openMenu : undefined,
         children: (view: RowView) => (
           <GridCells
             view={view}
@@ -1348,6 +1345,8 @@ function DataGridTotals({ totals }: DataGridTotalsProps) {
 function DataGridBody({ children }: DataGridBodyProps) {
   const { props, handle, update, layout, setScroller } = useDataGrid();
   const [tooltip] = useState(createCellTooltip);
+  const patch = (key: string, change: Partial<ColumnState>) =>
+    update((current) => patchColumn(current, key, change));
   const controls: HeaderControls = {
     sort: props.sort,
     sorts: props.sorts,
@@ -1359,14 +1358,9 @@ function DataGridBody({ children }: DataGridBodyProps) {
     onSortRemove: props.onSortRemove,
     filters: props.filters,
     activeFilters: props.activeFilters,
-    onPin: (key, pinned) =>
-      update((current) => patchColumn(current, key, { pinned })),
-    onHide: (key) =>
-      update((current) => patchColumn(current, key, { visible: false })),
-    onResize: (key, width) =>
-      update((current) =>
-        patchColumn(current, key, { width: clampWidth(width) }),
-      ),
+    onPin: (key, pinned) => patch(key, { pinned }),
+    onHide: (key) => patch(key, { visible: false }),
+    onResize: (key, width) => patch(key, { width: clampWidth(width) }),
     onReorder: (keys) => update((current) => reorderColumns(current, keys)),
   };
   return usePart(

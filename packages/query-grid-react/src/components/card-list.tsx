@@ -1,7 +1,7 @@
 "use client";
 
 import { createVirtualizer } from "@ui-sdk/core";
-import { useEffect, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 
 import { readRowKey, type GridRow } from "@kikstart/query-grid";
 
@@ -23,9 +23,13 @@ const CARD_BREAKPOINTS = [640, 1024, 1440];
 
 const DEFAULT_CARD_COLUMNS = CARD_BREAKPOINTS.length + 1;
 
-export function resolveCardColumns(inlineSize: number, max: number): number {
-  const fit = 1 + CARD_BREAKPOINTS.filter((min) => inlineSize >= min).length;
-  return Math.max(1, Math.min(fit, Math.floor(max)));
+export function fitCardColumns(inlineSize: number): number {
+  return 1 + CARD_BREAKPOINTS.filter((min) => inlineSize >= min).length;
+}
+
+export function resolveCardColumns(fit: number, max: number): number {
+  const cap = Number.isFinite(max) ? Math.floor(max) : DEFAULT_CARD_COLUMNS;
+  return Math.max(1, Math.min(fit, cap));
 }
 
 interface ListWindow extends Pick<RowWindow, "rows" | "onEndReached"> {
@@ -175,19 +179,31 @@ export interface CardListProps extends RowWindow {
 export function CardList(props: CardListProps) {
   const { rows, onEndReached, titleField, badgeField, keyField } = props;
   const maxColumns = props.maxColumns ?? DEFAULT_CARD_COLUMNS;
-  const [inlineSize, setInlineSize] = useState(0);
-  const columns = resolveCardColumns(inlineSize, maxColumns);
+  const [fit, setFit] = useState(1);
+  const columns = resolveCardColumns(fit, maxColumns);
   const latest = useLatest({ rows, onEndReached, keyField, columns });
   const [virtual] = useState(() => createListVirtualizer(latest));
   const { items, size } = useVirtualItems(virtual);
+  const scroller = useRef<HTMLDivElement | null>(null);
+  const shownColumns = useRef(columns);
 
   useEffect(() => {
     virtual.refresh();
   }, [virtual, rows]);
 
   useEffect(() => {
+    const previous = shownColumns.current;
+    shownColumns.current = columns;
+    const top = scroller.current?.scrollTop ?? 0;
+    const line =
+      virtual.items().find((item) => item.start + item.size > top)?.index ?? 0;
     virtual.reset();
     virtual.refresh();
+    if (previous !== columns && line > 0) {
+      virtual.scrollToIndex(Math.floor((line * previous) / columns), {
+        align: "start",
+      });
+    }
   }, [virtual, columns]);
 
   const lead = [titleField, badgeField];
@@ -217,14 +233,18 @@ export function CardList(props: CardListProps) {
           if (!el) {
             return undefined;
           }
+          scroller.current = el;
+          setFit(fitCardColumns(el.offsetWidth));
           const disconnect = virtual.connect(el);
+          // The border box, so a scrollbar that a new column count adds or removes cannot flip the count back.
           const observer = new ResizeObserver(([entry]) => {
-            setInlineSize(entry?.contentBoxSize[0]?.inlineSize ?? 0);
+            setFit(fitCardColumns(entry?.borderBoxSize[0]?.inlineSize ?? 0));
           });
           observer.observe(el);
           return () => {
             observer.disconnect();
             disconnect();
+            scroller.current = null;
           };
         }}
       >

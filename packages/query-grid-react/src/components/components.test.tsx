@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import type { Filter, FilterOp, GridValue } from "@kikstart/query-grid";
 
-import { CardList, resolveCardColumns } from "./card-list.tsx";
+import { CardList, fitCardColumns, resolveCardColumns } from "./card-list.tsx";
 import { defaultColumns } from "./column-state.ts";
 import { ColumnsMenu } from "./columns-menu.tsx";
 import { CountDisplay, TotalFooter } from "./count-display.tsx";
@@ -324,11 +324,10 @@ describe("each base component mounts alone, with plain props and no provider", (
 
   test("CardList fits more cards per row as the list widens, up to maxColumns", () => {
     const widths = [0, 639, 640, 1023, 1024, 1439, 1440, 2400];
-    expect(widths.map((width) => resolveCardColumns(width, 4))).toEqual([
-      1, 1, 2, 2, 3, 3, 4, 4,
-    ]);
-    expect(resolveCardColumns(2400, 2)).toBe(2);
-    expect(resolveCardColumns(2400, 0)).toBe(1);
+    expect(widths.map(fitCardColumns)).toEqual([1, 1, 2, 2, 3, 3, 4, 4]);
+    expect(resolveCardColumns(4, 2)).toBe(2);
+    expect(resolveCardColumns(4, 0)).toBe(1);
+    expect(resolveCardColumns(4, Number.NaN)).toBe(4);
   });
 
   test("CardList renders a field through its cell in the title, the badge and the body", () => {

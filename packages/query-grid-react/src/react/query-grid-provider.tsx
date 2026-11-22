@@ -17,6 +17,7 @@ import {
   withScope,
   type DataSource,
   type QueryScope,
+  type ViewPersistence,
 } from "@kikstart/query-grid";
 import { throttle, useQueryStates } from "nuqs";
 
@@ -26,12 +27,17 @@ import {
   type ColumnPersistence,
 } from "../components/column-state.ts";
 import type { GridDef } from "../components/fields.ts";
+import { createSavedViewStore } from "../components/saved-view-store.ts";
 import { useLatest } from "../components/use-latest.ts";
 import {
   QueryGridContext,
   type QueryGridContextValue,
   type SelectionState,
 } from "./query-grid-context.tsx";
+import {
+  createSavedViewActions,
+  restoreSavedViews,
+} from "./saved-view-actions.ts";
 import {
   buildUrlParsers,
   normalizeQueryString,
@@ -52,6 +58,7 @@ export interface QueryGridProviderProps {
   pageSize?: number;
   urlPrefix?: string;
   columnPersistence?: ColumnPersistence;
+  viewPersistence?: ViewPersistence;
   children: ReactNode;
 }
 
@@ -79,6 +86,12 @@ function createValue(
   const persistence =
     props.columnPersistence ??
     createLocalStoragePersistence(`query-grid:${def.id}:columns`);
+  const columns = createColumnStore(def.fields, persistence);
+  const views = createSavedViewStore(
+    def.fields,
+    props.viewPersistence ??
+      createLocalStoragePersistence(`query-grid:${def.id}:views`),
+  );
   const feed = createFeed(store, source, props.pageSize ?? DEFAULT_PAGE_SIZE);
   const counts = createCountStore(store, source);
   const labels = createLabelStore(store, source);
@@ -102,10 +115,12 @@ function createValue(
       labels,
       limits: createLimitsStore(source),
       narrowed: createNarrowedStore(store, source),
-      columns: createColumnStore(def.fields, persistence),
+      columns,
+      views,
       selection,
     },
     actions: {
+      ...createSavedViewActions(store, columns, views),
       dispatch: store.dispatch,
       loadMore: feed.loadMore,
       requestExact: counts.requestExact,
@@ -186,11 +201,11 @@ function useGridEffects(
   queryString: string,
 ): void {
   const { source } = value.meta;
-  const { narrowed, columns } = value.state;
+  const { narrowed, columns, views, store } = value.state;
 
   useEffect(() => {
-    void columns.restore();
-  }, [columns]);
+    void restoreSavedViews(store, columns, views);
+  }, [store, columns, views]);
 
   useEffect(() => {
     if (!source.capabilities.narrowLimited) {

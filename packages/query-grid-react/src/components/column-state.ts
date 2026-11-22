@@ -1,4 +1,11 @@
-import { createStore, type BaseFieldDef } from "@kikstart/query-grid";
+import {
+  createStore,
+  type BaseFieldDef,
+  type ColumnState,
+  type ViewPersistence,
+} from "@kikstart/query-grid";
+
+export type { ColumnState };
 
 export const COLUMN_MIN_WIDTH = 60;
 export const COLUMN_MAX_WIDTH = 600;
@@ -6,13 +13,6 @@ export const COLUMN_DEFAULT_WIDTH = 150;
 export const RESIZE_STEP = 10;
 export const RESIZE_LARGE_STEP = 50;
 const COLUMN_SAVE_DELAY_MS = 200;
-
-export interface ColumnState {
-  key: string;
-  width: number;
-  visible: boolean;
-  pinned: boolean;
-}
 
 export interface GridColumn<F extends BaseFieldDef = BaseFieldDef> {
   field: F;
@@ -31,7 +31,7 @@ export interface ColumnPersistence {
   save: (columns: ColumnState[]) => void | Promise<void>;
 }
 
-export const NO_PERSISTENCE: ColumnPersistence = {
+export const NO_PERSISTENCE: ColumnPersistence & ViewPersistence = {
   load: () => null,
   save: () => undefined,
 };
@@ -178,9 +178,14 @@ export function layoutColumns<F extends BaseFieldDef>(
   });
 }
 
-export function createLocalStoragePersistence(
+export interface LocalStoragePersistence<T> {
+  load: () => unknown;
+  save: (value: T) => void;
+}
+
+export function createLocalStoragePersistence<T = ColumnState[]>(
   storageKey: string,
-): ColumnPersistence {
+): LocalStoragePersistence<T> {
   return {
     load: () => {
       try {
@@ -190,9 +195,9 @@ export function createLocalStoragePersistence(
         return null;
       }
     },
-    save: (columns) => {
+    save: (value) => {
       try {
-        window.localStorage.setItem(storageKey, JSON.stringify(columns));
+        window.localStorage.setItem(storageKey, JSON.stringify(value));
       } catch {
         return;
       }

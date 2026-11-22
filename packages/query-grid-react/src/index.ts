@@ -19,12 +19,14 @@ export {
   useQueryState,
   useReorderOffer,
   useRowSelection,
+  useSavedViews,
   useTotalState,
   type ColumnsModel,
   type LabelledChip,
   type OfferState,
   type ReorderOffer,
   type RowSelection,
+  type SavedViewsModel,
 } from "./react/query-grid-hooks.ts";
 export {
   QueryGridProvider,

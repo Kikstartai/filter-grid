@@ -21,9 +21,11 @@ import type {
   RowMove,
   Store,
   TotalStore,
+  ViewNameProblem,
 } from "@kikstart/query-grid";
 
 import type { ColumnStore } from "../components/column-state.ts";
+import type { SavedViewStore } from "../components/saved-view-store.ts";
 import type { GridDef } from "../components/fields.ts";
 
 export interface SelectionState {
@@ -42,6 +44,7 @@ export interface QueryGridState {
   limits: LimitsStore;
   narrowed: NarrowedStore;
   columns: ColumnStore;
+  views: SavedViewStore;
   selection: Store<SelectionState>;
 }
 
@@ -60,6 +63,11 @@ export interface QueryGridActions {
   fetchExport: (columns?: string[]) => Promise<string>;
   clearSelection: () => void;
   reorderRow: (move: RowMove) => Promise<void>;
+  saveView: (name: string) => Promise<ViewNameProblem | null>;
+  applyView: (id: string) => Promise<void>;
+  renameView: (id: string, name: string) => Promise<ViewNameProblem | null>;
+  deleteView: (id: string) => Promise<void>;
+  saveOverView: (id: string) => Promise<void>;
 }
 
 export interface QueryGridMeta {

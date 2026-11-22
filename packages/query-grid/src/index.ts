@@ -205,6 +205,24 @@ export {
   type QueryScope,
 } from "./model/scope.ts";
 export {
+  addSavedView,
+  checkViewName,
+  createViewId,
+  getMatchingView,
+  getSavedView,
+  isViewModified,
+  normalizeSavedViews,
+  normalizeViewName,
+  overwriteSavedView,
+  removeSavedView,
+  renameSavedView,
+  type ColumnState,
+  type SavedView,
+  type ViewNameProblem,
+  type ViewPersistence,
+  type ViewSnapshot,
+} from "./model/saved-views.ts";
+export {
   createQueryStore,
   GRID_VIEWS,
   normalizeQuery,

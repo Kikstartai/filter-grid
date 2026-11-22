@@ -146,6 +146,9 @@ A client grid holds its rows in memory and takes every feature with no limit.
 - **Two grids on a page.** Each takes its own URL prefix.
 - **No URL.** A grid can start from a fixed query string and leave the address bar alone.
 - **Column persistence.** Column layout is saved apart from the URL (see Columns).
+- **Saved views.** Save the filters, Match, search, sort, group, view and column layout under a name; apply, rename or delete a view, and see when the applied one is Modified, with Save over to keep the change.
+- **Views per grid.** Names are unique per grid, ignoring case; views are kept in local storage by default or wherever the application keeps them.
+- **Applying is a normal change.** It goes through the URL with a history entry, so Back returns to the state before it; a view no index answers falls back like any URL.
 
 ## Localization, right-to-left and accessibility
 

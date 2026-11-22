@@ -6,7 +6,7 @@ import { createHttpSource, type ErrorBody } from "@kikstart/query-grid/http";
 import { TEST_DEF } from "./grid-def.fixture.ts";
 import { createGridHandler, type GridMoves } from "./grid-handler.ts";
 import type { SqlExecutor } from "./query-runner.ts";
-import { buildMoveSql, type SqlQuery } from "./sql-builder.ts";
+import { QueryRejected, type SqlQuery } from "./sql-builder.ts";
 import type { PostgresGridDef } from "./storage.ts";
 
 const ORIGIN = "http://grid.test";
@@ -15,14 +15,25 @@ const A = "018f4b5e-0000-7000-8000-000000000001";
 const B = "018f4b5e-0000-7000-8000-000000000002";
 const DEF: PostgresGridDef = { ...TEST_DEF, reorderField: "position" };
 
-const MOVES: GridMoves = {
-  transitions: async () => [
-    ["open", "done"],
-    ["done", "open"],
-  ],
-  change: async (id, to) => ({ id, status: to }),
-  orderInLanes: true,
-};
+function createMoves(refuse = false) {
+  const changes: [string, string][] = [];
+  const moves: GridMoves = {
+    transitions: async () => [
+      ["open", "done"],
+      ["done", "open"],
+    ],
+    change: async (id, to) => {
+      if (refuse) {
+        throw new QueryRejected("transition_refused", "transition_refused", {
+          to,
+        });
+      }
+      changes.push([id, to]);
+      return { id, status: to };
+    },
+  };
+  return { moves, changes };
+}
 
 function post(body: unknown): RequestInit {
   return {
@@ -32,7 +43,10 @@ function post(body: unknown): RequestInit {
   };
 }
 
-function createHandler(answers: GridRow[][], moves: GridMoves | null = MOVES) {
+function createHandler(
+  answers: GridRow[][],
+  moves: GridMoves | null = createMoves().moves,
+) {
   const seen: SqlQuery[] = [];
   const execute = (async (sql: SqlQuery) => {
     seen.push(sql);
@@ -51,32 +65,32 @@ function createHandler(answers: GridRow[][], moves: GridMoves | null = MOVES) {
 }
 
 describe("POST /order with a lane", () => {
-  test("one statement sets the lane and the place, only from a lane allowed to move there", async () => {
+  test("the lane goes through moves.change first, then one statement writes the place", async () => {
     const row = { id: A, status: "done", position: 2.5 };
-    const { handle, seen } = createHandler([[row]]);
+    const { moves, changes } = createMoves();
+    const { handle, seen } = createHandler([[row]], moves);
     const response = await handle(
       "/order",
       post({ id: A, after: B, lane: "done" }),
     );
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual([row]);
+    expect(changes).toEqual([[A, "done"]]);
     expect(seen).toHaveLength(1);
-    expect(seen[0].values).toEqual([A, B, "done", "done", "open"]);
-    expect(seen[0].text).toContain("status IN (");
-    expect(seen[0].text).toContain("status = CASE WHEN");
-    expect(seen[0].text).toMatch(
-      /WHERE t\.id = changes\.target AND \(t\.id <> \$1::uuid OR t\.status IN \(/,
-    );
+    expect(seen[0].values).toEqual([A, B]);
+    expect(seen[0].text).not.toContain("status =");
   });
 
-  test("a move with no lane writes no lane", () => {
-    const sql = buildMoveSql(DEF, { id: A, after: B, before: null });
-    expect(sql.text).not.toContain("status IN");
-    expect(sql.text).not.toContain("status = CASE");
+  test("a move within its lane calls no hook", async () => {
+    const { moves, changes } = createMoves();
+    const { handle } = createHandler([[{ id: A, position: 1.5 }]], moves);
+    const response = await handle("/order", post({ id: A, after: B }));
+    expect(response.status).toBe(200);
+    expect(changes).toEqual([]);
   });
 
-  test("a row the transitions keep out and a missing row get the same 409, so it says nothing of which rows exist", async () => {
-    const { handle, seen } = createHandler([[]]);
+  test("a lane the hook refuses writes no place and keeps the hook's own answer", async () => {
+    const { handle, seen } = createHandler([], createMoves(true).moves);
     const response = await handle(
       "/order",
       post({ id: A, after: B, lane: "done" }),
@@ -85,30 +99,32 @@ describe("POST /order with a lane", () => {
     expect(((await response.json()) as ErrorBody).code).toBe(
       "transition_refused",
     );
-    expect(seen).toHaveLength(1);
+    expect(seen).toHaveLength(0);
   });
 
-  test("moves that do not opt in to order in lanes refuse a lane with 404", async () => {
-    const { handle, seen } = createHandler([], {
-      ...MOVES,
-      orderInLanes: false,
-    });
+  test("a place that cannot be written is a 409 move_conflict that names no row", async () => {
+    const { handle } = createHandler([[]]);
     const response = await handle(
       "/order",
       post({ id: A, after: B, lane: "done" }),
     );
-    expect(response.status).toBe(404);
-    expect(seen).toHaveLength(0);
+    expect(response.status).toBe(409);
+    expect((await response.json()) as ErrorBody).toMatchObject({
+      code: "move_conflict",
+      params: {},
+    });
   });
 
   test("a lane that is not one of the field's values never runs", async () => {
-    const { handle, seen } = createHandler([]);
+    const { moves, changes } = createMoves();
+    const { handle, seen } = createHandler([], moves);
     for (const lane of ["closed", 7, ""]) {
       const response = await handle("/order", post({ id: A, after: B, lane }));
       expect(response.status).toBe(400);
       expect(((await response.json()) as ErrorBody).code).toBe("invalid_value");
     }
     expect(seen).toHaveLength(0);
+    expect(changes).toEqual([]);
   });
 
   test("a lane with no moves configured is a 404", async () => {
@@ -123,7 +139,8 @@ describe("POST /order with a lane", () => {
 
   test("the client source posts the lane with the move", async () => {
     const original = globalThis.fetch;
-    const { handle, seen } = createHandler([[{ id: A, status: "done" }]]);
+    const { moves, changes } = createMoves();
+    const { handle } = createHandler([[{ id: A, status: "done" }]], moves);
     globalThis.fetch = (async (input: string | URL, init?: RequestInit) =>
       handle(String(input).slice(BASE_PATH.length), init)) as typeof fetch;
     try {
@@ -135,7 +152,7 @@ describe("POST /order with a lane", () => {
         before: null,
         lane: "done",
       });
-      expect(seen[0].values).toContain("done");
+      expect(changes).toEqual([[A, "done"]]);
     } finally {
       globalThis.fetch = original;
     }

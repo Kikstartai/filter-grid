@@ -161,6 +161,31 @@ describe("manual order in lanes", () => {
     expect((await reopen(source)).open).toContain("a");
   });
 
+  test("a move whose place fails after its lane landed reads both lanes again", async () => {
+    const memory = createMemorySource(DEF, ROWS);
+    const source: DataSource = {
+      ...memory,
+      reorderRow: async (move) => {
+        await memory.changeLane(move.id, move.lane ?? "open");
+        throw new Error("move_conflict");
+      },
+    };
+    const board = await openBoard(source);
+    await expect(
+      board.move({
+        id: "a",
+        from: "open",
+        to: "done",
+        index: 0,
+        after: "d",
+        before: "e",
+      }),
+    ).rejects.toThrow("move_conflict");
+    await settle();
+    expect(listLaneIds(board).open).not.toContain("a");
+    expect(listLaneIds(board).done).toContain("a");
+  });
+
   test("a move into an empty lane changes only the lane", async () => {
     const source = createMemorySource(
       DEF,

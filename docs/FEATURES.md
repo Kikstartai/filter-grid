@@ -95,7 +95,7 @@ A client grid holds its rows in memory and takes every feature with no limit.
 - **One lane per value.** Each value of the lane field is a lane with its own paged, virtualised list of cards; its count comes from the aggregate.
 - **Move a card.** Drag it, or move it by keyboard, to another lane; it moves at once, is saved through the application's hook and goes back if refused.
 - **Allowed moves.** The application's transitions decide which lanes a card may go to; the others are skipped.
-- **Order within a lane.** On a grid with a manual order, drag a card, or move it by keyboard, to its place in the lane; a move into another lane sets the lane and the place in one write, by an index on the lane and the order at any size.
+- **Order within a lane.** On a grid with a manual order, drag a card, or move it by keyboard, to its place in the lane; a move into another lane goes through the application's move hook, then writes the place, by an index on the lane and the order at any size. When the rows changed under a move, both lanes reload and say so.
 - **Same row features as the grid.** Selection across lanes with the selection bar and bulk actions, open a card, and the row actions menu.
 - **Filters apply.** A filter narrows every lane, and a filter on the lane field shows only the chosen lanes.
 - **Everything follows.** After a move the grid's rows, the count, the totals and the facets refresh.

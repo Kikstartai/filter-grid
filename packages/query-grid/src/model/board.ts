@@ -204,8 +204,10 @@ export function createBoard(
       ),
     reorderable,
     move: async ({ id, from, to, index, after = null, before = null }) => {
-      const updated =
-        reorderable && (after !== null || before !== null)
+      const ordered = reorderable && (after !== null || before !== null);
+      let updated: GridRow;
+      try {
+        updated = ordered
           ? await moveInOrder(source, def, {
               id,
               index,
@@ -214,6 +216,14 @@ export function createBoard(
               lane: from === to ? undefined : to,
             })
           : await source.changeLane(id, to);
+      } catch (error) {
+        // An ordered move can land its lane and then fail its place, or fail because the lane changed under it, so both lanes are read again rather than trusted.
+        if (ordered) {
+          feeds.get(from)?.reload();
+          feeds.get(to)?.reload();
+        }
+        throw error;
+      }
       feeds.get(from)?.removeRow(id);
       feeds.get(to)?.insertRow(index, updated);
       return updated;

@@ -9,9 +9,12 @@ import {
 import {
   buildMoveSql,
   buildPageSql,
+  createGridHandler,
+  type GridMoves,
   listGridMigrationSteps,
   listGridPage,
   type PostgresGridDef,
+  QueryRejected,
   type SqlExecutor,
 } from "@kikstart/query-grid-postgres";
 
@@ -62,6 +65,26 @@ const client = new Client({
 let executor: PgExecutor;
 const execute: SqlExecutor = (sql, settings, abort) =>
   executor.execute(sql, settings, abort);
+
+function postOrder(
+  body: { id: string; after: string; before: string | null; lane: string },
+  change: GridMoves["change"],
+): Promise<Response> {
+  const handler = createGridHandler({
+    def: DEF,
+    execute,
+    basePath: "/order-test",
+    moves: { transitions: async () => [], change },
+    onError: () => undefined,
+  });
+  return handler(
+    new Request("http://grid.test/order-test/order", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+  );
+}
 
 async function readLane(team: string): Promise<string[]> {
   const page = await listGridPage(DEF, execute, laneQuery(team), 500);
@@ -132,21 +155,27 @@ describe("manual order within a lane on a real table", () => {
   );
 
   test(
-    "a move across lanes sets the lane and the place in one statement",
+    "a move across lanes runs the lane hook, then writes the place",
     async () => {
       const moving = idOf(0);
-      const even = await readLane("even");
-      const [anchor, next] = even;
-      const changed = await execute<GridRow>(
-        buildMoveSql(
-          DEF,
-          { id: moving, after: anchor, before: next, lane: "even" },
-          ["even", "odd"],
-        ),
+      const [anchor, next] = await readLane("even");
+      const changes: string[] = [];
+      const response = await postOrder(
+        { id: moving, after: anchor, before: next, lane: "even" },
+        async (id, to) => {
+          changes.push(id);
+          const { rows } = await client.query<GridRow>(
+            `UPDATE ${TABLE} SET team = $2 WHERE id = $1 RETURNING *`,
+            [id, to],
+          );
+          return rows[0];
+        },
       );
-      expect(changed).toEqual([
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual([
         expect.objectContaining({ id: moving, team: "even" }),
       ]);
+      expect(changes).toEqual([moving]);
       expect((await readLane("even")).slice(0, 3)).toEqual([
         anchor,
         moving,
@@ -158,19 +187,21 @@ describe("manual order within a lane on a real table", () => {
   );
 
   test(
-    "a row whose lane may not move there writes nothing",
+    "a lane the hook refuses writes neither the lane nor the place",
     async () => {
       const moving = idOf(2);
+      const before = await readLane("odd");
       const [anchor] = await readLane("even");
-      const changed = await execute<GridRow>(
-        buildMoveSql(
-          DEF,
-          { id: moving, after: anchor, before: null, lane: "even" },
-          ["even"],
-        ),
+      const response = await postOrder(
+        { id: moving, after: anchor, before: null, lane: "even" },
+        async (_id, to) => {
+          throw new QueryRejected("transition_refused", "transition_refused", {
+            to,
+          });
+        },
       );
-      expect(changed).toEqual([]);
-      expect(await readLane("odd")).toContain(moving);
+      expect(response.status).toBe(409);
+      expect(await readLane("odd")).toEqual(before);
     },
     SLOW,
   );

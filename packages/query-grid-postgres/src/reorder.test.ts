@@ -91,7 +91,7 @@ describe("POST /order", () => {
     expect(seen).toHaveLength(0);
   });
 
-  test("without a reorder column it is a 404, a GET is a 405 and a missing row is unknown_row", async () => {
+  test("without a reorder column it is a 404, a GET is a 405 and a missing row is a 409 move_conflict", async () => {
     expect(
       (
         await createHandler(TEST_DEF).handle(
@@ -103,10 +103,10 @@ describe("POST /order", () => {
     const { handle } = createHandler(DEF);
     expect((await handle("/order")).status).toBe(405);
     const missing = await handle("/order", post({ id: A, after: B }));
-    expect(missing.status).toBe(400);
+    expect(missing.status).toBe(409);
     expect((await missing.json()) as ErrorBody).toMatchObject({
-      code: "unknown_row",
-      params: { id: A },
+      code: "move_conflict",
+      params: {},
     });
   });
 

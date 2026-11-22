@@ -300,6 +300,8 @@ export const AF_MESSAGES: QueryGridMessages = {
       `Meer as ${limit} rye pas. Vernou die filters om hulle uit te voer.`,
     transition_refused: ({ to }) => `'n Skuif na ${to} word nie toegelaat nie.`,
     unknown_row: () => "Daardie ry bestaan nie meer nie.",
+    move_conflict: () =>
+      "Die rye het verander terwyl jy hierdie een geskuif het, dus is hulle verfris.",
     over_cap: ({ cap }) =>
       `Meer as ${cap} rye pas en die aggregaat tel hierdie filter nie op nie.`,
     not_found: () => "Die bediener beantwoord nie hierdie versoek nie.",

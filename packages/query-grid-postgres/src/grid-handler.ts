@@ -61,7 +61,6 @@ const CLIENT_CLOSED_REQUEST = 499;
 export interface GridMoves {
   transitions: (signal: AbortSignal) => Promise<[string, string][]>;
   change: (id: string, to: string) => Promise<GridRow>;
-  orderInLanes?: boolean;
 }
 
 export interface GridHandlerConfig {
@@ -126,7 +125,7 @@ function errorResponse(
 }
 
 function resolveStatus(error: QueryRejected): number {
-  if (error.error === "transition_refused") {
+  if (error.error === "transition_refused" || error.error === "move_conflict") {
     return 409;
   }
   return error.error === "not_found" ? 404 : 400;
@@ -229,39 +228,24 @@ async function readReorder(
   return { id, after, before, lane };
 }
 
-async function listLaneSources(
-  moves: GridMoves | undefined,
-  lane: string,
-  signal: AbortSignal,
-): Promise<string[]> {
-  if (!moves?.orderInLanes) {
-    throw new QueryRejected("not_found");
-  }
-  const transitions = await moves.transitions(signal);
-  return [
-    lane,
-    ...transitions.flatMap(([from, to]) =>
-      to === lane && from !== lane ? [from] : [],
-    ),
-  ];
-}
-
+// A lane change always goes through the application's hook, so its checks and side effects run; a failed place write after it leaves the row in its new lane at a valid order value.
 async function moveRow(
   def: PostgresGridDef,
   execute: SqlExecutor,
+  moves: GridMoves | undefined,
   move: ReorderBody,
-  froms: string[],
 ): Promise<GridRow[]> {
-  const changed = await execute<GridRow>(buildMoveSql(def, move, froms));
-  if (changed.length > 0) {
-    return changed;
-  }
   if (move.lane !== undefined) {
-    throw new QueryRejected("transition_refused", "transition_refused", {
-      to: move.lane,
-    });
+    if (!moves) {
+      throw new QueryRejected("not_found");
+    }
+    await moves.change(move.id, move.lane);
   }
-  throw new QueryRejected("invalid_value", "unknown_row", { id: move.id });
+  const changed = await execute<GridRow>(buildMoveSql(def, move));
+  if (changed.length === 0) {
+    throw new QueryRejected("move_conflict");
+  }
+  return changed;
 }
 
 function listExportColumns(
@@ -432,11 +416,7 @@ export function createGridHandler(config: GridHandlerConfig): GridHandler {
           throw new QueryRejected("not_found");
         }
         const move = await readReorder(def, request);
-        const froms =
-          move.lane === undefined
-            ? []
-            : await listLaneSources(config.moves, move.lane, signal);
-        return moveRow(def, execute, move, froms);
+        return moveRow(def, execute, config.moves, move);
       }
     }
   };

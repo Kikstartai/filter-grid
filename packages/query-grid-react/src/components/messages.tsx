@@ -535,6 +535,8 @@ export const DEFAULT_MESSAGES: QueryGridMessages = {
       `More than ${limit} rows match. Narrow the filters to export them.`,
     transition_refused: ({ to }) => `A move to ${to} is not allowed.`,
     unknown_row: () => "That row no longer exists.",
+    move_conflict: () =>
+      "The rows changed while you moved this one, so they were refreshed.",
     over_cap: ({ cap }) =>
       `More than ${cap} rows match and the aggregate does not total this filter.`,
     not_found: () => "The server does not answer this request.",

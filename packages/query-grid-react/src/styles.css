@@ -331,6 +331,10 @@
   border-inline-start: 1px solid var(--ui-border);
 }
 
+:where(.qg-cell) :where(.qg-total-average) {
+  margin-inline-start: var(--ui-spacing);
+}
+
 :where(.qg-total-label) {
   font-weight: 500;
 }

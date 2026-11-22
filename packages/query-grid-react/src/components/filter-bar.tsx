@@ -170,21 +170,37 @@ export interface GroupControlProps extends ControlState {
   options: ControlOption[];
   value: string | null;
   onGroupChange: (field: string | null) => void;
+  thenOptions?: ControlOption[];
+  thenValue?: string | null;
+  thenReason?: string | null;
+  onThenChange?: (field: string | null) => void;
 }
 
-export function GroupControl({
+interface GroupSelectProps extends ControlState {
+  name: string;
+  label: string;
+  triggerLabel: string;
+  options: ControlOption[];
+  value: string | null;
+  onChange: (field: string | null) => void;
+}
+
+function GroupSelect({
+  name,
+  label,
+  triggerLabel,
   options,
   value,
-  onGroupChange,
+  onChange,
   disabled,
   reason,
-}: GroupControlProps) {
+}: GroupSelectProps) {
   const messages = useMessages();
   return (
     <FieldFrame
-      name="group"
+      name={name}
       kind="group"
-      label={messages.group}
+      label={label}
       disabled={disabled}
       reason={reason}
     >
@@ -193,16 +209,16 @@ export function GroupControl({
         value={value}
         disabled={disabled}
         placeholder={messages.none}
-        onValueChange={(next: string | null) => onGroupChange(next)}
+        onValueChange={(next: string | null) => onChange(next)}
       >
-        <SelectTrigger aria-label={messages.groupBy} data-filter="group">
-          <span className="qg-select-prefix">{messages.group}</span>
+        <SelectTrigger aria-label={triggerLabel} data-filter={name}>
+          <span className="qg-select-prefix">{label}</span>
           <SelectValue />
         </SelectTrigger>
         <SelectClear
           className="qg-clear"
-          aria-label={messages.clearField({ label: messages.group })}
-          data-filter-clear="group"
+          aria-label={messages.clearField({ label })}
+          data-filter-clear={name}
         >
           <XIcon size={12} />
         </SelectClear>
@@ -219,6 +235,56 @@ export function GroupControl({
         </SelectContent>
       </Select>
     </FieldFrame>
+  );
+}
+
+type ThenGroupProps = Pick<
+  GroupControlProps,
+  "value" | "thenOptions" | "thenValue" | "thenReason" | "onThenChange"
+>;
+
+function ThenGroup({
+  value,
+  thenOptions = [],
+  thenValue = null,
+  thenReason = null,
+  onThenChange,
+}: ThenGroupProps) {
+  const messages = useMessages();
+  if (value === null || !onThenChange || thenOptions.length === 0) {
+    return null;
+  }
+  const held = thenValue === null && thenOptions.every((item) => item.disabled);
+  return (
+    <GroupSelect
+      name="subgroup"
+      label={messages.thenGroup}
+      triggerLabel={messages.thenGroupBy}
+      options={thenOptions}
+      value={thenValue}
+      onChange={onThenChange}
+      disabled={held}
+      reason={held ? thenReason : null}
+    />
+  );
+}
+
+export function GroupControl(props: GroupControlProps) {
+  const messages = useMessages();
+  return (
+    <>
+      <GroupSelect
+        name="group"
+        label={messages.group}
+        triggerLabel={messages.groupBy}
+        options={props.options}
+        value={props.value}
+        onChange={props.onGroupChange}
+        disabled={props.disabled}
+        reason={props.reason}
+      />
+      <ThenGroup {...props} />
+    </>
   );
 }
 

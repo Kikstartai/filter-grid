@@ -172,6 +172,7 @@ export {
   formatCount,
   formatList,
   formatMoney,
+  formatAverage,
   formatSum,
   formatValue,
   isCurrencyCode,

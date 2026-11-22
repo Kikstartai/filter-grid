@@ -888,6 +888,19 @@ describe("each base component mounts alone, with plain props and no provider", (
     expect(live).toContain("2,001");
     expect(live).toContain('data-total="live"');
     expect(live).not.toContain("summed live");
+    expect(live).toContain('data-total-average="61728"');
+    expect(live).toContain("avg 617.28");
+    expect(live).toContain('title="Number average"');
+    expect(live).toContain("avg 1,000.5");
+    expect(
+      render(
+        <TotalFooter
+          totals={[
+            { field: TOTAL, value: { sum: 0, rows: 0, source: "live" } },
+          ]}
+        />,
+      ),
+    ).not.toContain("data-total-average");
     const refused = render(
       <TotalFooter
         totals={[

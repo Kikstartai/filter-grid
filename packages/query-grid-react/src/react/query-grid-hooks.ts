@@ -143,6 +143,8 @@ function isOffered(offers: Offers, target: OfferTarget): boolean {
       );
     case "group":
       return offers.groups.includes(target.field);
+    case "subgroup":
+      return offers.subgroups.includes(target.field);
     case "sort":
       return offers.sorts.includes(target.field);
     case "thenBy":

@@ -9,7 +9,7 @@ import {
   LinkCell,
   ListCell,
 } from "./cells.tsx";
-import { DataGrid } from "./data-grid.tsx";
+import { DataGrid, layoutGroups, type GridGroup } from "./data-grid.tsx";
 import { ExportButton } from "./export-button.tsx";
 import { TEST_FIELDS, TEST_ROWS } from "./fields.fixture.ts";
 import { SortControl } from "./filter-bar.tsx";
@@ -413,5 +413,57 @@ describe("ready-made cells", () => {
     );
     expect(html).toContain("<bdi>Alpha</bdi>");
     expect(html).toContain("<bdi>b</bdi>");
+  });
+});
+
+describe("two group levels", () => {
+  function group(key: string, patch: Partial<GridGroup> = {}): GridGroup {
+    return {
+      key,
+      label: key,
+      count: "1 row",
+      expanded: false,
+      rows: [],
+      hasNext: false,
+      loading: false,
+      ...patch,
+    };
+  }
+  const leaf = group('["open","north"]', {
+    depth: 1,
+    expanded: true,
+    rows: TEST_ROWS.slice(0, 2),
+    hasNext: true,
+  });
+  const keyOf = (row: (typeof TEST_ROWS)[number]) => String(row.id);
+
+  test("an open parent lists its children, and each open leaf its rows and load more", () => {
+    const { entries, rows } = layoutGroups(
+      [
+        group("open", {
+          expanded: true,
+          children: [leaf, group('["open","south"]', { depth: 1 })],
+        }),
+        group("done", { children: [group('["done","north"]', { depth: 1 })] }),
+      ],
+      keyOf,
+    );
+    expect(entries.map((entry) => entry.key)).toEqual([
+      "group:open",
+      'group:["open","north"]',
+      ...TEST_ROWS.slice(0, 2).map(keyOf),
+      'more:["open","north"]',
+      'group:["open","south"]',
+      "group:done",
+    ]);
+    expect(rows).toHaveLength(2);
+  });
+
+  test("a closed parent hides its open leaves", () => {
+    const { entries } = layoutGroups(
+      [group("open", { children: [leaf] })],
+      keyOf,
+    );
+    expect(entries.map((entry) => entry.key)).toEqual(["group:open"]);
   });
 });

@@ -6,6 +6,7 @@ import {
   createGrouping,
   encodeQuery,
   explainUnavailable,
+  formatAverage,
   formatSum,
   getField,
   BLANK_GROUP,
@@ -16,6 +17,7 @@ import {
   type BaseFieldDef,
   toProblem,
   type GroupHeader,
+  type GroupState,
   type Problem,
   resolveKeyField,
   type QueryState,
@@ -32,6 +34,7 @@ import {
   DataGrid as BaseDataGrid,
   DataGridDefaultParts,
   type DataGridProps as BaseDataGridProps,
+  type GridGroup,
   type GridSelection,
 } from "../components/data-grid.tsx";
 import type { RowWindow } from "../components/fields.ts";
@@ -259,22 +262,67 @@ function formatGroupLabel(
 function formatGroupSums(
   messages: QueryGridMessages,
   totals: BaseFieldDef[],
-  header: GroupHeader,
+  group: GroupState,
   locale: string,
   currency: string | undefined,
 ): string | null {
-  const { sums } = header;
+  const { sums } = group.header;
   if (!sums || totals.length === 0) {
     return null;
   }
   return formatList(
     locale,
-    totals.map(
-      (field) =>
-        `${messages.totalSum({ label: field.label })} ${formatSum(field, sums[field.key] ?? 0, locale, currency)}`,
-    ),
+    totals.flatMap((field) => {
+      const sum = `${messages.totalSum({ label: field.label })} ${formatSum(field, sums[field.key] ?? 0, locale, currency)}`;
+      const average = group.averages?.[field.key] ?? null;
+      return average === null
+        ? [sum]
+        : [
+            sum,
+            `${messages.totalAverage({ label: field.label })} ${formatAverage(field, average, locale, currency)}`,
+          ];
+    }),
     "unit",
   );
+}
+
+interface GroupFormat {
+  messages: QueryGridMessages;
+  fields: (BaseFieldDef | null)[];
+  totals: BaseFieldDef[];
+  locale: string;
+  currency: string | undefined;
+}
+
+function toGridGroup(group: GroupState, format: GroupFormat): GridGroup {
+  const { messages, locale, currency } = format;
+  const depth = group.path.length - 1;
+  return {
+    key: group.key,
+    depth,
+    label: formatGroupLabel(
+      messages,
+      format.fields[depth] ?? null,
+      group.header,
+      locale,
+      currency,
+    ),
+    count: formatRows(
+      messages,
+      group.header.count,
+      locale,
+      group.header.capped,
+    ),
+    detail: formatGroupSums(messages, format.totals, group, locale, currency),
+    expanded: group.expanded,
+    children: group.children?.map((child) => toGridGroup(child, format)),
+    rows: group.rows,
+    hasNext: group.hasNext,
+    loading: group.status === "loading",
+    error: group.error
+      ? formatProblemMessage(messages, group.error, locale)
+      : null,
+  };
 }
 
 function GroupedRoot({ children, ...host }: DataGridRootProps) {
@@ -287,8 +335,13 @@ function GroupedRoot({ children, ...host }: DataGridRootProps) {
   const { onSelectionChange, selectionKey } = useGridSelection();
   const [grouping] = useState(() => createGrouping(def, source, query));
   const state = useStoreValue(grouping.subscribe, grouping.getState);
-  const field = getField(def, query.group ?? "");
-  const totals = listTotalFields(def);
+  const format: GroupFormat = {
+    messages,
+    fields: query.group.map((key) => getField(def, key)),
+    totals: listTotalFields(def),
+    locale,
+    currency,
+  };
   return (
     <BaseDataGrid.Root
       {...host}
@@ -305,36 +358,7 @@ function GroupedRoot({ children, ...host }: DataGridRootProps) {
       }
       capped={state.truncated}
       resetKey={grouping}
-      groups={state.groups.map((group) => ({
-        key: group.header.value,
-        label: formatGroupLabel(
-          messages,
-          field,
-          group.header,
-          locale,
-          currency,
-        ),
-        count: formatRows(
-          messages,
-          group.header.count,
-          locale,
-          group.header.capped,
-        ),
-        detail: formatGroupSums(
-          messages,
-          totals,
-          group.header,
-          locale,
-          currency,
-        ),
-        expanded: group.expanded,
-        rows: group.rows,
-        hasNext: group.hasNext,
-        loading: group.status === "loading",
-        error: group.error
-          ? formatProblemMessage(messages, group.error, locale)
-          : null,
-      }))}
+      groups={state.groups.map((group) => toGridGroup(group, format))}
       onGroupToggle={grouping.toggle}
       onGroupLoadMore={grouping.loadMore}
     >
@@ -346,7 +370,7 @@ function GroupedRoot({ children, ...host }: DataGridRootProps) {
 function DataGridRoot({ children, ...host }: DataGridRootProps) {
   const { def } = useQueryGridMeta();
   const query = useQueryState();
-  if (query.group === null) {
+  if (query.group.length === 0) {
     return <FlatRoot {...host}>{children}</FlatRoot>;
   }
   const key = encodeQuery(def, { ...query, cursor: null }).toString();

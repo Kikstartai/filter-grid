@@ -87,7 +87,9 @@ export interface GridGroup {
   label: string;
   count: string;
   detail?: string | null;
+  depth?: number;
   expanded: boolean;
+  children?: GridGroup[];
   rows: GridRow[];
   hasNext: boolean;
   loading: boolean;
@@ -185,27 +187,34 @@ function needsMoreRow(group: GridGroup): boolean {
   return group.hasNext || group.loading || Boolean(group.error);
 }
 
-function layoutGroups(
+export function layoutGroups(
   groups: GridGroup[],
   keyOf: (row: GridRow) => string,
 ): GroupedRows {
   const rows: GridRow[] = [];
   const entries: GridEntry[] = [];
   const rowItems: number[] = [];
-  for (const group of groups) {
-    entries.push({ kind: "group", key: `group:${group.key}`, group });
-    if (!group.expanded) {
-      continue;
+  const place = (level: GridGroup[]) => {
+    for (const group of level) {
+      entries.push({ kind: "group", key: `group:${group.key}`, group });
+      if (!group.expanded) {
+        continue;
+      }
+      if (group.children) {
+        place(group.children);
+        continue;
+      }
+      for (const row of group.rows) {
+        rowItems.push(entries.length);
+        entries.push({ kind: "row", key: keyOf(row), row: rows.length });
+        rows.push(row);
+      }
+      if (needsMoreRow(group)) {
+        entries.push({ kind: "more", key: `more:${group.key}`, group });
+      }
     }
-    for (const row of group.rows) {
-      rowItems.push(entries.length);
-      entries.push({ kind: "row", key: keyOf(row), row: rows.length });
-      rows.push(row);
-    }
-    if (needsMoreRow(group)) {
-      entries.push({ kind: "more", key: `more:${group.key}`, group });
-    }
-  }
+  };
+  place(groups);
   return {
     rows,
     entries,
@@ -593,6 +602,7 @@ function GroupHeaderRow({ handle, item, start, group, layout }: GroupRowProps) {
       className="qg-group-row"
       role="row"
       data-group={group.key}
+      data-depth={group.depth ?? 0}
       data-expanded={group.expanded ? "" : undefined}
       style={rowStyle(start, layout)}
     >
@@ -650,6 +660,7 @@ function GroupMoreRow({ handle, item, start, group, layout }: GroupRowProps) {
       ref={(el) => handle.api.virtual.measure(item, el)}
       className="qg-group-more"
       role="row"
+      data-depth={group.depth ?? 0}
       style={rowStyle(start, layout)}
     >
       <div

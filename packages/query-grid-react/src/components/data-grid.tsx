@@ -3,13 +3,7 @@
 import type { ReorderMessage } from "@ui-sdk/core";
 import { Button } from "@ui-sdk/react/button";
 import { Checkbox, CheckboxIndicator } from "@ui-sdk/react/checkbox";
-import {
-  createMenuController,
-  Menu,
-  MenuContent,
-  MenuTrigger,
-  type MenuController,
-} from "@ui-sdk/react/menu";
+import { createMenuController, type MenuController } from "@ui-sdk/react/menu";
 import {
   usePart,
   usePrimitive,
@@ -21,7 +15,6 @@ import {
   useEffect,
   useRef,
   useState,
-  type MouseEvent as ReactMouseEvent,
   type ReactNode,
 } from "react";
 
@@ -37,7 +30,7 @@ import {
   type SortState,
 } from "@kikstart/query-grid";
 
-import { FieldCell, isSafeHref } from "./cells.tsx";
+import { FieldCell } from "./cells.tsx";
 import {
   clampWidth,
   layoutColumns,
@@ -63,20 +56,17 @@ import {
   type RowView,
   type SheetLayout,
 } from "./grid-primitive.ts";
-import {
-  CheckIcon,
-  ChevronDownIcon,
-  ChevronRightIcon,
-  GripIcon,
-  MoreIcon,
-} from "./icons.tsx";
-import {
-  countParams,
-  useCurrency,
-  useLocale,
-  useMessages,
-} from "./messages.tsx";
+import { ChevronDownIcon, ChevronRightIcon, GripIcon } from "./icons.tsx";
+import { useCurrency, useLocale, useMessages } from "./messages.tsx";
 import { GridTotals, TOTAL_ROW_HEIGHT } from "./grid-totals.tsx";
+import {
+  RowActionsMenu,
+  RowActionsTrigger,
+  RowCheck,
+  RowOpen,
+  SelectionBarContent,
+  selectionBarClass,
+} from "./row-features.tsx";
 import { FILL_COLUMN_STYLE, withData } from "./part-props.ts";
 import { rowRail, type RailView } from "./row-rail.ts";
 import { useColumnState } from "./use-column-state.ts";
@@ -277,7 +267,6 @@ interface SelectCellProps extends RowCellProps {
 
 function SelectCell({ row, view }: SelectCellProps) {
   const { handle, keyOf } = useDataGrid();
-  const messages = useMessages();
   return (
     <div
       className="qg-cell qg-select-cell"
@@ -287,25 +276,11 @@ function SelectCell({ row, view }: SelectCellProps) {
         width: SELECT_COLUMN_WIDTH,
       }}
     >
-      <span
-        className="qg-row-check"
-        role="checkbox"
-        aria-label={messages.selectRow}
-        aria-checked={view.selected}
-        data-select-row={keyOf(row)}
-        data-checked={view.selected ? "" : undefined}
-        tabIndex={0}
-        onClick={(event) => handle.api.pressRow(keyOf(row), event.nativeEvent)}
-        onKeyDown={(event) => {
-          if (event.key === " " || event.key === "Enter") {
-            event.preventDefault();
-            event.stopPropagation();
-            handle.api.pressRow(keyOf(row), event.nativeEvent);
-          }
-        }}
-      >
-        <CheckIcon size={12} />
-      </span>
+      <RowCheck
+        id={keyOf(row)}
+        checked={view.selected}
+        onPress={(event) => handle.api.pressRow(keyOf(row), event)}
+      />
     </div>
   );
 }
@@ -395,60 +370,26 @@ function RowNumberCell({ index }: RowNumberCellProps) {
   );
 }
 
-function isPlainClick(event: ReactMouseEvent): boolean {
-  return (
-    event.button === 0 &&
-    !event.shiftKey &&
-    !event.ctrlKey &&
-    !event.metaKey &&
-    !event.altKey
-  );
-}
-
 interface OpenTargetProps extends RowCellProps {
   children: ReactNode;
 }
 
 function OpenTarget({ row, children }: OpenTargetProps) {
   const { props, keyOf } = useDataGrid();
-  const { onRowOpen } = props;
-  const href = props.rowHref?.(row);
-  if (isSafeHref(href)) {
-    return (
-      <a
-        className="qg-row-open"
-        href={href}
-        tabIndex={-1}
-        data-row-open={keyOf(row)}
-        onClick={(event) => {
-          if (onRowOpen && isPlainClick(event)) {
-            event.preventDefault();
-            onRowOpen(row);
-          }
-        }}
-      >
-        {children}
-      </a>
-    );
-  }
-  if (!onRowOpen) {
-    return children;
-  }
   return (
-    <Button
-      className="qg-row-open"
-      tabIndex={-1}
-      data-row-open={keyOf(row)}
-      onClick={() => onRowOpen(row)}
+    <RowOpen
+      row={row}
+      id={keyOf(row)}
+      onRowOpen={props.onRowOpen}
+      rowHref={props.rowHref}
     >
       {children}
-    </Button>
+    </RowOpen>
   );
 }
 
 function ActionsCell({ row, reachable }: ReachableProps) {
   const { props, menu, labelOf, keyOf } = useDataGrid();
-  const messages = useMessages();
   if (!props.rowActions) {
     return null;
   }
@@ -462,38 +403,25 @@ function ActionsCell({ row, reachable }: ReachableProps) {
         width: ACTIONS_COLUMN_WIDTH,
       }}
     >
-      <MenuTrigger
+      <RowActionsTrigger
         controller={menu}
-        payload={row}
-        className="qg-row-actions"
-        aria-label={messages.rowActions({ label: labelOf(row) })}
-        data-row-actions={keyOf(row)}
+        row={row}
+        id={keyOf(row)}
+        label={labelOf(row)}
         tabIndex={reachable ? 0 : -1}
-      >
-        <MoreIcon />
-      </MenuTrigger>
+      />
     </div>
   );
 }
 
-function RowActionsMenu() {
+function GridActionsMenu() {
   const { props, menu } = useDataGrid();
-  const { rowActions, onRowAction } = props;
-  if (!rowActions) {
-    return null;
-  }
   return (
-    <Menu
+    <RowActionsMenu
       controller={menu}
-      onAction={(value: string) => {
-        const row = menu.getPayload();
-        return row ? onRowAction?.(value, row) : undefined;
-      }}
-    >
-      <MenuContent<GridRow> align="end" data-part="row-actions-menu">
-        {(state) => (state.payload ? rowActions(state.payload) : null)}
-      </MenuContent>
-    </Menu>
+      rowActions={props.rowActions}
+      onRowAction={props.onRowAction}
+    />
   );
 }
 
@@ -931,50 +859,29 @@ function SelectAll() {
   );
 }
 
-interface SelectedCountProps {
+interface GridSelectionContentProps {
   count: number;
+  children?: ReactNode;
 }
 
-function MatchingOffer({ count }: SelectedCountProps) {
-  const { props, rows, entries, selection } = useDataGrid();
-  const messages = useMessages();
-  const { matchingCount } = props;
-  const offered =
-    !entries &&
-    !selection.allMatching &&
-    props.hasNext &&
-    count === rows.length;
-  if (!offered || !matchingCount) {
-    return null;
-  }
+function GridSelectionContent({ count, children }: GridSelectionContentProps) {
+  const { props, rows, entries, handle, selection } = useDataGrid();
   return (
-    <Button data-select-matching onClick={selection.selectMatching}>
-      <bdi>{messages.selectAllMatching({ rows: matchingCount })}</bdi>
-    </Button>
-  );
-}
-
-function SelectionSummary({ count }: SelectedCountProps) {
-  const { props, selection } = useDataGrid();
-  const messages = useMessages();
-  const locale = useLocale();
-  if (selection.allMatching) {
-    return (
-      <bdi data-selection="matching">
-        {messages.allMatchingSelected({ rows: props.matchingCount ?? "" })}
-      </bdi>
-    );
-  }
-  return (
-    <bdi data-selection="rows" data-value={count}>
-      {messages.selectedRows(countParams(count, locale))}
-    </bdi>
+    <SelectionBarContent
+      count={count}
+      allMatching={selection.allMatching}
+      matchingCount={props.matchingCount}
+      offersMatching={!entries && props.hasNext && count === rows.length}
+      onSelectMatching={selection.selectMatching}
+      onClear={handle.api.clearSelection}
+    >
+      {children}
+    </SelectionBarContent>
   );
 }
 
 function DataGridSelection({ children }: DataGridSelectionProps) {
   const { handle } = useDataGrid();
-  const messages = useMessages();
   return usePart(
     handle,
     "status",
@@ -982,20 +889,11 @@ function DataGridSelection({ children }: DataGridSelectionProps) {
     withData(
       {
         className: (status: SheetStatus) =>
-          status.selectedCount > 0
-            ? "qg-selection"
-            : "qg-selection qg-selection-empty",
+          selectionBarClass(status.selectedCount),
         children: (status: SheetStatus) => (
-          <>
-            <span role="status">
-              <SelectionSummary count={status.selectedCount} />
-            </span>
-            <MatchingOffer count={status.selectedCount} />
-            <Button data-selection-clear onClick={handle.api.clearSelection}>
-              <bdi>{messages.clearSelection}</bdi>
-            </Button>
-            <span className="qg-selection-actions">{children}</span>
-          </>
+          <GridSelectionContent count={status.selectedCount}>
+            {children}
+          </GridSelectionContent>
         ),
       },
       { "data-part": "grid-selection" },
@@ -1172,7 +1070,7 @@ function GridFrame({ children, rail, keepRow, ...props }: GridFrameProps) {
         }}
       >
         {children}
-        <RowActionsMenu />
+        <GridActionsMenu />
       </DataGridContext>
     </div>
   );

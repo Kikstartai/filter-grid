@@ -2,11 +2,11 @@
 
 import {
   SegmentedControl,
-  SegmentedControlIndicator,
   SegmentedControlItem,
 } from "@ui-sdk/react/segmented-control";
 import { useSyncExternalStore } from "react";
 
+import { SegmentedIndicator } from "./segmented-indicator";
 import { normalizeTheme, THEME_STORAGE_KEY, type Theme } from "./theme";
 
 interface ThemeOption {
@@ -79,23 +79,6 @@ function getServerTheme(): Theme | null {
   return null;
 }
 
-function subscribeNothing() {
-  return () => {};
-}
-
-function ThemeToggleIndicator() {
-  // The indicator is measured in the browser, so one in the server HTML would jump to its item on hydration.
-  const mounted = useSyncExternalStore(
-    subscribeNothing,
-    () => true,
-    () => false,
-  );
-  if (!mounted) {
-    return null;
-  }
-  return <SegmentedControlIndicator />;
-}
-
 export function ThemeToggle() {
   const theme = useSyncExternalStore(subscribe, getTheme, getServerTheme);
   return (
@@ -110,7 +93,7 @@ export function ThemeToggle() {
         }
       }}
     >
-      <ThemeToggleIndicator />
+      <SegmentedIndicator />
       {THEME_OPTIONS.map((option) => (
         <SegmentedControlItem
           key={option.theme}

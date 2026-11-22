@@ -1,13 +1,14 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useId, useState } from "react";
 
 import { CardList } from "@kikstart/query-grid-react/ui";
 import {
   SegmentedControl,
-  SegmentedControlIndicator,
   SegmentedControlItem,
 } from "@ui-sdk/react/segmented-control";
+
+import { SegmentedIndicator } from "./segmented-indicator";
 
 const COLUMN_CHOICES = [1, 2, 3, 4];
 
@@ -17,35 +18,19 @@ interface DemoCardListProps {
   maxColumns?: number;
 }
 
-function subscribeNothing(): () => void {
-  return () => undefined;
-}
-
-function ColumnsIndicator() {
-  // The indicator is measured in the browser, so one in the server HTML would jump to its item on hydration.
-  const mounted = useSyncExternalStore(
-    subscribeNothing,
-    () => true,
-    () => false,
-  );
-  if (!mounted) {
-    return null;
-  }
-  return <SegmentedControlIndicator />;
-}
-
 export function DemoCardList({
   titleField,
   badgeField,
   maxColumns = 4,
 }: DemoCardListProps) {
   const [columns, setColumns] = useState(maxColumns);
+  const labelId = useId();
   return (
     <div className="demo-card-list">
       <div className="demo-card-columns">
-        <span id="demo-card-columns-label">Max cards per row</span>
+        <span id={labelId}>Max cards per row</span>
         <SegmentedControl
-          aria-labelledby="demo-card-columns-label"
+          aria-labelledby={labelId}
           data-part="card-columns"
           value={String(columns)}
           onValueChange={(next: string | null) => {
@@ -55,7 +40,7 @@ export function DemoCardList({
             }
           }}
         >
-          <ColumnsIndicator />
+          <SegmentedIndicator />
           {COLUMN_CHOICES.map((choice) => (
             <SegmentedControlItem
               key={choice}

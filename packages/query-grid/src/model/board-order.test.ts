@@ -147,6 +147,20 @@ describe("manual order in lanes", () => {
     });
   });
 
+  test("a move next to a row that is gone is refused and leaves the lane as it was", async () => {
+    const source = createMemorySource(DEF, ROWS);
+    await expect(
+      source.reorderRow({
+        id: "a",
+        index: 0,
+        after: "gone",
+        before: null,
+        lane: "done",
+      }),
+    ).rejects.toMatchObject({ code: "unknown_row" });
+    expect((await reopen(source)).open).toContain("a");
+  });
+
   test("a move into an empty lane changes only the lane", async () => {
     const source = createMemorySource(
       DEF,

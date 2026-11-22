@@ -34,7 +34,7 @@ interface BoardOptions {
   source: BoardSource;
   reorderable?: boolean;
   onMove?: (move: BoardMove) => void;
-  onCommand?: (id: string, command: RowCommand) => void;
+  onCommand?: (id: string, command: RowCommand) => boolean;
 }
 
 interface KeptIndexes {
@@ -294,11 +294,10 @@ export const board = definePrimitive({
       const onCard = el !== undefined && event.target === el;
       const found = onCard ? readRowCommand(event) : null;
       const run = context.options().onCommand;
-      if (!found || !run || context.store.get().moving) {
+      if (!found || context.store.get().moving || !run?.(key, found)) {
         return false;
       }
       event.preventDefault();
-      run(key, found);
       return true;
     };
     return {

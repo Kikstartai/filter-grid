@@ -262,18 +262,18 @@ export function CardList(props: CardListProps) {
   const currency = useCurrency();
   const [menu] = useState(() => createMenuController<GridRow>());
   const keyOf = (row: GridRow) => readRowKey({ key: keyField }, row);
-  const runCommand = (id: string, command: RowCommand) => {
+  const runCommand = (id: string, command: RowCommand): boolean => {
     const row = rows.find((candidate) => keyOf(candidate) === id);
     if (command === "open" && row && props.onRowOpen) {
       props.onRowOpen(row);
-      return;
+      return true;
     }
     const target = command === "open" ? "data-row-open" : "data-row-actions";
-    scroller.current
-      ?.querySelector<HTMLElement>(
-        `[data-card="${CSS.escape(id)}"] [${target}]`,
-      )
-      ?.click();
+    const control = scroller.current?.querySelector<HTMLElement>(
+      `[data-card="${CSS.escape(id)}"] [${target}]`,
+    );
+    control?.click();
+    return Boolean(control);
   };
   const picker = useRowPicker({
     order: rows.map(keyOf),

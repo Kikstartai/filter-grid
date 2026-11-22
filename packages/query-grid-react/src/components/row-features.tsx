@@ -274,7 +274,7 @@ export interface RowSelectionProps {
 interface RowPickerConfig extends RowSelectionProps {
   order: string[];
   resetKey?: unknown;
-  onCommand?: (id: string, command: RowCommand) => void;
+  onCommand?: (id: string, command: RowCommand) => boolean;
 }
 
 export interface RowPicker {

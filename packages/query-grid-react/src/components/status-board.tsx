@@ -357,18 +357,18 @@ export function StatusBoard(props: StatusBoardProps) {
       ),
     ),
   );
-  const onCommand = (id: string, command: RowCommand) => {
+  const onCommand = (id: string, command: RowCommand): boolean => {
     const row = rows.get(id);
     if (command === "open" && row && props.onRowOpen) {
       props.onRowOpen(row);
-      return;
+      return true;
     }
     const target = command === "open" ? "data-row-open" : "data-row-actions";
-    columns.current
-      ?.querySelector<HTMLElement>(
-        `[data-card="${CSS.escape(id)}"] [${target}]`,
-      )
-      ?.click();
+    const control = columns.current?.querySelector<HTMLElement>(
+      `[data-card="${CSS.escape(id)}"] [${target}]`,
+    );
+    control?.click();
+    return Boolean(control);
   };
 
   const [source] = useState<BoardSource>(() => ({

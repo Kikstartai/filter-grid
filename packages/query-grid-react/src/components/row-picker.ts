@@ -22,7 +22,7 @@ export function readRowCommand(event: KeyboardEvent): RowCommand | null {
 interface PickerOptions {
   order: string[];
   onSelectedChange?: (selected: string[]) => void;
-  onCommand?: (id: string, command: RowCommand) => void;
+  onCommand?: (id: string, command: RowCommand) => boolean;
 }
 
 interface PickerState {
@@ -82,11 +82,10 @@ export const rowPicker = definePrimitive({
       const onCard = el !== undefined && event.target === el;
       const found = onCard ? readRowCommand(event) : null;
       const run = context.options().onCommand;
-      if (!found || !run) {
+      if (!found || !run?.(id, found)) {
         return false;
       }
       event.preventDefault();
-      run(id, found);
       return true;
     };
     return {

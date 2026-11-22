@@ -15,6 +15,7 @@ export interface RowMove {
   index: number;
   after: string | null;
   before: string | null;
+  lane?: string;
 }
 
 export type ReorderMode = "ready" | "switch" | "held";
@@ -38,7 +39,7 @@ export function canReorder(def: BaseGridDef): boolean {
   return getReorderField(def) !== null;
 }
 
-function listManualOrder(def: BaseGridDef): SortState[] | null {
+export function listManualOrder(def: BaseGridDef): SortState[] | null {
   const field = getReorderField(def)?.key;
   return field === undefined ? null : [{ field, direction: "asc" }];
 }

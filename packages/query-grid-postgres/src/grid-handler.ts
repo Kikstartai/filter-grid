@@ -42,7 +42,7 @@ import {
   walkExportPages,
   type SqlExecutor,
 } from "./query-runner.ts";
-import { buildMoveSql, QueryRejected } from "./sql-builder.ts";
+import { buildMoveSql, buildRowSql, QueryRejected } from "./sql-builder.ts";
 import type { PostgresGridDef } from "./storage.ts";
 
 type Route = "page" | SubRoute;
@@ -191,6 +191,7 @@ async function readReorder(
     id?: unknown;
     after?: unknown;
     before?: unknown;
+    lane?: unknown;
   } | null;
   const [id, after, before] = [body?.id, body?.after, body?.before].map(
     (value) => (isRowId(def, value) ? normalizeRowId(def, value) : null),
@@ -210,19 +211,60 @@ async function readReorder(
       field: resolveKeyField(def),
     });
   }
-  return { id, after, before };
+  const lane = body?.lane;
+  if (lane === undefined) {
+    return { id, after, before };
+  }
+  const laneField = def.laneField;
+  if (
+    typeof lane !== "string" ||
+    laneField === undefined ||
+    !isValidFieldValue(def, laneField, lane)
+  ) {
+    throw new QueryRejected("invalid_value", "invalid_value", {
+      field: laneField ?? "lane",
+    });
+  }
+  return { id, after, before, lane };
+}
+
+async function listLaneSources(
+  moves: GridMoves | undefined,
+  lane: string,
+  signal: AbortSignal,
+): Promise<string[]> {
+  if (!moves) {
+    throw new QueryRejected("not_found");
+  }
+  const transitions = await moves.transitions(signal);
+  return [
+    lane,
+    ...transitions.flatMap(([from, to]) =>
+      to === lane && from !== lane ? [from] : [],
+    ),
+  ];
 }
 
 async function moveRow(
   def: PostgresGridDef,
   execute: SqlExecutor,
   move: ReorderBody,
+  froms: string[],
 ): Promise<GridRow[]> {
-  const changed = await execute<GridRow>(buildMoveSql(def, move));
-  if (changed.length === 0) {
-    throw new QueryRejected("invalid_value", "unknown_row", { id: move.id });
+  const changed = await execute<GridRow>(buildMoveSql(def, move, froms));
+  if (changed.length > 0) {
+    return changed;
   }
-  return changed;
+  const lane = move.lane;
+  if (lane !== undefined) {
+    const [row] = await execute<GridRow>(buildRowSql(def, move.id));
+    if (row) {
+      throw new QueryRejected("transition_refused", "transition_refused", {
+        to: lane,
+      });
+    }
+  }
+  throw new QueryRejected("invalid_value", "unknown_row", { id: move.id });
 }
 
 function listExportColumns(
@@ -388,11 +430,17 @@ export function createGridHandler(config: GridHandlerConfig): GridHandler {
         const move = await readMove(def, request);
         return config.moves.change(move.id, move.to);
       }
-      case "order":
+      case "order": {
         if (!getReorderField(def)) {
           throw new QueryRejected("not_found");
         }
-        return moveRow(def, execute, await readReorder(def, request));
+        const move = await readReorder(def, request);
+        const froms =
+          move.lane === undefined
+            ? []
+            : await listLaneSources(config.moves, move.lane, signal);
+        return moveRow(def, execute, move, froms);
+      }
     }
   };
 

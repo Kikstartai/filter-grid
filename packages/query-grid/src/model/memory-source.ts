@@ -324,6 +324,13 @@ export function createMemorySource(
       if (!field || !rows.some((row) => readRowKey(def, row) === move.id)) {
         throw new SourceError("unknown_row", { id: move.id });
       }
+      const lane = def.laneField;
+      const to = move.lane;
+      if (to !== undefined && lane !== undefined) {
+        rows = rows.map((row) =>
+          readRowKey(def, row) === move.id ? { ...row, [lane]: to } : row,
+        );
+      }
       const changed = reorderRows(field, resolveKeyField(def), rows, move);
       const byId = new Map(changed.map((row) => [readRowKey(def, row), row]));
       rows = rows.map((row) => byId.get(readRowKey(def, row)) ?? row);

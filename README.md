@@ -222,7 +222,7 @@ export function Orders() {
 - The bound `FacetPanel` takes `field`, the aggregated field it shows: a layout choice, like `fields` on `FilterBar`.
 - The provider always takes a `source`. An HTTP source holds no rows, so it can sit at module scope, as above. A memory source holds its rows, so create it once per mount (`useState(() => createMemorySource(…))`).
 - A def carries `cell` functions and a source is functions, so neither crosses from a server component to a client one: the provider module is the client boundary, and a server component composes the parts inside it.
-- `def.id` names the grid: it keys the column state the provider keeps in `localStorage`. Pass `columnPersistence` to keep it elsewhere, or `NO_PERSISTENCE` to keep it nowhere.
+- `def.id` names the grid: it keys the column state and the saved views the provider keeps in `localStorage`. Pass `columnPersistence` or `viewPersistence` to keep them elsewhere, or `NO_PERSISTENCE` to keep them nowhere.
 
 The provider keeps the query in the URL through [nuqs](https://nuqs.dev), so mount a nuqs adapter once, above it: the one for your framework, or the plain React one where there is no router.
 
@@ -751,6 +751,22 @@ export const STAGES_GRID_DEF = {
 - The grid moves the row at once. Moves are saved one after another, a save that fails reloads the rows and says so, and no page loads during a drag.
 - The base `DataGrid` takes `onRowReorder(move)`, `reorder: { mode, reason, error }` and `onReorderSwitch(row)`. `useReorderOffer()` gives the bound grid's mode and the sentence for a held one.
 
+## Saved views
+
+A saved view is a name, the grid's query string (filters, Match, group, search, sort and the `view` key) and its column state (order, width, visibility, pin). The bound `SavedViews` saves the current state under a name, lists the grid's views, applies, renames and deletes them, and marks the applied one **Modified** once any of those parts differs from it, with **Save over** to keep the change.
+
+```tsx
+import { SavedViews } from "@kikstart/query-grid-react/ui";
+
+<SavedViews />;
+```
+
+- **One grid, many views.** Views are kept per `def.id`, and a name is unique within a grid, ignoring case and outer spaces. A taken or blank name is refused with `view_name_taken` or `view_name_blank`, shown from `messages.viewNameProblems`.
+- **The application owns the storage.** The provider keeps views through a `ViewPersistence` (`load` and `save(views)`, sync or async), like `ColumnPersistence`. The default is `localStorage` under `query-grid:<id>:views`; pass `viewPersistence` to keep them in a database, or `NO_PERSISTENCE` to keep them for the session only. What `load` returns goes through core's `normalizeSavedViews`, so a stored list from an older version cannot break the grid.
+- **Applying is an ordinary change.** `applyView` decodes the stored query string with the same codec as the URL and replaces the query store with a push, so Back returns to the state before it. A view no index answers falls back like a URL nobody answers, and then shows as Modified.
+- **The applied view is session state.** It is not in the URL. On load the first saved view equal to the current state counts as applied.
+- Core holds the model (`addSavedView`, `renameSavedView`, `removeSavedView`, `overwriteSavedView`, `checkViewName`, `isViewModified`, `getMatchingView`, `normalizeSavedViews`); `useSavedViews()` and the actions `saveView`, `applyView`, `renameView`, `deleteView` and `saveOverView` serve a control of your own. The base `SavedViews` in `./components` takes `views`, `appliedId`, `modified` and the callbacks.
+
 ## Row numbers
 
 `rowNumbers` on `DataGrid` adds a "#" column that numbers the rows 1, 2, 3 in the current view, under any sort and filter, counting on as keyset pages load. It is a layout choice, not the def: computed in the browser, never stored, sorted, filtered or exported. In manual order it is each row's place and follows a drag at once.
@@ -1087,6 +1103,7 @@ Every control is a UI SDK component: Select, in `multiple` mode where a field ta
 - UI SDK supplies the behaviour: `createVirtualizer` (measured variable heights, `onEnd` loads the next keyset page), `createGridFocus` and `createCellRange` (arrows, Home/End, Page keys, Shift ranges, copy as TSV across unmounted rows), `createSelection` (row checkboxes, Shift extends, select all loaded), `createReorder` (column headers and, on a manually ordered list, rows, by pointer and keyboard), `createMenuController` (one actions menu for every row) and `bindDrag` (column resize).
 - One part per row; cells are plain elements bound to the focus registry from the row's `bind`.
 - Column state is one small array, `{ key, width, visible, pinned }[]`. The base grid holds it itself unless it is given `columns` and `onColumnsChange`; under the provider it lives in one store, so the grid and a `ColumnsMenu` mounted elsewhere share it. It persists through a host-supplied `ColumnPersistence` (`load` and `save`, sync or async); under the provider `localStorage` is the default, keyed by `def.id`, and `NO_PERSISTENCE` turns it off. It is restored after mount, so the server render and the first client render agree.
+- Saved views live in a second store beside the column store, persisted through a `ViewPersistence` keyed the same way. Each holds the query string `encodeStore` writes and the column array, so modified is one string and one array compared; applying goes through `readUrlState` and the query store, never the URL.
 - Pinned columns and the select column are `position: sticky` on `inset-inline-start`; the header row is sticky to the top. The Columns menu shows, hides and pins.
 - Every mutable UI SDK object is read through `useSyncExternalStore` or a part's `state` / `children` function.
 

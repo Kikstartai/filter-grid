@@ -16,6 +16,7 @@ import {
   type ProblemParams,
   type ReasonCode,
   type ReorderCode,
+  type ViewNameProblem,
 } from "@kikstart/query-grid";
 
 export { formatList } from "@kikstart/query-grid";
@@ -164,6 +165,16 @@ export interface QueryGridMessages {
   columns: string;
   pinColumn: (params: LabelParams) => string;
   resetColumns: string;
+  savedViews: string;
+  noSavedViews: string;
+  viewModified: string;
+  saveViewAs: string;
+  saveView: string;
+  cancelRename: string;
+  saveOverView: (params: { name: string }) => string;
+  renameView: (params: { name: string }) => string;
+  deleteView: (params: { name: string }) => string;
+  viewNameProblems: Record<ViewNameProblem, string>;
   feedLoading: string;
   feedCapped: string;
   feedEnd: string;
@@ -400,6 +411,19 @@ export const DEFAULT_MESSAGES: QueryGridMessages = {
   columns: "Columns",
   pinColumn: ({ label }) => `Pin ${label}`,
   resetColumns: "Reset columns",
+  savedViews: "Views",
+  noSavedViews: "No saved views yet.",
+  viewModified: "Modified",
+  saveViewAs: "Save current view as",
+  saveView: "Save",
+  cancelRename: "Cancel",
+  saveOverView: ({ name }) => `Save over ${name}`,
+  renameView: ({ name }) => `Rename ${name}`,
+  deleteView: ({ name }) => `Delete ${name}`,
+  viewNameProblems: {
+    view_name_blank: "Enter a name.",
+    view_name_taken: "A view with that name already exists.",
+  },
   feedLoading: "loading…",
   feedCapped: "result capped, refine the filter",
   feedEnd: "end of results",

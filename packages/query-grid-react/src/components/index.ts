@@ -16,7 +16,18 @@ export {
   type ColumnState,
   type ColumnStore,
   type GridColumn,
+  type LocalStoragePersistence,
 } from "./column-state.ts";
+export {
+  createSavedViewStore,
+  type SavedViewStore,
+  type SavedViewsState,
+} from "./saved-view-store.ts";
+export {
+  SavedViews,
+  type SavedViewItem,
+  type SavedViewsProps,
+} from "./saved-views.tsx";
 export {
   BadgeCell,
   createLinkCell,

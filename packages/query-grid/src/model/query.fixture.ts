@@ -222,7 +222,7 @@ export const arbitraryQuery: fc.Arbitrary<QueryState> = fc
     combine: fc.constantFrom("and" as const, "or" as const),
     search: fc.option(arbitrarySearch),
     sorts: arbitrarySorts,
-    group: fc.option(fc.constantFrom(...WIDE_CAPABILITIES.groupFields)),
+    group: fc.shuffledSubarray(WIDE_CAPABILITIES.groupFields, { maxLength: 2 }),
     cursor: fc.option(arbitraryText),
   })
   .map(({ sorts, ...rest }) => ({ ...rest, sort: sorts }))

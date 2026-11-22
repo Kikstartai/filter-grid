@@ -50,7 +50,7 @@ afterAll(() => client.end());
 
 async function readCounters(): Promise<Record<string, Counter>> {
   const { rows } = await client.query<Counter & { status_code: string }>(
-    "SELECT status_code, row_count::float8 AS rows, total_sum::float8 AS sum, item_count_sum::float8 AS items FROM order_status_counts",
+    "SELECT status_code, sum(row_count)::float8 AS rows, sum(total_sum)::float8 AS sum, sum(item_count_sum)::float8 AS items FROM order_status_channel_counts GROUP BY status_code",
   );
   return Object.fromEntries(
     rows.map(({ status_code, ...counter }) => [status_code, counter]),
@@ -110,8 +110,8 @@ describe("generated schema", () => {
       [...counter.columns].sort(),
     );
     const triggers = await client.query<{ tgname: string }>(
-      "SELECT tgname FROM pg_trigger WHERE tgrelid = $1::regclass AND NOT tgisinternal",
-      [ORDERS_GRID_DEF.table],
+      "SELECT tgname FROM pg_trigger WHERE tgrelid = $1::regclass AND NOT tgisinternal AND starts_with(tgname, $2)",
+      [ORDERS_GRID_DEF.table, `${counter.table}_`],
     );
     expect(triggers.rows.map((row) => row.tgname).sort()).toEqual(
       [...counter.triggers].sort(),
@@ -451,6 +451,14 @@ describe("the narrowed-set tier", () => {
 describe("grouping", () => {
   const base = defaultQuery(ORDERS_GRID_DEF);
 
+  interface Pair {
+    value: string;
+    channel: string;
+    rows: number;
+    sum: number;
+    items: number;
+  }
+
   interface Grouped {
     value: string | null;
     rows: number;
@@ -468,7 +476,7 @@ describe("grouping", () => {
   test("by the aggregated field the headers are the aggregate table: every count and both sums", async () => {
     const result = await listGridGroups(ORDERS_GRID_DEF, execute, {
       ...base,
-      group: "status_code",
+      group: ["status_code"],
     });
     expect(result.source).toBe("aggregate");
     const real = await groupWhere("status_code", "true");
@@ -485,10 +493,72 @@ describe("grouping", () => {
     }
   }, 60_000);
 
+  test("status then channel is one aggregate read: every pair's count and sums equal a live GROUP BY, and a leaf counts its own rows", async () => {
+    const query: QueryState = {
+      ...base,
+      group: ["status_code", "channel"],
+      filters: [anyOf("status_code", "failed", "refunded")],
+    };
+    const result = await listGridGroups(ORDERS_GRID_DEF, execute, query);
+    expect(result.source).toBe("aggregate");
+    const { rows: real } = await client.query<Pair>(
+      "SELECT status_code::text AS value, channel::text AS channel, count(*)::float8 AS rows, sum(total)::float8 AS sum, sum(item_count)::float8 AS items FROM orders WHERE status_code IN ('failed', 'refunded') GROUP BY status_code, channel",
+    );
+    const pairs = result.groups.flatMap((group) =>
+      (group.children ?? []).map((child) => ({
+        value: group.value,
+        channel: child.value,
+        rows: child.count,
+        sum: child.sums?.total ?? 0,
+        items: child.sums?.item_count ?? 0,
+      })),
+    );
+    expect(
+      pairs.sort(
+        (a, b) =>
+          a.value.localeCompare(b.value) || a.channel.localeCompare(b.channel),
+      ),
+    ).toEqual(
+      real.sort(
+        (a, b) =>
+          a.value.localeCompare(b.value) || a.channel.localeCompare(b.channel),
+      ),
+    );
+    for (const group of result.groups) {
+      const children = group.children ?? [];
+      expect(group.count).toBe(
+        children.reduce((sum, child) => sum + child.count, 0),
+      );
+    }
+    const [first] = result.groups;
+    const [leaf] = first.children ?? [];
+    const leafQuery = getGroupQuery(ORDERS_GRID_DEF, query, [
+      first.value,
+      leaf.value,
+    ]);
+    expect(
+      (await getGridCount(ORDERS_GRID_DEF, execute, leafQuery, true)).count,
+    ).toBe(leaf.count);
+    const page = await listGridPage(ORDERS_GRID_DEF, execute, leafQuery, 50);
+    for (const row of page.rows) {
+      expect([row.status_code, row.channel]).toEqual([first.value, leaf.value]);
+    }
+  }, 60_000);
+
+  test("a second level under a filter the aggregate cannot hold is refused", async () => {
+    await expect(
+      listGridGroups(ORDERS_GRID_DEF, execute, {
+        ...base,
+        group: ["status_code", "channel"],
+        filters: [anyOf("region", "windhoek")],
+      }),
+    ).rejects.toMatchObject({ code: "unindexed_query" });
+  });
+
   test("by the counted field under another filter the headers are capped live counts", async () => {
     const result = await listGridGroups(ORDERS_GRID_DEF, execute, {
       ...base,
-      group: "status_code",
+      group: ["status_code"],
       filters: [anyOf("region", "windhoek")],
     });
     expect(result.source).toBe("capped");
@@ -505,7 +575,7 @@ describe("grouping", () => {
   test("by another field over a narrowed set it is one live GROUP BY, with an empty group", async () => {
     const result = await listGridGroups(ORDERS_GRID_DEF, execute, {
       ...base,
-      group: "assignee",
+      group: ["assignee"],
       filters: [since(30)],
     });
     expect(result).toMatchObject({ source: "live", truncated: false });
@@ -525,7 +595,7 @@ describe("grouping", () => {
   test("a lookup field reads each group's label in the same statement", async () => {
     const result = await listGridGroups(ORDERS_GRID_DEF, execute, {
       ...base,
-      group: "customer_id",
+      group: ["customer_id"],
       filters: [since(10)],
     });
     expect(result.source).toBe("live");
@@ -542,7 +612,7 @@ describe("grouping", () => {
     try {
       await listGridGroups(ORDERS_GRID_DEF, execute, {
         ...base,
-        group: "region",
+        group: ["region"],
       });
     } catch (error) {
       refusal = error;
@@ -556,7 +626,7 @@ describe("grouping", () => {
   test("the rows of one group are the ordinary keyset page with that value added", async () => {
     const query: QueryState = {
       ...base,
-      group: "region",
+      group: ["region"],
       filters: [anyOf("status_code", "failed")],
     };
     const headers = await listGridGroups(ORDERS_GRID_DEF, execute, query);
@@ -564,7 +634,7 @@ describe("grouping", () => {
     const page = await listGridPage(
       ORDERS_GRID_DEF,
       execute,
-      getGroupQuery(ORDERS_GRID_DEF, query, largest.value),
+      getGroupQuery(ORDERS_GRID_DEF, query, [largest.value]),
       1000,
     );
     expect(page.rows).toHaveLength(largest.count);
@@ -577,7 +647,7 @@ describe("grouping", () => {
         await getGridCount(
           ORDERS_GRID_DEF,
           execute,
-          { ...query, group: null },
+          { ...query, group: [] },
           true,
         )
       ).count,
@@ -733,7 +803,7 @@ describe("totals", () => {
   test("a result over the cap has no total for any field, each with the reason", async () => {
     const totals = await listGridTotals(ORDERS_GRID_DEF, execute, {
       ...base,
-      filters: [anyOf("channel", "web")],
+      filters: [anyOf("region", "gauteng")],
     });
     const refused = { code: "over_cap", params: { cap: 10000 } };
     expect(totals).toEqual([

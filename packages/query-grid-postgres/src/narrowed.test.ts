@@ -381,7 +381,7 @@ describe("getNarrowedSizes", () => {
       execute,
       {
         ...BASE,
-        group: "region",
+        group: ["region"],
         filters: [
           { field: "region", op: "any_of", values: ["north"] },
           { field: "total", op: "greater_or_equal", value: "100" },

@@ -24,7 +24,11 @@ export const GROUP_LIMIT = 200;
 export const BLANK_GROUP = "_empty";
 
 export interface GroupState {
+  key: string;
+  path: string[];
   header: GroupHeader;
+  averages: Record<string, number | null> | null;
+  children: GroupState[] | null;
   expanded: boolean;
   rows: GridRow[];
   hasNext: boolean;
@@ -44,26 +48,51 @@ export interface GroupingState {
 export interface Grouping {
   getState: () => GroupingState;
   subscribe: (listener: Listener) => () => void;
-  toggle: (value: string) => void;
-  loadMore: (value: string) => void;
+  toggle: (key: string) => void;
+  loadMore: (key: string) => void;
+}
+
+export function getAverage(sum: number, rows: number): number | null {
+  return rows > 0 ? sum / rows : null;
+}
+
+export function listAverages(
+  sums: Record<string, number> | null,
+  rows: number,
+): Record<string, number | null> | null {
+  if (!sums) {
+    return null;
+  }
+  return Object.fromEntries(
+    Object.entries(sums).map(([key, sum]) => [key, getAverage(sum, rows)]),
+  );
+}
+
+// One level keeps the bare value; two levels key every header by its whole path, so a value can never read as a path.
+export function toGroupKey(path: string[], levels: number): string {
+  return levels === 1 ? path[0] : JSON.stringify(path);
 }
 
 export function getGroupQuery(
   def: BaseGridDef,
   query: QueryState,
-  value: string,
+  path: string[],
 ): QueryState {
-  const field = query.group === null ? null : getField(def, query.group);
-  if (!field) {
+  const levels = query.group.flatMap((key, at) => {
+    const field = getField(def, key);
+    return field && at < path.length ? [{ field, value: path[at] }] : [];
+  });
+  if (levels.length === 0) {
     return query;
   }
+  const keys = levels.map((level) => level.field.key);
   return {
     ...query,
-    group: null,
+    group: [],
     cursor: null,
     filters: [
-      ...query.filters.filter((filter) => filter.field !== field.key),
-      toGroupFilter(field, value),
+      ...query.filters.filter((filter) => !keys.includes(filter.field)),
+      ...levels.map((level) => toGroupFilter(level.field, level.value)),
     ],
   };
 }
@@ -122,15 +151,63 @@ export function sortGroups(
   return [...groups].sort((a, b) => order(a.value) - order(b.value));
 }
 
-function closedGroup(header: GroupHeader): GroupState {
+function closedGroup(
+  def: BaseGridDef,
+  group: string[],
+  header: GroupHeader,
+  parent: string[],
+): GroupState {
+  const path = [...parent, header.value];
+  const nested = group[path.length];
   return {
+    key: toGroupKey(path, group.length),
+    path,
     header,
+    averages: listAverages(header.sums, header.count),
+    children:
+      nested === undefined
+        ? null
+        : sortGroups(def, nested, header.children ?? []).map((child) =>
+            closedGroup(def, group, child, path),
+          ),
     expanded: false,
     rows: [],
     hasNext: false,
     status: "idle",
     error: null,
   };
+}
+
+function patchGroups(
+  groups: GroupState[],
+  key: string,
+  patch: Partial<GroupState>,
+): GroupState[] {
+  return groups.map((group) => {
+    if (group.key === key) {
+      return { ...group, ...patch };
+    }
+    if (group.children) {
+      return { ...group, children: patchGroups(group.children, key, patch) };
+    }
+    return group;
+  });
+}
+
+export function findGroup(
+  groups: GroupState[],
+  key: string,
+): GroupState | null {
+  for (const group of groups) {
+    if (group.key === key) {
+      return group;
+    }
+    const nested = group.children ? findGroup(group.children, key) : null;
+    if (nested) {
+      return nested;
+    }
+  }
+  return null;
 }
 
 const UNANSWERED: Problem = { code: "unindexed_query", params: {} };
@@ -154,14 +231,9 @@ export function createGrouping(
   let readers = 0;
   let pending: AbortController | null = null;
 
-  const patchGroup = (value: string, patch: Partial<GroupState>) => {
+  const patchGroup = (key: string, patch: Partial<GroupState>) => {
     const state = store.get();
-    store.set({
-      ...state,
-      groups: state.groups.map((group) =>
-        group.header.value === value ? { ...group, ...patch } : group,
-      ),
-    });
+    store.set({ ...state, groups: patchGroups(state.groups, key, patch) });
   };
 
   const load = async () => {
@@ -179,8 +251,8 @@ export function createGrouping(
         loaded: true,
         source: result.source,
         truncated: result.truncated,
-        groups: sortGroups(def, query.group ?? "", result.groups).map(
-          closedGroup,
+        groups: sortGroups(def, query.group[0] ?? "", result.groups).map(
+          (header) => closedGroup(def, query.group, header, []),
         ),
       });
     } catch (error) {
@@ -190,21 +262,21 @@ export function createGrouping(
     }
   };
 
-  const openFeed = (value: string): Feed | null => {
-    const known = feeds.get(value);
+  const openFeed = (group: GroupState): Feed | null => {
+    const known = feeds.get(group.key);
     if (known) {
       return known;
     }
-    const groupQuery = getGroupQuery(def, query, value);
+    const groupQuery = getGroupQuery(def, query, group.path);
     const rows = createQueryStore(def, source.capabilities, groupQuery);
     if (rows.getQuery() !== groupQuery) {
       return null;
     }
     const feed = createFeed(rows, source, pageSize);
-    feeds.set(value, feed);
+    feeds.set(group.key, feed);
     feed.subscribe(() => {
       const { rows: loaded, hasNext, status, error } = feed.getState();
-      patchGroup(value, { rows: loaded, hasNext, status, error });
+      patchGroup(group.key, { rows: loaded, hasNext, status, error });
     });
     return feed;
   };
@@ -225,20 +297,18 @@ export function createGrouping(
         }
       };
     },
-    toggle: (value) => {
-      const group = store
-        .get()
-        .groups.find((item) => item.header.value === value);
+    toggle: (key) => {
+      const group = findGroup(store.get().groups, key);
       if (!group) {
         return;
       }
-      if (group.expanded) {
-        patchGroup(value, { expanded: false });
+      if (group.expanded || group.children) {
+        patchGroup(key, { expanded: !group.expanded });
         return;
       }
-      const feed = openFeed(value);
+      const feed = openFeed(group);
       if (!feed) {
-        patchGroup(value, {
+        patchGroup(key, {
           expanded: true,
           status: "error",
           error: UNANSWERED,
@@ -246,8 +316,8 @@ export function createGrouping(
         return;
       }
       const { rows, hasNext, status, error } = feed.getState();
-      patchGroup(value, { expanded: true, rows, hasNext, status, error });
+      patchGroup(key, { expanded: true, rows, hasNext, status, error });
     },
-    loadMore: (value) => feeds.get(value)?.loadMore(),
+    loadMore: (key) => feeds.get(key)?.loadMore(),
   };
 }

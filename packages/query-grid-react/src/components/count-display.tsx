@@ -3,7 +3,9 @@
 import { Button } from "@ui-sdk/react/button";
 
 import {
+  formatAverage,
   formatSum,
+  getAverage,
   type BaseFieldDef,
   type CountResult,
   type TotalAvailable,
@@ -134,8 +136,37 @@ export function TotalCellValue({ cell }: TotalCellProps) {
     return <bdi className="qg-muted">{messages.totalling}</bdi>;
   }
   return (
-    <bdi className="qg-total-value" data-total-sum={cell.value.sum}>
-      {formatSum(cell.field, cell.value.sum, locale, currency)}
+    <>
+      <bdi className="qg-total-value" data-total-sum={cell.value.sum}>
+        {formatSum(cell.field, cell.value.sum, locale, currency)}
+      </bdi>
+      <TotalAverage cell={cell} value={cell.value} />
+    </>
+  );
+}
+
+interface TotalAverageProps {
+  cell: TotalCell;
+  value: TotalValue;
+}
+
+function TotalAverage({ cell, value }: TotalAverageProps) {
+  const messages = useMessages();
+  const locale = useLocale();
+  const currency = useCurrency();
+  const average = getAverage(value.sum, value.rows);
+  if (average === null) {
+    return null;
+  }
+  return (
+    <bdi
+      className="qg-total-average"
+      data-total-average={average}
+      title={messages.totalAverage({ label: cell.field.label })}
+    >
+      {messages.averageValue({
+        value: formatAverage(cell.field, average, locale, currency),
+      })}
     </bdi>
   );
 }

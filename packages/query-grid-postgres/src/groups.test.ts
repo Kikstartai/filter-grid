@@ -43,7 +43,7 @@ describe("buildGroupSql", () => {
   test("it groups the filtered rows by the field, with the count and every total, largest first", () => {
     const sql = buildGroupSql(TEST_DEF, {
       ...BASE,
-      group: "region",
+      group: ["region"],
       filters: [
         { field: "total", op: "greater_or_equal", value: "100" },
         { field: "note", op: "contains", value: "gift" },
@@ -64,19 +64,19 @@ describe("buildGroupSql", () => {
           : field,
       ),
     };
-    const sql = buildGroupSql(def, { ...BASE, group: "region" });
+    const sql = buildGroupSql(def, { ...BASE, group: ["region"] });
     expect(sql.text).toContain(
       "SELECT t.region::text AS value, min(t.name)::text AS label, count(*)::float8 AS count",
     );
   });
 
   test("a field no index holds, a missing group and a group beside the search are refused", () => {
-    expect(() => buildGroupSql(TEST_DEF, { ...BASE, group: "name" })).toThrow(
+    expect(() => buildGroupSql(TEST_DEF, { ...BASE, group: ["name"] })).toThrow(
       QueryRejected,
     );
     expect(() => buildGroupSql(TEST_DEF, BASE)).toThrow(QueryRejected);
     expect(() =>
-      buildGroupSql(TEST_DEF, { ...BASE, group: "status", search: "abc" }),
+      buildGroupSql(TEST_DEF, { ...BASE, group: ["status"], search: "abc" }),
     ).toThrow(QueryRejected);
   });
 });
@@ -87,7 +87,7 @@ describe("grouping by an aggregated field", () => {
     const result = await listGridGroups(
       TEST_DEF,
       execute,
-      { ...BASE, group: "status" },
+      { ...BASE, group: ["status"] },
       undefined,
       LIMITS,
     );
@@ -122,7 +122,7 @@ describe("grouping by an aggregated field", () => {
       execute,
       {
         ...BASE,
-        group: "status",
+        group: ["status"],
         filters: [{ field: "status", op: "any_of", values: ["done"] }],
       },
       undefined,
@@ -138,7 +138,7 @@ describe("grouping by an aggregated field", () => {
     const { calls, execute } = answering(() => [{ count: counts.shift() }]);
     const query: QueryState = {
       ...BASE,
-      group: "status",
+      group: ["status"],
       sort: [{ field: "total", direction: "asc" }],
       filters: [{ field: "total", op: "greater_or_equal", value: "100" }],
     };
@@ -166,7 +166,7 @@ describe("grouping by an aggregated field", () => {
 });
 
 describe("grouping by another equality field", () => {
-  const byRegion: QueryState = { ...BASE, group: "region" };
+  const byRegion: QueryState = { ...BASE, group: ["region"] };
   const NULLABLE_REGION: PostgresGridDef = {
     ...TEST_DEF,
     fields: TEST_DEF.fields.map((field) =>
@@ -294,7 +294,7 @@ describe("a nullable counted field", () => {
   };
   const filtered: QueryState = {
     ...BASE,
-    group: "status",
+    group: ["status"],
     sort: [{ field: "total", direction: "asc" }],
     filters: [{ field: "total", op: "greater_or_equal", value: "100" }],
   };
@@ -323,7 +323,7 @@ describe("a nullable counted field", () => {
       execute,
       {
         ...BASE,
-        group: "status",
+        group: ["status"],
         filters: [{ field: "status", op: "not_blank" }],
       },
       undefined,
@@ -334,5 +334,143 @@ describe("a nullable counted field", () => {
     expect(
       calls.every((call) => !call.sql.text.includes("thing_status_counts")),
     ).toBe(true);
+  });
+});
+
+describe("two group levels", () => {
+  const NESTED_DEF: PostgresGridDef = {
+    ...TEST_DEF,
+    aggregateBy: ["status", "region"],
+    aggregateTable: "thing_counts",
+    indexes: [
+      ...TEST_DEF.indexes,
+      { filter: ["status", "region"], sort: ["created_at"] },
+    ],
+  };
+  const PAIRS = [
+    {
+      value: "open",
+      subvalue: "north",
+      count: 10,
+      total_sum: 300,
+      number_sum: 20,
+    },
+    {
+      value: "open",
+      subvalue: "south",
+      count: 20,
+      total_sum: 600,
+      number_sum: 40,
+    },
+    {
+      value: "done",
+      subvalue: "north",
+      count: 12,
+      total_sum: 400,
+      number_sum: 20,
+    },
+    { value: "done", subvalue: "south", count: 0, total_sum: 0, number_sum: 0 },
+  ];
+
+  test("both levels are one read of the aggregate table, each parent the sum of its children", async () => {
+    const { calls, execute } = answering(() => PAIRS);
+    const result = await listGridGroups(
+      NESTED_DEF,
+      execute,
+      {
+        ...BASE,
+        group: ["status", "region"],
+        filters: [{ field: "status", op: "any_of", values: ["open", "done"] }],
+      },
+      undefined,
+      LIMITS,
+    );
+    expect(calls).toHaveLength(1);
+    expect(calls[0].sql).toEqual({
+      text: "SELECT status AS value, region AS subvalue, coalesce(sum(row_count), 0)::float8 AS count, coalesce(sum(total_sum), 0)::float8 AS total_sum, coalesce(sum(number_sum), 0)::float8 AS number_sum FROM thing_counts WHERE status = ANY($1::text[]) GROUP BY status, region",
+      values: [["open", "done"]],
+    });
+    expect(result.source).toBe("aggregate");
+    expect(result.groups).toEqual([
+      {
+        value: "open",
+        label: null,
+        count: 30,
+        capped: false,
+        sums: { total: 900, number: 60 },
+        children: [
+          {
+            value: "north",
+            label: null,
+            count: 10,
+            capped: false,
+            sums: { total: 300, number: 20 },
+          },
+          {
+            value: "south",
+            label: null,
+            count: 20,
+            capped: false,
+            sums: { total: 600, number: 40 },
+          },
+        ],
+      },
+      {
+        value: "done",
+        label: null,
+        count: 12,
+        capped: false,
+        sums: { total: 400, number: 20 },
+        children: [
+          {
+            value: "north",
+            label: null,
+            count: 12,
+            capped: false,
+            sums: { total: 400, number: 20 },
+          },
+        ],
+      },
+    ]);
+  });
+
+  test("a second level on a field not aggregated, or under a filter the aggregate cannot hold, is refused before any read", async () => {
+    const { calls, execute } = answering(() => PAIRS);
+    const refused: QueryState[] = [
+      { ...BASE, group: ["status", "region"] },
+      {
+        ...BASE,
+        group: ["status", "region"],
+        filters: [{ field: "total", op: "greater_or_equal", value: "100" }],
+      },
+      { ...BASE, group: ["status", "region", "status"] },
+    ];
+    await expect(
+      listGridGroups(TEST_DEF, execute, refused[0], undefined, LIMITS),
+    ).rejects.toBeInstanceOf(QueryRejected);
+    await expect(
+      listGridGroups(NESTED_DEF, execute, refused[1], undefined, LIMITS),
+    ).rejects.toBeInstanceOf(QueryRejected);
+    await expect(
+      listGridGroups(NESTED_DEF, execute, refused[2], undefined, LIMITS),
+    ).rejects.toBeInstanceOf(QueryRejected);
+    expect(calls).toHaveLength(0);
+  });
+
+  test("the handler reads two levels from the URL", async () => {
+    const { execute } = answering(() => PAIRS);
+    const handler = createGridHandler({
+      def: NESTED_DEF,
+      execute,
+      basePath: "/api/things",
+    });
+    const response = await handler(
+      new Request("http://grid.test/api/things/groups?group=status,region"),
+    );
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as {
+      groups: { children: unknown[] }[];
+    };
+    expect(body.groups.map((group) => group.children.length)).toEqual([2, 1]);
   });
 });

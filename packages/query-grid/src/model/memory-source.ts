@@ -22,6 +22,7 @@ import {
   hasFilterOps,
   hasValidSort,
   isCombineOr,
+  isGroupShape,
   listGroupFields,
 } from "./indexes.ts";
 import { sameFilters } from "./load.ts";
@@ -61,10 +62,13 @@ export function memoryCapabilities(def: BaseGridDef): DataSourceCapabilities {
     narrowBasis: () => "",
     filterOps,
     groupFields,
+    subgroupFields: groupFields,
     canRun: (query) =>
       hasValidSort(query, thenByFields) &&
-      (query.group === null ||
-        (!isCombineOr(query) && groupFields.includes(query.group))) &&
+      (query.group.length === 0 ||
+        (!isCombineOr(query) &&
+          isGroupShape(query.group) &&
+          query.group.every((key) => groupFields.includes(key)))) &&
       hasFilterOps(filterOps, query) &&
       (query.search === null || searchFields.length > 0) &&
       sortFields.includes(query.sort[0].field),
@@ -173,6 +177,54 @@ function addToSums(
   }
 }
 
+// The in-memory filters take an empty text as blank, so its row is counted in the blank group the group query opens.
+function listMemoryGroups(
+  def: BaseGridDef,
+  totals: string[],
+  group: string[],
+  rows: GridRow[],
+): GroupHeader[] {
+  const [key, ...rest] = group;
+  if (key === undefined) {
+    return [];
+  }
+  const field = getField(def, key);
+  const labelField = field?.lookup?.labelField;
+  const grouped = new Map<string, GridRow[]>();
+  for (const row of rows) {
+    const value = toGroupValue(field, row[key] === "" ? null : row[key]);
+    if (value === null) {
+      continue;
+    }
+    const members = grouped.get(value) ?? [];
+    members.push(row);
+    grouped.set(value, members);
+  }
+  const listed = [...grouped].map(([value, members]): GroupHeader => {
+    const sums = emptySums(totals);
+    for (const row of members) {
+      addToSums(sums, totals, row);
+    }
+    const header: GroupHeader = {
+      value,
+      label: labelField ? String(members[0][labelField] ?? value) : null,
+      count: members.length,
+      capped: false,
+      sums,
+    };
+    return rest.length === 0
+      ? header
+      : {
+          ...header,
+          children: listMemoryGroups(def, totals, rest, members).slice(
+            0,
+            GROUP_LIMIT,
+          ),
+        };
+  });
+  return sortGroups(def, key, listed);
+}
+
 interface Selection {
   source: GridRow[];
   query: QueryState;
@@ -273,31 +325,12 @@ export function createMemorySource(
         .slice(0, OPTION_LIMIT);
     },
     fetchGroups: async (query) => {
-      const key = query.group;
-      if (key === null) {
-        return { groups: [], source: "live", truncated: false };
-      }
-      const field = getField(def, key);
-      const labelField = field?.lookup?.labelField;
-      const headers = new Map<string, GroupHeader>();
-      for (const row of matching(query)) {
-        // The in-memory filters take an empty text as blank, so its row is counted in the blank group the group query opens.
-        const value = toGroupValue(field, row[key] === "" ? null : row[key]);
-        if (value === null) {
-          continue;
-        }
-        const known = headers.get(value);
-        const sums = known?.sums ?? emptySums(totals);
-        addToSums(sums, totals, row);
-        headers.set(value, {
-          value,
-          label: labelField ? String(row[labelField] ?? value) : null,
-          count: (known?.count ?? 0) + 1,
-          capped: false,
-          sums,
-        });
-      }
-      const groups = sortGroups(def, key, [...headers.values()]);
+      const groups = listMemoryGroups(
+        def,
+        totals,
+        query.group,
+        matching(query),
+      );
       return {
         groups: groups.slice(0, GROUP_LIMIT),
         source: "live",

@@ -505,17 +505,34 @@ async function benchTextIndexes(client: Client): Promise<Result[]> {
 }
 
 async function benchAggregate(client: Client): Promise<Result[]> {
-  const sql = buildAggregateSql(ORDERS_GRID_DEF, [], ORDERS_GRID_DEF.laneField);
-  if (!sql) {
+  const sql = buildAggregateSql(
+    ORDERS_GRID_DEF,
+    [],
+    [ORDERS_GRID_DEF.laneField],
+  );
+  const nested = buildAggregateSql(
+    ORDERS_GRID_DEF,
+    [],
+    ORDERS_GRID_DEF.aggregateBy,
+  );
+  if (!sql || !nested) {
     return [];
   }
   const totals = ORDERS_GRID_DEF.totalFields.join(", ");
   return [
     await measure(
       client,
-      `aggregate by ${ORDERS_GRID_DEF.aggregateBy.join(", ")}`,
+      `aggregate by ${ORDERS_GRID_DEF.laneField}`,
       `every count and the sums of ${totals}`,
       sql,
+      null,
+      "aggregate",
+    ),
+    await measure(
+      client,
+      `two group levels, ${ORDERS_GRID_DEF.aggregateBy.join(" then ")}`,
+      `every pair's count and the sums of ${totals}`,
+      nested,
       null,
       "aggregate",
     ),
@@ -774,7 +791,7 @@ async function benchNarrowed(client: Client, total: number): Promise<Result[]> {
     ],
     [
       "group by region: live GROUP BY with both sums",
-      buildGroupSql(ORDERS_GRID_DEF, { ...core, group: "region" }),
+      buildGroupSql(ORDERS_GRID_DEF, { ...core, group: ["region"] }),
     ],
     [
       "a second sort column the other way: first page",
@@ -899,7 +916,7 @@ async function main(): Promise<void> {
   });
   await client.connect();
   const count = await client.query<{ count: string }>(
-    "SELECT sum(row_count) AS count FROM order_status_counts",
+    "SELECT sum(row_count) AS count FROM order_status_channel_counts",
   );
   const total = Number(count.rows[0].count);
   const results: Result[] = [];

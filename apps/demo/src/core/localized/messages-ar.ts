@@ -38,6 +38,8 @@ export const AR_MESSAGES: QueryGridMessages = {
   totalRow: "الإجمالي",
   totalling: "جارٍ الجمع…",
   totalSum: ({ label }) => `مجموع ${label}`,
+  totalAverage: ({ label }) => `متوسط ${label}`,
+  averageValue: ({ value }) => `متوسط ${value}`,
   filters: "عوامل التصفية",
   closeFilters: "إغلاق عوامل التصفية",
   filtersDescription:
@@ -150,9 +152,12 @@ export const AR_MESSAGES: QueryGridMessages = {
   matchAny: "مطابقة أيٍّ منها",
   group: "تجميع",
   groupBy: "تجميع حسب",
+  thenGroup: "ثم",
+  thenGroupBy: "ثم تجميع حسب",
   groupToggle: ({ label }) => `مجموعة ${label}`,
   groupLoadMore: "تحميل المزيد",
   chipGroup: ({ label }) => `تجميع: ${label}`,
+  chipThenGroup: ({ label }) => `ثم تجميع: ${label}`,
   moreValues: ({ count }) => `${count} أخرى`,
   fieldFilter: ({ label }) => `تصفية ${label}`,
   clearField: ({ label }) => `مسح ${label}`,
@@ -257,6 +262,10 @@ export const AR_MESSAGES: QueryGridMessages = {
       `لا فهرس يجيب عن «مطابقة أيٍّ منها» مع ${blockers}.`,
     no_group_with: ({ label, blockers }) =>
       `لا فهرس يقرأ صفوف مجموعة ${label} واحدة مع ${blockers}.`,
+    subgroup_unaggregated: ({ label }) =>
+      `المستوى الثاني يحتاج أن يكون الأول حقلاً معدوداً، و${label} ليس كذلك.`,
+    subgroup_filtered: () =>
+      "المستوى الثاني يُعدّ فقط مع عوامل تصفية على الحقول المعدودة، ومن دون بحث.",
     sort_limit: () => "الفرز لا يأخذ أعمدة أخرى.",
   },
   reasonParts: {

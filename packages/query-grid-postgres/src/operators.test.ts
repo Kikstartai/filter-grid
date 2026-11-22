@@ -342,7 +342,7 @@ describe("a filter with an index of its own", () => {
     await listGridGroups(
       DEF,
       execute,
-      { ...indexed, group: "starred" },
+      { ...indexed, group: ["starred"] },
       undefined,
       LIMITS,
     );

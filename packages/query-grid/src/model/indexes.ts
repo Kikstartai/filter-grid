@@ -21,7 +21,12 @@ import {
   resolveFieldKind,
   type FilterOp,
 } from "./operators.ts";
-import { SORT_MAX, type Filter, type QueryState } from "./query-state.ts";
+import {
+  GROUP_MAX,
+  SORT_MAX,
+  type Filter,
+  type QueryState,
+} from "./query-state.ts";
 import type { DataSourceCapabilities } from "./capabilities.ts";
 
 const GROUP_PROBE = ["x"];
@@ -273,7 +278,7 @@ export function withoutFilters(query: QueryState): QueryState {
     ...query,
     filters: [],
     combine: "and",
-    group: null,
+    group: [],
     cursor: null,
   };
 }
@@ -319,7 +324,7 @@ function planAny(planner: Planner, query: QueryState): QueryPlan | null {
 
 // A text or array filter stays in the core only when its own index answers it and nothing else needs the narrowed set: a narrowed core is counted up to the limit, which no trigram scan should be asked to do.
 function planAll(planner: Planner, query: QueryState): QueryPlan | null {
-  const base: QueryState = { ...query, combine: "and", group: null };
+  const base: QueryState = { ...query, combine: "and", group: [] };
   const equality = pick(planner, query.filters, "equality");
   const ranges = pick(planner, query.filters, "range");
   const budgeted = pick(planner, query.filters, "budgeted");
@@ -427,23 +432,51 @@ function readTier(def: IndexedGridDef): Tier {
   return tier;
 }
 
+export function isGroupShape(group: string[]): boolean {
+  return (
+    group.length <= GROUP_MAX &&
+    group.every((key, at) => group.indexOf(key) === at)
+  );
+}
+
+export function listSubgroupFields(
+  groupFields: string[],
+  aggregateBy: string[],
+): string[] {
+  return groupFields.filter((key) => aggregateBy.includes(key));
+}
+
+// A second level is read from the aggregate table, so both fields are aggregated and every filter is one the aggregate holds.
+export function isSubgroupAnswered(
+  aggregateBy: string[],
+  query: QueryState,
+): boolean {
+  return (
+    query.group.length < 2 ||
+    (query.group.every((key) => aggregateBy.includes(key)) &&
+      isAggregateQuery(aggregateBy, query))
+  );
+}
+
 function isGroupRunnable(tier: Tier, query: QueryState): boolean {
   const { group } = query;
-  if (group === null) {
+  if (group.length === 0) {
     return true;
   }
-  const filtered = query.filters.some((filter) => filter.field === group);
+  const probes: Filter[] = group
+    .filter((key) => !query.filters.some((filter) => filter.field === key))
+    .map((key) => ({ field: key, op: "any_of", values: GROUP_PROBE }));
   const grouped: QueryState = {
     ...query,
-    group: null,
-    filters: filtered
-      ? query.filters
-      : [...query.filters, { field: group, op: "any_of", values: GROUP_PROBE }],
+    group: [],
+    filters: [...query.filters, ...probes],
   };
   return (
     query.search === null &&
     !isCombineOr(query) &&
-    tier.groupFields.includes(group) &&
+    isGroupShape(group) &&
+    group.every((key) => tier.groupFields.includes(key)) &&
+    isSubgroupAnswered(listAggregateBy(tier.def), query) &&
     planQuery(tier.def, grouped) !== null
   );
 }
@@ -481,7 +514,7 @@ export function isGroupNarrowed(
   aggregateBy: string[],
   query: QueryState,
 ): boolean {
-  return query.group !== null && !aggregateBy.includes(query.group);
+  return query.group.length > 0 && !aggregateBy.includes(query.group[0]);
 }
 
 function canonical(filters: Filter[]): string[] {
@@ -544,6 +577,7 @@ export function gridDefCapabilities(
     narrowBasis: (query) => describeBasis(def, query),
     filterOps: tier.filterOps,
     groupFields: tier.groupFields,
+    subgroupFields: listSubgroupFields(tier.groupFields, aggregateBy),
     sortFields: listSortFields(readPlanner(def).sorts),
     thenByFields: tier.thenByFields,
     sortOrders: listSortOrders(readPlanner(def).sorts),

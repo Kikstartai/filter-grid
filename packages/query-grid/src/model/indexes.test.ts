@@ -403,7 +403,7 @@ describe("index helper properties", () => {
             ...query,
             filters: [],
             combine: "and",
-            group: null,
+            group: [],
             cursor: null,
           });
         }),
@@ -459,14 +459,14 @@ describe("what a field takes", () => {
 
   test("a group narrows unless the aggregate is by its field", () => {
     const by = ["status", "region"];
-    expect(isGroupNarrowed(["status"], { ...BASE, group: "region" })).toBe(
+    expect(isGroupNarrowed(["status"], { ...BASE, group: ["region"] })).toBe(
       true,
     );
-    expect(isGroupNarrowed(by, { ...BASE, group: "region" })).toBe(false);
-    expect(isGroupNarrowed(by, { ...BASE, group: "status" })).toBe(false);
-    expect(isGroupNarrowed(by, { ...BASE, group: "name" })).toBe(true);
+    expect(isGroupNarrowed(by, { ...BASE, group: ["region"] })).toBe(false);
+    expect(isGroupNarrowed(by, { ...BASE, group: ["status"] })).toBe(false);
+    expect(isGroupNarrowed(by, { ...BASE, group: ["name"] })).toBe(true);
     expect(isGroupNarrowed(by, BASE)).toBe(false);
-    expect(isGroupNarrowed([], { ...BASE, group: "status" })).toBe(true);
+    expect(isGroupNarrowed([], { ...BASE, group: ["status"] })).toBe(true);
   });
 
   test("an aggregate query picks plain values of aggregated fields only", () => {

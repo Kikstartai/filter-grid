@@ -6,6 +6,7 @@ import {
   BadgeCell,
   createLinkCell,
   FieldCell,
+  isSafeHref,
   LinkCell,
   ListCell,
 } from "./cells.tsx";
@@ -389,6 +390,39 @@ describe("ready-made cells", () => {
     expect(render(<LinkCell href="javascript:alert(1)">Docs</LinkCell>)).toBe(
       "<bdi>Docs</bdi>",
     );
+  });
+
+  test("a same-site link never reaches another host through a backslash or a stripped tab or newline", () => {
+    for (const href of [
+      "/orders/1",
+      "/",
+      "#top",
+      "?page=2",
+      "https://example.com",
+      "HTTP://example.com",
+      "mailto:a@example.com",
+      "tel:+27123",
+    ]) {
+      expect(isSafeHref(href)).toBe(true);
+    }
+    for (const href of [
+      "//evil.test",
+      "/\\evil.test",
+      "\\\\evil.test",
+      "\\/evil.test",
+      "/\t/evil.test",
+      "/\n/evil.test",
+      "/\r/evil.test",
+      "https://ok.test/\t",
+      " //evil.test",
+      "javascript:alert(1)",
+      "java\tscript:alert(1)",
+      "",
+      null,
+      undefined,
+    ]) {
+      expect(isSafeHref(href)).toBe(false);
+    }
   });
 
   test("a list cell shows the first items and counts the rest", () => {

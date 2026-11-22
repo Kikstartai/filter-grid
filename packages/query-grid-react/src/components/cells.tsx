@@ -90,11 +90,14 @@ export function LinkCell({ href, external = false, children }: LinkCellProps) {
   );
 }
 
-const SAFE_HREF = /^(https?:|mailto:|tel:|\/(?!\/)|#|\?)/i;
+const SAFE_HREF = /^(https?:|mailto:|tel:|\/(?![/\\])|#|\?)/i;
+const URL_STRIPPED = /[\t\n\r]/;
 
-// A link built from a row's own value must not become a script: only a web, mail, phone or same-site address is rendered as a link.
+// A link built from a row's own value must not become a script or leave the site: browsers read a backslash as a slash and drop tabs and newlines, so "/\evil" and "/\t/evil" both mean "//evil".
 export function isSafeHref(href: string | null | undefined): href is string {
-  return typeof href === "string" && SAFE_HREF.test(href);
+  return (
+    typeof href === "string" && !URL_STRIPPED.test(href) && SAFE_HREF.test(href)
+  );
 }
 
 export function createLinkCell(

@@ -23,7 +23,10 @@ import {
   type SortDirection,
 } from "@kikstart/query-grid";
 
-import { CardList as BaseCardList } from "../components/card-list.tsx";
+import {
+  CardList as BaseCardList,
+  type CardListProps as BaseCardListProps,
+} from "../components/card-list.tsx";
 import { ColumnsMenu as BaseColumnsMenu } from "../components/columns-menu.tsx";
 import {
   DataGrid as BaseDataGrid,
@@ -92,7 +95,7 @@ export interface DataGridRootProps extends DataGridProps {
   children: ReactNode;
 }
 
-function useGridSelection() {
+export function useGridSelection() {
   const { selection } = useQueryGridState();
   const state = useStoreValue(selection.subscribe, selection.get);
   useEffect(
@@ -415,27 +418,33 @@ export function ColumnsMenu() {
   );
 }
 
-export interface CardListProps {
+export interface CardListProps extends Pick<
+  BaseCardListProps,
+  | "rowLabel"
+  | "onRowOpen"
+  | "rowHref"
+  | "rowActions"
+  | "onRowAction"
+  | "selectionActions"
+> {
   titleField: string;
   badgeField: string;
   maxColumns?: number;
 }
 
-export function CardList({
-  titleField,
-  badgeField,
-  maxColumns,
-}: CardListProps) {
+export function CardList(props: CardListProps) {
   const { def } = useQueryGridMeta();
   const rowWindow = useRowWindow();
+  const state = useFeedState();
+  const selection = useGridSelection();
   return (
     <BaseCardList
+      {...props}
+      {...rowWindow}
+      {...selection}
       fields={def.fields}
       keyField={resolveKeyField(def)}
-      {...rowWindow}
-      titleField={titleField}
-      badgeField={badgeField}
-      maxColumns={maxColumns}
+      resetKey={state.query}
     />
   );
 }

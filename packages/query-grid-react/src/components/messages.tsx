@@ -189,6 +189,7 @@ export interface QueryGridMessages {
   exporting: string;
   exportOverLimit: (params: { limit: string; rows: string }) => string;
   boardHelp: string;
+  boardReorderHelp: string;
   boardUnavailable: string;
   moveFailed: string;
   reasons: Record<ReasonCode, (params: ReasonParams) => string>;
@@ -440,6 +441,8 @@ export const DEFAULT_MESSAGES: QueryGridMessages = {
     `An export takes at most ${limit}: ${rows} match. Narrow the filters first.`,
   boardHelp:
     "Drag a card, or press Space on it and use the arrow keys, to change its status. A column the card may not move to is skipped, and a drop outside the column it is shown in puts it back.",
+  boardReorderHelp:
+    "Drag a card, or press Space on it and use the arrow keys, to change its place in a column or its status. A column the card may not move to is skipped, and a drop outside the column it is shown in puts it back.",
   boardUnavailable:
     "No index answers the board with these filters. Clear the filters the board cannot combine with a status.",
   moveFailed: "The move failed",

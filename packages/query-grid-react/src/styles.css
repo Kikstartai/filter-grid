@@ -436,9 +436,13 @@
   background: color-mix(in oklab, var(--ui-primary) 12%, var(--ui-background));
 }
 
-:where(.qg-header-cell, .qg-resize-handle, .qg-row-check, .qg-board-card):where(
-  :focus-visible
-) {
+:where(
+  .qg-header-cell,
+  .qg-resize-handle,
+  .qg-row-check,
+  .qg-board-card,
+  .qg-card-slot
+):where(:focus-visible) {
   outline: 4px solid var(--ui-ring);
   outline-offset: -2px;
 }
@@ -683,7 +687,30 @@
 }
 
 :where(.qg-card-title, .qg-board-card-title) {
+  flex: 1 1 auto;
+  min-inline-size: 0;
   font-weight: 600;
+}
+
+:where(.qg-board-card-head) {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-spacing);
+}
+
+:where(.qg-card-slot) {
+  border-radius: var(--ui-radius);
+}
+
+:where(
+  .qg-card:has(.qg-row-check[data-checked]),
+  .qg-board-card:has(.qg-row-check[data-checked])
+) {
+  background: var(--ui-muted);
+}
+
+:where(.qg-board-card) :where(.qg-row-check, .qg-row-actions, .qg-row-open) {
+  cursor: pointer;
 }
 
 :where(.qg-badge) {

@@ -8,6 +8,8 @@ import {
   type Virtualizer,
 } from "@ui-sdk/core";
 
+import { readRowCommand, type RowCommand } from "./row-picker.ts";
+
 export const CARD_HEIGHT = 90;
 export const CARD_GAP = 8;
 const CARD_EXTENT = CARD_HEIGHT + CARD_GAP;
@@ -17,6 +19,8 @@ export interface BoardMove {
   from: string;
   to: string;
   index: number;
+  after: string | null;
+  before: string | null;
 }
 
 export interface BoardSource {
@@ -27,7 +31,9 @@ export interface BoardSource {
 
 interface BoardOptions {
   source: BoardSource;
+  reorderable?: boolean;
   onMove?: (move: BoardMove) => void;
+  onCommand?: (id: string, command: RowCommand) => void;
 }
 
 interface KeptIndexes {
@@ -53,7 +59,12 @@ interface BoardState {
 /** @internal */
 export const board = definePrimitive({
   name: "query-grid-board",
-  options: { source: "value", onMove: "callback" },
+  options: {
+    source: "value",
+    reorderable: "value",
+    onMove: "callback",
+    onCommand: "callback",
+  },
   state: (_options: BoardOptions): BoardState => ({
     lists: {},
     moving: null,
@@ -70,15 +81,25 @@ export const board = definePrimitive({
       key: "lists",
       draft: "moving",
       set: (value, details) => {
-        if (details.from === details.to) {
+        const { key, from, to, index } = details;
+        const lists = context.store.get().lists;
+        const within = from === to;
+        if (
+          within &&
+          (!context.options().reorderable ||
+            (lists[from] ?? []).indexOf(key) === index)
+        ) {
           return false;
         }
         context.store.set({ lists: value });
+        const placed = value[to] ?? [];
         context.options().onMove?.({
-          id: details.key,
-          from: details.from,
-          to: details.to,
-          index: details.index,
+          id: key,
+          from,
+          to,
+          index,
+          after: placed[index - 1] ?? null,
+          before: placed[index + 1] ?? null,
         });
         return true;
       },
@@ -263,9 +284,26 @@ export const board = definePrimitive({
       context.store.set({
         lists: { ...context.store.get().lists, [list]: ids },
       });
+    // A control inside the card keeps its own keys; only the card itself opens or shows its menu.
+    const command = (
+      event: KeyboardEvent,
+      key: string,
+      el: HTMLElement | undefined,
+    ): boolean => {
+      const onCard = el !== undefined && event.target === el;
+      const found = onCard ? readRowCommand(event) : null;
+      const run = context.options().onCommand;
+      if (!found || !run || context.store.get().moving) {
+        return false;
+      }
+      event.preventDefault();
+      run(key, found);
+      return true;
+    };
     return {
       roving,
       transfer,
+      command,
       virtualFor,
       bindColumn,
       watchDrag,
@@ -289,7 +327,10 @@ export const board = definePrimitive({
       }),
       on: {
         keydown: (event, { el, api, key }) => {
-          if (!api.transfer.keydown(event, key) && el) {
+          if (api.command(event, key, el) || api.transfer.keydown(event, key)) {
+            return;
+          }
+          if (el) {
             api.roving.keydown(event, el);
           }
         },

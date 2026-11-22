@@ -1,9 +1,11 @@
 "use client";
 
 import { createVirtualizer } from "@ui-sdk/core";
+import { createMenuController, type MenuController } from "@ui-sdk/react/menu";
+import { usePart } from "@ui-sdk/react/primitive";
 import { useEffect, useRef, useState, type RefObject } from "react";
 
-import { readRowKey, type GridRow } from "@kikstart/query-grid";
+import { formatValue, readRowKey, type GridRow } from "@kikstart/query-grid";
 
 import { FeedNotice, isWindowBlank, LoadedText } from "./feed-notice.tsx";
 import type { FieldDef, RowWindow } from "./fields.ts";
@@ -13,7 +15,19 @@ import {
   useLocale,
   useMessages,
 } from "./messages.tsx";
-import { FILL_COLUMN_STYLE } from "./part-props.ts";
+import { FILL_COLUMN_STYLE, withData } from "./part-props.ts";
+import {
+  PickerCheckBox,
+  PickerSelectionBar,
+  RowActionsMenu,
+  RowActionsTrigger,
+  RowOpen,
+  useRowPicker,
+  type PickerHandle,
+  type RowFeatureProps,
+  type RowSelectionProps,
+} from "./row-features.tsx";
+import type { RowCommand } from "./row-picker.ts";
 import { useLatest } from "./use-latest.ts";
 import { useVirtualItems } from "./use-virtual-items.ts";
 
@@ -72,54 +86,108 @@ function CardValue({ field, row }: CardValueProps) {
   return <bdi>{formatCell(messages, field, value, locale, currency)}</bdi>;
 }
 
-interface CardProps {
-  index: number;
+interface CardFeatures extends RowFeatureProps {
+  handle: PickerHandle;
+  menu: MenuController<GridRow>;
+  labelOf: (row: GridRow) => string;
+}
+
+interface CardContentProps {
   id: string;
   row: GridRow;
+  features: CardFeatures;
+}
+
+function CardActions({ id, row, features }: CardContentProps) {
+  if (!features.rowActions) {
+    return null;
+  }
+  return (
+    <RowActionsTrigger
+      controller={features.menu}
+      row={row}
+      id={id}
+      label={features.labelOf(row)}
+      tabIndex={-1}
+    />
+  );
+}
+
+interface CardBodyProps extends CardContentProps {
   fields: FieldDef[];
 }
 
-function Card({ index, id, row, fields }: CardProps) {
+function CardBody({ id, row, fields, features }: CardBodyProps) {
   const messages = useMessages();
   const locale = useLocale();
   const currency = useCurrency();
   const [title, badge, ...rest] = fields;
   return (
-    <article data-card={id} data-index={index} className="qg-card-slot">
-      <div className="qg-card">
-        <div className="qg-card-head">
-          <div className="qg-card-title">
+    <div className="qg-card">
+      <div className="qg-card-head">
+        <PickerCheckBox handle={features.handle} id={id} />
+        <div className="qg-card-title">
+          <RowOpen
+            row={row}
+            id={id}
+            onRowOpen={features.onRowOpen}
+            rowHref={features.rowHref}
+          >
             <bdi>{title.label}</bdi> <CardValue field={title} row={row} />
-          </div>
-          <span className="qg-badge" data-value={String(row[badge.key] ?? "")}>
-            <CardValue field={badge} row={row} />
-          </span>
+          </RowOpen>
         </div>
-        <dl className="qg-card-details">
-          {rest.flatMap((field) => {
-            const text = formatCell(
-              messages,
-              field,
-              row[field.key] ?? null,
-              locale,
-              currency,
-            );
-            return text
-              ? [
-                  <div key={field.key} className="qg-card-detail">
-                    <dt>
-                      <bdi>{field.label}:</bdi>
-                    </dt>
-                    <dd>
-                      <CardValue field={field} row={row} />
-                    </dd>
-                  </div>,
-                ]
-              : [];
-          })}
-        </dl>
+        <span className="qg-badge" data-value={String(row[badge.key] ?? "")}>
+          <CardValue field={badge} row={row} />
+        </span>
+        <CardActions id={id} row={row} features={features} />
       </div>
-    </article>
+      <dl className="qg-card-details">
+        {rest.flatMap((field) => {
+          const text = formatCell(
+            messages,
+            field,
+            row[field.key] ?? null,
+            locale,
+            currency,
+          );
+          return text
+            ? [
+                <div key={field.key} className="qg-card-detail">
+                  <dt>
+                    <bdi>{field.label}:</bdi>
+                  </dt>
+                  <dd>
+                    <CardValue field={field} row={row} />
+                  </dd>
+                </div>,
+              ]
+            : [];
+        })}
+      </dl>
+    </div>
+  );
+}
+
+interface CardProps extends CardBodyProps {
+  index: number;
+}
+
+function Card({ index, id, row, fields, features }: CardProps) {
+  return usePart(
+    features.handle,
+    "card",
+    { value: id },
+    withData(
+      {
+        className: "qg-card-slot",
+        "aria-label": features.labelOf(row),
+        children: (
+          <CardBody id={id} row={row} fields={fields} features={features} />
+        ),
+      },
+      { "data-card": id, "data-index": index },
+    ),
+    "article",
   );
 }
 
@@ -131,10 +199,11 @@ interface CardLineProps {
   rows: GridRow[];
   keyField?: string;
   fields: FieldDef[];
+  features: CardFeatures;
 }
 
 function CardLine(props: CardLineProps) {
-  const { virtual, line, start, columns, keyField, fields } = props;
+  const { virtual, line, start, columns, keyField, fields, features } = props;
   const first = line * columns;
   const rows = props.rows.slice(first, first + columns);
   return (
@@ -161,6 +230,7 @@ function CardLine(props: CardLineProps) {
             id={id}
             row={row}
             fields={fields}
+            features={features}
           />
         );
       })}
@@ -168,12 +238,14 @@ function CardLine(props: CardLineProps) {
   );
 }
 
-export interface CardListProps extends RowWindow {
+export interface CardListProps
+  extends RowWindow, RowFeatureProps, RowSelectionProps {
   fields: FieldDef[];
   titleField: string;
   badgeField: string;
   keyField?: string;
   maxColumns?: number;
+  resetKey?: unknown;
 }
 
 export function CardList(props: CardListProps) {
@@ -186,6 +258,30 @@ export function CardList(props: CardListProps) {
   const { items, size } = useVirtualItems(virtual);
   const scroller = useRef<HTMLDivElement | null>(null);
   const shownColumns = useRef(columns);
+  const locale = useLocale();
+  const currency = useCurrency();
+  const [menu] = useState(() => createMenuController<GridRow>());
+  const keyOf = (row: GridRow) => readRowKey({ key: keyField }, row);
+  const runCommand = (id: string, command: RowCommand) => {
+    const row = rows.find((candidate) => keyOf(candidate) === id);
+    if (command === "open" && row && props.onRowOpen) {
+      props.onRowOpen(row);
+      return;
+    }
+    const target = command === "open" ? "data-row-open" : "data-row-actions";
+    scroller.current
+      ?.querySelector<HTMLElement>(
+        `[data-card="${CSS.escape(id)}"] [${target}]`,
+      )
+      ?.click();
+  };
+  const picker = useRowPicker({
+    order: rows.map(keyOf),
+    resetKey: props.resetKey,
+    selectionKey: props.selectionKey,
+    onSelectionChange: props.onSelectionChange,
+    onCommand: runCommand,
+  });
 
   useEffect(() => {
     virtual.refresh();
@@ -218,11 +314,31 @@ export function CardList(props: CardListProps) {
   if (isWindowBlank(props) || fields.length < 2) {
     return <FeedNotice {...props} />;
   }
+  const title = fields[0];
+  const features: CardFeatures = {
+    handle: picker.handle,
+    menu,
+    labelOf: (row) =>
+      props.rowLabel?.(row) ??
+      formatValue(title, row[title.key] ?? null, locale, currency),
+    onRowOpen: props.onRowOpen,
+    rowHref: props.rowHref,
+    rowActions: props.rowActions,
+    onRowAction: props.onRowAction,
+  };
   return (
     <div className="qg-list" data-part="list" style={FILL_COLUMN_STYLE}>
       <div className="qg-status">
         <LoadedText rows={rows} loading={props.loading} pages={props.pages} />
       </div>
+      <PickerSelectionBar
+        picker={picker}
+        matchingCount={props.matchingCount}
+        hasNext={props.hasNext}
+        part="list-selection"
+      >
+        {props.selectionActions}
+      </PickerSelectionBar>
       <div
         className="qg-list-scroller"
         data-part="list-scroller"
@@ -259,10 +375,16 @@ export function CardList(props: CardListProps) {
               rows={rows}
               keyField={keyField}
               fields={fields}
+              features={features}
             />
           ))}
         </div>
       </div>
+      <RowActionsMenu
+        controller={menu}
+        rowActions={props.rowActions}
+        onRowAction={props.onRowAction}
+      />
     </div>
   );
 }

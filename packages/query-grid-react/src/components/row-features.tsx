@@ -7,13 +7,26 @@ import {
   MenuTrigger,
   type MenuController,
 } from "@ui-sdk/react/menu";
-import type { MouseEvent as ReactMouseEvent, ReactNode } from "react";
+import {
+  usePart,
+  usePrimitive,
+  type PrimitiveHandle,
+} from "@ui-sdk/react/primitive";
+import {
+  useEffect,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+  type ReactNode,
+} from "react";
 
 import type { GridRow } from "@kikstart/query-grid";
 
 import { isSafeHref } from "./cells.tsx";
 import { CheckIcon, MoreIcon } from "./icons.tsx";
+import type { GridSelection } from "./data-grid.tsx";
 import { countParams, useLocale, useMessages } from "./messages.tsx";
+import { withData } from "./part-props.ts";
+import { rowPicker, type PickerStatus, type RowCommand } from "./row-picker.ts";
 
 export interface RowFeatureProps {
   rowLabel?: (row: GridRow) => string;
@@ -21,20 +34,6 @@ export interface RowFeatureProps {
   rowHref?: (row: GridRow) => string | null;
   rowActions?: (row: GridRow) => ReactNode;
   onRowAction?: (value: string, row: GridRow) => unknown;
-}
-
-export type RowCommand = "open" | "menu";
-
-export function readRowCommand(event: KeyboardEvent): RowCommand | null {
-  const plain =
-    !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey;
-  if (event.key === "Enter" && plain) {
-    return "open";
-  }
-  if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) {
-    return "menu";
-  }
-  return null;
 }
 
 export function isPlainClick(event: ReactMouseEvent): boolean {
@@ -264,4 +263,136 @@ export function SelectionBarContent(props: SelectionBarProps) {
 
 export function selectionBarClass(count: number): string {
   return count > 0 ? "qg-selection" : "qg-selection qg-selection-empty";
+}
+
+export interface RowSelectionProps {
+  onSelectionChange?: (selection: GridSelection) => void;
+  selectionKey?: unknown;
+  matchingCount?: string | null;
+  selectionActions?: ReactNode;
+}
+
+interface RowPickerConfig extends RowSelectionProps {
+  order: string[];
+  resetKey?: unknown;
+  onCommand?: (id: string, command: RowCommand) => void;
+}
+
+export interface RowPicker {
+  handle: PickerHandle;
+  total: number;
+  allMatching: boolean;
+  selectMatching: () => void;
+}
+
+export type PickerHandle = PrimitiveHandle<typeof rowPicker>;
+
+export function useRowPicker(config: RowPickerConfig): RowPicker {
+  const { order, resetKey, selectionKey, onSelectionChange } = config;
+  const [allMatching, setAllMatching] = useState(false);
+  const [seen, setSeen] = useState({ resetKey, selectionKey });
+  const [epoch, setEpoch] = useState(0);
+  if (seen.resetKey !== resetKey || seen.selectionKey !== selectionKey) {
+    setSeen({ resetKey, selectionKey });
+    setEpoch(epoch + 1);
+    setAllMatching(false);
+  }
+  const handle = usePrimitive(rowPicker, {
+    order,
+    onSelectedChange: (ids: string[]) => {
+      const all = allMatching && ids.length > 0 && ids.length === order.length;
+      setAllMatching(all);
+      onSelectionChange?.({ ids, allMatching: all });
+    },
+    onCommand: config.onCommand,
+  });
+
+  useEffect(() => {
+    if (epoch > 0) {
+      handle.api.clear();
+    }
+  }, [handle, epoch]);
+
+  const loaded = order.length;
+  useEffect(() => {
+    if (allMatching && loaded > 0) {
+      handle.api.selectAll();
+    }
+  }, [handle, allMatching, loaded]);
+
+  return {
+    handle,
+    total: order.length,
+    allMatching,
+    selectMatching: () => {
+      setAllMatching(true);
+      onSelectionChange?.({ ids: order, allMatching: true });
+    },
+  };
+}
+
+interface PickerSelectionBarProps {
+  picker: RowPicker;
+  matchingCount?: string | null;
+  hasNext: boolean;
+  part: string;
+  children?: ReactNode;
+}
+
+export function PickerSelectionBar({
+  picker,
+  matchingCount,
+  hasNext,
+  part,
+  children,
+}: PickerSelectionBarProps) {
+  const { handle, total, allMatching, selectMatching } = picker;
+  return usePart(
+    handle,
+    "status",
+    {},
+    withData(
+      {
+        className: (status: PickerStatus) =>
+          selectionBarClass(status.selectedCount),
+        children: (status: PickerStatus) => (
+          <SelectionBarContent
+            count={status.selectedCount}
+            allMatching={allMatching}
+            matchingCount={matchingCount}
+            offersMatching={hasNext && status.selectedCount === total}
+            onSelectMatching={selectMatching}
+            onClear={handle.api.clear}
+          >
+            {children}
+          </SelectionBarContent>
+        ),
+      },
+      { "data-part": part },
+    ),
+    "div",
+  );
+}
+
+interface PickerCheckBoxProps {
+  handle: PickerHandle;
+  id: string;
+}
+
+export function PickerCheckBox({ handle, id }: PickerCheckBoxProps) {
+  const messages = useMessages();
+  return usePart(
+    handle,
+    "check",
+    { value: id },
+    withData(
+      {
+        className: "qg-row-check",
+        "aria-label": messages.selectRow,
+        children: <CheckIcon size={12} />,
+      },
+      { "data-select-row": id },
+    ),
+    "span",
+  );
 }

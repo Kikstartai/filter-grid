@@ -219,6 +219,8 @@ export const AF_MESSAGES: QueryGridMessages = {
     `'n Uitvoer neem hoogstens ${limit}: ${rows} pas. Vernou eers die filters.`,
   boardHelp:
     "Sleep 'n kaart, of druk Spasie daarop en gebruik die pyltjiesleutels, om sy status te verander. 'n Kolom waarheen die kaart nie mag skuif nie, word oorgeslaan, en 'n val buite die kolom waarin dit gewys word, sit dit terug.",
+  boardReorderHelp:
+    "Sleep 'n kaart, of druk Spasie daarop en gebruik die pyltjiesleutels, om sy plek in 'n kolom of sy status te verander. 'n Kolom waarheen die kaart nie mag skuif nie, word oorgeslaan, en 'n val buite die kolom waarin dit gewys word, sit dit terug.",
   boardUnavailable:
     "Geen indeks beantwoord die bord met hierdie filters nie. Verwyder die filters wat die bord nie met 'n status kan kombineer nie.",
   moveFailed: "Die skuif het misluk",

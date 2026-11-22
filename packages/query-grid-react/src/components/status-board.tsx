@@ -1,15 +1,17 @@
 "use client";
 
 import type { Virtualizer } from "@ui-sdk/core";
+import { createMenuController, type MenuController } from "@ui-sdk/react/menu";
 import {
   usePart,
   usePrimitive,
   type PrimitiveHandle,
 } from "@ui-sdk/react/primitive";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   formatCount,
+  formatValue,
   readRowKey,
   type BaseFieldDef,
   type GridRow,
@@ -29,6 +31,18 @@ import {
   useMessages,
 } from "./messages.tsx";
 import { FILL_COLUMN_STYLE, withData } from "./part-props.ts";
+import {
+  PickerCheckBox,
+  PickerSelectionBar,
+  RowActionsMenu,
+  RowActionsTrigger,
+  RowOpen,
+  useRowPicker,
+  type PickerHandle,
+  type RowFeatureProps,
+  type RowSelectionProps,
+} from "./row-features.tsx";
+import type { RowCommand } from "./row-picker.ts";
 import { useLatest } from "./use-latest.ts";
 import { useVirtualItems } from "./use-virtual-items.ts";
 
@@ -46,9 +60,11 @@ export interface BoardLane {
 export interface BoardMoveDetails {
   from: string;
   index: number;
+  after: string | null;
+  before: string | null;
 }
 
-export interface StatusBoardProps {
+export interface StatusBoardProps extends RowFeatureProps, RowSelectionProps {
   lanes: BoardLane[];
   fields: BaseFieldDef[];
   titleField: string;
@@ -59,17 +75,55 @@ export interface StatusBoardProps {
     details: BoardMoveDetails,
   ) => void | Promise<unknown>;
   canMove: (from: string, to: string) => boolean;
+  reorderable?: boolean;
   message?: string | null;
   keyField?: string;
 }
 
+interface CardFeatures extends RowFeatureProps {
+  picker: PickerHandle;
+  menu: MenuController<GridRow>;
+  labelOf: (row: GridRow) => string;
+}
+
 interface BoardCardBodyProps {
+  id: string;
   row: GridRow | undefined;
   title: BaseFieldDef;
   details: BaseFieldDef[];
+  features: CardFeatures;
 }
 
-function BoardCardBody({ row, title, details }: BoardCardBodyProps) {
+interface BoardCardActionsProps {
+  id: string;
+  row: GridRow;
+  features: CardFeatures;
+}
+
+function BoardCardActions({ id, row, features }: BoardCardActionsProps) {
+  if (!features.rowActions) {
+    return null;
+  }
+  return (
+    <span onPointerDown={(event) => event.stopPropagation()}>
+      <RowActionsTrigger
+        controller={features.menu}
+        row={row}
+        id={id}
+        label={features.labelOf(row)}
+        tabIndex={-1}
+      />
+    </span>
+  );
+}
+
+function BoardCardBody({
+  id,
+  row,
+  title,
+  details,
+  features,
+}: BoardCardBodyProps) {
   const messages = useMessages();
   const locale = useLocale();
   const currency = useCurrency();
@@ -78,17 +132,28 @@ function BoardCardBody({ row, title, details }: BoardCardBodyProps) {
   }
   return (
     <>
-      <div className="qg-board-card-title">
-        <bdi>
-          {title.label}{" "}
-          {formatCell(
-            messages,
-            title,
-            row[title.key] ?? null,
-            locale,
-            currency,
-          )}
-        </bdi>
+      <div className="qg-board-card-head">
+        <PickerCheckBox handle={features.picker} id={id} />
+        <div className="qg-board-card-title">
+          <RowOpen
+            row={row}
+            id={id}
+            onRowOpen={features.onRowOpen}
+            rowHref={features.rowHref}
+          >
+            <bdi>
+              {title.label}{" "}
+              {formatCell(
+                messages,
+                title,
+                row[title.key] ?? null,
+                locale,
+                currency,
+              )}
+            </bdi>
+          </RowOpen>
+        </div>
+        <BoardCardActions id={id} row={row} features={features} />
       </div>
       {details.map((field) => (
         <div key={field.key} className="qg-board-card-detail">
@@ -108,12 +173,11 @@ function BoardCardBody({ row, title, details }: BoardCardBodyProps) {
 }
 
 interface BoardCardProps extends BoardCardBodyProps {
-  id: string;
   index: number;
   start: number;
 }
 
-function BoardCard({ id, index, start, row, title, details }: BoardCardProps) {
+function BoardCard({ id, index, start, row, ...content }: BoardCardProps) {
   return usePart(
     board,
     "card",
@@ -122,6 +186,7 @@ function BoardCard({ id, index, start, row, title, details }: BoardCardProps) {
       {
         role: "listitem",
         className: "qg-board-card",
+        "aria-label": row ? content.features.labelOf(row) : undefined,
         style: {
           position: "absolute" as const,
           top: 0,
@@ -131,7 +196,7 @@ function BoardCard({ id, index, start, row, title, details }: BoardCardProps) {
           height: CARD_HEIGHT,
           transform: `translateY(${start + CARD_GAP}px)`,
         },
-        children: <BoardCardBody row={row} title={title} details={details} />,
+        children: <BoardCardBody id={id} row={row} {...content} />,
       },
       { "data-card": id, "data-index": index },
     ),
@@ -143,6 +208,7 @@ interface LaneContent {
   rows: Map<string, GridRow>;
   title: BaseFieldDef;
   details: BaseFieldDef[];
+  features: CardFeatures;
 }
 
 interface LaneCardsProps extends LaneContent {
@@ -262,8 +328,12 @@ function laneOf(
 export function StatusBoard(props: StatusBoardProps) {
   const { lanes, fields, titleField, detailFields, message, keyField } = props;
   const messages = useMessages();
+  const locale = useLocale();
+  const currency = useCurrency();
   const latest = useLatest(props);
   const [syncVersion, setSyncVersion] = useState(0);
+  const [menu] = useState(() => createMenuController<GridRow>());
+  const columns = useRef<HTMLDivElement | null>(null);
 
   const onMove = (move: BoardMove) => {
     const resync = () => setSyncVersion((version) => version + 1);
@@ -272,12 +342,35 @@ export function StatusBoard(props: StatusBoardProps) {
         await latest.current.onMove(move.id, move.to, {
           from: move.from,
           index: move.index,
+          after: move.after,
+          before: move.before,
         });
       } catch {
         resync();
       }
     };
     void settle();
+  };
+
+  const rows = new Map(
+    lanes.flatMap((lane) =>
+      lane.rows.map(
+        (row) => [readRowKey({ key: keyField }, row), row] as const,
+      ),
+    ),
+  );
+  const onCommand = (id: string, command: RowCommand) => {
+    const row = rows.get(id);
+    if (command === "open" && row && props.onRowOpen) {
+      props.onRowOpen(row);
+      return;
+    }
+    const target = command === "open" ? "data-row-open" : "data-row-actions";
+    columns.current
+      ?.querySelector<HTMLElement>(
+        `[data-card="${CSS.escape(id)}"] [${target}]`,
+      )
+      ?.click();
   };
 
   const [source] = useState<BoardSource>(() => ({
@@ -287,7 +380,17 @@ export function StatusBoard(props: StatusBoardProps) {
     loadMore: (list) =>
       latest.current.lanes.find((lane) => lane.id === list)?.onEndReached(),
   }));
-  const handle = usePrimitive(board, { source, onMove });
+  const handle = usePrimitive(board, {
+    source,
+    reorderable: props.reorderable ?? false,
+    onMove,
+    onCommand,
+  });
+  const picker = useRowPicker({
+    order: [...rows.keys()],
+    selectionKey: props.selectionKey,
+    onSelectionChange: props.onSelectionChange,
+  });
 
   const title = fields.find((field) => field.key === titleField);
   if (!title) {
@@ -296,13 +399,20 @@ export function StatusBoard(props: StatusBoardProps) {
   const details = detailFields.flatMap(
     (key) => fields.find((field) => field.key === key) ?? [],
   );
-  const rows = new Map(
-    lanes.flatMap((lane) =>
-      lane.rows.map(
-        (row) => [readRowKey({ key: keyField }, row), row] as const,
-      ),
-    ),
-  );
+  const help = props.reorderable
+    ? messages.boardReorderHelp
+    : messages.boardHelp;
+  const features: CardFeatures = {
+    picker: picker.handle,
+    menu,
+    labelOf: (row) =>
+      props.rowLabel?.(row) ??
+      formatValue(title, row[title.key] ?? null, locale, currency),
+    onRowOpen: props.onRowOpen,
+    rowHref: props.rowHref,
+    rowActions: props.rowActions,
+    onRowAction: props.onRowAction,
+  };
   return (
     <div className="qg-board" data-part="board" style={FILL_COLUMN_STYLE}>
       <p
@@ -310,9 +420,18 @@ export function StatusBoard(props: StatusBoardProps) {
         data-board-message
         data-error={message ? "" : undefined}
       >
-        <bdi>{message ?? messages.boardHelp}</bdi>
+        <bdi>{message ?? help}</bdi>
       </p>
+      <PickerSelectionBar
+        picker={picker}
+        matchingCount={props.matchingCount}
+        hasNext={lanes.some((lane) => lane.hasNext)}
+        part="board-selection"
+      >
+        {props.selectionActions}
+      </PickerSelectionBar>
       <div
+        ref={columns}
         className="qg-board-columns"
         style={{
           display: "flex",
@@ -330,10 +449,16 @@ export function StatusBoard(props: StatusBoardProps) {
             rows={rows}
             title={title}
             details={details}
+            features={features}
             syncVersion={syncVersion}
           />
         ))}
       </div>
+      <RowActionsMenu
+        controller={menu}
+        rowActions={props.rowActions}
+        onRowAction={props.onRowAction}
+      />
     </div>
   );
 }

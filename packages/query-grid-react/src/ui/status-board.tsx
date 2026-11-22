@@ -21,15 +21,25 @@ import {
 import {
   StatusBoard as BaseStatusBoard,
   type BoardMoveDetails,
+  type StatusBoardProps as BaseStatusBoardProps,
 } from "../components/status-board.tsx";
 import { useStoreValue } from "../components/use-store-value.ts";
 import { useFacetState, useQueryState } from "../react/query-grid-hooks.ts";
+import { useGridSelection } from "./data-grid.tsx";
 import {
   useQueryGridActions,
   useQueryGridMeta,
 } from "../react/query-grid-context.tsx";
 
-export interface StatusBoardProps {
+export interface StatusBoardProps extends Pick<
+  BaseStatusBoardProps,
+  | "rowLabel"
+  | "onRowOpen"
+  | "rowHref"
+  | "rowActions"
+  | "onRowAction"
+  | "selectionActions"
+> {
   titleField: string;
   detailFields: string[];
   transitions?: [string, string][];
@@ -46,6 +56,7 @@ function BoardLanes({
   titleField,
   detailFields,
   transitions,
+  ...features
 }: BoardLanesProps) {
   const { def, source } = useQueryGridMeta();
   const { moveRow } = useQueryGridActions();
@@ -59,6 +70,7 @@ function BoardLanes({
   const state = useStoreValue(board.subscribe, board.getState);
   const [error, setError] = useState<string | null>(null);
   const laneField = getLaneField(def);
+  const selection = useGridSelection();
 
   if (!state.transitions) {
     return (
@@ -85,6 +97,9 @@ function BoardLanes({
 
   return (
     <BaseStatusBoard
+      {...features}
+      {...selection}
+      reorderable={board.reorderable}
       lanes={[...state.lanes].map(([status, lane]) => {
         const facet = facetState.result.find(
           (item) => item.field === laneField?.key && item.value === status,

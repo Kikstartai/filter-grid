@@ -49,7 +49,7 @@ export function createSavedViewActions(
   views: SavedViewStore,
 ): SavedViewActions {
   const current = async () => {
-    await views.restore();
+    await Promise.all([columns.restore(), views.restore()]);
     return views.getState();
   };
   return {

@@ -517,6 +517,8 @@ test.describe("row reorder", () => {
     await expect(switched).toBeInViewport();
     await expect(switched).toHaveAttribute("data-reorder-mode", "ready");
     await page.locator(".qg-grid-scroller").evaluate((el) => el.scrollTo(0, 0));
+    await expect.poll(() => numbers(page, 4)).toEqual(["1", "2", "3", "4"]);
+    await expect(handles(page).nth(2)).toBeInViewport();
     const before = await column(page, "number", 4);
     await drag(page, 0, 2);
     await expect

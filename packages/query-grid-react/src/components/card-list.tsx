@@ -1,11 +1,11 @@
 "use client";
 
 import { createVirtualizer } from "@ui-sdk/core";
-import { createMenuController, type MenuController } from "@ui-sdk/react/menu";
+import { createMenuController } from "@ui-sdk/react/menu";
 import { usePart } from "@ui-sdk/react/primitive";
 import { useEffect, useRef, useState, type RefObject } from "react";
 
-import { formatValue, readRowKey, type GridRow } from "@kikstart/query-grid";
+import { readRowKey, type GridRow } from "@kikstart/query-grid";
 
 import { FeedNotice, isWindowBlank, LoadedText } from "./feed-notice.tsx";
 import type { FieldDef, RowWindow } from "./fields.ts";
@@ -17,17 +17,18 @@ import {
 } from "./messages.tsx";
 import { FILL_COLUMN_STYLE, withData } from "./part-props.ts";
 import {
+  CardActions,
+  createCardFeatures,
   PickerCheckBox,
   PickerSelectionBar,
   RowActionsMenu,
-  RowActionsTrigger,
   RowOpen,
+  runCardCommand,
   useRowPicker,
-  type PickerHandle,
+  type CardFeatures,
   type RowFeatureProps,
   type RowSelectionProps,
 } from "./row-features.tsx";
-import type { RowCommand } from "./row-picker.ts";
 import { useLatest } from "./use-latest.ts";
 import { useVirtualItems } from "./use-virtual-items.ts";
 
@@ -86,31 +87,10 @@ function CardValue({ field, row }: CardValueProps) {
   return <bdi>{formatCell(messages, field, value, locale, currency)}</bdi>;
 }
 
-interface CardFeatures extends RowFeatureProps {
-  handle: PickerHandle;
-  menu: MenuController<GridRow>;
-  labelOf: (row: GridRow) => string;
-}
-
 interface CardContentProps {
   id: string;
   row: GridRow;
   features: CardFeatures;
-}
-
-function CardActions({ id, row, features }: CardContentProps) {
-  if (!features.rowActions) {
-    return null;
-  }
-  return (
-    <RowActionsTrigger
-      controller={features.menu}
-      row={row}
-      id={id}
-      label={features.labelOf(row)}
-      tabIndex={-1}
-    />
-  );
 }
 
 interface CardBodyProps extends CardContentProps {
@@ -125,7 +105,7 @@ function CardBody({ id, row, fields, features }: CardBodyProps) {
   return (
     <div className="qg-card">
       <div className="qg-card-head">
-        <PickerCheckBox handle={features.handle} id={id} />
+        <PickerCheckBox handle={features.picker} id={id} />
         <div className="qg-card-title">
           <RowOpen
             row={row}
@@ -174,7 +154,7 @@ interface CardProps extends CardBodyProps {
 
 function Card({ index, id, row, fields, features }: CardProps) {
   return usePart(
-    features.handle,
+    features.picker,
     "card",
     { value: id },
     withData(
@@ -261,26 +241,16 @@ export function CardList(props: CardListProps) {
   const locale = useLocale();
   const currency = useCurrency();
   const [menu] = useState(() => createMenuController<GridRow>());
-  const keyOf = (row: GridRow) => readRowKey({ key: keyField }, row);
-  const runCommand = (id: string, command: RowCommand): boolean => {
-    const row = rows.find((candidate) => keyOf(candidate) === id);
-    if (command === "open" && row && props.onRowOpen) {
-      props.onRowOpen(row);
-      return true;
-    }
-    const target = command === "open" ? "data-row-open" : "data-row-actions";
-    const control = scroller.current?.querySelector<HTMLElement>(
-      `[data-card="${CSS.escape(id)}"] [${target}]`,
-    );
-    control?.click();
-    return Boolean(control);
-  };
+  const byId = new Map(
+    rows.map((row) => [readRowKey({ key: keyField }, row), row] as const),
+  );
   const picker = useRowPicker({
-    order: rows.map(keyOf),
+    order: [...byId.keys()],
     resetKey: props.resetKey,
     selectionKey: props.selectionKey,
     onSelectionChange: props.onSelectionChange,
-    onCommand: runCommand,
+    onCommand: (id, command, el) =>
+      runCardCommand(props, byId.get(id), command, el),
   });
 
   useEffect(() => {
@@ -315,17 +285,14 @@ export function CardList(props: CardListProps) {
     return <FeedNotice {...props} />;
   }
   const title = fields[0];
-  const features: CardFeatures = {
-    handle: picker.handle,
+  const features = createCardFeatures(
+    props,
+    title,
+    picker.handle,
     menu,
-    labelOf: (row) =>
-      props.rowLabel?.(row) ??
-      formatValue(title, row[title.key] ?? null, locale, currency),
-    onRowOpen: props.onRowOpen,
-    rowHref: props.rowHref,
-    rowActions: props.rowActions,
-    onRowAction: props.onRowAction,
-  };
+    locale,
+    currency,
+  );
   return (
     <div className="qg-list" data-part="list" style={FILL_COLUMN_STYLE}>
       <div className="qg-status">

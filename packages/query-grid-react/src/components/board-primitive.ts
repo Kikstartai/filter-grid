@@ -8,12 +8,12 @@ import {
   type Virtualizer,
 } from "@ui-sdk/core";
 
-import { readRowCommand, type RowCommand } from "./row-picker.ts";
+import { runCardKey, type RowCommandRunner } from "./row-picker.ts";
 
 export const CARD_HEIGHT = 90;
-const CARD_CONTROL = "[data-select-row], [data-row-actions], [data-row-open]";
 export const CARD_GAP = 8;
 const CARD_EXTENT = CARD_HEIGHT + CARD_GAP;
+const CARD_CONTROL = "a[href], button, [role=checkbox]";
 
 export interface BoardMove {
   id: string;
@@ -34,7 +34,7 @@ interface BoardOptions {
   source: BoardSource;
   reorderable?: boolean;
   onMove?: (move: BoardMove) => void;
-  onCommand?: (id: string, command: RowCommand) => boolean;
+  onCommand?: RowCommandRunner;
 }
 
 interface KeptIndexes {
@@ -285,21 +285,13 @@ export const board = definePrimitive({
       context.store.set({
         lists: { ...context.store.get().lists, [list]: ids },
       });
-    // A control inside the card keeps its own keys; only the card itself opens or shows its menu.
     const command = (
       event: KeyboardEvent,
       key: string,
       el: HTMLElement | undefined,
-    ): boolean => {
-      const onCard = el !== undefined && event.target === el;
-      const found = onCard ? readRowCommand(event) : null;
-      const run = context.options().onCommand;
-      if (!found || context.store.get().moving || !run?.(key, found)) {
-        return false;
-      }
-      event.preventDefault();
-      return true;
-    };
+    ): boolean =>
+      !context.store.get().moving &&
+      runCardKey(event, key, el, context.options().onCommand);
     return {
       roving,
       transfer,

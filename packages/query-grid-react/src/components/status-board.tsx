@@ -1,7 +1,7 @@
 "use client";
 
 import type { Virtualizer } from "@ui-sdk/core";
-import { createMenuController, type MenuController } from "@ui-sdk/react/menu";
+import { createMenuController } from "@ui-sdk/react/menu";
 import {
   usePart,
   usePrimitive,
@@ -11,7 +11,6 @@ import { useEffect, useRef, useState } from "react";
 
 import {
   formatCount,
-  formatValue,
   readRowKey,
   type BaseFieldDef,
   type GridRow,
@@ -32,13 +31,15 @@ import {
 } from "./messages.tsx";
 import { FILL_COLUMN_STYLE, withData } from "./part-props.ts";
 import {
+  CardActions,
+  createCardFeatures,
   PickerCheckBox,
   PickerSelectionBar,
   RowActionsMenu,
-  RowActionsTrigger,
   RowOpen,
+  runCardCommand,
   useRowPicker,
-  type PickerHandle,
+  type CardFeatures,
   type RowFeatureProps,
   type RowSelectionProps,
 } from "./row-features.tsx";
@@ -80,39 +81,12 @@ export interface StatusBoardProps extends RowFeatureProps, RowSelectionProps {
   keyField?: string;
 }
 
-interface CardFeatures extends RowFeatureProps {
-  picker: PickerHandle;
-  menu: MenuController<GridRow>;
-  labelOf: (row: GridRow) => string;
-}
-
 interface BoardCardBodyProps {
   id: string;
   row: GridRow | undefined;
   title: BaseFieldDef;
   details: BaseFieldDef[];
   features: CardFeatures;
-}
-
-interface BoardCardActionsProps {
-  id: string;
-  row: GridRow;
-  features: CardFeatures;
-}
-
-function BoardCardActions({ id, row, features }: BoardCardActionsProps) {
-  if (!features.rowActions) {
-    return null;
-  }
-  return (
-    <RowActionsTrigger
-      controller={features.menu}
-      row={row}
-      id={id}
-      label={features.labelOf(row)}
-      tabIndex={-1}
-    />
-  );
 }
 
 function BoardCardBody({
@@ -151,7 +125,7 @@ function BoardCardBody({
             </bdi>
           </RowOpen>
         </div>
-        <BoardCardActions id={id} row={row} features={features} />
+        <CardActions id={id} row={row} features={features} />
       </div>
       {details.map((field) => (
         <div key={field.key} className="qg-board-card-detail">
@@ -357,19 +331,6 @@ export function StatusBoard(props: StatusBoardProps) {
       ),
     ),
   );
-  const onCommand = (id: string, command: RowCommand): boolean => {
-    const row = rows.get(id);
-    if (command === "open" && row && props.onRowOpen) {
-      props.onRowOpen(row);
-      return true;
-    }
-    const target = command === "open" ? "data-row-open" : "data-row-actions";
-    const control = columns.current?.querySelector<HTMLElement>(
-      `[data-card="${CSS.escape(id)}"] [${target}]`,
-    );
-    control?.click();
-    return Boolean(control);
-  };
 
   const [source] = useState<BoardSource>(() => ({
     statusOf: (id) =>
@@ -382,7 +343,8 @@ export function StatusBoard(props: StatusBoardProps) {
     source,
     reorderable: props.reorderable ?? false,
     onMove,
-    onCommand,
+    onCommand: (id: string, command: RowCommand, el: HTMLElement) =>
+      runCardCommand(props, rows.get(id), command, el),
   });
   const picker = useRowPicker({
     order: [...rows.keys()],
@@ -400,17 +362,14 @@ export function StatusBoard(props: StatusBoardProps) {
   const help = props.reorderable
     ? messages.boardReorderHelp
     : messages.boardHelp;
-  const features: CardFeatures = {
-    picker: picker.handle,
+  const features = createCardFeatures(
+    props,
+    title,
+    picker.handle,
     menu,
-    labelOf: (row) =>
-      props.rowLabel?.(row) ??
-      formatValue(title, row[title.key] ?? null, locale, currency),
-    onRowOpen: props.onRowOpen,
-    rowHref: props.rowHref,
-    rowActions: props.rowActions,
-    onRowAction: props.onRowAction,
-  };
+    locale,
+    currency,
+  );
   return (
     <div className="qg-board" data-part="board" style={FILL_COLUMN_STYLE}>
       <p

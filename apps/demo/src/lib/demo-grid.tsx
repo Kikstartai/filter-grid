@@ -5,7 +5,7 @@ import { useState } from "react";
 import type { GridDef } from "@kikstart/query-grid-react/components";
 import { DataGrid, ExportButton } from "@kikstart/query-grid-react/ui";
 
-import { useDemoRowFeatures } from "./demo-row-features";
+import { createDemoRowFeatures } from "./demo-row-features";
 
 interface DemoGridProps {
   def: GridDef;
@@ -15,7 +15,7 @@ interface DemoGridProps {
 
 export function DemoGrid({ def, labelField, rowNumbers }: DemoGridProps) {
   const [note, setNote] = useState("");
-  const { selectionActions, ...features } = useDemoRowFeatures(
+  const { selectionActions, ...features } = createDemoRowFeatures(
     def,
     labelField,
     setNote,

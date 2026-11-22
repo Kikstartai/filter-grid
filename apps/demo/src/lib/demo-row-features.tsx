@@ -26,7 +26,7 @@ function describeSelection(def: GridDef, selection: RowSelection): string {
   return "Nothing selected";
 }
 
-export function BulkAction({ def, onDone }: BulkActionProps) {
+function BulkAction({ def, onDone }: BulkActionProps) {
   const selection = useRowSelection();
   const { clearSelection } = useQueryGridActions();
   return (
@@ -43,7 +43,7 @@ export function BulkAction({ def, onDone }: BulkActionProps) {
   );
 }
 
-export function RowMenuItems() {
+function RowMenuItems() {
   return (
     <>
       <MenuItem value="open">Open</MenuItem>
@@ -52,7 +52,7 @@ export function RowMenuItems() {
   );
 }
 
-export function useDemoRowFeatures(
+export function createDemoRowFeatures(
   def: GridDef,
   labelField: string,
   setNote: (note: string) => void,

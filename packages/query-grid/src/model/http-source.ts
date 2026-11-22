@@ -152,12 +152,7 @@ export function createHttpSource(
       return readJson<GridRow>(route("lane"), postJson(body));
     },
     reorderRow: ({ id, after, before, lane }) => {
-      const body: ReorderBody = {
-        id,
-        after,
-        before,
-        ...(lane === undefined ? {} : { lane }),
-      };
+      const body: ReorderBody = { id, after, before, lane };
       return readJson<GridRow[]>(route("order"), postJson(body));
     },
   });

@@ -8,7 +8,7 @@ import { StatusBoard } from "@kikstart/query-grid-react/ui";
 
 import { DemoCardList } from "@/lib/demo-card-list";
 import { DemoGrid } from "@/lib/demo-grid";
-import { useDemoRowFeatures } from "@/lib/demo-row-features";
+import { createDemoRowFeatures } from "@/lib/demo-row-features";
 
 import { TASK_TRANSITIONS, TASKS_GRID_DEF } from "../tasks-grid-def";
 
@@ -22,39 +22,45 @@ interface TasksViewProps {
   def?: GridDef;
 }
 
+interface TaskCardsProps {
+  view: string;
+  onNote: (note: string) => void;
+}
+
+function TaskCards({ view, onNote }: TaskCardsProps) {
+  const features = createDemoRowFeatures(TASKS_GRID_DEF, "title", onNote);
+  if (view === "list") {
+    return (
+      <DemoCardList
+        {...features}
+        titleField="number"
+        badgeField="status"
+        maxColumns={2}
+      />
+    );
+  }
+  return (
+    <StatusBoard
+      {...features}
+      titleField="number"
+      detailFields={BOARD_DETAIL_FIELDS}
+      transitions={TASK_TRANSITIONS}
+    />
+  );
+}
+
 interface TaskViewProps {
   view: string;
 }
 
 function TaskView({ view }: TaskViewProps) {
   const [note, setNote] = useState("");
-  const features = useDemoRowFeatures(TASKS_GRID_DEF, "title", setNote);
-  if (view === "list") {
-    return (
-      <div className="demo-view">
-        <output className="grid-note" data-grid-note>
-          {note}
-        </output>
-        <DemoCardList
-          {...features}
-          titleField="number"
-          badgeField="status"
-          maxColumns={2}
-        />
-      </div>
-    );
-  }
   return (
     <div className="demo-view">
       <output className="grid-note" data-grid-note>
         {note}
       </output>
-      <StatusBoard
-        {...features}
-        titleField="number"
-        detailFields={BOARD_DETAIL_FIELDS}
-        transitions={TASK_TRANSITIONS}
-      />
+      <TaskCards view={view} onNote={setNote} />
     </div>
   );
 }

@@ -19,14 +19,23 @@ import {
   type ReactNode,
 } from "react";
 
-import type { GridRow } from "@kikstart/query-grid";
+import {
+  formatValue,
+  type BaseFieldDef,
+  type GridRow,
+} from "@kikstart/query-grid";
 
 import { isSafeHref } from "./cells.tsx";
 import { CheckIcon, MoreIcon } from "./icons.tsx";
 import type { GridSelection } from "./data-grid.tsx";
 import { countParams, useLocale, useMessages } from "./messages.tsx";
 import { withData } from "./part-props.ts";
-import { rowPicker, type PickerStatus, type RowCommand } from "./row-picker.ts";
+import {
+  rowPicker,
+  type PickerStatus,
+  type RowCommand,
+  type RowCommandRunner,
+} from "./row-picker.ts";
 
 export interface RowFeatureProps {
   rowLabel?: (row: GridRow) => string;
@@ -36,7 +45,7 @@ export interface RowFeatureProps {
   onRowAction?: (value: string, row: GridRow) => unknown;
 }
 
-export function isPlainClick(event: ReactMouseEvent): boolean {
+function isPlainClick(event: ReactMouseEvent): boolean {
   return (
     event.button === 0 &&
     !event.shiftKey &&
@@ -46,14 +55,9 @@ export function isPlainClick(event: ReactMouseEvent): boolean {
   );
 }
 
-export function opensRows(props: RowFeatureProps): boolean {
-  return Boolean(props.onRowOpen ?? props.rowHref);
-}
-
 interface RowOpenProps extends Pick<RowFeatureProps, "onRowOpen" | "rowHref"> {
   row: GridRow;
   id: string;
-  className?: string;
   children: ReactNode;
 }
 
@@ -62,14 +66,13 @@ export function RowOpen({
   id,
   onRowOpen,
   rowHref,
-  className = "qg-row-open",
   children,
 }: RowOpenProps) {
   const href = rowHref?.(row);
   if (isSafeHref(href)) {
     return (
       <a
-        className={className}
+        className="qg-row-open"
         href={href}
         tabIndex={-1}
         data-row-open={id}
@@ -89,7 +92,7 @@ export function RowOpen({
   }
   return (
     <Button
-      className={className}
+      className="qg-row-open"
       tabIndex={-1}
       data-row-open={id}
       onClick={() => onRowOpen(row)}
@@ -162,16 +165,10 @@ export function RowActionsMenu({
 interface RowCheckProps {
   id: string;
   checked: boolean;
-  tabIndex?: number;
   onPress: (event: MouseEvent | KeyboardEvent) => void;
 }
 
-export function RowCheck({
-  id,
-  checked,
-  tabIndex = 0,
-  onPress,
-}: RowCheckProps) {
+export function RowCheck({ id, checked, onPress }: RowCheckProps) {
   const messages = useMessages();
   return (
     <span
@@ -181,7 +178,7 @@ export function RowCheck({
       aria-checked={checked}
       data-select-row={id}
       data-checked={checked ? "" : undefined}
-      tabIndex={tabIndex}
+      tabIndex={0}
       onClick={(event) => onPress(event.nativeEvent)}
       onKeyDown={(event) => {
         if (event.key === " " || event.key === "Enter") {
@@ -274,7 +271,7 @@ export interface RowSelectionProps {
 interface RowPickerConfig extends RowSelectionProps {
   order: string[];
   resetKey?: unknown;
-  onCommand?: (id: string, command: RowCommand) => boolean;
+  onCommand?: RowCommandRunner;
 }
 
 export interface RowPicker {
@@ -290,10 +287,8 @@ export function useRowPicker(config: RowPickerConfig): RowPicker {
   const { order, resetKey, selectionKey, onSelectionChange } = config;
   const [allMatching, setAllMatching] = useState(false);
   const [seen, setSeen] = useState({ resetKey, selectionKey });
-  const [epoch, setEpoch] = useState(0);
   if (seen.resetKey !== resetKey || seen.selectionKey !== selectionKey) {
     setSeen({ resetKey, selectionKey });
-    setEpoch(epoch + 1);
     setAllMatching(false);
   }
   const handle = usePrimitive(rowPicker, {
@@ -307,10 +302,8 @@ export function useRowPicker(config: RowPickerConfig): RowPicker {
   });
 
   useEffect(() => {
-    if (epoch > 0) {
-      handle.api.clear();
-    }
-  }, [handle, epoch]);
+    handle.api.clear();
+  }, [handle, resetKey, selectionKey]);
 
   const loaded = order.length;
   useEffect(() => {
@@ -393,5 +386,72 @@ export function PickerCheckBox({ handle, id }: PickerCheckBoxProps) {
       { "data-select-row": id },
     ),
     "span",
+  );
+}
+
+export interface CardFeatures extends Pick<
+  RowFeatureProps,
+  "onRowOpen" | "rowHref" | "rowActions"
+> {
+  picker: PickerHandle;
+  menu: MenuController<GridRow>;
+  labelOf: (row: GridRow) => string;
+}
+
+export function createCardFeatures(
+  props: RowFeatureProps,
+  title: BaseFieldDef,
+  picker: PickerHandle,
+  menu: MenuController<GridRow>,
+  locale: string,
+  currency: string | undefined,
+): CardFeatures {
+  return {
+    picker,
+    menu,
+    labelOf: (row) =>
+      props.rowLabel?.(row) ??
+      formatValue(title, row[title.key] ?? null, locale, currency),
+    onRowOpen: props.onRowOpen,
+    rowHref: props.rowHref,
+    rowActions: props.rowActions,
+  };
+}
+
+export function runCardCommand(
+  props: Pick<RowFeatureProps, "onRowOpen" | "rowHref" | "rowActions">,
+  row: GridRow | undefined,
+  command: RowCommand,
+  el: HTMLElement,
+): boolean {
+  if (command === "open" && row && props.onRowOpen) {
+    props.onRowOpen(row);
+    return true;
+  }
+  const wanted = command === "open" ? props.rowHref : props.rowActions;
+  const target = command === "open" ? "[data-row-open]" : "[data-row-actions]";
+  const control = wanted ? el.querySelector<HTMLElement>(target) : null;
+  control?.click();
+  return Boolean(control);
+}
+
+interface CardActionsProps {
+  id: string;
+  row: GridRow;
+  features: CardFeatures;
+}
+
+export function CardActions({ id, row, features }: CardActionsProps) {
+  if (!features.rowActions) {
+    return null;
+  }
+  return (
+    <RowActionsTrigger
+      controller={features.menu}
+      row={row}
+      id={id}
+      label={features.labelOf(row)}
+      tabIndex={-1}
+    />
   );
 }

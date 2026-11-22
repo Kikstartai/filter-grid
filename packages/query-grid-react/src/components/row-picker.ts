@@ -5,7 +5,15 @@ import {
   definePrimitive,
 } from "@ui-sdk/core";
 
+import { readSelectedSet } from "./grid-primitive.ts";
+
 export type RowCommand = "open" | "menu";
+
+export type RowCommandRunner = (
+  id: string,
+  command: RowCommand,
+  el: HTMLElement,
+) => boolean;
 
 export function readRowCommand(event: KeyboardEvent): RowCommand | null {
   const plain =
@@ -19,10 +27,25 @@ export function readRowCommand(event: KeyboardEvent): RowCommand | null {
   return null;
 }
 
+// A control inside the card keeps its own keys; only the card itself opens or shows its menu.
+export function runCardKey(
+  event: KeyboardEvent,
+  id: string,
+  el: HTMLElement | undefined,
+  run: RowCommandRunner | undefined,
+): boolean {
+  const found = el && event.target === el ? readRowCommand(event) : null;
+  if (!found || !el || !run?.(id, found, el)) {
+    return false;
+  }
+  event.preventDefault();
+  return true;
+}
+
 interface PickerOptions {
   order: string[];
   onSelectedChange?: (selected: string[]) => void;
-  onCommand?: (id: string, command: RowCommand) => boolean;
+  onCommand?: RowCommandRunner;
 }
 
 interface PickerState {
@@ -34,7 +57,7 @@ export interface PickerStatus {
   selectedCount: number;
 }
 
-export interface PickerCheck {
+interface PickerCheck {
   checked: boolean;
 }
 
@@ -73,21 +96,11 @@ export const rowPicker = definePrimitive({
       }
       selection.toggle(id, why);
     };
-    // A control inside the card keeps its own keys; only the card itself opens or shows its menu.
     const command = (
       event: KeyboardEvent,
-      id: string,
+      key: string,
       el: HTMLElement | undefined,
-    ): boolean => {
-      const onCard = el !== undefined && event.target === el;
-      const found = onCard ? readRowCommand(event) : null;
-      const run = context.options().onCommand;
-      if (!found || !run?.(id, found)) {
-        return false;
-      }
-      event.preventDefault();
-      return true;
-    };
+    ): boolean => runCardKey(event, key, el, context.options().onCommand);
     return {
       roving,
       selection,
@@ -108,9 +121,11 @@ export const rowPicker = definePrimitive({
     }),
     check: slot<{ value: string }, PickerCheck>({
       props: { value: "string" },
-      state: (state, { key }) => ({ checked: state.selected.includes(key) }),
+      state: (state, { key }) => ({
+        checked: readSelectedSet(state.selected).has(key),
+      }),
       attrs: (state, { key }) => {
-        const checked = state.selected.includes(key);
+        const checked = readSelectedSet(state.selected).has(key);
         return {
           role: "checkbox",
           tabindex: "0",

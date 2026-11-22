@@ -45,7 +45,7 @@ const CAPABILITIES: DataSourceCapabilities = {
     status: ["any_of"],
     region: ["any_of"],
   },
-  canRun: (query) => query.group === null && isQueryIndexed(DEF, query),
+  canRun: (query) => query.group.length === 0 && isQueryIndexed(DEF, query),
 };
 const CAPPED: OfferContext = {
   capabilities: CAPABILITIES,
@@ -85,6 +85,7 @@ describe("offers from declared indexes", () => {
       thenBy: [],
       combineOr: false,
       groups: [],
+      subgroups: [],
       search: true,
     });
     expect(offers.filters.region).toEqual([
@@ -180,6 +181,7 @@ describe("offers from declared indexes", () => {
       thenBy: [],
       combineOr: false,
       groups: [],
+      subgroups: [],
       search: true,
     });
     expect(

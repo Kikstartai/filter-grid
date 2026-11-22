@@ -12,6 +12,7 @@ export interface DataSourceCapabilities {
   narrowBasis: (query: QueryState) => string;
   filterOps: Record<string, FilterOp[]>;
   groupFields: string[];
+  subgroupFields: string[];
   sortFields: string[];
   thenByFields: string[];
   sortOrders: string[][];

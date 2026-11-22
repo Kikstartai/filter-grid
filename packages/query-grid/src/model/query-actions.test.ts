@@ -77,7 +77,7 @@ describe("control action properties", () => {
             actions.some((action) => Bun.deepEquals(action, match));
           expect(has({ type: "clearSearch" })).toBe(query.search !== null);
           expect(has({ type: "setGroup", field: null })).toBe(
-            query.group !== null,
+            query.group.length > 0,
           );
           if (query.combine === "or") {
             expect(has({ type: "setCombine", combine: "and" })).toBe(true);

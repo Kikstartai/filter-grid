@@ -330,7 +330,7 @@ describe("the problem a query gets", () => {
       { filters: [{ field: "status", op: "any_of", values: [null] }] },
       "invalid_value",
     );
-    expectCode({ group: "missing" }, "unknown_field");
+    expectCode({ group: ["missing"] }, "unknown_field");
     expectCode({ combine: "xor" as "or" }, "invalid_value");
     expectCode({ search: "ab" }, "search_length");
     expectCode(

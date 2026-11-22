@@ -197,6 +197,19 @@ describe("grouping, bound", () => {
     expect(chips).toContain("Group: Region");
   });
 
+  test("a first group offers a second level, and the URL picks both", () => {
+    expect(render(<FilterBar />)).not.toContain('data-field="subgroup"');
+    const offered = render(<FilterBar />, "group=status");
+    expect(offered).toContain('data-field="subgroup"');
+    expect(offered).toContain('aria-label="Then group by"');
+    const nested = render(<FilterBar />, "group=status,region");
+    expect(nested).toMatch(/data-filter="subgroup"[^>]*>.*Region/s);
+    const chips = render(<FilterChips />, "group=status,region");
+    expect(chips).toContain('data-chip="group"');
+    expect(chips).toContain('data-chip="subgroup"');
+    expect(chips).toContain("Then group: Region");
+  });
+
   test("a grouped grid mounts with no rows of its own before the headers load", () => {
     const html = render(<DataGrid />, "group=status");
     expect(html).toContain('data-part="grid-scroller"');

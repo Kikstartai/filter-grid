@@ -76,6 +76,8 @@ export interface QueryGridMessages {
   totalRow: string;
   totalling: string;
   totalSum: (params: LabelParams) => string;
+  totalAverage: (params: LabelParams) => string;
+  averageValue: (params: { value: string }) => string;
   filters: string;
   closeFilters: string;
   filtersDescription: string;
@@ -125,9 +127,12 @@ export interface QueryGridMessages {
   matchAny: string;
   group: string;
   groupBy: string;
+  thenGroup: string;
+  thenGroupBy: string;
   groupToggle: (params: LabelParams) => string;
   groupLoadMore: string;
   chipGroup: (params: LabelParams) => string;
+  chipThenGroup: (params: LabelParams) => string;
   moreValues: (params: { count: number }) => string;
   fieldFilter: (params: LabelParams) => string;
   clearField: (params: LabelParams) => string;
@@ -261,6 +266,8 @@ export const DEFAULT_MESSAGES: QueryGridMessages = {
   totalRow: "Total",
   totalling: "Totalling…",
   totalSum: ({ label }) => `${label} sum`,
+  totalAverage: ({ label }) => `${label} average`,
+  averageValue: ({ value }) => `avg ${value}`,
   filters: "Filters",
   closeFilters: "Close filters",
   filtersDescription:
@@ -373,9 +380,12 @@ export const DEFAULT_MESSAGES: QueryGridMessages = {
   matchAny: "Match any",
   group: "Group",
   groupBy: "Group by",
+  thenGroup: "Then",
+  thenGroupBy: "Then group by",
   groupToggle: ({ label }) => `${label} group`,
   groupLoadMore: "Load more",
   chipGroup: ({ label }) => `Group: ${label}`,
+  chipThenGroup: ({ label }) => `Then group: ${label}`,
   moreValues: ({ count }) => `${count} more`,
   fieldFilter: ({ label }) => `${label} filter`,
   clearField: ({ label }) => `Clear ${label}`,
@@ -490,6 +500,10 @@ export const DEFAULT_MESSAGES: QueryGridMessages = {
       `No index answers Match any with ${blockers}.`,
     no_group_with: ({ label, blockers }) =>
       `No index reads the rows of one ${label} group with ${blockers}.`,
+    subgroup_unaggregated: ({ label }) =>
+      `A second level needs the first to be a counted field, and ${label} is not.`,
+    subgroup_filtered: () =>
+      "A second level is counted only under filters on counted fields, with no search.",
     sort_limit: () => "A sort takes no more columns.",
   },
   reasonParts: {

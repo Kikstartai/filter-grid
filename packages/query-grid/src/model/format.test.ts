@@ -6,6 +6,7 @@ import {
   formatCount,
   formatList,
   formatMoney,
+  formatAverage,
   formatSum,
   formatValue,
   isCurrencyCode,
@@ -116,6 +117,12 @@ describe("formatting", () => {
     expect(formatSum(UNITS, 1234567, "de-DE")).toBe("1.234.567");
     expect(formatValue(UNITS, 1234567, "de-DE")).toBe("1.234.567");
     expect(formatCount(1234567)).toBe("1,234,567");
+  });
+
+  test("an average is money in the field's currency, or a number to two places", () => {
+    expect(formatAverage(FEE, 123456.4, "de-DE")).toBe("1.234,56 €");
+    expect(formatAverage(UNITS, 2.3456, "en")).toBe("2.35");
+    expect(formatAverage(UNITS, 1234567, "de-DE")).toBe("1.234.567");
   });
 
   test("an integer and a list follow the locale's digits and separators", () => {

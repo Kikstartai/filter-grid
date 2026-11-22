@@ -26,6 +26,8 @@ export const AF_MESSAGES: QueryGridMessages = {
   totalRow: "Totaal",
   totalling: "Tel op…",
   totalSum: ({ label }) => `Som van ${label}`,
+  totalAverage: ({ label }) => `Gemiddelde ${label}`,
+  averageValue: ({ value }) => `gem. ${value}`,
   filters: "Filters",
   closeFilters: "Maak filters toe",
   filtersDescription:
@@ -139,9 +141,12 @@ export const AF_MESSAGES: QueryGridMessages = {
   matchAny: "Pas enige",
   group: "Groepeer",
   groupBy: "Groepeer volgens",
+  thenGroup: "Dan",
+  thenGroupBy: "Groepeer dan volgens",
   groupToggle: ({ label }) => `${label}-groep`,
   groupLoadMore: "Laai meer",
   chipGroup: ({ label }) => `Groep: ${label}`,
+  chipThenGroup: ({ label }) => `Groepeer dan: ${label}`,
   moreValues: ({ count }) => `nog ${count}`,
   fieldFilter: ({ label }) => `${label}-filter`,
   clearField: ({ label }) => `Maak ${label} skoon`,
@@ -258,6 +263,10 @@ export const AF_MESSAGES: QueryGridMessages = {
       `Geen indeks beantwoord Pas enige saam met ${blockers} nie.`,
     no_group_with: ({ label, blockers }) =>
       `Geen indeks lees die rye van een ${label}-groep saam met ${blockers} nie.`,
+    subgroup_unaggregated: ({ label }) =>
+      `'n Tweede vlak vra dat die eerste 'n getelde veld is, en ${label} is nie.`,
+    subgroup_filtered: () =>
+      "'n Tweede vlak word net getel onder filters op getelde velde, sonder 'n soektog.",
     sort_limit: () => "'n Sortering neem nie meer kolomme nie.",
   },
   reasonParts: {

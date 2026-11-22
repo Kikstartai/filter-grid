@@ -139,7 +139,7 @@ describe("the reorder state", () => {
 
   test("a grouped list is held, and a def with no column has no state", () => {
     expect(
-      resolveReorderState(DEF, { ...MANUAL, group: "status" }, true),
+      resolveReorderState(DEF, { ...MANUAL, group: ["status"] }, true),
     ).toEqual({
       mode: "held",
       problem: { code: "reorder_grouped", params: { field: "position" } },

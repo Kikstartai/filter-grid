@@ -48,6 +48,7 @@ export interface GroupHeader {
   count: number;
   capped: boolean;
   sums: Record<string, number> | null;
+  children?: GroupHeader[];
 }
 
 export type GroupSource = "aggregate" | "capped" | "live";

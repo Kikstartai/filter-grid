@@ -63,6 +63,7 @@ export const UNTIERED = {
   isNarrowed: () => false,
   narrowBasis: () => "",
   groupFields: [],
+  subgroupFields: [],
   thenByFields: [],
   sortOrders: [],
 };

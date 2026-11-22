@@ -23,6 +23,8 @@ A client grid holds its rows in memory and takes every feature with no limit.
 - **Totals.** Sums of chosen number fields over the matching rows: from the aggregate when it can, otherwise summed live up to the cap, otherwise it says why not.
 - **Facets.** Each value of an aggregated field with its count and sums under the other filters, from the aggregate; shown only while the counts are exact.
 - **Grouping.** Group the grid by one field. By an aggregated field the headers' counts and sums come from the aggregate; by any other field they run over the narrowed set, up to 200 groups.
+- **Two-level grouping.** Group by two aggregated fields, such as Status then Channel; the nested headers' counts and sums are one read of the aggregate at any size. Under a filter the aggregate cannot answer, the second level is held with its reason.
+- **Averages.** Every total also shows its average, the sum over the row count, in the totals row and in every group header; money stays money.
 - **Scope.** The application can fix filters the user neither sees nor removes (a folder, the Bin), applied to every read.
 - **Live updates. Planned, deferred.** An optional change feed on the data source, by polling or server-sent events as the application chooses, that patches the loaded rows and refreshes the counts; it matters most for lanes several people use at once.
 
@@ -76,7 +78,7 @@ A client grid holds its rows in memory and takes every feature with no limit.
 - **Endless scroll.** Rows render virtualised and the next page loads as you scroll, by an index; a deep page is as fast as the first.
 - **Keyboard cells.** Arrows, Home, End and Page keys move between cells; Shift selects a range; copy puts it on the clipboard as tab-separated text, even across rows out of view.
 - **Totals row.** A sticky row at the foot of the grid shows each total under its column.
-- **Group rows.** Group headers, the rows of open groups and a Load more per group share the one scrolling list; a closed group loads nothing.
+- **Group rows.** Group headers, the rows of open groups and a Load more per group share the one scrolling list; a closed group loads nothing. A second level is indented under its parent, and each level opens and closes on its own.
 - **Status.** Shows the rows loaded and in how many pages, and any load error in place.
 - **Rearrangeable parts.** The toolbar, status, columns menu, selection bar, body and totals can be placed by the application.
 

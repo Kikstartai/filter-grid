@@ -141,7 +141,10 @@ export function formatChip(
       return {
         id: chip.id,
         kind: chip.kind,
-        label: messages.chipGroup({ label }),
+        label:
+          chip.id === "subgroup"
+            ? messages.chipThenGroup({ label })
+            : messages.chipGroup({ label }),
         removable,
       };
     case "search":

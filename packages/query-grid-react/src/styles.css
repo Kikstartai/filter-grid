@@ -331,6 +331,10 @@
   border-inline-start: 1px solid var(--ui-border);
 }
 
+:where(.qg-cell) :where(.qg-total-average) {
+  margin-inline-start: var(--ui-spacing);
+}
+
 :where(.qg-total-label) {
   font-weight: 500;
 }
@@ -621,6 +625,15 @@
   background: inherit;
 }
 
+:where(.qg-group-row[data-depth="1"], .qg-group-more[data-depth="1"])
+  :where(.qg-group-cell) {
+  padding-inline-start: calc(var(--ui-spacing) * 8);
+}
+
+:where(.qg-group-row[data-depth="1"]) {
+  background: color-mix(in oklab, var(--ui-muted) 30%, var(--ui-background));
+}
+
 :where(.qg-group-toggle) {
   display: inline-flex;
   align-items: center;
@@ -636,7 +649,7 @@
   transform: scaleX(-1);
 }
 
-:where(.qg-group-count, .qg-group-detail) {
+:where(.qg-group-count, .qg-group-detail, .qg-total-average) {
   color: var(--ui-muted-foreground);
   font-size: calc(var(--ui-font-size) - 0.125rem);
   white-space: nowrap;

@@ -17,7 +17,7 @@ describe("an abort", () => {
 
 describe("the same filters", () => {
   test("means the same filter list, combinator and search, whatever the sort or page", () => {
-    const moved = { ...BASE, cursor: "x", group: "status" };
+    const moved = { ...BASE, cursor: "x", group: ["status"] };
     expect(sameFilters(BASE, moved)).toBe(true);
     expect(sameFilters(BASE, { ...BASE, filters: [] })).toBe(false);
     expect(sameFilters(BASE, { ...BASE, combine: "or" })).toBe(false);

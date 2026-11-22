@@ -621,15 +621,16 @@ export function buildGroupSql(
   limit: number = GROUP_LIMIT,
 ): SqlQuery {
   assertDeclared(def, query);
-  if (query.group === null) {
+  const [key] = query.group;
+  if (key === undefined || query.group.length > 1) {
     throw new QueryRejected("invalid_value", "invalid_value", {
       field: "group",
     });
   }
-  const field = requireField(def, query.group);
+  const field = requireField(def, key);
   const { params, clauses } = filter(def, {
     ...query,
-    group: null,
+    group: [],
     cursor: null,
   });
   const name = column(field.key);
@@ -648,11 +649,13 @@ export function buildGroupSql(
   };
 }
 
+const AGGREGATE_KEYS = ["value", "subvalue"];
+
 // The aggregate's key columns hold text, so a filter's values are compared as text.
 export function buildAggregateSql(
   def: PostgresGridDef,
   filters: Filter[],
-  by: string | null,
+  by: string[],
 ): SqlQuery | null {
   if (!def.aggregateTable) {
     return null;
@@ -668,12 +671,12 @@ export function buildAggregateSql(
   const sums = (def.totalFields ?? [])
     .map(sumColumn)
     .map((name) => `, coalesce(sum(${name}), 0)::float8 AS ${name}`);
-  const key = by === null ? null : identifier(by);
+  const keys = by.map(identifier);
   const select = [
-    ...(key === null ? [] : [`${key} AS value`]),
+    ...keys.map((key, at) => `${key} AS ${AGGREGATE_KEYS[at]}`),
     `coalesce(sum(row_count), 0)::float8 AS count${sums.join("")}`,
   ].join(", ");
-  const grouped = key === null ? "" : ` GROUP BY ${key}`;
+  const grouped = keys.length === 0 ? "" : ` GROUP BY ${keys.join(", ")}`;
   return {
     text: `SELECT ${select} FROM ${identifier(def.aggregateTable)}${whereClause(clauses)}${grouped}`,
     values: params.values,

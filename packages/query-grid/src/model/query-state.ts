@@ -51,13 +51,14 @@ export interface QueryState {
   combine: Combinator;
   search: string | null;
   sort: SortState[];
-  group: string | null;
+  group: string[];
   cursor: string | null;
 }
 
 export const TEXT_MAX_LENGTH = 80;
 export const FILTER_MAX = 20;
 export const SORT_MAX = 3;
+export const GROUP_MAX = 2;
 
 export function listFieldFilters(query: QueryState, key: string): Filter[] {
   return query.filters.filter((filter) => filter.field === key);

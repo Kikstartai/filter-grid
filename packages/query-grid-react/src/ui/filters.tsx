@@ -16,6 +16,7 @@ import {
   type BaseFieldDef,
   type FieldOption,
   type Filter,
+  type OfferTarget,
 } from "@kikstart/query-grid";
 
 import {
@@ -242,31 +243,46 @@ export function GroupControl() {
   if (fields.length === 0) {
     return null;
   }
+  const [lead = null, second = null] = query.group;
+  const explain = (target: OfferTarget) =>
+    formatReason(
+      messages,
+      def,
+      explainUnavailable(def, query, target, context),
+      locale,
+    );
+  const thenFields = context.capabilities.subgroupFields.filter(
+    (key) => key !== lead,
+  );
   return (
     <BaseGroupControl
       options={fields.map((key) => {
-        const offered = offers.groups.includes(key) || query.group === key;
+        const offered = offers.groups.includes(key) || lead === key;
         return {
           value: key,
           label: getFieldLabel(def, key),
           disabled: !offered,
-          reason: offered
-            ? null
-            : formatReason(
-                messages,
-                def,
-                explainUnavailable(
-                  def,
-                  query,
-                  { kind: "group", field: key },
-                  context,
-                ),
-                locale,
-              ),
+          reason: offered ? null : explain({ kind: "group", field: key }),
         };
       })}
-      value={query.group}
+      value={lead}
       onGroupChange={(field) => dispatch({ type: "setGroup", field })}
+      thenOptions={thenFields.map((key) => {
+        const offered = offers.subgroups.includes(key) || second === key;
+        return {
+          value: key,
+          label: getFieldLabel(def, key),
+          disabled: !offered,
+          reason: offered ? null : explain({ kind: "subgroup", field: key }),
+        };
+      })}
+      thenValue={second}
+      thenReason={
+        thenFields.length > 0
+          ? explain({ kind: "subgroup", field: thenFields[0] })
+          : null
+      }
+      onThenChange={(field) => dispatch({ type: "setSubgroup", field })}
     />
   );
 }

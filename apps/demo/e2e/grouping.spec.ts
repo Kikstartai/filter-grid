@@ -13,11 +13,11 @@ import {
 } from "./fixtures";
 
 const group = (page: Page, value: string) =>
-  page.locator(`[data-group="${value}"]`);
+  page.locator(`[data-group='${value}']`);
 const toggle = (page: Page, value: string) =>
-  page.locator(`[data-group-toggle="${value}"]`);
+  page.locator(`[data-group-toggle='${value}']`);
 const groupCount = (page: Page, value: string) =>
-  page.locator(`[data-group-count="${value}"]`);
+  page.locator(`[data-group-count='${value}']`);
 const dataRows = (page: Page) => page.locator("[data-row-id]");
 
 async function groupBy(page: Page, field: string) {
@@ -289,5 +289,89 @@ test.describe("grouping under right to left", () => {
     );
     await toggle(page, "failed").click();
     await expect(loaded(page)).toHaveAttribute("data-value", "50");
+  });
+});
+
+test.describe("two group levels", () => {
+  const parentKey = '["failed"]';
+  const leafKey = '["failed","web"]';
+
+  test("status then channel nests exact headers with averages, and a leaf loads its own rows", async ({
+    page,
+  }) => {
+    const pages: string[] = [];
+    page.on("request", (request) => {
+      const url = new URL(request.url());
+      if (url.pathname === "/api/orders" && url.searchParams.has("limit")) {
+        pages.push(url.search);
+      }
+    });
+    await openGrid(page, "/orders?group=status_code");
+    await expect(page.locator("[data-group]")).toHaveCount(7);
+    await bar(page).locator("[data-filter=subgroup]").click();
+    await page.locator('[data-option="channel"]').click();
+    await expect(page).toHaveURL(/group=status_code(%2C|,)channel/);
+    await expect(page.locator('[data-chip="subgroup"]')).toHaveText(
+      /Then group: Channel/,
+    );
+    await expect(page.locator('[data-group][data-depth="0"]')).toHaveCount(7);
+    await expect(page.locator('[data-group][data-depth="1"]')).toHaveCount(0);
+    await expect(group(page, parentKey)).toContainText("Total average");
+    expect(pages).toEqual([]);
+
+    await toggle(page, parentKey).click();
+    await expect(page.locator('[data-group][data-depth="1"]')).toHaveCount(5);
+    await expect(dataRows(page)).toHaveCount(0);
+    expect(pages).toEqual([]);
+    const leafCount = await apiCount(
+      page,
+      "f.status_code.any_of=failed&f.channel.any_of=web",
+    );
+    await expect
+      .poll(async () =>
+        (await groupCount(page, leafKey).textContent())?.replace(/\D/g, ""),
+      )
+      .toBe(String(leafCount));
+    await expect(group(page, leafKey)).toContainText("Items average");
+
+    await toggle(page, leafKey).click();
+    await expect(dataRows(page).first()).toBeVisible();
+    expect(pages).toHaveLength(1);
+    expect(pages[0]).toContain("f.status_code.any_of=failed");
+    expect(pages[0]).toContain("f.channel.any_of=web");
+    expect(new Set(await cells(page, "status_code"))).toEqual(
+      new Set(["Failed"]),
+    );
+
+    await toggle(page, parentKey).click();
+    await expect(dataRows(page)).toHaveCount(0);
+    await expect(page.locator('[data-group][data-depth="1"]')).toHaveCount(0);
+    await toggle(page, parentKey).click();
+    await expect(dataRows(page).first()).toBeVisible();
+    expect(pages).toHaveLength(1);
+
+    await page.locator('[data-chip-remove="subgroup"]').click();
+    await expect(page).toHaveURL(/group=status_code(&|$)/);
+    await expect(page.locator('[data-group][data-depth="1"]')).toHaveCount(0);
+  });
+
+  test("under a filter the aggregate cannot hold the second level is held with its reason", async ({
+    page,
+  }) => {
+    await openGrid(page, "/orders?f.region.any_of=gauteng&group=status_code");
+    const then = bar(page).locator('[data-field="subgroup"]');
+    await expect(then).toHaveAttribute("data-unavailable", "");
+    await expect(then).toHaveAttribute("title", /filters on counted fields/);
+  });
+
+  test("the totals footer shows an average beside each sum", async ({
+    page,
+  }) => {
+    await openGrid(page, "/orders?f.status_code.any_of=failed");
+    const average = page.locator(
+      '[data-part="grid-totals"] [data-total-field="total"] [data-total-average]',
+    );
+    await expect(average).toHaveText(/^avg /);
+    await expect(average).toHaveAttribute("title", "Total average");
   });
 });

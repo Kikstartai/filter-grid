@@ -110,8 +110,8 @@ describe("generated schema", () => {
       [...counter.columns].sort(),
     );
     const triggers = await client.query<{ tgname: string }>(
-      "SELECT tgname FROM pg_trigger WHERE tgrelid = $1::regclass AND NOT tgisinternal AND starts_with(tgname, $2)",
-      [ORDERS_GRID_DEF.table, `${counter.table}_`],
+      "SELECT tgname FROM pg_trigger WHERE tgrelid = $1::regclass AND NOT tgisinternal",
+      [ORDERS_GRID_DEF.table],
     );
     expect(triggers.rows.map((row) => row.tgname).sort()).toEqual(
       [...counter.triggers].sort(),

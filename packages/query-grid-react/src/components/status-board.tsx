@@ -105,15 +105,13 @@ function BoardCardActions({ id, row, features }: BoardCardActionsProps) {
     return null;
   }
   return (
-    <span onPointerDown={(event) => event.stopPropagation()}>
-      <RowActionsTrigger
-        controller={features.menu}
-        row={row}
-        id={id}
-        label={features.labelOf(row)}
-        tabIndex={-1}
-      />
-    </span>
+    <RowActionsTrigger
+      controller={features.menu}
+      row={row}
+      id={id}
+      label={features.labelOf(row)}
+      tabIndex={-1}
+    />
   );
 }
 

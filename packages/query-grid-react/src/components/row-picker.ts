@@ -120,7 +120,6 @@ export const rowPicker = definePrimitive({
         };
       },
       on: {
-        pointerdown: (event) => event.stopPropagation(),
         click: (event, { api, key }) => api.press(key, event),
         keydown: (event, { api, key }) => {
           if (event.key === " " || event.key === "Enter") {

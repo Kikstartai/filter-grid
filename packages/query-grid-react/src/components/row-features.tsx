@@ -182,7 +182,6 @@ export function RowCheck({
       data-select-row={id}
       data-checked={checked ? "" : undefined}
       tabIndex={tabIndex}
-      onPointerDown={(event) => event.stopPropagation()}
       onClick={(event) => onPress(event.nativeEvent)}
       onKeyDown={(event) => {
         if (event.key === " " || event.key === "Enter") {

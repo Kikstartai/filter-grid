@@ -11,6 +11,7 @@ import {
 import { readRowCommand, type RowCommand } from "./row-picker.ts";
 
 export const CARD_HEIGHT = 90;
+const CARD_CONTROL = "[data-select-row], [data-row-actions], [data-row-open]";
 export const CARD_GAP = 8;
 const CARD_EXTENT = CARD_HEIGHT + CARD_GAP;
 
@@ -335,6 +336,12 @@ export const board = definePrimitive({
           }
         },
         pointerdown: (event, { api, key }) => {
+          if (
+            event.target instanceof Element &&
+            event.target.closest(CARD_CONTROL)
+          ) {
+            return;
+          }
           api.watchDrag(event, key);
           api.transfer.pointerdown(event, key);
         },

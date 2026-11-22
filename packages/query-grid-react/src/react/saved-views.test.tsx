@@ -125,6 +125,42 @@ describe("saved view persistence", () => {
   });
 });
 
+describe("saved view safety", () => {
+  test("two quick saves of one name keep one view", async () => {
+    const { actions, state } = mount(OPEN, memoryPersistence().persistence);
+    const results = await Promise.all([
+      actions.saveView("Open"),
+      actions.saveView("open"),
+    ]);
+    expect(results).toEqual([null, "view_name_taken"]);
+    expect(state.views.getState().views).toHaveLength(1);
+  });
+
+  test("a failed load refuses to write, and the next action loads again", async () => {
+    let fail = true;
+    const saved: SavedView[][] = [];
+    const { actions, state } = mount(OPEN, {
+      load: () => {
+        if (fail) {
+          throw new Error("offline");
+        }
+        return [{ id: "a", name: "Kept", query: "", columns: [] }];
+      },
+      save: (views) => {
+        saved.push(views);
+      },
+    });
+    await expect(actions.saveView("Open")).rejects.toThrow("offline");
+    expect(saved).toEqual([]);
+    fail = false;
+    await actions.saveView("Open");
+    expect(state.views.getState().views.map((view) => view.name)).toEqual([
+      "Kept",
+      "Open",
+    ]);
+  });
+});
+
 describe("saved view actions", () => {
   test("saving names and applies the view, and refuses a taken or blank name", async () => {
     const { actions, state } = mount(OPEN, memoryPersistence().persistence);

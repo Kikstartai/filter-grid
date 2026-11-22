@@ -48,13 +48,11 @@ export function createSavedViewActions(
   columns: ColumnStore,
   views: SavedViewStore,
 ): SavedViewActions {
-  const current = async () => {
-    await Promise.all([columns.restore(), views.restore()]);
-    return views.getState();
-  };
+  const ready = () => Promise.all([columns.restore(), views.restore()]);
   return {
     saveView: async (name): Promise<ViewNameProblem | null> => {
-      const state = await current();
+      await ready();
+      const state = views.getState();
       const problem = checkViewName(state.views, name);
       if (problem) {
         return problem;
@@ -68,7 +66,8 @@ export function createSavedViewActions(
       return null;
     },
     applyView: async (id) => {
-      const view = getSavedView((await current()).views, id);
+      await ready();
+      const view = getSavedView(views.getState().views, id);
       if (!view) {
         return;
       }
@@ -83,7 +82,8 @@ export function createSavedViewActions(
       views.setApplied(id);
     },
     renameView: async (id, name): Promise<ViewNameProblem | null> => {
-      const state = await current();
+      await ready();
+      const state = views.getState();
       const problem = checkViewName(state.views, name, id);
       if (problem) {
         return problem;
@@ -92,14 +92,16 @@ export function createSavedViewActions(
       return null;
     },
     deleteView: async (id) => {
-      const state = await current();
+      await ready();
+      const state = views.getState();
       views.setViews(
         removeSavedView(state.views, id),
         state.appliedId === id ? null : state.appliedId,
       );
     },
     saveOverView: async (id) => {
-      const state = await current();
+      await ready();
+      const state = views.getState();
       views.setViews(
         overwriteSavedView(state.views, id, readViewSnapshot(store, columns)),
         id,

@@ -204,7 +204,7 @@ function useGridEffects(
   const { narrowed, columns, views, store } = value.state;
 
   useEffect(() => {
-    void restoreSavedViews(store, columns, views);
+    restoreSavedViews(store, columns, views).catch(ignoreFailure);
   }, [store, columns, views]);
 
   useEffect(() => {

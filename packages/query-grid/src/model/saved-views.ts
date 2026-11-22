@@ -30,8 +30,7 @@ export function normalizeViewName(name: string): string {
 
 function sameName(a: string, b: string): boolean {
   return (
-    normalizeViewName(a).toLocaleLowerCase() ===
-    normalizeViewName(b).toLocaleLowerCase()
+    normalizeViewName(a).toLowerCase() === normalizeViewName(b).toLowerCase()
   );
 }
 

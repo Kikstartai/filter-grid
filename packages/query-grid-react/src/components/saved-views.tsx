@@ -70,7 +70,7 @@ function CancelButton({ onCancel }: CancelProps) {
   }
   return (
     <Button type="button" data-view-cancel onClick={onCancel}>
-      {messages.cancelRename}
+      <bdi>{messages.cancelRename}</bdi>
     </Button>
   );
 }
@@ -87,7 +87,11 @@ function NameForm({
   const [problem, setProblem] = useState<ViewNameProblem | null>(null);
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const result = await onSubmit(name);
+    // A store that cannot be written keeps the typed name, so the user can try again.
+    const result = await Promise.resolve(onSubmit(name)).catch(() => undefined);
+    if (result === undefined) {
+      return;
+    }
     setProblem(result);
     if (!result) {
       setName(initial);
@@ -107,7 +111,7 @@ function NameForm({
           }}
         />
         <Button type="submit" data-view-submit>
-          {submitLabel}
+          <bdi>{submitLabel}</bdi>
         </Button>
         <CancelButton onCancel={onCancel} />
       </div>
@@ -297,7 +301,9 @@ export function SavedViews({
         align="end"
         data-part="saved-views"
       >
-        <PopoverTitle>{messages.savedViews}</PopoverTitle>
+        <PopoverTitle>
+          <bdi>{messages.savedViews}</bdi>
+        </PopoverTitle>
         <ViewList
           views={views}
           appliedId={appliedId}

@@ -31,6 +31,10 @@ export function normalizeViewColumns(
   }));
 }
 
+function ignoreFailure(): void {
+  return;
+}
+
 export function createSavedViewStore(
   fields: BaseFieldDef[],
   persistence: ViewPersistence,
@@ -42,7 +46,7 @@ export function createSavedViewStore(
     subscribe: store.subscribe,
     setViews: (views, appliedId) => {
       store.set({ views, appliedId });
-      void persistence.save(views);
+      void Promise.resolve(persistence.save(views)).catch(ignoreFailure);
     },
     setApplied: (appliedId) => {
       if (appliedId !== store.get().appliedId) {
@@ -50,15 +54,20 @@ export function createSavedViewStore(
       }
     },
     restore: () => {
-      restoring ??= (async () => {
-        const stored = await Promise.resolve()
-          .then(persistence.load)
-          .catch(() => null);
-        store.set({
-          ...store.get(),
-          views: normalizeViewColumns(fields, normalizeSavedViews(stored)),
-        });
-      })();
+      // A failed load is retried by the next action rather than read as an empty list, which a save would then write over the stored views.
+      restoring ??= Promise.resolve()
+        .then(persistence.load)
+        .then(
+          (stored) =>
+            store.set({
+              ...store.get(),
+              views: normalizeViewColumns(fields, normalizeSavedViews(stored)),
+            }),
+          (error: unknown) => {
+            restoring = null;
+            throw error;
+          },
+        );
       return restoring;
     },
   };

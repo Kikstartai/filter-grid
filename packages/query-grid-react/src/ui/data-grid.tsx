@@ -418,9 +418,14 @@ export function ColumnsMenu() {
 export interface CardListProps {
   titleField: string;
   badgeField: string;
+  maxColumns?: number;
 }
 
-export function CardList({ titleField, badgeField }: CardListProps) {
+export function CardList({
+  titleField,
+  badgeField,
+  maxColumns,
+}: CardListProps) {
   const { def } = useQueryGridMeta();
   const rowWindow = useRowWindow();
   return (
@@ -430,6 +435,7 @@ export function CardList({ titleField, badgeField }: CardListProps) {
       {...rowWindow}
       titleField={titleField}
       badgeField={badgeField}
+      maxColumns={maxColumns}
     />
   );
 }

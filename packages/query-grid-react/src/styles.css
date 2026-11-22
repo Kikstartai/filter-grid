@@ -646,9 +646,20 @@
   outline-offset: -2px;
 }
 
-:where(.qg-card-slot) {
+:where(.qg-card-line) {
   box-sizing: border-box;
+  gap: calc(var(--ui-spacing) * 2);
   padding-block-end: calc(var(--ui-spacing) * 2);
+}
+
+:where(.qg-card-slot) {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+:where(.qg-card-slot > .qg-card) {
+  flex: 1 1 auto;
 }
 
 :where(.qg-card, .qg-board-card) {

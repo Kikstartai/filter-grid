@@ -19,24 +19,33 @@ import { useVirtualItems } from "./use-virtual-items.ts";
 
 const CARD_ESTIMATE = 92;
 
+const CARD_BREAKPOINTS = [640, 1024, 1440];
+
+const DEFAULT_CARD_COLUMNS = CARD_BREAKPOINTS.length + 1;
+
+export function resolveCardColumns(inlineSize: number, max: number): number {
+  const fit = 1 + CARD_BREAKPOINTS.filter((min) => inlineSize >= min).length;
+  return Math.max(1, Math.min(fit, Math.floor(max)));
+}
+
 interface ListWindow extends Pick<RowWindow, "rows" | "onEndReached"> {
   keyField?: string;
+  columns: number;
 }
 
 type LatestWindow = RefObject<ListWindow>;
 
 function createListVirtualizer(latest: LatestWindow) {
   return createVirtualizer({
-    count: () => latest.current.rows.length,
+    count: () => Math.ceil(latest.current.rows.length / latest.current.columns),
     estimate: () => CARD_ESTIMATE,
-    key: (index) => {
-      const row = latest.current.rows[index];
-      return row
-        ? readRowKey({ key: latest.current.keyField }, row)
-        : String(index);
+    key: (line) => {
+      const { rows, columns, keyField } = latest.current;
+      const row = rows[line * columns];
+      return row ? readRowKey({ key: keyField }, row) : String(line);
     },
-    overscan: 6,
-    endThreshold: 40,
+    overscan: 4,
+    endThreshold: 20,
     onEnd: () => latest.current.onEndReached(),
   });
 }
@@ -60,33 +69,19 @@ function CardValue({ field, row }: CardValueProps) {
 }
 
 interface CardProps {
-  virtual: ListVirtualizer;
   index: number;
-  start: number;
   id: string;
   row: GridRow;
   fields: FieldDef[];
 }
 
-function Card({ virtual, index, start, id, row, fields }: CardProps) {
+function Card({ index, id, row, fields }: CardProps) {
   const messages = useMessages();
   const locale = useLocale();
   const currency = useCurrency();
   const [title, badge, ...rest] = fields;
   return (
-    <article
-      ref={(el) => virtual.measure(index, el)}
-      data-card={id}
-      data-index={index}
-      className="qg-card-slot"
-      style={{
-        position: "absolute",
-        top: 0,
-        insetInlineStart: 0,
-        width: "100%",
-        transform: `translateY(${start}px)`,
-      }}
-    >
+    <article data-card={id} data-index={index} className="qg-card-slot">
       <div className="qg-card">
         <div className="qg-card-head">
           <div className="qg-card-title">
@@ -124,22 +119,76 @@ function Card({ virtual, index, start, id, row, fields }: CardProps) {
   );
 }
 
+interface CardLineProps {
+  virtual: ListVirtualizer;
+  line: number;
+  start: number;
+  columns: number;
+  rows: GridRow[];
+  keyField?: string;
+  fields: FieldDef[];
+}
+
+function CardLine(props: CardLineProps) {
+  const { virtual, line, start, columns, keyField, fields } = props;
+  const first = line * columns;
+  const rows = props.rows.slice(first, first + columns);
+  return (
+    <div
+      ref={(el) => virtual.measure(line, el)}
+      className="qg-card-line"
+      data-line={line}
+      style={{
+        position: "absolute",
+        top: 0,
+        insetInlineStart: 0,
+        width: "100%",
+        transform: `translateY(${start}px)`,
+        display: "grid",
+        gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
+      }}
+    >
+      {rows.map((row, offset) => {
+        const id = readRowKey({ key: keyField }, row);
+        return (
+          <Card
+            key={id}
+            index={first + offset}
+            id={id}
+            row={row}
+            fields={fields}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
 export interface CardListProps extends RowWindow {
   fields: FieldDef[];
   titleField: string;
   badgeField: string;
   keyField?: string;
+  maxColumns?: number;
 }
 
 export function CardList(props: CardListProps) {
   const { rows, onEndReached, titleField, badgeField, keyField } = props;
-  const latest = useLatest({ rows, onEndReached, keyField });
+  const maxColumns = props.maxColumns ?? DEFAULT_CARD_COLUMNS;
+  const [inlineSize, setInlineSize] = useState(0);
+  const columns = resolveCardColumns(inlineSize, maxColumns);
+  const latest = useLatest({ rows, onEndReached, keyField, columns });
   const [virtual] = useState(() => createListVirtualizer(latest));
   const { items, size } = useVirtualItems(virtual);
 
   useEffect(() => {
     virtual.refresh();
   }, [virtual, rows]);
+
+  useEffect(() => {
+    virtual.reset();
+    virtual.refresh();
+  }, [virtual, columns]);
 
   const lead = [titleField, badgeField];
   const fields = [
@@ -162,26 +211,36 @@ export function CardList(props: CardListProps) {
         className="qg-list-scroller"
         data-part="list-scroller"
         data-mounted={items.length}
+        data-columns={columns}
         style={{ minHeight: 0, flex: "1 1 0%", overflow: "auto" }}
-        ref={(el) => (el ? virtual.connect(el) : undefined)}
+        ref={(el) => {
+          if (!el) {
+            return undefined;
+          }
+          const disconnect = virtual.connect(el);
+          const observer = new ResizeObserver(([entry]) => {
+            setInlineSize(entry?.contentBoxSize[0]?.inlineSize ?? 0);
+          });
+          observer.observe(el);
+          return () => {
+            observer.disconnect();
+            disconnect();
+          };
+        }}
       >
         <div style={{ position: "relative", height: size }}>
-          {items.flatMap((item) => {
-            const row = rows[item.index];
-            return row
-              ? [
-                  <Card
-                    key={item.key}
-                    virtual={virtual}
-                    index={item.index}
-                    start={item.start}
-                    id={readRowKey({ key: keyField }, row)}
-                    row={row}
-                    fields={fields}
-                  />,
-                ]
-              : [];
-          })}
+          {items.map((item) => (
+            <CardLine
+              key={item.key}
+              virtual={virtual}
+              line={item.index}
+              start={item.start}
+              columns={columns}
+              rows={rows}
+              keyField={keyField}
+              fields={fields}
+            />
+          ))}
         </div>
       </div>
     </div>

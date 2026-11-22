@@ -68,8 +68,9 @@ export function listAverages(
   );
 }
 
-export function toGroupKey(path: string[]): string {
-  return path.length === 1 ? path[0] : JSON.stringify(path);
+// One level keeps the bare value; two levels key every header by its whole path, so a value can never read as a path.
+export function toGroupKey(path: string[], levels: number): string {
+  return levels === 1 ? path[0] : JSON.stringify(path);
 }
 
 export function getGroupQuery(
@@ -159,7 +160,7 @@ function closedGroup(
   const path = [...parent, header.value];
   const nested = group[path.length];
   return {
-    key: toGroupKey(path),
+    key: toGroupKey(path, group.length),
     path,
     header,
     averages: listAverages(header.sums, header.count),

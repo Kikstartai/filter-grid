@@ -13,11 +13,11 @@ import {
 } from "./fixtures";
 
 const group = (page: Page, value: string) =>
-  page.locator(`[data-group="${value}"]`);
+  page.locator(`[data-group='${value}']`);
 const toggle = (page: Page, value: string) =>
-  page.locator(`[data-group-toggle="${value}"]`);
+  page.locator(`[data-group-toggle='${value}']`);
 const groupCount = (page: Page, value: string) =>
-  page.locator(`[data-group-count="${value}"]`);
+  page.locator(`[data-group-count='${value}']`);
 const dataRows = (page: Page) => page.locator("[data-row-id]");
 
 async function groupBy(page: Page, field: string) {
@@ -293,6 +293,7 @@ test.describe("grouping under right to left", () => {
 });
 
 test.describe("two group levels", () => {
+  const parentKey = '["failed"]';
   const leafKey = '["failed","web"]';
 
   test("status then channel nests exact headers with averages, and a leaf loads its own rows", async ({
@@ -311,14 +312,14 @@ test.describe("two group levels", () => {
     await page.locator('[data-option="channel"]').click();
     await expect(page).toHaveURL(/group=status_code(%2C|,)channel/);
     await expect(page.locator('[data-chip="subgroup"]')).toHaveText(
-      /Group: Channel/,
+      /Then group: Channel/,
     );
     await expect(page.locator('[data-group][data-depth="0"]')).toHaveCount(7);
     await expect(page.locator('[data-group][data-depth="1"]')).toHaveCount(0);
-    await expect(group(page, "failed")).toContainText("Total average");
+    await expect(group(page, parentKey)).toContainText("Total average");
     expect(pages).toEqual([]);
 
-    await toggle(page, "failed").click();
+    await toggle(page, parentKey).click();
     await expect(page.locator('[data-group][data-depth="1"]')).toHaveCount(5);
     await expect(dataRows(page)).toHaveCount(0);
     expect(pages).toEqual([]);
@@ -342,10 +343,10 @@ test.describe("two group levels", () => {
       new Set(["Failed"]),
     );
 
-    await toggle(page, "failed").click();
+    await toggle(page, parentKey).click();
     await expect(dataRows(page)).toHaveCount(0);
     await expect(page.locator('[data-group][data-depth="1"]')).toHaveCount(0);
-    await toggle(page, "failed").click();
+    await toggle(page, parentKey).click();
     await expect(dataRows(page).first()).toBeVisible();
     expect(pages).toHaveLength(1);
 

@@ -544,14 +544,13 @@ function listCoreOffers(
   context: OfferContext,
 ): Omit<Offers, "filters"> {
   return {
-    sorts: context.capabilities.sortFields.filter((field) =>
-      proposeAction(
-        def,
-        query,
-        { type: "setSort", field, direction: "asc" },
-        context,
-      ).some((candidate) => isAnswerable(query, candidate, context)),
-    ),
+    sorts: context.capabilities.sortFields.filter((field) => {
+      const action: QueryAction = { type: "setSort", field, direction: "asc" };
+      return withSubgroupFallback(
+        action,
+        proposeAction(def, query, action, context),
+      ).some((candidate) => isAnswerable(query, candidate, context));
+    }),
     thenBy: context.capabilities.thenByFields.filter(
       (field) =>
         !query.sort.some((sort) => sort.field === field) &&

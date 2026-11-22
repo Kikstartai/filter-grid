@@ -132,6 +132,7 @@ export interface QueryGridMessages {
   groupToggle: (params: LabelParams) => string;
   groupLoadMore: string;
   chipGroup: (params: LabelParams) => string;
+  chipThenGroup: (params: LabelParams) => string;
   moreValues: (params: { count: number }) => string;
   fieldFilter: (params: LabelParams) => string;
   clearField: (params: LabelParams) => string;
@@ -374,6 +375,7 @@ export const DEFAULT_MESSAGES: QueryGridMessages = {
   groupToggle: ({ label }) => `${label} group`,
   groupLoadMore: "Load more",
   chipGroup: ({ label }) => `Group: ${label}`,
+  chipThenGroup: ({ label }) => `Then group: ${label}`,
   moreValues: ({ count }) => `${count} more`,
   fieldFilter: ({ label }) => `${label} filter`,
   clearField: ({ label }) => `Clear ${label}`,

@@ -190,38 +190,38 @@ function listMemoryGroups(
   }
   const field = getField(def, key);
   const labelField = field?.lookup?.labelField;
-  const headers = new Map<string, { header: GroupHeader; rows: GridRow[] }>();
+  const grouped = new Map<string, GridRow[]>();
   for (const row of rows) {
     const value = toGroupValue(field, row[key] === "" ? null : row[key]);
     if (value === null) {
       continue;
     }
-    const known = headers.get(value) ?? {
-      header: {
-        value,
-        label: labelField ? String(row[labelField] ?? value) : null,
-        count: 0,
-        capped: false,
-        sums: emptySums(totals),
-      },
-      rows: [],
-    };
-    known.header.count += 1;
-    addToSums(known.header.sums ?? {}, totals, row);
-    known.rows.push(row);
-    headers.set(value, known);
+    const members = grouped.get(value) ?? [];
+    members.push(row);
+    grouped.set(value, members);
   }
-  const listed = [...headers.values()].map(({ header, rows: grouped }) =>
-    rest.length === 0
+  const listed = [...grouped].map(([value, members]): GroupHeader => {
+    const sums = emptySums(totals);
+    for (const row of members) {
+      addToSums(sums, totals, row);
+    }
+    const header: GroupHeader = {
+      value,
+      label: labelField ? String(members[0][labelField] ?? value) : null,
+      count: members.length,
+      capped: false,
+      sums,
+    };
+    return rest.length === 0
       ? header
       : {
           ...header,
-          children: listMemoryGroups(def, totals, rest, grouped).slice(
+          children: listMemoryGroups(def, totals, rest, members).slice(
             0,
             GROUP_LIMIT,
           ),
-        },
-  );
+        };
+  });
   return sortGroups(def, key, listed);
 }
 

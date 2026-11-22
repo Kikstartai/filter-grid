@@ -195,6 +195,7 @@ describe("grouping, bound", () => {
     const chips = render(<FilterChips />, "group=status,region");
     expect(chips).toContain('data-chip="group"');
     expect(chips).toContain('data-chip="subgroup"');
+    expect(chips).toContain("Then group: Region");
   });
 
   test("a grouped grid mounts with no rows of its own before the headers load", () => {

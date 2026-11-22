@@ -157,6 +157,7 @@ export const AR_MESSAGES: QueryGridMessages = {
   groupToggle: ({ label }) => `مجموعة ${label}`,
   groupLoadMore: "تحميل المزيد",
   chipGroup: ({ label }) => `تجميع: ${label}`,
+  chipThenGroup: ({ label }) => `ثم تجميع: ${label}`,
   moreValues: ({ count }) => `${count} أخرى`,
   fieldFilter: ({ label }) => `تصفية ${label}`,
   clearField: ({ label }) => `مسح ${label}`,

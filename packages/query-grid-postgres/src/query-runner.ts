@@ -353,35 +353,35 @@ async function listNestedGroups(
 ): Promise<GroupsResult> {
   const sql = buildAggregateSql(def, query.filters, query.group);
   const rows = sql ? await execute<AggregateRow>(sql, undefined, signal) : [];
-  const parents = new Map<string, GroupHeader>();
+  const parents = new Map<string, GroupHeader[]>();
   for (const row of rows) {
     if (row.count <= 0) {
       continue;
     }
     const value = row.value ?? "";
-    const sums = readSums(def, row);
-    const parent = parents.get(value) ?? {
-      ...toAggregateHeader(value, 0, emptySums(def)),
-      children: [],
-    };
-    parent.count += row.count;
-    for (const key of Object.keys(sums)) {
-      (parent.sums ?? {})[key] += sums[key];
-    }
-    parent.children?.push(
-      toAggregateHeader(row.subvalue ?? "", row.count, sums),
+    const children = parents.get(value) ?? [];
+    children.push(
+      toAggregateHeader(row.subvalue ?? "", row.count, readSums(def, row)),
     );
-    parents.set(value, parent);
+    parents.set(value, children);
   }
   return {
-    groups: [...parents.values()],
+    groups: [...parents].map(([value, children]) => ({
+      ...toAggregateHeader(
+        value,
+        children.reduce((count, child) => count + child.count, 0),
+        Object.fromEntries(
+          (def.totalFields ?? []).map((key) => [
+            key,
+            children.reduce((sum, child) => sum + (child.sums?.[key] ?? 0), 0),
+          ]),
+        ),
+      ),
+      children,
+    })),
     source: "aggregate",
     truncated: false,
   };
-}
-
-function emptySums(def: PostgresGridDef): Record<string, number> {
-  return Object.fromEntries((def.totalFields ?? []).map((key) => [key, 0]));
 }
 
 interface GroupRow extends Record<string, string | number | null> {

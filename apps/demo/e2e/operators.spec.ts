@@ -641,7 +641,7 @@ test.describe("the narrowed-set tier", () => {
 
     await bar(page).locator('[data-combine="and"]').click();
     await expect(page).not.toHaveURL(/match=any/);
-    await expectCount(page, both, "capped");
+    await expectCount(page, both, "aggregate");
 
     await openGrid(
       page,

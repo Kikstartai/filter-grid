@@ -146,6 +146,7 @@ export const AF_MESSAGES: QueryGridMessages = {
   groupToggle: ({ label }) => `${label}-groep`,
   groupLoadMore: "Laai meer",
   chipGroup: ({ label }) => `Groep: ${label}`,
+  chipThenGroup: ({ label }) => `Groepeer dan: ${label}`,
   moreValues: ({ count }) => `nog ${count}`,
   fieldFilter: ({ label }) => `${label}-filter`,
   clearField: ({ label }) => `Maak ${label} skoon`,

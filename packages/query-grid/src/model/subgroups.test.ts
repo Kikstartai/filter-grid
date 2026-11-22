@@ -196,6 +196,21 @@ describe("a second group level", () => {
     expect(kept.group).toEqual(["status", "region"]);
   });
 
+  test("a sort the second level cannot follow is still offered, and keeps the first level", () => {
+    const nested: QueryState = { ...BASE, group: ["status", "region"] };
+    expect(listOffers(NESTED_DEF, nested, contextOf()).sorts).toContain(
+      "total",
+    );
+    const sorted = applyAction(
+      NESTED_DEF,
+      nested,
+      { type: "setSort", field: "total", direction: "asc" },
+      contextOf(),
+    );
+    expect(sorted.sort[0].field).toBe("total");
+    expect(sorted.group).toEqual(["status"]);
+  });
+
   test("a leaf's query carries both values", () => {
     const nested: QueryState = { ...BASE, group: ["status", "region"] };
     expect(
@@ -207,8 +222,10 @@ describe("a second group level", () => {
     expect(getGroupQuery(NESTED_DEF, nested, ["open"]).filters).toEqual([
       { field: "status", op: "any_of", values: ["open"] },
     ]);
-    expect(toGroupKey(["open"])).toBe("open");
-    expect(toGroupKey(["open", "north"])).toBe('["open","north"]');
+    expect(toGroupKey(["open"], 1)).toBe("open");
+    expect(toGroupKey(["open"], 2)).toBe('["open"]');
+    expect(toGroupKey(['["a","b"]'], 2)).not.toBe(toGroupKey(["a", "b"], 2));
+    expect(toGroupKey(["open", "north"], 2)).toBe('["open","north"]');
   });
 
   test("a parent toggles its children and a leaf loads its own rows", async () => {
@@ -226,12 +243,14 @@ describe("a second group level", () => {
       "south",
     ]);
     expect(open.children?.map((child) => child.header.count)).toEqual([4, 4]);
-    grouping.toggle("open");
+    const parent = toGroupKey(["open"], 2);
+    expect(open.key).toBe(parent);
+    grouping.toggle(parent);
     await settle();
     const expanded = grouping.getState().groups[0];
     expect(expanded.expanded).toBe(true);
     expect(expanded.rows).toEqual([]);
-    const leaf = toGroupKey(["open", "north"]);
+    const leaf = toGroupKey(["open", "north"], 2);
     grouping.toggle(leaf);
     await settle();
     const north = grouping.getState().groups[0].children?.[0];
@@ -240,7 +259,7 @@ describe("a second group level", () => {
       Array.from({ length: 4 }, () => ["open", "north"]),
     );
     expect(north?.averages?.total).toBe((north?.header.sums?.total ?? 0) / 4);
-    grouping.toggle("open");
+    grouping.toggle(parent);
     expect(grouping.getState().groups[0].children?.[0].expanded).toBe(true);
   });
 });

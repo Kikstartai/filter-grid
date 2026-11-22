@@ -185,12 +185,12 @@ describe("saved view actions", () => {
     const sync = createUrlSync(state.query, OPEN, (_, history) =>
       writes.push(history),
     );
-    const disconnect = sync.connect();
+    const stop = sync.start();
     actions.dispatch({ type: "reset" });
     state.columns.setColumns(patchColumn(columns, "total", { visible: false }));
     expect(isModified(mounted)).toBe(true);
     await actions.applyView(state.views.getState().views[0].id);
-    disconnect();
+    stop();
     expect(encodeStore(state.query)).toBe(OPEN);
     expect(writes.at(-1)).toBe("push");
     expect(state.columns.getColumns()).toEqual(columns);

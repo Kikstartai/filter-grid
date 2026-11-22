@@ -51,7 +51,7 @@ function createHarness(): Harness {
       }),
     () => clock.now,
   );
-  sync.connect();
+  sync.start();
   return { store, written, clock, sync };
 }
 

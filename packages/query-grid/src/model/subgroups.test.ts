@@ -230,13 +230,13 @@ describe("a second group level", () => {
 
   test("a parent toggles its children and a leaf loads its own rows", async () => {
     const source = createMemorySource(NESTED_DEF, ROWS);
-    const grouping = createGroupStore(NESTED_DEF, source, {
+    const groupStore = createGroupStore(NESTED_DEF, source, {
       ...BASE,
       group: ["status", "region"],
     });
-    grouping.subscribe(() => undefined);
+    groupStore.subscribe(() => undefined);
     await settle();
-    const [open] = grouping.getState().groups;
+    const [open] = groupStore.getState().groups;
     expect(open.header.value).toBe("open");
     expect(open.children?.map((child) => child.header.value)).toEqual([
       "north",
@@ -245,22 +245,22 @@ describe("a second group level", () => {
     expect(open.children?.map((child) => child.header.count)).toEqual([4, 4]);
     const parent = toGroupKey(["open"], 2);
     expect(open.key).toBe(parent);
-    grouping.toggle(parent);
+    groupStore.toggle(parent);
     await settle();
-    const expanded = grouping.getState().groups[0];
+    const expanded = groupStore.getState().groups[0];
     expect(expanded.expanded).toBe(true);
     expect(expanded.rows).toEqual([]);
     const leaf = toGroupKey(["open", "north"], 2);
-    grouping.toggle(leaf);
+    groupStore.toggle(leaf);
     await settle();
-    const north = grouping.getState().groups[0].children?.[0];
+    const north = groupStore.getState().groups[0].children?.[0];
     expect(north?.expanded).toBe(true);
     expect(north?.rows.map((row) => [row.status, row.region])).toEqual(
       Array.from({ length: 4 }, () => ["open", "north"]),
     );
     expect(north?.averages?.total).toBe((north?.header.sums?.total ?? 0) / 4);
-    grouping.toggle(parent);
-    expect(grouping.getState().groups[0].children?.[0].expanded).toBe(true);
+    groupStore.toggle(parent);
+    expect(groupStore.getState().groups[0].children?.[0].expanded).toBe(true);
   });
 });
 

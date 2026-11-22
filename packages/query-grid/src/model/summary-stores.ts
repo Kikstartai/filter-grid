@@ -4,12 +4,6 @@ import type {
   FacetCount,
   TotalResult,
 } from "./data-source.ts";
-import type { QueryState } from "./query-state.ts";
-import type {
-  NarrowedResult,
-  NarrowedState,
-  DataSourceCapabilities,
-} from "./capabilities.ts";
 import {
   createQueryResource,
   type QueryResource,
@@ -76,38 +70,4 @@ export function createFacetStore(
       keepResult: true,
     },
   );
-}
-
-export interface NarrowedSync {
-  start: () => () => void;
-}
-
-function toNarrowedState(
-  capabilities: DataSourceCapabilities,
-  query: QueryState,
-  result: NarrowedResult,
-): NarrowedState {
-  return {
-    ...result,
-    andBasis: capabilities.narrowBasis({ ...query, combine: "and" }),
-    orBasis: capabilities.narrowBasis({ ...query, combine: "or" }),
-  };
-}
-
-export function createNarrowedSync(
-  store: QueryStore,
-  source: DataSource,
-): NarrowedSync {
-  const resource = createQueryResource<NarrowedResult | null>(
-    store,
-    (query, signal) => source.fetchNarrowed(query, signal),
-    { initial: null, keepResult: true },
-  );
-  const publish = () => {
-    const { query, result, status, loaded } = resource.getState();
-    if (status === "idle" && loaded && result) {
-      store.setNarrowed(toNarrowedState(source.capabilities, query, result));
-    }
-  };
-  return { start: () => resource.subscribe(publish) };
 }

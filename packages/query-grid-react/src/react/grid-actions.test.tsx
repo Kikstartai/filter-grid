@@ -87,7 +87,7 @@ function mount(
   return { ...captured[0], html };
 }
 
-async function loadFeed(state: QueryGridState): Promise<void> {
+async function loadRows(state: QueryGridState): Promise<void> {
   state.rows.subscribe(() => undefined);
   await new Promise((resolve) => setTimeout(resolve, 0));
 }
@@ -100,7 +100,7 @@ describe("reorderRow", () => {
 
   test("moves the row at once, saves it and takes the one value the source wrote", async () => {
     const { actions, state } = mount(createMemorySource(DEF, listRows()));
-    await loadFeed(state);
+    await loadRows(state);
     const saving = actions.reorderRow(move);
     expect(names(state)).toEqual(["one", "four", "two", "three"]);
     await saving;
@@ -117,7 +117,7 @@ describe("reorderRow", () => {
       },
     };
     const { actions, state } = mount(source);
-    await loadFeed(state);
+    await loadRows(state);
     await expect(actions.reorderRow(move)).rejects.toMatchObject({
       code: "order_locked",
     });
@@ -138,7 +138,7 @@ describe("reorderRow", () => {
       },
     };
     const { actions, state } = mount(source);
-    await loadFeed(state);
+    await loadRows(state);
     await Promise.all([
       actions.reorderRow(move),
       actions.reorderRow({ id: "three", index: 0, after: null, before: "one" }),
@@ -154,7 +154,7 @@ describe("reorderRow", () => {
 
   test("a row that is not loaded is no move", async () => {
     const { actions, state } = mount(createMemorySource(DEF, listRows()));
-    await loadFeed(state);
+    await loadRows(state);
     await actions.reorderRow({ ...move, id: "nope" });
     expect(names(state)).toEqual(["one", "two", "three", "four"]);
   });

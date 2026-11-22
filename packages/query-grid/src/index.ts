@@ -335,15 +335,17 @@ export {
 export { createLabelStore, type LabelStore } from "./model/label-store.ts";
 export { createLimitsStore, type LimitsStore } from "./model/limits-store.ts";
 export {
+  createNarrowedSync,
+  type NarrowedSync,
+} from "./model/narrowed-sync.ts";
+export {
   createCountStore,
   createFacetStore,
-  createNarrowedSync,
   createTotalStore,
   type CountState,
   type CountStore,
   type FacetState,
   type FacetStore,
-  type NarrowedSync,
   type TotalState,
   type TotalStore,
 } from "./model/summary-stores.ts";

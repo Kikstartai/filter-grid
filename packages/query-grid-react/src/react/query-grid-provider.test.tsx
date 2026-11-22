@@ -209,7 +209,7 @@ function connectGrid(url: UrlValues, prefix: string): PrefixedGrid {
   const sync = createUrlSync(store, "", (state) =>
     Object.assign(url, toUrlValues(DEF, CAPABILITIES, state, prefix)),
   );
-  sync.connect();
+  sync.start();
   return { store, sync };
 }
 

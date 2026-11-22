@@ -333,8 +333,8 @@ function GroupedRoot({ children, ...host }: DataGridRootProps) {
   const currency = useCurrency();
   const controls = useGridControls();
   const { onSelectionChange, selectionKey } = useGridSelection();
-  const [grouping] = useState(() => createGroupStore(def, source, query));
-  const state = useStoreValue(grouping.subscribe, grouping.getState);
+  const [groupStore] = useState(() => createGroupStore(def, source, query));
+  const state = useStoreValue(groupStore.subscribe, groupStore.getState);
   const format: GroupFormat = {
     messages,
     fields: query.group.map((key) => getField(def, key)),
@@ -357,10 +357,10 @@ function GroupedRoot({ children, ...host }: DataGridRootProps) {
         state.error ? formatProblemMessage(messages, state.error, locale) : null
       }
       capped={state.truncated}
-      resetKey={grouping}
+      resetKey={groupStore}
       groups={state.groups.map((group) => toGridGroup(group, format))}
-      onGroupToggle={grouping.toggle}
-      onGroupLoadMore={grouping.loadMore}
+      onGroupToggle={groupStore.toggle}
+      onGroupLoadMore={groupStore.loadMore}
     >
       {children}
     </BaseDataGrid.Root>

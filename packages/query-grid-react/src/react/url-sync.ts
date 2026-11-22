@@ -18,12 +18,12 @@ interface PendingWrite {
 export type UrlWriter = (state: UrlState, history: HistoryWrite) => void;
 
 export interface UrlSync {
-  connect: () => () => void;
+  start: () => () => void;
   follow: (queryString: string) => void;
 }
 
 export function createUrlSync(
-  store: QueryStore,
+  query: QueryStore,
   queryString: string,
   write: UrlWriter,
   now: () => number = Date.now,
@@ -31,15 +31,15 @@ export function createUrlSync(
   let written = queryString;
   let pending: PendingWrite[] = [];
   return {
-    connect: () =>
-      store.subscribe(() => {
-        const target = encodeStore(store);
+    start: () =>
+      query.subscribe(() => {
+        const target = encodeStore(query);
         if (target === written) {
           return;
         }
         written = target;
         pending.push({ queryString: target, at: now() });
-        write(readStoreState(store), store.getHistoryWrite());
+        write(readStoreState(query), query.getHistoryWrite());
       }),
     follow: (next) => {
       const fresh = pending.filter(
@@ -50,12 +50,12 @@ export function createUrlSync(
       if (echoed >= 0) {
         return;
       }
-      const { capabilities } = store.getOfferContext();
-      const state = readUrlState(store.def, capabilities, next);
-      const target = encodeUrlState(store.def, capabilities, state);
+      const { capabilities } = query.getOfferContext();
+      const state = readUrlState(query.def, capabilities, next);
+      const target = encodeUrlState(query.def, capabilities, state);
       written = target;
-      if (target !== encodeStore(store)) {
-        store.replace(state.query, state.view);
+      if (target !== encodeStore(query)) {
+        query.replace(state.query, state.view);
       }
       if (target !== next) {
         write(state, "replace");

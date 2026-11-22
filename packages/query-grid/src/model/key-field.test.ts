@@ -112,24 +112,24 @@ describe("the key field", () => {
     ]);
   });
 
-  test("a feed patches, removes and inserts rows by the key", async () => {
+  test("a row store patches, removes and inserts rows by the key", async () => {
     const source = createMemorySource(CUSTOMERS_DEF, listRows());
     const store = createQueryStore(
       CUSTOMERS_DEF,
       memoryCapabilities(CUSTOMERS_DEF),
       defaultQuery(CUSTOMERS_DEF),
     );
-    const feed = createRowStore(store, source, 50);
-    feed.subscribe(() => undefined);
+    const rowStore = createRowStore(store, source, 50);
+    rowStore.subscribe(() => undefined);
     await settle();
-    const keys = () => feed.getState().rows.map((row) => row.customer_no);
+    const keys = () => rowStore.getState().rows.map((row) => row.customer_no);
     expect(keys()).toEqual(["c-3", "c-1", "c-2"]);
-    feed.patchRow("c-1", { status: "done" });
-    expect(feed.getState().rows[1]?.status).toBe("done");
-    const moved = feed.getState().rows[0];
-    feed.removeRow("c-3");
+    rowStore.patchRow("c-1", { status: "done" });
+    expect(rowStore.getState().rows[1]?.status).toBe("done");
+    const moved = rowStore.getState().rows[0];
+    rowStore.removeRow("c-3");
     expect(keys()).toEqual(["c-1", "c-2"]);
-    feed.insertRow(2, moved);
+    rowStore.insertRow(2, moved);
     expect(keys()).toEqual(["c-1", "c-2", "c-3"]);
   });
 });

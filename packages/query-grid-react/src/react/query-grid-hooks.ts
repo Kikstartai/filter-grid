@@ -67,18 +67,18 @@ export interface LabelledChip {
 }
 
 export function useQueryState(): QueryState {
-  const { query: store } = useQueryGridState();
-  return useStoreValue(store.subscribe, store.getQuery);
+  const { query } = useQueryGridState();
+  return useStoreValue(query.subscribe, query.getQuery);
 }
 
 export function useGridView(): GridView {
-  const { query: store } = useQueryGridState();
-  return useStoreValue(store.subscribe, store.getView);
+  const { query } = useQueryGridState();
+  return useStoreValue(query.subscribe, query.getView);
 }
 
 export function useOfferContext(): OfferContext {
-  const { query: store } = useQueryGridState();
-  return useStoreValue(store.subscribe, store.getOfferContext);
+  const { query } = useQueryGridState();
+  return useStoreValue(query.subscribe, query.getOfferContext);
 }
 
 const offersByQuery = new WeakMap<QueryState, WeakMap<OfferContext, Offers>>();

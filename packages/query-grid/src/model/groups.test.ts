@@ -284,18 +284,21 @@ describe("review fixes", () => {
         );
       },
     });
-    const grouping = createGroupStore(DEF, source, {
+    const groupStore = createGroupStore(DEF, source, {
       ...BASE,
       group: ["status"],
     });
-    const stop = grouping.subscribe(() => undefined);
+    const stop = groupStore.subscribe(() => undefined);
     stop();
     expect(signals[0].aborted).toBe(true);
-    grouping.subscribe(() => undefined);
+    groupStore.subscribe(() => undefined);
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(signals).toHaveLength(2);
-    expect(grouping.getState()).toMatchObject({ loaded: true, status: "idle" });
-    expect(grouping.getState().groups).toHaveLength(1);
+    expect(groupStore.getState()).toMatchObject({
+      loaded: true,
+      status: "idle",
+    });
+    expect(groupStore.getState().groups).toHaveLength(1);
   });
 });
 
@@ -348,7 +351,7 @@ describe("the query of one group", () => {
   });
 });
 
-describe("a grouping", () => {
+describe("the group store", () => {
   test("the headers load once, and a collapsed group loads no rows", async () => {
     const pages: QueryState[] = [];
     const source = createTestSource(CAPABILITIES, {
@@ -373,16 +376,16 @@ describe("a grouping", () => {
         };
       },
     });
-    const grouping = createGroupStore(
+    const groupStore = createGroupStore(
       DEF,
       source,
       { ...BASE, group: ["status"] },
       3,
     );
-    expect(grouping.getState().loaded).toBe(false);
-    grouping.subscribe(() => undefined);
+    expect(groupStore.getState().loaded).toBe(false);
+    groupStore.subscribe(() => undefined);
     await settle();
-    const state = grouping.getState();
+    const state = groupStore.getState();
     expect(state).toMatchObject({ loaded: true, source: "aggregate" });
     expect(state.groups.map((group) => group.header.value)).toEqual([
       "open",
@@ -391,8 +394,8 @@ describe("a grouping", () => {
     expect(state.groups.every((group) => !group.expanded)).toBe(true);
     expect(pages).toEqual([]);
 
-    grouping.toggle("done");
-    expect(grouping.getState().groups[1]).toMatchObject({
+    groupStore.toggle("done");
+    expect(groupStore.getState().groups[1]).toMatchObject({
       expanded: true,
       status: "loading",
     });
@@ -403,26 +406,26 @@ describe("a grouping", () => {
       filters: [{ field: "status", op: "any_of", values: ["done"] }],
       cursor: null,
     });
-    const done = grouping.getState().groups[1];
+    const done = groupStore.getState().groups[1];
     expect(done.rows.map((row) => row.status)).toEqual([
       "done",
       "done",
       "done",
     ]);
     expect(done.hasNext).toBe(true);
-    expect(grouping.getState().groups[0].rows).toEqual([]);
+    expect(groupStore.getState().groups[0].rows).toEqual([]);
 
-    grouping.loadMore("done");
+    groupStore.loadMore("done");
     await settle();
     expect(pages[1].cursor).toBe("next");
-    expect(grouping.getState().groups[1].rows).toHaveLength(6);
+    expect(groupStore.getState().groups[1].rows).toHaveLength(6);
 
-    grouping.toggle("done");
-    expect(grouping.getState().groups[1].expanded).toBe(false);
-    grouping.toggle("done");
+    groupStore.toggle("done");
+    expect(groupStore.getState().groups[1].expanded).toBe(false);
+    groupStore.toggle("done");
     await settle();
-    expect(grouping.getState().groups[1]).toMatchObject({ expanded: true });
-    expect(grouping.getState().groups[1].rows).toHaveLength(6);
+    expect(groupStore.getState().groups[1]).toMatchObject({ expanded: true });
+    expect(groupStore.getState().groups[1].rows).toHaveLength(6);
     expect(pages).toHaveLength(2);
   });
 
@@ -432,13 +435,13 @@ describe("a grouping", () => {
         throw new Error("down");
       },
     });
-    const grouping = createGroupStore(DEF, source, {
+    const groupStore = createGroupStore(DEF, source, {
       ...BASE,
       group: ["status"],
     });
-    grouping.subscribe(() => undefined);
+    groupStore.subscribe(() => undefined);
     await settle();
-    expect(grouping.getState()).toMatchObject({
+    expect(groupStore.getState()).toMatchObject({
       status: "error",
       error: { code: "request_failed" },
       groups: [],
@@ -458,15 +461,15 @@ describe("a grouping", () => {
         return { rows: [], nextCursor: null, hasNext: false };
       },
     });
-    const grouping = createGroupStore(DEF, source, {
+    const groupStore = createGroupStore(DEF, source, {
       ...BASE,
       group: ["region"],
     });
-    grouping.subscribe(() => undefined);
+    groupStore.subscribe(() => undefined);
     await settle();
-    grouping.toggle("nowhere");
+    groupStore.toggle("nowhere");
     await settle();
-    expect(grouping.getState().groups[0]).toMatchObject({
+    expect(groupStore.getState().groups[0]).toMatchObject({
       expanded: true,
       status: "error",
       error: { code: "unindexed_query" },
@@ -524,8 +527,8 @@ describe("the in-memory source groups", () => {
     expect(page.rows.every((row) => row.note === null)).toBe(true);
   });
 
-  test("a grouping over it pages each group on its own", async () => {
-    const grouping = createGroupStore(
+  test("a group store over it pages each group on its own", async () => {
+    const groupStore = createGroupStore(
       TEST_DEF,
       source,
       {
@@ -535,20 +538,20 @@ describe("the in-memory source groups", () => {
       },
       2,
     );
-    grouping.subscribe(() => undefined);
+    groupStore.subscribe(() => undefined);
     await settle();
-    grouping.toggle("open");
+    groupStore.toggle("open");
     await settle();
-    grouping.loadMore("open");
+    groupStore.loadMore("open");
     await settle();
-    const open = grouping.getState().groups[0];
+    const open = groupStore.getState().groups[0];
     expect(open.header).toMatchObject({ value: "open", count: 8 });
     expect(open.rows.map((row) => row.total)).toEqual([200, 300, 500, 600]);
     expect(open.hasNext).toBe(true);
   });
 });
 
-describe("the main feed and a group change", () => {
+describe("the main row store and a group change", () => {
   test("setting or clearing the group does not reload the rows", async () => {
     let pages = 0;
     const source = createTestSource(CAPABILITIES, {
@@ -558,14 +561,14 @@ describe("the main feed and a group change", () => {
       },
     });
     const store = createQueryStore(DEF, CAPABILITIES, BASE);
-    const feed = createRowStore(store, source, 50);
-    feed.subscribe(() => undefined);
+    const rowStore = createRowStore(store, source, 50);
+    rowStore.subscribe(() => undefined);
     await settle();
     expect(pages).toBe(1);
     store.dispatch({ type: "setGroup", field: "status" });
     await settle();
     expect(pages).toBe(1);
-    expect(feed.getState().query.group).toEqual(["status"]);
+    expect(rowStore.getState().query.group).toEqual(["status"]);
     store.dispatch({
       type: "setFilter",
       filter: { field: "status", op: "any_of", values: ["open"] },

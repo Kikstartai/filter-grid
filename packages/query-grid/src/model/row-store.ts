@@ -46,23 +46,23 @@ function initialRowsState(query: QueryState): RowsState {
 }
 
 export function createRowStore(
-  store: QueryStore,
+  queryStore: QueryStore,
   source: DataSource,
   pageSize: number,
 ): RowStore {
-  const def = store.def;
+  const def = queryStore.def;
   const sortsSearchLocally = !source.capabilities.searchIsOrdered;
-  const feed = createStore(initialRowsState(store.getQuery()));
+  const store = createStore(initialRowsState(queryStore.getQuery()));
   const begin = createAbortable();
   const insertedIds = new Set<string>();
   let started = false;
   let nextCursor: string | null = null;
 
   const set = (patch: Partial<RowsState>) =>
-    feed.set({ ...feed.get(), ...patch });
+    store.set({ ...store.get(), ...patch });
 
   const areAllSearchMatchesLoaded = () => {
-    const state = feed.get();
+    const state = store.get();
     return (
       sortsSearchLocally &&
       state.query.search !== null &&
@@ -75,7 +75,7 @@ export function createRowStore(
   const load = async (base: RowsState) => {
     const query = base.query;
     const controller = begin();
-    feed.set({ ...base, status: "loading", error: null });
+    store.set({ ...base, status: "loading", error: null });
     try {
       const page = await source.fetchPage(
         { ...query, cursor: nextCursor },
@@ -92,7 +92,7 @@ export function createRowStore(
       );
       const sortLocally =
         sortsSearchLocally && query.search !== null && !capped;
-      const state = feed.get();
+      const state = store.get();
       set({
         rows: sortLocally
           ? sortRows(def, fresh, query.sort)
@@ -102,7 +102,7 @@ export function createRowStore(
         capped,
         pages: state.pages + 1,
       });
-      store.setAllSearchMatchesLoaded(areAllSearchMatchesLoaded());
+      queryStore.setAllSearchMatchesLoaded(areAllSearchMatchesLoaded());
     } catch (error) {
       if (!isAbort(error)) {
         set({ status: "error", error: toProblem(error) });
@@ -111,16 +111,16 @@ export function createRowStore(
   };
 
   const restart = () => {
-    const initial = initialRowsState(store.getQuery());
+    const initial = initialRowsState(queryStore.getQuery());
     insertedIds.clear();
     nextCursor = initial.query.cursor;
     void load(initial);
-    store.setAllSearchMatchesLoaded(false);
+    queryStore.setAllSearchMatchesLoaded(false);
   };
 
   const follow = () => {
-    const next = store.getQuery();
-    const state = feed.get();
+    const next = queryStore.getQuery();
+    const state = store.get();
     if (next === state.query) {
       return;
     }
@@ -145,23 +145,23 @@ export function createRowStore(
   };
 
   return {
-    getState: feed.get,
+    getState: store.get,
     subscribe: (listener) => {
       if (!started) {
         started = true;
-        store.subscribe(follow);
+        queryStore.subscribe(follow);
         restart();
       }
-      return feed.subscribe(listener);
+      return store.subscribe(listener);
     },
     loadMore: () => {
-      const state = feed.get();
+      const state = store.get();
       if (state.status === "idle" && state.hasNext) {
         void load(state);
       }
     },
     patchRow: (id, patch) => {
-      const rows = feed.get().rows.slice();
+      const rows = store.get().rows.slice();
       const index = rows.findIndex((row) => readRowKey(def, row) === id);
       if (index < 0) {
         return;
@@ -171,14 +171,14 @@ export function createRowStore(
     },
     removeRow: (id) => {
       insertedIds.delete(id);
-      const { rows } = feed.get();
+      const { rows } = store.get();
       if (rows.some((row) => readRowKey(def, row) === id)) {
         set({ rows: rows.filter((row) => readRowKey(def, row) !== id) });
       }
     },
     insertRow: (index, row) => {
       insertedIds.add(readRowKey(def, row));
-      const { rows } = feed.get();
+      const { rows } = store.get();
       set({ rows: [...rows.slice(0, index), row, ...rows.slice(index)] });
     },
     reload: restart,

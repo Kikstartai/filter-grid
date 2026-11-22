@@ -22,14 +22,14 @@ export type SavedViewActions = Pick<
 >;
 
 export function readViewSnapshot(
-  store: QueryStore,
+  query: QueryStore,
   columns: ColumnStore,
 ): ViewSnapshot {
-  return { query: encodeStore(store), columns: columns.getColumns() };
+  return { query: encodeStore(query), columns: columns.getColumns() };
 }
 
 export async function restoreSavedViews(
-  store: QueryStore,
+  query: QueryStore,
   columns: ColumnStore,
   views: SavedViewStore,
 ): Promise<void> {
@@ -37,14 +37,14 @@ export async function restoreSavedViews(
   const { appliedId } = views.getState();
   if (appliedId === null) {
     views.setApplied(
-      getMatchingView(views.getState().views, readViewSnapshot(store, columns))
+      getMatchingView(views.getState().views, readViewSnapshot(query, columns))
         ?.id ?? null,
     );
   }
 }
 
 export function createSavedViewActions(
-  store: QueryStore,
+  query: QueryStore,
   columns: ColumnStore,
   views: SavedViewStore,
 ): SavedViewActions {
@@ -60,7 +60,7 @@ export function createSavedViewActions(
       const next = addSavedView(
         state.views,
         name,
-        readViewSnapshot(store, columns),
+        readViewSnapshot(query, columns),
       );
       views.setViews(next, next[next.length - 1].id);
       return null;
@@ -71,13 +71,13 @@ export function createSavedViewActions(
       if (!view) {
         return;
       }
-      const { capabilities } = store.getOfferContext();
-      const { query, view: gridView } = readUrlState(
-        store.def,
+      const { capabilities } = query.getOfferContext();
+      const { query: nextQuery, view: gridView } = readUrlState(
+        query.def,
         capabilities,
         view.query,
       );
-      store.replace(query, gridView, "push");
+      query.replace(nextQuery, gridView, "push");
       columns.setColumns(view.columns);
       views.setApplied(id);
     },
@@ -103,7 +103,7 @@ export function createSavedViewActions(
       await ready();
       const state = views.getState();
       views.setViews(
-        overwriteSavedView(state.views, id, readViewSnapshot(store, columns)),
+        overwriteSavedView(state.views, id, readViewSnapshot(query, columns)),
         id,
       );
     },

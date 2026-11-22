@@ -51,22 +51,22 @@ function createSource(calls: Calls): DataSource {
   });
 }
 
-describe("the row feed", () => {
+describe("the row store", () => {
   test("a query change after a finished search fetches one page, not two", async () => {
     const calls: Calls = { pages: [], counts: [] };
     const store = createQueryStore(TEST_DEF, SERVER, {
       ...defaultQuery(TEST_DEF),
       search: "abc",
     });
-    const feed = createRowStore(store, createSource(calls), 50);
-    feed.subscribe(() => undefined);
+    const rowStore = createRowStore(store, createSource(calls), 50);
+    rowStore.subscribe(() => undefined);
     await settle();
     expect(calls.pages).toHaveLength(1);
     expect(store.getOfferContext().allSearchMatchesLoaded).toBe(true);
     store.dispatch({ type: "clearSearch" });
     await settle();
     expect(calls.pages).toHaveLength(2);
-    expect(feed.getState().query.search).toBeNull();
+    expect(rowStore.getState().query.search).toBeNull();
   });
 
   test("a finished search re-sorts in place without a request", async () => {
@@ -75,13 +75,17 @@ describe("the row feed", () => {
       ...defaultQuery(TEST_DEF),
       search: "abc",
     });
-    const feed = createRowStore(store, createSource(calls), 50);
-    feed.subscribe(() => undefined);
+    const rowStore = createRowStore(store, createSource(calls), 50);
+    rowStore.subscribe(() => undefined);
     await settle();
     store.dispatch({ type: "setSort", field: "total", direction: "asc" });
     await settle();
     expect(calls.pages).toHaveLength(1);
-    expect(feed.getState().rows.map((row) => row.id)).toEqual(["b", "c", "a"]);
+    expect(rowStore.getState().rows.map((row) => row.id)).toEqual([
+      "b",
+      "c",
+      "a",
+    ]);
   });
 });
 

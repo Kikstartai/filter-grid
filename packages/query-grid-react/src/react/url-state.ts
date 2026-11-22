@@ -111,14 +111,14 @@ export function encodeUrlState(
   return toQueryString(capabilities, toUrlValues(def, capabilities, state));
 }
 
-export function readStoreState(store: QueryStore): UrlState {
-  return { query: store.getQuery(), view: store.getView() };
+export function readStoreState(query: QueryStore): UrlState {
+  return { query: query.getQuery(), view: query.getView() };
 }
 
-export function encodeStore(store: QueryStore): string {
+export function encodeStore(query: QueryStore): string {
   return encodeUrlState(
-    store.def,
-    store.getOfferContext().capabilities,
-    readStoreState(store),
+    query.def,
+    query.getOfferContext().capabilities,
+    readStoreState(query),
   );
 }

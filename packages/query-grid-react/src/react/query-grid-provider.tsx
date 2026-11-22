@@ -77,7 +77,7 @@ function createValue(
 ): QueryGridContextValue {
   const { def } = props;
   const initial = readUrlState(def, source.capabilities, queryString);
-  const store = createQueryStore(
+  const query = createQueryStore(
     def,
     source.capabilities,
     initial.query,
@@ -93,14 +93,14 @@ function createValue(
       createLocalStoragePersistence(`query-grid:${def.id}:views`),
   );
   const rows = createRowStore(
-    store,
+    query,
     source,
     props.pageSize ?? DEFAULT_PAGE_SIZE,
   );
-  const count = createCountStore(store, source);
-  const label = createLabelStore(store, source);
-  const total = createTotalStore(store, source);
-  const facet = createFacetStore(store, source);
+  const count = createCountStore(query, source);
+  const label = createLabelStore(query, source);
+  const total = createTotalStore(query, source);
+  const facet = createFacetStore(query, source);
   const selection = createStore<SelectionState>({
     ids: [],
     allMatching: false,
@@ -111,24 +111,24 @@ function createValue(
   let saving: Promise<unknown> = Promise.resolve();
   return {
     state: {
-      query: store,
+      query,
       rows,
       count,
       total,
       facet,
       label,
       limits: createLimitsStore(source),
-      narrowed: createNarrowedSync(store, source),
+      narrowed: createNarrowedSync(query, source),
       columns,
       views,
       selection,
     },
     actions: {
-      ...createSavedViewActions(store, columns, views),
-      dispatch: store.dispatch,
+      ...createSavedViewActions(query, columns, views),
+      dispatch: query.dispatch,
       loadMore: rows.loadMore,
       requestExact: count.requestExact,
-      setView: store.setView,
+      setView: query.setView,
       rememberLabel: label.remember,
       loadOptions: (field, text, signal) =>
         source.fetchOptions(field, { query: text }, signal),
@@ -142,7 +142,7 @@ function createValue(
       },
       fetchExport: (columns) =>
         source.fetchExport(
-          store.getQuery(),
+          query.getQuery(),
           { columns },
           new AbortController().signal,
         ),
@@ -205,11 +205,11 @@ function useGridEffects(
   queryString: string,
 ): void {
   const { source } = value.meta;
-  const { narrowed, columns, views, query: store } = value.state;
+  const { narrowed, columns, views, query } = value.state;
 
   useEffect(() => {
-    restoreSavedViews(store, columns, views).catch(ignoreFailure);
-  }, [store, columns, views]);
+    restoreSavedViews(query, columns, views).catch(ignoreFailure);
+  }, [query, columns, views]);
 
   useEffect(() => {
     if (!source.capabilities.narrowLimited) {
@@ -250,7 +250,7 @@ export function QueryGridProvider(props: QueryGridProviderProps) {
     },
   );
 
-  useEffect(() => session.sync.connect(), [session.sync]);
+  useEffect(() => session.sync.start(), [session.sync]);
   useGridEffects(session, queryString);
 
   return (

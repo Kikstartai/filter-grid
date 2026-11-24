@@ -6,11 +6,7 @@ import type {
 } from "./capabilities.ts";
 import type { DataSource } from "./data-source.ts";
 import { sameJson } from "./load.ts";
-import {
-  createQueryResource,
-  type QueryResource,
-  type ResourceState,
-} from "./query-resource.ts";
+import { createQueryResource, type ResourceState } from "./query-resource.ts";
 import type { QueryStore } from "./query-store.ts";
 import { areAllSearchMatchesLoaded, type RowStore } from "./row-store.ts";
 import { createStore, type Listener } from "./store.ts";
@@ -48,14 +44,13 @@ export function createOfferStore(
   source: DataSource,
 ): OfferStore {
   const { capabilities } = source;
-  const narrowed: QueryResource<NarrowedResult | null> | null =
-    capabilities.narrowLimited
-      ? createQueryResource<NarrowedResult | null>(
-          query,
-          (current, signal) => source.fetchNarrowed(current, signal),
-          { initial: null, keepResult: true },
-        )
-      : null;
+  const narrowed = capabilities.narrowLimited
+    ? createQueryResource<NarrowedResult | null>(
+        query,
+        (current, signal) => source.fetchNarrowed(current, signal),
+        { initial: null, keepResult: true },
+      )
+    : null;
   const store = createStore(initialOfferContext(capabilities));
   let narrowedSeen: ResourceState<NarrowedResult | null> | null = null;
 
@@ -72,14 +67,12 @@ export function createOfferStore(
         ? readNarrowed(capabilities, narrowedState)
         : null;
     narrowedSeen = narrowedState;
-    const next =
-      fresh && !sameJson(fresh, current.narrowed ?? null)
-        ? fresh
-        : (current.narrowed ?? null);
-    const changed =
+    const last = current.narrowed ?? null;
+    const next = fresh && !sameJson(fresh, last) ? fresh : last;
+    if (
       allSearchMatchesLoaded !== current.allSearchMatchesLoaded ||
-      next !== (current.narrowed ?? null);
-    if (changed) {
+      next !== last
+    ) {
       store.set({ capabilities, allSearchMatchesLoaded, narrowed: next });
     }
   };
@@ -88,12 +81,13 @@ export function createOfferStore(
     getState: store.get,
     subscribe: store.subscribe,
     start: () => {
-      const stops = [rows.watch(derive)];
-      if (narrowed) {
-        stops.push(narrowed.subscribe(derive));
-      }
+      const stopRows = rows.watch(derive);
+      const stopNarrowed = narrowed?.subscribe(derive);
       derive();
-      return () => stops.forEach((stop) => stop());
+      return () => {
+        stopRows();
+        stopNarrowed?.();
+      };
     },
   };
 }

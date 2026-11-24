@@ -24,7 +24,10 @@ export interface QueryStore {
   getView: () => GridView;
   getHistoryWrite: () => HistoryWrite;
   subscribe: (listener: () => void) => () => void;
-  dispatch: (action: QueryAction, context: OfferContext) => void;
+  dispatch: (
+    action: QueryAction,
+    context: Omit<OfferContext, "capabilities">,
+  ) => void;
   setView: (view: GridView) => void;
   replace: (
     query: QueryState,

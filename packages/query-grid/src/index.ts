@@ -251,7 +251,6 @@ export {
   validateQueryValues,
 } from "./model/query-validate.ts";
 export {
-  areAllSearchMatchesLoaded,
   createRowStore,
   type RowStore,
   type RowsState,

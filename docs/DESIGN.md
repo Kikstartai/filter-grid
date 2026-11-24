@@ -95,6 +95,38 @@ The one interface between the grid and its data. Everything above talks only to 
 
 Where a query becomes live data. Stores are plain objects outside React, so the core works in any framework. It's a reactive store built on the observer pattern, with one-way flow: action → store → derived stores → view.
 
+```mermaid
+flowchart TB
+  subgraph react["React · @kikstart/query-grid-react"]
+    ui["Bound UI<br/>./ui components"] --> hooks["Read hooks<br/>useStoreValue"]
+    provider["Provider<br/>builds stores once"]
+    url["UrlSync<br/>query ⇄ URL"]
+  end
+  subgraph core["Core · @kikstart/query-grid"]
+    query["QueryStore<br/>query · view · context"]
+    rows["RowStore<br/>pages rows"]
+    summaries["Count · Total · Facet<br/>QueryResource"]
+    label["LabelStore<br/>id → label"]
+    narrowed["NarrowedSync<br/>narrowed size"]
+    limits["LimitsStore<br/>source only"]
+    groups["GroupStore<br/>query snapshot"]
+    board["BoardStore<br/>lane queries"]
+    query --> rows & summaries & label & narrowed
+    rows -. allSearchMatchesLoaded .-> query
+    narrowed -. narrowed .-> query
+    groups --> groupRows["a RowStore per open group"]
+    board --> laneRows["a RowStore per lane"]
+  end
+  subgraph data["Data"]
+    source["DataSource<br/>scope · literals"] --> transport["HTTP or memory source"] --> handler["createGridHandler"] --> pg["Postgres<br/>indexes"]
+  end
+  hooks --> query
+  url <--> query
+  core --> source
+```
+
+Solid arrows subscribe, read or fetch; dashed ones write facts back into the query store's context, never into the query, so they change what is offered without a refetch.
+
 - **One primitive.** `createStore` is a value, `get`, `set` and `subscribe` over one emitter, the exact shape `useSyncExternalStore` takes. There is no store library. Each store exposes only its own actions.
 - **The query store.** `QueryStore` holds the query and the view (`grid`, `list`, `board`), applies actions and normalizes any query it is given: one nothing answers falls back to the default. A filter, sort, view or reset pushes a history entry; the search replaces.
 - **Followers.** Everything else follows the query store and aborts the request it replaces:

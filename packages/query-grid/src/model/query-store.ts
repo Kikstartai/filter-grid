@@ -91,7 +91,10 @@ export function createQueryStore(
     subscribe: store.subscribe,
     dispatch: (action, context) => {
       const { query } = store.get();
-      const next = applyAction(def, query, action, context);
+      const next = applyAction(def, query, action, {
+        ...context,
+        capabilities,
+      });
       if (next !== query) {
         change({ query: next, historyWrite: resolveHistoryWrite(action) });
       }

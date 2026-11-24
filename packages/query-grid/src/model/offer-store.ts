@@ -57,6 +57,7 @@ export function createOfferStore(
         )
       : null;
   const store = createStore(initialOfferContext(capabilities));
+  let narrowedSeen: ResourceState<NarrowedResult | null> | null = null;
 
   // A narrowed size that is still loading keeps the last one, so a held control does not flicker while the new size is counted.
   const derive = () => {
@@ -65,13 +66,19 @@ export function createOfferStore(
       capabilities,
       rows.getState(),
     );
-    const fresh = narrowed
-      ? readNarrowed(capabilities, narrowed.getState())
-      : null;
-    const next = fresh ?? current.narrowed ?? null;
+    const narrowedState = narrowed?.getState() ?? null;
+    const fresh =
+      narrowedState && narrowedState !== narrowedSeen
+        ? readNarrowed(capabilities, narrowedState)
+        : null;
+    narrowedSeen = narrowedState;
+    const next =
+      fresh && !sameJson(fresh, current.narrowed ?? null)
+        ? fresh
+        : (current.narrowed ?? null);
     const changed =
       allSearchMatchesLoaded !== current.allSearchMatchesLoaded ||
-      !sameJson(next, current.narrowed ?? null);
+      next !== (current.narrowed ?? null);
     if (changed) {
       store.set({ capabilities, allSearchMatchesLoaded, narrowed: next });
     }

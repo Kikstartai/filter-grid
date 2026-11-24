@@ -45,7 +45,15 @@ const execute: SqlExecutor = async <T extends object>(sql: SqlQuery) => {
   return result.rows as T[];
 };
 
-beforeAll(() => client.connect());
+let newestOrder = Date.now();
+
+beforeAll(async () => {
+  await client.connect();
+  const { rows } = await client.query<{ newest: Date }>(
+    "SELECT max(created_at) AS newest FROM orders",
+  );
+  newestOrder = rows[0].newest.getTime();
+});
 afterAll(() => client.end());
 
 async function readCounters(): Promise<Record<string, Counter>> {
@@ -74,7 +82,7 @@ function since(days: number): Filter {
   return {
     field: "created_at",
     op: "greater_or_equal",
-    value: new Date(Date.now() - days * 86_400_000).toISOString(),
+    value: new Date(newestOrder - days * 86_400_000).toISOString(),
   };
 }
 
@@ -581,7 +589,7 @@ describe("grouping", () => {
     expect(result).toMatchObject({ source: "live", truncated: false });
     const real = await groupWhere(
       "assignee",
-      "created_at >= now() - interval '30 days'",
+      `created_at >= '${new Date(newestOrder - 30 * 86_400_000).toISOString()}'`,
     );
     expect(result.groups).toHaveLength(real.length);
     const empty = result.groups.find((group) => group.value === BLANK_GROUP)!;

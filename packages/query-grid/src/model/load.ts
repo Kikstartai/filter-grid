@@ -20,3 +20,7 @@ export function sameFilters(a: QueryState, b: QueryState): boolean {
     a.filters === b.filters && a.combine === b.combine && a.search === b.search
   );
 }
+
+export function sameJson(a: unknown, b: unknown): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}

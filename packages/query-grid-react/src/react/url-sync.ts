@@ -50,7 +50,7 @@ export function createUrlSync(
       if (echoed >= 0) {
         return;
       }
-      const { capabilities } = query.getOfferContext();
+      const { capabilities } = query;
       const state = readUrlState(query.def, capabilities, next);
       const target = encodeUrlState(query.def, capabilities, state);
       written = target;

@@ -43,6 +43,7 @@ import { createQueryStore } from "./query-store.ts";
 import { createRowStore } from "./row-store.ts";
 import { decodeQuery, encodeQuery } from "./query-url.ts";
 import type { GroupHeader } from "./data-source.ts";
+import { initialOfferContext } from "./offer-store.ts";
 
 const DEF: IndexedGridDef = { ...TEST_DEF, indexes: TEST_INDEXES };
 const BASE = defaultQuery(DEF);
@@ -565,14 +566,20 @@ describe("the main row store and a group change", () => {
     rowStore.subscribe(() => undefined);
     await settle();
     expect(pages).toBe(1);
-    store.dispatch({ type: "setGroup", field: "status" });
+    store.dispatch(
+      { type: "setGroup", field: "status" },
+      initialOfferContext(store.capabilities),
+    );
     await settle();
     expect(pages).toBe(1);
     expect(rowStore.getState().query.group).toEqual(["status"]);
-    store.dispatch({
-      type: "setFilter",
-      filter: { field: "status", op: "any_of", values: ["open"] },
-    });
+    store.dispatch(
+      {
+        type: "setFilter",
+        filter: { field: "status", op: "any_of", values: ["open"] },
+      },
+      initialOfferContext(store.capabilities),
+    );
     await settle();
     expect(pages).toBe(2);
   });

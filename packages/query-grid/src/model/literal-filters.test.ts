@@ -30,6 +30,7 @@ import { toLiteralQuery, withLiteralFilters } from "./literal-filters.ts";
 import { createQueryStore } from "./query-store.ts";
 import { decodeQuery, encodeQuery } from "./query-url.ts";
 import { checkFilterOps, validateQueryValues } from "./query-validate.ts";
+import { initialOfferContext } from "./offer-store.ts";
 
 const BASE = defaultQuery(TEST_DEF);
 const STATUS = getField(TEST_DEF, "status")!;
@@ -185,12 +186,18 @@ describe("none of", () => {
       ),
     ).toEqual(["status", "region"]);
     const store = createQueryStore(TEST_DEF, capabilities, BASE);
-    store.dispatch({ type: "setFilter", filter: NOT_OPEN });
+    store.dispatch(
+      { type: "setFilter", filter: NOT_OPEN },
+      initialOfferContext(store.capabilities),
+    );
     expect(store.getQuery().filters).toEqual([NOT_OPEN]);
-    store.dispatch({
-      type: "setFilter",
-      filter: { field: "status", op: "none_of", values: ["open", "done"] },
-    });
+    store.dispatch(
+      {
+        type: "setFilter",
+        filter: { field: "status", op: "none_of", values: ["open", "done"] },
+      },
+      initialOfferContext(store.capabilities),
+    );
     expect(store.getQuery().filters).toEqual([NOT_OPEN]);
   });
 

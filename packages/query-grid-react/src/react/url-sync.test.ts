@@ -4,6 +4,7 @@ import {
   createQueryStore,
   defaultQuery,
   type Filter,
+  initialOfferContext,
   type HistoryWrite,
   type QueryAction,
   type QueryStore,
@@ -58,7 +59,10 @@ function createHarness(): Harness {
 describe("createUrlSync", () => {
   test("a discrete change is written once, as a push", () => {
     const { store, written } = createHarness();
-    store.dispatch(setStatus(["open"]));
+    store.dispatch(
+      setStatus(["open"]),
+      initialOfferContext(store.capabilities),
+    );
     expect(written).toEqual([
       { queryString: "f.status.any_of=open", history: "push" },
     ]);
@@ -66,14 +70,23 @@ describe("createUrlSync", () => {
 
   test("the search is written as a replace", () => {
     const { store, written } = createHarness();
-    store.dispatch({ type: "setSearch", value: "acme" });
+    store.dispatch(
+      { type: "setSearch", value: "acme" },
+      initialOfferContext(store.capabilities),
+    );
     expect(written.map((item) => item.history)).toEqual(["replace"]);
   });
 
   test("the URL catching up with two fast writes does not pull the store back", () => {
     const { store, written, sync } = createHarness();
-    store.dispatch(setStatus(["open"]));
-    store.dispatch(setStatus(["open", "done"]));
+    store.dispatch(
+      setStatus(["open"]),
+      initialOfferContext(store.capabilities),
+    );
+    store.dispatch(
+      setStatus(["open", "done"]),
+      initialOfferContext(store.capabilities),
+    );
     sync.follow(written[0].queryString);
     expect(store.getQuery().filters).toEqual([statusFilter(["open", "done"])]);
     sync.follow(written[1].queryString);
@@ -83,7 +96,10 @@ describe("createUrlSync", () => {
 
   test("Back to an earlier URL is followed by the store and not written again", () => {
     const { store, written, sync } = createHarness();
-    store.dispatch(setStatus(["open"]));
+    store.dispatch(
+      setStatus(["open"]),
+      initialOfferContext(store.capabilities),
+    );
     sync.follow(written[0].queryString);
     sync.follow("");
     expect(store.getQuery().filters).toEqual([]);
@@ -92,8 +108,14 @@ describe("createUrlSync", () => {
 
   test("an echo older than the guard window is followed as a navigation", () => {
     const { store, written, clock, sync } = createHarness();
-    store.dispatch(setStatus(["open"]));
-    store.dispatch({ type: "removeFilter", field: "status" });
+    store.dispatch(
+      setStatus(["open"]),
+      initialOfferContext(store.capabilities),
+    );
+    store.dispatch(
+      { type: "removeFilter", field: "status" },
+      initialOfferContext(store.capabilities),
+    );
     clock.now = 5000;
     sync.follow(written[0].queryString);
     expect(store.getQuery().filters).toEqual([statusFilter(["open"])]);

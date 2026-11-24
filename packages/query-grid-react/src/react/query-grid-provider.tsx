@@ -8,7 +8,7 @@ import {
   createRowStore,
   createLabelStore,
   createLimitsStore,
-  createNarrowedSync,
+  createOfferStore,
   createQueryStore,
   createStore,
   createTotalStore,
@@ -101,6 +101,7 @@ function createValue(
   const label = createLabelStore(query, source);
   const total = createTotalStore(query, source);
   const facet = createFacetStore(query, source);
+  const offer = createOfferStore(query, rows, source);
   const selection = createStore<SelectionState>({
     ids: [],
     allMatching: false,
@@ -118,14 +119,14 @@ function createValue(
       facet,
       label,
       limits: createLimitsStore(source),
-      narrowed: createNarrowedSync(query, source),
+      offer,
       columns,
       views,
       selection,
     },
     actions: {
       ...createSavedViewActions(query, columns, views),
-      dispatch: query.dispatch,
+      dispatch: (action) => query.dispatch(action, offer.getState()),
       loadMore: rows.loadMore,
       requestExact: count.requestExact,
       setView: query.setView,
@@ -204,19 +205,13 @@ function useGridEffects(
   { value, sync }: GridSession,
   queryString: string,
 ): void {
-  const { source } = value.meta;
-  const { narrowed, columns, views, query } = value.state;
+  const { offer, columns, views, query } = value.state;
 
   useEffect(() => {
     restoreSavedViews(query, columns, views).catch(ignoreFailure);
   }, [query, columns, views]);
 
-  useEffect(() => {
-    if (!source.capabilities.narrowLimited) {
-      return;
-    }
-    return narrowed.start();
-  }, [source, narrowed]);
+  useEffect(() => offer.start(), [offer]);
 
   useEffect(() => {
     sync.follow(queryString);

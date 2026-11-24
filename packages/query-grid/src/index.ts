@@ -251,6 +251,7 @@ export {
   validateQueryValues,
 } from "./model/query-validate.ts";
 export {
+  areAllSearchMatchesLoaded,
   createRowStore,
   type RowStore,
   type RowsState,
@@ -335,9 +336,10 @@ export {
 export { createLabelStore, type LabelStore } from "./model/label-store.ts";
 export { createLimitsStore, type LimitsStore } from "./model/limits-store.ts";
 export {
-  createNarrowedSync,
-  type NarrowedSync,
-} from "./model/narrowed-sync.ts";
+  createOfferStore,
+  initialOfferContext,
+  type OfferStore,
+} from "./model/offer-store.ts";
 export {
   createCountStore,
   createFacetStore,

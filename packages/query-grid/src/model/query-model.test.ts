@@ -22,6 +22,7 @@ import {
 import { createQueryStore } from "./query-store.ts";
 import { decodeQuery, encodeQuery, listQueryKeys } from "./query-url.ts";
 import { validateQueryValues } from "./query-validate.ts";
+import { initialOfferContext } from "./offer-store.ts";
 
 const BASE = defaultQuery(TEST_DEF);
 const BOUND_OPS: FilterOp[] = [
@@ -387,15 +388,24 @@ describe("the memory source", () => {
 
   test("the store applies its capabilities", () => {
     const store = createQueryStore(TEST_DEF, MEMORY.capabilities, BASE);
-    store.dispatch({ type: "setSort", field: "name", direction: "asc" });
-    store.dispatch({
-      type: "setFilter",
-      filter: { field: "region", op: "any_of", values: ["north"] },
-    });
-    store.dispatch({
-      type: "setFilter",
-      filter: { field: "total", op: "between", min: "5", max: "9" },
-    });
+    store.dispatch(
+      { type: "setSort", field: "name", direction: "asc" },
+      initialOfferContext(store.capabilities),
+    );
+    store.dispatch(
+      {
+        type: "setFilter",
+        filter: { field: "region", op: "any_of", values: ["north"] },
+      },
+      initialOfferContext(store.capabilities),
+    );
+    store.dispatch(
+      {
+        type: "setFilter",
+        filter: { field: "total", op: "between", min: "5", max: "9" },
+      },
+      initialOfferContext(store.capabilities),
+    );
     expect(store.getQuery()).toMatchObject({
       filters: [
         { field: "region", op: "any_of", values: ["north"] },
@@ -410,18 +420,27 @@ describe("the store and browser history", () => {
   test("a filter, sort or view change asks for a new history entry", () => {
     const store = createQueryStore(TEST_DEF, MEMORY.capabilities, BASE);
     expect(store.getHistoryWrite()).toBe("replace");
-    store.dispatch({
-      type: "setFilter",
-      filter: { field: "status", op: "any_of", values: ["open"] },
-    });
+    store.dispatch(
+      {
+        type: "setFilter",
+        filter: { field: "status", op: "any_of", values: ["open"] },
+      },
+      initialOfferContext(store.capabilities),
+    );
     expect(store.getHistoryWrite()).toBe("push");
-    store.dispatch({ type: "setSearch", value: "abc" });
+    store.dispatch(
+      { type: "setSearch", value: "abc" },
+      initialOfferContext(store.capabilities),
+    );
     expect(store.getHistoryWrite()).toBe("replace");
     store.setView("list");
     expect(store.getHistoryWrite()).toBe("push");
-    store.dispatch({ type: "clearSearch" });
+    store.dispatch(
+      { type: "clearSearch" },
+      initialOfferContext(store.capabilities),
+    );
     expect(store.getHistoryWrite()).toBe("replace");
-    store.dispatch({ type: "reset" });
+    store.dispatch({ type: "reset" }, initialOfferContext(store.capabilities));
     expect(store.getHistoryWrite()).toBe("push");
   });
 
@@ -447,10 +466,13 @@ describe("the store and browser history", () => {
 
   test("replace keeps what did not change, so nothing refetches for it", () => {
     const store = createQueryStore(TEST_DEF, MEMORY.capabilities, BASE);
-    store.dispatch({
-      type: "setFilter",
-      filter: { field: "status", op: "any_of", values: ["open"] },
-    });
+    store.dispatch(
+      {
+        type: "setFilter",
+        filter: { field: "status", op: "any_of", values: ["open"] },
+      },
+      initialOfferContext(store.capabilities),
+    );
     const before = store.getQuery();
     const listOpen = (): QueryState["filters"] => [
       { field: "status", op: "any_of", values: ["open"] },

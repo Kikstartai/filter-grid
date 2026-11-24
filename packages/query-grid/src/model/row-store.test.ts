@@ -13,6 +13,7 @@ import {
 } from "./grid-def.fixture.ts";
 import { defaultQuery } from "./query-actions.ts";
 import { createQueryStore } from "./query-store.ts";
+import { createOfferStore, initialOfferContext } from "./offer-store.ts";
 import { createRowStore } from "./row-store.ts";
 import { createCountStore } from "./summary-stores.ts";
 
@@ -58,12 +59,15 @@ describe("the row store", () => {
       ...defaultQuery(TEST_DEF),
       search: "abc",
     });
-    const rowStore = createRowStore(store, createSource(calls), 50);
+    const source = createSource(calls);
+    const rowStore = createRowStore(store, source, 50);
+    const offer = createOfferStore(store, rowStore, source);
+    offer.start();
     rowStore.subscribe(() => undefined);
     await settle();
     expect(calls.pages).toHaveLength(1);
-    expect(store.getOfferContext().allSearchMatchesLoaded).toBe(true);
-    store.dispatch({ type: "clearSearch" });
+    expect(offer.getState().allSearchMatchesLoaded).toBe(true);
+    store.dispatch({ type: "clearSearch" }, offer.getState());
     await settle();
     expect(calls.pages).toHaveLength(2);
     expect(rowStore.getState().query.search).toBeNull();
@@ -75,10 +79,16 @@ describe("the row store", () => {
       ...defaultQuery(TEST_DEF),
       search: "abc",
     });
-    const rowStore = createRowStore(store, createSource(calls), 50);
+    const source = createSource(calls);
+    const rowStore = createRowStore(store, source, 50);
+    const offer = createOfferStore(store, rowStore, source);
+    offer.start();
     rowStore.subscribe(() => undefined);
     await settle();
-    store.dispatch({ type: "setSort", field: "total", direction: "asc" });
+    store.dispatch(
+      { type: "setSort", field: "total", direction: "asc" },
+      offer.getState(),
+    );
     await settle();
     expect(calls.pages).toHaveLength(1);
     expect(rowStore.getState().rows.map((row) => row.id)).toEqual([
@@ -104,17 +114,23 @@ describe("the count store on the shared resource", () => {
       capped: true,
       source: "capped",
     });
-    store.dispatch({ type: "setSort", field: "total", direction: "asc" });
+    store.dispatch(
+      { type: "setSort", field: "total", direction: "asc" },
+      initialOfferContext(SERVER),
+    );
     await settle();
     expect(calls.counts).toEqual([false]);
     counts.requestExact();
     expect(counts.getState().result?.source).toBe("capped");
     await settle();
     expect(counts.getState().result?.source).toBe("exact");
-    store.dispatch({
-      type: "setFilter",
-      filter: { field: "status", op: "any_of", values: ["open"] },
-    });
+    store.dispatch(
+      {
+        type: "setFilter",
+        filter: { field: "status", op: "any_of", values: ["open"] },
+      },
+      initialOfferContext(SERVER),
+    );
     expect(counts.getState().result).toBeNull();
     await settle();
     expect(calls.counts).toEqual([false, true, false]);

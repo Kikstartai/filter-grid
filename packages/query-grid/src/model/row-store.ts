@@ -1,3 +1,4 @@
+import type { DataSourceCapabilities } from "./capabilities.ts";
 import type { DataSource } from "./data-source.ts";
 import type { Listener } from "./store.ts";
 import { readRowKey, type GridRow } from "./grid-def.ts";
@@ -26,6 +27,7 @@ export interface RowsState {
 export interface RowStore {
   getState: () => RowsState;
   subscribe: (listener: Listener) => () => void;
+  watch: (listener: Listener) => () => void;
   loadMore: () => void;
   patchRow: (id: string, patch: Partial<GridRow>) => void;
   removeRow: (id: string) => void;
@@ -45,6 +47,19 @@ function initialRowsState(query: QueryState): RowsState {
   };
 }
 
+export function areAllSearchMatchesLoaded(
+  capabilities: DataSourceCapabilities,
+  state: RowsState,
+): boolean {
+  return (
+    !capabilities.searchIsOrdered &&
+    state.query.search !== null &&
+    state.pages > 0 &&
+    state.status === "idle" &&
+    !state.capped
+  );
+}
+
 export function createRowStore(
   queryStore: QueryStore,
   source: DataSource,
@@ -60,17 +75,6 @@ export function createRowStore(
 
   const set = (patch: Partial<RowsState>) =>
     store.set({ ...store.get(), ...patch });
-
-  const areAllSearchMatchesLoaded = () => {
-    const state = store.get();
-    return (
-      sortsSearchLocally &&
-      state.query.search !== null &&
-      state.pages > 0 &&
-      state.status === "idle" &&
-      !state.capped
-    );
-  };
 
   const load = async (base: RowsState) => {
     const query = base.query;
@@ -102,7 +106,6 @@ export function createRowStore(
         capped,
         pages: state.pages + 1,
       });
-      queryStore.setAllSearchMatchesLoaded(areAllSearchMatchesLoaded());
     } catch (error) {
       if (!isAbort(error)) {
         set({ status: "error", error: toProblem(error) });
@@ -115,7 +118,6 @@ export function createRowStore(
     insertedIds.clear();
     nextCursor = initial.query.cursor;
     void load(initial);
-    queryStore.setAllSearchMatchesLoaded(false);
   };
 
   const follow = () => {
@@ -125,7 +127,8 @@ export function createRowStore(
       return;
     }
     const resort =
-      areAllSearchMatchesLoaded() && sameFilters(next, state.query);
+      areAllSearchMatchesLoaded(source.capabilities, state) &&
+      sameFilters(next, state.query);
     if (resort) {
       set({
         query: next,
@@ -154,6 +157,7 @@ export function createRowStore(
       }
       return store.subscribe(listener);
     },
+    watch: store.subscribe,
     loadMore: () => {
       const state = store.get();
       if (state.status === "idle" && state.hasNext) {

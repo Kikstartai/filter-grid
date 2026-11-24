@@ -77,8 +77,8 @@ export function useGridView(): GridView {
 }
 
 export function useOfferContext(): OfferContext {
-  const { query } = useQueryGridState();
-  return useStoreValue(query.subscribe, query.getOfferContext);
+  const { offer } = useQueryGridState();
+  return useStoreValue(offer.subscribe, offer.getState);
 }
 
 const offersByQuery = new WeakMap<QueryState, WeakMap<OfferContext, Offers>>();

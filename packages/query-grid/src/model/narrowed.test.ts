@@ -34,7 +34,8 @@ import { withLiteralFilters } from "./literal-filters.ts";
 import { createQueryStore } from "./query-store.ts";
 import { decodeQuery, encodeQuery, listQueryKeys } from "./query-url.ts";
 import { validateQueryValues } from "./query-validate.ts";
-import { createNarrowedSync } from "./narrowed-sync.ts";
+import { createOfferStore } from "./offer-store.ts";
+import { createRowStore } from "./row-store.ts";
 
 const DEF: IndexedGridDef = { ...TEST_DEF, indexes: TEST_INDEXES };
 const BASE = defaultQuery(DEF);
@@ -446,7 +447,7 @@ describe("the basis a size is known for", () => {
 });
 
 describe("the narrowed-size store", () => {
-  test("it follows the filters and hands the query store the sizes with their basis", async () => {
+  test("the offer store derives the sizes with their basis from the filters", async () => {
     const asked: QueryState[] = [];
     const source = createTestSource(CAPABILITIES, {
       fetchNarrowed: async (query) => {
@@ -459,26 +460,36 @@ describe("the narrowed-size store", () => {
       },
     });
     const store = createQueryStore(DEF, CAPABILITIES, BASE);
-    const narrowed = createNarrowedSync(store, source);
+    const offer = createOfferStore(
+      store,
+      createRowStore(store, source, 50),
+      source,
+    );
     const texts = () =>
       listOfferedFields(
-        listOffers(DEF, store.getQuery(), store.getOfferContext()),
+        listOffers(DEF, store.getQuery(), offer.getState()),
         "contains",
       );
-    expect(store.getOfferContext().narrowed).toBeNull();
-    narrowed.start();
+    expect(offer.getState().narrowed).toBeNull();
+    offer.start();
     await settle();
-    expect(store.getOfferContext().narrowed).toMatchObject({
+    expect(offer.getState().narrowed).toMatchObject({
       and: { rows: 1, over: false, capped: false },
       andBasis: CAPABILITIES.narrowBasis(BASE),
     });
     expect(texts()).toEqual(["name", "note"]);
-    store.dispatch({ type: "setFilter", filter: STATUS_OPEN });
+    store.dispatch(
+      { type: "setFilter", filter: STATUS_OPEN },
+      offer.getState(),
+    );
     expect(texts()).toEqual([]);
     await settle();
     expect(asked).toHaveLength(2);
     expect(texts()).toEqual(["name", "note"]);
-    store.dispatch({ type: "setSort", field: "total", direction: "asc" });
+    store.dispatch(
+      { type: "setSort", field: "total", direction: "asc" },
+      offer.getState(),
+    );
     await settle();
     expect(asked).toHaveLength(2);
   });

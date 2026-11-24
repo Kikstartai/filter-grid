@@ -71,10 +71,9 @@ export function createSavedViewActions(
       if (!view) {
         return;
       }
-      const { capabilities } = query.getOfferContext();
       const { query: nextQuery, view: gridView } = readUrlState(
         query.def,
-        capabilities,
+        query.capabilities,
         view.query,
       );
       query.replace(nextQuery, gridView, "push");

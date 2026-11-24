@@ -24,15 +24,15 @@ Three npm packages, released together at one version. One query contract lives i
 
 The code is seven layers. Each depends only on the layers above it.
 
-| #   | Layer       | Package  | Answers                                          | Main files                                                                                                                                                |
-| --- | ----------- | -------- | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Contract    | core     | What is a grid, a filter and a query?            | `grid-def`, `operators`, `query-state`, `filter-values`, `query-validate`, `query-url`                                                                    |
-| 2   | Planner     | core     | Can this query run fast, and how?                | `indexes`, `capabilities`, `query-actions`, `index-rules`, `scope`, `literal-filters`, `reorder`                                                          |
-| 3   | Data Source | core     | Where do rows come from?                         | `data-source`, `limits`, `http-source`, `memory-source`, `stored-def`                                                                                     |
-| 4   | Store       | core     | What is loaded now?                              | `store`, `query-store`, `query-resource`, `row-store`, `groups`, `board`, `summary-stores`, `label-store`, `limits-store`, `narrowed-sync`, `saved-views` |
-| 5   | Provider    | react    | How does React reach the stores and the URL?     | `react/query-grid-provider`, `query-grid-hooks`, `url-sync`                                                                                               |
-| 6   | Components  | react    | What does the user see and press?                | `components/*` (base), `ui/*` (bound)                                                                                                                     |
-| 7   | Server      | postgres | How is a query checked and answered in Postgres? | `index-defs`, `sql-builder`, `query-runner`, `schema-ddl`, `grid-handler`                                                                                 |
+| #   | Layer       | Package  | Answers                                          | Main files                                                                                                                                              |
+| --- | ----------- | -------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Contract    | core     | What is a grid, a filter and a query?            | `grid-def`, `operators`, `query-state`, `filter-values`, `query-validate`, `query-url`                                                                  |
+| 2   | Planner     | core     | Can this query run fast, and how?                | `indexes`, `capabilities`, `query-actions`, `index-rules`, `scope`, `literal-filters`, `reorder`                                                        |
+| 3   | Data Source | core     | Where do rows come from?                         | `data-source`, `limits`, `http-source`, `memory-source`, `stored-def`                                                                                   |
+| 4   | Store       | core     | What is loaded now?                              | `store`, `query-store`, `query-resource`, `row-store`, `groups`, `board`, `summary-stores`, `label-store`, `limits-store`, `offer-store`, `saved-views` |
+| 5   | Provider    | react    | How does React reach the stores and the URL?     | `react/query-grid-provider`, `query-grid-hooks`, `url-sync`                                                                                             |
+| 6   | Components  | react    | What does the user see and press?                | `components/*` (base), `ui/*` (bound)                                                                                                                   |
+| 7   | Server      | postgres | How is a query checked and answered in Postgres? | `index-defs`, `sql-builder`, `query-runner`, `schema-ddl`, `grid-handler`                                                                               |
 
 ## 1. Contract
 
@@ -103,38 +103,40 @@ flowchart TB
     url["UrlSync<br/>query ⇄ URL"]
   end
   subgraph core["Core · @kikstart/query-grid"]
-    query["QueryStore<br/>query · view · context"]
+    query["QueryStore<br/>query · view · history"]
     rows["RowStore<br/>pages rows"]
     summaries["Count · Total · Facet<br/>QueryResource"]
     label["LabelStore<br/>id → label"]
-    narrowed["NarrowedSync<br/>narrowed size"]
+    offer["OfferStore<br/>loaded search · narrowed size"]
     limits["LimitsStore<br/>source only"]
     groups["GroupStore<br/>query snapshot"]
     board["BoardStore<br/>lane queries"]
-    query --> rows & summaries & label & narrowed
-    rows -. allSearchMatchesLoaded .-> query
-    narrowed -. narrowed .-> query
+    query --> rows & summaries & label & offer
+    rows --> offer
     groups --> groupRows["a RowStore per open group"]
     board --> laneRows["a RowStore per lane"]
   end
   subgraph data["Data"]
     source["DataSource<br/>scope · literals"] --> transport["HTTP or memory source"] --> handler["createGridHandler"] --> pg["Postgres<br/>indexes"]
   end
-  hooks --> query
+  hooks --> query & offer
+  provider -- "dispatch(action, offer context)" --> query
   url <--> query
   core --> source
 ```
 
-Solid arrows subscribe, read or fetch; dashed ones write facts back into the query store's context, never into the query, so they change what is offered without a refetch.
+Every arrow subscribes, reads or fetches, and points one way: no store writes into the one it follows.
 
 - **One primitive.** `createStore` is a value, `get`, `set` and `subscribe` over one emitter, the exact shape `useSyncExternalStore` takes. There is no store library. Each store exposes only its own actions.
-- **The query store.** `QueryStore` holds the query and the view (`grid`, `list`, `board`), applies actions and normalizes any query it is given: one nothing answers falls back to the default. A filter, sort, view or reset pushes a history entry; the search replaces.
+- **The query store.** `QueryStore` holds the query, the view (`grid`, `list`, `board`) and how the last change writes history, and nothing loaded. It applies actions and normalizes any query it is given: one nothing answers falls back to the default. A filter, sort, view or reset pushes a history entry; the search replaces.
+- **The offer context.** `OfferStore` derives the `OfferContext` the offers and actions read: the capabilities, whether every match of an unordered search is loaded (read from the grid's `RowStore`, which it watches without starting) and the last narrowed size with its basis (from its own resource on `fetchNarrowed`, kept while the next one loads). It keeps its reference while nothing changes. `dispatch(action, context)` takes that context from the caller, so the provider's `dispatch` passes `offer.getState()`; a sort held during a search is offered once the rows say every match is loaded.
 - **Followers.** Everything else follows the query store and aborts the request it replaces:
   - `RowStore` loads keyset pages for the grid and card list.
   - `GroupStore` loads group headers, one or two levels, and a row store per open leaf.
   - `BoardStore` loads a row store per lane, in manual order when the lane queries can run so, and writes moves.
   - Count, totals and facets are one kind of resource (`createQueryResource`) that starts on its first subscriber.
-  - `NarrowedSync` keeps the narrowed size the offers need; `LimitsStore` and `LabelStore` hold limits and lookup labels.
+  - `LimitsStore` and `LabelStore` hold limits and lookup labels.
+  - The row stores of `GroupStore` and `BoardStore` follow their own query stores and never touch the grid's offer context.
 - **Saved views.** A saved view is a name, a query string and column state. Applying one replaces the query store with a push, decoded like a URL, so a view no index answers falls back as that URL would.
 - **Derived data.** Chips (`listFilterChips`), CSV export (`encodeCsv`), formatting and averages are pure functions over the query and results.
 

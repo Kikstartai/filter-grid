@@ -116,9 +116,5 @@ export function readStoreState(query: QueryStore): UrlState {
 }
 
 export function encodeStore(query: QueryStore): string {
-  return encodeUrlState(
-    query.def,
-    query.getOfferContext().capabilities,
-    readStoreState(query),
-  );
+  return encodeUrlState(query.def, query.capabilities, readStoreState(query));
 }

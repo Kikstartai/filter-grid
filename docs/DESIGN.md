@@ -24,15 +24,15 @@ Three npm packages, released together at one version. One query contract lives i
 
 The code is seven layers. Each depends only on the layers above it.
 
-| #   | Layer       | Package  | Answers                                          | Main files                                                                                       |
-| --- | ----------- | -------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
-| 1   | Contract    | core     | What is a grid, a filter and a query?            | `grid-def`, `operators`, `query-state`, `filter-values`, `query-validate`, `query-url`           |
-| 2   | Planner     | core     | Can this query run fast, and how?                | `indexes`, `capabilities`, `query-actions`, `index-rules`, `scope`, `literal-filters`, `reorder` |
-| 3   | Data Source | core     | Where do rows come from?                         | `data-source`, `limits`, `http-source`, `memory-source`, `stored-def`                            |
-| 4   | Store       | core     | What is loaded now?                              | `store`, `query-store`, `row-store`, `groups`, `board`, `summary-stores`, `saved-views`          |
-| 5   | Provider    | react    | How does React reach the stores and the URL?     | `react/query-grid-provider`, `query-grid-hooks`, `url-sync`                                      |
-| 6   | Components  | react    | What does the user see and press?                | `components/*` (base), `ui/*` (bound)                                                            |
-| 7   | Server      | postgres | How is a query checked and answered in Postgres? | `index-defs`, `sql-builder`, `query-runner`, `schema-ddl`, `grid-handler`                        |
+| #   | Layer       | Package  | Answers                                          | Main files                                                                                                                                                |
+| --- | ----------- | -------- | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Contract    | core     | What is a grid, a filter and a query?            | `grid-def`, `operators`, `query-state`, `filter-values`, `query-validate`, `query-url`                                                                    |
+| 2   | Planner     | core     | Can this query run fast, and how?                | `indexes`, `capabilities`, `query-actions`, `index-rules`, `scope`, `literal-filters`, `reorder`                                                          |
+| 3   | Data Source | core     | Where do rows come from?                         | `data-source`, `limits`, `http-source`, `memory-source`, `stored-def`                                                                                     |
+| 4   | Store       | core     | What is loaded now?                              | `store`, `query-store`, `query-resource`, `row-store`, `groups`, `board`, `summary-stores`, `label-store`, `limits-store`, `narrowed-sync`, `saved-views` |
+| 5   | Provider    | react    | How does React reach the stores and the URL?     | `react/query-grid-provider`, `query-grid-hooks`, `url-sync`                                                                                               |
+| 6   | Components  | react    | What does the user see and press?                | `components/*` (base), `ui/*` (bound)                                                                                                                     |
+| 7   | Server      | postgres | How is a query checked and answered in Postgres? | `index-defs`, `sql-builder`, `query-runner`, `schema-ddl`, `grid-handler`                                                                                 |
 
 ## 1. Contract
 
@@ -93,7 +93,7 @@ The one interface between the grid and its data. Everything above talks only to 
 
 ## 4. Store
 
-Where a query becomes live data. Stores are plain objects outside React, so the core works in any framework.
+Where a query becomes live data. Stores are plain objects outside React, so the core works in any framework. It's a reactive store built on the observer pattern, with one-way flow: action → store → derived stores → view.
 
 - **One primitive.** `createStore` is a value, `get`, `set` and `subscribe` over one emitter, the exact shape `useSyncExternalStore` takes. There is no store library. Each store exposes only its own actions.
 - **The query store.** `QueryStore` holds the query and the view (`grid`, `list`, `board`), applies actions and normalizes any query it is given: one nothing answers falls back to the default. A filter, sort, view or reset pushes a history entry; the search replaces.

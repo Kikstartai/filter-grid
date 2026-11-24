@@ -61,7 +61,7 @@ Before using ui-sdk, follow the ui-sdk skill if it's installed (`.agents/skills/
 
 ## Library rules
 
-- The library has no domain names. A host passes its defs in; nothing in `packages/` imports one.
+- The library has no domain names. The application passes its defs in; nothing in `packages/` imports one.
 - Every filter is `{ field, op, … }` with `op` a key of the one `OPERATORS` table in core; a field's kind (from its def) picks the operators it takes. What may be filtered comes from the data alone: the indexes and the narrowed set on a server grid, every operator of the kind on a client grid. A field def carries no operators. Which filters show is a layout prop (`fields` on the bound `FilterBar` and `FilterSidebar`), never part of a def.
 - An operation no index answers at any size (an OR across fields, a range the index does not bound, a negation, a text or array filter with no index of its own, blank on a field no index holds, a group by a field that is not aggregated) runs only over a narrowed set: the rows the indexed filters leave, at most `narrowLimit`. `planQuery` in core makes the split, the server counts and refuses before it runs one, and the control is held with the size as its reason, never hidden.
 - An index is `{ filter, sort }`, `{ text }` or `{ array }`; each `OPERATORS` entry names the kinds that answer it. A text or an array field may have an index of its own (`{ text: "name" }`, `{ array: "tags" }`). A filter it answers keeps the grid's order and paging and runs under the search budget; beside any narrowed part it joins the narrowed set.

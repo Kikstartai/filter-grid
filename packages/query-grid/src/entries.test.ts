@@ -1,0 +1,59 @@
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join, relative, resolve } from "node:path";
+
+import { describe, expect, test } from "bun:test";
+
+const src = import.meta.dir;
+const IMPORT = /(?:from|import)\s*\(?\s*"(\.{1,2}\/[^"]+)"/g;
+const READ_ENTRIES = ["index.ts", "http.ts", "memory.ts"];
+
+function isEditModule(path: string): boolean {
+  const name = relative(src, path).replaceAll("\\", "/");
+  return name === "edit.ts" || name.startsWith("edit/");
+}
+
+function listReached(entry: string): string[] {
+  const seen = new Set<string>();
+  const walk = (path: string) => {
+    if (seen.has(path) || !existsSync(path)) {
+      return;
+    }
+    seen.add(path);
+    for (const match of readFileSync(path, "utf8").matchAll(IMPORT)) {
+      walk(resolve(dirname(path), match[1]));
+    }
+  };
+  walk(join(src, entry));
+  return [...seen];
+}
+
+describe("entry points", () => {
+  test("no read entry point reaches an edit module", () => {
+    for (const entry of READ_ENTRIES) {
+      const reached = listReached(entry);
+      expect(reached.length).toBeGreaterThan(1);
+      expect(reached.filter(isEditModule)).toEqual([]);
+    }
+  });
+
+  test("the edit entry reaches the draft store, the check and the parser", () => {
+    const reached = listReached("edit.ts").map((path) =>
+      relative(src, path).replaceAll("\\", "/"),
+    );
+    expect(reached).toContain("edit/draft-store.ts");
+    expect(reached).toContain("edit/cell-text.ts");
+    expect(reached).toContain("model/cell-check.ts");
+  });
+
+  test("the package exports the edit entry", () => {
+    const manifest = JSON.parse(
+      readFileSync(join(src, "..", "package.json"), "utf8"),
+    ) as { exports: Record<string, unknown> };
+    expect(Object.keys(manifest.exports)).toEqual([
+      ".",
+      "./http",
+      "./memory",
+      "./edit",
+    ]);
+  });
+});

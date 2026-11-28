@@ -234,7 +234,9 @@ export {
   createQueryStore,
   GRID_VIEWS,
   normalizeQuery,
+  type ChangeGuard,
   type GridView,
+  type GuardedChange,
   type HistoryWrite,
   type QueryStore,
 } from "./model/query-store.ts";
@@ -357,4 +359,24 @@ export {
   PAGE_LIMIT_MAX,
   resolveLimits,
   type GridLimits,
+  type SourceLimits,
 } from "./model/limits.ts";
+export {
+  isEditableField,
+  isLaneEdit,
+  isTransitionAllowed,
+  listEditableFields,
+  sameCellValue,
+  toEditKey,
+  type CellEdit,
+  type EditBody,
+  type EditFailure,
+  type EditsRefused,
+  type EditsSaved,
+  type SaveEditsResult,
+} from "./model/edits.ts";
+export {
+  createRowMatcher,
+  matchesQuery,
+  type RowTest,
+} from "./model/match-row.ts";

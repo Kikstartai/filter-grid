@@ -36,6 +36,10 @@
     "./memory": {
       "types": "./dist/memory.d.ts",
       "default": "./dist/memory.js"
+    },
+    "./edit": {
+      "types": "./dist/edit.d.ts",
+      "default": "./dist/edit.js"
     }
   },
   "publishConfig": {

@@ -7,6 +7,11 @@ export interface GridLimits {
   searchBudgetMs: number;
   narrowLimit: number;
   exportLimit: number;
+  editLimit: number;
+}
+
+export interface SourceLimits extends GridLimits {
+  editable?: string[];
 }
 
 export const DEFAULT_LIMITS: GridLimits = {
@@ -16,6 +21,7 @@ export const DEFAULT_LIMITS: GridLimits = {
   searchBudgetMs: 120,
   narrowLimit: 100_000,
   exportLimit: 50_000,
+  editLimit: 500,
 };
 
 const LIMIT_KEYS = Object.keys(DEFAULT_LIMITS) as (keyof GridLimits)[];

@@ -16,7 +16,17 @@ import {
 } from "./grid-def.ts";
 import type { QueryState } from "./query-state.ts";
 import type { DataSourceCapabilities } from "./capabilities.ts";
-import { createFilterTest } from "./filter-values.ts";
+import { checkCellValue } from "./cell-check.ts";
+import {
+  isLaneEdit,
+  isTransitionAllowed,
+  listEditableFields,
+  sameCellValue,
+  type CellEdit,
+  type EditFailure,
+} from "./edits.ts";
+import { DEFAULT_LIMITS } from "./limits.ts";
+import { createRowMatcher } from "./match-row.ts";
 import { GROUP_LIMIT, sortGroups, toGroupValue } from "./groups.ts";
 import {
   hasFilterOps,
@@ -80,47 +90,13 @@ export function memoryCapabilities(def: BaseGridDef): DataSourceCapabilities {
   };
 }
 
-function matchesSearch(
-  row: GridRow,
-  fields: string[],
-  needle: string,
-): boolean {
-  return fields
-    .map((key) => String(row[key] ?? ""))
-    .join(" ")
-    .toLowerCase()
-    .includes(needle);
-}
-
-type RowTest = (row: GridRow) => boolean;
-
-function listRowTests(def: BaseGridDef, query: QueryState): RowTest[] {
-  return query.filters.map((filter) => {
-    const field = getField(def, filter.field);
-    if (!field) {
-      return () => false;
-    }
-    const test = createFilterTest(field, filter);
-    return (row) => test(row[filter.field]);
-  });
-}
-
 export function filterRows(
   def: BaseGridDef,
   rows: GridRow[],
   query: QueryState,
   searchFields: string[] = [],
 ): GridRow[] {
-  const tests = listRowTests(def, query);
-  const or = isCombineOr(query);
-  const needle = query.search?.trim().toLowerCase() ?? null;
-  return rows.filter(
-    (row) =>
-      (or
-        ? tests.some((test) => test(row))
-        : tests.every((test) => test(row))) &&
-      (needle === null || matchesSearch(row, searchFields, needle)),
-  );
+  return rows.filter(createRowMatcher(def, query, searchFields));
 }
 
 function listLookupOptions(
@@ -231,10 +207,57 @@ interface Selection {
   rows: GridRow[];
 }
 
+export interface MemorySourceOptions {
+  editable?: string[];
+  editLimit?: number;
+}
+
+function checkEdit(
+  def: BaseGridDef,
+  editable: string[],
+  transitions: [string, string][],
+  row: GridRow | undefined,
+  edit: CellEdit,
+): EditFailure | null {
+  const { id, field: key, value } = edit;
+  const refuse = (code: string, extra: Partial<EditFailure> = {}) => ({
+    id,
+    field: key,
+    code,
+    params: { field: key },
+    ...extra,
+  });
+  const field = getField(def, key);
+  if (!field || !editable.includes(key)) {
+    return refuse("not_editable");
+  }
+  if (!row) {
+    return refuse("unknown_row");
+  }
+  const problem = checkCellValue(field, value);
+  if (problem) {
+    return { id, field: key, ...problem };
+  }
+  const current = row[key] ?? null;
+  if (!sameCellValue(field, current, edit.seen)) {
+    return refuse("conflict", { current });
+  }
+  if (
+    isLaneEdit(def, key) &&
+    !isTransitionAllowed(transitions, current, value)
+  ) {
+    return refuse("transition_refused");
+  }
+  return null;
+}
+
 export function createMemorySource(
   def: BaseGridDef,
   initialRows: GridRow[],
+  options: MemorySourceOptions = {},
 ): DataSource {
+  const editable = listEditableFields(def, options.editable ?? []);
+  const editLimit = options.editLimit ?? DEFAULT_LIMITS.editLimit;
   const reorderField = getReorderField(def)?.key;
   let rows =
     reorderField === undefined
@@ -338,7 +361,8 @@ export function createMemorySource(
       };
     },
     fetchNarrowed: async () => null,
-    fetchLimits: async () => null,
+    fetchLimits: async () =>
+      editable.length === 0 ? null : { ...DEFAULT_LIMITS, editLimit, editable },
     fetchExport: async (query, request) =>
       encodeCsv(listExportFields(def, request.columns), select(query)),
     fetchTransitions: async () => listAllTransitions(def),
@@ -375,5 +399,29 @@ export function createMemorySource(
       rows = moved.map((row) => byId.get(readRowKey(def, row)) ?? row);
       return changed;
     },
+    saveEdits: async (edits) => {
+      if (edits.length > editLimit) {
+        throw new SourceError("too_many_edits", { max: editLimit });
+      }
+      const byId = new Map(rows.map((row) => [readRowKey(def, row), row]));
+      const transitions = listAllTransitions(def);
+      const failures = edits.flatMap(
+        (edit) =>
+          checkEdit(def, editable, transitions, byId.get(edit.id), edit) ?? [],
+      );
+      if (failures.length > 0) {
+        return { saved: false, failures };
+      }
+      const changed = new Map<string, GridRow>();
+      for (const edit of edits) {
+        const current = changed.get(edit.id) ?? byId.get(edit.id);
+        if (current) {
+          changed.set(edit.id, { ...current, [edit.field]: edit.value });
+        }
+      }
+      rows = rows.map((row) => changed.get(readRowKey(def, row)) ?? row);
+      return { saved: true };
+    },
+    matchesRow: (query, row) => createRowMatcher(def, query, searchFields)(row),
   });
 }

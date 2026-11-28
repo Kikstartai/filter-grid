@@ -56,7 +56,6 @@ export interface DraftStore {
   undo: () => CellRef[];
   redo: () => CellRef[];
   listEdits: () => CellEdit[];
-  listDrafts: () => Draft[];
   listProblems: () => Draft[];
   markFailures: (failures: EditFailure[]) => void;
   keepMine: (cells?: CellRef[]) => void;
@@ -79,7 +78,7 @@ export function createDraftStore(
   const emitter = createEmitter();
   let rows = new Map<string, RowDrafts>();
   let summary = EMPTY_SUMMARY;
-  let listed: Draft[] = [];
+  let problems: Draft[] = [];
   let past: DraftChange[][] = [];
   let future: DraftChange[][] = [];
 
@@ -109,10 +108,10 @@ export function createDraftStore(
 
   const publish = () => {
     const all = listAll();
-    listed = all;
+    problems = all.filter((draft) => draft.kind !== "changed");
     summary = {
       changes: all.length,
-      problems: all.filter((draft) => draft.kind !== "changed").length,
+      problems: problems.length,
       invalid: all.filter((draft) => draft.kind === "invalid").length,
       conflicts: all.filter((draft) => draft.kind === "conflict").length,
       canUndo: past.length > 0,
@@ -241,8 +240,7 @@ export function createDraftStore(
         value,
         seen,
       })),
-    listDrafts: () => listed,
-    listProblems: () => listAll().filter((draft) => draft.kind !== "changed"),
+    listProblems: () => problems,
     markFailures: (failures) => {
       const changes = failures.flatMap((failure): DraftChange[] => {
         const before = read(failure);
@@ -283,7 +281,7 @@ export function createDraftStore(
       past = [];
       future = [];
       summary = EMPTY_SUMMARY;
-      listed = [];
+      problems = [];
       emitter.emit();
     },
   };

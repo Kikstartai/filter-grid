@@ -7,7 +7,7 @@ import {
   Tooltip,
   TooltipContent,
 } from "@ui-sdk/react/tooltip";
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useDeferredValue, useEffect, useLayoutEffect, useState } from "react";
 
 import {
   DEFAULT_LIMITS,
@@ -15,7 +15,7 @@ import {
   toEditKey,
   type GridRow,
 } from "@kikstart/query-grid";
-import type { RowDrafts } from "@kikstart/query-grid/edit";
+import type { Draft, RowDrafts } from "@kikstart/query-grid/edit";
 
 import type { FieldDef } from "../components/fields.ts";
 import type {
@@ -70,6 +70,22 @@ function useEditLimit(): number {
   return useLimitsState()?.editLimit ?? DEFAULT_LIMITS.editLimit;
 }
 
+// Every changed cell says the same thing, so they share one description; only a problem has its own.
+function resolveNote(
+  grid: string,
+  id: string,
+  field: string,
+  draft: Draft | null,
+  lockedNote: string | null,
+): string | null {
+  if (!draft) {
+    return lockedNote;
+  }
+  return draft.kind === "changed"
+    ? noteId(grid, "changed")
+    : noteId(grid, id, field);
+}
+
 interface RowViewInput {
   controller: EditController;
   grid: string;
@@ -110,7 +126,7 @@ function buildRowView(input: RowViewInput): EditRowView {
             .filter(Boolean)
             .join(" ")
         : null,
-      describedBy: draft ? noteId(grid, id, field.key) : lockedNote,
+      describedBy: resolveNote(grid, id, field.key, draft, lockedNote),
       text: draft?.kind === "invalid" ? draft.text : null,
       editor:
         input.editingField === field.key ? (
@@ -199,9 +215,12 @@ function DraftNotes({ controller }: ControlledProps) {
   const { def } = useQueryGridMeta();
   const text = useEditText();
   const { drafts } = controller;
-  const listed = useStoreValue(drafts.subscribe, drafts.listDrafts);
+  const listed = useDeferredValue(
+    useStoreValue(drafts.subscribe, drafts.listProblems),
+  );
   return (
     <div hidden>
+      <span id={noteId(def.id, "changed")}>{text.messages.editChanged}</span>
       {listed.flatMap((draft) => {
         const field = def.fields.find((item) => item.key === draft.field);
         return field
@@ -247,18 +266,17 @@ function ReasonTip({ controller }: ControlledProps) {
   );
 }
 
+// The bar is drawn a beat after the cells: a key press paints its own cell first and never waits on the count.
 function SessionBar({ controller }: ControlledProps) {
-  const summary = useStoreValue(
-    controller.drafts.subscribe,
-    controller.drafts.getSummary,
+  const summary = useDeferredValue(
+    useStoreValue(controller.drafts.subscribe, controller.drafts.getSummary),
   );
   const session = useStoreValue(
     controller.session.subscribe,
     controller.session.get,
   );
-  const activeConflict = useStoreValue(
-    controller.subscribeActive,
-    controller.isActiveConflict,
+  const activeConflict = useDeferredValue(
+    useStoreValue(controller.subscribeActive, controller.isActiveConflict),
   );
   const held = resolveHeldReason(summary, useEditLimit(), useEditText());
   const active = () => {
@@ -285,19 +303,39 @@ function SessionBar({ controller }: ControlledProps) {
         onTakeAllTheirs={() => controller.takeTheirs()}
         onLeave={controller.focusGrid}
       />
-      <UnsavedPrompt
-        open={session.prompt !== null}
-        changes={summary.changes}
-        heldReason={summary.changes > 0 ? held : null}
-        onAnswer={(answer) => {
-          void controller.answerPrompt(answer).then(() => {
-            if (answer === "keep") {
-              controller.focusGrid();
-            }
-          });
-        }}
-      />
     </>
+  );
+}
+
+function isPromptOpen(controller: EditController): boolean {
+  return controller.session.get().prompt !== null;
+}
+
+function SessionPrompt({ controller }: ControlledProps) {
+  const open = useStoreValue(controller.session.subscribe, () =>
+    isPromptOpen(controller),
+  );
+  const editLimit = useEditLimit();
+  const text = useEditText();
+  if (!open) {
+    return null;
+  }
+  const summary = controller.drafts.getSummary();
+  return (
+    <UnsavedPrompt
+      open
+      changes={summary.changes}
+      heldReason={
+        summary.changes > 0 ? resolveHeldReason(summary, editLimit, text) : null
+      }
+      onAnswer={(answer) => {
+        void controller.answerPrompt(answer).then(() => {
+          if (answer === "keep") {
+            controller.focusGrid();
+          }
+        });
+      }}
+    />
   );
 }
 
@@ -428,6 +466,7 @@ export function EditSession({ onReady }: EditSessionProps) {
   return (
     <>
       <SessionBar controller={controller} />
+      <SessionPrompt controller={controller} />
       <LockedNotes />
       <DraftNotes controller={controller} />
       <ReasonTip controller={controller} />

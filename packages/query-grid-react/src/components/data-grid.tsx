@@ -1,6 +1,6 @@
 "use client";
 
-import type { GridCell, ReorderMessage } from "@ui-sdk/core";
+import type { GridCell, ReorderMessage, VirtualItem } from "@ui-sdk/core";
 import { Button } from "@ui-sdk/react/button";
 import { Checkbox, CheckboxIndicator } from "@ui-sdk/react/checkbox";
 import { createMenuController, type MenuController } from "@ui-sdk/react/menu";
@@ -12,6 +12,7 @@ import {
 import {
   createContext,
   use,
+  useDeferredValue,
   useEffect,
   useRef,
   useState,
@@ -566,6 +567,45 @@ interface GridRowPartProps {
   layout: GridLayout;
 }
 
+interface MeasuredRow {
+  item: number;
+  stop: () => void;
+  refs: number;
+}
+
+const measuredRows = new WeakMap<HTMLElement, MeasuredRow>();
+
+// A row part drops and attaches its ref again as it renders, sometimes a commit apart. The virtualizer already watches a measured row for resizes, so an element is measured once and let go only when it has left the page.
+function measureRow(
+  handle: SheetHandle,
+  item: number,
+  el: HTMLElement | null,
+): (() => void) | undefined {
+  if (!el) {
+    return undefined;
+  }
+  const known = measuredRows.get(el);
+  if (known && known.item !== item) {
+    known.stop();
+  }
+  const entry: MeasuredRow =
+    known?.item === item
+      ? known
+      : { item, stop: handle.api.virtual.measure(item, el), refs: 0 };
+  entry.refs += 1;
+  measuredRows.set(el, entry);
+  return () => {
+    entry.refs -= 1;
+    setTimeout(() => {
+      const gone = entry.refs === 0 && !el.isConnected;
+      if (gone && measuredRows.get(el) === entry) {
+        entry.stop();
+        measuredRows.delete(el);
+      }
+    }, 0);
+  };
+}
+
 function GridRowPart({
   handle,
   item,
@@ -588,8 +628,7 @@ function GridRowPart({
     { row: index, id: String(index) },
     withData(
       {
-        ref: (el: HTMLDivElement | null) =>
-          handle.api.virtual.measure(item, el),
+        ref: (el: HTMLDivElement | null) => measureRow(handle, item, el),
         className: "qg-row",
         style: rowStyle(start, layout),
         onContextMenu: props.rowActions ? openMenu : undefined,
@@ -908,9 +947,34 @@ function GroupedRows() {
   );
 }
 
-function GridRows() {
-  const { rows, handle, layout } = useDataGrid();
+interface VirtualRowsProps {
+  items: VirtualItem[];
+  size: number;
+}
+
+function LiveRows() {
+  const { handle } = useDataGrid();
   const { items, size } = useVirtualItems(handle.api.virtual);
+  return <VirtualRows items={items} size={size} />;
+}
+
+// In Edit mode a move that scrolls paints from the rows already mounted, and the row entering the overscan mounts right after, so a key press never waits on a row nobody can see yet.
+function EditingRows() {
+  const { handle } = useDataGrid();
+  const { items, size } = useVirtualItems(handle.api.virtual);
+  return <VirtualRows items={useDeferredValue(items)} size={size} />;
+}
+
+function GridRows() {
+  const { props } = useDataGrid();
+  if (props.editing) {
+    return <EditingRows />;
+  }
+  return <LiveRows />;
+}
+
+function VirtualRows({ items, size }: VirtualRowsProps) {
+  const { rows, handle, layout } = useDataGrid();
   return (
     <RowsFrame mounted={items.length} size={size}>
       {items.flatMap((item) => {

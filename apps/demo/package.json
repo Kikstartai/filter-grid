@@ -12,6 +12,7 @@
     "db:setup": "bun --env-file=.env.local db/setup.ts",
     "dev": "next dev -p 3040",
     "e2e": "playwright test --project=read --project=mobile --project=board",
+    "lag": "playwright test --config playwright.lag.config.ts",
     "lint": "eslint .",
     "start": "next start -p 3040",
     "test": "bun test src",

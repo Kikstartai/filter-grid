@@ -256,6 +256,9 @@ test("journey 9: Ctrl+S on a selected cell saves the drafts", async ({
   await expect(page).not.toHaveURL(/edit=1/);
   await expect(cell(page, 2, "title")).toHaveText("Saved by key");
   await expect(page.locator("[data-edit]")).toHaveCount(0);
+  await expectActive(page, 3, "title");
+  await page.keyboard.press("ArrowDown");
+  await expectActive(page, 4, "title");
 });
 
 test.describe("keys, mouse and marks in Edit mode", () => {

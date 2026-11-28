@@ -56,6 +56,9 @@ describe("entry points", () => {
     expect(eager.files).not.toContain("edit/edit-session.tsx");
     expect(eager.files).not.toContain("edit/edit-controller.ts");
     expect(eager.files).not.toContain("edit/cell-editor.ts");
+    expect(
+      eager.files.filter((file) => file.startsWith("edit/components/")),
+    ).toEqual([]);
     expect(eager.packages).not.toContain(CORE_EDIT);
     const all = listReached("edit/index.ts", ANY_IMPORT);
     expect(all.files).toContain("edit/edit-session.tsx");

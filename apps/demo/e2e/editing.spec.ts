@@ -192,7 +192,14 @@ test("journey 6: a cell changed elsewhere conflicts at Save until Keep mine", as
   await expect(page.locator("[data-edit-problems]")).toHaveText("1 to fix");
   await expect(save(page)).toHaveAttribute("data-held", "");
   await expectActive(page, 0, "title");
-  await page.locator('[data-edit-keep-mine="cell"]').click();
+  const conflict = page.locator("[data-part=edit-conflict]");
+  await expect(conflict.locator("[data-edit-conflict-reason]")).toHaveText(
+    `Changed elsewhere to ${theirs}.`,
+  );
+  await expect(page.locator('[data-edit-keep-mine="cell"]')).toBeVisible();
+  await conflict.locator('[data-edit-keep-mine="popover"]').click();
+  await expect(conflict).toHaveCount(0);
+  await expectActive(page, 0, "title");
   await expect(cell(page, 0, "title")).toHaveAttribute("data-edit", "changed");
   await expect(cell(page, 0, "title")).toHaveText("Mine");
   await save(page).click();
@@ -512,4 +519,26 @@ test.describe("keys, mouse and marks in Edit mode", () => {
     await expect(editBar(page)).toBeVisible();
     expect(await countScripts()).toBeGreaterThan(before);
   });
+});
+
+test("Take theirs drops my value, from the cell's popover or the edit bar", async ({
+  page,
+}) => {
+  await startEditing(page);
+  await page.locator("[data-change-elsewhere]").click();
+  const theirs = `${FIRST_TITLE} (changed elsewhere)`;
+  await expect(page.locator("[data-changed-elsewhere]")).toContainText(theirs);
+  await cell(page, 0, "title").click();
+  await page.keyboard.type("Mine");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Control+s");
+  await expect(cell(page, 0, "title")).toHaveAttribute("data-edit", "conflict");
+  await page.keyboard.press("F6");
+  await page.keyboard.press("F6");
+  await expectActive(page, 0, "title");
+  await page.locator('[data-edit-take-theirs="cell"]').click();
+  await expect(cell(page, 0, "title")).not.toHaveAttribute("data-edit");
+  await expect(cell(page, 0, "title")).toHaveText(theirs);
+  await expectChanges(page, 0);
+  await expect(page.locator("[data-part=edit-conflict]")).toHaveCount(0);
 });

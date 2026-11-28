@@ -1,6 +1,11 @@
 "use client";
 
 import { announce } from "@ui-sdk/core";
+import {
+  createPopoverController,
+  Popover,
+  PopoverContent,
+} from "@ui-sdk/react/popover";
 import { usePrimitive } from "@ui-sdk/react/primitive";
 import {
   createTooltipController,
@@ -37,6 +42,7 @@ import {
 import { useLimitsState, useQueryState } from "../react/query-grid-hooks.ts";
 import { cellEditor } from "./cell-editor.ts";
 import { CellInput } from "./components/cell-input.tsx";
+import { ConflictChoice } from "./components/conflict-choice.tsx";
 import { EditBar } from "./components/edit-bar.tsx";
 import { UnsavedPrompt } from "./components/unsaved-prompt.tsx";
 import {
@@ -266,6 +272,62 @@ function ReasonTip({ controller }: ControlledProps) {
   );
 }
 
+// A conflict opens beside its cell with both ways out; focus stays on the cell, and the edit bar offers the same two from the keyboard.
+function ConflictPopover({ controller }: ControlledProps) {
+  const [popover] = useState(() => createPopoverController<string>());
+  const target = useStoreValue(
+    controller.subscribeActive,
+    controller.getConflictTip,
+  );
+  useEffect(() => {
+    if (target === null) {
+      popover.close();
+      return;
+    }
+    const [id, field] = JSON.parse(target) as [string, string, string];
+    const anchor = controller.getCellElement({ id, field });
+    if (!anchor) {
+      popover.close();
+      return;
+    }
+    void popover.open({ payload: target, anchor });
+  }, [target, popover, controller]);
+  const settle = (payload: string | undefined, mine: boolean) => {
+    if (!payload) {
+      return;
+    }
+    const [id, field] = JSON.parse(payload) as [string, string, string];
+    if (mine) {
+      controller.keepMine([{ id, field }]);
+    } else {
+      controller.takeTheirs([{ id, field }]);
+    }
+    controller.focusGrid();
+  };
+  return (
+    <Popover controller={popover}>
+      <PopoverContent<string>
+        className="qg-edit-conflict"
+        data-part="edit-conflict"
+        initialFocus="none"
+        finalFocus="none"
+        side="bottom"
+        align="start"
+      >
+        {(state) => (
+          <ConflictChoice
+            reason={
+              state.payload ? (JSON.parse(state.payload) as string[])[2] : ""
+            }
+            onKeepMine={() => settle(state.payload, true)}
+            onTakeTheirs={() => settle(state.payload, false)}
+          />
+        )}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 // The bar is drawn a beat after the cells: a key press paints its own cell first and never waits on the count.
 function SessionBar({ controller }: ControlledProps) {
   const summary = useDeferredValue(
@@ -470,6 +532,7 @@ export function EditSession({ onReady }: EditSessionProps) {
       <LockedNotes />
       <DraftNotes controller={controller} />
       <ReasonTip controller={controller} />
+      <ConflictPopover controller={controller} />
     </>
   );
 }

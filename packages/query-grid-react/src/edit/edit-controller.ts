@@ -107,6 +107,7 @@ export interface EditController {
   subscribeActive: (listener: () => void) => () => void;
   isActiveConflict: () => boolean;
   getTip: () => string | null;
+  getConflictTip: () => string | null;
   getCellElement: (ref: CellRef) => HTMLElement | null;
   keepMine: (cells?: CellRef[]) => void;
   takeTheirs: (cells?: CellRef[]) => void;
@@ -701,7 +702,20 @@ export function createEditController(deps: EditControllerDeps): EditController {
       }
       const draft = getActiveDraft();
       const field = draft ? getField(def, draft.field) : null;
-      if (!draft || !field || draft.kind === "changed") {
+      const plain = draft?.kind === "invalid" || draft?.kind === "refused";
+      if (!draft || !field || !plain) {
+        return null;
+      }
+      return JSON.stringify([
+        draft.id,
+        draft.field,
+        describeDraft(settings.text, field, draft),
+      ]);
+    },
+    getConflictTip: () => {
+      const draft = getActiveDraft();
+      const field = draft ? getField(def, draft.field) : null;
+      if (!draft || !field || draft.kind !== "conflict") {
         return null;
       }
       return JSON.stringify([

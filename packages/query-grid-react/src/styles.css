@@ -1313,3 +1313,15 @@
   text-align: inherit;
   appearance: none;
 }
+
+:where(.qg-edit-conflict-body) {
+  display: grid;
+  gap: calc(var(--ui-spacing) * 2);
+  max-inline-size: 22rem;
+  font-size: var(--ui-font-size);
+}
+
+:where(.qg-edit-conflict-actions) {
+  display: flex;
+  gap: calc(var(--ui-spacing) * 2);
+}

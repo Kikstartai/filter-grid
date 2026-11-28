@@ -357,6 +357,10 @@ Every journey above passes as a real-input Playwright test in `apps/demo/e2e/edi
 - **Conflicts.** The cell shows the value it now holds and opens a popover with Keep mine and Take theirs; the edit bar offers both for the selected cell and for all.
 - **Leaving.** A query change, Back within the page and a link out ask first, and closing the tab gets the browser's warning. A Back that leaves the page for another one is not held: the router has already gone.
 - **Enter with Ctrl** does nothing yet: it belongs to range edits.
+- **The lane field** edits on the server only when the handler has `moves` and `edit.authorize` both, because a lane edit is one `UPDATE` and never calls `moves.change`.
+- **While a save is in flight** the cells take no keys and Cancel waits, so no draft is made that the save would drop.
+- **A grouped query** never holds Edit mode: grouping from a saved view or the URL turns it off, asking first when drafts exist.
+- **After a save** the first page is loaded again; rows from later pages load as the grid scrolls.
 - **Lag fixes.** A row is measured once, the edit bar renders after the cells, and in Edit mode a row entering the overscan mounts after the paint.
 
 ### Phase 2: interaction (interactive, one item at a time)

@@ -163,14 +163,23 @@ describe("POST /edit", () => {
     expect(seen).toHaveLength(0);
   });
 
-  test("the lane field is editable only with the board's hook and along its transitions", async () => {
+  test("the lane field is editable only with the board's hook and authorize, and along its transitions", async () => {
     const without = createHandler([]);
     const refused = (await (
       await without.post([edit(A, "status", "done", "open")])
     ).json()) as { failures: EditFailure[] };
     expect(refused.failures[0].code).toBe("not_editable");
 
-    const { seen, post, get } = createHandler([okRow(A)], { moves: MOVES });
+    const hookOnly = createHandler([], { moves: MOVES });
+    const unguarded = (await (
+      await hookOnly.post([edit(A, "status", "done", "open")])
+    ).json()) as { failures: EditFailure[] };
+    expect(unguarded.failures[0].code).toBe("not_editable");
+
+    const { seen, post, get } = createHandler([okRow(A)], {
+      moves: MOVES,
+      edit: { ...EDIT, authorize: () => [] },
+    });
     const outside = (await (
       await post([edit(A, "status", "open", "done")])
     ).json()) as { failures: EditFailure[] };
@@ -281,6 +290,8 @@ describe("POST /edit", () => {
       [edit("not-a-uuid", "name", "x", "y")],
       [edit(A, "name", "x", "y"), edit(A, "name", "z", "y")],
       [edit(A, "total", 5, "five")],
+      [edit(A, "total", 5, "")],
+      [edit(A, "name", "x", "y".repeat(2001))],
     ]) {
       const response = await post(edits);
       expect(response.status).toBe(400);
@@ -301,6 +312,14 @@ describe("POST /edit", () => {
 });
 
 describe("the edit statement", () => {
+  test("more bound values than Postgres takes are refused before any SQL", () => {
+    const wide = { ...TEST_DEF, fields: TEST_DEF.fields };
+    const edits = Array.from({ length: 16_400 }, (_, at) =>
+      edit(`${at}`, "name", "x", "y"),
+    );
+    expect(() => buildEditSql(wide, edits)).toThrow("too_many_edits");
+  });
+
   test("a date-time is compared to the minute and a nullable text treats empty as null", () => {
     const sql = buildEditSql(TEST_DEF, [
       edit(A, "created_at", "2026-03-04T10:30:00.000Z", "2026-03-04T10:00:00Z"),

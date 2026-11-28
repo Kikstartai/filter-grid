@@ -17,7 +17,7 @@ import { gridDefCapabilities } from "./indexes.ts";
 import type { IndexedGridDef } from "./grid-def.ts";
 import type { EditBody, SaveEditsResult } from "./edits.ts";
 import type { SourceLimits } from "./limits.ts";
-import { matchesQuery } from "./match-row.ts";
+import { createRowMatcher } from "./match-row.ts";
 import { listSearchFields } from "./grid-def.ts";
 
 export const SUB_ROUTES = [
@@ -165,6 +165,6 @@ export function createHttpSource(
       return readJson<SaveEditsResult>(route("edit"), postJson(body));
     },
     matchesRow: (query, row) =>
-      matchesQuery(def, row, query, listSearchFields(def)),
+      createRowMatcher(def, query, listSearchFields(def))(row),
   });
 }

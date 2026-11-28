@@ -107,6 +107,13 @@ export function isTransitionAllowed(
   );
 }
 
+const EDIT_KEY_SEPARATOR = "\u0000";
+
 export function toEditKey(id: string, field: string): string {
-  return `${id}\u0000${field}`;
+  return `${id}${EDIT_KEY_SEPARATOR}${field}`;
+}
+
+export function fromEditKey(key: string): Pick<CellEdit, "id" | "field"> {
+  const at = key.indexOf(EDIT_KEY_SEPARATOR);
+  return { id: key.slice(0, at), field: key.slice(at + 1) };
 }

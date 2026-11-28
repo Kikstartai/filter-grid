@@ -464,11 +464,14 @@ function CellContent({ column, row, opens }: CellContentProps) {
 
 interface CellBodyProps extends CellContentProps {
   edit: EditCellView | null;
+  index: number;
 }
 
-function CellBody({ edit, column, row, opens }: CellBodyProps) {
-  if (edit?.editor) {
-    return edit.editor;
+function CellBody({ edit, column, row, opens, index }: CellBodyProps) {
+  const { props } = useDataGrid();
+  const editing = props.editing;
+  if (edit?.editing && editing) {
+    return <editing.Editor row={row} index={index} field={column.field} />;
   }
   if (edit && edit.text !== null) {
     return <bdi>{edit.text}</bdi>;
@@ -527,7 +530,7 @@ function CellList({ view, row, index, columns, edit }: CellListProps) {
             data-unmatched={edit?.unmatched ? "" : undefined}
             title={cellEdit?.reason ?? undefined}
             data-readonly={cellEdit?.readOnly ? "" : undefined}
-            data-editing={cellEdit?.editor ? "" : undefined}
+            data-editing={cellEdit?.editing ? "" : undefined}
             aria-selected={cell?.selected ?? false}
             aria-readonly={cellEdit ? cellEdit.readOnly : undefined}
             aria-invalid={cellEdit?.mark === "invalid" ? true : undefined}
@@ -548,6 +551,7 @@ function CellList({ view, row, index, columns, edit }: CellListProps) {
               edit={cellEdit}
               column={column}
               row={edit?.row ?? row}
+              index={index}
               opens={col === layout.openColumn}
             />
           </div>
@@ -575,7 +579,7 @@ interface MeasuredRow {
 
 const measuredRows = new WeakMap<HTMLElement, MeasuredRow>();
 
-// A row part drops and attaches its ref again as it renders, sometimes a commit apart. The virtualizer already watches a measured row for resizes, so an element is measured once and let go only when it has left the page.
+// A row part attaches its ref again as it renders and the virtualizer already watches a measured row for resizes, so an element is measured once and let go only when it has left the page.
 function measureRow(
   handle: SheetHandle,
   item: number,
@@ -664,6 +668,17 @@ function focusCellElement(
   }
 }
 
+function findCellIn(
+  scroller: HTMLElement | null,
+  cell: GridCell,
+): HTMLElement | null {
+  return (
+    scroller?.querySelector<HTMLElement>(
+      `[data-row="${cell.row}"] [data-col="${cell.col}"]`,
+    ) ?? null
+  );
+}
+
 function useEditSheet(
   editing: GridEditing | null | undefined,
   handle: SheetHandle,
@@ -676,16 +691,15 @@ function useEditSheet(
     if (!editing) {
       return;
     }
-    const findCell = (cell: GridCell) =>
-      scroller?.querySelector<HTMLElement>(
-        `[data-row="${cell.row}"] [data-col="${cell.col}"]`,
-      ) ?? null;
+    const findCell = (cell: GridCell) => findCellIn(scroller, cell);
     const sheetAccess: EditSheet = {
       subscribe: handle.instance.subscribe,
       getActive: () => handle.instance.get().active,
       getBounds: () => handle.api.range.bounds(handle.instance.get()),
-      focusCell: (cell) => {
-        handle.api.range.select(null);
+      focusCell: (cell, keepRange = false) => {
+        if (!keepRange) {
+          handle.api.range.select(null);
+        }
         handle.api.grid.focus(cell, { reason: "imperative" });
         focusCellElement(() => findCell(cell), EDIT_FOCUS_FRAMES);
       },
@@ -714,13 +728,7 @@ function useEditSheet(
     if (switches === 0 || !active || !lost) {
       return;
     }
-    focusCellElement(
-      () =>
-        scroller?.querySelector<HTMLElement>(
-          `[data-row="${active.row}"] [data-col="${active.col}"]`,
-        ) ?? null,
-      EDIT_FOCUS_FRAMES,
-    );
+    focusCellElement(() => findCellIn(scroller, active), EDIT_FOCUS_FRAMES);
   }, [switches, handle, scroller]);
 }
 

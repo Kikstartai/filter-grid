@@ -14,10 +14,10 @@ Needed: A at the 95th percentile.
 
 | Number | Presses | p50 | p95 | Max | Event Timing | Grade |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1. Typing in an editor | 300 | 2.6 ms | 3.3 ms | 4.3 ms | none of 16 ms or over | **A** |
-| 2. Starting an edit by typing | 30 | 4.5 ms | 11.9 ms | 13.7 ms | p95 16 ms, max 16 ms | **A** |
-| 3. Moving on with Tab or Enter | 30 | 4.7 ms | 12.2 ms | 12.2 ms | none of 16 ms or over | **A** |
-| 4. Saving the drafts | 50 cells | | | 36.6 ms | | not graded |
+| 1. Typing in an editor | 300 | 2.6 ms | 3.5 ms | 11.4 ms | p95 0 ms, max 16 ms | **A** |
+| 2. Starting an edit by typing | 30 | 5.0 ms | 12.6 ms | 16.1 ms | p95 16 ms, max 16 ms | **A** |
+| 3. Moving on with Tab or Enter | 30 | 4.9 ms | 10.1 ms | 10.5 ms | none of 16 ms or over | **A** |
+| 4. Saving the drafts | 50 cells | | | 36.7 ms | | not graded |
 
 - Frames blocking the page for over 50 ms: 0.
 - A fast burst of typing and Tab over 20 cells lost 0 of them.
@@ -29,10 +29,10 @@ Needed: B at the 95th percentile.
 
 | Number | Presses | p50 | p95 | Max | Event Timing | Grade |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1. Typing in an editor | 300 | 12.1 ms | 15.9 ms | 37.7 ms | p95 16 ms, max 32 ms | **A** |
-| 2. Starting an edit by typing | 30 | 16.5 ms | 22.3 ms | 35.6 ms | p95 24 ms, max 40 ms | **B** |
-| 3. Moving on with Tab or Enter | 30 | 23.2 ms | 33.2 ms | 49.8 ms | p95 32 ms, max 48 ms | **B** |
-| 4. Saving the drafts | 50 cells | | | 218.5 ms | | not graded |
+| 1. Typing in an editor | 300 | 11.9 ms | 17.0 ms | 34.4 ms | p95 16 ms, max 32 ms | **B** |
+| 2. Starting an edit by typing | 30 | 16.4 ms | 20.8 ms | 24.8 ms | p95 24 ms, max 24 ms | **B** |
+| 3. Moving on with Tab or Enter | 30 | 23.5 ms | 30.8 ms | 35.1 ms | p95 24 ms, max 32 ms | **B** |
+| 4. Saving the drafts | 50 cells | | | 213.8 ms | | not graded |
 
 - Frames blocking the page for over 50 ms: 0.
 - A fast burst of typing and Tab over 20 cells lost 0 of them.

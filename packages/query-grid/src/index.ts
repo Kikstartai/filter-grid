@@ -362,6 +362,7 @@ export {
   type SourceLimits,
 } from "./model/limits.ts";
 export {
+  fromEditKey,
   isEditableField,
   isLaneEdit,
   isTransitionAllowed,
@@ -375,8 +376,4 @@ export {
   type EditsSaved,
   type SaveEditsResult,
 } from "./model/edits.ts";
-export {
-  createRowMatcher,
-  matchesQuery,
-  type RowTest,
-} from "./model/match-row.ts";
+export { createRowMatcher, type RowTest } from "./model/match-row.ts";

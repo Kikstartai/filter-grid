@@ -12,6 +12,8 @@ describe("checking a cell value", () => {
   test("an empty value passes only where the field may be empty", () => {
     expect(code("note", null)).toBeNull();
     expect(code("note", "")).toBeNull();
+    expect(code("points", "")).toBe("wrong_type");
+    expect(code("due", "")).toBe("wrong_type");
     expect(code("title", null)).toBe("required");
     expect(code("title", "")).toBe("required");
     expect(code("budget", null)).toBe("required");
@@ -36,6 +38,7 @@ describe("checking a cell value", () => {
     expect(code("due", "04/03/2026")).toBe("wrong_type");
     expect(code("seen_at", "2026-03-04T10:30:00.000Z")).toBeNull();
     expect(code("seen_at", "soon")).toBe("wrong_type");
+    expect(code("seen_at", "1")).toBe("wrong_type");
     expect(code("id", "0b0e7a52-7f0c-4c5e-9b8c-2f8f1f1f1f1f")).toBeNull();
     expect(code("id", "seven")).toBe("wrong_type");
   });

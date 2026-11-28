@@ -41,7 +41,6 @@ export interface QueryStore {
 }
 
 export interface GuardedChange {
-  leavesEdit: boolean;
   apply: () => void;
   cancel: () => void;
 }
@@ -103,17 +102,20 @@ export function createQueryStore(
   const change = (patch: Partial<QueryStoreState>) => {
     const current = store.get();
     const merged = { ...current, ...patch };
-    const next = { ...merged, edit: merged.edit && merged.view === "grid" };
+    const next = {
+      ...merged,
+      edit:
+        merged.edit &&
+        merged.view === "grid" &&
+        merged.query.group.length === 0,
+    };
     const apply = () => store.set(next);
     const same =
       next.query === current.query &&
       next.view === current.view &&
       next.edit === current.edit;
     const cancel = () => store.set({ ...store.get(), historyWrite: "push" });
-    const held =
-      !same &&
-      guard !== null &&
-      !guard({ leavesEdit: !next.edit, apply, cancel });
+    const held = !same && guard !== null && !guard({ apply, cancel });
     if (!held) {
       apply();
     }

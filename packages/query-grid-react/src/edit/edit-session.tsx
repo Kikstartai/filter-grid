@@ -27,6 +27,7 @@ import type {
   EditCellView,
   EditRowProps,
   EditRowView,
+  EditorProps,
   GridEditing,
 } from "../components/grid-editing.ts";
 import {
@@ -99,14 +100,13 @@ interface RowViewInput {
   editable: string[];
   text: EditText;
   row: GridRow;
-  index: number;
   drafts: RowDrafts | null;
   editingField: string | null;
   matches: boolean;
 }
 
 function buildRowView(input: RowViewInput): EditRowView {
-  const { controller, grid, fields, text, row, index, drafts } = input;
+  const { controller, grid, fields, text, row, drafts } = input;
   const id = controller.keyOf(row);
   const shown: GridRow = { ...row };
   const unmatched = input.matches ? null : text.messages.editUnmatched;
@@ -134,17 +134,7 @@ function buildRowView(input: RowViewInput): EditRowView {
         : null,
       describedBy: resolveNote(grid, id, field.key, draft, lockedNote),
       text: draft?.kind === "invalid" ? draft.text : null,
-      editor:
-        input.editingField === field.key ? (
-          <CellInput
-            label={text.messages.editorLabel({
-              label: field.label,
-              row: formatCount(index + 1, text.locale),
-            })}
-            bind={controller.bindInput}
-            onBlur={controller.endEdit}
-          />
-        ) : null,
+      editing: input.editingField === field.key,
     };
   }
   return { row: shown, unmatched, cells };
@@ -154,7 +144,7 @@ interface ControlledRowProps extends EditRowProps {
   controller: EditController;
 }
 
-function EditRow({ controller, row, index, children }: ControlledRowProps) {
+function EditRow({ controller, row, children }: ControlledRowProps) {
   const { def, source } = useQueryGridMeta();
   const text = useEditText();
   const query = useQueryState();
@@ -168,7 +158,9 @@ function EditRow({ controller, row, index, children }: ControlledRowProps) {
   );
   const patched: GridRow = { ...row };
   for (const draft of Object.values(drafts ?? {})) {
-    patched[draft.field] = draft.value;
+    if (draft.kind === "changed") {
+      patched[draft.field] = draft.value;
+    }
   }
   return children(
     buildRowView({
@@ -178,7 +170,6 @@ function EditRow({ controller, row, index, children }: ControlledRowProps) {
       editable,
       text,
       row,
-      index,
       drafts,
       editingField,
       matches: drafts === null || source.matchesRow(query, patched),
@@ -189,6 +180,33 @@ function EditRow({ controller, row, index, children }: ControlledRowProps) {
 function createRowComponent(controller: EditController): GridEditing["Row"] {
   return function BoundEditRow(props: EditRowProps) {
     return <EditRow controller={controller} {...props} />;
+  };
+}
+
+interface ControlledEditorProps extends EditorProps {
+  controller: EditController;
+}
+
+function CellEditor({ controller, field, index }: ControlledEditorProps) {
+  const messages = useMessages();
+  const locale = useLocale();
+  return (
+    <CellInput
+      label={messages.editorLabel({
+        label: field.label,
+        row: formatCount(index + 1, locale),
+      })}
+      bind={controller.bindInput}
+      onBlur={controller.endEdit}
+    />
+  );
+}
+
+function createEditorComponent(
+  controller: EditController,
+): GridEditing["Editor"] {
+  return function BoundCellEditor(props: EditorProps) {
+    return <CellEditor controller={controller} {...props} />;
   };
 }
 
@@ -346,26 +364,24 @@ function SessionBar({ controller }: ControlledProps) {
     return draft ? [draft] : [];
   };
   return (
-    <>
-      <EditBar
-        bind={controller.attachBar}
-        changes={summary.changes}
-        problems={summary.problems}
-        conflicts={summary.conflicts}
-        activeConflict={activeConflict}
-        heldReason={held}
-        saving={session.saving}
-        failure={session.failure}
-        onSave={() => void controller.save()}
-        onCancel={controller.cancel}
-        onNextProblem={controller.goToProblem}
-        onKeepMine={() => controller.keepMine(active())}
-        onTakeTheirs={() => controller.takeTheirs(active())}
-        onKeepAllMine={() => controller.keepMine()}
-        onTakeAllTheirs={() => controller.takeTheirs()}
-        onLeave={controller.focusGrid}
-      />
-    </>
+    <EditBar
+      bind={controller.attachBar}
+      changes={summary.changes}
+      problems={summary.problems}
+      conflicts={summary.conflicts}
+      activeConflict={activeConflict}
+      heldReason={held}
+      saving={session.saving}
+      failure={session.failure}
+      onSave={() => void controller.save()}
+      onCancel={controller.cancel}
+      onNextProblem={controller.goToProblem}
+      onKeepMine={() => controller.keepMine(active())}
+      onTakeTheirs={() => controller.takeTheirs(active())}
+      onKeepAllMine={() => controller.keepMine()}
+      onTakeAllTheirs={() => controller.takeTheirs()}
+      onLeave={controller.focusGrid}
+    />
   );
 }
 
@@ -379,10 +395,13 @@ function SessionPrompt({ controller }: ControlledProps) {
   );
   const editLimit = useEditLimit();
   const text = useEditText();
+  const summary = useStoreValue(
+    controller.drafts.subscribe,
+    controller.drafts.getSummary,
+  );
   if (!open) {
     return null;
   }
-  const summary = controller.drafts.getSummary();
   return (
     <UnsavedPrompt
       open
@@ -479,6 +498,7 @@ export function EditSession({ onReady }: EditSessionProps) {
     onCommit: controller.commitText,
   });
   const [Row] = useState(() => createRowComponent(controller));
+  const [Editor] = useState(() => createEditorComponent(controller));
 
   useLayoutEffect(() => {
     controller.configure({ text, editable, editLimit });
@@ -498,6 +518,7 @@ export function EditSession({ onReady }: EditSessionProps) {
   useEffect(() => {
     onReady({
       Row,
+      Editor,
       readOnly: Object.fromEntries(
         def.fields.flatMap((field) => {
           const reason = resolveReadOnlyReason(field, editable, messages);
@@ -508,7 +529,7 @@ export function EditSession({ onReady }: EditSessionProps) {
       onCellKeyDown: controller.onCellKeyDown,
       onCellDoubleClick: controller.onCellDoubleClick,
     });
-  }, [onReady, Row, controller, def, editable, messages]);
+  }, [onReady, Row, Editor, controller, def, editable, messages]);
 
   useEffect(() => () => onReady(null), [onReady]);
 

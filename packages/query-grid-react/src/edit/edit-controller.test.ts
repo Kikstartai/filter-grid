@@ -141,9 +141,12 @@ async function setup(save?: (edits: CellEdit[]) => Promise<SaveEditsResult>) {
     subscribe: () => () => undefined,
     getActive: () => grid.active,
     getBounds: () => grid.bounds,
-    focusCell: (cell) => {
+    focusCell: (cell, keepRange) => {
       grid.active = cell;
-      grid.range = null;
+      if (!keepRange) {
+        grid.range = null;
+        grid.bounds = null;
+      }
     },
     selectRange: (anchor, end) => {
       grid.range = [anchor, end];
@@ -534,6 +537,29 @@ describe("saving", () => {
     expect(controller.drafts.getSummary().changes).toBe(0);
   });
 
+  test("while a save is in flight the cells take no keys and Cancel waits", async () => {
+    let land: (result: SaveEditsResult) => void = () => undefined;
+    const { controller, press, editor, query } = await setup(
+      () =>
+        new Promise<SaveEditsResult>((resolve) => {
+          land = resolve;
+        }),
+    );
+    controller.drafts.setValue({ id: "a", field: "title" }, "x", "Title a");
+    const saving = controller.save();
+    expect(press(NOTE, { key: "n" })).toEqual({
+      handled: true,
+      prevented: true,
+    });
+    expect(editor.editing).toBeNull();
+    controller.cancel();
+    expect(controller.drafts.getSummary().changes).toBe(1);
+    land({ saved: true });
+    expect(await saving).toBe(true);
+    expect(controller.drafts.getSummary().changes).toBe(0);
+    expect(query.getEdit()).toBe(false);
+  });
+
   test("a failed request keeps the drafts and says so", async () => {
     const { controller, query } = await setup(async () => {
       throw new Error("offline");
@@ -573,6 +599,16 @@ describe("unsaved changes", () => {
     expect(controller.session.get().prompt).toBeNull();
     expect(query.getQuery().search).toBeNull();
     expect(controller.drafts.getSummary().changes).toBe(1);
+  });
+
+  test("Save on a prompt whose drafts are already gone applies the change", async () => {
+    const { controller, query } = await setup();
+    query.setGuard(controller.guard);
+    controller.drafts.setValue({ id: "a", field: "title" }, "x", "Title a");
+    query.replace({ ...query.getQuery(), search: "abc" });
+    controller.drafts.undo();
+    await controller.answerPrompt("save");
+    expect(query.getQuery().search).toBe("abc");
   });
 
   test("Discard drops the drafts and applies the change", async () => {

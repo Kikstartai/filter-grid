@@ -40,12 +40,3 @@ export function createRowMatcher(
     (or ? tests.some((test) => test(row)) : tests.every((test) => test(row))) &&
     (needle === null || matchesSearch(row, searchFields, needle));
 }
-
-export function matchesQuery(
-  def: BaseGridDef,
-  row: GridRow,
-  query: QueryState,
-  searchFields: string[] = [],
-): boolean {
-  return createRowMatcher(def, query, searchFields)(row);
-}

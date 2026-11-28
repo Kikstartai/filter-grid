@@ -24,7 +24,11 @@ export interface UnsavedPromptProps {
   onAnswer: (answer: PromptAnswer) => void;
 }
 
-function HeldReason({ reason }: { reason: string | null }) {
+interface HeldReasonProps {
+  reason: string | null;
+}
+
+function HeldReason({ reason }: HeldReasonProps) {
   if (!reason) {
     return null;
   }

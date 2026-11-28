@@ -22,6 +22,7 @@ import {
   isTransitionAllowed,
   listEditableFields,
   sameCellValue,
+  toEditKey,
   type CellEdit,
   type EditFailure,
 } from "./edits.ts";
@@ -405,6 +406,12 @@ export function createMemorySource(
     saveEdits: async (edits) => {
       if (edits.length > editLimit) {
         throw new SourceError("too_many_edits", { max: editLimit });
+      }
+      const cells = new Set(
+        edits.map((edit) => toEditKey(edit.id, edit.field)),
+      );
+      if (cells.size !== edits.length) {
+        throw new SourceError("invalid_value", { field: "edits" });
       }
       const byId = new Map(rows.map((row) => [readRowKey(def, row), row]));
       const transitions = listAllTransitions(def);

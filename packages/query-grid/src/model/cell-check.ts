@@ -8,6 +8,8 @@ import type { Problem } from "./problems.ts";
 export const CELL_TEXT_MAX_LENGTH = 2000;
 
 const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
+const ISO_INSTANT =
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?(Z|[+-]\d{2}:\d{2})$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NUL = "\u0000";
 
@@ -109,6 +111,7 @@ function checkScalar(field: BaseFieldDef, value: GridValue): Problem | null {
         : problem("wrong_type", field);
     case "datetime":
       return typeof value === "string" &&
+        ISO_INSTANT.test(value) &&
         !Number.isNaN(new Date(value).getTime())
         ? null
         : problem("wrong_type", field);
@@ -125,7 +128,7 @@ export function checkCellValue(
   if (Array.isArray(value) && value.length === 0 && field.type === "array") {
     return null;
   }
-  if (value === null || value === "") {
+  if (value === null || (value === "" && field.type === "text")) {
     return field.nullable === true ? null : problem("required", field);
   }
   return checkScalar(field, value);

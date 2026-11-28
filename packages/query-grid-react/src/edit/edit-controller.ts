@@ -3,6 +3,7 @@ import type { GridCell, InlineEdit } from "@ui-sdk/core";
 import {
   createEmitter,
   createStore,
+  fromEditKey,
   formatCount,
   getField,
   readRowKey,
@@ -40,6 +41,10 @@ import {
 export const EDITOR_TYPES: FieldType[] = ["text"];
 
 export type EditMode = "typing" | "caret";
+
+interface FieldRef extends CellRef {
+  fieldDef: FieldDef;
+}
 
 export interface EditNotice extends CellRef {
   reason: string;
@@ -89,7 +94,6 @@ export interface EditController {
   subscribeEditing: (listener: () => void) => () => void;
   getEditingField: (rowId: string) => string | null;
   connect: (sheet: EditSheet | null) => void;
-  getSheet: () => EditSheet | null;
   keyOf: (row: GridRow) => string;
   isEditable: (field: FieldDef) => boolean;
   readOnlyReason: (field: FieldDef) => string | null;
@@ -121,8 +125,6 @@ interface PendingStart {
   mode: EditMode;
   caret: number | null;
 }
-
-const FIELD_SEPARATOR = "\u0000";
 
 function isPlainKey(event: KeyboardEvent): boolean {
   return !event.ctrlKey && !event.metaKey && !event.altKey;
@@ -228,7 +230,7 @@ export function createEditController(deps: EditControllerDeps): EditController {
   const readOnlyReason = (field: FieldDef) =>
     resolveReadOnlyReason(field, settings.editable, settings.text.messages);
 
-  const refOf = (cell: GridCell): (CellRef & { fieldDef: FieldDef }) | null => {
+  const refOf = (cell: GridCell): FieldRef | null => {
     const row = sheet?.listRows()[cell.row];
     const field = sheet?.listFields()[cell.col];
     return row && field
@@ -248,17 +250,13 @@ export function createEditController(deps: EditControllerDeps): EditController {
     const row = rows.getState().rows.find((item) => keyOf(item) === ref.id);
     return row?.[ref.field] ?? null;
   };
-  const splitId = (id: string): CellRef => {
-    const at = id.indexOf(FIELD_SEPARATOR);
-    return { id: id.slice(0, at), field: id.slice(at + 1) };
-  };
   const textOptions = () => {
     const { locale, currency } = settings.text;
     return { locale, currency };
   };
 
   const readEditText = (id: string): string => {
-    const ref = splitId(id);
+    const ref = fromEditKey(id);
     const field = getField(def, ref.field);
     if (!field) {
       return "";
@@ -275,7 +273,7 @@ export function createEditController(deps: EditControllerDeps): EditController {
   };
 
   const commitText = (id: string, text: string) => {
-    const ref = splitId(id);
+    const ref = fromEditKey(id);
     const field = getField(def, ref.field);
     if (!field) {
       return;
@@ -305,13 +303,20 @@ export function createEditController(deps: EditControllerDeps): EditController {
     deps.announce(reason);
   };
 
-  const focusCell = (cell: GridCell) => {
+  const focusCell = (cell: GridCell, keepRange = false) => {
     const active = sheet?.getActive();
     if (active && active.row === cell.row && active.col === cell.col) {
       sheet?.getCellElement(cell)?.focus({ preventScroll: true });
       return;
     }
-    sheet?.focusCell(cell);
+    sheet?.focusCell(cell, keepRange);
+  };
+  const isRanged = (): boolean => {
+    const bounds = sheet?.getBounds() ?? null;
+    return (
+      bounds !== null &&
+      (bounds.top !== bounds.bottom || bounds.left !== bounds.right)
+    );
   };
   const focusGrid = () => {
     const cell = sheet?.getActive() ?? { row: 0, col: 0 };
@@ -329,9 +334,7 @@ export function createEditController(deps: EditControllerDeps): EditController {
     const rowCount = sheet?.listRows().length ?? 0;
     const colCount = sheet?.listFields().length ?? 0;
     const bounds = sheet?.getBounds() ?? null;
-    const ranged =
-      bounds !== null &&
-      (bounds.top !== bounds.bottom || bounds.left !== bounds.right);
+    const ranged = bounds !== null && isRanged();
     const box = ranged
       ? bounds
       : { top: 0, left: 0, bottom: rowCount - 1, right: colCount - 1 };
@@ -489,6 +492,9 @@ export function createEditController(deps: EditControllerDeps): EditController {
   };
 
   const cancel = () => {
+    if (session.get().saving) {
+      return;
+    }
     if (readEditing() !== null) {
       editor?.edit.cancel();
     }
@@ -554,7 +560,10 @@ export function createEditController(deps: EditControllerDeps): EditController {
       case "Tab":
         event.preventDefault();
         clearNotice();
-        sheet?.focusCell(nextEditable(cell, event.shiftKey ? -1 : 1));
+        sheet?.focusCell(
+          nextEditable(cell, event.shiftKey ? -1 : 1),
+          isRanged(),
+        );
         return true;
       case "Escape":
         event.preventDefault();
@@ -570,9 +579,13 @@ export function createEditController(deps: EditControllerDeps): EditController {
     return false;
   };
 
-  const finishAndMove = (cell: GridCell, target: GridCell) => {
+  const finishAndMove = (
+    cell: GridCell,
+    target: GridCell,
+    keepRange = false,
+  ) => {
     endEdit();
-    focusCell(target);
+    focusCell(target, keepRange);
     if (target.row === cell.row && target.col === cell.col) {
       sheet?.getCellElement(cell)?.focus({ preventScroll: true });
     }
@@ -609,7 +622,11 @@ export function createEditController(deps: EditControllerDeps): EditController {
     }
     if (event.key === "Tab" && isPlainKey(event)) {
       event.preventDefault();
-      finishAndMove(cell, nextEditable(cell, event.shiftKey ? -1 : 1));
+      finishAndMove(
+        cell,
+        nextEditable(cell, event.shiftKey ? -1 : 1),
+        isRanged(),
+      );
       return true;
     }
     if (event.key === "Enter") {
@@ -728,18 +745,23 @@ export function createEditController(deps: EditControllerDeps): EditController {
       const cell = cellOf(ref);
       return cell ? (sheet?.getCellElement(cell) ?? null) : null;
     },
-    getSheet: () => sheet,
     keyOf,
     isEditable,
     readOnlyReason,
     readEditText,
     commitText,
-    onCellKeyDown: (event, cell) =>
-      readEditing() === null
+    // While a save is in flight the cells take no keys: a draft made then would be dropped when the save lands.
+    onCellKeyDown: (event, cell) => {
+      if (session.get().saving) {
+        event.preventDefault();
+        return true;
+      }
+      return readEditing() === null
         ? onSelectedKey(event, cell)
-        : onEditingKey(event, cell),
+        : onEditingKey(event, cell);
+    },
     onCellDoubleClick: (event, cell) => {
-      if (readEditing() !== null) {
+      if (readEditing() !== null || session.get().saving) {
         return;
       }
       const caret = readCaretAt(event);
@@ -784,7 +806,8 @@ export function createEditController(deps: EditControllerDeps): EditController {
         applyHeld(change);
         return;
       }
-      if (await save(true)) {
+      const saved = drafts.getSummary().changes === 0 || (await save(true));
+      if (saved) {
         applyHeld(change);
         return;
       }
@@ -796,7 +819,7 @@ export function createEditController(deps: EditControllerDeps): EditController {
         return false;
       }
       patch({
-        prompt: { leavesEdit: true, apply: leave, cancel: () => undefined },
+        prompt: { apply: leave, cancel: () => undefined },
       });
       return true;
     },

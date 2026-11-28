@@ -274,7 +274,6 @@ async function moveRow(
 const SEEN_TOLERATED = [
   "required",
   "not_an_option",
-  "too_long",
   "too_many_values",
   "repeated_value",
 ];
@@ -323,12 +322,13 @@ async function readEdits(
 
 function listEditable(config: GridHandlerConfig): string[] {
   const { def, edit, moves } = config;
+  const lane = moves !== undefined && edit?.authorize !== undefined;
   return listEditableFields(def, edit?.fields ?? []).filter(
-    (key) => moves !== undefined || !isLaneEdit(def, key),
+    (key) => lane || !isLaneEdit(def, key),
   );
 }
 
-// Every cell is checked against the def, the editable fields and the board's transitions before any SQL is built.
+// A lane edit is one UPDATE and never calls moves.change, so the lane field edits only when the application also passes authorize, where its own lane rules run.
 function checkEdits(
   def: PostgresGridDef,
   editable: string[],

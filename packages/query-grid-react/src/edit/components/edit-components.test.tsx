@@ -130,6 +130,7 @@ describe("the cell input", () => {
 describe("the grid in Edit mode", () => {
   const editing: GridEditing = {
     Row: ({ children, row }) => children({ row, unmatched: null, cells: {} }),
+    Editor: () => null,
     readOnly: { number: "Number can't be edited." },
     connect: noop,
     onCellKeyDown: () => false,

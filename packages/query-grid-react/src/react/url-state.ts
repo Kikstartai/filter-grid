@@ -122,6 +122,14 @@ export function readStoreState(query: QueryStore): UrlState {
   return query.getEdit() ? { ...state, edit: true } : state;
 }
 
+// What a saved view holds: the query and the view, never Edit mode.
+export function encodeView(query: QueryStore): string {
+  return encodeUrlState(query.def, query.capabilities, {
+    query: query.getQuery(),
+    view: query.getView(),
+  });
+}
+
 export function encodeStore(query: QueryStore): string {
   return encodeUrlState(query.def, query.capabilities, readStoreState(query));
 }

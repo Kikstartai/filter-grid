@@ -253,7 +253,30 @@ describe("edit mode on the query store", () => {
     expect(createStore("grid", true).getEdit()).toBe(true);
   });
 
-  test("a guard holds a change until it is applied, and says when it leaves edit mode", () => {
+  test("a grouped query never holds edit mode", () => {
+    const def = { ...EDIT_DEF, aggregateBy: ["status"] };
+    const store = createQueryStore(
+      def,
+      createMemorySource(def, []).capabilities,
+      defaultQuery(def),
+      "grid",
+      true,
+    );
+    expect(store.getEdit()).toBe(true);
+    store.replace({ ...store.getQuery(), group: ["status"] });
+    expect(store.getQuery().group).toEqual(["status"]);
+    expect(store.getEdit()).toBe(false);
+  });
+
+  test("a repeated cell is refused by the memory source", () => {
+    const repeated = createSource().saveEdits([
+      edit("a", "title", "One", "Alpha"),
+      edit("a", "title", "Two", "Alpha"),
+    ]);
+    expect(repeated).rejects.toMatchObject({ code: "invalid_value" });
+  });
+
+  test("a guard holds a change until it is applied or cancelled", () => {
     const store = createStore("grid", true);
     const held: GuardedChange[] = [];
     store.setGuard((change) => {
@@ -263,12 +286,10 @@ describe("edit mode on the query store", () => {
     store.replace({ ...BASE, search: "abc" });
     expect(store.getQuery().search).toBeNull();
     expect(held).toHaveLength(1);
-    expect(held[0].leavesEdit).toBe(false);
     held[0].apply();
     expect(store.getQuery().search).toBe("abc");
     store.setEdit(false);
     expect(store.getEdit()).toBe(true);
-    expect(held[1].leavesEdit).toBe(true);
     store.replace(store.getQuery());
     expect(held).toHaveLength(2);
     let heard = 0;

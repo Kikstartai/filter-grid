@@ -34,6 +34,8 @@ import {
   toQueryString,
   toUrlValues,
   type UrlValues,
+  encodeStore,
+  encodeView,
 } from "./url-state.ts";
 import { createUrlSync, type UrlSync } from "./url-sync.ts";
 
@@ -85,6 +87,18 @@ function renderAt(search: string) {
     </NuqsTestingAdapter>,
   );
 }
+
+describe("edit mode in the URL", () => {
+  test("it is read and written as edit=1, only on the grid view, and never in a saved view", () => {
+    expect(readUrlState(DEF, CAPABILITIES, "edit=1").edit).toBe(true);
+    expect(readUrlState(DEF, CAPABILITIES, "view=list&edit=1").edit).toBe(
+      undefined,
+    );
+    const store = createQueryStore(DEF, CAPABILITIES, BASE, "grid", true);
+    expect(encodeStore(store)).toContain("edit=1");
+    expect(encodeView(store)).not.toContain("edit");
+  });
+});
 
 describe("the URL parsers", () => {
   test("the key map is built from the def at runtime, on core's keys", () => {

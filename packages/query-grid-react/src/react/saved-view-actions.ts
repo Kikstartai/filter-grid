@@ -14,7 +14,7 @@ import {
 import type { ColumnStore } from "../components/column-state.ts";
 import type { SavedViewStore } from "../components/saved-view-store.ts";
 import type { QueryGridActions } from "./query-grid-context.tsx";
-import { encodeStore, readUrlState } from "./url-state.ts";
+import { encodeUrlState, encodeView, readUrlState } from "./url-state.ts";
 
 export type SavedViewActions = Pick<
   QueryGridActions,
@@ -25,7 +25,7 @@ export function readViewSnapshot(
   query: QueryStore,
   columns: ColumnStore,
 ): ViewSnapshot {
-  return { query: encodeStore(query), columns: columns.getColumns() };
+  return { query: encodeView(query), columns: columns.getColumns() };
 }
 
 export async function restoreSavedViews(
@@ -77,6 +77,13 @@ export function createSavedViewActions(
         view.query,
       );
       query.replace(nextQuery, gridView, "push");
+      const target = encodeUrlState(query.def, query.capabilities, {
+        query: nextQuery,
+        view: gridView,
+      });
+      if (encodeView(query) !== target) {
+        return;
+      }
       columns.setColumns(view.columns);
       views.setApplied(id);
     },

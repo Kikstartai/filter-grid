@@ -13,7 +13,7 @@ export interface EditCellView {
   reason: string | null;
   describedBy: string | null;
   text: string | null;
-  editor: ReactNode;
+  editing: boolean;
 }
 
 export interface EditRowView {
@@ -28,11 +28,17 @@ export interface EditRowProps {
   children: (view: EditRowView) => ReactNode;
 }
 
+export interface EditorProps {
+  row: GridRow;
+  index: number;
+  field: FieldDef;
+}
+
 export interface EditSheet {
   subscribe: (listener: () => void) => () => void;
   getActive: () => GridCell | null;
   getBounds: () => CellBounds | null;
-  focusCell: (cell: GridCell) => void;
+  focusCell: (cell: GridCell, keepRange?: boolean) => void;
   selectRange: (anchor: GridCell, end: GridCell) => void;
   listRows: () => GridRow[];
   listFields: () => FieldDef[];
@@ -49,6 +55,7 @@ export interface CellBounds {
 // The seam the edit layer plugs into: the grid draws what a row's view says and hands cell keys and double clicks over first.
 export interface GridEditing {
   Row: (props: EditRowProps) => ReactNode;
+  Editor: (props: EditorProps) => ReactNode;
   readOnly: Record<string, string>;
   connect: (sheet: EditSheet | null) => void;
   onCellKeyDown: (event: KeyboardEvent, cell: GridCell) => boolean;

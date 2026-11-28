@@ -48,7 +48,7 @@ interface RunResult {
   saveCells: number;
 }
 
-// Runs in the page. A key press is timed to the frame after it twice: by the Event Timing API, which reports only presses of 16 ms and over in steps of 8 ms, and by a frame callback, which times every press to the millisecond.
+// Runs in the page, where a key press is timed to the frame after it twice: by the Event Timing API, which reports only presses of 16 ms and over in steps of 8 ms, and by a frame callback, which times every press to the millisecond.
 function installCollector(): void {
   const state = {
     phase: "idle" as Phase,

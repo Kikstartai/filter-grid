@@ -17,6 +17,9 @@ import {
 } from "./sql-builder.ts";
 import type { PostgresGridDef } from "./storage.ts";
 
+// Postgres takes at most 65,535 bound values in one statement.
+const BIND_MAX = 65_535;
+
 export interface EditCheckRow {
   k: string;
   missing: boolean;
@@ -64,6 +67,13 @@ export function buildEditSql(def: PostgresGridDef, edits: CellEdit[]): EditSql {
   const fields = listEditedFields(def, edits);
   if (!keyField || fields.length === 0) {
     throw new QueryRejected("not_found");
+  }
+  const perRow = fields.length * 3 + 1;
+  const rowCount = new Set(edits.map((edit) => edit.id)).size;
+  if (rowCount * perRow > BIND_MAX) {
+    throw new QueryRejected("too_many_edits", "too_many_edits", {
+      max: Math.floor(BIND_MAX / perRow),
+    });
   }
   const table = identifier(def.table);
   const key = identifier(keyField.key);

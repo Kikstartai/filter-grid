@@ -12,6 +12,7 @@ import {
   isCurrencyCode,
   labelKey,
   moneyFormatOptions,
+  numberEntryOptions,
   resolveCurrency,
 } from "./format.ts";
 import { FC_PARAMS, FC_TIMEOUT } from "./query.fixture.ts";
@@ -84,12 +85,28 @@ describe("lists, codes and money options", () => {
       maximumFractionDigits: 2,
     });
   });
+
+  test("a number entry steps by the smallest unit its kind shows", () => {
+    expect(numberEntryOptions(UNITS, undefined)).toEqual({
+      step: 1,
+      format: undefined,
+    });
+    expect(numberEntryOptions(FEE, "EUR")).toEqual({
+      step: 0.01,
+      format: { style: "currency", currency: "EUR" },
+    });
+    expect(numberEntryOptions(RATE, undefined)).toEqual({
+      step: 1e-9,
+      format: { maximumFractionDigits: 9 },
+    });
+  });
 });
 
 const PRICE: BaseFieldDef = { key: "price", label: "Price", type: "money" };
 const FEE: BaseFieldDef = { ...PRICE, key: "fee", currency: "EUR" };
 const UNITS: BaseFieldDef = { key: "units", label: "Units", type: "integer" };
 const TAGS: BaseFieldDef = { key: "tags", label: "Tags", type: "array" };
+const RATE: BaseFieldDef = { key: "rate", label: "Rate", type: "decimal" };
 
 describe("formatting", () => {
   test("a field's currency wins over the host's, and neither is assumed", () => {

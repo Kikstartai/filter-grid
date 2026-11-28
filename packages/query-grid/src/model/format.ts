@@ -86,6 +86,27 @@ export function moneyFormatOptions(
       };
 }
 
+export interface NumberEntry {
+  step: number;
+  format: Intl.NumberFormatOptions | undefined;
+}
+
+export function numberEntryOptions(
+  field: BaseFieldDef,
+  currency: string | undefined,
+): NumberEntry {
+  if (field.type === "money") {
+    return { step: 10 ** -MONEY_DIGITS, format: moneyFormatOptions(currency) };
+  }
+  if (field.type === "decimal") {
+    return {
+      step: 10 ** -DECIMAL_DIGITS,
+      format: { maximumFractionDigits: DECIMAL_DIGITS },
+    };
+  }
+  return { step: 1, format: undefined };
+}
+
 export function formatMoney(
   cents: number,
   locale = DEFAULT_LOCALE,

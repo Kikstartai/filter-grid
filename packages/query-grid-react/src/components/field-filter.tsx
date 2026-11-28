@@ -53,7 +53,7 @@ import {
   getOperatorShape,
   isDatePreset,
   isDateType,
-  moneyFormatOptions,
+  numberEntryOptions,
   resolveCurrency,
   resolveFieldKind,
   TEXT_MAX_LENGTH,
@@ -538,15 +538,13 @@ function NumberBound({
     max: messages.rangeTo(label),
     value: messages.rangeValue(label),
   };
-  const numberFormat: Intl.NumberFormatOptions | undefined =
-    field.type === "money"
-      ? moneyFormatOptions(resolveCurrency(field, currency))
-      : undefined;
+  const entry = numberEntryOptions(field, resolveCurrency(field, currency));
   return (
     <NumberInput
       value={value}
       min={0}
-      format={numberFormat}
+      step={entry.step}
+      format={entry.format}
       locale={locale}
       disabled={disabled}
       onValueChange={onValueChange}

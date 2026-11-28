@@ -178,7 +178,9 @@ export {
   isCurrencyCode,
   labelKey,
   moneyFormatOptions,
+  numberEntryOptions,
   resolveCurrency,
+  type NumberEntry,
 } from "./model/format.ts";
 export type { LoadStatus } from "./model/load.ts";
 export {

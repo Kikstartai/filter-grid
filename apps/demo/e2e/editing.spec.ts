@@ -257,3 +257,256 @@ test("journey 9: Ctrl+S on a selected cell saves the drafts", async ({
   await expect(cell(page, 2, "title")).toHaveText("Saved by key");
   await expect(page.locator("[data-edit]")).toHaveCount(0);
 });
+
+test.describe("keys, mouse and marks in Edit mode", () => {
+  test("undo and redo walk committed edits and select the cell they change", async ({
+    page,
+  }) => {
+    await startEditing(page);
+    await cell(page, 0, "title").click();
+    await page.keyboard.type("One");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("Two");
+    await page.keyboard.press("Enter");
+    await expectChanges(page, 2);
+    await page.keyboard.press("Control+z");
+    await expect(cell(page, 1, "title")).not.toHaveAttribute("data-edit");
+    await expectActive(page, 1, "title");
+    await page.keyboard.press("Control+z");
+    await expect(cell(page, 0, "title")).toHaveText(FIRST_TITLE);
+    await expectActive(page, 0, "title");
+    await expectChanges(page, 0);
+    await page.keyboard.press("Control+y");
+    await expect(cell(page, 0, "title")).toHaveText("One");
+    await page.keyboard.press("Control+Shift+z");
+    await expect(cell(page, 1, "title")).toHaveText("Two");
+    await expectChanges(page, 2);
+  });
+
+  test("Delete clears a cell, and a required one becomes invalid until fixed", async ({
+    page,
+  }) => {
+    await startEditing(page);
+    await cell(page, 1, "note").click();
+    await page.keyboard.press("Delete");
+    await expect(cell(page, 1, "note")).toHaveText("");
+    await expect(cell(page, 1, "note")).toHaveAttribute("data-edit", "changed");
+    await cell(page, 0, "title").click();
+    await page.keyboard.press("Delete");
+    const title = cell(page, 0, "title");
+    await expect(title).toHaveAttribute("data-edit", "invalid");
+    await expect(title).toHaveAttribute("aria-invalid", "true");
+    await expect(page.locator("[data-part=edit-reason]")).toHaveText(
+      "Required",
+    );
+    const described = await title.getAttribute("aria-describedby");
+    await expect(page.locator(`[id="${described}"]`)).toHaveText("Required");
+    await expect(save(page)).toHaveAttribute("data-held", "");
+    await expect(page.locator("[data-edit-note=held]")).toHaveText(
+      "Fix the marked cells before saving.",
+    );
+    await page.keyboard.press("Control+s");
+    await expect(editBar(page)).toBeVisible();
+    await page.keyboard.press("Enter");
+    await expect(editor(page)).toHaveValue("");
+    await page.keyboard.type("Fixed");
+    await page.keyboard.press("Enter");
+    await expect(title).toHaveAttribute("data-edit", "changed");
+    await expect(save(page)).not.toHaveAttribute("data-held");
+  });
+
+  test("Backspace clears the cell and starts typing", async ({ page }) => {
+    await startEditing(page);
+    await cell(page, 0, "title").click();
+    await page.keyboard.press("Backspace");
+    await expect(editor(page)).toBeFocused();
+    await expect(editor(page)).toHaveValue("");
+    await expect(editor(page)).toHaveAttribute("data-mode", "typing");
+    await page.keyboard.type("New");
+    await page.keyboard.press("Tab");
+    await expect(cell(page, 0, "title")).toHaveText("New");
+    await expectActive(page, 0, "note");
+    await page.keyboard.press("Tab");
+    await expectActive(page, 1, "title");
+    await page.keyboard.press("Shift+Tab");
+    await expectActive(page, 0, "note");
+  });
+
+  test("F6 moves focus to the edit bar and back, and walks the problems", async ({
+    page,
+  }) => {
+    await startEditing(page);
+    await cell(page, 2, "title").click();
+    await page.keyboard.press("F6");
+    await expect(save(page)).toBeFocused();
+    await page.keyboard.press("F6");
+    await expectActive(page, 2, "title");
+    await page.keyboard.press("Delete");
+    await cell(page, 0, "note").click();
+    await page.keyboard.press("F6");
+    await expect(page.locator("[data-edit-problems]")).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expectActive(page, 2, "title");
+  });
+
+  test("a double click starts caret mode with the caret where it landed", async ({
+    page,
+  }) => {
+    await startEditing(page);
+    const title = cell(page, 0, "title");
+    await title.dblclick({ position: { x: 14, y: 12 } });
+    await expect(editor(page)).toBeFocused();
+    await expect(editor(page)).toHaveValue(FIRST_TITLE);
+    await expect(editor(page)).toHaveAttribute("data-mode", "caret");
+    const at = await caret(editor(page));
+    expect(at).not.toBeNull();
+    expect(at).toBeLessThan(4);
+    await expect(editor(page)).toHaveAttribute("aria-label", "Title, row 1");
+  });
+
+  test("a click elsewhere saves the edit: another cell, outside the grid, or Save", async ({
+    page,
+  }) => {
+    await startEditing(page);
+    await cell(page, 0, "title").click();
+    await page.keyboard.type("First");
+    await cell(page, 3, "owner").click();
+    await expect(cell(page, 0, "title")).toHaveText("First");
+    await expect(cell(page, 3, "owner")).toHaveAttribute("data-active", "");
+    await cell(page, 1, "title").click();
+    await page.keyboard.type("Second");
+    await page.locator("h1").click();
+    await expect(cell(page, 1, "title")).toHaveText("Second");
+    await expect(cell(page, 1, "title")).toHaveAttribute("data-active", "");
+    await expectChanges(page, 2);
+    await cell(page, 2, "title").click();
+    await page.keyboard.type("Third");
+    await save(page).click();
+    await expect(editBar(page)).toHaveCount(0);
+    await expect(cell(page, 2, "title")).toHaveText("Third");
+    await expect(cell(page, 0, "title")).toHaveText("First");
+  });
+
+  test("selecting works as in read mode and Escape never leaves Edit mode", async ({
+    page,
+  }) => {
+    await startEditing(page);
+    await cell(page, 0, "title").click();
+    await page.keyboard.press("ArrowDown");
+    await expectActive(page, 1, "title");
+    await page.keyboard.press("Shift+ArrowDown");
+    await page.keyboard.press("Shift+ArrowRight");
+    await expect(page.locator("[data-status=range]")).toHaveAttribute(
+      "data-value",
+      "1:1-2:2",
+    );
+    await page.keyboard.press("Escape");
+    await expect(editBar(page)).toBeVisible();
+    await expect(page).toHaveURL(/edit=1/);
+  });
+
+  test("the editor stays open while the grid scrolls, and typing brings it back", async ({
+    page,
+  }) => {
+    await startEditing(page);
+    await cell(page, 0, "title").click();
+    await page.keyboard.type("Stay");
+    await page
+      .locator("[data-part=grid-scroller]")
+      .evaluate((el) => el.scrollTo({ top: 3000 }));
+    await expect(cell(page, 84, "title")).toBeVisible();
+    await expect(editor(page)).toHaveCount(1);
+    await expect(editor(page)).toBeFocused();
+    await page.keyboard.type("ing");
+    await expect(editor(page)).toHaveValue("Staying");
+    await expect(editor(page)).toBeInViewport();
+    await page.keyboard.press("Enter");
+    await expect(cell(page, 0, "title")).toHaveText("Staying");
+  });
+
+  test("a row whose drafts no longer match the filters is marked", async ({
+    page,
+  }) => {
+    await openGrid(page, "/editing?f.title.contains=Review&edit=1");
+    await expect(editBar(page)).toBeVisible();
+    await cell(page, 0, "title").click();
+    await page.keyboard.type("Other");
+    await page.keyboard.press("Enter");
+    await expect(cell(page, 0, "title")).toHaveAttribute("data-unmatched", "");
+    await expect(cell(page, 0, "title")).toHaveAttribute(
+      "title",
+      "Changed, not saved yet. No longer matches the filters.",
+    );
+    await expect(cell(page, 1, "title")).not.toHaveAttribute("data-unmatched");
+  });
+
+  test("leaving by a link with drafts asks first", async ({ page }) => {
+    await startEditing(page);
+    await cell(page, 0, "title").click();
+    await page.keyboard.type("Unsaved");
+    await page.keyboard.press("Enter");
+    await page.getByRole("link", { name: "Back" }).click();
+    await expect(prompt(page)).toContainText("You have 1 unsaved change");
+    await page.keyboard.press("Escape");
+    await expect(prompt(page)).toHaveCount(0);
+    await expect(page).toHaveURL(/\/editing/);
+    await expectChanges(page, 1);
+    await page.getByRole("link", { name: "Back" }).click();
+    await page.locator("[data-edit-prompt=discard]").click();
+    await expect(page).not.toHaveURL(/\/editing/);
+  });
+
+  test("closing the tab with drafts gets the browser's own warning", async ({
+    page,
+  }) => {
+    await startEditing(page);
+    await cell(page, 0, "title").click();
+    await page.keyboard.type("Unsaved");
+    await page.keyboard.press("Enter");
+    const dialog = page.waitForEvent("dialog");
+    void page.close({ runBeforeUnload: true });
+    const shown = await dialog;
+    expect(shown.type()).toBe("beforeunload");
+    await shown.dismiss();
+    await expectChanges(page, 1);
+  });
+
+  test("Edit mode is offered only on the grid view and follows the URL", async ({
+    page,
+  }) => {
+    await openGrid(page, "/editing?edit=1");
+    await expect(editBar(page)).toBeVisible();
+    await expect(page.locator("[data-edit-start]")).toHaveCount(0);
+    await page.goto("/editing?view=list&edit=1");
+    await expect(page.locator("[data-part=list]")).toBeVisible();
+    await expect(editBar(page)).toHaveCount(0);
+    await expect(page.locator("[data-edit-start]")).toHaveCount(0);
+  });
+
+  test("read mode on the same page runs no editing and has not fetched it", async ({
+    page,
+  }) => {
+    await openGrid(page, "/editing");
+    await cell(page, 0, "title").click();
+    await page.keyboard.type("x");
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("F2");
+    await page.keyboard.press("Delete");
+    await expect(editor(page)).toHaveCount(0);
+    await expect(cell(page, 0, "title")).toHaveText(FIRST_TITLE);
+    await expect(page.locator("[data-editing]")).toHaveCount(0);
+    await expect(page.locator("[data-header-lock]")).toHaveCount(0);
+    await expect(page.locator("[aria-readonly]")).toHaveCount(0);
+    const countScripts = () =>
+      page.evaluate(
+        () =>
+          performance
+            .getEntriesByType("resource")
+            .filter((entry) => entry.name.includes(".js")).length,
+      );
+    const before = await countScripts();
+    await page.locator("[data-edit-start]").click();
+    await expect(editBar(page)).toBeVisible();
+    expect(await countScripts()).toBeGreaterThan(before);
+  });
+});

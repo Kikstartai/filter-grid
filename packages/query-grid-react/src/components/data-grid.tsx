@@ -658,6 +658,31 @@ function useEditSheet(
     editing.connect(sheetAccess);
     return () => editing.connect(null);
   }, [editing, handle, scroller, latest]);
+
+  // The rows are drawn again when the mode changes, so focus that fell to the page goes back to the selected cell.
+  const mode = Boolean(editing);
+  const [seenMode, setSeenMode] = useState(mode);
+  const [switches, setSwitches] = useState(0);
+  if (seenMode !== mode) {
+    setSeenMode(mode);
+    setSwitches(switches + 1);
+  }
+  useEffect(() => {
+    const active = handle.instance.get().active;
+    const lost =
+      document.activeElement === null ||
+      document.activeElement === document.body;
+    if (switches === 0 || !active || !lost) {
+      return;
+    }
+    focusCellElement(
+      () =>
+        scroller?.querySelector<HTMLElement>(
+          `[data-row="${active.row}"] [data-col="${active.col}"]`,
+        ) ?? null,
+      EDIT_FOCUS_FRAMES,
+    );
+  }, [switches, handle, scroller]);
 }
 
 interface GroupRowProps {
@@ -1055,6 +1080,8 @@ function GridFrame({ children, rail, keepRow, ...props }: GridFrameProps) {
     setSelectionEpoch(selectionEpoch + 1);
     setAllMatching(false);
   }
+  // Rows are keyed by the mode: a row binds its cells once, and entering or leaving Edit mode draws them through another component.
+  const editMode = props.editing ? "edit" : "read";
   const lead =
     SELECT_COLUMN_WIDTH +
     (rail ? REORDER_COLUMN_WIDTH : 0) +
@@ -1067,7 +1094,7 @@ function GridFrame({ children, rail, keepRow, ...props }: GridFrameProps) {
     lead,
     colspan: columns.length + (props.rowNumbers ? 2 : 1),
     openColumn: columns.findIndex((column) => !column.field.cell),
-    layoutKey: `${epoch}:${columns.map((column) => column.field.key).join(",")}`,
+    layoutKey: `${epoch}:${editMode}:${columns.map((column) => column.field.key).join(",")}`,
   };
   const press = (row: number, target: string) =>
     scroller

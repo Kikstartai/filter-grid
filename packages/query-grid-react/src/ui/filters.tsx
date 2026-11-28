@@ -44,6 +44,7 @@ import {
 import { formatReason, formatSortLabel } from "../react/query-grid-format.ts";
 import {
   useLabelState,
+  useEditMode,
   useFilterChips,
   useOfferContext,
   useOfferState,
@@ -239,25 +240,29 @@ export function GroupControl() {
   const context = useOfferContext();
   const offers = useOffers();
   const { dispatch } = useQueryGridActions();
+  const editing = useEditMode();
   const fields = context.capabilities.groupFields;
   if (fields.length === 0) {
     return null;
   }
   const [lead = null, second = null] = query.group;
   const explain = (target: OfferTarget) =>
-    formatReason(
-      messages,
-      def,
-      explainUnavailable(def, query, target, context),
-      locale,
-    );
+    editing
+      ? messages.editHolds
+      : formatReason(
+          messages,
+          def,
+          explainUnavailable(def, query, target, context),
+          locale,
+        );
   const thenFields = context.capabilities.subgroupFields.filter(
     (key) => key !== lead,
   );
   return (
     <BaseGroupControl
       options={fields.map((key) => {
-        const offered = offers.groups.includes(key) || lead === key;
+        const offered =
+          !editing && (offers.groups.includes(key) || lead === key);
         return {
           value: key,
           label: getFieldLabel(def, key),
@@ -268,7 +273,8 @@ export function GroupControl() {
       value={lead}
       onGroupChange={(field) => dispatch({ type: "setGroup", field })}
       thenOptions={thenFields.map((key) => {
-        const offered = offers.subgroups.includes(key) || second === key;
+        const offered =
+          !editing && (offers.subgroups.includes(key) || second === key);
         return {
           value: key,
           label: getFieldLabel(def, key),

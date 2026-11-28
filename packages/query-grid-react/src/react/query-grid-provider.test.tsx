@@ -99,6 +99,7 @@ describe("the URL parsers", () => {
       "sort",
       "cursor",
       "view",
+      "edit",
     ]);
     expect(filterKeys).toContain("f.status.any_of");
     expect(filterKeys).toContain("f.total.between");
@@ -135,6 +136,7 @@ describe("the URL parsers", () => {
       sort: "total.asc",
       cursor: null,
       view: "list",
+      edit: null,
     });
     const queryString = toQueryString(CAPABILITIES, values);
     const core = encodeQuery(DEF, state.query);

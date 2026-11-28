@@ -2,14 +2,15 @@ import { afterEach, describe, expect, test } from "bun:test";
 
 import { mapSourceQueries } from "../model/data-source.ts";
 import type { CellEdit } from "../model/edits.ts";
-import { createTestSource } from "../model/grid-def.fixture.ts";
+import { createTestSource, settle } from "../model/grid-def.fixture.ts";
 import type { GridRow } from "../model/grid-def.ts";
 import { createHttpSource } from "../model/http-source.ts";
 import { DEFAULT_LIMITS, resolveLimits } from "../model/limits.ts";
+import { createRowStore } from "../model/row-store.ts";
 import { createMemorySource } from "../model/memory-source.ts";
 import { SourceError } from "../model/problems.ts";
 import { defaultQuery } from "../model/query-actions.ts";
-import { createQueryStore } from "../model/query-store.ts";
+import { createQueryStore, type GuardedChange } from "../model/query-store.ts";
 import type { QueryState } from "../model/query-state.ts";
 import { withScope } from "../model/scope.ts";
 import { EDIT_DEF } from "./edit.fixture.ts";
@@ -254,7 +255,7 @@ describe("edit mode on the query store", () => {
 
   test("a guard holds a change until it is applied, and says when it leaves edit mode", () => {
     const store = createStore("grid", true);
-    const held: { leavesEdit: boolean; apply: () => void }[] = [];
+    const held: GuardedChange[] = [];
     store.setGuard((change) => {
       held.push(change);
       return false;
@@ -270,8 +271,38 @@ describe("edit mode on the query store", () => {
     expect(held[1].leavesEdit).toBe(true);
     store.replace(store.getQuery());
     expect(held).toHaveLength(2);
+    let heard = 0;
+    store.subscribe(() => {
+      heard += 1;
+    });
+    held[1].cancel();
+    expect(heard).toBe(1);
+    expect(store.getEdit()).toBe(true);
+    expect(store.getHistoryWrite()).toBe("push");
     store.setGuard(null);
     store.setEdit(false);
     expect(store.getEdit()).toBe(false);
+  });
+});
+
+describe("refreshing the rows", () => {
+  test("the loaded rows stay until the first page arrives again", async () => {
+    const source = createSource();
+    const query = createQueryStore(EDIT_DEF, source.capabilities, BASE);
+    const rows = createRowStore(query, source, 10);
+    const stop = rows.subscribe(() => undefined);
+    await settle();
+    expect(rows.getState().rows).toHaveLength(2);
+    await source.saveEdits([edit("a", "title", "Zeta", "Alpha")]);
+    rows.refresh();
+    expect(rows.getState().rows).toHaveLength(2);
+    expect(rows.getState().status).toBe("loading");
+    await settle();
+    expect(rows.getState().status).toBe("idle");
+    expect(rows.getState().rows.map((item) => item.title)).toEqual([
+      "Beta",
+      "Zeta",
+    ]);
+    stop();
   });
 });

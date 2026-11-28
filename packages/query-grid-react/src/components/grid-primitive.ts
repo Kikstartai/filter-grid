@@ -39,6 +39,8 @@ interface SheetOptions {
   onSelectedChange?: (selected: string[]) => void;
   onRowOpen?: (row: number) => void;
   onRowMenu?: (row: number) => void;
+  onCellKey?: (event: KeyboardEvent, cell: GridCell) => boolean;
+  onCellDoubleClick?: (event: MouseEvent, cell: GridCell) => void;
 }
 
 interface SheetState {
@@ -120,7 +122,7 @@ const byRowRange = {
   },
 };
 
-const CELL_CONTROL = "a[href], button";
+const CELL_CONTROL = "a[href], button, [data-cell-editor]";
 
 // A press on a link or a button inside a cell is that control's: starting a range there would take the pointer and the click with it.
 function cellOf(target: EventTarget | null, row: number): GridCell | null {
@@ -146,6 +148,8 @@ export const sheet = definePrimitive({
     onSelectedChange: "callback",
     onRowOpen: "callback",
     onRowMenu: "callback",
+    onCellKey: "callback",
+    onCellDoubleClick: "callback",
   },
   state: (_options: SheetOptions): SheetState => ({
     active: null,
@@ -267,9 +271,30 @@ export const sheet = definePrimitive({
       act(row);
       return true;
     };
+    const cellAt = (target: EventTarget | null, row: number) => {
+      const el =
+        target instanceof Element
+          ? target.closest<HTMLElement>("[data-col]")
+          : null;
+      return el ? { row, col: Number(el.dataset.col) } : null;
+    };
+    const cellKey = (event: KeyboardEvent, row: number): boolean => {
+      const handler = context.options().onCellKey;
+      const cell = handler ? cellAt(event.target, row) : null;
+      return handler !== undefined && cell !== null && handler(event, cell);
+    };
+    const cellDoubleClick = (event: MouseEvent, row: number) => {
+      const handler = context.options().onCellDoubleClick;
+      const cell = handler ? cellAt(event.target, row) : null;
+      if (handler && cell) {
+        handler(event, cell);
+      }
+    };
     return {
       virtual,
       grid,
+      cellKey,
+      cellDoubleClick,
       range,
       selection,
       rowId,
@@ -344,6 +369,9 @@ export const sheet = definePrimitive({
       },
       on: {
         keydown: (event, { api, props }) => {
+          if (api.cellKey(event, props.row)) {
+            return;
+          }
           const onControl =
             event.target instanceof Element &&
             event.target.closest(CELL_CONTROL) !== null;
@@ -357,6 +385,8 @@ export const sheet = definePrimitive({
             api.range.pointerdown(event, cell);
           }
         },
+        dblclick: (event, { api, props }) =>
+          api.cellDoubleClick(event, props.row),
       },
       bind: (el, part) => {
         const cleanups = [

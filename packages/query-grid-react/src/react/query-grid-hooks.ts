@@ -13,7 +13,7 @@ import {
   type FacetState,
   type RowsState,
   type FilterChip,
-  type GridLimits,
+  type SourceLimits,
   type GridView,
   type OfferContext,
   type Offers,
@@ -76,6 +76,11 @@ export function useGridView(): GridView {
   return useStoreValue(query.subscribe, query.getView);
 }
 
+export function useEditMode(): boolean {
+  const { query } = useQueryGridState();
+  return useStoreValue(query.subscribe, query.getEdit);
+}
+
 export function useOfferContext(): OfferContext {
   const { offer } = useQueryGridState();
   return useStoreValue(offer.subscribe, offer.getState);
@@ -126,7 +131,7 @@ export function useLabelState(): Record<string, string> {
   return useStoreValue(label.subscribe, label.getState);
 }
 
-export function useLimitsState(): GridLimits | null {
+export function useLimitsState(): SourceLimits | null {
   const { limits } = useQueryGridState();
   return useStoreValue(limits.subscribe, limits.getState);
 }
@@ -278,10 +283,14 @@ export function useReorderOffer(): ReorderOffer | null {
   const query = useQueryState();
   const context = useOfferContext();
   const offers = useOffers();
+  const editing = useEditMode();
   const field = getReorderField(def)?.key ?? "";
   const state = resolveReorderState(def, query, offers.sorts.includes(field));
   if (!state) {
     return null;
+  }
+  if (editing) {
+    return { mode: "held", reason: messages.editHolds };
   }
   if (!state.problem) {
     return { mode: state.mode, reason: null };

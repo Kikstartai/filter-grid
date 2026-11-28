@@ -53,6 +53,7 @@ export interface QueryGridActions {
   loadMore: () => void;
   requestExact: () => void;
   setView: (view: GridView) => void;
+  setEdit: (edit: boolean) => void;
   rememberLabel: (field: string, value: string, label: string) => void;
   loadOptions: (
     field: string,

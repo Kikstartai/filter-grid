@@ -358,7 +358,14 @@ function checkEdits(
       isLaneEdit(def, key) &&
       !isTransitionAllowed(transitions, edit.seen, edit.value)
     ) {
-      return refuse("transition_refused");
+      return [
+        {
+          id,
+          field: key,
+          code: "transition_refused",
+          params: { field: key, to: String(edit.value) },
+        },
+      ];
     }
     return [];
   });

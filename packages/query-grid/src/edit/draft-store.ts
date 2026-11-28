@@ -30,6 +30,7 @@ export interface DraftSummary {
   changes: number;
   problems: number;
   invalid: number;
+  conflicts: number;
   canUndo: boolean;
   canRedo: boolean;
 }
@@ -55,6 +56,7 @@ export interface DraftStore {
   undo: () => CellRef[];
   redo: () => CellRef[];
   listEdits: () => CellEdit[];
+  listDrafts: () => Draft[];
   listProblems: () => Draft[];
   markFailures: (failures: EditFailure[]) => void;
   keepMine: (cells?: CellRef[]) => void;
@@ -66,6 +68,7 @@ const EMPTY_SUMMARY: DraftSummary = {
   changes: 0,
   problems: 0,
   invalid: 0,
+  conflicts: 0,
   canUndo: false,
   canRedo: false,
 };
@@ -76,6 +79,7 @@ export function createDraftStore(
   const emitter = createEmitter();
   let rows = new Map<string, RowDrafts>();
   let summary = EMPTY_SUMMARY;
+  let listed: Draft[] = [];
   let past: DraftChange[][] = [];
   let future: DraftChange[][] = [];
 
@@ -105,10 +109,12 @@ export function createDraftStore(
 
   const publish = () => {
     const all = listAll();
+    listed = all;
     summary = {
       changes: all.length,
       problems: all.filter((draft) => draft.kind !== "changed").length,
       invalid: all.filter((draft) => draft.kind === "invalid").length,
+      conflicts: all.filter((draft) => draft.kind === "conflict").length,
       canUndo: past.length > 0,
       canRedo: future.length > 0,
     };
@@ -235,6 +241,7 @@ export function createDraftStore(
         value,
         seen,
       })),
+    listDrafts: () => listed,
     listProblems: () => listAll().filter((draft) => draft.kind !== "changed"),
     markFailures: (failures) => {
       const changes = failures.flatMap((failure): DraftChange[] => {
@@ -276,6 +283,7 @@ export function createDraftStore(
       past = [];
       future = [];
       summary = EMPTY_SUMMARY;
+      listed = [];
       emitter.emit();
     },
   };

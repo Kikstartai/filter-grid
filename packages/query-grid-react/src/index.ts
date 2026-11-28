@@ -13,6 +13,7 @@ export {
   useFilterChips,
   useLimitsState,
   useGridView,
+  useEditMode,
   useOffers,
   useOfferState,
   useOfferContext,

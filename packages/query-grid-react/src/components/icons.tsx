@@ -151,6 +151,14 @@ export function MoreIcon(props: IconProps) {
   );
 }
 
+export function LockIcon(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <path d="M6 11h12v9H6zM8 11V7a4 4 0 0 1 8 0v4" />
+    </Svg>
+  );
+}
+
 export function GripIcon(props: IconProps) {
   return (
     <Svg {...props}>

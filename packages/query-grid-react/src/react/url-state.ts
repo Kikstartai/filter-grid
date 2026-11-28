@@ -15,16 +15,19 @@ import {
 } from "@kikstart/query-grid";
 
 const VIEW_KEY: QueryKey = { name: "view", repeated: false };
+const EDIT_KEY: QueryKey = { name: "edit", repeated: false };
+const EDIT_ON = "1";
 
 export type UrlValues = Record<string, string | string[] | null>;
 
 export interface UrlState {
   query: QueryState;
   view: GridView;
+  edit?: boolean;
 }
 
 function listUrlKeys(capabilities: DataSourceCapabilities): QueryKey[] {
-  return [...listQueryKeys(capabilities), VIEW_KEY];
+  return [...listQueryKeys(capabilities), VIEW_KEY, EDIT_KEY];
 }
 
 function urlName(key: QueryKey, prefix: string): string {
@@ -78,11 +81,11 @@ export function readUrlState(
   queryString: string,
 ): UrlState {
   const params = new URLSearchParams(queryString);
-  return {
-    query: normalizeQuery(def, capabilities, decodeQuery(def, params)),
-    view:
-      GRID_VIEWS.find((view) => view === params.get(VIEW_KEY.name)) ?? "grid",
-  };
+  const view =
+    GRID_VIEWS.find((item) => item === params.get(VIEW_KEY.name)) ?? "grid";
+  const query = normalizeQuery(def, capabilities, decodeQuery(def, params));
+  const edit = view === "grid" && params.get(EDIT_KEY.name) === EDIT_ON;
+  return edit ? { query, view, edit } : { query, view };
 }
 
 export function toUrlValues(
@@ -94,6 +97,9 @@ export function toUrlValues(
   const params = encodeQuery(def, state.query);
   if (state.view !== "grid") {
     params.set(VIEW_KEY.name, state.view);
+  }
+  if (state.edit) {
+    params.set(EDIT_KEY.name, EDIT_ON);
   }
   return Object.fromEntries(
     listUrlKeys(capabilities).map((key) => [
@@ -112,7 +118,8 @@ export function encodeUrlState(
 }
 
 export function readStoreState(query: QueryStore): UrlState {
-  return { query: query.getQuery(), view: query.getView() };
+  const state = { query: query.getQuery(), view: query.getView() };
+  return query.getEdit() ? { ...state, edit: true } : state;
 }
 
 export function encodeStore(query: QueryStore): string {

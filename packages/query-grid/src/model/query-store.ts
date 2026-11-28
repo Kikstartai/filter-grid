@@ -43,9 +43,10 @@ export interface QueryStore {
 export interface GuardedChange {
   leavesEdit: boolean;
   apply: () => void;
+  cancel: () => void;
 }
 
-// A guard is handed each real change before it lands and returns whether it may; a change it holds is applied later by calling it.
+// A guard is handed each real change before it lands and returns whether it may; a change it holds is applied later by calling it, or dropped by cancelling it, which tells the listeners so the URL can be put back.
 export type ChangeGuard = (change: GuardedChange) => boolean;
 
 export function normalizeQuery(
@@ -108,7 +109,12 @@ export function createQueryStore(
       next.query === current.query &&
       next.view === current.view &&
       next.edit === current.edit;
-    if (same || guard === null || guard({ leavesEdit: !next.edit, apply })) {
+    const cancel = () => store.set({ ...store.get(), historyWrite: "push" });
+    const held =
+      !same &&
+      guard !== null &&
+      !guard({ leavesEdit: !next.edit, apply, cancel });
+    if (!held) {
       apply();
     }
   };

@@ -1,0 +1,60 @@
+"use client";
+
+import { createContext, use, useState, type ReactNode } from "react";
+
+import { defaultQuery, type DataSource } from "@kikstart/query-grid";
+import { createMemorySource } from "@kikstart/query-grid/memory";
+import { QueryGridProvider } from "@kikstart/query-grid-react";
+import { QueryGridMessagesProvider } from "@kikstart/query-grid-react/components";
+
+import {
+  EDITING_EDITABLE_FIELDS,
+  EDITING_GRID_DEF,
+  listEditingRows,
+} from "./editing-grid-def";
+
+interface EditingQueryProviderProps {
+  children: ReactNode;
+}
+
+const EditingSourceContext = createContext<DataSource | null>(null);
+
+export function useEditingSource(): DataSource {
+  const source = use(EditingSourceContext);
+  if (!source) {
+    throw new Error("useEditingSource needs an EditingQueryProvider above it");
+  }
+  return source;
+}
+
+// Writes to the source directly, as another person's save would, so the grid still shows the value it loaded.
+export async function changeFirstTitle(source: DataSource): Promise<string> {
+  const page = await source.fetchPage(
+    defaultQuery(EDITING_GRID_DEF),
+    1,
+    new AbortController().signal,
+  );
+  const [row] = page.rows;
+  const title = `${String(row.title)} (changed elsewhere)`;
+  await source.saveEdits([
+    { id: String(row.id), field: "title", value: title, seen: row.title },
+  ]);
+  return title;
+}
+
+export function EditingQueryProvider({ children }: EditingQueryProviderProps) {
+  const [source] = useState(() =>
+    createMemorySource(EDITING_GRID_DEF, listEditingRows(), {
+      editable: EDITING_EDITABLE_FIELDS,
+    }),
+  );
+  return (
+    <QueryGridMessagesProvider locale="en-US" currency="USD">
+      <EditingSourceContext value={source}>
+        <QueryGridProvider def={EDITING_GRID_DEF} source={source}>
+          {children}
+        </QueryGridProvider>
+      </EditingSourceContext>
+    </QueryGridMessagesProvider>
+  );
+}

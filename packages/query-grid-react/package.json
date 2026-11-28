@@ -41,6 +41,10 @@
       "types": "./dist/ui/index.d.ts",
       "default": "./dist/ui/index.js"
     },
+    "./edit": {
+      "types": "./dist/edit/index.d.ts",
+      "default": "./dist/edit/index.js"
+    },
     "./styles.css": "./dist/styles.css"
   },
   "publishConfig": {

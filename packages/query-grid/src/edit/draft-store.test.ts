@@ -197,6 +197,7 @@ describe("the draft store", () => {
       changes: 0,
       problems: 0,
       invalid: 0,
+      conflicts: 0,
       canUndo: false,
       canRedo: false,
     });

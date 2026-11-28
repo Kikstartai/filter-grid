@@ -179,7 +179,7 @@ describe("POST /edit", () => {
         id: A,
         field: "status",
         code: "transition_refused",
-        params: { field: "status" },
+        params: { field: "status", to: "open" },
       },
     ]);
     expect(seen).toHaveLength(0);

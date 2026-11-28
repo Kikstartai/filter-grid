@@ -33,6 +33,7 @@ export interface RowStore {
   removeRow: (id: string) => void;
   insertRow: (index: number, row: GridRow) => void;
   reload: () => void;
+  refresh: () => void;
 }
 
 function initialRowsState(query: QueryState): RowsState {
@@ -105,6 +106,39 @@ export function createRowStore(
         hasNext: page.nextCursor !== null,
         capped,
         pages: state.pages + 1,
+      });
+    } catch (error) {
+      if (!isAbort(error)) {
+        set({ status: "error", error: toProblem(error) });
+      }
+    }
+  };
+
+  // The loaded rows stay on screen until the first page arrives again, so a save never blanks the grid.
+  const refresh = async () => {
+    const { query } = store.get();
+    const controller = begin();
+    set({ status: "loading", error: null });
+    try {
+      const page = await source.fetchPage(
+        { ...query, cursor: query.cursor },
+        pageSize,
+        controller.signal,
+      );
+      if (controller.signal.aborted) {
+        return;
+      }
+      insertedIds.clear();
+      nextCursor = page.nextCursor;
+      const capped = page.hasNext && page.nextCursor === null;
+      const sortLocally =
+        sortsSearchLocally && query.search !== null && !capped;
+      store.set({
+        ...initialRowsState(query),
+        rows: sortLocally ? sortRows(def, page.rows, query.sort) : page.rows,
+        hasNext: page.nextCursor !== null,
+        capped,
+        pages: 1,
       });
     } catch (error) {
       if (!isAbort(error)) {
@@ -186,5 +220,8 @@ export function createRowStore(
       set({ rows: [...rows.slice(0, index), row, ...rows.slice(index)] });
     },
     reload: restart,
+    refresh: () => {
+      void refresh();
+    },
   };
 }

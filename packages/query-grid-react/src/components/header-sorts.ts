@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import type { SortDirection, SortState } from "@kikstart/query-grid";
 
 export interface HeaderControls {
+  readOnly?: Record<string, string>;
   sort?: SortState | null;
   sorts?: SortState[];
   sortableFields?: string[];

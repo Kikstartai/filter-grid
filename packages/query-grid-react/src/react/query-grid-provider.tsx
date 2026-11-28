@@ -82,6 +82,7 @@ function createValue(
     source.capabilities,
     initial.query,
     initial.view,
+    initial.edit,
   );
   const persistence =
     props.columnPersistence ??
@@ -130,6 +131,7 @@ function createValue(
       loadMore: rows.loadMore,
       requestExact: count.requestExact,
       setView: query.setView,
+      setEdit: query.setEdit,
       rememberLabel: label.remember,
       loadOptions: (field, text, signal) =>
         source.fetchOptions(field, { query: text }, signal),

@@ -148,8 +148,8 @@ export function EditBar({ bind, ...props }: EditBarProps) {
         data-variant="solid"
         data-edit-save
         data-held={held ? "" : undefined}
-        disabled={held}
-        focusableWhenDisabled
+        className="qg-edit-save"
+        aria-disabled={held ? true : undefined}
         title={props.heldReason ?? undefined}
         onClick={props.onSave}
       >

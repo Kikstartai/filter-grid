@@ -65,7 +65,7 @@ describe("the edit bar", () => {
     expect(html).toContain('title="Go to the next cell to fix"');
   });
 
-  test("a held Save stays focusable and carries its reason", () => {
+  test("a held Save stays focusable and pressable, so a press can say why", () => {
     const html = render(
       <EditBar {...BAR} problems={1} heldReason="Fix the marked cells." />,
     );

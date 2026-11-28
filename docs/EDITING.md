@@ -1,6 +1,6 @@
 # Editing in query-grid
 
-The design for editing the grid like a spreadsheet, and the plan for building it in two phases. It replaces the inline editing described as planned in `docs/FEATURES.md`. The first attempt was discarded; what it taught is under [Lessons](#lessons-from-the-first-attempt).
+The design for editing the grid like a spreadsheet, and the plan for building it in two phases. Phase 1 is built: see [Phase 1 as built](#phase-1-as-built). The first attempt was discarded; what it taught is under [Lessons](#lessons-from-the-first-attempt).
 
 ## Goal
 
@@ -324,7 +324,7 @@ Measured in the browser on the production build, by a script that types and tabs
 
 ## Plan
 
-### Phase 1: foundations (unattended, through `/kikstart:ship`)
+### Phase 1: foundations (built)
 
 - **Build:** everything in [Layers](#layers) for core, Postgres and the demo; the draft store; Save and Cancel end to end; and in React, the Edit button, the edit bar, the unsaved-changes prompt, read-only cells, selecting, and a plain text editor with every key in [Behaviour](#behaviour) that applies to text.
 - **Lag:** the measurement script and its report.
@@ -341,6 +341,23 @@ Measured in the browser on the production build, by a script that types and tabs
   8. Select a Title cell, type "Ab", press Right. The draft is saved and the next cell is selected. Press F2, press Left. The caret moves, and the cell stays in editing.
   9. Select a cell and press Ctrl+S with one draft. The draft is saved and Edit mode ends.
 - **Done:** every journey passes both ways, the lag report reaches A at normal speed and B at 4x slowdown with the other marks met, every check in `AGENTS.md` passes, and read mode is unchanged.
+
+### Phase 1 as built
+
+Every journey above passes as a real-input Playwright test in `apps/demo/e2e/editing.spec.ts`, and the lag report is `apps/demo/lag/lag-report.md` (`bun run --filter demo lag`). The choices made while building:
+
+- **Text only.** Core checks and parses every field type, and a source may declare any of them editable, but only the `text` type has an editor. A declared field of another type is read-only in the grid, saying it can't be edited here yet.
+- **Where the code lives.** The wire types, `checkCellValue` and row matching sit in core's model, because the memory source must check what it writes; `./edit` exports the check, the parser and the draft store. In React, `./edit` exports `EditableDataGrid` and `EditButton`, and the session is one chunk fetched on the first Edit.
+- **Saved answer.** `saveEdits` answers `{ saved: true }` with no rows: the grid reloads after a save.
+- **Refusals.** Cell failures come back in a 200 with `saved: false`; a malformed body, a bad id, a repeated cell or more than `editLimit` cells is a 400 for the whole request.
+- **Dates.** Core reads ISO dates and local date-times to the minute; `parseCellText` takes a `parseDate` so phase 2 can pass UI SDK's.
+- **Numbers.** The editing text uses the locale's decimal mark and no group marks. A group mark is accepted only before a full group of digits, so `1,5` in English is refused, never read as 15.
+- **Text length.** A text cell holds at most 2,000 characters (`CELL_TEXT_MAX_LENGTH`).
+- **Delete on a range** clears the active cell; clearing the range is phase 2.
+- **Conflicts.** The cell shows the value it now holds and opens a popover with Keep mine and Take theirs; the edit bar offers both for the selected cell and for all.
+- **Leaving.** A query change, Back within the page and a link out ask first, and closing the tab gets the browser's warning. A Back that leaves the page for another one is not held: the router has already gone.
+- **Enter with Ctrl** does nothing yet: it belongs to range edits.
+- **Lag fixes.** A row is measured once, the edit bar renders after the cells, and in Edit mode a row entering the overscan mounts after the paint.
 
 ### Phase 2: interaction (interactive, one item at a time)
 

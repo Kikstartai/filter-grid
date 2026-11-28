@@ -8,10 +8,19 @@ const QUERY_LAYER =
 const JSX_TEXT = /[\w"}]>\s*[A-Za-z][A-Za-z ,.:…]{2,}\s*<\//;
 const LITERAL_LABEL = /(aria-label|placeholder|title|alt)="[^"]+"/;
 
+const BASE_DIRS = [
+  import.meta.dir,
+  join(import.meta.dir, "..", "edit", "components"),
+];
+
 function listSources(): string[] {
-  return readdirSync(import.meta.dir)
-    .filter((name) => /\.tsx?$/.test(name) && !/\.(test|fixture)\./.test(name))
-    .map((name) => join(import.meta.dir, name));
+  return BASE_DIRS.flatMap((dir) =>
+    readdirSync(dir)
+      .filter(
+        (name) => /\.tsx?$/.test(name) && !/\.(test|fixture)\./.test(name),
+      )
+      .map((name) => join(dir, name)),
+  );
 }
 
 describe("the base components", () => {

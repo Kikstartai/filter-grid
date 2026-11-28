@@ -142,6 +142,18 @@ const ARROWS: Record<string, [number, number]> = {
   ArrowRight: [0, 1],
 };
 
+// A double click starts with the caret where it landed, read from the cell's text before the input replaces it.
+function readCaretAt(event: MouseEvent): number | null {
+  if (typeof document === "undefined") {
+    return null;
+  }
+  const position =
+    "caretPositionFromPoint" in document
+      ? document.caretPositionFromPoint(event.clientX, event.clientY)
+      : null;
+  return position?.offset ?? null;
+}
+
 function isRightToLeft(el: Element | null): boolean {
   return el !== null && getComputedStyle(el).direction === "rtl";
 }
@@ -367,6 +379,7 @@ export function createEditController(deps: EditControllerDeps): EditController {
     }
     clearNotice();
     pending = start;
+    mode = start.mode;
     return (
       editor?.edit.start(toEditKey(ref.id, ref.field), {
         reason: text === undefined ? "edit-key" : "type",
@@ -707,28 +720,21 @@ export function createEditController(deps: EditControllerDeps): EditController {
     readOnlyReason,
     readEditText,
     commitText,
-    onCellKeyDown: (event, cell) => {
-      const editing =
-        event.target instanceof Element &&
-        event.target.matches("[data-cell-editor]");
-      return editing ? onEditingKey(event, cell) : onSelectedKey(event, cell);
-    },
+    onCellKeyDown: (event, cell) =>
+      readEditing() === null
+        ? onSelectedKey(event, cell)
+        : onEditingKey(event, cell),
     onCellDoubleClick: (event, cell) => {
       if (readEditing() !== null) {
         return;
       }
-      const position =
-        "caretPositionFromPoint" in document
-          ? document.caretPositionFromPoint(event.clientX, event.clientY)
-          : null;
-      const caret = position?.offset ?? null;
+      const caret = readCaretAt(event);
       if (startEdit(cell, { mode: "caret", caret }, event)) {
         event.preventDefault();
       }
     },
     bindInput: (el) => {
       input = el;
-      mode = pending.mode;
       el.dataset.mode = mode;
       const stop = editor?.edit.bindInput(el);
       const end = el.value.length;

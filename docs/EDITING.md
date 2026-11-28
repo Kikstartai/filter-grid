@@ -269,6 +269,8 @@ Read-only cells must look read-only in Edit mode. Nothing about one may look lik
 
 ## Layers
 
+Editing lives in the existing packages, behind its own entry points, like `./http` and `./memory`. It's not a separate product or package. Core and React each gain a `./edit` entry, and the Postgres handler serves the edit route only when the application passes an `edit` option. An application that only reads never imports editing code: a test checks that no read entry point imports from `./edit`.
+
 - **Core:**
   - Edit types and `checkCellValue` (type, `nullable`, options, array items, `maxValues`, length).
   - Strict parsing and formatting of cell text, shared by typing and paste.

@@ -1,0 +1,345 @@
+import { describe, expect, test } from "bun:test";
+
+import {
+  DEFAULT_LIMITS,
+  type CellEdit,
+  type EditFailure,
+} from "@kikstart/query-grid";
+import type { ErrorBody } from "@kikstart/query-grid/http";
+
+import { buildEditSql, listEditFailures } from "./edit-sql.ts";
+import { TEST_DEF } from "./grid-def.fixture.ts";
+import {
+  createGridHandler,
+  type GridHandlerConfig,
+  type GridMoves,
+} from "./grid-handler.ts";
+import type { SqlExecutor } from "./query-runner.ts";
+import type { SqlQuery } from "./sql-builder.ts";
+
+const ORIGIN = "http://grid.test";
+const BASE_PATH = "/api/things";
+const A = "018f4b5e-0000-7000-8000-000000000001";
+const B = "018f4b5e-0000-7000-8000-000000000002";
+const DEF = { ...TEST_DEF, reorderField: "position" };
+const EDIT = { fields: ["name", "note", "total", "status", "id", "position"] };
+const MOVES: GridMoves = {
+  transitions: async () => [["open", "done"]],
+  change: async (id, to) => ({ id, status: to }),
+};
+
+function edit(id: string, field: string, value: unknown, seen: unknown) {
+  return { id, field, value, seen } as CellEdit;
+}
+
+function createHandler(rows: object[], extra: Partial<GridHandlerConfig> = {}) {
+  const seen: SqlQuery[] = [];
+  const execute: SqlExecutor = async <T extends object>(sql: SqlQuery) => {
+    seen.push(sql);
+    return rows as T[];
+  };
+  const handler = createGridHandler({
+    def: DEF,
+    execute,
+    basePath: BASE_PATH,
+    edit: EDIT,
+    ...extra,
+  });
+  const post = (edits: unknown, type = "application/json") =>
+    handler(
+      new Request(`${ORIGIN}${BASE_PATH}/edit`, {
+        method: "POST",
+        headers: { "content-type": type },
+        body: JSON.stringify({ edits }),
+      }),
+    );
+  const get = (path: string) =>
+    handler(new Request(`${ORIGIN}${BASE_PATH}${path}`));
+  return { seen, post, get };
+}
+
+function okRow(k: string) {
+  return { k, missing: false, c0: false, v0: null, ok: true, written: 1 };
+}
+
+describe("POST /edit", () => {
+  test("it writes every cell in one statement with every value bound", async () => {
+    const { seen, post } = createHandler([okRow(A), okRow(B)]);
+    const response = await post([
+      edit(A, "name", "Hello", "Old"),
+      edit(A, "total", 1250, 900),
+      edit(B.toUpperCase(), "note", null, "x"),
+    ]);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ saved: true });
+    expect(seen).toHaveLength(1);
+    const [{ text, values }] = seen;
+    expect(text).toContain("FOR UPDATE");
+    expect(text).toContain("ORDER BY t.id");
+    expect(text).toContain("UPDATE things AS t SET");
+    expect(text).toContain("verdict.ok");
+    expect(text).not.toContain("Hello");
+    expect(text).not.toContain("1250");
+    expect(values).toEqual([
+      "true",
+      "1250",
+      "900",
+      "true",
+      "Hello",
+      "Old",
+      "false",
+      null,
+      null,
+      A,
+      "false",
+      null,
+      null,
+      "false",
+      null,
+      null,
+      "true",
+      null,
+      "x",
+      B,
+    ]);
+  });
+
+  test("a field that is not editable is refused before any SQL", async () => {
+    const { seen, post } = createHandler([]);
+    const response = await post([
+      edit(A, "name", "Fine", "Old"),
+      edit(A, "region", "south", "north"),
+      edit(A, "nope", "x", "y"),
+    ]);
+    expect(await response.json()).toEqual({
+      saved: false,
+      failures: [
+        {
+          id: A,
+          field: "region",
+          code: "not_editable",
+          params: { field: "region" },
+        },
+        {
+          id: A,
+          field: "nope",
+          code: "not_editable",
+          params: { field: "nope" },
+        },
+      ],
+    });
+    expect(seen).toHaveLength(0);
+  });
+
+  test("the key and the manual-order field are never editable, even when listed", async () => {
+    const { seen, post, get } = createHandler([]);
+    const response = await post([
+      edit(A, "id", B, A),
+      edit(A, "position", 2, 1),
+    ]);
+    const body = (await response.json()) as { failures: EditFailure[] };
+    expect(body.failures.map((failure) => failure.code)).toEqual([
+      "not_editable",
+      "not_editable",
+    ]);
+    expect(seen).toHaveLength(0);
+    const limits = (await (await get("/limits")).json()) as {
+      editable: string[];
+    };
+    expect(limits.editable).toEqual(["name", "note", "total"]);
+  });
+
+  test("a value that fails the def's check is refused with its code", async () => {
+    const { seen, post } = createHandler([]);
+    const response = await post([
+      edit(A, "name", "", "Old"),
+      edit(A, "total", 12.5, 900),
+    ]);
+    const body = (await response.json()) as { failures: EditFailure[] };
+    expect(body.failures.map((failure) => failure.code)).toEqual([
+      "required",
+      "wrong_type",
+    ]);
+    expect(seen).toHaveLength(0);
+  });
+
+  test("the lane field is editable only with the board's hook and along its transitions", async () => {
+    const without = createHandler([]);
+    const refused = (await (
+      await without.post([edit(A, "status", "done", "open")])
+    ).json()) as { failures: EditFailure[] };
+    expect(refused.failures[0].code).toBe("not_editable");
+
+    const { seen, post, get } = createHandler([okRow(A)], { moves: MOVES });
+    const outside = (await (
+      await post([edit(A, "status", "open", "done")])
+    ).json()) as { failures: EditFailure[] };
+    expect(outside.failures).toEqual([
+      {
+        id: A,
+        field: "status",
+        code: "transition_refused",
+        params: { field: "status" },
+      },
+    ]);
+    expect(seen).toHaveLength(0);
+    const allowed = await post([edit(A, "status", "done", "open")]);
+    expect(await allowed.json()).toEqual({ saved: true });
+    expect(seen).toHaveLength(1);
+    const limits = (await (await get("/limits")).json()) as {
+      editable: string[];
+    };
+    expect(limits.editable).toContain("status");
+  });
+
+  test("a conflict writes nothing and names the cell with its current value", async () => {
+    const { post } = createHandler([
+      { k: A, missing: false, c0: true, v0: "Theirs", ok: false, written: 0 },
+      { k: B, missing: true, c0: false, v0: null, ok: false, written: 0 },
+    ]);
+    const response = await post([
+      edit(A, "name", "Mine", "Old"),
+      edit(B, "name", "Ghost", "Old"),
+    ]);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      saved: false,
+      failures: [
+        {
+          id: A,
+          field: "name",
+          code: "conflict",
+          params: { field: "name" },
+          current: "Theirs",
+        },
+        {
+          id: B,
+          field: "name",
+          code: "unknown_row",
+          params: { field: "name" },
+        },
+      ],
+    });
+  });
+
+  test("more cells than editLimit are refused whole", async () => {
+    const { seen, post } = createHandler([], { limits: { editLimit: 2 } });
+    const response = await post([
+      edit(A, "name", "1", "x"),
+      edit(A, "note", "2", "x"),
+      edit(B, "name", "3", "x"),
+    ]);
+    expect(response.status).toBe(400);
+    const body = (await response.json()) as ErrorBody;
+    expect(body.code).toBe("too_many_edits");
+    expect(body.params).toEqual({ max: 2 });
+    expect(seen).toHaveLength(0);
+  });
+
+  test("the authorize hook refuses cells with its own codes", async () => {
+    const asked: CellEdit[][] = [];
+    const { seen, post } = createHandler([okRow(A)], {
+      edit: {
+        ...EDIT,
+        authorize: async (edits) => {
+          asked.push(edits);
+          return edits
+            .filter((item) => item.value === "secret")
+            .map((item) => ({
+              id: item.id,
+              field: item.field,
+              code: "forbidden",
+              params: {},
+            }));
+        },
+      },
+    });
+    const denied = await post([edit(A, "name", "secret", "Old")]);
+    expect(await denied.json()).toEqual({
+      saved: false,
+      failures: [{ id: A, field: "name", code: "forbidden", params: {} }],
+    });
+    expect(seen).toHaveLength(0);
+    const allowed = await post([edit(A, "name", "public", "Old")]);
+    expect(await allowed.json()).toEqual({ saved: true });
+    expect(asked).toHaveLength(2);
+  });
+
+  test("without the edit option the route is not found and limits declare nothing", async () => {
+    const { post, get } = createHandler([], { edit: undefined });
+    const response = await post([edit(A, "name", "x", "y")]);
+    expect(response.status).toBe(404);
+    expect(((await response.json()) as ErrorBody).code).toBe("not_found");
+    expect(await (await get("/limits")).json()).toEqual(DEFAULT_LIMITS);
+  });
+
+  test("a malformed body, a bad id, a repeated cell or a GET is refused", async () => {
+    const { seen, post, get } = createHandler([]);
+    for (const edits of [
+      "nope",
+      [{ id: A, field: "name" }],
+      [edit("not-a-uuid", "name", "x", "y")],
+      [edit(A, "name", "x", "y"), edit(A, "name", "z", "y")],
+      [edit(A, "total", 5, "five")],
+    ]) {
+      const response = await post(edits);
+      expect(response.status).toBe(400);
+      expect(((await response.json()) as ErrorBody).code).toBe("invalid_value");
+    }
+    expect((await post([edit(A, "name", "x", "y")], "text/plain")).status).toBe(
+      400,
+    );
+    expect((await get("/edit")).status).toBe(405);
+    expect(seen).toHaveLength(0);
+  });
+
+  test("no edits is a save that touches nothing", async () => {
+    const { seen, post } = createHandler([]);
+    expect(await (await post([])).json()).toEqual({ saved: true });
+    expect(seen).toHaveLength(0);
+  });
+});
+
+describe("the edit statement", () => {
+  test("a date-time is compared to the minute and a nullable text treats empty as null", () => {
+    const sql = buildEditSql(TEST_DEF, [
+      edit(A, "created_at", "2026-03-04T10:30:00.000Z", "2026-03-04T10:00:00Z"),
+      edit(A, "note", "x", null),
+    ]);
+    expect(sql.text).toContain(
+      "date_trunc('minute', l.created_at) IS DISTINCT FROM date_trunc('minute', i.o0)",
+    );
+    expect(sql.text).toContain(
+      "coalesce(l.note, '') IS DISTINCT FROM coalesce(i.o1, '')",
+    );
+    expect(sql.fields.map((field) => field.key)).toEqual([
+      "created_at",
+      "note",
+    ]);
+  });
+
+  test("failures are read back per cell", () => {
+    const edits = [edit(A, "name", "x", "y"), edit(A, "note", "x", null)];
+    const sql = buildEditSql(TEST_DEF, edits);
+    const failures = listEditFailures(sql, edits, [
+      {
+        k: A,
+        missing: false,
+        ok: false,
+        c0: false,
+        v0: "y",
+        c1: true,
+        v1: "z",
+      },
+    ]);
+    expect(failures).toEqual([
+      {
+        id: A,
+        field: "note",
+        code: "conflict",
+        params: { field: "note" },
+        current: "z",
+      },
+    ]);
+  });
+});

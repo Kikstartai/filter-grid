@@ -1,6 +1,7 @@
 export { decodeCursor, encodeCursor, type Cursor } from "./cursor.ts";
 export {
   createGridHandler,
+  type GridEdit,
   type GridHandler,
   type GridHandlerConfig,
   type GridMoves,
@@ -53,6 +54,7 @@ export {
   buildGroupSql,
   buildPageSql,
   buildMoveSql,
+  readExpression,
   buildRowSql,
   escapeLike,
   IDENTIFIER_MAX_LENGTH,
@@ -66,3 +68,9 @@ export {
   type SqlValue,
 } from "./sql-builder.ts";
 export type { PostgresGridDef } from "./storage.ts";
+export {
+  buildEditSql,
+  listEditFailures,
+  type EditCheckRow,
+  type EditSql,
+} from "./edit-sql.ts";

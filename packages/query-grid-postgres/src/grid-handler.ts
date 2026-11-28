@@ -7,17 +7,25 @@ import {
   formatProblem,
   getField,
   getReorderField,
+  isLaneEdit,
+  isTransitionAllowed,
   isValidFieldValue,
+  listEditableFields,
   resolveKeyField,
   listExportFields,
   resolveLimits,
   type BaseFieldDef,
+  type CellEdit,
+  type EditFailure,
   type FieldOption,
   type GridLimits,
   type GridRow,
   type OptionSearch,
   type ProblemParams,
+  type SaveEditsResult,
+  type SourceLimits,
 } from "@kikstart/query-grid";
+import { checkCellValue } from "@kikstart/query-grid/edit";
 import {
   COLUMNS_PARAM,
   COLUMNS_SEPARATOR,
@@ -25,6 +33,7 @@ import {
   LIMIT_PARAM,
   POST_ROUTES,
   SUB_ROUTES,
+  type EditBody,
   type ErrorBody,
   type MoveBody,
   type ReorderBody,
@@ -42,6 +51,11 @@ import {
   walkExportPages,
   type SqlExecutor,
 } from "./query-runner.ts";
+import {
+  buildEditSql,
+  listEditFailures,
+  type EditCheckRow,
+} from "./edit-sql.ts";
 import { buildMoveSql, QueryRejected } from "./sql-builder.ts";
 import type { PostgresGridDef } from "./storage.ts";
 
@@ -63,6 +77,14 @@ export interface GridMoves {
   change: (id: string, to: string) => Promise<GridRow>;
 }
 
+export interface GridEdit {
+  fields: string[];
+  authorize?: (
+    edits: CellEdit[],
+    request: Request,
+  ) => EditFailure[] | Promise<EditFailure[]>;
+}
+
 export interface GridHandlerConfig {
   def: PostgresGridDef;
   execute: SqlExecutor;
@@ -74,6 +96,7 @@ export interface GridHandlerConfig {
     signal: AbortSignal,
   ) => Promise<FieldOption[]>;
   moves?: GridMoves;
+  edit?: GridEdit;
   onError?: (error: unknown) => void;
 }
 
@@ -248,6 +271,127 @@ async function moveRow(
   return changed;
 }
 
+const SEEN_TOLERATED = [
+  "required",
+  "not_an_option",
+  "too_long",
+  "too_many_values",
+  "repeated_value",
+];
+
+function isCellEdit(value: unknown): value is CellEdit {
+  const edit = (value ?? {}) as Partial<CellEdit>;
+  return (
+    typeof edit.id === "string" &&
+    typeof edit.field === "string" &&
+    edit.value !== undefined &&
+    edit.seen !== undefined
+  );
+}
+
+async function readEdits(
+  def: PostgresGridDef,
+  request: Request,
+  editLimit: number,
+): Promise<CellEdit[]> {
+  const body = (await readJson(request)) as Partial<EditBody> | null;
+  const edits = body?.edits;
+  const refuse = (field: string) =>
+    new QueryRejected("invalid_value", "invalid_value", { field });
+  if (!Array.isArray(edits) || !edits.every(isCellEdit)) {
+    throw refuse("edits");
+  }
+  if (edits.length > editLimit) {
+    throw new QueryRejected("too_many_edits", "too_many_edits", {
+      max: editLimit,
+    });
+  }
+  const cells = new Set<string>();
+  return edits.map((edit) => {
+    if (!isRowId(def, edit.id)) {
+      throw refuse(resolveKeyField(def));
+    }
+    const id = normalizeRowId(def, edit.id);
+    const cell = JSON.stringify([id, edit.field]);
+    if (cells.has(cell)) {
+      throw refuse(edit.field);
+    }
+    cells.add(cell);
+    return { id, field: edit.field, value: edit.value, seen: edit.seen };
+  });
+}
+
+function listEditable(config: GridHandlerConfig): string[] {
+  const { def, edit, moves } = config;
+  return listEditableFields(def, edit?.fields ?? []).filter(
+    (key) => moves !== undefined || !isLaneEdit(def, key),
+  );
+}
+
+// Every cell is checked against the def, the editable fields and the board's transitions before any SQL is built.
+function checkEdits(
+  def: PostgresGridDef,
+  editable: string[],
+  transitions: [string, string][],
+  edits: CellEdit[],
+): EditFailure[] {
+  return edits.flatMap((edit): EditFailure[] => {
+    const { id, field: key } = edit;
+    const refuse = (code: string): EditFailure[] => [
+      { id, field: key, code, params: { field: key } },
+    ];
+    const field = getField(def, key);
+    if (!field || !editable.includes(key)) {
+      return refuse("not_editable");
+    }
+    const problem = checkCellValue(field, edit.value);
+    if (problem) {
+      return [{ id, field: key, ...problem }];
+    }
+    const seen = edit.seen === null ? null : checkCellValue(field, edit.seen);
+    if (seen && !SEEN_TOLERATED.includes(seen.code)) {
+      throw new QueryRejected("invalid_value", "invalid_value", {
+        field: key,
+      });
+    }
+    if (
+      isLaneEdit(def, key) &&
+      !isTransitionAllowed(transitions, edit.seen, edit.value)
+    ) {
+      return refuse("transition_refused");
+    }
+    return [];
+  });
+}
+
+async function saveEdits(
+  config: GridHandlerConfig,
+  request: Request,
+  editLimit: number,
+): Promise<SaveEditsResult> {
+  const { def, execute, moves, edit } = config;
+  const edits = await readEdits(def, request, editLimit);
+  if (edits.length === 0) {
+    return { saved: true };
+  }
+  const editable = listEditable(config);
+  const lane = edits.some((item) => isLaneEdit(def, item.field));
+  const transitions =
+    lane && moves ? await moves.transitions(request.signal) : [];
+  const refused = checkEdits(def, editable, transitions, edits);
+  if (refused.length > 0) {
+    return { saved: false, failures: refused };
+  }
+  const denied = (await edit?.authorize?.(edits, request)) ?? [];
+  if (denied.length > 0) {
+    return { saved: false, failures: denied };
+  }
+  const sql = buildEditSql(def, edits);
+  const rows = await execute<EditCheckRow>(sql);
+  const failures = listEditFailures(sql, edits, rows);
+  return failures.length > 0 ? { saved: false, failures } : { saved: true };
+}
+
 function listExportColumns(
   def: PostgresGridDef,
   raw: string | null,
@@ -377,8 +521,12 @@ export function createGridHandler(config: GridHandlerConfig): GridHandler {
           signal,
           limits,
         );
-      case "limits":
-        return limits;
+      case "limits": {
+        const editable = listEditable(config);
+        const declared: SourceLimits =
+          editable.length > 0 ? { ...limits, editable } : limits;
+        return declared;
+      }
       case "export":
         if (limits.exportLimit === 0) {
           throw new QueryRejected("not_found");
@@ -418,6 +566,11 @@ export function createGridHandler(config: GridHandlerConfig): GridHandler {
         const move = await readReorder(def, request);
         return moveRow(def, execute, config.moves, move);
       }
+      case "edit":
+        if (!config.edit) {
+          throw new QueryRejected("not_found");
+        }
+        return saveEdits(config, request, limits.editLimit);
     }
   };
 

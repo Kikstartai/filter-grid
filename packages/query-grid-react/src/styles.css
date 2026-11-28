@@ -673,7 +673,11 @@
   padding: 0;
 }
 
-:where(.qg-cell[data-pinned], .qg-cell.qg-select-cell) {
+:where(
+  .qg-cell[data-pinned],
+  .qg-cell.qg-select-cell,
+  .qg-cell.qg-row-number-cell
+) {
   background: inherit;
 }
 

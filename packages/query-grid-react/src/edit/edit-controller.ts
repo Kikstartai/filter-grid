@@ -4,7 +4,6 @@ import {
   createEmitter,
   createStore,
   fromEditKey,
-  formatCount,
   getField,
   readRowKey,
   toEditKey,
@@ -184,10 +183,10 @@ export function resolveHeldReason(
     return messages.editHeldNothing;
   }
   if (summary.problems > 0) {
-    return messages.editHeldProblems;
+    return messages.editHeldProblems(countParams(summary.problems, locale));
   }
   return summary.changes > editLimit
-    ? messages.editHeldLimit({ max: formatCount(editLimit, locale) })
+    ? messages.editHeldLimit(countParams(editLimit, locale))
     : null;
 }
 

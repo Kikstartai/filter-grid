@@ -313,7 +313,7 @@ test.describe("keys, mouse and marks in Edit mode", () => {
     await expect(page.locator(`[id="${described}"]`)).toHaveText("Required");
     await expect(save(page)).toHaveAttribute("data-held", "");
     await expect(page.locator("[data-edit-note=held]")).toHaveText(
-      "Fix the marked cells before saving.",
+      "Fix the marked cell before saving.",
     );
     await page.keyboard.press("Control+s");
     await expect(editBar(page)).toBeVisible();
@@ -542,3 +542,51 @@ test("Take theirs drops my value, from the cell's popover or the edit bar", asyn
   await expectChanges(page, 0);
   await expect(page.locator("[data-part=edit-conflict]")).toHaveCount(0);
 });
+
+async function clipped(page: Page, selector: string): Promise<string[]> {
+  return page.locator(selector).evaluateAll((roots) => {
+    const view = document.documentElement.clientWidth;
+    return roots
+      .flatMap((root) => [root, ...root.querySelectorAll("*")])
+      .filter((el) => {
+        const box = el.getBoundingClientRect();
+        return (
+          el.scrollWidth > el.clientWidth + 1 ||
+          box.left < 0 ||
+          box.right > view + 1
+        );
+      })
+      .map((el) => `${el.className}: ${el.textContent}`);
+  });
+}
+
+async function expectStatusWhole(page: Page) {
+  const status = page.locator("[data-part=grid-status]");
+  await expect(status).toContainText("120 rows");
+  await expect(status).toContainText("loaded");
+  expect(await clipped(page, "[data-part=grid-status]")).toEqual([]);
+  expect(await clipped(page, ".editing-aside")).toEqual([]);
+}
+
+for (const [name, size] of [
+  ["800 px wide", { width: 800, height: 900 }],
+  ["phone width", { width: 375, height: 812 }],
+] as const) {
+  test(`the status text is never cut at ${name}, in read mode and in Edit mode`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(size);
+    await openGrid(page, "/editing");
+    await expectStatusWhole(page);
+    await page.locator("[data-change-elsewhere]").click();
+    await expect(page.locator("[data-changed-elsewhere]")).toContainText(
+      "in the source",
+    );
+    await expectStatusWhole(page);
+    await page.locator("[data-edit-start]").click();
+    await expect(editBar(page)).toBeVisible();
+    await cell(page, 0, "title").click();
+    await expectActive(page, 0, "title");
+    await expectStatusWhole(page);
+  });
+}

@@ -296,7 +296,7 @@ describe("keys on a selected cell", () => {
     controller.drafts.setValue({ id: "c", field: "title" }, "", "Title c");
     press(TITLE, { key: "s", ctrlKey: true });
     await settle();
-    expect(announced[1]).toBe("Fix the marked cells before saving.");
+    expect(announced[1]).toBe("Fix the marked cell before saving.");
     expect(grid.active).toEqual({ row: 2, col: 1 });
     expect(query.getEdit()).toBe(true);
   });
@@ -493,7 +493,7 @@ describe("keys while editing", () => {
     press(TITLE, { key: "Enter" });
     expect(draftOf("a", "title")).toMatchObject({ kind: "invalid" });
     expect(controller.getHeldReason()).toBe(
-      "Fix the marked cells before saving.",
+      "Fix the marked cell before saving.",
     );
   });
 });

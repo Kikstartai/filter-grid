@@ -120,6 +120,7 @@ export {
   formatProblemMessage,
   formatRows,
   QueryGridMessagesProvider,
+  selectParamPlural,
   selectPlural,
   useCurrency,
   useLocale,

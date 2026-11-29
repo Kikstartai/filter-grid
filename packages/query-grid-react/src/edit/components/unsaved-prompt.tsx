@@ -65,7 +65,7 @@ export function UnsavedPrompt({
             <bdi>{messages.editPromptTitle(countParams(changes, locale))}</bdi>
           </AlertDialogTitle>
           <AlertDialogDescription>
-            {messages.editPromptBody}
+            <bdi>{messages.editPromptBody(countParams(changes, locale))}</bdi>
           </AlertDialogDescription>
           <HeldReason reason={heldReason} />
         </div>

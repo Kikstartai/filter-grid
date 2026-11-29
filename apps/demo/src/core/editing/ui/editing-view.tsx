@@ -15,7 +15,7 @@ function ChangeElsewhere() {
   const source = useEditingSource();
   const [changed, setChanged] = useState("");
   return (
-    <>
+    <div className="editing-aside">
       <Button
         data-change-elsewhere
         onClick={() => {
@@ -24,10 +24,10 @@ function ChangeElsewhere() {
       >
         Change a cell elsewhere
       </Button>
-      <output className="grid-note" data-changed-elsewhere>
+      <output className="editing-note" data-changed-elsewhere>
         {changed === "" ? "" : `Task 1 is now “${changed}” in the source.`}
       </output>
-    </>
+    </div>
   );
 }
 
@@ -39,15 +39,17 @@ export function EditingView() {
     );
   }
   return (
-    <EditableDataGrid rowNumbers>
-      <DataGrid.Toolbar>
-        <DataGrid.Status />
-        <ChangeElsewhere />
-        <EditButton />
-        <DataGrid.ColumnsMenu />
-      </DataGrid.Toolbar>
-      <DataGrid.Selection />
-      <DataGrid.Body />
-    </EditableDataGrid>
+    <div className="editing-main">
+      <ChangeElsewhere />
+      <EditableDataGrid rowNumbers>
+        <DataGrid.Toolbar>
+          <DataGrid.Status />
+          <EditButton />
+          <DataGrid.ColumnsMenu />
+        </DataGrid.Toolbar>
+        <DataGrid.Selection />
+        <DataGrid.Body />
+      </EditableDataGrid>
+    </div>
   );
 }

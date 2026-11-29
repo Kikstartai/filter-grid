@@ -1,4 +1,5 @@
 import {
+  selectParamPlural,
   selectPlural,
   type QueryGridMessages,
 } from "@kikstart/query-grid-react/components";
@@ -288,9 +289,10 @@ export const AF_MESSAGES: QueryGridMessages = {
   editProblems: ({ formatted }) => `${formatted} om reg te stel`,
   editNextProblem: "Gaan na die volgende sel om reg te stel",
   editHeldNothing: "Niks het verander nie.",
-  editHeldProblems: "Stel die gemerkte selle reg voor jy stoor.",
-  editHeldLimit: ({ max }) =>
-    `Hoogstens ${max} selle kan op een slag gestoor word.`,
+  editHeldProblems: ({ count, locale }) =>
+    `Stel die gemerkte ${selectPlural(locale, count, { one: "sel", other: "selle" })} reg voor jy stoor.`,
+  editHeldLimit: ({ count, formatted, locale }) =>
+    `Hoogstens ${formatted} ${selectPlural(locale, count, { one: "sel", other: "selle" })} kan op een slag gestoor word.`,
   editEntered: "Wysig-modus aan.",
   editLeft: "Wysig-modus af.",
   editSaved: ({ count, formatted, locale }) =>
@@ -311,7 +313,11 @@ export const AF_MESSAGES: QueryGridMessages = {
   editUnmatched: "Pas nie meer by die filters nie.",
   editPromptTitle: ({ count, formatted, locale }) =>
     `Jy het ${formatted} ongestoorde ${selectPlural(locale, count, { one: "verandering", other: "veranderinge" })}`,
-  editPromptBody: "Stoor hulle, gooi hulle weg, of hou aan wysig.",
+  editPromptBody: ({ count, locale }) =>
+    selectPlural(locale, count, {
+      one: "Stoor dit, gooi dit weg, of hou aan wysig.",
+      other: "Stoor hulle, gooi hulle weg, of hou aan wysig.",
+    }),
   editDiscard: "Gooi weg",
   editKeepEditing: "Hou aan wysig",
   editorLabel: ({ label, row }) => `${label}, ry ${row}`,
@@ -319,17 +325,19 @@ export const AF_MESSAGES: QueryGridMessages = {
     required: () => "Verpligtend",
     wrong_type: () => "Nie ’n geldige waarde nie",
     not_an_option: () => "Nie een van die opsies nie",
-    too_long: ({ max }) => `Hoogstens ${max} karakters`,
+    too_long: (params) =>
+      `Hoogstens ${params.max} ${selectParamPlural(params, "max", { one: "karakter", other: "karakters" })}`,
     repeated_value: () => "’n Waarde word herhaal",
     not_a_number: () => "Nie ’n getal nie",
     not_a_whole_number: () => "Nie ’n heelgetal nie",
-    too_many_decimals: ({ max }) => `Hoogstens ${max} desimale`,
+    too_many_decimals: (params) =>
+      `Hoogstens ${params.max} ${selectParamPlural(params, "max", { one: "desimaal", other: "desimale" })}`,
     not_yes_no: () => "Nie ja of nee nie",
     not_a_date: () => "Nie ’n datum nie",
     not_editable: () => "Hierdie sel kan nie gewysig word nie.",
     conflict: () => "Elders verander sedert dit gelaai is.",
-    too_many_edits: ({ max }) =>
-      `Hoogstens ${max} selle kan op een slag gestoor word.`,
+    too_many_edits: (params) =>
+      `Hoogstens ${params.max} ${selectParamPlural(params, "max", { one: "sel", other: "selle" })} kan op een slag gestoor word.`,
     unindexed_query: () =>
       "Geen verklaarde indeks beantwoord hierdie filter en sortering nie.",
     unknown_field: ({ field }) => `Onbekende veld ${field}.`,

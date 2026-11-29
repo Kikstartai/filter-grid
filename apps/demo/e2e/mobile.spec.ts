@@ -134,3 +134,47 @@ for (const path of ["/", "/memory", "/rtl", "/restyled", "/components"]) {
     await expectNoSidewaysScroll(page);
   });
 }
+
+for (const path of [
+  "/orders",
+  "/memory",
+  "/editing",
+  "/features",
+  "/localized/af",
+  "/rtl",
+  "/restyled",
+]) {
+  test(`the search placeholder is never cut mid-word on ${path}`, async ({
+    page,
+  }) => {
+    await open(page, path);
+    const input = page.locator("[data-part=filter-bar] [data-filter=search]");
+    await expect(input).toBeVisible();
+    const shown = await input.evaluate((el: HTMLInputElement) => {
+      const style = getComputedStyle(el);
+      const context = document.createElement("canvas").getContext("2d");
+      if (!context) {
+        throw new Error("no canvas");
+      }
+      context.font = style.font;
+      return {
+        fits: context.measureText(el.placeholder).width <= el.clientWidth,
+        ellipsis: style.textOverflow === "ellipsis",
+        width: el.clientWidth,
+      };
+    });
+    expect(shown.fits || shown.ellipsis).toBe(true);
+    expect(shown.width).toBeGreaterThanOrEqual(56);
+    await expect(
+      page.locator("[data-part=filter-bar] [data-part=add-filter-trigger]"),
+    ).toBeVisible();
+    expect((await box(page, "[data-part=filter-bar]")).height).toBeLessThan(48);
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => document.documentElement.scrollWidth - window.innerWidth,
+        ),
+      )
+      .toBeLessThanOrEqual(0);
+  });
+}

@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { OrdersPart } from "@/core/orders/ui/orders-part";
 import { isPartName, PART_NAMES } from "@/lib/site";
 
+export const ensureStatic = "navigation";
+
 export function generateStaticParams() {
   return PART_NAMES.map((part) => ({ part }));
 }

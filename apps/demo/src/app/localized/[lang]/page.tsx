@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { getLanguage, LANGUAGE_CODES } from "@/core/localized/languages";
 import { LocalizedWorkspace } from "@/core/localized/ui/localized-workspace";
 
+export const ensureStatic = "navigation";
+
 interface LocalizedRouteProps {
   code: string;
 }

@@ -4,7 +4,6 @@ import {
   type BaseFieldDef,
   type CellEdit,
   type EditFailure,
-  type FieldType,
   type GridValue,
 } from "@kikstart/query-grid";
 
@@ -30,15 +29,6 @@ export interface EditCheckRow {
 
 export interface EditSql extends SqlQuery {
   fields: BaseFieldDef[];
-  keyType: FieldType;
-}
-
-// The statement answers each key as Postgres prints it, so a key is compared in that form: a uuid in lower case, an integer without leading zeros, text exactly.
-function toPrintedKey(type: FieldType, id: string): string {
-  if (type === "id") {
-    return id.toLowerCase();
-  }
-  return type === "integer" ? BigInt(id).toString() : id;
 }
 
 function castOf(field: BaseFieldDef): string {
@@ -145,7 +135,7 @@ export function buildEditSql(def: PostgresGridDef, edits: CellEdit[]): EditSql {
 SELECT checked.*, verdict.ok, (SELECT count(*) FROM written)::int AS written
 FROM checked, verdict
 ORDER BY checked.k`;
-  return { text, values, fields, keyType: keyField.type };
+  return { text, values, fields };
 }
 
 export function listEditFailures(
@@ -155,7 +145,7 @@ export function listEditFailures(
 ): EditFailure[] {
   const byId = new Map(rows.map((row) => [row.k, row]));
   return edits.flatMap((edit): EditFailure[] => {
-    const row = byId.get(toPrintedKey(sql.keyType, edit.id));
+    const row = byId.get(edit.id);
     const refuse = (code: string): EditFailure => ({
       id: edit.id,
       field: edit.field,

@@ -200,10 +200,13 @@ function isRowId(def: PostgresGridDef, value: unknown): value is string {
   );
 }
 
+// A key is kept in the form Postgres prints it, so two spellings of one row are one row and an answer matches its edit exactly.
 function normalizeRowId(def: PostgresGridDef, value: string): string {
-  return getField(def, resolveKeyField(def))?.type === "id"
-    ? value.toLowerCase()
-    : value;
+  const type = getField(def, resolveKeyField(def))?.type;
+  if (type === "id") {
+    return value.toLowerCase();
+  }
+  return type === "integer" ? BigInt(value).toString() : value;
 }
 
 async function readReorder(

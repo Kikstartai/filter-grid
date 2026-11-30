@@ -289,6 +289,7 @@ describe("POST /edit", () => {
       [{ id: A, field: "name" }],
       [edit("not-a-uuid", "name", "x", "y")],
       [edit(A, "name", "x", "y"), edit(A, "name", "z", "y")],
+      [edit(A, "name", "x", "y"), edit(A.toUpperCase(), "name", "z", "y")],
       [edit(A, "total", 5, "five")],
       [edit(A, "total", 5, "")],
       [edit(A, "name", "x", "y".repeat(2001))],
@@ -302,6 +303,15 @@ describe("POST /edit", () => {
     );
     expect((await get("/edit")).status).toBe(405);
     expect(sent).toHaveLength(0);
+    const byNumber = createHandler([], { def: { ...DEF, key: "number" } });
+    const padded = await byNumber.post([
+      edit("01", "name", "x", "y"),
+      edit("1", "name", "z", "y"),
+    ]);
+    expect(padded.status).toBe(400);
+    const single = await byNumber.post([edit("01", "name", "x", "y")]);
+    expect(single.status).toBe(200);
+    expect(byNumber.sent[0].values).toContain("1");
   });
 
   test("no edits is a save that touches nothing", async () => {
@@ -362,31 +372,17 @@ describe("the edit statement", () => {
     ]);
   });
 
-  test("a text key is matched exactly, an id in any case and an integer without leading zeros", () => {
+  test("a failure is matched to its edit by the exact key, so text keys that differ in case stay apart", () => {
     const byName = { ...TEST_DEF, key: "name" };
     const named = [
       edit("Ab", "note", "x", null),
       edit("ab", "note", "x", null),
     ];
-    const conflict = { missing: false, ok: false, c0: true, v0: "z" };
     expect(
       listEditFailures(buildEditSql(byName, named), named, [
         { k: "Ab", missing: false, ok: false, c0: false, v0: null },
-        { k: "ab", ...conflict },
+        { k: "ab", missing: false, ok: false, c0: true, v0: "z" },
       ]).map((failure) => failure.id),
     ).toEqual(["ab"]);
-    const upper = [edit(A.toUpperCase(), "note", "x", null)];
-    expect(
-      listEditFailures(buildEditSql(TEST_DEF, upper), upper, [
-        { k: A, ...conflict },
-      ]).map((failure) => failure.code),
-    ).toEqual(["conflict"]);
-    const byNumber = { ...TEST_DEF, key: "number" };
-    const padded = [edit("007", "note", "x", null)];
-    expect(
-      listEditFailures(buildEditSql(byNumber, padded), padded, [
-        { k: "7", ...conflict },
-      ]).map((failure) => failure.code),
-    ).toEqual(["conflict"]);
   });
 });

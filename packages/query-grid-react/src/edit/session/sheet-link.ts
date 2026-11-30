@@ -14,7 +14,6 @@ export interface FieldRef extends CellRef {
 export interface SheetLink {
   attach: (sheet: EditSheet) => () => void;
   subscribeActive: (listener: () => void) => () => void;
-  getActive: () => GridCell | null;
   getActiveDraft: () => Draft | null;
   refOf: (cell: GridCell) => FieldRef | null;
   getCellElement: (ref: CellRef) => HTMLElement | null;
@@ -87,7 +86,6 @@ export function createSheetLink(core: SessionCore): SheetLink {
       ];
       return () => stops.forEach((stop) => stop());
     },
-    getActive: () => sheet?.getActive() ?? null,
     getActiveDraft: () => {
       const cell = sheet?.getActive();
       const ref = cell ? refOf(cell) : null;

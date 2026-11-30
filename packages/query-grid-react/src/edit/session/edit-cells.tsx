@@ -4,26 +4,26 @@ import { formatCount, type GridRow } from "@kikstart/query-grid";
 import type { Draft, RowDrafts } from "@kikstart/query-grid/edit";
 
 import type { FieldDef } from "../../components/fields.ts";
-import type {
-  EditCellView,
-  EditRowProps,
-  EditRowView,
-  EditorProps,
-  GridEditing,
+import { use } from "react";
+
+import {
+  GridEditContext,
+  type EditCellView,
+  type EditRowProps,
+  type EditRowView,
+  type EditorProps,
+  type GridEditing,
 } from "../../components/grid-edit.ts";
+
+const NO_READ_ONLY: Record<string, string> = {};
 import { useLocale, useMessages } from "../../components/messages.tsx";
 import { useStoreValue } from "../../components/use-store-value.ts";
 import { useQueryGridMeta } from "../../react/query-grid-context.tsx";
 import { useQueryState } from "../../react/query-grid-hooks.ts";
 import { CellInput } from "../components/cell-input.tsx";
-import { describeDraft, resolveReadOnlyReason } from "./edit-text.ts";
+import { describeDraft } from "./edit-text.ts";
 import type { EditSession } from "./edit-session.ts";
-import {
-  noteId,
-  useEditable,
-  useEditText,
-  type EditText,
-} from "../use-edit-settings.ts";
+import { noteId, useEditText, type EditText } from "../use-edit-settings.ts";
 
 // Every changed cell says the same thing, so they share one description; only a problem has its own.
 function resolveNote(
@@ -45,7 +45,7 @@ interface RowViewInput {
   id: string;
   grid: string;
   fields: FieldDef[];
-  editable: string[];
+  readOnly: Record<string, string>;
   text: EditText;
   row: GridRow;
   drafts: RowDrafts | null;
@@ -60,20 +60,15 @@ function buildRowView(input: RowViewInput): EditRowView {
   const cells: Record<string, EditCellView> = {};
   for (const field of fields) {
     const draft = drafts?.[field.key] ?? null;
-    const lockedReason = resolveReadOnlyReason(
-      field,
-      input.editable,
-      text.messages,
-    );
     if (draft) {
       shown[field.key] =
         draft.kind === "conflict" ? draft.current : draft.value;
     }
-    const lockedNote =
-      lockedReason === null ? null : noteId(grid, "locked", field.key);
+    const readOnly = field.key in input.readOnly;
+    const lockedNote = readOnly ? noteId(grid, "locked", field.key) : null;
     cells[field.key] = {
       mark: draft?.kind ?? null,
-      readOnly: lockedReason !== null,
+      readOnly,
       reason: draft
         ? [describeDraft(text, field, draft), unmatched]
             .filter(Boolean)
@@ -95,7 +90,7 @@ function EditRow({ session, row, children }: SessionRowProps) {
   const { def, source } = useQueryGridMeta();
   const text = useEditText();
   const query = useQueryState();
-  const editable = useEditable();
+  const readOnly = use(GridEditContext)?.readOnly ?? NO_READ_ONLY;
   const id = session.keyOf(row);
   const drafts = useStoreValue(session.drafts.subscribe, () =>
     session.drafts.getRow(id),
@@ -114,7 +109,7 @@ function EditRow({ session, row, children }: SessionRowProps) {
       id,
       grid: def.id,
       fields: def.fields,
-      editable,
+      readOnly,
       text,
       row,
       drafts,

@@ -129,22 +129,14 @@ export function createEditKeys(
     return false;
   };
 
-  const finishAndMove = (
-    cell: GridCell,
-    target: GridCell,
-    keepRange = false,
-  ) => {
+  const finishAndMove = (target: GridCell, keepRange = false) => {
     text.end();
     sheet.focus(target, keepRange);
-    if (target.row === cell.row && target.col === cell.col) {
-      sheet.focusElement(cell);
-    }
   };
 
   const onEditingKey = (event: KeyboardEvent, cell: GridCell): boolean => {
     if (isCommand(event, "s")) {
       event.preventDefault();
-      text.end();
       sheet.focus(cell);
       void saving.save();
       return true;
@@ -170,7 +162,6 @@ export function createEditKeys(
     if (event.key === "Tab" && isPlainKey(event)) {
       event.preventDefault();
       finishAndMove(
-        cell,
         sheet.nextEditable(cell, event.shiftKey ? -1 : 1),
         sheet.isRanged(),
       );
@@ -179,10 +170,7 @@ export function createEditKeys(
     if (event.key === "Enter") {
       event.preventDefault();
       if (isPlainKey(event)) {
-        finishAndMove(
-          cell,
-          sheet.moveBy(cell, event.shiftKey ? [-1, 0] : [1, 0]),
-        );
+        finishAndMove(sheet.moveBy(cell, event.shiftKey ? [-1, 0] : [1, 0]));
       }
       return true;
     }

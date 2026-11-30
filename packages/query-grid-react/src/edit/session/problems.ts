@@ -1,6 +1,5 @@
-import { getField } from "@kikstart/query-grid";
-
-import { describeDraft, resolveHeldReason } from "./edit-text.ts";
+import { encodeDraftTip, encodeTip } from "./cell-tip.ts";
+import { resolveHeldReason } from "./edit-text.ts";
 import type { SessionCore } from "./session-core.ts";
 import type { SheetLink } from "./sheet-link.ts";
 
@@ -37,19 +36,13 @@ export function createProblems(core: SessionCore, sheet: SheetLink): Problems {
     getTip: () => {
       const { notice } = core.status.get();
       if (notice) {
-        return JSON.stringify([notice.id, notice.field, notice.reason]);
+        return encodeTip(notice);
       }
       const draft = sheet.getActiveDraft();
-      const field = draft ? getField(core.def, draft.field) : null;
       const plain = draft?.kind === "invalid" || draft?.kind === "refused";
-      if (!draft || !field || !plain) {
-        return null;
-      }
-      return JSON.stringify([
-        draft.id,
-        draft.field,
-        describeDraft(core.settings().text, field, draft),
-      ]);
+      return draft && plain
+        ? encodeDraftTip(core.def, core.settings().text, draft)
+        : null;
     },
   };
 }

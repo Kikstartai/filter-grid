@@ -3,15 +3,16 @@
 import { announce } from "@ui-sdk/core";
 import { Button } from "@ui-sdk/react/button";
 import {
+  createContext,
   use,
   useEffect,
+  useLayoutEffect,
   useState,
-  useSyncExternalStore,
   useTransition,
   type ReactNode,
 } from "react";
 
-import { createEmitter } from "@kikstart/query-grid";
+import { createStore } from "@kikstart/query-grid";
 
 import { GridEditContext, type GridEditing } from "../components/grid-edit.ts";
 import { PencilIcon } from "../components/icons.tsx";
@@ -20,23 +21,17 @@ import {
   type QueryGridMessages,
 } from "../components/messages.tsx";
 import { FILL_COLUMN_STYLE } from "../components/part-props.ts";
+import { useStoreValue } from "../components/use-store-value.ts";
 import {
   useQueryGridActions,
   useQueryGridMeta,
   useQueryGridState,
 } from "../react/query-grid-context.tsx";
-import {
-  useEditMode,
-  useGridView,
-  useLimitsState,
-  useQueryState,
-} from "../react/query-grid-hooks.ts";
+import { useEditMode, useGridView } from "../react/query-grid-hooks.ts";
 import { DataGrid, type DataGridProps } from "../ui/data-grid.tsx";
 import { useEditable, useEditLimit, useEditText } from "./use-edit-settings.ts";
 
 type EditingModule = typeof import("./session/index.ts");
-
-type LoadStatus = "idle" | "loading" | "failed";
 
 interface OpenSession {
   module: EditingModule;
@@ -44,71 +39,68 @@ interface OpenSession {
   parts: ReturnType<EditingModule["createGridEditParts"]>;
 }
 
-const loadChanged = createEmitter();
-let loadedModule: EditingModule | null = null;
-let loadStatus: LoadStatus = "idle";
-let loadingModule: Promise<EditingModule | null> | null = null;
-
-function setLoadStatus(status: LoadStatus): void {
-  loadStatus = status;
-  loadChanged.emit();
+interface ModuleLoad {
+  module: EditingModule | null;
+  failed: boolean;
 }
+
+type EditModeState =
+  | "unavailable"
+  | "grouped"
+  | "read"
+  | "opening"
+  | "failed"
+  | "open";
+
+interface EditModeValue {
+  state: EditModeState;
+  start: () => void;
+}
+
+const EditModeContext = createContext<EditModeValue | null>(null);
+
+const moduleLoad = createStore<ModuleLoad>({ module: null, failed: false });
+let loadingModule: Promise<EditingModule | null> | null = null;
 
 // A failed fetch is not kept: the next Edit press fetches again, but nothing retries on its own.
 function loadEditing(): Promise<EditingModule | null> {
-  if (loadedModule !== null) {
-    return Promise.resolve(loadedModule);
+  const { module } = moduleLoad.get();
+  if (module !== null) {
+    return Promise.resolve(module);
   }
-  if (loadingModule === null) {
-    setLoadStatus("loading");
-    loadingModule = import("./session/index.ts").then(
-      (module) => {
-        loadedModule = module;
-        loadingModule = null;
-        setLoadStatus("idle");
-        return module;
-      },
-      () => {
-        loadingModule = null;
-        setLoadStatus("failed");
-        return null;
-      },
-    );
-  }
+  loadingModule ??= import("./session/index.ts").then(
+    (loaded) => {
+      loadingModule = null;
+      moduleLoad.set({ module: loaded, failed: false });
+      return loaded;
+    },
+    () => {
+      loadingModule = null;
+      moduleLoad.set({ module: null, failed: true });
+      return null;
+    },
+  );
   return loadingModule;
 }
 
 function preloadEditing(): void {
-  if (loadStatus === "idle") {
+  if (!moduleLoad.get().failed) {
     void loadEditing();
   }
 }
 
-function useEditingModule(): EditingModule | null {
-  return useSyncExternalStore(
-    loadChanged.add,
-    () => loadedModule,
-    () => null,
-  );
-}
-
-function useLoadStatus(): LoadStatus {
-  return useSyncExternalStore(
-    loadChanged.add,
-    () => loadStatus,
-    () => "idle",
+function useGrouped(): boolean {
+  const { query } = useQueryGridState();
+  return useStoreValue(
+    query.subscribe,
+    () => query.getQuery().group.length > 0,
   );
 }
 
 function useCanEdit(): boolean {
-  const limits = useLimitsState();
-  return useGridView() === "grid" && (limits?.editable?.length ?? 0) > 0;
-}
-
-function useIsEditing(): boolean {
-  const editing = useEditMode();
-  const grouped = useQueryState().group.length > 0;
-  return useCanEdit() && editing && !grouped;
+  const view = useGridView();
+  const editable = useEditable();
+  return view === "grid" && editable.length > 0;
 }
 
 function useOpenSession(module: EditingModule | null): OpenSession | null {
@@ -118,6 +110,10 @@ function useOpenSession(module: EditingModule | null): OpenSession | null {
   const editable = useEditable();
   const editLimit = useEditLimit();
   const [open, setOpen] = useState<OpenSession | null>(null);
+  const settings = { source, text, editable, editLimit };
+  useLayoutEffect(() => {
+    open?.session.configure(settings);
+  });
   if (module !== null && open === null) {
     const session = module.createEditSession({
       def,
@@ -128,8 +124,8 @@ function useOpenSession(module: EditingModule | null): OpenSession | null {
         total.reload();
         facet.reload();
       },
-      announce: module.announce,
-      settings: { text, editable, editLimit, source },
+      announce,
+      settings,
     });
     const next = {
       module,
@@ -159,51 +155,59 @@ function useGridEditing(open: OpenSession | null): GridEditing | null {
   };
 }
 
+interface ModeInput {
+  canEdit: boolean;
+  grouped: boolean;
+  editing: boolean;
+  open: boolean;
+  failed: boolean;
+  pressed: boolean;
+}
+
+function resolveModeState(input: ModeInput): EditModeState {
+  if (!input.canEdit) {
+    return "unavailable";
+  }
+  if (input.grouped) {
+    return "grouped";
+  }
+  if (input.open) {
+    return "open";
+  }
+  if (input.failed && !input.pressed) {
+    return "failed";
+  }
+  return input.editing || input.pressed ? "opening" : "read";
+}
+
 function resolveButtonTitle(
+  state: EditModeState,
   messages: QueryGridMessages,
-  grouped: boolean,
-  failed: boolean,
 ): string | undefined {
-  if (grouped) {
+  if (state === "grouped") {
     return messages.editHeldGrouped;
   }
-  return failed ? messages.editLoadFailed : undefined;
+  return state === "failed" ? messages.editLoadFailed : undefined;
 }
 
 export function EditButton() {
   const messages = useMessages();
-  const editing = useEditMode();
-  const canEdit = useCanEdit();
-  const session = use(GridEditContext);
-  const status = useLoadStatus();
-  const grouped = useQueryState().group.length > 0;
-  const { setEdit } = useQueryGridActions();
-  const [pressed, startTransition] = useTransition();
-  if (session !== null || !canEdit) {
+  const mode = use(EditModeContext);
+  if (mode === null || mode.state === "unavailable" || mode.state === "open") {
     return null;
   }
-  const failed = status === "failed";
-  const busy = pressed || (editing && !failed);
+  const { state } = mode;
   return (
     <Button
       className="qg-edit-start"
       data-edit-start
-      disabled={grouped || busy}
+      disabled={state === "grouped" || state === "opening"}
       focusableWhenDisabled
-      aria-busy={busy || undefined}
-      title={resolveButtonTitle(messages, grouped, failed)}
+      aria-busy={state === "opening" || undefined}
+      title={resolveButtonTitle(state, messages)}
       onPointerEnter={preloadEditing}
       onFocus={preloadEditing}
-      onClick={() =>
-        startTransition(async () => {
-          const module = await loadEditing();
-          if (module === null) {
-            announce(messages.editLoadFailed);
-            return;
-          }
-          setEdit(true);
-        })
-      }
+      onClick={mode.start}
     >
       <PencilIcon />
       {messages.editStart}
@@ -236,26 +240,54 @@ export function EditableDataGrid({
   children,
   ...props
 }: EditableDataGridProps) {
-  const editing = useIsEditing();
-  const module = useEditingModule();
-  const status = useLoadStatus();
+  const messages = useMessages();
+  const { setEdit } = useQueryGridActions();
+  const canEdit = useCanEdit();
+  const grouped = useGrouped();
+  const modeOn = useEditMode();
+  const editing = modeOn && canEdit && !grouped;
+  const { module, failed } = useStoreValue(
+    moduleLoad.subscribe,
+    moduleLoad.get,
+  );
+  const [pressed, startTransition] = useTransition();
   const open = useOpenSession(editing ? module : null);
   const grid = useGridEditing(open);
+  const mode: EditModeValue = {
+    state: resolveModeState({
+      canEdit,
+      grouped,
+      editing,
+      open: open !== null,
+      failed,
+      pressed,
+    }),
+    start: () =>
+      startTransition(async () => {
+        if ((await loadEditing()) === null) {
+          announce(messages.editLoadFailed);
+          return;
+        }
+        setEdit(true);
+      }),
+  };
   useEffect(() => {
-    if (editing && module === null && status === "idle") {
+    if (editing && module === null && !failed) {
       void loadEditing();
     }
-  }, [editing, module, status]);
+  }, [editing, module, failed]);
   return (
-    <div
-      className="qg-editable"
-      data-part="editable-grid"
-      style={FILL_COLUMN_STYLE}
-    >
-      {open ? <SessionChrome open={open} /> : null}
-      <GridEditContext value={grid}>
-        <EditableGrid {...props}>{children}</EditableGrid>
-      </GridEditContext>
-    </div>
+    <EditModeContext value={mode}>
+      <div
+        className="qg-editable"
+        data-part="editable-grid"
+        style={FILL_COLUMN_STYLE}
+      >
+        {open ? <SessionChrome open={open} /> : null}
+        <GridEditContext value={grid}>
+          <EditableGrid {...props}>{children}</EditableGrid>
+        </GridEditContext>
+      </div>
+    </EditModeContext>
   );
 }

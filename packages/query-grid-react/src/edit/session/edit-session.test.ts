@@ -528,7 +528,7 @@ describe("saving", () => {
     expect(announced).toContain("Nothing was saved. 1 cell needs attention.");
     expect(grid.active).toEqual(TITLE);
     expect(query.getEdit()).toBe(true);
-    session.conflicts.keepMine([cell]);
+    session.drafts.keepMine([cell]);
     expect(await session.saving.save()).toBe(true);
     await settle();
     expect(rows.getState().rows.map((row) => row.title)).toContain("Mine");
@@ -538,7 +538,7 @@ describe("saving", () => {
     const { session } = await setup();
     session.drafts.setValue({ id: "a", field: "title" }, "Mine", "Stale");
     await session.saving.save();
-    session.conflicts.takeTheirs();
+    session.drafts.takeTheirs();
     expect(session.drafts.getSummary().changes).toBe(0);
   });
 

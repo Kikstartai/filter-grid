@@ -5,51 +5,44 @@ import {
   Popover,
   PopoverContent,
 } from "@ui-sdk/react/popover";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { useStoreValue } from "../../components/use-store-value.ts";
 import { ConflictChoice } from "../components/conflict-choice.tsx";
+import type { CellTip } from "./cell-tip.ts";
 import type { EditSession } from "./edit-session.ts";
+import { useAnchoredTip } from "./use-anchored-tip.ts";
 
 interface ConflictPopoverProps {
   session: EditSession;
 }
 
+function asPayload(tip: CellTip): CellTip {
+  return tip;
+}
+
 // A conflict opens beside its cell with both ways out; focus stays on the cell, and the edit bar offers the same two from the keyboard.
 export function ConflictPopover({ session }: ConflictPopoverProps) {
-  const [popover] = useState(() => createPopoverController<string>());
+  const [popover] = useState(() => createPopoverController<CellTip>());
   const target = useStoreValue(
     session.sheet.subscribeActive,
     session.conflicts.getConflictTip,
   );
-  useEffect(() => {
-    if (target === null) {
-      popover.close();
+  useAnchoredTip(popover, session.sheet, target, asPayload);
+  const settle = (tip: CellTip | undefined, mine: boolean) => {
+    if (!tip) {
       return;
     }
-    const [id, field] = JSON.parse(target) as [string, string, string];
-    const anchor = session.sheet.getCellElement({ id, field });
-    if (!anchor) {
-      popover.close();
-      return;
-    }
-    void popover.open({ payload: target, anchor });
-  }, [target, popover, session]);
-  const settle = (payload: string | undefined, mine: boolean) => {
-    if (!payload) {
-      return;
-    }
-    const [id, field] = JSON.parse(payload) as [string, string, string];
     if (mine) {
-      session.conflicts.keepMine([{ id, field }]);
+      session.drafts.keepMine([tip]);
     } else {
-      session.conflicts.takeTheirs([{ id, field }]);
+      session.drafts.takeTheirs([tip]);
     }
     session.sheet.focusGrid();
   };
   return (
     <Popover controller={popover}>
-      <PopoverContent<string>
+      <PopoverContent<CellTip>
         className="qg-edit-conflict"
         data-part="edit-conflict"
         initialFocus="none"
@@ -59,9 +52,7 @@ export function ConflictPopover({ session }: ConflictPopoverProps) {
       >
         {(state) => (
           <ConflictChoice
-            reason={
-              state.payload ? (JSON.parse(state.payload) as string[])[2] : ""
-            }
+            reason={state.payload?.reason ?? ""}
             onKeepMine={() => settle(state.payload, true)}
             onTakeTheirs={() => settle(state.payload, false)}
           />

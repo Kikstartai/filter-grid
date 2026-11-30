@@ -253,7 +253,6 @@ interface DataGridContextValue {
   update: (change: ColumnUpdate) => void;
   layout: GridLayout;
   setScroller: (element: HTMLDivElement | null) => void;
-  editing: GridEditing | null;
 }
 
 const DataGridContext = createContext<DataGridContextValue | null>(null);
@@ -469,7 +468,7 @@ interface CellBodyProps extends CellContentProps {
 }
 
 function CellBody({ edit, column, row, opens, index }: CellBodyProps) {
-  const { editing } = useDataGrid();
+  const editing = use(GridEditContext);
   if (edit?.editing && editing) {
     return <editing.Editor row={row} index={index} field={column.field} />;
   }
@@ -487,7 +486,7 @@ interface GridCellsProps {
 }
 
 function GridCells(props: GridCellsProps) {
-  const { editing } = useDataGrid();
+  const editing = use(GridEditContext);
   if (!editing) {
     return <CellList {...props} edit={null} />;
   }
@@ -972,7 +971,7 @@ function EditingRows() {
 }
 
 function GridRows() {
-  const { editing } = useDataGrid();
+  const editing = use(GridEditContext);
   if (editing) {
     return <EditingRows />;
   }
@@ -1293,7 +1292,6 @@ function GridFrame({ children, rail, keepRow, ...props }: GridFrameProps) {
           },
           labelOf,
           keyOf,
-          editing,
           switchOrder: (row: GridRow) => {
             switching.current = { key: keyOf(row), from: resetKey, pages: 0 };
             props.onReorderSwitch?.(row);
@@ -1568,7 +1566,8 @@ function DataGridTotals({ totals }: DataGridTotalsProps) {
 }
 
 function DataGridBody({ children }: DataGridBodyProps) {
-  const { props, handle, update, layout, setScroller, editing } = useDataGrid();
+  const { props, handle, update, layout, setScroller } = useDataGrid();
+  const editing = use(GridEditContext);
   const [tooltip] = useState(createCellTooltip);
   const patch = (key: string, change: Partial<ColumnState>) =>
     update((current) => patchColumn(current, key, change));

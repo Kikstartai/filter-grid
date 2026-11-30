@@ -5,10 +5,7 @@ import { usePrimitive } from "@ui-sdk/react/primitive";
 import { useDeferredValue, useEffect, useLayoutEffect } from "react";
 
 import { useStoreValue } from "../../components/use-store-value.ts";
-import {
-  useQueryGridMeta,
-  useQueryGridState,
-} from "../../react/query-grid-context.tsx";
+import { useQueryGridState } from "../../react/query-grid-context.tsx";
 import { EditBar } from "../components/edit-bar.tsx";
 import { UnsavedPrompt } from "../components/unsaved-prompt.tsx";
 import { cellEditor } from "./cell-editor.ts";
@@ -16,11 +13,7 @@ import { ConflictPopover } from "./conflict-popover.tsx";
 import { resolveHeldReason } from "./edit-text.ts";
 import { DraftNotes, LockedNotes, ReasonTip } from "./edit-notes.tsx";
 import type { EditSession } from "./edit-session.ts";
-import {
-  useEditable,
-  useEditLimit,
-  useEditText,
-} from "../use-edit-settings.ts";
+import { useEditLimit, useEditText } from "../use-edit-settings.ts";
 
 interface SessionProps {
   session: EditSession;
@@ -54,8 +47,8 @@ function SessionBar({ session }: SessionProps) {
       onNextProblem={session.problems.goToProblem}
       onKeepMine={session.conflicts.keepActiveMine}
       onTakeTheirs={session.conflicts.takeActiveTheirs}
-      onKeepAllMine={() => session.conflicts.keepMine()}
-      onTakeAllTheirs={() => session.conflicts.takeTheirs()}
+      onKeepAllMine={() => session.drafts.keepMine()}
+      onTakeAllTheirs={() => session.drafts.takeTheirs()}
       onLeave={session.sheet.focusGrid}
     />
   );
@@ -98,17 +91,10 @@ function SessionPrompt({ session }: SessionProps) {
 
 export function EditChrome({ session }: SessionProps) {
   const { query } = useQueryGridState();
-  const { source } = useQueryGridMeta();
   const text = useEditText();
-  const editable = useEditable();
-  const editLimit = useEditLimit();
   const handle = usePrimitive(cellEditor, {
     readText: session.text.readEditText,
     onCommit: session.text.commitText,
-  });
-
-  useLayoutEffect(() => {
-    session.configure({ source, text, editable, editLimit });
   });
 
   useLayoutEffect(

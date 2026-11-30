@@ -1,15 +1,12 @@
-import { getField } from "@kikstart/query-grid";
 import type { CellRef } from "@kikstart/query-grid/edit";
 
-import { describeDraft } from "./edit-text.ts";
+import { encodeDraftTip } from "./cell-tip.ts";
 import type { SessionCore } from "./session-core.ts";
 import type { SheetLink } from "./sheet-link.ts";
 
 export interface Conflicts {
   isActiveConflict: () => boolean;
   getConflictTip: () => string | null;
-  keepMine: (cells?: CellRef[]) => void;
-  takeTheirs: (cells?: CellRef[]) => void;
   keepActiveMine: () => void;
   takeActiveTheirs: () => void;
 }
@@ -27,18 +24,10 @@ export function createConflicts(
     isActiveConflict: () => sheet.getActiveDraft()?.kind === "conflict",
     getConflictTip: () => {
       const draft = sheet.getActiveDraft();
-      const field = draft ? getField(core.def, draft.field) : null;
-      if (!draft || !field || draft.kind !== "conflict") {
-        return null;
-      }
-      return JSON.stringify([
-        draft.id,
-        draft.field,
-        describeDraft(core.settings().text, field, draft),
-      ]);
+      return draft?.kind === "conflict"
+        ? encodeDraftTip(core.def, core.settings().text, draft)
+        : null;
     },
-    keepMine: (cells) => drafts.keepMine(cells),
-    takeTheirs: (cells) => drafts.takeTheirs(cells),
     keepActiveMine: () => drafts.keepMine(listActive()),
     takeActiveTheirs: () => drafts.takeTheirs(listActive()),
   };

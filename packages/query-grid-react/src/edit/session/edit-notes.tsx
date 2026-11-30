@@ -5,15 +5,17 @@ import {
   Tooltip,
   TooltipContent,
 } from "@ui-sdk/react/tooltip";
-import { useDeferredValue, useEffect, useState } from "react";
+import { useDeferredValue, useState } from "react";
 
-import { toEditKey } from "@kikstart/query-grid";
+import { getField, toEditKey } from "@kikstart/query-grid";
 
 import { useMessages } from "../../components/messages.tsx";
 import { useStoreValue } from "../../components/use-store-value.ts";
 import { useQueryGridMeta } from "../../react/query-grid-context.tsx";
-import { describeDraft, resolveReadOnlyReason } from "./edit-text.ts";
+import type { CellTip } from "./cell-tip.ts";
+import { describeDraft, listReadOnlyReasons } from "./edit-text.ts";
 import type { EditSession } from "./edit-session.ts";
+import { useAnchoredTip } from "./use-anchored-tip.ts";
 import { noteId, useEditable, useEditText } from "../use-edit-settings.ts";
 
 interface SessionProps {
@@ -26,16 +28,13 @@ export function LockedNotes() {
   const messages = useMessages();
   return (
     <div hidden>
-      {def.fields.flatMap((field) => {
-        const reason = resolveReadOnlyReason(field, editable, messages);
-        return reason === null
-          ? []
-          : [
-              <span key={field.key} id={noteId(def.id, "locked", field.key)}>
-                <bdi>{reason}</bdi>
-              </span>,
-            ];
-      })}
+      {Object.entries(listReadOnlyReasons(def.fields, editable, messages)).map(
+        ([key, reason]) => (
+          <span key={key} id={noteId(def.id, "locked", key)}>
+            <bdi>{reason}</bdi>
+          </span>
+        ),
+      )}
     </div>
   );
 }
@@ -54,7 +53,7 @@ export function DraftNotes({ session }: SessionProps) {
         <bdi>{text.messages.editChanged}</bdi>
       </span>
       {listed.flatMap((draft) => {
-        const field = def.fields.find((item) => item.key === draft.field);
+        const field = getField(def, draft.field);
         return field
           ? [
               <span
@@ -70,25 +69,17 @@ export function DraftNotes({ session }: SessionProps) {
   );
 }
 
+function readReason(tip: CellTip): string {
+  return tip.reason;
+}
+
 export function ReasonTip({ session }: SessionProps) {
   const [tip] = useState(() => createTooltipController<string>());
   const target = useStoreValue(
     session.sheet.subscribeActive,
     session.problems.getTip,
   );
-  useEffect(() => {
-    if (target === null) {
-      tip.close();
-      return;
-    }
-    const [id, field, reason] = JSON.parse(target) as [string, string, string];
-    const anchor = session.sheet.getCellElement({ id, field });
-    if (!anchor) {
-      tip.close();
-      return;
-    }
-    void tip.open({ payload: reason, anchor });
-  }, [target, tip, session]);
+  useAnchoredTip(tip, session.sheet, target, readReason);
   return (
     <Tooltip controller={tip}>
       <TooltipContent<string>

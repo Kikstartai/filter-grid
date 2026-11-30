@@ -53,7 +53,7 @@ export function createTextEditing(
   const { def, drafts } = core;
   const editingChanged = createEmitter();
   let editor: AttachedEditor | null = null;
-  let pending: EditStart = { mode: "typing", caret: null };
+  let caret: number | null = null;
   let mode: EditMode = "typing";
   let input: HTMLInputElement | null = null;
 
@@ -133,7 +133,7 @@ export function createTextEditing(
         return false;
       }
       core.clearNotice();
-      pending = start;
+      caret = start.caret;
       mode = start.mode;
       return (
         editor?.edit.start(toEditKey(ref.id, ref.field), {
@@ -176,7 +176,7 @@ export function createTextEditing(
       el.dataset.mode = mode;
       const stop = editor?.edit.bindInput(el);
       const end = el.value.length;
-      const at = Math.min(pending.caret ?? end, end);
+      const at = Math.min(caret ?? end, end);
       el.setSelectionRange(at, at);
       return () => {
         input = null;

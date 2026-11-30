@@ -1,5 +1,6 @@
 import type { GuardedChange } from "@kikstart/query-grid";
 
+import { isPlainClick } from "../../components/row-features.tsx";
 import type { HistoryGuard } from "./history-guard.ts";
 import type { Saving } from "./saving.ts";
 import type { SessionCore } from "./session-core.ts";
@@ -21,13 +22,7 @@ export interface Leaving {
 }
 
 function getLeavingLink(event: MouseEvent): HTMLAnchorElement | null {
-  const plain =
-    event.button === 0 &&
-    !event.defaultPrevented &&
-    !event.ctrlKey &&
-    !event.metaKey &&
-    !event.shiftKey &&
-    !event.altKey;
+  const plain = isPlainClick(event) && !event.defaultPrevented;
   const link =
     plain && event.target instanceof Element
       ? event.target.closest("a[href]")

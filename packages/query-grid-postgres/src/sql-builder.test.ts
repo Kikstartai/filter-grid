@@ -286,24 +286,24 @@ describe("counts and totals", () => {
 
   function recordingExecutor(rows: object[]): {
     execute: SqlExecutor;
-    seen: SqlQuery[];
+    sent: SqlQuery[];
     settings: (string[] | undefined)[];
   } {
-    const seen: SqlQuery[] = [];
+    const sent: SqlQuery[] = [];
     const settings: (string[] | undefined)[] = [];
     const execute: SqlExecutor = async <T extends object>(
       sql: SqlQuery,
       applied?: string[],
     ) => {
-      seen.push(sql);
+      sent.push(sql);
       settings.push(applied);
       return rows as T[];
     };
-    return { execute, seen, settings };
+    return { execute, sent, settings };
   }
 
   test("a status selection reads its count and totals from the aggregate", async () => {
-    const { execute, seen } = recordingExecutor(whole);
+    const { execute, sent } = recordingExecutor(whole);
     const query: QueryState = {
       ...BASE,
       filters: [{ field: "status", op: "any_of", values: ["open", "done"] }],
@@ -319,11 +319,11 @@ describe("counts and totals", () => {
     expect(await listGridTotals(TEST_DEF, execute, BASE)).toEqual(
       fromAggregate,
     );
-    expect(seen[0]).toEqual({
+    expect(sent[0]).toEqual({
       text: "SELECT coalesce(sum(row_count), 0)::float8 AS count, coalesce(sum(total_sum), 0)::float8 AS total_sum, coalesce(sum(number_sum), 0)::float8 AS number_sum FROM thing_status_counts WHERE status = ANY($1::text[])",
       values: [["open", "done"]],
     });
-    expect(seen[2].text).toEndWith("FROM thing_status_counts");
+    expect(sent[2].text).toEndWith("FROM thing_status_counts");
   });
 
   const TWO_DEF: PostgresGridDef = {
@@ -344,11 +344,11 @@ describe("counts and totals", () => {
         { field: "region", op: "any_of", values: ["north", "south"] },
       ],
     };
-    const { execute, seen } = recordingExecutor(whole);
+    const { execute, sent } = recordingExecutor(whole);
     expect((await getGridCount(TWO_DEF, execute, both, false)).source).toBe(
       "aggregate",
     );
-    expect(seen[0]).toEqual({
+    expect(sent[0]).toEqual({
       text: "SELECT coalesce(sum(row_count), 0)::float8 AS count, coalesce(sum(total_sum), 0)::float8 AS total_sum, coalesce(sum(number_sum), 0)::float8 AS number_sum FROM thing_counts WHERE status = ANY($1::text[]) AND region = ANY($2::text[])",
       values: [["open"], ["north", "south"]],
     });
@@ -364,7 +364,7 @@ describe("counts and totals", () => {
   });
 
   test("each aggregated field is counted under the other fields' filters, never its own", async () => {
-    const { execute, seen } = recordingExecutor([
+    const { execute, sent } = recordingExecutor([
       { value: "x", count: 1, total_sum: 0, number_sum: 0 },
     ]);
     const facets = await listFacetCounts(TWO_DEF, execute, {
@@ -376,7 +376,7 @@ describe("counts and totals", () => {
     });
     expect(facets.map((facet) => facet.field)).toEqual(["status", "region"]);
     expect(
-      seen.map((sql) => [sql.text.split(" FROM ")[1], sql.values]),
+      sent.map((sql) => [sql.text.split(" FROM ")[1], sql.values]),
     ).toEqual([
       [
         "thing_counts WHERE region = ANY($1::text[]) GROUP BY status",
@@ -393,11 +393,11 @@ describe("counts and totals", () => {
         filters: [{ field: "name", op: "contains", value: "x" }],
       }),
     ).toEqual([]);
-    expect(seen).toHaveLength(2);
+    expect(sent).toHaveLength(2);
   });
 
   test("a group by an aggregated field reads its headers from the aggregate", async () => {
-    const { execute, seen } = recordingExecutor([
+    const { execute, sent } = recordingExecutor([
       { value: "north", count: 3, total_sum: 30, number_sum: 3 },
       { value: "south", count: 0, total_sum: 0, number_sum: 0 },
     ]);
@@ -419,7 +419,7 @@ describe("counts and totals", () => {
       source: "aggregate",
       truncated: false,
     });
-    expect(seen[0].text).toEndWith(
+    expect(sent[0].text).toEndWith(
       "FROM thing_counts WHERE status = ANY($1::text[]) GROUP BY region",
     );
   });
@@ -454,10 +454,10 @@ describe("counts and totals", () => {
   });
 
   test("a grid without totals answers none and reads nothing", async () => {
-    const { execute, seen } = recordingExecutor([]);
+    const { execute, sent } = recordingExecutor([]);
     const bare = { ...TEST_DEF, totalFields: undefined };
     expect(await listGridTotals(bare, execute, BASE)).toEqual([]);
-    expect(seen).toEqual([]);
+    expect(sent).toEqual([]);
   });
 });
 

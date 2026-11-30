@@ -1,17 +1,24 @@
 "use client";
 
+import { announce } from "@ui-sdk/core";
 import { Button } from "@ui-sdk/react/button";
 import {
   use,
-  useDeferredValue,
+  useEffect,
   useState,
+  useSyncExternalStore,
   useTransition,
   type ReactNode,
 } from "react";
 
+import { createEmitter } from "@kikstart/query-grid";
+
 import { GridEditContext, type GridEditing } from "../components/grid-edit.ts";
 import { PencilIcon } from "../components/icons.tsx";
-import { useMessages } from "../components/messages.tsx";
+import {
+  useMessages,
+  type QueryGridMessages,
+} from "../components/messages.tsx";
 import { FILL_COLUMN_STYLE } from "../components/part-props.ts";
 import {
   useQueryGridActions,
@@ -29,33 +36,68 @@ import { useEditable, useEditLimit, useEditText } from "./use-edit-settings.ts";
 
 type EditingModule = typeof import("./session/index.ts");
 
+type LoadStatus = "idle" | "loading" | "failed";
+
 interface OpenSession {
   module: EditingModule;
   session: ReturnType<EditingModule["createEditSession"]>;
   parts: ReturnType<EditingModule["createGridEditParts"]>;
 }
 
+const loadChanged = createEmitter();
 let loadedModule: EditingModule | null = null;
-let loadingModule: Promise<EditingModule> | null = null;
+let loadStatus: LoadStatus = "idle";
+let loadingModule: Promise<EditingModule | null> | null = null;
 
-// The session, the editors, the keys, the edit bar and the prompt are one chunk, fetched when Edit mode first turns on.
-function loadEditing(): Promise<EditingModule> {
-  loadingModule ??= import("./session/index.ts").then((module) => {
-    loadedModule = module;
-    return module;
-  });
+function setLoadStatus(status: LoadStatus): void {
+  loadStatus = status;
+  loadChanged.emit();
+}
+
+// A failed fetch is not kept: the next Edit press fetches again, but nothing retries on its own.
+function loadEditing(): Promise<EditingModule | null> {
+  if (loadedModule !== null) {
+    return Promise.resolve(loadedModule);
+  }
+  if (loadingModule === null) {
+    setLoadStatus("loading");
+    loadingModule = import("./session/index.ts").then(
+      (module) => {
+        loadedModule = module;
+        loadingModule = null;
+        setLoadStatus("idle");
+        return module;
+      },
+      () => {
+        loadingModule = null;
+        setLoadStatus("failed");
+        return null;
+      },
+    );
+  }
   return loadingModule;
 }
 
 function preloadEditing(): void {
-  void loadEditing();
+  if (loadStatus === "idle") {
+    void loadEditing();
+  }
 }
 
-function useEditingModule(on: boolean): EditingModule | null {
-  if (!on) {
-    return null;
-  }
-  return loadedModule ?? use(loadEditing());
+function useEditingModule(): EditingModule | null {
+  return useSyncExternalStore(
+    loadChanged.add,
+    () => loadedModule,
+    () => null,
+  );
+}
+
+function useLoadStatus(): LoadStatus {
+  return useSyncExternalStore(
+    loadChanged.add,
+    () => loadStatus,
+    () => "idle",
+  );
 }
 
 function useCanEdit(): boolean {
@@ -69,7 +111,6 @@ function useIsEditing(): boolean {
   return useCanEdit() && editing && !grouped;
 }
 
-// The owner of Edit mode creates the session in the render that turns the mode on, so the grid and the chrome get it in the same commit.
 function useOpenSession(module: EditingModule | null): OpenSession | null {
   const { def, source } = useQueryGridMeta();
   const { query, rows, count, total, facet } = useQueryGridState();
@@ -80,7 +121,6 @@ function useOpenSession(module: EditingModule | null): OpenSession | null {
   if (module !== null && open === null) {
     const session = module.createEditSession({
       def,
-      source,
       query,
       rows,
       reloadSummaries: () => {
@@ -89,7 +129,7 @@ function useOpenSession(module: EditingModule | null): OpenSession | null {
         facet.reload();
       },
       announce: module.announce,
-      settings: { text, editable, editLimit },
+      settings: { text, editable, editLimit, source },
     });
     const next = {
       module,
@@ -119,29 +159,48 @@ function useGridEditing(open: OpenSession | null): GridEditing | null {
   };
 }
 
+function resolveButtonTitle(
+  messages: QueryGridMessages,
+  grouped: boolean,
+  failed: boolean,
+): string | undefined {
+  if (grouped) {
+    return messages.editHeldGrouped;
+  }
+  return failed ? messages.editLoadFailed : undefined;
+}
+
 export function EditButton() {
   const messages = useMessages();
   const editing = useEditMode();
   const canEdit = useCanEdit();
+  const session = use(GridEditContext);
+  const status = useLoadStatus();
   const grouped = useQueryState().group.length > 0;
   const { setEdit } = useQueryGridActions();
-  const [loading, startTransition] = useTransition();
-  if (editing || !canEdit) {
+  const [pressed, startTransition] = useTransition();
+  if (session !== null || !canEdit) {
     return null;
   }
+  const failed = status === "failed";
+  const busy = pressed || (editing && !failed);
   return (
     <Button
       className="qg-edit-start"
       data-edit-start
-      disabled={grouped}
+      disabled={grouped || busy}
       focusableWhenDisabled
-      aria-busy={loading || undefined}
-      title={grouped ? messages.editHeldGrouped : undefined}
+      aria-busy={busy || undefined}
+      title={resolveButtonTitle(messages, grouped, failed)}
       onPointerEnter={preloadEditing}
       onFocus={preloadEditing}
       onClick={() =>
         startTransition(async () => {
-          await loadEditing();
+          const module = await loadEditing();
+          if (module === null) {
+            announce(messages.editLoadFailed);
+            return;
+          }
           setEdit(true);
         })
       }
@@ -172,14 +231,21 @@ function SessionChrome({ open }: SessionChromeProps) {
   return <EditChrome session={open.session} />;
 }
 
-// The grid stays the same element in and out of Edit mode, so the scroll position and the selected cell carry over; a mode turned on by the URL or Back waits on the chunk with the read grid on screen.
+// The session is created in the render that turns Edit mode on, so the chrome, the grid's rows and the grid element itself change in one commit.
 export function EditableDataGrid({
   children,
   ...props
 }: EditableDataGridProps) {
-  const editing = useDeferredValue(useIsEditing(), false);
-  const open = useOpenSession(useEditingModule(editing));
+  const editing = useIsEditing();
+  const module = useEditingModule();
+  const status = useLoadStatus();
+  const open = useOpenSession(editing ? module : null);
   const grid = useGridEditing(open);
+  useEffect(() => {
+    if (editing && module === null && status === "idle") {
+      void loadEditing();
+    }
+  }, [editing, module, status]);
   return (
     <div
       className="qg-editable"

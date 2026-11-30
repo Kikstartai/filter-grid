@@ -32,7 +32,7 @@ export function LockedNotes() {
           ? []
           : [
               <span key={field.key} id={noteId(def.id, "locked", field.key)}>
-                {reason}
+                <bdi>{reason}</bdi>
               </span>,
             ];
       })}
@@ -50,7 +50,9 @@ export function DraftNotes({ session }: SessionProps) {
   );
   return (
     <div hidden>
-      <span id={noteId(def.id, "changed")}>{text.messages.editChanged}</span>
+      <span id={noteId(def.id, "changed")}>
+        <bdi>{text.messages.editChanged}</bdi>
+      </span>
       {listed.flatMap((draft) => {
         const field = def.fields.find((item) => item.key === draft.field);
         return field
@@ -59,7 +61,7 @@ export function DraftNotes({ session }: SessionProps) {
                 key={toEditKey(draft.id, draft.field)}
                 id={noteId(def.id, draft.id, draft.field)}
               >
-                {describeDraft(text, field, draft)}
+                <bdi>{describeDraft(text, field, draft)}</bdi>
               </span>,
             ]
           : [];

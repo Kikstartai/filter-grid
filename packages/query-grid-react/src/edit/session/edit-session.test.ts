@@ -76,7 +76,6 @@ async function setup(save?: (edits: CellEdit[]) => Promise<SaveEditsResult>) {
   let reloads = 0;
   const session = createEditSession({
     def: DEF,
-    source,
     query,
     rows,
     reloadSummaries: () => {
@@ -84,12 +83,14 @@ async function setup(save?: (edits: CellEdit[]) => Promise<SaveEditsResult>) {
     },
     announce: (text) => announced.push(text),
     settings: {
+      source,
       text: TEXT,
       editable: [],
       editLimit: 0,
     },
   });
   session.configure({
+    source,
     text: TEXT,
     editable: ["title", "note", "points"],
     editLimit: 2,

@@ -577,6 +577,26 @@ test("entering Edit mode draws the grid once, in the commit that shows the edit 
   expect(result.commits).toEqual([["bar", "grid", "rows"]]);
 });
 
+test("a failed fetch of the editing code keeps the read grid and the Edit button, and the next press fetches again", async ({
+  page,
+}) => {
+  await openGrid(page, "/editing");
+  const start = page.locator("[data-edit-start]");
+  await page.route("**/_next/static/chunks/**", (route) => route.abort());
+  await start.click();
+  await expect(start).toHaveAttribute(
+    "title",
+    "Edit mode could not load. Press Edit to try again.",
+  );
+  await expect(start).toBeEnabled();
+  await expect(editBar(page)).toHaveCount(0);
+  await expect(page).not.toHaveURL(/edit=1/);
+  await page.unroute("**/_next/static/chunks/**");
+  await start.click();
+  await expect(editBar(page)).toBeVisible();
+  await expect(page).toHaveURL(/edit=1/);
+});
+
 test("Take theirs drops my value, from the cell's popover or the edit bar", async ({
   page,
 }) => {

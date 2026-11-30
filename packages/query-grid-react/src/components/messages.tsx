@@ -211,6 +211,7 @@ export interface QueryGridMessages {
   reasonParts: Record<"filter" | "range" | "sort", (label: string) => string>;
   editStart: string;
   editHeldGrouped: string;
+  editLoadFailed: string;
   editHolds: string;
   editBar: string;
   editSave: string;
@@ -559,6 +560,7 @@ export const DEFAULT_MESSAGES: QueryGridMessages = {
   },
   editStart: "Edit",
   editHeldGrouped: "Clear the grouping to edit.",
+  editLoadFailed: "Edit mode could not load. Press Edit to try again.",
   editHolds: "Leave Edit mode to change this.",
   editBar: "Editing",
   editSave: "Save",

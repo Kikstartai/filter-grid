@@ -4,7 +4,6 @@ import { describeDraft, resolveHeldReason } from "./edit-text.ts";
 import type { SessionCore } from "./session-core.ts";
 import type { SheetLink } from "./sheet-link.ts";
 
-// What stands in Save's way and where: the held reason, the walk through the cells to fix, and the reason the active cell shows.
 export interface Problems {
   getHeldReason: () => string | null;
   goToProblem: () => void;

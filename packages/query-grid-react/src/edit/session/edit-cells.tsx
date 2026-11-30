@@ -91,7 +91,6 @@ interface SessionRowProps extends EditRowProps {
   session: EditSession;
 }
 
-// A row reads only its own drafts and whether one of its cells is being edited, so a key press draws one row.
 function EditRow({ session, row, children }: SessionRowProps) {
   const { def, source } = useQueryGridMeta();
   const text = useEditText();

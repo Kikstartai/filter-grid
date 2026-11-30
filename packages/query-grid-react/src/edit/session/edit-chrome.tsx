@@ -5,7 +5,10 @@ import { usePrimitive } from "@ui-sdk/react/primitive";
 import { useDeferredValue, useEffect, useLayoutEffect } from "react";
 
 import { useStoreValue } from "../../components/use-store-value.ts";
-import { useQueryGridState } from "../../react/query-grid-context.tsx";
+import {
+  useQueryGridMeta,
+  useQueryGridState,
+} from "../../react/query-grid-context.tsx";
 import { EditBar } from "../components/edit-bar.tsx";
 import { UnsavedPrompt } from "../components/unsaved-prompt.tsx";
 import { cellEditor } from "./cell-editor.ts";
@@ -93,9 +96,9 @@ function SessionPrompt({ session }: SessionProps) {
   );
 }
 
-// Everything Edit mode draws beside the grid, and the wiring that lasts as long as it does: the settings, the inline edit, the query guard and the ways out.
 export function EditChrome({ session }: SessionProps) {
   const { query } = useQueryGridState();
+  const { source } = useQueryGridMeta();
   const text = useEditText();
   const editable = useEditable();
   const editLimit = useEditLimit();
@@ -105,7 +108,7 @@ export function EditChrome({ session }: SessionProps) {
   });
 
   useLayoutEffect(() => {
-    session.configure({ text, editable, editLimit });
+    session.configure({ source, text, editable, editLimit });
   });
 
   useLayoutEffect(

@@ -14,7 +14,6 @@ export interface SavingDeps {
   release: () => Promise<void> | null;
 }
 
-// Save and Cancel, the two ways a session ends: one request for every draft, all or nothing, and a reload once it lands.
 export interface Saving {
   save: (stay?: boolean) => Promise<boolean>;
   cancel: () => void;
@@ -24,7 +23,7 @@ export function createSaving(
   core: SessionCore,
   { text, problems, release }: SavingDeps,
 ): Saving {
-  const { drafts, rows, query, source } = core;
+  const { drafts, rows, query } = core;
 
   const refuseSave = (failures: Parameters<typeof drafts.markFailures>[0]) => {
     const { messages, locale } = core.settings().text;
@@ -67,7 +66,7 @@ export function createSaving(
       const edits = drafts.listEdits();
       core.patch({ saving: true, failure: null, notice: null });
       try {
-        const result = await source.saveEdits(edits);
+        const result = await core.settings().source.saveEdits(edits);
         if (!result.saved) {
           refuseSave(result.failures);
           return false;

@@ -13,7 +13,6 @@ export interface LeavingDeps {
   history: HistoryGuard;
 }
 
-// Every way out with drafts asks first: a query change through the store's guard, a link, Back or Forward, and the tab closing.
 export interface Leaving {
   guard: (change: GuardedChange) => boolean;
   holdLeave: (leave: () => void, stay?: () => void) => boolean;

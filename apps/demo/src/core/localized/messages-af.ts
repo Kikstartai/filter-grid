@@ -277,6 +277,7 @@ export const AF_MESSAGES: QueryGridMessages = {
   },
   editStart: "Wysig",
   editHeldGrouped: "Verwyder die groepering om te wysig.",
+  editLoadFailed: "Wysigmodus kon nie laai nie. Druk Wysig om weer te probeer.",
   editHolds: "Verlaat Wysig-modus om dit te verander.",
   editBar: "Wysiging",
   editSave: "Stoor",

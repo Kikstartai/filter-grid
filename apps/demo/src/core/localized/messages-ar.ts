@@ -285,6 +285,7 @@ export const AR_MESSAGES: QueryGridMessages = {
   },
   editStart: "تحرير",
   editHeldGrouped: "أزل التجميع للتحرير.",
+  editLoadFailed: "تعذّر تحميل وضع التحرير. اضغط تحرير للمحاولة مرة أخرى.",
   editHolds: "اخرج من وضع التحرير لتغيير هذا.",
   editBar: "التحرير",
   editSave: "حفظ",

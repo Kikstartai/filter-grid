@@ -11,7 +11,6 @@ export interface FieldRef extends CellRef {
   fieldDef: FieldDef;
 }
 
-// The session's way into the grid it edits: the grid attaches its sheet, and every move, focus and cell lookup goes through here.
 export interface SheetLink {
   attach: (sheet: EditSheet) => () => void;
   subscribeActive: (listener: () => void) => () => void;

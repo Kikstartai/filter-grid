@@ -11,7 +11,6 @@ export interface EditKeysDeps {
   saving: Saving;
 }
 
-// One set of keys for the grid in Edit mode, on a selected cell and while editing; the grid gets every key first handed here and keeps the ones this leaves.
 export interface EditKeys {
   onCellKeyDown: (event: KeyboardEvent, cell: GridCell) => boolean;
   onCellDoubleClick: (event: MouseEvent, cell: GridCell) => void;

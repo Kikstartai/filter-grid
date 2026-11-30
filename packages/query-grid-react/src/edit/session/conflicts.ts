@@ -5,7 +5,6 @@ import { describeDraft } from "./edit-text.ts";
 import type { SessionCore } from "./session-core.ts";
 import type { SheetLink } from "./sheet-link.ts";
 
-// A cell that changed elsewhere since loading: whether the active cell is one, what its popover says, and the two ways out.
 export interface Conflicts {
   isActiveConflict: () => boolean;
   getConflictTip: () => string | null;

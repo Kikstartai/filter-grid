@@ -32,6 +32,7 @@ export interface EditStatus {
 }
 
 export interface EditSettings {
+  source: DataSource;
   text: EditText;
   editable: string[];
   editLimit: number;
@@ -39,7 +40,6 @@ export interface EditSettings {
 
 export interface EditSessionDeps {
   def: GridDef;
-  source: DataSource;
   query: QueryStore;
   rows: RowStore;
   reloadSummaries: () => void;
@@ -47,7 +47,6 @@ export interface EditSessionDeps {
   settings: EditSettings;
 }
 
-// What every job of one session shares: the drafts, the status the chrome draws, and the settings the application last passed.
 export interface SessionCore extends Omit<EditSessionDeps, "settings"> {
   drafts: DraftStore;
   status: Store<EditStatus>;

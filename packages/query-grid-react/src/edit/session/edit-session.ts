@@ -16,7 +16,6 @@ import {
 import { createSheetLink, type SheetLink } from "./sheet-link.ts";
 import { createTextEditing, type TextEditing } from "./text-editing.ts";
 
-// One Edit mode, from the Edit press to Save or Cancel, as plain objects split by job; the owner of Edit mode creates it and React only draws it.
 export interface EditSession {
   drafts: DraftStore;
   status: Store<EditStatus>;

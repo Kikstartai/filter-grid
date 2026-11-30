@@ -24,7 +24,6 @@ export interface AttachedEditor {
   subscribe: (listener: () => void) => () => void;
 }
 
-// The one cell being edited: which it is, the text it starts from, how it opens and ends, and the draft its text becomes.
 export interface TextEditing {
   attachEditor: (editor: AttachedEditor) => () => void;
   subscribeEditing: (listener: () => void) => () => void;

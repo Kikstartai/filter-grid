@@ -624,11 +624,17 @@ async function expectStatusWhole(page: Page) {
   expect(await clipped(page, ".editing-aside")).toEqual([]);
 }
 
+async function expectWhole(page: Page, selector: string, text: string) {
+  await expect(page.locator(selector)).toContainText(text);
+  expect(await clipped(page, selector)).toEqual([]);
+}
+
 for (const [name, size] of [
+  ["the browser suite's width", { width: 1500, height: 900 }],
   ["800 px wide", { width: 800, height: 900 }],
   ["phone width", { width: 375, height: 812 }],
 ] as const) {
-  test(`the status text is never cut at ${name}, in read mode and in Edit mode`, async ({
+  test(`nothing is cut at ${name}, in read mode and in Edit mode with one change and several`, async ({
     page,
   }) => {
     await page.setViewportSize(size);
@@ -644,6 +650,19 @@ for (const [name, size] of [
     await cell(page, 0, "title").click();
     await expectActive(page, 0, "title");
     await expectStatusWhole(page);
+    await page.keyboard.type("One");
+    await page.keyboard.press("Enter");
+    await expectWhole(page, "[data-part=edit-bar]", "1 change");
+    await page.keyboard.type("Two");
+    await page.keyboard.press("Enter");
+    await expectWhole(page, "[data-part=edit-bar]", "2 changes");
+    await expectStatusWhole(page);
+    await page.goBack();
+    await expectWhole(page, "[data-part=edit-prompt]", "2 unsaved changes");
+    await page.locator("[data-edit-prompt=keep]").click();
+    await expect(prompt(page)).toHaveCount(0);
+    await page.keyboard.press("Delete");
+    await expectWhole(page, "[data-part=edit-bar]", "1 to fix");
   });
 }
 

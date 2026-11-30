@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
-import { CELL_TEXT_MAX_LENGTH, checkCellValue } from "../model/cell-check.ts";
-import type { GridValue } from "../model/grid-def.ts";
+import { CELL_TEXT_MAX_LENGTH, checkCellValue } from "./cell-check.ts";
+import type { GridValue } from "./grid-def.ts";
 import { editField } from "./edit.fixture.ts";
 
 function code(key: string, value: GridValue): string | null {

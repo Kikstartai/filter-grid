@@ -1,18 +1,18 @@
 import { afterEach, describe, expect, test } from "bun:test";
 
-import { mapSourceQueries } from "../model/data-source.ts";
-import type { CellEdit } from "../model/edits.ts";
-import { createTestSource, settle } from "../model/grid-def.fixture.ts";
-import type { GridRow } from "../model/grid-def.ts";
-import { createHttpSource } from "../model/http-source.ts";
-import { DEFAULT_LIMITS, resolveLimits } from "../model/limits.ts";
-import { createRowStore } from "../model/row-store.ts";
-import { createMemorySource } from "../model/memory-source.ts";
-import { SourceError } from "../model/problems.ts";
-import { defaultQuery } from "../model/query-actions.ts";
-import { createQueryStore, type GuardedChange } from "../model/query-store.ts";
-import type { QueryState } from "../model/query-state.ts";
-import { withScope } from "../model/scope.ts";
+import { mapSourceQueries } from "./data-source.ts";
+import type { CellEdit } from "./edits.ts";
+import { createTestSource, settle } from "./grid-def.fixture.ts";
+import type { GridRow } from "./grid-def.ts";
+import { createHttpSource } from "./http-source.ts";
+import { DEFAULT_LIMITS, resolveLimits } from "./limits.ts";
+import { createRowStore } from "./row-store.ts";
+import { createMemorySource } from "./memory-source.ts";
+import { SourceError } from "./problems.ts";
+import { defaultQuery } from "./query-actions.ts";
+import { createQueryStore, type GuardedChange } from "./query-store.ts";
+import type { QueryState } from "./query-state.ts";
+import { withScope } from "./scope.ts";
 import { EDIT_DEF } from "./edit.fixture.ts";
 
 const signal = new AbortController().signal;

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { createDraftStore, type DraftStore } from "./draft-store.ts";
-import { EDIT_FIELDS } from "./edit.fixture.ts";
+import { EDIT_FIELDS } from "../model/edit.fixture.ts";
 
 const TITLE = { id: "a", field: "title" };
 const NOTE = { id: "a", field: "note" };

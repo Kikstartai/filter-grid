@@ -1,4 +1,4 @@
-import type { BaseFieldDef, BaseGridDef } from "../model/grid-def.ts";
+import type { BaseFieldDef, BaseGridDef } from "./grid-def.ts";
 
 export const EDIT_FIELDS: BaseFieldDef[] = [
   { key: "id", label: "ID", type: "id" },

@@ -9,7 +9,7 @@ import {
   parseCellText,
   type CellTextOptions,
 } from "./cell-text.ts";
-import { EDIT_FIELDS, editField } from "./edit.fixture.ts";
+import { EDIT_FIELDS, editField } from "../model/edit.fixture.ts";
 
 const LOCALES = ["en", "en-ZA", "de", "fr", "de-CH", "ar-EG-u-nu-latn", "hi"];
 

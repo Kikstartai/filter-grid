@@ -30,9 +30,13 @@ function getLeavingLink(event: MouseEvent): HTMLAnchorElement | null {
     !event.altKey;
   const link =
     plain && event.target instanceof Element
-      ? event.target.closest<HTMLAnchorElement>("a[href]")
+      ? event.target.closest("a[href]")
       : null;
-  if (!link || link.target === "_blank" || link.hasAttribute("download")) {
+  if (
+    !(link instanceof HTMLAnchorElement) ||
+    link.target === "_blank" ||
+    link.hasAttribute("download")
+  ) {
     return null;
   }
   const next = new URL(link.href, window.location.href);
@@ -117,8 +121,8 @@ export function createLeaving(
       };
       const hold = (event: MouseEvent) => {
         const link = getLeavingLink(event);
-        const held =
-          link !== null && holdLeave(() => window.location.assign(link.href));
+        // Once the drafts are saved or discarded the same click runs again and nothing holds it, so a router link stays a client navigation.
+        const held = link !== null && holdLeave(() => link.click());
         if (held) {
           event.preventDefault();
           event.stopPropagation();

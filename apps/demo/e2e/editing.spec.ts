@@ -450,7 +450,9 @@ test.describe("keys, mouse and marks in Edit mode", () => {
     await expect(cell(page, 1, "title")).not.toHaveAttribute("data-unmatched");
   });
 
-  test("leaving by a link with drafts asks first", async ({ page }) => {
+  test("leaving by a link with drafts asks first, and Discard follows the link in the same page", async ({
+    page,
+  }) => {
     await startEditing(page);
     await cell(page, 0, "title").click();
     await page.keyboard.type("Unsaved");
@@ -461,9 +463,11 @@ test.describe("keys, mouse and marks in Edit mode", () => {
     await expect(prompt(page)).toHaveCount(0);
     await expect(page).toHaveURL(/\/editing/);
     await expectChanges(page, 1);
+    await page.evaluate(() => Object.assign(window, { qgSamePage: true }));
     await page.getByRole("link", { name: "Back" }).click();
     await page.locator("[data-edit-prompt=discard]").click();
     await expect(page).not.toHaveURL(/\/editing/);
+    expect(await page.evaluate(() => "qgSamePage" in window)).toBe(true);
   });
 
   test("closing the tab with drafts gets the browser's own warning", async ({

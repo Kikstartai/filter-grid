@@ -361,4 +361,32 @@ describe("the edit statement", () => {
       },
     ]);
   });
+
+  test("a text key is matched exactly, an id in any case and an integer without leading zeros", () => {
+    const byName = { ...TEST_DEF, key: "name" };
+    const named = [
+      edit("Ab", "note", "x", null),
+      edit("ab", "note", "x", null),
+    ];
+    const conflict = { missing: false, ok: false, c0: true, v0: "z" };
+    expect(
+      listEditFailures(buildEditSql(byName, named), named, [
+        { k: "Ab", missing: false, ok: false, c0: false, v0: null },
+        { k: "ab", ...conflict },
+      ]).map((failure) => failure.id),
+    ).toEqual(["ab"]);
+    const upper = [edit(A.toUpperCase(), "note", "x", null)];
+    expect(
+      listEditFailures(buildEditSql(TEST_DEF, upper), upper, [
+        { k: A, ...conflict },
+      ]).map((failure) => failure.code),
+    ).toEqual(["conflict"]);
+    const byNumber = { ...TEST_DEF, key: "number" };
+    const padded = [edit("007", "note", "x", null)];
+    expect(
+      listEditFailures(buildEditSql(byNumber, padded), padded, [
+        { k: "7", ...conflict },
+      ]).map((failure) => failure.code),
+    ).toEqual(["conflict"]);
+  });
 });

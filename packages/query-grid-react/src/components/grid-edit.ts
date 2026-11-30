@@ -1,5 +1,5 @@
 import type { GridCell } from "@ui-sdk/core";
-import type { ReactNode } from "react";
+import { createContext, type ReactNode } from "react";
 
 import type { GridRow } from "@kikstart/query-grid";
 
@@ -52,12 +52,14 @@ export interface CellBounds {
   right: number;
 }
 
-// The seam the edit layer plugs into: the grid draws what a row's view says and hands cell keys and double clicks over first.
+// What the grid's own parts read in Edit mode: they draw what a row's view says and hand cell keys and double clicks over first.
 export interface GridEditing {
   Row: (props: EditRowProps) => ReactNode;
   Editor: (props: EditorProps) => ReactNode;
   readOnly: Record<string, string>;
-  connect: (sheet: EditSheet | null) => void;
+  attachSheet: (sheet: EditSheet) => () => void;
   onCellKeyDown: (event: KeyboardEvent, cell: GridCell) => boolean;
   onCellDoubleClick: (event: MouseEvent, cell: GridCell) => void;
 }
+
+export const GridEditContext = createContext<GridEditing | null>(null);

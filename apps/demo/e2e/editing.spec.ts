@@ -521,6 +521,62 @@ test.describe("keys, mouse and marks in Edit mode", () => {
   });
 });
 
+test("entering Edit mode draws the grid once, in the commit that shows the edit bar", async ({
+  page,
+}) => {
+  await openGrid(page, "/editing");
+  await page.evaluate(() => {
+    const grid = document.querySelector("[data-part=grid]");
+    const commits: string[][] = [];
+    Object.assign(window, { qgGrid: grid, qgCommits: commits });
+    const has = (node: Node, selector: string) =>
+      node instanceof Element &&
+      (node.matches(selector) || node.querySelector(selector) !== null);
+    new MutationObserver((records) => {
+      const marks = new Set<string>();
+      for (const record of records) {
+        if (record.target === grid && record.attributeName === "data-editing") {
+          marks.add("grid");
+        }
+        for (const node of record.addedNodes) {
+          if (has(node, "[data-part=edit-bar]")) {
+            marks.add("bar");
+          }
+          if (has(node, "[data-row]")) {
+            marks.add("rows");
+          }
+        }
+      }
+      if (marks.size > 0) {
+        commits.push([...marks].sort());
+      }
+    }).observe(document.body, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["data-editing"],
+    });
+  });
+  await page.locator("[data-edit-start]").click();
+  await expect(editBar(page)).toBeVisible();
+  await expect(cell(page, 0, "title")).toHaveAttribute(
+    "aria-readonly",
+    "false",
+  );
+  const result = await page.evaluate(() => {
+    const held = window as unknown as {
+      qgGrid: Element;
+      qgCommits: string[][];
+    };
+    return {
+      same: held.qgGrid === document.querySelector("[data-part=grid]"),
+      commits: held.qgCommits,
+    };
+  });
+  expect(result.same).toBe(true);
+  expect(result.commits).toEqual([["bar", "grid", "rows"]]);
+});
+
 test("Take theirs drops my value, from the cell's popover or the edit bar", async ({
   page,
 }) => {

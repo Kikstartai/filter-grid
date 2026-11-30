@@ -9,7 +9,7 @@ export interface GuardedSession {
 
 export interface HistoryGuard {
   start: (session: GuardedSession) => () => void;
-  release: () => Promise<void>;
+  release: () => Promise<void> | null;
 }
 
 function readMark(state: unknown): unknown {
@@ -108,7 +108,7 @@ export function createHistoryGuard(): HistoryGuard {
     },
     release: () => {
       if (!onCopy) {
-        return Promise.resolve();
+        return null;
       }
       onCopy = false;
       return hop(-1);

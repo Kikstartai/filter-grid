@@ -52,7 +52,6 @@ import { useStoreValue } from "../components/use-store-value.ts";
 import { formatReason } from "../react/query-grid-format.ts";
 import {
   useColumns,
-  useEditMode,
   useRowsState,
   useMatchingCount,
   useOfferContext,
@@ -93,7 +92,6 @@ export type DataGridProps = Pick<
   | "rowActions"
   | "onRowAction"
   | "rowNumbers"
-  | "editing"
 >;
 
 export interface DataGridRootProps extends DataGridProps {
@@ -218,12 +216,6 @@ function useGridControls() {
   };
 }
 
-// The seam is passed on only in Edit mode, so a grid that is being read runs none of it.
-function useEditing(host: DataGridProps): DataGridProps["editing"] {
-  const editing = useEditMode();
-  return editing ? host.editing : null;
-}
-
 function FlatRoot({ children, ...host }: DataGridRootProps) {
   const rowWindow = useRowWindow();
   const state = useRowsState();
@@ -237,7 +229,6 @@ function FlatRoot({ children, ...host }: DataGridRootProps) {
       {...rowWindow}
       {...selection}
       {...reorder}
-      editing={useEditing(host)}
       capped={state.capped}
       resetKey={state.query}
     >
@@ -355,7 +346,6 @@ function GroupedRoot({ children, ...host }: DataGridRootProps) {
     <BaseDataGrid.Root
       {...host}
       {...controls}
-      editing={null}
       onSelectionChange={onSelectionChange}
       selectionKey={selectionKey}
       rows={[]}

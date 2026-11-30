@@ -4,7 +4,7 @@ import {
   countParams,
   DEFAULT_MESSAGES,
   formatProblemMessage,
-} from "../components/messages.tsx";
+} from "./messages.tsx";
 
 const one = countParams(1, "en");
 const many = countParams(3, "en");

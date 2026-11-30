@@ -11,10 +11,10 @@ import {
 } from "@kikstart/query-grid";
 import { createMemorySource } from "@kikstart/query-grid/memory";
 
-import type { FieldDef, GridDef } from "../components/fields.ts";
-import type { CellBounds, EditSheet } from "../components/grid-editing.ts";
-import { DEFAULT_MESSAGES } from "../components/messages.tsx";
-import { createEditController } from "./edit-controller.ts";
+import type { FieldDef, GridDef } from "../../components/fields.ts";
+import type { CellBounds, EditSheet } from "../../components/grid-edit.ts";
+import { DEFAULT_MESSAGES } from "../../components/messages.tsx";
+import { createEditSession } from "./edit-session.ts";
 
 const FIELDS: FieldDef[] = [
   { key: "id", label: "ID", type: "id" },
@@ -74,7 +74,7 @@ async function setup(save?: (edits: CellEdit[]) => Promise<SaveEditsResult>) {
   await settle();
   const announced: string[] = [];
   let reloads = 0;
-  const controller = createEditController({
+  const session = createEditSession({
     def: DEF,
     source,
     query,
@@ -83,9 +83,13 @@ async function setup(save?: (edits: CellEdit[]) => Promise<SaveEditsResult>) {
       reloads += 1;
     },
     announce: (text) => announced.push(text),
-    text: TEXT,
+    settings: {
+      text: TEXT,
+      editable: [],
+      editLimit: 0,
+    },
   });
-  controller.configure({
+  session.configure({
     text: TEXT,
     editable: ["title", "note", "points"],
     editLimit: 2,
@@ -100,8 +104,8 @@ async function setup(save?: (edits: CellEdit[]) => Promise<SaveEditsResult>) {
       return false;
     }
     editor.editing = null;
-    if (commit && editor.text !== controller.readEditText(id)) {
-      controller.commitText(id, editor.text);
+    if (commit && editor.text !== session.text.readEditText(id)) {
+      session.text.commitText(id, editor.text);
     }
     emit();
     return true;
@@ -110,7 +114,7 @@ async function setup(save?: (edits: CellEdit[]) => Promise<SaveEditsResult>) {
     editing: () => editor.editing,
     start: (id, details) => {
       editor.editing = id;
-      editor.text = details?.text ?? controller.readEditText(id);
+      editor.text = details?.text ?? session.text.readEditText(id);
       emit();
       return true;
     },
@@ -123,7 +127,7 @@ async function setup(save?: (edits: CellEdit[]) => Promise<SaveEditsResult>) {
       finish(false);
     },
   };
-  controller.attachEditor({
+  session.text.attachEditor({
     edit,
     readEditing: () => editor.editing,
     subscribe: (listener) => {
@@ -155,7 +159,7 @@ async function setup(save?: (edits: CellEdit[]) => Promise<SaveEditsResult>) {
     listFields: () => FIELDS,
     getCellElement: () => null,
   };
-  controller.connect(sheet);
+  session.sheet.attach(sheet);
 
   const press = (cell: GridCell, key: Key): Pressed => {
     const pressed = { handled: false, prevented: false };
@@ -171,7 +175,7 @@ async function setup(save?: (edits: CellEdit[]) => Promise<SaveEditsResult>) {
       },
       stopPropagation: () => undefined,
     } as unknown as KeyboardEvent;
-    pressed.handled = controller.onCellKeyDown(event, cell);
+    pressed.handled = session.keys.onCellKeyDown(event, cell);
     return pressed;
   };
   const select = (cell: GridCell) => {
@@ -179,9 +183,9 @@ async function setup(save?: (edits: CellEdit[]) => Promise<SaveEditsResult>) {
     grid.bounds = null;
   };
   const draftOf = (row: string, field: string) =>
-    controller.drafts.getDraft(row, field);
+    session.drafts.getDraft(row, field);
   return {
-    controller,
+    session,
     query,
     rows,
     editor,
@@ -220,8 +224,8 @@ describe("keys on a selected cell", () => {
   });
 
   test("Delete clears the cell, and a cell that can't be empty becomes invalid", async () => {
-    const { press, draftOf, controller } = await setup();
-    controller.drafts.setValue({ id: "a", field: "note" }, "x", null);
+    const { press, draftOf, session } = await setup();
+    session.drafts.setValue({ id: "a", field: "note" }, "x", null);
     press(NOTE, { key: "Delete" });
     expect(draftOf("a", "note")).toBeNull();
     press(TITLE, { key: "Delete" });
@@ -263,8 +267,8 @@ describe("keys on a selected cell", () => {
   });
 
   test("Ctrl+Z undoes and Ctrl+Y or Ctrl+Shift+Z redoes, selecting the cell they change", async () => {
-    const { press, controller, draftOf, grid, select } = await setup();
-    controller.drafts.setValue({ id: "b", field: "title" }, "New", "Title b");
+    const { press, session, draftOf, grid, select } = await setup();
+    session.drafts.setValue({ id: "b", field: "title" }, "New", "Title b");
     expect(press(NOTE, { key: "z", ctrlKey: true }).prevented).toBe(true);
     expect(draftOf("b", "title")).toBeNull();
     expect(grid.active).toEqual({ row: 1, col: 1 });
@@ -278,22 +282,22 @@ describe("keys on a selected cell", () => {
   });
 
   test("Ctrl+S saves the drafts and leaves Edit mode", async () => {
-    const { press, controller, query, rows, reloads } = await setup();
-    controller.drafts.setValue({ id: "a", field: "title" }, "Saved", "Title a");
+    const { press, session, query, rows, reloads } = await setup();
+    session.drafts.setValue({ id: "a", field: "title" }, "Saved", "Title a");
     expect(press(TITLE, { key: "s", ctrlKey: true }).prevented).toBe(true);
     await settle();
     await settle();
     expect(query.getEdit()).toBe(false);
-    expect(controller.drafts.getSummary().changes).toBe(0);
+    expect(session.drafts.getSummary().changes).toBe(0);
     expect(rows.getState().rows[0].title).toBe("Saved");
     expect(reloads()).toBe(1);
   });
 
   test("Ctrl+S while Save is held announces the reason and moves to the first problem", async () => {
-    const { press, controller, query, grid, announced } = await setup();
+    const { press, session, query, grid, announced } = await setup();
     press(TITLE, { key: "s", ctrlKey: true });
     expect(announced).toEqual(["Nothing has changed."]);
-    controller.drafts.setValue({ id: "c", field: "title" }, "", "Title c");
+    session.drafts.setValue({ id: "c", field: "title" }, "", "Title c");
     press(TITLE, { key: "s", ctrlKey: true });
     await settle();
     expect(announced[1]).toBe("Fix the marked cell before saving.");
@@ -322,27 +326,27 @@ describe("keys on a selected cell", () => {
   });
 
   test("typing, Enter, F2, Delete and Backspace on a read-only cell change nothing and say why", async () => {
-    const { press, editor, controller, announced } = await setup();
+    const { press, editor, session, announced } = await setup();
     for (const key of ["x", "Enter", "F2", "Delete", "Backspace"]) {
       press(OWNER, { key });
       expect(editor.editing).toBeNull();
-      expect(controller.session.get().notice).toEqual({
+      expect(session.status.get().notice).toEqual({
         id: "a",
         field: "owner",
         reason: "Owner can't be edited.",
       });
     }
-    expect(controller.drafts.getSummary().changes).toBe(0);
+    expect(session.drafts.getSummary().changes).toBe(0);
     expect(announced).toHaveLength(5);
     press(OWNER, { key: "ArrowRight" });
-    expect(controller.session.get().notice).toBeNull();
+    expect(session.status.get().notice).toBeNull();
   });
 
   test("a field declared editable whose type has no editor yet is read-only with its reason", async () => {
-    const { press, editor, controller } = await setup();
+    const { press, editor, session } = await setup();
     press({ row: 0, col: 4 }, { key: "5" });
     expect(editor.editing).toBeNull();
-    expect(controller.session.get().notice?.reason).toBe(
+    expect(session.status.get().notice?.reason).toBe(
       "Points can't be edited here yet.",
     );
   });
@@ -453,25 +457,25 @@ describe("keys while editing", () => {
   });
 
   test("Escape cancels the edit in one press and leaves no draft", async () => {
-    const { press, editor, grid, select, controller } = await setup();
+    const { press, editor, grid, select, session } = await setup();
     select(TITLE);
     press(TITLE, { key: "Enter" });
     editor.text = "Changed";
     expect(press(TITLE, { key: "Escape" }).prevented).toBe(true);
     expect(editor.editing).toBeNull();
-    expect(controller.drafts.getSummary().changes).toBe(0);
+    expect(session.drafts.getSummary().changes).toBe(0);
     expect(grid.active).toEqual(TITLE);
   });
 
   test("Ctrl+Z belongs to the text box", async () => {
-    const { press, editor, controller } = await setup();
-    controller.drafts.setValue({ id: "b", field: "title" }, "New", "Title b");
+    const { press, editor, session } = await setup();
+    session.drafts.setValue({ id: "b", field: "title" }, "New", "Title b");
     press(TITLE, { key: "A" });
     expect(press(TITLE, { key: "z", ctrlKey: true })).toEqual({
       handled: true,
       prevented: false,
     });
-    expect(controller.drafts.getSummary().changes).toBe(1);
+    expect(session.drafts.getSummary().changes).toBe(1);
     expect(editor.editing).not.toBeNull();
   });
 
@@ -487,12 +491,12 @@ describe("keys while editing", () => {
   });
 
   test("text that fails the field's check is kept as an invalid draft", async () => {
-    const { press, editor, draftOf, controller } = await setup();
+    const { press, editor, draftOf, session } = await setup();
     press(TITLE, { key: "Enter" });
     editor.text = "";
     press(TITLE, { key: "Enter" });
     expect(draftOf("a", "title")).toMatchObject({ kind: "invalid" });
-    expect(controller.getHeldReason()).toBe(
+    expect(session.problems.getHeldReason()).toBe(
       "Fix the marked cell before saving.",
     );
   });
@@ -500,134 +504,134 @@ describe("keys while editing", () => {
 
 describe("saving", () => {
   test("Save is held while nothing has changed and over editLimit", async () => {
-    const { controller } = await setup();
-    expect(controller.getHeldReason()).toBe("Nothing has changed.");
+    const { session } = await setup();
+    expect(session.problems.getHeldReason()).toBe("Nothing has changed.");
     for (const id of ["a", "b", "c"]) {
-      controller.drafts.setValue({ id, field: "title" }, "x", `Title ${id}`);
+      session.drafts.setValue({ id, field: "title" }, "x", `Title ${id}`);
     }
-    expect(controller.getHeldReason()).toBe(
+    expect(session.problems.getHeldReason()).toBe(
       "At most 2 cells can be saved at once.",
     );
-    expect(await controller.save()).toBe(false);
+    expect(await session.saving.save()).toBe(false);
   });
 
   test("a conflict writes nothing, shows the current value and is settled by Keep mine", async () => {
-    const { controller, rows, query, grid, announced } = await setup();
+    const { session, rows, query, grid, announced } = await setup();
     const cell = { id: "a", field: "title" };
-    controller.drafts.setValue(cell, "Mine", "Stale");
-    expect(await controller.save()).toBe(false);
-    expect(controller.drafts.getDraft("a", "title")).toMatchObject({
+    session.drafts.setValue(cell, "Mine", "Stale");
+    expect(await session.saving.save()).toBe(false);
+    expect(session.drafts.getDraft("a", "title")).toMatchObject({
       kind: "conflict",
       current: "Title a",
     });
     expect(announced).toContain("Nothing was saved. 1 cell needs attention.");
     expect(grid.active).toEqual(TITLE);
     expect(query.getEdit()).toBe(true);
-    controller.keepMine([cell]);
-    expect(await controller.save()).toBe(true);
+    session.conflicts.keepMine([cell]);
+    expect(await session.saving.save()).toBe(true);
     await settle();
     expect(rows.getState().rows.map((row) => row.title)).toContain("Mine");
   });
 
   test("Take theirs drops the draft", async () => {
-    const { controller } = await setup();
-    controller.drafts.setValue({ id: "a", field: "title" }, "Mine", "Stale");
-    await controller.save();
-    controller.takeTheirs();
-    expect(controller.drafts.getSummary().changes).toBe(0);
+    const { session } = await setup();
+    session.drafts.setValue({ id: "a", field: "title" }, "Mine", "Stale");
+    await session.saving.save();
+    session.conflicts.takeTheirs();
+    expect(session.drafts.getSummary().changes).toBe(0);
   });
 
   test("while a save is in flight the cells take no keys and Cancel waits", async () => {
     let land: (result: SaveEditsResult) => void = () => undefined;
-    const { controller, press, editor, query } = await setup(
+    const { session, press, editor, query } = await setup(
       () =>
         new Promise<SaveEditsResult>((resolve) => {
           land = resolve;
         }),
     );
-    controller.drafts.setValue({ id: "a", field: "title" }, "x", "Title a");
-    const saving = controller.save();
+    session.drafts.setValue({ id: "a", field: "title" }, "x", "Title a");
+    const saving = session.saving.save();
     expect(press(NOTE, { key: "n" })).toEqual({
       handled: true,
       prevented: true,
     });
     expect(editor.editing).toBeNull();
-    controller.cancel();
-    expect(controller.drafts.getSummary().changes).toBe(1);
+    session.saving.cancel();
+    expect(session.drafts.getSummary().changes).toBe(1);
     land({ saved: true });
     expect(await saving).toBe(true);
-    expect(controller.drafts.getSummary().changes).toBe(0);
+    expect(session.drafts.getSummary().changes).toBe(0);
     expect(query.getEdit()).toBe(false);
   });
 
   test("a failed request keeps the drafts and says so", async () => {
-    const { controller, query } = await setup(async () => {
+    const { session, query } = await setup(async () => {
       throw new Error("offline");
     });
-    controller.drafts.setValue({ id: "a", field: "title" }, "x", "Title a");
-    expect(await controller.save()).toBe(false);
-    expect(controller.session.get().failure).toBe(
+    session.drafts.setValue({ id: "a", field: "title" }, "x", "Title a");
+    expect(await session.saving.save()).toBe(false);
+    expect(session.status.get().failure).toBe(
       "Nothing was saved. The request failed.",
     );
-    expect(controller.drafts.getSummary().changes).toBe(1);
+    expect(session.drafts.getSummary().changes).toBe(1);
     expect(query.getEdit()).toBe(true);
   });
 
   test("Cancel discards every draft and leaves without asking", async () => {
-    const { controller, query } = await setup();
-    query.setGuard(controller.guard);
-    controller.drafts.setValue({ id: "a", field: "title" }, "x", "Title a");
-    controller.cancel();
-    expect(controller.drafts.getSummary().changes).toBe(0);
-    expect(controller.session.get().prompt).toBeNull();
+    const { session, query } = await setup();
+    query.setGuard(session.leaving.guard);
+    session.drafts.setValue({ id: "a", field: "title" }, "x", "Title a");
+    session.saving.cancel();
+    expect(session.drafts.getSummary().changes).toBe(0);
+    expect(session.status.get().prompt).toBeNull();
     expect(query.getEdit()).toBe(false);
   });
 });
 
 describe("unsaved changes", () => {
   test("a query change with drafts is held for the prompt; Keep editing drops it", async () => {
-    const { controller, query } = await setup();
-    query.setGuard(controller.guard);
+    const { session, query } = await setup();
+    query.setGuard(session.leaving.guard);
     query.replace({ ...query.getQuery(), search: "abc" });
-    expect(controller.session.get().prompt).toBeNull();
+    expect(session.status.get().prompt).toBeNull();
     query.replace({ ...query.getQuery(), search: null });
-    controller.drafts.setValue({ id: "a", field: "title" }, "x", "Title a");
+    session.drafts.setValue({ id: "a", field: "title" }, "x", "Title a");
     query.replace({ ...query.getQuery(), search: "abc" });
-    expect(controller.session.get().prompt).not.toBeNull();
+    expect(session.status.get().prompt).not.toBeNull();
     expect(query.getQuery().search).toBeNull();
-    await controller.answerPrompt("keep");
-    expect(controller.session.get().prompt).toBeNull();
+    await session.leaving.answerPrompt("keep");
+    expect(session.status.get().prompt).toBeNull();
     expect(query.getQuery().search).toBeNull();
-    expect(controller.drafts.getSummary().changes).toBe(1);
+    expect(session.drafts.getSummary().changes).toBe(1);
   });
 
   test("Save on a prompt whose drafts are already gone applies the change", async () => {
-    const { controller, query } = await setup();
-    query.setGuard(controller.guard);
-    controller.drafts.setValue({ id: "a", field: "title" }, "x", "Title a");
+    const { session, query } = await setup();
+    query.setGuard(session.leaving.guard);
+    session.drafts.setValue({ id: "a", field: "title" }, "x", "Title a");
     query.replace({ ...query.getQuery(), search: "abc" });
-    controller.drafts.undo();
-    await controller.answerPrompt("save");
+    session.drafts.undo();
+    await session.leaving.answerPrompt("save");
     expect(query.getQuery().search).toBe("abc");
   });
 
   test("Discard drops the drafts and applies the change", async () => {
-    const { controller, query } = await setup();
-    query.setGuard(controller.guard);
-    controller.drafts.setValue({ id: "a", field: "title" }, "x", "Title a");
+    const { session, query } = await setup();
+    query.setGuard(session.leaving.guard);
+    session.drafts.setValue({ id: "a", field: "title" }, "x", "Title a");
     query.replace({ ...query.getQuery(), search: "abc" });
-    await controller.answerPrompt("discard");
+    await session.leaving.answerPrompt("discard");
     expect(query.getQuery().search).toBe("abc");
-    expect(controller.drafts.getSummary().changes).toBe(0);
+    expect(session.drafts.getSummary().changes).toBe(0);
     expect(query.getEdit()).toBe(true);
   });
 
   test("Save saves, then applies a query change and stays in Edit mode", async () => {
-    const { controller, query, rows } = await setup();
-    query.setGuard(controller.guard);
-    controller.drafts.setValue({ id: "a", field: "title" }, "Zed", "Title a");
+    const { session, query, rows } = await setup();
+    query.setGuard(session.leaving.guard);
+    session.drafts.setValue({ id: "a", field: "title" }, "Zed", "Title a");
     query.replace({ ...query.getQuery(), search: "Zed" });
-    await controller.answerPrompt("save");
+    await session.leaving.answerPrompt("save");
     await settle();
     expect(query.getQuery().search).toBe("Zed");
     expect(query.getEdit()).toBe(true);
@@ -635,36 +639,36 @@ describe("unsaved changes", () => {
   });
 
   test("Save on a change that leaves Edit mode leaves it", async () => {
-    const { controller, query } = await setup();
-    query.setGuard(controller.guard);
-    controller.drafts.setValue({ id: "a", field: "title" }, "Zed", "Title a");
+    const { session, query } = await setup();
+    query.setGuard(session.leaving.guard);
+    session.drafts.setValue({ id: "a", field: "title" }, "Zed", "Title a");
     query.setView("list");
     expect(query.getView()).toBe("grid");
-    await controller.answerPrompt("save");
+    await session.leaving.answerPrompt("save");
     expect(query.getView()).toBe("list");
     expect(query.getEdit()).toBe(false);
   });
 
   test("a save that fails from the prompt drops the change and keeps the drafts", async () => {
-    const { controller, query } = await setup();
-    query.setGuard(controller.guard);
-    controller.drafts.setValue({ id: "a", field: "title" }, "Mine", "Stale");
+    const { session, query } = await setup();
+    query.setGuard(session.leaving.guard);
+    session.drafts.setValue({ id: "a", field: "title" }, "Mine", "Stale");
     query.replace({ ...query.getQuery(), search: "abc" });
-    await controller.answerPrompt("save");
+    await session.leaving.answerPrompt("save");
     expect(query.getQuery().search).toBeNull();
-    expect(controller.drafts.getSummary().conflicts).toBe(1);
+    expect(session.drafts.getSummary().conflicts).toBe(1);
   });
 
   test("leaving by a link is held the same way, and goes ahead when nothing is unsaved", async () => {
-    const { controller } = await setup();
+    const { session } = await setup();
     let left = 0;
     const leave = () => {
       left += 1;
     };
-    expect(controller.holdLeave(leave)).toBe(false);
-    controller.drafts.setValue({ id: "a", field: "title" }, "x", "Title a");
-    expect(controller.holdLeave(leave)).toBe(true);
-    await controller.answerPrompt("discard");
+    expect(session.leaving.holdLeave(leave)).toBe(false);
+    session.drafts.setValue({ id: "a", field: "title" }, "x", "Title a");
+    expect(session.leaving.holdLeave(leave)).toBe(true);
+    await session.leaving.answerPrompt("discard");
     expect(left).toBe(1);
   });
 });

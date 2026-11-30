@@ -4,7 +4,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import { DataGrid } from "../../components/data-grid.tsx";
 import { TEST_FIELDS, TEST_ROWS } from "../../components/fields.fixture.ts";
-import type { GridEditing } from "../../components/grid-editing.ts";
+import {
+  GridEditContext,
+  type GridEditing,
+} from "../../components/grid-edit.ts";
 import { QueryGridMessagesProvider } from "../../components/messages.tsx";
 import { CellInput } from "./cell-input.tsx";
 import { EditBar, type EditBarProps } from "./edit-bar.tsx";
@@ -127,12 +130,12 @@ describe("the cell input", () => {
   });
 });
 
-describe("the grid in Edit mode", () => {
+describe("the grid in Edit mode, read from the edit context", () => {
   const editing: GridEditing = {
     Row: ({ children, row }) => children({ row, unmatched: null, cells: {} }),
     Editor: () => null,
     readOnly: { number: "Number can't be edited." },
-    connect: noop,
+    attachSheet: () => noop,
     onCellKeyDown: () => false,
     onCellDoubleClick: noop,
   };
@@ -145,7 +148,11 @@ describe("the grid in Edit mode", () => {
   };
 
   test("a read-only column's header carries a lock with its reason", () => {
-    const html = render(<DataGrid {...props} editing={editing} />);
+    const html = render(
+      <GridEditContext value={editing}>
+        <DataGrid {...props} />
+      </GridEditContext>,
+    );
     expect(html).toContain('data-editing=""');
     expect(tag(html, 'data-header-lock="number"')).toContain(
       'title="Number can&#x27;t be edited."',

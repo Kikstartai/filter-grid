@@ -48,12 +48,13 @@ import { ColumnsMenu } from "./columns-menu.tsx";
 import type { TotalCell } from "./count-display.tsx";
 import { FeedNotice, isWindowBlank, LoadedText } from "./feed-notice.tsx";
 import type { FieldDef, RowWindow } from "./fields.ts";
-import type {
-  EditCellView,
-  EditRowView,
-  EditSheet,
-  GridEditing,
-} from "./grid-editing.ts";
+import {
+  GridEditContext,
+  type EditCellView,
+  type EditRowView,
+  type EditSheet,
+  type GridEditing,
+} from "./grid-edit.ts";
 import {
   GridHeader,
   SELECT_COLUMN_WIDTH,
@@ -150,7 +151,6 @@ export interface DataGridProps extends RowWindow {
   onReorderSwitch?: (row: GridRow) => void;
   rowNumbers?: boolean;
   keyField?: string;
-  editing?: GridEditing | null;
 }
 
 export interface DataGridRootProps extends DataGridProps {
@@ -253,6 +253,7 @@ interface DataGridContextValue {
   update: (change: ColumnUpdate) => void;
   layout: GridLayout;
   setScroller: (element: HTMLDivElement | null) => void;
+  editing: GridEditing | null;
 }
 
 const DataGridContext = createContext<DataGridContextValue | null>(null);
@@ -468,8 +469,7 @@ interface CellBodyProps extends CellContentProps {
 }
 
 function CellBody({ edit, column, row, opens, index }: CellBodyProps) {
-  const { props } = useDataGrid();
-  const editing = props.editing;
+  const { editing } = useDataGrid();
   if (edit?.editing && editing) {
     return <editing.Editor row={row} index={index} field={column.field} />;
   }
@@ -487,8 +487,7 @@ interface GridCellsProps {
 }
 
 function GridCells(props: GridCellsProps) {
-  const { props: grid } = useDataGrid();
-  const editing = grid.editing;
+  const { editing } = useDataGrid();
   if (!editing) {
     return <CellList {...props} edit={null} />;
   }
@@ -708,8 +707,7 @@ function useEditSheet(
       listFields: () => latest.current.fields,
       getCellElement: findCell,
     };
-    editing.connect(sheetAccess);
-    return () => editing.connect(null);
+    return editing.attachSheet(sheetAccess);
   }, [editing, handle, scroller, latest]);
 
   // The rows are drawn again when the mode changes, so focus that fell to the page goes back to the selected cell.
@@ -974,8 +972,8 @@ function EditingRows() {
 }
 
 function GridRows() {
-  const { props } = useDataGrid();
-  if (props.editing) {
+  const { editing } = useDataGrid();
+  if (editing) {
     return <EditingRows />;
   }
   return <LiveRows />;
@@ -1133,6 +1131,7 @@ function GridFrame({ children, rail, keepRow, ...props }: GridFrameProps) {
   const rows = grouped?.rows ?? props.rows;
   const locale = useLocale();
   const currency = useCurrency();
+  const editing = use(GridEditContext);
   const { columns: state, update } = useColumnState(props);
   const columns = layoutColumns(fields, state);
   const [menu] = useState(() => createMenuController<GridRow>());
@@ -1153,7 +1152,7 @@ function GridFrame({ children, rail, keepRow, ...props }: GridFrameProps) {
     setAllMatching(false);
   }
   // Rows are keyed by the mode: a row binds its cells once, and entering or leaving Edit mode draws them through another component.
-  const editMode = props.editing ? "edit" : "read";
+  const editMode = editing ? "edit" : "read";
   const lead =
     SELECT_COLUMN_WIDTH +
     (rail ? REORDER_COLUMN_WIDTH : 0) +
@@ -1199,11 +1198,11 @@ function GridFrame({ children, rail, keepRow, ...props }: GridFrameProps) {
     onRowMenu: props.rowActions
       ? (row) => press(row, "data-row-actions")
       : undefined,
-    onCellKey: props.editing?.onCellKeyDown,
-    onCellDoubleClick: props.editing?.onCellDoubleClick,
+    onCellKey: editing?.onCellKeyDown,
+    onCellDoubleClick: editing?.onCellDoubleClick,
   });
   useEditSheet(
-    props.editing,
+    editing,
     handle,
     scroller,
     rows,
@@ -1271,7 +1270,7 @@ function GridFrame({ children, rail, keepRow, ...props }: GridFrameProps) {
     <div
       className="qg-grid"
       data-part="grid"
-      data-editing={props.editing ? "" : undefined}
+      data-editing={editing ? "" : undefined}
       style={FILL_COLUMN_STYLE}
     >
       <DataGridContext
@@ -1294,6 +1293,7 @@ function GridFrame({ children, rail, keepRow, ...props }: GridFrameProps) {
           },
           labelOf,
           keyOf,
+          editing,
           switchOrder: (row: GridRow) => {
             switching.current = { key: keyOf(row), from: resetKey, pages: 0 };
             props.onReorderSwitch?.(row);
@@ -1568,7 +1568,7 @@ function DataGridTotals({ totals }: DataGridTotalsProps) {
 }
 
 function DataGridBody({ children }: DataGridBodyProps) {
-  const { props, handle, update, layout, setScroller } = useDataGrid();
+  const { props, handle, update, layout, setScroller, editing } = useDataGrid();
   const [tooltip] = useState(createCellTooltip);
   const patch = (key: string, change: Partial<ColumnState>) =>
     update((current) => patchColumn(current, key, change));
@@ -1583,7 +1583,7 @@ function DataGridBody({ children }: DataGridBodyProps) {
     onSortRemove: props.onSortRemove,
     filters: props.filters,
     activeFilters: props.activeFilters,
-    readOnly: props.editing?.readOnly,
+    readOnly: editing?.readOnly,
     onPin: (key, pinned) => patch(key, { pinned }),
     onHide: (key) => patch(key, { visible: false }),
     onResize: (key, width) => patch(key, { width: clampWidth(width) }),

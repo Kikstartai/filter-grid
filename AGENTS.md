@@ -72,7 +72,7 @@ Before using ui-sdk, follow the ui-sdk skill if it's installed (`.agents/skills/
 - There is one query contract, in core. The other two packages import it and never copy it.
 - Core imports no React, no DOM global and no `pg`. The postgres package imports no React and no `pg`.
 - Core and the postgres package emit codes and params, never English. Every sentence a user reads comes from `components/messages.tsx`, through `useMessages()`.
-- A file under `packages/query-grid-react/src/components` takes props and calls back. It imports no provider hook and knows no query, source, index or URL. The bound wrapper of the same name lives under `src/ui`.
+- A file under `packages/query-grid-react/src/components` takes props and calls back. It imports no provider hook and knows no query, source, index or URL. The bound wrapper of the same name lives under `src/ui`. The one context it reads is `GridEditContext` (`components/grid-edit.ts`): the owner of Edit mode creates the session and the grid's own rows and cells read it there, because handing the session up to a parent and back down as a prop cost a second commit on every Edit press. Outside Edit mode it is null.
 - The React package is built entirely on UI SDK components and behaviours. No hand-written primitives, no native `<select>` or date input, no Tailwind, no table library.
 - Never read a mutable UI SDK object (`virtual.size()`, `virtual.items()`, `handle.state`) directly in render. Read it through `useSyncExternalStore` or a part's `state` / `children` function: the React Compiler caches the read on the stable object.
 - Grid cells render as plain elements under a row part, never one `usePart` per cell.

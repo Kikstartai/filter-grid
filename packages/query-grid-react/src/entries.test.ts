@@ -50,19 +50,20 @@ describe("entry points", () => {
     }
   });
 
-  test("the edit entry loads the editors, the keys and the draft store only by a dynamic import", () => {
+  test("the edit entry loads the session, the editors, the keys and the draft store only by a dynamic import", () => {
     const eager = listReached("edit/index.ts", STATIC_IMPORT);
     expect(eager.files).toContain("edit/editable-data-grid.tsx");
-    expect(eager.files).not.toContain("edit/edit-session.tsx");
-    expect(eager.files).not.toContain("edit/edit-controller.ts");
-    expect(eager.files).not.toContain("edit/cell-editor.ts");
     expect(
-      eager.files.filter((file) => file.startsWith("edit/components/")),
+      eager.files.filter(
+        (file) =>
+          file.startsWith("edit/session/") ||
+          file.startsWith("edit/components/"),
+      ),
     ).toEqual([]);
     expect(eager.packages).not.toContain(CORE_EDIT);
     const all = listReached("edit/index.ts", ANY_IMPORT);
-    expect(all.files).toContain("edit/edit-session.tsx");
-    expect(all.files).toContain("edit/edit-controller.ts");
+    expect(all.files).toContain("edit/session/edit-session.ts");
+    expect(all.files).toContain("edit/session/edit-keys.ts");
     expect(all.packages).toContain(CORE_EDIT);
   });
 

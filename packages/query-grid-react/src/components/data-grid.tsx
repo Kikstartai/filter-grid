@@ -497,6 +497,19 @@ function GridCells(props: GridCellsProps) {
   );
 }
 
+// Only a drafted cell or the application's own cell needs the row with drafts laid over it; every other cell keeps the loaded row, so its drawing is reused.
+function resolveCellRow(
+  column: Column,
+  row: GridRow,
+  edit: EditRowView | null,
+  cellEdit: EditCellView | null,
+): GridRow {
+  if (!edit || (!cellEdit?.mark && !column.field.cell)) {
+    return row;
+  }
+  return edit.row;
+}
+
 interface CellListProps extends GridCellsProps {
   edit: EditRowView | null;
 }
@@ -548,7 +561,7 @@ function CellList({ view, row, index, columns, edit }: CellListProps) {
             <CellBody
               edit={cellEdit}
               column={column}
-              row={edit?.row ?? row}
+              row={resolveCellRow(column, row, edit, cellEdit)}
               index={index}
               opens={col === layout.openColumn}
             />

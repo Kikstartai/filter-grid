@@ -55,7 +55,8 @@ interface RowViewInput {
 
 function buildRowView(input: RowViewInput): EditRowView {
   const { id, grid, fields, text, row, drafts } = input;
-  const shown: GridRow = { ...row };
+  // A row with no drafts keeps its identity, so starting an edit leaves its other cells drawn as they were.
+  const shown: GridRow = drafts === null ? row : { ...row };
   const unmatched = input.matches ? null : text.messages.editUnmatched;
   const cells: Record<string, EditCellView> = {};
   for (const field of fields) {
@@ -82,6 +83,16 @@ function buildRowView(input: RowViewInput): EditRowView {
   return { row: shown, unmatched, cells };
 }
 
+function applyChanged(row: GridRow, drafts: RowDrafts): GridRow {
+  const patched: GridRow = { ...row };
+  for (const draft of Object.values(drafts)) {
+    if (draft.kind === "changed") {
+      patched[draft.field] = draft.value;
+    }
+  }
+  return patched;
+}
+
 interface SessionRowProps extends EditRowProps {
   session: EditSession;
 }
@@ -98,12 +109,6 @@ function EditRow({ session, row, children }: SessionRowProps) {
   const editingField = useStoreValue(session.text.subscribeEditing, () =>
     session.text.getEditingField(id),
   );
-  const patched: GridRow = { ...row };
-  for (const draft of Object.values(drafts ?? {})) {
-    if (draft.kind === "changed") {
-      patched[draft.field] = draft.value;
-    }
-  }
   return children(
     buildRowView({
       id,
@@ -114,7 +119,8 @@ function EditRow({ session, row, children }: SessionRowProps) {
       row,
       drafts,
       editingField,
-      matches: drafts === null || source.matchesRow(query, patched),
+      matches:
+        drafts === null || source.matchesRow(query, applyChanged(row, drafts)),
     }),
   );
 }

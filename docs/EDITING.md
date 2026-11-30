@@ -367,7 +367,7 @@ Every journey above passes as a real-input Playwright test in `apps/demo/e2e/edi
 - **While a save is in flight** the cells take no keys and Cancel waits, so no draft is made that the save would drop.
 - **A grouped query** never holds Edit mode: grouping from a saved view or the URL turns it off, asking first when drafts exist.
 - **After a save** the first page is loaded again; rows from later pages load as the grid scrolls.
-- **Lag fixes.** A row is measured once, the edit bar renders after the cells, and in Edit mode a row entering the overscan mounts after the paint.
+- **Lag fixes.** A row is measured once, the edit bar renders after the cells, and in Edit mode a row entering the overscan mounts after the paint. A row with no drafts keeps its identity, and only a drafted cell or the application's own cell gets the row with drafts laid over it, so starting an edit or moving on redraws one or two cells, not the whole row.
 
 ### Phase 2: interaction (interactive, one item at a time)
 

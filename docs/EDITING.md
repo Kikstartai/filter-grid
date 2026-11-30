@@ -355,7 +355,7 @@ Every journey above passes as a real-input Playwright test in `apps/demo/e2e/edi
 - **Text length.** A text cell holds at most 2,000 characters (`CELL_TEXT_MAX_LENGTH`).
 - **Delete on a range** clears the active cell; clearing the range is phase 2.
 - **Conflicts.** The cell shows the value it now holds and opens a popover with Keep mine and Take theirs; the edit bar offers both for the selected cell and for all.
-- **Leaving.** A query change, Back within the page and a link out ask first, and closing the tab gets the browser's warning. A Back that leaves the page for another one is not held: the router has already gone.
+- **Leaving.** A query change, a link out, and Back or Forward (within the page or to another page) all ask first, and closing the tab gets the browser's warning. While drafts exist the page sits on a copy of its own history entry, so a Back lands on the same URL and the prompt opens before anything is left: Keep editing steps forward again, Discard and Save carry on back. The copy is removed when the drafts are saved, discarded or cancelled, and read mode adds no entry and loads none of this. A jump of several entries at once from the browser's history menu is not held.
 - **Enter with Ctrl** does nothing yet: it belongs to range edits.
 - **The lane field** edits on the server only when the handler has `moves` and `edit.authorize` both, because a lane edit is one `UPDATE` and never calls `moves.change`.
 - **While a save is in flight** the cells take no keys and Cancel waits, so no draft is made that the save would drop.

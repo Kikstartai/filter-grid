@@ -54,6 +54,7 @@ import {
   type EditController,
   type EditText,
 } from "./edit-controller.ts";
+import { createHistoryGuard, type HistoryGuard } from "./history-guard.ts";
 
 const NOT_EDITABLE: string[] = [];
 
@@ -442,8 +443,16 @@ function getLeavingLink(event: MouseEvent): HTMLAnchorElement | null {
   return stays ? null : link;
 }
 
-function useLeaveGuards(controller: EditController): void {
+function useLeaveGuards(
+  controller: EditController,
+  history: HistoryGuard,
+): void {
   useEffect(() => {
+    const stopHistory = history.start({
+      hasDrafts: () => controller.drafts.getSummary().changes > 0,
+      subscribe: controller.drafts.subscribe,
+      holdLeave: controller.holdLeave,
+    });
     const warn = (event: BeforeUnloadEvent) => {
       if (controller.drafts.getSummary().changes > 0) {
         event.preventDefault();
@@ -462,10 +471,11 @@ function useLeaveGuards(controller: EditController): void {
     window.addEventListener("beforeunload", warn);
     document.addEventListener("click", hold, true);
     return () => {
+      stopHistory();
       window.removeEventListener("beforeunload", warn);
       document.removeEventListener("click", hold, true);
     };
-  }, [controller]);
+  }, [controller, history]);
 }
 
 export interface EditSessionProps {
@@ -478,8 +488,10 @@ export function EditSession({ onReady }: EditSessionProps) {
   const text = useEditText();
   const editable = useEditable();
   const editLimit = useEditLimit();
+  const [history] = useState(createHistoryGuard);
   const [controller] = useState(() =>
     createEditController({
+      release: history.release,
       def,
       source,
       query,
@@ -544,7 +556,7 @@ export function EditSession({ onReady }: EditSessionProps) {
     return () => announce(editLeft);
   }, [editEntered, editLeft]);
 
-  useLeaveGuards(controller);
+  useLeaveGuards(controller, history);
 
   return (
     <>

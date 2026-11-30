@@ -70,6 +70,7 @@ export interface EditControllerDeps {
   reloadSummaries: () => void;
   announce: (text: string) => void;
   text: EditText;
+  release?: () => Promise<void>;
 }
 
 export interface EditSettings {
@@ -117,7 +118,7 @@ export interface EditController {
   focusGrid: () => void;
   guard: (change: GuardedChange) => boolean;
   answerPrompt: (answer: "save" | "discard" | "keep") => Promise<void>;
-  holdLeave: (leave: () => void) => boolean;
+  holdLeave: (leave: () => void, stay?: () => void) => boolean;
 }
 
 interface PendingStart {
@@ -480,10 +481,12 @@ export function createEditController(deps: EditControllerDeps): EditController {
       return false;
     }
     drafts.reset();
+    const released = deps.release?.();
     patch({ saving: false });
     rows.refresh();
     deps.reloadSummaries();
     deps.announce(messages.editSaved(countParams(edits.length, locale)));
+    await released;
     if (!stay) {
       query.setEdit(false);
     }
@@ -499,6 +502,11 @@ export function createEditController(deps: EditControllerDeps): EditController {
     }
     drafts.reset();
     patch({ notice: null, failure: null });
+    const released = deps.release?.();
+    if (released) {
+      void released.then(() => query.setEdit(false));
+      return;
+    }
     query.setEdit(false);
   };
 
@@ -802,6 +810,7 @@ export function createEditController(deps: EditControllerDeps): EditController {
       }
       if (answer === "discard") {
         drafts.reset();
+        await deps.release?.();
         applyHeld(change);
         return;
       }
@@ -812,14 +821,12 @@ export function createEditController(deps: EditControllerDeps): EditController {
       }
       change.cancel();
     },
-    holdLeave: (leave) => {
+    holdLeave: (leave, stay = () => undefined) => {
       endEdit();
       if (drafts.getSummary().changes === 0) {
         return false;
       }
-      patch({
-        prompt: { apply: leave, cancel: () => undefined },
-      });
+      patch({ prompt: { apply: leave, cancel: stay } });
       return true;
     },
   };

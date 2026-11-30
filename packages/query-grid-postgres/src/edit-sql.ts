@@ -43,14 +43,14 @@ function toSqlValue(value: GridValue): SqlValue {
   return String(value);
 }
 
-function differs(field: BaseFieldDef, held: string, seen: string): string {
+function differs(field: BaseFieldDef, held: string, expected: string): string {
   if (field.type === "datetime") {
-    return `date_trunc('minute', ${held}) IS DISTINCT FROM date_trunc('minute', ${seen})`;
+    return `date_trunc('minute', ${held}) IS DISTINCT FROM date_trunc('minute', ${expected})`;
   }
   if (field.type === "text" && field.nullable) {
-    return `coalesce(${held}, '') IS DISTINCT FROM coalesce(${seen}, '')`;
+    return `coalesce(${held}, '') IS DISTINCT FROM coalesce(${expected}, '')`;
   }
-  return `${held} IS DISTINCT FROM ${seen}`;
+  return `${held} IS DISTINCT FROM ${expected}`;
 }
 
 function listEditedFields(
@@ -61,7 +61,7 @@ function listEditedFields(
   return def.fields.filter((field) => keys.has(field.key));
 }
 
-// One statement is one transaction: it locks the edited rows in key order, compares every seen value with the value the row now holds, and writes all the cells only when every one still matches.
+// One statement is one transaction: it locks the edited rows in key order, compares every expected value with the value the row now holds, and writes all the cells only when every one still matches.
 export function buildEditSql(def: PostgresGridDef, edits: CellEdit[]): EditSql {
   const keyField = getField(def, resolveKeyField(def));
   const fields = listEditedFields(def, edits);
@@ -95,7 +95,7 @@ export function buildEditSql(def: PostgresGridDef, edits: CellEdit[]): EditSql {
       return [
         place(edit ? "true" : "false", "boolean"),
         place(edit ? toSqlValue(edit.value) : null, cast),
-        place(edit ? toSqlValue(edit.seen) : null, cast),
+        place(edit ? toSqlValue(edit.expected) : null, cast),
       ];
     });
     return `(${[place(id, SQL_CASTS[keyField.type]), ...parts].join(", ")})`;

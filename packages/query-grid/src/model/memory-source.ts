@@ -240,7 +240,7 @@ function checkEdit(
     return { id, field: key, ...problem };
   }
   const current = row[key] ?? null;
-  if (!sameCellValue(field, current, edit.seen)) {
+  if (!sameCellValue(field, current, edit.expected)) {
     return refuse("conflict", { current });
   }
   if (

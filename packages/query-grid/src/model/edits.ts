@@ -12,7 +12,7 @@ export interface CellEdit {
   id: string;
   field: string;
   value: GridValue;
-  seen: GridValue;
+  expected: GridValue;
 }
 
 export interface EditFailure extends Problem {

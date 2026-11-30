@@ -279,16 +279,16 @@ export function createEditController(deps: EditControllerDeps): EditController {
       return;
     }
     const parsed = parseCellText(field, text, textOptions());
-    const seen = baseValue(ref);
+    const expected = baseValue(ref);
     if (parsed.ok) {
-      drafts.setValue(ref, parsed.value, seen);
+      drafts.setValue(ref, parsed.value, expected);
       return;
     }
     drafts.setInvalid(
       ref,
       text,
       { code: parsed.code, params: parsed.params },
-      seen,
+      expected,
     );
   };
 

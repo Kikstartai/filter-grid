@@ -36,8 +36,8 @@ const client = new Client({
   connectionString: process.env.QUERY_GRID_DATABASE_URL,
 });
 
-function edit(id: string, field: string, value: unknown, seen: unknown) {
-  return { id, field, value, seen } as CellEdit;
+function edit(id: string, field: string, value: unknown, expected: unknown) {
+  return { id, field, value, expected } as CellEdit;
 }
 
 async function save(edits: CellEdit[]) {
@@ -84,7 +84,7 @@ describe("the edit statement on Postgres", () => {
     await client.end();
   });
 
-  test("every type is written when each seen value still holds", async () => {
+  test("every type is written when each expected value still holds", async () => {
     const { rows, failures } = await save([
       edit(A, "title", "Hello", "Alpha"),
       edit(A, "note", "A note", ""),

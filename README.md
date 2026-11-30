@@ -166,7 +166,7 @@ export const POST = (request: Request) => handle(request);
 | `GET /transitions` | `[[from, to]]`, for the board                                                                                                                                              | the `moves.transitions` hook                         |
 | `POST /lane`       | `{ id, to }` moves one row to another lane and returns it, for the board; `to` is checked against `laneField`                                                              | the `moves.change` hook                              |
 | `POST /order`      | `{ id, after, before, lane? }` moves one row in a manual order, and with `lane` into that lane through `moves.change`, and returns the rows it changed (see "Row reorder") | a def with `reorderField`; `lane` also needs `moves` |
-| `POST /edit`       | `{ edits: [{ id, field, value, seen }] }` writes every cell or none and answers `{ saved: true }` or `{ saved: false, failures }` (see "Editing")                          | the `edit` option                                    |
+| `POST /edit`       | `{ edits: [{ id, field, value, expected }] }` writes every cell or none and answers `{ saved: true }` or `{ saved: false, failures }` (see "Editing")                      | the `edit` option                                    |
 
 - A refusal is a 400, a refused transition or a `move_conflict` a 409, an omitted hook or an unknown route a 404, the wrong method a 405 and anything else a 500 that carries no detail.
 - A `POST` body is read only as `application/json`, so a form posted from another site never reaches a hook.

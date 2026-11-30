@@ -37,7 +37,7 @@ export async function changeFirstTitle(source: DataSource): Promise<string> {
   const [row] = page.rows;
   const title = `${String(row.title)} (changed elsewhere)`;
   await source.saveEdits([
-    { id: String(row.id), field: "title", value: title, seen: row.title },
+    { id: String(row.id), field: "title", value: title, expected: row.title },
   ]);
   return title;
 }

@@ -20,11 +20,11 @@ describe("the draft store", () => {
     expect(store.getDraft("a", "title")).toMatchObject({
       kind: "changed",
       value: "Hello",
-      seen: "Old",
+      expected: "Old",
     });
     expect(store.getSummary()).toMatchObject({ changes: 1, problems: 0 });
     expect(store.listEdits()).toEqual([
-      { id: "a", field: "title", value: "Hello", seen: "Old" },
+      { id: "a", field: "title", value: "Hello", expected: "Old" },
     ]);
   });
 
@@ -32,7 +32,7 @@ describe("the draft store", () => {
     const store = create();
     store.setValue(TITLE, "Hello", "Old");
     store.setValue(TITLE, "Other", "Old");
-    expect(store.getDraft("a", "title")?.seen).toBe("Old");
+    expect(store.getDraft("a", "title")?.expected).toBe("Old");
     store.setValue(TITLE, "Old", "Old");
     expect(store.getDraft("a", "title")).toBeNull();
     expect(store.getRow("a")).toBeNull();
@@ -60,7 +60,7 @@ describe("the draft store", () => {
     expect(store.getDraft("a", "points")).toMatchObject({
       kind: "invalid",
       text: "abc",
-      seen: 4,
+      expected: 4,
       problem,
     });
     store.remove({ id: "a", field: "points" });
@@ -142,7 +142,7 @@ describe("the draft store", () => {
     expect(store.getDraft("a", "title")).toMatchObject({
       kind: "changed",
       value: "Mine",
-      seen: "Theirs",
+      expected: "Theirs",
     });
     expect(store.getSummary().problems).toBe(0);
   });
@@ -159,7 +159,7 @@ describe("the draft store", () => {
     expect(store.getDraft("a", "title")).toMatchObject({
       kind: "changed",
       value: "Newer",
-      seen: "T1",
+      expected: "T1",
     });
     store.takeTheirs();
     expect(store.getDraft("b", "title")).toBeNull();

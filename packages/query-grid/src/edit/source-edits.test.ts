@@ -40,8 +40,8 @@ function createSource(editable = ["title", "note", "status", "points"]) {
   });
 }
 
-function edit(id: string, field: string, value: unknown, seen: unknown) {
-  return { id, field, value, seen } as CellEdit;
+function edit(id: string, field: string, value: unknown, expected: unknown) {
+  return { id, field, value, expected } as CellEdit;
 }
 
 async function titles(source: ReturnType<typeof createSource>) {

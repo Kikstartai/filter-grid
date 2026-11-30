@@ -271,7 +271,7 @@ async function moveRow(
   return changed;
 }
 
-const SEEN_TOLERATED = [
+const EXPECTED_TOLERATED = [
   "required",
   "not_an_option",
   "too_many_values",
@@ -284,7 +284,7 @@ function isCellEdit(value: unknown): value is CellEdit {
     typeof edit.id === "string" &&
     typeof edit.field === "string" &&
     edit.value !== undefined &&
-    edit.seen !== undefined
+    edit.expected !== undefined
   );
 }
 
@@ -316,7 +316,12 @@ async function readEdits(
       throw refuse(edit.field);
     }
     cells.add(cell);
-    return { id, field: edit.field, value: edit.value, seen: edit.seen };
+    return {
+      id,
+      field: edit.field,
+      value: edit.value,
+      expected: edit.expected,
+    };
   });
 }
 
@@ -348,15 +353,16 @@ function checkEdits(
     if (problem) {
       return [{ id, field: key, ...problem }];
     }
-    const seen = edit.seen === null ? null : checkCellValue(field, edit.seen);
-    if (seen && !SEEN_TOLERATED.includes(seen.code)) {
+    const expected =
+      edit.expected === null ? null : checkCellValue(field, edit.expected);
+    if (expected && !EXPECTED_TOLERATED.includes(expected.code)) {
       throw new QueryRejected("invalid_value", "invalid_value", {
         field: key,
       });
     }
     if (
       isLaneEdit(def, key) &&
-      !isTransitionAllowed(transitions, edit.seen, edit.value)
+      !isTransitionAllowed(transitions, edit.expected, edit.value)
     ) {
       return [
         {

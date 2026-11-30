@@ -49,7 +49,7 @@ The costs are handled below: changing the query or leaving with work in progress
 ### Saving
 
 - **Save** sends every draft in one request. The server checks each cell and writes them all in one transaction, all or nothing.
-- **Conflicts:** each edit carries the value the user saw. The server writes only if the cell still holds it.
+- **Conflicts:** each edit carries the value it expects the cell to hold (`expected`). The server writes only if the cell still holds it.
 - **When anything fails** (a refusal, a conflict or a rule), nothing is written. The response names each failed cell and its reason, and the grid marks them. See [Invalid, refused and conflicting cells](#invalid-refused-and-conflicting-cells).
 - **After a successful save**, the grid reloads the rows, count, totals and facets, and leaves Edit mode.
 - A request holds at most `editLimit` cells (500 by default), set on the server and read by the browser like every other limit.
@@ -279,7 +279,7 @@ Editing lives in the existing packages, behind its own entry points, like `./htt
   - `editLimit` in `GridLimits`, and edit mode on the query store.
 - **Postgres:**
   - `POST /edit`, checked against the def and the editable fields before any SQL.
-  - One statement in one transaction that locks rows in key order and compares each seen value. Every value is bound.
+  - One statement in one transaction that locks rows in key order and compares each expected value. Every value is bound.
   - An optional `edit.authorize` hook; the editable fields in `/limits`.
   - Errors are codes, never English.
 - **React:**

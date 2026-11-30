@@ -18,7 +18,7 @@ export interface CellRef {
 export interface Draft extends CellRef {
   kind: DraftKind;
   value: GridValue;
-  seen: GridValue;
+  expected: GridValue;
   text: string | null;
   problem: Problem | null;
   current: GridValue;
@@ -45,12 +45,12 @@ export interface DraftStore {
   getRow: (id: string) => RowDrafts | null;
   getDraft: (id: string, field: string) => Draft | null;
   subscribe: (listener: Listener) => () => void;
-  setValue: (cell: CellRef, value: GridValue, seen: GridValue) => void;
+  setValue: (cell: CellRef, value: GridValue, expected: GridValue) => void;
   setInvalid: (
     cell: CellRef,
     text: string,
     problem: Problem,
-    seen: GridValue,
+    expected: GridValue,
   ) => void;
   remove: (cell: CellRef) => void;
   undo: () => CellRef[];
@@ -133,18 +133,18 @@ export function createDraftStore(
     publish();
   };
 
-  // A conflict was seen at the value the cell now holds, so a new value over it is written against that one.
-  const resolveSeen = (cell: CellRef, seen: GridValue): GridValue => {
+  // Keep mine re-bases a conflict on the value the cell now holds, so a new value over it is written against that one.
+  const resolveExpected = (cell: CellRef, expected: GridValue): GridValue => {
     const draft = read(cell);
     if (!draft) {
-      return seen;
+      return expected;
     }
-    return draft.kind === "conflict" ? draft.current : draft.seen;
+    return draft.kind === "conflict" ? draft.current : draft.expected;
   };
 
-  const toDraft = (cell: CellRef, value: GridValue, seen: GridValue) => {
+  const toDraft = (cell: CellRef, value: GridValue, expected: GridValue) => {
     const field = getField(cell.field);
-    if (!field || sameCellValue(field, value, seen)) {
+    if (!field || sameCellValue(field, value, expected)) {
       return null;
     }
     const problem = checkCellValue(field, value);
@@ -153,7 +153,7 @@ export function createDraftStore(
       field: cell.field,
       kind: problem ? "invalid" : "changed",
       value,
-      seen,
+      expected,
       text: null,
       problem,
       current: null,
@@ -195,19 +195,19 @@ export function createDraftStore(
     getRow: (id) => rows.get(id) ?? null,
     getDraft: (id, field) => read({ id, field }),
     subscribe: emitter.add,
-    setValue: (cell, value, seen) => {
+    setValue: (cell, value, expected) => {
       const before = read(cell);
-      const after = toDraft(cell, value, resolveSeen(cell, seen));
+      const after = toDraft(cell, value, resolveExpected(cell, expected));
       commit([{ ...cell, before, after }]);
     },
-    setInvalid: (cell, text, problem, seen) => {
+    setInvalid: (cell, text, problem, expected) => {
       const before = read(cell);
       const after: Draft = {
         id: cell.id,
         field: cell.field,
         kind: "invalid",
         value: null,
-        seen: resolveSeen(cell, seen),
+        expected: resolveExpected(cell, expected),
         text,
         problem,
         current: null,
@@ -234,11 +234,11 @@ export function createDraftStore(
       return cells;
     },
     listEdits: () =>
-      listAll().map(({ id, field, value, seen }) => ({
+      listAll().map(({ id, field, value, expected }) => ({
         id,
         field,
         value,
-        seen,
+        expected,
       })),
     listProblems: () => problems,
     markFailures: (failures) => {
@@ -270,7 +270,7 @@ export function createDraftStore(
         return {
           ...draft,
           kind: "changed",
-          seen: draft.current,
+          expected: draft.current,
           problem: null,
           current: null,
         };

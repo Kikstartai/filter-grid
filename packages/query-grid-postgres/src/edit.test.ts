@@ -28,14 +28,14 @@ const MOVES: GridMoves = {
   change: async (id, to) => ({ id, status: to }),
 };
 
-function edit(id: string, field: string, value: unknown, seen: unknown) {
-  return { id, field, value, seen } as CellEdit;
+function edit(id: string, field: string, value: unknown, expected: unknown) {
+  return { id, field, value, expected } as CellEdit;
 }
 
 function createHandler(rows: object[], extra: Partial<GridHandlerConfig> = {}) {
-  const seen: SqlQuery[] = [];
+  const sent: SqlQuery[] = [];
   const execute: SqlExecutor = async <T extends object>(sql: SqlQuery) => {
-    seen.push(sql);
+    sent.push(sql);
     return rows as T[];
   };
   const handler = createGridHandler({
@@ -55,7 +55,7 @@ function createHandler(rows: object[], extra: Partial<GridHandlerConfig> = {}) {
     );
   const get = (path: string) =>
     handler(new Request(`${ORIGIN}${BASE_PATH}${path}`));
-  return { seen, post, get };
+  return { sent, post, get };
 }
 
 function okRow(k: string) {
@@ -64,7 +64,7 @@ function okRow(k: string) {
 
 describe("POST /edit", () => {
   test("it writes every cell in one statement with every value bound", async () => {
-    const { seen, post } = createHandler([okRow(A), okRow(B)]);
+    const { sent, post } = createHandler([okRow(A), okRow(B)]);
     const response = await post([
       edit(A, "name", "Hello", "Old"),
       edit(A, "total", 1250, 900),
@@ -72,8 +72,8 @@ describe("POST /edit", () => {
     ]);
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ saved: true });
-    expect(seen).toHaveLength(1);
-    const [{ text, values }] = seen;
+    expect(sent).toHaveLength(1);
+    const [{ text, values }] = sent;
     expect(text).toContain("FOR UPDATE");
     expect(text).toContain("ORDER BY t.id");
     expect(text).toContain("UPDATE things AS t SET");
@@ -105,7 +105,7 @@ describe("POST /edit", () => {
   });
 
   test("a field that is not editable is refused before any SQL", async () => {
-    const { seen, post } = createHandler([]);
+    const { sent, post } = createHandler([]);
     const response = await post([
       edit(A, "name", "Fine", "Old"),
       edit(A, "region", "south", "north"),
@@ -128,11 +128,11 @@ describe("POST /edit", () => {
         },
       ],
     });
-    expect(seen).toHaveLength(0);
+    expect(sent).toHaveLength(0);
   });
 
   test("the key and the manual-order field are never editable, even when listed", async () => {
-    const { seen, post, get } = createHandler([]);
+    const { sent, post, get } = createHandler([]);
     const response = await post([
       edit(A, "id", B, A),
       edit(A, "position", 2, 1),
@@ -142,7 +142,7 @@ describe("POST /edit", () => {
       "not_editable",
       "not_editable",
     ]);
-    expect(seen).toHaveLength(0);
+    expect(sent).toHaveLength(0);
     const limits = (await (await get("/limits")).json()) as {
       editable: string[];
     };
@@ -150,7 +150,7 @@ describe("POST /edit", () => {
   });
 
   test("a value that fails the def's check is refused with its code", async () => {
-    const { seen, post } = createHandler([]);
+    const { sent, post } = createHandler([]);
     const response = await post([
       edit(A, "name", "", "Old"),
       edit(A, "total", 12.5, 900),
@@ -160,7 +160,7 @@ describe("POST /edit", () => {
       "required",
       "wrong_type",
     ]);
-    expect(seen).toHaveLength(0);
+    expect(sent).toHaveLength(0);
   });
 
   test("the lane field is editable only with the board's hook and authorize, and along its transitions", async () => {
@@ -176,7 +176,7 @@ describe("POST /edit", () => {
     ).json()) as { failures: EditFailure[] };
     expect(unguarded.failures[0].code).toBe("not_editable");
 
-    const { seen, post, get } = createHandler([okRow(A)], {
+    const { sent, post, get } = createHandler([okRow(A)], {
       moves: MOVES,
       edit: { ...EDIT, authorize: () => [] },
     });
@@ -191,10 +191,10 @@ describe("POST /edit", () => {
         params: { field: "status", to: "open" },
       },
     ]);
-    expect(seen).toHaveLength(0);
+    expect(sent).toHaveLength(0);
     const allowed = await post([edit(A, "status", "done", "open")]);
     expect(await allowed.json()).toEqual({ saved: true });
-    expect(seen).toHaveLength(1);
+    expect(sent).toHaveLength(1);
     const limits = (await (await get("/limits")).json()) as {
       editable: string[];
     };
@@ -232,7 +232,7 @@ describe("POST /edit", () => {
   });
 
   test("more cells than editLimit are refused whole", async () => {
-    const { seen, post } = createHandler([], { limits: { editLimit: 2 } });
+    const { sent, post } = createHandler([], { limits: { editLimit: 2 } });
     const response = await post([
       edit(A, "name", "1", "x"),
       edit(A, "note", "2", "x"),
@@ -242,12 +242,12 @@ describe("POST /edit", () => {
     const body = (await response.json()) as ErrorBody;
     expect(body.code).toBe("too_many_edits");
     expect(body.params).toEqual({ max: 2 });
-    expect(seen).toHaveLength(0);
+    expect(sent).toHaveLength(0);
   });
 
   test("the authorize hook refuses cells with its own codes", async () => {
     const asked: CellEdit[][] = [];
-    const { seen, post } = createHandler([okRow(A)], {
+    const { sent, post } = createHandler([okRow(A)], {
       edit: {
         ...EDIT,
         authorize: async (edits) => {
@@ -268,7 +268,7 @@ describe("POST /edit", () => {
       saved: false,
       failures: [{ id: A, field: "name", code: "forbidden", params: {} }],
     });
-    expect(seen).toHaveLength(0);
+    expect(sent).toHaveLength(0);
     const allowed = await post([edit(A, "name", "public", "Old")]);
     expect(await allowed.json()).toEqual({ saved: true });
     expect(asked).toHaveLength(2);
@@ -283,7 +283,7 @@ describe("POST /edit", () => {
   });
 
   test("a malformed body, a bad id, a repeated cell or a GET is refused", async () => {
-    const { seen, post, get } = createHandler([]);
+    const { sent, post, get } = createHandler([]);
     for (const edits of [
       "nope",
       [{ id: A, field: "name" }],
@@ -301,13 +301,13 @@ describe("POST /edit", () => {
       400,
     );
     expect((await get("/edit")).status).toBe(405);
-    expect(seen).toHaveLength(0);
+    expect(sent).toHaveLength(0);
   });
 
   test("no edits is a save that touches nothing", async () => {
-    const { seen, post } = createHandler([]);
+    const { sent, post } = createHandler([]);
     expect(await (await post([])).json()).toEqual({ saved: true });
-    expect(seen).toHaveLength(0);
+    expect(sent).toHaveLength(0);
   });
 });
 

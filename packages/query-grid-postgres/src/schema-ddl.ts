@@ -477,10 +477,10 @@ interface Declaration {
 }
 
 function listConflicts(noun: string, declarations: Declaration[]): string[] {
-  const sent = new Map<string, string>();
+  const seen = new Map<string, string>();
   return declarations.flatMap(({ owner, name, definition }) => {
-    const existing = sent.get(name);
-    sent.set(name, definition);
+    const existing = seen.get(name);
+    seen.set(name, definition);
     return existing !== undefined && existing !== definition
       ? [`${owner}: ${noun} ${name} is declared with two definitions`]
       : [];

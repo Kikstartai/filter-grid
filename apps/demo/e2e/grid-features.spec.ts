@@ -38,11 +38,11 @@ async function holdShift(page: Page, target: Locator) {
 }
 
 test.describe("several sort columns", () => {
-  test("a column only a composite index sorts brings the rest of its order", async ({
-    page,
-  }) => {
+  test("a then-by follows the declared composite order", async ({ page }) => {
     await openGrid(page, "/orders");
     await headerSort(page, "item_count").click();
+    await expect(page).toHaveURL(/sort=item_count\.desc$/);
+    await holdShift(page, headerSort(page, "total"));
     await expect(page).toHaveURL(/sort=item_count\.desc(,|%2C)total\.desc/);
     await expect(headerSort(page, "item_count")).toHaveAttribute(
       "data-sort-position",
@@ -62,52 +62,53 @@ test.describe("several sort columns", () => {
     await expect(loaded(page)).toHaveAttribute("data-value", "500");
     const items = (await column(page, "item_count", 20)).map(Number);
     expect(items).toEqual([...items].sort((a, b) => b - a));
-    await headerSort(page, "item_count").click();
-    await expect(page).toHaveURL(/sort=item_count\.asc(,|%2C)total\.asc/);
   });
 
-  test("a sort the data cannot answer is disabled with its reason", async ({
+  test("a sort no index answers is disabled with its reason", async ({
     page,
   }) => {
     await openGrid(page, "/orders");
     const region = headerSort(page, "region");
     await expect(region).toHaveAttribute("aria-disabled", "true");
-    await expect(region).toHaveAttribute("title", /Narrow by .* first: 620/);
+    await expect(region).toHaveAttribute("title", "No index sorts by Region.");
     await expect(headerSort(page, "note")).toHaveCount(0);
   });
 
-  test("over a narrowed set a further column is added, turned and removed with Shift", async ({
+  test("on a client grid a further column is added, turned and removed with Shift", async ({
     page,
   }) => {
-    await openGrid(page, `/orders?${NARROW}`);
-    const region = headerSort(page, "region");
-    await expect(region).not.toHaveAttribute("aria-disabled", "true");
-    await holdShift(page, region);
-    await expect(page).toHaveURL(/sort=created_at\.desc(,|%2C)region\.desc/);
-    await expect(region).toHaveAttribute("data-sort-position", "2");
-    await expect(headerSort(page, "created_at")).toHaveAttribute(
+    await openGrid(page, "/memory?sort=team.asc");
+    const budget = headerSort(page, "budget");
+    await holdShift(page, budget);
+    await expect(page).toHaveURL(/sort=team\.asc(,|%2C)budget\.(asc|desc)/);
+    await expect(budget).toHaveAttribute("data-sort-position", "2");
+    await expect(headerSort(page, "team")).toHaveAttribute(
       "data-sort-position",
       "1",
     );
-    await expect(loaded(page)).toBeVisible();
-    await holdShift(page, region);
-    await expect(page).toHaveURL(/sort=created_at\.desc(,|%2C)region\.asc/);
-    await expect(region).toHaveAttribute("data-sorted", "asc");
-    await holdShift(page, region);
-    await expect(page).not.toHaveURL(/region\.(asc|desc)/);
-    await expect(region).not.toHaveAttribute("data-sort-position");
+    const first = await budget.getAttribute("data-sorted");
+    const turned = first === "desc" ? "asc" : "desc";
+    await holdShift(page, budget);
+    await expect(page).toHaveURL(
+      new RegExp(`sort=team\\.asc(,|%2C)budget\\.${turned}`),
+    );
+    await expect(budget).toHaveAttribute("data-sorted", turned);
+    await holdShift(page, budget);
+    await expect(page).not.toHaveURL(/budget\.(asc|desc)/);
+    await expect(budget).not.toHaveAttribute("data-sort-position");
   });
 
-  test("the server refuses a further column on the whole table and answers a declared order", async ({
+  test("the server refuses a then-by no index declares and answers a declared order", async ({
     page,
   }) => {
     const refused = await page.request.get(
       "/api/orders?sort=created_at.desc,total.asc",
     );
     expect(refused.status()).toBe(400);
-    expect(((await refused.json()) as { code: string }).code).toBe(
-      "narrow_first",
-    );
+    expect(await refused.json()).toMatchObject({
+      code: "then_by_unindexed",
+      params: { field: "total" },
+    });
     const answered = await page.request.get(
       "/api/orders?sort=item_count.asc,total.asc&limit=50",
     );
@@ -150,18 +151,12 @@ test.describe("several sort columns", () => {
 });
 
 test.describe("export", () => {
-  test("on the whole table it is unavailable with the limit, and the server refuses it", async ({
+  test("on the whole table the server refuses it over the limit, and the page says why", async ({
     page,
   }) => {
     await openGrid(page, "/orders");
-    await expect(page.locator("[data-export]")).toHaveAttribute(
-      "aria-disabled",
-      "true",
-    );
-    await expect(page.locator("[data-part=export]")).toHaveAttribute(
-      "title",
-      /at most 50.000 rows: 620.000 rows match/,
-    );
+    await page.locator("[data-export]").click();
+    await expect(page.locator("[data-export-error]")).toHaveText(/50.000 rows/);
     const refused = await page.request.get("/api/orders/export");
     expect(refused.status()).toBe(400);
     expect(await refused.json()).toMatchObject({
@@ -174,11 +169,12 @@ test.describe("export", () => {
     expect(stray.status()).toBe(400);
   });
 
-  test("a narrowed result downloads whole, in the visible columns", async ({
+  test("a small result downloads whole, in the visible columns", async ({
     page,
   }) => {
     await openGrid(page, `/orders?${NARROW}`);
-    const count = await apiCount(page, `${NARROW}&exact=1`);
+    const count = await apiCount(page, NARROW);
+    expect(count).toBeLessThan(10000);
     const lines = await download(page);
     expect(lines).toHaveLength(count + 1);
     expect(lines[0].replace(/^﻿/, "")).toMatch(
@@ -472,10 +468,10 @@ test.describe("header menu, row context menu, cell tooltips and add filter", () 
     const control = (field: string) =>
       bar(page).locator(`[data-field="${field}"]`);
     await expect(control("status_code")).toBeVisible();
-    await expect(control("currency")).toHaveCount(0);
+    await expect(control("item_count")).toHaveCount(0);
     await trigger.click();
-    await page.locator('[data-add-filter="currency"]').click();
-    await expect(control("currency")).toBeVisible();
+    await page.locator('[data-add-filter="item_count"]').click();
+    await expect(control("item_count")).toBeVisible();
     await expect(page.locator("[data-part=add-filter-menu]")).toBeHidden();
     await trigger.click();
     await page.locator('[data-add-filter="status_code"]').click();

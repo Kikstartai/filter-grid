@@ -200,6 +200,11 @@ pre {
   padding-inline-start: 16px;
 }
 
+/* The count grows taller once the Exact count button appears; filling the row keeps its top edge still. */
+.workspace-tools > .qg-count {
+  align-self: stretch;
+}
+
 .workspace-head h1 {
   margin: 0;
   padding-inline-start: 16px;

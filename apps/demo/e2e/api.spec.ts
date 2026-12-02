@@ -7,30 +7,39 @@ interface ErrorBody {
   params: Record<string, unknown>;
 }
 
-const REFUSALS: [string, number, string, Record<string, unknown>][] = [
+const REFUSALS: [string, number, string, string, Record<string, unknown>][] = [
   [
-    "/api/orders?f.channel.any_of=web&sort=total.desc",
+    "/api/orders?f.channel.any_of=web&sort=region.desc",
     400,
     "unindexed_query",
-    {},
+    "sort_unindexed",
+    { field: "region" },
+  ],
+  [
+    "/api/orders?f.total.not_equals=100000",
+    400,
+    "unindexed_query",
+    "filter_unindexed",
+    { field: "total", op: "not_equals" },
   ],
   [
     "/api/orders?f.status_code.any_of=nope",
     400,
     "invalid_value",
+    "invalid_value",
     { field: "status_code" },
   ],
-  ["/api/orders?limit=abc", 400, "invalid_limit", {}],
-  ["/api/orders/nope", 404, "not_found", {}],
+  ["/api/orders?limit=abc", 400, "invalid_limit", "invalid_limit", {}],
+  ["/api/orders/nope", 404, "not_found", "not_found", {}],
 ];
 
 test.describe("the server refuses the rest", () => {
-  for (const [path, status, code, params] of REFUSALS) {
+  for (const [path, status, error, code, params] of REFUSALS) {
     test(`${path} is ${status} ${code}`, async ({ request }) => {
       const response = await request.get(path);
       expect(response.status()).toBe(status);
       const body = (await response.json()) as ErrorBody;
-      expect(body.error).toBe(code);
+      expect(body.error).toBe(error);
       expect(body.code).toBe(code);
       expect(body.params).toEqual(params);
       expect(body.message).not.toMatch(/ [a-z]+ [a-z]+ /);

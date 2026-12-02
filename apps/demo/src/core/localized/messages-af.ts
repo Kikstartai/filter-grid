@@ -239,7 +239,7 @@ export const AF_MESSAGES: QueryGridMessages = {
   moveFailed: "Die skuif het misluk",
   reasons: {
     filter_unindexed: ({ label, op }) =>
-      `Geen indeks beantwoord ${op} op ${label} nie.`,
+      `Geen indeks beantwoord “${op}” op ${label} nie.`,
     sort_unindexed: ({ label }) => `Geen indeks sorteer volgens ${label} nie.`,
     then_by_unindexed: ({ label }) =>
       `Geen indeks sorteer volgens ${label} ná die huidige sortering nie.`,
@@ -324,7 +324,7 @@ export const AF_MESSAGES: QueryGridMessages = {
       `Hoogstens ${params.max} ${selectParamPlural(params, "max", { one: "sel", other: "selle" })} kan op een slag gestoor word.`,
     unindexed_query: () => "Hierdie rooster laat daardie navraag nie toe nie.",
     filter_unindexed: ({ field, op }) =>
-      `Geen indeks beantwoord ${op} op ${field} nie.`,
+      `Geen indeks beantwoord “${op}” op ${field} nie.`,
     sort_unindexed: ({ field }) => `Geen indeks sorteer volgens ${field} nie.`,
     then_by_unindexed: ({ field }) =>
       `Geen indeks sorteer volgens ${field} ná die huidige sortering nie.`,

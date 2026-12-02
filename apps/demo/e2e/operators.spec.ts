@@ -6,7 +6,6 @@ import {
   countValue,
   expect,
   expectCount,
-  loaded,
   openGrid,
   pick,
   search,
@@ -14,7 +13,7 @@ import {
   texts,
 } from "./fixtures";
 
-const ORDERS = 620000;
+const ORDERS = 10000;
 
 function chip(page: Page, id: string) {
   return page.locator(`[data-chip="${id}"]`);
@@ -104,10 +103,9 @@ test.describe("the operator select", () => {
       "aria-disabled",
       "true",
     );
-    await expect(option(page, "none_of")).toHaveAttribute(
-      "title",
-      /^Narrow by Status or Region first: 620.000 rows\.$/,
-    );
+    await expect(
+      option(page, "none_of").locator("[data-option-reason]"),
+    ).toHaveText("No index answers “none of” on Customer account.");
     await expect(option(page, "any_of")).not.toHaveAttribute(
       "aria-disabled",
       "true",
@@ -237,7 +235,6 @@ test.describe("none of", () => {
     page,
   }) => {
     await openGrid(page, "/orders");
-    const cancelled = await apiCount(page, "f.status_code.any_of=cancelled");
     await chooseOp(page, "status_code", "none_of");
     await expect(page).not.toHaveURL(/f\.status_code/);
 
@@ -266,7 +263,7 @@ test.describe("none of", () => {
     await expect(chip(page, "filter:status_code:none_of")).toContainText(
       "Cancelled",
     );
-    await expectCount(page, ORDERS - cancelled);
+    await expectCount(page, ORDERS);
     await expect
       .poll(async () =>
         (await cells(page, "status_code")).includes("Cancelled"),
@@ -440,239 +437,160 @@ test.describe("in period", () => {
   });
 });
 
-test.describe("search with equality filters", () => {
-  test("a filter narrows the search, the matches sort, and the facet counts hide", async ({
+test.describe("search beside filters", () => {
+  test("on the in-memory grid a filter narrows the search and the matches sort", async ({
     page,
   }) => {
-    await openGrid(page, "/orders");
+    await openGrid(page, "/memory");
     await search(page, "mokoena");
-    await expect(countValue(page)).toHaveText(/^500\+ rows$/);
-    await pick(page, "status_code", "failed");
-    await expect(page).toHaveURL(/f\.status_code\.any_of=failed/);
     await expect(page).toHaveURL(/q=mokoena/);
-    const matches = await apiCount(
-      page,
-      "q=mokoena&f.status_code.any_of=failed",
+    const searched = Number(await countValue(page).getAttribute("data-count"));
+    await pick(page, "status", "todo");
+    await expect(page).toHaveURL(/f\.status\.any_of=todo/);
+    await expect(page).toHaveURL(/q=mokoena/);
+    await expect
+      .poll(async () =>
+        Number(await countValue(page).getAttribute("data-count")),
+      )
+      .toBeLessThan(searched);
+    await expect(countValue(page)).toHaveAttribute(
+      "data-count-source",
+      "exact",
     );
-    expect(matches).toBeGreaterThan(0);
-    expect(matches).toBeLessThan(500);
-    await expectCount(page, matches, "capped");
-    await expect(loaded(page)).toHaveAttribute("data-value", String(matches));
-    expect(new Set(await cells(page, "status_code"))).toEqual(
-      new Set(["Failed"]),
-    );
-    for (const name of await cells(page, "customer_name")) {
+    expect(new Set(await cells(page, "status"))).toEqual(new Set(["To do"]));
+    for (const name of await cells(page, "assignee")) {
       expect(name.toLowerCase()).toContain("mokoena");
     }
-    await expect(
-      page.locator('[data-facet="failed"] [data-facet-count]'),
-    ).toHaveText("");
-
-    await page.locator('[data-header-sort="total"]').click();
-    await expect(page).toHaveURL(/sort=total\.desc/);
+    await page.locator('[data-header-sort="budget"]').click();
+    await expect(page).toHaveURL(/sort=budget/);
     await expect
       .poll(async () => {
-        const totals = await page
-          .locator(".qg-cell[data-field=total]")
+        const budgets = await page
+          .locator(".qg-cell[data-field=budget]")
           .evaluateAll((list) =>
             list.map((cell) =>
-              Number(
-                cell.textContent?.replace(/[^\d,]/g, "").replace(",", "."),
-              ),
+              Number(cell.textContent?.replace(/[^\d.]/g, "")),
             ),
           );
+        const sorted = [...budgets].sort((a, b) => a - b);
         return (
-          totals.length > 1 &&
-          totals.join() === [...totals].sort((a, b) => b - a).join()
+          budgets.length > 1 &&
+          (budgets.join() === sorted.join() ||
+            budgets.join() === sorted.reverse().join())
         );
       })
       .toBe(true);
   });
 
-  test("none of and blank combine with the search, and a range does not", async ({
+  test("on the in-memory grid none of and a range combine with the search", async ({
     page,
   }) => {
-    await openGrid(page, "/orders?q=smith&f.status_code.none_of=completed");
-    await expect(chip(page, "filter:status_code:none_of")).toContainText(
+    await openGrid(
+      page,
+      "/memory?q=fix&f.status.none_of=done&f.budget.greater_or_equal=100000",
+    );
+    await expect(chip(page, "filter:status:none_of")).toContainText(
       "Status none of:",
     );
     await expect
-      .poll(async () => (await cells(page, "status_code")).length)
+      .poll(async () => (await cells(page, "status")).length)
       .toBeGreaterThan(0);
-    expect(await cells(page, "status_code")).not.toContain("Completed");
-
-    await openGrid(page, "/orders?q=smith");
-    await chooseOp(page, "assignee", "blank");
-    await expect(page).toHaveURL(/q=smith/);
-    await expect(page).toHaveURL(/f\.assignee\.blank=/);
-    await expect
-      .poll(async () => [...new Set(await cells(page, "assignee"))])
-      .toEqual([""]);
-
-    const period = bar(page).locator('[data-field="created_at"]');
-    await expect(period).toHaveAttribute("data-unavailable", "");
-    await expect(period).toHaveAttribute("title", /equality filters only/);
-    const refused = await page.request.get(
-      "/api/orders?q=smith&f.created_at.greater_or_equal=2026-01-01T00:00:00Z",
-    );
-    expect(refused.status()).toBe(400);
+    expect(await cells(page, "status")).not.toContain("Done");
+    for (const title of await cells(page, "title")) {
+      expect(title.toLowerCase()).toContain("fix");
+    }
   });
 
-  test("the search stays available beside a filter and is unavailable beside a range", async ({
+  test("on the orders grid the search is unavailable beside any filter, and the server refuses it", async ({
     page,
   }) => {
     await openGrid(page, "/orders?f.region.any_of=gauteng");
-    await expect(bar(page).locator("[data-filter=search]")).toBeEnabled();
-    await search(page, "smith");
-    await expect(page).toHaveURL(/f\.region\.any_of=gauteng/);
-    await expect(page).toHaveURL(/q=smith/);
-    await openGrid(page, "/orders?f.created_at.in_period=last-7-days");
-    await expect(bar(page).locator("[data-filter=search]")).toBeDisabled();
-    await expect(bar(page).locator("[data-field=search]")).toHaveAttribute(
-      "title",
-      /equality filters only/,
+    const input = bar(page).locator("[data-filter=search]");
+    await expect(input).toHaveAttribute("aria-disabled", "true");
+    await expect(input).toHaveAttribute(
+      "aria-description",
+      "No index answers the search on this grid.",
     );
+    const refused = await page.request.get(
+      "/api/orders?q=smith&f.region.any_of=gauteng",
+    );
+    expect(refused.status()).toBe(400);
+    expect(await refused.json()).toMatchObject({ code: "search_unindexed" });
   });
 });
 
-test.describe("the narrowed-set tier", () => {
+test.describe("what the indexes answer", () => {
   const field = (page: Page, name: string) =>
     bar(page).locator(`[data-field="${name}"]`);
 
-  test("on the whole table the expensive controls are unavailable with the size, and narrowing frees them", async ({
+  test("each indexed filter is available on the whole table, and a negation says why it is not", async ({
     page,
   }) => {
     await openGrid(page, "/orders");
-    for (const name of ["total", "note"]) {
-      await expect(field(page, name)).toHaveAttribute(
-        "title",
-        /^Narrow by Status or Region first: 620.000 rows\.$/,
+    for (const name of ["total", "created_at", "customer_name", "region"]) {
+      await expect(field(page, name)).not.toHaveAttribute(
+        "data-unavailable",
+        "",
       );
-      await expect(field(page, name)).toHaveAttribute("data-unavailable", "");
     }
-    await expect(field(page, "created_at")).not.toHaveAttribute(
-      "data-unavailable",
-      "",
-    );
-    await expect(field(page, "customer_name")).not.toHaveAttribute(
-      "data-unavailable",
-      "",
-    );
     await bar(page).locator('[data-filter="customer_name.op"]').click();
     await expect(option(page, "not_contains")).toHaveAttribute(
       "aria-disabled",
       "true",
     );
-    await expect(option(page, "not_contains")).toHaveAttribute(
-      "title",
-      /^Narrow by Status or Region first: 620.000 rows\.$/,
-    );
+    await expect(
+      option(page, "not_contains").locator("[data-option-reason]"),
+    ).toHaveText("No index answers “not contains” on Customer.");
     await page.keyboard.press("Escape");
-
-    await pick(page, "status_code", "failed");
-    await expect(field(page, "total")).not.toHaveAttribute(
-      "data-unavailable",
-      "",
-    );
-    const note = bar(page).locator('[data-filter="note.value"]');
-    await expect(note).toBeEnabled();
-    await note.fill("gift");
-    await note.press("Enter");
-    await expect(page).toHaveURL(/f\.note\.contains=gift/);
-    await expect(chip(page, "filter:note:contains")).toHaveText(
-      "Note contains “gift”",
-    );
-    const matches = await apiCount(
-      page,
-      "f.status_code.any_of=failed&f.note.contains=gift",
-    );
-    expect(matches).toBeGreaterThan(0);
-    await expectCount(page, matches, "capped");
-    for (const text of await cells(page, "note")) {
-      expect(text.toLowerCase()).toContain("gift");
-    }
 
     await chooseOp(page, "total", "greater_or_equal");
     const value = bar(page).locator('[data-filter="total.value"]');
     await value.fill("200");
     await value.press("Enter");
     await expect(page).toHaveURL(/f\.total\.greater_or_equal=20000/);
+    await pick(page, "status_code", "failed");
     await expectCount(
       page,
       await apiCount(
         page,
-        "f.status_code.any_of=failed&f.note.contains=gift&f.total.greater_or_equal=20000",
+        "f.total.greater_or_equal=20000&f.status_code.any_of=failed",
       ),
-      "capped",
     );
-    await expect(page.locator("[data-chip]")).toHaveCount(4);
-
-    await page.locator('[data-chip-remove="filter:note:contains"]').click();
-    await expect(page).not.toHaveURL(/f\.note/);
-    await expect(note).toHaveValue("");
+    await expect(page.locator("[data-chip]")).toHaveCount(3);
   });
 
-  test("match any unions two filters when their rows fit the limit, and is unavailable when they do not", async ({
+  test("match any is unavailable on the orders grid with its reason, and the server refuses it", async ({
     page,
   }) => {
     const pair = "f.status_code.any_of=failed&f.channel.any_of=phone";
     await openGrid(page, `/orders?${pair}`);
-    const both = await apiCount(page, pair);
-    const any = bar(page).locator('[data-combine="or"]');
-    await expect(any).toBeEnabled();
-    await any.click();
-    await expect(page).toHaveURL(/match=any/);
-    await expect(chip(page, "combine")).toHaveText(/Match any/);
-    const either = await apiCount(page, `${pair}&match=any`);
-    expect(either).toBeGreaterThan(both);
-    await expectCount(page, either, "capped");
-    const rows = await page.request.get(
-      `/api/orders?${pair}&match=any&limit=1000`,
-    );
-    const body = (await rows.json()) as {
-      rows: { status_code: string; channel: string }[];
-    };
-    expect(
-      body.rows.every(
-        (row) => row.status_code === "failed" || row.channel === "phone",
-      ),
-    ).toBe(true);
-    expect(body.rows.some((row) => row.status_code !== "failed")).toBe(true);
-
-    await bar(page).locator('[data-combine="and"]').click();
-    await expect(page).not.toHaveURL(/match=any/);
-    await expectCount(page, both, "aggregate");
-
-    await openGrid(
-      page,
-      "/orders?f.status_code.any_of=completed&f.region.any_of=gauteng",
-    );
     await expect(bar(page).locator('[data-combine="or"]')).toBeDisabled();
-    await expect(field(page, "combine")).toHaveAttribute(
-      "title",
-      /^Narrow the filters first: .* rows\.$/,
+    await expect(bar(page).locator('[data-combine="and"]')).toHaveAttribute(
+      "aria-description",
+      "No index answers Match any on this grid.",
     );
+    const refused = await page.request.get(`/api/orders?${pair}&match=any`);
+    expect(refused.status()).toBe(400);
+    expect(await refused.json()).toMatchObject({ code: "combine_unindexed" });
   });
 
-  test("a URL over the limit is refused by the server and says how to get under it", async ({
+  test("a URL with a filter no index answers is refused by the server, and the grid opens on the default query", async ({
     page,
   }) => {
-    await page.goto("/orders?f.note.contains=gift");
-    await expect(page.locator("[data-feed-state=error]")).toContainText(
-      /more than 100.000 rows/,
-    );
     const refused = await page.request.get("/api/orders?f.note.contains=gift");
     expect(refused.status()).toBe(400);
-    expect(await refused.json()).toMatchObject({
-      code: "narrow_first",
-      params: { limit: 100000 },
+    expect(await refused.json()).toMatchObject({ code: "unindexed_query" });
+    const negated = await page.request.get(
+      "/api/orders?f.customer_name.not_contains=gift",
+    );
+    expect(await negated.json()).toMatchObject({
+      code: "filter_unindexed",
+      params: { field: "customer_name", op: "not_contains" },
     });
-    await pick(page, "status_code", "failed");
+    await openGrid(page, "/orders?f.note.contains=gift");
     await expect(page.locator("[data-feed-state=error]")).toHaveCount(0);
-    await expect(loaded(page)).toBeVisible();
-    for (const text of await cells(page, "note")) {
-      expect(text.toLowerCase()).toContain("gift");
-    }
+    await expect(page.locator("[data-chip]")).toHaveCount(1);
+    await expectCount(page, ORDERS);
   });
 
   test("the sidebar spells the reason out under each unavailable control", async ({
@@ -682,45 +600,33 @@ test.describe("the narrowed-set tier", () => {
     await page.locator("[data-part=filter-sidebar-trigger]").click();
     const sidebar = page.locator("[data-part=filter-sidebar]");
     await expect(
-      sidebar.locator('[data-field="total"] [data-field-reason]'),
-    ).toHaveText(/Narrow by Status or Region first/);
+      sidebar.locator('[data-field="combine"] [data-field-reason]'),
+    ).toHaveText("No index answers Match any on this grid.");
     await expect(
-      sidebar.locator('[data-field="customer_name"] [data-field-reason]'),
-    ).toHaveCount(0);
-    await expect(
-      sidebar.locator('[data-field="item_count"] [data-field-reason]'),
-    ).toHaveText(/Narrow by/);
+      sidebar.locator('[data-field="search"] [data-field-reason]'),
+    ).toHaveText("No index answers the search on this grid.");
+    for (const name of ["customer_name", "total", "item_count"]) {
+      await expect(
+        sidebar.locator(`[data-field="${name}"] [data-field-reason]`),
+      ).toHaveCount(0);
+    }
   });
 
-  test("the limits the host set are served, and the sizes behind the controls", async ({
-    page,
-  }) => {
+  test("the limits the application set are served", async ({ page }) => {
     const limits = await page.request.get("/api/orders/limits");
     expect(await limits.json()).toEqual({
       pageLimit: 200,
       countCap: 10000,
-      searchLimit: 500,
-      searchBudgetMs: 120,
-      narrowLimit: 100000,
       exportLimit: 50000,
       editLimit: 500,
     });
-    const sizes = await page.request.get(
-      "/api/orders/narrowed?f.status_code.any_of=failed&f.channel.any_of=phone",
+    const narrowed = await page.request.get(
+      "/api/orders/narrowed?f.status_code.any_of=failed",
     );
-    const body = (await sizes.json()) as {
-      limit: number;
-      and: { rows: number; over: boolean };
-      or: { rows: number; over: boolean };
-    };
-    expect(body.limit).toBe(100000);
-    expect(body.and.over).toBe(false);
-    expect(body.or.rows).toBeGreaterThan(body.and.rows);
+    expect(narrowed.status()).toBe(404);
   });
 
-  test("the in-memory grid takes contains and match any with no limit", async ({
-    page,
-  }) => {
+  test("the in-memory grid takes contains and match any", async ({ page }) => {
     await openGrid(page, "/memory");
     await expect(field(page, "title")).not.toHaveAttribute(
       "data-unavailable",

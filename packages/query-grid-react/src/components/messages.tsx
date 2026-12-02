@@ -517,7 +517,8 @@ export const DEFAULT_MESSAGES: QueryGridMessages = {
     "The board cannot show these filters. Clear Match any, or the filters no index answers beside a status.",
   moveFailed: "The move failed",
   reasons: {
-    filter_unindexed: ({ label, op }) => `No index answers ${op} on ${label}.`,
+    filter_unindexed: ({ label, op }) =>
+      `No index answers “${op}” on ${label}.`,
     sort_unindexed: ({ label }) => `No index sorts by ${label}.`,
     then_by_unindexed: ({ label }) =>
       `No index sorts by ${label} after the current sort.`,
@@ -595,7 +596,8 @@ export const DEFAULT_MESSAGES: QueryGridMessages = {
     too_many_edits: (params) =>
       `At most ${params.max} ${selectParamPlural(params, "max", { one: "cell", other: "cells" })} can be saved at once.`,
     unindexed_query: () => "This grid does not allow that query.",
-    filter_unindexed: ({ field, op }) => `No index answers ${op} on ${field}.`,
+    filter_unindexed: ({ field, op }) =>
+      `No index answers “${op}” on ${field}.`,
     sort_unindexed: ({ field }) => `No index sorts by ${field}.`,
     then_by_unindexed: ({ field }) =>
       `No index sorts by ${field} after the current sort.`,

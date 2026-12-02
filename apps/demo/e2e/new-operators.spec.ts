@@ -42,23 +42,14 @@ async function fillValue(page: Page, field: string, text: string) {
 }
 
 test.describe("a text filter with an index of its own", () => {
-  test("contains pages the whole table in order, and asks for three characters", async ({
-    page,
-  }) => {
+  test("contains pages the whole table in order", async ({ page }) => {
     await openGrid(page, "/orders");
     const name = bar(page).locator('[data-field="customer_name"]');
     await expect(name).toHaveAttribute("data-kind", "text");
     await expect(
       bar(page).locator('[data-filter="customer_name.op"]'),
     ).toContainText("contains");
-    await fillValue(page, "customer_name", "mo");
-    await expect(name.locator("[data-text-hint]")).toHaveText(
-      "3 characters or more",
-    );
-    await expect(page).not.toHaveURL(/f\.customer_name/);
-
     await fillValue(page, "customer_name", "mokoena");
-    await expect(name.locator("[data-text-hint]")).toHaveCount(0);
     await expect(page).toHaveURL(/f\.customer_name\.contains=mokoena/);
     await expect(chip(page, "filter:customer_name:contains")).toHaveText(
       "Customer contains “mokoena”",
@@ -77,16 +68,15 @@ test.describe("a text filter with an index of its own", () => {
     );
   });
 
-  test("takes starts with and ends with, and holds equals and the negations to the narrowed set", async ({
+  test("takes starts with and ends with, and equals and the negations are unavailable with their reasons", async ({
     page,
   }) => {
     await openGrid(page, "/orders");
     await bar(page).locator('[data-filter="customer_name.op"]').click();
     for (const op of ["equals", "not_equals", "not_contains"]) {
       await expect(option(page, op)).toHaveAttribute("aria-disabled", "true");
-      await expect(option(page, op)).toHaveAttribute(
-        "title",
-        /Narrow by Status or Region first/,
+      await expect(option(page, op).locator("[data-option-reason]")).toHaveText(
+        /^No index answers .+ on Customer\.$/,
       );
     }
     await option(page, "starts_with").click();
@@ -110,28 +100,19 @@ test.describe("a text filter with an index of its own", () => {
     }
   });
 
-  test("equals matches the whole value once a filter narrows the set", async ({
+  test("the server refuses equals and the negations on a field only a trigram index answers", async ({
     page,
   }) => {
-    const response = await page.request.get(
-      "/api/orders?f.status_code.any_of=failed&limit=1",
-    );
-    const { rows } = (await response.json()) as {
-      rows: { customer_name: string }[];
-    };
-    const [{ customer_name: name }] = rows;
-    await openGrid(page, "/orders?f.status_code.any_of=failed");
-    await chooseOp(page, "customer_name", "equals");
-    await fillValue(page, "customer_name", name);
-    await expect(page).toHaveURL(
-      new RegExp(`f\\.customer_name\\.equals=${name.replace(" ", "\\+")}`),
-    );
-    await expect(chip(page, "filter:customer_name:equals")).toHaveText(
-      `Customer equals “${name}”`,
-    );
-    await expect
-      .poll(async () => [...new Set(await cells(page, "customer_name"))])
-      .toEqual([name]);
+    for (const op of ["equals", "not_equals", "not_contains"]) {
+      const refused = await page.request.get(
+        `/api/orders?f.status_code.any_of=failed&f.customer_name.${op}=mokoena`,
+      );
+      expect(refused.status()).toBe(400);
+      expect(await refused.json()).toMatchObject({
+        code: "filter_unindexed",
+        params: { field: "customer_name", op },
+      });
+    }
   });
 
   test("a second filter on the same field, from the URL, narrows it further", async ({
@@ -139,13 +120,13 @@ test.describe("a text filter with an index of its own", () => {
   }) => {
     const first =
       "f.status_code.any_of=failed&f.customer_name.contains=mokoena";
-    const second = `${first}&f.customer_name.not_contains=th`;
+    const second = `${first}&f.customer_name.starts_with=L`;
     await openGrid(page, `/orders?${second}`);
     await expect(chip(page, "filter:customer_name:contains")).toHaveText(
       "Customer contains “mokoena”",
     );
-    await expect(chip(page, "filter:customer_name:not_contains:1")).toHaveText(
-      "Customer not contains “th”",
+    await expect(chip(page, "filter:customer_name:starts_with:1")).toHaveText(
+      "Customer starts with “L”",
     );
     const one = await apiCount(page, first);
     const both = await apiCount(page, second);
@@ -153,18 +134,18 @@ test.describe("a text filter with an index of its own", () => {
     await expectCount(page, both, "capped");
     for (const name of await cells(page, "customer_name")) {
       expect(name.toLowerCase()).toContain("mokoena");
-      expect(name.toLowerCase()).not.toContain("th");
+      expect(name.toLowerCase().startsWith("l")).toBe(true);
     }
     await page
       .locator('[data-chip-remove="filter:customer_name:contains"]')
       .click();
     await expect(page).not.toHaveURL(/customer_name\.contains/);
-    await expect(page).toHaveURL(/f\.customer_name\.not_contains=th/);
+    await expect(page).toHaveURL(/f\.customer_name\.starts_with=L/);
   });
 });
 
 test.describe("comparisons and ranges, on the server", () => {
-  test("greater than leaves the bound out, and not between is everything outside", async ({
+  test("greater than leaves the bound out, between keeps it, and not between is unavailable", async ({
     page,
   }) => {
     const failed = "f.status_code.any_of=failed";
@@ -186,27 +167,36 @@ test.describe("comparisons and ranges, on the server", () => {
     expect(over).toBeLessThanOrEqual(from);
     await expectCount(page, over, "capped");
 
-    await chooseOp(page, "total", "not_between");
+    await chooseOp(page, "total", "between");
     const min = bar(page).locator('[data-filter="total.min"]');
     const max = bar(page).locator('[data-filter="total.max"]');
     await min.fill("100");
     await min.press("Enter");
     await max.fill("900");
     await max.press("Enter");
-    await expect(page).toHaveURL(/f\.total\.not_between=10000\.\.90000/);
-    await expect(chip(page, "filter:total:not_between")).toHaveText(
-      /^Total not between R\s100,00 and R\s900,00$/,
-    );
-    const outside = await apiCount(
-      page,
-      `${failed}&f.total.not_between=10000..90000`,
+    await expect(page).toHaveURL(/f\.total\.between=10000\.\.90000/);
+    await expect(chip(page, "filter:total:between")).toHaveText(
+      /^Total between R\s100,00 and R\s900,00$/,
     );
     const inside = await apiCount(
       page,
       `${failed}&f.total.between=10000..90000`,
     );
-    expect(outside + inside).toBe(await apiCount(page, failed));
-    await expectCount(page, outside, "capped");
+    await expectCount(page, inside, "capped");
+
+    await bar(page).locator('[data-filter="total.op"]').click();
+    await expect(option(page, "not_between")).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+    await expect(
+      option(page, "not_between").locator("[data-option-reason]"),
+    ).toHaveText("No index answers “not between” on Total.");
+    await page.keyboard.press("Escape");
+    const refused = await page.request.get(
+      `/api/orders?${failed}&f.total.not_between=10000..90000`,
+    );
+    expect(refused.status()).toBe(400);
   });
 
   test("a date takes on with one day, and the index answers it on the sort", async ({

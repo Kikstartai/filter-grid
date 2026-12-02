@@ -247,7 +247,7 @@ export const AR_MESSAGES: QueryGridMessages = {
   moveFailed: "فشل النقل",
   reasons: {
     filter_unindexed: ({ label, op }) =>
-      `لا يجيب أي فهرس عن ${op} على ${label}.`,
+      `لا يجيب أي فهرس عن «${op}» على ${label}.`,
     sort_unindexed: ({ label }) => `لا يفرز أي فهرس حسب ${label}.`,
     then_by_unindexed: ({ label }) =>
       `لا يفرز أي فهرس حسب ${label} بعد الفرز الحالي.`,
@@ -332,7 +332,7 @@ export const AR_MESSAGES: QueryGridMessages = {
       `الحد الأقصى للخلايا المحفوظة في المرة: ${max}.`,
     unindexed_query: () => "لا تسمح هذه الشبكة بهذا الاستعلام.",
     filter_unindexed: ({ field, op }) =>
-      `لا يجيب أي فهرس عن ${op} على ${field}.`,
+      `لا يجيب أي فهرس عن «${op}» على ${field}.`,
     sort_unindexed: ({ field }) => `لا يفرز أي فهرس حسب ${field}.`,
     then_by_unindexed: ({ field }) =>
       `لا يفرز أي فهرس حسب ${field} بعد الفرز الحالي.`,

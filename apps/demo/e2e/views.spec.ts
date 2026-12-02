@@ -120,9 +120,13 @@ test("grid, list and board keep the query", async ({ page }) => {
   await expect(page).toHaveURL(/view=board/);
   await expect(page.locator("[data-column]")).toHaveCount(7);
   await expect(page.locator("[data-column] [data-card]").first()).toBeVisible();
-  for (const text of await texts(page.locator("[data-column-count]"))) {
-    expect(text).toBe("");
-  }
+  await expect
+    .poll(async () =>
+      (await texts(page.locator("[data-column-count]"))).every((text) =>
+        /^\d[\d\s]*\+?$/.test(text),
+      ),
+    )
+    .toBe(true);
   await expect(
     page.locator('[data-chip="filter:region:any_of"]'),
   ).toBeVisible();
@@ -147,10 +151,10 @@ test("URL round-trip", async ({ page }) => {
   expect(await urlPath(page)).toBe(
     "/orders?f.status_code.any_of=shipped&f.region.any_of=gauteng&sort=created_at.asc&view=list",
   );
-  await openGrid(page, "/orders?f.channel.any_of=web&sort=total.desc");
+  await openGrid(page, "/orders?f.total.not_equals=100000");
   await expect.poll(() => urlPath(page)).toBe("/orders");
   await expect(page.locator("[data-chip]")).toHaveCount(1);
-  await expect(countValue(page)).toHaveAttribute("data-count", "620000");
+  await expect(countValue(page)).toHaveAttribute("data-count", "10000");
 });
 
 test("virtualised board columns page by 50", async ({ page }) => {

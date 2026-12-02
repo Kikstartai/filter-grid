@@ -244,8 +244,12 @@ export function GroupControl() {
           explainUnavailable(query, target, capabilities),
         );
   const thenFields = capabilities.groupFields.filter((key) => key !== lead);
+  const unavailable =
+    lead === null && (editing || availability.groups.length === 0);
   return (
     <BaseGroupControl
+      disabled={unavailable}
+      reason={unavailable ? explain({ kind: "group", field: fields[0] }) : null}
       options={fields.map((key) => {
         const available =
           !editing && (availability.groups.includes(key) || lead === key);

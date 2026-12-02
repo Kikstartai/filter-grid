@@ -1,7 +1,6 @@
 import type { Page } from "@playwright/test";
 
 import {
-  apiCount,
   bar,
   expect,
   loaded,
@@ -36,216 +35,105 @@ async function cells(page: Page, field: string): Promise<string[]> {
   return texts(page.locator(`.qg-cell[data-field=${field}]`));
 }
 
-test.describe("grouping by the counted field", () => {
-  test("the headers come from the aggregate table and a collapsed group loads no rows", async ({
+async function countOf(page: Page, value: string): Promise<number> {
+  const text = await groupCount(page, value).textContent();
+  return Number(text?.replace(/\D/g, ""));
+}
+
+test.describe("grouping on the orders grid", () => {
+  test("it is unavailable with its reason, and the server refuses it", async ({
     page,
   }) => {
-    const pages: string[] = [];
-    page.on("request", (request) => {
-      const url = new URL(request.url());
-      if (url.pathname === "/api/orders" && url.searchParams.has("limit")) {
-        pages.push(url.search);
-      }
-    });
     await openGrid(page, "/orders");
-    await groupBy(page, "status_code");
-    await expect(page.locator("[data-group]")).toHaveCount(7);
+    const trigger = bar(page).locator("[data-filter=group]");
+    await expect(trigger).toHaveAttribute(
+      "aria-description",
+      "No index answers grouping on this grid.",
+    );
+    await expect(
+      bar(page).locator('[data-field="group"][data-unavailable]'),
+    ).toBeVisible();
+    await trigger.click();
+    await page.keyboard.press("Escape");
+    await expect(page).not.toHaveURL(/group=/);
+    const refused = await page.request.get(
+      "/api/orders/groups?group=status_code",
+    );
+    expect(refused.status()).toBe(400);
+    expect(await refused.json()).toMatchObject({ code: "group_unindexed" });
+    const unknown = await page.request.get(
+      "/api/orders/groups?group=customer_name",
+    );
+    expect(unknown.status()).toBe(400);
+  });
+
+  test("a typed URL with a group falls back to the ungrouped grid", async ({
+    page,
+  }) => {
+    await openGrid(page, "/orders?group=status_code");
+    await expect(page.locator("[data-group]")).toHaveCount(0);
+    await expect(loaded(page)).toHaveAttribute("data-value", "500");
+  });
+});
+
+test.describe("grouping in the in-memory grid", () => {
+  test("the headers count and sum each group and a collapsed group loads no rows", async ({
+    page,
+  }) => {
+    await openGrid(page, "/memory");
+    await groupBy(page, "status");
+    await expect(page.locator("[data-group]")).toHaveCount(4);
     expect(
       await page
         .locator("[data-group]")
         .evaluateAll((rows) =>
           rows.map((row) => row.getAttribute("data-group")),
         ),
-    ).toEqual([
-      "completed",
-      "shipped",
-      "paid",
-      "pending",
-      "cancelled",
-      "refunded",
-      "failed",
-    ]);
-    const failed = await apiCount(page, "f.status_code.any_of=failed");
-    await expect
-      .poll(async () =>
-        (await groupCount(page, "failed").textContent())?.replace(/\D/g, ""),
-      )
-      .toBe(String(failed));
-    await expect(group(page, "failed")).toContainText("Total sum");
-    await expect(group(page, "failed")).toContainText("Items sum");
+    ).toEqual(["todo", "doing", "review", "done"]);
+    await expect(group(page, "done")).toContainText("Budget sum");
     await expect(dataRows(page)).toHaveCount(0);
     await expect(page.locator('[data-chip="group"]')).toHaveText(
       /Group: Status/,
     );
-    const before = pages.length;
+    const done = await countOf(page, "done");
+    expect(done).toBeGreaterThan(50);
 
-    await toggle(page, "failed").click();
-    await expect(toggle(page, "failed")).toHaveAttribute(
-      "aria-expanded",
-      "true",
-    );
+    await toggle(page, "done").click();
+    await expect(toggle(page, "done")).toHaveAttribute("aria-expanded", "true");
     await expect(loaded(page)).toHaveAttribute("data-value", "50");
-    expect(pages.length).toBe(before + 1);
-    expect(pages[before]).toContain("f.status_code.any_of=failed");
-    expect(pages[before]).not.toContain("group=");
-    expect(new Set(await cells(page, "status_code"))).toEqual(
-      new Set(["Failed"]),
-    );
+    expect(new Set(await cells(page, "status"))).toEqual(new Set(["Done"]));
 
     await scrollToEnd(page);
-    await page.locator('[data-group-more="failed"]').click();
-    await expect(loaded(page)).toHaveAttribute("data-value", "100");
-    expect(pages[before + 1]).toContain("cursor=");
+    await page.locator('[data-group-more="done"]').click();
+    await expect(loaded(page)).toHaveAttribute(
+      "data-value",
+      String(Math.min(done, 100)),
+    );
 
     await scroller(page).evaluate((element) => element.scrollTo({ top: 0 }));
-    await toggle(page, "failed").click();
+    await toggle(page, "done").click();
     await expect(dataRows(page)).toHaveCount(0);
-    await toggle(page, "failed").click();
-    await expect(loaded(page)).toHaveAttribute("data-value", "100");
-    expect(pages.length).toBe(before + 2);
-
-    await toggle(page, "refunded").click();
-    await expect(loaded(page)).toHaveAttribute("data-value", "150");
-    await expect
-      .poll(async () => new Set(await cells(page, "status_code")).size)
-      .toBeGreaterThanOrEqual(1);
 
     await page.locator('[data-chip-remove="group"]').click();
     await expect(page).not.toHaveURL(/group=/);
     await expect(page.locator("[data-group]")).toHaveCount(0);
-    await expect(loaded(page)).toHaveAttribute("data-value", "500");
-  });
-
-  test("under another filter the headers fall back to capped live counts", async ({
-    page,
-  }) => {
-    await openGrid(page, "/orders?f.region.any_of=gauteng&group=status_code");
-    await expect(page.locator("[data-group]")).toHaveCount(7);
-    await expect(groupCount(page, "completed")).toHaveText(/^10.000\+ rows$/);
-    const failed = await apiCount(
-      page,
-      "f.region.any_of=gauteng&f.status_code.any_of=failed",
-    );
-    await expect
-      .poll(async () =>
-        (await groupCount(page, "failed").textContent())?.replace(/\D/g, ""),
-      )
-      .toBe(String(failed));
-    await expect(group(page, "failed")).not.toContainText("Total sum");
-    await toggle(page, "failed").click();
-    await expect(loaded(page)).toHaveAttribute(
-      "data-value",
-      String(Math.min(failed, 50)),
-    );
-    expect(new Set(await cells(page, "region"))).toEqual(new Set(["Gauteng"]));
+    await expect(loaded(page)).toHaveAttribute("data-value", /\d+/);
   });
 
   test("the group headers answer the keyboard", async ({ page }) => {
-    await openGrid(page, "/orders?group=status_code");
-    await toggle(page, "failed").focus();
+    await openGrid(page, "/memory?group=status");
+    await toggle(page, "done").click();
+    await expect(toggle(page, "done")).toHaveAttribute("aria-expanded", "true");
     await page.keyboard.press("Enter");
-    await expect(toggle(page, "failed")).toHaveAttribute(
-      "aria-expanded",
-      "true",
-    );
-    await expect(loaded(page)).toHaveAttribute("data-value", "50");
-    await page.keyboard.press("Space");
-    await expect(toggle(page, "failed")).toHaveAttribute(
+    await expect(toggle(page, "done")).toHaveAttribute(
       "aria-expanded",
       "false",
     );
-  });
-});
-
-test.describe("grouping by another equality field", () => {
-  test("it is unavailable on the whole table and available over a narrowed set", async ({
-    page,
-  }) => {
-    await openGrid(page, "/orders");
-    await bar(page).locator("[data-filter=group]").click();
-    await expect(page.locator('[data-option="region"]')).toHaveAttribute(
-      "title",
-      /^Narrow by .* first: 620.000 rows\.$/,
-    );
-    await expect(
-      page.locator('[data-option="status_code"]'),
-    ).not.toHaveAttribute("title", /.+/);
-    await page.keyboard.press("Escape");
-
-    await pick(page, "status_code", "failed");
-    await expect
-      .poll(async () => {
-        await bar(page).locator("[data-filter=group]").click();
-        const title = await page
-          .locator('[data-option="region"]')
-          .getAttribute("title");
-        await page.keyboard.press("Escape");
-        return title;
-      })
-      .toBeNull();
-    await groupBy(page, "region");
-    const failed = await apiCount(page, "f.status_code.any_of=failed");
-    await expect
-      .poll(async () => page.locator("[data-group]").count())
-      .toBeGreaterThan(5);
-    const response = await page.request.get(
-      "/api/orders/groups?f.status_code.any_of=failed&group=region",
-    );
-    const body = (await response.json()) as {
-      source: string;
-      groups: { value: string; count: number }[];
-    };
-    expect(body.source).toBe("live");
-    expect(body.groups.reduce((sum, item) => sum + item.count, 0)).toBe(failed);
-    const [largest] = [...body.groups].sort((a, b) => b.count - a.count);
-    await expect
-      .poll(async () =>
-        (await groupCount(page, largest.value).textContent())?.replace(
-          /\D/g,
-          "",
-        ),
-      )
-      .toBe(String(largest.count));
-    await toggle(page, largest.value).click();
+    await page.keyboard.press("Space");
+    await expect(toggle(page, "done")).toHaveAttribute("aria-expanded", "true");
     await expect(loaded(page)).toHaveAttribute("data-value", "50");
-    expect(new Set(await cells(page, "status_code"))).toEqual(
-      new Set(["Failed"]),
-    );
-    expect(new Set(await cells(page, "region")).size).toBe(1);
   });
 
-  test("an empty value is its own group", async ({ page }) => {
-    await openGrid(
-      page,
-      "/orders?f.created_at.in_period=last-30-days&group=assignee",
-    );
-    await expect(group(page, "_empty")).toContainText("(blank)");
-    await expect(group(page, "glen")).toContainText("Glen Kitchen");
-    await toggle(page, "_empty").click();
-    await expect(loaded(page)).toHaveAttribute("data-value", "50");
-    expect(new Set(await cells(page, "assignee"))).toEqual(new Set([""]));
-  });
-
-  test("a URL over the limit is refused with the way to get under it", async ({
-    page,
-  }) => {
-    await page.goto("/orders?group=region");
-    await expect(page.locator("[data-feed-state=error]")).toContainText(
-      /more than 100.000 rows/,
-    );
-    const refused = await page.request.get("/api/orders/groups?group=region");
-    expect(refused.status()).toBe(400);
-    expect(((await refused.json()) as { code: string }).code).toBe(
-      "narrow_first",
-    );
-    const unknown = await page.request.get(
-      "/api/orders/groups?group=customer_name",
-    );
-    expect(unknown.status()).toBe(400);
-  });
-});
-
-test.describe("grouping in the in-memory grid", () => {
   test("any equality field groups, with counts that add up and rows per group", async ({
     page,
   }) => {
@@ -268,110 +156,95 @@ test.describe("grouping in the in-memory grid", () => {
       "false",
     );
   });
+
+  test("an empty value is its own group", async ({ page }) => {
+    await openGrid(page, "/editing?group=note");
+    await expect(group(page, "_empty")).toContainText("(blank)");
+    await toggle(page, "_empty").click();
+    await expect(dataRows(page).first()).toBeVisible();
+    expect(new Set(await cells(page, "note"))).toEqual(new Set([""]));
+  });
 });
 
 test.describe("grouping under right to left", () => {
   test("the headers render and the collapsed chevron mirrors", async ({
     page,
   }) => {
-    await openGrid(page, "/rtl?group=status_code");
-    await expect(page.locator("[data-group]")).toHaveCount(7);
-    const chevron = toggle(page, "failed").locator(".qg-group-chevron");
+    await openGrid(page, "/localized/ar?group=status");
+    await expect(page.locator("[data-group]")).toHaveCount(4);
+    const chevron = toggle(page, "done").locator(".qg-group-chevron");
     expect(
       await chevron.evaluate((element) => getComputedStyle(element).transform),
     ).toBe("matrix(-1, 0, 0, 1, 0, 0)");
     const [cellBox, gridBox] = await Promise.all([
-      toggle(page, "failed").boundingBox(),
+      toggle(page, "done").boundingBox(),
       scroller(page).boundingBox(),
     ]);
     expect(cellBox!.x + cellBox!.width).toBeGreaterThan(
       gridBox!.x + gridBox!.width / 2,
     );
-    await toggle(page, "failed").click();
-    await expect(loaded(page)).toHaveAttribute("data-value", "50");
+    await toggle(page, "done").click();
+    await expect(loaded(page)).toHaveAttribute("data-value", /\d+/);
+    await expect(dataRows(page).first()).toBeVisible();
   });
 });
 
 test.describe("two group levels", () => {
-  const parentKey = '["failed"]';
-  const leafKey = '["failed","web"]';
+  const parentKey = '["done"]';
+  const leafKey = '["done","growth"]';
 
-  test("status then channel nests exact headers with averages, and a leaf loads its own rows", async ({
+  test("status then team nests headers with averages, and a leaf loads its own rows", async ({
     page,
   }) => {
-    const pages: string[] = [];
-    page.on("request", (request) => {
-      const url = new URL(request.url());
-      if (url.pathname === "/api/orders" && url.searchParams.has("limit")) {
-        pages.push(url.search);
-      }
-    });
-    await openGrid(page, "/orders?group=status_code");
-    await expect(page.locator("[data-group]")).toHaveCount(7);
+    await openGrid(page, "/memory?group=status");
+    await expect(page.locator("[data-group]")).toHaveCount(4);
     await bar(page).locator("[data-filter=subgroup]").click();
-    await page.locator('[data-option="channel"]').click();
-    await expect(page).toHaveURL(/group=status_code(%2C|,)channel/);
+    await page.locator('[data-option="team"]').click();
+    await expect(page).toHaveURL(/group=status(%2C|,)team/);
     await expect(page.locator('[data-chip="subgroup"]')).toHaveText(
-      /Then group: Channel/,
+      /Then group: Team/,
     );
-    await expect(page.locator('[data-group][data-depth="0"]')).toHaveCount(7);
+    await expect(page.locator('[data-group][data-depth="0"]')).toHaveCount(4);
     await expect(page.locator('[data-group][data-depth="1"]')).toHaveCount(0);
-    await expect(group(page, parentKey)).toContainText("Total average");
-    expect(pages).toEqual([]);
+    await expect(group(page, parentKey)).toContainText("Budget average");
 
     await toggle(page, parentKey).click();
-    await expect(page.locator('[data-group][data-depth="1"]')).toHaveCount(5);
+    await expect(page.locator('[data-group][data-depth="1"]')).toHaveCount(4);
     await expect(dataRows(page)).toHaveCount(0);
-    expect(pages).toEqual([]);
-    const leafCount = await apiCount(
-      page,
-      "f.status_code.any_of=failed&f.channel.any_of=web",
+    const children = await page
+      .locator('[data-group][data-depth="1"] [data-group-count]')
+      .evaluateAll((items) =>
+        items.map((item) => Number(item.textContent?.replace(/\D/g, ""))),
+      );
+    expect(children.reduce((sum, count) => sum + count, 0)).toBe(
+      await countOf(page, parentKey),
     );
-    await expect
-      .poll(async () =>
-        (await groupCount(page, leafKey).textContent())?.replace(/\D/g, ""),
-      )
-      .toBe(String(leafCount));
-    await expect(group(page, leafKey)).toContainText("Items average");
+    await expect(group(page, leafKey)).toContainText("Budget average");
 
     await toggle(page, leafKey).click();
     await expect(dataRows(page).first()).toBeVisible();
-    expect(pages).toHaveLength(1);
-    expect(pages[0]).toContain("f.status_code.any_of=failed");
-    expect(pages[0]).toContain("f.channel.any_of=web");
-    expect(new Set(await cells(page, "status_code"))).toEqual(
-      new Set(["Failed"]),
-    );
+    expect(new Set(await cells(page, "status"))).toEqual(new Set(["Done"]));
+    expect(new Set(await cells(page, "team"))).toEqual(new Set(["Growth"]));
 
     await toggle(page, parentKey).click();
     await expect(dataRows(page)).toHaveCount(0);
     await expect(page.locator('[data-group][data-depth="1"]')).toHaveCount(0);
     await toggle(page, parentKey).click();
     await expect(dataRows(page).first()).toBeVisible();
-    expect(pages).toHaveLength(1);
 
     await page.locator('[data-chip-remove="subgroup"]').click();
-    await expect(page).toHaveURL(/group=status_code(&|$)/);
+    await expect(page).toHaveURL(/group=status(&|$)/);
     await expect(page.locator('[data-group][data-depth="1"]')).toHaveCount(0);
-  });
-
-  test("under a filter the aggregate cannot hold the second level is unavailable, with its reason", async ({
-    page,
-  }) => {
-    await openGrid(page, "/orders?f.region.any_of=gauteng&group=status_code");
-    const then = bar(page).locator('[data-field="subgroup"]');
-    await expect(then).toHaveAttribute("data-unavailable", "");
-    await expect(then).toHaveAttribute("title", /filters on counted fields/);
   });
 
   test("the totals footer shows an average beside each sum", async ({
     page,
   }) => {
-    await openGrid(page, "/orders?f.status_code.any_of=failed");
+    await openGrid(page, "/memory?f.team.any_of=growth");
     const average = page.locator(
-      '[data-part="grid-totals"] [data-total-field="total"] [data-total-average]',
+      '[data-part="grid-totals"] [data-total-field="budget"] [data-total-average]',
     );
     await expect(average).toHaveText(/^avg /);
-    await expect(average).toHaveAttribute("title", "Total average");
+    await expect(average).toHaveAttribute("title", "Budget average");
   });
 });

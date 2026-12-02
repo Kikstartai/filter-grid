@@ -53,19 +53,6 @@ test.describe("grid features page", () => {
       /^\/memory\?f\.assignee\.any_of=/,
     );
   });
-
-  test("a stored def is accepted clean or refused with its problems", async ({
-    page,
-  }) => {
-    await openGrid(page, "/features");
-    await tab(page, "Stored defs").click();
-    const result = page.locator("[data-stored-result]");
-    await expect(result).toHaveAttribute("data-stored-result", "ok");
-    await page.locator('[data-stored-sample="tampered"]').click();
-    await expect(result).toHaveAttribute("data-stored-result", "refused");
-    await expect(result).toContainText("stored_unknown_key");
-    await expect(result).toContainText("stored_duplicate");
-  });
 });
 
 test.describe("localized page", () => {

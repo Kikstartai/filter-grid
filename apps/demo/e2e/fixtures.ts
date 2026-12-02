@@ -74,7 +74,7 @@ export async function apiCount(page: Page, query: string): Promise<number> {
 export async function expectCount(
   page: Page,
   count: number,
-  source = "aggregate",
+  source = "capped",
 ) {
   await expect(countValue(page)).toHaveAttribute("data-count", String(count));
   await expect(countValue(page)).toHaveAttribute("data-count-source", source);

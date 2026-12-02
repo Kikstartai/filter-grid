@@ -2,6 +2,8 @@ import type { Page } from "@playwright/test";
 
 import { center, dragTo, expect, open, test } from "./fixtures";
 
+const BOARD = "/orders?view=board&f.channel.any_of=phone";
+
 async function laneCounts(page: Page): Promise<Record<string, number>> {
   return page
     .locator("[data-column-count]")
@@ -29,16 +31,30 @@ async function firstCard(page: Page, lane: string): Promise<string> {
   return (await card.getAttribute("data-card")) ?? "";
 }
 
-test.describe.configure({ mode: "serial" });
+async function laneCards(page: Page, lane: string, n: number) {
+  const cards = page.locator(`[data-column="${lane}"] [data-card]`);
+  await expect(cards.nth(n - 1)).toBeVisible();
+  return (
+    await cards.evaluateAll((elements) =>
+      elements.map((element) => element.getAttribute("data-card") ?? ""),
+    )
+  ).slice(0, n);
+}
 
-test("board moves by keyboard and pointer, through the aggregate", async ({
-  page,
-}) => {
-  await open(page, "/orders?view=board");
+async function openBoard(page: Page) {
+  await open(page, BOARD);
   await expect(page.locator("[data-column]")).toHaveCount(7);
   await expect
     .poll(async () => Object.keys(await laneCounts(page)).length)
     .toBe(7);
+}
+
+test.describe.configure({ mode: "serial" });
+
+test("board moves by keyboard and pointer, and the lane counts follow", async ({
+  page,
+}) => {
+  await openBoard(page);
   const before = await laneCounts(page);
 
   const pending = await firstCard(page, "pending");
@@ -61,35 +77,43 @@ test("board moves by keyboard and pointer, through the aggregate", async ({
   await expect.poll(() => laneOf(page, completed)).toBe("refunded");
   await page.keyboard.press("Escape");
   await expect.poll(() => laneOf(page, completed)).toBe("completed");
+});
 
-  const afterKeys = await laneCounts(page);
-  const paid = await firstCard(page, "paid");
-  const target = page.locator(
-    '[data-column="shipped"] [data-card]:nth-of-type(3)',
-  );
-  const at = Number(await target.getAttribute("data-index"));
-  await dragTo(page, page.locator(`[data-card="${paid}"]`), target);
-  await expect.poll(() => laneOf(page, paid)).toBe("shipped");
-  const landed = Number(
-    await page.locator(`[data-card="${paid}"]`).getAttribute("data-index"),
-  );
-  expect([at, at + 1]).toContain(landed);
+test("journey 6: a move to another lane and a move within a lane both persist through the application's callbacks", async ({
+  page,
+}) => {
+  await openBoard(page);
+  const counts = await laneCounts(page);
+  const moving = await firstCard(page, "pending");
+  const target = page.locator('[data-column="paid"] [data-card]').nth(1);
+  await dragTo(page, page.locator(`[data-card="${moving}"]`), target);
+  await expect.poll(() => laneOf(page, moving)).toBe("paid");
   await expect
     .poll(async () => (await laneCounts(page)).paid)
-    .toBe(afterKeys.paid - 1);
+    .toBe(counts.paid + 1);
+
+  const [first, second, third] = await laneCards(page, "shipped", 3);
+  await dragTo(
+    page,
+    page.locator(`[data-card="${first}"]`),
+    page.locator(`[data-card="${third}"]`),
+  );
   await expect
-    .poll(async () => (await laneCounts(page)).shipped)
-    .toBe(afterKeys.shipped + 1);
-  await expect(page.locator("[data-board-message]")).not.toBeEmpty();
+    .poll(async () => (await laneCards(page, "shipped", 3))[0])
+    .toBe(second);
+  const placed = await laneCards(page, "shipped", 3);
+  expect(placed).toContain(first);
+
+  await page.reload();
+  await expect(page.locator("[data-column]")).toHaveCount(7);
+  await expect.poll(() => laneOf(page, moving)).toBe("paid");
+  await expect.poll(() => laneCards(page, "shipped", 3)).toEqual(placed);
 });
 
 test("the board refuses a move the transitions do not allow", async ({
   page,
 }) => {
-  await open(page, "/orders?view=board");
-  await expect
-    .poll(async () => Object.keys(await laneCounts(page)).length)
-    .toBe(7);
+  await openBoard(page);
   const before = await laneCounts(page);
 
   const across = await firstCard(page, "paid");
@@ -111,4 +135,13 @@ test("the board refuses a move the transitions do not allow", async ({
   await page.mouse.up();
   await expect.poll(() => laneOf(page, gap)).toBe("paid");
   expect(await laneCounts(page)).toEqual(before);
+});
+
+test("on the whole table a lane over the cap shows a capped count", async ({
+  page,
+}) => {
+  await open(page, "/orders?view=board");
+  await expect(page.locator('[data-column-count="completed"]')).toHaveText(
+    /^10.000\+$/,
+  );
 });

@@ -107,9 +107,9 @@ test("resize while scrolled sideways keeps the pinned columns in place", async (
     expect.any(Number),
   ]);
   expect((await offsets(page, ".qg-row [data-field=order_number]"))[0]).toBe(
-    41,
+    73,
   );
-  expect(await offsets(page, "[data-header=order_number]")).toEqual([41, 1]);
+  expect(await offsets(page, "[data-header=order_number]")).toEqual([73, 1]);
   expect(await offsets(page, "[data-part=grid-header]")).toEqual([
     expect.any(Number),
     1,
@@ -143,9 +143,9 @@ test("virtualised scroll and keyset paging", async ({ page }) => {
 test("rows after an in-memory re-sort have no gap or overlap", async ({
   page,
 }) => {
-  await openGrid(page, "/orders?q=zanele+dlamini");
-  await expect(loaded(page)).toHaveAttribute("data-value", "34");
-  for (const field of ["total", "total", "created_at", "created_at"]) {
+  await openGrid(page, "/memory?q=lerato+mokoena");
+  await expect(loaded(page)).toHaveAttribute("data-value", /^\d+$/);
+  for (const field of ["budget", "budget", "due_at", "due_at"]) {
     const before = page.url();
     await page.locator(`[data-header-sort="${field}"]`).click();
     await expect(page).not.toHaveURL(before);
@@ -281,7 +281,7 @@ test("pin and visibility survive a reload, and Reset restores the def", async ({
       "data-pinned",
       "",
     );
-    expect((await offsets(page, "[data-header=customer_name]"))[0]).toBe(151);
+    expect((await offsets(page, "[data-header=customer_name]"))[0]).toBe(183);
   };
   await expectPinned();
   await scroller(page).evaluate((element) => element.scrollTo(600, 0));

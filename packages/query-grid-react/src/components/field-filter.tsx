@@ -839,7 +839,7 @@ function OpSelect({ field, ops, op, disabled, onOpChange }: OpSelectProps) {
       disabled={disabled}
       onValueChange={(next: string | null) => {
         const chosen = ops.find((item) => item.op === next);
-        if (chosen) {
+        if (chosen && !chosen.disabled) {
           onOpChange(chosen.op);
         }
       }}

@@ -152,7 +152,10 @@ test("URL round-trip", async ({ page }) => {
     "/orders?f.status_code.any_of=shipped&f.region.any_of=gauteng&sort=created_at.asc&layout=list",
   );
   await openGrid(page, "/orders?f.total.not_equals=100000");
-  await expect(page.locator("[data-chip]")).toHaveCount(1);
+  await expect(page.locator("[data-chip]")).toHaveCount(2);
+  await expect(
+    page.locator('[data-chip="filter:total:not_equals"]'),
+  ).toBeVisible();
   await expect(countValue(page)).toHaveAttribute("data-count", "10000");
   expect(await urlPath(page)).toBe("/orders?f.total.not_equals=100000");
 });

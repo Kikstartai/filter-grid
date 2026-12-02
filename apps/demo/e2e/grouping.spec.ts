@@ -41,38 +41,63 @@ async function countOf(page: Page, value: string): Promise<number> {
 }
 
 test.describe("grouping on the orders grid", () => {
-  test("it is unavailable with its reason, and the server refuses it", async ({
+  test("it runs live: each status header counts its orders and opens its rows", async ({
     page,
   }) => {
     await openGrid(page, "/orders");
     const trigger = bar(page).locator("[data-filter=group]");
-    await expect(trigger).toHaveAttribute(
-      "aria-description",
-      "No index answers grouping on this grid.",
-    );
+    await expect(trigger).not.toHaveAttribute("aria-disabled", "true");
     await expect(
       bar(page).locator('[data-field="group"][data-unavailable]'),
-    ).toBeVisible();
-    await trigger.click();
-    await page.keyboard.press("Escape");
-    await expect(page).not.toHaveURL(/group=/);
-    const refused = await page.request.get(
+    ).toHaveCount(0);
+    await groupBy(page, "status_code");
+    await expect(page.locator("[data-group]")).toHaveCount(7);
+    await expect(dataRows(page)).toHaveCount(0);
+    const answered = await page.request.get(
       "/api/orders/groups?group=status_code",
     );
-    expect(refused.status()).toBe(400);
-    expect(await refused.json()).toMatchObject({ code: "group_unindexed" });
-    const unknown = await page.request.get(
-      "/api/orders/groups?group=customer_name",
+    expect(answered.status()).toBe(200);
+    const { groups } = (await answered.json()) as {
+      groups: { value: string; count: number }[];
+    };
+    const paid = groups.find((item) => item.value === "paid");
+    expect(paid?.count).toBeGreaterThan(0);
+    expect(await countOf(page, "paid")).toBe(paid?.count);
+    await toggle(page, "paid").click();
+    await expect(toggle(page, "paid")).toHaveAttribute("aria-expanded", "true");
+    await expect(dataRows(page).first()).toBeVisible();
+    expect(new Set(await cells(page, "status_code"))).toEqual(
+      new Set(["Paid"]),
     );
-    expect(unknown.status()).toBe(400);
   });
 
-  test("a typed URL with a group falls back to the ungrouped grid", async ({
+  test("a typed URL with two levels nests region under status", async ({
     page,
   }) => {
-    await openGrid(page, "/orders?group=status_code");
-    await expect(page.locator("[data-group]")).toHaveCount(0);
-    await expect(loaded(page)).toHaveAttribute("data-value", "500");
+    await openGrid(page, "/orders?group=status_code,region");
+    await expect(page.locator('[data-group][data-depth="0"]')).toHaveCount(7);
+    await expect(page.locator('[data-group][data-depth="1"]')).toHaveCount(0);
+    await toggle(page, '["paid"]').click();
+    await expect
+      .poll(() => page.locator('[data-group][data-depth="1"]').count())
+      .toBeGreaterThan(1);
+    const answered = await page.request.get(
+      "/api/orders/groups?group=region&f.status_code.any_of=paid",
+    );
+    expect(answered.status()).toBe(200);
+    const { groups } = (await answered.json()) as {
+      groups: { value: string; count: number }[];
+    };
+    const leaf = '["paid","gauteng"]';
+    expect(await countOf(page, leaf)).toBe(
+      groups.find((item) => item.value === "gauteng")?.count,
+    );
+    await toggle(page, leaf).click();
+    await expect(dataRows(page).first()).toBeVisible();
+    expect(new Set(await cells(page, "status_code"))).toEqual(
+      new Set(["Paid"]),
+    );
+    expect(new Set(await cells(page, "region"))).toEqual(new Set(["Gauteng"]));
   });
 });
 

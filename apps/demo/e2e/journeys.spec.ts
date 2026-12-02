@@ -23,8 +23,14 @@ async function tabTo(page: Page, target: Locator, limit = 60): Promise<void> {
   throw new Error("the control was never reached by Tab");
 }
 
-test.describe("orders, with every operation not allowed", () => {
-  test("journey 1: an indexed filter loads rows in index order and the count reads 10,000+", async ({
+async function exactCount(page: Page, query: string): Promise<number> {
+  const response = await page.request.get(`/api/orders/count?${query}&exact=1`);
+  expect(response.status()).toBe(200);
+  return ((await response.json()) as { count: number }).count;
+}
+
+test.describe("orders, with every operation running live", () => {
+  test("journey 1: a filter loads its rows, the count reads 10,000+, and Exact count turns it exact", async ({
     page,
   }) => {
     await openGrid(page, "/orders");
@@ -43,69 +49,98 @@ test.describe("orders, with every operation not allowed", () => {
       new Set(["Paid"]),
     );
     const exact = page.locator("[data-count-exact]");
-    await expect(exact).toHaveAttribute("aria-disabled", "true");
-    await expect(exact).toHaveAttribute(
-      "aria-description",
-      "No index answers an exact count on this grid.",
+    await expect(exact).toBeEnabled();
+    const rows = await exactCount(page, "f.status_code.any_of=paid");
+    await exact.click();
+    await expect(countValue(page)).toHaveAttribute(
+      "data-count-source",
+      "exact",
     );
+    await expect(countValue(page)).toHaveAttribute("data-count", String(rows));
+    await expect(total(page)).toHaveAttribute("data-total", "live");
   });
 
-  test("journey 2: not equals is a disabled option whose reason says no index answers it", async ({
+  test("journey 2: not equals is an option like any other, and its filter runs on the server", async ({
     page,
   }) => {
     await openGrid(page, "/orders");
     await bar(page).locator('[data-filter="total.op"]').click();
-    const option = page.locator('[data-option="not_equals"]');
-    await expect(option).toHaveAttribute("data-disabled", "");
-    await expect(option.locator("[data-option-reason]")).toHaveText(
-      "No index answers “not equals” on Total.",
-    );
-    await option.click({ force: true });
-    await expect(bar(page).locator('[data-filter="total.op"]')).not.toHaveText(
+    const option = page.locator('[data-option="not_equals"]:visible');
+    await expect(option).not.toHaveAttribute("data-disabled", "");
+    await expect(option.locator("[data-option-reason]")).toHaveCount(0);
+    await option.click();
+    await expect(bar(page).locator('[data-filter="total.op"]')).toHaveText(
       /not equals/,
     );
-    await page.keyboard.press("Escape");
-    await expect(page).not.toHaveURL(/not_equals/);
+    const value = bar(page).locator('[data-filter="total.value"]');
+    await value.fill("1000");
+    await value.press("Enter");
+    await expect(page).toHaveURL(/f\.total\.not_equals=100000/);
+    await expect(
+      page.locator('[data-chip="filter:total:not_equals"]'),
+    ).toBeVisible();
+    await expect(countValue(page)).toHaveText(/^10.000\+ rows$/);
+    await expect(page.locator("[data-feed-state=error]")).toHaveCount(0);
   });
 
-  test("journey 3: Match any and the search are disabled and read their reasons when Tab reaches them", async ({
+  test("journey 3: Match any and the search are reached by Tab and take the keyboard", async ({
     page,
   }) => {
-    await openGrid(page, "/orders");
+    await openGrid(
+      page,
+      "/orders?f.status_code.any_of=failed&f.channel.any_of=phone",
+    );
     await page.locator("[data-count]").click();
     const searchBox = bar(page).locator("[data-filter=search]");
     await tabTo(page, searchBox);
-    await expect(searchBox).toHaveAttribute("aria-disabled", "true");
-    await expect(searchBox).toHaveAttribute(
-      "aria-description",
-      "No index answers the search on this grid.",
-    );
-    await page.keyboard.type("acme");
-    await expect(searchBox).toHaveValue("");
+    await expect(searchBox).not.toHaveAttribute("aria-disabled", "true");
+    await page.keyboard.type("mokoena");
+    await expect(searchBox).toHaveValue("mokoena");
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/q=mokoena/);
     await page.locator("[data-count]").click();
     const matchAll = bar(page).locator('[data-combine="and"]');
     await tabTo(page, matchAll);
-    await expect(bar(page).locator('[data-filter="combine"]')).toHaveAttribute(
-      "aria-description",
-      "No index answers Match any on this grid.",
-    );
-    await expect(bar(page).locator('[data-combine="or"]')).toBeDisabled();
+    await expect(
+      bar(page).locator('[data-filter="combine"]'),
+    ).not.toHaveAttribute("aria-description", /.+/);
+    await expect(bar(page).locator('[data-combine="or"]')).toBeEnabled();
+    await page.keyboard.press("ArrowRight");
+    await expect(page).toHaveURL(/match=any/);
+    await expect(page.locator("[data-feed-state=error]")).toHaveCount(0);
   });
 
-  test("journey 4: a typed URL with not equals is refused by the server and the grid falls back to the default query", async ({
+  test("journey 4: a typed URL with not equals runs, and one the route refuses shows its message with the chip kept", async ({
     page,
   }) => {
-    const refused = await page.request.get(
-      "/api/orders?f.total.not_equals=100000",
+    const answered = await page.request.get(
+      "/api/orders?f.total.not_equals=100000&limit=5",
     );
-    expect(refused.status()).toBe(400);
-    expect(await refused.json()).toMatchObject({
-      code: "filter_unindexed",
-      params: { field: "total", op: "not_equals" },
-    });
+    expect(answered.status()).toBe(200);
     await openGrid(page, "/orders?f.total.not_equals=100000");
-    await expect(page.locator('[data-chip^="filter:"]')).toHaveCount(0);
+    await expect(
+      page.locator('[data-chip="filter:total:not_equals"]'),
+    ).toBeVisible();
     await expect(countValue(page)).toHaveText(/^10.000\+ rows$/);
+    await expect(page.getByText("Application error")).toHaveCount(0);
+
+    const refused = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === "/api/orders" &&
+        response.status() === 400,
+    );
+    await page.goto("/orders?f.note.contains=gift");
+    expect(await (await refused).json()).toMatchObject({
+      code: "filter_not_indexed",
+      params: { field: "note" },
+    });
+    await expect(page.locator("[data-feed-state=error]")).toHaveText(
+      "This grid cannot filter by Note: no index covers it.",
+    );
+    await expect(
+      page.locator('[data-chip="filter:note:contains"]'),
+    ).toBeVisible();
+    await expect(page).toHaveURL(/f\.note\.contains=gift/);
     await expect(page.getByText("Application error")).toHaveCount(0);
   });
 });

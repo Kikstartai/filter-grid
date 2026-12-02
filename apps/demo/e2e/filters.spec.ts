@@ -77,7 +77,10 @@ test("several values per field", async ({ page }) => {
     .poll(() => attrs(chip.locator("[data-chip-remove]"), "data-chip-value"))
     .toEqual(["paid", "shipped"]);
   await expectCount(page, Math.min(paid + shipped, 10000));
-  await expect(total(page)).toHaveAttribute("data-total", "unavailable");
+  await expect(total(page)).toHaveAttribute("data-total", "live");
+  await expect(
+    total(page).locator("[data-total-field=total] [data-total-sum]"),
+  ).toHaveText(/\d/);
   await expect
     .poll(() =>
       attrs(page.locator('[data-facet][aria-pressed="true"]'), "data-facet"),
@@ -194,19 +197,24 @@ test("URL history", async ({ page }) => {
   await expect(page.locator("[data-column]")).toHaveCount(7);
 });
 
-test("search on the orders grid is unavailable with its reason, and the server refuses it", async ({
+test("search on the orders grid matches the customer name, and the server answers it", async ({
   page,
 }) => {
   await openGrid(page, "/orders");
   const input = bar(page).locator("[data-filter=search]");
-  await expect(input).toHaveAttribute("aria-disabled", "true");
-  await expect(input).toHaveAttribute(
-    "aria-description",
-    "No index answers the search on this grid.",
-  );
-  const refused = await page.request.get("/api/orders?q=dlamini");
-  expect(refused.status()).toBe(400);
-  expect(await refused.json()).toMatchObject({ code: "search_unindexed" });
+  await expect(input).not.toHaveAttribute("aria-disabled", "true");
+  await search(page, "mokoena");
+  await expect(page).toHaveURL(/q=mokoena/);
+  await expect
+    .poll(async () => {
+      const names = await texts(
+        page.locator(".qg-cell[data-field=customer_name]"),
+      );
+      return names.length > 0 && names.every((name) => /mokoena/i.test(name));
+    })
+    .toBe(true);
+  const answered = await page.request.get("/api/orders?q=mokoena&limit=1");
+  expect(answered.status()).toBe(200);
 });
 
 test("search on the in-memory grid matches, sorts and counts exactly", async ({

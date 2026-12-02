@@ -47,7 +47,12 @@ import {
 import { CellTooltipContent, createCellTooltip } from "./cell-tooltip.tsx";
 import { ColumnsMenu } from "./columns-menu.tsx";
 import type { TotalCell } from "./count-display.tsx";
-import { FeedNotice, isWindowBlank, LoadedText } from "./feed-notice.tsx";
+import {
+  FeedError,
+  FeedNotice,
+  isWindowBlank,
+  LoadedText,
+} from "./feed-notice.tsx";
 import type { CellRenderer, GridCells, RowWindow } from "./fields.ts";
 import {
   GridEditContext,
@@ -1486,6 +1491,7 @@ function DataGridStatus() {
                 loading={props.loading}
                 pages={props.pages}
               />
+              <FeedError rows={rows} error={props.error} />
               <FeedProgress />
               <ReorderError />
             </span>

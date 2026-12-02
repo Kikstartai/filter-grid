@@ -1103,3 +1103,31 @@ describe("the columns menu marks", () => {
     expect(renderToStaticMarkup(<ColumnMarks field={field} />)).toBe("");
   });
 });
+
+describe("a refusal after rows were shown", () => {
+  test("keeps the rows and says why in the status line, as an alert", () => {
+    const html = render(
+      <DataGrid
+        fields={TEST_FIELDS}
+        {...ROW_WINDOW}
+        error="This grid cannot filter by Note."
+      />,
+    );
+    expect(html).toContain('role="alert" data-feed-state="error"');
+    expect(html).toContain("This grid cannot filter by Note.");
+    expect(html).toContain('data-part="grid-scroller"');
+    expect(html).not.toContain("qg-notice qg-notice-error");
+  });
+
+  test("with no rows to keep, the notice takes their place", () => {
+    const html = render(
+      <DataGrid
+        fields={TEST_FIELDS}
+        {...ROW_WINDOW}
+        rows={[]}
+        error="This grid cannot filter by Note."
+      />,
+    );
+    expect(html).toContain("qg-notice qg-notice-error");
+  });
+});

@@ -11,16 +11,16 @@ const REFUSALS: [string, number, string, string, Record<string, unknown>][] = [
   [
     "/api/orders?f.channel.any_of=web&sort=region.desc",
     400,
-    "unindexed_query",
-    "sort_unindexed",
+    "not_indexed",
+    "sort_not_indexed",
     { field: "region" },
   ],
   [
-    "/api/orders?f.total.not_equals=100000",
+    "/api/orders?f.note.contains=late",
     400,
-    "unindexed_query",
-    "filter_unindexed",
-    { field: "total", op: "not_equals" },
+    "not_indexed",
+    "filter_not_indexed",
+    { field: "note" },
   ],
   [
     "/api/orders?f.status_code.any_of=nope",
@@ -43,6 +43,20 @@ test.describe("the server refuses the rest", () => {
       expect(body.code).toBe(code);
       expect(body.params).toEqual(params);
       expect(body.message).not.toMatch(/ [a-z]+ [a-z]+ /);
+    });
+  }
+
+  for (const path of [
+    "/api/orders?f.total.not_equals=100000&limit=5",
+    "/api/orders?match=any&f.status_code.any_of=failed&f.channel.any_of=phone&limit=5",
+    "/api/orders?q=mokoena&limit=5",
+  ]) {
+    test(`${path} runs live`, async ({ request }) => {
+      const response = await request.get(path);
+      expect(response.status()).toBe(200);
+      expect(
+        ((await response.json()) as { rows: unknown[] }).rows,
+      ).toHaveLength(5);
     });
   }
 

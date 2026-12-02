@@ -64,14 +64,26 @@ test.describe("several sort columns", () => {
     expect(items).toEqual([...items].sort((a, b) => b - a));
   });
 
-  test("a sort no index answers is disabled with its reason", async ({
+  test("a column not marked sortable has no sort, and a typed sort the route refuses shows its message", async ({
     page,
   }) => {
     await openGrid(page, "/orders");
-    const region = headerSort(page, "region");
-    await expect(region).toHaveAttribute("aria-disabled", "true");
-    await expect(region).toHaveAttribute("title", "No index sorts by Region.");
+    await expect(headerSort(page, "total")).toBeVisible();
+    await expect(headerSort(page, "region")).toHaveCount(0);
     await expect(headerSort(page, "note")).toHaveCount(0);
+    const refused = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === "/api/orders" &&
+        response.status() === 400,
+    );
+    await page.goto("/orders?sort=region.desc");
+    expect(await (await refused).json()).toMatchObject({
+      code: "sort_not_indexed",
+      params: { field: "region" },
+    });
+    await expect(page.locator('[data-feed-state="error"]')).toHaveText(
+      "This grid cannot sort by Region: no index covers it.",
+    );
   });
 
   test("on a client grid a further column is added, turned and removed with Shift", async ({
@@ -98,17 +110,21 @@ test.describe("several sort columns", () => {
     await expect(budget).not.toHaveAttribute("data-sort-position");
   });
 
-  test("the server refuses a then-by no index declares and answers a declared order", async ({
+  test("the server refuses a then-by on a field no index sorts and answers one each index sorts", async ({
     page,
   }) => {
     const refused = await page.request.get(
-      "/api/orders?sort=created_at.desc,total.asc",
+      "/api/orders?sort=created_at.desc,region.asc",
     );
     expect(refused.status()).toBe(400);
     expect(await refused.json()).toMatchObject({
-      code: "then_by_unindexed",
-      params: { field: "total" },
+      code: "sort_not_indexed",
+      params: { field: "region" },
     });
+    const mixed = await page.request.get(
+      "/api/orders?sort=created_at.desc,total.asc&limit=20",
+    );
+    expect(mixed.status()).toBe(200);
     const answered = await page.request.get(
       "/api/orders?sort=item_count.asc,total.asc&limit=50",
     );
@@ -125,9 +141,13 @@ test.describe("several sort columns", () => {
     const after = (await next.json()) as { rows: { item_count: number }[] };
     expect(after.rows).toHaveLength(50);
     const many = await page.request.get(
-      `/api/orders?${NARROW}&sort=created_at.desc,total.asc,region.asc,channel.asc`,
+      `/api/orders?${NARROW}&sort=created_at.desc,total.asc,item_count.asc,total.desc`,
     );
     expect(many.status()).toBe(400);
+    expect(await many.json()).toMatchObject({
+      code: "too_many_sorts",
+      params: { max: 3 },
+    });
   });
 
   test("a client grid sorts by any columns, each its own way", async ({
@@ -389,11 +409,8 @@ test.describe("header menu, row context menu, cell tooltips and add filter", () 
       "desc",
     );
     await headerMenu(page, "customer_name").click();
-    await expect(item(page, "sort-asc")).toHaveAttribute(
-      "aria-disabled",
-      "true",
-    );
-    await expect(item(page, "sort-asc")).toContainText(/\S/);
+    await expect(item(page, "sort-asc")).toHaveCount(0);
+    await expect(item(page, "pin")).toBeVisible();
     await item(page, "filter").click();
     await expect(page.locator("[data-part=header-filter]")).toBeVisible();
     await page.keyboard.press("Escape");

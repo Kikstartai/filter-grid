@@ -11,7 +11,12 @@ import {
   type BaseFieldDef,
 } from "@kikstart/filter-grid";
 
-import { FeedNotice, isWindowBlank, LoadedText } from "./feed-notice.tsx";
+import {
+  FeedError,
+  FeedNotice,
+  isWindowBlank,
+  LoadedText,
+} from "./feed-notice.tsx";
 import type { GridCells, RowWindow } from "./fields.ts";
 import {
   formatCell,
@@ -317,6 +322,7 @@ export function CardList(props: CardListProps) {
     <div className="qg-list" data-part="list" style={FILL_COLUMN_STYLE}>
       <div className="qg-status">
         <LoadedText rows={rows} loading={props.loading} pages={props.pages} />
+        <FeedError rows={rows} error={props.error} />
       </div>
       <PickerSelectionBar
         picker={picker}

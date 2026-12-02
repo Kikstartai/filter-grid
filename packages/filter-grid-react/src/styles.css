@@ -377,6 +377,17 @@
   color: var(--ui-destructive);
 }
 
+:where(.qg-status, .qg-status-feed) {
+  flex-wrap: wrap;
+}
+
+:where(.qg-status) :where([data-feed-state="error"]) {
+  flex: 1 1 100%;
+  min-inline-size: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 :where(.qg-grid, .qg-list, .qg-board) {
   gap: calc(var(--ui-spacing) * 2);
   color: var(--ui-foreground);

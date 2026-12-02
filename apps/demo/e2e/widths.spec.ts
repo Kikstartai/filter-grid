@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 
-import { expect, open, openGrid, test } from "./fixtures";
+import { expect, open, openGrid, test, total } from "./fixtures";
 
 const WIDTHS = [1500, 800, 375];
 
@@ -37,7 +37,7 @@ for (const width of WIDTHS) {
   test.describe(`at ${width} px`, () => {
     test.use({ viewport: { width, height: 900 } });
 
-    test("the capped count, the unavailable Exact count and an unavailable operator's reason are whole", async ({
+    test("the capped count, the Exact count and an unavailable control's reason are whole", async ({
       page,
     }) => {
       await openGrid(page, "/orders");
@@ -47,28 +47,39 @@ for (const width of WIDTHS) {
         page.locator("[data-count-exact]"),
         "the Exact count button",
       );
-      const operator = page.locator('[data-filter="total.op"]').first();
-      if (await operator.isVisible()) {
-        await operator.click();
-        await expectWhole(
-          page,
-          page.locator("[data-option-reason]"),
-          "an operator's reason",
-        );
-        await page.keyboard.press("Escape");
-      }
+      await openGrid(page, "/editing");
+      await page.locator("[data-edit-start]").click();
+      await expect(page).toHaveURL(/edit=1/);
+      await page.locator("[data-part=filter-sidebar-trigger]").click();
+      const reasons = page.locator(
+        "[data-part=filter-sidebar] [data-field-reason]",
+      );
+      await expect(reasons.first()).toHaveText(
+        "Leave Edit mode to change this.",
+      );
+      await expect(reasons.first()).toBeInViewport({ ratio: 1 });
+      await expectWhole(
+        page,
+        reasons.first(),
+        "an unavailable control's reason",
+      );
     });
 
-    test("the facet note and the totals reason read whole, on screen", async ({
+    test("the facet note, the facet counts and the live totals read whole, on screen", async ({
       page,
     }) => {
       await openGrid(page, "/orders?f.status_code.any_of=paid");
       await expectWhole(page, page.locator(".qg-facet-note"), "the facet note");
-      await expectWhole(
-        page,
-        page.locator("[data-total-reason]"),
-        "the totals reason",
+      const paid = page.locator('[data-facet="paid"] [data-facet-count]');
+      await expect(paid).toHaveText(/\d/);
+      await paid.scrollIntoViewIfNeeded();
+      await expectWhole(page, paid, "a facet count");
+      const sum = total(page).locator(
+        "[data-total-field=total] [data-total-sum]",
       );
+      await expect(sum).toHaveText(/\d/);
+      await sum.scrollIntoViewIfNeeded();
+      await expectWhole(page, sum, "the total's sum");
     });
 
     test("each lane's label and capped count sit side by side, whole", async ({

@@ -5,8 +5,22 @@ import { formatLoaded, useLocale, useMessages } from "./messages.tsx";
 
 type NoticeProps = Pick<RowWindow, "rows" | "loading" | "error" | "pages">;
 
+// A refusal after rows were shown keeps them: the message goes to the status line and the rows stay.
 export function isWindowBlank(props: NoticeProps): boolean {
-  return Boolean(props.error) || props.rows.length === 0;
+  return props.rows.length === 0;
+}
+
+type FeedErrorProps = Pick<RowWindow, "rows" | "error">;
+
+export function FeedError({ rows, error }: FeedErrorProps) {
+  if (!error || rows.length === 0) {
+    return null;
+  }
+  return (
+    <bdi className="qg-notice-error" role="alert" data-feed-state="error">
+      {error}
+    </bdi>
+  );
 }
 
 function isWindowPending(props: Pick<RowWindow, "loading" | "pages">): boolean {
@@ -32,7 +46,11 @@ export function FeedNotice({ loading, error, pages }: NoticeProps) {
   const messages = useMessages();
   if (error) {
     return (
-      <p className="qg-notice qg-notice-error" data-feed-state="error">
+      <p
+        className="qg-notice qg-notice-error"
+        role="alert"
+        data-feed-state="error"
+      >
         <bdi>{error}</bdi>
       </p>
     );

@@ -98,7 +98,7 @@ The one interface between the grid and its data. The stores and the React adapte
 
 ### Store
 
-Where a query becomes live data. Stores are plain objects outside React, so the core works in any framework, with one-way flow: action → store → derived stores → view.
+Where a query becomes live data. Stores are plain objects outside React, so the core works in any framework, with one-way flow: action → store → derived stores → view, and store → URL. A navigation (Back, Forward, a link, a pasted URL) comes in as an action like any other, and nothing writes back. The flow is drawn at [Query-grid data flow](https://claude.ai/artifact/Dvtv8drkrQ2iNZbm4AEhNN).
 
 ```mermaid
 flowchart TB
@@ -106,7 +106,7 @@ flowchart TB
     ui["Bound UI<br/>./ui components"] --> hooks["Read hooks<br/>useStoreValue"]
     provider["Provider<br/>builds the query, row, summary,<br/>label and limits stores once"]
     bound["Bound DataGrid · StatusBoard<br/>build GroupStore · BoardStore"]
-    url["UrlSync<br/>query ⇄ URL"]
+    url["UrlSync<br/>writes the URL · reads navigations"]
   end
   subgraph core["Core · @kikstart/query-grid"]
     query["QueryStore<br/>query · view · history"]
@@ -126,12 +126,13 @@ flowchart TB
   hooks --> query
   provider -- "dispatch(action)" --> query
   bound --> groups & board
-  url <--> query
+  query --> url
+  url -- "navigation: replace" --> query
   core --> source
 ```
 
 - **One primitive.** `createStore` is a value, `get`, `set` and `subscribe` over one emitter, the exact shape `useSyncExternalStore` takes.
-- **The query store.** `QueryStore` holds the query, the view (`grid`, `list`, `board`), Edit mode, the change guard and how the last change writes history, and nothing loaded. It applies actions against the source's capabilities and normalizes any query it is given: one the source cannot run falls back to the default. A filter, sort, view or reset pushes a history entry; the search replaces.
+- **The query store.** `QueryStore` holds the query, the view (`grid`, `list`, `board`), Edit mode and how the last change writes history, and nothing loaded. It applies actions against the source's capabilities and normalizes any query it is given: one the source cannot run falls back to the default. A filter, sort, view or reset pushes a history entry; the search replaces. While Edit mode is on it refuses every action and view change; only `replace`, which a navigation uses, still lands.
 - **Followers.** Everything else follows the query store and aborts the request it replaces:
   - `RowStore` loads keyset pages for the grid and card list.
   - `GroupStore` loads group headers, one or two levels, and a row store per open leaf.
@@ -147,7 +148,7 @@ flowchart TB
 
 - **The provider.** `QueryGridProvider` takes the def, the source and optional `scope`, `pageSize`, `urlPrefix`, `columnPersistence` and `viewPersistence`. It builds the query, row, count, total, facet, label and limits stores and the column, view and selection state once, and puts them in context as `state`, `actions` and `meta`. The bound `DataGrid` builds its `GroupStore`, and the bound `StatusBoard` its `BoardStore`, while mounted. `StaticQueryGridProvider` takes a `queryString` instead of a URL adapter.
 - **Hooks.** Each state hook (`useQueryState`, `useRowsState`, `useCountState`, `useColumns`, …) reads one store through `useSyncExternalStore`, never a mutable object in render. `useCapabilities` reads the source's fixed capabilities, and `useAvailability` derives from them and the query, cached per query.
-- **URL sync.** The query lives in the URL through nuqs, a peer dependency. A grid owns only its own keys (`listQueryKeys`); `urlPrefix` namespaces two grids on a page.
+- **URL sync.** The query lives in the URL through nuqs, a peer dependency. A grid owns only its own keys (`listQueryKeys`); `urlPrefix` namespaces two grids on a page. `createUrlSync` is one-way: the store is the only writer, writing a change once with its push or replace, and a URL value nuqs reports enters only as a `replace`, from a layout effect, when it matches `location.search` for the grid's keys. That skips nuqs's torn commit on Back, and our own write's echo already matches the store, so nothing is ever written back. A URL the def cannot hold seeds the store and is left as it is. `StaticQueryGridProvider` follows its `queryString` the same way, with a writer that does nothing.
 - **Persistence.** Column state and saved views persist through `ColumnPersistence` and `ViewPersistence`, which the application may supply; the default is local storage keyed by the def's `id`.
 
 ### Components
@@ -197,8 +198,8 @@ Editing is secondary to querying and lives behind `./edit` entry points; `EDITIN
 - **One check.** `validateCellValue` checks a value against its field. The browser runs it when an edit ends, and the memory source and the handler run it before writing. `parseCellText` and `formatCellText` turn typed text into a value and back, strictly.
 - **Saving.** `saveEdits(edits)` sends `{ id, field, value, expected }` cells and answers `{ saved: true, rows }` (the written rows, read as the page reads them) or `{ saved: false, failures }`. Nothing is written when anything fails.
 - **The server.** `POST /edit` exists only with the handler's `edit` option (`fields`, an optional `authorize`). Every cell is checked against the def and the editable fields before any SQL; the key and the manual-order field are never editable, and the lane field only along the board's transitions and only when the handler also has `moves` and `authorize` is set. One statement locks the rows in key order, compares each expected value and updates only when all match. It touches at most the def's `editLimit` cells.
-- **Edit mode.** It is on the query store and in the URL (`edit=1`), only on the grid view and never while the query is grouped. A guard on the store holds a query change while drafts exist, so the prompt can save, discard or cancel it.
-- **Ownership.** `EditableDataGrid` (React `./edit`) owns Edit mode: it fetches the session chunk once, creates the session and hands it down to the edit bar, the prompt and the grid through `GridEditContext`.
+- **Edit mode.** It is on the query store and in the URL (`edit=1`), only on the grid view and never while the query is grouped. While it is on, the store refuses query and view changes, and every query control (filters, chips, facets, sort, search, Match any, grouping, the view switch, saved views) is unavailable with the `edit_mode` reason (`lockAvailability`). A navigation is the only thing that moves the query: one that leaves Edit mode or changes the query discards the drafts and the grid shows how many. Closing the tab with drafts gets the browser's warning, and a link to another page asks first.
+- **Ownership.** `EditableDataGrid` (React `./edit`) owns Edit mode: it fetches the session chunk once, creates the session and hands it down to the edit bar, the prompt and the grid through `GridEditContext`, and it shows the discarded notice after a navigation out.
 - **The session.** Plain TypeScript, one file per job under `edit/session`; the React files there only draw it.
 
 ## Cross-cutting

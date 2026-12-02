@@ -26,7 +26,7 @@ Read mode behaves and performs exactly as it does today, and runs no editing cod
 - An **Edit** button on the Grid view turns Edit mode on. The card list and lanes don't edit. The mode is kept in the URL (`edit=1`), never in a saved view.
 - Edit mode shows only when the source can edit, which means the server declares editable fields.
 - An edit bar sits above the grid. See [The edit bar](#the-edit-bar).
-- Changing the query or leaving with drafts asks first. See [Unsaved changes](#unsaved-changes).
+- The query controls are unavailable while in Edit mode, and Back discards the drafts with a notice. See [Unsaved changes](#unsaved-changes).
 
 ### Drafts
 
@@ -43,7 +43,7 @@ We chose drafts over saving each cell, as Salesforce, Power Apps, SAP Fiori and 
 - Conflicts are checked once, at Save.
 - It matches the feeling of an explicit Edit mode over business records.
 
-The costs are handled below: changing the query or leaving with work in progress asks first, and failures at Save are shown cell by cell.
+The costs are handled below: the query is locked while editing, Back says what it discarded, a link to another page asks first, and failures at Save are shown cell by cell.
 
 ### Saving
 
@@ -57,18 +57,16 @@ The costs are handled below: changing the query or leaving with work in progress
 
 - While drafts exist, the view holds still: rows keep their places, and the count, totals and facets keep the values from before editing.
 - A row whose drafts no longer match the filters is marked as such.
-- Changing a filter, the sort or the search while drafts exist asks first. See [Unsaved changes](#unsaved-changes).
-- With no drafts, the query controls work as usual in Edit mode. Grouping and manual order are unavailable while in Edit mode.
+- The query is locked in Edit mode. See [Unsaved changes](#unsaved-changes). Grouping and manual order are unavailable too.
 
 ### Unsaved changes
 
-Changing the filter, sort, search or grouping while drafts exist, or leaving by a link or Back, asks first (Salesforce, Power Apps). The prompt is UI SDK's Alert Dialog:
+Nothing in the grid can change the query while in Edit mode, so nothing has to be refused after the fact and the URL is never written back:
 
-- It says "You have 3 unsaved changes", with **Save**, **Discard** and **Keep editing**.
-- **Save** saves the drafts, then applies the change. A query change stays in Edit mode; leaving leaves.
-- **Discard** drops the drafts and applies the change.
-- **Keep editing** cancels the change, and the drafts stay as they were.
-- While Save is unavailable (an invalid cell, or over `editLimit`), the prompt's Save is unavailable with the same reason.
+- The filters, chips, facets, sort, search, Match any, grouping, the view switch and saved views are unavailable with the reason "Leave Edit mode to change this." Save or Cancel ends Edit mode first.
+- Back, Forward, a link to the same page or a pasted URL still move the query. One that leaves Edit mode or changes the query discards the drafts, and the grid says "2 unsaved changes were discarded." until the query moves on or Edit mode starts again.
+- A link to another page asks first. The prompt is UI SDK's Alert Dialog: it says "You have 3 unsaved changes", with **Save**, **Discard** and **Keep editing**. **Save** saves, then follows the link; **Discard** drops the drafts and follows it; **Keep editing** stays. While Save is unavailable (an invalid cell, or over `editLimit`), the prompt's Save is unavailable with the same reason.
+- Back to another page goes at once, and the drafts go with the page.
 - Closing or reloading the tab gets the browser's own warning.
 
 ### Which cells can be edited
@@ -229,7 +227,7 @@ Each editor is the cell itself: borderless, transparent, in the cell's font, pad
 - Save is unavailable, with its reason, while nothing has changed, while any cell is invalid, or over `editLimit`. Ctrl+S while Save is unavailable announces the reason and moves to the first problem.
 - Save or Ctrl+S while editing saves the edit first.
 - **Save** saves and leaves Edit mode. **Cancel** discards every draft and leaves, without asking (Salesforce, Power Apps).
-- Leaving any other way with drafts asks first. See [Unsaved changes](#unsaved-changes).
+- Leaving any other way is covered by [Unsaved changes](#unsaved-changes).
 - After Save or Cancel, the same cell stays selected in read mode.
 
 ### Read-only cells
@@ -333,7 +331,7 @@ Measured in the browser on the production build, by a script that types and tabs
   1. Press Edit. Click the Title cell in row 1, type "Hello", press Tab, type "World", press Enter. Two cells show changed marks, the edit bar says 2 changes, and the count and totals haven't moved.
   2. Press Save. The values are saved, Edit mode ends, and the rows, count and totals reload.
   3. Press Edit, change a cell, press Cancel. The cell shows its old value and Edit mode ends.
-  4. Press Edit, change a cell, then change a filter. A prompt says "You have 1 unsaved change". Press Keep editing: the filter is unchanged and the draft remains. Change the filter again and press Save: the change is saved, the filter applies, and Edit mode stays on. Change a cell, press Back, and press Discard: the draft is gone and Back goes ahead.
+  4. Press Edit and change a cell. The facets and the view switch are unavailable, with "Leave Edit mode to change this." Press Back: Edit mode ends, the draft is gone, the grid says "1 unsaved change was discarded.", and the URL is not written again.
   5. Press Edit, click a read-only cell and type. Nothing changes, and the cell says why.
   6. With a cell changed elsewhere since loading, change it and press Save. Nothing is saved, the cell shows the conflict and its current value, Keep mine then Save succeeds.
   7. Press Edit, select a Title cell, press Enter, type "!", press Left twice, type "?", press Escape. The cell shows its old value, still selected, with no draft.
@@ -352,7 +350,7 @@ Every journey above passes as a real-input Playwright test in `apps/demo/e2e/edi
 - **One mode state.** The owner works out one state for Edit mode (unavailable, grouped, read, opening, failed or open) from the URL mode, the chunk and the open session, and hands it to `EditButton` through a context of its own, so `EditButton` belongs inside `EditableDataGrid`. It also passes the settings (the source, the messages, the editable fields and `editLimit`) to the session on every render, the only place they are set.
 - **Loading.** The chunk loads through a core store, never `use()` in render. The Edit press preloads on hover and focus, then waits for the chunk inside `startTransition` before turning the mode on, so the read grid stays on screen and the button says it is busy (`aria-busy`). A mode turned on by the URL, a reload or Back keeps the read grid and a busy Edit button until the chunk lands, then opens the session in one commit. The button, the bar and the grid all follow the same live mode, so they never disagree. A failed fetch is not cached: the read grid and an enabled Edit button stay, the button says the editing code could not load, and the next press fetches again.
 - **Saves go to the current source.** The source is part of the settings the chrome passes on every render, so a source the application re-wraps (a new scope, say) while Edit mode is open receives the Save.
-- **The session by job.** Plain TypeScript, no React: `session-core.ts` (drafts, status, settings, the read-only refusal), `sheet-link.ts` (the grid's sheet: moves, Tab order, focus, cell lookup), `text-editing.ts` (the cell being edited, its text, typing and caret modes), `edit-keys.ts` (every key and the double click), `problems.ts` (Save's unavailable reason, the walk through cells to fix, the reason tip), `saving.ts` (Save and Cancel), `conflicts.ts` (the active cell's conflict, Keep mine and Take theirs) and `leaving.ts` (the query guard, the prompt, links, Back and Forward through `history-guard.ts`, and the tab closing). `edit-session.ts` only composes them. The React files beside them draw the session: `edit-cells.tsx` (the row view and the editor), `edit-chrome.tsx` (the bar, the prompt and the wiring that lasts as long as Edit mode), `edit-notes.tsx` and `conflict-popover.tsx`.
+- **The session by job.** Plain TypeScript, no React: `session-core.ts` (drafts, status, settings, the read-only refusal), `sheet-link.ts` (the grid's sheet: moves, Tab order, focus, cell lookup), `text-editing.ts` (the cell being edited, its text, typing and caret modes), `edit-keys.ts` (every key and the double click), `problems.ts` (Save's unavailable reason, the walk through cells to fix, the reason tip), `saving.ts` (Save and Cancel), `conflicts.ts` (the active cell's conflict, Keep mine and Take theirs) and `leaving.ts` (the discard on a navigation, the prompt for a link to another page, and the tab closing). `edit-session.ts` only composes them. The React files beside them draw the session: `edit-cells.tsx` (the row view and the editor), `edit-chrome.tsx` (the bar, the prompt and the wiring that lasts as long as Edit mode), `edit-notes.tsx` and `conflict-popover.tsx`.
 - **Saved answer.** `saveEdits` answers `{ saved: true, rows }` with the rows it wrote, read as the page reads them: the grid patches them in place in one batch, drops any the query no longer matches and reloads the summaries, instead of fetching every loaded page again.
 - **Refusals.** Cell failures come back in a 200 with `saved: false`; a malformed body, a bad id, a repeated cell or more than `editLimit` cells is a 400 for the whole request.
 - **Dates.** Core reads ISO dates and local date-times to the minute; `parseCellText` takes a `parseDate` so phase 2 can pass UI SDK's.
@@ -360,7 +358,7 @@ Every journey above passes as a real-input Playwright test in `apps/demo/e2e/edi
 - **Text length.** A text cell holds at most 2,000 characters (`CELL_TEXT_MAX_LENGTH`).
 - **Delete on a range** clears the active cell; clearing the range is phase 2.
 - **Conflicts.** The cell shows the value it now holds and opens a popover with Keep mine and Take theirs; the edit bar offers both for the selected cell and for all.
-- **Leaving.** A query change, a link out, and Back or Forward (within the page or to another page) all ask first, and closing the tab gets the browser's warning. While drafts exist the page sits on a copy of its own history entry, so a Back lands on the same URL and the prompt opens before anything is left: Keep editing steps forward again, Discard and Save carry on back. The copy is removed when the drafts are saved, discarded or cancelled, and read mode adds no entry and loads none of this. A jump of several entries at once from the browser's history menu is not held.
+- **Leaving.** The store refuses query and view changes in Edit mode, so the only change that reaches the query is a navigation, which comes in as a `replace` and is never refused. The session watches the store: a navigation that leaves Edit mode or moves the query discards the drafts, announces it and hands the count to `EditableDataGrid` for the notice. A link to another page is held for the prompt before anything happens, and closing the tab gets the browser's warning. No history entry is added or rewritten.
 - **Enter with Ctrl** does nothing yet: it belongs to range edits.
 - **The lane field** edits on the server only when the handler has `moves` and `edit.authorize` both, because a lane edit is one `UPDATE` and never calls `moves.change`.
 - **While a save is in flight** the cells take no keys and Cancel waits, so no draft is made that the save would drop.

@@ -134,7 +134,7 @@ Text cells edit today. The design, the keys and the plan for the other editors a
 - **Drafts.** Edits stay in the browser until Save. A changed cell is marked; typing the old value back removes the draft. Nothing goes to the network while typing.
 - **Save and Cancel.** Save sends every draft in one request and the server writes all of them or none. Cancel drops them. Both leave Edit mode with the same cell selected.
 - **The view holds still.** While drafts exist the rows keep their places and the count, totals and facets keep their values; a row that no longer matches the filters is marked. After Save they reload.
-- **Unsaved changes.** Changing the query, pressing Back or following a link with drafts asks first: Save, Discard or Keep editing. Closing the tab gets the browser's warning.
+- **Unsaved changes.** The query controls are unavailable while editing. Back or Forward leaves Edit mode and discards the drafts with a notice, a link to another page asks first (Save, Discard or Keep editing), and closing the tab gets the browser's warning.
 - **Conflicts.** Each edit carries the value the user saw. A cell changed elsewhere since it loaded writes nothing and shows the value it now holds, with Keep mine and Take theirs.
 - **Spreadsheet keys.** Typing replaces, Enter or F2 edits in place, Tab and Enter save and move, Escape cancels, Delete clears, Ctrl+Z and Ctrl+Y undo and redo, Ctrl+S saves, F6 reaches the edit bar.
 - **Read-only cells.** They are muted, their header carries a lock, Tab skips them, and typing on one says why.

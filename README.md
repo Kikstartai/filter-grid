@@ -207,11 +207,12 @@ import { NuqsAdapter } from "nuqs/adapters/next/app";
 <NuqsAdapter>{children}</NuqsAdapter>;
 ```
 
-- **The URL is the source of truth.** A control dispatches an action, `applyAction` checks that the capabilities can run the result, and the provider writes it through nuqs. Whatever nuqs then reports, the store follows.
+- **One way.** A control dispatches an action, `applyAction` checks that the capabilities can run the result, and the query store is the only writer of the URL, once per change, through nuqs. Nothing writes back: the URL never corrects the store, and the store never answers a navigation with a write.
 - **Back steps through deliberate changes.** A filter, sort, view or reset pushes a history entry. Applying the search replaces the current one, throttled, so the terms tried on the way do not pile up.
-- **Back, Forward and a `<Link>` to the same route flow back into the grid.** The provider decodes what nuqs reports with core's `decodeQuery`. A URL the grid cannot run becomes the default query and is rewritten in place; a parameter the def does not own is left alone.
+- **Back, Forward and a `<Link>` to the same route come in as an action.** The provider decodes what nuqs reports with core's `decodeQuery` and replaces the query with it, but only once the value matches the real URL, which skips the half-updated value nuqs can report for one render on Back. A URL the grid cannot run becomes the default query and is left as it is; a parameter the def does not own is left alone.
 - **One URL format.** The parser map is built from the keys core's `listQueryKeys` names (`f.<field>.<op>`, repeated per value; `match`; `q`; `sort`; `group`; `cursor`; `view`), and states go in and out through core's `encodeQuery` and `decodeQuery`. The server reads the same parameters with the same function.
 - nuqs stays inside the provider: no hook of the package returns it, and the base components never see it. Column layout stays out of the URL.
+- **Only the grid writes its keys.** Change the query or the view through the grid's actions (`dispatch`, `setView(view, "replace")`), never by setting the grid's URL keys through nuqs: a value the store did not write and the address bar does not hold yet is skipped as a half-updated one.
 - `StaticQueryGridProvider` leaves the URL alone and needs no adapter. It takes the same props plus a required `queryString`, starts from it and follows it when it changes.
 - Two grids on one page each take a `urlPrefix`: `urlPrefix="a"` writes `a.f.status`, `a.q`, `a.sort` and `a.view`, so neither grid reads or overwrites the other's keys. Without a prefix they would share `q`, `sort`, `cursor` and `view`.
 
@@ -287,7 +288,7 @@ interface DataSourceCapabilities {
 - Core's `listGridCapabilities(def)` builds it from the def's indexes and `enforceIndexes`, so the controls allow exactly what the handler accepts. `createHttpSource` calls it once per source.
 - `memoryCapabilities(def)` builds it for the in-memory source through the same derivation, treating every field as indexed, as if enforcement were off.
 - **What may be filtered comes from the data alone.** A field def says nothing about filtering. `filterOps` names, per field, the operators the grid allows: on an indexed field, the ones its indexes answer while indexes are enforced and every operator of the field's kind when they are not; on a client grid, every operator of every field's kind. `canRun` then says, query by query, what can run now. An operator that cannot be used now stays in the menu, disabled, with its reason.
-- Every function that decides availability takes the capabilities: the provider's URL guard, `applyAction`, `listAvailability`, the sort control, the search, the facet panel and the board. `useCapabilities()` reads them in React.
+- Every function that decides availability takes the capabilities: the provider's URL check, `applyAction`, `listAvailability`, the sort control, the search, the facet panel and the board. `useCapabilities()` reads them in React.
 
 ## The two patterns
 
@@ -765,7 +766,7 @@ const handle = createGridHandler({
 - **One request, all or none.** Every cell is checked against the def before any SQL. One statement then locks the rows in key order, compares each cell with the value the user saw, and updates only if every one still matches. A failed save writes nothing and names each cell with a code: `conflict` (with the value it now holds), `not_editable`, `unknown_row`, `transition_refused` or a check's code such as `required`.
 - **Bounded.** A save holds at most `editLimit` cells, 500 by default. It touches that many rows by primary key, so its time does not grow with the table.
 - **Edit mode** is in the URL as `edit=1`, only on the grid view, and never in a saved view. Grouping and manual order are unavailable while it is on.
-- **Querying comes first.** While drafts exist the rows, count, totals and facets hold still, and a query change, Back or a link out asks before it drops them.
+- **Querying comes first.** While drafts exist the rows, count, totals and facets hold still. In Edit mode every query control is unavailable with the reason "Leave Edit mode to change this." Back or Forward leaves Edit mode and discards the drafts, and the grid says how many; a link to another page asks first, and closing the tab gets the browser's warning.
 - **Measured.** `bun run --filter demo lag` types and tabs across rows on the production build, at normal speed and at 4x CPU slowdown, and writes [`apps/demo/lag/lag-report.md`](apps/demo/lag/lag-report.md).
 
 ## Saved views

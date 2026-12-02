@@ -154,6 +154,17 @@ describe("the edit statement on Postgres", () => {
     expect((await read(A)).title).toBe("Mine");
   });
 
+  test("a decimal stored with more precision than float8 still matches the value read", async () => {
+    await client.query(
+      `UPDATE ${TABLE} SET ratio = 0.12345678901234567890123 WHERE id = $1`,
+      [B],
+    );
+    const { ratio } = (await read(B)) as { ratio: number };
+    const { failures } = await save([edit(B, "ratio", 0.25, ratio)]);
+    expect(failures).toEqual([]);
+    expect((await read(B)).ratio).toBe(0.25);
+  });
+
   test("the rows are locked in key order before they are compared", async () => {
     const sql = buildEditSql(PROBE, [
       edit(B, "title", "x", "World"),

@@ -76,16 +76,20 @@ export function createSavedViewActions(
         query.capabilities,
         view.query,
       );
-      query.replace(nextQuery, gridView, "push");
       const target = encodeUrlState(query.def, query.capabilities, {
         query: nextQuery,
         view: gridView,
       });
-      if (encodeView(query) !== target) {
-        return;
-      }
-      columns.setColumns(view.columns);
-      views.setApplied(id);
+      // A change the edit guard holds lands later or never, so the columns and applied id follow the next change the store reports.
+      const stop = query.subscribe(() => {
+        stop();
+        if (encodeView(query) !== target) {
+          return;
+        }
+        columns.setColumns(view.columns);
+        views.setApplied(id);
+      });
+      query.replace(nextQuery, gridView, "push");
     },
     renameView: async (id, name): Promise<ViewNameProblem | null> => {
       await ready();

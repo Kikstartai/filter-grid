@@ -25,7 +25,10 @@ import {
   type SaveEditsResult,
   type SourceLimits,
 } from "@kikstart/query-grid";
-import { validateCellValue } from "@kikstart/query-grid/edit";
+import {
+  validateCellShape,
+  validateCellValue,
+} from "@kikstart/query-grid/edit";
 import {
   COLUMNS_PARAM,
   COLUMNS_SEPARATOR,
@@ -274,13 +277,6 @@ async function moveRow(
   return changed;
 }
 
-const EXPECTED_TOLERATED = [
-  "required",
-  "not_an_option",
-  "too_many_values",
-  "repeated_value",
-];
-
 function isCellEdit(value: unknown): value is CellEdit {
   const edit = (value ?? {}) as Partial<CellEdit>;
   return (
@@ -356,9 +352,7 @@ function validateEdits(
     if (problem) {
       return [{ id, field: key, ...problem }];
     }
-    const expected =
-      edit.expected === null ? null : validateCellValue(field, edit.expected);
-    if (expected && !EXPECTED_TOLERATED.includes(expected.code)) {
+    if (validateCellShape(field, edit.expected)) {
       throw new QueryRejected("invalid_value", "invalid_value", {
         field: key,
       });

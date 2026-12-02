@@ -22,7 +22,9 @@ function readMark(state: unknown): unknown {
 export function createHistoryGuard(): HistoryGuard {
   const id = Math.random().toString(36).slice(2);
   const base = `${id}:base`;
+  const copy = `${id}:copy`;
   let onCopy = false;
+  let copyHref = "";
   let asking = false;
   let landed: (() => void) | null = null;
 
@@ -43,8 +45,18 @@ export function createHistoryGuard(): HistoryGuard {
     const state: unknown = window.history.state;
     const held = typeof state === "object" && state !== null ? state : {};
     window.history.replaceState({ ...held, [MARK]: base }, "");
-    window.history.pushState({ ...held, [MARK]: `${id}:copy` }, "");
+    window.history.pushState({ ...held, [MARK]: copy }, "");
+    copyHref = window.location.href;
     onCopy = true;
+  };
+
+  // A change pushed or replaced while on the copy leaves it behind, and stepping back from there would show an older URL than the grid.
+  const stillOnCopy = () => {
+    onCopy =
+      onCopy &&
+      readMark(window.history.state) === copy &&
+      window.location.href === copyHref;
+    return onCopy;
   };
 
   return {
@@ -52,13 +64,18 @@ export function createHistoryGuard(): HistoryGuard {
       let waiting = false;
       const armIfNeeded = () => {
         waiting = false;
-        if (!onCopy && !asking && landed === null && session.hasDrafts()) {
+        if (
+          !stillOnCopy() &&
+          !asking &&
+          landed === null &&
+          session.hasDrafts()
+        ) {
           arm();
         }
       };
       // Arming waits for the paint, so the key press that made the first draft pays nothing for it.
       const follow = () => {
-        if (onCopy || waiting) {
+        if (stillOnCopy() || waiting) {
           return;
         }
         waiting = true;
@@ -107,7 +124,7 @@ export function createHistoryGuard(): HistoryGuard {
       };
     },
     release: () => {
-      if (!onCopy) {
+      if (!stillOnCopy()) {
         return null;
       }
       onCopy = false;

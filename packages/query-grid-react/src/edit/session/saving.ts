@@ -27,17 +27,26 @@ export function createSaving(
 
   const refuseSave = (failures: Parameters<typeof drafts.markFailures>[0]) => {
     const { messages, locale } = core.settings().text;
+    const unmatched = failures.find(
+      (failure) => drafts.getDraft(failure.id, failure.field) === null,
+    );
     drafts.markFailures(failures);
     for (const failure of failures) {
       if (failure.code === "conflict") {
         rows.patchRow(failure.id, { [failure.field]: failure.current ?? null });
       }
     }
-    core.patch({ saving: false });
+    const failure = unmatched
+      ? messages.editSaveFailed({
+          reason: formatProblemMessage(messages, unmatched, locale),
+        })
+      : null;
+    core.patch({ saving: false, failure });
     core.announce(
-      messages.editSaveRefused(
-        countParams(drafts.getSummary().problems, locale),
-      ),
+      failure ??
+        messages.editSaveRefused(
+          countParams(drafts.getSummary().problems, locale),
+        ),
     );
     problems.goToFirstProblem();
   };

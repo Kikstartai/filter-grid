@@ -47,6 +47,9 @@ function differs(field: BaseFieldDef, held: string, expected: string): string {
   if (field.type === "datetime") {
     return `date_trunc('minute', ${held}) IS DISTINCT FROM date_trunc('minute', ${expected})`;
   }
+  if (field.type === "decimal") {
+    return `${held}::float8 IS DISTINCT FROM ${expected}::float8`;
+  }
   if (field.type === "text" && field.nullable) {
     return `coalesce(${held}, '') IS DISTINCT FROM coalesce(${expected}, '')`;
   }

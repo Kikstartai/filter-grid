@@ -120,6 +120,28 @@ function validateScalar(field: BaseFieldDef, value: GridValue): Problem | null {
   }
 }
 
+// An expected value is what the user saw, so it is held only to the shape its column stores, never to the field's rules.
+export function validateCellShape(
+  field: BaseFieldDef,
+  value: GridValue,
+): Problem | null {
+  if (value === null) {
+    return null;
+  }
+  if (field.type === "array") {
+    return Array.isArray(value) &&
+      value.every((item) => typeof item === "string" && !item.includes(NUL))
+      ? null
+      : problem("wrong_type", field);
+  }
+  if (field.type === "text" || field.type === "enum") {
+    return typeof value === "string" && !value.includes(NUL)
+      ? null
+      : problem("wrong_type", field);
+  }
+  return validateScalar(field, value);
+}
+
 // The one check a cell value passes before it is written, in the browser when an edit ends and at the source before it saves.
 export function validateCellValue(
   field: BaseFieldDef,

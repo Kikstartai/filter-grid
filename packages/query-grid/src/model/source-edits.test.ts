@@ -72,6 +72,16 @@ describe("editing the memory source", () => {
     ).toBeNull();
   });
 
+  test("its export limit is every row it holds, since it caps no export", async () => {
+    const many = Array.from({ length: 60_000 }, (_, at) =>
+      row(`r${at}`, `Row ${at}`),
+    );
+    const limits = await createMemorySource(EDIT_DEF, many, {
+      editable: ["title"],
+    }).fetchLimits(signal);
+    expect(limits?.exportLimit).toBe(60_000);
+  });
+
   test("a save writes every edit", async () => {
     const source = createSource();
     const result = await source.saveEdits([
@@ -324,6 +334,33 @@ describe("refreshing the rows", () => {
       "Beta",
       "Zeta",
     ]);
+    stop();
+  });
+
+  test("every loaded page is fetched again, so a deep scroll keeps its rows", async () => {
+    const source = createMemorySource(
+      EDIT_DEF,
+      Array.from({ length: 7 }, (_, at) => row(`r${at}`, `Row ${at}`)),
+      { editable: ["title"] },
+    );
+    const query = createQueryStore(EDIT_DEF, source.capabilities, BASE);
+    const rows = createRowStore(query, source, 2);
+    const stop = rows.subscribe(() => undefined);
+    await settle();
+    rows.loadMore();
+    await settle();
+    rows.loadMore();
+    await settle();
+    expect(rows.getState().rows).toHaveLength(6);
+    await source.saveEdits([edit("r5", "title", "Row 5b", "Row 5")]);
+    rows.refresh();
+    await settle();
+    expect(rows.getState()).toMatchObject({ status: "idle", pages: 3 });
+    expect(rows.getState().rows).toHaveLength(6);
+    expect(rows.getState().rows.map((item) => item.title)).toContain("Row 5b");
+    rows.loadMore();
+    await settle();
+    expect(rows.getState().rows).toHaveLength(7);
     stop();
   });
 });

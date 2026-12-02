@@ -536,6 +536,23 @@ describe("saving", () => {
     expect(rows.getState().rows.map((row) => row.title)).toContain("Mine");
   });
 
+  test("a refusal that matches no draft is said in the failure, not lost", async () => {
+    const { session, announced } = await setup(async () => ({
+      saved: false,
+      failures: [
+        { id: "gone", field: "title", code: "unknown_row", params: {} },
+      ],
+    }));
+    session.drafts.setValue({ id: "a", field: "title" }, "x", "Title a");
+    expect(await session.saving.save()).toBe(false);
+    expect(session.status.get().failure).toBe(
+      "Nothing was saved. That row no longer exists.",
+    );
+    expect(announced).toContain(
+      "Nothing was saved. That row no longer exists.",
+    );
+  });
+
   test("Take theirs drops the draft", async () => {
     const { session } = await setup();
     session.drafts.setValue({ id: "a", field: "title" }, "Mine", "Stale");

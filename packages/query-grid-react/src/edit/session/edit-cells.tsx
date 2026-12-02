@@ -38,7 +38,7 @@ function resolveNote(
   }
   return draft.kind === "changed"
     ? noteId(grid, "changed")
-    : noteId(grid, id, field);
+    : noteId(grid, "cell", id, field);
 }
 
 interface RowViewInput {

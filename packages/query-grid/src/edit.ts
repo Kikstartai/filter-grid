@@ -1,5 +1,6 @@
 export {
   CELL_TEXT_MAX_LENGTH,
+  validateCellShape,
   validateCellValue,
   isIsoDay,
 } from "./model/cell-validate.ts";

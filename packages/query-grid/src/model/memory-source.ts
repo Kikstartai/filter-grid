@@ -366,7 +366,14 @@ export function createMemorySource(
     },
     fetchNarrowed: async () => null,
     fetchLimits: async () =>
-      editable.length === 0 ? null : { ...DEFAULT_LIMITS, editLimit, editable },
+      editable.length === 0
+        ? null
+        : {
+            ...DEFAULT_LIMITS,
+            exportLimit: rows.length,
+            editLimit,
+            editable,
+          },
     fetchExport: async (query, request) =>
       encodeCsv(listExportFields(def, request.columns), select(query)),
     fetchTransitions: async () => listAllTransitions(def),

@@ -1,5 +1,5 @@
 import type { DataSourceCapabilities } from "./capabilities.ts";
-import type { DataSource } from "./data-source.ts";
+import type { DataSource, PageResult } from "./data-source.ts";
 import type { Listener } from "./store.ts";
 import { readRowKey, type GridRow } from "./grid-def.ts";
 import type { QueryState } from "./query-state.ts";
@@ -114,15 +114,26 @@ export function createRowStore(
     }
   };
 
-  // The loaded rows stay on screen until the first page arrives again, so a save never blanks the grid.
+  // The loaded rows stay on screen until as many pages as were loaded arrive again, so a save neither blanks the grid nor moves its scroll.
   const refresh = async () => {
-    const { query } = store.get();
+    const { query, pages } = store.get();
     const controller = begin();
     set({ status: "loading", error: null });
     try {
-      const page = await source.fetchPage(query, pageSize, controller.signal);
-      if (controller.signal.aborted) {
-        return;
+      let rows: GridRow[] = [];
+      let page: PageResult | null = null;
+      let fetched = 0;
+      while (page === null || (fetched < pages && page.nextCursor !== null)) {
+        page = await source.fetchPage(
+          { ...query, cursor: page === null ? query.cursor : page.nextCursor },
+          pageSize,
+          controller.signal,
+        );
+        if (controller.signal.aborted) {
+          return;
+        }
+        rows = rows.concat(page.rows);
+        fetched += 1;
       }
       insertedIds.clear();
       nextCursor = page.nextCursor;
@@ -131,10 +142,10 @@ export function createRowStore(
         sortsSearchLocally && query.search !== null && !capped;
       store.set({
         ...initialRowsState(query),
-        rows: sortLocally ? sortRows(def, page.rows, query.sort) : page.rows,
+        rows: sortLocally ? sortRows(def, rows, query.sort) : rows,
         hasNext: page.nextCursor !== null,
         capped,
-        pages: 1,
+        pages: fetched,
       });
     } catch (error) {
       if (!isAbort(error)) {

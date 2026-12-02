@@ -163,6 +163,26 @@ describe("POST /edit", () => {
     expect(sent).toHaveLength(0);
   });
 
+  test("an expected value is held to its column's shape, not the field's rules", async () => {
+    const tagged = {
+      ...DEF,
+      fields: [
+        ...DEF.fields,
+        { key: "tags", label: "Tags", type: "array" as const },
+      ],
+    };
+    const { sent, post } = createHandler([okRow(A)], {
+      def: tagged,
+      edit: { fields: [...EDIT.fields, "tags"] },
+    });
+    const response = await post([
+      edit(A, "name", "Short", "y".repeat(2001)),
+      edit(A, "tags", ["a"], ["a", "", "a"]),
+    ]);
+    expect(response.status).toBe(200);
+    expect(sent).toHaveLength(1);
+  });
+
   test("the lane field is editable only with the board's hook and authorize, and along its transitions", async () => {
     const without = createHandler([]);
     const refused = (await (
@@ -292,7 +312,7 @@ describe("POST /edit", () => {
       [edit(A, "name", "x", "y"), edit(A.toUpperCase(), "name", "z", "y")],
       [edit(A, "total", 5, "five")],
       [edit(A, "total", 5, "")],
-      [edit(A, "name", "x", "y".repeat(2001))],
+      [edit(A, "name", "x", ["y"])],
     ]) {
       const response = await post(edits);
       expect(response.status).toBe(400);
@@ -345,6 +365,20 @@ describe("the edit statement", () => {
       "created_at",
       "note",
     ]);
+  });
+
+  test("a decimal is compared as the float8 it was read as", () => {
+    const sql = buildEditSql(
+      {
+        ...TEST_DEF,
+        fields: [
+          ...TEST_DEF.fields,
+          { key: "ratio", label: "Ratio", type: "decimal" },
+        ],
+      },
+      [edit(A, "ratio", 0.5, 0.123456789012345)],
+    );
+    expect(sql.text).toContain("l.ratio::float8 IS DISTINCT FROM i.o0::float8");
   });
 
   test("failures are read back per cell", () => {

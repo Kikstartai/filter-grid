@@ -58,7 +58,7 @@ export function DraftNotes({ session }: SessionProps) {
           ? [
               <span
                 key={toEditKey(draft.id, draft.field)}
-                id={noteId(def.id, draft.id, draft.field)}
+                id={noteId(def.id, "cell", draft.id, draft.field)}
               >
                 <bdi>{describeDraft(text, field, draft)}</bdi>
               </span>,

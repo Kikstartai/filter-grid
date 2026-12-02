@@ -133,13 +133,17 @@ const byRowRange = {
 
 const CELL_CONTROL = "a[href], button, [data-cell-editor]";
 
-// A press on a link or a button inside a cell is that control's: starting a range there would take the pointer and the click with it.
-function cellOf(target: EventTarget | null, row: number): GridCell | null {
-  if (!(target instanceof Element) || target.closest(CELL_CONTROL)) {
-    return null;
-  }
-  const el = target.closest<HTMLElement>("[data-col]");
+function cellAt(target: EventTarget | null, row: number): GridCell | null {
+  const el =
+    target instanceof Element
+      ? target.closest<HTMLElement>("[data-col]")
+      : null;
   return el ? { row, col: Number(el.dataset.col) } : null;
+}
+
+// A press on a link or a button inside a cell is that control's: starting a range there would take the pointer and the click with it.
+function isOnControl(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest(CELL_CONTROL) !== null;
 }
 
 /** @internal */
@@ -279,13 +283,6 @@ export const sheet = definePrimitive({
       act(row);
       return true;
     };
-    const cellAt = (target: EventTarget | null, row: number) => {
-      const el =
-        target instanceof Element
-          ? target.closest<HTMLElement>("[data-col]")
-          : null;
-      return el ? { row, col: Number(el.dataset.col) } : null;
-    };
     const cellKey = (event: KeyboardEvent, row: number): boolean => {
       const handler = context.options().onCellKey;
       const cell = handler ? cellAt(event.target, row) : null;
@@ -380,15 +377,14 @@ export const sheet = definePrimitive({
           if (api.cellKey(event, props.row)) {
             return;
           }
-          const onControl =
-            event.target instanceof Element &&
-            event.target.closest(CELL_CONTROL) !== null;
-          if (!onControl && !api.rowKey(event, props.row)) {
+          if (!isOnControl(event.target) && !api.rowKey(event, props.row)) {
             api.range.keydown(event);
           }
         },
         pointerdown: (event, { api, props }) => {
-          const cell = cellOf(event.target, props.row);
+          const cell = isOnControl(event.target)
+            ? null
+            : cellAt(event.target, props.row);
           if (cell) {
             api.range.pointerdown(event, cell);
           }

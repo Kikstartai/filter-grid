@@ -12,10 +12,10 @@ import {
 
 import {
   identifier,
+  Params,
   QueryRejected,
   readExpression,
   selectList,
-  SQL_CASTS,
   type SqlQuery,
   type SqlValue,
 } from "./sql-builder.ts";
@@ -37,11 +37,6 @@ export interface EditResultRow {
 
 export interface EditSql extends SqlQuery {
   fields: BaseFieldDef[];
-}
-
-function castOf(field: BaseFieldDef): string {
-  const cast = SQL_CASTS[field.type];
-  return field.type === "array" ? `${cast}[]` : cast;
 }
 
 function toSqlValue(value: GridValue): SqlValue {
@@ -88,11 +83,7 @@ export function buildEditSql(def: PostgresGridDef, edits: CellEdit[]): EditSql {
   }
   const table = identifier(def.table);
   const key = identifier(keyField.key);
-  const values: SqlValue[] = [];
-  const place = (value: SqlValue, cast: string) => {
-    values.push(value);
-    return `$${values.length}::${cast}`;
-  };
+  const params = new Params();
   const byRow = new Map<string, Map<string, CellEdit>>();
   for (const edit of edits) {
     const cells = byRow.get(edit.id) ?? new Map<string, CellEdit>();
@@ -102,14 +93,13 @@ export function buildEditSql(def: PostgresGridDef, edits: CellEdit[]): EditSql {
   const tuples = [...byRow].map(([id, cells]) => {
     const parts = fields.flatMap((field) => {
       const edit = cells.get(field.key);
-      const cast = castOf(field);
       return [
-        place(edit ? "true" : "false", "boolean"),
-        place(edit ? toSqlValue(edit.value) : null, cast),
-        place(edit ? toSqlValue(edit.expected) : null, cast),
+        `${params.addText(edit ? "true" : "false")}::boolean`,
+        params.add(edit ? toSqlValue(edit.value) : null, field),
+        params.add(edit ? toSqlValue(edit.expected) : null, field),
       ];
     });
-    return `(${[place(id, SQL_CASTS[keyField.type]), ...parts].join(", ")})`;
+    return `(${[params.add(id, keyField), ...parts].join(", ")})`;
   });
   const names = fields.flatMap((_, at) => [`s${at}`, `n${at}`, `o${at}`]);
   const checks = fields.flatMap((field, at) => {
@@ -144,7 +134,7 @@ export function buildEditSql(def: PostgresGridDef, edits: CellEdit[]): EditSql {
 SELECT
   (SELECT json_agg(checked) FROM checked WHERE ${failed}) AS failures,
   (SELECT json_agg(saved) FROM (SELECT ${selectList(def)} FROM written t) saved) AS rows`;
-  return { text, values, fields };
+  return { text, values: params.values, fields };
 }
 
 export function listEditFailures(

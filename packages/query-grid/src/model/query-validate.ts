@@ -24,14 +24,15 @@ import type { Problem } from "./problems.ts";
 export const SEARCH_MIN_LENGTH = 3;
 export const SEARCH_MAX_LENGTH = 80;
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const UUID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const INTEGER = /^-?\d{1,15}$/;
 const DECIMAL = /^-?\d{1,15}(\.\d{1,9})?$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const INSTANT =
   /^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?)?(Z|[+-]\d{2}(:?\d{2})?)?$/;
 const DAY_LENGTH = 10;
-const NUL = "\u0000";
+export const NUL = "\u0000";
 const TEXT_VALUE_MAX = 200;
 
 function isValidText(value: string): boolean {
@@ -41,7 +42,7 @@ function isValidText(value: string): boolean {
 }
 
 // Date.parse rolls 02-31 over into March and takes a year 0, both of which Postgres refuses, so a day counts only when it reads back as itself in a year Postgres has.
-function isCalendarDay(value: string): boolean {
+export function isCalendarDay(value: string): boolean {
   const time = Date.parse(value);
   return (
     !value.startsWith("0000") &&

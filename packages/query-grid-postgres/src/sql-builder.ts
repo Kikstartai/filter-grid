@@ -149,17 +149,8 @@ export function readExpression(field: BaseFieldDef, name: string): string {
 
 function selectExpression(field: BaseFieldDef): string {
   const name = column(field.key);
-  const alias = identifier(field.key);
-  if (field.type === "datetime") {
-    return `to_char(${name} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS ${alias}`;
-  }
-  if (field.type === "date") {
-    return `to_char(${name}, 'YYYY-MM-DD') AS ${alias}`;
-  }
-  if (isNumberType(field.type)) {
-    return `${name}::float8 AS ${alias}`;
-  }
-  return name;
+  const read = readExpression(field, name);
+  return read === name ? name : `${read} AS ${identifier(field.key)}`;
 }
 
 function requireField(def: PostgresGridDef, key: string): BaseFieldDef {
@@ -208,7 +199,7 @@ export function assertDeclared(def: PostgresGridDef, query: QueryState): void {
   }
 }
 
-class Params {
+export class Params {
   readonly values: SqlValue[] = [];
 
   addList(values: string[], field: BaseFieldDef): string {
@@ -216,9 +207,11 @@ class Params {
     return `$${this.values.length}::${SQL_CASTS[field.type]}[]`;
   }
 
-  add(value: string, field: BaseFieldDef): string {
+  add(value: SqlValue, field: BaseFieldDef): string {
     this.values.push(value);
-    return `$${this.values.length}::${SQL_CASTS[field.type]}`;
+    const cast = SQL_CASTS[field.type];
+    const type = field.type === "array" ? `${cast}[]` : cast;
+    return `$${this.values.length}::${type}`;
   }
 
   addTextList(values: string[]): string {

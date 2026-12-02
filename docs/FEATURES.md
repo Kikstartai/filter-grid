@@ -81,7 +81,7 @@ A client grid holds its rows in memory and declares no indexes: every field take
 
 ### Card list
 
-- **Cards.** A title, a badge and the other fields, each drawn by the field's own cell.
+- **Cards.** A title, a badge and the other fields, each drawn by its cell.
 - **Fits the width.** One to four cards per row by the list's own width (from 640, 1024 and 1440 px), capped by a maximum per row.
 - **Endless scroll.** Rows of cards render virtualised and page like the grid.
 - **Same row features as the grid.** Select cards with Shift to extend, the selection bar with bulk actions and select everything matching, open a card by its title or Enter, and the row actions menu by its button or the menu key.
@@ -122,7 +122,7 @@ A client grid holds its rows in memory and declares no indexes: every field take
 - **Badges.** A value's label in a coloured badge: neutral, info, success, warning or danger.
 - **Lists.** An array shows its first three items and "+2" for the rest.
 - **Links.** A link cell opens only web, mail, phone or same-site addresses; anything else shows as text.
-- **Custom cells.** The application can draw any field its own way, in the grid and on cards.
+- **Custom cells.** The application can draw any field its own way, in the grid and on cards, through a `cells` map kept apart from the def, so the def stays plain data the server shares.
 - **Full value on demand.** A cell whose text is cut off shows its whole value in a tooltip on hover or keyboard focus; a cell that fits shows none.
 - **Plain-data look.** Badges and tones are plain data in the def.
 

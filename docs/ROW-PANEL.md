@@ -60,7 +60,7 @@ While the panel is open it shows the active row, as the reading pane in Outlook 
 ### Content
 
 - **The header:** the row's label (`rowLabel`), Previous, Next, Expand and Close.
-- **The default body:** every field of the def, hidden columns included, as a label and a value. Values are formatted exactly as cells are, through the field's `cell` when it has one.
+- **The default body:** every field of the def, hidden columns included, as a label and a value. Values are formatted exactly as cells are, through the layout's cell for the field when it has one.
 - **The application's body:** a function of the row. It replaces the default body or sits above it, as the application chooses. Tabs, sections and anything it loads are its own, built from UI SDK.
 - **A footer slot** for the application's actions.
 - The body scrolls on its own, in UI SDK's Scroll Area. The header and footer stay.

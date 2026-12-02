@@ -46,7 +46,6 @@ The vocabulary every other layer speaks: plain data and types, no I/O.
   | ----------------- | -------- | -------------------------------------------------------------------------- |
   | `BaseGridDef`     | core     | the def above                                                              |
   | `IndexedGridDef`  | core     | `indexes`                                                                  |
-  | `GridDef`         | React    | a `cell` on any field                                                      |
   | `PostgresGridDef` | Postgres | `table` and the limits `pageLimit`, `countCap`, `exportLimit`, `editLimit` |
 
 - **Indexes.** An `IndexDef` is a btree `{ filter, sort }` (the filter columns, the sort columns, then the key), a trigram `{ text }` or a GIN `{ array }`. A sort index with several `sort` columns declares that composite order, one direction throughout. `reorderField` implies `{ filter: [], sort: [column] }`, and with a `laneField` also `{ filter: [laneField], sort: [column] }` (`listGridIndexes`). A field any index names, in any position, is covered.
@@ -158,7 +157,7 @@ Built entirely on UI SDK components and behaviours: no hand-written primitives, 
 - **Base and bound.** A base component (`./components`) takes props and calls back; it knows no query, source, index or URL. A bound wrapper (`./ui`) of the same name reads the provider and renders it.
 - **Unavailable controls.** A control carries `disabled` and a `reason`. A select or input with a reason stays focusable as read-only and carries the reason as its description, so the keyboard reaches it and a screen reader reads why. A disabled option writes its reason in the item, the Match any toggle describes its items, and Exact count stays focusable while disabled.
 - **Filters.** `FieldFilter` is one control per field: an operator select, then a value editor picked by the operator's shape. `FilterBar` and `FilterSidebar` take `fields` as the initial layout; Add filter adds or removes controls as layout state. `CombineToggle`, `GroupControl`, chips and `FacetPanel` sit beside them.
-- **The grid.** `DataGrid` is a compound (`Root`, `Toolbar`, `Status`, `ColumnsMenu`, `Selection`, `Body`, `Totals`) over one virtual list, with sort headers, cell tooltips, selection, row open and actions, manual-order handles, row numbers, two group levels and a totals footer. Cells render as plain elements under a row part.
+- **The grid.** `DataGrid` is a compound (`Root`, `Toolbar`, `Status`, `ColumnsMenu`, `Selection`, `Body`, `Totals`) over one virtual list, with sort headers, cell tooltips, selection, row open and actions, manual-order handles, row numbers, two group levels and a totals footer. Cells render as plain elements under a row part. A cell of the application's comes from the `cells` prop (`GridCells`, field key to `(value, row) => ReactNode`) on the bound `DataGrid`, `CardList` and `EditableDataGrid`, never from the def, so a def is plain data the server imports too.
 - **The other layouts.** `CardList` fits one to four cards per row. `StatusBoard` holds lanes with drag and keyboard moves, within and across lanes, and a count per lane ("10,000+" when capped).
 - **Words and look.** Every sentence comes from `messages.tsx` through `useMessages()`; plurals use `Intl`. `styles.css` styles only `qg-` elements from the `--ui-*` tokens.
 

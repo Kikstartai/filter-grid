@@ -31,7 +31,7 @@ There is one query contract, in core. The React package encodes a query with cor
 | `@kikstart/query-grid/memory`           | `createMemorySource` and `memoryCapabilities`                                                                                                                                                                                                           |
 | `@kikstart/query-grid/edit`             | `validateCellValue`, `parseCellText`, `formatCellText` and `createDraftStore`, for editing (see "Editing")                                                                                                                                              |
 | `@kikstart/query-grid-react`            | `QueryGridProvider`, `StaticQueryGridProvider`, the read hooks, `useCapabilities`, `useAvailabilityState`, `useQueryGridActions`                                                                                                                        |
-| `@kikstart/query-grid-react/components` | the controlled base components, `QueryGridMessagesProvider`, `useMessages`, `useLocale`, `useCurrency`, the column-state API, `FieldDef` and `GridDef`                                                                                                  |
+| `@kikstart/query-grid-react/components` | the controlled base components, `QueryGridMessagesProvider`, `useMessages`, `useLocale`, `useCurrency`, the column-state API, `GridCells` and `CellRenderer`                                                                                            |
 | `@kikstart/query-grid-react/ui`         | the same components, by the same names, bound to the provider                                                                                                                                                                                           |
 | `@kikstart/query-grid-react/edit`       | `EditableDataGrid` and `EditButton`; the editor, the keys and the edit bar load when Edit mode first turns on                                                                                                                                           |
 | `@kikstart/query-grid-react/styles.css` | layout and look for the package's own elements, on UI SDK's `--ui-*` tokens                                                                                                                                                                             |
@@ -59,12 +59,11 @@ import "@kikstart/query-grid-react/styles.css";
 
 ## Quick start
 
-Write one def per grid: its fields (with a `cell` on any field that needs one), its sort, its indexes, its lane field and totals, and its table. Each package reads its own slice of it, so the keys and types cannot drift. The library has no domain names of its own; the application passes its defs in.
+Write one def per grid: its fields, its sort, its indexes, its lane field and totals, and its table. A def is plain data, so the server and the browser import the same `.ts` file, and each package reads its own slice of it, so the keys and types cannot drift. The library has no domain names of its own; the application passes its defs in.
 
-```tsx
-// orders-grid-def.tsx
+```ts
+// orders-grid-def.ts
 import type { PostgresGridDef } from "@kikstart/query-grid-postgres";
-import type { GridDef } from "@kikstart/query-grid-react/components";
 
 export const ORDERS_GRID_DEF = {
   id: "orders",
@@ -81,7 +80,6 @@ export const ORDERS_GRID_DEF = {
       label: "Status",
       type: "enum",
       options: STATUSES,
-      cell: (value) => <StatusBadge value={value} />,
     },
     { key: "customer_name", label: "Customer", type: "text" },
     { key: "total", label: "Total", type: "money" },
@@ -93,12 +91,12 @@ export const ORDERS_GRID_DEF = {
     { filter: ["status_code"], sort: ["total"] },
     { text: "customer_name" },
   ],
-} satisfies GridDef & PostgresGridDef;
+} satisfies PostgresGridDef;
 ```
 
 - **`indexes`** are what this grid can filter and sort: only a field an index names, in any position, gets a filter or a sort. `enforceIndexes` is left out, so it is true and the grid is held to what those indexes answer (see "What runs"). `enforceIndexes: false` is the opt-out: every operator of a covered field's kind, Match any, the search, grouping and live summaries.
-- The React package reads the fields, their cells, the sort, `laneField` and the totals, and ignores `table`.
-- The Postgres package reads the fields, `enforceIndexes`, the indexes, the totals and `table`, and ignores `cell`.
+- The React package reads the fields, the sort, `laneField` and the totals, and ignores `table`.
+- The Postgres package reads the fields, `enforceIndexes`, the indexes, the totals and `table`.
 - **Indexes are a declaration, not a build step.** The library reads them to decide what is available and ships no schema tooling: the application creates the matching indexes in its own schema, however it manages one. The demo's are plain SQL files under `apps/demo/db`.
 - **Totals** sum the named number fields over the selected rows, while indexes are not enforced.
 - `laneField` is the board's lane field; a board move changes it.
@@ -197,7 +195,7 @@ export function Orders() {
 - `createHttpSource(def, basePath)` builds its capabilities from the def, so the application passes none and the controls allow exactly what the handler accepts.
 - A grid with `enforceIndexes: false` can add `<FacetPanel field="status_code" />` and `<TotalFooter />`. While indexes are enforced they render, unavailable, with their reason.
 - The provider always takes a `source`. An HTTP source holds no rows, so it can sit at module scope, as above. A memory source holds its rows, so create it once per mount (`useState(() => createMemorySource(…))`).
-- A def carries `cell` functions and a source is functions, so neither crosses from a server component to a client one: the provider module is the client boundary, and a server component composes the parts inside it.
+- A source is functions and so are cells, so neither crosses from a server component to a client one: the provider module is the client boundary, and a server component composes the parts inside it. The def is plain data and may.
 - `def.id` names the grid: it keys the column state and the saved views the provider keeps in `localStorage`. Pass `columnPersistence` or `viewPersistence` to keep them elsewhere, or `NO_PERSISTENCE` to keep them nowhere.
 
 The provider keeps the query in the URL through [nuqs](https://nuqs.dev), so mount a nuqs adapter once, above it: the one for your framework, or the plain React one where there is no router.
@@ -339,7 +337,7 @@ import { DataGrid, FacetPanel } from "@kikstart/query-grid-react/components";
 - **Column state** (order, width, visibility, pin) is internal to `DataGrid` by default and kept nowhere. Pass `columns` and `onColumnsChange` to control it, or a `columnPersistence` (`load` and `save`, sync or async; `createLocalStoragePersistence(key)` is one) to keep the internal state somewhere.
 - **`FieldFilter` takes its operators as props**, each with whether it is available and, if not, why, so the base control knows no query or source. The list editors `EqualsSelect` and `LookupFilter` are exported on their own too. The bound `FieldFilter` in `./ui` reads the operators and their availability and dispatches `setFilter` and `removeFilter`.
 - **An unavailable control stays reachable.** A select or input with a reason stays focusable as read-only and carries the reason as its accessible description, so the keyboard reaches it and a screen reader reads why. A disabled option writes its reason in the item, and Exact count stays focusable while disabled. Inside a `FilterSidebar` the reason is also shown as text: the sidebar sets `ReasonDisplayContext`, which the application's own container can set too.
-- **`CardList` renders a field through its `cell`** when it has one, as the grid rows do: in the title, inside the badge and in the body. The card's own frame stays.
+- **`CardList` renders a field through its cell** in `cells` when it has one, as the grid rows do: in the title, inside the badge and in the body. The card's own frame stays.
 - **`CardList` fits more cards per row as the list widens**: one below 640px of its own width, two from 640, three from 1024 and four from 1440, never more than `maxColumns` (default 4). It virtualises rows of cards, so a wide list still renders only what is in view.
 - **`StatusBoard`** moves a card at once and calls `onMove`. If `onMove` returns a promise that rejects, the board puts the card back. With `reorderable`, a card also moves within its lane, and `after` and `before` name its new neighbours there.
 - **`./ui` holds one bound wrapper per base component, under the same name.** A wrapper reads the provider and renders the base component; none of the base component files imports a provider hook. The bound `DataGrid` has the same parts.
@@ -492,7 +490,7 @@ The kind picks the operators (see "Operators"). A field with `options` or a `loo
 - **A date** is a day everywhere: the URL, the SQL parameter (`$1::date`) and the row all hold `2026-03-01`. A period on a date field resolves to the viewer's calendar days. A `datetime` compares instants, and its day-wide operators are that day's two ends.
 - **An array** takes `any of` (`tags && $1::text[]`), `all of` (`tags @> $1::text[]`), `none of` and `blank`, never an equality. Its list editor is the select when the field has `options`, or the lookup when it does not; the in-memory source lists the values its rows hold.
 - **A decimal crosses the wire as a number**, like an integer, so it is exact to 15 significant digits. That covers `numeric(10, 2)` and its kin; a column that needs more is not a `decimal` field.
-- A row value is a `GridValue`: `string | number | boolean | string[] | null`. A `cell` takes that type.
+- A row value is a `GridValue`: `string | number | boolean | string[] | null`. A cell in `cells` takes that type.
 
 ## Scopes
 
@@ -537,7 +535,7 @@ A scope is a filter the user did not choose and cannot see: the folder a file li
 | `ContainsFilter`, `RangeFilter`, the `≠` toggle                            | one `FieldFilter` per field                                                                  |
 | `CONTAINS_MAX_LENGTH`, `isContainsField`                                   | `TEXT_MAX_LENGTH`, `isTextField`                                                             |
 | index `{ equals, sort, then }`, `range: true`, `multi: false`              | `{ filter, sort }`; a number or date `sort[0]` answers ranges; `any_of` takes several values |
-| a `cell` taking `string \| number \| null`                                 | a `cell` taking `GridValue`                                                                  |
+| a `cell` on a field                                                        | a `cells` map on the layout, each taking `(value: GridValue, row)`                           |
 | `f.x=v`, `r.x=a..b`                                                        | `f.<field>.<op>=<value>`; the old keys are ignored                                           |
 | `Cursor.sortValue` (one value)                                             | `Cursor.sortValues` (one per sort column)                                                    |
 | `Offers`, `OpOffer { offered }`, `listOffers`, `OfferTarget`               | `Availability`, `OpAvailability { available }`, `listAvailability`, `AvailabilityTarget`     |
@@ -690,7 +688,7 @@ function ArchiveSelected() {
 />
 ```
 
-- **Open.** The open target is the first visible column the grid renders itself (a field with a `cell` of its own is the application's, and is skipped): a link with `rowHref` (so a middle click and a new tab work), a button with `onRowOpen` alone. With both, a plain click calls `onRowOpen` and anything else follows the link. Enter on any cell of the row opens it. A `rowHref` that is no web or same-site address is not rendered as a link.
+- **Open.** The open target is the first visible column the grid renders itself (a field with a cell of the application's in `cells` is skipped): a link with `rowHref` (so a middle click and a new tab work), a button with `onRowOpen` alone. With both, a plain click calls `onRowOpen` and anything else follows the link. Enter on any cell of the row opens it. A `rowHref` that is no web or same-site address is not rendered as a link.
 - **Actions.** `rowActions(row)` returns UI SDK `MenuItem`s. The grid adds one trailing column, sticky at the inline end, with a trigger per row and one UI SDK Menu for the whole grid, so the menu's keyboard, typeahead, dismissal and focus return are UI SDK's. Shift+F10 or the menu key on a cell opens that row's menu, and a right click anywhere on a row opens it at the pointer. Without `rowActions` a right click keeps the browser's own menu. `onRowAction(value, row)` runs the chosen item; a returned promise keeps the item pending.
 - The triggers are named for their row (`Actions for 566601`) through `rowLabel`, which defaults to the first visible column. One trigger is in the tab order, on the row that holds the grid's tab stop, and the same goes for the reorder handles.
 - A link or a button inside a cell keeps its own click: a press on one does not start a cell range.
@@ -710,7 +708,7 @@ export const STAGES_GRID_DEF = {
     { key: "id", label: "ID", type: "id", hidden: true },
     { key: "name", label: "Name", type: "text" },
   ],
-} satisfies GridDef;
+} satisfies BaseGridDef;
 ```
 
 - **`reorderField`** names a hidden decimal column. It is no field: never shown, filtered or exported, and nothing is added to `fields`. A def without it has no reorder at all.
@@ -792,7 +790,20 @@ import { SavedViews } from "@kikstart/query-grid-react/ui";
 
 ## Cells
 
-A field renders through its `cell` when it has one. Without one, `render` picks a ready-made cell:
+A field renders through the layout's cell for it when there is one. Cells live apart from the def, in a browser-only `GridCells` map, and go to the bound `DataGrid`, `CardList` and `EditableDataGrid` as `cells`:
+
+```tsx
+// orders-cells.tsx
+import type { GridCells } from "@kikstart/query-grid-react/ui";
+
+export const ORDERS_CELLS: GridCells = {
+  status_code: (value, row) => <StatusBadge value={value} />,
+};
+
+<DataGrid cells={ORDERS_CELLS} />;
+```
+
+A cell is a function of the value and the row, because the grid is virtualized and draws plain elements per row. Without one, `render` picks a ready-made cell:
 
 | `render`  | Shows                                                                                                      |
 | --------- | ---------------------------------------------------------------------------------------------------------- |
@@ -800,8 +811,8 @@ A field renders through its `cell` when it has one. Without one, `render` picks 
 | `"badge"` | the value's label in a badge, toned by `tones[value]`: `neutral`, `info`, `success`, `warning` or `danger` |
 | `"list"`  | an array as the first three items and `+2` for the rest                                                    |
 
-- `BadgeCell`, `ListCell`, `LinkCell` and `FieldCell` are exported from `./components` for a custom `cell`, and `createLinkCell((value, row) => href)` makes a link cell. Only a web, mail, phone or same-site address becomes a link; anything else is shown as text.
-- `render` and `tones` are plain data on the field, so a def built from configuration can carry them; a `cell` is a function.
+- `BadgeCell`, `ListCell`, `LinkCell` and `FieldCell` are exported from `./components` for a cell of your own, and `createLinkCell((value, row) => href)` makes a link cell. Only a web, mail, phone or same-site address becomes a link; anything else is shown as text.
+- `render` and `tones` are plain data on the field, so a def built from configuration can carry them; a cell is a function, so it lives in `cells`.
 - The badge tones are tints of `--ui-primary` and `--ui-destructive`; restyle `.qg-badge[data-tone]` for a palette of your own.
 - The row link, the reorder handle and the actions menu are the grid's own columns, not renderers.
 

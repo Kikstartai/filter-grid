@@ -46,7 +46,12 @@ import {
   pressNextSort,
   type HeaderControls,
 } from "./header-sorts.ts";
-import { ArrowDownIcon, ArrowUpDownIcon, ArrowUpIcon } from "./icons.tsx";
+import {
+  ArrowDownIcon,
+  ArrowUpDownIcon,
+  ArrowUpIcon,
+  LockIcon,
+} from "./icons.tsx";
 import { useMessages } from "./messages.tsx";
 import { withData } from "./part-props.ts";
 
@@ -326,10 +331,30 @@ function ResizeHandle({ column, controls }: HeaderCellProps) {
   );
 }
 
+function HeaderLock({ field, controls }: HeaderPartProps) {
+  const messages = useMessages();
+  const reason = controls.readOnly?.[field.key];
+  if (reason === undefined) {
+    return null;
+  }
+  return (
+    <span
+      className="qg-header-lock"
+      role="img"
+      aria-label={messages.editLocked}
+      title={reason}
+      data-header-lock={field.key}
+    >
+      <LockIcon />
+    </span>
+  );
+}
+
 function HeaderCellContent({ column, controls }: HeaderCellProps) {
   return (
     <>
       <HeaderLabel field={column.field} controls={controls} />
+      <HeaderLock field={column.field} controls={controls} />
       <HeaderMenuButton column={column} controls={controls} />
       <ResizeHandle column={column} controls={controls} />
     </>

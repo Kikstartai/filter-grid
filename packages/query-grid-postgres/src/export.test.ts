@@ -38,14 +38,14 @@ function row(at: number): GridRow {
 
 interface Fake {
   execute: SqlExecutor;
-  seen: SqlQuery[];
+  sent: SqlQuery[];
 }
 
 function createFake(count: number, pageSize = 1000): Fake {
   const all = Array.from({ length: count }, (_, at) => row(count - at));
-  const seen: SqlQuery[] = [];
+  const sent: SqlQuery[] = [];
   const execute: SqlExecutor = async <T extends object>(sql: SqlQuery) => {
-    seen.push(sql);
+    sent.push(sql);
     if (sql.text.includes("thing_status_counts")) {
       return [{ value: "open", count }] as T[];
     }
@@ -57,7 +57,7 @@ function createFake(count: number, pageSize = 1000): Fake {
     const start = cursor ? all.findIndex((item) => item.id === after) + 1 : 0;
     return all.slice(start, start + pageSize + 1) as unknown as T[];
   };
-  return { execute, seen };
+  return { execute, sent };
 }
 
 function createHandler(fake: Fake, exportLimit = DEFAULT_LIMITS.exportLimit) {
@@ -106,7 +106,7 @@ describe("GET /export", () => {
     expect(((await response.json()) as ErrorBody).params).toEqual({
       field: "nope",
     });
-    expect(fake.seen).toEqual([]);
+    expect(fake.sent).toEqual([]);
   });
 
   test("over the export limit it is refused with the limit, before any page is read", async () => {
@@ -121,16 +121,16 @@ describe("GET /export", () => {
       code: "export_too_large",
       params: { limit: 5 },
     });
-    expect(fake.seen).toHaveLength(1);
-    expect(fake.seen[0].text).toContain("LIMIT 6) capped");
+    expect(fake.sent).toHaveLength(1);
+    expect(fake.sent[0].text).toContain("LIMIT 6) capped");
   });
 
   test("a query the aggregate counts is refused from the aggregate alone", async () => {
     const fake = createFake(8);
     const response = await createHandler(fake, 5)("/export");
     expect(response.status).toBe(400);
-    expect(fake.seen).toHaveLength(1);
-    expect(fake.seen[0].text).toContain("thing_status_counts");
+    expect(fake.sent).toHaveLength(1);
+    expect(fake.sent[0].text).toContain("thing_status_counts");
   });
 
   test("a query no index answers is refused like any read", async () => {
@@ -176,7 +176,7 @@ describe("a host that wants no export", () => {
     const fake = createFake(1);
     const response = await createHandler(fake, 0)("/export");
     expect(response.status).toBe(404);
-    expect(fake.seen).toEqual([]);
+    expect(fake.sent).toEqual([]);
   });
 });
 
@@ -191,9 +191,9 @@ describe("walkExportPages", () => {
       sizes.push(rows.length);
     }
     expect(sizes).toEqual([1000, 1000, 500]);
-    expect(fake.seen).toHaveLength(4);
-    expect(fake.seen[0].text).toContain("LIMIT 50001) capped");
-    expect(fake.seen[1].text).toEndWith("LIMIT 1001");
+    expect(fake.sent).toHaveLength(4);
+    expect(fake.sent[0].text).toContain("LIMIT 50001) capped");
+    expect(fake.sent[1].text).toEndWith("LIMIT 1001");
   });
 
   test("a search exports what it returns and is refused past its own limit", async () => {

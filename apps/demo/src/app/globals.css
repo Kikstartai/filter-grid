@@ -674,6 +674,27 @@ pre {
   white-space: nowrap;
 }
 
+.editing-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+
+.editing-aside {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.editing-note {
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+}
+
 .language-nav {
   display: flex;
   gap: 4px;

@@ -1203,3 +1203,130 @@
 :where(.qg-saved-views-problem) {
   color: var(--ui-destructive);
 }
+
+:where(.qg-editable) {
+  gap: calc(var(--ui-spacing) * 2);
+}
+
+:where(.qg-edit-bar) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--ui-spacing) * 2);
+  padding: calc(var(--ui-spacing) * 2) calc(var(--ui-spacing) * 3);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  background: color-mix(in oklab, var(--ui-primary) 6%, var(--ui-background));
+  color: var(--ui-foreground);
+  font-size: var(--ui-font-size);
+}
+
+:where(.qg-edit-changes) {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+:where(.qg-edit-spacer) {
+  flex: 1 1 0%;
+}
+
+:where(.qg-edit-note) {
+  color: var(--ui-muted-foreground);
+  font-size: calc(var(--ui-font-size) - 0.125rem);
+}
+
+:where(.qg-edit-note[data-edit-note="failure"], .qg-edit-problems) {
+  color: var(--ui-destructive);
+}
+
+:where(.qg-header-lock) {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  margin-inline-start: var(--ui-spacing);
+  color: var(--ui-muted-foreground);
+}
+
+:where(.qg-grid[data-editing]) :where(.qg-cell[data-field]) {
+  cursor: cell;
+}
+
+:where(.qg-grid[data-editing]) :where(.qg-cell[data-readonly]) {
+  background: color-mix(in oklab, var(--ui-muted) 55%, var(--ui-background));
+  color: var(--ui-muted-foreground);
+  cursor: default;
+}
+
+:where(.qg-grid[data-editing]) :where(.qg-cell[data-field] a) {
+  pointer-events: none;
+}
+
+:where(.qg-cell[data-edit]) {
+  box-shadow: inset 3px 0 0 var(--ui-primary);
+}
+
+:where([dir="rtl"]) :where(.qg-cell[data-edit]) {
+  box-shadow: inset -3px 0 0 var(--ui-primary);
+}
+
+:where(.qg-cell[data-edit="changed"]) {
+  background: color-mix(in oklab, var(--ui-primary) 8%, var(--ui-background));
+}
+
+:where(
+  .qg-cell[data-edit="invalid"],
+  .qg-cell[data-edit="refused"],
+  .qg-cell[data-edit="conflict"]
+) {
+  background: color-mix(
+    in oklab,
+    var(--ui-destructive) 10%,
+    var(--ui-background)
+  );
+  box-shadow: inset 0 0 0 1px var(--ui-destructive);
+}
+
+:where(.qg-cell[data-unmatched]) {
+  font-style: italic;
+}
+
+:where(.qg-cell[data-editing]) {
+  background: var(--ui-background);
+  text-overflow: clip;
+  user-select: text;
+}
+
+:where(.qg-cell-input) {
+  display: block;
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: inherit;
+  appearance: none;
+}
+
+:where(.qg-edit-conflict-body) {
+  display: grid;
+  gap: calc(var(--ui-spacing) * 2);
+  max-inline-size: 22rem;
+  font-size: var(--ui-font-size);
+}
+
+:where(.qg-edit-conflict-actions) {
+  display: flex;
+  gap: calc(var(--ui-spacing) * 2);
+}
+
+:where(.qg-edit-save[aria-disabled="true"]) {
+  opacity: 0.5;
+  cursor: default;
+}

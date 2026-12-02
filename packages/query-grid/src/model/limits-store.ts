@@ -1,14 +1,14 @@
 import type { DataSource } from "./data-source.ts";
-import type { GridLimits } from "./limits.ts";
+import type { SourceLimits } from "./limits.ts";
 import { createStore, type Listener } from "./store.ts";
 
 export interface LimitsStore {
-  getState: () => GridLimits | null;
+  getState: () => SourceLimits | null;
   subscribe: (listener: Listener) => () => void;
 }
 
 export function createLimitsStore(source: DataSource): LimitsStore {
-  const limits = createStore<GridLimits | null>(null);
+  const limits = createStore<SourceLimits | null>(null);
   let started = false;
   const load = async () => {
     try {

@@ -2,7 +2,8 @@ import type { FieldOption, GridRow } from "./grid-def.ts";
 import type { QueryState } from "./query-state.ts";
 import type { DataSourceCapabilities, NarrowedResult } from "./capabilities.ts";
 import type { ExportRequest } from "./csv.ts";
-import type { GridLimits } from "./limits.ts";
+import type { CellEdit, SaveEditsResult } from "./edits.ts";
+import type { SourceLimits } from "./limits.ts";
 import type { Problem } from "./problems.ts";
 import type { RowMove } from "./reorder.ts";
 
@@ -103,7 +104,7 @@ export interface DataSource {
     query: QueryState,
     signal: AbortSignal,
   ) => Promise<NarrowedResult | null>;
-  fetchLimits: (signal: AbortSignal) => Promise<GridLimits | null>;
+  fetchLimits: (signal: AbortSignal) => Promise<SourceLimits | null>;
   fetchExport: (
     query: QueryState,
     request: ExportRequest,
@@ -112,6 +113,8 @@ export interface DataSource {
   fetchTransitions: (signal: AbortSignal) => Promise<[string, string][]>;
   changeLane: (id: string, to: string) => Promise<GridRow>;
   reorderRow: (move: RowMove) => Promise<GridRow[]>;
+  saveEdits: (edits: CellEdit[]) => Promise<SaveEditsResult>;
+  matchesRow: (query: QueryState, row: GridRow) => boolean;
 }
 
 // Every member that takes a query is listed here once, so a wrapper that rewrites queries cannot miss one.
@@ -141,5 +144,6 @@ export function mapSourceQueries(
       source.fetchNarrowed(fetch(query), signal),
     fetchExport: (query, request, signal) =>
       source.fetchExport(fetch(query), request, signal),
+    matchesRow: (query, row) => source.matchesRow(fetch(query), row),
   };
 }

@@ -14,11 +14,11 @@ Together these make query-grid agent-friendly by design. A def is plain data an 
 
 Three npm packages, released together at one version. One query contract lives in core; the others import it and never copy it. Every symbol has one home. The library has no domain names: the application passes its defs in.
 
-| Package                         | Depends on          | Entry points                                | Never imports            |
-| ------------------------------- | ------------------- | ------------------------------------------- | ------------------------ |
-| `@kikstart/query-grid`          | nothing             | `.`, `./http`, `./memory`                   | React, DOM globals, `pg` |
-| `@kikstart/query-grid-react`    | core, React, UI SDK | `./components`, `.`, `./ui`, `./styles.css` | `pg`                     |
-| `@kikstart/query-grid-postgres` | core                | `.`                                         | React, `pg`              |
+| Package                         | Depends on          | Entry points                                          | Never imports            |
+| ------------------------------- | ------------------- | ----------------------------------------------------- | ------------------------ |
+| `@kikstart/query-grid`          | nothing             | `.`, `./http`, `./memory`, `./edit`                   | React, DOM globals, `pg` |
+| `@kikstart/query-grid-react`    | core, React, UI SDK | `./components`, `.`, `./ui`, `./edit`, `./styles.css` | `pg`                     |
+| `@kikstart/query-grid-postgres` | core                | `.`                                                   | React, `pg`              |
 
 Core is three layers, each depending only on those above it. Two adapters build on core as siblings, not one chain: React in the browser and Postgres on the server. The data source is the seam: core's `createHttpSource` calls the Postgres `createGridHandler`, so Execute spans the network.
 
@@ -84,10 +84,10 @@ Decides, from the def and its indexes alone, what can run and how. The browser a
 
 The one interface between the grid and its data. The stores and the React adapter talk only to a `DataSource`.
 
-- **The interface.** A `DataSource` is its `capabilities` plus one async function per read (page, count, totals, facets, options, groups, narrowed size, limits, export, transitions) and per write (`changeLane`, `reorderRow`). Every read takes an `AbortSignal`.
+- **The interface.** A `DataSource` is its `capabilities` plus one async function per read (page, count, totals, facets, options, groups, narrowed size, limits, export, transitions) and per write (`changeLane`, `reorderRow`, `saveEdits`), and `matchesRow`, which tests one row against a query in the browser. Every read takes an `AbortSignal`.
 - **Honest results.** Each result says how it was answered: a count is `aggregate`, `capped` or `exact`; a total is available with its source or unavailable with a code; groups carry `source` and `truncated`, and a header may hold `children`.
 - **Two implementations.** `createHttpSource` (`./http`) calls the server's handler and builds its capabilities from the def, so it allows exactly what the server accepts. `createMemorySource` (`./memory`) runs the same contract over an array, with every operator allowed. Both are wrapped by `withLiteralFilters`.
-- **Limits.** `GridLimits` (page size, count cap, search cap, search budget, narrowed-set limit, export limit) are set on the server. The browser holds no copy: it reads them from responses and `/limits`.
+- **Limits.** `GridLimits` (page size, count cap, search cap, search budget, narrowed-set limit, export limit, edit limit) are set on the server. The browser holds no copy: it reads them from responses and `/limits`, which also names the editable fields.
 - **Stored defs.** `normalizeStoredGridDef` turns an untrusted stored def into one built from known keys, or a list of problem codes. It checks shape, not truth: declared indexes are claims to check with `listMissingIndexes`.
 
 ### Store
@@ -186,8 +186,23 @@ The server adapter. Checks a query and answers it in Postgres, without importing
   | `GET /transitions` | the allowed lane moves                              | the `moves.transitions` hook |
   | `POST /lane`       | moves a row to another lane                         | the `moves.change` hook      |
   | `POST /order`      | moves a row in manual order, optionally into a lane | a def with `reorderField`    |
+  | `POST /edit`       | writes a set of cell edits, all or none             | the `edit` option            |
 
 - **Errors.** An error body is `{ error, message, code, params }`. A refusal is a 400 (`narrow_first` past the narrowed limit), a refused transition a 409, a move whose row or neighbour is gone a 409 `move_conflict`, an aborted request a 499. Every response is `no-store` with `server-timing`, and every read runs under `request.signal`.
+
+## Editing
+
+Editing is secondary to querying and lives behind `./edit` entry points; `EDITING.md` holds the behaviour and the plan. A test in core and one in React assert that no read entry point reaches an edit module.
+
+- **Drafts.** `createDraftStore` (core `./edit`) keeps drafts by row and field with the value each one expects the cell to hold (`expected`), an undo history, and the invalid, refused and conflicting cells. The row store is untouched until a save succeeds, then `refresh` reloads the first page without blanking the grid.
+- **One check.** `validateCellValue` checks a value against its field (type, `nullable`, options, array items, `maxValues`, length). The browser runs it when an edit ends, and the memory source and the handler run it before writing. `parseCellText` and `formatCellText` turn typed text into a value and back, strictly: text that does not parse is an invalid draft, never a guess.
+- **Saving.** `saveEdits(edits)` sends `{ id, field, value, expected }` cells and answers `{ saved: true }` or `{ saved: false, failures }`, each failure a code for one cell; a conflict carries the value the cell now holds. Nothing is written when anything fails.
+- **The server.** `POST /edit` exists only with the handler's `edit` option (`fields`, an optional `authorize`). Every cell is checked against the def and the editable fields before any SQL; the key and the manual-order field are never editable, and the lane field only along the board's transitions and only when `authorize` is set, because a lane edit never calls `moves.change`. One statement locks the rows in key order, compares each expected value and updates only when all match, with every value bound. It touches at most `editLimit` rows by primary key and adds no index, and aggregate tables stay exact because it is an ordinary `UPDATE`.
+- **Edit mode.** It is on the query store and in the URL (`edit=1`), only on the grid view. A guard on the store holds a query change while drafts exist, so the prompt can save, discard or cancel it. While drafts exist the session also keeps the page on a copy of its own history entry, so a Back lands on the same URL and is asked about before it leaves; the copy goes when the drafts do, and read mode never adds one.
+- **Ownership.** `EditableDataGrid` (React `./edit`) owns Edit mode. When the mode turns on it fetches the session chunk once (the Edit press waits for it inside `startTransition`, and a mode turned on by the URL or Back keeps the read grid and a busy Edit button until it lands), then creates the session in the same render and hands it down: the edit bar and prompt as siblings above the grid, and the grid's own rows and cells through `GridEditContext`. The grid stays the same element, and entering Edit mode is one commit. Nothing is passed back up: the grid attaches its sheet to the session the way an input attaches to a form.
+- **The session.** Plain TypeScript, one file per job under `edit/session`: the shared core (drafts, status, settings), the sheet link (moves, focus, cell lookup), text editing, keys, problems, saving, conflicts and leaving. The React files there only draw it: the row and editor parts, the bar, the prompt, the notes and the conflict popover.
+- **The editor.** One plain input in the active cell, drawn by the row, on UI SDK's `createInlineEdit` and the grid focus already in the sheet. It is uncontrolled, so a keystroke renders nothing. Typing mode and caret mode follow Excel.
+- **Lag.** The edit bar renders after the cells, and in Edit mode a row entering the overscan mounts after the paint, so a key press paints only what it changed.
 
 ## Cross-cutting
 
@@ -198,8 +213,9 @@ The server adapter. Checks a query and answers it in Postgres, without importing
 
 ## Deferred
 
-- **Out of scope by choice:** page numbers (keyset scrolling stays), Excel and PDF export, edit dialogs and forms (`onRowOpen` and `rowActions` are the seam), permissions (the handler's hooks enforce them), translations beyond English, and settings toggles.
+- **Out of scope by choice:** page numbers (keyset scrolling stays), Excel and PDF export, row forms and dialogs (`onRowOpen` and `rowActions` are the seam), permissions (the handler's hooks enforce them), translations beyond English, and settings toggles.
 - **Not yet answered at any size:** a mixed-direction composite order, a first sort column with no index, a nullable sort column on a server grid, and an OR, second range, negation or text-with-index filter above the narrowed-set limit.
 - **Grouping and reorder:** three or more group levels, a second level that is not aggregated or under a filter, reorder inside a group, and select-everything in a grouped grid.
 - **Export:** the selected ids alone, groups as groups, and above `exportLimit` as a background job.
+- **Editing:** the editors beyond text, copy, cut and paste, range edits, adding or deleting rows, and editing in the card list or lanes (see `EDITING.md`).
 - **Elsewhere:** full-text or vector search, case-insensitive equality, a scope the handler enforces, facets under a scope on unaggregated fields, a migration CLI, `createGridHandler` in core, separate components and memory packages, and mixed currencies in one field.

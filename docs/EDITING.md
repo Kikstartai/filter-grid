@@ -1,6 +1,6 @@
 # Editing in query-grid
 
-The design for editing the grid like a spreadsheet, and the plan for building it in two phases. It replaces the inline editing described as planned in `docs/FEATURES.md`. The first attempt was discarded; what it taught is under [Lessons](#lessons-from-the-first-attempt).
+The design for editing the grid like a spreadsheet, and the plan for building it in two phases. Phase 1 is built: see [Phase 1 as built](#phase-1-as-built). The first attempt was discarded; what it taught is under [Lessons](#lessons-from-the-first-attempt).
 
 ## Goal
 
@@ -49,7 +49,7 @@ The costs are handled below: changing the query or leaving with work in progress
 ### Saving
 
 - **Save** sends every draft in one request. The server checks each cell and writes them all in one transaction, all or nothing.
-- **Conflicts:** each edit carries the value the user saw. The server writes only if the cell still holds it.
+- **Conflicts:** each edit carries the value it expects the cell to hold (`expected`). The server writes only if the cell still holds it.
 - **When anything fails** (a refusal, a conflict or a rule), nothing is written. The response names each failed cell and its reason, and the grid marks them. See [Invalid, refused and conflicting cells](#invalid-refused-and-conflicting-cells).
 - **After a successful save**, the grid reloads the rows, count, totals and facets, and leaves Edit mode.
 - A request holds at most `editLimit` cells (500 by default), set on the server and read by the browser like every other limit.
@@ -272,14 +272,14 @@ Read-only cells must look read-only in Edit mode. Nothing about one may look lik
 Editing lives in the existing packages, behind its own entry points, like `./http` and `./memory`. It's not a separate product or package. Core and React each gain a `./edit` entry, and the Postgres handler serves the edit route only when the application passes an `edit` option. An application that only reads never imports editing code: a test checks that no read entry point imports from `./edit`.
 
 - **Core:**
-  - Edit types and `checkCellValue` (type, `nullable`, options, array items, `maxValues`, length).
+  - Edit types and `validateCellValue` (type, `nullable`, options, array items, `maxValues`, length).
   - Strict parsing and formatting of cell text, shared by typing and paste.
   - A draft store keyed by row and field: drafts, undo history, invalid and failed cells. The `RowStore` stays read-only until a save succeeds.
   - `saveEdits` and `matchesRow` on every `DataSource`; editing in `createMemorySource` with its own editable fields.
   - `editLimit` in `GridLimits`, and edit mode on the query store.
 - **Postgres:**
   - `POST /edit`, checked against the def and the editable fields before any SQL.
-  - One statement in one transaction that locks rows in key order and compares each seen value. Every value is bound.
+  - One statement in one transaction that locks rows in key order and compares each expected value with the stored one. Every value is bound.
   - An optional `edit.authorize` hook; the editable fields in `/limits`.
   - Errors are codes, never English.
 - **React:**
@@ -324,7 +324,7 @@ Measured in the browser on the production build, by a script that types and tabs
 
 ## Plan
 
-### Phase 1: foundations (unattended, through `/kikstart:ship`)
+### Phase 1: foundations (built)
 
 - **Build:** everything in [Layers](#layers) for core, Postgres and the demo; the draft store; Save and Cancel end to end; and in React, the Edit button, the edit bar, the unsaved-changes prompt, read-only cells, selecting, and a plain text editor with every key in [Behaviour](#behaviour) that applies to text.
 - **Lag:** the measurement script and its report.
@@ -341,6 +341,33 @@ Measured in the browser on the production build, by a script that types and tabs
   8. Select a Title cell, type "Ab", press Right. The draft is saved and the next cell is selected. Press F2, press Left. The caret moves, and the cell stays in editing.
   9. Select a cell and press Ctrl+S with one draft. The draft is saved and Edit mode ends.
 - **Done:** every journey passes both ways, the lag report reaches A at normal speed and B at 4x slowdown with the other marks met, every check in `AGENTS.md` passes, and read mode is unchanged.
+
+### Phase 1 as built
+
+Every journey above passes as a real-input Playwright test in `apps/demo/e2e/editing.spec.ts`, and the lag report is `apps/demo/lag/lag-report.md` (`bun run --filter demo lag`). After review the phase was re-examined greenfield, with only the behaviour, the journeys, the lag marks and an unchanged read mode binding, and rebuilt to the ownership and layout below with the same behaviour. The choices made while building:
+
+- **Text only.** Core checks and parses every field type, and a source may declare any of them editable, but only the `text` type has an editor. A declared field of another type is read-only in the grid, saying it can't be edited here yet.
+- **Compare-and-set vocabulary.** A cell edit is `{ id, field, value, expected }`, and a conflict answers `current`. `expected` stays true after Keep mine, which re-bases it on the current value; the old name, `seen`, did not.
+- **Where the code lives.** In core, the wire contract (`model/edits.ts`), `validateCellValue` (`model/cell-validate.ts`) and row matching (`model/match-row.ts`) sit in the model with their tests, because every source checks what it writes and the memory and HTTP sources are read entries; `edit/` holds only what the browser's editor needs, the text parser and the draft store, exported through `./edit`. In React, `edit/` holds the owner (`editable-data-grid.tsx`, with `EditableDataGrid` and `EditButton`) and the settings hooks it shares with the session; `edit/session/` is the one lazy chunk; `edit/components/` holds the base components the chunk draws (the bar, the prompt, the conflict choice, the cell input). A test in each package walks every read entry and fails if it reaches edit-only code; the React one also fails if the eager `./edit` entry reaches the session or its components except by the dynamic import.
+- **Who owns the session.** `EditableDataGrid` owns Edit mode and creates the session in the render that turns it on, from the chunk it fetched; the chrome above the grid and the grid's rows and cells get it in that same commit, the grid through `GridEditContext`. There is no `onReady` and no state lifted from a child: the grid attaches its sheet to the session from an effect, as an input attaches to a form. A browser test watches the page from the Edit press and asserts one commit adds the edit bar, flips the grid and redraws its rows, on the same grid element.
+- **One mode state.** The owner works out one state for Edit mode (unavailable, grouped, read, opening, failed or open) from the URL mode, the chunk and the open session, and hands it to `EditButton` through a context of its own, so `EditButton` belongs inside `EditableDataGrid`. It also passes the settings (the source, the messages, the editable fields and `editLimit`) to the session on every render, the only place they are set.
+- **Loading.** The chunk loads through a core store, never `use()` in render. The Edit press preloads on hover and focus, then waits for the chunk inside `startTransition` before turning the mode on, so the read grid stays on screen and the button says it is busy (`aria-busy`). A mode turned on by the URL, a reload or Back keeps the read grid and a busy Edit button until the chunk lands, then opens the session in one commit. The button, the bar and the grid all follow the same live mode, so they never disagree. A failed fetch is not cached: the read grid and an enabled Edit button stay, the button says the editing code could not load, and the next press fetches again.
+- **Saves go to the current source.** The source is part of the settings the chrome passes on every render, so a source the application re-wraps (a new scope, say) while Edit mode is open receives the Save.
+- **The session by job.** Plain TypeScript, no React: `session-core.ts` (drafts, status, settings, the read-only refusal), `sheet-link.ts` (the grid's sheet: moves, Tab order, focus, cell lookup), `text-editing.ts` (the cell being edited, its text, typing and caret modes), `edit-keys.ts` (every key and the double click), `problems.ts` (the held reason, the walk through cells to fix, the reason tip), `saving.ts` (Save and Cancel), `conflicts.ts` (the active cell's conflict, Keep mine and Take theirs) and `leaving.ts` (the query guard, the prompt, links, Back and Forward through `history-guard.ts`, and the tab closing). `edit-session.ts` only composes them. The React files beside them draw the session: `edit-cells.tsx` (the row view and the editor), `edit-chrome.tsx` (the bar, the prompt and the wiring that lasts as long as Edit mode), `edit-notes.tsx` and `conflict-popover.tsx`.
+- **Saved answer.** `saveEdits` answers `{ saved: true }` with no rows: the grid reloads after a save.
+- **Refusals.** Cell failures come back in a 200 with `saved: false`; a malformed body, a bad id, a repeated cell or more than `editLimit` cells is a 400 for the whole request.
+- **Dates.** Core reads ISO dates and local date-times to the minute; `parseCellText` takes a `parseDate` so phase 2 can pass UI SDK's.
+- **Numbers.** The editing text uses the locale's decimal mark and no group marks. A group mark is accepted only before a full group of digits, so `1,5` in English is refused, never read as 15.
+- **Text length.** A text cell holds at most 2,000 characters (`CELL_TEXT_MAX_LENGTH`).
+- **Delete on a range** clears the active cell; clearing the range is phase 2.
+- **Conflicts.** The cell shows the value it now holds and opens a popover with Keep mine and Take theirs; the edit bar offers both for the selected cell and for all.
+- **Leaving.** A query change, a link out, and Back or Forward (within the page or to another page) all ask first, and closing the tab gets the browser's warning. While drafts exist the page sits on a copy of its own history entry, so a Back lands on the same URL and the prompt opens before anything is left: Keep editing steps forward again, Discard and Save carry on back. The copy is removed when the drafts are saved, discarded or cancelled, and read mode adds no entry and loads none of this. A jump of several entries at once from the browser's history menu is not held.
+- **Enter with Ctrl** does nothing yet: it belongs to range edits.
+- **The lane field** edits on the server only when the handler has `moves` and `edit.authorize` both, because a lane edit is one `UPDATE` and never calls `moves.change`.
+- **While a save is in flight** the cells take no keys and Cancel waits, so no draft is made that the save would drop.
+- **A grouped query** never holds Edit mode: grouping from a saved view or the URL turns it off, asking first when drafts exist.
+- **After a save** the first page is loaded again; rows from later pages load as the grid scrolls.
+- **Lag fixes.** A row is measured once, the edit bar renders after the cells, and in Edit mode a row entering the overscan mounts after the paint. A row with no drafts keeps its identity, and only a drafted cell or the application's own cell gets the row with drafts laid over it, so starting an edit or moving on redraws one or two cells, not the whole row.
 
 ### Phase 2: interaction (interactive, one item at a time)
 

@@ -11,3 +11,4 @@ export {
   type ReorderBody,
   type SubRoute,
 } from "./model/http-source.ts";
+export type { EditBody } from "./model/edits.ts";

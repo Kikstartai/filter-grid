@@ -16,6 +16,7 @@ export {
   useAvailability,
   useAvailabilityState,
   useAvailabilityContext,
+  useEditMode,
   useQueryState,
   useReorderAvailability,
   useRowSelection,

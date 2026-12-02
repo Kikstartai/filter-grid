@@ -11,6 +11,7 @@ npm install @kikstart/query-grid
 | `@kikstart/query-grid`        | Field and query types, `DataSourceCapabilities`, indexes, `gridDefCapabilities` and `planQuery`, the URL codec, validation, reserved values, exclusion and date presets, actions and availability, the stores: query, row, group and board, chips, formatting, `GridLimits`, problem codes, the wire result types |
 | `@kikstart/query-grid/http`   | `createHttpSource`, and the protocol it shares with `createGridHandler`: the route names, the query parameters and the error and move bodies                                                                                                                                                                      |
 | `@kikstart/query-grid/memory` | `createMemorySource` and `memoryCapabilities`, for rows already in the browser                                                                                                                                                                                                                                    |
+| `@kikstart/query-grid/edit`   | `validateCellValue`, `parseCellText`, `formatCellText` and `createDraftStore`, for editing cells as drafts                                                                                                                                                                                                        |
 
 Declare the fields once, then hold a query and follow its rows:
 

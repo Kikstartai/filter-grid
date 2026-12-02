@@ -26,6 +26,9 @@ export interface QueryStore {
   getQuery: () => QueryState;
   getView: () => GridView;
   getHistoryWrite: () => HistoryWrite;
+  getEdit: () => boolean;
+  setEdit: (edit: boolean) => void;
+  setGuard: (guard: ChangeGuard | null) => void;
   subscribe: (listener: () => void) => () => void;
   dispatch: (
     action: QueryAction,
@@ -36,8 +39,17 @@ export interface QueryStore {
     query: QueryState,
     view?: GridView,
     historyWrite?: HistoryWrite,
+    edit?: boolean,
   ) => void;
 }
+
+export interface GuardedChange {
+  apply: () => void;
+  cancel: () => void;
+}
+
+// A guard is handed each real change before it lands and returns whether it may; a change it holds is applied later by calling it, or dropped by cancelling it, which tells the listeners so the URL can be put back.
+export type ChangeGuard = (change: GuardedChange) => boolean;
 
 export function normalizeQuery(
   def: BaseGridDef,
@@ -60,6 +72,7 @@ interface QueryStoreState {
   query: QueryState;
   view: GridView;
   historyWrite: HistoryWrite;
+  edit: boolean;
 }
 
 function reuseQuery(current: QueryState, next: QueryState): QueryState {
@@ -80,20 +93,51 @@ export function createQueryStore(
   capabilities: DataSourceCapabilities,
   initial: QueryState,
   initialView: GridView = "grid",
+  initialEdit = false,
 ): QueryStore {
   const store = createStore<QueryStoreState>({
     query: normalizeQuery(def, capabilities, initial),
     view: initialView,
     historyWrite: "replace",
+    edit: initialEdit && initialView === "grid",
   });
-  const change = (patch: Partial<QueryStoreState>) =>
-    store.set({ ...store.get(), ...patch });
+  let guard: ChangeGuard | null = null;
+  const change = (patch: Partial<QueryStoreState>) => {
+    const current = store.get();
+    const merged = { ...current, ...patch };
+    const next = {
+      ...merged,
+      edit:
+        merged.edit &&
+        merged.view === "grid" &&
+        merged.query.group.length === 0,
+    };
+    const apply = () => store.set(next);
+    const same =
+      next.query === current.query &&
+      next.view === current.view &&
+      next.edit === current.edit;
+    const cancel = () => store.set({ ...store.get(), historyWrite: "push" });
+    const held = !same && guard !== null && !guard({ apply, cancel });
+    if (!held) {
+      apply();
+    }
+  };
   return {
     def,
     capabilities,
     getQuery: () => store.get().query,
     getView: () => store.get().view,
     getHistoryWrite: () => store.get().historyWrite,
+    getEdit: () => store.get().edit,
+    setEdit: (edit) => {
+      if (edit !== store.get().edit) {
+        change({ edit, historyWrite: "push" });
+      }
+    },
+    setGuard: (next) => {
+      guard = next;
+    },
     subscribe: store.subscribe,
     dispatch: (action, context) => {
       const { query } = store.get();
@@ -110,7 +154,12 @@ export function createQueryStore(
         change({ view, historyWrite: "push" });
       }
     },
-    replace: (next, view = store.get().view, historyWrite = "replace") =>
+    replace: (
+      next,
+      view = store.get().view,
+      historyWrite = "replace",
+      edit = store.get().edit,
+    ) => {
       change({
         query: reuseQuery(
           store.get().query,
@@ -118,6 +167,8 @@ export function createQueryStore(
         ),
         view,
         historyWrite,
-      }),
+        edit,
+      });
+    },
   };
 }

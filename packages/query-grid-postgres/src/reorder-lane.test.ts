@@ -47,10 +47,10 @@ function createHandler(
   answers: GridRow[][],
   moves: GridMoves | null = createMoves().moves,
 ) {
-  const seen: SqlQuery[] = [];
+  const sent: SqlQuery[] = [];
   const execute = (async (sql: SqlQuery) => {
-    seen.push(sql);
-    return answers[seen.length - 1] ?? [];
+    sent.push(sql);
+    return answers[sent.length - 1] ?? [];
   }) as SqlExecutor;
   const handler = createGridHandler({
     def: DEF,
@@ -61,14 +61,14 @@ function createHandler(
   });
   const handle = (path: string, init?: RequestInit) =>
     handler(new Request(`${ORIGIN}${BASE_PATH}${path}`, init));
-  return { handle, seen };
+  return { handle, sent };
 }
 
 describe("POST /order with a lane", () => {
   test("the lane goes through moves.change first, then one statement writes the place", async () => {
     const row = { id: A, status: "done", position: 2.5 };
     const { moves, changes } = createMoves();
-    const { handle, seen } = createHandler([[row]], moves);
+    const { handle, sent } = createHandler([[row]], moves);
     const response = await handle(
       "/order",
       post({ id: A, after: B, lane: "done" }),
@@ -76,9 +76,9 @@ describe("POST /order with a lane", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual([row]);
     expect(changes).toEqual([[A, "done"]]);
-    expect(seen).toHaveLength(1);
-    expect(seen[0].values).toEqual([A, B]);
-    expect(seen[0].text).not.toContain("status =");
+    expect(sent).toHaveLength(1);
+    expect(sent[0].values).toEqual([A, B]);
+    expect(sent[0].text).not.toContain("status =");
   });
 
   test("a move within its lane calls no hook", async () => {
@@ -90,7 +90,7 @@ describe("POST /order with a lane", () => {
   });
 
   test("a lane the hook refuses writes no place and keeps the hook's own answer", async () => {
-    const { handle, seen } = createHandler([], createMoves(true).moves);
+    const { handle, sent } = createHandler([], createMoves(true).moves);
     const response = await handle(
       "/order",
       post({ id: A, after: B, lane: "done" }),
@@ -99,7 +99,7 @@ describe("POST /order with a lane", () => {
     expect(((await response.json()) as ErrorBody).code).toBe(
       "transition_refused",
     );
-    expect(seen).toHaveLength(0);
+    expect(sent).toHaveLength(0);
   });
 
   test("a place that cannot be written is a 409 move_conflict that names no row", async () => {
@@ -117,24 +117,24 @@ describe("POST /order with a lane", () => {
 
   test("a lane that is not one of the field's values never runs", async () => {
     const { moves, changes } = createMoves();
-    const { handle, seen } = createHandler([], moves);
+    const { handle, sent } = createHandler([], moves);
     for (const lane of ["closed", 7, ""]) {
       const response = await handle("/order", post({ id: A, after: B, lane }));
       expect(response.status).toBe(400);
       expect(((await response.json()) as ErrorBody).code).toBe("invalid_value");
     }
-    expect(seen).toHaveLength(0);
+    expect(sent).toHaveLength(0);
     expect(changes).toEqual([]);
   });
 
   test("a lane with no moves configured is a 404", async () => {
-    const { handle, seen } = createHandler([], null);
+    const { handle, sent } = createHandler([], null);
     const response = await handle(
       "/order",
       post({ id: A, after: B, lane: "done" }),
     );
     expect(response.status).toBe(404);
-    expect(seen).toHaveLength(0);
+    expect(sent).toHaveLength(0);
   });
 
   test("the client source posts the lane with the move", async () => {

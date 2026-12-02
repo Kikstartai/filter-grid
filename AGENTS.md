@@ -2,12 +2,12 @@
 
 A bun workspace of three published packages and one demo. The README holds the usage, the decisions, the benchmarks and the verification record; `docs/DESIGN.md` holds the current design.
 
-| Path                           | Package                         | Holds                                                                                                              |
-| ------------------------------ | ------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `packages/query-grid`          | `@kikstart/query-grid`          | the core: the query contract, indexes and runnable queries, stores, the board, data sources. No React, DOM or `pg` |
-| `packages/query-grid-react`    | `@kikstart/query-grid-react`    | base components (`./components`), provider and hooks (`.`), bound wrappers (`./ui`), `./styles.css`                |
-| `packages/query-grid-postgres` | `@kikstart/query-grid-postgres` | the server: def validation, SQL, DDL, `createGridHandler`. No React or `pg`                                        |
-| `apps/demo`                    | `demo`                          | the Next.js demo site                                                                                              |
+| Path                           | Package                         | Holds                                                                                                                     |
+| ------------------------------ | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `packages/query-grid`          | `@kikstart/query-grid`          | the core: the query contract, indexes and runnable queries, stores, the board, data sources. No React, DOM or `pg`        |
+| `packages/query-grid-react`    | `@kikstart/query-grid-react`    | base components (`./components`), provider and hooks (`.`), bound wrappers (`./ui`), Edit mode (`./edit`), `./styles.css` |
+| `packages/query-grid-postgres` | `@kikstart/query-grid-postgres` | the server: def validation, SQL, DDL, `createGridHandler`. No React or `pg`                                               |
+| `apps/demo`                    | `demo`                          | the Next.js demo site                                                                                                     |
 
 ## Commands
 
@@ -72,7 +72,7 @@ Before using ui-sdk, follow the ui-sdk skill if it's installed (`.agents/skills/
 - There is one query contract, in core. The other two packages import it and never copy it.
 - Core imports no React, no DOM global and no `pg`. The postgres package imports no React and no `pg`.
 - Core and the postgres package emit codes and params, never English. Every sentence a user reads comes from `components/messages.tsx`, through `useMessages()`.
-- A file under `packages/query-grid-react/src/components` takes props and calls back. It imports no provider hook and knows no query, source, index or URL. The bound wrapper of the same name lives under `src/ui`.
+- A base component under `packages/query-grid-react/src/components` gets its data only through props and reports back through callbacks. It never reads the shared grid state (the query, the rows, the data source or the URL) from the QueryGrid provider; the bound wrapper of the same name under `src/ui` does that. A context the component declares and owns itself, carrying none of that state, is allowed: the grid's `GridEditContext` (`components/grid-edit.ts`, null outside Edit mode) is how the edit layer hands the grid its session.
 - The React package is built entirely on UI SDK components and behaviours. No hand-written primitives, no native `<select>` or date input, no Tailwind, no table library.
 - Never read a mutable UI SDK object (`virtual.size()`, `virtual.items()`, `handle.state`) directly in render. Read it through `useSyncExternalStore` or a part's `state` / `children` function: the React Compiler caches the read on the stable object.
 - Grid cells render as plain elements under a row part, never one `usePart` per cell.

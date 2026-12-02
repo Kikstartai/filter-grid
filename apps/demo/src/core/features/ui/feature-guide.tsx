@@ -150,8 +150,8 @@ function ReorderPanel() {
         and move it with the arrow keys; the new place is saved, one row at a
         time, on a list of any size and under any filter. Under any other sort
         the handle reads Switch to manual order: press it and the grid switches
-        and keeps that row in view. Only a grouping holds it, with the reason.
-        The # column counts the rows as they stand.
+        and keeps that row in view. Only a grouping makes it unavailable, with
+        the reason. The # column counts the rows as they stand.
       </p>
       <ReorderStatus />
       <Button

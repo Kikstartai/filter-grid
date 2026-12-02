@@ -13,7 +13,7 @@ import {
   type FacetState,
   type RowsState,
   type FilterChip,
-  type GridLimits,
+  type SourceLimits,
   type GridView,
   type AvailabilityContext,
   type Availability,
@@ -76,6 +76,11 @@ export function useGridView(): GridView {
   return useStoreValue(query.subscribe, query.getView);
 }
 
+export function useEditMode(): boolean {
+  const { query } = useQueryGridState();
+  return useStoreValue(query.subscribe, query.getEdit);
+}
+
 export function useAvailabilityContext(): AvailabilityContext {
   const { availability } = useQueryGridState();
   return useStoreValue(availability.subscribe, availability.getState);
@@ -131,7 +136,7 @@ export function useLabelState(): Record<string, string> {
   return useStoreValue(label.subscribe, label.getState);
 }
 
-export function useLimitsState(): GridLimits | null {
+export function useLimitsState(): SourceLimits | null {
   const { limits } = useQueryGridState();
   return useStoreValue(limits.subscribe, limits.getState);
 }
@@ -288,6 +293,7 @@ export function useReorderAvailability(): ReorderAvailability | null {
   const query = useQueryState();
   const context = useAvailabilityContext();
   const availability = useAvailability();
+  const editing = useEditMode();
   const field = getReorderField(def)?.key ?? "";
   const state = resolveReorderState(
     def,
@@ -296,6 +302,9 @@ export function useReorderAvailability(): ReorderAvailability | null {
   );
   if (!state) {
     return null;
+  }
+  if (editing) {
+    return { mode: "unavailable", reason: messages.editUnavailable };
   }
   if (!state.problem) {
     return { mode: state.mode, reason: null };

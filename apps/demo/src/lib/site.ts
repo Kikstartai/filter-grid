@@ -39,6 +39,11 @@ export const DEMO_LINKS: DemoLink[] = [
     note: "the same parts over 400 rows held in the browser",
   },
   {
+    href: "/editing",
+    label: "Editing",
+    note: "edit text cells like a spreadsheet: drafts in the browser, Save and Cancel, conflicts checked at Save",
+  },
+  {
     href: "/features",
     label: "Grid features",
     note: "sort by several columns, CSV export, selection for bulk actions, row open and actions, drag reorder, ready-made cells and stored defs, each with a note on how to try it",

@@ -39,7 +39,7 @@ import type { ReorderBody } from "@kikstart/query-grid/http";
 import { decodeCursor, encodeCursor } from "./cursor.ts";
 import type { PostgresGridDef } from "./storage.ts";
 
-export type SqlValue = string | string[];
+export type SqlValue = string | string[] | null;
 
 export interface SqlQuery {
   text: string;
@@ -56,6 +56,7 @@ export type RejectionCode =
   | "export_too_large"
   | "transition_refused"
   | "move_conflict"
+  | "too_many_edits"
   | "not_found";
 
 export class QueryRejected extends Error {
@@ -81,7 +82,7 @@ export const IDENTIFIER_MAX_LENGTH = 63;
 
 const HASH_LENGTH = 8;
 
-const SQL_CASTS: Record<FieldType, string> = {
+export const SQL_CASTS: Record<FieldType, string> = {
   id: "uuid",
   text: "text",
   enum: "text",
@@ -134,6 +135,16 @@ function column(name: string): string {
 
 function from(def: PostgresGridDef): string {
   return `${identifier(def.table)} ${TABLE_ALIAS}`;
+}
+
+export function readExpression(field: BaseFieldDef, name: string): string {
+  if (field.type === "datetime") {
+    return `to_char(${name} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
+  }
+  if (field.type === "date") {
+    return `to_char(${name}, 'YYYY-MM-DD')`;
+  }
+  return isNumberType(field.type) ? `${name}::float8` : name;
 }
 
 function selectExpression(field: BaseFieldDef): string {

@@ -21,7 +21,7 @@ import {
 
 export { formatList } from "@kikstart/query-grid";
 
-type PluralForms = Partial<Record<Intl.LDMLPluralRule, string>> & {
+export type PluralForms = Partial<Record<Intl.LDMLPluralRule, string>> & {
   other: string;
 };
 
@@ -42,7 +42,7 @@ export interface ReasonParams {
   narrowBy: string;
 }
 
-type MessageParams = Record<string, string | number>;
+export type MessageParams = Record<string, string | number>;
 
 export type OpLabels = Record<FieldKind, Partial<Record<FilterOp, string>>>;
 
@@ -209,6 +209,41 @@ export interface QueryGridMessages {
   moveFailed: string;
   reasons: Record<ReasonCode, (params: ReasonParams) => string>;
   reasonParts: Record<"filter" | "range" | "sort", (label: string) => string>;
+  editStart: string;
+  editUnavailableGrouped: string;
+  editLoadFailed: string;
+  editUnavailable: string;
+  editBar: string;
+  editSave: string;
+  editCancel: string;
+  editSaving: string;
+  editChanges: (params: CountParams) => string;
+  editProblems: (params: CountParams) => string;
+  editNextProblem: string;
+  editUnavailableNothing: string;
+  editUnavailableProblems: (params: CountParams) => string;
+  editUnavailableLimit: (params: CountParams) => string;
+  editEntered: string;
+  editLeft: string;
+  editSaved: (params: CountParams) => string;
+  editSaveRefused: (params: CountParams) => string;
+  editSaveFailed: (params: { reason: string }) => string;
+  editReadOnly: (params: LabelParams) => string;
+  editNoEditor: (params: LabelParams) => string;
+  editLocked: string;
+  editChanged: string;
+  editConflict: (params: { value: string }) => string;
+  editConflictEmpty: string;
+  editKeepMine: string;
+  editTakeTheirs: string;
+  editKeepAllMine: string;
+  editTakeAllTheirs: string;
+  editUnmatched: string;
+  editPromptTitle: (params: CountParams) => string;
+  editPromptBody: (params: CountParams) => string;
+  editDiscard: string;
+  editKeepEditing: string;
+  editorLabel: (params: { label: string; row: string }) => string;
   errors: Record<string, (params: MessageParams) => string>;
   errorFallback: (params: { code: string }) => string;
 }
@@ -241,6 +276,18 @@ export function selectPlural(
   const rules = pluralRules.get(locale) ?? new Intl.PluralRules(locale);
   pluralRules.set(locale, rules);
   return forms[rules.select(count)] ?? forms.other;
+}
+
+export function selectParamPlural(
+  params: MessageParams,
+  name: string,
+  forms: PluralForms,
+): string {
+  return selectPlural(
+    String(params.locale),
+    Number(params[`${name}Count`]),
+    forms,
+  );
 }
 
 export const DEFAULT_MESSAGES: QueryGridMessages = {
@@ -511,7 +558,70 @@ export const DEFAULT_MESSAGES: QueryGridMessages = {
     range: (label) => `the ${label} range`,
     sort: (label) => `sort ${label}`,
   },
+  editStart: "Edit",
+  editUnavailableGrouped: "Clear the grouping to edit.",
+  editLoadFailed: "Edit mode could not load. Press Edit to try again.",
+  editUnavailable: "Leave Edit mode to change this.",
+  editBar: "Editing",
+  editSave: "Save",
+  editCancel: "Cancel",
+  editSaving: "Saving…",
+  editChanges: ({ count, formatted, locale }) =>
+    count === 0
+      ? "No changes"
+      : `${formatted} ${selectPlural(locale, count, { one: "change", other: "changes" })}`,
+  editProblems: ({ formatted }) => `${formatted} to fix`,
+  editNextProblem: "Go to the next cell to fix",
+  editUnavailableNothing: "Nothing has changed.",
+  editUnavailableProblems: ({ count, locale }) =>
+    `Fix the marked ${selectPlural(locale, count, { one: "cell", other: "cells" })} before saving.`,
+  editUnavailableLimit: ({ count, formatted, locale }) =>
+    `At most ${formatted} ${selectPlural(locale, count, { one: "cell", other: "cells" })} can be saved at once.`,
+  editEntered: "Edit mode on.",
+  editLeft: "Edit mode off.",
+  editSaved: ({ count, formatted, locale }) =>
+    `Saved ${formatted} ${selectPlural(locale, count, { one: "change", other: "changes" })}.`,
+  editSaveRefused: ({ count, formatted, locale }) =>
+    `Nothing was saved. ${formatted} ${selectPlural(locale, count, { one: "cell needs", other: "cells need" })} attention.`,
+  editSaveFailed: ({ reason }) => `Nothing was saved. ${reason}`,
+  editReadOnly: ({ label }) => `${label} can't be edited.`,
+  editNoEditor: ({ label }) => `${label} can't be edited here yet.`,
+  editLocked: "Read-only",
+  editChanged: "Changed, not saved yet.",
+  editConflict: ({ value }) => `Changed elsewhere to ${value}.`,
+  editConflictEmpty: "Cleared elsewhere.",
+  editKeepMine: "Keep mine",
+  editTakeTheirs: "Take theirs",
+  editKeepAllMine: "Keep all mine",
+  editTakeAllTheirs: "Take all theirs",
+  editUnmatched: "No longer matches the filters.",
+  editPromptTitle: ({ count, formatted, locale }) =>
+    `You have ${formatted} unsaved ${selectPlural(locale, count, { one: "change", other: "changes" })}`,
+  editPromptBody: ({ count, locale }) =>
+    selectPlural(locale, count, {
+      one: "Save it, discard it, or keep editing.",
+      other: "Save them, discard them, or keep editing.",
+    }),
+  editDiscard: "Discard",
+  editKeepEditing: "Keep editing",
+  editorLabel: ({ label, row }) => `${label}, row ${row}`,
   errors: {
+    required: () => "Required",
+    wrong_type: () => "Not a valid value",
+    not_an_option: () => "Not one of the options",
+    too_long: (params) =>
+      `At most ${params.max} ${selectParamPlural(params, "max", { one: "character", other: "characters" })}`,
+    repeated_value: () => "A value is repeated",
+    not_a_number: () => "Not a number",
+    not_a_whole_number: () => "Not a whole number",
+    too_many_decimals: (params) =>
+      `At most ${params.max} ${selectParamPlural(params, "max", { one: "decimal", other: "decimals" })}`,
+    not_yes_no: () => "Not yes or no",
+    not_a_date: () => "Not a date",
+    not_editable: () => "This cell can't be edited.",
+    conflict: () => "Changed elsewhere since it was loaded.",
+    too_many_edits: (params) =>
+      `At most ${params.max} ${selectParamPlural(params, "max", { one: "cell", other: "cells" })} can be saved at once.`,
     unindexed_query: () => "No declared index answers this filter and sort.",
     unknown_field: ({ field }) => `Unknown field ${field}.`,
     invalid_value: ({ field }) => `Invalid value for ${field}.`,
@@ -687,12 +797,16 @@ export function formatLoaded(
 }
 
 function formatParams(params: ProblemParams, locale: string): MessageParams {
-  return Object.fromEntries(
-    Object.entries(params).map(([name, value]) => [
-      name,
-      typeof value === "number" ? formatCount(value, locale) : value,
-    ]),
-  );
+  const formatted: MessageParams = { locale };
+  for (const [name, value] of Object.entries(params)) {
+    if (typeof value === "number") {
+      formatted[`${name}Count`] = value;
+      formatted[name] = formatCount(value, locale);
+    } else {
+      formatted[name] = value;
+    }
+  }
+  return formatted;
 }
 
 export function formatProblemMessage(

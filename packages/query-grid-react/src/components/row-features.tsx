@@ -12,12 +12,7 @@ import {
   usePrimitive,
   type PrimitiveHandle,
 } from "@ui-sdk/react/primitive";
-import {
-  useEffect,
-  useState,
-  type MouseEvent as ReactMouseEvent,
-  type ReactNode,
-} from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import {
   formatValue,
@@ -45,7 +40,12 @@ export interface RowFeatureProps {
   onRowAction?: (value: string, row: GridRow) => unknown;
 }
 
-function isPlainClick(event: ReactMouseEvent): boolean {
+export function isPlainClick(
+  event: Pick<
+    MouseEvent,
+    "button" | "shiftKey" | "ctrlKey" | "metaKey" | "altKey"
+  >,
+): boolean {
   return (
     event.button === 0 &&
     !event.shiftKey &&

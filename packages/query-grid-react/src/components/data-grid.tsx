@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReorderMessage } from "@ui-sdk/core";
+import type { GridCell, ReorderMessage, VirtualItem } from "@ui-sdk/core";
 import { Button } from "@ui-sdk/react/button";
 import { Checkbox, CheckboxIndicator } from "@ui-sdk/react/checkbox";
 import { createMenuController, type MenuController } from "@ui-sdk/react/menu";
@@ -12,6 +12,7 @@ import {
 import {
   createContext,
   use,
+  useDeferredValue,
   useEffect,
   useRef,
   useState,
@@ -48,6 +49,13 @@ import type { TotalCell } from "./count-display.tsx";
 import { FeedNotice, isWindowBlank, LoadedText } from "./feed-notice.tsx";
 import type { FieldDef, RowWindow } from "./fields.ts";
 import {
+  GridEditContext,
+  type EditCellView,
+  type EditRowView,
+  type EditSheet,
+  type GridEditing,
+} from "./grid-edit.ts";
+import {
   GridHeader,
   SELECT_COLUMN_WIDTH,
   type HeaderControls,
@@ -72,6 +80,7 @@ import {
 import { FILL_COLUMN_STYLE, withData } from "./part-props.ts";
 import { rowRail, type RailView } from "./row-rail.ts";
 import { useColumnState } from "./use-column-state.ts";
+import { useLatest } from "./use-latest.ts";
 import { useVirtualItems } from "./use-virtual-items.ts";
 
 type SheetHandle = PrimitiveHandle<typeof sheet>;
@@ -453,6 +462,22 @@ function CellContent({ column, row, opens }: CellContentProps) {
   );
 }
 
+interface CellBodyProps extends CellContentProps {
+  edit: EditCellView | null;
+  index: number;
+}
+
+function CellBody({ edit, column, row, opens, index }: CellBodyProps) {
+  const editing = use(GridEditContext);
+  if (edit?.editing && editing) {
+    return <editing.Editor row={row} index={index} field={column.field} />;
+  }
+  if (edit && edit.text !== null) {
+    return <bdi>{edit.text}</bdi>;
+  }
+  return <CellContent column={column} row={row} opens={opens && !edit} />;
+}
+
 interface GridCellsProps {
   view: RowView;
   row: GridRow;
@@ -460,7 +485,36 @@ interface GridCellsProps {
   columns: Column[];
 }
 
-function GridCells({ view, row, index, columns }: GridCellsProps) {
+function GridCells(props: GridCellsProps) {
+  const editing = use(GridEditContext);
+  if (!editing) {
+    return <CellList {...props} edit={null} />;
+  }
+  return (
+    <editing.Row row={props.row} index={props.index}>
+      {(edit) => <CellList {...props} edit={edit} />}
+    </editing.Row>
+  );
+}
+
+// Only a drafted cell or the application's own cell needs the row with drafts laid over it; every other cell keeps the loaded row, so its drawing is reused.
+function resolveCellRow(
+  column: Column,
+  row: GridRow,
+  edit: EditRowView | null,
+  cellEdit: EditCellView | null,
+): GridRow {
+  if (!edit || (!cellEdit?.mark && !column.field.cell)) {
+    return row;
+  }
+  return edit.row;
+}
+
+interface CellListProps extends GridCellsProps {
+  edit: EditRowView | null;
+}
+
+function CellList({ view, row, index, columns, edit }: CellListProps) {
   const { layout } = useDataGrid();
   const reachable = view.cells.some((cell) => cell.tabIndex === 0);
   return (
@@ -470,6 +524,7 @@ function GridCells({ view, row, index, columns }: GridCellsProps) {
       <RowNumberCell index={index} />
       {columns.map((column, col) => {
         const cell = view.cells[col];
+        const cellEdit = edit?.cells[column.field.key] ?? null;
         return (
           <div
             key={column.field.key}
@@ -482,7 +537,15 @@ function GridCells({ view, row, index, columns }: GridCellsProps) {
             data-active={cell?.active ? "" : undefined}
             data-selected={cell?.selected ? "" : undefined}
             data-pinned={column.pinned ? "" : undefined}
+            data-edit={cellEdit?.mark ?? undefined}
+            data-unmatched={edit?.unmatched ? "" : undefined}
+            title={cellEdit?.reason ?? undefined}
+            data-readonly={cellEdit?.readOnly ? "" : undefined}
+            data-editing={cellEdit?.editing ? "" : undefined}
             aria-selected={cell?.selected ?? false}
+            aria-readonly={cellEdit ? cellEdit.readOnly : undefined}
+            aria-invalid={cellEdit?.mark === "invalid" ? true : undefined}
+            aria-describedby={cellEdit?.describedBy ?? undefined}
             tabIndex={cell?.tabIndex ?? -1}
             style={{
               flexShrink: 0,
@@ -495,9 +558,11 @@ function GridCells({ view, row, index, columns }: GridCellsProps) {
                 : undefined,
             }}
           >
-            <CellContent
+            <CellBody
+              edit={cellEdit}
               column={column}
-              row={row}
+              row={resolveCellRow(column, row, edit, cellEdit)}
+              index={index}
               opens={col === layout.openColumn}
             />
           </div>
@@ -515,6 +580,45 @@ interface GridRowPartProps {
   start: number;
   row: GridRow;
   layout: GridLayout;
+}
+
+interface MeasuredRow {
+  item: number;
+  stop: () => void;
+  refs: number;
+}
+
+const measuredRows = new WeakMap<HTMLElement, MeasuredRow>();
+
+// A row part attaches its ref again as it renders and the virtualizer already watches a measured row for resizes, so an element is measured once and let go only when it has left the page.
+function measureRow(
+  handle: SheetHandle,
+  item: number,
+  el: HTMLElement | null,
+): (() => void) | undefined {
+  if (!el) {
+    return undefined;
+  }
+  const known = measuredRows.get(el);
+  if (known && known.item !== item) {
+    known.stop();
+  }
+  const entry: MeasuredRow =
+    known?.item === item
+      ? known
+      : { item, stop: handle.api.virtual.measure(item, el), refs: 0 };
+  entry.refs += 1;
+  measuredRows.set(el, entry);
+  return () => {
+    entry.refs -= 1;
+    setTimeout(() => {
+      const gone = entry.refs === 0 && !el.isConnected;
+      if (gone && measuredRows.get(el) === entry) {
+        entry.stop();
+        measuredRows.delete(el);
+      }
+    }, 0);
+  };
 }
 
 function GridRowPart({
@@ -539,8 +643,7 @@ function GridRowPart({
     { row: index, id: String(index) },
     withData(
       {
-        ref: (el: HTMLDivElement | null) =>
-          handle.api.virtual.measure(item, el),
+        ref: (el: HTMLDivElement | null) => measureRow(handle, item, el),
         className: "qg-row",
         style: rowStyle(start, layout),
         onContextMenu: props.rowActions ? openMenu : undefined,
@@ -557,6 +660,86 @@ function GridRowPart({
     ),
     "div",
   );
+}
+
+const EDIT_FOCUS_FRAMES = 12;
+
+// A cell the grid has just scrolled to mounts a frame or two later, so the focus is tried again until it is there.
+function focusCellElement(
+  find: () => HTMLElement | null,
+  frames: number,
+): void {
+  const el = find();
+  if (el) {
+    el.focus();
+    return;
+  }
+  if (frames > 0) {
+    requestAnimationFrame(() => focusCellElement(find, frames - 1));
+  }
+}
+
+function findCellIn(
+  scroller: HTMLElement | null,
+  cell: GridCell,
+): HTMLElement | null {
+  return (
+    scroller?.querySelector<HTMLElement>(
+      `[data-row="${cell.row}"] [data-col="${cell.col}"]`,
+    ) ?? null
+  );
+}
+
+function useEditSheet(
+  editing: GridEditing | null | undefined,
+  handle: SheetHandle,
+  scroller: HTMLDivElement | null,
+  rows: GridRow[],
+  fields: FieldDef[],
+): void {
+  const latest = useLatest({ rows, fields });
+  useEffect(() => {
+    if (!editing) {
+      return;
+    }
+    const findCell = (cell: GridCell) => findCellIn(scroller, cell);
+    const sheetAccess: EditSheet = {
+      subscribe: handle.instance.subscribe,
+      getActive: () => handle.instance.get().active,
+      getBounds: () => handle.api.range.bounds(handle.instance.get()),
+      focusCell: (cell, keepRange = false) => {
+        if (!keepRange) {
+          handle.api.range.select(null);
+        }
+        handle.api.grid.focus(cell, { reason: "imperative" });
+        focusCellElement(() => findCell(cell), EDIT_FOCUS_FRAMES);
+      },
+      selectRange: (anchor, end) => handle.api.range.select({ anchor, end }),
+      listRows: () => latest.current.rows,
+      listFields: () => latest.current.fields,
+      getCellElement: findCell,
+    };
+    return editing.attachSheet(sheetAccess);
+  }, [editing, handle, scroller, latest]);
+
+  // The rows are drawn again when the mode changes, so focus that fell to the page goes back to the selected cell.
+  const mode = Boolean(editing);
+  const [seenMode, setSeenMode] = useState(mode);
+  const [switches, setSwitches] = useState(0);
+  if (seenMode !== mode) {
+    setSeenMode(mode);
+    setSwitches(switches + 1);
+  }
+  useEffect(() => {
+    const active = handle.instance.get().active;
+    const lost =
+      document.activeElement === null ||
+      document.activeElement === document.body;
+    if (switches === 0 || !active || !lost) {
+      return;
+    }
+    focusCellElement(() => findCellIn(scroller, active), EDIT_FOCUS_FRAMES);
+  }, [switches, handle, scroller]);
 }
 
 interface GroupRowProps {
@@ -782,9 +965,34 @@ function GroupedRows() {
   );
 }
 
-function GridRows() {
-  const { rows, handle, layout } = useDataGrid();
+interface VirtualRowsProps {
+  items: VirtualItem[];
+  size: number;
+}
+
+function LiveRows() {
+  const { handle } = useDataGrid();
   const { items, size } = useVirtualItems(handle.api.virtual);
+  return <VirtualRows items={items} size={size} />;
+}
+
+// In Edit mode a move that scrolls paints from the rows already mounted, and the row entering the overscan mounts right after, so a key press never waits on a row nobody can see yet.
+function EditingRows() {
+  const { handle } = useDataGrid();
+  const { items, size } = useVirtualItems(handle.api.virtual);
+  return <VirtualRows items={useDeferredValue(items)} size={size} />;
+}
+
+function GridRows() {
+  const editing = use(GridEditContext);
+  if (editing) {
+    return <EditingRows />;
+  }
+  return <LiveRows />;
+}
+
+function VirtualRows({ items, size }: VirtualRowsProps) {
+  const { rows, handle, layout } = useDataGrid();
   return (
     <RowsFrame mounted={items.length} size={size}>
       {items.flatMap((item) => {
@@ -935,6 +1143,7 @@ function GridFrame({ children, rail, keepRow, ...props }: GridFrameProps) {
   const rows = grouped?.rows ?? props.rows;
   const locale = useLocale();
   const currency = useCurrency();
+  const editing = use(GridEditContext);
   const { columns: state, update } = useColumnState(props);
   const columns = layoutColumns(fields, state);
   const [menu] = useState(() => createMenuController<GridRow>());
@@ -954,6 +1163,8 @@ function GridFrame({ children, rail, keepRow, ...props }: GridFrameProps) {
     setSelectionEpoch(selectionEpoch + 1);
     setAllMatching(false);
   }
+  // Rows are keyed by the mode: a row binds its cells once, and entering or leaving Edit mode draws them through another component.
+  const editMode = editing ? "edit" : "read";
   const lead =
     SELECT_COLUMN_WIDTH +
     (rail ? REORDER_COLUMN_WIDTH : 0) +
@@ -966,7 +1177,7 @@ function GridFrame({ children, rail, keepRow, ...props }: GridFrameProps) {
     lead,
     colspan: columns.length + (props.rowNumbers ? 2 : 1),
     openColumn: columns.findIndex((column) => !column.field.cell),
-    layoutKey: `${epoch}:${columns.map((column) => column.field.key).join(",")}`,
+    layoutKey: `${epoch}:${editMode}:${columns.map((column) => column.field.key).join(",")}`,
   };
   const press = (row: number, target: string) =>
     scroller
@@ -999,7 +1210,16 @@ function GridFrame({ children, rail, keepRow, ...props }: GridFrameProps) {
     onRowMenu: props.rowActions
       ? (row) => press(row, "data-row-actions")
       : undefined,
+    onCellKey: editing?.onCellKeyDown,
+    onCellDoubleClick: editing?.onCellDoubleClick,
   });
+  useEditSheet(
+    editing,
+    handle,
+    scroller,
+    rows,
+    columns.map((column) => column.field),
+  );
   const labelOf = (row: GridRow) =>
     formatRowLabel(props, columns[0]?.field, row, locale, currency);
 
@@ -1059,7 +1279,12 @@ function GridFrame({ children, rail, keepRow, ...props }: GridFrameProps) {
   });
 
   return (
-    <div className="qg-grid" data-part="grid" style={FILL_COLUMN_STYLE}>
+    <div
+      className="qg-grid"
+      data-part="grid"
+      data-editing={editing ? "" : undefined}
+      style={FILL_COLUMN_STYLE}
+    >
       <DataGridContext
         value={{
           props,
@@ -1355,6 +1580,7 @@ function DataGridTotals({ totals }: DataGridTotalsProps) {
 
 function DataGridBody({ children }: DataGridBodyProps) {
   const { props, handle, update, layout, setScroller } = useDataGrid();
+  const editing = use(GridEditContext);
   const [tooltip] = useState(createCellTooltip);
   const patch = (key: string, change: Partial<ColumnState>) =>
     update((current) => patchColumn(current, key, change));
@@ -1369,6 +1595,7 @@ function DataGridBody({ children }: DataGridBodyProps) {
     onSortRemove: props.onSortRemove,
     filters: props.filters,
     activeFilters: props.activeFilters,
+    readOnly: editing?.readOnly,
     onPin: (key, pinned) => patch(key, { pinned }),
     onHide: (key) => patch(key, { visible: false }),
     onResize: (key, width) => patch(key, { width: clampWidth(width) }),

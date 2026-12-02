@@ -44,6 +44,7 @@ import {
 import { formatReason, formatSortLabel } from "../react/query-grid-format.ts";
 import {
   useLabelState,
+  useEditMode,
   useFilterChips,
   useAvailabilityContext,
   useAvailabilityState,
@@ -239,25 +240,29 @@ export function GroupControl() {
   const context = useAvailabilityContext();
   const availability = useAvailability();
   const { dispatch } = useQueryGridActions();
+  const editing = useEditMode();
   const fields = context.capabilities.groupFields;
   if (fields.length === 0) {
     return null;
   }
   const [lead = null, second = null] = query.group;
   const explain = (target: AvailabilityTarget) =>
-    formatReason(
-      messages,
-      def,
-      explainUnavailable(def, query, target, context),
-      locale,
-    );
+    editing
+      ? messages.editUnavailable
+      : formatReason(
+          messages,
+          def,
+          explainUnavailable(def, query, target, context),
+          locale,
+        );
   const thenFields = context.capabilities.subgroupFields.filter(
     (key) => key !== lead,
   );
   return (
     <BaseGroupControl
       options={fields.map((key) => {
-        const available = availability.groups.includes(key) || lead === key;
+        const available =
+          !editing && (availability.groups.includes(key) || lead === key);
         return {
           value: key,
           label: getFieldLabel(def, key),
@@ -269,7 +274,7 @@ export function GroupControl() {
       onGroupChange={(field) => dispatch({ type: "setGroup", field })}
       thenOptions={thenFields.map((key) => {
         const available =
-          availability.subgroups.includes(key) || second === key;
+          !editing && (availability.subgroups.includes(key) || second === key);
         return {
           value: key,
           label: getFieldLabel(def, key),

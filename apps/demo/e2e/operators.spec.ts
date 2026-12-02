@@ -703,6 +703,7 @@ test.describe("the narrowed-set tier", () => {
       searchBudgetMs: 120,
       narrowLimit: 100000,
       exportLimit: 50000,
+      editLimit: 500,
     });
     const sizes = await page.request.get(
       "/api/orders/narrowed?f.status_code.any_of=failed&f.channel.any_of=phone",

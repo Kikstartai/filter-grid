@@ -31,9 +31,9 @@ function post(body: unknown): RequestInit {
 }
 
 function createHandler(def: PostgresGridDef, answer: GridRow[] = []) {
-  const seen: SqlQuery[] = [];
+  const sent: SqlQuery[] = [];
   const execute = (async (sql: SqlQuery) => {
-    seen.push(sql);
+    sent.push(sql);
     return answer;
   }) as SqlExecutor;
   const handler = createGridHandler({
@@ -44,28 +44,28 @@ function createHandler(def: PostgresGridDef, answer: GridRow[] = []) {
   });
   const handle = (path: string, init?: RequestInit) =>
     handler(new Request(`${ORIGIN}${BASE_PATH}${path}`, init));
-  return { handle, seen };
+  return { handle, sent };
 }
 
 describe("POST /order", () => {
   test("runs one statement that moves the row and answers the rows it changed", async () => {
-    const { handle, seen } = createHandler(DEF, [{ id: A, position: 2.5 }]);
+    const { handle, sent } = createHandler(DEF, [{ id: A, position: 2.5 }]);
     const response = await handle(
       "/order",
       post({ id: A, after: B, before: C }),
     );
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual([{ id: A, position: 2.5 }]);
-    expect(seen).toHaveLength(1);
-    expect(seen[0].values).toEqual([A, B]);
-    expect(seen[0].text).toContain("FOR UPDATE");
-    expect(seen[0].text).toStartWith("WITH a AS");
+    expect(sent).toHaveLength(1);
+    expect(sent[0].values).toEqual([A, B]);
+    expect(sent[0].text).toContain("FOR UPDATE");
+    expect(sent[0].text).toStartWith("WITH a AS");
     await handle("/order", post({ id: A, before: C }));
-    expect(seen[1].values).toEqual([A, C]);
+    expect(sent[1].values).toEqual([A, C]);
   });
 
   test("a body with a bad id, or with no neighbour at all, never runs", async () => {
-    const { handle, seen } = createHandler(DEF);
+    const { handle, sent } = createHandler(DEF);
     const bodies = [
       { id: "nope", after: B },
       { id: A, after: "x; DROP TABLE things" },
@@ -88,7 +88,7 @@ describe("POST /order", () => {
       body: JSON.stringify({ id: A, after: B }),
     });
     expect(form.status).toBe(400);
-    expect(seen).toHaveLength(0);
+    expect(sent).toHaveLength(0);
   });
 
   test("without a reorder column it is a 404, a GET is a 405 and a missing row is a 409 move_conflict", async () => {

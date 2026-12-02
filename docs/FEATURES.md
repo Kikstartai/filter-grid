@@ -132,7 +132,21 @@ A client grid holds its rows in memory and takes every feature with no limit.
 
 ## Editing
 
-- **Inline editing through a write hook. Planned, deferred.** Edit a cell in place: the grid sends `POST /edit {id, field, value}`, the server validates it and the change shows at once; the edited row stays where it is until the next refresh, even if it no longer matches the filter or sort. Editors for choice, boolean, date, number and text fields, built on UI SDK. It works like the existing board-move hook.
+Text cells edit today. The design, the keys and the plan for the other editors are in [`EDITING.md`](EDITING.md).
+
+- **Edit mode.** An Edit button on the grid view turns it on; it is in the URL (`edit=1`) and never in a saved view. It is offered only when the source declares editable fields.
+- **Drafts.** Edits stay in the browser until Save. A changed cell is marked; typing the old value back removes the draft. Nothing goes to the network while typing.
+- **Save and Cancel.** Save sends every draft in one request and the server writes all of them or none. Cancel drops them. Both leave Edit mode with the same cell selected.
+- **The view holds still.** While drafts exist the rows keep their places and the count, totals and facets keep their values; a row that no longer matches the filters is marked. After Save they reload.
+- **Unsaved changes.** Changing the query, pressing Back or following a link with drafts asks first: Save, Discard or Keep editing. Closing the tab gets the browser's warning.
+- **Conflicts.** Each edit carries the value the user saw. A cell changed elsewhere since it loaded writes nothing and shows the value it now holds, with Keep mine and Take theirs.
+- **Spreadsheet keys.** Typing replaces, Enter or F2 edits in place, Tab and Enter save and move, Escape cancels, Delete clears, Ctrl+Z and Ctrl+Y undo and redo, Ctrl+S saves, F6 reaches the edit bar.
+- **Read-only cells.** They are muted, their header carries a lock, Tab skips them, and typing on one says why.
+- **Invalid cells.** A value that fails the field's check is kept and marked with its reason, and Save is unavailable until it is fixed.
+- **Bounded.** One save holds at most `editLimit` cells, 500 by default.
+- **No lag.** A script measures typing, starting an edit and moving on, at normal speed and at 4x slowdown; its report is committed.
+- **Opt-in.** Editing ships behind `./edit` entry points; a grid that only reads never loads it.
+- **The other editors. Planned.** Number, money, Yes/No, options, lookup, date and long text, with copy, cut, paste and range edits.
 
 ## Selection and actions
 

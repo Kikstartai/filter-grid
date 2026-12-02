@@ -15,7 +15,10 @@ import { withLiteralFilters } from "./literal-filters.ts";
 import { encodeQuery } from "./query-url.ts";
 import { gridDefCapabilities } from "./indexes.ts";
 import type { IndexedGridDef } from "./grid-def.ts";
-import type { GridLimits } from "./limits.ts";
+import type { EditBody, SaveEditsResult } from "./edits.ts";
+import type { SourceLimits } from "./limits.ts";
+import { createRowMatcher } from "./match-row.ts";
+import { listSearchFields } from "./grid-def.ts";
 
 export const SUB_ROUTES = [
   "count",
@@ -29,9 +32,10 @@ export const SUB_ROUTES = [
   "transitions",
   "lane",
   "order",
+  "edit",
 ] as const;
 
-export const POST_ROUTES: readonly SubRoute[] = ["lane", "order"];
+export const POST_ROUTES: readonly SubRoute[] = ["lane", "order", "edit"];
 
 export type SubRoute = (typeof SUB_ROUTES)[number];
 
@@ -133,7 +137,8 @@ export function createHttpSource(
       readJson<NarrowedResult>(`${route("narrowed")}?${filterParams(query)}`, {
         signal,
       }),
-    fetchLimits: (signal) => readJson<GridLimits>(route("limits"), { signal }),
+    fetchLimits: (signal) =>
+      readJson<SourceLimits>(route("limits"), { signal }),
     fetchExport: async (query, { columns }, signal) => {
       const params = filterParams(query);
       if (columns) {
@@ -155,5 +160,11 @@ export function createHttpSource(
       const body: ReorderBody = { id, after, before, lane };
       return readJson<GridRow[]>(route("order"), postJson(body));
     },
+    saveEdits: (edits) => {
+      const body: EditBody = { edits };
+      return readJson<SaveEditsResult>(route("edit"), postJson(body));
+    },
+    matchesRow: (query, row) =>
+      createRowMatcher(def, query, listSearchFields(def))(row),
   });
 }

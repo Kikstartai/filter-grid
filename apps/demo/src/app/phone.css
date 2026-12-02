@@ -226,6 +226,15 @@
     flex-shrink: 0;
   }
 
+  .workspace-total .qg-total[data-total="unavailable"] {
+    flex-wrap: wrap;
+    white-space: normal;
+  }
+
+  .workspace-total .qg-total[data-total="unavailable"] > * {
+    flex-shrink: 1;
+  }
+
   .workspace-foot {
     padding-inline-start: 12px;
   }

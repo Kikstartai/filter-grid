@@ -272,6 +272,14 @@
   font-size: var(--ui-font-size);
 }
 
+:where(.qg-facet-list) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ui-spacing);
+  min-inline-size: 0;
+}
+
 :where(.qg-facets-title) {
   padding-inline-end: var(--ui-spacing);
   color: var(--ui-muted-foreground);
@@ -1100,18 +1108,18 @@
 }
 
 @container qg-layout (max-inline-size: 40rem) {
-  :where(.qg-chips, .qg-facets) {
+  :where(.qg-chips, .qg-facet-list) {
     flex-wrap: nowrap;
     overflow-x: auto;
     scrollbar-width: none;
   }
 
-  :where(.qg-chips, .qg-facets) > :where(*) {
+  :where(.qg-chips, .qg-facet-list) > :where(*) {
     flex-shrink: 0;
   }
 
-  :where(.qg-facet-note) {
-    white-space: nowrap;
+  :where(.qg-facet-list) {
+    flex-basis: 100%;
   }
 
   :where(.qg-grid-toolbar) {

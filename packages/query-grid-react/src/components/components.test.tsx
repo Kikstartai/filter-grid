@@ -933,7 +933,8 @@ describe("each base component mounts alone, with plain props and no provider", (
       />,
     );
     expect(refused).toContain("No total for this filter.");
-    expect(refused.match(/>Too many<\/bdi>/g)).toHaveLength(2);
+    expect(refused.match(/>Too many<\/bdi>/g)).toHaveLength(1);
+    expect(refused).toContain('aria-description="Too many"');
     const pending = render(
       <DataGrid
         fields={TEST_FIELDS}

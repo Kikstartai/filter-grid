@@ -76,34 +76,36 @@ export function FacetPanel({
       title={reason ?? undefined}
       data-part="facet-panel"
     >
-      <div className="qg-facets-title">{label}</div>
-      <Button
-        className="qg-facet"
-        data-facet=""
-        aria-pressed={none}
-        disabled={none}
-        onClick={() => onValuesChange([])}
-      >
-        <bdi>{messages.all}</bdi>
-        <FacetCountText count={total} />
-      </Button>
-      {options.map((option) => (
+      <div className="qg-facet-list">
+        <div className="qg-facets-title">{label}</div>
         <Button
-          key={option.value}
           className="qg-facet"
-          data-facet={option.value}
-          aria-pressed={values.includes(option.value)}
-          disabled={disabled}
-          onClick={() =>
-            onValuesChange(
-              multiple ? toggleValue(values, option.value) : [option.value],
-            )
-          }
+          data-facet=""
+          aria-pressed={none}
+          disabled={none}
+          onClick={() => onValuesChange([])}
         >
-          <bdi>{option.label}</bdi>
-          <FacetCountText count={option.count} />
+          <bdi>{messages.all}</bdi>
+          <FacetCountText count={total} />
         </Button>
-      ))}
+        {options.map((option) => (
+          <Button
+            key={option.value}
+            className="qg-facet"
+            data-facet={option.value}
+            aria-pressed={values.includes(option.value)}
+            disabled={disabled}
+            onClick={() =>
+              onValuesChange(
+                multiple ? toggleValue(values, option.value) : [option.value],
+              )
+            }
+          >
+            <bdi>{option.label}</bdi>
+            <FacetCountText count={option.count} />
+          </Button>
+        ))}
+      </div>
       <FacetNote note={note} />
     </div>
   );

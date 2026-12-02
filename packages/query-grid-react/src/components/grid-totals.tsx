@@ -47,8 +47,15 @@ function TotalColumnContent({
   labelled,
 }: Pick<TotalColumnCellProps, "cell" | "labelled">) {
   const messages = useMessages();
-  if (cell?.value || cell?.reason) {
+  if (cell?.value) {
     return <TotalCellValue cell={cell} />;
+  }
+  if (cell?.reason) {
+    return (
+      <bdi className="qg-muted" data-total-reason aria-hidden="true">
+        —
+      </bdi>
+    );
   }
   if (cell) {
     return null;
@@ -74,6 +81,7 @@ function TotalColumnCell({
       data-total-field={cell ? column.field.key : undefined}
       data-total={cell ? resolveCellState(cell) : undefined}
       title={cell?.reason ?? undefined}
+      aria-description={cell?.reason ?? undefined}
       style={{
         flexShrink: 0,
         boxSizing: "border-box",

@@ -59,6 +59,18 @@ for (const width of WIDTHS) {
       }
     });
 
+    test("the facet note and the totals reason read whole, on screen", async ({
+      page,
+    }) => {
+      await openGrid(page, "/orders?f.status_code.any_of=paid");
+      await expectWhole(page, page.locator(".qg-facet-note"), "the facet note");
+      await expectWhole(
+        page,
+        page.locator("[data-total-reason]:not([aria-hidden])"),
+        "the totals reason",
+      );
+    });
+
     test("each lane's label and capped count sit side by side, whole", async ({
       page,
     }) => {

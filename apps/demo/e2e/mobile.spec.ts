@@ -83,7 +83,7 @@ test("a bar with no drawer keeps every filter on one scrolling row", async ({
 
 test("the facets and the chips each stay on one row", async ({ page }) => {
   await openList(page, "/orders?f.region.any_of=gauteng&f.channel.any_of=web");
-  const facets = await box(page, "[data-part=facet-panel]");
+  const facets = await box(page, "[data-part=facet-panel] > .qg-facet-list");
   const chips = await box(page, "[data-part=filter-chips]");
   expect(facets.height).toBeLessThan(48);
   expect(chips.height).toBeLessThan(48);

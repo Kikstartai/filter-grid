@@ -1,13 +1,11 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { Client } from "pg";
+import { Client, type Pool } from "pg";
 
 import {
   CSV_BOM,
   defaultQuery,
   DEFAULT_LIMITS,
   encodeQuery,
-  isQueryBudgeted,
-  planQuery,
   type Combinator,
   type Filter,
   type GridRow,
@@ -16,24 +14,22 @@ import {
 } from "@kikstart/query-grid";
 import { createMemorySource } from "@kikstart/query-grid/memory";
 import {
-  buildPageSql,
   createGridHandler,
   getGridCount,
-  listGridMigrationSteps,
+  listFacetCounts,
+  listGridGroups,
   listGridPage,
   listGridTotals,
-  listMissingIndexes,
-  listSearchSettings,
   QueryRejected,
   validateGridDef,
-  type PgIndexRow,
   type PostgresGridDef,
   type SqlExecutor,
   type SqlQuery,
 } from "@kikstart/query-grid-postgres";
+import { createPgExecutor } from "@kikstart/query-grid-postgres/pg";
 
 import { ORDERS_GRID_DEF } from "../src/core/orders/orders-grid-def";
-import { createPgExecutor, type PgExecutor } from "../src/lib/pg-executor";
+import { createDemoPool } from "../src/lib/pg-executor";
 
 const TABLE = "qg_operator_files";
 const ROW_COUNT = 1500;
@@ -52,6 +48,7 @@ const DEF: PostgresGridDef = {
   table: TABLE,
   defaultSort: [{ field: "created_at", direction: "desc" }],
   totalFields: ["size"],
+  searchFields: ["name"],
   fields: [
     { key: "id", label: "ID", type: "id" },
     { key: "name", label: "Name", type: "text" },
@@ -59,6 +56,16 @@ const DEF: PostgresGridDef = {
     { key: "size", label: "Size", type: "integer" },
     { key: "rate", label: "Rate", type: "decimal", nullable: true },
     { key: "starred", label: "Starred", type: "boolean" },
+    {
+      key: "kind",
+      label: "Kind",
+      type: "enum",
+      options: [
+        { value: "doc", label: "Doc" },
+        { value: "image", label: "Image" },
+        { value: "sheet", label: "Sheet" },
+      ],
+    },
     { key: "due", label: "Due", type: "date", nullable: true },
     { key: "created_at", label: "Created", type: "datetime" },
     { key: "deleted_at", label: "Deleted", type: "datetime", nullable: true },
@@ -114,6 +121,7 @@ function listRows(): GridRow[] {
       size: Math.floor(random() * 500),
       rate: maybe(random, 0.8, () => Math.floor(random() * 4000) / 100),
       starred: random() < 0.3,
+      kind: pick(random, ["doc", "image", "sheet"]),
       due: maybe(random, 0.75, () =>
         new Date(start + Math.floor(random() * 120) * 86_400_000)
           .toISOString()
@@ -138,17 +146,13 @@ const signal = new AbortController().signal;
 const client = new Client({
   connectionString: process.env.QUERY_GRID_DATABASE_URL,
 });
-let executor: PgExecutor;
+let pool: Pool;
+let executor: SqlExecutor;
 
-interface Call {
-  sql: SqlQuery;
-  settings: string[] | undefined;
-}
-
-const calls: Call[] = [];
-const execute: SqlExecutor = (sql, settings, abort) => {
-  calls.push({ sql, settings });
-  return executor.execute(sql, settings, abort);
+const calls: SqlQuery[] = [];
+const execute: SqlExecutor = (sql, abort) => {
+  calls.push(sql);
+  return executor(sql, abort);
 };
 
 async function createTable(): Promise<void> {
@@ -160,6 +164,7 @@ async function createTable(): Promise<void> {
     size bigint NOT NULL,
     rate numeric(10, 2),
     starred boolean NOT NULL,
+    kind text NOT NULL,
     due date,
     created_at timestamptz NOT NULL,
     deleted_at timestamptz,
@@ -170,18 +175,16 @@ async function createTable(): Promise<void> {
   await client.query(
     `INSERT INTO ${TABLE} SELECT * FROM jsonb_to_recordset($1::jsonb) AS r(
       id uuid, name text, note text, size bigint, rate numeric(10, 2), starred boolean,
-      due date, created_at timestamptz, deleted_at timestamptz, folder_id uuid,
+      kind text, due date, created_at timestamptz, deleted_at timestamptz, folder_id uuid,
       tags text[], labels text[])`,
     [JSON.stringify(ROWS)],
   );
-  for (const step of listGridMigrationSteps(DEF, { concurrently: false })) {
-    await client.query(step.sql);
-  }
   await client.query(`ANALYZE ${TABLE}`);
 }
 
 beforeAll(async () => {
-  executor = createPgExecutor(process.env.QUERY_GRID_DATABASE_URL ?? "");
+  pool = createDemoPool(process.env.QUERY_GRID_DATABASE_URL);
+  executor = createPgExecutor(pool);
   await client.connect();
   await createTable();
 }, 120_000);
@@ -189,7 +192,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await client.query(`DROP TABLE IF EXISTS ${TABLE}`);
   await client.end();
-  await executor.end();
+  await pool.end();
 });
 
 async function walk(
@@ -256,15 +259,9 @@ function stampOf(at: number): string {
   return ROWS[at].created_at as string;
 }
 
-describe("the schema of the new indexes", () => {
-  test("the def is valid and every index it declares is found in pg_indexes", async () => {
+describe("the def and the rows", () => {
+  test("the def is valid", () => {
     expect(validateGridDef(DEF)).toEqual([]);
-    const { rows } = await client.query<PgIndexRow>(
-      "SELECT p.indexname, p.indexdef, i.indisvalid AS valid FROM pg_indexes p JOIN pg_class c ON c.relname = p.indexname JOIN pg_index i ON i.indexrelid = c.oid WHERE p.schemaname = 'public' AND p.tablename = $1",
-      [TABLE],
-    );
-    expect(listMissingIndexes(DEF, rows)).toEqual([]);
-    expect(rows.map((row) => row.indexdef).join("\n")).not.toContain("WHERE");
   });
 
   test("a new type comes back in the row as the memory source holds it", async () => {
@@ -466,86 +463,68 @@ describe("every operator answers as the memory source does", () => {
   });
 });
 
-describe("the tier each filter runs in", () => {
-  test("an indexed text filter and an indexed overlap run under the budget, with no size probe", async () => {
-    const cases: Filter[][] = [
-      [one("name", "contains", "voice")],
-      [anyOf("tags", "red")],
-      [{ field: "tags", op: "all_of", values: ["red", "blue"] }],
-      [anyOf("starred", "true"), one("name", "ends_with", "memo")],
-    ];
-    for (const filters of cases) {
-      const query = { ...BASE, filters };
-      expect(isQueryBudgeted(DEF, query)).toBe(true);
-      calls.length = 0;
-      await listGridPage(DEF, execute, query, 20);
-      expect(calls).toHaveLength(1);
-      expect(calls[0].settings).toEqual(listSearchSettings(DEFAULT_LIMITS));
-    }
-  });
+describe("with every operation allowed, the rest answers as the memory source does", () => {
+  test("Match any across fields, the search and a negation together", async () => {
+    await expectSame("match any with a negation", {
+      filters: [
+        anyOf("starred", "true"),
+        one("note", "not_contains", "paid"),
+        one("size", "greater_than", "450"),
+      ],
+      combine: "or",
+    });
+    await expectSame("the search beside a range, sorted", {
+      search: "invoice",
+      filters: [one("size", "less_than", "300")],
+      sort: [{ field: "size", direction: "asc" }],
+    });
+  }, 120_000);
 
-  test("a negation, a field with no index and a second range are sized first", async () => {
-    const cases: Filter[][] = [
-      [one("name", "not_contains", "voice")],
-      [one("note", "contains", "pdf")],
-      [anyOf("labels", "red")],
-      [{ field: "size", op: "not_between", min: "1", max: "5" }],
-      [{ field: "note", op: "blank" }],
-      [{ field: "labels", op: "all_of", values: ["red"] }],
-      [{ field: "folder_id", op: "none_of", values: [FOLDERS[0]] }],
-      [one("name", "equals", "Invoice 3 memo")],
-    ];
-    for (const filters of cases) {
-      const query = { ...BASE, filters };
-      expect(planQuery(DEF, query)).toMatchObject({
-        narrowed: true,
-        budgeted: false,
-      });
-      calls.length = 0;
-      await listGridPage(DEF, execute, query, 20);
-      expect(calls).toHaveLength(2);
-      expect(calls[0].sql.text).toContain(") capped");
-    }
+  test("the facet counts follow the other filters, exactly", async () => {
+    const query: QueryState = {
+      ...BASE,
+      filters: [anyOf("kind", "doc"), one("size", "greater_than", "100")],
+    };
+    const [fromPostgres, fromMemory] = await Promise.all([
+      listFacetCounts(DEF, execute, query),
+      memory.fetchFacets(query, signal),
+    ]);
+    const shape = (facets: { value: string; count: number }[]) =>
+      facets.map((facet) => [facet.value, facet.count]).sort();
+    expect(shape(fromPostgres)).toEqual(shape(fromMemory));
   }, 60_000);
 
-  test("a narrowed filter is refused over the limit and runs under it", async () => {
-    const query = { ...BASE, filters: [one("note", "contains", "pdf")] };
-    const refusal = await listGridPage(DEF, execute, query, 20, undefined, {
-      ...DEFAULT_LIMITS,
-      narrowLimit: 100,
-    }).catch((error: unknown) => error);
-    expect(refusal).toBeInstanceOf(QueryRejected);
-    expect(refusal).toMatchObject({ code: "narrow_first" });
-  });
-
-  test("the trigram and array indexes are the ones the planner reads", async () => {
-    const explain = async (filters: Partial<QueryState>) => {
-      const sql = buildPageSql(DEF, { ...BASE, ...filters }, 20);
-      await client.query("BEGIN; SET LOCAL enable_seqscan = off");
-      const { rows } = await client.query<{ "QUERY PLAN": string }>(
-        `EXPLAIN ${sql.text}`,
-        sql.values,
-      );
-      await client.query("ROLLBACK");
-      return rows.map((row) => row["QUERY PLAN"]).join("\n");
+  test("one and two group levels count every row, exactly", async () => {
+    const query: QueryState = {
+      ...BASE,
+      filters: [one("size", "greater_than", "50")],
+      group: ["kind", "starred"],
     };
-    expect(
-      await explain({ filters: [anyOf("tags", "nothing-has-this")] }),
-    ).toContain(`auto_${TABLE}_tags_overlap`);
-    expect(
-      await explain({
-        filters: [one("name", "contains", "zzqqxx-no-match")],
-      }),
-    ).toContain(`auto_${TABLE}_name_trgm`);
-    expect(
-      await explain({
-        filters: [
-          anyOf("folder_id", RARE_FOLDER),
-          { field: "deleted_at", op: "blank" },
-        ],
-      }),
-    ).toContain(`auto_${TABLE}_folder_id__deleted_at__created_at`);
-  });
+    const [fromPostgres, fromMemory] = await Promise.all([
+      listGridGroups(DEF, execute, query),
+      memory.fetchGroups(query, signal),
+    ]);
+    const shape = (
+      groups: { value: string; count: number; children?: unknown[] }[],
+    ) =>
+      groups
+        .map((group) => [
+          group.value,
+          group.count,
+          (group.children as { value: string; count: number }[] | undefined)
+            ?.map((child) => [child.value, child.count])
+            .sort(),
+        ])
+        .sort();
+    expect(shape(fromPostgres.groups)).toEqual(shape(fromMemory.groups));
+    const flat = await listGridGroups(DEF, execute, {
+      ...query,
+      group: ["kind"],
+    });
+    expect(flat.groups.reduce((sum, group) => sum + group.count, 0)).toBe(
+      (await getGridCount(DEF, execute, { ...query, group: [] }, true)).count,
+    );
+  }, 60_000);
 });
 
 describe("several sort columns answer as the memory source does", () => {
@@ -554,20 +533,16 @@ describe("several sort columns answer as the memory source does", () => {
     direction,
   });
 
-  test("a declared composite order pages by its whole key, both ways, with no size probe", async () => {
+  test("a composite order pages by its whole key, both ways", async () => {
     for (const direction of ["asc", "desc"] as const) {
-      calls.length = 0;
       const ids = await expectSame(`size then created, ${direction}`, {
         sort: [by("size", direction), by("created_at", direction)],
       });
       expect(ids).toHaveLength(ROW_COUNT);
-      expect(calls.some((call) => call.sql.text.includes(") capped"))).toBe(
-        false,
-      );
     }
   }, 60_000);
 
-  test("further columns with no index run over the narrowed set, each its own way", async () => {
+  test("further columns with no index run live, each its own way", async () => {
     const cases: [string, Partial<QueryState>][] = [
       [
         "created desc, size asc",
@@ -596,32 +571,10 @@ describe("several sort columns answer as the memory source does", () => {
       ],
     ];
     for (const [name, filters] of cases) {
-      calls.length = 0;
       const ids = await expectSame(name, filters);
       expect(ids.length).toBeGreaterThan(400);
-      expect(calls[0].sql.text).toContain(") capped");
     }
   }, 120_000);
-
-  test("the composite index is the one the planner reads", async () => {
-    const sql = buildPageSql(
-      DEF,
-      {
-        ...BASE,
-        sort: [by("size", "asc"), by("created_at", "asc")],
-      },
-      20,
-    );
-    await client.query("BEGIN; SET LOCAL enable_seqscan = off");
-    const { rows } = await client.query<{ "QUERY PLAN": string }>(
-      `EXPLAIN ${sql.text}`,
-      sql.values,
-    );
-    await client.query("ROLLBACK");
-    const plan = rows.map((row) => row["QUERY PLAN"]).join("\n");
-    expect(plan).toContain(`auto_${TABLE}_size__created_at`);
-    expect(plan).not.toContain("Sort");
-  }, 60_000);
 });
 
 describe("a composite order on the orders table", () => {
@@ -656,24 +609,8 @@ describe("a composite order on the orders table", () => {
     }
   }, 60_000);
 
-  test("the planner walks the composite index and sorts nothing", async () => {
-    const page = await listGridPage(ORDERS_GRID_DEF, execute, composite, 200);
-    const sql = buildPageSql(
-      ORDERS_GRID_DEF,
-      { ...composite, cursor: page.nextCursor },
-      200,
-    );
-    const { rows } = await client.query<{ "QUERY PLAN": string }>(
-      `EXPLAIN ${sql.text}`,
-      sql.values,
-    );
-    const plan = rows.map((row) => row["QUERY PLAN"]).join("\n");
-    expect(plan).toContain("auto_orders_item_count__total");
-    expect(plan).not.toContain("Sort");
-    expect(plan).not.toContain("Seq Scan");
-  }, 60_000);
-
-  test("a further column with no index is refused on the whole table and runs once narrowed", async () => {
+  test("a further column no index declares is refused before any SQL", async () => {
+    calls.length = 0;
     const sort = [...base.sort, { field: "total", direction: "asc" as const }];
     const refusal = await listGridPage(
       ORDERS_GRID_DEF,
@@ -682,20 +619,8 @@ describe("a composite order on the orders table", () => {
       50,
     ).catch((error: unknown) => error);
     expect(refusal).toBeInstanceOf(QueryRejected);
-    expect(refusal).toMatchObject({ code: "narrow_first" });
-    const narrowed: QueryState = {
-      ...base,
-      filters: [anyOf("status_code", "failed"), anyOf("channel", "phone")],
-      sort: [
-        { field: "created_at", direction: "desc" },
-        { field: "region", direction: "asc" },
-      ],
-    };
-    expect(planQuery(ORDERS_GRID_DEF, narrowed)?.narrowed).toBe(true);
-    const page = await listGridPage(ORDERS_GRID_DEF, execute, narrowed, 50);
-    expect(page.rows.length).toBeGreaterThan(0);
-    const stamps = page.rows.map((row) => String(row.created_at));
-    expect(stamps).toEqual([...stamps].sort().reverse());
+    expect(refusal).toMatchObject({ code: "then_by_unindexed" });
+    expect(calls).toHaveLength(0);
   }, 60_000);
 });
 
@@ -732,7 +657,7 @@ describe("an export is the memory source's file", () => {
     }
   }, 120_000);
 
-  test("on 620,000 orders the whole table is refused from the counter and a small set is sent whole", async () => {
+  test("on 620,000 orders the whole table is refused by its capped count and a small set is sent whole", async () => {
     const base = defaultQuery(ORDERS_GRID_DEF);
     calls.length = 0;
     const refused = await read(ORDERS_GRID_DEF, base);
@@ -746,7 +671,12 @@ describe("an export is the memory source's file", () => {
       ...base,
       filters: [anyOf("status_code", "failed"), anyOf("channel", "phone")],
     };
-    const count = await getGridCount(ORDERS_GRID_DEF, execute, small, true);
+    const count = await getGridCount(
+      { ...ORDERS_GRID_DEF, allowAllOperations: true },
+      execute,
+      small,
+      true,
+    );
     const sent = await read(
       ORDERS_GRID_DEF,
       small,
@@ -769,18 +699,8 @@ describe("the text index on the orders table", () => {
       ...base,
       filters: [one("customer_name", "contains", "Mokoena")],
     };
-    expect(isQueryBudgeted(ORDERS_GRID_DEF, query)).toBe(true);
-    // This checks the order, not the speed, so a slow moment on the shared database must not trip the search budget.
-    const limits = { ...DEFAULT_LIMITS, searchBudgetMs: 2_000 };
     calls.length = 0;
-    const first = await listGridPage(
-      ORDERS_GRID_DEF,
-      execute,
-      query,
-      50,
-      undefined,
-      limits,
-    );
+    const first = await listGridPage(ORDERS_GRID_DEF, execute, query, 50);
     expect(calls).toHaveLength(1);
     expect(first.rows).toHaveLength(50);
     for (const row of first.rows) {
@@ -793,8 +713,6 @@ describe("the text index on the orders table", () => {
       execute,
       { ...query, cursor: first.nextCursor },
       50,
-      undefined,
-      limits,
     );
     expect(second.rows[0].id).not.toBe(first.rows[49].id);
     expect(String(second.rows[0].created_at) <= stamps[49]).toBe(true);
@@ -839,7 +757,7 @@ describe("the text index on the orders table", () => {
     );
     expect(String(closed.rows[0].created_at)).toBe(edge);
     expect(String(open.rows[0].created_at) < edge).toBe(true);
-    expect(calls.at(-1)?.sql.text).toContain("t.created_at <= ");
-    expect(calls.at(-2)?.sql.text).toContain("t.created_at < ");
+    expect(calls.at(-1)?.text).toContain("t.created_at <= ");
+    expect(calls.at(-2)?.text).toContain("t.created_at < ");
   }, 60_000);
 });

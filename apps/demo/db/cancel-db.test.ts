@@ -1,13 +1,18 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Client } from "pg";
 
-import { QUERY_CANCELED, TOTAL_SETTINGS } from "@kikstart/query-grid-postgres";
+import type { Pool } from "pg";
 
+import {
+  QUERY_CANCELED,
+  type SqlExecutor,
+} from "@kikstart/query-grid-postgres";
 import {
   createPgExecutor,
   createStatementMarker,
-  type PgExecutor,
-} from "../src/lib/pg-executor";
+} from "@kikstart/query-grid-postgres/pg";
+
+import { createDemoPool } from "../src/lib/pg-executor";
 
 const SLEEP = { text: "SELECT pg_sleep(20)", values: [] };
 const SHORT_SLEEP = { text: "SELECT 1 AS done FROM pg_sleep(2)", values: [] };
@@ -36,47 +41,37 @@ if (pooled) {
   connections.push({ name: "Neon's transaction pooler", url: pooled });
 }
 
-async function abortMidQuery(
-  executor: PgExecutor,
-  settings: string[],
-): Promise<number> {
+async function abortMidQuery(execute: SqlExecutor): Promise<number> {
   const controller = new AbortController();
   const started = performance.now();
-  const running = executor.execute(SLEEP, settings, controller.signal);
+  const running = execute(SLEEP, controller.signal);
   setTimeout(() => controller.abort(), ABORT_AFTER_MS);
   await expect(running).rejects.toMatchObject({ code: QUERY_CANCELED });
   return performance.now() - started;
 }
 
 for (const { name, url } of connections) {
-  describe(`the demo executor under an abort signal, on ${name}`, () => {
-    let executor: PgExecutor;
+  describe(`the pg executor under an abort signal, on ${name}`, () => {
+    let pool: Pool;
+    let execute: SqlExecutor;
 
     beforeAll(async () => {
-      executor = createPgExecutor(url);
-      await Promise.all([executor.execute(ONE), executor.execute(ONE)]);
+      pool = createDemoPool(url);
+      execute = createPgExecutor(pool);
+      await Promise.all([execute(ONE), execute(ONE)]);
     });
 
     afterAll(async () => {
-      await executor.end();
+      await pool.end();
     });
 
-    test.each([
-      ["without settings", []],
-      ["under settings", TOTAL_SETTINGS],
-    ])(
-      "an abort cancels the running statement on the server, %s",
-      async (_, settings) => {
-        expect(await abortMidQuery(executor, settings)).toBeLessThan(
-          CANCELED_WITHIN_MS,
-        );
-      },
-      30_000,
-    );
+    test("an abort cancels the running statement on the server", async () => {
+      expect(await abortMidQuery(execute)).toBeLessThan(CANCELED_WITHIN_MS);
+    }, 30_000);
 
     test("a cancel hits only its own statement in the pool", async () => {
-      const other = executor.execute<{ done: number }>(SHORT_SLEEP);
-      await abortMidQuery(executor, []);
+      const other = execute<{ done: number }>(SHORT_SLEEP);
+      await abortMidQuery(execute);
       expect(await other).toEqual([{ done: 1 }]);
     }, 30_000);
 
@@ -87,31 +82,25 @@ for (const { name, url } of connections) {
         const other = outside.query<{ done: number }>(
           `${createStatementMarker()} ${SHORT_SLEEP.text}`,
         );
-        await abortMidQuery(executor, []);
+        await abortMidQuery(execute);
         expect((await other).rows).toEqual([{ done: 1 }]);
       } finally {
         await outside.end();
       }
     }, 30_000);
 
-    test("every statement runs under the statement budget", async () => {
-      expect(
-        await executor.execute({ text: "SHOW statement_timeout", values: [] }),
-      ).toEqual([{ statement_timeout: "5s" }]);
-    });
-
     test("a signal aborted before the call runs nothing", async () => {
       const started = performance.now();
-      await expect(
-        executor.execute(SLEEP, [], AbortSignal.abort()),
-      ).rejects.toMatchObject({ name: "AbortError" });
+      await expect(execute(SLEEP, AbortSignal.abort())).rejects.toMatchObject({
+        name: "AbortError",
+      });
       expect(performance.now() - started).toBeLessThan(ABORT_AFTER_MS);
     });
 
-    test("an abort while the transaction opens still stops the statement", async () => {
+    test("an abort while the client connects still stops the statement", async () => {
       const controller = new AbortController();
       const started = performance.now();
-      const running = executor.execute(SLEEP, [], controller.signal);
+      const running = execute(SLEEP, controller.signal);
       setTimeout(() => controller.abort(), 1);
       await expect(running).rejects.toBeDefined();
       expect(performance.now() - started).toBeLessThan(STOPPED_EARLY_MS);
@@ -119,8 +108,8 @@ for (const { name, url } of connections) {
 
     test("the pool answers after the cancels", async () => {
       const signal = new AbortController().signal;
-      expect(await executor.execute(ONE, [], signal)).toEqual([{ one: 1 }]);
-      expect(await executor.execute(ONE)).toEqual([{ one: 1 }]);
+      expect(await execute(ONE, signal)).toEqual([{ one: 1 }]);
+      expect(await execute(ONE)).toEqual([{ one: 1 }]);
     });
   });
 }

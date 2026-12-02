@@ -1,11 +1,9 @@
 import {
   isValidFieldValue,
   type FieldOption,
-  type GridRow,
   type OptionSearch,
 } from "@kikstart/query-grid";
 import {
-  buildRowSql,
   createGridHandler,
   escapeLike,
   QueryRejected,
@@ -14,11 +12,8 @@ import {
 
 import { executeSql } from "@/lib/db";
 
-import {
-  ORDERS_API,
-  ORDERS_LANE_FIELD,
-  ORDERS_GRID_DEF,
-} from "./orders-grid-def";
+import { ORDERS_API, ORDERS_GRID_DEF } from "./orders-grid-def";
+import { changeOrderStatus, moveOrderRank } from "./orders-moves";
 
 const CUSTOMER_FIELD = "customer_id";
 const OPTION_LIMIT = 20;
@@ -34,7 +29,7 @@ async function listOrderOptions(
   if (field !== CUSTOMER_FIELD) {
     throw new QueryRejected("invalid_value", "no_option_lookup", { field });
   }
-  return executeSql<FieldOption>(resolveOptionSql(field, search), [], signal);
+  return executeSql<FieldOption>(resolveOptionSql(field, search), signal);
 }
 
 function resolveOptionSql(field: string, search: OptionSearch): SqlQuery {
@@ -68,28 +63,9 @@ async function listStatusTransitions(
       text: "SELECT from_code, to_code FROM order_status_transitions ORDER BY from_code, to_code",
       values: [],
     },
-    [],
     signal,
   );
   return rows.map((row) => [row.from_code, row.to_code]);
-}
-
-async function changeOrderStatus(id: string, to: string): Promise<GridRow> {
-  const updated = await executeSql<{ id: string }>({
-    text: `UPDATE orders t SET ${ORDERS_LANE_FIELD} = $2, updated_at = now()
-           WHERE t.id = $1::uuid
-             AND EXISTS (
-               SELECT 1 FROM order_status_transitions x
-               WHERE x.from_code = t.${ORDERS_LANE_FIELD} AND x.to_code = $2
-             )
-           RETURNING t.id`,
-    values: [id, to],
-  });
-  if (updated.length === 0) {
-    throw new QueryRejected("transition_refused", "transition_refused", { to });
-  }
-  const [row] = await executeSql<GridRow>(buildRowSql(ORDERS_GRID_DEF, id));
-  return row;
 }
 
 export const handleOrdersRequest = createGridHandler({
@@ -97,5 +73,9 @@ export const handleOrdersRequest = createGridHandler({
   execute: executeSql,
   basePath: ORDERS_API,
   options: listOrderOptions,
-  moves: { transitions: listStatusTransitions, change: changeOrderStatus },
+  moves: {
+    transitions: listStatusTransitions,
+    change: (id, to) => changeOrderStatus(executeSql, id, to),
+    reorder: (move) => moveOrderRank(executeSql, move),
+  },
 });

@@ -16,6 +16,7 @@ export const AR_MESSAGES: QueryGridMessages = {
       other: `${formatted} صف`,
     }),
   rowsCapped: ({ formatted }) => `أكثر من ${formatted} صف`,
+  countCapped: ({ formatted }) => `${formatted}+`,
   loaded: ({ rows }) => `تم تحميل ${rows}`,
   loadedInPages: ({ rows, pages }) =>
     `تم تحميل ${rows} في ${selectPlural(pages.locale, pages.count, {
@@ -29,7 +30,6 @@ export const AR_MESSAGES: QueryGridMessages = {
   counting: "جارٍ العدّ…",
   exactCount: "العدد الدقيق",
   countSources: {
-    aggregate: "دقيق، من جدول التجميع",
     capped: "عدد بحدّ أقصى",
     exact: "عدد دقيق",
     underCap: "دقيق، تم عدّه تحت الحدّ الأقصى",
@@ -43,15 +43,13 @@ export const AR_MESSAGES: QueryGridMessages = {
   filters: "عوامل التصفية",
   closeFilters: "إغلاق عوامل التصفية",
   filtersDescription:
-    "لا يُعرض عنصر تحكّم إلا إذا كان هناك فهرس يجيب عنه مع عوامل التصفية والفرز الحالية. والعنصر المعطَّل يذكر ما يمنعه.",
+    "يُعرض كل عنصر تحكّم تسمح به هذه الشبكة. والعنصر غير المتاح الآن يكون معطَّلًا ويذكر السبب.",
   reset: "إعادة ضبط",
   done: "تم",
   all: "الكل",
   facetNotes: {
-    following: "الأعداد تتبع عوامل التصفية الأخرى.",
-    aggregate: "الأعداد تأتي من جدول تجميع يحدّثه مشغِّل في قاعدة البيانات.",
-    hidden:
-      "الأعداد مخفية ما دام عامل تصفية آخر نشطًا: لا يجيب عنها جدول التجميع.",
+    following: "تتبع الأعداد عوامل التصفية الأخرى.",
+    unindexed: "لا يجيب أي فهرس عن هذه الأعداد، لذلك لا تُعرض.",
   },
   sort: "فرز",
   sortBy: "فرز حسب",
@@ -144,7 +142,6 @@ export const AR_MESSAGES: QueryGridMessages = {
   value: "قيمة",
   booleanTrue: "نعم",
   booleanFalse: "لا",
-  textHint: ({ min }) => `${min} أحرف أو أكثر`,
   textValue: ({ label, op }) => `${label} ${op}`,
   textPlaceholder: "نص…",
   matchMode: "المطابقة",
@@ -228,7 +225,7 @@ export const AR_MESSAGES: QueryGridMessages = {
     view_name_taken: "توجد طريقة عرض بهذا الاسم بالفعل.",
   },
   feedLoading: "جارٍ التحميل…",
-  feedCapped: "النتيجة محدودة، ضيّق التصفية",
+  feedTruncated: "أكبر المجموعات فقط، ضيّق التصفية لرؤية البقية",
   feedEnd: "نهاية النتائج",
   selected: ({ count }) => `${count} محدَّدة`,
   activeCell: ({ cell }) => `الخلية ${cell}`,
@@ -246,42 +243,22 @@ export const AR_MESSAGES: QueryGridMessages = {
   boardReorderHelp:
     "اسحب بطاقة، أو اضغط مفتاح المسافة عليها واستخدم مفاتيح الأسهم، لتغيير مكانها في العمود أو حالتها. يُتخطّى العمود الذي لا يجوز نقل البطاقة إليه، والإفلات خارج العمود المعروضة فيه يعيدها.",
   boardUnavailable:
-    "لا فهرس يجيب عن اللوحة مع عوامل التصفية هذه. امسح عوامل التصفية التي لا تستطيع اللوحة جمعها مع الحالة.",
+    "لا تستطيع اللوحة عرض عوامل التصفية هذه. أزل «مطابقة أيٍّ»، أو عوامل التصفية التي لا يجيب عنها فهرس بجانب الحالة.",
   moveFailed: "فشل النقل",
   reasons: {
-    search_alone: () =>
-      "البحث يُجمع مع عوامل تصفية المساواة فقط: امسح النطاق وتصفية النص و«مطابقة أيٍّ منها» أولًا.",
-    search_unordered: () =>
-      "نتيجة البحث غير مرتّبة حتى تُحمَّل كل المطابقات: ضيّقها تحت الحدّ الأقصى لتفرزها.",
-    search_no_combine: () => "البحث يُجمع مع عوامل تصفية المساواة فقط.",
-    no_sort_index: ({ label }) => `لا فهرس يفرز حسب ${label}.`,
-    range_needs_sort: ({ label }) =>
-      `لا فهرس يجيب عن نطاق ${label} إلا إذا كان الفرز حسب ${label}.`,
-    no_sort_with: ({ label, blockers }) =>
-      `لا فهرس يفرز حسب ${label} مع ${blockers}.`,
-    no_filter_with: ({ label, blockers }) =>
-      `لا فهرس يجيب عن ${label} مع ${blockers}.`,
-    no_range_with: ({ label, blockers }) =>
-      `لا فهرس يجيب عن نطاق ${label} مع ${blockers}.`,
-    narrow_first: ({ rows, narrowBy }) =>
-      narrowBy
-        ? `ضيّق حسب ${narrowBy} أولًا: ${rows}.`
-        : `ضيّق عوامل التصفية أولًا: ${rows}.`,
-    narrow_counting: () => "جارٍ عدّ الصفوف التي تبقيها عوامل التصفية هذه…",
-    no_combine_or: ({ blockers }) =>
-      `لا فهرس يجيب عن «مطابقة أيٍّ منها» مع ${blockers}.`,
-    no_group_with: ({ label, blockers }) =>
-      `لا فهرس يقرأ صفوف مجموعة ${label} واحدة مع ${blockers}.`,
-    subgroup_unaggregated: ({ label }) =>
-      `المستوى الثاني يحتاج أن يكون الأول حقلاً معدوداً، و${label} ليس كذلك.`,
-    subgroup_filtered: () =>
-      "المستوى الثاني يُعدّ فقط مع عوامل تصفية على الحقول المعدودة، ومن دون بحث.",
-    sort_limit: () => "الفرز لا يأخذ أعمدة أخرى.",
-  },
-  reasonParts: {
-    filter: (label) => `تصفية ${label}`,
-    range: (label) => `نطاق ${label}`,
-    sort: (label) => `الفرز حسب ${label}`,
+    filter_unindexed: ({ label, op }) =>
+      `لا يجيب أي فهرس عن ${op} على ${label}.`,
+    sort_unindexed: ({ label }) => `لا يفرز أي فهرس حسب ${label}.`,
+    then_by_unindexed: ({ label }) =>
+      `لا يفرز أي فهرس حسب ${label} بعد الفرز الحالي.`,
+    sort_limit: () => "لا يقبل الفرز أعمدة أخرى.",
+    combine_unindexed: () => "لا يجيب أي فهرس عن «مطابقة أيٍّ» في هذه الشبكة.",
+    search_unindexed: () => "لا يجيب أي فهرس عن البحث في هذه الشبكة.",
+    group_unindexed: () => "لا يجيب أي فهرس عن التجميع في هذه الشبكة.",
+    count_unindexed: () => "لا يجيب أي فهرس عن العدّ الدقيق في هذه الشبكة.",
+    totals_unindexed: () => "لا يجيب أي فهرس عن المجاميع في هذه الشبكة.",
+    facets_unindexed: () => "لا يجيب أي فهرس عن هذه الأعداد في هذه الشبكة.",
+    unavailable: () => "غير متاح مع الاستعلام الحالي.",
   },
   editStart: "تحرير",
   editUnavailableGrouped: "أزل التجميع للتحرير.",
@@ -353,7 +330,18 @@ export const AR_MESSAGES: QueryGridMessages = {
     conflict: () => "تغيّرت في مكان آخر منذ تحميلها.",
     too_many_edits: ({ max }) =>
       `الحد الأقصى للخلايا المحفوظة في المرة: ${max}.`,
-    unindexed_query: () => "لا فهرس معرَّف يجيب عن هذه التصفية وهذا الفرز.",
+    unindexed_query: () => "لا تسمح هذه الشبكة بهذا الاستعلام.",
+    filter_unindexed: ({ field, op }) =>
+      `لا يجيب أي فهرس عن ${op} على ${field}.`,
+    sort_unindexed: ({ field }) => `لا يفرز أي فهرس حسب ${field}.`,
+    then_by_unindexed: ({ field }) =>
+      `لا يفرز أي فهرس حسب ${field} بعد الفرز الحالي.`,
+    combine_unindexed: () => "لا يجيب أي فهرس عن «مطابقة أيٍّ» في هذه الشبكة.",
+    search_unindexed: () => "لا يجيب أي فهرس عن البحث في هذه الشبكة.",
+    group_unindexed: () => "لا يجيب أي فهرس عن التجميع في هذه الشبكة.",
+    count_unindexed: () => "لا يجيب أي فهرس عن العدّ الدقيق في هذه الشبكة.",
+    totals_unindexed: () => "لا يجيب أي فهرس عن المجاميع في هذه الشبكة.",
+    facets_unindexed: () => "لا يجيب أي فهرس عن هذه الأعداد في هذه الشبكة.",
     unknown_field: ({ field }) => `حقل غير معروف: ${field}.`,
     invalid_value: ({ field }) => `قيمة غير صالحة للحقل ${field}.`,
     too_many_values: ({ field, max }) => `${field} يأخذ ${max} قيم على الأكثر.`,
@@ -367,17 +355,11 @@ export const AR_MESSAGES: QueryGridMessages = {
     invalid_op: ({ field, op }) => `لا يمكن تصفية ${field} بـ ${op}.`,
     literal_required: ({ field, op }) =>
       `يُحسب ${field} ${op} في المتصفح قبل إرساله.`,
-    too_broad: () =>
-      "هذا يطابق أكثر مما يمكن الإجابة عنه بسرعة. أضف أحرفًا أو عامل تصفية آخر.",
-    narrow_first: ({ limit }) =>
-      `عوامل التصفية هذه تبقي أكثر من ${limit} صف. ضيّقها أولًا، أو امسح عوامل التصفية التي لا يجيب عنها أي فهرس، أو «مطابقة أيٍّ منها».`,
     export_too_large: ({ limit }) =>
       `أكثر من ${limit} صف مطابق. ضيّق عوامل التصفية لتصديرها.`,
     transition_refused: ({ to }) => `النقل إلى ${to} غير مسموح.`,
     unknown_row: () => "هذا الصف لم يعد موجودًا.",
     move_conflict: () => "تغيّرت الصفوف أثناء نقل هذا الصف، لذا تم تحديثها.",
-    over_cap: ({ cap }) =>
-      `أكثر من ${cap} صف مطابق ولا يجمع جدول التجميع هذه التصفية.`,
     not_found: () => "الخادم لا يجيب عن هذا الطلب.",
     internal: () => "فشل الاستعلام.",
     request_failed: () => "فشل الطلب.",

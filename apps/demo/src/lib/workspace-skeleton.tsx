@@ -1,4 +1,5 @@
 import {
+  listFacetFields,
   listFilterFields,
   resolveFieldKind,
   type BaseGridDef,
@@ -70,7 +71,7 @@ export function SkeletonChips() {
 }
 
 function SkeletonFacets({ def }: SkeletonProps) {
-  if (!def.aggregateBy?.length) {
+  if (listFacetFields(def).length === 0) {
     return null;
   }
   return (

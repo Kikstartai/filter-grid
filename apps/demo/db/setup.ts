@@ -1,7 +1,6 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 
-import { listTableMigrations } from "@kikstart/query-grid-postgres";
 import { Client } from "pg";
 
 import {
@@ -14,13 +13,14 @@ import {
   ORDER_STATUS_TRANSITIONS,
   type WeightedOption,
 } from "../src/core/orders/orders-reference";
-import { GRID_DEFS } from "../src/core/grid-defs";
 
 const CUSTOMER_COUNT = Number(process.env.QUERY_GRID_CUSTOMER_COUNT ?? 30_000);
 const ORDER_COUNT = Number(process.env.QUERY_GRID_ORDER_COUNT ?? 620_000);
 const CUSTOMER_BATCH = 100_000;
 const ORDER_BATCH = 250_000;
-const SCHEMA = join(import.meta.dir, "migrations", "0001_schema.sql");
+const RANK_BATCH = 25_000;
+const MIGRATIONS = join(import.meta.dir, "migrations");
+const SCHEMA = join(MIGRATIONS, "0001_schema.sql");
 const UPGRADE = join(import.meta.dir, "upgrade-from-poc.sql");
 const MIGRATE_ONLY = process.argv.includes("--migrate-only");
 
@@ -179,16 +179,14 @@ async function applyFile(client: Client, path: string): Promise<void> {
   log(`applied ${basename(path)} in ${seconds}s`);
 }
 
-async function applyGenerated(client: Client): Promise<void> {
-  for (const migration of listTableMigrations(GRID_DEFS)) {
-    const started = Date.now();
-    for (const step of migration.steps) {
-      await client.query(step.sql);
-    }
-    const seconds = ((Date.now() - started) / 1000).toFixed(1);
-    log(
-      `applied ${migration.steps.length} generated steps to ${migration.table} in ${seconds}s`,
-    );
+async function applyMigrations(client: Client): Promise<void> {
+  const files = readdirSync(MIGRATIONS)
+    .filter(
+      (name) => name.endsWith(".sql") && join(MIGRATIONS, name) !== SCHEMA,
+    )
+    .sort();
+  for (const name of files) {
+    await applyFile(client, join(MIGRATIONS, name));
   }
 }
 
@@ -264,7 +262,7 @@ async function seedOrders(client: Client): Promise<void> {
     await client.query(
       `INSERT INTO orders (
          order_number, created_at, updated_at, status_code, customer_id, customer_name,
-         region, channel, priority, currency, total, item_count, paid_at, shipped_at, note, assignee
+         region, channel, priority, currency, total, item_count, paid_at, shipped_at, note, assignee, rank
        )
        SELECT r.g,
               r.created_at,
@@ -283,7 +281,8 @@ async function seedOrders(client: Client): Promise<void> {
               CASE WHEN r.status_code IN ('shipped', 'completed')
                    THEN r.created_at + interval '2 days' + r.lag_roll * interval '5 days' END,
               CASE WHEN r.note_roll < 0.12 THEN ($4::text[])[1 + floor(r.note_pick * $5)::int] END,
-              CASE WHEN r.assigned_roll < ${ORDER_ASSIGNED_SHARE} THEN ${weightedCase(ORDER_ASSIGNEES, "r.assignee_roll")} END
+              CASE WHEN r.assigned_roll < ${ORDER_ASSIGNED_SHARE} THEN ${weightedCase(ORDER_ASSIGNEES, "r.assignee_roll")} END,
+              r.g
        FROM (
          SELECT s.*, ${weightedCase(ORDER_STATUSES, "s.status_roll")} AS status_code
          FROM (
@@ -326,6 +325,29 @@ async function backfillAssignees(client: Client): Promise<void> {
   );
 }
 
+// One UPDATE of every row would write a second copy of the table and every index at once, so the ranks are written in batches with a vacuum between, which frees each batch's old rows for the next.
+async function backfillRanks(client: Client): Promise<void> {
+  const started = Date.now();
+  let numbered = 0;
+  for (;;) {
+    const updated = await client.query(
+      `UPDATE orders SET rank = order_number WHERE id IN (
+         SELECT id FROM orders WHERE rank IS NULL LIMIT ${RANK_BATCH}
+       )`,
+    );
+    if (!updated.rowCount) {
+      break;
+    }
+    numbered += updated.rowCount;
+    await client.query("VACUUM orders");
+  }
+  if (numbered > 0) {
+    log(
+      `ranked ${numbered.toLocaleString()} orders in ${((Date.now() - started) / 1000).toFixed(1)}s`,
+    );
+  }
+}
+
 async function main(): Promise<void> {
   const client = new Client({
     connectionString: process.env.QUERY_GRID_DATABASE_URL,
@@ -334,14 +356,18 @@ async function main(): Promise<void> {
   await client.connect();
   await client.query("SET statement_timeout = 0");
   await applyFile(client, SCHEMA);
+  await client.query(
+    "ALTER TABLE orders ADD COLUMN IF NOT EXISTS rank numeric",
+  );
   if (!MIGRATE_ONLY) {
     await seedReference(client);
     await seedCustomers(client);
     await seedOrders(client);
   }
   await backfillAssignees(client);
+  await backfillRanks(client);
   await applyFile(client, UPGRADE);
-  await applyGenerated(client);
+  await applyMigrations(client);
   await client.query("VACUUM (ANALYZE) orders");
   await client.query("ANALYZE customers");
   const count = await client.query<{ count: string }>(

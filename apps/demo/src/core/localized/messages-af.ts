@@ -10,6 +10,7 @@ export const AF_MESSAGES: QueryGridMessages = {
   rows: ({ count, formatted, locale }) =>
     `${formatted} ${selectPlural(locale, count, { one: "ry", other: "rye" })}`,
   rowsCapped: ({ formatted }) => `${formatted}+ rye`,
+  countCapped: ({ formatted }) => `${formatted}+`,
   loaded: ({ rows }) => `${rows} gelaai`,
   loadedInPages: ({ rows, pages }) =>
     `${rows} gelaai in ${pages.formatted} keyset-${selectPlural(pages.locale, pages.count, { one: "bladsy", other: "bladsye" })}`,
@@ -18,7 +19,6 @@ export const AF_MESSAGES: QueryGridMessages = {
   counting: "Tel…",
   exactCount: "Presiese telling",
   countSources: {
-    aggregate: "presies, uit die aggregaattabel",
     capped: "begrensde telling",
     exact: "presiese telling",
     underCap: "presies, onder die perk getel",
@@ -32,16 +32,14 @@ export const AF_MESSAGES: QueryGridMessages = {
   filters: "Filters",
   closeFilters: "Maak filters toe",
   filtersDescription:
-    "'n Kontrole word net aangebied wanneer 'n indeks dit met die huidige filters en sortering beantwoord. 'n Gedeaktiveerde kontrole sê wat dit keer.",
+    "Elke kontrole wat hierdie rooster toelaat, word gewys. Een wat nou nie beskikbaar is nie, is gedeaktiveer en sê hoekom.",
   reset: "Stel terug",
   done: "Klaar",
   all: "Alles",
   facetNotes: {
     following: "Tellings volg die ander filters.",
-    aggregate:
-      "Tellings kom uit 'n aggregaattabel wat deur 'n sneller onderhou word.",
-    hidden:
-      "Tellings is versteek terwyl 'n ander filter aktief is: die aggregaat beantwoord hulle nie.",
+    unindexed:
+      "Geen indeks beantwoord hierdie tellings nie, dus word hulle nie gewys nie.",
   },
   sort: "Sorteer",
   sortBy: "Sorteer volgens",
@@ -134,7 +132,6 @@ export const AF_MESSAGES: QueryGridMessages = {
   value: "waarde",
   booleanTrue: "Ja",
   booleanFalse: "Nee",
-  textHint: ({ min }) => `${min} karakters of meer`,
   textValue: ({ label, op }) => `${label} ${op}`,
   textPlaceholder: "teks…",
   matchMode: "Pas",
@@ -220,7 +217,7 @@ export const AF_MESSAGES: QueryGridMessages = {
     view_name_taken: "'n Aansig met daardie naam bestaan reeds.",
   },
   feedLoading: "laai…",
-  feedCapped: "resultaat begrens, verfyn die filter",
+  feedTruncated: "net die grootste groepe, verfyn die filter vir die res",
   feedEnd: "einde van resultate",
   selected: ({ count }) => `${count} gekies`,
   activeCell: ({ cell }) => `sel ${cell}`,
@@ -238,42 +235,28 @@ export const AF_MESSAGES: QueryGridMessages = {
   boardReorderHelp:
     "Sleep 'n kaart, of druk Spasie daarop en gebruik die pyltjiesleutels, om sy plek in 'n kolom of sy status te verander. 'n Kolom waarheen die kaart nie mag skuif nie, word oorgeslaan, en 'n val buite die kolom waarin dit gewys word, sit dit terug.",
   boardUnavailable:
-    "Geen indeks beantwoord die bord met hierdie filters nie. Verwyder die filters wat die bord nie met 'n status kan kombineer nie.",
+    "Die bord kan nie hierdie filters wys nie. Verwyder Pas enige, of die filters wat geen indeks langs 'n status beantwoord nie.",
   moveFailed: "Die skuif het misluk",
   reasons: {
-    search_alone: () =>
-      "Die soektog kombineer net met gelykheidsfilters: verwyder eers die reeks, die teksfilter en Pas enige.",
-    search_unordered: () =>
-      "'n Soekresultaat is ongeorden totdat elke passing gelaai is: vernou dit tot onder die perk om te sorteer.",
-    search_no_combine: () => "Die soektog kombineer net met gelykheidsfilters.",
-    no_sort_index: ({ label }) => `Geen indeks sorteer volgens ${label} nie.`,
-    range_needs_sort: ({ label }) =>
-      `Geen indeks beantwoord 'n ${label}-reeks tensy die sortering ${label} is nie.`,
-    no_sort_with: ({ label, blockers }) =>
-      `Geen indeks sorteer volgens ${label} saam met ${blockers} nie.`,
-    no_filter_with: ({ label, blockers }) =>
-      `Geen indeks beantwoord ${label} saam met ${blockers} nie.`,
-    no_range_with: ({ label, blockers }) =>
-      `Geen indeks beantwoord 'n ${label}-reeks saam met ${blockers} nie.`,
-    narrow_first: ({ rows, narrowBy }) =>
-      narrowBy
-        ? `Vernou eers volgens ${narrowBy}: ${rows}.`
-        : `Vernou eers die filters: ${rows}.`,
-    narrow_counting: () => "Tel die rye wat hierdie filters oorlaat…",
-    no_combine_or: ({ blockers }) =>
-      `Geen indeks beantwoord Pas enige saam met ${blockers} nie.`,
-    no_group_with: ({ label, blockers }) =>
-      `Geen indeks lees die rye van een ${label}-groep saam met ${blockers} nie.`,
-    subgroup_unaggregated: ({ label }) =>
-      `'n Tweede vlak vra dat die eerste 'n getelde veld is, en ${label} is nie.`,
-    subgroup_filtered: () =>
-      "'n Tweede vlak word net getel onder filters op getelde velde, sonder 'n soektog.",
+    filter_unindexed: ({ label, op }) =>
+      `Geen indeks beantwoord ${op} op ${label} nie.`,
+    sort_unindexed: ({ label }) => `Geen indeks sorteer volgens ${label} nie.`,
+    then_by_unindexed: ({ label }) =>
+      `Geen indeks sorteer volgens ${label} ná die huidige sortering nie.`,
     sort_limit: () => "'n Sortering neem nie meer kolomme nie.",
-  },
-  reasonParts: {
-    filter: (label) => `die ${label}-filter`,
-    range: (label) => `die ${label}-reeks`,
-    sort: (label) => `sorteer ${label}`,
+    combine_unindexed: () =>
+      "Geen indeks beantwoord Pas enige op hierdie rooster nie.",
+    search_unindexed: () =>
+      "Geen indeks beantwoord die soektog op hierdie rooster nie.",
+    group_unindexed: () =>
+      "Geen indeks beantwoord groepering op hierdie rooster nie.",
+    count_unindexed: () =>
+      "Geen indeks beantwoord 'n presiese telling op hierdie rooster nie.",
+    totals_unindexed: () =>
+      "Geen indeks beantwoord totale op hierdie rooster nie.",
+    facets_unindexed: () =>
+      "Geen indeks beantwoord hierdie tellings op hierdie rooster nie.",
+    unavailable: () => "Nie beskikbaar met die huidige navraag nie.",
   },
   editStart: "Wysig",
   editUnavailableGrouped: "Verwyder die groepering om te wysig.",
@@ -339,8 +322,24 @@ export const AF_MESSAGES: QueryGridMessages = {
     conflict: () => "Elders verander sedert dit gelaai is.",
     too_many_edits: (params) =>
       `Hoogstens ${params.max} ${selectParamPlural(params, "max", { one: "sel", other: "selle" })} kan op een slag gestoor word.`,
-    unindexed_query: () =>
-      "Geen verklaarde indeks beantwoord hierdie filter en sortering nie.",
+    unindexed_query: () => "Hierdie rooster laat daardie navraag nie toe nie.",
+    filter_unindexed: ({ field, op }) =>
+      `Geen indeks beantwoord ${op} op ${field} nie.`,
+    sort_unindexed: ({ field }) => `Geen indeks sorteer volgens ${field} nie.`,
+    then_by_unindexed: ({ field }) =>
+      `Geen indeks sorteer volgens ${field} ná die huidige sortering nie.`,
+    combine_unindexed: () =>
+      "Geen indeks beantwoord Pas enige op hierdie rooster nie.",
+    search_unindexed: () =>
+      "Geen indeks beantwoord die soektog op hierdie rooster nie.",
+    group_unindexed: () =>
+      "Geen indeks beantwoord groepering op hierdie rooster nie.",
+    count_unindexed: () =>
+      "Geen indeks beantwoord 'n presiese telling op hierdie rooster nie.",
+    totals_unindexed: () =>
+      "Geen indeks beantwoord totale op hierdie rooster nie.",
+    facets_unindexed: () =>
+      "Geen indeks beantwoord hierdie tellings op hierdie rooster nie.",
     unknown_field: ({ field }) => `Onbekende veld ${field}.`,
     invalid_value: ({ field }) => `Ongeldige waarde vir ${field}.`,
     too_many_values: ({ field, max }) =>
@@ -356,18 +355,12 @@ export const AF_MESSAGES: QueryGridMessages = {
       `${field} kan nie volgens ${op} gefilter word nie.`,
     literal_required: ({ field, op }) =>
       `${field} ${op} word in die blaaier opgelos voordat dit gestuur word.`,
-    too_broad: () =>
-      "Dit pas te veel om vinnig te beantwoord. Voeg meer karakters of nog 'n filter by.",
-    narrow_first: ({ limit }) =>
-      `Hierdie filters laat meer as ${limit} rye oor. Vernou hulle eers, of verwyder die filters wat geen indeks beantwoord nie, of Pas enige.`,
     export_too_large: ({ limit }) =>
       `Meer as ${limit} rye pas. Vernou die filters om hulle uit te voer.`,
     transition_refused: ({ to }) => `'n Skuif na ${to} word nie toegelaat nie.`,
     unknown_row: () => "Daardie ry bestaan nie meer nie.",
     move_conflict: () =>
       "Die rye het verander terwyl jy hierdie een geskuif het, dus is hulle verfris.",
-    over_cap: ({ cap }) =>
-      `Meer as ${cap} rye pas en die aggregaat tel hierdie filter nie op nie.`,
     not_found: () => "Die bediener beantwoord nie hierdie versoek nie.",
     internal: () => "Die navraag het misluk.",
     request_failed: () => "Die versoek het misluk.",

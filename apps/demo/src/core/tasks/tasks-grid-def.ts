@@ -90,7 +90,6 @@ const SUBJECTS = [
 export const TASKS_GRID_DEF: BaseGridDef = {
   id: "tasks",
   defaultSort: [{ field: "due_at", direction: "asc" }],
-  aggregateBy: ["status"],
   laneField: "status",
   totalFields: ["budget"],
   searchFields: ["title", "assignee", "number"],

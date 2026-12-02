@@ -62,7 +62,6 @@ const SUBJECTS = [
 export const EDITING_GRID_DEF: BaseGridDef = {
   id: "editing",
   defaultSort: [{ field: "number", direction: "asc" }],
-  aggregateBy: ["status"],
   totalFields: ["budget"],
   searchFields: ["title", "owner"],
   fields: [

@@ -4,120 +4,119 @@ import { join } from "node:path";
 import { describe, expect, test } from "bun:test";
 
 import {
+  decodeQuery,
   defaultQuery,
-  enumerateReachableStates,
-  isQueryIndexed,
-  getIndex,
-  indexId,
-  isListFilter,
+  isOpIndexed,
+  isQueryRunnable,
+  listAvailability,
+  listGridIndexes,
   listSortIndexes,
-  TEXT_MATCH_OPS,
+  normalizeQuery,
+  OPERATORS,
   toLiteralQuery,
-  type AvailabilityContext,
-  type QueryState,
+  type IndexDef,
 } from "@kikstart/query-grid";
 import { createHttpSource } from "@kikstart/query-grid/http";
-import {
-  listTableMigrations,
-  validateGridDefs,
-} from "@kikstart/query-grid-postgres";
+import { validateGridDef } from "@kikstart/query-grid-postgres";
 
-import { GRID_DEFS, resolveMigrationFile } from "../grid-defs";
 import { ORDERS_API, ORDERS_GRID_DEF } from "./orders-grid-def";
 
-const INDEXES = listSortIndexes(ORDERS_GRID_DEF.indexes);
 const CAPABILITIES = createHttpSource(ORDERS_GRID_DEF, ORDERS_API).capabilities;
+const BASE = defaultQuery(ORDERS_GRID_DEF);
+const MIGRATION = readFileSync(
+  join(import.meta.dir, "../../../db/migrations/0003_orders_indexes.sql"),
+  "utf8",
+);
 
-const CONTEXTS: AvailabilityContext[] = [
-  { capabilities: CAPABILITIES, allSearchMatchesLoaded: false },
-  { capabilities: CAPABILITIES, allSearchMatchesLoaded: true },
-];
+function toIndexSql(index: IndexDef): string {
+  if ("text" in index) {
+    return `USING gin (${index.text} gin_trgm_ops)`;
+  }
+  if ("array" in index) {
+    return `USING gin (${index.array})`;
+  }
+  return `USING btree (${[...index.filter, ...index.sort, "id"].join(", ")})`;
+}
 
 describe("orders grid def", () => {
-  test("every grid def is valid", () => {
-    expect(validateGridDefs(GRID_DEFS)).toEqual([]);
-  });
-
-  test("the one def gives the client its capabilities and its cells", () => {
-    expect(CAPABILITIES.searchFields).toEqual([
-      "customer_name",
-      "order_number",
-    ]);
-    expect(
-      CAPABILITIES.isFacetCountExact(
-        defaultQuery(ORDERS_GRID_DEF),
-        "status_code",
-      ),
-    ).toBe(true);
+  test("the def is valid and allows only what its indexes answer", () => {
+    expect(validateGridDef(ORDERS_GRID_DEF)).toEqual([]);
+    expect(CAPABILITIES.allowsAllOperations).toBe(false);
     expect(ORDERS_GRID_DEF.fields.filter((field) => field.cell)).toHaveLength(
       1,
     );
   });
 
-  test("every reachable control state is a declared index and every index is reached", () => {
-    for (const context of CONTEXTS) {
-      const reached = new Set<string>();
-      const states = enumerateReachableStates(ORDERS_GRID_DEF, context);
-      for (const state of states) {
-        const literal = toLiteralQuery(ORDERS_GRID_DEF, state, null);
-        expect(isQueryIndexed(ORDERS_GRID_DEF, literal)).toBe(true);
-        if (state.search === null) {
-          reached.add(indexId(getIndex(ORDERS_GRID_DEF, literal)!));
-        }
-      }
-      expect([...reached].sort()).toEqual(INDEXES.map(indexId).sort());
-      expect(
-        states.some((state) =>
-          state.filters.some(
-            (filter) =>
-              filter.field === "customer_name" &&
-              TEXT_MATCH_OPS.includes(filter.op),
-          ),
-        ),
-      ).toBe(true);
-      expect(
-        states.some(
-          (state) =>
-            state.filters.filter((filter) => TEXT_MATCH_OPS.includes(filter.op))
-              .length > 1,
-        ),
-      ).toBe(false);
-      expect(
-        states.some(
-          (state) => state.search !== null && state.filters.some(isListFilter),
-        ),
-      ).toBe(true);
-    }
-  }, 30_000);
-
-  test("any of takes several values on every filter index", () => {
-    for (const index of INDEXES.filter((item) => item.filter.length > 0)) {
-      const query: QueryState = {
-        ...defaultQuery(ORDERS_GRID_DEF),
-        filters: index.filter.map((field) => ({
-          field,
-          op: "any_of",
-          values: ["x", "y"],
-        })),
-        sort: [{ field: index.sort[0], direction: "desc" }],
-      };
-      expect(indexId(getIndex(ORDERS_GRID_DEF, query)!)).toBe(indexId(index));
+  test("every declared index, the manual order's included, is built by the plain migration", () => {
+    for (const index of listGridIndexes(ORDERS_GRID_DEF)) {
+      expect([index, MIGRATION.includes(toIndexSql(index))]).toEqual([
+        index,
+        true,
+      ]);
     }
   });
 
-  test("each table's migration is the one its defs generate", () => {
-    const migrations = listTableMigrations(GRID_DEFS);
-    expect(migrations.map((migration) => migration.table)).toEqual(["orders"]);
-    for (const migration of migrations) {
-      const file = readFileSync(
-        join(
-          import.meta.dir,
-          "../../../db/migrations",
-          resolveMigrationFile(migration.table),
-        ),
-        "utf8",
-      );
-      expect(file).toBe(migration.sql);
+  test("an operator is available on a field exactly when an index the operator table names covers it", () => {
+    const availability = listAvailability(ORDERS_GRID_DEF, BASE, CAPABILITIES);
+    for (const [key, entries] of Object.entries(availability.filters)) {
+      for (const entry of entries) {
+        const literal = entry.op === "in_period" || entry.op === "none_of";
+        if (literal) {
+          continue;
+        }
+        expect([key, entry.op, entry.available]).toEqual([
+          key,
+          entry.op,
+          isOpIndexed(ORDERS_GRID_DEF, key, entry.op),
+        ]);
+        if (OPERATORS[entry.op].index === null) {
+          expect(entry.reason?.code).toBe("filter_unindexed");
+        }
+      }
     }
+    expect(availability.combineOr).toBe(false);
+    expect(availability.search).toBe(false);
+    expect(availability.groups).toEqual([]);
+    expect(availability.exactCount).toBe(false);
+  });
+
+  test("the sorts are the columns a sort index leads, and then-by follows a declared order", () => {
+    const leads = new Set(
+      listSortIndexes(listGridIndexes(ORDERS_GRID_DEF)).map(
+        (index) => index.sort[0],
+      ),
+    );
+    const availability = listAvailability(ORDERS_GRID_DEF, BASE, CAPABILITIES);
+    expect(new Set(availability.sorts)).toEqual(leads);
+    const byItems = {
+      ...BASE,
+      sort: [{ field: "item_count", direction: "desc" as const }],
+    };
+    expect(
+      listAvailability(ORDERS_GRID_DEF, byItems, CAPABILITIES).thenBy,
+    ).toEqual(["total"]);
+  });
+
+  test("a URL the indexes do not answer falls back to the default query", () => {
+    const negated = decodeQuery(
+      ORDERS_GRID_DEF,
+      new URLSearchParams("f.status_code.none_of=paid&f.region.not_equals=x"),
+    );
+    expect(isQueryRunnable(ORDERS_GRID_DEF, negated)).toBe(false);
+    expect(normalizeQuery(ORDERS_GRID_DEF, CAPABILITIES, negated)).toEqual(
+      BASE,
+    );
+    const indexed = decodeQuery(
+      ORDERS_GRID_DEF,
+      new URLSearchParams(
+        "f.status_code.any_of=paid&f.customer_name.contains=smi&sort=total.asc",
+      ),
+    );
+    expect(
+      isQueryRunnable(
+        ORDERS_GRID_DEF,
+        toLiteralQuery(ORDERS_GRID_DEF, indexed, null),
+      ),
+    ).toBe(true);
   });
 });

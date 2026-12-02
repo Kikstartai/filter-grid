@@ -752,22 +752,6 @@ pre {
   padding-inline-start: 18px;
 }
 
-.feature-stored {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-items: start;
-}
-
-.feature-stored-intro {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.feature-stored-intro p {
-  flex: none;
-}
-
 .feature-samples {
   display: flex;
   gap: 6px;
@@ -778,13 +762,6 @@ pre {
 }
 
 .feature-json,
-.feature-stored .feature-readout {
-  box-sizing: border-box;
-  height: 150px;
-  margin: 0;
-  overflow: auto;
-}
-
 .feature-json {
   padding: 8px 10px;
   border: 1px solid var(--border);

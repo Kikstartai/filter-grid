@@ -1,13 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
 
-import {
-  formatProblem,
-  normalizeStoredGridDef,
-  type StoredDefResult,
-} from "@kikstart/query-grid";
 import {
   useQueryGridActions,
   useReorderAvailability,
@@ -18,7 +12,6 @@ import { Button } from "@ui-sdk/react/button";
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs";
 
 import { FEATURES_ORDER_FIELD } from "../features-grid-def";
-import { STORED_DEF_SAMPLES, type StoredDefSample } from "../stored-defs";
 
 const FEATURES = [
   { value: "sort", label: "Sort columns" },
@@ -27,7 +20,6 @@ const FEATURES = [
   { value: "rows", label: "Row open and actions" },
   { value: "reorder", label: "Reorder" },
   { value: "cells", label: "Cells" },
-  { value: "stored", label: "Stored defs" },
 ];
 
 const SERVER_SORT = "/orders?sort=item_count.desc,total.desc";
@@ -184,63 +176,6 @@ function CellsPanel() {
   );
 }
 
-interface StoredResultProps {
-  result: StoredDefResult;
-}
-
-function StoredResult({ result }: StoredResultProps) {
-  if (result.ok) {
-    return (
-      <output className="feature-readout" data-stored-result="ok">
-        Accepted: a clean def with {result.def.fields.length} fields.
-      </output>
-    );
-  }
-  return (
-    <div className="feature-readout" role="status" data-stored-result="refused">
-      Refused with {result.problems.length} problems:
-      <ul>
-        {result.problems.map((problem) => (
-          <li key={formatProblem(problem.code, problem.params)}>
-            <code>{formatProblem(problem.code, problem.params)}</code>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-function StoredPanel() {
-  const [sample, setSample] = useState<StoredDefSample>(STORED_DEF_SAMPLES[0]);
-  const result = normalizeStoredGridDef(JSON.parse(sample.json));
-  return (
-    <div className="feature-panel feature-stored">
-      <div className="feature-stored-intro">
-        <p>
-          A grid def kept as JSON in a database is untrusted input.{" "}
-          <code>normalizeStoredGridDef</code> returns a fresh def holding only
-          known keys, or a list of problem codes with their path. It never names
-          a table and never throws.
-        </p>
-        <div className="feature-samples">
-          {STORED_DEF_SAMPLES.map((item) => (
-            <Button
-              key={item.id}
-              data-stored-sample={item.id}
-              aria-pressed={item.id === sample.id}
-              onClick={() => setSample(item)}
-            >
-              {item.label}
-            </Button>
-          ))}
-        </div>
-      </div>
-      <pre className="feature-json">{sample.json}</pre>
-      <StoredResult result={result} />
-    </div>
-  );
-}
-
 export function FeatureGuide() {
   return (
     <Tabs className="feature-guide" defaultValue="sort" data-feature-guide>
@@ -268,9 +203,6 @@ export function FeatureGuide() {
       </TabsPanel>
       <TabsPanel value="cells">
         <CellsPanel />
-      </TabsPanel>
-      <TabsPanel value="stored">
-        <StoredPanel />
       </TabsPanel>
     </Tabs>
   );

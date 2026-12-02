@@ -135,12 +135,14 @@ function createGridStores(
     source,
     props.pageSize ?? DEFAULT_PAGE_SIZE,
   );
+  // Only a server grid's summaries wait for the rows: in memory there is nothing to contend for, and waiting would only make them arrive late.
+  const after = source.capabilities.holdsAllRows ? undefined : rows.settled;
   return {
     query,
     rows,
-    count: createCountStore(query, source, rows.settled),
-    total: createTotalStore(query, source, rows.settled),
-    facet: createFacetStore(query, source, rows.settled),
+    count: createCountStore(query, source, after),
+    total: createTotalStore(query, source, after),
+    facet: createFacetStore(query, source, after),
     label: createLabelStore(query, source),
     columns,
     views,

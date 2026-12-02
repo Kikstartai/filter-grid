@@ -104,6 +104,8 @@ test("journey 6: a move to another lane and a move within a lane both persist th
   const placed = await laneCards(page, "shipped", 3);
   expect(placed).toContain(first);
 
+  // The move is saved after the card moves on screen, so the reload waits for the save to land.
+  await page.waitForLoadState("networkidle");
   await page.reload();
   await expect(page.locator("[data-column]")).toHaveCount(7);
   await expect.poll(() => laneOf(page, moving)).toBe("paid");

@@ -41,6 +41,7 @@ for (const width of WIDTHS) {
       page,
     }) => {
       await openGrid(page, "/orders");
+      await expect(page.locator("[data-count-exact]")).toBeVisible();
       await expectWhole(page, page.locator("[data-count]"), "the count");
       await expectWhole(
         page,

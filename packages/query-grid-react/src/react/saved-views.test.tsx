@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import {
   isViewModified,
   type DataSource,
+  type GuardedChange,
   type HistoryWrite,
   type SavedView,
   type ViewPersistence,
@@ -195,6 +196,52 @@ describe("saved view actions", () => {
     expect(writes.at(-1)).toBe("push");
     expect(state.columns.getColumns()).toEqual(columns);
     expect(isModified(mounted)).toBe(false);
+  });
+
+  test("a view whose change the guard holds applies its columns and id once the change lands", async () => {
+    const mounted = mount(OPEN, memoryPersistence().persistence);
+    const { actions, state } = mounted;
+    const columns = patchColumn(state.columns.getColumns(), "total", {
+      width: 240,
+    });
+    state.columns.setColumns(columns);
+    await actions.saveView("Open");
+    const id = state.views.getState().views[0].id;
+    actions.dispatch({ type: "reset" });
+    state.columns.setColumns(patchColumn(columns, "total", { width: 120 }));
+    state.views.setApplied(null);
+    const held: GuardedChange[] = [];
+    state.query.setGuard((change) => {
+      held.push(change);
+      return false;
+    });
+    await actions.applyView(id);
+    expect(state.views.getState().appliedId).toBeNull();
+    state.query.setGuard(null);
+    held[0].apply();
+    expect(encodeStore(state.query)).toBe(OPEN);
+    expect(state.columns.getColumns()).toEqual(columns);
+    expect(state.views.getState().appliedId).toBe(id);
+  });
+
+  test("a view whose held change is cancelled is not applied", async () => {
+    const { actions, state } = mount(OPEN, memoryPersistence().persistence);
+    await actions.saveView("Open");
+    const id = state.views.getState().views[0].id;
+    actions.dispatch({ type: "reset" });
+    state.views.setApplied(null);
+    const held: GuardedChange[] = [];
+    state.query.setGuard((change) => {
+      held.push(change);
+      return false;
+    });
+    await actions.applyView(id);
+    held[0].cancel();
+    state.query.setGuard(null);
+    const open = readUrlState(DEF, state.query.capabilities, OPEN);
+    state.query.replace(open.query, open.view);
+    expect(encodeStore(state.query)).toBe(OPEN);
+    expect(state.views.getState().appliedId).toBeNull();
   });
 
   test("a view the source cannot answer falls back like a URL nobody answers", async () => {

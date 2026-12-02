@@ -21,6 +21,7 @@ import {
 } from "@kikstart/query-grid";
 
 import { isSafeHref } from "./cells.tsx";
+import { isUnmodified, type ModifierKeys } from "./grid-primitive.ts";
 import { CheckIcon, MoreIcon } from "./icons.tsx";
 import type { GridSelection } from "./data-grid.tsx";
 import { countParams, useLocale, useMessages } from "./messages.tsx";
@@ -41,18 +42,9 @@ export interface RowFeatureProps {
 }
 
 export function isPlainClick(
-  event: Pick<
-    MouseEvent,
-    "button" | "shiftKey" | "ctrlKey" | "metaKey" | "altKey"
-  >,
+  event: ModifierKeys & Pick<MouseEvent, "button">,
 ): boolean {
-  return (
-    event.button === 0 &&
-    !event.shiftKey &&
-    !event.ctrlKey &&
-    !event.metaKey &&
-    !event.altKey
-  );
+  return event.button === 0 && isUnmodified(event);
 }
 
 interface RowOpenProps extends Pick<RowFeatureProps, "onRowOpen" | "rowHref"> {

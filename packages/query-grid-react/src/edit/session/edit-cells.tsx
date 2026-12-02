@@ -14,8 +14,6 @@ import {
   type EditorProps,
   type GridEditing,
 } from "../../components/grid-edit.ts";
-
-const NO_READ_ONLY: Record<string, string> = {};
 import { useLocale, useMessages } from "../../components/messages.tsx";
 import { useStoreValue } from "../../components/use-store-value.ts";
 import { useQueryGridMeta } from "../../react/query-grid-context.tsx";
@@ -24,6 +22,8 @@ import { CellInput } from "../components/cell-input.tsx";
 import { describeDraft } from "./edit-text.ts";
 import type { EditSession } from "./edit-session.ts";
 import { noteId, useEditText, type EditText } from "../use-edit-settings.ts";
+
+const NO_READ_ONLY: Record<string, string> = {};
 
 // Every changed cell says the same thing, so they share one description; only a problem has its own.
 function resolveNote(
@@ -38,7 +38,7 @@ function resolveNote(
   }
   return draft.kind === "changed"
     ? noteId(grid, "changed")
-    : noteId(grid, id, field);
+    : noteId(grid, "cell", id, field);
 }
 
 interface RowViewInput {

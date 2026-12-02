@@ -16,7 +16,7 @@ import { listGridCapabilities } from "./indexes.ts";
 import type { IndexedGridDef } from "./grid-def.ts";
 import type { EditBody, SaveEditsResult } from "./edits.ts";
 import type { SourceLimits } from "./limits.ts";
-import { createRowMatcher } from "./match-row.ts";
+import { createRowMatch } from "./match-row.ts";
 import { listSearchFields } from "./grid-def.ts";
 
 export const SUB_ROUTES = [
@@ -93,6 +93,7 @@ export function createHttpSource(
   const filterParams = (query: QueryState) =>
     encodeQuery(def, { ...query, cursor: null });
   const route = (name: SubRoute) => `${basePath}/${name}`;
+  const matchesRow = createRowMatch(def, listSearchFields(def));
   return withLiteralFilters(def, {
     capabilities,
     fetchPage: (query, limit, signal) => {
@@ -158,7 +159,6 @@ export function createHttpSource(
       const body: EditBody = { edits };
       return readJson<SaveEditsResult>(route("edit"), postJson(body));
     },
-    matchesRow: (query, row) =>
-      createRowMatcher(def, query, listSearchFields(def))(row),
+    matchesRow,
   });
 }

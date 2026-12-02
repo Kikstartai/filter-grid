@@ -16,8 +16,23 @@ export interface EditText {
 
 const NOT_EDITABLE: string[] = [];
 
-export function noteId(grid: string, ...parts: string[]): string {
-  return ["qg-edit", grid, ...parts].join("-").replace(/[^\w-]/g, "_");
+export type NoteKind = "cell" | "locked" | "changed";
+
+function encodeIdPart(part: string): string {
+  return part.replace(
+    /[^A-Za-z0-9]/g,
+    (char) => `_${char.charCodeAt(0).toString(16)}_`,
+  );
+}
+
+export function noteId(
+  grid: string,
+  kind: NoteKind,
+  ...parts: string[]
+): string {
+  return ["qg-edit", encodeIdPart(grid), kind, ...parts.map(encodeIdPart)].join(
+    "-",
+  );
 }
 
 export function useEditText(): EditText {

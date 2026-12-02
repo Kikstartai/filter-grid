@@ -14,6 +14,7 @@ import {
   useLocale,
   useMessages,
 } from "../../components/messages.tsx";
+import { Note } from "./edit-bar.tsx";
 
 export type PromptAnswer = "save" | "discard" | "keep";
 
@@ -22,21 +23,6 @@ export interface UnsavedPromptProps {
   changes: number;
   unavailableReason: string | null;
   onAnswer: (answer: PromptAnswer) => void;
-}
-
-interface UnavailableNoteProps {
-  reason: string | null;
-}
-
-function UnavailableNote({ reason }: UnavailableNoteProps) {
-  if (!reason) {
-    return null;
-  }
-  return (
-    <bdi className="qg-edit-note" data-edit-note="unavailable">
-      {reason}
-    </bdi>
-  );
 }
 
 export function UnsavedPrompt({
@@ -67,7 +53,7 @@ export function UnsavedPrompt({
           <AlertDialogDescription>
             <bdi>{messages.editPromptBody(countParams(changes, locale))}</bdi>
           </AlertDialogDescription>
-          <UnavailableNote reason={unavailableReason} />
+          <Note text={unavailableReason} kind="unavailable" />
         </div>
         <div data-slot="row">
           <AlertDialogClose data-edit-prompt="keep" value="keep">

@@ -16,18 +16,16 @@ import {
 } from "./grid-def.ts";
 import type { QueryState } from "./query-state.ts";
 import type { DataSourceCapabilities } from "./capabilities.ts";
-import { validateCellValue } from "./cell-validate.ts";
 import {
-  isLaneEdit,
-  isTransitionAllowed,
   listEditableFields,
   sameCellValue,
-  toEditKey,
-  type CellEdit,
+  toEditFailure,
+  validateCellEdit,
+  validateEditBatch,
   type EditFailure,
 } from "./edits.ts";
 import { DEFAULT_LIMITS } from "./limits.ts";
-import { createRowMatcher } from "./match-row.ts";
+import { createRowMatch, createRowMatcher } from "./match-row.ts";
 import { GROUP_LIMIT, sortGroups, toGroupValue } from "./groups.ts";
 import { listGridCapabilities } from "./indexes.ts";
 import { sameFilters } from "./load.ts";
@@ -164,54 +162,13 @@ export interface MemorySourceOptions {
   editLimit?: number;
 }
 
-function checkEdit(
-  def: BaseGridDef,
-  editable: string[],
-  transitions: [string, string][],
-  row: GridRow | undefined,
-  edit: CellEdit,
-): EditFailure | null {
-  const { id, field: key, value } = edit;
-  const refuse = (code: string, extra: Partial<EditFailure> = {}) => ({
-    id,
-    field: key,
-    code,
-    params: { field: key },
-    ...extra,
-  });
-  const field = getField(def, key);
-  if (!field || !editable.includes(key)) {
-    return refuse("not_editable");
-  }
-  if (!row) {
-    return refuse("unknown_row");
-  }
-  const problem = validateCellValue(field, value);
-  if (problem) {
-    return { id, field: key, ...problem };
-  }
-  const current = row[key] ?? null;
-  if (!sameCellValue(field, current, edit.expected)) {
-    return refuse("conflict", { current });
-  }
-  if (
-    isLaneEdit(def, key) &&
-    !isTransitionAllowed(transitions, current, value)
-  ) {
-    return {
-      ...refuse("transition_refused"),
-      params: { field: key, to: String(value) },
-    };
-  }
-  return null;
-}
-
 export function createMemorySource(
   def: BaseGridDef,
   initialRows: GridRow[],
   options: MemorySourceOptions = {},
 ): DataSource {
   const editable = listEditableFields(def, options.editable ?? []);
+  const editableSet = new Set(editable);
   const editLimit = options.editLimit ?? DEFAULT_LIMITS.editLimit;
   const reorderField = getReorderField(def)?.key;
   let rows =
@@ -316,7 +273,14 @@ export function createMemorySource(
       };
     },
     fetchLimits: async () =>
-      editable.length === 0 ? null : { ...DEFAULT_LIMITS, editLimit, editable },
+      editable.length === 0
+        ? null
+        : {
+            ...DEFAULT_LIMITS,
+            exportLimit: rows.length,
+            editLimit,
+            editable,
+          },
     fetchExport: async (query, request) =>
       encodeCsv(listExportFields(def, request.columns), select(query)),
     fetchTransitions: async () => listAllTransitions(def),
@@ -354,21 +318,27 @@ export function createMemorySource(
       return changed;
     },
     saveEdits: async (edits) => {
-      if (edits.length > editLimit) {
-        throw new SourceError("too_many_edits", { max: editLimit });
-      }
-      const cells = new Set(
-        edits.map((edit) => toEditKey(edit.id, edit.field)),
-      );
-      if (cells.size !== edits.length) {
-        throw new SourceError("invalid_value", { field: "edits" });
+      const refused = validateEditBatch(def, edits, editLimit);
+      if (refused) {
+        throw new SourceError(refused.code, refused.params);
       }
       const byId = new Map(rows.map((row) => [readRowKey(def, row), row]));
       const transitions = listAllTransitions(def);
-      const failures = edits.flatMap(
-        (edit) =>
-          checkEdit(def, editable, transitions, byId.get(edit.id), edit) ?? [],
-      );
+      const failures = edits.flatMap((edit): EditFailure[] => {
+        const failure = validateCellEdit(def, editableSet, transitions, edit);
+        if (failure) {
+          return [failure];
+        }
+        const row = byId.get(edit.id);
+        if (!row) {
+          return [toEditFailure(edit, "unknown_row")];
+        }
+        const field = getField(def, edit.field) as BaseFieldDef;
+        const current = row[edit.field] ?? null;
+        return sameCellValue(field, current, edit.expected)
+          ? []
+          : [{ ...toEditFailure(edit, "conflict"), current }];
+      });
       if (failures.length > 0) {
         return { saved: false, failures };
       }
@@ -380,8 +350,8 @@ export function createMemorySource(
         }
       }
       rows = rows.map((row) => changed.get(readRowKey(def, row)) ?? row);
-      return { saved: true };
+      return { saved: true, rows: [...changed.values()] };
     },
-    matchesRow: (query, row) => createRowMatcher(def, query, searchFields)(row),
+    matchesRow: createRowMatch(def, searchFields),
   });
 }

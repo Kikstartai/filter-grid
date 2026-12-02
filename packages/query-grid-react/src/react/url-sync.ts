@@ -55,7 +55,7 @@ export function createUrlSync(
       const target = encodeUrlState(query.def, capabilities, state);
       written = target;
       if (target !== encodeStore(query)) {
-        query.replace(state.query, state.view, "replace", state.edit === true);
+        query.replace(state.query, state.view, "replace", state.edit);
       }
       if (target !== next) {
         write(state, "replace");

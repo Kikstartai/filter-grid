@@ -1,4 +1,9 @@
-import { toProblem } from "@kikstart/query-grid";
+import {
+  readRowKey,
+  toProblem,
+  type EditFailure,
+  type GridRow,
+} from "@kikstart/query-grid";
 
 import {
   countParams,
@@ -23,21 +28,35 @@ export function createSaving(
   core: SessionCore,
   { text, problems, release }: SavingDeps,
 ): Saving {
-  const { drafts, rows, query } = core;
+  const { def, drafts, rows, query } = core;
 
-  const refuseSave = (failures: Parameters<typeof drafts.markFailures>[0]) => {
+  const refuseSave = (failures: EditFailure[]) => {
     const { messages, locale } = core.settings().text;
+    const unmatched = failures.find(
+      (failure) => drafts.getDraft(failure.id, failure.field) === null,
+    );
     drafts.markFailures(failures);
+    const theirs = new Map<string, Partial<GridRow>>();
     for (const failure of failures) {
       if (failure.code === "conflict") {
-        rows.patchRow(failure.id, { [failure.field]: failure.current ?? null });
+        theirs.set(failure.id, {
+          ...theirs.get(failure.id),
+          [failure.field]: failure.current ?? null,
+        });
       }
     }
-    core.patch({ saving: false });
+    rows.patchRows(theirs);
+    const failure = unmatched
+      ? messages.editSaveFailed({
+          reason: formatProblemMessage(messages, unmatched, locale),
+        })
+      : null;
+    core.patch({ saving: false, failure });
     core.announce(
-      messages.editSaveRefused(
-        countParams(drafts.getSummary().problems, locale),
-      ),
+      failure ??
+        messages.editSaveRefused(
+          countParams(drafts.getSummary().problems, locale),
+        ),
     );
     problems.goToFirstProblem();
   };
@@ -64,13 +83,16 @@ export function createSaving(
         return false;
       }
       const edits = drafts.listEdits();
+      const { source } = core.settings();
       core.patch({ saving: true, failure: null, notice: null });
+      let written: GridRow[];
       try {
-        const result = await core.settings().source.saveEdits(edits);
+        const result = await source.saveEdits(edits);
         if (!result.saved) {
           refuseSave(result.failures);
           return false;
         }
+        written = result.rows;
       } catch (error) {
         failRequest(error);
         return false;
@@ -79,7 +101,11 @@ export function createSaving(
       drafts.reset();
       const released = release();
       core.patch({ saving: false });
-      rows.refresh();
+      const loaded = rows.getState().query;
+      rows.patchRows(
+        new Map(written.map((row) => [readRowKey(def, row), row])),
+        (row) => source.matchesRow(loaded, row),
+      );
       core.reloadSummaries();
       core.announce(messages.editSaved(countParams(edits.length, locale)));
       await released;

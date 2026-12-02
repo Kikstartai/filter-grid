@@ -143,7 +143,7 @@ The library does not predict how long a query takes. As an optional backstop, gi
 | `GET /transitions` | `[[from, to]]`, for the board                                                                                                                               | `moves.transitions`                        |
 | `POST /lane`       | `{ id, to }` moves one row to another lane and returns it; `to` is checked against `laneField`                                                              | `moves.change`                             |
 | `POST /order`      | `{ id, after, before, lane? }` moves one row in a manual order, and with `lane` into that lane first, and returns the rows that changed (see "Row reorder") | a def with `reorderField`; `moves.reorder` |
-| `POST /edit`       | `{ edits: [{ id, field, value, expected }] }` writes every cell or none and answers `{ saved: true }` or `{ saved: false, failures }` (see "Editing")       | the `edit` option                          |
+| `POST /edit`       | `{ edits: [{ id, field, value, expected }] }` writes every cell or none and answers `{ saved: true, rows }` or `{ saved: false, failures }` (see "Editing")       | the `edit` option                          |
 
 - A refusal is a 400, a refused transition or a `move_conflict` a 409, an omitted hook or an unknown route a 404, the wrong method a 405, an aborted request a 499, and anything else a 500 that carries no detail.
 - A `POST` body is read only as `application/json`, so a form posted from another site never reaches a hook.

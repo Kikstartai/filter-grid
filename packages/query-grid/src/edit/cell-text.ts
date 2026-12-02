@@ -1,10 +1,17 @@
 import { isIsoDay } from "../model/cell-validate.ts";
-import { DEFAULT_LOCALE, resolveCurrency } from "../model/format.ts";
+import { toDay } from "../model/date-presets.ts";
+import {
+  cached,
+  DECIMAL_DIGITS,
+  DEFAULT_LOCALE,
+  MONEY_DIGITS,
+  resolveCurrency,
+} from "../model/format.ts";
 import type { BaseFieldDef, GridValue } from "../model/grid-def.ts";
 import type { Problem } from "../model/problems.ts";
 
-export const MONEY_DECIMALS = 2;
-export const DECIMAL_DECIMALS = 9;
+export const MONEY_DECIMALS = MONEY_DIGITS;
+export const DECIMAL_DECIMALS = DECIMAL_DIGITS;
 
 export interface CellTextOptions {
   locale?: string;
@@ -39,42 +46,38 @@ const LOCAL_MINUTE =
   /^(\d{4}-\d{2}-\d{2})[ T](\d{1,2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?$/;
 
 function readMarks(locale: string): NumberMarks {
-  const known = marks.get(locale);
-  if (known) {
-    return known;
-  }
-  const parts = new Intl.NumberFormat(locale, {
-    useGrouping: true,
-  }).formatToParts(1234567.5);
-  const read: NumberMarks = {
-    decimal: parts.find((part) => part.type === "decimal")?.value ?? ".",
-    group: parts.find((part) => part.type === "group")?.value ?? ",",
-  };
-  marks.set(locale, read);
-  return read;
+  return cached(marks, locale, () => {
+    const parts = new Intl.NumberFormat(locale, {
+      useGrouping: true,
+    }).formatToParts(1234567.5);
+    return {
+      decimal: parts.find((part) => part.type === "decimal")?.value ?? ".",
+      group: parts.find((part) => part.type === "group")?.value ?? ",",
+    };
+  });
 }
 
 function listCurrencyMarks(locale: string, currency: string): string[] {
-  const key = `${locale}|${currency}`;
-  const known = symbols.get(key);
-  if (known) {
-    return known;
-  }
-  const read = (display: "symbol" | "narrowSymbol" | "code") =>
-    new Intl.NumberFormat(locale, {
-      style: "currency",
-      currency,
-      currencyDisplay: display,
-    })
-      .formatToParts(1)
-      .find((part) => part.type === "currency")?.value ?? "";
-  const found = [
-    ...new Set([read("symbol"), read("narrowSymbol"), read("code"), currency]),
-  ]
-    .filter(Boolean)
-    .sort((a, b) => b.length - a.length);
-  symbols.set(key, found);
-  return found;
+  return cached(symbols, `${locale}|${currency}`, () => {
+    const read = (display: "symbol" | "narrowSymbol" | "code") =>
+      new Intl.NumberFormat(locale, {
+        style: "currency",
+        currency,
+        currencyDisplay: display,
+      })
+        .formatToParts(1)
+        .find((part) => part.type === "currency")?.value ?? "";
+    return [
+      ...new Set([
+        read("symbol"),
+        read("narrowSymbol"),
+        read("code"),
+        currency,
+      ]),
+    ]
+      .filter(Boolean)
+      .sort((a, b) => b.length - a.length);
+  });
 }
 
 function fail(
@@ -282,8 +285,7 @@ function formatMinute(value: GridValue): string {
   if (Number.isNaN(date.getTime())) {
     return String(value);
   }
-  const day = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-  return `${day} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  return `${toDay(date)} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 function formatScaled(value: number, scale: number, decimal: string): string {

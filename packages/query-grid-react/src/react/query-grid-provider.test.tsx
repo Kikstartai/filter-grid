@@ -91,7 +91,7 @@ describe("edit mode in the URL", () => {
   test("it is read and written as edit=1, only on the grid view, and never in a saved view", () => {
     expect(readUrlState(DEF, CAPABILITIES, "edit=1").edit).toBe(true);
     expect(readUrlState(DEF, CAPABILITIES, "view=list&edit=1").edit).toBe(
-      undefined,
+      false,
     );
     const store = createQueryStore(DEF, CAPABILITIES, BASE, "grid", true);
     expect(encodeStore(store)).toContain("edit=1");
@@ -132,6 +132,7 @@ describe("the URL parsers", () => {
         sort: [{ field: "total", direction: "asc" as const }],
       },
       view: "list" as const,
+      edit: false,
     };
     const values = toUrlValues(DEF, CAPABILITIES, state);
     expect(values).toEqual({

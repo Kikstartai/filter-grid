@@ -69,6 +69,15 @@ const rowName = (row: number) => `r${row}`;
 
 const selectedSets = new WeakMap<string[], Set<string>>();
 
+export type ModifierKeys = Pick<
+  KeyboardEvent,
+  "shiftKey" | "ctrlKey" | "metaKey" | "altKey"
+>;
+
+export function isUnmodified(event: ModifierKeys): boolean {
+  return !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey;
+}
+
 export function readSelectedSet(ids: string[]): Set<string> {
   const known = selectedSets.get(ids) ?? new Set(ids);
   selectedSets.set(ids, known);
@@ -124,13 +133,17 @@ const byRowRange = {
 
 const CELL_CONTROL = "a[href], button, [data-cell-editor]";
 
-// A press on a link or a button inside a cell is that control's: starting a range there would take the pointer and the click with it.
-function cellOf(target: EventTarget | null, row: number): GridCell | null {
-  if (!(target instanceof Element) || target.closest(CELL_CONTROL)) {
-    return null;
-  }
-  const el = target.closest<HTMLElement>("[data-col]");
+function cellAt(target: EventTarget | null, row: number): GridCell | null {
+  const el =
+    target instanceof Element
+      ? target.closest<HTMLElement>("[data-col]")
+      : null;
   return el ? { row, col: Number(el.dataset.col) } : null;
+}
+
+// A press on a link or a button inside a cell is that control's: starting a range there would take the pointer and the click with it.
+function isOnControl(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest(CELL_CONTROL) !== null;
 }
 
 /** @internal */
@@ -256,9 +269,8 @@ export const sheet = definePrimitive({
       const options = context.options();
       const onCell =
         event.target instanceof Element && event.target.matches("[data-col]");
-      const plain =
-        !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey;
-      const open = event.key === "Enter" && plain ? options.onRowOpen : null;
+      const open =
+        event.key === "Enter" && isUnmodified(event) ? options.onRowOpen : null;
       const menu =
         event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)
           ? options.onRowMenu
@@ -270,13 +282,6 @@ export const sheet = definePrimitive({
       event.preventDefault();
       act(row);
       return true;
-    };
-    const cellAt = (target: EventTarget | null, row: number) => {
-      const el =
-        target instanceof Element
-          ? target.closest<HTMLElement>("[data-col]")
-          : null;
-      return el ? { row, col: Number(el.dataset.col) } : null;
     };
     const cellKey = (event: KeyboardEvent, row: number): boolean => {
       const handler = context.options().onCellKey;
@@ -372,15 +377,14 @@ export const sheet = definePrimitive({
           if (api.cellKey(event, props.row)) {
             return;
           }
-          const onControl =
-            event.target instanceof Element &&
-            event.target.closest(CELL_CONTROL) !== null;
-          if (!onControl && !api.rowKey(event, props.row)) {
+          if (!isOnControl(event.target) && !api.rowKey(event, props.row)) {
             api.range.keydown(event);
           }
         },
         pointerdown: (event, { api, props }) => {
-          const cell = cellOf(event.target, props.row);
+          const cell = isOnControl(event.target)
+            ? null
+            : cellAt(event.target, props.row);
           if (cell) {
             api.range.pointerdown(event, cell);
           }

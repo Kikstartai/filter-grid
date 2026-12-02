@@ -38,9 +38,3 @@ export {
   type SqlValue,
 } from "./sql-builder.ts";
 export { resolveGridLimits, type PostgresGridDef } from "./storage.ts";
-export {
-  buildEditSql,
-  listEditFailures,
-  type EditCheckRow,
-  type EditSql,
-} from "./edit-sql.ts";

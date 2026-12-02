@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 
 import { mapSourceQueries } from "./data-source.ts";
-import type { CellEdit } from "./edits.ts";
+import { sameCellValue, type CellEdit } from "./edits.ts";
 import { createTestSource, settle } from "./grid-def.fixture.ts";
 import type { GridRow } from "./grid-def.ts";
 import { createHttpSource } from "./http-source.ts";
@@ -13,7 +13,7 @@ import { defaultQuery } from "./query-actions.ts";
 import { createQueryStore, type GuardedChange } from "./query-store.ts";
 import type { QueryState } from "./query-state.ts";
 import { withScope } from "./scope.ts";
-import { EDIT_DEF } from "./edit.fixture.ts";
+import { EDIT_DEF, editField } from "./edit.fixture.ts";
 
 const signal = new AbortController().signal;
 const BASE = defaultQuery(EDIT_DEF);
@@ -49,6 +49,24 @@ async function titles(source: ReturnType<typeof createSource>) {
   return page.rows.map((item) => item.title);
 }
 
+describe("sameCellValue", () => {
+  test("empty matches null only on a nullable text, as the save statement compares", () => {
+    expect(sameCellValue(editField("note"), "", null)).toBe(true);
+    expect(sameCellValue(editField("title"), "", null)).toBe(false);
+    expect(sameCellValue(editField("tags"), [], null)).toBe(false);
+    expect(sameCellValue(editField("tags"), [], [])).toBe(true);
+    expect(sameCellValue(editField("points"), 1, undefined)).toBe(false);
+    expect(sameCellValue(editField("points"), null, undefined)).toBe(true);
+    expect(
+      sameCellValue(
+        editField("seen_at"),
+        "2026-03-04T10:30:20Z",
+        "2026-03-04T10:30:00.000Z",
+      ),
+    ).toBe(true);
+  });
+});
+
 describe("limits", () => {
   test("editLimit is 500 by default and can be overridden", () => {
     expect(DEFAULT_LIMITS.editLimit).toBe(500);
@@ -72,6 +90,16 @@ describe("editing the memory source", () => {
     ).toBeNull();
   });
 
+  test("its export limit is every row it holds, since it caps no export", async () => {
+    const many = Array.from({ length: 60_000 }, (_, at) =>
+      row(`r${at}`, `Row ${at}`),
+    );
+    const limits = await createMemorySource(EDIT_DEF, many, {
+      editable: ["title"],
+    }).fetchLimits(signal);
+    expect(limits?.exportLimit).toBe(60_000);
+  });
+
   test("a save writes every edit", async () => {
     const source = createSource();
     const result = await source.saveEdits([
@@ -79,7 +107,7 @@ describe("editing the memory source", () => {
       edit("a", "note", "World", null),
       edit("b", "title", "Bye", "Beta"),
     ]);
-    expect(result).toEqual({ saved: true });
+    expect(result.saved).toBe(true);
     const page = await source.fetchPage(BASE, 10, signal);
     expect(page.rows[1]).toMatchObject({ title: "Hello", note: "World" });
     expect(await titles(source)).toEqual(["Bye", "Hello"]);
@@ -167,7 +195,7 @@ describe("wrappers", () => {
     const source = createTestSource(createSource().capabilities, {
       saveEdits: async (edits) => {
         saved.push(edits);
-        return { saved: true };
+        return { saved: true, rows: [] };
       },
       matchesRow: (query) => {
         seen.push(query);
@@ -204,11 +232,11 @@ describe("the HTTP source", () => {
     const calls: [string, RequestInit][] = [];
     globalThis.fetch = (async (url: string, init: RequestInit) => {
       calls.push([url, init]);
-      return Response.json({ saved: true });
+      return Response.json({ saved: true, rows: [] });
     }) as unknown as typeof fetch;
     const source = createHttpSource({ ...EDIT_DEF, indexes: [] }, "/api/edits");
     const edits = [edit("a", "title", "x", "y"), edit("b", "title", "z", "y")];
-    expect(await source.saveEdits(edits)).toEqual({ saved: true });
+    expect(await source.saveEdits(edits)).toEqual({ saved: true, rows: [] });
     expect(calls).toHaveLength(1);
     expect(calls[0][0]).toBe("/api/edits/edit");
     expect(calls[0][1].method).toBe("POST");
@@ -266,6 +294,15 @@ describe("edit mode on the query store", () => {
     store.replace({ ...store.getQuery(), group: ["status"] });
     expect(store.getQuery().group).toEqual(["status"]);
     expect(store.getEdit()).toBe(false);
+    const grouped = createQueryStore(
+      def,
+      createMemorySource(def, []).capabilities,
+      { ...defaultQuery(def), group: ["status"] },
+      "grid",
+      true,
+    );
+    expect(grouped.getQuery().group).toEqual(["status"]);
+    expect(grouped.getEdit()).toBe(false);
   });
 
   test("a repeated cell is refused by the memory source", () => {
@@ -306,24 +343,50 @@ describe("edit mode on the query store", () => {
   });
 });
 
-describe("refreshing the rows", () => {
-  test("the loaded rows stay until the first page arrives again", async () => {
-    const source = createSource();
-    const query = createQueryStore(EDIT_DEF, source.capabilities, BASE);
-    const rows = createRowStore(query, source, 10);
+describe("patching the saved rows", () => {
+  test("a save returns the rows it wrote, which patch in place in one emit and leave once they stop matching", async () => {
+    const source = createMemorySource(
+      EDIT_DEF,
+      Array.from({ length: 7 }, (_, at) => row(`r${at}`, `Row ${at}`)),
+      { editable: ["title", "status"] },
+    );
+    const open: QueryState = {
+      ...BASE,
+      filters: [{ field: "status", op: "any_of", values: ["open"] }],
+    };
+    const query = createQueryStore(EDIT_DEF, source.capabilities, open);
+    const rows = createRowStore(query, source, 2);
     const stop = rows.subscribe(() => undefined);
     await settle();
-    expect(rows.getState().rows).toHaveLength(2);
-    await source.saveEdits([edit("a", "title", "Zeta", "Alpha")]);
-    rows.refresh();
-    expect(rows.getState().rows).toHaveLength(2);
-    expect(rows.getState().status).toBe("loading");
+    rows.loadMore();
     await settle();
-    expect(rows.getState().status).toBe("idle");
-    expect(rows.getState().rows.map((item) => item.title)).toEqual([
-      "Beta",
-      "Zeta",
+    rows.loadMore();
+    await settle();
+    expect(rows.getState().rows).toHaveLength(6);
+    const result = await source.saveEdits([
+      edit("r5", "title", "Row 5b", "Row 5"),
+      edit("r1", "status", "done", "open"),
     ]);
+    expect(result.saved).toBe(true);
+    const written = result.saved ? result.rows : [];
+    expect(written.map((item) => [item.id, item.title, item.status])).toEqual([
+      ["r5", "Row 5b", "open"],
+      ["r1", "Row 1", "done"],
+    ]);
+    let emits = 0;
+    const heard = rows.watch(() => {
+      emits += 1;
+    });
+    rows.patchRows(
+      new Map(written.map((item) => [String(item.id), item])),
+      (item) => source.matchesRow(open, item),
+    );
+    heard();
+    expect(emits).toBe(1);
+    expect(rows.getState()).toMatchObject({ status: "idle", pages: 3 });
+    expect(rows.getState().rows.map((item) => item.id)).not.toContain("r1");
+    expect(rows.getState().rows).toHaveLength(5);
+    expect(rows.getState().rows.map((item) => item.title)).toContain("Row 5b");
     stop();
   });
 });

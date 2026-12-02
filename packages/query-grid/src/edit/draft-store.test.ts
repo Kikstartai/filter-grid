@@ -49,7 +49,6 @@ describe("the draft store", () => {
     expect(store.getSummary()).toMatchObject({
       changes: 1,
       problems: 1,
-      invalid: 1,
     });
   });
 
@@ -63,7 +62,7 @@ describe("the draft store", () => {
       expected: 4,
       problem,
     });
-    store.remove({ id: "a", field: "points" });
+    expect(store.undo()).toEqual([{ id: "a", field: "points" }]);
     expect(store.getSummary().changes).toBe(0);
   });
 
@@ -89,18 +88,16 @@ describe("the draft store", () => {
     expect(store.undo()).toEqual([TITLE]);
     expect(store.getDraft("a", "title")).toBeNull();
     expect(store.undo()).toEqual([]);
-    expect(store.getSummary()).toMatchObject({ canUndo: false, canRedo: true });
     expect(store.redo()).toEqual([TITLE]);
     expect(store.getDraft("a", "title")?.value).toBe("One");
     store.setValue(NOTE, "New", null);
-    expect(store.getSummary().canRedo).toBe(false);
     expect(store.redo()).toEqual([]);
   });
 
   test("an edit that changes nothing is no undo step", () => {
     const store = create();
     store.setValue(TITLE, "Old", "Old");
-    expect(store.getSummary().canUndo).toBe(false);
+    expect(store.undo()).toEqual([]);
   });
 
   test("a refusal marks the cell, and editing it clears the mark", () => {
@@ -196,10 +193,7 @@ describe("the draft store", () => {
     expect(store.getSummary()).toEqual({
       changes: 0,
       problems: 0,
-      invalid: 0,
       conflicts: 0,
-      canUndo: false,
-      canRedo: false,
     });
     stop();
     store.setValue(TITLE, "Hello", "Old");

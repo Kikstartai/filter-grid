@@ -8,7 +8,6 @@ import {
   getField,
   getReorderField,
   isLaneEdit,
-  isTransitionAllowed,
   isValidFieldValue,
   listEditableFields,
   resolveKeyField,
@@ -23,8 +22,9 @@ import {
   type ProblemParams,
   type SaveEditsResult,
   type SourceLimits,
+  validateCellEdit,
+  validateEditBatch,
 } from "@kikstart/query-grid";
-import { validateCellValue } from "@kikstart/query-grid/edit";
 import {
   COLUMNS_PARAM,
   COLUMNS_SEPARATOR,
@@ -52,7 +52,7 @@ import {
 import {
   buildEditSql,
   listEditFailures,
-  type EditCheckRow,
+  type EditResultRow,
 } from "./edit-sql.ts";
 import { QueryRejected } from "./sql-builder.ts";
 import { resolveGridLimits, type PostgresGridDef } from "./storage.ts";
@@ -268,13 +268,6 @@ async function moveRow(
   return changed;
 }
 
-const EXPECTED_TOLERATED = [
-  "required",
-  "not_an_option",
-  "too_many_values",
-  "repeated_value",
-];
-
 function isCellEdit(value: unknown): value is CellEdit {
   const edit = (value ?? {}) as Partial<CellEdit>;
   return (
@@ -297,31 +290,27 @@ async function readEdits(
   if (!Array.isArray(edits) || !edits.every(isCellEdit)) {
     throw refuse("edits");
   }
-  if (edits.length > editLimit) {
-    throw new QueryRejected("too_many_edits", "too_many_edits", {
-      max: editLimit,
-    });
-  }
-  const cells = new Set<string>();
-  return edits.map((edit) => {
+  const read = edits.map((edit) => {
     if (!isRowId(def, edit.id)) {
       throw refuse(resolveKeyField(def));
     }
-    const id = normalizeRowId(def, edit.id);
-    const cell = JSON.stringify([id, edit.field]);
-    if (cells.has(cell)) {
-      throw refuse(edit.field);
-    }
-    cells.add(cell);
     return {
-      id,
+      id: normalizeRowId(def, edit.id),
       field: edit.field,
       value: edit.value,
       expected: edit.expected,
     };
   });
+  const problem = validateEditBatch(def, read, editLimit);
+  if (problem) {
+    const error =
+      problem.code === "too_many_edits" ? "too_many_edits" : "invalid_value";
+    throw new QueryRejected(error, problem.code, problem.params);
+  }
+  return read;
 }
 
+// A lane edit is one UPDATE and never calls moves.change, so the lane field edits only when the application also passes authorize, where its own lane rules run.
 function listEditable(config: GridHandlerConfig): string[] {
   const { def, edit, moves } = config;
   const lane = moves !== undefined && edit?.authorize !== undefined;
@@ -330,65 +319,23 @@ function listEditable(config: GridHandlerConfig): string[] {
   );
 }
 
-// A lane edit is one UPDATE and never calls moves.change, so the lane field edits only when the application also passes authorize, where its own lane rules run.
-function validateEdits(
-  def: PostgresGridDef,
-  editable: string[],
-  transitions: [string, string][],
-  edits: CellEdit[],
-): EditFailure[] {
-  return edits.flatMap((edit): EditFailure[] => {
-    const { id, field: key } = edit;
-    const refuse = (code: string): EditFailure[] => [
-      { id, field: key, code, params: { field: key } },
-    ];
-    const field = getField(def, key);
-    if (!field || !editable.includes(key)) {
-      return refuse("not_editable");
-    }
-    const problem = validateCellValue(field, edit.value);
-    if (problem) {
-      return [{ id, field: key, ...problem }];
-    }
-    const expected =
-      edit.expected === null ? null : validateCellValue(field, edit.expected);
-    if (expected && !EXPECTED_TOLERATED.includes(expected.code)) {
-      throw new QueryRejected("invalid_value", "invalid_value", {
-        field: key,
-      });
-    }
-    if (
-      isLaneEdit(def, key) &&
-      !isTransitionAllowed(transitions, edit.expected, edit.value)
-    ) {
-      return [
-        {
-          id,
-          field: key,
-          code: "transition_refused",
-          params: { field: key, to: String(edit.value) },
-        },
-      ];
-    }
-    return [];
-  });
-}
-
 async function saveEdits(
   config: GridHandlerConfig,
+  editable: ReadonlySet<string>,
   request: Request,
   editLimit: number,
 ): Promise<SaveEditsResult> {
   const { def, execute, moves, edit } = config;
   const edits = await readEdits(def, request, editLimit);
   if (edits.length === 0) {
-    return { saved: true };
+    return { saved: true, rows: [] };
   }
-  const editable = listEditable(config);
   const lane = edits.some((item) => isLaneEdit(def, item.field));
   const transitions =
     lane && moves ? await moves.transitions(request.signal) : [];
-  const refused = validateEdits(def, editable, transitions, edits);
+  const refused = edits.flatMap(
+    (item) => validateCellEdit(def, editable, transitions, item) ?? [],
+  );
   if (refused.length > 0) {
     return { saved: false, failures: refused };
   }
@@ -397,9 +344,11 @@ async function saveEdits(
     return { saved: false, failures: denied };
   }
   const sql = buildEditSql(def, edits);
-  const rows = await execute<EditCheckRow>(sql);
-  const failures = listEditFailures(sql, edits, rows);
-  return failures.length > 0 ? { saved: false, failures } : { saved: true };
+  const [result] = await execute<EditResultRow>(sql);
+  const failures = listEditFailures(sql, edits, result?.failures ?? []);
+  return failures.length > 0
+    ? { saved: false, failures }
+    : { saved: true, rows: result?.rows ?? [] };
 }
 
 function listExportColumns(
@@ -469,6 +418,10 @@ async function exportResponse(
 export function createGridHandler(config: GridHandlerConfig): GridHandler {
   const { def, execute } = config;
   const limits = resolveGridLimits(def);
+  const editable = listEditable(config);
+  const editableSet = new Set(editable);
+  const sourceLimits: SourceLimits =
+    editable.length > 0 ? { ...limits, editable } : limits;
   const report = config.onError ?? ((error: unknown) => console.error(error));
 
   const answer = async (route: Route, request: Request): Promise<unknown> => {
@@ -509,12 +462,8 @@ export function createGridHandler(config: GridHandlerConfig): GridHandler {
         );
       case "groups":
         return listGridGroups(def, execute, decodeQuery(def, params), signal);
-      case "limits": {
-        const editable = listEditable(config);
-        const declared: SourceLimits =
-          editable.length > 0 ? { ...limits, editable } : limits;
-        return declared;
-      }
+      case "limits":
+        return sourceLimits;
       case "export":
         if (limits.exportLimit === 0) {
           throw new QueryRejected("not_found");
@@ -553,7 +502,7 @@ export function createGridHandler(config: GridHandlerConfig): GridHandler {
         if (!config.edit) {
           throw new QueryRejected("not_found");
         }
-        return saveEdits(config, request, limits.editLimit);
+        return saveEdits(config, editableSet, request, limits.editLimit);
     }
   };
 

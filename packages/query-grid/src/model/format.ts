@@ -5,15 +5,19 @@ export const DEFAULT_LOCALE = "en";
 const dateTimes = new Map<string, Intl.DateTimeFormat>();
 const dates = new Map<string, Intl.DateTimeFormat>();
 const decimals = new Map<string, Intl.NumberFormat>();
-const DECIMAL_DIGITS = 9;
+export const DECIMAL_DIGITS = 9;
 const integers = new Map<string, Intl.NumberFormat>();
 const ungrouped = new Map<string, Intl.NumberFormat>();
 const moneys = new Map<string, Intl.NumberFormat>();
 const averages = new Map<string, Intl.NumberFormat>();
-const MONEY_DIGITS = 2;
+export const MONEY_DIGITS = 2;
 const lists = new Map<string, Intl.ListFormat>();
 
-function cached<T>(cache: Map<string, T>, key: string, create: () => T): T {
+export function cached<T>(
+  cache: Map<string, T>,
+  key: string,
+  create: () => T,
+): T {
   const existing = cache.get(key);
   if (existing) {
     return existing;

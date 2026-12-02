@@ -230,8 +230,10 @@ export {
 export {
   createQueryStore,
   GRID_VIEWS,
+  normalizeEdit,
   normalizeQuery,
   type ChangeGuard,
+  type EditModeState,
   type GridView,
   type GuardedChange,
   type HistoryWrite,
@@ -338,17 +340,17 @@ export {
 } from "./model/limits.ts";
 export {
   fromEditKey,
-  isEditableField,
   isLaneEdit,
-  isTransitionAllowed,
   listEditableFields,
+  resolveCellComparison,
   sameCellValue,
+  toEditFailure,
   toEditKey,
+  validateCellEdit,
+  validateEditBatch,
+  type CellComparison,
   type CellEdit,
   type EditBody,
   type EditFailure,
-  type EditsRefused,
-  type EditsSaved,
   type SaveEditsResult,
 } from "./model/edits.ts";
-export { createRowMatcher, type RowTest } from "./model/match-row.ts";

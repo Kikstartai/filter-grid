@@ -219,7 +219,11 @@ export function useSavedViews(): SavedViewsModel {
   const view = useGridView();
   const applied = getSavedView(state.views, state.appliedId);
   const snapshot = {
-    query: encodeUrlState(def, source.capabilities, { query, view }),
+    query: encodeUrlState(def, source.capabilities, {
+      query,
+      view,
+      edit: false,
+    }),
     columns: columnState,
   };
   return {

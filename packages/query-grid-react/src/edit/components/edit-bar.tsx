@@ -41,7 +41,7 @@ function Problems({ count, onNextProblem }: ProblemsProps) {
   }
   return (
     <Button
-      className="qg-edit-problems"
+      data-variant="destructive"
       data-edit-problems={count}
       title={messages.editNextProblem}
       onClick={onNextProblem}
@@ -88,7 +88,7 @@ interface NoteProps {
   kind: "unavailable" | "failure";
 }
 
-function Note({ text, kind }: NoteProps) {
+export function Note({ text, kind }: NoteProps) {
   if (!text) {
     return null;
   }
@@ -148,10 +148,9 @@ export function EditBar({ bind, ...props }: EditBarProps) {
         {messages.editCancel}
       </Button>
       <Button
-        data-variant="solid"
+        data-variant={held ? undefined : "solid"}
         data-edit-save
         data-unavailable={held ? "" : undefined}
-        className="qg-edit-save"
         aria-disabled={held ? true : undefined}
         title={props.unavailableReason ?? undefined}
         onClick={props.onSave}

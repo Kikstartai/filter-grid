@@ -165,7 +165,9 @@ function createValue(
         saving = saved.catch(ignoreFailure);
         try {
           const changed = await saved;
-          changed.forEach((row) => rows.patchRow(readRowKey(def, row), row));
+          rows.patchRows(
+            new Map(changed.map((row) => [readRowKey(def, row), row])),
+          );
         } catch (error) {
           rows.reload();
           throw error;

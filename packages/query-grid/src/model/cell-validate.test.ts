@@ -35,6 +35,8 @@ describe("checking a cell value", () => {
     expect(code("done", "yes")).toBe("wrong_type");
     expect(code("due", "2026-03-04")).toBeNull();
     expect(code("due", "2026-02-30")).toBe("wrong_type");
+    expect(code("due", "0000-01-01")).toBe("wrong_type");
+    expect(code("due", "2024-02-29")).toBeNull();
     expect(code("due", "04/03/2026")).toBe("wrong_type");
     expect(code("seen_at", "2026-03-04T10:30:00.000Z")).toBeNull();
     expect(code("seen_at", "soon")).toBe("wrong_type");

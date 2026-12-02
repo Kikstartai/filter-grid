@@ -4,14 +4,13 @@ import {
   type GridValue,
 } from "./grid-def.ts";
 import type { Problem } from "./problems.ts";
+import { isCalendarDay, NUL, UUID } from "./query-validate.ts";
 
 export const CELL_TEXT_MAX_LENGTH = 2000;
 
-const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 const ISO_INSTANT =
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,9})?)?(Z|[+-]\d{2}:\d{2})$/;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const NUL = "\u0000";
 
 function problem(
   code: string,
@@ -22,21 +21,7 @@ function problem(
 }
 
 export function isIsoDay(text: string): boolean {
-  const match = ISO_DAY.exec(text);
-  if (!match) {
-    return false;
-  }
-  const [year, month, day] = [
-    Number(match[1]),
-    Number(match[2]),
-    Number(match[3]),
-  ];
-  const date = new Date(Date.UTC(year, month - 1, day));
-  return (
-    date.getUTCFullYear() === year &&
-    date.getUTCMonth() === month - 1 &&
-    date.getUTCDate() === day
-  );
+  return ISO_DAY.test(text) && isCalendarDay(text);
 }
 
 function validateText(field: BaseFieldDef, value: string): Problem | null {
@@ -118,6 +103,28 @@ function validateScalar(field: BaseFieldDef, value: GridValue): Problem | null {
     case "array":
       return validateArray(field, value);
   }
+}
+
+// An expected value is what the user saw, so it is held only to the shape its column stores, never to the field's rules.
+export function validateCellShape(
+  field: BaseFieldDef,
+  value: GridValue,
+): Problem | null {
+  if (value === null) {
+    return null;
+  }
+  if (field.type === "array") {
+    return Array.isArray(value) &&
+      value.every((item) => typeof item === "string" && !item.includes(NUL))
+      ? null
+      : problem("wrong_type", field);
+  }
+  if (field.type === "text" || field.type === "enum") {
+    return typeof value === "string" && !value.includes(NUL)
+      ? null
+      : problem("wrong_type", field);
+  }
+  return validateScalar(field, value);
 }
 
 // The one check a cell value passes before it is written, in the browser when an edit ends and at the source before it saves.

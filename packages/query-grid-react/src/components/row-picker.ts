@@ -5,7 +5,7 @@ import {
   definePrimitive,
 } from "@ui-sdk/core";
 
-import { readSelectedSet } from "./grid-primitive.ts";
+import { isUnmodified, readSelectedSet } from "./grid-primitive.ts";
 
 export type RowCommand = "open" | "menu";
 
@@ -16,9 +16,7 @@ export type RowCommandRunner = (
 ) => boolean;
 
 export function readRowCommand(event: KeyboardEvent): RowCommand | null {
-  const plain =
-    !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey;
-  if (event.key === "Enter" && plain) {
+  if (event.key === "Enter" && isUnmodified(event)) {
     return "open";
   }
   if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)) {

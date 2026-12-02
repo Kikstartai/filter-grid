@@ -665,18 +665,26 @@ function GridRowPart({
 const EDIT_FOCUS_FRAMES = 12;
 
 // A cell the grid has just scrolled to mounts a frame or two later, so the focus is tried again until it is there.
-function focusCellElement(
+// An element the virtualizer has not mounted yet is looked up again each frame until it appears or the frames run out.
+function whenMounted(
   find: () => HTMLElement | null,
   frames: number,
+  found: (el: HTMLElement) => void,
+  missed: () => void = () => undefined,
 ): void {
   const el = find();
   if (el) {
-    el.focus();
+    found(el);
     return;
   }
   if (frames > 0) {
-    requestAnimationFrame(() => focusCellElement(find, frames - 1));
+    missed();
+    requestAnimationFrame(() => whenMounted(find, frames - 1, found, missed));
   }
+}
+
+function focusCellElement(find: () => HTMLElement | null, frames: number) {
+  whenMounted(find, frames, (el) => el.focus());
 }
 
 function findCellIn(
@@ -724,22 +732,21 @@ function useEditSheet(
 
   // The rows are drawn again when the mode changes, so focus that fell to the page goes back to the selected cell.
   const mode = Boolean(editing);
-  const [seenMode, setSeenMode] = useState(mode);
-  const [switches, setSwitches] = useState(0);
-  if (seenMode !== mode) {
-    setSeenMode(mode);
-    setSwitches(switches + 1);
-  }
+  const previousMode = useRef(mode);
   useEffect(() => {
+    if (previousMode.current === mode) {
+      return;
+    }
+    previousMode.current = mode;
     const active = handle.instance.get().active;
     const lost =
       document.activeElement === null ||
       document.activeElement === document.body;
-    if (switches === 0 || !active || !lost) {
+    if (!active || !lost) {
       return;
     }
     focusCellElement(() => findCellIn(scroller, active), EDIT_FOCUS_FRAMES);
-  }, [switches, handle, scroller]);
+  }, [mode, handle, scroller]);
 }
 
 interface GroupRowProps {
@@ -1335,18 +1342,18 @@ function focusHandle(
   reveal: () => void,
   frames: number,
 ): void {
-  const handle = scroller?.querySelector<HTMLElement>(
-    `[data-reorder-handle="${CSS.escape(key)}"]`,
+  whenMounted(
+    () =>
+      scroller?.querySelector<HTMLElement>(
+        `[data-reorder-handle="${CSS.escape(key)}"]`,
+      ) ?? null,
+    frames,
+    (handle) => {
+      handle.focus({ preventScroll: true });
+      handle.scrollIntoView({ block: "nearest" });
+    },
+    reveal,
   );
-  if (handle) {
-    handle.focus({ preventScroll: true });
-    handle.scrollIntoView({ block: "nearest" });
-    return;
-  }
-  if (frames > 0) {
-    reveal();
-    requestAnimationFrame(() => focusHandle(scroller, key, reveal, frames - 1));
-  }
 }
 
 function formatRowLabel(

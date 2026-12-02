@@ -1,17 +1,21 @@
 import {
   getField,
+  resolveCellComparison,
   resolveKeyField,
+  toEditFailure,
   type BaseFieldDef,
   type CellEdit,
   type EditFailure,
+  type GridRow,
   type GridValue,
 } from "@kikstart/query-grid";
 
 import {
   identifier,
+  Params,
   QueryRejected,
   readExpression,
-  SQL_CASTS,
+  selectList,
   type SqlQuery,
   type SqlValue,
 } from "./sql-builder.ts";
@@ -23,17 +27,16 @@ const BIND_MAX = 65_535;
 export interface EditCheckRow {
   k: string;
   missing: boolean;
-  ok: boolean;
   [column: string]: unknown;
+}
+
+export interface EditResultRow {
+  failures: EditCheckRow[] | null;
+  rows: GridRow[] | null;
 }
 
 export interface EditSql extends SqlQuery {
   fields: BaseFieldDef[];
-}
-
-function castOf(field: BaseFieldDef): string {
-  const cast = SQL_CASTS[field.type];
-  return field.type === "array" ? `${cast}[]` : cast;
 }
 
 function toSqlValue(value: GridValue): SqlValue {
@@ -44,13 +47,16 @@ function toSqlValue(value: GridValue): SqlValue {
 }
 
 function differs(field: BaseFieldDef, held: string, expected: string): string {
-  if (field.type === "datetime") {
-    return `date_trunc('minute', ${held}) IS DISTINCT FROM date_trunc('minute', ${expected})`;
+  switch (resolveCellComparison(field)) {
+    case "minute":
+      return `date_trunc('minute', ${held}) IS DISTINCT FROM date_trunc('minute', ${expected})`;
+    case "float":
+      return `${held}::float8 IS DISTINCT FROM ${expected}::float8`;
+    case "blank_text":
+      return `coalesce(${held}, '') IS DISTINCT FROM coalesce(${expected}, '')`;
+    case "exact":
+      return `${held} IS DISTINCT FROM ${expected}`;
   }
-  if (field.type === "text" && field.nullable) {
-    return `coalesce(${held}, '') IS DISTINCT FROM coalesce(${expected}, '')`;
-  }
-  return `${held} IS DISTINCT FROM ${expected}`;
 }
 
 function listEditedFields(
@@ -61,7 +67,7 @@ function listEditedFields(
   return def.fields.filter((field) => keys.has(field.key));
 }
 
-// One statement is one transaction: it locks the edited rows in key order, compares every expected value with the value the row now holds, and writes all the cells only when every one still matches.
+// One statement is one transaction: it locks the edited rows in key order, compares every expected value with the value the row now holds, writes all the cells only when every one still matches, and reads the written rows back as the page reads them.
 export function buildEditSql(def: PostgresGridDef, edits: CellEdit[]): EditSql {
   const keyField = getField(def, resolveKeyField(def));
   const fields = listEditedFields(def, edits);
@@ -77,11 +83,7 @@ export function buildEditSql(def: PostgresGridDef, edits: CellEdit[]): EditSql {
   }
   const table = identifier(def.table);
   const key = identifier(keyField.key);
-  const values: SqlValue[] = [];
-  const place = (value: SqlValue, cast: string) => {
-    values.push(value);
-    return `$${values.length}::${cast}`;
-  };
+  const params = new Params();
   const byRow = new Map<string, Map<string, CellEdit>>();
   for (const edit of edits) {
     const cells = byRow.get(edit.id) ?? new Map<string, CellEdit>();
@@ -91,14 +93,13 @@ export function buildEditSql(def: PostgresGridDef, edits: CellEdit[]): EditSql {
   const tuples = [...byRow].map(([id, cells]) => {
     const parts = fields.flatMap((field) => {
       const edit = cells.get(field.key);
-      const cast = castOf(field);
       return [
-        place(edit ? "true" : "false", "boolean"),
-        place(edit ? toSqlValue(edit.value) : null, cast),
-        place(edit ? toSqlValue(edit.expected) : null, cast),
+        `${params.addText(edit ? "true" : "false")}::boolean`,
+        params.add(edit ? toSqlValue(edit.value) : null, field),
+        params.add(edit ? toSqlValue(edit.expected) : null, field),
       ];
     });
-    return `(${[place(id, SQL_CASTS[keyField.type]), ...parts].join(", ")})`;
+    return `(${[params.add(id, keyField), ...parts].join(", ")})`;
   });
   const names = fields.flatMap((_, at) => [`s${at}`, `n${at}`, `o${at}`]);
   const checks = fields.flatMap((field, at) => {
@@ -124,41 +125,41 @@ export function buildEditSql(def: PostgresGridDef, edits: CellEdit[]): EditSql {
   SELECT i.k::text AS k, l.${key} IS NULL AS missing,
     ${checks.join(",\n    ")}
   FROM input i LEFT JOIN locked l ON l.${key} = i.k
-), verdict AS (
-  SELECT NOT EXISTS (SELECT 1 FROM checked WHERE ${failed}) AS ok
 ), written AS (
   UPDATE ${table} AS t SET ${sets.join(", ")}
-  FROM input i, verdict
-  WHERE t.${key} = i.k AND verdict.ok
-  RETURNING t.${key}
+  FROM input i
+  WHERE t.${key} = i.k AND NOT EXISTS (SELECT 1 FROM checked WHERE ${failed})
+  RETURNING t.*
 )
-SELECT checked.*, verdict.ok, (SELECT count(*) FROM written)::int AS written
-FROM checked, verdict
-ORDER BY checked.k`;
-  return { text, values, fields };
+SELECT
+  (SELECT json_agg(checked) FROM checked WHERE ${failed}) AS failures,
+  (SELECT json_agg(saved) FROM (SELECT ${selectList(def)} FROM written t) saved) AS rows`;
+  return { text, values: params.values, fields };
 }
 
 export function listEditFailures(
   sql: EditSql,
   edits: CellEdit[],
-  rows: EditCheckRow[],
+  failed: EditCheckRow[],
 ): EditFailure[] {
-  const byId = new Map(rows.map((row) => [row.k, row]));
+  const byId = new Map(failed.map((row) => [row.k, row]));
   return edits.flatMap((edit): EditFailure[] => {
     const row = byId.get(edit.id);
-    const refuse = (code: string): EditFailure => ({
-      id: edit.id,
-      field: edit.field,
-      code,
-      params: { field: edit.field },
-    });
-    if (!row || row.missing) {
-      return [refuse("unknown_row")];
+    if (!row) {
+      return [];
+    }
+    if (row.missing) {
+      return [toEditFailure(edit, "unknown_row")];
     }
     const at = sql.fields.findIndex((field) => field.key === edit.field);
     if (row[`c${at}`] !== true) {
       return [];
     }
-    return [{ ...refuse("conflict"), current: row[`v${at}`] as GridValue }];
+    return [
+      {
+        ...toEditFailure(edit, "conflict"),
+        current: row[`v${at}`] as GridValue,
+      },
+    ];
   });
 }

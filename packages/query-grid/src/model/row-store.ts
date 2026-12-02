@@ -27,10 +27,13 @@ export interface RowStore {
   watch: (listener: Listener) => () => void;
   loadMore: () => void;
   patchRow: (id: string, patch: Partial<GridRow>) => void;
+  patchRows: (
+    patches: Map<string, Partial<GridRow>>,
+    keep?: (row: GridRow) => boolean,
+  ) => void;
   removeRow: (id: string) => void;
   insertRow: (index: number, row: GridRow) => void;
   reload: () => void;
-  refresh: () => void;
 }
 
 function initialRowsState(query: QueryState): RowsState {
@@ -90,31 +93,6 @@ export function createRowStore(
     }
   };
 
-  // The loaded rows stay on screen until the first page arrives again, so a save never blanks the grid.
-  const refresh = async () => {
-    const { query } = store.get();
-    const controller = begin();
-    set({ status: "loading", error: null });
-    try {
-      const page = await source.fetchPage(query, pageSize, controller.signal);
-      if (controller.signal.aborted) {
-        return;
-      }
-      insertedIds.clear();
-      nextCursor = page.nextCursor;
-      store.set({
-        ...initialRowsState(query),
-        rows: page.rows,
-        hasNext: page.nextCursor !== null,
-        pages: 1,
-      });
-    } catch (error) {
-      if (!isAbort(error)) {
-        set({ status: "error", error: toProblem(error) });
-      }
-    }
-  };
-
   const restart = () => {
     const initial = initialRowsState(queryStore.getQuery());
     insertedIds.clear();
@@ -165,6 +143,26 @@ export function createRowStore(
       rows[index] = { ...rows[index], ...patch } as GridRow;
       set({ rows });
     },
+    patchRows: (patches, keep = () => true) => {
+      let changed = false;
+      const rows = store.get().rows.flatMap((row) => {
+        const id = readRowKey(def, row);
+        const patch = patches.get(id);
+        if (!patch) {
+          return [row];
+        }
+        changed = true;
+        const next = { ...row, ...patch } as GridRow;
+        if (keep(next)) {
+          return [next];
+        }
+        insertedIds.delete(id);
+        return [];
+      });
+      if (changed) {
+        set({ rows });
+      }
+    },
     removeRow: (id) => {
       insertedIds.delete(id);
       const { rows } = store.get();
@@ -178,8 +176,5 @@ export function createRowStore(
       set({ rows: [...rows.slice(0, index), row, ...rows.slice(index)] });
     },
     reload: restart,
-    refresh: () => {
-      void refresh();
-    },
   };
 }

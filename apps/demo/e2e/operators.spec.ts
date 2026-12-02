@@ -565,7 +565,7 @@ test.describe("what the indexes answer", () => {
     const pair = "f.status_code.any_of=failed&f.channel.any_of=phone";
     await openGrid(page, `/orders?${pair}`);
     await expect(bar(page).locator('[data-combine="or"]')).toBeDisabled();
-    await expect(bar(page).locator('[data-combine="and"]')).toHaveAttribute(
+    await expect(bar(page).locator('[data-filter="combine"]')).toHaveAttribute(
       "aria-description",
       "No index answers Match any on this grid.",
     );

@@ -75,6 +75,7 @@ describe("GET /export", () => {
     const handle = createHandler(createFake(3));
     const response = await handle("/export?columns=number,name,total");
     expect(response.status).toBe(200);
+    expect(response.headers.get("server-timing")).toStartWith("db;dur=");
     expect(response.headers.get("content-type")).toBe(
       "text/csv; charset=utf-8",
     );

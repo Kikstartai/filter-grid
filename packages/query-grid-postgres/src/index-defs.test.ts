@@ -35,7 +35,7 @@ describe("validateGridDef", () => {
     expect(problems).toContain("status is both a filter and a sort column");
     expect(problems).toContain("an index needs at least one sort column");
     expect(problems).toContain(
-      "an index is { filter, sort }, { text } or { array }; the search columns are `search` on the def",
+      "an index is { filter, sort }, { text } or { array }; the search columns are `searchFields` on the def",
     );
     expect(problems).toContain("is declared twice");
     expect(problems).toContain("created_at is a datetime");

@@ -127,7 +127,12 @@ function readLimit(raw: string | null, limits: Limits): number {
   return Number(raw);
 }
 
+function readTiming(started: number): string {
+  return `db;dur=${(performance.now() - started).toFixed(1)}`;
+}
+
 function errorResponse(
+  started: number,
   status: number,
   error: string,
   code: string = error,
@@ -141,7 +146,10 @@ function errorResponse(
   };
   return Response.json(body, {
     status,
-    headers: { "cache-control": "no-store" },
+    headers: {
+      "server-timing": readTiming(started),
+      "cache-control": "no-store",
+    },
   });
 }
 
@@ -507,23 +515,24 @@ export function createGridHandler(config: GridHandlerConfig): GridHandler {
   };
 
   return async (request) => {
+    const started = performance.now();
     const route = resolveRoute(new URL(request.url).pathname, config.basePath);
     if (route === null) {
-      return errorResponse(404, "not_found");
+      return errorResponse(started, 404, "not_found");
     }
     const posts = route !== "page" && POST_ROUTES.includes(route);
     if (request.method !== (posts ? "POST" : "GET")) {
-      return errorResponse(405, "method_not_allowed");
+      return errorResponse(started, 405, "method_not_allowed");
     }
-    const started = performance.now();
     try {
       const body = await answer(route, request);
       if (body instanceof Response) {
+        body.headers.set("server-timing", readTiming(started));
         return body;
       }
       return Response.json(body, {
         headers: {
-          "server-timing": `db;dur=${(performance.now() - started).toFixed(1)}`,
+          "server-timing": readTiming(started),
           "cache-control": "no-store",
         },
       });
@@ -536,6 +545,7 @@ export function createGridHandler(config: GridHandlerConfig): GridHandler {
       }
       if (error instanceof QueryRejected) {
         return errorResponse(
+          started,
           resolveStatus(error),
           error.error,
           error.code,
@@ -543,7 +553,7 @@ export function createGridHandler(config: GridHandlerConfig): GridHandler {
         );
       }
       report(error);
-      return errorResponse(500, "internal");
+      return errorResponse(started, 500, "internal");
     }
   };
 }

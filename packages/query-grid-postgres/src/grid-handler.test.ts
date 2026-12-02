@@ -167,6 +167,7 @@ describe("the routes", () => {
     const off = createHandler([], { def: TEST_DEF });
     const refused = await off.handle("/facets");
     expect(refused.status).toBe(400);
+    expect(refused.headers.get("server-timing")).toStartWith("db;dur=");
     expect(((await refused.json()) as ErrorBody).code).toBe("facets_unindexed");
     expect(off.sent).toEqual([]);
   });

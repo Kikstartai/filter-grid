@@ -113,7 +113,7 @@ function validateIndexes(def: PostgresGridDef): string[] {
     ...Array.from(
       { length: shapes },
       () =>
-        "an index is { filter, sort }, { text } or { array }; the search columns are `search` on the def",
+        "an index is { filter, sort }, { text } or { array }; the search columns are `searchFields` on the def",
     ),
     ...(ordered ? [] : ["the default order is a list of { field, direction }"]),
     ...[

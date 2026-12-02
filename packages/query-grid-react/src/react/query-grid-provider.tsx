@@ -30,7 +30,9 @@ import { createSavedViewStore } from "../components/saved-view-store.ts";
 import { useLatest } from "../components/use-latest.ts";
 import {
   QueryGridContext,
+  type QueryGridActions,
   type QueryGridContextValue,
+  type QueryGridState,
   type SelectionState,
 } from "./query-grid-context.tsx";
 import {
@@ -69,11 +71,11 @@ function ignoreFailure(): void {
   return;
 }
 
-function createValue(
+function createGridStores(
   props: QueryGridProviderProps,
   source: DataSource,
   queryString: string,
-): QueryGridContextValue {
+): QueryGridState {
   const { def } = props;
   const initial = readUrlState(def, source.capabilities, queryString);
   const query = createQueryStore(
@@ -97,84 +99,98 @@ function createValue(
     source,
     props.pageSize ?? DEFAULT_PAGE_SIZE,
   );
-  const count = createCountStore(query, source);
-  const label = createLabelStore(query, source);
-  const total = createTotalStore(query, source);
-  const facet = createFacetStore(query, source);
-  const selection = createStore<SelectionState>({
-    ids: [],
-    allMatching: false,
-    key: 0,
-  });
-  const scope = props.scope && !isScopeEmpty(props.scope) ? props.scope : null;
+  return {
+    query,
+    rows,
+    count: createCountStore(query, source),
+    total: createTotalStore(query, source),
+    facet: createFacetStore(query, source),
+    label: createLabelStore(query, source),
+    limits: createLimitsStore(source),
+    columns,
+    views,
+    selection: createStore<SelectionState>({
+      ids: [],
+      allMatching: false,
+      key: 0,
+    }),
+  };
+}
+
+function createGridActions(
+  state: QueryGridState,
+  source: DataSource,
+  def: BaseGridDef,
+): QueryGridActions {
+  const { query, rows, count, total, facet, label, columns, views, selection } =
+    state;
   // Moves are saved one after another, and a failed one reloads the rows: undoing it by hand could not know what a later move or a new query had already changed.
   let saving: Promise<unknown> = Promise.resolve();
   return {
-    state: {
-      query,
-      rows,
-      count,
-      total,
-      facet,
-      label,
-      limits: createLimitsStore(source),
-      columns,
-      views,
-      selection,
+    ...createSavedViewActions(query, columns, views),
+    dispatch: query.dispatch,
+    loadMore: rows.loadMore,
+    requestExact: count.requestExact,
+    setView: query.setView,
+    setEdit: query.setEdit,
+    rememberLabel: label.remember,
+    loadOptions: (field, text, signal) =>
+      source.fetchOptions(field, { query: text }, signal),
+    moveRow: async (board, move) => {
+      const updated = await board.move(move);
+      rows.patchRow(move.id, updated);
+      facet.reload();
+      count.reload();
+      total.reload();
+      return updated;
     },
-    actions: {
-      ...createSavedViewActions(query, columns, views),
-      dispatch: query.dispatch,
-      loadMore: rows.loadMore,
-      requestExact: count.requestExact,
-      setView: query.setView,
-      setEdit: query.setEdit,
-      rememberLabel: label.remember,
-      loadOptions: (field, text, signal) =>
-        source.fetchOptions(field, { query: text }, signal),
-      moveRow: async (board, move) => {
-        const updated = await board.move(move);
-        rows.patchRow(move.id, updated);
-        facet.reload();
-        count.reload();
-        total.reload();
-        return updated;
-      },
-      fetchExport: (columns) =>
-        source.fetchExport(
-          query.getQuery(),
-          { columns },
-          new AbortController().signal,
-        ),
-      clearSelection: () =>
-        selection.set({
-          ids: [],
-          allMatching: false,
-          key: selection.get().key + 1,
-        }),
-      reorderRow: async (move) => {
-        const moved = rows
-          .getState()
-          .rows.find((row) => readRowKey(def, row) === move.id);
-        if (!moved) {
-          return;
-        }
-        rows.removeRow(move.id);
-        rows.insertRow(move.index, moved);
-        const saved = saving.then(() => source.reorderRow(move));
-        saving = saved.catch(ignoreFailure);
-        try {
-          const changed = await saved;
-          rows.patchRows(
-            new Map(changed.map((row) => [readRowKey(def, row), row])),
-          );
-        } catch (error) {
-          rows.reload();
-          throw error;
-        }
-      },
+    fetchExport: (fields) =>
+      source.fetchExport(
+        query.getQuery(),
+        { columns: fields },
+        new AbortController().signal,
+      ),
+    clearSelection: () =>
+      selection.set({
+        ids: [],
+        allMatching: false,
+        key: selection.get().key + 1,
+      }),
+    reorderRow: async (move) => {
+      const moved = rows
+        .getState()
+        .rows.find((row) => readRowKey(def, row) === move.id);
+      if (!moved) {
+        return;
+      }
+      rows.removeRow(move.id);
+      rows.insertRow(move.index, moved);
+      const saved = saving.then(() => source.reorderRow(move));
+      saving = saved.catch(ignoreFailure);
+      try {
+        const changed = await saved;
+        rows.patchRows(
+          new Map(changed.map((row) => [readRowKey(def, row), row])),
+        );
+      } catch (error) {
+        rows.reload();
+        throw error;
+      }
     },
-    meta: { def, source, scope },
+  };
+}
+
+function createValue(
+  props: QueryGridProviderProps,
+  source: DataSource,
+  queryString: string,
+): QueryGridContextValue {
+  const { def, scope } = props;
+  const state = createGridStores(props, source, queryString);
+  return {
+    state,
+    actions: createGridActions(state, source, def),
+    meta: { def, source, scope: scope && !isScopeEmpty(scope) ? scope : null },
   };
 }
 

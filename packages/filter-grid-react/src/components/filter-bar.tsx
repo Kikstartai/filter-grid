@@ -26,6 +26,7 @@ export interface SortControlProps extends ControlState {
   thenOptions?: ControlOption[];
   onSortAdd?: (field: string, direction: SortDirection) => void;
   onSortRemove?: (field: string) => void;
+  directionLabels?: Record<SortDirection, string> | null;
 }
 
 const THEN_MAX_LABELS = 2;
@@ -154,7 +155,10 @@ export function SortControl(props: SortControlProps) {
         </SelectContent>
       </Select>
       <Button
-        aria-label={descending ? messages.descending : messages.ascending}
+        aria-label={
+          props.directionLabels?.[direction] ??
+          (descending ? messages.descending : messages.ascending)
+        }
         data-sort="direction"
         disabled={disabled}
         onClick={() => onSortChange(value, descending ? "asc" : "desc")}

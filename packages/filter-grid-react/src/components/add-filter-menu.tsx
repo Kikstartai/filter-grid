@@ -14,6 +14,7 @@ import { useMessages } from "./messages.tsx";
 export interface AddFilterField {
   key: string;
   label: string;
+  locked?: boolean;
 }
 
 export interface AddFilterMenuProps {
@@ -68,6 +69,7 @@ export function AddFilterMenu({
             key={field.key}
             value={field.key}
             checked={shown.includes(field.key)}
+            disabled={field.locked === true}
             closeOnSelect
             data-add-filter={field.key}
           >

@@ -13,7 +13,7 @@ import type {
 
 import { CardList, fitCardColumns, resolveCardColumns } from "./card-list.tsx";
 import { defaultColumns } from "./column-state.ts";
-import { ColumnsMenu } from "./columns-menu.tsx";
+import { ColumnMarks, ColumnsMenu } from "./columns-menu.tsx";
 import { CountDisplay, TotalFooter } from "./count-display.tsx";
 import { DataGrid } from "./data-grid.tsx";
 import { FacetPanel } from "./facet-panel.tsx";
@@ -1088,5 +1088,18 @@ describe("messages", () => {
       </FilterGridMessagesProvider>,
     );
     expect(html).toContain("exact count");
+  });
+});
+
+describe("the columns menu marks", () => {
+  test("a sortable or filterable column says so beside its name", () => {
+    const field = TEST_FIELDS[0];
+    const both = renderToStaticMarkup(
+      <ColumnMarks field={{ ...field, sortable: true, filterable: true }} />,
+    );
+    expect(both).toContain('data-column-mark="sortable"');
+    expect(both).toContain('data-column-mark="filterable"');
+    expect(both).toContain(">Sorts<");
+    expect(renderToStaticMarkup(<ColumnMarks field={field} />)).toBe("");
   });
 });

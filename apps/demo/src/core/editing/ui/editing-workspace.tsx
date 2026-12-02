@@ -46,7 +46,6 @@ export function EditingWorkspace() {
         <EditingQueryProvider>
           <WorkspaceParts
             facetFields={EDITING_FACET_FIELDS}
-            filterFields={EDITING_FILTER_FIELDS}
             layouts={EDITING_LAYOUTS}
             phoneLayout={null}
           >

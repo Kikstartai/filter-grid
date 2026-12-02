@@ -15,7 +15,12 @@ export const ORDER_FILTERS: FilterDef[] = [
   { name: "total", type: "number", label: "Total" },
   { name: "customer_name", type: "text", label: "Customer name" },
   { name: "note", type: "text", label: "Note" },
+  { name: "item_count", type: "number", label: "Items", initialHidden: true },
 ];
+
+export const ORDER_SHOWN_FILTERS = ORDER_FILTERS.filter(
+  (filter) => !filter.initialHidden,
+).map((filter) => filter.name);
 
 export const ORDER_SORTS: SortDef[] = [
   { name: "created_at", label: "Created", type: "date" },

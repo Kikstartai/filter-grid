@@ -4,6 +4,8 @@ import type {
   FieldOption,
 } from "@kikstart/filter-grid";
 
+import { markFields } from "@/lib/grid-defs";
+
 import {
   ORDER_ASSIGNEES,
   ORDER_CHANNELS,
@@ -16,7 +18,10 @@ import {
 export const ORDERS_API = "/api/orders";
 export const ORDERS_LANE_FIELD = "status_code";
 export const ORDER_FACET_FIELDS = [ORDERS_LANE_FIELD];
-export const ORDER_BAR_FIELDS = [
+
+// The columns the demo's indexes sort and filter: their headers offer what the route answers.
+const ORDER_SORTED_FIELDS = ["created_at", "total", "item_count"];
+const ORDER_FILTERED_FIELDS = [
   "status_code",
   "customer_id",
   "region",
@@ -25,7 +30,7 @@ export const ORDER_BAR_FIELDS = [
   "created_at",
   "total",
   "customer_name",
-  "note",
+  "item_count",
 ];
 
 function toOptions(options: WeightedOption[]): FieldOption[] {
@@ -157,7 +162,10 @@ const ORDER_FIELDS: BaseFieldDef[] = [
 
 export const ORDERS_GRID_DEF = {
   id: "orders",
-  fields: ORDER_FIELDS,
+  fields: markFields(ORDER_FIELDS, {
+    sortable: ORDER_SORTED_FIELDS,
+    filterable: ORDER_FILTERED_FIELDS,
+  }),
   defaultSort: [{ field: "created_at", direction: "desc" }],
   laneField: ORDERS_LANE_FIELD,
   reorderField: "rank",

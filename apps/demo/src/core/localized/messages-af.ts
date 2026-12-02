@@ -44,6 +44,11 @@ export const AF_MESSAGES: FilterGridMessages = {
   sortBy: "Sorteer volgens",
   ascending: "Stygend",
   descending: "Dalend",
+  sortDirections: {
+    text: { asc: "A tot Z", desc: "Z tot A" },
+    number: { asc: "Laagste eerste", desc: "Hoogste eerste" },
+    date: { asc: "Oudste eerste", desc: "Nuutste eerste" },
+  },
   thenBy: "Dan volgens",
   thenByDirection: ({ label, direction }) => `${label}: ${direction}`,
   sortPosition: ({ label, position }) =>
@@ -192,6 +197,8 @@ export const AF_MESSAGES: FilterGridMessages = {
   columns: "Kolomme",
   pinColumn: ({ label }) => `Speld ${label} vas`,
   resetColumns: "Stel kolomme terug",
+  columnSortable: "Sorteer",
+  columnFilterable: "Filtreer",
   columnMenu: ({ label }) => `${label}-opsies`,
   sortAscending: "Sorteer stygend",
   sortDescending: "Sorteer dalend",

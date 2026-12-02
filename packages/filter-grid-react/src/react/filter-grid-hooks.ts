@@ -6,6 +6,8 @@ import {
   getSavedView,
   isViewModified,
   listFilterChips,
+  listFilterDefs,
+  listSortDefs,
   listAvailability,
   lockAvailability,
   resolveReorderState,
@@ -14,6 +16,7 @@ import {
   type FacetState,
   type RowsState,
   type FilterChip,
+  type FilterDef,
   type GridFeatures,
   type GridLayout,
   type DataSourceCapabilities,
@@ -23,6 +26,7 @@ import {
   type QueryState,
   type ReorderMode,
   type SavedView,
+  type SortDef,
   type TotalState,
   type BaseFieldDef,
 } from "@kikstart/filter-grid";
@@ -345,4 +349,14 @@ export function useReorderAvailability(): ReorderAvailability | null {
   }
   const code = state.problem.code as keyof typeof messages.reorderReasons;
   return { mode: state.mode, reason: messages.reorderReasons[code]() };
+}
+
+export function useFilterDefs(): FilterDef[] {
+  const { def, filters } = useFilterGridMeta();
+  return listFilterDefs(def, filters);
+}
+
+export function useSortDefs(): SortDef[] {
+  const { def, sorts } = useFilterGridMeta();
+  return listSortDefs(def, sorts);
 }

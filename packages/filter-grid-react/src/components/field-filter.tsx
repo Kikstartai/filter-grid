@@ -61,6 +61,7 @@ import {
   type BaseFieldDef,
   type FilterType,
   type FieldOption,
+  type FilterControl,
   type Filter,
   type FilterOp,
 } from "@kikstart/filter-grid";
@@ -105,6 +106,7 @@ export interface LookupFilterProps extends ListProps {
 
 export interface FieldFilterProps extends ControlState {
   field: BaseFieldDef;
+  control?: FilterControl;
   ops: FilterOpOption[];
   filter: Filter | null;
   onFilterChange: (filter: Filter | null) => void;
@@ -748,6 +750,7 @@ function PresetSelect({
 }
 
 interface ListEditorProps extends EditorProps {
+  control?: FilterControl;
   loadOptions?: LoadOptions;
   valueLabels?: Record<string, string>;
   onOptionPick?: (option: FieldOption) => void;
@@ -771,13 +774,17 @@ function ListEditor(props: ListEditorProps) {
           : null,
       ),
   };
-  if (field.options || !props.loadOptions) {
+  const { loadOptions } = props;
+  const searched =
+    loadOptions !== undefined &&
+    (props.control === "combobox" || !field.options);
+  if (!searched) {
     return <EqualsSelect {...list} />;
   }
   return (
     <LookupFilter
       {...list}
-      loadOptions={props.loadOptions}
+      loadOptions={loadOptions}
       valueLabels={props.valueLabels}
       onOptionPick={props.onOptionPick}
     />
@@ -918,6 +925,7 @@ export function FieldFilter(props: FieldFilterProps) {
         op={op}
         filter={filter}
         disabled={disabled || (current?.disabled === true && filter === null)}
+        control={props.control}
         loadOptions={props.loadOptions}
         valueLabels={props.valueLabels}
         onOptionPick={props.onOptionPick}

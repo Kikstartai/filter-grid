@@ -28,10 +28,28 @@ export interface ColumnsMenuProps {
 interface ColumnToggleProps {
   column: ColumnState;
   label: string;
+  field: BaseFieldDef | null;
   onPatch: (key: string, patch: Partial<ColumnState>) => void;
 }
 
-function ColumnToggle({ column, label, onPatch }: ColumnToggleProps) {
+export function ColumnMarks({ field }: { field: BaseFieldDef | null }) {
+  const messages = useMessages();
+  if (!field?.sortable && !field?.filterable) {
+    return null;
+  }
+  return (
+    <span className="qg-column-marks qg-muted">
+      {field.sortable ? (
+        <bdi data-column-mark="sortable">{messages.columnSortable}</bdi>
+      ) : null}
+      {field.filterable ? (
+        <bdi data-column-mark="filterable">{messages.columnFilterable}</bdi>
+      ) : null}
+    </span>
+  );
+}
+
+function ColumnToggle({ column, label, field, onPatch }: ColumnToggleProps) {
   const messages = useMessages();
   return (
     <div className="qg-column-row" data-column={column.key}>
@@ -47,6 +65,7 @@ function ColumnToggle({ column, label, onPatch }: ColumnToggleProps) {
         </Checkbox>
         {label}
       </label>
+      <ColumnMarks field={field} />
       <Button
         className="qg-pin"
         aria-label={messages.pinColumn({ label })}
@@ -66,8 +85,8 @@ export function ColumnsMenu({
   onColumnsChange,
 }: ColumnsMenuProps) {
   const messages = useMessages();
-  const labelOf = (key: string) =>
-    fields.find((field) => field.key === key)?.label ?? key;
+  const fieldOf = (key: string) =>
+    fields.find((field) => field.key === key) ?? null;
   return (
     <Popover>
       <PopoverTrigger data-part="columns-menu-trigger">
@@ -85,7 +104,8 @@ export function ColumnsMenu({
             <ColumnToggle
               key={column.key}
               column={column}
-              label={labelOf(column.key)}
+              label={fieldOf(column.key)?.label ?? column.key}
+              field={fieldOf(column.key)}
               onPatch={(key, patch) =>
                 onColumnsChange(patchColumn(columns, key, patch))
               }

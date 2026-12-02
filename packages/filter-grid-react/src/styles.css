@@ -599,6 +599,15 @@
   padding: 3px 2px;
 }
 
+:where(.qg-column-marks) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--ui-spacing) * 1.5);
+  margin-inline-start: auto;
+  font-size: 0.75em;
+  white-space: nowrap;
+}
+
 :where(.qg-check-label) {
   display: inline-flex;
   flex: 1;

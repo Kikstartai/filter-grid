@@ -16,7 +16,9 @@ import {
   type ProblemParams,
   type ReasonCode,
   type ReorderCode,
+  type SortDirection,
   type ViewNameProblem,
+  type SortType,
 } from "@kikstart/filter-grid";
 
 export { formatList } from "@kikstart/filter-grid";
@@ -88,6 +90,7 @@ export interface FilterGridMessages {
   sortBy: string;
   ascending: string;
   descending: string;
+  sortDirections: Record<SortType, Record<SortDirection, string>>;
   thenBy: string;
   thenByDirection: (params: { label: string; direction: string }) => string;
   sortPosition: (params: { label: string; position: number }) => string;
@@ -168,6 +171,8 @@ export interface FilterGridMessages {
   columns: string;
   pinColumn: (params: LabelParams) => string;
   resetColumns: string;
+  columnSortable: string;
+  columnFilterable: string;
   columnMenu: (params: LabelParams) => string;
   sortAscending: string;
   sortDescending: string;
@@ -324,6 +329,11 @@ export const DEFAULT_MESSAGES: FilterGridMessages = {
   sortBy: "Sort by",
   ascending: "Ascending",
   descending: "Descending",
+  sortDirections: {
+    text: { asc: "A to Z", desc: "Z to A" },
+    number: { asc: "Lowest first", desc: "Highest first" },
+    date: { asc: "Oldest first", desc: "Newest first" },
+  },
   thenBy: "Then by",
   thenByDirection: ({ label, direction }) => `${label}: ${direction}`,
   sortPosition: ({ label, position }) =>
@@ -470,6 +480,8 @@ export const DEFAULT_MESSAGES: FilterGridMessages = {
   columns: "Columns",
   pinColumn: ({ label }) => `Pin ${label}`,
   resetColumns: "Reset columns",
+  columnSortable: "Sorts",
+  columnFilterable: "Filters",
   columnMenu: ({ label }) => `${label} options`,
   sortAscending: "Sort ascending",
   sortDescending: "Sort descending",

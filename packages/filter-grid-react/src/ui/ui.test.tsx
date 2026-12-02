@@ -2,6 +2,8 @@ import { describe, expect, test } from "bun:test";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
+import { resolveFilterType, type FilterDef } from "@kikstart/filter-grid";
+
 import { NO_PERSISTENCE } from "../components/column-state.ts";
 import { TEST_GRID_DEF, TEST_ROWS } from "../components/fields.fixture.ts";
 import { StaticFilterGridProvider } from "../react/filter-grid-provider.tsx";
@@ -16,11 +18,30 @@ import { FacetPanel, LayoutSwitch } from "./summaries.tsx";
 
 const DEF = TEST_GRID_DEF;
 
-function render(element: ReactElement, queryString = ""): string {
+function toFilters(keys: string[]): FilterDef[] {
+  return keys.flatMap((key) => {
+    const field = DEF.fields.find((item) => item.key === key);
+    return field
+      ? [{ name: key, type: resolveFilterType(field), label: field.label }]
+      : [];
+  });
+}
+
+function render(
+  element: ReactElement,
+  queryString = "",
+  filters: string[] = DEF.fields.map((field) => field.key),
+): string {
   return renderToStaticMarkup(
     <StaticFilterGridProvider
       def={DEF}
       rows={TEST_ROWS}
+      filters={toFilters(filters)}
+      sorts={DEF.fields.map((field) => ({
+        name: field.key,
+        label: field.label,
+        type: "text" as const,
+      }))}
       queryString={queryString}
       columnPersistence={NO_PERSISTENCE}
     >
@@ -79,7 +100,7 @@ describe("the bound filter containers", () => {
   });
 
   test("fields picks the filters a container shows, in that order", () => {
-    const html = render(<FilterBar fields={["region", "status"]} />);
+    const html = render(<FilterBar />, "", ["region", "status"]);
     const shown = [...html.matchAll(/data-field="([a-z_]+)"/g)].map(
       (match) => match[1],
     );
@@ -91,16 +112,13 @@ describe("the bound filter containers", () => {
       "sort",
       "group",
     ]);
-    const withText = render(<FilterBar fields={["region", "note"]} />);
+    const withText = render(<FilterBar />, "", ["region", "note"]);
     expect(withText).toMatch(/data-field="note" data-type="text"/);
     expect(withText).toContain("Note");
   });
 
   test("an active filter shows its control even when fields leaves it out", () => {
-    const html = render(
-      <FilterBar fields={["region"]} />,
-      "f.status.any_of=open",
-    );
+    const html = render(<FilterBar />, "f.status.any_of=open", ["region"]);
     const shown = [...html.matchAll(/data-field="([a-z_]+)"/g)].map(
       (match) => match[1],
     );
@@ -137,7 +155,7 @@ describe("an exclusion and a preset, bound", () => {
   });
 
   test("the operator select shows none of, and the period its preset", () => {
-    const html = render(<FilterBar fields={["status", "created_at"]} />, QUERY);
+    const html = render(<FilterBar />, QUERY, ["status", "created_at"]);
     expect(html).toMatch(/data-filter="status\.op"[^>]*>.*?none of/s);
     expect(html).toMatch(/data-filter="created_at\.op"[^>]*>.*?in period/s);
     expect(html).toContain("Last 7 days");

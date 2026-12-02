@@ -19,8 +19,6 @@ import { WorkspaceTotal } from "./workspace-total";
 
 interface WorkspacePartsProps {
   facetFields: string[];
-  filterFields?: string[];
-  barFields?: string[];
   layouts?: LayoutOption[];
   phoneLayout?: GridLayout | null;
   children: ReactNode;
@@ -28,8 +26,6 @@ interface WorkspacePartsProps {
 
 export function WorkspaceParts({
   facetFields,
-  filterFields,
-  barFields,
   layouts = LAYOUTS,
   phoneLayout = "list",
   children,
@@ -50,9 +46,9 @@ export function WorkspaceParts({
         {facetFields.map((field) => (
           <FacetPanel key={field} field={field} />
         ))}
-        <FilterBar fields={barFields ?? filterFields} />
+        <FilterBar />
         <div className="workspace-chips">
-          <FilterSidebar fields={filterFields} />
+          <FilterSidebar />
           <FilterChips />
         </div>
         <div className="workspace-main">{children}</div>

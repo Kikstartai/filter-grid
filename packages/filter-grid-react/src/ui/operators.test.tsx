@@ -2,7 +2,13 @@ import { describe, expect, test } from "bun:test";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import type { GridRow, QueryScope, BaseGridDef } from "@kikstart/filter-grid";
+import {
+  resolveFilterType,
+  type BaseGridDef,
+  type FilterDef,
+  type GridRow,
+  type QueryScope,
+} from "@kikstart/filter-grid";
 
 import { CardList } from "../components/card-list.tsx";
 import { NO_PERSISTENCE } from "../components/column-state.ts";
@@ -54,15 +60,26 @@ const ROWS: GridRow[] = [
 
 const noop = () => undefined;
 
+function toFilters(keys: string[]): FilterDef[] {
+  return keys.flatMap((key) => {
+    const field = DEF.fields.find((item) => item.key === key);
+    return field
+      ? [{ name: key, type: resolveFilterType(field), label: field.label }]
+      : [];
+  });
+}
+
 function render(
   element: ReactElement,
   queryString = "",
   scope?: QueryScope,
+  filters: string[] = DEF.fields.map((field) => field.key),
 ): string {
   return renderToStaticMarkup(
     <StaticFilterGridProvider
       def={DEF}
       rows={ROWS}
+      filters={toFilters(filters)}
       scope={scope}
       queryString={queryString}
       columnPersistence={NO_PERSISTENCE}
@@ -88,15 +105,16 @@ describe("the controls of the new field types", () => {
     expect(html).toMatch(/data-field="rate" data-type="number"/);
     expect(html).toMatch(/data-field="name" data-type="text"/);
     expect(html).not.toContain("(blank)");
-    const starred = render(
-      <FilterBar fields={["starred"]} />,
-      "f.starred.any_of=true",
-    );
+    const starred = render(<FilterBar />, "f.starred.any_of=true", undefined, [
+      "starred",
+    ]);
     expect(starred).toContain(">Yes<");
   });
 
   test("an array field with no options looks its values up", () => {
-    const html = render(<FilterBar fields={["labels"]} />, "f.labels.any_of=x");
+    const html = render(<FilterBar />, "f.labels.any_of=x", undefined, [
+      "labels",
+    ]);
     expect(html).toContain('data-filter="labels"');
     expect(html).toContain('role="combobox"');
     expect(html).toContain(">x<");
@@ -247,8 +265,10 @@ describe("an operator and its value editor", () => {
 
   test("the bound filter reads the field's first filter, in the query's order", () => {
     const html = render(
-      <FilterBar fields={["size"]} />,
+      <FilterBar />,
       "f.size.less_than=9&f.size.greater_than=5",
+      undefined,
+      ["size"],
     );
     expect(html).toContain(">greater than<");
     expect(html).toContain('data-filter="size.value"');
@@ -325,8 +345,10 @@ describe("the chips of the new filters", () => {
 describe("the text filter, bound", () => {
   test("shows the field's first text filter with its operator", () => {
     const html = render(
-      <FilterBar fields={["name", "folder"]} />,
+      <FilterBar />,
       "f.name.contains=inv&f.folder.blank=",
+      undefined,
+      ["name", "folder"],
     );
     expect(html).toContain('aria-label="Name contains"');
     expect(html).toContain('value="inv"');

@@ -73,7 +73,6 @@ export function LocalizedWorkspace({ language }: LocalizedWorkspaceProps) {
           <LocalizedQueryProvider key={language.code} language={language}>
             <WorkspaceParts
               facetFields={TASK_FACET_FIELDS}
-              filterFields={TASK_FILTER_FIELDS}
               layouts={listLayouts(language)}
             >
               <LocalizedLayouts />

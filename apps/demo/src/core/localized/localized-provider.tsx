@@ -8,7 +8,9 @@ import {
   type FilterGridMessageOverrides,
 } from "@kikstart/filter-grid-react/components";
 
-import { listTaskRows } from "../tasks/tasks-grid-def";
+import { listFieldFilters } from "@/lib/grid-defs";
+
+import { listTaskRows, TASK_FILTER_FIELDS } from "../tasks/tasks-grid-def";
 import {
   localizeTasksDef,
   type Language,
@@ -59,7 +61,11 @@ export function LocalizedQueryProvider({ language, children }: LocalizedProps) {
   const [def] = useState(() => localizeTasksDef(language));
   const [rows] = useState(listTaskRows);
   return (
-    <FilterGridProvider def={def} rows={rows}>
+    <FilterGridProvider
+      def={def}
+      rows={rows}
+      filters={listFieldFilters(def, TASK_FILTER_FIELDS)}
+    >
       {children}
     </FilterGridProvider>
   );

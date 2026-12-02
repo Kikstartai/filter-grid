@@ -37,11 +37,7 @@ export function FeaturesWorkspace() {
       <Suspense fallback={<FeaturesFallback />}>
         <FeaturesQueryProvider>
           <FeatureGuide />
-          <WorkspaceParts
-            facetFields={TASK_FACET_FIELDS}
-            filterFields={TASK_FILTER_FIELDS}
-            phoneLayout={null}
-          >
+          <WorkspaceParts facetFields={TASK_FACET_FIELDS} phoneLayout={null}>
             <FeaturesView />
           </WorkspaceParts>
         </FeaturesQueryProvider>

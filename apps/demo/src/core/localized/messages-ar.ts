@@ -54,6 +54,11 @@ export const AR_MESSAGES: FilterGridMessages = {
   sortBy: "فرز حسب",
   ascending: "تصاعدي",
   descending: "تنازلي",
+  sortDirections: {
+    text: { asc: "من أ إلى ي", desc: "من ي إلى أ" },
+    number: { asc: "الأصغر أولًا", desc: "الأكبر أولًا" },
+    date: { asc: "الأقدم أولًا", desc: "الأحدث أولًا" },
+  },
   thenBy: "ثم حسب",
   thenByDirection: ({ label, direction }) => `${label}: ${direction}`,
   sortPosition: ({ label, position }) =>
@@ -200,6 +205,8 @@ export const AR_MESSAGES: FilterGridMessages = {
   columns: "الأعمدة",
   pinColumn: ({ label }) => `تثبيت ${label}`,
   resetColumns: "إعادة ضبط الأعمدة",
+  columnSortable: "يُرتَّب",
+  columnFilterable: "يُصفّى",
   columnMenu: ({ label }) => `خيارات ${label}`,
   sortAscending: "ترتيب تصاعدي",
   sortDescending: "ترتيب تنازلي",

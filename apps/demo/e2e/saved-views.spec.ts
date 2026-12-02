@@ -11,7 +11,7 @@ function panel(page: Page) {
 }
 
 function row(page: Page, name: string) {
-  return panel(page).locator(`[data-saved-layout="${name}"]`);
+  return panel(page).locator(`[data-saved-view="${name}"]`);
 }
 
 function modified(page: Page) {
@@ -68,9 +68,10 @@ test("save, change, save over and apply a view", async ({ page }) => {
   await expect(trigger(page).locator("[data-view-applied]")).toHaveText(
     "Lists",
   );
-  await expect(
-    row(page, "Lists").locator("[data-view-apply]"),
-  ).toHaveAttribute("aria-pressed", "true");
+  await expect(row(page, "Lists").locator("[data-view-apply]")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
 
   await page.goBack();
   await expect(page).not.toHaveURL(/layout=list/);

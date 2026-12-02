@@ -7,13 +7,20 @@ import { createMemorySource } from "@kikstart/filter-grid/memory";
 import { FilterGridProvider } from "@kikstart/filter-grid-react";
 import { FilterGridMessagesProvider } from "@kikstart/filter-grid-react/components";
 
+import { listFieldFilters } from "@/lib/grid-defs";
 import { toGridFunctions } from "@/lib/memory-functions";
 
 import {
   EDITING_EDITABLE_FIELDS,
+  EDITING_FILTER_FIELDS,
   EDITING_GRID_DEF,
   listEditingRows,
 } from "./editing-grid-def";
+
+const EDITING_FILTERS = listFieldFilters(
+  EDITING_GRID_DEF,
+  EDITING_FILTER_FIELDS,
+);
 
 interface EditingQueryProviderProps {
   children: ReactNode;
@@ -58,6 +65,7 @@ export function EditingQueryProvider({ children }: EditingQueryProviderProps) {
           def={EDITING_GRID_DEF}
           server={functions}
           editable={EDITING_EDITABLE_FIELDS}
+          filters={EDITING_FILTERS}
         >
           {children}
         </FilterGridProvider>

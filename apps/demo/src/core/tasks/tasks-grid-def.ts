@@ -1,5 +1,7 @@
 import type { FieldOption, BaseGridDef, GridRow } from "@kikstart/filter-grid";
 
+import { markFields } from "@/lib/grid-defs";
+
 export const TASK_COUNT = 400;
 export const TASK_FACET_FIELDS = ["status"];
 export const TASK_FILTER_FIELDS = [
@@ -94,95 +96,98 @@ export const TASKS_GRID_DEF: BaseGridDef = {
   totalFields: ["budget"],
   searchFields: ["title", "assignee", "number"],
   reorderField: "rank",
-  fields: [
-    {
-      key: "number",
-      label: "Task",
-      type: "integer",
-      grouping: false,
-      width: 90,
-      pinned: true,
-    },
-    { key: "title", label: "Title", type: "text", width: 240 },
-    {
-      key: "status",
-      label: "Status",
-      type: "enum",
-      options: TASK_STATUSES,
-      width: 130,
-    },
-    {
-      key: "team",
-      label: "Team",
-      type: "enum",
-      options: TEAMS,
-      width: 120,
-    },
-    {
-      key: "priority",
-      label: "Priority",
-      type: "enum",
-      options: PRIORITIES,
-      width: 110,
-      render: "badge",
-      tones: { low: "neutral", normal: "info", high: "danger" },
-    },
-    {
-      key: "assignee",
-      label: "Assignee",
-      type: "text",
-      lookup: { labelField: "assignee" },
-      width: 170,
-    },
-    {
-      key: "budget",
-      label: "Budget",
-      type: "money",
-      currency: "USD",
-      width: 120,
-    },
-    {
-      key: "estimate",
-      label: "Hours",
-      type: "integer",
-      width: 90,
-    },
-    {
-      key: "rate",
-      label: "Rate",
-      type: "decimal",
-      width: 90,
-    },
-    {
-      key: "blocked",
-      label: "Blocked",
-      type: "boolean",
-      width: 100,
-    },
-    {
-      key: "labels",
-      label: "Labels",
-      type: "array",
-      nullable: true,
-      options: LABELS,
-      width: 180,
-      render: "list",
-    },
-    {
-      key: "start_on",
-      label: "Start",
-      type: "date",
-      nullable: true,
-      width: 130,
-    },
-    {
-      key: "due_at",
-      label: "Due",
-      type: "datetime",
-      width: 180,
-    },
-    { key: "id", label: "ID", type: "id", hidden: true },
-  ],
+  fields: markFields(
+    [
+      {
+        key: "number",
+        label: "Task",
+        type: "integer",
+        grouping: false,
+        width: 90,
+        pinned: true,
+      },
+      { key: "title", label: "Title", type: "text", width: 240 },
+      {
+        key: "status",
+        label: "Status",
+        type: "enum",
+        options: TASK_STATUSES,
+        width: 130,
+      },
+      {
+        key: "team",
+        label: "Team",
+        type: "enum",
+        options: TEAMS,
+        width: 120,
+      },
+      {
+        key: "priority",
+        label: "Priority",
+        type: "enum",
+        options: PRIORITIES,
+        width: 110,
+        render: "badge",
+        tones: { low: "neutral", normal: "info", high: "danger" },
+      },
+      {
+        key: "assignee",
+        label: "Assignee",
+        type: "text",
+        lookup: { labelField: "assignee" },
+        width: 170,
+      },
+      {
+        key: "budget",
+        label: "Budget",
+        type: "money",
+        currency: "USD",
+        width: 120,
+      },
+      {
+        key: "estimate",
+        label: "Hours",
+        type: "integer",
+        width: 90,
+      },
+      {
+        key: "rate",
+        label: "Rate",
+        type: "decimal",
+        width: 90,
+      },
+      {
+        key: "blocked",
+        label: "Blocked",
+        type: "boolean",
+        width: 100,
+      },
+      {
+        key: "labels",
+        label: "Labels",
+        type: "array",
+        nullable: true,
+        options: LABELS,
+        width: 180,
+        render: "list",
+      },
+      {
+        key: "start_on",
+        label: "Start",
+        type: "date",
+        nullable: true,
+        width: 130,
+      },
+      {
+        key: "due_at",
+        label: "Due",
+        type: "datetime",
+        width: 180,
+      },
+      { key: "id", label: "ID", type: "id", hidden: true },
+    ],
+    { sortable: "all", filterable: TASK_FILTER_FIELDS },
+  ),
 };
 
 function createRandom(seed: number): () => number {

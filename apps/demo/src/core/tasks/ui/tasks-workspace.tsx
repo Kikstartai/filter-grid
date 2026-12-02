@@ -37,10 +37,7 @@ export function TasksWorkspace() {
         }
       >
         <TasksQueryProvider>
-          <WorkspaceParts
-            facetFields={TASK_FACET_FIELDS}
-            filterFields={TASK_FILTER_FIELDS}
-          >
+          <WorkspaceParts facetFields={TASK_FACET_FIELDS}>
             <TasksLayouts />
           </WorkspaceParts>
         </TasksQueryProvider>

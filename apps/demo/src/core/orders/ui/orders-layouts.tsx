@@ -12,12 +12,12 @@ import { DemoCardList } from "@/lib/demo-card-list";
 import { DemoGrid } from "@/lib/demo-grid";
 
 import { ORDERS_CELLS } from "../orders-cells";
-import { ORDER_BAR_FIELDS, ORDERS_GRID_DEF } from "../orders-grid-def";
+import { ORDERS_GRID_DEF } from "../orders-grid-def";
 
 const BOARD_DETAIL_FIELDS = ["customer_name", "total", "created_at"];
 
 export function OrdersFilterBar() {
-  return <FilterBar fields={ORDER_BAR_FIELDS} />;
+  return <FilterBar />;
 }
 
 export function OrdersFilterSidebar() {

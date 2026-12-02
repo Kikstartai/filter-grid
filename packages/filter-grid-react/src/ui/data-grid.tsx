@@ -54,6 +54,7 @@ import {
   useRowsState,
   useMatchingCount,
   useCapabilities,
+  useFilterDefs,
   useExplain,
   useAvailability,
   useQueryState,
@@ -157,13 +158,26 @@ function useGridReorder() {
   };
 }
 
-function useSortReasons(): Record<string, string> {
+function listMarkedFields(
+  def: BaseGridDef,
+  mark: "sortable" | "filterable",
+): Set<string> {
+  return new Set(
+    def.fields
+      .filter((field) => field[mark] === true)
+      .map((field) => field.key),
+  );
+}
+
+function useSortReasons(sortable: Set<string>): Record<string, string> {
   const explain = useExplain();
   const availability = useAvailability();
   const { sortFields, thenByFields } = useCapabilities();
   const unavailable = [...new Set([...sortFields, ...thenByFields])].filter(
     (key) =>
-      !availability.sorts.includes(key) && !availability.thenBy.includes(key),
+      sortable.has(key) &&
+      !availability.sorts.includes(key) &&
+      !availability.thenBy.includes(key),
   );
   return Object.fromEntries(
     unavailable.map((key) => [
@@ -182,15 +196,18 @@ function useGridControls() {
   const availability = useAvailability();
   const { dispatch } = useFilterGridActions();
   const { state: columns, store } = useColumns();
-  const sortReasons = useSortReasons();
+  const sortable = listMarkedFields(def, "sortable");
+  const filterable = listMarkedFields(def, "filterable");
+  const sortReasons = useSortReasons(sortable);
+  const filterDefs = useFilterDefs();
   return {
     fields: def.fields,
     keyField: resolveKeyField(def),
     columns,
     onColumnsChange: store.setColumns,
     sorts: query.sort,
-    sortableFields: availability.sorts,
-    addableSortFields: availability.thenBy,
+    sortableFields: availability.sorts.filter((key) => sortable.has(key)),
+    addableSortFields: availability.thenBy.filter((key) => sortable.has(key)),
     sortReasons,
     onSortChange: (field: string, direction: SortDirection) =>
       dispatch({ type: "setSort", field, direction }),
@@ -198,10 +215,16 @@ function useGridControls() {
       dispatch({ type: "addSort", field, direction }),
     onSortRemove: (field: string) => dispatch({ type: "removeSort", field }),
     filters: Object.fromEntries(
-      listFilterFields(def, source.capabilities).map((field) => [
-        field.key,
-        <FieldFilter key={field.key} field={field} />,
-      ]),
+      listFilterFields(def, source.capabilities)
+        .filter((field) => filterable.has(field.key))
+        .map((field) => [
+          field.key,
+          <FieldFilter
+            key={field.key}
+            field={field}
+            def={filterDefs.find((item) => item.name === field.key)}
+          />,
+        ]),
     ),
     activeFilters: listFilteredFields(query),
   };

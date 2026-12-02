@@ -1,5 +1,7 @@
 import type { BaseGridDef, FieldOption, GridRow } from "@kikstart/filter-grid";
 
+import { markFields } from "@/lib/grid-defs";
+
 export const EDITING_ROW_COUNT = 120;
 export const EDITING_FACET_FIELDS = ["status"];
 export const EDITING_FILTER_FIELDS = [
@@ -64,49 +66,52 @@ export const EDITING_GRID_DEF: BaseGridDef = {
   defaultSort: [{ field: "number", direction: "asc" }],
   totalFields: ["budget"],
   searchFields: ["title", "owner"],
-  fields: [
-    {
-      key: "number",
-      label: "Task",
-      type: "integer",
-      grouping: false,
-      width: 80,
-      pinned: true,
-    },
-    { key: "title", label: "Title", type: "text", width: 220 },
-    { key: "note", label: "Note", type: "text", nullable: true, width: 200 },
-    { key: "owner", label: "Owner", type: "text", width: 150 },
-    {
-      key: "status",
-      label: "Status",
-      type: "enum",
-      options: STATUSES,
-      width: 120,
-      render: "badge",
-      tones: { draft: "neutral", active: "info", paused: "warning" },
-    },
-    { key: "points", label: "Points", type: "integer", width: 90 },
-    {
-      key: "ratio",
-      label: "Ratio",
-      type: "decimal",
-      nullable: true,
-      width: 90,
-    },
-    { key: "budget", label: "Budget", type: "money", width: 120 },
-    { key: "done", label: "Done", type: "boolean", width: 80 },
-    {
-      key: "tags",
-      label: "Tags",
-      type: "array",
-      options: TAGS,
-      maxValues: 3,
-      render: "list",
-      width: 170,
-    },
-    { key: "due_on", label: "Due", type: "date", nullable: true, width: 120 },
-    { key: "seen_at", label: "Seen", type: "datetime", width: 170 },
-  ],
+  fields: markFields(
+    [
+      {
+        key: "number",
+        label: "Task",
+        type: "integer",
+        grouping: false,
+        width: 80,
+        pinned: true,
+      },
+      { key: "title", label: "Title", type: "text", width: 220 },
+      { key: "note", label: "Note", type: "text", nullable: true, width: 200 },
+      { key: "owner", label: "Owner", type: "text", width: 150 },
+      {
+        key: "status",
+        label: "Status",
+        type: "enum",
+        options: STATUSES,
+        width: 120,
+        render: "badge",
+        tones: { draft: "neutral", active: "info", paused: "warning" },
+      },
+      { key: "points", label: "Points", type: "integer", width: 90 },
+      {
+        key: "ratio",
+        label: "Ratio",
+        type: "decimal",
+        nullable: true,
+        width: 90,
+      },
+      { key: "budget", label: "Budget", type: "money", width: 120 },
+      { key: "done", label: "Done", type: "boolean", width: 80 },
+      {
+        key: "tags",
+        label: "Tags",
+        type: "array",
+        options: TAGS,
+        maxValues: 3,
+        render: "list",
+        width: 170,
+      },
+      { key: "due_on", label: "Due", type: "date", nullable: true, width: 120 },
+      { key: "seen_at", label: "Seen", type: "datetime", width: 170 },
+    ],
+    { sortable: "all", filterable: EDITING_FILTER_FIELDS },
+  ),
 };
 
 function createRandom(seed: number): () => number {

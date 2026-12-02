@@ -324,7 +324,12 @@ export {
 } from "./model/edits.ts";
 export {
   FILTER_CONTROLS,
+  listFilterDefOps,
+  listFilterDefs,
+  listSortDefs,
+  resolveFilterField,
   SORT_TYPES,
+  toDefFilter,
   type FilterControl,
   type FilterDef,
   type SortDef,

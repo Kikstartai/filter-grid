@@ -58,6 +58,8 @@ export interface BaseFieldDef {
   wrap?: boolean;
   render?: FieldRender;
   tones?: Record<string, FieldTone>;
+  sortable?: boolean;
+  filterable?: boolean;
 }
 
 export interface SortState {

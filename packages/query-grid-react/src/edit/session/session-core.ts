@@ -22,7 +22,6 @@ import { resolveReadOnlyReason } from "./edit-text.ts";
 
 export interface HeldLeave {
   leave: () => void;
-  stay: () => void;
 }
 
 export interface EditStatus {

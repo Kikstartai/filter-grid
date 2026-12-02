@@ -98,7 +98,15 @@ export function createQueryStore(
     }),
   );
   const change = (patch: Partial<QueryStoreState>) => {
-    store.set(normalizeEdit({ ...store.get(), ...patch }));
+    const current = store.get();
+    const next = normalizeEdit({ ...current, ...patch });
+    const same =
+      next.query === current.query &&
+      next.view === current.view &&
+      next.edit === current.edit;
+    if (!same) {
+      store.set(next);
+    }
   };
   return {
     def,
@@ -123,13 +131,10 @@ export function createQueryStore(
         change({ query: next, historyWrite: resolveHistoryWrite(action) });
       }
     },
-    setView: (view, historyWrite) => {
+    setView: (view, historyWrite = "push") => {
       const current = store.get();
       if (!current.edit && view !== current.view) {
-        change({
-          view,
-          historyWrite: historyWrite === "replace" ? "replace" : "push",
-        });
+        change({ view, historyWrite });
       }
     },
     replace: (

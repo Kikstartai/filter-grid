@@ -223,7 +223,7 @@ interface PrefixedGrid {
 
 function connectGrid(url: UrlValues, prefix: string): PrefixedGrid {
   const store = createQueryStore(DEF, source.capabilities, BASE);
-  const sync = createUrlSync(store, "", (state) =>
+  const sync = createUrlSync(store, (state) =>
     Object.assign(url, toUrlValues(DEF, CAPABILITIES, state, prefix)),
   );
   sync.start();
@@ -274,11 +274,15 @@ describe("two grids on one page", () => {
     const second = connectGrid(url, "b");
     first.store.dispatch({ type: "setSearch", value: "acme" });
     first.store.setView("board");
-    second.sync.navigate(toQueryString(CAPABILITIES, url, "b"), null);
+    second.sync.navigate(toQueryString(CAPABILITIES, url, "b"), () =>
+      toQueryString(CAPABILITIES, url, "b"),
+    );
     expect(second.store.getQuery()).toEqual(BASE);
     expect(second.store.getView()).toBe("grid");
     second.store.dispatch({ type: "setFilter", filter: statusAnyOf(["done"]) });
-    first.sync.navigate(toQueryString(CAPABILITIES, url, "a"), null);
+    first.sync.navigate(toQueryString(CAPABILITIES, url, "a"), () =>
+      toQueryString(CAPABILITIES, url, "a"),
+    );
     expect(first.store.getQuery()).toEqual({ ...BASE, search: "acme" });
     expect(toQueryString(CAPABILITIES, url, "a")).toBe("q=acme&view=board");
     expect(toQueryString(CAPABILITIES, url, "b")).toBe("f.status.any_of=done");

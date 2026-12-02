@@ -11,7 +11,7 @@ import {
 import { createMemorySource } from "@kikstart/query-grid/memory";
 
 import { TEST_GRID_DEF } from "../components/fields.fixture.ts";
-import { encodeStore, encodeUrlState, type UrlState } from "./url-state.ts";
+import { encodeUrlState, type UrlState } from "./url-state.ts";
 import { createUrlSync } from "./url-sync.ts";
 
 const DEF = TEST_GRID_DEF;
@@ -52,14 +52,11 @@ function createHarness(edit = false): Harness {
     replaces += 1;
     replace(...args);
   };
-  const sync = createUrlSync(
-    store,
-    encodeStore(store),
-    (state: UrlState, history) =>
-      written.push({
-        queryString: encodeUrlState(DEF, source.capabilities, state),
-        history,
-      }),
+  const sync = createUrlSync(store, (state: UrlState, history) =>
+    written.push({
+      queryString: encodeUrlState(DEF, source.capabilities, state),
+      history,
+    }),
   );
   sync.start();
   return { store, written, replaced: () => replaces, sync };
@@ -88,7 +85,7 @@ describe("createUrlSync", () => {
   test("the URL catching up with the store is an echo: nothing is replaced or written", () => {
     const { store, written, replaced, sync } = createHarness();
     store.dispatch(setStatus(["open"]));
-    sync.navigate(written[0].queryString, written[0].queryString);
+    sync.navigate(written[0].queryString, () => written[0].queryString);
     expect(replaced()).toBe(0);
     expect(written).toHaveLength(1);
   });
@@ -96,7 +93,7 @@ describe("createUrlSync", () => {
   test("a torn value, which the real URL does not hold, is skipped", () => {
     const { store, replaced, sync } = createHarness();
     store.dispatch(setStatus(["open"]));
-    sync.navigate("f.status.any_of=open&q=stale", "");
+    sync.navigate("f.status.any_of=open&q=stale", () => "");
     expect(replaced()).toBe(0);
     expect(store.getQuery().filters).toEqual([statusFilter(["open"])]);
   });
@@ -104,7 +101,7 @@ describe("createUrlSync", () => {
   test("a navigation the real URL holds dispatches exactly one replace and writes nothing", () => {
     const { store, written, replaced, sync } = createHarness();
     store.dispatch(setStatus(["open"]));
-    sync.navigate("", "");
+    sync.navigate("", () => "");
     expect(replaced()).toBe(1);
     expect(store.getQuery().filters).toEqual([]);
     expect(written).toHaveLength(1);
@@ -112,7 +109,7 @@ describe("createUrlSync", () => {
 
   test("a real URL that repeats a single-value key still matches the value nuqs reads from it", () => {
     const { store, replaced, sync } = createHarness();
-    sync.navigate("q=apple", "q=apple&q=pear");
+    sync.navigate("q=apple", () => "q=apple&q=pear");
     expect(replaced()).toBe(1);
     expect(store.getQuery().search).toBe("apple");
   });
@@ -120,7 +117,7 @@ describe("createUrlSync", () => {
   test("a URL the def cannot hold seeds the store and is not rewritten", () => {
     const { store, written, sync } = createHarness();
     store.dispatch(setStatus(["open"]));
-    sync.navigate("f.nope=1&view=sideways", "f.nope=1&view=sideways");
+    sync.navigate("f.nope=1&view=sideways", () => "f.nope=1&view=sideways");
     expect(store.getQuery()).toEqual(defaultQuery(DEF));
     expect(written).toHaveLength(1);
   });
@@ -129,7 +126,7 @@ describe("createUrlSync", () => {
     const { store, written, sync } = createHarness(true);
     store.dispatch(setStatus(["open"]));
     expect(written).toHaveLength(0);
-    sync.navigate("f.status.any_of=open", "f.status.any_of=open");
+    sync.navigate("f.status.any_of=open", () => "f.status.any_of=open");
     expect(store.getEdit()).toBe(false);
     expect(store.getQuery().filters).toEqual([statusFilter(["open"])]);
     expect(written).toHaveLength(0);
@@ -137,7 +134,7 @@ describe("createUrlSync", () => {
 
   test("without a real URL, as on the static provider, the given value is followed", () => {
     const { store, replaced, sync } = createHarness();
-    sync.navigate("f.status.any_of=done", null);
+    sync.navigate("f.status.any_of=done", () => "f.status.any_of=done");
     expect(replaced()).toBe(1);
     expect(store.getQuery().filters).toEqual([statusFilter(["done"])]);
   });

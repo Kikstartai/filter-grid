@@ -84,8 +84,11 @@ export function useEditMode(): boolean {
 
 export function useEditLock(): string | null {
   const messages = useMessages();
+  const { def } = useQueryGridMeta();
   const editing = useEditMode();
-  return editing ? messages.reasons.edit_mode({ label: "", op: "" }) : null;
+  return editing
+    ? formatReason(messages, def, { code: "edit_mode", field: null, op: null })
+    : null;
 }
 
 export function useCapabilities(): DataSourceCapabilities {

@@ -12,43 +12,41 @@ export type UrlWriter = (state: UrlState, history: HistoryWrite) => void;
 
 export interface UrlSync {
   start: () => () => void;
-  navigate: (queryString: string, location: string | null) => void;
+  navigate: (queryString: string, readLocation: () => string) => void;
 }
 
-export function createUrlSync(
-  query: QueryStore,
-  queryString: string,
-  write: UrlWriter,
-): UrlSync {
-  let known = queryString;
+export function createUrlSync(query: QueryStore, write: UrlWriter): UrlSync {
+  const { def, capabilities } = query;
   const canonical = (raw: string) =>
-    encodeUrlState(
-      query.def,
-      query.capabilities,
-      readUrlState(query.def, query.capabilities, raw),
-    );
+    encodeUrlState(def, capabilities, readUrlState(def, capabilities, raw));
+  let known = encodeStore(query);
+  const flush = () => {
+    const target = encodeStore(query);
+    if (target === known) {
+      return;
+    }
+    known = target;
+    write(readStoreState(query), query.getHistoryWrite());
+  };
   return {
-    start: () =>
-      query.subscribe(() => {
-        const target = encodeStore(query);
-        if (target === known) {
-          return;
-        }
-        known = target;
-        write(readStoreState(query), query.getHistoryWrite());
-      }),
-    navigate: (next, location) => {
-      if (next === encodeStore(query)) {
-        known = next;
+    start: () => {
+      flush();
+      return query.subscribe(flush);
+    },
+    navigate: (next, readLocation) => {
+      if (next === known) {
         return;
       }
-      const target = canonical(next);
-      if (location !== null && target !== canonical(location)) {
+      const state = readUrlState(def, capabilities, next);
+      const target = encodeUrlState(def, capabilities, state);
+      const location = readLocation();
+      if (location !== next && target !== canonical(location)) {
         return;
       }
-      const state = readUrlState(query.def, query.capabilities, next);
       known = target;
-      query.replace(state.query, state.view, "replace", state.edit);
+      if (target !== encodeStore(query)) {
+        query.replace(state.query, state.view, "replace", state.edit);
+      }
     },
   };
 }

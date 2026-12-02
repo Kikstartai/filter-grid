@@ -21,6 +21,7 @@ export interface SavingDeps {
 export interface Saving {
   save: (stay?: boolean) => Promise<boolean>;
   cancel: () => void;
+  dropDrafts: () => boolean;
 }
 
 export function createSaving(
@@ -69,7 +70,17 @@ export function createSaving(
     core.announce(failure);
   };
 
+  const dropDrafts = () => {
+    if (core.status.get().saving) {
+      return false;
+    }
+    text.cancel();
+    drafts.reset();
+    core.patch({ notice: null, failure: null, prompt: null });
+    return true;
+  };
   return {
+    dropDrafts,
     save: async (stay = false) => {
       text.end();
       const held = problems.getUnavailableReason();
@@ -112,13 +123,9 @@ export function createSaving(
       return true;
     },
     cancel: () => {
-      if (core.status.get().saving) {
-        return;
+      if (dropDrafts()) {
+        query.setEdit(false);
       }
-      text.cancel();
-      drafts.reset();
-      core.patch({ notice: null, failure: null });
-      query.setEdit(false);
     },
   };
 }

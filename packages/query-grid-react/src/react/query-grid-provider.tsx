@@ -212,9 +212,7 @@ function useGridSession(
   write: UrlWriter,
 ): GridSession {
   const [value] = useState(() => createValue(props, source, queryString));
-  const [sync] = useState(() =>
-    createUrlSync(value.state.query, queryString, write),
-  );
+  const [sync] = useState(() => createUrlSync(value.state.query, write));
   return { value, sync };
 }
 
@@ -256,8 +254,7 @@ export function QueryGridProvider(props: QueryGridProviderProps) {
   useEffect(() => session.sync.start(), [session.sync]);
   // nuqs reports a URL change only through its hook, and listening to popstate directly would miss a same-page link.
   useLayoutEffect(() => {
-    session.sync.navigate(
-      queryString,
+    session.sync.navigate(queryString, () =>
       normalizeQueryString(capabilities, window.location.search, prefix),
     );
   }, [session.sync, queryString, capabilities, prefix]);
@@ -281,7 +278,7 @@ export function StaticQueryGridProvider(props: StaticQueryGridProviderProps) {
   );
   const session = useGridSession(props, source, queryString, ignoreWrite);
   useEffect(() => {
-    session.sync.navigate(queryString, null);
+    session.sync.navigate(queryString, () => queryString);
   }, [session.sync, queryString]);
   useSavedViewsRestore(session);
 

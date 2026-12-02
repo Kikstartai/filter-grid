@@ -18,9 +18,7 @@ export function PhoneDefaultView({ view }: PhoneDefaultViewProps) {
     if (chosen || !matchMedia(PHONE_QUERY).matches) {
       return;
     }
-    // The grid starts writing the URL in its own mount effect, which runs after this one, so the switch waits a task.
-    const timer = setTimeout(() => setView(view, "replace"));
-    return () => clearTimeout(timer);
+    setView(view, "replace");
   }, [setView, view]);
   return null;
 }

@@ -242,7 +242,7 @@ interface Discarded {
 }
 
 interface DiscardNoticeProps {
-  discarded: Discarded | null;
+  discarded: Discarded;
 }
 
 // The notice stays until the query moves on, so it describes the page it was shown on.
@@ -250,7 +250,7 @@ function DiscardNotice({ discarded }: DiscardNoticeProps) {
   const messages = useMessages();
   const locale = useLocale();
   const query = useQueryState();
-  if (discarded === null || discarded.query !== query) {
+  if (discarded.query !== query) {
     return null;
   }
   return (
@@ -333,7 +333,7 @@ export function EditableDataGrid({
       >
         <GridEditContext value={grid}>
           {open ? <SessionChrome open={open} /> : null}
-          <DiscardNotice discarded={discarded} />
+          {discarded ? <DiscardNotice discarded={discarded} /> : null}
           <EditableGrid {...props}>{children}</EditableGrid>
         </GridEditContext>
       </div>

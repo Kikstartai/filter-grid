@@ -11,7 +11,7 @@ export interface LeavingDeps {
 }
 
 export interface Leaving {
-  holdLeave: (leave: () => void, stay?: () => void) => boolean;
+  holdLeave: (leave: () => void) => boolean;
   answerPrompt: (answer: PromptAnswer) => Promise<void>;
   watchQuery: () => () => void;
   listen: () => () => void;
@@ -44,23 +44,20 @@ export function createLeaving(
   const { drafts, query } = core;
   const hasDrafts = () => drafts.getSummary().changes > 0;
 
-  const holdLeave = (leave: () => void, stay: () => void = () => undefined) => {
+  const holdLeave = (leave: () => void) => {
     text.end();
     if (!hasDrafts()) {
       return false;
     }
-    core.patch({ prompt: { leave, stay } });
+    core.patch({ prompt: { leave } });
     return true;
   };
 
   const discard = () => {
     const changes = drafts.getSummary().changes;
-    if (changes === 0 || core.status.get().saving) {
+    if (changes === 0 || !saving.dropDrafts()) {
       return;
     }
-    text.cancel();
-    drafts.reset();
-    core.patch({ notice: null, failure: null, prompt: null });
     const { messages, locale } = core.settings().text;
     core.announce(messages.editDiscarded(countParams(changes, locale)));
     core.onDiscard(changes);
@@ -88,20 +85,17 @@ export function createLeaving(
       }
       core.patch({ prompt: null });
       if (answer === "keep") {
-        held.stay();
         return;
       }
       if (answer === "discard") {
-        drafts.reset();
+        saving.dropDrafts();
         held.leave();
         return;
       }
       const saved = !hasDrafts() || (await saving.save(true));
       if (saved) {
         held.leave();
-        return;
       }
-      held.stay();
     },
     listen: () => {
       const stopQuery = watchQuery();

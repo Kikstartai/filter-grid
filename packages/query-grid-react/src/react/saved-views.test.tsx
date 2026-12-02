@@ -182,7 +182,7 @@ describe("saved view actions", () => {
     state.columns.setColumns(columns);
     await actions.saveView("Open");
     const writes: HistoryWrite[] = [];
-    const sync = createUrlSync(state.query, OPEN, (_, history) =>
+    const sync = createUrlSync(state.query, (_, history) =>
       writes.push(history),
     );
     const stop = sync.start();

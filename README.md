@@ -1,6 +1,6 @@
 # query-grid
 
-A composable filter and data grid for Postgres tables of any size, built on [UI SDK](https://ui-sdk.dev). A server grid declares its indexes, and they decide what it can filter and sort. With `enforceIndexes` (the default) the controls allow only what those indexes answer and the server refuses everything else; an application that opts out gets every operator, Match any, search, grouping and live summaries on the fields its indexes cover.
+A composable filter and data grid for Postgres tables of any size, built on [UI SDK](https://ui-sdk.dev). A server grid declares its indexes, and they decide what it can filter and sort. With `enforceIndexes` (the default) the controls allow only what those indexes answer and the server refuses everything else; an application that opts out gets every operator, Match any, search, grouping and live summaries on its indexed fields.
 
 Live demo: https://query-grid.vercel.app
 
@@ -94,7 +94,7 @@ export const ORDERS_GRID_DEF = {
 } satisfies PostgresGridDef;
 ```
 
-- **`indexes`** are what this grid can filter and sort: only a field an index names, in any position, gets a filter or a sort. `enforceIndexes` is left out, so it is true and the grid is held to what those indexes answer (see "What runs"). `enforceIndexes: false` is the opt-out: every operator of a covered field's kind, Match any, the search, grouping and live summaries.
+- **`indexes`** are what this grid can filter and sort: only a field an index names, in any position, gets a filter or a sort. `enforceIndexes` is left out, so it is true and the grid is held to what those indexes answer (see "What runs"). `enforceIndexes: false` is the opt-out: every operator of an indexed field's kind, Match any, the search, grouping and live summaries.
 - The React package reads the fields, the sort, `laneField` and the totals, and ignores `table`.
 - The Postgres package reads the fields, `enforceIndexes`, the indexes, the totals and `table`.
 - **Indexes are a declaration, not a build step.** The library reads them to decide what is available and ships no schema tooling: the application creates the matching indexes in its own schema, however it manages one. The demo's are plain SQL files under `apps/demo/db`.
@@ -217,12 +217,12 @@ import { NuqsAdapter } from "nuqs/adapters/next/app";
 
 ## What runs
 
-A server grid always declares its indexes, and they are the one declaration of what it can filter and sort: whichever way the def is set, the UI offers a filter or a sort only on a field an index covers, that is, a field any index names, in any position. `enforceIndexes` on `BaseGridDef` decides how far they reach. It defaults to true.
+A server grid always declares its indexes, and they are the one declaration of what it can filter and sort: whichever way the def is set, the UI offers a filter or a sort only on an indexed field, that is, a field any index names, in any position. `enforceIndexes` on `BaseGridDef` decides how far they reach. It defaults to true.
 
 | Indexes                     | Enforced (the default)                                                    | Not enforced (`enforceIndexes: false`)                         |
 | --------------------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| a filter                    | only when a declared index answers that operator on that field            | every operator of a covered field's kind, negations included   |
-| a sort                      | a sort index's sort columns; a then-by follows a declared composite order | any covered column with a value in every row, mixed directions |
+| a filter                    | only when a declared index answers that operator on that field            | every operator of an indexed field's kind, negations included  |
+| a sort                      | a sort index's sort columns; a then-by follows a declared composite order | any indexed column with a value in every row, mixed directions |
 | Match any, search, grouping | unavailable                                                               | available                                                      |
 | the count                   | capped at `countCap` and shown as "10,000+"; Exact count unavailable      | capped, with Exact count on request                            |
 | totals and facets           | unavailable                                                               | live and exact                                                 |
@@ -234,7 +234,7 @@ A server grid always declares its indexes, and they are the one declaration of w
 
 One derivation in core feeds the browser and the server for all three: `enforceIndexes`, and a client grid, change the input to the `OPERATORS` lookup, never whether it runs.
 
-**Enforced**, availability is a lookup in the `OPERATORS` table: an operator is available on a field when a declared index of one of the kinds that entry names covers that field. It is also the audit of which index answers which operator:
+**Enforced**, availability is a lookup in the `OPERATORS` table: an operator is available on a field when a declared index of one of the kinds that entry names indexes that field. It is also the audit of which index answers which operator:
 
 | Operator                                               | Field kinds        | Answered by                                             |
 | ------------------------------------------------------ | ------------------ | ------------------------------------------------------- |
@@ -248,11 +248,11 @@ One derivation in core feeds the browser and the server for all three: `enforceI
 
 - **Per field and operator, not per combination.** A filter one index answers and a sort another index answers are both available. The lookup does not predict cost and does not check the database: the declared indexes are a promise the application keeps.
 - **Browser-only intent still works.** `in_period` becomes a `between` and `none_of` on fixed values becomes `any_of` the rest before the query leaves the browser, so both are available wherever the literal filter is.
-- **The server checks again.** `createGridHandler` runs the same derivation and refuses with a reason code before any SQL exists, so a typed URL or an agent's request cannot run one: a filter on a field no index covers whatever the setting, and while indexes are enforced anything they do not answer.
+- **The server checks again.** `createGridHandler` runs the same derivation and refuses with a reason code before any SQL exists, so a typed URL or an agent's request cannot run one: a filter on a field no index names whatever the setting, and while indexes are enforced anything they do not answer.
 
 | Code                | Refused                                      |
 | ------------------- | -------------------------------------------- |
-| `unindexed_query`   | a filter on a field no index covers          |
+| `unindexed_query`   | a filter on a field no index names           |
 | `filter_unindexed`  | a filter no declared index answers           |
 | `sort_unindexed`    | a sort that is no sort index's first column  |
 | `then_by_unindexed` | a then-by outside a declared composite order |
@@ -285,8 +285,8 @@ interface DataSourceCapabilities {
 ```
 
 - Core's `listGridCapabilities(def)` builds it from the def's indexes and `enforceIndexes`, so the controls allow exactly what the handler accepts. `createHttpSource` calls it once per source.
-- `memoryCapabilities(def)` builds it for the in-memory source through the same derivation, covering every field as if enforcement were off.
-- **What may be filtered comes from the data alone.** A field def says nothing about filtering. `filterOps` names, per field, the operators the grid allows: on a covered field, the indexed ones while indexes are enforced and every operator of the field's kind when they are not; on a client grid, every operator of every field's kind. `canRun` then says, query by query, what can run now. An operator that cannot be used now stays in the menu, disabled, with its reason.
+- `memoryCapabilities(def)` builds it for the in-memory source through the same derivation, treating every field as indexed, as if enforcement were off.
+- **What may be filtered comes from the data alone.** A field def says nothing about filtering. `filterOps` names, per field, the operators the grid allows: on an indexed field, the ones its indexes answer while indexes are enforced and every operator of the field's kind when they are not; on a client grid, every operator of every field's kind. `canRun` then says, query by query, what can run now. An operator that cannot be used now stays in the menu, disabled, with its reason.
 - Every function that decides availability takes the capabilities: the provider's URL guard, `applyAction`, `listAvailability`, the sort control, the search, the facet panel and the board. `useCapabilities()` reads them in React.
 
 ## The two patterns
@@ -599,7 +599,7 @@ indexes: [
 ],
 ```
 
-- **Indexes not enforced:** any covered column with a value in every row sorts, and a further column may run either way. A nullable or an array field is never a sort column on a server grid, and neither is the key.
+- **Indexes not enforced:** any indexed column with a value in every row sorts, and a further column may run either way. A nullable or an array field is never a sort column on a server grid, and neither is the key.
 - **Indexes enforced:** a column sorts when it is a sort index's first column, and a further column follows a declared composite order. An index with several `sort` columns declares that order: one btree over the filter columns, the sort columns and the key, read forward or backward, so every column runs the same way. `item_count desc, total desc` and `asc, asc` are that index's; `desc, asc` is not.
 - **A client grid** sorts by any fields, each its own way, with no limit.
 - **The key breaks ties the first column's way**, in Postgres and in memory, so the two page identically. A page is one row comparison over the whole sort key, `(item_count, total, id) < ($1, $2, $3)`, or spelled out column by column when the directions mix.
@@ -989,9 +989,9 @@ A source carries its own capabilities. Create it once per mount, because it hold
 
 ### Field defs and indexes
 
-One field description drives the grid and the filters. Core's `BaseFieldDef` carries `key`, `label`, `type`, `options`, a `lookup` for large option lists, `maxValues`, `nullable`, a `currency` on a money field, `grouping: false` on an integer that names a row rather than counts, and layout hints (`width`, `pinned`, `hidden`, `wrap`). The React package's `FieldDef` extends it with `cell`; the Postgres package never reads it. A core `BaseGridDef` is an `id`, the fields, the default order (`defaultSort`, a list of one to three sort columns), `enforceIndexes`, the lane field, the total fields, `searchFields`, `reorderField` and `key`, the field that names a row (`id` when left out); `readRowKey(def, row)` reads it. On a Postgres grid the key field's name is its column. A field says nothing about filtering.
+One field description drives the grid and the filters. Core's `BaseFieldDef` carries `key`, `label`, `type`, `options`, a `lookup` for large option lists, `maxValues`, `nullable`, a `currency` on a money field, `grouping: false` on an integer that names a row rather than counts, and layout hints (`width`, `pinned`, `hidden`, `wrap`). A cell of the application's lives apart from the def, in the layout's `cells`. A core `BaseGridDef` is an `id`, the fields, the default order (`defaultSort`, a list of one to three sort columns), `enforceIndexes`, the lane field, the total fields, `searchFields`, `reorderField` and `key`, the field that names a row (`id` when left out); `readRowKey(def, row)` reads it. On a Postgres grid the key field's name is its column. A field says nothing about filtering.
 
-An index is the unit the lookup reads, and the covered fields are every field an index names:
+An index is the unit the lookup reads, and the indexed fields are every field an index names:
 
 ```ts
 // A btree over the filter columns, the sort columns and the key.
@@ -1036,7 +1036,7 @@ Every bound control renders from `listAvailability(def, query, capabilities)` an
 
 ### The server refuses the rest
 
-Every runner function calls `assertDeclared` before any SQL exists: an operator outside the field's kind, a browser-only operator, a value outside its type, too many values or filters, an undecodable cursor, and anything `validateQueryIndexes` names (a field no index covers, and while indexes are enforced anything they do not answer), throws `QueryRejected`, which carries a code and params and which `createGridHandler` returns as a 400. Values are bound parameters; identifiers come only from the def and must be plain. A page is capped at 1,000 rows per request whatever the client asks for.
+Every runner function calls `assertDeclared` before any SQL exists: an operator outside the field's kind, a browser-only operator, a value outside its type, too many values or filters, an undecodable cursor, and anything `validateQueryIndexes` names (a field no index names, and while indexes are enforced anything they do not answer), throws `QueryRejected`, which carries a code and params and which `createGridHandler` returns as a 400. Values are bound parameters; identifiers come only from the def and must be plain. A page is capped at 1,000 rows per request whatever the client asks for.
 
 ### Keyset paging
 

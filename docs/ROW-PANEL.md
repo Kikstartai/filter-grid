@@ -96,7 +96,7 @@ While the panel is open it shows the active row, as the reading pane in Outlook 
 - A preset no index answers is unavailable with its reason.
 - A user can change a preset's query and save the result as a view of their own.
 
-### Coverage
+### Filled counts
 
 - A def may name `filledFields`. For each, the grid shows how many of the matching rows have a value, as a count and a percent with a bar.
 - It follows the rule totals follow: counted live over every matching row when indexes are not enforced, otherwise unavailable with its reason.
@@ -104,7 +104,7 @@ While the panel is open it shows the active row, as the reading pane in Outlook 
 
 ### Header slots
 
-- `headerExtra`: a function of the field that fills a second row under the column headers. Coverage uses it.
+- `headerExtra`: a function of the field that fills a second row under the column headers. Filled counts use it.
 - `headerMenuItems`: a function of the field that adds the application's items at the foot of the column menu, with `onHeaderAction` as the callback.
 
 ### Row actions that know their target
@@ -206,12 +206,12 @@ Each phase is one commit series, checked and driven by hand before the next star
   5. Change a filter, then save as a new view. The preset is unchanged.
 - **Done:** every journey passes both ways and every check passes.
 
-### Phase 3: header slots and coverage
+### Phase 3: header slots and filled counts
 
 - **Build:** `headerExtra`, `headerMenuItems` and `filledFields` end to end.
 - **Journeys:**
   1. The small grid shows a filled percent under two columns. Add a filter. Both change with the count.
-  2. On the large grid, with its indexes enforced, coverage is unavailable and says why.
+  2. On the large grid, with its indexes enforced, filled counts are unavailable and say why.
   3. Open a column menu and pick the demo's own item. Its callback fires with that field.
 - **Done:** every journey passes both ways, and the database checks pass.
 

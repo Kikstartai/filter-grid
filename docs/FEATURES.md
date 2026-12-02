@@ -2,10 +2,10 @@
 
 What query-grid does, by area. Every feature here is **Have** unless it is marked **Planned**. Two features are planned: live updates, deferred for now, and the other editors.
 
-A server grid always declares its indexes, and they are the one declaration of what it can filter and sort: filters and sorts are offered only on fields an index covers. `enforceIndexes` on the def decides how far they reach:
+A server grid always declares its indexes, and they are the one declaration of what it can filter and sort: filters and sorts are offered only on indexed fields. `enforceIndexes` on the def decides how far they reach:
 
 - **Enforced (the default):** an operator or sort is available only when a declared index answers it, read from the `OPERATORS` table, and the server refuses the rest. Match any, the search, grouping, Exact count, totals and facets are unavailable, each with its reason.
-- **Not enforced (`enforceIndexes: false`):** a covered field offers every operator of its kind, negations included, and Match any, the search, grouping, Exact count, totals and facets are available, computed live.
+- **Not enforced (`enforceIndexes: false`):** an indexed field offers every operator of its kind, negations included, and Match any, the search, grouping, Exact count, totals and facets are available, computed live.
 
 A client grid holds its rows in memory and declares no indexes: every field takes every operator and sort, as if enforcement were off on every field.
 
@@ -48,7 +48,7 @@ A client grid holds its rows in memory and declares no indexes: every field take
 - **Facet panel.** Click a value to filter by it, with its count beside it.
 - **Lookup picker.** A combobox with chips that loads its options from the server.
 - **Operator changes keep the value.** Between 5 and 9 turned into greater than keeps greater than 5.
-- **The server agrees.** It refuses a filter on a field no index covers, and while indexes are enforced any query they do not answer, with the reason's code, so a typed URL cannot run one.
+- **The server agrees.** It refuses a filter on a field no index names, and while indexes are enforced any query they do not answer, with the reason's code, so a typed URL cannot run one.
 
 ## Search
 
@@ -58,10 +58,10 @@ A client grid holds its rows in memory and declares no indexes: every field take
 
 ## Sorting
 
-- **Header sort.** Click a column an index covers to sort by it; while indexes are enforced, only on a sort index's sort columns.
+- **Header sort.** Click an indexed column to sort by it; while indexes are enforced, only on a sort index's sort columns.
 - **Up to three columns.** Shift+click adds a column, turns it, then removes it; the header shows the direction and the column's place.
 - **Sort control.** A sort select with Then by and a direction button per column, plus a sort chip.
-- **Composite orders.** While indexes are enforced a then-by follows an order an index declares, every column one way; when they are not, any further covered column runs, each its own way.
+- **Composite orders.** While indexes are enforced a then-by follows an order an index declares, every column one way; when they are not, any further indexed column runs, each its own way.
 - **Default order.** One to three columns; Reset and every fallback return to it.
 - **Stable paging.** The row key breaks ties, so pages never skip or repeat a row.
 - **Manual order.** Sort by the order users drag rows into (see Rows).
@@ -192,7 +192,7 @@ Text cells edit today. The design, the keys and the plan for the other editors a
 - **Routes.** Page, count, total, facets, groups, limits and export built in; lookup options, lane transitions, lane moves and manual order through the application's callbacks, and cell edits with the `edit` option.
 - **Any database driver.** The application passes in the function that runs SQL; `createPgExecutor(pool)` in `./pg` is that function for `pg`.
 - **Def validation.** A def is checked against Postgres's rules.
-- **Refusals before SQL.** A filter on a field no index covers, and while indexes are enforced any query they do not answer, is refused with its reason's code before any SQL exists; values are always bound parameters.
+- **Refusals before SQL.** A filter on a field no index names, and while indexes are enforced any query they do not answer, is refused with its reason's code before any SQL exists; values are always bound parameters.
 - **Moves are the application's.** The library writes no move SQL: the application's callbacks change a lane and place a row.
 - **Limits per grid.** Page size 200 (at most 1,000), count cap 10,000, export 50,000 and edit 500 by default, each set on the def and read by the browser.
 - **Cancelled requests.** A request the browser drops cancels its statement.

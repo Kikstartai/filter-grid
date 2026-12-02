@@ -217,7 +217,9 @@ export function listSearchFields(def: BaseGridDef): string[] {
 export function listFacetFields<F extends BaseFieldDef>(
   def: BaseGridDef<F>,
 ): F[] {
-  return def.fields.filter((field) => field.options !== undefined);
+  return def.fields.filter(
+    (field) => field.options !== undefined && field.type !== "array",
+  );
 }
 
 export function listTotalFields<F extends BaseFieldDef>(

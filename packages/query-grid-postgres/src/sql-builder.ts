@@ -617,7 +617,13 @@ export function buildFacetSql(
   };
 }
 
-// Two levels are one statement grouped by both fields, so every header and its children come from one read.
+function labelOf(def: PostgresGridDef, field: BaseFieldDef): string | null {
+  return field.lookup
+    ? `min(${column(requireField(def, field.lookup.labelField).key)})::text`
+    : null;
+}
+
+// Two levels are one statement: every pair is counted, each parent's count and sums are the window total over all its pairs, and only the largest parents and, under each, the largest children are kept.
 export function buildGroupSql(
   def: PostgresGridDef,
   query: QueryState,
@@ -637,19 +643,30 @@ export function buildGroupSql(
     cursor: null,
   });
   const name = column(field.key);
-  const label = field.lookup
-    ? `, min(${column(requireField(def, field.lookup.labelField).key)})::text AS label`
-    : "";
+  const label = labelOf(def, field);
   const sums = sumList(def);
+  const labelColumn = label ? `, ${label} AS label` : "";
   if (subkey === undefined) {
     return {
-      text: `SELECT ${name}::text AS value${label}, count(*)::float8 AS count${sums} FROM ${from(def)}${whereClause(clauses)} GROUP BY ${name} ORDER BY count(*) DESC, ${name} LIMIT ${limit + 1}`,
+      text: `SELECT ${name}::text AS value${labelColumn}, count(*)::float8 AS count${sums} FROM ${from(def)}${whereClause(clauses)} GROUP BY ${name} ORDER BY count(*) DESC, ${name} LIMIT ${limit + 1}`,
       values: params.values,
     };
   }
-  const subname = column(requireField(def, subkey).key);
+  const subfield = requireField(def, subkey);
+  const subname = column(subfield.key);
+  const sublabel = labelOf(def, subfield);
+  const totals = (def.totalFields ?? []).map(sumColumn);
+  const parentSums = totals
+    .map(
+      (total) =>
+        `, sum(pairs.${total}) OVER (PARTITION BY pairs.value) AS parent_${total}`,
+    )
+    .join("");
+  const pairs = `SELECT ${name}::text AS value${labelColumn}, ${subname}::text AS subvalue${sublabel ? `, ${sublabel} AS sublabel` : ""}, count(*)::float8 AS count${sums} FROM ${from(def)}${whereClause(clauses)} GROUP BY ${name}, ${subname}`;
+  const ranked = `SELECT pairs.*, sum(pairs.count) OVER (PARTITION BY pairs.value) AS parent_count${parentSums}, row_number() OVER (PARTITION BY pairs.value ORDER BY pairs.count DESC, pairs.subvalue) AS child_rank FROM (${pairs}) pairs`;
+  const ordered = `SELECT ranked.*, dense_rank() OVER (ORDER BY ranked.parent_count DESC, ranked.value) AS parent_rank FROM (${ranked}) ranked`;
   return {
-    text: `SELECT ${name}::text AS value${label}, ${subname}::text AS subvalue, count(*)::float8 AS count${sums} FROM ${from(def)}${whereClause(clauses)} GROUP BY ${name}, ${subname} ORDER BY ${name}, count(*) DESC, ${subname} LIMIT ${limit * limit + 1}`,
+    text: `SELECT * FROM (${ordered}) grouped WHERE parent_rank <= ${limit + 1} AND child_rank <= ${limit} ORDER BY parent_rank, child_rank`,
     values: params.values,
   };
 }

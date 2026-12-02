@@ -44,6 +44,7 @@ export function CombineToggle({
     >
       <SegmentedControl
         aria-label={messages.matchMode}
+        aria-description={disabled ? (reason ?? undefined) : undefined}
         data-filter="combine"
         value={value}
         onValueChange={(next: string | null) => {
@@ -53,18 +54,13 @@ export function CombineToggle({
         }}
       >
         <CombineIndicator />
-        <SegmentedControlItem
-          value="and"
-          data-combine="and"
-          aria-description={disabled ? (reason ?? undefined) : undefined}
-        >
+        <SegmentedControlItem value="and" data-combine="and">
           {messages.matchAll}
         </SegmentedControlItem>
         <SegmentedControlItem
           value="or"
           data-combine="or"
           disabled={disabled && value !== "or"}
-          aria-description={disabled ? (reason ?? undefined) : undefined}
         >
           {messages.matchAny}
         </SegmentedControlItem>

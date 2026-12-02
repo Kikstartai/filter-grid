@@ -6,6 +6,7 @@ import { createPgExecutor } from "@kikstart/query-grid-postgres/pg";
 const POOL_MAX = 4;
 const IDLE_MS = 10_000;
 const CONNECT_MS = 5000;
+const STATEMENT_MS = 5000;
 
 function normalizeConnectionString(value: string | undefined): string {
   if (!value) {
@@ -25,6 +26,7 @@ export function createDemoPool(connectionString: string | undefined): Pool {
     max: POOL_MAX,
     idleTimeoutMillis: IDLE_MS,
     connectionTimeoutMillis: CONNECT_MS,
+    statement_timeout: STATEMENT_MS,
   });
   // An idle client the server drops emits an error the pool already handles; without a listener it would end the process.
   pool.on("error", () => undefined);

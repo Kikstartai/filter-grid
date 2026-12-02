@@ -11,7 +11,12 @@ import {
   type IndexedGridDef,
   type SortIndexDef,
 } from "./grid-def.ts";
-import { indexId, isOverlapField, isTextField } from "./indexes.ts";
+import {
+  indexId,
+  isOverlapField,
+  isTextField,
+  listIndexedFields,
+} from "./indexes.ts";
 import type { Problem, ProblemParams } from "./problems.ts";
 import { SORT_MAX } from "./query-state.ts";
 
@@ -206,11 +211,14 @@ export function validateDefaultSort(def: IndexedGridDef): IndexProblem[] {
     });
     return validation.problems;
   }
-  if (validation.problems.length > 0 || !isIndexEnforced(def)) {
+  if (validation.problems.length > 0) {
     return validation.problems;
   }
-  const indexes = listSortIndexes(listGridIndexes(def));
-  if (!indexes.some((index) => isBaseIndex(index, fields))) {
+  const indexes = listGridIndexes(def);
+  const answered = isIndexEnforced(def)
+    ? listSortIndexes(indexes).some((index) => isBaseIndex(index, fields))
+    : fields.every((key) => listIndexedFields(indexes).includes(key));
+  if (!answered) {
     report(validation, "default_sort_no_index", {
       path,
       value: fields.join(">"),

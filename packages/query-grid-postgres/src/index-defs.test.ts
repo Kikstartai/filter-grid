@@ -140,15 +140,21 @@ describe("validateGridDef", () => {
     ).toEqual([]);
   });
 
-  test("with every operation allowed the default order needs no index", () => {
+  test("with indexes not enforced the default order needs only columns an index declares", () => {
     expect(
       validateGridDef({
         ...TEST_DEF,
         enforceIndexes: false,
-        indexes: [],
-        defaultSort: [{ field: "name", direction: "asc" }],
+        defaultSort: [{ field: "region", direction: "asc" }],
       }),
     ).toEqual([]);
+    expect(
+      validateGridDef({
+        ...TEST_DEF,
+        enforceIndexes: false,
+        defaultSort: [{ field: "name", direction: "asc" }],
+      }),
+    ).toEqual(["defaultSort: no index with no filter sorts on exactly name"]);
     expect(
       validateGridDef({
         ...TEST_DEF,

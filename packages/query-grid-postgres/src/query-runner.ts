@@ -220,14 +220,14 @@ function toGroupHeader(
   };
 }
 
-function addSums(
+function readParentSums(
   def: PostgresGridDef,
-  headers: GroupHeader[],
+  row: SummedRow,
 ): Record<string, number> {
   return Object.fromEntries(
-    (def.totalFields ?? []).map((key) => [
-      key,
-      headers.reduce((sum, header) => sum + (header.sums?.[key] ?? 0), 0),
+    (def.totalFields ?? []).map((field) => [
+      field,
+      Number(row[`parent_${sumColumn(field)}`]),
     ]),
   );
 }
@@ -249,22 +249,20 @@ function nestGroups(
     }
     const parent = parents.get(value) ?? {
       ...toGroupHeader(def, row, value),
-      count: 0,
+      count: Number(row.parent_count),
+      sums: readParentSums(def, row),
       children: [],
     };
-    parent.children?.push(toGroupHeader(def, row, subvalue));
+    parent.children?.push({
+      ...toGroupHeader(def, row, subvalue),
+      label:
+        row.sublabel === undefined || row.sublabel === null
+          ? null
+          : String(row.sublabel),
+    });
     parents.set(value, parent);
   }
-  return [...parents.values()]
-    .map((parent) => {
-      const children = parent.children ?? [];
-      return {
-        ...parent,
-        count: children.reduce((sum, child) => sum + child.count, 0),
-        sums: addSums(def, children),
-      };
-    })
-    .sort((a, b) => b.count - a.count);
+  return [...parents.values()];
 }
 
 export async function listGridGroups(
@@ -282,11 +280,11 @@ export async function listGridGroups(
   }
   const rows = await execute<GroupRow>(buildGroupSql(def, query), signal);
   if (query.group.length > 1) {
-    const nested = rows.slice(0, GROUP_LIMIT * GROUP_LIMIT);
+    const kept = rows.filter((row) => Number(row.parent_rank) <= GROUP_LIMIT);
     return {
-      groups: nestGroups(def, query, nested),
+      groups: nestGroups(def, query, kept),
       source: "live",
-      truncated: rows.length > nested.length,
+      truncated: kept.length < rows.length,
     };
   }
   const field = getField(def, key);

@@ -32,7 +32,22 @@ async function cancelStatement(
   }
 }
 
-export function createPgExecutor(pool: Pool): SqlExecutor {
+// A cancel waits for no free connection in a busy pool: it runs on one connection of its own, which closes again once idle.
+function createCancelPool(pool: Pool): Pool {
+  const PoolOf = pool.constructor as new (options: Pool["options"]) => Pool;
+  const cancels = new PoolOf({
+    ...pool.options,
+    max: 1,
+    allowExitOnIdle: true,
+  });
+  cancels.on("error", () => undefined);
+  return cancels;
+}
+
+export function createPgExecutor(
+  pool: Pool,
+  cancels: Pool = createCancelPool(pool),
+): SqlExecutor {
   return async <T extends object>(
     query: { text: string; values: unknown[] },
     signal?: AbortSignal,
@@ -42,7 +57,7 @@ export function createPgExecutor(pool: Pool): SqlExecutor {
     const marker = createStatementMarker();
     const run: Run = { live: true };
     const cancel = () => {
-      void cancelStatement(pool, marker, run);
+      void cancelStatement(cancels, marker, run);
     };
     try {
       signal?.throwIfAborted();

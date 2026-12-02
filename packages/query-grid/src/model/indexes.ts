@@ -51,7 +51,7 @@ function unique(values: string[]): string[] {
   return [...new Set(values)];
 }
 
-function listCoveredFields(indexes: IndexDef[]): string[] {
+export function listIndexedFields(indexes: IndexDef[]): string[] {
   return unique(
     indexes.flatMap((index) => {
       if ("text" in index) {
@@ -69,7 +69,7 @@ function readDeclaredCoverage(def: IndexedGridDef): Coverage {
   const indexes = listGridIndexes(def);
   const sorts = listSortIndexes(indexes);
   return {
-    fields: listCoveredFields(indexes),
+    fields: listIndexedFields(indexes),
     filtered: unique(sorts.flatMap((index) => index.filter)),
     led: unique(sorts.map((index) => index.sort[0])),
     texts: listTextIndexed(indexes),
@@ -347,7 +347,6 @@ function validateCovered(
 }
 
 function validateQuery(
-  def: BaseGridDef,
   coverage: Coverage,
   allowed: Allowed,
   query: QueryState,
@@ -363,7 +362,7 @@ export function validateQueryIndexes(
   query: QueryState,
 ): Problem | null {
   const coverage = readCoverage(def);
-  return validateQuery(def, coverage, listAllowed(def, coverage), query);
+  return validateQuery(coverage, listAllowed(def, coverage), query);
 }
 
 export function isQueryRunnable(
@@ -388,6 +387,6 @@ export function listGridCapabilities(
       coverage.orders === null
         ? []
         : coverage.orders.filter((order) => order.length > 1),
-    canRun: (query) => validateQuery(def, coverage, allowed, query) === null,
+    canRun: (query) => validateQuery(coverage, allowed, query) === null,
   };
 }

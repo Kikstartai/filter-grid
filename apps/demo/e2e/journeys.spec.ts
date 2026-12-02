@@ -85,7 +85,7 @@ test.describe("orders, with every operation not allowed", () => {
     await page.locator("[data-count]").click();
     const matchAll = bar(page).locator('[data-combine="and"]');
     await tabTo(page, matchAll);
-    await expect(matchAll).toHaveAttribute(
+    await expect(bar(page).locator('[data-filter="combine"]')).toHaveAttribute(
       "aria-description",
       "No index answers Match any on this grid.",
     );

@@ -44,7 +44,12 @@ describe("buildGroupSql", () => {
     });
     expect(sql.text).toContain("t.region::text AS subvalue");
     expect(sql.text).toContain("GROUP BY t.status, t.region");
-    expect(sql.text).toContain(`LIMIT ${GROUP_LIMIT * GROUP_LIMIT + 1}`);
+    expect(sql.text).toContain(
+      "sum(pairs.count) OVER (PARTITION BY pairs.value) AS parent_count",
+    );
+    expect(sql.text).toContain(
+      `parent_rank <= ${GROUP_LIMIT + 1} AND child_rank <= ${GROUP_LIMIT}`,
+    );
   });
 
   test("a lookup field also reads its label", () => {
@@ -148,29 +153,27 @@ describe("live group headers", () => {
     ]);
   });
 
-  test("two levels nest each child under its parent, each parent the sum of its children", async () => {
+  test("two levels nest the largest children under the largest parents, each parent its whole count and sums", async () => {
+    const pair = (
+      value: string,
+      subvalue: string,
+      count: number,
+      parent: [number, number],
+    ) => ({
+      value,
+      subvalue,
+      count,
+      total_sum: count * 10,
+      number_sum: count,
+      parent_count: parent[0],
+      parent_total_sum: parent[0] * 10,
+      parent_number_sum: parent[0],
+      parent_rank: parent[1],
+    });
     const { calls, execute } = answering(() => [
-      {
-        value: "done",
-        subvalue: "north",
-        count: 2,
-        total_sum: 20,
-        number_sum: 2,
-      },
-      {
-        value: "open",
-        subvalue: "north",
-        count: 5,
-        total_sum: 50,
-        number_sum: 5,
-      },
-      {
-        value: "open",
-        subvalue: "south",
-        count: 4,
-        total_sum: 40,
-        number_sum: 4,
-      },
+      pair("open", "north", 5, [12, 1]),
+      pair("open", "south", 4, [12, 1]),
+      pair("done", "north", 2, [2, 2]),
     ]);
     const result = await listGridGroups(OPEN_DEF, execute, {
       ...BASE,
@@ -181,6 +184,7 @@ describe("live group headers", () => {
     });
     expect(calls).toHaveLength(1);
     expect(result.source).toBe("live");
+    expect(result.truncated).toBe(false);
     expect(
       result.groups.map((group) => [
         group.value,
@@ -191,8 +195,8 @@ describe("live group headers", () => {
     ).toEqual([
       [
         "open",
-        9,
-        { total: 90, number: 9 },
+        12,
+        { total: 120, number: 12 },
         [
           ["north", 5],
           ["south", 4],
@@ -200,6 +204,37 @@ describe("live group headers", () => {
       ],
       ["done", 2, { total: 20, number: 2 }, [["north", 2]]],
     ]);
+  });
+
+  test("a parent past the group limit is left out and flagged, and each level reads its own label", async () => {
+    const { execute } = answering(() => [
+      {
+        value: "a",
+        label: "Acme",
+        subvalue: "open",
+        sublabel: null,
+        count: 3,
+        parent_count: 3,
+        parent_rank: 1,
+      },
+      {
+        value: "z",
+        label: "Zed",
+        subvalue: "open",
+        sublabel: null,
+        count: 1,
+        parent_count: 1,
+        parent_rank: GROUP_LIMIT + 1,
+      },
+    ]);
+    const result = await listGridGroups(OPEN_DEF, execute, {
+      ...BASE,
+      group: ["status", "region"],
+    });
+    expect(result.truncated).toBe(true);
+    expect(result.groups.map((group) => group.value)).toEqual(["a"]);
+    expect(result.groups[0].label).toBe("Acme");
+    expect(result.groups[0].children?.[0].label).toBeNull();
   });
 });
 

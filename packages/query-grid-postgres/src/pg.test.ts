@@ -33,7 +33,7 @@ function createFakePool(settle: (text: string) => Promise<object[]>) {
 describe("createPgExecutor", () => {
   test("runs each statement with its values on a pooled client, marked so it can be found, and releases the client", async () => {
     const { pool, calls } = createFakePool(async () => [{ count: 3 }]);
-    const execute = createPgExecutor(pool);
+    const execute = createPgExecutor(pool, pool);
     const rows = await execute<{ count: number }>({
       text: "SELECT count(*) FROM things WHERE id = $1",
       values: ["a"],
@@ -54,7 +54,7 @@ describe("createPgExecutor", () => {
           finish = resolve;
         }),
     );
-    const execute = createPgExecutor(pool);
+    const execute = createPgExecutor(pool, pool);
     const controller = new AbortController();
     const running = execute(
       { text: "SELECT pg_sleep(10)", values: [] },
@@ -78,7 +78,7 @@ describe("createPgExecutor", () => {
     const controller = new AbortController();
     controller.abort();
     await expect(
-      createPgExecutor(pool)(
+      createPgExecutor(pool, pool)(
         { text: "SELECT 1", values: [] },
         controller.signal,
       ),

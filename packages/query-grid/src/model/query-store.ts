@@ -78,7 +78,6 @@ export interface EditModeState {
   edit: boolean;
 }
 
-// Edit mode is on only in the grid view with no group, so every state the store holds obeys it.
 export function normalizeEdit<T extends EditModeState>(state: T): T {
   const edit =
     state.edit && state.view === "grid" && state.query.group.length === 0;

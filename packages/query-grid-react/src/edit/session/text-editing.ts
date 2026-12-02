@@ -67,7 +67,6 @@ export function createTextEditing(
     return { locale, currency };
   };
 
-  // The row of the cell being edited is kept from its start, so reading and committing it never searches the loaded rows.
   const baseValue = (ref: CellRef, row: GridRow | null): GridValue => {
     const held =
       row !== null && core.keyOf(row) === ref.id

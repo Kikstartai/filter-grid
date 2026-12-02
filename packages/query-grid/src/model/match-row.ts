@@ -41,7 +41,6 @@ export function createRowMatcher(
     (needle === null || matchesSearch(row, searchFields, needle));
 }
 
-// The session asks about many rows against one query, so each query builds its matcher once.
 export function createRowMatch(
   def: BaseGridDef,
   searchFields: string[],

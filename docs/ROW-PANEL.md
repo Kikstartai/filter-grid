@@ -99,7 +99,7 @@ While the panel is open it shows the active row, as the reading pane in Outlook 
 ### Coverage
 
 - A def may name `filledFields`. For each, the grid shows how many of the matching rows have a value, as a count and a percent with a bar.
-- It follows the rule totals follow: from the aggregate when it can, otherwise counted live up to the cap, otherwise it says why not.
+- It follows the rule totals follow: counted live over every matching row when every operation is allowed, otherwise unavailable with its reason.
 - It shows in a row under the column headers, and beside the sums in the totals row.
 
 ### Header slots
@@ -131,7 +131,7 @@ While the panel is open it shows the active row, as the reading pane in Outlook 
   - `filledFields` in `BaseGridDef`, and a filled count beside each total.
 - **Postgres:**
   - `GET /row`, one statement by the key, checked against the def before any SQL.
-  - Filled counts from the aggregate table, which gains a count per `filledFields` column, kept by the same triggers.
+  - Filled counts in the totals statement, one `count(column)` per `filledFields` column, refused like totals when every operation is not allowed.
 - **React:**
   - Base `RowPanel` (header, body, footer; props and callbacks only) and `RowPanelLayout`, the Resizable pair of grid and panel.
   - Bound wrappers of the same names under `src/ui`, reading the open row, the active row and the persistence.
@@ -173,7 +173,7 @@ Following changes only the panel and the two rows whose open mark changes.
 | unit, typecheck, lint                    | all     | 3 min      |
 | build, then browser (e2e)                | all     | 7 min      |
 | lag script                               | 1       | 3 min      |
-| database, then `db:bench:quick`          | 1 and 3 | 3 min      |
+| database                                 | 1 and 3 | 2 min      |
 | by hand in the demo, following `/verify` | all     | 10 min     |
 
 ## Plan
@@ -208,12 +208,12 @@ Each phase is one commit series, checked and driven by hand before the next star
 
 ### Phase 3: header slots and coverage
 
-- **Build:** `headerExtra`, `headerMenuItems`, `filledFields` end to end, and the aggregate columns.
+- **Build:** `headerExtra`, `headerMenuItems` and `filledFields` end to end.
 - **Journeys:**
-  1. The orders grid shows a filled percent under two columns. Add a filter. Both change with the count.
-  2. On the large grid, coverage is exact and `db:bench:quick` is unchanged.
+  1. The small grid shows a filled percent under two columns. Add a filter. Both change with the count.
+  2. On the large grid, with every operation not allowed, coverage is unavailable and says why.
   3. Open a column menu and pick the demo's own item. Its callback fires with that field.
-- **Done:** every journey passes both ways, and the database and performance checks pass.
+- **Done:** every journey passes both ways, and the database checks pass.
 
 ### Phase 4: the rest
 
@@ -231,6 +231,6 @@ Each phase is one commit series, checked and driven by hand before the next star
 - Tabs, sections and fields as library components. The application builds its content from UI SDK.
 - A count on each preset view. It costs one count per view on a server grid.
 - Named sorts or preset views in the def.
-- Min, max and count aggregates beyond filled.
+- Min, max and counts beyond filled.
 - Per-cell saving marks. Editing uses drafts.
 - The Signalt table's own domain: runs, sources, credits, sheet tabs and its assistant.

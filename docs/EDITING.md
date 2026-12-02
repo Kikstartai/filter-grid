@@ -13,10 +13,9 @@ Editing must feel as fast and fluid as Excel or Google Sheets, and behave the wa
 
 Editing is always secondary to querying. Nothing about editing may weaken the query side:
 
-- Indexes still decide what is allowed, and the server still refuses everything else.
-- Every request stays bounded.
+- `allowAllOperations` still decides what is available, and with it off the server still refuses what the indexes do not answer.
 - Paging stays keyset.
-- The aggregate stays exact.
+- Counts, totals and facets stay live and exact, because a save is an ordinary `UPDATE`.
 
 Read mode behaves and performs exactly as it does today, and runs no editing code: editors load only in Edit mode. Where a design point conflicts with this, the query side wins.
 
@@ -276,7 +275,7 @@ Editing lives in the existing packages, behind its own entry points, like `./htt
   - Strict parsing and formatting of cell text, shared by typing and paste.
   - A draft store keyed by row and field: drafts, undo history, invalid and failed cells. The `RowStore` stays read-only until a save succeeds.
   - `saveEdits` and `matchesRow` on every `DataSource`; editing in `createMemorySource` with its own editable fields.
-  - `editLimit` in `GridLimits`, and edit mode on the query store.
+  - `editLimit` among the limits (set on `PostgresGridDef`, 500 by default), and edit mode on the query store.
 - **Postgres:**
   - `POST /edit`, checked against the def and the editable fields before any SQL.
   - One statement in one transaction that locks rows in key order and compares each expected value with the stored one. Every value is bound.
@@ -294,7 +293,7 @@ Editing lives in the existing packages, behind its own entry points, like `./htt
 - **User journeys:** each phase lists step-by-step scripts of real clicks and key presses with the expected result. Each becomes a Playwright test using only real input: no double-click shortcuts, no focus or state set from code. Each is also driven by hand in the running app before the phase is reported done.
 - **Unit tests** in core, React and Postgres. The server route is tested with a fake SQL runner. Parsing has property tests for typing and paste.
 - **Database:** one test inside a transaction that always rolls back. Browser tests never write to Postgres.
-- **Read mode:** the full checks in `AGENTS.md`, including `db:bench:quick`, must show it unchanged.
+- **Read mode:** the full checks in `AGENTS.md` must show it unchanged.
 
 ### Lag measurements
 
@@ -319,7 +318,7 @@ Measured in the browser on the production build, by a script that types and tabs
 - Saving each cell as the user went made editing feel sluggish and left no Save or Cancel. Hence drafts, and measured lag.
 - Full form components dropped into cells gave each editor its own keys. Hence one set of keys, and editors built for cells.
 - Cells that couldn't be edited looked as if they could. Hence the read-only look and reasons.
-- Behaviour was found one turn at a time instead of being specified. Hence the behaviour above, benchmarked against Excel, Sheets and Airtable.
+- Behaviour was found one turn at a time instead of being specified. Hence the behaviour above, measured against Excel, Sheets and Airtable.
 - Polishing the interaction unattended failed twice. Hence phase 2 is interactive.
 
 ## Plan

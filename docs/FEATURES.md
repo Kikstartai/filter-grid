@@ -2,28 +2,26 @@
 
 What query-grid does, by area. Every feature here is **Have** unless it is marked **Planned**. Two features are planned, and both are deferred for now.
 
-Where it matters, a feature says how it stays fast on a very large table:
+One def switch, `allowAllOperations`, decides what a server grid runs:
 
-- **by an index**: a declared index answers it at any table size.
-- **over the narrowed set**: it runs over the rows the indexed filters leave, and only when those are at most `narrowLimit` (100,000 by default).
-- **from the aggregate**: it is read from the small aggregate table.
+- **On (the default):** every operator, sort, Match any, search and grouping is available, and counts, totals, facets and groups are live and exact.
+- **Off:** an operator or sort is available only when a declared index answers it, read from the `OPERATORS` table, and the server refuses the rest. Match any, the search, grouping, Exact count, totals and facets are unavailable, each with its reason.
 
-A client grid holds its rows in memory and takes every feature with no limit.
+A client grid holds its rows in memory and takes every feature whatever the switch says.
 
-## Data and aggregation
+## Data
 
-- **Server grid.** Rows come from Postgres a page at a time, and the grid allows only what its indexes answer.
+- **Server grid.** Rows come from Postgres a page at a time.
 - **Client grid.** Up to a few thousand rows held in the browser; every field filters and sorts, in any combination.
-- **One def per grid.** The fields, indexes, sort, aggregation and totals are written once as plain data, and each package reads its own part.
-- **Stored defs.** A def kept as JSON in a database is checked and rebuilt from known keys before it is used.
+- **One def per grid.** The fields, indexes, sort, totals and limits are written once as plain data, and each package reads its own part.
 - **Row key.** Any field can identify the row (`id` by default); selection, moves, reorder and paging all read it.
 - **Field types.** id, text, enum, integer, decimal, money, boolean, date, datetime and array.
 - **Options and lookups.** A choice field takes its values from options, or from a lookup that loads them from the server as you type.
-- **Count.** How many rows match: exact from the aggregate, otherwise counted up to a cap and shown as "10 000+", with an Exact count button.
-- **Totals.** Sums of chosen number fields over the matching rows: from the aggregate when it can, otherwise summed live up to the cap, otherwise it says why not.
-- **Facets.** Each value of an aggregated field with its count and sums under the other filters, from the aggregate; shown only while the counts are exact.
-- **Grouping.** Group the grid by one field. By an aggregated field the headers' counts and sums come from the aggregate; by any other field they run over the narrowed set, up to 200 groups.
-- **Two-level grouping.** Group by two aggregated fields, such as Status then Channel; the nested headers' counts and sums are one read of the aggregate at any size. Under a filter the aggregate cannot answer, the second level is unavailable with its reason.
+- **Count.** How many rows match, counted up to a cap and shown as "10 000+", with an Exact count button when every operation is allowed.
+- **Totals.** Sums of chosen number fields over every matching row, live; unavailable with its reason when the switch is off.
+- **Facets.** Each value of a field with options, with its count and sums under the other filters, live; unavailable when the switch is off.
+- **Grouping.** Group the grid by a choice or text field, up to 200 groups, with live counts and sums; unavailable when the switch is off.
+- **Two-level grouping.** Group by two fields, such as Status then Channel; both levels are one live read.
 - **Averages.** Every total also shows its average, the sum over the row count, in the totals row and in every group header; money stays money.
 - **Scope.** The application can fix filters the user neither sees nor removes (a folder, the Bin), applied to every read.
 - **Live updates. Planned, deferred.** An optional change feed on the data source, by polling or server-sent events as the application chooses, that patches the loaded rows and refreshes the counts; it matters most for lanes several people use at once.
@@ -32,17 +30,16 @@ A client grid holds its rows in memory and takes every feature with no limit.
 
 - **One filter per field.** Pick an operator, then a value editor that fits it: a list, a number, a date, text, a pair or a period.
 - **Operators by kind.** Text: equals, contains, starts with, ends with and their negations. Numbers and dates: comparisons, between, not between. Choices: any of, none of. Arrays: any of, all of, none of. Optional fields add blank and not blank.
-- **Several values.** Any of takes up to 20 values per field (or the field's own cap), by an index.
-- **Blank in a list.** "Glen or nobody" is one filter, by an index.
-- **Date periods.** Today, Yesterday, Last 7 days, Last 30 days, This month, Last month and This year, in the viewer's time zone; a range like any other, by an index on the date the grid sorts by.
-- **None of on fixed values.** On a field with a fixed list of options, "Status is none of Cancelled" is sent as "Status is any of New, Open, Shipped", which an index answers. The URL keeps "none of Cancelled", so an option the application adds later is included.
+- **Several values.** Any of takes up to 20 values per field (or the field's own cap).
+- **Blank in a list.** "Glen or nobody" is one filter.
+- **Date periods.** Today, Yesterday, Last 7 days, Last 30 days, This month, Last month and This year, in the viewer's time zone, sent as a range; with the switch off it is available wherever a range is.
+- **None of on fixed values.** On a field with a fixed list of options, "Status is none of Cancelled" is sent as "Status is any of New, Open, Shipped", which an index can answer. The URL keeps "none of Cancelled", so an option the application adds later is included.
 - **Several filters.** A field can carry more than one filter, up to 20 per query.
-- **Match all or Match any.** A toggle; Match any runs over the narrowed set.
-- **Ranges.** A range on the field the grid sorts by is answered by an index; any other range runs over the narrowed set.
-- **Negations.** Not equals, not between, not contains and none of keep blank cells, over the narrowed set.
-- **Text filters.** Contains, starts with and ends with of three characters or more on a field with its own text index keep the grid's order and paging under a time budget; otherwise they run over the narrowed set.
-- **Array filters.** Any of and all of on a field with its own array index run the same way.
-- **Unavailable, never hidden.** A filter the current query cannot use stays visible, disabled, with its reason, such as "Narrow by Status first: 620 000 rows".
+- **Match all or Match any.** A toggle; unavailable when the switch is off.
+- **Which index answers which operator.** With the switch off, equality, any of, blank and not blank need a btree index that filters the field; equality and ranges also take a sort index the field leads; contains, starts with and ends with need the field's own trigram index; any of and all of on an array need its own array index. Negations need every operation allowed.
+- **Per field, not per combination.** A filter answered by one index and a sort answered by another are both available.
+- **Negations.** Not equals, not between, not contains and none of keep blank cells.
+- **Unavailable, never hidden.** A filter the current query cannot use stays visible, disabled, with its reason, such as "No index answers not equals on Status." The keyboard reaches it and a screen reader reads the reason.
 - **Filter bar and sidebar.** The bar sits above the grid; the sidebar is a drawer on either side that keeps the grid usable, shows each reason as text and has a reset.
 - **Header filters.** Each column's header opens its field's filter in a popover.
 - **Add filter.** A menu over the fields the source can filter adds and removes filter controls at runtime; the layout's `fields` is the starting list, removing a control clears its filter, and an active filter keeps its control.
@@ -51,21 +48,20 @@ A client grid holds its rows in memory and takes every feature with no limit.
 - **Facet panel.** Click a value to filter by it, with its count beside it.
 - **Lookup picker.** A combobox with chips that loads its options from the server.
 - **Operator changes keep the value.** Between 5 and 9 turned into greater than keeps greater than 5.
-- **The server agrees.** It refuses any query no index or narrowed set answers, so a typed URL cannot run one.
+- **The server agrees.** With the switch off it refuses any query the declared indexes do not answer, with the reason's code, so a typed URL cannot run one.
 
 ## Search
 
-- **Search box.** A case-insensitive match of 3 to 80 characters across the fields the def names, by a trigram index under a 120 ms budget; a term too broad says so.
-- **With filters.** Combines with equality filters an index answers.
-- **Results.** Up to 500 rows; when every match arrives, they are sorted in the browser and the sort controls come back.
-- **Count and totals.** Capped at the search limit; facets hide while a search is on.
+- **Search box.** A case-insensitive match of 3 to 80 characters across the fields the def names.
+- **With filters and sorts.** Combines with any filter and keeps the grid's order and keyset paging.
+- **Every operation allowed only.** With the switch off the search box is unavailable, with its reason.
 
 ## Sorting
 
-- **Header sort.** Click a column to sort by it, when an index orders it.
+- **Header sort.** Click a column to sort by it; with the switch off, when a sort index leads with it.
 - **Up to three columns.** Shift+click adds a column, turns it, then removes it; the header shows the direction and the column's place.
 - **Sort control.** A sort select with Then by and a direction button per column, plus a sort chip.
-- **Composite orders.** An order an index declares is answered at any size when every column runs one way; any other further column runs over the narrowed set.
+- **Composite orders.** With the switch off a then-by follows an order an index declares, every column one way; with it on any further column runs, each its own way.
 - **Default order.** One to three columns; Reset and every fallback return to it.
 - **Stable paging.** The row key breaks ties, so pages never skip or repeat a row.
 - **Manual order.** Sort by the order users drag rows into (see Rows).
@@ -92,12 +88,12 @@ A client grid holds its rows in memory and takes every feature with no limit.
 
 ### Lanes
 
-- **One lane per value.** Each value of the lane field is a lane with its own paged, virtualised list of cards; its count comes from the aggregate.
+- **One lane per value.** Each value of the lane field is a lane with its own paged, virtualised list of cards and its own count, exact when every operation is allowed and capped otherwise.
 - **Move a card.** Drag it, or move it by keyboard, to another lane; it moves at once, is saved through the application's hook and goes back if refused.
 - **Allowed moves.** The application's transitions decide which lanes a card may go to; the others are skipped.
-- **Order within a lane.** On a grid with a manual order, drag a card, or move it by keyboard, to its place in the lane; a move into another lane goes through the application's move hook, then writes the place, by an index on the lane and the order at any size. When the rows changed under a move, both lanes reload and say so.
+- **Order within a lane.** On a grid with a manual order, drag a card, or move it by keyboard, to its place in the lane; the place is written by the application's reorder callback, and a move into another lane goes through its change callback first. When the rows changed under a move, both lanes reload and say so.
 - **Same row features as the grid.** Selection across lanes with the selection bar and bulk actions, open a card, and the row actions menu.
-- **Filters apply.** A filter narrows every lane, and a filter on the lane field shows only the chosen lanes.
+- **Filters apply.** A filter applies to every lane, and a filter on the lane field shows only the chosen lanes.
 - **Everything follows.** After a move the grid's rows, the count, the totals and the facets refresh.
 
 ## Columns
@@ -128,7 +124,7 @@ A client grid holds its rows in memory and takes every feature with no limit.
 - **Links.** A link cell opens only web, mail, phone or same-site addresses; anything else shows as text.
 - **Custom cells.** The application can draw any field its own way, in the grid and on cards.
 - **Full value on demand.** A cell whose text is cut off shows its whole value in a tooltip on hover or keyboard focus; a cell that fits shows none.
-- **Stored look.** Badges and tones are plain data, so a stored def carries them.
+- **Plain-data look.** Badges and tones are plain data in the def.
 
 ## Editing
 
@@ -188,30 +184,26 @@ Text cells edit today. The design, the keys and the plan for the other editors a
 - **Tokens.** Follows UI SDK's design tokens and defines none of its own; a restyle is mostly repointing tokens.
 - **Dark mode.** Follows the system, or the application's choice of light or dark, with nothing from the packages.
 - **Easy overrides.** Stable `qg-` classes and state attributes, with no specificity, so any rule of the application's wins.
-- **Narrow layout.** An opt-in compact layout under 40rem; the filter drawer fills a phone screen.
+- **Compact layout.** An opt-in compact layout under 40rem; the filter drawer fills a phone screen.
 
 ## Server and storage
 
 - **One handler.** A fetch-standard request handler that runs under Next.js, Hono, Bun or a Worker.
-- **Routes.** Page, count, total, facets, groups, narrowed size, limits and export built in; lookup options, lane transitions and lane moves through the application's hooks; manual order for a def that keeps one.
-- **Any database driver.** The application passes in the function that runs SQL.
-- **Def validation.** A def is checked against Postgres's rules before any migration is written.
-- **Refusals before SQL.** A query outside the indexes or the narrowed-set limit is refused with a code before any SQL exists; values are always bound parameters.
-- **Generated migration.** One `CREATE INDEX CONCURRENTLY` per declared index, then the aggregate table and its triggers; one migration per table across all its defs.
-- **Safe backfill.** The aggregate fills from one snapshot without locking the table for the scan, and resumes from where it stopped.
-- **Index check.** Finds the declared indexes a live database is missing.
-- **Limits.** Page size 200 (at most 1,000), count cap 10,000, search 500 rows in 120 ms, narrowed set 100,000 and export 50,000; set on the server, read by the browser.
+- **Routes.** Page, count, total, facets, groups, limits and export built in; lookup options, lane transitions, lane moves and manual order through the application's callbacks.
+- **Any database driver.** The application passes in the function that runs SQL; `createPgExecutor(pool)` in `./pg` is that function for `pg`.
+- **Def validation.** A def is checked against Postgres's rules.
+- **Refusals before SQL.** With the switch off, a query the declared indexes do not answer is refused with its reason's code before any SQL exists; values are always bound parameters.
+- **Moves are the application's.** The library writes no move SQL: the application's callbacks change a lane and place a row.
+- **Limits per grid.** Page size 200 (at most 1,000), count cap 10,000, export 50,000 and edit 500 by default, each set on the def and read by the browser.
 - **Cancelled requests.** A request the browser drops cancels its statement.
 
 ## Performance
 
 - **Keyset paging.** No offsets anywhere, so a deep page costs what the first does.
-- **One interaction, three reads.** One indexed page, one capped count and one statement for every total.
-- **Aggregate reads.** Counts, totals, facets and lane counts read at most 10,000 aggregate rows, whatever the table holds.
-- **Bounded narrowed set.** Its cost is one capped count and one pass over at most `narrowLimit` rows, and it does not grow with the table.
+- **One interaction, a few reads.** One page, one capped count, and with every operation allowed one statement for every total.
+- **The application's choice.** With the switch off every request is one the declared indexes answer; with it on, exact counts, totals, facets and groups cost what the database charges, and a database role `statement_timeout` is the application's backstop.
 - **Virtualised everywhere.** The grid, the card list and every lane render only what is in view.
 - **Only what is shown.** The count, totals and facets load only when something shows them, and a new query cancels the old request.
-- **Measured.** On 620,000 orders a composite-order page takes about 1 ms, a text filter's page at most 17 ms at p95, and an export at the limit fifty pages of about 3.5 ms each; the README holds the full benchmarks, including 10,000,000 rows.
 
 ## Glossary
 
@@ -219,9 +211,7 @@ Text cells edit today. The design, the keys and the plan for the other editors a
 - **Options.** A fixed list of `{ value, label }` pairs written into the def.
 - **Lookup.** Names a column in the same row that holds each value's label, for a list too long to write into the def.
 - **Facet.** A filter with its counts.
-- **Aggregation.** One small table with a row per distinct set of values of the aggregated fields, holding its row count and sums, kept current by triggers; it answers counts, totals and facets exactly at any size.
 - **Totals.** Sums of chosen number fields over the rows that match.
-- **Narrowed set.** The rows the indexed filters leave; an operation no index answers runs over it only while it holds at most `narrowLimit` rows.
-- **Allowed.** What the data can answer at all: on a server grid, what its indexes answer, directly or over a narrowed set; on a client grid, everything. Fixed per grid and field.
+- **Allowed.** What the grid's fields can express at all: every operator a field's kind takes, every sortable column, the search when the def names its fields. Fixed per grid and field.
 - **Available.** Allowed, and usable by the current query right now.
-- **Unavailable.** Allowed, but not usable by the current query right now, such as a range over too many rows. Its control stays visible, disabled, with its reason.
+- **Unavailable.** Allowed, but not usable right now, such as a negation on a grid with every operation not allowed. Its control stays visible, disabled, with its reason.

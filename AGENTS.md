@@ -1,13 +1,13 @@
 # query-grid
 
-A bun workspace of three published packages and one demo. The README holds the usage, the decisions, the benchmarks and the verification record; `docs/DESIGN.md` holds the current design.
+A bun workspace of three published packages and one demo. The README holds the usage and the decisions; `docs/DESIGN.md` holds the current design.
 
-| Path                           | Package                         | Holds                                                                                                                     |
-| ------------------------------ | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `packages/query-grid`          | `@kikstart/query-grid`          | the core: the query contract, indexes and runnable queries, stores, the board, data sources. No React, DOM or `pg`        |
-| `packages/query-grid-react`    | `@kikstart/query-grid-react`    | base components (`./components`), provider and hooks (`.`), bound wrappers (`./ui`), Edit mode (`./edit`), `./styles.css` |
-| `packages/query-grid-postgres` | `@kikstart/query-grid-postgres` | the server: def validation, SQL, DDL, `createGridHandler`. No React or `pg`                                               |
-| `apps/demo`                    | `demo`                          | the Next.js demo site                                                                                                     |
+| Path                           | Package                         | Holds                                                                                                                      |
+| ------------------------------ | ------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `packages/query-grid`          | `@kikstart/query-grid`          | the core: the query contract, indexes and runnable queries, stores, the board, data sources. No React, DOM or `pg`         |
+| `packages/query-grid-react`    | `@kikstart/query-grid-react`    | base components (`./components`), provider and hooks (`.`), bound wrappers (`./ui`), Edit mode (`./edit`), `./styles.css`  |
+| `packages/query-grid-postgres` | `@kikstart/query-grid-postgres` | the server: def validation, SQL, `createGridHandler`, and `createPgExecutor` in `./pg`. No React; only `./pg` imports `pg` |
+| `apps/demo`                    | `demo`                          | the Next.js demo site                                                                                                      |
 
 ## Commands
 
@@ -29,7 +29,7 @@ bun run test
 bun run dev
 ```
 
-The demo needs `apps/demo/.env.local` with `QUERY_GRID_DATABASE_URL`. `bun run --filter demo test:db`, `db:bench` and `db:bench:quick` run against that database. `db:bench:quick` is the per-release check, about a minute; the full `db:bench` writes `db/bench-results.md`.
+The demo needs `apps/demo/.env.local` with `QUERY_GRID_DATABASE_URL`. `bun run --filter demo test:db` runs against that database. The demo's schema and indexes are plain SQL in `apps/demo/db/migrations`, applied by `db:setup` or `db:migrate`.
 
 The browser suite is Playwright in `apps/demo/e2e`. It needs `bun run build` first and starts `next start` on port 3040 (`E2E_PORT` picks another) unless a server already listens there. Board moves write to the database, so they run after the read-only tests.
 
@@ -39,15 +39,14 @@ bun run --filter demo e2e
 
 ## Checks
 
-| Suite         | Command                                | Needed when                                                                                                  | Rough time |
-| ------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ---------- |
-| unit          | `bun run test`                         | every change                                                                                                 | 1 min      |
-| typecheck     | `bun run typecheck`                    | every change                                                                                                 | 1 min      |
-| lint          | `bun run lint`                         | every change                                                                                                 | 1 min      |
-| database      | `bun run --filter demo test:db`        | any change reaching SQL, the planner, defs or `apps/demo/db`; needs `apps/demo/.env.local`                   | 2 min      |
-| performance   | `bun run --filter demo db:bench:quick` | SQL, index, planner or schema changes                                                                        | 1 min      |
-| build         | `bun run build`                        | before e2e and before a commit                                                                               | 2 min      |
-| browser (e2e) | `bun run --filter demo e2e`            | any change the demo renders; needs a build; board moves write to the database; `E2E_PORT` when 3040 is taken | 5 min      |
+| Suite         | Command                         | Needed when                                                                                                  | Rough time |
+| ------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------ | ---------- |
+| unit          | `bun run test`                  | every change                                                                                                 | 1 min      |
+| typecheck     | `bun run typecheck`             | every change                                                                                                 | 1 min      |
+| lint          | `bun run lint`                  | every change                                                                                                 | 1 min      |
+| database      | `bun run --filter demo test:db` | any change reaching SQL, defs or `apps/demo/db`; needs `apps/demo/.env.local`                                | 2 min      |
+| build         | `bun run build`                 | before e2e and before a commit                                                                               | 2 min      |
+| browser (e2e) | `bun run --filter demo e2e`     | any change the demo renders; needs a build; board moves write to the database; `E2E_PORT` when 3040 is taken | 5 min      |
 
 ## UI SDK
 
@@ -55,22 +54,23 @@ Before using ui-sdk, follow the ui-sdk skill if it's installed (`.agents/skills/
 
 ## Principles
 
-1. The UI reflects what the data layer can do. A filter, sort or combination is available only when an index answers it fast, and the server refuses any other.
+1. One switch decides what runs. `allowAllOperations` on the def, default true: on, everything is available and live; off, an operator or sort is available only when a declared index answers it, read from `OPERATORS`, and the server refuses the rest with a reason code. The library never predicts speed.
 2. Composition, not a monolith. Filtering and the grid are separate parts around one query state.
-3. Very large data sets are never a constraint.
+3. Agent-friendly by design: defs are plain data, the server checks every query against the def, and an unavailable control carries a reason code.
 
 ## Library rules
 
 - The library has no domain names. The application passes its defs in; nothing in `packages/` imports one.
-- Every filter is `{ field, op, … }` with `op` a key of the one `OPERATORS` table in core; a field's kind (from its def) picks the operators it takes. What may be filtered comes from the data alone: the indexes and the narrowed set on a server grid, every operator of the kind on a client grid. A field def carries no operators. Which filters show is a layout prop (`fields` on the bound `FilterBar` and `FilterSidebar`), never part of a def.
-- An operation no index answers at any size (an OR across fields, a range the index does not bound, a negation, a text or array filter with no index of its own, blank on a field no index holds, a group by a field that is not aggregated) runs only over a narrowed set: the rows the indexed filters leave, at most `narrowLimit`. `planQuery` in core makes the split, the server counts and refuses before it runs one, and the control is unavailable with the size as its reason, never hidden.
-- An index is `{ filter, sort }`, `{ text }` or `{ array }`; each `OPERATORS` entry names the kinds that answer it. A text or an array field may have an index of its own (`{ text: "name" }`, `{ array: "tags" }`). A filter it answers keeps the grid's order and paging and runs under the search budget; beside any narrowed part it joins the narrowed set.
+- Every filter is `{ field, op, … }` with `op` a key of the one `OPERATORS` table in core; a field's kind (from its def) picks the operators it takes. Every operator of the kind is allowed; with `allowAllOperations` off on a server grid, one is available only when a declared index of one of its `OPERATORS[op].index` kinds covers the field. A field def carries no operators. Which filters show is a layout prop (`fields` on the bound `FilterBar` and `FilterSidebar`), never part of a def.
+- With the switch off the lookup is per field and operator, never per combination: a filter and a sort answered by different indexes are both available. Match any, the search, grouping, Exact count, totals and facets are unavailable, each with a reason code. `isQueryRunnable` and `validateQueryIndexes` in core are the one check; the server runs it before any SQL, and the control is unavailable with its reason, never hidden.
+- An index is `{ filter, sort }`, `{ text }` or `{ array }`; each `OPERATORS` entry names the kinds that answer it. A text or an array field may have an index of its own (`{ text: "name" }`, `{ array: "tags" }`). Indexes are read only when the switch is off; the library ships no schema tooling.
 - A scope is a wrapper around a data source (`withScope`), never part of the query, the URL or the chips, and it withdraws Match any.
 - Intent the browser alone understands (`none_of` on fixed values, `in_period`) stays in the query and the URL and is turned into literal filters at the data source by `withLiteralFilters`. The server never accepts it.
-- Limits are `GridLimits`, set on the server and read by the browser from its responses. No package hard-codes a cap the handler can override.
-- One def per grid; each package reads its slice. The types are layers with unique names: core `BaseGridDef` and `BaseFieldDef`, react `GridDef` and `FieldDef` (plus `cell`), postgres `PostgresGridDef` (plus `table`, `indexes`, `aggregateTable`). A grid def constant ends in `_GRID_DEF`.
+- Limits (`pageLimit`, `countCap`, `exportLimit`, `editLimit`) are set per grid on `PostgresGridDef`, each with a default, and read by the browser from responses and `/limits`. No package hard-codes a cap the def can override.
+- One def per grid; each package reads its slice. The types are layers with unique names: core `BaseGridDef` and `BaseFieldDef`, react `GridDef` and `FieldDef` (plus `cell`), postgres `PostgresGridDef` (plus `table` and the limits; `indexes` comes from core's `IndexedGridDef`). A grid def constant ends in `_GRID_DEF`.
 - There is one query contract, in core. The other two packages import it and never copy it.
-- Core imports no React, no DOM global and no `pg`. The postgres package imports no React and no `pg`.
+- Core imports no React, no DOM global and no `pg`. The postgres package imports no React, and its `.` entry imports no `pg`; only `./pg` does.
+- Board moves are the application's: the handler's `moves` callbacks (`transitions`, `change`, `reorder`) write lanes and manual order, and the library writes no move SQL.
 - Core and the postgres package emit codes and params, never English. Every sentence a user reads comes from `components/messages.tsx`, through `useMessages()`.
 - A base component under `packages/query-grid-react/src/components` gets its data only through props and reports back through callbacks. It never reads the shared grid state (the query, the rows, the data source or the URL) from the QueryGrid provider; the bound wrapper of the same name under `src/ui` does that. A context the component declares and owns itself, carrying none of that state, is allowed: the grid's `GridEditContext` (`components/grid-edit.ts`, null outside Edit mode) is how the edit layer hands the grid its session.
 - The React package is built entirely on UI SDK components and behaviours. No hand-written primitives, no native `<select>` or date input, no Tailwind, no table library.

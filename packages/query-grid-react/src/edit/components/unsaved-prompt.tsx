@@ -53,7 +53,7 @@ export function UnsavedPrompt({
           <AlertDialogDescription>
             <bdi>{messages.editPromptBody(countParams(changes, locale))}</bdi>
           </AlertDialogDescription>
-          <Note text={unavailableReason} kind="unavailable" />
+          <Note text={unavailableReason} type="unavailable" />
         </div>
         <div data-slot="row">
           <AlertDialogClose data-edit-prompt="keep" value="keep">

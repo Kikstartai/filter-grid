@@ -18,7 +18,7 @@ export {
   createDraftStore,
   type CellRef,
   type Draft,
-  type DraftKind,
+  type DraftType,
   type DraftStore,
   type DraftSummary,
   type RowDrafts,

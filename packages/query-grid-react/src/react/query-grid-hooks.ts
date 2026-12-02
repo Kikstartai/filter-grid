@@ -165,7 +165,7 @@ function isTargetAvailable(
   availability: Availability,
   target: AvailabilityTarget,
 ): boolean {
-  switch (target.kind) {
+  switch (target.type) {
     case "search":
       return availability.search;
     case "combine":
@@ -257,10 +257,10 @@ export function useSavedViews(): SavedViewsModel {
 }
 
 export type RowSelection =
-  | { kind: "none" }
-  | { kind: "rows"; ids: string[] }
+  | { type: "none" }
+  | { type: "rows"; ids: string[] }
   | {
-      kind: "matching";
+      type: "matching";
       query: QueryState;
       scope: QueryScope | null;
       count: number | null;
@@ -288,7 +288,7 @@ export function useRowSelection(): RowSelection {
   const { result } = useSelectionCount(state.allMatching);
   if (state.allMatching) {
     return {
-      kind: "matching",
+      type: "matching",
       query,
       scope,
       count: result?.count ?? null,
@@ -296,8 +296,8 @@ export function useRowSelection(): RowSelection {
     };
   }
   return state.ids.length > 0
-    ? { kind: "rows", ids: state.ids }
-    : { kind: "none" };
+    ? { type: "rows", ids: state.ids }
+    : { type: "none" };
 }
 
 export function useMatchingCount(): string | null {
@@ -342,7 +342,7 @@ export function useReorderAvailability(): ReorderAvailability | null {
     state.problem.code === "reorder_unsortable" &&
     source.capabilities.sortFields.includes(field);
   if (sortable) {
-    const target = { kind: "sort" as const, field };
+    const target = { type: "sort" as const, field };
     const reason = explainUnavailable(query, target, context);
     return {
       mode: state.mode,

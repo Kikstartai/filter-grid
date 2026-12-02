@@ -4,7 +4,7 @@ import fc from "fast-check";
 import { listFilterChips } from "./chips.ts";
 import type { BaseFieldDef, GridRow, GridValue } from "./grid-def.ts";
 import { validateFilterOps, validateQueryValues } from "./query-validate.ts";
-import { resolveFieldKind } from "./operators.ts";
+import { resolveFilterType } from "./operators.ts";
 import type { QueryState } from "./query-state.ts";
 import {
   createTestSource,
@@ -104,7 +104,7 @@ describe("what may be grouped", () => {
     expect(listAvailability(DEF, BASE, off).groups).toEqual([]);
     expect(off.canRun({ ...BASE, group: ["status"] })).toBe(false);
     expect(
-      explainUnavailable(BASE, { kind: "group", field: "region" }, off),
+      explainUnavailable(BASE, { type: "group", field: "region" }, off),
     ).toEqual({ code: "group_unindexed", field: "region", op: null });
   });
 
@@ -121,11 +121,11 @@ describe("what may be grouped", () => {
     expect(decodeQuery(DEF, params)).toEqual(grouped);
     expect(encodeQuery(DEF, BASE).has("group")).toBe(false);
     const chip = listFilterChips(DEF, grouped).find(
-      (item) => item.kind === "group",
+      (item) => item.type === "group",
     );
     expect(chip).toEqual({
       id: "group",
-      kind: "group",
+      type: "group",
       field: "region",
       clear: { type: "setGroup", field: null },
     });
@@ -514,9 +514,15 @@ describe("the main row store and a group change", () => {
   });
 });
 
-const GROUPED = ["status", "kind", "flag", "number", "name", "note", "day"].map(
-  getWideField,
-);
+const GROUPED = [
+  "status",
+  "category",
+  "flag",
+  "number",
+  "name",
+  "note",
+  "day",
+].map(getWideField);
 
 describe("group properties", () => {
   test(
@@ -532,7 +538,7 @@ describe("group properties", () => {
             expect(
               cell === null
                 ? field.nullable !== true
-                : resolveFieldKind(field) === "text",
+                : resolveFilterType(field) === "text",
             ).toBe(true);
             return;
           }
@@ -563,7 +569,7 @@ function arbitraryServerCell(field: BaseFieldDef): fc.Arbitrary<GridValue> {
 
 describe("a group a server allows", () => {
   test(
-    "opens with a query the server accepts, whatever the group field's kind",
+    "opens with a query the server accepts, whatever the group field's filter type",
     () => {
       const groupFields =
         listGridCapabilities(EVERY_FIELD_INDEXED).groupFields.map(getWideField);
@@ -602,9 +608,10 @@ describe("a group a server allows", () => {
         .filters,
     ).toEqual([{ field: "number", op: "equals", value: "7" }]);
     expect(
-      getGroupQuery(EVERY_FIELD_INDEXED, { ...query, group: ["kind"] }, ["a"])
-        .filters,
-    ).toEqual([{ field: "kind", op: "any_of", values: ["a"] }]);
+      getGroupQuery(EVERY_FIELD_INDEXED, { ...query, group: ["category"] }, [
+        "a",
+      ]).filters,
+    ).toEqual([{ field: "category", op: "any_of", values: ["a"] }]);
   });
 
   test("a text the equals filter would read as another value heads no group", () => {

@@ -21,7 +21,7 @@ describe("checking a cell value", () => {
     expect(code("tags", null)).toBe("required");
   });
 
-  test("each type takes only its own kind of value", () => {
+  test("each type takes only values of its own type", () => {
     expect(code("title", "Hello")).toBeNull();
     expect(code("title", 4)).toBe("wrong_type");
     expect(code("points", 4)).toBeNull();

@@ -1,6 +1,6 @@
 import { isDateType, isNumberType, type BaseFieldDef } from "./grid-def.ts";
 
-export const FIELD_KINDS = [
+export const FILTER_TYPES = [
   "text",
   "number",
   "date",
@@ -8,9 +8,9 @@ export const FIELD_KINDS = [
   "array",
 ] as const;
 
-export type FieldKind = (typeof FIELD_KINDS)[number];
+export type FilterType = (typeof FILTER_TYPES)[number];
 
-export const OPERATOR_SHAPES = [
+export const OPERATOR_VALUES = [
   "one",
   "pair",
   "list",
@@ -18,14 +18,14 @@ export const OPERATOR_SHAPES = [
   "none",
 ] as const;
 
-export type OperatorShape = (typeof OPERATOR_SHAPES)[number];
+export type OperatorValue = (typeof OPERATOR_VALUES)[number];
 
-export type IndexKind = "filter" | "sort" | "text" | "array";
+export type IndexType = "filter" | "sort" | "text" | "array";
 
 export interface OperatorDef {
-  shape: OperatorShape;
-  kinds: readonly FieldKind[];
-  index: readonly IndexKind[] | null;
+  value: OperatorValue;
+  filterTypes: readonly FilterType[];
+  indexTypes: readonly IndexType[] | null;
 }
 
 const COMPARED = ["number", "date"] as const;
@@ -35,37 +35,49 @@ const SORT_INDEX = ["sort"] as const;
 
 export const OPERATORS = {
   equals: {
-    shape: "one",
-    kinds: ["text", ...COMPARED],
-    index: ["filter", "sort"],
+    value: "one",
+    filterTypes: ["text", ...COMPARED],
+    indexTypes: ["filter", "sort"],
   },
-  not_equals: { shape: "one", kinds: ["text", ...COMPARED], index: null },
-  contains: { shape: "one", kinds: ["text"], index: TEXT_INDEX },
-  not_contains: { shape: "one", kinds: ["text"], index: null },
-  starts_with: { shape: "one", kinds: ["text"], index: TEXT_INDEX },
-  ends_with: { shape: "one", kinds: ["text"], index: TEXT_INDEX },
-  greater_than: { shape: "one", kinds: COMPARED, index: SORT_INDEX },
-  greater_or_equal: { shape: "one", kinds: COMPARED, index: SORT_INDEX },
-  less_than: { shape: "one", kinds: COMPARED, index: SORT_INDEX },
-  less_or_equal: { shape: "one", kinds: COMPARED, index: SORT_INDEX },
-  between: { shape: "pair", kinds: COMPARED, index: SORT_INDEX },
-  not_between: { shape: "pair", kinds: COMPARED, index: null },
-  in_period: { shape: "preset", kinds: ["date"], index: SORT_INDEX },
-  any_of: { shape: "list", kinds: SETS, index: ["filter", "array"] },
-  none_of: { shape: "list", kinds: SETS, index: null },
-  all_of: { shape: "list", kinds: ["array"], index: ["array"] },
-  blank: { shape: "none", kinds: FIELD_KINDS, index: ["filter"] },
+  not_equals: {
+    value: "one",
+    filterTypes: ["text", ...COMPARED],
+    indexTypes: null,
+  },
+  contains: { value: "one", filterTypes: ["text"], indexTypes: TEXT_INDEX },
+  not_contains: { value: "one", filterTypes: ["text"], indexTypes: null },
+  starts_with: { value: "one", filterTypes: ["text"], indexTypes: TEXT_INDEX },
+  ends_with: { value: "one", filterTypes: ["text"], indexTypes: TEXT_INDEX },
+  greater_than: { value: "one", filterTypes: COMPARED, indexTypes: SORT_INDEX },
+  greater_or_equal: {
+    value: "one",
+    filterTypes: COMPARED,
+    indexTypes: SORT_INDEX,
+  },
+  less_than: { value: "one", filterTypes: COMPARED, indexTypes: SORT_INDEX },
+  less_or_equal: {
+    value: "one",
+    filterTypes: COMPARED,
+    indexTypes: SORT_INDEX,
+  },
+  between: { value: "pair", filterTypes: COMPARED, indexTypes: SORT_INDEX },
+  not_between: { value: "pair", filterTypes: COMPARED, indexTypes: null },
+  in_period: { value: "preset", filterTypes: ["date"], indexTypes: SORT_INDEX },
+  any_of: { value: "list", filterTypes: SETS, indexTypes: ["filter", "array"] },
+  none_of: { value: "list", filterTypes: SETS, indexTypes: null },
+  all_of: { value: "list", filterTypes: ["array"], indexTypes: ["array"] },
+  blank: { value: "none", filterTypes: FILTER_TYPES, indexTypes: ["filter"] },
   not_blank: {
-    shape: "none",
-    kinds: ["text", ...COMPARED, "choice"],
-    index: ["filter"],
+    value: "none",
+    filterTypes: ["text", ...COMPARED, "choice"],
+    indexTypes: ["filter"],
   },
 } as const satisfies Record<string, OperatorDef>;
 
 export type FilterOp = keyof typeof OPERATORS;
 
-export type OpOfShape<S extends OperatorShape> = {
-  [K in FilterOp]: (typeof OPERATORS)[K]["shape"] extends S ? K : never;
+export type OpOfValue<S extends OperatorValue> = {
+  [K in FilterOp]: (typeof OPERATORS)[K]["value"] extends S ? K : never;
 }[FilterOp];
 
 export const FILTER_OPS = Object.keys(OPERATORS) as FilterOp[];
@@ -74,19 +86,19 @@ export function isFilterOp(value: string): value is FilterOp {
   return Object.hasOwn(OPERATORS, value);
 }
 
-export function getOperatorShape(op: FilterOp): OperatorShape {
-  return OPERATORS[op].shape;
+export function getOperatorValue(op: FilterOp): OperatorValue {
+  return OPERATORS[op].value;
 }
 
-export function listIndexKinds(op: FilterOp): readonly IndexKind[] {
-  return OPERATORS[op].index ?? [];
+export function listIndexTypes(op: FilterOp): readonly IndexType[] {
+  return OPERATORS[op].indexTypes ?? [];
 }
 
 export const TEXT_MATCH_OPS = FILTER_OPS.filter((op) =>
-  listIndexKinds(op).includes("text"),
+  listIndexTypes(op).includes("text"),
 );
 
-export function resolveFieldKind(field: BaseFieldDef): FieldKind {
+export function resolveFilterType(field: BaseFieldDef): FilterType {
   if (field.type === "array") {
     return "array";
   }
@@ -105,21 +117,25 @@ export function resolveFieldKind(field: BaseFieldDef): FieldKind {
   return isNumberType(field.type) ? "number" : "text";
 }
 
-function takesOp(field: BaseFieldDef, kind: FieldKind, op: FilterOp): boolean {
-  const kinds: readonly FieldKind[] = OPERATORS[op].kinds;
-  if (!kinds.includes(kind)) {
+function takesOp(
+  field: BaseFieldDef,
+  filterType: FilterType,
+  op: FilterOp,
+): boolean {
+  const filterTypes: readonly FilterType[] = OPERATORS[op].filterTypes;
+  if (!filterTypes.includes(filterType)) {
     return false;
   }
-  return getOperatorShape(op) !== "none" || field.nullable === true;
+  return getOperatorValue(op) !== "none" || field.nullable === true;
 }
 
 export function listFieldOps(field: BaseFieldDef): FilterOp[] {
-  const kind = resolveFieldKind(field);
-  return FILTER_OPS.filter((op) => takesOp(field, kind, op));
+  const filterType = resolveFilterType(field);
+  return FILTER_OPS.filter((op) => takesOp(field, filterType, op));
 }
 
 export function isFieldOp(field: BaseFieldDef, op: FilterOp): boolean {
-  return takesOp(field, resolveFieldKind(field), op);
+  return takesOp(field, resolveFilterType(field), op);
 }
 
 export function listFixedValues(field: BaseFieldDef): string[] | null {

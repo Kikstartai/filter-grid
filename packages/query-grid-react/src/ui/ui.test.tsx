@@ -95,7 +95,7 @@ describe("the bound filter containers", () => {
       "group",
     ]);
     const withText = render(<FilterBar fields={["region", "note"]} />);
-    expect(withText).toMatch(/data-field="note" data-kind="text"/);
+    expect(withText).toMatch(/data-field="note" data-type="text"/);
     expect(withText).toContain("Note");
   });
 
@@ -163,7 +163,7 @@ describe("an exclusion and a preset, bound", () => {
 describe("the narrowed-set controls, bound", () => {
   test("a client grid allows the text operators and Match any with no limit", () => {
     const html = render(<FilterBar />);
-    expect(html).toMatch(/data-field="note" data-kind="text"/);
+    expect(html).toMatch(/data-field="note" data-type="text"/);
     expect(html).toContain('data-filter="note.op"');
     expect(html).toContain('data-field="combine"');
     expect(html).not.toMatch(/data-field="note"[^>]*data-unavailable/);

@@ -5,7 +5,7 @@ import {
   type GridValue,
 } from "./grid-def.ts";
 import {
-  getOperatorShape,
+  getOperatorValue,
   listFixedValues,
   type FilterOp,
 } from "./operators.ts";
@@ -305,7 +305,7 @@ export function convertFilter(filter: Filter, op: FilterOp): Filter | null {
   if (filter.op === op) {
     return filter;
   }
-  switch (getOperatorShape(op)) {
+  switch (getOperatorValue(op)) {
     case "none":
       return { field, op } as Filter;
     case "list": {

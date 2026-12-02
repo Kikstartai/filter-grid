@@ -34,8 +34,8 @@ const DEF: BaseGridDef = {
     { key: "id", label: "ID", type: "id", hidden: true },
     { key: "name", label: "Name", type: "text" },
     {
-      key: "kind",
-      label: "Kind",
+      key: "category",
+      label: "Category",
       type: "enum",
       options: [
         { value: "a", label: "A" },
@@ -50,7 +50,7 @@ function listRows(): GridRow[] {
     id: name,
     name,
     position: at + 1,
-    kind: at % 2 === 0 ? "a" : "b",
+    category: at % 2 === 0 ? "a" : "b",
   }));
 }
 
@@ -194,7 +194,7 @@ describe("the reorder availability", () => {
   });
 
   test("a grouped list is unavailable with the reason, in the messages' words", () => {
-    expect(read("group=kind")).toEqual({
+    expect(read("group=category")).toEqual({
       mode: "unavailable",
       reason: "Clear the grouping to reorder.",
     });
@@ -216,7 +216,9 @@ describe("the selection a host reads", () => {
       <StaticQueryGridProvider
         def={DEF}
         source={createMemorySource(DEF, listRows())}
-        scope={{ filters: [{ field: "kind", op: "any_of", values: ["a"] }] }}
+        scope={{
+          filters: [{ field: "category", op: "any_of", values: ["a"] }],
+        }}
         queryString="sort=name.asc"
         columnPersistence={NO_PERSISTENCE}
       >
@@ -228,12 +230,12 @@ describe("the selection a host reads", () => {
   }
 
   test("nothing, then the ids", () => {
-    expect(read(() => undefined)).toEqual({ kind: "none" });
+    expect(read(() => undefined)).toEqual({ type: "none" });
     expect(
       read((state) =>
         state.selection.set({ ids: ["one"], allMatching: false, key: 0 }),
       ),
-    ).toEqual({ kind: "rows", ids: ["one"] });
+    ).toEqual({ type: "rows", ids: ["one"] });
   });
 
   test("everything matching is the user's query and the scope, never the ids", () => {
@@ -241,14 +243,14 @@ describe("the selection a host reads", () => {
       state.selection.set({ ids: ["one", "three"], allMatching: true, key: 0 }),
     );
     expect(selection).toMatchObject({
-      kind: "matching",
-      scope: { filters: [{ field: "kind", op: "any_of", values: ["a"] }] },
+      type: "matching",
+      scope: { filters: [{ field: "category", op: "any_of", values: ["a"] }] },
       capped: false,
     });
-    expect(selection.kind === "matching" && selection.query.sort).toEqual([
+    expect(selection.type === "matching" && selection.query.sort).toEqual([
       { field: "name", direction: "asc" },
     ]);
-    expect(selection.kind === "matching" && selection.query.filters).toEqual(
+    expect(selection.type === "matching" && selection.query.filters).toEqual(
       [],
     );
     expect("ids" in selection).toBe(false);
@@ -270,7 +272,7 @@ describe("fetchExport", () => {
   test("is the current query, in the columns asked for, never the reorder column", async () => {
     const { actions } = mount(
       createMemorySource(DEF, listRows()),
-      "f.kind.any_of=a&sort=position.desc",
+      "f.category.any_of=a&sort=position.desc",
     );
     expect(await actions.fetchExport(["name", "position"])).toBe(
       `${CSV_BOM}"Name"\r\n"three"\r\n"one"\r\n`,

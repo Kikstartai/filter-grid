@@ -16,7 +16,7 @@ export interface EditText {
 
 const NOT_EDITABLE: string[] = [];
 
-export type NoteKind = "cell" | "locked" | "changed";
+export type NoteType = "cell" | "locked" | "changed";
 
 function encodeIdPart(part: string): string {
   return part.replace(
@@ -27,12 +27,15 @@ function encodeIdPart(part: string): string {
 
 export function noteId(
   grid: string,
-  kind: NoteKind,
+  noteType: NoteType,
   ...parts: string[]
 ): string {
-  return ["qg-edit", encodeIdPart(grid), kind, ...parts.map(encodeIdPart)].join(
-    "-",
-  );
+  return [
+    "qg-edit",
+    encodeIdPart(grid),
+    noteType,
+    ...parts.map(encodeIdPart),
+  ].join("-");
 }
 
 export function useEditText(): EditText {

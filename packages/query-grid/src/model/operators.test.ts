@@ -14,13 +14,13 @@ import { toLiteralQuery, withLiteralFilters } from "./literal-filters.ts";
 import { createMemorySource, memoryCapabilities } from "./memory-source.ts";
 import {
   FILTER_OPS,
-  getOperatorShape,
+  getOperatorValue,
   isFieldOp,
   isFilterOp,
   isLiteralOp,
   listFieldOps,
   listFixedValues,
-  resolveFieldKind,
+  resolveFilterType,
   type FilterOp,
 } from "./operators.ts";
 import {
@@ -124,36 +124,38 @@ describe("the operator table", () => {
   });
 
   test("gives each operator the shape of its value", () => {
-    expect(getOperatorShape("equals")).toBe("one");
-    expect(getOperatorShape("contains")).toBe("one");
-    expect(getOperatorShape("less_or_equal")).toBe("one");
-    expect(getOperatorShape("between")).toBe("pair");
-    expect(getOperatorShape("not_between")).toBe("pair");
-    expect(getOperatorShape("any_of")).toBe("list");
-    expect(getOperatorShape("all_of")).toBe("list");
-    expect(getOperatorShape("in_period")).toBe("preset");
-    expect(getOperatorShape("blank")).toBe("none");
-    expect(getOperatorShape("not_blank")).toBe("none");
+    expect(getOperatorValue("equals")).toBe("one");
+    expect(getOperatorValue("contains")).toBe("one");
+    expect(getOperatorValue("less_or_equal")).toBe("one");
+    expect(getOperatorValue("between")).toBe("pair");
+    expect(getOperatorValue("not_between")).toBe("pair");
+    expect(getOperatorValue("any_of")).toBe("list");
+    expect(getOperatorValue("all_of")).toBe("list");
+    expect(getOperatorValue("in_period")).toBe("preset");
+    expect(getOperatorValue("blank")).toBe("none");
+    expect(getOperatorValue("not_blank")).toBe("none");
   });
 
-  test("reads a field's kind from its type, options and lookup", () => {
-    const kind = (field: Partial<BaseFieldDef>) =>
-      resolveFieldKind({ key: "x", label: "X", type: "text", ...field });
-    expect(kind({})).toBe("text");
-    expect(kind({ options: [{ value: "a", label: "A" }] })).toBe("choice");
-    expect(kind({ lookup: { labelField: "x_name" } })).toBe("choice");
-    expect(kind({ type: "enum" })).toBe("choice");
-    expect(kind({ type: "boolean" })).toBe("choice");
-    expect(kind({ type: "id" })).toBe("choice");
-    expect(kind({ type: "integer" })).toBe("number");
-    expect(kind({ type: "decimal" })).toBe("number");
-    expect(kind({ type: "money" })).toBe("number");
-    expect(kind({ type: "date" })).toBe("date");
-    expect(kind({ type: "datetime" })).toBe("date");
-    expect(kind({ type: "array" })).toBe("array");
-    expect(kind({ type: "array", options: [{ value: "a", label: "A" }] })).toBe(
-      "array",
+  test("reads a field's filter type from its type, options and lookup", () => {
+    const filterType = (field: Partial<BaseFieldDef>) =>
+      resolveFilterType({ key: "x", label: "X", type: "text", ...field });
+    expect(filterType({})).toBe("text");
+    expect(filterType({ options: [{ value: "a", label: "A" }] })).toBe(
+      "choice",
     );
+    expect(filterType({ lookup: { labelField: "x_name" } })).toBe("choice");
+    expect(filterType({ type: "enum" })).toBe("choice");
+    expect(filterType({ type: "boolean" })).toBe("choice");
+    expect(filterType({ type: "id" })).toBe("choice");
+    expect(filterType({ type: "integer" })).toBe("number");
+    expect(filterType({ type: "decimal" })).toBe("number");
+    expect(filterType({ type: "money" })).toBe("number");
+    expect(filterType({ type: "date" })).toBe("date");
+    expect(filterType({ type: "datetime" })).toBe("date");
+    expect(filterType({ type: "array" })).toBe("array");
+    expect(
+      filterType({ type: "array", options: [{ value: "a", label: "A" }] }),
+    ).toBe("array");
   });
 });
 
@@ -429,7 +431,7 @@ describe("the values of each operator", () => {
     );
   });
 
-  test("an operator the field's kind does not take is refused by name", () => {
+  test("an operator the field's filter type does not take is refused by name", () => {
     expect(valid(one("size", "contains", "1"))).toEqual({
       code: "invalid_op",
       params: { field: "size", op: "contains" },

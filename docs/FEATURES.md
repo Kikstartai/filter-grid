@@ -5,7 +5,7 @@ What query-grid does, by area. Every feature here is **Have** unless it is marke
 A server grid always declares its indexes, and they are the one declaration of what it can filter and sort: filters and sorts are offered only on indexed fields. `enforceIndexes` on the def decides how far they reach:
 
 - **Enforced (the default):** an operator or sort is available only when a declared index answers it, read from the `OPERATORS` table, and the server refuses the rest. Match any, the search, grouping, Exact count, totals and facets are unavailable, each with its reason.
-- **Not enforced (`enforceIndexes: false`):** an indexed field offers every operator of its kind, negations included, and Match any, the search, grouping, Exact count, totals and facets are available, computed live.
+- **Not enforced (`enforceIndexes: false`):** an indexed field offers every operator of its filter type, negations included, and Match any, the search, grouping, Exact count, totals and facets are available, computed live.
 
 A client grid holds its rows in memory and declares no indexes: every field takes every operator and sort, as if enforcement were off on every field.
 
@@ -29,7 +29,7 @@ A client grid holds its rows in memory and declares no indexes: every field take
 ## Querying and filtering
 
 - **One filter per field.** Pick an operator, then a value editor that fits it: a list, a number, a date, text, a pair or a period.
-- **Operators by kind.** Text: equals, contains, starts with, ends with and their negations. Numbers and dates: comparisons, between, not between. Choices: any of, none of. Arrays: any of, all of, none of. Optional fields add blank and not blank.
+- **Operators by filter type.** Text: equals, contains, starts with, ends with and their negations. Numbers and dates: comparisons, between, not between. Choices: any of, none of. Arrays: any of, all of, none of. Optional fields add blank and not blank.
 - **Several values.** Any of takes up to 20 values per field (or the field's own cap).
 - **Blank in a list.** "Glen or nobody" is one filter.
 - **Date periods.** Today, Yesterday, Last 7 days, Last 30 days, This month, Last month and This year, in the viewer's time zone, sent as a range; while indexes are enforced it is available wherever a range is.
@@ -212,6 +212,6 @@ Text cells edit today. The design, the keys and the plan for the other editors a
 - **Lookup.** Names a column in the same row that holds each value's label, for a list too long to write into the def.
 - **Facet.** A filter with its counts.
 - **Totals.** Sums of chosen number fields over the rows that match.
-- **Allowed.** What the grid's fields can express at all: every operator a field's kind takes, every sortable column, the search when the def names its fields. Fixed per grid and field.
+- **Allowed.** What the grid's fields can express at all: every operator a field's filter type takes, every sortable column, the search when the def names its fields. Fixed per grid and field.
 - **Available.** Allowed, and usable by the current query right now.
 - **Unavailable.** Allowed, but not usable right now, such as a negation on a grid that enforces its indexes. Its control stays visible, disabled, with its reason.

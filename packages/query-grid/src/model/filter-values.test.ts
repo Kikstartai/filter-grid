@@ -20,13 +20,13 @@ import {
 import type { BaseFieldDef } from "./grid-def.ts";
 import {
   FILTER_OPS,
-  getOperatorShape,
+  getOperatorValue,
   isFieldOp,
   listFieldOps,
   listFixedValues,
-  resolveFieldKind,
+  resolveFilterType,
   type FilterOp,
-  type OperatorShape,
+  type OperatorValue,
 } from "./operators.ts";
 import type { Filter, ListFilter } from "./query-state.ts";
 import {
@@ -464,7 +464,7 @@ describe("whether a cell matches a filter", () => {
 });
 
 describe("a filter test", () => {
-  test("an operator the field's kind does not take matches nothing", () => {
+  test("an operator the field's filter type does not take matches nothing", () => {
     const matches = createFilterTest(NAME, {
       field: NAME.key,
       op: "greater_than",
@@ -516,7 +516,7 @@ const TODAY_PRESETS: DatePreset[] = [
   "this-year",
 ];
 
-const SHAPE_KEYS: Record<OperatorShape, string[]> = {
+const VALUE_KEYS: Record<OperatorValue, string[]> = {
   one: ["value"],
   pair: ["max", "min"],
   list: ["values"],
@@ -526,10 +526,10 @@ const SHAPE_KEYS: Record<OperatorShape, string[]> = {
 
 const FIXED_FIELDS = [STATUS, STARRED];
 const NUMBER_FIELDS = WIDE_DEF.fields.filter(
-  (field) => resolveFieldKind(field) === "number",
+  (field) => resolveFilterType(field) === "number",
 );
 const TEXT_FIELDS = WIDE_DEF.fields.filter(
-  (field) => resolveFieldKind(field) === "text",
+  (field) => resolveFilterType(field) === "text",
 );
 
 function listFieldOpPairs(ops: FilterOp[]): [BaseFieldDef, FilterOp][] {
@@ -738,7 +738,7 @@ describe("filter values properties", () => {
           expect(converted.field).toBe(filter.field);
           expect(converted.op).toBe(target);
           expect(Object.keys(converted).sort()).toEqual(
-            ["field", "op", ...SHAPE_KEYS[getOperatorShape(target)]].sort(),
+            ["field", "op", ...VALUE_KEYS[getOperatorValue(target)]].sort(),
           );
         }),
         FC_PARAMS,

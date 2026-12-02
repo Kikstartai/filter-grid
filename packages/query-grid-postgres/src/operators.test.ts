@@ -269,7 +269,7 @@ describe("with every operation not allowed", () => {
     expect(texted.calls[0].text).toContain("t.name ILIKE $1");
   });
 
-  test("an operator on a declared field that no index of its kinds answers is refused before any SQL, naming the field and the operator", async () => {
+  test("an operator on a declared field that no index of its types answers is refused before any SQL, naming the field and the operator", async () => {
     const refusals: [Filter, string][] = [
       [text("name", "not_contains", "gift"), "name"],
       [{ field: "tags", op: "none_of", values: ["a"] }, "tags"],

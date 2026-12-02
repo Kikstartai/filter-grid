@@ -196,7 +196,7 @@ describe("none of", () => {
     const [chip] = listFilterChips(TEST_DEF, { ...BASE, filters: [NOT_OPEN] });
     expect(chip).toMatchObject({
       id: "filter:status:none_of",
-      kind: "filter",
+      type: "filter",
       op: "none_of",
       values: [
         {
@@ -341,7 +341,7 @@ describe("date presets", () => {
     );
     expect(query.filters).toEqual([inPeriod("created_at", "last-7-days")]);
     const chip = listFilterChips(TEST_DEF, query).find(
-      (item) => item.kind === "filter",
+      (item) => item.type === "filter",
     );
     expect(chip).toMatchObject({
       op: "in_period",

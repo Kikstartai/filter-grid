@@ -39,7 +39,7 @@ function resolveNote(
   if (!draft) {
     return lockedNote;
   }
-  return draft.kind === "changed"
+  return draft.type === "changed"
     ? noteId(grid, "changed")
     : noteId(grid, "cell", id, field);
 }
@@ -66,12 +66,12 @@ function buildRowView(input: RowViewInput): EditRowView {
     const draft = drafts?.[field.key] ?? null;
     if (draft) {
       shown[field.key] =
-        draft.kind === "conflict" ? draft.current : draft.value;
+        draft.type === "conflict" ? draft.current : draft.value;
     }
     const readOnly = field.key in input.readOnly;
     const lockedNote = readOnly ? noteId(grid, "locked", field.key) : null;
     cells[field.key] = {
-      mark: draft?.kind ?? null,
+      mark: draft?.type ?? null,
       readOnly,
       reason: draft
         ? [describeDraft(text, field, draft), unmatched]
@@ -79,7 +79,7 @@ function buildRowView(input: RowViewInput): EditRowView {
             .join(" ")
         : null,
       describedBy: resolveNote(grid, id, field.key, draft, lockedNote),
-      text: draft?.kind === "invalid" ? draft.text : null,
+      text: draft?.type === "invalid" ? draft.text : null,
       editing: input.editingField === field.key,
     };
   }
@@ -89,7 +89,7 @@ function buildRowView(input: RowViewInput): EditRowView {
 function applyChanged(row: GridRow, drafts: RowDrafts): GridRow {
   const patched: GridRow = { ...row };
   for (const draft of Object.values(drafts)) {
-    if (draft.kind === "changed") {
+    if (draft.type === "changed") {
       patched[draft.field] = draft.value;
     }
   }

@@ -9,7 +9,7 @@ import {
   isFieldOp,
   isFilterOp,
   isLiteralOp,
-  resolveFieldKind,
+  resolveFilterType,
 } from "./operators.ts";
 import {
   FILTER_MAX,
@@ -108,7 +108,7 @@ function isValidTextValue(value: string): boolean {
 }
 
 function isValidOperand(field: BaseFieldDef, value: string): boolean {
-  return resolveFieldKind(field) === "text"
+  return resolveFilterType(field) === "text"
     ? isValidTextValue(value)
     : isValidValue(field, value);
 }

@@ -18,7 +18,7 @@ describe("the draft store", () => {
     const store = create();
     store.setValue(TITLE, "Hello", "Old");
     expect(store.getDraft("a", "title")).toMatchObject({
-      kind: "changed",
+      type: "changed",
       value: "Hello",
       expected: "Old",
     });
@@ -43,7 +43,7 @@ describe("the draft store", () => {
     const store = create();
     store.setValue(TITLE, "", "Old");
     expect(store.getDraft("a", "title")).toMatchObject({
-      kind: "invalid",
+      type: "invalid",
       problem: { code: "required", params: { field: "title" } },
     });
     expect(store.getSummary()).toMatchObject({
@@ -57,7 +57,7 @@ describe("the draft store", () => {
     const problem = { code: "not_a_number", params: { field: "points" } };
     store.setInvalid({ id: "a", field: "points" }, "abc", problem, 4);
     expect(store.getDraft("a", "points")).toMatchObject({
-      kind: "invalid",
+      type: "invalid",
       text: "abc",
       expected: 4,
       problem,
@@ -108,13 +108,13 @@ describe("the draft store", () => {
       { id: "z", field: "title", code: "unknown_row", params: {} },
     ]);
     expect(store.getDraft("a", "title")).toMatchObject({
-      kind: "refused",
+      type: "refused",
       problem: { code: "not_editable" },
     });
     expect(store.listProblems()).toHaveLength(1);
     store.setValue(TITLE, "Again", "Old");
     expect(store.getDraft("a", "title")).toMatchObject({
-      kind: "changed",
+      type: "changed",
       problem: null,
     });
   });
@@ -132,12 +132,12 @@ describe("the draft store", () => {
       },
     ]);
     expect(store.getDraft("a", "title")).toMatchObject({
-      kind: "conflict",
+      type: "conflict",
       current: "Theirs",
     });
     store.keepMine([TITLE]);
     expect(store.getDraft("a", "title")).toMatchObject({
-      kind: "changed",
+      type: "changed",
       value: "Mine",
       expected: "Theirs",
     });
@@ -154,7 +154,7 @@ describe("the draft store", () => {
     ]);
     store.setValue(TITLE, "Newer", "Old");
     expect(store.getDraft("a", "title")).toMatchObject({
-      kind: "changed",
+      type: "changed",
       value: "Newer",
       expected: "T1",
     });

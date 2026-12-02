@@ -21,10 +21,10 @@ export function createConflicts(
     return draft ? [draft] : [];
   };
   return {
-    isActiveConflict: () => sheet.getActiveDraft()?.kind === "conflict",
+    isActiveConflict: () => sheet.getActiveDraft()?.type === "conflict",
     getConflictTip: () => {
       const draft = sheet.getActiveDraft();
-      return draft?.kind === "conflict"
+      return draft?.type === "conflict"
         ? encodeDraftTip(core.def, core.settings().text, draft)
         : null;
     },

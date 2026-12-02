@@ -8,7 +8,7 @@ import type { BaseFieldDef, GridValue } from "../model/grid-def.ts";
 import type { Problem } from "../model/problems.ts";
 import { createEmitter, type Listener } from "../model/store.ts";
 
-export type DraftKind = "changed" | "invalid" | "refused" | "conflict";
+export type DraftType = "changed" | "invalid" | "refused" | "conflict";
 
 export interface CellRef {
   id: string;
@@ -16,7 +16,7 @@ export interface CellRef {
 }
 
 export interface Draft extends CellRef {
-  kind: DraftKind;
+  type: DraftType;
   value: GridValue;
   expected: GridValue;
   text: string | null;
@@ -104,10 +104,10 @@ export function createDraftStore(
     problems = [];
     let conflicts = 0;
     for (const draft of all) {
-      if (draft.kind !== "changed") {
+      if (draft.type !== "changed") {
         problems.push(draft);
       }
-      if (draft.kind === "conflict") {
+      if (draft.type === "conflict") {
         conflicts += 1;
       }
     }
@@ -134,7 +134,7 @@ export function createDraftStore(
     if (!draft) {
       return expected;
     }
-    return draft.kind === "conflict" ? draft.current : draft.expected;
+    return draft.type === "conflict" ? draft.current : draft.expected;
   };
 
   const toDraft = (cell: CellRef, value: GridValue, expected: GridValue) => {
@@ -146,7 +146,7 @@ export function createDraftStore(
     const draft: Draft = {
       id: cell.id,
       field: cell.field,
-      kind: problem ? "invalid" : "changed",
+      type: problem ? "invalid" : "changed",
       value,
       expected,
       text: null,
@@ -173,7 +173,7 @@ export function createDraftStore(
     settle: (draft: Draft) => Draft | null,
   ) => {
     const targets = (cells?.map(read) ?? listAll()).filter(
-      (draft): draft is Draft => draft?.kind === "conflict",
+      (draft): draft is Draft => draft?.type === "conflict",
     );
     commit(
       targets.map((draft) => ({
@@ -200,7 +200,7 @@ export function createDraftStore(
       const after: Draft = {
         id: cell.id,
         field: cell.field,
-        kind: "invalid",
+        type: "invalid",
         value: null,
         expected: resolveExpected(cell, expected),
         text,
@@ -242,7 +242,7 @@ export function createDraftStore(
         const conflict = failure.code === "conflict";
         const after: Draft = {
           ...before,
-          kind: conflict ? "conflict" : "refused",
+          type: conflict ? "conflict" : "refused",
           problem: { code: failure.code, params: failure.params },
           current: conflict ? (failure.current ?? null) : null,
         };
@@ -261,7 +261,7 @@ export function createDraftStore(
         }
         return {
           ...draft,
-          kind: "changed",
+          type: "changed",
           expected: draft.current,
           problem: null,
           current: null,

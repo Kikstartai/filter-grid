@@ -86,7 +86,7 @@ describe("lists, codes and money options", () => {
     });
   });
 
-  test("a number entry steps by the smallest unit its kind shows", () => {
+  test("a number entry steps by the smallest unit its type shows", () => {
     expect(numberEntryOptions(UNITS, undefined)).toEqual({
       step: 1,
       format: undefined,

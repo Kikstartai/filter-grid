@@ -50,16 +50,16 @@ import {
   DATE_PRESETS,
   fromDayBound,
   fromNumberBound,
-  getOperatorShape,
+  getOperatorValue,
   isDatePreset,
   isDateType,
   numberEntryOptions,
   resolveCurrency,
-  resolveFieldKind,
+  resolveFilterType,
   TEXT_MAX_LENGTH,
   toNumberBound,
   type BaseFieldDef,
-  type FieldKind,
+  type FilterType,
   type FieldOption,
   type Filter,
   type FilterOp,
@@ -115,7 +115,7 @@ export interface FieldFilterProps extends ControlState {
 
 const MAX_LABELS = 2;
 const BLANK_CHOICE = "\u0000blank";
-const PREFERRED_OPS: Record<FieldKind, FilterOp> = {
+const PREFERRED_OPS: Record<FilterType, FilterOp> = {
   text: "contains",
   number: "between",
   date: "in_period",
@@ -792,7 +792,7 @@ function PairEditor(props: EditorProps) {
 }
 
 function OneEditor(props: EditorProps) {
-  if (resolveFieldKind(props.field) === "text") {
+  if (resolveFilterType(props.field) === "text") {
     return <TextOne {...props} />;
   }
   if (isDateType(props.field.type)) {
@@ -802,7 +802,7 @@ function OneEditor(props: EditorProps) {
 }
 
 function ValueEditor(props: ListEditorProps) {
-  switch (getOperatorShape(props.op)) {
+  switch (getOperatorValue(props.op)) {
     case "none":
       return null;
     case "list":
@@ -871,7 +871,7 @@ function resolveDefaultOp(
   ops: FilterOpOption[],
 ): FilterOp {
   const open = ops.filter((item) => !item.disabled);
-  const preferred = PREFERRED_OPS[resolveFieldKind(field)];
+  const preferred = PREFERRED_OPS[resolveFilterType(field)];
   const pick =
     open.find((item) => item.op === preferred) ??
     open[0] ??
@@ -890,7 +890,7 @@ export function FieldFilter(props: FieldFilterProps) {
   const current = listed.find((item) => item.op === op);
   const chooseOp = (next: FilterOp) => {
     setPicked(next);
-    if (getOperatorShape(next) === "none") {
+    if (getOperatorValue(next) === "none") {
       onFilterChange({ field: field.key, op: next } as Filter);
       return;
     }
@@ -901,7 +901,7 @@ export function FieldFilter(props: FieldFilterProps) {
   return (
     <FieldFrame
       name={field.key}
-      kind={resolveFieldKind(field)}
+      type={resolveFilterType(field)}
       label={field.label}
       disabled={disabled}
       reason={reason}

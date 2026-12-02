@@ -69,7 +69,7 @@ describe("orders grid def", () => {
           entry.op,
           isOpIndexed(ORDERS_GRID_DEF, key, entry.op),
         ]);
-        if (OPERATORS[entry.op].index === null) {
+        if (OPERATORS[entry.op].indexTypes === null) {
           expect(entry.reason?.code).toBe("filter_unindexed");
         }
       }

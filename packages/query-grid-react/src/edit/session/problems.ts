@@ -39,7 +39,7 @@ export function createProblems(core: SessionCore, sheet: SheetLink): Problems {
         return encodeTip(notice);
       }
       const draft = sheet.getActiveDraft();
-      const plain = draft?.kind === "invalid" || draft?.kind === "refused";
+      const plain = draft?.type === "invalid" || draft?.type === "refused";
       return draft && plain
         ? encodeDraftTip(core.def, core.settings().text, draft)
         : null;

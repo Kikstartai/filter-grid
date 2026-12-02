@@ -1,7 +1,7 @@
 import {
   listFacetFields,
   listFilterFields,
-  resolveFieldKind,
+  resolveFilterType,
   type BaseGridDef,
   type DataSourceCapabilities,
 } from "@kikstart/query-grid";
@@ -19,15 +19,15 @@ interface SkeletonFiltersProps extends SkeletonProps {
 }
 
 interface SkeletonControlProps {
-  kind: string;
+  type: string;
   shown: boolean;
 }
 
-function SkeletonControl({ kind, shown }: SkeletonControlProps) {
+function SkeletonControl({ type, shown }: SkeletonControlProps) {
   if (!shown) {
     return null;
   }
-  return <span className="skeleton skeleton-control" data-kind={kind} />;
+  return <span className="skeleton skeleton-control" data-type={type} />;
 }
 
 export function SkeletonTools() {
@@ -47,16 +47,16 @@ export function SkeletonFilters({
 }: SkeletonFiltersProps) {
   return (
     <div className="skeleton-filters" aria-hidden="true">
-      <span className="skeleton skeleton-control" data-kind="search" />
+      <span className="skeleton skeleton-control" data-type="search" />
       {listFilterFields(def, capabilities, fields).map((field) => (
         <span
           key={field.key}
           className="skeleton skeleton-control"
-          data-kind={resolveFieldKind(field)}
+          data-type={resolveFilterType(field)}
         />
       ))}
-      <SkeletonControl kind="combine" shown={capabilities.combineOr} />
-      <span className="skeleton skeleton-control" data-kind="sort" />
+      <SkeletonControl type="combine" shown={capabilities.combineOr} />
+      <span className="skeleton skeleton-control" data-type="sort" />
     </div>
   );
 }
@@ -64,8 +64,8 @@ export function SkeletonFilters({
 export function SkeletonChips() {
   return (
     <div className="workspace-chips" aria-hidden="true">
-      <span className="skeleton skeleton-control" data-kind="chip" />
-      <span className="skeleton skeleton-control" data-kind="chip" />
+      <span className="skeleton skeleton-control" data-type="chip" />
+      <span className="skeleton skeleton-control" data-type="chip" />
     </div>
   );
 }

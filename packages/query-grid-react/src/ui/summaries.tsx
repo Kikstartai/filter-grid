@@ -42,7 +42,7 @@ import { useFilterOps } from "./filters.tsx";
 export function CountDisplay() {
   const { requestExact } = useQueryGridActions();
   const state = useCountState();
-  const exact = useAvailabilityState({ kind: "exactCount" });
+  const exact = useAvailabilityState({ type: "exactCount" });
   return (
     <BaseCountDisplay
       status={state.status}
@@ -82,7 +82,7 @@ export function FacetPanel({ field: key }: FacetPanelProps) {
   const { def } = useQueryGridMeta();
   const messages = useMessages();
   const query = useQueryState();
-  const counted = useAvailabilityState({ kind: "facets" }).available;
+  const counted = useAvailabilityState({ type: "facets" }).available;
   const facets = useFacetState();
   const { dispatch } = useQueryGridActions();
   const anyOf = useFilterOps(key).find((item) => item.op === "any_of");

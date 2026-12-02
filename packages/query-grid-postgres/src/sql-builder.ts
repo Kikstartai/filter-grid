@@ -13,7 +13,7 @@ import {
   listReadFields,
   listSearchFields,
   PAGE_LIMIT_MAX,
-  resolveFieldKind,
+  resolveFilterType,
   toFilterBounds,
   validateQueryIndexes,
   validateQueryValues,
@@ -382,7 +382,9 @@ function filterClauses(
       return [`${name} @> ${params.addList(listReal(item.values), field)}`];
     default: {
       const bounds =
-        resolveFieldKind(field) === "text" ? null : toFilterBounds(field, item);
+        resolveFilterType(field) === "text"
+          ? null
+          : toFilterBounds(field, item);
       return bounds
         ? boundsClauses(field, bounds, params)
         : [textClause(field, item, params)];

@@ -2,7 +2,7 @@
 
 Until the `enforceIndexes` simplification, a server grid could keep a trigger-maintained aggregate table beside its main table, so counts, totals, facets and group headers over its aggregated fields were exact at any table size. It was removed with the narrowed tier, because it existed to make a prediction exact, and the library no longer predicts. The last commit that holds it is tagged `aggregate-v1` (a local tag on `main` at `732580f`).
 
-Bringing it back means re-wiring it to the current model, not a drop-in: the reads were chosen by the planner (`isAggregateQuery`), which is gone, and the count kinds (`aggregate`, `capped`, `exact`) and group sources it fed have been simplified. The trigger logic, the safe backfill and the tests carry over as they are.
+Bringing it back means re-wiring it to the current model, not a drop-in: the reads were chosen by the planner (`isAggregateQuery`), which is gone, and the count types (`aggregate`, `capped`, `exact`) and group sources it fed have been simplified. The trigger logic, the safe backfill and the tests carry over as they are.
 
 ## The design
 

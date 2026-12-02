@@ -109,28 +109,28 @@
   .workspace-body:has(> .workspace-chips > [data-part="filter-sidebar-trigger"])
     > .qg-filter-bar
     :is(
-      .qg-field:not([data-kind="search"], [data-kind="sort"]),
+      .qg-field:not([data-type="search"], [data-type="sort"]),
       [data-sort="then"],
       [data-sort-then]
     ),
   [data-skeleton="workspace"]
     > .skeleton-filters
-    > .skeleton-control:not([data-kind="search"], [data-kind="sort"]) {
+    > .skeleton-control:not([data-type="search"], [data-type="sort"]) {
     display: none;
   }
 
   .workspace-body:has(> .workspace-chips > [data-part="filter-sidebar-trigger"])
     > .qg-filter-bar
     :is(
-      .qg-field[data-kind="search"],
-      .qg-field[data-kind="search"] > .qg-field-control,
+      .qg-field[data-type="search"],
+      .qg-field[data-type="search"] > .qg-field-control,
       .qg-search,
       .qg-search-group,
       .qg-search-input
     ),
   [data-skeleton="workspace"]
     > .skeleton-filters
-    > .skeleton-control[data-kind="search"] {
+    > .skeleton-control[data-type="search"] {
     flex: 1;
     width: auto;
     min-width: 0;
@@ -138,7 +138,7 @@
 
   .workspace-body:has(> .workspace-chips > [data-part="filter-sidebar-trigger"])
     > .qg-filter-bar
-    > .qg-field[data-kind="search"] {
+    > .qg-field[data-type="search"] {
     min-width: 7rem;
   }
 
@@ -168,7 +168,7 @@
     flex-wrap: nowrap;
   }
 
-  .workspace-body > .qg-filter-bar > .qg-field:not([data-kind="search"]),
+  .workspace-body > .qg-filter-bar > .qg-field:not([data-type="search"]),
   .skeleton-filters > .skeleton-control {
     flex-shrink: 0;
   }

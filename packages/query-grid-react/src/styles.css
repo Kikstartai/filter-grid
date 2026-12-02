@@ -32,11 +32,11 @@
 
 :where(
     .qg-field:is(
-      [data-kind="text"],
-      [data-kind="number"],
-      [data-kind="date"],
-      [data-kind="choice"],
-      [data-kind="array"]
+      [data-type="text"],
+      [data-type="number"],
+      [data-type="date"],
+      [data-type="choice"],
+      [data-type="array"]
     )
   )
   :where(.qg-field-label) {

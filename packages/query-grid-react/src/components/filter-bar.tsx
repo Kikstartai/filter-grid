@@ -122,7 +122,7 @@ export function SortControl(props: SortControlProps) {
   return (
     <FieldFrame
       name="sort"
-      kind="sort"
+      type="sort"
       label={messages.sort}
       disabled={disabled}
       reason={reason}
@@ -203,7 +203,7 @@ function GroupSelect({
   return (
     <FieldFrame
       name={name}
-      kind="group"
+      type="group"
       label={label}
       disabled={disabled}
       reason={reason}
@@ -354,7 +354,7 @@ function SearchFilterForm({
   return (
     <FieldFrame
       name="search"
-      kind="search"
+      type="search"
       label={messages.searchFilter}
       disabled={disabled}
       reason={reason}
@@ -405,7 +405,7 @@ export interface ChipValueItem {
 
 export interface ChipItem {
   id: string;
-  kind: string;
+  type: string;
   label: string;
   values?: ChipValueItem[];
   removable: boolean;
@@ -495,7 +495,7 @@ export function FilterChips({
           key={chip.id}
           className="qg-chip"
           data-chip={chip.id}
-          data-kind={chip.kind}
+          data-type={chip.type}
         >
           <ChipBody chip={chip} onRemove={onRemove} reason={reason} />
         </span>

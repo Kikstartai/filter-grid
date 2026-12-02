@@ -9,7 +9,7 @@ import {
   labelKey,
   listFilteredFields,
   listFilterFields,
-  resolveFieldKind,
+  resolveFilterType,
   SEARCH_MAX_LENGTH,
   SEARCH_MIN_LENGTH,
   type BaseFieldDef,
@@ -108,8 +108,11 @@ function withBooleanOptions(
 }
 
 function isLookupField(field: BaseFieldDef): boolean {
-  const kind = resolveFieldKind(field);
-  return (kind === "choice" || kind === "array") && !hasFixedValues(field);
+  const filterType = resolveFilterType(field);
+  return (
+    (filterType === "choice" || filterType === "array") &&
+    !hasFixedValues(field)
+  );
 }
 
 function BoundChoiceFilter({ field }: FieldFilterProps) {
@@ -190,7 +193,7 @@ export function SortControl() {
             label: getFieldLabel(def, key),
             disabled: unavailable,
             reason: unavailable
-              ? explain({ kind: "thenBy", field: key })
+              ? explain({ type: "thenBy", field: key })
               : null,
           };
         })}
@@ -199,7 +202,7 @@ export function SortControl() {
       }
       onSortRemove={(field) => dispatch({ type: "removeSort", field })}
       disabled={!available}
-      reason={available ? null : explain({ kind: "sort", field: lead.field })}
+      reason={available ? null : explain({ type: "sort", field: lead.field })}
     />
   );
 }
@@ -221,14 +224,14 @@ export function GroupControl() {
   return (
     <BaseGroupControl
       disabled={unavailable}
-      reason={unavailable ? explain({ kind: "group", field: fields[0] }) : null}
+      reason={unavailable ? explain({ type: "group", field: fields[0] }) : null}
       options={fields.map((key) => {
         const available = availability.groups.includes(key) || lead === key;
         return {
           value: key,
           label: getFieldLabel(def, key),
           disabled: !available,
-          reason: available ? null : explain({ kind: "group", field: key }),
+          reason: available ? null : explain({ type: "group", field: key }),
         };
       })}
       value={lead}
@@ -240,13 +243,13 @@ export function GroupControl() {
           value: key,
           label: getFieldLabel(def, key),
           disabled: !available,
-          reason: available ? null : explain({ kind: "subgroup", field: key }),
+          reason: available ? null : explain({ type: "subgroup", field: key }),
         };
       })}
       thenValue={second}
       thenReason={
         thenFields.length > 0
-          ? explain({ kind: "subgroup", field: thenFields[0] })
+          ? explain({ type: "subgroup", field: thenFields[0] })
           : null
       }
       onThenChange={(field) => dispatch({ type: "setSubgroup", field })}
@@ -259,7 +262,7 @@ export function SearchFilter() {
   const query = useQueryState();
   const capabilities = useCapabilities();
   const { dispatch } = useQueryGridActions();
-  const { available, reason } = useAvailabilityState({ kind: "search" });
+  const { available, reason } = useAvailabilityState({ type: "search" });
   const fields = capabilities.searchFields;
   if (fields.length === 0) {
     return null;
@@ -283,7 +286,7 @@ export function CombineToggle() {
   const { source } = useQueryGridMeta();
   const query = useQueryState();
   const { dispatch } = useQueryGridActions();
-  const { available, reason } = useAvailabilityState({ kind: "combine" });
+  const { available, reason } = useAvailabilityState({ type: "combine" });
   if (!source.capabilities.combineOr) {
     return null;
   }
@@ -307,7 +310,7 @@ export function FilterChips() {
       onRemove={(chipId, valueId) => {
         const chip = chips.find(({ item }) => item.id === chipId)?.chip;
         const value =
-          chip?.kind === "filter"
+          chip?.type === "filter"
             ? chip.values.find((item) => (item.value ?? "") === valueId)
             : undefined;
         const clear = value?.clear ?? chip?.clear;

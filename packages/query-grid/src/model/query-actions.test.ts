@@ -3,7 +3,7 @@ import fc from "fast-check";
 
 import type { DataSourceCapabilities } from "./capabilities.ts";
 import {
-  getOperatorShape,
+  getOperatorValue,
   listFieldOps,
   listFixedValues,
 } from "./operators.ts";
@@ -30,7 +30,7 @@ describe("a probe filter", () => {
         const probe = createProbeFilter(field, op);
         expect(probe.field).toBe(field.key);
         expect(probe.op).toBe(op);
-        const shape = getOperatorShape(op);
+        const shape = getOperatorValue(op);
         if (shape === "one" && "value" in probe) {
           expect(probe.value).toBe("x");
         }

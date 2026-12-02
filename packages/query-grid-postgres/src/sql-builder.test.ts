@@ -504,8 +504,8 @@ describe("the SQL of each operator", () => {
       { key: "labels", label: "Labels", type: "array" },
       { key: "due", label: "Due", type: "date" },
       {
-        key: "kind",
-        label: "Kind",
+        key: "category",
+        label: "Category",
         type: "enum",
         options: [
           { value: "a", label: "A" },
@@ -530,7 +530,7 @@ describe("the SQL of each operator", () => {
         indexes: [
           ...(def.indexes ?? []),
           { text: "name" },
-          { filter: ["note", "kind"], sort: ["created_at"] },
+          { filter: ["note", "category"], sort: ["created_at"] },
         ],
       },
       { ...BASE, filters },
@@ -658,7 +658,7 @@ describe("the SQL of each operator", () => {
 
   test("any of on a choice field no index declares is refused as unindexed", () => {
     expect(
-      refusal({ field: "kind", op: "any_of", values: ["a"] }),
+      refusal({ field: "category", op: "any_of", values: ["a"] }),
     ).toMatchObject({ error: "unindexed_query", code: "unindexed_query" });
   });
 });

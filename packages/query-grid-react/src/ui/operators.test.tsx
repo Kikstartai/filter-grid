@@ -76,19 +76,19 @@ function render(
 
 function listChips(html: string): string[] {
   return [
-    ...html.matchAll(/data-chip="[^"]*" data-kind="[^"]*"><bdi>([^<]+)/g),
+    ...html.matchAll(/data-chip="[^"]*" data-type="[^"]*"><bdi>([^<]+)/g),
   ].map((match) => match[1]);
 }
 
 describe("the controls of the new field types", () => {
-  test("a boolean is a Yes / No select, an array a list, and each kind says so", () => {
+  test("a boolean is a Yes / No select, an array a list, and each filter type says so", () => {
     const html = render(<FilterBar />);
-    expect(html).toMatch(/data-field="starred" data-kind="choice"/);
-    expect(html).toMatch(/data-field="tags" data-kind="array"/);
-    expect(html).toMatch(/data-field="labels" data-kind="array"/);
-    expect(html).toMatch(/data-field="due" data-kind="date"/);
-    expect(html).toMatch(/data-field="rate" data-kind="number"/);
-    expect(html).toMatch(/data-field="name" data-kind="text"/);
+    expect(html).toMatch(/data-field="starred" data-type="choice"/);
+    expect(html).toMatch(/data-field="tags" data-type="array"/);
+    expect(html).toMatch(/data-field="labels" data-type="array"/);
+    expect(html).toMatch(/data-field="due" data-type="date"/);
+    expect(html).toMatch(/data-field="rate" data-type="number"/);
+    expect(html).toMatch(/data-field="name" data-type="text"/);
     expect(html).not.toContain("(blank)");
     const starred = render(
       <FilterBar fields={["starred"]} />,
@@ -158,7 +158,7 @@ describe("an operator and its value editor", () => {
     expect(not).toContain('data-filter="size.max"');
   });
 
-  test("with no filter the control opens on the field kind's usual operator when it is available", () => {
+  test("with no filter the control opens on the filter type's usual operator when it is available", () => {
     const unavailable = renderToStaticMarkup(
       <FieldFilter
         field={size}

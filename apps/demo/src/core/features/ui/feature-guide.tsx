@@ -67,10 +67,10 @@ function ExportPanel() {
 }
 
 function describeSelection(selection: RowSelection): string {
-  if (selection.kind === "rows") {
+  if (selection.type === "rows") {
     return `${selection.ids.length} by id, as the host receives them`;
   }
-  if (selection.kind === "matching") {
+  if (selection.type === "matching") {
     return "everything matching, as the query the host receives";
   }
   return "nothing";

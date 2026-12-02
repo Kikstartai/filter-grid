@@ -1,9 +1,9 @@
 import {
   getField,
   getFieldLabel,
-  getOperatorShape,
+  getOperatorValue,
   isManualOrderField,
-  resolveFieldKind,
+  resolveFilterType,
   type BaseGridDef,
   type ChipValue,
   type FieldChip,
@@ -62,11 +62,11 @@ function formatFieldChip(
 ): string {
   const field = getField(def, chip.field);
   const op = field ? formatOpLabel(messages, field, chip.op) : chip.op;
-  const text = field !== null && resolveFieldKind(field) === "text";
+  const text = field !== null && resolveFilterType(field) === "text";
   const [first = "", second = ""] = chip.operands.map((operand) =>
     text ? messages.chipText({ value: operand }) : operand,
   );
-  switch (getOperatorShape(chip.op)) {
+  switch (getOperatorValue(chip.op)) {
     case "list":
       return messages.chipList({ label, op });
     case "none":
@@ -98,13 +98,13 @@ export function formatChip(
       ? formatSortLabel(messages, def, chip.field)
       : messages.searchFilter;
   const removable = chip.clear !== null;
-  switch (chip.kind) {
+  switch (chip.type) {
     case "filter": {
       const boolean = getField(def, chip.field)?.type === "boolean";
-      const listed = getOperatorShape(chip.op) === "list";
+      const listed = getOperatorValue(chip.op) === "list";
       return {
         id: chip.id,
-        kind: chip.kind,
+        type: chip.type,
         label: formatFieldChip(messages, def, chip, label),
         values: listed
           ? chip.values.map((value) => ({
@@ -118,14 +118,14 @@ export function formatChip(
     case "combine":
       return {
         id: chip.id,
-        kind: chip.kind,
+        type: chip.type,
         label: messages.chipMatchAny,
         removable,
       };
     case "group":
       return {
         id: chip.id,
-        kind: chip.kind,
+        type: chip.type,
         label:
           chip.id === "subgroup"
             ? messages.chipThenGroup({ label })
@@ -135,14 +135,14 @@ export function formatChip(
     case "search":
       return {
         id: chip.id,
-        kind: chip.kind,
+        type: chip.type,
         label: messages.chipSearch({ value: chip.value }),
         removable,
       };
     case "sort":
       return {
         id: chip.id,
-        kind: chip.kind,
+        type: chip.type,
         label: chip.sort
           .map((sort, at) =>
             (at === 0 ? messages.chipSort : messages.chipSortThen)({

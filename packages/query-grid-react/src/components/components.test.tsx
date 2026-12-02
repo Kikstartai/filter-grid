@@ -469,7 +469,7 @@ describe("each base component mounts alone, with plain props and no provider", (
         onFilterChange={noop}
       />,
     );
-    expect(money).toContain('data-kind="number"');
+    expect(money).toContain('data-type="number"');
     expect(money).toContain('aria-label="Total from"');
     expect(money).toContain('aria-label="Total to"');
     const dates = render(
@@ -480,7 +480,7 @@ describe("each base component mounts alone, with plain props and no provider", (
         onFilterChange={noop}
       />,
     );
-    expect(dates).toContain('data-kind="date"');
+    expect(dates).toContain('data-type="date"');
     expect(dates).toContain('aria-label="Created period"');
     expect(dates).not.toContain('aria-label="Pick Created dates"');
     const custom = render(
@@ -653,7 +653,7 @@ describe("each base component mounts alone, with plain props and no provider", (
         onFilterChange={noop}
       />,
     );
-    expect(options).toContain('data-kind="choice"');
+    expect(options).toContain('data-type="choice"');
     expect(options).toMatch(/<button[^>]*data-filter="status"/);
     expect(options).toContain('data-filter-clear="status"');
     const lookup = render(
@@ -707,7 +707,7 @@ describe("each base component mounts alone, with plain props and no provider", (
         onFilterChange={noop}
       />,
     );
-    expect(short).toContain('data-kind="text"');
+    expect(short).toContain('data-type="text"');
     expect(short).toContain('aria-label="Name contains"');
     expect(short).toContain('data-filter="name.value"');
     expect(short).toContain('value="in"');
@@ -766,7 +766,7 @@ describe("each base component mounts alone, with plain props and no provider", (
         chips={[
           {
             id: "filter:status:any_of",
-            kind: "filter",
+            type: "filter",
             label: "Status any of:",
             values: [
               { id: "open", label: "Open" },
@@ -776,7 +776,7 @@ describe("each base component mounts alone, with plain props and no provider", (
           },
           {
             id: "sort",
-            kind: "sort",
+            type: "sort",
             label: "Sort: Created ↓",
             removable: false,
           },

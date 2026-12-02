@@ -11,7 +11,7 @@ import {
   SortControl,
 } from "@kikstart/query-grid-react/components";
 
-const KINDS = [
+const CATEGORIES = [
   { value: "fruit", label: "Fruit" },
   { value: "vegetable", label: "Vegetable" },
   { value: "grain", label: "Grain" },
@@ -20,10 +20,10 @@ const KINDS = [
 const FIELDS: BaseFieldDef[] = [
   { key: "name", label: "Name", type: "text", width: 220 },
   {
-    key: "kind",
-    label: "Kind",
+    key: "category",
+    label: "Category",
     type: "enum",
-    options: KINDS,
+    options: CATEGORIES,
     width: 140,
   },
   {
@@ -55,7 +55,7 @@ const NAMES = [
 const ROWS: GridRow[] = Array.from({ length: 60 }, (_, index) => ({
   id: `item-${index + 1}`,
   name: `${NAMES[index % NAMES.length]} ${Math.floor(index / NAMES.length) + 1}`,
-  kind: KINDS[index % KINDS.length].value,
+  category: CATEGORIES[index % CATEGORIES.length].value,
   price: 250 + ((index * 137) % 900),
   stock: (index * 29) % 180,
 }));
@@ -68,16 +68,17 @@ function compare(a: GridRow, b: GridRow, sort: SortState): number {
 }
 
 export function CatalogGrid() {
-  const [kinds, setKinds] = useState<string[]>([]);
+  const [categories, setCategories] = useState<string[]>([]);
   const [sort, setSort] = useState<SortState>({
     field: "name",
     direction: "asc",
   });
   const rows = ROWS.filter(
-    (row) => kinds.length === 0 || kinds.includes(String(row.kind)),
+    (row) =>
+      categories.length === 0 || categories.includes(String(row.category)),
   ).sort((a, b) => compare(a, b, sort));
-  const countOf = (kind: string) =>
-    ROWS.filter((row) => row.kind === kind).length;
+  const countOf = (category: string) =>
+    ROWS.filter((row) => row.category === category).length;
   return (
     <>
       <div className="workspace-tools">
@@ -88,13 +89,13 @@ export function CatalogGrid() {
       </div>
       <div className="workspace-body">
         <FacetPanel
-          label="Kind"
-          options={KINDS.map((kind) => ({
-            ...kind,
-            count: countOf(kind.value),
+          label="Category"
+          options={CATEGORIES.map((category) => ({
+            ...category,
+            count: countOf(category.value),
           }))}
-          values={kinds}
-          onValuesChange={setKinds}
+          values={categories}
+          onValuesChange={setCategories}
           multiple
           total={ROWS.length}
         />
@@ -110,21 +111,22 @@ export function CatalogGrid() {
           <FilterChips
             chips={[
               {
-                id: "kind",
-                kind: "equals",
-                label: "Kind:",
-                values: kinds.map((kind) => ({
-                  id: kind,
+                id: "category",
+                type: "equals",
+                label: "Category:",
+                values: categories.map((category) => ({
+                  id: category,
                   label:
-                    KINDS.find((item) => item.value === kind)?.label ?? kind,
+                    CATEGORIES.find((item) => item.value === category)?.label ??
+                    category,
                 })),
                 removable: true,
               },
             ].filter((chip) => chip.values.length > 0)}
             onRemove={(_chip, value) =>
-              setKinds(kinds.filter((kind) => kind !== value))
+              setCategories(categories.filter((category) => category !== value))
             }
-            onReset={() => setKinds([])}
+            onReset={() => setCategories([])}
           />
         </div>
         <div className="workspace-main">
@@ -135,9 +137,9 @@ export function CatalogGrid() {
             onEndReached={() => undefined}
             loading={false}
             sort={sort}
-            sortableFields={["name", "kind", "price", "stock"]}
+            sortableFields={["name", "category", "price", "stock"]}
             onSortChange={(field, direction) => setSort({ field, direction })}
-            resetKey={`${kinds.join(",")}|${sort.field}|${sort.direction}`}
+            resetKey={`${categories.join(",")}|${sort.field}|${sort.direction}`}
           />
         </div>
       </div>

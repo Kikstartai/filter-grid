@@ -235,7 +235,7 @@ describe("keys on a selected cell", () => {
     expect(draftOf("a", "note")).toBeNull();
     press(TITLE, { key: "Delete" });
     expect(draftOf("a", "title")).toMatchObject({
-      kind: "invalid",
+      type: "invalid",
       problem: { code: "required" },
     });
   });
@@ -513,7 +513,7 @@ describe("keys while editing", () => {
     press(TITLE, { key: "Enter" });
     editor.text = "";
     press(TITLE, { key: "Enter" });
-    expect(draftOf("a", "title")).toMatchObject({ kind: "invalid" });
+    expect(draftOf("a", "title")).toMatchObject({ type: "invalid" });
     expect(session.problems.getUnavailableReason()).toBe(
       "Fix the marked cell before saving.",
     );
@@ -541,7 +541,7 @@ describe("saving", () => {
     session.drafts.setValue(cell, "Mine", "Stale");
     expect(await session.saving.save()).toBe(false);
     expect(session.drafts.getDraft("a", "title")).toMatchObject({
-      kind: "conflict",
+      type: "conflict",
       current: "Title a",
     });
     expect(announced).toContain("Nothing was saved. 1 cell needs attention.");

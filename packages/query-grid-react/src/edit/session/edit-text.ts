@@ -62,10 +62,10 @@ export function describeDraft(
   draft: Draft,
 ): string {
   const { messages, locale, currency } = text;
-  if (draft.kind === "changed") {
+  if (draft.type === "changed") {
     return messages.editChanged;
   }
-  if (draft.kind === "conflict") {
+  if (draft.type === "conflict") {
     const value = formatCell(messages, field, draft.current, locale, currency);
     return value === ""
       ? messages.editConflictEmpty

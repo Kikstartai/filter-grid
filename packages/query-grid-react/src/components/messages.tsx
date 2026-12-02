@@ -6,10 +6,10 @@ import {
   DEFAULT_LOCALE,
   formatCount,
   formatValue,
-  resolveFieldKind,
+  resolveFilterType,
   type BaseFieldDef,
   type DatePreset,
-  type FieldKind,
+  type FilterType,
   type FilterOp,
   type GridValue,
   type Problem,
@@ -42,7 +42,7 @@ export interface ReasonParams {
 
 export type MessageParams = Record<string, string | number>;
 
-export type OpLabels = Record<FieldKind, Partial<Record<FilterOp, string>>>;
+export type OpLabels = Record<FilterType, Partial<Record<FilterOp, string>>>;
 
 export interface ChipParams {
   label: string;
@@ -711,7 +711,7 @@ export function formatOpLabel(
   field: BaseFieldDef,
   op: FilterOp,
 ): string {
-  return messages.ops[resolveFieldKind(field)][op] ?? op;
+  return messages.ops[resolveFilterType(field)][op] ?? op;
 }
 
 export function formatBoolean(

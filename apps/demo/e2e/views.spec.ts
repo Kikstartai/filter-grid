@@ -182,8 +182,10 @@ test("base components stand alone", async ({ page }) => {
   await page.locator('[data-facet="fruit"]').click();
   await page.locator('[data-facet="grain"]').click();
   await expect(countValue(page)).toHaveAttribute("data-count", "40");
-  const kinds = new Set(await texts(page.locator(".qg-cell[data-field=kind]")));
-  expect([...kinds].sort()).toEqual(["Fruit", "Grain"]);
+  const categories = new Set(
+    await texts(page.locator(".qg-cell[data-field=category]")),
+  );
+  expect([...categories].sort()).toEqual(["Fruit", "Grain"]);
   await page.locator('[data-header-sort="price"]').click();
   await expect
     .poll(async () => {
@@ -202,7 +204,7 @@ test("base components stand alone", async ({ page }) => {
     })
     .toBe(true);
   await page
-    .locator('[data-chip-remove="kind"][data-chip-value="fruit"]')
+    .locator('[data-chip-remove="category"][data-chip-value="fruit"]')
     .click();
   await expect(countValue(page)).toHaveAttribute("data-count", "20");
   const start = await page

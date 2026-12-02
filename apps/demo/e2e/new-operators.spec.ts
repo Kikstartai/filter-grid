@@ -45,7 +45,7 @@ test.describe("a text filter with an index of its own", () => {
   test("contains pages the whole table in order", async ({ page }) => {
     await openGrid(page, "/orders");
     const name = bar(page).locator('[data-field="customer_name"]');
-    await expect(name).toHaveAttribute("data-kind", "text");
+    await expect(name).toHaveAttribute("data-type", "text");
     await expect(
       bar(page).locator('[data-filter="customer_name.op"]'),
     ).toContainText("contains");
@@ -225,7 +225,7 @@ test.describe("comparisons and ranges, on the server", () => {
   });
 });
 
-test.describe("the field kinds, in memory", () => {
+test.describe("the filter types, in memory", () => {
   test("a boolean, an array, and a decimal each filter the rows", async ({
     page,
   }) => {
@@ -242,7 +242,7 @@ test.describe("the field kinds, in memory", () => {
     }
 
     await expect(bar(page).locator('[data-field="labels"]')).toHaveAttribute(
-      "data-kind",
+      "data-type",
       "array",
     );
     await bar(page).locator('[data-filter="labels"]').click();

@@ -51,7 +51,7 @@ async function pickPeriod(page: Page, field: string, preset: string) {
 }
 
 test.describe("the operator select", () => {
-  test("each field lists the operators its kind takes, and an unavailable one says why", async ({
+  test("each field lists the operators its filter type takes, and an unavailable one says why", async ({
     page,
   }) => {
     await openGrid(page, "/orders");
@@ -67,7 +67,7 @@ test.describe("the operator select", () => {
     };
     await expect(
       bar(page).locator('[data-field="status_code"]'),
-    ).toHaveAttribute("data-kind", "choice");
+    ).toHaveAttribute("data-type", "choice");
     expect(await listOps("status_code")).toEqual(["any_of", "none_of"]);
     expect(await listOps("assignee")).toEqual([
       "any_of",
@@ -77,7 +77,7 @@ test.describe("the operator select", () => {
     ]);
     await expect(
       bar(page).locator('[data-field="created_at"]'),
-    ).toHaveAttribute("data-kind", "date");
+    ).toHaveAttribute("data-type", "date");
     expect(await listOps("created_at")).toEqual([
       "equals",
       "not_equals",

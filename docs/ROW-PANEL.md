@@ -226,7 +226,7 @@ Each phase is one commit series, checked and driven by hand before the next star
 
 ## Out of scope
 
-- Editing in the panel, and forms of any kind.
+- Editing in the panel, and forms of any sort.
 - A panel for one cell. The Signalt table has one for its enrichment cells; ours is per row.
 - Tabs, sections and fields as library components. The application builds its content from UI SDK.
 - A count on each preset view. It costs one count per view on a server grid.

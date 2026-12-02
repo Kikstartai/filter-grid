@@ -13,9 +13,9 @@ import {
 import { TEST_DEF } from "./grid-def.fixture.ts";
 import { createMemorySource } from "./memory-source.ts";
 import {
-  getOperatorShape,
+  getOperatorValue,
   listFixedValues,
-  resolveFieldKind,
+  resolveFilterType,
   type FilterOp,
 } from "./operators.ts";
 import {
@@ -33,8 +33,8 @@ export const WIDE_DEF: BaseGridDef = {
   fields: [
     ...TEST_DEF.fields,
     {
-      key: "kind",
-      label: "Kind",
+      key: "category",
+      label: "Category",
       type: "enum",
       nullable: true,
       options: [
@@ -115,7 +115,7 @@ export const arbitraryTextValue = arbitraryText.filter((value) => {
 });
 
 export function arbitraryOperand(field: BaseFieldDef): fc.Arbitrary<string> {
-  return resolveFieldKind(field) === "text"
+  return resolveFilterType(field) === "text"
     ? arbitraryTextValue
     : arbitraryBound(field);
 }
@@ -154,7 +154,7 @@ export function arbitraryFilterOf(
   op: FilterOp,
 ): fc.Arbitrary<Filter> {
   const { key } = field;
-  switch (getOperatorShape(op)) {
+  switch (getOperatorValue(op)) {
     case "one":
       return arbitraryOperand(field).map(
         (value) => ({ field: key, op, value }) as Filter,
@@ -184,7 +184,7 @@ export const arbitraryFilter = fc.oneof(
 
 // The URL holds one key per field and operator, so a list or a valueless filter appears once per field and operator.
 function filterIdentity(filter: Filter): string {
-  const shape = getOperatorShape(filter.op);
+  const shape = getOperatorValue(filter.op);
   return shape === "list" || shape === "none"
     ? `${filter.field}:${filter.op}`
     : JSON.stringify(filter);

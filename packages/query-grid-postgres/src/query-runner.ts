@@ -57,9 +57,12 @@ function readLabel(value: string | number | null | undefined): string | null {
   return value === undefined || value === null ? null : String(value);
 }
 
-function assertSummary(def: PostgresGridDef, kind: "count" | "facets"): void {
-  if (validateSummary(def, kind)) {
-    throw new QueryRejected(`${kind}_unindexed`);
+function assertSummary(
+  def: PostgresGridDef,
+  summary: "count" | "facets",
+): void {
+  if (validateSummary(def, summary)) {
+    throw new QueryRejected(`${summary}_unindexed`);
   }
 }
 

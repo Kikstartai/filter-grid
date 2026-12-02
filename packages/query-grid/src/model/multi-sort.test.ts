@@ -90,7 +90,7 @@ describe("a further sort column with no index", () => {
     expect(
       explainUnavailable(
         BASE,
-        { kind: "thenBy", field: "total" },
+        { type: "thenBy", field: "total" },
         CAPABILITIES,
       ),
     ).toEqual({ code: "then_by_unindexed", field: "total", op: null });
@@ -175,7 +175,7 @@ describe("a further sort column with no index", () => {
     );
     expect(four).toBe(three);
     expect(
-      explainUnavailable(three, { kind: "thenBy", field: "region" }, small)
+      explainUnavailable(three, { type: "thenBy", field: "region" }, small)
         .code,
     ).toBe("sort_limit");
   });
@@ -301,7 +301,7 @@ describe("the sort in the URL, the validator and the chips", () => {
 
   test("the sort chip carries the further columns and clears them all", () => {
     const chip = listFilterChips(DEF, query).find(
-      (item) => item.kind === "sort",
+      (item) => item.type === "sort",
     );
     expect(chip).toMatchObject({
       sort: query.sort,
@@ -313,7 +313,7 @@ describe("the sort in the URL, the validator and the chips", () => {
         ["created_at", "desc"],
         ["total", "asc"],
       ]),
-    ).find((item) => item.kind === "sort");
+    ).find((item) => item.type === "sort");
     expect(idle?.clear).not.toBeNull();
   });
 });
@@ -391,7 +391,7 @@ describe("a default order of several columns", () => {
 
   test("the chip clears back to the whole order", () => {
     const sortChip = (query: QueryState) =>
-      listFilterChips(BY_ORDER, query).find((item) => item.kind === "sort");
+      listFilterChips(BY_ORDER, query).find((item) => item.type === "sort");
     expect(sortChip(start)?.clear).toBeNull();
     const moved = applyAction(
       BY_ORDER,

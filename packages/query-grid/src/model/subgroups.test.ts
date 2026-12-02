@@ -111,7 +111,7 @@ describe("a second group level", () => {
     expect(
       explainUnavailable(
         { ...BASE, group: ["region"] },
-        { kind: "subgroup", field: "status" },
+        { type: "subgroup", field: "status" },
         contextOf(OFF),
       ).code,
     ).toBe("group_unindexed");
@@ -124,7 +124,7 @@ describe("a second group level", () => {
     expect(nested.group).toEqual(["status", "region"]);
     expect(
       listFilterChips(NESTED_DEF, nested).filter(
-        (chip) => chip.kind === "group",
+        (chip) => chip.type === "group",
       ),
     ).toMatchObject([
       { id: "group", field: "status" },

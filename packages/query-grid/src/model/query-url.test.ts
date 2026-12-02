@@ -118,13 +118,13 @@ describe("query url examples", () => {
     const query: QueryState = {
       ...defaultQuery(DEF),
       filters: [
-        { field: "kind", op: "any_of", values: ["a", null] },
+        { field: "category", op: "any_of", values: ["a", null] },
         { field: "note", op: "blank" },
       ],
     };
     expectValid(query);
     expect(toUrl(query)).toBe(
-      "f.kind.any_of=a&f.kind.any_of=_empty&f.note.blank=",
+      "f.category.any_of=a&f.category.any_of=_empty&f.note.blank=",
     );
     expect(fromUrl(toUrl(query))).toEqual(query);
   });

@@ -61,7 +61,7 @@ test("the bar keeps only search and sort", async ({ page }) => {
     .evaluateAll((fields) =>
       fields
         .filter((field) => field.getBoundingClientRect().width > 0)
-        .map((field) => field.getAttribute("data-kind")),
+        .map((field) => field.getAttribute("data-type")),
     );
   expect(shown).toEqual(["search", "sort"]);
   const bar = await box(page, "[data-part=filter-bar]");

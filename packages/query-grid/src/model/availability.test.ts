@@ -14,10 +14,10 @@ import {
   FILTER_OPS,
   isLiteralOp,
   listFieldOps,
-  listIndexKinds,
+  listIndexTypes,
   OPERATORS,
   type FilterOp,
-  type IndexKind,
+  type IndexType,
 } from "./operators.ts";
 import {
   applyAction,
@@ -76,23 +76,23 @@ const ON: IndexedGridDef = { ...OFF, id: "on", enforceIndexes: false };
 const OFF_CAPABILITIES = listGridCapabilities(OFF);
 const ON_CAPABILITIES = listGridCapabilities(ON);
 
-function indexKindsOn(key: string): IndexKind[] {
-  const kinds: IndexKind[] = [];
+function indexTypesOn(key: string): IndexType[] {
+  const indexTypes: IndexType[] = [];
   for (const index of INDEXES) {
     if ("text" in index && index.text === key) {
-      kinds.push("text");
+      indexTypes.push("text");
     } else if ("array" in index && index.array === key) {
-      kinds.push("array");
+      indexTypes.push("array");
     } else if ("sort" in index) {
       if (index.filter.includes(key)) {
-        kinds.push("filter");
+        indexTypes.push("filter");
       }
       if (index.sort[0] === key) {
-        kinds.push("sort");
+        indexTypes.push("sort");
       }
     }
   }
-  return [...new Set(kinds)];
+  return [...new Set(indexTypes)];
 }
 
 function isAvailableOp(
@@ -104,20 +104,20 @@ function isAvailableOp(
 }
 
 describe("the operator table is the audit of which index answers which operator", () => {
-  test("each operator names the index kinds that answer it, and a negation names none", () => {
-    expect(listIndexKinds("equals")).toEqual(["filter", "sort"]);
-    expect(listIndexKinds("any_of")).toEqual(["filter", "array"]);
-    expect(listIndexKinds("all_of")).toEqual(["array"]);
-    expect(listIndexKinds("contains")).toEqual(["text"]);
-    expect(listIndexKinds("between")).toEqual(["sort"]);
-    expect(listIndexKinds("blank")).toEqual(["filter"]);
+  test("each operator names the index indexTypes that answer it, and a negation names none", () => {
+    expect(listIndexTypes("equals")).toEqual(["filter", "sort"]);
+    expect(listIndexTypes("any_of")).toEqual(["filter", "array"]);
+    expect(listIndexTypes("all_of")).toEqual(["array"]);
+    expect(listIndexTypes("contains")).toEqual(["text"]);
+    expect(listIndexTypes("between")).toEqual(["sort"]);
+    expect(listIndexTypes("blank")).toEqual(["filter"]);
     for (const op of [
       "not_equals",
       "not_contains",
       "not_between",
       "none_of",
     ] as FilterOp[]) {
-      expect(OPERATORS[op].index).toBeNull();
+      expect(OPERATORS[op].indexTypes).toBeNull();
     }
   });
 
@@ -137,18 +137,18 @@ describe("with indexes enforced (the default)", () => {
   const base = defaultQuery(OFF);
   const availability = listAvailability(OFF, base, OFF_CAPABILITIES);
 
-  test("an operator is available on a field exactly when an index of one of its kinds names that field", () => {
+  test("an operator is available on a field exactly when an index of one of its indexTypes names that field", () => {
     expect(Object.keys(availability.filters).sort()).toEqual(
       [...INDEXED].sort(),
     );
     for (const field of FIELDS.filter((item) => INDEXED.includes(item.key))) {
-      const kinds = indexKindsOn(field.key);
+      const indexTypes = indexTypesOn(field.key);
       for (const op of listFieldOps(field)) {
         if (isLiteralOp(field, op)) {
           continue;
         }
-        const expected = listIndexKinds(op).some((kind) =>
-          kinds.includes(kind),
+        const expected = listIndexTypes(op).some((indexType) =>
+          indexTypes.includes(indexType),
         );
         expect([field.key, op, isOpIndexed(OFF, field.key, op)]).toEqual([
           field.key,
@@ -164,8 +164,10 @@ describe("with indexes enforced (the default)", () => {
     }
   });
 
-  test("every operator with no index kind is unavailable on every field, with its reason", () => {
-    const unindexed = FILTER_OPS.filter((op) => OPERATORS[op].index === null);
+  test("every operator with no index indexType is unavailable on every field, with its reason", () => {
+    const unindexed = FILTER_OPS.filter(
+      (op) => OPERATORS[op].indexTypes === null,
+    );
     for (const field of FIELDS) {
       for (const entry of availability.filters[field.key] ?? []) {
         if (unindexed.includes(entry.op)) {
@@ -278,14 +280,14 @@ describe("with indexes enforced (the default)", () => {
     expect(
       explainUnavailable(
         base,
-        { kind: "sort", field: "title" },
+        { type: "sort", field: "title" },
         OFF_CAPABILITIES,
       ),
     ).toEqual({ code: "sort_unindexed", field: "title", op: null });
     expect(
       explainUnavailable(
         base,
-        { kind: "thenBy", field: "amount" },
+        { type: "thenBy", field: "amount" },
         OFF_CAPABILITIES,
       ).code,
     ).toBe("then_by_unindexed");
@@ -319,13 +321,13 @@ describe("with indexes enforced (the default)", () => {
     expect(shown.facets).toBe(false);
     const codes = (
       [
-        { kind: "combine" },
-        { kind: "search" },
-        { kind: "group", field: "status" },
-        { kind: "subgroup", field: "status" },
-        { kind: "exactCount" },
-        { kind: "totals" },
-        { kind: "facets" },
+        { type: "combine" },
+        { type: "search" },
+        { type: "group", field: "status" },
+        { type: "subgroup", field: "status" },
+        { type: "exactCount" },
+        { type: "totals" },
+        { type: "facets" },
       ] as const
     ).map((target) => explainUnavailable(two, target, OFF_CAPABILITIES).code);
     expect(codes).toEqual([
@@ -379,7 +381,7 @@ describe("with indexes not enforced", () => {
   const base = defaultQuery(ON);
   const availability = listAvailability(ON, base, ON_CAPABILITIES);
 
-  test("a field an index declares offers every operator its kind takes, negations included, and an undeclared field offers none", () => {
+  test("a field an index declares offers every operator its indexType takes, negations included, and an undeclared field offers none", () => {
     expect(availability.filters.id).toBeUndefined();
     for (const field of FIELDS.filter((item) => INDEXED.includes(item.key))) {
       for (const op of listFieldOps(field)) {
@@ -461,7 +463,7 @@ describe("with indexes not enforced", () => {
       ],
     };
     expect(
-      explainUnavailable(full, { kind: "thenBy", field: "id" }, ON_CAPABILITIES)
+      explainUnavailable(full, { type: "thenBy", field: "id" }, ON_CAPABILITIES)
         .code,
     ).toBe("sort_limit");
   });
@@ -539,16 +541,16 @@ describe("Edit mode", () => {
       facets: open.facets,
     });
     for (const target of [
-      { kind: "search" },
-      { kind: "sort", field: TEST_DEF.defaultSort[0].field },
-      { kind: "combine" },
+      { type: "search" },
+      { type: "sort", field: TEST_DEF.defaultSort[0].field },
+      { type: "combine" },
     ] as const) {
       expect(
         explainUnavailable(query, target, source.capabilities, true).code,
       ).toBe("edit_mode");
     }
     expect(
-      explainUnavailable(query, { kind: "totals" }, source.capabilities, true)
+      explainUnavailable(query, { type: "totals" }, source.capabilities, true)
         .code,
     ).not.toBe("edit_mode");
   });

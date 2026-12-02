@@ -20,10 +20,10 @@ interface BulkActionProps {
 }
 
 function describeSelection(def: BaseGridDef, selection: RowSelection): string {
-  if (selection.kind === "rows") {
+  if (selection.type === "rows") {
     return `Bulk action on ${selection.ids.length} rows by id`;
   }
-  if (selection.kind === "matching") {
+  if (selection.type === "matching") {
     const filters = encodeQuery(def, selection.query).toString();
     return `Bulk action on every row matching "${filters}"`;
   }
@@ -36,7 +36,7 @@ function BulkAction({ def, onDone }: BulkActionProps) {
   return (
     <Button
       data-bulk-action
-      data-selection-kind={selection.kind}
+      data-selection-type={selection.type}
       onClick={() => {
         onDone(describeSelection(def, selection));
         clearSelection();

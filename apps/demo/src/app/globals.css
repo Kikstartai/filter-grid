@@ -356,32 +356,32 @@ pre {
   height: 2rem;
 }
 
-.skeleton-control[data-kind="search"] {
+.skeleton-control[data-type="search"] {
   width: 16rem;
 }
 
-.skeleton-control[data-kind="choice"] {
+.skeleton-control[data-type="choice"] {
   width: 13rem;
 }
 
-.skeleton-control[data-kind="number"],
-.skeleton-control[data-kind="date"] {
+.skeleton-control[data-type="number"],
+.skeleton-control[data-type="date"] {
   width: 21rem;
 }
 
-.skeleton-control[data-kind="sort"] {
+.skeleton-control[data-type="sort"] {
   width: 11rem;
 }
 
-.skeleton-control[data-kind="text"] {
+.skeleton-control[data-type="text"] {
   width: 24rem;
 }
 
-.skeleton-control[data-kind="array"] {
+.skeleton-control[data-type="array"] {
   width: 13rem;
 }
 
-.skeleton-control[data-kind="combine"] {
+.skeleton-control[data-type="combine"] {
   width: 12rem;
 }
 

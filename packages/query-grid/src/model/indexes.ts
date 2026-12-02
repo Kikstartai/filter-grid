@@ -18,15 +18,15 @@ import {
 import {
   isLiteralOp,
   listFieldOps,
-  listIndexKinds,
-  resolveFieldKind,
+  listIndexTypes,
+  resolveFilterType,
   type FilterOp,
 } from "./operators.ts";
 import { GROUP_MAX, SORT_MAX, type QueryState } from "./query-state.ts";
 import type { DataSourceCapabilities } from "./capabilities.ts";
 import type { Problem } from "./problems.ts";
 
-// What the lookup reads: the indexed fields, which of them each index kind answers (negated for an operator no index answers), the orders a then-by may follow (null for any), and whether Match any, the search, grouping and the summaries run.
+// What the lookup reads: the indexed fields, which of them each index type answers (negated for an operator no index answers), the orders a then-by may follow (null for any), and whether Match any, the search, grouping and the summaries run.
 interface IndexLookup {
   fields: string[];
   filtered: string[];
@@ -42,7 +42,7 @@ interface IndexLookup {
   holdsAllRows: boolean;
 }
 
-export type SummaryKind = "count" | "totals" | "facets";
+export type SummaryType = "count" | "totals" | "facets";
 
 export function indexId(index: IndexDef): string {
   if ("text" in index) {
@@ -124,7 +124,7 @@ function buildIndexLookup(
     : indexEverything(declared.fields, false);
 }
 
-// Enforced, the declared indexes are the input as they stand; not enforced, every field an index declares takes every index kind; a client grid holds its rows, so every field does.
+// Enforced, the declared indexes are the input as they stand; not enforced, every field an index declares takes every index type; a client grid holds its rows, so every field does.
 function readIndexLookup(
   def: IndexedGridDef,
   holdsAllRows = false,
@@ -135,14 +135,14 @@ function readIndexLookup(
   return lookup;
 }
 
-// Each operator names the index kinds that answer it, so whether a field takes an operator is a lookup in its indexes, never a guess at cost.
+// Each operator names the index types that answer it, so whether a field takes an operator is a lookup in its indexes, never a guess at cost.
 function isOpAnswered(lookup: IndexLookup, key: string, op: FilterOp): boolean {
-  const kinds = listIndexKinds(op);
-  if (kinds.length === 0) {
+  const indexTypes = listIndexTypes(op);
+  if (indexTypes.length === 0) {
     return lookup.negated.includes(key);
   }
-  return kinds.some((kind) => {
-    switch (kind) {
+  return indexTypes.some((indexType) => {
+    switch (indexType) {
       case "filter":
         return lookup.filtered.includes(key);
       case "sort":
@@ -219,15 +219,15 @@ export function isGroupField(field: BaseFieldDef): boolean {
   if (isOverlapField(field)) {
     return false;
   }
-  const kind = resolveFieldKind(field);
+  const filterType = resolveFilterType(field);
   return (
-    (kind === "choice" || kind === "text") &&
+    (filterType === "choice" || filterType === "text") &&
     (field.type !== "id" || field.lookup !== undefined)
   );
 }
 
 export function isTextField(field: BaseFieldDef): boolean {
-  return resolveFieldKind(field) === "text";
+  return resolveFilterType(field) === "text";
 }
 
 export function isOverlapField(field: BaseFieldDef): boolean {
@@ -372,11 +372,11 @@ export function validateQueryIndexes(
 // An exact count, the totals and the facets each read every matching row, so they run only where nothing waits on an index.
 export function validateSummary(
   def: IndexedGridDef,
-  kind: SummaryKind,
+  summary: SummaryType,
 ): Problem | null {
   return readIndexLookup(def).summaries
     ? null
-    : { code: `${kind}_unindexed`, params: {} };
+    : { code: `${summary}_unindexed`, params: {} };
 }
 
 export function isQueryRunnable(

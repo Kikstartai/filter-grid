@@ -37,7 +37,7 @@ export function CombineToggle({
   return (
     <FieldFrame
       name="combine"
-      kind="combine"
+      type="combine"
       label={messages.matchMode}
       disabled={disabled}
       reason={reason}

@@ -228,7 +228,7 @@ test.describe("selection for bulk actions", () => {
       "500 selected",
     );
     await expect(page.locator("[data-bulk-action]")).toHaveAttribute(
-      "data-selection-kind",
+      "data-selection-type",
       "rows",
     );
     await page.locator("[data-select-matching]").click();
@@ -236,7 +236,7 @@ test.describe("selection for bulk actions", () => {
       /All 10.000\+ rows that match are selected/,
     );
     await expect(page.locator("[data-bulk-action]")).toHaveAttribute(
-      "data-selection-kind",
+      "data-selection-type",
       "matching",
     );
     await page.locator("[data-bulk-action]").click();
@@ -263,7 +263,7 @@ test.describe("selection for bulk actions", () => {
       "499 selected",
     );
     await expect(page.locator("[data-bulk-action]")).toHaveAttribute(
-      "data-selection-kind",
+      "data-selection-type",
       "rows",
     );
     await page.locator("[data-selection-clear]").click();
@@ -276,16 +276,16 @@ test.describe("selection for bulk actions", () => {
     await openGrid(page, "/memory");
     await page.locator("[data-select-row]").nth(1).click();
     await page.locator("[data-select-row]").nth(2).click();
-    const kind = page.locator("[data-bulk-action]");
-    await expect(kind).toHaveAttribute("data-selection-kind", "rows");
+    const selection = page.locator("[data-bulk-action]");
+    await expect(selection).toHaveAttribute("data-selection-type", "rows");
     await page.locator("[data-header-sort=budget]").click();
     await expect(page).toHaveURL(/sort=budget/);
-    await expect(kind).toHaveAttribute("data-selection-kind", "none");
+    await expect(selection).toHaveAttribute("data-selection-type", "none");
     await page.locator("[data-select-row]").nth(1).click();
-    await expect(kind).toHaveAttribute("data-selection-kind", "rows");
+    await expect(selection).toHaveAttribute("data-selection-type", "rows");
     await page.goto("/memory?group=team");
     await expect(page.locator("[data-group-toggle]").first()).toBeVisible();
-    await expect(kind).toHaveAttribute("data-selection-kind", "none");
+    await expect(selection).toHaveAttribute("data-selection-type", "none");
   });
 
   test("a client grid selects its rows by id", async ({ page }) => {

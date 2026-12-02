@@ -2,13 +2,13 @@
 
 import { createContext, use, type ReactNode } from "react";
 
-import type { FieldKind } from "@kikstart/query-grid";
+import type { FilterType } from "@kikstart/query-grid";
 
 import type { ControlState } from "./fields.ts";
 
 export interface FieldFrameProps extends ControlState {
   name: string;
-  kind: FieldKind | "sort" | "search" | "combine" | "group";
+  type: FilterType | "sort" | "search" | "combine" | "group";
   label: string;
   children: ReactNode;
 }
@@ -47,7 +47,7 @@ function FieldReason({ reason }: Pick<ControlState, "reason">) {
 
 export function FieldFrame({
   name,
-  kind,
+  type,
   label,
   disabled,
   reason,
@@ -57,7 +57,7 @@ export function FieldFrame({
     <div
       className="qg-field"
       data-field={name}
-      data-kind={kind}
+      data-type={type}
       data-unavailable={disabled ? "" : undefined}
       title={reason ?? undefined}
     >

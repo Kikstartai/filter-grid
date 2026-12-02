@@ -94,7 +94,7 @@ export const ORDERS_GRID_DEF = {
 } satisfies PostgresGridDef;
 ```
 
-- **`indexes`** are what this grid can filter and sort: only a field an index names, in any position, gets a filter or a sort. `enforceIndexes` is left out, so it is true and the grid is held to what those indexes answer (see "What runs"). `enforceIndexes: false` is the opt-out: every operator of an indexed field's kind, Match any, the search, grouping and live summaries.
+- **`indexes`** are what this grid can filter and sort: only a field an index names, in any position, gets a filter or a sort. `enforceIndexes` is left out, so it is true and the grid is held to what those indexes answer (see "What runs"). `enforceIndexes: false` is the opt-out: every operator of an indexed field's filter type, Match any, the search, grouping and live summaries.
 - The React package reads the fields, the sort, `laneField` and the totals, and ignores `table`.
 - The Postgres package reads the fields, `enforceIndexes`, the indexes, the totals and `table`.
 - **Indexes are a declaration, not a build step.** The library reads them to decide what is available and ships no schema tooling: the application creates the matching indexes in its own schema, however it manages one. The demo's are plain SQL files under `apps/demo/db`.
@@ -220,14 +220,14 @@ import { NuqsAdapter } from "nuqs/adapters/next/app";
 
 A server grid always declares its indexes, and they are the one declaration of what it can filter and sort: whichever way the def is set, the UI offers a filter or a sort only on an indexed field, that is, a field any index names, in any position. `enforceIndexes` on `BaseGridDef` decides how far they reach. It defaults to true.
 
-| Indexes                     | Enforced (the default)                                                    | Not enforced (`enforceIndexes: false`)                         |
-| --------------------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| a filter                    | only when a declared index answers that operator on that field            | every operator of an indexed field's kind, negations included  |
-| a sort                      | a sort index's sort columns; a then-by follows a declared composite order | any indexed column with a value in every row, mixed directions |
-| Match any, search, grouping | unavailable                                                               | available                                                      |
-| the count                   | capped at `countCap` and shown as "10,000+"; Exact count unavailable      | capped, with Exact count on request                            |
-| totals and facets           | unavailable                                                               | live and exact                                                 |
-| the board's lane counts     | capped                                                                    | exact                                                          |
+| Indexes                     | Enforced (the default)                                                    | Not enforced (`enforceIndexes: false`)                               |
+| --------------------------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| a filter                    | only when a declared index answers that operator on that field            | every operator of an indexed field's filter type, negations included |
+| a sort                      | a sort index's sort columns; a then-by follows a declared composite order | any indexed column with a value in every row, mixed directions       |
+| Match any, search, grouping | unavailable                                                               | available                                                            |
+| the count                   | capped at `countCap` and shown as "10,000+"; Exact count unavailable      | capped, with Exact count on request                                  |
+| totals and facets           | unavailable                                                               | live and exact                                                       |
+| the board's lane counts     | capped                                                                    | exact                                                                |
 
 **Not enforced**, nothing is checked against the indexes or refused for them, and an exact count, totals, facets and groups cost what the database charges for them. Opt out for tables where that is acceptable.
 
@@ -235,9 +235,9 @@ A server grid always declares its indexes, and they are the one declaration of w
 
 One derivation in core feeds the browser and the server for all three: `enforceIndexes`, and a client grid, change the input to the `OPERATORS` lookup, never whether it runs.
 
-**Enforced**, availability is a lookup in the `OPERATORS` table: an operator is available on a field when a declared index of one of the kinds that entry names indexes that field. It is also the audit of which index answers which operator:
+**Enforced**, availability is a lookup in the `OPERATORS` table: an operator is available on a field when a declared index of one of the index types that entry names indexes that field. It is also the audit of which index answers which operator:
 
-| Operator                                               | Field kinds        | Answered by                                             |
+| Operator                                               | Filter types       | Answered by                                             |
 | ------------------------------------------------------ | ------------------ | ------------------------------------------------------- |
 | `equals`                                               | text, number, date | a btree `filter` column, or a sort index's first column |
 | `contains`, `starts_with`, `ends_with`                 | text               | a trigram `{ text }` index                              |
@@ -287,7 +287,7 @@ interface DataSourceCapabilities {
 
 - Core's `listGridCapabilities(def)` builds it from the def's indexes and `enforceIndexes`, so the controls allow exactly what the handler accepts. `createHttpSource` calls it once per source.
 - `memoryCapabilities(def)` builds it for the in-memory source through the same derivation, treating every field as indexed, as if enforcement were off.
-- **What may be filtered comes from the data alone.** A field def says nothing about filtering. `filterOps` names, per field, the operators the grid allows: on an indexed field, the ones its indexes answer while indexes are enforced and every operator of the field's kind when they are not; on a client grid, every operator of every field's kind. `canRun` then says, query by query, what can run now. An operator that cannot be used now stays in the menu, disabled, with its reason.
+- **What may be filtered comes from the data alone.** A field def says nothing about filtering. `filterOps` names, per field, the operators the grid allows: on an indexed field, the ones its indexes answer while indexes are enforced and every operator of the field's filter type when they are not; on a client grid, every operator of every field's filter type. `canRun` then says, query by query, what can run now. An operator that cannot be used now stays in the menu, disabled, with its reason.
 - Every function that decides availability takes the capabilities: the provider's URL check, `applyAction`, `listAvailability`, the sort control, the search, the facet panel and the board. `useCapabilities()` reads them in React.
 
 ## The two patterns
@@ -303,8 +303,8 @@ interface DataSourceCapabilities {
 import { DataGrid, FacetPanel } from "@kikstart/query-grid-react/components";
 
 <FacetPanel
-  label="Kind"
-  options={kinds}
+  label="Category"
+  options={categories}
   values={selected}
   onValuesChange={setSelected}
   multiple
@@ -401,7 +401,7 @@ Filters are AND-combined unless Match any is on. Within one filter, `any of` tak
 
 ## Operators
 
-A filter is `{ field, op, … }`, and `op` is a key of one table, `OPERATORS` in core. Each operator has a value shape, the field kinds it applies to and the index kinds that answer it; a field's kind follows from its def (an array; a choice: options, a lookup, an enum, a boolean or an id; a date; a number; otherwise text). Nothing adds an operator list to a field def: what a field takes is `listFieldOps(field)`, and which of those are available comes from the indexes and `enforceIndexes` (see "What runs").
+A filter is `{ field, op, … }`, and `op` is a key of one table, `OPERATORS` in core. Each operator has a value, the filter types it applies to and the index types that answer it; a field's filter type follows from its def (an array; a choice: options, a lookup, an enum, a boolean or an id; a date; a number; otherwise text). Nothing adds an operator list to a field def: what a field takes is `listFieldOps(field)`, and which of those are available comes from the indexes and `enforceIndexes` (see "What runs").
 
 | Op                 | Text         | Number           | Date         | Choice    | Array   |
 | ------------------ | ------------ | ---------------- | ------------ | --------- | ------- |
@@ -424,7 +424,7 @@ A filter is `{ field, op, … }`, and `op` is a key of one table, `OPERATORS` in
 | `blank`            | blank        | blank            | blank        | blank     | blank   |
 | `not_blank`        | not blank    | not blank        | not blank    | not blank | –       |
 
-| Shape     | Operators               | In the query                   | In the URL                                  |
+| Value     | Operators               | In the query                   | In the URL                                  |
 | --------- | ----------------------- | ------------------------------ | ------------------------------------------- |
 | one value | equals … less_or_equal  | `{ value }`                    | `f.total.greater_than=500`                  |
 | a pair    | between, not_between    | `{ min, max }`                 | `f.total.between=100..900`                  |
@@ -435,18 +435,18 @@ A filter is `{ field, op, … }`, and `op` is a key of one table, `OPERATORS` in
 - **Blank.** `blank` and `not_blank` exist on a field the def marks `nullable`, as `IS NULL` and `IS NOT NULL` (an array's `blank` also holds an empty one). `null` in an `any_of` list is "or blank": `?f.assignee.any_of=glen&f.assignee.any_of=_empty` for "Glen or nobody", as `(assignee = ANY($1) OR assignee IS NULL)`, a choice the list shows as `(blank)`.
 - **None of.** On a field with a fixed list of values `none_of` is intent: the URL keeps it, `?f.status_code.none_of=cancelled`, and when the query runs it becomes `any_of` the remaining values (and blank, on a nullable field), so the server sees an ordinary `= ANY` and an option added later is included. It is not available when nothing would remain or the remaining list would pass `maxValues`. On a lookup `none_of` is `(col <> ALL($1) OR col IS NULL)`, while indexes are not enforced.
 - **Periods.** `in_period` names Today, Yesterday, Last 7 days, Last 30 days, This month, Last month or This year, resolved when the query runs to whole days in the viewer's time zone with both ends included. The labels are `messages.datePresets`.
-- `none_of` on fixed values and `in_period` are intent the browser resolves. `toLiteralQuery(def, query, now)` turns both into literal filters, `withLiteralFilters` does it around a data source at fetch time, and both built-in sources are wrapped. The server never sees either and refuses both with `literal_required`; an operator the field's kind does not take is `invalid_op`.
+- `none_of` on fixed values and `in_period` are intent the browser resolves. `toLiteralQuery(def, query, now)` turns both into literal filters, `withLiteralFilters` does it around a data source at fetch time, and both built-in sources are wrapped. The server never sees either and refuses both with `literal_required`; an operator the field's filter type does not take is `invalid_op`.
 - **A negation keeps a blank cell.** `not_equals`, `not_between`, `not_contains` and `none_of` match a row whose field is blank. A range is written as its two outer sides, `(col < $1 OR col > $2 OR col IS NULL)`, never as `NOT (…)`.
 - **A day.** On a `datetime` field a day means the whole of it: `equals 2026-03-01` is that day's two ends, `greater_than` is past its last instant and `less_than` short of its first. A full instant compares exactly.
 - **Text.** `contains`, `starts_with` and `ends_with` ignore case (`ILIKE`, with the value's `%` and `_` escaped); `equals` and `not_equals` compare the exact text, so `equals` on a field in an index's `filter` is `name = $1` on that index. A field may carry several filters: `?f.name.contains=invoice&f.name.not_contains=draft`.
-- **One control per field.** The operator select lists what the grid allows for the field; one it cannot use now is listed, disabled, with its reason. The value editor follows the operator's shape: a list is the select or the lookup, one value a number input, a date picker or a text input, a pair two of them, a preset the period select, and `blank` nothing. Changing the operator keeps what it can of the value.
-- **Chips** read as a sentence: `Total greater or equal R 500,00`, `Created between 2026-03-01 and 2026-03-31`, `Name starts with “inv”`, `Note blank`, `Status any of:` with a removable chip per value. The words are `messages.ops.<kind>.<op>` and `chipOne`, `chipPair`, `chipList`, `chipNone`.
+- **One control per field.** The operator select lists what the grid allows for the field; one it cannot use now is listed, disabled, with its reason. The value editor follows the operator's value: a list is the select or the lookup, one value a number input, a date picker or a text input, a pair two of them, a preset the period select, and `blank` nothing. Changing the operator keeps what it can of the value.
+- **Chips** read as a sentence: `Total greater or equal R 500,00`, `Created between 2026-03-01 and 2026-03-31`, `Name starts with “inv”`, `Note blank`, `Status any of:` with a removable chip per value. The words are `messages.ops.<filterType>.<op>` and `chipOne`, `chipPair`, `chipList`, `chipNone`.
 - **A query holds up to 20 filters** (`FILTER_MAX`); the server refuses more with `too_many_filters`.
 - **The in-memory source** runs every operator.
 
 ### Text and array indexes
 
-Two kinds of filter have an index of their own, declared as members of `indexes`:
+Two types of filter have an index of their own, declared as members of `indexes`:
 
 ```ts
 export const FILES_GRID_DEF = {
@@ -466,12 +466,12 @@ export const FILES_GRID_DEF = {
 - **`{ text: "name" }`** declares a trigram GIN index on one text column (`CREATE INDEX … USING gin (name gin_trgm_ops)`). While indexes are enforced it makes `contains`, `starts_with` and `ends_with` available on that field. The filter keeps the grid's order and keyset paging.
 - **`{ array: "tags" }`** declares a GIN index on one array column (`CREATE INDEX … USING gin (tags)`). While indexes are enforced it makes `any of` (`&&`) and `all of` (`@>`) available on that field.
 - **They cost a write each.** A GIN index is written on every insert and on every update of its column. Declare one for the fields people filter by text, not for every text field.
-- **Blank has no index kind of its own.** `blank` and `not_blank` on a field in an index's `filter` are answered by that index, like `deleted_at` above. A field a scope holds blank is usually one (see "Scopes"). There are no partial indexes.
-- `validateGridDef` checks all three kinds against the fields: a text index on a plain text field, an array index on an array field.
+- **Blank has no index type of its own.** `blank` and `not_blank` on a field in an index's `filter` are answered by that index, like `deleted_at` above. A field a scope holds blank is usually one (see "Scopes"). There are no partial indexes.
+- `validateGridDef` checks all three index types against the fields: a text index on a plain text field, an array index on an array field.
 
 ## Field types
 
-| Type       | Holds                        | Kind                       | In a row         |
+| Type       | Holds                        | Filter type                | In a row         |
 | ---------- | ---------------------------- | -------------------------- | ---------------- |
 | `id`       | a uuid                       | choice                     | string           |
 | `text`     | text                         | text (choice with options) | string           |
@@ -484,7 +484,7 @@ export const FILES_GRID_DEF = {
 | `datetime` | an instant                   | date                       | an ISO timestamp |
 | `array`    | a list of text values        | array                      | `string[]`       |
 
-The kind picks the operators (see "Operators"). A field with `options` or a `lookup` is a choice whatever its type, except an array.
+The filter type picks the operators (see "Operators"). A field with `options` or a `lookup` is a choice whatever its type, except an array.
 
 - In Postgres `boolean`, `date`, `decimal` and `array` are `boolean`, `date`, `numeric` and `text[]`.
 - **A boolean** is a choice field with the two values `true` and `false`. Its control is a select worded by `messages.booleanTrue` and `messages.booleanFalse`, and its cell and chip read the same words.
@@ -531,7 +531,7 @@ A scope is a filter the user did not choose and cannot see: the folder a file li
 | `QueryState.contains`, `equals`, `ranges`                                  | `QueryState.filters`, a list of `{ field, op, … }`                                           |
 | `_empty`, `_not_empty`, `!value`                                           | `null` in an `any_of` list, `blank`, `not_blank`, `none_of`                                  |
 | range flags `minExclusive`, `maxExclusive`, `exclude`, `preset`            | `greater_than`, `less_than`, `not_between`, `not_equals`, `in_period`                        |
-| `setContains`, `clearContains`, `setEquals` and the other per-kind actions | `setFilter`, `removeFilter`, `removeFilterValue`                                             |
+| `setContains`, `clearContains`, `setEquals` and the other per-type actions | `setFilter`, `removeFilter`, `removeFilterValue`                                             |
 | `capabilities.containsFields`, `equalsFields`, `rangeFields`               | `capabilities.filterOps`                                                                     |
 | `ContainsFilter`, `RangeFilter`, the `≠` toggle                            | one `FieldFilter` per field                                                                  |
 | `CONTAINS_MAX_LENGTH`, `isContainsField`                                   | `TEXT_MAX_LENGTH`, `isTextField`                                                             |
@@ -666,7 +666,7 @@ function ArchiveSelected() {
 </DataGrid.Root>;
 ```
 
-- `useRowSelection()` is `{ kind: "none" }`, `{ kind: "rows", ids }` or `{ kind: "matching", query, scope, count, capped }`.
+- `useRowSelection()` is `{ type: "none" }`, `{ type: "rows", ids }` or `{ type: "matching", query, scope, count, capped }`.
 - **Everything matching is the query, never ids.** When every loaded row is selected and more match, the bar shows `Select all 620 000 rows that match`. The selection is then the query and the scope, for the application to run its action over on the server with the same filters.
 - **No extra query.** The count shown is the one the page already has, read from the count store only while a selection is up. Selecting sends nothing.
 - Deselecting one row of an everything-matching selection leaves the loaded rows by id. A new query clears the selection. `clearSelection()` clears it from the application.
@@ -1033,11 +1033,11 @@ The demo's orders grid enforces its indexes and declares eleven sort indexes and
 
 ### The UI allows only what runs
 
-Every bound control renders from `listAvailability(def, query, capabilities)` and writes through `applyAction`, which refuses an action whose result the capabilities cannot run. While indexes are enforced, choosing sort `total` leaves only the filters an index on `total` answers beside it per field, and choosing a status leaves the sorts a status index supports. An unavailable control carries its reason code, rendered through the messages: as its accessible description, and as text in the sidebar. `enumerateReachableStates` walks the same two functions from the default query, and a test asserts that, while indexes are enforced, availability matches `OPERATORS` for every operator and index kind.
+Every bound control renders from `listAvailability(def, query, capabilities)` and writes through `applyAction`, which refuses an action whose result the capabilities cannot run. While indexes are enforced, choosing sort `total` leaves only the filters an index on `total` answers beside it per field, and choosing a status leaves the sorts a status index supports. An unavailable control carries its reason code, rendered through the messages: as its accessible description, and as text in the sidebar. `enumerateReachableStates` walks the same two functions from the default query, and a test asserts that, while indexes are enforced, availability matches `OPERATORS` for every operator and index type.
 
 ### The server refuses the rest
 
-Every runner function calls `assertDeclared` before any SQL exists: an operator outside the field's kind, a browser-only operator, a value outside its type, too many values or filters, an undecodable cursor, and anything `validateQueryIndexes` names (a field no index names, and while indexes are enforced anything they do not answer), throws `QueryRejected`, which carries a code and params and which `createGridHandler` returns as a 400. Values are bound parameters; identifiers come only from the def and must be plain. A page is capped at 1,000 rows per request whatever the client asks for.
+Every runner function calls `assertDeclared` before any SQL exists: an operator outside the field's filter type, a browser-only operator, a value outside its type, too many values or filters, an undecodable cursor, and anything `validateQueryIndexes` names (a field no index names, and while indexes are enforced anything they do not answer), throws `QueryRejected`, which carries a code and params and which `createGridHandler` returns as a 400. Values are bound parameters; identifiers come only from the def and must be plain. A page is capped at 1,000 rows per request whatever the client asks for.
 
 ### Keyset paging
 

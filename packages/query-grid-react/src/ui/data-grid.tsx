@@ -167,7 +167,7 @@ function useSortReasons(): Record<string, string> {
     unavailable.map((key) => [
       key,
       explain({
-        kind: sortFields.includes(key) ? "sort" : "thenBy",
+        type: sortFields.includes(key) ? "sort" : "thenBy",
         field: key,
       }),
     ]),

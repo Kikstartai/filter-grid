@@ -247,17 +247,17 @@ describe("the reason a control is unavailable", () => {
     expect(
       explainUnavailable(
         byTotal,
-        { kind: "filter", field: "region", op: "any_of" },
+        { type: "filter", field: "region", op: "any_of" },
         CAPPED,
       ),
     ).toEqual({ code: "filter_unindexed", field: "region", op: "any_of" });
     expect(
-      explainUnavailable(byTotal, { kind: "sort", field: "name" }, CAPPED),
+      explainUnavailable(byTotal, { type: "sort", field: "name" }, CAPPED),
     ).toEqual({ code: "sort_unindexed", field: "name", op: null });
-    expect(explainUnavailable(byTotal, { kind: "search" }, CAPPED).code).toBe(
+    expect(explainUnavailable(byTotal, { type: "search" }, CAPPED).code).toBe(
       "search_unindexed",
     );
-    expect(explainUnavailable(byTotal, { kind: "search" }, MEMORY).code).toBe(
+    expect(explainUnavailable(byTotal, { type: "search" }, MEMORY).code).toBe(
       "unavailable",
     );
   });
@@ -591,7 +591,7 @@ describe("chips", () => {
     expect(chips).toEqual([
       {
         id: "filter:status:any_of",
-        kind: "filter",
+        type: "filter",
         field: "status",
         op: "any_of",
         operands: [],
@@ -622,7 +622,7 @@ describe("chips", () => {
       },
       {
         id: "filter:total:greater_or_equal",
-        kind: "filter",
+        type: "filter",
         field: "total",
         op: "greater_or_equal",
         operands: ["10.00"],
@@ -632,7 +632,7 @@ describe("chips", () => {
       },
       {
         id: "sort",
-        kind: "sort",
+        type: "sort",
         sort: [{ field: "total", direction: "asc" }],
         clear: { type: "resetSort" },
       },

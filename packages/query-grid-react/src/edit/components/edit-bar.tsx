@@ -85,15 +85,15 @@ function ConflictActions({
 
 interface NoteProps {
   text: string | null;
-  kind: "unavailable" | "failure";
+  type: "unavailable" | "failure";
 }
 
-export function Note({ text, kind }: NoteProps) {
+export function Note({ text, type }: NoteProps) {
   if (!text) {
     return null;
   }
   return (
-    <bdi className="qg-edit-note" data-edit-note={kind}>
+    <bdi className="qg-edit-note" data-edit-note={type}>
       {text}
     </bdi>
   );
@@ -141,9 +141,9 @@ export function EditBar({ bind, ...props }: EditBarProps) {
       <span className="qg-edit-spacer" />
       <Note
         text={props.changes > 0 ? props.unavailableReason : null}
-        kind="unavailable"
+        type="unavailable"
       />
-      <Note text={props.failure} kind="failure" />
+      <Note text={props.failure} type="failure" />
       <Button data-edit-cancel onClick={props.onCancel}>
         {messages.editCancel}
       </Button>

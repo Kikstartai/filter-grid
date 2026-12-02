@@ -188,9 +188,9 @@ interface GridLayout {
 }
 
 type GridEntry =
-  | { kind: "row"; key: string; row: number }
-  | { kind: "group"; key: string; group: GridGroup }
-  | { kind: "more"; key: string; group: GridGroup };
+  | { type: "row"; key: string; row: number }
+  | { type: "group"; key: string; group: GridGroup }
+  | { type: "more"; key: string; group: GridGroup };
 
 interface GroupedRows {
   rows: GridRow[];
@@ -211,7 +211,7 @@ export function layoutGroups(
   const rowItems: number[] = [];
   const place = (level: GridGroup[]) => {
     for (const group of level) {
-      entries.push({ kind: "group", key: `group:${group.key}`, group });
+      entries.push({ type: "group", key: `group:${group.key}`, group });
       if (!group.expanded) {
         continue;
       }
@@ -221,11 +221,11 @@ export function layoutGroups(
       }
       for (const row of group.rows) {
         rowItems.push(entries.length);
-        entries.push({ kind: "row", key: keyOf(row), row: rows.length });
+        entries.push({ type: "row", key: keyOf(row), row: rows.length });
         rows.push(row);
       }
       if (needsMoreRow(group)) {
-        entries.push({ kind: "more", key: `more:${group.key}`, group });
+        entries.push({ type: "more", key: `more:${group.key}`, group });
       }
     }
   };
@@ -899,7 +899,7 @@ interface GridEntryRowProps {
 
 function GridEntryRow({ entry, item, start }: GridEntryRowProps) {
   const { rows, handle, layout } = useDataGrid();
-  if (entry.kind === "group") {
+  if (entry.type === "group") {
     return (
       <GroupHeaderRow
         handle={handle}
@@ -910,7 +910,7 @@ function GridEntryRow({ entry, item, start }: GridEntryRowProps) {
       />
     );
   }
-  if (entry.kind === "more") {
+  if (entry.type === "more") {
     return (
       <GroupMoreRow
         handle={handle}

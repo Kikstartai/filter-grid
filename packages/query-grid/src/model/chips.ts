@@ -25,7 +25,7 @@ export interface ChipValue {
 
 export interface FieldChip {
   id: string;
-  kind: "filter";
+  type: "filter";
   field: string;
   op: FilterOp;
   operands: string[];
@@ -36,27 +36,27 @@ export interface FieldChip {
 
 export interface SearchChip {
   id: string;
-  kind: "search";
+  type: "search";
   value: string;
   clear: QueryAction;
 }
 
 export interface SortChip {
   id: string;
-  kind: "sort";
+  type: "sort";
   sort: SortState[];
   clear: QueryAction | null;
 }
 
 export interface CombineChip {
   id: string;
-  kind: "combine";
+  type: "combine";
   clear: QueryAction;
 }
 
 export interface GroupChip {
   id: string;
-  kind: "group";
+  type: "group";
   field: string;
   clear: QueryAction;
 }
@@ -121,7 +121,7 @@ function fieldChip(
   const id = `filter:${field}:${op}`;
   return {
     id: at === 0 ? id : `${id}:${at}`,
-    kind: "filter",
+    type: "filter",
     field,
     op,
     operands: listOperands(filter).map((operand) =>
@@ -154,14 +154,14 @@ export function listFilterChips(
   if (isCombineOr(query)) {
     chips.push({
       id: "combine",
-      kind: "combine",
+      type: "combine",
       clear: { type: "setCombine", combine: "and" },
     });
   }
   if (query.search !== null) {
     chips.push({
       id: "search",
-      kind: "search",
+      type: "search",
       value: query.search,
       clear: { type: "clearSearch" },
     });
@@ -170,7 +170,7 @@ export function listFilterChips(
   if (lead !== undefined) {
     chips.push({
       id: "group",
-      kind: "group",
+      type: "group",
       field: lead,
       clear: { type: "setGroup", field: null },
     });
@@ -178,14 +178,14 @@ export function listFilterChips(
   if (second !== undefined) {
     chips.push({
       id: "subgroup",
-      kind: "group",
+      type: "group",
       field: second,
       clear: { type: "setSubgroup", field: null },
     });
   }
   chips.push({
     id: "sort",
-    kind: "sort",
+    type: "sort",
     sort: query.sort,
     clear: isDefaultSort(def, query.sort) ? null : { type: "resetSort" },
   });

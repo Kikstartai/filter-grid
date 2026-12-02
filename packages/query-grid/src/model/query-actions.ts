@@ -15,10 +15,10 @@ import {
 import { listAllowedOps, type DataSourceCapabilities } from "./capabilities.ts";
 import { canExpandNoneOf } from "./filter-values.ts";
 import {
-  getOperatorShape,
+  getOperatorValue,
   isLiteralOp,
   listFixedValues,
-  resolveFieldKind,
+  resolveFilterType,
   type FilterOp,
 } from "./operators.ts";
 
@@ -82,16 +82,16 @@ export interface Availability {
 }
 
 export type AvailabilityTarget =
-  | { kind: "filter"; field: string; op: FilterOp }
-  | { kind: "sort"; field: string }
-  | { kind: "thenBy"; field: string }
-  | { kind: "combine" }
-  | { kind: "group"; field: string }
-  | { kind: "subgroup"; field: string }
-  | { kind: "search" }
-  | { kind: "exactCount" }
-  | { kind: "totals" }
-  | { kind: "facets" };
+  | { type: "filter"; field: string; op: FilterOp }
+  | { type: "sort"; field: string }
+  | { type: "thenBy"; field: string }
+  | { type: "combine" }
+  | { type: "group"; field: string }
+  | { type: "subgroup"; field: string }
+  | { type: "search" }
+  | { type: "exactCount" }
+  | { type: "totals" }
+  | { type: "facets" };
 
 const PROBE = ["x", "y"];
 const SEARCH_PROBE: QueryAction = { type: "setSearch", value: "xxx" };
@@ -110,7 +110,7 @@ export function defaultQuery(def: BaseGridDef): QueryState {
 // A probe stands for any value the control could send: a list one the fixed values keep a remainder of.
 export function createProbeFilter(field: BaseFieldDef, op: FilterOp): Filter {
   const { key } = field;
-  switch (getOperatorShape(op)) {
+  switch (getOperatorValue(op)) {
     case "one":
       return { field: key, op, value: "x" } as Filter;
     case "pair":
@@ -128,10 +128,10 @@ export function createProbeFilter(field: BaseFieldDef, op: FilterOp): Filter {
 
 function isBoundFilter(def: BaseGridDef, filter: Filter): boolean {
   const field = getField(def, filter.field);
-  const kind = field ? resolveFieldKind(field) : null;
+  const filterType = field ? resolveFilterType(field) : null;
   return (
-    (kind === "number" || kind === "date") &&
-    getOperatorShape(filter.op) !== "none"
+    (filterType === "number" || filterType === "date") &&
+    getOperatorValue(filter.op) !== "none"
   );
 }
 
@@ -491,7 +491,7 @@ export function listAvailability(
         ? null
         : explainUnavailable(
             query,
-            { kind: "filter", field: field.key, op },
+            { type: "filter", field: field.key, op },
             capabilities,
           ),
     };
@@ -503,7 +503,7 @@ export function listAvailability(
   };
 }
 
-const UNINDEXED_CODES: Record<AvailabilityTarget["kind"], ReasonCode> = {
+const UNINDEXED_CODES: Record<AvailabilityTarget["type"], ReasonCode> = {
   filter: "filter_unindexed",
   sort: "sort_unindexed",
   thenBy: "then_by_unindexed",
@@ -516,7 +516,7 @@ const UNINDEXED_CODES: Record<AvailabilityTarget["kind"], ReasonCode> = {
   facets: "facets_unindexed",
 };
 
-const EDIT_LOCKED: ReadonlySet<AvailabilityTarget["kind"]> = new Set([
+const EDIT_LOCKED: ReadonlySet<AvailabilityTarget["type"]> = new Set([
   "filter",
   "sort",
   "thenBy",
@@ -555,19 +555,19 @@ export function explainUnavailable(
   editing = false,
 ): UnavailableReason {
   const field = "field" in target ? target.field : null;
-  const op = target.kind === "filter" ? target.op : null;
-  if (editing && EDIT_LOCKED.has(target.kind)) {
+  const op = target.type === "filter" ? target.op : null;
+  if (editing && EDIT_LOCKED.has(target.type)) {
     return { code: "edit_mode", field, op };
   }
   const full =
-    target.kind === "thenBy" &&
+    target.type === "thenBy" &&
     query.sort.length >= SORT_MAX &&
     !query.sort.some((sort) => sort.field === target.field);
   if (full) {
     return { code: "sort_limit", field, op };
   }
   const code = capabilities.enforcesIndexes
-    ? UNINDEXED_CODES[target.kind]
+    ? UNINDEXED_CODES[target.type]
     : "unavailable";
   return { code, field, op };
 }

@@ -58,8 +58,8 @@ const DEF: PostgresGridDef = {
     { key: "rate", label: "Rate", type: "decimal", nullable: true },
     { key: "starred", label: "Starred", type: "boolean" },
     {
-      key: "kind",
-      label: "Kind",
+      key: "category",
+      label: "Category",
       type: "enum",
       options: [
         { value: "doc", label: "Doc" },
@@ -84,7 +84,7 @@ const DEF: PostgresGridDef = {
     { array: "tags" },
     { text: "note" },
     { array: "labels" },
-    { filter: ["rate", "due", "kind"], sort: ["created_at"] },
+    { filter: ["rate", "due", "category"], sort: ["created_at"] },
   ],
 };
 
@@ -125,7 +125,7 @@ function listRows(): GridRow[] {
       size: Math.floor(random() * 500),
       rate: maybe(random, 0.8, () => Math.floor(random() * 4000) / 100),
       starred: random() < 0.3,
-      kind: pick(random, ["doc", "image", "sheet"]),
+      category: pick(random, ["doc", "image", "sheet"]),
       due: maybe(random, 0.75, () =>
         new Date(start + Math.floor(random() * 120) * 86_400_000)
           .toISOString()
@@ -168,7 +168,7 @@ async function createTable(): Promise<void> {
     size bigint NOT NULL,
     rate numeric(10, 2),
     starred boolean NOT NULL,
-    kind text NOT NULL,
+    category text NOT NULL,
     due date,
     created_at timestamptz NOT NULL,
     deleted_at timestamptz,
@@ -179,7 +179,7 @@ async function createTable(): Promise<void> {
   await client.query(
     `INSERT INTO ${TABLE} SELECT * FROM jsonb_to_recordset($1::jsonb) AS r(
       id uuid, name text, note text, size bigint, rate numeric(10, 2), starred boolean,
-      kind text, due date, created_at timestamptz, deleted_at timestamptz, folder_id uuid,
+      category text, due date, created_at timestamptz, deleted_at timestamptz, folder_id uuid,
       tags text[], labels text[])`,
     [JSON.stringify(ROWS)],
   );
@@ -487,7 +487,7 @@ describe("with indexes not enforced, the rest answers as the memory source does"
   test("the facet counts follow the other filters, exactly", async () => {
     const query: QueryState = {
       ...BASE,
-      filters: [anyOf("kind", "doc"), one("size", "greater_than", "100")],
+      filters: [anyOf("category", "doc"), one("size", "greater_than", "100")],
     };
     const [fromPostgres, fromMemory] = await Promise.all([
       listFacetCounts(DEF, execute, query),
@@ -502,7 +502,7 @@ describe("with indexes not enforced, the rest answers as the memory source does"
     const query: QueryState = {
       ...BASE,
       filters: [one("size", "greater_than", "50")],
-      group: ["kind", "starred"],
+      group: ["category", "starred"],
     };
     const [fromPostgres, fromMemory] = await Promise.all([
       listGridGroups(DEF, execute, query),
@@ -523,7 +523,7 @@ describe("with indexes not enforced, the rest answers as the memory source does"
     expect(shape(fromPostgres.groups)).toEqual(shape(fromMemory.groups));
     const flat = await listGridGroups(DEF, execute, {
       ...query,
-      group: ["kind"],
+      group: ["category"],
     });
     expect(flat.groups.reduce((sum, group) => sum + group.count, 0)).toBe(
       (await getGridCount(DEF, execute, { ...query, group: [] }, true)).count,

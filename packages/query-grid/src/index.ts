@@ -126,25 +126,25 @@ export {
   type QueryState,
 } from "./model/query-state.ts";
 export {
-  FIELD_KINDS,
+  FILTER_TYPES,
   FILTER_OPS,
-  getOperatorShape,
+  getOperatorValue,
   isFieldOp,
   isFilterOp,
-  listIndexKinds,
+  listIndexTypes,
   isLiteralOp,
   listFieldOps,
   listFixedValues,
-  OPERATOR_SHAPES,
+  OPERATOR_VALUES,
   OPERATORS,
-  resolveFieldKind,
+  resolveFilterType,
   TEXT_MATCH_OPS,
-  type FieldKind,
+  type FilterType,
   type FilterOp,
-  type IndexKind,
+  type IndexType,
   type OperatorDef,
-  type OperatorShape,
-  type OpOfShape,
+  type OperatorValue,
+  type OpOfValue,
 } from "./model/operators.ts";
 export {
   listAllowedOps,
@@ -269,7 +269,7 @@ export {
   listGridCapabilities,
   validateQueryIndexes,
   validateSummary,
-  type SummaryKind,
+  type SummaryType,
 } from "./model/indexes.ts";
 export {
   INDEX_RULE_CODES,

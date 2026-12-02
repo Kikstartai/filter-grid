@@ -176,7 +176,7 @@ describe("query validation properties", () => {
               true,
             );
             expect(isValidFieldValue(WIDE_DEF, "created_at", day)).toBe(true);
-            expect(isValidFieldValue(WIDE_DEF, "kind", option)).toBe(true);
+            expect(isValidFieldValue(WIDE_DEF, "category", option)).toBe(true);
             expect(isValidFieldValue(WIDE_DEF, "flag", String(flag))).toBe(
               true,
             );
@@ -222,7 +222,7 @@ describe("query validation properties", () => {
           expect(isValidFieldValue(WIDE_DEF, "name", value)).toBe(
             value.length > 0 && value.length <= 200 && !value.includes(NUL),
           );
-          expect(isValidFieldValue(WIDE_DEF, "kind", value)).toBe(
+          expect(isValidFieldValue(WIDE_DEF, "category", value)).toBe(
             ["a", "b", "c"].includes(value),
           );
           expect(isValidFieldValue(WIDE_DEF, "flag", value)).toBe(
@@ -265,7 +265,7 @@ describe("query validation properties", () => {
   );
 
   test(
-    "the operator check refuses the first operator its field's kind does not take or only the browser resolves, and skips unknown fields",
+    "the operator check refuses the first operator its field's filter type does not take or only the browser resolves, and skips unknown fields",
     () => {
       const filter = fc
         .record({

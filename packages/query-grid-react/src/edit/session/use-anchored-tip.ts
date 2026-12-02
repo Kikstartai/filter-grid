@@ -3,16 +3,15 @@ import { useEffect } from "react";
 import { decodeTip, type CellTip } from "./cell-tip.ts";
 import type { SheetLink } from "./sheet-link.ts";
 
-interface AnchoredController<T> {
-  open: (details: { payload: T; anchor: HTMLElement }) => unknown;
+interface AnchoredController {
+  open: (details: { payload: CellTip; anchor: HTMLElement }) => unknown;
   close: () => void;
 }
 
-export function useAnchoredTip<T>(
-  controller: AnchoredController<T>,
+export function useAnchoredTip(
+  controller: AnchoredController,
   sheet: SheetLink,
   target: string | null,
-  toPayload: (tip: CellTip) => T,
 ): void {
   useEffect(() => {
     const tip = target === null ? null : decodeTip(target);
@@ -21,6 +20,6 @@ export function useAnchoredTip<T>(
       controller.close();
       return;
     }
-    void controller.open({ payload: toPayload(tip), anchor });
-  }, [controller, sheet, target, toPayload]);
+    void controller.open({ payload: tip, anchor });
+  }, [controller, sheet, target]);
 }

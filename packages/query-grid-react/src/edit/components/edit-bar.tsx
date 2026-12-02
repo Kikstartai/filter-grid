@@ -88,7 +88,7 @@ interface NoteProps {
   kind: "unavailable" | "failure";
 }
 
-function Note({ text, kind }: NoteProps) {
+export function Note({ text, kind }: NoteProps) {
   if (!text) {
     return null;
   }

@@ -5,18 +5,18 @@ import {
   Tooltip,
   TooltipContent,
 } from "@ui-sdk/react/tooltip";
-import { useDeferredValue, useState } from "react";
+import { use, useDeferredValue, useState } from "react";
 
 import { getField, toEditKey } from "@kikstart/query-grid";
 
-import { useMessages } from "../../components/messages.tsx";
+import { GridEditContext } from "../../components/grid-edit.ts";
 import { useStoreValue } from "../../components/use-store-value.ts";
 import { useQueryGridMeta } from "../../react/query-grid-context.tsx";
 import type { CellTip } from "./cell-tip.ts";
-import { describeDraft, listReadOnlyReasons } from "./edit-text.ts";
+import { describeDraft } from "./edit-text.ts";
 import type { EditSession } from "./edit-session.ts";
 import { useAnchoredTip } from "./use-anchored-tip.ts";
-import { noteId, useEditable, useEditText } from "../use-edit-settings.ts";
+import { noteId, useEditText } from "../use-edit-settings.ts";
 
 interface SessionProps {
   session: EditSession;
@@ -24,17 +24,14 @@ interface SessionProps {
 
 export function LockedNotes() {
   const { def } = useQueryGridMeta();
-  const editable = useEditable();
-  const messages = useMessages();
+  const readOnly = use(GridEditContext)?.readOnly ?? {};
   return (
     <div hidden>
-      {Object.entries(listReadOnlyReasons(def.fields, editable, messages)).map(
-        ([key, reason]) => (
-          <span key={key} id={noteId(def.id, "locked", key)}>
-            <bdi>{reason}</bdi>
-          </span>
-        ),
-      )}
+      {Object.entries(readOnly).map(([key, reason]) => (
+        <span key={key} id={noteId(def.id, "locked", key)}>
+          <bdi>{reason}</bdi>
+        </span>
+      ))}
     </div>
   );
 }
@@ -69,24 +66,20 @@ export function DraftNotes({ session }: SessionProps) {
   );
 }
 
-function readReason(tip: CellTip): string {
-  return tip.reason;
-}
-
 export function ReasonTip({ session }: SessionProps) {
-  const [tip] = useState(() => createTooltipController<string>());
+  const [tip] = useState(() => createTooltipController<CellTip>());
   const target = useStoreValue(
     session.sheet.subscribeActive,
     session.problems.getTip,
   );
-  useAnchoredTip(tip, session.sheet, target, readReason);
+  useAnchoredTip(tip, session.sheet, target);
   return (
     <Tooltip controller={tip}>
-      <TooltipContent<string>
+      <TooltipContent<CellTip>
         className="qg-cell-tooltip qg-edit-reason"
         data-part="edit-reason"
       >
-        {(state) => <bdi>{state.payload}</bdi>}
+        {(state) => <bdi>{state.payload?.reason}</bdi>}
       </TooltipContent>
     </Tooltip>
   );

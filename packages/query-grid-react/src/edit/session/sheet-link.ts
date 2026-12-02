@@ -1,6 +1,6 @@
 import type { GridCell } from "@ui-sdk/core";
 
-import { createEmitter } from "@kikstart/query-grid";
+import { createEmitter, type GridRow } from "@kikstart/query-grid";
 import type { CellRef, Draft } from "@kikstart/query-grid/edit";
 
 import type { FieldDef } from "../../components/fields.ts";
@@ -9,6 +9,7 @@ import type { SessionCore } from "./session-core.ts";
 
 export interface FieldRef extends CellRef {
   fieldDef: FieldDef;
+  row: GridRow;
 }
 
 export interface SheetLink {
@@ -36,7 +37,7 @@ export function createSheetLink(core: SessionCore): SheetLink {
     const row = sheet?.listRows()[cell.row];
     const field = sheet?.listFields()[cell.col];
     return row && field
-      ? { id: core.keyOf(row), field: field.key, fieldDef: field }
+      ? { id: core.keyOf(row), field: field.key, fieldDef: field, row }
       : null;
   };
   const cellOf = (ref: CellRef): GridCell | null => {
@@ -150,9 +151,12 @@ export function createSheetLink(core: SessionCore): SheetLink {
       return from;
     },
     reveal: (cells) => {
-      const cell = cells.map(cellOf).find((found) => found !== null);
-      if (cell) {
-        select(cell);
+      for (const ref of cells) {
+        const cell = cellOf(ref);
+        if (cell) {
+          select(cell);
+          return;
+        }
       }
     },
   };

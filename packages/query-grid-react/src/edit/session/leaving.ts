@@ -1,12 +1,11 @@
 import type { GuardedChange } from "@kikstart/query-grid";
 
 import { isPlainClick } from "../../components/row-features.tsx";
+import type { PromptAnswer } from "../components/unsaved-prompt.tsx";
 import type { HistoryGuard } from "./history-guard.ts";
 import type { Saving } from "./saving.ts";
 import type { SessionCore } from "./session-core.ts";
 import type { TextEditing } from "./text-editing.ts";
-
-export type PromptAnswer = "save" | "discard" | "keep";
 
 export interface LeavingDeps {
   text: TextEditing;

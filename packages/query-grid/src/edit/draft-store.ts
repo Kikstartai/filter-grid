@@ -29,10 +29,7 @@ export type RowDrafts = Readonly<Record<string, Draft>>;
 export interface DraftSummary {
   changes: number;
   problems: number;
-  invalid: number;
   conflicts: number;
-  canUndo: boolean;
-  canRedo: boolean;
 }
 
 interface DraftChange extends CellRef {
@@ -52,7 +49,6 @@ export interface DraftStore {
     problem: Problem,
     expected: GridValue,
   ) => void;
-  remove: (cell: CellRef) => void;
   undo: () => CellRef[];
   redo: () => CellRef[];
   listEdits: () => CellEdit[];
@@ -66,10 +62,7 @@ export interface DraftStore {
 const EMPTY_SUMMARY: DraftSummary = {
   changes: 0,
   problems: 0,
-  invalid: 0,
   conflicts: 0,
-  canUndo: false,
-  canRedo: false,
 };
 
 export function createDraftStore(
@@ -79,8 +72,8 @@ export function createDraftStore(
   let rows = new Map<string, RowDrafts>();
   let summary = EMPTY_SUMMARY;
   let problems: Draft[] = [];
-  let past: DraftChange[][] = [];
-  let future: DraftChange[][] = [];
+  const past: DraftChange[][] = [];
+  const future: DraftChange[][] = [];
 
   const read = ({ id, field }: CellRef): Draft | null =>
     rows.get(id)?.[field] ?? null;
@@ -108,15 +101,17 @@ export function createDraftStore(
 
   const publish = () => {
     const all = listAll();
-    problems = all.filter((draft) => draft.kind !== "changed");
-    summary = {
-      changes: all.length,
-      problems: problems.length,
-      invalid: all.filter((draft) => draft.kind === "invalid").length,
-      conflicts: all.filter((draft) => draft.kind === "conflict").length,
-      canUndo: past.length > 0,
-      canRedo: future.length > 0,
-    };
+    problems = [];
+    let conflicts = 0;
+    for (const draft of all) {
+      if (draft.kind !== "changed") {
+        problems.push(draft);
+      }
+      if (draft.kind === "conflict") {
+        conflicts += 1;
+      }
+    }
+    summary = { changes: all.length, problems: problems.length, conflicts };
     emitter.emit();
   };
 
@@ -128,8 +123,8 @@ export function createDraftStore(
       return;
     }
     write(real);
-    past = [...past, real];
-    future = [];
+    past.push(real);
+    future.length = 0;
     publish();
   };
 
@@ -214,12 +209,10 @@ export function createDraftStore(
       };
       commit([{ ...cell, before, after }]);
     },
-    remove: (cell) => commit([{ ...cell, before: read(cell), after: null }]),
     undo: () => {
       const cells = step(past, (change) => change.before);
       if (cells.length > 0) {
-        future = [...future, past[past.length - 1]];
-        past = past.slice(0, -1);
+        future.push(past.pop() as DraftChange[]);
         publish();
       }
       return cells;
@@ -227,8 +220,7 @@ export function createDraftStore(
     redo: () => {
       const cells = step(future, (change) => change.after);
       if (cells.length > 0) {
-        past = [...past, future[future.length - 1]];
-        future = future.slice(0, -1);
+        past.push(future.pop() as DraftChange[]);
         publish();
       }
       return cells;
@@ -278,8 +270,8 @@ export function createDraftStore(
     takeTheirs: (cells) => resolve(cells, () => null),
     reset: () => {
       rows = new Map();
-      past = [];
-      future = [];
+      past.length = 0;
+      future.length = 0;
       summary = EMPTY_SUMMARY;
       problems = [];
       emitter.emit();

@@ -69,6 +69,15 @@ const rowName = (row: number) => `r${row}`;
 
 const selectedSets = new WeakMap<string[], Set<string>>();
 
+export type ModifierKeys = Pick<
+  KeyboardEvent,
+  "shiftKey" | "ctrlKey" | "metaKey" | "altKey"
+>;
+
+export function isUnmodified(event: ModifierKeys): boolean {
+  return !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey;
+}
+
 export function readSelectedSet(ids: string[]): Set<string> {
   const known = selectedSets.get(ids) ?? new Set(ids);
   selectedSets.set(ids, known);
@@ -256,9 +265,8 @@ export const sheet = definePrimitive({
       const options = context.options();
       const onCell =
         event.target instanceof Element && event.target.matches("[data-col]");
-      const plain =
-        !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey;
-      const open = event.key === "Enter" && plain ? options.onRowOpen : null;
+      const open =
+        event.key === "Enter" && isUnmodified(event) ? options.onRowOpen : null;
       const menu =
         event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey)
           ? options.onRowMenu

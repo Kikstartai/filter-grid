@@ -724,22 +724,21 @@ function useEditSheet(
 
   // The rows are drawn again when the mode changes, so focus that fell to the page goes back to the selected cell.
   const mode = Boolean(editing);
-  const [seenMode, setSeenMode] = useState(mode);
-  const [switches, setSwitches] = useState(0);
-  if (seenMode !== mode) {
-    setSeenMode(mode);
-    setSwitches(switches + 1);
-  }
+  const previousMode = useRef(mode);
   useEffect(() => {
+    if (previousMode.current === mode) {
+      return;
+    }
+    previousMode.current = mode;
     const active = handle.instance.get().active;
     const lost =
       document.activeElement === null ||
       document.activeElement === document.body;
-    if (switches === 0 || !active || !lost) {
+    if (!active || !lost) {
       return;
     }
     focusCellElement(() => findCellIn(scroller, active), EDIT_FOCUS_FRAMES);
-  }, [switches, handle, scroller]);
+  }, [mode, handle, scroller]);
 }
 
 interface GroupRowProps {

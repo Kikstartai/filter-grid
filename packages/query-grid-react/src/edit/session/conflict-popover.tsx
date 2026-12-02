@@ -17,10 +17,6 @@ interface ConflictPopoverProps {
   session: EditSession;
 }
 
-function asPayload(tip: CellTip): CellTip {
-  return tip;
-}
-
 // A conflict opens beside its cell with both ways out; focus stays on the cell, and the edit bar offers the same two from the keyboard.
 export function ConflictPopover({ session }: ConflictPopoverProps) {
   const [popover] = useState(() => createPopoverController<CellTip>());
@@ -28,7 +24,7 @@ export function ConflictPopover({ session }: ConflictPopoverProps) {
     session.sheet.subscribeActive,
     session.conflicts.getConflictTip,
   );
-  useAnchoredTip(popover, session.sheet, target, asPayload);
+  useAnchoredTip(popover, session.sheet, target);
   const settle = (tip: CellTip | undefined, mine: boolean) => {
     if (!tip) {
       return;

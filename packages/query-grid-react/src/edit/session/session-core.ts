@@ -4,7 +4,6 @@ import {
   readRowKey,
   type DataSource,
   type GridRow,
-  type GridValue,
   type GuardedChange,
   type QueryStore,
   type RowStore,
@@ -18,14 +17,11 @@ import {
 
 import type { FieldDef, GridDef } from "../../components/fields.ts";
 import type { EditText } from "../use-edit-settings.ts";
-import { EDITOR_TYPES, resolveReadOnlyReason } from "./edit-text.ts";
-
-export interface EditNotice extends CellRef {
-  reason: string;
-}
+import type { CellTip } from "./cell-tip.ts";
+import { resolveReadOnlyReason } from "./edit-text.ts";
 
 export interface EditStatus {
-  notice: EditNotice | null;
+  notice: CellTip | null;
   saving: boolean;
   failure: string | null;
   prompt: GuardedChange | null;
@@ -55,13 +51,12 @@ export interface SessionCore extends Omit<EditSessionDeps, "settings"> {
   configure: (next: EditSettings) => void;
   keyOf: (row: GridRow) => string;
   isEditable: (field: FieldDef) => boolean;
-  baseValue: (ref: CellRef) => GridValue;
   refuse: (ref: CellRef, field: FieldDef) => void;
   clearNotice: () => void;
 }
 
 export function createSessionCore(deps: EditSessionDeps): SessionCore {
-  const { def, rows } = deps;
+  const { def } = deps;
   const drafts = createDraftStore((key) => getField(def, key));
   const status = createStore<EditStatus>({
     notice: null,
@@ -73,6 +68,8 @@ export function createSessionCore(deps: EditSessionDeps): SessionCore {
   const patch = (change: Partial<EditStatus>) =>
     status.set({ ...status.get(), ...change });
   const keyOf = (row: GridRow) => readRowKey(def, row);
+  const readOnlyReason = (field: FieldDef) =>
+    resolveReadOnlyReason(field, settings.editable, settings.text.messages);
   return {
     ...deps,
     drafts,
@@ -83,20 +80,9 @@ export function createSessionCore(deps: EditSessionDeps): SessionCore {
       settings = next;
     },
     keyOf,
-    isEditable: (field) =>
-      settings.editable.includes(field.key) &&
-      EDITOR_TYPES.includes(field.type),
-    baseValue: (ref) => {
-      const row = rows.getState().rows.find((item) => keyOf(item) === ref.id);
-      return row?.[ref.field] ?? null;
-    },
+    isEditable: (field) => readOnlyReason(field) === null,
     refuse: (ref, field) => {
-      const reason =
-        resolveReadOnlyReason(
-          field,
-          settings.editable,
-          settings.text.messages,
-        ) ?? "";
+      const reason = readOnlyReason(field) ?? "";
       patch({ notice: { id: ref.id, field: ref.field, reason } });
       deps.announce(reason);
     },

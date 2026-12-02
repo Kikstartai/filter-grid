@@ -5,11 +5,14 @@ import {
   fromEditKey,
   getField,
   toEditKey,
+  type GridRow,
+  type GridValue,
 } from "@kikstart/query-grid";
+import type { CellRef } from "@kikstart/query-grid/edit";
 import { formatCellText, parseCellText } from "@kikstart/query-grid/edit";
 
 import type { SessionCore } from "./session-core.ts";
-import type { SheetLink } from "./sheet-link.ts";
+import type { FieldRef, SheetLink } from "./sheet-link.ts";
 
 export type EditMode = "typing" | "caret";
 
@@ -56,11 +59,34 @@ export function createTextEditing(
   let caret: number | null = null;
   let mode: EditMode = "typing";
   let input: HTMLInputElement | null = null;
+  let editingRow: GridRow | null = null;
 
   const readEditing = () => editor?.readEditing() ?? null;
   const textOptions = () => {
     const { locale, currency } = core.settings().text;
     return { locale, currency };
+  };
+
+  // The row of the cell being edited is kept from its start, so reading and committing it never searches the loaded rows.
+  const baseValue = (ref: CellRef, row: GridRow | null): GridValue => {
+    const held =
+      row !== null && core.keyOf(row) === ref.id
+        ? row
+        : core.rows.getState().rows.find((item) => core.keyOf(item) === ref.id);
+    return held?.[ref.field] ?? null;
+  };
+
+  const claimCell = (cell: GridCell): FieldRef | null => {
+    const ref = sheet.refOf(cell);
+    if (!ref) {
+      return null;
+    }
+    if (!core.isEditable(ref.fieldDef)) {
+      core.refuse(ref, ref.fieldDef);
+      return null;
+    }
+    core.clearNotice();
+    return ref;
   };
 
   const readEditText = (id: string): string => {
@@ -75,19 +101,18 @@ export function createTextEditing(
     }
     return formatCellText(
       field,
-      draft ? draft.value : core.baseValue(ref),
+      draft ? draft.value : baseValue(ref, editingRow),
       textOptions(),
     );
   };
 
-  const commitText = (id: string, text: string) => {
-    const ref = fromEditKey(id);
+  const commitCell = (ref: CellRef, row: GridRow | null, text: string) => {
     const field = getField(def, ref.field);
     if (!field) {
       return;
     }
     const parsed = parseCellText(field, text, textOptions());
-    const expected = core.baseValue(ref);
+    const expected = baseValue(ref, row);
     if (parsed.ok) {
       drafts.setValue(ref, parsed.value, expected);
       return;
@@ -99,6 +124,9 @@ export function createTextEditing(
       expected,
     );
   };
+
+  const commitText = (id: string, text: string) =>
+    commitCell(fromEditKey(id), editingRow, text);
 
   return {
     attachEditor: (next) => {
@@ -124,15 +152,11 @@ export function createTextEditing(
     readEditText,
     commitText,
     start: (cell, start, event, text) => {
-      const ref = sheet.refOf(cell);
+      const ref = claimCell(cell);
       if (!ref) {
         return false;
       }
-      if (!core.isEditable(ref.fieldDef)) {
-        core.refuse(ref, ref.fieldDef);
-        return false;
-      }
-      core.clearNotice();
+      editingRow = ref.row;
       caret = start.caret;
       mode = start.mode;
       return (
@@ -160,16 +184,10 @@ export function createTextEditing(
       }
     },
     clearCell: (cell) => {
-      const ref = sheet.refOf(cell);
-      if (!ref) {
-        return;
+      const ref = claimCell(cell);
+      if (ref) {
+        commitCell(ref, ref.row, "");
       }
-      if (!core.isEditable(ref.fieldDef)) {
-        core.refuse(ref, ref.fieldDef);
-        return;
-      }
-      core.clearNotice();
-      commitText(toEditKey(ref.id, ref.field), "");
     },
     bindInput: (el) => {
       input = el;

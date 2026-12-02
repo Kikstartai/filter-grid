@@ -54,7 +54,6 @@ export {
   buildGroupSql,
   buildPageSql,
   buildMoveSql,
-  readExpression,
   buildRowSql,
   escapeLike,
   IDENTIFIER_MAX_LENGTH,
@@ -68,9 +67,3 @@ export {
   type SqlValue,
 } from "./sql-builder.ts";
 export type { PostgresGridDef } from "./storage.ts";
-export {
-  buildEditSql,
-  listEditFailures,
-  type EditCheckRow,
-  type EditSql,
-} from "./edit-sql.ts";

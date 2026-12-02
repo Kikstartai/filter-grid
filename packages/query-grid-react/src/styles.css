@@ -251,6 +251,15 @@
   inline-size: auto;
 }
 
+:where(.qg-drawer-body) :where(.qg-op) {
+  flex: none;
+}
+
+:where(.qg-drawer-body) :where(.qg-combobox-chips) {
+  flex: 1;
+  min-inline-size: 0;
+}
+
 :where(.qg-drawer-body) :where(.qg-range) {
   display: flex;
 }

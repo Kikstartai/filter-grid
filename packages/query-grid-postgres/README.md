@@ -1,6 +1,6 @@
 # @kikstart/query-grid-postgres
 
-The Postgres server half of [query-grid](https://github.com/Kikstartai/query-grid): a filter and data grid for very large tables that only offers the filter and sort combinations an index answers, and refuses the rest here.
+The Postgres server half of [query-grid](https://github.com/Kikstartai/query-grid): a filter and data grid for very large tables that only allows the filter and sort combinations an index answers, and refuses the rest here.
 
 ```bash
 npm install @kikstart/query-grid @kikstart/query-grid-postgres
@@ -47,7 +47,7 @@ export const POST = (request: Request) => handle(request);
 
 - **`createGridHandler({ def, execute, basePath?, limits?, options?, moves?, onError? })`** turns a fetch-standard `Request` into a `Response`. It answers the page, `/count`, `/total`, `/facets`, `/groups`, `/narrowed` and `/limits` itself, and `/options`, `/transitions` and `POST /lane` through the `options` and `moves` hooks, with `to` checked against `laneField`; an omitted hook is a 404. A refusal is a 400, a refused transition a 409, anything else a 500. Every read gets `request.signal` as the third argument of `execute` and of the `options` and `transitions` hooks, so the host can cancel the statement of a dropped request; an aborted request is a 499 and is not passed to `onError`. Error bodies are `{ error, message, code, params }`: codes, never sentences.
 - **Indexes.** An `IndexDef` is a sort index `{ filter, sort }`, a text index `{ text }` or an array index `{ array }`; the def's `searchFields` columns get one more index, a trigram GIN. The `IndexDef` type, `getIndex` and the other index helpers come from core; here `validateGridDef` checks a def against Postgres's rules, and `generateGridMigration` writes one `CREATE INDEX` per `IndexDef` plus the aggregate table and its triggers. `listMissingIndexes` compares the def with `pg_indexes`; a partial index never counts. `listAggregateObjects` names the aggregate table's columns, functions and triggers.
-- **Data source capabilities** are core's: `createHttpSource(def, basePath)` builds them from the def's indexes, so the client offers what this server accepts.
+- **Data source capabilities** are core's: `createHttpSource(def, basePath)` builds them from the def's indexes, so the client allows what this server accepts.
 - **One def per grid.** `PostgresGridDef` is core's `BaseGridDef` plus `table`, `indexes` and `aggregateTable`. A host's grid def can also carry React `cell`s for the React package; this package ignores them.
 - **Limits.** `limits` on the handler, or the last argument of a runner function, overrides any of `pageLimit` (200), `countCap` (10,000), `searchLimit` (500), `searchBudgetMs` (120) and `narrowLimit`. Passing nothing keeps the defaults, and a value that is no positive integer throws when the handler is made.
 - **Blank.** On a nullable field `blank` is `IS NULL` and `not_blank` `IS NOT NULL`, on the field's ordinary index when it has one. `null` in an `any_of` list is `(col = ANY($n) OR col IS NULL)`.

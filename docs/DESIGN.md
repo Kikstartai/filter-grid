@@ -5,10 +5,10 @@ query-grid is a filter and data grid for very large tables. This document says h
 ## Principles
 
 1. **Definition-driven.** The application declares each grid once and each package reads its own slice. What can be filtered and sorted comes from the data alone: on a server grid, from the indexes declared on the def's indexed slice (core's `IndexedGridDef`, read by the planner); on a client grid, everything can be. A field def says nothing about filtering, and which filters show is a layout choice.
-2. **Plan-driven.** The UI reflects what the data layer can do: a filter, sort, search or group is offered only when it runs within budget. There are three tiers: an index answers it at any size; or it runs over a narrowed set, counted first and refused past `narrowLimit`; or it is not offered, and its control is held with its reason, never hidden. Very large data sets are never a constraint: every request is bounded by a page size, a cap, a time budget or the narrowed-set limit. The server refuses anything outside the plan.
+2. **Plan-driven.** The UI reflects what the data layer can do. A filter, sort, search or group is **allowed** when the data can answer it at all: on a server grid, when its indexes answer it, directly or over a narrowed set; on a client grid, always. That is fixed per grid and field. An allowed control is **available** when the current query can use it right now, within budget: an index answers it at any size, or it runs over a narrowed set, counted first and refused past `narrowLimit`. Otherwise it is **unavailable**: the control stays visible, disabled, with its reason, never hidden. Very large data sets are never a constraint: every request is bounded by a page size, a cap, a time budget or the narrowed-set limit. The server refuses anything outside the plan.
 3. **One core, assembled per layout.** Composition, not a monolith: the filter bar, sidebar, chips, facets, count, totals and layouts are separate parts around one query state that none owns. Three layout components share one query, its stores and the provider: `DataGrid` (rows and columns, typically admin), `CardList` (cards fitted per row to the width, typically end users, such as a product list) and `StatusBoard` (lanes with drag moves). Each is a thin assembly of shared UI SDK behaviours (`row-features`, the row picker, the virtualizer, cells), not a new grid stack. No layout needs its own data layer: the board adds one query per lane (`getLaneQueries`) and writes moves.
 
-Together these make query-grid agent-friendly by design. A def is plain data an agent can generate, and `normalizeStoredGridDef` checks it. The queries an agent builds are safe, because the planner and the server bound them. A held control returns a reason code an agent can read. It becomes agent-ready once the bound components expose their offers and query actions as UI SDK agent tools.
+Together these make query-grid agent-friendly by design. A def is plain data an agent can generate, and `normalizeStoredGridDef` checks it. The queries an agent builds are safe, because the planner and the server bound them. An unavailable control returns a reason code an agent can read. It becomes agent-ready once the bound components expose their availability and query actions as UI SDK agent tools.
 
 ## Packages and layers
 
@@ -22,14 +22,14 @@ Three npm packages, released together at one version. One query contract lives i
 
 Core is three layers, each depending only on those above it. Two adapters build on core as siblings, not one chain: React in the browser and Postgres on the server. The data source is the seam: core's `createHttpSource` calls the Postgres `createGridHandler`, so Execute spans the network.
 
-| #   | Layer                | Package  | Answers                                          | Main files                                                                                                                                              |
-| --- | -------------------- | -------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Define               | core     | What is a grid, a filter and a query?            | `grid-def`, `operators`, `query-state`, `filter-values`, `query-validate`, `query-url`                                                                  |
-| 2   | Plan                 | core     | Can this query run fast, and how?                | `indexes`, `capabilities`, `query-actions`, `index-rules`, `scope`, `literal-filters`, `reorder`                                                        |
-| 3   | Execute: data source | core     | Where do rows come from?                         | `data-source`, `limits`, `http-source`, `memory-source`, `stored-def`                                                                                   |
-| 3   | Execute: store       | core     | What is loaded now?                              | `store`, `query-store`, `query-resource`, `row-store`, `groups`, `board`, `summary-stores`, `label-store`, `limits-store`, `offer-store`, `saved-views` |
-| 4   | React                | react    | How does the user see, press and reach the URL?  | `react/query-grid-provider`, `query-grid-hooks`, `url-sync`, `components/*` (base), `ui/*` (bound)                                                      |
-| 5   | Postgres             | postgres | How is a query checked and answered in Postgres? | `index-defs`, `sql-builder`, `query-runner`, `schema-ddl`, `grid-handler`                                                                               |
+| #   | Layer                | Package  | Answers                                          | Main files                                                                                                                                                     |
+| --- | -------------------- | -------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Define               | core     | What is a grid, a filter and a query?            | `grid-def`, `operators`, `query-state`, `filter-values`, `query-validate`, `query-url`                                                                         |
+| 2   | Plan                 | core     | Can this query run fast, and how?                | `indexes`, `capabilities`, `query-actions`, `index-rules`, `scope`, `literal-filters`, `reorder`                                                               |
+| 3   | Execute: data source | core     | Where do rows come from?                         | `data-source`, `limits`, `http-source`, `memory-source`, `stored-def`                                                                                          |
+| 3   | Execute: store       | core     | What is loaded now?                              | `store`, `query-store`, `query-resource`, `row-store`, `groups`, `board`, `summary-stores`, `label-store`, `limits-store`, `availability-store`, `saved-views` |
+| 4   | React                | react    | How does the user see, press and reach the URL?  | `react/query-grid-provider`, `query-grid-hooks`, `url-sync`, `components/*` (base), `ui/*` (bound)                                                             |
+| 5   | Postgres             | postgres | How is a query checked and answered in Postgres? | `index-defs`, `sql-builder`, `query-runner`, `schema-ddl`, `grid-handler`                                                                                      |
 
 ## 1. Define
 
@@ -66,17 +66,17 @@ The vocabulary every other layer speaks: plain data and types, no I/O.
 
 ## 2. Plan
 
-Decides, from the def and its indexes alone, what can run and how. The browser and the server run the same functions, so the UI never offers what the server would refuse.
+Decides, from the def and its indexes alone, what can run and how. The browser and the server run the same functions, so the UI never allows what the server would refuse.
 
 - **Classify.** Each filter is answered by an equality index, a range on a sort index's first column, an index of its own under the search budget (a text index with 3+ characters, or an array index), or the narrowed set. The operator's index kinds are tried in order.
 - **Split.** `planQuery` splits a query into the core one index answers (equality filters, the sort, one range on it) and the parts that run over that core's rows: Match any, a second range or one off the sort, a negation, a text or array filter with no index of its own, blank on a field no index holds, a group by an unaggregated field. A query with such a part is narrowed; the server counts the core first and refuses past `narrowLimit`. `isQueryRunnable` is the one yes or no.
 - **Budgeted.** The search and a filter answered by its own text or array index cost what they match, so they run under the time budget (`isQueryBudgeted`). The search combines only with equality filters.
-- **Capabilities.** `DataSourceCapabilities` is what a source can answer: `canRun` for one query, `filterOps` for what could ever be asked, plus the sort, then-by, group, subgroup and search fields and behaviour flags (`holdsAllRows`, `searchIsOrdered`, `narrowLimited`, `combineOr`, `isFacetCountExact`). `gridDefCapabilities` builds them from the indexes; `memoryCapabilities` allows everything. Nothing else reads the indexes.
-- **Offers.** `applyAction` changes the query and refuses a result the capabilities do not answer. `listOffers` says what each control may do next, given the narrowed size last counted; `explainUnavailable` gives the reason as a code.
+- **Capabilities.** `DataSourceCapabilities` is what a source can answer: `canRun` for one query, `filterOps` for what is allowed, plus the sort, then-by, group, subgroup and search fields and behaviour flags (`holdsAllRows`, `searchIsOrdered`, `narrowLimited`, `combineOr`, `isFacetCountExact`). `gridDefCapabilities` builds them from the indexes; `memoryCapabilities` allows everything. Nothing else reads the indexes.
+- **Availability.** `applyAction` changes the query and refuses a result the capabilities do not answer. `listAvailability` says which allowed controls are available next, given the narrowed size last counted; `explainUnavailable` gives the reason as a code.
 - **Group.** One level by an aggregated field reads the aggregate; any other runs over the narrowed set. A second level nests only two aggregated fields under an aggregate query, and a filter it cannot follow drops it and keeps the first.
 - **Index rules.** `validateIndexDefs` and `validateDefaultSort` check an index set: the default order must run one way from an index with no filter.
 - **Wrappers.** `withScope` ANDs fixed filters into every read without touching the query, URL or chips, and withdraws Match any. `withLiteralFilters` turns `in_period` and `none_of` into literal filters so the server never sees them. Both go through `mapSourceQueries`, which names every query-taking member once.
-- **Manual order.** The reorder model decides when the order handle drags, switches to manual order or is held, and places a row halfway between its neighbours (`placeBetween`).
+- **Manual order.** The reorder model decides when the order handle drags, switches to manual order or is unavailable, and places a row halfway between its neighbours (`placeBetween`).
 
 ## 3. Execute
 
@@ -86,7 +86,7 @@ The one interface between the grid and its data. The stores and the React adapte
 
 - **The interface.** A `DataSource` is its `capabilities` plus one async function per read (page, count, totals, facets, options, groups, narrowed size, limits, export, transitions) and per write (`changeLane`, `reorderRow`). Every read takes an `AbortSignal`.
 - **Honest results.** Each result says how it was answered: a count is `aggregate`, `capped` or `exact`; a total is available with its source or unavailable with a code; groups carry `source` and `truncated`, and a header may hold `children`.
-- **Two implementations.** `createHttpSource` (`./http`) calls the server's handler and builds its capabilities from the def, so it offers exactly what the server accepts. `createMemorySource` (`./memory`) runs the same contract over an array, with every operator allowed. Both are wrapped by `withLiteralFilters`.
+- **Two implementations.** `createHttpSource` (`./http`) calls the server's handler and builds its capabilities from the def, so it allows exactly what the server accepts. `createMemorySource` (`./memory`) runs the same contract over an array, with every operator allowed. Both are wrapped by `withLiteralFilters`.
 - **Limits.** `GridLimits` (page size, count cap, search cap, search budget, narrowed-set limit, export limit) are set on the server. The browser holds no copy: it reads them from responses and `/limits`.
 - **Stored defs.** `normalizeStoredGridDef` turns an untrusted stored def into one built from known keys, or a list of problem codes. It checks shape, not truth: declared indexes are claims to check with `listMissingIndexes`.
 
@@ -106,20 +106,20 @@ flowchart TB
     rows["RowStore<br/>pages rows"]
     summaries["Count · Total · Facet<br/>QueryResource"]
     label["LabelStore<br/>id → label"]
-    offer["OfferStore<br/>loaded search · narrowed size"]
+    availability["AvailabilityStore<br/>loaded search · narrowed size"]
     limits["LimitsStore<br/>source only"]
     groups["GroupStore<br/>query snapshot"]
     board["BoardStore<br/>lane queries"]
-    query --> rows & summaries & label & offer
-    rows --> offer
+    query --> rows & summaries & label & availability
+    rows --> availability
     groups --> groupRows["a RowStore per open group"]
     board --> laneRows["a RowStore per lane"]
   end
   subgraph data["Data"]
     source["DataSource<br/>scope · literals"] --> transport["HTTP or memory source"] --> handler["createGridHandler"] --> pg["Postgres<br/>indexes"]
   end
-  hooks --> query & offer
-  provider -- "dispatch(action, offer context)" --> query
+  hooks --> query & availability
+  provider -- "dispatch(action, availability context)" --> query
   url <--> query
   core --> source
 ```
@@ -128,14 +128,14 @@ Every arrow subscribes, reads or fetches, and points one way: no store writes in
 
 - **One primitive.** `createStore` is a value, `get`, `set` and `subscribe` over one emitter, the exact shape `useSyncExternalStore` takes. There is no store library. Each store exposes only its own actions.
 - **The query store.** `QueryStore` holds the query, the view (`grid`, `list`, `board`) and how the last change writes history, and nothing loaded. It applies actions and normalizes any query it is given: one nothing answers falls back to the default. A filter, sort, view or reset pushes a history entry; the search replaces.
-- **The offer context.** `OfferStore` derives the `OfferContext` the offers and actions read: the capabilities, whether every match of an unordered search is loaded (read from the grid's `RowStore`, which it watches without starting) and the last narrowed size with its basis (from its own resource on `fetchNarrowed`, kept while the next one loads). It keeps its reference while nothing changes. `dispatch(action, context)` takes that context from the caller, so the provider's `dispatch` passes `offer.getState()`; a sort held during a search is offered once the rows say every match is loaded.
+- **The availability context.** `AvailabilityStore` derives the `AvailabilityContext` that `listAvailability` and the actions read: the capabilities, whether every match of an unordered search is loaded (read from the grid's `RowStore`, which it watches without starting) and the last narrowed size with its basis (from its own resource on `fetchNarrowed`, kept while the next one loads). It keeps its reference while nothing changes. `dispatch(action, context)` takes that context from the caller, so the provider's `dispatch` passes `availability.getState()`; a sort unavailable during a search becomes available once the rows say every match is loaded.
 - **Followers.** Everything else follows the query store and aborts the request it replaces:
   - `RowStore` loads keyset pages for the grid and card list.
   - `GroupStore` loads group headers, one or two levels, and a row store per open leaf.
   - `BoardStore` loads a row store per lane, in manual order when the lane queries can run so, and writes moves.
   - Count, totals and facets are one kind of resource (`createQueryResource`) that starts on its first subscriber.
   - `LimitsStore` and `LabelStore` hold limits and lookup labels.
-  - The row stores of `GroupStore` and `BoardStore` follow their own query stores and never touch the grid's offer context.
+  - The row stores of `GroupStore` and `BoardStore` follow their own query stores and never touch the grid's availability context.
 - **Saved views.** A saved view is a name, a query string and column state. Applying one replaces the query store with a push, decoded like a URL, so a view no index answers falls back as that URL would.
 - **Derived data.** Chips (`listFilterChips`), CSV export (`encodeCsv`), formatting and averages are pure functions over the query and results.
 
@@ -146,7 +146,7 @@ Every arrow subscribes, reads or fetches, and points one way: no store writes in
 Connects React to the stores and the URL.
 
 - **The provider.** `QueryGridProvider` takes the def, the source and an optional `scope`, builds every store once and puts them in context as `state`, `actions` and `meta`. `StaticQueryGridProvider` takes a `queryString` instead of a URL adapter.
-- **Hooks.** Each hook (`useQueryState`, `useOffers`, `useRowsState`, `useCountState`, `useColumns`, …) reads one store through `useSyncExternalStore`, never a mutable object in render.
+- **Hooks.** Each hook (`useQueryState`, `useAvailability`, `useRowsState`, `useCountState`, `useColumns`, …) reads one store through `useSyncExternalStore`, never a mutable object in render.
 - **URL sync.** The query lives in the URL through nuqs, a peer dependency. A grid owns only its own keys (`listQueryKeys`) and leaves every other parameter alone; `urlPrefix` namespaces two grids on a page.
 - **Persistence.** Column state and saved views persist through `ColumnPersistence` and `ViewPersistence`, which the application may supply; the default is local storage keyed by the def's `id`.
 
@@ -158,7 +158,7 @@ What the user sees. Built entirely on UI SDK components and behaviours: no hand-
 - **Filters.** `FieldFilter` is one control per field: an operator select, then a value editor picked by the operator's shape. `FilterBar` and `FilterSidebar` take `fields` as the initial layout, and Add filter adds or removes controls as layout state, never in the def. `CombineToggle`, `GroupControl`, chips and `FacetPanel` sit beside them.
 - **The grid.** `DataGrid` is a compound (`Root`, `Toolbar`, `Status`, `ColumnsMenu`, `Selection`, `Body`) over one virtual list. It holds sort headers with a menu per column, cell tooltips, selection with bulk actions, row open and row actions, manual-order handles, row numbers, groups with two levels and a totals footer. Cells render as plain elements under a row part.
 - **The other layouts.** `CardList` fits one to four cards per row by its width. `StatusBoard` holds lanes with drag and keyboard moves, within and across lanes. Both share the grid's selection, open and actions through `row-features`.
-- **Summaries and tools.** Count, totals, `ExportButton` (held over the export limit), `SavedViews` and the view switch.
+- **Summaries and tools.** Count, totals, `ExportButton` (unavailable over the export limit), `SavedViews` and the view switch.
 - **Words and look.** Every sentence comes from `messages.tsx` through `useMessages()`. `styles.css` styles only `qg-` elements from the `--ui-*` tokens.
 
 ## 5. Postgres
@@ -194,7 +194,7 @@ The server adapter. Checks a query and answers it in Postgres, without importing
 - **Localization.** Core and the server emit codes and params; the React package turns them into sentences from one messages object. The locale and the currency are the application's, never a def's. Plurals and lists use `Intl`. Right to left works: logical properties, `insetInlineStart`, and every message, count and value inside `<bdi>`.
 - **Theming.** The library reads the application's `--ui-*` tokens and defines none; dark mode is those tokens taking dark values.
 - **Scale.** One interaction is one indexed page read, one capped count and one statement for every total. Every declared index is a real index, chosen per grid, and every write pays for it. The aggregate costs one or two row upserts per write and holds at most 10,000 rows. The narrowed set costs a count plus one pass over at most `narrowLimit` rows. A reorder writes one row.
-- **Invariants the tests hold.** Core imports no React, UI SDK, `pg` or DOM global. The Postgres package imports no React or `pg` and defines no contract symbol. No base component imports a provider hook or holds English. A query encoded by core decodes on the server into the same SQL parameters. Every state reachable through the demo's offers matches a declared index.
+- **Invariants the tests hold.** Core imports no React, UI SDK, `pg` or DOM global. The Postgres package imports no React or `pg` and defines no contract symbol. No base component imports a provider hook or holds English. A query encoded by core decodes on the server into the same SQL parameters. Every state reachable through the demo's available controls matches a declared index.
 
 ## Deferred
 

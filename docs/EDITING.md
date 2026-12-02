@@ -13,7 +13,7 @@ Editing must feel as fast and fluid as Excel or Google Sheets, and behave the wa
 
 Editing is always secondary to querying. Nothing about editing may weaken the query side:
 
-- Indexes still decide what is offered, and the server still refuses everything else.
+- Indexes still decide what is allowed, and the server still refuses everything else.
 - Every request stays bounded.
 - Paging stays keyset.
 - The aggregate stays exact.
@@ -59,7 +59,7 @@ The costs are handled below: changing the query or leaving with work in progress
 - While drafts exist, the view holds still: rows keep their places, and the count, totals and facets keep the values from before editing.
 - A row whose drafts no longer match the filters is marked as such.
 - Changing a filter, the sort or the search while drafts exist asks first. See [Unsaved changes](#unsaved-changes).
-- With no drafts, the query controls work as usual in Edit mode. Grouping and manual order are held while in Edit mode.
+- With no drafts, the query controls work as usual in Edit mode. Grouping and manual order are unavailable while in Edit mode.
 
 ### Unsaved changes
 
@@ -69,14 +69,14 @@ Changing the filter, sort, search or grouping while drafts exist, or leaving by 
 - **Save** saves the drafts, then applies the change. A query change stays in Edit mode; leaving leaves.
 - **Discard** drops the drafts and applies the change.
 - **Keep editing** cancels the change, and the drafts stay as they were.
-- While Save is held (an invalid cell, or over `editLimit`), the prompt's Save is held with the same reason.
+- While Save is unavailable (an invalid cell, or over `editLimit`), the prompt's Save is unavailable with the same reason.
 - Closing or reloading the tab gets the browser's own warning.
 
 ### Which cells can be edited
 
-- The server declares the editable fields, and the browser reads them from `GET /limits`. The browser never offers an edit the server would refuse.
+- The server declares the editable fields, and the browser reads them from `GET /limits`. The browser never allows an edit the server would refuse.
 - The key and the manual-order field are never editable.
-- The lane field is editable only to the lanes its transitions allow, through the same transitions hook the board uses. Its list offers only those lanes.
+- The lane field is editable only to the lanes its transitions allow, through the same transitions hook the board uses. Its list shows only those lanes.
 
 ## Behaviour
 
@@ -150,7 +150,7 @@ Number cells don't step with Up and Down (Excel, Sheets). Any text may be typed;
 - **Backspace** in empty text removes the last chip; a chip's × removes it.
 - **Tab and Shift+Tab** save and move. A click elsewhere saves.
 - **Escape** cancels the whole edit, like every other editor.
-- At `maxValues`, the options not chosen are held with the reason.
+- At `maxValues`, the options not chosen are unavailable with the reason.
 - A free-text array works the same way: Enter or a comma adds the typed text as a chip.
 
 ### Long text
@@ -182,13 +182,13 @@ A date is typed as text in the cell, with a calendar on demand (Excel, Sheets, A
 ### Copy, cut and paste
 
 - **Copy** puts the selection on the clipboard as tab-separated text, as read mode does, drafts included. Paste parsing reads the formatted values back.
-- **Cut** marks the range with a dashed outline and clears it, as drafts, when it's pasted (Excel, Sheets). Escape or another edit drops the mark. Cut over cells that can't be edited is held with the reason; copy still works.
+- **Cut** marks the range with a dashed outline and clears it, as drafts, when it's pasted (Excel, Sheets). Escape or another edit drops the mark. Cut over cells that can't be edited is unavailable with the reason; copy still works.
 - **Paste** reads tab-separated text and HTML tables from Excel and Sheets, quoted multi-line cells included, from the active cell rightward and down.
   - One value pasted onto a range fills it, and a block onto a range that's an exact multiple of it repeats (Excel, Sheets).
-  - Rows past the last loaded row are dropped and counted. Excel and Sheets extend the sheet and Airtable offers to add rows; the grid never creates rows.
+  - Rows past the last loaded row are dropped and counted. Excel and Sheets extend the sheet and Airtable adds rows; the grid never creates rows.
   - Read-only cells are skipped and counted (Airtable's computed fields).
   - A paste is one undo step and one notice, such as "Pasted 40 cells, 3 skipped".
-  - Over `editLimit`, the paste is held with one notice and nothing changes.
+  - Over `editLimit`, the paste is unavailable with one notice and nothing changes.
   - Pasting while editing pastes text into the editor; in single-line text, new lines become spaces.
 - **Parsing**, shared by typing and paste:
   - Numbers and money: the locale's decimal and group marks, a leading currency symbol or code, a minus or parentheses for negative. More decimals than the field holds is invalid, never silently rounded.
@@ -227,7 +227,7 @@ Each editor is the cell itself: borderless, transparent, in the cell's font, pad
 
 - **Save**, **Cancel** and the number of changed cells, such as "3 changes".
 - Problems add a count, such as "2 to fix". A click on it, or Enter after F6, moves to the next invalid, refused or conflicting cell (Salesforce's error list).
-- Save is held, with its reason, while nothing has changed, while any cell is invalid, or over `editLimit`. Ctrl+S while Save is held announces the reason and moves to the first problem.
+- Save is unavailable, with its reason, while nothing has changed, while any cell is invalid, or over `editLimit`. Ctrl+S while Save is unavailable announces the reason and moves to the first problem.
 - Save or Ctrl+S while editing saves the edit first.
 - **Save** saves and leaves Edit mode. **Cancel** discards every draft and leaves, without asking (Salesforce, Power Apps).
 - Leaving any other way with drafts asks first. See [Unsaved changes](#unsaved-changes).
@@ -245,7 +245,7 @@ Read-only cells must look read-only in Edit mode. Nothing about one may look lik
 
 - **Invalid** (the browser's check when the edit ends): the cell keeps the typed text and is marked, with its reason on hover, on focus and to screen readers. Editing it again starts from that text; Delete or undo removes it.
 - **Refused** at Save by a server rule: the same mark, with the server's reason. Editing the cell clears it.
-- **Conflict** (the cell changed since loading): the cell shows the value it now holds, with **Keep mine** and **Take theirs** in its popover and in the edit bar's problem list, which also offers both for every conflict at once. Typing a new value counts as Keep mine.
+- **Conflict** (the cell changed since loading): the cell shows the value it now holds, with **Keep mine** and **Take theirs** in its popover and in the edit bar's problem list, which also lists both for every conflict at once. Typing a new value counts as Keep mine.
 - Nothing is written while any of these exist.
 
 ### Undo and redo
@@ -261,7 +261,7 @@ Read-only cells must look read-only in Edit mode. Nothing about one may look lik
 - Focus is on the grid while a cell is selected and on the editor while editing, and returns to the grid when the edit ends.
 - The grid is a `role="grid"`. A cell carries `aria-readonly` when read-only, and `aria-invalid` with its reason in `aria-describedby` when invalid; a changed cell says so in its description.
 - The editor's label names the column and row, such as "Status, row 12".
-- A polite live region announces entering and leaving Edit mode, the change count, paste and fill results, Save's result and a held Save's reason.
+- A polite live region announces entering and leaving Edit mode, the change count, paste and fill results, Save's result and an unavailable Save's reason.
 
 ### Deviations from standard
 

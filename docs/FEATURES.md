@@ -12,7 +12,7 @@ A client grid holds its rows in memory and takes every feature with no limit.
 
 ## Data and aggregation
 
-- **Server grid.** Rows come from Postgres a page at a time, and the grid offers only what its indexes answer.
+- **Server grid.** Rows come from Postgres a page at a time, and the grid allows only what its indexes answer.
 - **Client grid.** Up to a few thousand rows held in the browser; every field filters and sorts, in any combination.
 - **One def per grid.** The fields, indexes, sort, aggregation and totals are written once as plain data, and each package reads its own part.
 - **Stored defs.** A def kept as JSON in a database is checked and rebuilt from known keys before it is used.
@@ -23,7 +23,7 @@ A client grid holds its rows in memory and takes every feature with no limit.
 - **Totals.** Sums of chosen number fields over the matching rows: from the aggregate when it can, otherwise summed live up to the cap, otherwise it says why not.
 - **Facets.** Each value of an aggregated field with its count and sums under the other filters, from the aggregate; shown only while the counts are exact.
 - **Grouping.** Group the grid by one field. By an aggregated field the headers' counts and sums come from the aggregate; by any other field they run over the narrowed set, up to 200 groups.
-- **Two-level grouping.** Group by two aggregated fields, such as Status then Channel; the nested headers' counts and sums are one read of the aggregate at any size. Under a filter the aggregate cannot answer, the second level is held with its reason.
+- **Two-level grouping.** Group by two aggregated fields, such as Status then Channel; the nested headers' counts and sums are one read of the aggregate at any size. Under a filter the aggregate cannot answer, the second level is unavailable with its reason.
 - **Averages.** Every total also shows its average, the sum over the row count, in the totals row and in every group header; money stays money.
 - **Scope.** The application can fix filters the user neither sees nor removes (a folder, the Bin), applied to every read.
 - **Live updates. Planned, deferred.** An optional change feed on the data source, by polling or server-sent events as the application chooses, that patches the loaded rows and refreshes the counts; it matters most for lanes several people use at once.
@@ -42,7 +42,7 @@ A client grid holds its rows in memory and takes every feature with no limit.
 - **Negations.** Not equals, not between, not contains and none of keep blank cells, over the narrowed set.
 - **Text filters.** Contains, starts with and ends with of three characters or more on a field with its own text index keep the grid's order and paging under a time budget; otherwise they run over the narrowed set.
 - **Array filters.** Any of and all of on a field with its own array index run the same way.
-- **Held, never hidden.** A filter the current query cannot use stays visible, disabled, with its reason, such as "Narrow by Status first: 620 000 rows".
+- **Unavailable, never hidden.** A filter the current query cannot use stays visible, disabled, with its reason, such as "Narrow by Status first: 620 000 rows".
 - **Filter bar and sidebar.** The bar sits above the grid; the sidebar is a drawer on either side that keeps the grid usable, shows each reason as text and has a reset.
 - **Header filters.** Each column's header opens its field's filter in a popover.
 - **Add filter.** A menu over the fields the source can filter adds and removes filter controls at runtime; the layout's `fields` is the starting list, removing a control clears its filter, and an active filter keeps its control.
@@ -116,7 +116,7 @@ A client grid holds its rows in memory and takes every feature with no limit.
 - **Open a row.** A link (middle click opens a new tab) or a callback; Enter on any cell opens its row.
 - **Row actions.** A menu per row, opened by its button, Shift+F10, the menu key or a right click, which opens it at the pointer.
 - **Manual order.** Drag a row by its handle, or move it by keyboard, to keep your own order, filtered or not; one row is written per move at any size.
-- **Switch to manual order.** Under another sort the handle switches the sort and keeps that row in view; it is held with its reason while grouped.
+- **Switch to manual order.** Under another sort the handle switches the sort and keeps that row in view; it is unavailable with its reason while grouped.
 - **Row numbers.** A "#" column numbering the rows in the current view.
 - **Variable heights.** Rows with wrapped text keep their own measured height.
 
@@ -143,7 +143,7 @@ A client grid holds its rows in memory and takes every feature with no limit.
 ## Export
 
 - **CSV export.** The whole filtered, sorted result in the visible columns and their order, not just the loaded rows.
-- **Bounded and streamed.** Up to 50,000 rows by default, counted first and sent in pages by an index; over the limit the button is held with its reason.
+- **Bounded and streamed.** Up to 50,000 rows by default, counted first and sent in pages by an index; over the limit the button is unavailable with its reason.
 - **Spreadsheet-safe.** Cells that look like formulas are neutralised; options export as labels and money in whole units; UTF-8 with a byte order mark.
 - **Client grid.** Exports from memory with no limit.
 
@@ -167,7 +167,7 @@ A client grid holds its rows in memory and takes every feature with no limit.
 - **Codes, not English.** The server and core send codes, and the application's own errors render through the same messages.
 - **Right to left.** Follows the page's direction: layout, pinned columns, resize and drag mirror, and every value keeps its own order.
 - **Keyboard throughout.** Cells, ranges, menus, row and column reorder, lane moves and resize all work from the keyboard.
-- **Labelled controls.** Row buttons are named for their row, resize handles are separators, and a held control gives its reason.
+- **Labelled controls.** Row buttons are named for their row, resize handles are separators, and an unavailable control gives its reason.
 
 ## Theming
 
@@ -208,3 +208,6 @@ A client grid holds its rows in memory and takes every feature with no limit.
 - **Aggregation.** One small table with a row per distinct set of values of the aggregated fields, holding its row count and sums, kept current by triggers; it answers counts, totals and facets exactly at any size.
 - **Totals.** Sums of chosen number fields over the rows that match.
 - **Narrowed set.** The rows the indexed filters leave; an operation no index answers runs over it only while it holds at most `narrowLimit` rows.
+- **Allowed.** What the data can answer at all: on a server grid, what its indexes answer, directly or over a narrowed set; on a client grid, everything. Fixed per grid and field.
+- **Available.** Allowed, and usable by the current query right now.
+- **Unavailable.** Allowed, but not usable by the current query right now, such as a range over too many rows. Its control stays visible, disabled, with its reason.

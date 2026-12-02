@@ -13,7 +13,7 @@ Editing must feel as fast and fluid as Excel or Google Sheets, and behave the wa
 
 Editing is always secondary to querying. Nothing about editing may weaken the query side:
 
-- `allowAllOperations` still decides what is available, and with it off the server still refuses what the indexes do not answer.
+- The declared indexes and `enforceIndexes` still decide what is available, and while indexes are enforced the server still refuses what they do not answer.
 - Paging stays keyset.
 - Counts, totals and facets stay live and exact, because a save is an ordinary `UPDATE`.
 

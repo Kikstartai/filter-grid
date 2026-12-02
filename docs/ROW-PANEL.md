@@ -99,7 +99,7 @@ While the panel is open it shows the active row, as the reading pane in Outlook 
 ### Coverage
 
 - A def may name `filledFields`. For each, the grid shows how many of the matching rows have a value, as a count and a percent with a bar.
-- It follows the rule totals follow: counted live over every matching row when every operation is allowed, otherwise unavailable with its reason.
+- It follows the rule totals follow: counted live over every matching row when indexes are not enforced, otherwise unavailable with its reason.
 - It shows in a row under the column headers, and beside the sums in the totals row.
 
 ### Header slots
@@ -131,7 +131,7 @@ While the panel is open it shows the active row, as the reading pane in Outlook 
   - `filledFields` in `BaseGridDef`, and a filled count beside each total.
 - **Postgres:**
   - `GET /row`, one statement by the key, checked against the def before any SQL.
-  - Filled counts in the totals statement, one `count(column)` per `filledFields` column, refused like totals when every operation is not allowed.
+  - Filled counts in the totals statement, one `count(column)` per `filledFields` column, refused like totals while indexes are enforced.
 - **React:**
   - Base `RowPanel` (header, body, footer; props and callbacks only) and `RowPanelLayout`, the Resizable pair of grid and panel.
   - Bound wrappers of the same names under `src/ui`, reading the open row, the active row and the persistence.
@@ -211,7 +211,7 @@ Each phase is one commit series, checked and driven by hand before the next star
 - **Build:** `headerExtra`, `headerMenuItems` and `filledFields` end to end.
 - **Journeys:**
   1. The small grid shows a filled percent under two columns. Add a filter. Both change with the count.
-  2. On the large grid, with every operation not allowed, coverage is unavailable and says why.
+  2. On the large grid, with its indexes enforced, coverage is unavailable and says why.
   3. Open a column menu and pick the demo's own item. Its callback fires with that field.
 - **Done:** every journey passes both ways, and the database checks pass.
 

@@ -39,9 +39,7 @@ This file owns the phase plan and the outstanding list. Finished work is describ
 
 ## Outstanding
 
-- The browser suite passing with the journeys and the width checks.
-- The README, the package READMEs, `FEATURES.md`, `EDITING.md`, `ROW-PANEL.md` and `AGENTS.md` matched to `enforceIndexes`.
-- Merge `main`, then wrapup, every check, `/verify` and the build.
+- Every check, `/verify` and the build over the reviewed branch.
 
 ## Future
 

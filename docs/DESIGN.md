@@ -2,15 +2,13 @@
 
 query-grid is a filter and data grid for very large tables. This document says how it is built, layer by layer. The README says how to use it and holds the benchmarks.
 
-## Model
+## Principles
 
-- **The UI reflects what the data layer can do.** A filter, sort or combination is offered only when the data can answer it fast, and the server refuses any other.
-- **Allowed comes from the data alone.** On a server grid the declared indexes say what can be filtered and sorted; on a client grid everything can be. A field def says nothing about filtering, and which filters show is a layout choice.
-- **Held, never hidden.** An allowed control the current query cannot use is disabled with its reason.
-- **Every feature is in one of three tiers.** An index answers it at any size; or it runs over a narrowed set, counted first and refused past `narrowLimit`; or it is not offered and its control stays visible with the reason.
-- **Composition, not a monolith.** The filter bar, sidebar, chips, facets, count, totals, grid, card list and board are separate parts around one query state. None owns it.
-- **One def per grid.** The application declares each grid once and each package reads its own slice.
-- **Very large data sets are never a constraint.** Every request is bounded by a page size, a cap, a time budget or the narrowed-set limit.
+1. **Definition-driven.** The application declares each grid once and each package reads its own slice. What can be filtered and sorted comes from the data alone: on a server grid, from the indexes declared on the def's indexed slice (core's `IndexedGridDef`, read by the planner); on a client grid, everything can be. A field def says nothing about filtering, and which filters show is a layout choice.
+2. **Plan-driven.** The UI reflects what the data layer can do: a filter, sort, search or group is offered only when it runs within budget. There are three tiers: an index answers it at any size; or it runs over a narrowed set, counted first and refused past `narrowLimit`; or it is not offered, and its control is held with its reason, never hidden. Very large data sets are never a constraint: every request is bounded by a page size, a cap, a time budget or the narrowed-set limit. The server refuses anything outside the plan.
+3. **One core, assembled per layout.** Composition, not a monolith: the filter bar, sidebar, chips, facets, count, totals and layouts are separate parts around one query state that none owns. Three layout components share one query, its stores and the provider: `DataGrid` (rows and columns, typically admin), `CardList` (cards fitted per row to the width, typically end users, such as a product list) and `StatusBoard` (lanes with drag moves). Each is a thin assembly of shared UI SDK behaviours (`row-features`, the row picker, the virtualizer, cells), not a new grid stack. No layout needs its own data layer: the board adds one query per lane (`getLaneQueries`) and writes moves.
+
+Together these make query-grid agent-friendly by design. A def is plain data an agent can generate, and `normalizeStoredGridDef` checks it. The queries an agent builds are safe, because the planner and the server bound them. A held control returns a reason code an agent can read. It becomes agent-ready once the bound components expose their offers and query actions as UI SDK agent tools.
 
 ## Packages and layers
 
@@ -22,19 +20,18 @@ Three npm packages, released together at one version. One query contract lives i
 | `@kikstart/query-grid-react`    | core, React, UI SDK | `./components`, `.`, `./ui`, `./styles.css` | `pg`                     |
 | `@kikstart/query-grid-postgres` | core                | `.`                                         | React, `pg`              |
 
-The code is seven layers. Each depends only on the layers above it.
+Core is three layers, each depending only on those above it. Two adapters build on core as siblings, not one chain: React in the browser and Postgres on the server. The data source is the seam: core's `createHttpSource` calls the Postgres `createGridHandler`, so Execute spans the network.
 
-| #   | Layer       | Package  | Answers                                          | Main files                                                                                                                                              |
-| --- | ----------- | -------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | Contract    | core     | What is a grid, a filter and a query?            | `grid-def`, `operators`, `query-state`, `filter-values`, `query-validate`, `query-url`                                                                  |
-| 2   | Planner     | core     | Can this query run fast, and how?                | `indexes`, `capabilities`, `query-actions`, `index-rules`, `scope`, `literal-filters`, `reorder`                                                        |
-| 3   | Data Source | core     | Where do rows come from?                         | `data-source`, `limits`, `http-source`, `memory-source`, `stored-def`                                                                                   |
-| 4   | Store       | core     | What is loaded now?                              | `store`, `query-store`, `query-resource`, `row-store`, `groups`, `board`, `summary-stores`, `label-store`, `limits-store`, `offer-store`, `saved-views` |
-| 5   | Provider    | react    | How does React reach the stores and the URL?     | `react/query-grid-provider`, `query-grid-hooks`, `url-sync`                                                                                             |
-| 6   | Components  | react    | What does the user see and press?                | `components/*` (base), `ui/*` (bound)                                                                                                                   |
-| 7   | Server      | postgres | How is a query checked and answered in Postgres? | `index-defs`, `sql-builder`, `query-runner`, `schema-ddl`, `grid-handler`                                                                               |
+| #   | Layer                | Package  | Answers                                          | Main files                                                                                                                                              |
+| --- | -------------------- | -------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Define               | core     | What is a grid, a filter and a query?            | `grid-def`, `operators`, `query-state`, `filter-values`, `query-validate`, `query-url`                                                                  |
+| 2   | Plan                 | core     | Can this query run fast, and how?                | `indexes`, `capabilities`, `query-actions`, `index-rules`, `scope`, `literal-filters`, `reorder`                                                        |
+| 3   | Execute: data source | core     | Where do rows come from?                         | `data-source`, `limits`, `http-source`, `memory-source`, `stored-def`                                                                                   |
+| 3   | Execute: store       | core     | What is loaded now?                              | `store`, `query-store`, `query-resource`, `row-store`, `groups`, `board`, `summary-stores`, `label-store`, `limits-store`, `offer-store`, `saved-views` |
+| 4   | React                | react    | How does the user see, press and reach the URL?  | `react/query-grid-provider`, `query-grid-hooks`, `url-sync`, `components/*` (base), `ui/*` (bound)                                                      |
+| 5   | Postgres             | postgres | How is a query checked and answered in Postgres? | `index-defs`, `sql-builder`, `query-runner`, `schema-ddl`, `grid-handler`                                                                               |
 
-## 1. Contract
+## 1. Define
 
 The vocabulary every other layer speaks: plain data and types, no I/O.
 
@@ -67,7 +64,7 @@ The vocabulary every other layer speaks: plain data and types, no I/O.
 - **Validation.** `validateQueryValues` checks shape and values against the def and returns a `Problem` code, never English. Both sides run it: the server refuses, the browser falls back to the default query.
 - **The URL codec.** `encodeQuery` and `decodeQuery` are the only codec: page URL, request and server all use it. Filters are `f.<field>.<op>=<value>` (repeated per list value, `_empty` for blank, `min..max` for a pair), then `match=any`, `q`, `sort`, `group`, `cursor` and `view`; defaults are left out. Decoding is forgiving and validation decides.
 
-## 2. Planner
+## 2. Plan
 
 Decides, from the def and its indexes alone, what can run and how. The browser and the server run the same functions, so the UI never offers what the server would refuse.
 
@@ -77,13 +74,15 @@ Decides, from the def and its indexes alone, what can run and how. The browser a
 - **Capabilities.** `DataSourceCapabilities` is what a source can answer: `canRun` for one query, `filterOps` for what could ever be asked, plus the sort, then-by, group, subgroup and search fields and behaviour flags (`holdsAllRows`, `searchIsOrdered`, `narrowLimited`, `combineOr`, `isFacetCountExact`). `gridDefCapabilities` builds them from the indexes; `memoryCapabilities` allows everything. Nothing else reads the indexes.
 - **Offers.** `applyAction` changes the query and refuses a result the capabilities do not answer. `listOffers` says what each control may do next, given the narrowed size last counted; `explainUnavailable` gives the reason as a code.
 - **Group.** One level by an aggregated field reads the aggregate; any other runs over the narrowed set. A second level nests only two aggregated fields under an aggregate query, and a filter it cannot follow drops it and keeps the first.
-- **Index rules.** `listIndexProblems` and `listDefaultSortProblems` check an index set: the default order must run one way from an index with no filter.
+- **Index rules.** `validateIndexDefs` and `validateDefaultSort` check an index set: the default order must run one way from an index with no filter.
 - **Wrappers.** `withScope` ANDs fixed filters into every read without touching the query, URL or chips, and withdraws Match any. `withLiteralFilters` turns `in_period` and `none_of` into literal filters so the server never sees them. Both go through `mapSourceQueries`, which names every query-taking member once.
 - **Manual order.** The reorder model decides when the order handle drags, switches to manual order or is held, and places a row halfway between its neighbours (`placeBetween`).
 
-## 3. Data Source
+## 3. Execute
 
-The one interface between the grid and its data. Everything above talks only to a `DataSource`.
+### Data Source
+
+The one interface between the grid and its data. The stores and the React adapter talk only to a `DataSource`.
 
 - **The interface.** A `DataSource` is its `capabilities` plus one async function per read (page, count, totals, facets, options, groups, narrowed size, limits, export, transitions) and per write (`changeLane`, `reorderRow`). Every read takes an `AbortSignal`.
 - **Honest results.** Each result says how it was answered: a count is `aggregate`, `capped` or `exact`; a total is available with its source or unavailable with a code; groups carry `source` and `truncated`, and a header may hold `children`.
@@ -91,7 +90,7 @@ The one interface between the grid and its data. Everything above talks only to 
 - **Limits.** `GridLimits` (page size, count cap, search cap, search budget, narrowed-set limit, export limit) are set on the server. The browser holds no copy: it reads them from responses and `/limits`.
 - **Stored defs.** `normalizeStoredGridDef` turns an untrusted stored def into one built from known keys, or a list of problem codes. It checks shape, not truth: declared indexes are claims to check with `listMissingIndexes`.
 
-## 4. Store
+### Store
 
 Where a query becomes live data. Stores are plain objects outside React, so the core works in any framework. It's a reactive store built on the observer pattern, with one-way flow: action → store → derived stores → view.
 
@@ -140,7 +139,9 @@ Every arrow subscribes, reads or fetches, and points one way: no store writes in
 - **Saved views.** A saved view is a name, a query string and column state. Applying one replaces the query store with a push, decoded like a URL, so a view no index answers falls back as that URL would.
 - **Derived data.** Chips (`listFilterChips`), CSV export (`encodeCsv`), formatting and averages are pure functions over the query and results.
 
-## 5. Provider
+## 4. React
+
+### Provider
 
 Connects React to the stores and the URL.
 
@@ -149,20 +150,20 @@ Connects React to the stores and the URL.
 - **URL sync.** The query lives in the URL through nuqs, a peer dependency. A grid owns only its own keys (`listQueryKeys`) and leaves every other parameter alone; `urlPrefix` namespaces two grids on a page.
 - **Persistence.** Column state and saved views persist through `ColumnPersistence` and `ViewPersistence`, which the application may supply; the default is local storage keyed by the def's `id`.
 
-## 6. Components
+### Components
 
 What the user sees. Built entirely on UI SDK components and behaviours: no hand-written primitives, no native `<select>` or date input, no table library.
 
 - **Base and bound.** A base component (`./components`) takes props and calls back; it knows no query, source, index or URL. A bound wrapper (`./ui`) of the same name reads the provider and renders it. A control may carry `disabled` and a `reason`.
 - **Filters.** `FieldFilter` is one control per field: an operator select, then a value editor picked by the operator's shape. `FilterBar` and `FilterSidebar` take `fields` as the initial layout, and Add filter adds or removes controls as layout state, never in the def. `CombineToggle`, `GroupControl`, chips and `FacetPanel` sit beside them.
 - **The grid.** `DataGrid` is a compound (`Root`, `Toolbar`, `Status`, `ColumnsMenu`, `Selection`, `Body`) over one virtual list. It holds sort headers with a menu per column, cell tooltips, selection with bulk actions, row open and row actions, manual-order handles, row numbers, groups with two levels and a totals footer. Cells render as plain elements under a row part.
-- **Other views.** `CardList` fits one to four cards per row by its width. `StatusBoard` holds lanes with drag and keyboard moves, within and across lanes. Both share the grid's selection, open and actions through `row-features`.
+- **The other layouts.** `CardList` fits one to four cards per row by its width. `StatusBoard` holds lanes with drag and keyboard moves, within and across lanes. Both share the grid's selection, open and actions through `row-features`.
 - **Summaries and tools.** Count, totals, `ExportButton` (held over the export limit), `SavedViews` and the view switch.
 - **Words and look.** Every sentence comes from `messages.tsx` through `useMessages()`. `styles.css` styles only `qg-` elements from the `--ui-*` tokens.
 
-## 7. Server
+## 5. Postgres
 
-Checks a query and answers it in Postgres, without importing `pg`: the application passes a function that runs SQL.
+The server adapter. Checks a query and answers it in Postgres, without importing `pg`: the application passes a function that runs SQL.
 
 - **Def validation.** `validateGridDef` checks a def against Postgres's rules before any migration: totals, currencies, aggregated fields (non-null, fixed options, at most 10,000 aggregate rows), the lane field and the default order.
 - **Refuse first.** `assertDeclared` refuses before any SQL exists: an operator outside the field's kind, a browser-only operator, a query no tier answers, an unknown field, a value outside its type, too many values or filters, a bad cursor. Values are checked to what Postgres takes.

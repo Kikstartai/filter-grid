@@ -494,14 +494,14 @@ function CellBody({ edit, column, row, opens, index }: CellBodyProps) {
   return <CellContent column={column} row={row} opens={opens && !edit} />;
 }
 
-interface GridCellsProps {
+interface RowCellsProps {
   view: RowView;
   row: GridRow;
   index: number;
   columns: Column[];
 }
 
-function GridCells(props: GridCellsProps) {
+function RowCells(props: RowCellsProps) {
   const editing = use(GridEditContext);
   if (!editing) {
     return <CellList {...props} edit={null} />;
@@ -526,7 +526,7 @@ function resolveCellRow(
   return edit.row;
 }
 
-interface CellListProps extends GridCellsProps {
+interface CellListProps extends RowCellsProps {
   edit: EditRowView | null;
 }
 
@@ -664,7 +664,7 @@ function GridRowPart({
         style: rowStyle(start, layout),
         onContextMenu: props.rowActions ? openMenu : undefined,
         children: (view: RowView) => (
-          <GridCells
+          <RowCells
             view={view}
             row={row}
             index={index}

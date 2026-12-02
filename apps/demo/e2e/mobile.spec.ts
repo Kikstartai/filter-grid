@@ -92,25 +92,29 @@ test("the facets and the chips each stay on one row", async ({ page }) => {
   await expectNoSidewaysScroll(page);
 });
 
-test("each operator in the drawer reads whole beside its inputs", async ({
-  page,
-}) => {
-  await openList(page, "/orders");
-  await page.locator("[data-part=filter-sidebar-trigger]").click();
-  await expect(sidebar(page)).toBeVisible();
-  const cut = await sidebar(page)
-    .locator('[data-filter$=".op"]')
-    .evaluateAll((elements) =>
-      elements
-        .filter((element) => element.scrollWidth > element.clientWidth + 1)
-        .map((element) => element.getAttribute("data-filter")),
-    );
-  expect(cut).toEqual([]);
-  const body = sidebar(page).locator(".qg-drawer-body");
-  expect(
-    await body.evaluate((element) => element.scrollWidth - element.clientWidth),
-  ).toBeLessThanOrEqual(1);
-});
+for (const path of ["/orders", "/localized/af"]) {
+  test(`each operator in the drawer reads whole beside its inputs on ${path}`, async ({
+    page,
+  }) => {
+    await open(page, path);
+    await page.locator("[data-part=filter-sidebar-trigger]").click();
+    await expect(sidebar(page)).toBeVisible();
+    const cut = await sidebar(page)
+      .locator('[data-filter$=".op"]')
+      .evaluateAll((elements) =>
+        elements
+          .filter((element) => element.scrollWidth > element.clientWidth + 1)
+          .map((element) => element.getAttribute("data-filter")),
+      );
+    expect(cut).toEqual([]);
+    const body = sidebar(page).locator(".qg-drawer-body");
+    expect(
+      await body.evaluate(
+        (element) => element.scrollWidth - element.clientWidth,
+      ),
+    ).toBeLessThanOrEqual(1);
+  });
+}
 
 test("the drawer fills the screen and applies a filter", async ({ page }) => {
   await openList(page, "/orders");

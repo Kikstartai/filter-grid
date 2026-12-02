@@ -66,7 +66,7 @@ for (const width of WIDTHS) {
       await expectWhole(page, page.locator(".qg-facet-note"), "the facet note");
       await expectWhole(
         page,
-        page.locator("[data-total-reason]:not([aria-hidden])"),
+        page.locator("[data-total-reason]"),
         "the totals reason",
       );
     });

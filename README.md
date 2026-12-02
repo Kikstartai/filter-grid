@@ -803,7 +803,7 @@ export const ORDERS_CELLS: GridCells = {
 <DataGrid cells={ORDERS_CELLS} />;
 ```
 
-A cell is a function of the value and the row, because the grid is virtualized and draws plain elements per row. Without one, `render` picks a ready-made cell:
+A cell is a function of the value and the row, because the grid is virtualized and draws plain elements per row. Keep the map a module constant, as above: a new object each render redraws every visible cell. Without one, `render` picks a ready-made cell:
 
 | `render`  | Shows                                                                                                      |
 | --------- | ---------------------------------------------------------------------------------------------------------- |

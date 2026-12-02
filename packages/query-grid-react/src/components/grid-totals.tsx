@@ -47,15 +47,15 @@ function TotalColumnContent({
   labelled,
 }: Pick<TotalColumnCellProps, "cell" | "labelled">) {
   const messages = useMessages();
-  if (cell?.value) {
-    return <TotalCellValue cell={cell} />;
-  }
   if (cell?.reason) {
     return (
-      <bdi className="qg-muted" data-total-reason aria-hidden="true">
+      <bdi className="qg-muted" data-total-unavailable aria-hidden="true">
         —
       </bdi>
     );
+  }
+  if (cell?.value) {
+    return <TotalCellValue cell={cell} />;
   }
   if (cell) {
     return null;

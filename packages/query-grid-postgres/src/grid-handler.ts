@@ -527,8 +527,13 @@ export function createGridHandler(config: GridHandlerConfig): GridHandler {
     try {
       const body = await answer(route, request);
       if (body instanceof Response) {
-        body.headers.set("server-timing", readTiming(started));
-        return body;
+        const headers = new Headers(body.headers);
+        headers.set("server-timing", readTiming(started));
+        return new Response(body.body, {
+          status: body.status,
+          statusText: body.statusText,
+          headers,
+        });
       }
       return Response.json(body, {
         headers: {

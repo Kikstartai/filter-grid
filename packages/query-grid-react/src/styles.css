@@ -249,6 +249,7 @@
   ) {
   flex: 1;
   inline-size: auto;
+  min-inline-size: 0;
 }
 
 :where(.qg-drawer-body) :where(.qg-op) {

@@ -2,11 +2,7 @@ import { Suspense } from "react";
 
 import { listGridCapabilities } from "@kikstart/query-grid";
 
-import {
-  CountDisplay,
-  DataGrid,
-  FilterChips,
-} from "@kikstart/query-grid-react/ui";
+import { CountDisplay, FilterChips } from "@kikstart/query-grid-react/ui";
 
 import { SiteBrand } from "@/lib/site-brand";
 import {
@@ -16,9 +12,8 @@ import {
   SkeletonTools,
 } from "@/lib/workspace-skeleton";
 
-import { ORDERS_CELLS } from "../orders-cells";
 import { ORDER_BAR_FIELDS, ORDERS_GRID_DEF } from "../orders-grid-def";
-import { OrdersFilterBar } from "./orders-view";
+import { OrdersFilterBar, OrdersGrid } from "./orders-view";
 import { OrdersQueryProvider } from "../orders-provider";
 
 function RestyledSkeleton() {
@@ -52,7 +47,7 @@ function RestyledGrid() {
       <div className="workspace-body">
         <OrdersFilterBar />
         <FilterChips />
-        <DataGrid cells={ORDERS_CELLS} />
+        <OrdersGrid />
       </div>
     </OrdersQueryProvider>
   );

@@ -2,6 +2,7 @@
 
 import { useGridView } from "@kikstart/query-grid-react";
 import {
+  DataGrid,
   FilterBar,
   FilterSidebar,
   StatusBoard,
@@ -37,6 +38,10 @@ export function OrdersBoard() {
   return (
     <StatusBoard titleField="order_number" detailFields={BOARD_DETAIL_FIELDS} />
   );
+}
+
+export function OrdersGrid() {
+  return <DataGrid cells={ORDERS_CELLS} />;
 }
 
 export function OrdersView() {

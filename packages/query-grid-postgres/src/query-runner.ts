@@ -1,7 +1,7 @@
 import {
   getField,
   GROUP_LIMIT,
-  isAllOperationsAllowed,
+  isIndexEnforced,
   toGroupValue,
   type CountResult,
   type FacetCount,
@@ -115,7 +115,7 @@ export async function getGridCount(
   signal?: AbortSignal,
 ): Promise<CountResult> {
   assertDeclared(def, query);
-  if (exact && !isAllOperationsAllowed(def)) {
+  if (exact && isIndexEnforced(def)) {
     throw new QueryRejected("count_unindexed");
   }
   if (exact) {
@@ -148,7 +148,7 @@ export async function listGridTotals(
   if (totals.length === 0) {
     return [];
   }
-  if (!isAllOperationsAllowed(def)) {
+  if (isIndexEnforced(def)) {
     return totals.map((field) => ({
       field,
       available: false,
@@ -174,7 +174,7 @@ export async function listFacetCounts(
   signal?: AbortSignal,
 ): Promise<FacetCount[]> {
   assertDeclared(def, query);
-  if (!isAllOperationsAllowed(def)) {
+  if (isIndexEnforced(def)) {
     throw new QueryRejected("facets_unindexed");
   }
   const perField = await Promise.all(

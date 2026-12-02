@@ -126,7 +126,7 @@ describe("GET /export", () => {
 
   test("a query no index answers is refused like any read", async () => {
     const response = await createHandler(createFake(1))(
-      "/export?f.region.any_of=north&sort=name.desc",
+      "/export?f.region.any_of=north&sort=region.desc",
     );
     expect(response.status).toBe(400);
     expect(((await response.json()) as ErrorBody).code).toBe("sort_unindexed");
@@ -188,7 +188,7 @@ describe("walkExportPages", () => {
   });
 
   test("with every operation allowed a search exports in pages, under the def's export limit", async () => {
-    const open = { ...TEST_DEF, allowAllOperations: true, exportLimit: 4 };
+    const open = { ...TEST_DEF, enforceIndexes: false, exportLimit: 4 };
     const small = createFake(3);
     const pages: number[] = [];
     for await (const rows of walkExportPages(open, small.execute, {

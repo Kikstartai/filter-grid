@@ -59,7 +59,7 @@ export const TEST_DEF: BaseGridDef = {
 };
 
 export const UNTIERED = {
-  allowsAllOperations: true,
+  enforcesIndexes: false,
   combineOr: false,
   groupFields: [],
   thenByFields: [],

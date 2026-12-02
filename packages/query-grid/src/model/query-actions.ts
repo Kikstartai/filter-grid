@@ -429,7 +429,7 @@ function listCoreAvailability(
   query: QueryState,
   capabilities: DataSourceCapabilities,
 ): Omit<Availability, "filters"> {
-  const all = capabilities.allowsAllOperations;
+  const all = !capabilities.enforcesIndexes;
   return {
     sorts: capabilities.sortFields.filter((field) => {
       const action: QueryAction = { type: "setSort", field, direction: "asc" };
@@ -515,7 +515,7 @@ const UNINDEXED_CODES: Record<AvailabilityTarget["kind"], ReasonCode> = {
   facets: "facets_unindexed",
 };
 
-// With every operation allowed nothing waits on an index, so the only reasons left are the sort limit and a query the source answers no other way.
+// With indexes not enforced nothing waits on an index, so the only reasons left are the sort limit and a query the source answers no other way.
 export function explainUnavailable(
   query: QueryState,
   target: AvailabilityTarget,
@@ -530,9 +530,9 @@ export function explainUnavailable(
   if (full) {
     return { code: "sort_limit", field, op };
   }
-  const code = capabilities.allowsAllOperations
-    ? "unavailable"
-    : UNINDEXED_CODES[target.kind];
+  const code = capabilities.enforcesIndexes
+    ? UNINDEXED_CODES[target.kind]
+    : "unavailable";
   return { code, field, op };
 }
 

@@ -524,7 +524,15 @@ describe("the SQL of each operator", () => {
 
   function where(...filters: Filter[]): SqlQuery {
     const sql = buildCappedCountSql(
-      { ...def, allowAllOperations: true },
+      {
+        ...def,
+        enforceIndexes: false,
+        indexes: [
+          ...(def.indexes ?? []),
+          { text: "name" },
+          { filter: ["note", "kind"], sort: ["created_at"] },
+        ],
+      },
       { ...BASE, filters },
     );
     const match = /WHERE (.*) LIMIT \d+\) capped$/.exec(sql.text);
@@ -648,13 +656,9 @@ describe("the SQL of each operator", () => {
     });
   });
 
-  test("any of on a choice field no index holds is refused as unindexed", () => {
+  test("any of on a choice field no index declares is refused as unindexed", () => {
     expect(
       refusal({ field: "kind", op: "any_of", values: ["a"] }),
-    ).toMatchObject({
-      error: "unindexed_query",
-      code: "filter_unindexed",
-      params: { field: "kind", op: "any_of" },
-    });
+    ).toMatchObject({ error: "unindexed_query", code: "unindexed_query" });
   });
 });

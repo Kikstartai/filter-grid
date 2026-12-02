@@ -64,7 +64,7 @@ function indexed(def: BaseGridDef) {
     ...createMemorySource(def, []),
     capabilities: listGridCapabilities({
       ...def,
-      allowAllOperations: false,
+      enforceIndexes: true,
       indexes: TEST_INDEXES,
     }),
   }).capabilities;
@@ -445,7 +445,7 @@ describe("several bound filters", () => {
   test("with every operation not allowed, two ranges on two sort-led fields are each answered", () => {
     const capabilities = listGridCapabilities({
       ...TEST_DEF,
-      allowAllOperations: false,
+      enforceIndexes: true,
       indexes: TEST_INDEXES,
     });
     const server = capabilities;

@@ -1,6 +1,7 @@
 import {
   getReorderField,
-  isAllOperationsAllowed,
+  getSortField,
+  isIndexEnforced,
   resolveKeyField,
   listArrayIndexed,
   listGridIndexes,
@@ -24,12 +25,16 @@ import { GROUP_MAX, SORT_MAX, type QueryState } from "./query-state.ts";
 import type { DataSourceCapabilities } from "./capabilities.ts";
 import type { Problem } from "./problems.ts";
 
-interface IndexLookup {
+// What the lookup reads: the fields a grid offers at all, which of them each index kind covers, the orders a then-by may follow (null for any), and whether Match any, the search, grouping and the live summaries run.
+interface Coverage {
+  fields: string[];
   filtered: string[];
   led: string[];
   texts: string[];
   arrays: string[];
-  orders: string[][];
+  orders: string[][] | null;
+  live: boolean;
+  holdsAllRows: boolean;
 }
 
 export function indexId(index: IndexDef): string {
@@ -46,44 +51,90 @@ function unique(values: string[]): string[] {
   return [...new Set(values)];
 }
 
-const lookups = new WeakMap<IndexedGridDef, IndexLookup>();
+function listCoveredFields(indexes: IndexDef[]): string[] {
+  return unique(
+    indexes.flatMap((index) => {
+      if ("text" in index) {
+        return [index.text];
+      }
+      if ("array" in index) {
+        return [index.array];
+      }
+      return [...index.filter, ...index.sort];
+    }),
+  );
+}
 
-function readLookup(def: IndexedGridDef): IndexLookup {
-  const known = lookups.get(def);
-  if (known) {
-    return known;
-  }
+function readDeclaredCoverage(def: IndexedGridDef): Coverage {
   const indexes = listGridIndexes(def);
   const sorts = listSortIndexes(indexes);
-  const lookup: IndexLookup = {
+  return {
+    fields: listCoveredFields(indexes),
     filtered: unique(sorts.flatMap((index) => index.filter)),
     led: unique(sorts.map((index) => index.sort[0])),
     texts: listTextIndexed(indexes),
     arrays: listArrayIndexed(indexes),
     orders: sorts.map((index) => index.sort),
+    live: false,
+    holdsAllRows: false,
   };
-  lookups.set(def, lookup);
-  return lookup;
 }
 
-// Each operator names the index kinds that answer it, so whether a field takes an operator is a lookup in the declared indexes, never a guess at cost.
-function isOpIndexedIn(
-  lookup: IndexLookup,
-  key: string,
-  op: FilterOp,
-): boolean {
+function coverEverything(fields: string[], holdsAllRows: boolean): Coverage {
+  return {
+    fields,
+    filtered: fields,
+    led: fields,
+    texts: fields,
+    arrays: fields,
+    orders: null,
+    live: true,
+    holdsAllRows,
+  };
+}
+
+const coverages = new WeakMap<IndexedGridDef, Coverage>();
+const heldCoverages = new WeakMap<IndexedGridDef, Coverage>();
+
+// Enforced, the declared indexes are the input as they stand; not enforced, every field an index declares takes every index kind; a client grid holds its rows, so every field does.
+function readCoverage(def: IndexedGridDef, holdsAllRows = false): Coverage {
+  const cache = holdsAllRows ? heldCoverages : coverages;
+  const known = cache.get(def);
+  if (known) {
+    return known;
+  }
+  const declared = readDeclaredCoverage(def);
+  const reorder = getReorderField(def)?.key;
+  const every = def.fields.map((field) => field.key);
+  const coverage = holdsAllRows
+    ? coverEverything(reorder ? [...every, reorder] : every, true)
+    : isIndexEnforced(def)
+      ? declared
+      : coverEverything(declared.fields, false);
+  cache.set(def, coverage);
+  return coverage;
+}
+
+// Each operator names the index kinds that answer it, so whether a field takes an operator is a lookup in what covers it, never a guess at cost.
+function isOpCovered(coverage: Coverage, key: string, op: FilterOp): boolean {
   return listIndexKinds(op).some((kind) => {
     switch (kind) {
       case "filter":
-        return lookup.filtered.includes(key);
+        return coverage.filtered.includes(key);
       case "sort":
-        return lookup.led.includes(key);
+        return coverage.led.includes(key);
       case "text":
-        return lookup.texts.includes(key);
+        return coverage.texts.includes(key);
       case "array":
-        return lookup.arrays.includes(key);
+        return coverage.arrays.includes(key);
     }
   });
+}
+
+function isLiveOp(coverage: Coverage, key: string, op: FilterOp): boolean {
+  return coverage.live
+    ? coverage.fields.includes(key)
+    : isOpCovered(coverage, key, op);
 }
 
 export function isOpIndexed(
@@ -91,7 +142,7 @@ export function isOpIndexed(
   key: string,
   op: FilterOp,
 ): boolean {
-  return isOpIndexedIn(readLookup(def), key, op);
+  return isLiveOp(readCoverage(def), key, op);
 }
 
 export function listSortOrders(indexes: IndexDef[]): string[][] {
@@ -109,25 +160,30 @@ function isSortable(field: BaseFieldDef, holdsAllRows: boolean): boolean {
   return holdsAllRows || (!field.nullable && !isOverlapField(field));
 }
 
-export function listThenByFields(
-  def: BaseGridDef,
-  holdsAllRows = false,
-): string[] {
-  return def.fields
-    .filter(
-      (field) =>
-        isSortable(field, holdsAllRows) &&
-        (holdsAllRows || field.key !== resolveKeyField(def)),
-    )
-    .map((field) => field.key);
+function listSortFields(def: BaseGridDef, coverage: Coverage): string[] {
+  const reorder = getReorderField(def)?.key;
+  const keys = def.fields.map((field) => field.key);
+  return (reorder ? [...keys, reorder] : keys).filter((key) => {
+    const field = getSortField(def, key);
+    return (
+      coverage.fields.includes(key) &&
+      field !== null &&
+      isSortable(field, coverage.holdsAllRows)
+    );
+  });
 }
 
-function listLeadSortFields(def: BaseGridDef, holdsAllRows: boolean): string[] {
-  const reorder = getReorderField(def);
-  const fields = def.fields
-    .filter((field) => isSortable(field, holdsAllRows))
-    .map((field) => field.key);
-  return reorder ? [...fields, reorder.key] : fields;
+// Manual order is never one column of several, and the key already ends every order on a server grid.
+function listCoveredThenBy(def: BaseGridDef, coverage: Coverage): string[] {
+  const key = resolveKeyField(def);
+  const reorder = getReorderField(def)?.key;
+  return listSortFields(def, coverage).filter(
+    (field) => field !== reorder && (coverage.holdsAllRows || field !== key),
+  );
+}
+
+export function listThenByFields(def: IndexedGridDef): string[] {
+  return listCoveredThenBy(def, readCoverage(def));
 }
 
 export function hasValidSort(query: QueryState, allowed: string[]): boolean {
@@ -140,13 +196,13 @@ export function hasValidSort(query: QueryState, allowed: string[]): boolean {
   );
 }
 
-// One btree read forward or backward gives every column the same direction, so a then-by is answered only along a declared order, all one way.
-function isSortIndexed(lookup: IndexLookup, sort: SortState[]): boolean {
+// One btree read forward or backward gives every column the same direction, so a then-by follows a declared order, all one way, unless any order is covered.
+function isSortCovered(coverage: Coverage, sort: SortState[]): boolean {
   const [lead] = sort;
-  if (sort.length === 1) {
-    return lookup.led.includes(lead.field);
+  if (sort.length === 1 || coverage.orders === null) {
+    return coverage.led.includes(lead.field);
   }
-  return lookup.orders.some(
+  return coverage.orders.some(
     (order) =>
       sort.length <= order.length &&
       sort.every(
@@ -168,10 +224,6 @@ export function isGroupField(field: BaseFieldDef): boolean {
   );
 }
 
-export function listGroupFields(fields: BaseFieldDef[]): string[] {
-  return fields.filter(isGroupField).map((field) => field.key);
-}
-
 export function isTextField(field: BaseFieldDef): boolean {
   return resolveFieldKind(field) === "text";
 }
@@ -184,9 +236,19 @@ export function isCombineOr(query: QueryState): boolean {
   return query.combine === "or" && query.filters.length > 1;
 }
 
-export function listFilterOps(def: BaseGridDef): Record<string, FilterOp[]> {
+function listCoveredFieldDefs(
+  def: BaseGridDef,
+  coverage: Coverage,
+): BaseFieldDef[] {
+  return def.fields.filter((field) => coverage.fields.includes(field.key));
+}
+
+function listCoveredFilterOps(
+  def: BaseGridDef,
+  coverage: Coverage,
+): Record<string, FilterOp[]> {
   return Object.fromEntries(
-    def.fields
+    listCoveredFieldDefs(def, coverage)
       .map(
         (field) =>
           [
@@ -196,6 +258,10 @@ export function listFilterOps(def: BaseGridDef): Record<string, FilterOp[]> {
       )
       .filter(([, ops]) => ops.length > 0),
   );
+}
+
+export function listFilterOps(def: IndexedGridDef): Record<string, FilterOp[]> {
+  return listCoveredFilterOps(def, readCoverage(def));
 }
 
 export function hasFilterOps(
@@ -224,12 +290,14 @@ interface Allowed {
   searchFields: string[];
 }
 
-function listAllowed(def: BaseGridDef, holdsAllRows = false): Allowed {
+function listAllowed(def: BaseGridDef, coverage: Coverage): Allowed {
   return {
-    filterOps: listFilterOps(def),
-    groupFields: listGroupFields(def.fields),
-    sortFields: listLeadSortFields(def, holdsAllRows),
-    thenByFields: listThenByFields(def, holdsAllRows),
+    filterOps: listCoveredFilterOps(def, coverage),
+    groupFields: listCoveredFieldDefs(def, coverage)
+      .filter(isGroupField)
+      .map((field) => field.key),
+    sortFields: listSortFields(def, coverage),
+    thenByFields: listCoveredThenBy(def, coverage),
     searchFields: listSearchFields(def),
   };
 }
@@ -245,22 +313,22 @@ function isAllowed(allowed: Allowed, query: QueryState): boolean {
   );
 }
 
-// The server names why the declared indexes refuse a query, so an agent or a log reads the same reason code the browser shows beside the control.
-function validateIndexed(
-  lookup: IndexLookup,
+// The server names why the coverage refuses a query, so an agent or a log reads the same reason code the browser shows beside the control.
+function validateCovered(
+  coverage: Coverage,
   query: QueryState,
 ): Problem | null {
-  if (isCombineOr(query)) {
+  if (!coverage.live && isCombineOr(query)) {
     return { code: "combine_unindexed", params: {} };
   }
-  if (query.search !== null) {
+  if (!coverage.live && query.search !== null) {
     return { code: "search_unindexed", params: {} };
   }
-  if (query.group.length > 0) {
+  if (!coverage.live && query.group.length > 0) {
     return { code: "group_unindexed", params: { field: query.group[0] } };
   }
   const filter = query.filters.find(
-    (item) => !isOpIndexedIn(lookup, item.field, item.op),
+    (item) => !isLiveOp(coverage, item.field, item.op),
   );
   if (filter) {
     return {
@@ -268,14 +336,34 @@ function validateIndexed(
       params: { field: filter.field, op: filter.op },
     };
   }
-  if (!isSortIndexed(lookup, query.sort)) {
+  if (!isSortCovered(coverage, query.sort)) {
     const code =
-      query.sort.length > 1 && isSortIndexed(lookup, query.sort.slice(0, 1))
+      query.sort.length > 1 && isSortCovered(coverage, query.sort.slice(0, 1))
         ? "then_by_unindexed"
         : "sort_unindexed";
     return { code, params: { field: query.sort[query.sort.length - 1].field } };
   }
   return null;
+}
+
+function validateQuery(
+  def: BaseGridDef,
+  coverage: Coverage,
+  allowed: Allowed,
+  query: QueryState,
+): Problem | null {
+  if (!isAllowed(allowed, query)) {
+    return { code: "unindexed_query", params: {} };
+  }
+  return validateCovered(coverage, query);
+}
+
+export function validateQueryIndexes(
+  def: IndexedGridDef,
+  query: QueryState,
+): Problem | null {
+  const coverage = readCoverage(def);
+  return validateQuery(def, coverage, listAllowed(def, coverage), query);
 }
 
 export function isQueryRunnable(
@@ -285,34 +373,21 @@ export function isQueryRunnable(
   return validateQueryIndexes(def, query) === null;
 }
 
-export function validateQueryIndexes(
-  def: IndexedGridDef,
-  query: QueryState,
-): Problem | null {
-  if (!isAllowed(listAllowed(def), query)) {
-    return { code: "unindexed_query", params: {} };
-  }
-  if (isAllOperationsAllowed(def)) {
-    return null;
-  }
-  return validateIndexed(readLookup(def), query);
-}
-
 export function listGridCapabilities(
   def: IndexedGridDef,
   holdsAllRows = false,
 ): DataSourceCapabilities {
-  const allowed = listAllowed(def, holdsAllRows);
-  const allowAll = holdsAllRows || isAllOperationsAllowed(def);
-  const lookup = readLookup(def);
+  const coverage = readCoverage(def, holdsAllRows);
+  const allowed = listAllowed(def, coverage);
   return {
     ...allowed,
     holdsAllRows,
-    allowsAllOperations: allowAll,
+    enforcesIndexes: !coverage.live,
     combineOr: true,
-    sortOrders: allowAll ? [] : listSortOrders(listGridIndexes(def)),
-    canRun: (query) =>
-      isAllowed(allowed, query) &&
-      (allowAll || validateIndexed(lookup, query) === null),
+    sortOrders:
+      coverage.orders === null
+        ? []
+        : coverage.orders.filter((order) => order.length > 1),
+    canRun: (query) => validateQuery(def, coverage, allowed, query) === null,
   };
 }

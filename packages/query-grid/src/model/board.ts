@@ -144,7 +144,7 @@ export function createBoardStore(
   laneQueries: Map<string, QueryState>,
   transitions: [string, string][] | null = null,
 ): BoardStore {
-  const exact = source.capabilities.allowsAllOperations;
+  const exact = !source.capabilities.enforcesIndexes;
   const rowStores = new Map<string, RowStore>();
   const counts = new Map<string, QueryResource<CountResult | null>>();
   for (const [lane, query] of laneQueries) {

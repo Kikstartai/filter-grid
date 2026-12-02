@@ -16,6 +16,7 @@ import { listGridCapabilities } from "./indexes.ts";
 
 const CAPABILITIES = listGridCapabilities({
   ...TEST_DEF,
+  enforceIndexes: false,
   indexes: TEST_INDEXES,
 });
 const BASE = defaultQuery(TEST_DEF);
@@ -118,7 +119,7 @@ describe("lane queries", () => {
     expect(getLaneQueries(TEST_DEF, either, CAPABILITIES)).toBeNull();
     const off = listGridCapabilities({
       ...TEST_DEF,
-      allowAllOperations: false,
+      enforceIndexes: true,
       indexes: TEST_INDEXES,
     });
     expect(
@@ -197,9 +198,9 @@ describe("the board", () => {
 });
 
 describe("lane counts", () => {
-  const countSource = (exact: boolean[], allowsAllOperations: boolean) =>
+  const countSource = (exact: boolean[], enforcesIndexes: boolean) =>
     createTestSource(
-      { ...CAPABILITIES, allowsAllOperations },
+      { ...CAPABILITIES, enforcesIndexes },
       {
         fetchTransitions: async () => [["open", "done"]],
         changeLane: async (id, to) => ({ id, status: to }),
@@ -217,9 +218,9 @@ describe("lane counts", () => {
       },
     );
 
-  test("are exact with every operation allowed, and follow a move between lanes", async () => {
+  test("are exact with indexes not enforced, and follow a move between lanes", async () => {
     const exact: boolean[] = [];
-    const source = countSource(exact, true);
+    const source = countSource(exact, false);
     const queries = getLaneQueries(TEST_DEF, BASE, source.capabilities);
     const board = createBoardStore(TEST_DEF, source, queries ?? new Map());
     board.subscribe(() => undefined);
@@ -238,9 +239,9 @@ describe("lane counts", () => {
     expect(exact).toHaveLength(4);
   });
 
-  test("are capped counts with every operation not allowed", async () => {
+  test("are capped counts with indexes enforced", async () => {
     const exact: boolean[] = [];
-    const source = countSource(exact, false);
+    const source = countSource(exact, true);
     const queries = getLaneQueries(TEST_DEF, BASE, source.capabilities);
     const board = createBoardStore(TEST_DEF, source, queries ?? new Map());
     board.subscribe(() => undefined);

@@ -1,7 +1,7 @@
 import {
   getField,
   getSortField,
-  isAllOperationsAllowed,
+  isIndexEnforced,
   isBaseIndex,
   listGridIndexes,
   listSortIndexes,
@@ -206,7 +206,7 @@ export function validateDefaultSort(def: IndexedGridDef): IndexProblem[] {
     });
     return validation.problems;
   }
-  if (validation.problems.length > 0 || isAllOperationsAllowed(def)) {
+  if (validation.problems.length > 0 || !isIndexEnforced(def)) {
     return validation.problems;
   }
   const indexes = listSortIndexes(listGridIndexes(def));

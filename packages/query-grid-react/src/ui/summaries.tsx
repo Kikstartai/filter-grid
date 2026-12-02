@@ -108,7 +108,7 @@ export function FacetPanel({ field: key }: FacetPanelProps) {
           : { type: "removeFilter", field: key },
       ),
   };
-  const counted = capabilities.allowsAllOperations;
+  const counted = !capabilities.enforcesIndexes;
   const showCounts = counted && facets.loaded;
   const counts = facets.result.filter((item) => item.field === key);
   const countOf = (value: string) =>

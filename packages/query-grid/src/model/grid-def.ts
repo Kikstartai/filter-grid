@@ -69,7 +69,7 @@ export interface BaseGridDef<F extends BaseFieldDef = BaseFieldDef> {
   id: string;
   fields: F[];
   defaultSort: SortState[];
-  allowAllOperations?: boolean;
+  enforceIndexes?: boolean;
   laneField?: string;
   totalFields?: string[];
   searchFields?: string[];
@@ -99,8 +99,8 @@ export interface IndexedGridDef extends BaseGridDef {
   indexes?: IndexDef[];
 }
 
-export function isAllOperationsAllowed(def: BaseGridDef): boolean {
-  return def.allowAllOperations !== false;
+export function isIndexEnforced(def: BaseGridDef): boolean {
+  return def.enforceIndexes !== false;
 }
 
 export function isSortIndex(index: IndexDef): index is SortIndexDef {

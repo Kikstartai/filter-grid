@@ -5,6 +5,7 @@ import {
   defaultQuery,
   encodeQuery,
   type Filter,
+  type IndexDef,
   type ValueFilter,
   type QueryState,
 } from "@kikstart/query-grid";
@@ -20,6 +21,14 @@ import {
 import type { PostgresGridDef } from "./storage.ts";
 
 const FOLDER = "11111111-1111-4111-8111-111111111111";
+
+const DECLARED: IndexDef[] = [
+  { filter: [], sort: ["created_at"] },
+  { filter: ["starred"], sort: ["created_at"] },
+  { filter: ["folder_id"], sort: ["created_at"] },
+  { text: "name" },
+  { array: "tags" },
+];
 
 const DEF: PostgresGridDef = {
   id: "files",
@@ -40,17 +49,21 @@ const DEF: PostgresGridDef = {
     { key: "tags", label: "Tags", type: "array", nullable: true },
     { key: "labels", label: "Labels", type: "array", nullable: true },
   ],
+  enforceIndexes: false,
   indexes: [
-    { filter: [], sort: ["created_at"] },
-    { filter: ["starred"], sort: ["created_at"] },
-    { filter: ["folder_id"], sort: ["created_at"] },
-    { text: "name" },
-    { array: "tags" },
+    ...DECLARED,
+    { filter: ["deleted_at", "rate", "due"], sort: ["size"] },
+    { text: "note" },
+    { array: "labels" },
   ],
 };
 
 const BASE = defaultQuery(DEF);
-const OFF: PostgresGridDef = { ...DEF, allowAllOperations: false };
+const OFF: PostgresGridDef = {
+  ...DEF,
+  enforceIndexes: true,
+  indexes: DECLARED,
+};
 
 function where(query: Partial<QueryState>): SqlQuery {
   const sql = buildCappedCountSql(DEF, { ...BASE, ...query });
@@ -256,14 +269,19 @@ describe("with every operation not allowed", () => {
     expect(texted.calls[0].text).toContain("t.name ILIKE $1");
   });
 
-  test("each operator no declared index answers is refused before any SQL, naming the field and the operator", async () => {
+  test("an operator on a declared field that no index of its kinds answers is refused before any SQL, naming the field and the operator", async () => {
     const refusals: [Filter, string][] = [
-      [{ field: "deleted_at", op: "blank" }, "deleted_at"],
-      [text("note", "contains", "gift"), "note"],
       [text("name", "not_contains", "gift"), "name"],
-      [{ field: "labels", op: "any_of", values: ["a"] }, "labels"],
       [{ field: "tags", op: "none_of", values: ["a"] }, "tags"],
-      [{ field: "size", op: "greater_than", value: "1" }, "size"],
+      [
+        {
+          field: "created_at",
+          op: "not_between",
+          min: "2026-01-01",
+          max: "2026-02-01",
+        },
+        "created_at",
+      ],
     ];
     for (const [filter, field] of refusals) {
       const { calls, execute } = recording(() => []);
@@ -280,6 +298,24 @@ describe("with every operation not allowed", () => {
         params: { field, op: filter.op },
       });
       expect(calls).toHaveLength(0);
+    }
+  });
+
+  test("a field no index declares takes no filter at all, whichever way the grid enforces", async () => {
+    for (const filter of [
+      { field: "deleted_at", op: "blank" } satisfies Filter,
+      text("note", "contains", "gift"),
+      { field: "size", op: "greater_than", value: "1" } satisfies Filter,
+    ]) {
+      for (const def of [OFF, { ...OFF, enforceIndexes: false }]) {
+        const error = await listGridPage(
+          def,
+          recording(() => []).execute,
+          { ...BASE, filters: [filter] },
+          20,
+        ).catch((caught: unknown) => caught);
+        expect(error).toMatchObject({ code: "unindexed_query" });
+      }
     }
   });
 });

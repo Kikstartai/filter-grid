@@ -47,6 +47,7 @@ const DEF: PostgresGridDef = {
   id: "operator-files",
   table: TABLE,
   defaultSort: [{ field: "created_at", direction: "desc" }],
+  enforceIndexes: false,
   totalFields: ["size"],
   searchFields: ["name"],
   fields: [
@@ -81,6 +82,9 @@ const DEF: PostgresGridDef = {
     { filter: [], sort: ["size", "created_at"] },
     { text: "name" },
     { array: "tags" },
+    { text: "note" },
+    { array: "labels" },
+    { filter: ["rate", "due", "kind"], sort: ["created_at"] },
   ],
 };
 
@@ -463,7 +467,7 @@ describe("every operator answers as the memory source does", () => {
   });
 });
 
-describe("with every operation allowed, the rest answers as the memory source does", () => {
+describe("with indexes not enforced, the rest answers as the memory source does", () => {
   test("Match any across fields, the search and a negation together", async () => {
     await expectSame("match any with a negation", {
       filters: [
@@ -672,7 +676,7 @@ describe("an export is the memory source's file", () => {
       filters: [anyOf("status_code", "failed"), anyOf("channel", "phone")],
     };
     const count = await getGridCount(
-      { ...ORDERS_GRID_DEF, allowAllOperations: true },
+      { ...ORDERS_GRID_DEF, enforceIndexes: false },
       execute,
       small,
       true,

@@ -4,7 +4,6 @@ export const TEST_DEF: PostgresGridDef = {
   id: "things",
   table: "things",
   defaultSort: [{ field: "created_at", direction: "desc" }],
-  allowAllOperations: false,
   laneField: "status",
   totalFields: ["total", "number"],
   fields: [
@@ -54,5 +53,10 @@ export const TEST_DEF: PostgresGridDef = {
 
 export const OPEN_DEF: PostgresGridDef = {
   ...TEST_DEF,
-  allowAllOperations: true,
+  enforceIndexes: false,
+  indexes: [
+    ...(TEST_DEF.indexes ?? []),
+    { filter: ["note"], sort: ["number"] },
+    { text: "name" },
+  ],
 };

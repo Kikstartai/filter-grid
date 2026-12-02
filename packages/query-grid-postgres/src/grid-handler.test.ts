@@ -252,13 +252,13 @@ describe("the URL codec", () => {
       expect(sent[0].values).toEqual([["north", "south"]]);
       await expect(
         source.fetchPage(
-          { ...query, sort: [{ field: "name", direction: "asc" }] },
+          { ...query, sort: [{ field: "region", direction: "asc" }] },
           50,
           signal,
         ),
       ).rejects.toMatchObject({
         code: "sort_unindexed",
-        params: { field: "name" },
+        params: { field: "region" },
       });
     } finally {
       globalThis.fetch = original;
@@ -274,8 +274,10 @@ describe("refusals", () => {
     return (await response.json()) as ErrorBody;
   }
 
-  test("with every operation not allowed, an unindexed query is a 400 with its reason code and no SQL", async () => {
-    const { handle, sent } = createHandler([], { def: TEST_DEF });
+  test("with indexes enforced, an unindexed query is a 400 with its reason code and no SQL", async () => {
+    const { handle, sent } = createHandler([], {
+      def: { ...OPEN_DEF, enforceIndexes: true },
+    });
     const response = await handle("?f.name.not_equals=Ann");
     expect(response.status).toBe(400);
     expect(await readError(response)).toEqual({

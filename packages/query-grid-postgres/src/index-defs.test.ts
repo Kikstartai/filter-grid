@@ -144,7 +144,7 @@ describe("validateGridDef", () => {
     expect(
       validateGridDef({
         ...TEST_DEF,
-        allowAllOperations: true,
+        enforceIndexes: false,
         indexes: [],
         defaultSort: [{ field: "name", direction: "asc" }],
       }),

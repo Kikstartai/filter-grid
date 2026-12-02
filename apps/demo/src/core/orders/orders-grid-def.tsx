@@ -183,7 +183,6 @@ export const ORDERS_GRID_DEF = {
   fields: ORDER_FIELDS,
   indexes: ORDER_INDEXES,
   defaultSort: [{ field: "created_at", direction: "desc" }],
-  allowAllOperations: false,
   laneField: ORDERS_LANE_FIELD,
   reorderField: "rank",
   totalFields: ["total", "item_count"],

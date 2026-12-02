@@ -4,7 +4,7 @@ import type { QueryState } from "./query-state.ts";
 
 export interface DataSourceCapabilities {
   holdsAllRows: boolean;
-  allowsAllOperations: boolean;
+  enforcesIndexes: boolean;
   combineOr: boolean;
   canRun: (query: QueryState) => boolean;
   filterOps: Record<string, FilterOp[]>;

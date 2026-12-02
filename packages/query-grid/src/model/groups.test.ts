@@ -43,7 +43,11 @@ import { createRowStore } from "./row-store.ts";
 import { decodeQuery, encodeQuery } from "./query-url.ts";
 import type { GroupHeader } from "./data-source.ts";
 
-const DEF: IndexedGridDef = { ...TEST_DEF, indexes: TEST_INDEXES };
+const DEF: IndexedGridDef = {
+  ...TEST_DEF,
+  enforceIndexes: false,
+  indexes: TEST_INDEXES,
+};
 const BASE = defaultQuery(DEF);
 const CAPABILITIES = listGridCapabilities(DEF);
 const signal = new AbortController().signal;
@@ -64,21 +68,19 @@ const ROWS: GridRow[] = Array.from({ length: 12 }, (_, index) => ({
 }));
 
 describe("what may be grouped", () => {
-  const off = listGridCapabilities({ ...DEF, allowAllOperations: false });
+  const off = listGridCapabilities({ ...DEF, enforceIndexes: true });
 
-  test("a choice or a text groups, a bare id and a list do not", () => {
-    expect(CAPABILITIES.groupFields).toEqual([
+  test("a declared choice or text field groups; a client grid groups by every one", () => {
+    expect(CAPABILITIES.groupFields).toEqual(["status", "region"]);
+    expect(createMemorySource(TEST_DEF, []).capabilities.groupFields).toEqual([
       "status",
       "region",
       "name",
       "note",
     ]);
-    expect(createMemorySource(TEST_DEF, []).capabilities.groupFields).toEqual(
-      CAPABILITIES.groupFields,
-    );
   });
 
-  test("with every operation allowed a group joins any filter, the search and Match any", () => {
+  test("with indexes not enforced a group joins any filter, the search and Match any", () => {
     expect(listAvailability(DEF, BASE, CAPABILITIES).groups).toEqual(
       CAPABILITIES.groupFields,
     );
@@ -91,14 +93,14 @@ describe("what may be grouped", () => {
         combine: "or",
         filters: [
           { field: "status", op: "any_of", values: ["open"] },
-          { field: "note", op: "contains", value: "gift" },
+          { field: "total", op: "not_between", min: "1", max: "2" },
         ],
-        group: ["name", "status"],
+        group: ["region", "status"],
       }),
     ).toBe(true);
   });
 
-  test("with every operation not allowed no group is available, with its reason", () => {
+  test("with indexes enforced no group is available, with its reason", () => {
     expect(listAvailability(DEF, BASE, off).groups).toEqual([]);
     expect(off.canRun({ ...BASE, group: ["status"] })).toBe(false);
     expect(

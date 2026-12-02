@@ -6,7 +6,7 @@ import {
   DEFAULT_MAX_VALUES,
   FIELD_TYPES,
   getLaneField,
-  isAllOperationsAllowed,
+  isIndexEnforced,
   listFacetFields,
   getFieldLabel,
   hasFixedValues,
@@ -82,14 +82,10 @@ describe("the parts of a grid def", () => {
     ]);
   });
 
-  test("every operation is allowed unless the def turns it off", () => {
-    expect(isAllOperationsAllowed(TEST_DEF)).toBe(true);
-    expect(
-      isAllOperationsAllowed({ ...TEST_DEF, allowAllOperations: true }),
-    ).toBe(true);
-    expect(
-      isAllOperationsAllowed({ ...TEST_DEF, allowAllOperations: false }),
-    ).toBe(false);
+  test("indexes are enforced unless the def turns enforcement off", () => {
+    expect(isIndexEnforced(TEST_DEF)).toBe(true);
+    expect(isIndexEnforced({ ...TEST_DEF, enforceIndexes: true })).toBe(true);
+    expect(isIndexEnforced({ ...TEST_DEF, enforceIndexes: false })).toBe(false);
   });
 
   test("search and total fields default to none, and an unknown total is dropped", () => {

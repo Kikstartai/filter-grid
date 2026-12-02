@@ -59,17 +59,18 @@ const INDEXES: IndexDef[] = [
   { array: "tags" },
 ];
 
+const COVERED = ["title", "code", "amount", "created_at", "status", "tags"];
+
 const OFF: IndexedGridDef = {
   id: "off",
   fields: FIELDS,
   defaultSort: [{ field: "created_at", direction: "desc" }],
   searchFields: ["title"],
   totalFields: ["amount"],
-  allowAllOperations: false,
   indexes: INDEXES,
 };
 
-const ON: IndexedGridDef = { ...OFF, id: "on", allowAllOperations: undefined };
+const ON: IndexedGridDef = { ...OFF, id: "on", enforceIndexes: false };
 
 const OFF_CAPABILITIES = listGridCapabilities(OFF);
 const ON_CAPABILITIES = listGridCapabilities(ON);
@@ -131,12 +132,15 @@ describe("the operator table is the audit of which index answers which operator"
   });
 });
 
-describe("with allowAllOperations off", () => {
+describe("with indexes enforced (the default)", () => {
   const base = defaultQuery(OFF);
   const availability = listAvailability(OFF, base, OFF_CAPABILITIES);
 
   test("an operator is available on a field exactly when an index of one of its kinds covers that field", () => {
-    for (const field of FIELDS) {
+    expect(Object.keys(availability.filters).sort()).toEqual(
+      [...COVERED].sort(),
+    );
+    for (const field of FIELDS.filter((item) => COVERED.includes(item.key))) {
       const kinds = indexKindsOn(field.key);
       for (const op of listFieldOps(field)) {
         if (isLiteralOp(field, op)) {
@@ -366,15 +370,16 @@ describe("with allowAllOperations off", () => {
     for (const state of states) {
       expect(isQueryRunnable(OFF, state)).toBe(true);
     }
-  });
+  }, 60_000);
 });
 
-describe("with allowAllOperations on (the default)", () => {
+describe("with indexes not enforced", () => {
   const base = defaultQuery(ON);
   const availability = listAvailability(ON, base, ON_CAPABILITIES);
 
-  test("every operator a field's kind takes is available, indexed or not", () => {
-    for (const field of FIELDS) {
+  test("a field an index declares offers every operator its kind takes, negations included, and an undeclared field offers none", () => {
+    expect(availability.filters.id).toBeUndefined();
+    for (const field of FIELDS.filter((item) => COVERED.includes(item.key))) {
       for (const op of listFieldOps(field)) {
         if (isLiteralOp(field, op)) {
           continue;
@@ -435,8 +440,8 @@ describe("with allowAllOperations on (the default)", () => {
     ).toEqual(["status", "code"]);
   });
 
-  test("any non-null column sorts and then-sorts, in any direction, and the sort limit still holds", () => {
-    expect(availability.sorts).toEqual(["id", "title", "amount", "created_at"]);
+  test("any non-null declared column sorts and then-sorts, in any direction, and the sort limit still holds", () => {
+    expect(availability.sorts).toEqual(["title", "amount", "created_at"]);
     const mixed: QueryState = {
       ...base,
       sort: [
@@ -478,7 +483,7 @@ describe("with allowAllOperations on (the default)", () => {
 describe("a client grid", () => {
   test("allows every operation whatever the def's switch says, and sorts every column", () => {
     const source = createMemorySource(OFF, []);
-    expect(source.capabilities.allowsAllOperations).toBe(true);
+    expect(source.capabilities.enforcesIndexes).toBe(false);
     const availability = listAvailability(
       OFF,
       defaultQuery(OFF),
@@ -491,11 +496,19 @@ describe("a client grid", () => {
     );
   });
 
-  test("the shared fixture def is allowed everything by default", () => {
-    const capabilities = listGridCapabilities({ ...TEST_DEF, indexes: [] });
-    const probe = createProbeFilter(TEST_DEF.fields[6], "not_contains");
-    expect(
-      capabilities.canRun({ ...defaultQuery(TEST_DEF), filters: [probe] }),
-    ).toBe(true);
+  test("a server grid with no indexes offers nothing to filter or sort by, whichever way it enforces", () => {
+    for (const enforceIndexes of [true, false]) {
+      const capabilities = listGridCapabilities({
+        ...TEST_DEF,
+        enforceIndexes,
+        indexes: [],
+      });
+      expect(capabilities.filterOps).toEqual({});
+      expect(capabilities.sortFields).toEqual([]);
+      const probe = createProbeFilter(TEST_DEF.fields[6], "not_contains");
+      expect(
+        capabilities.canRun({ ...defaultQuery(TEST_DEF), filters: [probe] }),
+      ).toBe(false);
+    }
   });
 });

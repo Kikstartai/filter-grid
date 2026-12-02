@@ -40,7 +40,7 @@ const BOUND_OPS: FilterOp[] = [
 
 const SERVER: DataSourceCapabilities = {
   ...UNTIERED,
-  allowsAllOperations: false,
+  enforcesIndexes: true,
   holdsAllRows: false,
   canRun: (query) =>
     query.filters.every(

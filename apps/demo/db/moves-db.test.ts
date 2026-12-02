@@ -28,7 +28,7 @@ const SLOW = 60_000;
 const DEF: PostgresGridDef = {
   id: "moves",
   table: TABLE,
-  allowAllOperations: false,
+  enforceIndexes: true,
   defaultSort: [{ field: "name", direction: "asc" }],
   laneField: "team",
   reorderField: "rank",

@@ -407,7 +407,7 @@ describe("a server grid with a reorder column", () => {
       { filter: ["status"], sort: ["position"] },
     ]);
     expect(listGridCapabilities(def).sortFields).toContain("position");
-    expect(isQueryRunnable({ ...def, allowAllOperations: false }, MANUAL)).toBe(
+    expect(isQueryRunnable({ ...def, enforceIndexes: true }, MANUAL)).toBe(
       true,
     );
     const declared = { ...DEF, indexes: [{ filter: [], sort: ["position"] }] };

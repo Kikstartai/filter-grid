@@ -22,8 +22,12 @@ import {
 import { decodeQuery, encodeQuery } from "./query-url.ts";
 import { validateQueryValues } from "./query-validate.ts";
 
-const NESTED_DEF: IndexedGridDef = { ...TEST_DEF, indexes: TEST_INDEXES };
-const OFF_DEF: IndexedGridDef = { ...NESTED_DEF, allowAllOperations: false };
+const NESTED_DEF: IndexedGridDef = {
+  ...TEST_DEF,
+  enforceIndexes: false,
+  indexes: TEST_INDEXES,
+};
+const OFF_DEF: IndexedGridDef = { ...NESTED_DEF, enforceIndexes: true };
 const NESTED = listGridCapabilities(NESTED_DEF);
 const OFF = listGridCapabilities(OFF_DEF);
 const BASE = defaultQuery(NESTED_DEF);
@@ -79,7 +83,7 @@ describe("a second group level", () => {
   });
 
   test("any two group fields nest, under any filter or sort", () => {
-    expect(NESTED.groupFields).toEqual(["status", "region", "name", "note"]);
+    expect(NESTED.groupFields).toEqual(["status", "region"]);
     expect(NESTED.canRun({ ...BASE, group: ["status", "region"] })).toBe(true);
     expect(
       NESTED.canRun({
@@ -96,14 +100,14 @@ describe("a second group level", () => {
     const grouped: QueryState = { ...BASE, group: ["status"] };
     expect(
       listAvailability(NESTED_DEF, grouped, contextOf()).subgroups,
-    ).toEqual(["region", "name", "note"]);
+    ).toEqual(["region"]);
     expect(listAvailability(NESTED_DEF, BASE, contextOf()).subgroups).toEqual(
       [],
     );
     const filtered = { ...grouped, filters: [LATER] };
     expect(
       listAvailability(NESTED_DEF, filtered, contextOf()).subgroups,
-    ).toEqual(["region", "name", "note"]);
+    ).toEqual(["region"]);
     expect(
       explainUnavailable(
         { ...BASE, group: ["region"] },

@@ -22,12 +22,12 @@ const COMPOSITE: IndexDef = { filter: [], sort: ["number", "total"] };
 const INDEXES: IndexDef[] = [...TEST_INDEXES, COMPOSITE];
 const DEF: IndexedGridDef = {
   ...TEST_DEF,
-  allowAllOperations: false,
+  enforceIndexes: true,
   indexes: INDEXES,
 };
 const BASE = defaultQuery(DEF);
 const CAPABILITIES = listGridCapabilities(DEF);
-const ON = listGridCapabilities({ ...DEF, allowAllOperations: true });
+const ON = listGridCapabilities({ ...DEF, enforceIndexes: false });
 
 function sorted(
   sorts: [string, "asc" | "desc"][],
@@ -74,7 +74,6 @@ describe("an index declares a composite order", () => {
       "total",
       "status",
       "region",
-      "name",
     ]);
   });
 });
@@ -126,7 +125,7 @@ describe("a further sort column with no index", () => {
     ).toBe(false);
   });
 
-  test("is available along a declared order, or anywhere with every operation allowed", () => {
+  test("is available along a declared order, or on any declared column with indexes not enforced", () => {
     expect(listAvailability(DEF, BASE, CAPABILITIES).thenBy).toEqual([]);
     expect(
       listAvailability(DEF, sorted([["number", "asc"]]), CAPABILITIES).thenBy,
@@ -136,7 +135,6 @@ describe("a further sort column with no index", () => {
       "total",
       "status",
       "region",
-      "name",
     ]);
   });
 
@@ -165,7 +163,7 @@ describe("a further sort column with no index", () => {
     const three = applyAction(
       DEF,
       two,
-      { type: "addSort", field: "name", direction: "asc" },
+      { type: "addSort", field: "status", direction: "asc" },
       small,
     );
     expect(three.sort).toHaveLength(3);

@@ -46,7 +46,7 @@ export const DEMO_LINKS: DemoLink[] = [
   {
     href: "/features",
     label: "Grid features",
-    note: "sort by several columns, CSV export, selection for bulk actions, row open and actions, drag reorder, ready-made cells and stored defs, each with a note on how to try it",
+    note: "sort by several columns, CSV export, selection for bulk actions, row open and actions, drag reorder and ready-made cells, each with a note on how to try it",
   },
   {
     href: "/localized/af",

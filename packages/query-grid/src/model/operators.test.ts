@@ -34,7 +34,7 @@ import { applyScope, withScope, type QueryScope } from "./scope.ts";
 
 const DEF: IndexedGridDef = {
   id: "files",
-  allowAllOperations: false,
+  enforceIndexes: true,
   defaultSort: [{ field: "created_at", direction: "desc" }],
   fields: [
     { key: "id", label: "ID", type: "id" },
@@ -347,7 +347,7 @@ describe("the URL of every operator", () => {
   test("every key a query writes is one the capabilities list", () => {
     const capabilities = withLiteralFilters(
       DEF,
-      createTestSource(CAPABILITIES),
+      createTestSource(memoryCapabilities(DEF)),
     ).capabilities;
     const names = listQueryKeys(capabilities).map((key) => key.name);
     for (const name of encodeQuery(DEF, query).keys()) {
@@ -950,9 +950,7 @@ describe("a scope", () => {
 
   test("takes its fields and Match any out of what is available", () => {
     const { capabilities } = withScope(
-      createTestSource(
-        listGridCapabilities({ ...DEF, allowAllOperations: true }),
-      ),
+      createTestSource(memoryCapabilities(DEF)),
       scope,
     );
     expect(Object.keys(capabilities.filterOps)).not.toContain("folder_id");

@@ -112,7 +112,7 @@ describe("the count store on the shared resource", () => {
 
   test("with every operation not allowed, Exact count asks for nothing", async () => {
     const calls: Calls = { pages: [], counts: [] };
-    const off = { ...SERVER, allowsAllOperations: false };
+    const off = { ...SERVER, enforcesIndexes: true };
     const store = createQueryStore(TEST_DEF, off, defaultQuery(TEST_DEF));
     const counts = createCountStore(store, {
       ...createSource(calls),

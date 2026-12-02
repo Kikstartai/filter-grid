@@ -41,7 +41,7 @@ function toIndexSql(index: IndexDef): string {
 describe("orders grid def", () => {
   test("the def is valid and allows only what its indexes answer", () => {
     expect(validateGridDef(ORDERS_GRID_DEF)).toEqual([]);
-    expect(CAPABILITIES.allowsAllOperations).toBe(false);
+    expect(CAPABILITIES.enforcesIndexes).toBe(true);
     expect(ORDERS_GRID_DEF.fields.filter((field) => field.cell)).toHaveLength(
       1,
     );

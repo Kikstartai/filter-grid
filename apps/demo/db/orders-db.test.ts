@@ -26,7 +26,7 @@ import { createPgExecutor } from "@kikstart/query-grid-postgres/pg";
 import { ORDERS_GRID_DEF } from "../src/core/orders/orders-grid-def";
 import { createDemoPool } from "../src/lib/pg-executor";
 
-const OPEN: PostgresGridDef = { ...ORDERS_GRID_DEF, allowAllOperations: true };
+const OPEN: PostgresGridDef = { ...ORDERS_GRID_DEF, enforceIndexes: false };
 const BASE = defaultQuery(ORDERS_GRID_DEF);
 const SLOW = 60_000;
 
@@ -95,7 +95,7 @@ describe("the plain migrations", () => {
   });
 });
 
-describe("with every operation not allowed", () => {
+describe("with indexes enforced (the default)", () => {
   test(
     "three keyset pages equal one page three times the size, for every sort index",
     async () => {
@@ -184,7 +184,8 @@ describe("with every operation not allowed", () => {
       calls.length = 0;
       const cases: [string, string][] = [
         ["?f.customer_name.not_contains=mok", "filter_unindexed"],
-        ["?f.note.blank=", "filter_unindexed"],
+        ["?f.note.blank=", "unindexed_query"],
+        ["?f.total.not_between=1..2", "filter_unindexed"],
         ["?q=smith", "search_unindexed"],
         [
           "?f.region.any_of=gauteng&f.channel.any_of=web&match=any",
@@ -216,7 +217,7 @@ describe("with every operation not allowed", () => {
   );
 });
 
-describe("with every operation allowed", () => {
+describe("with indexes not enforced", () => {
   test(
     "Match any, a negation and the search run live, and Exact count equals a COUNT(*)",
     async () => {
@@ -224,17 +225,19 @@ describe("with every operation allowed", () => {
         ...BASE,
         combine: "or",
         filters: [
-          anyOf("priority", "high"),
-          { field: "note", op: "not_blank" },
+          anyOf("channel", "phone"),
+          { field: "assignee", op: "not_blank" },
         ],
       };
       const count = await getGridCount(OPEN, execute, query, true);
       expect(count.count).toBe(
-        await countSql("priority = 'high' OR note IS NOT NULL"),
+        await countSql("channel = 'phone' OR assignee IS NOT NULL"),
       );
       const page = await listGridPage(OPEN, execute, query, 30);
       expect(
-        page.rows.every((row) => row.priority === "high" || row.note !== null),
+        page.rows.every(
+          (row) => row.channel === "phone" || row.assignee !== null,
+        ),
       ).toBe(true);
       const searched: QueryState = {
         ...BASE,

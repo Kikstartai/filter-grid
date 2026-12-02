@@ -42,7 +42,7 @@ export function createCountStore(
     subscribe: resource.subscribe,
     reload: resource.reload,
     requestExact: () => {
-      if (source.capabilities.allowsAllOperations) {
+      if (!source.capabilities.enforcesIndexes) {
         resource.refine((query, signal) =>
           source.fetchCount(query, true, signal),
         );
@@ -66,7 +66,7 @@ export function createTotalStore(
   return createQueryResource<TotalResult[]>(
     store,
     async (query, signal) =>
-      source.capabilities.allowsAllOperations
+      !source.capabilities.enforcesIndexes
         ? source.fetchTotals(query, signal)
         : unindexed,
     { initial: [] },
@@ -80,7 +80,7 @@ export function createFacetStore(
   return createQueryResource<FacetCount[]>(
     store,
     async (query, signal) =>
-      source.capabilities.allowsAllOperations
+      !source.capabilities.enforcesIndexes
         ? source.fetchFacets(query, signal)
         : [],
     {

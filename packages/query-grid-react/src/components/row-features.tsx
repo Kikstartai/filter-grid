@@ -197,7 +197,7 @@ export interface SelectionBarProps {
   count: number;
   allMatching: boolean;
   matchingCount?: string | null;
-  offersMatching: boolean;
+  canSelectMatching: boolean;
   onSelectMatching: () => void;
   onClear: () => void;
   children?: ReactNode;
@@ -224,14 +224,14 @@ function SelectionSummary({
   );
 }
 
-function MatchingOffer({
+function SelectMatchingButton({
   allMatching,
   matchingCount,
-  offersMatching,
+  canSelectMatching,
   onSelectMatching,
 }: Omit<SelectionBarProps, "count" | "onClear">) {
   const messages = useMessages();
-  if (allMatching || !offersMatching || !matchingCount) {
+  if (allMatching || !canSelectMatching || !matchingCount) {
     return null;
   }
   return (
@@ -248,7 +248,7 @@ export function SelectionBarContent(props: SelectionBarProps) {
       <span role="status">
         <SelectionSummary {...props} />
       </span>
-      <MatchingOffer {...props} />
+      <SelectMatchingButton {...props} />
       <Button data-selection-clear onClick={props.onClear}>
         <bdi>{messages.clearSelection}</bdi>
       </Button>
@@ -352,7 +352,7 @@ export function PickerSelectionBar({
             count={status.selectedCount}
             allMatching={allMatching}
             matchingCount={matchingCount}
-            offersMatching={hasNext && status.selectedCount === total}
+            canSelectMatching={hasNext && status.selectedCount === total}
             onSelectMatching={selectMatching}
             onClear={handle.api.clear}
           >

@@ -33,8 +33,8 @@ import {
   applyAction,
   defaultQuery,
   explainUnavailable,
-  listOffers,
-  type OpOffer,
+  listAvailability,
+  type OpAvailability,
 } from "./query-actions.ts";
 import { decodeQuery, encodeQuery, listQueryKeys } from "./query-url.ts";
 import { validateFilterOps, validateQueryValues } from "./query-validate.ts";
@@ -591,7 +591,7 @@ describe("the tier of every operator", () => {
     ]);
   });
 
-  test("blank on a nullable field no filter index holds runs narrowed, and is offered under the limit", () => {
+  test("blank on a nullable field no filter index holds runs narrowed, and is available under the limit", () => {
     expect(resolveTier([none("deleted_at", "blank")])).toBe("narrowed");
     const under = {
       ...CONTEXT,
@@ -604,9 +604,9 @@ describe("the tier of every operator", () => {
       },
     };
     expect(
-      listOffers(DEF, BASE, under).filters.deleted_at.find(
-        (offer) => offer.op === "blank",
-      )?.offered,
+      listAvailability(DEF, BASE, under).filters.deleted_at.find(
+        (entry) => entry.op === "blank",
+      )?.available,
     ).toBe(true);
   });
 
@@ -966,7 +966,7 @@ describe("the memory source runs every operator", () => {
     ).toEqual(["a", "c"]);
   });
 
-  test("a client grid offers every operator", () => {
+  test("a client grid allows every operator", () => {
     const capabilities = memoryCapabilities(DEF);
     for (const field of DEF.fields) {
       expect(capabilities.filterOps[field.key]).toEqual(
@@ -976,18 +976,18 @@ describe("the memory source runs every operator", () => {
     const literal = source.capabilities.filterOps;
     expect(literal.due).toEqual(listFieldOps(getDefField("due")));
     expect(literal.starred).toEqual(["any_of", "none_of"]);
-    const offers = listOffers(DEF, BASE, {
+    const availability = listAvailability(DEF, BASE, {
       capabilities: source.capabilities,
       allSearchMatchesLoaded: false,
       narrowed: null,
     });
     for (const field of DEF.fields) {
-      expect(offers.filters[field.key].map((offer) => offer.op)).toEqual(
+      expect(availability.filters[field.key].map((entry) => entry.op)).toEqual(
         listFieldOps(field),
       );
-      expect(offers.filters[field.key].every((offer) => offer.offered)).toBe(
-        true,
-      );
+      expect(
+        availability.filters[field.key].every((entry) => entry.available),
+      ).toBe(true);
     }
   });
 });
@@ -1178,23 +1178,27 @@ describe("the actions of a filter", () => {
   });
 });
 
-describe("the offers of a server grid", () => {
-  const getOffer = (
-    offers: ReturnType<typeof listOffers>,
+describe("the availability of a server grid", () => {
+  const getAvailability = (
+    availability: ReturnType<typeof listAvailability>,
     field: string,
     op: FilterOp,
-  ): OpOffer | undefined =>
-    offers.filters[field]?.find((offer) => offer.op === op);
+  ): OpAvailability | undefined =>
+    availability.filters[field]?.find((entry) => entry.op === op);
 
-  test("a text match on an indexed field is offered without a narrowed size, from three characters", () => {
-    const offers = listOffers(DEF, BASE, CONTEXT);
-    expect(getOffer(offers, "name", "contains")).toMatchObject({
-      offered: true,
+  test("a text match on an indexed field is available without a narrowed size, from three characters", () => {
+    const availability = listAvailability(DEF, BASE, CONTEXT);
+    expect(getAvailability(availability, "name", "contains")).toMatchObject({
+      available: true,
       reason: null,
       minLength: 3,
     });
-    expect(getOffer(offers, "tags", "any_of")?.offered).toBe(true);
-    expect(getOffer(offers, "tags", "all_of")?.offered).toBe(true);
+    expect(getAvailability(availability, "tags", "any_of")?.available).toBe(
+      true,
+    );
+    expect(getAvailability(availability, "tags", "all_of")?.available).toBe(
+      true,
+    );
     for (const [field, op] of [
       ["name", "not_contains"],
       ["name", "equals"],
@@ -1204,13 +1208,17 @@ describe("the offers of a server grid", () => {
       ["labels", "any_of"],
       ["folder_id", "none_of"],
     ] as const) {
-      const offer = getOffer(offers, field, op);
-      expect(offer?.offered).toBe(false);
-      expect(offer?.reason?.code).toBe("narrow_counting");
+      const entry = getAvailability(availability, field, op);
+      expect(entry?.available).toBe(false);
+      expect(entry?.reason?.code).toBe("narrow_counting");
     }
-    expect(getOffer(offers, "starred", "any_of")?.offered).toBe(true);
-    expect(getOffer(offers, "created_at", "between")?.offered).toBe(true);
-    expect(offers.filters.id).toBeUndefined();
+    expect(getAvailability(availability, "starred", "any_of")?.available).toBe(
+      true,
+    );
+    expect(
+      getAvailability(availability, "created_at", "between")?.available,
+    ).toBe(true);
+    expect(availability.filters.id).toBeUndefined();
   });
 
   test("a narrowed set over the limit holds every narrowed operator with its size", () => {
@@ -1228,11 +1236,15 @@ describe("the offers of a server grid", () => {
       },
     });
     const over = sized(100, true);
-    const held = listOffers(DEF, BASE, over);
-    expect(getOffer(held, "name", "contains")?.offered).toBe(true);
-    expect(getOffer(held, "created_at", "greater_than")?.offered).toBe(true);
-    expect(getOffer(held, "note", "contains")).toMatchObject({
-      offered: false,
+    const overLimit = listAvailability(DEF, BASE, over);
+    expect(getAvailability(overLimit, "name", "contains")?.available).toBe(
+      true,
+    );
+    expect(
+      getAvailability(overLimit, "created_at", "greater_than")?.available,
+    ).toBe(true);
+    expect(getAvailability(overLimit, "note", "contains")).toMatchObject({
+      available: false,
       reason: { code: "narrow_first", rows: 100, capped: true },
     });
     expect(
@@ -1243,15 +1255,19 @@ describe("the offers of a server grid", () => {
         over,
       ),
     ).toMatchObject({ code: "narrow_first", field: "created_at", rows: 100 });
-    const under = listOffers(DEF, BASE, sized(40, false));
-    for (const [field, offers] of Object.entries(under.filters)) {
-      for (const offer of offers.filter(
+    const under = listAvailability(DEF, BASE, sized(40, false));
+    for (const [field, entries] of Object.entries(under.filters)) {
+      for (const entry of entries.filter(
         (item) => field !== "deleted_at" || item.op !== "blank",
       )) {
-        expect({ field, op: offer.op, offered: offer.offered }).toEqual({
+        expect({
           field,
-          op: offer.op,
-          offered: true,
+          op: entry.op,
+          available: entry.available,
+        }).toEqual({
+          field,
+          op: entry.op,
+          available: true,
         });
       }
     }
@@ -1341,7 +1357,7 @@ describe("a scope", () => {
     ]);
   });
 
-  test("takes its fields and Match any out of what is offered", () => {
+  test("takes its fields and Match any out of what is available", () => {
     const { capabilities } = withScope(createTestSource(CAPABILITIES), scope);
     expect(Object.keys(capabilities.filterOps)).not.toContain("folder_id");
     expect(Object.keys(capabilities.filterOps)).not.toContain("deleted_at");

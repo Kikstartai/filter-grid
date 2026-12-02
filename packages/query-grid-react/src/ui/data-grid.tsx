@@ -54,10 +54,10 @@ import {
   useColumns,
   useRowsState,
   useMatchingCount,
-  useOfferContext,
-  useOffers,
+  useAvailabilityContext,
+  useAvailability,
   useQueryState,
-  useReorderOffer,
+  useReorderAvailability,
 } from "../react/query-grid-hooks.ts";
 import {
   useQueryGridActions,
@@ -123,18 +123,18 @@ function useGridReorder() {
   const { def } = useQueryGridMeta();
   const messages = useMessages();
   const locale = useLocale();
-  const offer = useReorderOffer();
+  const reorder = useReorderAvailability();
   const query = useQueryState();
   const { reorderRow, dispatch } = useQueryGridActions();
   const [failure, setFailure] = useState<ReorderFailure | null>(null);
-  if (!offer) {
+  if (!reorder) {
     return {};
   }
   const problem = failure?.query === query ? failure.problem : null;
   return {
     reorder: {
-      mode: offer.mode,
-      reason: offer.reason,
+      mode: reorder.mode,
+      reason: reorder.reason,
       error: problem
         ? messages.reorderFailed({
             reason: formatProblemMessage(messages, problem, locale),
@@ -161,14 +161,15 @@ function useSortReasons(): Record<string, string> {
   const messages = useMessages();
   const locale = useLocale();
   const query = useQueryState();
-  const context = useOfferContext();
-  const offers = useOffers();
+  const context = useAvailabilityContext();
+  const availability = useAvailability();
   const { sortFields, thenByFields } = source.capabilities;
-  const held = [...new Set([...sortFields, ...thenByFields])].filter(
-    (key) => !offers.sorts.includes(key) && !offers.thenBy.includes(key),
+  const unavailable = [...new Set([...sortFields, ...thenByFields])].filter(
+    (key) =>
+      !availability.sorts.includes(key) && !availability.thenBy.includes(key),
   );
   return Object.fromEntries(
-    held.map((key) => [
+    unavailable.map((key) => [
       key,
       formatReason(
         messages,
@@ -188,7 +189,7 @@ function useSortReasons(): Record<string, string> {
 function useGridControls() {
   const { def, source } = useQueryGridMeta();
   const query = useQueryState();
-  const offers = useOffers();
+  const availability = useAvailability();
   const { dispatch } = useQueryGridActions();
   const { state: columns, store } = useColumns();
   const sortReasons = useSortReasons();
@@ -198,8 +199,8 @@ function useGridControls() {
     columns,
     onColumnsChange: store.setColumns,
     sorts: query.sort,
-    sortableFields: offers.sorts,
-    addableSortFields: offers.thenBy,
+    sortableFields: availability.sorts,
+    addableSortFields: availability.thenBy,
     sortReasons,
     onSortChange: (field: string, direction: SortDirection) =>
       dispatch({ type: "setSort", field, direction }),

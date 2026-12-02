@@ -18,7 +18,7 @@ export interface RowMove {
   lane?: string;
 }
 
-export type ReorderMode = "ready" | "switch" | "held";
+export type ReorderMode = "ready" | "switch" | "unavailable";
 
 export interface ReorderState {
   mode: ReorderMode;
@@ -65,7 +65,7 @@ export function resolveReorderState(
   }
   if (query.group.length > 0) {
     return {
-      mode: "held",
+      mode: "unavailable",
       problem: { code: "reorder_grouped", params: { field } },
     };
   }
@@ -76,7 +76,7 @@ export function resolveReorderState(
     return { mode: "switch", problem: null };
   }
   return {
-    mode: "held",
+    mode: "unavailable",
     problem: { code: "reorder_unsortable", params: { field } },
   };
 }

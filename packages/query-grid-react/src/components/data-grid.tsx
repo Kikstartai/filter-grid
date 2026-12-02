@@ -320,7 +320,7 @@ function ReorderHandle({ rail, row, reachable }: ReorderHandleProps) {
         "aria-label": switches
           ? messages.reorderSwitch
           : messages.reorderRow({ label: labelOf(row) }),
-        "aria-disabled": mode === "held" ? true : undefined,
+        "aria-disabled": mode === "unavailable" ? true : undefined,
         tabIndex: reachable ? 0 : -1,
         title: switches
           ? messages.reorderSwitch
@@ -892,7 +892,7 @@ function GridSelectionContent({ count, children }: GridSelectionContentProps) {
       count={count}
       allMatching={selection.allMatching}
       matchingCount={props.matchingCount}
-      offersMatching={!entries && props.hasNext && count === rows.length}
+      canSelectMatching={!entries && props.hasNext && count === rows.length}
       onSelectMatching={selection.selectMatching}
       onClear={handle.api.clearSelection}
     >
@@ -1287,7 +1287,7 @@ function ReorderHeaderCell() {
       aria-label={messages.reorderColumn}
       title={props.reorder?.reason ?? messages.reorderHelp}
       data-reorder-header
-      data-unavailable={props.reorder?.mode === "held" ? "" : undefined}
+      data-unavailable={props.reorder?.mode === "unavailable" ? "" : undefined}
       style={{
         ...HEADER_CELL_STYLE,
         insetInlineStart: SELECT_COLUMN_WIDTH,

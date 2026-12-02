@@ -479,7 +479,7 @@
   text-transform: inherit;
 }
 
-:where(.qg-header-sort-held) {
+:where(.qg-header-sort-unavailable) {
   flex: none;
 }
 

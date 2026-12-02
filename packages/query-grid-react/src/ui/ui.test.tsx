@@ -161,7 +161,7 @@ describe("an exclusion and a preset, bound", () => {
 });
 
 describe("the narrowed-set controls, bound", () => {
-  test("a client grid offers the text operators and Match any with no limit", () => {
+  test("a client grid allows the text operators and Match any with no limit", () => {
     const html = render(<FilterBar />);
     expect(html).toMatch(/data-field="note" data-kind="text"/);
     expect(html).toContain('data-filter="note.op"');
@@ -197,11 +197,11 @@ describe("grouping, bound", () => {
     expect(chips).toContain("Group: Region");
   });
 
-  test("a first group offers a second level, and the URL picks both", () => {
+  test("a first group makes a second level available, and the URL picks both", () => {
     expect(render(<FilterBar />)).not.toContain('data-field="subgroup"');
-    const offered = render(<FilterBar />, "group=status");
-    expect(offered).toContain('data-field="subgroup"');
-    expect(offered).toContain('aria-label="Then group by"');
+    const available = render(<FilterBar />, "group=status");
+    expect(available).toContain('data-field="subgroup"');
+    expect(available).toContain('aria-label="Then group by"');
     const nested = render(<FilterBar />, "group=status,region");
     expect(nested).toMatch(/data-filter="subgroup"[^>]*>.*Region/s);
     const chips = render(<FilterChips />, "group=status,region");

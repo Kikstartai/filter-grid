@@ -20,7 +20,7 @@ function actions(key: string, pinned: boolean, controls: HeaderControls) {
 }
 
 describe("the header menu items", () => {
-  test("a sortable column offers both directions, pin and hide", () => {
+  test("a sortable column lists both directions, pin and hide", () => {
     expect(
       actions("total", false, {
         ...BASE,
@@ -32,7 +32,7 @@ describe("the header menu items", () => {
     ).toEqual(["sort-asc", "sort-desc", "pin", "hide"]);
   });
 
-  test("a held sort is offered disabled, with its reason", () => {
+  test("an unavailable sort is listed disabled, with its reason", () => {
     const items = listHeaderMenuItems("name", false, {
       ...BASE,
       sortableFields: [],
@@ -46,7 +46,7 @@ describe("the header menu items", () => {
     }
   });
 
-  test("a column with no sort and no reason offers no sort", () => {
+  test("a column with no sort and no reason lists no sort", () => {
     expect(actions("name", false, { ...BASE, onSortChange: noop })).toEqual([]);
   });
 
@@ -70,7 +70,7 @@ describe("the header menu items", () => {
     ).toEqual(["sort-remove"]);
   });
 
-  test("a pinned column offers unpin, and a header filter offers filter", () => {
+  test("a pinned column lists unpin, and a header filter lists filter", () => {
     expect(
       actions("status", true, {
         ...BASE,

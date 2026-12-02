@@ -150,7 +150,7 @@ test.describe("several sort columns", () => {
 });
 
 test.describe("export", () => {
-  test("on the whole table it is held with the limit, and the server refuses it", async ({
+  test("on the whole table it is unavailable with the limit, and the server refuses it", async ({
     page,
   }) => {
     await openGrid(page, "/orders");

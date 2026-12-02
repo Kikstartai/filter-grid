@@ -540,7 +540,7 @@ describe("each base component mounts alone, with plain props and no provider", (
     expect(plain).not.toContain("(blank)");
   });
 
-  test("FieldFilter lists the ops it is given, each held one with its reason", () => {
+  test("FieldFilter lists the ops it is given, each unavailable one with its reason", () => {
     const frame = renderShallow(
       <FieldFilter
         field={TOTAL}
@@ -666,8 +666,8 @@ describe("each base component mounts alone, with plain props and no provider", (
     expect(lookup).toContain('role="combobox"');
   });
 
-  test("a (blank) choice is offered only for any of, on a nullable field that is not an array", () => {
-    const isBlankOffered = (field: FieldDef, op: FilterOp) => {
+  test("a (blank) choice is allowed only for any of, on a nullable field that is not an array", () => {
+    const isBlankAvailable = (field: FieldDef, op: FilterOp) => {
       const frame = renderShallow(
         <FieldFilter
           field={field}
@@ -679,10 +679,10 @@ describe("each base component mounts alone, with plain props and no provider", (
       const editor = renderShallow(findChild(frame, "ValueEditor"));
       return renderShallow(editor).props.blank;
     };
-    expect(isBlankOffered(OWNER, "any_of")).toBe(true);
-    expect(isBlankOffered(OWNER, "none_of")).toBe(false);
-    expect(isBlankOffered(STATUS, "any_of")).toBe(false);
-    expect(isBlankOffered(COLOURS, "any_of")).toBe(false);
+    expect(isBlankAvailable(OWNER, "any_of")).toBe(true);
+    expect(isBlankAvailable(OWNER, "none_of")).toBe(false);
+    expect(isBlankAvailable(STATUS, "any_of")).toBe(false);
+    expect(isBlankAvailable(COLOURS, "any_of")).toBe(false);
     const html = render(
       <FieldFilter
         field={OWNER}
@@ -735,8 +735,8 @@ describe("each base component mounts alone, with plain props and no provider", (
     expect(idle).not.toContain("data-text-hint");
   });
 
-  test("a held FieldFilter carries its reason", () => {
-    const held = render(
+  test("an unavailable FieldFilter carries its reason", () => {
+    const unavailable = render(
       <ReasonDisplayContext value={true}>
         <FieldFilter
           field={NOTE}
@@ -748,18 +748,18 @@ describe("each base component mounts alone, with plain props and no provider", (
         />
       </ReasonDisplayContext>,
     );
-    expect(held).toContain("data-unavailable");
-    expect(held).toContain("Narrow by Status first: 2,300,000+ rows.");
-    expect(held).toContain('aria-label="Note contains"');
-    expect(held).toMatch(/data-filter="note\.value"[^>]*disabled/);
+    expect(unavailable).toContain("data-unavailable");
+    expect(unavailable).toContain("Narrow by Status first: 2,300,000+ rows.");
+    expect(unavailable).toContain('aria-label="Note contains"');
+    expect(unavailable).toMatch(/data-filter="note\.value"[^>]*disabled/);
   });
 
-  test("CombineToggle keeps Match all reachable when Match any is held", () => {
+  test("CombineToggle keeps Match all reachable when Match any is unavailable", () => {
     const free = render(<CombineToggle value="or" onValueChange={noop} />);
     expect(free).toContain("Match all");
     expect(free).toContain("Match any");
     expect(free).toMatch(/data-combine="or"[^>]*aria-checked="true"/);
-    const held = render(
+    const unavailable = render(
       <CombineToggle
         value="and"
         onValueChange={noop}
@@ -767,9 +767,9 @@ describe("each base component mounts alone, with plain props and no provider", (
         reason="Narrow the filters first."
       />,
     );
-    expect(held).toContain('title="Narrow the filters first."');
-    expect(held).toMatch(/data-combine="or"[^>]*disabled/);
-    expect(held).not.toMatch(/data-combine="and"[^>]*disabled/);
+    expect(unavailable).toContain('title="Narrow the filters first."');
+    expect(unavailable).toMatch(/data-combine="or"[^>]*disabled/);
+    expect(unavailable).not.toMatch(/data-combine="and"[^>]*disabled/);
   });
 
   test("FilterChips with one chip per field and one remove per value", () => {

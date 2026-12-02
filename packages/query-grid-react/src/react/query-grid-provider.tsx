@@ -8,7 +8,7 @@ import {
   createRowStore,
   createLabelStore,
   createLimitsStore,
-  createOfferStore,
+  createAvailabilityStore,
   createQueryStore,
   createStore,
   createTotalStore,
@@ -101,7 +101,7 @@ function createValue(
   const label = createLabelStore(query, source);
   const total = createTotalStore(query, source);
   const facet = createFacetStore(query, source);
-  const offer = createOfferStore(query, rows, source);
+  const availability = createAvailabilityStore(query, rows, source);
   const selection = createStore<SelectionState>({
     ids: [],
     allMatching: false,
@@ -119,14 +119,14 @@ function createValue(
       facet,
       label,
       limits: createLimitsStore(source),
-      offer,
+      availability,
       columns,
       views,
       selection,
     },
     actions: {
       ...createSavedViewActions(query, columns, views),
-      dispatch: (action) => query.dispatch(action, offer.getState()),
+      dispatch: (action) => query.dispatch(action, availability.getState()),
       loadMore: rows.loadMore,
       requestExact: count.requestExact,
       setView: query.setView,
@@ -205,13 +205,13 @@ function useGridEffects(
   { value, sync }: GridSession,
   queryString: string,
 ): void {
-  const { offer, columns, views, query } = value.state;
+  const { availability, columns, views, query } = value.state;
 
   useEffect(() => {
     restoreSavedViews(query, columns, views).catch(ignoreFailure);
   }, [query, columns, views]);
 
-  useEffect(() => offer.start(), [offer]);
+  useEffect(() => availability.start(), [availability]);
 
   useEffect(() => {
     sync.follow(queryString);

@@ -182,8 +182,8 @@ function SortPosition({ position, count }: SortPositionProps) {
   );
 }
 
-// A held sort disables only its arrow, so the label keeps its look and the column still reads as one that can be dragged.
-function HeldSort({ field, controls }: HeaderPartProps) {
+// An unavailable sort disables only its arrow, so the label keeps its look and the column still reads as one that can be dragged.
+function UnavailableSort({ field, controls }: HeaderPartProps) {
   const messages = useMessages();
   const sorts = listHeaderSorts(controls);
   const position = sorts.findIndex((sort) => sort.field === field.key);
@@ -192,7 +192,7 @@ function HeldSort({ field, controls }: HeaderPartProps) {
     <>
       <span className="qg-header-label">{field.label}</span>
       <Button
-        className="qg-header-sort qg-header-sort-held"
+        className="qg-header-sort qg-header-sort-unavailable"
         data-header-sort={field.key}
         data-sorted={direction ?? undefined}
         data-sort-position={position >= 0 ? position + 1 : undefined}
@@ -225,7 +225,7 @@ function HeaderLabel({ field, controls }: HeaderPartProps) {
   }
   const label = { label: field.label };
   if (!enabled) {
-    return <HeldSort field={field} controls={controls} />;
+    return <UnavailableSort field={field} controls={controls} />;
   }
   return (
     <Button

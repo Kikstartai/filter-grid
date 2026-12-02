@@ -1,7 +1,7 @@
 {
   "name": "@kikstart/query-grid",
   "version": "0.4.0",
-  "description": "The React-free core of query-grid: the query contract, URL codec, validation, offers, feeds and data sources for a filter and data grid that only offers what an index answers.",
+  "description": "The React-free core of query-grid: the query contract, URL codec, validation, availability, feeds and data sources for a filter and data grid that only allows what an index answers.",
   "keywords": [
     "data-grid",
     "postgres",

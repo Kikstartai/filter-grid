@@ -2,7 +2,7 @@ import type {
   DataSourceCapabilities,
   NarrowedResult,
   NarrowedState,
-  OfferContext,
+  AvailabilityContext,
 } from "./capabilities.ts";
 import type { DataSource } from "./data-source.ts";
 import { sameJson } from "./load.ts";
@@ -11,8 +11,8 @@ import type { QueryStore } from "./query-store.ts";
 import { areAllSearchMatchesLoaded, type RowStore } from "./row-store.ts";
 import { createStore, type Listener } from "./store.ts";
 
-export interface OfferStore {
-  getState: () => OfferContext;
+export interface AvailabilityStore {
+  getState: () => AvailabilityContext;
   subscribe: (listener: Listener) => () => void;
   start: () => () => void;
 }
@@ -32,17 +32,17 @@ function readNarrowed(
   };
 }
 
-export function initialOfferContext(
+export function initialAvailabilityContext(
   capabilities: DataSourceCapabilities,
-): OfferContext {
+): AvailabilityContext {
   return { capabilities, allSearchMatchesLoaded: false, narrowed: null };
 }
 
-export function createOfferStore(
+export function createAvailabilityStore(
   query: QueryStore,
   rows: RowStore,
   source: DataSource,
-): OfferStore {
+): AvailabilityStore {
   const { capabilities } = source;
   const narrowed = capabilities.narrowLimited
     ? createQueryResource<NarrowedResult | null>(
@@ -51,10 +51,10 @@ export function createOfferStore(
         { initial: null, keepResult: true },
       )
     : null;
-  const store = createStore(initialOfferContext(capabilities));
+  const store = createStore(initialAvailabilityContext(capabilities));
   let narrowedSeen: ResourceState<NarrowedResult | null> | null = null;
 
-  // A narrowed size that is still loading keeps the last one, so a held control does not flicker while the new size is counted.
+  // A narrowed size that is still loading keeps the last one, so an unavailable control does not flicker while the new size is counted.
   const derive = () => {
     const current = store.get();
     const allSearchMatchesLoaded = areAllSearchMatchesLoaded(

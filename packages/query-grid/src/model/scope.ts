@@ -50,7 +50,7 @@ export function withScope(source: DataSource, scope: QueryScope): DataSource {
     return source;
   }
   const scoped = listScoped(scope);
-  // The checks get a scoper of their own: an offer probes many queries, and each would push the fetches' merged filters out of the one that remembers them.
+  // The checks get a scoper of their own: an availability check probes many queries, and each would push the fetches' merged filters out of the one that remembers them.
   const mapped = mapSourceQueries(source, {
     fetch: createScoper(scope),
     check: createScoper(scope),

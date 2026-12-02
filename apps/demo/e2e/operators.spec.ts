@@ -52,7 +52,7 @@ async function pickPeriod(page: Page, field: string, preset: string) {
 }
 
 test.describe("the operator select", () => {
-  test("each field lists the operators its kind takes, and a held one says why", async ({
+  test("each field lists the operators its kind takes, and an unavailable one says why", async ({
     page,
   }) => {
     await openGrid(page, "/orders");
@@ -204,7 +204,7 @@ test.describe("blank and not blank", () => {
       .toEqual(["Lerato Mokoena"]);
   });
 
-  test("a field that is never blank offers neither, and the server refuses them", async ({
+  test("a field that is never blank allows neither, and the server refuses them", async ({
     page,
   }) => {
     await openGrid(page, "/orders");
@@ -518,7 +518,7 @@ test.describe("search with equality filters", () => {
     expect(refused.status()).toBe(400);
   });
 
-  test("the search stays offered beside a filter and is held beside a range", async ({
+  test("the search stays available beside a filter and is unavailable beside a range", async ({
     page,
   }) => {
     await openGrid(page, "/orders?f.region.any_of=gauteng");
@@ -539,7 +539,7 @@ test.describe("the narrowed-set tier", () => {
   const field = (page: Page, name: string) =>
     bar(page).locator(`[data-field="${name}"]`);
 
-  test("on the whole table the expensive controls are held with the size, and narrowing frees them", async ({
+  test("on the whole table the expensive controls are unavailable with the size, and narrowing frees them", async ({
     page,
   }) => {
     await openGrid(page, "/orders");
@@ -612,7 +612,7 @@ test.describe("the narrowed-set tier", () => {
     await expect(note).toHaveValue("");
   });
 
-  test("match any unions two filters when their rows fit the limit, and is held when they do not", async ({
+  test("match any unions two filters when their rows fit the limit, and is unavailable when they do not", async ({
     page,
   }) => {
     const pair = "f.status_code.any_of=failed&f.channel.any_of=phone";
@@ -675,7 +675,7 @@ test.describe("the narrowed-set tier", () => {
     }
   });
 
-  test("the sidebar spells the reason out under each held control", async ({
+  test("the sidebar spells the reason out under each unavailable control", async ({
     page,
   }) => {
     await openGrid(page, "/orders");

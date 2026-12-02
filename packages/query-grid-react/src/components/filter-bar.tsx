@@ -254,7 +254,8 @@ function ThenGroup({
   if (value === null || !onThenChange || thenOptions.length === 0) {
     return null;
   }
-  const held = thenValue === null && thenOptions.every((item) => item.disabled);
+  const unavailable =
+    thenValue === null && thenOptions.every((item) => item.disabled);
   return (
     <GroupSelect
       name="subgroup"
@@ -263,8 +264,8 @@ function ThenGroup({
       options={thenOptions}
       value={thenValue}
       onChange={onThenChange}
-      disabled={held}
-      reason={held ? thenReason : null}
+      disabled={unavailable}
+      reason={unavailable ? thenReason : null}
     />
   );
 }

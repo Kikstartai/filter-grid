@@ -6,7 +6,7 @@ import type { BaseFieldDef, GridRow, GridValue } from "./grid-def.ts";
 import { validateFilterOps, validateQueryValues } from "./query-validate.ts";
 import { resolveFieldKind } from "./operators.ts";
 import type { Filter, QueryState } from "./query-state.ts";
-import type { NarrowedState, OfferContext } from "./capabilities.ts";
+import type { NarrowedState, AvailabilityContext } from "./capabilities.ts";
 import {
   createTestSource,
   settle,
@@ -37,13 +37,13 @@ import {
   applyAction,
   defaultQuery,
   explainUnavailable,
-  listOffers,
+  listAvailability,
 } from "./query-actions.ts";
 import { createQueryStore } from "./query-store.ts";
 import { createRowStore } from "./row-store.ts";
 import { decodeQuery, encodeQuery } from "./query-url.ts";
 import type { GroupHeader } from "./data-source.ts";
-import { initialOfferContext } from "./offer-store.ts";
+import { initialAvailabilityContext } from "./availability-store.ts";
 
 const DEF: IndexedGridDef = { ...TEST_DEF, indexes: TEST_INDEXES };
 const BASE = defaultQuery(DEF);
@@ -54,7 +54,7 @@ function header(value: string, count: number): GroupHeader {
   return { value, label: null, count, capped: false, sums: null };
 }
 
-function contextFor(query: QueryState, over: boolean): OfferContext {
+function contextFor(query: QueryState, over: boolean): AvailabilityContext {
   const narrowed: NarrowedState = {
     limit: 1000,
     and: { rows: over ? 1000 : 40, over, capped: over },
@@ -93,14 +93,13 @@ describe("what may be grouped", () => {
 
   test("the counted field groups at any size; another field only over a narrowed set", () => {
     const over = contextFor(BASE, true);
-    expect(listOffers(DEF, BASE, over).groups).toEqual(["status"]);
+    expect(listAvailability(DEF, BASE, over).groups).toEqual(["status"]);
     expect(
       explainUnavailable(DEF, BASE, { kind: "group", field: "region" }, over),
     ).toMatchObject({ code: "narrow_first", field: "region", rows: 1000 });
-    expect(listOffers(DEF, BASE, contextFor(BASE, false)).groups).toEqual([
-      "status",
-      "region",
-    ]);
+    expect(listAvailability(DEF, BASE, contextFor(BASE, false)).groups).toEqual(
+      ["status", "region"],
+    );
     expect(CAPABILITIES.isNarrowed({ ...BASE, group: ["region"] })).toBe(true);
     expect(CAPABILITIES.isNarrowed({ ...BASE, group: ["status"] })).toBe(false);
   });
@@ -568,7 +567,7 @@ describe("the main row store and a group change", () => {
     expect(pages).toBe(1);
     store.dispatch(
       { type: "setGroup", field: "status" },
-      initialOfferContext(store.capabilities),
+      initialAvailabilityContext(store.capabilities),
     );
     await settle();
     expect(pages).toBe(1);
@@ -578,7 +577,7 @@ describe("the main row store and a group change", () => {
         type: "setFilter",
         filter: { field: "status", op: "any_of", values: ["open"] },
       },
-      initialOfferContext(store.capabilities),
+      initialAvailabilityContext(store.capabilities),
     );
     await settle();
     expect(pages).toBe(2);
@@ -632,7 +631,7 @@ function arbitraryServerCell(field: BaseFieldDef): fc.Arbitrary<GridValue> {
     : arbitraryCell(field);
 }
 
-describe("a group a server offers", () => {
+describe("a group a server allows", () => {
   test(
     "opens with a query the server accepts, whatever the group field's kind",
     () => {

@@ -159,8 +159,8 @@ describe("an operator and its value editor", () => {
     expect(not).toContain('data-filter="size.max"');
   });
 
-  test("with no filter the control opens on the field kind's usual operator when it is offered", () => {
-    const held = renderToStaticMarkup(
+  test("with no filter the control opens on the field kind's usual operator when it is available", () => {
+    const unavailable = renderToStaticMarkup(
       <FieldFilter
         field={size}
         ops={[
@@ -171,8 +171,8 @@ describe("an operator and its value editor", () => {
         onFilterChange={noop}
       />,
     );
-    expect(held).toContain(">greater than<");
-    expect(held).toContain('data-filter="size.value"');
+    expect(unavailable).toContain(">greater than<");
+    expect(unavailable).toContain('data-filter="size.value"');
   });
 
   test("a date filter names its operator in the dates' words and picks one date or two", () => {
@@ -229,7 +229,7 @@ describe("an operator and its value editor", () => {
   });
 
   test("an operator the data cannot answer keeps the filter it already holds", () => {
-    const held = renderToStaticMarkup(
+    const unavailable = renderToStaticMarkup(
       <FieldFilter
         field={size}
         ops={[
@@ -244,8 +244,8 @@ describe("an operator and its value editor", () => {
         onFilterChange={noop}
       />,
     );
-    expect(held).toContain(">not between<");
-    expect(held).toMatch(/data-filter="size\.max"(?![^>]*disabled)/);
+    expect(unavailable).toContain(">not between<");
+    expect(unavailable).toMatch(/data-filter="size\.max"(?![^>]*disabled)/);
   });
 
   test("the bound filter reads the field's first filter, in the query's order", () => {

@@ -24,7 +24,7 @@ export function TasksWorkspace() {
       </header>
       <p className="workspace-note">
         {TASK_COUNT} rows held in the browser. No index is involved, so every
-        declared filter and sort is offered in any combination, and filtering,
+        declared filter and sort is available in any combination, and filtering,
         sorting, counting and totalling run in JavaScript.
       </p>
       <Suspense

@@ -10,7 +10,7 @@ import {
 } from "@kikstart/query-grid";
 import {
   useQueryGridActions,
-  useReorderOffer,
+  useReorderAvailability,
   useRowSelection,
   type RowSelection,
 } from "@kikstart/query-grid-react";
@@ -91,8 +91,8 @@ function SelectionPanel() {
       <p>
         Tick rows, or the header box for every loaded row. A bar appears with
         the host&apos;s own bulk action. When more rows match than are loaded,
-        the bar offers to select everything that matches, and the selection is
-        then the query and never a list of ids. Selecting sends no request.
+        the bar can select everything that matches, and the selection is then
+        the query and never a list of ids. Selecting sends no request.
       </p>
       <output className="feature-readout" data-feature-selection>
         Selected now: {describeSelection(selection)}
@@ -116,18 +116,18 @@ function RowsPanel() {
 }
 
 function ReorderStatus() {
-  const offer = useReorderOffer();
-  if (!offer) {
+  const reorder = useReorderAvailability();
+  if (!reorder) {
     return null;
   }
-  if (offer.mode === "ready") {
+  if (reorder.mode === "ready") {
     return (
       <output className="feature-readout" data-feature-reorder="on">
         Reorder is on.
       </output>
     );
   }
-  if (offer.mode === "switch") {
+  if (reorder.mode === "switch") {
     return (
       <output className="feature-readout" data-feature-reorder="switch">
         Press any row&apos;s handle to switch to manual order.
@@ -136,7 +136,7 @@ function ReorderStatus() {
   }
   return (
     <output className="feature-readout" data-feature-reorder="off">
-      Reorder is off: {offer.reason}
+      Reorder is off: {reorder.reason}
     </output>
   );
 }

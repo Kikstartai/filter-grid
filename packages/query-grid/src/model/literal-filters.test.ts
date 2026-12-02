@@ -23,14 +23,14 @@ import { isLiteralOp, type FilterOp } from "./operators.ts";
 import {
   applyAction,
   defaultQuery,
-  listOffers,
-  type Offers,
+  listAvailability,
+  type Availability,
 } from "./query-actions.ts";
 import { toLiteralQuery, withLiteralFilters } from "./literal-filters.ts";
 import { createQueryStore } from "./query-store.ts";
 import { decodeQuery, encodeQuery } from "./query-url.ts";
 import { validateFilterOps, validateQueryValues } from "./query-validate.ts";
-import { initialOfferContext } from "./offer-store.ts";
+import { initialAvailabilityContext } from "./availability-store.ts";
 
 const BASE = defaultQuery(TEST_DEF);
 const STATUS = getField(TEST_DEF, "status")!;
@@ -64,9 +64,14 @@ function indexed(def: BaseGridDef) {
   }).capabilities;
 }
 
-function listOfferedFields(offers: Offers, op: FilterOp): string[] {
-  return Object.entries(offers.filters)
-    .filter(([, ops]) => ops.some((offer) => offer.op === op && offer.offered))
+function listAvailableFields(
+  availability: Availability,
+  op: FilterOp,
+): string[] {
+  return Object.entries(availability.filters)
+    .filter(([, ops]) =>
+      ops.some((entry) => entry.op === op && entry.available),
+    )
     .map(([key]) => key);
 }
 
@@ -170,15 +175,15 @@ describe("none of", () => {
     ]);
   });
 
-  test("it is offered where the remaining values run, however many remain, and the store keeps the intent", () => {
+  test("it is available where the remaining values run, however many remain, and the store keeps the intent", () => {
     const capabilities = indexed(TEST_DEF);
     const context = { capabilities, allSearchMatchesLoaded: false };
     expect(
-      listOfferedFields(listOffers(TEST_DEF, BASE, context), "none_of"),
+      listAvailableFields(listAvailability(TEST_DEF, BASE, context), "none_of"),
     ).toEqual(["status", "region"]);
     expect(
-      listOfferedFields(
-        listOffers(WIDE, BASE, {
+      listAvailableFields(
+        listAvailability(WIDE, BASE, {
           capabilities: indexed(WIDE),
           allSearchMatchesLoaded: false,
         }),
@@ -188,7 +193,7 @@ describe("none of", () => {
     const store = createQueryStore(TEST_DEF, capabilities, BASE);
     store.dispatch(
       { type: "setFilter", filter: NOT_OPEN },
-      initialOfferContext(store.capabilities),
+      initialAvailabilityContext(store.capabilities),
     );
     expect(store.getQuery().filters).toEqual([NOT_OPEN]);
     store.dispatch(
@@ -196,7 +201,7 @@ describe("none of", () => {
         type: "setFilter",
         filter: { field: "status", op: "none_of", values: ["open", "done"] },
       },
-      initialOfferContext(store.capabilities),
+      initialAvailabilityContext(store.capabilities),
     );
     expect(store.getQuery().filters).toEqual([NOT_OPEN]);
   });

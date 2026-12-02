@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import type { NarrowedState, OfferContext } from "./capabilities.ts";
+import type { NarrowedState, AvailabilityContext } from "./capabilities.ts";
 import { listFilterChips } from "./chips.ts";
 import { TEST_DEF, TEST_INDEXES } from "./grid-def.fixture.ts";
 import type { GridRow, IndexDef, IndexedGridDef } from "./grid-def.ts";
@@ -17,7 +17,7 @@ import {
   applyAction,
   defaultQuery,
   explainUnavailable,
-  listOffers,
+  listAvailability,
 } from "./query-actions.ts";
 import type { QueryState } from "./query-state.ts";
 import { normalizeQuery } from "./query-store.ts";
@@ -40,7 +40,7 @@ function sorted(
   };
 }
 
-function context(rows: number | null): OfferContext {
+function context(rows: number | null): AvailabilityContext {
   const basis = CAPABILITIES.narrowBasis(BASE);
   const narrowed: NarrowedState | null =
     rows === null
@@ -190,10 +190,10 @@ describe("a further sort column with no index", () => {
     ).toBe(false);
   });
 
-  test("is offered only once the set is known to be small enough", () => {
-    expect(listOffers(DEF, BASE, context(null)).thenBy).toEqual([]);
-    expect(listOffers(DEF, BASE, context(5000)).thenBy).toEqual([]);
-    expect(listOffers(DEF, BASE, context(40)).thenBy).toEqual([
+  test("is available only once the set is known to be small enough", () => {
+    expect(listAvailability(DEF, BASE, context(null)).thenBy).toEqual([]);
+    expect(listAvailability(DEF, BASE, context(5000)).thenBy).toEqual([]);
+    expect(listAvailability(DEF, BASE, context(40)).thenBy).toEqual([
       "number",
       "total",
       "status",
@@ -283,7 +283,9 @@ describe("the sort action reaches a declared order", () => {
       { field: "number", direction: "asc" },
       { field: "total", direction: "asc" },
     ]);
-    expect(listOffers(DEF, BASE, context(null)).sorts).toContain("number");
+    expect(listAvailability(DEF, BASE, context(null)).sorts).toContain(
+      "number",
+    );
   });
 
   test("turning the first column turns the whole order when only that runs", () => {
@@ -463,7 +465,7 @@ describe("a default order of several columns", () => {
   ];
   const BY_ORDER: IndexedGridDef = { ...DEF, defaultSort: ORDER };
   const start = defaultQuery(BY_ORDER);
-  const open: OfferContext = {
+  const open: AvailabilityContext = {
     capabilities: gridDefCapabilities(BY_ORDER),
     allSearchMatchesLoaded: false,
   };
@@ -497,7 +499,7 @@ describe("a default order of several columns", () => {
       ...start,
       sort: [{ field: "created_at", direction: "desc" as const }],
     };
-    const unordered: OfferContext = {
+    const unordered: AvailabilityContext = {
       ...open,
       capabilities: { ...open.capabilities, searchIsOrdered: false },
     };

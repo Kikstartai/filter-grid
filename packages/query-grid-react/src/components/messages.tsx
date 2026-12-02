@@ -271,7 +271,7 @@ export const DEFAULT_MESSAGES: QueryGridMessages = {
   filters: "Filters",
   closeFilters: "Close filters",
   filtersDescription:
-    "A control is offered only when an index answers it with the current filters and sort. A disabled control says what blocks it.",
+    "A control is available only when an index answers it with the current filters and sort. A disabled control says what blocks it.",
   reset: "Reset",
   done: "Done",
   all: "All",

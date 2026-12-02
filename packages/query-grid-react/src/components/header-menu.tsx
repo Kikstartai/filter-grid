@@ -57,9 +57,14 @@ export function listHeaderMenuItems(
   const sortable = controls.sortableFields?.includes(key) === true;
   const reason = controls.sortReasons?.[key];
   if (controls.onSortChange && (sortable || reason !== undefined)) {
-    const held = sortable ? undefined : reason;
+    const unavailable = sortable ? undefined : reason;
     for (const action of ["sort-asc", "sort-desc"] as const) {
-      items.push({ action, disabled: !sortable, reason: held, group: "sort" });
+      items.push({
+        action,
+        disabled: !sortable,
+        reason: unavailable,
+        group: "sort",
+      });
     }
   }
   const addable =
@@ -191,14 +196,14 @@ function HeaderMenuEntry({ item, label, separated }: HeaderMenuEntryProps) {
       >
         <span className="qg-menu-item-text">
           <bdi>{label}</bdi>
-          <HeldReason reason={item.reason} />
+          <MenuItemReason reason={item.reason} />
         </span>
       </MenuItem>
     </>
   );
 }
 
-function HeldReason({ reason }: { reason: string | undefined }) {
+function MenuItemReason({ reason }: { reason: string | undefined }) {
   if (!reason) {
     return null;
   }

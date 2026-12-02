@@ -126,22 +126,22 @@ describe("the reorder state", () => {
     ).toBe("ready");
   });
 
-  test("any other sort offers the switch, unless the source cannot sort by the column", () => {
+  test("any other sort switches to manual order, unless the source cannot sort by the column", () => {
     expect(resolveReorderState(DEF, defaultQuery(DEF), true)).toEqual({
       mode: "switch",
       problem: null,
     });
     expect(resolveReorderState(DEF, defaultQuery(DEF), false)).toEqual({
-      mode: "held",
+      mode: "unavailable",
       problem: { code: "reorder_unsortable", params: { field: "position" } },
     });
   });
 
-  test("a grouped list is held, and a def with no column has no state", () => {
+  test("a grouped list is unavailable, and a def with no column has no state", () => {
     expect(
       resolveReorderState(DEF, { ...MANUAL, group: ["status"] }, true),
     ).toEqual({
-      mode: "held",
+      mode: "unavailable",
       problem: { code: "reorder_grouped", params: { field: "position" } },
     });
     expect(resolveReorderState(TEST_DEF, MANUAL, true)).toBeNull();

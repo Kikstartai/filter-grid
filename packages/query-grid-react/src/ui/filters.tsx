@@ -16,7 +16,7 @@ import {
   type BaseFieldDef,
   type FieldOption,
   type Filter,
-  type OfferTarget,
+  type AvailabilityTarget,
 } from "@kikstart/query-grid";
 
 import {
@@ -45,9 +45,9 @@ import { formatReason, formatSortLabel } from "../react/query-grid-format.ts";
 import {
   useLabelState,
   useFilterChips,
-  useOfferContext,
-  useOfferState,
-  useOffers,
+  useAvailabilityContext,
+  useAvailabilityState,
+  useAvailability,
   useQueryState,
 } from "../react/query-grid-hooks.ts";
 import {
@@ -63,14 +63,14 @@ export function useFilterOps(key: string): FilterOpOption[] {
   const { def } = useQueryGridMeta();
   const messages = useMessages();
   const locale = useLocale();
-  const offers = useOffers();
-  return (offers.filters[key] ?? []).map((offer) => ({
-    op: offer.op,
-    disabled: !offer.offered,
-    reason: offer.reason
-      ? formatReason(messages, def, offer.reason, locale)
+  const availability = useAvailability();
+  return (availability.filters[key] ?? []).map((entry) => ({
+    op: entry.op,
+    disabled: !entry.available,
+    reason: entry.reason
+      ? formatReason(messages, def, entry.reason, locale)
       : null,
-    minLength: offer.minLength,
+    minLength: entry.minLength,
   }));
 }
 
@@ -79,12 +79,12 @@ export function useFieldFilter(key: string) {
   const query = useQueryState();
   const ops = useFilterOps(key);
   const filter = getFieldFilter(query, key);
-  const held = filter === null && ops.every((item) => item.disabled);
+  const unavailable = filter === null && ops.every((item) => item.disabled);
   return {
     ops,
     filter,
-    disabled: held,
-    reason: held ? (ops[0]?.reason ?? null) : null,
+    disabled: unavailable,
+    reason: unavailable ? (ops[0]?.reason ?? null) : null,
     onFilterChange: (next: Filter | null) =>
       dispatch(
         next
@@ -162,17 +162,17 @@ export function SortControl() {
   const messages = useMessages();
   const locale = useLocale();
   const query = useQueryState();
-  const context = useOfferContext();
-  const offers = useOffers();
+  const context = useAvailabilityContext();
+  const availability = useAvailability();
   const { dispatch } = useQueryGridActions();
-  const offered = offers.sorts.length > 0;
+  const available = availability.sorts.length > 0;
   const [lead] = query.sort;
   return (
     <BaseSortControl
       options={context.capabilities.sortFields.map((key) => ({
         value: key,
         label: formatSortLabel(messages, def, key),
-        disabled: !offers.sorts.includes(key),
+        disabled: !availability.sorts.includes(key),
       }))}
       sort={query.sort}
       onSortChange={(field, direction) =>
@@ -185,14 +185,14 @@ export function SortControl() {
       thenOptions={context.capabilities.thenByFields
         .filter((key) => key !== lead.field)
         .map((key) => {
-          const held =
-            !offers.thenBy.includes(key) &&
+          const unavailable =
+            !availability.thenBy.includes(key) &&
             !query.sort.some((sort) => sort.field === key);
           return {
             value: key,
             label: getFieldLabel(def, key),
-            disabled: held,
-            reason: held
+            disabled: unavailable,
+            reason: unavailable
               ? formatReason(
                   messages,
                   def,
@@ -211,9 +211,9 @@ export function SortControl() {
         dispatch({ type: "addSort", field, direction })
       }
       onSortRemove={(field) => dispatch({ type: "removeSort", field })}
-      disabled={!offered}
+      disabled={!available}
       reason={
-        offered
+        available
           ? null
           : formatReason(
               messages,
@@ -236,15 +236,15 @@ export function GroupControl() {
   const messages = useMessages();
   const locale = useLocale();
   const query = useQueryState();
-  const context = useOfferContext();
-  const offers = useOffers();
+  const context = useAvailabilityContext();
+  const availability = useAvailability();
   const { dispatch } = useQueryGridActions();
   const fields = context.capabilities.groupFields;
   if (fields.length === 0) {
     return null;
   }
   const [lead = null, second = null] = query.group;
-  const explain = (target: OfferTarget) =>
+  const explain = (target: AvailabilityTarget) =>
     formatReason(
       messages,
       def,
@@ -257,23 +257,24 @@ export function GroupControl() {
   return (
     <BaseGroupControl
       options={fields.map((key) => {
-        const offered = offers.groups.includes(key) || lead === key;
+        const available = availability.groups.includes(key) || lead === key;
         return {
           value: key,
           label: getFieldLabel(def, key),
-          disabled: !offered,
-          reason: offered ? null : explain({ kind: "group", field: key }),
+          disabled: !available,
+          reason: available ? null : explain({ kind: "group", field: key }),
         };
       })}
       value={lead}
       onGroupChange={(field) => dispatch({ type: "setGroup", field })}
       thenOptions={thenFields.map((key) => {
-        const offered = offers.subgroups.includes(key) || second === key;
+        const available =
+          availability.subgroups.includes(key) || second === key;
         return {
           value: key,
           label: getFieldLabel(def, key),
-          disabled: !offered,
-          reason: offered ? null : explain({ kind: "subgroup", field: key }),
+          disabled: !available,
+          reason: available ? null : explain({ kind: "subgroup", field: key }),
         };
       })}
       thenValue={second}
@@ -290,9 +291,9 @@ export function GroupControl() {
 export function SearchFilter() {
   const { def } = useQueryGridMeta();
   const query = useQueryState();
-  const context = useOfferContext();
+  const context = useAvailabilityContext();
   const { dispatch } = useQueryGridActions();
-  const offer = useOfferState({ kind: "search" });
+  const availability = useAvailabilityState({ kind: "search" });
   const fields = context.capabilities.searchFields;
   if (fields.length === 0) {
     return null;
@@ -306,8 +307,8 @@ export function SearchFilter() {
       fieldLabels={fields.map((key) => getFieldLabel(def, key))}
       minLength={SEARCH_MIN_LENGTH}
       maxLength={SEARCH_MAX_LENGTH}
-      disabled={!offer.offered}
-      reason={offer.reason}
+      disabled={!availability.available}
+      reason={availability.reason}
     />
   );
 }
@@ -316,7 +317,7 @@ export function CombineToggle() {
   const { source } = useQueryGridMeta();
   const query = useQueryState();
   const { dispatch } = useQueryGridActions();
-  const offer = useOfferState({ kind: "combine" });
+  const availability = useAvailabilityState({ kind: "combine" });
   if (!source.capabilities.combineOr) {
     return null;
   }
@@ -324,8 +325,8 @@ export function CombineToggle() {
     <BaseCombineToggle
       value={query.combine}
       onValueChange={(combine) => dispatch({ type: "setCombine", combine })}
-      disabled={!offer.offered}
-      reason={offer.reason}
+      disabled={!availability.available}
+      reason={availability.reason}
     />
   );
 }

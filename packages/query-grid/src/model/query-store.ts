@@ -1,6 +1,9 @@
 import type { BaseGridDef } from "./grid-def.ts";
 import type { QueryState } from "./query-state.ts";
-import type { DataSourceCapabilities, OfferContext } from "./capabilities.ts";
+import type {
+  DataSourceCapabilities,
+  AvailabilityContext,
+} from "./capabilities.ts";
 import {
   applyAction,
   defaultQuery,
@@ -26,7 +29,7 @@ export interface QueryStore {
   subscribe: (listener: () => void) => () => void;
   dispatch: (
     action: QueryAction,
-    context: Omit<OfferContext, "capabilities">,
+    context: Omit<AvailabilityContext, "capabilities">,
   ) => void;
   setView: (view: GridView) => void;
   replace: (

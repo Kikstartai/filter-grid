@@ -141,12 +141,12 @@ describe("the export button", () => {
     expect(busy).toContain('aria-disabled="true"');
   });
 
-  test("held, it carries its reason, and a refusal is shown beside it", () => {
-    const held = render(
+  test("unavailable, it carries its reason, and a refusal is shown beside it", () => {
+    const unavailable = render(
       <ExportButton onExport={noop} disabled reason="Too many rows" />,
     );
-    expect(held).toContain('title="Too many rows"');
-    expect(held).toContain('aria-disabled="true"');
+    expect(unavailable).toContain('title="Too many rows"');
+    expect(unavailable).toContain('aria-disabled="true"');
     const failed = render(
       <ExportButton onExport={noop} error="More than 50,000 rows match." />,
     );
@@ -270,14 +270,14 @@ describe("row reorder", () => {
     expect(html.match(/qg-reorder-handle[^>]*tabindex="0"/g)).toHaveLength(1);
   });
 
-  test("held, every handle is disabled with the reason, and a failure is shown", () => {
+  test("unavailable, every handle is disabled with the reason, and a failure is shown", () => {
     const html = render(
       <DataGrid
         fields={TEST_FIELDS}
         {...ROW_WINDOW}
         onRowReorder={noop}
         reorder={{
-          mode: "held",
+          mode: "unavailable",
           reason: "Clear the grouping to reorder.",
           error: "The new order was not saved",
         }}
@@ -289,7 +289,7 @@ describe("row reorder", () => {
     expect(html).toContain("The new order was not saved");
   });
 
-  test("under another sort every handle looks enabled and offers the switch", () => {
+  test("under another sort every handle looks enabled and switches the sort", () => {
     const html = render(
       <DataGrid
         fields={TEST_FIELDS}

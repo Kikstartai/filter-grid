@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import type { GridRow, IndexedGridDef } from "./grid-def.ts";
-import type { OfferContext } from "./capabilities.ts";
+import type { AvailabilityContext } from "./capabilities.ts";
 import type { QueryState } from "./query-state.ts";
 import { listFilterChips } from "./chips.ts";
 import { settle, TEST_DEF, TEST_INDEXES } from "./grid-def.fixture.ts";
@@ -18,7 +18,7 @@ import {
   applyAction,
   defaultQuery,
   explainUnavailable,
-  listOffers,
+  listAvailability,
 } from "./query-actions.ts";
 import { decodeQuery, encodeQuery } from "./query-url.ts";
 import { validateQueryValues } from "./query-validate.ts";
@@ -41,7 +41,7 @@ const LATER = {
   value: "2026-01-03T00:00:00.000Z",
 } as const;
 
-function contextOf(capabilities = NESTED): OfferContext {
+function contextOf(capabilities = NESTED): AvailabilityContext {
   return { capabilities, allSearchMatchesLoaded: false, narrowed: null };
 }
 
@@ -117,14 +117,18 @@ describe("a second group level", () => {
     ).toBe(false);
   });
 
-  test("the second select is offered, held with its reason, and cleared", () => {
+  test("the second select is available, then unavailable with its reason, then cleared", () => {
     const grouped: QueryState = { ...BASE, group: ["status"] };
-    expect(listOffers(NESTED_DEF, grouped, contextOf()).subgroups).toEqual([
-      "region",
-    ]);
-    expect(listOffers(NESTED_DEF, BASE, contextOf()).subgroups).toEqual([]);
+    expect(
+      listAvailability(NESTED_DEF, grouped, contextOf()).subgroups,
+    ).toEqual(["region"]);
+    expect(listAvailability(NESTED_DEF, BASE, contextOf()).subgroups).toEqual(
+      [],
+    );
     const filtered = { ...grouped, filters: [LATER] };
-    expect(listOffers(NESTED_DEF, filtered, contextOf()).subgroups).toEqual([]);
+    expect(
+      listAvailability(NESTED_DEF, filtered, contextOf()).subgroups,
+    ).toEqual([]);
     expect(
       explainUnavailable(
         NESTED_DEF,
@@ -196,9 +200,9 @@ describe("a second group level", () => {
     expect(kept.group).toEqual(["status", "region"]);
   });
 
-  test("a sort the second level cannot follow is still offered, and keeps the first level", () => {
+  test("a sort the second level cannot follow is still available, and keeps the first level", () => {
     const nested: QueryState = { ...BASE, group: ["status", "region"] };
-    expect(listOffers(NESTED_DEF, nested, contextOf()).sorts).toContain(
+    expect(listAvailability(NESTED_DEF, nested, contextOf()).sorts).toContain(
       "total",
     );
     const sorted = applyAction(

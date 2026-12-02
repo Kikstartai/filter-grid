@@ -13,7 +13,7 @@ import {
   listSortIndexes,
   TEXT_MATCH_OPS,
   toLiteralQuery,
-  type OfferContext,
+  type AvailabilityContext,
   type QueryState,
 } from "@kikstart/query-grid";
 import { createHttpSource } from "@kikstart/query-grid/http";
@@ -28,7 +28,7 @@ import { ORDERS_API, ORDERS_GRID_DEF } from "./orders-grid-def";
 const INDEXES = listSortIndexes(ORDERS_GRID_DEF.indexes);
 const CAPABILITIES = createHttpSource(ORDERS_GRID_DEF, ORDERS_API).capabilities;
 
-const CONTEXTS: OfferContext[] = [
+const CONTEXTS: AvailabilityContext[] = [
   { capabilities: CAPABILITIES, allSearchMatchesLoaded: false },
   { capabilities: CAPABILITIES, allSearchMatchesLoaded: true },
 ];

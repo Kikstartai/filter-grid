@@ -4,7 +4,7 @@ import {
   createQueryStore,
   defaultQuery,
   type Filter,
-  initialOfferContext,
+  initialAvailabilityContext,
   type HistoryWrite,
   type QueryAction,
   type QueryStore,
@@ -61,7 +61,7 @@ describe("createUrlSync", () => {
     const { store, written } = createHarness();
     store.dispatch(
       setStatus(["open"]),
-      initialOfferContext(store.capabilities),
+      initialAvailabilityContext(store.capabilities),
     );
     expect(written).toEqual([
       { queryString: "f.status.any_of=open", history: "push" },
@@ -72,7 +72,7 @@ describe("createUrlSync", () => {
     const { store, written } = createHarness();
     store.dispatch(
       { type: "setSearch", value: "acme" },
-      initialOfferContext(store.capabilities),
+      initialAvailabilityContext(store.capabilities),
     );
     expect(written.map((item) => item.history)).toEqual(["replace"]);
   });
@@ -81,11 +81,11 @@ describe("createUrlSync", () => {
     const { store, written, sync } = createHarness();
     store.dispatch(
       setStatus(["open"]),
-      initialOfferContext(store.capabilities),
+      initialAvailabilityContext(store.capabilities),
     );
     store.dispatch(
       setStatus(["open", "done"]),
-      initialOfferContext(store.capabilities),
+      initialAvailabilityContext(store.capabilities),
     );
     sync.follow(written[0].queryString);
     expect(store.getQuery().filters).toEqual([statusFilter(["open", "done"])]);
@@ -98,7 +98,7 @@ describe("createUrlSync", () => {
     const { store, written, sync } = createHarness();
     store.dispatch(
       setStatus(["open"]),
-      initialOfferContext(store.capabilities),
+      initialAvailabilityContext(store.capabilities),
     );
     sync.follow(written[0].queryString);
     sync.follow("");
@@ -110,11 +110,11 @@ describe("createUrlSync", () => {
     const { store, written, clock, sync } = createHarness();
     store.dispatch(
       setStatus(["open"]),
-      initialOfferContext(store.capabilities),
+      initialAvailabilityContext(store.capabilities),
     );
     store.dispatch(
       { type: "removeFilter", field: "status" },
-      initialOfferContext(store.capabilities),
+      initialAvailabilityContext(store.capabilities),
     );
     clock.now = 5000;
     sync.follow(written[0].queryString);

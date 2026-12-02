@@ -158,7 +158,7 @@ test.describe("grouping by the counted field", () => {
 });
 
 test.describe("grouping by another equality field", () => {
-  test("it is held on the whole table and offered over a narrowed set", async ({
+  test("it is unavailable on the whole table and available over a narrowed set", async ({
     page,
   }) => {
     await openGrid(page, "/orders");
@@ -355,7 +355,7 @@ test.describe("two group levels", () => {
     await expect(page.locator('[data-group][data-depth="1"]')).toHaveCount(0);
   });
 
-  test("under a filter the aggregate cannot hold the second level is held with its reason", async ({
+  test("under a filter the aggregate cannot hold the second level is unavailable, with its reason", async ({
     page,
   }) => {
     await openGrid(page, "/orders?f.region.any_of=gauteng&group=status_code");

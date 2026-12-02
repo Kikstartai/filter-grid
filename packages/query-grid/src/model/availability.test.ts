@@ -2,7 +2,10 @@ import { describe, expect, test } from "bun:test";
 
 import type { FilterOp } from "./operators.ts";
 import type { QueryState } from "./query-state.ts";
-import type { DataSourceCapabilities, OfferContext } from "./capabilities.ts";
+import type {
+  DataSourceCapabilities,
+  AvailabilityContext,
+} from "./capabilities.ts";
 import {
   createTestSource,
   TEST_DEF,
@@ -13,8 +16,8 @@ import {
   applyAction,
   defaultQuery,
   enumerateReachableStates,
-  listOffers,
-  type Offers,
+  listAvailability,
+  type Availability,
 } from "./query-actions.ts";
 import {
   isQueryIndexed,
@@ -47,26 +50,26 @@ const CAPABILITIES: DataSourceCapabilities = {
   },
   canRun: (query) => query.group.length === 0 && isQueryIndexed(DEF, query),
 };
-const CAPPED: OfferContext = {
+const CAPPED: AvailabilityContext = {
   capabilities: CAPABILITIES,
   allSearchMatchesLoaded: false,
 };
-const COMPLETE: OfferContext = {
+const COMPLETE: AvailabilityContext = {
   capabilities: CAPABILITIES,
   allSearchMatchesLoaded: true,
 };
-function listOffered(offers: Offers): Record<string, FilterOp[]> {
+function listAvailable(availability: Availability): Record<string, FilterOp[]> {
   return Object.fromEntries(
-    Object.entries(offers.filters)
+    Object.entries(availability.filters)
       .map(
         ([key, ops]) =>
-          [key, ops.filter((op) => op.offered).map((op) => op.op)] as const,
+          [key, ops.filter((op) => op.available).map((op) => op.op)] as const,
       )
       .filter(([, ops]) => ops.length > 0),
   );
 }
 
-describe("offers from declared indexes", () => {
+describe("availability from declared indexes", () => {
   test("a sort narrows the filters an index answers", () => {
     const byTotal = applyAction(
       TEST_DEF,
@@ -74,12 +77,12 @@ describe("offers from declared indexes", () => {
       { type: "setSort", field: "total", direction: "desc" },
       CAPPED,
     );
-    const offers = listOffers(TEST_DEF, byTotal, CAPPED);
-    expect(listOffered(offers)).toEqual({
+    const availability = listAvailability(TEST_DEF, byTotal, CAPPED);
+    expect(listAvailable(availability)).toEqual({
       status: ["any_of"],
       total: RANGE_OPS,
     });
-    expect(offers).toEqual({
+    expect(availability).toEqual({
       filters: expect.any(Object),
       sorts: ["created_at", "total"],
       thenBy: [],
@@ -88,29 +91,30 @@ describe("offers from declared indexes", () => {
       subgroups: [],
       search: true,
     });
-    expect(offers.filters.region).toEqual([
+    expect(availability.filters.region).toEqual([
       {
         op: "any_of",
-        offered: false,
+        available: false,
         reason: expect.objectContaining({ code: "no_filter_with" }),
       },
     ]);
     expect(
-      offers.filters.created_at.find((op) => op.op === "between")?.reason?.code,
+      availability.filters.created_at.find((op) => op.op === "between")?.reason
+        ?.code,
     ).toBe("range_needs_sort");
-    expect(listOffered(listOffers(TEST_DEF, BASE, CAPPED))).toEqual({
+    expect(listAvailable(listAvailability(TEST_DEF, BASE, CAPPED))).toEqual({
       created_at: RANGE_OPS,
       status: ["any_of"],
       region: ["any_of"],
     });
   });
 
-  test("an excluded value is offered wherever its expansion is", () => {
+  test("an excluded value is available wherever its expansion is", () => {
     const capabilities = withLiteralFilters(
       TEST_DEF,
       createTestSource(CAPABILITIES),
     ).capabilities;
-    const context: OfferContext = {
+    const context: AvailabilityContext = {
       capabilities,
       allSearchMatchesLoaded: false,
     };
@@ -118,9 +122,11 @@ describe("offers from declared indexes", () => {
       ...BASE,
       sort: [{ field: "total", direction: "desc" }],
     };
-    const offered = listOffered(listOffers(TEST_DEF, byTotal, context));
-    expect(offered.status).toEqual(["any_of", "none_of"]);
-    expect(offered.region).toBeUndefined();
+    const available = listAvailable(
+      listAvailability(TEST_DEF, byTotal, context),
+    );
+    expect(available.status).toEqual(["any_of", "none_of"]);
+    expect(available.region).toBeUndefined();
   });
 
   test("an action with no index leaves the query alone", () => {
@@ -170,12 +176,12 @@ describe("offers from declared indexes", () => {
       CAPPED,
     );
     expect(search.search).toBe("abc");
-    const offers = listOffers(TEST_DEF, search, CAPPED);
-    expect(listOffered(offers)).toEqual({
+    const availability = listAvailability(TEST_DEF, search, CAPPED);
+    expect(listAvailable(availability)).toEqual({
       status: ["any_of"],
       region: ["any_of"],
     });
-    expect(offers).toEqual({
+    expect(availability).toEqual({
       filters: expect.any(Object),
       sorts: [],
       thenBy: [],
@@ -185,11 +191,11 @@ describe("offers from declared indexes", () => {
       search: true,
     });
     expect(
-      offers.filters.total.every(
+      availability.filters.total.every(
         (op) => op.reason?.code === "search_no_combine",
       ),
     ).toBe(true);
-    expect(listOffers(TEST_DEF, search, COMPLETE).sorts).toEqual([
+    expect(listAvailability(TEST_DEF, search, COMPLETE).sorts).toEqual([
       "created_at",
       "total",
     ]);
@@ -222,13 +228,13 @@ describe("offers from declared indexes", () => {
     ]);
   });
 
-  test("a search is offered beside an equality filter and not beside a range", () => {
+  test("a search is available beside an equality filter and not beside a range", () => {
     const filtered: QueryState = {
       ...BASE,
       filters: [{ field: "status", op: "any_of", values: ["open"] }],
       sort: [{ field: "total", direction: "asc" }],
     };
-    expect(listOffers(TEST_DEF, filtered, CAPPED).search).toBe(true);
+    expect(listAvailability(TEST_DEF, filtered, CAPPED).search).toBe(true);
     expect(
       applyAction(
         TEST_DEF,
@@ -247,7 +253,7 @@ describe("offers from declared indexes", () => {
         { field: "created_at", op: "greater_or_equal", value: "2026-01-01" },
       ],
     };
-    expect(listOffers(TEST_DEF, ranged, CAPPED).search).toBe(false);
+    expect(listAvailability(TEST_DEF, ranged, CAPPED).search).toBe(false);
     expect(
       applyAction(
         TEST_DEF,

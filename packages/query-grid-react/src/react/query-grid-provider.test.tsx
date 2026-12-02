@@ -8,7 +8,7 @@ import {
   createQueryStore,
   defaultQuery,
   getLaneQueries,
-  initialOfferContext,
+  initialAvailabilityContext,
   encodeQuery,
   type DataSource,
   type Filter,
@@ -258,7 +258,7 @@ describe("two grids on one page", () => {
     const second = connectGrid(url, "b");
     first.store.dispatch(
       { type: "setSearch", value: "acme" },
-      initialOfferContext(CAPABILITIES),
+      initialAvailabilityContext(CAPABILITIES),
     );
     first.store.setView("board");
     second.sync.follow(toQueryString(CAPABILITIES, url, "b"));
@@ -266,7 +266,7 @@ describe("two grids on one page", () => {
     expect(second.store.getView()).toBe("grid");
     second.store.dispatch(
       { type: "setFilter", filter: statusAnyOf(["done"]) },
-      initialOfferContext(CAPABILITIES),
+      initialAvailabilityContext(CAPABILITIES),
     );
     first.sync.follow(toQueryString(CAPABILITIES, url, "a"));
     expect(first.store.getQuery()).toEqual({ ...BASE, search: "acme" });

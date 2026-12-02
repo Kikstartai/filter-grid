@@ -148,7 +148,7 @@ export {
   listCapableOps,
   listFilterFields,
   type DataSourceCapabilities,
-  type OfferContext,
+  type AvailabilityContext,
   type NarrowedResult,
   type NarrowedState,
   type SizeResult,
@@ -197,10 +197,10 @@ export {
   enumerateReachableStates,
   explainUnavailable,
   listControlActions,
-  listOffers,
-  type Offers,
-  type OfferTarget,
-  type OpOffer,
+  listAvailability,
+  type Availability,
+  type AvailabilityTarget,
+  type OpAvailability,
   type QueryAction,
   type ReasonCode,
   type UnavailableReason,
@@ -337,10 +337,10 @@ export {
 export { createLabelStore, type LabelStore } from "./model/label-store.ts";
 export { createLimitsStore, type LimitsStore } from "./model/limits-store.ts";
 export {
-  createOfferStore,
-  initialOfferContext,
-  type OfferStore,
-} from "./model/offer-store.ts";
+  createAvailabilityStore,
+  initialAvailabilityContext,
+  type AvailabilityStore,
+} from "./model/availability-store.ts";
 export {
   createCountStore,
   createFacetStore,

@@ -28,7 +28,7 @@ import {
   useCountState,
   useFacetState,
   useGridView,
-  useOfferContext,
+  useAvailabilityContext,
   useQueryState,
   useTotalState,
 } from "../react/query-grid-hooks.ts";
@@ -79,7 +79,7 @@ export function FacetPanel({ field: key }: FacetPanelProps) {
   const { def } = useQueryGridMeta();
   const messages = useMessages();
   const query = useQueryState();
-  const { capabilities } = useOfferContext();
+  const { capabilities } = useAvailabilityContext();
   const facets = useFacetState();
   const { dispatch } = useQueryGridActions();
   const anyOf = useFilterOps(key).find((item) => item.op === "any_of");
@@ -105,7 +105,7 @@ export function FacetPanel({ field: key }: FacetPanelProps) {
           : { type: "removeFilter", field: key },
       ),
   };
-  const offer = {
+  const availability = {
     disabled: anyOf?.disabled ?? true,
     reason: anyOf?.reason ?? null,
   };
@@ -128,7 +128,7 @@ export function FacetPanel({ field: key }: FacetPanelProps) {
         showCounts ? counts.reduce((sum, facet) => sum + facet.count, 0) : null
       }
       note={messages.facetNotes[note]}
-      {...offer}
+      {...availability}
     />
   );
 }

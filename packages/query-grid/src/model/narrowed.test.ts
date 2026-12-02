@@ -7,7 +7,7 @@ import type { Filter, QueryState } from "./query-state.ts";
 import type {
   NarrowedResult,
   NarrowedState,
-  OfferContext,
+  AvailabilityContext,
 } from "./capabilities.ts";
 import {
   createTestSource,
@@ -27,14 +27,14 @@ import {
   applyAction,
   defaultQuery,
   explainUnavailable,
-  listOffers,
-  type Offers,
+  listAvailability,
+  type Availability,
 } from "./query-actions.ts";
 import { withLiteralFilters } from "./literal-filters.ts";
 import { createQueryStore } from "./query-store.ts";
 import { decodeQuery, encodeQuery, listQueryKeys } from "./query-url.ts";
 import { validateQueryValues } from "./query-validate.ts";
-import { createOfferStore } from "./offer-store.ts";
+import { createAvailabilityStore } from "./availability-store.ts";
 import { createRowStore } from "./row-store.ts";
 
 const DEF: IndexedGridDef = { ...TEST_DEF, indexes: TEST_INDEXES };
@@ -96,7 +96,7 @@ function narrowedFor(
 function contextFor(
   query: QueryState,
   result?: Partial<NarrowedResult>,
-): OfferContext {
+): AvailabilityContext {
   return {
     capabilities: CAPABILITIES,
     allSearchMatchesLoaded: false,
@@ -104,19 +104,24 @@ function contextFor(
   };
 }
 
-function listOfferedFields(offers: Offers, op: FilterOp): string[] {
-  return Object.entries(offers.filters)
-    .filter(([, ops]) => ops.some((offer) => offer.op === op && offer.offered))
+function listAvailableFields(
+  availability: Availability,
+  op: FilterOp,
+): string[] {
+  return Object.entries(availability.filters)
+    .filter(([, ops]) =>
+      ops.some((entry) => entry.op === op && entry.available),
+    )
     .map(([key]) => key);
 }
 
-function listOfferedOps(offers: Offers, key: string): FilterOp[] {
-  return (offers.filters[key] ?? [])
-    .filter((offer) => offer.offered)
-    .map((offer) => offer.op);
+function listAvailableOps(availability: Availability, key: string): FilterOp[] {
+  return (availability.filters[key] ?? [])
+    .filter((entry) => entry.available)
+    .map((entry) => entry.op);
 }
 
-const UNKNOWN: OfferContext = {
+const UNKNOWN: AvailabilityContext = {
   capabilities: CAPABILITIES,
   allSearchMatchesLoaded: false,
   narrowed: null,
@@ -243,29 +248,34 @@ describe("the plan of a query", () => {
   });
 });
 
-describe("offers under the narrowed-set limit", () => {
-  test("within the limit every expensive control is offered", () => {
-    const offers = listOffers(DEF, OPEN, contextFor(OPEN));
-    expect(listOfferedFields(offers, "between")).toEqual([
+describe("availability under the narrowed-set limit", () => {
+  test("within the limit every expensive control is available", () => {
+    const availability = listAvailability(DEF, OPEN, contextFor(OPEN));
+    expect(listAvailableFields(availability, "between")).toEqual([
       "number",
       "created_at",
       "total",
     ]);
-    expect(listOfferedFields(offers, "contains")).toEqual(["name", "note"]);
-    expect(listOfferedOps(offers, "note")).toEqual([
+    expect(listAvailableFields(availability, "contains")).toEqual([
+      "name",
+      "note",
+    ]);
+    expect(listAvailableOps(availability, "note")).toEqual([
       ...TEXT_OPS,
       "blank",
       "not_blank",
     ]);
   });
 
-  test("over the limit only what the index answers is offered, with the size as the reason", () => {
+  test("over the limit only what the index answers is available, with the size as the reason", () => {
     const base = contextFor(BASE, {
       and: { rows: 1000, over: true, capped: true },
     });
-    const offers = listOffers(DEF, BASE, base);
-    expect(listOfferedFields(offers, "between")).toEqual(["created_at"]);
-    expect(listOfferedOps(offers, "created_at")).toEqual([
+    const availability = listAvailability(DEF, BASE, base);
+    expect(listAvailableFields(availability, "between")).toEqual([
+      "created_at",
+    ]);
+    expect(listAvailableOps(availability, "created_at")).toEqual([
       "equals",
       "greater_than",
       "greater_or_equal",
@@ -273,8 +283,8 @@ describe("offers under the narrowed-set limit", () => {
       "less_or_equal",
       "between",
     ]);
-    expect(listOfferedFields(offers, "contains")).toEqual([]);
-    expect(listOfferedOps(offers, "note")).toEqual([]);
+    expect(listAvailableFields(availability, "contains")).toEqual([]);
+    expect(listAvailableOps(availability, "note")).toEqual([]);
     expect(
       explainUnavailable(
         DEF,
@@ -313,10 +323,12 @@ describe("offers under the narrowed-set limit", () => {
     ).toBe(BASE);
   });
 
-  test("before the size is known nothing expensive is offered, and a range on the indexed date sort is not expensive", () => {
-    const offers = listOffers(DEF, OPEN, UNKNOWN);
-    expect(listOfferedFields(offers, "between")).toEqual(["created_at"]);
-    expect(listOfferedFields(offers, "contains")).toEqual([]);
+  test("before the size is known nothing expensive is available, and a range on the indexed date sort is not expensive", () => {
+    const availability = listAvailability(DEF, OPEN, UNKNOWN);
+    expect(listAvailableFields(availability, "between")).toEqual([
+      "created_at",
+    ]);
+    expect(listAvailableFields(availability, "contains")).toEqual([]);
     expect(
       explainUnavailable(
         DEF,
@@ -326,17 +338,17 @@ describe("offers under the narrowed-set limit", () => {
       ).code,
     ).toBe("narrow_counting");
     const stale = contextFor(BASE);
-    expect(listOfferedFields(listOffers(DEF, OPEN, stale), "contains")).toEqual(
-      [],
-    );
+    expect(
+      listAvailableFields(listAvailability(DEF, OPEN, stale), "contains"),
+    ).toEqual([]);
   });
 
   test("match any is gated by the sum of its terms", () => {
     const two: QueryState = { ...BASE, filters: [STATUS_OPEN, REGION_NORTH] };
-    const unpaired: OfferContext = {
+    const unpaired: AvailabilityContext = {
       ...contextFor(two, { or: { rows: 70, over: false, capped: false } }),
     };
-    expect(listOffers(DEF, two, unpaired).combineOr).toBe(true);
+    expect(listAvailability(DEF, two, unpaired).combineOr).toBe(true);
     expect(
       applyAction(DEF, two, { type: "setCombine", combine: "or" }, unpaired)
         .combine,
@@ -344,7 +356,7 @@ describe("offers under the narrowed-set limit", () => {
     const over = contextFor(two, {
       or: { rows: 4000, over: true, capped: false },
     });
-    expect(listOffers(DEF, two, over).combineOr).toBe(false);
+    expect(listAvailability(DEF, two, over).combineOr).toBe(false);
     expect(
       explainUnavailable(DEF, two, { kind: "combine" }, over),
     ).toMatchObject({
@@ -352,7 +364,7 @@ describe("offers under the narrowed-set limit", () => {
       rows: 4000,
       capped: false,
     });
-    expect(listOffers(DEF, OPEN, contextFor(OPEN)).combineOr).toBe(true);
+    expect(listAvailability(DEF, OPEN, contextFor(OPEN)).combineOr).toBe(true);
     const capped = contextFor(two, {
       or: { rows: 1800, over: true, capped: true },
     });
@@ -387,9 +399,9 @@ describe("offers under the narrowed-set limit", () => {
   test("the search and the expensive controls exclude each other", () => {
     const searching: QueryState = { ...BASE, search: "abc" };
     const context = contextFor(searching);
-    const offers = listOffers(DEF, searching, context);
-    expect(listOfferedFields(offers, "contains")).toEqual([]);
-    expect(listOfferedFields(offers, "between")).toEqual([]);
+    const availability = listAvailability(DEF, searching, context);
+    expect(listAvailableFields(availability, "contains")).toEqual([]);
+    expect(listAvailableFields(availability, "between")).toEqual([]);
     expect(
       explainUnavailable(
         DEF,
@@ -399,7 +411,9 @@ describe("offers under the narrowed-set limit", () => {
       ).code,
     ).toBe("search_no_combine");
     const narrowed: QueryState = { ...BASE, filters: [STATUS_OPEN, NOTE_GIFT] };
-    expect(listOffers(DEF, narrowed, contextFor(narrowed)).search).toBe(false);
+    expect(listAvailability(DEF, narrowed, contextFor(narrowed)).search).toBe(
+      false,
+    );
   });
 });
 
@@ -447,7 +461,7 @@ describe("the basis a size is known for", () => {
 });
 
 describe("the narrowed-size store", () => {
-  test("the offer store derives the sizes with their basis from the filters", async () => {
+  test("the availability store derives the sizes with their basis from the filters", async () => {
     const asked: QueryState[] = [];
     const source = createTestSource(CAPABILITIES, {
       fetchNarrowed: async (query) => {
@@ -460,27 +474,27 @@ describe("the narrowed-size store", () => {
       },
     });
     const store = createQueryStore(DEF, CAPABILITIES, BASE);
-    const offer = createOfferStore(
+    const availability = createAvailabilityStore(
       store,
       createRowStore(store, source, 50),
       source,
     );
     const texts = () =>
-      listOfferedFields(
-        listOffers(DEF, store.getQuery(), offer.getState()),
+      listAvailableFields(
+        listAvailability(DEF, store.getQuery(), availability.getState()),
         "contains",
       );
-    expect(offer.getState().narrowed).toBeNull();
-    offer.start();
+    expect(availability.getState().narrowed).toBeNull();
+    availability.start();
     await settle();
-    expect(offer.getState().narrowed).toMatchObject({
+    expect(availability.getState().narrowed).toMatchObject({
       and: { rows: 1, over: false, capped: false },
       andBasis: CAPABILITIES.narrowBasis(BASE),
     });
     expect(texts()).toEqual(["name", "note"]);
     store.dispatch(
       { type: "setFilter", filter: STATUS_OPEN },
-      offer.getState(),
+      availability.getState(),
     );
     expect(texts()).toEqual([]);
     await settle();
@@ -488,7 +502,7 @@ describe("the narrowed-size store", () => {
     expect(texts()).toEqual(["name", "note"]);
     store.dispatch(
       { type: "setSort", field: "total", direction: "asc" },
-      offer.getState(),
+      availability.getState(),
     );
     await settle();
     expect(asked).toHaveLength(2);
@@ -641,13 +655,16 @@ describe("the in-memory source takes all three with no limit", () => {
         ],
       }),
     ).toEqual([]);
-    const context: OfferContext = {
+    const context: AvailabilityContext = {
       capabilities: source.capabilities,
       allSearchMatchesLoaded: false,
     };
-    const offers = listOffers(TEST_DEF, BASE, context);
-    expect(offers.combineOr).toBe(true);
-    expect(listOfferedFields(offers, "contains")).toEqual(["name", "note"]);
+    const availability = listAvailability(TEST_DEF, BASE, context);
+    expect(availability.combineOr).toBe(true);
+    expect(listAvailableFields(availability, "contains")).toEqual([
+      "name",
+      "note",
+    ]);
     expect(source.capabilities.narrowLimited).toBe(false);
     expect(await source.fetchNarrowed(BASE, signal)).toBeNull();
   });

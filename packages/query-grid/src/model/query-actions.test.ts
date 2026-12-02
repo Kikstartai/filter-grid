@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import fc from "fast-check";
 
-import type { OfferContext } from "./capabilities.ts";
+import type { AvailabilityContext } from "./capabilities.ts";
 import { TEXT_INDEX_MIN_LENGTH } from "./indexes.ts";
 import {
   getOperatorShape,
@@ -23,7 +23,7 @@ import {
   WIDE_DEF,
 } from "./query.fixture.ts";
 
-const CONTEXT: OfferContext = {
+const CONTEXT: AvailabilityContext = {
   capabilities: WIDE_CAPABILITIES,
   allSearchMatchesLoaded: true,
 };

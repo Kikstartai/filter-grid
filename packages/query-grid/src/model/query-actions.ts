@@ -13,7 +13,7 @@ import {
   type Filter,
   type QueryState,
 } from "./query-state.ts";
-import { listCapableOps, type OfferContext } from "./capabilities.ts";
+import { listCapableOps, type AvailabilityContext } from "./capabilities.ts";
 import { canExpandNoneOf } from "./filter-values.ts";
 import { TEXT_INDEX_MIN_LENGTH } from "./indexes.ts";
 import {
@@ -74,15 +74,15 @@ export interface UnavailableReason {
   narrowBy: string[];
 }
 
-export interface OpOffer {
+export interface OpAvailability {
   op: FilterOp;
-  offered: boolean;
+  available: boolean;
   reason: UnavailableReason | null;
   minLength?: number;
 }
 
-export interface Offers {
-  filters: Record<string, OpOffer[]>;
+export interface Availability {
+  filters: Record<string, OpAvailability[]>;
   sorts: string[];
   thenBy: string[];
   combineOr: boolean;
@@ -91,7 +91,7 @@ export interface Offers {
   search: boolean;
 }
 
-export type OfferTarget =
+export type AvailabilityTarget =
   | { kind: "filter"; field: string; op: FilterOp }
   | { kind: "sort"; field: string }
   | { kind: "thenBy"; field: string }
@@ -350,7 +350,7 @@ function proposeAction(
   def: BaseGridDef,
   query: QueryState,
   action: QueryAction,
-  context: OfferContext,
+  context: AvailabilityContext,
 ): QueryState[] {
   const top = { ...query, cursor: null };
   const searchIsOrdered = context.capabilities.searchIsOrdered;
@@ -432,7 +432,7 @@ type NarrowFit = "fits" | "over" | "unknown";
 
 function fitNarrowLimit(
   candidate: QueryState,
-  context: OfferContext,
+  context: AvailabilityContext,
 ): NarrowFit {
   const { capabilities, narrowed } = context;
   if (!capabilities.narrowLimited || !capabilities.isNarrowed(candidate)) {
@@ -452,7 +452,7 @@ function fitNarrowLimit(
 function isAnswerable(
   query: QueryState,
   candidate: QueryState,
-  context: OfferContext,
+  context: AvailabilityContext,
 ): boolean {
   if (!context.capabilities.canRun(candidate)) {
     return false;
@@ -468,7 +468,7 @@ export function applyAction(
   def: BaseGridDef,
   query: QueryState,
   action: QueryAction,
-  context: OfferContext,
+  context: AvailabilityContext,
 ): QueryState {
   const next = withSubgroupFallback(
     action,
@@ -477,11 +477,11 @@ export function applyAction(
   return next ?? query;
 }
 
-function isOffered(
+function isAvailable(
   def: BaseGridDef,
   query: QueryState,
   action: QueryAction,
-  context: OfferContext,
+  context: AvailabilityContext,
 ): boolean {
   const [first] = proposeAction(def, query, action, context);
   if (first === undefined) {
@@ -492,34 +492,34 @@ function isOffered(
   );
 }
 
-function isOpOffered(
+function isOpAvailable(
   def: BaseGridDef,
   query: QueryState,
   field: BaseFieldDef,
   op: FilterOp,
-  context: OfferContext,
+  context: AvailabilityContext,
   short = false,
 ): boolean {
   const filter = createProbeFilter(field, op, short);
-  return isOffered(def, query, { type: "setFilter", filter }, context);
+  return isAvailable(def, query, { type: "setFilter", filter }, context);
 }
 
 interface OpListing {
   field: BaseFieldDef;
   op: FilterOp;
-  offered: boolean;
+  available: boolean;
 }
 
 function listOpListings(
   def: BaseGridDef,
   query: QueryState,
-  context: OfferContext,
+  context: AvailabilityContext,
 ): OpListing[] {
   return def.fields.flatMap((field) =>
     listCapableOps(context.capabilities, field.key).map((op) => ({
       field,
       op,
-      offered: isOpOffered(def, query, field, op, context),
+      available: isOpAvailable(def, query, field, op, context),
     })),
   );
 }
@@ -528,21 +528,21 @@ function resolveMinLength(
   def: BaseGridDef,
   query: QueryState,
   listing: OpListing,
-  context: OfferContext,
+  context: AvailabilityContext,
 ): number | undefined {
-  const { field, op, offered } = listing;
-  const matched = offered && TEXT_MATCH_OPS.includes(op);
-  if (!matched || isOpOffered(def, query, field, op, context, true)) {
+  const { field, op, available } = listing;
+  const matched = available && TEXT_MATCH_OPS.includes(op);
+  if (!matched || isOpAvailable(def, query, field, op, context, true)) {
     return undefined;
   }
   return TEXT_INDEX_MIN_LENGTH;
 }
 
-function listCoreOffers(
+function listCoreAvailability(
   def: BaseGridDef,
   query: QueryState,
-  context: OfferContext,
-): Omit<Offers, "filters"> {
+  context: AvailabilityContext,
+): Omit<Availability, "filters"> {
   return {
     sorts: context.capabilities.sortFields.filter((field) => {
       const action: QueryAction = { type: "setSort", field, direction: "asc" };
@@ -554,7 +554,7 @@ function listCoreOffers(
     thenBy: context.capabilities.thenByFields.filter(
       (field) =>
         !query.sort.some((sort) => sort.field === field) &&
-        isOffered(
+        isAvailable(
           def,
           query,
           { type: "addSort", field, direction: query.sort[0].direction },
@@ -563,33 +563,38 @@ function listCoreOffers(
     ),
     combineOr:
       context.capabilities.combineOr &&
-      isOffered(def, query, { type: "setCombine", combine: "or" }, context),
+      isAvailable(def, query, { type: "setCombine", combine: "or" }, context),
     groups: context.capabilities.groupFields.filter((field) =>
-      isOffered(def, query, { type: "setGroup", field }, context),
+      isAvailable(def, query, { type: "setGroup", field }, context),
     ),
     subgroups: context.capabilities.subgroupFields.filter(
       (field) =>
         query.group.length > 0 &&
         query.group[0] !== field &&
-        isOffered(def, query, { type: "setSubgroup", field }, context),
+        isAvailable(def, query, { type: "setSubgroup", field }, context),
     ),
-    search: isOffered(def, query, { type: "setSearch", value: "xxx" }, context),
+    search: isAvailable(
+      def,
+      query,
+      { type: "setSearch", value: "xxx" },
+      context,
+    ),
   };
 }
 
-export function listOffers(
+export function listAvailability(
   def: BaseGridDef,
   query: QueryState,
-  context: OfferContext,
-): Offers {
-  const filters = Object.create(null) as Record<string, OpOffer[]>;
+  context: AvailabilityContext,
+): Availability {
+  const filters = Object.create(null) as Record<string, OpAvailability[]>;
   for (const listing of listOpListings(def, query, context)) {
-    const { field, op, offered } = listing;
+    const { field, op, available } = listing;
     const minLength = resolveMinLength(def, query, listing, context);
-    const offer: OpOffer = {
+    const entry: OpAvailability = {
       op,
-      offered,
-      reason: offered
+      available,
+      reason: available
         ? null
         : explainUnavailable(
             def,
@@ -599,11 +604,11 @@ export function listOffers(
           ),
       ...(minLength === undefined ? {} : { minLength }),
     };
-    filters[field.key] = [...(filters[field.key] ?? []), offer];
+    filters[field.key] = [...(filters[field.key] ?? []), entry];
   }
   return {
     filters,
-    ...listCoreOffers(def, query, context),
+    ...listCoreAvailability(def, query, context),
   };
 }
 
@@ -648,7 +653,7 @@ const NARROW_BY_MAX = 2;
 function toCandidate(
   def: BaseGridDef,
   query: QueryState,
-  target: OfferTarget,
+  target: AvailabilityTarget,
 ): QueryState {
   switch (target.kind) {
     case "filter": {
@@ -686,7 +691,7 @@ function toCandidate(
 function listNarrowBy(
   def: BaseGridDef,
   query: QueryState,
-  context: OfferContext,
+  context: AvailabilityContext,
 ): string[] {
   return def.fields
     .filter(
@@ -702,8 +707,8 @@ function listNarrowBy(
 function explainNarrowing(
   def: BaseGridDef,
   query: QueryState,
-  target: OfferTarget,
-  context: OfferContext,
+  target: AvailabilityTarget,
+  context: AvailabilityContext,
 ): UnavailableReason | null {
   const { capabilities, narrowed } = context;
   const candidate = toCandidate(def, query, target);
@@ -731,7 +736,7 @@ function explainNarrowing(
 function explainFilter(
   def: BaseGridDef,
   query: QueryState,
-  target: Extract<OfferTarget, { kind: "filter" }>,
+  target: Extract<AvailabilityTarget, { kind: "filter" }>,
 ): UnavailableReason {
   const field = getField(def, target.field);
   const compared =
@@ -752,7 +757,7 @@ function explainFilter(
 function explainSubgroup(
   query: QueryState,
   field: string,
-  context: OfferContext,
+  context: AvailabilityContext,
 ): UnavailableReason {
   const { capabilities } = context;
   const [lead] = query.group;
@@ -769,8 +774,8 @@ function explainSubgroup(
 export function explainUnavailable(
   def: BaseGridDef,
   query: QueryState,
-  target: OfferTarget,
-  context: OfferContext,
+  target: AvailabilityTarget,
+  context: AvailabilityContext,
 ): UnavailableReason {
   if (target.kind === "search") {
     return describeQuery(query, "search_alone", null);
@@ -840,11 +845,11 @@ function stateKey(query: QueryState): string {
 export function listControlActions(
   def: BaseGridDef,
   query: QueryState,
-  context: OfferContext,
+  context: AvailabilityContext,
 ): QueryAction[] {
   const actions: QueryAction[] = [{ type: "reset" }];
-  for (const { field, op, offered } of listOpListings(def, query, context)) {
-    if (offered) {
+  for (const { field, op, available } of listOpListings(def, query, context)) {
+    if (available) {
       actions.push({ type: "setFilter", filter: createProbeFilter(field, op) });
     }
   }
@@ -860,30 +865,30 @@ export function listControlActions(
       });
     }
   }
-  const offers = listCoreOffers(def, query, context);
-  for (const field of offers.sorts) {
+  const availability = listCoreAvailability(def, query, context);
+  for (const field of availability.sorts) {
     actions.push({ type: "setSort", field, direction: "asc" });
     actions.push({ type: "setSort", field, direction: "desc" });
   }
-  if (offers.combineOr) {
+  if (availability.combineOr) {
     actions.push({ type: "setCombine", combine: "or" });
   }
   if (query.combine === "or") {
     actions.push({ type: "setCombine", combine: "and" });
   }
-  for (const field of offers.groups) {
+  for (const field of availability.groups) {
     actions.push({ type: "setGroup", field });
   }
   if (query.group.length > 0) {
     actions.push({ type: "setGroup", field: null });
   }
-  for (const field of offers.subgroups) {
+  for (const field of availability.subgroups) {
     actions.push({ type: "setSubgroup", field });
   }
   if (query.group.length > 1) {
     actions.push({ type: "setSubgroup", field: null });
   }
-  if (offers.search) {
+  if (availability.search) {
     actions.push({ type: "setSearch", value: "xxx" });
   }
   if (query.search !== null) {
@@ -894,7 +899,7 @@ export function listControlActions(
 
 export function enumerateReachableStates(
   def: BaseGridDef,
-  context: OfferContext,
+  context: AvailabilityContext,
 ): QueryState[] {
   const start = defaultQuery(def);
   const seen = new Map<string, QueryState>([[stateKey(start), start]]);

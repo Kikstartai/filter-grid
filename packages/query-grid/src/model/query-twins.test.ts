@@ -1,12 +1,12 @@
 import { describe, expect, test } from "bun:test";
 
-import type { OfferContext } from "./capabilities.ts";
+import type { AvailabilityContext } from "./capabilities.ts";
 import { TEST_DEF } from "./grid-def.fixture.ts";
 import { memoryCapabilities } from "./memory-source.ts";
 import { applyAction, defaultQuery } from "./query-actions.ts";
 import type { QueryState } from "./query-state.ts";
 
-const CONTEXT: OfferContext = {
+const CONTEXT: AvailabilityContext = {
   capabilities: memoryCapabilities(TEST_DEF),
   allSearchMatchesLoaded: true,
   narrowed: null,

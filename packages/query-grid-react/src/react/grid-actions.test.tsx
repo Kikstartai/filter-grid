@@ -19,9 +19,9 @@ import {
   type QueryGridState,
 } from "./query-grid-context.tsx";
 import {
-  useReorderOffer,
+  useReorderAvailability,
   useRowSelection,
-  type ReorderOffer,
+  type ReorderAvailability,
   type RowSelection,
 } from "./query-grid-hooks.ts";
 import { StaticQueryGridProvider } from "./query-grid-provider.tsx";
@@ -160,11 +160,11 @@ describe("reorderRow", () => {
   });
 });
 
-describe("the reorder offer", () => {
-  function read(queryString: string, def = DEF): ReorderOffer | null {
-    const seen: (ReorderOffer | null)[] = [];
+describe("the reorder availability", () => {
+  function read(queryString: string, def = DEF): ReorderAvailability | null {
+    const seen: (ReorderAvailability | null)[] = [];
     function Readout() {
-      seen.push(useReorderOffer());
+      seen.push(useReorderAvailability());
       return null;
     }
     renderToStaticMarkup(
@@ -184,7 +184,7 @@ describe("the reorder offer", () => {
     expect(read("", { ...DEF, reorderField: undefined })).toBeNull();
   });
 
-  test("manual order is ready before a row is loaded, and any other sort offers the switch", () => {
+  test("manual order is ready before a row is loaded, and any other sort switches it", () => {
     expect(read("")).toEqual({ mode: "ready", reason: null });
     expect(read("sort=name.asc")).toEqual({ mode: "switch", reason: null });
     expect(read("sort=position.desc")).toEqual({
@@ -193,9 +193,9 @@ describe("the reorder offer", () => {
     });
   });
 
-  test("a grouped list is held with the reason, in the messages' words", () => {
+  test("a grouped list is unavailable with the reason, in the messages' words", () => {
     expect(read("group=kind")).toEqual({
-      mode: "held",
+      mode: "unavailable",
       reason: "Clear the grouping to reorder.",
     });
   });

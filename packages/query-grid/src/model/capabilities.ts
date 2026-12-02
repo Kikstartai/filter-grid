@@ -37,7 +37,7 @@ export interface NarrowedState extends NarrowedResult {
   orBasis: string;
 }
 
-export interface OfferContext {
+export interface AvailabilityContext {
   capabilities: DataSourceCapabilities;
   allSearchMatchesLoaded: boolean;
   narrowed?: NarrowedState | null;

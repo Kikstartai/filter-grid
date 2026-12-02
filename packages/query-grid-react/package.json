@@ -1,7 +1,7 @@
 {
   "name": "@kikstart/query-grid-react",
   "version": "0.4.0",
-  "description": "React components for query-grid on UI SDK: controlled base components, and a filter and data grid bound to a query state that only offers what an index answers.",
+  "description": "React components for query-grid on UI SDK: controlled base components, and a filter and data grid bound to a query state that only allows what an index answers.",
   "keywords": [
     "react",
     "data-grid",

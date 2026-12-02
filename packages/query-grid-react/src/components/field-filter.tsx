@@ -909,7 +909,7 @@ export function FieldFilter(props: FieldFilterProps) {
   const listed = ops.some((item) => item.op === op)
     ? ops
     : [...ops, { op, disabled: true }];
-  const offer = listed.find((item) => item.op === op);
+  const current = listed.find((item) => item.op === op);
   const chooseOp = (next: FilterOp) => {
     setPicked(next);
     if (getOperatorShape(next) === "none") {
@@ -939,8 +939,8 @@ export function FieldFilter(props: FieldFilterProps) {
         field={field}
         op={op}
         filter={filter}
-        minLength={offer?.minLength}
-        disabled={disabled || (offer?.disabled === true && filter === null)}
+        minLength={current?.minLength}
+        disabled={disabled || (current?.disabled === true && filter === null)}
         loadOptions={props.loadOptions}
         valueLabels={props.valueLabels}
         onOptionPick={props.onOptionPick}

@@ -6,7 +6,7 @@ import {
   getSavedView,
   isViewModified,
   listFilterChips,
-  listOffers,
+  listAvailability,
   resolveReorderState,
   type BaseGridDef,
   type CountState,
@@ -15,9 +15,9 @@ import {
   type FilterChip,
   type GridLimits,
   type GridView,
-  type OfferContext,
-  type Offers,
-  type OfferTarget,
+  type AvailabilityContext,
+  type Availability,
+  type AvailabilityTarget,
   type QueryScope,
   type QueryState,
   type ReorderMode,
@@ -56,8 +56,8 @@ export interface SavedViewsModel {
   modified: boolean;
 }
 
-export interface OfferState {
-  offered: boolean;
+export interface AvailabilityState {
+  available: boolean;
   reason: string | null;
 }
 
@@ -76,29 +76,34 @@ export function useGridView(): GridView {
   return useStoreValue(query.subscribe, query.getView);
 }
 
-export function useOfferContext(): OfferContext {
-  const { offer } = useQueryGridState();
-  return useStoreValue(offer.subscribe, offer.getState);
+export function useAvailabilityContext(): AvailabilityContext {
+  const { availability } = useQueryGridState();
+  return useStoreValue(availability.subscribe, availability.getState);
 }
 
-const offersByQuery = new WeakMap<QueryState, WeakMap<OfferContext, Offers>>();
+const availabilityByQuery = new WeakMap<
+  QueryState,
+  WeakMap<AvailabilityContext, Availability>
+>();
 
-function readOffers(
+function readAvailability(
   def: BaseGridDef,
   query: QueryState,
-  context: OfferContext,
-): Offers {
+  context: AvailabilityContext,
+): Availability {
   const byContext =
-    offersByQuery.get(query) ?? new WeakMap<OfferContext, Offers>();
-  offersByQuery.set(query, byContext);
-  const offers = byContext.get(context) ?? listOffers(def, query, context);
-  byContext.set(context, offers);
-  return offers;
+    availabilityByQuery.get(query) ??
+    new WeakMap<AvailabilityContext, Availability>();
+  availabilityByQuery.set(query, byContext);
+  const availability =
+    byContext.get(context) ?? listAvailability(def, query, context);
+  byContext.set(context, availability);
+  return availability;
 }
 
-export function useOffers(): Offers {
+export function useAvailability(): Availability {
   const { def } = useQueryGridMeta();
-  return readOffers(def, useQueryState(), useOfferContext());
+  return readAvailability(def, useQueryState(), useAvailabilityContext());
 }
 
 export function useRowsState(): RowsState {
@@ -131,37 +136,42 @@ export function useLimitsState(): GridLimits | null {
   return useStoreValue(limits.subscribe, limits.getState);
 }
 
-function isOffered(offers: Offers, target: OfferTarget): boolean {
+function isAvailable(
+  availability: Availability,
+  target: AvailabilityTarget,
+): boolean {
   switch (target.kind) {
     case "search":
-      return offers.search;
+      return availability.search;
     case "combine":
-      return offers.combineOr;
+      return availability.combineOr;
     case "filter":
-      return (offers.filters[target.field] ?? []).some(
-        (offer) => offer.op === target.op && offer.offered,
+      return (availability.filters[target.field] ?? []).some(
+        (entry) => entry.op === target.op && entry.available,
       );
     case "group":
-      return offers.groups.includes(target.field);
+      return availability.groups.includes(target.field);
     case "subgroup":
-      return offers.subgroups.includes(target.field);
+      return availability.subgroups.includes(target.field);
     case "sort":
-      return offers.sorts.includes(target.field);
+      return availability.sorts.includes(target.field);
     case "thenBy":
-      return offers.thenBy.includes(target.field);
+      return availability.thenBy.includes(target.field);
   }
 }
 
-export function useOfferState(target: OfferTarget): OfferState {
+export function useAvailabilityState(
+  target: AvailabilityTarget,
+): AvailabilityState {
   const { def } = useQueryGridMeta();
   const messages = useMessages();
   const locale = useLocale();
   const query = useQueryState();
-  const context = useOfferContext();
-  const offered = isOffered(useOffers(), target);
+  const context = useAvailabilityContext();
+  const available = isAvailable(useAvailability(), target);
   return {
-    offered,
-    reason: offered
+    available,
+    reason: available
       ? null
       : formatReason(
           messages,
@@ -266,20 +276,24 @@ export function useMatchingCount(): string | null {
     : null;
 }
 
-export interface ReorderOffer {
+export interface ReorderAvailability {
   mode: ReorderMode;
   reason: string | null;
 }
 
-export function useReorderOffer(): ReorderOffer | null {
+export function useReorderAvailability(): ReorderAvailability | null {
   const { def, source } = useQueryGridMeta();
   const messages = useMessages();
   const locale = useLocale();
   const query = useQueryState();
-  const context = useOfferContext();
-  const offers = useOffers();
+  const context = useAvailabilityContext();
+  const availability = useAvailability();
   const field = getReorderField(def)?.key ?? "";
-  const state = resolveReorderState(def, query, offers.sorts.includes(field));
+  const state = resolveReorderState(
+    def,
+    query,
+    availability.sorts.includes(field),
+  );
   if (!state) {
     return null;
   }

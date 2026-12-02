@@ -2,7 +2,6 @@ import {
   validateFilterOps,
   formatProblem,
   getField,
-  getReorderField,
   getSortField,
   GROUP_LIMIT,
   isCombineOr,
@@ -11,7 +10,7 @@ import {
   isValidFieldValue,
   readRowKey,
   resolveKeyField,
-  listFacetFields,
+  listReadFields,
   listSearchFields,
   PAGE_LIMIT_MAX,
   resolveFieldKind,
@@ -159,11 +158,6 @@ function requireField(def: PostgresGridDef, key: string): BaseFieldDef {
 
 function requireSortField(def: PostgresGridDef, key: string): BaseFieldDef {
   return getSortField(def, key) ?? requireField(def, key);
-}
-
-function listReadFields(def: PostgresGridDef): BaseFieldDef[] {
-  const reorder = getReorderField(def);
-  return reorder ? [...def.fields, reorder] : def.fields;
 }
 
 function searchPart(field: BaseFieldDef, prefix: string): string {
@@ -547,6 +541,15 @@ export function buildRowSql(def: PostgresGridDef, id: string): SqlQuery {
   };
 }
 
+export function buildRowsSql(def: PostgresGridDef, ids: string[]): SqlQuery {
+  const keyField = requireField(def, resolveKeyField(def));
+  const params = new Params();
+  return {
+    text: `SELECT ${selectList(def)} FROM ${from(def)} WHERE ${column(keyField.key)} = ANY(${params.addList(ids, keyField)})`,
+    values: params.values,
+  };
+}
+
 export function buildCappedCountSql(
   def: PostgresGridDef,
   query: QueryState,
@@ -591,10 +594,6 @@ export function buildTotalSql(
     text: `SELECT count(*)::float8 AS count${sumList(def)} FROM ${from(def)}${whereClause(clauses)}`,
     values: params.values,
   };
-}
-
-export function listFacetKeys(def: PostgresGridDef): string[] {
-  return listFacetFields(def).map((field) => field.key);
 }
 
 // Each field is counted under the other filters and never its own, so a facet shows what picking another of its values would give.

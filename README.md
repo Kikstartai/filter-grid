@@ -143,7 +143,7 @@ The library does not predict how long a query takes. As an optional backstop, gi
 | `GET /transitions` | `[[from, to]]`, for the board                                                                                                                               | `moves.transitions`                        |
 | `POST /lane`       | `{ id, to }` moves one row to another lane and returns it; `to` is checked against `laneField`                                                              | `moves.change`                             |
 | `POST /order`      | `{ id, after, before, lane? }` moves one row in a manual order, and with `lane` into that lane first, and returns the rows that changed (see "Row reorder") | a def with `reorderField`; `moves.reorder` |
-| `POST /edit`       | `{ edits: [{ id, field, value, expected }] }` writes every cell or none and answers `{ saved: true, rows }` or `{ saved: false, failures }` (see "Editing")       | the `edit` option                          |
+| `POST /edit`       | `{ edits: [{ id, field, value, expected }] }` writes every cell or none and answers `{ saved: true, rows }` or `{ saved: false, failures }` (see "Editing") | the `edit` option                          |
 
 - A refusal is a 400, a refused transition or a `move_conflict` a 409, an omitted hook or an unknown route a 404, the wrong method a 405, an aborted request a 499, and anything else a 500 that carries no detail.
 - A `POST` body is read only as `application/json`, so a form posted from another site never reaches a hook.
@@ -726,7 +726,7 @@ export const STAGES_GRID_DEF = {
 
 With a `laneField` and a `reorderField`, the board's lanes are in manual order, whatever the grid's sort, like cards on a Trello board. Drag a card up or down its lane, or press Space, the arrows and Space, and the order is saved; a card dropped into another lane takes the place it was dropped at.
 
-- **The def implies the index `{ filter: [laneField], sort: [reorderField] }`** beside the plain reorder index. When the lane queries cannot run in manual order, the lanes fall back to the default sort and a card moves between lanes only.
+- **The def implies the index `{ filter: [laneField], sort: [reorderField] }`** beside the plain reorder index. When the lane queries cannot run in manual order, the lanes keep the query's sort, or the default sort when the lanes cannot run that, and a card moves between lanes only.
 - **A move within a lane** is the grid's `RowMove` to `POST /order`. The order is one column across the table, and the new value sits halfway between the card and its neighbour in the whole table, so it lands in the right place in the lane.
 - **A move into another lane** is `POST /order` with `lane`. The handler calls `moves.change` first, so every lane change runs the application's own checks and side effects (an authorization, an audit row, an `updated_at`) however the card was moved, and the hook's refusal is the answer. Then it calls `moves.reorder` for the place. A move into an empty lane has no neighbour, so it is `POST /lane` alone. Without `moves` a lane is a 404.
 - **`move_conflict`.** A move whose row or neighbour is gone is one 409 `move_conflict` with no params, so the answer says nothing of which rows exist. The client never allows a move the transitions forbid, so this only means what the user saw was out of date: the grid reloads its rows, the board reloads both lanes, and both say the rows changed.

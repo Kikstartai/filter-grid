@@ -331,17 +331,6 @@ export const AR_MESSAGES: QueryGridMessages = {
     too_many_edits: ({ max }) =>
       `الحد الأقصى للخلايا المحفوظة في المرة: ${max}.`,
     unindexed_query: () => "لا تسمح هذه الشبكة بهذا الاستعلام.",
-    filter_unindexed: ({ field, op }) =>
-      `لا يجيب أي فهرس عن «${op}» على ${field}.`,
-    sort_unindexed: ({ field }) => `لا يفرز أي فهرس حسب ${field}.`,
-    then_by_unindexed: ({ field }) =>
-      `لا يفرز أي فهرس حسب ${field} بعد الفرز الحالي.`,
-    combine_unindexed: () => "لا يجيب أي فهرس عن «مطابقة أيٍّ» في هذه الشبكة.",
-    search_unindexed: () => "لا يجيب أي فهرس عن البحث في هذه الشبكة.",
-    group_unindexed: () => "لا يجيب أي فهرس عن التجميع في هذه الشبكة.",
-    count_unindexed: () => "لا يجيب أي فهرس عن العدّ الدقيق في هذه الشبكة.",
-    totals_unindexed: () => "لا يجيب أي فهرس عن المجاميع في هذه الشبكة.",
-    facets_unindexed: () => "لا يجيب أي فهرس عن هذه الأعداد في هذه الشبكة.",
     unknown_field: ({ field }) => `حقل غير معروف: ${field}.`,
     invalid_value: ({ field }) => `قيمة غير صالحة للحقل ${field}.`,
     too_many_values: ({ field, max }) => `${field} يأخذ ${max} قيم على الأكثر.`,

@@ -91,6 +91,7 @@ export {
   resolveKeyField,
   listTotalFields,
   getReorderField,
+  listReadFields,
   getSortField,
   isManualOrderField,
   resolveMaxValues,
@@ -259,21 +260,17 @@ export {
   type RowsState,
 } from "./model/row-store.ts";
 export {
-  hasFilterOps,
-  hasValidSort,
   indexId,
   isCombineOr,
   isGroupField,
-  isGroupShape,
   isOpIndexed,
   isOverlapField,
   isQueryRunnable,
   isTextField,
-  listFilterOps,
   listGridCapabilities,
-  listSortOrders,
-  listThenByFields,
   validateQueryIndexes,
+  validateSummary,
+  type SummaryKind,
 } from "./model/indexes.ts";
 export {
   INDEX_RULE_CODES,

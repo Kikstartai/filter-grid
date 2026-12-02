@@ -5,7 +5,6 @@ import { useEffect, useState, type ReactNode } from "react";
 import {
   createGroupStore,
   encodeQuery,
-  explainUnavailable,
   formatAverage,
   formatSum,
   getField,
@@ -49,12 +48,12 @@ import {
   type QueryGridMessages,
 } from "../components/messages.tsx";
 import { useStoreValue } from "../components/use-store-value.ts";
-import { formatReason } from "../react/query-grid-format.ts";
 import {
   useColumns,
   useRowsState,
   useMatchingCount,
   useCapabilities,
+  useExplain,
   useAvailability,
   useQueryState,
   useReorderAvailability,
@@ -156,12 +155,9 @@ function useGridReorder() {
 }
 
 function useSortReasons(): Record<string, string> {
-  const { def, source } = useQueryGridMeta();
-  const messages = useMessages();
-  const query = useQueryState();
-  const capabilities = useCapabilities();
+  const explain = useExplain();
   const availability = useAvailability();
-  const { sortFields, thenByFields } = source.capabilities;
+  const { sortFields, thenByFields } = useCapabilities();
   const unavailable = [...new Set([...sortFields, ...thenByFields])].filter(
     (key) =>
       !availability.sorts.includes(key) && !availability.thenBy.includes(key),
@@ -169,15 +165,10 @@ function useSortReasons(): Record<string, string> {
   return Object.fromEntries(
     unavailable.map((key) => [
       key,
-      formatReason(
-        messages,
-        def,
-        explainUnavailable(
-          query,
-          { kind: sortFields.includes(key) ? "sort" : "thenBy", field: key },
-          capabilities,
-        ),
-      ),
+      explain({
+        kind: sortFields.includes(key) ? "sort" : "thenBy",
+        field: key,
+      }),
     ]),
   );
 }

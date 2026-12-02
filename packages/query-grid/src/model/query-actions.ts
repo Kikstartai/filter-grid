@@ -450,7 +450,6 @@ function listCoreAvailability(
     ),
     combineOr:
       capabilities.combineOr &&
-      all &&
       isAvailable(
         def,
         query,

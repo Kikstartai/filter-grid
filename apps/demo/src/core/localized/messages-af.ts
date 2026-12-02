@@ -323,23 +323,6 @@ export const AF_MESSAGES: QueryGridMessages = {
     too_many_edits: (params) =>
       `Hoogstens ${params.max} ${selectParamPlural(params, "max", { one: "sel", other: "selle" })} kan op een slag gestoor word.`,
     unindexed_query: () => "Hierdie rooster laat daardie navraag nie toe nie.",
-    filter_unindexed: ({ field, op }) =>
-      `Geen indeks beantwoord “${op}” op ${field} nie.`,
-    sort_unindexed: ({ field }) => `Geen indeks sorteer volgens ${field} nie.`,
-    then_by_unindexed: ({ field }) =>
-      `Geen indeks sorteer volgens ${field} ná die huidige sortering nie.`,
-    combine_unindexed: () =>
-      "Geen indeks beantwoord Pas enige op hierdie rooster nie.",
-    search_unindexed: () =>
-      "Geen indeks beantwoord die soektog op hierdie rooster nie.",
-    group_unindexed: () =>
-      "Geen indeks beantwoord groepering op hierdie rooster nie.",
-    count_unindexed: () =>
-      "Geen indeks beantwoord 'n presiese telling op hierdie rooster nie.",
-    totals_unindexed: () =>
-      "Geen indeks beantwoord totale op hierdie rooster nie.",
-    facets_unindexed: () =>
-      "Geen indeks beantwoord hierdie tellings op hierdie rooster nie.",
     unknown_field: ({ field }) => `Onbekende veld ${field}.`,
     invalid_value: ({ field }) => `Ongeldige waarde vir ${field}.`,
     too_many_values: ({ field, max }) =>

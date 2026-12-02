@@ -151,6 +151,11 @@ export function getReorderField(def: BaseGridDef): BaseFieldDef | null {
   return { key, label: key, type: "decimal", hidden: true };
 }
 
+export function listReadFields(def: BaseGridDef): BaseFieldDef[] {
+  const reorder = getReorderField(def);
+  return reorder ? [...def.fields, reorder] : def.fields;
+}
+
 export function isManualOrderField(def: BaseGridDef, key: string): boolean {
   return def.reorderField === key && getField(def, key) === null;
 }

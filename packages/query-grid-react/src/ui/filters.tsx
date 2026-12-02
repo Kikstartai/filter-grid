@@ -3,7 +3,6 @@
 import { useState, type ReactNode } from "react";
 
 import {
-  explainUnavailable,
   getFieldFilter,
   getFieldLabel,
   hasFixedValues,
@@ -46,6 +45,7 @@ import {
   useEditMode,
   useFilterChips,
   useCapabilities,
+  useExplain,
   useAvailabilityState,
   useAvailability,
   useQueryState,
@@ -159,6 +159,7 @@ export function SortControl() {
   const query = useQueryState();
   const capabilities = useCapabilities();
   const availability = useAvailability();
+  const explain = useExplain();
   const { dispatch } = useQueryGridActions();
   const available = availability.sorts.length > 0;
   const [lead] = query.sort;
@@ -188,15 +189,7 @@ export function SortControl() {
             label: getFieldLabel(def, key),
             disabled: unavailable,
             reason: unavailable
-              ? formatReason(
-                  messages,
-                  def,
-                  explainUnavailable(
-                    query,
-                    { kind: "thenBy", field: key },
-                    capabilities,
-                  ),
-                )
+              ? explain({ kind: "thenBy", field: key })
               : null,
           };
         })}
@@ -205,19 +198,7 @@ export function SortControl() {
       }
       onSortRemove={(field) => dispatch({ type: "removeSort", field })}
       disabled={!available}
-      reason={
-        available
-          ? null
-          : formatReason(
-              messages,
-              def,
-              explainUnavailable(
-                query,
-                { kind: "sort", field: lead.field },
-                capabilities,
-              ),
-            )
-      }
+      reason={available ? null : explain({ kind: "sort", field: lead.field })}
     />
   );
 }
@@ -230,19 +211,14 @@ export function GroupControl() {
   const availability = useAvailability();
   const { dispatch } = useQueryGridActions();
   const editing = useEditMode();
+  const explainTarget = useExplain();
   const fields = capabilities.groupFields;
   if (fields.length === 0) {
     return null;
   }
   const [lead = null, second = null] = query.group;
   const explain = (target: AvailabilityTarget) =>
-    editing
-      ? messages.editUnavailable
-      : formatReason(
-          messages,
-          def,
-          explainUnavailable(query, target, capabilities),
-        );
+    editing ? messages.editUnavailable : explainTarget(target);
   const thenFields = capabilities.groupFields.filter((key) => key !== lead);
   const unavailable =
     lead === null && (editing || availability.groups.length === 0);

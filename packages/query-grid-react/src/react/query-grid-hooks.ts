@@ -170,24 +170,25 @@ function isTargetAvailable(
   }
 }
 
-export function useAvailabilityState(
-  target: AvailabilityTarget,
-): AvailabilityState {
+export function useExplain(): (target: AvailabilityTarget) => string {
   const { def } = useQueryGridMeta();
   const messages = useMessages();
   const query = useQueryState();
   const capabilities = useCapabilities();
+  return (target) =>
+    formatReason(
+      messages,
+      def,
+      explainUnavailable(query, target, capabilities),
+    );
+}
+
+export function useAvailabilityState(
+  target: AvailabilityTarget,
+): AvailabilityState {
+  const explain = useExplain();
   const available = isTargetAvailable(useAvailability(), target);
-  return {
-    available,
-    reason: available
-      ? null
-      : formatReason(
-          messages,
-          def,
-          explainUnavailable(query, target, capabilities),
-        ),
-  };
+  return { available, reason: available ? null : explain(target) };
 }
 
 export function useFilterChips(): LabelledChip[] {

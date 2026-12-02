@@ -254,12 +254,12 @@ async function readReorder(
 
 // A lane change always goes through the application's change hook, so its checks and side effects run before the application places the row.
 async function moveRow(
-  moves: GridMoves,
+  change: GridMoves["change"],
   reorder: NonNullable<GridMoves["reorder"]>,
   move: ReorderBody,
 ): Promise<GridRow[]> {
   if (move.lane !== undefined) {
-    await moves.change(move.id, move.lane);
+    await change(move.id, move.lane);
   }
   const changed = await reorder(move);
   if (changed.length === 0) {
@@ -491,12 +491,12 @@ export function createGridHandler(config: GridHandlerConfig): GridHandler {
         return config.moves.change(move.id, move.to);
       }
       case "order": {
-        const reorder = config.moves?.reorder;
-        if (!getReorderField(def) || !config.moves || !reorder) {
+        const moves = config.moves;
+        if (!getReorderField(def) || !moves?.reorder) {
           throw new QueryRejected("not_found");
         }
         const move = await readReorder(def, request);
-        return moveRow(config.moves, reorder, move);
+        return moveRow(moves.change, moves.reorder, move);
       }
       case "edit":
         if (!config.edit) {

@@ -596,17 +596,6 @@ export const DEFAULT_MESSAGES: QueryGridMessages = {
     too_many_edits: (params) =>
       `At most ${params.max} ${selectParamPlural(params, "max", { one: "cell", other: "cells" })} can be saved at once.`,
     unindexed_query: () => "This grid does not allow that query.",
-    filter_unindexed: ({ field, op }) =>
-      `No index answers “${op}” on ${field}.`,
-    sort_unindexed: ({ field }) => `No index sorts by ${field}.`,
-    then_by_unindexed: ({ field }) =>
-      `No index sorts by ${field} after the current sort.`,
-    combine_unindexed: () => "No index answers Match any on this grid.",
-    search_unindexed: () => "No index answers the search on this grid.",
-    group_unindexed: () => "No index answers grouping on this grid.",
-    count_unindexed: () => "No index answers an exact count on this grid.",
-    totals_unindexed: () => "No index answers totals on this grid.",
-    facets_unindexed: () => "No index answers these counts on this grid.",
     unknown_field: ({ field }) => `Unknown field ${field}.`,
     invalid_value: ({ field }) => `Invalid value for ${field}.`,
     too_many_values: (params) =>
@@ -804,7 +793,14 @@ export function formatProblemMessage(
   locale: string,
 ): string {
   const render = messages.errors[problem.code];
-  return render
-    ? render(formatParams(problem.params, locale))
-    : messages.errorFallback({ code: problem.code });
+  if (render) {
+    return render(formatParams(problem.params, locale));
+  }
+  if (Object.hasOwn(messages.reasons, problem.code)) {
+    return messages.reasons[problem.code as ReasonCode]({
+      label: String(problem.params.field ?? ""),
+      op: String(problem.params.op ?? ""),
+    });
+  }
+  return messages.errorFallback({ code: problem.code });
 }

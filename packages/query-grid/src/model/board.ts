@@ -87,7 +87,6 @@ export function getLaneQueries(
   if (!field?.options) {
     return null;
   }
-  const holdsAllRows = capabilities.holdsAllRows;
   const own = listFieldFilters(query, field.key);
   const others = query.filters.filter((filter) => filter.field !== field.key);
   const statuses = listKeptValues(field, own, listFixedValues(field) ?? []);
@@ -116,12 +115,11 @@ export function getLaneQueries(
   if (ordered && answerable(ordered)) {
     return ordered;
   }
-  const fallback = laneQueries(
-    holdsAllRows
-      ? { ...query, cursor: null }
-      : { ...query, sort: def.defaultSort, cursor: null },
+  return (
+    [query.sort, def.defaultSort]
+      .map((sort) => laneQueries({ ...query, sort, cursor: null }))
+      .find(answerable) ?? null
   );
-  return answerable(fallback) ? fallback : null;
 }
 
 function sameLanes(

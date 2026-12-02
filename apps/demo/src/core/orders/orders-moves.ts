@@ -2,6 +2,7 @@ import { ORDER_DIGITS, type GridRow } from "@kikstart/query-grid";
 import type { ReorderBody } from "@kikstart/query-grid/http";
 import {
   buildRowSql,
+  buildRowsSql,
   QueryRejected,
   type SqlExecutor,
   type SqlQuery,
@@ -72,13 +73,15 @@ export async function moveOrderRank(
   const changed = await execute<{ id: string }>(
     buildRankMoveSql(ORDERS_GRID_DEF.table, move),
   );
-  const rows = await Promise.all(
-    changed.map(async ({ id }) => {
-      const [row] = await execute<GridRow>(buildRowSql(ORDERS_GRID_DEF, id));
-      return row;
-    }),
+  if (changed.length === 0) {
+    return [];
+  }
+  return execute<GridRow>(
+    buildRowsSql(
+      ORDERS_GRID_DEF,
+      changed.map(({ id }) => id),
+    ),
   );
-  return rows.filter((row) => row !== undefined);
 }
 
 export async function changeOrderStatus(
@@ -87,7 +90,7 @@ export async function changeOrderStatus(
   to: string,
 ): Promise<GridRow> {
   const updated = await execute<{ id: string }>({
-    text: `UPDATE orders t SET ${ORDERS_LANE_FIELD} = $2, updated_at = now()
+    text: `UPDATE ${ORDERS_GRID_DEF.table} t SET ${ORDERS_LANE_FIELD} = $2, updated_at = now()
            WHERE t.id = $1::uuid
              AND EXISTS (
                SELECT 1 FROM order_status_transitions x

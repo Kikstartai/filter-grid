@@ -1,8 +1,9 @@
 import {
   getField,
   GROUP_LIMIT,
-  isIndexEnforced,
+  listFacetFields,
   toGroupValue,
+  validateSummary,
   type CountResult,
   type FacetCount,
   type GridRow,
@@ -21,7 +22,6 @@ import {
   buildGroupSql,
   buildPageSql,
   buildTotalSql,
-  listFacetKeys,
   QueryRejected,
   sumColumn,
   toPageResult,
@@ -43,13 +43,24 @@ type SummedRow = Record<string, string | number | null>;
 function readSums(
   def: PostgresGridDef,
   row: SummedRow,
+  prefix = "",
 ): Record<string, number> {
   return Object.fromEntries(
     (def.totalFields ?? []).map((field) => [
       field,
-      Number(row[sumColumn(field)]),
+      Number(row[`${prefix}${sumColumn(field)}`]),
     ]),
   );
+}
+
+function readLabel(value: string | number | null | undefined): string | null {
+  return value === undefined || value === null ? null : String(value);
+}
+
+function assertSummary(def: PostgresGridDef, kind: "count" | "facets"): void {
+  if (validateSummary(def, kind)) {
+    throw new QueryRejected(`${kind}_unindexed`);
+  }
 }
 
 export async function listGridPage(
@@ -115,10 +126,8 @@ export async function getGridCount(
   signal?: AbortSignal,
 ): Promise<CountResult> {
   assertDeclared(def, query);
-  if (exact && isIndexEnforced(def)) {
-    throw new QueryRejected("count_unindexed");
-  }
   if (exact) {
+    assertSummary(def, "count");
     const [row] = await execute<{ count: number }>(
       buildExactCountSql(def, query),
       signal,
@@ -148,13 +157,9 @@ export async function listGridTotals(
   if (totals.length === 0) {
     return [];
   }
-  if (isIndexEnforced(def)) {
-    return totals.map((field) => ({
-      field,
-      available: false,
-      code: "totals_unindexed",
-      params: {},
-    }));
+  const problem = validateSummary(def, "totals");
+  if (problem) {
+    return totals.map((field) => ({ field, available: false, ...problem }));
   }
   const [row] = await execute<SummedRow>(buildTotalSql(def, query), signal);
   const sums = readSums(def, row);
@@ -174,11 +179,9 @@ export async function listFacetCounts(
   signal?: AbortSignal,
 ): Promise<FacetCount[]> {
   assertDeclared(def, query);
-  if (isIndexEnforced(def)) {
-    throw new QueryRejected("facets_unindexed");
-  }
+  assertSummary(def, "facets");
   const perField = await Promise.all(
-    listFacetKeys(def).map(async (key) => {
+    listFacetFields(def).map(async ({ key }) => {
       const rows = await execute<SummedRow>(
         buildFacetSql(def, query, key),
         signal,
@@ -212,24 +215,11 @@ function toGroupHeader(
 ): GroupHeader {
   return {
     value,
-    label:
-      row.label === undefined || row.label === null ? null : String(row.label),
+    label: readLabel(row.label),
     count: Number(row.count),
     capped: false,
     sums: readSums(def, row),
   };
-}
-
-function readParentSums(
-  def: PostgresGridDef,
-  row: SummedRow,
-): Record<string, number> {
-  return Object.fromEntries(
-    (def.totalFields ?? []).map((field) => [
-      field,
-      Number(row[`parent_${sumColumn(field)}`]),
-    ]),
-  );
 }
 
 function nestGroups(
@@ -250,15 +240,12 @@ function nestGroups(
     const parent = parents.get(value) ?? {
       ...toGroupHeader(def, row, value),
       count: Number(row.parent_count),
-      sums: readParentSums(def, row),
+      sums: readSums(def, row, "parent_"),
       children: [],
     };
     parent.children?.push({
       ...toGroupHeader(def, row, subvalue),
-      label:
-        row.sublabel === undefined || row.sublabel === null
-          ? null
-          : String(row.sublabel),
+      label: readLabel(row.sublabel),
     });
     parents.set(value, parent);
   }
@@ -271,13 +258,6 @@ export async function listGridGroups(
   query: QueryState,
   signal?: AbortSignal,
 ): Promise<GroupsResult> {
-  assertDeclared(def, query);
-  const [key] = query.group;
-  if (key === undefined) {
-    throw new QueryRejected("invalid_value", "invalid_value", {
-      field: "group",
-    });
-  }
   const rows = await execute<GroupRow>(buildGroupSql(def, query), signal);
   if (query.group.length > 1) {
     const kept = rows.filter((row) => Number(row.parent_rank) <= GROUP_LIMIT);
@@ -287,7 +267,7 @@ export async function listGridGroups(
       truncated: kept.length < rows.length,
     };
   }
-  const field = getField(def, key);
+  const field = getField(def, query.group[0]);
   return {
     groups: rows.slice(0, GROUP_LIMIT).flatMap((row) => {
       const value = toGroupValue(field, row.value);

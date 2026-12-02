@@ -84,7 +84,7 @@ async function openBoard(source: DataSource): Promise<BoardStore> {
 }
 
 describe("lane queries", () => {
-  test("each facet value gets the default sort with that value alone", () => {
+  test("each facet value keeps the query's sort with that value alone", () => {
     const sorted: QueryState = {
       ...BASE,
       sort: [{ field: "total", direction: "asc" }],
@@ -92,7 +92,7 @@ describe("lane queries", () => {
     expect(listLanes(sorted)).toEqual(["open", "done"]);
     expect(getLaneQueries(TEST_DEF, sorted, CAPABILITIES)?.get("open")).toEqual(
       {
-        ...BASE,
+        ...sorted,
         filters: [{ field: "status", op: "any_of", values: ["open"] }],
       },
     );

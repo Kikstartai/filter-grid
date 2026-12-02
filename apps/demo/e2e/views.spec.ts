@@ -152,9 +152,9 @@ test("URL round-trip", async ({ page }) => {
     "/orders?f.status_code.any_of=shipped&f.region.any_of=gauteng&sort=created_at.asc&view=list",
   );
   await openGrid(page, "/orders?f.total.not_equals=100000");
-  await expect.poll(() => urlPath(page)).toBe("/orders");
   await expect(page.locator("[data-chip]")).toHaveCount(1);
   await expect(countValue(page)).toHaveAttribute("data-count", "10000");
+  expect(await urlPath(page)).toBe("/orders?f.total.not_equals=100000");
 });
 
 test("virtualised board columns page by 50", async ({ page }) => {

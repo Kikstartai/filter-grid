@@ -174,3 +174,41 @@ export async function rowGaps(
     };
   });
 }
+
+interface UrlWrite {
+  method: string;
+  from: string;
+  to: string;
+}
+
+// Next may replace an entry with the same URL, so only a push or a replace that moves the URL counts as a write.
+export async function watchUrl(page: Page, rowsPath: string) {
+  const rows: string[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    if (url.pathname === rowsPath) {
+      rows.push(url.search);
+    }
+  });
+  await page.evaluate(() => {
+    const writes: UrlWrite[] = [];
+    for (const method of ["pushState", "replaceState"] as const) {
+      const original = history[method].bind(history);
+      history[method] = (...args: Parameters<History["pushState"]>) => {
+        const from = location.search;
+        original(...args);
+        writes.push({ method, from, to: location.search });
+      };
+    }
+    Object.assign(window, { qgWrites: writes });
+  });
+  return {
+    rows,
+    changes: () =>
+      page.evaluate(() =>
+        (window as unknown as { qgWrites: UrlWrite[] }).qgWrites.filter(
+          (write) => write.method === "pushState" || write.from !== write.to,
+        ),
+      ),
+  };
+}

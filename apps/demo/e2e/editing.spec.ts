@@ -1,6 +1,14 @@
 import type { Locator, Page } from "@playwright/test";
 
-import { countValue, expect, open, openGrid, test, total } from "./fixtures";
+import {
+  countValue,
+  expect,
+  open,
+  openGrid,
+  test,
+  total,
+  watchUrl,
+} from "./fixtures";
 
 const FIRST_TITLE = "Review pricing page";
 
@@ -11,6 +19,7 @@ const changes = (page: Page) => page.locator("[data-edit-changes]");
 const editBar = (page: Page) => page.locator("[data-part=edit-bar]");
 const save = (page: Page) => page.locator("[data-edit-save]");
 const prompt = (page: Page) => page.locator("[data-part=edit-prompt]");
+const discarded = (page: Page) => page.locator("[data-part=edit-discarded]");
 
 async function startEditing(page: Page) {
   await openGrid(page, "/editing");
@@ -40,6 +49,30 @@ async function summary(page: Page): Promise<string[]> {
 
 async function caret(input: Locator): Promise<number | null> {
   return input.evaluate((el: HTMLInputElement) => el.selectionStart);
+}
+
+const HOME = /localhost:\d+\/$/;
+const READ = /\/editing$/;
+const EDITING = /\/editing\?edit=1$/;
+
+async function draftFirstTitle(page: Page, text: string) {
+  await expect(editBar(page)).toBeVisible();
+  await cell(page, 0, "title").click();
+  await page.keyboard.type(text);
+  await page.keyboard.press("Enter");
+  await expectChanges(page, 1);
+}
+
+async function arriveByLink(page: Page) {
+  await open(page, "/");
+  await page.locator('a[href="/editing"]').first().click();
+  await expect(page).toHaveURL(READ);
+  await page.locator("[data-edit-start]").click();
+}
+
+async function arriveInEditMode(page: Page) {
+  await open(page, "/");
+  await openGrid(page, "/editing?edit=1");
 }
 
 test("journey 1: typed drafts mark their cells and nothing else moves", async ({
@@ -101,53 +134,31 @@ test("journey 3: Cancel drops the drafts and ends Edit mode", async ({
   await expect(cell(page, 1, "title")).toHaveAttribute("data-active", "");
 });
 
-test("journey 4: a query change or Back with drafts asks first", async ({
+test("journey 4: in Edit mode the query controls are unavailable, and Back discards the drafts with a notice", async ({
   page,
 }) => {
-  await startEditing(page);
-  await cell(page, 0, "title").click();
-  await page.keyboard.type("Kept");
-  await page.keyboard.press("Enter");
-  await expectChanges(page, 1);
+  await arriveByLink(page);
+  await draftFirstTitle(page, "Dropped");
+  const reason = "Leave Edit mode to change this.";
+  await expect(page.locator('[data-facet="active"]')).toBeDisabled();
+  await expect(page.locator("[data-view=list]")).toBeDisabled();
+  await expect(
+    page.locator(`[aria-description="${reason}"]`).first(),
+  ).toBeVisible();
+  const watched = await watchUrl(page, "/api/tasks");
 
-  await page.locator('[data-facet="active"]').click();
-  await expect(prompt(page)).toContainText("You have 1 unsaved change");
-  await page.locator("[data-edit-prompt=keep]").click();
-  await expect(prompt(page)).toHaveCount(0);
-  await expect(page).not.toHaveURL(/f\.status/);
-  await expect(countValue(page)).toHaveAttribute("data-count", "120");
-  await expect(cell(page, 0, "title")).toHaveText("Kept");
-  await expectChanges(page, 1);
-
-  await page.locator('[data-facet="active"]').click();
-  await page.locator("[data-edit-prompt=save]").click();
-  await expect(prompt(page)).toHaveCount(0);
-  await expect(page).toHaveURL(/f\.status\.any_of=active/);
-  await expect(page).toHaveURL(/edit=1/);
-  await expect(editBar(page)).toBeVisible();
-  await expectChanges(page, 0);
-  await expect(countValue(page)).toHaveAttribute("data-count", "22");
-  await page.locator('[data-facet="active"]').click();
-  await expect(page).not.toHaveURL(/f\.status/);
-  await expect(cell(page, 0, "title")).toHaveText("Kept");
-
-  await page.locator('[data-facet="active"]').click();
-  await expect(page).toHaveURL(/f\.status\.any_of=active/);
-  const filtered = await cell(page, 0, "title").innerText();
-  await cell(page, 0, "title").click();
-  await page.keyboard.type("Dropped");
-  await page.keyboard.press("Enter");
-  await expectChanges(page, 1);
   await page.goBack();
-  await expect(prompt(page)).toContainText("You have 1 unsaved change");
-  await page.locator("[data-edit-prompt=discard]").click();
-  await expect(prompt(page)).toHaveCount(0);
-  await expect(page).not.toHaveURL(/f\.status/);
-  await expectChanges(page, 0);
-  await expect(countValue(page)).toHaveAttribute("data-count", "120");
+  await expect(page).toHaveURL(READ);
+  await expect(editBar(page)).toHaveCount(0);
+  await expect(discarded(page)).toHaveText("1 unsaved change was discarded.");
+  await expect(cell(page, 0, "title")).toHaveText(FIRST_TITLE);
   await expect(page.getByText("Dropped")).toHaveCount(0);
+  await expect(page.locator('[data-facet="active"]')).toBeEnabled();
+  expect(await watched.changes()).toEqual([]);
+
   await page.locator('[data-facet="active"]').click();
-  await expect(cell(page, 0, "title")).toHaveText(filtered);
+  await expect(page).toHaveURL(/f\.status\.any_of=active/);
+  await expect(discarded(page)).toHaveCount(0);
 });
 
 test("journey 5: a read-only cell takes no typing and says why", async ({
@@ -681,100 +692,54 @@ for (const [name, size] of [
     await page.keyboard.press("Enter");
     await expectWhole(page, "[data-part=edit-bar]", "2 changes");
     await expectStatusWhole(page);
-    await page.goBack();
-    await expectWhole(page, "[data-part=edit-prompt]", "2 unsaved changes");
-    await page.locator("[data-edit-prompt=keep]").click();
-    await expect(prompt(page)).toHaveCount(0);
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("ArrowUp");
     await page.keyboard.press("Delete");
     await expectWhole(page, "[data-part=edit-bar]", "1 to fix");
+    await page.goBack();
+    await expectWhole(
+      page,
+      "[data-part=edit-discarded]",
+      "2 unsaved changes were discarded.",
+    );
+    await expectStatusWhole(page);
   });
 }
 
-const HOME = /localhost:\d+\/$/;
-const READ = /\/editing$/;
-const EDITING = /\/editing\?edit=1$/;
-
-async function draftFirstTitle(page: Page, text: string) {
-  await expect(editBar(page)).toBeVisible();
-  await cell(page, 0, "title").click();
-  await page.keyboard.type(text);
-  await page.keyboard.press("Enter");
-  await expectChanges(page, 1);
-}
-
-async function arriveByLink(page: Page) {
-  await open(page, "/");
-  await page.locator('a[href="/editing"]').first().click();
-  await expect(page).toHaveURL(READ);
-  await page.locator("[data-edit-start]").click();
-}
-
-async function arriveInEditMode(page: Page) {
-  await open(page, "/");
-  await openGrid(page, "/editing?edit=1");
-}
-
-test("a Back out of Edit mode asks first: Keep editing stays, Discard and Save go back", async ({
+test("a Back out of Edit mode discards the drafts once, and Forward comes back to Edit mode with none", async ({
   page,
 }) => {
   await arriveByLink(page);
   await draftFirstTitle(page, "Held");
-  await page.goBack();
-  await expect(prompt(page)).toContainText("You have 1 unsaved change");
-  await expect(page).toHaveURL(EDITING);
-  await page.locator("[data-edit-prompt=keep]").click();
-  await expect(prompt(page)).toHaveCount(0);
-  await expect(page).toHaveURL(EDITING);
-  await expect(cell(page, 0, "title")).toHaveText("Held");
   await cell(page, 1, "title").click();
   await page.keyboard.type("Held too");
   await page.keyboard.press("Enter");
   await expectChanges(page, 2);
-
   await page.goBack();
-  await expect(prompt(page)).toContainText("You have 2 unsaved changes");
-  await page.locator("[data-edit-prompt=discard]").click();
   await expect(page).toHaveURL(READ);
-  await expect(editBar(page)).toHaveCount(0);
+  await expect(discarded(page)).toHaveText("2 unsaved changes were discarded.");
   await expect(cell(page, 0, "title")).toHaveText(FIRST_TITLE);
-
-  await page.locator("[data-edit-start]").click();
-  await draftFirstTitle(page, "Saved on the way out");
+  await page.goForward();
+  await expect(page).toHaveURL(EDITING);
+  await expect(editBar(page)).toBeVisible();
+  await expectChanges(page, 0);
+  await expect(discarded(page)).toHaveCount(0);
   await page.goBack();
-  await expect(prompt(page)).toContainText("You have 1 unsaved change");
-  await page.locator("[data-edit-prompt=save]").click();
   await expect(page).toHaveURL(READ);
-  await expect(editBar(page)).toHaveCount(0);
-  await expect(cell(page, 0, "title")).toHaveText("Saved on the way out");
+  await expect(discarded(page)).toHaveCount(0);
   await page.goBack();
   await expect(page).toHaveURL(HOME);
 });
 
-test("a Back that would leave the page for another asks first, and all three buttons work", async ({
+test("a Back that leaves the page for another goes at once", async ({
   page,
 }) => {
   await arriveInEditMode(page);
-  await draftFirstTitle(page, "Held");
+  await draftFirstTitle(page, "Left behind");
   await page.goBack();
-  await expect(prompt(page)).toContainText("You have 1 unsaved change");
-  await expect(page).toHaveURL(EDITING);
-  await page.locator("[data-edit-prompt=keep]").click();
-  await expect(prompt(page)).toHaveCount(0);
-  await expect(page).toHaveURL(EDITING);
-  await expect(cell(page, 0, "title")).toHaveText("Held");
-  await expectChanges(page, 1);
-
-  await page.goBack();
-  await page.locator("[data-edit-prompt=discard]").click();
   await expect(page).toHaveURL(HOME);
   await expect(page.locator("[data-part=grid]")).toHaveCount(0);
-
-  await arriveInEditMode(page);
-  await draftFirstTitle(page, "Saved on the way out");
-  await page.goBack();
-  await expect(prompt(page)).toContainText("You have 1 unsaved change");
-  await page.locator("[data-edit-prompt=save]").click();
-  await expect(page).toHaveURL(HOME);
+  await expect(prompt(page)).toHaveCount(0);
 });
 
 test("with no drafts Back goes at once, and editing leaves no history entry behind", async ({

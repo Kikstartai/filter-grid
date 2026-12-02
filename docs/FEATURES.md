@@ -189,6 +189,7 @@ The orders grid in the demo is the reference for a server grid. None of this is 
 
 ## Performance
 
+- **Rows first.** The count, totals and facets wait for the first page of a new query before they ask, so a full-table summary never slows the rows.
 - **One interaction, a few reads.** One page, and the count, totals and facets only when something shows them.
 - **The application's cost.** A server grid costs what its functions cost; the demo bounds its own with the index check and the timeout.
 - **Virtualised everywhere.** The grid, the card list and every lane render only what is in view.

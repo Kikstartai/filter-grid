@@ -340,6 +340,7 @@ describe("the actions", () => {
       index: 0,
     });
     expect(moved.status).toBe("done");
+    await new Promise((resolve) => setTimeout(resolve, 10));
     expect(calls).toEqual([`move ${id} done`, "facets", "count", "total"]);
   });
 });

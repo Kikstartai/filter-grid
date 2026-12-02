@@ -20,9 +20,12 @@ export interface ResourceState<R> {
 
 type ResourceFetch<R> = (query: QueryState, signal: AbortSignal) => Promise<R>;
 
+export type ResourceGate = () => Promise<void>;
+
 interface ResourceOptions<R> {
   initial: R;
   keepResult?: boolean;
+  after?: ResourceGate;
 }
 
 export interface QueryResource<R> {
@@ -58,6 +61,11 @@ export function createQueryResource<R>(
       error: null,
     });
     try {
+      // A summary reads every matching row; asked beside the first page it would slow the rows the user is waiting for.
+      await options.after?.();
+      if (controller.signal.aborted) {
+        return;
+      }
       const result = await run(query, controller.signal);
       if (!controller.signal.aborted) {
         store.set({ ...store.get(), result, status: "idle", loaded: true });

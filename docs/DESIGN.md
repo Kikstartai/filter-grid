@@ -100,7 +100,7 @@ flowchart TB
   - `RowStore` loads cursor pages for the table and the list. A refused page keeps the rows it had and holds the problem.
   - `GroupStore` loads group headers, one or two levels, and a row store per open leaf.
   - `BoardStore` loads a row store and a count per lane, in manual order when the def has a `reorderField`, and hands moves to the application.
-  - Count, totals and facets are one type of resource (`createQueryResource`) that starts on its first subscriber, and asks for nothing when its function is absent.
+  - Count, totals and facets are one type of resource (`createQueryResource`) that starts on its first subscriber, and asks for nothing when its function is absent. They wait for the row store's page (`settled`) before they ask, so a full-table summary never slows the rows.
   - `LabelStore` holds lookup labels.
 - **Saved views.** A saved view is a name, a query string and column state. Applying one replaces the query store with a push, decoded like a URL.
 - **Derived data.** Chips (`listFilterChips`), CSV export from memory (`encodeCsv`), formatting and averages are pure functions over the query and results.

@@ -176,3 +176,30 @@ describe("the count store on the shared resource", () => {
     expect(counts.getState().result).toBeNull();
   });
 });
+
+describe("the summaries' gate", () => {
+  test("settled waits for the first page, and answers at once when nothing reads rows", async () => {
+    let release: () => void = () => undefined;
+    const source = createTestSource(SERVER, {
+      fetchPage: () =>
+        new Promise((resolve) => {
+          release = () => resolve({ rows: ROWS, nextCursor: null });
+        }),
+    });
+    const store = createQueryStore(TEST_DEF, SERVER, defaultQuery(TEST_DEF));
+    const idle = createRowStore(store, source, 50);
+    await idle.settled();
+    const rowStore = createRowStore(store, source, 50);
+    rowStore.subscribe(() => undefined);
+    let done = false;
+    const waiting = rowStore.settled().then(() => {
+      done = true;
+    });
+    await settle();
+    await settle();
+    expect(done).toBe(false);
+    release();
+    await waiting;
+    expect(done).toBe(true);
+  });
+});

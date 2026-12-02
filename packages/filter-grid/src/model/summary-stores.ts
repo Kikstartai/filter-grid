@@ -7,6 +7,7 @@ import type {
 import {
   createQueryResource,
   type QueryResource,
+  type ResourceGate,
   type ResourceState,
 } from "./query-resource.ts";
 import type { QueryStore } from "./query-store.ts";
@@ -31,13 +32,14 @@ export type FacetStore = ResourceStore<FacetCount[]>;
 export function createCountStore(
   store: QueryStore,
   source: DataSource,
+  after?: ResourceGate,
 ): CountStore {
   const supplied = source.features.count;
   const resource = createQueryResource<CountResult | null>(
     store,
     async (query, signal) =>
       supplied ? source.fetchCount(query, false, signal) : null,
-    { initial: null },
+    { initial: null, after },
   );
   return {
     getState: resource.getState,
@@ -56,25 +58,27 @@ export function createCountStore(
 export function createTotalStore(
   store: QueryStore,
   source: DataSource,
+  after?: ResourceGate,
 ): TotalStore {
   const supplied = source.features.totals;
   return createQueryResource<TotalResult[]>(
     store,
     async (query, signal) =>
       supplied ? source.fetchTotals(query, signal) : [],
-    { initial: [] },
+    { initial: [], after },
   );
 }
 
 export function createFacetStore(
   store: QueryStore,
   source: DataSource,
+  after?: ResourceGate,
 ): FacetStore {
   const supplied = source.features.facets;
   return createQueryResource<FacetCount[]>(
     store,
     async (query, signal) =>
       supplied ? source.fetchFacets(query, signal) : [],
-    { initial: [], keepResult: true },
+    { initial: [], keepResult: true, after },
   );
 }

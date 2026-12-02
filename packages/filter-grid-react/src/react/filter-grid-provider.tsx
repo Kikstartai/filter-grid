@@ -123,9 +123,9 @@ function createGridStores(
   return {
     query,
     rows,
-    count: createCountStore(query, source),
-    total: createTotalStore(query, source),
-    facet: createFacetStore(query, source),
+    count: createCountStore(query, source, rows.settled),
+    total: createTotalStore(query, source, rows.settled),
+    facet: createFacetStore(query, source, rows.settled),
     label: createLabelStore(query, source),
     columns,
     views,

@@ -13,7 +13,7 @@ import {
   TASKS_GRID_DEF,
 } from "../tasks-grid-def";
 import { TasksQueryProvider } from "../tasks-provider";
-import { TasksView } from "./tasks-view";
+import { TasksLayouts } from "./tasks-layouts";
 
 export function TasksWorkspace() {
   return (
@@ -41,7 +41,7 @@ export function TasksWorkspace() {
             facetFields={TASK_FACET_FIELDS}
             filterFields={TASK_FILTER_FIELDS}
           >
-            <TasksView />
+            <TasksLayouts />
           </WorkspaceParts>
         </TasksQueryProvider>
       </Suspense>

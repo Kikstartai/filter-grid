@@ -15,7 +15,7 @@ import {
   type RowsState,
   type FilterChip,
   type SourceLimits,
-  type GridView,
+  type GridLayout,
   type DataSourceCapabilities,
   type Availability,
   type AvailabilityTarget,
@@ -75,9 +75,9 @@ export function useQueryState(): QueryState {
   return useStoreValue(query.subscribe, query.getQuery);
 }
 
-export function useGridView(): GridView {
+export function useGridLayout(): GridLayout {
   const { query } = useFilterGridState();
-  return useStoreValue(query.subscribe, query.getView);
+  return useStoreValue(query.subscribe, query.getLayout);
 }
 
 export function useEditMode(): boolean {
@@ -245,12 +245,12 @@ export function useSavedViews(): SavedViewsModel {
   const state = useStoreValue(views.subscribe, views.getState);
   const columnState = useStoreValue(columns.subscribe, columns.getColumns);
   const query = useQueryState();
-  const view = useGridView();
+  const layout = useGridLayout();
   const applied = getSavedView(state.views, state.appliedId);
   const snapshot = {
     query: encodeUrlState(def, source.capabilities, {
       query,
-      view,
+      layout,
       edit: false,
     }),
     columns: columnState,

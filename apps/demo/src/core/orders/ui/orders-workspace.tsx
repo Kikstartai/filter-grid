@@ -12,7 +12,7 @@ import {
   ORDERS_GRID_DEF,
 } from "../orders-grid-def";
 import { OrdersQueryProvider } from "../orders-provider";
-import { OrdersView } from "./orders-view";
+import { OrdersLayouts } from "./orders-layouts";
 
 interface OrdersWorkspaceProps {
   title: string;
@@ -40,7 +40,7 @@ export function OrdersWorkspace({ title, dir }: OrdersWorkspaceProps) {
             facetFields={ORDER_FACET_FIELDS}
             barFields={ORDER_BAR_FIELDS}
           >
-            <OrdersView />
+            <OrdersLayouts />
           </WorkspaceParts>
         </OrdersQueryProvider>
       </Suspense>

@@ -139,7 +139,7 @@ export {
   type StatusBoardProps,
 } from "./status-board.tsx";
 export {
-  ViewSwitch,
-  type ViewOption,
-  type ViewSwitchProps,
-} from "./view-switch.tsx";
+  LayoutSwitch,
+  type LayoutOption,
+  type LayoutSwitchProps,
+} from "./layout-switch.tsx";

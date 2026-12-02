@@ -11,26 +11,26 @@ import { sameJson } from "./load.ts";
 import { validateQueryValues } from "./query-validate.ts";
 import { createStore } from "./store.ts";
 
-export type GridView = "grid" | "list" | "board";
+export type GridLayout = "table" | "list" | "board";
 
 export type HistoryWrite = "push" | "replace";
 
-export const GRID_VIEWS: readonly GridView[] = ["grid", "list", "board"];
+export const GRID_LAYOUTS: readonly GridLayout[] = ["table", "list", "board"];
 
 export interface QueryStore {
   def: BaseGridDef;
   capabilities: DataSourceCapabilities;
   getQuery: () => QueryState;
-  getView: () => GridView;
+  getLayout: () => GridLayout;
   getHistoryWrite: () => HistoryWrite;
   getEdit: () => boolean;
   setEdit: (edit: boolean) => void;
   subscribe: (listener: () => void) => () => void;
   dispatch: (action: QueryAction) => void;
-  setView: (view: GridView, historyWrite?: HistoryWrite) => void;
+  setLayout: (layout: GridLayout, historyWrite?: HistoryWrite) => void;
   replace: (
     query: QueryState,
-    view?: GridView,
+    layout?: GridLayout,
     historyWrite?: HistoryWrite,
     edit?: boolean,
   ) => void;
@@ -59,13 +59,13 @@ interface QueryStoreState extends EditModeState {
 
 export interface EditModeState {
   query: QueryState;
-  view: GridView;
+  layout: GridLayout;
   edit: boolean;
 }
 
 export function normalizeEdit<T extends EditModeState>(state: T): T {
   const edit =
-    state.edit && state.view === "grid" && state.query.group.length === 0;
+    state.edit && state.layout === "table" && state.query.group.length === 0;
   return edit === state.edit ? state : { ...state, edit };
 }
 
@@ -86,13 +86,13 @@ export function createQueryStore(
   def: BaseGridDef,
   capabilities: DataSourceCapabilities,
   initial: QueryState,
-  initialView: GridView = "grid",
+  initialLayout: GridLayout = "table",
   initialEdit = false,
 ): QueryStore {
   const store = createStore<QueryStoreState>(
     normalizeEdit({
       query: normalizeQuery(def, capabilities, initial),
-      view: initialView,
+      layout: initialLayout,
       historyWrite: "replace",
       edit: initialEdit,
     }),
@@ -102,7 +102,7 @@ export function createQueryStore(
     const next = normalizeEdit({ ...current, ...patch });
     const same =
       next.query === current.query &&
-      next.view === current.view &&
+      next.layout === current.layout &&
       next.edit === current.edit;
     if (!same) {
       store.set(next);
@@ -112,7 +112,7 @@ export function createQueryStore(
     def,
     capabilities,
     getQuery: () => store.get().query,
-    getView: () => store.get().view,
+    getLayout: () => store.get().layout,
     getHistoryWrite: () => store.get().historyWrite,
     getEdit: () => store.get().edit,
     setEdit: (edit) => {
@@ -131,15 +131,15 @@ export function createQueryStore(
         change({ query: next, historyWrite: resolveHistoryWrite(action) });
       }
     },
-    setView: (view, historyWrite = "push") => {
+    setLayout: (layout, historyWrite = "push") => {
       const current = store.get();
-      if (!current.edit && view !== current.view) {
-        change({ view, historyWrite });
+      if (!current.edit && layout !== current.layout) {
+        change({ layout, historyWrite });
       }
     },
     replace: (
       next,
-      view = store.get().view,
+      layout = store.get().layout,
       historyWrite = "replace",
       edit = store.get().edit,
     ) => {
@@ -148,7 +148,7 @@ export function createQueryStore(
           store.get().query,
           normalizeQuery(def, capabilities, next),
         ),
-        view,
+        layout,
         historyWrite,
         edit,
       });

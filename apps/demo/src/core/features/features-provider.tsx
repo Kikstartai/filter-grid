@@ -7,7 +7,7 @@ import { FilterGridProvider } from "@kikstart/filter-grid-react";
 import { FilterGridMessagesProvider } from "@kikstart/filter-grid-react/components";
 
 import { listTaskRows } from "../tasks/tasks-grid-def";
-import { TasksView } from "../tasks/ui/tasks-view";
+import { TasksLayouts } from "../tasks/ui/tasks-layouts";
 import { FEATURES_CELLS } from "./features-cells";
 import { FEATURES_GRID_DEF } from "./features-grid-def";
 
@@ -31,5 +31,5 @@ export function FeaturesQueryProvider({
 }
 
 export function FeaturesView() {
-  return <TasksView def={FEATURES_GRID_DEF} cells={FEATURES_CELLS} />;
+  return <TasksLayouts def={FEATURES_GRID_DEF} cells={FEATURES_CELLS} />;
 }

@@ -231,11 +231,11 @@ export {
 } from "./model/saved-views.ts";
 export {
   createQueryStore,
-  GRID_VIEWS,
+  GRID_LAYOUTS,
   normalizeEdit,
   normalizeQuery,
   type EditModeState,
-  type GridView,
+  type GridLayout,
   type HistoryWrite,
   type QueryStore,
 } from "./model/query-store.ts";

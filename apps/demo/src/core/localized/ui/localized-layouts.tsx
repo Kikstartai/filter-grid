@@ -2,11 +2,11 @@
 
 import { DataGrid, ExportButton } from "@kikstart/filter-grid-react/ui";
 
-import { TaskViews } from "../../tasks/ui/tasks-view";
+import { TaskLayouts } from "../../tasks/ui/tasks-layouts";
 
-export function LocalizedView() {
+export function LocalizedLayouts() {
   return (
-    <TaskViews>
+    <TaskLayouts>
       <DataGrid.Root>
         <DataGrid.Toolbar>
           <DataGrid.Status />
@@ -16,6 +16,6 @@ export function LocalizedView() {
         <DataGrid.Selection />
         <DataGrid.Body />
       </DataGrid.Root>
-    </TaskViews>
+    </TaskLayouts>
   );
 }

@@ -13,7 +13,7 @@ import {
 } from "../../tasks/tasks-grid-def";
 import {
   LANGUAGES,
-  listViews,
+  listLayouts,
   localizeTasksDef,
   type Language,
 } from "../languages";
@@ -21,7 +21,7 @@ import {
   LocalizedMessages,
   LocalizedQueryProvider,
 } from "../localized-provider";
-import { LocalizedView } from "./localized-view";
+import { LocalizedLayouts } from "./localized-layouts";
 
 interface LocalizedWorkspaceProps {
   language: Language;
@@ -74,9 +74,9 @@ export function LocalizedWorkspace({ language }: LocalizedWorkspaceProps) {
             <WorkspaceParts
               facetFields={TASK_FACET_FIELDS}
               filterFields={TASK_FILTER_FIELDS}
-              views={listViews(language)}
+              layouts={listLayouts(language)}
             >
-              <LocalizedView />
+              <LocalizedLayouts />
             </WorkspaceParts>
           </LocalizedQueryProvider>
         </Suspense>

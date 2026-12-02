@@ -45,7 +45,7 @@ export function createUrlSync(query: QueryStore, write: UrlWriter): UrlSync {
       }
       known = target;
       if (target !== encodeStore(query)) {
-        query.replace(state.query, state.view, "replace", state.edit);
+        query.replace(state.query, state.layout, "replace", state.edit);
       }
     },
   };

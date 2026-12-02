@@ -10,20 +10,20 @@ import type { ControlState } from "./fields.ts";
 import { useMessages } from "./messages.tsx";
 import { useMounted } from "./use-mounted.ts";
 
-export interface ViewOption<V extends string = string> {
-  view: V;
+export interface LayoutOption<V extends string = string> {
+  layout: V;
   label: string;
 }
 
-export interface ViewSwitchProps<
+export interface LayoutSwitchProps<
   V extends string = string,
 > extends ControlState {
-  views: ViewOption<V>[];
+  layouts: LayoutOption<V>[];
   value: V;
-  onValueChange: (view: V) => void;
+  onValueChange: (layout: V) => void;
 }
 
-function ViewSwitchIndicator() {
+function LayoutSwitchIndicator() {
   // The indicator is measured in the browser, so one in the server HTML would jump to its item on hydration.
   const mounted = useMounted();
   if (!mounted) {
@@ -32,34 +32,34 @@ function ViewSwitchIndicator() {
   return <SegmentedControlIndicator />;
 }
 
-export function ViewSwitch<V extends string = string>({
-  views,
+export function LayoutSwitch<V extends string = string>({
+  layouts,
   value,
   onValueChange,
   disabled,
   reason,
-}: ViewSwitchProps<V>) {
+}: LayoutSwitchProps<V>) {
   const messages = useMessages();
   return (
     <SegmentedControl
-      aria-label={messages.view}
+      aria-label={messages.layout}
       aria-description={disabled ? (reason ?? undefined) : undefined}
-      data-part="view-switch"
+      data-part="layout-switch"
       value={value}
       onValueChange={(next: string | null) => {
-        const option = views.find((item) => item.view === next);
+        const option = layouts.find((item) => item.layout === next);
         if (option) {
-          onValueChange(option.view);
+          onValueChange(option.layout);
         }
       }}
     >
-      <ViewSwitchIndicator />
-      {views.map(({ view, label }) => (
+      <LayoutSwitchIndicator />
+      {layouts.map(({ layout, label }) => (
         <SegmentedControlItem
-          key={view}
-          value={view}
-          data-view={view}
-          disabled={disabled && view !== value}
+          key={layout}
+          value={layout}
+          data-layout={layout}
+          disabled={disabled && layout !== value}
         >
           {label}
         </SegmentedControlItem>

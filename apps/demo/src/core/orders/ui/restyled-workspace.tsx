@@ -13,7 +13,7 @@ import {
 } from "@/lib/workspace-skeleton";
 
 import { ORDER_BAR_FIELDS, ORDERS_GRID_DEF } from "../orders-grid-def";
-import { OrdersFilterBar, OrdersGrid } from "./orders-view";
+import { OrdersFilterBar, OrdersGrid } from "./orders-layouts";
 import { OrdersQueryProvider } from "../orders-provider";
 
 function RestyledSkeleton() {

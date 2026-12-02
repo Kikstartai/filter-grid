@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-import { useGridView } from "@kikstart/filter-grid-react";
+import { useGridLayout } from "@kikstart/filter-grid-react";
 import { EditableDataGrid, EditButton } from "@kikstart/filter-grid-react/edit";
 import { DataGrid } from "@kikstart/filter-grid-react/ui";
 import { Button } from "@ui-sdk/react/button";
@@ -31,9 +31,9 @@ function ChangeElsewhere() {
   );
 }
 
-export function EditingView() {
-  const view = useGridView();
-  if (view === "list") {
+export function EditingLayouts() {
+  const layout = useGridLayout();
+  if (layout === "list") {
     return (
       <DemoCardList titleField="title" badgeField="status" maxColumns={2} />
     );

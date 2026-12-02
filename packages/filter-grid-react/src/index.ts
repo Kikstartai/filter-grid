@@ -12,7 +12,7 @@ export {
   useLabelState,
   useFilterChips,
   useLimitsState,
-  useGridView,
+  useGridLayout,
   useAvailability,
   useAvailabilityState,
   useCapabilities,

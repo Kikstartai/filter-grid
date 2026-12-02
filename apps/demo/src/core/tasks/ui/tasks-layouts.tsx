@@ -3,7 +3,7 @@
 import type { BaseGridDef } from "@kikstart/filter-grid";
 import { useState, type ReactNode } from "react";
 
-import { useGridView } from "@kikstart/filter-grid-react";
+import { useGridLayout } from "@kikstart/filter-grid-react";
 import { StatusBoard, type GridCells } from "@kikstart/filter-grid-react/ui";
 
 import { DemoCardList } from "@/lib/demo-card-list";
@@ -14,25 +14,25 @@ import { TASK_TRANSITIONS, TASKS_GRID_DEF } from "../tasks-grid-def";
 
 const BOARD_DETAIL_FIELDS = ["title", "assignee", "budget"];
 
-interface TaskViewsProps {
+interface TaskLayoutsProps {
   children: ReactNode;
   cells?: GridCells;
 }
 
-interface TasksViewProps {
+interface TasksLayoutsProps {
   def?: BaseGridDef;
   cells?: GridCells;
 }
 
 interface TaskCardsProps {
-  view: string;
+  layout: string;
   onNote: (note: string) => void;
   cells?: GridCells;
 }
 
-function TaskCards({ view, onNote, cells }: TaskCardsProps) {
+function TaskCards({ layout, onNote, cells }: TaskCardsProps) {
   const features = createDemoRowFeatures(TASKS_GRID_DEF, "title", onNote);
-  if (view === "list") {
+  if (layout === "list") {
     return (
       <DemoCardList
         {...features}
@@ -53,35 +53,38 @@ function TaskCards({ view, onNote, cells }: TaskCardsProps) {
   );
 }
 
-interface TaskViewProps {
-  view: string;
+interface TaskLayoutProps {
+  layout: string;
   cells?: GridCells;
 }
 
-function TaskView({ view, cells }: TaskViewProps) {
+function TaskLayout({ layout, cells }: TaskLayoutProps) {
   const [note, setNote] = useState("");
   return (
-    <div className="demo-view">
+    <div className="demo-layout">
       <output className="grid-note" data-grid-note>
         {note}
       </output>
-      <TaskCards view={view} onNote={setNote} cells={cells} />
+      <TaskCards layout={layout} onNote={setNote} cells={cells} />
     </div>
   );
 }
 
-export function TaskViews({ children, cells }: TaskViewsProps) {
-  const view = useGridView();
-  if (view === "list" || view === "board") {
-    return <TaskView key={view} view={view} cells={cells} />;
+export function TaskLayouts({ children, cells }: TaskLayoutsProps) {
+  const layout = useGridLayout();
+  if (layout === "list" || layout === "board") {
+    return <TaskLayout key={layout} layout={layout} cells={cells} />;
   }
   return children;
 }
 
-export function TasksView({ def = TASKS_GRID_DEF, cells }: TasksViewProps) {
+export function TasksLayouts({
+  def = TASKS_GRID_DEF,
+  cells,
+}: TasksLayoutsProps) {
   return (
-    <TaskViews cells={cells}>
+    <TaskLayouts cells={cells}>
       <DemoGrid def={def} labelField="title" rowNumbers cells={cells} />
-    </TaskViews>
+    </TaskLayouts>
   );
 }

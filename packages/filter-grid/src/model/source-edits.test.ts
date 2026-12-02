@@ -257,28 +257,28 @@ describe("the HTTP source", () => {
 });
 
 describe("edit mode on the query store", () => {
-  function createStore(view: "grid" | "list" = "grid", edit = false) {
+  function createStore(layout: "table" | "list" = "table", edit = false) {
     return createQueryStore(
       EDIT_DEF,
       createSource().capabilities,
       BASE,
-      view,
+      layout,
       edit,
     );
   }
 
-  test("edit mode turns on and off, and only the grid view holds it", () => {
+  test("edit mode turns on and off, and only the table layout holds it", () => {
     const store = createStore();
     expect(store.getEdit()).toBe(false);
     store.setEdit(true);
     expect(store.getEdit()).toBe(true);
     expect(store.getHistoryWrite()).toBe("push");
     store.setEdit(false);
-    store.setView("list");
+    store.setLayout("list");
     store.setEdit(true);
     expect(store.getEdit()).toBe(false);
     expect(createStore("list", true).getEdit()).toBe(false);
-    expect(createStore("grid", true).getEdit()).toBe(true);
+    expect(createStore("table", true).getEdit()).toBe(true);
   });
 
   test("a grouped query never holds edit mode", () => {
@@ -287,7 +287,7 @@ describe("edit mode on the query store", () => {
       def,
       createMemorySource(def, []).capabilities,
       defaultQuery(def),
-      "grid",
+      "table",
       true,
     );
     expect(store.getEdit()).toBe(true);
@@ -298,7 +298,7 @@ describe("edit mode on the query store", () => {
       def,
       createMemorySource(def, []).capabilities,
       { ...defaultQuery(def), group: ["status"] },
-      "grid",
+      "table",
       true,
     );
     expect(grouped.getQuery().group).toEqual(["status"]);
@@ -313,18 +313,18 @@ describe("edit mode on the query store", () => {
     expect(repeated).rejects.toMatchObject({ code: "invalid_value" });
   });
 
-  test("edit mode locks the query and the view, while a navigation still lands", () => {
-    const store = createStore("grid", true);
+  test("edit mode locks the query and the layout, while a navigation still lands", () => {
+    const store = createStore("table", true);
     let heard = 0;
     store.subscribe(() => {
       heard += 1;
     });
     store.dispatch({ type: "setSearch", value: "abc" });
-    store.setView("list");
+    store.setLayout("list");
     expect(heard).toBe(0);
     expect(store.getQuery().search).toBeNull();
-    expect(store.getView()).toBe("grid");
-    store.replace({ ...BASE, search: "abc" }, "grid", "replace", false);
+    expect(store.getLayout()).toBe("table");
+    store.replace({ ...BASE, search: "abc" }, "table", "replace", false);
     expect(store.getQuery().search).toBe("abc");
     expect(store.getEdit()).toBe(false);
   });

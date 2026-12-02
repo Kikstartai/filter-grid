@@ -74,7 +74,7 @@ for (const width of WIDTHS) {
     test("each lane's label and capped count sit side by side, whole", async ({
       page,
     }) => {
-      await open(page, "/orders?view=board");
+      await open(page, "/orders?layout=board");
       const head = page.locator(".qg-board-column-head").first();
       await expect(head).toBeVisible();
       await expectWhole(

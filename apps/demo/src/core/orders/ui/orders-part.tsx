@@ -18,7 +18,7 @@ import {
   OrdersCardList,
   OrdersFilterBar,
   OrdersFilterSidebar,
-} from "./orders-view";
+} from "./orders-layouts";
 import { QueryReadout } from "./query-readout";
 
 function OrdersFacetPanel() {

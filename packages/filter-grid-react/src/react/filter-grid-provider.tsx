@@ -82,7 +82,7 @@ function createGridStores(
     def,
     source.capabilities,
     initial.query,
-    initial.view,
+    initial.layout,
     initial.edit,
   );
   const persistence =
@@ -131,7 +131,7 @@ function createGridActions(
     dispatch: query.dispatch,
     loadMore: rows.loadMore,
     requestExact: count.requestExact,
-    setView: query.setView,
+    setLayout: query.setLayout,
     setEdit: query.setEdit,
     rememberLabel: label.remember,
     loadOptions: (field, text, signal) =>

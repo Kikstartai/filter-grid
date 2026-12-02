@@ -1,10 +1,10 @@
 "use client";
 
-import { useGridView } from "@kikstart/filter-grid-react";
+import { useGridLayout } from "@kikstart/filter-grid-react";
 import { TotalFooter } from "@kikstart/filter-grid-react/ui";
 
 export function WorkspaceTotal() {
-  if (useGridView() === "grid") {
+  if (useGridLayout() === "table") {
     return null;
   }
   return (

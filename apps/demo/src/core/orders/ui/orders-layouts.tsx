@@ -1,6 +1,6 @@
 "use client";
 
-import { useGridView } from "@kikstart/filter-grid-react";
+import { useGridLayout } from "@kikstart/filter-grid-react";
 import {
   DataGrid,
   FilterBar,
@@ -44,12 +44,12 @@ export function OrdersGrid() {
   return <DataGrid cells={ORDERS_CELLS} />;
 }
 
-export function OrdersView() {
-  const view = useGridView();
-  if (view === "list") {
+export function OrdersLayouts() {
+  const layout = useGridLayout();
+  if (layout === "list") {
     return <OrdersCardList />;
   }
-  if (view === "board") {
+  if (layout === "board") {
     return <OrdersBoard />;
   }
   return (

@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 
 import { center, dragTo, expect, open, test } from "./fixtures";
 
-const BOARD = "/orders?view=board&f.channel.any_of=phone";
+const BOARD = "/orders?layout=board&f.channel.any_of=phone";
 
 async function laneCounts(page: Page): Promise<Record<string, number>> {
   return page
@@ -140,7 +140,7 @@ test("the board refuses a move the transitions do not allow", async ({
 test("on the whole table a lane over the cap shows a capped count", async ({
   page,
 }) => {
-  await open(page, "/orders?view=board");
+  await open(page, "/orders?layout=board");
   await expect(page.locator('[data-column-count="completed"]')).toHaveText(
     /^10.000\+$/,
   );

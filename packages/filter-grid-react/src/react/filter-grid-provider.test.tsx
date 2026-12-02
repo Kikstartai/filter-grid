@@ -22,7 +22,7 @@ import {
   useFilterGridActions,
   type FilterGridActions,
 } from "./filter-grid-context.tsx";
-import { useGridView, useQueryState } from "./filter-grid-hooks.ts";
+import { useGridLayout, useQueryState } from "./filter-grid-hooks.ts";
 import {
   FilterGridProvider,
   StaticFilterGridProvider,
@@ -53,13 +53,13 @@ function regionAnyOf(values: string[]): Filter {
 
 function Readout() {
   const query = useQueryState();
-  const view = useGridView();
-  return <output>{JSON.stringify({ query, view })}</output>;
+  const layout = useGridLayout();
+  return <output>{JSON.stringify({ query, layout })}</output>;
 }
 
 interface Shown {
   query: QueryState;
-  view: string;
+  layout: string;
 }
 
 function readAll(element: ReactElement): Shown[] {
@@ -88,12 +88,12 @@ function renderAt(search: string) {
 }
 
 describe("edit mode in the URL", () => {
-  test("it is read and written as edit=1, only on the grid view, and never in a saved view", () => {
+  test("it is read and written as edit=1, only on the table layout, and never in a saved view", () => {
     expect(readUrlState(DEF, CAPABILITIES, "edit=1").edit).toBe(true);
-    expect(readUrlState(DEF, CAPABILITIES, "view=list&edit=1").edit).toBe(
+    expect(readUrlState(DEF, CAPABILITIES, "layout=list&edit=1").edit).toBe(
       false,
     );
-    const store = createQueryStore(DEF, CAPABILITIES, BASE, "grid", true);
+    const store = createQueryStore(DEF, CAPABILITIES, BASE, "table", true);
     expect(encodeStore(store)).toContain("edit=1");
     expect(encodeView(store)).not.toContain("edit");
   });
@@ -111,7 +111,7 @@ describe("the URL parsers", () => {
       "q",
       "sort",
       "cursor",
-      "view",
+      "layout",
       "edit",
     ]);
     expect(filterKeys).toContain("f.status.any_of");
@@ -131,7 +131,7 @@ describe("the URL parsers", () => {
         ],
         sort: [{ field: "total", direction: "asc" as const }],
       },
-      view: "list" as const,
+      layout: "list" as const,
       edit: false,
     };
     const values = toUrlValues(DEF, CAPABILITIES, state);
@@ -149,7 +149,7 @@ describe("the URL parsers", () => {
       q: null,
       sort: "total.asc",
       cursor: null,
-      view: "list",
+      layout: "list",
       edit: null,
     });
     const queryString = toQueryString(CAPABILITIES, values);
@@ -165,10 +165,10 @@ describe("the URL parsers", () => {
 });
 
 describe("the provider under a nuqs adapter", () => {
-  test("it starts from the URL, with several values, a sort and a view", () => {
+  test("it starts from the URL, with several values, a sort and a layout", () => {
     expect(
       renderAt(
-        "?f.status.any_of=open&f.status.any_of=done&sort=total.asc&view=board",
+        "?f.status.any_of=open&f.status.any_of=done&sort=total.asc&layout=board",
       ),
     ).toEqual({
       query: {
@@ -176,12 +176,12 @@ describe("the provider under a nuqs adapter", () => {
         filters: [statusAnyOf(["open", "done"])],
         sort: [{ field: "total", direction: "asc" }],
       },
-      view: "board",
+      layout: "board",
     });
   });
 
-  test("an empty URL is the default query in the grid view", () => {
-    expect(renderAt("")).toEqual({ query: BASE, view: "grid" });
+  test("an empty URL is the default query in the table layout", () => {
+    expect(renderAt("")).toEqual({ query: BASE, layout: "table" });
   });
 
   test("a URL nothing answers falls back to the default query", () => {
@@ -239,7 +239,7 @@ describe("two grids on one page", () => {
 
   test("each provider reads its own keys from one URL", () => {
     const [first, second] = readAll(
-      <NuqsTestingAdapter searchParams="?a.f.status.any_of=open&a.q=acme&b.f.status.any_of=done&b.view=list&q=stray">
+      <NuqsTestingAdapter searchParams="?a.f.status.any_of=open&a.q=acme&b.f.status.any_of=done&b.layout=list&q=stray">
         <FilterGridProvider
           def={DEF}
           source={source}
@@ -260,11 +260,11 @@ describe("two grids on one page", () => {
     );
     expect(first).toEqual({
       query: { ...BASE, filters: [statusAnyOf(["open"])], search: "acme" },
-      view: "grid",
+      layout: "table",
     });
     expect(second).toEqual({
       query: { ...BASE, filters: [statusAnyOf(["done"])] },
-      view: "list",
+      layout: "list",
     });
   });
 
@@ -273,18 +273,18 @@ describe("two grids on one page", () => {
     const first = connectGrid(url, "a");
     const second = connectGrid(url, "b");
     first.store.dispatch({ type: "setSearch", value: "acme" });
-    first.store.setView("board");
+    first.store.setLayout("board");
     second.sync.navigate(toQueryString(CAPABILITIES, url, "b"), () =>
       toQueryString(CAPABILITIES, url, "b"),
     );
     expect(second.store.getQuery()).toEqual(BASE);
-    expect(second.store.getView()).toBe("grid");
+    expect(second.store.getLayout()).toBe("table");
     second.store.dispatch({ type: "setFilter", filter: statusAnyOf(["done"]) });
     first.sync.navigate(toQueryString(CAPABILITIES, url, "a"), () =>
       toQueryString(CAPABILITIES, url, "a"),
     );
     expect(first.store.getQuery()).toEqual({ ...BASE, search: "acme" });
-    expect(toQueryString(CAPABILITIES, url, "a")).toBe("q=acme&view=board");
+    expect(toQueryString(CAPABILITIES, url, "a")).toBe("q=acme&layout=board");
     expect(toQueryString(CAPABILITIES, url, "b")).toBe("f.status.any_of=done");
     expect(url["a.q"]).toBe("acme");
     expect(url["b.f.status.any_of"]).toEqual(["done"]);
@@ -351,7 +351,7 @@ describe("the static provider", () => {
           def={DEF}
           source={source}
           urlPrefix="b"
-          queryString="f.region.any_of=north&b.f.region.any_of=south&b.view=list"
+          queryString="f.region.any_of=north&b.f.region.any_of=south&b.layout=list"
           columnPersistence={NO_PERSISTENCE}
         >
           <Readout />
@@ -359,7 +359,7 @@ describe("the static provider", () => {
       ),
     ).toEqual({
       query: { ...BASE, filters: [regionAnyOf(["south"])] },
-      view: "list",
+      layout: "list",
     });
   });
 
@@ -369,7 +369,7 @@ describe("the static provider", () => {
         <StaticFilterGridProvider
           def={DEF}
           source={source}
-          queryString="f.region.any_of=south&view=list"
+          queryString="f.region.any_of=south&layout=list"
           columnPersistence={NO_PERSISTENCE}
         >
           <Readout />
@@ -377,7 +377,7 @@ describe("the static provider", () => {
       ),
     ).toEqual({
       query: { ...BASE, filters: [regionAnyOf(["south"])] },
-      view: "list",
+      layout: "list",
     });
   });
 });

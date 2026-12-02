@@ -25,7 +25,7 @@ export const AR_MESSAGES: FilterGridMessages = {
       few: `${pages.formatted} صفحات keyset`,
       other: `${pages.formatted} صفحة keyset`,
     })}`,
-  view: "العرض",
+  layout: "التخطيط",
   countUnavailable: "العدد غير متاح",
   counting: "جارٍ العدّ…",
   exactCount: "العدد الدقيق",

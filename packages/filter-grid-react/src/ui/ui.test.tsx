@@ -14,7 +14,7 @@ import {
   FilterSidebar,
   SortControl,
 } from "./filters.tsx";
-import { FacetPanel, ViewSwitch } from "./summaries.tsx";
+import { FacetPanel, LayoutSwitch } from "./summaries.tsx";
 
 const DEF = TEST_GRID_DEF;
 const source = createMemorySource(DEF, TEST_ROWS);
@@ -225,10 +225,10 @@ describe("the controls in Edit mode", () => {
       <>
         <FilterBar />
         <FilterChips />
-        <ViewSwitch
-          views={[
-            { view: "grid", label: "Grid" },
-            { view: "list", label: "List" },
+        <LayoutSwitch
+          layouts={[
+            { layout: "table", label: "Table" },
+            { layout: "list", label: "List" },
           ]}
         />
       </>,
@@ -236,7 +236,7 @@ describe("the controls in Edit mode", () => {
     );
     expect(html).toContain(reason);
     expect(html).toMatch(/<button[^>]*data-chip-remove[^>]*disabled/);
-    expect(html).toMatch(/<button[^>]*data-view="list"[^>]*disabled/);
+    expect(html).toMatch(/<button[^>]*data-layout="list"[^>]*disabled/);
     expect(render(<FilterBar />)).not.toContain(reason);
   });
 });

@@ -14,7 +14,7 @@ export const AF_MESSAGES: FilterGridMessages = {
   loaded: ({ rows }) => `${rows} gelaai`,
   loadedInPages: ({ rows, pages }) =>
     `${rows} gelaai in ${pages.formatted} keyset-${selectPlural(pages.locale, pages.count, { one: "bladsy", other: "bladsye" })}`,
-  view: "Aansig",
+  layout: "Uitleg",
   countUnavailable: "Telling nie beskikbaar nie",
   counting: "Tel…",
   exactCount: "Presiese telling",

@@ -20,14 +20,14 @@ import {
   useMessages,
 } from "../components/messages.tsx";
 import {
-  ViewSwitch as BaseViewSwitch,
-  type ViewOption as BaseViewOption,
-} from "../components/view-switch.tsx";
-import type { GridView } from "@kikstart/filter-grid";
+  LayoutSwitch as BaseLayoutSwitch,
+  type LayoutOption as BaseLayoutOption,
+} from "../components/layout-switch.tsx";
+import type { GridLayout } from "@kikstart/filter-grid";
 import {
   useCountState,
   useFacetState,
-  useGridView,
+  useGridLayout,
   useEditLock,
   useAvailabilityState,
   useQueryState,
@@ -131,20 +131,20 @@ export function FacetPanel({ field: key }: FacetPanelProps) {
   );
 }
 
-export type ViewOption = BaseViewOption<GridView>;
+export type LayoutOption = BaseLayoutOption<GridLayout>;
 
-export interface ViewSwitchProps {
-  views: ViewOption[];
+export interface LayoutSwitchProps {
+  layouts: LayoutOption[];
 }
 
-export function ViewSwitch({ views }: ViewSwitchProps) {
-  const { setView } = useFilterGridActions();
+export function LayoutSwitch({ layouts }: LayoutSwitchProps) {
+  const { setLayout } = useFilterGridActions();
   const locked = useEditLock();
   return (
-    <BaseViewSwitch
-      views={views}
-      value={useGridView()}
-      onValueChange={setView}
+    <BaseLayoutSwitch
+      layouts={layouts}
+      value={useGridLayout()}
+      onValueChange={setLayout}
       disabled={locked !== null}
       reason={locked}
     />

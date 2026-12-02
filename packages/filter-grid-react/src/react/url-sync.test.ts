@@ -42,7 +42,7 @@ function createHarness(edit = false): Harness {
     DEF,
     source.capabilities,
     defaultQuery(DEF),
-    "grid",
+    "table",
     edit,
   );
   const written: Written[] = [];
@@ -117,7 +117,7 @@ describe("createUrlSync", () => {
   test("a URL the def cannot hold seeds the store and is not rewritten", () => {
     const { store, written, sync } = createHarness();
     store.dispatch(setStatus(["open"]));
-    sync.navigate("f.nope=1&view=sideways", () => "f.nope=1&view=sideways");
+    sync.navigate("f.nope=1&layout=sideways", () => "f.nope=1&layout=sideways");
     expect(store.getQuery()).toEqual(defaultQuery(DEF));
     expect(written).toHaveLength(1);
   });

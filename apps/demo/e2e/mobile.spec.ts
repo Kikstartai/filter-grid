@@ -27,7 +27,7 @@ async function expectNoSidewaysScroll(page: Page) {
 
 test("a phone opens the orders in the card list", async ({ page }) => {
   await openList(page, "/orders");
-  await expect(page).toHaveURL(/view=list/);
+  await expect(page).toHaveURL(/layout=list/);
   await expect(list(page)).toBeVisible();
   await expectNoSidewaysScroll(page);
 });
@@ -38,13 +38,13 @@ test("the grid features page stays in the grid on a phone", async ({
   await open(page, "/features");
   await expect(page.locator("[data-part=grid]")).toBeVisible();
   await page.waitForTimeout(500);
-  await expect(page).not.toHaveURL(/view=/);
+  await expect(page).not.toHaveURL(/layout=/);
 });
 
-test("a view named in the URL is kept", async ({ page }) => {
-  await open(page, "/orders?view=board");
+test("a layout named in the URL is kept", async ({ page }) => {
+  await open(page, "/orders?layout=board");
   await expect(page.locator("[data-part=board]")).toBeVisible();
-  await expect(page).toHaveURL(/view=board/);
+  await expect(page).toHaveURL(/layout=board/);
 });
 
 test("the results take at least half the screen", async ({ page }) => {
@@ -138,7 +138,7 @@ test("the drawer fills the screen and applies a filter", async ({ page }) => {
 });
 
 test("the board snaps one column at a time", async ({ page }) => {
-  await open(page, "/orders?view=board");
+  await open(page, "/orders?layout=board");
   const columns = page.locator(".qg-board-columns");
   await expect(columns).toBeVisible();
   expect(

@@ -35,7 +35,7 @@ import {
   FilterGridMessagesProvider,
 } from "./messages.tsx";
 import { StatusBoard } from "./status-board.tsx";
-import { ViewSwitch } from "./view-switch.tsx";
+import { LayoutSwitch } from "./layout-switch.tsx";
 
 const noop = () => undefined;
 const STATUS = TEST_FIELDS.find((field) => field.key === "status")!;
@@ -823,19 +823,19 @@ describe("each base component mounts alone, with plain props and no provider", (
     expect(html).toContain("A note");
   });
 
-  test("ViewSwitch", () => {
+  test("LayoutSwitch", () => {
     const html = render(
-      <ViewSwitch
-        views={[
-          { view: "grid", label: "Grid" },
-          { view: "list", label: "List" },
+      <LayoutSwitch
+        layouts={[
+          { layout: "table", label: "Table" },
+          { layout: "list", label: "List" },
         ]}
-        value="grid"
+        value="table"
         onValueChange={noop}
       />,
     );
-    expect(html).toContain('data-view="list"');
-    expect(html).toContain('aria-label="View"');
+    expect(html).toContain('data-layout="list"');
+    expect(html).toContain('aria-label="Layout"');
     expect(html).not.toContain("segmented-control-indicator");
   });
 

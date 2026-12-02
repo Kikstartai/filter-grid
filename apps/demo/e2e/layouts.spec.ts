@@ -65,7 +65,7 @@ test("the in-memory route filters, sorts and totals with no request", async ({
   await expect(
     page.locator('[data-chip="filter:team:any_of"] .qg-chip-value'),
   ).toHaveCount(2);
-  await page.locator("[data-view=board]").click();
+  await page.locator("[data-layout=board]").click();
   await expect(page.locator("[data-column]").first()).toBeVisible();
   const lanes = await attrs(page.locator("[data-column]"), "data-loaded");
   expect(lanes.reduce((sum, n) => sum + Number(n), 0)).toBe(11);
@@ -105,19 +105,19 @@ test.describe("parts mount alone", () => {
   });
 });
 
-test("grid, list and board keep the query", async ({ page }) => {
+test("table, list and board keep the query", async ({ page }) => {
   await openGrid(page, "/orders");
   await pick(page, "region", "gauteng");
-  await page.locator("[data-view=list]").click();
+  await page.locator("[data-layout=list]").click();
   await expect(page).toHaveURL(
-    /f\.region\.any_of=gauteng.*view=list|view=list.*f\.region\.any_of=gauteng/,
+    /f\.region\.any_of=gauteng.*layout=list|layout=list.*f\.region\.any_of=gauteng/,
   );
   await expect(
     page.locator('[data-chip="filter:region:any_of"]'),
   ).toBeVisible();
   await expect(page.locator("[data-card]").first()).toBeVisible();
-  await page.locator("[data-view=board]").click();
-  await expect(page).toHaveURL(/view=board/);
+  await page.locator("[data-layout=board]").click();
+  await expect(page).toHaveURL(/layout=board/);
   await expect(page.locator("[data-column]")).toHaveCount(7);
   await expect(page.locator("[data-column] [data-card]").first()).toBeVisible();
   await expect
@@ -130,8 +130,8 @@ test("grid, list and board keep the query", async ({ page }) => {
   await expect(
     page.locator('[data-chip="filter:region:any_of"]'),
   ).toBeVisible();
-  await page.locator("[data-view=grid]").click();
-  await expect(page).not.toHaveURL(/view=/);
+  await page.locator("[data-layout=grid]").click();
+  await expect(page).not.toHaveURL(/layout=/);
   await expect(page).toHaveURL(/f\.region\.any_of=gauteng/);
   await expect(
     page.locator('[data-chip="filter:region:any_of"]'),
@@ -141,7 +141,7 @@ test("grid, list and board keep the query", async ({ page }) => {
 test("URL round-trip", async ({ page }) => {
   await open(
     page,
-    "/orders?f.status_code.any_of=shipped&f.region.any_of=gauteng&sort=created_at.asc&view=list",
+    "/orders?f.status_code.any_of=shipped&f.region.any_of=gauteng&sort=created_at.asc&layout=list",
   );
   await expect(page.locator("[data-part=list]")).toBeVisible();
   await expect(page.locator("[data-chip]")).toHaveCount(3);
@@ -149,7 +149,7 @@ test("URL round-trip", async ({ page }) => {
     page.locator("[data-chip]").filter({ hasText: "Created" }),
   ).toContainText("↑");
   expect(await urlPath(page)).toBe(
-    "/orders?f.status_code.any_of=shipped&f.region.any_of=gauteng&sort=created_at.asc&view=list",
+    "/orders?f.status_code.any_of=shipped&f.region.any_of=gauteng&sort=created_at.asc&layout=list",
   );
   await openGrid(page, "/orders?f.total.not_equals=100000");
   await expect(page.locator("[data-chip]")).toHaveCount(1);
@@ -158,7 +158,7 @@ test("URL round-trip", async ({ page }) => {
 });
 
 test("virtualised board columns page by 50", async ({ page }) => {
-  await open(page, "/orders?view=board");
+  await open(page, "/orders?layout=board");
   const completed = page.locator("[data-column=completed]");
   await expect(completed).toHaveAttribute("data-loaded", "50");
   for (let n = 100; n <= 350; n += 50) {

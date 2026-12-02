@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import type { GridView } from "@kikstart/filter-grid";
+import type { GridLayout } from "@kikstart/filter-grid";
 
 import {
   CountDisplay,
@@ -9,20 +9,20 @@ import {
   FilterChips,
   FilterSidebar,
   SavedViews,
-  ViewSwitch,
-  type ViewOption,
+  LayoutSwitch,
+  type LayoutOption,
 } from "@kikstart/filter-grid-react/ui";
 
-import { PhoneDefaultView } from "./phone-view";
-import { VIEWS } from "./site";
+import { PhoneDefaultLayout } from "./phone-layout";
+import { LAYOUTS } from "./site";
 import { WorkspaceTotal } from "./workspace-total";
 
 interface WorkspacePartsProps {
   facetFields: string[];
   filterFields?: string[];
   barFields?: string[];
-  views?: ViewOption[];
-  phoneView?: GridView | null;
+  layouts?: LayoutOption[];
+  phoneLayout?: GridLayout | null;
   children: ReactNode;
 }
 
@@ -30,21 +30,21 @@ export function WorkspaceParts({
   facetFields,
   filterFields,
   barFields,
-  views = VIEWS,
-  phoneView = "list",
+  layouts = LAYOUTS,
+  phoneLayout = "list",
   children,
 }: WorkspacePartsProps) {
-  const phoneDefault = views.some((option) => option.view === phoneView)
-    ? phoneView
+  const phoneDefault = layouts.some((option) => option.layout === phoneLayout)
+    ? phoneLayout
     : null;
   return (
     <>
-      {phoneDefault ? <PhoneDefaultView view={phoneDefault} /> : null}
+      {phoneDefault ? <PhoneDefaultLayout layout={phoneDefault} /> : null}
       <div className="workspace-tools">
         <CountDisplay />
         <span className="workspace-spacer" />
         <SavedViews />
-        <ViewSwitch views={views} />
+        <LayoutSwitch layouts={layouts} />
       </div>
       <div className="workspace-body">
         {facetFields.map((field) => (

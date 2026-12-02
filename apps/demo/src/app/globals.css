@@ -235,7 +235,7 @@ pre {
   margin-top: 10px;
 }
 
-.demo-view {
+.demo-layout {
   display: flex;
   flex: 1 1 0%;
   flex-direction: column;

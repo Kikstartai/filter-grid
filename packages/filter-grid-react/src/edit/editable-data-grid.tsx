@@ -31,7 +31,7 @@ import {
 } from "../react/filter-grid-context.tsx";
 import {
   useEditMode,
-  useGridView,
+  useGridLayout,
   useQueryState,
 } from "../react/filter-grid-hooks.ts";
 import { DataGrid, type DataGridProps } from "../ui/data-grid.tsx";
@@ -104,9 +104,9 @@ function useGrouped(): boolean {
 }
 
 function useCanEdit(): boolean {
-  const view = useGridView();
+  const layout = useGridLayout();
   const editable = useEditable();
-  return view === "grid" && editable.length > 0;
+  return layout === "table" && editable.length > 0;
 }
 
 function useOpenSession(

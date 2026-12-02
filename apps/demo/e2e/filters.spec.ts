@@ -137,7 +137,7 @@ test("several values restore from the URL and narrow the board", async ({
   expect([...regions].sort()).toEqual(["Gauteng", "Limpopo"]);
   await open(
     page,
-    "/orders?view=board&f.status_code.any_of=paid&f.status_code.any_of=shipped",
+    "/orders?layout=board&f.status_code.any_of=paid&f.status_code.any_of=shipped",
   );
   await expect(page.locator("[data-column] [data-card]").first()).toBeVisible();
   await expect
@@ -153,12 +153,12 @@ test("URL history", async ({ page }) => {
   await pick(page, "region", "gauteng");
   await page.locator('[data-header-sort="created_at"]').click();
   await expect(page).toHaveURL(/sort=created_at\.asc/);
-  await page.locator("[data-view=list]").click();
-  await expect(page).toHaveURL(/view=list/);
+  await page.locator("[data-layout=list]").click();
+  await expect(page).toHaveURL(/layout=list/);
   expect(await page.evaluate(() => history.length)).toBe(start + 4);
 
   await page.goBack();
-  await expect(page).not.toHaveURL(/view=list/);
+  await expect(page).not.toHaveURL(/layout=list/);
   await expect(page.locator("[data-part=list]")).toHaveCount(0);
   await page.goBack();
   await expect(page).not.toHaveURL(/sort=/);
@@ -184,13 +184,13 @@ test("URL history", async ({ page }) => {
   expect(await page.evaluate(() => history.length)).toBe(before);
 
   await open(page, "/");
-  await page.locator('a[href="/orders?view=board"]').first().click();
-  await expect(page).toHaveURL(/\/orders\?view=board$/);
+  await page.locator('a[href="/orders?layout=board"]').first().click();
+  await expect(page).toHaveURL(/\/orders\?layout=board$/);
   await expect(page.locator("[data-column]")).toHaveCount(7);
   await page.goBack();
   await expect(page).toHaveURL(/\/$/);
   await page.goForward();
-  await expect(page).toHaveURL(/\/orders\?view=board$/);
+  await expect(page).toHaveURL(/\/orders\?layout=board$/);
   await expect(page.locator("[data-column]")).toHaveCount(7);
 });
 

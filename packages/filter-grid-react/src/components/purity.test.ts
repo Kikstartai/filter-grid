@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, test } from "bun:test";
 
 const QUERY_LAYER =
-  /filter-grid-(provider|context|hooks|format)|url-state|@kikstart\/filter-grid\/(http|memory)|\b(useFilterGrid|useFilterGridActions|useQueryState|useAvailabilityContext|useAvailability|useAvailabilityState|useRowsState|useCountState|useTotalState|useFacetState|useLabelState|useFilterChips|useColumns|useGridView|createRowStore|createQueryStore|DataSource|DataSourceCapabilities|encodeQuery|decodeQuery|applyAction|listAvailability)\b/;
+  /filter-grid-(provider|context|hooks|format)|url-state|@kikstart\/filter-grid\/(http|memory)|\b(useFilterGrid|useFilterGridActions|useQueryState|useAvailabilityContext|useAvailability|useAvailabilityState|useRowsState|useCountState|useTotalState|useFacetState|useLabelState|useFilterChips|useColumns|useGridLayout|createRowStore|createQueryStore|DataSource|DataSourceCapabilities|encodeQuery|decodeQuery|applyAction|listAvailability)\b/;
 const JSX_TEXT = /[\w"}]>\s*[A-Za-z][A-Za-z ,.:…]{2,}\s*<\//;
 const LITERAL_LABEL = /(aria-label|placeholder|title|alt)="[^"]+"/;
 

@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 
 import { memoryCapabilities } from "@kikstart/filter-grid/memory";
-import type { ViewOption } from "@kikstart/filter-grid-react/ui";
+import type { LayoutOption } from "@kikstart/filter-grid-react/ui";
 
 import { ByKikstart, SiteBrand } from "@/lib/site-brand";
 import { WorkspaceParts } from "@/lib/workspace-parts";
@@ -14,11 +14,11 @@ import {
   EDITING_ROW_COUNT,
 } from "../editing-grid-def";
 import { EditingQueryProvider } from "../editing-provider";
-import { EditingView } from "./editing-view";
+import { EditingLayouts } from "./editing-layouts";
 
-const EDITING_VIEWS: ViewOption[] = [
-  { view: "grid", label: "Grid" },
-  { view: "list", label: "List" },
+const EDITING_LAYOUTS: LayoutOption[] = [
+  { layout: "table", label: "Table" },
+  { layout: "list", label: "List" },
 ];
 
 export function EditingWorkspace() {
@@ -47,10 +47,10 @@ export function EditingWorkspace() {
           <WorkspaceParts
             facetFields={EDITING_FACET_FIELDS}
             filterFields={EDITING_FILTER_FIELDS}
-            views={EDITING_VIEWS}
-            phoneView={null}
+            layouts={EDITING_LAYOUTS}
+            phoneLayout={null}
           >
-            <EditingView />
+            <EditingLayouts />
           </WorkspaceParts>
         </EditingQueryProvider>
       </Suspense>

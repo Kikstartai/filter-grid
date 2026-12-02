@@ -3,19 +3,19 @@ import { parseAsNativeArrayOf, parseAsString } from "nuqs";
 import {
   decodeQuery,
   encodeQuery,
-  GRID_VIEWS,
+  GRID_LAYOUTS,
   listQueryKeys,
   normalizeEdit,
   normalizeQuery,
   type DataSourceCapabilities,
   type BaseGridDef,
-  type GridView,
+  type GridLayout,
   type QueryKey,
   type QueryState,
   type QueryStore,
 } from "@kikstart/filter-grid";
 
-const VIEW_KEY: QueryKey = { name: "view", repeated: false };
+const LAYOUT_KEY: QueryKey = { name: "layout", repeated: false };
 const EDIT_KEY: QueryKey = { name: "edit", repeated: false };
 const EDIT_ON = "1";
 
@@ -23,12 +23,12 @@ export type UrlValues = Record<string, string | string[] | null>;
 
 export interface UrlState {
   query: QueryState;
-  view: GridView;
+  layout: GridLayout;
   edit: boolean;
 }
 
 function listUrlKeys(capabilities: DataSourceCapabilities): QueryKey[] {
-  return [...listQueryKeys(capabilities), VIEW_KEY, EDIT_KEY];
+  return [...listQueryKeys(capabilities), LAYOUT_KEY, EDIT_KEY];
 }
 
 function urlName(key: QueryKey, prefix: string): string {
@@ -82,11 +82,12 @@ export function readUrlState(
   queryString: string,
 ): UrlState {
   const params = new URLSearchParams(queryString);
-  const view =
-    GRID_VIEWS.find((item) => item === params.get(VIEW_KEY.name)) ?? "grid";
+  const layout =
+    GRID_LAYOUTS.find((item) => item === params.get(LAYOUT_KEY.name)) ??
+    "table";
   const query = normalizeQuery(def, capabilities, decodeQuery(def, params));
   const edit = params.get(EDIT_KEY.name) === EDIT_ON;
-  return normalizeEdit({ query, view, edit });
+  return normalizeEdit({ query, layout, edit });
 }
 
 export function toUrlValues(
@@ -96,8 +97,8 @@ export function toUrlValues(
   prefix = "",
 ): UrlValues {
   const params = encodeQuery(def, state.query);
-  if (state.view !== "grid") {
-    params.set(VIEW_KEY.name, state.view);
+  if (state.layout !== "table") {
+    params.set(LAYOUT_KEY.name, state.layout);
   }
   if (state.edit) {
     params.set(EDIT_KEY.name, EDIT_ON);
@@ -121,16 +122,16 @@ export function encodeUrlState(
 export function readStoreState(query: QueryStore): UrlState {
   return {
     query: query.getQuery(),
-    view: query.getView(),
+    layout: query.getLayout(),
     edit: query.getEdit(),
   };
 }
 
-// What a saved view holds: the query and the view, never Edit mode.
+// What a saved view holds: the query and the layout, never Edit mode.
 export function encodeView(query: QueryStore): string {
   return encodeUrlState(query.def, query.capabilities, {
     query: query.getQuery(),
-    view: query.getView(),
+    layout: query.getLayout(),
     edit: false,
   });
 }

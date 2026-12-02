@@ -66,9 +66,9 @@ A client grid holds its rows in memory and declares no indexes: every field take
 - **Stable paging.** The row key breaks ties, so pages never skip or repeat a row.
 - **Manual order.** Sort by the order users drag rows into (see Rows).
 
-## Views
+## Layouts
 
-- **View switch.** Grid, Card list and Lanes over one query state, kept in the URL.
+- **Layout switch.** Table, list and board over one query state, kept in the URL.
 
 ### Grid
 
@@ -113,7 +113,7 @@ A client grid holds its rows in memory and declares no indexes: every field take
 - **Row actions.** A menu per row, opened by its button, Shift+F10, the menu key or a right click, which opens it at the pointer.
 - **Manual order.** Drag a row by its handle, or move it by keyboard, to keep your own order, filtered or not; one row is written per move at any size.
 - **Switch to manual order.** Under another sort the handle switches the sort and keeps that row in view; it is unavailable with its reason while grouped.
-- **Row numbers.** A "#" column numbering the rows in the current view.
+- **Row numbers.** A "#" column numbering the rows in the current order.
 - **Variable heights.** Rows with wrapped text keep their own measured height.
 
 ## Cells
@@ -159,7 +159,7 @@ Text cells edit today. The design, the keys and the plan for the other editors a
 
 ## State
 
-- **Shareable URL.** Filters, Match any, search, sort, group, view and position are in the URL.
+- **Shareable URL.** Filters, Match any, search, sort, group, layout and position are in the URL.
 - **Back and Forward.** Step through deliberate changes; search terms replace the current entry instead of piling up.
 - **Safe URLs.** A URL nothing answers is rewritten to the default query.
 - **Two grids on a page.** Each takes its own URL prefix.

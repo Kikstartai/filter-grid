@@ -67,7 +67,7 @@ async function setup(save?: (edits: CellEdit[]) => Promise<SaveEditsResult>) {
     DEF,
     source.capabilities,
     defaultQuery(DEF),
-    "grid",
+    "table",
     true,
   );
   const rows = createRowStore(query, source, 50);
@@ -627,14 +627,14 @@ describe("saving", () => {
 });
 
 describe("unsaved changes", () => {
-  test("the query and the view are locked while editing", async () => {
+  test("the query and the layout are locked while editing", async () => {
     const { session, query, discarded } = await setup();
     session.leaving.watchQuery();
     session.drafts.setValue({ id: "a", field: "title" }, "x", "Title a");
     query.dispatch({ type: "setSearch", value: "abc" });
-    query.setView("list");
+    query.setLayout("list");
     expect(query.getQuery().search).toBeNull();
-    expect(query.getView()).toBe("grid");
+    expect(query.getLayout()).toBe("table");
     expect(session.drafts.getSummary().changes).toBe(1);
     expect(discarded).toEqual([]);
   });
@@ -644,7 +644,7 @@ describe("unsaved changes", () => {
     session.leaving.watchQuery();
     session.drafts.setValue({ id: "a", field: "title" }, "x", "Title a");
     session.drafts.setValue({ id: "b", field: "title" }, "y", "Title b");
-    query.replace(query.getQuery(), "grid", "replace", false);
+    query.replace(query.getQuery(), "table", "replace", false);
     expect(query.getEdit()).toBe(false);
     expect(session.drafts.getSummary().changes).toBe(0);
     expect(discarded).toEqual([2]);
@@ -664,7 +664,7 @@ describe("unsaved changes", () => {
   test("a navigation with nothing unsaved says nothing", async () => {
     const { session, query, discarded } = await setup();
     session.leaving.watchQuery();
-    query.replace(query.getQuery(), "grid", "replace", false);
+    query.replace(query.getQuery(), "table", "replace", false);
     expect(discarded).toEqual([]);
   });
 

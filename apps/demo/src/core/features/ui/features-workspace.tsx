@@ -40,7 +40,7 @@ export function FeaturesWorkspace() {
           <WorkspaceParts
             facetFields={TASK_FACET_FIELDS}
             filterFields={TASK_FILTER_FIELDS}
-            phoneView={null}
+            phoneLayout={null}
           >
             <FeaturesView />
           </WorkspaceParts>

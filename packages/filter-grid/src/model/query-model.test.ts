@@ -344,7 +344,7 @@ describe("the memory source", () => {
 });
 
 describe("the store and browser history", () => {
-  test("a filter, sort or view change asks for a new history entry", () => {
+  test("a filter, sort or layout change asks for a new history entry", () => {
     const store = createQueryStore(TEST_DEF, MEMORY, BASE);
     expect(store.getHistoryWrite()).toBe("replace");
     store.dispatch({
@@ -354,7 +354,7 @@ describe("the store and browser history", () => {
     expect(store.getHistoryWrite()).toBe("push");
     store.dispatch({ type: "setSearch", value: "abc" });
     expect(store.getHistoryWrite()).toBe("replace");
-    store.setView("list");
+    store.setLayout("list");
     expect(store.getHistoryWrite()).toBe("push");
     store.dispatch({ type: "clearSearch" });
     expect(store.getHistoryWrite()).toBe("replace");
@@ -362,23 +362,23 @@ describe("the store and browser history", () => {
     expect(store.getHistoryWrite()).toBe("push");
   });
 
-  test("replace loads a query and a view from the URL without a new entry", () => {
+  test("replace loads a query and a layout from the URL without a new entry", () => {
     const store = createQueryStore(TEST_DEF, MEMORY, BASE);
     let emitted = 0;
     store.subscribe(() => {
       emitted += 1;
     });
-    store.setView("board");
+    store.setLayout("board");
     const next: QueryState = {
       ...BASE,
       filters: [{ field: "region", op: "any_of", values: ["north"] }],
     };
     store.replace(next, "list");
     expect(store.getQuery()).toEqual(next);
-    expect(store.getView()).toBe("list");
+    expect(store.getLayout()).toBe("list");
     expect(store.getHistoryWrite()).toBe("replace");
     store.replace(BASE);
-    expect(store.getView()).toBe("list");
+    expect(store.getLayout()).toBe("list");
     expect(emitted).toBe(3);
   });
 
@@ -394,7 +394,7 @@ describe("the store and browser history", () => {
     ];
     store.replace({ ...before, filters: listOpen() }, "board");
     expect(store.getQuery()).toBe(before);
-    expect(store.getView()).toBe("board");
+    expect(store.getLayout()).toBe("board");
     store.replace({
       ...before,
       filters: listOpen(),

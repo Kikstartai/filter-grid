@@ -77,7 +77,7 @@ function isModified({ state }: Mounted): boolean {
   return isViewModified(view, readViewSnapshot(state.query, state.columns));
 }
 
-const OPEN = "f.status.any_of=open&sort=total.asc&view=list";
+const OPEN = "f.status.any_of=open&sort=total.asc&layout=list";
 
 describe("saved view persistence", () => {
   const globals = globalThis as { window?: unknown };
@@ -172,7 +172,7 @@ describe("saved view actions", () => {
     expect(appliedId).toBe(views[0].id);
   });
 
-  test("applying a view pushes its query and view to the URL and restores its columns", async () => {
+  test("applying a view pushes its query and layout to the URL and restores its columns", async () => {
     const mounted = mount(OPEN, memoryPersistence().persistence);
     const { actions, state } = mounted;
     const columns = patchColumn(state.columns.getColumns(), "total", {
@@ -203,7 +203,7 @@ describe("saved view actions", () => {
     const id = state.views.getState().views[0].id;
     actions.dispatch({ type: "reset" });
     state.views.setApplied(null);
-    state.query.setView("grid");
+    state.query.setLayout("table");
     state.query.setEdit(true);
     expect(state.query.getEdit()).toBe(true);
     const before = encodeStore(state.query);
@@ -240,11 +240,11 @@ describe("saved view actions", () => {
     const { actions, state } = mounted;
     await actions.saveView("Open");
     const id = state.views.getState().views[0].id;
-    actions.setView("board");
+    actions.setLayout("board");
     expect(isModified(mounted)).toBe(true);
     await actions.saveOverView(id);
     expect(isModified(mounted)).toBe(false);
-    expect(state.views.getState().views[0].query).toContain("view=board");
+    expect(state.views.getState().views[0].query).toContain("layout=board");
   });
 
   test("renaming refuses a taken name, and deleting the applied view clears it", async () => {

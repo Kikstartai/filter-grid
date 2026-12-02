@@ -71,12 +71,12 @@ export function createSavedViewActions(
       if (!view || query.getEdit()) {
         return;
       }
-      const { query: nextQuery, view: gridView } = readUrlState(
+      const { query: nextQuery, layout } = readUrlState(
         query.def,
         query.capabilities,
         view.query,
       );
-      query.replace(nextQuery, gridView, "push");
+      query.replace(nextQuery, layout, "push");
       columns.setColumns(view.columns);
       views.setApplied(id);
     },

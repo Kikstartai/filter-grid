@@ -11,7 +11,7 @@ import type {
   RowStore,
   FieldOption,
   GridRow,
-  GridView,
+  GridLayout,
   HistoryWrite,
   LabelStore,
   LimitsStore,
@@ -51,7 +51,7 @@ export interface FilterGridActions {
   dispatch: (action: QueryAction) => void;
   loadMore: () => void;
   requestExact: () => void;
-  setView: (view: GridView, historyWrite?: HistoryWrite) => void;
+  setLayout: (layout: GridLayout, historyWrite?: HistoryWrite) => void;
   setEdit: (edit: boolean) => void;
   rememberLabel: (field: string, value: string, label: string) => void;
   loadOptions: (

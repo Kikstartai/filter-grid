@@ -27,8 +27,8 @@ export {
   FacetPanel,
   type FacetPanelProps,
   TotalFooter,
-  ViewSwitch,
-  type ViewOption,
-  type ViewSwitchProps,
+  LayoutSwitch,
+  type LayoutOption,
+  type LayoutSwitchProps,
 } from "./summaries.tsx";
 export type { CellRenderer, GridCells } from "../components/fields.ts";

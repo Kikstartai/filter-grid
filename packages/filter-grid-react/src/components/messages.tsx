@@ -66,7 +66,7 @@ export interface FilterGridMessages {
   countCapped: (params: CountParams) => string;
   loaded: (params: { rows: string }) => string;
   loadedInPages: (params: { rows: string; pages: CountParams }) => string;
-  view: string;
+  layout: string;
   countUnavailable: string;
   counting: string;
   exactCount: string;
@@ -296,7 +296,7 @@ export const DEFAULT_MESSAGES: FilterGridMessages = {
   loaded: ({ rows }) => `${rows} loaded`,
   loadedInPages: ({ rows, pages }) =>
     `${rows} loaded in ${pages.formatted} keyset ${selectPlural(pages.locale, pages.count, { one: "page", other: "pages" })}`,
-  view: "View",
+  layout: "Layout",
   countUnavailable: "Count unavailable",
   counting: "Counting…",
   exactCount: "Exact count",

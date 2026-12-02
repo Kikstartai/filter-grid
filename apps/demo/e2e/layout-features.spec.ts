@@ -24,21 +24,21 @@ async function laneLabels(page: Page, lane: string): Promise<string[]> {
 }
 
 async function openList(page: Page) {
-  await open(page, "/memory?view=list");
+  await open(page, "/memory?layout=list");
   await expect(
     page.locator("[data-part=list] [data-card]").first(),
   ).toBeVisible();
 }
 
 async function openBoard(page: Page) {
-  await open(page, "/memory?view=board");
+  await open(page, "/memory?layout=board");
   await expect(laneCards(page, "todo").first()).toBeVisible();
 }
 
-async function switchView(page: Page, view: string) {
+async function switchLayout(page: Page, layout: string) {
   await page
-    .getByRole("radiogroup", { name: "View" })
-    .getByRole("radio", { name: view })
+    .getByRole("radiogroup", { name: "Layout" })
+    .getByRole("radio", { name: layout })
     .click();
 }
 
@@ -128,8 +128,8 @@ test.describe("row features in the lanes", () => {
     await expect
       .poll(() => laneLabels(page, "todo"))
       .toEqual([second, first, third]);
-    await switchView(page, "List");
-    await switchView(page, "Board");
+    await switchLayout(page, "List");
+    await switchLayout(page, "Board");
     await expect
       .poll(() => laneLabels(page, "todo"))
       .toEqual([second, first, third]);
@@ -170,8 +170,8 @@ test.describe("row features in the lanes", () => {
     await page.keyboard.press("Space");
     const expected = [doingFirst, moving, doingSecond];
     await expect.poll(() => laneLabels(page, "doing")).toEqual(expected);
-    await switchView(page, "List");
-    await switchView(page, "Board");
+    await switchLayout(page, "List");
+    await switchLayout(page, "Board");
     await expect.poll(() => laneLabels(page, "doing")).toEqual(expected);
     expect(await laneLabels(page, "todo")).not.toContain(moving);
   });

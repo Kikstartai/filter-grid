@@ -11,6 +11,8 @@ import type {
 } from "./capabilities.ts";
 import {
   createTestSource,
+  listAvailableFields,
+  listAvailableOps,
   settle,
   TEST_DEF,
   TEST_INDEXES,
@@ -28,7 +30,6 @@ import {
   defaultQuery,
   explainUnavailable,
   listAvailability,
-  type Availability,
 } from "./query-actions.ts";
 import { withLiteralFilters } from "./literal-filters.ts";
 import { createQueryStore } from "./query-store.ts";
@@ -102,23 +103,6 @@ function contextFor(
     allSearchMatchesLoaded: false,
     narrowed: narrowedFor(query, result),
   };
-}
-
-function listAvailableFields(
-  availability: Availability,
-  op: FilterOp,
-): string[] {
-  return Object.entries(availability.filters)
-    .filter(([, ops]) =>
-      ops.some((entry) => entry.op === op && entry.available),
-    )
-    .map(([key]) => key);
-}
-
-function listAvailableOps(availability: Availability, key: string): FilterOp[] {
-  return (availability.filters[key] ?? [])
-    .filter((entry) => entry.available)
-    .map((entry) => entry.op);
 }
 
 const UNKNOWN: AvailabilityContext = {

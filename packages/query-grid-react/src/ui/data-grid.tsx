@@ -133,8 +133,7 @@ function useGridReorder() {
   const problem = failure?.query === query ? failure.problem : null;
   return {
     reorder: {
-      mode: reorder.mode,
-      reason: reorder.reason,
+      ...reorder,
       error: problem
         ? messages.reorderFailed({
             reason: formatProblemMessage(messages, problem, locale),

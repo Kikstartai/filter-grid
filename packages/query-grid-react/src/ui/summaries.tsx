@@ -105,10 +105,6 @@ export function FacetPanel({ field: key }: FacetPanelProps) {
           : { type: "removeFilter", field: key },
       ),
   };
-  const availability = {
-    disabled: anyOf?.disabled ?? true,
-    reason: anyOf?.reason ?? null,
-  };
   const counted = capabilities.isFacetCountExact(query, key);
   const showCounts = counted && facets.loaded;
   const counts = facets.result.filter((item) => item.field === key);
@@ -128,7 +124,8 @@ export function FacetPanel({ field: key }: FacetPanelProps) {
         showCounts ? counts.reduce((sum, facet) => sum + facet.count, 0) : null
       }
       note={messages.facetNotes[note]}
-      {...availability}
+      disabled={anyOf?.disabled ?? true}
+      reason={anyOf?.reason ?? null}
     />
   );
 }

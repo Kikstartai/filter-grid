@@ -13,7 +13,7 @@ import {
   type Filter,
   type QueryState,
 } from "./query-state.ts";
-import { listCapableOps, type AvailabilityContext } from "./capabilities.ts";
+import { listAllowedOps, type AvailabilityContext } from "./capabilities.ts";
 import { canExpandNoneOf } from "./filter-values.ts";
 import { TEXT_INDEX_MIN_LENGTH } from "./indexes.ts";
 import {
@@ -101,6 +101,7 @@ export type AvailabilityTarget =
   | { kind: "search" };
 
 const PROBE = ["x", "y"];
+const SEARCH_PROBE: QueryAction = { type: "setSearch", value: "xxx" };
 
 export function defaultQuery(def: BaseGridDef): QueryState {
   return {
@@ -516,7 +517,7 @@ function listOpListings(
   context: AvailabilityContext,
 ): OpListing[] {
   return def.fields.flatMap((field) =>
-    listCapableOps(context.capabilities, field.key).map((op) => ({
+    listAllowedOps(context.capabilities, field.key).map((op) => ({
       field,
       op,
       available: isOpAvailable(def, query, field, op, context),
@@ -573,12 +574,7 @@ function listCoreAvailability(
         query.group[0] !== field &&
         isAvailable(def, query, { type: "setSubgroup", field }, context),
     ),
-    search: isAvailable(
-      def,
-      query,
-      { type: "setSearch", value: "xxx" },
-      context,
-    ),
+    search: isAvailable(def, query, SEARCH_PROBE, context),
   };
 }
 
@@ -697,7 +693,7 @@ function listNarrowBy(
     .filter(
       (field) =>
         resolveFieldKind(field) === "choice" &&
-        listCapableOps(context.capabilities, field.key).includes("any_of") &&
+        listAllowedOps(context.capabilities, field.key).includes("any_of") &&
         listFieldFilters(query, field.key).length === 0,
     )
     .map((field) => field.key)
@@ -889,7 +885,7 @@ export function listControlActions(
     actions.push({ type: "setSubgroup", field: null });
   }
   if (availability.search) {
-    actions.push({ type: "setSearch", value: "xxx" });
+    actions.push(SEARCH_PROBE);
   }
   if (query.search !== null) {
     actions.push({ type: "clearSearch" });

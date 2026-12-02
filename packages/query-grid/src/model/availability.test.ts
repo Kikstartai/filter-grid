@@ -58,12 +58,17 @@ const COMPLETE: AvailabilityContext = {
   capabilities: CAPABILITIES,
   allSearchMatchesLoaded: true,
 };
-function listAvailable(availability: Availability): Record<string, FilterOp[]> {
+function listAvailableByField(
+  availability: Availability,
+): Record<string, FilterOp[]> {
   return Object.fromEntries(
     Object.entries(availability.filters)
       .map(
         ([key, ops]) =>
-          [key, ops.filter((op) => op.available).map((op) => op.op)] as const,
+          [
+            key,
+            ops.filter((entry) => entry.available).map((entry) => entry.op),
+          ] as const,
       )
       .filter(([, ops]) => ops.length > 0),
   );
@@ -78,7 +83,7 @@ describe("availability from declared indexes", () => {
       CAPPED,
     );
     const availability = listAvailability(TEST_DEF, byTotal, CAPPED);
-    expect(listAvailable(availability)).toEqual({
+    expect(listAvailableByField(availability)).toEqual({
       status: ["any_of"],
       total: RANGE_OPS,
     });
@@ -102,7 +107,9 @@ describe("availability from declared indexes", () => {
       availability.filters.created_at.find((op) => op.op === "between")?.reason
         ?.code,
     ).toBe("range_needs_sort");
-    expect(listAvailable(listAvailability(TEST_DEF, BASE, CAPPED))).toEqual({
+    expect(
+      listAvailableByField(listAvailability(TEST_DEF, BASE, CAPPED)),
+    ).toEqual({
       created_at: RANGE_OPS,
       status: ["any_of"],
       region: ["any_of"],
@@ -122,7 +129,7 @@ describe("availability from declared indexes", () => {
       ...BASE,
       sort: [{ field: "total", direction: "desc" }],
     };
-    const available = listAvailable(
+    const available = listAvailableByField(
       listAvailability(TEST_DEF, byTotal, context),
     );
     expect(available.status).toEqual(["any_of", "none_of"]);
@@ -168,7 +175,7 @@ describe("availability from declared indexes", () => {
     expect(getIndex(DEF, cleared)).not.toBeNull();
   });
 
-  test("a search keeps the equality filters and holds the sort and the ranges", () => {
+  test("a search keeps the equality filters and makes the sort and the ranges unavailable", () => {
     const search = applyAction(
       TEST_DEF,
       BASE,
@@ -177,7 +184,7 @@ describe("availability from declared indexes", () => {
     );
     expect(search.search).toBe("abc");
     const availability = listAvailability(TEST_DEF, search, CAPPED);
-    expect(listAvailable(availability)).toEqual({
+    expect(listAvailableByField(availability)).toEqual({
       status: ["any_of"],
       region: ["any_of"],
     });

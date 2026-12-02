@@ -57,12 +57,11 @@ export function listHeaderMenuItems(
   const sortable = controls.sortableFields?.includes(key) === true;
   const reason = controls.sortReasons?.[key];
   if (controls.onSortChange && (sortable || reason !== undefined)) {
-    const unavailable = sortable ? undefined : reason;
     for (const action of ["sort-asc", "sort-desc"] as const) {
       items.push({
         action,
         disabled: !sortable,
-        reason: unavailable,
+        reason: sortable ? undefined : reason,
         group: "sort",
       });
     }

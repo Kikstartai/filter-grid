@@ -145,7 +145,7 @@ export {
   type OpOfShape,
 } from "./model/operators.ts";
 export {
-  listCapableOps,
+  listAllowedOps,
   listFilterFields,
   type DataSourceCapabilities,
   type AvailabilityContext,

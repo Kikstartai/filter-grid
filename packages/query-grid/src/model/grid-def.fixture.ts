@@ -2,6 +2,8 @@ import type { DataSource } from "./data-source.ts";
 import type { BaseGridDef } from "./grid-def.ts";
 import type { DataSourceCapabilities } from "./capabilities.ts";
 import type { IndexDef } from "./grid-def.ts";
+import type { FilterOp } from "./operators.ts";
+import type { Availability } from "./query-actions.ts";
 
 export const TEST_SEARCH_FIELDS = ["name", "number"];
 
@@ -93,4 +95,24 @@ export function createTestSource(
 
 export function settle(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+export function listAvailableFields(
+  availability: Availability,
+  op: FilterOp,
+): string[] {
+  return Object.entries(availability.filters)
+    .filter(([, ops]) =>
+      ops.some((entry) => entry.op === op && entry.available),
+    )
+    .map(([key]) => key);
+}
+
+export function listAvailableOps(
+  availability: Availability,
+  key: string,
+): FilterOp[] {
+  return (availability.filters[key] ?? [])
+    .filter((entry) => entry.available)
+    .map((entry) => entry.op);
 }

@@ -82,12 +82,9 @@ test.describe("a text filter with an index of its own", () => {
   }) => {
     await openGrid(page, "/orders");
     await bar(page).locator('[data-filter="customer_name.op"]').click();
-    for (const unavailable of ["equals", "not_equals", "not_contains"]) {
-      await expect(option(page, unavailable)).toHaveAttribute(
-        "aria-disabled",
-        "true",
-      );
-      await expect(option(page, unavailable)).toHaveAttribute(
+    for (const op of ["equals", "not_equals", "not_contains"]) {
+      await expect(option(page, op)).toHaveAttribute("aria-disabled", "true");
+      await expect(option(page, op)).toHaveAttribute(
         "title",
         /Narrow by Status or Region first/,
       );

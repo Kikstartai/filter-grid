@@ -43,7 +43,7 @@ export interface AvailabilityContext {
   narrowed?: NarrowedState | null;
 }
 
-export function listCapableOps(
+export function listAllowedOps(
   capabilities: DataSourceCapabilities,
   key: string,
 ): FilterOp[] {
@@ -61,6 +61,6 @@ export function listFilterFields<F extends BaseFieldDef>(
     ? keys.flatMap((key) => getField(def, key) ?? [])
     : def.fields;
   return fields.filter(
-    (field) => listCapableOps(capabilities, field.key).length > 0,
+    (field) => listAllowedOps(capabilities, field.key).length > 0,
   );
 }

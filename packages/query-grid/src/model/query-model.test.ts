@@ -4,12 +4,17 @@ import { listFilterChips } from "./chips.ts";
 import type { FilterOp } from "./operators.ts";
 import type { QueryState } from "./query-state.ts";
 import {
-  listCapableOps,
+  listAllowedOps,
   listFilterFields,
   type DataSourceCapabilities,
   type AvailabilityContext,
 } from "./capabilities.ts";
-import { TEST_DEF, TEST_SEARCH_FIELDS, UNTIERED } from "./grid-def.fixture.ts";
+import {
+  TEST_DEF,
+  TEST_SEARCH_FIELDS,
+  UNTIERED,
+  listAvailableFields,
+} from "./grid-def.fixture.ts";
 import { memoryCapabilities } from "./memory-source.ts";
 import {
   applyAction,
@@ -17,7 +22,6 @@ import {
   enumerateReachableStates,
   explainUnavailable,
   listAvailability,
-  type Availability,
 } from "./query-actions.ts";
 import { createQueryStore } from "./query-store.ts";
 import { decodeQuery, encodeQuery, listQueryKeys } from "./query-url.ts";
@@ -71,23 +75,12 @@ const MEMORY: AvailabilityContext = {
   allSearchMatchesLoaded: false,
 };
 
-function listAvailableFields(
-  availability: Availability,
-  op: FilterOp,
-): string[] {
-  return Object.entries(availability.filters)
-    .filter(([, ops]) =>
-      ops.some((entry) => entry.op === op && entry.available),
-    )
-    .map(([key]) => key);
-}
-
 describe("filter operators", () => {
   const opsOf = (capabilities: DataSourceCapabilities) =>
     Object.fromEntries(
       listFilterFields(TEST_DEF, capabilities).map((field) => [
         field.key,
-        listCapableOps(capabilities, field.key),
+        listAllowedOps(capabilities, field.key),
       ]),
     );
 

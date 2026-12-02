@@ -16,15 +16,18 @@ import {
 import { canExpandNoneOf, expandNoneOf } from "./filter-values.ts";
 import { getField, type BaseGridDef, type GridRow } from "./grid-def.ts";
 import type { Filter, QueryState } from "./query-state.ts";
-import { TEST_DEF, TEST_INDEXES } from "./grid-def.fixture.ts";
+import {
+  TEST_DEF,
+  TEST_INDEXES,
+  listAvailableFields,
+} from "./grid-def.fixture.ts";
 import { gridDefCapabilities } from "./indexes.ts";
 import { createMemorySource } from "./memory-source.ts";
-import { isLiteralOp, type FilterOp } from "./operators.ts";
+import { isLiteralOp } from "./operators.ts";
 import {
   applyAction,
   defaultQuery,
   listAvailability,
-  type Availability,
 } from "./query-actions.ts";
 import { toLiteralQuery, withLiteralFilters } from "./literal-filters.ts";
 import { createQueryStore } from "./query-store.ts";
@@ -62,17 +65,6 @@ function indexed(def: BaseGridDef) {
     ...createMemorySource(def, []),
     capabilities: gridDefCapabilities({ ...def, indexes: TEST_INDEXES }),
   }).capabilities;
-}
-
-function listAvailableFields(
-  availability: Availability,
-  op: FilterOp,
-): string[] {
-  return Object.entries(availability.filters)
-    .filter(([, ops]) =>
-      ops.some((entry) => entry.op === op && entry.available),
-    )
-    .map(([key]) => key);
 }
 
 describe("none of", () => {

@@ -293,7 +293,7 @@ export function SearchFilter() {
   const query = useQueryState();
   const context = useAvailabilityContext();
   const { dispatch } = useQueryGridActions();
-  const availability = useAvailabilityState({ kind: "search" });
+  const { available, reason } = useAvailabilityState({ kind: "search" });
   const fields = context.capabilities.searchFields;
   if (fields.length === 0) {
     return null;
@@ -307,8 +307,8 @@ export function SearchFilter() {
       fieldLabels={fields.map((key) => getFieldLabel(def, key))}
       minLength={SEARCH_MIN_LENGTH}
       maxLength={SEARCH_MAX_LENGTH}
-      disabled={!availability.available}
-      reason={availability.reason}
+      disabled={!available}
+      reason={reason}
     />
   );
 }
@@ -317,7 +317,7 @@ export function CombineToggle() {
   const { source } = useQueryGridMeta();
   const query = useQueryState();
   const { dispatch } = useQueryGridActions();
-  const availability = useAvailabilityState({ kind: "combine" });
+  const { available, reason } = useAvailabilityState({ kind: "combine" });
   if (!source.capabilities.combineOr) {
     return null;
   }
@@ -325,8 +325,8 @@ export function CombineToggle() {
     <BaseCombineToggle
       value={query.combine}
       onValueChange={(combine) => dispatch({ type: "setCombine", combine })}
-      disabled={!availability.available}
-      reason={availability.reason}
+      disabled={!available}
+      reason={reason}
     />
   );
 }

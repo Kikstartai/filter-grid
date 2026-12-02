@@ -136,7 +136,7 @@ export function useLimitsState(): GridLimits | null {
   return useStoreValue(limits.subscribe, limits.getState);
 }
 
-function isAvailable(
+function isTargetAvailable(
   availability: Availability,
   target: AvailabilityTarget,
 ): boolean {
@@ -168,7 +168,7 @@ export function useAvailabilityState(
   const locale = useLocale();
   const query = useQueryState();
   const context = useAvailabilityContext();
-  const available = isAvailable(useAvailability(), target);
+  const available = isTargetAvailable(useAvailability(), target);
   return {
     available,
     reason: available

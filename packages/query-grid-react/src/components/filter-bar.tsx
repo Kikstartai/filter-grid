@@ -415,15 +415,17 @@ export interface FilterChipsProps {
   chips: ChipItem[];
   onRemove: (chipId: string, valueId?: string) => void;
   onReset: () => void;
+  reason?: string | null;
 }
 
 interface ChipRemoveProps {
   chip: ChipItem;
   value?: ChipValueItem;
   onRemove: FilterChipsProps["onRemove"];
+  reason: string | null;
 }
 
-function ChipRemove({ chip, value, onRemove }: ChipRemoveProps) {
+function ChipRemove({ chip, value, onRemove, reason }: ChipRemoveProps) {
   const messages = useMessages();
   if (!chip.removable) {
     return null;
@@ -434,8 +436,11 @@ function ChipRemove({ chip, value, onRemove }: ChipRemoveProps) {
       aria-label={messages.removeChip({
         label: value ? `${chip.label} ${value.label}` : chip.label,
       })}
+      aria-description={reason ?? undefined}
       data-chip-remove={chip.id}
       data-chip-value={value?.id}
+      disabled={reason !== null}
+      focusableWhenDisabled
       onClick={() => onRemove(chip.id, value?.id)}
     >
       <XIcon size={12} />
@@ -443,12 +448,12 @@ function ChipRemove({ chip, value, onRemove }: ChipRemoveProps) {
   );
 }
 
-function ChipBody({ chip, onRemove }: Omit<ChipRemoveProps, "value">) {
+function ChipBody({ chip, onRemove, reason }: Omit<ChipRemoveProps, "value">) {
   if (!chip.values) {
     return (
       <>
         <bdi>{chip.label}</bdi>
-        <ChipRemove chip={chip} onRemove={onRemove} />
+        <ChipRemove chip={chip} onRemove={onRemove} reason={reason} />
       </>
     );
   }
@@ -458,14 +463,24 @@ function ChipBody({ chip, onRemove }: Omit<ChipRemoveProps, "value">) {
       {chip.values.map((value) => (
         <span key={value.id} className="qg-chip-value" data-value={value.id}>
           <bdi>{value.label}</bdi>
-          <ChipRemove chip={chip} value={value} onRemove={onRemove} />
+          <ChipRemove
+            chip={chip}
+            value={value}
+            onRemove={onRemove}
+            reason={reason}
+          />
         </span>
       ))}
     </>
   );
 }
 
-export function FilterChips({ chips, onRemove, onReset }: FilterChipsProps) {
+export function FilterChips({
+  chips,
+  onRemove,
+  onReset,
+  reason = null,
+}: FilterChipsProps) {
   const messages = useMessages();
   const pristine = chips.every((chip) => !chip.removable);
   return (
@@ -482,10 +497,16 @@ export function FilterChips({ chips, onRemove, onReset }: FilterChipsProps) {
           data-chip={chip.id}
           data-kind={chip.kind}
         >
-          <ChipBody chip={chip} onRemove={onRemove} />
+          <ChipBody chip={chip} onRemove={onRemove} reason={reason} />
         </span>
       ))}
-      <Button data-chips-reset disabled={pristine} onClick={onReset}>
+      <Button
+        data-chips-reset
+        aria-description={pristine ? undefined : (reason ?? undefined)}
+        disabled={pristine || reason !== null}
+        focusableWhenDisabled={!pristine}
+        onClick={onReset}
+      >
         {messages.reset}
       </Button>
     </div>

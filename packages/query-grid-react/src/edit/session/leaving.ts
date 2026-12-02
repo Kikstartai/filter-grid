@@ -1,8 +1,6 @@
-import type { GuardedChange } from "@kikstart/query-grid";
-
 import { isPlainClick } from "../../components/row-features.tsx";
+import { countParams } from "../../components/messages.tsx";
 import type { PromptAnswer } from "../components/unsaved-prompt.tsx";
-import type { HistoryGuard } from "./history-guard.ts";
 import type { Saving } from "./saving.ts";
 import type { SessionCore } from "./session-core.ts";
 import type { TextEditing } from "./text-editing.ts";
@@ -10,13 +8,12 @@ import type { TextEditing } from "./text-editing.ts";
 export interface LeavingDeps {
   text: TextEditing;
   saving: Saving;
-  history: HistoryGuard;
 }
 
 export interface Leaving {
-  guard: (change: GuardedChange) => boolean;
   holdLeave: (leave: () => void, stay?: () => void) => boolean;
   answerPrompt: (answer: PromptAnswer) => Promise<void>;
+  watchQuery: () => () => void;
   listen: () => () => void;
 }
 
@@ -42,72 +39,72 @@ function getLeavingLink(event: MouseEvent): HTMLAnchorElement | null {
 
 export function createLeaving(
   core: SessionCore,
-  { text, saving, history }: LeavingDeps,
+  { text, saving }: LeavingDeps,
 ): Leaving {
-  const { drafts } = core;
+  const { drafts, query } = core;
   const hasDrafts = () => drafts.getSummary().changes > 0;
-  let applying = false;
-
-  const applyHeld = (change: GuardedChange) => {
-    applying = true;
-    try {
-      change.apply();
-    } finally {
-      applying = false;
-    }
-  };
 
   const holdLeave = (leave: () => void, stay: () => void = () => undefined) => {
     text.end();
     if (!hasDrafts()) {
       return false;
     }
-    core.patch({ prompt: { apply: leave, cancel: stay } });
+    core.patch({ prompt: { leave, stay } });
     return true;
   };
 
+  const discard = () => {
+    const changes = drafts.getSummary().changes;
+    if (changes === 0) {
+      return;
+    }
+    text.cancel();
+    drafts.reset();
+    core.patch({ notice: null, failure: null, prompt: null });
+    const { messages, locale } = core.settings().text;
+    core.announce(messages.editDiscarded(countParams(changes, locale)));
+    core.onDiscard(changes);
+  };
+
+  const watchQuery = () => {
+    let seen = query.getQuery();
+    // The query is locked in Edit mode, so a change to it or a step out of Edit mode is a navigation, which the drafts do not survive.
+    return query.subscribe(() => {
+      const moved = query.getQuery() !== seen || !query.getEdit();
+      seen = query.getQuery();
+      if (moved) {
+        discard();
+      }
+    });
+  };
+
   return {
-    guard: (change) => {
-      if (applying) {
-        return true;
-      }
-      text.end();
-      if (!hasDrafts()) {
-        return true;
-      }
-      core.patch({ prompt: change });
-      return false;
-    },
     holdLeave,
+    watchQuery,
     answerPrompt: async (answer) => {
-      const change = core.status.get().prompt;
-      if (!change) {
+      const held = core.status.get().prompt;
+      if (!held) {
         return;
       }
       core.patch({ prompt: null });
       if (answer === "keep") {
-        change.cancel();
+        held.stay();
         return;
       }
       if (answer === "discard") {
         drafts.reset();
-        await history.release();
-        applyHeld(change);
+        held.leave();
         return;
       }
       const saved = !hasDrafts() || (await saving.save(true));
       if (saved) {
-        applyHeld(change);
+        held.leave();
         return;
       }
-      change.cancel();
+      held.stay();
     },
     listen: () => {
-      const stopHistory = history.start({
-        hasDrafts,
-        subscribe: drafts.subscribe,
-        holdLeave,
-      });
+      const stopQuery = watchQuery();
       const warn = (event: BeforeUnloadEvent) => {
         if (hasDrafts()) {
           event.preventDefault();
@@ -125,7 +122,7 @@ export function createLeaving(
       window.addEventListener("beforeunload", warn);
       document.addEventListener("click", hold, true);
       return () => {
-        stopHistory();
+        stopQuery();
         window.removeEventListener("beforeunload", warn);
         document.removeEventListener("click", hold, true);
       };

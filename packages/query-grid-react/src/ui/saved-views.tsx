@@ -2,7 +2,7 @@
 
 import { SavedViews as BaseSavedViews } from "../components/saved-views.tsx";
 import { useQueryGridActions } from "../react/query-grid-context.tsx";
-import { useSavedViews } from "../react/query-grid-hooks.ts";
+import { useEditLock, useSavedViews } from "../react/query-grid-hooks.ts";
 
 export function SavedViews() {
   const { saveView, applyView, renameView, deleteView, saveOverView } =
@@ -18,6 +18,7 @@ export function SavedViews() {
       onRename={renameView}
       onDelete={(id) => void deleteView(id)}
       onSaveOver={(id) => void saveOverView(id)}
+      applyReason={useEditLock()}
     />
   );
 }

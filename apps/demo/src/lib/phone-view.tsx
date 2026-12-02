@@ -1,27 +1,26 @@
 "use client";
 
-import { parseAsString, useQueryState } from "nuqs";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
+
+import type { GridView } from "@kikstart/query-grid";
+import { useQueryGridActions } from "@kikstart/query-grid-react";
 
 const PHONE_QUERY = "(max-width: 640px)";
 
 interface PhoneDefaultViewProps {
-  view: string;
+  view: GridView;
 }
 
 export function PhoneDefaultView({ view }: PhoneDefaultViewProps) {
-  const [current, setView] = useQueryState(
-    "view",
-    parseAsString.withOptions({ history: "replace" }),
-  );
-  const [initial] = useState(current);
+  const { setView } = useQueryGridActions();
   useEffect(() => {
-    if (initial !== null || !matchMedia(PHONE_QUERY).matches) {
+    const chosen = new URLSearchParams(window.location.search).has("view");
+    if (chosen || !matchMedia(PHONE_QUERY).matches) {
       return;
     }
-    // In development the Next router takes its first action only once every mount effect has run.
-    const timer = setTimeout(() => void setView(view));
+    // The grid starts writing the URL in its own mount effect, which runs after this one, so the switch waits a task.
+    const timer = setTimeout(() => setView(view, "replace"));
     return () => clearTimeout(timer);
-  }, [initial, setView, view]);
+  }, [setView, view]);
   return null;
 }

@@ -32,15 +32,26 @@ interface Written {
 interface Harness {
   store: QueryStore;
   written: Written[];
-  clock: { now: number };
+  replaced: () => number;
   sync: ReturnType<typeof createUrlSync>;
 }
 
-function createHarness(): Harness {
+function createHarness(edit = false): Harness {
   const source = createMemorySource(DEF, []);
-  const store = createQueryStore(DEF, source.capabilities, defaultQuery(DEF));
+  const store = createQueryStore(
+    DEF,
+    source.capabilities,
+    defaultQuery(DEF),
+    "grid",
+    edit,
+  );
   const written: Written[] = [];
-  const clock = { now: 0 };
+  let replaces = 0;
+  const replace = store.replace;
+  store.replace = (...args) => {
+    replaces += 1;
+    replace(...args);
+  };
   const sync = createUrlSync(
     store,
     encodeStore(store),
@@ -49,18 +60,22 @@ function createHarness(): Harness {
         queryString: encodeUrlState(DEF, source.capabilities, state),
         history,
       }),
-    () => clock.now,
   );
   sync.start();
-  return { store, written, clock, sync };
+  return { store, written, replaced: () => replaces, sync };
 }
 
 describe("createUrlSync", () => {
-  test("a discrete change is written once, as a push", () => {
+  test("each store change is written once, a discrete one as a push", () => {
     const { store, written } = createHarness();
     store.dispatch(setStatus(["open"]));
+    store.dispatch(setStatus(["open", "done"]));
     expect(written).toEqual([
       { queryString: "f.status.any_of=open", history: "push" },
+      {
+        queryString: "f.status.any_of=open&f.status.any_of=done",
+        history: "push",
+      },
     ]);
   });
 
@@ -70,39 +85,53 @@ describe("createUrlSync", () => {
     expect(written.map((item) => item.history)).toEqual(["replace"]);
   });
 
-  test("the URL catching up with two fast writes does not pull the store back", () => {
-    const { store, written, sync } = createHarness();
+  test("the URL catching up with the store is an echo: nothing is replaced or written", () => {
+    const { store, written, replaced, sync } = createHarness();
     store.dispatch(setStatus(["open"]));
-    store.dispatch(setStatus(["open", "done"]));
-    sync.follow(written[0].queryString);
-    expect(store.getQuery().filters).toEqual([statusFilter(["open", "done"])]);
-    sync.follow(written[1].queryString);
-    expect(store.getQuery().filters).toEqual([statusFilter(["open", "done"])]);
-    expect(written).toHaveLength(2);
+    sync.navigate(written[0].queryString, written[0].queryString);
+    expect(replaced()).toBe(0);
+    expect(written).toHaveLength(1);
   });
 
-  test("Back to an earlier URL is followed by the store and not written again", () => {
-    const { store, written, sync } = createHarness();
+  test("a torn value, which the real URL does not hold, is skipped", () => {
+    const { store, replaced, sync } = createHarness();
     store.dispatch(setStatus(["open"]));
-    sync.follow(written[0].queryString);
-    sync.follow("");
+    sync.navigate("f.status.any_of=open&q=stale", "");
+    expect(replaced()).toBe(0);
+    expect(store.getQuery().filters).toEqual([statusFilter(["open"])]);
+  });
+
+  test("a navigation the real URL holds dispatches exactly one replace and writes nothing", () => {
+    const { store, written, replaced, sync } = createHarness();
+    store.dispatch(setStatus(["open"]));
+    sync.navigate("", "");
+    expect(replaced()).toBe(1);
     expect(store.getQuery().filters).toEqual([]);
     expect(written).toHaveLength(1);
   });
 
-  test("an echo older than the guard window is followed as a navigation", () => {
-    const { store, written, clock, sync } = createHarness();
+  test("a URL the def cannot hold seeds the store and is not rewritten", () => {
+    const { store, written, sync } = createHarness();
     store.dispatch(setStatus(["open"]));
-    store.dispatch({ type: "removeFilter", field: "status" });
-    clock.now = 5000;
-    sync.follow(written[0].queryString);
-    expect(store.getQuery().filters).toEqual([statusFilter(["open"])]);
+    sync.navigate("f.nope=1&view=sideways", "f.nope=1&view=sideways");
+    expect(store.getQuery()).toEqual(defaultQuery(DEF));
+    expect(written).toHaveLength(1);
   });
 
-  test("a URL the def cannot hold is rewritten to what the store took from it", () => {
-    const { store, written, sync } = createHarness();
-    sync.follow("f.nope=1&view=sideways");
-    expect(store.getQuery()).toEqual(defaultQuery(DEF));
-    expect(written).toEqual([{ queryString: "", history: "replace" }]);
+  test("a navigation out of Edit mode lands although the query is locked", () => {
+    const { store, written, sync } = createHarness(true);
+    store.dispatch(setStatus(["open"]));
+    expect(written).toHaveLength(0);
+    sync.navigate("f.status.any_of=open", "f.status.any_of=open");
+    expect(store.getEdit()).toBe(false);
+    expect(store.getQuery().filters).toEqual([statusFilter(["open"])]);
+    expect(written).toHaveLength(0);
+  });
+
+  test("without a real URL, as on the static provider, the given value is followed", () => {
+    const { store, replaced, sync } = createHarness();
+    sync.navigate("f.status.any_of=done", null);
+    expect(replaced()).toBe(1);
+    expect(store.getQuery().filters).toEqual([statusFilter(["done"])]);
   });
 });

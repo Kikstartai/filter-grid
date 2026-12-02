@@ -20,6 +20,7 @@ export interface FilterSidebarProps {
   label?: string;
   activeCount: number;
   onReset: () => void;
+  reason?: string | null;
   children: ReactNode;
 }
 
@@ -28,6 +29,7 @@ export function FilterSidebar({
   label,
   activeCount,
   onReset,
+  reason = null,
   children,
 }: FilterSidebarProps) {
   const messages = useMessages();
@@ -60,7 +62,11 @@ export function FilterSidebar({
         <footer className="qg-drawer-footer">
           <Button
             data-sidebar-reset
-            disabled={activeCount === 0}
+            aria-description={
+              activeCount === 0 ? undefined : (reason ?? undefined)
+            }
+            disabled={activeCount === 0 || reason !== null}
+            focusableWhenDisabled={activeCount > 0}
             onClick={onReset}
           >
             {messages.reset}

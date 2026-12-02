@@ -3,7 +3,6 @@ import type { GridRow, Store } from "@kikstart/query-grid";
 
 import { createConflicts, type Conflicts } from "./conflicts.ts";
 import { createEditKeys, type EditKeys } from "./edit-keys.ts";
-import { createHistoryGuard } from "./history-guard.ts";
 import { createLeaving, type Leaving } from "./leaving.ts";
 import { createProblems, type Problems } from "./problems.ts";
 import { createSaving, type Saving } from "./saving.ts";
@@ -34,13 +33,8 @@ export function createEditSession(deps: EditSessionDeps): EditSession {
   const core = createSessionCore(deps);
   const sheet = createSheetLink(core);
   const text = createTextEditing(core, sheet);
-  const history = createHistoryGuard();
   const problems = createProblems(core, sheet);
-  const saving = createSaving(core, {
-    text,
-    problems,
-    release: history.release,
-  });
+  const saving = createSaving(core, { text, problems });
   return {
     drafts: core.drafts,
     status: core.status,
@@ -52,6 +46,6 @@ export function createEditSession(deps: EditSessionDeps): EditSession {
     problems,
     saving,
     conflicts: createConflicts(core, sheet),
-    leaving: createLeaving(core, { text, saving, history }),
+    leaving: createLeaving(core, { text, saving }),
   };
 }

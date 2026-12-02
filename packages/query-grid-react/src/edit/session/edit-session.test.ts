@@ -74,6 +74,7 @@ async function setup(save?: (edits: CellEdit[]) => Promise<SaveEditsResult>) {
   rows.subscribe(() => undefined);
   await settle();
   const announced: string[] = [];
+  const discarded: number[] = [];
   let reloads = 0;
   const session = createEditSession({
     def: DEF,
@@ -83,6 +84,7 @@ async function setup(save?: (edits: CellEdit[]) => Promise<SaveEditsResult>) {
       reloads += 1;
     },
     announce: (text) => announced.push(text),
+    onDiscard: (changes) => discarded.push(changes),
     settings: {
       source,
       text: TEXT,
@@ -196,6 +198,7 @@ async function setup(save?: (edits: CellEdit[]) => Promise<SaveEditsResult>) {
     select,
     draftOf,
     announced,
+    discarded,
     reloads: () => reloads,
   };
 }
@@ -612,10 +615,11 @@ describe("saving", () => {
   });
 
   test("Cancel discards every draft and leaves without asking", async () => {
-    const { session, query } = await setup();
-    query.setGuard(session.leaving.guard);
+    const { session, query, discarded } = await setup();
+    session.leaving.watchQuery();
     session.drafts.setValue({ id: "a", field: "title" }, "x", "Title a");
     session.saving.cancel();
+    expect(discarded).toEqual([]);
     expect(session.drafts.getSummary().changes).toBe(0);
     expect(session.status.get().prompt).toBeNull();
     expect(query.getEdit()).toBe(false);
@@ -623,74 +627,45 @@ describe("saving", () => {
 });
 
 describe("unsaved changes", () => {
-  test("a query change with drafts is held for the prompt; Keep editing drops it", async () => {
-    const { session, query } = await setup();
-    query.setGuard(session.leaving.guard);
-    query.replace({ ...query.getQuery(), search: "abc" });
-    expect(session.status.get().prompt).toBeNull();
-    query.replace({ ...query.getQuery(), search: null });
+  test("the query and the view are locked while editing", async () => {
+    const { session, query, discarded } = await setup();
+    session.leaving.watchQuery();
     session.drafts.setValue({ id: "a", field: "title" }, "x", "Title a");
-    query.replace({ ...query.getQuery(), search: "abc" });
-    expect(session.status.get().prompt).not.toBeNull();
-    expect(query.getQuery().search).toBeNull();
-    await session.leaving.answerPrompt("keep");
-    expect(session.status.get().prompt).toBeNull();
-    expect(query.getQuery().search).toBeNull();
-    expect(session.drafts.getSummary().changes).toBe(1);
-  });
-
-  test("Save on a prompt whose drafts are already gone applies the change", async () => {
-    const { session, query } = await setup();
-    query.setGuard(session.leaving.guard);
-    session.drafts.setValue({ id: "a", field: "title" }, "x", "Title a");
-    query.replace({ ...query.getQuery(), search: "abc" });
-    session.drafts.undo();
-    await session.leaving.answerPrompt("save");
-    expect(query.getQuery().search).toBe("abc");
-  });
-
-  test("Discard drops the drafts and applies the change", async () => {
-    const { session, query } = await setup();
-    query.setGuard(session.leaving.guard);
-    session.drafts.setValue({ id: "a", field: "title" }, "x", "Title a");
-    query.replace({ ...query.getQuery(), search: "abc" });
-    await session.leaving.answerPrompt("discard");
-    expect(query.getQuery().search).toBe("abc");
-    expect(session.drafts.getSummary().changes).toBe(0);
-    expect(query.getEdit()).toBe(true);
-  });
-
-  test("Save saves, then applies a query change and stays in Edit mode", async () => {
-    const { session, query, rows } = await setup();
-    query.setGuard(session.leaving.guard);
-    session.drafts.setValue({ id: "a", field: "title" }, "Zed", "Title a");
-    query.replace({ ...query.getQuery(), search: "Zed" });
-    await session.leaving.answerPrompt("save");
-    await settle();
-    expect(query.getQuery().search).toBe("Zed");
-    expect(query.getEdit()).toBe(true);
-    expect(rows.getState().rows.map((row) => row.title)).toEqual(["Zed"]);
-  });
-
-  test("Save on a change that leaves Edit mode leaves it", async () => {
-    const { session, query } = await setup();
-    query.setGuard(session.leaving.guard);
-    session.drafts.setValue({ id: "a", field: "title" }, "Zed", "Title a");
+    query.dispatch({ type: "setSearch", value: "abc" });
     query.setView("list");
+    expect(query.getQuery().search).toBeNull();
     expect(query.getView()).toBe("grid");
-    await session.leaving.answerPrompt("save");
-    expect(query.getView()).toBe("list");
-    expect(query.getEdit()).toBe(false);
+    expect(session.drafts.getSummary().changes).toBe(1);
+    expect(discarded).toEqual([]);
   });
 
-  test("a save that fails from the prompt drops the change and keeps the drafts", async () => {
-    const { session, query } = await setup();
-    query.setGuard(session.leaving.guard);
-    session.drafts.setValue({ id: "a", field: "title" }, "Mine", "Stale");
+  test("a navigation out of Edit mode discards the drafts and says how many", async () => {
+    const { session, query, announced, discarded } = await setup();
+    session.leaving.watchQuery();
+    session.drafts.setValue({ id: "a", field: "title" }, "x", "Title a");
+    session.drafts.setValue({ id: "b", field: "title" }, "y", "Title b");
+    query.replace(query.getQuery(), "grid", "replace", false);
+    expect(query.getEdit()).toBe(false);
+    expect(session.drafts.getSummary().changes).toBe(0);
+    expect(discarded).toEqual([2]);
+    expect(announced).toContain("2 unsaved changes were discarded.");
+  });
+
+  test("a navigation that keeps Edit mode but moves the query discards the drafts too", async () => {
+    const { session, query, discarded } = await setup();
+    session.leaving.watchQuery();
+    session.drafts.setValue({ id: "a", field: "title" }, "x", "Title a");
     query.replace({ ...query.getQuery(), search: "abc" });
-    await session.leaving.answerPrompt("save");
-    expect(query.getQuery().search).toBeNull();
-    expect(session.drafts.getSummary().conflicts).toBe(1);
+    expect(query.getEdit()).toBe(true);
+    expect(session.drafts.getSummary().changes).toBe(0);
+    expect(discarded).toEqual([1]);
+  });
+
+  test("a navigation with nothing unsaved says nothing", async () => {
+    const { session, query, discarded } = await setup();
+    session.leaving.watchQuery();
+    query.replace(query.getQuery(), "grid", "replace", false);
+    expect(discarded).toEqual([]);
   });
 
   test("leaving by a link is held the same way, and goes ahead when nothing is unsaved", async () => {

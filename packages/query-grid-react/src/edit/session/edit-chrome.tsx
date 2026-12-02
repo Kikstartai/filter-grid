@@ -5,7 +5,6 @@ import { usePrimitive } from "@ui-sdk/react/primitive";
 import { useDeferredValue, useEffect, useLayoutEffect } from "react";
 
 import { useStoreValue } from "../../components/use-store-value.ts";
-import { useQueryGridState } from "../../react/query-grid-context.tsx";
 import { EditBar } from "../components/edit-bar.tsx";
 import { UnsavedPrompt } from "../components/unsaved-prompt.tsx";
 import { cellEditor } from "./cell-editor.ts";
@@ -92,7 +91,6 @@ function SessionPrompt({ session }: SessionProps) {
 }
 
 export function EditChrome({ session }: SessionProps) {
-  const { query } = useQueryGridState();
   const text = useEditText();
   const handle = usePrimitive(cellEditor, {
     readText: session.text.readEditText,
@@ -108,11 +106,6 @@ export function EditChrome({ session }: SessionProps) {
       }),
     [session, handle],
   );
-
-  useEffect(() => {
-    query.setGuard(session.leaving.guard);
-    return () => query.setGuard(null);
-  }, [query, session]);
 
   useEffect(() => session.leaving.listen(), [session]);
 

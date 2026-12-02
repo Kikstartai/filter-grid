@@ -14,7 +14,7 @@ import {
   FilterSidebar,
   SortControl,
 } from "./filters.tsx";
-import { FacetPanel } from "./summaries.tsx";
+import { FacetPanel, ViewSwitch } from "./summaries.tsx";
 
 const DEF = TEST_GRID_DEF;
 const source = createMemorySource(DEF, TEST_ROWS);
@@ -215,5 +215,28 @@ describe("grouping, bound", () => {
     expect(html).toContain('data-part="grid-scroller"');
     expect(html).toContain('data-feed-state="loading"');
     expect(html).not.toContain("data-row-id");
+  });
+});
+
+describe("the controls in Edit mode", () => {
+  test("every query control is unavailable with its reason, and no chip can be removed", () => {
+    const reason = "Leave Edit mode to change this.";
+    const html = render(
+      <>
+        <FilterBar />
+        <FilterChips />
+        <ViewSwitch
+          views={[
+            { view: "grid", label: "Grid" },
+            { view: "list", label: "List" },
+          ]}
+        />
+      </>,
+      "f.status.any_of=open&edit=1",
+    );
+    expect(html).toContain(reason);
+    expect(html).toMatch(/<button[^>]*data-chip-remove[^>]*disabled/);
+    expect(html).toMatch(/<button[^>]*data-view="list"[^>]*disabled/);
+    expect(render(<FilterBar />)).not.toContain(reason);
   });
 });

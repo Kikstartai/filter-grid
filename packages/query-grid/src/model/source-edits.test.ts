@@ -10,7 +10,7 @@ import { createRowStore } from "./row-store.ts";
 import { createMemorySource } from "./memory-source.ts";
 import { SourceError } from "./problems.ts";
 import { defaultQuery } from "./query-actions.ts";
-import { createQueryStore, type GuardedChange } from "./query-store.ts";
+import { createQueryStore } from "./query-store.ts";
 import type { QueryState } from "./query-state.ts";
 import { withScope } from "./scope.ts";
 import { EDIT_DEF, editField } from "./edit.fixture.ts";
@@ -273,8 +273,8 @@ describe("edit mode on the query store", () => {
     store.setEdit(true);
     expect(store.getEdit()).toBe(true);
     expect(store.getHistoryWrite()).toBe("push");
+    store.setEdit(false);
     store.setView("list");
-    expect(store.getEdit()).toBe(false);
     store.setEdit(true);
     expect(store.getEdit()).toBe(false);
     expect(createStore("list", true).getEdit()).toBe(false);
@@ -313,32 +313,19 @@ describe("edit mode on the query store", () => {
     expect(repeated).rejects.toMatchObject({ code: "invalid_value" });
   });
 
-  test("a guard holds a change until it is applied or cancelled", () => {
+  test("edit mode locks the query and the view, while a navigation still lands", () => {
     const store = createStore("grid", true);
-    const held: GuardedChange[] = [];
-    store.setGuard((change) => {
-      held.push(change);
-      return false;
-    });
-    store.replace({ ...BASE, search: "abc" });
-    expect(store.getQuery().search).toBeNull();
-    expect(held).toHaveLength(1);
-    held[0].apply();
-    expect(store.getQuery().search).toBe("abc");
-    store.setEdit(false);
-    expect(store.getEdit()).toBe(true);
-    store.replace(store.getQuery());
-    expect(held).toHaveLength(2);
     let heard = 0;
     store.subscribe(() => {
       heard += 1;
     });
-    held[1].cancel();
-    expect(heard).toBe(1);
-    expect(store.getEdit()).toBe(true);
-    expect(store.getHistoryWrite()).toBe("push");
-    store.setGuard(null);
-    store.setEdit(false);
+    store.dispatch({ type: "setSearch", value: "abc" });
+    store.setView("list");
+    expect(heard).toBe(0);
+    expect(store.getQuery().search).toBeNull();
+    expect(store.getView()).toBe("grid");
+    store.replace({ ...BASE, search: "abc" }, "grid", "replace", false);
+    expect(store.getQuery().search).toBe("abc");
     expect(store.getEdit()).toBe(false);
   });
 });

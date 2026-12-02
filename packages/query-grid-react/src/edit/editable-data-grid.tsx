@@ -12,11 +12,13 @@ import {
   type ReactNode,
 } from "react";
 
-import { createStore } from "@kikstart/query-grid";
+import { createStore, type QueryState } from "@kikstart/query-grid";
 
 import { GridEditContext, type GridEditing } from "../components/grid-edit.ts";
 import { PencilIcon } from "../components/icons.tsx";
 import {
+  countParams,
+  useLocale,
   useMessages,
   type QueryGridMessages,
 } from "../components/messages.tsx";
@@ -27,7 +29,11 @@ import {
   useQueryGridMeta,
   useQueryGridState,
 } from "../react/query-grid-context.tsx";
-import { useEditMode, useGridView } from "../react/query-grid-hooks.ts";
+import {
+  useEditMode,
+  useGridView,
+  useQueryState,
+} from "../react/query-grid-hooks.ts";
 import { DataGrid, type DataGridProps } from "../ui/data-grid.tsx";
 import { useEditable, useEditLimit, useEditText } from "./use-edit-settings.ts";
 
@@ -103,7 +109,10 @@ function useCanEdit(): boolean {
   return view === "grid" && editable.length > 0;
 }
 
-function useOpenSession(module: EditingModule | null): OpenSession | null {
+function useOpenSession(
+  module: EditingModule | null,
+  onDiscard: (changes: number) => void,
+): OpenSession | null {
   const { def, source } = useQueryGridMeta();
   const { query, rows, count, total, facet } = useQueryGridState();
   const text = useEditText();
@@ -125,6 +134,7 @@ function useOpenSession(module: EditingModule | null): OpenSession | null {
         facet.reload();
       },
       announce,
+      onDiscard,
       settings,
     });
     const next = {
@@ -226,6 +236,32 @@ function EditableGrid({ children, ...props }: EditableDataGridProps) {
   return <DataGrid.Root {...props}>{children}</DataGrid.Root>;
 }
 
+interface Discarded {
+  changes: number;
+  query: QueryState;
+}
+
+interface DiscardNoticeProps {
+  discarded: Discarded | null;
+}
+
+// The notice stays until the query moves on, so it describes the page it was shown on.
+function DiscardNotice({ discarded }: DiscardNoticeProps) {
+  const messages = useMessages();
+  const locale = useLocale();
+  const query = useQueryState();
+  if (discarded === null || discarded.query !== query) {
+    return null;
+  }
+  return (
+    <p className="qg-notice" role="status" data-part="edit-discarded">
+      <bdi>
+        {messages.editDiscarded(countParams(discarded.changes, locale))}
+      </bdi>
+    </p>
+  );
+}
+
 interface SessionChromeProps {
   open: OpenSession;
 }
@@ -252,7 +288,14 @@ export function EditableDataGrid({
     moduleLoad.get,
   );
   const [pressed, startTransition] = useTransition();
-  const open = useOpenSession(editing ? module : null);
+  const { query } = useQueryGridState();
+  const [discarded, setDiscarded] = useState<Discarded | null>(null);
+  if (editing && discarded !== null) {
+    setDiscarded(null);
+  }
+  const open = useOpenSession(editing ? module : null, (changes) =>
+    setDiscarded({ changes, query: query.getQuery() }),
+  );
   const grid = useGridEditing(open);
   const mode: EditModeValue = {
     state: resolveModeState({
@@ -286,6 +329,7 @@ export function EditableDataGrid({
       >
         <GridEditContext value={grid}>
           {open ? <SessionChrome open={open} /> : null}
+          <DiscardNotice discarded={discarded} />
           <EditableGrid {...props}>{children}</EditableGrid>
         </GridEditContext>
       </div>

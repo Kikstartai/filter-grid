@@ -16,7 +16,6 @@ import type { TextEditing } from "./text-editing.ts";
 export interface SavingDeps {
   text: TextEditing;
   problems: Problems;
-  release: () => Promise<void> | null;
 }
 
 export interface Saving {
@@ -26,7 +25,7 @@ export interface Saving {
 
 export function createSaving(
   core: SessionCore,
-  { text, problems, release }: SavingDeps,
+  { text, problems }: SavingDeps,
 ): Saving {
   const { def, drafts, rows, query } = core;
 
@@ -99,7 +98,6 @@ export function createSaving(
       }
       const { messages, locale } = core.settings().text;
       drafts.reset();
-      const released = release();
       core.patch({ saving: false });
       const loaded = rows.getState().query;
       rows.patchRows(
@@ -108,7 +106,6 @@ export function createSaving(
       );
       core.reloadSummaries();
       core.announce(messages.editSaved(countParams(edits.length, locale)));
-      await released;
       if (!stay) {
         query.setEdit(false);
       }
@@ -121,11 +118,6 @@ export function createSaving(
       text.cancel();
       drafts.reset();
       core.patch({ notice: null, failure: null });
-      const released = release();
-      if (released) {
-        void released.then(() => query.setEdit(false));
-        return;
-      }
       query.setEdit(false);
     },
   };

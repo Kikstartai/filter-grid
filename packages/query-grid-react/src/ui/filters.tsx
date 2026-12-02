@@ -15,7 +15,6 @@ import {
   type BaseFieldDef,
   type FieldOption,
   type Filter,
-  type AvailabilityTarget,
 } from "@kikstart/query-grid";
 
 import {
@@ -42,6 +41,7 @@ import {
 import { formatReason, formatSortLabel } from "../react/query-grid-format.ts";
 import {
   useLabelState,
+  useEditLock,
   useEditMode,
   useFilterChips,
   useCapabilities,
@@ -74,13 +74,14 @@ export function useFieldFilter(key: string) {
   const { dispatch } = useQueryGridActions();
   const query = useQueryState();
   const ops = useFilterOps(key);
+  const locked = useEditLock();
   const filter = getFieldFilter(query, key);
   const unavailable = filter === null && ops.every((item) => item.disabled);
   return {
     ops,
     filter,
-    disabled: unavailable,
-    reason: unavailable ? (ops[0]?.reason ?? null) : null,
+    disabled: locked !== null || unavailable,
+    reason: locked ?? (unavailable ? (ops[0]?.reason ?? null) : null),
     onFilterChange: (next: Filter | null) =>
       dispatch(
         next
@@ -205,30 +206,24 @@ export function SortControl() {
 
 export function GroupControl() {
   const { def } = useQueryGridMeta();
-  const messages = useMessages();
   const query = useQueryState();
   const capabilities = useCapabilities();
   const availability = useAvailability();
   const { dispatch } = useQueryGridActions();
-  const editing = useEditMode();
-  const explainTarget = useExplain();
+  const explain = useExplain();
   const fields = capabilities.groupFields;
   if (fields.length === 0) {
     return null;
   }
   const [lead = null, second = null] = query.group;
-  const explain = (target: AvailabilityTarget) =>
-    editing ? messages.editUnavailable : explainTarget(target);
   const thenFields = capabilities.groupFields.filter((key) => key !== lead);
-  const unavailable =
-    lead === null && (editing || availability.groups.length === 0);
+  const unavailable = lead === null && availability.groups.length === 0;
   return (
     <BaseGroupControl
       disabled={unavailable}
       reason={unavailable ? explain({ kind: "group", field: fields[0] }) : null}
       options={fields.map((key) => {
-        const available =
-          !editing && (availability.groups.includes(key) || lead === key);
+        const available = availability.groups.includes(key) || lead === key;
         return {
           value: key,
           label: getFieldLabel(def, key),
@@ -240,7 +235,7 @@ export function GroupControl() {
       onGroupChange={(field) => dispatch({ type: "setGroup", field })}
       thenOptions={thenFields.map((key) => {
         const available =
-          !editing && (availability.subgroups.includes(key) || second === key);
+          availability.subgroups.includes(key) || second === key;
         return {
           value: key,
           label: getFieldLabel(def, key),
@@ -308,6 +303,7 @@ export function FilterChips() {
   return (
     <BaseFilterChips
       chips={chips.map(({ item }) => item)}
+      reason={useEditLock()}
       onRemove={(chipId, valueId) => {
         const chip = chips.find(({ item }) => item.id === chipId)?.chip;
         const value =
@@ -334,6 +330,7 @@ function DefaultFilters({ fields }: DefaultFiltersProps) {
   const { dispatch } = useQueryGridActions();
   const [picked, setPicked] = useState<string[] | null>(null);
   const [dropping, setDropping] = useState<string[]>([]);
+  const editing = useEditMode();
   const allowed = listFilterFields(def, source.capabilities);
   const active = listFilteredFields(query);
   if (dropping.some((key) => !active.includes(key))) {
@@ -351,9 +348,9 @@ function DefaultFilters({ fields }: DefaultFiltersProps) {
     setPicked(shown);
   }
   const changeShown = (next: string[]) => {
-    const removed = shown.filter(
-      (key) => !next.includes(key) && active.includes(key),
-    );
+    const removed = editing
+      ? []
+      : shown.filter((key) => !next.includes(key) && active.includes(key));
     for (const field of removed) {
       dispatch({ type: "removeFilter", field });
     }
@@ -413,6 +410,7 @@ export function FilterSidebar({
       label={label}
       activeCount={chips.filter(({ chip }) => chip.clear !== null).length}
       onReset={() => dispatch({ type: "reset" })}
+      reason={useEditLock()}
     >
       {children ?? <DefaultFilters fields={fields} />}
     </BaseFilterSidebar>

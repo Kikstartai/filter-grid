@@ -256,12 +256,12 @@ export const AF_MESSAGES: QueryGridMessages = {
       "Geen indeks beantwoord totale op hierdie rooster nie.",
     facets_unindexed: () =>
       "Geen indeks beantwoord hierdie tellings op hierdie rooster nie.",
+    edit_mode: () => "Verlaat Wysig-modus om dit te verander.",
     unavailable: () => "Nie beskikbaar met die huidige navraag nie.",
   },
   editStart: "Wysig",
   editUnavailableGrouped: "Verwyder die groepering om te wysig.",
   editLoadFailed: "Wysigmodus kon nie laai nie. Druk Wysig om weer te probeer.",
-  editUnavailable: "Verlaat Wysig-modus om dit te verander.",
   editBar: "Wysiging",
   editSave: "Stoor",
   editCancel: "Kanselleer",
@@ -281,6 +281,8 @@ export const AF_MESSAGES: QueryGridMessages = {
   editLeft: "Wysig-modus af.",
   editSaved: ({ count, formatted, locale }) =>
     `${formatted} ${selectPlural(locale, count, { one: "verandering", other: "veranderinge" })} gestoor.`,
+  editDiscarded: ({ count, formatted, locale }) =>
+    `${formatted} ongestoorde ${selectPlural(locale, count, { one: "verandering", other: "veranderinge" })} weggegooi.`,
   editSaveRefused: ({ count, formatted, locale }) =>
     `Niks is gestoor nie. ${formatted} ${selectPlural(locale, count, { one: "sel het", other: "selle het" })} aandag nodig.`,
   editSaveFailed: ({ reason }) => `Niks is gestoor nie. ${reason}`,

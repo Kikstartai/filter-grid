@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import type { GridView } from "@kikstart/query-grid";
+
 import {
   CountDisplay,
   FacetPanel,
@@ -20,7 +22,7 @@ interface WorkspacePartsProps {
   filterFields?: string[];
   barFields?: string[];
   views?: ViewOption[];
-  phoneView?: string | null;
+  phoneView?: GridView | null;
   children: ReactNode;
 }
 

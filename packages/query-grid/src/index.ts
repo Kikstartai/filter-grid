@@ -196,6 +196,7 @@ export {
   explainUnavailable,
   listControlActions,
   listAvailability,
+  lockAvailability,
   type Availability,
   type AvailabilityTarget,
   type OpAvailability,
@@ -233,10 +234,8 @@ export {
   GRID_VIEWS,
   normalizeEdit,
   normalizeQuery,
-  type ChangeGuard,
   type EditModeState,
   type GridView,
-  type GuardedChange,
   type HistoryWrite,
   type QueryStore,
 } from "./model/query-store.ts";

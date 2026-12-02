@@ -25,10 +25,9 @@ export interface QueryStore {
   getHistoryWrite: () => HistoryWrite;
   getEdit: () => boolean;
   setEdit: (edit: boolean) => void;
-  setGuard: (guard: ChangeGuard | null) => void;
   subscribe: (listener: () => void) => () => void;
   dispatch: (action: QueryAction) => void;
-  setView: (view: GridView) => void;
+  setView: (view: GridView, historyWrite?: HistoryWrite) => void;
   replace: (
     query: QueryState,
     view?: GridView,
@@ -36,14 +35,6 @@ export interface QueryStore {
     edit?: boolean,
   ) => void;
 }
-
-export interface GuardedChange {
-  apply: () => void;
-  cancel: () => void;
-}
-
-// A guard is handed each real change before it lands and returns whether it may; a change it holds is applied later by calling it, or dropped by cancelling it, which tells the listeners so the URL can be put back.
-export type ChangeGuard = (change: GuardedChange) => boolean;
 
 export function normalizeQuery(
   def: BaseGridDef,
@@ -106,20 +97,8 @@ export function createQueryStore(
       edit: initialEdit,
     }),
   );
-  let guard: ChangeGuard | null = null;
   const change = (patch: Partial<QueryStoreState>) => {
-    const current = store.get();
-    const next = normalizeEdit({ ...current, ...patch });
-    const apply = () => store.set(next);
-    const same =
-      next.query === current.query &&
-      next.view === current.view &&
-      next.edit === current.edit;
-    const cancel = () => store.set({ ...store.get(), historyWrite: "push" });
-    const held = !same && guard !== null && !guard({ apply, cancel });
-    if (!held) {
-      apply();
-    }
+    store.set(normalizeEdit({ ...store.get(), ...patch }));
   };
   return {
     def,
@@ -133,20 +112,21 @@ export function createQueryStore(
         change({ edit, historyWrite: "push" });
       }
     },
-    setGuard: (next) => {
-      guard = next;
-    },
     subscribe: store.subscribe,
     dispatch: (action) => {
-      const { query } = store.get();
+      const { query, edit } = store.get();
+      if (edit) {
+        return;
+      }
       const next = applyAction(def, query, action, capabilities);
       if (next !== query) {
         change({ query: next, historyWrite: resolveHistoryWrite(action) });
       }
     },
-    setView: (view) => {
-      if (view !== store.get().view) {
-        change({ view, historyWrite: "push" });
+    setView: (view, historyWrite = "push") => {
+      const current = store.get();
+      if (!current.edit && view !== current.view) {
+        change({ view, historyWrite });
       }
     },
     replace: (

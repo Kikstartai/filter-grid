@@ -274,11 +274,11 @@ describe("two grids on one page", () => {
     const second = connectGrid(url, "b");
     first.store.dispatch({ type: "setSearch", value: "acme" });
     first.store.setView("board");
-    second.sync.follow(toQueryString(CAPABILITIES, url, "b"));
+    second.sync.navigate(toQueryString(CAPABILITIES, url, "b"), null);
     expect(second.store.getQuery()).toEqual(BASE);
     expect(second.store.getView()).toBe("grid");
     second.store.dispatch({ type: "setFilter", filter: statusAnyOf(["done"]) });
-    first.sync.follow(toQueryString(CAPABILITIES, url, "a"));
+    first.sync.navigate(toQueryString(CAPABILITIES, url, "a"), null);
     expect(first.store.getQuery()).toEqual({ ...BASE, search: "acme" });
     expect(toQueryString(CAPABILITIES, url, "a")).toBe("q=acme&view=board");
     expect(toQueryString(CAPABILITIES, url, "b")).toBe("f.status.any_of=done");

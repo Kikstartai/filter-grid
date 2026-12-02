@@ -53,6 +53,7 @@ export type ReasonCode =
   | "count_unindexed"
   | "totals_unindexed"
   | "facets_unindexed"
+  | "edit_mode"
   | "unavailable";
 
 export interface UnavailableReason {
@@ -515,14 +516,49 @@ const UNINDEXED_CODES: Record<AvailabilityTarget["kind"], ReasonCode> = {
   facets: "facets_unindexed",
 };
 
+const EDIT_LOCKED: ReadonlySet<AvailabilityTarget["kind"]> = new Set([
+  "filter",
+  "sort",
+  "thenBy",
+  "combine",
+  "group",
+  "subgroup",
+  "search",
+]);
+
+export function lockAvailability(availability: Availability): Availability {
+  const filters = Object.create(null) as Record<string, OpAvailability[]>;
+  for (const [field, entries] of Object.entries(availability.filters)) {
+    filters[field] = entries.map(({ op }) => ({
+      op,
+      available: false,
+      reason: { code: "edit_mode", field, op },
+    }));
+  }
+  return {
+    ...availability,
+    filters,
+    sorts: [],
+    thenBy: [],
+    combineOr: false,
+    groups: [],
+    subgroups: [],
+    search: false,
+  };
+}
+
 // With indexes not enforced nothing waits on an index, so the only reasons left are the sort limit and a query the source answers no other way.
 export function explainUnavailable(
   query: QueryState,
   target: AvailabilityTarget,
   capabilities: DataSourceCapabilities,
+  editing = false,
 ): UnavailableReason {
   const field = "field" in target ? target.field : null;
   const op = target.kind === "filter" ? target.op : null;
+  if (editing && EDIT_LOCKED.has(target.kind)) {
+    return { code: "edit_mode", field, op };
+  }
   const full =
     target.kind === "thenBy" &&
     query.sort.length >= SORT_MAX &&

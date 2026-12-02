@@ -26,6 +26,7 @@ import {
   enumerateReachableStates,
   explainUnavailable,
   listAvailability,
+  lockAvailability,
   type Availability,
 } from "./query-actions.ts";
 import type { QueryState } from "./query-state.ts";
@@ -511,5 +512,44 @@ describe("a client grid", () => {
         capabilities.canRun({ ...defaultQuery(TEST_DEF), filters: [probe] }),
       ).toBe(false);
     }
+  });
+});
+
+describe("Edit mode", () => {
+  test("every query control is unavailable with the edit_mode reason, while the summaries keep theirs", () => {
+    const source = createMemorySource(TEST_DEF, []);
+    const query = defaultQuery(TEST_DEF);
+    const open = listAvailability(TEST_DEF, query, source.capabilities);
+    const locked = lockAvailability(open);
+    const entries = Object.values(locked.filters).flat();
+    expect(entries.length).toBeGreaterThan(0);
+    expect(entries.every((entry) => !entry.available)).toBe(true);
+    expect(entries.every((entry) => entry.reason?.code === "edit_mode")).toBe(
+      true,
+    );
+    expect(locked).toMatchObject({
+      sorts: [],
+      thenBy: [],
+      groups: [],
+      subgroups: [],
+      combineOr: false,
+      search: false,
+      exactCount: open.exactCount,
+      totals: open.totals,
+      facets: open.facets,
+    });
+    for (const target of [
+      { kind: "search" },
+      { kind: "sort", field: TEST_DEF.defaultSort[0].field },
+      { kind: "combine" },
+    ] as const) {
+      expect(
+        explainUnavailable(query, target, source.capabilities, true).code,
+      ).toBe("edit_mode");
+    }
+    expect(
+      explainUnavailable(query, { kind: "totals" }, source.capabilities, true)
+        .code,
+    ).not.toBe("edit_mode");
   });
 });

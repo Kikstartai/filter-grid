@@ -7,6 +7,7 @@ import {
   isViewModified,
   listFilterChips,
   listAvailability,
+  lockAvailability,
   resolveReorderState,
   type BaseGridDef,
   type CountState,
@@ -81,6 +82,12 @@ export function useEditMode(): boolean {
   return useStoreValue(query.subscribe, query.getEdit);
 }
 
+export function useEditLock(): string | null {
+  const messages = useMessages();
+  const editing = useEditMode();
+  return editing ? messages.reasons.edit_mode({ label: "", op: "" }) : null;
+}
+
 export function useCapabilities(): DataSourceCapabilities {
   return useQueryGridMeta().source.capabilities;
 }
@@ -105,9 +112,23 @@ function readAvailability(
   return availability;
 }
 
+const lockedAvailability = new WeakMap<Availability, Availability>();
+
+function readLockedAvailability(availability: Availability): Availability {
+  const locked =
+    lockedAvailability.get(availability) ?? lockAvailability(availability);
+  lockedAvailability.set(availability, locked);
+  return locked;
+}
+
 export function useAvailability(): Availability {
   const { def } = useQueryGridMeta();
-  return readAvailability(def, useQueryState(), useCapabilities());
+  const availability = readAvailability(
+    def,
+    useQueryState(),
+    useCapabilities(),
+  );
+  return useEditMode() ? readLockedAvailability(availability) : availability;
 }
 
 export function useRowsState(): RowsState {
@@ -175,11 +196,12 @@ export function useExplain(): (target: AvailabilityTarget) => string {
   const messages = useMessages();
   const query = useQueryState();
   const capabilities = useCapabilities();
+  const editing = useEditMode();
   return (target) =>
     formatReason(
       messages,
       def,
-      explainUnavailable(query, target, capabilities),
+      explainUnavailable(query, target, capabilities, editing),
     );
 }
 
@@ -299,8 +321,8 @@ export function useReorderAvailability(): ReorderAvailability | null {
   const messages = useMessages();
   const query = useQueryState();
   const context = useCapabilities();
-  const availability = useAvailability();
-  const editing = useEditMode();
+  const availability = readAvailability(def, query, context);
+  const locked = useEditLock();
   const field = getReorderField(def)?.key ?? "";
   const state = resolveReorderState(
     def,
@@ -310,8 +332,8 @@ export function useReorderAvailability(): ReorderAvailability | null {
   if (!state) {
     return null;
   }
-  if (editing) {
-    return { mode: "unavailable", reason: messages.editUnavailable };
+  if (locked !== null) {
+    return { mode: "unavailable", reason: locked };
   }
   if (!state.problem) {
     return { mode: state.mode, reason: null };

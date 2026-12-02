@@ -28,6 +28,7 @@ import {
   useCountState,
   useFacetState,
   useGridView,
+  useEditLock,
   useAvailabilityState,
   useQueryState,
   useTotalState,
@@ -138,11 +139,14 @@ export interface ViewSwitchProps {
 
 export function ViewSwitch({ views }: ViewSwitchProps) {
   const { setView } = useQueryGridActions();
+  const locked = useEditLock();
   return (
     <BaseViewSwitch
       views={views}
       value={useGridView()}
       onValueChange={setView}
+      disabled={locked !== null}
+      reason={locked}
     />
   );
 }

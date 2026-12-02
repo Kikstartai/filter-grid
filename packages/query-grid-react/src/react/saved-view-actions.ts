@@ -14,7 +14,7 @@ import {
 import type { ColumnStore } from "../components/column-state.ts";
 import type { SavedViewStore } from "../components/saved-view-store.ts";
 import type { QueryGridActions } from "./query-grid-context.tsx";
-import { encodeUrlState, encodeView, readUrlState } from "./url-state.ts";
+import { encodeView, readUrlState } from "./url-state.ts";
 
 export type SavedViewActions = Pick<
   QueryGridActions,
@@ -68,7 +68,7 @@ export function createSavedViewActions(
     applyView: async (id) => {
       await ready();
       const view = getSavedView(views.getState().views, id);
-      if (!view) {
+      if (!view || query.getEdit()) {
         return;
       }
       const { query: nextQuery, view: gridView } = readUrlState(
@@ -76,21 +76,9 @@ export function createSavedViewActions(
         query.capabilities,
         view.query,
       );
-      const target = encodeUrlState(query.def, query.capabilities, {
-        query: nextQuery,
-        view: gridView,
-        edit: false,
-      });
-      // A change the edit guard holds lands later or never, so the columns and applied id follow the next change the store reports.
-      const stop = query.subscribe(() => {
-        stop();
-        if (encodeView(query) !== target) {
-          return;
-        }
-        columns.setColumns(view.columns);
-        views.setApplied(id);
-      });
       query.replace(nextQuery, gridView, "push");
+      columns.setColumns(view.columns);
+      views.setApplied(id);
     },
     renameView: async (id, name): Promise<ViewNameProblem | null> => {
       await ready();

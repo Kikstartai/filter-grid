@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 
 import {
   createCountStore,
@@ -202,19 +202,12 @@ function useGridSession(
   return { value, sync };
 }
 
-function useGridEffects(
-  { value, sync }: GridSession,
-  queryString: string,
-): void {
+function useSavedViewsRestore({ value }: GridSession): void {
   const { columns, views, query } = value.state;
 
   useEffect(() => {
     restoreSavedViews(query, columns, views).catch(ignoreFailure);
   }, [query, columns, views]);
-
-  useEffect(() => {
-    sync.follow(queryString);
-  }, [sync, queryString]);
 }
 
 export function QueryGridProvider(props: QueryGridProviderProps) {
@@ -245,7 +238,14 @@ export function QueryGridProvider(props: QueryGridProviderProps) {
   );
 
   useEffect(() => session.sync.start(), [session.sync]);
-  useGridEffects(session, queryString);
+  // nuqs reports a URL change only through its hook, and listening to popstate directly would miss a same-page link.
+  useLayoutEffect(() => {
+    session.sync.navigate(
+      queryString,
+      normalizeQueryString(capabilities, window.location.search, prefix),
+    );
+  }, [session.sync, queryString, capabilities, prefix]);
+  useSavedViewsRestore(session);
 
   return (
     <QueryGridContext value={session.value}>{props.children}</QueryGridContext>
@@ -264,7 +264,10 @@ export function StaticQueryGridProvider(props: StaticQueryGridProviderProps) {
     props.urlPrefix ?? "",
   );
   const session = useGridSession(props, source, queryString, ignoreWrite);
-  useGridEffects(session, queryString);
+  useEffect(() => {
+    session.sync.navigate(queryString, null);
+  }, [session.sync, queryString]);
+  useSavedViewsRestore(session);
 
   return (
     <QueryGridContext value={session.value}>{props.children}</QueryGridContext>

@@ -4,7 +4,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import {
   isViewModified,
   type DataSource,
-  type GuardedChange,
   type HistoryWrite,
   type SavedView,
   type ViewPersistence,
@@ -198,49 +197,18 @@ describe("saved view actions", () => {
     expect(isModified(mounted)).toBe(false);
   });
 
-  test("a view whose change the guard holds applies its columns and id once the change lands", async () => {
-    const mounted = mount(OPEN, memoryPersistence().persistence);
-    const { actions, state } = mounted;
-    const columns = patchColumn(state.columns.getColumns(), "total", {
-      width: 240,
-    });
-    state.columns.setColumns(columns);
-    await actions.saveView("Open");
-    const id = state.views.getState().views[0].id;
-    actions.dispatch({ type: "reset" });
-    state.columns.setColumns(patchColumn(columns, "total", { width: 120 }));
-    state.views.setApplied(null);
-    const held: GuardedChange[] = [];
-    state.query.setGuard((change) => {
-      held.push(change);
-      return false;
-    });
-    await actions.applyView(id);
-    expect(state.views.getState().appliedId).toBeNull();
-    state.query.setGuard(null);
-    held[0].apply();
-    expect(encodeStore(state.query)).toBe(OPEN);
-    expect(state.columns.getColumns()).toEqual(columns);
-    expect(state.views.getState().appliedId).toBe(id);
-  });
-
-  test("a view whose held change is cancelled is not applied", async () => {
+  test("a view is not applied in Edit mode, where the query is locked", async () => {
     const { actions, state } = mount(OPEN, memoryPersistence().persistence);
     await actions.saveView("Open");
     const id = state.views.getState().views[0].id;
     actions.dispatch({ type: "reset" });
     state.views.setApplied(null);
-    const held: GuardedChange[] = [];
-    state.query.setGuard((change) => {
-      held.push(change);
-      return false;
-    });
+    state.query.setView("grid");
+    state.query.setEdit(true);
+    expect(state.query.getEdit()).toBe(true);
+    const before = encodeStore(state.query);
     await actions.applyView(id);
-    held[0].cancel();
-    state.query.setGuard(null);
-    const open = readUrlState(DEF, state.query.capabilities, OPEN);
-    state.query.replace(open.query, open.view);
-    expect(encodeStore(state.query)).toBe(OPEN);
+    expect(encodeStore(state.query)).toBe(before);
     expect(state.views.getState().appliedId).toBeNull();
   });
 

@@ -209,7 +209,6 @@ export interface QueryGridMessages {
   editStart: string;
   editUnavailableGrouped: string;
   editLoadFailed: string;
-  editUnavailable: string;
   editBar: string;
   editSave: string;
   editCancel: string;
@@ -223,6 +222,7 @@ export interface QueryGridMessages {
   editEntered: string;
   editLeft: string;
   editSaved: (params: CountParams) => string;
+  editDiscarded: (params: CountParams) => string;
   editSaveRefused: (params: CountParams) => string;
   editSaveFailed: (params: { reason: string }) => string;
   editReadOnly: (params: LabelParams) => string;
@@ -529,12 +529,12 @@ export const DEFAULT_MESSAGES: QueryGridMessages = {
     count_unindexed: () => "No index answers an exact count on this grid.",
     totals_unindexed: () => "No index answers totals on this grid.",
     facets_unindexed: () => "No index answers these counts on this grid.",
+    edit_mode: () => "Leave Edit mode to change this.",
     unavailable: () => "Not available with the current query.",
   },
   editStart: "Edit",
   editUnavailableGrouped: "Clear the grouping to edit.",
   editLoadFailed: "Edit mode could not load. Press Edit to try again.",
-  editUnavailable: "Leave Edit mode to change this.",
   editBar: "Editing",
   editSave: "Save",
   editCancel: "Cancel",
@@ -554,6 +554,8 @@ export const DEFAULT_MESSAGES: QueryGridMessages = {
   editLeft: "Edit mode off.",
   editSaved: ({ count, formatted, locale }) =>
     `Saved ${formatted} ${selectPlural(locale, count, { one: "change", other: "changes" })}.`,
+  editDiscarded: ({ count, formatted, locale }) =>
+    `${formatted} unsaved ${selectPlural(locale, count, { one: "change was", other: "changes were" })} discarded.`,
   editSaveRefused: ({ count, formatted, locale }) =>
     `Nothing was saved. ${formatted} ${selectPlural(locale, count, { one: "cell needs", other: "cells need" })} attention.`,
   editSaveFailed: ({ reason }) => `Nothing was saved. ${reason}`,

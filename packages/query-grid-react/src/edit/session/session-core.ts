@@ -4,7 +4,6 @@ import {
   readRowKey,
   type DataSource,
   type GridRow,
-  type GuardedChange,
   type QueryStore,
   type RowStore,
   type Store,
@@ -21,11 +20,16 @@ import type { EditText } from "../use-edit-settings.ts";
 import type { CellTip } from "./cell-tip.ts";
 import { resolveReadOnlyReason } from "./edit-text.ts";
 
+export interface HeldLeave {
+  leave: () => void;
+  stay: () => void;
+}
+
 export interface EditStatus {
   notice: CellTip | null;
   saving: boolean;
   failure: string | null;
-  prompt: GuardedChange | null;
+  prompt: HeldLeave | null;
 }
 
 export interface EditSettings {
@@ -41,6 +45,7 @@ export interface EditSessionDeps {
   rows: RowStore;
   reloadSummaries: () => void;
   announce: (text: string) => void;
+  onDiscard: (changes: number) => void;
   settings: EditSettings;
 }
 

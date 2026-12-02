@@ -258,12 +258,12 @@ export const AR_MESSAGES: QueryGridMessages = {
     count_unindexed: () => "لا يجيب أي فهرس عن العدّ الدقيق في هذه الشبكة.",
     totals_unindexed: () => "لا يجيب أي فهرس عن المجاميع في هذه الشبكة.",
     facets_unindexed: () => "لا يجيب أي فهرس عن هذه الأعداد في هذه الشبكة.",
+    edit_mode: () => "اخرج من وضع التحرير لتغيير هذا.",
     unavailable: () => "غير متاح مع الاستعلام الحالي.",
   },
   editStart: "تحرير",
   editUnavailableGrouped: "أزل التجميع للتحرير.",
   editLoadFailed: "تعذّر تحميل وضع التحرير. اضغط تحرير للمحاولة مرة أخرى.",
-  editUnavailable: "اخرج من وضع التحرير لتغيير هذا.",
   editBar: "التحرير",
   editSave: "حفظ",
   editCancel: "إلغاء",
@@ -291,6 +291,8 @@ export const AR_MESSAGES: QueryGridMessages = {
   editEntered: "وضع التحرير مفعَّل.",
   editLeft: "وضع التحرير متوقف.",
   editSaved: ({ formatted }) => `تم حفظ التغييرات: ${formatted}.`,
+  editDiscarded: ({ formatted }) =>
+    `تم تجاهل التغييرات غير المحفوظة: ${formatted}.`,
   editSaveRefused: ({ formatted }) =>
     `لم يُحفظ شيء. خلايا تحتاج إلى مراجعة: ${formatted}.`,
   editSaveFailed: ({ reason }) => `لم يُحفظ شيء. ${reason}`,

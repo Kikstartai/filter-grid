@@ -32,6 +32,7 @@ export interface SavedViewsProps {
   onRename: (id: string, name: string) => NameResult;
   onDelete: (id: string) => void;
   onSaveOver: (id: string) => void;
+  applyReason?: string | null;
 }
 
 interface NameFormProps {
@@ -123,12 +124,20 @@ function NameForm({
 interface ViewRowProps {
   view: SavedViewItem;
   applied: boolean;
+  applyReason: string | null;
   onApply: (id: string) => void;
   onRename: (id: string, name: string) => NameResult;
   onDelete: (id: string) => void;
 }
 
-function ViewRow({ view, applied, onApply, onRename, onDelete }: ViewRowProps) {
+function ViewRow({
+  view,
+  applied,
+  applyReason,
+  onApply,
+  onRename,
+  onDelete,
+}: ViewRowProps) {
   const messages = useMessages();
   const [renaming, setRenaming] = useState(false);
   if (renaming) {
@@ -156,7 +165,10 @@ function ViewRow({ view, applied, onApply, onRename, onDelete }: ViewRowProps) {
       <Button
         className="qg-saved-view-apply"
         aria-pressed={applied}
+        aria-description={applyReason ?? undefined}
         data-view-apply
+        disabled={applyReason !== null}
+        focusableWhenDisabled
         onClick={() => onApply(view.id)}
       >
         <bdi>{view.name}</bdi>
@@ -184,6 +196,7 @@ function ViewRow({ view, applied, onApply, onRename, onDelete }: ViewRowProps) {
 interface ViewListProps {
   views: SavedViewItem[];
   appliedId: string | null;
+  applyReason: string | null;
   onApply: (id: string) => void;
   onRename: (id: string, name: string) => NameResult;
   onDelete: (id: string) => void;
@@ -192,6 +205,7 @@ interface ViewListProps {
 function ViewList({
   views,
   appliedId,
+  applyReason,
   onApply,
   onRename,
   onDelete,
@@ -211,6 +225,7 @@ function ViewList({
           key={view.id}
           view={view}
           applied={view.id === appliedId}
+          applyReason={applyReason}
           onApply={onApply}
           onRename={onRename}
           onDelete={onDelete}
@@ -284,6 +299,7 @@ export function SavedViews({
   onRename,
   onDelete,
   onSaveOver,
+  applyReason = null,
 }: SavedViewsProps) {
   const messages = useMessages();
   const applied = views.find((view) => view.id === appliedId) ?? null;
@@ -307,6 +323,7 @@ export function SavedViews({
         <ViewList
           views={views}
           appliedId={appliedId}
+          applyReason={applyReason}
           onApply={onApply}
           onRename={onRename}
           onDelete={onDelete}

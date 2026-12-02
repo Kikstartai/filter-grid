@@ -5,11 +5,12 @@ query-grid is a filter and data grid library for tables of any size. This docume
 ## Principles
 
 1. **Definition-driven.** The application declares each grid once and each package reads its own slice. A field def says nothing about filtering; which filters show is a layout choice.
-2. **One switch decides what runs.** `allowAllOperations` on the def, default true.
-   - **On:** every operator, sort, Match any, search and grouping is available, and counts, totals, facets and groups are live and exact. Nothing is enforced.
-   - **Off:** an operator or sort is available only when a declared index answers it, read straight from the `OPERATORS` table. Match any, the search, grouping, Exact count, totals and facets are unavailable. The server refuses anything else with a reason code before any SQL.
+2. **Index-driven.** A server grid always declares its indexes, and they are the one declaration of what it can filter and sort: the UI offers filters and sorts only on fields an index covers. One switch on the def, `enforceIndexes`, default true, decides how far they reach:
+   - **Enforced:** an operator is available only when one of its `OPERATORS[op].index` kinds covers the field, and a sort only on an index's sort columns. Match any, the search, grouping, Exact count, totals and facets are unavailable. The server refuses anything the declared indexes do not answer, with a reason code, before any SQL.
+   - **Not enforced:** a covered field offers every operator its kind takes, negations included, and Match any, the search, grouping, Exact count, totals and facets are available, computed live. Nothing is checked against the indexes or refused for them.
+   - **A client grid** (`createMemorySource`) declares no indexes: every field offers every operator and every sort, as if enforcement were off on every field.
 
-   The library does not predict whether a query is fast or verify the application's database. With the switch off the indexes are a lookup, not a promise about cost; a database role `statement_timeout` is the application's optional backstop.
+   One derivation in core feeds the browser and the server for all three: the switch, and a client grid, change the input to the `OPERATORS` lookup, never whether it runs. The library does not predict whether a query is fast or verify the application's database; a database role `statement_timeout` is the application's optional backstop.
 
    A control the grid allows but the current query cannot use is **unavailable**: visible, disabled, with its reason, never hidden.
 
@@ -29,7 +30,7 @@ Three npm packages, released together at one version. One query contract lives i
 | #   | Layer                | Package  | Answers                                          | Main files                                                                                                                               |
 | --- | -------------------- | -------- | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | 1   | Define               | core     | What is a grid, a filter and a query?            | `grid-def`, `operators`, `query-state`, `filter-values`, `query-validate`, `query-url`                                                   |
-| 2   | Allow                | core     | What may this grid run, and what can it run now? | `indexes`, `capabilities`, `query-actions`, `index-rules`, `scope`, `literal-filters`, `reorder`                                         |
+| 2   | Check                | core     | Does this grid's query fit its declared indexes? | `indexes`, `capabilities`, `query-actions`, `index-rules`, `scope`, `literal-filters`, `reorder`                                         |
 | 3   | Execute: data source | core     | Where do rows come from?                         | `data-source`, `limits`, `http-source`, `memory-source`                                                                                  |
 | 3   | Execute: store       | core     | What is loaded now?                              | `store`, `query-store`, `query-resource`, `row-store`, `groups`, `board`, `summary-stores`, `label-store`, `limits-store`, `saved-views` |
 | 4   | React                | react    | How does the user see, press and reach the URL?  | `react/query-grid-provider`, `query-grid-hooks`, `url-sync`, `components/*` (base), `ui/*` (bound)                                       |
@@ -39,7 +40,7 @@ Three npm packages, released together at one version. One query contract lives i
 
 The vocabulary every other layer speaks: plain data and types, no I/O.
 
-- **The def.** `BaseGridDef` holds `id`, `fields`, `defaultSort` and the grid-wide choices `allowAllOperations`, `laneField`, `totalFields`, `searchFields`, `reorderField` and `key`. A field is its `key`, `label` and `type` (`id`, `text`, `enum`, `integer`, `decimal`, `money`, `boolean`, `date`, `datetime`, `array`), value hints (`nullable`, `options`, `lookup`, `maxValues`, `currency`) and display hints. Each package adds a layer under its own name:
+- **The def.** `BaseGridDef` holds `id`, `fields`, `defaultSort` and the grid-wide choices `enforceIndexes`, `laneField`, `totalFields`, `searchFields`, `reorderField` and `key`. A field is its `key`, `label` and `type` (`id`, `text`, `enum`, `integer`, `decimal`, `money`, `boolean`, `date`, `datetime`, `array`), value hints (`nullable`, `options`, `lookup`, `maxValues`, `currency`) and display hints. Each package adds a layer under its own name:
 
   | Type              | Package  | Adds                                                                       |
   | ----------------- | -------- | -------------------------------------------------------------------------- |
@@ -48,7 +49,7 @@ The vocabulary every other layer speaks: plain data and types, no I/O.
   | `GridDef`         | React    | a `cell` on any field                                                      |
   | `PostgresGridDef` | Postgres | `table` and the limits `pageLimit`, `countCap`, `exportLimit`, `editLimit` |
 
-- **Indexes.** An `IndexDef` is a btree `{ filter, sort }` (the filter columns, the sort columns, then the key), a trigram `{ text }` or a GIN `{ array }`. A sort index with several `sort` columns declares that composite order, one direction throughout. `reorderField` implies `{ filter: [], sort: [column] }`, and with a `laneField` also `{ filter: [laneField], sort: [column] }` (`listGridIndexes`). Indexes are read only when the switch is off.
+- **Indexes.** An `IndexDef` is a btree `{ filter, sort }` (the filter columns, the sort columns, then the key), a trigram `{ text }` or a GIN `{ array }`. A sort index with several `sort` columns declares that composite order, one direction throughout. `reorderField` implies `{ filter: [], sort: [column] }`, and with a `laneField` also `{ filter: [laneField], sort: [column] }` (`listGridIndexes`). A field any index names, in any position, is covered.
 - **Key and manual order.** `key` names the row's identity (`id` by default): ids, selection, moves, the tie-break sort and the cursor read it. `reorderField` is a hidden decimal column, never a field: it sorts, pages and reorders.
 - **One operator table.** `OPERATORS` gives each operator its value shape (`one`, `pair`, `list`, `preset`, `none`), the field kinds it applies to and the index kinds that answer it. It is also the audit of which index answers which operator:
 
@@ -60,7 +61,7 @@ The vocabulary every other layer speaks: plain data and types, no I/O.
   | `any_of`                                               | choice, array      | a btree filter column, or a GIN `{ array }` index     |
   | `all_of`                                               | array              | a GIN `{ array }` index                               |
   | `blank`, `not_blank`                                   | any nullable field | a btree filter column                                 |
-  | `not_equals`, `not_contains`, `not_between`, `none_of` | as their positives | nothing: unavailable with the switch off              |
+  | `not_equals`, `not_contains`, `not_between`, `none_of` | as their positives | nothing: unavailable while indexes are enforced       |
 
   A field's kind follows from its def; `blank` and `not_blank` need `nullable`. Filters, the URL, the menus, the labels, the SQL and the lookup all key off it.
 
@@ -69,17 +70,18 @@ The vocabulary every other layer speaks: plain data and types, no I/O.
 - **Validation.** `validateQueryValues` checks shape and values against the def and returns a `Problem` code, never English. Both sides run it: the server refuses, the browser falls back to the default query.
 - **The URL codec.** `encodeQuery` and `decodeQuery` are the only codec: page URL, request and server all use it. Filters are `f.<field>.<op>=<value>` (repeated per list value, `_empty` for blank, `min..max` for a pair), then `match=any`, `q`, `sort`, `group`, `cursor` and `view`; defaults are left out. Decoding is forgiving and validation decides.
 
-## 2. Allow
+## 2. Check
 
-Decides, from the def alone, what a grid allows and what the current query can use. The browser and the server run the same functions, so the UI never offers what the server would refuse.
+Decides, from the def alone, whether a grid's query fits its declared indexes, and so what each control is now. The browser and the server run the same functions, so the UI never offers what the server would refuse.
 
-- **Allowed.** What the def's fields can express at all: every operator a field's kind takes (`listFilterOps`), every non-null, non-list column as a sort or then-by on a server grid (any column on a client grid), every choice or text field as a group, and the search when `searchFields` is set. This is the same whichever way the switch is set.
-- **The index lookup.** With the switch off, `isOpIndexed` answers per field and operator: does a declared index of one of `OPERATORS[op].index` kinds cover the field? It is a lookup, never a prediction, and it is per field and operator, not per combination: a filter answered by one index and a sort answered by another are both available. A column sorts when it is a sort index's first column; a then-by follows a declared composite order, all one way.
-- **Runnable.** `isQueryRunnable` is the one yes or no. With the switch on, a query is runnable when it is allowed. With it off, also: no Match any across two or more filters, no search, no grouping, every filter indexed and the sort indexed. `validateQueryIndexes` returns the first reason a query is refused as a code with params (`filter_unindexed`, `sort_unindexed`, `then_by_unindexed`, `combine_unindexed`, `search_unindexed`, `group_unindexed`).
-- **Capabilities.** `DataSourceCapabilities` is the allowed lists, `allowsAllOperations`, `combineOr`, `sortOrders` and `canRun`. `listGridCapabilities` builds them from a def; a client grid (`holdsAllRows`) is allowed everything whatever its switch says.
-- **Availability.** `applyAction` changes the query and refuses a result the capabilities cannot run. `listAvailability` says which allowed controls are available next, plus `exactCount`, `totals` and `facets`; `explainUnavailable` gives the reason as a code, its field and its operator.
-- **Index rules.** `validateIndexDefs` checks an index set; `validateDefaultSort` checks, with the switch off, that the default order runs one way from an index with no filter.
-- **Wrappers.** `withScope` ANDs fixed filters into every read without touching the query, URL or chips, and withdraws Match any. `withLiteralFilters` turns `in_period` and `none_of` into literal filters so the server never sees them; because the result is an index-answerable filter, both work with the switch off. Both go through `mapSourceQueries`, which names every query-taking member once.
+- **Coverage.** The one input to the lookup. From the declared indexes: the covered fields (any field an index names), and which of them each index kind covers. Enforced, that is the coverage as declared. Not enforced, every covered field takes every index kind and any order, and Match any, the search, grouping and the live summaries run. A client grid covers every field the same way. Nothing else reads the indexes.
+- **Allowed.** What a covered field can express at all: every operator its kind takes (`listFilterOps`), every non-null, non-list covered column as a sort or then-by (any column on a client grid), every covered choice or text field as a group, and the search when `searchFields` is set.
+- **The lookup.** `isOpIndexed` answers per field and operator: does one of `OPERATORS[op].index` kinds cover the field? It is a lookup, never a prediction, and it is per field and operator, not per combination: a filter answered by one index and a sort answered by another are both available. Enforced, a column sorts when it is a sort index's first column, and a then-by follows a declared composite order, all one way.
+- **Runnable.** `isQueryRunnable` is the one yes or no: the query is allowed and fits the coverage. `validateQueryIndexes` returns the first reason it does not as a code with params (`unindexed_query` for a field no index covers, then `filter_unindexed`, `sort_unindexed`, `then_by_unindexed`, `combine_unindexed`, `search_unindexed`, `group_unindexed`).
+- **Capabilities.** `DataSourceCapabilities` is the allowed lists, `enforcesIndexes`, `combineOr`, `sortOrders` and `canRun`, built by `listGridCapabilities` from the coverage.
+- **Availability.** A pure function of the def, the capabilities and the query. `applyAction` changes the query and refuses a result the capabilities cannot run. `listAvailability` says which allowed controls are available next, plus `exactCount`, `totals` and `facets`; `explainUnavailable` gives the reason as a code, its field and its operator.
+- **Index rules.** `validateIndexDefs` checks an index set; `validateDefaultSort` checks, while indexes are enforced, that the default order runs one way from an index with no filter.
+- **Wrappers.** `withScope` ANDs fixed filters into every read without touching the query, URL or chips, and withdraws Match any. `withLiteralFilters` turns `in_period` and `none_of` into literal filters so the server never sees them; because the result is an index-answerable filter, both work while indexes are enforced. Both go through `mapSourceQueries`, which names every query-taking member once.
 - **Manual order.** The reorder model decides when the order handle drags, switches to manual order or is unavailable, and places a row halfway between its neighbours (`placeBetween`).
 
 ## 3. Execute
@@ -90,7 +92,7 @@ The one interface between the grid and its data. The stores and the React adapte
 
 - **The interface.** A `DataSource` is its `capabilities` plus one async function per read (page, count, totals, facets, options, groups, limits, export, transitions) and per write (`changeLane`, `reorderRow`, `saveEdits`), and `matchesRow`, which tests one row against a query in the browser. Every read takes an `AbortSignal`.
 - **Results.** A count is `capped` (up to `countCap`, shown as "10,000+") or `exact`; a total is available or unavailable with a code; groups carry `truncated`, and a header may hold `children`.
-- **Two implementations.** `createHttpSource` (`./http`) calls the server's handler and builds its capabilities from the def, so it allows exactly what the server accepts. `createMemorySource` (`./memory`) runs the same contract over an array, with every operation allowed. Both are wrapped by `withLiteralFilters`.
+- **Two implementations.** `createHttpSource` (`./http`) calls the server's handler and builds its capabilities from the def, so it allows exactly what the server accepts. `createMemorySource` (`./memory`) runs the same contract over an array, covering every field as if enforcement were off. Both are wrapped by `withLiteralFilters`.
 - **Limits.** `pageLimit`, `countCap`, `exportLimit` and `editLimit` are set per grid on `PostgresGridDef`, each with a default (`DEFAULT_LIMITS`). The browser holds no copy: it reads them from responses and `/limits`, which also names the editable fields.
 
 ### Store
@@ -130,8 +132,8 @@ flowchart TB
 - **Followers.** Everything else follows the query store and aborts the request it replaces:
   - `RowStore` loads keyset pages for the grid and card list.
   - `GroupStore` loads group headers, one or two levels, and a row store per open leaf.
-  - `BoardStore` loads a row store and a count per lane, in manual order when the lane queries can run so, and hands moves to the source. A lane count is exact with the switch on and capped with it off.
-  - Count, totals and facets are one kind of resource (`createQueryResource`) that starts on its first subscriber. With the switch off, totals answer unavailable, facets answer nothing and Exact count asks for nothing, without a request.
+  - `BoardStore` loads a row store and a count per lane, in manual order when the lane queries can run so, and hands moves to the source. A lane count is exact with indexes not enforced and capped while they are.
+  - Count, totals and facets are one kind of resource (`createQueryResource`) that starts on its first subscriber. While indexes are enforced, totals answer unavailable, facets answer nothing and Exact count asks for nothing, without a request.
   - `LimitsStore` and `LabelStore` hold limits and lookup labels.
 - **Saved views.** A saved view is a name, a query string and column state. Applying one replaces the query store with a push, decoded like a URL.
 - **Derived data.** Chips (`listFilterChips`), CSV export (`encodeCsv`), formatting and averages are pure functions over the query and results.
@@ -160,9 +162,9 @@ Built entirely on UI SDK components and behaviours: no hand-written primitives, 
 
 The server adapter: checks a query against the def and answers it in Postgres.
 
-- **Def validation.** `validateGridDef` checks a def against Postgres's rules: the key, the search fields, the indexes, the default order (with the switch off), the reorder column, the lane field, the totals, the currencies and the limits.
-- **Refuse first.** `assertDeclared` refuses before any SQL exists: an operator outside the field's kind, a browser-only operator, a value outside its type, too many values or filters, a bad cursor, and, with the switch off, anything `validateQueryIndexes` names.
-- **SQL.** One value is `= $n`, several `= ANY($n)`; SQL is never built from a value. Paging is keyset on the sort and the key, mixed directions included. The search is an `ILIKE` over `searchFields`, in the grid's order. With the switch on, an Exact count is a `count(*)`, totals one `sum` per total field, facets one `GROUP BY` per field with options under the other filters, and groups one `GROUP BY` of one or both levels. With the switch off, Exact count, facets and groups are refused (`count_unindexed`, `facets_unindexed`, `group_unindexed`) and totals answer unavailable (`totals_unindexed`).
+- **Def validation.** `validateGridDef` checks a def against Postgres's rules: the key, the search fields, the indexes, the default order (while enforced), the reorder column, the lane field, the totals, the currencies and the limits.
+- **Refuse first.** `assertDeclared` refuses before any SQL exists: an operator outside the field's kind, a browser-only operator, a value outside its type, too many values or filters, a bad cursor, and anything `validateQueryIndexes` names: a field no index covers, and while indexes are enforced anything they do not answer.
+- **SQL.** One value is `= $n`, several `= ANY($n)`; SQL is never built from a value. Paging is keyset on the sort and the key, mixed directions included. The search is an `ILIKE` over `searchFields`, in the grid's order. With indexes not enforced, an Exact count is a `count(*)`, totals one `sum` per total field, facets one `GROUP BY` per field with options under the other filters, and groups one `GROUP BY` of one or both levels. While they are enforced, Exact count, facets and groups are refused (`count_unindexed`, `facets_unindexed`, `group_unindexed`) and totals answer unavailable (`totals_unindexed`).
 - **The executor.** The application passes a function that runs SQL: `(sql, signal?) => rows`. `createPgExecutor(pool)` in `./pg` is that function over a `pg` pool: each statement is marked, and an aborted request cancels exactly its own statement.
 - **The handler.** `createGridHandler({ def, execute, … })` takes a fetch-standard `Request` and returns a `Response`. The routes share their names with `createHttpSource` through `./http`:
 
@@ -200,13 +202,13 @@ Editing is secondary to querying and lives behind `./edit` entry points; `EDITIN
 
 - **Localization.** Core and the server emit codes and params; the React package turns them into sentences from one messages object. The locale and the currency are the application's. Right to left works: logical properties, `insetInlineStart`, and every message, count and value inside `<bdi>`.
 - **Theming.** The library reads the application's `--ui-*` tokens and defines none.
-- **Scale.** With the switch off, every request is one statement the declared indexes answer: an indexed page, a capped count bounded by `countCap`, an export refused past `exportLimit`. With it on, exact counts, totals, facets and groups cost what the database charges for them; the application turns the switch on for tables where that is acceptable, and may set a role `statement_timeout` as a backstop. A reorder writes the rows the application's callback writes.
-- **Invariants the tests hold.** Core imports no React, UI SDK, `pg` or DOM global. The Postgres package imports no React, and only `./pg` imports `pg`. No base component imports a provider hook or holds English. A query encoded by core decodes on the server into the same SQL parameters. With the switch off, availability matches `OPERATORS` for every operator and index kind, and the server refuses each unanswered case before any SQL.
+- **Scale.** While indexes are enforced, every request is one statement the declared indexes answer: an indexed page, a capped count bounded by `countCap`, an export refused past `exportLimit`. Not enforced, exact counts, totals, facets and groups cost what the database charges for them; the application turns enforcement off for tables where that is acceptable, and may set a role `statement_timeout` as a backstop. A reorder writes the rows the application's callback writes.
+- **Invariants the tests hold.** Core imports no React, UI SDK, `pg` or DOM global. The Postgres package imports no React, and only `./pg` imports `pg`. No base component imports a provider hook or holds English. A query encoded by core decodes on the server into the same SQL parameters. While indexes are enforced, availability matches `OPERATORS` for every operator and index kind, and the server refuses each unanswered case before any SQL.
 
 ## Deferred
 
 - **Out of scope by choice:** page numbers (keyset scrolling stays), Excel and PDF export, row forms and dialogs (`onRowOpen` and `rowActions` are the seam), permissions (the handler's hooks enforce them), translations beyond English, schema tooling and database performance checks.
-- **With the switch off:** a smarter Match any (an OR whose every term an index answers) and a search over trigram-indexed fields.
+- **While indexes are enforced:** grouping (unavailable today), a smarter Match any (an OR whose every term an index answers) and a search over trigram-indexed fields.
 - **The aggregate table:** trigger-maintained counts and sums for exact facets and groups at any size are archived in [future/AGGREGATES.md](future/AGGREGATES.md); bringing them back means re-wiring to this model.
 - **Grouping and reorder:** three or more group levels, reorder inside a group, and select-everything in a grouped grid.
 - **Export:** the selected ids alone, groups as groups, and above `exportLimit` as a background job.

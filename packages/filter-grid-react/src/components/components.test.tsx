@@ -843,7 +843,7 @@ describe("each base component mounts alone, with plain props and no provider", (
     const capped = render(
       <CountDisplay
         status="idle"
-        value={{ count: 10000, capped: true, source: "capped" }}
+        value={{ count: 10000, capped: true }}
         onRequestExact={noop}
       />,
     );
@@ -854,10 +854,7 @@ describe("each base component mounts alone, with plain props and no provider", (
     );
     expect(
       render(
-        <CountDisplay
-          status="idle"
-          value={{ count: 1, capped: false, source: "exact" }}
-        />,
+        <CountDisplay status="idle" value={{ count: 1, capped: false }} />,
       ),
     ).toContain("1 row<");
   });
@@ -866,8 +863,8 @@ describe("each base component mounts alone, with plain props and no provider", (
     const live = render(
       <TotalFooter
         totals={[
-          { field: TOTAL, value: { sum: 123456, rows: 2, source: "live" } },
-          { field: NUMBER, value: { sum: 2001, rows: 2, source: "live" } },
+          { field: TOTAL, value: { sum: 123456, rows: 2 } },
+          { field: NUMBER, value: { sum: 2001, rows: 2 } },
         ]}
       />,
     );
@@ -885,11 +882,7 @@ describe("each base component mounts alone, with plain props and no provider", (
     expect(live).toContain("avg 1,000.5");
     expect(
       render(
-        <TotalFooter
-          totals={[
-            { field: TOTAL, value: { sum: 0, rows: 0, source: "live" } },
-          ]}
-        />,
+        <TotalFooter totals={[{ field: TOTAL, value: { sum: 0, rows: 0 } }]} />,
       ),
     ).not.toContain("data-total-average");
     const refused = render(
@@ -916,7 +909,7 @@ describe("each base component mounts alone, with plain props and no provider", (
         totals={[
           {
             field: TOTAL,
-            value: { sum: 123456, rows: 2, source: "live" },
+            value: { sum: 123456, rows: 2 },
           },
         ]}
       />,
@@ -953,9 +946,7 @@ describe("each base component mounts alone, with plain props and no provider", (
         columns={defaultColumns(TEST_FIELDS).map((column) =>
           column.key === "total" ? { ...column, visible: false } : column,
         )}
-        totals={[
-          { field: TOTAL, value: { sum: 123456, rows: 2, source: "live" } },
-        ]}
+        totals={[{ field: TOTAL, value: { sum: 123456, rows: 2 } }]}
       />,
     );
     expect(hidden).toMatch(
@@ -993,15 +984,12 @@ describe("messages", () => {
     const euro = { ...TOTAL, key: "fee", label: "Fee", currency: "EUR" };
     const html = render(
       <FilterGridMessagesProvider locale="de-DE" currency="USD">
-        <CountDisplay
-          status="idle"
-          value={{ count: 620000, capped: false, source: "exact" }}
-        />
+        <CountDisplay status="idle" value={{ count: 620000, capped: false }} />
         <TotalFooter
           totals={[
-            { field: rand, value: { sum: 123456, rows: 1200, source: "live" } },
-            { field: euro, value: { sum: 123456, rows: 1200, source: "live" } },
-            { field: NUMBER, value: { sum: 2001, rows: 1200, source: "live" } },
+            { field: rand, value: { sum: 123456, rows: 1200 } },
+            { field: euro, value: { sum: 123456, rows: 1200 } },
+            { field: NUMBER, value: { sum: 2001, rows: 1200 } },
           ]}
         />
         <DataGrid
@@ -1018,10 +1006,7 @@ describe("messages", () => {
     expect(html).toContain("2.500,00 €");
     expect(html).toContain("1,00 $");
     const plain = render(
-      <CountDisplay
-        status="idle"
-        value={{ count: 620000, capped: false, source: "exact" }}
-      />,
+      <CountDisplay status="idle" value={{ count: 620000, capped: false }} />,
     );
     expect(plain).toContain("620,000 rows");
   });
@@ -1040,10 +1025,7 @@ describe("messages", () => {
         }}
       >
         <DataGrid fields={TEST_FIELDS} {...ROW_WINDOW} rows={[]} />
-        <CountDisplay
-          status="idle"
-          value={{ count: 7, capped: false, source: "exact" }}
-        />
+        <CountDisplay status="idle" value={{ count: 7, capped: false }} />
         <FilterChips chips={[]} onRemove={noop} onReset={noop} />
       </FilterGridMessagesProvider>,
     );
@@ -1066,16 +1048,10 @@ describe("messages", () => {
         <FilterGridMessagesProvider
           messages={{ countSources: { capped: "x" } }}
         >
-          <CountDisplay
-            status="idle"
-            value={{ count: 1234, capped: false, source: "exact" }}
-          />
+          <CountDisplay status="idle" value={{ count: 1234, capped: false }} />
         </FilterGridMessagesProvider>
         <FilterGridMessagesProvider locale="en">
-          <CountDisplay
-            status="idle"
-            value={{ count: 5678, capped: false, source: "exact" }}
-          />
+          <CountDisplay status="idle" value={{ count: 5678, capped: false }} />
         </FilterGridMessagesProvider>
       </FilterGridMessagesProvider>,
     );
@@ -1086,7 +1062,7 @@ describe("messages", () => {
 
   test("a nested provider inherits the currency, and with none money is a plain two-digit number", () => {
     const totals = (sum: number) => [
-      { field: TOTAL, value: { sum, rows: 1, source: "live" as const } },
+      { field: TOTAL, value: { sum, rows: 1 as const } },
     ];
     const html = render(
       <FilterGridMessagesProvider currency="EUR">
@@ -1108,10 +1084,7 @@ describe("messages", () => {
   test("an override keeps the defaults it does not name", () => {
     const html = render(
       <FilterGridMessagesProvider messages={{ countSources: { capped: "x" } }}>
-        <CountDisplay
-          status="idle"
-          value={{ count: 7, capped: false, source: "exact" }}
-        />
+        <CountDisplay status="idle" value={{ count: 7, capped: false }} />
       </FilterGridMessagesProvider>,
     );
     expect(html).toContain("exact count");

@@ -14,7 +14,7 @@ import {
   UNTIERED,
   listAvailableFields,
 } from "./grid-def.fixture.ts";
-import { memoryCapabilities } from "./memory-source.ts";
+import { listGridCapabilities } from "./capabilities.ts";
 import {
   applyAction,
   defaultQuery,
@@ -40,9 +40,8 @@ const BOUND_OPS: FilterOp[] = [
 
 const SERVER: DataSourceCapabilities = {
   ...UNTIERED,
-  enforcesIndexes: true,
   holdsAllRows: false,
-  canRun: (query) =>
+  allows: (query) =>
     query.filters.every(
       (filter) =>
         filter.field === "status" &&
@@ -60,7 +59,7 @@ const SERVER: DataSourceCapabilities = {
   searchFields: TEST_SEARCH_FIELDS,
 };
 const CAPPED: DataSourceCapabilities = SERVER;
-const MEMORY: DataSourceCapabilities = memoryCapabilities(TEST_DEF);
+const MEMORY: DataSourceCapabilities = listGridCapabilities(TEST_DEF, true);
 
 describe("filter operators", () => {
   const opsOf = (capabilities: DataSourceCapabilities) =>
@@ -100,7 +99,7 @@ describe("filter operators", () => {
       "starts_with",
       "ends_with",
     ];
-    expect(opsOf(memoryCapabilities(TEST_DEF))).toEqual({
+    expect(opsOf(listGridCapabilities(TEST_DEF, true))).toEqual({
       id: ["any_of", "none_of"],
       number: BOUND_OPS,
       created_at: BOUND_OPS,
@@ -170,7 +169,7 @@ describe("actions", () => {
         field.key === "status" ? { ...field, maxValues: 1 } : field,
       ),
     };
-    const context: DataSourceCapabilities = memoryCapabilities(capped);
+    const context: DataSourceCapabilities = listGridCapabilities(capped, true);
     expect(
       applyAction(
         capped,
@@ -245,19 +244,16 @@ describe("the reason a control is unavailable", () => {
 
   test("it is a code with the field and operator, never a sentence", () => {
     expect(
-      explainUnavailable(
-        byTotal,
-        { type: "filter", field: "region", op: "any_of" },
-        CAPPED,
-      ),
-    ).toEqual({ code: "filter_unindexed", field: "region", op: "any_of" });
+      explainUnavailable(byTotal, {
+        type: "filter",
+        field: "region",
+        op: "any_of",
+      }),
+    ).toEqual({ code: "unavailable", field: "region", op: "any_of" });
     expect(
-      explainUnavailable(byTotal, { type: "sort", field: "name" }, CAPPED),
-    ).toEqual({ code: "sort_unindexed", field: "name", op: null });
-    expect(explainUnavailable(byTotal, { type: "search" }, CAPPED).code).toBe(
-      "search_unindexed",
-    );
-    expect(explainUnavailable(byTotal, { type: "search" }, MEMORY).code).toBe(
+      explainUnavailable(byTotal, { type: "sort", field: "name" }),
+    ).toEqual({ code: "unavailable", field: "name", op: null });
+    expect(explainUnavailable(byTotal, { type: "search" }).code).toBe(
       "unavailable",
     );
   });
@@ -275,7 +271,7 @@ describe("the memory source", () => {
       search: "abc",
       sort: [{ field: "name", direction: "asc" }],
     };
-    expect(MEMORY.canRun(busy)).toBe(true);
+    expect(MEMORY.allows(busy)).toBe(true);
     const availability = listAvailability(TEST_DEF, busy, MEMORY);
     expect(listAvailableFields(availability, "any_of")).toEqual([
       "id",
@@ -298,8 +294,11 @@ describe("the memory source", () => {
   });
 
   test("no search fields means no search", () => {
-    const bare = memoryCapabilities({ ...TEST_DEF, searchFields: undefined });
-    expect(bare.canRun({ ...BASE, search: "abc" })).toBe(false);
+    const bare = listGridCapabilities(
+      { ...TEST_DEF, searchFields: undefined },
+      true,
+    );
+    expect(bare.allows({ ...BASE, search: "abc" })).toBe(false);
     expect(bare.searchFields).toEqual([]);
   });
 
@@ -310,9 +309,9 @@ describe("the memory source", () => {
       searchFields: [],
       fields: TEST_DEF.fields.filter((field) => keys.includes(field.key)),
     };
-    const context = memoryCapabilities(small);
+    const context = listGridCapabilities(small, true);
     const states = enumerateReachableStates(small, context);
-    expect(states.every(context.canRun)).toBe(true);
+    expect(states.every(context.allows)).toBe(true);
     expect(
       states.some(
         (state) =>

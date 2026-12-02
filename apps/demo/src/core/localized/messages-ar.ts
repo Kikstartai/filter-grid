@@ -32,7 +32,6 @@ export const AR_MESSAGES: FilterGridMessages = {
   countSources: {
     capped: "عدد بحدّ أقصى",
     exact: "عدد دقيق",
-    underCap: "دقيق، تم عدّه تحت الحدّ الأقصى",
   },
   noTotal: "لا إجمالي لهذه التصفية.",
   totalRow: "الإجمالي",
@@ -236,28 +235,14 @@ export const AR_MESSAGES: FilterGridMessages = {
   resizeColumn: ({ label }) => `تغيير عرض ${label}`,
   exportCsv: "تصدير CSV",
   exporting: "جارٍ التصدير…",
-  exportOverLimit: ({ limit, rows }) =>
-    `التصدير يأخذ ${limit} على الأكثر، والمطابق ${rows}. ضيّق عوامل التصفية أولًا.`,
   boardHelp:
     "اسحب بطاقة، أو اضغط مفتاح المسافة عليها واستخدم مفاتيح الأسهم، لتغيير حالتها. يُتخطّى العمود الذي لا يجوز نقل البطاقة إليه، والإفلات خارج العمود المعروضة فيه يعيدها.",
   boardReorderHelp:
     "اسحب بطاقة، أو اضغط مفتاح المسافة عليها واستخدم مفاتيح الأسهم، لتغيير مكانها في العمود أو حالتها. يُتخطّى العمود الذي لا يجوز نقل البطاقة إليه، والإفلات خارج العمود المعروضة فيه يعيدها.",
-  boardUnavailable:
-    "لا تستطيع اللوحة عرض عوامل التصفية هذه. أزل «مطابقة أيٍّ»، أو عوامل التصفية التي لا يجيب عنها فهرس بجانب الحالة.",
+  boardUnavailable: "لا تستطيع اللوحة عرض «مطابقة أيٍّ». أزلها لترى الأعمدة.",
   moveFailed: "فشل النقل",
   reasons: {
-    filter_unindexed: ({ label, op }) =>
-      `لا يجيب أي فهرس عن «${op}» على ${label}.`,
-    sort_unindexed: ({ label }) => `لا يفرز أي فهرس حسب ${label}.`,
-    then_by_unindexed: ({ label }) =>
-      `لا يفرز أي فهرس حسب ${label} بعد الفرز الحالي.`,
     sort_limit: () => "لا يقبل الفرز أعمدة أخرى.",
-    combine_unindexed: () => "لا يجيب أي فهرس عن «مطابقة أيٍّ» في هذه الشبكة.",
-    search_unindexed: () => "لا يجيب أي فهرس عن البحث في هذه الشبكة.",
-    group_unindexed: () => "لا يجيب أي فهرس عن التجميع في هذه الشبكة.",
-    count_unindexed: () => "لا يجيب أي فهرس عن العدّ الدقيق في هذه الشبكة.",
-    totals_unindexed: () => "لا يجيب أي فهرس عن المجاميع في هذه الشبكة.",
-    facets_unindexed: () => "لا يجيب أي فهرس عن هذه الأعداد في هذه الشبكة.",
     edit_mode: () => "اخرج من وضع التحرير لتغيير هذا.",
     unavailable: () => "غير متاح مع الاستعلام الحالي.",
   },
@@ -332,7 +317,6 @@ export const AR_MESSAGES: FilterGridMessages = {
     conflict: () => "تغيّرت في مكان آخر منذ تحميلها.",
     too_many_edits: ({ max }) =>
       `الحد الأقصى للخلايا المحفوظة في المرة: ${max}.`,
-    unindexed_query: () => "لا تسمح هذه الشبكة بهذا الاستعلام.",
     unknown_field: ({ field }) => `حقل غير معروف: ${field}.`,
     invalid_value: ({ field }) => `قيمة غير صالحة للحقل ${field}.`,
     too_many_values: ({ field, max }) => `${field} يأخذ ${max} قيم على الأكثر.`,
@@ -340,18 +324,17 @@ export const AR_MESSAGES: FilterGridMessages = {
     invalid_sort_direction: () => "اتجاه فرز غير صالح.",
     too_many_sorts: ({ max }) => `الفرز يأخذ ${max} أعمدة على الأكثر.`,
     invalid_cursor: () => "تعذّر فك ترميز المؤشر.",
-    invalid_limit: () => "حجم الصفحة ليس رقمًا.",
     too_many_filters: ({ max }) =>
       `${max} على الأكثر من عوامل التصفية في المرة الواحدة.`,
     invalid_op: ({ field, op }) => `لا يمكن تصفية ${field} بـ ${op}.`,
-    literal_required: ({ field, op }) =>
-      `يُحسب ${field} ${op} في المتصفح قبل إرساله.`,
     export_too_large: ({ limit }) =>
       `أكثر من ${limit} صف مطابق. ضيّق عوامل التصفية لتصديرها.`,
     transition_refused: ({ to }) => `النقل إلى ${to} غير مسموح.`,
     unknown_row: () => "هذا الصف لم يعد موجودًا.",
     move_conflict: () => "تغيّرت الصفوف أثناء نقل هذا الصف، لذا تم تحديثها.",
-    not_found: () => "الخادم لا يجيب عن هذا الطلب.",
+    query_timeout: () =>
+      "استغرق الاستعلام وقتًا طويلًا. ضيّق عوامل التصفية وحاول مجددًا.",
+    unsupported: () => "لا تجيب هذه الشبكة عن هذا الطلب.",
     internal: () => "فشل الاستعلام.",
     request_failed: () => "فشل الطلب.",
   },

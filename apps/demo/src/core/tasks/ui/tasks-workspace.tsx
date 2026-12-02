@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 
-import { memoryCapabilities } from "@kikstart/filter-grid/memory";
+import { listGridCapabilities } from "@kikstart/filter-grid";
 
 import { ByKikstart, SiteBrand } from "@/lib/site-brand";
 import { WorkspaceParts } from "@/lib/workspace-parts";
@@ -31,7 +31,7 @@ export function TasksWorkspace() {
         fallback={
           <WorkspaceSkeleton
             def={TASKS_GRID_DEF}
-            capabilities={memoryCapabilities(TASKS_GRID_DEF)}
+            capabilities={listGridCapabilities(TASKS_GRID_DEF, true)}
             fields={TASK_FILTER_FIELDS}
           />
         }

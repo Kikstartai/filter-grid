@@ -3,7 +3,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import {
   isViewModified,
-  type DataSource,
   type HistoryWrite,
   type SavedView,
   type ViewPersistence,
@@ -33,7 +32,6 @@ interface Mounted {
 function mount(
   queryString: string,
   viewPersistence?: ViewPersistence,
-  source: DataSource = createMemorySource(DEF, TEST_ROWS),
 ): Mounted {
   const captured: Mounted[] = [];
   function Capture() {
@@ -46,7 +44,7 @@ function mount(
   renderToStaticMarkup(
     <StaticFilterGridProvider
       def={DEF}
-      source={source}
+      rows={TEST_ROWS}
       queryString={queryString}
       columnPersistence={NO_PERSISTENCE}
       viewPersistence={viewPersistence}
@@ -212,26 +210,20 @@ describe("saved view actions", () => {
     expect(state.views.getState().appliedId).toBeNull();
   });
 
-  test("a view the source cannot answer falls back like a URL nobody answers", async () => {
-    const memory = createMemorySource(DEF, TEST_ROWS);
-    const { region: _, ...filterOps } = memory.capabilities.filterOps;
-    const source: DataSource = {
-      ...memory,
-      capabilities: { ...memory.capabilities, filterOps },
-    };
-    const stored = "f.region.any_of=north&f.status.any_of=open";
+  test("a view the def cannot hold falls back like a URL nobody answers", async () => {
+    const source = createMemorySource(DEF, TEST_ROWS);
+    const stored = "f.gone.any_of=north&f.status.any_of=open";
     const mounted = mount(
       "",
       memoryPersistence([
         { id: "a", name: "North", query: stored, columns: [] },
       ]).persistence,
-      source,
     );
     await mounted.actions.applyView("a");
     expect(mounted.state.query.getQuery()).toEqual(
       readUrlState(DEF, source.capabilities, stored).query,
     );
-    expect(encodeStore(mounted.state.query)).toBe("f.status.any_of=open");
+    expect(encodeStore(mounted.state.query)).toBe("");
     expect(isModified(mounted)).toBe(true);
   });
 

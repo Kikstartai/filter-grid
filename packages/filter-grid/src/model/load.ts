@@ -3,7 +3,11 @@ import type { QueryState } from "./query-state.ts";
 export type LoadStatus = "idle" | "loading" | "error";
 
 export function isAbort(error: unknown): boolean {
-  return error instanceof DOMException && error.name === "AbortError";
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    (error as { name?: unknown }).name === "AbortError"
+  );
 }
 
 export function createAbortable(): () => AbortController {

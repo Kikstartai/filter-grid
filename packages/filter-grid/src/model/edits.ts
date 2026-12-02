@@ -35,9 +35,7 @@ export interface EditsRefused {
 
 export type SaveEditsResult = EditsSaved | EditsRefused;
 
-export interface EditBody {
-  edits: CellEdit[];
-}
+export const DEFAULT_EDIT_LIMIT = 500;
 
 export type CellComparison = "minute" | "float" | "blank_text" | "exact";
 

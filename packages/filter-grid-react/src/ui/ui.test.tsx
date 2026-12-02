@@ -2,8 +2,6 @@ import { describe, expect, test } from "bun:test";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { createMemorySource } from "@kikstart/filter-grid/memory";
-
 import { NO_PERSISTENCE } from "../components/column-state.ts";
 import { TEST_GRID_DEF, TEST_ROWS } from "../components/fields.fixture.ts";
 import { StaticFilterGridProvider } from "../react/filter-grid-provider.tsx";
@@ -17,13 +15,12 @@ import {
 import { FacetPanel, LayoutSwitch } from "./summaries.tsx";
 
 const DEF = TEST_GRID_DEF;
-const source = createMemorySource(DEF, TEST_ROWS);
 
 function render(element: ReactElement, queryString = ""): string {
   return renderToStaticMarkup(
     <StaticFilterGridProvider
       def={DEF}
-      source={source}
+      rows={TEST_ROWS}
       queryString={queryString}
       columnPersistence={NO_PERSISTENCE}
     >

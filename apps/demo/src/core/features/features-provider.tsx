@@ -2,7 +2,6 @@
 
 import { useState, type ReactNode } from "react";
 
-import { createMemorySource } from "@kikstart/filter-grid/memory";
 import { FilterGridProvider } from "@kikstart/filter-grid-react";
 import { FilterGridMessagesProvider } from "@kikstart/filter-grid-react/components";
 
@@ -18,12 +17,10 @@ interface FeaturesQueryProviderProps {
 export function FeaturesQueryProvider({
   children,
 }: FeaturesQueryProviderProps) {
-  const [source] = useState(() =>
-    createMemorySource(FEATURES_GRID_DEF, listTaskRows()),
-  );
+  const [rows] = useState(listTaskRows);
   return (
     <FilterGridMessagesProvider locale="en-US" currency="USD">
-      <FilterGridProvider def={FEATURES_GRID_DEF} source={source}>
+      <FilterGridProvider def={FEATURES_GRID_DEF} rows={rows}>
         {children}
       </FilterGridProvider>
     </FilterGridMessagesProvider>

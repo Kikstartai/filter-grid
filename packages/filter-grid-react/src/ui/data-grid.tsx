@@ -14,6 +14,7 @@ import {
   listFilteredFields,
   manualOrderAction,
   type BaseFieldDef,
+  type BaseGridDef,
   toProblem,
   type GroupHeader,
   type GroupNode,
@@ -39,7 +40,6 @@ import {
 import type { RowWindow } from "../components/fields.ts";
 import {
   formatList,
-  formatProblemMessage,
   formatRows,
   useCurrency,
   useLocale,
@@ -48,6 +48,7 @@ import {
   type FilterGridMessages,
 } from "../components/messages.tsx";
 import { useStoreValue } from "../components/use-store-value.ts";
+import { formatGridProblem } from "../react/filter-grid-format.ts";
 import {
   useColumns,
   useRowsState,
@@ -67,6 +68,7 @@ import { FieldFilter } from "./filters.tsx";
 import { useTotalCells } from "./summaries.tsx";
 
 function useRowWindow(): RowWindow {
+  const { def } = useFilterGridMeta();
   const { loadMore } = useFilterGridActions();
   const messages = useMessages();
   const locale = useLocale();
@@ -77,7 +79,7 @@ function useRowWindow(): RowWindow {
     onEndReached: loadMore,
     loading: state.status === "loading",
     error: state.error
-      ? formatProblemMessage(messages, state.error, locale)
+      ? formatGridProblem(messages, def, state.error, locale)
       : null,
     pages: state.pages,
   };
@@ -136,7 +138,7 @@ function useGridReorder() {
       ...reorder,
       error: problem
         ? messages.reorderFailed({
-            reason: formatProblemMessage(messages, problem, locale),
+            reason: formatGridProblem(messages, def, problem, locale),
           })
         : null,
     },
@@ -275,6 +277,7 @@ function formatGroupSums(
 }
 
 interface GroupFormat {
+  def: BaseGridDef;
   messages: FilterGridMessages;
   fields: (BaseFieldDef | null)[];
   totals: BaseFieldDef[];
@@ -283,7 +286,7 @@ interface GroupFormat {
 }
 
 function toGridGroup(group: GroupNode, format: GroupFormat): GridGroup {
-  const { messages, locale, currency } = format;
+  const { def, messages, locale, currency } = format;
   const depth = group.path.length - 1;
   return {
     key: group.key,
@@ -308,7 +311,7 @@ function toGridGroup(group: GroupNode, format: GroupFormat): GridGroup {
     hasNext: group.hasNext,
     loading: group.status === "loading",
     error: group.error
-      ? formatProblemMessage(messages, group.error, locale)
+      ? formatGridProblem(messages, def, group.error, locale)
       : null,
   };
 }
@@ -324,6 +327,7 @@ function GroupedRoot({ children, ...host }: DataGridRootProps) {
   const [groupStore] = useState(() => createGroupStore(def, source, query));
   const state = useStoreValue(groupStore.subscribe, groupStore.getState);
   const format: GroupFormat = {
+    def,
     messages,
     fields: query.group.map((key) => getField(def, key)),
     totals: listTotalFields(def),
@@ -342,7 +346,9 @@ function GroupedRoot({ children, ...host }: DataGridRootProps) {
       loading={state.status === "loading"}
       pages={state.loaded ? undefined : 0}
       error={
-        state.error ? formatProblemMessage(messages, state.error, locale) : null
+        state.error
+          ? formatGridProblem(messages, def, state.error, locale)
+          : null
       }
       truncated={state.truncated}
       resetKey={groupStore}

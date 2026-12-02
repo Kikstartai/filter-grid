@@ -2,11 +2,11 @@ import { describe, expect, test } from "bun:test";
 
 import type { DataSourceCapabilities } from "./capabilities.ts";
 import { TEST_DEF } from "./grid-def.fixture.ts";
-import { memoryCapabilities } from "./memory-source.ts";
+import { listGridCapabilities } from "./capabilities.ts";
 import { applyAction, defaultQuery } from "./query-actions.ts";
 import type { QueryState } from "./query-state.ts";
 
-const CONTEXT: DataSourceCapabilities = memoryCapabilities(TEST_DEF);
+const CONTEXT: DataSourceCapabilities = listGridCapabilities(TEST_DEF, true);
 
 const WITH_STATUS: QueryState = {
   ...defaultQuery(TEST_DEF),

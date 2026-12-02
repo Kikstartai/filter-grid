@@ -2,32 +2,24 @@ import { describe, expect, test } from "bun:test";
 
 import type { DataSourceCapabilities } from "./capabilities.ts";
 import { listFilterChips } from "./chips.ts";
-import { TEST_DEF, TEST_INDEXES } from "./grid-def.fixture.ts";
-import type { GridRow, IndexDef, IndexedGridDef } from "./grid-def.ts";
-import { listGridCapabilities, indexId, isQueryRunnable } from "./indexes.ts";
-import { validateDefaultSort } from "./index-rules.ts";
+import { TEST_DEF } from "./grid-def.fixture.ts";
+import type { GridRow } from "./grid-def.ts";
+import { listGridCapabilities } from "./capabilities.ts";
 import { createMemorySource } from "./memory-source.ts";
 import {
   applyAction,
   defaultQuery,
   explainUnavailable,
-  listAvailability,
 } from "./query-actions.ts";
 import type { QueryState } from "./query-state.ts";
 import { normalizeQuery } from "./query-store.ts";
 import { decodeQuery, encodeQuery } from "./query-url.ts";
 import { validateQueryValues } from "./query-validate.ts";
 
-const COMPOSITE: IndexDef = { filter: [], sort: ["number", "total"] };
-const INDEXES: IndexDef[] = [...TEST_INDEXES, COMPOSITE];
-const DEF: IndexedGridDef = {
-  ...TEST_DEF,
-  enforceIndexes: true,
-  indexes: INDEXES,
-};
+const DEF = TEST_DEF;
 const BASE = defaultQuery(DEF);
 const CAPABILITIES = listGridCapabilities(DEF);
-const ON = listGridCapabilities({ ...DEF, enforceIndexes: false });
+const ON = CAPABILITIES;
 
 function sorted(
   sorts: [string, "asc" | "desc"][],
@@ -39,74 +31,10 @@ function sorted(
   };
 }
 
-describe("an index declares a composite order", () => {
-  test("the order is part of the index's identity", () => {
-    expect(indexId(COMPOSITE)).toBe("|number>total");
-    expect(indexId({ filter: [], sort: ["number"] })).toBe("|number");
-  });
-
-  test("it answers its columns in one direction, either way", () => {
-    for (const direction of ["asc", "desc"] as const) {
-      const query = sorted([
-        ["number", direction],
-        ["total", direction],
-      ]);
-      expect(isQueryRunnable(DEF, query)).toBe(true);
-    }
-  });
-
-  test("it answers its first column alone, and never mixed directions", () => {
-    expect(isQueryRunnable(DEF, sorted([["number", "asc"]]))).toBe(true);
-    const mixed = sorted([
-      ["number", "asc"],
-      ["total", "desc"],
-    ]);
-    expect(isQueryRunnable(DEF, mixed)).toBe(false);
-    expect(ON.canRun(mixed)).toBe(true);
-  });
-
-  test("the capabilities list the order and the columns a further sort takes", () => {
-    expect(CAPABILITIES.sortOrders).toEqual([["number", "total"]]);
-    expect(CAPABILITIES.sortFields).toContain("number");
-    expect(CAPABILITIES.thenByFields).toEqual([
-      "number",
-      "created_at",
-      "total",
-      "status",
-      "region",
-    ]);
-  });
-});
-
-describe("a further sort column with no index", () => {
-  const query = sorted([
-    ["created_at", "desc"],
-    ["total", "asc"],
-  ]);
-
-  test("runs with every operation allowed, and is refused without", () => {
-    expect(ON.canRun(query)).toBe(true);
-    expect(CAPABILITIES.canRun(query)).toBe(false);
+describe("a further sort column", () => {
+  test("a repeated column or a fourth is refused", () => {
     expect(
-      explainUnavailable(
-        BASE,
-        { type: "thenBy", field: "total" },
-        CAPABILITIES,
-      ),
-    ).toEqual({ code: "then_by_unindexed", field: "total", op: null });
-  });
-
-  test("a nullable, an array or a repeated column is refused", () => {
-    expect(
-      CAPABILITIES.canRun(
-        sorted([
-          ["created_at", "desc"],
-          ["note", "asc"],
-        ]),
-      ),
-    ).toBe(false);
-    expect(
-      CAPABILITIES.canRun(
+      CAPABILITIES.allows(
         sorted([
           ["created_at", "desc"],
           ["created_at", "asc"],
@@ -114,7 +42,7 @@ describe("a further sort column with no index", () => {
       ),
     ).toBe(false);
     expect(
-      CAPABILITIES.canRun(
+      CAPABILITIES.allows(
         sorted([
           ["created_at", "desc"],
           ["total", "asc"],
@@ -123,19 +51,6 @@ describe("a further sort column with no index", () => {
         ]),
       ),
     ).toBe(false);
-  });
-
-  test("is available along a declared order, or on any declared column with indexes not enforced", () => {
-    expect(listAvailability(DEF, BASE, CAPABILITIES).thenBy).toEqual([]);
-    expect(
-      listAvailability(DEF, sorted([["number", "asc"]]), CAPABILITIES).thenBy,
-    ).toEqual(["total"]);
-    expect(listAvailability(DEF, BASE, ON).thenBy).toEqual([
-      "number",
-      "total",
-      "status",
-      "region",
-    ]);
   });
 
   test("addSort appends, turns and is refused past the limit", () => {
@@ -175,8 +90,7 @@ describe("a further sort column with no index", () => {
     );
     expect(four).toBe(three);
     expect(
-      explainUnavailable(three, { type: "thenBy", field: "region" }, small)
-        .code,
+      explainUnavailable(three, { type: "thenBy", field: "region" }).code,
     ).toBe("sort_limit");
   });
 
@@ -196,49 +110,6 @@ describe("a further sort column with no index", () => {
       small,
     );
     expect(promoted.sort).toEqual([{ field: "total", direction: "asc" }]);
-  });
-});
-
-describe("the sort action reaches a declared order", () => {
-  test("a column a composite index leads sorts alone", () => {
-    const next = applyAction(
-      DEF,
-      BASE,
-      { type: "setSort", field: "number", direction: "asc" },
-      CAPABILITIES,
-    );
-    expect(next.sort).toEqual([{ field: "number", direction: "asc" }]);
-    expect(listAvailability(DEF, BASE, CAPABILITIES).sorts).toContain("number");
-  });
-
-  test("turning the first column turns the whole order when only that runs", () => {
-    const composite = sorted([
-      ["number", "asc"],
-      ["total", "asc"],
-    ]);
-    const turned = applyAction(
-      DEF,
-      composite,
-      { type: "addSort", field: "number", direction: "desc" },
-      CAPABILITIES,
-    );
-    expect(turned.sort).toEqual([
-      { field: "number", direction: "desc" },
-      { field: "total", direction: "desc" },
-    ]);
-  });
-
-  test("a plain sort clears the further columns", () => {
-    const next = applyAction(
-      DEF,
-      sorted([
-        ["number", "asc"],
-        ["total", "asc"],
-      ]),
-      { type: "setSort", field: "total", direction: "desc" },
-      CAPABILITIES,
-    );
-    expect(next.sort).toEqual([{ field: "total", direction: "desc" }]);
   });
 });
 
@@ -363,7 +234,7 @@ describe("the in-memory source sorts by several columns", () => {
     const { capabilities } = source;
     expect(capabilities.thenByFields).toContain("note");
     expect(
-      capabilities.canRun(
+      capabilities.allows(
         sorted([
           ["number", "asc"],
           ["note", "desc"],
@@ -378,13 +249,13 @@ describe("a default order of several columns", () => {
     { field: "number", direction: "asc" as const },
     { field: "total", direction: "asc" as const },
   ];
-  const BY_ORDER: IndexedGridDef = { ...DEF, defaultSort: ORDER };
+  const BY_ORDER = { ...DEF, defaultSort: ORDER };
   const start = defaultQuery(BY_ORDER);
   const open: DataSourceCapabilities = listGridCapabilities(BY_ORDER);
 
   test("the grid starts in the whole order, and the URL leaves it out", () => {
     expect(start.sort).toEqual(ORDER);
-    expect(isQueryRunnable(BY_ORDER, start)).toBe(true);
+    expect(open.allows(start)).toBe(true);
     expect(encodeQuery(BY_ORDER, start).has("sort")).toBe(false);
     expect(decodeQuery(BY_ORDER, new URLSearchParams("")).sort).toEqual(ORDER);
   });
@@ -421,47 +292,10 @@ describe("a default order of several columns", () => {
     ).toEqual(ORDER);
   });
 
-  test("a server grid takes the order only when it runs one way and an unfiltered index matches it exactly", () => {
-    expect(validateDefaultSort(BY_ORDER)).toEqual([]);
-    expect(
-      validateDefaultSort({
-        ...BY_ORDER,
-        defaultSort: [ORDER[0], { field: "total", direction: "desc" }],
-      }),
-    ).toEqual([
-      {
-        code: "default_sort_mixed_direction",
-        params: { path: "defaultSort", field: "total" },
-      },
-    ]);
-    expect(
-      validateDefaultSort({ ...BY_ORDER, defaultSort: ORDER.slice(0, 1) }),
-    ).toEqual([
-      {
-        code: "default_sort_no_index",
-        params: { path: "defaultSort", value: "number" },
-      },
-    ]);
-    expect(validateDefaultSort({ ...BY_ORDER, defaultSort: [] })).toEqual([
-      { code: "default_sort_empty", params: { path: "defaultSort" } },
-    ]);
-    expect(
-      validateDefaultSort({
-        ...BY_ORDER,
-        defaultSort: [{ field: "gone", direction: "asc" }],
-      }),
-    ).toEqual([
-      {
-        code: "index_unknown_field",
-        params: { path: "defaultSort.0", field: "gone" },
-      },
-    ]);
-  });
-
   test("an empty sort runs on no source, so a query from outside falls back to the default", () => {
     const empty = { ...start, sort: [] };
-    expect(open.canRun(empty)).toBe(false);
-    expect(createMemorySource(TEST_DEF, []).capabilities.canRun(empty)).toBe(
+    expect(open.allows(empty)).toBe(false);
+    expect(createMemorySource(TEST_DEF, []).capabilities.allows(empty)).toBe(
       false,
     );
     expect(normalizeQuery(BY_ORDER, open, empty).sort).toEqual(ORDER);

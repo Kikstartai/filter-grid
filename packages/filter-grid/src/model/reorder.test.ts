@@ -2,13 +2,7 @@ import { describe, expect, test } from "bun:test";
 import fc from "fast-check";
 
 import { TEST_DEF } from "./grid-def.fixture.ts";
-import {
-  getSortField,
-  listGridIndexes,
-  type BaseGridDef,
-  type GridRow,
-} from "./grid-def.ts";
-import { listGridCapabilities, isQueryRunnable } from "./indexes.ts";
+import { getSortField, type BaseGridDef, type GridRow } from "./grid-def.ts";
 import { createMemorySource } from "./memory-source.ts";
 import { applyAction, defaultQuery } from "./query-actions.ts";
 import {
@@ -395,24 +389,6 @@ describe("the in-memory source saves a move", () => {
     await expect(
       source.reorderRow({ ...move, id: "nope" }),
     ).rejects.toMatchObject({ code: "unknown_row" });
-  });
-});
-
-describe("a server grid with a reorder column", () => {
-  test("the column implies its own sort index, so manual order is indexed", () => {
-    const def = { ...DEF, indexes: [{ filter: [], sort: ["created_at"] }] };
-    expect(listGridIndexes(def)).toEqual([
-      { filter: [], sort: ["created_at"] },
-      { filter: [], sort: ["position"] },
-      { filter: ["status"], sort: ["position"] },
-    ]);
-    expect(listGridCapabilities(def).sortFields).toContain("position");
-    expect(isQueryRunnable({ ...def, enforceIndexes: true }, MANUAL)).toBe(
-      true,
-    );
-    const declared = { ...DEF, indexes: [{ filter: [], sort: ["position"] }] };
-    expect(listGridIndexes(declared)).toHaveLength(2);
-    expect(listGridIndexes({ ...TEST_DEF, indexes: [] })).toEqual([]);
   });
 });
 

@@ -2,7 +2,6 @@ import { encodeCsv, listExportFields } from "./csv.ts";
 import type { DataSource, GroupHeader } from "./data-source.ts";
 import {
   getField,
-  getLaneField,
   getReorderField,
   listFacetFields,
   listSearchFields,
@@ -15,8 +14,8 @@ import {
   resolveKeyField,
 } from "./grid-def.ts";
 import type { QueryState } from "./query-state.ts";
-import type { DataSourceCapabilities } from "./capabilities.ts";
 import {
+  DEFAULT_EDIT_LIMIT,
   listEditableFields,
   sameCellValue,
   toEditFailure,
@@ -24,10 +23,11 @@ import {
   validateEditBatch,
   type EditFailure,
 } from "./edits.ts";
-import { DEFAULT_LIMITS } from "./limits.ts";
 import { createRowMatch, createRowMatcher } from "./match-row.ts";
 import { GROUP_LIMIT, sortGroups, toGroupValue } from "./groups.ts";
-import { listGridCapabilities } from "./indexes.ts";
+import { listAllTransitions } from "./board.ts";
+import { listGridCapabilities } from "./capabilities.ts";
+import { ALL_FEATURES } from "./data-source.ts";
 import { sameFilters } from "./load.ts";
 import { SourceError } from "./problems.ts";
 import { withLiteralFilters } from "./literal-filters.ts";
@@ -35,10 +35,6 @@ import { numberRows, reorderRows } from "./reorder.ts";
 import { sortRows } from "./sort-rows.ts";
 
 const OPTION_LIMIT = 50;
-
-export function memoryCapabilities(def: BaseGridDef): DataSourceCapabilities {
-  return listGridCapabilities(def, true);
-}
 
 export function filterRows(
   def: BaseGridDef,
@@ -69,17 +65,6 @@ function listLookupOptions(
     }
   }
   return [...labels].map(([value, label]) => ({ value, label }));
-}
-
-function listAllTransitions(def: BaseGridDef): [string, string][] {
-  const values = (getLaneField(def)?.options ?? []).map(
-    (option) => option.value,
-  );
-  return values.flatMap((from) =>
-    values
-      .filter((to) => to !== from)
-      .map((to): [string, string] => [from, to]),
-  );
 }
 
 interface FacetTally {
@@ -162,14 +147,13 @@ export interface MemorySourceOptions {
   editLimit?: number;
 }
 
-export function createMemorySource(
+function createRowsSource(
   def: BaseGridDef,
   initialRows: GridRow[],
-  options: MemorySourceOptions = {},
+  options: MemorySourceOptions,
 ): DataSource {
-  const editable = listEditableFields(def, options.editable ?? []);
-  const editableSet = new Set(editable);
-  const editLimit = options.editLimit ?? DEFAULT_LIMITS.editLimit;
+  const editableSet = new Set(listEditableFields(def, options.editable ?? []));
+  const editLimit = options.editLimit ?? DEFAULT_EDIT_LIMIT;
   const reorderField = getReorderField(def)?.key;
   let rows =
     reorderField === undefined
@@ -196,7 +180,8 @@ export function createMemorySource(
     return (selected as Selection).rows;
   };
   return withLiteralFilters(def, {
-    capabilities: memoryCapabilities(def),
+    capabilities: listGridCapabilities(def, true),
+    features: ALL_FEATURES,
     fetchPage: async (query, limit) => {
       const offset = Number(query.cursor ?? 0) || 0;
       const found = select(query);
@@ -211,7 +196,6 @@ export function createMemorySource(
     fetchCount: async (query) => ({
       count: matching(query).length,
       capped: false,
-      source: "exact",
     }),
     fetchTotals: async (query) => {
       const found = matching(query);
@@ -224,7 +208,6 @@ export function createMemorySource(
         available: true,
         sum: sums[field],
         rows: found.length,
-        source: "live",
       }));
     },
     fetchFacets: async (query) =>
@@ -268,19 +251,9 @@ export function createMemorySource(
       );
       return {
         groups: groups.slice(0, GROUP_LIMIT),
-        source: "live",
         truncated: groups.length > GROUP_LIMIT,
       };
     },
-    fetchLimits: async () =>
-      editable.length === 0
-        ? null
-        : {
-            ...DEFAULT_LIMITS,
-            exportLimit: rows.length,
-            editLimit,
-            editable,
-          },
     fetchExport: async (query, request) =>
       encodeCsv(listExportFields(def, request.columns), select(query)),
     fetchTransitions: async () => listAllTransitions(def),
@@ -354,4 +327,41 @@ export function createMemorySource(
     },
     matchesRow: createRowMatch(def, searchFields),
   });
+}
+
+// Rows still on their way give a source whose every read waits for them, so a grid can mount before its data arrives.
+function createPendingSource(
+  def: BaseGridDef,
+  pending: Promise<GridRow[]>,
+  options: MemorySourceOptions,
+): DataSource {
+  const ready = pending.then((rows) => createRowsSource(def, rows, options));
+  const now = createRowsSource(def, [], options);
+  return {
+    capabilities: now.capabilities,
+    features: now.features,
+    matchesRow: now.matchesRow,
+    fetchPage: async (...args) => (await ready).fetchPage(...args),
+    fetchCount: async (...args) => (await ready).fetchCount(...args),
+    fetchTotals: async (...args) => (await ready).fetchTotals(...args),
+    fetchFacets: async (...args) => (await ready).fetchFacets(...args),
+    fetchOptions: async (...args) => (await ready).fetchOptions(...args),
+    fetchGroups: async (...args) => (await ready).fetchGroups(...args),
+    fetchExport: async (...args) => (await ready).fetchExport(...args),
+    fetchTransitions: async (...args) =>
+      (await ready).fetchTransitions(...args),
+    changeLane: async (...args) => (await ready).changeLane(...args),
+    reorderRow: async (...args) => (await ready).reorderRow(...args),
+    saveEdits: async (...args) => (await ready).saveEdits(...args),
+  };
+}
+
+export function createMemorySource(
+  def: BaseGridDef,
+  rows: GridRow[] | Promise<GridRow[]>,
+  options: MemorySourceOptions = {},
+): DataSource {
+  return Array.isArray(rows)
+    ? createRowsSource(def, rows, options)
+    : createPendingSource(def, rows, options);
 }

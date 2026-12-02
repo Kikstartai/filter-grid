@@ -3,7 +3,6 @@ import fc from "fast-check";
 
 import { TEST_DEF } from "./grid-def.fixture.ts";
 import type { BaseGridDef } from "./grid-def.ts";
-import { resolveLimits } from "./limits.ts";
 import { toLiteralQuery } from "./literal-filters.ts";
 import { FILTER_OPS, isFieldOp, isFilterOp, isLiteralOp } from "./operators.ts";
 import { defaultQuery } from "./query-actions.ts";
@@ -65,14 +64,6 @@ describe("a value Postgres would refuse never reaches it", () => {
   test("text never carries a NUL byte", () => {
     expect(isValidFieldValue(DEF, "name", "Ann")).toBe(true);
     expect(isValidFieldValue(DEF, "name", "An\u0000n")).toBe(false);
-  });
-});
-
-describe("the export limit", () => {
-  test("zero turns export off, and no other limit may be zero", () => {
-    expect(resolveLimits({ exportLimit: 0 }).exportLimit).toBe(0);
-    expect(() => resolveLimits({ exportLimit: -1 })).toThrow("exportLimit");
-    expect(() => resolveLimits({ countCap: 0 })).toThrow("countCap");
   });
 });
 

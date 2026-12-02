@@ -14,7 +14,7 @@ import {
   type FacetState,
   type RowsState,
   type FilterChip,
-  type SourceLimits,
+  type GridFeatures,
   type GridLayout,
   type DataSourceCapabilities,
   type Availability,
@@ -162,9 +162,8 @@ export function useLabelState(): Record<string, string> {
   return useStoreValue(label.subscribe, label.getState);
 }
 
-export function useLimitsState(): SourceLimits | null {
-  const { limits } = useFilterGridState();
-  return useStoreValue(limits.subscribe, limits.getState);
+export function useFeatures(): GridFeatures {
+  return useFilterGridMeta().source.features;
 }
 
 function isTargetAvailable(
@@ -188,12 +187,6 @@ function isTargetAvailable(
       return availability.sorts.includes(target.field);
     case "thenBy":
       return availability.thenBy.includes(target.field);
-    case "exactCount":
-      return availability.exactCount;
-    case "totals":
-      return availability.totals;
-    case "facets":
-      return availability.facets;
   }
 }
 
@@ -201,14 +194,9 @@ export function useExplain(): (target: AvailabilityTarget) => string {
   const { def } = useFilterGridMeta();
   const messages = useMessages();
   const query = useQueryState();
-  const capabilities = useCapabilities();
   const editing = useEditMode();
   return (target) =>
-    formatReason(
-      messages,
-      def,
-      explainUnavailable(query, target, capabilities, editing),
-    );
+    formatReason(messages, def, explainUnavailable(query, target, editing));
 }
 
 export function useAvailabilityState(
@@ -349,7 +337,7 @@ export function useReorderAvailability(): ReorderAvailability | null {
     source.capabilities.sortFields.includes(field);
   if (sortable) {
     const target = { type: "sort" as const, field };
-    const reason = explainUnavailable(query, target, context);
+    const reason = explainUnavailable(query, target);
     return {
       mode: state.mode,
       reason: formatReason(messages, def, reason),

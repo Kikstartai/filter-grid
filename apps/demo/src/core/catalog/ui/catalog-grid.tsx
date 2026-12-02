@@ -84,7 +84,7 @@ export function CatalogGrid() {
       <div className="workspace-tools">
         <CountDisplay
           status="idle"
-          value={{ count: rows.length, capped: false, source: "exact" }}
+          value={{ count: rows.length, capped: false }}
         />
       </div>
       <div className="workspace-body">

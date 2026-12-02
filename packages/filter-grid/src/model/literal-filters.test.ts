@@ -16,12 +16,8 @@ import {
 import { canExpandNoneOf, expandNoneOf } from "./filter-values.ts";
 import { getField, type BaseGridDef, type GridRow } from "./grid-def.ts";
 import type { Filter, QueryState } from "./query-state.ts";
-import {
-  TEST_DEF,
-  TEST_INDEXES,
-  listAvailableFields,
-} from "./grid-def.fixture.ts";
-import { listGridCapabilities } from "./indexes.ts";
+import { TEST_DEF, listAvailableFields } from "./grid-def.fixture.ts";
+import { listGridCapabilities } from "./capabilities.ts";
 import { createMemorySource } from "./memory-source.ts";
 import { isLiteralOp } from "./operators.ts";
 import {
@@ -62,11 +58,7 @@ const NOT_OPEN: Filter = { field: "status", op: "none_of", values: ["open"] };
 function indexed(def: BaseGridDef) {
   return withLiteralFilters(def, {
     ...createMemorySource(def, []),
-    capabilities: listGridCapabilities({
-      ...def,
-      enforceIndexes: true,
-      indexes: TEST_INDEXES,
-    }),
+    capabilities: listGridCapabilities(def),
   }).capabilities;
 }
 
@@ -175,13 +167,13 @@ describe("none of", () => {
     const context = capabilities;
     expect(
       listAvailableFields(listAvailability(TEST_DEF, BASE, context), "none_of"),
-    ).toEqual(["status", "region"]);
+    ).toEqual(["id", "status", "region"]);
     expect(
       listAvailableFields(
         listAvailability(WIDE, BASE, indexed(WIDE)),
         "none_of",
       ),
-    ).toEqual(["status", "region"]);
+    ).toEqual(["id", "status", "region"]);
     const store = createQueryStore(TEST_DEF, capabilities, BASE);
     store.dispatch({ type: "setFilter", filter: NOT_OPEN });
     expect(store.getQuery().filters).toEqual([NOT_OPEN]);
@@ -365,7 +357,7 @@ describe("date presets", () => {
       ...inner,
       fetchPage: async (query) => {
         seen.push(query);
-        return { rows: [], nextCursor: null, hasNext: false };
+        return { rows: [], nextCursor: null };
       },
     });
     const query: QueryState = {
@@ -440,48 +432,6 @@ describe("several bound filters", () => {
         context,
       ).filters,
     ).toEqual([]);
-  });
-
-  test("with every operation not allowed, two ranges on two sort-led fields are each answered", () => {
-    const capabilities = listGridCapabilities({
-      ...TEST_DEF,
-      enforceIndexes: true,
-      indexes: TEST_INDEXES,
-    });
-    const server = capabilities;
-    const byTotal: QueryState = {
-      ...BASE,
-      sort: [{ field: "total", direction: "asc" }],
-      filters: [{ field: "total", op: "greater_or_equal", value: "1" }],
-    };
-    expect(capabilities.canRun(byTotal)).toBe(true);
-    expect(
-      capabilities.canRun({
-        ...byTotal,
-        filters: [
-          ...byTotal.filters,
-          { field: "created_at", op: "greater_or_equal", value: "2026-01-01" },
-        ],
-      }),
-    ).toBe(true);
-    expect(
-      capabilities.canRun({
-        ...byTotal,
-        filters: [{ field: "number", op: "greater_or_equal", value: "1" }],
-      }),
-    ).toBe(false);
-    const next = applyAction(
-      TEST_DEF,
-      byTotal,
-      {
-        type: "setFilter",
-        filter: { field: "total", op: "greater_or_equal", value: "7" },
-      },
-      server,
-    );
-    expect(next.filters).toEqual([
-      { field: "total", op: "greater_or_equal", value: "7" },
-    ]);
   });
 
   test("the same field takes several filters, up to the cap", () => {

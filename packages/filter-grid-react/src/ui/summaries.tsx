@@ -14,22 +14,19 @@ import {
   type TotalCell,
 } from "../components/count-display.tsx";
 import { FacetPanel as BaseFacetPanel } from "../components/facet-panel.tsx";
-import {
-  formatProblemMessage,
-  useLocale,
-  useMessages,
-} from "../components/messages.tsx";
+import { useLocale, useMessages } from "../components/messages.tsx";
 import {
   LayoutSwitch as BaseLayoutSwitch,
   type LayoutOption as BaseLayoutOption,
 } from "../components/layout-switch.tsx";
 import type { GridLayout } from "@kikstart/filter-grid";
+import { formatGridProblem } from "../react/filter-grid-format.ts";
 import {
   useCountState,
   useFacetState,
   useGridLayout,
   useEditLock,
-  useAvailabilityState,
+  useFeatures,
   useQueryState,
   useTotalState,
 } from "../react/filter-grid-hooks.ts";
@@ -40,15 +37,20 @@ import {
 import { useFilterOps } from "./filters.tsx";
 
 export function CountDisplay() {
+  if (!useFeatures().count) {
+    return null;
+  }
+  return <BoundCountDisplay />;
+}
+
+function BoundCountDisplay() {
   const { requestExact } = useFilterGridActions();
   const state = useCountState();
-  const exact = useAvailabilityState({ type: "exactCount" });
   return (
     <BaseCountDisplay
       status={state.status}
       value={state.result}
       onRequestExact={requestExact}
-      exactReason={exact.reason}
     />
   );
 }
@@ -58,6 +60,9 @@ export function useTotalCells(): TotalCell[] {
   const messages = useMessages();
   const locale = useLocale();
   const state = useTotalState();
+  if (!useFeatures().totals) {
+    return [];
+  }
   return listTotalFields(def).map((field): TotalCell => {
     const result = state.result.find((item) => item.field === field.key);
     const refused = result && !result.available ? result : null;
@@ -65,13 +70,19 @@ export function useTotalCells(): TotalCell[] {
     return {
       field,
       value: result?.available ? result : null,
-      reason: problem ? formatProblemMessage(messages, problem, locale) : null,
+      reason: problem
+        ? formatGridProblem(messages, def, problem, locale)
+        : null,
     };
   });
 }
 
 export function TotalFooter() {
-  return <BaseTotalFooter totals={useTotalCells()} />;
+  const totals = useTotalCells();
+  if (totals.length === 0) {
+    return null;
+  }
+  return <BaseTotalFooter totals={totals} />;
 }
 
 export interface FacetPanelProps {
@@ -82,7 +93,7 @@ export function FacetPanel({ field: key }: FacetPanelProps) {
   const { def } = useFilterGridMeta();
   const messages = useMessages();
   const query = useQueryState();
-  const counted = useAvailabilityState({ type: "facets" }).available;
+  const counted = useFeatures().facets;
   const facets = useFacetState();
   const { dispatch } = useFilterGridActions();
   const anyOf = useFilterOps(key).find((item) => item.op === "any_of");

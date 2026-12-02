@@ -6,29 +6,29 @@ import {
   type GridRow,
   type QueryState,
 } from "@kikstart/filter-grid";
-import type { ReorderBody } from "@kikstart/filter-grid/http";
-import {
-  buildRowSql,
-  createGridHandler,
-  listGridPage,
-  QueryRejected,
-  type GridMoves,
-  type PostgresGridDef,
-  type SqlExecutor,
-} from "@kikstart/filter-grid-postgres";
-import { createPgExecutor } from "@kikstart/filter-grid-postgres/pg";
 
 import { buildRankMoveSql } from "../src/core/orders/orders-moves";
+import { type ReorderBody } from "../src/lib/grid-protocol";
+import { buildRowSql, QueryRejected } from "../src/server/grid/sql-builder";
+import {
+  createGridHandler,
+  type GridMoves,
+} from "../src/server/grid/grid-handler";
+import {
+  listGridPage,
+  type SqlExecutor,
+} from "../src/server/grid/query-runner";
+import { type ServerGridDef } from "../src/server/grid/server-def";
+import { createPgExecutor } from "../src/server/grid/pg";
 import { createDemoPool } from "../src/lib/pg-executor";
 
 const TABLE = `qg_moves_${process.pid}`;
 const ROW_COUNT = 120;
 const SLOW = 60_000;
 
-const DEF: PostgresGridDef = {
+const DEF: ServerGridDef = {
   id: "moves",
   table: TABLE,
-  enforceIndexes: true,
   defaultSort: [{ field: "name", direction: "asc" }],
   laneField: "team",
   reorderField: "rank",
@@ -83,7 +83,7 @@ async function walk(query: QueryState, limit: number): Promise<GridRow[]> {
   for (;;) {
     const page = await listGridPage(DEF, execute, { ...query, cursor }, limit);
     rows.push(...page.rows);
-    if (!page.hasNext) {
+    if (!(page.nextCursor !== null)) {
       return rows;
     }
     cursor = page.nextCursor;
@@ -120,7 +120,7 @@ function placeAfter(order: string[], id: string, anchor: string): string[] {
 beforeAll(async () => {
   await client.connect();
   pool = createDemoPool(process.env.FILTER_GRID_DATABASE_URL);
-  execute = createPgExecutor(pool);
+  execute = createPgExecutor(pool, { statementTimeoutMs: 5000 });
   await client.query(`DROP TABLE IF EXISTS ${TABLE}`);
   await client.query(
     `CREATE TABLE ${TABLE} (id uuid PRIMARY KEY, name text NOT NULL, team text NOT NULL, rank numeric NOT NULL, updated_at timestamptz NOT NULL DEFAULT now())`,

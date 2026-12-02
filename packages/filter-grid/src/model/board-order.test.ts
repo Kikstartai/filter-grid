@@ -2,19 +2,13 @@ import { describe, expect, test } from "bun:test";
 
 import { createBoardStore, getLaneQueries, type BoardStore } from "./board.ts";
 import type { DataSource } from "./data-source.ts";
-import {
-  listGridIndexes,
-  type BaseGridDef,
-  type GridRow,
-  type IndexedGridDef,
-} from "./grid-def.ts";
-import { settle, TEST_DEF, TEST_INDEXES } from "./grid-def.fixture.ts";
-import { listGridCapabilities } from "./indexes.ts";
+import type { BaseGridDef, GridRow } from "./grid-def.ts";
+import { settle, TEST_DEF } from "./grid-def.fixture.ts";
+import { listGridCapabilities } from "./capabilities.ts";
 import { createMemorySource } from "./memory-source.ts";
 import { defaultQuery } from "./query-actions.ts";
 
 const DEF: BaseGridDef = { ...TEST_DEF, reorderField: "rank" };
-const INDEXED: IndexedGridDef = { ...DEF, indexes: TEST_INDEXES };
 const BASE = defaultQuery(DEF);
 
 const ROWS: GridRow[] = [
@@ -49,42 +43,13 @@ async function reopen(source: DataSource): Promise<Record<string, string[]>> {
   return listLaneIds(await openBoard(source));
 }
 
-describe("the lane order index", () => {
-  test("a def with a lane and a reorder field implies the lane's order index", () => {
-    expect(listGridIndexes(INDEXED)).toContainEqual({
-      filter: ["status"],
-      sort: ["rank"],
-    });
-  });
-
-  test("a declared lane order index is not repeated", () => {
-    const declared: IndexedGridDef = {
-      ...INDEXED,
-      indexes: [...TEST_INDEXES, { filter: ["status"], sort: ["rank"] }],
-    };
-    const lane = listGridIndexes(declared).filter(
-      (index) =>
-        "filter" in index &&
-        index.filter.join() === "status" &&
-        index.sort.join() === "rank",
-    );
-    expect(lane).toHaveLength(1);
-  });
-
-  test("a def with no reorder field implies nothing", () => {
-    expect(listGridIndexes({ ...TEST_DEF, indexes: TEST_INDEXES })).toEqual(
-      TEST_INDEXES,
-    );
-  });
-});
-
 describe("manual order in lanes", () => {
-  test("lanes read in manual order whatever the grid's sort, from the implied index", () => {
+  test("lanes read in manual order whatever the grid's sort", () => {
     const sorted = {
       ...BASE,
       sort: [{ field: "total", direction: "asc" as const }],
     };
-    const queries = getLaneQueries(DEF, sorted, listGridCapabilities(INDEXED));
+    const queries = getLaneQueries(DEF, sorted, listGridCapabilities(DEF));
     expect(queries?.get("open")?.sort).toEqual([
       { field: "rank", direction: "asc" },
     ]);
@@ -94,7 +59,7 @@ describe("manual order in lanes", () => {
     const queries = getLaneQueries(
       TEST_DEF,
       BASE,
-      listGridCapabilities({ ...TEST_DEF, indexes: TEST_INDEXES }),
+      listGridCapabilities(TEST_DEF),
     );
     expect(queries?.get("open")?.sort).toEqual(TEST_DEF.defaultSort);
   });
@@ -105,8 +70,7 @@ describe("manual order in lanes", () => {
     const plain = createBoardStore(
       TEST_DEF,
       createMemorySource(TEST_DEF, ROWS),
-      getLaneQueries(TEST_DEF, BASE, listGridCapabilities(INDEXED)) ??
-        new Map(),
+      getLaneQueries(TEST_DEF, BASE, listGridCapabilities(DEF)) ?? new Map(),
     );
     expect(plain.reorderable).toBe(false);
   });

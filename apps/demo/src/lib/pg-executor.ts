@@ -1,12 +1,12 @@
 import { Client, Pool } from "pg";
 
-import type { SqlExecutor } from "@kikstart/filter-grid-postgres";
-import { createPgExecutor } from "@kikstart/filter-grid-postgres/pg";
+import { createPgExecutor } from "@/server/grid/pg";
+import type { SqlExecutor } from "@/server/grid/query-runner";
+import { DEFAULT_SERVER_LIMITS } from "@/server/grid/server-def";
 
-const POOL_MAX = 4;
+const POOL_MAX = 8;
 const IDLE_MS = 10_000;
 const CONNECT_MS = 5000;
-const STATEMENT_MS = 5000;
 
 function normalizeConnectionString(value: string | undefined): string {
   if (!value) {
@@ -22,27 +22,48 @@ function normalizeConnectionString(value: string | undefined): string {
   return value;
 }
 
-export function createDemoPool(connectionString: string | undefined): Pool {
+export function createDemoPool(
+  connectionString: string | undefined,
+  statementTimeoutMs: number | null = DEFAULT_SERVER_LIMITS.statementTimeoutMs,
+): Pool {
   const pool = new Pool({
     connectionString: normalizeConnectionString(connectionString),
     max: POOL_MAX,
     idleTimeoutMillis: IDLE_MS,
     connectionTimeoutMillis: CONNECT_MS,
-    statement_timeout: STATEMENT_MS,
+    ...(statementTimeoutMs === null
+      ? {}
+      : { options: `-c statement_timeout=${Math.floor(statementTimeoutMs)}` }),
   });
   // An idle client the server drops emits an error the pool already handles; without a listener it would end the process.
   pool.on("error", () => undefined);
   return pool;
 }
 
-let shared: SqlExecutor | null = null;
+const executors = new Map<number, SqlExecutor>();
 
-export const executeSql: SqlExecutor = async <T extends object>(
-  query: Parameters<SqlExecutor>[0],
-  signal?: AbortSignal,
-) => {
-  shared ??= createPgExecutor(
-    createDemoPool(process.env.FILTER_GRID_DATABASE_URL),
-  );
-  return shared<T>(query, signal);
-};
+// A transaction pooler refuses startup parameters, so a pool for one passes null and runs with the role's timeout.
+// One pool per statement timeout a grid asks for: the demo's grids share one value, so they share one pool.
+export function getSqlExecutor(
+  statementTimeoutMs: number = DEFAULT_SERVER_LIMITS.statementTimeoutMs,
+): SqlExecutor {
+  return async <T extends object>(
+    query: Parameters<SqlExecutor>[0],
+    signal?: AbortSignal,
+  ) => {
+    const known = executors.get(statementTimeoutMs);
+    const execute =
+      known ??
+      createPgExecutor(
+        createDemoPool(
+          process.env.FILTER_GRID_DATABASE_URL,
+          statementTimeoutMs,
+        ),
+        { statementTimeoutMs },
+      );
+    executors.set(statementTimeoutMs, execute);
+    return execute<T>(query, signal);
+  };
+}
+
+export const executeSql: SqlExecutor = getSqlExecutor();

@@ -4,7 +4,6 @@ import type {
   FacetCount,
   TotalResult,
 } from "./data-source.ts";
-import { listTotalFields } from "./grid-def.ts";
 import {
   createQueryResource,
   type QueryResource,
@@ -28,13 +27,16 @@ export interface CountStore extends ResourceStore<CountResult | null> {
 export type TotalStore = ResourceStore<TotalResult[]>;
 export type FacetStore = ResourceStore<FacetCount[]>;
 
+// A feature whose function the application left out asks for nothing.
 export function createCountStore(
   store: QueryStore,
   source: DataSource,
 ): CountStore {
+  const supplied = source.features.count;
   const resource = createQueryResource<CountResult | null>(
     store,
-    (query, signal) => source.fetchCount(query, false, signal),
+    async (query, signal) =>
+      supplied ? source.fetchCount(query, false, signal) : null,
     { initial: null },
   );
   return {
@@ -42,7 +44,7 @@ export function createCountStore(
     subscribe: resource.subscribe,
     reload: resource.reload,
     requestExact: () => {
-      if (!source.capabilities.enforcesIndexes) {
+      if (supplied) {
         resource.refine((query, signal) =>
           source.fetchCount(query, true, signal),
         );
@@ -55,20 +57,11 @@ export function createTotalStore(
   store: QueryStore,
   source: DataSource,
 ): TotalStore {
-  const unindexed = listTotalFields(store.def).map(
-    (field): TotalResult => ({
-      field: field.key,
-      available: false,
-      code: "totals_unindexed",
-      params: {},
-    }),
-  );
+  const supplied = source.features.totals;
   return createQueryResource<TotalResult[]>(
     store,
     async (query, signal) =>
-      !source.capabilities.enforcesIndexes
-        ? source.fetchTotals(query, signal)
-        : unindexed,
+      supplied ? source.fetchTotals(query, signal) : [],
     { initial: [] },
   );
 }
@@ -77,15 +70,11 @@ export function createFacetStore(
   store: QueryStore,
   source: DataSource,
 ): FacetStore {
+  const supplied = source.features.facets;
   return createQueryResource<FacetCount[]>(
     store,
     async (query, signal) =>
-      !source.capabilities.enforcesIndexes
-        ? source.fetchFacets(query, signal)
-        : [],
-    {
-      initial: [],
-      keepResult: true,
-    },
+      supplied ? source.fetchFacets(query, signal) : [],
+    { initial: [], keepResult: true },
   );
 }

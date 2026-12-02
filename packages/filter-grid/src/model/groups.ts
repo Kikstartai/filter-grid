@@ -1,4 +1,4 @@
-import type { DataSource, GroupHeader, GroupsResult } from "./data-source.ts";
+import type { DataSource, GroupHeader } from "./data-source.ts";
 import type { Listener } from "./store.ts";
 import {
   getField,
@@ -40,7 +40,6 @@ export interface GroupStoreState {
   status: LoadStatus;
   error: Problem | null;
   loaded: boolean;
-  source: GroupsResult["source"] | null;
   truncated: boolean;
   groups: GroupNode[];
 }
@@ -219,7 +218,6 @@ export function createGroupStore(
     status: "idle",
     error: null,
     loaded: false,
-    source: null,
     truncated: false,
     groups: [],
   });
@@ -246,14 +244,13 @@ export function createGroupStore(
         status: "idle",
         error: null,
         loaded: true,
-        source: result.source,
         truncated: result.truncated,
         groups: sortGroups(def, query.group[0] ?? "", result.groups).map(
           (header) => closedGroup(def, query.group, header, []),
         ),
       });
     } catch (error) {
-      if (!isAbort(error)) {
+      if (!controller.signal.aborted && !isAbort(error)) {
         store.set({ ...store.get(), status: "error", error: toProblem(error) });
       }
     }

@@ -7,7 +7,8 @@ import {
   type BaseGridDef,
   type GridRow,
 } from "./grid-def.ts";
-import { memoryCapabilities, createMemorySource } from "./memory-source.ts";
+import { listGridCapabilities } from "./capabilities.ts";
+import { createMemorySource } from "./memory-source.ts";
 import { defaultQuery } from "./query-actions.ts";
 import { createQueryStore } from "./query-store.ts";
 import { reorderRows } from "./reorder.ts";
@@ -114,7 +115,7 @@ describe("the key field", () => {
     const source = createMemorySource(CUSTOMERS_DEF, listRows());
     const store = createQueryStore(
       CUSTOMERS_DEF,
-      memoryCapabilities(CUSTOMERS_DEF),
+      listGridCapabilities(CUSTOMERS_DEF, true),
       defaultQuery(CUSTOMERS_DEF),
     );
     const rowStore = createRowStore(store, source, 50);

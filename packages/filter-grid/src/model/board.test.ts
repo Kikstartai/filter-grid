@@ -1,23 +1,16 @@
 import { describe, expect, test } from "bun:test";
 
 import { createBoardStore, getLaneQueries, type BoardStore } from "./board.ts";
-import type { DataSource } from "./data-source.ts";
+import { ALL_FEATURES, type DataSource } from "./data-source.ts";
 import type { GridRow } from "./grid-def.ts";
 import type { QueryState } from "./query-state.ts";
-import {
-  createTestSource,
-  settle,
-  TEST_DEF,
-  TEST_INDEXES,
-} from "./grid-def.fixture.ts";
+import { createTestSource, settle, TEST_DEF } from "./grid-def.fixture.ts";
 import { SourceError } from "./problems.ts";
 import { defaultQuery } from "./query-actions.ts";
-import { listGridCapabilities } from "./indexes.ts";
+import { listGridCapabilities } from "./capabilities.ts";
 
 const CAPABILITIES = listGridCapabilities({
   ...TEST_DEF,
-  enforceIndexes: false,
-  indexes: TEST_INDEXES,
 });
 const BASE = defaultQuery(TEST_DEF);
 
@@ -117,11 +110,12 @@ describe("lane queries", () => {
       ],
     };
     expect(getLaneQueries(TEST_DEF, either, CAPABILITIES)).toBeNull();
-    const off = listGridCapabilities({
-      ...TEST_DEF,
-      enforceIndexes: true,
-      indexes: TEST_INDEXES,
-    });
+    const off = {
+      ...CAPABILITIES,
+      allows: (query: QueryState) =>
+        query.search === null &&
+        query.filters.every((filter) => filter.op !== "contains"),
+    };
     expect(
       getLaneQueries(TEST_DEF, { ...BASE, search: "abc" }, off),
     ).toBeNull();
@@ -198,29 +192,24 @@ describe("the board", () => {
 });
 
 describe("lane counts", () => {
-  const countSource = (exact: boolean[], enforcesIndexes: boolean) =>
-    createTestSource(
-      { ...CAPABILITIES, enforcesIndexes },
-      {
-        fetchTransitions: async () => [["open", "done"]],
-        changeLane: async (id, to) => ({ id, status: to }),
-        fetchCount: async (query, wanted) => {
-          exact.push(wanted);
-          const lane = query.filters.find(
-            (filter) => filter.field === "status",
-          );
-          const value = lane && "values" in lane ? lane.values[0] : null;
-          const count = ROWS.filter((row) => row.status === value).length;
-          return wanted
-            ? { count, capped: false, source: "exact" }
-            : { count, capped: false, source: "capped" };
-        },
+  const countSource = (exact: boolean[], features = ALL_FEATURES) => ({
+    ...createTestSource(CAPABILITIES, {
+      fetchTransitions: async () => [["open", "done"]],
+      changeLane: async (id, to) => ({ id, status: to }),
+      fetchCount: async (query, wanted) => {
+        exact.push(wanted);
+        const lane = query.filters.find((filter) => filter.field === "status");
+        const value = lane && "values" in lane ? lane.values[0] : null;
+        const count = ROWS.filter((row) => row.status === value).length;
+        return { count, capped: false };
       },
-    );
+    }),
+    features,
+  });
 
-  test("are exact with indexes not enforced, and follow a move between lanes", async () => {
+  test("ask the count function, never for an exact count, and follow a move between lanes", async () => {
     const exact: boolean[] = [];
-    const source = countSource(exact, false);
+    const source = countSource(exact);
     const queries = getLaneQueries(TEST_DEF, BASE, source.capabilities);
     const board = createBoardStore(TEST_DEF, source, queries ?? new Map());
     board.subscribe(() => undefined);
@@ -233,20 +222,20 @@ describe("lane counts", () => {
         ]),
       );
     expect(counts()).toEqual({ open: 2, done: 1 });
-    expect(exact.every(Boolean)).toBe(true);
+    expect(exact).toEqual([false, false]);
     await board.move({ id: "a", from: "open", to: "done", index: 0 });
     await settle();
     expect(exact).toHaveLength(4);
   });
 
-  test("are capped counts with indexes enforced", async () => {
+  test("are absent without a count function", async () => {
     const exact: boolean[] = [];
-    const source = countSource(exact, true);
+    const source = countSource(exact, { ...ALL_FEATURES, count: false });
     const queries = getLaneQueries(TEST_DEF, BASE, source.capabilities);
     const board = createBoardStore(TEST_DEF, source, queries ?? new Map());
     board.subscribe(() => undefined);
     await settle();
-    expect(exact).toEqual([false, false]);
-    expect(board.getState().lanes.get("open")?.count?.source).toBe("capped");
+    expect(exact).toEqual([]);
+    expect(board.getState().lanes.get("open")?.count).toBeNull();
   });
 });

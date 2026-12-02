@@ -42,19 +42,7 @@ export type QueryAction =
   | { type: "clearSearch" }
   | { type: "reset" };
 
-export type ReasonCode =
-  | "filter_unindexed"
-  | "sort_unindexed"
-  | "then_by_unindexed"
-  | "sort_limit"
-  | "combine_unindexed"
-  | "search_unindexed"
-  | "group_unindexed"
-  | "count_unindexed"
-  | "totals_unindexed"
-  | "facets_unindexed"
-  | "edit_mode"
-  | "unavailable";
+export type ReasonCode = "sort_limit" | "edit_mode" | "unavailable";
 
 export interface UnavailableReason {
   code: ReasonCode;
@@ -76,9 +64,6 @@ export interface Availability {
   groups: string[];
   subgroups: string[];
   search: boolean;
-  exactCount: boolean;
-  totals: boolean;
-  facets: boolean;
 }
 
 export type AvailabilityTarget =
@@ -88,10 +73,7 @@ export type AvailabilityTarget =
   | { type: "combine" }
   | { type: "group"; field: string }
   | { type: "subgroup"; field: string }
-  | { type: "search" }
-  | { type: "exactCount" }
-  | { type: "totals" }
-  | { type: "facets" };
+  | { type: "search" };
 
 const PROBE = ["x", "y"];
 const SEARCH_PROBE: QueryAction = { type: "setSearch", value: "xxx" };
@@ -320,7 +302,6 @@ function proposeAction(
   def: BaseGridDef,
   query: QueryState,
   action: QueryAction,
-  capabilities: DataSourceCapabilities,
 ): QueryState[] {
   const top = { ...query, cursor: null };
   switch (action.type) {
@@ -344,18 +325,7 @@ function proposeAction(
       return proposeSubgroup(query, action.field);
     case "setSort": {
       const sort = { field: action.field, direction: action.direction };
-      return [
-        { ...top, sort: [sort] },
-        ...capabilities.sortOrders
-          .filter(([first]) => first === action.field)
-          .map((fields) => ({
-            ...top,
-            sort: fields.map((field) => ({
-              field,
-              direction: action.direction,
-            })),
-          })),
-      ];
+      return [{ ...top, sort: [sort] }];
     }
     case "addSort":
       return proposeAddSort(query, action.field, action.direction);
@@ -380,8 +350,8 @@ export function applyAction(
 ): QueryState {
   const next = withSubgroupFallback(
     action,
-    proposeAction(def, query, action, capabilities),
-  ).find((candidate) => capabilities.canRun(candidate));
+    proposeAction(def, query, action),
+  ).find((candidate) => capabilities.allows(candidate));
   return next ?? query;
 }
 
@@ -391,12 +361,12 @@ function isAvailable(
   action: QueryAction,
   capabilities: DataSourceCapabilities,
 ): boolean {
-  const [first] = proposeAction(def, query, action, capabilities);
+  const [first] = proposeAction(def, query, action);
   if (first === undefined) {
     return false;
   }
   return withSubgroupFallback(action, [first]).some((candidate) =>
-    capabilities.canRun(candidate),
+    capabilities.allows(candidate),
   );
 }
 
@@ -430,14 +400,13 @@ function listCoreAvailability(
   query: QueryState,
   capabilities: DataSourceCapabilities,
 ): Omit<Availability, "filters"> {
-  const all = !capabilities.enforcesIndexes;
   return {
     sorts: capabilities.sortFields.filter((field) => {
       const action: QueryAction = { type: "setSort", field, direction: "asc" };
       return withSubgroupFallback(
         action,
-        proposeAction(def, query, action, capabilities),
-      ).some((candidate) => capabilities.canRun(candidate));
+        proposeAction(def, query, action),
+      ).some((candidate) => capabilities.allows(candidate));
     }),
     thenBy: capabilities.thenByFields.filter(
       (field) =>
@@ -451,7 +420,6 @@ function listCoreAvailability(
     ),
     combineOr:
       capabilities.combineOr &&
-      all &&
       isAvailable(
         def,
         query,
@@ -470,9 +438,6 @@ function listCoreAvailability(
     search:
       capabilities.searchFields.length > 0 &&
       isAvailable(def, query, SEARCH_PROBE, capabilities),
-    exactCount: all,
-    totals: all,
-    facets: all,
   };
 }
 
@@ -489,11 +454,7 @@ export function listAvailability(
       available,
       reason: available
         ? null
-        : explainUnavailable(
-            query,
-            { type: "filter", field: field.key, op },
-            capabilities,
-          ),
+        : explainUnavailable(query, { type: "filter", field: field.key, op }),
     };
     filters[field.key] = [...(filters[field.key] ?? []), entry];
   }
@@ -502,19 +463,6 @@ export function listAvailability(
     ...listCoreAvailability(def, query, capabilities),
   };
 }
-
-const UNINDEXED_CODES: Record<AvailabilityTarget["type"], ReasonCode> = {
-  filter: "filter_unindexed",
-  sort: "sort_unindexed",
-  thenBy: "then_by_unindexed",
-  combine: "combine_unindexed",
-  search: "search_unindexed",
-  group: "group_unindexed",
-  subgroup: "group_unindexed",
-  exactCount: "count_unindexed",
-  totals: "totals_unindexed",
-  facets: "facets_unindexed",
-};
 
 const EDIT_LOCKED: ReadonlySet<AvailabilityTarget["type"]> = new Set([
   "filter",
@@ -547,11 +495,10 @@ export function lockAvailability(availability: Availability): Availability {
   };
 }
 
-// With indexes not enforced nothing waits on an index, so the only reasons left are the sort limit and a query the source answers no other way.
+// The browser knows only two reasons for certain, the sort limit and Edit mode; anything else the def cannot express is plainly unavailable.
 export function explainUnavailable(
   query: QueryState,
   target: AvailabilityTarget,
-  capabilities: DataSourceCapabilities,
   editing = false,
 ): UnavailableReason {
   const field = "field" in target ? target.field : null;
@@ -566,10 +513,7 @@ export function explainUnavailable(
   if (full) {
     return { code: "sort_limit", field, op };
   }
-  const code = capabilities.enforcesIndexes
-    ? UNINDEXED_CODES[target.type]
-    : "unavailable";
-  return { code, field, op };
+  return { code: "unavailable", field, op };
 }
 
 function stateKey(query: QueryState): string {

@@ -63,7 +63,7 @@ export function createQueryResource<R>(
         store.set({ ...store.get(), result, status: "idle", loaded: true });
       }
     } catch (error) {
-      if (!isAbort(error)) {
+      if (!controller.signal.aborted && !isAbort(error)) {
         store.set({
           ...store.get(),
           status: "error",

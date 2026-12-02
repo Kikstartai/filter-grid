@@ -1,19 +1,10 @@
-import type { DataSource } from "./data-source.ts";
+import { ALL_FEATURES, type DataSource } from "./data-source.ts";
 import type { BaseGridDef } from "./grid-def.ts";
 import type { DataSourceCapabilities } from "./capabilities.ts";
-import type { IndexDef } from "./grid-def.ts";
 import type { FilterOp } from "./operators.ts";
 import type { Availability } from "./query-actions.ts";
 
 export const TEST_SEARCH_FIELDS = ["name", "number"];
-
-export const TEST_INDEXES: IndexDef[] = [
-  { filter: [], sort: ["created_at"] },
-  { filter: [], sort: ["total"] },
-  { filter: ["status"], sort: ["created_at"] },
-  { filter: ["status"], sort: ["total"] },
-  { filter: ["region"], sort: ["created_at"] },
-];
 
 export const TEST_DEF: BaseGridDef = {
   id: "things",
@@ -59,11 +50,9 @@ export const TEST_DEF: BaseGridDef = {
 };
 
 export const UNTIERED = {
-  enforcesIndexes: false,
   combineOr: false,
   groupFields: [],
   thenByFields: [],
-  sortOrders: [],
 };
 
 export function createTestSource(
@@ -73,13 +62,13 @@ export function createTestSource(
   const none = async () => [];
   return {
     capabilities,
-    fetchPage: async () => ({ rows: [], nextCursor: null, hasNext: false }),
-    fetchCount: async () => ({ count: 0, capped: false, source: "exact" }),
+    features: ALL_FEATURES,
+    fetchPage: async () => ({ rows: [], nextCursor: null }),
+    fetchCount: async () => ({ count: 0, capped: false }),
     fetchTotals: none,
     fetchFacets: none,
     fetchOptions: none,
-    fetchGroups: async () => ({ groups: [], source: "live", truncated: false }),
-    fetchLimits: async () => null,
+    fetchGroups: async () => ({ groups: [], truncated: false }),
     fetchExport: async () => "",
     fetchTransitions: none,
     changeLane: async (id) => ({ id }),

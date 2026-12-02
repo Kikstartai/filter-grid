@@ -1,24 +1,29 @@
-import type { FieldOption, GridRow } from "./grid-def.ts";
-import type { QueryState } from "./query-state.ts";
-import type { DataSourceCapabilities } from "./capabilities.ts";
-import type { ExportRequest } from "./csv.ts";
+import {
+  listGridCapabilities,
+  type DataSourceCapabilities,
+} from "./capabilities.ts";
+import { CSV_BOM, type ExportRequest } from "./csv.ts";
 import type { CellEdit, SaveEditsResult } from "./edits.ts";
-import type { SourceLimits } from "./limits.ts";
-import type { Problem } from "./problems.ts";
+import {
+  listSearchFields,
+  type BaseGridDef,
+  type FieldOption,
+  type GridRow,
+} from "./grid-def.ts";
+import { withLiteralFilters } from "./literal-filters.ts";
+import { createRowMatch } from "./match-row.ts";
+import { isProblem, SourceError, type Problem } from "./problems.ts";
+import type { QueryState } from "./query-state.ts";
 import type { RowMove } from "./reorder.ts";
 
 export interface PageResult {
   rows: GridRow[];
   nextCursor: string | null;
-  hasNext: boolean;
 }
-
-export type CountSource = "capped" | "exact";
 
 export interface CountResult {
   count: number;
   capped: boolean;
-  source: CountSource;
 }
 
 export interface FacetCount {
@@ -33,7 +38,6 @@ export interface TotalAvailable {
   available: true;
   sum: number;
   rows: number;
-  source: "live";
 }
 
 export interface TotalUnavailable extends Problem {
@@ -52,11 +56,8 @@ export interface GroupHeader {
   children?: GroupHeader[];
 }
 
-export type GroupSource = "live";
-
 export interface GroupsResult {
   groups: GroupHeader[];
-  source: GroupSource;
   truncated: boolean;
 }
 
@@ -65,6 +66,59 @@ export interface OptionSearch {
   value?: string;
 }
 
+export interface PageQuery extends QueryState {
+  limit: number;
+}
+
+export interface CountQuery extends QueryState {
+  exact: boolean;
+}
+
+export interface ExportQuery extends QueryState {
+  columns: string[] | null;
+}
+
+type Answer<R> = Promise<R | Problem>;
+
+export interface GridFunctions {
+  rows: (query: PageQuery, signal: AbortSignal) => Answer<PageResult>;
+  count?: (query: CountQuery, signal: AbortSignal) => Answer<CountResult>;
+  totals?: (query: QueryState, signal: AbortSignal) => Answer<TotalResult[]>;
+  facets?: (query: QueryState, signal: AbortSignal) => Answer<FacetCount[]>;
+  options?: (
+    field: string,
+    search: OptionSearch,
+    signal: AbortSignal,
+  ) => Answer<FieldOption[]>;
+  groups?: (query: QueryState, signal: AbortSignal) => Answer<GroupsResult>;
+  export?: (query: ExportQuery, signal: AbortSignal) => Answer<string>;
+  saveEdits?: (edits: CellEdit[]) => Answer<SaveEditsResult>;
+  changeLane?: (id: string, to: string) => Answer<GridRow>;
+  reorderRow?: (move: RowMove) => Answer<GridRow[]>;
+  transitions?: (signal: AbortSignal) => Answer<[string, string][]>;
+}
+
+export type GridFeature = Exclude<keyof GridFunctions, "rows">;
+
+export type GridFeatures = Record<GridFeature, boolean>;
+
+export const GRID_FEATURES: readonly GridFeature[] = [
+  "count",
+  "totals",
+  "facets",
+  "options",
+  "groups",
+  "export",
+  "saveEdits",
+  "changeLane",
+  "reorderRow",
+  "transitions",
+];
+
+export const ALL_FEATURES: GridFeatures = Object.fromEntries(
+  GRID_FEATURES.map((feature) => [feature, true]),
+) as GridFeatures;
+
 export interface QueryMapping {
   fetch: (query: QueryState) => QueryState;
   check: (query: QueryState) => QueryState;
@@ -72,6 +126,7 @@ export interface QueryMapping {
 
 export interface DataSource {
   capabilities: DataSourceCapabilities;
+  features: GridFeatures;
   fetchPage: (
     query: QueryState,
     limit: number,
@@ -99,7 +154,6 @@ export interface DataSource {
     query: QueryState,
     signal: AbortSignal,
   ) => Promise<GroupsResult>;
-  fetchLimits: (signal: AbortSignal) => Promise<SourceLimits | null>;
   fetchExport: (
     query: QueryState,
     request: ExportRequest,
@@ -122,7 +176,7 @@ export function mapSourceQueries(
     ...source,
     capabilities: {
       ...capabilities,
-      canRun: (query) => capabilities.canRun(check(query)),
+      allows: (query) => capabilities.allows(check(query)),
     },
     fetchPage: (query, limit, signal) =>
       source.fetchPage(fetch(query), limit, signal),
@@ -135,4 +189,71 @@ export function mapSourceQueries(
       source.fetchExport(fetch(query), request, signal),
     matchesRow: (query, row) => source.matchesRow(fetch(query), row),
   };
+}
+
+// A refusal may be thrown or returned; either way the store that asked holds it as a problem.
+async function answer<R>(pending: Answer<R>): Promise<R> {
+  const result = await pending;
+  if (isProblem(result)) {
+    throw new SourceError(result.code, result.params);
+  }
+  return result as R;
+}
+
+function missing(feature: GridFeature): Promise<never> {
+  return Promise.reject(new SourceError("unsupported", { feature }));
+}
+
+export function createServerSource(
+  def: BaseGridDef,
+  functions: GridFunctions,
+): DataSource {
+  const features = Object.fromEntries(
+    GRID_FEATURES.map((feature) => [feature, functions[feature] !== undefined]),
+  ) as GridFeatures;
+  const { count, totals, facets, options, groups, transitions } = functions;
+  const { saveEdits, changeLane, reorderRow } = functions;
+  const exported = functions.export;
+  const all = listGridCapabilities(def);
+  const capabilities = features.groups
+    ? all
+    : {
+        ...all,
+        groupFields: [],
+        allows: (query: QueryState) =>
+          query.group.length === 0 && all.allows(query),
+      };
+  return withLiteralFilters(def, {
+    capabilities,
+    features,
+    fetchPage: (query, limit, signal) =>
+      answer(functions.rows({ ...query, limit }, signal)),
+    fetchCount: (query, exact, signal) =>
+      count ? answer(count({ ...query, exact }, signal)) : missing("count"),
+    fetchTotals: (query, signal) =>
+      totals ? answer(totals(query, signal)) : missing("totals"),
+    fetchFacets: (query, signal) =>
+      facets ? answer(facets(query, signal)) : missing("facets"),
+    fetchOptions: (field, search, signal) =>
+      options ? answer(options(field, search, signal)) : missing("options"),
+    fetchGroups: (query, signal) =>
+      groups ? answer(groups(query, signal)) : missing("groups"),
+    fetchExport: async (query, request, signal) => {
+      if (!exported) {
+        return missing("export");
+      }
+      const columns = request.columns ?? null;
+      const text = await answer(exported({ ...query, columns }, signal));
+      return text.startsWith(CSV_BOM) ? text : `${CSV_BOM}${text}`;
+    },
+    fetchTransitions: (signal) =>
+      transitions ? answer(transitions(signal)) : missing("transitions"),
+    changeLane: (id, to) =>
+      changeLane ? answer(changeLane(id, to)) : missing("changeLane"),
+    reorderRow: (move) =>
+      reorderRow ? answer(reorderRow(move)) : missing("reorderRow"),
+    saveEdits: (edits) =>
+      saveEdits ? answer(saveEdits(edits)) : missing("saveEdits"),
+    matchesRow: createRowMatch(def, listSearchFields(def)),
+  });
 }

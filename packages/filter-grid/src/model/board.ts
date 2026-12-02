@@ -9,7 +9,7 @@ import {
 import { listFieldFilters, type QueryState } from "./query-state.ts";
 import type { DataSourceCapabilities } from "./capabilities.ts";
 import { listKeptValues } from "./filter-values.ts";
-import { isCombineOr } from "./indexes.ts";
+import { isCombineOr } from "./capabilities.ts";
 import { listFixedValues } from "./operators.ts";
 import { createQueryResource, type QueryResource } from "./query-resource.ts";
 import { createQueryStore } from "./query-store.ts";
@@ -56,10 +56,32 @@ interface TransitionLoad {
 
 const transitionLoads = new WeakMap<DataSource, TransitionLoad>();
 
+export function listAllTransitions(def: BaseGridDef): [string, string][] {
+  const values = (getLaneField(def)?.options ?? []).map(
+    (option) => option.value,
+  );
+  return values.flatMap((from) =>
+    values
+      .filter((to) => to !== from)
+      .map((to): [string, string] => [from, to]),
+  );
+}
+
+// Without a transitions function every lane may move to every other, as long as the application can move a row at all.
 async function fetchTransitions(
   source: DataSource,
+  def: BaseGridDef,
   load: TransitionLoad,
 ): Promise<void> {
+  const { features } = source;
+  if (!features.changeLane && !features.reorderRow) {
+    load.value = [];
+    return;
+  }
+  if (!features.transitions) {
+    load.value = listAllTransitions(def);
+    return;
+  }
   try {
     load.value = await source.fetchTransitions(new AbortController().signal);
   } catch {
@@ -67,14 +89,14 @@ async function fetchTransitions(
   }
 }
 
-function loadTransitions(source: DataSource): TransitionLoad {
+function loadTransitions(source: DataSource, def: BaseGridDef): TransitionLoad {
   const known = transitionLoads.get(source);
   if (known) {
     return known;
   }
   const load: TransitionLoad = { value: null, done: Promise.resolve() };
   transitionLoads.set(source, load);
-  load.done = fetchTransitions(source, load);
+  load.done = fetchTransitions(source, def, load);
   return load;
 }
 
@@ -107,7 +129,7 @@ export function getLaneQueries(
       ]),
     );
   const answerable = (queries: Map<string, QueryState>) =>
-    [...queries.values()].every(capabilities.canRun);
+    [...queries.values()].every(capabilities.allows);
   const manual = listManualOrder(def);
   const ordered = manual
     ? laneQueries({ ...query, sort: manual, cursor: null })
@@ -142,7 +164,6 @@ export function createBoardStore(
   laneQueries: Map<string, QueryState>,
   transitions: [string, string][] | null = null,
 ): BoardStore {
-  const exact = !source.capabilities.enforcesIndexes;
   const rowStores = new Map<string, RowStore>();
   const counts = new Map<string, QueryResource<CountResult | null>>();
   for (const [lane, query] of laneQueries) {
@@ -153,14 +174,16 @@ export function createBoardStore(
       "board",
     );
     rowStores.set(lane, createRowStore(laneStore, source, LANE_PAGE_SIZE));
-    counts.set(
-      lane,
-      createQueryResource<CountResult | null>(
-        laneStore,
-        (current, signal) => source.fetchCount(current, exact, signal),
-        { initial: null, keepResult: true },
-      ),
-    );
+    if (source.features.count) {
+      counts.set(
+        lane,
+        createQueryResource<CountResult | null>(
+          laneStore,
+          (current, signal) => source.fetchCount(current, false, signal),
+          { initial: null, keepResult: true },
+        ),
+      );
+    }
   }
   const readLanes = () =>
     new Map<string, BoardLaneState>(
@@ -184,7 +207,10 @@ export function createBoardStore(
   });
   let started = false;
   const [first] = laneQueries.values();
-  const reorderable = first !== undefined && isManualOrder(def, first);
+  const reorderable =
+    source.features.reorderRow &&
+    first !== undefined &&
+    isManualOrder(def, first);
 
   const followLanes = () => {
     const lanes = readLanes();
@@ -194,7 +220,7 @@ export function createBoardStore(
   };
 
   const followTransitions = async () => {
-    const load = loadTransitions(source);
+    const load = loadTransitions(source, def);
     await load.done;
     if (load.value && store.get().transitions !== load.value) {
       store.set({ ...store.get(), transitions: load.value });

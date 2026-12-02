@@ -42,7 +42,7 @@ export function normalizeQuery(
   query: QueryState,
 ): QueryState {
   const usable =
-    capabilities.canRun(query) &&
+    capabilities.allows(query) &&
     validateQueryValues(def, toLiteralQuery(def, query, null)) === null;
   return usable ? query : defaultQuery(def);
 }

@@ -8,7 +8,7 @@ import {
   type SortState,
 } from "./grid-def.ts";
 import { formatValue, labelKey } from "./format.ts";
-import { isCombineOr } from "./indexes.ts";
+import { isCombineOr } from "./capabilities.ts";
 import type { FilterOp } from "./operators.ts";
 import type { QueryAction } from "./query-actions.ts";
 import {

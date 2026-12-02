@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
 
-import type { GridRow, IndexedGridDef } from "./grid-def.ts";
+import type { GridRow, BaseGridDef } from "./grid-def.ts";
 import type { QueryState } from "./query-state.ts";
 import { listFilterChips } from "./chips.ts";
-import { settle, TEST_DEF, TEST_INDEXES } from "./grid-def.fixture.ts";
+import { settle, TEST_DEF } from "./grid-def.fixture.ts";
 import {
   createGroupStore,
   getAverage,
@@ -11,25 +11,20 @@ import {
   listAverages,
   toGroupKey,
 } from "./groups.ts";
-import { listGridCapabilities } from "./indexes.ts";
+import { listGridCapabilities } from "./capabilities.ts";
 import { createMemorySource } from "./memory-source.ts";
 import {
   applyAction,
   defaultQuery,
-  explainUnavailable,
   listAvailability,
 } from "./query-actions.ts";
 import { decodeQuery, encodeQuery } from "./query-url.ts";
 import { validateQueryValues } from "./query-validate.ts";
 
-const NESTED_DEF: IndexedGridDef = {
+const NESTED_DEF: BaseGridDef = {
   ...TEST_DEF,
-  enforceIndexes: false,
-  indexes: TEST_INDEXES,
 };
-const OFF_DEF: IndexedGridDef = { ...NESTED_DEF, enforceIndexes: true };
 const NESTED = listGridCapabilities(NESTED_DEF);
-const OFF = listGridCapabilities(OFF_DEF);
 const BASE = defaultQuery(NESTED_DEF);
 const LATER = {
   field: "created_at",
@@ -83,38 +78,30 @@ describe("a second group level", () => {
   });
 
   test("any two group fields nest, under any filter or sort", () => {
-    expect(NESTED.groupFields).toEqual(["status", "region"]);
-    expect(NESTED.canRun({ ...BASE, group: ["status", "region"] })).toBe(true);
+    expect(NESTED.groupFields).toEqual(["status", "region", "name", "note"]);
+    expect(NESTED.allows({ ...BASE, group: ["status", "region"] })).toBe(true);
     expect(
-      NESTED.canRun({
+      NESTED.allows({
         ...BASE,
         group: ["status", "region"],
         filters: [LATER],
         sort: [{ field: "total", direction: "asc" }],
       }),
     ).toBe(true);
-    expect(OFF.canRun({ ...BASE, group: ["status", "region"] })).toBe(false);
   });
 
   test("the second select is available, then unavailable with its reason, then cleared", () => {
     const grouped: QueryState = { ...BASE, group: ["status"] };
     expect(
       listAvailability(NESTED_DEF, grouped, contextOf()).subgroups,
-    ).toEqual(["region"]);
+    ).toEqual(["region", "name", "note"]);
     expect(listAvailability(NESTED_DEF, BASE, contextOf()).subgroups).toEqual(
       [],
     );
     const filtered = { ...grouped, filters: [LATER] };
     expect(
       listAvailability(NESTED_DEF, filtered, contextOf()).subgroups,
-    ).toEqual(["region"]);
-    expect(
-      explainUnavailable(
-        { ...BASE, group: ["region"] },
-        { type: "subgroup", field: "status" },
-        contextOf(OFF),
-      ).code,
-    ).toBe("group_unindexed");
+    ).toEqual(["region", "name", "note"]);
     const nested = applyAction(
       NESTED_DEF,
       grouped,

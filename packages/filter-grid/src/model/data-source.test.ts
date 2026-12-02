@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test";
 
-import { mapSourceQueries, type DataSource } from "./data-source.ts";
+import {
+  createServerSource,
+  mapSourceQueries,
+  type DataSource,
+} from "./data-source.ts";
+import { isProblem, toProblem } from "./problems.ts";
 import { createTestSource, TEST_DEF } from "./grid-def.fixture.ts";
 import { createMemorySource } from "./memory-source.ts";
 import { defaultQuery } from "./query-actions.ts";
@@ -21,8 +26,8 @@ describe("mapping a source's queries", () => {
     };
     const capabilities = {
       ...createMemorySource(TEST_DEF, []).capabilities,
-      canRun: (query: QueryState) => {
-        record("canRun")(query);
+      allows: (query: QueryState) => {
+        record("allows")(query);
         return true;
       },
     };
@@ -42,7 +47,7 @@ describe("mapping a source's queries", () => {
       fetch: (query) => tag(query, "fetch"),
       check: (query) => tag(query, "check"),
     });
-    mapped.capabilities.canRun(BASE);
+    mapped.capabilities.allows(BASE);
     await mapped.fetchPage(BASE, 10, signal);
     await mapped.fetchCount(BASE, false, signal);
     await mapped.fetchTotals(BASE, signal);
@@ -50,7 +55,7 @@ describe("mapping a source's queries", () => {
     await mapped.fetchGroups(BASE, signal);
     await mapped.fetchExport(BASE, {}, signal);
     expect(seen).toEqual([
-      "canRun:check",
+      "allows:check",
       "fetchPage:fetch",
       "fetchCount:fetch",
       "fetchTotals:fetch",
@@ -58,5 +63,99 @@ describe("mapping a source's queries", () => {
       "fetchGroups:fetch",
       "fetchExport:fetch",
     ]);
+  });
+});
+
+describe("a server grid's functions", () => {
+  const rows = [{ id: "a", total: 100 }];
+
+  test("rows answers the query and the page size; a missing function lights nothing up", async () => {
+    const seen: QueryState[] = [];
+    const source = createServerSource(TEST_DEF, {
+      rows: async (query) => {
+        seen.push(query);
+        return { rows, nextCursor: null };
+      },
+    });
+    expect(await source.fetchPage(BASE, 25, signal)).toEqual({
+      rows,
+      nextCursor: null,
+    });
+    expect(seen[0]).toMatchObject({ limit: 25, sort: BASE.sort });
+    expect(Object.values(source.features).every((on) => !on)).toBe(true);
+    await expect(source.fetchCount(BASE, false, signal)).rejects.toMatchObject({
+      code: "unsupported",
+      params: { feature: "count" },
+    });
+  });
+
+  test("a returned problem and a thrown one both reach the caller as a code with params", async () => {
+    const source = createServerSource(TEST_DEF, {
+      rows: async () => ({
+        code: "filter_not_indexed",
+        params: { field: "note" },
+      }),
+      count: async () => {
+        throw { code: "query_timeout", params: {} };
+      },
+    });
+    await expect(source.fetchPage(BASE, 10, signal)).rejects.toMatchObject({
+      code: "filter_not_indexed",
+      params: { field: "note" },
+    });
+    const thrown = await source
+      .fetchCount(BASE, false, signal)
+      .catch((error: unknown) => toProblem(error));
+    expect(thrown).toEqual({ code: "query_timeout", params: {} });
+  });
+
+  test("a function sees the literal form of browser-only intent, and the exact and column flags", async () => {
+    const queries: QueryState[] = [];
+    const source = createServerSource(TEST_DEF, {
+      rows: async (query) => {
+        queries.push(query);
+        return { rows: [], nextCursor: null };
+      },
+      count: async (query) => {
+        queries.push(query);
+        return { count: 1, capped: !query.exact };
+      },
+      export: async (query) => {
+        queries.push(query);
+        return "a,b\r\n";
+      },
+    });
+    const withNoneOf: QueryState = {
+      ...BASE,
+      filters: [{ field: "status", op: "none_of", values: ["open"] }],
+    };
+    await source.fetchPage(withNoneOf, 10, signal);
+    expect(queries[0].filters).toEqual([
+      { field: "status", op: "any_of", values: ["done"] },
+    ]);
+    expect(await source.fetchCount(BASE, true, signal)).toEqual({
+      count: 1,
+      capped: false,
+    });
+    expect(queries[1]).toMatchObject({ exact: true });
+    const csv = await source.fetchExport(BASE, { columns: ["total"] }, signal);
+    expect(csv.startsWith("﻿")).toBe(true);
+    expect(queries[2]).toMatchObject({ columns: ["total"] });
+    expect(source.features).toMatchObject({ count: true, export: true });
+  });
+});
+
+describe("a problem", () => {
+  test("is exactly a string code beside string or number params", () => {
+    expect(isProblem({ code: "x", params: {} })).toBe(true);
+    expect(isProblem({ code: "x", params: { field: "a", max: 2 } })).toBe(true);
+    expect(isProblem({ code: "x", params: {}, rows: [] })).toBe(false);
+    expect(isProblem({ code: "", params: {} })).toBe(false);
+    expect(isProblem([{ code: "x", params: {} }])).toBe(false);
+    expect(isProblem({ id: "a", code: "x" })).toBe(false);
+    expect(toProblem(new Error("boom"))).toEqual({
+      code: "request_failed",
+      params: {},
+    });
   });
 });

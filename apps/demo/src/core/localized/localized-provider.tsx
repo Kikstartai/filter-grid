@@ -2,7 +2,6 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 
-import { createMemorySource } from "@kikstart/filter-grid/memory";
 import { FilterGridProvider } from "@kikstart/filter-grid-react";
 import {
   FilterGridMessagesProvider,
@@ -58,9 +57,9 @@ export function LocalizedMessages({ language, children }: LocalizedProps) {
 
 export function LocalizedQueryProvider({ language, children }: LocalizedProps) {
   const [def] = useState(() => localizeTasksDef(language));
-  const [source] = useState(() => createMemorySource(def, listTaskRows()));
+  const [rows] = useState(listTaskRows);
   return (
-    <FilterGridProvider def={def} source={source}>
+    <FilterGridProvider def={def} rows={rows}>
       {children}
     </FilterGridProvider>
   );

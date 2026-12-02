@@ -1,20 +1,16 @@
-import { DEFAULT_LIMITS } from "@kikstart/filter-grid";
-
 import {
   useCurrency,
   useLocale,
   useMessages,
   type FilterGridMessages,
 } from "../components/messages.tsx";
-import { useLimitsState } from "../react/filter-grid-hooks.ts";
+import { useFilterGridMeta } from "../react/filter-grid-context.tsx";
 
 export interface EditText {
   messages: FilterGridMessages;
   locale: string;
   currency: string | undefined;
 }
-
-const NOT_EDITABLE: string[] = [];
 
 export type NoteType = "cell" | "locked" | "changed";
 
@@ -46,10 +42,12 @@ export function useEditText(): EditText {
   };
 }
 
+// The memory source checks the same fields, but a server grid edits only when it can save too.
 export function useEditable(): string[] {
-  return useLimitsState()?.editable ?? NOT_EDITABLE;
+  const { editable, source } = useFilterGridMeta();
+  return source.features.saveEdits ? editable : [];
 }
 
 export function useEditLimit(): number {
-  return useLimitsState()?.editLimit ?? DEFAULT_LIMITS.editLimit;
+  return useFilterGridMeta().editLimit;
 }

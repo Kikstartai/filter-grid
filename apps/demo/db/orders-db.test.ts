@@ -4,30 +4,31 @@ import { Client, type Pool } from "pg";
 import {
   BLANK_GROUP,
   defaultQuery,
-  listGridIndexes,
-  listSortIndexes,
   type Filter,
   type QueryState,
 } from "@kikstart/filter-grid";
+
+import { ORDERS_SERVER_DEF } from "../src/core/orders/orders-server-def";
 import {
-  createGridHandler,
+  listGridIndexes,
+  listSortIndexes,
+  type ServerGridDef,
+} from "../src/server/grid/server-def";
+import { createGridHandler } from "../src/server/grid/grid-handler";
+import {
   getGridCount,
   listFacetCounts,
   listGridGroups,
   listGridPage,
   listGridTotals,
-  QueryRejected,
-  type PostgresGridDef,
   type SqlExecutor,
-  type SqlQuery,
-} from "@kikstart/filter-grid-postgres";
-import { createPgExecutor } from "@kikstart/filter-grid-postgres/pg";
-
-import { ORDERS_GRID_DEF } from "../src/core/orders/orders-grid-def";
+} from "../src/server/grid/query-runner";
+import { QueryRejected, type SqlQuery } from "../src/server/grid/sql-builder";
+import { createPgExecutor } from "../src/server/grid/pg";
 import { createDemoPool } from "../src/lib/pg-executor";
 
-const OPEN: PostgresGridDef = { ...ORDERS_GRID_DEF, enforceIndexes: false };
-const BASE = defaultQuery(ORDERS_GRID_DEF);
+const OPEN: ServerGridDef = { ...ORDERS_SERVER_DEF };
+const BASE = defaultQuery(ORDERS_SERVER_DEF);
 const SLOW = 60_000;
 
 const client = new Client({
@@ -44,7 +45,7 @@ const execute: SqlExecutor = (sql, signal) => {
 beforeAll(async () => {
   await client.connect();
   pool = createDemoPool(process.env.FILTER_GRID_DATABASE_URL);
-  executor = createPgExecutor(pool);
+  executor = createPgExecutor(pool, { statementTimeoutMs: 5000 });
 });
 
 afterAll(async () => {
@@ -64,7 +65,7 @@ async function countSql(where: string, values: unknown[] = []) {
   return rows[0].count;
 }
 
-function get(def: PostgresGridDef, path: string): Promise<Response> {
+function get(def: ServerGridDef, path: string): Promise<Response> {
   const handler = createGridHandler({
     def,
     execute,
@@ -80,7 +81,7 @@ describe("the plain migrations", () => {
       "SELECT indexdef FROM pg_indexes WHERE schemaname = 'public' AND tablename = 'orders'",
     );
     const defs = rows.map((row) => row.indexdef);
-    for (const index of listGridIndexes(ORDERS_GRID_DEF)) {
+    for (const index of listGridIndexes(ORDERS_SERVER_DEF)) {
       const shape =
         "text" in index
           ? `gin (${index.text} gin_trgm_ops)`
@@ -95,11 +96,11 @@ describe("the plain migrations", () => {
   });
 });
 
-describe("with indexes enforced (the default)", () => {
+describe("reads the demo route answers", () => {
   test(
     "three keyset pages equal one page three times the size, for every sort index",
     async () => {
-      for (const index of listSortIndexes(listGridIndexes(ORDERS_GRID_DEF))) {
+      for (const index of listSortIndexes(listGridIndexes(ORDERS_SERVER_DEF))) {
         const sample = index.filter.length
           ? await client.query<Record<string, string>>(
               `SELECT ${index.filter.join(", ")} FROM orders WHERE ${index.filter.map((key) => `${key} IS NOT NULL`).join(" AND ")} LIMIT 1`,
@@ -114,7 +115,7 @@ describe("with indexes enforced (the default)", () => {
             sort: index.sort.map((field) => ({ field, direction })),
           };
           const whole = await listGridPage(
-            ORDERS_GRID_DEF,
+            ORDERS_SERVER_DEF,
             execute,
             query,
             150,
@@ -123,7 +124,7 @@ describe("with indexes enforced (the default)", () => {
           let cursor: string | null = null;
           for (let page = 0; page < 3; page++) {
             const result = await listGridPage(
-              ORDERS_GRID_DEF,
+              ORDERS_SERVER_DEF,
               execute,
               { ...query, cursor },
               50,
@@ -143,18 +144,23 @@ describe("with indexes enforced (the default)", () => {
   );
 
   test(
-    "an indexed filter loads in index order and the count is the capped count",
+    "an indexed filter loads in index order and the count is capped",
     async () => {
       const query: QueryState = {
         ...BASE,
         filters: [anyOf("status_code", "paid")],
       };
-      const page = await listGridPage(ORDERS_GRID_DEF, execute, query, 50);
+      const page = await listGridPage(ORDERS_SERVER_DEF, execute, query, 50);
       const stamps = page.rows.map((row) => String(row.created_at));
       expect(page.rows.every((row) => row.status_code === "paid")).toBe(true);
       expect(stamps).toEqual([...stamps].sort().reverse());
-      const count = await getGridCount(ORDERS_GRID_DEF, execute, query, false);
-      expect(count).toEqual({ count: 10_000, capped: true, source: "capped" });
+      const count = await getGridCount(
+        ORDERS_SERVER_DEF,
+        execute,
+        query,
+        false,
+      );
+      expect(count).toEqual({ count: 10_000, capped: true });
     },
     SLOW,
   );
@@ -170,7 +176,7 @@ describe("with indexes enforced (the default)", () => {
         ],
         sort: [{ field: "total", direction: "desc" }],
       };
-      const page = await listGridPage(ORDERS_GRID_DEF, execute, query, 20);
+      const page = await listGridPage(ORDERS_SERVER_DEF, execute, query, 20);
       expect(page.rows.length).toBeGreaterThan(0);
       const totals = page.rows.map((row) => Number(row.total));
       expect(totals).toEqual([...totals].sort((a, b) => b - a));
@@ -179,34 +185,27 @@ describe("with indexes enforced (the default)", () => {
   );
 
   test(
-    "a query the indexes do not answer, and Exact count, totals, facets and groups, are refused with their codes before any SQL",
+    "a filter on a field no index names, or a sort no index sorts by, is refused with the field before any SQL",
     async () => {
       calls.length = 0;
-      const cases: [string, string][] = [
-        ["?f.customer_name.not_contains=mok", "filter_unindexed"],
-        ["?f.note.blank=", "unindexed_query"],
-        ["?f.total.not_between=1..2", "filter_unindexed"],
-        ["?q=smith", "search_unindexed"],
-        [
-          "?f.region.any_of=gauteng&f.channel.any_of=web&match=any",
-          "combine_unindexed",
-        ],
-        ["?sort=customer_name.asc", "sort_unindexed"],
-        ["/count?exact=1", "count_unindexed"],
-        ["/facets", "facets_unindexed"],
-        ["/groups?group=status_code", "group_unindexed"],
+      const cases: [string, string, string][] = [
+        ["?f.note.blank=", "filter_not_indexed", "note"],
+        ["?f.priority.any_of=high", "filter_not_indexed", "priority"],
+        ["?sort=customer_name.asc", "sort_not_indexed", "customer_name"],
+        ["/count?f.note.contains=gift", "filter_not_indexed", "note"],
       ];
-      for (const [path, code] of cases) {
-        const response = await get(ORDERS_GRID_DEF, path);
+      for (const [path, code, field] of cases) {
+        const response = await get(ORDERS_SERVER_DEF, path);
         expect([path, response.status]).toEqual([path, 400]);
-        expect(((await response.json()) as { code: string }).code).toBe(code);
+        expect(await response.json()).toMatchObject({
+          code,
+          params: { field },
+        });
       }
-      const totals = await listGridTotals(ORDERS_GRID_DEF, execute, BASE);
-      expect(totals.map((total) => total.available)).toEqual([false, false]);
       expect(calls).toEqual([]);
       expect(() =>
         listGridPage(
-          ORDERS_GRID_DEF,
+          ORDERS_SERVER_DEF,
           execute,
           { ...BASE, filters: [anyOf("priority", "high")] },
           10,
@@ -215,9 +214,28 @@ describe("with indexes enforced (the default)", () => {
     },
     SLOW,
   );
+
+  test(
+    "negations, the search, Match any, Exact count, facets and groups on indexed fields run",
+    async () => {
+      for (const path of [
+        "?f.customer_name.not_contains=mok",
+        "?f.total.not_between=1..2",
+        "?q=smith",
+        "?f.region.any_of=gauteng&f.channel.any_of=web&match=any",
+        "/count?exact=1&f.status_code.any_of=failed",
+        "/facets?f.status_code.any_of=failed",
+        "/groups?group=status_code&f.status_code.any_of=failed",
+      ]) {
+        const response = await get(ORDERS_SERVER_DEF, path);
+        expect([path, response.status]).toEqual([path, 200]);
+      }
+    },
+    SLOW,
+  );
 });
 
-describe("with indexes not enforced", () => {
+describe("summaries run live", () => {
   test(
     "Match any, a negation and the search run live, and Exact count equals a COUNT(*)",
     async () => {
@@ -276,14 +294,12 @@ describe("with indexes not enforced", () => {
           available: true,
           sum: rows[0].total,
           rows: rows[0].count,
-          source: "live",
         },
         {
           field: "item_count",
           available: true,
           sum: rows[0].items,
           rows: rows[0].count,
-          source: "live",
         },
       ]);
       const facets = await listFacetCounts(OPEN, execute, query);

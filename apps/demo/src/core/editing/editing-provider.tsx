@@ -7,6 +7,8 @@ import { createMemorySource } from "@kikstart/filter-grid/memory";
 import { FilterGridProvider } from "@kikstart/filter-grid-react";
 import { FilterGridMessagesProvider } from "@kikstart/filter-grid-react/components";
 
+import { toGridFunctions } from "@/lib/memory-functions";
+
 import {
   EDITING_EDITABLE_FIELDS,
   EDITING_GRID_DEF,
@@ -48,10 +50,15 @@ export function EditingQueryProvider({ children }: EditingQueryProviderProps) {
       editable: EDITING_EDITABLE_FIELDS,
     }),
   );
+  const [functions] = useState(() => toGridFunctions(source));
   return (
     <FilterGridMessagesProvider locale="en-US" currency="USD">
       <EditingSourceContext value={source}>
-        <FilterGridProvider def={EDITING_GRID_DEF} source={source}>
+        <FilterGridProvider
+          def={EDITING_GRID_DEF}
+          server={functions}
+          editable={EDITING_EDITABLE_FIELDS}
+        >
           {children}
         </FilterGridProvider>
       </EditingSourceContext>

@@ -1,14 +1,11 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 
 import { mapSourceQueries } from "./data-source.ts";
 import { sameCellValue, type CellEdit } from "./edits.ts";
 import { createTestSource, settle } from "./grid-def.fixture.ts";
 import type { GridRow } from "./grid-def.ts";
-import { createHttpSource } from "./http-source.ts";
-import { DEFAULT_LIMITS, resolveLimits } from "./limits.ts";
 import { createRowStore } from "./row-store.ts";
 import { createMemorySource } from "./memory-source.ts";
-import { SourceError } from "./problems.ts";
 import { defaultQuery } from "./query-actions.ts";
 import { createQueryStore } from "./query-store.ts";
 import type { QueryState } from "./query-state.ts";
@@ -67,39 +64,7 @@ describe("sameCellValue", () => {
   });
 });
 
-describe("limits", () => {
-  test("editLimit is 500 by default and can be overridden", () => {
-    expect(DEFAULT_LIMITS.editLimit).toBe(500);
-    expect(resolveLimits({ editLimit: 20 }).editLimit).toBe(20);
-    expect(() => resolveLimits({ editLimit: 0 })).toThrow();
-  });
-});
-
 describe("editing the memory source", () => {
-  test("it declares its editable fields with its limits, never the key or the order field", async () => {
-    const limits = await createSource([
-      "title",
-      "id",
-      "position",
-      "nope",
-    ]).fetchLimits(signal);
-    expect(limits?.editable).toEqual(["title"]);
-    expect(limits?.editLimit).toBe(500);
-    expect(
-      await createMemorySource(EDIT_DEF, []).fetchLimits(signal),
-    ).toBeNull();
-  });
-
-  test("its export limit is every row it holds, since it caps no export", async () => {
-    const many = Array.from({ length: 60_000 }, (_, at) =>
-      row(`r${at}`, `Row ${at}`),
-    );
-    const limits = await createMemorySource(EDIT_DEF, many, {
-      editable: ["title"],
-    }).fetchLimits(signal);
-    expect(limits?.exportLimit).toBe(60_000);
-  });
-
   test("a save writes every edit", async () => {
     const source = createSource();
     const result = await source.saveEdits([
@@ -219,40 +184,6 @@ describe("wrappers", () => {
     });
     expect(scoped.matchesRow(BASE, row("a", "Alpha"))).toBe(false);
     expect(scoped.matchesRow(BASE, row("a", "Alpha", "done"))).toBe(true);
-  });
-});
-
-describe("the HTTP source", () => {
-  const realFetch = globalThis.fetch;
-  afterEach(() => {
-    globalThis.fetch = realFetch;
-  });
-
-  test("saveEdits posts every edit to the edit route in one request", async () => {
-    const calls: [string, RequestInit][] = [];
-    globalThis.fetch = (async (url: string, init: RequestInit) => {
-      calls.push([url, init]);
-      return Response.json({ saved: true, rows: [] });
-    }) as unknown as typeof fetch;
-    const source = createHttpSource({ ...EDIT_DEF, indexes: [] }, "/api/edits");
-    const edits = [edit("a", "title", "x", "y"), edit("b", "title", "z", "y")];
-    expect(await source.saveEdits(edits)).toEqual({ saved: true, rows: [] });
-    expect(calls).toHaveLength(1);
-    expect(calls[0][0]).toBe("/api/edits/edit");
-    expect(calls[0][1].method).toBe("POST");
-    expect(JSON.parse(String(calls[0][1].body))).toEqual({ edits });
-  });
-
-  test("a refused request surfaces its code", async () => {
-    globalThis.fetch = (async () =>
-      Response.json(
-        { error: "too_many_edits", code: "too_many_edits", params: { max: 2 } },
-        { status: 400 },
-      )) as unknown as typeof fetch;
-    const source = createHttpSource({ ...EDIT_DEF, indexes: [] }, "/api/edits");
-    const failed = source.saveEdits([]);
-    expect(failed).rejects.toBeInstanceOf(SourceError);
-    expect(failed).rejects.toMatchObject({ code: "too_many_edits" });
   });
 });
 

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import type { DataSource } from "./data-source.ts";
+import { ALL_FEATURES, type DataSource } from "./data-source.ts";
 import type { GridRow } from "./grid-def.ts";
 import type { QueryState } from "./query-state.ts";
 import type { DataSourceCapabilities } from "./capabilities.ts";
@@ -12,6 +12,7 @@ import {
   UNTIERED,
 } from "./grid-def.fixture.ts";
 import { defaultQuery } from "./query-actions.ts";
+import { SourceError } from "./problems.ts";
 import { createQueryStore } from "./query-store.ts";
 import { createRowStore } from "./row-store.ts";
 import { createCountStore } from "./summary-stores.ts";
@@ -19,7 +20,7 @@ import { createCountStore } from "./summary-stores.ts";
 const SERVER: DataSourceCapabilities = {
   ...UNTIERED,
   holdsAllRows: false,
-  canRun: () => true,
+  allows: () => true,
   filterOps: {},
   sortFields: ["created_at", "total"],
   searchFields: TEST_SEARCH_FIELDS,
@@ -40,16 +41,67 @@ function createSource(calls: Calls): DataSource {
   return createTestSource(SERVER, {
     fetchPage: async (query) => {
       calls.pages.push(query);
-      return { rows: ROWS, nextCursor: null, hasNext: false };
+      return { rows: ROWS, nextCursor: null };
     },
     fetchCount: async (_query, exact) => {
       calls.counts.push(exact);
-      return { count: 3, capped: !exact, source: exact ? "exact" : "capped" };
+      return { count: 3, capped: !exact };
     },
   });
 }
 
 describe("the row store", () => {
+  test("a refused first page keeps the rows already shown and holds the problem; an abort holds nothing", async () => {
+    let refuse = false;
+    const source = createTestSource(SERVER, {
+      fetchPage: async (_query, _limit, signal) => {
+        if (refuse) {
+          return Promise.reject(
+            new SourceError("filter_not_indexed", { field: "note" }),
+          );
+        }
+        if (signal.aborted) {
+          throw new DOMException("aborted", "AbortError");
+        }
+        return { rows: ROWS, nextCursor: "next" };
+      },
+    });
+    const store = createQueryStore(TEST_DEF, SERVER, defaultQuery(TEST_DEF));
+    const rowStore = createRowStore(store, source, 50);
+    rowStore.subscribe(() => undefined);
+    await settle();
+    expect(rowStore.getState().rows).toEqual(ROWS);
+    refuse = true;
+    store.dispatch({ type: "setSort", field: "total", direction: "asc" });
+    await settle();
+    expect(rowStore.getState()).toMatchObject({
+      rows: ROWS,
+      status: "error",
+      hasNext: false,
+      error: { code: "filter_not_indexed", params: { field: "note" } },
+    });
+    rowStore.loadMore();
+    await settle();
+    expect(rowStore.getState().status).toBe("error");
+  });
+
+  test("a request the next change aborts never shows a problem, whatever it throws", async () => {
+    const source = createTestSource(SERVER, {
+      fetchPage: (_query, _limit, signal) =>
+        new Promise((_resolve, reject) => {
+          signal.addEventListener("abort", () =>
+            reject(new SourceError("request_failed", { status: 499 })),
+          );
+        }),
+    });
+    const store = createQueryStore(TEST_DEF, SERVER, defaultQuery(TEST_DEF));
+    const rowStore = createRowStore(store, source, 50);
+    rowStore.subscribe(() => undefined);
+    store.dispatch({ type: "setSort", field: "total", direction: "asc" });
+    await settle();
+    expect(rowStore.getState().error).toBeNull();
+  });
+
   test("a search and a sort each fetch the server's next first page", async () => {
     const calls: Calls = { pages: [], counts: [] };
     const store = createQueryStore(TEST_DEF, SERVER, {
@@ -92,15 +144,14 @@ describe("the count store on the shared resource", () => {
     expect(counts.getState().result).toEqual({
       count: 3,
       capped: true,
-      source: "capped",
     });
     store.dispatch({ type: "setSort", field: "total", direction: "asc" });
     await settle();
     expect(calls.counts).toEqual([false]);
     counts.requestExact();
-    expect(counts.getState().result?.source).toBe("capped");
+    expect(counts.getState().result?.capped).toBe(true);
     await settle();
-    expect(counts.getState().result?.source).toBe("exact");
+    expect(counts.getState().result?.capped).toBe(false);
     store.dispatch({
       type: "setFilter",
       filter: { field: "status", op: "any_of", values: ["open"] },
@@ -110,18 +161,18 @@ describe("the count store on the shared resource", () => {
     expect(calls.counts).toEqual([false, true, false]);
   });
 
-  test("with every operation not allowed, Exact count asks for nothing", async () => {
+  test("without a count function the count asks for nothing, Exact count included", async () => {
     const calls: Calls = { pages: [], counts: [] };
-    const off = { ...SERVER, enforcesIndexes: true };
-    const store = createQueryStore(TEST_DEF, off, defaultQuery(TEST_DEF));
+    const store = createQueryStore(TEST_DEF, SERVER, defaultQuery(TEST_DEF));
     const counts = createCountStore(store, {
       ...createSource(calls),
-      capabilities: off,
+      features: { ...ALL_FEATURES, count: false },
     });
     counts.subscribe(() => undefined);
     await settle();
     counts.requestExact();
     await settle();
-    expect(calls.counts).toEqual([false]);
+    expect(calls.counts).toEqual([]);
+    expect(counts.getState().result).toBeNull();
   });
 });

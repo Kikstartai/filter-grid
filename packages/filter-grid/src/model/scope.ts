@@ -72,7 +72,7 @@ export function withScope(source: DataSource, scope: QueryScope): DataSource {
       groupFields: capabilities.groupFields.filter(
         (key) => !scoped.includes(key),
       ),
-      canRun: (query) => isOwn(query) && capabilities.canRun(query),
+      allows: (query) => isOwn(query) && capabilities.allows(query),
     },
   };
 }

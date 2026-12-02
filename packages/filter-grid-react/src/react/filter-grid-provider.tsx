@@ -7,18 +7,24 @@ import {
   createFacetStore,
   createRowStore,
   createLabelStore,
-  createLimitsStore,
   createQueryStore,
+  createServerSource,
   createStore,
   createTotalStore,
+  DEFAULT_EDIT_LIMIT,
   isScopeEmpty,
   readRowKey,
   withScope,
   type DataSource,
+  type FilterDef,
+  type GridFunctions,
+  type GridRow,
   type QueryScope,
+  type SortDef,
   type ViewPersistence,
   type BaseGridDef,
 } from "@kikstart/filter-grid";
+import { createMemorySource } from "@kikstart/filter-grid/memory";
 import { throttle, useQueryStates } from "nuqs";
 
 import {
@@ -52,20 +58,35 @@ import { createUrlSync, type UrlSync, type UrlWriter } from "./url-sync.ts";
 const DEFAULT_PAGE_SIZE = 500;
 const REPLACE_THROTTLE_MS = 250;
 
-export interface FilterGridProviderProps {
+interface GridProviderProps {
   def: BaseGridDef;
-  source: DataSource;
+  filters?: FilterDef[];
+  sorts?: SortDef[];
   scope?: QueryScope;
   pageSize?: number;
+  editable?: string[];
+  editLimit?: number;
   urlPrefix?: string;
   columnPersistence?: ColumnPersistence;
   viewPersistence?: ViewPersistence;
   children: ReactNode;
 }
 
-export interface StaticFilterGridProviderProps extends FilterGridProviderProps {
-  queryString: string;
+export interface ClientGridProps extends GridProviderProps {
+  rows: GridRow[] | Promise<GridRow[]>;
+  server?: never;
 }
+
+export interface ServerGridProps extends GridProviderProps {
+  server: GridFunctions;
+  rows?: never;
+}
+
+export type FilterGridProviderProps = ClientGridProps | ServerGridProps;
+
+export type StaticFilterGridProviderProps = FilterGridProviderProps & {
+  queryString: string;
+};
 
 function ignoreFailure(): void {
   return;
@@ -106,7 +127,6 @@ function createGridStores(
     total: createTotalStore(query, source),
     facet: createFacetStore(query, source),
     label: createLabelStore(query, source),
-    limits: createLimitsStore(source),
     columns,
     views,
     selection: createStore<SelectionState>({
@@ -190,7 +210,15 @@ function createValue(
   return {
     state,
     actions: createGridActions(state, source, def),
-    meta: { def, source, scope: scope && !isScopeEmpty(scope) ? scope : null },
+    meta: {
+      def,
+      source,
+      scope: scope && !isScopeEmpty(scope) ? scope : null,
+      filters: props.filters ?? [],
+      sorts: props.sorts ?? [],
+      editable: props.editable ?? [],
+      editLimit: props.editLimit ?? DEFAULT_EDIT_LIMIT,
+    },
   };
 }
 
@@ -199,9 +227,21 @@ interface GridSession {
   sync: UrlSync;
 }
 
-// The scope is read once, like the def: a grid whose scope changes is a new grid, remounted under a key.
+function createSource(props: FilterGridProviderProps): DataSource {
+  if (props.server) {
+    return createServerSource(props.def, props.server);
+  }
+  return createMemorySource(props.def, props.rows, {
+    editable: props.editable,
+    editLimit: props.editLimit,
+  });
+}
+
+// The rows, the functions and the scope are read once, like the def: a grid whose data or scope changes is a new grid, remounted under a key.
 function useScopedSource(props: FilterGridProviderProps): DataSource {
-  const [source] = useState(() => withScope(props.source, props.scope ?? {}));
+  const [source] = useState(() =>
+    withScope(createSource(props), props.scope ?? {}),
+  );
   return source;
 }
 

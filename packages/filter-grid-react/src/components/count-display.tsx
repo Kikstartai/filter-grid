@@ -81,8 +81,8 @@ export function CountDisplay({
       </div>
     );
   }
-  const { count, capped, source } = value;
-  const underCap = source === "capped" && !capped;
+  const { count, capped } = value;
+  const source = capped ? "capped" : "exact";
   return (
     <div className="qg-count" data-part="count">
       <bdi
@@ -92,9 +92,7 @@ export function CountDisplay({
       >
         {formatRows(messages, count, locale, capped)}
       </bdi>
-      <bdi className="qg-muted">
-        {messages.countSources[underCap ? "underCap" : source]}
-      </bdi>
+      <bdi className="qg-muted">{messages.countSources[source]}</bdi>
       <ExactCountButton
         capped={capped}
         loading={status === "loading"}
@@ -105,7 +103,7 @@ export function CountDisplay({
   );
 }
 
-export type TotalValue = Pick<TotalAvailable, "sum" | "rows" | "source">;
+export type TotalValue = Pick<TotalAvailable, "sum" | "rows">;
 
 export interface TotalCell {
   field: BaseFieldDef;
@@ -180,7 +178,7 @@ export function resolveCellState(cell: TotalCell): string {
   if (cell.reason) {
     return "unavailable";
   }
-  return cell.value?.source ?? "loading";
+  return cell.value ? "live" : "loading";
 }
 
 function TotalCellBody({ cell }: TotalCellProps) {
@@ -214,7 +212,7 @@ export function resolveTotalsState(totals: TotalCell[]): string {
   if (totals.length > 0 && totals.every((cell) => cell.reason)) {
     return "unavailable";
   }
-  return totals.find((cell) => cell.value)?.value?.source ?? "loading";
+  return totals.some((cell) => cell.value) ? "live" : "loading";
 }
 
 export function listTotalReasons(totals: TotalCell[]): string[] {

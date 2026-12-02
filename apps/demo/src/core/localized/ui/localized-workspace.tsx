@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { memoryCapabilities } from "@kikstart/filter-grid/memory";
+import { listGridCapabilities } from "@kikstart/filter-grid";
 
 import { ByKikstart, SiteBrand } from "@/lib/site-brand";
 import { WorkspaceParts } from "@/lib/workspace-parts";
@@ -65,7 +65,7 @@ export function LocalizedWorkspace({ language }: LocalizedWorkspaceProps) {
           fallback={
             <WorkspaceSkeleton
               def={def}
-              capabilities={memoryCapabilities(def)}
+              capabilities={listGridCapabilities(def, true)}
               fields={TASK_FILTER_FIELDS}
             />
           }

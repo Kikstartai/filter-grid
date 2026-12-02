@@ -1,12 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import fc from "fast-check";
 
 import { TEST_DEF } from "./grid-def.fixture.ts";
 import {
   DEFAULT_MAX_VALUES,
   FIELD_TYPES,
   getLaneField,
-  isIndexEnforced,
   listFacetFields,
   getFieldLabel,
   hasFixedValues,
@@ -14,45 +12,12 @@ import {
   isDefaultSort,
   isNumberType,
   isRangeType,
-  isSortIndex,
-  listArrayIndexed,
   listSearchFields,
-  listSortIndexes,
-  listTextIndexed,
   listTotalFields,
   resolveMaxValues,
   type BaseFieldDef,
-  type IndexDef,
 } from "./grid-def.ts";
-import {
-  arbitraryIndexes,
-  FC_PARAMS,
-  FC_TIMEOUT,
-  getWideField,
-} from "./query.fixture.ts";
-
-describe("grid def properties", () => {
-  test(
-    "every index is exactly one of a sort, a text or an array index",
-    () => {
-      fc.assert(
-        fc.property(arbitraryIndexes, (indexes) => {
-          const sorts = listSortIndexes(indexes);
-          expect(
-            sorts.length +
-              listTextIndexed(indexes).length +
-              listArrayIndexed(indexes).length,
-          ).toBe(indexes.length);
-          for (const index of indexes) {
-            expect(isSortIndex(index)).toBe("sort" in index);
-          }
-        }),
-        FC_PARAMS,
-      );
-    },
-    FC_TIMEOUT,
-  );
-});
+import { getWideField } from "./query.fixture.ts";
 
 describe("the parts of a grid def", () => {
   const field = (patch: Partial<BaseFieldDef>): BaseFieldDef => ({
@@ -80,12 +45,6 @@ describe("the parts of a grid def", () => {
       "status",
       "region",
     ]);
-  });
-
-  test("indexes are enforced unless the def turns enforcement off", () => {
-    expect(isIndexEnforced(TEST_DEF)).toBe(true);
-    expect(isIndexEnforced({ ...TEST_DEF, enforceIndexes: true })).toBe(true);
-    expect(isIndexEnforced({ ...TEST_DEF, enforceIndexes: false })).toBe(false);
   });
 
   test("search and total fields default to none, and an unknown total is dropped", () => {
@@ -123,16 +82,5 @@ describe("the parts of a grid def", () => {
     ).toBe(false);
     expect(resolveMaxValues(field({}))).toBe(DEFAULT_MAX_VALUES);
     expect(resolveMaxValues(field({ maxValues: 3 }))).toBe(3);
-  });
-
-  test("the text and array indexed fields are listed in order", () => {
-    const indexes: IndexDef[] = [
-      { text: "name" },
-      { filter: [], sort: ["total"] },
-      { array: "tags" },
-      { text: "note" },
-    ];
-    expect(listTextIndexed(indexes)).toEqual(["name", "note"]);
-    expect(listArrayIndexed(indexes)).toEqual(["tags"]);
   });
 });

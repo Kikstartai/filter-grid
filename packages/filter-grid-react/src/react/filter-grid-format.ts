@@ -8,6 +8,7 @@ import {
   type ChipValue,
   type FieldChip,
   type FilterChip,
+  type Problem,
   type SortDirection,
   type UnavailableReason,
 } from "@kikstart/filter-grid";
@@ -16,6 +17,7 @@ import type { ChipItem } from "../components/filter-bar.tsx";
 import {
   formatBoolean,
   formatOpLabel,
+  formatProblemMessage,
   type FilterGridMessages,
 } from "../components/messages.tsx";
 
@@ -154,4 +156,22 @@ export function formatChip(
         removable,
       };
   }
+}
+
+// A refusal names its field by key, the one thing a server knows; the user reads the field's label.
+export function formatGridProblem(
+  messages: FilterGridMessages,
+  def: BaseGridDef,
+  problem: Problem,
+  locale: string,
+): string {
+  const field = problem.params.field;
+  const named =
+    typeof field === "string" && getField(def, field)
+      ? {
+          ...problem,
+          params: { ...problem.params, field: getFieldLabel(def, field) },
+        }
+      : problem;
+  return formatProblemMessage(messages, named, locale);
 }

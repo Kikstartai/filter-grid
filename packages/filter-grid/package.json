@@ -1,13 +1,13 @@
 {
   "name": "@kikstart/filter-grid",
   "version": "0.4.0",
-  "description": "The React-free core of filter-grid: the query contract, URL codec, validation, availability, feeds and data sources for a filter and data grid that only allows what an index answers.",
+  "description": "The React-free core of filter-grid: the query contract, URL codec, validation, actions, the query and data stores, the grid functions contract and the in-memory source for a composed data grid with filters.",
   "keywords": [
     "data-grid",
-    "postgres",
-    "keyset-pagination",
     "filter",
-    "query-state"
+    "query-state",
+    "table",
+    "board"
   ],
   "license": "MIT",
   "type": "module",
@@ -28,10 +28,6 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
-    },
-    "./http": {
-      "types": "./dist/http.d.ts",
-      "default": "./dist/http.js"
     },
     "./memory": {
       "types": "./dist/memory.d.ts",

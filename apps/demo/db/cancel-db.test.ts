@@ -6,12 +6,8 @@ import type { Pool } from "pg";
 import {
   QUERY_CANCELED,
   type SqlExecutor,
-} from "@kikstart/filter-grid-postgres";
-import {
-  createPgExecutor,
-  createStatementMarker,
-} from "@kikstart/filter-grid-postgres/pg";
-
+} from "../src/server/grid/query-runner";
+import { createPgExecutor, createStatementMarker } from "../src/server/grid/pg";
 import { createDemoPool } from "../src/lib/pg-executor";
 
 const SLEEP = { text: "SELECT pg_sleep(20)", values: [] };
@@ -33,12 +29,16 @@ function getNeonPooledUrl(connectionString: string): string | null {
   return url.toString();
 }
 
-const connections: { name: string; url: string }[] = [
-  { name: "a direct connection", url: direct },
+const connections: { name: string; url: string; pooled: boolean }[] = [
+  { name: "a direct connection", url: direct, pooled: false },
 ];
 const pooled = getNeonPooledUrl(direct);
 if (pooled) {
-  connections.push({ name: "Neon's transaction pooler", url: pooled });
+  connections.push({
+    name: "Neon's transaction pooler",
+    url: pooled,
+    pooled: true,
+  });
 }
 
 async function abortMidQuery(execute: SqlExecutor): Promise<number> {
@@ -50,14 +50,14 @@ async function abortMidQuery(execute: SqlExecutor): Promise<number> {
   return performance.now() - started;
 }
 
-for (const { name, url } of connections) {
+for (const { name, url, pooled: viaPooler } of connections) {
   describe(`the pg executor under an abort signal, on ${name}`, () => {
     let pool: Pool;
     let execute: SqlExecutor;
 
     beforeAll(async () => {
-      pool = createDemoPool(url);
-      execute = createPgExecutor(pool);
+      pool = createDemoPool(url, viaPooler ? null : undefined);
+      execute = createPgExecutor(pool, { statementTimeoutMs: 5000 });
       await Promise.all([execute(ONE), execute(ONE)]);
     });
 
@@ -113,3 +113,40 @@ for (const { name, url } of connections) {
     });
   });
 }
+
+describe("the grid's statement timeout", () => {
+  const TIMEOUT_MS = 400;
+  let pool: Pool;
+  let execute: SqlExecutor;
+
+  beforeAll(async () => {
+    pool = createDemoPool(direct, TIMEOUT_MS);
+    execute = createPgExecutor(pool, { statementTimeoutMs: TIMEOUT_MS });
+    await execute(ONE);
+  });
+
+  afterAll(async () => {
+    await pool.end();
+  });
+
+  test("a statement past it is cancelled by Postgres and refused as query_timeout", async () => {
+    const started = performance.now();
+    await expect(execute(SLEEP)).rejects.toMatchObject({
+      code: "query_timeout",
+      params: { ms: TIMEOUT_MS },
+    });
+    expect(performance.now() - started).toBeLessThan(CANCELED_WITHIN_MS);
+  }, 30_000);
+
+  test("a user abort under the same timeout stays an abort, never query_timeout", async () => {
+    const controller = new AbortController();
+    const running = execute(SLEEP, controller.signal);
+    setTimeout(() => controller.abort(), 50);
+    const error = await running.catch((caught: unknown) => caught);
+    expect((error as { code?: string }).code).not.toBe("query_timeout");
+  }, 30_000);
+
+  test("a statement within it answers", async () => {
+    expect(await execute(ONE)).toEqual([{ one: 1 }]);
+  });
+});

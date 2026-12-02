@@ -1,14 +1,15 @@
 import { ORDER_DIGITS, type GridRow } from "@kikstart/filter-grid";
-import type { ReorderBody } from "@kikstart/filter-grid/http";
+import type { ReorderBody } from "@/lib/grid-protocol";
+import type { SqlExecutor } from "@/server/grid/query-runner";
 import {
   buildRowSql,
   buildRowsSql,
   QueryRejected,
-  type SqlExecutor,
   type SqlQuery,
-} from "@kikstart/filter-grid-postgres";
+} from "@/server/grid/sql-builder";
 
-import { ORDERS_GRID_DEF, ORDERS_LANE_FIELD } from "./orders-grid-def";
+import { ORDERS_LANE_FIELD } from "./orders-grid-def";
+import { ORDERS_SERVER_DEF } from "./orders-server-def";
 
 const SPREAD_WIDTH = 2;
 
@@ -71,14 +72,14 @@ export async function moveOrderRank(
   move: ReorderBody,
 ): Promise<GridRow[]> {
   const changed = await execute<{ id: string }>(
-    buildRankMoveSql(ORDERS_GRID_DEF.table, move),
+    buildRankMoveSql(ORDERS_SERVER_DEF.table, move),
   );
   if (changed.length === 0) {
     return [];
   }
   return execute<GridRow>(
     buildRowsSql(
-      ORDERS_GRID_DEF,
+      ORDERS_SERVER_DEF,
       changed.map(({ id }) => id),
     ),
   );
@@ -90,7 +91,7 @@ export async function changeOrderStatus(
   to: string,
 ): Promise<GridRow> {
   const updated = await execute<{ id: string }>({
-    text: `UPDATE ${ORDERS_GRID_DEF.table} t SET ${ORDERS_LANE_FIELD} = $2, updated_at = now()
+    text: `UPDATE ${ORDERS_SERVER_DEF.table} t SET ${ORDERS_LANE_FIELD} = $2, updated_at = now()
            WHERE t.id = $1::uuid
              AND EXISTS (
                SELECT 1 FROM order_status_transitions x
@@ -102,6 +103,6 @@ export async function changeOrderStatus(
   if (updated.length === 0) {
     throw new QueryRejected("transition_refused", "transition_refused", { to });
   }
-  const [row] = await execute<GridRow>(buildRowSql(ORDERS_GRID_DEF, id));
+  const [row] = await execute<GridRow>(buildRowSql(ORDERS_SERVER_DEF, id));
   return row;
 }

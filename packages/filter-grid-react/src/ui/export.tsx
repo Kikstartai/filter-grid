@@ -5,22 +5,14 @@ import { useState } from "react";
 import { CSV_TYPE, toProblem, type Problem } from "@kikstart/filter-grid";
 
 import { ExportButton as BaseExportButton } from "../components/export-button.tsx";
-import {
-  formatProblemMessage,
-  formatRows,
-  useLocale,
-  useMessages,
-} from "../components/messages.tsx";
+import { useLocale, useMessages } from "../components/messages.tsx";
 import { saveTextFile } from "../react/download.ts";
 import {
   useFilterGridActions,
   useFilterGridMeta,
 } from "../react/filter-grid-context.tsx";
-import {
-  useColumns,
-  useCountState,
-  useLimitsState,
-} from "../react/filter-grid-hooks.ts";
+import { formatGridProblem } from "../react/filter-grid-format.ts";
+import { useColumns, useFeatures } from "../react/filter-grid-hooks.ts";
 
 export interface ExportButtonProps {
   fileName?: string;
@@ -34,30 +26,19 @@ interface ExportState {
 
 const IDLE: ExportState = { exporting: false, problem: null };
 
-function useExportReason(): string | null {
-  const messages = useMessages();
-  const locale = useLocale();
-  const limits = useLimitsState();
-  const { result } = useCountState();
-  if (!limits || !result || result.capped) {
+export function ExportButton(props: ExportButtonProps) {
+  if (!useFeatures().export) {
     return null;
   }
-  if (result.count <= limits.exportLimit) {
-    return null;
-  }
-  return messages.exportOverLimit({
-    limit: formatRows(messages, limits.exportLimit, locale),
-    rows: formatRows(messages, result.count, locale),
-  });
+  return <BoundExportButton {...props} />;
 }
 
-export function ExportButton({ fileName, columns }: ExportButtonProps) {
+function BoundExportButton({ fileName, columns }: ExportButtonProps) {
   const { def } = useFilterGridMeta();
   const messages = useMessages();
   const locale = useLocale();
   const { fetchExport } = useFilterGridActions();
   const { layout } = useColumns();
-  const reason = useExportReason();
   const [state, setState] = useState(IDLE);
   const run = async () => {
     setState({ exporting: true, problem: null });
@@ -77,11 +58,9 @@ export function ExportButton({ fileName, columns }: ExportButtonProps) {
       exporting={state.exporting}
       error={
         state.problem
-          ? formatProblemMessage(messages, state.problem, locale)
+          ? formatGridProblem(messages, def, state.problem, locale)
           : null
       }
-      disabled={reason !== null}
-      reason={reason}
     />
   );
 }

@@ -5,7 +5,7 @@ import { describe, expect, test } from "bun:test";
 
 const src = import.meta.dir;
 const IMPORT = /(?:from|import)\s*\(?\s*"(\.{1,2}\/[^"]+)"/g;
-const READ_ENTRIES = ["index.ts", "http.ts", "memory.ts"];
+const READ_ENTRIES = ["index.ts", "memory.ts"];
 
 function isEditModule(path: string): boolean {
   const name = relative(src, path).replaceAll("\\", "/");
@@ -49,11 +49,6 @@ describe("entry points", () => {
     const manifest = JSON.parse(
       readFileSync(join(src, "..", "package.json"), "utf8"),
     ) as { exports: Record<string, unknown> };
-    expect(Object.keys(manifest.exports)).toEqual([
-      ".",
-      "./http",
-      "./memory",
-      "./edit",
-    ]);
+    expect(Object.keys(manifest.exports)).toEqual([".", "./memory", "./edit"]);
   });
 });

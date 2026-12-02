@@ -1,9 +1,8 @@
 import type {
   BaseFieldDef,
+  BaseGridDef,
   FieldOption,
-  IndexDef,
 } from "@kikstart/filter-grid";
-import type { PostgresGridDef } from "@kikstart/filter-grid-postgres";
 
 import {
   ORDER_ASSIGNEES,
@@ -156,29 +155,12 @@ const ORDER_FIELDS: BaseFieldDef[] = [
   },
 ];
 
-const ORDER_INDEXES: IndexDef[] = [
-  { filter: [], sort: ["created_at"] },
-  { filter: [], sort: ["total"] },
-  { filter: ["status_code"], sort: ["created_at"] },
-  { filter: ["status_code"], sort: ["total"] },
-  { filter: ["customer_id"], sort: ["created_at"] },
-  { filter: ["region"], sort: ["created_at"] },
-  { filter: ["channel"], sort: ["created_at"] },
-  { filter: ["assignee"], sort: ["created_at"] },
-  { filter: ["status_code", "region"], sort: ["created_at"] },
-  { filter: ["status_code", "channel"], sort: ["created_at"] },
-  { filter: [], sort: ["item_count", "total"] },
-  { text: "customer_name" },
-];
-
 export const ORDERS_GRID_DEF = {
   id: "orders",
-  table: "orders",
   fields: ORDER_FIELDS,
-  indexes: ORDER_INDEXES,
   defaultSort: [{ field: "created_at", direction: "desc" }],
   laneField: ORDERS_LANE_FIELD,
   reorderField: "rank",
   totalFields: ["total", "item_count"],
   searchFields: ["customer_name", "order_number"],
-} satisfies PostgresGridDef;
+} satisfies BaseGridDef;

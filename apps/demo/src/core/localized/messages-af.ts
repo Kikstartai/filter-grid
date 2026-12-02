@@ -21,7 +21,6 @@ export const AF_MESSAGES: FilterGridMessages = {
   countSources: {
     capped: "begrensde telling",
     exact: "presiese telling",
-    underCap: "presies, onder die perk getel",
   },
   noTotal: "Geen totaal vir hierdie filter nie.",
   totalRow: "Totaal",
@@ -228,34 +227,15 @@ export const AF_MESSAGES: FilterGridMessages = {
   resizeColumn: ({ label }) => `Verander grootte van ${label}`,
   exportCsv: "Voer CSV uit",
   exporting: "Voer uit…",
-  exportOverLimit: ({ limit, rows }) =>
-    `'n Uitvoer neem hoogstens ${limit}: ${rows} pas. Vernou eers die filters.`,
   boardHelp:
     "Sleep 'n kaart, of druk Spasie daarop en gebruik die pyltjiesleutels, om sy status te verander. 'n Kolom waarheen die kaart nie mag skuif nie, word oorgeslaan, en 'n val buite die kolom waarin dit gewys word, sit dit terug.",
   boardReorderHelp:
     "Sleep 'n kaart, of druk Spasie daarop en gebruik die pyltjiesleutels, om sy plek in 'n kolom of sy status te verander. 'n Kolom waarheen die kaart nie mag skuif nie, word oorgeslaan, en 'n val buite die kolom waarin dit gewys word, sit dit terug.",
   boardUnavailable:
-    "Die bord kan nie hierdie filters wys nie. Verwyder Pas enige, of die filters wat geen indeks langs 'n status beantwoord nie.",
+    "Die bord kan nie Pas enige wys nie. Verwyder dit om die kolomme te sien.",
   moveFailed: "Die skuif het misluk",
   reasons: {
-    filter_unindexed: ({ label, op }) =>
-      `Geen indeks beantwoord “${op}” op ${label} nie.`,
-    sort_unindexed: ({ label }) => `Geen indeks sorteer volgens ${label} nie.`,
-    then_by_unindexed: ({ label }) =>
-      `Geen indeks sorteer volgens ${label} ná die huidige sortering nie.`,
     sort_limit: () => "'n Sortering neem nie meer kolomme nie.",
-    combine_unindexed: () =>
-      "Geen indeks beantwoord Pas enige op hierdie rooster nie.",
-    search_unindexed: () =>
-      "Geen indeks beantwoord die soektog op hierdie rooster nie.",
-    group_unindexed: () =>
-      "Geen indeks beantwoord groepering op hierdie rooster nie.",
-    count_unindexed: () =>
-      "Geen indeks beantwoord 'n presiese telling op hierdie rooster nie.",
-    totals_unindexed: () =>
-      "Geen indeks beantwoord totale op hierdie rooster nie.",
-    facets_unindexed: () =>
-      "Geen indeks beantwoord hierdie tellings op hierdie rooster nie.",
     edit_mode: () => "Verlaat Wysig-modus om dit te verander.",
     unavailable: () => "Nie beskikbaar met die huidige navraag nie.",
   },
@@ -324,7 +304,6 @@ export const AF_MESSAGES: FilterGridMessages = {
     conflict: () => "Elders verander sedert dit gelaai is.",
     too_many_edits: (params) =>
       `Hoogstens ${params.max} ${selectParamPlural(params, "max", { one: "sel", other: "selle" })} kan op een slag gestoor word.`,
-    unindexed_query: () => "Hierdie rooster laat daardie navraag nie toe nie.",
     unknown_field: ({ field }) => `Onbekende veld ${field}.`,
     invalid_value: ({ field }) => `Ongeldige waarde vir ${field}.`,
     too_many_values: ({ field, max }) =>
@@ -334,19 +313,18 @@ export const AF_MESSAGES: FilterGridMessages = {
     invalid_sort_direction: () => "Ongeldige sorteerrigting.",
     too_many_sorts: ({ max }) => `'n Sortering neem hoogstens ${max} kolomme.`,
     invalid_cursor: () => "Die wyser kan nie gedekodeer word nie.",
-    invalid_limit: () => "Die bladsygrootte is nie 'n getal nie.",
     too_many_filters: ({ max }) => `Hoogstens ${max} filters op een slag.`,
     invalid_op: ({ field, op }) =>
       `${field} kan nie volgens ${op} gefilter word nie.`,
-    literal_required: ({ field, op }) =>
-      `${field} ${op} word in die blaaier opgelos voordat dit gestuur word.`,
     export_too_large: ({ limit }) =>
       `Meer as ${limit} rye pas. Vernou die filters om hulle uit te voer.`,
     transition_refused: ({ to }) => `'n Skuif na ${to} word nie toegelaat nie.`,
     unknown_row: () => "Daardie ry bestaan nie meer nie.",
     move_conflict: () =>
       "Die rye het verander terwyl jy hierdie een geskuif het, dus is hulle verfris.",
-    not_found: () => "Die bediener beantwoord nie hierdie versoek nie.",
+    query_timeout: () =>
+      "Die navraag het te lank geneem. Vernou die filters en probeer weer.",
+    unsupported: () => "Hierdie rooster beantwoord nie daardie versoek nie.",
     internal: () => "Die navraag het misluk.",
     request_failed: () => "Die versoek het misluk.",
   },

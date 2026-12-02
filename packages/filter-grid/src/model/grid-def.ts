@@ -69,54 +69,11 @@ export interface BaseGridDef<F extends BaseFieldDef = BaseFieldDef> {
   id: string;
   fields: F[];
   defaultSort: SortState[];
-  enforceIndexes?: boolean;
   laneField?: string;
   totalFields?: string[];
   searchFields?: string[];
   reorderField?: string;
   key?: string;
-}
-
-// A btree over the filter columns, the sort columns and the key.
-export interface SortIndexDef {
-  filter: string[];
-  sort: string[];
-}
-
-// A GIN trigram index on one text column.
-export interface TextIndexDef {
-  text: string;
-}
-
-// A GIN index on one array column.
-export interface ArrayIndexDef {
-  array: string;
-}
-
-export type IndexDef = SortIndexDef | TextIndexDef | ArrayIndexDef;
-
-export interface IndexedGridDef extends BaseGridDef {
-  indexes?: IndexDef[];
-}
-
-export function isIndexEnforced(def: BaseGridDef): boolean {
-  return def.enforceIndexes !== false;
-}
-
-export function isSortIndex(index: IndexDef): index is SortIndexDef {
-  return "sort" in index;
-}
-
-export function listSortIndexes(indexes: IndexDef[]): SortIndexDef[] {
-  return indexes.filter(isSortIndex);
-}
-
-export function listTextIndexed(indexes: IndexDef[]): string[] {
-  return indexes.flatMap((index) => ("text" in index ? [index.text] : []));
-}
-
-export function listArrayIndexed(indexes: IndexDef[]): string[] {
-  return indexes.flatMap((index) => ("array" in index ? [index.array] : []));
 }
 
 export const DEFAULT_KEY_FIELD = "id";
@@ -168,47 +125,6 @@ export function getSortField(
     getField(def, key) ??
     (def.reorderField === key ? getReorderField(def) : null)
   );
-}
-
-export function isBaseIndex(index: SortIndexDef, fields: string[]): boolean {
-  return (
-    index.filter.length === 0 &&
-    index.sort.length === fields.length &&
-    index.sort.every((key, at) => key === fields[at])
-  );
-}
-
-function hasSortIndex(
-  indexes: IndexDef[],
-  filter: string[],
-  sort: string[],
-): boolean {
-  return listSortIndexes(indexes).some(
-    (index) =>
-      index.filter.length === filter.length &&
-      index.filter.every((key) => filter.includes(key)) &&
-      index.sort.length === sort.length &&
-      index.sort.every((key, at) => key === sort[at]),
-  );
-}
-
-export function listGridIndexes(def: IndexedGridDef): IndexDef[] {
-  const declared = def.indexes ?? [];
-  const key = getReorderField(def)?.key;
-  if (key === undefined) {
-    return declared;
-  }
-  const lane = def.laneField;
-  const implied: SortIndexDef[] = [
-    { filter: [], sort: [key] },
-    ...(lane === undefined ? [] : [{ filter: [lane], sort: [key] }]),
-  ];
-  return [
-    ...declared,
-    ...implied.filter(
-      (index) => !hasSortIndex(declared, index.filter, index.sort),
-    ),
-  ];
 }
 
 export function getFieldLabel(def: BaseGridDef, key: string): string {

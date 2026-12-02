@@ -265,7 +265,7 @@ import { NuqsAdapter } from "nuqs/adapters/next/app";
 | `rows` or `server`                     | one is required | the client grid's rows, or the server grid's `GridFunctions` |
 | `filters`, `sorts`                     | none            | the filter and sort defs                                     |
 | `scope`                                | none            | fixed filters ANDed into every read (see "Scopes")           |
-| `pageSize`                             | 50              | rows per page                                                |
+| `pageSize`                             | 500             | rows per page                                                |
 | `editable`                             | none            | the fields Edit mode may change                              |
 | `editLimit`                            | 500             | the cells one save may hold                                  |
 | `urlPrefix`                            | none            | namespaces the grid's URL keys                               |

@@ -70,7 +70,7 @@ export interface FilterGridMessages {
   countUnavailable: string;
   counting: string;
   exactCount: string;
-  countSources: Record<"capped" | "exact" | "underCap", string>;
+  countSources: Record<"capped" | "exact", string>;
   noTotal: string;
   totalRow: string;
   totalling: string;
@@ -200,7 +200,6 @@ export interface FilterGridMessages {
   resizeColumn: (params: LabelParams) => string;
   exportCsv: string;
   exporting: string;
-  exportOverLimit: (params: { limit: string; rows: string }) => string;
   boardHelp: string;
   boardReorderHelp: string;
   boardUnavailable: string;
@@ -303,7 +302,6 @@ export const DEFAULT_MESSAGES: FilterGridMessages = {
   countSources: {
     capped: "capped count",
     exact: "exact count",
-    underCap: "exact, counted under the cap",
   },
   noTotal: "No total for this filter.",
   totalRow: "Total",
@@ -507,28 +505,15 @@ export const DEFAULT_MESSAGES: FilterGridMessages = {
   resizeColumn: ({ label }) => `Resize ${label}`,
   exportCsv: "Export CSV",
   exporting: "Exporting…",
-  exportOverLimit: ({ limit, rows }) =>
-    `An export takes at most ${limit}: ${rows} match. Narrow the filters first.`,
   boardHelp:
     "Drag a card, or press Space on it and use the arrow keys, to change its status. A column the card may not move to is skipped, and a drop outside the column it is shown in puts it back.",
   boardReorderHelp:
     "Drag a card, or press Space on it and use the arrow keys, to change its place in a column or its status. A column the card may not move to is skipped, and a drop outside the column it is shown in puts it back.",
   boardUnavailable:
-    "The board cannot show these filters. Clear Match any, or the filters no index answers beside a status.",
+    "The board cannot show Match any. Clear it to see the lanes.",
   moveFailed: "The move failed",
   reasons: {
-    filter_unindexed: ({ label, op }) =>
-      `No index answers “${op}” on ${label}.`,
-    sort_unindexed: ({ label }) => `No index sorts by ${label}.`,
-    then_by_unindexed: ({ label }) =>
-      `No index sorts by ${label} after the current sort.`,
     sort_limit: () => "A sort takes no more columns.",
-    combine_unindexed: () => "No index answers Match any on this grid.",
-    search_unindexed: () => "No index answers the search on this grid.",
-    group_unindexed: () => "No index answers grouping on this grid.",
-    count_unindexed: () => "No index answers an exact count on this grid.",
-    totals_unindexed: () => "No index answers totals on this grid.",
-    facets_unindexed: () => "No index answers these counts on this grid.",
     edit_mode: () => "Leave Edit mode to change this.",
     unavailable: () => "Not available with the current query.",
   },
@@ -597,7 +582,6 @@ export const DEFAULT_MESSAGES: FilterGridMessages = {
     conflict: () => "Changed elsewhere since it was loaded.",
     too_many_edits: (params) =>
       `At most ${params.max} ${selectParamPlural(params, "max", { one: "cell", other: "cells" })} can be saved at once.`,
-    unindexed_query: () => "This grid does not allow that query.",
     unknown_field: ({ field }) => `Unknown field ${field}.`,
     invalid_value: ({ field }) => `Invalid value for ${field}.`,
     too_many_values: (params) =>
@@ -608,19 +592,18 @@ export const DEFAULT_MESSAGES: FilterGridMessages = {
     too_many_sorts: (params) =>
       `A sort takes at most ${params.max} ${selectParamPlural(params, "max", { one: "column", other: "columns" })}.`,
     invalid_cursor: () => "The cursor does not decode.",
-    invalid_limit: () => "The page size is not a number.",
     too_many_filters: (params) =>
       `At most ${params.max} ${selectParamPlural(params, "max", { one: "filter", other: "filters" })} at once.`,
     invalid_op: ({ field, op }) => `${field} cannot be filtered by ${op}.`,
-    literal_required: ({ field, op }) =>
-      `${field} ${op} is resolved in the browser before it is sent.`,
     export_too_large: (params) =>
       `More than ${params.limit} ${selectParamPlural(params, "limit", { one: "row matches", other: "rows match" })}. Narrow the filters to export them.`,
     transition_refused: ({ to }) => `A move to ${to} is not allowed.`,
     unknown_row: () => "That row no longer exists.",
     move_conflict: () =>
       "The rows changed while you moved this one, so they were refreshed.",
-    not_found: () => "The server does not answer this request.",
+    query_timeout: () =>
+      "The query took too long. Narrow the filters and try again.",
+    unsupported: () => "This grid does not answer that request.",
     internal: () => "The query failed.",
     request_failed: () => "The request failed.",
   },

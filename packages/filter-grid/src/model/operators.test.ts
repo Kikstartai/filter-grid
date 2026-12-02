@@ -3,15 +3,15 @@ import { describe, expect, test } from "bun:test";
 import { listFilterChips } from "./chips.ts";
 import type {
   BaseFieldDef,
+  BaseGridDef,
   GridRow,
-  IndexedGridDef,
   SortDirection,
 } from "./grid-def.ts";
 import type { Filter, QueryState } from "./query-state.ts";
 import { createTestSource } from "./grid-def.fixture.ts";
-import { listGridCapabilities } from "./indexes.ts";
+import { listGridCapabilities } from "./capabilities.ts";
 import { toLiteralQuery, withLiteralFilters } from "./literal-filters.ts";
-import { createMemorySource, memoryCapabilities } from "./memory-source.ts";
+import { createMemorySource } from "./memory-source.ts";
 import {
   FILTER_OPS,
   getOperatorValue,
@@ -32,9 +32,8 @@ import { decodeQuery, encodeQuery, listQueryKeys } from "./query-url.ts";
 import { validateFilterOps, validateQueryValues } from "./query-validate.ts";
 import { applyScope, withScope, type QueryScope } from "./scope.ts";
 
-const DEF: IndexedGridDef = {
+const DEF: BaseGridDef = {
   id: "files",
-  enforceIndexes: true,
   defaultSort: [{ field: "created_at", direction: "desc" }],
   fields: [
     { key: "id", label: "ID", type: "id" },
@@ -49,14 +48,6 @@ const DEF: IndexedGridDef = {
     { key: "folder_id", label: "Folder", type: "id", nullable: true },
     { key: "tags", label: "Tags", type: "array", nullable: true },
     { key: "labels", label: "Labels", type: "array", nullable: true },
-  ],
-  indexes: [
-    { filter: [], sort: ["created_at"] },
-    { filter: ["starred"], sort: ["created_at"] },
-    { filter: ["folder_id"], sort: ["created_at"] },
-    { filter: [], sort: ["size"] },
-    { text: "name" },
-    { array: "tags" },
   ],
 };
 
@@ -349,7 +340,7 @@ describe("the URL of every operator", () => {
   test("every key a query writes is one the capabilities list", () => {
     const capabilities = withLiteralFilters(
       DEF,
-      createTestSource(memoryCapabilities(DEF)),
+      createTestSource(listGridCapabilities(DEF, true)),
     ).capabilities;
     const names = listQueryKeys(capabilities).map((key) => key.name);
     for (const name of encodeQuery(DEF, query).keys()) {
@@ -676,7 +667,7 @@ describe("the memory source runs every operator", () => {
   });
 
   test("a client grid allows every operator", () => {
-    const capabilities = memoryCapabilities(DEF);
+    const capabilities = listGridCapabilities(DEF, true);
     for (const field of DEF.fields) {
       expect(capabilities.filterOps[field.key]).toEqual(
         listFieldOps(field).filter((op) => !isLiteralOp(field, op)),
@@ -698,7 +689,7 @@ describe("the memory source runs every operator", () => {
 });
 
 describe("the actions of a filter", () => {
-  const memory = memoryCapabilities(DEF);
+  const memory = listGridCapabilities(DEF, true);
   const run = (query: QueryState, action: Parameters<typeof applyAction>[2]) =>
     applyAction(DEF, query, action, memory);
 
@@ -915,11 +906,11 @@ describe("a scope", () => {
       createTestSource(CAPABILITIES, {
         fetchPage: async (query) => {
           await record(query);
-          return { rows: [], nextCursor: null, hasNext: false };
+          return { rows: [], nextCursor: null };
         },
         fetchCount: async (query) => {
           await record(query);
-          return { count: 0, capped: false, source: "exact" };
+          return { count: 0, capped: false };
         },
         fetchTotals: async (query) => {
           await record(query);
@@ -927,7 +918,7 @@ describe("a scope", () => {
         },
         fetchGroups: async (query) => {
           await record(query);
-          return { groups: [], source: "live", truncated: false };
+          return { groups: [], truncated: false };
         },
       }),
       scope,
@@ -952,7 +943,7 @@ describe("a scope", () => {
 
   test("takes its fields and Match any out of what is available", () => {
     const { capabilities } = withScope(
-      createTestSource(memoryCapabilities(DEF)),
+      createTestSource(listGridCapabilities(DEF, true)),
       scope,
     );
     expect(Object.keys(capabilities.filterOps)).not.toContain("folder_id");
@@ -960,21 +951,14 @@ describe("a scope", () => {
     expect(capabilities.filterOps.starred).toEqual(["any_of"]);
     expect(capabilities.groupFields).toEqual(["name", "note", "starred"]);
     expect(capabilities.combineOr).toBe(false);
-    expect(capabilities.canRun(BASE)).toBe(true);
+    expect(capabilities.allows(BASE)).toBe(true);
     expect(
-      capabilities.canRun(withFilters([list("folder_id", "any_of", [FOLDER])])),
+      capabilities.allows(withFilters([list("folder_id", "any_of", [FOLDER])])),
     ).toBe(false);
-    expect(capabilities.canRun({ ...BASE, combine: "or" })).toBe(false);
+    expect(capabilities.allows({ ...BASE, combine: "or" })).toBe(false);
     const names = listQueryKeys(capabilities).map((key) => key.name);
     expect(names).not.toContain("f.folder_id.any_of");
     expect(names).toContain("f.starred.any_of");
-  });
-
-  test("decides what can run: the scoped query must have an index", () => {
-    const { capabilities } = withScope(createTestSource(CAPABILITIES), scope);
-    const starred = withFilters([list("starred", "any_of", ["true"])]);
-    expect(capabilities.canRun(starred)).toBe(false);
-    expect(CAPABILITIES.canRun(starred)).toBe(true);
   });
 
   test("filters a client grid's rows by any operator", async () => {

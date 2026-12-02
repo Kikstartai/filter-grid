@@ -23,9 +23,41 @@ export class SourceError extends Error implements Problem {
   }
 }
 
+function isParams(value: unknown): value is ProblemParams {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value) &&
+    Object.values(value).every(
+      (item) => typeof item === "string" || typeof item === "number",
+    )
+  );
+}
+
+// A row or a list is never a problem: a problem is exactly a string code beside its params.
+export function isProblem(value: unknown): value is Problem {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    return false;
+  }
+  const keys = Object.keys(value);
+  const { code, params } = value as Partial<Problem>;
+  return (
+    keys.length === 2 &&
+    typeof code === "string" &&
+    code.length > 0 &&
+    isParams(params)
+  );
+}
+
 export function toProblem(error: unknown): Problem {
   if (error instanceof SourceError) {
     return { code: error.code, params: error.params };
+  }
+  if (typeof error === "object" && error !== null) {
+    const { code, params } = error as Partial<Problem>;
+    if (typeof code === "string" && code.length > 0) {
+      return { code, params: isParams(params) ? params : {} };
+    }
   }
   return { code: "request_failed", params: {} };
 }

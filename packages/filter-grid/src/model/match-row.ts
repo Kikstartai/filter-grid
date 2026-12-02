@@ -1,6 +1,6 @@
 import { createFilterTest } from "./filter-values.ts";
 import { getField, type BaseGridDef, type GridRow } from "./grid-def.ts";
-import { isCombineOr } from "./indexes.ts";
+import { isCombineOr } from "./capabilities.ts";
 import type { QueryState } from "./query-state.ts";
 
 export type RowTest = (row: GridRow) => boolean;

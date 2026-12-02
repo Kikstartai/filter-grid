@@ -2,7 +2,6 @@
 
 import { useState, type ReactNode } from "react";
 
-import { createMemorySource } from "@kikstart/filter-grid/memory";
 import { FilterGridProvider } from "@kikstart/filter-grid-react";
 import { FilterGridMessagesProvider } from "@kikstart/filter-grid-react/components";
 
@@ -13,12 +12,10 @@ interface TasksQueryProviderProps {
 }
 
 export function TasksQueryProvider({ children }: TasksQueryProviderProps) {
-  const [source] = useState(() =>
-    createMemorySource(TASKS_GRID_DEF, listTaskRows()),
-  );
+  const [rows] = useState(listTaskRows);
   return (
     <FilterGridMessagesProvider locale="en-US" currency="USD">
-      <FilterGridProvider def={TASKS_GRID_DEF} source={source}>
+      <FilterGridProvider def={TASKS_GRID_DEF} rows={rows}>
         {children}
       </FilterGridProvider>
     </FilterGridMessagesProvider>

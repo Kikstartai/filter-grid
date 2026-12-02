@@ -13,7 +13,6 @@ import {
 } from "@kikstart/filter-grid";
 
 import {
-  formatProblemMessage,
   useCurrency,
   useLocale,
   useMessages,
@@ -24,6 +23,7 @@ import {
   type StatusBoardProps as BaseStatusBoardProps,
 } from "../components/status-board.tsx";
 import { useStoreValue } from "../components/use-store-value.ts";
+import { formatGridProblem } from "../react/filter-grid-format.ts";
 import { useQueryState } from "../react/filter-grid-hooks.ts";
 import { useGridSelection } from "./data-grid.tsx";
 import {
@@ -86,7 +86,7 @@ function BoardLanes({
       setError(
         problem.code === "request_failed"
           ? messages.moveFailed
-          : formatProblemMessage(messages, problem, locale),
+          : formatGridProblem(messages, def, problem, locale),
       );
       throw failure;
     }

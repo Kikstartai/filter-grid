@@ -29,16 +29,25 @@ export {
   listExportFields,
   type ExportRequest,
 } from "./model/csv.ts";
-export { mapSourceQueries } from "./model/data-source.ts";
+export {
+  ALL_FEATURES,
+  createServerSource,
+  GRID_FEATURES,
+  mapSourceQueries,
+} from "./model/data-source.ts";
 export type {
+  CountQuery,
   CountResult,
-  CountSource,
   DataSource,
+  ExportQuery,
   FacetCount,
+  GridFeature,
+  GridFeatures,
+  GridFunctions,
   GroupHeader,
-  GroupSource,
   GroupsResult,
   OptionSearch,
+  PageQuery,
   PageResult,
   QueryMapping,
   TotalAvailable,
@@ -75,7 +84,6 @@ export {
   FIELD_TONES,
   FIELD_TYPES,
   getLaneField,
-  isIndexEnforced,
   listFacetFields,
   listSearchFields,
   getField,
@@ -131,7 +139,6 @@ export {
   getOperatorValue,
   isFieldOp,
   isFilterOp,
-  listIndexTypes,
   isLiteralOp,
   listFieldOps,
   listFixedValues,
@@ -141,14 +148,18 @@ export {
   TEXT_MATCH_OPS,
   type FilterType,
   type FilterOp,
-  type IndexType,
   type OperatorDef,
   type OperatorValue,
   type OpOfValue,
 } from "./model/operators.ts";
 export {
+  isCombineOr,
+  isGroupField,
+  isOverlapField,
+  isTextField,
   listAllowedOps,
   listFilterFields,
+  listGridCapabilities,
   type DataSourceCapabilities,
 } from "./model/capabilities.ts";
 export {
@@ -183,6 +194,7 @@ export {
 export type { LoadStatus } from "./model/load.ts";
 export {
   formatProblem,
+  isProblem,
   SourceError,
   toProblem,
   type Problem,
@@ -259,38 +271,6 @@ export {
   type RowsState,
 } from "./model/row-store.ts";
 export {
-  indexId,
-  isCombineOr,
-  isGroupField,
-  isOpIndexed,
-  isOverlapField,
-  isQueryRunnable,
-  isTextField,
-  listGridCapabilities,
-  validateQueryIndexes,
-  validateSummary,
-  type SummaryType,
-} from "./model/indexes.ts";
-export {
-  INDEX_RULE_CODES,
-  validateDefaultSort,
-  validateIndexDefs,
-  type IndexProblem,
-  type IndexRuleCode,
-} from "./model/index-rules.ts";
-export {
-  isSortIndex,
-  listGridIndexes,
-  listArrayIndexed,
-  listSortIndexes,
-  listTextIndexed,
-  type ArrayIndexDef,
-  type IndexDef,
-  type IndexedGridDef,
-  type SortIndexDef,
-  type TextIndexDef,
-} from "./model/grid-def.ts";
-export {
   canReorder,
   isManualOrder,
   manualOrderAction,
@@ -315,7 +295,6 @@ export {
   type Store,
 } from "./model/store.ts";
 export { createLabelStore, type LabelStore } from "./model/label-store.ts";
-export { createLimitsStore, type LimitsStore } from "./model/limits-store.ts";
 export {
   createCountStore,
   createFacetStore,
@@ -328,13 +307,7 @@ export {
   type TotalStore,
 } from "./model/summary-stores.ts";
 export {
-  DEFAULT_LIMITS,
-  PAGE_LIMIT_MAX,
-  resolveLimits,
-  type Limits,
-  type SourceLimits,
-} from "./model/limits.ts";
-export {
+  DEFAULT_EDIT_LIMIT,
   fromEditKey,
   isLaneEdit,
   listEditableFields,
@@ -346,7 +319,14 @@ export {
   validateEditBatch,
   type CellComparison,
   type CellEdit,
-  type EditBody,
   type EditFailure,
   type SaveEditsResult,
 } from "./model/edits.ts";
+export {
+  FILTER_CONTROLS,
+  SORT_TYPES,
+  type FilterControl,
+  type FilterDef,
+  type SortDef,
+  type SortType,
+} from "./model/filter-defs.ts";

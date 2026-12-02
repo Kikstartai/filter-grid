@@ -17,7 +17,7 @@ Opening a row must feel like a reading pane: one click or key, the panel is ther
 
 The same one as editing: nothing here may weaken the query side.
 
-- Indexes still decide what is allowed. A named sort or a preset view that no index answers is unavailable with its reason, never hidden and never run.
+- The application still decides what runs. A named sort or a preset view it refuses shows the refusal after the request, like any other.
 - Every request stays bounded. The panel adds one read, by key.
 - A grid that uses none of this renders and loads exactly what it does today.
 
@@ -93,13 +93,13 @@ While the panel is open it shows the active row, as the reading pane in Outlook 
 
 - The application passes views of its own: a name, a query string and optional column state. They list above the user's saved views, with no rename or delete.
 - Applying one is applying a saved view. The trigger shows the applied name, as it does today.
-- A preset no index answers is unavailable with its reason.
+- A preset the application refuses shows its message after the request.
 - A user can change a preset's query and save the result as a view of their own.
 
 ### Filled counts
 
 - A def may name `filledFields`. For each, the grid shows how many of the matching rows have a value, as a count and a percent with a bar.
-- It follows the rule totals follow: counted live over every matching row when indexes are not enforced, otherwise unavailable with its reason.
+- It follows the rule totals follow: present only when the application supplies it, and counted over every matching row.
 - It shows in a row under the column headers, and beside the sums in the totals row.
 
 ### Header slots
@@ -129,9 +129,9 @@ While the panel is open it shows the active row, as the reading pane in Outlook 
   - `fetchRow(key)` on every `DataSource`, returning one row or null. `withScope` ANDs its filters in, so a scoped source never returns a row outside its scope.
   - The open row's key on the query store, and `row` in the URL codec.
   - `filledFields` in `BaseGridDef`, and a filled count beside each total.
-- **Postgres:**
-  - `GET /row`, one statement by the key, checked against the def before any SQL.
-  - Filled counts in the totals statement, one `count(column)` per `filledFields` column, refused like totals while indexes are enforced.
+- **Grid functions:**
+  - An optional `row(id, signal)` function; the demo answers it with one statement by the key, checked against the def before any SQL.
+  - Filled counts beside the totals, one `count(column)` per `filledFields` column in the demo's totals statement.
 - **React:**
   - Base `RowPanel` (header, body, footer; props and callbacks only) and `RowPanelLayout`, the Resizable pair of grid and panel.
   - Bound wrappers of the same names under `src/ui`, reading the open row, the active row and the persistence.
@@ -152,7 +152,7 @@ Seen in the Signalt table and worth copying where the phase touches the code:
 ## Testing
 
 - **User journeys:** each phase lists scripts of real clicks and key presses. Each becomes a Playwright test using only real input, and is driven by hand in the running demo, following `/verify`, before the phase is reported done.
-- **Unit tests** in core, React and Postgres. `fetchRow` is tested on the memory and HTTP sources and under `withScope`; the demo has no scoped grid, so a row outside a scope is proven there and not in a journey.
+- **Unit tests** in core, React and the demo's server. `fetchRow` is tested on the memory and server sources and under `withScope`; the demo has no scoped grid, so a row outside a scope is proven there and not in a journey.
 - **Database:** `fetchRow` and filled counts in `test:db`. Nothing here writes, so no rollback test is needed.
 - **Read mode unchanged:** a grid with no panel, no named sorts and no presets passes every existing test untouched.
 
@@ -201,7 +201,7 @@ Each phase is one commit series, checked and driven by hand before the next star
 - **Journeys:**
   1. Open the sort menu and pick "Total, highest first". The rows reorder, the entry is checked, and the URL holds the sort.
   2. Click another column's header. No entry is checked.
-  3. On the large grid, an order no index answers is unavailable and shows its reason.
+  3. On the large grid, an order the demo refuses shows its message after the request.
   4. Apply a preset view. Its name shows on the trigger, and it can't be renamed or deleted.
   5. Change a filter, then save as a new view. The preset is unchanged.
 - **Done:** every journey passes both ways and every check passes.
@@ -211,7 +211,7 @@ Each phase is one commit series, checked and driven by hand before the next star
 - **Build:** `headerExtra`, `headerMenuItems` and `filledFields` end to end.
 - **Journeys:**
   1. The small grid shows a filled percent under two columns. Add a filter. Both change with the count.
-  2. On the large grid, with its indexes enforced, filled counts are unavailable and say why.
+  2. On a grid whose functions leave out the totals, no filled counts show.
   3. Open a column menu and pick the demo's own item. Its callback fires with that field.
 - **Done:** every journey passes both ways, and the database checks pass.
 

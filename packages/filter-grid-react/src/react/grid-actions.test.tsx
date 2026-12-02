@@ -10,6 +10,7 @@ import {
   type GridRow,
 } from "@kikstart/filter-grid";
 import { createMemorySource } from "@kikstart/filter-grid/memory";
+import { toFunctions } from "./functions.fixture.ts";
 
 import { NO_PERSISTENCE } from "../components/column-state.ts";
 import {
@@ -75,7 +76,7 @@ function mount(
   const html = renderToStaticMarkup(
     <StaticFilterGridProvider
       def={DEF}
-      source={source}
+      server={toFunctions(source)}
       scope={{ filters: [] }}
       queryString={queryString}
       columnPersistence={NO_PERSISTENCE}
@@ -170,7 +171,7 @@ describe("the reorder availability", () => {
     renderToStaticMarkup(
       <StaticFilterGridProvider
         def={def}
-        source={createMemorySource(def, listRows())}
+        rows={listRows()}
         queryString={queryString}
         columnPersistence={NO_PERSISTENCE}
       >
@@ -215,7 +216,7 @@ describe("the selection a host reads", () => {
     renderToStaticMarkup(
       <StaticFilterGridProvider
         def={DEF}
-        source={createMemorySource(DEF, listRows())}
+        rows={listRows()}
         scope={{
           filters: [{ field: "category", op: "any_of", values: ["a"] }],
         }}

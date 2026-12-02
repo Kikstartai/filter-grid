@@ -15,6 +15,7 @@ import {
   type QueryStore,
 } from "@kikstart/filter-grid";
 import { createMemorySource } from "@kikstart/filter-grid/memory";
+import { toFunctions } from "./functions.fixture.ts";
 
 import { NO_PERSISTENCE } from "../components/column-state.ts";
 import { TEST_GRID_DEF, TEST_ROWS } from "../components/fields.fixture.ts";
@@ -78,7 +79,7 @@ function renderAt(search: string) {
     <NuqsTestingAdapter searchParams={search}>
       <FilterGridProvider
         def={DEF}
-        source={source}
+        rows={TEST_ROWS}
         columnPersistence={NO_PERSISTENCE}
       >
         <Readout />
@@ -206,7 +207,7 @@ describe("the provider under a nuqs adapter", () => {
       renderToStaticMarkup(
         <FilterGridProvider
           def={DEF}
-          source={source}
+          rows={TEST_ROWS}
           columnPersistence={NO_PERSISTENCE}
         >
           <Readout />
@@ -242,7 +243,7 @@ describe("two grids on one page", () => {
       <NuqsTestingAdapter searchParams="?a.f.status.any_of=open&a.q=acme&b.f.status.any_of=done&b.layout=list&q=stray">
         <FilterGridProvider
           def={DEF}
-          source={source}
+          rows={TEST_ROWS}
           urlPrefix="a"
           columnPersistence={NO_PERSISTENCE}
         >
@@ -250,7 +251,7 @@ describe("two grids on one page", () => {
         </FilterGridProvider>
         <FilterGridProvider
           def={DEF}
-          source={source}
+          rows={TEST_ROWS}
           urlPrefix="b"
           columnPersistence={NO_PERSISTENCE}
         >
@@ -322,7 +323,7 @@ describe("the actions", () => {
     renderToStaticMarkup(
       <StaticFilterGridProvider
         def={DEF}
-        source={counting}
+        server={toFunctions(counting)}
         queryString=""
         columnPersistence={NO_PERSISTENCE}
       >
@@ -349,7 +350,7 @@ describe("the static provider", () => {
       read(
         <StaticFilterGridProvider
           def={DEF}
-          source={source}
+          rows={TEST_ROWS}
           urlPrefix="b"
           queryString="f.region.any_of=north&b.f.region.any_of=south&b.layout=list"
           columnPersistence={NO_PERSISTENCE}
@@ -368,7 +369,7 @@ describe("the static provider", () => {
       read(
         <StaticFilterGridProvider
           def={DEF}
-          source={source}
+          rows={TEST_ROWS}
           queryString="f.region.any_of=south&layout=list"
           columnPersistence={NO_PERSISTENCE}
         >

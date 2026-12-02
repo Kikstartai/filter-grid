@@ -57,7 +57,7 @@ The one interface between the stores and the data. The stores and the React adap
 - **A server grid** is given `GridFunctions`. `rows(query, signal)` is required and answers `{ rows, nextCursor }` for a `PageQuery` (the query plus `limit`). The rest are optional, each lighting up its feature only when supplied: `count` (`{ count, capped }` for a `CountQuery` with `exact`), `totals`, `facets`, `options`, `groups`, `export`, `saveEdits`, `changeLane`, `reorderRow` and `transitions`. `createServerSource(def, functions)` adapts them to a `DataSource`.
 - **Refusals.** Any function may refuse by throwing or by returning a problem `{ code, params }`. The adapter turns either into a `SourceError`; the store that called it keeps what it had and holds the problem, and the React layer shows the message for its code from `messages.tsx`. An aborted request is no refusal and shows nothing.
 - **Results.** A count is `capped` or exact; a total is available or unavailable with a code; groups carry `truncated`, and a header may hold `children`.
-- **Browser bounds.** `pageSize` (default 50), `editLimit` (default 500) and the `editable` fields are provider props. Every other limit (a count cap, an export ceiling, a statement timeout) is the application's, inside its functions.
+- **Browser bounds.** `pageSize` (default 500), `editLimit` (default 500) and the `editable` fields are provider props. Every other limit (a count cap, an export ceiling, a statement timeout) is the application's, inside its functions.
 
 ### Store
 

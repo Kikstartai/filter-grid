@@ -11,7 +11,7 @@ export {
   useRowsState,
   useLabelState,
   useFilterChips,
-  useLimitsState,
+  useFeatures,
   useGridLayout,
   useAvailability,
   useAvailabilityState,

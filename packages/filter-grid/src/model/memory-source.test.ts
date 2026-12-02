@@ -45,7 +45,7 @@ describe("the in-memory source", () => {
     };
     const first = await source.fetchPage(query, 3, signal);
     expect(first.rows.map((row) => row.total)).toEqual([2000, 1800, 1600]);
-    expect(first.hasNext).toBe(true);
+    expect(first.nextCursor).not.toBeNull();
     const second = await source.fetchPage(
       { ...query, cursor: first.nextCursor },
       3,
@@ -75,7 +75,7 @@ describe("the in-memory source", () => {
       false,
       signal,
     );
-    expect(byName).toEqual({ count: 8, capped: false, source: "exact" });
+    expect(byName).toEqual({ count: 8, capped: false });
     const byNumber = await source.fetchPage(
       { ...BASE, search: "1017" },
       10,
@@ -105,14 +105,12 @@ describe("the in-memory source", () => {
         available: true,
         sum: done.reduce((sum, index) => sum + (index + 1) * 100, 0),
         rows: 10,
-        source: "live",
       },
       {
         field: "number",
         available: true,
         sum: done.reduce((sum, index) => sum + 1000 + index, 0),
         rows: 10,
-        source: "live",
       },
     ]);
   });
@@ -332,4 +330,20 @@ describe("filter rows properties", () => {
     },
     FC_TIMEOUT,
   );
+});
+
+describe("rows still on their way", () => {
+  test("every read waits for them, then answers as an array would", async () => {
+    let resolve: (rows: GridRow[]) => void = () => undefined;
+    const pending = new Promise<GridRow[]>((done) => {
+      resolve = done;
+    });
+    const source = createMemorySource(TEST_DEF, pending);
+    const page = source.fetchPage(defaultQuery(TEST_DEF), 10, signal);
+    const count = source.fetchCount(defaultQuery(TEST_DEF), true, signal);
+    resolve([{ id: "a", total: 1 }]);
+    expect((await page).rows).toEqual([{ id: "a", total: 1 }]);
+    expect(await count).toEqual({ count: 1, capped: false });
+    expect(source.capabilities.holdsAllRows).toBe(true);
+  });
 });

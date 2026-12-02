@@ -3,17 +3,22 @@ import {
   type FieldOption,
   type OptionSearch,
 } from "@kikstart/filter-grid";
+
+import { getSqlExecutor } from "@/lib/pg-executor";
+import { createGridHandler } from "@/server/grid/grid-handler";
 import {
-  createGridHandler,
   escapeLike,
   QueryRejected,
   type SqlQuery,
-} from "@kikstart/filter-grid-postgres";
-
-import { executeSql } from "@/lib/db";
+} from "@/server/grid/sql-builder";
 
 import { ORDERS_API, ORDERS_GRID_DEF } from "./orders-grid-def";
 import { changeOrderStatus, moveOrderRank } from "./orders-moves";
+import { ORDERS_SERVER_DEF } from "./orders-server-def";
+
+export const ORDER_EDITABLE_FIELDS = ["note"];
+
+const executeSql = getSqlExecutor(ORDERS_SERVER_DEF.statementTimeoutMs);
 
 const CUSTOMER_FIELD = "customer_id";
 const OPTION_LIMIT = 20;
@@ -69,7 +74,7 @@ async function listStatusTransitions(
 }
 
 export const handleOrdersRequest = createGridHandler({
-  def: ORDERS_GRID_DEF,
+  def: ORDERS_SERVER_DEF,
   execute: executeSql,
   basePath: ORDERS_API,
   options: listOrderOptions,
@@ -78,4 +83,5 @@ export const handleOrdersRequest = createGridHandler({
     change: (id, to) => changeOrderStatus(executeSql, id, to),
     reorder: (move) => moveOrderRank(executeSql, move),
   },
+  edit: { fields: ORDER_EDITABLE_FIELDS },
 });

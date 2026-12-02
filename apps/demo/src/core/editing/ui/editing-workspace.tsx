@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 
-import { memoryCapabilities } from "@kikstart/filter-grid/memory";
+import { listGridCapabilities } from "@kikstart/filter-grid";
 import type { LayoutOption } from "@kikstart/filter-grid-react/ui";
 
 import { ByKikstart, SiteBrand } from "@/lib/site-brand";
@@ -38,7 +38,7 @@ export function EditingWorkspace() {
         fallback={
           <WorkspaceSkeleton
             def={EDITING_GRID_DEF}
-            capabilities={memoryCapabilities(EDITING_GRID_DEF)}
+            capabilities={listGridCapabilities(EDITING_GRID_DEF, true)}
             fields={EDITING_FILTER_FIELDS}
           />
         }

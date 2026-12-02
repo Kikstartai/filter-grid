@@ -3,7 +3,6 @@ import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import type { GridRow, QueryScope, BaseGridDef } from "@kikstart/filter-grid";
-import { createMemorySource } from "@kikstart/filter-grid/memory";
 
 import { CardList } from "../components/card-list.tsx";
 import { NO_PERSISTENCE } from "../components/column-state.ts";
@@ -53,7 +52,6 @@ const ROWS: GridRow[] = [
   },
 ];
 
-const source = createMemorySource(DEF, ROWS);
 const noop = () => undefined;
 
 function render(
@@ -64,7 +62,7 @@ function render(
   return renderToStaticMarkup(
     <StaticFilterGridProvider
       def={DEF}
-      source={source}
+      rows={ROWS}
       scope={scope}
       queryString={queryString}
       columnPersistence={NO_PERSISTENCE}
@@ -305,7 +303,7 @@ describe("the chips of the new filters", () => {
       >
         <StaticFilterGridProvider
           def={DEF}
-          source={source}
+          rows={ROWS}
           queryString="f.size.greater_than=5&f.name.starts_with=inv&f.starred.any_of=true&f.rate.not_equals=2"
           columnPersistence={NO_PERSISTENCE}
         >

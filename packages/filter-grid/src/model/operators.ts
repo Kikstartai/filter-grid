@@ -20,58 +20,33 @@ export const OPERATOR_VALUES = [
 
 export type OperatorValue = (typeof OPERATOR_VALUES)[number];
 
-export type IndexType = "filter" | "sort" | "text" | "array";
-
 export interface OperatorDef {
   value: OperatorValue;
   filterTypes: readonly FilterType[];
-  indexTypes: readonly IndexType[] | null;
 }
 
 const COMPARED = ["number", "date"] as const;
 const SETS = ["choice", "array"] as const;
-const TEXT_INDEX = ["text"] as const;
-const SORT_INDEX = ["sort"] as const;
 
 export const OPERATORS = {
-  equals: {
-    value: "one",
-    filterTypes: ["text", ...COMPARED],
-    indexTypes: ["filter", "sort"],
-  },
-  not_equals: {
-    value: "one",
-    filterTypes: ["text", ...COMPARED],
-    indexTypes: null,
-  },
-  contains: { value: "one", filterTypes: ["text"], indexTypes: TEXT_INDEX },
-  not_contains: { value: "one", filterTypes: ["text"], indexTypes: null },
-  starts_with: { value: "one", filterTypes: ["text"], indexTypes: TEXT_INDEX },
-  ends_with: { value: "one", filterTypes: ["text"], indexTypes: TEXT_INDEX },
-  greater_than: { value: "one", filterTypes: COMPARED, indexTypes: SORT_INDEX },
-  greater_or_equal: {
-    value: "one",
-    filterTypes: COMPARED,
-    indexTypes: SORT_INDEX,
-  },
-  less_than: { value: "one", filterTypes: COMPARED, indexTypes: SORT_INDEX },
-  less_or_equal: {
-    value: "one",
-    filterTypes: COMPARED,
-    indexTypes: SORT_INDEX,
-  },
-  between: { value: "pair", filterTypes: COMPARED, indexTypes: SORT_INDEX },
-  not_between: { value: "pair", filterTypes: COMPARED, indexTypes: null },
-  in_period: { value: "preset", filterTypes: ["date"], indexTypes: SORT_INDEX },
-  any_of: { value: "list", filterTypes: SETS, indexTypes: ["filter", "array"] },
-  none_of: { value: "list", filterTypes: SETS, indexTypes: null },
-  all_of: { value: "list", filterTypes: ["array"], indexTypes: ["array"] },
-  blank: { value: "none", filterTypes: FILTER_TYPES, indexTypes: ["filter"] },
-  not_blank: {
-    value: "none",
-    filterTypes: ["text", ...COMPARED, "choice"],
-    indexTypes: ["filter"],
-  },
+  equals: { value: "one", filterTypes: ["text", ...COMPARED] },
+  not_equals: { value: "one", filterTypes: ["text", ...COMPARED] },
+  contains: { value: "one", filterTypes: ["text"] },
+  not_contains: { value: "one", filterTypes: ["text"] },
+  starts_with: { value: "one", filterTypes: ["text"] },
+  ends_with: { value: "one", filterTypes: ["text"] },
+  greater_than: { value: "one", filterTypes: COMPARED },
+  greater_or_equal: { value: "one", filterTypes: COMPARED },
+  less_than: { value: "one", filterTypes: COMPARED },
+  less_or_equal: { value: "one", filterTypes: COMPARED },
+  between: { value: "pair", filterTypes: COMPARED },
+  not_between: { value: "pair", filterTypes: COMPARED },
+  in_period: { value: "preset", filterTypes: ["date"] },
+  any_of: { value: "list", filterTypes: SETS },
+  none_of: { value: "list", filterTypes: SETS },
+  all_of: { value: "list", filterTypes: ["array"] },
+  blank: { value: "none", filterTypes: FILTER_TYPES },
+  not_blank: { value: "none", filterTypes: ["text", ...COMPARED, "choice"] },
 } as const satisfies Record<string, OperatorDef>;
 
 export type FilterOp = keyof typeof OPERATORS;
@@ -90,13 +65,11 @@ export function getOperatorValue(op: FilterOp): OperatorValue {
   return OPERATORS[op].value;
 }
 
-export function listIndexTypes(op: FilterOp): readonly IndexType[] {
-  return OPERATORS[op].indexTypes ?? [];
-}
-
-export const TEXT_MATCH_OPS = FILTER_OPS.filter((op) =>
-  listIndexTypes(op).includes("text"),
-);
+export const TEXT_MATCH_OPS: FilterOp[] = [
+  "contains",
+  "starts_with",
+  "ends_with",
+];
 
 export function resolveFilterType(field: BaseFieldDef): FilterType {
   if (field.type === "array") {

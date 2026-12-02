@@ -6,12 +6,7 @@ import type { BaseFieldDef, GridRow, GridValue } from "./grid-def.ts";
 import { validateFilterOps, validateQueryValues } from "./query-validate.ts";
 import { resolveFilterType } from "./operators.ts";
 import type { QueryState } from "./query-state.ts";
-import {
-  createTestSource,
-  settle,
-  TEST_DEF,
-  TEST_INDEXES,
-} from "./grid-def.fixture.ts";
+import { createTestSource, settle, TEST_DEF } from "./grid-def.fixture.ts";
 import {
   BLANK_GROUP,
   createGroupStore,
@@ -29,13 +24,11 @@ import {
   getWideField,
   WIDE_DEF,
 } from "./query.fixture.ts";
-import { listGridCapabilities } from "./indexes.ts";
-import type { IndexedGridDef } from "./grid-def.ts";
+import { listGridCapabilities } from "./capabilities.ts";
 import { createMemorySource } from "./memory-source.ts";
 import {
   applyAction,
   defaultQuery,
-  explainUnavailable,
   listAvailability,
 } from "./query-actions.ts";
 import { createQueryStore } from "./query-store.ts";
@@ -43,11 +36,7 @@ import { createRowStore } from "./row-store.ts";
 import { decodeQuery, encodeQuery } from "./query-url.ts";
 import type { GroupHeader } from "./data-source.ts";
 
-const DEF: IndexedGridDef = {
-  ...TEST_DEF,
-  enforceIndexes: false,
-  indexes: TEST_INDEXES,
-};
+const DEF = TEST_DEF;
 const BASE = defaultQuery(DEF);
 const CAPABILITIES = listGridCapabilities(DEF);
 const signal = new AbortController().signal;
@@ -68,10 +57,13 @@ const ROWS: GridRow[] = Array.from({ length: 12 }, (_, index) => ({
 }));
 
 describe("what may be grouped", () => {
-  const off = listGridCapabilities({ ...DEF, enforceIndexes: true });
-
-  test("a declared choice or text field groups; a client grid groups by every one", () => {
-    expect(CAPABILITIES.groupFields).toEqual(["status", "region"]);
+  test("every choice or text field groups, on a server grid and a client grid alike", () => {
+    expect(CAPABILITIES.groupFields).toEqual([
+      "status",
+      "region",
+      "name",
+      "note",
+    ]);
     expect(createMemorySource(TEST_DEF, []).capabilities.groupFields).toEqual([
       "status",
       "region",
@@ -80,15 +72,15 @@ describe("what may be grouped", () => {
     ]);
   });
 
-  test("with indexes not enforced a group joins any filter, the search and Match any", () => {
+  test("a group joins any filter, the search and Match any", () => {
     expect(listAvailability(DEF, BASE, CAPABILITIES).groups).toEqual(
       CAPABILITIES.groupFields,
     );
     expect(
-      CAPABILITIES.canRun({ ...BASE, search: "abc", group: ["status"] }),
+      CAPABILITIES.allows({ ...BASE, search: "abc", group: ["status"] }),
     ).toBe(true);
     expect(
-      CAPABILITIES.canRun({
+      CAPABILITIES.allows({
         ...BASE,
         combine: "or",
         filters: [
@@ -98,14 +90,6 @@ describe("what may be grouped", () => {
         group: ["region", "status"],
       }),
     ).toBe(true);
-  });
-
-  test("with indexes enforced no group is available, with its reason", () => {
-    expect(listAvailability(DEF, BASE, off).groups).toEqual([]);
-    expect(off.canRun({ ...BASE, group: ["status"] })).toBe(false);
-    expect(
-      explainUnavailable(BASE, { type: "group", field: "region" }, off),
-    ).toEqual({ code: "group_unindexed", field: "region", op: null });
   });
 
   test("the action, the URL and the chip", () => {
@@ -147,9 +131,9 @@ describe("review fixes", () => {
         { field: "region", op: "any_of", values: ["north"] },
       ],
     };
-    expect(memory.canRun(either)).toBe(true);
-    expect(memory.canRun({ ...either, group: ["status"] })).toBe(true);
-    expect(memory.canRun({ ...BASE, combine: "or", group: ["status"] })).toBe(
+    expect(memory.allows(either)).toBe(true);
+    expect(memory.allows({ ...either, group: ["status"] })).toBe(true);
+    expect(memory.allows({ ...BASE, combine: "or", group: ["status"] })).toBe(
       true,
     );
   });
@@ -208,7 +192,6 @@ describe("review fixes", () => {
             () =>
               resolve({
                 groups: [header("open", 1)],
-                source: "live",
                 truncated: false,
               }),
             5,
@@ -289,7 +272,6 @@ describe("the group store", () => {
     const source = createTestSource(CAPABILITIES, {
       fetchGroups: async () => ({
         groups: [header("done", 4), header("open", 8)],
-        source: "live",
         truncated: false,
       }),
       fetchPage: async (query) => {
@@ -318,7 +300,7 @@ describe("the group store", () => {
     groupStore.subscribe(() => undefined);
     await settle();
     const state = groupStore.getState();
-    expect(state).toMatchObject({ loaded: true, source: "live" });
+    expect(state).toMatchObject({ loaded: true });
     expect(state.groups.map((group) => group.header.value)).toEqual([
       "open",
       "done",
@@ -384,17 +366,16 @@ describe("the group store", () => {
     let pages = 0;
     const headersOnly = {
       ...CAPABILITIES,
-      canRun: (query: QueryState) => query.group.length > 0,
+      allows: (query: QueryState) => query.group.length > 0,
     };
     const source = createTestSource(headersOnly, {
       fetchGroups: async () => ({
         groups: [header("nowhere", 1)],
-        source: "live",
         truncated: false,
       }),
       fetchPage: async () => {
         pages += 1;
-        return { rows: [], nextCursor: null, hasNext: false };
+        return { rows: [], nextCursor: null };
       },
     });
     const groupStore = createGroupStore(DEF, source, {
@@ -426,7 +407,7 @@ describe("the in-memory source groups", () => {
       },
       signal,
     );
-    expect(result).toMatchObject({ source: "live", truncated: false });
+    expect(result).toMatchObject({ truncated: false });
     expect(result.groups).toEqual([
       {
         value: "north",
@@ -493,7 +474,7 @@ describe("the main row store and a group change", () => {
     const source = createTestSource(CAPABILITIES, {
       fetchPage: async () => {
         pages += 1;
-        return { rows: ROWS.slice(0, 2), nextCursor: null, hasNext: false };
+        return { rows: ROWS.slice(0, 2), nextCursor: null };
       },
     });
     const store = createQueryStore(DEF, CAPABILITIES, BASE);
@@ -552,13 +533,7 @@ describe("group properties", () => {
   );
 });
 
-const EVERY_FIELD_INDEXED: IndexedGridDef = {
-  ...WIDE_DEF,
-  indexes: WIDE_DEF.fields.map((field) => ({
-    filter: [field.key],
-    sort: ["created_at"],
-  })),
-};
+const EVERY_FIELD_INDEXED = WIDE_DEF;
 
 // A server reads each group value as Postgres writes it as text, which never puts a number in exponent form.
 function arbitraryServerCell(field: BaseFieldDef): fc.Arbitrary<GridValue> {

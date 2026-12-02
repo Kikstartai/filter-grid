@@ -8,18 +8,16 @@ import {
   type GridValue,
   type SaveEditsResult,
 } from "@kikstart/filter-grid";
-import {
-  createGridHandler,
-  type PostgresGridDef,
-  type SqlQuery,
-} from "@kikstart/filter-grid-postgres";
+import { createGridHandler } from "../src/server/grid/grid-handler";
+import { type ServerGridDef } from "../src/server/grid/server-def";
+import { type SqlQuery } from "../src/server/grid/sql-builder";
 
 const TABLE = "filter_grid_edit_probe";
 const A = "018f4b5e-0000-7000-8000-00000000000a";
 const B = "018f4b5e-0000-7000-8000-00000000000b";
 const GHOST = "018f4b5e-0000-7000-8000-0000000000ff";
 
-const PROBE: PostgresGridDef = {
+const PROBE: ServerGridDef = {
   id: "edit-probe",
   table: TABLE,
   defaultSort: [{ field: "seen_at", direction: "desc" }],

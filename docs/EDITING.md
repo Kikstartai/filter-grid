@@ -13,7 +13,7 @@ Editing must feel as fast and fluid as Excel or Google Sheets, and behave the wa
 
 Editing is always secondary to querying. Nothing about editing may weaken the query side:
 
-- The declared indexes and `enforceIndexes` still decide what is available, and while indexes are enforced the server still refuses what they do not answer.
+- Editing changes nothing about what the query can express; the application still answers, and refuses, every read.
 - Paging stays keyset.
 - Counts, totals and facets stay live and exact, because a save is an ordinary `UPDATE`.
 
@@ -23,7 +23,7 @@ Read mode behaves and performs exactly as it does today, and runs no editing cod
 
 ### Edit mode
 
-- An **Edit** button on the Grid view turns Edit mode on. The card list and lanes don't edit. The mode is kept in the URL (`edit=1`), never in a saved view.
+- An **Edit** button on the table layout turns Edit mode on. The list and the board don't edit. The mode is kept in the URL (`edit=1`), never in a saved view.
 - Edit mode shows only when the source can edit, which means the server declares editable fields.
 - An edit bar sits above the grid. See [The edit bar](#the-edit-bar).
 - The query controls are unavailable while in Edit mode, and Back discards the drafts with a notice. See [Unsaved changes](#unsaved-changes).
@@ -55,7 +55,7 @@ The costs are handled below: the query is locked while editing, Back says what i
 
 ### Freshness
 
-- While drafts exist, the view holds still: rows keep their places, and the count, totals and facets keep the values from before editing.
+- While drafts exist, the layout holds still: rows keep their places, and the count, totals and facets keep the values from before editing.
 - A row whose drafts no longer match the filters is marked as such.
 - The query is locked in Edit mode. See [Unsaved changes](#unsaved-changes). Grouping and manual order are unavailable too.
 
@@ -71,7 +71,7 @@ Nothing in the grid can change the query while in Edit mode, so nothing has to b
 
 ### Which cells can be edited
 
-- The server declares the editable fields, and the browser reads them from `GET /limits`. The browser never allows an edit the server would refuse.
+- The application names the editable fields in the provider's `editable` prop, and a server grid edits only when it supplies `saveEdits`. Its `saveEdits` checks every cell again.
 - The key and the manual-order field are never editable.
 - The lane field is editable only to the lanes its transitions allow, through the same transitions hook the board uses. Its list shows only those lanes.
 
@@ -266,18 +266,18 @@ Read-only cells must look read-only in Edit mode. Nothing about one may look lik
 
 ## Layers
 
-Editing lives in the existing packages, behind its own entry points, like `./http` and `./memory`. It's not a separate product or package. Core and React each gain a `./edit` entry, and the Postgres handler serves the edit route only when the application passes an `edit` option. An application that only reads never imports editing code: a test checks that no read entry point imports from `./edit`.
+Editing lives in the existing packages, behind its own entry points, like `./memory`. It's not a separate product or package. Core and React each gain a `./edit` entry, and a server grid edits through the application's `saveEdits` function. An application that only reads never imports editing code: a test checks that no read entry point imports from `./edit`.
 
 - **Core:**
   - Edit types and `validateCellValue` (type, `nullable`, options, array items, `maxValues`, length).
   - Strict parsing and formatting of cell text, shared by typing and paste.
   - A draft store keyed by row and field: drafts, undo history, invalid and failed cells. The `RowStore` stays read-only until a save succeeds.
   - `saveEdits` and `matchesRow` on every `DataSource`; editing in `createMemorySource` with its own editable fields.
-  - `editLimit` among the limits (set on `PostgresGridDef`, 500 by default), and edit mode on the query store.
-- **Postgres:**
-  - `POST /edit`, checked against the def and the editable fields before any SQL.
+  - `editLimit` as a provider prop (500 by default), and edit mode on the query store.
+- **The demo's server (not the library):**
+  - `POST /api/orders/edit`, checked against the def and the editable fields before any SQL.
   - One statement in one transaction that locks rows in key order and compares each expected value with the stored one. Every value is bound.
-  - An optional `edit.authorize` hook; the editable fields in `/limits`.
+  - An optional `edit.authorize` hook.
   - Errors are codes, never English.
 - **React:**
   - The Edit button, the edit bar with Save and Cancel, the unsaved-changes prompt (UI SDK's Alert Dialog) with the browser's leave warning, and read-only cells.
@@ -289,7 +289,7 @@ Editing lives in the existing packages, behind its own entry points, like `./htt
 ## Testing
 
 - **User journeys:** each phase lists step-by-step scripts of real clicks and key presses with the expected result. Each becomes a Playwright test using only real input: no double-click shortcuts, no focus or state set from code. Each is also driven by hand in the running app before the phase is reported done.
-- **Unit tests** in core, React and Postgres. The server route is tested with a fake SQL runner. Parsing has property tests for typing and paste.
+- **Unit tests** in core, React and the demo's server. The demo's route is tested with a fake SQL runner. Parsing has property tests for typing and paste.
 - **Database:** one test inside a transaction that always rolls back. Browser tests never write to Postgres.
 - **Read mode:** the full checks in `AGENTS.md` must show it unchanged.
 
@@ -323,7 +323,7 @@ Measured in the browser on the production build, by a script that types and tabs
 
 ### Phase 1: foundations (built)
 
-- **Build:** everything in [Layers](#layers) for core, Postgres and the demo; the draft store; Save and Cancel end to end; and in React, the Edit button, the edit bar, the unsaved-changes prompt, read-only cells, selecting, and a plain text editor with every key in [Behaviour](#behaviour) that applies to text.
+- **Build:** everything in [Layers](#layers) for core, React and the demo; the draft store; Save and Cancel end to end; and in React, the Edit button, the edit bar, the unsaved-changes prompt, read-only cells, selecting, and a plain text editor with every key in [Behaviour](#behaviour) that applies to text.
 - **Lag:** the measurement script and its report.
 - **Docs:** update `docs/FEATURES.md`, `docs/DESIGN.md` and `README.md` to the built design, and remove the old planned-editing text.
 - **Not in phase 1:** the other editors, copy, cut and paste, and range edits.
@@ -331,7 +331,7 @@ Measured in the browser on the production build, by a script that types and tabs
   1. Press Edit. Click the Title cell in row 1, type "Hello", press Tab, type "World", press Enter. Two cells show changed marks, the edit bar says 2 changes, and the count and totals haven't moved.
   2. Press Save. The values are saved, Edit mode ends, and the rows, count and totals reload.
   3. Press Edit, change a cell, press Cancel. The cell shows its old value and Edit mode ends.
-  4. Press Edit and change a cell. The facets and the view switch are unavailable, with "Leave Edit mode to change this." Press Back: Edit mode ends, the draft is gone, the grid says "1 unsaved change was discarded.", and the URL is not written again.
+  4. Press Edit and change a cell. The facets and the layout switch are unavailable, with "Leave Edit mode to change this." Press Back: Edit mode ends, the draft is gone, the grid says "1 unsaved change was discarded.", and the URL is not written again.
   5. Press Edit, click a read-only cell and type. Nothing changes, and the cell says why.
   6. With a cell changed elsewhere since loading, change it and press Save. Nothing is saved, the cell shows the conflict and its current value, Keep mine then Save succeeds.
   7. Press Edit, select a Title cell, press Enter, type "!", press Left twice, type "?", press Escape. The cell shows its old value, still selected, with no draft.
@@ -360,7 +360,7 @@ Every journey above passes as a real-input Playwright test in `apps/demo/e2e/edi
 - **Conflicts.** The cell shows the value it now holds and opens a popover with Keep mine and Take theirs; the edit bar offers both for the selected cell and for all.
 - **Leaving.** The store refuses query and layout changes in Edit mode, so the only change that reaches the query is a navigation, which comes in as a `replace` and is never refused. The session watches the store: a navigation that leaves Edit mode or moves the query discards the drafts, announces it and hands the count to `EditableDataGrid` for the notice. A link to another page is held for the prompt before anything happens, and closing the tab gets the browser's warning. No history entry is added or rewritten.
 - **Enter with Ctrl** does nothing yet: it belongs to range edits.
-- **The lane field** edits on the server only when the handler has `moves` and `edit.authorize` both, because a lane edit is one `UPDATE` and never calls `moves.change`.
+- **The lane field** edits on the demo's server only when its handler has `moves` and `edit.authorize` both, because a lane edit is one `UPDATE` and never calls `moves.change`.
 - **While a save is in flight** the cells take no keys and Cancel waits, so no draft is made that the save would drop.
 - **A grouped query** never holds Edit mode: grouping from a saved view or the URL turns it off, asking first when drafts exist.
 - **After a save** the first page is loaded again; rows from later pages load as the grid scrolls.

@@ -67,7 +67,7 @@ Before using ui-sdk, follow the ui-sdk skill if it's installed (`.agents/skills/
 - An index is `{ filter, sort }`, `{ text }` or `{ array }`; each `OPERATORS` entry names the kinds that answer it. A text or an array field may have an index of its own (`{ text: "name" }`, `{ array: "tags" }`). A filter it answers keeps the grid's order and paging and runs under the search budget; beside any narrowed part it joins the narrowed set.
 - A scope is a wrapper around a data source (`withScope`), never part of the query, the URL or the chips, and it withdraws Match any.
 - Intent the browser alone understands (`none_of` on fixed values, `in_period`) stays in the query and the URL and is turned into literal filters at the data source by `withLiteralFilters`. The server never accepts it.
-- Limits are `GridLimits`, set on the server and read by the browser from its responses. No package hard-codes a cap the handler can override.
+- Limits are `GridLimits`, set on the server and served by `/limits` as `SourceLimits` (`GridLimits` plus the `editable` fields), which the browser reads through `useLimitsState()`. No package hard-codes a cap the handler can override.
 - One def per grid; each package reads its slice. The types are layers with unique names: core `BaseGridDef` and `BaseFieldDef`, react `GridDef` and `FieldDef` (plus `cell`), postgres `PostgresGridDef` (plus `table`, `indexes`, `aggregateTable`). A grid def constant ends in `_GRID_DEF`.
 - There is one query contract, in core. The other two packages import it and never copy it.
 - Core imports no React, no DOM global and no `pg`. The postgres package imports no React and no `pg`.

@@ -213,7 +213,7 @@ export interface MemorySourceOptions {
   editLimit?: number;
 }
 
-function checkEdit(
+function validateEdit(
   def: BaseGridDef,
   editable: string[],
   transitions: [string, string][],
@@ -424,7 +424,8 @@ export function createMemorySource(
       const transitions = listAllTransitions(def);
       const failures = edits.flatMap(
         (edit) =>
-          checkEdit(def, editable, transitions, byId.get(edit.id), edit) ?? [],
+          validateEdit(def, editable, transitions, byId.get(edit.id), edit) ??
+          [],
       );
       if (failures.length > 0) {
         return { saved: false, failures };

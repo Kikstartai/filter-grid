@@ -134,7 +134,7 @@ A client grid holds its rows in memory and takes every feature with no limit.
 
 Text cells edit today. The design, the keys and the plan for the other editors are in [`EDITING.md`](EDITING.md).
 
-- **Edit mode.** An Edit button on the grid view turns it on; it is in the URL (`edit=1`) and never in a saved view. It is offered only when the source declares editable fields.
+- **Edit mode.** An Edit button on the grid view turns it on; it is in the URL (`edit=1`) and never in a saved view. It is allowed only when the source declares editable fields.
 - **Drafts.** Edits stay in the browser until Save. A changed cell is marked; typing the old value back removes the draft. Nothing goes to the network while typing.
 - **Save and Cancel.** Save sends every draft in one request and the server writes all of them or none. Cancel drops them. Both leave Edit mode with the same cell selected.
 - **The view holds still.** While drafts exist the rows keep their places and the count, totals and facets keep their values; a row that no longer matches the filters is marked. After Save they reload.

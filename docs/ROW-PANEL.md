@@ -17,7 +17,7 @@ Opening a row must feel like a reading pane: one click or key, the panel is ther
 
 The same one as editing: nothing here may weaken the query side.
 
-- Indexes still decide what is offered. A named sort or a preset view that no index answers is held with its reason, never hidden and never run.
+- Indexes still decide what is allowed. A named sort or a preset view that no index answers is unavailable with its reason, never hidden and never run.
 - Every request stays bounded. The panel adds one read, by key.
 - A grid that uses none of this renders and loads exactly what it does today.
 
@@ -38,7 +38,7 @@ While the panel is open it shows the active row, as the reading pane in Outlook 
 
 - The arrow keys, Page Up, Page Down and a click on any cell move the active cell as always, and the panel changes to that row.
 - The change is immediate, with no animation and no loading state for the fields: the row is already in the browser.
-- **Previous** and **Next** buttons in the panel's header step one row and scroll it into view. They are held at the first and last loaded row.
+- **Previous** and **Next** buttons in the panel's header step one row and scroll it into view. They are unavailable at the first and last loaded row.
 - The open row is marked in the grid.
 - Group headers and Load more rows aren't rows. The panel keeps its row while one is active.
 
@@ -54,7 +54,7 @@ While the panel is open it shows the active row, as the reading pane in Outlook 
 - The open row's key is kept in the URL (`row=<key>`), under the grid's `urlPrefix`. A reload or a shared link opens the same row. It is never part of a saved view.
 - Opening pushes a history entry, so Back closes the panel. Following replaces it.
 - A row that isn't among the loaded rows (after a reload, or a link to a row far down) is read by its key. See [Layers](#layers).
-- **The row no longer matches.** After a filter, sort or search change, the panel keeps its row and says "Not in these results". Previous and Next are held.
+- **The row no longer matches.** After a filter, sort or search change, the panel keeps its row and says "Not in these results". Previous and Next are unavailable.
 - **The row is gone**, or the scope doesn't hold it: the panel says "This row wasn't found", with the close button.
 
 ### Content
@@ -85,7 +85,7 @@ While the panel is open it shows the active row, as the reading pane in Outlook 
 - One toolbar button opens a menu of named orders, such as "Revenue, highest first". Each is a label and one to three sort columns.
 - The application passes them as a layout prop on the bound component, like `fields`. They are never in the def.
 - The first entry is the default order, the def's `defaultSort`.
-- An order the source can't run now is held with its reason, as a header sort is.
+- An order the source can't run now is unavailable with its reason, as a header sort is.
 - When the query's sort matches an entry, it is checked. When it matches none (a header click), nothing is checked and the button shows the sort is custom.
 - The existing sort select, header clicks and header menu stay.
 
@@ -93,7 +93,7 @@ While the panel is open it shows the active row, as the reading pane in Outlook 
 
 - The application passes views of its own: a name, a query string and optional column state. They list above the user's saved views, with no rename or delete.
 - Applying one is applying a saved view. The trigger shows the applied name, as it does today.
-- A preset no index answers is held with its reason.
+- A preset no index answers is unavailable with its reason.
 - A user can change a preset's query and save the result as a view of their own.
 
 ### Coverage
@@ -201,7 +201,7 @@ Each phase is one commit series, checked and driven by hand before the next star
 - **Journeys:**
   1. Open the sort menu and pick "Total, highest first". The rows reorder, the entry is checked, and the URL holds the sort.
   2. Click another column's header. No entry is checked.
-  3. On the large grid, an order no index answers is held and shows its reason.
+  3. On the large grid, an order no index answers is unavailable and shows its reason.
   4. Apply a preset view. Its name shows on the trigger, and it can't be renamed or deleted.
   5. Change a filter, then save as a new view. The preset is unchanged.
 - **Done:** every journey passes both ways and every check passes.

@@ -55,7 +55,7 @@ export function createLeaving(
 
   const discard = () => {
     const changes = drafts.getSummary().changes;
-    if (changes === 0) {
+    if (changes === 0 || core.status.get().saving) {
       return;
     }
     text.cancel();

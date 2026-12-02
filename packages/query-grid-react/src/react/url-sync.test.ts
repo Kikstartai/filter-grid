@@ -110,6 +110,13 @@ describe("createUrlSync", () => {
     expect(written).toHaveLength(1);
   });
 
+  test("a real URL that repeats a single-value key still matches the value nuqs reads from it", () => {
+    const { store, replaced, sync } = createHarness();
+    sync.navigate("q=apple", "q=apple&q=pear");
+    expect(replaced()).toBe(1);
+    expect(store.getQuery().search).toBe("apple");
+  });
+
   test("a URL the def cannot hold seeds the store and is not rewritten", () => {
     const { store, written, sync } = createHarness();
     store.dispatch(setStatus(["open"]));

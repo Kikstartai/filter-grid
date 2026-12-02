@@ -123,10 +123,13 @@ export function createQueryStore(
         change({ query: next, historyWrite: resolveHistoryWrite(action) });
       }
     },
-    setView: (view, historyWrite = "push") => {
+    setView: (view, historyWrite) => {
       const current = store.get();
       if (!current.edit && view !== current.view) {
-        change({ view, historyWrite });
+        change({
+          view,
+          historyWrite: historyWrite === "replace" ? "replace" : "push",
+        });
       }
     },
     replace: (

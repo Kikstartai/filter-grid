@@ -21,6 +21,12 @@ export function createUrlSync(
   write: UrlWriter,
 ): UrlSync {
   let known = queryString;
+  const canonical = (raw: string) =>
+    encodeUrlState(
+      query.def,
+      query.capabilities,
+      readUrlState(query.def, query.capabilities, raw),
+    );
   return {
     start: () =>
       query.subscribe(() => {
@@ -36,12 +42,12 @@ export function createUrlSync(
         known = next;
         return;
       }
-      if (location !== null && next !== location) {
+      const target = canonical(next);
+      if (location !== null && target !== canonical(location)) {
         return;
       }
-      const { def, capabilities } = query;
-      const state = readUrlState(def, capabilities, next);
-      known = encodeUrlState(def, capabilities, state);
+      const state = readUrlState(query.def, query.capabilities, next);
+      known = target;
       query.replace(state.query, state.view, "replace", state.edit);
     },
   };

@@ -290,8 +290,12 @@ export function EditableDataGrid({
   const [pressed, startTransition] = useTransition();
   const { query } = useQueryGridState();
   const [discarded, setDiscarded] = useState<Discarded | null>(null);
-  if (editing && discarded !== null) {
-    setDiscarded(null);
+  const [wasEditing, setWasEditing] = useState(editing);
+  if (editing !== wasEditing) {
+    setWasEditing(editing);
+    if (editing) {
+      setDiscarded(null);
+    }
   }
   const open = useOpenSession(editing ? module : null, (changes) =>
     setDiscarded({ changes, query: query.getQuery() }),

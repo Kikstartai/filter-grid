@@ -1,3 +1,5 @@
+import { listEditableFields } from "@kikstart/filter-grid";
+
 import {
   useCurrency,
   useLocale,
@@ -44,8 +46,8 @@ export function useEditText(): EditText {
 
 // The memory source checks the same fields, but a server grid edits only when it can save too.
 export function useEditable(): string[] {
-  const { editable, source } = useFilterGridMeta();
-  return source.features.saveEdits ? editable : [];
+  const { def, editable, source } = useFilterGridMeta();
+  return source.features.saveEdits ? listEditableFields(def, editable) : [];
 }
 
 export function useEditLimit(): number {

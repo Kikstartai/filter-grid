@@ -5,8 +5,11 @@ import {
   listFilterDefs,
   listSortDefs,
   resolveFilterField,
+  withRequiredFilters,
   type FilterDef,
 } from "./filter-defs.ts";
+import { listGridCapabilities } from "./capabilities.ts";
+import { defaultQuery } from "./query-actions.ts";
 import { TEST_DEF } from "./grid-def.fixture.ts";
 import type { BaseGridDef } from "./grid-def.ts";
 
@@ -80,5 +83,31 @@ describe("sort defs", () => {
       { name: "total", label: "Total", type: "number" },
       { name: "name", label: "Name", type: "text" },
     ]);
+  });
+});
+
+describe("a required filter", () => {
+  test("comes back with its initial values whenever the query lost it, and leaves a query that has it alone", () => {
+    const capabilities = listGridCapabilities(TEST_DEF, true);
+    const filters: FilterDef[] = [
+      {
+        name: "status",
+        type: "choice",
+        label: "Status",
+        required: true,
+        initialValues: ["open"],
+      },
+    ];
+    const base = defaultQuery(TEST_DEF);
+    expect(
+      withRequiredFilters(TEST_DEF, base, filters, capabilities).filters,
+    ).toEqual([{ field: "status", op: "any_of", values: ["open"] }]);
+    const chosen = {
+      ...base,
+      filters: [{ field: "status", op: "any_of" as const, values: ["done"] }],
+    };
+    expect(withRequiredFilters(TEST_DEF, chosen, filters, capabilities)).toBe(
+      chosen,
+    );
   });
 });

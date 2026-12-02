@@ -613,6 +613,9 @@ export const DEFAULT_MESSAGES: FilterGridMessages = {
     unknown_row: () => "That row no longer exists.",
     move_conflict: () =>
       "The rows changed while you moved this one, so they were refreshed.",
+    literal_required: ({ field, op }) =>
+      `${field} ${op} is resolved in the browser before it is sent.`,
+    invalid_query: () => "This grid cannot answer that query.",
     query_timeout: () =>
       "The query took too long. Narrow the filters and try again.",
     unsupported: () => "This grid does not answer that request.",

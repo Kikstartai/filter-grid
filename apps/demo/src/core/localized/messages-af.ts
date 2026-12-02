@@ -329,6 +329,10 @@ export const AF_MESSAGES: FilterGridMessages = {
     unknown_row: () => "Daardie ry bestaan nie meer nie.",
     move_conflict: () =>
       "Die rye het verander terwyl jy hierdie een geskuif het, dus is hulle verfris.",
+    literal_required: ({ field, op }) =>
+      `${field} ${op} word in die blaaier opgelos voordat dit gestuur word.`,
+    invalid_query: () =>
+      "Hierdie rooster kan nie daardie navraag beantwoord nie.",
     query_timeout: () =>
       "Die navraag het te lank geneem. Vernou die filters en probeer weer.",
     unsupported: () => "Hierdie rooster beantwoord nie daardie versoek nie.",

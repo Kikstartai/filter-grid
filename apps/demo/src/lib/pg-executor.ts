@@ -42,7 +42,7 @@ export function createDemoPool(
 
 const executors = new Map<number, SqlExecutor>();
 
-// A transaction pooler refuses startup parameters, so a pool for one passes null and runs with the role's timeout.
+// A transaction pooler refuses startup parameters: a pool for one passes null to createDemoPool and runs under the role's timeout; the demo connects directly.
 // One pool per statement timeout a grid asks for: the demo's grids share one value, so they share one pool.
 export function getSqlExecutor(
   statementTimeoutMs: number = DEFAULT_SERVER_LIMITS.statementTimeoutMs,

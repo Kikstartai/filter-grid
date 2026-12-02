@@ -6,6 +6,10 @@ import type { BaseGridDef, FilterDef, SortDef } from "@kikstart/filter-grid";
 
 import { NO_PERSISTENCE } from "../components/column-state.ts";
 import { TEST_GRID_DEF, TEST_ROWS } from "../components/fields.fixture.ts";
+import {
+  useFilterGridState,
+  type FilterGridState,
+} from "../react/filter-grid-context.tsx";
 import { StaticFilterGridProvider } from "../react/filter-grid-provider.tsx";
 import { DataGrid } from "./data-grid.tsx";
 import { FilterBar, FilterSidebar, SortControl } from "./filters.tsx";
@@ -169,5 +173,46 @@ describe("a field's sortable and filterable", () => {
     expect(html).toMatch(/data-header-sort="total"/);
     expect(html).not.toMatch(/data-header-sort="name"/);
     expect(html).not.toMatch(/data-header-sort="number"/);
+  });
+});
+
+describe("a required filter at the provider", () => {
+  test("is in the query from the start, and Reset or a cleared chip puts it back", () => {
+    const captured: FilterGridState[] = [];
+    function Capture() {
+      captured.push(useFilterGridState());
+      return null;
+    }
+    renderToStaticMarkup(
+      <StaticFilterGridProvider
+        def={TEST_GRID_DEF}
+        rows={TEST_ROWS}
+        filters={[
+          {
+            name: "region",
+            type: "choice",
+            label: "Area",
+            required: true,
+            initialValues: ["north"],
+          },
+        ]}
+        queryString=""
+        columnPersistence={NO_PERSISTENCE}
+      >
+        <Capture />
+      </StaticFilterGridProvider>,
+    );
+    const { query } = captured[0];
+    const region = () =>
+      query.getQuery().filters.filter((filter) => filter.field === "region");
+    expect(region()).toEqual([
+      { field: "region", op: "any_of", values: ["north"] },
+    ]);
+    query.dispatch({ type: "reset" });
+    expect(region()).toEqual([
+      { field: "region", op: "any_of", values: ["north"] },
+    ]);
+    query.dispatch({ type: "removeFilter", field: "region" });
+    expect(region()).toHaveLength(1);
   });
 });

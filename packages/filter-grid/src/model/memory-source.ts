@@ -336,6 +336,7 @@ function createPendingSource(
   options: MemorySourceOptions,
 ): DataSource {
   const ready = pending.then((rows) => createRowsSource(def, rows, options));
+  ready.catch(() => undefined);
   const now = createRowsSource(def, [], options);
   return {
     capabilities: now.capabilities,

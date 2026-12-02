@@ -63,7 +63,7 @@ export function createRowStore(
   const set = (patch: Partial<RowsState>) =>
     store.set({ ...store.get(), ...patch });
 
-  let kept: GridRow[] = [];
+  let kept: Pick<RowsState, "rows" | "pages"> = { rows: [], pages: 0 };
 
   const isSettled = () => !started || store.get().status !== "loading";
 
@@ -104,6 +104,7 @@ export function createRowStore(
         hasNext: page.nextCursor !== null,
         pages: state.pages + 1,
       });
+      kept = { rows: store.get().rows, pages: store.get().pages };
     } catch (error) {
       if (controller.signal.aborted || isAbort(error)) {
         return;
@@ -112,17 +113,13 @@ export function createRowStore(
       set({
         status: "error",
         error: toProblem(error),
-        ...(refusedFirst ? { rows: kept, hasNext: false } : {}),
+        ...(refusedFirst ? { ...kept, hasNext: false } : {}),
       });
     }
   };
 
-  // A refused first page keeps the rows the user was looking at, so a refusal never blanks the grid.
+  // A refused first page keeps the rows the last answered query showed, so a refusal never blanks the grid.
   const restart = () => {
-    const { rows } = store.get();
-    if (rows.length > 0) {
-      kept = rows;
-    }
     const initial = initialRowsState(queryStore.getQuery());
     insertedIds.clear();
     nextCursor = initial.query.cursor;

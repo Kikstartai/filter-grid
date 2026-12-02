@@ -34,19 +34,13 @@ function isParams(value: unknown): value is ProblemParams {
   );
 }
 
-// A row or a list is never a problem: a problem is exactly a string code beside its params.
+// A returned refusal is an object with a string code and an object of params, extra keys allowed, so a server's error body passes through as it came; a list never is one.
 export function isProblem(value: unknown): value is Problem {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     return false;
   }
-  const keys = Object.keys(value);
   const { code, params } = value as Partial<Problem>;
-  return (
-    keys.length === 2 &&
-    typeof code === "string" &&
-    code.length > 0 &&
-    isParams(params)
-  );
+  return typeof code === "string" && code.length > 0 && isParams(params);
 }
 
 export function toProblem(error: unknown): Problem {

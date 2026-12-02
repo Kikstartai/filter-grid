@@ -24,6 +24,9 @@ export function createLabelStore(
     }
   };
   const resolve = async (field: string, value: string) => {
+    if (!source.features.options) {
+      return;
+    }
     try {
       const options = await source.fetchOptions(
         field,

@@ -203,3 +203,32 @@ describe("the summaries' gate", () => {
     expect(done).toBe(true);
   });
 });
+
+describe("the rows a refusal keeps", () => {
+  test("are the last answered query's, even when it answered none", async () => {
+    let answer: "rows" | "none" | "refuse" = "rows";
+    const source = createTestSource(SERVER, {
+      fetchPage: async () => {
+        if (answer === "refuse") {
+          throw new SourceError("filter_not_indexed", { field: "note" });
+        }
+        return { rows: answer === "rows" ? ROWS : [], nextCursor: null };
+      },
+    });
+    const store = createQueryStore(TEST_DEF, SERVER, defaultQuery(TEST_DEF));
+    const rowStore = createRowStore(store, source, 50);
+    rowStore.subscribe(() => undefined);
+    await settle();
+    answer = "none";
+    store.dispatch({ type: "setSort", field: "total", direction: "asc" });
+    await settle();
+    answer = "refuse";
+    store.dispatch({ type: "setSort", field: "total", direction: "desc" });
+    await settle();
+    expect(rowStore.getState()).toMatchObject({
+      rows: [],
+      pages: 1,
+      status: "error",
+    });
+  });
+});

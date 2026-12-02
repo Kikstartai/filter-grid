@@ -22,6 +22,7 @@ import {
   buildCappedCountSql,
   buildExactCountSql,
   buildFacetSql,
+  buildGroupSql,
   buildPageSql,
   buildTotalSql,
   QueryRejected,
@@ -736,5 +737,17 @@ describe("a nullable sort column", () => {
         10,
       ),
     ).toThrow("sort_nullable field=note");
+  });
+});
+
+describe("a query the def cannot express", () => {
+  test("a search with no search fields, or a group on a field that is no group field, is refused before any SQL", () => {
+    const noSearch = { ...TEST_DEF, searchFields: [] };
+    expect(() =>
+      buildPageSql(noSearch, { ...defaultQuery(noSearch), search: "acme" }, 10),
+    ).toThrow("invalid_query");
+    expect(() =>
+      buildGroupSql(TEST_DEF, { ...defaultQuery(TEST_DEF), group: ["total"] }),
+    ).toThrow("invalid_query");
   });
 });

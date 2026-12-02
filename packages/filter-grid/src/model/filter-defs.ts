@@ -12,7 +12,8 @@ import {
   type FilterOp,
   type FilterType,
 } from "./operators.ts";
-import type { Filter } from "./query-state.ts";
+import type { Filter, QueryState } from "./query-state.ts";
+import { listAllowedOps, type DataSourceCapabilities } from "./capabilities.ts";
 
 export const FILTER_CONTROLS = [
   "text",
@@ -129,4 +130,32 @@ export function toDefFilter(
     case "none":
       return { field: name, op } as Filter;
   }
+}
+
+// A required filter is always active: a query that lost it, from a URL, a chip, Reset or a clear, gets its initial values back.
+export function withRequiredFilters(
+  def: BaseGridDef,
+  query: QueryState,
+  filters: FilterDef[],
+  capabilities: DataSourceCapabilities,
+): QueryState {
+  const added = listFilterDefs(def, filters).flatMap((filter) => {
+    if (
+      !filter.required ||
+      query.filters.some((item) => item.field === filter.name)
+    ) {
+      return [];
+    }
+    const [op] = listFilterDefOps(
+      listAllowedOps(capabilities, filter.name),
+      filter,
+    );
+    const seeded = op
+      ? toDefFilter(filter.name, op, filter.initialValues ?? [])
+      : null;
+    return seeded ? [seeded] : [];
+  });
+  return added.length === 0
+    ? query
+    : { ...query, filters: [...query.filters, ...added], cursor: null };
 }

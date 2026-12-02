@@ -1,4 +1,5 @@
 import {
+  listGridCapabilities,
   validateFilterOps,
   formatProblem,
   getField,
@@ -188,6 +189,9 @@ export function assertDeclared(def: ServerGridDef, query: QueryState): void {
   const unindexed = validateIndexedFields(def, query);
   if (unindexed) {
     throw new QueryRejected("not_indexed", unindexed.code, unindexed.params);
+  }
+  if (!listGridCapabilities(def).allows(query)) {
+    throw new QueryRejected("invalid_value", "invalid_query");
   }
   // The keyset compares the last row's sort values, so a column that may hold no value cannot page.
   const blank = query.sort.find((sort) => getField(def, sort.field)?.nullable);

@@ -84,7 +84,7 @@ Before using ui-sdk, follow the ui-sdk skill if it's installed (`.agents/skills/
 
 ## Demo
 
-- The orders grid is the reference server grid. Its functions call the demo's own route, which checks each filtered and sorted field against the demo's `ORDER_INDEXES` before any SQL (a filtered field must be named by some index, a sorted field must be in some index's `sort`), runs every statement under `SET LOCAL statement_timeout`, and maps a Postgres cancel from that timeout (`57014`) to `query_timeout`. Its move and edit SQL live in the demo too.
+- The orders grid is the reference server grid. Its functions call the demo's own route, which checks each filtered and sorted field against the demo's `ORDER_INDEXES` before any SQL (a filtered field must be named by some index, a sorted field must be in some index's `sort`), runs every statement under the grid's `statement_timeout` (a startup parameter of its pool, so no statement pays an extra round trip; a pool for a transaction pooler, which refuses startup parameters, passes `null`), and maps a Postgres cancel from that timeout (`57014`) to `query_timeout`. Its move and edit SQL live in the demo too.
 - Verify runtime changes with `/verify`, following `.agents/skills/verify/SKILL.md`.
 - Never force a subtree dynamic to satisfy the framework (`connection()`, `noStore`, `force-dynamic`, an `AtRequest`-style wrapper). A page renders static unless it reads real request data, and if a build complains, fix the cause, not the symptom.
 

@@ -339,6 +339,9 @@ export const AR_MESSAGES: FilterGridMessages = {
     transition_refused: ({ to }) => `النقل إلى ${to} غير مسموح.`,
     unknown_row: () => "هذا الصف لم يعد موجودًا.",
     move_conflict: () => "تغيّرت الصفوف أثناء نقل هذا الصف، لذا تم تحديثها.",
+    literal_required: ({ field, op }) =>
+      `يُحسب ${field} ${op} في المتصفح قبل إرساله.`,
+    invalid_query: () => "لا تستطيع هذه الشبكة الإجابة عن هذا الاستعلام.",
     query_timeout: () =>
       "استغرق الاستعلام وقتًا طويلًا. ضيّق عوامل التصفية وحاول مجددًا.",
     unsupported: () => "لا تجيب هذه الشبكة عن هذا الطلب.",

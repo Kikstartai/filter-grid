@@ -213,10 +213,16 @@ function BoundLookupFilter({ field, def: filterDef }: FieldFilterProps) {
 }
 
 export function FieldFilter(props: FieldFilterProps) {
+  const { source } = useFilterGridMeta();
   const field = props.def
     ? resolveFilterField(props.field, props.def)
     : props.field;
-  if (isLookupField(field, props.def?.control)) {
+  const lookup = isLookupField(field, props.def?.control);
+  // A search box with nothing to search has no place: without an options function a field with no values of its own gets no control.
+  if (lookup && !source.features.options && !hasFixedValues(field)) {
+    return null;
+  }
+  if (lookup) {
     return <BoundLookupFilter field={field} def={props.def} />;
   }
   return <BoundChoiceFilter field={field} def={props.def} />;

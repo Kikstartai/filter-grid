@@ -330,6 +330,7 @@ export {
   resolveFilterField,
   SORT_TYPES,
   toDefFilter,
+  withRequiredFilters,
   type FilterControl,
   type FilterDef,
   type SortDef,

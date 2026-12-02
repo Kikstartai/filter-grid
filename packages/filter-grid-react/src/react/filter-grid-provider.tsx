@@ -12,6 +12,8 @@ import {
   createStore,
   createTotalStore,
   DEFAULT_EDIT_LIMIT,
+  withRequiredFilters,
+  type QueryStore,
   isScopeEmpty,
   readRowKey,
   withScope,
@@ -92,6 +94,31 @@ function ignoreFailure(): void {
   return;
 }
 
+function enforceRequired(
+  props: FilterGridProviderProps,
+  source: DataSource,
+  query: QueryStore,
+): void {
+  const filters = props.filters ?? [];
+  if (!filters.some((filter) => filter.required)) {
+    return;
+  }
+  const enforce = () => {
+    const current = query.getQuery();
+    const fixed = withRequiredFilters(
+      props.def,
+      current,
+      filters,
+      source.capabilities,
+    );
+    if (fixed !== current) {
+      query.replace(fixed, query.getLayout(), "replace");
+    }
+  };
+  query.subscribe(enforce);
+  enforce();
+}
+
 function createGridStores(
   props: FilterGridProviderProps,
   source: DataSource,
@@ -106,6 +133,7 @@ function createGridStores(
     initial.layout,
     initial.edit,
   );
+  enforceRequired(props, source, query);
   const persistence =
     props.columnPersistence ??
     createLocalStoragePersistence(`filter-grid:${def.id}:columns`);

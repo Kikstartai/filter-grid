@@ -149,7 +149,15 @@ describe("a problem", () => {
   test("is exactly a string code beside string or number params", () => {
     expect(isProblem({ code: "x", params: {} })).toBe(true);
     expect(isProblem({ code: "x", params: { field: "a", max: 2 } })).toBe(true);
-    expect(isProblem({ code: "x", params: {}, rows: [] })).toBe(false);
+    expect(
+      isProblem({
+        error: "e",
+        message: "m",
+        code: "x",
+        params: { field: "a" },
+      }),
+    ).toBe(true);
+    expect(isProblem({ code: "x" })).toBe(false);
     expect(isProblem({ code: "", params: {} })).toBe(false);
     expect(isProblem([{ code: "x", params: {} }])).toBe(false);
     expect(isProblem({ id: "a", code: "x" })).toBe(false);

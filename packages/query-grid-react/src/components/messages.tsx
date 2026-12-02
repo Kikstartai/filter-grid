@@ -607,20 +607,22 @@ export const DEFAULT_MESSAGES: QueryGridMessages = {
     facets_unindexed: () => "No index answers these counts on this grid.",
     unknown_field: ({ field }) => `Unknown field ${field}.`,
     invalid_value: ({ field }) => `Invalid value for ${field}.`,
-    too_many_values: ({ field, max }) =>
-      `${field} takes at most ${max} values.`,
+    too_many_values: (params) =>
+      `${params.field} takes at most ${params.max} ${selectParamPlural(params, "max", { one: "value", other: "values" })}.`,
     search_length: ({ min, max }) =>
       `The search needs ${min} to ${max} characters.`,
     invalid_sort_direction: () => "Invalid sort direction.",
-    too_many_sorts: ({ max }) => `A sort takes at most ${max} columns.`,
+    too_many_sorts: (params) =>
+      `A sort takes at most ${params.max} ${selectParamPlural(params, "max", { one: "column", other: "columns" })}.`,
     invalid_cursor: () => "The cursor does not decode.",
     invalid_limit: () => "The page size is not a number.",
-    too_many_filters: ({ max }) => `At most ${max} filters at once.`,
+    too_many_filters: (params) =>
+      `At most ${params.max} ${selectParamPlural(params, "max", { one: "filter", other: "filters" })} at once.`,
     invalid_op: ({ field, op }) => `${field} cannot be filtered by ${op}.`,
     literal_required: ({ field, op }) =>
       `${field} ${op} is resolved in the browser before it is sent.`,
-    export_too_large: ({ limit }) =>
-      `More than ${limit} rows match. Narrow the filters to export them.`,
+    export_too_large: (params) =>
+      `More than ${params.limit} ${selectParamPlural(params, "limit", { one: "row matches", other: "rows match" })}. Narrow the filters to export them.`,
     transition_refused: ({ to }) => `A move to ${to} is not allowed.`,
     unknown_row: () => "That row no longer exists.",
     move_conflict: () =>

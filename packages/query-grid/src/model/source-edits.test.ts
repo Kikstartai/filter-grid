@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 
 import { mapSourceQueries } from "./data-source.ts";
-import type { CellEdit } from "./edits.ts";
+import { sameCellValue, type CellEdit } from "./edits.ts";
 import { createTestSource, settle } from "./grid-def.fixture.ts";
 import type { GridRow } from "./grid-def.ts";
 import { createHttpSource } from "./http-source.ts";
@@ -13,7 +13,7 @@ import { defaultQuery } from "./query-actions.ts";
 import { createQueryStore, type GuardedChange } from "./query-store.ts";
 import type { QueryState } from "./query-state.ts";
 import { withScope } from "./scope.ts";
-import { EDIT_DEF } from "./edit.fixture.ts";
+import { EDIT_DEF, editField } from "./edit.fixture.ts";
 
 const signal = new AbortController().signal;
 const BASE = defaultQuery(EDIT_DEF);
@@ -48,6 +48,24 @@ async function titles(source: ReturnType<typeof createSource>) {
   const page = await source.fetchPage(BASE, 10, signal);
   return page.rows.map((item) => item.title);
 }
+
+describe("sameCellValue", () => {
+  test("empty matches null only on a nullable text, as the save statement compares", () => {
+    expect(sameCellValue(editField("note"), "", null)).toBe(true);
+    expect(sameCellValue(editField("title"), "", null)).toBe(false);
+    expect(sameCellValue(editField("tags"), [], null)).toBe(false);
+    expect(sameCellValue(editField("tags"), [], [])).toBe(true);
+    expect(sameCellValue(editField("points"), 1, undefined)).toBe(false);
+    expect(sameCellValue(editField("points"), null, undefined)).toBe(true);
+    expect(
+      sameCellValue(
+        editField("seen_at"),
+        "2026-03-04T10:30:20Z",
+        "2026-03-04T10:30:00.000Z",
+      ),
+    ).toBe(true);
+  });
+});
 
 describe("limits", () => {
   test("editLimit is 500 by default and can be overridden", () => {

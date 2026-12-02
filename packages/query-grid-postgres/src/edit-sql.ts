@@ -1,6 +1,8 @@
 import {
   getField,
+  resolveCellComparison,
   resolveKeyField,
+  toEditFailure,
   type BaseFieldDef,
   type CellEdit,
   type EditFailure,
@@ -44,16 +46,16 @@ function toSqlValue(value: GridValue): SqlValue {
 }
 
 function differs(field: BaseFieldDef, held: string, expected: string): string {
-  if (field.type === "datetime") {
-    return `date_trunc('minute', ${held}) IS DISTINCT FROM date_trunc('minute', ${expected})`;
+  switch (resolveCellComparison(field)) {
+    case "minute":
+      return `date_trunc('minute', ${held}) IS DISTINCT FROM date_trunc('minute', ${expected})`;
+    case "float":
+      return `${held}::float8 IS DISTINCT FROM ${expected}::float8`;
+    case "blank_text":
+      return `coalesce(${held}, '') IS DISTINCT FROM coalesce(${expected}, '')`;
+    case "exact":
+      return `${held} IS DISTINCT FROM ${expected}`;
   }
-  if (field.type === "decimal") {
-    return `${held}::float8 IS DISTINCT FROM ${expected}::float8`;
-  }
-  if (field.type === "text" && field.nullable) {
-    return `coalesce(${held}, '') IS DISTINCT FROM coalesce(${expected}, '')`;
-  }
-  return `${held} IS DISTINCT FROM ${expected}`;
 }
 
 function listEditedFields(
@@ -149,19 +151,18 @@ export function listEditFailures(
   const byId = new Map(rows.map((row) => [row.k, row]));
   return edits.flatMap((edit): EditFailure[] => {
     const row = byId.get(edit.id);
-    const refuse = (code: string): EditFailure => ({
-      id: edit.id,
-      field: edit.field,
-      code,
-      params: { field: edit.field },
-    });
     if (!row || row.missing) {
-      return [refuse("unknown_row")];
+      return [toEditFailure(edit, "unknown_row")];
     }
     const at = sql.fields.findIndex((field) => field.key === edit.field);
     if (row[`c${at}`] !== true) {
       return [];
     }
-    return [{ ...refuse("conflict"), current: row[`v${at}`] as GridValue }];
+    return [
+      {
+        ...toEditFailure(edit, "conflict"),
+        current: row[`v${at}`] as GridValue,
+      },
+    ];
   });
 }

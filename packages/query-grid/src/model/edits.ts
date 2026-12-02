@@ -1,3 +1,4 @@
+import { validateCellShape, validateCellValue } from "./cell-validate.ts";
 import {
   getField,
   getLaneField,
@@ -36,30 +37,26 @@ export interface EditBody {
   edits: CellEdit[];
 }
 
-const MINUTE_MS = 60_000;
+export type CellComparison = "minute" | "float" | "blank_text" | "exact";
 
-function isEmptyValue(value: GridValue | undefined): boolean {
-  return (
-    value === null ||
-    value === undefined ||
-    value === "" ||
-    (Array.isArray(value) && value.length === 0)
-  );
+// The SQL that guards a save compares the same way, so a value the browser takes as unchanged is one the server takes as unchanged.
+export function resolveCellComparison(field: BaseFieldDef): CellComparison {
+  if (field.type === "datetime") {
+    return "minute";
+  }
+  if (field.type === "decimal") {
+    return "float";
+  }
+  return field.type === "text" && field.nullable ? "blank_text" : "exact";
 }
+
+const MINUTE_MS = 60_000;
 
 function toMinute(value: GridValue): number {
   return Math.floor(new Date(String(value)).getTime() / MINUTE_MS);
 }
 
-// A date-time is edited to the minute, so two values in the same minute are the same cell value.
-export function sameCellValue(
-  field: BaseFieldDef,
-  a: GridValue | undefined,
-  b: GridValue | undefined,
-): boolean {
-  if (isEmptyValue(a) || isEmptyValue(b)) {
-    return isEmptyValue(a) && isEmptyValue(b);
-  }
+function sameExact(field: BaseFieldDef, a: GridValue, b: GridValue): boolean {
   if (Array.isArray(a) || Array.isArray(b)) {
     return (
       Array.isArray(a) &&
@@ -67,10 +64,6 @@ export function sameCellValue(
       a.length === b.length &&
       a.every((item, at) => item === b[at])
     );
-  }
-  if (field.type === "datetime") {
-    const [left, right] = [toMinute(a as GridValue), toMinute(b as GridValue)];
-    return Number.isNaN(left) || Number.isNaN(right) ? a === b : left === right;
   }
   if (field.type === "date") {
     return String(a).slice(0, 10) === String(b).slice(0, 10);
@@ -81,23 +74,44 @@ export function sameCellValue(
   return a === b;
 }
 
-export function isEditableField(def: BaseGridDef, key: string): boolean {
-  return (
-    getField(def, key) !== null &&
-    key !== resolveKeyField(def) &&
-    key !== def.reorderField
-  );
+export function sameCellValue(
+  field: BaseFieldDef,
+  a: GridValue | undefined,
+  b: GridValue | undefined,
+): boolean {
+  const comparison = resolveCellComparison(field);
+  const [left, right] = [a, b].map((value) =>
+    value === undefined || (comparison === "blank_text" && value === "")
+      ? null
+      : value,
+  ) as [GridValue, GridValue];
+  if (left === null || right === null) {
+    return left === right;
+  }
+  if (comparison === "minute") {
+    const [from, to] = [toMinute(left), toMinute(right)];
+    return Number.isNaN(from) || Number.isNaN(to)
+      ? left === right
+      : from === to;
+  }
+  if (comparison === "float") {
+    return Number(left) === Number(right);
+  }
+  return sameExact(field, left, right);
 }
 
 export function listEditableFields(def: BaseGridDef, keys: string[]): string[] {
-  return keys.filter((key) => isEditableField(def, key));
+  const reserved = [resolveKeyField(def), def.reorderField];
+  return keys.filter(
+    (key) => getField(def, key) !== null && !reserved.includes(key),
+  );
 }
 
 export function isLaneEdit(def: BaseGridDef, key: string): boolean {
   return getLaneField(def)?.key === key;
 }
 
-export function isTransitionAllowed(
+function isTransitionAllowed(
   transitions: [string, string][],
   from: GridValue,
   to: GridValue,
@@ -105,6 +119,62 @@ export function isTransitionAllowed(
   return transitions.some(
     ([before, after]) => before === String(from) && after === String(to),
   );
+}
+
+export function toEditFailure(edit: CellEdit, code: string): EditFailure {
+  return {
+    id: edit.id,
+    field: edit.field,
+    code,
+    params: { field: edit.field },
+  };
+}
+
+export function validateCellEdit(
+  def: BaseGridDef,
+  editable: ReadonlySet<string>,
+  transitions: [string, string][],
+  edit: CellEdit,
+): EditFailure | null {
+  const field = getField(def, edit.field);
+  if (!field || !editable.has(edit.field)) {
+    return toEditFailure(edit, "not_editable");
+  }
+  const problem = validateCellValue(field, edit.value);
+  if (problem) {
+    return { id: edit.id, field: edit.field, ...problem };
+  }
+  if (
+    isLaneEdit(def, edit.field) &&
+    !isTransitionAllowed(transitions, edit.expected, edit.value)
+  ) {
+    const refused = toEditFailure(edit, "transition_refused");
+    return {
+      ...refused,
+      params: { ...refused.params, to: String(edit.value) },
+    };
+  }
+  return null;
+}
+
+export function validateEditBatch(
+  def: BaseGridDef,
+  edits: CellEdit[],
+  editLimit: number,
+): Problem | null {
+  if (edits.length > editLimit) {
+    return { code: "too_many_edits", params: { max: editLimit } };
+  }
+  const cells = new Set<string>();
+  for (const edit of edits) {
+    const cell = toEditKey(edit.id, edit.field);
+    const field = getField(def, edit.field);
+    if (cells.has(cell) || (field && validateCellShape(field, edit.expected))) {
+      return { code: "invalid_value", params: { field: edit.field } };
+    }
+    cells.add(cell);
+  }
+  return null;
 }
 
 const EDIT_KEY_SEPARATOR = "\u0000";

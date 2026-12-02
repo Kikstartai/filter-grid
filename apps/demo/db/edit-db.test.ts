@@ -1,7 +1,11 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Client } from "pg";
 
-import type { CellEdit } from "@kikstart/query-grid";
+import {
+  sameCellValue,
+  type CellEdit,
+  type GridValue,
+} from "@kikstart/query-grid";
 import {
   buildEditSql,
   listEditFailures,
@@ -163,6 +167,38 @@ describe("the edit statement on Postgres", () => {
     const { failures } = await save([edit(B, "ratio", 0.25, ratio)]);
     expect(failures).toEqual([]);
     expect((await read(B)).ratio).toBe(0.25);
+  });
+
+  test("the statement and sameCellValue agree on which expected values still match", async () => {
+    const held = { note: null, title: "", tags: [], ratio: 0.5 };
+    await client.query(
+      `UPDATE ${TABLE} SET note = NULL, title = '', tags = '{}', ratio = 0.5, seen_at = '2026-03-04T10:30:20Z' WHERE id = $1`,
+      [A],
+    );
+    const cases: [keyof typeof held | "seen_at", unknown, unknown][] = [
+      ["note", "x", ""],
+      ["note", "x", null],
+      ["title", "x", null],
+      ["title", "x", ""],
+      ["tags", ["x"], null],
+      ["tags", ["x"], []],
+      ["ratio", 0.25, 0.5],
+      ["ratio", 0.25, null],
+      ["seen_at", "2026-03-06T09:15:00.000Z", "2026-03-04T10:30:00.000Z"],
+      ["seen_at", "2026-03-06T09:15:00.000Z", "2026-03-04T10:31:00.000Z"],
+    ];
+    const values = { ...held, seen_at: "2026-03-04T10:30:20.000Z" };
+    for (const [key, value, expected] of cases) {
+      const field = PROBE.fields.find((item) => item.key === key)!;
+      await client.query("SAVEPOINT agree");
+      const { failures } = await save([edit(A, key, value, expected)]);
+      await client.query("ROLLBACK TO SAVEPOINT agree");
+      expect([key, expected, failures.length === 0]).toEqual([
+        key,
+        expected,
+        sameCellValue(field, values[key] as GridValue, expected as GridValue),
+      ]);
+    }
   });
 
   test("the rows are locked in key order before they are compared", async () => {

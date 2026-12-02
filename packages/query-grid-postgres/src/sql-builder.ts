@@ -1,5 +1,5 @@
 import {
-  checkFilterOps,
+  validateFilterOps,
   DEFAULT_LIMITS,
   formatProblem,
   getField,
@@ -184,7 +184,7 @@ export function searchExpression(def: PostgresGridDef, prefix = ""): string {
 }
 
 export function assertDeclared(def: PostgresGridDef, query: QueryState): void {
-  const refused = checkFilterOps(def, query);
+  const refused = validateFilterOps(def, query);
   if (refused) {
     throw new QueryRejected("invalid_value", refused.code, refused.params);
   }

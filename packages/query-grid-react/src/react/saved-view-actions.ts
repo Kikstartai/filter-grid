@@ -1,6 +1,6 @@
 import {
   addSavedView,
-  checkViewName,
+  validateViewName,
   getMatchingView,
   getSavedView,
   overwriteSavedView,
@@ -53,7 +53,7 @@ export function createSavedViewActions(
     saveView: async (name): Promise<ViewNameProblem | null> => {
       await ready();
       const state = views.getState();
-      const problem = checkViewName(state.views, name);
+      const problem = validateViewName(state.views, name);
       if (problem) {
         return problem;
       }
@@ -83,7 +83,7 @@ export function createSavedViewActions(
     renameView: async (id, name): Promise<ViewNameProblem | null> => {
       await ready();
       const state = views.getState();
-      const problem = checkViewName(state.views, name, id);
+      const problem = validateViewName(state.views, name, id);
       if (problem) {
         return problem;
       }

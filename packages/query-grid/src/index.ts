@@ -214,7 +214,7 @@ export {
 } from "./model/scope.ts";
 export {
   addSavedView,
-  checkViewName,
+  validateViewName,
   createViewId,
   getMatchingView,
   getSavedView,
@@ -245,7 +245,7 @@ export {
   type QueryKey,
 } from "./model/query-url.ts";
 export {
-  checkFilterOps,
+  validateFilterOps,
   isValidFieldValue,
   isValidSearchValue,
   SEARCH_MAX_LENGTH,
@@ -288,8 +288,8 @@ export {
 } from "./model/indexes.ts";
 export {
   INDEX_RULE_CODES,
-  listDefaultSortProblems,
-  listIndexProblems,
+  validateDefaultSort,
+  validateIndexDefs,
   type IndexProblem,
   type IndexRuleCode,
 } from "./model/index-rules.ts";

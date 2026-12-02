@@ -92,7 +92,7 @@ Before using ui-sdk, follow the ui-sdk skill if it's installed (`.agents/skills/
 - No nested conditionals in JSX, and no local `render*` closures or JSX parked in variables. Render states are early returns from a component, one condition per guard; a section with its own states is its own component.
 - Zero comments by default. Only a single-sentence comment where the why is a non-obvious trap. No JSDoc restating signatures.
 - The React Compiler is on: no `useMemo`, `useCallback` or `React.memo`.
-- Read-function naming: `list*` returns a collection, never null; `get*` returns one item or null. `resolve*` picks one answer from several by a fixed order; `normalize*` guards and shapes one input.
+- Read-function naming: `list*` returns a collection, never null; `get*` returns one item or null. `resolve*` picks one answer from several by a fixed order; `normalize*` guards and shapes one input. A function that finds the problems in an input is `validate*`, whatever it returns; a yes-or-no question about validity is `isValid*`. Never `check*`.
 - Never call `.then` or `.catch` on a promise during render. The one exception is a page mapping its `params` promise to a feature component (`params.then(({ part }) => …)`), so the feature takes an id and not a route prop.
 
 ## Commits

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import type { IndexedGridDef } from "./grid-def.ts";
-import { INDEX_RULE_CODES, listIndexProblems } from "./index-rules.ts";
+import { INDEX_RULE_CODES, validateIndexDefs } from "./index-rules.ts";
 import type { Problem } from "./problems.ts";
 import { SORT_MAX } from "./query-state.ts";
 import { normalizeStoredGridDef } from "./stored-def.ts";
@@ -768,7 +768,7 @@ describe("a stored def that reads cleanly must also suit its indexes", () => {
 
   test("an unknown field and an order past the sort maximum are refused by the rules alone", () => {
     expect(
-      listIndexProblems({
+      validateIndexDefs({
         ...FULL_DEF,
         indexes: [
           {

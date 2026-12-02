@@ -3,7 +3,7 @@ import fc from "fast-check";
 
 import { listFilterChips } from "./chips.ts";
 import type { BaseFieldDef, GridRow, GridValue } from "./grid-def.ts";
-import { checkFilterOps, validateQueryValues } from "./query-validate.ts";
+import { validateFilterOps, validateQueryValues } from "./query-validate.ts";
 import { resolveFieldKind } from "./operators.ts";
 import type { Filter, QueryState } from "./query-state.ts";
 import type { NarrowedState, OfferContext } from "./capabilities.ts";
@@ -654,7 +654,7 @@ describe("a group a server offers", () => {
             { ...defaultQuery(EVERY_FIELD_INDEXED), group: [field.key] },
             [value],
           );
-          expect(checkFilterOps(EVERY_FIELD_INDEXED, query)).toBeNull();
+          expect(validateFilterOps(EVERY_FIELD_INDEXED, query)).toBeNull();
           expect(validateQueryValues(EVERY_FIELD_INDEXED, query)).toBeNull();
         }),
         FC_PARAMS,

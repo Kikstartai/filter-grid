@@ -11,7 +11,7 @@ import {
   isQueryRunnable,
   planQuery,
 } from "./indexes.ts";
-import { listDefaultSortProblems } from "./index-rules.ts";
+import { validateDefaultSort } from "./index-rules.ts";
 import { createMemorySource } from "./memory-source.ts";
 import {
   applyAction,
@@ -534,9 +534,9 @@ describe("a default order of several columns", () => {
   });
 
   test("a server grid takes the order only when it runs one way and an unfiltered index matches it exactly", () => {
-    expect(listDefaultSortProblems(BY_ORDER)).toEqual([]);
+    expect(validateDefaultSort(BY_ORDER)).toEqual([]);
     expect(
-      listDefaultSortProblems({
+      validateDefaultSort({
         ...BY_ORDER,
         defaultSort: [ORDER[0], { field: "total", direction: "desc" }],
       }),
@@ -547,18 +547,18 @@ describe("a default order of several columns", () => {
       },
     ]);
     expect(
-      listDefaultSortProblems({ ...BY_ORDER, defaultSort: ORDER.slice(0, 1) }),
+      validateDefaultSort({ ...BY_ORDER, defaultSort: ORDER.slice(0, 1) }),
     ).toEqual([
       {
         code: "default_sort_no_index",
         params: { path: "defaultSort", value: "number" },
       },
     ]);
-    expect(listDefaultSortProblems({ ...BY_ORDER, defaultSort: [] })).toEqual([
+    expect(validateDefaultSort({ ...BY_ORDER, defaultSort: [] })).toEqual([
       { code: "default_sort_empty", params: { path: "defaultSort" } },
     ]);
     expect(
-      listDefaultSortProblems({
+      validateDefaultSort({
         ...BY_ORDER,
         defaultSort: [{ field: "gone", direction: "asc" }],
       }),

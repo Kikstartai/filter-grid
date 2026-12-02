@@ -4,7 +4,7 @@ import fc from "fast-check";
 import { FC_PARAMS, FC_TIMEOUT } from "./query.fixture.ts";
 import {
   addSavedView,
-  checkViewName,
+  validateViewName,
   createViewId,
   getMatchingView,
   isViewModified,
@@ -38,18 +38,18 @@ describe("saved view names", () => {
   });
 
   test("refuses a blank name", () => {
-    expect(checkViewName([], "   ")).toBe("view_name_blank");
+    expect(validateViewName([], "   ")).toBe("view_name_blank");
   });
 
   test("refuses a name taken in any case", () => {
-    expect(checkViewName(withViews("Open orders"), " open ORDERS")).toBe(
+    expect(validateViewName(withViews("Open orders"), " open ORDERS")).toBe(
       "view_name_taken",
     );
   });
 
   test("a view keeps its own name on rename", () => {
     const views = withViews("Open orders");
-    expect(checkViewName(views, "open orders", views[0].id)).toBeNull();
+    expect(validateViewName(views, "open orders", views[0].id)).toBeNull();
   });
 });
 
@@ -198,7 +198,9 @@ describe("normalizeSavedViews", () => {
           const views = normalizeSavedViews(stored);
           expect(new Set(views.map((view) => view.id)).size).toBe(views.length);
           views.forEach((view, index) => {
-            expect(checkViewName(views.slice(0, index), view.name)).toBeNull();
+            expect(
+              validateViewName(views.slice(0, index), view.name),
+            ).toBeNull();
           });
         }),
         FC_PARAMS,

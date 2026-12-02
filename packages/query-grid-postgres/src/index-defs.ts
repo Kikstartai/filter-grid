@@ -3,8 +3,8 @@ import {
   indexId,
   isCurrencyCode,
   resolveKeyField,
-  listDefaultSortProblems,
-  listIndexProblems,
+  validateDefaultSort,
+  validateIndexDefs,
   type BaseFieldDef,
   type IndexDef,
   type IndexProblem,
@@ -138,8 +138,8 @@ function validateIndexes(def: PostgresGridDef): string[] {
     ),
     ...(ordered ? [] : ["the default order is a list of { field, direction }"]),
     ...[
-      ...listIndexProblems(checked),
-      ...(ordered ? listDefaultSortProblems(checked) : []),
+      ...validateIndexDefs(checked),
+      ...(ordered ? validateDefaultSort(checked) : []),
     ].map((problem) => describeIndexProblem(indexes, problem)),
   ];
 }

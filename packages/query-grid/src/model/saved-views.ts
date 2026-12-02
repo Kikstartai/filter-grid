@@ -34,7 +34,7 @@ function sameName(a: string, b: string): boolean {
   );
 }
 
-export function checkViewName(
+export function validateViewName(
   views: SavedView[],
   name: string,
   exceptId: string | null = null,
@@ -62,7 +62,7 @@ export function addSavedView(
   name: string,
   snapshot: ViewSnapshot,
 ): SavedView[] {
-  if (checkViewName(views, name) !== null) {
+  if (validateViewName(views, name) !== null) {
     return views;
   }
   return [
@@ -81,7 +81,7 @@ export function renameSavedView(
   id: string,
   name: string,
 ): SavedView[] {
-  if (checkViewName(views, name, id) !== null) {
+  if (validateViewName(views, name, id) !== null) {
     return views;
   }
   return views.map((view) =>
@@ -200,7 +200,7 @@ export function normalizeSavedViews(stored: unknown): SavedView[] {
     if (
       !view ||
       views.some((other) => other.id === view.id) ||
-      checkViewName(views, view.name) !== null
+      validateViewName(views, view.name) !== null
     ) {
       return views;
     }

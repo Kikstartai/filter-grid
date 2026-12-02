@@ -89,7 +89,7 @@ function unknown(field: string): Problem {
   return { code: "unknown_field", params: { field } };
 }
 
-function checkValue(
+function validateValue(
   def: BaseGridDef,
   key: string,
   value: string,
@@ -112,7 +112,7 @@ function isValidOperand(field: BaseFieldDef, value: string): boolean {
     : isValidValue(field, value);
 }
 
-function checkList(
+function validateList(
   field: BaseFieldDef,
   values: (string | null)[],
 ): Problem | null {
@@ -129,9 +129,9 @@ function checkList(
   return valid ? null : invalid(field.key);
 }
 
-function checkOperands(field: BaseFieldDef, filter: Filter): Problem | null {
+function validateOperands(field: BaseFieldDef, filter: Filter): Problem | null {
   if ("values" in filter) {
-    return checkList(field, filter.values);
+    return validateList(field, filter.values);
   }
   if ("value" in filter) {
     return isValidOperand(field, filter.value) ? null : invalid(field.key);
@@ -152,7 +152,7 @@ function opProblem(code: string, filter: Filter): Problem {
 }
 
 // What a field takes is fixed by its type, so an operator outside it is refused before any index is asked, and an operator only the browser resolves is refused by name.
-export function checkFilterOps(
+export function validateFilterOps(
   def: BaseGridDef,
   query: QueryState,
 ): Problem | null {
@@ -192,7 +192,7 @@ export function isValidFieldValue(
   key: string,
   value: string,
 ): boolean {
-  return checkValue(def, key, value) === null;
+  return validateValue(def, key, value) === null;
 }
 
 export function isValidSearchValue(value: string): boolean {
@@ -200,7 +200,7 @@ export function isValidSearchValue(value: string): boolean {
   return length >= SEARCH_MIN_LENGTH && length <= SEARCH_MAX_LENGTH;
 }
 
-function checkFilter(def: BaseGridDef, filter: Filter): Problem | null {
+function validateFilter(def: BaseGridDef, filter: Filter): Problem | null {
   const field = getField(def, filter.field);
   if (!field) {
     return unknown(filter.field);
@@ -208,17 +208,19 @@ function checkFilter(def: BaseGridDef, filter: Filter): Problem | null {
   if (!isFilterOp(filter.op) || !isFieldOp(field, filter.op)) {
     return opProblem("invalid_op", filter);
   }
-  return checkOperands(field, filter);
+  return validateOperands(field, filter);
 }
 
-function checkFilters(def: BaseGridDef, query: QueryState): Problem | null {
+function validateFilters(def: BaseGridDef, query: QueryState): Problem | null {
   if (query.filters.length > FILTER_MAX) {
     return { code: "too_many_filters", params: { max: FILTER_MAX } };
   }
-  return getFirstProblem(query.filters, (filter) => checkFilter(def, filter));
+  return getFirstProblem(query.filters, (filter) =>
+    validateFilter(def, filter),
+  );
 }
 
-function checkSorts(def: BaseGridDef, query: QueryState): Problem | null {
+function validateSorts(def: BaseGridDef, query: QueryState): Problem | null {
   if (query.sort.length > SORT_MAX) {
     return { code: "too_many_sorts", params: { max: SORT_MAX } };
   }
@@ -238,7 +240,7 @@ function checkSorts(def: BaseGridDef, query: QueryState): Problem | null {
   return repeated === undefined ? null : invalid(repeated);
 }
 
-function checkGroup(def: BaseGridDef, group: string[]): Problem | null {
+function validateGroup(def: BaseGridDef, group: string[]): Problem | null {
   if (!Array.isArray(group) || group.length > GROUP_MAX) {
     return invalid("group");
   }
@@ -254,11 +256,11 @@ export function validateQueryValues(
   def: BaseGridDef,
   query: QueryState,
 ): Problem | null {
-  const problem = checkFilters(def, query);
+  const problem = validateFilters(def, query);
   if (problem) {
     return problem;
   }
-  const grouping = checkGroup(def, query.group);
+  const grouping = validateGroup(def, query.group);
   if (grouping) {
     return grouping;
   }
@@ -271,5 +273,5 @@ export function validateQueryValues(
       params: { min: SEARCH_MIN_LENGTH, max: SEARCH_MAX_LENGTH },
     };
   }
-  return checkSorts(def, query);
+  return validateSorts(def, query);
 }

@@ -9,7 +9,7 @@ import { FILTER_OPS, isFieldOp, isFilterOp, isLiteralOp } from "./operators.ts";
 import { defaultQuery } from "./query-actions.ts";
 import { FILTER_MAX, type Filter, type QueryState } from "./query-state.ts";
 import {
-  checkFilterOps,
+  validateFilterOps,
   isValidFieldValue,
   isValidSearchValue,
   SEARCH_MAX_LENGTH,
@@ -280,7 +280,7 @@ describe("query validation properties", () => {
         fc.property(
           fc.array(filter, { maxLength: FILTER_MAX + 1 }),
           (filters) => {
-            const problem = checkFilterOps(WIDE_DEF, query({ filters }));
+            const problem = validateFilterOps(WIDE_DEF, query({ filters }));
             if (filters.length > FILTER_MAX) {
               expect(problem?.code).toBe("too_many_filters");
               return;

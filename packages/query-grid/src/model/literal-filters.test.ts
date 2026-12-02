@@ -29,7 +29,7 @@ import {
 import { toLiteralQuery, withLiteralFilters } from "./literal-filters.ts";
 import { createQueryStore } from "./query-store.ts";
 import { decodeQuery, encodeQuery } from "./query-url.ts";
-import { checkFilterOps, validateQueryValues } from "./query-validate.ts";
+import { validateFilterOps, validateQueryValues } from "./query-validate.ts";
 import { initialOfferContext } from "./offer-store.ts";
 
 const BASE = defaultQuery(TEST_DEF);
@@ -136,12 +136,12 @@ describe("none of", () => {
       { field: "status", op: "any_of", values: ["done"] },
     ]);
     expect(toLiteralQuery(TEST_DEF, BASE, null)).toBe(BASE);
-    expect(checkFilterOps(TEST_DEF, query)).toEqual({
+    expect(validateFilterOps(TEST_DEF, query)).toEqual({
       code: "literal_required",
       params: { field: "status", op: "none_of" },
     });
     const literal = toLiteralQuery(TEST_DEF, query, null);
-    expect(checkFilterOps(TEST_DEF, literal)).toBeNull();
+    expect(validateFilterOps(TEST_DEF, literal)).toBeNull();
     expect(validateQueryValues(TEST_DEF, literal)).toBeNull();
   });
 
@@ -301,11 +301,11 @@ describe("date presets", () => {
           ...resolveDatePreset(preset, NOW),
         },
       ]);
-      expect(checkFilterOps(TEST_DEF, query)).toEqual({
+      expect(validateFilterOps(TEST_DEF, query)).toEqual({
         code: "literal_required",
         params: { field: "created_at", op: "in_period" },
       });
-      expect(checkFilterOps(TEST_DEF, literal)).toBeNull();
+      expect(validateFilterOps(TEST_DEF, literal)).toBeNull();
       expect(validateQueryValues(TEST_DEF, literal)).toBeNull();
     }
   });

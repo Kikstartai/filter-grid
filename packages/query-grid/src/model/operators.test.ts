@@ -37,7 +37,7 @@ import {
   type OpOffer,
 } from "./query-actions.ts";
 import { decodeQuery, encodeQuery, listQueryKeys } from "./query-url.ts";
-import { checkFilterOps, validateQueryValues } from "./query-validate.ts";
+import { validateFilterOps, validateQueryValues } from "./query-validate.ts";
 import { applyScope, withScope, type QueryScope } from "./scope.ts";
 
 const DEF: IndexedGridDef = {
@@ -490,7 +490,7 @@ describe("the values of each operator", () => {
       code: "too_many_filters",
       params: { max: 20 },
     });
-    expect(checkFilterOps(DEF, { ...BASE, filters: filters(21) })).toEqual({
+    expect(validateFilterOps(DEF, { ...BASE, filters: filters(21) })).toEqual({
       code: "too_many_filters",
       params: { max: 20 },
     });
@@ -498,7 +498,7 @@ describe("the values of each operator", () => {
 
   test("the server refuses a period and none of fixed values by name", () => {
     const check = (...filters: Filter[]) =>
-      checkFilterOps(DEF, { ...BASE, filters });
+      validateFilterOps(DEF, { ...BASE, filters });
     expect(check({ field: "due", op: "in_period", preset: "today" })).toEqual({
       code: "literal_required",
       params: { field: "due", op: "in_period" },
@@ -1280,7 +1280,7 @@ describe("a date period", () => {
       pair("due", "between", "2026-03-01", "2026-03-31"),
     ]);
     expect(validateQueryValues(DEF, literal)).toBeNull();
-    expect(checkFilterOps(DEF, literal)).toBeNull();
+    expect(validateFilterOps(DEF, literal)).toBeNull();
   });
 });
 

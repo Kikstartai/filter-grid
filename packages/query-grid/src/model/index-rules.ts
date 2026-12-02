@@ -39,108 +39,123 @@ export interface IndexProblem extends Problem {
 
 type FieldTest = (field: BaseFieldDef) => boolean;
 
-interface Check {
+interface Validation {
   def: IndexedGridDef;
   problems: IndexProblem[];
 }
 
 function report(
-  check: Check,
+  validation: Validation,
   code: IndexRuleCode,
   params: ProblemParams,
 ): void {
-  check.problems.push({ code, params });
+  validation.problems.push({ code, params });
 }
 
 function getKnownField(
-  check: Check,
+  validation: Validation,
   key: string,
   path: string,
 ): BaseFieldDef | null {
-  const field = getField(check.def, key);
+  const field = getField(validation.def, key);
   if (!field) {
-    report(check, "index_unknown_field", { path, field: key });
+    report(validation, "index_unknown_field", { path, field: key });
   }
   return field;
 }
 
-function reportRepeats(check: Check, keys: string[], path: string): void {
+function reportRepeats(
+  validation: Validation,
+  keys: string[],
+  path: string,
+): void {
   for (const [at, key] of keys.entries()) {
     if (keys.indexOf(key) !== at) {
-      report(check, "index_duplicate", { path: `${path}.${at}`, value: key });
+      report(validation, "index_duplicate", {
+        path: `${path}.${at}`,
+        value: key,
+      });
     }
   }
 }
 
-function checkSortColumns(
-  check: Check,
+function validateSortColumns(
+  validation: Validation,
   index: SortIndexDef,
   path: string,
 ): void {
   if (index.sort.length === 0) {
-    report(check, "index_no_sort", { path: `${path}.sort` });
+    report(validation, "index_no_sort", { path: `${path}.sort` });
   }
   for (const [at, key] of index.sort.entries()) {
     const params = { path: `${path}.sort.${at}`, field: key };
     const field =
-      getSortField(check.def, key) ?? getKnownField(check, key, params.path);
+      getSortField(validation.def, key) ??
+      getKnownField(validation, key, params.path);
     if (!field) {
       continue;
     }
     if (field.nullable) {
-      report(check, "index_nullable_sort", params);
+      report(validation, "index_nullable_sort", params);
     }
     if (isOverlapField(field)) {
-      report(check, "index_array_sort", params);
+      report(validation, "index_array_sort", params);
     }
     if (index.filter.includes(key)) {
-      report(check, "index_sort_is_filter", params);
+      report(validation, "index_sort_is_filter", params);
     }
-    if (at > 0 && key === resolveKeyField(check.def)) {
-      report(check, "index_sort_repeats", params);
+    if (at > 0 && key === resolveKeyField(validation.def)) {
+      report(validation, "index_sort_repeats", params);
     }
   }
-  reportRepeats(check, index.sort, `${path}.sort`);
+  reportRepeats(validation, index.sort, `${path}.sort`);
   if (index.sort.length > SORT_MAX) {
-    report(check, "index_order_too_long", {
+    report(validation, "index_order_too_long", {
       path: `${path}.sort`,
       max: SORT_MAX,
     });
   }
 }
 
-function checkFilterColumns(
-  check: Check,
+function validateFilterColumns(
+  validation: Validation,
   index: SortIndexDef,
   path: string,
 ): void {
   for (const [at, key] of index.filter.entries()) {
     const columnPath = `${path}.filter.${at}`;
-    const field = getKnownField(check, key, columnPath);
+    const field = getKnownField(validation, key, columnPath);
     if (field && isOverlapField(field)) {
-      report(check, "index_array_filter", { path: columnPath, field: key });
+      report(validation, "index_array_filter", {
+        path: columnPath,
+        field: key,
+      });
     }
   }
-  reportRepeats(check, index.filter, `${path}.filter`);
+  reportRepeats(validation, index.filter, `${path}.filter`);
 }
 
-function checkOwnIndex(
-  check: Check,
+function validateOwnIndex(
+  validation: Validation,
   key: string,
   path: string,
   fits: FieldTest,
   code: IndexRuleCode,
 ): void {
-  const field = getKnownField(check, key, path);
+  const field = getKnownField(validation, key, path);
   if (field && !fits(field)) {
-    report(check, code, { path, field: key });
+    report(validation, code, { path, field: key });
   }
 }
 
-function checkIndex(check: Check, index: IndexDef, path: string): void {
+function validateIndex(
+  validation: Validation,
+  index: IndexDef,
+  path: string,
+): void {
   if ("text" in index) {
-    checkOwnIndex(
-      check,
+    validateOwnIndex(
+      validation,
       index.text,
       `${path}.text`,
       isTextField,
@@ -149,8 +164,8 @@ function checkIndex(check: Check, index: IndexDef, path: string): void {
     return;
   }
   if ("array" in index) {
-    checkOwnIndex(
-      check,
+    validateOwnIndex(
+      validation,
       index.array,
       `${path}.array`,
       isOverlapField,
@@ -158,63 +173,62 @@ function checkIndex(check: Check, index: IndexDef, path: string): void {
     );
     return;
   }
-  checkSortColumns(check, index, path);
-  checkFilterColumns(check, index, path);
+  validateSortColumns(validation, index, path);
+  validateFilterColumns(validation, index, path);
 }
 
 // On a server grid the default order is read from one index with no filter, and one btree read gives every column the direction of the first.
-export function listDefaultSortProblems(def: IndexedGridDef): IndexProblem[] {
-  const check: Check = { def, problems: [] };
-  checkDefaultSort(check);
-  return check.problems;
-}
-
-function checkDefaultSort(check: Check): void {
+export function validateDefaultSort(def: IndexedGridDef): IndexProblem[] {
+  const validation: Validation = { def, problems: [] };
   const path = "defaultSort";
-  const sorts = check.def.defaultSort;
+  const sorts = def.defaultSort;
   if (sorts.length === 0) {
-    report(check, "default_sort_empty", { path });
-    return;
+    report(validation, "default_sort_empty", { path });
+    return validation.problems;
   }
   const fields = sorts.map((sort) => sort.field);
   for (const [at, key] of fields.entries()) {
-    if (!getSortField(check.def, key)) {
-      getKnownField(check, key, `${path}.${at}`);
+    if (!getSortField(validation.def, key)) {
+      getKnownField(validation, key, `${path}.${at}`);
     }
   }
-  reportRepeats(check, fields, path);
+  reportRepeats(validation, fields, path);
   if (sorts.length > SORT_MAX) {
-    report(check, "index_order_too_long", { path, max: SORT_MAX });
+    report(validation, "index_order_too_long", { path, max: SORT_MAX });
   }
   const [lead] = sorts;
   const turned = sorts.find((sort) => sort.direction !== lead.direction);
   if (turned) {
-    report(check, "default_sort_mixed_direction", {
+    report(validation, "default_sort_mixed_direction", {
       path,
       field: turned.field,
     });
-    return;
+    return validation.problems;
   }
-  if (check.problems.length > 0) {
-    return;
+  if (validation.problems.length > 0) {
+    return validation.problems;
   }
-  const indexes = listSortIndexes(listGridIndexes(check.def));
+  const indexes = listSortIndexes(listGridIndexes(def));
   if (!indexes.some((index) => isBaseIndex(index, fields))) {
-    report(check, "default_sort_no_index", { path, value: fields.join(">") });
+    report(validation, "default_sort_no_index", {
+      path,
+      value: fields.join(">"),
+    });
   }
+  return validation.problems;
 }
 
-export function listIndexProblems(def: IndexedGridDef): IndexProblem[] {
-  const check: Check = { def, problems: [] };
+export function validateIndexDefs(def: IndexedGridDef): IndexProblem[] {
+  const validation: Validation = { def, problems: [] };
   const seen = new Set<string>();
   for (const [at, index] of def.indexes.entries()) {
     const path = `indexes.${at}`;
     const id = indexId(index);
     if (seen.has(id)) {
-      report(check, "index_duplicate", { path, value: id });
+      report(validation, "index_duplicate", { path, value: id });
     }
     seen.add(id);
-    checkIndex(check, index, path);
+    validateIndex(validation, index, path);
   }
-  return check.problems;
+  return validation.problems;
 }

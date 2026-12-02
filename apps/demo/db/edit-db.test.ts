@@ -4,13 +4,14 @@ import { Client } from "pg";
 import {
   sameCellValue,
   type CellEdit,
+  type GridRow,
   type GridValue,
+  type SaveEditsResult,
 } from "@kikstart/query-grid";
 import {
-  buildEditSql,
-  listEditFailures,
-  type EditCheckRow,
+  createGridHandler,
   type PostgresGridDef,
+  type SqlQuery,
 } from "@kikstart/query-grid-postgres";
 
 const TABLE = "query_grid_edit_probe";
@@ -44,10 +45,31 @@ function edit(id: string, field: string, value: unknown, expected: unknown) {
   return { id, field, value, expected } as CellEdit;
 }
 
+const sent: SqlQuery[] = [];
+
+const handler = createGridHandler({
+  def: PROBE,
+  execute: async <T extends object>(sql: SqlQuery) => {
+    sent.push(sql);
+    const { rows } = await client.query(sql.text, sql.values);
+    return rows as T[];
+  },
+  edit: { fields: PROBE.fields.map((field) => field.key) },
+});
+
 async function save(edits: CellEdit[]) {
-  const sql = buildEditSql(PROBE, edits);
-  const { rows } = await client.query<EditCheckRow>(sql.text, sql.values);
-  return { rows, failures: listEditFailures(sql, edits, rows) };
+  const response = await handler(
+    new Request("http://grid.test/edit", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ edits }),
+    }),
+  );
+  const result = (await response.json()) as SaveEditsResult;
+  return {
+    rows: result.saved ? result.rows : ([] as GridRow[]),
+    failures: result.saved ? [] : result.failures,
+  };
 }
 
 async function read(id: string) {
@@ -106,10 +128,18 @@ describe("the edit statement on Postgres", () => {
       edit(B, "title", "World", "Beta"),
     ]);
     expect(failures).toEqual([]);
-    expect(rows.map((row) => [row.k, row.ok, row.written])).toEqual([
-      [A, true, 2],
-      [B, true, 2],
-    ]);
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    expect([...byId.keys()].sort()).toEqual([A, B]);
+    expect(byId.get(A)).toMatchObject({
+      title: "Hello",
+      note: "A note",
+      amount: 1250,
+      ratio: 0.75,
+      done: true,
+      tags: ["x"],
+      due: null,
+      seen_at: "2026-03-06T09:15:00.000000Z",
+    });
     expect(await read(A)).toEqual({
       title: "Hello",
       note: "A note",
@@ -131,9 +161,7 @@ describe("the edit statement on Postgres", () => {
       edit(B, "title", "Fine", "World"),
       edit(GHOST, "title", "Ghost", "x"),
     ]);
-    expect(rows.every((row) => row.ok === false && row.written === 0)).toBe(
-      true,
-    );
+    expect(rows).toEqual([]);
     expect(failures).toEqual([
       {
         id: A,
@@ -199,13 +227,11 @@ describe("the edit statement on Postgres", () => {
         sameCellValue(field, values[key] as GridValue, expected as GridValue),
       ]);
     }
-  });
+  }, 30_000);
 
   test("the rows are locked in key order before they are compared", async () => {
-    const sql = buildEditSql(PROBE, [
-      edit(B, "title", "x", "World"),
-      edit(A, "title", "y", "Mine"),
-    ]);
+    await save([edit(B, "title", "x", "World"), edit(A, "title", "y", "Mine")]);
+    const sql = sent[sent.length - 1];
     const { rows } = await client.query<{ "QUERY PLAN": string }>(
       `EXPLAIN ${sql.text}`,
       sql.values,

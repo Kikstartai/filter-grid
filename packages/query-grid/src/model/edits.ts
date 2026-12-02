@@ -5,6 +5,7 @@ import {
   resolveKeyField,
   type BaseFieldDef,
   type BaseGridDef,
+  type GridRow,
   type GridValue,
 } from "./grid-def.ts";
 import type { Problem } from "./problems.ts";
@@ -24,6 +25,7 @@ export interface EditFailure extends Problem {
 
 export interface EditsSaved {
   saved: true;
+  rows: GridRow[];
 }
 
 export interface EditsRefused {

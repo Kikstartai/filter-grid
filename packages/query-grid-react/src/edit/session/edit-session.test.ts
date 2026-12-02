@@ -294,6 +294,19 @@ describe("keys on a selected cell", () => {
     expect(reloads()).toBe(1);
   });
 
+  test("a save patches the rows it wrote and drops one the query no longer matches", async () => {
+    const { session, query, rows } = await setup();
+    query.replace({ ...query.getQuery(), search: "title" });
+    await settle();
+    session.drafts.setValue({ id: "a", field: "title" }, "Gone", "Title a");
+    session.drafts.setValue({ id: "b", field: "note" }, "Kept", null);
+    expect(await session.saving.save(true)).toBe(true);
+    expect(rows.getState().rows.map((row) => [row.id, row.note])).toEqual([
+      ["b", "Kept"],
+      ["c", null],
+    ]);
+  });
+
   test("Ctrl+S while Save is unavailable announces the reason and moves to the first problem", async () => {
     const { press, session, query, grid, announced } = await setup();
     press(TITLE, { key: "s", ctrlKey: true });
@@ -578,7 +591,7 @@ describe("saving", () => {
     expect(editor.editing).toBeNull();
     session.saving.cancel();
     expect(session.drafts.getSummary().changes).toBe(1);
-    land({ saved: true });
+    land({ saved: true, rows: [] });
     expect(await saving).toBe(true);
     expect(session.drafts.getSummary().changes).toBe(0);
     expect(query.getEdit()).toBe(false);

@@ -54,7 +54,7 @@ import {
 import {
   buildEditSql,
   listEditFailures,
-  type EditCheckRow,
+  type EditResultRow,
 } from "./edit-sql.ts";
 import { buildMoveSql, QueryRejected } from "./sql-builder.ts";
 import type { PostgresGridDef } from "./storage.ts";
@@ -334,7 +334,7 @@ async function saveEdits(
   const { def, execute, moves, edit } = config;
   const edits = await readEdits(def, request, editLimit);
   if (edits.length === 0) {
-    return { saved: true };
+    return { saved: true, rows: [] };
   }
   const lane = edits.some((item) => isLaneEdit(def, item.field));
   const transitions =
@@ -350,9 +350,11 @@ async function saveEdits(
     return { saved: false, failures: denied };
   }
   const sql = buildEditSql(def, edits);
-  const rows = await execute<EditCheckRow>(sql);
-  const failures = listEditFailures(sql, edits, rows);
-  return failures.length > 0 ? { saved: false, failures } : { saved: true };
+  const [result] = await execute<EditResultRow>(sql);
+  const failures = listEditFailures(sql, edits, result?.failures ?? []);
+  return failures.length > 0
+    ? { saved: false, failures }
+    : { saved: true, rows: result?.rows ?? [] };
 }
 
 function listExportColumns(

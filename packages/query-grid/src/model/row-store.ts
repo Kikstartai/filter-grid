@@ -1,5 +1,5 @@
 import type { DataSourceCapabilities } from "./capabilities.ts";
-import type { DataSource, PageResult } from "./data-source.ts";
+import type { DataSource } from "./data-source.ts";
 import type { Listener } from "./store.ts";
 import { readRowKey, type GridRow } from "./grid-def.ts";
 import type { QueryState } from "./query-state.ts";
@@ -30,10 +30,13 @@ export interface RowStore {
   watch: (listener: Listener) => () => void;
   loadMore: () => void;
   patchRow: (id: string, patch: Partial<GridRow>) => void;
+  patchRows: (
+    patches: Map<string, Partial<GridRow>>,
+    keep?: (row: GridRow) => boolean,
+  ) => void;
   removeRow: (id: string) => void;
   insertRow: (index: number, row: GridRow) => void;
   reload: () => void;
-  refresh: () => void;
 }
 
 function initialRowsState(query: QueryState): RowsState {
@@ -114,46 +117,6 @@ export function createRowStore(
     }
   };
 
-  // The loaded rows stay on screen until as many pages as were loaded arrive again, so a save neither blanks the grid nor moves its scroll.
-  const refresh = async () => {
-    const { query, pages } = store.get();
-    const controller = begin();
-    set({ status: "loading", error: null });
-    try {
-      let rows: GridRow[] = [];
-      let page: PageResult | null = null;
-      let fetched = 0;
-      while (page === null || (fetched < pages && page.nextCursor !== null)) {
-        page = await source.fetchPage(
-          { ...query, cursor: page === null ? query.cursor : page.nextCursor },
-          pageSize,
-          controller.signal,
-        );
-        if (controller.signal.aborted) {
-          return;
-        }
-        rows = rows.concat(page.rows);
-        fetched += 1;
-      }
-      insertedIds.clear();
-      nextCursor = page.nextCursor;
-      const capped = page.hasNext && page.nextCursor === null;
-      const sortLocally =
-        sortsSearchLocally && query.search !== null && !capped;
-      store.set({
-        ...initialRowsState(query),
-        rows: sortLocally ? sortRows(def, rows, query.sort) : rows,
-        hasNext: page.nextCursor !== null,
-        capped,
-        pages: fetched,
-      });
-    } catch (error) {
-      if (!isAbort(error)) {
-        set({ status: "error", error: toProblem(error) });
-      }
-    }
-  };
-
   const restart = () => {
     const initial = initialRowsState(queryStore.getQuery());
     insertedIds.clear();
@@ -214,6 +177,26 @@ export function createRowStore(
       rows[index] = { ...rows[index], ...patch } as GridRow;
       set({ rows });
     },
+    patchRows: (patches, keep = () => true) => {
+      let changed = false;
+      const rows = store.get().rows.flatMap((row) => {
+        const id = readRowKey(def, row);
+        const patch = patches.get(id);
+        if (!patch) {
+          return [row];
+        }
+        changed = true;
+        const next = { ...row, ...patch } as GridRow;
+        if (keep(next)) {
+          return [next];
+        }
+        insertedIds.delete(id);
+        return [];
+      });
+      if (changed) {
+        set({ rows });
+      }
+    },
     removeRow: (id) => {
       insertedIds.delete(id);
       const { rows } = store.get();
@@ -227,8 +210,5 @@ export function createRowStore(
       set({ rows: [...rows.slice(0, index), row, ...rows.slice(index)] });
     },
     reload: restart,
-    refresh: () => {
-      void refresh();
-    },
   };
 }

@@ -107,7 +107,7 @@ describe("editing the memory source", () => {
       edit("a", "note", "World", null),
       edit("b", "title", "Bye", "Beta"),
     ]);
-    expect(result).toEqual({ saved: true });
+    expect(result.saved).toBe(true);
     const page = await source.fetchPage(BASE, 10, signal);
     expect(page.rows[1]).toMatchObject({ title: "Hello", note: "World" });
     expect(await titles(source)).toEqual(["Bye", "Hello"]);
@@ -195,7 +195,7 @@ describe("wrappers", () => {
     const source = createTestSource(createSource().capabilities, {
       saveEdits: async (edits) => {
         saved.push(edits);
-        return { saved: true };
+        return { saved: true, rows: [] };
       },
       matchesRow: (query) => {
         seen.push(query);
@@ -232,11 +232,11 @@ describe("the HTTP source", () => {
     const calls: [string, RequestInit][] = [];
     globalThis.fetch = (async (url: string, init: RequestInit) => {
       calls.push([url, init]);
-      return Response.json({ saved: true });
+      return Response.json({ saved: true, rows: [] });
     }) as unknown as typeof fetch;
     const source = createHttpSource({ ...EDIT_DEF, indexes: [] }, "/api/edits");
     const edits = [edit("a", "title", "x", "y"), edit("b", "title", "z", "y")];
-    expect(await source.saveEdits(edits)).toEqual({ saved: true });
+    expect(await source.saveEdits(edits)).toEqual({ saved: true, rows: [] });
     expect(calls).toHaveLength(1);
     expect(calls[0][0]).toBe("/api/edits/edit");
     expect(calls[0][1].method).toBe("POST");
@@ -343,34 +343,18 @@ describe("edit mode on the query store", () => {
   });
 });
 
-describe("refreshing the rows", () => {
-  test("the loaded rows stay until the first page arrives again", async () => {
-    const source = createSource();
-    const query = createQueryStore(EDIT_DEF, source.capabilities, BASE);
-    const rows = createRowStore(query, source, 10);
-    const stop = rows.subscribe(() => undefined);
-    await settle();
-    expect(rows.getState().rows).toHaveLength(2);
-    await source.saveEdits([edit("a", "title", "Zeta", "Alpha")]);
-    rows.refresh();
-    expect(rows.getState().rows).toHaveLength(2);
-    expect(rows.getState().status).toBe("loading");
-    await settle();
-    expect(rows.getState().status).toBe("idle");
-    expect(rows.getState().rows.map((item) => item.title)).toEqual([
-      "Beta",
-      "Zeta",
-    ]);
-    stop();
-  });
-
-  test("every loaded page is fetched again, so a deep scroll keeps its rows", async () => {
+describe("patching the saved rows", () => {
+  test("a save returns the rows it wrote, which patch in place in one emit and leave once they stop matching", async () => {
     const source = createMemorySource(
       EDIT_DEF,
       Array.from({ length: 7 }, (_, at) => row(`r${at}`, `Row ${at}`)),
-      { editable: ["title"] },
+      { editable: ["title", "status"] },
     );
-    const query = createQueryStore(EDIT_DEF, source.capabilities, BASE);
+    const open: QueryState = {
+      ...BASE,
+      filters: [{ field: "status", op: "any_of", values: ["open"] }],
+    };
+    const query = createQueryStore(EDIT_DEF, source.capabilities, open);
     const rows = createRowStore(query, source, 2);
     const stop = rows.subscribe(() => undefined);
     await settle();
@@ -379,15 +363,30 @@ describe("refreshing the rows", () => {
     rows.loadMore();
     await settle();
     expect(rows.getState().rows).toHaveLength(6);
-    await source.saveEdits([edit("r5", "title", "Row 5b", "Row 5")]);
-    rows.refresh();
-    await settle();
+    const result = await source.saveEdits([
+      edit("r5", "title", "Row 5b", "Row 5"),
+      edit("r1", "status", "done", "open"),
+    ]);
+    expect(result.saved).toBe(true);
+    const written = result.saved ? result.rows : [];
+    expect(written.map((item) => [item.id, item.title, item.status])).toEqual([
+      ["r5", "Row 5b", "open"],
+      ["r1", "Row 1", "done"],
+    ]);
+    let emits = 0;
+    const heard = rows.watch(() => {
+      emits += 1;
+    });
+    rows.patchRows(
+      new Map(written.map((item) => [String(item.id), item])),
+      (item) => source.matchesRow(open, item),
+    );
+    heard();
+    expect(emits).toBe(1);
     expect(rows.getState()).toMatchObject({ status: "idle", pages: 3 });
-    expect(rows.getState().rows).toHaveLength(6);
+    expect(rows.getState().rows.map((item) => item.id)).not.toContain("r1");
+    expect(rows.getState().rows).toHaveLength(5);
     expect(rows.getState().rows.map((item) => item.title)).toContain("Row 5b");
-    rows.loadMore();
-    await settle();
-    expect(rows.getState().rows).toHaveLength(7);
     stop();
   });
 });

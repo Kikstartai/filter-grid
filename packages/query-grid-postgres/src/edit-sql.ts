@@ -6,6 +6,7 @@ import {
   type BaseFieldDef,
   type CellEdit,
   type EditFailure,
+  type GridRow,
   type GridValue,
 } from "@kikstart/query-grid";
 
@@ -13,6 +14,7 @@ import {
   identifier,
   QueryRejected,
   readExpression,
+  selectList,
   SQL_CASTS,
   type SqlQuery,
   type SqlValue,
@@ -25,8 +27,12 @@ const BIND_MAX = 65_535;
 export interface EditCheckRow {
   k: string;
   missing: boolean;
-  ok: boolean;
   [column: string]: unknown;
+}
+
+export interface EditResultRow {
+  failures: EditCheckRow[] | null;
+  rows: GridRow[] | null;
 }
 
 export interface EditSql extends SqlQuery {
@@ -66,7 +72,7 @@ function listEditedFields(
   return def.fields.filter((field) => keys.has(field.key));
 }
 
-// One statement is one transaction: it locks the edited rows in key order, compares every expected value with the value the row now holds, and writes all the cells only when every one still matches.
+// One statement is one transaction: it locks the edited rows in key order, compares every expected value with the value the row now holds, writes all the cells only when every one still matches, and reads the written rows back as the page reads them.
 export function buildEditSql(def: PostgresGridDef, edits: CellEdit[]): EditSql {
   const keyField = getField(def, resolveKeyField(def));
   const fields = listEditedFields(def, edits);
@@ -129,29 +135,30 @@ export function buildEditSql(def: PostgresGridDef, edits: CellEdit[]): EditSql {
   SELECT i.k::text AS k, l.${key} IS NULL AS missing,
     ${checks.join(",\n    ")}
   FROM input i LEFT JOIN locked l ON l.${key} = i.k
-), verdict AS (
-  SELECT NOT EXISTS (SELECT 1 FROM checked WHERE ${failed}) AS ok
 ), written AS (
   UPDATE ${table} AS t SET ${sets.join(", ")}
-  FROM input i, verdict
-  WHERE t.${key} = i.k AND verdict.ok
-  RETURNING t.${key}
+  FROM input i
+  WHERE t.${key} = i.k AND NOT EXISTS (SELECT 1 FROM checked WHERE ${failed})
+  RETURNING t.*
 )
-SELECT checked.*, verdict.ok, (SELECT count(*) FROM written)::int AS written
-FROM checked, verdict
-ORDER BY checked.k`;
+SELECT
+  (SELECT json_agg(checked) FROM checked WHERE ${failed}) AS failures,
+  (SELECT json_agg(saved) FROM (SELECT ${selectList(def)} FROM written t) saved) AS rows`;
   return { text, values, fields };
 }
 
 export function listEditFailures(
   sql: EditSql,
   edits: CellEdit[],
-  rows: EditCheckRow[],
+  failed: EditCheckRow[],
 ): EditFailure[] {
-  const byId = new Map(rows.map((row) => [row.k, row]));
+  const byId = new Map(failed.map((row) => [row.k, row]));
   return edits.flatMap((edit): EditFailure[] => {
     const row = byId.get(edit.id);
-    if (!row || row.missing) {
+    if (!row) {
+      return [];
+    }
+    if (row.missing) {
       return [toEditFailure(edit, "unknown_row")];
     }
     const at = sql.fields.findIndex((field) => field.key === edit.field);

@@ -400,7 +400,7 @@ export function createMemorySource(
         }
       }
       rows = rows.map((row) => changed.get(readRowKey(def, row)) ?? row);
-      return { saved: true };
+      return { saved: true, rows: [...changed.values()] };
     },
     matchesRow: (query, row) => createRowMatcher(def, query, searchFields)(row),
   });

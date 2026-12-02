@@ -89,7 +89,7 @@ export function createTestSource(
     fetchTransitions: none,
     changeLane: async (id) => ({ id }),
     reorderRow: none,
-    saveEdits: async () => ({ saved: true }),
+    saveEdits: async () => ({ saved: true, rows: [] }),
     matchesRow: () => true,
     ...overrides,
   };

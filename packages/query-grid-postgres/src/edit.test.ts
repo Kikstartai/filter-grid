@@ -58,26 +58,32 @@ function createHandler(rows: object[], extra: Partial<GridHandlerConfig> = {}) {
   return { sent, post, get };
 }
 
-function okRow(k: string) {
-  return { k, missing: false, c0: false, v0: null, ok: true, written: 1 };
-}
+const WRITTEN_ROW = { id: A, name: "Hello" };
+const WRITTEN = { failures: null, rows: [WRITTEN_ROW] };
 
 describe("POST /edit", () => {
   test("it writes every cell in one statement with every value bound", async () => {
-    const { sent, post } = createHandler([okRow(A), okRow(B)]);
+    const { sent, post } = createHandler([WRITTEN]);
     const response = await post([
       edit(A, "name", "Hello", "Old"),
       edit(A, "total", 1250, 900),
       edit(B.toUpperCase(), "note", null, "x"),
     ]);
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ saved: true });
+    expect(await response.json()).toEqual({
+      saved: true,
+      rows: [WRITTEN_ROW],
+    });
     expect(sent).toHaveLength(1);
     const [{ text, values }] = sent;
     expect(text).toContain("FOR UPDATE");
     expect(text).toContain("ORDER BY t.id");
     expect(text).toContain("UPDATE things AS t SET");
-    expect(text).toContain("verdict.ok");
+    expect(text).toContain(
+      "NOT EXISTS (SELECT 1 FROM checked WHERE missing OR c0 OR c1 OR c2)",
+    );
+    expect(text).toContain("RETURNING t.*");
+    expect(text).toContain("json_agg(saved)");
     expect(text).not.toContain("Hello");
     expect(text).not.toContain("1250");
     expect(values).toEqual([
@@ -171,7 +177,7 @@ describe("POST /edit", () => {
         { key: "tags", label: "Tags", type: "array" as const },
       ],
     };
-    const { sent, post } = createHandler([okRow(A)], {
+    const { sent, post } = createHandler([WRITTEN], {
       def: tagged,
       edit: { fields: [...EDIT.fields, "tags"] },
     });
@@ -196,7 +202,7 @@ describe("POST /edit", () => {
     ).json()) as { failures: EditFailure[] };
     expect(unguarded.failures[0].code).toBe("not_editable");
 
-    const { sent, post, get } = createHandler([okRow(A)], {
+    const { sent, post, get } = createHandler([WRITTEN], {
       moves: MOVES,
       edit: { ...EDIT, authorize: () => [] },
     });
@@ -213,7 +219,7 @@ describe("POST /edit", () => {
     ]);
     expect(sent).toHaveLength(0);
     const allowed = await post([edit(A, "status", "done", "open")]);
-    expect(await allowed.json()).toEqual({ saved: true });
+    expect(await allowed.json()).toEqual({ saved: true, rows: [WRITTEN_ROW] });
     expect(sent).toHaveLength(1);
     const limits = (await (await get("/limits")).json()) as {
       editable: string[];
@@ -223,8 +229,13 @@ describe("POST /edit", () => {
 
   test("a conflict writes nothing and names the cell with its current value", async () => {
     const { post } = createHandler([
-      { k: A, missing: false, c0: true, v0: "Theirs", ok: false, written: 0 },
-      { k: B, missing: true, c0: false, v0: null, ok: false, written: 0 },
+      {
+        failures: [
+          { k: A, missing: false, c0: true, v0: "Theirs" },
+          { k: B, missing: true, c0: false, v0: null },
+        ],
+        rows: null,
+      },
     ]);
     const response = await post([
       edit(A, "name", "Mine", "Old"),
@@ -267,7 +278,7 @@ describe("POST /edit", () => {
 
   test("the authorize hook refuses cells with its own codes", async () => {
     const asked: CellEdit[][] = [];
-    const { sent, post } = createHandler([okRow(A)], {
+    const { sent, post } = createHandler([WRITTEN], {
       edit: {
         ...EDIT,
         authorize: async (edits) => {
@@ -290,7 +301,7 @@ describe("POST /edit", () => {
     });
     expect(sent).toHaveLength(0);
     const allowed = await post([edit(A, "name", "public", "Old")]);
-    expect(await allowed.json()).toEqual({ saved: true });
+    expect(await allowed.json()).toEqual({ saved: true, rows: [WRITTEN_ROW] });
     expect(asked).toHaveLength(2);
   });
 
@@ -336,7 +347,7 @@ describe("POST /edit", () => {
 
   test("no edits is a save that touches nothing", async () => {
     const { sent, post } = createHandler([]);
-    expect(await (await post([])).json()).toEqual({ saved: true });
+    expect(await (await post([])).json()).toEqual({ saved: true, rows: [] });
     expect(sent).toHaveLength(0);
   });
 });
@@ -388,7 +399,6 @@ describe("the edit statement", () => {
       {
         k: A,
         missing: false,
-        ok: false,
         c0: false,
         v0: "y",
         c1: true,
@@ -414,8 +424,8 @@ describe("the edit statement", () => {
     ];
     expect(
       listEditFailures(buildEditSql(byName, named), named, [
-        { k: "Ab", missing: false, ok: false, c0: false, v0: null },
-        { k: "ab", missing: false, ok: false, c0: true, v0: "z" },
+        { k: "Ab", missing: false, c0: false, v0: null },
+        { k: "ab", missing: false, c0: true, v0: "z" },
       ]).map((failure) => failure.id),
     ).toEqual(["ab"]);
   });

@@ -127,12 +127,21 @@ function readLimit(raw: string | null, limits: Limits): number {
   return Number(raw);
 }
 
-function readTiming(started: number): string {
-  return `db;dur=${(performance.now() - started).toFixed(1)}`;
+// Every answer the client receives is stamped in one place; a copy, because a Response's own headers may be immutable.
+function withTiming(response: Response, started: number): Response {
+  const headers = new Headers(response.headers);
+  headers.set(
+    "server-timing",
+    `db;dur=${(performance.now() - started).toFixed(1)}`,
+  );
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
 }
 
 function errorResponse(
-  started: number,
   status: number,
   error: string,
   code: string = error,
@@ -146,10 +155,7 @@ function errorResponse(
   };
   return Response.json(body, {
     status,
-    headers: {
-      "server-timing": readTiming(started),
-      "cache-control": "no-store",
-    },
+    headers: { "cache-control": "no-store" },
   });
 }
 
@@ -514,33 +520,21 @@ export function createGridHandler(config: GridHandlerConfig): GridHandler {
     }
   };
 
-  return async (request) => {
-    const started = performance.now();
+  const respond = async (request: Request): Promise<Response> => {
     const route = resolveRoute(new URL(request.url).pathname, config.basePath);
     if (route === null) {
-      return errorResponse(started, 404, "not_found");
+      return errorResponse(404, "not_found");
     }
     const posts = route !== "page" && POST_ROUTES.includes(route);
     if (request.method !== (posts ? "POST" : "GET")) {
-      return errorResponse(started, 405, "method_not_allowed");
+      return errorResponse(405, "method_not_allowed");
     }
     try {
       const body = await answer(route, request);
       if (body instanceof Response) {
-        const headers = new Headers(body.headers);
-        headers.set("server-timing", readTiming(started));
-        return new Response(body.body, {
-          status: body.status,
-          statusText: body.statusText,
-          headers,
-        });
+        return body;
       }
-      return Response.json(body, {
-        headers: {
-          "server-timing": readTiming(started),
-          "cache-control": "no-store",
-        },
-      });
+      return Response.json(body, { headers: { "cache-control": "no-store" } });
     } catch (error) {
       if (request.signal.aborted) {
         if (!isAbortError(error, request.signal)) {
@@ -550,7 +544,6 @@ export function createGridHandler(config: GridHandlerConfig): GridHandler {
       }
       if (error instanceof QueryRejected) {
         return errorResponse(
-          started,
           resolveStatus(error),
           error.error,
           error.code,
@@ -558,7 +551,15 @@ export function createGridHandler(config: GridHandlerConfig): GridHandler {
         );
       }
       report(error);
-      return errorResponse(started, 500, "internal");
+      return errorResponse(500, "internal");
     }
+  };
+
+  return async (request) => {
+    const started = performance.now();
+    const response = await respond(request);
+    return response.status === CLIENT_CLOSED_REQUEST
+      ? response
+      : withTiming(response, started);
   };
 }

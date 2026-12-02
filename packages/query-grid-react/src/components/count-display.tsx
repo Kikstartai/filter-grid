@@ -137,13 +137,6 @@ export function TotalCellValue({ cell }: TotalCellProps) {
   const messages = useMessages();
   const locale = useLocale();
   const currency = useCurrency();
-  if (cell.reason) {
-    return (
-      <bdi className="qg-muted" data-total-reason>
-        {cell.reason}
-      </bdi>
-    );
-  }
   if (!cell.value) {
     return <bdi className="qg-muted">{messages.totalling}</bdi>;
   }
@@ -190,6 +183,17 @@ export function resolveCellState(cell: TotalCell): string {
   return cell.value?.source ?? "loading";
 }
 
+function TotalCellBody({ cell }: TotalCellProps) {
+  if (cell.reason) {
+    return (
+      <bdi className="qg-muted" data-total-reason>
+        {cell.reason}
+      </bdi>
+    );
+  }
+  return <TotalCellValue cell={cell} />;
+}
+
 export function TotalCellView({ cell }: TotalCellProps) {
   const messages = useMessages();
   return (
@@ -201,7 +205,7 @@ export function TotalCellView({ cell }: TotalCellProps) {
       <bdi className="qg-total-label">
         {messages.totalSum({ label: cell.field.label })}
       </bdi>
-      <TotalCellValue cell={cell} />
+      <TotalCellBody cell={cell} />
     </div>
   );
 }

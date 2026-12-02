@@ -241,7 +241,7 @@
 
 :where(.qg-drawer-body)
   :where(
-    [data-slot="select-trigger"],
+    [data-slot="select-trigger"]:not(.qg-op),
     .qg-combobox-input,
     .qg-search,
     .qg-search-group,

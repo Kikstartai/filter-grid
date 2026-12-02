@@ -12,7 +12,7 @@ import {
 } from "@kikstart/query-grid";
 
 import { FeedNotice, isWindowBlank, LoadedText } from "./feed-notice.tsx";
-import type { CellRenderer, GridCells, RowWindow } from "./fields.ts";
+import type { GridCells, RowWindow } from "./fields.ts";
 import {
   formatCell,
   useCurrency,
@@ -80,14 +80,15 @@ type ListVirtualizer = ReturnType<typeof createListVirtualizer>;
 interface CardValueProps {
   field: BaseFieldDef;
   row: GridRow;
-  cell: CellRenderer | undefined;
+  cells: GridCells;
 }
 
-function CardValue({ field, row, cell }: CardValueProps) {
+function CardValue({ field, row, cells }: CardValueProps) {
   const messages = useMessages();
   const locale = useLocale();
   const currency = useCurrency();
   const value = row[field.key] ?? null;
+  const cell = cells[field.key];
   if (cell) {
     return cell(value, row);
   }
@@ -122,11 +123,11 @@ function CardBody({ id, row, fields, cells, features }: CardBodyProps) {
             rowHref={features.rowHref}
           >
             <bdi>{title.label}</bdi>{" "}
-            <CardValue field={title} row={row} cell={cells[title.key]} />
+            <CardValue field={title} row={row} cells={cells} />
           </RowOpen>
         </div>
         <span className="qg-badge" data-value={String(row[badge.key] ?? "")}>
-          <CardValue field={badge} row={row} cell={cells[badge.key]} />
+          <CardValue field={badge} row={row} cells={cells} />
         </span>
         <CardActions id={id} row={row} features={features} />
       </div>
@@ -146,11 +147,7 @@ function CardBody({ id, row, fields, cells, features }: CardBodyProps) {
                     <bdi>{field.label}:</bdi>
                   </dt>
                   <dd>
-                    <CardValue
-                      field={field}
-                      row={row}
-                      cell={cells[field.key]}
-                    />
+                    <CardValue field={field} row={row} cells={cells} />
                   </dd>
                 </div>,
               ]

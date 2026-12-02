@@ -51,6 +51,7 @@ describe("the edit bar", () => {
     expect(html).toContain("3 changes");
     expect(html).toContain("Cancel");
     expect(tag(html, "data-edit-save")).not.toContain("aria-disabled");
+    expect(tag(html, "data-edit-save")).toContain('data-variant="solid"');
     expect(html).not.toContain("data-edit-problems");
     expect(render(<EditBar {...BAR} changes={1} />)).toContain("1 change<");
   });
@@ -64,6 +65,9 @@ describe("the edit bar", () => {
       />,
     );
     expect(html).toContain('data-edit-problems="2"');
+    expect(tag(html, "data-edit-problems")).toContain(
+      'data-variant="destructive"',
+    );
     expect(html).toContain("2 to fix");
     expect(html).toContain('title="Go to the next cell to fix"');
   });
@@ -80,6 +84,7 @@ describe("the edit bar", () => {
     expect(save).toContain('aria-disabled="true"');
     expect(save).toContain('title="Fix the marked cells."');
     expect(save).not.toContain(" disabled=");
+    expect(save).not.toContain("data-variant");
     expect(html).toContain('data-edit-note="unavailable"');
     const idle = render(
       <EditBar {...BAR} changes={0} unavailableReason="Nothing has changed." />,

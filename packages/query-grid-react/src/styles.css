@@ -1235,7 +1235,7 @@
   font-size: calc(var(--ui-font-size) - 0.125rem);
 }
 
-:where(.qg-edit-note[data-edit-note="failure"], .qg-edit-problems) {
+:where(.qg-edit-note[data-edit-note="failure"]) {
   color: var(--ui-destructive);
 }
 
@@ -1324,9 +1324,4 @@
 :where(.qg-edit-conflict-actions) {
   display: flex;
   gap: calc(var(--ui-spacing) * 2);
-}
-
-:where(.qg-edit-save[aria-disabled="true"]) {
-  opacity: 0.5;
-  cursor: default;
 }

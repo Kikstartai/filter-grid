@@ -56,7 +56,7 @@ describe("orders grid def", () => {
     }
   });
 
-  test("an operator is available on a field exactly when an index the operator table names covers it", () => {
+  test("an operator is available on a field exactly when an index the operator table names answers that indexed field", () => {
     const availability = listAvailability(ORDERS_GRID_DEF, BASE, CAPABILITIES);
     for (const [key, entries] of Object.entries(availability.filters)) {
       for (const entry of entries) {

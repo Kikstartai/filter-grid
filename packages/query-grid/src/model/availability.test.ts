@@ -59,7 +59,7 @@ const INDEXES: IndexDef[] = [
   { array: "tags" },
 ];
 
-const COVERED = ["title", "code", "amount", "created_at", "status", "tags"];
+const INDEXED = ["title", "code", "amount", "created_at", "status", "tags"];
 
 const OFF: IndexedGridDef = {
   id: "off",
@@ -136,11 +136,11 @@ describe("with indexes enforced (the default)", () => {
   const base = defaultQuery(OFF);
   const availability = listAvailability(OFF, base, OFF_CAPABILITIES);
 
-  test("an operator is available on a field exactly when an index of one of its kinds covers that field", () => {
+  test("an operator is available on a field exactly when an index of one of its kinds names that field", () => {
     expect(Object.keys(availability.filters).sort()).toEqual(
-      [...COVERED].sort(),
+      [...INDEXED].sort(),
     );
-    for (const field of FIELDS.filter((item) => COVERED.includes(item.key))) {
+    for (const field of FIELDS.filter((item) => INDEXED.includes(item.key))) {
       const kinds = indexKindsOn(field.key);
       for (const op of listFieldOps(field)) {
         if (isLiteralOp(field, op)) {
@@ -380,7 +380,7 @@ describe("with indexes not enforced", () => {
 
   test("a field an index declares offers every operator its kind takes, negations included, and an undeclared field offers none", () => {
     expect(availability.filters.id).toBeUndefined();
-    for (const field of FIELDS.filter((item) => COVERED.includes(item.key))) {
+    for (const field of FIELDS.filter((item) => INDEXED.includes(item.key))) {
       for (const op of listFieldOps(field)) {
         if (isLiteralOp(field, op)) {
           continue;

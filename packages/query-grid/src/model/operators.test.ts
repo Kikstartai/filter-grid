@@ -448,7 +448,7 @@ describe("the values of each operator", () => {
     });
   });
 
-  test("one cap covers every filter", () => {
+  test("one cap applies to every filter", () => {
     const filters = (count: number) =>
       Array.from({ length: count }, () => one("name", "contains", "a"));
     expect(valid(...filters(20))).toBeNull();

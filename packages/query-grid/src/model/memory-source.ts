@@ -25,7 +25,7 @@ import {
   type EditFailure,
 } from "./edits.ts";
 import { DEFAULT_LIMITS } from "./limits.ts";
-import { createRowMatcher } from "./match-row.ts";
+import { createRowMatch, createRowMatcher } from "./match-row.ts";
 import { GROUP_LIMIT, sortGroups, toGroupValue } from "./groups.ts";
 import {
   hasFilterOps,
@@ -402,6 +402,6 @@ export function createMemorySource(
       rows = rows.map((row) => changed.get(readRowKey(def, row)) ?? row);
       return { saved: true, rows: [...changed.values()] };
     },
-    matchesRow: (query, row) => createRowMatcher(def, query, searchFields)(row),
+    matchesRow: createRowMatch(def, searchFields),
   });
 }

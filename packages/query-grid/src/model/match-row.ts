@@ -40,3 +40,19 @@ export function createRowMatcher(
     (or ? tests.some((test) => test(row)) : tests.every((test) => test(row))) &&
     (needle === null || matchesSearch(row, searchFields, needle));
 }
+
+// The session asks about many rows against one query, so each query builds its matcher once.
+export function createRowMatch(
+  def: BaseGridDef,
+  searchFields: string[],
+): (query: QueryState, row: GridRow) => boolean {
+  const matchers = new WeakMap<QueryState, RowTest>();
+  return (query, row) => {
+    let matcher = matchers.get(query);
+    if (!matcher) {
+      matcher = createRowMatcher(def, query, searchFields);
+      matchers.set(query, matcher);
+    }
+    return matcher(row);
+  };
+}

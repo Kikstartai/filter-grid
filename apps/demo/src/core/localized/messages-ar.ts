@@ -48,7 +48,7 @@ export const AR_MESSAGES: FilterGridMessages = {
   all: "الكل",
   facetNotes: {
     following: "تتبع الأعداد عوامل التصفية الأخرى.",
-    unindexed: "لا يجيب أي فهرس عن هذه الأعداد، لذلك لا تُعرض.",
+    uncounted: "لا تعدّ هذه الشبكة هذه القيم.",
   },
   sort: "فرز",
   sortBy: "فرز حسب",
@@ -78,7 +78,6 @@ export const AR_MESSAGES: FilterGridMessages = {
   chipSearch: ({ value }) => `بحث: «${value}»`,
   chipMatchAny: "مطابقة أيٍّ منها",
   chipSort: ({ label, direction }) => `فرز: ${label} ${direction}`,
-  openBound: "…",
   any: "أي",
   blankValue: "(فارغ)",
   ops: {

@@ -23,8 +23,8 @@ export function TasksWorkspace() {
         <h1>Tasks, in memory</h1>
       </header>
       <p className="workspace-note">
-        {TASK_COUNT} rows held in the browser. No index is involved, so every
-        declared filter and sort is available in any combination, and filtering,
+        {TASK_COUNT} rows held in the browser. A client grid is given its rows,
+        so every filter and sort runs in any combination, and filtering,
         sorting, counting and totalling run in JavaScript.
       </p>
       <Suspense

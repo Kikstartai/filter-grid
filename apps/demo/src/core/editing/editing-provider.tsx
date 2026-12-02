@@ -2,13 +2,16 @@
 
 import { createContext, use, useState, type ReactNode } from "react";
 
-import { defaultQuery, type DataSource } from "@kikstart/filter-grid";
+import {
+  defaultQuery,
+  toGridFunctions,
+  type DataSource,
+} from "@kikstart/filter-grid";
 import { createMemorySource } from "@kikstart/filter-grid/memory";
 import { FilterGridProvider } from "@kikstart/filter-grid-react";
 import { FilterGridMessagesProvider } from "@kikstart/filter-grid-react/components";
 
-import { listFieldFilters } from "@/lib/grid-defs";
-import { toGridFunctions } from "@/lib/memory-functions";
+import { toFilterDefs } from "@/lib/grid-defs";
 
 import {
   EDITING_EDITABLE_FIELDS,
@@ -17,10 +20,7 @@ import {
   listEditingRows,
 } from "./editing-grid-def";
 
-const EDITING_FILTERS = listFieldFilters(
-  EDITING_GRID_DEF,
-  EDITING_FILTER_FIELDS,
-);
+const EDITING_FILTERS = toFilterDefs(EDITING_GRID_DEF, EDITING_FILTER_FIELDS);
 
 interface EditingQueryProviderProps {
   children: ReactNode;

@@ -150,9 +150,10 @@ export function withRequiredFilters(
       listAllowedOps(capabilities, filter.name),
       filter,
     );
-    const seeded = op
-      ? toDefFilter(filter.name, op, filter.initialValues ?? [])
-      : null;
+    const values = filter.initialValues ?? [];
+    const empty =
+      values.length === 0 && getOperatorValue(op ?? "blank") !== "none";
+    const seeded = op && !empty ? toDefFilter(filter.name, op, values) : null;
     return seeded ? [seeded] : [];
   });
   return added.length === 0

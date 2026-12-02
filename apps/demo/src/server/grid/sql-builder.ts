@@ -190,15 +190,15 @@ export function assertDeclared(def: ServerGridDef, query: QueryState): void {
   if (unindexed) {
     throw new QueryRejected("not_indexed", unindexed.code, unindexed.params);
   }
-  if (!listGridCapabilities(def).allows(query)) {
-    throw new QueryRejected("invalid_value", "invalid_query");
-  }
   // The keyset compares the last row's sort values, so a column that may hold no value cannot page.
   const blank = query.sort.find((sort) => getField(def, sort.field)?.nullable);
   if (blank) {
     throw new QueryRejected("invalid_value", "sort_nullable", {
       field: blank.field,
     });
+  }
+  if (!listGridCapabilities(def).allows(query)) {
+    throw new QueryRejected("invalid_value", "invalid_query");
   }
 }
 

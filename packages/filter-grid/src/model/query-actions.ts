@@ -464,16 +464,6 @@ export function listAvailability(
   };
 }
 
-const EDIT_LOCKED: ReadonlySet<AvailabilityTarget["type"]> = new Set([
-  "filter",
-  "sort",
-  "thenBy",
-  "combine",
-  "group",
-  "subgroup",
-  "search",
-]);
-
 export function lockAvailability(availability: Availability): Availability {
   const filters = Object.create(null) as Record<string, OpAvailability[]>;
   for (const [field, entries] of Object.entries(availability.filters)) {
@@ -503,7 +493,7 @@ export function explainUnavailable(
 ): UnavailableReason {
   const field = "field" in target ? target.field : null;
   const op = target.type === "filter" ? target.op : null;
-  if (editing && EDIT_LOCKED.has(target.type)) {
+  if (editing) {
     return { code: "edit_mode", field, op };
   }
   const full =

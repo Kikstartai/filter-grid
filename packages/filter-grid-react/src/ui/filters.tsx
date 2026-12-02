@@ -22,6 +22,7 @@ import {
   type FilterControl,
   type FilterDef,
   type FilterOp,
+  type GridFeatures,
   type SortDef,
 } from "@kikstart/filter-grid";
 
@@ -113,18 +114,12 @@ export function useFieldFilter(key: string, filterDef?: FilterDef) {
     filter,
     disabled: locked !== null || unavailable,
     reason: locked ?? (unavailable ? (ops[0]?.reason ?? null) : null),
-    onFilterChange: (next: Filter | null) => {
-      const fallback =
-        next === null && filterDef?.required
-          ? toInitialFilter(filterDef, filter?.op ?? ops[0]?.op ?? "equals")
-          : null;
-      const chosen = next ?? fallback;
+    onFilterChange: (next: Filter | null) =>
       dispatch(
-        chosen
-          ? { type: "setFilter", filter: chosen, at: 0 }
+        next
+          ? { type: "setFilter", filter: next, at: 0 }
           : { type: "removeFilter", field: key, at: 0 },
-      );
-    },
+      ),
   };
 }
 
@@ -158,6 +153,20 @@ function isLookupField(field: BaseFieldDef, control?: FilterControl): boolean {
     return true;
   }
   return !hasFixedValues(field) && control !== "select";
+}
+
+// A search box with nothing to search has no place: without an options function a field with no values of its own is no filter, in the bar, Add filter or a header.
+export function isFilterOffered(
+  field: BaseFieldDef,
+  features: GridFeatures,
+  filterDef?: FilterDef,
+): boolean {
+  const own = filterDef ? resolveFilterField(field, filterDef) : field;
+  return (
+    !isLookupField(own, filterDef?.control) ||
+    features.options ||
+    hasFixedValues(own)
+  );
 }
 
 function searchOptions(options: FieldOption[], text: string): FieldOption[] {
@@ -217,12 +226,10 @@ export function FieldFilter(props: FieldFilterProps) {
   const field = props.def
     ? resolveFilterField(props.field, props.def)
     : props.field;
-  const lookup = isLookupField(field, props.def?.control);
-  // A search box with nothing to search has no place: without an options function a field with no values of its own gets no control.
-  if (lookup && !source.features.options && !hasFixedValues(field)) {
+  if (!isFilterOffered(props.field, source.features, props.def)) {
     return null;
   }
-  if (lookup) {
+  if (isLookupField(field, props.def?.control)) {
     return <BoundLookupFilter field={field} def={props.def} />;
   }
   return <BoundChoiceFilter field={field} def={props.def} />;
@@ -442,11 +449,15 @@ function DefaultFilters() {
         ? [{ name, type: resolveFilterType(field), label: field.label }]
         : [];
     }),
-  ].filter(
-    (item) =>
+  ].filter((item) => {
+    const field = getField(def, item.name);
+    return (
+      field !== null &&
+      isFilterOffered(field, source.features, item) &&
       listFilterDefOps(listAllowedOps(source.capabilities, item.name), item)
-        .length > 0,
-  );
+        .length > 0
+    );
+  });
   if (dropping.some((key) => !active.includes(key))) {
     setDropping(dropping.filter((key) => active.includes(key)));
   }

@@ -85,7 +85,7 @@ export interface FilterGridMessages {
   reset: string;
   done: string;
   all: string;
-  facetNotes: Record<"following" | "unindexed", string>;
+  facetNotes: Record<"following" | "uncounted", string>;
   sort: string;
   sortBy: string;
   ascending: string;
@@ -109,7 +109,6 @@ export interface FilterGridMessages {
   chipSearch: (params: { value: string }) => string;
   chipMatchAny: string;
   chipSort: (params: { label: string; direction: string }) => string;
-  openBound: string;
   any: string;
   blankValue: string;
   ops: OpLabels;
@@ -323,7 +322,7 @@ export const DEFAULT_MESSAGES: FilterGridMessages = {
   all: "All",
   facetNotes: {
     following: "Counts follow the other filters.",
-    unindexed: "No index answers these counts, so they are not shown.",
+    uncounted: "This grid does not count these values.",
   },
   sort: "Sort",
   sortBy: "Sort by",
@@ -353,7 +352,6 @@ export const DEFAULT_MESSAGES: FilterGridMessages = {
   chipSearch: ({ value }) => `Search: “${value}”`,
   chipMatchAny: "Match any",
   chipSort: ({ label, direction }) => `Sort: ${label} ${direction}`,
-  openBound: "…",
   any: "any",
   blankValue: "(blank)",
   ops: {

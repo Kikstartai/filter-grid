@@ -162,8 +162,22 @@ function createRowsSource(
   let selected: Selection | null = null;
   const searchFields = listSearchFields(def);
   const totals = listTotalFields(def).map((field) => field.key);
-  const matching = (query: QueryState) =>
-    filterRows(def, rows, query, searchFields);
+  let matched: Selection | null = null;
+  // Count, totals, groups and the sorted page all read one pass over the rows per query.
+  const matching = (query: QueryState) => {
+    const fresh =
+      matched !== null &&
+      matched.source === rows &&
+      sameFilters(matched.query, query);
+    if (!fresh) {
+      matched = {
+        source: rows,
+        query,
+        rows: filterRows(def, rows, query, searchFields),
+      };
+    }
+    return (matched as Selection).rows;
+  };
   const select = (query: QueryState) => {
     const fresh =
       selected !== null &&
@@ -190,7 +204,6 @@ function createRowsSource(
       return {
         rows: found.slice(offset, end),
         nextCursor: hasNext ? String(end) : null,
-        hasNext,
       };
     },
     fetchCount: async (query) => ({
@@ -214,7 +227,12 @@ function createRowsSource(
       listFacetFields(def).flatMap(({ key }) => {
         const others = query.filters.filter((filter) => filter.field !== key);
         const tallies = new Map<string, FacetTally>();
-        for (const row of matching({ ...query, filters: others })) {
+        for (const row of filterRows(
+          def,
+          rows,
+          { ...query, filters: others },
+          searchFields,
+        )) {
           const value = String(row[key] ?? "");
           const tally = tallies.get(value) ?? {
             field: key,

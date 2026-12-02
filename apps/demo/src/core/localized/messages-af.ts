@@ -37,8 +37,7 @@ export const AF_MESSAGES: FilterGridMessages = {
   all: "Alles",
   facetNotes: {
     following: "Tellings volg die ander filters.",
-    unindexed:
-      "Geen indeks beantwoord hierdie tellings nie, dus word hulle nie gewys nie.",
+    uncounted: "Hierdie rooster tel nie hierdie waardes nie.",
   },
   sort: "Sorteer",
   sortBy: "Sorteer volgens",
@@ -68,7 +67,6 @@ export const AF_MESSAGES: FilterGridMessages = {
   chipSearch: ({ value }) => `Soek: “${value}”`,
   chipMatchAny: "Pas enige",
   chipSort: ({ label, direction }) => `Sorteer: ${label} ${direction}`,
-  openBound: "…",
   any: "enige",
   blankValue: "(leeg)",
   ops: {

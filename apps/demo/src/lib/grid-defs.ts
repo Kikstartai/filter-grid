@@ -23,10 +23,7 @@ export function markFields(
   }));
 }
 
-export function listFieldFilters(
-  def: BaseGridDef,
-  keys: string[],
-): FilterDef[] {
+export function toFilterDefs(def: BaseGridDef, keys: string[]): FilterDef[] {
   return keys.flatMap((key) => {
     const field = getField(def, key);
     return field

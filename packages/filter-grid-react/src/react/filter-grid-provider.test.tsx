@@ -13,9 +13,9 @@ import {
   type Filter,
   type QueryState,
   type QueryStore,
+  toGridFunctions,
 } from "@kikstart/filter-grid";
 import { createMemorySource } from "@kikstart/filter-grid/memory";
-import { toFunctions } from "./functions.fixture.ts";
 
 import { NO_PERSISTENCE } from "../components/column-state.ts";
 import { TEST_GRID_DEF, TEST_ROWS } from "../components/fields.fixture.ts";
@@ -323,7 +323,7 @@ describe("the actions", () => {
     renderToStaticMarkup(
       <StaticFilterGridProvider
         def={DEF}
-        server={toFunctions(counting)}
+        server={toGridFunctions(counting)}
         queryString=""
         columnPersistence={NO_PERSISTENCE}
       >

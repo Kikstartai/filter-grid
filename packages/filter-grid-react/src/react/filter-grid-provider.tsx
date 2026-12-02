@@ -13,7 +13,7 @@ import {
   createTotalStore,
   DEFAULT_EDIT_LIMIT,
   withRequiredFilters,
-  type QueryStore,
+  type QueryCompletion,
   isScopeEmpty,
   readRowKey,
   withScope,
@@ -94,29 +94,16 @@ function ignoreFailure(): void {
   return;
 }
 
-function enforceRequired(
+function completeRequired(
   props: FilterGridProviderProps,
   source: DataSource,
-  query: QueryStore,
-): void {
+): QueryCompletion | undefined {
   const filters = props.filters ?? [];
   if (!filters.some((filter) => filter.required)) {
-    return;
+    return undefined;
   }
-  const enforce = () => {
-    const current = query.getQuery();
-    const fixed = withRequiredFilters(
-      props.def,
-      current,
-      filters,
-      source.capabilities,
-    );
-    if (fixed !== current) {
-      query.replace(fixed, query.getLayout(), "replace");
-    }
-  };
-  query.subscribe(enforce);
-  enforce();
+  return (query) =>
+    withRequiredFilters(props.def, query, filters, source.capabilities);
 }
 
 function createGridStores(
@@ -132,8 +119,8 @@ function createGridStores(
     initial.query,
     initial.layout,
     initial.edit,
+    completeRequired(props, source),
   );
-  enforceRequired(props, source, query);
   const persistence =
     props.columnPersistence ??
     createLocalStoragePersistence(`filter-grid:${def.id}:columns`);
@@ -335,10 +322,6 @@ export function FilterGridProvider(props: FilterGridProviderProps) {
   );
 }
 
-function ignoreWrite(): void {
-  return;
-}
-
 export function StaticFilterGridProvider(props: StaticFilterGridProviderProps) {
   const source = useScopedSource(props);
   const queryString = normalizeQueryString(
@@ -346,7 +329,7 @@ export function StaticFilterGridProvider(props: StaticFilterGridProviderProps) {
     props.queryString,
     props.urlPrefix ?? "",
   );
-  const session = useGridSession(props, source, queryString, ignoreWrite);
+  const session = useGridSession(props, source, queryString, ignoreFailure);
   useEffect(() => {
     session.sync.navigate(queryString, () => queryString);
   }, [session.sync, queryString]);

@@ -1,4 +1,4 @@
-import type { FilterDef, SortDef } from "@kikstart/filter-grid";
+import type { FilterDef } from "@kikstart/filter-grid";
 
 export const ORDER_FILTERS: FilterDef[] = [
   { name: "status_code", type: "choice", label: "Status" },
@@ -21,9 +21,3 @@ export const ORDER_FILTERS: FilterDef[] = [
 export const ORDER_SHOWN_FILTERS = ORDER_FILTERS.filter(
   (filter) => !filter.initialHidden,
 ).map((filter) => filter.name);
-
-export const ORDER_SORTS: SortDef[] = [
-  { name: "created_at", label: "Created", type: "date" },
-  { name: "total", label: "Total", type: "number" },
-  { name: "item_count", label: "Items", type: "number" },
-];

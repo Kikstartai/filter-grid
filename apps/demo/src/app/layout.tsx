@@ -17,10 +17,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title:
-    "filter-grid: a filter and data grid that only allows what an index answers",
+  title: "filter-grid: a data grid with filters, in table, list and board",
   description:
-    "A composable filter and data grid for very large Postgres tables. The UI only allows the filter and sort combinations an index answers, and the server refuses the rest.",
+    "A composable data grid with filters in three layouts, built on UI SDK. Give it rows, or your own functions: the library owns no data access.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

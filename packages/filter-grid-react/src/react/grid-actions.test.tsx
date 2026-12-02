@@ -8,9 +8,9 @@ import {
   type BaseGridDef,
   type DataSource,
   type GridRow,
+  toGridFunctions,
 } from "@kikstart/filter-grid";
 import { createMemorySource } from "@kikstart/filter-grid/memory";
-import { toFunctions } from "./functions.fixture.ts";
 
 import { NO_PERSISTENCE } from "../components/column-state.ts";
 import {
@@ -76,7 +76,7 @@ function mount(
   const html = renderToStaticMarkup(
     <StaticFilterGridProvider
       def={DEF}
-      server={toFunctions(source)}
+      server={toGridFunctions(source)}
       scope={{ filters: [] }}
       queryString={queryString}
       columnPersistence={NO_PERSISTENCE}

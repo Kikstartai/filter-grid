@@ -116,15 +116,8 @@ describe("a server grid", () => {
     ).toEqual(["status", "code"]);
   });
 
-  test("every column but a list sorts, then-by leaves out the key, and the sort limit holds", () => {
-    expect(availability.sorts).toEqual([
-      "id",
-      "title",
-      "code",
-      "amount",
-      "created_at",
-      "status",
-    ]);
+  test("every column with a value in every row sorts, then-by leaves out the key, and the sort limit holds", () => {
+    expect(availability.sorts).toEqual(["id", "title", "amount", "created_at"]);
     expect(CAPABILITIES.thenByFields).not.toContain("id");
     const mixed: QueryState = {
       ...base,

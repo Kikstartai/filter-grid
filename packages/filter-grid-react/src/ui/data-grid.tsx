@@ -65,7 +65,7 @@ import {
   useFilterGridMeta,
   useFilterGridState,
 } from "../react/filter-grid-context.tsx";
-import { FieldFilter } from "./filters.tsx";
+import { FieldFilter, isFilterOffered } from "./filters.tsx";
 import { useTotalCells } from "./summaries.tsx";
 
 function useRowWindow(): RowWindow {
@@ -158,15 +158,26 @@ function useGridReorder() {
   };
 }
 
-function listMarkedFields(
-  def: BaseGridDef,
-  mark: "sortable" | "filterable",
-): Set<string> {
+type FieldMark = "sortable" | "filterable";
+
+const markedFields = new WeakMap<BaseGridDef, Record<FieldMark, Set<string>>>();
+
+function listMarkedKeys(def: BaseGridDef, mark: FieldMark): Set<string> {
   return new Set(
     def.fields
       .filter((field) => field[mark] === true)
       .map((field) => field.key),
   );
+}
+
+// Read once per def, not on every page of rows, so the header controls keep their identity.
+function listMarkedFields(def: BaseGridDef, mark: FieldMark): Set<string> {
+  const marks = markedFields.get(def) ?? {
+    sortable: listMarkedKeys(def, "sortable"),
+    filterable: listMarkedKeys(def, "filterable"),
+  };
+  markedFields.set(def, marks);
+  return marks[mark];
 }
 
 function useSortReasons(sortable: Set<string>): Record<string, string> {
@@ -216,7 +227,11 @@ function useGridControls() {
     onSortRemove: (field: string) => dispatch({ type: "removeSort", field }),
     filters: Object.fromEntries(
       listFilterFields(def, source.capabilities)
-        .filter((field) => filterable.has(field.key))
+        .filter(
+          (field) =>
+            filterable.has(field.key) &&
+            isFilterOffered(field, source.features),
+        )
         .map((field) => [
           field.key,
           <FieldFilter

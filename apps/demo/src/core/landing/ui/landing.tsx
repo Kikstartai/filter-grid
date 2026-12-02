@@ -24,11 +24,11 @@ export function LandingHero() {
   return (
     <header className="landing-hero">
       <p className="landing-kicker">{PACKAGE_NAME}</p>
-      <h1>A filter and data grid that only allows what an index answers</h1>
+      <h1>A data grid with filters, in table, list and board</h1>
       <p className="landing-lead">
-        A composable filter and data grid for very large Postgres tables, built
-        on UI SDK. You declare your indexes; the controls allow exactly the
-        queries they answer, and the server refuses everything else.
+        A composable grid, its filters and three layouts around one query, built
+        on UI SDK. Give it rows, or your own functions: the orders grid here
+        calls a route the demo owns over 620,000 rows in Postgres.
       </p>
       <pre className="landing-install" data-install>
         <code>{INSTALL_LINE}</code>

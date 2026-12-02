@@ -5,7 +5,7 @@ import { useState, type ReactNode } from "react";
 import { FilterGridProvider } from "@kikstart/filter-grid-react";
 import { FilterGridMessagesProvider } from "@kikstart/filter-grid-react/components";
 
-import { listFieldFilters } from "@/lib/grid-defs";
+import { toFilterDefs } from "@/lib/grid-defs";
 
 import {
   listTaskRows,
@@ -13,7 +13,7 @@ import {
   TASKS_GRID_DEF,
 } from "./tasks-grid-def";
 
-const TASK_FILTERS = listFieldFilters(TASKS_GRID_DEF, TASK_FILTER_FIELDS);
+const TASK_FILTERS = toFilterDefs(TASKS_GRID_DEF, TASK_FILTER_FIELDS);
 
 interface TasksQueryProviderProps {
   children: ReactNode;

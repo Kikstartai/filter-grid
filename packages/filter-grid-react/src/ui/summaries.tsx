@@ -123,7 +123,7 @@ export function FacetPanel({ field: key }: FacetPanelProps) {
   const counts = facets.result.filter((item) => item.field === key);
   const countOf = (value: string) =>
     counts.find((item) => item.value === value)?.count ?? 0;
-  const note = counted ? "following" : "unindexed";
+  const note = counted ? "following" : "uncounted";
   return (
     <BaseFacetPanel
       label={field.label}

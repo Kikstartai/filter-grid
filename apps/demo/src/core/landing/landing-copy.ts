@@ -5,15 +5,15 @@ interface Principle {
 
 export const PRINCIPLES: Principle[] = [
   {
-    title: "The UI reflects what the data layer can do",
-    body: "A filter, a sort or a combination of the two is available only when an index answers it fast. The server refuses any other with a 400.",
-  },
-  {
     title: "Composition, not a monolith",
-    body: "The filter bar, sidebar, chips, facets, count, total, grid, list and board are separate parts around one query state. None owns it.",
+    body: "The filter bar, sidebar, chips, facets, count, total, table, list and board are separate parts around one query state. None owns it.",
   },
   {
-    title: "Very large data sets are never a constraint",
-    body: "Sorting and filtering happen in Postgres over indexes, paging is keyset, and the browser renders only the visible window.",
+    title: "Agent-friendly by design",
+    body: "Fields, filters and sorts are plain data, and a refusal from the application reaches the user as a code with its message.",
+  },
+  {
+    title: "The application owns its data",
+    body: "A client grid is given rows and does the rest in memory; a server grid is given the application's functions. What runs, and how fast, is the application's call.",
   },
 ];

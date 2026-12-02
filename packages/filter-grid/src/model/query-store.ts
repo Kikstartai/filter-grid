@@ -69,6 +69,12 @@ export function normalizeEdit<T extends EditModeState>(state: T): T {
   return edit === state.edit ? state : { ...state, edit };
 }
 
+export type QueryCompletion = (query: QueryState) => QueryState;
+
+function keepQuery(query: QueryState): QueryState {
+  return query;
+}
+
 function reuseQuery(current: QueryState, next: QueryState): QueryState {
   if (sameJson(current, next)) {
     return current;
@@ -88,18 +94,23 @@ export function createQueryStore(
   initial: QueryState,
   initialLayout: GridLayout = "table",
   initialEdit = false,
+  complete: QueryCompletion = keepQuery,
 ): QueryStore {
   const store = createStore<QueryStoreState>(
     normalizeEdit({
-      query: normalizeQuery(def, capabilities, initial),
+      query: complete(normalizeQuery(def, capabilities, initial)),
       layout: initialLayout,
       historyWrite: "replace",
       edit: initialEdit,
     }),
   );
+  // Every query the store takes passes through completion in the same change, so a required filter never leaves for one emit and its history write is kept.
   const change = (patch: Partial<QueryStoreState>) => {
     const current = store.get();
-    const next = normalizeEdit({ ...current, ...patch });
+    const completed = patch.query
+      ? { ...patch, query: reuseQuery(current.query, complete(patch.query)) }
+      : patch;
+    const next = normalizeEdit({ ...current, ...completed });
     const same =
       next.query === current.query &&
       next.layout === current.layout &&

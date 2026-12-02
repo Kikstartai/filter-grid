@@ -61,10 +61,6 @@ export function isGroupField(field: BaseFieldDef): boolean {
   );
 }
 
-export function isTextField(field: BaseFieldDef): boolean {
-  return resolveFilterType(field) === "text";
-}
-
 export function isOverlapField(field: BaseFieldDef): boolean {
   return field.type === "array";
 }
@@ -73,9 +69,9 @@ export function isCombineOr(query: QueryState): boolean {
   return query.combine === "or" && query.filters.length > 1;
 }
 
-// A row holds many values of a list, so a list orders nothing unless every row is at hand to compare.
+// A server grid pages by the last row's sort values, so a column that may be blank or holds a list never sorts one; a source holding every row sorts any column.
 function isSortable(field: BaseFieldDef, holdsAllRows: boolean): boolean {
-  return holdsAllRows || !isOverlapField(field);
+  return holdsAllRows || (!field.nullable && !isOverlapField(field));
 }
 
 function listSortFields(def: BaseGridDef, holdsAllRows: boolean): string[] {

@@ -34,6 +34,7 @@ export {
   createServerSource,
   GRID_FEATURES,
   mapSourceQueries,
+  toGridFunctions,
 } from "./model/data-source.ts";
 export type {
   CountQuery,
@@ -156,7 +157,6 @@ export {
   isCombineOr,
   isGroupField,
   isOverlapField,
-  isTextField,
   listAllowedOps,
   listFilterFields,
   listGridCapabilities,
@@ -249,6 +249,7 @@ export {
   type EditModeState,
   type GridLayout,
   type HistoryWrite,
+  type QueryCompletion,
   type QueryStore,
 } from "./model/query-store.ts";
 export {

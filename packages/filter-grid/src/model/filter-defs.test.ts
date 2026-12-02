@@ -10,6 +10,7 @@ import {
 } from "./filter-defs.ts";
 import { listGridCapabilities } from "./capabilities.ts";
 import { defaultQuery } from "./query-actions.ts";
+import { createQueryStore } from "./query-store.ts";
 import { TEST_DEF } from "./grid-def.fixture.ts";
 import type { BaseGridDef } from "./grid-def.ts";
 
@@ -109,5 +110,51 @@ describe("a required filter", () => {
     expect(withRequiredFilters(TEST_DEF, chosen, filters, capabilities)).toBe(
       chosen,
     );
+  });
+});
+
+describe("a required filter in the query store", () => {
+  const capabilities = listGridCapabilities(TEST_DEF, true);
+  const required: FilterDef[] = [
+    {
+      name: "status",
+      type: "choice",
+      label: "Status",
+      required: true,
+      initialValues: ["open"],
+    },
+  ];
+
+  test("Reset keeps it in the same change and still pushes a history entry", () => {
+    const store = createQueryStore(
+      TEST_DEF,
+      capabilities,
+      defaultQuery(TEST_DEF),
+      "table",
+      false,
+      (query) => withRequiredFilters(TEST_DEF, query, required, capabilities),
+    );
+    const seen: string[] = [];
+    store.subscribe(() =>
+      seen.push(
+        store
+          .getQuery()
+          .filters.map((filter) => filter.field)
+          .join(","),
+      ),
+    );
+    store.dispatch({
+      type: "setFilter",
+      filter: { field: "region", op: "any_of", values: ["north"] },
+    });
+    store.dispatch({ type: "reset" });
+    expect(seen).toEqual(["status,region", "status"]);
+    expect(store.getHistoryWrite()).toBe("push");
+  });
+
+  test("a required filter with no values to seed is left out rather than emptying the query", () => {
+    const empty: FilterDef[] = [{ ...required[0], initialValues: [] }];
+    const base = defaultQuery(TEST_DEF);
+    expect(withRequiredFilters(TEST_DEF, base, empty, capabilities)).toBe(base);
   });
 });

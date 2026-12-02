@@ -1,9 +1,7 @@
 import type { GridCell } from "@ui-sdk/core";
 import { createContext, type ReactNode } from "react";
 
-import type { GridRow } from "@kikstart/query-grid";
-
-import type { FieldDef } from "./fields.ts";
+import type { GridRow, BaseFieldDef } from "@kikstart/query-grid";
 
 export type EditMark = "changed" | "invalid" | "refused" | "conflict";
 
@@ -31,7 +29,7 @@ export interface EditRowProps {
 export interface EditorProps {
   row: GridRow;
   index: number;
-  field: FieldDef;
+  field: BaseFieldDef;
 }
 
 export interface EditSheet {
@@ -41,7 +39,7 @@ export interface EditSheet {
   focusCell: (cell: GridCell, keepRange?: boolean) => void;
   selectRange: (anchor: GridCell, end: GridCell) => void;
   listRows: () => GridRow[];
-  listFields: () => FieldDef[];
+  listFields: () => BaseFieldDef[];
   getCellElement: (cell: GridCell) => HTMLElement | null;
 }
 

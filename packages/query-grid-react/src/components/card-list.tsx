@@ -5,10 +5,14 @@ import { createMenuController } from "@ui-sdk/react/menu";
 import { usePart } from "@ui-sdk/react/primitive";
 import { useEffect, useRef, useState, type RefObject } from "react";
 
-import { readRowKey, type GridRow } from "@kikstart/query-grid";
+import {
+  readRowKey,
+  type GridRow,
+  type BaseFieldDef,
+} from "@kikstart/query-grid";
 
 import { FeedNotice, isWindowBlank, LoadedText } from "./feed-notice.tsx";
-import type { FieldDef, RowWindow } from "./fields.ts";
+import type { CellRenderer, GridCells, RowWindow } from "./fields.ts";
 import {
   formatCell,
   useCurrency,
@@ -69,20 +73,23 @@ function createListVirtualizer(latest: LatestWindow) {
   });
 }
 
+const NO_CELLS: GridCells = {};
+
 type ListVirtualizer = ReturnType<typeof createListVirtualizer>;
 
 interface CardValueProps {
-  field: FieldDef;
+  field: BaseFieldDef;
   row: GridRow;
+  cell: CellRenderer | undefined;
 }
 
-function CardValue({ field, row }: CardValueProps) {
+function CardValue({ field, row, cell }: CardValueProps) {
   const messages = useMessages();
   const locale = useLocale();
   const currency = useCurrency();
   const value = row[field.key] ?? null;
-  if (field.cell) {
-    return field.cell(value, row);
+  if (cell) {
+    return cell(value, row);
   }
   return <bdi>{formatCell(messages, field, value, locale, currency)}</bdi>;
 }
@@ -94,10 +101,11 @@ interface CardContentProps {
 }
 
 interface CardBodyProps extends CardContentProps {
-  fields: FieldDef[];
+  fields: BaseFieldDef[];
+  cells: GridCells;
 }
 
-function CardBody({ id, row, fields, features }: CardBodyProps) {
+function CardBody({ id, row, fields, cells, features }: CardBodyProps) {
   const messages = useMessages();
   const locale = useLocale();
   const currency = useCurrency();
@@ -113,11 +121,12 @@ function CardBody({ id, row, fields, features }: CardBodyProps) {
             onRowOpen={features.onRowOpen}
             rowHref={features.rowHref}
           >
-            <bdi>{title.label}</bdi> <CardValue field={title} row={row} />
+            <bdi>{title.label}</bdi>{" "}
+            <CardValue field={title} row={row} cell={cells[title.key]} />
           </RowOpen>
         </div>
         <span className="qg-badge" data-value={String(row[badge.key] ?? "")}>
-          <CardValue field={badge} row={row} />
+          <CardValue field={badge} row={row} cell={cells[badge.key]} />
         </span>
         <CardActions id={id} row={row} features={features} />
       </div>
@@ -137,7 +146,11 @@ function CardBody({ id, row, fields, features }: CardBodyProps) {
                     <bdi>{field.label}:</bdi>
                   </dt>
                   <dd>
-                    <CardValue field={field} row={row} />
+                    <CardValue
+                      field={field}
+                      row={row}
+                      cell={cells[field.key]}
+                    />
                   </dd>
                 </div>,
               ]
@@ -152,7 +165,7 @@ interface CardProps extends CardBodyProps {
   index: number;
 }
 
-function Card({ index, id, row, fields, features }: CardProps) {
+function Card({ index, id, row, fields, cells, features }: CardProps) {
   return usePart(
     features.picker,
     "card",
@@ -162,7 +175,13 @@ function Card({ index, id, row, fields, features }: CardProps) {
         className: "qg-card-slot",
         "aria-label": features.labelOf(row),
         children: (
-          <CardBody id={id} row={row} fields={fields} features={features} />
+          <CardBody
+            id={id}
+            row={row}
+            fields={fields}
+            cells={cells}
+            features={features}
+          />
         ),
       },
       { "data-card": id, "data-index": index },
@@ -178,12 +197,14 @@ interface CardLineProps {
   columns: number;
   rows: GridRow[];
   keyField?: string;
-  fields: FieldDef[];
+  fields: BaseFieldDef[];
+  cells: GridCells;
   features: CardFeatures;
 }
 
 function CardLine(props: CardLineProps) {
-  const { virtual, line, start, columns, keyField, fields, features } = props;
+  const { virtual, line, start, columns, keyField, fields, cells, features } =
+    props;
   const first = line * columns;
   const rows = props.rows.slice(first, first + columns);
   return (
@@ -210,6 +231,7 @@ function CardLine(props: CardLineProps) {
             id={id}
             row={row}
             fields={fields}
+            cells={cells}
             features={features}
           />
         );
@@ -220,7 +242,8 @@ function CardLine(props: CardLineProps) {
 
 export interface CardListProps
   extends RowWindow, RowFeatureProps, RowSelectionProps {
-  fields: FieldDef[];
+  fields: BaseFieldDef[];
+  cells?: GridCells;
   titleField: string;
   badgeField: string;
   keyField?: string;
@@ -342,6 +365,7 @@ export function CardList(props: CardListProps) {
               rows={rows}
               keyField={keyField}
               fields={fields}
+              cells={props.cells ?? NO_CELLS}
               features={features}
             />
           ))}

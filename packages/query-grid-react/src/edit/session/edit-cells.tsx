@@ -1,9 +1,12 @@
 "use client";
 
-import { formatCount, type GridRow } from "@kikstart/query-grid";
+import {
+  formatCount,
+  type GridRow,
+  type BaseFieldDef,
+} from "@kikstart/query-grid";
 import type { Draft, RowDrafts } from "@kikstart/query-grid/edit";
 
-import type { FieldDef } from "../../components/fields.ts";
 import { use } from "react";
 
 import {
@@ -44,7 +47,7 @@ function resolveNote(
 interface RowViewInput {
   id: string;
   grid: string;
-  fields: FieldDef[];
+  fields: BaseFieldDef[];
   readOnly: Record<string, string>;
   text: EditText;
   row: GridRow;

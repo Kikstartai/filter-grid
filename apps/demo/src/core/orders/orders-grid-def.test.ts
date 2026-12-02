@@ -39,12 +39,12 @@ function toIndexSql(index: IndexDef): string {
 }
 
 describe("orders grid def", () => {
-  test("the def is valid and allows only what its indexes answer", () => {
+  test("the def is valid, plain data and allows only what its indexes answer", () => {
     expect(validateGridDef(ORDERS_GRID_DEF)).toEqual([]);
-    expect(CAPABILITIES.enforcesIndexes).toBe(true);
-    expect(ORDERS_GRID_DEF.fields.filter((field) => field.cell)).toHaveLength(
-      1,
+    expect(JSON.parse(JSON.stringify(ORDERS_GRID_DEF))).toEqual(
+      ORDERS_GRID_DEF,
     );
+    expect(CAPABILITIES.enforcesIndexes).toBe(true);
   });
 
   test("every declared index, the manual order's included, is built by the plain migration", () => {

@@ -30,6 +30,7 @@ import {
   type RowMove,
   type SortDirection,
   type SortState,
+  type BaseFieldDef,
 } from "@kikstart/query-grid";
 
 import { FieldCell } from "./cells.tsx";
@@ -47,7 +48,7 @@ import { CellTooltipContent, createCellTooltip } from "./cell-tooltip.tsx";
 import { ColumnsMenu } from "./columns-menu.tsx";
 import type { TotalCell } from "./count-display.tsx";
 import { FeedNotice, isWindowBlank, LoadedText } from "./feed-notice.tsx";
-import type { FieldDef, RowWindow } from "./fields.ts";
+import type { CellRenderer, GridCells, RowWindow } from "./fields.ts";
 import {
   GridEditContext,
   type EditCellView,
@@ -85,7 +86,9 @@ import { useVirtualItems } from "./use-virtual-items.ts";
 
 type SheetHandle = PrimitiveHandle<typeof sheet>;
 type RailHandle = PrimitiveHandle<typeof rowRail>;
-type Column = GridColumn<FieldDef>;
+interface Column extends GridColumn<BaseFieldDef> {
+  cell: CellRenderer | null;
+}
 
 const REORDER_COLUMN_WIDTH = 32;
 const ROW_NUMBER_COLUMN_WIDTH = 48;
@@ -119,7 +122,8 @@ export interface GridReorder {
 }
 
 export interface DataGridProps extends RowWindow {
-  fields: FieldDef[];
+  fields: BaseFieldDef[];
+  cells?: GridCells;
   groups?: GridGroup[];
   onGroupToggle?: (key: string) => void;
   onGroupLoadMore?: (key: string) => void;
@@ -453,11 +457,23 @@ interface CellContentProps extends RowCellProps {
 function CellContent({ column, row, opens }: CellContentProps) {
   const value = row[column.field.key] ?? null;
   if (!opens) {
-    return <FieldCell field={column.field} value={value} row={row} />;
+    return (
+      <FieldCell
+        field={column.field}
+        cell={column.cell}
+        value={value}
+        row={row}
+      />
+    );
   }
   return (
     <OpenTarget row={row}>
-      <FieldCell field={column.field} value={value} row={row} />
+      <FieldCell
+        field={column.field}
+        cell={column.cell}
+        value={value}
+        row={row}
+      />
     </OpenTarget>
   );
 }
@@ -504,7 +520,7 @@ function resolveCellRow(
   edit: EditRowView | null,
   cellEdit: EditCellView | null,
 ): GridRow {
-  if (!edit || (!cellEdit?.mark && !column.field.cell)) {
+  if (!edit || (!cellEdit?.mark && !column.cell)) {
     return row;
   }
   return edit.row;
@@ -703,7 +719,7 @@ function useEditSheet(
   handle: SheetHandle,
   scroller: HTMLDivElement | null,
   rows: GridRow[],
-  fields: FieldDef[],
+  fields: BaseFieldDef[],
 ): void {
   const latest = useLatest({ rows, fields });
   useEffect(() => {
@@ -1152,7 +1168,10 @@ function GridFrame({ children, rail, keepRow, ...props }: GridFrameProps) {
   const currency = useCurrency();
   const editing = use(GridEditContext);
   const { columns: state, update } = useColumnState(props);
-  const columns = layoutColumns(fields, state);
+  const columns: Column[] = layoutColumns(fields, state).map((column) => ({
+    ...column,
+    cell: props.cells?.[column.field.key] ?? null,
+  }));
   const [menu] = useState(() => createMenuController<GridRow>());
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
   const [allMatching, setAllMatching] = useState(false);
@@ -1183,7 +1202,7 @@ function GridFrame({ children, rail, keepRow, ...props }: GridFrameProps) {
     pinnedWidth: sumWidths(columns.filter((column) => column.pinned)),
     lead,
     colspan: columns.length + (props.rowNumbers ? 2 : 1),
-    openColumn: columns.findIndex((column) => !column.field.cell),
+    openColumn: columns.findIndex((column) => !column.cell),
     layoutKey: `${epoch}:${editMode}:${columns.map((column) => column.field.key).join(",")}`,
   };
   const press = (row: number, target: string) =>
@@ -1358,7 +1377,7 @@ function focusHandle(
 
 function formatRowLabel(
   props: DataGridProps,
-  first: FieldDef | undefined,
+  first: BaseFieldDef | undefined,
   row: GridRow,
   locale: string,
   currency: string | undefined,

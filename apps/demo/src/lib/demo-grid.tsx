@@ -1,19 +1,29 @@
 "use client";
 
+import type { BaseGridDef } from "@kikstart/query-grid";
 import { useState } from "react";
 
-import type { GridDef } from "@kikstart/query-grid-react/components";
-import { DataGrid, ExportButton } from "@kikstart/query-grid-react/ui";
+import {
+  DataGrid,
+  ExportButton,
+  type GridCells,
+} from "@kikstart/query-grid-react/ui";
 
 import { createDemoRowFeatures } from "./demo-row-features";
 
 interface DemoGridProps {
-  def: GridDef;
+  def: BaseGridDef;
   labelField: string;
   rowNumbers?: boolean;
+  cells?: GridCells;
 }
 
-export function DemoGrid({ def, labelField, rowNumbers }: DemoGridProps) {
+export function DemoGrid({
+  def,
+  labelField,
+  rowNumbers,
+  cells,
+}: DemoGridProps) {
   const [note, setNote] = useState("");
   const { selectionActions, ...features } = createDemoRowFeatures(
     def,
@@ -21,7 +31,7 @@ export function DemoGrid({ def, labelField, rowNumbers }: DemoGridProps) {
     setNote,
   );
   return (
-    <DataGrid.Root {...features} rowNumbers={rowNumbers}>
+    <DataGrid.Root {...features} rowNumbers={rowNumbers} cells={cells}>
       <DataGrid.Toolbar>
         <DataGrid.Status />
         <output className="grid-note" data-grid-note>

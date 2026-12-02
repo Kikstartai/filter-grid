@@ -1,7 +1,6 @@
-import { getField } from "@kikstart/query-grid";
+import { getField, type BaseGridDef } from "@kikstart/query-grid";
 import type { Draft } from "@kikstart/query-grid/edit";
 
-import type { GridDef } from "../../components/fields.ts";
 import type { EditText } from "../use-edit-settings.ts";
 import { describeDraft } from "./edit-text.ts";
 
@@ -22,7 +21,7 @@ export function decodeTip(key: string): CellTip {
 }
 
 export function encodeDraftTip(
-  def: GridDef,
+  def: BaseGridDef,
   text: EditText,
   draft: Draft,
 ): string | null {

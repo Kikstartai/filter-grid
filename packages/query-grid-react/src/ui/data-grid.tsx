@@ -91,6 +91,7 @@ export type DataGridProps = Pick<
   | "rowActions"
   | "onRowAction"
   | "rowNumbers"
+  | "cells"
 >;
 
 export interface DataGridRootProps extends DataGridProps {
@@ -437,6 +438,7 @@ export interface CardListProps extends Pick<
   | "rowActions"
   | "onRowAction"
   | "selectionActions"
+  | "cells"
 > {
   titleField: string;
   badgeField: string;

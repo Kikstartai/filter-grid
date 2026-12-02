@@ -1,18 +1,10 @@
 import type { ReactNode } from "react";
 
-import type {
-  BaseFieldDef,
-  BaseGridDef,
-  GridRow,
-  GridValue,
-  LoadStatus,
-} from "@kikstart/query-grid";
+import type { GridRow, GridValue, LoadStatus } from "@kikstart/query-grid";
 
-export interface FieldDef extends BaseFieldDef {
-  cell?: (value: GridValue, row: GridRow) => ReactNode;
-}
+export type CellRenderer = (value: GridValue, row: GridRow) => ReactNode;
 
-export type GridDef = BaseGridDef<FieldDef>;
+export type GridCells = Partial<Record<string, CellRenderer>>;
 
 export interface ControlOption {
   value: string;

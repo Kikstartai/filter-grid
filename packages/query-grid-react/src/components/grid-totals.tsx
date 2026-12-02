@@ -1,5 +1,6 @@
 "use client";
 
+import type { BaseFieldDef } from "@kikstart/query-grid";
 import type { CSSProperties } from "react";
 
 import type { GridColumn } from "./column-state.ts";
@@ -12,7 +13,6 @@ import {
   TotalCellView,
   type TotalCell,
 } from "./count-display.tsx";
-import type { FieldDef } from "./fields.ts";
 import { SELECT_COLUMN_WIDTH } from "./grid-header.tsx";
 import { useMessages } from "./messages.tsx";
 
@@ -29,14 +29,14 @@ const EDGE_CELL_STYLE: CSSProperties = {
 
 interface GridTotalsProps {
   totals: TotalCell[];
-  columns: GridColumn<FieldDef>[];
+  columns: GridColumn<BaseFieldDef>[];
   lead: number;
   trail: number;
   totalWidth: number;
 }
 
 interface TotalColumnCellProps {
-  column: GridColumn<FieldDef>;
+  column: GridColumn<BaseFieldDef>;
   cell: TotalCell | undefined;
   lead: number;
   labelled: boolean;

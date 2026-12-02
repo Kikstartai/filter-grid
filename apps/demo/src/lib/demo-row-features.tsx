@@ -1,21 +1,25 @@
 "use client";
 
-import { encodeQuery, readRowKey, type GridRow } from "@kikstart/query-grid";
+import {
+  encodeQuery,
+  readRowKey,
+  type GridRow,
+  type BaseGridDef,
+} from "@kikstart/query-grid";
 import {
   useQueryGridActions,
   useRowSelection,
   type RowSelection,
 } from "@kikstart/query-grid-react";
-import type { GridDef } from "@kikstart/query-grid-react/components";
 import { Button } from "@ui-sdk/react/button";
 import { MenuItem } from "@ui-sdk/react/menu";
 
 interface BulkActionProps {
-  def: GridDef;
+  def: BaseGridDef;
   onDone: (note: string) => void;
 }
 
-function describeSelection(def: GridDef, selection: RowSelection): string {
+function describeSelection(def: BaseGridDef, selection: RowSelection): string {
   if (selection.kind === "rows") {
     return `Bulk action on ${selection.ids.length} rows by id`;
   }
@@ -53,7 +57,7 @@ function RowMenuItems() {
 }
 
 export function createDemoRowFeatures(
-  def: GridDef,
+  def: BaseGridDef,
   labelField: string,
   setNote: (note: string) => void,
 ) {

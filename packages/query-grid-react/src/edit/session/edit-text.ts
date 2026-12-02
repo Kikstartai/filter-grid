@@ -1,7 +1,6 @@
-import type { FieldType } from "@kikstart/query-grid";
+import type { FieldType, BaseFieldDef } from "@kikstart/query-grid";
 import type { Draft, DraftSummary } from "@kikstart/query-grid/edit";
 
-import type { FieldDef } from "../../components/fields.ts";
 import {
   countParams,
   formatCell,
@@ -14,7 +13,7 @@ export const EDITOR_TYPES: FieldType[] = ["text"];
 
 // Pure, so a component that renders a reason passes in everything it depends on and the compiler never caches a stale one.
 export function resolveReadOnlyReason(
-  field: FieldDef,
+  field: BaseFieldDef,
   editable: string[],
   messages: QueryGridMessages,
 ): string | null {
@@ -27,7 +26,7 @@ export function resolveReadOnlyReason(
 }
 
 export function listReadOnlyReasons(
-  fields: FieldDef[],
+  fields: BaseFieldDef[],
   editable: string[],
   messages: QueryGridMessages,
 ): Record<string, string> {
@@ -59,7 +58,7 @@ export function resolveUnavailableReason(
 
 export function describeDraft(
   text: EditText,
-  field: FieldDef,
+  field: BaseFieldDef,
   draft: Draft,
 ): string {
   const { messages, locale, currency } = text;

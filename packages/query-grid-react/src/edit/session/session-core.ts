@@ -8,6 +8,8 @@ import {
   type QueryStore,
   type RowStore,
   type Store,
+  type BaseFieldDef,
+  type BaseGridDef,
 } from "@kikstart/query-grid";
 import {
   createDraftStore,
@@ -15,7 +17,6 @@ import {
   type DraftStore,
 } from "@kikstart/query-grid/edit";
 
-import type { FieldDef, GridDef } from "../../components/fields.ts";
 import type { EditText } from "../use-edit-settings.ts";
 import type { CellTip } from "./cell-tip.ts";
 import { resolveReadOnlyReason } from "./edit-text.ts";
@@ -35,7 +36,7 @@ export interface EditSettings {
 }
 
 export interface EditSessionDeps {
-  def: GridDef;
+  def: BaseGridDef;
   query: QueryStore;
   rows: RowStore;
   reloadSummaries: () => void;
@@ -50,8 +51,8 @@ export interface SessionCore extends Omit<EditSessionDeps, "settings"> {
   settings: () => EditSettings;
   configure: (next: EditSettings) => void;
   keyOf: (row: GridRow) => string;
-  isEditable: (field: FieldDef) => boolean;
-  refuse: (ref: CellRef, field: FieldDef) => void;
+  isEditable: (field: BaseFieldDef) => boolean;
+  refuse: (ref: CellRef, field: BaseFieldDef) => void;
   clearNotice: () => void;
 }
 
@@ -68,7 +69,7 @@ export function createSessionCore(deps: EditSessionDeps): SessionCore {
   const patch = (change: Partial<EditStatus>) =>
     status.set({ ...status.get(), ...change });
   const keyOf = (row: GridRow) => readRowKey(def, row);
-  const readOnlyReason = (field: FieldDef) =>
+  const readOnlyReason = (field: BaseFieldDef) =>
     resolveReadOnlyReason(field, settings.editable, settings.text.messages);
   return {
     ...deps,

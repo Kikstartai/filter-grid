@@ -17,6 +17,7 @@ import {
   type DataSource,
   type QueryScope,
   type ViewPersistence,
+  type BaseGridDef,
 } from "@kikstart/query-grid";
 import { throttle, useQueryStates } from "nuqs";
 
@@ -25,7 +26,6 @@ import {
   createLocalStoragePersistence,
   type ColumnPersistence,
 } from "../components/column-state.ts";
-import type { GridDef } from "../components/fields.ts";
 import { createSavedViewStore } from "../components/saved-view-store.ts";
 import { useLatest } from "../components/use-latest.ts";
 import {
@@ -51,7 +51,7 @@ const DEFAULT_PAGE_SIZE = 500;
 const REPLACE_THROTTLE_MS = 250;
 
 export interface QueryGridProviderProps {
-  def: GridDef;
+  def: BaseGridDef;
   source: DataSource;
   scope?: QueryScope;
   pageSize?: number;

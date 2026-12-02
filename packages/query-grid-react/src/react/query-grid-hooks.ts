@@ -23,6 +23,7 @@ import {
   type ReorderMode,
   type SavedView,
   type TotalState,
+  type BaseFieldDef,
 } from "@kikstart/query-grid";
 
 import {
@@ -31,7 +32,6 @@ import {
   type ColumnStore,
   type GridColumn,
 } from "../components/column-state.ts";
-import type { FieldDef } from "../components/fields.ts";
 import type { ChipItem } from "../components/filter-bar.tsx";
 import {
   formatRows,
@@ -46,7 +46,7 @@ import { useQueryGridMeta, useQueryGridState } from "./query-grid-context.tsx";
 
 export interface ColumnsModel {
   state: ColumnState[];
-  layout: GridColumn<FieldDef>[];
+  layout: GridColumn<BaseFieldDef>[];
   store: ColumnStore;
 }
 

@@ -204,14 +204,12 @@ describe("row open and row actions", () => {
   });
 
   test("the open target is the first column the grid renders itself, never a host's own cell", () => {
-    const fields = TEST_FIELDS.map((field, at) =>
-      at === 0
-        ? { ...field, cell: createLinkCell((_value, row) => `/x/${row.id}`) }
-        : field,
-    );
     const html = render(
       <DataGrid
-        fields={fields}
+        fields={TEST_FIELDS}
+        cells={{
+          [TEST_FIELDS[0].key]: createLinkCell((_value, row) => `/x/${row.id}`),
+        }}
         {...ROW_WINDOW}
         rowHref={(row) => `/things/${row.id}`}
       />,
@@ -351,14 +349,11 @@ describe("ready-made cells", () => {
         tones: { open: "success" as const },
       };
     }
-    if (field.key === "name") {
-      return {
-        ...field,
-        cell: createLinkCell((_value, row) => `/things/${row.id}`),
-      };
-    }
     return field;
   });
+  const cells = {
+    name: createLinkCell((_value, row) => `/things/${row.id}`),
+  };
 
   test("a badge field renders its label in a badge with the value's tone", () => {
     const html = render(<DataGrid fields={fields} {...ROW_WINDOW} />);
@@ -371,7 +366,9 @@ describe("ready-made cells", () => {
   });
 
   test("a link cell links a safe address and leaves any other as text", () => {
-    const html = render(<DataGrid fields={fields} {...ROW_WINDOW} />);
+    const html = render(
+      <DataGrid fields={fields} cells={cells} {...ROW_WINDOW} />,
+    );
     expect(html).toContain(
       '<a class="qg-link-cell" href="/things/row-0"><bdi>Name 0</bdi></a>',
     );

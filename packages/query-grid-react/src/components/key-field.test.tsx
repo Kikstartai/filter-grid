@@ -1,12 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import type { GridRow } from "@kikstart/query-grid";
+import type { GridRow, BaseFieldDef } from "@kikstart/query-grid";
 
 import { DataGrid } from "./data-grid.tsx";
-import type { FieldDef } from "./fields.ts";
 
-const FIELDS: FieldDef[] = [
+const FIELDS: BaseFieldDef[] = [
   { key: "customer_no", label: "Customer", type: "text" },
   { key: "name", label: "Name", type: "text" },
 ];

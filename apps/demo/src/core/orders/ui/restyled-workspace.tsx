@@ -16,6 +16,7 @@ import {
   SkeletonTools,
 } from "@/lib/workspace-skeleton";
 
+import { ORDERS_CELLS } from "../orders-cells";
 import { ORDER_BAR_FIELDS, ORDERS_GRID_DEF } from "../orders-grid-def";
 import { OrdersFilterBar } from "./orders-view";
 import { OrdersQueryProvider } from "../orders-provider";
@@ -51,7 +52,7 @@ function RestyledGrid() {
       <div className="workspace-body">
         <OrdersFilterBar />
         <FilterChips />
-        <DataGrid />
+        <DataGrid cells={ORDERS_CELLS} />
       </div>
     </OrdersQueryProvider>
   );

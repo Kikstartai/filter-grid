@@ -1,14 +1,17 @@
 import type { GridCell } from "@ui-sdk/core";
 
-import { createEmitter, type GridRow } from "@kikstart/query-grid";
+import {
+  createEmitter,
+  type GridRow,
+  type BaseFieldDef,
+} from "@kikstart/query-grid";
 import type { CellRef, Draft } from "@kikstart/query-grid/edit";
 
-import type { FieldDef } from "../../components/fields.ts";
 import type { EditSheet } from "../../components/grid-edit.ts";
 import type { SessionCore } from "./session-core.ts";
 
 export interface FieldRef extends CellRef {
-  fieldDef: FieldDef;
+  fieldDef: BaseFieldDef;
   row: GridRow;
 }
 

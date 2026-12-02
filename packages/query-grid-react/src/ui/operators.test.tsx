@@ -2,18 +2,17 @@ import { describe, expect, test } from "bun:test";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import type { GridRow, QueryScope } from "@kikstart/query-grid";
+import type { GridRow, QueryScope, BaseGridDef } from "@kikstart/query-grid";
 import { createMemorySource } from "@kikstart/query-grid/memory";
 
 import { CardList } from "../components/card-list.tsx";
 import { NO_PERSISTENCE } from "../components/column-state.ts";
 import { FieldFilter } from "../components/field-filter.tsx";
-import type { GridDef } from "../components/fields.ts";
 import { QueryGridMessagesProvider } from "../components/messages.tsx";
 import { StaticQueryGridProvider } from "../react/query-grid-provider.tsx";
 import { FilterBar, FilterChips } from "./filters.tsx";
 
-const DEF: GridDef = {
+const DEF: BaseGridDef = {
   id: "files",
   defaultSort: [{ field: "created_at", direction: "desc" }],
   fields: [

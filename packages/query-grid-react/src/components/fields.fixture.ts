@@ -1,8 +1,6 @@
-import type { BaseGridDef, GridRow } from "@kikstart/query-grid";
+import type { BaseGridDef, GridRow, BaseFieldDef } from "@kikstart/query-grid";
 
-import type { FieldDef } from "./fields.ts";
-
-export const TEST_FIELDS: FieldDef[] = [
+export const TEST_FIELDS: BaseFieldDef[] = [
   { key: "id", label: "ID", type: "id" },
   { key: "number", label: "Number", type: "integer" },
   {

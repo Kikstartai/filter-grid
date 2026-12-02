@@ -8,22 +8,23 @@ import {
   type CellEdit,
   type GridRow,
   type SaveEditsResult,
+  type BaseFieldDef,
+  type BaseGridDef,
 } from "@kikstart/query-grid";
 import { createMemorySource } from "@kikstart/query-grid/memory";
 
-import type { FieldDef, GridDef } from "../../components/fields.ts";
 import type { CellBounds, EditSheet } from "../../components/grid-edit.ts";
 import { DEFAULT_MESSAGES } from "../../components/messages.tsx";
 import { createEditSession } from "./edit-session.ts";
 
-const FIELDS: FieldDef[] = [
+const FIELDS: BaseFieldDef[] = [
   { key: "id", label: "ID", type: "id" },
   { key: "title", label: "Title", type: "text" },
   { key: "owner", label: "Owner", type: "text" },
   { key: "note", label: "Note", type: "text", nullable: true },
   { key: "points", label: "Points", type: "integer" },
 ];
-const DEF: GridDef = {
+const DEF: BaseGridDef = {
   id: "tasks",
   fields: FIELDS,
   defaultSort: [{ field: "title", direction: "asc" }],

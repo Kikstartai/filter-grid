@@ -31,3 +31,4 @@ export {
   type ViewOption,
   type ViewSwitchProps,
 } from "./summaries.tsx";
+export type { CellRenderer, GridCells } from "../components/fields.ts";

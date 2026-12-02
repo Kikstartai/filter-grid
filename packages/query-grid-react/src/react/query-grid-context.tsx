@@ -21,11 +21,11 @@ import type {
   Store,
   TotalStore,
   ViewNameProblem,
+  BaseGridDef,
 } from "@kikstart/query-grid";
 
 import type { ColumnStore } from "../components/column-state.ts";
 import type { SavedViewStore } from "../components/saved-view-store.ts";
-import type { GridDef } from "../components/fields.ts";
 
 export interface SelectionState {
   ids: string[];
@@ -70,7 +70,7 @@ export interface QueryGridActions {
 }
 
 export interface QueryGridMeta {
-  def: GridDef;
+  def: BaseGridDef;
   source: DataSource;
   scope: QueryScope | null;
 }

@@ -1,10 +1,10 @@
 "use client";
 
+import type { BaseGridDef } from "@kikstart/query-grid";
 import { useState, type ReactNode } from "react";
 
 import { useGridView } from "@kikstart/query-grid-react";
-import type { GridDef } from "@kikstart/query-grid-react/components";
-import { StatusBoard } from "@kikstart/query-grid-react/ui";
+import { StatusBoard, type GridCells } from "@kikstart/query-grid-react/ui";
 
 import { DemoCardList } from "@/lib/demo-card-list";
 import { DemoGrid } from "@/lib/demo-grid";
@@ -16,18 +16,21 @@ const BOARD_DETAIL_FIELDS = ["title", "assignee", "budget"];
 
 interface TaskViewsProps {
   children: ReactNode;
+  cells?: GridCells;
 }
 
 interface TasksViewProps {
-  def?: GridDef;
+  def?: BaseGridDef;
+  cells?: GridCells;
 }
 
 interface TaskCardsProps {
   view: string;
   onNote: (note: string) => void;
+  cells?: GridCells;
 }
 
-function TaskCards({ view, onNote }: TaskCardsProps) {
+function TaskCards({ view, onNote, cells }: TaskCardsProps) {
   const features = createDemoRowFeatures(TASKS_GRID_DEF, "title", onNote);
   if (view === "list") {
     return (
@@ -36,6 +39,7 @@ function TaskCards({ view, onNote }: TaskCardsProps) {
         titleField="number"
         badgeField="status"
         maxColumns={2}
+        cells={cells}
       />
     );
   }
@@ -51,32 +55,33 @@ function TaskCards({ view, onNote }: TaskCardsProps) {
 
 interface TaskViewProps {
   view: string;
+  cells?: GridCells;
 }
 
-function TaskView({ view }: TaskViewProps) {
+function TaskView({ view, cells }: TaskViewProps) {
   const [note, setNote] = useState("");
   return (
     <div className="demo-view">
       <output className="grid-note" data-grid-note>
         {note}
       </output>
-      <TaskCards view={view} onNote={setNote} />
+      <TaskCards view={view} onNote={setNote} cells={cells} />
     </div>
   );
 }
 
-export function TaskViews({ children }: TaskViewsProps) {
+export function TaskViews({ children, cells }: TaskViewsProps) {
   const view = useGridView();
   if (view === "list" || view === "board") {
-    return <TaskView key={view} view={view} />;
+    return <TaskView key={view} view={view} cells={cells} />;
   }
   return children;
 }
 
-export function TasksView({ def = TASKS_GRID_DEF }: TasksViewProps) {
+export function TasksView({ def = TASKS_GRID_DEF, cells }: TasksViewProps) {
   return (
-    <TaskViews>
-      <DemoGrid def={def} labelField="title" rowNumbers />
+    <TaskViews cells={cells}>
+      <DemoGrid def={def} labelField="title" rowNumbers cells={cells} />
     </TaskViews>
   );
 }

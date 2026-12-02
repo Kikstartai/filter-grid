@@ -89,10 +89,10 @@ export {
   type FieldFrameProps,
 } from "./field-frame.tsx";
 export type {
-  FieldDef,
-  GridDef,
+  CellRenderer,
   ControlOption,
   ControlState,
+  GridCells,
   LoadStatus,
   RowWindow,
 } from "./fields.ts";

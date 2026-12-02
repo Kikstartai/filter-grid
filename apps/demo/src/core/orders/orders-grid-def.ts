@@ -1,10 +1,5 @@
-import {
-  formatValue,
-  type FieldOption,
-  type IndexDef,
-} from "@kikstart/query-grid";
+import type { BaseFieldDef, FieldOption, IndexDef } from "@kikstart/query-grid";
 import type { PostgresGridDef } from "@kikstart/query-grid-postgres";
-import type { FieldDef, GridDef } from "@kikstart/query-grid-react/components";
 
 import {
   ORDER_ASSIGNEES,
@@ -34,20 +29,15 @@ function toOptions(options: WeightedOption[]): FieldOption[] {
   return options.map(({ value, label }) => ({ value, label }));
 }
 
-const ORDER_STATUS_FIELD: FieldDef = {
+export const ORDER_STATUS_FIELD: BaseFieldDef = {
   key: ORDERS_LANE_FIELD,
   label: "Status",
   type: "enum",
   options: toOptions(ORDER_STATUSES),
   width: 120,
-  cell: (value) => (
-    <span className="order-status" data-value={value ?? ""}>
-      {formatValue(ORDER_STATUS_FIELD, value)}
-    </span>
-  ),
 };
 
-const ORDER_FIELDS: FieldDef[] = [
+const ORDER_FIELDS: BaseFieldDef[] = [
   {
     key: "order_number",
     label: "Order",
@@ -187,4 +177,4 @@ export const ORDERS_GRID_DEF = {
   reorderField: "rank",
   totalFields: ["total", "item_count"],
   searchFields: ["customer_name", "order_number"],
-} satisfies GridDef & PostgresGridDef;
+} satisfies PostgresGridDef;

@@ -8,6 +8,7 @@ import { QueryGridMessagesProvider } from "@kikstart/query-grid-react/components
 
 import { listTaskRows } from "../tasks/tasks-grid-def";
 import { TasksView } from "../tasks/ui/tasks-view";
+import { FEATURES_CELLS } from "./features-cells";
 import { FEATURES_GRID_DEF } from "./features-grid-def";
 
 interface FeaturesQueryProviderProps {
@@ -30,5 +31,5 @@ export function FeaturesQueryProvider({
 }
 
 export function FeaturesView() {
-  return <TasksView def={FEATURES_GRID_DEF} />;
+  return <TasksView def={FEATURES_GRID_DEF} cells={FEATURES_CELLS} />;
 }

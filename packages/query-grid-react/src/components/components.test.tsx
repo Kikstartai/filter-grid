@@ -4,7 +4,12 @@ import * as React from "react";
 import { Children, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import type { Filter, FilterOp, GridValue } from "@kikstart/query-grid";
+import type {
+  Filter,
+  FilterOp,
+  GridValue,
+  BaseFieldDef,
+} from "@kikstart/query-grid";
 
 import { CardList, fitCardColumns, resolveCardColumns } from "./card-list.tsx";
 import { defaultColumns } from "./column-state.ts";
@@ -15,7 +20,6 @@ import { FacetPanel } from "./facet-panel.tsx";
 import { CombineToggle } from "./combine-toggle.tsx";
 import { EqualsSelect, FieldFilter, LookupFilter } from "./field-filter.tsx";
 import { ReasonDisplayContext } from "./field-frame.tsx";
-import type { FieldDef } from "./fields.ts";
 import { TEST_FIELDS, TEST_ROWS } from "./fields.fixture.ts";
 import {
   FilterBar,
@@ -47,13 +51,13 @@ const OWNER = {
   nullable: true,
   options: [{ value: "ann", label: "Ann" }],
 };
-const CUSTOMER: FieldDef = {
+const CUSTOMER: BaseFieldDef = {
   key: "customer",
   label: "Customer",
   type: "id",
   lookup: { labelField: "customer_name" },
 };
-const COLOURS: FieldDef = {
+const COLOURS: BaseFieldDef = {
   key: "colours",
   label: "Colours",
   type: "array",
@@ -334,17 +338,16 @@ describe("each base component mounts alone, with plain props and no provider", (
   });
 
   test("CardList renders a field through its cell in the title, the badge and the body", () => {
-    const marked = TEST_FIELDS.map((field) => ({
-      ...field,
-      cell: ["number", "status", "region"].includes(field.key)
-        ? (value: GridValue) => (
-            <mark data-cell={field.key}>{String(value)}</mark>
-          )
-        : undefined,
-    }));
+    const cells = Object.fromEntries(
+      ["number", "status", "region"].map((key) => [
+        key,
+        (value: GridValue) => <mark data-cell={key}>{String(value)}</mark>,
+      ]),
+    );
     const html = render(
       <CardList
-        fields={marked}
+        fields={TEST_FIELDS}
+        cells={cells}
         {...ROW_WINDOW}
         titleField="number"
         badgeField="status"
@@ -667,7 +670,7 @@ describe("each base component mounts alone, with plain props and no provider", (
   });
 
   test("a (blank) choice is allowed only for any of, on a nullable field that is not an array", () => {
-    const isBlankAvailable = (field: FieldDef, op: FilterOp) => {
+    const isBlankAvailable = (field: BaseFieldDef, op: FilterOp) => {
       const frame = renderShallow(
         <FieldFilter
           field={field}

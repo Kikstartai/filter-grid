@@ -7,9 +7,10 @@ import {
   type FieldTone,
   type GridRow,
   type GridValue,
+  type BaseFieldDef,
 } from "@kikstart/query-grid";
 
-import type { FieldDef } from "./fields.ts";
+import type { CellRenderer } from "./fields.ts";
 import {
   formatCell,
   formatList,
@@ -103,7 +104,7 @@ export function isSafeHref(href: string | null | undefined): href is string {
 export function createLinkCell(
   toHref: (value: GridValue, row: GridRow) => string | null,
   external = false,
-): NonNullable<FieldDef["cell"]> {
+): CellRenderer {
   return (value, row) => {
     const href = toHref(value, row);
     const text = [value ?? []].flat().map(String).join(" ");
@@ -116,17 +117,18 @@ export function createLinkCell(
 }
 
 export interface FieldCellProps {
-  field: FieldDef;
+  field: BaseFieldDef;
   value: GridValue;
   row: GridRow;
+  cell?: CellRenderer | null;
 }
 
-export function FieldCell({ field, value, row }: FieldCellProps) {
+export function FieldCell({ field, value, row, cell }: FieldCellProps) {
   const messages = useMessages();
   const locale = useLocale();
   const currency = useCurrency();
-  if (field.cell) {
-    return field.cell(value, row);
+  if (cell) {
+    return cell(value, row);
   }
   if (field.render === "badge") {
     return (

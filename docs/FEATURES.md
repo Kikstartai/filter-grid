@@ -1,6 +1,6 @@
 # query-grid features
 
-What query-grid does, by area. Every feature here is **Have** unless it is marked **Planned**. Two features are planned, and both are deferred for now.
+What query-grid does, by area. Every feature here is **Have** unless it is marked **Planned**. Two features are planned: live updates, deferred for now, and the other editors.
 
 A server grid always declares its indexes, and they are the one declaration of what it can filter and sort: filters and sorts are offered only on fields an index covers. `enforceIndexes` on the def decides how far they reach:
 
@@ -189,7 +189,7 @@ Text cells edit today. The design, the keys and the plan for the other editors a
 ## Server and storage
 
 - **One handler.** A fetch-standard request handler that runs under Next.js, Hono, Bun or a Worker.
-- **Routes.** Page, count, total, facets, groups, limits and export built in; lookup options, lane transitions, lane moves and manual order through the application's callbacks.
+- **Routes.** Page, count, total, facets, groups, limits and export built in; lookup options, lane transitions, lane moves and manual order through the application's callbacks, and cell edits with the `edit` option.
 - **Any database driver.** The application passes in the function that runs SQL; `createPgExecutor(pool)` in `./pg` is that function for `pg`.
 - **Def validation.** A def is checked against Postgres's rules.
 - **Refusals before SQL.** A filter on a field no index covers, and while indexes are enforced any query they do not answer, is refused with its reason's code before any SQL exists; values are always bound parameters.

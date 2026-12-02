@@ -2,7 +2,7 @@
 
 The design for a panel that opens beside the grid for one row, and for six smaller features, with the plan for building them in four phases. The ideas come from the Signalt table (`github.com/Codehagen/Table`), a client-side table built on the same UI SDK. Its features are taken; its architecture is not, because it filters, sorts and totals an in-memory array.
 
-**Status:** not started. It waits until editing ([EDITING.md](EDITING.md)) is merged into `main`, because editing changes every file this touches: `data-grid.tsx`, `grid-primitive.ts`, `grid-header.tsx`, `row-features.tsx`, `messages.tsx`, `styles.css`, `ui/filters.tsx`, `saved-view-actions.ts` and the query store.
+**Status:** not started. Editing phase 1 ([EDITING.md](EDITING.md)) is on `main`, so this builds on it; editing changed every file this touches: `data-grid.tsx`, `grid-primitive.ts`, `grid-header.tsx`, `row-features.tsx`, `messages.tsx`, `styles.css`, `ui/filters.tsx`, `saved-view-actions.ts` and the query store.
 
 ## Goal
 

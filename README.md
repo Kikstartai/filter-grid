@@ -149,7 +149,7 @@ The library does not predict how long a query takes. As an optional backstop, gi
 - A `POST` body is read only as `application/json`, so a form posted from another site never reaches a hook.
 - Every error body is `{ error, message, code, params }`. `code` and `params` are what the client renders through its messages; `message` is the code and its params as one log line. No English crosses the wire.
 - `limit` is parsed: a value that is not a positive integer is a 400 `invalid_limit`, never `LIMIT NaN`, and a large one is capped at 1,000.
-- Every read runs under `request.signal`, so a dropped request cancels its statement. Responses carry `cache-control: no-store` and `server-timing`.
+- Every read runs under `request.signal`, so a dropped request cancels its statement. Every response the client receives carries `cache-control: no-store` and `server-timing`.
 - With `basePath` the routing is exact. Without it the last path segment picks the route.
 
 Give the provider a source, then mount the parts. Each one reads and writes the same query state; mount as many or as few as you need.

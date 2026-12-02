@@ -1,6 +1,6 @@
 "use client";
 
-import { DataGrid, ExportButton } from "@kikstart/query-grid-react/ui";
+import { DataGrid, ExportButton } from "@kikstart/filter-grid-react/ui";
 
 import { TaskViews } from "../../tasks/ui/tasks-view";
 

@@ -5,8 +5,8 @@ import {
   decodeQuery,
   type GridRow,
   type QueryState,
-} from "@kikstart/query-grid";
-import type { ReorderBody } from "@kikstart/query-grid/http";
+} from "@kikstart/filter-grid";
+import type { ReorderBody } from "@kikstart/filter-grid/http";
 import {
   buildRowSql,
   createGridHandler,
@@ -15,8 +15,8 @@ import {
   type GridMoves,
   type PostgresGridDef,
   type SqlExecutor,
-} from "@kikstart/query-grid-postgres";
-import { createPgExecutor } from "@kikstart/query-grid-postgres/pg";
+} from "@kikstart/filter-grid-postgres";
+import { createPgExecutor } from "@kikstart/filter-grid-postgres/pg";
 
 import { buildRankMoveSql } from "../src/core/orders/orders-moves";
 import { createDemoPool } from "../src/lib/pg-executor";
@@ -62,7 +62,7 @@ function idOf(index: number): string {
 }
 
 const client = new Client({
-  connectionString: process.env.QUERY_GRID_DATABASE_URL,
+  connectionString: process.env.FILTER_GRID_DATABASE_URL,
 });
 let pool: Pool;
 let execute: SqlExecutor;
@@ -119,7 +119,7 @@ function placeAfter(order: string[], id: string, anchor: string): string[] {
 
 beforeAll(async () => {
   await client.connect();
-  pool = createDemoPool(process.env.QUERY_GRID_DATABASE_URL);
+  pool = createDemoPool(process.env.FILTER_GRID_DATABASE_URL);
   execute = createPgExecutor(pool);
   await client.query(`DROP TABLE IF EXISTS ${TABLE}`);
   await client.query(

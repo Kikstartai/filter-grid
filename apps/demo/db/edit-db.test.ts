@@ -7,14 +7,14 @@ import {
   type GridRow,
   type GridValue,
   type SaveEditsResult,
-} from "@kikstart/query-grid";
+} from "@kikstart/filter-grid";
 import {
   createGridHandler,
   type PostgresGridDef,
   type SqlQuery,
-} from "@kikstart/query-grid-postgres";
+} from "@kikstart/filter-grid-postgres";
 
-const TABLE = "query_grid_edit_probe";
+const TABLE = "filter_grid_edit_probe";
 const A = "018f4b5e-0000-7000-8000-00000000000a";
 const B = "018f4b5e-0000-7000-8000-00000000000b";
 const GHOST = "018f4b5e-0000-7000-8000-0000000000ff";
@@ -38,7 +38,7 @@ const PROBE: PostgresGridDef = {
 };
 
 const client = new Client({
-  connectionString: process.env.QUERY_GRID_DATABASE_URL,
+  connectionString: process.env.FILTER_GRID_DATABASE_URL,
 });
 
 function edit(id: string, field: string, value: unknown, expected: unknown) {

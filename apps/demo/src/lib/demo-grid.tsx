@@ -1,13 +1,13 @@
 "use client";
 
-import type { BaseGridDef } from "@kikstart/query-grid";
+import type { BaseGridDef } from "@kikstart/filter-grid";
 import { useState } from "react";
 
 import {
   DataGrid,
   ExportButton,
   type GridCells,
-} from "@kikstart/query-grid-react/ui";
+} from "@kikstart/filter-grid-react/ui";
 
 import { createDemoRowFeatures } from "./demo-row-features";
 

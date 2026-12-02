@@ -15,9 +15,9 @@ import {
   OPERATORS,
   toLiteralQuery,
   type IndexDef,
-} from "@kikstart/query-grid";
-import { createHttpSource } from "@kikstart/query-grid/http";
-import { validateGridDef } from "@kikstart/query-grid-postgres";
+} from "@kikstart/filter-grid";
+import { createHttpSource } from "@kikstart/filter-grid/http";
+import { validateGridDef } from "@kikstart/filter-grid-postgres";
 
 import { ORDERS_API, ORDERS_GRID_DEF } from "./orders-grid-def";
 

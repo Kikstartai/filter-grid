@@ -1,8 +1,8 @@
 import { Suspense } from "react";
 
-import { listGridCapabilities } from "@kikstart/query-grid";
+import { listGridCapabilities } from "@kikstart/filter-grid";
 
-import { CountDisplay, FilterChips } from "@kikstart/query-grid-react/ui";
+import { CountDisplay, FilterChips } from "@kikstart/filter-grid-react/ui";
 
 import { SiteBrand } from "@/lib/site-brand";
 import {

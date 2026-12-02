@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react";
 
-import { CardList, type CardListProps } from "@kikstart/query-grid-react/ui";
+import { CardList, type CardListProps } from "@kikstart/filter-grid-react/ui";
 import {
   SegmentedControl,
   SegmentedControlItem,

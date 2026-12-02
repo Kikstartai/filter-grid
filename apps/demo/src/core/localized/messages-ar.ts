@@ -1,9 +1,9 @@
 import {
   selectPlural,
-  type QueryGridMessages,
-} from "@kikstart/query-grid-react/components";
+  type FilterGridMessages,
+} from "@kikstart/filter-grid-react/components";
 
-export const AR_MESSAGES: QueryGridMessages = {
+export const AR_MESSAGES: FilterGridMessages = {
   loading: "جارٍ التحميل…",
   noRows: "لا توجد صفوف مطابقة.",
   rows: ({ count, formatted, locale }) =>

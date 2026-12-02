@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 
-import { memoryCapabilities } from "@kikstart/query-grid/memory";
+import { memoryCapabilities } from "@kikstart/filter-grid/memory";
 
 import { ByKikstart, SiteBrand } from "@/lib/site-brand";
 import { WorkspaceParts } from "@/lib/workspace-parts";

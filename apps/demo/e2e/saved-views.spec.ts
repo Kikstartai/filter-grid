@@ -122,7 +122,7 @@ test("rename, refuse a taken name, and delete", async ({ page }) => {
   await expect(trigger(page).locator("[data-view-applied]")).toHaveCount(0);
   await expect
     .poll(() =>
-      page.evaluate(() => localStorage.getItem("query-grid:orders:views")),
+      page.evaluate(() => localStorage.getItem("filter-grid:orders:views")),
     )
     .not.toContain("Second");
   await page.reload();

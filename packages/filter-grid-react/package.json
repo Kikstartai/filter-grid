@@ -1,0 +1,90 @@
+{
+  "name": "@kikstart/filter-grid-react",
+  "version": "0.4.0",
+  "description": "React components for filter-grid on UI SDK: controlled base components, and a filter and data grid bound to a query state that only allows what an index answers.",
+  "keywords": [
+    "react",
+    "data-grid",
+    "postgres",
+    "keyset-pagination",
+    "filter",
+    "virtualized",
+    "ui-sdk"
+  ],
+  "license": "MIT",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Kikstartai/query-grid.git",
+    "directory": "packages/filter-grid-react"
+  },
+  "bugs": "https://github.com/Kikstartai/query-grid/issues",
+  "homepage": "https://query-grid.vercel.app",
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./components": {
+      "types": "./dist/components/index.d.ts",
+      "default": "./dist/components/index.js"
+    },
+    "./ui": {
+      "types": "./dist/ui/index.d.ts",
+      "default": "./dist/ui/index.js"
+    },
+    "./edit": {
+      "types": "./dist/edit/index.d.ts",
+      "default": "./dist/edit/index.js"
+    },
+    "./styles.css": "./dist/styles.css"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "bun scripts/build.ts",
+    "lint": "eslint src scripts",
+    "prepack": "bun scripts/build.ts && bun scripts/copy-docs.ts",
+    "test": "bun test src",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@kikstart/filter-grid": "0.4.0"
+  },
+  "peerDependencies": {
+    "@ui-sdk/core": ">=0.1.0-beta.1",
+    "@ui-sdk/react": ">=0.1.0-beta.1",
+    "nuqs": ">=2.10.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.28.0",
+    "@babel/preset-react": "^7.27.0",
+    "@babel/preset-typescript": "^7.27.0",
+    "@types/babel__core": "^7.20.5",
+    "@types/bun": "latest",
+    "@types/node": "^22",
+    "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.3",
+    "@ui-sdk/core": "0.1.0-beta.17",
+    "@ui-sdk/react": "0.1.0-beta.17",
+    "babel-plugin-react-compiler": "1.0.0",
+    "eslint": "^9",
+    "eslint-plugin-react-hooks": "^7.0.0",
+    "nuqs": "^2.10.3",
+    "react": "19.2.3",
+    "react-dom": "19.2.3",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.46.0"
+  }
+}

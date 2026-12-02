@@ -1,12 +1,12 @@
 "use client";
 
-import { useGridView } from "@kikstart/query-grid-react";
+import { useGridView } from "@kikstart/filter-grid-react";
 import {
   DataGrid,
   FilterBar,
   FilterSidebar,
   StatusBoard,
-} from "@kikstart/query-grid-react/ui";
+} from "@kikstart/filter-grid-react/ui";
 
 import { DemoCardList } from "@/lib/demo-card-list";
 import { DemoGrid } from "@/lib/demo-grid";

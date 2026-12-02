@@ -5,12 +5,12 @@ import {
   readRowKey,
   type GridRow,
   type BaseGridDef,
-} from "@kikstart/query-grid";
+} from "@kikstart/filter-grid";
 import {
-  useQueryGridActions,
+  useFilterGridActions,
   useRowSelection,
   type RowSelection,
-} from "@kikstart/query-grid-react";
+} from "@kikstart/filter-grid-react";
 import { Button } from "@ui-sdk/react/button";
 import { MenuItem } from "@ui-sdk/react/menu";
 
@@ -32,7 +32,7 @@ function describeSelection(def: BaseGridDef, selection: RowSelection): string {
 
 function BulkAction({ def, onDone }: BulkActionProps) {
   const selection = useRowSelection();
-  const { clearSelection } = useQueryGridActions();
+  const { clearSelection } = useFilterGridActions();
   return (
     <Button
       data-bulk-action

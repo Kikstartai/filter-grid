@@ -6,11 +6,11 @@ import type { Pool } from "pg";
 import {
   QUERY_CANCELED,
   type SqlExecutor,
-} from "@kikstart/query-grid-postgres";
+} from "@kikstart/filter-grid-postgres";
 import {
   createPgExecutor,
   createStatementMarker,
-} from "@kikstart/query-grid-postgres/pg";
+} from "@kikstart/filter-grid-postgres/pg";
 
 import { createDemoPool } from "../src/lib/pg-executor";
 
@@ -21,7 +21,7 @@ const ABORT_AFTER_MS = 500;
 const CANCELED_WITHIN_MS = 5000;
 const STOPPED_EARLY_MS = 2000;
 
-const direct = process.env.QUERY_GRID_DATABASE_URL ?? "";
+const direct = process.env.FILTER_GRID_DATABASE_URL ?? "";
 
 function getNeonPooledUrl(connectionString: string): string | null {
   const url = new URL(connectionString);

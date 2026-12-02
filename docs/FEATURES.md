@@ -1,6 +1,6 @@
-# query-grid features
+# filter-grid features
 
-What query-grid does, by area. Every feature here is **Have** unless it is marked **Planned**. Two features are planned: live updates, deferred for now, and the other editors.
+What filter-grid does, by area. Every feature here is **Have** unless it is marked **Planned**. Two features are planned: live updates, deferred for now, and the other editors.
 
 A server grid always declares its indexes, and they are the one declaration of what it can filter and sort: filters and sorts are offered only on indexed fields. `enforceIndexes` on the def decides how far they reach:
 

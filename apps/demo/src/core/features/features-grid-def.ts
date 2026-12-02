@@ -1,4 +1,4 @@
-import type { BaseGridDef } from "@kikstart/query-grid";
+import type { BaseGridDef } from "@kikstart/filter-grid";
 
 import { TASKS_GRID_DEF } from "../tasks/tasks-grid-def";
 

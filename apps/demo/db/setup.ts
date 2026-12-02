@@ -14,8 +14,8 @@ import {
   type WeightedOption,
 } from "../src/core/orders/orders-reference";
 
-const CUSTOMER_COUNT = Number(process.env.QUERY_GRID_CUSTOMER_COUNT ?? 30_000);
-const ORDER_COUNT = Number(process.env.QUERY_GRID_ORDER_COUNT ?? 620_000);
+const CUSTOMER_COUNT = Number(process.env.FILTER_GRID_CUSTOMER_COUNT ?? 30_000);
+const ORDER_COUNT = Number(process.env.FILTER_GRID_ORDER_COUNT ?? 620_000);
 const CUSTOMER_BATCH = 100_000;
 const ORDER_BATCH = 250_000;
 const RANK_BATCH = 25_000;
@@ -350,7 +350,7 @@ async function backfillRanks(client: Client): Promise<void> {
 
 async function main(): Promise<void> {
   const client = new Client({
-    connectionString: process.env.QUERY_GRID_DATABASE_URL,
+    connectionString: process.env.FILTER_GRID_DATABASE_URL,
     keepAlive: true,
   });
   await client.connect();

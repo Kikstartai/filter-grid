@@ -1,0 +1,157 @@
+import {
+  getField,
+  getFieldLabel,
+  getOperatorValue,
+  isManualOrderField,
+  resolveFilterType,
+  type BaseGridDef,
+  type ChipValue,
+  type FieldChip,
+  type FilterChip,
+  type SortDirection,
+  type UnavailableReason,
+} from "@kikstart/filter-grid";
+
+import type { ChipItem } from "../components/filter-bar.tsx";
+import {
+  formatBoolean,
+  formatOpLabel,
+  type FilterGridMessages,
+} from "../components/messages.tsx";
+
+export function formatSortLabel(
+  messages: FilterGridMessages,
+  def: BaseGridDef,
+  key: string,
+): string {
+  return isManualOrderField(def, key)
+    ? messages.manualOrder
+    : getFieldLabel(def, key);
+}
+
+export function formatReason(
+  messages: FilterGridMessages,
+  def: BaseGridDef,
+  reason: UnavailableReason,
+): string {
+  const label = reason.field
+    ? formatSortLabel(messages, def, reason.field)
+    : "";
+  const field = reason.field ? getField(def, reason.field) : null;
+  const op =
+    reason.op && field ? formatOpLabel(messages, field, reason.op) : "";
+  return messages.reasons[reason.code]({ label, op });
+}
+
+function formatChipValue(
+  messages: FilterGridMessages,
+  value: ChipValue,
+  boolean: boolean,
+): string {
+  if (value.value === null) {
+    return messages.blankValue;
+  }
+  return boolean ? formatBoolean(messages, value.value) : (value.text ?? "");
+}
+
+function formatFieldChip(
+  messages: FilterGridMessages,
+  def: BaseGridDef,
+  chip: FieldChip,
+  label: string,
+): string {
+  const field = getField(def, chip.field);
+  const op = field ? formatOpLabel(messages, field, chip.op) : chip.op;
+  const text = field !== null && resolveFilterType(field) === "text";
+  const [first = "", second = ""] = chip.operands.map((operand) =>
+    text ? messages.chipText({ value: operand }) : operand,
+  );
+  switch (getOperatorValue(chip.op)) {
+    case "list":
+      return messages.chipList({ label, op });
+    case "none":
+      return messages.chipNone({ label, op });
+    case "pair":
+      return messages.chipPair({ label, op, min: first, max: second });
+    case "preset":
+      return messages.chipOne({
+        label,
+        op,
+        value: chip.preset ? messages.datePresets[chip.preset] : "",
+      });
+    case "one":
+      return messages.chipOne({ label, op, value: first });
+  }
+}
+
+function formatArrow(direction: SortDirection): string {
+  return direction === "asc" ? "↑" : "↓";
+}
+
+export function formatChip(
+  messages: FilterGridMessages,
+  def: BaseGridDef,
+  chip: FilterChip,
+): ChipItem {
+  const label =
+    "field" in chip
+      ? formatSortLabel(messages, def, chip.field)
+      : messages.searchFilter;
+  const removable = chip.clear !== null;
+  switch (chip.type) {
+    case "filter": {
+      const boolean = getField(def, chip.field)?.type === "boolean";
+      const listed = getOperatorValue(chip.op) === "list";
+      return {
+        id: chip.id,
+        type: chip.type,
+        label: formatFieldChip(messages, def, chip, label),
+        values: listed
+          ? chip.values.map((value) => ({
+              id: value.value ?? "",
+              label: formatChipValue(messages, value, boolean),
+            }))
+          : undefined,
+        removable,
+      };
+    }
+    case "combine":
+      return {
+        id: chip.id,
+        type: chip.type,
+        label: messages.chipMatchAny,
+        removable,
+      };
+    case "group":
+      return {
+        id: chip.id,
+        type: chip.type,
+        label:
+          chip.id === "subgroup"
+            ? messages.chipThenGroup({ label })
+            : messages.chipGroup({ label }),
+        removable,
+      };
+    case "search":
+      return {
+        id: chip.id,
+        type: chip.type,
+        label: messages.chipSearch({ value: chip.value }),
+        removable,
+      };
+    case "sort":
+      return {
+        id: chip.id,
+        type: chip.type,
+        label: chip.sort
+          .map((sort, at) =>
+            (at === 0 ? messages.chipSort : messages.chipSortThen)({
+              label: formatSortLabel(messages, def, sort.field),
+              direction: formatArrow(sort.direction),
+            }),
+          )
+          .join(""),
+        removable,
+      };
+  }
+}

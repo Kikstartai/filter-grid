@@ -1,10 +1,10 @@
 "use client";
 
-import type { BaseGridDef } from "@kikstart/query-grid";
+import type { BaseGridDef } from "@kikstart/filter-grid";
 import { useState, type ReactNode } from "react";
 
-import { useGridView } from "@kikstart/query-grid-react";
-import { StatusBoard, type GridCells } from "@kikstart/query-grid-react/ui";
+import { useGridView } from "@kikstart/filter-grid-react";
+import { StatusBoard, type GridCells } from "@kikstart/filter-grid-react/ui";
 
 import { DemoCardList } from "@/lib/demo-card-list";
 import { DemoGrid } from "@/lib/demo-grid";

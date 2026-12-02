@@ -1,0 +1,533 @@
+"use client";
+
+import { Button } from "@ui-sdk/react/button";
+import { Input, InputClear, InputGroup } from "@ui-sdk/react/input";
+import {
+  Select,
+  SelectClear,
+  SelectContent,
+  SelectTrigger,
+  SelectValue,
+} from "@ui-sdk/react/select";
+import { useState, type FormEvent, type ReactNode } from "react";
+
+import type { SortDirection, SortState } from "@kikstart/filter-grid";
+
+import { FieldFrame, toReachableState } from "./field-frame.tsx";
+import type { ControlOption, ControlState } from "./fields.ts";
+import { ArrowDownIcon, ArrowUpIcon, XIcon } from "./icons.tsx";
+import { useMessages } from "./messages.tsx";
+import { SelectOption } from "./select-option.tsx";
+
+export interface SortControlProps extends ControlState {
+  options: ControlOption[];
+  sort: SortState[];
+  onSortChange: (field: string, direction: SortDirection) => void;
+  thenOptions?: ControlOption[];
+  onSortAdd?: (field: string, direction: SortDirection) => void;
+  onSortRemove?: (field: string) => void;
+}
+
+const THEN_MAX_LABELS = 2;
+
+function DirectionIcon({ direction }: { direction: SortDirection }) {
+  if (direction === "desc") {
+    return <ArrowDownIcon />;
+  }
+  return <ArrowUpIcon />;
+}
+
+type ThenByProps = Pick<
+  SortControlProps,
+  "thenOptions" | "sort" | "onSortAdd" | "onSortRemove" | "disabled"
+>;
+
+function ThenBy({
+  thenOptions = [],
+  sort: [lead, ...thenBy],
+  onSortAdd,
+  onSortRemove,
+  disabled,
+}: ThenByProps) {
+  const messages = useMessages();
+  if (!onSortAdd || !onSortRemove || thenOptions.length === 0) {
+    return null;
+  }
+  const { direction } = lead;
+  const chosen = thenBy.map((sort) => sort.field);
+  const labelOf = (field: string) =>
+    thenOptions.find((option) => option.value === field)?.label ?? field;
+  return (
+    <>
+      <Select
+        multiple
+        items={thenOptions}
+        value={chosen}
+        disabled={disabled}
+        onValueChange={(next: string[]) => {
+          chosen.filter((field) => !next.includes(field)).forEach(onSortRemove);
+          next
+            .filter((field) => !chosen.includes(field))
+            .forEach((field) => onSortAdd(field, direction));
+        }}
+      >
+        <SelectTrigger aria-label={messages.thenBy} data-sort="then">
+          <span className="qg-select-prefix">{messages.thenBy}</span>
+          <SelectValue
+            maxLabels={THEN_MAX_LABELS}
+            getMoreLabel={(count) => messages.moreValues({ count })}
+          />
+        </SelectTrigger>
+        <SelectContent>
+          {thenOptions.map((item) => (
+            <SelectOption
+              key={item.value}
+              value={item.value}
+              label={item.label}
+              disabled={item.disabled}
+              reason={item.reason}
+            />
+          ))}
+        </SelectContent>
+      </Select>
+      {thenBy.map((sort) => (
+        <Button
+          key={sort.field}
+          aria-label={messages.thenByDirection({
+            label: labelOf(sort.field),
+            direction:
+              sort.direction === "desc"
+                ? messages.descending
+                : messages.ascending,
+          })}
+          data-sort-then={sort.field}
+          data-direction={sort.direction}
+          disabled={disabled}
+          onClick={() =>
+            onSortAdd(sort.field, sort.direction === "desc" ? "asc" : "desc")
+          }
+        >
+          <DirectionIcon direction={sort.direction} />
+        </Button>
+      ))}
+    </>
+  );
+}
+
+export function SortControl(props: SortControlProps) {
+  const { options, sort, onSortChange, disabled, reason } = props;
+  const [{ field: value, direction }] = sort;
+  const messages = useMessages();
+  const descending = direction === "desc";
+  return (
+    <FieldFrame
+      name="sort"
+      type="sort"
+      label={messages.sort}
+      disabled={disabled}
+      reason={reason}
+    >
+      <Select
+        items={options}
+        value={value}
+        disabled={disabled}
+        onValueChange={(next: string | null) => {
+          if (next) {
+            onSortChange(next, direction);
+          }
+        }}
+      >
+        <SelectTrigger aria-label={messages.sortBy} data-sort="field">
+          <span className="qg-select-prefix">{messages.sort}</span>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((item) => (
+            <SelectOption
+              key={item.value}
+              value={item.value}
+              label={item.label}
+              disabled={item.disabled}
+              reason={item.reason}
+            />
+          ))}
+        </SelectContent>
+      </Select>
+      <Button
+        aria-label={descending ? messages.descending : messages.ascending}
+        data-sort="direction"
+        disabled={disabled}
+        onClick={() => onSortChange(value, descending ? "asc" : "desc")}
+      >
+        <DirectionIcon direction={direction} />
+      </Button>
+      <ThenBy {...props} />
+    </FieldFrame>
+  );
+}
+
+export interface GroupControlProps extends ControlState {
+  options: ControlOption[];
+  value: string | null;
+  onGroupChange: (field: string | null) => void;
+  thenOptions?: ControlOption[];
+  thenValue?: string | null;
+  thenReason?: string | null;
+  onThenChange?: (field: string | null) => void;
+}
+
+interface GroupSelectProps extends ControlState {
+  name: string;
+  label: string;
+  triggerLabel: string;
+  options: ControlOption[];
+  value: string | null;
+  onChange: (field: string | null) => void;
+}
+
+function GroupSelect({
+  name,
+  label,
+  triggerLabel,
+  options,
+  value,
+  onChange,
+  disabled,
+  reason,
+}: GroupSelectProps) {
+  const messages = useMessages();
+  const { "aria-description": description, ...reachable } = toReachableState(
+    disabled,
+    reason,
+  );
+  return (
+    <FieldFrame
+      name={name}
+      type="group"
+      label={label}
+      disabled={disabled}
+      reason={reason}
+    >
+      <Select
+        items={options}
+        value={value}
+        {...reachable}
+        placeholder={messages.none}
+        onValueChange={(next: string | null) => onChange(next)}
+      >
+        <SelectTrigger
+          aria-label={triggerLabel}
+          aria-description={description}
+          data-filter={name}
+        >
+          <span className="qg-select-prefix">{label}</span>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectClear
+          className="qg-clear"
+          aria-label={messages.clearField({ label })}
+          data-filter-clear={name}
+        >
+          <XIcon size={12} />
+        </SelectClear>
+        <SelectContent>
+          {options.map((item) => (
+            <SelectOption
+              key={item.value}
+              value={item.value}
+              label={item.label}
+              disabled={item.disabled}
+              reason={item.reason}
+            />
+          ))}
+        </SelectContent>
+      </Select>
+    </FieldFrame>
+  );
+}
+
+type ThenGroupProps = Pick<
+  GroupControlProps,
+  "value" | "thenOptions" | "thenValue" | "thenReason" | "onThenChange"
+>;
+
+function ThenGroup({
+  value,
+  thenOptions = [],
+  thenValue = null,
+  thenReason = null,
+  onThenChange,
+}: ThenGroupProps) {
+  const messages = useMessages();
+  if (value === null || !onThenChange || thenOptions.length === 0) {
+    return null;
+  }
+  const unavailable =
+    thenValue === null && thenOptions.every((item) => item.disabled);
+  return (
+    <GroupSelect
+      name="subgroup"
+      label={messages.thenGroup}
+      triggerLabel={messages.thenGroupBy}
+      options={thenOptions}
+      value={thenValue}
+      onChange={onThenChange}
+      disabled={unavailable}
+      reason={unavailable ? thenReason : null}
+    />
+  );
+}
+
+export function GroupControl(props: GroupControlProps) {
+  const messages = useMessages();
+  return (
+    <>
+      <GroupSelect
+        name="group"
+        label={messages.group}
+        triggerLabel={messages.groupBy}
+        options={props.options}
+        value={props.value}
+        onChange={props.onGroupChange}
+        disabled={props.disabled}
+        reason={props.reason}
+      />
+      <ThenGroup {...props} />
+    </>
+  );
+}
+
+export interface SearchFilterProps extends ControlState {
+  value: string;
+  onValueChange: (value: string) => void;
+  fieldLabels?: string[];
+  minLength?: number;
+  maxLength?: number;
+}
+
+interface SearchHintProps {
+  show: boolean;
+  min: number;
+  max: number;
+}
+
+function SearchHint({ show, min, max }: SearchHintProps) {
+  const messages = useMessages();
+  if (!show) {
+    return null;
+  }
+  return (
+    <span className="qg-search-hint" role="status" data-search-hint>
+      {messages.searchHint({ min, max })}
+    </span>
+  );
+}
+
+function SearchFilterForm({
+  value,
+  onValueChange,
+  fieldLabels = [],
+  minLength = 1,
+  maxLength = 200,
+  disabled,
+  reason,
+}: SearchFilterProps) {
+  const messages = useMessages();
+  const [draft, setDraft] = useState(value);
+  const [invalid, setInvalid] = useState(false);
+  const apply = (text: string) => {
+    const length = text.trim().length;
+    if (length === 0) {
+      onValueChange("");
+      return;
+    }
+    const valid = length >= minLength && length <= maxLength;
+    setInvalid(!valid);
+    if (valid) {
+      onValueChange(text.trim());
+    }
+  };
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    apply(draft);
+  };
+  return (
+    <FieldFrame
+      name="search"
+      type="search"
+      label={messages.searchFilter}
+      disabled={disabled}
+      reason={reason}
+    >
+      <form className="qg-search" role="search" onSubmit={submit}>
+        <InputGroup className="qg-search-group">
+          <Input
+            className="qg-search-input"
+            type="search"
+            aria-label={messages.searchFilter}
+            placeholder={messages.searchPlaceholder({
+              fields: fieldLabels.join(", "),
+            })}
+            data-filter="search"
+            value={draft}
+            {...toReachableState(disabled, reason)}
+            onChange={(event) => {
+              setDraft(event.target.value);
+              setInvalid(false);
+            }}
+          />
+          <InputClear
+            className="qg-clear"
+            aria-label={messages.clearSearchFilter}
+            data-filter-clear="search"
+            onClick={() => {
+              setDraft("");
+              apply("");
+            }}
+          >
+            <XIcon size={12} />
+          </InputClear>
+        </InputGroup>
+        <SearchHint show={invalid} min={minLength} max={maxLength} />
+      </form>
+    </FieldFrame>
+  );
+}
+
+export function SearchFilter(props: SearchFilterProps) {
+  return <SearchFilterForm key={props.value} {...props} />;
+}
+
+export interface ChipValueItem {
+  id: string;
+  label: string;
+}
+
+export interface ChipItem {
+  id: string;
+  type: string;
+  label: string;
+  values?: ChipValueItem[];
+  removable: boolean;
+}
+
+export interface FilterChipsProps {
+  chips: ChipItem[];
+  onRemove: (chipId: string, valueId?: string) => void;
+  onReset: () => void;
+  reason?: string | null;
+}
+
+interface ChipRemoveProps {
+  chip: ChipItem;
+  value?: ChipValueItem;
+  onRemove: FilterChipsProps["onRemove"];
+  reason: string | null;
+}
+
+function ChipRemove({ chip, value, onRemove, reason }: ChipRemoveProps) {
+  const messages = useMessages();
+  if (!chip.removable) {
+    return null;
+  }
+  return (
+    <Button
+      className="qg-chip-remove"
+      aria-label={messages.removeChip({
+        label: value ? `${chip.label} ${value.label}` : chip.label,
+      })}
+      aria-description={reason ?? undefined}
+      data-chip-remove={chip.id}
+      data-chip-value={value?.id}
+      disabled={reason !== null}
+      focusableWhenDisabled
+      onClick={() => onRemove(chip.id, value?.id)}
+    >
+      <XIcon size={12} />
+    </Button>
+  );
+}
+
+function ChipBody({ chip, onRemove, reason }: Omit<ChipRemoveProps, "value">) {
+  if (!chip.values) {
+    return (
+      <>
+        <bdi>{chip.label}</bdi>
+        <ChipRemove chip={chip} onRemove={onRemove} reason={reason} />
+      </>
+    );
+  }
+  return (
+    <>
+      <bdi>{chip.label}</bdi>
+      {chip.values.map((value) => (
+        <span key={value.id} className="qg-chip-value" data-value={value.id}>
+          <bdi>{value.label}</bdi>
+          <ChipRemove
+            chip={chip}
+            value={value}
+            onRemove={onRemove}
+            reason={reason}
+          />
+        </span>
+      ))}
+    </>
+  );
+}
+
+export function FilterChips({
+  chips,
+  onRemove,
+  onReset,
+  reason = null,
+}: FilterChipsProps) {
+  const messages = useMessages();
+  const pristine = chips.every((chip) => !chip.removable);
+  return (
+    <div
+      className="qg-chips"
+      role="group"
+      aria-label={messages.activeFilters}
+      data-part="filter-chips"
+    >
+      {chips.map((chip) => (
+        <span
+          key={chip.id}
+          className="qg-chip"
+          data-chip={chip.id}
+          data-type={chip.type}
+        >
+          <ChipBody chip={chip} onRemove={onRemove} reason={reason} />
+        </span>
+      ))}
+      <Button
+        data-chips-reset
+        aria-description={pristine ? undefined : (reason ?? undefined)}
+        disabled={pristine || reason !== null}
+        focusableWhenDisabled={!pristine}
+        onClick={onReset}
+      >
+        {messages.reset}
+      </Button>
+    </div>
+  );
+}
+
+export interface FilterBarProps {
+  label?: string;
+  children: ReactNode;
+}
+
+export function FilterBar({ label, children }: FilterBarProps) {
+  const messages = useMessages();
+  return (
+    <div
+      className="qg-filter-bar"
+      role="toolbar"
+      aria-label={label ?? messages.filters}
+      data-part="filter-bar"
+    >
+      {children}
+    </div>
+  );
+}

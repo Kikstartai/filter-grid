@@ -16,9 +16,9 @@
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
-    "@kikstart/query-grid": "workspace:*",
-    "@kikstart/query-grid-postgres": "workspace:*",
-    "@kikstart/query-grid-react": "workspace:*",
+    "@kikstart/filter-grid": "workspace:*",
+    "@kikstart/filter-grid-postgres": "workspace:*",
+    "@kikstart/filter-grid-react": "workspace:*",
     "@ui-sdk/core": "0.1.0-beta.17",
     "@ui-sdk/react": "0.1.0-beta.17",
     "next": "16.4.6",

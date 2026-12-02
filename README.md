@@ -594,7 +594,7 @@ bun run test
 bun run dev
 ```
 
-The demo needs `apps/demo/.env.local` holding `QUERY_GRID_DATABASE_URL`, a direct Postgres 18 connection string (see `apps/demo/.env.example`). It serves on port 3040. Its orders grid is a server grid: its functions call the demo's own route (`apps/demo/src/app/api/orders`), whose SQL, index check and statement timeout are the demo's (`apps/demo/src/server`). The tasks, features and editing grids are client grids.
+The demo needs `apps/demo/.env.local` holding `FILTER_GRID_DATABASE_URL`, a direct Postgres 18 connection string (see `apps/demo/.env.example`). It serves on port 3040. Its orders grid is a server grid: its functions call the demo's own route (`apps/demo/src/app/api/orders`), whose SQL, index check and statement timeout are the demo's (`apps/demo/src/server`). The tasks, features and editing grids are client grids.
 
 | Script (`bun run --filter demo …`) | What                                                                                                                                                    |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |

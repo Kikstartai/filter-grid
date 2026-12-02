@@ -1,0 +1,292 @@
+"use client";
+
+import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
+
+import {
+  createCountStore,
+  createFacetStore,
+  createRowStore,
+  createLabelStore,
+  createLimitsStore,
+  createQueryStore,
+  createStore,
+  createTotalStore,
+  isScopeEmpty,
+  readRowKey,
+  withScope,
+  type DataSource,
+  type QueryScope,
+  type ViewPersistence,
+  type BaseGridDef,
+} from "@kikstart/filter-grid";
+import { throttle, useQueryStates } from "nuqs";
+
+import {
+  createColumnStore,
+  createLocalStoragePersistence,
+  type ColumnPersistence,
+} from "../components/column-state.ts";
+import { createSavedViewStore } from "../components/saved-view-store.ts";
+import { useLatest } from "../components/use-latest.ts";
+import {
+  FilterGridContext,
+  type FilterGridActions,
+  type FilterGridContextValue,
+  type FilterGridState,
+  type SelectionState,
+} from "./filter-grid-context.tsx";
+import {
+  createSavedViewActions,
+  restoreSavedViews,
+} from "./saved-view-actions.ts";
+import {
+  buildUrlParsers,
+  normalizeQueryString,
+  readUrlState,
+  toQueryString,
+  toUrlValues,
+  type UrlValues,
+} from "./url-state.ts";
+import { createUrlSync, type UrlSync, type UrlWriter } from "./url-sync.ts";
+
+const DEFAULT_PAGE_SIZE = 500;
+const REPLACE_THROTTLE_MS = 250;
+
+export interface FilterGridProviderProps {
+  def: BaseGridDef;
+  source: DataSource;
+  scope?: QueryScope;
+  pageSize?: number;
+  urlPrefix?: string;
+  columnPersistence?: ColumnPersistence;
+  viewPersistence?: ViewPersistence;
+  children: ReactNode;
+}
+
+export interface StaticFilterGridProviderProps extends FilterGridProviderProps {
+  queryString: string;
+}
+
+function ignoreFailure(): void {
+  return;
+}
+
+function createGridStores(
+  props: FilterGridProviderProps,
+  source: DataSource,
+  queryString: string,
+): FilterGridState {
+  const { def } = props;
+  const initial = readUrlState(def, source.capabilities, queryString);
+  const query = createQueryStore(
+    def,
+    source.capabilities,
+    initial.query,
+    initial.view,
+    initial.edit,
+  );
+  const persistence =
+    props.columnPersistence ??
+    createLocalStoragePersistence(`filter-grid:${def.id}:columns`);
+  const columns = createColumnStore(def.fields, persistence);
+  const views = createSavedViewStore(
+    def.fields,
+    props.viewPersistence ??
+      createLocalStoragePersistence(`filter-grid:${def.id}:views`),
+  );
+  const rows = createRowStore(
+    query,
+    source,
+    props.pageSize ?? DEFAULT_PAGE_SIZE,
+  );
+  return {
+    query,
+    rows,
+    count: createCountStore(query, source),
+    total: createTotalStore(query, source),
+    facet: createFacetStore(query, source),
+    label: createLabelStore(query, source),
+    limits: createLimitsStore(source),
+    columns,
+    views,
+    selection: createStore<SelectionState>({
+      ids: [],
+      allMatching: false,
+      key: 0,
+    }),
+  };
+}
+
+function createGridActions(
+  state: FilterGridState,
+  source: DataSource,
+  def: BaseGridDef,
+): FilterGridActions {
+  const { query, rows, count, total, facet, label, columns, views, selection } =
+    state;
+  // Moves are saved one after another, and a failed one reloads the rows: undoing it by hand could not know what a later move or a new query had already changed.
+  let saving: Promise<unknown> = Promise.resolve();
+  return {
+    ...createSavedViewActions(query, columns, views),
+    dispatch: query.dispatch,
+    loadMore: rows.loadMore,
+    requestExact: count.requestExact,
+    setView: query.setView,
+    setEdit: query.setEdit,
+    rememberLabel: label.remember,
+    loadOptions: (field, text, signal) =>
+      source.fetchOptions(field, { query: text }, signal),
+    moveRow: async (board, move) => {
+      const updated = await board.move(move);
+      rows.patchRow(move.id, updated);
+      facet.reload();
+      count.reload();
+      total.reload();
+      return updated;
+    },
+    fetchExport: (fields) =>
+      source.fetchExport(
+        query.getQuery(),
+        { columns: fields },
+        new AbortController().signal,
+      ),
+    clearSelection: () =>
+      selection.set({
+        ids: [],
+        allMatching: false,
+        key: selection.get().key + 1,
+      }),
+    reorderRow: async (move) => {
+      const moved = rows
+        .getState()
+        .rows.find((row) => readRowKey(def, row) === move.id);
+      if (!moved) {
+        return;
+      }
+      rows.removeRow(move.id);
+      rows.insertRow(move.index, moved);
+      const saved = saving.then(() => source.reorderRow(move));
+      saving = saved.catch(ignoreFailure);
+      try {
+        const changed = await saved;
+        rows.patchRows(
+          new Map(changed.map((row) => [readRowKey(def, row), row])),
+        );
+      } catch (error) {
+        rows.reload();
+        throw error;
+      }
+    },
+  };
+}
+
+function createValue(
+  props: FilterGridProviderProps,
+  source: DataSource,
+  queryString: string,
+): FilterGridContextValue {
+  const { def, scope } = props;
+  const state = createGridStores(props, source, queryString);
+  return {
+    state,
+    actions: createGridActions(state, source, def),
+    meta: { def, source, scope: scope && !isScopeEmpty(scope) ? scope : null },
+  };
+}
+
+interface GridSession {
+  value: FilterGridContextValue;
+  sync: UrlSync;
+}
+
+// The scope is read once, like the def: a grid whose scope changes is a new grid, remounted under a key.
+function useScopedSource(props: FilterGridProviderProps): DataSource {
+  const [source] = useState(() => withScope(props.source, props.scope ?? {}));
+  return source;
+}
+
+function useGridSession(
+  props: FilterGridProviderProps,
+  source: DataSource,
+  queryString: string,
+  write: UrlWriter,
+): GridSession {
+  const [value] = useState(() => createValue(props, source, queryString));
+  const [sync] = useState(() => createUrlSync(value.state.query, write));
+  return { value, sync };
+}
+
+function useSavedViewsRestore({ value }: GridSession): void {
+  const { columns, views, query } = value.state;
+
+  useEffect(() => {
+    restoreSavedViews(query, columns, views).catch(ignoreFailure);
+  }, [query, columns, views]);
+}
+
+export function FilterGridProvider(props: FilterGridProviderProps) {
+  const prefix = props.urlPrefix ?? "";
+  const source = useScopedSource(props);
+  const { capabilities } = source;
+  const [def] = useState(() => props.def);
+  const [parsers] = useState(() => buildUrlParsers(capabilities, prefix));
+  const [urlValues, setUrlValues] = useQueryStates(parsers);
+  const queryString = toQueryString(
+    capabilities,
+    urlValues as UrlValues,
+    prefix,
+  );
+  const setter = useLatest(setUrlValues);
+  const session = useGridSession(
+    props,
+    source,
+    queryString,
+    (state, history) => {
+      void setter.current(
+        toUrlValues(def, capabilities, state, prefix),
+        history === "push"
+          ? { history }
+          : { history, limitUrlUpdates: throttle(REPLACE_THROTTLE_MS) },
+      );
+    },
+  );
+
+  useEffect(() => session.sync.start(), [session.sync]);
+  // nuqs reports a URL change only through its hook, and listening to popstate directly would miss a same-page link.
+  useLayoutEffect(() => {
+    session.sync.navigate(queryString, () =>
+      normalizeQueryString(capabilities, window.location.search, prefix),
+    );
+  }, [session.sync, queryString, capabilities, prefix]);
+  useSavedViewsRestore(session);
+
+  return (
+    <FilterGridContext value={session.value}>
+      {props.children}
+    </FilterGridContext>
+  );
+}
+
+function ignoreWrite(): void {
+  return;
+}
+
+export function StaticFilterGridProvider(props: StaticFilterGridProviderProps) {
+  const source = useScopedSource(props);
+  const queryString = normalizeQueryString(
+    source.capabilities,
+    props.queryString,
+    props.urlPrefix ?? "",
+  );
+  const session = useGridSession(props, source, queryString, ignoreWrite);
+  useEffect(() => {
+    session.sync.navigate(queryString, () => queryString);
+  }, [session.sync, queryString]);
+  useSavedViewsRestore(session);
+
+  return (
+    <FilterGridContext value={session.value}>
+      {props.children}
+    </FilterGridContext>
+  );
+}

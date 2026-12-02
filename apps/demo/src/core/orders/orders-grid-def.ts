@@ -1,5 +1,9 @@
-import type { BaseFieldDef, FieldOption, IndexDef } from "@kikstart/query-grid";
-import type { PostgresGridDef } from "@kikstart/query-grid-postgres";
+import type {
+  BaseFieldDef,
+  FieldOption,
+  IndexDef,
+} from "@kikstart/filter-grid";
+import type { PostgresGridDef } from "@kikstart/filter-grid-postgres";
 
 import {
   ORDER_ASSIGNEES,

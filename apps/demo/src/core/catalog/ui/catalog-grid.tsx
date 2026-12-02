@@ -2,14 +2,14 @@
 
 import { useState } from "react";
 
-import type { BaseFieldDef, GridRow, SortState } from "@kikstart/query-grid";
+import type { BaseFieldDef, GridRow, SortState } from "@kikstart/filter-grid";
 import {
   CountDisplay,
   DataGrid,
   FacetPanel,
   FilterChips,
   SortControl,
-} from "@kikstart/query-grid-react/components";
+} from "@kikstart/filter-grid-react/components";
 
 const CATEGORIES = [
   { value: "fruit", label: "Fruit" },

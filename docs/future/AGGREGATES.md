@@ -18,16 +18,16 @@ Bringing it back means re-wiring it to the current model, not a drop-in: the rea
 
 ## The files at `aggregate-v1`
 
-- `packages/query-grid-postgres/src/schema-ddl.ts`: `listAggregateObjects`, `aggregateSteps`, the migration rendering.
-- `packages/query-grid-postgres/src/index-defs.ts`: `validateAggregate`, `AGGREGATE_ROWS_MAX`.
-- `packages/query-grid-postgres/src/sql-builder.ts`: `buildAggregateSql`, `sumColumn`.
-- `packages/query-grid-postgres/src/query-runner.ts`: `readAggregate`, `getAggregateTotal`, `listAggregateGroups`, `listNestedGroups`, `listFacetCounts`.
-- `packages/query-grid/src/model/indexes.ts`: `isAggregateQuery`, `isAggregateFilter`, `isSubgroupAnswered`, `isGroupNarrowed`.
-- `apps/demo/db/migrations/0002_query_grid_orders.sql`: the generated migration for the orders grid.
+- `packages/filter-grid-postgres/src/schema-ddl.ts`: `listAggregateObjects`, `aggregateSteps`, the migration rendering.
+- `packages/filter-grid-postgres/src/index-defs.ts`: `validateAggregate`, `AGGREGATE_ROWS_MAX`.
+- `packages/filter-grid-postgres/src/sql-builder.ts`: `buildAggregateSql`, `sumColumn`.
+- `packages/filter-grid-postgres/src/query-runner.ts`: `readAggregate`, `getAggregateTotal`, `listAggregateGroups`, `listNestedGroups`, `listFacetCounts`.
+- `packages/filter-grid/src/model/indexes.ts`: `isAggregateQuery`, `isAggregateFilter`, `isSubgroupAnswered`, `isGroupNarrowed`.
+- `apps/demo/db/migrations/0002_filter_grid_orders.sql`: the generated migration for the orders grid.
 
 ## The tests at `aggregate-v1`
 
 - `apps/demo/db/backfill-db.test.ts`: the three steps against a real database, including writes between the steps and a rerun.
-- `packages/query-grid-postgres/src/groups.test.ts` and `packages/query-grid/src/model/subgroups.test.ts`: aggregate and nested group reads.
-- `packages/query-grid-postgres/src/index-defs.test.ts`: the def validation rules.
+- `packages/filter-grid-postgres/src/groups.test.ts` and `packages/filter-grid/src/model/subgroups.test.ts`: aggregate and nested group reads.
+- `packages/filter-grid-postgres/src/index-defs.test.ts`: the def validation rules.
 - `apps/demo/db/orders-db.test.ts`: counts, totals and facets matching live counts.

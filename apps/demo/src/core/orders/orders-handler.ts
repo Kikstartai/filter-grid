@@ -2,13 +2,13 @@ import {
   isValidFieldValue,
   type FieldOption,
   type OptionSearch,
-} from "@kikstart/query-grid";
+} from "@kikstart/filter-grid";
 import {
   createGridHandler,
   escapeLike,
   QueryRejected,
   type SqlQuery,
-} from "@kikstart/query-grid-postgres";
+} from "@kikstart/filter-grid-postgres";
 
 import { executeSql } from "@/lib/db";
 

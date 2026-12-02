@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 
-import { listGridCapabilities } from "@kikstart/query-grid";
+import { listGridCapabilities } from "@kikstart/filter-grid";
 
 import { ByKikstart, SiteBrand } from "@/lib/site-brand";
 import { WorkspaceParts } from "@/lib/workspace-parts";

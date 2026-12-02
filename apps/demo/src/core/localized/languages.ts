@@ -1,5 +1,5 @@
-import type { BaseGridDef } from "@kikstart/query-grid";
-import type { ViewOption } from "@kikstart/query-grid-react/ui";
+import type { BaseGridDef } from "@kikstart/filter-grid";
+import type { ViewOption } from "@kikstart/filter-grid-react/ui";
 
 import { TASKS_GRID_DEF } from "../tasks/tasks-grid-def";
 

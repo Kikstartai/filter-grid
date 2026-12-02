@@ -1,13 +1,13 @@
 ---
 name: verify
-description: How to verify a query-grid change in the running demo — how to start it and which pages to drive. Read it whenever /verify or deliver checks a change in the app.
+description: How to verify a filter-grid change in the running demo — how to start it and which pages to drive. Read it whenever /verify or deliver checks a change in the app.
 ---
 
 # Verify in the demo
 
 ## Start the app
 
-1. `apps/demo/.env.local` must hold `QUERY_GRID_DATABASE_URL`; without it the demo has no data, so say so and stop.
+1. `apps/demo/.env.local` must hold `FILTER_GRID_DATABASE_URL`; without it the demo has no data, so say so and stop.
 2. `bun run build` from the repo root.
 3. `next start` from `apps/demo` on a free port, never 3040, where the user's own dev server may be: `bun x next start -p <port>`, run in the background.
 

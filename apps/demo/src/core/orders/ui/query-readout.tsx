@@ -1,6 +1,6 @@
 "use client";
 
-import { useQueryState } from "@kikstart/query-grid-react";
+import { useQueryState } from "@kikstart/filter-grid-react";
 
 export function QueryReadout() {
   const query = useQueryState();

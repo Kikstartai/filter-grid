@@ -81,7 +81,7 @@ test("resize by keyboard, and it persists", async ({ page }) => {
   await expect
     .poll(() =>
       page.evaluate(
-        () => localStorage.getItem("query-grid:orders:columns") ?? "",
+        () => localStorage.getItem("filter-grid:orders:columns") ?? "",
       ),
     )
     .toContain("260");
@@ -291,7 +291,7 @@ test("pin and visibility survive a reload, and Reset restores the def", async ({
   await expectPinned();
   await expect
     .poll(() =>
-      page.evaluate(() => localStorage.getItem("query-grid:orders:columns")),
+      page.evaluate(() => localStorage.getItem("filter-grid:orders:columns")),
     )
     .toMatch(/"key":"customer_name"[^}]*"pinned":true/);
   await page.reload();

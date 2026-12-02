@@ -1,0 +1,152 @@
+"use client";
+
+import {
+  getField,
+  listFieldFilters,
+  listTotalFields,
+  listKeptValues,
+  listFixedValues,
+} from "@kikstart/filter-grid";
+
+import {
+  CountDisplay as BaseCountDisplay,
+  TotalFooter as BaseTotalFooter,
+  type TotalCell,
+} from "../components/count-display.tsx";
+import { FacetPanel as BaseFacetPanel } from "../components/facet-panel.tsx";
+import {
+  formatProblemMessage,
+  useLocale,
+  useMessages,
+} from "../components/messages.tsx";
+import {
+  ViewSwitch as BaseViewSwitch,
+  type ViewOption as BaseViewOption,
+} from "../components/view-switch.tsx";
+import type { GridView } from "@kikstart/filter-grid";
+import {
+  useCountState,
+  useFacetState,
+  useGridView,
+  useEditLock,
+  useAvailabilityState,
+  useQueryState,
+  useTotalState,
+} from "../react/filter-grid-hooks.ts";
+import {
+  useFilterGridActions,
+  useFilterGridMeta,
+} from "../react/filter-grid-context.tsx";
+import { useFilterOps } from "./filters.tsx";
+
+export function CountDisplay() {
+  const { requestExact } = useFilterGridActions();
+  const state = useCountState();
+  const exact = useAvailabilityState({ type: "exactCount" });
+  return (
+    <BaseCountDisplay
+      status={state.status}
+      value={state.result}
+      onRequestExact={requestExact}
+      exactReason={exact.reason}
+    />
+  );
+}
+
+export function useTotalCells(): TotalCell[] {
+  const { def } = useFilterGridMeta();
+  const messages = useMessages();
+  const locale = useLocale();
+  const state = useTotalState();
+  return listTotalFields(def).map((field): TotalCell => {
+    const result = state.result.find((item) => item.field === field.key);
+    const refused = result && !result.available ? result : null;
+    const problem = state.error ?? refused;
+    return {
+      field,
+      value: result?.available ? result : null,
+      reason: problem ? formatProblemMessage(messages, problem, locale) : null,
+    };
+  });
+}
+
+export function TotalFooter() {
+  return <BaseTotalFooter totals={useTotalCells()} />;
+}
+
+export interface FacetPanelProps {
+  field: string;
+}
+
+export function FacetPanel({ field: key }: FacetPanelProps) {
+  const { def } = useFilterGridMeta();
+  const messages = useMessages();
+  const query = useQueryState();
+  const counted = useAvailabilityState({ type: "facets" }).available;
+  const facets = useFacetState();
+  const { dispatch } = useFilterGridActions();
+  const anyOf = useFilterOps(key).find((item) => item.op === "any_of");
+  const field = getField(def, key);
+  if (!field?.options) {
+    return null;
+  }
+  const own = listFieldFilters(query, key);
+  const equals = {
+    values:
+      own.length === 0
+        ? []
+        : listKeptValues(field, own, listFixedValues(field) ?? []),
+    multiple: true,
+    onValuesChange: (values: string[]) =>
+      dispatch(
+        values.length > 0
+          ? {
+              type: "setFilter",
+              filter: { field: key, op: "any_of", values },
+              at: 0,
+            }
+          : { type: "removeFilter", field: key },
+      ),
+  };
+  const showCounts = counted && facets.loaded;
+  const counts = facets.result.filter((item) => item.field === key);
+  const countOf = (value: string) =>
+    counts.find((item) => item.value === value)?.count ?? 0;
+  const note = counted ? "following" : "unindexed";
+  return (
+    <BaseFacetPanel
+      label={field.label}
+      options={field.options.map((option) => ({
+        ...option,
+        count: showCounts ? countOf(option.value) : null,
+      }))}
+      {...equals}
+      total={
+        showCounts ? counts.reduce((sum, facet) => sum + facet.count, 0) : null
+      }
+      note={messages.facetNotes[note]}
+      disabled={anyOf?.disabled ?? true}
+      reason={anyOf?.reason ?? null}
+    />
+  );
+}
+
+export type ViewOption = BaseViewOption<GridView>;
+
+export interface ViewSwitchProps {
+  views: ViewOption[];
+}
+
+export function ViewSwitch({ views }: ViewSwitchProps) {
+  const { setView } = useFilterGridActions();
+  const locked = useEditLock();
+  return (
+    <BaseViewSwitch
+      views={views}
+      value={useGridView()}
+      onValueChange={setView}
+      disabled={locked !== null}
+      reason={locked}
+    />
+  );
+}

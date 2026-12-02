@@ -1,4 +1,4 @@
-# Editing in query-grid
+# Editing in filter-grid
 
 The design for editing the grid like a spreadsheet, and the plan for building it in two phases. Phase 1 is built: see [Phase 1 as built](#phase-1-as-built). The first attempt was discarded; what it taught is under [Lessons](#lessons-from-the-first-attempt).
 

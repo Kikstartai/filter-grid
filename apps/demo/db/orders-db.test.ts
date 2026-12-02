@@ -8,7 +8,7 @@ import {
   listSortIndexes,
   type Filter,
   type QueryState,
-} from "@kikstart/query-grid";
+} from "@kikstart/filter-grid";
 import {
   createGridHandler,
   getGridCount,
@@ -20,8 +20,8 @@ import {
   type PostgresGridDef,
   type SqlExecutor,
   type SqlQuery,
-} from "@kikstart/query-grid-postgres";
-import { createPgExecutor } from "@kikstart/query-grid-postgres/pg";
+} from "@kikstart/filter-grid-postgres";
+import { createPgExecutor } from "@kikstart/filter-grid-postgres/pg";
 
 import { ORDERS_GRID_DEF } from "../src/core/orders/orders-grid-def";
 import { createDemoPool } from "../src/lib/pg-executor";
@@ -31,7 +31,7 @@ const BASE = defaultQuery(ORDERS_GRID_DEF);
 const SLOW = 60_000;
 
 const client = new Client({
-  connectionString: process.env.QUERY_GRID_DATABASE_URL,
+  connectionString: process.env.FILTER_GRID_DATABASE_URL,
 });
 let pool: Pool;
 let executor: SqlExecutor;
@@ -43,7 +43,7 @@ const execute: SqlExecutor = (sql, signal) => {
 
 beforeAll(async () => {
   await client.connect();
-  pool = createDemoPool(process.env.QUERY_GRID_DATABASE_URL);
+  pool = createDemoPool(process.env.FILTER_GRID_DATABASE_URL);
   executor = createPgExecutor(pool);
 });
 

@@ -1,10 +1,10 @@
 import {
   selectParamPlural,
   selectPlural,
-  type QueryGridMessages,
-} from "@kikstart/query-grid-react/components";
+  type FilterGridMessages,
+} from "@kikstart/filter-grid-react/components";
 
-export const AF_MESSAGES: QueryGridMessages = {
+export const AF_MESSAGES: FilterGridMessages = {
   loading: "Laai…",
   noRows: "Geen rye pas nie.",
   rows: ({ count, formatted, locale }) =>

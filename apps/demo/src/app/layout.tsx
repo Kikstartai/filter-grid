@@ -4,7 +4,7 @@ import { NuqsAdapter } from "nuqs/adapters/next/app";
 import type { ReactNode } from "react";
 
 import "@ui-sdk/core/web.css";
-import "@kikstart/query-grid-react/styles.css";
+import "@kikstart/filter-grid-react/styles.css";
 import "./globals.css";
 import "./phone.css";
 
@@ -18,7 +18,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title:
-    "query-grid: a filter and data grid that only allows what an index answers",
+    "filter-grid: a filter and data grid that only allows what an index answers",
   description:
     "A composable filter and data grid for very large Postgres tables. The UI only allows the filter and sort combinations an index answers, and the server refuses the rest.",
 };

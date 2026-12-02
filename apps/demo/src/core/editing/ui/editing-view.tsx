@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 
-import { useGridView } from "@kikstart/query-grid-react";
-import { EditableDataGrid, EditButton } from "@kikstart/query-grid-react/edit";
-import { DataGrid } from "@kikstart/query-grid-react/ui";
+import { useGridView } from "@kikstart/filter-grid-react";
+import { EditableDataGrid, EditButton } from "@kikstart/filter-grid-react/edit";
+import { DataGrid } from "@kikstart/filter-grid-react/ui";
 import { Button } from "@ui-sdk/react/button";
 
 import { DemoCardList } from "@/lib/demo-card-list";

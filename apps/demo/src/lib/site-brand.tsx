@@ -61,7 +61,7 @@ export function SiteBrand({ back = true }: SiteBrandProps) {
           data-logo="mark"
           style={{ width: 22, height: 22 }}
         />
-        <span>query-grid</span>
+        <span>filter-grid</span>
       </Link>
       <ByKikstart />
       <ThemeToggle />

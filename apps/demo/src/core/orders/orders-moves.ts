@@ -1,12 +1,12 @@
-import { ORDER_DIGITS, type GridRow } from "@kikstart/query-grid";
-import type { ReorderBody } from "@kikstart/query-grid/http";
+import { ORDER_DIGITS, type GridRow } from "@kikstart/filter-grid";
+import type { ReorderBody } from "@kikstart/filter-grid/http";
 import {
   buildRowSql,
   buildRowsSql,
   QueryRejected,
   type SqlExecutor,
   type SqlQuery,
-} from "@kikstart/query-grid-postgres";
+} from "@kikstart/filter-grid-postgres";
 
 import { ORDERS_GRID_DEF, ORDERS_LANE_FIELD } from "./orders-grid-def";
 

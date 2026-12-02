@@ -28,7 +28,7 @@ bun run test
 bun run dev
 ```
 
-The demo needs `apps/demo/.env.local` with `QUERY_GRID_DATABASE_URL`. `bun run --filter demo test:db` runs against that database. The demo's schema and indexes are plain SQL in `apps/demo/db/migrations`, applied by `db:setup` or `db:migrate`.
+The demo needs `apps/demo/.env.local` with `FILTER_GRID_DATABASE_URL`. `bun run --filter demo test:db` runs against that database. The demo's schema and indexes are plain SQL in `apps/demo/db/migrations`, applied by `db:setup` or `db:migrate`.
 
 The browser suite is Playwright in `apps/demo/e2e`. It needs `bun run build` first and starts `next start` on port 3040 (`E2E_PORT` picks another) unless a server already listens there. Board moves write to the database, so they run after the read-only tests.
 

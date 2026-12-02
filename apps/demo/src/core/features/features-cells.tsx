@@ -1,6 +1,6 @@
-import { defaultQuery, encodeQuery } from "@kikstart/query-grid";
-import { createLinkCell } from "@kikstart/query-grid-react/components";
-import type { GridCells } from "@kikstart/query-grid-react/ui";
+import { defaultQuery, encodeQuery } from "@kikstart/filter-grid";
+import { createLinkCell } from "@kikstart/filter-grid-react/components";
+import type { GridCells } from "@kikstart/filter-grid-react/ui";
 
 import { TASKS_GRID_DEF } from "../tasks/tasks-grid-def";
 

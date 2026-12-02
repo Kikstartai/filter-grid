@@ -11,8 +11,8 @@ import {
   type GridRow,
   type QueryState,
   type ValueFilter,
-} from "@kikstart/query-grid";
-import { createMemorySource } from "@kikstart/query-grid/memory";
+} from "@kikstart/filter-grid";
+import { createMemorySource } from "@kikstart/filter-grid/memory";
 import {
   createGridHandler,
   getGridCount,
@@ -25,8 +25,8 @@ import {
   type PostgresGridDef,
   type SqlExecutor,
   type SqlQuery,
-} from "@kikstart/query-grid-postgres";
-import { createPgExecutor } from "@kikstart/query-grid-postgres/pg";
+} from "@kikstart/filter-grid-postgres";
+import { createPgExecutor } from "@kikstart/filter-grid-postgres/pg";
 
 import { ORDERS_GRID_DEF } from "../src/core/orders/orders-grid-def";
 import { createDemoPool } from "../src/lib/pg-executor";
@@ -148,7 +148,7 @@ const memory = createMemorySource(DEF, ROWS);
 const signal = new AbortController().signal;
 
 const client = new Client({
-  connectionString: process.env.QUERY_GRID_DATABASE_URL,
+  connectionString: process.env.FILTER_GRID_DATABASE_URL,
 });
 let pool: Pool;
 let executor: SqlExecutor;
@@ -187,7 +187,7 @@ async function createTable(): Promise<void> {
 }
 
 beforeAll(async () => {
-  pool = createDemoPool(process.env.QUERY_GRID_DATABASE_URL);
+  pool = createDemoPool(process.env.FILTER_GRID_DATABASE_URL);
   executor = createPgExecutor(pool);
   await client.connect();
   await createTable();

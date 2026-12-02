@@ -6,7 +6,7 @@ import {
   FacetPanel,
   FilterChips,
   TotalFooter,
-} from "@kikstart/query-grid-react/ui";
+} from "@kikstart/filter-grid-react/ui";
 
 import type { PartName } from "@/lib/site";
 import { SiteBrand } from "@/lib/site-brand";

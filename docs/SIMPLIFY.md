@@ -1,6 +1,6 @@
 # Simplify: `enforceIndexes`
 
-query-grid stops predicting whether a query will be fast. The narrowed tier, pre-counts, time budgets, planner settings, the aggregate table, migration generation and the bench as a library guarantee go. In their place: a server grid always declares its indexes, which say what it can filter and sort, and one def switch, `enforceIndexes`, default true, says how far they reach.
+filter-grid stops predicting whether a query will be fast. The narrowed tier, pre-counts, time budgets, planner settings, the aggregate table, migration generation and the bench as a library guarantee go. In their place: a server grid always declares its indexes, which say what it can filter and sort, and one def switch, `enforceIndexes`, default true, says how far they reach.
 
 - **Enforced:** an operator or sort is available only when a declared index answers it, read straight from `OPERATORS`, and the server refuses the rest before any SQL.
 - **Not enforced:** an indexed field offers every operator of its filter type, and Match any, the search, grouping, Exact count, totals and facets run live. Nothing is refused for the indexes.

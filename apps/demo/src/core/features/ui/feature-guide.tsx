@@ -3,11 +3,11 @@
 import Link from "next/link";
 
 import {
-  useQueryGridActions,
+  useFilterGridActions,
   useReorderAvailability,
   useRowSelection,
   type RowSelection,
-} from "@kikstart/query-grid-react";
+} from "@kikstart/filter-grid-react";
 import { Button } from "@ui-sdk/react/button";
 import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs";
 
@@ -27,7 +27,7 @@ const SERVER_NARROW =
   "/orders?f.status_code.any_of=failed&f.channel.any_of=phone";
 
 function SortPanel() {
-  const { dispatch } = useQueryGridActions();
+  const { dispatch } = useFilterGridActions();
   return (
     <div className="feature-panel">
       <p>
@@ -134,7 +134,7 @@ function ReorderStatus() {
 }
 
 function ReorderPanel() {
-  const { dispatch } = useQueryGridActions();
+  const { dispatch } = useFilterGridActions();
   return (
     <div className="feature-panel">
       <p>

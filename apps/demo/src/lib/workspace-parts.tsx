@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import type { GridView } from "@kikstart/query-grid";
+import type { GridView } from "@kikstart/filter-grid";
 
 import {
   CountDisplay,
@@ -11,7 +11,7 @@ import {
   SavedViews,
   ViewSwitch,
   type ViewOption,
-} from "@kikstart/query-grid-react/ui";
+} from "@kikstart/filter-grid-react/ui";
 
 import { PhoneDefaultView } from "./phone-view";
 import { VIEWS } from "./site";

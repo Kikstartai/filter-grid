@@ -2,10 +2,10 @@
 
 import { createContext, use, useState, type ReactNode } from "react";
 
-import { defaultQuery, type DataSource } from "@kikstart/query-grid";
-import { createMemorySource } from "@kikstart/query-grid/memory";
-import { QueryGridProvider } from "@kikstart/query-grid-react";
-import { QueryGridMessagesProvider } from "@kikstart/query-grid-react/components";
+import { defaultQuery, type DataSource } from "@kikstart/filter-grid";
+import { createMemorySource } from "@kikstart/filter-grid/memory";
+import { FilterGridProvider } from "@kikstart/filter-grid-react";
+import { FilterGridMessagesProvider } from "@kikstart/filter-grid-react/components";
 
 import {
   EDITING_EDITABLE_FIELDS,
@@ -49,12 +49,12 @@ export function EditingQueryProvider({ children }: EditingQueryProviderProps) {
     }),
   );
   return (
-    <QueryGridMessagesProvider locale="en-US" currency="USD">
+    <FilterGridMessagesProvider locale="en-US" currency="USD">
       <EditingSourceContext value={source}>
-        <QueryGridProvider def={EDITING_GRID_DEF} source={source}>
+        <FilterGridProvider def={EDITING_GRID_DEF} source={source}>
           {children}
-        </QueryGridProvider>
+        </FilterGridProvider>
       </EditingSourceContext>
-    </QueryGridMessagesProvider>
+    </FilterGridMessagesProvider>
   );
 }

@@ -4,7 +4,7 @@ import {
   resolveFilterType,
   type BaseGridDef,
   type DataSourceCapabilities,
-} from "@kikstart/query-grid";
+} from "@kikstart/filter-grid";
 
 const GRID_ROWS = Array.from({ length: 14 }, (_, index) => index);
 const FACET_ROWS = Array.from({ length: 8 }, (_, index) => index);

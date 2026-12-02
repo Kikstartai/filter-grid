@@ -1,8 +1,8 @@
-import type { ViewOption } from "@kikstart/query-grid-react/ui";
+import type { ViewOption } from "@kikstart/filter-grid-react/ui";
 
 export const KIKSTART_URL = "https://kikstart.ai";
 export const REPO_URL = "https://github.com/Kikstartai/query-grid";
-export const PACKAGE_NAME = "@kikstart/query-grid";
+export const PACKAGE_NAME = "@kikstart/filter-grid";
 export const INSTALL_LINE = `npm install ${PACKAGE_NAME} ${PACKAGE_NAME}-react ${PACKAGE_NAME}-postgres @ui-sdk/core@beta @ui-sdk/react@beta`;
 
 export const VIEWS: ViewOption[] = [

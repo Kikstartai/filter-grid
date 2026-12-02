@@ -124,7 +124,7 @@ test.describe("static shell", () => {
     request,
   }) => {
     const html = await (await request.get("/orders")).text();
-    const script = html.indexOf("query-grid:theme");
+    const script = html.indexOf("filter-grid:theme");
     expect(script).toBeGreaterThan(0);
     expect(script).toBeLessThan(html.indexOf("<body"));
     expect(html.match(/<html[^>]*>/)?.[0]).not.toContain("data-theme");

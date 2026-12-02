@@ -10,7 +10,7 @@ import {
   type Scheme,
 } from "./theme";
 
-const STORAGE_KEY = "query-grid:theme";
+const STORAGE_KEY = "filter-grid:theme";
 
 async function settle(page: Page, path: string) {
   await page.goto(path);

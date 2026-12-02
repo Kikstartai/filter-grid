@@ -2,12 +2,12 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 
-import { createMemorySource } from "@kikstart/query-grid/memory";
-import { QueryGridProvider } from "@kikstart/query-grid-react";
+import { createMemorySource } from "@kikstart/filter-grid/memory";
+import { FilterGridProvider } from "@kikstart/filter-grid-react";
 import {
-  QueryGridMessagesProvider,
-  type QueryGridMessageOverrides,
-} from "@kikstart/query-grid-react/components";
+  FilterGridMessagesProvider,
+  type FilterGridMessageOverrides,
+} from "@kikstart/filter-grid-react/components";
 
 import { listTaskRows } from "../tasks/tasks-grid-def";
 import {
@@ -18,7 +18,7 @@ import {
 import { AF_MESSAGES } from "./messages-af";
 import { AR_MESSAGES } from "./messages-ar";
 
-const MESSAGES: Record<LanguageCode, QueryGridMessageOverrides> = {
+const MESSAGES: Record<LanguageCode, FilterGridMessageOverrides> = {
   en: {},
   af: AF_MESSAGES,
   ar: AR_MESSAGES,
@@ -46,13 +46,13 @@ function useDocumentLanguage(language: Language) {
 export function LocalizedMessages({ language, children }: LocalizedProps) {
   useDocumentLanguage(language);
   return (
-    <QueryGridMessagesProvider
+    <FilterGridMessagesProvider
       locale={language.locale}
       currency="USD"
       messages={MESSAGES[language.code]}
     >
       {children}
-    </QueryGridMessagesProvider>
+    </FilterGridMessagesProvider>
   );
 }
 
@@ -60,8 +60,8 @@ export function LocalizedQueryProvider({ language, children }: LocalizedProps) {
   const [def] = useState(() => localizeTasksDef(language));
   const [source] = useState(() => createMemorySource(def, listTaskRows()));
   return (
-    <QueryGridProvider def={def} source={source}>
+    <FilterGridProvider def={def} source={source}>
       {children}
-    </QueryGridProvider>
+    </FilterGridProvider>
   );
 }

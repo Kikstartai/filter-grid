@@ -2,9 +2,9 @@
 
 import { useState, type ReactNode } from "react";
 
-import { createMemorySource } from "@kikstart/query-grid/memory";
-import { QueryGridProvider } from "@kikstart/query-grid-react";
-import { QueryGridMessagesProvider } from "@kikstart/query-grid-react/components";
+import { createMemorySource } from "@kikstart/filter-grid/memory";
+import { FilterGridProvider } from "@kikstart/filter-grid-react";
+import { FilterGridMessagesProvider } from "@kikstart/filter-grid-react/components";
 
 import { listTaskRows, TASKS_GRID_DEF } from "./tasks-grid-def";
 
@@ -17,10 +17,10 @@ export function TasksQueryProvider({ children }: TasksQueryProviderProps) {
     createMemorySource(TASKS_GRID_DEF, listTaskRows()),
   );
   return (
-    <QueryGridMessagesProvider locale="en-US" currency="USD">
-      <QueryGridProvider def={TASKS_GRID_DEF} source={source}>
+    <FilterGridMessagesProvider locale="en-US" currency="USD">
+      <FilterGridProvider def={TASKS_GRID_DEF} source={source}>
         {children}
-      </QueryGridProvider>
-    </QueryGridMessagesProvider>
+      </FilterGridProvider>
+    </FilterGridMessagesProvider>
   );
 }

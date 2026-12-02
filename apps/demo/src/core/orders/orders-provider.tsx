@@ -2,9 +2,9 @@
 
 import type { ReactNode } from "react";
 
-import { createHttpSource } from "@kikstart/query-grid/http";
-import { QueryGridProvider } from "@kikstart/query-grid-react";
-import { QueryGridMessagesProvider } from "@kikstart/query-grid-react/components";
+import { createHttpSource } from "@kikstart/filter-grid/http";
+import { FilterGridProvider } from "@kikstart/filter-grid-react";
+import { FilterGridMessagesProvider } from "@kikstart/filter-grid-react/components";
 
 import { ORDERS_API, ORDERS_GRID_DEF } from "./orders-grid-def";
 
@@ -17,10 +17,10 @@ interface OrdersQueryProviderProps {
 
 export function OrdersQueryProvider({ children }: OrdersQueryProviderProps) {
   return (
-    <QueryGridMessagesProvider locale={ORDERS_LOCALE} currency="ZAR">
-      <QueryGridProvider def={ORDERS_GRID_DEF} source={ORDERS_SOURCE}>
+    <FilterGridMessagesProvider locale={ORDERS_LOCALE} currency="ZAR">
+      <FilterGridProvider def={ORDERS_GRID_DEF} source={ORDERS_SOURCE}>
         {children}
-      </QueryGridProvider>
-    </QueryGridMessagesProvider>
+      </FilterGridProvider>
+    </FilterGridMessagesProvider>
   );
 }

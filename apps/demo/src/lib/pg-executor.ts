@@ -1,7 +1,7 @@
 import { Client, Pool } from "pg";
 
-import type { SqlExecutor } from "@kikstart/query-grid-postgres";
-import { createPgExecutor } from "@kikstart/query-grid-postgres/pg";
+import type { SqlExecutor } from "@kikstart/filter-grid-postgres";
+import { createPgExecutor } from "@kikstart/filter-grid-postgres/pg";
 
 const POOL_MAX = 4;
 const IDLE_MS = 10_000;
@@ -10,12 +10,14 @@ const STATEMENT_MS = 5000;
 
 function normalizeConnectionString(value: string | undefined): string {
   if (!value) {
-    throw new Error("QUERY_GRID_DATABASE_URL is not set");
+    throw new Error("FILTER_GRID_DATABASE_URL is not set");
   }
   try {
     new Client({ connectionString: value });
   } catch {
-    throw new Error("QUERY_GRID_DATABASE_URL is not a valid connection string");
+    throw new Error(
+      "FILTER_GRID_DATABASE_URL is not a valid connection string",
+    );
   }
   return value;
 }
@@ -40,7 +42,7 @@ export const executeSql: SqlExecutor = async <T extends object>(
   signal?: AbortSignal,
 ) => {
   shared ??= createPgExecutor(
-    createDemoPool(process.env.QUERY_GRID_DATABASE_URL),
+    createDemoPool(process.env.FILTER_GRID_DATABASE_URL),
   );
   return shared<T>(query, signal);
 };

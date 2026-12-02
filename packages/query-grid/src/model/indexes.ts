@@ -390,7 +390,7 @@ export function listGridCapabilities(
     ...allowed,
     holdsAllRows,
     enforcesIndexes: !coverage.summaries,
-    combineOr: coverage.combine,
+    combineOr: true,
     sortOrders:
       coverage.orders === null
         ? []

@@ -309,6 +309,7 @@ describe("with indexes enforced (the default)", () => {
       ],
     };
     const shown = listAvailability(OFF, two, OFF_CAPABILITIES);
+    expect(OFF_CAPABILITIES.combineOr).toBe(true);
     expect(shown.combineOr).toBe(false);
     expect(shown.search).toBe(false);
     expect(shown.groups).toEqual([]);

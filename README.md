@@ -555,7 +555,7 @@ A scope is a filter the user did not choose and cannot see: the folder a file li
 | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | `QueryState.contains` (one filter or `null`)                                 | `QueryState.texts` (a list), and `QueryState.overlaps`                                                          |
 | `setContains`, `clearContains`                                               | `setText`, `removeText`, `clearTexts`                                                                           |
-| `capabilities.containsFields`, `Offers.contains`                             | `capabilities.textFields`, `Availability.texts`                                                                 |
+| `capabilities.containsFields`, `Offers.contains`                             | `capabilities.textFields`, `Availability.filters`                                                               |
 | `ContainsFilter`, the `contains` prop of the bar                             | `TextFilter`, the `texts` prop                                                                                  |
 | `messages.contains*`, `messages.chipContains`                                | `messages.text*`, `messages.chipTexts`                                                                          |
 | `CONTAINS_MAX_LENGTH`, `isContainsField`                                     | `TEXT_MAX_LENGTH`, `isTextField`                                                                                |
@@ -566,8 +566,10 @@ A scope is a filter the user did not choose and cannot see: the folder a file li
 | `createOfferStore`, `OfferStore`, `initialOfferContext`                      | `createAvailabilityStore`, `AvailabilityStore`, `initialAvailabilityContext`                                    |
 | `useOffers`, `useOfferState`, `useOfferContext`, `OfferState`                | `useAvailability`, `useAvailabilityState`, `useAvailabilityContext`, `AvailabilityState`                        |
 | `useReorderOffer`, `ReorderOffer`, reorder mode `"held"`                     | `useReorderAvailability`, `ReorderAvailability`, reorder mode `"unavailable"`                                   |
+| the `qg-header-sort-held` class                                              | `qg-header-sort-unavailable`                                                                                    |
+| `listCapableOps`                                                             | `listAllowedOps`                                                                                                |
 
-Added since 0.4.0, for a host that builds these objects itself: a `DataSource` also has `fetchExport` and `reorderRow`, `DataSourceCapabilities` also has `thenByFields` and `sortOrders`, `Availability` has `thenBy`, a sort chip has `then`, and `GridLimits` has `exportLimit`. `QueryState.thenBy` is optional, so a query written for 0.4.0 still type-checks. A page's `ORDER BY` and cursor are unchanged for a single sort.
+Added since 0.4.0, for an application that builds these objects itself: a `DataSource` also has `fetchExport` and `reorderRow`, `DataSourceCapabilities` also has `thenByFields` and `sortOrders`, `Availability` has `thenBy`, a sort chip has `then`, and `GridLimits` has `exportLimit`. `QueryState.thenBy` is optional, so a query written for 0.4.0 still type-checks. A page's `ORDER BY` and cursor are unchanged for a single sort.
 
 A URL written before the operator model is ignored and the grid opens on its default query.
 

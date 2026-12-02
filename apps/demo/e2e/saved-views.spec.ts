@@ -15,7 +15,7 @@ function row(page: Page, name: string) {
 }
 
 function modified(page: Page) {
-  return trigger(page).locator("[data-layout-modified]");
+  return trigger(page).locator("[data-view-modified]");
 }
 
 async function openPanel(page: Page) {
@@ -33,8 +33,8 @@ async function closePanel(page: Page) {
 async function saveAs(page: Page, name: string) {
   await openPanel(page);
   const form = panel(page).locator(".qg-saved-views-save");
-  await form.locator("[data-layout-name]").fill(name);
-  await form.locator("[data-layout-submit]").click();
+  await form.locator("[data-view-name]").fill(name);
+  await form.locator("[data-view-submit]").click();
 }
 
 test("save, change, save over and apply a view", async ({ page }) => {
@@ -43,7 +43,7 @@ test("save, change, save over and apply a view", async ({ page }) => {
   await expect(panel(page)).toContainText("No saved views yet.");
   await saveAs(page, "Lists");
   await expect(row(page, "Lists")).toBeVisible();
-  await expect(trigger(page).locator("[data-layout-applied]")).toHaveText(
+  await expect(trigger(page).locator("[data-view-applied]")).toHaveText(
     "Lists",
   );
   await expect(modified(page)).toHaveCount(0);
@@ -53,30 +53,30 @@ test("save, change, save over and apply a view", async ({ page }) => {
   await expect(page).toHaveURL(/layout=list/);
   await expect(modified(page)).toBeVisible();
   await openPanel(page);
-  await panel(page).locator("[data-layout-save-over]").click();
+  await panel(page).locator("[data-view-save-over]").click();
   await expect(modified(page)).toHaveCount(0);
   await closePanel(page);
 
-  await page.locator("[data-part=layout-switch] [data-layout=grid]").click();
+  await page.locator("[data-part=layout-switch] [data-layout=table]").click();
   await expect(page).not.toHaveURL(/layout=list/);
   await saveAs(page, "Table");
-  await expect(trigger(page).locator("[data-layout-applied]")).toHaveText(
+  await expect(trigger(page).locator("[data-view-applied]")).toHaveText(
     "Table",
   );
-  await row(page, "Lists").locator("[data-layout-apply]").click();
+  await row(page, "Lists").locator("[data-view-apply]").click();
   await expect(page).toHaveURL(/layout=list/);
-  await expect(trigger(page).locator("[data-layout-applied]")).toHaveText(
+  await expect(trigger(page).locator("[data-view-applied]")).toHaveText(
     "Lists",
   );
   await expect(
-    row(page, "Lists").locator("[data-layout-apply]"),
+    row(page, "Lists").locator("[data-view-apply]"),
   ).toHaveAttribute("aria-pressed", "true");
 
   await page.goBack();
   await expect(page).not.toHaveURL(/layout=list/);
 
   await page.reload();
-  await expect(trigger(page).locator("[data-layout-applied]")).toHaveText(
+  await expect(trigger(page).locator("[data-view-applied]")).toHaveText(
     "Table",
   );
 });
@@ -90,7 +90,7 @@ test("a column change marks the view modified", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(modified(page)).toBeVisible();
   await openPanel(page);
-  await row(page, "All columns").locator("[data-layout-apply]").click();
+  await row(page, "All columns").locator("[data-view-apply]").click();
   await expect(modified(page)).toHaveCount(0);
   await expect(
     page.locator('.qg-cell[data-field="customer_name"]').first(),
@@ -106,19 +106,19 @@ test("rename, refuse a taken name, and delete", async ({ page }) => {
     "A view with that name already exists.",
   );
 
-  await row(page, "First").locator("[data-layout-rename]").click();
+  await row(page, "First").locator("[data-view-rename]").click();
   const rename = row(page, "First").locator(".qg-saved-view-rename");
-  await rename.locator("[data-layout-name]").fill("SECOND");
-  await rename.locator("[data-layout-submit]").click();
+  await rename.locator("[data-view-name]").fill("SECOND");
+  await rename.locator("[data-view-submit]").click();
   await expect(rename.locator(".qg-saved-views-problem")).toBeVisible();
-  await rename.locator("[data-layout-name]").fill("Renamed");
-  await rename.locator("[data-layout-submit]").click();
+  await rename.locator("[data-view-name]").fill("Renamed");
+  await rename.locator("[data-view-submit]").click();
   await expect(row(page, "Renamed")).toBeVisible();
   await expect(row(page, "First")).toHaveCount(0);
 
-  await row(page, "Second").locator("[data-layout-delete]").click();
+  await row(page, "Second").locator("[data-view-delete]").click();
   await expect(row(page, "Second")).toHaveCount(0);
-  await expect(trigger(page).locator("[data-layout-applied]")).toHaveCount(0);
+  await expect(trigger(page).locator("[data-view-applied]")).toHaveCount(0);
   await expect
     .poll(() =>
       page.evaluate(() => localStorage.getItem("filter-grid:orders:views")),

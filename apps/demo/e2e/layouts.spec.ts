@@ -130,7 +130,7 @@ test("table, list and board keep the query", async ({ page }) => {
   await expect(
     page.locator('[data-chip="filter:region:any_of"]'),
   ).toBeVisible();
-  await page.locator("[data-layout=grid]").click();
+  await page.locator("[data-layout=table]").click();
   await expect(page).not.toHaveURL(/layout=/);
   await expect(page).toHaveURL(/f\.region\.any_of=gauteng/);
   await expect(

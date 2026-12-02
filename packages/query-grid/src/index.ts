@@ -233,8 +233,10 @@ export {
 export {
   createQueryStore,
   GRID_VIEWS,
+  normalizeEdit,
   normalizeQuery,
   type ChangeGuard,
+  type EditModeState,
   type GridView,
   type GuardedChange,
   type HistoryWrite,

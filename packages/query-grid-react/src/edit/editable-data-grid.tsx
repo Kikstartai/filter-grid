@@ -245,7 +245,8 @@ export function EditableDataGrid({
   const canEdit = useCanEdit();
   const grouped = useGrouped();
   const modeOn = useEditMode();
-  const editing = modeOn && canEdit && !grouped;
+  const editable = useEditable();
+  const editing = modeOn && editable.length > 0;
   const { module, failed } = useStoreValue(
     moduleLoad.subscribe,
     moduleLoad.get,
@@ -283,8 +284,8 @@ export function EditableDataGrid({
         data-part="editable-grid"
         style={FILL_COLUMN_STYLE}
       >
-        {open ? <SessionChrome open={open} /> : null}
         <GridEditContext value={grid}>
+          {open ? <SessionChrome open={open} /> : null}
           <EditableGrid {...props}>{children}</EditableGrid>
         </GridEditContext>
       </div>

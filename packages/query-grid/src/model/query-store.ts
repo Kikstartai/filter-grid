@@ -68,11 +68,21 @@ function resolveHistoryWrite(action: QueryAction): HistoryWrite {
     : "push";
 }
 
-interface QueryStoreState {
+interface QueryStoreState extends EditModeState {
+  historyWrite: HistoryWrite;
+}
+
+export interface EditModeState {
   query: QueryState;
   view: GridView;
-  historyWrite: HistoryWrite;
   edit: boolean;
+}
+
+// Edit mode is on only in the grid view with no group, so every state the store holds obeys it.
+export function normalizeEdit<T extends EditModeState>(state: T): T {
+  const edit =
+    state.edit && state.view === "grid" && state.query.group.length === 0;
+  return edit === state.edit ? state : { ...state, edit };
 }
 
 function reuseQuery(current: QueryState, next: QueryState): QueryState {
@@ -95,23 +105,18 @@ export function createQueryStore(
   initialView: GridView = "grid",
   initialEdit = false,
 ): QueryStore {
-  const store = createStore<QueryStoreState>({
-    query: normalizeQuery(def, capabilities, initial),
-    view: initialView,
-    historyWrite: "replace",
-    edit: initialEdit && initialView === "grid",
-  });
+  const store = createStore<QueryStoreState>(
+    normalizeEdit({
+      query: normalizeQuery(def, capabilities, initial),
+      view: initialView,
+      historyWrite: "replace",
+      edit: initialEdit,
+    }),
+  );
   let guard: ChangeGuard | null = null;
   const change = (patch: Partial<QueryStoreState>) => {
     const current = store.get();
-    const merged = { ...current, ...patch };
-    const next = {
-      ...merged,
-      edit:
-        merged.edit &&
-        merged.view === "grid" &&
-        merged.query.group.length === 0,
-    };
+    const next = normalizeEdit({ ...current, ...patch });
     const apply = () => store.set(next);
     const same =
       next.query === current.query &&

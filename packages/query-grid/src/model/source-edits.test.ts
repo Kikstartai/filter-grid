@@ -294,6 +294,15 @@ describe("edit mode on the query store", () => {
     store.replace({ ...store.getQuery(), group: ["status"] });
     expect(store.getQuery().group).toEqual(["status"]);
     expect(store.getEdit()).toBe(false);
+    const grouped = createQueryStore(
+      def,
+      createMemorySource(def, []).capabilities,
+      { ...defaultQuery(def), group: ["status"] },
+      "grid",
+      true,
+    );
+    expect(grouped.getQuery().group).toEqual(["status"]);
+    expect(grouped.getEdit()).toBe(false);
   });
 
   test("a repeated cell is refused by the memory source", () => {

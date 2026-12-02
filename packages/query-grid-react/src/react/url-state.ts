@@ -5,6 +5,7 @@ import {
   encodeQuery,
   GRID_VIEWS,
   listQueryKeys,
+  normalizeEdit,
   normalizeQuery,
   type DataSourceCapabilities,
   type BaseGridDef,
@@ -23,7 +24,7 @@ export type UrlValues = Record<string, string | string[] | null>;
 export interface UrlState {
   query: QueryState;
   view: GridView;
-  edit?: boolean;
+  edit: boolean;
 }
 
 function listUrlKeys(capabilities: DataSourceCapabilities): QueryKey[] {
@@ -84,8 +85,8 @@ export function readUrlState(
   const view =
     GRID_VIEWS.find((item) => item === params.get(VIEW_KEY.name)) ?? "grid";
   const query = normalizeQuery(def, capabilities, decodeQuery(def, params));
-  const edit = view === "grid" && params.get(EDIT_KEY.name) === EDIT_ON;
-  return edit ? { query, view, edit } : { query, view };
+  const edit = params.get(EDIT_KEY.name) === EDIT_ON;
+  return normalizeEdit({ query, view, edit });
 }
 
 export function toUrlValues(
@@ -118,8 +119,11 @@ export function encodeUrlState(
 }
 
 export function readStoreState(query: QueryStore): UrlState {
-  const state = { query: query.getQuery(), view: query.getView() };
-  return query.getEdit() ? { ...state, edit: true } : state;
+  return {
+    query: query.getQuery(),
+    view: query.getView(),
+    edit: query.getEdit(),
+  };
 }
 
 // What a saved view holds: the query and the view, never Edit mode.
@@ -127,6 +131,7 @@ export function encodeView(query: QueryStore): string {
   return encodeUrlState(query.def, query.capabilities, {
     query: query.getQuery(),
     view: query.getView(),
+    edit: false,
   });
 }
 

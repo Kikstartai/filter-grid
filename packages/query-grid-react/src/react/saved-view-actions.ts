@@ -79,6 +79,7 @@ export function createSavedViewActions(
       const target = encodeUrlState(query.def, query.capabilities, {
         query: nextQuery,
         view: gridView,
+        edit: false,
       });
       // A change the edit guard holds lands later or never, so the columns and applied id follow the next change the store reports.
       const stop = query.subscribe(() => {

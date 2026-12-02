@@ -39,7 +39,7 @@ This file owns the phase plan and the outstanding list. Finished work is describ
 
 ## Outstanding
 
-- Every check, `/verify` and the build over the reviewed branch.
+- Nothing; what remains is under Future.
 
 ## Future
 

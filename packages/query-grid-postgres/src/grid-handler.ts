@@ -55,7 +55,7 @@ import {
   type EditResultRow,
 } from "./edit-sql.ts";
 import { QueryRejected } from "./sql-builder.ts";
-import { resolveGridLimits, type PostgresGridDef } from "./storage.ts";
+import { resolveDefLimits, type PostgresGridDef } from "./storage.ts";
 
 type Route = "page" | SubRoute;
 
@@ -417,7 +417,7 @@ async function exportResponse(
 
 export function createGridHandler(config: GridHandlerConfig): GridHandler {
   const { def, execute } = config;
-  const limits = resolveGridLimits(def);
+  const limits = resolveDefLimits(def);
   const editable = listEditable(config);
   const editableSet = new Set(editable);
   const sourceLimits: SourceLimits =

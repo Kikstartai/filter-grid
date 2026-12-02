@@ -8,7 +8,7 @@ export interface PostgresGridDef extends IndexedGridDef, Partial<Limits> {
   table: string;
 }
 
-export function resolveGridLimits(def: PostgresGridDef): Limits {
+export function resolveDefLimits(def: PostgresGridDef): Limits {
   return resolveLimits({
     pageLimit: def.pageLimit,
     countCap: def.countCap,

@@ -27,7 +27,7 @@ import {
   toPageResult,
   type SqlQuery,
 } from "./sql-builder.ts";
-import { resolveGridLimits, type PostgresGridDef } from "./storage.ts";
+import { resolveDefLimits, type PostgresGridDef } from "./storage.ts";
 
 export const QUERY_CANCELED = "57014";
 
@@ -96,7 +96,7 @@ export async function* walkExportPages(
   signal?: AbortSignal,
 ): AsyncGenerator<GridRow[]> {
   const whole: QueryState = { ...query, group: [], cursor: null };
-  const limit = resolveGridLimits(def).exportLimit;
+  const limit = resolveDefLimits(def).exportLimit;
   const [row] = await execute<{ count: number }>(
     buildCappedCountSql(def, whole, limit),
     signal,
@@ -125,7 +125,7 @@ export async function getGridCount(
     );
     return { count: row.count, capped: false, source: "exact" };
   }
-  const cap = resolveGridLimits(def).countCap;
+  const cap = resolveDefLimits(def).countCap;
   const [row] = await execute<{ count: number }>(
     buildCappedCountSql(def, query, cap),
     signal,

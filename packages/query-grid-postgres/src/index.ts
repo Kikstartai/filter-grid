@@ -37,4 +37,4 @@ export {
   type SqlQuery,
   type SqlValue,
 } from "./sql-builder.ts";
-export { resolveGridLimits, type PostgresGridDef } from "./storage.ts";
+export { resolveDefLimits, type PostgresGridDef } from "./storage.ts";

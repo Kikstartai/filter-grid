@@ -31,7 +31,7 @@ import {
 } from "@kikstart/query-grid";
 
 import { decodeCursor, encodeCursor } from "./cursor.ts";
-import { resolveGridLimits, type PostgresGridDef } from "./storage.ts";
+import { resolveDefLimits, type PostgresGridDef } from "./storage.ts";
 
 export type SqlValue = string | string[] | null;
 
@@ -425,7 +425,7 @@ function whereClause(clauses: string[]): string {
 
 function clampLimit(def: PostgresGridDef, requested: number): number {
   if (!Number.isFinite(requested) || requested < 1) {
-    return resolveGridLimits(def).pageLimit;
+    return resolveDefLimits(def).pageLimit;
   }
   return Math.min(Math.floor(requested), PAGE_LIMIT_MAX);
 }
@@ -550,7 +550,7 @@ export function buildRowSql(def: PostgresGridDef, id: string): SqlQuery {
 export function buildCappedCountSql(
   def: PostgresGridDef,
   query: QueryState,
-  cap: number = resolveGridLimits(def).countCap,
+  cap: number = resolveDefLimits(def).countCap,
 ): SqlQuery {
   const { params, clauses } = filter(def, query);
   return {

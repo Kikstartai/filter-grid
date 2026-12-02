@@ -13,7 +13,7 @@ import {
 } from "@kikstart/query-grid";
 
 import { isIdentifier } from "./sql-builder.ts";
-import { resolveGridLimits, type PostgresGridDef } from "./storage.ts";
+import { resolveDefLimits, type PostgresGridDef } from "./storage.ts";
 
 type IndexMessage = (params: ProblemParams, role: string) => string;
 
@@ -133,7 +133,7 @@ function validateLane(def: PostgresGridDef): string[] {
 
 function validateLimits(def: PostgresGridDef): string[] {
   try {
-    resolveGridLimits(def);
+    resolveDefLimits(def);
     return [];
   } catch (error) {
     return [(error as Error).message];

@@ -6,7 +6,8 @@ import {
   DEFAULT_MAX_VALUES,
   FIELD_TYPES,
   getLaneField,
-  listAggregateBy,
+  isAllOperationsAllowed,
+  listFacetFields,
   getFieldLabel,
   hasFixedValues,
   isDateType,
@@ -70,15 +71,25 @@ describe("the parts of a grid def", () => {
     expect(isRangeType("text")).toBe(false);
   });
 
-  test("a label falls back to the key, and the facet field is the def's", () => {
+  test("a label falls back to the key, and the facet fields are the ones with options", () => {
     expect(getFieldLabel(TEST_DEF, "status")).toBe("Status");
     expect(getFieldLabel(TEST_DEF, "missing")).toBe("missing");
     expect(getLaneField(TEST_DEF)?.key).toBe("status");
     expect(getLaneField({ ...TEST_DEF, laneField: undefined })).toBeNull();
-    expect(listAggregateBy(TEST_DEF)).toEqual(["status"]);
-    expect(listAggregateBy({ ...TEST_DEF, aggregateBy: undefined })).toEqual(
-      [],
-    );
+    expect(listFacetFields(TEST_DEF).map((field) => field.key)).toEqual([
+      "status",
+      "region",
+    ]);
+  });
+
+  test("every operation is allowed unless the def turns it off", () => {
+    expect(isAllOperationsAllowed(TEST_DEF)).toBe(true);
+    expect(
+      isAllOperationsAllowed({ ...TEST_DEF, allowAllOperations: true }),
+    ).toBe(true);
+    expect(
+      isAllOperationsAllowed({ ...TEST_DEF, allowAllOperations: false }),
+    ).toBe(false);
   });
 
   test("search and total fields default to none, and an unknown total is dropped", () => {

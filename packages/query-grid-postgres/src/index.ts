@@ -8,66 +8,36 @@ export {
 } from "./grid-handler.ts";
 export {
   getGridCount,
-  getNarrowedSizes,
   listFacetCounts,
   listGridGroups,
   listGridPage,
   listGridTotals,
   QUERY_CANCELED,
-  listSearchSettings,
-  NARROW_SETTINGS,
-  TOTAL_SETTINGS,
   walkExportPages,
   walkGridPages,
   type SqlExecutor,
 } from "./query-runner.ts";
-export {
-  generateGridMigration,
-  listAggregateObjects,
-  listGridMigrationSteps,
-  listMissingIndexes,
-  listIndexDdl,
-  listTableMigrations,
-  validateGridDefs,
-  type AggregateObjects,
-  type MigrationOptions,
-  type MigrationStep,
-  type PgIndexRow,
-  type IndexDdl,
-  type IndexKind,
-  type TableMigration,
-} from "./schema-ddl.ts";
-export {
-  describeArrayIndex,
-  describeSearch,
-  describeIndex,
-  describeTextIndex,
-  AGGREGATE_ROWS_MAX,
-  validateGridDef,
-} from "./index-defs.ts";
+export { validateGridDef } from "./index-defs.ts";
 export {
   assertDeclared,
   buildCappedCountSql,
-  buildCappedTotalSql,
   buildExactCountSql,
-  buildAggregateSql,
+  buildFacetSql,
   buildGroupSql,
   buildPageSql,
-  buildMoveSql,
-  readExpression,
   buildRowSql,
+  buildTotalSql,
   escapeLike,
-  IDENTIFIER_MAX_LENGTH,
-  isTotalOrdered,
+  identifier,
   QueryRejected,
+  readExpression,
   searchExpression,
-  shortenIdentifier,
   toPageResult,
   type RejectionCode,
   type SqlQuery,
   type SqlValue,
 } from "./sql-builder.ts";
-export type { PostgresGridDef } from "./storage.ts";
+export { resolveGridLimits, type PostgresGridDef } from "./storage.ts";
 export {
   buildEditSql,
   listEditFailures,

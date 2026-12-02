@@ -37,9 +37,7 @@ export interface LabelParams {
 
 export interface ReasonParams {
   label: string;
-  blockers: string;
-  rows: string;
-  narrowBy: string;
+  op: string;
 }
 
 export type MessageParams = Record<string, string | number>;
@@ -65,13 +63,14 @@ export interface QueryGridMessages {
   noRows: string;
   rows: (params: CountParams) => string;
   rowsCapped: (params: CountParams) => string;
+  countCapped: (params: CountParams) => string;
   loaded: (params: { rows: string }) => string;
   loadedInPages: (params: { rows: string; pages: CountParams }) => string;
   view: string;
   countUnavailable: string;
   counting: string;
   exactCount: string;
-  countSources: Record<"aggregate" | "capped" | "exact" | "underCap", string>;
+  countSources: Record<"capped" | "exact" | "underCap", string>;
   noTotal: string;
   totalRow: string;
   totalling: string;
@@ -84,7 +83,7 @@ export interface QueryGridMessages {
   reset: string;
   done: string;
   all: string;
-  facetNotes: Record<"following" | "aggregate" | "hidden", string>;
+  facetNotes: Record<"following" | "unindexed", string>;
   sort: string;
   sortBy: string;
   ascending: string;
@@ -121,7 +120,6 @@ export interface QueryGridMessages {
   booleanFalse: string;
   textValue: (params: { label: string; op: string }) => string;
   textPlaceholder: string;
-  textHint: (params: { min: number }) => string;
   matchMode: string;
   matchAll: string;
   matchAny: string;
@@ -191,7 +189,7 @@ export interface QueryGridMessages {
   deleteView: (params: { name: string }) => string;
   viewNameProblems: Record<ViewNameProblem, string>;
   feedLoading: string;
-  feedCapped: string;
+  feedTruncated: string;
   feedEnd: string;
   selected: (params: { count: number }) => string;
   activeCell: (params: { cell: string }) => string;
@@ -208,7 +206,6 @@ export interface QueryGridMessages {
   boardUnavailable: string;
   moveFailed: string;
   reasons: Record<ReasonCode, (params: ReasonParams) => string>;
-  reasonParts: Record<"filter" | "range" | "sort", (label: string) => string>;
   editStart: string;
   editUnavailableGrouped: string;
   editLoadFailed: string;
@@ -254,8 +251,7 @@ type NestedKey =
   | "countSources"
   | "facetNotes"
   | "datePresets"
-  | "reasons"
-  | "reasonParts";
+  | "reasons";
 
 export type QueryGridMessageOverrides = Partial<
   Omit<QueryGridMessages, NestedKey | "errors" | "ops">
@@ -296,6 +292,7 @@ export const DEFAULT_MESSAGES: QueryGridMessages = {
   rows: ({ count, formatted, locale }) =>
     `${formatted} ${selectPlural(locale, count, { one: "row", other: "rows" })}`,
   rowsCapped: ({ formatted }) => `${formatted}+ rows`,
+  countCapped: ({ formatted }) => `${formatted}+`,
   loaded: ({ rows }) => `${rows} loaded`,
   loadedInPages: ({ rows, pages }) =>
     `${rows} loaded in ${pages.formatted} keyset ${selectPlural(pages.locale, pages.count, { one: "page", other: "pages" })}`,
@@ -304,7 +301,6 @@ export const DEFAULT_MESSAGES: QueryGridMessages = {
   counting: "Counting…",
   exactCount: "Exact count",
   countSources: {
-    aggregate: "exact, from the aggregate table",
     capped: "capped count",
     exact: "exact count",
     underCap: "exact, counted under the cap",
@@ -318,15 +314,13 @@ export const DEFAULT_MESSAGES: QueryGridMessages = {
   filters: "Filters",
   closeFilters: "Close filters",
   filtersDescription:
-    "A control is available only when an index answers it with the current filters and sort. A disabled control says what blocks it.",
+    "Every control this grid allows is shown. One that is unavailable now is disabled and says why.",
   reset: "Reset",
   done: "Done",
   all: "All",
   facetNotes: {
     following: "Counts follow the other filters.",
-    aggregate: "Counts come from a trigger-maintained aggregate table.",
-    hidden:
-      "Counts are hidden while another filter is active: the aggregate does not answer them.",
+    unindexed: "No index answers these counts, so they are not shown.",
   },
   sort: "Sort",
   sortBy: "Sort by",
@@ -419,7 +413,6 @@ export const DEFAULT_MESSAGES: QueryGridMessages = {
   value: "value",
   booleanTrue: "Yes",
   booleanFalse: "No",
-  textHint: ({ min }) => `${min} characters or more`,
   textValue: ({ label, op }) => `${label} ${op}`,
   textPlaceholder: "text…",
   matchMode: "Match",
@@ -503,7 +496,7 @@ export const DEFAULT_MESSAGES: QueryGridMessages = {
     view_name_taken: "A view with that name already exists.",
   },
   feedLoading: "loading…",
-  feedCapped: "result capped, refine the filter",
+  feedTruncated: "the largest groups only, refine the filter for the rest",
   feedEnd: "end of results",
   selected: ({ count }) => `${count} selected`,
   activeCell: ({ cell }) => `cell ${cell}`,
@@ -521,42 +514,21 @@ export const DEFAULT_MESSAGES: QueryGridMessages = {
   boardReorderHelp:
     "Drag a card, or press Space on it and use the arrow keys, to change its place in a column or its status. A column the card may not move to is skipped, and a drop outside the column it is shown in puts it back.",
   boardUnavailable:
-    "No index answers the board with these filters. Clear the filters the board cannot combine with a status.",
+    "The board cannot show these filters. Clear Match any, or the filters no index answers beside a status.",
   moveFailed: "The move failed",
   reasons: {
-    search_alone: () =>
-      "The search combines with equality filters only: clear the other filters and Match any first.",
-    search_unordered: () =>
-      "A search result is unordered until every match is loaded: narrow it under the cap to sort.",
-    search_no_combine: () => "The search combines with equality filters only.",
-    no_sort_index: ({ label }) => `No index sorts by ${label}.`,
-    range_needs_sort: ({ label }) =>
-      `No index answers a ${label} range unless the sort is ${label}.`,
-    no_sort_with: ({ label, blockers }) =>
-      `No index sorts by ${label} with ${blockers}.`,
-    no_filter_with: ({ label, blockers }) =>
-      `No index answers ${label} with ${blockers}.`,
-    no_range_with: ({ label, blockers }) =>
-      `No index answers a ${label} range with ${blockers}.`,
-    narrow_first: ({ rows, narrowBy }) =>
-      narrowBy
-        ? `Narrow by ${narrowBy} first: ${rows}.`
-        : `Narrow the filters first: ${rows}.`,
-    narrow_counting: () => "Counting the rows these filters leave…",
-    no_combine_or: ({ blockers }) =>
-      `No index answers Match any with ${blockers}.`,
-    no_group_with: ({ label, blockers }) =>
-      `No index reads the rows of one ${label} group with ${blockers}.`,
-    subgroup_unaggregated: ({ label }) =>
-      `A second level needs the first to be a counted field, and ${label} is not.`,
-    subgroup_filtered: () =>
-      "A second level is counted only under filters on counted fields, with no search.",
+    filter_unindexed: ({ label, op }) => `No index answers ${op} on ${label}.`,
+    sort_unindexed: ({ label }) => `No index sorts by ${label}.`,
+    then_by_unindexed: ({ label }) =>
+      `No index sorts by ${label} after the current sort.`,
     sort_limit: () => "A sort takes no more columns.",
-  },
-  reasonParts: {
-    filter: (label) => `the ${label} filter`,
-    range: (label) => `the ${label} range`,
-    sort: (label) => `sort ${label}`,
+    combine_unindexed: () => "No index answers Match any on this grid.",
+    search_unindexed: () => "No index answers the search on this grid.",
+    group_unindexed: () => "No index answers grouping on this grid.",
+    count_unindexed: () => "No index answers an exact count on this grid.",
+    totals_unindexed: () => "No index answers totals on this grid.",
+    facets_unindexed: () => "No index answers these counts on this grid.",
+    unavailable: () => "Not available with the current query.",
   },
   editStart: "Edit",
   editUnavailableGrouped: "Clear the grouping to edit.",
@@ -622,7 +594,17 @@ export const DEFAULT_MESSAGES: QueryGridMessages = {
     conflict: () => "Changed elsewhere since it was loaded.",
     too_many_edits: (params) =>
       `At most ${params.max} ${selectParamPlural(params, "max", { one: "cell", other: "cells" })} can be saved at once.`,
-    unindexed_query: () => "No declared index answers this filter and sort.",
+    unindexed_query: () => "This grid does not allow that query.",
+    filter_unindexed: ({ field, op }) => `No index answers ${op} on ${field}.`,
+    sort_unindexed: ({ field }) => `No index sorts by ${field}.`,
+    then_by_unindexed: ({ field }) =>
+      `No index sorts by ${field} after the current sort.`,
+    combine_unindexed: () => "No index answers Match any on this grid.",
+    search_unindexed: () => "No index answers the search on this grid.",
+    group_unindexed: () => "No index answers grouping on this grid.",
+    count_unindexed: () => "No index answers an exact count on this grid.",
+    totals_unindexed: () => "No index answers totals on this grid.",
+    facets_unindexed: () => "No index answers these counts on this grid.",
     unknown_field: ({ field }) => `Unknown field ${field}.`,
     invalid_value: ({ field }) => `Invalid value for ${field}.`,
     too_many_values: ({ field, max }) =>
@@ -637,18 +619,12 @@ export const DEFAULT_MESSAGES: QueryGridMessages = {
     invalid_op: ({ field, op }) => `${field} cannot be filtered by ${op}.`,
     literal_required: ({ field, op }) =>
       `${field} ${op} is resolved in the browser before it is sent.`,
-    too_broad: () =>
-      "That matches too much to answer fast. Add more characters or another filter.",
-    narrow_first: ({ limit }) =>
-      `These filters leave more than ${limit} rows. Narrow them first, or clear the filters no index answers, or Match any.`,
     export_too_large: ({ limit }) =>
       `More than ${limit} rows match. Narrow the filters to export them.`,
     transition_refused: ({ to }) => `A move to ${to} is not allowed.`,
     unknown_row: () => "That row no longer exists.",
     move_conflict: () =>
       "The rows changed while you moved this one, so they were refreshed.",
-    over_cap: ({ cap }) =>
-      `More than ${cap} rows match and the aggregate does not total this filter.`,
     not_found: () => "The server does not answer this request.",
     internal: () => "The query failed.",
     request_failed: () => "The request failed.",
@@ -680,7 +656,6 @@ function mergeMessages(
     datePresets: { ...base.datePresets, ...overrides.datePresets },
     ops: mergeOps(base.ops, overrides.ops ?? {}),
     reasons: { ...base.reasons, ...overrides.reasons },
-    reasonParts: { ...base.reasonParts, ...overrides.reasonParts },
     errors: { ...base.errors, ...overrides.errors },
   };
 }
@@ -778,6 +753,16 @@ export function formatRows(
 ): string {
   const params = countParams(count, locale);
   return capped ? messages.rowsCapped(params) : messages.rows(params);
+}
+
+export function formatCappedCount(
+  messages: QueryGridMessages,
+  count: number,
+  locale: string,
+  capped: boolean,
+): string {
+  const params = countParams(count, locale);
+  return capped ? messages.countCapped(params) : params.formatted;
 }
 
 export function formatLoaded(

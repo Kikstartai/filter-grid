@@ -9,13 +9,7 @@ import type {
 } from "./grid-def.ts";
 import type { Filter, QueryState } from "./query-state.ts";
 import { createTestSource } from "./grid-def.fixture.ts";
-import {
-  gridDefCapabilities,
-  indexId,
-  isQueryBudgeted,
-  isQueryRunnable,
-  planQuery,
-} from "./indexes.ts";
+import { listGridCapabilities } from "./indexes.ts";
 import { toLiteralQuery, withLiteralFilters } from "./literal-filters.ts";
 import { createMemorySource, memoryCapabilities } from "./memory-source.ts";
 import {
@@ -32,9 +26,7 @@ import {
 import {
   applyAction,
   defaultQuery,
-  explainUnavailable,
   listAvailability,
-  type OpAvailability,
 } from "./query-actions.ts";
 import { decodeQuery, encodeQuery, listQueryKeys } from "./query-url.ts";
 import { validateFilterOps, validateQueryValues } from "./query-validate.ts";
@@ -42,6 +34,7 @@ import { applyScope, withScope, type QueryScope } from "./scope.ts";
 
 const DEF: IndexedGridDef = {
   id: "files",
+  allowAllOperations: false,
   defaultSort: [{ field: "created_at", direction: "desc" }],
   fields: [
     { key: "id", label: "ID", type: "id" },
@@ -69,12 +62,7 @@ const DEF: IndexedGridDef = {
 
 const BASE = defaultQuery(DEF);
 const FOLDER = "11111111-1111-4111-8111-111111111111";
-const CAPABILITIES = gridDefCapabilities(DEF);
-const CONTEXT = {
-  capabilities: CAPABILITIES,
-  allSearchMatchesLoaded: false,
-  narrowed: null,
-};
+const CAPABILITIES = listGridCapabilities(DEF);
 
 function getDefField(key: string): BaseFieldDef {
   const field = DEF.fields.find((item) => item.key === key);
@@ -106,28 +94,6 @@ function withFilters(
   direction: SortDirection = "desc",
 ): QueryState {
   return { ...BASE, filters, sort: [{ field: sort, direction }] };
-}
-
-function plan(filters: Filter[], sort?: string) {
-  return planQuery(DEF, withFilters(filters, sort));
-}
-
-type Tier = "index" | "budgeted" | "narrowed" | "none";
-
-function resolveTier(
-  filters: Filter[],
-  sort?: string,
-  def: IndexedGridDef = DEF,
-): Tier {
-  const query = toLiteralQuery(def, withFilters(filters, sort), null);
-  const result = planQuery(def, query);
-  if (!isQueryRunnable(def, query) || !result) {
-    return "none";
-  }
-  if (result.narrowed) {
-    return "narrowed";
-  }
-  return result.budgeted ? "budgeted" : "index";
 }
 
 describe("the operator table", () => {
@@ -388,8 +354,8 @@ describe("the URL of every operator", () => {
       expect(names).toContain(name);
     }
     expect(names).toContain("f.labels.any_of");
+    expect(names).toContain("f.id.any_of");
     expect(names).not.toContain("f.tags.equals");
-    expect(names).not.toContain("f.id.any_of");
   });
 });
 
@@ -514,265 +480,6 @@ describe("the values of each operator", () => {
       params: { field: "size", op: "contains" },
     });
     expect(check(one("nope", "equals", "a"))).toBeNull();
-  });
-});
-
-describe("the tier of every operator", () => {
-  test("an equality field answers any of, blank and not blank from its index", () => {
-    expect(resolveTier([list("starred", "any_of", ["true"])])).toBe("index");
-    expect(resolveTier([list("folder_id", "any_of", [FOLDER, null])])).toBe(
-      "index",
-    );
-    expect(resolveTier([none("folder_id", "blank")])).toBe("index");
-    expect(resolveTier([none("folder_id", "not_blank")])).toBe("index");
-  });
-
-  test("none of fixed values is answered as the values it keeps", () => {
-    expect(resolveTier([list("starred", "none_of", ["true"])])).toBe("index");
-    expect(
-      isQueryRunnable(DEF, withFilters([list("starred", "none_of", ["true"])])),
-    ).toBe(false);
-  });
-
-  test("none of a lookup, and blank on a field no index holds, run narrowed", () => {
-    expect(resolveTier([list("folder_id", "none_of", [FOLDER])])).toBe(
-      "narrowed",
-    );
-    expect(resolveTier([none("note", "blank")])).toBe("narrowed");
-    expect(resolveTier([none("note", "not_blank")])).toBe("narrowed");
-    expect(resolveTier([none("rate", "blank")])).toBe("narrowed");
-    expect(resolveTier([none("due", "not_blank")])).toBe("narrowed");
-  });
-
-  test("blank and not blank on a field a filter index holds are answered by that index", () => {
-    const def: IndexedGridDef = {
-      ...DEF,
-      indexes: [
-        ...DEF.indexes,
-        { filter: ["folder_id", "deleted_at"], sort: ["created_at"] },
-      ],
-    };
-    const live = [
-      list("folder_id", "any_of", [FOLDER]),
-      none("deleted_at", "blank"),
-    ];
-    expect(planQuery(def, withFilters(live))).toMatchObject({
-      narrowed: false,
-    });
-    expect(planQuery(def, withFilters(live))?.core.filters).toEqual(live);
-    expect(
-      resolveTier(
-        [
-          list("folder_id", "any_of", [FOLDER]),
-          none("deleted_at", "not_blank"),
-        ],
-        undefined,
-        def,
-      ),
-    ).toBe("index");
-    expect(resolveTier(live)).toBe("narrowed");
-    expect(gridDefCapabilities(def).filterOps.deleted_at).toContain("blank");
-    expect(
-      isQueryRunnable(
-        { ...def, searchFields: ["name"] },
-        { ...withFilters(live), search: "invoice" },
-      ),
-    ).toBe(true);
-  });
-
-  test("each index has one identity: its filter set and sort order, or its own column", () => {
-    expect(DEF.indexes.map(indexId)).toEqual([
-      "|created_at",
-      "starred|created_at",
-      "folder_id|created_at",
-      "|size",
-      "text:name",
-      "array:tags",
-    ]);
-  });
-
-  test("blank on a nullable field no filter index holds runs narrowed, and is available under the limit", () => {
-    expect(resolveTier([none("deleted_at", "blank")])).toBe("narrowed");
-    const under = {
-      ...CONTEXT,
-      narrowed: {
-        limit: 100,
-        and: { rows: 40, over: false, capped: false },
-        or: null,
-        andBasis: CAPABILITIES.narrowBasis(BASE),
-        orBasis: "",
-      },
-    };
-    expect(
-      listAvailability(DEF, BASE, under).filters.deleted_at.find(
-        (entry) => entry.op === "blank",
-      )?.available,
-    ).toBe(true);
-  });
-
-  test("a bound on a date or number sort is that index's own range", () => {
-    for (const filter of [
-      one("created_at", "equals", "2026-03-03"),
-      one("created_at", "greater_than", "2026-01-01"),
-      one("created_at", "greater_or_equal", "2026-01-01"),
-      one("created_at", "less_than", "2026-01-01"),
-      one("created_at", "less_or_equal", "2026-01-01"),
-      pair("created_at", "between", "2026-01-01", "2026-02-01"),
-    ]) {
-      expect(resolveTier([filter])).toBe("index");
-      expect(plan([filter])?.core.filters).toEqual([filter]);
-    }
-    expect(
-      resolveTier([{ field: "created_at", op: "in_period", preset: "today" }]),
-    ).toBe("index");
-    expect(resolveTier([one("size", "greater_than", "5")], "size")).toBe(
-      "index",
-    );
-    expect(resolveTier([one("size", "equals", "5")], "size")).toBe("index");
-  });
-
-  test("a range on a date or number sort is answered by every index on that sort, with no flag", () => {
-    const starred = list("starred", "any_of", ["true"]);
-    const after = one("created_at", "greater_or_equal", "2026-01-01");
-    expect(resolveTier([starred, after])).toBe("index");
-    expect(plan([starred, after])?.core.filters).toEqual([starred, after]);
-    const folder = list("folder_id", "any_of", [FOLDER]);
-    const within = pair("created_at", "between", "2026-01-01", "2026-02-01");
-    expect(resolveTier([folder, within])).toBe("index");
-  });
-
-  test("a text sort is never a range", () => {
-    const def: IndexedGridDef = {
-      ...DEF,
-      indexes: [...DEF.indexes, { filter: [], sort: ["name"] }],
-    };
-    expect(resolveTier([], "name", def)).toBe("index");
-    expect(resolveTier([one("name", "starts_with", "inv")], "name", def)).toBe(
-      "budgeted",
-    );
-    expect(resolveTier([one("name", "equals", "invoice")], "name", def)).toBe(
-      "narrowed",
-    );
-  });
-
-  test("a bound off the sort, an exclusion and a second bound run narrowed", () => {
-    expect(resolveTier([one("size", "greater_than", "5")])).toBe("narrowed");
-    expect(resolveTier([one("rate", "greater_than", "1")])).toBe("narrowed");
-    expect(resolveTier([one("created_at", "not_equals", "2026-01-01")])).toBe(
-      "narrowed",
-    );
-    expect(
-      resolveTier([
-        pair("created_at", "not_between", "2026-01-01", "2026-02-01"),
-      ]),
-    ).toBe("narrowed");
-    const excluded = plan([one("created_at", "not_equals", "2026-01-01")]);
-    expect(excluded?.core.filters).toEqual([]);
-    const first = one("created_at", "greater_or_equal", "2026-01-01");
-    const second = one("created_at", "less_or_equal", "2026-06-01");
-    const twice = plan([first, second]);
-    expect(twice?.narrowed).toBe(true);
-    expect(twice?.core.filters).toEqual([first]);
-  });
-
-  test("equals on a number in an index's equality lowers to that index", () => {
-    const def: IndexedGridDef = {
-      ...DEF,
-      indexes: [
-        { filter: [], sort: ["created_at"] },
-        { filter: ["size"], sort: ["created_at"] },
-        { filter: ["name"], sort: ["created_at"] },
-      ],
-    };
-    expect(resolveTier([one("size", "equals", "5")], undefined, def)).toBe(
-      "index",
-    );
-    expect(
-      resolveTier([one("size", "greater_than", "5")], undefined, def),
-    ).toBe("narrowed");
-    expect(
-      resolveTier([one("name", "equals", "Invoice")], undefined, def),
-    ).toBe("index");
-  });
-
-  test("a text match on a field with its own index is budgeted, from three characters", () => {
-    for (const op of ["contains", "starts_with", "ends_with"] as const) {
-      expect(resolveTier([one("name", op, "inv")])).toBe("budgeted");
-    }
-    const filters = [one("name", "contains", "invoice")];
-    expect(plan(filters)?.core.filters).toEqual(filters);
-    expect(isQueryBudgeted(DEF, withFilters(filters))).toBe(true);
-  });
-
-  test("a negation, a short value, text equals or a field with no index runs narrowed", () => {
-    for (const filter of [
-      one("name", "not_contains", "invoice"),
-      one("name", "not_equals", "invoice"),
-      one("name", "equals", "invoice"),
-      one("name", "contains", "in"),
-      one("note", "contains", "invoice"),
-    ]) {
-      const narrowed = plan([filter]);
-      expect(narrowed).toMatchObject({ narrowed: true, budgeted: false });
-      expect(narrowed?.core.filters).toEqual([]);
-    }
-  });
-
-  test("a budgeted filter beside a narrowed part joins the narrowed set", () => {
-    expect(
-      plan([one("name", "contains", "invoice"), one("note", "contains", "x")]),
-    ).toMatchObject({ narrowed: true, budgeted: false });
-    expect(
-      plan([
-        one("name", "contains", "invoice"),
-        one("size", "greater_than", "1"),
-      ]),
-    ).toMatchObject({ narrowed: true, budgeted: false });
-  });
-
-  test("an array index answers any of and all of; the rest of an array runs narrowed", () => {
-    expect(resolveTier([list("tags", "any_of", ["red"])])).toBe("budgeted");
-    expect(resolveTier([list("tags", "all_of", ["red", "blue"])])).toBe(
-      "budgeted",
-    );
-    expect(resolveTier([list("tags", "none_of", ["red"])])).toBe("narrowed");
-    expect(resolveTier([none("tags", "blank")])).toBe("narrowed");
-    expect(resolveTier([list("labels", "any_of", ["red"])])).toBe("narrowed");
-    expect(resolveTier([list("labels", "all_of", ["red"])])).toBe("narrowed");
-  });
-
-  test("the search takes no text match or array filter beside it", () => {
-    const def = { ...DEF, searchFields: ["name"] };
-    const search = (...filters: Filter[]) =>
-      isQueryRunnable(def, { ...withFilters(filters), search: "invoice" });
-    expect(search()).toBe(true);
-    expect(search(list("starred", "any_of", ["true"]))).toBe(true);
-    expect(search(one("name", "contains", "inv"))).toBe(false);
-    expect(search(list("tags", "any_of", ["a"]))).toBe(false);
-  });
-
-  test("the capabilities list what some tier answers", () => {
-    expect(CAPABILITIES.filterOps.starred).toEqual(["any_of"]);
-    expect(CAPABILITIES.filterOps.folder_id).toEqual([
-      "any_of",
-      "none_of",
-      "blank",
-      "not_blank",
-    ]);
-    expect(CAPABILITIES.filterOps.tags).toEqual([
-      "any_of",
-      "none_of",
-      "all_of",
-      "blank",
-    ]);
-    expect(CAPABILITIES.filterOps.due).not.toContain("in_period");
-    expect(CAPABILITIES.filterOps.id).toBeUndefined();
-    expect(CAPABILITIES.groupFields).toContain("starred");
-    const literal = withLiteralFilters(DEF, createTestSource(CAPABILITIES))
-      .capabilities.filterOps;
-    expect(literal.starred).toEqual(["any_of", "none_of"]);
-    expect(literal.due).toContain("in_period");
-    expect(literal.folder_id).toEqual(CAPABILITIES.filterOps.folder_id);
   });
 });
 
@@ -976,11 +683,7 @@ describe("the memory source runs every operator", () => {
     const literal = source.capabilities.filterOps;
     expect(literal.due).toEqual(listFieldOps(getDefField("due")));
     expect(literal.starred).toEqual(["any_of", "none_of"]);
-    const availability = listAvailability(DEF, BASE, {
-      capabilities: source.capabilities,
-      allSearchMatchesLoaded: false,
-      narrowed: null,
-    });
+    const availability = listAvailability(DEF, BASE, source.capabilities);
     for (const field of DEF.fields) {
       expect(availability.filters[field.key].map((entry) => entry.op)).toEqual(
         listFieldOps(field),
@@ -993,11 +696,7 @@ describe("the memory source runs every operator", () => {
 });
 
 describe("the actions of a filter", () => {
-  const memory = {
-    capabilities: memoryCapabilities(DEF),
-    allSearchMatchesLoaded: false,
-    narrowed: null,
-  };
+  const memory = memoryCapabilities(DEF);
   const run = (query: QueryState, action: Parameters<typeof applyAction>[2]) =>
     applyAction(DEF, query, action, memory);
 
@@ -1097,7 +796,7 @@ describe("the actions of a filter", () => {
       DEF,
       createMemorySource(DEF, ROWS),
     ).capabilities;
-    const context = { ...memory, capabilities };
+    const context = capabilities;
     const kept = applyAction(
       DEF,
       BASE,
@@ -1178,109 +877,6 @@ describe("the actions of a filter", () => {
   });
 });
 
-describe("the availability of a server grid", () => {
-  const getAvailability = (
-    availability: ReturnType<typeof listAvailability>,
-    field: string,
-    op: FilterOp,
-  ): OpAvailability | undefined =>
-    availability.filters[field]?.find((entry) => entry.op === op);
-
-  test("a text match on an indexed field is available without a narrowed size, from three characters", () => {
-    const availability = listAvailability(DEF, BASE, CONTEXT);
-    expect(getAvailability(availability, "name", "contains")).toMatchObject({
-      available: true,
-      reason: null,
-      minLength: 3,
-    });
-    expect(getAvailability(availability, "tags", "any_of")?.available).toBe(
-      true,
-    );
-    expect(getAvailability(availability, "tags", "all_of")?.available).toBe(
-      true,
-    );
-    for (const [field, op] of [
-      ["name", "not_contains"],
-      ["name", "equals"],
-      ["note", "contains"],
-      ["note", "blank"],
-      ["tags", "none_of"],
-      ["labels", "any_of"],
-      ["folder_id", "none_of"],
-    ] as const) {
-      const entry = getAvailability(availability, field, op);
-      expect(entry?.available).toBe(false);
-      expect(entry?.reason?.code).toBe("narrow_counting");
-    }
-    expect(getAvailability(availability, "starred", "any_of")?.available).toBe(
-      true,
-    );
-    expect(
-      getAvailability(availability, "created_at", "between")?.available,
-    ).toBe(true);
-    expect(availability.filters.id).toBeUndefined();
-  });
-
-  test("a narrowed set over the limit holds every narrowed operator with its size", () => {
-    const basis = CAPABILITIES.narrowBasis(
-      withFilters([one("note", "contains", "x")]),
-    );
-    const sized = (rows: number, over: boolean) => ({
-      ...CONTEXT,
-      narrowed: {
-        limit: 100,
-        and: { rows, over, capped: over },
-        or: null,
-        andBasis: basis,
-        orBasis: "",
-      },
-    });
-    const over = sized(100, true);
-    const overLimit = listAvailability(DEF, BASE, over);
-    expect(getAvailability(overLimit, "name", "contains")?.available).toBe(
-      true,
-    );
-    expect(
-      getAvailability(overLimit, "created_at", "greater_than")?.available,
-    ).toBe(true);
-    expect(getAvailability(overLimit, "note", "contains")).toMatchObject({
-      available: false,
-      reason: { code: "narrow_first", rows: 100, capped: true },
-    });
-    expect(
-      explainUnavailable(
-        DEF,
-        BASE,
-        { kind: "filter", field: "created_at", op: "not_between" },
-        over,
-      ),
-    ).toMatchObject({ code: "narrow_first", field: "created_at", rows: 100 });
-    const under = listAvailability(DEF, BASE, sized(40, false));
-    for (const [field, entries] of Object.entries(under.filters)) {
-      for (const entry of entries.filter(
-        (item) => field !== "deleted_at" || item.op !== "blank",
-      )) {
-        expect({
-          field,
-          op: entry.op,
-          available: entry.available,
-        }).toEqual({
-          field,
-          op: entry.op,
-          available: true,
-        });
-      }
-    }
-    const indexed = applyAction(
-      DEF,
-      BASE,
-      { type: "setFilter", filter: one("name", "contains", "invoice") },
-      CONTEXT,
-    );
-    expect(indexed.filters).toHaveLength(1);
-  });
-});
-
 describe("a date period", () => {
   test("resolves to the viewer's calendar days on a date field", () => {
     const now = new Date(2026, 2, 15, 9, 30);
@@ -1331,10 +927,6 @@ describe("a scope", () => {
           await record(query);
           return { groups: [], source: "live", truncated: false };
         },
-        fetchNarrowed: async (query) => {
-          await record(query);
-          return null;
-        },
       }),
       scope,
     );
@@ -1345,8 +937,7 @@ describe("a scope", () => {
     await source.fetchCount(user, false, signal);
     await source.fetchTotals(user, signal);
     await source.fetchGroups(user, signal);
-    await source.fetchNarrowed(user, signal);
-    expect(seen).toHaveLength(5);
+    expect(seen).toHaveLength(4);
     for (const query of seen) {
       expect(query.filters).toEqual([...(scope.filters ?? []), own]);
     }
@@ -1358,11 +949,16 @@ describe("a scope", () => {
   });
 
   test("takes its fields and Match any out of what is available", () => {
-    const { capabilities } = withScope(createTestSource(CAPABILITIES), scope);
+    const { capabilities } = withScope(
+      createTestSource(
+        listGridCapabilities({ ...DEF, allowAllOperations: true }),
+      ),
+      scope,
+    );
     expect(Object.keys(capabilities.filterOps)).not.toContain("folder_id");
     expect(Object.keys(capabilities.filterOps)).not.toContain("deleted_at");
     expect(capabilities.filterOps.starred).toEqual(["any_of"]);
-    expect(capabilities.groupFields).toEqual(["starred"]);
+    expect(capabilities.groupFields).toEqual(["name", "note", "starred"]);
     expect(capabilities.combineOr).toBe(false);
     expect(capabilities.canRun(BASE)).toBe(true);
     expect(
@@ -1378,15 +974,7 @@ describe("a scope", () => {
     const { capabilities } = withScope(createTestSource(CAPABILITIES), scope);
     const starred = withFilters([list("starred", "any_of", ["true"])]);
     expect(capabilities.canRun(starred)).toBe(false);
-    expect(
-      capabilities.isNarrowed(withFilters([one("size", "greater_than", "1")])),
-    ).toBe(true);
     expect(CAPABILITIES.canRun(starred)).toBe(true);
-  });
-
-  test("hides a server grid's facet counts when its aggregate cannot answer the scope", () => {
-    const scoped = withScope(createTestSource(CAPABILITIES), scope);
-    expect(scoped.capabilities.isFacetCountExact(BASE, "status")).toBe(false);
   });
 
   test("filters a client grid's rows by any operator", async () => {

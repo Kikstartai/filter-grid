@@ -15,7 +15,7 @@ import {
   type FilterChip,
   type SourceLimits,
   type GridView,
-  type AvailabilityContext,
+  type DataSourceCapabilities,
   type Availability,
   type AvailabilityTarget,
   type QueryScope,
@@ -81,34 +81,33 @@ export function useEditMode(): boolean {
   return useStoreValue(query.subscribe, query.getEdit);
 }
 
-export function useAvailabilityContext(): AvailabilityContext {
-  const { availability } = useQueryGridState();
-  return useStoreValue(availability.subscribe, availability.getState);
+export function useCapabilities(): DataSourceCapabilities {
+  return useQueryGridMeta().source.capabilities;
 }
 
 const availabilityByQuery = new WeakMap<
   QueryState,
-  WeakMap<AvailabilityContext, Availability>
+  WeakMap<DataSourceCapabilities, Availability>
 >();
 
 function readAvailability(
   def: BaseGridDef,
   query: QueryState,
-  context: AvailabilityContext,
+  capabilities: DataSourceCapabilities,
 ): Availability {
-  const byContext =
+  const bySource =
     availabilityByQuery.get(query) ??
-    new WeakMap<AvailabilityContext, Availability>();
-  availabilityByQuery.set(query, byContext);
+    new WeakMap<DataSourceCapabilities, Availability>();
+  availabilityByQuery.set(query, bySource);
   const availability =
-    byContext.get(context) ?? listAvailability(def, query, context);
-  byContext.set(context, availability);
+    bySource.get(capabilities) ?? listAvailability(def, query, capabilities);
+  bySource.set(capabilities, availability);
   return availability;
 }
 
 export function useAvailability(): Availability {
   const { def } = useQueryGridMeta();
-  return readAvailability(def, useQueryState(), useAvailabilityContext());
+  return readAvailability(def, useQueryState(), useCapabilities());
 }
 
 export function useRowsState(): RowsState {
@@ -162,6 +161,12 @@ function isTargetAvailable(
       return availability.sorts.includes(target.field);
     case "thenBy":
       return availability.thenBy.includes(target.field);
+    case "exactCount":
+      return availability.exactCount;
+    case "totals":
+      return availability.totals;
+    case "facets":
+      return availability.facets;
   }
 }
 
@@ -170,9 +175,8 @@ export function useAvailabilityState(
 ): AvailabilityState {
   const { def } = useQueryGridMeta();
   const messages = useMessages();
-  const locale = useLocale();
   const query = useQueryState();
-  const context = useAvailabilityContext();
+  const capabilities = useCapabilities();
   const available = isTargetAvailable(useAvailability(), target);
   return {
     available,
@@ -181,8 +185,7 @@ export function useAvailabilityState(
       : formatReason(
           messages,
           def,
-          explainUnavailable(def, query, target, context),
-          locale,
+          explainUnavailable(query, target, capabilities),
         ),
   };
 }
@@ -289,9 +292,8 @@ export interface ReorderAvailability {
 export function useReorderAvailability(): ReorderAvailability | null {
   const { def, source } = useQueryGridMeta();
   const messages = useMessages();
-  const locale = useLocale();
   const query = useQueryState();
-  const context = useAvailabilityContext();
+  const context = useCapabilities();
   const availability = useAvailability();
   const editing = useEditMode();
   const field = getReorderField(def)?.key ?? "";
@@ -314,10 +316,10 @@ export function useReorderAvailability(): ReorderAvailability | null {
     source.capabilities.sortFields.includes(field);
   if (sortable) {
     const target = { kind: "sort" as const, field };
-    const reason = explainUnavailable(def, query, target, context);
+    const reason = explainUnavailable(query, target, context);
     return {
       mode: state.mode,
-      reason: formatReason(messages, def, reason, locale),
+      reason: formatReason(messages, def, reason),
     };
   }
   const code = state.problem.code as keyof typeof messages.reorderReasons;

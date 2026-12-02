@@ -4,6 +4,7 @@ import type {
   FacetCount,
   TotalResult,
 } from "./data-source.ts";
+import { listTotalFields } from "./grid-def.ts";
 import {
   createQueryResource,
   type QueryResource,
@@ -40,10 +41,13 @@ export function createCountStore(
     getState: resource.getState,
     subscribe: resource.subscribe,
     reload: resource.reload,
-    requestExact: () =>
-      resource.refine((query, signal) =>
-        source.fetchCount(query, true, signal),
-      ),
+    requestExact: () => {
+      if (source.capabilities.allowsAllOperations) {
+        resource.refine((query, signal) =>
+          source.fetchCount(query, true, signal),
+        );
+      }
+    },
   };
 }
 
@@ -51,9 +55,20 @@ export function createTotalStore(
   store: QueryStore,
   source: DataSource,
 ): TotalStore {
+  const unindexed = listTotalFields(store.def).map(
+    (field): TotalResult => ({
+      field: field.key,
+      available: false,
+      code: "totals_unindexed",
+      params: {},
+    }),
+  );
   return createQueryResource<TotalResult[]>(
     store,
-    (query, signal) => source.fetchTotals(query, signal),
+    async (query, signal) =>
+      source.capabilities.allowsAllOperations
+        ? source.fetchTotals(query, signal)
+        : unindexed,
     { initial: [] },
   );
 }
@@ -64,7 +79,10 @@ export function createFacetStore(
 ): FacetStore {
   return createQueryResource<FacetCount[]>(
     store,
-    (query, signal) => source.fetchFacets(query, signal),
+    async (query, signal) =>
+      source.capabilities.allowsAllOperations
+        ? source.fetchFacets(query, signal)
+        : [],
     {
       initial: [],
       keepResult: true,

@@ -69,7 +69,7 @@ export interface BaseGridDef<F extends BaseFieldDef = BaseFieldDef> {
   id: string;
   fields: F[];
   defaultSort: SortState[];
-  aggregateBy?: string[];
+  allowAllOperations?: boolean;
   laneField?: string;
   totalFields?: string[];
   searchFields?: string[];
@@ -96,7 +96,11 @@ export interface ArrayIndexDef {
 export type IndexDef = SortIndexDef | TextIndexDef | ArrayIndexDef;
 
 export interface IndexedGridDef extends BaseGridDef {
-  indexes: IndexDef[];
+  indexes?: IndexDef[];
+}
+
+export function isAllOperationsAllowed(def: BaseGridDef): boolean {
+  return def.allowAllOperations !== false;
 }
 
 export function isSortIndex(index: IndexDef): index is SortIndexDef {
@@ -137,10 +141,6 @@ export function getLaneField<F extends BaseFieldDef>(
   def: BaseGridDef<F>,
 ): F | null {
   return def.laneField ? getField(def, def.laneField) : null;
-}
-
-export function listAggregateBy(def: BaseGridDef): string[] {
-  return def.aggregateBy ?? [];
 }
 
 export function getReorderField(def: BaseGridDef): BaseFieldDef | null {
@@ -188,9 +188,10 @@ function hasSortIndex(
 }
 
 export function listGridIndexes(def: IndexedGridDef): IndexDef[] {
+  const declared = def.indexes ?? [];
   const key = getReorderField(def)?.key;
   if (key === undefined) {
-    return def.indexes;
+    return declared;
   }
   const lane = def.laneField;
   const implied: SortIndexDef[] = [
@@ -198,9 +199,9 @@ export function listGridIndexes(def: IndexedGridDef): IndexDef[] {
     ...(lane === undefined ? [] : [{ filter: [lane], sort: [key] }]),
   ];
   return [
-    ...def.indexes,
+    ...declared,
     ...implied.filter(
-      (index) => !hasSortIndex(def.indexes, index.filter, index.sort),
+      (index) => !hasSortIndex(declared, index.filter, index.sort),
     ),
   ];
 }
@@ -211,6 +212,12 @@ export function getFieldLabel(def: BaseGridDef, key: string): string {
 
 export function listSearchFields(def: BaseGridDef): string[] {
   return def.searchFields ?? [];
+}
+
+export function listFacetFields<F extends BaseFieldDef>(
+  def: BaseGridDef<F>,
+): F[] {
+  return def.fields.filter((field) => field.options !== undefined);
 }
 
 export function listTotalFields<F extends BaseFieldDef>(

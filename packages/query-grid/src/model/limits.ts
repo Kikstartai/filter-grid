@@ -1,35 +1,29 @@
 export const PAGE_LIMIT_MAX = 1000;
 
-export interface GridLimits {
+export interface Limits {
   pageLimit: number;
   countCap: number;
-  searchLimit: number;
-  searchBudgetMs: number;
-  narrowLimit: number;
   exportLimit: number;
   editLimit: number;
 }
 
-export interface SourceLimits extends GridLimits {
+export interface SourceLimits extends Limits {
   editable?: string[];
 }
 
-export const DEFAULT_LIMITS: GridLimits = {
+export const DEFAULT_LIMITS: Limits = {
   pageLimit: 200,
   countCap: 10_000,
-  searchLimit: 500,
-  searchBudgetMs: 120,
-  narrowLimit: 100_000,
   exportLimit: 50_000,
   editLimit: 500,
 };
 
-const LIMIT_KEYS = Object.keys(DEFAULT_LIMITS) as (keyof GridLimits)[];
+const LIMIT_KEYS = Object.keys(DEFAULT_LIMITS) as (keyof Limits)[];
 
-export function resolveLimits(overrides: Partial<GridLimits> = {}): GridLimits {
+export function resolveLimits(given: Partial<Limits> = {}): Limits {
   const limits = { ...DEFAULT_LIMITS };
   for (const key of LIMIT_KEYS) {
-    const value = overrides[key];
+    const value = given[key];
     if (value === undefined) {
       continue;
     }

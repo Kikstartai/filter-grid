@@ -5,8 +5,7 @@ import { listFilterChips } from "./chips.ts";
 import type { BaseFieldDef, GridRow, GridValue } from "./grid-def.ts";
 import { validateFilterOps, validateQueryValues } from "./query-validate.ts";
 import { resolveFieldKind } from "./operators.ts";
-import type { Filter, QueryState } from "./query-state.ts";
-import type { NarrowedState, AvailabilityContext } from "./capabilities.ts";
+import type { QueryState } from "./query-state.ts";
 import {
   createTestSource,
   settle,
@@ -30,7 +29,7 @@ import {
   getWideField,
   WIDE_DEF,
 } from "./query.fixture.ts";
-import { gridDefCapabilities, isAggregateQuery, planQuery } from "./indexes.ts";
+import { listGridCapabilities } from "./indexes.ts";
 import type { IndexedGridDef } from "./grid-def.ts";
 import { createMemorySource } from "./memory-source.ts";
 import {
@@ -43,30 +42,14 @@ import { createQueryStore } from "./query-store.ts";
 import { createRowStore } from "./row-store.ts";
 import { decodeQuery, encodeQuery } from "./query-url.ts";
 import type { GroupHeader } from "./data-source.ts";
-import { initialAvailabilityContext } from "./availability-store.ts";
 
 const DEF: IndexedGridDef = { ...TEST_DEF, indexes: TEST_INDEXES };
 const BASE = defaultQuery(DEF);
-const CAPABILITIES = gridDefCapabilities(DEF);
+const CAPABILITIES = listGridCapabilities(DEF);
 const signal = new AbortController().signal;
 
 function header(value: string, count: number): GroupHeader {
   return { value, label: null, count, capped: false, sums: null };
-}
-
-function contextFor(query: QueryState, over: boolean): AvailabilityContext {
-  const narrowed: NarrowedState = {
-    limit: 1000,
-    and: { rows: over ? 1000 : 40, over, capped: over },
-    or: null,
-    andBasis: CAPABILITIES.narrowBasis({ ...query, combine: "and" }),
-    orBasis: CAPABILITIES.narrowBasis({ ...query, combine: "or" }),
-  };
-  return {
-    capabilities: CAPABILITIES,
-    allSearchMatchesLoaded: false,
-    narrowed,
-  };
 }
 
 const ROWS: GridRow[] = Array.from({ length: 12 }, (_, index) => ({
@@ -81,68 +64,54 @@ const ROWS: GridRow[] = Array.from({ length: 12 }, (_, index) => ({
 }));
 
 describe("what may be grouped", () => {
-  test("the equality fields group, and a bare id does not", () => {
-    expect(CAPABILITIES.groupFields).toEqual(["status", "region"]);
-    expect(createMemorySource(TEST_DEF, []).capabilities.groupFields).toEqual([
+  const off = listGridCapabilities({ ...DEF, allowAllOperations: false });
+
+  test("a choice or a text groups, a bare id and a list do not", () => {
+    expect(CAPABILITIES.groupFields).toEqual([
       "status",
       "region",
       "name",
       "note",
     ]);
-  });
-
-  test("the counted field groups at any size; another field only over a narrowed set", () => {
-    const over = contextFor(BASE, true);
-    expect(listAvailability(DEF, BASE, over).groups).toEqual(["status"]);
-    expect(
-      explainUnavailable(DEF, BASE, { kind: "group", field: "region" }, over),
-    ).toMatchObject({ code: "narrow_first", field: "region", rows: 1000 });
-    expect(listAvailability(DEF, BASE, contextFor(BASE, false)).groups).toEqual(
-      ["status", "region"],
+    expect(createMemorySource(TEST_DEF, []).capabilities.groupFields).toEqual(
+      CAPABILITIES.groupFields,
     );
-    expect(CAPABILITIES.isNarrowed({ ...BASE, group: ["region"] })).toBe(true);
-    expect(CAPABILITIES.isNarrowed({ ...BASE, group: ["status"] })).toBe(false);
   });
 
-  test("a group needs an index for the rows of one group, and never joins the search or match any", () => {
-    const byTotal: QueryState = {
-      ...BASE,
-      sort: [{ field: "total", direction: "asc" }],
-    };
-    expect(CAPABILITIES.canRun({ ...byTotal, group: ["status"] })).toBe(true);
-    expect(CAPABILITIES.canRun({ ...byTotal, group: ["region"] })).toBe(false);
-    expect(
-      explainUnavailable(
-        DEF,
-        byTotal,
-        { kind: "group", field: "region" },
-        contextFor(byTotal, false),
-      ).code,
-    ).toBe("no_group_with");
+  test("with every operation allowed a group joins any filter, the search and Match any", () => {
+    expect(listAvailability(DEF, BASE, CAPABILITIES).groups).toEqual(
+      CAPABILITIES.groupFields,
+    );
     expect(
       CAPABILITIES.canRun({ ...BASE, search: "abc", group: ["status"] }),
-    ).toBe(false);
+    ).toBe(true);
     expect(
       CAPABILITIES.canRun({
         ...BASE,
         combine: "or",
         filters: [
           { field: "status", op: "any_of", values: ["open"] },
-          { field: "region", op: "any_of", values: ["north"] },
+          { field: "note", op: "contains", value: "gift" },
         ],
-        group: ["status"],
+        group: ["name", "status"],
       }),
-    ).toBe(false);
-    expect(CAPABILITIES.canRun({ ...BASE, group: ["name"] })).toBe(false);
+    ).toBe(true);
+  });
+
+  test("with every operation not allowed no group is available, with its reason", () => {
+    expect(listAvailability(DEF, BASE, off).groups).toEqual([]);
+    expect(off.canRun({ ...BASE, group: ["status"] })).toBe(false);
+    expect(
+      explainUnavailable(BASE, { kind: "group", field: "region" }, off),
+    ).toEqual({ code: "group_unindexed", field: "region", op: null });
   });
 
   test("the action, the URL and the chip", () => {
-    const context = contextFor(BASE, false);
     const grouped = applyAction(
       DEF,
       BASE,
       { type: "setGroup", field: "region" },
-      context,
+      CAPABILITIES,
     );
     expect(grouped.group).toEqual(["region"]);
     const params = encodeQuery(DEF, grouped);
@@ -159,14 +128,14 @@ describe("what may be grouped", () => {
       clear: { type: "setGroup", field: null },
     });
     expect(
-      applyAction(DEF, grouped, { type: "setGroup", field: null }, context)
+      applyAction(DEF, grouped, { type: "setGroup", field: null }, CAPABILITIES)
         .group,
     ).toEqual([]);
   });
 });
 
 describe("review fixes", () => {
-  test("a client grid never groups under match any, like the server", () => {
+  test("a client grid groups under match any", () => {
     const memory = createMemorySource(TEST_DEF, []).capabilities;
     const either: QueryState = {
       ...BASE,
@@ -177,7 +146,7 @@ describe("review fixes", () => {
       ],
     };
     expect(memory.canRun(either)).toBe(true);
-    expect(memory.canRun({ ...either, group: ["status"] })).toBe(false);
+    expect(memory.canRun({ ...either, group: ["status"] })).toBe(true);
     expect(memory.canRun({ ...BASE, combine: "or", group: ["status"] })).toBe(
       true,
     );
@@ -227,45 +196,6 @@ describe("review fixes", () => {
     expect(page.rows.map((row) => row.id).sort()).toEqual(["a", "b"]);
   });
 
-  test("the core of a plan carries no group, so sizing a grouped query asks for no group index", () => {
-    const plan = planQuery(DEF, {
-      ...BASE,
-      group: ["region"],
-      filters: [{ field: "note", op: "contains", value: "gift" }],
-    });
-    expect(plan?.core.group).toEqual([]);
-    const any = planQuery(DEF, {
-      ...BASE,
-      group: ["region"],
-      combine: "or",
-      filters: [
-        { field: "status", op: "any_of", values: ["open"] },
-        { field: "region", op: "any_of", values: ["north"] },
-      ],
-    });
-    expect(any?.terms?.every((term) => term.group.length === 0)).toBe(true);
-  });
-
-  test("a reserved value on the counted field is not answered by the counters", () => {
-    expect(
-      isAggregateQuery(["status"], {
-        ...BASE,
-        filters: [{ field: "status", op: "any_of", values: ["open"] }],
-      }),
-    ).toBe(true);
-    const blanks: Filter[] = [
-      { field: "status", op: "any_of", values: ["open", null] },
-      { field: "status", op: "blank" },
-      { field: "status", op: "not_blank" },
-      { field: "status", op: "none_of", values: ["open"] },
-    ];
-    for (const filter of blanks) {
-      expect(isAggregateQuery(["status"], { ...BASE, filters: [filter] })).toBe(
-        false,
-      );
-    }
-  });
-
   test("the header load stops with its last reader and starts again for the next", async () => {
     const signals: AbortSignal[] = [];
     const source = createTestSource(CAPABILITIES, {
@@ -276,7 +206,7 @@ describe("review fixes", () => {
             () =>
               resolve({
                 groups: [header("open", 1)],
-                source: "aggregate",
+                source: "live",
                 truncated: false,
               }),
             5,
@@ -357,7 +287,7 @@ describe("the group store", () => {
     const source = createTestSource(CAPABILITIES, {
       fetchGroups: async () => ({
         groups: [header("done", 4), header("open", 8)],
-        source: "aggregate",
+        source: "live",
         truncated: false,
       }),
       fetchPage: async (query) => {
@@ -386,7 +316,7 @@ describe("the group store", () => {
     groupStore.subscribe(() => undefined);
     await settle();
     const state = groupStore.getState();
-    expect(state).toMatchObject({ loaded: true, source: "aggregate" });
+    expect(state).toMatchObject({ loaded: true, source: "live" });
     expect(state.groups.map((group) => group.header.value)).toEqual([
       "open",
       "done",
@@ -450,7 +380,11 @@ describe("the group store", () => {
 
   test("a group whose rows nothing answers says so and fetches nothing", async () => {
     let pages = 0;
-    const source = createTestSource(CAPABILITIES, {
+    const headersOnly = {
+      ...CAPABILITIES,
+      canRun: (query: QueryState) => query.group.length > 0,
+    };
+    const source = createTestSource(headersOnly, {
       fetchGroups: async () => ({
         groups: [header("nowhere", 1)],
         source: "live",
@@ -565,20 +499,14 @@ describe("the main row store and a group change", () => {
     rowStore.subscribe(() => undefined);
     await settle();
     expect(pages).toBe(1);
-    store.dispatch(
-      { type: "setGroup", field: "status" },
-      initialAvailabilityContext(store.capabilities),
-    );
+    store.dispatch({ type: "setGroup", field: "status" });
     await settle();
     expect(pages).toBe(1);
     expect(rowStore.getState().query.group).toEqual(["status"]);
-    store.dispatch(
-      {
-        type: "setFilter",
-        filter: { field: "status", op: "any_of", values: ["open"] },
-      },
-      initialAvailabilityContext(store.capabilities),
-    );
+    store.dispatch({
+      type: "setFilter",
+      filter: { field: "status", op: "any_of", values: ["open"] },
+    });
     await settle();
     expect(pages).toBe(2);
   });
@@ -636,7 +564,7 @@ describe("a group a server allows", () => {
     "opens with a query the server accepts, whatever the group field's kind",
     () => {
       const groupFields =
-        gridDefCapabilities(EVERY_FIELD_INDEXED).groupFields.map(getWideField);
+        listGridCapabilities(EVERY_FIELD_INDEXED).groupFields.map(getWideField);
       const arbitrary = fc
         .constantFrom(...groupFields)
         .chain((field) =>

@@ -9,7 +9,7 @@ import {
   type IndexedGridDef,
 } from "./grid-def.ts";
 import { settle, TEST_DEF, TEST_INDEXES } from "./grid-def.fixture.ts";
-import { gridDefCapabilities } from "./indexes.ts";
+import { listGridCapabilities } from "./indexes.ts";
 import { createMemorySource } from "./memory-source.ts";
 import { defaultQuery } from "./query-actions.ts";
 
@@ -84,7 +84,7 @@ describe("manual order in lanes", () => {
       ...BASE,
       sort: [{ field: "total", direction: "asc" as const }],
     };
-    const queries = getLaneQueries(DEF, sorted, gridDefCapabilities(INDEXED));
+    const queries = getLaneQueries(DEF, sorted, listGridCapabilities(INDEXED));
     expect(queries?.get("open")?.sort).toEqual([
       { field: "rank", direction: "asc" },
     ]);
@@ -94,7 +94,7 @@ describe("manual order in lanes", () => {
     const queries = getLaneQueries(
       TEST_DEF,
       BASE,
-      gridDefCapabilities({ ...TEST_DEF, indexes: TEST_INDEXES }),
+      listGridCapabilities({ ...TEST_DEF, indexes: TEST_INDEXES }),
     );
     expect(queries?.get("open")?.sort).toEqual(TEST_DEF.defaultSort);
   });
@@ -105,7 +105,8 @@ describe("manual order in lanes", () => {
     const plain = createBoardStore(
       TEST_DEF,
       createMemorySource(TEST_DEF, ROWS),
-      getLaneQueries(TEST_DEF, BASE, gridDefCapabilities(INDEXED)) ?? new Map(),
+      getLaneQueries(TEST_DEF, BASE, listGridCapabilities(INDEXED)) ??
+        new Map(),
     );
     expect(plain.reorderable).toBe(false);
   });

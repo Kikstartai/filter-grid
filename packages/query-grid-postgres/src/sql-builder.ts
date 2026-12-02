@@ -1,6 +1,5 @@
 import {
   validateFilterOps,
-  DEFAULT_LIMITS,
   formatProblem,
   getField,
   getReorderField,
@@ -9,24 +8,21 @@ import {
   isCombineOr,
   isPointBounds,
   isNumberType,
-  isQueryBudgeted,
-  isQueryRunnable,
   isValidFieldValue,
   readRowKey,
   resolveKeyField,
+  listFacetFields,
   listSearchFields,
-  ORDER_DIGITS,
   PAGE_LIMIT_MAX,
-  planQuery,
   resolveFieldKind,
   toFilterBounds,
+  validateQueryIndexes,
   validateQueryValues,
   type BaseFieldDef,
   type FieldType,
   type Filter,
   type FilterBounds,
   type FilterOp,
-  type GridLimits,
   type GridRow,
   type PageResult,
   type ProblemParams,
@@ -34,10 +30,8 @@ import {
   type SortDirection,
 } from "@kikstart/query-grid";
 
-import type { ReorderBody } from "@kikstart/query-grid/http";
-
 import { decodeCursor, encodeCursor } from "./cursor.ts";
-import type { PostgresGridDef } from "./storage.ts";
+import { resolveGridLimits, type PostgresGridDef } from "./storage.ts";
 
 export type SqlValue = string | string[] | null;
 
@@ -51,8 +45,8 @@ export type RejectionCode =
   | "invalid_value"
   | "invalid_cursor"
   | "invalid_limit"
-  | "too_broad"
-  | "narrow_first"
+  | "count_unindexed"
+  | "facets_unindexed"
   | "export_too_large"
   | "transition_refused"
   | "move_conflict"
@@ -78,7 +72,7 @@ export class QueryRejected extends Error {
 
 const IDENTIFIER = /^[a-z_][a-z0-9_]*$/;
 
-export const IDENTIFIER_MAX_LENGTH = 63;
+const IDENTIFIER_MAX_LENGTH = 63;
 
 const HASH_LENGTH = 8;
 
@@ -117,7 +111,7 @@ function hashName(name: string): string {
   return (hash >>> 0).toString(16).padStart(HASH_LENGTH, "0");
 }
 
-export function shortenIdentifier(name: string): string {
+function shortenIdentifier(name: string): string {
   if (name.length <= IDENTIFIER_MAX_LENGTH) {
     return name;
   }
@@ -199,8 +193,13 @@ export function assertDeclared(def: PostgresGridDef, query: QueryState): void {
   if (refused) {
     throw new QueryRejected("invalid_value", refused.code, refused.params);
   }
-  if (!isQueryRunnable(def, query)) {
-    throw new QueryRejected("unindexed_query");
+  const unindexed = validateQueryIndexes(def, query);
+  if (unindexed) {
+    throw new QueryRejected(
+      "unindexed_query",
+      unindexed.code,
+      unindexed.params,
+    );
   }
   const problem = validateQueryValues(def, query);
   if (problem) {
@@ -431,9 +430,9 @@ function whereClause(clauses: string[]): string {
   return clauses.length > 0 ? ` WHERE ${clauses.join(" AND ")}` : "";
 }
 
-function clampLimit(requested: number, limits: GridLimits): number {
+function clampLimit(def: PostgresGridDef, requested: number): number {
   if (!Number.isFinite(requested) || requested < 1) {
-    return limits.pageLimit;
+    return resolveGridLimits(def).pageLimit;
   }
   return Math.min(Math.floor(requested), PAGE_LIMIT_MAX);
 }
@@ -509,7 +508,6 @@ export function buildPageSql(
   def: PostgresGridDef,
   query: QueryState,
   limit: number,
-  limits: GridLimits = DEFAULT_LIMITS,
 ): SqlQuery {
   const filtered = filter(def, query);
   const { params } = filtered;
@@ -524,12 +522,6 @@ export function buildPageSql(
         )} FROM ${from(def)}${whereClause(filtered.clauses)} OFFSET 0) ${TABLE_ALIAS}`
     : from(def);
   const clauses = or ? [] : filtered.clauses;
-  if (query.search !== null) {
-    return {
-      text: `SELECT ${select} FROM ${table}${whereClause(clauses)} LIMIT ${limits.searchLimit + 1}`,
-      values: params.values,
-    };
-  }
   const keys = listOrderKeys(def, query);
   if (query.cursor) {
     const cursor = decodeCursor(query.cursor);
@@ -548,7 +540,7 @@ export function buildPageSql(
     );
   }
   return {
-    text: `SELECT ${select} FROM ${table}${whereClause(clauses)} ORDER BY ${orderBy(keys)} LIMIT ${clampLimit(limit, limits) + 1}`,
+    text: `SELECT ${select} FROM ${table}${whereClause(clauses)} ORDER BY ${orderBy(keys)} LIMIT ${clampLimit(def, limit) + 1}`,
     values: params.values,
   };
 }
@@ -565,7 +557,7 @@ export function buildRowSql(def: PostgresGridDef, id: string): SqlQuery {
 export function buildCappedCountSql(
   def: PostgresGridDef,
   query: QueryState,
-  cap: number = DEFAULT_LIMITS.countCap,
+  cap: number = resolveGridLimits(def).countCap,
 ): SqlQuery {
   const { params, clauses } = filter(def, query);
   return {
@@ -585,55 +577,62 @@ export function buildExactCountSql(
   };
 }
 
-// Only one plain value per field is read in sort order from its index. Several values, not empty, an OR or a filter with an index of its own are capped unordered, like the count: an ordered walk would not stop when few rows match.
-export function isTotalOrdered(
-  def: PostgresGridDef,
-  query: QueryState,
-): boolean {
-  return (
-    !isCombineOr(query) &&
-    !isQueryBudgeted(def, query) &&
-    query.filters.every(
-      (item) =>
-        item.op !== "not_blank" &&
-        (item.op !== "any_of" || item.values.length === 1),
+function sumList(def: PostgresGridDef): string {
+  return (def.totalFields ?? [])
+    .map(
+      (key) =>
+        `, coalesce(sum(${column(requireField(def, key).key)}), 0)::float8 AS ${sumColumn(key)}`,
     )
-  );
+    .join("");
 }
 
-export function buildCappedTotalSql(
+export function buildTotalSql(
   def: PostgresGridDef,
   query: QueryState,
-  cap: number = DEFAULT_LIMITS.countCap,
 ): SqlQuery {
-  const totals = def.totalFields ?? [];
-  if (totals.length === 0) {
+  if ((def.totalFields ?? []).length === 0) {
     throw new Error("the grid declares no totals");
   }
   const { params, clauses } = filter(def, query);
-  const amounts = totals.map((key) => column(requireField(def, key).key));
-  const sums = totals.map(
-    (key) =>
-      `coalesce(sum(capped.${identifier(key)}), 0)::float8 AS ${sumColumn(key)}`,
-  );
-  const core = planQuery(def, query)?.core ?? query;
-  const order = isTotalOrdered(def, query)
-    ? ` ORDER BY ${[...core.sort.map((sort) => sort.field), resolveKeyField(def)].map(column).join(", ")}`
-    : "";
   return {
-    text: `SELECT count(*)::int AS count, ${sums.join(", ")} FROM (SELECT ${amounts.join(", ")} FROM ${from(def)}${whereClause(clauses)}${order} LIMIT ${cap + 1}) capped`,
+    text: `SELECT count(*)::float8 AS count${sumList(def)} FROM ${from(def)}${whereClause(clauses)}`,
     values: params.values,
   };
 }
 
+export function listFacetKeys(def: PostgresGridDef): string[] {
+  return listFacetFields(def).map((field) => field.key);
+}
+
+// Each field is counted under the other filters and never its own, so a facet shows what picking another of its values would give.
+export function buildFacetSql(
+  def: PostgresGridDef,
+  query: QueryState,
+  key: string,
+): SqlQuery {
+  const field = requireField(def, key);
+  const { params, clauses } = filter(def, {
+    ...query,
+    filters: query.filters.filter((item) => item.field !== key),
+    group: [],
+    cursor: null,
+  });
+  const name = column(field.key);
+  return {
+    text: `SELECT ${name}::text AS value, count(*)::float8 AS count${sumList(def)} FROM ${from(def)}${whereClause(clauses)} GROUP BY ${name}`,
+    values: params.values,
+  };
+}
+
+// Two levels are one statement grouped by both fields, so every header and its children come from one read.
 export function buildGroupSql(
   def: PostgresGridDef,
   query: QueryState,
   limit: number = GROUP_LIMIT,
 ): SqlQuery {
   assertDeclared(def, query);
-  const [key] = query.group;
-  if (key === undefined || query.group.length > 1) {
+  const [key, subkey] = query.group;
+  if (key === undefined) {
     throw new QueryRejected("invalid_value", "invalid_value", {
       field: "group",
     });
@@ -648,48 +647,16 @@ export function buildGroupSql(
   const label = field.lookup
     ? `, min(${column(requireField(def, field.lookup.labelField).key)})::text AS label`
     : "";
-  const sums = (def.totalFields ?? [])
-    .map(
-      (key) =>
-        `, coalesce(sum(${column(requireField(def, key).key)}), 0)::float8 AS ${sumColumn(key)}`,
-    )
-    .join("");
-  return {
-    text: `SELECT ${name}::text AS value${label}, count(*)::float8 AS count${sums} FROM ${from(def)}${whereClause(clauses)} GROUP BY ${name} ORDER BY count(*) DESC, ${name} LIMIT ${limit + 1}`,
-    values: params.values,
-  };
-}
-
-const AGGREGATE_KEYS = ["value", "subvalue"];
-
-// The aggregate's key columns hold text, so a filter's values are compared as text.
-export function buildAggregateSql(
-  def: PostgresGridDef,
-  filters: Filter[],
-  by: string[],
-): SqlQuery | null {
-  if (!def.aggregateTable) {
-    return null;
+  const sums = sumList(def);
+  if (subkey === undefined) {
+    return {
+      text: `SELECT ${name}::text AS value${label}, count(*)::float8 AS count${sums} FROM ${from(def)}${whereClause(clauses)} GROUP BY ${name} ORDER BY count(*) DESC, ${name} LIMIT ${limit + 1}`,
+      values: params.values,
+    };
   }
-  const params = new Params();
-  const clauses = filters.flatMap((filter) =>
-    filter.op === "any_of"
-      ? [
-          `${identifier(filter.field)} = ANY(${params.addTextList(listReal(filter.values))})`,
-        ]
-      : [],
-  );
-  const sums = (def.totalFields ?? [])
-    .map(sumColumn)
-    .map((name) => `, coalesce(sum(${name}), 0)::float8 AS ${name}`);
-  const keys = by.map(identifier);
-  const select = [
-    ...keys.map((key, at) => `${key} AS ${AGGREGATE_KEYS[at]}`),
-    `coalesce(sum(row_count), 0)::float8 AS count${sums.join("")}`,
-  ].join(", ");
-  const grouped = keys.length === 0 ? "" : ` GROUP BY ${keys.join(", ")}`;
+  const subname = column(requireField(def, subkey).key);
   return {
-    text: `SELECT ${select} FROM ${identifier(def.aggregateTable)}${whereClause(clauses)}${grouped}`,
+    text: `SELECT ${name}::text AS value${label}, ${subname}::text AS subvalue, count(*)::float8 AS count${sums} FROM ${from(def)}${whereClause(clauses)} GROUP BY ${name}, ${subname} ORDER BY ${name}, count(*) DESC, ${subname} LIMIT ${limit * limit + 1}`,
     values: params.values,
   };
 }
@@ -699,17 +666,8 @@ export function toPageResult(
   query: QueryState,
   rows: GridRow[],
   limit: number,
-  limits: GridLimits = DEFAULT_LIMITS,
 ): PageResult {
-  if (query.search !== null) {
-    const hasNext = rows.length > limits.searchLimit;
-    return {
-      rows: hasNext ? rows.slice(0, limits.searchLimit) : rows,
-      nextCursor: null,
-      hasNext,
-    };
-  }
-  const size = clampLimit(limit, limits);
+  const size = clampLimit(def, limit);
   const hasNext = rows.length > size;
   const page = hasNext ? rows.slice(0, size) : rows;
   const last = page[page.length - 1];
@@ -728,71 +686,4 @@ export function toPageResult(
     nextCursor: encodeCursor({ sortValues, id: readRowKey(def, last) }),
     hasNext: true,
   };
-}
-
-const SPREAD_WIDTH = 2;
-
-// Rounds to the digits a double prints back exactly, so the float8 the page reads is the value stored and a keyset cursor lands on its row.
-function roundOrder(value: string): string {
-  return `(CASE WHEN ${value} = 0 THEN 0 ELSE round(${value}, ${ORDER_DIGITS - 1} - floor(log(abs(${value})))::int) END)`;
-}
-
-// One statement is one transaction: it locks the anchor, reads its neighbour in the whole table from the order index and writes the halfway value to the moved row; when no value fits, the rows packed around the gap are spread out with the moved row among them.
-export function buildMoveSql(
-  def: PostgresGridDef,
-  move: ReorderBody,
-): SqlQuery {
-  const reorder = getReorderField(def);
-  const anchorId = move.after ?? move.before;
-  if (!reorder || anchorId === null) {
-    throw new QueryRejected("not_found");
-  }
-  const keyField = requireField(def, resolveKeyField(def));
-  const params = new Params();
-  const moved = params.add(move.id, keyField);
-  const anchor = params.add(anchorId, keyField);
-  const table = identifier(def.table);
-  const o = identifier(reorder.key);
-  const k = identifier(keyField.key);
-  const down = move.after !== null;
-  const beyond = down ? ">" : "<";
-  const direction = down ? "ASC" : "DESC";
-  const end = down ? "floor(a.v) + 1" : "ceil(a.v) - 1";
-  const flag = down ? 1 : -1;
-  const text = `WITH a AS (
-  SELECT ${o} AS v, ${k} AS k FROM ${table}
-  WHERE ${k} = ${anchor} AND ${o} IS NOT NULL
-    AND EXISTS (SELECT 1 FROM ${table} WHERE ${k} = ${moved})
-  FOR UPDATE
-), n AS (
-  SELECT t.${o} AS v FROM ${table} t, a
-  WHERE (t.${o}, t.${k}) ${beyond} (a.v, a.k) AND t.${k} <> ${moved}
-  ORDER BY t.${o} ${direction}, t.${k} ${direction} LIMIT 1
-), gap AS (
-  SELECT a.v AS anchor, a.k AS anchor_key, n.v AS neighbour,
-    CASE WHEN n.v IS NULL THEN ${end} ELSE ${roundOrder("((a.v + n.v) * 0.5)")} END AS mid
-  FROM a LEFT JOIN n ON true
-), fit AS (
-  SELECT *,
-    neighbour IS NULL OR (mid > least(anchor, neighbour) AND mid < greatest(anchor, neighbour)) AS fits,
-    floor(least(anchor, coalesce(neighbour, anchor))) AS low
-  FROM gap
-), packed AS (
-  SELECT t.${k} AS target, t.${o} AS v, t.${k} AS k, 0 AS flag
-  FROM ${table} t, fit
-  WHERE NOT fit.fits AND t.${o} > fit.low AND t.${o} < fit.low + ${SPREAD_WIDTH} AND t.${k} <> ${moved}
-  UNION ALL
-  SELECT ${moved}, fit.anchor, fit.anchor_key, ${flag} FROM fit WHERE NOT fit.fits
-), spread AS (
-  SELECT target, ${roundOrder(`(fit.low + row_number() OVER (ORDER BY packed.v, packed.k, packed.flag) * ${SPREAD_WIDTH}::numeric / (count(*) OVER () + 1))`)} AS v
-  FROM packed, fit
-), changes AS (
-  SELECT ${moved} AS target, mid AS v FROM fit WHERE fits
-  UNION ALL
-  SELECT target, v FROM spread
-)
-UPDATE ${table} AS t SET ${o} = changes.v FROM changes
-WHERE t.${k} = changes.target
-RETURNING ${selectList(def)}`;
-  return { text, values: params.values };
 }

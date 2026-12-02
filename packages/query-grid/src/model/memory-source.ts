@@ -4,7 +4,7 @@ import {
   getField,
   getLaneField,
   getReorderField,
-  listAggregateBy,
+  listFacetFields,
   listSearchFields,
   listTotalFields,
   type BaseFieldDef,
@@ -29,15 +29,8 @@ import {
 import { DEFAULT_LIMITS } from "./limits.ts";
 import { createRowMatcher } from "./match-row.ts";
 import { GROUP_LIMIT, sortGroups, toGroupValue } from "./groups.ts";
-import {
-  hasFilterOps,
-  hasValidSort,
-  isCombineOr,
-  isGroupShape,
-  listGroupFields,
-} from "./indexes.ts";
+import { listGridCapabilities } from "./indexes.ts";
 import { sameFilters } from "./load.ts";
-import { isLiteralOp, listFieldOps, resolveFieldKind } from "./operators.ts";
 import { SourceError } from "./problems.ts";
 import { withLiteralFilters } from "./literal-filters.ts";
 import { numberRows, reorderRows } from "./reorder.ts";
@@ -46,49 +39,7 @@ import { sortRows } from "./sort-rows.ts";
 const OPTION_LIMIT = 50;
 
 export function memoryCapabilities(def: BaseGridDef): DataSourceCapabilities {
-  const aggregateBy = listAggregateBy(def);
-  const searchFields = listSearchFields(def);
-  const filterOps = Object.fromEntries(
-    def.fields.map((field) => [
-      field.key,
-      listFieldOps(field).filter((op) => !isLiteralOp(field, op)),
-    ]),
-  );
-  const valueFields = def.fields
-    .filter((field) => {
-      const kind = resolveFieldKind(field);
-      return kind === "choice" || kind === "text";
-    })
-    .map((field) => field.key);
-  const groupFields = listGroupFields(def.fields, valueFields);
-  const thenByFields = def.fields.map((field) => field.key);
-  const reorder = getReorderField(def);
-  const sortFields = reorder ? [...thenByFields, reorder.key] : thenByFields;
-  return {
-    holdsAllRows: true,
-    searchIsOrdered: true,
-    narrowLimited: false,
-    combineOr: true,
-    isNarrowed: () => false,
-    narrowBasis: () => "",
-    filterOps,
-    groupFields,
-    subgroupFields: groupFields,
-    canRun: (query) =>
-      hasValidSort(query, thenByFields) &&
-      (query.group.length === 0 ||
-        (!isCombineOr(query) &&
-          isGroupShape(query.group) &&
-          query.group.every((key) => groupFields.includes(key)))) &&
-      hasFilterOps(filterOps, query) &&
-      (query.search === null || searchFields.length > 0) &&
-      sortFields.includes(query.sort[0].field),
-    sortFields,
-    thenByFields,
-    sortOrders: [],
-    searchFields,
-    isFacetCountExact: (_query, field) => aggregateBy.includes(field),
-  };
+  return listGridCapabilities(def, true);
 }
 
 export function filterRows(
@@ -320,7 +271,7 @@ export function createMemorySource(
       }));
     },
     fetchFacets: async (query) =>
-      listAggregateBy(def).flatMap((key) => {
+      listFacetFields(def).flatMap(({ key }) => {
         const others = query.filters.filter((filter) => filter.field !== key);
         const tallies = new Map<string, FacetTally>();
         for (const row of matching({ ...query, filters: others })) {
@@ -364,7 +315,6 @@ export function createMemorySource(
         truncated: groups.length > GROUP_LIMIT,
       };
     },
-    fetchNarrowed: async () => null,
     fetchLimits: async () =>
       editable.length === 0 ? null : { ...DEFAULT_LIMITS, editLimit, editable },
     fetchExport: async (query, request) =>

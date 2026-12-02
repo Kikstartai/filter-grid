@@ -123,7 +123,7 @@ export interface DataGridProps extends RowWindow {
   groups?: GridGroup[];
   onGroupToggle?: (key: string) => void;
   onGroupLoadMore?: (key: string) => void;
-  capped?: boolean;
+  truncated?: boolean;
   resetKey?: unknown;
   columns?: ColumnState[];
   onColumnsChange?: (columns: ColumnState[]) => void;
@@ -1042,8 +1042,8 @@ function FeedProgress() {
   if (props.loading) {
     return <bdi data-status="feed">{messages.feedLoading}</bdi>;
   }
-  if (props.capped) {
-    return <bdi data-status="feed">{messages.feedCapped}</bdi>;
+  if (props.truncated) {
+    return <bdi data-status="feed">{messages.feedTruncated}</bdi>;
   }
   if (!props.hasNext && !entries) {
     return <bdi data-status="feed">{messages.feedEnd}</bdi>;

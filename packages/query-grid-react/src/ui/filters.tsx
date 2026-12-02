@@ -37,7 +37,6 @@ import {
 } from "../components/filter-bar.tsx";
 import { FilterSidebar as BaseFilterSidebar } from "../components/filter-sidebar.tsx";
 import {
-  useLocale,
   useMessages,
   type QueryGridMessages,
 } from "../components/messages.tsx";
@@ -46,7 +45,7 @@ import {
   useLabelState,
   useEditMode,
   useFilterChips,
-  useAvailabilityContext,
+  useCapabilities,
   useAvailabilityState,
   useAvailability,
   useQueryState,
@@ -63,15 +62,11 @@ export interface FieldFilterProps {
 export function useFilterOps(key: string): FilterOpOption[] {
   const { def } = useQueryGridMeta();
   const messages = useMessages();
-  const locale = useLocale();
   const availability = useAvailability();
   return (availability.filters[key] ?? []).map((entry) => ({
     op: entry.op,
     disabled: !entry.available,
-    reason: entry.reason
-      ? formatReason(messages, def, entry.reason, locale)
-      : null,
-    minLength: entry.minLength,
+    reason: entry.reason ? formatReason(messages, def, entry.reason) : null,
   }));
 }
 
@@ -161,16 +156,15 @@ export function FieldFilter(props: FieldFilterProps) {
 export function SortControl() {
   const { def } = useQueryGridMeta();
   const messages = useMessages();
-  const locale = useLocale();
   const query = useQueryState();
-  const context = useAvailabilityContext();
+  const capabilities = useCapabilities();
   const availability = useAvailability();
   const { dispatch } = useQueryGridActions();
   const available = availability.sorts.length > 0;
   const [lead] = query.sort;
   return (
     <BaseSortControl
-      options={context.capabilities.sortFields.map((key) => ({
+      options={capabilities.sortFields.map((key) => ({
         value: key,
         label: formatSortLabel(messages, def, key),
         disabled: !availability.sorts.includes(key),
@@ -183,7 +177,7 @@ export function SortControl() {
             : { type: "setSort", field, direction },
         )
       }
-      thenOptions={context.capabilities.thenByFields
+      thenOptions={capabilities.thenByFields
         .filter((key) => key !== lead.field)
         .map((key) => {
           const unavailable =
@@ -198,12 +192,10 @@ export function SortControl() {
                   messages,
                   def,
                   explainUnavailable(
-                    def,
                     query,
                     { kind: "thenBy", field: key },
-                    context,
+                    capabilities,
                   ),
-                  locale,
                 )
               : null,
           };
@@ -220,12 +212,10 @@ export function SortControl() {
               messages,
               def,
               explainUnavailable(
-                def,
                 query,
                 { kind: "sort", field: lead.field },
-                context,
+                capabilities,
               ),
-              locale,
             )
       }
     />
@@ -235,13 +225,12 @@ export function SortControl() {
 export function GroupControl() {
   const { def } = useQueryGridMeta();
   const messages = useMessages();
-  const locale = useLocale();
   const query = useQueryState();
-  const context = useAvailabilityContext();
+  const capabilities = useCapabilities();
   const availability = useAvailability();
   const { dispatch } = useQueryGridActions();
   const editing = useEditMode();
-  const fields = context.capabilities.groupFields;
+  const fields = capabilities.groupFields;
   if (fields.length === 0) {
     return null;
   }
@@ -252,12 +241,9 @@ export function GroupControl() {
       : formatReason(
           messages,
           def,
-          explainUnavailable(def, query, target, context),
-          locale,
+          explainUnavailable(query, target, capabilities),
         );
-  const thenFields = context.capabilities.subgroupFields.filter(
-    (key) => key !== lead,
-  );
+  const thenFields = capabilities.groupFields.filter((key) => key !== lead);
   return (
     <BaseGroupControl
       options={fields.map((key) => {
@@ -296,10 +282,10 @@ export function GroupControl() {
 export function SearchFilter() {
   const { def } = useQueryGridMeta();
   const query = useQueryState();
-  const context = useAvailabilityContext();
+  const capabilities = useCapabilities();
   const { dispatch } = useQueryGridActions();
   const { available, reason } = useAvailabilityState({ kind: "search" });
-  const fields = context.capabilities.searchFields;
+  const fields = capabilities.searchFields;
   if (fields.length === 0) {
     return null;
   }

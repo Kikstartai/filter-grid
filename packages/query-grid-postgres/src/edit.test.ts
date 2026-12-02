@@ -232,7 +232,7 @@ describe("POST /edit", () => {
   });
 
   test("more cells than editLimit are refused whole", async () => {
-    const { sent, post } = createHandler([], { limits: { editLimit: 2 } });
+    const { sent, post } = createHandler([], { def: { ...DEF, editLimit: 2 } });
     const response = await post([
       edit(A, "name", "1", "x"),
       edit(A, "note", "2", "x"),

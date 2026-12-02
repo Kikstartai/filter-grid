@@ -15,7 +15,7 @@ export {
   useGridView,
   useAvailability,
   useAvailabilityState,
-  useAvailabilityContext,
+  useCapabilities,
   useEditMode,
   useQueryState,
   useReorderAvailability,

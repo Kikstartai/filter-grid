@@ -8,7 +8,7 @@ import {
   type BaseGridDef,
   type GridRow,
 } from "./grid-def.ts";
-import { gridDefCapabilities, isQueryIndexed } from "./indexes.ts";
+import { listGridCapabilities, isQueryRunnable } from "./indexes.ts";
 import { createMemorySource } from "./memory-source.ts";
 import { applyAction, defaultQuery } from "./query-actions.ts";
 import {
@@ -99,10 +99,7 @@ describe("the reorder column", () => {
         { field: "total", direction: "asc" as const },
       ],
     };
-    const context = {
-      capabilities: createMemorySource(DEF, rows()).capabilities,
-      allSearchMatchesLoaded: true,
-    };
+    const context = createMemorySource(DEF, rows()).capabilities;
     const next = action ? applyAction(DEF, sorted, action, context) : sorted;
     expect(isManualOrder(DEF, next)).toBe(true);
   });
@@ -409,8 +406,10 @@ describe("a server grid with a reorder column", () => {
       { filter: [], sort: ["position"] },
       { filter: ["status"], sort: ["position"] },
     ]);
-    expect(gridDefCapabilities(def).sortFields).toContain("position");
-    expect(isQueryIndexed(def, MANUAL)).toBe(true);
+    expect(listGridCapabilities(def).sortFields).toContain("position");
+    expect(isQueryRunnable({ ...def, allowAllOperations: false }, MANUAL)).toBe(
+      true,
+    );
     const declared = { ...DEF, indexes: [{ filter: [], sort: ["position"] }] };
     expect(listGridIndexes(declared)).toHaveLength(2);
     expect(listGridIndexes({ ...TEST_DEF, indexes: [] })).toEqual([]);

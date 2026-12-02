@@ -4,43 +4,15 @@ import type { QueryState } from "./query-state.ts";
 
 export interface DataSourceCapabilities {
   holdsAllRows: boolean;
-  searchIsOrdered: boolean;
-  narrowLimited: boolean;
+  allowsAllOperations: boolean;
   combineOr: boolean;
   canRun: (query: QueryState) => boolean;
-  isNarrowed: (query: QueryState) => boolean;
-  narrowBasis: (query: QueryState) => string;
   filterOps: Record<string, FilterOp[]>;
   groupFields: string[];
-  subgroupFields: string[];
   sortFields: string[];
   thenByFields: string[];
   sortOrders: string[][];
   searchFields: string[];
-  isFacetCountExact: (query: QueryState, field: string) => boolean;
-}
-
-export interface SizeResult {
-  rows: number;
-  over: boolean;
-  capped: boolean;
-}
-
-export interface NarrowedResult {
-  limit: number;
-  and: SizeResult;
-  or: SizeResult | null;
-}
-
-export interface NarrowedState extends NarrowedResult {
-  andBasis: string;
-  orBasis: string;
-}
-
-export interface AvailabilityContext {
-  capabilities: DataSourceCapabilities;
-  allSearchMatchesLoaded: boolean;
-  narrowed?: NarrowedState | null;
 }
 
 export function listAllowedOps(

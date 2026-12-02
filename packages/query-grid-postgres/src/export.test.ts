@@ -62,10 +62,9 @@ function createFake(count: number, pageSize = 1000): Fake {
 
 function createHandler(fake: Fake, exportLimit = DEFAULT_LIMITS.exportLimit) {
   const handler = createGridHandler({
-    def: TEST_DEF,
+    def: { ...TEST_DEF, exportLimit },
     execute: fake.execute,
     basePath: BASE_PATH,
-    limits: { exportLimit },
     onError: () => undefined,
   });
   return (path: string) => handler(new Request(`${ORIGIN}${BASE_PATH}${path}`));
@@ -125,20 +124,12 @@ describe("GET /export", () => {
     expect(fake.sent[0].text).toContain("LIMIT 6) capped");
   });
 
-  test("a query the aggregate counts is refused from the aggregate alone", async () => {
-    const fake = createFake(8);
-    const response = await createHandler(fake, 5)("/export");
-    expect(response.status).toBe(400);
-    expect(fake.sent).toHaveLength(1);
-    expect(fake.sent[0].text).toContain("thing_status_counts");
-  });
-
   test("a query no index answers is refused like any read", async () => {
     const response = await createHandler(createFake(1))(
-      "/export?f.region.any_of=north&sort=total.desc",
+      "/export?f.region.any_of=north&sort=name.desc",
     );
     expect(response.status).toBe(400);
-    expect(((await response.json()) as ErrorBody).code).toBe("unindexed_query");
+    expect(((await response.json()) as ErrorBody).code).toBe("sort_unindexed");
   });
 
   test("the client source reads the same file, and a refusal as its code", async () => {
@@ -196,18 +187,19 @@ describe("walkExportPages", () => {
     expect(fake.sent[1].text).toEndWith("LIMIT 1001");
   });
 
-  test("a search exports what it returns and is refused past its own limit", async () => {
+  test("with every operation allowed a search exports in pages, under the def's export limit", async () => {
+    const open = { ...TEST_DEF, allowAllOperations: true, exportLimit: 4 };
     const small = createFake(3);
     const pages: number[] = [];
-    for await (const rows of walkExportPages(TEST_DEF, small.execute, {
+    for await (const rows of walkExportPages(open, small.execute, {
       ...BASE,
       search: "name",
     })) {
       pages.push(rows.length);
     }
     expect(pages).toEqual([3]);
-    const large = createFake(DEFAULT_LIMITS.searchLimit + 1);
-    const refusal = await walkExportPages(TEST_DEF, large.execute, {
+    const large = createFake(5);
+    const refusal = await walkExportPages(open, large.execute, {
       ...BASE,
       search: "name",
     })
@@ -216,7 +208,7 @@ describe("walkExportPages", () => {
     expect(refusal).toBeInstanceOf(QueryRejected);
     expect(refusal).toMatchObject({
       code: "export_too_large",
-      params: { limit: DEFAULT_LIMITS.searchLimit },
+      params: { limit: 4 },
     });
   });
 });

@@ -13,7 +13,6 @@ import { createQueryStore } from "./query-store.ts";
 import { reorderRows } from "./reorder.ts";
 import { createRowStore } from "./row-store.ts";
 import { sortRows } from "./sort-rows.ts";
-import { normalizeStoredGridDef } from "./stored-def.ts";
 
 const CUSTOMERS_DEF: BaseGridDef = {
   id: "customers",
@@ -31,7 +30,6 @@ const CUSTOMERS_DEF: BaseGridDef = {
     },
   ],
   defaultSort: [{ field: "rank", direction: "asc" }],
-  aggregateBy: ["status"],
   laneField: "status",
   reorderField: "rank",
 };
@@ -131,40 +129,5 @@ describe("the key field", () => {
     expect(keys()).toEqual(["c-1", "c-2"]);
     rowStore.insertRow(2, moved);
     expect(keys()).toEqual(["c-1", "c-2", "c-3"]);
-  });
-});
-
-describe("a stored def's key", () => {
-  const stored = (extra: Record<string, unknown>) => ({
-    id: "customers",
-    fields: [
-      { key: "customer_no", label: "Customer", type: "text" },
-      { key: "rank", label: "Rank", type: "integer" },
-    ],
-    defaultSort: [{ field: "rank", direction: "asc" }],
-    indexes: [{ filter: [], sort: ["rank"] }],
-    ...extra,
-  });
-
-  test("a key naming a field is read back", () => {
-    const result = normalizeStoredGridDef(stored({ key: "customer_no" }));
-    expect(result.ok && result.def.key).toBe("customer_no");
-  });
-
-  test("without a key the grid still needs an id field", () => {
-    expect(normalizeStoredGridDef(stored({}))).toEqual({
-      ok: false,
-      problems: [
-        {
-          code: "stored_unknown_field",
-          params: { path: "fields", field: "id" },
-        },
-      ],
-    });
-  });
-
-  test("a key naming no field is refused", () => {
-    const result = normalizeStoredGridDef(stored({ key: "nope" }));
-    expect(result.ok).toBe(false);
   });
 });

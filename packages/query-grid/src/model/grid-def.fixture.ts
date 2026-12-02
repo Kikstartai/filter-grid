@@ -18,7 +18,6 @@ export const TEST_INDEXES: IndexDef[] = [
 export const TEST_DEF: BaseGridDef = {
   id: "things",
   defaultSort: [{ field: "created_at", direction: "desc" }],
-  aggregateBy: ["status"],
   laneField: "status",
   totalFields: ["total", "number"],
   searchFields: TEST_SEARCH_FIELDS,
@@ -60,12 +59,9 @@ export const TEST_DEF: BaseGridDef = {
 };
 
 export const UNTIERED = {
-  narrowLimited: false,
+  allowsAllOperations: true,
   combineOr: false,
-  isNarrowed: () => false,
-  narrowBasis: () => "",
   groupFields: [],
-  subgroupFields: [],
   thenByFields: [],
   sortOrders: [],
 };
@@ -83,7 +79,6 @@ export function createTestSource(
     fetchFacets: none,
     fetchOptions: none,
     fetchGroups: async () => ({ groups: [], source: "live", truncated: false }),
-    fetchNarrowed: async () => null,
     fetchLimits: async () => null,
     fetchExport: async () => "",
     fetchTransitions: none,

@@ -9,7 +9,7 @@ import {
 } from "@kikstart/query-grid";
 import { createHttpSource, type ErrorBody } from "@kikstart/query-grid/http";
 
-import { TEST_DEF } from "./grid-def.fixture.ts";
+import { OPEN_DEF, TEST_DEF } from "./grid-def.fixture.ts";
 import {
   createGridHandler,
   type GridHandlerConfig,
@@ -57,7 +57,7 @@ function createHandler(
 } {
   const recorded = recordingExecutor(rows);
   const handler = createGridHandler({
-    def: TEST_DEF,
+    def: OPEN_DEF,
     execute: recorded.execute,
     basePath: BASE_PATH,
     ...extra,
@@ -129,21 +129,18 @@ describe("the routes", () => {
       { field: "total", available: true, sum: 900, rows: 3, source: "live" },
       { field: "number", available: true, sum: 3003, rows: 3, source: "live" },
     ]);
-    const over = createHandler([{ count: 10001, total_sum: 1, number_sum: 1 }]);
-    const refused = {
-      available: false,
-      code: "over_cap",
-      params: { cap: 10000 },
-    };
+    const off = createHandler([], { def: TEST_DEF });
+    const refused = { available: false, code: "totals_unindexed", params: {} };
     expect(
-      await (await over.handle("/total?f.region.any_of=north")).json(),
+      await (await off.handle("/total?f.region.any_of=north")).json(),
     ).toEqual([
       { field: "total", ...refused },
       { field: "number", ...refused },
     ]);
+    expect(off.sent).toEqual([]);
   });
 
-  test("/facets reads the aggregate, never under a field's own filter, and nothing the aggregate cannot answer", async () => {
+  test("/facets counts each field with options under the other filters, live, and is refused with every operation not allowed", async () => {
     const counts = [
       { value: "open", count: 30, total_sum: 9000, number_sum: 30030 },
     ];
@@ -157,12 +154,21 @@ describe("the routes", () => {
         count: 30,
         sums: { total: 9000, number: 30030 },
       },
+      {
+        field: "region",
+        value: "open",
+        count: 30,
+        sums: { total: 9000, number: 30030 },
+      },
     ]);
     expect(sent[0].values).toEqual([]);
-    expect(sent[0].text).toEndWith("FROM thing_status_counts GROUP BY status");
-    const other = await handle("/facets?f.region.any_of=north");
-    expect(await other.json()).toEqual([]);
-    expect(sent).toHaveLength(1);
+    expect(sent[0].text).toEndWith("GROUP BY t.status");
+    expect(sent[1].values).toEqual(["open"]);
+    const off = createHandler([], { def: TEST_DEF });
+    const refused = await off.handle("/facets");
+    expect(refused.status).toBe(400);
+    expect(((await refused.json()) as ErrorBody).code).toBe("facets_unindexed");
+    expect(off.sent).toEqual([]);
   });
 
   test("/options and /transitions answer from the host hooks", async () => {
@@ -214,7 +220,7 @@ describe("the URL codec", () => {
   });
 
   test("the client source and the handler speak the same routes", async () => {
-    const { handle, sent } = createHandler([{ count: 7 }]);
+    const { handle, sent } = createHandler([{ count: 7 }], { def: TEST_DEF });
     const fetched: string[] = [];
     const original = globalThis.fetch;
     globalThis.fetch = (async (
@@ -246,11 +252,14 @@ describe("the URL codec", () => {
       expect(sent[0].values).toEqual([["north", "south"]]);
       await expect(
         source.fetchPage(
-          { ...query, sort: [{ field: "total", direction: "asc" }] },
+          { ...query, sort: [{ field: "name", direction: "asc" }] },
           50,
           signal,
         ),
-      ).rejects.toMatchObject({ code: "unindexed_query", params: {} });
+      ).rejects.toMatchObject({
+        code: "sort_unindexed",
+        params: { field: "name" },
+      });
     } finally {
       globalThis.fetch = original;
     }
@@ -265,17 +274,35 @@ describe("refusals", () => {
     return (await response.json()) as ErrorBody;
   }
 
-  test("an unindexed query is a 400 with a code and no SQL", async () => {
-    const { handle, sent } = createHandler([]);
-    const response = await handle("?f.region.any_of=north&sort=total.asc");
+  test("with every operation not allowed, an unindexed query is a 400 with its reason code and no SQL", async () => {
+    const { handle, sent } = createHandler([], { def: TEST_DEF });
+    const response = await handle("?f.name.not_equals=Ann");
     expect(response.status).toBe(400);
     expect(await readError(response)).toEqual({
       error: "unindexed_query",
-      message: "unindexed_query",
-      code: "unindexed_query",
-      params: {},
+      message: "filter_unindexed field=name op=not_equals",
+      code: "filter_unindexed",
+      params: { field: "name", op: "not_equals" },
     });
+    const cases: [string, string][] = [
+      ["?q=smith", "search_unindexed"],
+      [
+        "?f.status.any_of=open&f.region.any_of=north&match=any",
+        "combine_unindexed",
+      ],
+      ["?sort=name.asc", "sort_unindexed"],
+      ["/count?f.status.any_of=open&exact=1", "count_unindexed"],
+      ["/groups?group=status", "group_unindexed"],
+    ];
+    for (const [path, code] of cases) {
+      const refused = await handle(path);
+      expect(refused.status).toBe(400);
+      expect((await readError(refused)).code).toBe(code);
+    }
     expect(sent).toEqual([]);
+    const indexed = await handle("?f.region.any_of=north&sort=total.asc");
+    expect(indexed.status).toBe(200);
+    expect(sent).toHaveLength(1);
   });
 
   test("a value list past the cap is a 400 with the cap in params", async () => {
@@ -327,28 +354,17 @@ describe("refusals", () => {
     expect(sent).toEqual([]);
   });
 
-  test("a search past its budget is a 400 too_broad", async () => {
-    const canceled: SqlExecutor = async () => {
-      throw Object.assign(new Error("canceling statement"), { code: "57014" });
-    };
-    const handler = createGridHandler({ def: TEST_DEF, execute: canceled });
-    const response = await handler(new Request(`${ORIGIN}${BASE_PATH}?q=---`));
-    expect(response.status).toBe(400);
-    expect((await readError(response)).error).toBe("too_broad");
-  });
-
   test("every read runs under the signal of its request", async () => {
     const signals: (AbortSignal | undefined)[] = [];
     const execute: SqlExecutor = async <T extends object>(
       _sql: SqlQuery,
-      _settings?: string[],
       signal?: AbortSignal,
     ) => {
       signals.push(signal);
       return [{ value: "open", count: 1, total_sum: 1, number_sum: 1 }] as T[];
     };
     const handler = createGridHandler({
-      def: TEST_DEF,
+      def: OPEN_DEF,
       execute,
       basePath: BASE_PATH,
       options: async (_field, _search, signal) => {
@@ -376,10 +392,10 @@ describe("refusals", () => {
       expect((await handler(request)).status).toBe(200);
       expect(signals.at(-1)).toBe(request.signal);
     }
-    expect(signals).toHaveLength(paths.length);
+    expect(signals).toHaveLength(paths.length + 1);
   });
 
-  test("a request aborted mid-query is no too_broad, no 500 and no report", async () => {
+  test("a request aborted mid-query is no refusal, no 500 and no report", async () => {
     const reported: unknown[] = [];
     const controller = new AbortController();
     const canceled: SqlExecutor = async () => {
@@ -387,7 +403,7 @@ describe("refusals", () => {
       throw Object.assign(new Error("canceling statement"), { code: "57014" });
     };
     const handler = createGridHandler({
-      def: TEST_DEF,
+      def: OPEN_DEF,
       execute: canceled,
       onError: (error) => reported.push(error),
     });
@@ -406,7 +422,7 @@ describe("refusals", () => {
   test("the abort's own reason is not reported, whatever a server calls it", async () => {
     const reported: unknown[] = [];
     const controller = new AbortController();
-    const aborting: SqlExecutor = async (_sql, _settings, signal) => {
+    const aborting: SqlExecutor = async (_sql, signal) => {
       controller.abort(
         Object.assign(new Error(""), { name: "ResponseAborted" }),
       );
@@ -534,9 +550,7 @@ describe("routing without a base path", () => {
     const { execute, sent } = recordingExecutor([{ count: 1 }]);
     const handler = createGridHandler({ def: TEST_DEF, execute });
     const count = await handler(new Request(`${ORIGIN}/any/where/count`));
-    expect(((await count.json()) as { source: string }).source).toBe(
-      "aggregate",
-    );
+    expect(((await count.json()) as { source: string }).source).toBe("capped");
     const page = await handler(new Request(`${ORIGIN}/any/where`));
     expect(page.status).toBe(200);
     expect(sent).toHaveLength(2);
@@ -544,15 +558,17 @@ describe("routing without a base path", () => {
 });
 
 describe("limits", () => {
-  test("/limits answers the defaults when the host sets none", async () => {
+  test("/limits answers the defaults when the def sets none", async () => {
     const { handle, sent } = createHandler([]);
     const response = await handle("/limits");
     expect(await response.json()).toEqual(DEFAULT_LIMITS);
     expect(sent).toEqual([]);
   });
 
-  test("/limits answers the host's limits and the source reads them", async () => {
-    const { handle } = createHandler([], { limits: { countCap: 250 } });
+  test("/limits answers the def's limits and the source reads them", async () => {
+    const { handle } = createHandler([], {
+      def: { ...OPEN_DEF, countCap: 250 },
+    });
     const response = await handle("/limits");
     expect(await response.json()).toEqual({ ...DEFAULT_LIMITS, countCap: 250 });
     const original = globalThis.fetch;
@@ -567,50 +583,25 @@ describe("limits", () => {
     }
   });
 
-  test("every limit shapes its own statement", async () => {
-    const settings: (string[] | undefined)[] = [];
-    const sent: SqlQuery[] = [];
-    const execute: SqlExecutor = async <T extends object>(
-      sql: SqlQuery,
-      given?: string[],
-    ) => {
-      sent.push(sql);
-      settings.push(given);
-      return [{ count: 3 }] as T[];
-    };
-    const handler = createGridHandler({
-      def: TEST_DEF,
-      execute,
-      basePath: BASE_PATH,
-      limits: {
-        pageLimit: 40,
-        countCap: 250,
-        searchLimit: 30,
-        searchBudgetMs: 75,
-      },
+  test("every limit on the def shapes its own statement", async () => {
+    const { handle, sent } = createHandler([{ count: 3 }], {
+      def: { ...OPEN_DEF, pageLimit: 40, countCap: 250 },
     });
-    const get = (path: string) =>
-      handler(new Request(`${ORIGIN}${BASE_PATH}${path}`));
-    await get("");
-    await get("/count?f.region.any_of=north");
-    await get("?q=smith");
-    await get("/count?q=smith");
+    await handle("");
+    await handle("/count?f.region.any_of=north");
+    await handle("?q=smith");
     expect(sent[0].text).toEndWith("LIMIT 41");
     expect(sent[1].text).toContain("LIMIT 251");
-    expect(sent[2].text).toEndWith("LIMIT 31");
-    expect(sent[3].text).toContain("LIMIT 31");
-    expect(settings[2]).toContain("statement_timeout = 75");
-    expect(settings[0]).toBeUndefined();
+    expect(sent[2].text).toEndWith("LIMIT 41");
   });
 
   test("a limit that is no positive integer fails when the handler is made", () => {
     expect(() =>
       createGridHandler({
-        def: TEST_DEF,
+        def: { ...TEST_DEF, countCap: -1 },
         execute: async () => [],
-        limits: { narrowLimit: -1 },
       }),
-    ).toThrow("narrowLimit");
+    ).toThrow("countCap");
   });
 });
 
@@ -684,95 +675,28 @@ describe("intent the browser resolves", () => {
   });
 });
 
-describe("search with equality filters", () => {
-  function recording(rows: object[]) {
-    const sent: SqlQuery[] = [];
-    const settings: (string[] | undefined)[] = [];
-    const execute: SqlExecutor = async <T extends object>(
-      sql: SqlQuery,
-      given?: string[],
-    ) => {
-      sent.push(sql);
-      settings.push(given);
-      return rows as T[];
-    };
-    const handler = createGridHandler({
-      def: TEST_DEF,
-      execute,
-      basePath: BASE_PATH,
-    });
-    return {
-      sent,
-      settings,
-      get: (path: string) =>
-        handler(new Request(`${ORIGIN}${BASE_PATH}${path}`)),
-    };
-  }
-
-  test("the filters AND with the search, under the search budget and limit", async () => {
-    const { get, sent, settings } = recording([ROW]);
-    const response = await get(
-      "?q=smith&f.status.any_of=open&f.region.any_of=north&f.region.any_of=south",
+describe("search with every operation allowed", () => {
+  test("the search ANDs with any filter, in the grid's order, and the count and totals follow it", async () => {
+    const { handle, sent } = createHandler([
+      { count: 7, total_sum: 1, number_sum: 2 },
+    ]);
+    const response = await handle(
+      "?q=smith&f.status.any_of=open&f.name.not_equals=Ann&sort=total.asc",
     );
     expect(response.status).toBe(200);
     expect(sent[0].text).toContain(
-      "WHERE t.status = $1::text AND t.region = ANY($2::text[]) AND (t.name || ' ' || t.number::text) ILIKE $3 LIMIT 501",
+      "WHERE t.status = $1::text AND t.name IS DISTINCT FROM $2 AND (t.name || ' ' || t.number::text) ILIKE $3 ORDER BY t.total ASC, t.id ASC",
     );
-    expect(sent[0].text).not.toContain("ORDER BY");
-    expect(sent[0].values).toEqual(["open", ["north", "south"], "%smith%"]);
-    expect(settings[0]).toContain("statement_timeout = 120");
-  });
-
-  test("the count and the totals are capped at the search limit, never read from the counter", async () => {
-    const { get, sent } = recording([
-      { count: 7, total_sum: 1, number_sum: 2 },
-    ]);
-    const count = await get("/count?q=smith&f.status.any_of=open");
+    expect(sent[0].values).toEqual(["open", "Ann", "%smith%"]);
+    const count = await handle("/count?q=smith&f.status.any_of=open&exact=1");
     expect(await count.json()).toEqual({
       count: 7,
       capped: false,
-      source: "capped",
+      source: "exact",
     });
-    expect(sent[0].text).toContain("LIMIT 501");
-    const total = await get("/total?q=smith&f.status.any_of=open");
+    const total = await handle("/total?q=smith&f.status.any_of=open");
     expect(((await total.json()) as { source: string }[])[0].source).toBe(
       "live",
     );
-    expect(sent[1].text).toContain("LIMIT 501");
-  });
-
-  test("an empty value and several values combine with the search too", async () => {
-    const def = {
-      ...TEST_DEF,
-      indexes: [
-        ...TEST_DEF.indexes,
-        { filter: ["note"], sort: ["created_at"] },
-      ],
-    };
-    const sent: SqlQuery[] = [];
-    const handler = createGridHandler({
-      def,
-      execute: async <T extends object>(sql: SqlQuery) => {
-        sent.push(sql);
-        return [] as T[];
-      },
-      basePath: BASE_PATH,
-    });
-    const response = await handler(
-      new Request(`${ORIGIN}${BASE_PATH}?q=smith&f.note.blank=`),
-    );
-    expect(response.status).toBe(200);
-    expect(sent[0].text).toContain("WHERE t.note IS NULL AND (");
-  });
-
-  test("a range beside the search, and a filter on a field no index holds, are refused", async () => {
-    const { get, sent } = recording([]);
-    const ranged = await get(
-      "?q=smith&f.created_at.greater_or_equal=2026-01-01",
-    );
-    expect(ranged.status).toBe(400);
-    const unindexed = await get("?q=smith&f.name.equals=Ann");
-    expect(unindexed.status).toBe(400);
-    expect(sent).toEqual([]);
   });
 });

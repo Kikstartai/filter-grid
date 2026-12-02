@@ -75,7 +75,8 @@ export {
   FIELD_TONES,
   FIELD_TYPES,
   getLaneField,
-  listAggregateBy,
+  isAllOperationsAllowed,
+  listFacetFields,
   listSearchFields,
   getField,
   getFieldLabel,
@@ -148,10 +149,6 @@ export {
   listAllowedOps,
   listFilterFields,
   type DataSourceCapabilities,
-  type AvailabilityContext,
-  type NarrowedResult,
-  type NarrowedState,
-  type SizeResult,
 } from "./model/capabilities.ts";
 export {
   canExpandNoneOf,
@@ -260,33 +257,22 @@ export {
   type RowsState,
 } from "./model/row-store.ts";
 export {
-  gridDefCapabilities,
-  isAggregateFilter,
-  isAggregateQuery,
-  isGroupShape,
-  isSubgroupAnswered,
-  listSubgroupFields,
-  isGroupField,
-  isGroupNarrowed,
+  hasFilterOps,
+  hasValidSort,
+  indexId,
   isCombineOr,
+  isGroupField,
+  isGroupShape,
+  isOpIndexed,
   isOverlapField,
-  isQueryBudgeted,
-  isQueryIndexed,
   isQueryRunnable,
   isTextField,
-  hasFilterOps,
   listFilterOps,
+  listGridCapabilities,
   listGroupFields,
-  planQuery,
-  TEXT_INDEX_MIN_LENGTH,
-  withoutFilters,
-  listSortFields,
-  getIndex,
-  hasValidSort,
   listSortOrders,
   listThenByFields,
-  indexId,
-  type QueryPlan,
+  validateQueryIndexes,
 } from "./model/indexes.ts";
 export {
   INDEX_RULE_CODES,
@@ -325,11 +311,6 @@ export {
 } from "./model/reorder.ts";
 export { sortRows } from "./model/sort-rows.ts";
 export {
-  normalizeStoredGridDef,
-  type StoredDefOptions,
-  type StoredDefResult,
-} from "./model/stored-def.ts";
-export {
   createEmitter,
   createStore,
   type Emitter,
@@ -338,11 +319,6 @@ export {
 } from "./model/store.ts";
 export { createLabelStore, type LabelStore } from "./model/label-store.ts";
 export { createLimitsStore, type LimitsStore } from "./model/limits-store.ts";
-export {
-  createAvailabilityStore,
-  initialAvailabilityContext,
-  type AvailabilityStore,
-} from "./model/availability-store.ts";
 export {
   createCountStore,
   createFacetStore,
@@ -358,7 +334,7 @@ export {
   DEFAULT_LIMITS,
   PAGE_LIMIT_MAX,
   resolveLimits,
-  type GridLimits,
+  type Limits,
   type SourceLimits,
 } from "./model/limits.ts";
 export {

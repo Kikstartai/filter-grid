@@ -4,8 +4,7 @@ export const TEST_DEF: PostgresGridDef = {
   id: "things",
   table: "things",
   defaultSort: [{ field: "created_at", direction: "desc" }],
-  aggregateBy: ["status"],
-  aggregateTable: "thing_status_counts",
+  allowAllOperations: false,
   laneField: "status",
   totalFields: ["total", "number"],
   fields: [
@@ -51,4 +50,9 @@ export const TEST_DEF: PostgresGridDef = {
     { filter: ["status"], sort: ["total"] },
     { filter: ["region"], sort: ["created_at"] },
   ],
+};
+
+export const OPEN_DEF: PostgresGridDef = {
+  ...TEST_DEF,
+  allowAllOperations: true,
 };

@@ -48,7 +48,7 @@ export const TEST_GRID_DEF: BaseGridDef = {
   id: "things",
   fields: TEST_FIELDS,
   defaultSort: [{ field: "created_at", direction: "desc" }],
-  aggregateBy: ["status"],
+
   laneField: "status",
   searchFields: ["name"],
 };

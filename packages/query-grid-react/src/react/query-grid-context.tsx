@@ -14,7 +14,6 @@ import type {
   GridView,
   LabelStore,
   LimitsStore,
-  AvailabilityStore,
   QueryAction,
   QueryScope,
   QueryStore,
@@ -42,7 +41,6 @@ export interface QueryGridState {
   facet: FacetStore;
   label: LabelStore;
   limits: LimitsStore;
-  availability: AvailabilityStore;
   columns: ColumnStore;
   views: SavedViewStore;
   selection: Store<SelectionState>;

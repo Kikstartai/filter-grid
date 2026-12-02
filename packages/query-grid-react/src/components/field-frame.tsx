@@ -15,6 +15,24 @@ export interface FieldFrameProps extends ControlState {
 
 export const ReasonDisplayContext = createContext(false);
 
+export interface ReachableState {
+  disabled?: boolean;
+  readOnly?: boolean;
+  "aria-disabled"?: true;
+  "aria-description"?: string;
+}
+
+// A disabled control leaves the tab order, so one with a reason stays focusable as read-only and carries the reason as its description, for the keyboard and a screen reader alike.
+export function toReachableState(
+  disabled: boolean | undefined,
+  reason: string | null | undefined,
+): ReachableState {
+  if (!disabled || !reason) {
+    return { disabled };
+  }
+  return { readOnly: true, "aria-disabled": true, "aria-description": reason };
+}
+
 function FieldReason({ reason }: Pick<ControlState, "reason">) {
   const shown = use(ReasonDisplayContext);
   if (!shown || !reason) {

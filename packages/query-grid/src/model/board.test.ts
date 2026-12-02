@@ -12,9 +12,9 @@ import {
 } from "./grid-def.fixture.ts";
 import { SourceError } from "./problems.ts";
 import { defaultQuery } from "./query-actions.ts";
-import { gridDefCapabilities } from "./indexes.ts";
+import { listGridCapabilities } from "./indexes.ts";
 
-const CAPABILITIES = gridDefCapabilities({
+const CAPABILITIES = listGridCapabilities({
   ...TEST_DEF,
   indexes: TEST_INDEXES,
 });
@@ -106,20 +106,37 @@ describe("lane queries", () => {
     ).toEqual(["done"]);
   });
 
-  test("a search or an unanswerable lane leaves no board", () => {
+  test("Match any, or a lane the source cannot answer, leaves no board", () => {
+    const either: QueryState = {
+      ...BASE,
+      combine: "or",
+      filters: [
+        { field: "region", op: "any_of", values: ["north"] },
+        { field: "name", op: "contains", value: "a" },
+      ],
+    };
+    expect(getLaneQueries(TEST_DEF, either, CAPABILITIES)).toBeNull();
+    const off = listGridCapabilities({
+      ...TEST_DEF,
+      allowAllOperations: false,
+      indexes: TEST_INDEXES,
+    });
     expect(
-      getLaneQueries(TEST_DEF, { ...BASE, search: "abc" }, CAPABILITIES),
+      getLaneQueries(TEST_DEF, { ...BASE, search: "abc" }, off),
     ).toBeNull();
     expect(
       getLaneQueries(
         TEST_DEF,
         {
           ...BASE,
-          filters: [{ field: "region", op: "any_of", values: ["north"] }],
+          filters: [{ field: "name", op: "contains", value: "a" }],
         },
-        CAPABILITIES,
+        off,
       ),
     ).toBeNull();
+    expect(
+      getLaneQueries(TEST_DEF, { ...BASE, search: "abc" }, CAPABILITIES),
+    ).not.toBeNull();
   });
 });
 
@@ -176,5 +193,59 @@ describe("the board", () => {
     const refused = board.move({ id: "c", from: "done", to: "open", index: 0 });
     await expect(refused).rejects.toThrow();
     expect(board.getState()).toBe(before);
+  });
+});
+
+describe("lane counts", () => {
+  const countSource = (exact: boolean[], allowsAllOperations: boolean) =>
+    createTestSource(
+      { ...CAPABILITIES, allowsAllOperations },
+      {
+        fetchTransitions: async () => [["open", "done"]],
+        changeLane: async (id, to) => ({ id, status: to }),
+        fetchCount: async (query, wanted) => {
+          exact.push(wanted);
+          const lane = query.filters.find(
+            (filter) => filter.field === "status",
+          );
+          const value = lane && "values" in lane ? lane.values[0] : null;
+          const count = ROWS.filter((row) => row.status === value).length;
+          return wanted
+            ? { count, capped: false, source: "exact" }
+            : { count, capped: false, source: "capped" };
+        },
+      },
+    );
+
+  test("are exact with every operation allowed, and follow a move between lanes", async () => {
+    const exact: boolean[] = [];
+    const source = countSource(exact, true);
+    const queries = getLaneQueries(TEST_DEF, BASE, source.capabilities);
+    const board = createBoardStore(TEST_DEF, source, queries ?? new Map());
+    board.subscribe(() => undefined);
+    await settle();
+    const counts = () =>
+      Object.fromEntries(
+        [...board.getState().lanes].map(([lane, state]) => [
+          lane,
+          state.count?.count,
+        ]),
+      );
+    expect(counts()).toEqual({ open: 2, done: 1 });
+    expect(exact.every(Boolean)).toBe(true);
+    await board.move({ id: "a", from: "open", to: "done", index: 0 });
+    await settle();
+    expect(exact).toHaveLength(4);
+  });
+
+  test("are capped counts with every operation not allowed", async () => {
+    const exact: boolean[] = [];
+    const source = countSource(exact, false);
+    const queries = getLaneQueries(TEST_DEF, BASE, source.capabilities);
+    const board = createBoardStore(TEST_DEF, source, queries ?? new Map());
+    board.subscribe(() => undefined);
+    await settle();
+    expect(exact).toEqual([false, false]);
+    expect(board.getState().lanes.get("open")?.count?.source).toBe("capped");
   });
 });

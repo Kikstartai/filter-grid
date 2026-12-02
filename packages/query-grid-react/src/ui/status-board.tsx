@@ -24,7 +24,7 @@ import {
   type StatusBoardProps as BaseStatusBoardProps,
 } from "../components/status-board.tsx";
 import { useStoreValue } from "../components/use-store-value.ts";
-import { useFacetState, useQueryState } from "../react/query-grid-hooks.ts";
+import { useQueryState } from "../react/query-grid-hooks.ts";
 import { useGridSelection } from "./data-grid.tsx";
 import {
   useQueryGridActions,
@@ -47,12 +47,10 @@ export interface StatusBoardProps extends Pick<
 
 interface BoardLanesProps extends StatusBoardProps {
   queries: Map<string, QueryState>;
-  showCounts: boolean;
 }
 
 function BoardLanes({
   queries,
-  showCounts,
   titleField,
   detailFields,
   transitions,
@@ -63,7 +61,6 @@ function BoardLanes({
   const messages = useMessages();
   const locale = useLocale();
   const currency = useCurrency();
-  const facetState = useFacetState();
   const [board] = useState(() =>
     createBoardStore(def, source, queries, transitions ?? null),
   );
@@ -101,15 +98,13 @@ function BoardLanes({
       {...selection}
       reorderable={board.reorderable}
       lanes={[...state.lanes].map(([status, lane]) => {
-        const facet = facetState.result.find(
-          (item) => item.field === laneField?.key && item.value === status,
-        );
         return {
           id: status,
           label: laneField
             ? formatValue(laneField, status, locale, currency)
             : status,
-          count: showCounts && facet ? facet.count : null,
+          count: lane.count?.count ?? null,
+          countCapped: lane.count?.capped ?? false,
           rows: lane.rows,
           hasNext: lane.hasNext,
           onEndReached: () => board.loadMore(status),
@@ -142,10 +137,6 @@ export function StatusBoard(props: StatusBoardProps) {
     <BoardLanes
       key={JSON.stringify([...queries.values()])}
       queries={queries}
-      showCounts={source.capabilities.isFacetCountExact(
-        query,
-        def.laneField ?? "",
-      )}
       {...props}
     />
   );

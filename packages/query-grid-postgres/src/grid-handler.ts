@@ -13,13 +13,12 @@ import {
   listEditableFields,
   resolveKeyField,
   listExportFields,
-  resolveLimits,
   type BaseFieldDef,
   type CellEdit,
   type EditFailure,
   type FieldOption,
-  type GridLimits,
   type GridRow,
+  type Limits,
   type OptionSearch,
   type ProblemParams,
   type SaveEditsResult,
@@ -42,7 +41,6 @@ import {
 
 import {
   getGridCount,
-  getNarrowedSizes,
   listFacetCounts,
   listGridGroups,
   listGridPage,
@@ -56,8 +54,8 @@ import {
   listEditFailures,
   type EditCheckRow,
 } from "./edit-sql.ts";
-import { buildMoveSql, QueryRejected } from "./sql-builder.ts";
-import type { PostgresGridDef } from "./storage.ts";
+import { QueryRejected } from "./sql-builder.ts";
+import { resolveGridLimits, type PostgresGridDef } from "./storage.ts";
 
 type Route = "page" | SubRoute;
 
@@ -75,6 +73,7 @@ const CLIENT_CLOSED_REQUEST = 499;
 export interface GridMoves {
   transitions: (signal: AbortSignal) => Promise<[string, string][]>;
   change: (id: string, to: string) => Promise<GridRow>;
+  reorder?: (move: ReorderBody) => Promise<GridRow[]>;
 }
 
 export interface GridEdit {
@@ -89,7 +88,6 @@ export interface GridHandlerConfig {
   def: PostgresGridDef;
   execute: SqlExecutor;
   basePath?: string;
-  limits?: Partial<GridLimits>;
   options?: (
     field: string,
     search: OptionSearch,
@@ -119,7 +117,7 @@ function resolveRoute(pathname: string, basePath?: string): Route | null {
   return SUB_ROUTES.find((route) => route === rest) ?? null;
 }
 
-function readLimit(raw: string | null, limits: GridLimits): number {
+function readLimit(raw: string | null, limits: Limits): number {
   if (raw === null) {
     return limits.pageLimit;
   }
@@ -254,20 +252,16 @@ async function readReorder(
   return { id, after, before, lane };
 }
 
-// A lane change always goes through the application's hook, so its checks and side effects run; a failed place write after it leaves the row in its new lane at a valid order value.
+// A lane change always goes through the application's change hook, so its checks and side effects run before the application places the row.
 async function moveRow(
-  def: PostgresGridDef,
-  execute: SqlExecutor,
-  moves: GridMoves | undefined,
+  moves: GridMoves,
+  reorder: NonNullable<GridMoves["reorder"]>,
   move: ReorderBody,
 ): Promise<GridRow[]> {
   if (move.lane !== undefined) {
-    if (!moves) {
-      throw new QueryRejected("not_found");
-    }
     await moves.change(move.id, move.lane);
   }
-  const changed = await execute<GridRow>(buildMoveSql(def, move));
+  const changed = await reorder(move);
   if (changed.length === 0) {
     throw new QueryRejected("move_conflict");
   }
@@ -474,7 +468,7 @@ async function exportResponse(
 
 export function createGridHandler(config: GridHandlerConfig): GridHandler {
   const { def, execute } = config;
-  const limits = resolveLimits(config.limits);
+  const limits = resolveGridLimits(def);
   const report = config.onError ?? ((error: unknown) => console.error(error));
 
   const answer = async (route: Route, request: Request): Promise<unknown> => {
@@ -488,7 +482,6 @@ export function createGridHandler(config: GridHandlerConfig): GridHandler {
           decodeQuery(def, params),
           readLimit(params.get(LIMIT_PARAM), limits),
           signal,
-          limits,
         );
       case "count":
         return getGridCount(
@@ -497,16 +490,9 @@ export function createGridHandler(config: GridHandlerConfig): GridHandler {
           decodeQuery(def, params),
           params.get(EXACT_PARAM) === "1",
           signal,
-          limits,
         );
       case "total":
-        return listGridTotals(
-          def,
-          execute,
-          decodeQuery(def, params),
-          signal,
-          limits,
-        );
+        return listGridTotals(def, execute, decodeQuery(def, params), signal);
       case "facets":
         return listFacetCounts(def, execute, decodeQuery(def, params), signal);
       case "options":
@@ -522,21 +508,7 @@ export function createGridHandler(config: GridHandlerConfig): GridHandler {
           signal,
         );
       case "groups":
-        return listGridGroups(
-          def,
-          execute,
-          decodeQuery(def, params),
-          signal,
-          limits,
-        );
-      case "narrowed":
-        return getNarrowedSizes(
-          def,
-          execute,
-          decodeQuery(def, params),
-          signal,
-          limits,
-        );
+        return listGridGroups(def, execute, decodeQuery(def, params), signal);
       case "limits": {
         const editable = listEditable(config);
         const declared: SourceLimits =
@@ -550,13 +522,7 @@ export function createGridHandler(config: GridHandlerConfig): GridHandler {
         return exportResponse(
           def,
           listExportColumns(def, params.get(COLUMNS_PARAM)),
-          walkExportPages(
-            def,
-            execute,
-            decodeQuery(def, params),
-            signal,
-            limits,
-          ),
+          walkExportPages(def, execute, decodeQuery(def, params), signal),
           (error) => {
             if (!signal.aborted) {
               report(error);
@@ -576,11 +542,12 @@ export function createGridHandler(config: GridHandlerConfig): GridHandler {
         return config.moves.change(move.id, move.to);
       }
       case "order": {
-        if (!getReorderField(def)) {
+        const reorder = config.moves?.reorder;
+        if (!getReorderField(def) || !config.moves || !reorder) {
           throw new QueryRejected("not_found");
         }
         const move = await readReorder(def, request);
-        return moveRow(def, execute, config.moves, move);
+        return moveRow(config.moves, reorder, move);
       }
       case "edit":
         if (!config.edit) {

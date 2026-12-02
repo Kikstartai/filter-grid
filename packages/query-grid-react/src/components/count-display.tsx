@@ -25,17 +25,20 @@ export interface CountDisplayProps {
   status: LoadStatus;
   value: CountValue | null;
   onRequestExact?: () => void;
+  exactReason?: string | null;
 }
 
 interface ExactCountButtonProps {
   capped: boolean;
   loading: boolean;
+  reason: string | null;
   onRequestExact?: () => void;
 }
 
 function ExactCountButton({
   capped,
   loading,
+  reason,
   onRequestExact,
 }: ExactCountButtonProps) {
   const messages = useMessages();
@@ -43,7 +46,14 @@ function ExactCountButton({
     return null;
   }
   return (
-    <Button data-count-exact disabled={loading} onClick={onRequestExact}>
+    <Button
+      data-count-exact
+      disabled={loading || reason !== null}
+      focusableWhenDisabled={reason !== null}
+      aria-description={reason ?? undefined}
+      title={reason ?? undefined}
+      onClick={onRequestExact}
+    >
       {loading ? messages.counting : messages.exactCount}
     </Button>
   );
@@ -53,6 +63,7 @@ export function CountDisplay({
   status,
   value,
   onRequestExact,
+  exactReason = null,
 }: CountDisplayProps) {
   const messages = useMessages();
   const locale = useLocale();
@@ -87,6 +98,7 @@ export function CountDisplay({
       <ExactCountButton
         capped={capped}
         loading={status === "loading"}
+        reason={exactReason}
         onRequestExact={onRequestExact}
       />
     </div>

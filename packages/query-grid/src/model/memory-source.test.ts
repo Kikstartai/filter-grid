@@ -129,7 +129,11 @@ describe("the in-memory source", () => {
       signal,
     );
     expect(
-      Object.fromEntries(facets.map((facet) => [facet.value, facet.count])),
+      Object.fromEntries(
+        facets
+          .filter((facet) => facet.field === "status")
+          .map((facet) => [facet.value, facet.count]),
+      ),
     ).toEqual({ done: 10, open: 10 });
     const done = facets.find((facet) => facet.value === "done");
     const rows = ROWS.filter(
@@ -161,14 +165,15 @@ describe("the in-memory source", () => {
       },
       signal,
     );
-    expect(facets.reduce((sum, facet) => sum + facet.count, 0)).toBe(40);
+    expect(
+      facets
+        .filter((facet) => facet.field === "status")
+        .reduce((sum, facet) => sum + facet.count, 0),
+    ).toBe(40);
   });
 
-  test("each aggregated field gets its own counts, following the others' filters", async () => {
-    const both = createMemorySource(
-      { ...TEST_DEF, aggregateBy: ["status", "region"] },
-      ROWS,
-    );
+  test("each field with options gets its own counts, following the others' filters", async () => {
+    const both = createMemorySource(TEST_DEF, ROWS);
     const facets = await both.fetchFacets(
       {
         ...BASE,
@@ -197,7 +202,10 @@ describe("the in-memory source", () => {
     );
     expect(
       await createMemorySource(
-        { ...TEST_DEF, aggregateBy: undefined },
+        {
+          ...TEST_DEF,
+          fields: TEST_DEF.fields.filter((field) => !field.options),
+        },
         ROWS,
       ).fetchFacets(BASE, signal),
     ).toEqual([]);

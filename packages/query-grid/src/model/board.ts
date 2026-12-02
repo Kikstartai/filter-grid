@@ -1,8 +1,7 @@
-import type { DataSource } from "./data-source.ts";
+import type { CountResult, DataSource } from "./data-source.ts";
 import type { Listener } from "./store.ts";
 import {
   getLaneField,
-  getField,
   readRowKey,
   type BaseGridDef,
   type GridRow,
@@ -11,7 +10,8 @@ import { listFieldFilters, type QueryState } from "./query-state.ts";
 import type { DataSourceCapabilities } from "./capabilities.ts";
 import { listKeptValues } from "./filter-values.ts";
 import { isCombineOr } from "./indexes.ts";
-import { listFixedValues, resolveFieldKind } from "./operators.ts";
+import { listFixedValues } from "./operators.ts";
+import { createQueryResource, type QueryResource } from "./query-resource.ts";
 import { createQueryStore } from "./query-store.ts";
 import { isManualOrder, listManualOrder, type RowMove } from "./reorder.ts";
 import { createRowStore, type RowStore } from "./row-store.ts";
@@ -32,6 +32,7 @@ export interface BoardMove {
 export interface BoardLaneState {
   rows: GridRow[];
   hasNext: boolean;
+  count: CountResult | null;
 }
 
 export interface BoardState {
@@ -90,13 +91,7 @@ export function getLaneQueries(
   const own = listFieldFilters(query, field.key);
   const others = query.filters.filter((filter) => filter.field !== field.key);
   const statuses = listKeptValues(field, own, listFixedValues(field) ?? []);
-  const plain = others.every((filter) => {
-    const target = getField(def, filter.field);
-    return target !== null && resolveFieldKind(target) === "choice";
-  });
-  const combinable =
-    !isCombineOr(query) && (holdsAllRows || (query.search === null && plain));
-  if (!combinable) {
+  if (isCombineOr(query)) {
     return null;
   }
   const laneQueries = (base: QueryState) =>
@@ -135,7 +130,11 @@ function sameLanes(
 ): boolean {
   return [...next].every(([lane, state]) => {
     const known = current.get(lane);
-    return known?.rows === state.rows && known.hasNext === state.hasNext;
+    return (
+      known?.rows === state.rows &&
+      known.hasNext === state.hasNext &&
+      known.count === state.count
+    );
   });
 }
 
@@ -145,23 +144,42 @@ export function createBoardStore(
   laneQueries: Map<string, QueryState>,
   transitions: [string, string][] | null = null,
 ): BoardStore {
-  const rowStores = new Map<string, RowStore>(
-    [...laneQueries].map(([lane, query]) => [
+  const exact = source.capabilities.allowsAllOperations;
+  const rowStores = new Map<string, RowStore>();
+  const counts = new Map<string, QueryResource<CountResult | null>>();
+  for (const [lane, query] of laneQueries) {
+    const laneStore = createQueryStore(
+      def,
+      source.capabilities,
+      query,
+      "board",
+    );
+    rowStores.set(lane, createRowStore(laneStore, source, LANE_PAGE_SIZE));
+    counts.set(
       lane,
-      createRowStore(
-        createQueryStore(def, source.capabilities, query, "board"),
-        source,
-        LANE_PAGE_SIZE,
+      createQueryResource<CountResult | null>(
+        laneStore,
+        (current, signal) => source.fetchCount(current, exact, signal),
+        { initial: null, keepResult: true },
       ),
-    ]),
-  );
+    );
+  }
   const readLanes = () =>
     new Map<string, BoardLaneState>(
       [...rowStores].map(([lane, rowStore]) => {
         const { rows, hasNext } = rowStore.getState();
-        return [lane, { rows, hasNext }];
+        const count = counts.get(lane)?.getState().result ?? null;
+        return [lane, { rows, hasNext, count }];
       }),
     );
+  const recount = (lanes: string[]) => {
+    if (!started) {
+      return;
+    }
+    for (const lane of new Set(lanes)) {
+      counts.get(lane)?.reload();
+    }
+  };
   const store = createStore<BoardState>({
     lanes: readLanes(),
     transitions: transitions ?? transitionLoads.get(source)?.value ?? null,
@@ -191,6 +209,7 @@ export function createBoardStore(
       if (!started) {
         started = true;
         rowStores.forEach((rowStore) => rowStore.subscribe(followLanes));
+        counts.forEach((count) => count.subscribe(followLanes));
         if (!transitions) {
           void followTransitions();
         }
@@ -221,11 +240,15 @@ export function createBoardStore(
         if (ordered) {
           rowStores.get(from)?.reload();
           rowStores.get(to)?.reload();
+          recount([from, to]);
         }
         throw error;
       }
       rowStores.get(from)?.removeRow(id);
       rowStores.get(to)?.insertRow(index, updated);
+      if (from !== to) {
+        recount([from, to]);
+      }
       return updated;
     },
   };

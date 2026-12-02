@@ -694,11 +694,8 @@ describe("each base component mounts alone, with plain props and no provider", (
     expect(html).toContain("(blank) and Ann");
   });
 
-  test("the text editor names its field and operator, and hints at the length its index needs", () => {
-    const ops = [
-      { op: "contains" as const, minLength: 3 },
-      { op: "starts_with" as const, minLength: 3 },
-    ];
+  test("the text editor names its field and operator", () => {
+    const ops = [{ op: "contains" as const }, { op: "starts_with" as const }];
     const short = render(
       <FieldFilter
         field={NAME}
@@ -710,8 +707,7 @@ describe("each base component mounts alone, with plain props and no provider", (
     expect(short).toContain('data-kind="text"');
     expect(short).toContain('aria-label="Name contains"');
     expect(short).toContain('data-filter="name.value"');
-    expect(short).toContain("data-text-hint");
-    expect(short).toContain("<bdi>3 characters or more</bdi>");
+    expect(short).toContain('value="in"');
     const long = render(
       <FieldFilter
         field={NAME}
@@ -722,17 +718,6 @@ describe("each base component mounts alone, with plain props and no provider", (
     );
     expect(long).toContain('aria-label="Name starts with"');
     expect(long).toContain('value="inv"');
-    expect(long).not.toContain("data-text-hint");
-    const idle = render(
-      <FieldFilter
-        field={NAME}
-        ops={ops}
-        filter={null}
-        onFilterChange={noop}
-      />,
-    );
-    expect(idle).toContain('aria-label="Name contains"');
-    expect(idle).not.toContain("data-text-hint");
   });
 
   test("an unavailable FieldFilter carries its reason", () => {
@@ -928,14 +913,14 @@ describe("each base component mounts alone, with plain props and no provider", (
         totals={[
           {
             field: TOTAL,
-            value: { sum: 123456, rows: 2, source: "aggregate" },
+            value: { sum: 123456, rows: 2, source: "live" },
           },
         ]}
       />,
     );
     expect(html).toContain('data-part="grid-totals"');
     expect(html).toContain(
-      'data-type="money" data-total-field="total" data-total="aggregate"',
+      'data-type="money" data-total-field="total" data-total="live"',
     );
     expect(html).toContain("1,234.56");
     expect(html).not.toContain('data-part="grid-total-caption"');
@@ -1116,13 +1101,13 @@ describe("messages", () => {
 
   test("an override keeps the defaults it does not name", () => {
     const html = render(
-      <QueryGridMessagesProvider messages={{ countSources: { exact: "x" } }}>
+      <QueryGridMessagesProvider messages={{ countSources: { capped: "x" } }}>
         <CountDisplay
           status="idle"
-          value={{ count: 7, capped: false, source: "aggregate" }}
+          value={{ count: 7, capped: false, source: "exact" }}
         />
       </QueryGridMessagesProvider>,
     );
-    expect(html).toContain("exact, from the aggregate table");
+    expect(html).toContain("exact count");
   });
 });

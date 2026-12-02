@@ -4,7 +4,6 @@ import type { QueryState } from "@kikstart/query-grid";
 
 import { decodeCursor } from "./cursor.ts";
 import { validateGridDef } from "./index-defs.ts";
-import { listIndexDdl } from "./schema-ddl.ts";
 import { buildPageSql, buildRowSql, toPageResult } from "./sql-builder.ts";
 import type { PostgresGridDef } from "./storage.ts";
 
@@ -72,11 +71,5 @@ describe("a grid keyed on customer_no", () => {
       sortValues: ["2"],
       id: "c-2",
     });
-  });
-
-  test("every ordered index ends with the key column", () => {
-    expect(listIndexDdl(CUSTOMERS_DEF).map((index) => index.ddl)).toEqual([
-      "CREATE INDEX CONCURRENTLY IF NOT EXISTS auto_customers_rank ON customers USING btree (rank, customer_no);",
-    ]);
   });
 });

@@ -53,13 +53,18 @@ export function CombineToggle({
         }}
       >
         <CombineIndicator />
-        <SegmentedControlItem value="and" data-combine="and">
+        <SegmentedControlItem
+          value="and"
+          data-combine="and"
+          aria-description={disabled ? (reason ?? undefined) : undefined}
+        >
           {messages.matchAll}
         </SegmentedControlItem>
         <SegmentedControlItem
           value="or"
           data-combine="or"
           disabled={disabled && value !== "or"}
+          aria-description={disabled ? (reason ?? undefined) : undefined}
         >
           {messages.matchAny}
         </SegmentedControlItem>

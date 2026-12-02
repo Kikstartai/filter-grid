@@ -15,9 +15,7 @@ import {
 import type { ChipItem } from "../components/filter-bar.tsx";
 import {
   formatBoolean,
-  formatList,
   formatOpLabel,
-  formatRows,
   type QueryGridMessages,
 } from "../components/messages.tsx";
 
@@ -35,27 +33,14 @@ export function formatReason(
   messages: QueryGridMessages,
   def: BaseGridDef,
   reason: UnavailableReason,
-  locale: string,
 ): string {
   const label = reason.field
     ? formatSortLabel(messages, def, reason.field)
     : "";
-  const rows = formatRows(messages, reason.rows ?? 0, locale, reason.capped);
-  const narrowBy = formatList(
-    locale,
-    reason.narrowBy.map((key) => getFieldLabel(def, key)),
-    "disjunction",
-  );
-  const blockers = formatList(locale, [
-    ...reason.filters.map((key) =>
-      messages.reasonParts.filter(getFieldLabel(def, key)),
-    ),
-    ...reason.ranges.map((key) =>
-      messages.reasonParts.range(getFieldLabel(def, key)),
-    ),
-    messages.reasonParts.sort(formatSortLabel(messages, def, reason.sort)),
-  ]);
-  return messages.reasons[reason.code]({ label, blockers, rows, narrowBy });
+  const field = reason.field ? getField(def, reason.field) : null;
+  const op =
+    reason.op && field ? formatOpLabel(messages, field, reason.op) : "";
+  return messages.reasons[reason.code]({ label, op });
 }
 
 function formatChipValue(

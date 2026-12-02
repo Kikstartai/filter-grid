@@ -1,6 +1,5 @@
 import {
   getField,
-  isSameSort,
   resolveMaxValues,
   type BaseFieldDef,
   type BaseGridDef,
@@ -13,16 +12,13 @@ import {
   type Filter,
   type QueryState,
 } from "./query-state.ts";
-import { listAllowedOps, type AvailabilityContext } from "./capabilities.ts";
+import { listAllowedOps, type DataSourceCapabilities } from "./capabilities.ts";
 import { canExpandNoneOf } from "./filter-values.ts";
-import { TEXT_INDEX_MIN_LENGTH } from "./indexes.ts";
 import {
   getOperatorShape,
   isLiteralOp,
-  OPERATORS,
   listFixedValues,
   resolveFieldKind,
-  TEXT_MATCH_OPS,
   type FilterOp,
 } from "./operators.ts";
 
@@ -47,38 +43,28 @@ export type QueryAction =
   | { type: "reset" };
 
 export type ReasonCode =
-  | "search_alone"
-  | "search_unordered"
-  | "search_no_combine"
-  | "no_sort_index"
-  | "range_needs_sort"
-  | "no_sort_with"
-  | "no_filter_with"
-  | "no_range_with"
-  | "narrow_first"
-  | "narrow_counting"
-  | "no_group_with"
-  | "subgroup_unaggregated"
-  | "subgroup_filtered"
-  | "no_combine_or"
-  | "sort_limit";
+  | "filter_unindexed"
+  | "sort_unindexed"
+  | "then_by_unindexed"
+  | "sort_limit"
+  | "combine_unindexed"
+  | "search_unindexed"
+  | "group_unindexed"
+  | "count_unindexed"
+  | "totals_unindexed"
+  | "facets_unindexed"
+  | "unavailable";
 
 export interface UnavailableReason {
   code: ReasonCode;
   field: string | null;
-  filters: string[];
-  ranges: string[];
-  sort: string;
-  rows: number | null;
-  capped: boolean;
-  narrowBy: string[];
+  op: FilterOp | null;
 }
 
 export interface OpAvailability {
   op: FilterOp;
   available: boolean;
   reason: UnavailableReason | null;
-  minLength?: number;
 }
 
 export interface Availability {
@@ -89,6 +75,9 @@ export interface Availability {
   groups: string[];
   subgroups: string[];
   search: boolean;
+  exactCount: boolean;
+  totals: boolean;
+  facets: boolean;
 }
 
 export type AvailabilityTarget =
@@ -98,7 +87,10 @@ export type AvailabilityTarget =
   | { kind: "combine" }
   | { kind: "group"; field: string }
   | { kind: "subgroup"; field: string }
-  | { kind: "search" };
+  | { kind: "search" }
+  | { kind: "exactCount" }
+  | { kind: "totals" }
+  | { kind: "facets" };
 
 const PROBE = ["x", "y"];
 const SEARCH_PROBE: QueryAction = { type: "setSearch", value: "xxx" };
@@ -114,22 +106,12 @@ export function defaultQuery(def: BaseGridDef): QueryState {
   };
 }
 
-// A probe stands for any value the control could send: a text one long enough for a text index, a list one the fixed values keep a remainder of.
-export function createProbeFilter(
-  field: BaseFieldDef,
-  op: FilterOp,
-  short = false,
-): Filter {
+// A probe stands for any value the control could send: a list one the fixed values keep a remainder of.
+export function createProbeFilter(field: BaseFieldDef, op: FilterOp): Filter {
   const { key } = field;
   switch (getOperatorShape(op)) {
-    case "one": {
-      const text = resolveFieldKind(field) === "text" && !short;
-      return {
-        field: key,
-        op,
-        value: text ? "x".repeat(TEXT_INDEX_MIN_LENGTH) : "x",
-      } as Filter;
-    }
+    case "one":
+      return { field: key, op, value: "x" } as Filter;
     case "pair":
       return { field: key, op, min: "x", max: "y" } as Filter;
     case "list": {
@@ -233,22 +215,8 @@ function proposeSetFilter(
       return [];
     }
   }
-  const top = { ...query, cursor: null };
-  const replaced = { ...top, filters: replaceFilter(query, filter, at) };
-  if (!isBoundFilter(def, filter)) {
-    return [replaced];
-  }
   return [
-    replaced,
-    {
-      ...top,
-      filters: [
-        ...query.filters.filter(
-          (item) => item.field !== filter.field && !isBoundFilter(def, item),
-        ),
-        filter,
-      ],
-    },
+    { ...query, cursor: null, filters: replaceFilter(query, filter, at) },
   ];
 }
 
@@ -332,7 +300,7 @@ function proposeSubgroup(
   return [{ ...query, cursor: null, group }];
 }
 
-// A change the second level cannot follow keeps the first level alone, so the second level never holds a filter or a sort.
+// A change the second level cannot follow keeps the first level alone.
 function withSubgroupFallback(
   action: QueryAction,
   candidates: QueryState[],
@@ -351,10 +319,9 @@ function proposeAction(
   def: BaseGridDef,
   query: QueryState,
   action: QueryAction,
-  context: AvailabilityContext,
+  capabilities: DataSourceCapabilities,
 ): QueryState[] {
   const top = { ...query, cursor: null };
-  const searchIsOrdered = context.capabilities.searchIsOrdered;
   switch (action.type) {
     case "setFilter":
       return proposeSetFilter(def, query, action.filter, action.at ?? 0);
@@ -375,19 +342,10 @@ function proposeAction(
     case "setSubgroup":
       return proposeSubgroup(query, action.field);
     case "setSort": {
-      const unordered =
-        !searchIsOrdered &&
-        query.search !== null &&
-        !context.allSearchMatchesLoaded;
       const sort = { field: action.field, direction: action.direction };
-      if (unordered) {
-        return isSameSort([sort], def.defaultSort.slice(0, 1))
-          ? [{ ...top, sort: def.defaultSort }]
-          : [];
-      }
       return [
         { ...top, sort: [sort] },
-        ...context.capabilities.sortOrders
+        ...capabilities.sortOrders
           .filter(([first]) => first === action.field)
           .map((fields) => ({
             ...top,
@@ -398,30 +356,14 @@ function proposeAction(
           })),
       ];
     }
-    case "addSort": {
-      const unordered =
-        !searchIsOrdered &&
-        query.search !== null &&
-        !context.allSearchMatchesLoaded;
-      return unordered
-        ? []
-        : proposeAddSort(query, action.field, action.direction);
-    }
+    case "addSort":
+      return proposeAddSort(query, action.field, action.direction);
     case "removeSort":
       return proposeRemoveSort(def, query, action.field);
     case "resetSort":
       return [{ ...top, sort: def.defaultSort }];
     case "setSearch":
-      if (searchIsOrdered) {
-        return [{ ...top, search: action.value }];
-      }
-      return [
-        {
-          ...top,
-          search: action.value,
-          sort: def.defaultSort,
-        },
-      ];
+      return [{ ...top, search: action.value }];
     case "clearSearch":
       return [{ ...top, search: null }, defaultQuery(def)];
     case "reset":
@@ -429,52 +371,16 @@ function proposeAction(
   }
 }
 
-type NarrowFit = "fits" | "over" | "unknown";
-
-function fitNarrowLimit(
-  candidate: QueryState,
-  context: AvailabilityContext,
-): NarrowFit {
-  const { capabilities, narrowed } = context;
-  if (!capabilities.narrowLimited || !capabilities.isNarrowed(candidate)) {
-    return "fits";
-  }
-  const basis = capabilities.narrowBasis(candidate);
-  if (narrowed && basis === narrowed.andBasis) {
-    return narrowed.and.over ? "over" : "fits";
-  }
-  if (narrowed?.or && basis === narrowed.orBasis) {
-    return narrowed.or.over ? "over" : "fits";
-  }
-  return "unknown";
-}
-
-// A set whose size is not known yet may only be entered from a query already running over a narrowed set, where the server has the last word.
-function isAnswerable(
-  query: QueryState,
-  candidate: QueryState,
-  context: AvailabilityContext,
-): boolean {
-  if (!context.capabilities.canRun(candidate)) {
-    return false;
-  }
-  const fit = fitNarrowLimit(candidate, context);
-  return (
-    fit === "fits" ||
-    (fit === "unknown" && context.capabilities.isNarrowed(query))
-  );
-}
-
 export function applyAction(
   def: BaseGridDef,
   query: QueryState,
   action: QueryAction,
-  context: AvailabilityContext,
+  capabilities: DataSourceCapabilities,
 ): QueryState {
   const next = withSubgroupFallback(
     action,
-    proposeAction(def, query, action, context),
-  ).find((candidate) => isAnswerable(query, candidate, context));
+    proposeAction(def, query, action, capabilities),
+  ).find((candidate) => capabilities.canRun(candidate));
   return next ?? query;
 }
 
@@ -482,27 +388,15 @@ function isAvailable(
   def: BaseGridDef,
   query: QueryState,
   action: QueryAction,
-  context: AvailabilityContext,
+  capabilities: DataSourceCapabilities,
 ): boolean {
-  const [first] = proposeAction(def, query, action, context);
+  const [first] = proposeAction(def, query, action, capabilities);
   if (first === undefined) {
     return false;
   }
   return withSubgroupFallback(action, [first]).some((candidate) =>
-    isAnswerable(query, candidate, context),
+    capabilities.canRun(candidate),
   );
-}
-
-function isOpAvailable(
-  def: BaseGridDef,
-  query: QueryState,
-  field: BaseFieldDef,
-  op: FilterOp,
-  context: AvailabilityContext,
-  short = false,
-): boolean {
-  const filter = createProbeFilter(field, op, short);
-  return isAvailable(def, query, { type: "setFilter", filter }, context);
 }
 
 interface OpListing {
@@ -514,312 +408,132 @@ interface OpListing {
 function listOpListings(
   def: BaseGridDef,
   query: QueryState,
-  context: AvailabilityContext,
+  capabilities: DataSourceCapabilities,
 ): OpListing[] {
   return def.fields.flatMap((field) =>
-    listAllowedOps(context.capabilities, field.key).map((op) => ({
+    listAllowedOps(capabilities, field.key).map((op) => ({
       field,
       op,
-      available: isOpAvailable(def, query, field, op, context),
+      available: isAvailable(
+        def,
+        query,
+        { type: "setFilter", filter: createProbeFilter(field, op) },
+        capabilities,
+      ),
     })),
   );
-}
-
-function resolveMinLength(
-  def: BaseGridDef,
-  query: QueryState,
-  listing: OpListing,
-  context: AvailabilityContext,
-): number | undefined {
-  const { field, op, available } = listing;
-  const matched = available && TEXT_MATCH_OPS.includes(op);
-  if (!matched || isOpAvailable(def, query, field, op, context, true)) {
-    return undefined;
-  }
-  return TEXT_INDEX_MIN_LENGTH;
 }
 
 function listCoreAvailability(
   def: BaseGridDef,
   query: QueryState,
-  context: AvailabilityContext,
+  capabilities: DataSourceCapabilities,
 ): Omit<Availability, "filters"> {
+  const all = capabilities.allowsAllOperations;
   return {
-    sorts: context.capabilities.sortFields.filter((field) => {
+    sorts: capabilities.sortFields.filter((field) => {
       const action: QueryAction = { type: "setSort", field, direction: "asc" };
       return withSubgroupFallback(
         action,
-        proposeAction(def, query, action, context),
-      ).some((candidate) => isAnswerable(query, candidate, context));
+        proposeAction(def, query, action, capabilities),
+      ).some((candidate) => capabilities.canRun(candidate));
     }),
-    thenBy: context.capabilities.thenByFields.filter(
+    thenBy: capabilities.thenByFields.filter(
       (field) =>
         !query.sort.some((sort) => sort.field === field) &&
         isAvailable(
           def,
           query,
           { type: "addSort", field, direction: query.sort[0].direction },
-          context,
+          capabilities,
         ),
     ),
     combineOr:
-      context.capabilities.combineOr &&
-      isAvailable(def, query, { type: "setCombine", combine: "or" }, context),
-    groups: context.capabilities.groupFields.filter((field) =>
-      isAvailable(def, query, { type: "setGroup", field }, context),
+      capabilities.combineOr &&
+      all &&
+      isAvailable(
+        def,
+        query,
+        { type: "setCombine", combine: "or" },
+        capabilities,
+      ),
+    groups: capabilities.groupFields.filter((field) =>
+      isAvailable(def, query, { type: "setGroup", field }, capabilities),
     ),
-    subgroups: context.capabilities.subgroupFields.filter(
+    subgroups: capabilities.groupFields.filter(
       (field) =>
         query.group.length > 0 &&
         query.group[0] !== field &&
-        isAvailable(def, query, { type: "setSubgroup", field }, context),
+        isAvailable(def, query, { type: "setSubgroup", field }, capabilities),
     ),
-    search: isAvailable(def, query, SEARCH_PROBE, context),
+    search:
+      capabilities.searchFields.length > 0 &&
+      isAvailable(def, query, SEARCH_PROBE, capabilities),
+    exactCount: all,
+    totals: all,
+    facets: all,
   };
 }
 
 export function listAvailability(
   def: BaseGridDef,
   query: QueryState,
-  context: AvailabilityContext,
+  capabilities: DataSourceCapabilities,
 ): Availability {
   const filters = Object.create(null) as Record<string, OpAvailability[]>;
-  for (const listing of listOpListings(def, query, context)) {
+  for (const listing of listOpListings(def, query, capabilities)) {
     const { field, op, available } = listing;
-    const minLength = resolveMinLength(def, query, listing, context);
     const entry: OpAvailability = {
       op,
       available,
       reason: available
         ? null
         : explainUnavailable(
-            def,
             query,
             { kind: "filter", field: field.key, op },
-            context,
+            capabilities,
           ),
-      ...(minLength === undefined ? {} : { minLength }),
     };
     filters[field.key] = [...(filters[field.key] ?? []), entry];
   }
   return {
     filters,
-    ...listCoreAvailability(def, query, context),
+    ...listCoreAvailability(def, query, capabilities),
   };
 }
 
-function isRangeOp(op: FilterOp): boolean {
-  return OPERATORS[op].kinds.every(
-    (kind) => kind === "number" || kind === "date",
-  );
-}
+const UNINDEXED_CODES: Record<AvailabilityTarget["kind"], ReasonCode> = {
+  filter: "filter_unindexed",
+  sort: "sort_unindexed",
+  thenBy: "then_by_unindexed",
+  combine: "combine_unindexed",
+  search: "search_unindexed",
+  group: "group_unindexed",
+  subgroup: "group_unindexed",
+  exactCount: "count_unindexed",
+  totals: "totals_unindexed",
+  facets: "facets_unindexed",
+};
 
-function describeQuery(
-  query: QueryState,
-  code: ReasonCode,
-  field: string | null,
-): UnavailableReason {
-  const others = query.filters.filter((filter) => filter.field !== field);
-  return {
-    code,
-    field,
-    filters: [
-      ...new Set(
-        others
-          .filter((filter) => !isRangeOp(filter.op))
-          .map((filter) => filter.field),
-      ),
-    ],
-    ranges: [
-      ...new Set(
-        others
-          .filter((filter) => isRangeOp(filter.op))
-          .map((filter) => filter.field),
-      ),
-    ],
-    sort: query.sort[0].field,
-    rows: null,
-    capped: false,
-    narrowBy: [],
-  };
-}
-
-const NARROW_BY_MAX = 2;
-
-function toCandidate(
-  def: BaseGridDef,
-  query: QueryState,
-  target: AvailabilityTarget,
-): QueryState {
-  switch (target.kind) {
-    case "filter": {
-      const field = getField(def, target.field);
-      if (!field) {
-        return query;
-      }
-      const filter = createProbeFilter(field, target.op);
-      return { ...query, filters: replaceFilter(query, filter, 0) };
-    }
-    case "combine":
-      return { ...query, combine: "or" };
-    case "group":
-      return { ...query, group: [target.field] };
-    case "subgroup":
-      return query.group.length === 0
-        ? query
-        : { ...query, group: [query.group[0], target.field] };
-    case "thenBy": {
-      const [first, ...then] = query.sort;
-      return {
-        ...query,
-        sort: [
-          first,
-          ...then.filter((sort) => sort.field !== target.field),
-          { field: target.field, direction: first.direction },
-        ],
-      };
-    }
-    default:
-      return query;
-  }
-}
-
-function listNarrowBy(
-  def: BaseGridDef,
-  query: QueryState,
-  context: AvailabilityContext,
-): string[] {
-  return def.fields
-    .filter(
-      (field) =>
-        resolveFieldKind(field) === "choice" &&
-        listAllowedOps(context.capabilities, field.key).includes("any_of") &&
-        listFieldFilters(query, field.key).length === 0,
-    )
-    .map((field) => field.key)
-    .slice(0, NARROW_BY_MAX);
-}
-
-function explainNarrowing(
-  def: BaseGridDef,
-  query: QueryState,
-  target: AvailabilityTarget,
-  context: AvailabilityContext,
-): UnavailableReason | null {
-  const { capabilities, narrowed } = context;
-  const candidate = toCandidate(def, query, target);
-  if (candidate === query || !capabilities.canRun(candidate)) {
-    return null;
-  }
-  const field = "field" in target ? target.field : null;
-  const fit = fitNarrowLimit(candidate, context);
-  if (fit === "fits") {
-    return null;
-  }
-  if (fit === "unknown" || !narrowed) {
-    return describeQuery(query, "narrow_counting", field);
-  }
-  const size = target.kind === "combine" ? narrowed.or : narrowed.and;
-  return {
-    ...describeQuery(query, "narrow_first", field),
-    rows: size?.rows ?? narrowed.limit,
-    capped: size?.capped ?? true,
-    narrowBy:
-      target.kind === "combine" ? [] : listNarrowBy(def, query, context),
-  };
-}
-
-function explainFilter(
-  def: BaseGridDef,
-  query: QueryState,
-  target: Extract<AvailabilityTarget, { kind: "filter" }>,
-): UnavailableReason {
-  const field = getField(def, target.field);
-  const compared =
-    isRangeOp(target.op) ||
-    (target.op === "equals" &&
-      field !== null &&
-      resolveFieldKind(field) !== "text");
-  if (!compared) {
-    return describeQuery(query, "no_filter_with", target.field);
-  }
-  return describeQuery(
-    query,
-    query.sort[0].field === target.field ? "no_range_with" : "range_needs_sort",
-    target.field,
-  );
-}
-
-function explainSubgroup(
-  query: QueryState,
-  field: string,
-  context: AvailabilityContext,
-): UnavailableReason {
-  const { capabilities } = context;
-  const [lead] = query.group;
-  if (lead === undefined || !capabilities.subgroupFields.includes(lead)) {
-    return describeQuery(query, "subgroup_unaggregated", lead ?? field);
-  }
-  const ungrouped = { ...query, group: [] };
-  if (!capabilities.isFacetCountExact(ungrouped, lead)) {
-    return describeQuery(query, "subgroup_filtered", field);
-  }
-  return describeQuery(query, "no_group_with", field);
-}
-
+// With every operation allowed nothing waits on an index, so the only reasons left are the sort limit and a query the source answers no other way.
 export function explainUnavailable(
-  def: BaseGridDef,
   query: QueryState,
   target: AvailabilityTarget,
-  context: AvailabilityContext,
+  capabilities: DataSourceCapabilities,
 ): UnavailableReason {
-  if (target.kind === "search") {
-    return describeQuery(query, "search_alone", null);
+  const field = "field" in target ? target.field : null;
+  const op = target.kind === "filter" ? target.op : null;
+  const full =
+    target.kind === "thenBy" &&
+    query.sort.length >= SORT_MAX &&
+    !query.sort.some((sort) => sort.field === target.field);
+  if (full) {
+    return { code: "sort_limit", field, op };
   }
-  if (query.search !== null && target.kind === "combine") {
-    return describeQuery(query, "search_no_combine", null);
-  }
-  const narrowing =
-    query.search === null
-      ? explainNarrowing(def, query, target, context)
-      : null;
-  if (narrowing) {
-    return narrowing;
-  }
-  if (target.kind === "combine") {
-    return describeQuery(query, "no_combine_or", null);
-  }
-  if (target.kind === "subgroup") {
-    return explainSubgroup(query, target.field, context);
-  }
-  if (target.kind === "group") {
-    return describeQuery(
-      query,
-      query.search === null ? "no_group_with" : "search_no_combine",
-      target.field,
-    );
-  }
-  const sorting = target.kind === "sort" || target.kind === "thenBy";
-  if (query.search !== null && sorting) {
-    return describeQuery(
-      query,
-      context.allSearchMatchesLoaded ? "no_sort_index" : "search_unordered",
-      target.field,
-    );
-  }
-  if (query.search !== null) {
-    return describeQuery(query, "search_no_combine", target.field);
-  }
-  if (target.kind === "thenBy" && query.sort.length >= SORT_MAX) {
-    return describeQuery(query, "sort_limit", target.field);
-  }
-  if (sorting) {
-    return {
-      ...describeQuery(query, "no_sort_with", null),
-      field: target.field,
-    };
-  }
-  return explainFilter(def, query, target);
+  const code = capabilities.allowsAllOperations
+    ? "unavailable"
+    : UNINDEXED_CODES[target.kind];
+  return { code, field, op };
 }
 
 function stateKey(query: QueryState): string {
@@ -841,12 +555,15 @@ function stateKey(query: QueryState): string {
 export function listControlActions(
   def: BaseGridDef,
   query: QueryState,
-  context: AvailabilityContext,
+  capabilities: DataSourceCapabilities,
 ): QueryAction[] {
   const actions: QueryAction[] = [{ type: "reset" }];
-  for (const { field, op, available } of listOpListings(def, query, context)) {
-    if (available) {
-      actions.push({ type: "setFilter", filter: createProbeFilter(field, op) });
+  for (const listing of listOpListings(def, query, capabilities)) {
+    if (listing.available) {
+      actions.push({
+        type: "setFilter",
+        filter: createProbeFilter(listing.field, listing.op),
+      });
     }
   }
   for (const filter of query.filters) {
@@ -861,10 +578,13 @@ export function listControlActions(
       });
     }
   }
-  const availability = listCoreAvailability(def, query, context);
+  const availability = listCoreAvailability(def, query, capabilities);
   for (const field of availability.sorts) {
     actions.push({ type: "setSort", field, direction: "asc" });
     actions.push({ type: "setSort", field, direction: "desc" });
+  }
+  for (const field of availability.thenBy) {
+    actions.push({ type: "addSort", field, direction: "asc" });
   }
   if (availability.combineOr) {
     actions.push({ type: "setCombine", combine: "or" });
@@ -895,15 +615,15 @@ export function listControlActions(
 
 export function enumerateReachableStates(
   def: BaseGridDef,
-  context: AvailabilityContext,
+  capabilities: DataSourceCapabilities,
 ): QueryState[] {
   const start = defaultQuery(def);
   const seen = new Map<string, QueryState>([[stateKey(start), start]]);
   const queue = [start];
   while (queue.length > 0) {
     const query = queue.shift() as QueryState;
-    for (const action of listControlActions(def, query, context)) {
-      const next = applyAction(def, query, action, context);
+    for (const action of listControlActions(def, query, capabilities)) {
+      const next = applyAction(def, query, action, capabilities);
       const key = stateKey(next);
       if (!seen.has(key)) {
         seen.set(key, next);

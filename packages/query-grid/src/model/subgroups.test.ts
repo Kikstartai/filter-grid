@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
 import type { GridRow, IndexedGridDef } from "./grid-def.ts";
-import type { AvailabilityContext } from "./capabilities.ts";
 import type { QueryState } from "./query-state.ts";
 import { listFilterChips } from "./chips.ts";
 import { settle, TEST_DEF, TEST_INDEXES } from "./grid-def.fixture.ts";
@@ -12,7 +11,7 @@ import {
   listAverages,
   toGroupKey,
 } from "./groups.ts";
-import { gridDefCapabilities } from "./indexes.ts";
+import { listGridCapabilities } from "./indexes.ts";
 import { createMemorySource } from "./memory-source.ts";
 import {
   applyAction,
@@ -23,17 +22,10 @@ import {
 import { decodeQuery, encodeQuery } from "./query-url.ts";
 import { validateQueryValues } from "./query-validate.ts";
 
-const NESTED_DEF: IndexedGridDef = {
-  ...TEST_DEF,
-  aggregateBy: ["status", "region"],
-  indexes: [
-    ...TEST_INDEXES,
-    { filter: ["status", "region"], sort: ["created_at"] },
-  ],
-};
-const FLAT_DEF: IndexedGridDef = { ...TEST_DEF, indexes: TEST_INDEXES };
-const NESTED = gridDefCapabilities(NESTED_DEF);
-const FLAT = gridDefCapabilities(FLAT_DEF);
+const NESTED_DEF: IndexedGridDef = { ...TEST_DEF, indexes: TEST_INDEXES };
+const OFF_DEF: IndexedGridDef = { ...NESTED_DEF, allowAllOperations: false };
+const NESTED = listGridCapabilities(NESTED_DEF);
+const OFF = listGridCapabilities(OFF_DEF);
 const BASE = defaultQuery(NESTED_DEF);
 const LATER = {
   field: "created_at",
@@ -41,8 +33,8 @@ const LATER = {
   value: "2026-01-03T00:00:00.000Z",
 } as const;
 
-function contextOf(capabilities = NESTED): AvailabilityContext {
-  return { capabilities, allSearchMatchesLoaded: false, narrowed: null };
+function contextOf(capabilities = NESTED) {
+  return capabilities;
 }
 
 const ROWS: GridRow[] = Array.from({ length: 12 }, (_, index) => ({
@@ -86,65 +78,39 @@ describe("a second group level", () => {
     ).toEqual({ code: "unknown_field", params: { field: "nope" } });
   });
 
-  test("only two aggregated fields nest, under filters the aggregate holds", () => {
-    expect(NESTED.subgroupFields).toEqual(["status", "region"]);
-    expect(FLAT.subgroupFields).toEqual(["status"]);
+  test("any two group fields nest, under any filter or sort", () => {
+    expect(NESTED.groupFields).toEqual(["status", "region", "name", "note"]);
     expect(NESTED.canRun({ ...BASE, group: ["status", "region"] })).toBe(true);
     expect(
       NESTED.canRun({
         ...BASE,
         group: ["status", "region"],
-        filters: [{ field: "status", op: "any_of", values: ["open"] }],
-      }),
-    ).toBe(true);
-    expect(
-      NESTED.canRun({
-        ...BASE,
-        group: ["status", "region"],
         filters: [LATER],
-      }),
-    ).toBe(false);
-    expect(
-      NESTED.canRun({ ...BASE, group: ["status"], filters: [LATER] }),
-    ).toBe(true);
-    expect(FLAT.canRun({ ...BASE, group: ["status", "region"] })).toBe(false);
-    expect(
-      NESTED.canRun({
-        ...BASE,
-        group: ["status", "region"],
         sort: [{ field: "total", direction: "asc" }],
       }),
-    ).toBe(false);
+    ).toBe(true);
+    expect(OFF.canRun({ ...BASE, group: ["status", "region"] })).toBe(false);
   });
 
   test("the second select is available, then unavailable with its reason, then cleared", () => {
     const grouped: QueryState = { ...BASE, group: ["status"] };
     expect(
       listAvailability(NESTED_DEF, grouped, contextOf()).subgroups,
-    ).toEqual(["region"]);
+    ).toEqual(["region", "name", "note"]);
     expect(listAvailability(NESTED_DEF, BASE, contextOf()).subgroups).toEqual(
       [],
     );
     const filtered = { ...grouped, filters: [LATER] };
     expect(
       listAvailability(NESTED_DEF, filtered, contextOf()).subgroups,
-    ).toEqual([]);
+    ).toEqual(["region", "name", "note"]);
     expect(
       explainUnavailable(
-        NESTED_DEF,
-        filtered,
-        { kind: "subgroup", field: "region" },
-        contextOf(),
-      ).code,
-    ).toBe("subgroup_filtered");
-    expect(
-      explainUnavailable(
-        FLAT_DEF,
         { ...BASE, group: ["region"] },
         { kind: "subgroup", field: "status" },
-        contextOf(FLAT),
+        contextOf(OFF),
       ).code,
-    ).toBe("subgroup_unaggregated");
+    ).toBe("group_unindexed");
     const nested = applyAction(
       NESTED_DEF,
       grouped,
@@ -178,7 +144,7 @@ describe("a second group level", () => {
     ).toEqual([]);
   });
 
-  test("a filter the second level cannot follow keeps the first level alone", () => {
+  test("a filter or a sort keeps both levels", () => {
     const nested: QueryState = { ...BASE, group: ["status", "region"] };
     const next = applyAction(
       NESTED_DEF,
@@ -187,24 +153,7 @@ describe("a second group level", () => {
       contextOf(),
     );
     expect(next.filters).toEqual([LATER]);
-    expect(next.group).toEqual(["status"]);
-    const kept = applyAction(
-      NESTED_DEF,
-      nested,
-      {
-        type: "setFilter",
-        filter: { field: "status", op: "any_of", values: ["open"] },
-      },
-      contextOf(),
-    );
-    expect(kept.group).toEqual(["status", "region"]);
-  });
-
-  test("a sort the second level cannot follow is still available, and keeps the first level", () => {
-    const nested: QueryState = { ...BASE, group: ["status", "region"] };
-    expect(listAvailability(NESTED_DEF, nested, contextOf()).sorts).toContain(
-      "total",
-    );
+    expect(next.group).toEqual(["status", "region"]);
     const sorted = applyAction(
       NESTED_DEF,
       nested,
@@ -212,7 +161,7 @@ describe("a second group level", () => {
       contextOf(),
     );
     expect(sorted.sort[0].field).toBe("total");
-    expect(sorted.group).toEqual(["status"]);
+    expect(sorted.group).toEqual(["status", "region"]);
   });
 
   test("a leaf's query carries both values", () => {

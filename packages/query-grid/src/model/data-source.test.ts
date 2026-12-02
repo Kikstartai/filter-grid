@@ -14,7 +14,7 @@ function tag(query: QueryState, label: string): QueryState {
 }
 
 describe("mapping a source's queries", () => {
-  test("every fetch sees the fetch mapping, every check the check one, and the basis its own", async () => {
+  test("every fetch sees the fetch mapping and the check sees the check one", async () => {
     const seen: string[] = [];
     const record = (name: string) => (query: QueryState) => {
       seen.push(`${name}:${query.cursor}`);
@@ -23,18 +23,6 @@ describe("mapping a source's queries", () => {
       ...createMemorySource(TEST_DEF, []).capabilities,
       canRun: (query: QueryState) => {
         record("canRun")(query);
-        return true;
-      },
-      isNarrowed: (query: QueryState) => {
-        record("isNarrowed")(query);
-        return false;
-      },
-      narrowBasis: (query: QueryState) => {
-        record("narrowBasis")(query);
-        return "";
-      },
-      isFacetCountExact: (query: QueryState) => {
-        record("isFacetCountExact")(query);
         return true;
       },
     };
@@ -48,54 +36,27 @@ describe("mapping a source's queries", () => {
       fetchTotals: fetched("fetchTotals"),
       fetchFacets: fetched("fetchFacets"),
       fetchGroups: fetched("fetchGroups"),
-      fetchNarrowed: fetched("fetchNarrowed"),
       fetchExport: fetched("fetchExport"),
     });
     const mapped = mapSourceQueries(source, {
       fetch: (query) => tag(query, "fetch"),
       check: (query) => tag(query, "check"),
-      basis: (query) => tag(query, "basis"),
     });
     mapped.capabilities.canRun(BASE);
-    mapped.capabilities.isNarrowed(BASE);
-    mapped.capabilities.narrowBasis(BASE);
-    mapped.capabilities.isFacetCountExact(BASE, "status");
     await mapped.fetchPage(BASE, 10, signal);
     await mapped.fetchCount(BASE, false, signal);
     await mapped.fetchTotals(BASE, signal);
     await mapped.fetchFacets(BASE, signal);
     await mapped.fetchGroups(BASE, signal);
-    await mapped.fetchNarrowed(BASE, signal);
     await mapped.fetchExport(BASE, {}, signal);
     expect(seen).toEqual([
       "canRun:check",
-      "isNarrowed:check",
-      "narrowBasis:basis",
-      "isFacetCountExact:check",
       "fetchPage:fetch",
       "fetchCount:fetch",
       "fetchTotals:fetch",
       "fetchFacets:fetch",
       "fetchGroups:fetch",
-      "fetchNarrowed:fetch",
       "fetchExport:fetch",
     ]);
-  });
-
-  test("the basis follows the check when no basis is given", () => {
-    const seen: (string | null)[] = [];
-    const capabilities = {
-      ...createMemorySource(TEST_DEF, []).capabilities,
-      narrowBasis: (query: QueryState) => {
-        seen.push(query.cursor);
-        return "";
-      },
-    };
-    const mapped = mapSourceQueries(createTestSource(capabilities), {
-      fetch: (query) => tag(query, "fetch"),
-      check: (query) => tag(query, "check"),
-    });
-    mapped.capabilities.narrowBasis(BASE);
-    expect(seen).toEqual(["check"]);
   });
 });

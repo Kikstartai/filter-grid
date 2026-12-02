@@ -13,22 +13,16 @@ import {
 } from "./grid-def.fixture.ts";
 import { defaultQuery } from "./query-actions.ts";
 import { createQueryStore } from "./query-store.ts";
-import {
-  createAvailabilityStore,
-  initialAvailabilityContext,
-} from "./availability-store.ts";
 import { createRowStore } from "./row-store.ts";
 import { createCountStore } from "./summary-stores.ts";
 
 const SERVER: DataSourceCapabilities = {
   ...UNTIERED,
   holdsAllRows: false,
-  searchIsOrdered: false,
   canRun: () => true,
   filterOps: {},
   sortFields: ["created_at", "total"],
   searchFields: TEST_SEARCH_FIELDS,
-  isFacetCountExact: () => true,
 };
 
 const ROWS: GridRow[] = [
@@ -56,49 +50,32 @@ function createSource(calls: Calls): DataSource {
 }
 
 describe("the row store", () => {
-  test("a query change after a finished search fetches one page, not two", async () => {
+  test("a search and a sort each fetch the server's next first page", async () => {
     const calls: Calls = { pages: [], counts: [] };
     const store = createQueryStore(TEST_DEF, SERVER, {
       ...defaultQuery(TEST_DEF),
       search: "abc",
     });
-    const source = createSource(calls);
-    const rowStore = createRowStore(store, source, 50);
-    const availability = createAvailabilityStore(store, rowStore, source);
-    availability.start();
+    const rowStore = createRowStore(store, createSource(calls), 50);
     rowStore.subscribe(() => undefined);
     await settle();
     expect(calls.pages).toHaveLength(1);
-    expect(availability.getState().allSearchMatchesLoaded).toBe(true);
-    store.dispatch({ type: "clearSearch" }, availability.getState());
+    store.dispatch({ type: "setSort", field: "total", direction: "asc" });
     await settle();
     expect(calls.pages).toHaveLength(2);
-    expect(rowStore.getState().query.search).toBeNull();
-  });
-
-  test("a finished search re-sorts in place without a request", async () => {
-    const calls: Calls = { pages: [], counts: [] };
-    const store = createQueryStore(TEST_DEF, SERVER, {
-      ...defaultQuery(TEST_DEF),
+    expect(calls.pages[1]).toMatchObject({
       search: "abc",
+      sort: [{ field: "total", direction: "asc" }],
     });
-    const source = createSource(calls);
-    const rowStore = createRowStore(store, source, 50);
-    const availability = createAvailabilityStore(store, rowStore, source);
-    availability.start();
-    rowStore.subscribe(() => undefined);
-    await settle();
-    store.dispatch(
-      { type: "setSort", field: "total", direction: "asc" },
-      availability.getState(),
-    );
-    await settle();
-    expect(calls.pages).toHaveLength(1);
     expect(rowStore.getState().rows.map((row) => row.id)).toEqual([
+      "a",
       "b",
       "c",
-      "a",
     ]);
+    store.dispatch({ type: "clearSearch" });
+    await settle();
+    expect(calls.pages).toHaveLength(3);
+    expect(rowStore.getState().query.search).toBeNull();
   });
 });
 
@@ -117,25 +94,34 @@ describe("the count store on the shared resource", () => {
       capped: true,
       source: "capped",
     });
-    store.dispatch(
-      { type: "setSort", field: "total", direction: "asc" },
-      initialAvailabilityContext(SERVER),
-    );
+    store.dispatch({ type: "setSort", field: "total", direction: "asc" });
     await settle();
     expect(calls.counts).toEqual([false]);
     counts.requestExact();
     expect(counts.getState().result?.source).toBe("capped");
     await settle();
     expect(counts.getState().result?.source).toBe("exact");
-    store.dispatch(
-      {
-        type: "setFilter",
-        filter: { field: "status", op: "any_of", values: ["open"] },
-      },
-      initialAvailabilityContext(SERVER),
-    );
+    store.dispatch({
+      type: "setFilter",
+      filter: { field: "status", op: "any_of", values: ["open"] },
+    });
     expect(counts.getState().result).toBeNull();
     await settle();
     expect(calls.counts).toEqual([false, true, false]);
+  });
+
+  test("with every operation not allowed, Exact count asks for nothing", async () => {
+    const calls: Calls = { pages: [], counts: [] };
+    const off = { ...SERVER, allowsAllOperations: false };
+    const store = createQueryStore(TEST_DEF, off, defaultQuery(TEST_DEF));
+    const counts = createCountStore(store, {
+      ...createSource(calls),
+      capabilities: off,
+    });
+    counts.subscribe(() => undefined);
+    await settle();
+    counts.requestExact();
+    await settle();
+    expect(calls.counts).toEqual([false]);
   });
 });

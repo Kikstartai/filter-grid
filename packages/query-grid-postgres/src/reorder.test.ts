@@ -1,18 +1,17 @@
 import { describe, expect, test } from "bun:test";
 
 import { decodeQuery, type GridRow } from "@kikstart/query-grid";
-import { createHttpSource, type ErrorBody } from "@kikstart/query-grid/http";
+import {
+  createHttpSource,
+  type ErrorBody,
+  type ReorderBody,
+} from "@kikstart/query-grid/http";
 
 import { TEST_DEF } from "./grid-def.fixture.ts";
-import { createGridHandler } from "./grid-handler.ts";
+import { createGridHandler, type GridMoves } from "./grid-handler.ts";
 import { validateGridDef } from "./index-defs.ts";
 import type { SqlExecutor } from "./query-runner.ts";
-import {
-  generateGridMigration,
-  listIndexDdl,
-  listMissingIndexes,
-} from "./schema-ddl.ts";
-import { buildMoveSql, buildPageSql, type SqlQuery } from "./sql-builder.ts";
+import { buildPageSql, QueryRejected } from "./sql-builder.ts";
 import type { PostgresGridDef } from "./storage.ts";
 
 const ORIGIN = "http://grid.test";
@@ -30,42 +29,76 @@ function post(body: unknown): RequestInit {
   };
 }
 
-function createHandler(def: PostgresGridDef, answer: GridRow[] = []) {
-  const sent: SqlQuery[] = [];
-  const execute = (async (sql: SqlQuery) => {
-    sent.push(sql);
-    return answer;
+interface Recorded {
+  calls: string[];
+  moves: ReorderBody[];
+  sql: number;
+}
+
+function createHandler(
+  def: PostgresGridDef,
+  answer: GridRow[] = [],
+  overrides: Partial<GridMoves> | null = {},
+) {
+  const recorded: Recorded = { calls: [], moves: [], sql: 0 };
+  const execute = (async () => {
+    recorded.sql += 1;
+    return [];
   }) as SqlExecutor;
+  const moves: GridMoves | undefined =
+    overrides === null
+      ? undefined
+      : {
+          transitions: async () => [["open", "done"]],
+          change: async (id, to) => {
+            recorded.calls.push(`change:${id}:${to}`);
+            if (to === "held") {
+              throw new QueryRejected(
+                "transition_refused",
+                "transition_refused",
+                {
+                  to,
+                },
+              );
+            }
+            return { id, status: to };
+          },
+          reorder: async (move) => {
+            recorded.calls.push(`reorder:${move.id}`);
+            recorded.moves.push(move);
+            return answer;
+          },
+          ...overrides,
+        };
   const handler = createGridHandler({
     def,
     execute,
     basePath: BASE_PATH,
+    moves,
     onError: () => undefined,
   });
   const handle = (path: string, init?: RequestInit) =>
     handler(new Request(`${ORIGIN}${BASE_PATH}${path}`, init));
-  return { handle, sent };
+  return { handle, recorded };
 }
 
 describe("POST /order", () => {
-  test("runs one statement that moves the row and answers the rows it changed", async () => {
-    const { handle, sent } = createHandler(DEF, [{ id: A, position: 2.5 }]);
+  test("hands the checked move to the application's reorder callback and answers the rows it changed, writing no SQL itself", async () => {
+    const { handle, recorded } = createHandler(DEF, [{ id: A, position: 2.5 }]);
     const response = await handle(
       "/order",
       post({ id: A, after: B, before: C }),
     );
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual([{ id: A, position: 2.5 }]);
-    expect(sent).toHaveLength(1);
-    expect(sent[0].values).toEqual([A, B]);
-    expect(sent[0].text).toContain("FOR UPDATE");
-    expect(sent[0].text).toStartWith("WITH a AS");
-    await handle("/order", post({ id: A, before: C }));
-    expect(sent[1].values).toEqual([A, C]);
+    expect(recorded.moves).toEqual([{ id: A, after: B, before: C }]);
+    expect(recorded.sql).toBe(0);
+    await handle("/order", post({ id: A.toUpperCase(), before: C }));
+    expect(recorded.moves[1]).toEqual({ id: A, after: null, before: C });
   });
 
-  test("a body with a bad id, or with no neighbour at all, never runs", async () => {
-    const { handle, sent } = createHandler(DEF);
+  test("a body with a bad id, or with no neighbour at all, never reaches the callback", async () => {
+    const { handle, recorded } = createHandler(DEF);
     const bodies = [
       { id: "nope", after: B },
       { id: A, after: "x; DROP TABLE things" },
@@ -88,13 +121,29 @@ describe("POST /order", () => {
       body: JSON.stringify({ id: A, after: B }),
     });
     expect(form.status).toBe(400);
-    expect(sent).toHaveLength(0);
+    expect(recorded.calls).toHaveLength(0);
   });
 
-  test("without a reorder column it is a 404, a GET is a 405 and a missing row is a 409 move_conflict", async () => {
+  test("without a reorder column or a reorder callback it is a 404, a GET is a 405 and no changed row is a 409 move_conflict", async () => {
     expect(
       (
         await createHandler(TEST_DEF).handle(
+          "/order",
+          post({ id: A, after: B }),
+        )
+      ).status,
+    ).toBe(404);
+    expect(
+      (
+        await createHandler(DEF, [], { reorder: undefined }).handle(
+          "/order",
+          post({ id: A, after: B }),
+        )
+      ).status,
+    ).toBe(404);
+    expect(
+      (
+        await createHandler(DEF, [], null).handle(
           "/order",
           post({ id: A, after: B }),
         )
@@ -110,9 +159,68 @@ describe("POST /order", () => {
     });
   });
 
-  test("the client source posts the move and reads the rows back", async () => {
+  test("a lane goes through the change callback first, then the reorder callback places the row", async () => {
+    const { handle, recorded } = createHandler(DEF, [{ id: A }]);
+    const response = await handle(
+      "/order",
+      post({ id: A, after: B, lane: "done" }),
+    );
+    expect(response.status).toBe(200);
+    expect(recorded.calls).toEqual([`change:${A}:done`, `reorder:${A}`]);
+    expect(recorded.moves[0]).toEqual({
+      id: A,
+      after: B,
+      before: null,
+      lane: "done",
+    });
+  });
+
+  test("a move within its lane calls no change", async () => {
+    const { handle, recorded } = createHandler(DEF, [{ id: A }]);
+    await handle("/order", post({ id: A, after: B }));
+    expect(recorded.calls).toEqual([`reorder:${A}`]);
+  });
+
+  test("a lane the change callback refuses places nothing and keeps the callback's own answer", async () => {
+    const def: PostgresGridDef = {
+      ...DEF,
+      fields: DEF.fields.map((field) =>
+        field.key === "status"
+          ? {
+              ...field,
+              options: [
+                ...(field.options ?? []),
+                { value: "held", label: "Held" },
+              ],
+            }
+          : field,
+      ),
+    };
+    const { handle, recorded } = createHandler(def, [{ id: A }]);
+    const blocked = await handle(
+      "/order",
+      post({ id: A, after: B, lane: "held" }),
+    );
+    expect(blocked.status).toBe(409);
+    expect(((await blocked.json()) as ErrorBody).code).toBe(
+      "transition_refused",
+    );
+    expect(recorded.calls).toEqual([`change:${A}:held`]);
+  });
+
+  test("a lane that is not one of the field's values never runs", async () => {
+    const { handle, recorded } = createHandler(DEF, [{ id: A }]);
+    const response = await handle(
+      "/order",
+      post({ id: A, after: B, lane: "nowhere" }),
+    );
+    expect(response.status).toBe(400);
+    expect(recorded.calls).toHaveLength(0);
+  });
+
+  test("the client source posts the move, with its lane, and reads the rows back", async () => {
     const original = globalThis.fetch;
-    const { handle } = createHandler(DEF, [{ id: A, position: 9 }]);
+    const { handle, recorded } = createHandler(DEF, [{ id: A, position: 9 }]);
     globalThis.fetch = (async (input: string | URL, init?: RequestInit) =>
       handle(String(input).slice(BASE_PATH.length), init)) as typeof fetch;
     try {
@@ -122,36 +230,13 @@ describe("POST /order", () => {
         index: 1,
         after: B,
         before: null,
+        lane: "done",
       });
       expect(changed).toEqual([{ id: A, position: 9 }]);
+      expect(recorded.moves[0].lane).toBe("done");
     } finally {
       globalThis.fetch = original;
     }
-  });
-});
-
-describe("the move statement", () => {
-  test("a drop below reads the next row forward, a top drop the row before backward", () => {
-    const down = buildMoveSql(DEF, { id: A, after: B, before: null }).text;
-    expect(down).toContain("(t.position, t.id) > (a.v, a.k)");
-    expect(down).toContain("ORDER BY t.position ASC, t.id ASC LIMIT 1");
-    expect(down).toContain("floor(a.v) + 1");
-    const up = buildMoveSql(DEF, { id: A, after: null, before: B }).text;
-    expect(up).toContain("(t.position, t.id) < (a.v, a.k)");
-    expect(up).toContain("ORDER BY t.position DESC, t.id DESC LIMIT 1");
-    expect(up).toContain("ceil(a.v) - 1");
-  });
-
-  test("it returns the rows it wrote with the reorder column read as float8", () => {
-    const text = buildMoveSql(DEF, { id: A, after: B, before: null }).text;
-    expect(text).toContain("RETURNING ");
-    expect(text).toContain("t.position::float8 AS position");
-  });
-
-  test("a def with no reorder column has no move", () => {
-    expect(() =>
-      buildMoveSql(TEST_DEF, { id: A, after: B, before: null }),
-    ).toThrow();
   });
 });
 
@@ -163,27 +248,6 @@ describe("manual order on the server", () => {
     expect(text).toContain("ORDER BY t.position ASC, t.id ASC");
   });
 
-  test("the column implies its index, and the migration adds the column first", () => {
-    const ddl = listIndexDdl(DEF).find((index) =>
-      index.columns.includes("position"),
-    );
-    expect(ddl?.ddl).toBe(
-      "CREATE INDEX CONCURRENTLY IF NOT EXISTS auto_things_position ON things USING btree (position, id);",
-    );
-    const migration = generateGridMigration(DEF);
-    const column = migration.indexOf(
-      "ALTER TABLE things ADD COLUMN IF NOT EXISTS position numeric;",
-    );
-    expect(column).toBeGreaterThan(0);
-    expect(column).toBeLessThan(migration.indexOf("auto_things_position ON"));
-    expect(migration).toContain(
-      "things.position is %, not numeric: convert it once with ALTER TABLE things ALTER COLUMN position TYPE numeric",
-    );
-    expect(listMissingIndexes(DEF, []).map((index) => index.name)).toContain(
-      "auto_things_position",
-    );
-  });
-
   test("the column is no field, and its name is a plain column", () => {
     expect(validateGridDef(DEF)).toEqual([]);
     expect(validateGridDef({ ...DEF, reorderField: "total" })).toEqual([
@@ -192,23 +256,5 @@ describe("manual order on the server", () => {
     expect(validateGridDef({ ...DEF, reorderField: "Bad Name" })).toEqual([
       "reorderField: Bad Name is not a plain column name",
     ]);
-  });
-});
-
-describe("the reorder column holds a value in every row", () => {
-  test("the migration holds the column to NOT NULL without a blocking scan, and the move skips a row with none", () => {
-    const migration = generateGridMigration(DEF);
-    expect(migration).toContain(
-      "ADD CONSTRAINT things_position_present CHECK (position IS NOT NULL) NOT VALID;",
-    );
-    expect(migration).toContain(
-      "ALTER TABLE things VALIDATE CONSTRAINT things_position_present;",
-    );
-    expect(migration).toContain(
-      "ALTER TABLE things ALTER COLUMN position SET NOT NULL;",
-    );
-    expect(buildMoveSql(DEF, { id: A, after: B, before: null }).text).toContain(
-      "position IS NOT NULL",
-    );
   });
 });

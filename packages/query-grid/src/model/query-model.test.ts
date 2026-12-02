@@ -7,7 +7,6 @@ import {
   listAllowedOps,
   listFilterFields,
   type DataSourceCapabilities,
-  type AvailabilityContext,
 } from "./capabilities.ts";
 import {
   TEST_DEF,
@@ -26,7 +25,6 @@ import {
 import { createQueryStore } from "./query-store.ts";
 import { decodeQuery, encodeQuery, listQueryKeys } from "./query-url.ts";
 import { validateQueryValues } from "./query-validate.ts";
-import { initialAvailabilityContext } from "./availability-store.ts";
 
 const BASE = defaultQuery(TEST_DEF);
 const BOUND_OPS: FilterOp[] = [
@@ -42,8 +40,8 @@ const BOUND_OPS: FilterOp[] = [
 
 const SERVER: DataSourceCapabilities = {
   ...UNTIERED,
+  allowsAllOperations: false,
   holdsAllRows: false,
-  searchIsOrdered: false,
   canRun: (query) =>
     query.filters.every(
       (filter) =>
@@ -60,20 +58,9 @@ const SERVER: DataSourceCapabilities = {
   },
   sortFields: ["created_at", "total"],
   searchFields: TEST_SEARCH_FIELDS,
-  isFacetCountExact: () => true,
 };
-const CAPPED: AvailabilityContext = {
-  capabilities: SERVER,
-  allSearchMatchesLoaded: false,
-};
-const COMPLETE: AvailabilityContext = {
-  capabilities: SERVER,
-  allSearchMatchesLoaded: true,
-};
-const MEMORY: AvailabilityContext = {
-  capabilities: memoryCapabilities(TEST_DEF),
-  allSearchMatchesLoaded: false,
-};
+const CAPPED: DataSourceCapabilities = SERVER;
+const MEMORY: DataSourceCapabilities = memoryCapabilities(TEST_DEF);
 
 describe("filter operators", () => {
   const opsOf = (capabilities: DataSourceCapabilities) =>
@@ -183,10 +170,7 @@ describe("actions", () => {
         field.key === "status" ? { ...field, maxValues: 1 } : field,
       ),
     };
-    const context: AvailabilityContext = {
-      capabilities: memoryCapabilities(capped),
-      allSearchMatchesLoaded: false,
-    };
+    const context: DataSourceCapabilities = memoryCapabilities(capped);
     expect(
       applyAction(
         capped,
@@ -240,15 +224,12 @@ describe("actions", () => {
     ]);
   });
 
-  test("setting the search returns to the default sort on a server", () => {
+  test("setting the search keeps the sort", () => {
     const byTotal: QueryState = {
       ...BASE,
       sort: [{ field: "total", direction: "asc" }],
     };
     const action = { type: "setSearch", value: "abc" } as const;
-    expect(applyAction(TEST_DEF, byTotal, action, CAPPED).sort).toEqual(
-      TEST_DEF.defaultSort,
-    );
     expect(applyAction(TEST_DEF, byTotal, action, MEMORY).sort).toEqual(
       byTotal.sort,
     );
@@ -262,71 +243,23 @@ describe("the reason a control is unavailable", () => {
     sort: [{ field: "total", direction: "desc" }],
   };
 
-  test("it is a code with the fields that block it, never a sentence", () => {
+  test("it is a code with the field and operator, never a sentence", () => {
     expect(
       explainUnavailable(
-        TEST_DEF,
         byTotal,
         { kind: "filter", field: "region", op: "any_of" },
         CAPPED,
       ),
-    ).toEqual({
-      code: "no_filter_with",
-      field: "region",
-      filters: ["status"],
-      ranges: [],
-      sort: "total",
-      rows: null,
-      capped: false,
-      narrowBy: [],
-    });
+    ).toEqual({ code: "filter_unindexed", field: "region", op: "any_of" });
     expect(
-      explainUnavailable(
-        TEST_DEF,
-        byTotal,
-        { kind: "filter", field: "created_at", op: "greater_or_equal" },
-        CAPPED,
-      ).code,
-    ).toBe("range_needs_sort");
-    expect(
-      explainUnavailable(
-        TEST_DEF,
-        byTotal,
-        { kind: "sort", field: "name" },
-        CAPPED,
-      ),
-    ).toEqual({
-      code: "no_sort_with",
-      field: "name",
-      filters: ["status"],
-      ranges: [],
-      sort: "total",
-      rows: null,
-      capped: false,
-      narrowBy: [],
-    });
-    expect(
-      explainUnavailable(TEST_DEF, byTotal, { kind: "search" }, CAPPED).code,
-    ).toBe("search_alone");
-  });
-
-  test("a search names why the sort is unavailable", () => {
-    const search: QueryState = { ...BASE, search: "abc" };
-    const target = { kind: "sort", field: "total" } as const;
-    expect(explainUnavailable(TEST_DEF, search, target, CAPPED).code).toBe(
-      "search_unordered",
+      explainUnavailable(byTotal, { kind: "sort", field: "name" }, CAPPED),
+    ).toEqual({ code: "sort_unindexed", field: "name", op: null });
+    expect(explainUnavailable(byTotal, { kind: "search" }, CAPPED).code).toBe(
+      "search_unindexed",
     );
-    expect(explainUnavailable(TEST_DEF, search, target, COMPLETE).code).toBe(
-      "no_sort_index",
+    expect(explainUnavailable(byTotal, { kind: "search" }, MEMORY).code).toBe(
+      "unavailable",
     );
-    expect(
-      explainUnavailable(
-        TEST_DEF,
-        search,
-        { kind: "filter", field: "total", op: "between" },
-        CAPPED,
-      ),
-    ).toMatchObject({ code: "search_no_combine", field: "total" });
   });
 });
 
@@ -342,7 +275,7 @@ describe("the memory source", () => {
       search: "abc",
       sort: [{ field: "name", direction: "asc" }],
     };
-    expect(MEMORY.capabilities.canRun(busy)).toBe(true);
+    expect(MEMORY.canRun(busy)).toBe(true);
     const availability = listAvailability(TEST_DEF, busy, MEMORY);
     expect(listAvailableFields(availability, "any_of")).toEqual([
       "id",
@@ -377,9 +310,9 @@ describe("the memory source", () => {
       searchFields: [],
       fields: TEST_DEF.fields.filter((field) => keys.includes(field.key)),
     };
-    const context = { ...MEMORY, capabilities: memoryCapabilities(small) };
+    const context = memoryCapabilities(small);
     const states = enumerateReachableStates(small, context);
-    expect(states.every(context.capabilities.canRun)).toBe(true);
+    expect(states.every(context.canRun)).toBe(true);
     expect(
       states.some(
         (state) =>
@@ -390,25 +323,16 @@ describe("the memory source", () => {
   });
 
   test("the store applies its capabilities", () => {
-    const store = createQueryStore(TEST_DEF, MEMORY.capabilities, BASE);
-    store.dispatch(
-      { type: "setSort", field: "name", direction: "asc" },
-      initialAvailabilityContext(store.capabilities),
-    );
-    store.dispatch(
-      {
-        type: "setFilter",
-        filter: { field: "region", op: "any_of", values: ["north"] },
-      },
-      initialAvailabilityContext(store.capabilities),
-    );
-    store.dispatch(
-      {
-        type: "setFilter",
-        filter: { field: "total", op: "between", min: "5", max: "9" },
-      },
-      initialAvailabilityContext(store.capabilities),
-    );
+    const store = createQueryStore(TEST_DEF, MEMORY, BASE);
+    store.dispatch({ type: "setSort", field: "name", direction: "asc" });
+    store.dispatch({
+      type: "setFilter",
+      filter: { field: "region", op: "any_of", values: ["north"] },
+    });
+    store.dispatch({
+      type: "setFilter",
+      filter: { field: "total", op: "between", min: "5", max: "9" },
+    });
     expect(store.getQuery()).toMatchObject({
       filters: [
         { field: "region", op: "any_of", values: ["north"] },
@@ -421,37 +345,25 @@ describe("the memory source", () => {
 
 describe("the store and browser history", () => {
   test("a filter, sort or view change asks for a new history entry", () => {
-    const store = createQueryStore(TEST_DEF, MEMORY.capabilities, BASE);
+    const store = createQueryStore(TEST_DEF, MEMORY, BASE);
     expect(store.getHistoryWrite()).toBe("replace");
-    store.dispatch(
-      {
-        type: "setFilter",
-        filter: { field: "status", op: "any_of", values: ["open"] },
-      },
-      initialAvailabilityContext(store.capabilities),
-    );
+    store.dispatch({
+      type: "setFilter",
+      filter: { field: "status", op: "any_of", values: ["open"] },
+    });
     expect(store.getHistoryWrite()).toBe("push");
-    store.dispatch(
-      { type: "setSearch", value: "abc" },
-      initialAvailabilityContext(store.capabilities),
-    );
+    store.dispatch({ type: "setSearch", value: "abc" });
     expect(store.getHistoryWrite()).toBe("replace");
     store.setView("list");
     expect(store.getHistoryWrite()).toBe("push");
-    store.dispatch(
-      { type: "clearSearch" },
-      initialAvailabilityContext(store.capabilities),
-    );
+    store.dispatch({ type: "clearSearch" });
     expect(store.getHistoryWrite()).toBe("replace");
-    store.dispatch(
-      { type: "reset" },
-      initialAvailabilityContext(store.capabilities),
-    );
+    store.dispatch({ type: "reset" });
     expect(store.getHistoryWrite()).toBe("push");
   });
 
   test("replace loads a query and a view from the URL without a new entry", () => {
-    const store = createQueryStore(TEST_DEF, MEMORY.capabilities, BASE);
+    const store = createQueryStore(TEST_DEF, MEMORY, BASE);
     let emitted = 0;
     store.subscribe(() => {
       emitted += 1;
@@ -471,14 +383,11 @@ describe("the store and browser history", () => {
   });
 
   test("replace keeps what did not change, so nothing refetches for it", () => {
-    const store = createQueryStore(TEST_DEF, MEMORY.capabilities, BASE);
-    store.dispatch(
-      {
-        type: "setFilter",
-        filter: { field: "status", op: "any_of", values: ["open"] },
-      },
-      initialAvailabilityContext(store.capabilities),
-    );
+    const store = createQueryStore(TEST_DEF, MEMORY, BASE);
+    store.dispatch({
+      type: "setFilter",
+      filter: { field: "status", op: "any_of", values: ["open"] },
+    });
     const before = store.getQuery();
     const listOpen = (): QueryState["filters"] => [
       { field: "status", op: "any_of", values: ["open"] },
@@ -731,44 +640,5 @@ describe("chips", () => {
     const idle = listFilterChips(TEST_DEF, BASE);
     expect(idle).toHaveLength(1);
     expect(idle[0].clear).toBeNull();
-  });
-});
-
-describe("the sort under an unordered search", () => {
-  const open: DataSourceCapabilities = { ...SERVER, canRun: () => true };
-
-  test("only a return to the default sort is accepted", () => {
-    const context: AvailabilityContext = {
-      capabilities: open,
-      allSearchMatchesLoaded: false,
-    };
-    const stuck: QueryState = {
-      ...BASE,
-      search: "abc",
-      sort: [{ field: "total", direction: "desc" }],
-    };
-    expect(
-      applyAction(
-        TEST_DEF,
-        stuck,
-        { type: "setSort", field: "total", direction: "asc" },
-        context,
-      ),
-    ).toBe(stuck);
-    expect(
-      applyAction(
-        TEST_DEF,
-        stuck,
-        { type: "setSort", ...TEST_DEF.defaultSort[0] },
-        context,
-      ).sort,
-    ).toEqual(TEST_DEF.defaultSort);
-    expect(listAvailability(TEST_DEF, stuck, context).sorts).toEqual([]);
-    expect(
-      listAvailability(TEST_DEF, stuck, {
-        capabilities: open,
-        allSearchMatchesLoaded: true,
-      }).sorts,
-    ).toEqual(["created_at", "total"]);
   });
 });

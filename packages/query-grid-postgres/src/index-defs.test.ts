@@ -1,13 +1,9 @@
 import { describe, expect, test } from "bun:test";
 
-import {
-  normalizeStoredGridDef,
-  type IndexDef,
-  type IndexedGridDef,
-} from "@kikstart/query-grid";
+import type { IndexDef } from "@kikstart/query-grid";
 
 import { TEST_DEF } from "./grid-def.fixture.ts";
-import { describeIndex, validateGridDef } from "./index-defs.ts";
+import { validateGridDef } from "./index-defs.ts";
 import type { PostgresGridDef } from "./storage.ts";
 
 describe("validateGridDef", () => {
@@ -72,7 +68,7 @@ describe("validateGridDef", () => {
       validateGridDef({
         ...byStatus,
         indexes: [
-          ...TEST_DEF.indexes,
+          ...(TEST_DEF.indexes ?? []),
           { filter: [], sort: ["status", "created_at"] },
         ],
       }),
@@ -84,7 +80,7 @@ describe("validateGridDef", () => {
       validateGridDef({
         ...byStatus,
         indexes: [
-          ...TEST_DEF.indexes,
+          ...(TEST_DEF.indexes ?? []),
           { filter: [], sort: ["status", "created_at", "total"] },
         ],
       }),
@@ -103,7 +99,7 @@ describe("validateGridDef", () => {
         ...TEST_DEF,
         defaultSort,
         indexes: [
-          ...TEST_DEF.indexes,
+          ...(TEST_DEF.indexes ?? []),
           { filter: [], sort: defaultSort.map((item) => item.field) },
         ],
       });
@@ -129,130 +125,36 @@ describe("validateGridDef", () => {
     ).toContain("defaultSort: an order has at most 3 columns");
   });
 
-  test("an aggregate is by non-null fields with fixed options, small enough to keep", () => {
+  test("a lane field has options, and every limit is a positive integer under its maximum", () => {
+    expect(validateGridDef({ ...TEST_DEF, laneField: "name" })).toEqual([
+      "laneField: name is not a field with options",
+    ]);
+    expect(validateGridDef({ ...TEST_DEF, countCap: 0 })).toEqual([
+      "limit countCap must be a positive integer",
+    ]);
+    expect(validateGridDef({ ...TEST_DEF, pageLimit: 5000 })).toEqual([
+      "limit pageLimit is at most 1000",
+    ]);
     expect(
-      validateGridDef({ ...TEST_DEF, aggregateBy: ["status", "region"] }),
+      validateGridDef({ ...TEST_DEF, exportLimit: 0, editLimit: 20 }),
+    ).toEqual([]);
+  });
+
+  test("with every operation allowed the default order needs no index", () => {
+    expect(
+      validateGridDef({
+        ...TEST_DEF,
+        allowAllOperations: true,
+        indexes: [],
+        defaultSort: [{ field: "name", direction: "asc" }],
+      }),
     ).toEqual([]);
     expect(
-      validateGridDef({ ...TEST_DEF, aggregateBy: ["status", "note"] }),
-    ).toEqual(["aggregateBy: note is not a non-null field with fixed options"]);
-    expect(
       validateGridDef({
         ...TEST_DEF,
-        fields: TEST_DEF.fields.map((field) =>
-          field.key === "region" ? { ...field, nullable: true } : field,
-        ),
-        aggregateBy: ["status", "region"],
+        indexes: [],
+        defaultSort: [{ field: "name", direction: "asc" }],
       }),
-    ).toEqual([
-      "aggregateBy: region is not a non-null field with fixed options",
-    ]);
-    const many = Array.from({ length: 101 }, (_, at) => ({
-      value: String(at),
-      label: String(at),
-    }));
-    const wide: PostgresGridDef = {
-      ...TEST_DEF,
-      fields: TEST_DEF.fields.map((field) =>
-        field.key === "status" || field.key === "region"
-          ? { ...field, options: many }
-          : field,
-      ),
-      aggregateBy: ["status", "region"],
-    };
-    expect(validateGridDef(wide)).toEqual([
-      "aggregateBy: status, region make 10201 aggregate rows, over 10000",
-    ]);
-    expect(validateGridDef({ ...TEST_DEF, aggregateTable: undefined })).toEqual(
-      ["aggregateBy needs an aggregateTable"],
-    );
-    expect(validateGridDef({ ...TEST_DEF, aggregateBy: undefined })).toEqual([
-      "aggregateTable needs at least one aggregateBy field",
-    ]);
-    expect(
-      validateGridDef({
-        ...TEST_DEF,
-        aggregateBy: ["region"],
-        laneField: "status",
-      }),
-    ).toEqual(["laneField: status is not one of aggregateBy"]);
-  });
-});
-
-describe("describeIndex", () => {
-  test("names the filters, the sort and the further sort columns", () => {
-    expect(
-      describeIndex({ filter: ["status_code"], sort: ["created_at"] }),
-    ).toBe("status_code =, sort created_at");
-    expect(describeIndex({ filter: [], sort: ["item_count", "total"] })).toBe(
-      "no filter, sort item_count, then total",
-    );
-  });
-});
-
-describe("a stored def and validateGridDef agree on the index rules", () => {
-  const { table, aggregateTable, ...storable } = TEST_DEF;
-  const STORED: IndexedGridDef = {
-    ...storable,
-    fields: [...TEST_DEF.fields, { key: "tags", label: "Tags", type: "array" }],
-  };
-
-  function toPostgres(def: IndexedGridDef): PostgresGridDef {
-    return {
-      ...def,
-      table,
-      aggregateTable: def.aggregateBy && aggregateTable,
-    };
-  }
-
-  function withIndex(index: IndexDef): IndexedGridDef {
-    return { ...STORED, indexes: [...STORED.indexes, index] };
-  }
-
-  test("a def accepted as stored is valid for the server too", () => {
-    const valid: IndexedGridDef[] = [
-      STORED,
-      withIndex({ filter: ["region"], sort: ["total", "number"] }),
-      withIndex({ filter: ["status", "note"], sort: ["number"] }),
-      withIndex({ text: "name" }),
-      withIndex({ array: "tags" }),
-    ];
-    for (const def of valid) {
-      const result = normalizeStoredGridDef(JSON.parse(JSON.stringify(def)));
-      expect(result.ok).toBe(true);
-      expect(result.ok && validateGridDef(toPostgres(result.def))).toEqual([]);
-    }
-  });
-
-  test("each index rule a stored def is refused for, the server refuses too", () => {
-    const refused: [string, IndexedGridDef][] = [
-      ["index_nullable_sort", withIndex({ filter: [], sort: ["note"] })],
-      [
-        "index_sort_is_filter",
-        withIndex({ filter: ["status"], sort: ["status"] }),
-      ],
-      ["index_array_sort", withIndex({ filter: [], sort: ["tags"] })],
-      [
-        "index_array_filter",
-        withIndex({ filter: ["tags"], sort: ["created_at"] }),
-      ],
-      [
-        "index_sort_repeats",
-        withIndex({ filter: ["region"], sort: ["total", "id"] }),
-      ],
-      [
-        "index_duplicate",
-        withIndex({ filter: ["status"], sort: ["created_at"] }),
-      ],
-      ["index_not_text", withIndex({ text: "status" })],
-      ["index_not_array", withIndex({ array: "name" })],
-    ];
-    for (const [code, def] of refused) {
-      const result = normalizeStoredGridDef(JSON.parse(JSON.stringify(def)));
-      expect(
-        result.ok ? [] : result.problems.map((problem) => problem.code),
-      ).toEqual([code]);
-      expect(validateGridDef(toPostgres(def))).toHaveLength(1);
-    }
+    ).toEqual(["defaultSort: no index with no filter sorts on exactly name"]);
   });
 });

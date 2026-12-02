@@ -9,18 +9,18 @@ describe("resolveLimits", () => {
   });
 
   test("an override replaces its own limit only", () => {
-    expect(resolveLimits({ countCap: 500, searchBudgetMs: 300 })).toEqual({
+    expect(resolveLimits({ countCap: 500, exportLimit: 0 })).toEqual({
       ...DEFAULT_LIMITS,
       countCap: 500,
-      searchBudgetMs: 300,
+      exportLimit: 0,
     });
   });
 
   test("a limit that is not a positive integer is refused", () => {
     expect(() => resolveLimits({ countCap: 0 })).toThrow("countCap");
-    expect(() => resolveLimits({ searchLimit: 1.5 })).toThrow("searchLimit");
-    expect(() => resolveLimits({ narrowLimit: Number.NaN })).toThrow(
-      "narrowLimit",
+    expect(() => resolveLimits({ editLimit: 1.5 })).toThrow("editLimit");
+    expect(() => resolveLimits({ exportLimit: Number.NaN })).toThrow(
+      "exportLimit",
     );
   });
 

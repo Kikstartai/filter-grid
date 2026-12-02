@@ -21,7 +21,7 @@ import {
   TEST_INDEXES,
   listAvailableFields,
 } from "./grid-def.fixture.ts";
-import { gridDefCapabilities } from "./indexes.ts";
+import { listGridCapabilities } from "./indexes.ts";
 import { createMemorySource } from "./memory-source.ts";
 import { isLiteralOp } from "./operators.ts";
 import {
@@ -33,7 +33,6 @@ import { toLiteralQuery, withLiteralFilters } from "./literal-filters.ts";
 import { createQueryStore } from "./query-store.ts";
 import { decodeQuery, encodeQuery } from "./query-url.ts";
 import { validateFilterOps, validateQueryValues } from "./query-validate.ts";
-import { initialAvailabilityContext } from "./availability-store.ts";
 
 const BASE = defaultQuery(TEST_DEF);
 const STATUS = getField(TEST_DEF, "status")!;
@@ -63,7 +62,11 @@ const NOT_OPEN: Filter = { field: "status", op: "none_of", values: ["open"] };
 function indexed(def: BaseGridDef) {
   return withLiteralFilters(def, {
     ...createMemorySource(def, []),
-    capabilities: gridDefCapabilities({ ...def, indexes: TEST_INDEXES }),
+    capabilities: listGridCapabilities({
+      ...def,
+      allowAllOperations: false,
+      indexes: TEST_INDEXES,
+    }),
   }).capabilities;
 }
 
@@ -169,32 +172,23 @@ describe("none of", () => {
 
   test("it is available where the remaining values run, however many remain, and the store keeps the intent", () => {
     const capabilities = indexed(TEST_DEF);
-    const context = { capabilities, allSearchMatchesLoaded: false };
+    const context = capabilities;
     expect(
       listAvailableFields(listAvailability(TEST_DEF, BASE, context), "none_of"),
     ).toEqual(["status", "region"]);
     expect(
       listAvailableFields(
-        listAvailability(WIDE, BASE, {
-          capabilities: indexed(WIDE),
-          allSearchMatchesLoaded: false,
-        }),
+        listAvailability(WIDE, BASE, indexed(WIDE)),
         "none_of",
       ),
     ).toEqual(["status", "region"]);
     const store = createQueryStore(TEST_DEF, capabilities, BASE);
-    store.dispatch(
-      { type: "setFilter", filter: NOT_OPEN },
-      initialAvailabilityContext(store.capabilities),
-    );
+    store.dispatch({ type: "setFilter", filter: NOT_OPEN });
     expect(store.getQuery().filters).toEqual([NOT_OPEN]);
-    store.dispatch(
-      {
-        type: "setFilter",
-        filter: { field: "status", op: "none_of", values: ["open", "done"] },
-      },
-      initialAvailabilityContext(store.capabilities),
-    );
+    store.dispatch({
+      type: "setFilter",
+      filter: { field: "status", op: "none_of", values: ["open", "done"] },
+    });
     expect(store.getQuery().filters).toEqual([NOT_OPEN]);
   });
 
@@ -338,10 +332,7 @@ describe("date presets", () => {
       { id: "new", created_at: new Date(2026, 10, 12, 9).toISOString() },
     ];
     const source = createMemorySource(TEST_DEF, rows);
-    const context = {
-      capabilities: source.capabilities,
-      allSearchMatchesLoaded: false,
-    };
+    const context = source.capabilities;
     const query = applyAction(
       TEST_DEF,
       BASE,
@@ -396,10 +387,7 @@ describe("date presets", () => {
 
 describe("several bound filters", () => {
   const source = createMemorySource(TEST_DEF, []);
-  const context = {
-    capabilities: source.capabilities,
-    allSearchMatchesLoaded: false,
-  };
+  const context = source.capabilities;
 
   test("a bound filter is set per field and cleared per field", () => {
     const one = applyAction(
@@ -454,21 +442,21 @@ describe("several bound filters", () => {
     ).toEqual([]);
   });
 
-  test("an index-backed source bounds one range by its sort and runs a second over the narrowed set", () => {
-    const capabilities = gridDefCapabilities({
+  test("with every operation not allowed, two ranges on two sort-led fields are each answered", () => {
+    const capabilities = listGridCapabilities({
       ...TEST_DEF,
+      allowAllOperations: false,
       indexes: TEST_INDEXES,
     });
-    const server = { capabilities, allSearchMatchesLoaded: false };
+    const server = capabilities;
     const byTotal: QueryState = {
       ...BASE,
       sort: [{ field: "total", direction: "asc" }],
       filters: [{ field: "total", op: "greater_or_equal", value: "1" }],
     };
     expect(capabilities.canRun(byTotal)).toBe(true);
-    expect(capabilities.isNarrowed(byTotal)).toBe(false);
     expect(
-      capabilities.isNarrowed({
+      capabilities.canRun({
         ...byTotal,
         filters: [
           ...byTotal.filters,
@@ -476,6 +464,12 @@ describe("several bound filters", () => {
         ],
       }),
     ).toBe(true);
+    expect(
+      capabilities.canRun({
+        ...byTotal,
+        filters: [{ field: "number", op: "greater_or_equal", value: "1" }],
+      }),
+    ).toBe(false);
     const next = applyAction(
       TEST_DEF,
       byTotal,

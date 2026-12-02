@@ -1,9 +1,6 @@
 import type { BaseGridDef } from "./grid-def.ts";
 import type { QueryState } from "./query-state.ts";
-import type {
-  DataSourceCapabilities,
-  AvailabilityContext,
-} from "./capabilities.ts";
+import type { DataSourceCapabilities } from "./capabilities.ts";
 import {
   applyAction,
   defaultQuery,
@@ -30,10 +27,7 @@ export interface QueryStore {
   setEdit: (edit: boolean) => void;
   setGuard: (guard: ChangeGuard | null) => void;
   subscribe: (listener: () => void) => () => void;
-  dispatch: (
-    action: QueryAction,
-    context: Omit<AvailabilityContext, "capabilities">,
-  ) => void;
+  dispatch: (action: QueryAction) => void;
   setView: (view: GridView) => void;
   replace: (
     query: QueryState,
@@ -139,12 +133,9 @@ export function createQueryStore(
       guard = next;
     },
     subscribe: store.subscribe,
-    dispatch: (action, context) => {
+    dispatch: (action) => {
       const { query } = store.get();
-      const next = applyAction(def, query, action, {
-        ...context,
-        capabilities,
-      });
+      const next = applyAction(def, query, action, capabilities);
       if (next !== query) {
         change({ query: next, historyWrite: resolveHistoryWrite(action) });
       }

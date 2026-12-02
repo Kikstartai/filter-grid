@@ -1,13 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import fc from "fast-check";
 
-import type { AvailabilityContext } from "./capabilities.ts";
-import { TEXT_INDEX_MIN_LENGTH } from "./indexes.ts";
+import type { DataSourceCapabilities } from "./capabilities.ts";
 import {
   getOperatorShape,
   listFieldOps,
   listFixedValues,
-  resolveFieldKind,
 } from "./operators.ts";
 import {
   applyAction,
@@ -23,32 +21,24 @@ import {
   WIDE_DEF,
 } from "./query.fixture.ts";
 
-const CONTEXT: AvailabilityContext = {
-  capabilities: WIDE_CAPABILITIES,
-  allSearchMatchesLoaded: true,
-};
+const CONTEXT: DataSourceCapabilities = WIDE_CAPABILITIES;
 
 describe("a probe filter", () => {
   test("for every field and operator it takes, a probe is that operator on that field in its shape", () => {
     for (const field of WIDE_DEF.fields) {
       for (const op of listFieldOps(field)) {
-        for (const short of [false, true]) {
-          const probe = createProbeFilter(field, op, short);
-          expect(probe.field).toBe(field.key);
-          expect(probe.op).toBe(op);
-          const shape = getOperatorShape(op);
-          if (shape === "one" && "value" in probe) {
-            const long = resolveFieldKind(field) === "text" && !short;
-            expect(probe.value.length).toBe(long ? TEXT_INDEX_MIN_LENGTH : 1);
-          }
-          if (shape === "list" && "values" in probe) {
-            expect(probe.values).toEqual([
-              (listFixedValues(field) ?? ["x"])[0],
-            ]);
-          }
-          if (shape === "pair") {
-            expect(probe).toMatchObject({ min: "x", max: "y" });
-          }
+        const probe = createProbeFilter(field, op);
+        expect(probe.field).toBe(field.key);
+        expect(probe.op).toBe(op);
+        const shape = getOperatorShape(op);
+        if (shape === "one" && "value" in probe) {
+          expect(probe.value).toBe("x");
+        }
+        if (shape === "list" && "values" in probe) {
+          expect(probe.values).toEqual([(listFixedValues(field) ?? ["x"])[0]]);
+        }
+        if (shape === "pair") {
+          expect(probe).toMatchObject({ min: "x", max: "y" });
         }
       }
     }

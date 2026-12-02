@@ -1,6 +1,6 @@
 import type { FieldOption, GridRow } from "./grid-def.ts";
 import type { QueryState } from "./query-state.ts";
-import type { DataSourceCapabilities, NarrowedResult } from "./capabilities.ts";
+import type { DataSourceCapabilities } from "./capabilities.ts";
 import type { ExportRequest } from "./csv.ts";
 import type { CellEdit, SaveEditsResult } from "./edits.ts";
 import type { SourceLimits } from "./limits.ts";
@@ -13,7 +13,7 @@ export interface PageResult {
   hasNext: boolean;
 }
 
-export type CountSource = "aggregate" | "capped" | "exact";
+export type CountSource = "capped" | "exact";
 
 export interface CountResult {
   count: number;
@@ -33,7 +33,7 @@ export interface TotalAvailable {
   available: true;
   sum: number;
   rows: number;
-  source: "aggregate" | "live";
+  source: "live";
 }
 
 export interface TotalUnavailable extends Problem {
@@ -52,7 +52,7 @@ export interface GroupHeader {
   children?: GroupHeader[];
 }
 
-export type GroupSource = "aggregate" | "capped" | "live";
+export type GroupSource = "live";
 
 export interface GroupsResult {
   groups: GroupHeader[];
@@ -68,7 +68,6 @@ export interface OptionSearch {
 export interface QueryMapping {
   fetch: (query: QueryState) => QueryState;
   check: (query: QueryState) => QueryState;
-  basis?: (query: QueryState) => QueryState;
 }
 
 export interface DataSource {
@@ -100,10 +99,6 @@ export interface DataSource {
     query: QueryState,
     signal: AbortSignal,
   ) => Promise<GroupsResult>;
-  fetchNarrowed: (
-    query: QueryState,
-    signal: AbortSignal,
-  ) => Promise<NarrowedResult | null>;
   fetchLimits: (signal: AbortSignal) => Promise<SourceLimits | null>;
   fetchExport: (
     query: QueryState,
@@ -120,7 +115,7 @@ export interface DataSource {
 // Every member that takes a query is listed here once, so a wrapper that rewrites queries cannot miss one.
 export function mapSourceQueries(
   source: DataSource,
-  { fetch, check, basis = check }: QueryMapping,
+  { fetch, check }: QueryMapping,
 ): DataSource {
   const { capabilities } = source;
   return {
@@ -128,10 +123,6 @@ export function mapSourceQueries(
     capabilities: {
       ...capabilities,
       canRun: (query) => capabilities.canRun(check(query)),
-      isNarrowed: (query) => capabilities.isNarrowed(check(query)),
-      narrowBasis: (query) => capabilities.narrowBasis(basis(query)),
-      isFacetCountExact: (query, field) =>
-        capabilities.isFacetCountExact(check(query), field),
     },
     fetchPage: (query, limit, signal) =>
       source.fetchPage(fetch(query), limit, signal),
@@ -140,8 +131,6 @@ export function mapSourceQueries(
     fetchTotals: (query, signal) => source.fetchTotals(fetch(query), signal),
     fetchFacets: (query, signal) => source.fetchFacets(fetch(query), signal),
     fetchGroups: (query, signal) => source.fetchGroups(fetch(query), signal),
-    fetchNarrowed: (query, signal) =>
-      source.fetchNarrowed(fetch(query), signal),
     fetchExport: (query, request, signal) =>
       source.fetchExport(fetch(query), request, signal),
     matchesRow: (query, row) => source.matchesRow(fetch(query), row),

@@ -54,7 +54,7 @@ import {
   useColumns,
   useRowsState,
   useMatchingCount,
-  useAvailabilityContext,
+  useCapabilities,
   useAvailability,
   useQueryState,
   useReorderAvailability,
@@ -158,9 +158,8 @@ function useGridReorder() {
 function useSortReasons(): Record<string, string> {
   const { def, source } = useQueryGridMeta();
   const messages = useMessages();
-  const locale = useLocale();
   const query = useQueryState();
-  const context = useAvailabilityContext();
+  const capabilities = useCapabilities();
   const availability = useAvailability();
   const { sortFields, thenByFields } = source.capabilities;
   const unavailable = [...new Set([...sortFields, ...thenByFields])].filter(
@@ -174,12 +173,10 @@ function useSortReasons(): Record<string, string> {
         messages,
         def,
         explainUnavailable(
-          def,
           query,
           { kind: sortFields.includes(key) ? "sort" : "thenBy", field: key },
-          context,
+          capabilities,
         ),
-        locale,
       ),
     ]),
   );
@@ -229,7 +226,6 @@ function FlatRoot({ children, ...host }: DataGridRootProps) {
       {...rowWindow}
       {...selection}
       {...reorder}
-      capped={state.capped}
       resetKey={state.query}
     >
       {children}
@@ -356,7 +352,7 @@ function GroupedRoot({ children, ...host }: DataGridRootProps) {
       error={
         state.error ? formatProblemMessage(messages, state.error, locale) : null
       }
-      capped={state.truncated}
+      truncated={state.truncated}
       resetKey={groupStore}
       groups={state.groups.map((group) => toGridGroup(group, format))}
       onGroupToggle={groupStore.toggle}

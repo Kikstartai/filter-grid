@@ -85,7 +85,6 @@ export interface FilterOpOption {
   op: FilterOp;
   disabled?: boolean;
   reason?: string | null;
-  minLength?: number;
 }
 
 interface ListProps extends ControlState {
@@ -418,7 +417,6 @@ interface EditorProps extends ControlState {
   field: BaseFieldDef;
   op: FilterOp;
   filter: Filter | null;
-  minLength?: number;
   onFilterChange: (filter: Filter | null) => void;
 }
 
@@ -639,25 +637,8 @@ function NumberPair(props: EditorProps) {
   );
 }
 
-interface TextHintProps {
-  min: number;
-  shown: boolean;
-}
-
-function TextHint({ min, shown }: TextHintProps) {
-  const messages = useMessages();
-  if (!shown) {
-    return null;
-  }
-  return (
-    <span className="qg-search-hint" role="status" data-text-hint>
-      <bdi>{messages.textHint({ min })}</bdi>
-    </span>
-  );
-}
-
 function TextOne(props: EditorProps) {
-  const { field, op, filter, minLength = 1, disabled, onFilterChange } = props;
+  const { field, op, filter, disabled, onFilterChange } = props;
   const messages = useMessages();
   const value = readOne(filter) ?? "";
   const [seen, setSeen] = useState(value);
@@ -666,11 +647,9 @@ function TextOne(props: EditorProps) {
     setSeen(value);
     setDraft(value);
   }
-  const trimmed = draft.trim();
-  const short = trimmed.length > 0 && trimmed.length < minLength;
   const apply = (text: string) => {
     const next = text.trim().slice(0, TEXT_MAX_LENGTH);
-    if (next.length >= minLength) {
+    if (next.length > 0) {
       onFilterChange({ field: field.key, op, value: next } as Filter);
       return;
     }
@@ -711,7 +690,6 @@ function TextOne(props: EditorProps) {
           <XIcon size={12} />
         </InputClear>
       </InputGroup>
-      <TextHint min={minLength} shown={short} />
     </form>
   );
 }
@@ -939,7 +917,6 @@ export function FieldFilter(props: FieldFilterProps) {
         field={field}
         op={op}
         filter={filter}
-        minLength={current?.minLength}
         disabled={disabled || (current?.disabled === true && filter === null)}
         loadOptions={props.loadOptions}
         valueLabels={props.valueLabels}

@@ -1,6 +1,7 @@
 import {
   getField,
   getSortField,
+  isAllOperationsAllowed,
   isBaseIndex,
   listGridIndexes,
   listSortIndexes,
@@ -205,7 +206,7 @@ export function validateDefaultSort(def: IndexedGridDef): IndexProblem[] {
     });
     return validation.problems;
   }
-  if (validation.problems.length > 0) {
+  if (validation.problems.length > 0 || isAllOperationsAllowed(def)) {
     return validation.problems;
   }
   const indexes = listSortIndexes(listGridIndexes(def));
@@ -221,7 +222,7 @@ export function validateDefaultSort(def: IndexedGridDef): IndexProblem[] {
 export function validateIndexDefs(def: IndexedGridDef): IndexProblem[] {
   const validation: Validation = { def, problems: [] };
   const seen = new Set<string>();
-  for (const [at, index] of def.indexes.entries()) {
+  for (const [at, index] of (def.indexes ?? []).entries()) {
     const path = `indexes.${at}`;
     const id = indexId(index);
     if (seen.has(id)) {

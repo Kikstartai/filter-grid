@@ -28,7 +28,8 @@ import {
   useCountState,
   useFacetState,
   useGridView,
-  useAvailabilityContext,
+  useAvailabilityState,
+  useCapabilities,
   useQueryState,
   useTotalState,
 } from "../react/query-grid-hooks.ts";
@@ -41,11 +42,13 @@ import { useFilterOps } from "./filters.tsx";
 export function CountDisplay() {
   const { requestExact } = useQueryGridActions();
   const state = useCountState();
+  const exact = useAvailabilityState({ kind: "exactCount" });
   return (
     <BaseCountDisplay
       status={state.status}
       value={state.result}
       onRequestExact={requestExact}
+      exactReason={exact.reason}
     />
   );
 }
@@ -79,7 +82,7 @@ export function FacetPanel({ field: key }: FacetPanelProps) {
   const { def } = useQueryGridMeta();
   const messages = useMessages();
   const query = useQueryState();
-  const { capabilities } = useAvailabilityContext();
+  const capabilities = useCapabilities();
   const facets = useFacetState();
   const { dispatch } = useQueryGridActions();
   const anyOf = useFilterOps(key).find((item) => item.op === "any_of");
@@ -105,13 +108,12 @@ export function FacetPanel({ field: key }: FacetPanelProps) {
           : { type: "removeFilter", field: key },
       ),
   };
-  const counted = capabilities.isFacetCountExact(query, key);
+  const counted = capabilities.allowsAllOperations;
   const showCounts = counted && facets.loaded;
   const counts = facets.result.filter((item) => item.field === key);
   const countOf = (value: string) =>
     counts.find((item) => item.value === value)?.count ?? 0;
-  const shown = counted ? "aggregate" : "hidden";
-  const note = capabilities.holdsAllRows ? "following" : shown;
+  const note = counted ? "following" : "unindexed";
   return (
     <BaseFacetPanel
       label={field.label}

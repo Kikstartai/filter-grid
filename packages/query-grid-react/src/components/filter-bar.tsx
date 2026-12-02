@@ -13,7 +13,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 
 import type { SortDirection, SortState } from "@kikstart/query-grid";
 
-import { FieldFrame } from "./field-frame.tsx";
+import { FieldFrame, toReachableState } from "./field-frame.tsx";
 import type { ControlOption, ControlState } from "./fields.ts";
 import { ArrowDownIcon, ArrowUpIcon, XIcon } from "./icons.tsx";
 import { useMessages } from "./messages.tsx";
@@ -196,6 +196,10 @@ function GroupSelect({
   reason,
 }: GroupSelectProps) {
   const messages = useMessages();
+  const { "aria-description": description, ...reachable } = toReachableState(
+    disabled,
+    reason,
+  );
   return (
     <FieldFrame
       name={name}
@@ -207,11 +211,15 @@ function GroupSelect({
       <Select
         items={options}
         value={value}
-        disabled={disabled}
+        {...reachable}
         placeholder={messages.none}
         onValueChange={(next: string | null) => onChange(next)}
       >
-        <SelectTrigger aria-label={triggerLabel} data-filter={name}>
+        <SelectTrigger
+          aria-label={triggerLabel}
+          aria-description={description}
+          data-filter={name}
+        >
           <span className="qg-select-prefix">{label}</span>
           <SelectValue />
         </SelectTrigger>
@@ -362,7 +370,7 @@ function SearchFilterForm({
             })}
             data-filter="search"
             value={draft}
-            disabled={disabled}
+            {...toReachableState(disabled, reason)}
             onChange={(event) => {
               setDraft(event.target.value);
               setInvalid(false);

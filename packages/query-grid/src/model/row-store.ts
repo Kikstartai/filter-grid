@@ -1,4 +1,3 @@
-import type { DataSourceCapabilities } from "./capabilities.ts";
 import type { DataSource } from "./data-source.ts";
 import type { Listener } from "./store.ts";
 import { readRowKey, type GridRow } from "./grid-def.ts";
@@ -11,7 +10,6 @@ import {
 } from "./load.ts";
 import { toProblem, type Problem } from "./problems.ts";
 import type { QueryStore } from "./query-store.ts";
-import { sortRows } from "./sort-rows.ts";
 import { createStore } from "./store.ts";
 
 export interface RowsState {
@@ -19,7 +17,6 @@ export interface RowsState {
   rows: GridRow[];
   status: LoadStatus;
   hasNext: boolean;
-  capped: boolean;
   pages: number;
   error: Problem | null;
 }
@@ -42,23 +39,9 @@ function initialRowsState(query: QueryState): RowsState {
     rows: [],
     status: "idle",
     hasNext: true,
-    capped: false,
     pages: 0,
     error: null,
   };
-}
-
-export function areAllSearchMatchesLoaded(
-  capabilities: DataSourceCapabilities,
-  state: RowsState,
-): boolean {
-  return (
-    !capabilities.searchIsOrdered &&
-    state.query.search !== null &&
-    state.pages > 0 &&
-    state.status === "idle" &&
-    !state.capped
-  );
 }
 
 export function createRowStore(
@@ -67,7 +50,6 @@ export function createRowStore(
   pageSize: number,
 ): RowStore {
   const def = queryStore.def;
-  const sortsSearchLocally = !source.capabilities.searchIsOrdered;
   const store = createStore(initialRowsState(queryStore.getQuery()));
   const begin = createAbortable();
   const insertedIds = new Set<string>();
@@ -91,20 +73,14 @@ export function createRowStore(
         return;
       }
       nextCursor = page.nextCursor;
-      const capped = page.hasNext && page.nextCursor === null;
       const fresh = page.rows.filter(
         (row) => !insertedIds.has(readRowKey(def, row)),
       );
-      const sortLocally =
-        sortsSearchLocally && query.search !== null && !capped;
       const state = store.get();
       set({
-        rows: sortLocally
-          ? sortRows(def, fresh, query.sort)
-          : state.rows.concat(fresh),
+        rows: state.rows.concat(fresh),
         status: "idle",
         hasNext: page.nextCursor !== null,
-        capped,
         pages: state.pages + 1,
       });
     } catch (error) {
@@ -126,14 +102,10 @@ export function createRowStore(
       }
       insertedIds.clear();
       nextCursor = page.nextCursor;
-      const capped = page.hasNext && page.nextCursor === null;
-      const sortLocally =
-        sortsSearchLocally && query.search !== null && !capped;
       store.set({
         ...initialRowsState(query),
-        rows: sortLocally ? sortRows(def, page.rows, query.sort) : page.rows,
+        rows: page.rows,
         hasNext: page.nextCursor !== null,
-        capped,
         pages: 1,
       });
     } catch (error) {
@@ -154,16 +126,6 @@ export function createRowStore(
     const next = queryStore.getQuery();
     const state = store.get();
     if (next === state.query) {
-      return;
-    }
-    const resort =
-      areAllSearchMatchesLoaded(source.capabilities, state) &&
-      sameFilters(next, state.query);
-    if (resort) {
-      set({
-        query: next,
-        rows: sortRows(def, state.rows, next.sort),
-      });
       return;
     }
     const sameRows =

@@ -12,13 +12,7 @@ import type { Filter, QueryState } from "./query-state.ts";
 
 const REFERENCE_DAY = new Date(2000, 0, 1);
 
-type PeriodMode = Date | "name";
-
-function resolveFilter(
-  def: BaseGridDef,
-  filter: Filter,
-  mode: PeriodMode,
-): Filter {
+function resolveFilter(def: BaseGridDef, filter: Filter, now: Date): Filter {
   const field = getField(def, filter.field);
   if (!field || !isLiteralOp(field, filter.op)) {
     return filter;
@@ -29,21 +23,13 @@ function resolveFilter(
   if (filter.op !== "in_period") {
     return filter;
   }
-  if (mode === "name") {
-    return {
-      field: filter.field,
-      op: "between",
-      min: filter.preset,
-      max: filter.preset,
-    };
-  }
-  return resolvePeriod(field, filter, mode);
+  return resolvePeriod(field, filter, now);
 }
 
 function resolveFilters(
   def: BaseGridDef,
   query: QueryState,
-  mode: PeriodMode,
+  now: Date,
 ): QueryState {
   const literal = query.filters.some((filter) => {
     const field = getField(def, filter.field);
@@ -54,7 +40,7 @@ function resolveFilters(
   }
   return {
     ...query,
-    filters: query.filters.map((filter) => resolveFilter(def, filter, mode)),
+    filters: query.filters.map((filter) => resolveFilter(def, filter, now)),
   };
 }
 
@@ -132,7 +118,6 @@ export function withLiteralFilters(
   const mapped = mapSourceQueries(source, {
     fetch: createResolver(def),
     check: (query) => toLiteralQuery(def, query, null),
-    basis: (query) => resolveFilters(def, query, "name"),
   });
   return { ...mapped, capabilities: withLiteralOps(def, mapped.capabilities) };
 }

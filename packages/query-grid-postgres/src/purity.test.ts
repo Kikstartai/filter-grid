@@ -21,12 +21,31 @@ function listSources(dir: string): string[] {
 describe("the server package", () => {
   const sources = listSources(join(root, "src"));
 
-  test("no source file imports React, UI SDK or pg", () => {
+  test("no source file imports React or UI SDK, and only the ./pg entry imports pg", () => {
     expect(
-      sources.filter((path) =>
-        FORBIDDEN_IMPORT.test(readFileSync(path, "utf8")),
+      sources.filter(
+        (path) =>
+          !path.endsWith("pg.ts") &&
+          FORBIDDEN_IMPORT.test(readFileSync(path, "utf8")),
       ),
     ).toEqual([]);
+    expect(readFileSync(join(root, "src", "pg.ts"), "utf8")).not.toMatch(
+      /from "(react|react-dom|@ui-sdk)[/"]/,
+    );
+    expect(readFileSync(join(root, "src", "index.ts"), "utf8")).not.toContain(
+      "./pg.ts",
+    );
+  });
+
+  test("pg is an optional peer, never a dependency", () => {
+    const manifest = JSON.parse(
+      readFileSync(join(root, "package.json"), "utf8"),
+    ) as {
+      peerDependencies: Record<string, string>;
+      exports: Record<string, unknown>;
+    };
+    expect(Object.keys(manifest.peerDependencies)).toEqual(["pg"]);
+    expect(Object.keys(manifest.exports)).toEqual([".", "./pg"]);
   });
 
   test("it depends on core alone", () => {

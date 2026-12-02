@@ -10,7 +10,6 @@ import {
 import { useEffect, useRef, useState } from "react";
 
 import {
-  formatCount,
   readRowKey,
   type BaseFieldDef,
   type GridRow,
@@ -26,6 +25,7 @@ import {
 import {
   formatCell,
   useCurrency,
+  formatCappedCount,
   useLocale,
   useMessages,
 } from "./messages.tsx";
@@ -53,6 +53,7 @@ export interface BoardLane {
   id: string;
   label: string;
   count?: number | null;
+  countCapped?: boolean;
   rows: GridRow[];
   hasNext: boolean;
   onEndReached: () => void;
@@ -188,6 +189,20 @@ interface LaneCardsProps extends LaneContent {
   virtual: Virtualizer;
 }
 
+interface LaneCountProps {
+  count: number | null | undefined;
+  capped: boolean;
+}
+
+function LaneCount({ count, capped }: LaneCountProps) {
+  const messages = useMessages();
+  const locale = useLocale();
+  if (count === null || count === undefined) {
+    return null;
+  }
+  return <bdi>{formatCappedCount(messages, count, locale, capped)}</bdi>;
+}
+
 function LaneCards({ ids, virtual, rows, ...content }: LaneCardsProps) {
   const { items, size } = useVirtualItems(virtual);
   return (
@@ -228,7 +243,6 @@ function BoardLaneColumn({
   keyField,
   ...content
 }: BoardLaneProps) {
-  const locale = useLocale();
   const [virtual] = useState(() => handle.api.virtualFor(lane.id));
   const laneRows = lane.rows;
 
@@ -266,9 +280,7 @@ function BoardLaneColumn({
       <header className="qg-board-column-head">
         <span>{lane.label}</span>
         <span className="qg-board-column-count" data-column-count={lane.id}>
-          {lane.count === null || lane.count === undefined
-            ? ""
-            : formatCount(lane.count, locale)}
+          <LaneCount count={lane.count} capped={lane.countCapped === true} />
         </span>
       </header>
       {list}

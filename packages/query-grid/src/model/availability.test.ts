@@ -1,307 +1,501 @@
 import { describe, expect, test } from "bun:test";
 
-import type { FilterOp } from "./operators.ts";
-import type { QueryState } from "./query-state.ts";
-import type {
-  DataSourceCapabilities,
-  AvailabilityContext,
-} from "./capabilities.ts";
+import type { BaseFieldDef, IndexDef, IndexedGridDef } from "./grid-def.ts";
+import { TEST_DEF } from "./grid-def.fixture.ts";
 import {
-  createTestSource,
-  TEST_DEF,
-  TEST_INDEXES,
-  UNTIERED,
-} from "./grid-def.fixture.ts";
+  indexId,
+  isOpIndexed,
+  isQueryRunnable,
+  listGridCapabilities,
+} from "./indexes.ts";
+import { withLiteralFilters } from "./literal-filters.ts";
+import { createMemorySource } from "./memory-source.ts";
+import {
+  FILTER_OPS,
+  isLiteralOp,
+  listFieldOps,
+  listIndexKinds,
+  OPERATORS,
+  type FilterOp,
+  type IndexKind,
+} from "./operators.ts";
 import {
   applyAction,
+  createProbeFilter,
   defaultQuery,
   enumerateReachableStates,
+  explainUnavailable,
   listAvailability,
   type Availability,
 } from "./query-actions.ts";
-import {
-  isQueryIndexed,
-  getIndex,
-  gridDefCapabilities,
-  indexId,
-} from "./indexes.ts";
-import type { IndexedGridDef } from "./grid-def.ts";
-import { withLiteralFilters } from "./literal-filters.ts";
+import type { QueryState } from "./query-state.ts";
+import { createTestSource } from "./grid-def.fixture.ts";
 
-const INDEXES = TEST_INDEXES;
-const DEF: IndexedGridDef = { ...TEST_DEF, indexes: INDEXES };
-const BASE = defaultQuery(TEST_DEF);
-const RANGE_OPS: FilterOp[] = [
-  "equals",
-  "greater_than",
-  "greater_or_equal",
-  "less_than",
-  "less_or_equal",
-  "between",
-];
-const CAPABILITIES: DataSourceCapabilities = {
-  ...gridDefCapabilities(DEF),
-  ...UNTIERED,
-  filterOps: {
-    created_at: RANGE_OPS,
-    total: RANGE_OPS,
-    status: ["any_of"],
-    region: ["any_of"],
+const FIELDS: BaseFieldDef[] = [
+  { key: "id", label: "ID", type: "id" },
+  { key: "title", label: "Title", type: "text" },
+  { key: "code", label: "Code", type: "text", nullable: true },
+  { key: "amount", label: "Amount", type: "money" },
+  { key: "created_at", label: "Created", type: "datetime" },
+  {
+    key: "status",
+    label: "Status",
+    type: "enum",
+    nullable: true,
+    options: [
+      { value: "open", label: "Open" },
+      { value: "done", label: "Done" },
+    ],
   },
-  canRun: (query) => query.group.length === 0 && isQueryIndexed(DEF, query),
+  { key: "tags", label: "Tags", type: "array", nullable: true },
+];
+
+const INDEXES: IndexDef[] = [
+  { filter: [], sort: ["created_at"] },
+  { filter: [], sort: ["amount", "created_at"] },
+  { filter: ["status"], sort: ["created_at"] },
+  { filter: ["code"], sort: ["created_at"] },
+  { text: "title" },
+  { array: "tags" },
+];
+
+const OFF: IndexedGridDef = {
+  id: "off",
+  fields: FIELDS,
+  defaultSort: [{ field: "created_at", direction: "desc" }],
+  searchFields: ["title"],
+  totalFields: ["amount"],
+  allowAllOperations: false,
+  indexes: INDEXES,
 };
-const CAPPED: AvailabilityContext = {
-  capabilities: CAPABILITIES,
-  allSearchMatchesLoaded: false,
-};
-const COMPLETE: AvailabilityContext = {
-  capabilities: CAPABILITIES,
-  allSearchMatchesLoaded: true,
-};
-function listAvailableByField(
-  availability: Availability,
-): Record<string, FilterOp[]> {
-  return Object.fromEntries(
-    Object.entries(availability.filters)
-      .map(
-        ([key, ops]) =>
-          [
-            key,
-            ops.filter((entry) => entry.available).map((entry) => entry.op),
-          ] as const,
-      )
-      .filter(([, ops]) => ops.length > 0),
-  );
+
+const ON: IndexedGridDef = { ...OFF, id: "on", allowAllOperations: undefined };
+
+const OFF_CAPABILITIES = listGridCapabilities(OFF);
+const ON_CAPABILITIES = listGridCapabilities(ON);
+
+function indexKindsOn(key: string): IndexKind[] {
+  const kinds: IndexKind[] = [];
+  for (const index of INDEXES) {
+    if ("text" in index && index.text === key) {
+      kinds.push("text");
+    } else if ("array" in index && index.array === key) {
+      kinds.push("array");
+    } else if ("sort" in index) {
+      if (index.filter.includes(key)) {
+        kinds.push("filter");
+      }
+      if (index.sort[0] === key) {
+        kinds.push("sort");
+      }
+    }
+  }
+  return [...new Set(kinds)];
 }
 
-describe("availability from declared indexes", () => {
-  test("a sort narrows the filters an index answers", () => {
-    const byTotal = applyAction(
-      TEST_DEF,
-      BASE,
-      { type: "setSort", field: "total", direction: "desc" },
-      CAPPED,
-    );
-    const availability = listAvailability(TEST_DEF, byTotal, CAPPED);
-    expect(listAvailableByField(availability)).toEqual({
-      status: ["any_of"],
-      total: RANGE_OPS,
-    });
-    expect(availability).toEqual({
-      filters: expect.any(Object),
-      sorts: ["created_at", "total"],
-      thenBy: [],
-      combineOr: false,
-      groups: [],
-      subgroups: [],
-      search: true,
-    });
-    expect(availability.filters.region).toEqual([
-      {
-        op: "any_of",
-        available: false,
-        reason: expect.objectContaining({ code: "no_filter_with" }),
-      },
+function isAvailableOp(
+  availability: Availability,
+  key: string,
+  op: FilterOp,
+): boolean | undefined {
+  return availability.filters[key]?.find((entry) => entry.op === op)?.available;
+}
+
+describe("the operator table is the audit of which index answers which operator", () => {
+  test("each operator names the index kinds that answer it, and a negation names none", () => {
+    expect(listIndexKinds("equals")).toEqual(["filter", "sort"]);
+    expect(listIndexKinds("any_of")).toEqual(["filter", "array"]);
+    expect(listIndexKinds("all_of")).toEqual(["array"]);
+    expect(listIndexKinds("contains")).toEqual(["text"]);
+    expect(listIndexKinds("between")).toEqual(["sort"]);
+    expect(listIndexKinds("blank")).toEqual(["filter"]);
+    for (const op of [
+      "not_equals",
+      "not_contains",
+      "not_between",
+      "none_of",
+    ] as FilterOp[]) {
+      expect(OPERATORS[op].index).toBeNull();
+    }
+  });
+
+  test("each index has one identity", () => {
+    expect(INDEXES.map(indexId)).toEqual([
+      "|created_at",
+      "|amount>created_at",
+      "status|created_at",
+      "code|created_at",
+      "text:title",
+      "array:tags",
     ]);
-    expect(
-      availability.filters.created_at.find((op) => op.op === "between")?.reason
-        ?.code,
-    ).toBe("range_needs_sort");
-    expect(
-      listAvailableByField(listAvailability(TEST_DEF, BASE, CAPPED)),
-    ).toEqual({
-      created_at: RANGE_OPS,
-      status: ["any_of"],
-      region: ["any_of"],
-    });
-  });
-
-  test("an excluded value is available wherever its expansion is", () => {
-    const capabilities = withLiteralFilters(
-      TEST_DEF,
-      createTestSource(CAPABILITIES),
-    ).capabilities;
-    const context: AvailabilityContext = {
-      capabilities,
-      allSearchMatchesLoaded: false,
-    };
-    const byTotal: QueryState = {
-      ...BASE,
-      sort: [{ field: "total", direction: "desc" }],
-    };
-    const available = listAvailableByField(
-      listAvailability(TEST_DEF, byTotal, context),
-    );
-    expect(available.status).toEqual(["any_of", "none_of"]);
-    expect(available.region).toBeUndefined();
-  });
-
-  test("an action with no index leaves the query alone", () => {
-    const byTotal: QueryState = {
-      ...BASE,
-      sort: [{ field: "total", direction: "desc" }],
-    };
-    expect(
-      applyAction(
-        TEST_DEF,
-        byTotal,
-        {
-          type: "setFilter",
-          filter: { field: "region", op: "any_of", values: ["north"] },
-        },
-        CAPPED,
-      ),
-    ).toBe(byTotal);
-  });
-
-  test("clearing a filter falls back to a declared index", () => {
-    const filtered: QueryState = {
-      ...BASE,
-      filters: [
-        { field: "status", op: "any_of", values: ["open"] },
-        { field: "total", op: "greater_or_equal", value: "100" },
-      ],
-      sort: [{ field: "total", direction: "asc" }],
-    };
-    const cleared = applyAction(
-      TEST_DEF,
-      filtered,
-      { type: "removeFilter", field: "status" },
-      CAPPED,
-    );
-    expect(cleared.filters.some((filter) => filter.field === "status")).toBe(
-      false,
-    );
-    expect(getIndex(DEF, cleared)).not.toBeNull();
-  });
-
-  test("a search keeps the equality filters and makes the sort and the ranges unavailable", () => {
-    const search = applyAction(
-      TEST_DEF,
-      BASE,
-      { type: "setSearch", value: "abc" },
-      CAPPED,
-    );
-    expect(search.search).toBe("abc");
-    const availability = listAvailability(TEST_DEF, search, CAPPED);
-    expect(listAvailableByField(availability)).toEqual({
-      status: ["any_of"],
-      region: ["any_of"],
-    });
-    expect(availability).toEqual({
-      filters: expect.any(Object),
-      sorts: [],
-      thenBy: [],
-      combineOr: false,
-      groups: [],
-      subgroups: [],
-      search: true,
-    });
-    expect(
-      availability.filters.total.every(
-        (op) => op.reason?.code === "search_no_combine",
-      ),
-    ).toBe(true);
-    expect(listAvailability(TEST_DEF, search, COMPLETE).sorts).toEqual([
-      "created_at",
-      "total",
-    ]);
-    const narrowed = applyAction(
-      TEST_DEF,
-      search,
-      {
-        type: "setFilter",
-        filter: { field: "status", op: "any_of", values: ["open", "done"] },
-      },
-      CAPPED,
-    );
-    expect(narrowed).toMatchObject({
-      search: "abc",
-      filters: [{ field: "status", op: "any_of", values: ["open", "done"] }],
-    });
-    expect(
-      applyAction(
-        TEST_DEF,
-        narrowed,
-        {
-          type: "setFilter",
-          filter: { field: "region", op: "any_of", values: ["north"] },
-        },
-        CAPPED,
-      ).filters,
-    ).toEqual([
-      { field: "status", op: "any_of", values: ["open", "done"] },
-      { field: "region", op: "any_of", values: ["north"] },
-    ]);
-  });
-
-  test("a search is available beside an equality filter and not beside a range", () => {
-    const filtered: QueryState = {
-      ...BASE,
-      filters: [{ field: "status", op: "any_of", values: ["open"] }],
-      sort: [{ field: "total", direction: "asc" }],
-    };
-    expect(listAvailability(TEST_DEF, filtered, CAPPED).search).toBe(true);
-    expect(
-      applyAction(
-        TEST_DEF,
-        filtered,
-        { type: "setSearch", value: "abc" },
-        CAPPED,
-      ),
-    ).toMatchObject({
-      search: "abc",
-      filters: [{ field: "status", op: "any_of", values: ["open"] }],
-      sort: TEST_DEF.defaultSort,
-    });
-    const ranged: QueryState = {
-      ...BASE,
-      filters: [
-        { field: "created_at", op: "greater_or_equal", value: "2026-01-01" },
-      ],
-    };
-    expect(listAvailability(TEST_DEF, ranged, CAPPED).search).toBe(false);
-    expect(
-      applyAction(
-        TEST_DEF,
-        ranged,
-        { type: "setSearch", value: "abc" },
-        CAPPED,
-      ),
-    ).toBe(ranged);
-  });
-
-  test("any of always takes several values", () => {
-    const one: QueryState = {
-      ...BASE,
-      filters: [{ field: "region", op: "any_of", values: ["north"] }],
-    };
-    expect(
-      applyAction(
-        TEST_DEF,
-        one,
-        {
-          type: "setFilter",
-          filter: { field: "region", op: "any_of", values: ["north", "south"] },
-        },
-        CAPPED,
-      ).filters,
-    ).toEqual([{ field: "region", op: "any_of", values: ["north", "south"] }]);
   });
 });
 
-describe("reachable states", () => {
-  test("every reachable control state is a declared index and every index is reached", () => {
-    for (const context of [CAPPED, COMPLETE]) {
-      const reached = new Set<string>();
-      const states = enumerateReachableStates(TEST_DEF, context);
-      for (const state of states) {
-        expect(isQueryIndexed(DEF, state)).toBe(true);
-        if (state.search === null) {
-          reached.add(indexId(getIndex(DEF, state)!));
+describe("with allowAllOperations off", () => {
+  const base = defaultQuery(OFF);
+  const availability = listAvailability(OFF, base, OFF_CAPABILITIES);
+
+  test("an operator is available on a field exactly when an index of one of its kinds covers that field", () => {
+    for (const field of FIELDS) {
+      const kinds = indexKindsOn(field.key);
+      for (const op of listFieldOps(field)) {
+        if (isLiteralOp(field, op)) {
+          continue;
+        }
+        const expected = listIndexKinds(op).some((kind) =>
+          kinds.includes(kind),
+        );
+        expect([field.key, op, isOpIndexed(OFF, field.key, op)]).toEqual([
+          field.key,
+          op,
+          expected,
+        ]);
+        expect([
+          field.key,
+          op,
+          isAvailableOp(availability, field.key, op),
+        ]).toEqual([field.key, op, expected]);
+      }
+    }
+  });
+
+  test("every operator with no index kind is unavailable on every field, with its reason", () => {
+    const unindexed = FILTER_OPS.filter((op) => OPERATORS[op].index === null);
+    for (const field of FIELDS) {
+      for (const entry of availability.filters[field.key] ?? []) {
+        if (unindexed.includes(entry.op)) {
+          expect(entry.available).toBe(false);
+          expect(entry.reason).toEqual({
+            code: "filter_unindexed",
+            field: field.key,
+            op: entry.op,
+          });
         }
       }
-      expect([...reached].sort()).toEqual(INDEXES.map(indexId).sort());
     }
+  });
+
+  test("a btree filter column answers equality, any of, blank and not blank, and not a range", () => {
+    expect(isAvailableOp(availability, "code", "equals")).toBe(true);
+    expect(isAvailableOp(availability, "code", "blank")).toBe(true);
+    expect(isAvailableOp(availability, "code", "not_blank")).toBe(true);
+    expect(isAvailableOp(availability, "status", "any_of")).toBe(true);
+    expect(isAvailableOp(availability, "status", "blank")).toBe(true);
+  });
+
+  test("a sort index's first column answers equality and every range; a later column answers none", () => {
+    for (const op of [
+      "equals",
+      "greater_than",
+      "greater_or_equal",
+      "less_than",
+      "less_or_equal",
+      "between",
+    ] as FilterOp[]) {
+      expect(isAvailableOp(availability, "amount", op)).toBe(true);
+      expect(isAvailableOp(availability, "created_at", op)).toBe(true);
+    }
+    expect(
+      isOpIndexed(
+        { ...OFF, indexes: [{ filter: [], sort: ["created_at", "amount"] }] },
+        "amount",
+        "between",
+      ),
+    ).toBe(false);
+  });
+
+  test("a trigram index answers contains, starts with and ends with", () => {
+    for (const op of ["contains", "starts_with", "ends_with"] as FilterOp[]) {
+      expect(isAvailableOp(availability, "title", op)).toBe(true);
+    }
+    expect(isAvailableOp(availability, "title", "equals")).toBe(false);
+    expect(isAvailableOp(availability, "code", "contains")).toBe(false);
+  });
+
+  test("a GIN array index answers any of and all of", () => {
+    expect(isAvailableOp(availability, "tags", "any_of")).toBe(true);
+    expect(isAvailableOp(availability, "tags", "all_of")).toBe(true);
+    expect(isAvailableOp(availability, "tags", "blank")).toBe(false);
+  });
+
+  test("the lookup is per field and operator: a filter and a sort from different indexes are both available", () => {
+    const sorted: QueryState = {
+      ...base,
+      sort: [{ field: "amount", direction: "asc" }],
+    };
+    const filtered = applyAction(
+      OFF,
+      sorted,
+      {
+        type: "setFilter",
+        filter: { field: "title", op: "contains", value: "x" },
+      },
+      OFF_CAPABILITIES,
+    );
+    expect(filtered.filters).toEqual([
+      { field: "title", op: "contains", value: "x" },
+    ]);
+    const ranged = applyAction(
+      OFF,
+      filtered,
+      {
+        type: "setFilter",
+        filter: {
+          field: "created_at",
+          op: "greater_than",
+          value: "2024-01-01",
+        },
+      },
+      OFF_CAPABILITIES,
+    );
+    expect(ranged.filters).toHaveLength(2);
+    expect(isQueryRunnable(OFF, ranged)).toBe(true);
+  });
+
+  test("a column sorts when it leads a sort index, and then-by follows a declared composite order one way", () => {
+    expect(availability.sorts).toEqual(["amount", "created_at"]);
+    const byAmount: QueryState = {
+      ...base,
+      sort: [{ field: "amount", direction: "asc" }],
+    };
+    expect(listAvailability(OFF, byAmount, OFF_CAPABILITIES).thenBy).toEqual([
+      "created_at",
+    ]);
+    expect(availability.thenBy).toEqual([]);
+    const mixed: QueryState = {
+      ...base,
+      sort: [
+        { field: "amount", direction: "asc" },
+        { field: "created_at", direction: "desc" },
+      ],
+    };
+    expect(isQueryRunnable(OFF, mixed)).toBe(false);
+    expect(
+      explainUnavailable(
+        base,
+        { kind: "sort", field: "title" },
+        OFF_CAPABILITIES,
+      ),
+    ).toEqual({ code: "sort_unindexed", field: "title", op: null });
+    expect(
+      explainUnavailable(
+        base,
+        { kind: "thenBy", field: "amount" },
+        OFF_CAPABILITIES,
+      ).code,
+    ).toBe("then_by_unindexed");
+  });
+
+  test("a sort action on a column only a composite order leads brings the rest of the order", () => {
+    const next = applyAction(
+      OFF,
+      base,
+      { type: "setSort", field: "amount", direction: "desc" },
+      OFF_CAPABILITIES,
+    );
+    expect(next.sort).toEqual([{ field: "amount", direction: "desc" }]);
+  });
+
+  test("Match any, the search, grouping, Exact count, totals and facets are unavailable, each with its reason", () => {
+    const two: QueryState = {
+      ...base,
+      filters: [
+        { field: "status", op: "any_of", values: ["open"] },
+        { field: "code", op: "equals", value: "a" },
+      ],
+    };
+    const shown = listAvailability(OFF, two, OFF_CAPABILITIES);
+    expect(shown.combineOr).toBe(false);
+    expect(shown.search).toBe(false);
+    expect(shown.groups).toEqual([]);
+    expect(shown.exactCount).toBe(false);
+    expect(shown.totals).toBe(false);
+    expect(shown.facets).toBe(false);
+    const codes = (
+      [
+        { kind: "combine" },
+        { kind: "search" },
+        { kind: "group", field: "status" },
+        { kind: "subgroup", field: "status" },
+        { kind: "exactCount" },
+        { kind: "totals" },
+        { kind: "facets" },
+      ] as const
+    ).map((target) => explainUnavailable(two, target, OFF_CAPABILITIES).code);
+    expect(codes).toEqual([
+      "combine_unindexed",
+      "search_unindexed",
+      "group_unindexed",
+      "group_unindexed",
+      "count_unindexed",
+      "totals_unindexed",
+      "facets_unindexed",
+    ]);
+  });
+
+  test("a query the indexes do not answer is not runnable, so a URL carrying one falls back", () => {
+    const negated: QueryState = {
+      ...base,
+      filters: [{ field: "code", op: "not_equals", value: "a" }],
+    };
+    expect(OFF_CAPABILITIES.canRun(negated)).toBe(false);
+    expect(OFF_CAPABILITIES.canRun({ ...base, search: "abc" })).toBe(false);
+    expect(OFF_CAPABILITIES.canRun({ ...base, group: ["status"] })).toBe(false);
+    expect(
+      OFF_CAPABILITIES.canRun({
+        ...base,
+        combine: "or",
+        filters: [
+          { field: "code", op: "equals", value: "a" },
+          { field: "status", op: "any_of", values: ["open"] },
+        ],
+      }),
+    ).toBe(false);
+  });
+
+  test("a period and none of fixed values become index-answerable filters before the server sees them", () => {
+    const source = withLiteralFilters(OFF, createTestSource(OFF_CAPABILITIES));
+    const shown = listAvailability(OFF, base, source.capabilities);
+    expect(isAvailableOp(shown, "created_at", "in_period")).toBe(true);
+    expect(isAvailableOp(shown, "status", "none_of")).toBe(true);
+  });
+
+  test("every reachable control state is one the indexes answer", () => {
+    const states = enumerateReachableStates(OFF, OFF_CAPABILITIES);
+    expect(states.length).toBeGreaterThan(10);
+    for (const state of states) {
+      expect(isQueryRunnable(OFF, state)).toBe(true);
+    }
+  });
+});
+
+describe("with allowAllOperations on (the default)", () => {
+  const base = defaultQuery(ON);
+  const availability = listAvailability(ON, base, ON_CAPABILITIES);
+
+  test("every operator a field's kind takes is available, indexed or not", () => {
+    for (const field of FIELDS) {
+      for (const op of listFieldOps(field)) {
+        if (isLiteralOp(field, op)) {
+          continue;
+        }
+        expect([
+          field.key,
+          op,
+          isAvailableOp(availability, field.key, op),
+        ]).toEqual([field.key, op, true]);
+      }
+    }
+  });
+
+  test("Match any, the search, grouping, Exact count, totals and facets are available", () => {
+    const two = applyAction(
+      ON,
+      applyAction(
+        ON,
+        base,
+        {
+          type: "setFilter",
+          filter: { field: "title", op: "not_contains", value: "x" },
+        },
+        ON_CAPABILITIES,
+      ),
+      {
+        type: "setFilter",
+        filter: { field: "amount", op: "not_between", min: "1", max: "2" },
+      },
+      ON_CAPABILITIES,
+    );
+    const shown = listAvailability(ON, two, ON_CAPABILITIES);
+    expect(shown.combineOr).toBe(true);
+    expect(shown.search).toBe(true);
+    expect(shown.groups).toEqual(["title", "code", "status"]);
+    expect(shown.exactCount && shown.totals && shown.facets).toBe(true);
+    const anyOf = applyAction(
+      ON,
+      two,
+      { type: "setCombine", combine: "or" },
+      ON_CAPABILITIES,
+    );
+    const grouped = applyAction(
+      ON,
+      anyOf,
+      { type: "setGroup", field: "status" },
+      ON_CAPABILITIES,
+    );
+    expect(grouped.combine).toBe("or");
+    expect(grouped.group).toEqual(["status"]);
+    expect(
+      applyAction(
+        ON,
+        grouped,
+        { type: "setSubgroup", field: "code" },
+        ON_CAPABILITIES,
+      ).group,
+    ).toEqual(["status", "code"]);
+  });
+
+  test("any non-null column sorts and then-sorts, in any direction, and the sort limit still holds", () => {
+    expect(availability.sorts).toEqual(["id", "title", "amount", "created_at"]);
+    const mixed: QueryState = {
+      ...base,
+      sort: [
+        { field: "title", direction: "asc" },
+        { field: "amount", direction: "desc" },
+      ],
+    };
+    expect(isQueryRunnable(ON, mixed)).toBe(true);
+    const full: QueryState = {
+      ...base,
+      sort: [
+        { field: "title", direction: "asc" },
+        { field: "amount", direction: "asc" },
+        { field: "created_at", direction: "asc" },
+      ],
+    };
+    expect(
+      explainUnavailable(full, { kind: "thenBy", field: "id" }, ON_CAPABILITIES)
+        .code,
+    ).toBe("sort_limit");
+  });
+
+  test("a search keeps the sort", () => {
+    const sorted: QueryState = {
+      ...base,
+      sort: [{ field: "amount", direction: "asc" }],
+    };
+    const searched = applyAction(
+      ON,
+      sorted,
+      { type: "setSearch", value: "abc" },
+      ON_CAPABILITIES,
+    );
+    expect(searched.search).toBe("abc");
+    expect(searched.sort).toEqual(sorted.sort);
+  });
+});
+
+describe("a client grid", () => {
+  test("allows every operation whatever the def's switch says, and sorts every column", () => {
+    const source = createMemorySource(OFF, []);
+    expect(source.capabilities.allowsAllOperations).toBe(true);
+    const availability = listAvailability(
+      OFF,
+      defaultQuery(OFF),
+      source.capabilities,
+    );
+    expect(availability.combineOr).toBe(true);
+    expect(availability.sorts).toEqual(FIELDS.map((field) => field.key));
+    expect(availability.filters.code.every((entry) => entry.available)).toBe(
+      true,
+    );
+  });
+
+  test("the shared fixture def is allowed everything by default", () => {
+    const capabilities = listGridCapabilities({ ...TEST_DEF, indexes: [] });
+    const probe = createProbeFilter(TEST_DEF.fields[6], "not_contains");
+    expect(
+      capabilities.canRun({ ...defaultQuery(TEST_DEF), filters: [probe] }),
+    ).toBe(true);
   });
 });

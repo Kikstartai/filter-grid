@@ -58,6 +58,15 @@
   font-size: calc(var(--ui-font-size) - 0.125rem);
 }
 
+:where(.qg-option-reason) {
+  display: block;
+  max-inline-size: 18rem;
+  color: var(--ui-muted-foreground);
+  font-size: calc(var(--ui-font-size) - 0.125rem);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 :where(.qg-field) :where([data-slot="select-trigger"]) {
   min-inline-size: 0;
 }

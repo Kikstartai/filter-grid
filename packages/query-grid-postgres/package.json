@@ -1,7 +1,7 @@
 {
   "name": "@kikstart/query-grid-postgres",
   "version": "0.4.0",
-  "description": "The Postgres server half of @kikstart/query-grid: declared indexes, the SQL builder, keyset paging, index and counter DDL, and one fetch-standard request handler.",
+  "description": "The Postgres server half of @kikstart/query-grid: SQL from a query with keyset paging, def validation, one fetch-standard request handler, and a pg executor.",
   "keywords": [
     "postgres",
     "keyset-pagination",
@@ -28,6 +28,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./pg": {
+      "types": "./dist/pg.d.ts",
+      "default": "./dist/pg.js"
     }
   },
   "publishConfig": {
@@ -43,10 +47,20 @@
   "dependencies": {
     "@kikstart/query-grid": "0.4.0"
   },
+  "peerDependencies": {
+    "pg": "^8.11.0"
+  },
+  "peerDependenciesMeta": {
+    "pg": {
+      "optional": true
+    }
+  },
   "devDependencies": {
     "@types/bun": "latest",
     "@types/node": "^22",
+    "@types/pg": "^8.15.5",
     "eslint": "^9",
+    "pg": "^8.20.0",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.46.0"
   }

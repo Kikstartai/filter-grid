@@ -1,7 +1,6 @@
 import {
-  getField,
-  isRangeType,
-  listAggregateBy,
+  getReorderField,
+  isAllOperationsAllowed,
   resolveKeyField,
   listArrayIndexed,
   listGridIndexes,
@@ -12,7 +11,7 @@ import {
   type BaseGridDef,
   type IndexDef,
   type IndexedGridDef,
-  type SortIndexDef,
+  type SortState,
 } from "./grid-def.ts";
 import {
   isLiteralOp,
@@ -21,33 +20,16 @@ import {
   resolveFieldKind,
   type FilterOp,
 } from "./operators.ts";
-import {
-  GROUP_MAX,
-  SORT_MAX,
-  type Filter,
-  type QueryState,
-} from "./query-state.ts";
+import { GROUP_MAX, SORT_MAX, type QueryState } from "./query-state.ts";
 import type { DataSourceCapabilities } from "./capabilities.ts";
+import type { Problem } from "./problems.ts";
 
-const GROUP_PROBE = ["x"];
-
-export const TEXT_INDEX_MIN_LENGTH = 3;
-
-export interface QueryPlan {
-  core: QueryState;
-  narrowed: boolean;
-  budgeted: boolean;
-  terms: QueryState[] | null;
-}
-
-type Access = "equality" | "range" | "budgeted" | "narrow";
-
-interface Planner {
-  sorts: SortIndexDef[];
+interface IndexLookup {
   filtered: string[];
-  ranged: string[];
+  led: string[];
   texts: string[];
   arrays: string[];
+  orders: string[][];
 }
 
 export function indexId(index: IndexDef): string {
@@ -60,48 +42,56 @@ export function indexId(index: IndexDef): string {
   return `${[...index.filter].sort().join("+")}|${index.sort.join(">")}`;
 }
 
-function sameSet(a: readonly string[], b: readonly string[]): boolean {
-  return a.length === b.length && a.every((value) => b.includes(value));
-}
-
 function unique(values: string[]): string[] {
   return [...new Set(values)];
 }
 
-function isRangeSort(def: IndexedGridDef, key: string): boolean {
-  const field = getField(def, key);
-  return field !== null && isRangeType(field.type);
-}
+const lookups = new WeakMap<IndexedGridDef, IndexLookup>();
 
-const planners = new WeakMap<IndexedGridDef, Planner>();
-const orderedPlanners = new WeakMap<IndexedGridDef, Planner>();
-
-// A size is of the rows the ordered indexes leave, so the ordered planner knows no text or array index and never counts through one.
-function readPlanner(def: IndexedGridDef, ordered = false): Planner {
-  const cache = ordered ? orderedPlanners : planners;
-  const known = cache.get(def);
+function readLookup(def: IndexedGridDef): IndexLookup {
+  const known = lookups.get(def);
   if (known) {
     return known;
   }
   const indexes = listGridIndexes(def);
   const sorts = listSortIndexes(indexes);
-  const planner: Planner = {
-    sorts,
+  const lookup: IndexLookup = {
     filtered: unique(sorts.flatMap((index) => index.filter)),
-    ranged: unique(
-      sorts
-        .map((index) => index.sort[0])
-        .filter((key) => isRangeSort(def, key)),
-    ),
-    texts: ordered ? [] : listTextIndexed(indexes),
-    arrays: ordered ? [] : listArrayIndexed(indexes),
+    led: unique(sorts.map((index) => index.sort[0])),
+    texts: listTextIndexed(indexes),
+    arrays: listArrayIndexed(indexes),
+    orders: sorts.map((index) => index.sort),
   };
-  cache.set(def, planner);
-  return planner;
+  lookups.set(def, lookup);
+  return lookup;
 }
 
-export function listSortFields(indexes: IndexDef[]): string[] {
-  return unique(listSortIndexes(indexes).map((index) => index.sort[0]));
+// Each operator names the index kinds that answer it, so whether a field takes an operator is a lookup in the declared indexes, never a guess at cost.
+function isOpIndexedIn(
+  lookup: IndexLookup,
+  key: string,
+  op: FilterOp,
+): boolean {
+  return listIndexKinds(op).some((kind) => {
+    switch (kind) {
+      case "filter":
+        return lookup.filtered.includes(key);
+      case "sort":
+        return lookup.led.includes(key);
+      case "text":
+        return lookup.texts.includes(key);
+      case "array":
+        return lookup.arrays.includes(key);
+    }
+  });
+}
+
+export function isOpIndexed(
+  def: IndexedGridDef,
+  key: string,
+  op: FilterOp,
+): boolean {
+  return isOpIndexedIn(readLookup(def), key, op);
 }
 
 export function listSortOrders(indexes: IndexDef[]): string[][] {
@@ -114,16 +104,30 @@ export function listSortOrders(indexes: IndexDef[]): string[][] {
   return [...orders.values()];
 }
 
-// Over a narrowed set a further sort column is read and sorted in one pass, so it needs no index, only a value in every row: a nullable column has no keyset.
-export function listThenByFields(def: BaseGridDef): string[] {
+// A keyset needs a value in every row, so a nullable column and a list never sort a server grid; a source holding every row sorts any column.
+function isSortable(field: BaseFieldDef, holdsAllRows: boolean): boolean {
+  return holdsAllRows || (!field.nullable && !isOverlapField(field));
+}
+
+export function listThenByFields(
+  def: BaseGridDef,
+  holdsAllRows = false,
+): string[] {
   return def.fields
     .filter(
       (field) =>
-        !field.nullable &&
-        !isOverlapField(field) &&
-        field.key !== resolveKeyField(def),
+        isSortable(field, holdsAllRows) &&
+        (holdsAllRows || field.key !== resolveKeyField(def)),
     )
     .map((field) => field.key);
+}
+
+function listLeadSortFields(def: BaseGridDef, holdsAllRows: boolean): string[] {
+  const reorder = getReorderField(def);
+  const fields = def.fields
+    .filter((field) => isSortable(field, holdsAllRows))
+    .map((field) => field.key);
+  return reorder ? [...fields, reorder.key] : fields;
 }
 
 export function hasValidSort(query: QueryState, allowed: string[]): boolean {
@@ -136,21 +140,36 @@ export function hasValidSort(query: QueryState, allowed: string[]): boolean {
   );
 }
 
+// One btree read forward or backward gives every column the same direction, so a then-by is answered only along a declared order, all one way.
+function isSortIndexed(lookup: IndexLookup, sort: SortState[]): boolean {
+  const [lead] = sort;
+  if (sort.length === 1) {
+    return lookup.led.includes(lead.field);
+  }
+  return lookup.orders.some(
+    (order) =>
+      sort.length <= order.length &&
+      sort.every(
+        (item, at) =>
+          item.field === order[at] && item.direction === lead.direction,
+      ),
+  );
+}
+
 // A row holds many values of a list, so it would sit in no one group.
 export function isGroupField(field: BaseFieldDef): boolean {
   if (isOverlapField(field)) {
     return false;
   }
-  return field.type !== "id" || field.lookup !== undefined;
+  const kind = resolveFieldKind(field);
+  return (
+    (kind === "choice" || kind === "text") &&
+    (field.type !== "id" || field.lookup !== undefined)
+  );
 }
 
-export function listGroupFields(
-  fields: BaseFieldDef[],
-  equalsFields: string[],
-): string[] {
-  return fields
-    .filter((field) => equalsFields.includes(field.key) && isGroupField(field))
-    .map((field) => field.key);
+export function listGroupFields(fields: BaseFieldDef[]): string[] {
+  return fields.filter(isGroupField).map((field) => field.key);
 }
 
 export function isTextField(field: BaseFieldDef): boolean {
@@ -161,238 +180,20 @@ export function isOverlapField(field: BaseFieldDef): boolean {
   return field.type === "array";
 }
 
-function isLongEnough(filter: Filter): boolean {
-  return (
-    "value" in filter && filter.value.trim().length >= TEXT_INDEX_MIN_LENGTH
-  );
-}
-
 export function isCombineOr(query: QueryState): boolean {
   return query.combine === "or" && query.filters.length > 1;
 }
 
-function classify(planner: Planner, filter: Filter): Access {
-  const { field } = filter;
-  for (const kind of listIndexKinds(filter.op)) {
-    if (kind === "filter" && planner.filtered.includes(field)) {
-      return "equality";
-    }
-    if (kind === "sort" && planner.ranged.includes(field)) {
-      return "range";
-    }
-    if (
-      kind === "text" &&
-      planner.texts.includes(field) &&
-      isLongEnough(filter)
-    ) {
-      return "budgeted";
-    }
-    if (kind === "array" && planner.arrays.includes(field)) {
-      return "budgeted";
-    }
-  }
-  return "narrow";
-}
-
-function pick(planner: Planner, filters: Filter[], access: Access): Filter[] {
-  return filters.filter((filter) => classify(planner, filter) === access);
-}
-
-function answersEquality(index: SortIndexDef, filters: Filter[]): boolean {
-  return sameSet(index.filter, unique(filters.map((filter) => filter.field)));
-}
-
-// One btree read forward or backward gives every column the same direction, so a composite order is answered only when its columns all run the way the first does.
-function answersSort(index: SortIndexDef, query: QueryState): boolean {
-  const [lead] = query.sort;
-  return (
-    index.sort.length === query.sort.length &&
-    query.sort.every(
-      (sort, at) =>
-        sort.field === index.sort[at] && sort.direction === lead.direction,
-    )
-  );
-}
-
-function answersQuery(
-  index: SortIndexDef,
-  query: QueryState,
-  equality: Filter[],
-  ranges: Filter[],
-): boolean {
-  const [range] = ranges;
-  return (
-    answersSort(index, query) &&
-    answersEquality(index, equality) &&
-    (!range || range.field === index.sort[0])
-  );
-}
-
-function findIndex(planner: Planner, query: QueryState): SortIndexDef | null {
-  const ranges = pick(planner, query.filters, "range");
-  if (
-    query.search !== null ||
-    ranges.length > 1 ||
-    isCombineOr(query) ||
-    pick(planner, query.filters, "narrow").length > 0
-  ) {
-    return null;
-  }
-  const equality = pick(planner, query.filters, "equality");
-  return (
-    planner.sorts.find((index) =>
-      answersQuery(index, query, equality, ranges),
-    ) ?? null
-  );
-}
-
-export function getIndex(
-  def: IndexedGridDef,
-  query: QueryState,
-): SortIndexDef | null {
-  return findIndex(readPlanner(def), query);
-}
-
-export function isQueryIndexed(
-  def: IndexedGridDef,
-  query: QueryState,
-): boolean {
-  const planner = readPlanner(def);
-  if (query.search === null) {
-    return findIndex(planner, query) !== null;
-  }
-  return (
-    listSearchFields(def).length > 0 &&
-    !isCombineOr(query) &&
-    query.filters.every((filter) => classify(planner, filter) === "equality") &&
-    listSortFields(planner.sorts).includes(query.sort[0].field)
-  );
-}
-
-function withLeadSort(query: QueryState): QueryState {
-  return { ...query, sort: query.sort.slice(0, 1) };
-}
-
-export function withoutFilters(query: QueryState): QueryState {
-  return {
-    ...query,
-    filters: [],
-    combine: "and",
-    group: [],
-    cursor: null,
-  };
-}
-
-function listTerms(planner: Planner, query: QueryState): QueryState[] | null {
-  const base = withLeadSort(withoutFilters(query));
-  const terms: QueryState[] = [];
-  for (const filter of query.filters) {
-    const access = classify(planner, filter);
-    if (access !== "equality" && access !== "range") {
-      return null;
-    }
-    const index = planner.sorts.find(
-      (item) => sameSet(item.filter, [filter.field]) && item.sort.length === 1,
-    );
-    const sort =
-      access === "range"
-        ? filter.field
-        : (index?.sort[0] ?? base.sort[0].field);
-    terms.push({
-      ...base,
-      filters: [filter],
-      sort: [{ ...base.sort[0], field: sort }],
-    });
-  }
-  return terms;
-}
-
-function planAny(planner: Planner, query: QueryState): QueryPlan | null {
-  if (!planner.sorts.some((index) => index.sort[0] === query.sort[0].field)) {
-    return null;
-  }
-  const terms = listTerms(planner, query);
-  const countable =
-    terms !== null && terms.every((term) => findIndex(planner, term) !== null);
-  return {
-    core: withoutFilters(query),
-    narrowed: true,
-    budgeted: false,
-    terms: countable ? terms : null,
-  };
-}
-
-// A text or array filter stays in the core only when its own index answers it and nothing else needs the narrowed set: a narrowed core is counted up to the limit, which no trigram scan should be asked to do.
-function planAll(planner: Planner, query: QueryState): QueryPlan | null {
-  const base: QueryState = { ...query, combine: "and", group: [] };
-  const equality = pick(planner, query.filters, "equality");
-  const ranges = pick(planner, query.filters, "range");
-  const budgeted = pick(planner, query.filters, "budgeted");
-  const narrow = pick(planner, query.filters, "narrow");
-  const onSort = ranges
-    .filter((range) => range.field === query.sort[0].field)
-    .slice(0, 1);
-  const indexed =
-    budgeted.length > 0 &&
-    narrow.length === 0 &&
-    ranges.length === onSort.length;
-  const ranged = { ...base, filters: [...equality, ...onSort] };
-  const plain = { ...base, filters: equality };
-  const sorted = query.sort.length > 1;
-  // A core that drops a sort column is a narrowed one, so it never keeps a text or an array filter, and it keeps the range before it keeps the order: the range is what bounds the rows.
-  const cores: QueryState[] = [
-    ...(indexed
-      ? [{ ...base, filters: [...equality, ...onSort, ...budgeted] }]
-      : []),
-    ranged,
-    ...(sorted ? [withLeadSort(ranged)] : []),
-    plain,
-    ...(sorted ? [withLeadSort(plain)] : []),
-  ];
-  const core = cores.find((candidate) => findIndex(planner, candidate));
-  if (!core) {
-    return null;
-  }
-  const coreBudgeted = core.filters.some((filter) => budgeted.includes(filter));
-  const coreRanges = core.filters.filter((filter) => ranges.includes(filter));
-  const narrowed =
-    narrow.length > 0 ||
-    (!coreBudgeted && budgeted.length > 0) ||
-    ranges.length > coreRanges.length ||
-    query.sort.length > core.sort.length;
-  return { core, narrowed, budgeted: coreBudgeted, terms: null };
-}
-
-export function planQuery(
-  def: IndexedGridDef,
-  query: QueryState,
-  ordered = false,
-): QueryPlan | null {
-  if (query.search !== null) {
-    return null;
-  }
-  const planner = readPlanner(def, ordered);
-  return isCombineOr(query) ? planAny(planner, query) : planAll(planner, query);
-}
-
-// A choice set needs a filter index of its own, while every other operator falls back to the narrowed set.
-function listTierOps(planner: Planner, field: BaseFieldDef): FilterOp[] {
-  const filtered = planner.filtered.includes(field.key);
-  const kind = resolveFieldKind(field);
-  return listFieldOps(field).filter((op) => {
-    if (isLiteralOp(field, op)) {
-      return false;
-    }
-    const set = op === "any_of" || op === "none_of";
-    return !(kind === "choice" && set) || filtered;
-  });
-}
-
-export function listFilterOps(def: IndexedGridDef): Record<string, FilterOp[]> {
-  const planner = readPlanner(def);
+export function listFilterOps(def: BaseGridDef): Record<string, FilterOp[]> {
   return Object.fromEntries(
     def.fields
-      .map((field) => [field.key, listTierOps(planner, field)] as const)
+      .map(
+        (field) =>
+          [
+            field.key,
+            listFieldOps(field).filter((op) => !isLiteralOp(field, op)),
+          ] as const,
+      )
       .filter(([, ops]) => ops.length > 0),
   );
 }
@@ -408,30 +209,6 @@ export function hasFilterOps(
   );
 }
 
-interface Tier {
-  def: IndexedGridDef;
-  filterOps: Record<string, FilterOp[]>;
-  groupFields: string[];
-  thenByFields: string[];
-}
-
-const tiers = new WeakMap<IndexedGridDef, Tier>();
-
-function readTier(def: IndexedGridDef): Tier {
-  const known = tiers.get(def);
-  if (known) {
-    return known;
-  }
-  const tier: Tier = {
-    def,
-    filterOps: listFilterOps(def),
-    groupFields: listGroupFields(def.fields, readPlanner(def).filtered),
-    thenByFields: listThenByFields(def),
-  };
-  tiers.set(def, tier);
-  return tier;
-}
-
 export function isGroupShape(group: string[]): boolean {
   return (
     group.length <= GROUP_MAX &&
@@ -439,150 +216,103 @@ export function isGroupShape(group: string[]): boolean {
   );
 }
 
-export function listSubgroupFields(
-  groupFields: string[],
-  aggregateBy: string[],
-): string[] {
-  return groupFields.filter((key) => aggregateBy.includes(key));
+interface Allowed {
+  filterOps: Record<string, FilterOp[]>;
+  groupFields: string[];
+  sortFields: string[];
+  thenByFields: string[];
+  searchFields: string[];
 }
 
-// A second level is read from the aggregate table, so both fields are aggregated and every filter is one the aggregate holds.
-export function isSubgroupAnswered(
-  aggregateBy: string[],
-  query: QueryState,
-): boolean {
-  return (
-    query.group.length < 2 ||
-    (query.group.every((key) => aggregateBy.includes(key)) &&
-      isAggregateQuery(aggregateBy, query))
-  );
-}
-
-function isGroupRunnable(tier: Tier, query: QueryState): boolean {
-  const { group } = query;
-  if (group.length === 0) {
-    return true;
-  }
-  const probes: Filter[] = group
-    .filter((key) => !query.filters.some((filter) => filter.field === key))
-    .map((key) => ({ field: key, op: "any_of", values: GROUP_PROBE }));
-  const grouped: QueryState = {
-    ...query,
-    group: [],
-    filters: [...query.filters, ...probes],
+function listAllowed(def: BaseGridDef, holdsAllRows = false): Allowed {
+  return {
+    filterOps: listFilterOps(def),
+    groupFields: listGroupFields(def.fields),
+    sortFields: listLeadSortFields(def, holdsAllRows),
+    thenByFields: listThenByFields(def, holdsAllRows),
+    searchFields: listSearchFields(def),
   };
+}
+
+function isAllowed(allowed: Allowed, query: QueryState): boolean {
   return (
-    query.search === null &&
-    !isCombineOr(query) &&
-    isGroupShape(group) &&
-    group.every((key) => tier.groupFields.includes(key)) &&
-    isSubgroupAnswered(listAggregateBy(tier.def), query) &&
-    planQuery(tier.def, grouped) !== null
+    hasValidSort(query, allowed.thenByFields) &&
+    allowed.sortFields.includes(query.sort[0].field) &&
+    hasFilterOps(allowed.filterOps, query) &&
+    (query.search === null || allowed.searchFields.length > 0) &&
+    isGroupShape(query.group) &&
+    query.group.every((key) => allowed.groupFields.includes(key))
   );
 }
 
-function isTierRunnable(tier: Tier, query: QueryState): boolean {
-  if (
-    !hasValidSort(query, tier.thenByFields) ||
-    !isGroupRunnable(tier, query) ||
-    !hasFilterOps(tier.filterOps, query)
-  ) {
-    return false;
+// The server names why the declared indexes refuse a query, so an agent or a log reads the same reason code the browser shows beside the control.
+function validateIndexed(
+  lookup: IndexLookup,
+  query: QueryState,
+): Problem | null {
+  if (isCombineOr(query)) {
+    return { code: "combine_unindexed", params: {} };
   }
   if (query.search !== null) {
-    return isQueryIndexed(tier.def, query);
+    return { code: "search_unindexed", params: {} };
   }
-  return planQuery(tier.def, query) !== null;
+  if (query.group.length > 0) {
+    return { code: "group_unindexed", params: { field: query.group[0] } };
+  }
+  const filter = query.filters.find(
+    (item) => !isOpIndexedIn(lookup, item.field, item.op),
+  );
+  if (filter) {
+    return {
+      code: "filter_unindexed",
+      params: { field: filter.field, op: filter.op },
+    };
+  }
+  if (!isSortIndexed(lookup, query.sort)) {
+    const code =
+      query.sort.length > 1 && isSortIndexed(lookup, query.sort.slice(0, 1))
+        ? "then_by_unindexed"
+        : "sort_unindexed";
+    return { code, params: { field: query.sort[query.sort.length - 1].field } };
+  }
+  return null;
 }
 
 export function isQueryRunnable(
   def: IndexedGridDef,
   query: QueryState,
 ): boolean {
-  return isTierRunnable(readTier(def), query);
+  return validateQueryIndexes(def, query) === null;
 }
 
-// The search and a filter answered by a text or array index cost what they match, not what the page holds: these are the queries a source runs under its time budget.
-export function isQueryBudgeted(
+export function validateQueryIndexes(
   def: IndexedGridDef,
   query: QueryState,
-): boolean {
-  return query.search !== null || (planQuery(def, query)?.budgeted ?? false);
-}
-
-export function isGroupNarrowed(
-  aggregateBy: string[],
-  query: QueryState,
-): boolean {
-  return query.group.length > 0 && !aggregateBy.includes(query.group[0]);
-}
-
-function canonical(filters: Filter[]): string[] {
-  return filters.map((filter) => JSON.stringify(filter)).sort();
-}
-
-function describeBasis(def: IndexedGridDef, query: QueryState): string {
-  const plan = planQuery(def, query);
-  if (!plan) {
-    return "";
+): Problem | null {
+  if (!isAllowed(listAllowed(def), query)) {
+    return { code: "unindexed_query", params: {} };
   }
-  if (!isCombineOr(query)) {
-    const planner = readPlanner(def);
-    const bounding = plan.core.filters.filter((filter) => {
-      const access = classify(planner, filter);
-      return access === "equality" || access === "range";
-    });
-    return JSON.stringify(["and", canonical(bounding)]);
+  if (isAllOperationsAllowed(def)) {
+    return null;
   }
-  return JSON.stringify(["or", canonical(query.filters)]);
+  return validateIndexed(readLookup(def), query);
 }
 
-export function isAggregateFilter(
-  aggregateBy: string[],
-  filter: Filter,
-): boolean {
-  return (
-    aggregateBy.includes(filter.field) &&
-    filter.op === "any_of" &&
-    !filter.values.includes(null)
-  );
-}
-
-export function isAggregateQuery(
-  aggregateBy: string[],
-  query: QueryState,
-): boolean {
-  return (
-    aggregateBy.length > 0 &&
-    query.search === null &&
-    !isCombineOr(query) &&
-    query.filters.every((filter) => isAggregateFilter(aggregateBy, filter))
-  );
-}
-
-export function gridDefCapabilities(
+export function listGridCapabilities(
   def: IndexedGridDef,
+  holdsAllRows = false,
 ): DataSourceCapabilities {
-  const tier = readTier(def);
-  const aggregateBy = listAggregateBy(def);
+  const allowed = listAllowed(def, holdsAllRows);
+  const allowAll = holdsAllRows || isAllOperationsAllowed(def);
+  const lookup = readLookup(def);
   return {
-    holdsAllRows: false,
-    searchIsOrdered: false,
-    narrowLimited: true,
+    ...allowed,
+    holdsAllRows,
+    allowsAllOperations: allowAll,
     combineOr: true,
-    canRun: (query) => isTierRunnable(tier, query),
-    isNarrowed: (query) =>
-      isGroupNarrowed(aggregateBy, query) ||
-      (planQuery(def, query)?.narrowed ?? false),
-    narrowBasis: (query) => describeBasis(def, query),
-    filterOps: tier.filterOps,
-    groupFields: tier.groupFields,
-    subgroupFields: listSubgroupFields(tier.groupFields, aggregateBy),
-    sortFields: listSortFields(readPlanner(def).sorts),
-    thenByFields: tier.thenByFields,
-    sortOrders: listSortOrders(readPlanner(def).sorts),
-    searchFields: listSearchFields(def),
-    isFacetCountExact: (query, field) =>
-      aggregateBy.includes(field) && isAggregateQuery(aggregateBy, query),
+    sortOrders: allowAll ? [] : listSortOrders(listGridIndexes(def)),
+    canRun: (query) =>
+      isAllowed(allowed, query) &&
+      (allowAll || validateIndexed(lookup, query) === null),
   };
 }

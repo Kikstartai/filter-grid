@@ -550,11 +550,25 @@ The hooks in `@kikstart/filter-grid-react` are complete without `./ui`.
 
 Without React at all, core is the whole model: `createQueryStore`, `createRowStore`, `createCountStore`, `listAvailability` and `applyAction` are plain functions over an emitter.
 
+## Compared with AG Grid
+
+AG Grid is one component that does everything inside itself. filter-grid splits the same job between three owners.
+
+- **The browser mechanics come from UI SDK.** Virtual rows, cell focus, ranges, selection, reordering and inline editing are UI SDK behaviours, so the grid writes none of them. A few general behaviours serve every layout: one roving focus runs the header, the row picker and the board.
+- **The data layer stays the application's.** AG Grid ships a server-side row model and a block cache so it can sit on any backend. filter-grid asks for the next page and keeps the rows it has; storing, indexing and caching happen behind the application's functions. Nobody needs a million rows in the browser: a user sees a screen of them, and filters, search and sort find the right ones.
+- **The layouts are small.** Table, list and board are three parts over one query state, not modes of one component, and the filters, chips, facets, count and totals are parts beside them.
+
+AG Grid took the data layer on when most applications had none of their own. Today they do, and a grid should leave that work there.
+
+What AG Grid has that filter-grid does not: pivoting, tree data, Excel export, and years of edge cases found in production. The first three are out of scope by choice; only time gives the last.
+
 ## Decisions
 
 | Decision                                                                                           | Why                                                                                                                             |
 | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
 | The application owns its data: rows for a client grid, functions for a server grid                 | What runs, how it is checked and how fast it is depend on the application's database and rules, which the library cannot know   |
+| The grid keeps no row model or block cache                                                         | Storing, indexing and caching belong to the application's data layer; the browser needs only the next page and the rows it has  |
+| No pivoting or tree data                                                                           | Neither fits a grid whose job is finding rows; an application that needs them needs a different tool                            |
 | A missing function means the feature's control is absent                                           | An optional feature costs nothing until the application can answer it                                                           |
 | A refusal is shown after the request, never predicted                                              | Only the application knows what it will refuse; a prediction in the browser drifts from the answer                              |
 | Field `sortable` / `filterable` drive only the header and columns menus; filter defs drive the bar | A column and a filter are different things: one grid can filter by a field it does not show, or show a column nobody filters by |

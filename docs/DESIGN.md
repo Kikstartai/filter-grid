@@ -8,6 +8,16 @@ filter-grid composes a data grid, its filters and three layouts (table, list, bo
 2. **Agent-friendly by design.** Field, filter and sort defs are plain data an agent can generate. A refusal from the application is a code with params, and the user reads it as a sentence from `messages.tsx`.
 3. **The application owns its data.** It passes rows for a client grid, or functions for a server grid. What runs, how it is checked and how fast it is are its concern; the library never predicts or refuses a query on the application's behalf.
 
+## What the grid owns
+
+Three owners, and the grid is the smallest of them.
+
+- **UI SDK owns the browser mechanics.** `createVirtualizer` keeps only the visible rows in the DOM, for the table, the list and each lane. `createGridFocus`, `createCellRange` and `createSelection` give the table its cell keyboard, ranges and selection. `createRovingFocus` moves focus in the header, the row picker and the board, `createReorder` drags columns and rows, `createTransfer` moves cards between lanes, and `createInlineEdit` edits a cell. Each primitive under `components/` composes them with `definePrimitive`.
+- **The grid owns the query and the browser's half of loading.** One query model (filters, sort, search, grouping) in core, the stores that follow it, three layouts over it, and Edit mode. Of loading it keeps only what a browser must: which page to ask for next (`pageSize`), the rows it already has, and when they are stale.
+- **The application owns the data.** Storage, indexes, caching, limits and timeouts sit behind its `GridFunctions`, or in the array it passes.
+
+The grid never takes on a row model, a block cache or more rows than the user can reach: a user sees a screen of rows, and filters, search and sort find the right ones. Pivoting and tree data are out of scope.
+
 ## Packages and layers
 
 Two npm packages, released together at one version. One query contract lives in core; the React package imports it and never copies it. The library has no domain names: the application passes its defs in.

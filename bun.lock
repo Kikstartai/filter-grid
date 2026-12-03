@@ -13,7 +13,6 @@
       "version": "0.0.0",
       "dependencies": {
         "@kikstart/filter-grid": "workspace:*",
-        "@kikstart/filter-grid-postgres": "workspace:*",
         "@kikstart/filter-grid-react": "workspace:*",
         "@ui-sdk/core": "0.1.0-beta.17",
         "@ui-sdk/react": "0.1.0-beta.17",
@@ -34,6 +33,7 @@
         "babel-plugin-react-compiler": "1.0.0",
         "eslint": "^9",
         "eslint-config-next": "16.4.6",
+        "fast-check": "4.10.3",
         "typescript": "^6.0.3",
       },
     },
@@ -48,28 +48,6 @@
         "typescript": "^6.0.3",
         "typescript-eslint": "^8.46.0",
       },
-    },
-    "packages/filter-grid-postgres": {
-      "name": "@kikstart/filter-grid-postgres",
-      "version": "0.4.0",
-      "dependencies": {
-        "@kikstart/filter-grid": "0.4.0",
-      },
-      "devDependencies": {
-        "@types/bun": "latest",
-        "@types/node": "^22",
-        "@types/pg": "^8.15.5",
-        "eslint": "^9",
-        "pg": "^8.20.0",
-        "typescript": "^6.0.3",
-        "typescript-eslint": "^8.46.0",
-      },
-      "peerDependencies": {
-        "pg": "^8.11.0",
-      },
-      "optionalPeers": [
-        "pg",
-      ],
     },
     "packages/filter-grid-react": {
       "name": "@kikstart/filter-grid-react",
@@ -268,8 +246,6 @@
     "@jridgewell/trace-mapping": ["@jridgewell/trace-mapping@0.3.31", "", { "dependencies": { "@jridgewell/resolve-uri": "^3.1.0", "@jridgewell/sourcemap-codec": "^1.4.14" } }, "sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw=="],
 
     "@kikstart/filter-grid": ["@kikstart/filter-grid@workspace:packages/filter-grid"],
-
-    "@kikstart/filter-grid-postgres": ["@kikstart/filter-grid-postgres@workspace:packages/filter-grid-postgres"],
 
     "@kikstart/filter-grid-react": ["@kikstart/filter-grid-react@workspace:packages/filter-grid-react"],
 

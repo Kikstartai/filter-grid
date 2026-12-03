@@ -7,7 +7,7 @@ The library owns no data access. A client grid is given rows and does everything
 ## Data
 
 - **Server grid.** Rows come a page at a time from the application's `rows` function; count, totals, facets, options, groups, export, edits and moves each light up when their function is supplied.
-- **Refusals.** Any function may refuse with a code and params; the user reads its message where the result would be, and the rows already shown stay.
+- **Refusals.** Any function may refuse with a code and params; the user reads its message where the result would be. A refused rows request is one alert: the rows already shown stay, dimmed, and the count, totals, facet counts and load status go blank.
 - **Client grid.** Up to a few thousand rows held in the browser; every field filters and sorts, in any combination.
 - **One def per grid.** The fields, sort, lane, totals and search fields are written once as plain data; filter and sort defs sit beside it at the provider.
 - **Row key.** Any field can identify the row (`id` by default); selection, moves, reorder and paging all read it.

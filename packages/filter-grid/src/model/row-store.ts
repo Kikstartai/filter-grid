@@ -34,7 +34,7 @@ export interface RowStore {
   removeRow: (id: string) => void;
   insertRow: (index: number, row: GridRow) => void;
   reload: () => void;
-  settled: () => Promise<void>;
+  settled: () => Promise<boolean>;
 }
 
 function initialRowsState(query: QueryState): RowsState {
@@ -204,8 +204,11 @@ export function createRowStore(
     reload: restart,
     // Checked a task later, so a row store that a sibling starts in the same commit, or that a query change restarts, counts as loading.
     settled: () =>
-      new Promise<void>((resolve) => {
-        setTimeout(() => waitForPage(resolve), 0);
+      new Promise<boolean>((resolve) => {
+        setTimeout(
+          () => waitForPage(() => resolve(store.get().status !== "error")),
+          0,
+        );
       }),
   };
 }

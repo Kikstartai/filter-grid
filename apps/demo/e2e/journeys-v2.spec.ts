@@ -91,6 +91,55 @@ test.describe("the redesign's journeys on /orders", () => {
     await expect(page).toHaveURL(/f\.note\.contains=gift/);
   });
 
+  test.describe("at 800 px", () => {
+    test.use({ viewport: { width: 800, height: 900 } });
+
+    test("a refused query is said once, as one alert, and nothing claims results for it", async ({
+      page,
+    }) => {
+      await openGrid(page, "/orders");
+      await page.waitForLoadState("networkidle");
+      await expect(page.locator("[data-status=loaded]")).toBeVisible();
+      await expect(page.locator("[data-count]")).toBeVisible();
+      await expect(page.locator("[data-facet-count]").first()).toBeVisible();
+      await expect(page.locator(".qg-facet-note")).toBeVisible();
+      const note = bar(page).locator('[data-filter="note.value"]');
+      await note.fill("gift");
+      await note.press("Enter");
+      await expect(page).toHaveURL(/f\.note\.contains=gift/);
+      const alert = page.locator("[role=alert]:not(#__next-route-announcer__)");
+      await expect(alert).toHaveText(
+        "This grid cannot filter by Note: no index covers it.",
+      );
+      await page.waitForLoadState("networkidle");
+      await expect(alert).toHaveCount(1);
+      await expect(
+        page.getByText("This grid cannot filter by Note", { exact: false }),
+      ).toHaveCount(1);
+      await expect(page.locator("[data-status=loaded]")).toHaveCount(0);
+      await expect(page.locator("[data-status=feed]")).toHaveText("");
+      await expect(page.getByText("end of results")).toHaveCount(0);
+      await expect(page.locator("[data-part=count]")).toHaveCount(0);
+      await expect(page.locator("[data-part=total]")).toHaveCount(0);
+      await expect
+        .poll(async () => [
+          ...new Set(
+            await page.locator("[data-facet-count]").allTextContents(),
+          ),
+        ])
+        .toEqual([""]);
+      await expect(page.locator(".qg-facet-note")).toHaveCount(0);
+      await expect(page.locator("[data-part=grid-rows]")).toHaveAttribute(
+        "data-stale",
+        "",
+      );
+      await expect(page.locator(".qg-rows[data-stale]")).toHaveCSS(
+        "opacity",
+        "0.4",
+      );
+    });
+  });
+
   test("journey 4: Add filter brings back a parked filter, and its value filters the grid with a chip", async ({
     page,
   }) => {

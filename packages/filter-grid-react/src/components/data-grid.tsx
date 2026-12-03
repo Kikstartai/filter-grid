@@ -950,12 +950,13 @@ interface RowsFrameProps {
 }
 
 function RowsFrame({ mounted, size, grouped, children }: RowsFrameProps) {
-  const { layout, rail } = useDataGrid();
+  const { props, layout, rail } = useDataGrid();
   return (
     <div
       className="qg-rows"
       role="rowgroup"
       data-part="grid-rows"
+      data-stale={props.error ? "" : undefined}
       data-grouped={grouped ? "" : undefined}
       data-reorder={rail ? "" : undefined}
       data-mounted={mounted}
@@ -1067,6 +1068,9 @@ interface SheetStatus {
 function FeedProgress() {
   const { props, entries } = useDataGrid();
   const messages = useMessages();
+  if (props.error) {
+    return <span data-status="feed" />;
+  }
   if (props.loading) {
     return <bdi data-status="feed">{messages.feedLoading}</bdi>;
   }
@@ -1490,6 +1494,7 @@ function DataGridStatus() {
                 rows={rows}
                 loading={props.loading}
                 pages={props.pages}
+                error={props.error}
               />
               <FeedError rows={rows} error={props.error} />
               <FeedProgress />

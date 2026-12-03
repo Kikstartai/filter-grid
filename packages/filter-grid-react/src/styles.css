@@ -377,6 +377,10 @@
   color: var(--ui-destructive);
 }
 
+:where(.qg-rows[data-stale], .qg-list-scroller[data-stale]) {
+  opacity: 0.4;
+}
+
 :where(.qg-status, .qg-status-feed) {
   flex-wrap: wrap;
 }

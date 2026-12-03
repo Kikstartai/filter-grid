@@ -177,7 +177,7 @@ const ORDERS_FUNCTIONS: GridFunctions = {
 
 ### Refusals
 
-Any function may refuse: throw a `SourceError(code, params)`, throw anything carrying `code` and `params`, or return `{ code, params }`. The user sees the message for that code after the request, where the result would have been: the grid's status line, the count, a total, the export button or a lane. The rows already shown stay. An aborted request (the user changed the query again) shows nothing.
+Any function may refuse: throw a `SourceError(code, params)`, throw anything carrying `code` and `params`, or return `{ code, params }`. The user sees the message for that code after the request, where the result would have been: the grid's status line, the count, a total, the export button or a lane. A refused rows request is said once, in the status line: the rows already shown stay, dimmed, and the count, totals and facet counts go blank. An aborted request (the user changed the query again) shows nothing.
 
 ```tsx
 <FilterGridMessagesProvider

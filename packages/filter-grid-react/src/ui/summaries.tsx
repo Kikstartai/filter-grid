@@ -28,6 +28,7 @@ import {
   useEditLock,
   useFeatures,
   useQueryState,
+  useRowsState,
   useTotalState,
 } from "../react/filter-grid-hooks.ts";
 import {
@@ -36,8 +37,17 @@ import {
 } from "../react/filter-grid-context.tsx";
 import { useFilterOps } from "./filters.tsx";
 
+// The grid says a refused query once, beside its rows; a summary of it would claim results it does not have.
+function useRowsRefused(): boolean {
+  return useRowsState().status === "error";
+}
+
 export function CountDisplay() {
+  const refused = useRowsRefused();
   if (!useFeatures().count) {
+    return null;
+  }
+  if (refused) {
     return null;
   }
   return <BoundCountDisplay />;
@@ -60,7 +70,11 @@ export function useTotalCells(): TotalCell[] {
   const messages = useMessages();
   const locale = useLocale();
   const state = useTotalState();
+  const refused = useRowsRefused();
   if (!useFeatures().totals) {
+    return [];
+  }
+  if (refused) {
     return [];
   }
   return listTotalFields(def).map((field): TotalCell => {
@@ -95,6 +109,7 @@ export function FacetPanel({ field: key }: FacetPanelProps) {
   const query = useQueryState();
   const counted = useFeatures().facets;
   const facets = useFacetState();
+  const refused = useRowsRefused();
   const { dispatch } = useFilterGridActions();
   const anyOf = useFilterOps(key).find((item) => item.op === "any_of");
   const field = getField(def, key);
@@ -119,7 +134,7 @@ export function FacetPanel({ field: key }: FacetPanelProps) {
           : { type: "removeFilter", field: key },
       ),
   };
-  const showCounts = counted && facets.loaded;
+  const showCounts = counted && facets.loaded && !refused;
   const counts = facets.result.filter((item) => item.field === key);
   const countOf = (value: string) =>
     counts.find((item) => item.value === value)?.count ?? 0;
@@ -135,7 +150,7 @@ export function FacetPanel({ field: key }: FacetPanelProps) {
       total={
         showCounts ? counts.reduce((sum, facet) => sum + facet.count, 0) : null
       }
-      note={messages.facetNotes[note]}
+      note={refused ? null : messages.facetNotes[note]}
       disabled={anyOf?.disabled ?? true}
       reason={anyOf?.reason ?? null}
     />

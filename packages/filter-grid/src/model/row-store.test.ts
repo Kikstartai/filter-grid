@@ -202,6 +202,44 @@ describe("the summaries' gate", () => {
     await waiting;
     expect(done).toBe(true);
   });
+
+  test("a refused first page answers false, so a summary asks nothing and holds no stale result", async () => {
+    const calls: Calls = { pages: [], counts: [] };
+    let refuse = false;
+    const source = createTestSource(SERVER, {
+      fetchPage: async () => {
+        if (refuse) {
+          throw new SourceError("filter_not_indexed", { field: "note" });
+        }
+        return { rows: ROWS, nextCursor: null };
+      },
+      fetchCount: async (_query, exact) => {
+        calls.counts.push(exact);
+        return { count: 3, capped: false };
+      },
+    });
+    const store = createQueryStore(TEST_DEF, SERVER, defaultQuery(TEST_DEF));
+    const rowStore = createRowStore(store, source, 50);
+    rowStore.subscribe(() => undefined);
+    const counts = createCountStore(store, source, rowStore.settled);
+    counts.subscribe(() => undefined);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(counts.getState().result).toEqual({ count: 3, capped: false });
+    refuse = true;
+    store.dispatch({
+      type: "setFilter",
+      filter: { field: "status", op: "any_of", values: ["paid"] },
+      at: 0,
+    });
+    expect(await rowStore.settled()).toBe(false);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    expect(calls.counts).toEqual([false]);
+    expect(counts.getState()).toMatchObject({
+      result: null,
+      status: "idle",
+      loaded: false,
+    });
+  });
 });
 
 describe("the rows a refusal keeps", () => {

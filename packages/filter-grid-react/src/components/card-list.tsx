@@ -321,7 +321,12 @@ export function CardList(props: CardListProps) {
   return (
     <div className="qg-list" data-part="list" style={FILL_COLUMN_STYLE}>
       <div className="qg-status">
-        <LoadedText rows={rows} loading={props.loading} pages={props.pages} />
+        <LoadedText
+          rows={rows}
+          loading={props.loading}
+          pages={props.pages}
+          error={props.error}
+        />
         <FeedError rows={rows} error={props.error} />
       </div>
       <PickerSelectionBar
@@ -335,6 +340,7 @@ export function CardList(props: CardListProps) {
       <div
         className="qg-list-scroller"
         data-part="list-scroller"
+        data-stale={props.error ? "" : undefined}
         data-mounted={items.length}
         data-columns={columns}
         style={{ minHeight: 0, flex: "1 1 0%", overflow: "auto" }}

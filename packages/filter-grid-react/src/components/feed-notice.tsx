@@ -5,7 +5,7 @@ import { formatLoaded, useLocale, useMessages } from "./messages.tsx";
 
 type NoticeProps = Pick<RowWindow, "rows" | "loading" | "error" | "pages">;
 
-// A refusal after rows were shown keeps them: the message goes to the status line and the rows stay.
+// A refusal after rows were shown keeps them, dimmed as stale: the message goes to the status line and nothing counts them as this query's.
 export function isWindowBlank(props: NoticeProps): boolean {
   return props.rows.length === 0;
 }
@@ -27,11 +27,14 @@ function isWindowPending(props: Pick<RowWindow, "loading" | "pages">): boolean {
   return props.loading || props.pages === 0;
 }
 
-type LoadedTextProps = Pick<RowWindow, "rows" | "loading" | "pages">;
+type LoadedTextProps = Pick<RowWindow, "rows" | "loading" | "pages" | "error">;
 
-export function LoadedText({ rows, loading, pages }: LoadedTextProps) {
+export function LoadedText({ rows, loading, pages, error }: LoadedTextProps) {
   const messages = useMessages();
   const locale = useLocale();
+  if (error) {
+    return null;
+  }
   if (rows.length === 0 && isWindowPending({ loading, pages })) {
     return null;
   }

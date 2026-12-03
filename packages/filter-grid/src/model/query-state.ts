@@ -1,18 +1,25 @@
 import type { DatePreset } from "./date-presets.ts";
 import type { SortState } from "./grid-def.ts";
-import { getOperatorValue, type OpOfValue } from "./operators.ts";
+import {
+  getOperatorValue,
+  type BlankOp,
+  type ListOp,
+  type PairOp,
+  type PresetOp,
+  type ValueOp,
+} from "./operators.ts";
 
 // One value compared with the field.
 export interface ValueFilter {
   field: string;
-  op: OpOfValue<"one">;
+  op: ValueOp;
   value: string;
 }
 
 // Two bounds, both included.
 export interface BetweenFilter {
   field: string;
-  op: OpOfValue<"pair">;
+  op: PairOp;
   min: string;
   max: string;
 }
@@ -20,21 +27,21 @@ export interface BetweenFilter {
 // A named date period, resolved in the browser.
 export interface PeriodFilter {
   field: string;
-  op: OpOfValue<"preset">;
+  op: PresetOp;
   preset: DatePreset;
 }
 
 // A set of values; null stands for blank.
 export interface ListFilter {
   field: string;
-  op: OpOfValue<"list">;
+  op: ListOp;
   values: (string | null)[];
 }
 
 // Whether the field holds a value.
 export interface BlankFilter {
   field: string;
-  op: OpOfValue<"none">;
+  op: BlankOp;
 }
 
 export type Filter =

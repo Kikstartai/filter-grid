@@ -347,7 +347,7 @@ The demo's [`/rtl`](https://query-grid.vercel.app/rtl) route is the orders grid 
 
 ## Operators
 
-A filter is `{ field, op, … }`, and `op` is a key of one table, `OPERATORS` in core. Each operator has a value and the filter types it applies to; a field's filter type follows from its def (an array; a choice: options, a lookup, an enum, a boolean or an id; a date; a number; otherwise text).
+A filter is `{ field, op, … }`, and `op` is a key of one table, `OPERATORS` in core. The table groups the operators by value (`one`, `pair`, `preset`, `list`, `none`) and gives each the filter types it applies to; a field's filter type follows from its def (an array; a choice: options, a lookup, an enum, a boolean or an id; a date; a number; otherwise text).
 
 | Op                 | Text         | Number           | Date         | Choice    | Array   |
 | ------------------ | ------------ | ---------------- | ------------ | --------- | ------- |

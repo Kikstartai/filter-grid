@@ -147,11 +147,15 @@ export {
   OPERATORS,
   resolveFilterType,
   TEXT_MATCH_OPS,
+  type BlankOp,
   type FilterType,
   type FilterOp,
+  type ListOp,
   type OperatorDef,
   type OperatorValue,
-  type OpOfValue,
+  type PairOp,
+  type PresetOp,
+  type ValueOp,
 } from "./model/operators.ts";
 export {
   isCombineOr,

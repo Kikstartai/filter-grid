@@ -29,40 +29,55 @@ const COMPARED = ["number", "date"] as const;
 const SETS = ["choice", "array"] as const;
 
 export const OPERATORS = {
-  equals: { value: "one", filterTypes: ["text", ...COMPARED] },
-  not_equals: { value: "one", filterTypes: ["text", ...COMPARED] },
-  contains: { value: "one", filterTypes: ["text"] },
-  not_contains: { value: "one", filterTypes: ["text"] },
-  starts_with: { value: "one", filterTypes: ["text"] },
-  ends_with: { value: "one", filterTypes: ["text"] },
-  greater_than: { value: "one", filterTypes: COMPARED },
-  greater_or_equal: { value: "one", filterTypes: COMPARED },
-  less_than: { value: "one", filterTypes: COMPARED },
-  less_or_equal: { value: "one", filterTypes: COMPARED },
-  between: { value: "pair", filterTypes: COMPARED },
-  not_between: { value: "pair", filterTypes: COMPARED },
-  in_period: { value: "preset", filterTypes: ["date"] },
-  any_of: { value: "list", filterTypes: SETS },
-  none_of: { value: "list", filterTypes: SETS },
-  all_of: { value: "list", filterTypes: ["array"] },
-  blank: { value: "none", filterTypes: FILTER_TYPES },
-  not_blank: { value: "none", filterTypes: ["text", ...COMPARED, "choice"] },
-} as const satisfies Record<string, OperatorDef>;
+  one: {
+    equals: ["text", ...COMPARED],
+    not_equals: ["text", ...COMPARED],
+    contains: ["text"],
+    not_contains: ["text"],
+    starts_with: ["text"],
+    ends_with: ["text"],
+    greater_than: COMPARED,
+    greater_or_equal: COMPARED,
+    less_than: COMPARED,
+    less_or_equal: COMPARED,
+  },
+  pair: { between: COMPARED, not_between: COMPARED },
+  preset: { in_period: ["date"] },
+  list: { any_of: SETS, none_of: SETS, all_of: ["array"] },
+  none: { blank: FILTER_TYPES, not_blank: ["text", ...COMPARED, "choice"] },
+} as const satisfies Record<
+  OperatorValue,
+  Record<string, readonly FilterType[]>
+>;
 
-export type FilterOp = keyof typeof OPERATORS;
+export type ValueOp = keyof typeof OPERATORS.one;
+export type PairOp = keyof typeof OPERATORS.pair;
+export type PresetOp = keyof typeof OPERATORS.preset;
+export type ListOp = keyof typeof OPERATORS.list;
+export type BlankOp = keyof typeof OPERATORS.none;
+export type FilterOp = ValueOp | PairOp | PresetOp | ListOp | BlankOp;
 
-export type OpOfValue<S extends OperatorValue> = {
-  [K in FilterOp]: (typeof OPERATORS)[K]["value"] extends S ? K : never;
-}[FilterOp];
+const OPERATOR_DEFS = new Map<string, OperatorDef>(
+  Object.entries(OPERATORS).flatMap(([value, ops]) =>
+    Object.entries(ops).map(([op, filterTypes]): [string, OperatorDef] => [
+      op,
+      { value: value as OperatorValue, filterTypes },
+    ]),
+  ),
+);
 
-export const FILTER_OPS = Object.keys(OPERATORS) as FilterOp[];
+function getOperatorDef(op: FilterOp): OperatorDef {
+  return OPERATOR_DEFS.get(op) as OperatorDef;
+}
+
+export const FILTER_OPS = [...OPERATOR_DEFS.keys()] as FilterOp[];
 
 export function isFilterOp(value: string): value is FilterOp {
-  return Object.hasOwn(OPERATORS, value);
+  return OPERATOR_DEFS.has(value);
 }
 
 export function getOperatorValue(op: FilterOp): OperatorValue {
-  return OPERATORS[op].value;
+  return getOperatorDef(op).value;
 }
 
 export const TEXT_MATCH_OPS: FilterOp[] = [
@@ -95,8 +110,7 @@ function takesOp(
   filterType: FilterType,
   op: FilterOp,
 ): boolean {
-  const filterTypes: readonly FilterType[] = OPERATORS[op].filterTypes;
-  if (!filterTypes.includes(filterType)) {
+  if (!getOperatorDef(op).filterTypes.includes(filterType)) {
     return false;
   }
   return getOperatorValue(op) !== "none" || field.nullable === true;

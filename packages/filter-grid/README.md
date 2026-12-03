@@ -31,7 +31,7 @@ const page = await source.fetchPage(
 );
 ```
 
-- **One operator table.** A filter is `{ field, op, … }` in `QueryState.filters`, and `op` is a key of `OPERATORS`. A field's filter type (`text`, `number`, `date`, `choice`, `array`) follows from its def and picks its operators.
+- **One operator table.** A filter is `{ field, op, … }` in `QueryState.filters`, and `op` is a key of one of the groups of `OPERATORS`. A field's filter type (`text`, `number`, `date`, `choice`, `array`) follows from its def and picks its operators.
 - **Grid functions.** `rows` is required; `count`, `totals`, `facets`, `options`, `groups`, `export`, `saveEdits`, `changeLane`, `reorderRow` and `transitions` are optional, and `source.features` says which were supplied. Each may refuse by throwing or returning `{ code, params }`, which reaches the caller as a `SourceError`.
 - **Capabilities.** `listGridCapabilities(def)` says what the def can express: every operator of each field's filter type, every column as a sort, every choice or text field as a group. It decides what a URL may hold, never whether a query runs.
 - **Availability.** `listAvailability(def, query, capabilities)` says which controls are available next, with a reason code for each unavailable one; `applyAction` applies an action only when the result is a query the def can express.

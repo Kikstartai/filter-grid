@@ -163,6 +163,27 @@ describe("normalizeSavedViews", () => {
     ).toEqual([{ id: "c", name: "C", query: "", columns: [] }]);
   });
 
+  test("drops a column whose width is not a whole positive number", () => {
+    const column = { key: "name", visible: true, pinned: false };
+    expect(
+      normalizeSavedViews([
+        {
+          id: "a",
+          name: "A",
+          query: "",
+          columns: [
+            { ...column, width: -0 },
+            { ...column, width: -50 },
+            { ...column, width: 12.5 },
+            { ...column, width: 120 },
+          ],
+        },
+      ]),
+    ).toEqual([
+      { id: "a", name: "A", query: "", columns: [{ ...column, width: 120 }] },
+    ]);
+  });
+
   test("keeps the first of a repeated id or name", () => {
     expect(
       normalizeSavedViews([

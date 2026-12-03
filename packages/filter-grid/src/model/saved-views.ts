@@ -151,7 +151,8 @@ function normalizeColumnState(value: unknown): ColumnState | null {
     !isRecord(value) ||
     typeof value.key !== "string" ||
     typeof value.width !== "number" ||
-    !Number.isFinite(value.width) ||
+    !Number.isInteger(value.width) ||
+    value.width <= 0 ||
     typeof value.visible !== "boolean" ||
     typeof value.pinned !== "boolean"
   ) {

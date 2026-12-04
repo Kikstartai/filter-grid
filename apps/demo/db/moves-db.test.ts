@@ -5,30 +5,29 @@ import {
   decodeQuery,
   type GridRow,
   type QueryState,
+  SourceError,
 } from "@kikstart/filter-grid";
 
 import { buildRankMoveSql } from "../src/core/orders/orders-moves";
 import { type ReorderBody } from "../src/lib/grid-protocol";
-import { buildRowSql, QueryRejected } from "../src/server/grid/sql-builder";
+import { buildRowSql } from "@kikstart/filter-grid-sql";
 import {
   createGridHandler,
   type GridMoves,
 } from "../src/server/grid/grid-handler";
-import {
-  listGridPage,
-  type SqlExecutor,
-} from "../src/server/grid/query-runner";
-import { type ServerGridDef } from "../src/server/grid/server-def";
-import { createPgExecutor } from "../src/server/grid/pg";
+import { listGridPage, type SqlExecutor } from "@kikstart/filter-grid-sql";
+import { type SqlGridDef } from "@kikstart/filter-grid-sql";
+import { createPgExecutor } from "../src/lib/pg";
 import { createDemoPool } from "../src/lib/pg-executor";
+import { offerAll } from "./offer-all";
 
 const TABLE = `qg_moves_${process.pid}`;
 const ROW_COUNT = 120;
 const SLOW = 60_000;
 
-const DEF: ServerGridDef = {
+const DEF: SqlGridDef = offerAll({
   id: "moves",
-  table: TABLE,
+  relation: TABLE,
   defaultSort: [{ field: "name", direction: "asc" }],
   laneField: "team",
   reorderField: "rank",
@@ -46,7 +45,7 @@ const DEF: ServerGridDef = {
     },
   ],
   indexes: [{ filter: [], sort: ["name"] }],
-};
+});
 
 const MANUAL = decodeQuery(DEF, new URLSearchParams("sort=rank.asc"));
 
@@ -120,7 +119,7 @@ function placeAfter(order: string[], id: string, anchor: string): string[] {
 beforeAll(async () => {
   await client.connect();
   pool = createDemoPool(process.env.FILTER_GRID_DATABASE_URL);
-  execute = createPgExecutor(pool, { statementTimeoutMs: 5000 });
+  execute = createPgExecutor(pool);
   await client.query(`DROP TABLE IF EXISTS ${TABLE}`);
   await client.query(
     `CREATE TABLE ${TABLE} (id uuid PRIMARY KEY, name text NOT NULL, team text NOT NULL, rank numeric NOT NULL, updated_at timestamptz NOT NULL DEFAULT now())`,
@@ -266,7 +265,7 @@ describe("the application's move callbacks on a real table, through the pg execu
       const response = await postOrder(
         { id: moving, after: anchor, before: null, lane: "even" },
         async (_id, to) => {
-          throw new QueryRejected("transition_refused", "transition_refused", {
+          throw new SourceError("transition_refused", {
             to,
           });
         },

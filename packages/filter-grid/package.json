@@ -36,6 +36,10 @@
     "./edit": {
       "types": "./dist/edit.d.ts",
       "default": "./dist/edit.js"
+    },
+    "./conformance": {
+      "types": "./dist/conformance.d.ts",
+      "default": "./dist/conformance.js"
     }
   },
   "publishConfig": {

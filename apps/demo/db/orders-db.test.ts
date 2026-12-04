@@ -6,14 +6,15 @@ import {
   defaultQuery,
   type Filter,
   type QueryState,
+  SourceError,
 } from "@kikstart/filter-grid";
 
 import { ORDERS_SERVER_DEF } from "../src/core/orders/orders-server-def";
 import {
   listGridIndexes,
   listSortIndexes,
-  type ServerGridDef,
-} from "../src/server/grid/server-def";
+  type SqlGridDef,
+} from "@kikstart/filter-grid-sql";
 import { createGridHandler } from "../src/server/grid/grid-handler";
 import {
   getGridCount,
@@ -22,12 +23,12 @@ import {
   listGridPage,
   listGridTotals,
   type SqlExecutor,
-} from "../src/server/grid/query-runner";
-import { QueryRejected, type SqlQuery } from "../src/server/grid/sql-builder";
-import { createPgExecutor } from "../src/server/grid/pg";
+} from "@kikstart/filter-grid-sql";
+import { type SqlQuery } from "@kikstart/filter-grid-sql";
+import { createPgExecutor } from "../src/lib/pg";
 import { createDemoPool } from "../src/lib/pg-executor";
 
-const OPEN: ServerGridDef = { ...ORDERS_SERVER_DEF };
+const OPEN: SqlGridDef = { ...ORDERS_SERVER_DEF };
 const BASE = defaultQuery(ORDERS_SERVER_DEF);
 const SLOW = 60_000;
 
@@ -45,7 +46,7 @@ const execute: SqlExecutor = (sql, signal) => {
 beforeAll(async () => {
   await client.connect();
   pool = createDemoPool(process.env.FILTER_GRID_DATABASE_URL);
-  executor = createPgExecutor(pool, { statementTimeoutMs: 5000 });
+  executor = createPgExecutor(pool);
 });
 
 afterAll(async () => {
@@ -65,7 +66,7 @@ async function countSql(where: string, values: unknown[] = []) {
   return rows[0].count;
 }
 
-function get(def: ServerGridDef, path: string): Promise<Response> {
+function get(def: SqlGridDef, path: string): Promise<Response> {
   const handler = createGridHandler({
     def,
     execute,
@@ -210,7 +211,7 @@ describe("reads the demo route answers", () => {
           { ...BASE, filters: [anyOf("priority", "high")] },
           10,
         ),
-      ).toThrow(QueryRejected);
+      ).toThrow(SourceError);
     },
     SLOW,
   );

@@ -14,6 +14,7 @@
       "dependencies": {
         "@kikstart/filter-grid": "workspace:*",
         "@kikstart/filter-grid-react": "workspace:*",
+        "@kikstart/filter-grid-sql": "workspace:*",
         "@ui-sdk/core": "0.1.0-beta.17",
         "@ui-sdk/react": "0.1.0-beta.17",
         "next": "16.4.6",
@@ -81,6 +82,21 @@
         "nuqs": ">=2.10.0",
         "react": "^19.0.0",
         "react-dom": "^19.0.0",
+      },
+    },
+    "packages/filter-grid-sql": {
+      "name": "@kikstart/filter-grid-sql",
+      "version": "0.4.0",
+      "dependencies": {
+        "@kikstart/filter-grid": "0.4.0",
+      },
+      "devDependencies": {
+        "@types/bun": "latest",
+        "@types/node": "^22",
+        "eslint": "^9",
+        "fast-check": "4.10.3",
+        "typescript": "^6.0.3",
+        "typescript-eslint": "^8.46.0",
       },
     },
   },
@@ -248,6 +264,8 @@
     "@kikstart/filter-grid": ["@kikstart/filter-grid@workspace:packages/filter-grid"],
 
     "@kikstart/filter-grid-react": ["@kikstart/filter-grid-react@workspace:packages/filter-grid-react"],
+
+    "@kikstart/filter-grid-sql": ["@kikstart/filter-grid-sql@workspace:packages/filter-grid-sql"],
 
     "@next/env": ["@next/env@16.4.6", "", {}, "sha512-SunBjJ6t+oBtecS3dTjdVuMhUogP5wD/vrGL5EVuQYM1iS4O5ilL51HkiJ3sPjMzRHiCChvr4dbaSJbR7F3lxA=="],
 

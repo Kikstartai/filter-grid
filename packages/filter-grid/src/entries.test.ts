@@ -5,7 +5,7 @@ import { describe, expect, test } from "bun:test";
 
 const src = import.meta.dir;
 const IMPORT = /(?:from|import)\s*\(?\s*"(\.{1,2}\/[^"]+)"/g;
-const READ_ENTRIES = ["index.ts", "memory.ts"];
+const READ_ENTRIES = ["index.ts", "memory.ts", "conformance.ts"];
 
 function isEditModule(path: string): boolean {
   const name = relative(src, path).replaceAll("\\", "/");
@@ -45,10 +45,15 @@ describe("entry points", () => {
     expect(reached).toContain("model/cell-validate.ts");
   });
 
-  test("the package exports the edit entry", () => {
+  test("the package exports the edit and conformance entries", () => {
     const manifest = JSON.parse(
       readFileSync(join(src, "..", "package.json"), "utf8"),
     ) as { exports: Record<string, unknown> };
-    expect(Object.keys(manifest.exports)).toEqual([".", "./memory", "./edit"]);
+    expect(Object.keys(manifest.exports)).toEqual([
+      ".",
+      "./memory",
+      "./edit",
+      "./conformance",
+    ]);
   });
 });

@@ -9,17 +9,18 @@ import {
   type SaveEditsResult,
 } from "@kikstart/filter-grid";
 import { createGridHandler } from "../src/server/grid/grid-handler";
-import { type ServerGridDef } from "../src/server/grid/server-def";
-import { type SqlQuery } from "../src/server/grid/sql-builder";
+import { type SqlGridDef } from "@kikstart/filter-grid-sql";
+import { type SqlQuery } from "@kikstart/filter-grid-sql";
+import { offerAll } from "./offer-all";
 
 const TABLE = "filter_grid_edit_probe";
 const A = "018f4b5e-0000-7000-8000-00000000000a";
 const B = "018f4b5e-0000-7000-8000-00000000000b";
 const GHOST = "018f4b5e-0000-7000-8000-0000000000ff";
 
-const PROBE: ServerGridDef = {
+const PROBE: SqlGridDef = offerAll({
   id: "edit-probe",
-  table: TABLE,
+  relation: TABLE,
   defaultSort: [{ field: "seen_at", direction: "desc" }],
   fields: [
     { key: "id", label: "ID", type: "id" },
@@ -33,7 +34,7 @@ const PROBE: ServerGridDef = {
     { key: "seen_at", label: "Seen", type: "datetime" },
   ],
   indexes: [{ filter: [], sort: ["seen_at"] }],
-};
+});
 
 const client = new Client({
   connectionString: process.env.FILTER_GRID_DATABASE_URL,

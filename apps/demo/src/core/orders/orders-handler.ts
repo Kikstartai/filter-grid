@@ -1,16 +1,13 @@
 import {
   isValidFieldValue,
+  SourceError,
   type FieldOption,
   type OptionSearch,
 } from "@kikstart/filter-grid";
 
 import { getSqlExecutor } from "@/lib/pg-executor";
 import { createGridHandler } from "@/server/grid/grid-handler";
-import {
-  escapeLike,
-  QueryRejected,
-  type SqlQuery,
-} from "@/server/grid/sql-builder";
+import { escapeLike, type SqlQuery } from "@kikstart/filter-grid-sql";
 
 import { ORDERS_API, ORDERS_GRID_DEF } from "./orders-grid-def";
 import { changeOrderStatus, moveOrderRank } from "./orders-moves";
@@ -30,7 +27,7 @@ async function listOrderOptions(
   signal: AbortSignal,
 ): Promise<FieldOption[]> {
   if (field !== CUSTOMER_FIELD) {
-    throw new QueryRejected("invalid_value", "no_option_lookup", { field });
+    throw new SourceError("no_option_lookup", { field });
   }
   return executeSql<FieldOption>(resolveOptionSql(field, search), signal);
 }
@@ -38,7 +35,7 @@ async function listOrderOptions(
 function resolveOptionSql(field: string, search: OptionSearch): SqlQuery {
   if (search.value !== undefined) {
     if (!isValidFieldValue(ORDERS_GRID_DEF, CUSTOMER_FIELD, search.value)) {
-      throw new QueryRejected("invalid_value", "invalid_value", { field });
+      throw new SourceError("invalid_value", { field });
     }
     return {
       text: `${OPTION_SELECT} WHERE c.id = $1::uuid`,

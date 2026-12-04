@@ -1,4 +1,4 @@
-import type { IndexDef, ServerGridDef } from "@/server/grid/server-def";
+import type { IndexDef, SqlGridDef } from "@kikstart/filter-grid-sql";
 
 import { ORDERS_GRID_DEF } from "./orders-grid-def";
 
@@ -18,9 +18,9 @@ export const ORDER_INDEXES: IndexDef[] = [
   { text: "customer_name" },
 ];
 
-export const ORDERS_SERVER_DEF: ServerGridDef = {
+export const ORDERS_SERVER_DEF: SqlGridDef = {
   ...ORDERS_GRID_DEF,
-  table: "orders",
+  relation: "orders",
   indexes: ORDER_INDEXES,
   statementTimeoutMs: 5000,
 };

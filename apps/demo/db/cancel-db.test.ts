@@ -3,11 +3,14 @@ import { Client } from "pg";
 
 import type { Pool } from "pg";
 
+import { defaultQuery } from "@kikstart/filter-grid";
 import {
+  createSqlSource,
   QUERY_CANCELED,
   type SqlExecutor,
-} from "../src/server/grid/query-runner";
-import { createPgExecutor, createStatementMarker } from "../src/server/grid/pg";
+  type SqlGridDef,
+} from "@kikstart/filter-grid-sql";
+import { createPgExecutor, createStatementMarker } from "../src/lib/pg";
 import { createDemoPool } from "../src/lib/pg-executor";
 
 const SLEEP = { text: "SELECT pg_sleep(20)", values: [] };
@@ -57,7 +60,7 @@ for (const { name, url, pooled: viaPooler } of connections) {
 
     beforeAll(async () => {
       pool = createDemoPool(url, viaPooler ? null : undefined);
-      execute = createPgExecutor(pool, { statementTimeoutMs: 5000 });
+      execute = createPgExecutor(pool);
       await Promise.all([execute(ONE), execute(ONE)]);
     });
 
@@ -114,24 +117,47 @@ for (const { name, url, pooled: viaPooler } of connections) {
   });
 }
 
+const TIMEOUT_MS = 400;
+
+const SLEEPY_DEF: SqlGridDef = {
+  id: "sleepy",
+  relation: "qg_sleepy",
+  fields: [{ key: "id", label: "Id", type: "integer", sortable: true }],
+  defaultSort: [{ field: "id", direction: "asc" }],
+  indexes: [{ filter: [], sort: ["id"] }],
+  statementTimeoutMs: TIMEOUT_MS,
+};
+
+function readSleepy(execute: SqlExecutor, signal: AbortSignal) {
+  const { rows } = createSqlSource(SLEEPY_DEF, execute);
+  return rows({ ...defaultQuery(SLEEPY_DEF), limit: 10 }, signal);
+}
+
 describe("the grid's statement timeout", () => {
-  const TIMEOUT_MS = 400;
   let pool: Pool;
   let execute: SqlExecutor;
 
+  // The view lives in the session's own temporary schema, on the pool's one connection.
   beforeAll(async () => {
     pool = createDemoPool(direct, TIMEOUT_MS);
-    execute = createPgExecutor(pool, { statementTimeoutMs: TIMEOUT_MS });
-    await execute(ONE);
+    pool.options.max = 1;
+    pool.options.idleTimeoutMillis = 0;
+    execute = createPgExecutor(pool);
+    await execute({
+      text: "CREATE TEMPORARY VIEW qg_sleepy AS SELECT 1::bigint AS id FROM pg_sleep(20)",
+      values: [],
+    });
   });
 
   afterAll(async () => {
     await pool.end();
   });
 
-  test("a statement past it is cancelled by Postgres and refused as query_timeout", async () => {
+  test("a statement past it is cancelled by Postgres and refused by the SQL source as query_timeout", async () => {
     const started = performance.now();
-    await expect(execute(SLEEP)).rejects.toMatchObject({
+    await expect(
+      readSleepy(execute, new AbortController().signal),
+    ).rejects.toMatchObject({
       code: "query_timeout",
       params: { ms: TIMEOUT_MS },
     });
@@ -140,7 +166,7 @@ describe("the grid's statement timeout", () => {
 
   test("a user abort under the same timeout stays an abort, never query_timeout", async () => {
     const controller = new AbortController();
-    const running = execute(SLEEP, controller.signal);
+    const running = readSleepy(execute, controller.signal);
     setTimeout(() => controller.abort(), 50);
     const error = await running.catch((caught: unknown) => caught);
     expect((error as { code?: string }).code).not.toBe("query_timeout");

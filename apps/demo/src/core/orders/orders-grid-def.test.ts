@@ -13,7 +13,7 @@ import {
   listGridIndexes,
   validateIndexedFields,
   type IndexDef,
-} from "@/server/grid/server-def";
+} from "@kikstart/filter-grid-sql";
 
 import { listGridFilters, listSortableFields } from "@kikstart/filter-grid";
 

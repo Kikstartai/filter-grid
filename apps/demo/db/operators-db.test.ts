@@ -10,14 +10,13 @@ import {
   type GridRow,
   type QueryState,
   type ValueFilter,
+  SourceError,
+  toLiteralQuery,
 } from "@kikstart/filter-grid";
 import { createMemorySource } from "@kikstart/filter-grid/memory";
 
 import { ORDERS_SERVER_DEF } from "../src/core/orders/orders-server-def";
-import {
-  DEFAULT_SERVER_LIMITS,
-  type ServerGridDef,
-} from "../src/server/grid/server-def";
+import { DEFAULT_SQL_LIMITS, type SqlGridDef } from "@kikstart/filter-grid-sql";
 import { createGridHandler } from "../src/server/grid/grid-handler";
 import {
   getGridCount,
@@ -26,10 +25,11 @@ import {
   listGridPage,
   listGridTotals,
   type SqlExecutor,
-} from "../src/server/grid/query-runner";
-import { QueryRejected, type SqlQuery } from "../src/server/grid/sql-builder";
-import { createPgExecutor } from "../src/server/grid/pg";
+} from "@kikstart/filter-grid-sql";
+import { type SqlQuery } from "@kikstart/filter-grid-sql";
+import { createPgExecutor } from "../src/lib/pg";
 import { createDemoPool } from "../src/lib/pg-executor";
+import { offerAll } from "./offer-all";
 
 const TABLE = "qg_operator_files";
 const ROW_COUNT = 1500;
@@ -43,9 +43,9 @@ const NOTES = ["paid.pdf", "50% off", "under_review", "Final", "n/a"];
 const RARE_FOLDER = "44444444-4444-4444-8444-444444444444";
 const TAGS = ["red", "green", "blue", "amber"];
 
-const DEF: ServerGridDef = {
+const DEF: SqlGridDef = offerAll({
   id: "operator-files",
-  table: TABLE,
+  relation: TABLE,
   defaultSort: [{ field: "created_at", direction: "desc" }],
   totalFields: ["size"],
   searchFields: ["name"],
@@ -86,7 +86,7 @@ const DEF: ServerGridDef = {
     { array: "labels" },
     { filter: ["rate", "due", "category"], sort: ["created_at"] },
   ],
-};
+});
 
 function createRandom(seed: number): () => number {
   let state = seed;
@@ -144,7 +144,8 @@ function listRows(): GridRow[] {
 
 const ROWS = listRows();
 const BASE = defaultQuery(DEF);
-const memory = createMemorySource(DEF, ROWS);
+const ZONE = "UTC";
+const memory = createMemorySource(DEF, ROWS, { timeZone: ZONE });
 const signal = new AbortController().signal;
 
 const client = new Client({
@@ -188,7 +189,7 @@ async function createTable(): Promise<void> {
 
 beforeAll(async () => {
   pool = createDemoPool(process.env.FILTER_GRID_DATABASE_URL);
-  executor = createPgExecutor(pool, { statementTimeoutMs: 5000 });
+  executor = createPgExecutor(pool);
   await client.connect();
   await createTable();
 }, 120_000);
@@ -213,9 +214,14 @@ async function walk(
   return ids;
 }
 
+// Postgres sees what an application's source sends: a day already turned into instants in the grid's zone.
+function toLiteral(query: QueryState): QueryState {
+  return toLiteralQuery(DEF, query, new Date(), ZONE);
+}
+
 function listFromPostgres(query: QueryState): Promise<string[]> {
   return walk(async (paged) => {
-    const page = await listGridPage(DEF, execute, paged, 400);
+    const page = await listGridPage(DEF, execute, toLiteral(paged), 400);
     return {
       ids: page.rows.map((row) => String(row.id)),
       next: page.nextCursor,
@@ -243,7 +249,7 @@ async function expectSame(
     listFromMemory(query),
   ]);
   expect({ name, ids: fromPostgres }).toEqual({ name, ids: fromMemory });
-  const count = await getGridCount(DEF, execute, query, true);
+  const count = await getGridCount(DEF, execute, toLiteral(query), true);
   expect({ name, count: count.count }).toEqual({
     name,
     count: fromMemory.length,
@@ -619,7 +625,7 @@ describe("a composite order on the orders table", () => {
       { ...base, sort },
       50,
     ).catch((error: unknown) => error);
-    expect(refusal).toBeInstanceOf(QueryRejected);
+    expect(refusal).toBeInstanceOf(SourceError);
     expect(refusal).toMatchObject({
       code: "sort_not_indexed",
       params: { field: "order_number" },
@@ -629,7 +635,7 @@ describe("a composite order on the orders table", () => {
 });
 
 describe("an export is the memory source's file", () => {
-  const read = async (def: ServerGridDef, query: QueryState, path = "") => {
+  const read = async (def: SqlGridDef, query: QueryState, path = "") => {
     const handler = createGridHandler({
       def,
       execute,
@@ -668,7 +674,7 @@ describe("an export is the memory source's file", () => {
     expect(refused.status).toBe(400);
     expect(await refused.json()).toMatchObject({
       code: "export_too_large",
-      params: { limit: DEFAULT_SERVER_LIMITS.exportLimit },
+      params: { limit: DEFAULT_SQL_LIMITS.exportLimit },
     });
     expect(calls).toHaveLength(1);
     const small: QueryState = {

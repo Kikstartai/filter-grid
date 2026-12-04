@@ -1,12 +1,11 @@
-import { ORDER_DIGITS, type GridRow } from "@kikstart/filter-grid";
+import { ORDER_DIGITS, SourceError, type GridRow } from "@kikstart/filter-grid";
 import type { ReorderBody } from "@/lib/grid-protocol";
-import type { SqlExecutor } from "@/server/grid/query-runner";
+import type { SqlExecutor } from "@kikstart/filter-grid-sql";
 import {
   buildRowSql,
   buildRowsSql,
-  QueryRejected,
   type SqlQuery,
-} from "@/server/grid/sql-builder";
+} from "@kikstart/filter-grid-sql";
 
 import { ORDERS_LANE_FIELD } from "./orders-grid-def";
 import { ORDERS_SERVER_DEF } from "./orders-server-def";
@@ -22,7 +21,7 @@ function roundRank(value: string): string {
 export function buildRankMoveSql(table: string, move: ReorderBody): SqlQuery {
   const anchorId = move.after ?? move.before;
   if (anchorId === null) {
-    throw new QueryRejected("invalid_value", "invalid_value", { field: "id" });
+    throw new SourceError("invalid_value", { field: "id" });
   }
   const down = move.after !== null;
   const beyond = down ? ">" : "<";
@@ -72,7 +71,7 @@ export async function moveOrderRank(
   move: ReorderBody,
 ): Promise<GridRow[]> {
   const changed = await execute<{ id: string }>(
-    buildRankMoveSql(ORDERS_SERVER_DEF.table, move),
+    buildRankMoveSql(ORDERS_SERVER_DEF.relation, move),
   );
   if (changed.length === 0) {
     return [];
@@ -91,7 +90,7 @@ export async function changeOrderStatus(
   to: string,
 ): Promise<GridRow> {
   const updated = await execute<{ id: string }>({
-    text: `UPDATE ${ORDERS_SERVER_DEF.table} t SET ${ORDERS_LANE_FIELD} = $2, updated_at = now()
+    text: `UPDATE ${ORDERS_SERVER_DEF.relation} t SET ${ORDERS_LANE_FIELD} = $2, updated_at = now()
            WHERE t.id = $1::uuid
              AND EXISTS (
                SELECT 1 FROM order_status_transitions x
@@ -101,7 +100,7 @@ export async function changeOrderStatus(
     values: [id, to],
   });
   if (updated.length === 0) {
-    throw new QueryRejected("transition_refused", "transition_refused", { to });
+    throw new SourceError("transition_refused", { to });
   }
   const [row] = await execute<GridRow>(buildRowSql(ORDERS_SERVER_DEF, id));
   return row;

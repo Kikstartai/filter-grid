@@ -1,28 +1,27 @@
 import {
-  CSV_BOM,
   CSV_TYPE,
   decodeQuery,
-  encodeCsvHeader,
-  encodeCsvRows,
   formatProblem,
   getField,
   getReorderField,
-  isLaneEdit,
   isValidFieldValue,
-  listEditableFields,
   resolveKeyField,
-  listExportFields,
-  type BaseFieldDef,
+  SourceError,
   type CellEdit,
   type EditFailure,
   type FieldOption,
   type GridRow,
   type OptionSearch,
   type ProblemParams,
-  type SaveEditsResult,
-  validateCellEdit,
-  validateEditBatch,
 } from "@kikstart/filter-grid";
+import {
+  createSqlSource,
+  QUERY_CANCELED,
+  resolveSqlLimits,
+  type SqlExecutor,
+  type SqlGridDef,
+  type SqlLimits,
+} from "@kikstart/filter-grid-sql";
 import {
   COLUMNS_PARAM,
   COLUMNS_SEPARATOR,
@@ -36,24 +35,6 @@ import {
   type ReorderBody,
   type SubRoute,
 } from "@/lib/grid-protocol";
-
-import {
-  getGridCount,
-  listFacetCounts,
-  listGridGroups,
-  listGridPage,
-  listGridTotals,
-  QUERY_CANCELED,
-  walkExportPages,
-  type SqlExecutor,
-} from "./query-runner";
-import { buildEditSql, listEditFailures, type EditResultRow } from "./edit-sql";
-import { QueryRejected } from "./sql-builder";
-import {
-  resolveServerLimits,
-  type ServerGridDef,
-  type ServerLimits,
-} from "./server-def";
 
 type Route = "page" | SubRoute;
 
@@ -76,14 +57,11 @@ export interface GridMoves {
 
 export interface GridEdit {
   fields: string[];
-  authorize?: (
-    edits: CellEdit[],
-    request: Request,
-  ) => EditFailure[] | Promise<EditFailure[]>;
+  authorize?: (edits: CellEdit[]) => EditFailure[] | Promise<EditFailure[]>;
 }
 
 export interface GridHandlerConfig {
-  def: ServerGridDef;
+  def: SqlGridDef;
   execute: SqlExecutor;
   basePath?: string;
   options?: (
@@ -115,12 +93,12 @@ function resolveRoute(pathname: string, basePath?: string): Route | null {
   return SUB_ROUTES.find((route) => route === rest) ?? null;
 }
 
-function readLimit(raw: string | null, limits: ServerLimits): number {
+function readLimit(raw: string | null, limits: SqlLimits): number {
   if (raw === null) {
     return limits.pageLimit;
   }
   if (!LIMIT.test(raw) || Number(raw) < 1) {
-    throw new QueryRejected("invalid_limit");
+    throw new SourceError("invalid_limit");
   }
   return Number(raw);
 }
@@ -157,11 +135,11 @@ function errorResponse(
   });
 }
 
-function resolveStatus(error: QueryRejected): number {
-  if (error.error === "transition_refused" || error.error === "move_conflict") {
+function resolveStatus(error: SourceError): number {
+  if (error.code === "transition_refused" || error.code === "move_conflict") {
     return 409;
   }
-  return error.error === "not_found" ? 404 : 400;
+  return error.code === "not_found" ? 404 : 400;
 }
 
 // Only a JSON body is read: a form post from another site cannot carry that content type without a preflight.
@@ -173,10 +151,7 @@ async function readJson(request: Request): Promise<unknown> {
   return request.json().catch(() => null);
 }
 
-async function readMove(
-  def: ServerGridDef,
-  request: Request,
-): Promise<MoveBody> {
+async function readMove(def: SqlGridDef, request: Request): Promise<MoveBody> {
   const body = (await readJson(request)) as {
     id?: unknown;
     to?: unknown;
@@ -187,7 +162,7 @@ async function readMove(
     typeof id !== "string" ||
     !isValidFieldValue(def, resolveKeyField(def), id)
   ) {
-    throw new QueryRejected("invalid_value", "invalid_value", {
+    throw new SourceError("invalid_value", {
       field: resolveKeyField(def),
     });
   }
@@ -196,14 +171,14 @@ async function readMove(
     typeof to !== "string" ||
     (lane !== undefined && !isValidFieldValue(def, lane, to))
   ) {
-    throw new QueryRejected("invalid_value", "invalid_value", {
+    throw new SourceError("invalid_value", {
       field: lane ?? "to",
     });
   }
   return { id, to };
 }
 
-function isRowId(def: ServerGridDef, value: unknown): value is string {
+function isRowId(def: SqlGridDef, value: unknown): value is string {
   return (
     typeof value === "string" &&
     isValidFieldValue(def, resolveKeyField(def), value)
@@ -211,7 +186,7 @@ function isRowId(def: ServerGridDef, value: unknown): value is string {
 }
 
 // A key is kept in the form Postgres prints it, so two spellings of one row are one row and an answer matches its edit exactly.
-function normalizeRowId(def: ServerGridDef, value: string): string {
+function normalizeRowId(def: SqlGridDef, value: string): string {
   const type = getField(def, resolveKeyField(def))?.type;
   if (type === "id") {
     return value.toLowerCase();
@@ -220,7 +195,7 @@ function normalizeRowId(def: ServerGridDef, value: string): string {
 }
 
 async function readReorder(
-  def: ServerGridDef,
+  def: SqlGridDef,
   request: Request,
 ): Promise<ReorderBody> {
   const body = (await readJson(request)) as {
@@ -243,7 +218,7 @@ async function readReorder(
     after !== before &&
     !neighbours.includes(id);
   if (!valid) {
-    throw new QueryRejected("invalid_value", "invalid_value", {
+    throw new SourceError("invalid_value", {
       field: resolveKeyField(def),
     });
   }
@@ -257,7 +232,7 @@ async function readReorder(
     laneField === undefined ||
     !isValidFieldValue(def, laneField, lane)
   ) {
-    throw new QueryRejected("invalid_value", "invalid_value", {
+    throw new SourceError("invalid_value", {
       field: laneField ?? "lane",
     });
   }
@@ -275,192 +250,58 @@ async function moveRow(
   }
   const changed = await reorder(move);
   if (changed.length === 0) {
-    throw new QueryRejected("move_conflict");
+    throw new SourceError("move_conflict");
   }
   return changed;
-}
-
-function isCellEdit(value: unknown): value is CellEdit {
-  const edit = (value ?? {}) as Partial<CellEdit>;
-  return (
-    typeof edit.id === "string" &&
-    typeof edit.field === "string" &&
-    edit.value !== undefined &&
-    edit.expected !== undefined
-  );
-}
-
-async function readEdits(
-  def: ServerGridDef,
-  request: Request,
-  editLimit: number,
-): Promise<CellEdit[]> {
-  const body = (await readJson(request)) as Partial<EditBody> | null;
-  const edits = body?.edits;
-  const refuse = (field: string) =>
-    new QueryRejected("invalid_value", "invalid_value", { field });
-  if (!Array.isArray(edits) || !edits.every(isCellEdit)) {
-    throw refuse("edits");
-  }
-  const read = edits.map((edit) => {
-    if (!isRowId(def, edit.id)) {
-      throw refuse(resolveKeyField(def));
-    }
-    return {
-      id: normalizeRowId(def, edit.id),
-      field: edit.field,
-      value: edit.value,
-      expected: edit.expected,
-    };
-  });
-  const problem = validateEditBatch(def, read, editLimit);
-  if (problem) {
-    const error =
-      problem.code === "too_many_edits" ? "too_many_edits" : "invalid_value";
-    throw new QueryRejected(error, problem.code, problem.params);
-  }
-  return read;
-}
-
-// A lane edit is one UPDATE and never calls moves.change, so the lane field edits only when the application also passes authorize, where its own lane rules run.
-function listEditable(config: GridHandlerConfig): string[] {
-  const { def, edit, moves } = config;
-  const lane = moves !== undefined && edit?.authorize !== undefined;
-  return listEditableFields(def, edit?.fields ?? []).filter(
-    (key) => lane || !isLaneEdit(def, key),
-  );
-}
-
-async function saveEdits(
-  config: GridHandlerConfig,
-  editable: ReadonlySet<string>,
-  request: Request,
-  editLimit: number,
-): Promise<SaveEditsResult> {
-  const { def, execute, moves, edit } = config;
-  const edits = await readEdits(def, request, editLimit);
-  if (edits.length === 0) {
-    return { saved: true, rows: [] };
-  }
-  const lane = edits.some((item) => isLaneEdit(def, item.field));
-  const transitions =
-    lane && moves ? await moves.transitions(request.signal) : [];
-  const refused = edits.flatMap(
-    (item) => validateCellEdit(def, editable, transitions, item) ?? [],
-  );
-  if (refused.length > 0) {
-    return { saved: false, failures: refused };
-  }
-  const denied = (await edit?.authorize?.(edits, request)) ?? [];
-  if (denied.length > 0) {
-    return { saved: false, failures: denied };
-  }
-  const sql = buildEditSql(def, edits);
-  const [result] = await execute<EditResultRow>(sql);
-  const failures = listEditFailures(sql, edits, result?.failures ?? []);
-  return failures.length > 0
-    ? { saved: false, failures }
-    : { saved: true, rows: result?.rows ?? [] };
-}
-
-function listExportColumns(
-  def: ServerGridDef,
-  raw: string | null,
-): BaseFieldDef[] {
-  if (raw === null) {
-    return listExportFields(def);
-  }
-  const keys = raw.split(COLUMNS_SEPARATOR).filter(Boolean);
-  const stray = keys.find((key) => !getField(def, key));
-  if (stray !== undefined || keys.length === 0) {
-    throw new QueryRejected("invalid_value", "unknown_field", {
-      field: stray ?? COLUMNS_PARAM,
-    });
-  }
-  return listExportFields(def, keys);
 }
 
 function toFileName(id: string): string {
   return `${id.replace(/[^a-z0-9_-]/gi, "_")}.csv`;
 }
 
-// The first page is read before the response exists, so a refusal is still a 400 with its code and only a later failure has to end the stream.
-async function exportResponse(
-  def: ServerGridDef,
-  fields: BaseFieldDef[],
-  pages: AsyncGenerator<GridRow[]>,
-  report: (error: unknown) => void,
-): Promise<Response> {
-  const encoder = new TextEncoder();
-  const first = await pages.next();
-  const head = `${CSV_BOM}${encodeCsvHeader(fields)}${encodeCsvRows(fields, first.done ? [] : first.value)}`;
-  let sent = false;
-  const body = new ReadableStream<Uint8Array>({
-    async pull(controller) {
-      if (!sent) {
-        sent = true;
-        controller.enqueue(encoder.encode(head));
-        return;
-      }
-      try {
-        const next = await pages.next();
-        if (next.done) {
-          controller.close();
-          return;
-        }
-        controller.enqueue(encoder.encode(encodeCsvRows(fields, next.value)));
-      } catch (error) {
-        report(error);
-        controller.error(error);
-      }
-    },
-    cancel: () => {
-      void pages.return(undefined);
-    },
-  });
-  return new Response(body, {
-    headers: {
-      "content-type": CSV_TYPE,
-      "content-disposition": `attachment; filename="${toFileName(def.id)}"`,
-      "cache-control": "no-store",
-    },
-  });
+function readColumns(raw: string | null): string[] | null {
+  return raw === null ? null : raw.split(COLUMNS_SEPARATOR).filter(Boolean);
 }
 
 export function createGridHandler(config: GridHandlerConfig): GridHandler {
-  const { def, execute } = config;
-  const limits = resolveServerLimits(def);
-  const editable = listEditable(config);
-  const editableSet = new Set(editable);
+  const { def, edit, moves } = config;
+  const limits = resolveSqlLimits(def);
   const report = config.onError ?? ((error: unknown) => console.error(error));
+  const functions = createSqlSource(def, config.execute, {
+    edit: edit && {
+      fields: edit.fields,
+      transitions: moves?.transitions,
+      authorize: edit.authorize,
+    },
+  });
 
   const answer = async (route: Route, request: Request): Promise<unknown> => {
     const params = new URL(request.url).searchParams;
     const { signal } = request;
     switch (route) {
       case "page":
-        return listGridPage(
-          def,
-          execute,
-          decodeQuery(def, params),
-          readLimit(params.get(LIMIT_PARAM), limits),
+        return functions.rows(
+          {
+            ...decodeQuery(def, params),
+            limit: readLimit(params.get(LIMIT_PARAM), limits),
+          },
           signal,
         );
       case "count":
-        return getGridCount(
-          def,
-          execute,
-          decodeQuery(def, params),
-          params.get(EXACT_PARAM) === "1",
+        return functions.count?.(
+          {
+            ...decodeQuery(def, params),
+            exact: params.get(EXACT_PARAM) === "1",
+          },
           signal,
         );
       case "total":
-        return listGridTotals(def, execute, decodeQuery(def, params), signal);
+        return functions.totals?.(decodeQuery(def, params), signal) ?? [];
       case "facets":
-        return listFacetCounts(def, execute, decodeQuery(def, params), signal);
+        return functions.facets?.(decodeQuery(def, params), signal) ?? [];
       case "options":
         if (!config.options) {
-          throw new QueryRejected("not_found");
+          throw new SourceError("not_found");
         }
         return config.options(
           params.get("field") ?? "",
@@ -471,46 +312,52 @@ export function createGridHandler(config: GridHandlerConfig): GridHandler {
           signal,
         );
       case "groups":
-        return listGridGroups(def, execute, decodeQuery(def, params), signal);
-      case "export":
-        if (limits.exportLimit === 0) {
-          throw new QueryRejected("not_found");
+        return functions.groups?.(decodeQuery(def, params), signal);
+      case "export": {
+        if (!functions.export) {
+          throw new SourceError("not_found");
         }
-        return exportResponse(
-          def,
-          listExportColumns(def, params.get(COLUMNS_PARAM)),
-          walkExportPages(def, execute, decodeQuery(def, params), signal),
-          (error) => {
-            if (!signal.aborted) {
-              report(error);
-            }
+        const csv = await functions.export(
+          {
+            ...decodeQuery(def, params),
+            columns: readColumns(params.get(COLUMNS_PARAM)),
           },
+          signal,
         );
+        return new Response(String(csv), {
+          headers: {
+            "content-type": CSV_TYPE,
+            "content-disposition": `attachment; filename="${toFileName(def.id)}"`,
+            "cache-control": "no-store",
+          },
+        });
+      }
       case "transitions":
-        if (!config.moves) {
-          throw new QueryRejected("not_found");
+        if (!moves) {
+          throw new SourceError("not_found");
         }
-        return config.moves.transitions(signal);
+        return moves.transitions(signal);
       case "lane": {
-        if (!config.moves) {
-          throw new QueryRejected("not_found");
+        if (!moves) {
+          throw new SourceError("not_found");
         }
         const move = await readMove(def, request);
-        return config.moves.change(move.id, move.to);
+        return moves.change(move.id, move.to);
       }
       case "order": {
-        const moves = config.moves;
         if (!getReorderField(def) || !moves?.reorder) {
-          throw new QueryRejected("not_found");
+          throw new SourceError("not_found");
         }
         const move = await readReorder(def, request);
         return moveRow(moves.change, moves.reorder, move);
       }
-      case "edit":
-        if (!config.edit) {
-          throw new QueryRejected("not_found");
+      case "edit": {
+        if (!functions.saveEdits) {
+          throw new SourceError("not_found");
         }
-        return saveEdits(config, editableSet, request, limits.editLimit);
+        const body = (await readJson(request)) as Partial<EditBody> | null;
+        return functions.saveEdits(body?.edits ?? (null as never));
+      }
     }
   };
 
@@ -536,10 +383,10 @@ export function createGridHandler(config: GridHandlerConfig): GridHandler {
         }
         return new Response(null, { status: CLIENT_CLOSED_REQUEST });
       }
-      if (error instanceof QueryRejected) {
+      if (error instanceof SourceError) {
         return errorResponse(
           resolveStatus(error),
-          error.error,
+          error.code,
           error.code,
           error.params,
         );

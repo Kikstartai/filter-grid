@@ -1,3 +1,4 @@
+import { offerAll } from "./grid-def.fixture.ts";
 import { describe, expect, test } from "bun:test";
 
 import { listFilterChips } from "./chips.ts";
@@ -32,7 +33,7 @@ import { decodeQuery, encodeQuery, listQueryKeys } from "./query-url.ts";
 import { validateFilterOps, validateQueryValues } from "./query-validate.ts";
 import { applyScope, withScope, type QueryScope } from "./scope.ts";
 
-const DEF: BaseGridDef = {
+const DEF: BaseGridDef = offerAll({
   id: "files",
   defaultSort: [{ field: "created_at", direction: "desc" }],
   fields: [
@@ -49,7 +50,7 @@ const DEF: BaseGridDef = {
     { key: "tags", label: "Tags", type: "array", nullable: true },
     { key: "labels", label: "Labels", type: "array", nullable: true },
   ],
-};
+});
 
 const BASE = defaultQuery(DEF);
 const FOLDER = "11111111-1111-4111-8111-111111111111";

@@ -50,10 +50,10 @@ export function withScope(source: DataSource, scope: QueryScope): DataSource {
     return source;
   }
   const scoped = listScoped(scope);
-  // The checks get a scoper of their own: an availability check probes many queries, and each would push the fetches' merged filters out of the one that remembers them.
+  // A check sees only the user's query: the scope may filter a field the grid does not offer as a filter.
   const mapped = mapSourceQueries(source, {
     fetch: createScoper(scope),
-    check: createScoper(scope),
+    check: (query) => query,
   });
   const { capabilities } = mapped;
   const isOwn = (query: QueryState) =>

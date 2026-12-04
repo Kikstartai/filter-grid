@@ -1,3 +1,4 @@
+import { offerAll } from "./grid-def.fixture";
 import { describe, expect, test } from "bun:test";
 
 import type { QueryState } from "@kikstart/filter-grid";
@@ -6,7 +7,7 @@ import { decodeCursor } from "./cursor";
 import { buildPageSql, buildRowSql, toPageResult } from "./sql-builder";
 import type { ServerGridDef } from "./server-def";
 
-const CUSTOMERS_DEF: ServerGridDef = {
+const CUSTOMERS_DEF: ServerGridDef = offerAll({
   id: "customers",
   table: "customers",
   key: "customer_no",
@@ -16,7 +17,7 @@ const CUSTOMERS_DEF: ServerGridDef = {
     { key: "rank", label: "Rank", type: "integer" },
   ],
   indexes: [{ filter: [], sort: ["rank"] }],
-};
+});
 
 const BASE: QueryState = {
   filters: [],

@@ -1,3 +1,4 @@
+import { offerAll } from "./grid-def.fixture";
 import { describe, expect, test } from "bun:test";
 
 import {
@@ -28,7 +29,7 @@ const DECLARED: IndexDef[] = [
   { array: "tags" },
 ];
 
-const DEF: ServerGridDef = {
+const DEF: ServerGridDef = offerAll({
   id: "files",
   table: "files",
   defaultSort: [{ field: "created_at", direction: "desc" }],
@@ -53,13 +54,13 @@ const DEF: ServerGridDef = {
     { text: "note" },
     { array: "labels" },
   ],
-};
+});
 
 const BASE = defaultQuery(DEF);
-const OFF: ServerGridDef = {
+const OFF: ServerGridDef = offerAll({
   ...DEF,
   indexes: DECLARED,
-};
+});
 
 function where(query: Partial<QueryState>): SqlQuery {
   const sql = buildCappedCountSql(DEF, { ...BASE, ...query });
@@ -235,13 +236,13 @@ describe("the SQL of the new field types", () => {
 
 describe("on the declared indexes only", () => {
   test("an operator an index answers runs in index order with one statement", async () => {
-    const def: ServerGridDef = {
+    const def: ServerGridDef = offerAll({
       ...OFF,
       indexes: [
         ...(OFF.indexes ?? []),
         { filter: ["deleted_at"], sort: ["created_at"] },
       ],
-    };
+    });
     for (const op of ["blank", "not_blank"] as const) {
       const { calls, execute } = recording(() => []);
       await listGridPage(

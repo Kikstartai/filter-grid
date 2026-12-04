@@ -8,7 +8,6 @@ import type {
   CountStore,
   DataSource,
   FacetStore,
-  FilterDef,
   RowStore,
   FieldOption,
   GridRow,
@@ -19,7 +18,6 @@ import type {
   QueryScope,
   QueryStore,
   RowMove,
-  SortDef,
   Store,
   TotalStore,
   ViewNameProblem,
@@ -74,8 +72,6 @@ export interface FilterGridMeta {
   def: BaseGridDef;
   source: DataSource;
   scope: QueryScope | null;
-  filters: FilterDef[];
-  sorts: SortDef[];
   editable: string[];
   editLimit: number;
 }

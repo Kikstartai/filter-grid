@@ -9,7 +9,7 @@ import {
   type GridValue,
   type SortState,
 } from "./grid-def.ts";
-import { TEST_DEF } from "./grid-def.fixture.ts";
+import { offerAll, TEST_DEF } from "./grid-def.fixture.ts";
 import { createMemorySource } from "./memory-source.ts";
 import {
   getOperatorValue,
@@ -27,7 +27,7 @@ import {
 import { normalizeQuery } from "./query-store.ts";
 import { SEARCH_MAX_LENGTH, SEARCH_MIN_LENGTH } from "./query-validate.ts";
 
-export const WIDE_DEF: BaseGridDef = {
+export const WIDE_DEF: BaseGridDef = offerAll({
   ...TEST_DEF,
   fields: [
     ...TEST_DEF.fields,
@@ -47,7 +47,7 @@ export const WIDE_DEF: BaseGridDef = {
     { key: "day", label: "Day", type: "date" },
     { key: "tags", label: "Tags", type: "array" },
   ],
-};
+});
 export const WIDE_CAPABILITIES = createMemorySource(WIDE_DEF, []).capabilities;
 
 const FC_RUNS = Number(process.env.FC_RUNS) || 0;

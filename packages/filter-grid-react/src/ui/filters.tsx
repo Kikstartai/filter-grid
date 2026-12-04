@@ -9,10 +9,13 @@ import {
   hasFixedValues,
   labelKey,
   listAllowedOps,
-  listFilterDefOps,
+  listFilterOps,
   listFilteredFields,
+  listGridFilters,
+  listSortableFields,
   resolveFilterField,
   resolveFilterType,
+  resolveSortType,
   SEARCH_MAX_LENGTH,
   SEARCH_MIN_LENGTH,
   toDefFilter,
@@ -20,10 +23,10 @@ import {
   type FieldOption,
   type Filter,
   type FilterControl,
-  type FilterDef,
   type FilterOp,
   type GridFeatures,
-  type SortDef,
+  type GridFilter,
+  type SortType,
 } from "@kikstart/filter-grid";
 
 import {
@@ -53,8 +56,6 @@ import {
   useEditLock,
   useEditMode,
   useFilterChips,
-  useFilterDefs,
-  useSortDefs,
   useCapabilities,
   useExplain,
   useAvailabilityState,
@@ -68,19 +69,19 @@ import {
 
 export interface FieldFilterProps {
   field: BaseFieldDef;
-  def?: FilterDef;
+  def?: GridFilter;
 }
 
 export function useFilterOps(
   key: string,
-  filterDef?: FilterDef,
+  filterDef?: GridFilter,
 ): FilterOpOption[] {
   const { def } = useFilterGridMeta();
   const messages = useMessages();
   const availability = useAvailability();
   const entries = availability.filters[key] ?? [];
   const kept = filterDef
-    ? listFilterDefOps(
+    ? listFilterOps(
         entries.map((entry) => entry.op),
         filterDef,
       )
@@ -94,15 +95,15 @@ export function useFilterOps(
     }));
 }
 
-function toInitialFilter(filterDef: FilterDef, op: FilterOp): Filter | null {
-  const values = filterDef.initialValues ?? [];
+function toInitialFilter(filterDef: GridFilter, op: FilterOp): Filter | null {
+  const values = filterDef.initialValues;
   if (values.length === 0) {
     return null;
   }
-  return toDefFilter(filterDef.name, op, values);
+  return toDefFilter(filterDef.field, op, values);
 }
 
-export function useFieldFilter(key: string, filterDef?: FilterDef) {
+export function useFieldFilter(key: string, filterDef?: GridFilter) {
   const { dispatch } = useFilterGridActions();
   const query = useQueryState();
   const ops = useFilterOps(key, filterDef);
@@ -159,7 +160,7 @@ function isLookupField(field: BaseFieldDef, control?: FilterControl): boolean {
 export function isFilterOffered(
   field: BaseFieldDef,
   features: GridFeatures,
-  filterDef?: FilterDef,
+  filterDef?: GridFilter,
 ): boolean {
   const own = filterDef ? resolveFilterField(field, filterDef) : field;
   return (
@@ -235,11 +236,22 @@ export function FieldFilter(props: FieldFilterProps) {
   return <BoundChoiceFilter field={field} def={props.def} />;
 }
 
-function useSortOptions(): SortDef[] {
+interface SortOption {
+  name: string;
+  label: string;
+  type: SortType;
+}
+
+function useSortOptions(): SortOption[] {
+  const { def } = useFilterGridMeta();
   const capabilities = useCapabilities();
-  return useSortDefs().filter((item) =>
-    capabilities.sortFields.includes(item.name),
-  );
+  return listSortableFields(def)
+    .filter((field) => capabilities.sortFields.includes(field.key))
+    .map((field) => ({
+      name: field.key,
+      label: field.label,
+      type: resolveSortType(field),
+    }));
 }
 
 export function SortControl() {
@@ -251,7 +263,7 @@ export function SortControl() {
 }
 
 interface BoundSortControlProps {
-  sorts: SortDef[];
+  sorts: SortOption[];
 }
 
 function BoundSortControl({ sorts }: BoundSortControlProps) {
@@ -440,35 +452,26 @@ function DefaultFilters() {
   const [dropping, setDropping] = useState<string[]>([]);
   const editing = useEditMode();
   const active = listFilteredFields(query);
-  const declared = useFilterDefs();
-  const filterDefs: FilterDef[] = [
-    ...declared,
-    ...active.flatMap((name) => {
-      const field = getField(def, name);
-      return field && !declared.some((item) => item.name === name)
-        ? [{ name, type: resolveFilterType(field), label: field.label }]
-        : [];
-    }),
-  ].filter((item) => {
-    const field = getField(def, item.name);
+  const filterDefs = listGridFilters(def).filter((item) => {
+    const field = getField(def, item.field);
     return (
       field !== null &&
       isFilterOffered(field, source.features, item) &&
-      listFilterDefOps(listAllowedOps(source.capabilities, item.name), item)
+      listFilterOps(listAllowedOps(source.capabilities, item.field), item)
         .length > 0
     );
   });
   if (dropping.some((key) => !active.includes(key))) {
     setDropping(dropping.filter((key) => active.includes(key)));
   }
-  const byName = new Map(filterDefs.map((item) => [item.name, item]));
+  const byName = new Map(filterDefs.map((item) => [item.field, item]));
   const names = [...byName.keys()];
   const required = filterDefs
     .filter((item) => item.required)
-    .map((item) => item.name);
+    .map((item) => item.field);
   const base =
     picked ??
-    filterDefs.filter((item) => !item.initialHidden).map((item) => item.name);
+    filterDefs.filter((item) => !item.parked).map((item) => item.field);
   const shown = resolveShownFilters(
     names,
     base,
@@ -489,10 +492,7 @@ function DefaultFilters() {
     for (const name of added) {
       const filterDef = byName.get(name);
       const op = filterDef
-        ? listFilterDefOps(
-            listAllowedOps(source.capabilities, name),
-            filterDef,
-          )[0]
+        ? listFilterOps(listAllowedOps(source.capabilities, name), filterDef)[0]
         : undefined;
       const seeded =
         filterDef && op && !active.includes(name)
@@ -517,9 +517,9 @@ function DefaultFilters() {
       })}
       <AddFilterMenu
         fields={filterDefs.map((item) => ({
-          key: item.name,
+          key: item.field,
           label: item.label,
-          locked: item.required === true,
+          locked: item.required,
         }))}
         shown={shown}
         onShownChange={changeShown}

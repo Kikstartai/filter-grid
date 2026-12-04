@@ -12,7 +12,6 @@ import {
   SkeletonTools,
 } from "@/lib/workspace-skeleton";
 
-import { ORDER_SHOWN_FILTERS } from "../orders-filters";
 import { ORDERS_GRID_DEF } from "../orders-grid-def";
 import { OrdersFilterBar, OrdersGrid } from "./orders-layouts";
 import { OrdersQueryProvider } from "../orders-provider";
@@ -30,7 +29,6 @@ function RestyledSkeleton() {
         <SkeletonFilters
           def={ORDERS_GRID_DEF}
           capabilities={listGridCapabilities(ORDERS_GRID_DEF)}
-          fields={ORDER_SHOWN_FILTERS}
         />
         <SkeletonChips />
         <SkeletonGrid />

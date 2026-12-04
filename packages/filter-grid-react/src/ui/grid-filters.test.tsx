@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import type { BaseGridDef, FilterDef, SortDef } from "@kikstart/filter-grid";
+import type { BaseGridDef, FilterEntry } from "@kikstart/filter-grid";
 
 import { NO_PERSISTENCE } from "../components/column-state.ts";
 import { TEST_GRID_DEF, TEST_ROWS } from "../components/fields.fixture.ts";
@@ -14,30 +14,25 @@ import { StaticFilterGridProvider } from "../react/filter-grid-provider.tsx";
 import { DataGrid } from "./data-grid.tsx";
 import { FilterBar, FilterSidebar, SortControl } from "./filters.tsx";
 
-const MARKED: BaseGridDef = {
+function withFilters(filters: FilterEntry[]): BaseGridDef {
+  return { ...TEST_GRID_DEF, filters };
+}
+
+const SORTABLE: BaseGridDef = {
   ...TEST_GRID_DEF,
   fields: TEST_GRID_DEF.fields.map((field) => ({
     ...field,
-    sortable: field.key === "total",
-    filterable: field.key === "status",
+    sortable: field.key === "total" || field.key === "created_at",
   })),
+  filters: ["status"],
 };
 
-interface Setup {
-  filters?: FilterDef[];
-  sorts?: SortDef[];
-  def?: BaseGridDef;
-  query?: string;
-}
-
-function render(element: ReactElement, setup: Setup = {}): string {
+function render(element: ReactElement, def: BaseGridDef, query = ""): string {
   return renderToStaticMarkup(
     <StaticFilterGridProvider
-      def={setup.def ?? TEST_GRID_DEF}
+      def={def}
       rows={TEST_ROWS}
-      filters={setup.filters}
-      sorts={setup.sorts}
-      queryString={setup.query ?? ""}
+      queryString={query}
       columnPersistence={NO_PERSISTENCE}
     >
       {element}
@@ -49,19 +44,20 @@ function listShown(html: string): string[] {
   return [...html.matchAll(/data-field="([a-z_]+)"/g)].map((match) => match[1]);
 }
 
-describe("filter defs at the provider", () => {
-  const FILTERS: FilterDef[] = [
-    { name: "status", type: "choice", label: "State" },
-    { name: "region", type: "choice", label: "Area", initialHidden: true },
-    { name: "total", type: "number", label: "Amount", operator: "between" },
-  ];
+describe("the def's filters", () => {
+  const DEF = withFilters([
+    { field: "status", label: "State" },
+    { field: "region", label: "Area", parked: true },
+    { field: "total", label: "Amount", operator: "between" },
+  ]);
 
-  test("the bar shows the defs that are not parked, in order, under their own labels", () => {
-    const html = render(<FilterBar />, { filters: FILTERS });
+  test("the bar shows the filters that are not parked, in order, under their own labels", () => {
+    const html = render(<FilterBar />, DEF);
     expect(listShown(html).filter((key) => key !== "search")).toEqual([
       "status",
       "total",
       "combine",
+      "sort",
       "group",
     ]);
     expect(html).toContain(">State<");
@@ -70,113 +66,91 @@ describe("filter defs at the provider", () => {
     expect(html).toContain('data-part="add-filter-trigger"');
   });
 
-  test("the sidebar composes from the same defs", () => {
-    const html = render(<FilterSidebar />, { filters: FILTERS });
+  test("the sidebar composes from the same list", () => {
+    const html = render(<FilterSidebar />, DEF);
     expect(html).toContain('data-part="filter-sidebar-trigger"');
   });
 
   test("a parked filter with a value shows its control", () => {
-    const html = render(<FilterBar />, {
-      filters: FILTERS,
-      query: "f.region.any_of=north",
-    });
+    const html = render(<FilterBar />, DEF, "f.region.any_of=north");
     expect(listShown(html)).toContain("region");
     expect(html).toContain(">Area<");
   });
 
+  test("a bare key takes the field's label", () => {
+    const html = render(<FilterBar />, withFilters(["region"]));
+    expect(html).toContain(">Region<");
+  });
+
+  test("a field missing from the list is no filter, even from the URL", () => {
+    const html = render(<FilterBar />, DEF, "f.name.contains=x");
+    expect(listShown(html)).not.toContain("name");
+  });
+
   test("a fixed operator drops the operator select and keeps the value editor", () => {
-    const html = render(<FilterBar />, { filters: FILTERS });
+    const html = render(<FilterBar />, DEF);
     expect(html).not.toContain('data-filter="total.op"');
     expect(html).toContain('data-filter="total.min"');
     expect(html).toContain('data-filter="status.op"');
   });
 
   test("a combobox control searches a field with options, a select lists one", () => {
-    const combobox = render(<FilterBar />, {
-      filters: [
-        { name: "status", type: "choice", label: "State", control: "combobox" },
-      ],
-    });
+    const combobox = render(
+      <FilterBar />,
+      withFilters([{ field: "status", control: "combobox" }]),
+    );
     expect(combobox).toMatch(
       /data-filter="status"[^>]*data-slot="combobox-input"/,
     );
-    const select = render(<FilterBar />, {
-      filters: [{ name: "status", type: "choice", label: "State" }],
-    });
+    const select = render(<FilterBar />, withFilters(["status"]));
     expect(select).toMatch(
       /data-filter="status"[^>]*data-slot="select-trigger"/,
     );
   });
 
-  test("items replace the field's options", () => {
-    const html = render(<FilterBar />, {
-      filters: [
+  test("a required filter always shows, even parked", () => {
+    const html = render(
+      <FilterBar />,
+      withFilters([
         {
-          name: "status",
-          type: "choice",
-          label: "State",
-          items: [{ value: "open", label: "Still open" }],
-        },
-      ],
-      query: "f.status.any_of=open",
-    });
-    expect(html).toContain("Still open");
-  });
-
-  test("a required filter always shows, and its item in Add filter cannot be unchecked", () => {
-    const html = render(<FilterBar />, {
-      filters: [
-        {
-          name: "region",
-          type: "choice",
-          label: "Area",
-          initialHidden: true,
+          field: "region",
+          parked: true,
           required: true,
           initialValues: ["north"],
         },
-      ],
-    });
+      ]),
+    );
     expect(listShown(html)).toContain("region");
-  });
-
-  test("without filter defs, the filterable fields are the filters", () => {
-    const html = render(<FilterBar />, { def: MARKED });
-    expect(listShown(html).filter((key) => key !== "search")).toEqual([
-      "status",
-      "combine",
-      "sort",
-      "group",
-    ]);
   });
 });
 
-describe("sort defs at the provider", () => {
-  test("the sort control lists the defs by their labels and words the direction by type", () => {
-    const html = render(<SortControl />, {
-      sorts: [
-        { name: "created_at", label: "Created on", type: "date" },
-        { name: "total", label: "Amount", type: "number" },
-      ],
-    });
-    expect(html).toContain("Created on");
+describe("a field's sortable", () => {
+  test("the sort control lists the sortable fields in field order and words the direction by type", () => {
+    const html = render(<SortControl />, SORTABLE);
+    expect(html).toContain("Created");
     expect(html).toContain('aria-label="Newest first"');
   });
 
-  test("with no sort defs and no sortable field there is no sort control", () => {
-    expect(render(<SortControl />)).toBe("");
+  test("with no sortable field there is no sort control", () => {
+    const plain = {
+      ...TEST_GRID_DEF,
+      fields: TEST_GRID_DEF.fields.map((field) => ({
+        ...field,
+        sortable: false,
+      })),
+    };
+    expect(render(<SortControl />, plain)).toBe("");
   });
-});
 
-describe("a field's sortable and filterable", () => {
   test("only a sortable field's header sorts", () => {
-    const html = render(<DataGrid />, { def: MARKED });
+    const html = render(<DataGrid />, SORTABLE);
     expect(html).toMatch(/data-header-sort="total"/);
     expect(html).not.toMatch(/data-header-sort="name"/);
     expect(html).not.toMatch(/data-header-sort="number"/);
   });
 });
 
-describe("a required filter at the provider", () => {
+describe("a required filter in the def", () => {
   test("is in the query from the start, and Reset or a cleared chip puts it back", () => {
     const captured: FilterGridState[] = [];
     function Capture() {
@@ -185,17 +159,10 @@ describe("a required filter at the provider", () => {
     }
     renderToStaticMarkup(
       <StaticFilterGridProvider
-        def={TEST_GRID_DEF}
+        def={withFilters([
+          { field: "region", required: true, initialValues: ["north"] },
+        ])}
         rows={TEST_ROWS}
-        filters={[
-          {
-            name: "region",
-            type: "choice",
-            label: "Area",
-            required: true,
-            initialValues: ["north"],
-          },
-        ]}
         queryString=""
         columnPersistence={NO_PERSISTENCE}
       >

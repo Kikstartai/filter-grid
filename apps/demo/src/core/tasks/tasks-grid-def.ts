@@ -2,21 +2,6 @@ import type { FieldOption, BaseGridDef, GridRow } from "@kikstart/filter-grid";
 
 export const TASK_COUNT = 400;
 export const TASK_FACET_FIELDS = ["status"];
-export const TASK_FILTER_FIELDS = [
-  "title",
-  "status",
-  "team",
-  "priority",
-  "assignee",
-  "labels",
-  "blocked",
-  "budget",
-  "estimate",
-  "rate",
-  "start_on",
-  "due_at",
-];
-
 const TASK_STATUSES: FieldOption[] = [
   { value: "todo", label: "To do" },
   { value: "doing", label: "In progress" },
@@ -94,6 +79,20 @@ export const TASKS_GRID_DEF: BaseGridDef = {
   totalFields: ["budget"],
   searchFields: ["title", "assignee", "number"],
   reorderField: "rank",
+  filters: [
+    "title",
+    "status",
+    "team",
+    "priority",
+    "assignee",
+    "labels",
+    "blocked",
+    "budget",
+    "estimate",
+    "rate",
+    "start_on",
+    "due_at",
+  ],
   fields: [
     {
       key: "number",
@@ -107,7 +106,6 @@ export const TASKS_GRID_DEF: BaseGridDef = {
     {
       key: "title",
       sortable: true,
-      filterable: true,
       label: "Title",
       type: "text",
       width: 240,
@@ -115,7 +113,6 @@ export const TASKS_GRID_DEF: BaseGridDef = {
     {
       key: "status",
       sortable: true,
-      filterable: true,
       label: "Status",
       type: "enum",
       options: TASK_STATUSES,
@@ -124,7 +121,6 @@ export const TASKS_GRID_DEF: BaseGridDef = {
     {
       key: "team",
       sortable: true,
-      filterable: true,
       label: "Team",
       type: "enum",
       options: TEAMS,
@@ -133,7 +129,6 @@ export const TASKS_GRID_DEF: BaseGridDef = {
     {
       key: "priority",
       sortable: true,
-      filterable: true,
       label: "Priority",
       type: "enum",
       options: PRIORITIES,
@@ -144,7 +139,6 @@ export const TASKS_GRID_DEF: BaseGridDef = {
     {
       key: "assignee",
       sortable: true,
-      filterable: true,
       label: "Assignee",
       type: "text",
       lookup: { labelField: "assignee" },
@@ -153,7 +147,6 @@ export const TASKS_GRID_DEF: BaseGridDef = {
     {
       key: "budget",
       sortable: true,
-      filterable: true,
       label: "Budget",
       type: "money",
       currency: "USD",
@@ -162,7 +155,6 @@ export const TASKS_GRID_DEF: BaseGridDef = {
     {
       key: "estimate",
       sortable: true,
-      filterable: true,
       label: "Hours",
       type: "integer",
       width: 90,
@@ -170,7 +162,6 @@ export const TASKS_GRID_DEF: BaseGridDef = {
     {
       key: "rate",
       sortable: true,
-      filterable: true,
       label: "Rate",
       type: "decimal",
       width: 90,
@@ -178,7 +169,6 @@ export const TASKS_GRID_DEF: BaseGridDef = {
     {
       key: "blocked",
       sortable: true,
-      filterable: true,
       label: "Blocked",
       type: "boolean",
       width: 100,
@@ -186,7 +176,6 @@ export const TASKS_GRID_DEF: BaseGridDef = {
     {
       key: "labels",
       sortable: true,
-      filterable: true,
       label: "Labels",
       type: "array",
       nullable: true,
@@ -197,7 +186,6 @@ export const TASKS_GRID_DEF: BaseGridDef = {
     {
       key: "start_on",
       sortable: true,
-      filterable: true,
       label: "Start",
       type: "date",
       nullable: true,
@@ -206,7 +194,6 @@ export const TASKS_GRID_DEF: BaseGridDef = {
     {
       key: "due_at",
       sortable: true,
-      filterable: true,
       label: "Due",
       type: "datetime",
       width: 180,

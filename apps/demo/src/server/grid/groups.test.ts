@@ -7,7 +7,7 @@ import {
   type QueryState,
 } from "@kikstart/filter-grid";
 
-import { OPEN_DEF, TEST_DEF } from "./grid-def.fixture";
+import { OPEN_DEF, TEST_DEF, offerAll } from "./grid-def.fixture";
 import { createGridHandler } from "./grid-handler";
 import { listGridGroups, type SqlExecutor } from "./query-runner";
 import { buildGroupSql, QueryRejected, type SqlQuery } from "./sql-builder";
@@ -53,14 +53,14 @@ describe("buildGroupSql", () => {
   });
 
   test("a lookup field also reads its label", () => {
-    const def: ServerGridDef = {
+    const def: ServerGridDef = offerAll({
       ...OPEN_DEF,
       fields: OPEN_DEF.fields.map((field) =>
         field.key === "region"
           ? { ...field, options: undefined, lookup: { labelField: "name" } }
           : field,
       ),
-    };
+    });
     expect(buildGroupSql(def, { ...BASE, group: ["region"] }).text).toContain(
       "min(t.name)::text AS label",
     );

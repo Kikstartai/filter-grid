@@ -9,7 +9,6 @@ import { FilterGridMessagesProvider } from "@kikstart/filter-grid-react/componen
 import { createGridClient } from "@/lib/grid-client";
 
 import { ORDER_MESSAGES } from "./orders-messages";
-import { ORDER_FILTERS } from "./orders-filters";
 import { ORDERS_API, ORDERS_GRID_DEF } from "./orders-grid-def";
 
 const ORDERS_LOCALE = "en-ZA";
@@ -30,11 +29,7 @@ export function OrdersQueryProvider({ children }: OrdersQueryProviderProps) {
       currency="ZAR"
       messages={ORDER_MESSAGES}
     >
-      <FilterGridProvider
-        def={ORDERS_GRID_DEF}
-        server={ORDERS_FUNCTIONS}
-        filters={ORDER_FILTERS}
-      >
+      <FilterGridProvider def={ORDERS_GRID_DEF} server={ORDERS_FUNCTIONS}>
         {children}
       </FilterGridProvider>
     </FilterGridMessagesProvider>

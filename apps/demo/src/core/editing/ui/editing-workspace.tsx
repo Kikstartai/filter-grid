@@ -9,7 +9,6 @@ import { WorkspaceSkeleton } from "@/lib/workspace-skeleton";
 
 import {
   EDITING_FACET_FIELDS,
-  EDITING_FILTER_FIELDS,
   EDITING_GRID_DEF,
   EDITING_ROW_COUNT,
 } from "../editing-grid-def";
@@ -39,7 +38,6 @@ export function EditingWorkspace() {
           <WorkspaceSkeleton
             def={EDITING_GRID_DEF}
             capabilities={listGridCapabilities(EDITING_GRID_DEF, true)}
-            fields={EDITING_FILTER_FIELDS}
           />
         }
       >

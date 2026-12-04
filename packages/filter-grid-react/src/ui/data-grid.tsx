@@ -10,7 +10,9 @@ import {
   getField,
   BLANK_GROUP,
   listTotalFields,
-  listFilterFields,
+  listAllowedOps,
+  listGridFilters,
+  listSortableFields,
   listFilteredFields,
   manualOrderAction,
   type BaseFieldDef,
@@ -54,7 +56,6 @@ import {
   useRowsState,
   useMatchingCount,
   useCapabilities,
-  useFilterDefs,
   useExplain,
   useAvailability,
   useQueryState,
@@ -158,26 +159,15 @@ function useGridReorder() {
   };
 }
 
-type FieldMark = "sortable" | "filterable";
-
-const markedFields = new WeakMap<BaseGridDef, Record<FieldMark, Set<string>>>();
-
-function listMarkedKeys(def: BaseGridDef, mark: FieldMark): Set<string> {
-  return new Set(
-    def.fields
-      .filter((field) => field[mark] === true)
-      .map((field) => field.key),
-  );
-}
+const sortableKeys = new WeakMap<BaseGridDef, Set<string>>();
 
 // Read once per def, not on every page of rows, so the header controls keep their identity.
-function listMarkedFields(def: BaseGridDef, mark: FieldMark): Set<string> {
-  const marks = markedFields.get(def) ?? {
-    sortable: listMarkedKeys(def, "sortable"),
-    filterable: listMarkedKeys(def, "filterable"),
-  };
-  markedFields.set(def, marks);
-  return marks[mark];
+function listSortableKeys(def: BaseGridDef): Set<string> {
+  const keys =
+    sortableKeys.get(def) ??
+    new Set(listSortableFields(def).map((field) => field.key));
+  sortableKeys.set(def, keys);
+  return keys;
 }
 
 function useSortReasons(sortable: Set<string>): Record<string, string> {
@@ -207,10 +197,8 @@ function useGridControls() {
   const availability = useAvailability();
   const { dispatch } = useFilterGridActions();
   const { state: columns, store } = useColumns();
-  const sortable = listMarkedFields(def, "sortable");
-  const filterable = listMarkedFields(def, "filterable");
+  const sortable = listSortableKeys(def);
   const sortReasons = useSortReasons(sortable);
-  const filterDefs = useFilterDefs();
   return {
     fields: def.fields,
     keyField: resolveKeyField(def),
@@ -226,20 +214,21 @@ function useGridControls() {
       dispatch({ type: "addSort", field, direction }),
     onSortRemove: (field: string) => dispatch({ type: "removeSort", field }),
     filters: Object.fromEntries(
-      listFilterFields(def, source.capabilities)
-        .filter(
-          (field) =>
-            filterable.has(field.key) &&
-            isFilterOffered(field, source.features),
-        )
-        .map((field) => [
-          field.key,
-          <FieldFilter
-            key={field.key}
-            field={field}
-            def={filterDefs.find((item) => item.name === field.key)}
-          />,
-        ]),
+      listGridFilters(def).flatMap((filter) => {
+        const field = getField(def, filter.field);
+        const offered =
+          field !== null &&
+          listAllowedOps(source.capabilities, field.key).length > 0 &&
+          isFilterOffered(field, source.features, filter);
+        return offered
+          ? [
+              [
+                filter.field,
+                <FieldFilter key={filter.field} field={field} def={filter} />,
+              ],
+            ]
+          : [];
+      }),
     ),
     activeFilters: listFilteredFields(query),
   };
@@ -468,6 +457,7 @@ export function ColumnsMenu() {
   return (
     <BaseColumnsMenu
       fields={def.fields}
+      filterableFields={listGridFilters(def).map((filter) => filter.field)}
       columns={state}
       onColumnsChange={store.setColumns}
     />

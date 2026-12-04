@@ -2,8 +2,6 @@ import { describe, expect, test } from "bun:test";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { resolveFilterType, type FilterDef } from "@kikstart/filter-grid";
-
 import { NO_PERSISTENCE } from "../components/column-state.ts";
 import { TEST_GRID_DEF, TEST_ROWS } from "../components/fields.fixture.ts";
 import { StaticFilterGridProvider } from "../react/filter-grid-provider.tsx";
@@ -18,15 +16,6 @@ import { FacetPanel, LayoutSwitch } from "./summaries.tsx";
 
 const DEF = TEST_GRID_DEF;
 
-function toFilters(keys: string[]): FilterDef[] {
-  return keys.flatMap((key) => {
-    const field = DEF.fields.find((item) => item.key === key);
-    return field
-      ? [{ name: key, type: resolveFilterType(field), label: field.label }]
-      : [];
-  });
-}
-
 function render(
   element: ReactElement,
   queryString = "",
@@ -34,14 +23,8 @@ function render(
 ): string {
   return renderToStaticMarkup(
     <StaticFilterGridProvider
-      def={DEF}
+      def={{ ...DEF, filters }}
       rows={TEST_ROWS}
-      filters={toFilters(filters)}
-      sorts={DEF.fields.map((field) => ({
-        name: field.key,
-        label: field.label,
-        type: "text" as const,
-      }))}
       queryString={queryString}
       columnPersistence={NO_PERSISTENCE}
     >
@@ -117,16 +100,16 @@ describe("the bound filter containers", () => {
     expect(withText).toContain("Note");
   });
 
-  test("an active filter shows its control even when fields leaves it out", () => {
+  test("a field the def's filters leave out is no filter, even from the URL", () => {
     const html = render(<FilterBar />, "f.status.any_of=open", ["region"]);
     const shown = [...html.matchAll(/data-field="([a-z_]+)"/g)].map(
       (match) => match[1],
     );
-    expect(shown.slice(0, 3)).toEqual(["search", "region", "status"]);
-    expect(html).toContain('data-part="add-filter-trigger"');
+    expect(shown.slice(0, 2)).toEqual(["search", "region"]);
+    expect(shown).not.toContain("status");
   });
 
-  test("without fields a client grid shows a filter for every field", () => {
+  test("a def listing every field shows a filter for every field", () => {
     const html = render(<FilterBar />);
     for (const field of DEF.fields) {
       expect(html).toContain(`data-field="${field.key}"`);

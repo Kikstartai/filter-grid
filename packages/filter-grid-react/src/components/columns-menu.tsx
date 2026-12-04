@@ -21,6 +21,7 @@ import { useMessages } from "./messages.tsx";
 
 export interface ColumnsMenuProps {
   fields: BaseFieldDef[];
+  filterableFields?: string[];
   columns: ColumnState[];
   onColumnsChange: (columns: ColumnState[]) => void;
 }
@@ -29,12 +30,18 @@ interface ColumnToggleProps {
   column: ColumnState;
   label: string;
   field: BaseFieldDef | null;
+  filterable: boolean;
   onPatch: (key: string, patch: Partial<ColumnState>) => void;
 }
 
-export function ColumnMarks({ field }: { field: BaseFieldDef | null }) {
+interface ColumnMarksProps {
+  field: BaseFieldDef | null;
+  filterable: boolean;
+}
+
+export function ColumnMarks({ field, filterable }: ColumnMarksProps) {
   const messages = useMessages();
-  if (!field?.sortable && !field?.filterable) {
+  if (!field || (!field.sortable && !filterable)) {
     return null;
   }
   return (
@@ -42,14 +49,20 @@ export function ColumnMarks({ field }: { field: BaseFieldDef | null }) {
       {field.sortable ? (
         <bdi data-column-mark="sortable">{messages.columnSortable}</bdi>
       ) : null}
-      {field.filterable ? (
+      {filterable ? (
         <bdi data-column-mark="filterable">{messages.columnFilterable}</bdi>
       ) : null}
     </span>
   );
 }
 
-function ColumnToggle({ column, label, field, onPatch }: ColumnToggleProps) {
+function ColumnToggle({
+  column,
+  label,
+  field,
+  filterable,
+  onPatch,
+}: ColumnToggleProps) {
   const messages = useMessages();
   return (
     <div className="qg-column-row" data-column={column.key}>
@@ -65,7 +78,7 @@ function ColumnToggle({ column, label, field, onPatch }: ColumnToggleProps) {
         </Checkbox>
         {label}
       </label>
-      <ColumnMarks field={field} />
+      <ColumnMarks field={field} filterable={filterable} />
       <Button
         className="qg-pin"
         aria-label={messages.pinColumn({ label })}
@@ -81,6 +94,7 @@ function ColumnToggle({ column, label, field, onPatch }: ColumnToggleProps) {
 
 export function ColumnsMenu({
   fields,
+  filterableFields = [],
   columns,
   onColumnsChange,
 }: ColumnsMenuProps) {
@@ -106,6 +120,7 @@ export function ColumnsMenu({
               column={column}
               label={fieldOf(column.key)?.label ?? column.key}
               field={fieldOf(column.key)}
+              filterable={filterableFields.includes(column.key)}
               onPatch={(key, patch) =>
                 onColumnsChange(patchColumn(columns, key, patch))
               }

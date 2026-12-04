@@ -2,17 +2,6 @@ import type { BaseGridDef, FieldOption, GridRow } from "@kikstart/filter-grid";
 
 export const EDITING_ROW_COUNT = 120;
 export const EDITING_FACET_FIELDS = ["status"];
-export const EDITING_FILTER_FIELDS = [
-  "title",
-  "status",
-  "owner",
-  "tags",
-  "done",
-  "budget",
-  "points",
-  "due_on",
-];
-
 // Everything but the task number and the owner is declared editable; a type with no editor yet stays read-only in the grid, with its reason.
 export const EDITING_EDITABLE_FIELDS = [
   "title",
@@ -64,6 +53,16 @@ export const EDITING_GRID_DEF: BaseGridDef = {
   defaultSort: [{ field: "number", direction: "asc" }],
   totalFields: ["budget"],
   searchFields: ["title", "owner"],
+  filters: [
+    "title",
+    "status",
+    "owner",
+    "tags",
+    "done",
+    "budget",
+    "points",
+    "due_on",
+  ],
   fields: [
     {
       key: "number",
@@ -77,7 +76,6 @@ export const EDITING_GRID_DEF: BaseGridDef = {
     {
       key: "title",
       sortable: true,
-      filterable: true,
       label: "Title",
       type: "text",
       width: 220,
@@ -93,7 +91,6 @@ export const EDITING_GRID_DEF: BaseGridDef = {
     {
       key: "owner",
       sortable: true,
-      filterable: true,
       label: "Owner",
       type: "text",
       width: 150,
@@ -101,7 +98,6 @@ export const EDITING_GRID_DEF: BaseGridDef = {
     {
       key: "status",
       sortable: true,
-      filterable: true,
       label: "Status",
       type: "enum",
       options: STATUSES,
@@ -112,7 +108,6 @@ export const EDITING_GRID_DEF: BaseGridDef = {
     {
       key: "points",
       sortable: true,
-      filterable: true,
       label: "Points",
       type: "integer",
       width: 90,
@@ -128,7 +123,6 @@ export const EDITING_GRID_DEF: BaseGridDef = {
     {
       key: "budget",
       sortable: true,
-      filterable: true,
       label: "Budget",
       type: "money",
       width: 120,
@@ -136,7 +130,6 @@ export const EDITING_GRID_DEF: BaseGridDef = {
     {
       key: "done",
       sortable: true,
-      filterable: true,
       label: "Done",
       type: "boolean",
       width: 80,
@@ -144,7 +137,6 @@ export const EDITING_GRID_DEF: BaseGridDef = {
     {
       key: "tags",
       sortable: true,
-      filterable: true,
       label: "Tags",
       type: "array",
       options: TAGS,
@@ -155,7 +147,6 @@ export const EDITING_GRID_DEF: BaseGridDef = {
     {
       key: "due_on",
       sortable: true,
-      filterable: true,
       label: "Due",
       type: "date",
       nullable: true,

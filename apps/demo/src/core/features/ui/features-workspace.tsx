@@ -6,11 +6,7 @@ import { ByKikstart, SiteBrand } from "@/lib/site-brand";
 import { WorkspaceParts } from "@/lib/workspace-parts";
 import { WorkspaceSkeleton } from "@/lib/workspace-skeleton";
 
-import {
-  TASK_FACET_FIELDS,
-  TASK_FILTER_FIELDS,
-  TASKS_GRID_DEF,
-} from "../../tasks/tasks-grid-def";
+import { TASK_FACET_FIELDS, TASKS_GRID_DEF } from "../../tasks/tasks-grid-def";
 import { FeaturesQueryProvider, FeaturesView } from "../features-provider";
 import { FeatureGuide } from "./feature-guide";
 
@@ -21,7 +17,6 @@ function FeaturesFallback() {
       <WorkspaceSkeleton
         def={TASKS_GRID_DEF}
         capabilities={listGridCapabilities(TASKS_GRID_DEF, true)}
-        fields={TASK_FILTER_FIELDS}
       />
     </>
   );

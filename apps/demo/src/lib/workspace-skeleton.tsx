@@ -1,6 +1,8 @@
 import {
+  getField,
+  listAllowedOps,
   listFacetFields,
-  listFilterFields,
+  listGridFilters,
   resolveFilterType,
   type BaseGridDef,
   type DataSourceCapabilities,
@@ -15,7 +17,6 @@ interface SkeletonProps {
 
 interface SkeletonFiltersProps extends SkeletonProps {
   capabilities: DataSourceCapabilities;
-  fields?: string[];
 }
 
 interface SkeletonControlProps {
@@ -40,15 +41,19 @@ export function SkeletonTools() {
   );
 }
 
-export function SkeletonFilters({
-  def,
-  capabilities,
-  fields,
-}: SkeletonFiltersProps) {
+export function SkeletonFilters({ def, capabilities }: SkeletonFiltersProps) {
+  const shown = listGridFilters(def).flatMap((filter) => {
+    const field = getField(def, filter.field);
+    const offered =
+      field !== null &&
+      !filter.parked &&
+      listAllowedOps(capabilities, filter.field).length > 0;
+    return offered ? [field] : [];
+  });
   return (
     <div className="skeleton-filters" aria-hidden="true">
       <span className="skeleton skeleton-control" data-type="search" />
-      {listFilterFields(def, capabilities, fields).map((field) => (
+      {shown.map((field) => (
         <span
           key={field.key}
           className="skeleton skeleton-control"
@@ -108,11 +113,7 @@ function SkeletonTotal({ def }: SkeletonProps) {
   );
 }
 
-export function WorkspaceSkeleton({
-  def,
-  capabilities,
-  fields,
-}: SkeletonFiltersProps) {
+export function WorkspaceSkeleton({ def, capabilities }: SkeletonFiltersProps) {
   return (
     <>
       <SkeletonTools />
@@ -123,11 +124,7 @@ export function WorkspaceSkeleton({
         aria-label="The grid is on its way"
       >
         <SkeletonFacets def={def} />
-        <SkeletonFilters
-          def={def}
-          capabilities={capabilities}
-          fields={fields}
-        />
+        <SkeletonFilters def={def} capabilities={capabilities} />
         <SkeletonChips />
         <div className="workspace-main">
           <SkeletonGrid />

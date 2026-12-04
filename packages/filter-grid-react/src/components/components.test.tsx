@@ -1095,12 +1095,14 @@ describe("the columns menu marks", () => {
   test("a sortable or filterable column says so beside its name", () => {
     const field = TEST_FIELDS[0];
     const both = renderToStaticMarkup(
-      <ColumnMarks field={{ ...field, sortable: true, filterable: true }} />,
+      <ColumnMarks field={{ ...field, sortable: true }} filterable />,
     );
     expect(both).toContain('data-column-mark="sortable"');
     expect(both).toContain('data-column-mark="filterable"');
     expect(both).toContain(">Sorts<");
-    expect(renderToStaticMarkup(<ColumnMarks field={field} />)).toBe("");
+    expect(
+      renderToStaticMarkup(<ColumnMarks field={field} filterable={false} />),
+    ).toBe("");
   });
 });
 

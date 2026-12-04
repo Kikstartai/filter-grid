@@ -1528,6 +1528,7 @@ function DataGridColumnsMenu() {
   return (
     <ColumnsMenu
       fields={props.fields}
+      filterableFields={Object.keys(props.filters ?? {})}
       columns={state}
       onColumnsChange={(next) => update(() => next)}
     />

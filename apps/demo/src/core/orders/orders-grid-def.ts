@@ -23,7 +23,6 @@ function toOptions(options: WeightedOption[]): FieldOption[] {
 
 export const ORDER_STATUS_FIELD: BaseFieldDef = {
   key: ORDERS_LANE_FIELD,
-  filterable: true,
   label: "Status",
   type: "enum",
   options: toOptions(ORDER_STATUSES),
@@ -43,7 +42,6 @@ const ORDER_FIELDS: BaseFieldDef[] = [
   {
     key: "created_at",
     sortable: true,
-    filterable: true,
     label: "Created",
     type: "datetime",
     width: 170,
@@ -51,7 +49,6 @@ const ORDER_FIELDS: BaseFieldDef[] = [
   ORDER_STATUS_FIELD,
   {
     key: "customer_name",
-    filterable: true,
     label: "Customer",
     type: "text",
     width: 200,
@@ -59,7 +56,6 @@ const ORDER_FIELDS: BaseFieldDef[] = [
   {
     key: "total",
     sortable: true,
-    filterable: true,
     label: "Total",
     type: "money",
     currency: "ZAR",
@@ -67,7 +63,6 @@ const ORDER_FIELDS: BaseFieldDef[] = [
   },
   {
     key: "region",
-    filterable: true,
     label: "Region",
     type: "enum",
     options: toOptions(ORDER_REGIONS),
@@ -75,7 +70,6 @@ const ORDER_FIELDS: BaseFieldDef[] = [
   },
   {
     key: "channel",
-    filterable: true,
     label: "Channel",
     type: "enum",
     options: toOptions(ORDER_CHANNELS),
@@ -84,7 +78,6 @@ const ORDER_FIELDS: BaseFieldDef[] = [
   {
     key: "item_count",
     sortable: true,
-    filterable: true,
     label: "Items",
     type: "integer",
     width: 80,
@@ -104,7 +97,6 @@ const ORDER_FIELDS: BaseFieldDef[] = [
   },
   {
     key: "assignee",
-    filterable: true,
     label: "Assignee",
     type: "enum",
     nullable: true,
@@ -141,7 +133,6 @@ const ORDER_FIELDS: BaseFieldDef[] = [
   },
   {
     key: "customer_id",
-    filterable: true,
     label: "Customer account",
     type: "id",
     lookup: { labelField: "customer_name" },
@@ -160,6 +151,18 @@ const ORDER_FIELDS: BaseFieldDef[] = [
 export const ORDERS_GRID_DEF = {
   id: "orders",
   fields: ORDER_FIELDS,
+  filters: [
+    ORDERS_LANE_FIELD,
+    { field: "customer_id", label: "Customer", control: "combobox" },
+    "region",
+    "channel",
+    "assignee",
+    "created_at",
+    "total",
+    { field: "customer_name", label: "Customer name" },
+    "note",
+    { field: "item_count", parked: true },
+  ],
   defaultSort: [{ field: "created_at", direction: "desc" }],
   laneField: ORDERS_LANE_FIELD,
   reorderField: "rank",

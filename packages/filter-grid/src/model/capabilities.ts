@@ -8,6 +8,7 @@ import {
   type BaseFieldDef,
   type BaseGridDef,
 } from "./grid-def.ts";
+import { listGridFilters } from "./grid-filters.ts";
 import {
   isLiteralOp,
   listFieldOps,
@@ -74,11 +75,21 @@ function isSortable(field: BaseFieldDef, holdsAllRows: boolean): boolean {
   return holdsAllRows || (!field.nullable && !isOverlapField(field));
 }
 
+// A field sorts where the def marks it sortable, where the default order names it, or as manual order.
+function isSortChoice(def: BaseGridDef, field: BaseFieldDef): boolean {
+  return (
+    field.sortable === true ||
+    def.reorderField === field.key ||
+    def.defaultSort.some((sort) => sort.field === field.key)
+  );
+}
+
 function listSortFields(def: BaseGridDef, holdsAllRows: boolean): string[] {
   return listReadFields(def)
     .filter(
       (field) =>
         getSortField(def, field.key) !== null &&
+        isSortChoice(def, field) &&
         isSortable(field, holdsAllRows),
     )
     .map((field) => field.key);
@@ -95,7 +106,8 @@ function listThenByFields(def: BaseGridDef, holdsAllRows: boolean): string[] {
 
 function listGridFilterOps(def: BaseGridDef): Record<string, FilterOp[]> {
   return Object.fromEntries(
-    def.fields
+    listGridFilters(def)
+      .flatMap((filter) => getField(def, filter.field) ?? [])
       .map(
         (field) =>
           [
@@ -167,7 +179,7 @@ function buildCapabilities(
   };
 }
 
-// What the query contract can express on this grid: every operator of each field's filter type, every column as a sort, every choice or text field as a group. Whether it runs is the application's answer.
+// What the query contract can express on this grid: every operator of each listed filter's filter type, every sortable column as a sort, every choice or text field as a group. Whether it runs is the application's answer.
 export function listGridCapabilities(
   def: BaseGridDef,
   holdsAllRows = false,

@@ -9,7 +9,6 @@ import { WorkspaceSkeleton } from "@/lib/workspace-skeleton";
 import {
   TASK_COUNT,
   TASK_FACET_FIELDS,
-  TASK_FILTER_FIELDS,
   TASKS_GRID_DEF,
 } from "../tasks-grid-def";
 import { TasksQueryProvider } from "../tasks-provider";
@@ -32,7 +31,6 @@ export function TasksWorkspace() {
           <WorkspaceSkeleton
             def={TASKS_GRID_DEF}
             capabilities={listGridCapabilities(TASKS_GRID_DEF, true)}
-            fields={TASK_FILTER_FIELDS}
           />
         }
       >

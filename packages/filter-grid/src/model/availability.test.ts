@@ -1,3 +1,4 @@
+import { offerAll } from "./grid-def.fixture.ts";
 import { describe, expect, test } from "bun:test";
 
 import type { BaseFieldDef, BaseGridDef } from "./grid-def.ts";
@@ -35,13 +36,13 @@ const FIELDS: BaseFieldDef[] = [
   { key: "tags", label: "Tags", type: "array", nullable: true },
 ];
 
-const DEF: BaseGridDef = {
+const DEF: BaseGridDef = offerAll({
   id: "server",
   fields: FIELDS,
   defaultSort: [{ field: "created_at", direction: "desc" }],
   searchFields: ["title"],
   totalFields: ["amount"],
-};
+});
 
 const CAPABILITIES = listGridCapabilities(DEF);
 

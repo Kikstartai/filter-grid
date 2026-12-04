@@ -12,8 +12,6 @@ export {
   useLabelState,
   useFilterChips,
   useFeatures,
-  useFilterDefs,
-  useSortDefs,
   useGridLayout,
   useAvailability,
   useAvailabilityState,

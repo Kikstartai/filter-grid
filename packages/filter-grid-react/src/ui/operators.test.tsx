@@ -3,9 +3,7 @@ import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import {
-  resolveFilterType,
   type BaseGridDef,
-  type FilterDef,
   type GridRow,
   type QueryScope,
 } from "@kikstart/filter-grid";
@@ -60,15 +58,6 @@ const ROWS: GridRow[] = [
 
 const noop = () => undefined;
 
-function toFilters(keys: string[]): FilterDef[] {
-  return keys.flatMap((key) => {
-    const field = DEF.fields.find((item) => item.key === key);
-    return field
-      ? [{ name: key, type: resolveFilterType(field), label: field.label }]
-      : [];
-  });
-}
-
 function render(
   element: ReactElement,
   queryString = "",
@@ -77,9 +66,8 @@ function render(
 ): string {
   return renderToStaticMarkup(
     <StaticFilterGridProvider
-      def={DEF}
+      def={{ ...DEF, filters }}
       rows={ROWS}
-      filters={toFilters(filters)}
       scope={scope}
       queryString={queryString}
       columnPersistence={NO_PERSISTENCE}
@@ -322,7 +310,7 @@ describe("the chips of the new filters", () => {
         }}
       >
         <StaticFilterGridProvider
-          def={DEF}
+          def={{ ...DEF, filters: DEF.fields.map((field) => field.key) }}
           rows={ROWS}
           queryString="f.size.greater_than=5&f.name.starts_with=inv&f.starred.any_of=true&f.rate.not_equals=2"
           columnPersistence={NO_PERSISTENCE}

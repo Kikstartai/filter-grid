@@ -7,10 +7,7 @@ import { ByKikstart, SiteBrand } from "@/lib/site-brand";
 import { WorkspaceParts } from "@/lib/workspace-parts";
 import { WorkspaceSkeleton } from "@/lib/workspace-skeleton";
 
-import {
-  TASK_FACET_FIELDS,
-  TASK_FILTER_FIELDS,
-} from "../../tasks/tasks-grid-def";
+import { TASK_FACET_FIELDS } from "../../tasks/tasks-grid-def";
 import {
   LANGUAGES,
   listLayouts,
@@ -66,7 +63,6 @@ export function LocalizedWorkspace({ language }: LocalizedWorkspaceProps) {
             <WorkspaceSkeleton
               def={def}
               capabilities={listGridCapabilities(def, true)}
-              fields={TASK_FILTER_FIELDS}
             />
           }
         >

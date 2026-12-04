@@ -8,7 +8,7 @@ import {
   type SortState,
 } from "@kikstart/filter-grid";
 
-import { OPEN_DEF, TEST_DEF } from "./grid-def.fixture";
+import { OPEN_DEF, TEST_DEF, offerAll } from "./grid-def.fixture";
 import { decodeCursor, encodeCursor } from "./cursor";
 import {
   getGridCount,
@@ -253,14 +253,14 @@ describe("buildPageSql", () => {
   });
 
   test("the manual order and its lane are indexed by the reorder field alone", () => {
-    const def: ServerGridDef = {
+    const def: ServerGridDef = offerAll({
       ...TEST_DEF,
       fields: [
         ...TEST_DEF.fields,
         { key: "position", label: "Position", type: "integer" },
       ],
       reorderField: "position",
-    };
+    });
     const query: QueryState = {
       ...BASE,
       filters: [{ field: "position", op: "greater_than", value: "1" }],
@@ -472,7 +472,7 @@ describe("toPageResult", () => {
 });
 
 describe("blank values", () => {
-  const def: ServerGridDef = {
+  const def: ServerGridDef = offerAll({
     ...TEST_DEF,
     fields: TEST_DEF.fields.map((field) =>
       field.key === "region" ? { ...field, nullable: true } : field,
@@ -481,7 +481,7 @@ describe("blank values", () => {
       ...(TEST_DEF.indexes ?? []),
       { filter: ["note"], sort: ["created_at"] },
     ],
-  };
+  });
   const withFilter = (filter: Filter): QueryState => ({
     ...BASE,
     filters: [filter],
@@ -547,7 +547,7 @@ describe("blank values", () => {
 
 describe("the SQL of each operator", () => {
   const OWNER = "018f4b5e-0000-7000-8000-0000000000aa";
-  const def: ServerGridDef = {
+  const def: ServerGridDef = offerAll({
     ...TEST_DEF,
     fields: [
       ...TEST_DEF.fields,
@@ -578,7 +578,7 @@ describe("the SQL of each operator", () => {
       { array: "tags" },
       { array: "labels" },
     ],
-  };
+  });
 
   function where(...filters: Filter[]): SqlQuery {
     const sql = buildCappedCountSql(

@@ -7,7 +7,6 @@ import { WorkspaceParts } from "@/lib/workspace-parts";
 import { WorkspaceSkeleton } from "@/lib/workspace-skeleton";
 
 import { ORDER_FACET_FIELDS, ORDERS_GRID_DEF } from "../orders-grid-def";
-import { ORDER_SHOWN_FILTERS } from "../orders-filters";
 import { OrdersQueryProvider } from "../orders-provider";
 import { OrdersLayouts } from "./orders-layouts";
 
@@ -28,7 +27,6 @@ export function OrdersWorkspace({ title, dir }: OrdersWorkspaceProps) {
           <WorkspaceSkeleton
             def={ORDERS_GRID_DEF}
             capabilities={listGridCapabilities(ORDERS_GRID_DEF)}
-            fields={ORDER_SHOWN_FILTERS}
           />
         }
       >

@@ -9,7 +9,7 @@ import {
 import { createGridClient } from "@/lib/grid-client";
 import type { ErrorBody, ReorderBody } from "@/lib/grid-protocol";
 
-import { TEST_DEF } from "./grid-def.fixture";
+import { TEST_DEF, offerAll } from "./grid-def.fixture";
 import { createGridHandler, type GridMoves } from "./grid-handler";
 import type { SqlExecutor } from "./query-runner";
 import { buildPageSql, QueryRejected } from "./sql-builder";
@@ -20,7 +20,7 @@ const BASE_PATH = "/api/things";
 const A = "018f4b5e-0000-7000-8000-000000000001";
 const B = "018f4b5e-0000-7000-8000-000000000002";
 const C = "018f4b5e-0000-7000-8000-000000000003";
-const DEF: ServerGridDef = { ...TEST_DEF, reorderField: "position" };
+const DEF: ServerGridDef = offerAll({ ...TEST_DEF, reorderField: "position" });
 
 function post(body: unknown): RequestInit {
   return {
@@ -183,7 +183,7 @@ describe("POST /order", () => {
   });
 
   test("a lane the change callback refuses places nothing and keeps the callback's own answer", async () => {
-    const def: ServerGridDef = {
+    const def: ServerGridDef = offerAll({
       ...DEF,
       fields: DEF.fields.map((field) =>
         field.key === "status"
@@ -196,7 +196,7 @@ describe("POST /order", () => {
             }
           : field,
       ),
-    };
+    });
     const { handle, recorded } = createHandler(def, [{ id: A }]);
     const blocked = await handle(
       "/order",

@@ -15,9 +15,8 @@ import {
   type IndexDef,
 } from "@/server/grid/server-def";
 
-import { listSortDefs } from "@kikstart/filter-grid";
+import { listGridFilters, listSortableFields } from "@kikstart/filter-grid";
 
-import { ORDER_FILTERS } from "./orders-filters";
 import { ORDERS_GRID_DEF } from "./orders-grid-def";
 import { ORDERS_SERVER_DEF } from "./orders-server-def";
 
@@ -63,23 +62,23 @@ describe("orders grid def", () => {
     }
   });
 
-  test("every filter def and every sortable field names a field of the grid", () => {
+  test("every filter entry names a field of the grid", () => {
     const keys = new Set(ORDERS_GRID_DEF.fields.map((field) => field.key));
-    for (const def of [
-      ...ORDER_FILTERS,
-      ...listSortDefs(ORDERS_GRID_DEF, []),
-    ]) {
-      expect([def.name, keys.has(def.name)]).toEqual([def.name, true]);
+    expect(listGridFilters(ORDERS_GRID_DEF)).toHaveLength(
+      ORDERS_GRID_DEF.filters.length,
+    );
+    for (const filter of listGridFilters(ORDERS_GRID_DEF)) {
+      expect(keys.has(filter.field)).toBe(true);
     }
   });
 
   test("the index check passes the default query and every sortable field", () => {
     expect(validateIndexedFields(ORDERS_SERVER_DEF, BASE)).toBeNull();
-    for (const sort of listSortDefs(ORDERS_GRID_DEF, [])) {
+    for (const field of listSortableFields(ORDERS_GRID_DEF)) {
       expect(
         validateIndexedFields(ORDERS_SERVER_DEF, {
           ...BASE,
-          sort: [{ field: sort.name, direction: "asc" }],
+          sort: [{ field: field.key, direction: "asc" }],
         }),
       ).toBeNull();
     }

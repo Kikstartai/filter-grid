@@ -12,17 +12,16 @@ import {
   createStore,
   createTotalStore,
   DEFAULT_EDIT_LIMIT,
+  hasRequiredFilters,
   withRequiredFilters,
   type QueryCompletion,
   isScopeEmpty,
   readRowKey,
   withScope,
   type DataSource,
-  type FilterDef,
   type GridFunctions,
   type GridRow,
   type QueryScope,
-  type SortDef,
   type ViewPersistence,
   type BaseGridDef,
 } from "@kikstart/filter-grid";
@@ -62,8 +61,6 @@ const REPLACE_THROTTLE_MS = 250;
 
 interface GridProviderProps {
   def: BaseGridDef;
-  filters?: FilterDef[];
-  sorts?: SortDef[];
   scope?: QueryScope;
   pageSize?: number;
   editable?: string[];
@@ -98,12 +95,10 @@ function completeRequired(
   props: FilterGridProviderProps,
   source: DataSource,
 ): QueryCompletion | undefined {
-  const filters = props.filters ?? [];
-  if (!filters.some((filter) => filter.required)) {
+  if (!hasRequiredFilters(props.def)) {
     return undefined;
   }
-  return (query) =>
-    withRequiredFilters(props.def, query, filters, source.capabilities);
+  return (query) => withRequiredFilters(props.def, query, source.capabilities);
 }
 
 function createGridStores(
@@ -231,8 +226,6 @@ function createValue(
       def,
       source,
       scope: scope && !isScopeEmpty(scope) ? scope : null,
-      filters: props.filters ?? [],
-      sorts: props.sorts ?? [],
       editable: props.editable ?? [],
       editLimit: props.editLimit ?? DEFAULT_EDIT_LIMIT,
     },

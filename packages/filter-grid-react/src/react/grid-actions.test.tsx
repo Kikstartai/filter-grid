@@ -31,9 +31,10 @@ const DEF: BaseGridDef = {
   id: "stages",
   defaultSort: [{ field: "position", direction: "asc" }],
   reorderField: "position",
+  filters: ["name", "category"],
   fields: [
     { key: "id", label: "ID", type: "id", hidden: true },
-    { key: "name", label: "Name", type: "text" },
+    { key: "name", label: "Name", type: "text", sortable: true },
     {
       key: "category",
       label: "Category",

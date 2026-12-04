@@ -1,3 +1,5 @@
+import type { FilterOp } from "./operators.ts";
+
 export const FIELD_TYPES = [
   "id",
   "text",
@@ -59,8 +61,29 @@ export interface BaseFieldDef {
   render?: FieldRender;
   tones?: Record<string, FieldTone>;
   sortable?: boolean;
-  filterable?: boolean;
 }
+
+export const FILTER_CONTROLS = [
+  "text",
+  "number",
+  "date",
+  "select",
+  "combobox",
+] as const;
+
+export type FilterControl = (typeof FILTER_CONTROLS)[number];
+
+export interface FilterEntryDef {
+  field: string;
+  label?: string;
+  control?: FilterControl;
+  operator?: FilterOp;
+  parked?: boolean;
+  required?: boolean;
+  initialValues?: string[];
+}
+
+export type FilterEntry = string | FilterEntryDef;
 
 export interface SortState {
   field: string;
@@ -70,6 +93,7 @@ export interface SortState {
 export interface BaseGridDef<F extends BaseFieldDef = BaseFieldDef> {
   id: string;
   fields: F[];
+  filters?: FilterEntry[];
   defaultSort: SortState[];
   laneField?: string;
   totalFields?: string[];

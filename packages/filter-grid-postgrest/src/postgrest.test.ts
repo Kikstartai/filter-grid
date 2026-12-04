@@ -1,0 +1,372 @@
+import { describe, expect, test } from "bun:test";
+
+import {
+  createServerSource,
+  SourceError,
+  type GridRow,
+  type PageResult,
+  type QueryState,
+} from "@kikstart/filter-grid";
+import {
+  CONFORMANCE_DEF,
+  toConformanceQuery,
+} from "@kikstart/filter-grid/conformance";
+
+import {
+  buildGroupRead,
+  buildPageRead,
+  buildTotalRead,
+  decodeCursor,
+  encodeCursor,
+  listConditions,
+  quote,
+} from "./postgrest.ts";
+import {
+  createPostgrestSource,
+  type PostgrestClient,
+  type PostgrestFilterBuilder,
+  type PostgrestResponse,
+} from "./postgrest-source.ts";
+
+const DEF = CONFORMANCE_DEF;
+const signal = new AbortController().signal;
+
+function query(partial: Partial<QueryState>): QueryState {
+  return toConformanceQuery(DEF, partial);
+}
+
+interface Call {
+  relation: string;
+  select?: string;
+  options?: unknown;
+  or?: string;
+  order: [string, boolean][];
+  limit?: number;
+  update?: Record<string, unknown>;
+  filters: [string, string, unknown][];
+}
+
+function createFakeClient(answer: (call: Call) => PostgrestResponse<unknown>) {
+  const calls: Call[] = [];
+  const rpcs: [string, unknown][] = [];
+  const builder = (call: Call): PostgrestFilterBuilder<GridRow[]> => {
+    const self: PostgrestFilterBuilder<GridRow[]> = {
+      or: (filters) => {
+        call.or = filters;
+        return self;
+      },
+      filter: (column, operator, value) => {
+        call.filters.push([column, operator, value]);
+        return self;
+      },
+      order: (column, options) => {
+        call.order.push([column, options?.ascending ?? true]);
+        return self;
+      },
+      limit: (count) => {
+        call.limit = count;
+        return self;
+      },
+      abortSignal: () => self,
+      select: (columns) => {
+        call.select = columns;
+        return self;
+      },
+      then: (resolve, reject) =>
+        Promise.resolve(answer(call) as PostgrestResponse<GridRow[]>).then(
+          resolve,
+          reject,
+        ),
+    };
+    return self;
+  };
+  const client: PostgrestClient = {
+    from: (relation) => ({
+      select: (select, options) => {
+        const call: Call = {
+          relation,
+          select,
+          options,
+          order: [],
+          filters: [],
+        };
+        calls.push(call);
+        return builder(call);
+      },
+      update: (values) => {
+        const call: Call = { relation, update: values, order: [], filters: [] };
+        calls.push(call);
+        return builder(call);
+      },
+    }),
+    rpc: async (fn, args) => {
+      rpcs.push([fn, args]);
+      return { data: { saved: true, rows: [] }, error: null };
+    },
+  };
+  return { client, calls, rpcs };
+}
+
+describe("the translator", () => {
+  test("every value is double-quoted, with quotes and backslashes escaped", () => {
+    expect(quote('a,b.(c):"d"\\')).toBe('"a,b.(c):\\"d\\"\\\\"');
+  });
+
+  test("a negation keeps blanks only on a nullable field", () => {
+    expect(
+      listConditions(
+        DEF,
+        query({ filters: [{ field: "note", op: "neq", value: "x" }] }),
+      ),
+    ).toEqual(['or(note.neq."x",note.is.null)']);
+    expect(
+      listConditions(
+        DEF,
+        query({ filters: [{ field: "name", op: "neq", value: "x" }] }),
+      ),
+    ).toEqual(['name.neq."x"']);
+  });
+
+  test("a between is one term with both ends, and an open end leaves one comparison", () => {
+    expect(
+      listConditions(
+        DEF,
+        query({
+          filters: [{ field: "qty", op: "between", min: "5", max: "15" }],
+        }),
+      ),
+    ).toEqual(['and(qty.gte."5",qty.lte."15")']);
+    expect(
+      listConditions(
+        DEF,
+        query({
+          filters: [{ field: "qty", op: "not_between", min: "5", max: null }],
+        }),
+      ),
+    ).toEqual(['or(qty.lt."5",qty.is.null)']);
+  });
+
+  test("a pattern escapes the user's wildcards", () => {
+    expect(
+      listConditions(
+        DEF,
+        query({ filters: [{ field: "note", op: "contains", value: "50%_" }] }),
+      ),
+    ).toEqual(['note.ilike."*50\\\\%\\\\_*"']);
+  });
+
+  test("lists, arrays and blanks", () => {
+    expect(
+      listConditions(
+        DEF,
+        query({
+          filters: [
+            { field: "tag", op: "in", values: ["red", null] },
+            { field: "labels", op: "all_of", values: ["x", "z"] },
+            { field: "labels", op: "blank" },
+          ],
+        }),
+      ),
+    ).toEqual([
+      'or(tag.in.("red"),tag.is.null)',
+      'labels.cs.{"x","z"}',
+      "or(labels.is.null,labels.eq.{})",
+    ]);
+  });
+
+  test("Match any is one or over whole terms, and the search ANDs beside it", () => {
+    expect(
+      listConditions(
+        DEF,
+        query({
+          combine: "or",
+          search: "gift",
+          filters: [
+            { field: "status", op: "in", values: ["open"] },
+            { field: "amount", op: "between", min: "200", max: "250" },
+          ],
+        }),
+      ),
+    ).toEqual([
+      'or(status.in.("open"),and(amount.gte."200",amount.lte."250"))',
+      'or(name.ilike."*gift*",note.ilike."*gift*")',
+    ]);
+  });
+
+  test("a page orders by the sort and the key, and a cursor continues past the last row", () => {
+    const first = buildPageRead(
+      DEF,
+      query({ sort: [{ field: "status", direction: "desc" }] }),
+      3,
+    );
+    expect(first).toEqual({
+      select: "id,name,note,status,tag,qty,amount,day,at,labels",
+      where: null,
+      order: [
+        { column: "status", ascending: false },
+        { column: "id", ascending: false },
+      ],
+      limit: 4,
+    });
+    const next = buildPageRead(
+      DEF,
+      query({
+        sort: [{ field: "status", direction: "desc" }],
+        cursor: encodeCursor(["paid", "7"]),
+      }),
+      3,
+    );
+    expect(next.where).toBe(
+      'or(status.lt."paid",and(status.eq."paid",id.lt."7"))',
+    );
+    expect(decodeCursor("nope")).toBeNull();
+    expect(() =>
+      buildPageRead(DEF, query({ cursor: encodeCursor(["a", "b", "c"]) }), 3),
+    ).toThrow(SourceError);
+  });
+
+  test("totals and groups read aggregates", () => {
+    expect(buildTotalRead(DEF, query({})).select).toBe(
+      "count(),amount_sum:amount.sum()",
+    );
+    expect(
+      buildGroupRead(DEF, query({ group: ["status", "tag"] })).select,
+    ).toBe("value:status,subvalue:tag,count(),amount_sum:amount.sum()");
+  });
+
+  test("a query the grid does not allow is refused before any request", () => {
+    expect(() =>
+      listConditions(
+        DEF,
+        query({ filters: [{ field: "nope", op: "eq", value: "1" }] }),
+      ),
+    ).toThrow(SourceError);
+  });
+});
+
+describe("the source", () => {
+  test("rows read one more than the page and hand back a cursor", async () => {
+    const rows = [1, 2, 3, 4].map((id) => ({ id, status: "open" }));
+    const { client, calls } = createFakeClient(() => ({
+      data: rows,
+      error: null,
+    }));
+    const functions = createPostgrestSource(DEF, client, {
+      relation: "conformance_rows",
+    });
+    const page = (await functions.rows(
+      { ...query({}), limit: 3 },
+      signal,
+    )) as PageResult;
+    expect(calls[0]).toMatchObject({
+      relation: "conformance_rows",
+      limit: 4,
+      order: [
+        ["id", true],
+        ["id", true],
+      ],
+    });
+    expect(page.rows).toHaveLength(3);
+    expect(decodeCursor(String(page.nextCursor))).toEqual(["3", "3"]);
+  });
+
+  test("a capped count asks for an estimate, and exact on request", async () => {
+    const { client, calls } = createFakeClient(() => ({
+      data: null,
+      error: null,
+      count: 20_000,
+    }));
+    const { count } = createPostgrestSource(DEF, client, {
+      relation: "conformance_rows",
+    });
+    expect(await count?.({ ...query({}), exact: false }, signal)).toEqual({
+      count: 10_000,
+      capped: true,
+    });
+    expect(calls[0].options).toEqual({ count: "estimated", head: true });
+    await count?.({ ...query({}), exact: true }, signal);
+    expect(calls[1].options).toEqual({ count: "exact", head: true });
+  });
+
+  test("a statement timeout and a raised code reach the grid as problems", async () => {
+    const timeout = createFakeClient(() => ({
+      data: null,
+      error: { message: "canceling statement", code: "57014" },
+    }));
+    const source = createPostgrestSource(DEF, timeout.client, {
+      relation: "conformance_rows",
+      statementTimeoutMs: 3000,
+    });
+    await expect(
+      source.rows({ ...query({}), limit: 3 }, signal),
+    ).rejects.toMatchObject({ code: "query_timeout", params: { ms: 3000 } });
+    const raised = createFakeClient(() => ({
+      data: null,
+      error: {
+        message: "transition_refused",
+        code: "P0001",
+        details: '{"to":"open"}',
+      },
+    }));
+    const refusing = createPostgrestSource(DEF, raised.client, {
+      relation: "conformance_rows",
+    });
+    await expect(
+      refusing.rows({ ...query({}), limit: 3 }, signal),
+    ).rejects.toMatchObject({
+      code: "transition_refused",
+      params: { to: "open" },
+    });
+  });
+
+  test("moves and edits light up only when the application names how they run", async () => {
+    const { client, rpcs } = createFakeClient(() => ({
+      data: [],
+      error: null,
+    }));
+    const bare = createPostgrestSource(DEF, client, {
+      relation: "conformance_rows",
+    });
+    expect(bare.changeLane).toBeUndefined();
+    expect(bare.reorderRow).toBeUndefined();
+    expect(bare.saveEdits).toBeUndefined();
+    const full = createPostgrestSource(
+      { ...DEF, laneField: "status" },
+      client,
+      {
+        relation: "conformance_rows",
+        changeLane: { rpc: "move_lane" },
+        reorderRow: { rpc: "move_rank" },
+        saveEdits: { rpc: "save_edits" },
+      },
+    );
+    await full.changeLane?.("1", "paid");
+    await full.reorderRow?.({ id: "1", index: 0, after: null, before: "2" });
+    await full.saveEdits?.([]);
+    expect(rpcs).toEqual([
+      ["move_lane", { id: "1", to: "paid" }],
+      ["move_rank", { id: "1", after: null, before: "2", lane: null }],
+      ["save_edits", { edits: [] }],
+    ]);
+  });
+
+  test("a day on a datetime reaches PostgREST as the grid zone's instants", async () => {
+    const { client, calls } = createFakeClient(() => ({
+      data: [],
+      error: null,
+    }));
+    const source = createServerSource(
+      DEF,
+      createPostgrestSource(DEF, client, { relation: "conformance_rows" }),
+      { timeZone: "Africa/Johannesburg" },
+    );
+    await source.fetchPage(
+      query({ filters: [{ field: "at", op: "eq", value: "2026-03-03" }] }),
+      3,
+      signal,
+    );
+    expect(calls[0].or).toBe(
+      'and(at.gte."2026-03-03T00:00:00+02:00",at.lt."2026-03-04T00:00:00+02:00")',
+    );
+  });
+});

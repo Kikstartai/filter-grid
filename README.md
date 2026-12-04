@@ -14,17 +14,20 @@ The demo's [`/features`](https://query-grid.vercel.app/features) route walks thr
 
 ## Packages
 
-Two packages, released together at the same version.
+Four packages, released together at the same version.
 
-| Package                       | Depends on                | Holds                                                                                                                                                                        |
-| ----------------------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@kikstart/filter-grid`       | nothing                   | the core: the query contract, `OPERATORS`, the URL codec, validation, actions and availability, the stores, the grid functions contract, the memory source. No React, no DOM |
-| `@kikstart/filter-grid-react` | core, React, UI SDK, nuqs | controlled base components, the provider and hooks, and the same components bound to the query state                                                                         |
+| Package                           | Depends on          | Holds                                                                                                                                                                        |
+| --------------------------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@kikstart/filter-grid`           | nothing             | the core: the query contract, `OPERATORS`, the URL codec, validation, actions and availability, the stores, the grid functions contract, the memory source. No React, no DOM |
+| `@kikstart/filter-grid-react`     | core, React, UI SDK | controlled base components, the provider and hooks, and the same components bound to the query state                                                                         |
+| `@kikstart/filter-grid-sql`       | core                | `createSqlSource(def, execute)`: `GridFunctions` as parameterised SQL over one view, run by the application's own executor. No `pg`                                          |
+| `@kikstart/filter-grid-postgrest` | core                | `createPostgrestSource(def, client, options)`: `GridFunctions` over PostgREST, through any client of the right shape. No auth                                                |
 
 | Entry point                              | Holds                                                                                                                                                                                         |
 | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `@kikstart/filter-grid`                  | field and query types, `OPERATORS`, the URL codec, validation, actions and availability, the stores and `createBoardStore`, chips, formatting, problems, `GridFunctions` and its result types |
 | `@kikstart/filter-grid/memory`           | `createMemorySource`                                                                                                                                                                          |
+| `@kikstart/filter-grid/conformance`      | `CONFORMANCE_DEF`, its rows and cases: one suite every source runs, so a filter means the same in memory, in SQL and through PostgREST                                                        |
 | `@kikstart/filter-grid/edit`             | `validateCellValue`, `parseCellText`, `formatCellText` and `createDraftStore`, for editing (see "Editing")                                                                                    |
 | `@kikstart/filter-grid-react`            | `FilterGridProvider`, `StaticFilterGridProvider`, the read hooks, `useCapabilities`, `useFeatures`, `useAvailabilityState`, `useFilterGridActions`                                            |
 | `@kikstart/filter-grid-react/components` | the controlled base components, `FilterGridMessagesProvider`, `useMessages`, `useLocale`, `useCurrency`, the column-state API, `GridCells` and `CellRenderer`                                 |
@@ -37,10 +40,10 @@ Every symbol has one home: nothing is exported from two entry points.
 ## Install
 
 ```bash
-npm install @kikstart/filter-grid @kikstart/filter-grid-react @ui-sdk/core@beta @ui-sdk/react@beta nuqs
+npm install @kikstart/filter-grid @kikstart/filter-grid-react @ui-sdk/core@beta @ui-sdk/react@beta
 ```
 
-React 19, UI SDK `0.1.0-beta.1` or later and [nuqs](https://nuqs.dev) 2.10 or later are peer dependencies of the React package. Both packages ship ESM and type declarations; the React package is compiled with the React Compiler.
+React 19 and UI SDK `0.1.0-beta.1` or later are peer dependencies of the React package. Both packages ship ESM and type declarations; the React package is compiled with the React Compiler.
 
 Import UI SDK's stylesheet once at the app entry, then the package's, in that order:
 
@@ -147,6 +150,10 @@ const ORDERS_FUNCTIONS: GridFunctions = {
   totals: (query, signal) => getJson("/api/orders/totals", query, signal),
 };
 
+// or, with no route of your own:
+// createSqlSource(ORDERS_SQL_DEF, execute) on the server
+// createPostgrestSource(ORDERS_GRID_DEF, client, { relation: "orders_grid" }) in the browser
+
 <FilterGridProvider
   def={ORDERS_GRID_DEF}
   server={ORDERS_FUNCTIONS}
@@ -239,20 +246,14 @@ export const ORDER_SORTS: SortDef[] = [
 
 ### The URL
 
-The provider keeps the query in the URL through [nuqs](https://nuqs.dev), so mount a nuqs adapter once, above it.
+The provider keeps the query in the URL itself, with no adapter and no router dependency.
 
-```tsx
-// app/layout.tsx
-import { NuqsAdapter } from "nuqs/adapters/next/app";
-
-<NuqsAdapter>{children}</NuqsAdapter>;
-```
-
-- **One way.** A control dispatches an action, `applyAction` checks that the def can express the result, and the query store is the only writer of the URL, once per change, through nuqs. Nothing writes back.
-- **Back steps through deliberate changes.** A filter, sort, layout or reset pushes a history entry. Applying the search replaces the current one, throttled.
-- **Back, Forward and a `<Link>` to the same route come in as an action.** The provider decodes what nuqs reports with core's `decodeQuery` and replaces the query with it, once the value matches the real URL. A URL the def cannot hold becomes the default query and is left as it is.
+- **One way.** A control dispatches an action, `applyAction` checks that the def can express the result, and the query store is the only writer of the URL, once per change, with `history.pushState` or `replaceState`. Nothing writes back.
+- **Back steps through deliberate changes.** A filter, sort, layout or reset pushes a history entry. Applying the search replaces the current one, throttled to one write per 250 ms.
+- **Back, Forward, a `<Link>` and another script's `pushState` come in as an action.** The provider listens to `popstate` and the Navigation API's `currententrychange`, reads only the grid's own keys, and replaces the query with them; a change to the pathname or to other keys is left alone, and its own writes are not read back. A URL the def cannot hold becomes the default query and is left as it is.
+- **The server renders the same grid.** Pass the request's query string as `queryString`, and the first page as `initialPage`, and the provider renders them before any script runs.
 - **One URL format.** `f.<field>.<op>` (repeated per value), `match`, `q`, `sort`, `group`, `cursor`, `layout` and `edit`, through core's `encodeQuery` and `decodeQuery`.
-- **Only the grid writes its keys.** Change the query or the layout through the grid's actions (`dispatch`, `setLayout(layout, "replace")`), never by setting the grid's URL keys through nuqs.
+- **Only the grid writes its keys.** Change the query or the layout through the grid's actions (`dispatch`, `setLayout(layout, "replace")`), never by writing the grid's URL keys yourself.
 - `StaticFilterGridProvider` leaves the URL alone and needs no adapter. It takes the same props plus a required `queryString`.
 - Two grids on one page each take a `urlPrefix`: `urlPrefix="a"` writes `a.f.status`, `a.q`, `a.sort` and `a.layout`.
 - `def.id` keys the column state and the saved views the provider keeps in `localStorage`. Pass `columnPersistence` or `viewPersistence` to keep them elsewhere, or `NO_PERSISTENCE` to keep them nowhere.
@@ -269,6 +270,8 @@ import { NuqsAdapter } from "nuqs/adapters/next/app";
 | `editable`                             | none            | the fields Edit mode may change                              |
 | `editLimit`                            | 500             | the cells one save may hold                                  |
 | `urlPrefix`                            | none            | namespaces the grid's URL keys                               |
+| `queryString`                          | none            | the request's query string, for the server render            |
+| `initialPage`                          | none            | the first page, read on the server, shown before any request |
 | `columnPersistence`, `viewPersistence` | local storage   | where column state and saved views are kept                  |
 
 ## Base components
@@ -282,21 +285,22 @@ import { DataGrid, FacetPanel } from "@kikstart/filter-grid-react/components";
 <DataGrid fields={fields} rows={rows} hasNext={false} onEndReached={loadMore} loading={false} />
 ```
 
-| Component                                                    | Takes                                                                                                                                                                                |
-| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `DataGrid`, or `DataGrid.Root` around its parts              | `fields`, `rows`, `hasNext`, `onEndReached`, `loading`; optionally `error`, `sorts` and `onSortChange`, header `filters`, column state, selection, row open, row actions and reorder |
-| `ExportButton`                                               | `onExport`, `exporting`, `error`, and `disabled` with a `reason`                                                                                                                     |
-| `BadgeCell`, `ListCell`, `LinkCell`, `FieldCell`             | a label and a tone, a list of items, an `href`, or a field with its value                                                                                                            |
-| `CardList`                                                   | the same row window, plus `titleField`, `badgeField` and `maxColumns`; optionally selection, row open and row actions as on `DataGrid`, and `selectionActions`                       |
-| `StatusBoard`                                                | generic `lanes`, `onMove(id, to, { from, index, after, before })` and `canMove(from, to)`; optionally `reorderable`, selection, row open, row actions and `selectionActions`         |
-| `FilterBar`, `FilterSidebar`                                 | children; the sidebar also takes `side: "start" \| "end"`, `activeCount` and `onReset`                                                                                               |
-| `FieldFilter`                                                | a `field`, its `ops` (each `{ op, disabled, reason }`), the `filter`, `onFilterChange`, and optionally `control`; `loadOptions` for a lookup                                         |
-| `EqualsSelect`                                               | a `field` with `options`, `values` (`null` is blank) and `onValuesChange`; `multiple`, `blank`                                                                                       |
-| `LookupFilter`                                               | the same, plus a required `loadOptions`, and `valueLabels` and `onOptionPick` for the chosen values' labels                                                                          |
-| `SortControl`, `SearchFilter`                                | options or a value, and one change callback                                                                                                                                          |
-| `FilterChips`                                                | `chips`, `onRemove(chipId, valueId?)`, `onReset`                                                                                                                                     |
-| `FacetPanel`                                                 | `options` with counts, `values`, `onValuesChange`, `multiple`                                                                                                                        |
-| `LayoutSwitch`, `ColumnsMenu`, `CountDisplay`, `TotalFooter` | a value and, where it changes, a callback                                                                                                                                            |
+| Component                                                    | Takes                                                                                                                                                                                        |
+| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DataGrid`, or `DataGrid.Root` around its parts              | `fields`, `rows`, `hasNext`, `onEndReached`, `loading`; optionally `error`, `sorts` and `onSortChange`, header `filters`, column state, selection, row open, row actions and reorder         |
+| `ExportButton`                                               | `onExport`, `exporting`, `error`, and `disabled` with a `reason`                                                                                                                             |
+| `BadgeCell`, `ListCell`, `LinkCell`, `FieldCell`             | a label and a tone, a list of items, an `href`, or a field with its value                                                                                                                    |
+| `CardList`                                                   | the same row window, plus `titleField`, `badgeField` and `maxColumns`; optionally selection, row open and row actions as on `DataGrid`, and `selectionActions`                               |
+| `PagedList`                                                  | `rows`, `fields`, `titleField`, `hasNext`, `loading`, `nextHref` and `onLoadMore`: cards in document flow, no virtualisation, and Load more as a `rel="next"` link that works with no script |
+| `StatusBoard`                                                | generic `lanes`, `onMove(id, to, { from, index, after, before })` and `canMove(from, to)`; optionally `reorderable`, selection, row open, row actions and `selectionActions`                 |
+| `FilterBar`, `FilterSidebar`                                 | children; the sidebar also takes `side: "start" \| "end"`, `activeCount` and `onReset`                                                                                                       |
+| `FieldFilter`                                                | a `field`, its `ops` (each `{ op, disabled, reason }`), the `filter`, `onFilterChange`, and optionally `control`; `loadOptions` for a lookup                                                 |
+| `EqualsSelect`                                               | a `field` with `options`, `values` (`null` is blank) and `onValuesChange`; `multiple`, `blank`                                                                                               |
+| `LookupFilter`                                               | the same, plus a required `loadOptions`, and `valueLabels` and `onOptionPick` for the chosen values' labels                                                                                  |
+| `SortControl`, `SearchFilter`                                | options or a value, and one change callback                                                                                                                                                  |
+| `FilterChips`                                                | `chips`, `onRemove(chipId, valueId?)`, `onReset`                                                                                                                                             |
+| `FacetPanel`                                                 | `options` with counts, `values`, `onValuesChange`, `multiple`                                                                                                                                |
+| `LayoutSwitch`, `ColumnsMenu`, `CountDisplay`, `TotalFooter` | a value and, where it changes, a callback                                                                                                                                                    |
 
 - **`DataGrid` is a compound.** `<DataGrid />` is the default composition: `DataGrid.Root` holding a `DataGrid.Toolbar` with `DataGrid.Status` and `DataGrid.ColumnsMenu`, then `DataGrid.Selection` and `DataGrid.Body`. Compose the parts yourself to drop the toolbar, move the status under the grid or put your own controls beside it; a part outside `DataGrid.Root` throws.
 - **Column state** (order, width, visibility, pin) is internal to `DataGrid` by default and kept nowhere. Pass `columns` and `onColumnsChange` to control it, or a `columnPersistence` (`load` and `save`, sync or async; `createLocalStoragePersistence(key)` is one) to keep the internal state somewhere.
@@ -582,7 +586,7 @@ What AG Grid has that filter-grid does not: pivoting, tree data, Excel export, a
 | An unavailable control stays focusable with its reason as its description                          | A keyboard or screen reader user learns why, as a pointer user does from the visible reason                                     |
 | Everything matching is selected as the query, not as ids                                           | The ids of 620,000 rows are a query the page never needed                                                                       |
 | A filter, sort or layout change is a new history entry; the search replaces the current one        | Back should undo the last deliberate change                                                                                     |
-| URL state goes through nuqs, inside the provider only                                              | Back, Forward, router navigations and throttled writes are a library's job                                                      |
+| URL state is the provider's own, on the History and Navigation APIs                                | Back, Forward, a router's navigations and throttled writes need no adapter, and a page renders the same on the server           |
 | UI SDK components keep UI SDK's own stylesheet                                                     | A consumer restyles by repointing one set of tokens                                                                             |
 | The package is compiled with the React Compiler and ships no `useMemo`                             | A consumer's compiler does not reach into `node_modules`                                                                        |
 
@@ -608,22 +612,22 @@ bun run test
 bun run dev
 ```
 
-The demo needs `apps/demo/.env.local` holding `FILTER_GRID_DATABASE_URL`, a direct Postgres 18 connection string (see `apps/demo/.env.example`). It serves on port 3040. Its orders grid is a server grid: its functions call the demo's own route (`apps/demo/src/app/api/orders`), whose SQL, index check and statement timeout are the demo's (`apps/demo/src/server`). The tasks, features and editing grids are client grids.
+The demo needs `apps/demo/.env.local` holding `FILTER_GRID_DATABASE_URL`, a direct Postgres 18 connection string (see `apps/demo/.env.example`). It serves on port 3040. Its orders grid is a server grid on `@kikstart/filter-grid-postgrest`, reading the Neon Data API from the browser with a short anonymous token the demo signs (`/api/data-token`, verified against `/.well-known/jwks.json`); its board moves are security-definer functions in `apps/demo/db/migrations`. `/storefront` renders its first page on the server with `@kikstart/filter-grid-sql` under a read-only role, and Load more continues through the Data API. The tasks, features and editing grids are client grids. The Data API needs `NEXT_PUBLIC_FILTER_GRID_DATA_API_URL` and `FILTER_GRID_JWT_PRIVATE_KEY` in `.env.local`, and the deployment's JWKS URL registered with Neon as the API's auth provider.
 
-| Script (`bun run --filter demo …`) | What                                                                                                                                                    |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `db:setup`                         | the schema and indexes, then the seed (620,000 orders and 30,000 customers by default)                                                                  |
-| `db:migrate`                       | the schema and indexes, one statement at a time, no seeding                                                                                             |
-| `test`                             | the demo's defs, its index check and its SQL builder (no database)                                                                                      |
-| `test:db`                          | the orders functions against the database: every operator, counts, totals, facets, groups, export, refusals, the timeout, cancellation, moves and edits |
-| `e2e`                              | the browser suite against `next start` on port 3040 (or `E2E_PORT`)                                                                                     |
-| `lag`                              | the editing lag script and the orders request timing on the production build; writes `lag/lag-report.md` and `lag/orders-timing.md`                     |
+| Script (`bun run --filter demo …`) | What                                                                                                                                                                                                                            |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `db:setup`                         | the schema and indexes, then the seed (620,000 orders and 30,000 customers by default)                                                                                                                                          |
+| `db:migrate`                       | the schema and indexes, one statement at a time, no seeding                                                                                                                                                                     |
+| `test`                             | the demo's defs, its index check and its SQL builder (no database)                                                                                                                                                              |
+| `test:db`                          | the SQL source against the database (every operator, counts, totals, facets, groups, export, refusals, the timeout, cancellation and edits), the board's move functions, and the conformance suite through SQL and the Data API |
+| `e2e`                              | the browser suite against `next start` on port 3040 (or `E2E_PORT`)                                                                                                                                                             |
+| `lag`                              | the editing lag script and the orders request timing on the production build; writes `lag/lag-report.md` and `lag/orders-timing.md`                                                                                             |
 
 `e2e` needs a production build (`bun run build`) and starts `next start` itself unless one is already listening; run `bunx playwright install chromium` once. Board moves write to the database, so they run after every read-only test.
 
 ## Releasing
 
-The two packages are released together at one version, core first because React depends on it by exact version. Each is built and packed from its own folder; `prepack` builds `dist` and copies the LICENSE beside it.
+The four packages are released together at one version, core first because the others depend on it by exact version. Each is built and packed from its own folder; `prepack` builds `dist` and copies the LICENSE beside it.
 
 ```bash
 cd packages/filter-grid && npm publish --access public
@@ -631,6 +635,14 @@ cd packages/filter-grid && npm publish --access public
 
 ```bash
 cd packages/filter-grid-react && npm publish --access public
+```
+
+```bash
+cd packages/filter-grid-sql && npm publish --access public
+```
+
+```bash
+cd packages/filter-grid-postgrest && npm publish --access public
 ```
 
 Before a release, run every check: `bun run typecheck`, `bun run lint`, `bun run test`, `bun run --filter demo test:db`, `bun run build` and `bun run --filter demo e2e`.

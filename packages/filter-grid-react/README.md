@@ -3,10 +3,10 @@
 React components for [filter-grid](https://github.com/Kikstartai/query-grid), built on [UI SDK](https://ui-sdk.dev): a data grid with filters in three layouts (table, list and board), composed around one query store. It does not own your data: give it rows, or your own functions.
 
 ```bash
-npm install @kikstart/filter-grid @kikstart/filter-grid-react @ui-sdk/core@beta @ui-sdk/react@beta nuqs
+npm install @kikstart/filter-grid @kikstart/filter-grid-react @ui-sdk/core@beta @ui-sdk/react@beta
 ```
 
-React 19, UI SDK `0.1.0-beta.1` or later and nuqs 2.10 or later are peer dependencies. The provider keeps the query in the URL through nuqs, so mount a nuqs adapter above it (`nuqs/adapters/next/app`, `nuqs/adapters/react`, or your router's); the base components need none. Import UI SDK's stylesheet first, then this package's:
+React 19 and UI SDK `0.1.0-beta.1` or later are peer dependencies. The provider keeps the query in the URL itself, on the History and Navigation APIs, and renders on the server from a `queryString` and an `initialPage`. Import UI SDK's stylesheet first, then this package's:
 
 ```ts
 import "@ui-sdk/core/web.css";

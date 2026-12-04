@@ -275,7 +275,7 @@ Editing lives in the existing packages, behind its own entry points, like `./mem
   - `saveEdits` and `matchesRow` on every `DataSource`; editing in `createMemorySource` with its own editable fields.
   - `editLimit` as a provider prop (500 by default), and edit mode on the query store.
 - **The demo's server (not the library):**
-  - `POST /api/orders/edit`, checked against the def and the editable fields before any SQL.
+  - The SQL source's `edit` option, checked against the def and the editable fields before any SQL, and tested on a probe table.
   - One statement in one transaction that locks rows in key order and compares each expected value with the stored one. Every value is bound.
   - An optional `edit.authorize` hook.
   - Errors are codes, never English.

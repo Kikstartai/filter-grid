@@ -1,0 +1,37 @@
+# @kikstart/filter-grid-postgrest
+
+A filter-grid source over PostgREST (Supabase, the Neon Data API, or your own). `createPostgrestSource(def, client, options)` turns a grid def and a PostgREST client into `GridFunctions` over one view or table. The client is typed by its shape, so `@supabase/postgrest-js` or a Supabase client fits without the package depending on either. Auth belongs to the application: a client that sends its own token is a client.
+
+```ts
+import { PostgrestClient } from "@supabase/postgrest-js";
+import { createPostgrestSource } from "@kikstart/filter-grid-postgrest";
+
+const client = new PostgrestClient(DATA_API_URL, { fetch: fetchWithToken });
+
+const functions = createPostgrestSource(ORDERS_GRID_DEF, client, {
+  relation: "orders_grid",
+  changeLane: { rpc: "move_order_lane" },
+  reorderRow: { rpc: "move_order_rank" },
+  transitions: {
+    relation: "order_status_transitions",
+    from: "from_code",
+    to: "to_code",
+  },
+  lookups: {
+    customer_id: {
+      relation: "order_customers",
+      value: "value",
+      label: "label",
+    },
+  },
+});
+```
+
+- **Rows** page by keyset over the sort columns and the key, with a cursor in the same format as `@kikstart/filter-grid-sql`, so a server can render the first page with SQL and the browser continue with PostgREST.
+- **count** asks PostgREST for an estimate and caps it at `countCap`; Exact count asks for an exact one. **totals**, **facets** and **groups** read aggregates, so the API must allow them (`db-aggregates-enabled`).
+- **export** pages through the rows and is refused past `exportLimit` with `export_too_large`.
+- **Moves**: `changeLane` runs an `update` of the lane field or an RPC `(id, to)`; `reorderRow` runs an RPC `(id, after, before, lane)`; `transitions` reads a relation of allowed pairs. **Edits** run only through an RPC `(edits)`, so the database checks them.
+- **options** answer a lookup field's picker from the relation named in `lookups`.
+- **Refusals**: a function that raises its code as the message and its params as JSON in the detail reaches the grid as that code and those params. A statement timeout (`57014`) is refused as `query_timeout` with `statementTimeoutMs`.
+
+The translator is one file, `src/postgrest.ts`. The conformance cases from `@kikstart/filter-grid/conformance` run against the demo's Data API in its `test:db`.

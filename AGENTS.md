@@ -1,16 +1,18 @@
 # filter-grid
 
-A bun workspace of two published packages and one demo. The README holds the usage and the decisions; `docs/DESIGN.md` holds the current design.
+A bun workspace of four published packages and one demo. The README holds the usage and the decisions; `docs/DESIGN.md` holds the current design.
 
-| Path                         | Package                       | Holds                                                                                                                                       |
-| ---------------------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/filter-grid`       | `@kikstart/filter-grid`       | the core: the query contract, `OPERATORS`, the query and data stores, the grid functions contract, the memory source. No React, DOM or `pg` |
-| `packages/filter-grid-react` | `@kikstart/filter-grid-react` | base components (`./components`), provider and hooks (`.`), bound wrappers (`./ui`), Edit mode (`./edit`), `./styles.css`                   |
-| `apps/demo`                  | `demo`                        | the Next.js demo site, with its own server functions and SQL for its server grids                                                           |
+| Path                             | Package                           | Holds                                                                                                                                       |
+| -------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/filter-grid`           | `@kikstart/filter-grid`           | the core: the query contract, `OPERATORS`, the query and data stores, the grid functions contract, the memory source. No React, DOM or `pg` |
+| `packages/filter-grid-react`     | `@kikstart/filter-grid-react`     | base components (`./components`), provider and hooks (`.`), bound wrappers (`./ui`), Edit mode (`./edit`), `./styles.css`                   |
+| `packages/filter-grid-sql`       | `@kikstart/filter-grid-sql`       | `createSqlSource(def, execute)`: grid functions as parameterised SQL, run by the application's executor. No React, DOM or `pg`              |
+| `packages/filter-grid-postgrest` | `@kikstart/filter-grid-postgrest` | `createPostgrestSource(def, client, options)`: grid functions over a structurally typed PostgREST client. No React, DOM, `pg` or auth       |
+| `apps/demo`                      | `demo`                            | the Next.js demo site: its defs, Data API migrations, token and JWKS routes, and the storefront                                             |
 
 ## Commands
 
-Run from the repo root. Each one builds the packages first, core then react, because react and the demo consume their `dist`.
+Run from the repo root. Each one builds the packages first, core then the others, because they and the demo consume their `dist`.
 
 ```bash
 bun run typecheck
@@ -28,7 +30,7 @@ bun run test
 bun run dev
 ```
 
-The demo needs `apps/demo/.env.local` with `FILTER_GRID_DATABASE_URL`. `bun run --filter demo test:db` runs against that database. The demo's schema and indexes are plain SQL in `apps/demo/db/migrations`, applied by `db:setup` or `db:migrate`.
+The demo needs `apps/demo/.env.local` with `FILTER_GRID_DATABASE_URL`, `NEXT_PUBLIC_FILTER_GRID_DATA_API_URL` and `FILTER_GRID_JWT_PRIVATE_KEY` (see `.env.example`). `bun run --filter demo test:db` runs against that database. The demo's schema and indexes are plain SQL in `apps/demo/db/migrations`, applied by `db:setup` or `db:migrate`.
 
 The browser suite is Playwright in `apps/demo/e2e`. It needs `bun run build` first and starts `next start` on port 3040 (`E2E_PORT` picks another) unless a server already listens there. Board moves write to the database, so they run after the read-only tests.
 
@@ -61,7 +63,7 @@ Before using ui-sdk, follow the ui-sdk skill if it's installed (`.agents/skills/
 ## Library rules
 
 - The library has no domain names. The application passes its defs in; nothing in `packages/` imports one.
-- The library owns no data access. A client grid is given `rows` (an array, or a promise of one) and the memory source filters, sorts, searches, groups, counts and totals them in the browser. A server grid is given `GridFunctions`: `rows` is required, and `count`, `totals`, `facets`, `options`, `groups`, `export`, `saveEdits`, `changeLane`, `reorderRow` and `transitions` each light up their feature only when supplied; without one its control is absent. Nothing in `packages/` writes SQL, imports `pg` or speaks to a server route of its own.
+- The library owns no data access. A client grid is given `rows` (an array, or a promise of one) and the memory source filters, sorts, searches, groups, counts and totals them in the browser. A server grid is given `GridFunctions`: `rows` is required, and `count`, `totals`, `facets`, `options`, `groups`, `export`, `saveEdits`, `changeLane`, `reorderRow` and `transitions` each light up their feature only when supplied; without one its control is absent. `@kikstart/filter-grid-sql` and `@kikstart/filter-grid-postgrest` are optional ready-made `GridFunctions`; the SQL source writes SQL but never runs it, and nothing in `packages/` imports `pg`, holds auth or speaks to a server route of its own.
 - Any grid function may refuse by throwing or returning a problem `{ code, params }`. The library shows the matching message from `messages.tsx` after the request; it never disables a control in advance because a function might refuse. The application adds its own codes through `FilterGridMessagesProvider`.
 - Every filter is `{ field, op, … }` with `op` a key of one of the groups of the one `OPERATORS` table in core; a field's filter type (from its def) picks the operators it takes. A field def carries no operators.
 - A field def's `sortable` and `filterable` (both default false) drive only the column header menu and the columns menu. Which filters the bar, the sidebar and the phone drawer show comes from the provider's `filters` defs (`{ name, type, label, control?, operator?, items?, initialHidden?, initialValues?, required? }`), and the sort control's choices from its `sorts` defs (`{ name, label, type }`). Defs are set once at the provider; there is no second filters provider, and filters, sort, search and grouping live in the one query store.
@@ -71,7 +73,7 @@ Before using ui-sdk, follow the ui-sdk skill if it's installed (`.agents/skills/
 - What the browser needs to bound itself (`pageSize`, `editLimit`, the `editable` fields) is a plain provider prop with a default. Every other limit is the application's, inside its functions.
 - One def per grid. Core's `BaseGridDef` and `BaseFieldDef` are the def; it is plain data in a `.ts` file, and a cell renderer lives in a browser-only `GridCells` map passed as `cells` to the bound layout. A grid def constant ends in `_GRID_DEF`.
 - There is one query contract, in core. The React package imports it and never copies it.
-- Core imports no React, no DOM global and no `pg`.
+- Core, the SQL source and the PostgREST source import no React, no DOM global and no `pg` (each package's `purity.test.ts`).
 - The query store is the one writer of the URL, and a navigation enters it as one guarded action; the data stores follow the query store and call the application's functions.
 - Core emits codes and params, never English. Every sentence a user reads comes from `components/messages.tsx`, through `useMessages()`, and a sentence that carries a count agrees with it in the singular and the plural.
 - A base component under `packages/filter-grid-react/src/components` gets its data only through props and reports back through callbacks. It never reads the shared grid state (the query, the rows, the data source or the URL) from the FilterGrid provider; the bound wrapper of the same name under `src/ui` does that. A context the component declares and owns itself, carrying none of that state, is allowed: the grid's `GridEditContext` (`components/grid-edit.ts`, null outside Edit mode) is how the edit layer hands the grid its session.
@@ -84,7 +86,9 @@ Before using ui-sdk, follow the ui-sdk skill if it's installed (`.agents/skills/
 
 ## Demo
 
-- The orders grid is the reference server grid. Its functions call the demo's own route, which checks each filtered and sorted field against the demo's `ORDER_INDEXES` before any SQL (a filtered field must be named by some index, a sorted field must be in some index's `sort`), runs every statement under the grid's `statement_timeout` (a startup parameter of its pool, so no statement pays an extra round trip; a pool for a transaction pooler, which refuses startup parameters, passes `null`), and maps a Postgres cancel from that timeout (`57014`) to `query_timeout`. Its move SQL lives in the demo too, and its edit SQL (the `edit` option of its handler) is the demo's, tested on a probe table; the orders route serves no edits, since nothing in the demo calls one without a session to authorize it.
+- The orders grid is the reference server grid, on `createPostgrestSource` over the `orders_grid` view of the Neon Data API. The browser asks `/api/data-token` for a short token signed with `role: anonymous`, and the Data API checks it against `/.well-known/jwks.json`; the public key is committed and the private key lives only in `.env.local`. The anonymous role may read the grid's views and call the security-definer `move_order_lane` and `move_order_rank`, and nothing else; all of it is in `apps/demo/db/migrations`.
+- `/storefront` renders its first page on the server with `createSqlSource` under the read-only `grid_reader` role, and Load more continues through the Data API from the same cursor. `ORDERS_SERVER_DEF` (the orders def with `ORDER_INDEXES`) is what `test:db` runs the SQL source on.
+- The conformance cases run through the memory source in unit tests and through the SQL source and the Data API in `test:db`.
 - Verify runtime changes with `/verify`, following `.agents/skills/verify/SKILL.md`.
 - Never force a subtree dynamic to satisfy the framework (`connection()`, `noStore`, `force-dynamic`, an `AtRequest`-style wrapper). A page renders static unless it reads real request data, and if a build complains, fix the cause, not the symptom.
 

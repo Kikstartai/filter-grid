@@ -178,20 +178,21 @@ Text cells edit today. The design, the keys and the plan for the other editors a
 - **Easy overrides.** Stable `qg-` classes and state attributes, with no specificity, so any rule of the application's wins.
 - **Compact layout.** An opt-in compact layout under 40rem; the filter drawer fills a phone screen.
 
-## The demo's server grid
+## The demo's server grids
 
-The orders grid in the demo is the reference for a server grid. None of this is in the library.
+The orders grid in the demo is the reference for a server grid, and the storefront for a server-rendered one. Both use the library's ready-made sources; the database rules are the demo's.
 
-- **Its own route.** The functions call `/api/orders`, a fetch-standard handler the demo owns, with the page URL's query format.
-- **Its own index check.** Before any SQL, a filtered field must be named by one of the demo's declared indexes and a sorted field must be in one's sort; otherwise the route refuses with `filter_not_indexed` or `sort_not_indexed` and the field.
-- **A statement timeout.** Every statement runs under the grid's `statement_timeout` (5 s by default); a statement it cancels is refused as `query_timeout`, while a request the browser drops is cancelled quietly.
-- **Its own SQL.** Keyset paging, capped counts, totals, facets, groups, streamed export, moves and all-or-none edits, every value a bound parameter.
+- **The orders grid reads the Neon Data API.** `createPostgrestSource` reads the `orders_grid` view from the browser with a short anonymous token the demo signs; the API checks it against the demo's JWKS.
+- **The database decides what the browser may do.** The anonymous role reads the grid's views and calls two security-definer move functions, which refuse a lane the transitions do not allow with `transition_refused`.
+- **The storefront works without script.** Its first page is read on the server with `createSqlSource` under a read-only role and rendered as HTML with a `rel="next"` link; with script, Load more appends the next page from the Data API.
+- **A statement timeout.** A statement the database cancels is refused as `query_timeout`, while a request the browser drops is cancelled quietly.
+- **Keyset everywhere.** Both sources page by the sort columns and the key, with one cursor format.
 
 ## Performance
 
 - **Rows first.** On a server grid the count, totals and facets wait for the first page of a new query before they ask, so a full-table summary never slows the rows.
 - **One interaction, a few reads.** One page, and the count, totals and facets only when something shows them.
-- **The application's cost.** A server grid costs what its functions cost; the demo bounds its own with the index check and the timeout.
+- **The application's cost.** A server grid costs what its functions cost; the demo bounds its own with estimated counts, the index allowlist on its SQL reads and the timeout.
 - **Virtualised everywhere.** The grid, the card list and every lane render only what is in view.
 - **Only what is shown.** The count, totals and facets load only when something shows them, and a new query cancels the old request.
 

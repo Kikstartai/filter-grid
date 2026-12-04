@@ -113,10 +113,7 @@ describe("GET /export", () => {
 
   test("over the export limit it is refused with the limit, before any page is read", async () => {
     const fake = createFake(8);
-    const response = await createHandler(
-      fake,
-      5,
-    )("/export?f.region.any_of=north");
+    const response = await createHandler(fake, 5)("/export?f.region.in=north");
     expect(response.status).toBe(400);
     expect((await response.json()) as ErrorBody).toMatchObject({
       error: "export_too_large",
@@ -129,7 +126,7 @@ describe("GET /export", () => {
 
   test("a sort no index answers is refused like any read", async () => {
     const response = await createHandler(createFake(1))(
-      "/export?f.region.any_of=north&sort=region.desc",
+      "/export?f.region.in=north&sort=region.desc",
     );
     expect(response.status).toBe(400);
     expect(((await response.json()) as ErrorBody).code).toBe(
@@ -185,7 +182,7 @@ describe("walkExportPages", () => {
     const sizes: number[] = [];
     for await (const rows of walkExportPages(TEST_DEF, fake.execute, {
       ...BASE,
-      filters: [{ field: "region", op: "any_of", values: ["north"] }],
+      filters: [{ field: "region", op: "in", values: ["north"] }],
     })) {
       sizes.push(rows.length);
     }

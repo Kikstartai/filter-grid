@@ -54,7 +54,7 @@ afterAll(async () => {
 });
 
 function anyOf(field: string, ...values: string[]): Filter {
-  return { field, op: "any_of", values };
+  return { field, op: "in", values };
 }
 
 async function countSql(where: string, values: unknown[] = []) {
@@ -190,7 +190,7 @@ describe("reads the demo route answers", () => {
       calls.length = 0;
       const cases: [string, string, string][] = [
         ["?f.note.blank=", "filter_not_indexed", "note"],
-        ["?f.priority.any_of=high", "filter_not_indexed", "priority"],
+        ["?f.priority.in=high", "filter_not_indexed", "priority"],
         ["?sort=customer_name.asc", "sort_not_indexed", "customer_name"],
         ["/count?f.note.contains=gift", "filter_not_indexed", "note"],
       ];
@@ -222,10 +222,10 @@ describe("reads the demo route answers", () => {
         "?f.customer_name.not_contains=mok",
         "?f.total.not_between=1..2",
         "?q=smith",
-        "?f.region.any_of=gauteng&f.channel.any_of=web&match=any",
-        "/count?exact=1&f.status_code.any_of=failed",
-        "/facets?f.status_code.any_of=failed",
-        "/groups?group=status_code&f.status_code.any_of=failed",
+        "?f.region.in=gauteng&f.channel.in=web&match=any",
+        "/count?exact=1&f.status_code.in=failed",
+        "/facets?f.status_code.in=failed",
+        "/groups?group=status_code&f.status_code.in=failed",
       ]) {
         const response = await get(ORDERS_SERVER_DEF, path);
         expect([path, response.status]).toEqual([path, 200]);

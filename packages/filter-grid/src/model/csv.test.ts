@@ -151,7 +151,7 @@ describe("the in-memory source exports what the query matches", () => {
     const csv = await source.fetchExport(
       {
         ...sorted,
-        filters: [{ field: "status", op: "any_of", values: ["open"] }],
+        filters: [{ field: "status", op: "in", values: ["open"] }],
       },
       { columns: ["number", "name", "total"] },
       signal,
@@ -163,7 +163,7 @@ describe("the in-memory source exports what the query matches", () => {
 
   test("a scope narrows the export like every other read", async () => {
     const scoped = withScope(source, {
-      filters: [{ field: "status", op: "any_of", values: ["done"] }],
+      filters: [{ field: "status", op: "in", values: ["done"] }],
     });
     const csv = await scoped.fetchExport(sorted, { columns: ["name"] }, signal);
     expect(csv).toBe(`${CSV_BOM}"Name"\r\n"'=y"\r\n`);

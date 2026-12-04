@@ -30,20 +30,20 @@ const SETS = ["choice", "array"] as const;
 
 export const OPERATORS = {
   one: {
-    equals: ["text", ...COMPARED],
-    not_equals: ["text", ...COMPARED],
+    eq: ["text", ...COMPARED],
+    neq: ["text", ...COMPARED],
     contains: ["text"],
     not_contains: ["text"],
     starts_with: ["text"],
     ends_with: ["text"],
-    greater_than: COMPARED,
-    greater_or_equal: COMPARED,
-    less_than: COMPARED,
-    less_or_equal: COMPARED,
+    gt: COMPARED,
+    gte: COMPARED,
+    lt: COMPARED,
+    lte: COMPARED,
   },
   pair: { between: COMPARED, not_between: COMPARED },
   preset: { in_period: ["date"] },
-  list: { any_of: SETS, none_of: SETS, all_of: ["array"] },
+  list: { in: SETS, none_of: SETS, all_of: ["array"] },
   none: { blank: FILTER_TYPES, not_blank: ["text", ...COMPARED, "choice"] },
 } as const satisfies Record<
   OperatorValue,

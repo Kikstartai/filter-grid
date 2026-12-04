@@ -91,20 +91,20 @@ function withFilters(
 describe("the operator table", () => {
   test("holds the 18 operators in their agreed order", () => {
     expect(FILTER_OPS).toEqual([
-      "equals",
-      "not_equals",
+      "eq",
+      "neq",
       "contains",
       "not_contains",
       "starts_with",
       "ends_with",
-      "greater_than",
-      "greater_or_equal",
-      "less_than",
-      "less_or_equal",
+      "gt",
+      "gte",
+      "lt",
+      "lte",
       "between",
       "not_between",
       "in_period",
-      "any_of",
+      "in",
       "none_of",
       "all_of",
       "blank",
@@ -116,12 +116,12 @@ describe("the operator table", () => {
   });
 
   test("gives each operator the shape of its value", () => {
-    expect(getOperatorValue("equals")).toBe("one");
+    expect(getOperatorValue("eq")).toBe("one");
     expect(getOperatorValue("contains")).toBe("one");
-    expect(getOperatorValue("less_or_equal")).toBe("one");
+    expect(getOperatorValue("lte")).toBe("one");
     expect(getOperatorValue("between")).toBe("pair");
     expect(getOperatorValue("not_between")).toBe("pair");
-    expect(getOperatorValue("any_of")).toBe("list");
+    expect(getOperatorValue("in")).toBe("list");
     expect(getOperatorValue("all_of")).toBe("list");
     expect(getOperatorValue("in_period")).toBe("preset");
     expect(getOperatorValue("blank")).toBe("none");
@@ -154,20 +154,20 @@ describe("the operator table", () => {
 describe("the operators a field can take", () => {
   const ops = (key: string) => listFieldOps(getDefField(key));
   const compared: FilterOp[] = [
-    "equals",
-    "not_equals",
-    "greater_than",
-    "greater_or_equal",
-    "less_than",
-    "less_or_equal",
+    "eq",
+    "neq",
+    "gt",
+    "gte",
+    "lt",
+    "lte",
     "between",
     "not_between",
   ];
 
   test("a text field matches text, and blank only when nullable", () => {
     const text: FilterOp[] = [
-      "equals",
-      "not_equals",
+      "eq",
+      "neq",
       "contains",
       "not_contains",
       "starts_with",
@@ -190,19 +190,14 @@ describe("the operators a field can take", () => {
   });
 
   test("a choice is any or none of its values", () => {
-    expect(ops("starred")).toEqual(["any_of", "none_of"]);
-    expect(ops("folder_id")).toEqual([
-      "any_of",
-      "none_of",
-      "blank",
-      "not_blank",
-    ]);
+    expect(ops("starred")).toEqual(["in", "none_of"]);
+    expect(ops("folder_id")).toEqual(["in", "none_of", "blank", "not_blank"]);
   });
 
   test("an array holds any, all or none, and is blank but never not blank", () => {
-    expect(ops("tags")).toEqual(["any_of", "none_of", "all_of", "blank"]);
+    expect(ops("tags")).toEqual(["in", "none_of", "all_of", "blank"]);
     expect(listFieldOps({ key: "x", label: "X", type: "array" })).toEqual([
-      "any_of",
+      "in",
       "none_of",
       "all_of",
     ]);
@@ -220,7 +215,7 @@ describe("the operators a field can take", () => {
     expect(listFixedValues(getDefField("folder_id"))).toBeNull();
     expect(isLiteralOp(getDefField("due"), "in_period")).toBe(true);
     expect(isLiteralOp(getDefField("starred"), "none_of")).toBe(true);
-    expect(isLiteralOp(getDefField("starred"), "any_of")).toBe(false);
+    expect(isLiteralOp(getDefField("starred"), "in")).toBe(false);
     expect(isLiteralOp(getDefField("folder_id"), "none_of")).toBe(false);
     const options = [{ value: "a", label: "A" }];
     expect(
@@ -231,20 +226,20 @@ describe("the operators a field can take", () => {
 
 describe("the URL of every operator", () => {
   const filters: Filter[] = [
-    one("name", "equals", "Invoice"),
-    one("note", "not_equals", "n/a"),
+    one("name", "eq", "Invoice"),
+    one("note", "neq", "n/a"),
     one("note", "contains", "a..b"),
     one("name", "not_contains", "draft"),
     one("name", "starts_with", "inv"),
     one("note", "ends_with", ".pdf"),
-    one("size", "greater_than", "5"),
-    one("size", "greater_or_equal", "6"),
-    one("size", "less_than", "20"),
-    one("size", "less_or_equal", "19"),
+    one("size", "gt", "5"),
+    one("size", "gte", "6"),
+    one("size", "lt", "20"),
+    one("size", "lte", "19"),
     pair("rate", "between", "1.5", "2.5"),
     pair("size", "not_between", "10", "12"),
     { field: "due", op: "in_period", preset: "last-7-days" },
-    list("folder_id", "any_of", [FOLDER, null]),
+    list("folder_id", "in", [FOLDER, null]),
     list("starred", "none_of", ["true"]),
     list("tags", "all_of", ["red", "blue"]),
     none("note", "blank"),
@@ -254,20 +249,20 @@ describe("the URL of every operator", () => {
 
   test("each filter is one key per field and operator, and reads back as itself", () => {
     const params = encodeQuery(DEF, query);
-    expect(params.get("f.name.equals")).toBe("Invoice");
-    expect(params.get("f.note.not_equals")).toBe("n/a");
+    expect(params.get("f.name.eq")).toBe("Invoice");
+    expect(params.get("f.note.neq")).toBe("n/a");
     expect(params.get("f.note.contains")).toBe("a..b");
     expect(params.get("f.name.not_contains")).toBe("draft");
     expect(params.get("f.name.starts_with")).toBe("inv");
     expect(params.get("f.note.ends_with")).toBe(".pdf");
-    expect(params.get("f.size.greater_than")).toBe("5");
-    expect(params.get("f.size.greater_or_equal")).toBe("6");
-    expect(params.get("f.size.less_than")).toBe("20");
-    expect(params.get("f.size.less_or_equal")).toBe("19");
+    expect(params.get("f.size.gt")).toBe("5");
+    expect(params.get("f.size.gte")).toBe("6");
+    expect(params.get("f.size.lt")).toBe("20");
+    expect(params.get("f.size.lte")).toBe("19");
     expect(params.get("f.rate.between")).toBe("1.5..2.5");
     expect(params.get("f.size.not_between")).toBe("10..12");
     expect(params.get("f.due.in_period")).toBe("last-7-days");
-    expect(params.getAll("f.folder_id.any_of")).toEqual([FOLDER, "_empty"]);
+    expect(params.getAll("f.folder_id.in")).toEqual([FOLDER, "_empty"]);
     expect(params.get("f.starred.none_of")).toBe("true");
     expect(params.getAll("f.tags.all_of")).toEqual(["red", "blue"]);
     expect(params.get("f.note.blank")).toBe("");
@@ -279,43 +274,46 @@ describe("the URL of every operator", () => {
     const several: QueryState = {
       ...BASE,
       filters: [
-        one("size", "greater_than", "5"),
-        one("size", "greater_than", "9"),
+        one("size", "gt", "5"),
+        one("size", "gt", "9"),
         one("name", "contains", "a"),
         one("name", "not_contains", "b"),
       ],
     };
     const params = encodeQuery(DEF, several);
-    expect(params.getAll("f.size.greater_than")).toEqual(["5", "9"]);
+    expect(params.getAll("f.size.gt")).toEqual(["5", "9"]);
     expect(decodeQuery(DEF, params)).toEqual(several);
   });
 
-  test("a repeat is read once, and a value the operator cannot hold is dropped", () => {
+  test("a repeat is read once, a pair may leave one end open, and a value the operator cannot hold is dropped", () => {
     const decoded = decodeQuery(
       DEF,
       new URLSearchParams(
         [
           "f.name.contains=a",
           "f.name.contains=a",
-          "f.tags.any_of=x",
-          "f.tags.any_of=x",
+          "f.tags.in=x",
+          "f.tags.in=x",
           "f.note.blank=",
           "f.note.blank=1",
           "f.size.between=5..",
           "f.size.between=..9",
-          "f.size.greater_than=",
+          "f.size.between=..",
+          "f.size.gt=",
           "f.due.in_period=someday",
         ].join("&"),
       ),
     );
     expect(decoded.filters).toEqual([
       one("name", "contains", "a"),
-      list("tags", "any_of", ["x"]),
+      list("tags", "in", ["x"]),
       none("note", "blank"),
+      { field: "size", op: "between", min: "5", max: null },
+      { field: "size", op: "between", min: null, max: "9" },
     ]);
   });
 
-  test("the old keys and unknown operators are ignored", () => {
+  test("the old keys, the old operator names and unknown operators are ignored", () => {
     const decoded = decodeQuery(
       DEF,
       new URLSearchParams(
@@ -331,7 +329,12 @@ describe("the URL of every operator", () => {
           "ne.name=x",
           "o.tags=red",
           "f.size.like=5",
-          "f..equals=5",
+          "f..eq=5",
+          "f.size.greater_than=5",
+          "f.size.less_or_equal=9",
+          "f.name.equals=x",
+          "f.name.not_equals=x",
+          "f.tags.any_of=red",
         ].join("&"),
       ),
     );
@@ -347,9 +350,9 @@ describe("the URL of every operator", () => {
     for (const name of encodeQuery(DEF, query).keys()) {
       expect(names).toContain(name);
     }
-    expect(names).toContain("f.labels.any_of");
-    expect(names).toContain("f.id.any_of");
-    expect(names).not.toContain("f.tags.equals");
+    expect(names).toContain("f.labels.in");
+    expect(names).toContain("f.id.in");
+    expect(names).not.toContain("f.tags.eq");
   });
 });
 
@@ -358,33 +361,27 @@ describe("the values of each operator", () => {
     validateQueryValues(DEF, { ...BASE, filters });
 
   test("a boolean is true or false", () => {
-    expect(valid(list("starred", "any_of", ["true"]))).toBeNull();
-    expect(valid(list("starred", "any_of", ["yes"]))?.code).toBe(
-      "invalid_value",
-    );
+    expect(valid(list("starred", "in", ["true"]))).toBeNull();
+    expect(valid(list("starred", "in", ["yes"]))?.code).toBe("invalid_value");
   });
 
   test("a date is a calendar day and a decimal takes a fraction", () => {
-    const due = (value: string) => valid(one("due", "greater_or_equal", value));
+    const due = (value: string) => valid(one("due", "gte", value));
     expect(due("2026-02-28")).toBeNull();
     expect(due("2026-02-28T00:00:00Z")?.code).toBe("invalid_value");
     expect(due("2026-13-01")?.code).toBe("invalid_value");
     expect(due("2026-02-31")?.code).toBe("invalid_value");
     expect(due("2028-02-29")).toBeNull();
-    const rate = (value: string) => valid(one("rate", "less_than", value));
+    const rate = (value: string) => valid(one("rate", "lt", value));
     expect(rate("-12.375")).toBeNull();
     expect(rate("1e3")?.code).toBe("invalid_value");
-    expect(valid(one("size", "equals", "1.5"))?.code).toBe("invalid_value");
+    expect(valid(one("size", "eq", "1.5"))?.code).toBe("invalid_value");
   });
 
   test("a datetime takes a day or an instant", () => {
-    expect(valid(one("created_at", "equals", "2026-03-03"))).toBeNull();
-    expect(
-      valid(one("created_at", "less_than", "2026-03-03T10:00:00Z")),
-    ).toBeNull();
-    expect(valid(one("created_at", "less_than", "soon"))?.code).toBe(
-      "invalid_value",
-    );
+    expect(valid(one("created_at", "eq", "2026-03-03"))).toBeNull();
+    expect(valid(one("created_at", "lt", "2026-03-03T10:00:00Z"))).toBeNull();
+    expect(valid(one("created_at", "lt", "soon"))?.code).toBe("invalid_value");
   });
 
   test("both sides of a pair are checked", () => {
@@ -395,21 +392,19 @@ describe("the values of each operator", () => {
   });
 
   test("a list is never empty, stays under the cap, and holds a blank only when the field may be blank", () => {
-    expect(valid(list("tags", "any_of", ["red"]))).toBeNull();
-    expect(valid(list("tags", "any_of", []))?.code).toBe("invalid_value");
+    expect(valid(list("tags", "in", ["red"]))).toBeNull();
+    expect(valid(list("tags", "in", []))?.code).toBe("invalid_value");
     expect(
       valid(
         list(
           "tags",
-          "any_of",
+          "in",
           Array.from({ length: 21 }, (_, at) => `t${at}`),
         ),
       )?.code,
     ).toBe("too_many_values");
-    expect(valid(list("folder_id", "any_of", [FOLDER, null]))).toBeNull();
-    expect(valid(list("starred", "any_of", [null]))?.code).toBe(
-      "invalid_value",
-    );
+    expect(valid(list("folder_id", "in", [FOLDER, null]))).toBeNull();
+    expect(valid(list("starred", "in", [null]))?.code).toBe("invalid_value");
     expect(valid(list("folder_id", "none_of", ["not-a-uuid"]))?.code).toBe(
       "invalid_value",
     );
@@ -428,7 +423,7 @@ describe("the values of each operator", () => {
       code: "invalid_op",
       params: { field: "size", op: "contains" },
     });
-    expect(valid(list("name", "any_of", ["red"]))?.code).toBe("invalid_op");
+    expect(valid(list("name", "in", ["red"]))?.code).toBe("invalid_op");
     expect(valid(list("starred", "all_of", ["true"]))?.code).toBe("invalid_op");
     expect(valid(none("name", "blank"))?.code).toBe("invalid_op");
     expect(valid(none("tags", "not_blank"))?.code).toBe("invalid_op");
@@ -436,7 +431,7 @@ describe("the values of each operator", () => {
       code: "invalid_op",
       params: { field: "name", op: "like" },
     });
-    expect(valid(one("nope", "equals", "a"))).toEqual({
+    expect(valid(one("nope", "eq", "a"))).toEqual({
       code: "unknown_field",
       params: { field: "nope" },
     });
@@ -473,7 +468,7 @@ describe("the values of each operator", () => {
       code: "invalid_op",
       params: { field: "size", op: "contains" },
     });
-    expect(check(one("nope", "equals", "a"))).toBeNull();
+    expect(check(one("nope", "eq", "a"))).toBeNull();
   });
 });
 
@@ -543,16 +538,12 @@ describe("the memory source runs every operator", () => {
   };
 
   test("the number operators, open bounds leaving the bound itself out", async () => {
-    expect(await ids(one("size", "equals", "10"))).toEqual(["b"]);
-    expect(await ids(one("size", "not_equals", "10"))).toEqual(["a", "c"]);
-    expect(await ids(one("size", "greater_than", "5"))).toEqual(["b", "c"]);
-    expect(await ids(one("size", "greater_or_equal", "5"))).toEqual([
-      "a",
-      "b",
-      "c",
-    ]);
-    expect(await ids(one("size", "less_than", "20"))).toEqual(["a", "b"]);
-    expect(await ids(one("size", "less_or_equal", "10"))).toEqual(["a", "b"]);
+    expect(await ids(one("size", "eq", "10"))).toEqual(["b"]);
+    expect(await ids(one("size", "neq", "10"))).toEqual(["a", "c"]);
+    expect(await ids(one("size", "gt", "5"))).toEqual(["b", "c"]);
+    expect(await ids(one("size", "gte", "5"))).toEqual(["a", "b", "c"]);
+    expect(await ids(one("size", "lt", "20"))).toEqual(["a", "b"]);
+    expect(await ids(one("size", "lte", "10"))).toEqual(["a", "b"]);
     expect(await ids(pair("size", "between", "5", "10"))).toEqual(["a", "b"]);
     expect(await ids(pair("size", "not_between", "6", "20"))).toEqual(["a"]);
   });
@@ -563,7 +554,7 @@ describe("the memory source runs every operator", () => {
       "c",
     ]);
     expect(await ids(pair("rate", "between", "1", "2"))).toEqual(["a"]);
-    expect(await ids(one("rate", "not_equals", "1.5"))).toEqual(["b", "c"]);
+    expect(await ids(one("rate", "neq", "1.5"))).toEqual(["b", "c"]);
   });
 
   test("blank and not blank on a number, a text and a lookup", async () => {
@@ -577,10 +568,7 @@ describe("the memory source runs every operator", () => {
 
   test("two filters on one field both apply", async () => {
     expect(
-      await ids(
-        one("size", "greater_or_equal", "5"),
-        one("size", "not_equals", "10"),
-      ),
+      await ids(one("size", "gte", "5"), one("size", "neq", "10")),
     ).toEqual(["a", "c"]);
     expect(
       await ids(
@@ -591,28 +579,26 @@ describe("the memory source runs every operator", () => {
   });
 
   test("a date field compares calendar days", async () => {
-    expect(await ids(one("due", "equals", "2026-03-01"))).toEqual(["a"]);
-    expect(await ids(one("due", "not_equals", "2026-03-01"))).toEqual([
-      "b",
-      "c",
-    ]);
-    expect(await ids(one("due", "greater_than", "2026-03-01"))).toEqual(["b"]);
-    expect(await ids(one("due", "less_than", "2026-04-15"))).toEqual(["a"]);
+    expect(await ids(one("due", "eq", "2026-03-01"))).toEqual(["a"]);
+    expect(await ids(one("due", "neq", "2026-03-01"))).toEqual(["b", "c"]);
+    expect(await ids(one("due", "gt", "2026-03-01"))).toEqual(["b"]);
+    expect(await ids(one("due", "lt", "2026-04-15"))).toEqual(["a"]);
   });
 
   test("a day on a datetime is the whole day", async () => {
-    expect(await ids(one("created_at", "equals", "2026-03-01"))).toEqual(["a"]);
-    expect(await ids(one("created_at", "not_equals", "2026-03-01"))).toEqual([
+    expect(await ids(one("created_at", "eq", "2026-03-01"))).toEqual(["a"]);
+    expect(await ids(one("created_at", "neq", "2026-03-01"))).toEqual([
       "b",
       "c",
     ]);
-    expect(await ids(one("created_at", "greater_than", "2026-03-01"))).toEqual([
+    expect(await ids(one("created_at", "gt", "2026-03-01"))).toEqual([
       "b",
       "c",
     ]);
-    expect(await ids(one("created_at", "less_or_equal", "2026-04-15"))).toEqual(
-      ["a", "b"],
-    );
+    expect(await ids(one("created_at", "lte", "2026-04-15"))).toEqual([
+      "a",
+      "b",
+    ]);
     expect(
       await ids(pair("created_at", "between", "2026-03-01", "2026-04-15")),
     ).toEqual(["a", "b"]);
@@ -623,21 +609,17 @@ describe("the memory source runs every operator", () => {
     expect(await ids(one("name", "ends_with", "april"))).toEqual(["b"]);
     expect(await ids(one("note", "contains", "PDF"))).toEqual(["a"]);
     expect(await ids(one("note", "not_contains", "pdf"))).toEqual(["b", "c"]);
-    expect(await ids(one("note", "not_equals", "draft"))).toEqual(["a", "b"]);
-    expect(await ids(one("name", "not_equals", "receipt"))).toEqual([
-      "a",
-      "b",
-      "c",
-    ]);
-    expect(await ids(one("name", "equals", "Receipt"))).toEqual(["c"]);
+    expect(await ids(one("note", "neq", "draft"))).toEqual(["a", "b"]);
+    expect(await ids(one("name", "neq", "receipt"))).toEqual(["a", "b", "c"]);
+    expect(await ids(one("name", "eq", "Receipt"))).toEqual(["c"]);
   });
 
   test("a choice is any or none of its values, a blank one included when asked", async () => {
-    expect(await ids(list("starred", "any_of", ["true"]))).toEqual(["a"]);
-    expect(await ids(list("starred", "any_of", ["false"]))).toEqual(["b", "c"]);
+    expect(await ids(list("starred", "in", ["true"]))).toEqual(["a"]);
+    expect(await ids(list("starred", "in", ["false"]))).toEqual(["b", "c"]);
     expect(await ids(list("starred", "none_of", ["true"]))).toEqual(["b", "c"]);
-    expect(await ids(list("folder_id", "any_of", [null]))).toEqual(["c"]);
-    expect(await ids(list("folder_id", "any_of", [FOLDER, null]))).toEqual([
+    expect(await ids(list("folder_id", "in", [null]))).toEqual(["c"]);
+    expect(await ids(list("folder_id", "in", [FOLDER, null]))).toEqual([
       "a",
       "b",
       "c",
@@ -646,11 +628,11 @@ describe("the memory source runs every operator", () => {
   });
 
   test("an array holds any, all or none of the values, and an empty list is blank", async () => {
-    expect(await ids(list("tags", "any_of", ["blue", "green"]))).toEqual([
+    expect(await ids(list("tags", "in", ["blue", "green"]))).toEqual([
       "a",
       "b",
     ]);
-    expect(await ids(list("labels", "any_of", ["x"]))).toEqual(["b"]);
+    expect(await ids(list("labels", "in", ["x"]))).toEqual(["b"]);
     expect(await ids(list("tags", "all_of", ["red", "blue"]))).toEqual(["a"]);
     expect(await ids(list("tags", "all_of", ["red", "green"]))).toEqual([]);
     expect(await ids(list("tags", "none_of", ["red"]))).toEqual(["b", "c"]);
@@ -662,7 +644,7 @@ describe("the memory source runs every operator", () => {
     expect(
       await idsOr(
         one("name", "starts_with", "rec"),
-        list("tags", "any_of", ["red"]),
+        list("tags", "in", ["red"]),
       ),
     ).toEqual(["a", "c"]);
   });
@@ -676,7 +658,7 @@ describe("the memory source runs every operator", () => {
     }
     const literal = source.capabilities.filterOps;
     expect(literal.due).toEqual(listFieldOps(getDefField("due")));
-    expect(literal.starred).toEqual(["any_of", "none_of"]);
+    expect(literal.starred).toEqual(["in", "none_of"]);
     const availability = listAvailability(DEF, BASE, source.capabilities);
     for (const field of DEF.fields) {
       expect(availability.filters[field.key].map((entry) => entry.op)).toEqual(
@@ -719,29 +701,29 @@ describe("the actions of a filter", () => {
     ]);
     const defaulted = run(replaced, {
       type: "setFilter",
-      filter: one("name", "equals", "d"),
+      filter: one("name", "eq", "d"),
     });
-    expect(defaulted.filters[0]).toEqual(one("name", "equals", "d"));
+    expect(defaulted.filters[0]).toEqual(one("name", "eq", "d"));
   });
 
   test("a position keeps the other fields' filters where they are", () => {
     const query: QueryState = {
       ...BASE,
       filters: [
-        one("size", "greater_or_equal", "1"),
-        one("rate", "greater_or_equal", "1"),
-        one("size", "not_equals", "5"),
+        one("size", "gte", "1"),
+        one("rate", "gte", "1"),
+        one("size", "neq", "5"),
       ],
     };
     const replaced = run(query, {
       type: "setFilter",
-      filter: one("size", "less_or_equal", "3"),
+      filter: one("size", "lte", "3"),
       at: 1,
     });
     expect(replaced.filters).toEqual([
       query.filters[0],
       query.filters[1],
-      one("size", "less_or_equal", "3"),
+      one("size", "lte", "3"),
     ]);
   });
 
@@ -749,14 +731,14 @@ describe("the actions of a filter", () => {
     const query: QueryState = {
       ...BASE,
       filters: [
-        one("size", "greater_or_equal", "1"),
+        one("size", "gte", "1"),
         one("name", "contains", "a"),
-        one("size", "not_equals", "5"),
+        one("size", "neq", "5"),
       ],
     };
     expect(
       run(query, { type: "removeFilter", field: "size", at: 0 }).filters,
-    ).toEqual([one("name", "contains", "a"), one("size", "not_equals", "5")]);
+    ).toEqual([one("name", "contains", "a"), one("size", "neq", "5")]);
     expect(run(query, { type: "removeFilter", field: "size" }).filters).toEqual(
       [one("name", "contains", "a")],
     );
@@ -765,23 +747,22 @@ describe("the actions of a filter", () => {
   test("a list is set without repeats, trimmed by value and gone with its last value", () => {
     const set = run(BASE, {
       type: "setFilter",
-      filter: list("tags", "any_of", ["a", "b", "a"]),
+      filter: list("tags", "in", ["a", "b", "a"]),
     });
-    expect(set.filters).toEqual([list("tags", "any_of", ["a", "b"])]);
+    expect(set.filters).toEqual([list("tags", "in", ["a", "b"])]);
     const less = run(set, {
       type: "removeFilterValue",
       field: "tags",
       at: 0,
       value: "a",
     });
-    expect(less.filters).toEqual([list("tags", "any_of", ["b"])]);
+    expect(less.filters).toEqual([list("tags", "in", ["b"])]);
     expect(
       run(less, { type: "removeFilterValue", field: "tags", at: 0, value: "b" })
         .filters,
     ).toEqual([]);
     expect(
-      run(BASE, { type: "setFilter", filter: list("tags", "any_of", []) })
-        .filters,
+      run(BASE, { type: "setFilter", filter: list("tags", "in", []) }).filters,
     ).toEqual([]);
   });
 
@@ -814,25 +795,25 @@ describe("the actions of a filter", () => {
     const query: QueryState = {
       ...BASE,
       filters: [
-        one("size", "greater_than", "1"),
-        one("size", "not_equals", "5"),
+        one("size", "gt", "1"),
+        one("size", "neq", "5"),
         one("name", "starts_with", "inv"),
-        list("tags", "any_of", ["red", null]),
+        list("tags", "in", ["red", null]),
         none("note", "blank"),
       ],
     };
     const chips = listFilterChips(DEF, query);
     expect(chips.map((chip) => chip.id)).toEqual([
-      "filter:size:greater_than",
-      "filter:size:not_equals:1",
+      "filter:size:gt",
+      "filter:size:neq:1",
       "filter:name:starts_with",
-      "filter:tags:any_of",
+      "filter:tags:in",
       "filter:note:blank",
       "sort",
     ]);
-    expect(chips[0]).toMatchObject({ op: "greater_than", operands: ["1"] });
+    expect(chips[0]).toMatchObject({ op: "gt", operands: ["1"] });
     expect(chips[1]).toMatchObject({
-      op: "not_equals",
+      op: "neq",
       operands: ["5"],
       clear: { type: "removeFilter", field: "size", at: 1 },
     });
@@ -842,7 +823,7 @@ describe("the actions of a filter", () => {
       clear: { type: "removeFilter", field: "name", at: 0 },
     });
     expect(chips[3]).toMatchObject({
-      op: "any_of",
+      op: "in",
       operands: [],
       values: [
         {
@@ -892,10 +873,7 @@ describe("a date period", () => {
 
 describe("a scope", () => {
   const scope: QueryScope = {
-    filters: [
-      list("folder_id", "any_of", [FOLDER]),
-      none("deleted_at", "blank"),
-    ],
+    filters: [list("folder_id", "in", [FOLDER]), none("deleted_at", "blank")],
   };
 
   test("is ANDed into every request and never into the user's query", async () => {
@@ -925,7 +903,7 @@ describe("a scope", () => {
       scope,
     );
     const signal = new AbortController().signal;
-    const own = list("starred", "any_of", ["true"]);
+    const own = list("starred", "in", ["true"]);
     const user: QueryState = { ...BASE, filters: [own] };
     await source.fetchPage(user, 10, signal);
     await source.fetchCount(user, false, signal);
@@ -937,7 +915,7 @@ describe("a scope", () => {
     }
     expect(user.filters).toEqual([own]);
     expect(listFilterChips(DEF, user).map((chip) => chip.id)).toEqual([
-      "filter:starred:any_of",
+      "filter:starred:in",
       "sort",
     ]);
   });
@@ -949,24 +927,24 @@ describe("a scope", () => {
     );
     expect(Object.keys(capabilities.filterOps)).not.toContain("folder_id");
     expect(Object.keys(capabilities.filterOps)).not.toContain("deleted_at");
-    expect(capabilities.filterOps.starred).toEqual(["any_of"]);
+    expect(capabilities.filterOps.starred).toEqual(["in"]);
     expect(capabilities.groupFields).toEqual(["name", "note", "starred"]);
     expect(capabilities.combineOr).toBe(false);
     expect(capabilities.allows(BASE)).toBe(true);
     expect(
-      capabilities.allows(withFilters([list("folder_id", "any_of", [FOLDER])])),
+      capabilities.allows(withFilters([list("folder_id", "in", [FOLDER])])),
     ).toBe(false);
     expect(capabilities.allows({ ...BASE, combine: "or" })).toBe(false);
     const names = listQueryKeys(capabilities).map((key) => key.name);
-    expect(names).not.toContain("f.folder_id.any_of");
-    expect(names).toContain("f.starred.any_of");
+    expect(names).not.toContain("f.folder_id.in");
+    expect(names).toContain("f.starred.in");
   });
 
   test("filters a client grid's rows by any operator", async () => {
     const source = withScope(createMemorySource(DEF, ROWS), {
       filters: [
         none("deleted_at", "blank"),
-        one("size", "greater_than", "5"),
+        one("size", "gt", "5"),
         one("name", "starts_with", "inv"),
       ],
     });
@@ -980,7 +958,7 @@ describe("a scope", () => {
     const source = createTestSource(CAPABILITIES);
     expect(withScope(source, {})).toBe(source);
     expect(withScope(source, { filters: [] })).toBe(source);
-    const filter = list("a", "any_of", ["b"]);
+    const filter = list("a", "in", ["b"]);
     expect(applyScope(BASE, { filters: [filter] }).filters).toEqual([filter]);
   });
 });

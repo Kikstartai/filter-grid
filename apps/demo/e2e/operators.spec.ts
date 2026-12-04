@@ -68,9 +68,9 @@ test.describe("the operator select", () => {
     await expect(
       bar(page).locator('[data-field="status_code"]'),
     ).toHaveAttribute("data-type", "choice");
-    expect(await listOps("status_code")).toEqual(["any_of", "none_of"]);
+    expect(await listOps("status_code")).toEqual(["in", "none_of"]);
     expect(await listOps("assignee")).toEqual([
-      "any_of",
+      "in",
       "none_of",
       "blank",
       "not_blank",
@@ -79,19 +79,19 @@ test.describe("the operator select", () => {
       bar(page).locator('[data-field="created_at"]'),
     ).toHaveAttribute("data-type", "date");
     expect(await listOps("created_at")).toEqual([
-      "equals",
-      "not_equals",
-      "greater_than",
-      "greater_or_equal",
-      "less_than",
-      "less_or_equal",
+      "eq",
+      "neq",
+      "gt",
+      "gte",
+      "lt",
+      "lte",
       "between",
       "not_between",
       "in_period",
     ]);
     expect(await listOps("customer_name")).toEqual([
-      "equals",
-      "not_equals",
+      "eq",
+      "neq",
       "contains",
       "not_contains",
       "starts_with",
@@ -106,7 +106,7 @@ test.describe("the operator select", () => {
     await expect(
       option(page, "none_of").locator("[data-option-reason]"),
     ).toHaveCount(0);
-    await expect(option(page, "any_of")).not.toHaveAttribute(
+    await expect(option(page, "in")).not.toHaveAttribute(
       "aria-disabled",
       "true",
     );
@@ -146,20 +146,20 @@ test.describe("blank and not blank", () => {
       .poll(async () => [...new Set(await cells(page, "assignee"))])
       .toEqual([""]);
 
-    await chooseOp(page, "assignee", "any_of");
+    await chooseOp(page, "assignee", "in");
     await expect(page).not.toHaveURL(/f\.assignee/);
     await bar(page).locator('[data-filter="assignee"]').click();
     await page.getByRole("option", { name: "(blank)", exact: true }).click();
-    await expect(page).toHaveURL(/f\.assignee\.any_of=_empty/);
+    await expect(page).toHaveURL(/f\.assignee\.in=_empty/);
     await option(page, "wanjiru").click();
     await page.keyboard.press("Escape");
     await expect(page).toHaveURL(
-      /f\.assignee\.any_of=_empty&f\.assignee\.any_of=wanjiru/,
+      /f\.assignee\.in=_empty&f\.assignee\.in=wanjiru/,
     );
     await expect(
-      chip(page, "filter:assignee:any_of").locator(".qg-chip-value"),
+      chip(page, "filter:assignee:in").locator(".qg-chip-value"),
     ).toHaveText(["(blank)", "Wanjiru Otieno"]);
-    await expect(chip(page, "filter:assignee:any_of")).toContainText(
+    await expect(chip(page, "filter:assignee:in")).toContainText(
       "Assignee any of:",
     );
     await expectCount(page, 10000, "capped");
@@ -167,7 +167,7 @@ test.describe("blank and not blank", () => {
       new Set(
         await apiValues(
           page,
-          "f.assignee.any_of=_empty&f.assignee.any_of=wanjiru",
+          "f.assignee.in=_empty&f.assignee.in=wanjiru",
           "assignee",
         ),
       ),
@@ -177,10 +177,10 @@ test.describe("blank and not blank", () => {
   test("not blank replaces the values, and a value replaces it", async ({
     page,
   }) => {
-    await openGrid(page, "/orders?f.assignee.any_of=glen");
+    await openGrid(page, "/orders?f.assignee.in=glen");
     await chooseOp(page, "assignee", "not_blank");
     await expect(page).toHaveURL(/f\.assignee\.not_blank=/);
-    await expect(page).not.toHaveURL(/any_of=glen/);
+    await expect(page).not.toHaveURL(/in=glen/);
     await expect(chip(page, "filter:assignee:not_blank")).toHaveText(
       "Assignee not blank",
     );
@@ -194,7 +194,7 @@ test.describe("blank and not blank", () => {
     expect(assigned.length).toBeGreaterThan(1);
     expect(assigned).not.toContain(null);
 
-    await chooseOp(page, "assignee", "any_of");
+    await chooseOp(page, "assignee", "in");
     await pick(page, "assignee", "lerato");
     await expect(page).not.toHaveURL(/not_blank/);
     await expect
@@ -207,7 +207,7 @@ test.describe("blank and not blank", () => {
   }) => {
     await openGrid(page, "/orders");
     await bar(page).locator('[data-filter="region.op"]').click();
-    await expect(option(page, "any_of")).toBeVisible();
+    await expect(option(page, "in")).toBeVisible();
     await expect(option(page, "blank")).toHaveCount(0);
     await expect(option(page, "not_blank")).toHaveCount(0);
     await page.keyboard.press("Escape");
@@ -224,7 +224,7 @@ test.describe("blank and not blank", () => {
       params: { field: "region", op: "blank" },
     });
     const blankRegion = await page.request.get(
-      "/api/orders?f.region.any_of=_empty",
+      "/api/orders?f.region.in=_empty",
     );
     expect(blankRegion.status()).toBe(400);
   });
@@ -241,14 +241,14 @@ test.describe("none of", () => {
     const expanded = page.waitForRequest(
       (request) =>
         request.url().includes("/api/orders?") &&
-        request.url().includes("f.status_code.any_of=completed"),
+        request.url().includes("f.status_code.in=completed"),
     );
     await bar(page).locator('[data-filter="status_code"]').click();
     await option(page, "cancelled").click();
     await page.keyboard.press("Escape");
     await expect(page).toHaveURL(/f\.status_code\.none_of=cancelled/);
     const sent = new URL((await expanded).url()).searchParams;
-    expect(sent.getAll("f.status_code.any_of").sort()).toEqual([
+    expect(sent.getAll("f.status_code.in").sort()).toEqual([
       "completed",
       "failed",
       "paid",
@@ -282,11 +282,11 @@ test.describe("none of", () => {
       chip(page, "filter:status_code:none_of").locator(".qg-chip-value"),
     ).toHaveCount(2);
 
-    await chooseOp(page, "status_code", "any_of");
+    await chooseOp(page, "status_code", "in");
     await expect(page).toHaveURL(
-      /f\.status_code\.any_of=cancelled&f\.status_code\.any_of=completed/,
+      /f\.status_code\.in=cancelled&f\.status_code\.in=completed/,
     );
-    await expect(chip(page, "filter:status_code:any_of")).toContainText(
+    await expect(chip(page, "filter:status_code:in")).toContainText(
       "Status any of:",
     );
   });
@@ -446,7 +446,7 @@ test.describe("search beside filters", () => {
     await expect(page).toHaveURL(/q=mokoena/);
     const searched = Number(await countValue(page).getAttribute("data-count"));
     await pick(page, "status", "todo");
-    await expect(page).toHaveURL(/f\.status\.any_of=todo/);
+    await expect(page).toHaveURL(/f\.status\.in=todo/);
     await expect(page).toHaveURL(/q=mokoena/);
     await expect
       .poll(async () =>
@@ -487,7 +487,7 @@ test.describe("search beside filters", () => {
   }) => {
     await openGrid(
       page,
-      "/memory?q=fix&f.status.none_of=done&f.budget.greater_or_equal=100000",
+      "/memory?q=fix&f.status.none_of=done&f.budget.gte=100000",
     );
     await expect(chip(page, "filter:status:none_of")).toContainText(
       "Status none of:",
@@ -504,11 +504,11 @@ test.describe("search beside filters", () => {
   test("on the orders grid the search runs beside a filter, and the server answers it", async ({
     page,
   }) => {
-    await openGrid(page, "/orders?f.region.any_of=gauteng");
+    await openGrid(page, "/orders?f.region.in=gauteng");
     const input = bar(page).locator("[data-filter=search]");
     await expect(input).not.toHaveAttribute("aria-disabled", "true");
     await search(page, "mokoena");
-    await expect(page).toHaveURL(/f\.region\.any_of=gauteng/);
+    await expect(page).toHaveURL(/f\.region\.in=gauteng/);
     await expect(page).toHaveURL(/q=mokoena/);
     await expect
       .poll(async () => {
@@ -521,7 +521,7 @@ test.describe("search beside filters", () => {
       .toBe(true);
     expect(new Set(await cells(page, "region"))).toEqual(new Set(["Gauteng"]));
     const answered = await page.request.get(
-      "/api/orders?q=smith&f.region.any_of=gauteng&limit=5",
+      "/api/orders?q=smith&f.region.in=gauteng&limit=5",
     );
     expect(answered.status()).toBe(200);
   });
@@ -551,18 +551,15 @@ test.describe("what the orders grid answers", () => {
     ).toHaveCount(0);
     await page.keyboard.press("Escape");
 
-    await chooseOp(page, "total", "greater_or_equal");
+    await chooseOp(page, "total", "gte");
     const value = bar(page).locator('[data-filter="total.value"]');
     await value.fill("200");
     await value.press("Enter");
-    await expect(page).toHaveURL(/f\.total\.greater_or_equal=20000/);
+    await expect(page).toHaveURL(/f\.total\.gte=20000/);
     await pick(page, "status_code", "failed");
     await expectCount(
       page,
-      await apiCount(
-        page,
-        "f.total.greater_or_equal=20000&f.status_code.any_of=failed",
-      ),
+      await apiCount(page, "f.total.gte=20000&f.status_code.in=failed"),
       "exact",
     );
     await expect(page.locator("[data-chip]")).toHaveCount(3);
@@ -571,7 +568,7 @@ test.describe("what the orders grid answers", () => {
   test("match any runs on the orders grid, and the server answers it", async ({
     page,
   }) => {
-    const pair = "f.status_code.any_of=failed&f.channel.any_of=phone";
+    const pair = "f.status_code.in=failed&f.channel.in=phone";
     await openGrid(page, `/orders?${pair}`);
     await expect(
       bar(page).locator('[data-filter="combine"]'),

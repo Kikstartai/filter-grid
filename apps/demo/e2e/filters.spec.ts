@@ -17,7 +17,7 @@ import {
 } from "./fixtures";
 
 test("filter sidebar", async ({ page }) => {
-  await openGrid(page, "/orders?f.status_code.any_of=paid&sort=total.desc");
+  await openGrid(page, "/orders?f.status_code.in=paid&sort=total.desc");
   await page.locator("[data-part=filter-sidebar-trigger]").click();
   const sidebar = page.locator("[data-part=filter-sidebar]");
   await expect(sidebar.locator('[data-field="status_code"]')).toBeVisible();
@@ -47,9 +47,9 @@ test("chips and Reset", async ({ page }) => {
   await pick(page, "region", "gauteng");
   await expect(page.locator("[data-chip]")).toHaveCount(3);
   await expect(countValue(page)).toHaveAttribute("data-count-source", /.+/);
-  await page.locator('[data-chip-remove="filter:region:any_of"]').click();
+  await page.locator('[data-chip-remove="filter:region:in"]').click();
   await expect(page.locator("[data-chip]")).toHaveCount(2);
-  await expectCount(page, await apiCount(page, "f.status_code.any_of=shipped"));
+  await expectCount(page, await apiCount(page, "f.status_code.in=shipped"));
   await page.locator("[data-chips-reset]").click();
   await expect(page.locator("[data-chip]")).toHaveCount(1);
   expect(await urlPath(page)).toBe("/orders");
@@ -61,17 +61,17 @@ test("several values per field", async ({ page }) => {
   await openGrid(page, "/orders");
   const [paid, shipped, refunded, failed] = await Promise.all(
     ["paid", "shipped", "refunded", "failed"].map((status) =>
-      apiCount(page, `f.status_code.any_of=${status}`),
+      apiCount(page, `f.status_code.in=${status}`),
     ),
   );
   await pick(page, "status_code", "paid", "shipped");
   expect(await urlPath(page)).toBe(
-    "/orders?f.status_code.any_of=paid&f.status_code.any_of=shipped",
+    "/orders?f.status_code.in=paid&f.status_code.in=shipped",
   );
   await expect(bar(page).locator("[data-filter=status_code]")).toContainText(
     "Paid",
   );
-  const chip = page.locator('[data-chip="filter:status_code:any_of"]');
+  const chip = page.locator('[data-chip="filter:status_code:in"]');
   await expect(chip.locator(".qg-chip-value")).toHaveCount(2);
   await expect
     .poll(() => attrs(chip.locator("[data-chip-remove]"), "data-chip-value"))
@@ -101,10 +101,10 @@ test("several values per field", async ({ page }) => {
 
   await page
     .locator(
-      '[data-chip-remove="filter:status_code:any_of"][data-chip-value="paid"]',
+      '[data-chip-remove="filter:status_code:in"][data-chip-value="paid"]',
     )
     .click();
-  expect(await urlPath(page)).toBe("/orders?f.status_code.any_of=shipped");
+  expect(await urlPath(page)).toBe("/orders?f.status_code.in=shipped");
   await expectCount(page, shipped);
   await page.locator('[data-facet="refunded"]').click();
   await expect(page).toHaveURL(/refunded/);
@@ -121,16 +121,16 @@ test("several values restore from the URL and narrow the board", async ({
 }) => {
   await openGrid(
     page,
-    "/orders?f.region.any_of=gauteng&f.region.any_of=limpopo&f.status_code.any_of=paid",
+    "/orders?f.region.in=gauteng&f.region.in=limpopo&f.status_code.in=paid",
   );
   await expect(
-    page.locator('[data-chip="filter:region:any_of"] .qg-chip-value'),
+    page.locator('[data-chip="filter:region:in"] .qg-chip-value'),
   ).toHaveCount(2);
   await expectCount(
     page,
     await apiCount(
       page,
-      "f.region.any_of=gauteng&f.region.any_of=limpopo&f.status_code.any_of=paid",
+      "f.region.in=gauteng&f.region.in=limpopo&f.status_code.in=paid",
     ),
     "capped",
   );
@@ -140,7 +140,7 @@ test("several values restore from the URL and narrow the board", async ({
   expect([...regions].sort()).toEqual(["Gauteng", "Limpopo"]);
   await open(
     page,
-    "/orders?layout=board&f.status_code.any_of=paid&f.status_code.any_of=shipped",
+    "/orders?layout=board&f.status_code.in=paid&f.status_code.in=shipped",
   );
   await expect(page.locator("[data-column] [data-card]").first()).toBeVisible();
   await expect
@@ -168,14 +168,14 @@ test("URL history", async ({ page }) => {
   await page.goBack();
   await expect(page).not.toHaveURL(/f\.region/);
   await expect(page.locator("[data-chip]")).toHaveCount(2);
-  await expectCount(page, await apiCount(page, "f.status_code.any_of=paid"));
+  await expectCount(page, await apiCount(page, "f.status_code.in=paid"));
   await page.goBack();
   expect(await urlPath(page)).toBe("/orders");
   await expectCount(page, 10000);
   await page.goForward();
-  expect(await urlPath(page)).toBe("/orders?f.status_code.any_of=paid");
+  expect(await urlPath(page)).toBe("/orders?f.status_code.in=paid");
   await expect(
-    page.locator('[data-chip="filter:status_code:any_of"]'),
+    page.locator('[data-chip="filter:status_code:in"]'),
   ).toBeVisible();
 
   await openGrid(page, "/memory");
@@ -265,7 +265,7 @@ test("customer picker", async ({ page }) => {
   const items = page.locator("[data-slot=combobox-item]");
   await expect(items).toHaveCount(20);
   await items.first().click();
-  await expect(page).toHaveURL(/f\.customer_id\.any_of=/);
+  await expect(page).toHaveURL(/f\.customer_id\.in=/);
   await expect(items).toHaveCount(20);
   await page
     .locator('[data-slot=combobox-item]:not([aria-selected="true"])')
@@ -275,14 +275,14 @@ test("customer picker", async ({ page }) => {
     .poll(() =>
       page.evaluate(
         () =>
-          new URLSearchParams(location.search).getAll("f.customer_id.any_of")
+          new URLSearchParams(location.search).getAll("f.customer_id.in")
             .length,
       ),
     )
     .toBe(2);
   await page.keyboard.press("Escape");
   await expect(countValue(page)).toHaveAttribute("data-count", /\d+/);
-  const chip = page.locator('[data-chip="filter:customer_id:any_of"]');
+  const chip = page.locator('[data-chip="filter:customer_id:in"]');
   await expect(chip.locator(".qg-chip-value")).toHaveCount(2);
   await page.reload();
   await expect(chip.locator(".qg-chip-value")).toHaveCount(2);

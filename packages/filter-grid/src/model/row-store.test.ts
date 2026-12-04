@@ -154,7 +154,7 @@ describe("the count store on the shared resource", () => {
     expect(counts.getState().result?.capped).toBe(false);
     store.dispatch({
       type: "setFilter",
-      filter: { field: "status", op: "any_of", values: ["open"] },
+      filter: { field: "status", op: "in", values: ["open"] },
     });
     expect(counts.getState().result).toBeNull();
     await settle();
@@ -228,7 +228,7 @@ describe("the summaries' gate", () => {
     refuse = true;
     store.dispatch({
       type: "setFilter",
-      filter: { field: "status", op: "any_of", values: ["paid"] },
+      filter: { field: "status", op: "in", values: ["paid"] },
       at: 0,
     });
     expect(await rowStore.settled()).toBe(false);

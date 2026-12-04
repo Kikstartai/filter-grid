@@ -219,7 +219,7 @@ describe("the selection a host reads", () => {
         def={DEF}
         rows={listRows()}
         scope={{
-          filters: [{ field: "category", op: "any_of", values: ["a"] }],
+          filters: [{ field: "category", op: "in", values: ["a"] }],
         }}
         queryString="sort=name.asc"
         columnPersistence={NO_PERSISTENCE}
@@ -246,7 +246,7 @@ describe("the selection a host reads", () => {
     );
     expect(selection).toMatchObject({
       type: "matching",
-      scope: { filters: [{ field: "category", op: "any_of", values: ["a"] }] },
+      scope: { filters: [{ field: "category", op: "in", values: ["a"] }] },
       capped: false,
     });
     expect(selection.type === "matching" && selection.query.sort).toEqual([
@@ -274,7 +274,7 @@ describe("fetchExport", () => {
   test("is the current query, in the columns asked for, never the reorder column", async () => {
     const { actions } = mount(
       createMemorySource(DEF, listRows()),
-      "f.category.any_of=a&sort=position.desc",
+      "f.category.in=a&sort=position.desc",
     );
     expect(await actions.fetchExport(["name", "position"])).toBe(
       `${CSV_BOM}"Name"\r\n"three"\r\n"one"\r\n`,

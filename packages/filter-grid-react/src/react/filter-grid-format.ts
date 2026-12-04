@@ -65,8 +65,8 @@ function formatFieldChip(
   const field = getField(def, chip.field);
   const op = field ? formatOpLabel(messages, field, chip.op) : chip.op;
   const text = field !== null && resolveFilterType(field) === "text";
-  const [first = "", second = ""] = chip.operands.map((operand) =>
-    text ? messages.chipText({ value: operand }) : operand,
+  const [first = null, second = null] = chip.operands.map((operand) =>
+    operand !== null && text ? messages.chipText({ value: operand }) : operand,
   );
   switch (getOperatorValue(chip.op)) {
     case "list":
@@ -82,7 +82,7 @@ function formatFieldChip(
         value: chip.preset ? messages.datePresets[chip.preset] : "",
       });
     case "one":
-      return messages.chipOne({ label, op, value: first });
+      return messages.chipOne({ label, op, value: first ?? "" });
   }
 }
 

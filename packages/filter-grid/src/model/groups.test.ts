@@ -84,7 +84,7 @@ describe("what may be grouped", () => {
         ...BASE,
         combine: "or",
         filters: [
-          { field: "status", op: "any_of", values: ["open"] },
+          { field: "status", op: "in", values: ["open"] },
           { field: "total", op: "not_between", min: "1", max: "2" },
         ],
         group: ["region", "status"],
@@ -127,8 +127,8 @@ describe("review fixes", () => {
       ...BASE,
       combine: "or",
       filters: [
-        { field: "status", op: "any_of", values: ["open"] },
-        { field: "region", op: "any_of", values: ["north"] },
+        { field: "status", op: "in", values: ["open"] },
+        { field: "region", op: "in", values: ["north"] },
       ],
     };
     expect(memory.allows(either)).toBe(true);
@@ -222,14 +222,14 @@ describe("the query of one group", () => {
     const query: QueryState = {
       ...BASE,
       group: ["region"],
-      filters: [{ field: "status", op: "any_of", values: ["open"] }],
+      filters: [{ field: "status", op: "in", values: ["open"] }],
     };
     expect(getGroupQuery(TEST_DEF, query, ["north"])).toEqual({
       ...query,
       group: [],
       filters: [
-        { field: "status", op: "any_of", values: ["open"] },
-        { field: "region", op: "any_of", values: ["north"] },
+        { field: "status", op: "in", values: ["open"] },
+        { field: "region", op: "in", values: ["north"] },
       ],
     });
     expect(
@@ -237,15 +237,13 @@ describe("the query of one group", () => {
         TEST_DEF,
         {
           ...query,
-          filters: [
-            { field: "region", op: "any_of", values: ["north", "south"] },
-          ],
+          filters: [{ field: "region", op: "in", values: ["north", "south"] }],
         },
         ["south"],
       ).filters,
-    ).toEqual([{ field: "region", op: "any_of", values: ["south"] }]);
+    ).toEqual([{ field: "region", op: "in", values: ["south"] }]);
     expect(getGroupQuery(TEST_DEF, query, [BLANK_GROUP]).filters).toEqual([
-      { field: "status", op: "any_of", values: ["open"] },
+      { field: "status", op: "in", values: ["open"] },
       { field: "region", op: "blank" },
     ]);
   });
@@ -317,7 +315,7 @@ describe("the group store", () => {
     expect(pages).toHaveLength(1);
     expect(pages[0]).toMatchObject({
       group: [],
-      filters: [{ field: "status", op: "any_of", values: ["done"] }],
+      filters: [{ field: "status", op: "in", values: ["done"] }],
       cursor: null,
     });
     const done = groupStore.getState().groups[1];
@@ -403,7 +401,7 @@ describe("the in-memory source groups", () => {
       {
         ...BASE,
         group: ["region"],
-        filters: [{ field: "status", op: "any_of", values: ["open"] }],
+        filters: [{ field: "status", op: "in", values: ["open"] }],
       },
       signal,
     );
@@ -488,7 +486,7 @@ describe("the main row store and a group change", () => {
     expect(rowStore.getState().query.group).toEqual(["status"]);
     store.dispatch({
       type: "setFilter",
-      filter: { field: "status", op: "any_of", values: ["open"] },
+      filter: { field: "status", op: "in", values: ["open"] },
     });
     await settle();
     expect(pages).toBe(2);
@@ -576,17 +574,17 @@ describe("a group a server allows", () => {
   test("a text or number group opens on equals, a choice on a one-value list", () => {
     const query = { ...defaultQuery(EVERY_FIELD_INDEXED), group: ["name"] };
     expect(getGroupQuery(EVERY_FIELD_INDEXED, query, ["Acme"]).filters).toEqual(
-      [{ field: "name", op: "equals", value: "Acme" }],
+      [{ field: "name", op: "eq", value: "Acme" }],
     );
     expect(
       getGroupQuery(EVERY_FIELD_INDEXED, { ...query, group: ["number"] }, ["7"])
         .filters,
-    ).toEqual([{ field: "number", op: "equals", value: "7" }]);
+    ).toEqual([{ field: "number", op: "eq", value: "7" }]);
     expect(
       getGroupQuery(EVERY_FIELD_INDEXED, { ...query, group: ["category"] }, [
         "a",
       ]).filters,
-    ).toEqual([{ field: "category", op: "any_of", values: ["a"] }]);
+    ).toEqual([{ field: "category", op: "in", values: ["a"] }]);
   });
 
   test("a text the equals filter would read as another value heads no group", () => {

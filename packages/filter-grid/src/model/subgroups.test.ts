@@ -28,7 +28,7 @@ const NESTED = listGridCapabilities(NESTED_DEF);
 const BASE = defaultQuery(NESTED_DEF);
 const LATER = {
   field: "created_at",
-  op: "greater_than",
+  op: "gt",
   value: "2026-01-03T00:00:00.000Z",
 } as const;
 
@@ -160,11 +160,11 @@ describe("a second group level", () => {
     expect(
       getGroupQuery(NESTED_DEF, nested, ["open", "north"]).filters,
     ).toEqual([
-      { field: "status", op: "any_of", values: ["open"] },
-      { field: "region", op: "any_of", values: ["north"] },
+      { field: "status", op: "in", values: ["open"] },
+      { field: "region", op: "in", values: ["north"] },
     ]);
     expect(getGroupQuery(NESTED_DEF, nested, ["open"]).filters).toEqual([
-      { field: "status", op: "any_of", values: ["open"] },
+      { field: "status", op: "in", values: ["open"] },
     ]);
     expect(toGroupKey(["open"], 1)).toBe("open");
     expect(toGroupKey(["open"], 2)).toBe('["open"]');

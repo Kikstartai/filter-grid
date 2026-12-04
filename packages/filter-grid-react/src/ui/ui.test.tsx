@@ -101,7 +101,7 @@ describe("the bound filter containers", () => {
   });
 
   test("a field the def's filters leave out is no filter, even from the URL", () => {
-    const html = render(<FilterBar />, "f.status.any_of=open", ["region"]);
+    const html = render(<FilterBar />, "f.status.in=open", ["region"]);
     const shown = [...html.matchAll(/data-field="([a-z_]+)"/g)].map(
       (match) => match[1],
     );
@@ -174,7 +174,7 @@ describe("the narrowed-set controls, bound", () => {
         <FilterBar />
         <FilterChips />
       </>,
-      "f.status.any_of=open&f.total.greater_or_equal=100&f.note.contains=gift&match=any",
+      "f.status.in=open&f.total.gte=100&f.note.contains=gift&match=any",
     );
     expect(html).toMatch(/data-combine="or"[^>]*aria-checked="true"/);
     expect(html).toContain('value="gift"');
@@ -230,7 +230,7 @@ describe("the controls in Edit mode", () => {
           ]}
         />
       </>,
-      "f.status.any_of=open&edit=1",
+      "f.status.in=open&edit=1",
     );
     expect(html).toContain(reason);
     expect(html).toMatch(/<button[^>]*data-chip-remove[^>]*disabled/);

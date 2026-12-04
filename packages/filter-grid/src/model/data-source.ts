@@ -204,9 +204,14 @@ function missing(feature: GridFeature): Promise<never> {
   return Promise.reject(new SourceError("unsupported", { feature }));
 }
 
+export interface ServerSourceOptions {
+  timeZone?: string;
+}
+
 export function createServerSource(
   def: BaseGridDef,
   functions: GridFunctions,
+  { timeZone }: ServerSourceOptions = {},
 ): DataSource {
   const features = Object.fromEntries(
     GRID_FEATURES.map((feature) => [feature, functions[feature] !== undefined]),
@@ -223,39 +228,43 @@ export function createServerSource(
         allows: (query: QueryState) =>
           query.group.length === 0 && all.allows(query),
       };
-  return withLiteralFilters(def, {
-    capabilities,
-    features,
-    fetchPage: (query, limit, signal) =>
-      answer(functions.rows({ ...query, limit }, signal)),
-    fetchCount: (query, exact, signal) =>
-      count ? answer(count({ ...query, exact }, signal)) : missing("count"),
-    fetchTotals: (query, signal) =>
-      totals ? answer(totals(query, signal)) : missing("totals"),
-    fetchFacets: (query, signal) =>
-      facets ? answer(facets(query, signal)) : missing("facets"),
-    fetchOptions: (field, search, signal) =>
-      options ? answer(options(field, search, signal)) : missing("options"),
-    fetchGroups: (query, signal) =>
-      groups ? answer(groups(query, signal)) : missing("groups"),
-    fetchExport: async (query, request, signal) => {
-      if (!exported) {
-        return missing("export");
-      }
-      const columns = request.columns ?? null;
-      const text = await answer(exported({ ...query, columns }, signal));
-      return text.startsWith(CSV_BOM) ? text : `${CSV_BOM}${text}`;
+  return withLiteralFilters(
+    def,
+    {
+      capabilities,
+      features,
+      fetchPage: (query, limit, signal) =>
+        answer(functions.rows({ ...query, limit }, signal)),
+      fetchCount: (query, exact, signal) =>
+        count ? answer(count({ ...query, exact }, signal)) : missing("count"),
+      fetchTotals: (query, signal) =>
+        totals ? answer(totals(query, signal)) : missing("totals"),
+      fetchFacets: (query, signal) =>
+        facets ? answer(facets(query, signal)) : missing("facets"),
+      fetchOptions: (field, search, signal) =>
+        options ? answer(options(field, search, signal)) : missing("options"),
+      fetchGroups: (query, signal) =>
+        groups ? answer(groups(query, signal)) : missing("groups"),
+      fetchExport: async (query, request, signal) => {
+        if (!exported) {
+          return missing("export");
+        }
+        const columns = request.columns ?? null;
+        const text = await answer(exported({ ...query, columns }, signal));
+        return text.startsWith(CSV_BOM) ? text : `${CSV_BOM}${text}`;
+      },
+      fetchTransitions: (signal) =>
+        transitions ? answer(transitions(signal)) : missing("transitions"),
+      changeLane: (id, to) =>
+        changeLane ? answer(changeLane(id, to)) : missing("changeLane"),
+      reorderRow: (move) =>
+        reorderRow ? answer(reorderRow(move)) : missing("reorderRow"),
+      saveEdits: (edits) =>
+        saveEdits ? answer(saveEdits(edits)) : missing("saveEdits"),
+      matchesRow: createRowMatch(def, listSearchFields(def)),
     },
-    fetchTransitions: (signal) =>
-      transitions ? answer(transitions(signal)) : missing("transitions"),
-    changeLane: (id, to) =>
-      changeLane ? answer(changeLane(id, to)) : missing("changeLane"),
-    reorderRow: (move) =>
-      reorderRow ? answer(reorderRow(move)) : missing("reorderRow"),
-    saveEdits: (edits) =>
-      saveEdits ? answer(saveEdits(edits)) : missing("saveEdits"),
-    matchesRow: createRowMatch(def, listSearchFields(def)),
-  });
+    timeZone,
+  );
 }
 
 // The inverse of createServerSource: a source's reads as grid functions, for an application that keeps rows in the browser yet wants a server grid's shape, and for tests that spy on a source.

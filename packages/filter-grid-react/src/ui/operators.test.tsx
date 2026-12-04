@@ -93,16 +93,14 @@ describe("the controls of the new field types", () => {
     expect(html).toMatch(/data-field="rate" data-type="number"/);
     expect(html).toMatch(/data-field="name" data-type="text"/);
     expect(html).not.toContain("(blank)");
-    const starred = render(<FilterBar />, "f.starred.any_of=true", undefined, [
+    const starred = render(<FilterBar />, "f.starred.in=true", undefined, [
       "starred",
     ]);
     expect(starred).toContain(">Yes<");
   });
 
   test("an array field with no options looks its values up", () => {
-    const html = render(<FilterBar />, "f.labels.any_of=x", undefined, [
-      "labels",
-    ]);
+    const html = render(<FilterBar />, "f.labels.in=x", undefined, ["labels"]);
     expect(html).toContain('data-filter="labels"');
     expect(html).toContain('role="combobox"');
     expect(html).toContain(">x<");
@@ -114,12 +112,12 @@ describe("an operator and its value editor", () => {
   const created = DEF.fields[6];
   const sizeOps = [
     { op: "between" as const },
-    { op: "greater_than" as const },
+    { op: "gt" as const },
     { op: "not_between" as const },
   ];
   const createdOps = [
-    { op: "equals" as const },
-    { op: "greater_than" as const },
+    { op: "eq" as const },
+    { op: "gt" as const },
     { op: "between" as const },
     { op: "not_between" as const },
     { op: "in_period" as const },
@@ -142,7 +140,7 @@ describe("an operator and its value editor", () => {
       <FieldFilter
         field={size}
         ops={sizeOps}
-        filter={{ field: "size", op: "greater_than", value: "5" }}
+        filter={{ field: "size", op: "gt", value: "5" }}
         onFilterChange={noop}
       />,
     );
@@ -168,7 +166,7 @@ describe("an operator and its value editor", () => {
         field={size}
         ops={[
           { op: "between", disabled: true, reason: "Narrow first." },
-          { op: "greater_than" },
+          { op: "gt" },
         ]}
         filter={null}
         onFilterChange={noop}
@@ -183,7 +181,7 @@ describe("an operator and its value editor", () => {
       <FieldFilter
         field={created}
         ops={createdOps}
-        filter={{ field: "created_at", op: "equals", value: "2026-03-03" }}
+        filter={{ field: "created_at", op: "eq", value: "2026-03-03" }}
         onFilterChange={noop}
       />,
     );
@@ -197,7 +195,7 @@ describe("an operator and its value editor", () => {
         ops={createdOps}
         filter={{
           field: "created_at",
-          op: "greater_than",
+          op: "gt",
           value: "2026-03-03",
         }}
         onFilterChange={noop}
@@ -252,12 +250,9 @@ describe("an operator and its value editor", () => {
   });
 
   test("the bound filter reads the field's first filter, in the query's order", () => {
-    const html = render(
-      <FilterBar />,
-      "f.size.less_than=9&f.size.greater_than=5",
-      undefined,
-      ["size"],
-    );
+    const html = render(<FilterBar />, "f.size.lt=9&f.size.gt=5", undefined, [
+      "size",
+    ]);
     expect(html).toContain(">greater than<");
     expect(html).toContain('data-filter="size.value"');
     expect(html).toContain('value="5"');
@@ -269,16 +264,16 @@ describe("the chips of the new filters", () => {
     const html = render(
       <FilterChips />,
       [
-        "f.size.greater_than=5",
-        "f.size.not_equals=9",
+        "f.size.gt=5",
+        "f.size.neq=9",
         "f.rate.between=1.5..2.5",
         "f.rate.blank=",
-        "f.due.less_than=2026-03-01",
+        "f.due.lt=2026-03-01",
         "f.created_at.not_between=2026-03-03..2026-03-09",
         "f.name.starts_with=inv",
         "f.name.not_contains=draft",
-        "f.folder.not_equals=inbox",
-        "f.starred.any_of=false",
+        "f.folder.neq=inbox",
+        "f.starred.in=false",
         "f.tags.all_of=red",
       ].join("&"),
     );
@@ -300,11 +295,23 @@ describe("the chips of the new filters", () => {
     expect(html).toContain(">Red<");
   });
 
+  test("a range with one end open says so with an ellipsis", () => {
+    const html = render(
+      <FilterChips />,
+      "f.size.between=5..&f.rate.not_between=..2",
+    );
+    expect(listChips(html)).toEqual([
+      "Size between 5 and …",
+      "Rate not between … and 2",
+      "Sort: Created ↓",
+    ]);
+  });
+
   test("the words are the host's to change", () => {
     const html = renderToStaticMarkup(
       <FilterGridMessagesProvider
         messages={{
-          ops: { number: { greater_than: "over" } },
+          ops: { number: { gt: "over" } },
           chipText: ({ value }) => `«${value}»`,
           booleanTrue: "On",
         }}
@@ -312,7 +319,7 @@ describe("the chips of the new filters", () => {
         <StaticFilterGridProvider
           def={{ ...DEF, filters: DEF.fields.map((field) => field.key) }}
           rows={ROWS}
-          queryString="f.size.greater_than=5&f.name.starts_with=inv&f.starred.any_of=true&f.rate.not_equals=2"
+          queryString="f.size.gt=5&f.name.starts_with=inv&f.starred.in=true&f.rate.neq=2"
           columnPersistence={NO_PERSISTENCE}
         >
           <FilterChips />
@@ -348,8 +355,8 @@ describe("the text filter, bound", () => {
 describe("a scope on the provider", () => {
   const scope: QueryScope = {
     filters: [
-      { field: "folder", op: "equals", value: "inbox" },
-      { field: "tags", op: "any_of", values: ["red"] },
+      { field: "folder", op: "eq", value: "inbox" },
+      { field: "tags", op: "in", values: ["red"] },
     ],
   };
 
@@ -359,7 +366,7 @@ describe("a scope on the provider", () => {
         <FilterBar />
         <FilterChips />
       </>,
-      "f.starred.any_of=true&f.folder.equals=other&f.tags.any_of=blue",
+      "f.starred.in=true&f.folder.eq=other&f.tags.in=blue",
       scope,
     );
     expect(listChips(html)).toEqual(["Starred any of:", "Sort: Created ↓"]);
@@ -370,7 +377,7 @@ describe("a scope on the provider", () => {
   });
 
   test("leaves the same grid untouched without one", () => {
-    const html = render(<FilterBar />, "f.folder.equals=other");
+    const html = render(<FilterBar />, "f.folder.eq=other");
     expect(html).toContain('data-field="folder"');
     expect(html).toContain('data-field="combine"');
   });

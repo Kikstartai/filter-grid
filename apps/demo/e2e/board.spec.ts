@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 
 import { center, dragTo, expect, open, test } from "./fixtures";
 
-const BOARD = "/orders?layout=board&f.channel.any_of=phone";
+const BOARD = "/orders?layout=board&f.channel.in=phone";
 
 async function laneCounts(page: Page): Promise<Record<string, number>> {
   return page

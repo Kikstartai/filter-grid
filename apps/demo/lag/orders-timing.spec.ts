@@ -9,7 +9,7 @@ const CASES = [
   { name: "First page", search: "" },
   {
     name: "A filter change (Status = Paid)",
-    search: "?f.status_code.any_of=paid",
+    search: "?f.status_code.in=paid",
   },
   { name: "A sort change (Total, descending)", search: "?sort=total.desc" },
 ];

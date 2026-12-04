@@ -48,10 +48,7 @@ test.describe("grid features page", () => {
     const link = page
       .locator('.qg-row .qg-cell[data-field="assignee"] a')
       .first();
-    await expect(link).toHaveAttribute(
-      "href",
-      /^\/memory\?f\.assignee\.any_of=/,
-    );
+    await expect(link).toHaveAttribute("href", /^\/memory\?f\.assignee\.in=/);
   });
 });
 

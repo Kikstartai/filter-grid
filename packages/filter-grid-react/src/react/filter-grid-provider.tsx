@@ -65,6 +65,7 @@ interface GridProviderProps {
   pageSize?: number;
   editable?: string[];
   editLimit?: number;
+  timeZone?: string;
   urlPrefix?: string;
   columnPersistence?: ColumnPersistence;
   viewPersistence?: ViewPersistence;
@@ -239,11 +240,14 @@ interface GridSession {
 
 function createSource(props: FilterGridProviderProps): DataSource {
   if (props.server) {
-    return createServerSource(props.def, props.server);
+    return createServerSource(props.def, props.server, {
+      timeZone: props.timeZone,
+    });
   }
   return createMemorySource(props.def, props.rows, {
     editable: props.editable,
     editLimit: props.editLimit,
+    timeZone: props.timeZone,
   });
 }
 

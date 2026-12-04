@@ -1,4 +1,3 @@
-import { resolveDatePreset, resolveDayPreset } from "./date-presets.ts";
 import {
   resolveMaxValues,
   type BaseFieldDef,
@@ -9,19 +8,10 @@ import {
   listFixedValues,
   type FilterOp,
 } from "./operators.ts";
-import type {
-  BetweenFilter,
-  Filter,
-  ListFilter,
-  PeriodFilter,
-} from "./query-state.ts";
+import type { Filter, ListFilter } from "./query-state.ts";
 import { toComparable } from "./sort-rows.ts";
 
 const DAY_LENGTH = 10;
-
-export function toDayBound(day: string, end: boolean): string {
-  return `${day}T${end ? "23:59:59.999999" : "00:00:00.000000"}Z`;
-}
 
 export function fromDayBound(bound: string): string {
   return bound.slice(0, DAY_LENGTH);
@@ -58,19 +48,6 @@ export interface FilterBounds {
   outside: boolean;
 }
 
-// A datetime compared with a day means the whole of that day, so its bounds are the day's first and last instants.
-function isDayOfInstants(field: BaseFieldDef, value: string): boolean {
-  return field.type === "datetime" && value.length === DAY_LENGTH;
-}
-
-function startOf(field: BaseFieldDef, value: string): string {
-  return isDayOfInstants(field, value) ? toDayBound(value, false) : value;
-}
-
-function endOf(field: BaseFieldDef, value: string): string {
-  return isDayOfInstants(field, value) ? toDayBound(value, true) : value;
-}
-
 function bounds(
   min: string | null,
   max: string | null,
@@ -79,27 +56,25 @@ function bounds(
   return { min, max, minOpen: false, maxOpen: false, outside: false, ...patch };
 }
 
-export function toFilterBounds(
-  field: BaseFieldDef,
-  filter: Filter,
-): FilterBounds | null {
+export function toFilterBounds(filter: Filter): FilterBounds | null {
   switch (filter.op) {
-    case "equals":
-    case "not_equals":
-      return bounds(startOf(field, filter.value), endOf(field, filter.value), {
-        outside: filter.op === "not_equals",
+    case "eq":
+    case "neq":
+      return bounds(filter.value, filter.value, {
+        outside: filter.op === "neq",
       });
-    case "greater_than":
-      return bounds(endOf(field, filter.value), null, { minOpen: true });
-    case "greater_or_equal":
-      return bounds(startOf(field, filter.value), null);
-    case "less_than":
-      return bounds(null, startOf(field, filter.value), { maxOpen: true });
-    case "less_or_equal":
-      return bounds(null, endOf(field, filter.value));
+    case "gt":
+      return bounds(filter.value, null, { minOpen: true });
+    case "gte":
+      return bounds(filter.value, null);
+    case "lt":
+      return bounds(null, filter.value, { maxOpen: true });
+    case "lte":
+      return bounds(null, filter.value);
     case "between":
     case "not_between":
-      return bounds(startOf(field, filter.min), endOf(field, filter.max), {
+      return bounds(filter.min, filter.max, {
+        maxOpen: filter.maxOpen === true,
         outside: filter.op === "not_between",
       });
     default:
@@ -122,7 +97,7 @@ export function expandNoneOf(
   const blank = field.nullable === true && !excluded.includes(null);
   return {
     field: filter.field,
-    op: "any_of",
+    op: "in",
     values: blank ? [...kept, null] : kept,
   };
 }
@@ -167,21 +142,25 @@ function holdsAll(
   );
 }
 
+// A negation keeps a blank cell only on a field that may be blank: there "is not" means anything else, blank included.
 function createTextTest(
+  field: BaseFieldDef,
   op: FilterOp,
   value: string,
 ): (cell: string | null) => boolean {
   const trimmed = value.trim();
   const needle = trimmed.toLowerCase();
+  const blankKept = field.nullable === true;
   switch (op) {
-    case "equals":
+    case "eq":
       return (cell) => cell === trimmed;
-    case "not_equals":
-      return (cell) => cell !== trimmed;
+    case "neq":
+      return (cell) => (cell === null ? blankKept : cell !== trimmed);
     case "contains":
       return (cell) => cell !== null && cell.toLowerCase().includes(needle);
     case "not_contains":
-      return (cell) => cell === null || !cell.toLowerCase().includes(needle);
+      return (cell) =>
+        cell === null ? blankKept : !cell.toLowerCase().includes(needle);
     case "starts_with":
       return (cell) => cell !== null && cell.toLowerCase().startsWith(needle);
     case "ends_with":
@@ -197,10 +176,11 @@ function createBoundsTest(
 ): (cell: GridValue | undefined) => boolean {
   const min = value.min === null ? null : toComparable(field, value.min);
   const max = value.max === null ? null : toComparable(field, value.max);
+  const blankKept = value.outside && field.nullable === true;
   return (cell) => {
     const compared = toComparable(field, cell ?? null);
     if (compared === null) {
-      return value.outside;
+      return blankKept;
     }
     const above =
       min === null || (value.minOpen ? compared > min : compared >= min);
@@ -208,18 +188,6 @@ function createBoundsTest(
       max === null || (value.maxOpen ? compared < max : compared <= max);
     return (above && below) !== value.outside;
   };
-}
-
-export function resolvePeriod(
-  field: BaseFieldDef,
-  filter: PeriodFilter,
-  now: Date,
-): BetweenFilter {
-  const period =
-    field.type === "date"
-      ? resolveDayPreset(filter.preset, now)
-      : resolveDatePreset(filter.preset, now);
-  return { field: filter.field, op: "between", ...period };
 }
 
 function toTextCell(cell: GridValue | undefined): string | null {
@@ -230,38 +198,38 @@ export function createFilterTest(
   field: BaseFieldDef,
   filter: Filter,
 ): (cell: GridValue | undefined) => boolean {
-  const resolved =
-    filter.op === "in_period"
-      ? resolvePeriod(field, filter, new Date())
-      : filter;
-  const range = field.type === "text" ? null : toFilterBounds(field, resolved);
+  const range = field.type === "text" ? null : toFilterBounds(filter);
   if (range) {
     return createBoundsTest(field, range);
   }
-  switch (resolved.op) {
+  switch (filter.op) {
     case "blank":
       return isBlankCell;
     case "not_blank":
       return (cell) => !isBlankCell(cell);
-    case "any_of": {
-      const { values } = resolved;
+    case "in": {
+      const { values } = filter;
       return (cell) => holdsAny(cell, values);
     }
     case "none_of": {
-      const { values } = resolved;
-      return (cell) => !holdsAny(cell, values);
+      const { values } = filter;
+      const blankKept = field.nullable === true && !values.includes(null);
+      return (cell) =>
+        cell === null || cell === undefined
+          ? blankKept
+          : !holdsAny(cell, values);
     }
     case "all_of": {
-      const { values } = resolved;
+      const { values } = filter;
       return (cell) => holdsAll(cell, values);
     }
-    case "equals":
-    case "not_equals":
+    case "eq":
+    case "neq":
     case "contains":
     case "not_contains":
     case "starts_with":
     case "ends_with": {
-      const test = createTextTest(resolved.op, resolved.value);
+      const test = createTextTest(field, filter.op, filter.value);
       return (cell) => test(toTextCell(cell));
     }
     default:
@@ -291,7 +259,7 @@ function firstValue(filter: Filter): string | null {
     return filter.value;
   }
   if ("min" in filter) {
-    return filter.min;
+    return filter.min ?? filter.max;
   }
   if ("values" in filter) {
     return filter.values.find((value) => value !== null) ?? null;

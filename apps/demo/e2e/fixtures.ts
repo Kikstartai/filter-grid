@@ -54,7 +54,7 @@ export async function pick(page: Page, field: string, ...options: string[]) {
   await bar(page).locator(`[data-filter="${field}"]`).click();
   for (const option of options) {
     await page.locator(`[data-option="${option}"]`).click();
-    await expect(page).toHaveURL(new RegExp(`f\\.${field}\\.any_of=${option}`));
+    await expect(page).toHaveURL(new RegExp(`f\\.${field}\\.in=${option}`));
   }
   await page.keyboard.press("Escape");
 }

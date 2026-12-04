@@ -16,12 +16,13 @@ export interface ValueFilter {
   value: string;
 }
 
-// Two bounds, both included.
+// Two bounds, both included; either may be left open, but not both. Only the browser's rewrite of a day into instants sets maxOpen, so the upper bound is excluded.
 export interface BetweenFilter {
   field: string;
   op: PairOp;
-  min: string;
-  max: string;
+  min: string | null;
+  max: string | null;
+  maxOpen?: true;
 }
 
 // A named date period, resolved in the browser.

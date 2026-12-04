@@ -37,7 +37,7 @@ test("the default and Paid counts are capped, and facet counts and totals run li
   await expect(page.locator(".qg-facet-note")).toHaveText(
     "Counts follow the other filters.",
   );
-  const paidExact = await exactCount(page, "f.status_code.any_of=paid");
+  const paidExact = await exactCount(page, "f.status_code.in=paid");
   await expect
     .poll(async () =>
       digits(
@@ -47,10 +47,10 @@ test("the default and Paid counts are capped, and facet counts and totals run li
       ),
     )
     .toBe(paidExact);
-  const paid = await apiCount(page, "f.status_code.any_of=paid");
+  const paid = await apiCount(page, "f.status_code.in=paid");
   await pick(page, "status_code", "paid");
   await expectCount(page, paid);
-  expect(await urlPath(page)).toBe("/orders?f.status_code.any_of=paid");
+  expect(await urlPath(page)).toBe("/orders?f.status_code.in=paid");
   await expect(total(page)).toHaveAttribute("data-total", "live");
   await expect(
     total(page).locator("[data-total-field=total] [data-total-sum]"),
@@ -61,10 +61,10 @@ test("the default and Paid counts are capped, and facet counts and totals run li
 });
 
 test("facet counts follow the other filters", async ({ page }) => {
-  await openGrid(page, "/orders?f.region.any_of=gauteng");
+  await openGrid(page, "/orders?f.region.in=gauteng");
   const paid = await exactCount(
     page,
-    "f.region.any_of=gauteng&f.status_code.any_of=paid",
+    "f.region.in=gauteng&f.status_code.in=paid",
   );
   await expect
     .poll(async () =>
@@ -87,7 +87,7 @@ test("a capped count turns exact on Exact count, and the server answers it", asy
   page,
 }) => {
   const query =
-    "f.status_code.any_of=paid&f.total.between=20000..60000&sort=total.desc";
+    "f.status_code.in=paid&f.total.between=20000..60000&sort=total.desc";
   await openGrid(page, `/orders?${query}`);
   await expectCount(page, 10000);
   await expect(countValue(page)).toHaveText(/^10\s000\+ rows$/);
@@ -97,7 +97,7 @@ test("a capped count turns exact on Exact count, and the server answers it", asy
   await expect(exact).not.toHaveAttribute("aria-disabled", "true");
   const rows = await exactCount(
     page,
-    "f.status_code.any_of=paid&f.total.between=20000..60000",
+    "f.status_code.in=paid&f.total.between=20000..60000",
   );
   expect(rows).toBeGreaterThan(10000);
   await exact.click();
@@ -111,7 +111,7 @@ test("Paid in a week counts under the cap, with no Exact count to ask for", asyn
 }) => {
   await openGrid(
     page,
-    "/orders?f.status_code.any_of=paid&f.created_at.between=2026-11-01T00:00:00.000000Z..2026-11-07T23:59:59.999999Z",
+    "/orders?f.status_code.in=paid&f.created_at.between=2026-11-01T00:00:00.000000Z..2026-11-07T23:59:59.999999Z",
   );
   await expect(countValue(page)).toHaveAttribute("data-count-source", "exact");
   const rows = await countValue(page).getAttribute("data-count");
@@ -122,7 +122,7 @@ test("Paid in a week counts under the cap, with no Exact count to ask for", asyn
 });
 
 test("an in-memory grid counts exactly and sums live", async ({ page }) => {
-  await openGrid(page, "/memory?f.team.any_of=growth");
+  await openGrid(page, "/memory?f.team.in=growth");
   await expect(countValue(page)).toHaveAttribute("data-count-source", "exact");
   await expect(total(page).first()).toHaveAttribute("data-total", "live");
   await expect(

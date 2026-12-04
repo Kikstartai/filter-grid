@@ -140,7 +140,7 @@ describe("editing the memory source", () => {
     const source = createSource();
     const query: QueryState = {
       ...BASE,
-      filters: [{ field: "status", op: "any_of", values: ["open"] }],
+      filters: [{ field: "status", op: "in", values: ["open"] }],
     };
     expect(source.matchesRow(query, row("a", "Alpha"))).toBe(true);
     expect(source.matchesRow(query, row("a", "Alpha", "done"))).toBe(false);
@@ -180,7 +180,7 @@ describe("wrappers", () => {
 
   test("a scope's filters count when a row is matched", () => {
     const scoped = withScope(createSource(), {
-      filters: [{ field: "status", op: "any_of", values: ["done"] }],
+      filters: [{ field: "status", op: "in", values: ["done"] }],
     });
     expect(scoped.matchesRow(BASE, row("a", "Alpha"))).toBe(false);
     expect(scoped.matchesRow(BASE, row("a", "Alpha", "done"))).toBe(true);
@@ -270,7 +270,7 @@ describe("patching the saved rows", () => {
     );
     const open: QueryState = {
       ...BASE,
-      filters: [{ field: "status", op: "any_of", values: ["open"] }],
+      filters: [{ field: "status", op: "in", values: ["open"] }],
     };
     const query = createQueryStore(EDIT_DEF, source.capabilities, open);
     const rows = createRowStore(query, source, 2);

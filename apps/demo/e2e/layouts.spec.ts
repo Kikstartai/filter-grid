@@ -63,7 +63,7 @@ test("the in-memory route filters, sorts and totals with no request", async ({
   await pick(page, "team", "platform");
   await expect(countValue(page)).toHaveAttribute("data-count", "11");
   await expect(
-    page.locator('[data-chip="filter:team:any_of"] .qg-chip-value'),
+    page.locator('[data-chip="filter:team:in"] .qg-chip-value'),
   ).toHaveCount(2);
   await page.locator("[data-layout=board]").click();
   await expect(page.locator("[data-column]").first()).toBeVisible();
@@ -75,7 +75,7 @@ test("the in-memory route filters, sorts and totals with no request", async ({
 test.describe("parts mount alone", () => {
   for (const [part, root] of Object.entries(PART_ROOTS)) {
     test(part, async ({ page }) => {
-      await open(page, `/parts/${part}?f.status_code.any_of=refunded`);
+      await open(page, `/parts/${part}?f.status_code.in=refunded`);
       const solo = page.locator(`[data-solo-part="${part}"]`);
       await expect(solo.locator(`[data-part="${root}"]`).first()).toBeVisible();
       await expect(solo.locator("[data-part=query-readout]")).toContainText(
@@ -94,10 +94,10 @@ test.describe("parts mount alone", () => {
   test("a facet click on the facets part reaches the query and the URL", async ({
     page,
   }) => {
-    await open(page, "/parts/facets?f.status_code.any_of=refunded");
+    await open(page, "/parts/facets?f.status_code.in=refunded");
     await page.locator('[data-facet="paid"]').click();
     await expect(page).toHaveURL(
-      /f\.status_code\.any_of=refunded&f\.status_code\.any_of=paid|f\.status_code\.any_of=paid/,
+      /f\.status_code\.in=refunded&f\.status_code\.in=paid|f\.status_code\.in=paid/,
     );
     await expect(page.locator("[data-part=query-readout]")).toContainText(
       '"paid"',
@@ -110,11 +110,9 @@ test("table, list and board keep the query", async ({ page }) => {
   await pick(page, "region", "gauteng");
   await page.locator("[data-layout=list]").click();
   await expect(page).toHaveURL(
-    /f\.region\.any_of=gauteng.*layout=list|layout=list.*f\.region\.any_of=gauteng/,
+    /f\.region\.in=gauteng.*layout=list|layout=list.*f\.region\.in=gauteng/,
   );
-  await expect(
-    page.locator('[data-chip="filter:region:any_of"]'),
-  ).toBeVisible();
+  await expect(page.locator('[data-chip="filter:region:in"]')).toBeVisible();
   await expect(page.locator("[data-card]").first()).toBeVisible();
   await page.locator("[data-layout=board]").click();
   await expect(page).toHaveURL(/layout=board/);
@@ -127,21 +125,17 @@ test("table, list and board keep the query", async ({ page }) => {
       ),
     )
     .toBe(true);
-  await expect(
-    page.locator('[data-chip="filter:region:any_of"]'),
-  ).toBeVisible();
+  await expect(page.locator('[data-chip="filter:region:in"]')).toBeVisible();
   await page.locator("[data-layout=table]").click();
   await expect(page).not.toHaveURL(/layout=/);
-  await expect(page).toHaveURL(/f\.region\.any_of=gauteng/);
-  await expect(
-    page.locator('[data-chip="filter:region:any_of"]'),
-  ).toBeVisible();
+  await expect(page).toHaveURL(/f\.region\.in=gauteng/);
+  await expect(page.locator('[data-chip="filter:region:in"]')).toBeVisible();
 });
 
 test("URL round-trip", async ({ page }) => {
   await open(
     page,
-    "/orders?f.status_code.any_of=shipped&f.region.any_of=gauteng&sort=created_at.asc&layout=list",
+    "/orders?f.status_code.in=shipped&f.region.in=gauteng&sort=created_at.asc&layout=list",
   );
   await expect(page.locator("[data-part=list]")).toBeVisible();
   await expect(page.locator("[data-chip]")).toHaveCount(3);
@@ -149,15 +143,13 @@ test("URL round-trip", async ({ page }) => {
     page.locator("[data-chip]").filter({ hasText: "Created" }),
   ).toContainText("↑");
   expect(await urlPath(page)).toBe(
-    "/orders?f.status_code.any_of=shipped&f.region.any_of=gauteng&sort=created_at.asc&layout=list",
+    "/orders?f.status_code.in=shipped&f.region.in=gauteng&sort=created_at.asc&layout=list",
   );
-  await openGrid(page, "/orders?f.total.not_equals=100000");
+  await openGrid(page, "/orders?f.total.neq=100000");
   await expect(page.locator("[data-chip]")).toHaveCount(2);
-  await expect(
-    page.locator('[data-chip="filter:total:not_equals"]'),
-  ).toBeVisible();
+  await expect(page.locator('[data-chip="filter:total:neq"]')).toBeVisible();
   await expect(countValue(page)).toHaveAttribute("data-count", "10000");
-  expect(await urlPath(page)).toBe("/orders?f.total.not_equals=100000");
+  expect(await urlPath(page)).toBe("/orders?f.total.neq=100000");
 });
 
 test("virtualised board columns page by 50", async ({ page }) => {

@@ -82,13 +82,13 @@ test("a bar with no drawer keeps every filter on one scrolling row", async ({
 });
 
 test("the facets and the chips each stay on one row", async ({ page }) => {
-  await openList(page, "/orders?f.region.any_of=gauteng&f.channel.any_of=web");
+  await openList(page, "/orders?f.region.in=gauteng&f.channel.in=web");
   const facets = await box(page, "[data-part=facet-panel] > .qg-facet-list");
   const chips = await box(page, "[data-part=filter-chips]");
   expect(facets.height).toBeLessThan(48);
   expect(chips.height).toBeLessThan(48);
   await page.locator('[data-facet="paid"]').click();
-  await expect(page).toHaveURL(/f\.status_code\.any_of=paid/);
+  await expect(page).toHaveURL(/f\.status_code\.in=paid/);
   await expectNoSidewaysScroll(page);
 });
 
@@ -126,14 +126,14 @@ test("the drawer fills the screen and applies a filter", async ({ page }) => {
     .toBe(viewport?.width);
   await sidebar(page).locator('[data-filter="status_code"]').click();
   await page.locator('[data-option="shipped"]').click();
-  await expect(page).toHaveURL(/f\.status_code\.any_of=shipped/);
+  await expect(page).toHaveURL(/f\.status_code\.in=shipped/);
   await page.keyboard.press("Escape");
   await sidebar(page).locator("[data-slot=drawer-close]").last().click();
   await expect(sidebar(page)).toBeHidden();
   await expect(
-    page.locator('[data-chip="filter:status_code:any_of"]'),
+    page.locator('[data-chip="filter:status_code:in"]'),
   ).toBeVisible();
-  await expectCount(page, await apiCount(page, "f.status_code.any_of=shipped"));
+  await expectCount(page, await apiCount(page, "f.status_code.in=shipped"));
   await expectNoSidewaysScroll(page);
 });
 

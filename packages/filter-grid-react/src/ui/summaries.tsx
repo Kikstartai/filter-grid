@@ -111,7 +111,7 @@ export function FacetPanel({ field: key }: FacetPanelProps) {
   const facets = useFacetState();
   const refused = useRowsRefused();
   const { dispatch } = useFilterGridActions();
-  const anyOf = useFilterOps(key).find((item) => item.op === "any_of");
+  const anyOf = useFilterOps(key).find((item) => item.op === "in");
   const field = getField(def, key);
   if (!field?.options) {
     return null;
@@ -128,7 +128,7 @@ export function FacetPanel({ field: key }: FacetPanelProps) {
         values.length > 0
           ? {
               type: "setFilter",
-              filter: { field: key, op: "any_of", values },
+              filter: { field: key, op: "in", values },
               at: 0,
             }
           : { type: "removeFilter", field: key },

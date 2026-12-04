@@ -138,8 +138,11 @@ function validateOperands(field: BaseFieldDef, filter: Filter): Problem | null {
     return isValidOperand(field, filter.value) ? null : invalid(field.key);
   }
   if ("min" in filter) {
+    const bounds = [filter.min, filter.max].filter((bound) => bound !== null);
     const valid =
-      isValidOperand(field, filter.min) && isValidOperand(field, filter.max);
+      bounds.length > 0 &&
+      bounds.every((bound) => isValidOperand(field, bound)) &&
+      (filter.maxOpen === undefined || filter.maxOpen === true);
     return valid ? null : invalid(field.key);
   }
   if ("preset" in filter) {

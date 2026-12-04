@@ -72,7 +72,7 @@ describe("the def's filters", () => {
   });
 
   test("a parked filter with a value shows its control", () => {
-    const html = render(<FilterBar />, DEF, "f.region.any_of=north");
+    const html = render(<FilterBar />, DEF, "f.region.in=north");
     expect(listShown(html)).toContain("region");
     expect(html).toContain(">Area<");
   });
@@ -173,11 +173,11 @@ describe("a required filter in the def", () => {
     const region = () =>
       query.getQuery().filters.filter((filter) => filter.field === "region");
     expect(region()).toEqual([
-      { field: "region", op: "any_of", values: ["north"] },
+      { field: "region", op: "in", values: ["north"] },
     ]);
     query.dispatch({ type: "reset" });
     expect(region()).toEqual([
-      { field: "region", op: "any_of", values: ["north"] },
+      { field: "region", op: "in", values: ["north"] },
     ]);
     query.dispatch({ type: "removeFilter", field: "region" });
     expect(region()).toHaveLength(1);

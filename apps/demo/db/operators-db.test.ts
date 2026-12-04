@@ -256,7 +256,7 @@ function one(field: string, op: ValueFilter["op"], value: string): ValueFilter {
 }
 
 function anyOf(field: string, ...values: (string | null)[]): Filter {
-  return { field, op: "any_of", values };
+  return { field, op: "in", values };
 }
 
 function stampOf(at: number): string {
@@ -287,40 +287,37 @@ describe("every operator answers as the memory source does", () => {
   const cases: [string, Filter[], Combinator?][] = [
     [
       "an open lower bound on the sort",
-      [one("created_at", "greater_than", stampOf(700))],
+      [one("created_at", "gt", stampOf(700))],
     ],
     [
       "a closed lower bound on the sort",
-      [one("created_at", "greater_or_equal", stampOf(700))],
+      [one("created_at", "gte", stampOf(700))],
     ],
-    ["an open upper bound off the sort", [one("size", "less_than", "250")]],
+    ["an open upper bound off the sort", [one("size", "lt", "250")]],
     [
       "both bounds open on a decimal",
-      [one("rate", "greater_than", "10"), one("rate", "less_than", "20.5")],
+      [one("rate", "gt", "10"), one("rate", "lt", "20.5")],
     ],
     [
       "not between, on a nullable decimal",
       [{ field: "rate", op: "not_between", min: "10", max: "20.5" }],
     ],
-    ["not equal to one number", [one("size", "not_equals", "250")]],
-    [
-      "at most, the complement of more than",
-      [one("size", "less_or_equal", "250")],
-    ],
-    ["on one day of a date field", [one("due", "equals", "2026-02-10")]],
+    ["not equal to one number", [one("size", "neq", "250")]],
+    ["at most, the complement of more than", [one("size", "lte", "250")]],
+    ["on one day of a date field", [one("due", "eq", "2026-02-10")]],
     [
       "not on one day of a nullable date field",
-      [one("due", "not_equals", "2026-02-10")],
+      [one("due", "neq", "2026-02-10")],
     ],
-    ["after a day of a date field", [one("due", "greater_than", "2026-03-01")]],
+    ["after a day of a date field", [one("due", "gt", "2026-03-01")]],
     [
       "on one day of a datetime field",
-      [one("created_at", "equals", stampOf(700).slice(0, 10))],
+      [one("created_at", "eq", stampOf(700).slice(0, 10))],
     ],
     [
       "two filters on one field",
       [
-        one("size", "greater_or_equal", "100"),
+        one("size", "gte", "100"),
         { field: "size", op: "not_between", min: "200", max: "300" },
       ],
     ],
@@ -337,14 +334,11 @@ describe("every operator answers as the memory source does", () => {
       "does not contain, on a nullable field",
       [one("note", "not_contains", "pdf")],
     ],
-    ["is not, matching the stored case", [one("note", "not_equals", "Final")]],
+    ["is not, matching the stored case", [one("note", "neq", "Final")]],
+    ["eq on a text field, the stored case", [one("note", "eq", "Final")]],
     [
-      "equals on a text field, the stored case",
-      [one("note", "equals", "Final")],
-    ],
-    [
-      "equals on the indexed text field",
-      [one("name", "equals", ROWS[3].name as string)],
+      "eq on the indexed text field",
+      [one("name", "eq", ROWS[3].name as string)],
     ],
     [
       "two text filters on one field",
@@ -374,7 +368,7 @@ describe("every operator answers as the memory source does", () => {
     ["a boolean", [anyOf("starred", "true")]],
     [
       "a boolean beside a range on the sort",
-      [anyOf("starred", "false"), one("created_at", "less_than", stampOf(900))],
+      [anyOf("starred", "false"), one("created_at", "lt", stampOf(900))],
     ],
     [
       "a filter index on the blank field: one folder or none, not deleted",
@@ -396,7 +390,7 @@ describe("every operator answers as the memory source does", () => {
       [
         one("note", "starts_with", "under"),
         anyOf("tags", "blue"),
-        one("size", "less_than", "10"),
+        one("size", "lt", "10"),
       ],
       "or",
     ],
@@ -404,10 +398,10 @@ describe("every operator answers as the memory source does", () => {
       "everything at once",
       [
         anyOf("starred", "false"),
-        one("rate", "less_than", "5"),
-        one("due", "greater_or_equal", "2026-01-15"),
+        one("rate", "lt", "5"),
+        one("due", "gte", "2026-01-15"),
         one("name", "contains", "re"),
-        one("note", "not_equals", "n/a"),
+        one("note", "neq", "n/a"),
         anyOf("tags", "green", "blue"),
       ],
     ],
@@ -430,7 +424,7 @@ describe("every operator answers as the memory source does", () => {
 
   test("is not compares the exact case, so another case leaves every row in", async () => {
     const ids = await expectSame("is not, another case", {
-      filters: [one("note", "not_equals", "final")],
+      filters: [one("note", "neq", "final")],
     });
     expect(ids).toHaveLength(ROW_COUNT);
   }, 60_000);
@@ -438,10 +432,7 @@ describe("every operator answers as the memory source does", () => {
   test("an ascending sort on a number pages the same way", async () => {
     await expectSame("ascending size", {
       sort: [{ field: "size", direction: "asc" }],
-      filters: [
-        one("size", "greater_than", "100"),
-        one("size", "less_or_equal", "400"),
-      ],
+      filters: [one("size", "gt", "100"), one("size", "lte", "400")],
     });
   }, 60_000);
 
@@ -471,13 +462,13 @@ describe("with indexes not enforced, the rest answers as the memory source does"
       filters: [
         anyOf("starred", "true"),
         one("note", "not_contains", "paid"),
-        one("size", "greater_than", "450"),
+        one("size", "gt", "450"),
       ],
       combine: "or",
     });
     await expectSame("the search beside a range, sorted", {
       search: "invoice",
-      filters: [one("size", "less_than", "300")],
+      filters: [one("size", "lt", "300")],
       sort: [{ field: "size", direction: "asc" }],
     });
   }, 120_000);
@@ -485,7 +476,7 @@ describe("with indexes not enforced, the rest answers as the memory source does"
   test("the facet counts follow the other filters, exactly", async () => {
     const query: QueryState = {
       ...BASE,
-      filters: [anyOf("category", "doc"), one("size", "greater_than", "100")],
+      filters: [anyOf("category", "doc"), one("size", "gt", "100")],
     };
     const [fromPostgres, fromMemory] = await Promise.all([
       listFacetCounts(DEF, execute, query),
@@ -499,7 +490,7 @@ describe("with indexes not enforced, the rest answers as the memory source does"
   test("one and two group levels count every row, exactly", async () => {
     const query: QueryState = {
       ...BASE,
-      filters: [one("size", "greater_than", "50")],
+      filters: [one("size", "gt", "50")],
       group: ["category", "starred"],
     };
     const [fromPostgres, fromMemory] = await Promise.all([
@@ -758,14 +749,14 @@ describe("the text index on the orders table", () => {
       execute,
       {
         ...base,
-        filters: [one("created_at", "less_than", edge)],
+        filters: [one("created_at", "lt", edge)],
       },
       3,
     );
     const closed = await listGridPage(
       ORDERS_SERVER_DEF,
       execute,
-      { ...base, filters: [one("created_at", "less_or_equal", edge)] },
+      { ...base, filters: [one("created_at", "lte", edge)] },
       3,
     );
     expect(String(closed.rows[0].created_at)).toBe(edge);

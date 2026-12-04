@@ -464,7 +464,7 @@ describe("each base component mounts alone, with plain props and no provider", (
     const money = render(
       <FieldFilter
         field={TOTAL}
-        ops={[{ op: "between" }, { op: "greater_or_equal" }]}
+        ops={[{ op: "between" }, { op: "gte" }]}
         filter={{ field: "total", op: "between", min: "1000", max: "2000" }}
         onFilterChange={noop}
       />,
@@ -549,7 +549,7 @@ describe("each base component mounts alone, with plain props and no provider", (
         field={TOTAL}
         ops={[
           { op: "between" },
-          { op: "greater_than" },
+          { op: "gt" },
           {
             op: "not_between",
             disabled: true,
@@ -565,7 +565,7 @@ describe("each base component mounts alone, with plain props and no provider", (
     expect(listOptions(findChild(select, SelectContent))).toEqual([
       { value: "between", label: "between", disabled: undefined, reason: null },
       {
-        value: "greater_than",
+        value: "gt",
         label: "greater than",
         disabled: undefined,
         reason: null,
@@ -580,7 +580,7 @@ describe("each base component mounts alone, with plain props and no provider", (
     const html = render(
       <FieldFilter
         field={TOTAL}
-        ops={[{ op: "between" }, { op: "greater_than" }]}
+        ops={[{ op: "between" }, { op: "gt" }]}
         filter={null}
         onFilterChange={noop}
       />,
@@ -630,16 +630,16 @@ describe("each base component mounts alone, with plain props and no provider", (
     const frame = renderShallow(
       <FieldFilter
         field={TOTAL}
-        ops={[{ op: "between" }, { op: "greater_than" }, { op: "not_between" }]}
+        ops={[{ op: "between" }, { op: "gt" }, { op: "not_between" }]}
         filter={{ field: "total", op: "between", min: "5", max: "9" }}
         onFilterChange={(filter) => changes.push(filter)}
       />,
     );
     const select = findChild(frame, "OpSelect");
-    choose(select, "greater_than");
+    choose(select, "gt");
     choose(select, "not_between");
     expect(changes).toEqual([
-      { field: "total", op: "greater_than", value: "5" },
+      { field: "total", op: "gt", value: "5" },
       { field: "total", op: "not_between", min: "5", max: "9" },
     ]);
   });
@@ -648,8 +648,8 @@ describe("each base component mounts alone, with plain props and no provider", (
     const options = render(
       <FieldFilter
         field={STATUS}
-        ops={[{ op: "any_of" }, { op: "none_of" }]}
-        filter={{ field: "status", op: "any_of", values: ["open"] }}
+        ops={[{ op: "in" }, { op: "none_of" }]}
+        filter={{ field: "status", op: "in", values: ["open"] }}
         onFilterChange={noop}
       />,
     );
@@ -659,7 +659,7 @@ describe("each base component mounts alone, with plain props and no provider", (
     const lookup = render(
       <FieldFilter
         field={CUSTOMER}
-        ops={[{ op: "any_of" }, { op: "none_of" }]}
+        ops={[{ op: "in" }, { op: "none_of" }]}
         filter={null}
         onFilterChange={noop}
         loadOptions={async () => []}
@@ -674,7 +674,7 @@ describe("each base component mounts alone, with plain props and no provider", (
       const frame = renderShallow(
         <FieldFilter
           field={field}
-          ops={[{ op: "any_of" }, { op: "none_of" }]}
+          ops={[{ op: "in" }, { op: "none_of" }]}
           filter={{ field: field.key, op, values: ["x"] } as Filter}
           onFilterChange={noop}
         />,
@@ -682,15 +682,15 @@ describe("each base component mounts alone, with plain props and no provider", (
       const editor = renderShallow(findChild(frame, "ValueEditor"));
       return renderShallow(editor).props.blank;
     };
-    expect(isBlankAvailable(OWNER, "any_of")).toBe(true);
+    expect(isBlankAvailable(OWNER, "in")).toBe(true);
     expect(isBlankAvailable(OWNER, "none_of")).toBe(false);
-    expect(isBlankAvailable(STATUS, "any_of")).toBe(false);
-    expect(isBlankAvailable(COLOURS, "any_of")).toBe(false);
+    expect(isBlankAvailable(STATUS, "in")).toBe(false);
+    expect(isBlankAvailable(COLOURS, "in")).toBe(false);
     const html = render(
       <FieldFilter
         field={OWNER}
-        ops={[{ op: "any_of" }, { op: "none_of" }]}
-        filter={{ field: "owner", op: "any_of", values: [null, "ann"] }}
+        ops={[{ op: "in" }, { op: "none_of" }]}
+        filter={{ field: "owner", op: "in", values: [null, "ann"] }}
         onFilterChange={noop}
       />,
     );
@@ -765,7 +765,7 @@ describe("each base component mounts alone, with plain props and no provider", (
       <FilterChips
         chips={[
           {
-            id: "filter:status:any_of",
+            id: "filter:status:in",
             type: "filter",
             label: "Status any of:",
             values: [
@@ -786,9 +786,7 @@ describe("each base component mounts alone, with plain props and no provider", (
       />,
     );
     expect(html.match(/data-chip=/g)).toHaveLength(2);
-    expect(html.match(/data-chip-remove="filter:status:any_of"/g)).toHaveLength(
-      2,
-    );
+    expect(html.match(/data-chip-remove="filter:status:in"/g)).toHaveLength(2);
     expect(html).toContain('aria-label="Remove Status any of: Done"');
     expect(html).toContain('data-chip-value="open"');
   });

@@ -3,7 +3,7 @@ import { cumulativeLayoutShift, SCHEMES } from "./theme";
 
 const PATHS = [
   "/orders",
-  "/orders?f.status_code.any_of=paid&sort=total.desc",
+  "/orders?f.status_code.in=paid&sort=total.desc",
   "/orders?layout=list",
   "/orders?layout=board",
   "/memory",

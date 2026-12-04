@@ -1,56 +1,171 @@
 import type { DataSourceCapabilities } from "./capabilities.ts";
 import { mapSourceQueries, type DataSource } from "./data-source.ts";
-import { expandNoneOf, resolvePeriod } from "./filter-values.ts";
-import { getField, type BaseGridDef } from "./grid-def.ts";
+import { resolvePresetDays } from "./date-presets.ts";
+import { expandNoneOf } from "./filter-values.ts";
+import { getField, type BaseFieldDef, type BaseGridDef } from "./grid-def.ts";
 import {
   FILTER_OPS,
   isLiteralOp,
   listFieldOps,
   type FilterOp,
 } from "./operators.ts";
-import type { Filter, QueryState } from "./query-state.ts";
+import type {
+  BetweenFilter,
+  Filter,
+  PeriodFilter,
+  QueryState,
+} from "./query-state.ts";
+import {
+  addDays,
+  getZoneDay,
+  isDay,
+  resolveTimeZone,
+  toZoneStart,
+} from "./time-zone.ts";
 
-const REFERENCE_DAY = new Date(2000, 0, 1);
+const REFERENCE_DAY = new Date(Date.UTC(2000, 0, 1));
+const REFERENCE_ZONE = "UTC";
 
-function resolveFilter(def: BaseGridDef, filter: Filter, now: Date): Filter {
-  const field = getField(def, filter.field);
-  if (!field || !isLiteralOp(field, filter.op)) {
+interface DayEdges {
+  start: (day: string) => string;
+  next: (day: string) => string;
+}
+
+function createDayEdges(timeZone: string): DayEdges {
+  return {
+    start: (day) => toZoneStart(day, timeZone),
+    next: (day) => toZoneStart(addDays(day, 1), timeZone),
+  };
+}
+
+// A day on a datetime field is that calendar day in the grid's time zone, sent as the instant it starts and the instant the next one starts, the second excluded.
+function resolveDayFilter(filter: Filter, edges: DayEdges): Filter {
+  const { field } = filter;
+  if ("value" in filter && isDay(filter.value)) {
+    const { value } = filter;
+    switch (filter.op) {
+      case "eq":
+      case "neq":
+        return {
+          field,
+          op: filter.op === "eq" ? "between" : "not_between",
+          min: edges.start(value),
+          max: edges.next(value),
+          maxOpen: true,
+        };
+      case "gt":
+        return { field, op: "gte", value: edges.next(value) };
+      case "gte":
+        return { field, op: "gte", value: edges.start(value) };
+      case "lt":
+        return { field, op: "lt", value: edges.start(value) };
+      case "lte":
+        return { field, op: "lt", value: edges.next(value) };
+      default:
+        return filter;
+    }
+  }
+  if (!("min" in filter)) {
     return filter;
   }
+  const { min, max } = filter;
+  const dayMax = max !== null && isDay(max);
+  return {
+    field,
+    op: filter.op,
+    min: min !== null && isDay(min) ? edges.start(min) : min,
+    max: dayMax ? edges.next(max) : max,
+    ...(dayMax || filter.maxOpen ? { maxOpen: true as const } : {}),
+  };
+}
+
+function resolvePeriodFilter(
+  field: BaseFieldDef,
+  filter: PeriodFilter,
+  today: string,
+  edges: DayEdges,
+): BetweenFilter {
+  const { first, last } = resolvePresetDays(filter.preset, today);
+  if (field.type === "date") {
+    return { field: filter.field, op: "between", min: first, max: last };
+  }
+  return {
+    field: filter.field,
+    op: "between",
+    min: edges.start(first),
+    max: edges.next(last),
+    maxOpen: true,
+  };
+}
+
+function isDayOfInstants(field: BaseFieldDef, filter: Filter): boolean {
+  if (field.type !== "datetime") {
+    return false;
+  }
+  if ("value" in filter) {
+    return isDay(filter.value);
+  }
+  return (
+    "min" in filter &&
+    [filter.min, filter.max].some((bound) => bound !== null && isDay(bound))
+  );
+}
+
+function needsRewrite(field: BaseFieldDef, filter: Filter): boolean {
+  return isLiteralOp(field, filter.op) || isDayOfInstants(field, filter);
+}
+
+function resolveFilter(
+  field: BaseFieldDef,
+  filter: Filter,
+  today: string,
+  edges: DayEdges,
+): Filter {
   if (filter.op === "none_of") {
     return expandNoneOf(field, filter);
   }
-  if (filter.op !== "in_period") {
-    return filter;
+  if (filter.op === "in_period") {
+    return resolvePeriodFilter(field, filter, today, edges);
   }
-  return resolvePeriod(field, filter, now);
+  return resolveDayFilter(filter, edges);
 }
 
 function resolveFilters(
   def: BaseGridDef,
   query: QueryState,
   now: Date,
+  timeZone: string,
 ): QueryState {
   const literal = query.filters.some((filter) => {
     const field = getField(def, filter.field);
-    return field !== null && isLiteralOp(field, filter.op);
+    return field !== null && needsRewrite(field, filter);
   });
   if (!literal) {
     return query;
   }
+  const today = getZoneDay(now, timeZone);
+  const edges = createDayEdges(timeZone);
   return {
     ...query,
-    filters: query.filters.map((filter) => resolveFilter(def, filter, now)),
+    filters: query.filters.map((filter) => {
+      const field = getField(def, filter.field);
+      return field && needsRewrite(field, filter)
+        ? resolveFilter(field, filter, today, edges)
+        : filter;
+    }),
   };
 }
 
-// Without a clock a period is resolved against a fixed day: what is checked is the filter's shape, not which days it holds.
+// Without a clock a period is resolved against a fixed day in UTC: what is checked is the filter's shape, not which instants it holds.
 export function toLiteralQuery(
   def: BaseGridDef,
   query: QueryState,
   now: Date | null,
+  timeZone = REFERENCE_ZONE,
 ): QueryState {
-  return resolveFilters(def, query, now ?? REFERENCE_DAY);
+  return now === null
+    ? resolveFilters(def, query, REFERENCE_DAY, REFERENCE_ZONE)
+    : resolveFilters(def, query, now, timeZone);
 }
 
 interface Resolved {
@@ -59,18 +174,21 @@ interface Resolved {
   query: QueryState;
 }
 
-function createResolver(def: BaseGridDef): (query: QueryState) => QueryState {
+function createResolver(
+  def: BaseGridDef,
+  timeZone: string,
+): (query: QueryState) => QueryState {
   let last: Resolved | null = null;
   return (query) => {
     const at = new Date();
-    const day = at.toDateString();
+    const day = getZoneDay(at, timeZone);
     const fresh =
       last !== null && last.filters === query.filters && last.day === day;
     if (!fresh) {
       last = {
         filters: query.filters,
         day,
-        query: toLiteralQuery(def, query, at),
+        query: toLiteralQuery(def, query, at, timeZone),
       };
     }
     const { filters } = (last as Resolved).query;
@@ -91,7 +209,7 @@ function listLiteralOps(
     if (!isLiteralOp(field, op)) {
       return false;
     }
-    return ops.includes(op === "in_period" ? "between" : "any_of");
+    return ops.includes(op === "in_period" ? "between" : "in");
   });
   return FILTER_OPS.filter((op) => ops.includes(op) || added.includes(op));
 }
@@ -114,9 +232,10 @@ function withLiteralOps(
 export function withLiteralFilters(
   def: BaseGridDef,
   source: DataSource,
+  timeZone?: string,
 ): DataSource {
   const mapped = mapSourceQueries(source, {
-    fetch: createResolver(def),
+    fetch: createResolver(def, resolveTimeZone(timeZone)),
     check: (query) => toLiteralQuery(def, query, null),
   });
   return { ...mapped, capabilities: withLiteralOps(def, mapped.capabilities) };

@@ -157,7 +157,7 @@ test("journey 4: in Edit mode the query controls are unavailable, and Back disca
   expect(await watched.changes()).toEqual([]);
 
   await page.locator('[data-facet="active"]').click();
-  await expect(page).toHaveURL(/f\.status\.any_of=active/);
+  await expect(page).toHaveURL(/f\.status\.in=active/);
   await expect(discarded(page)).toHaveCount(0);
 });
 

@@ -55,9 +55,10 @@ export interface ChipValueParams extends ChipParams {
   value: string;
 }
 
+// An open end of a range is null.
 export interface ChipPairParams extends ChipParams {
-  min: string;
-  max: string;
+  min: string | null;
+  max: string | null;
 }
 
 export interface FilterGridMessages {
@@ -347,7 +348,8 @@ export const DEFAULT_MESSAGES: FilterGridMessages = {
   chipList: ({ label, op }) => `${label} ${op}:`,
   chipNone: ({ label, op }) => `${label} ${op}`,
   chipOne: ({ label, op, value }) => `${label} ${op} ${value}`,
-  chipPair: ({ label, op, min, max }) => `${label} ${op} ${min} and ${max}`,
+  chipPair: ({ label, op, min, max }) =>
+    `${label} ${op} ${min ?? "…"} and ${max ?? "…"}`,
   chipText: ({ value }) => `“${value}”`,
   chipSearch: ({ value }) => `Search: “${value}”`,
   chipMatchAny: "Match any",
@@ -356,8 +358,8 @@ export const DEFAULT_MESSAGES: FilterGridMessages = {
   blankValue: "(blank)",
   ops: {
     text: {
-      equals: "equals",
-      not_equals: "not equals",
+      eq: "equals",
+      neq: "not equals",
       contains: "contains",
       not_contains: "not contains",
       starts_with: "starts with",
@@ -366,24 +368,24 @@ export const DEFAULT_MESSAGES: FilterGridMessages = {
       not_blank: "not blank",
     },
     number: {
-      equals: "equals",
-      not_equals: "not equals",
-      greater_than: "greater than",
-      greater_or_equal: "greater or equal",
-      less_than: "less than",
-      less_or_equal: "less or equal",
+      eq: "equals",
+      neq: "not equals",
+      gt: "greater than",
+      gte: "greater or equal",
+      lt: "less than",
+      lte: "less or equal",
       between: "between",
       not_between: "not between",
       blank: "blank",
       not_blank: "not blank",
     },
     date: {
-      equals: "on",
-      not_equals: "not on",
-      greater_than: "after",
-      greater_or_equal: "on or after",
-      less_than: "before",
-      less_or_equal: "on or before",
+      eq: "on",
+      neq: "not on",
+      gt: "after",
+      gte: "on or after",
+      lt: "before",
+      lte: "on or before",
       between: "between",
       not_between: "not between",
       in_period: "in period",
@@ -391,13 +393,13 @@ export const DEFAULT_MESSAGES: FilterGridMessages = {
       not_blank: "not blank",
     },
     choice: {
-      any_of: "any of",
+      in: "any of",
       none_of: "none of",
       blank: "blank",
       not_blank: "not blank",
     },
     array: {
-      any_of: "any of",
+      in: "any of",
       none_of: "none of",
       all_of: "all of",
       blank: "blank",

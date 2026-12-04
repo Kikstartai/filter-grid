@@ -292,10 +292,10 @@ function textClause(
 ): string {
   const name = column(field.key);
   const value = "value" in filter ? filter.value.trim() : "";
-  if (filter.op === "equals") {
+  if (filter.op === "eq") {
     return `${name} = ${params.addText(value)}`;
   }
-  if (filter.op === "not_equals") {
+  if (filter.op === "neq") {
     return `${name} IS DISTINCT FROM ${params.addText(value)}`;
   }
   const like = LIKE_PATTERNS[filter.op];
@@ -384,7 +384,7 @@ function filterClauses(
       return [blankClause(field)];
     case "not_blank":
       return [`${name} IS NOT NULL`];
-    case "any_of":
+    case "in":
       return [anyOfClause(field, item.values, params)];
     case "none_of":
       return [noneOfClause(field, item.values, params)];
@@ -392,9 +392,7 @@ function filterClauses(
       return [`${name} @> ${params.addList(listReal(item.values), field)}`];
     default: {
       const bounds =
-        resolveFilterType(field) === "text"
-          ? null
-          : toFilterBounds(field, item);
+        resolveFilterType(field) === "text" ? null : toFilterBounds(item);
       return bounds
         ? boundsClauses(field, bounds, params)
         : [textClause(field, item, params)];

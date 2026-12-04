@@ -37,8 +37,8 @@ describe("the in-memory source", () => {
     const query: QueryState = {
       ...BASE,
       filters: [
-        { field: "status", op: "any_of", values: ["open"] },
-        { field: "region", op: "any_of", values: ["south"] },
+        { field: "status", op: "in", values: ["open"] },
+        { field: "region", op: "in", values: ["south"] },
         { field: "total", op: "between", min: "500", max: "2000" },
       ],
       sort: [{ field: "total", direction: "desc" }],
@@ -94,7 +94,7 @@ describe("the in-memory source", () => {
     const totals = await source.fetchTotals(
       {
         ...BASE,
-        filters: [{ field: "status", op: "any_of", values: ["done"] }],
+        filters: [{ field: "status", op: "in", values: ["done"] }],
       },
       signal,
     );
@@ -120,8 +120,8 @@ describe("the in-memory source", () => {
       {
         ...BASE,
         filters: [
-          { field: "status", op: "any_of", values: ["done"] },
-          { field: "region", op: "any_of", values: ["north"] },
+          { field: "status", op: "in", values: ["done"] },
+          { field: "region", op: "in", values: ["north"] },
         ],
       },
       signal,
@@ -148,8 +148,8 @@ describe("the in-memory source", () => {
       {
         ...BASE,
         filters: [
-          { field: "status", op: "any_of", values: ["open", "done"] },
-          { field: "region", op: "any_of", values: ["north"] },
+          { field: "status", op: "in", values: ["open", "done"] },
+          { field: "region", op: "in", values: ["north"] },
         ],
       },
       false,
@@ -159,7 +159,7 @@ describe("the in-memory source", () => {
     const facets = await source.fetchFacets(
       {
         ...BASE,
-        filters: [{ field: "status", op: "any_of", values: ["open", "done"] }],
+        filters: [{ field: "status", op: "in", values: ["open", "done"] }],
       },
       signal,
     );
@@ -176,8 +176,8 @@ describe("the in-memory source", () => {
       {
         ...BASE,
         filters: [
-          { field: "status", op: "any_of", values: ["done"] },
-          { field: "region", op: "any_of", values: ["north"] },
+          { field: "status", op: "in", values: ["done"] },
+          { field: "region", op: "in", values: ["north"] },
         ],
       },
       signal,
@@ -224,7 +224,7 @@ describe("the in-memory source", () => {
     const count = await mutable.fetchCount(
       {
         ...BASE,
-        filters: [{ field: "status", op: "any_of", values: ["done"] }],
+        filters: [{ field: "status", op: "in", values: ["done"] }],
       },
       false,
       signal,

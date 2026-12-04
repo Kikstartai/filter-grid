@@ -75,7 +75,7 @@ function isModified({ state }: Mounted): boolean {
   return isViewModified(view, readViewSnapshot(state.query, state.columns));
 }
 
-const OPEN = "f.status.any_of=open&sort=total.asc&layout=list";
+const OPEN = "f.status.in=open&sort=total.asc&layout=list";
 
 describe("saved view persistence", () => {
   const globals = globalThis as { window?: unknown };
@@ -212,7 +212,7 @@ describe("saved view actions", () => {
 
   test("a view the def cannot hold falls back like a URL nobody answers", async () => {
     const source = createMemorySource(DEF, TEST_ROWS);
-    const stored = "f.gone.any_of=north&f.status.any_of=open";
+    const stored = "f.gone.in=north&f.status.in=open";
     const mounted = mount(
       "",
       memoryPersistence([

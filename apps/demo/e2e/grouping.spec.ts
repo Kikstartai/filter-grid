@@ -82,7 +82,7 @@ test.describe("grouping on the orders grid", () => {
       .poll(() => page.locator('[data-group][data-depth="1"]').count())
       .toBeGreaterThan(1);
     const answered = await page.request.get(
-      "/api/orders/groups?group=region&f.status_code.any_of=paid",
+      "/api/orders/groups?group=region&f.status_code.in=paid",
     );
     expect(answered.status()).toBe(200);
     const { groups } = (await answered.json()) as {
@@ -265,7 +265,7 @@ test.describe("two group levels", () => {
   test("the totals footer shows an average beside each sum", async ({
     page,
   }) => {
-    await openGrid(page, "/memory?f.team.any_of=growth");
+    await openGrid(page, "/memory?f.team.in=growth");
     const average = page.locator(
       '[data-part="grid-totals"] [data-total-field="budget"] [data-total-average]',
     );

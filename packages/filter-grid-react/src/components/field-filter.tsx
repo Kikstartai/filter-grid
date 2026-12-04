@@ -121,8 +121,8 @@ const PREFERRED_OPS: Record<FilterType, FilterOp> = {
   text: "contains",
   number: "between",
   date: "in_period",
-  choice: "any_of",
-  array: "any_of",
+  choice: "in",
+  array: "in",
 };
 
 function toChoices(values: (string | null)[]): string[] {
@@ -608,11 +608,11 @@ function NumberPair(props: EditorProps) {
   const commit = (low: number | null, high: number | null) => {
     const min = toNumberBound(field, low);
     const max = toNumberBound(field, high);
-    if (min !== null && max !== null) {
+    if (min !== null || max !== null) {
       onFilterChange({ field: field.key, op, min, max } as Filter);
       return;
     }
-    if (filter && min === null && max === null) {
+    if (filter) {
       onFilterChange(null);
     }
   };
@@ -766,7 +766,7 @@ function ListEditor(props: ListEditorProps) {
     multiple: true,
     blank:
       values.includes(null) ||
-      (op === "any_of" && field.nullable === true && field.type !== "array"),
+      (op === "in" && field.nullable === true && field.type !== "array"),
     onValuesChange: (next: (string | null)[]) =>
       onFilterChange(
         next.length > 0

@@ -86,7 +86,7 @@ describe("lane queries", () => {
     expect(getLaneQueries(TEST_DEF, sorted, CAPABILITIES)?.get("open")).toEqual(
       {
         ...sorted,
-        filters: [{ field: "status", op: "any_of", values: ["open"] }],
+        filters: [{ field: "status", op: "in", values: ["open"] }],
       },
     );
   });
@@ -95,7 +95,7 @@ describe("lane queries", () => {
     expect(
       listLanes({
         ...BASE,
-        filters: [{ field: "status", op: "any_of", values: ["done"] }],
+        filters: [{ field: "status", op: "in", values: ["done"] }],
       }),
     ).toEqual(["done"]);
   });
@@ -105,7 +105,7 @@ describe("lane queries", () => {
       ...BASE,
       combine: "or",
       filters: [
-        { field: "region", op: "any_of", values: ["north"] },
+        { field: "region", op: "in", values: ["north"] },
         { field: "name", op: "contains", value: "a" },
       ],
     };

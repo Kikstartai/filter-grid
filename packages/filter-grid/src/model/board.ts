@@ -123,7 +123,7 @@ export function getLaneQueries(
           ...base,
           filters: [
             ...others,
-            { field: field.key, op: "any_of", values: [status] },
+            { field: field.key, op: "in", values: [status] },
           ],
         },
       ]),

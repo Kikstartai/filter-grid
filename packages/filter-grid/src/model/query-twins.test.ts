@@ -10,7 +10,7 @@ const CONTEXT: DataSourceCapabilities = listGridCapabilities(TEST_DEF, true);
 
 const WITH_STATUS: QueryState = {
   ...defaultQuery(TEST_DEF),
-  filters: [{ field: "status", op: "any_of", values: ["open"] }],
+  filters: [{ field: "status", op: "in", values: ["open"] }],
 };
 
 describe("two lists with one field and operator", () => {
@@ -20,7 +20,7 @@ describe("two lists with one field and operator", () => {
       WITH_STATUS,
       {
         type: "setFilter",
-        filter: { field: "status", op: "any_of", values: ["done"] },
+        filter: { field: "status", op: "in", values: ["done"] },
         at: 1,
       },
       CONTEXT,
@@ -34,12 +34,12 @@ describe("two lists with one field and operator", () => {
       WITH_STATUS,
       {
         type: "setFilter",
-        filter: { field: "status", op: "any_of", values: ["done"] },
+        filter: { field: "status", op: "in", values: ["done"] },
       },
       CONTEXT,
     );
     expect(next.filters).toEqual([
-      { field: "status", op: "any_of", values: ["done"] },
+      { field: "status", op: "in", values: ["done"] },
     ]);
   });
 });

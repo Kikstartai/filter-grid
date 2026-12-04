@@ -131,7 +131,7 @@ describe("a server grid's functions", () => {
     };
     await source.fetchPage(withNoneOf, 10, signal);
     expect(queries[0].filters).toEqual([
-      { field: "status", op: "any_of", values: ["done"] },
+      { field: "status", op: "in", values: ["done"] },
     ]);
     expect(await source.fetchCount(BASE, true, signal)).toEqual({
       count: 1,

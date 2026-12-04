@@ -89,8 +89,8 @@ describe("the SQL of a range", () => {
     expect(
       where({
         filters: [
-          text("created_at", "greater_than", "2026-01-01T00:00:00Z"),
-          text("created_at", "less_than", "2026-02-01T00:00:00Z"),
+          text("created_at", "gt", "2026-01-01T00:00:00Z"),
+          text("created_at", "lt", "2026-02-01T00:00:00Z"),
         ],
       }),
     ).toEqual({
@@ -110,12 +110,12 @@ describe("the SQL of a range", () => {
     });
     expect(
       where({
-        filters: [text("size", "less_or_equal", "5")],
+        filters: [text("size", "lte", "5")],
       }).text,
     ).toBe("t.size <= $1::bigint");
     expect(
       where({
-        filters: [text("due", "not_equals", "2026-03-01")],
+        filters: [text("due", "neq", "2026-03-01")],
       }),
     ).toEqual({
       text: "(t.due <> $1::date OR t.due IS NULL)",
@@ -126,10 +126,7 @@ describe("the SQL of a range", () => {
   test("two ranges on one field are two clauses", () => {
     expect(
       where({
-        filters: [
-          text("size", "greater_or_equal", "5"),
-          text("size", "not_equals", "9"),
-        ],
+        filters: [text("size", "gte", "5"), text("size", "neq", "9")],
       }).text,
     ).toBe("t.size >= $1::bigint AND t.size <> $2::bigint");
   });
@@ -157,7 +154,7 @@ describe("the SQL of a text filter", () => {
     expect(
       where({ filters: [text("name", "not_contains", "gift")] }).text,
     ).toBe("t.name NOT ILIKE $1");
-    expect(where({ filters: [text("note", "not_equals", "50%")] })).toEqual({
+    expect(where({ filters: [text("note", "neq", "50%")] })).toEqual({
       text: "t.note IS DISTINCT FROM $1",
       values: ["50%"],
     });
@@ -181,7 +178,7 @@ describe("the SQL of the new field types", () => {
   test("an overlap is one array parameter", () => {
     expect(
       where({
-        filters: [{ field: "tags", op: "any_of", values: ["red", "blue"] }],
+        filters: [{ field: "tags", op: "in", values: ["red", "blue"] }],
       }),
     ).toEqual({
       text: "t.tags && $1::text[]",
@@ -192,7 +189,7 @@ describe("the SQL of the new field types", () => {
   test("a boolean is cast, and a blank is IS NULL", () => {
     expect(
       where({
-        filters: [{ field: "starred", op: "any_of", values: ["true"] }],
+        filters: [{ field: "starred", op: "in", values: ["true"] }],
       }),
     ).toEqual({
       text: "t.starred = $1::boolean",
@@ -201,7 +198,7 @@ describe("the SQL of the new field types", () => {
     expect(
       where({
         filters: [
-          { field: "folder_id", op: "any_of", values: [FOLDER] },
+          { field: "folder_id", op: "in", values: [FOLDER] },
           { field: "deleted_at", op: "blank" },
         ],
       }).text,
@@ -220,11 +217,11 @@ describe("the SQL of the new field types", () => {
     const query: QueryState = {
       ...BASE,
       filters: [
-        { field: "starred", op: "any_of", values: ["false"] },
+        { field: "starred", op: "in", values: ["false"] },
         { field: "size", op: "not_between", min: "1", max: "9" },
-        text("due", "greater_than", "2026-01-01"),
+        text("due", "gt", "2026-01-01"),
         text("note", "ends_with", ".pdf"),
-        { field: "labels", op: "any_of", values: ["a"] },
+        { field: "labels", op: "in", values: ["a"] },
       ],
     };
     const decoded = decodeQuery(DEF, encodeQuery(DEF, query));
@@ -288,7 +285,7 @@ describe("on the declared indexes only", () => {
     const filters: Filter[] = [
       { field: "deleted_at", op: "blank" },
       text("note", "contains", "gift"),
-      { field: "size", op: "greater_than", value: "1" },
+      { field: "size", op: "gt", value: "1" },
     ];
     for (const filter of filters) {
       const { calls, execute } = recording(() => []);

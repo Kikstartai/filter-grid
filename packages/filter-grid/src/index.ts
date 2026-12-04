@@ -45,6 +45,7 @@ export type {
   GridFeature,
   GridFeatures,
   GridFunctions,
+  ServerSourceOptions,
   GroupHeader,
   GroupsResult,
   OptionSearch,
@@ -75,10 +76,17 @@ export {
 export {
   DATE_PRESETS,
   isDatePreset,
-  resolveDatePreset,
-  type DateBounds,
+  resolvePresetDays,
   type DatePreset,
+  type DayRange,
 } from "./model/date-presets.ts";
+export {
+  addDays,
+  getZoneDay,
+  isValidTimeZone,
+  resolveTimeZone,
+  toZoneStart,
+} from "./model/time-zone.ts";
 export {
   DEFAULT_MAX_VALUES,
   FIELD_RENDERS,
@@ -179,7 +187,6 @@ export {
   isPointBounds,
   listKeptValues,
   matchesFilter,
-  toDayBound,
   toFilterBounds,
   toNumberBound,
   type FilterBounds,

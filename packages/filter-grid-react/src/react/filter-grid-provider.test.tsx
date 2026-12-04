@@ -45,11 +45,11 @@ const source = createMemorySource(DEF, TEST_ROWS);
 const CAPABILITIES = source.capabilities;
 
 function statusAnyOf(values: string[]): Filter {
-  return { field: "status", op: "any_of", values };
+  return { field: "status", op: "in", values };
 }
 
 function regionAnyOf(values: string[]): Filter {
-  return { field: "region", op: "any_of", values };
+  return { field: "region", op: "in", values };
 }
 
 function Readout() {
@@ -115,7 +115,7 @@ describe("the URL parsers", () => {
       "layout",
       "edit",
     ]);
-    expect(filterKeys).toContain("f.status.any_of");
+    expect(filterKeys).toContain("f.status.in");
     expect(filterKeys).toContain("f.total.between");
     expect(filterKeys).toContain("f.note.blank");
     expect(filterKeys).not.toContain("f.name.blank");
@@ -126,7 +126,7 @@ describe("the URL parsers", () => {
       query: {
         ...BASE,
         filters: [
-          { field: "total", op: "greater_or_equal" as const, value: "100" },
+          { field: "total", op: "gte" as const, value: "100" },
           statusAnyOf(["open", "done"]),
           regionAnyOf(["north"]),
         ],
@@ -142,9 +142,9 @@ describe("the URL parsers", () => {
           ops.map((op) => [`f.${field}.${op}`, []]),
         ),
       ),
-      "f.status.any_of": ["open", "done"],
-      "f.region.any_of": ["north"],
-      "f.total.greater_or_equal": ["100"],
+      "f.status.in": ["open", "done"],
+      "f.region.in": ["north"],
+      "f.total.gte": ["100"],
       match: null,
       group: null,
       q: null,
@@ -169,7 +169,7 @@ describe("the provider under a nuqs adapter", () => {
   test("it starts from the URL, with several values, a sort and a layout", () => {
     expect(
       renderAt(
-        "?f.status.any_of=open&f.status.any_of=done&sort=total.asc&layout=board",
+        "?f.status.in=open&f.status.in=done&sort=total.asc&layout=board",
       ),
     ).toEqual({
       query: {
@@ -186,16 +186,13 @@ describe("the provider under a nuqs adapter", () => {
   });
 
   test("a URL nothing answers falls back to the default query", () => {
-    expect(renderAt("?f.status.any_of=nope&sort=total.asc").query).toEqual(
-      BASE,
-    );
+    expect(renderAt("?f.status.in=nope&sort=total.asc").query).toEqual(BASE);
     expect(renderAt("?sort=missing.asc").query).toEqual(BASE);
   });
 
   test("a parameter the def does not own is left alone", () => {
     expect(
-      renderAt("?utm_source=mail&f.unknown.any_of=x&f.status=open&q=name")
-        .query,
+      renderAt("?utm_source=mail&f.unknown.in=x&f.status=open&q=name").query,
     ).toEqual({
       ...BASE,
       search: "name",
@@ -240,7 +237,7 @@ describe("two grids on one page", () => {
 
   test("each provider reads its own keys from one URL", () => {
     const [first, second] = readAll(
-      <NuqsTestingAdapter searchParams="?a.f.status.any_of=open&a.q=acme&b.f.status.any_of=done&b.layout=list&q=stray">
+      <NuqsTestingAdapter searchParams="?a.f.status.in=open&a.q=acme&b.f.status.in=done&b.layout=list&q=stray">
         <FilterGridProvider
           def={DEF}
           rows={TEST_ROWS}
@@ -286,9 +283,9 @@ describe("two grids on one page", () => {
     );
     expect(first.store.getQuery()).toEqual({ ...BASE, search: "acme" });
     expect(toQueryString(CAPABILITIES, url, "a")).toBe("q=acme&layout=board");
-    expect(toQueryString(CAPABILITIES, url, "b")).toBe("f.status.any_of=done");
+    expect(toQueryString(CAPABILITIES, url, "b")).toBe("f.status.in=done");
     expect(url["a.q"]).toBe("acme");
-    expect(url["b.f.status.any_of"]).toEqual(["done"]);
+    expect(url["b.f.status.in"]).toEqual(["done"]);
     expect(url.q).toBeUndefined();
   });
 });
@@ -353,7 +350,7 @@ describe("the static provider", () => {
           def={DEF}
           rows={TEST_ROWS}
           urlPrefix="b"
-          queryString="f.region.any_of=north&b.f.region.any_of=south&b.layout=list"
+          queryString="f.region.in=north&b.f.region.in=south&b.layout=list"
           columnPersistence={NO_PERSISTENCE}
         >
           <Readout />
@@ -371,7 +368,7 @@ describe("the static provider", () => {
         <StaticFilterGridProvider
           def={DEF}
           rows={TEST_ROWS}
-          queryString="f.region.any_of=south&layout=list"
+          queryString="f.region.in=south&layout=list"
           columnPersistence={NO_PERSISTENCE}
         >
           <Readout />

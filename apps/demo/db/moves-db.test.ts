@@ -53,7 +53,7 @@ const MANUAL = decodeQuery(DEF, new URLSearchParams("sort=rank.asc"));
 function laneQuery(team: string): QueryState {
   return {
     ...MANUAL,
-    filters: [{ field: "team", op: "any_of", values: [team] }],
+    filters: [{ field: "team", op: "in", values: [team] }],
   };
 }
 

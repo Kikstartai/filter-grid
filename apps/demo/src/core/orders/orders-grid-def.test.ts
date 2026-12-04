@@ -89,7 +89,7 @@ describe("orders grid def", () => {
       validateIndexedFields(
         ORDERS_SERVER_DEF,
         query(
-          "f.status_code.none_of=paid&f.region.not_equals=x&f.customer_name.contains=smi&match=any&q=acme&sort=total.asc",
+          "f.status_code.none_of=paid&f.region.neq=x&f.customer_name.contains=smi&match=any&q=acme&sort=total.asc",
         ),
       ),
     ).toBeNull();

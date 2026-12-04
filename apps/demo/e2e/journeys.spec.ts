@@ -50,7 +50,7 @@ test.describe("orders, with every operation running live", () => {
     );
     const exact = page.locator("[data-count-exact]");
     await expect(exact).toBeEnabled();
-    const rows = await exactCount(page, "f.status_code.any_of=paid");
+    const rows = await exactCount(page, "f.status_code.in=paid");
     await exact.click();
     await expect(countValue(page)).toHaveAttribute(
       "data-count-source",
@@ -65,7 +65,7 @@ test.describe("orders, with every operation running live", () => {
   }) => {
     await openGrid(page, "/orders");
     await bar(page).locator('[data-filter="total.op"]').click();
-    const option = page.locator('[data-option="not_equals"]:visible');
+    const option = page.locator('[data-option="neq"]:visible');
     await expect(option).not.toHaveAttribute("data-disabled", "");
     await expect(option.locator("[data-option-reason]")).toHaveCount(0);
     await option.click();
@@ -75,10 +75,8 @@ test.describe("orders, with every operation running live", () => {
     const value = bar(page).locator('[data-filter="total.value"]');
     await value.fill("1000");
     await value.press("Enter");
-    await expect(page).toHaveURL(/f\.total\.not_equals=100000/);
-    await expect(
-      page.locator('[data-chip="filter:total:not_equals"]'),
-    ).toBeVisible();
+    await expect(page).toHaveURL(/f\.total\.neq=100000/);
+    await expect(page.locator('[data-chip="filter:total:neq"]')).toBeVisible();
     await expect(countValue(page)).toHaveText(/^10.000\+ rows$/);
     await expect(page.locator("[data-feed-state=error]")).toHaveCount(0);
   });
@@ -86,10 +84,7 @@ test.describe("orders, with every operation running live", () => {
   test("journey 3: Match any and the search are reached by Tab and take the keyboard", async ({
     page,
   }) => {
-    await openGrid(
-      page,
-      "/orders?f.status_code.any_of=failed&f.channel.any_of=phone",
-    );
+    await openGrid(page, "/orders?f.status_code.in=failed&f.channel.in=phone");
     await page.locator("[data-count]").click();
     const searchBox = bar(page).locator("[data-filter=search]");
     await tabTo(page, searchBox);
@@ -114,13 +109,11 @@ test.describe("orders, with every operation running live", () => {
     page,
   }) => {
     const answered = await page.request.get(
-      "/api/orders?f.total.not_equals=100000&limit=5",
+      "/api/orders?f.total.neq=100000&limit=5",
     );
     expect(answered.status()).toBe(200);
-    await openGrid(page, "/orders?f.total.not_equals=100000");
-    await expect(
-      page.locator('[data-chip="filter:total:not_equals"]'),
-    ).toBeVisible();
+    await openGrid(page, "/orders?f.total.neq=100000");
+    await expect(page.locator('[data-chip="filter:total:neq"]')).toBeVisible();
     await expect(countValue(page)).toHaveText(/^10.000\+ rows$/);
     await expect(page.getByText("Application error")).toHaveCount(0);
 

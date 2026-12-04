@@ -30,13 +30,13 @@ test.describe("the redesign's journeys on /orders", () => {
     await page.keyboard.press("Escape");
     await sidebar(page).locator("[data-slot=drawer-close]").last().click();
     await expect(sidebar(page)).toBeHidden();
-    await expect(page).toHaveURL(/f\.status_code\.any_of=paid/);
+    await expect(page).toHaveURL(/f\.status_code\.in=paid/);
     await expect
       .poll(async () => [...new Set(await listCells(page, "status_code"))])
       .toEqual(["Paid"]);
     await page.waitForLoadState("networkidle");
     expect(watched.rows).toHaveLength(1);
-    expect(watched.rows[0]).toContain("f.status_code.any_of=paid");
+    expect(watched.rows[0]).toContain("f.status_code.in=paid");
   });
 
   test("journey 2: a header sort and Back each take one rows request, and Back writes nothing", async ({

@@ -12,6 +12,6 @@ test("the application's cells, kept apart from the def, draw in the grid, the ca
   await openGrid(page, "/features");
   await expect(page.locator("a.qg-link-cell").first()).toHaveAttribute(
     "href",
-    /^\/memory\?f\.assignee\.any_of=/,
+    /^\/memory\?f\.assignee\.in=/,
   );
 });

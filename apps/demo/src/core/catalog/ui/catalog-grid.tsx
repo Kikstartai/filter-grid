@@ -112,7 +112,7 @@ export function CatalogGrid() {
             chips={[
               {
                 id: "category",
-                type: "equals",
+                type: "eq",
                 label: "Category:",
                 values: categories.map((category) => ({
                   id: category,

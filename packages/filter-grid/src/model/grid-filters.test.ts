@@ -71,12 +71,9 @@ describe("the def's filters", () => {
   test("a fixed operator is the only one offered, and none when the grid does not allow it", () => {
     const [region] = listGridFilters(MARKED);
     const fixed = { ...region, operator: "between" as const };
-    expect(listFilterOps(["equals", "between"], fixed)).toEqual(["between"]);
-    expect(listFilterOps(["equals"], fixed)).toEqual([]);
-    expect(listFilterOps(["equals", "between"], region)).toEqual([
-      "equals",
-      "between",
-    ]);
+    expect(listFilterOps(["eq", "between"], fixed)).toEqual(["between"]);
+    expect(listFilterOps(["eq"], fixed)).toEqual([]);
+    expect(listFilterOps(["eq", "between"], region)).toEqual(["eq", "between"]);
   });
 
   test("the entry's label replaces the field's", () => {
@@ -118,11 +115,11 @@ describe("a required filter", () => {
     const capabilities = listGridCapabilities(def, true);
     const base = defaultQuery(def);
     expect(withRequiredFilters(def, base, capabilities).filters).toEqual([
-      { field: "status", op: "any_of", values: ["open"] },
+      { field: "status", op: "in", values: ["open"] },
     ]);
     const chosen = {
       ...base,
-      filters: [{ field: "status", op: "any_of" as const, values: ["done"] }],
+      filters: [{ field: "status", op: "in" as const, values: ["done"] }],
     };
     expect(withRequiredFilters(def, chosen, capabilities)).toBe(chosen);
   });
@@ -152,7 +149,7 @@ describe("a required filter in the query store", () => {
     );
     store.dispatch({
       type: "setFilter",
-      filter: { field: "region", op: "any_of", values: ["north"] },
+      filter: { field: "region", op: "in", values: ["north"] },
     });
     store.dispatch({ type: "reset" });
     expect(seen).toEqual(["status,region", "status"]);

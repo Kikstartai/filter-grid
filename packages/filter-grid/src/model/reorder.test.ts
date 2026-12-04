@@ -110,7 +110,7 @@ describe("the reorder state", () => {
         DEF,
         {
           ...MANUAL,
-          filters: [{ field: "status", op: "any_of", values: ["open"] }],
+          filters: [{ field: "status", op: "in", values: ["open"] }],
         },
         true,
       )?.mode,

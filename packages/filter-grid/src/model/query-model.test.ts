@@ -28,12 +28,12 @@ import { validateQueryValues } from "./query-validate.ts";
 
 const BASE = defaultQuery(TEST_DEF);
 const BOUND_OPS: FilterOp[] = [
-  "equals",
-  "not_equals",
-  "greater_than",
-  "greater_or_equal",
-  "less_than",
-  "less_or_equal",
+  "eq",
+  "neq",
+  "gt",
+  "gte",
+  "lt",
+  "lte",
   "between",
   "not_between",
 ];
@@ -45,13 +45,13 @@ const SERVER: DataSourceCapabilities = {
     query.filters.every(
       (filter) =>
         filter.field === "status" &&
-        filter.op === "any_of" &&
+        filter.op === "in" &&
         "values" in filter &&
         filter.values.length === 1,
     ),
   filterOps: {
-    status: ["any_of"],
-    region: ["any_of"],
+    status: ["in"],
+    region: ["in"],
     created_at: ["between"],
     total: ["between"],
   },
@@ -74,11 +74,11 @@ describe("filter operators", () => {
     expect(opsOf(SERVER)).toEqual({
       created_at: ["between"],
       total: ["between"],
-      status: ["any_of"],
-      region: ["any_of"],
+      status: ["in"],
+      region: ["in"],
     });
-    expect(opsOf({ ...SERVER, filterOps: { name: ["equals"] } })).toEqual({
-      name: ["equals"],
+    expect(opsOf({ ...SERVER, filterOps: { name: ["eq"] } })).toEqual({
+      name: ["eq"],
     });
   });
 
@@ -92,20 +92,20 @@ describe("filter operators", () => {
 
   test("on a client grid every field is filterable, by its type and options", () => {
     const text: FilterOp[] = [
-      "equals",
-      "not_equals",
+      "eq",
+      "neq",
       "contains",
       "not_contains",
       "starts_with",
       "ends_with",
     ];
     expect(opsOf(listGridCapabilities(TEST_DEF, true))).toEqual({
-      id: ["any_of", "none_of"],
+      id: ["in", "none_of"],
       number: BOUND_OPS,
       created_at: BOUND_OPS,
       total: BOUND_OPS,
-      status: ["any_of"],
-      region: ["any_of"],
+      status: ["in"],
+      region: ["in"],
       name: text,
       note: [...text, "blank", "not_blank"],
     });
@@ -120,7 +120,7 @@ describe("actions", () => {
         BASE,
         {
           type: "setFilter",
-          filter: { field: "region", op: "any_of", values: ["north"] },
+          filter: { field: "region", op: "in", values: ["north"] },
         },
         CAPPED,
       ),
@@ -135,14 +135,14 @@ describe("actions", () => {
         type: "setFilter",
         filter: {
           field: "status",
-          op: "any_of",
+          op: "in",
           values: ["open", "done", "open"],
         },
       },
       MEMORY,
     );
     expect(set.filters).toEqual([
-      { field: "status", op: "any_of", values: ["open", "done"] },
+      { field: "status", op: "in", values: ["open", "done"] },
     ]);
     const one = applyAction(
       TEST_DEF,
@@ -151,7 +151,7 @@ describe("actions", () => {
       MEMORY,
     );
     expect(one.filters).toEqual([
-      { field: "status", op: "any_of", values: ["done"] },
+      { field: "status", op: "in", values: ["done"] },
     ]);
     const none = applyAction(
       TEST_DEF,
@@ -176,7 +176,7 @@ describe("actions", () => {
         BASE,
         {
           type: "setFilter",
-          filter: { field: "status", op: "any_of", values: ["open", "done"] },
+          filter: { field: "status", op: "in", values: ["open", "done"] },
         },
         context,
       ),
@@ -187,17 +187,17 @@ describe("actions", () => {
         BASE,
         {
           type: "setFilter",
-          filter: { field: "status", op: "any_of", values: ["open"] },
+          filter: { field: "status", op: "in", values: ["open"] },
         },
         context,
       ).filters,
-    ).toEqual([{ field: "status", op: "any_of", values: ["open"] }]);
+    ).toEqual([{ field: "status", op: "in", values: ["open"] }]);
   });
 
   test("an empty value list clears the field", () => {
     const set: QueryState = {
       ...BASE,
-      filters: [{ field: "status", op: "any_of", values: ["open"] }],
+      filters: [{ field: "status", op: "in", values: ["open"] }],
     };
     expect(
       applyAction(
@@ -205,7 +205,7 @@ describe("actions", () => {
         set,
         {
           type: "setFilter",
-          filter: { field: "status", op: "any_of", values: [] },
+          filter: { field: "status", op: "in", values: [] },
         },
         MEMORY,
       ).filters,
@@ -214,9 +214,9 @@ describe("actions", () => {
 
   test("any of is allowed only where the capabilities answer it", () => {
     const capped = listAvailability(TEST_DEF, BASE, CAPPED);
-    expect(listAvailableFields(capped, "any_of")).toEqual(["status"]);
+    expect(listAvailableFields(capped, "in")).toEqual(["status"]);
     const memory = listAvailability(TEST_DEF, BASE, MEMORY);
-    expect(listAvailableFields(memory, "any_of")).toEqual([
+    expect(listAvailableFields(memory, "in")).toEqual([
       "id",
       "status",
       "region",
@@ -238,7 +238,7 @@ describe("actions", () => {
 describe("the reason a control is unavailable", () => {
   const byTotal: QueryState = {
     ...BASE,
-    filters: [{ field: "status", op: "any_of", values: ["open"] }],
+    filters: [{ field: "status", op: "in", values: ["open"] }],
     sort: [{ field: "total", direction: "desc" }],
   };
 
@@ -247,9 +247,9 @@ describe("the reason a control is unavailable", () => {
       explainUnavailable(byTotal, {
         type: "filter",
         field: "region",
-        op: "any_of",
+        op: "in",
       }),
-    ).toEqual({ code: "unavailable", field: "region", op: "any_of" });
+    ).toEqual({ code: "unavailable", field: "region", op: "in" });
     expect(
       explainUnavailable(byTotal, { type: "sort", field: "name" }),
     ).toEqual({ code: "unavailable", field: "name", op: null });
@@ -264,16 +264,16 @@ describe("the memory source", () => {
     const busy: QueryState = {
       ...BASE,
       filters: [
-        { field: "status", op: "any_of", values: ["open", "done"] },
-        { field: "region", op: "any_of", values: ["north"] },
-        { field: "total", op: "greater_or_equal", value: "1" },
+        { field: "status", op: "in", values: ["open", "done"] },
+        { field: "region", op: "in", values: ["north"] },
+        { field: "total", op: "gte", value: "1" },
       ],
       search: "abc",
       sort: [{ field: "name", direction: "asc" }],
     };
     expect(MEMORY.allows(busy)).toBe(true);
     const availability = listAvailability(TEST_DEF, busy, MEMORY);
-    expect(listAvailableFields(availability, "any_of")).toEqual([
+    expect(listAvailableFields(availability, "in")).toEqual([
       "id",
       "status",
       "region",
@@ -326,7 +326,7 @@ describe("the memory source", () => {
     store.dispatch({ type: "setSort", field: "name", direction: "asc" });
     store.dispatch({
       type: "setFilter",
-      filter: { field: "region", op: "any_of", values: ["north"] },
+      filter: { field: "region", op: "in", values: ["north"] },
     });
     store.dispatch({
       type: "setFilter",
@@ -334,7 +334,7 @@ describe("the memory source", () => {
     });
     expect(store.getQuery()).toMatchObject({
       filters: [
-        { field: "region", op: "any_of", values: ["north"] },
+        { field: "region", op: "in", values: ["north"] },
         { field: "total", op: "between", min: "5", max: "9" },
       ],
       sort: [{ field: "name", direction: "asc" }],
@@ -348,7 +348,7 @@ describe("the store and browser history", () => {
     expect(store.getHistoryWrite()).toBe("replace");
     store.dispatch({
       type: "setFilter",
-      filter: { field: "status", op: "any_of", values: ["open"] },
+      filter: { field: "status", op: "in", values: ["open"] },
     });
     expect(store.getHistoryWrite()).toBe("push");
     store.dispatch({ type: "setSearch", value: "abc" });
@@ -370,7 +370,7 @@ describe("the store and browser history", () => {
     store.setLayout("board");
     const next: QueryState = {
       ...BASE,
-      filters: [{ field: "region", op: "any_of", values: ["north"] }],
+      filters: [{ field: "region", op: "in", values: ["north"] }],
     };
     store.replace(next, "list");
     expect(store.getQuery()).toEqual(next);
@@ -385,11 +385,11 @@ describe("the store and browser history", () => {
     const store = createQueryStore(TEST_DEF, MEMORY, BASE);
     store.dispatch({
       type: "setFilter",
-      filter: { field: "status", op: "any_of", values: ["open"] },
+      filter: { field: "status", op: "in", values: ["open"] },
     });
     const before = store.getQuery();
     const listOpen = (): QueryState["filters"] => [
-      { field: "status", op: "any_of", values: ["open"] },
+      { field: "status", op: "in", values: ["open"] },
     ];
     store.replace({ ...before, filters: listOpen() }, "board");
     expect(store.getQuery()).toBe(before);
@@ -410,17 +410,17 @@ describe("the store and browser history", () => {
     const store = createQueryStore(TEST_DEF, SERVER, BASE);
     store.replace({
       ...BASE,
-      filters: [{ field: "region", op: "any_of", values: ["north"] }],
+      filters: [{ field: "region", op: "in", values: ["north"] }],
     });
     expect(store.getQuery()).toEqual(BASE);
     store.replace({
       ...BASE,
-      filters: [{ field: "status", op: "any_of", values: ["nope"] }],
+      filters: [{ field: "status", op: "in", values: ["nope"] }],
     });
     expect(store.getQuery()).toEqual(BASE);
     const open: QueryState = {
       ...BASE,
-      filters: [{ field: "status", op: "any_of", values: ["open"] }],
+      filters: [{ field: "status", op: "in", values: ["open"] }],
     };
     store.replace(open);
     expect(store.getQuery()).toEqual(open);
@@ -428,7 +428,7 @@ describe("the store and browser history", () => {
       createQueryStore(TEST_DEF, SERVER, {
         ...BASE,
         sort: [{ field: "missing", direction: "asc" }],
-        filters: [{ field: "region", op: "any_of", values: ["north"] }],
+        filters: [{ field: "region", op: "in", values: ["north"] }],
       }).getQuery(),
     ).toEqual(BASE);
   });
@@ -439,15 +439,15 @@ describe("the URL", () => {
     const query: QueryState = {
       ...BASE,
       filters: [
-        { field: "status", op: "any_of", values: ["open"] },
-        { field: "total", op: "greater_or_equal", value: "100" },
+        { field: "status", op: "in", values: ["open"] },
+        { field: "total", op: "gte", value: "100" },
       ],
       sort: [{ field: "total", direction: "asc" }],
       cursor: "abc",
     };
     const params = encodeQuery(TEST_DEF, query);
     expect(params.toString()).toBe(
-      "f.status.any_of=open&f.total.greater_or_equal=100&sort=total.asc&cursor=abc",
+      "f.status.in=open&f.total.gte=100&sort=total.asc&cursor=abc",
     );
     expect(decodeQuery(TEST_DEF, params)).toEqual(query);
   });
@@ -456,28 +456,28 @@ describe("the URL", () => {
     const query: QueryState = {
       ...BASE,
       filters: [
-        { field: "status", op: "any_of", values: ["open", "done"] },
-        { field: "region", op: "any_of", values: ["north"] },
+        { field: "status", op: "in", values: ["open", "done"] },
+        { field: "region", op: "in", values: ["north"] },
       ],
     };
     const params = encodeQuery(TEST_DEF, query);
     expect(params.toString()).toBe(
-      "f.status.any_of=open&f.status.any_of=done&f.region.any_of=north",
+      "f.status.in=open&f.status.in=done&f.region.in=north",
     );
     expect(decodeQuery(TEST_DEF, params)).toEqual(query);
     expect(
       decodeQuery(
         TEST_DEF,
-        new URLSearchParams("f.status.any_of=open&f.status.any_of=open"),
+        new URLSearchParams("f.status.in=open&f.status.in=open"),
       ).filters,
-    ).toEqual([{ field: "status", op: "any_of", values: ["open"] }]);
+    ).toEqual([{ field: "status", op: "in", values: ["open"] }]);
   });
 
   test("the keys a grid can put in the URL are the ones its capabilities allow", () => {
     const keys = listQueryKeys(SERVER);
     expect(keys.map((key) => key.name)).toEqual([
-      "f.status.any_of",
-      "f.region.any_of",
+      "f.status.in",
+      "f.region.in",
       "f.created_at.between",
       "f.total.between",
       "q",
@@ -485,8 +485,8 @@ describe("the URL", () => {
       "cursor",
     ]);
     expect(keys.filter((key) => key.repeated).map((key) => key.name)).toEqual([
-      "f.status.any_of",
-      "f.region.any_of",
+      "f.status.in",
+      "f.region.in",
       "f.created_at.between",
       "f.total.between",
     ]);
@@ -495,7 +495,7 @@ describe("the URL", () => {
   test("a field named like an object internal is just an unknown field", () => {
     const decoded = decodeQuery(
       TEST_DEF,
-      new URLSearchParams("f.__proto__.any_of=x&f.constructor.any_of=y"),
+      new URLSearchParams("f.__proto__.in=x&f.constructor.in=y"),
     );
     expect(decoded.filters.map((filter) => filter.field)).toEqual([
       "__proto__",
@@ -521,13 +521,13 @@ describe("values", () => {
     expect(
       validateQueryValues(TEST_DEF, {
         ...BASE,
-        filters: [{ field: "status", op: "any_of", values: ["nope"] }],
+        filters: [{ field: "status", op: "in", values: ["nope"] }],
       }),
     ).toEqual({ code: "invalid_value", params: { field: "status" } });
     expect(
       validateQueryValues(TEST_DEF, {
         ...BASE,
-        filters: [{ field: "missing", op: "any_of", values: ["x"] }],
+        filters: [{ field: "missing", op: "in", values: ["x"] }],
       }),
     ).toEqual({ code: "unknown_field", params: { field: "missing" } });
     expect(validateQueryValues(TEST_DEF, { ...BASE, search: "ab" })).toEqual({
@@ -546,13 +546,13 @@ describe("values", () => {
     expect(
       validateQueryValues(TEST_DEF, {
         ...BASE,
-        filters: [{ field: "id", op: "any_of", values: ids }],
+        filters: [{ field: "id", op: "in", values: ids }],
       }),
     ).toEqual({ code: "too_many_values", params: { field: "id", max: 20 } });
     expect(
       validateQueryValues(TEST_DEF, {
         ...BASE,
-        filters: [{ field: "id", op: "any_of", values: ids.slice(0, 20) }],
+        filters: [{ field: "id", op: "in", values: ids.slice(0, 20) }],
       }),
     ).toBeNull();
     const capped = {
@@ -564,13 +564,13 @@ describe("values", () => {
     expect(
       validateQueryValues(capped, {
         ...BASE,
-        filters: [{ field: "status", op: "any_of", values: ["open", "done"] }],
+        filters: [{ field: "status", op: "in", values: ["open", "done"] }],
       }),
     ).toEqual({ code: "too_many_values", params: { field: "status", max: 1 } });
     expect(
       validateQueryValues(TEST_DEF, {
         ...BASE,
-        filters: [{ field: "status", op: "any_of", values: [] }],
+        filters: [{ field: "status", op: "in", values: [] }],
       }),
     ).toEqual({ code: "invalid_value", params: { field: "status" } });
   });
@@ -581,18 +581,18 @@ describe("chips", () => {
     const query: QueryState = {
       ...BASE,
       filters: [
-        { field: "status", op: "any_of", values: ["open", "done"] },
-        { field: "total", op: "greater_or_equal", value: "1000" },
+        { field: "status", op: "in", values: ["open", "done"] },
+        { field: "total", op: "gte", value: "1000" },
       ],
       sort: [{ field: "total", direction: "asc" }],
     };
     const chips = listFilterChips(TEST_DEF, query);
     expect(chips).toEqual([
       {
-        id: "filter:status:any_of",
+        id: "filter:status:in",
         type: "filter",
         field: "status",
-        op: "any_of",
+        op: "in",
         operands: [],
         preset: null,
         values: [
@@ -620,10 +620,10 @@ describe("chips", () => {
         clear: { type: "removeFilter", field: "status", at: 0 },
       },
       {
-        id: "filter:total:greater_or_equal",
+        id: "filter:total:gte",
         type: "filter",
         field: "total",
-        op: "greater_or_equal",
+        op: "gte",
         operands: ["10.00"],
         preset: null,
         values: [],

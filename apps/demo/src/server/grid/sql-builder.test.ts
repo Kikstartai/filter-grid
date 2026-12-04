@@ -65,7 +65,7 @@ describe("buildPageSql", () => {
   test("a cursor becomes a row comparison after the filters", () => {
     const query: QueryState = {
       ...BASE,
-      filters: [{ field: "status", op: "any_of", values: ["open"] }],
+      filters: [{ field: "status", op: "in", values: ["open"] }],
       sort: BY_TOTAL,
       cursor: encodeCursor({ sortValues: ["1200"], id: ID }),
     };
@@ -93,8 +93,8 @@ describe("buildPageSql", () => {
     const query: QueryState = {
       ...BASE,
       filters: [
-        { field: "status", op: "any_of", values: ["open", "done"] },
-        { field: "region", op: "any_of", values: ["north"] },
+        { field: "status", op: "in", values: ["open", "done"] },
+        { field: "region", op: "in", values: ["north"] },
       ],
     };
     const page = buildPageSql(
@@ -111,7 +111,7 @@ describe("buildPageSql", () => {
     expect(page.values).toEqual([["open", "done"], "north"]);
     const count = buildCappedCountSql(TEST_DEF, {
       ...BASE,
-      filters: [{ field: "status", op: "any_of", values: ["open", "done"] }],
+      filters: [{ field: "status", op: "in", values: ["open", "done"] }],
     });
     expect(count.text).toContain(
       "WHERE t.status = ANY($1::text[]) LIMIT 10001",
@@ -128,7 +128,7 @@ describe("buildPageSql", () => {
     };
     const query: QueryState = {
       ...BASE,
-      filters: [{ field: "status", op: "any_of", values: ["open", "done"] }],
+      filters: [{ field: "status", op: "in", values: ["open", "done"] }],
     };
     let refusal: unknown = null;
     try {
@@ -153,7 +153,7 @@ describe("buildPageSql", () => {
       expect(
         buildPageSql(
           single,
-          { ...BASE, filters: [{ field: "status", op: "any_of", values }] },
+          { ...BASE, filters: [{ field: "status", op: "in", values }] },
           10,
         ).values,
       ).toEqual([values.length === 1 ? "open" : values]);
@@ -199,7 +199,7 @@ describe("buildPageSql", () => {
   test("a filter on a field no index names is refused by every statement with filter_not_indexed and the field", () => {
     const query: QueryState = {
       ...BASE,
-      filters: [{ field: "name", op: "not_equals", value: "acme" }],
+      filters: [{ field: "name", op: "neq", value: "acme" }],
       sort: BY_TOTAL,
     };
     const statements = [
@@ -238,7 +238,7 @@ describe("buildPageSql", () => {
   test("a filter on a field an index names only in its sort, or as its text index, passes the check", () => {
     const sorted: QueryState = {
       ...BASE,
-      filters: [{ field: "total", op: "greater_or_equal", value: "100" }],
+      filters: [{ field: "total", op: "gte", value: "100" }],
     };
     expect(buildPageSql(TEST_DEF, sorted, 10).text).toContain(
       "WHERE t.total >= $1::bigint ORDER BY",
@@ -263,7 +263,7 @@ describe("buildPageSql", () => {
     });
     const query: QueryState = {
       ...BASE,
-      filters: [{ field: "position", op: "greater_than", value: "1" }],
+      filters: [{ field: "position", op: "gt", value: "1" }],
       sort: [{ field: "position", direction: "asc" }],
     };
     expect(buildPageSql(def, query, 10).text).toContain(
@@ -284,7 +284,7 @@ describe("buildPageSql", () => {
         TEST_DEF,
         {
           ...BASE,
-          filters: [{ field: "status", op: "any_of", values: ["x' OR 1=1"] }],
+          filters: [{ field: "status", op: "in", values: ["x' OR 1=1"] }],
         },
         10,
       ),
@@ -320,7 +320,7 @@ describe("counts and totals", () => {
   test("the totals sum every total field over every matching row", () => {
     const query: QueryState = {
       ...BASE,
-      filters: [{ field: "region", op: "any_of", values: ["north"] }],
+      filters: [{ field: "region", op: "in", values: ["north"] }],
     };
     expect(buildTotalSql(OPEN_DEF, query)).toEqual({
       text: "SELECT count(*)::float8 AS count, coalesce(sum(t.total), 0)::float8 AS total_sum, coalesce(sum(t.number), 0)::float8 AS number_sum FROM things t WHERE t.region = $1::text",
@@ -335,8 +335,8 @@ describe("counts and totals", () => {
     const query: QueryState = {
       ...BASE,
       filters: [
-        { field: "status", op: "any_of", values: ["open"] },
-        { field: "region", op: "any_of", values: ["north"] },
+        { field: "status", op: "in", values: ["open"] },
+        { field: "region", op: "in", values: ["north"] },
       ],
     };
     expect(buildFacetSql(OPEN_DEF, query, "status")).toEqual({
@@ -509,7 +509,7 @@ describe("blank values", () => {
   test("blank beside real values is one OR group, so the other filters still AND", () => {
     const one = buildPageSql(
       def,
-      withFilter({ field: "region", op: "any_of", values: [null, "north"] }),
+      withFilter({ field: "region", op: "in", values: [null, "north"] }),
       50,
     );
     expect(one.text).toContain(
@@ -520,7 +520,7 @@ describe("blank values", () => {
       def,
       withFilter({
         field: "region",
-        op: "any_of",
+        op: "in",
         values: ["north", null, "south"],
       }),
       50,
@@ -538,7 +538,7 @@ describe("blank values", () => {
     expect(() =>
       buildPageSql(
         def,
-        withFilter({ field: "status", op: "any_of", values: [null] }),
+        withFilter({ field: "status", op: "in", values: [null] }),
         50,
       ),
     ).toThrow(QueryRejected);
@@ -631,7 +631,7 @@ describe("the SQL of each operator", () => {
   });
 
   test("text equals is one plain comparison of the trimmed value", () => {
-    expect(where({ field: "name", op: "equals", value: " Ann " })).toEqual({
+    expect(where({ field: "name", op: "eq", value: " Ann " })).toEqual({
       text: "t.name = $1",
       values: ["Ann"],
     });
@@ -654,22 +654,13 @@ describe("the SQL of each operator", () => {
   });
 
   test("number and date equals are one = comparison", () => {
-    expect(where({ field: "total", op: "equals", value: "500" })).toEqual({
+    expect(where({ field: "total", op: "eq", value: "500" })).toEqual({
       text: "t.total = $1::bigint",
       values: ["500"],
     });
-    expect(where({ field: "due", op: "equals", value: "2026-03-03" })).toEqual({
+    expect(where({ field: "due", op: "eq", value: "2026-03-03" })).toEqual({
       text: "t.due = $1::date",
       values: ["2026-03-03"],
-    });
-  });
-
-  test("a datetime equal to a day is bounded by the first and last instants of the day", () => {
-    expect(
-      where({ field: "created_at", op: "equals", value: "2026-03-03" }),
-    ).toEqual({
-      text: "t.created_at >= $1::timestamptz AND t.created_at <= $2::timestamptz",
-      values: ["2026-03-03T00:00:00.000000Z", "2026-03-03T23:59:59.999999Z"],
     });
   });
 
@@ -703,7 +694,7 @@ describe("the SQL of each operator", () => {
   test("more filters than the cap are refused with the cap", () => {
     const filters: Filter[] = Array.from({ length: 21 }, (_, at) => ({
       field: "total",
-      op: "greater_or_equal",
+      op: "gte",
       value: String(at),
     }));
     expect(refusal(...filters)).toMatchObject({
@@ -715,7 +706,7 @@ describe("the SQL of each operator", () => {
 
   test("any of on a choice field no index names is refused with filter_not_indexed", () => {
     expect(
-      refusal({ field: "category", op: "any_of", values: ["a"] }),
+      refusal({ field: "category", op: "in", values: ["a"] }),
     ).toMatchObject({
       error: "not_indexed",
       code: "filter_not_indexed",

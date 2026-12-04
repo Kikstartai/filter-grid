@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import fc from "fast-check";
 
-import { DATE_PRESETS, type DatePreset } from "./date-presets.ts";
 import {
   canExpandNoneOf,
   convertFilter,
@@ -12,8 +11,6 @@ import {
   isPointBounds,
   listKeptValues,
   matchesFilter,
-  resolvePeriod,
-  toDayBound,
   toFilterBounds,
   toNumberBound,
 } from "./filter-values.ts";
@@ -33,7 +30,6 @@ import {
   arbitraryCell,
   arbitraryDay,
   arbitraryFilterOf,
-  arbitraryInstant,
   arbitraryOperand,
   arbitraryTextValue,
   FC_PARAMS,
@@ -49,17 +45,6 @@ const RATE: BaseFieldDef = {
   nullable: true,
 };
 const PRICE: BaseFieldDef = { key: "price", label: "Price", type: "money" };
-const DUE: BaseFieldDef = {
-  key: "due",
-  label: "Due",
-  type: "date",
-  nullable: true,
-};
-const CREATED: BaseFieldDef = {
-  key: "created_at",
-  label: "Created",
-  type: "datetime",
-};
 const NAME: BaseFieldDef = {
   key: "name",
   label: "Name",
@@ -89,7 +74,6 @@ const TAGS: BaseFieldDef = {
   nullable: true,
 };
 
-const START = "2026-03-03T00:00:00.000000Z";
 const END = "2026-03-03T23:59:59.999999Z";
 
 function closed(min: string | null, max: string | null) {
@@ -104,34 +88,28 @@ function list(
   return { field: field.key, op, values };
 }
 
-function toLocalDay(date: Date): string {
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${date.getFullYear()}-${month}-${day}`;
-}
-
 describe("the bounds of a compared filter", () => {
   test("a number keeps its value on each side the operator names", () => {
-    const at = (filter: Filter) => toFilterBounds(SIZE, filter);
-    expect(at({ field: "size", op: "equals", value: "5" })).toEqual(
+    const at = (filter: Filter) => toFilterBounds(filter);
+    expect(at({ field: "size", op: "eq", value: "5" })).toEqual(
       closed("5", "5"),
     );
-    expect(at({ field: "size", op: "not_equals", value: "5" })).toEqual({
+    expect(at({ field: "size", op: "neq", value: "5" })).toEqual({
       ...closed("5", "5"),
       outside: true,
     });
-    expect(at({ field: "size", op: "greater_than", value: "5" })).toEqual({
+    expect(at({ field: "size", op: "gt", value: "5" })).toEqual({
       ...closed("5", null),
       minOpen: true,
     });
-    expect(at({ field: "size", op: "greater_or_equal", value: "5" })).toEqual(
+    expect(at({ field: "size", op: "gte", value: "5" })).toEqual(
       closed("5", null),
     );
-    expect(at({ field: "size", op: "less_than", value: "9" })).toEqual({
+    expect(at({ field: "size", op: "lt", value: "9" })).toEqual({
       ...closed(null, "9"),
       maxOpen: true,
     });
-    expect(at({ field: "size", op: "less_or_equal", value: "9" })).toEqual(
+    expect(at({ field: "size", op: "lte", value: "9" })).toEqual(
       closed(null, "9"),
     );
     expect(at({ field: "size", op: "between", min: "5", max: "9" })).toEqual(
@@ -143,73 +121,29 @@ describe("the bounds of a compared filter", () => {
   });
 
   test("an operator that compares nothing has no bounds", () => {
-    expect(toFilterBounds(SIZE, { field: "size", op: "blank" })).toBeNull();
-    expect(toFilterBounds(STATUS, list(STATUS, "any_of", ["open"]))).toBeNull();
+    expect(toFilterBounds({ field: "size", op: "blank" })).toBeNull();
+    expect(toFilterBounds(list(STATUS, "in", ["open"]))).toBeNull();
     expect(
-      toFilterBounds(DUE, { field: "due", op: "in_period", preset: "today" }),
+      toFilterBounds({ field: "due", op: "in_period", preset: "today" }),
     ).toBeNull();
     expect(
-      toFilterBounds(NAME, { field: "name", op: "contains", value: "a" }),
+      toFilterBounds({ field: "name", op: "contains", value: "a" }),
     ).toBeNull();
-  });
-
-  test("a day on a datetime means the whole of that day", () => {
-    const at = (filter: Filter) => toFilterBounds(CREATED, filter);
-    const day = "2026-03-03";
-    expect(at({ field: "created_at", op: "equals", value: day })).toEqual(
-      closed(START, END),
-    );
-    expect(at({ field: "created_at", op: "not_equals", value: day })).toEqual({
-      ...closed(START, END),
-      outside: true,
-    });
-    expect(at({ field: "created_at", op: "greater_than", value: day })).toEqual(
-      { ...closed(END, null), minOpen: true },
-    );
-    expect(
-      at({ field: "created_at", op: "greater_or_equal", value: day }),
-    ).toEqual(closed(START, null));
-    expect(at({ field: "created_at", op: "less_than", value: day })).toEqual({
-      ...closed(null, START),
-      maxOpen: true,
-    });
-    expect(
-      at({ field: "created_at", op: "less_or_equal", value: day }),
-    ).toEqual(closed(null, END));
-    expect(
-      at({
-        field: "created_at",
-        op: "between",
-        min: day,
-        max: "2026-03-09",
-      }),
-    ).toEqual(closed(START, "2026-03-09T23:59:59.999999Z"));
-    expect(
-      at({
-        field: "created_at",
-        op: "not_between",
-        min: day,
-        max: "2026-03-09",
-      }),
-    ).toEqual({
-      ...closed(START, "2026-03-09T23:59:59.999999Z"),
-      outside: true,
-    });
   });
 
   test("an instant on a datetime and a day on a date are taken as they are", () => {
     const instant = "2026-03-03T10:00:00Z";
     expect(
-      toFilterBounds(CREATED, {
+      toFilterBounds({
         field: "created_at",
-        op: "equals",
+        op: "eq",
         value: instant,
       }),
     ).toEqual(closed(instant, instant));
     expect(
-      toFilterBounds(DUE, {
+      toFilterBounds({
         field: "due",
-        op: "greater_than",
+        op: "gt",
         value: "2026-03-03",
       }),
     ).toEqual({ ...closed("2026-03-03", null), minOpen: true });
@@ -223,9 +157,7 @@ describe("the bounds of a compared filter", () => {
 });
 
 describe("the wire form of a bound", () => {
-  test("a day bound is the day's first or last instant and reads back as the day", () => {
-    expect(toDayBound("2026-03-03", false)).toBe(START);
-    expect(toDayBound("2026-03-03", true)).toBe(END);
+  test("an instant reads back as its day", () => {
     expect(fromDayBound(END)).toBe("2026-03-03");
   });
 
@@ -248,9 +180,9 @@ describe("a filter turned into another operator", () => {
   });
 
   test("a pair keeps its first value as one, and one value becomes both sides", () => {
-    expect(convertFilter(between, "greater_than")).toEqual({
+    expect(convertFilter(between, "gt")).toEqual({
       field: "size",
-      op: "greater_than",
+      op: "gt",
       value: "5",
     });
     expect(convertFilter(between, "not_between")).toEqual({
@@ -260,25 +192,25 @@ describe("a filter turned into another operator", () => {
       max: "9",
     });
     expect(
-      convertFilter({ field: "size", op: "equals", value: "4" }, "between"),
+      convertFilter({ field: "size", op: "eq", value: "4" }, "between"),
     ).toEqual({ field: "size", op: "between", min: "4", max: "4" });
   });
 
   test("a list moves between list operators, and holds-all drops the blank", () => {
-    const any = list(TAGS, "any_of", ["a", null]);
+    const any = list(TAGS, "in", ["a", null]);
     expect(convertFilter(any, "none_of")).toEqual(
       list(TAGS, "none_of", ["a", null]),
     );
     expect(convertFilter(any, "all_of")).toEqual(list(TAGS, "all_of", ["a"]));
-    expect(convertFilter(list(TAGS, "any_of", [null]), "all_of")).toBeNull();
+    expect(convertFilter(list(TAGS, "in", [null]), "all_of")).toBeNull();
   });
 
   test("a list and a single value do not turn into each other", () => {
-    expect(convertFilter(list(TAGS, "any_of", ["a"]), "equals")).toBeNull();
+    expect(convertFilter(list(TAGS, "in", ["a"]), "eq")).toBeNull();
     expect(
-      convertFilter({ field: "size", op: "equals", value: "4" }, "any_of"),
+      convertFilter({ field: "size", op: "eq", value: "4" }, "in"),
     ).toBeNull();
-    expect(convertFilter({ field: "size", op: "blank" }, "equals")).toBeNull();
+    expect(convertFilter({ field: "size", op: "blank" }, "eq")).toBeNull();
   });
 
   test("an operator with no value keeps only the field, and a period is never a target", () => {
@@ -299,13 +231,13 @@ describe("a filter turned into another operator", () => {
 describe("none of a field's fixed values", () => {
   test("is any of the values it keeps, or blank when the field may be", () => {
     expect(expandNoneOf(STATUS, list(STATUS, "none_of", ["open"]))).toEqual(
-      list(STATUS, "any_of", ["done", "closed", null]),
+      list(STATUS, "in", ["done", "closed", null]),
     );
     expect(
       expandNoneOf(STATUS, list(STATUS, "none_of", ["open", null])),
-    ).toEqual(list(STATUS, "any_of", ["done", "closed"]));
+    ).toEqual(list(STATUS, "in", ["done", "closed"]));
     expect(expandNoneOf(STARRED, list(STARRED, "none_of", ["true"]))).toEqual(
-      list(STARRED, "any_of", ["false"]),
+      list(STARRED, "in", ["false"]),
     );
   });
 
@@ -340,7 +272,7 @@ describe("none of a field's fixed values", () => {
 
 describe("whether a cell matches a filter", () => {
   test("a compared filter reads the cell as a number or an instant", () => {
-    const greater: Filter = { field: "size", op: "greater_than", value: "5" };
+    const greater: Filter = { field: "size", op: "gt", value: "5" };
     expect(matchesFilter(SIZE, greater, 5)).toBe(false);
     expect(matchesFilter(SIZE, greater, 6)).toBe(true);
     const outside: Filter = {
@@ -361,47 +293,6 @@ describe("whether a cell matches a filter", () => {
     ).toBe(false);
   });
 
-  test("a day on a datetime holds every instant of that day", () => {
-    const on: Filter = {
-      field: "created_at",
-      op: "equals",
-      value: "2026-03-03",
-    };
-    expect(matchesFilter(CREATED, on, "2026-03-03T00:00:00.000000Z")).toBe(
-      true,
-    );
-    expect(matchesFilter(CREATED, on, "2026-03-03T23:59:59.000000Z")).toBe(
-      true,
-    );
-    expect(matchesFilter(CREATED, on, "2026-03-04T00:00:00.000000Z")).toBe(
-      false,
-    );
-    const after: Filter = {
-      field: "created_at",
-      op: "greater_than",
-      value: "2026-03-03",
-    };
-    expect(matchesFilter(CREATED, after, "2026-03-03T23:00:00.000000Z")).toBe(
-      false,
-    );
-    expect(matchesFilter(CREATED, after, "2026-03-04T00:00:00.000000Z")).toBe(
-      true,
-    );
-  });
-
-  test("a period is resolved against today", () => {
-    const today: Filter = { field: "due", op: "in_period", preset: "today" };
-    const now = new Date();
-    const yesterday = new Date(
-      now.getFullYear(),
-      now.getMonth(),
-      now.getDate() - 1,
-    );
-    expect(matchesFilter(DUE, today, toLocalDay(now))).toBe(true);
-    expect(matchesFilter(DUE, today, toLocalDay(yesterday))).toBe(false);
-    expect(matchesFilter(DUE, today, null)).toBe(false);
-  });
-
   test("the text operators ignore case and the value's spaces, and equals is exact", () => {
     const at = (op: Filter["op"], value: string, cell: string | null) =>
       matchesFilter(NAME, { field: "name", op, value } as Filter, cell);
@@ -411,10 +302,10 @@ describe("whether a cell matches a filter", () => {
     expect(at("contains", "x", null)).toBe(false);
     expect(at("not_contains", "x", null)).toBe(true);
     expect(at("not_contains", "voice", "Invoice")).toBe(false);
-    expect(at("equals", " Invoice ", "Invoice")).toBe(true);
-    expect(at("equals", "invoice", "Invoice")).toBe(false);
-    expect(at("not_equals", "invoice", "Invoice")).toBe(true);
-    expect(at("not_equals", "x", null)).toBe(true);
+    expect(at("eq", " Invoice ", "Invoice")).toBe(true);
+    expect(at("eq", "invoice", "Invoice")).toBe(false);
+    expect(at("neq", "invoice", "Invoice")).toBe(true);
+    expect(at("neq", "x", null)).toBe(true);
   });
 
   test("blank is a missing value, an empty text or an empty list", () => {
@@ -429,13 +320,13 @@ describe("whether a cell matches a filter", () => {
   });
 
   test("a list matches a value, a shared array value or a blank cell when null is in it", () => {
-    const status = list(STATUS, "any_of", ["open", null]);
+    const status = list(STATUS, "in", ["open", null]);
     expect(matchesFilter(STATUS, status, "open")).toBe(true);
     expect(matchesFilter(STATUS, status, "done")).toBe(false);
     expect(matchesFilter(STATUS, status, null)).toBe(true);
-    expect(
-      matchesFilter(STARRED, list(STARRED, "any_of", ["true"]), true),
-    ).toBe(true);
+    expect(matchesFilter(STARRED, list(STARRED, "in", ["true"]), true)).toBe(
+      true,
+    );
     expect(matchesFilter(STATUS, list(STATUS, "none_of", ["open"]), null)).toBe(
       true,
     );
@@ -443,7 +334,7 @@ describe("whether a cell matches a filter", () => {
       matchesFilter(STATUS, list(STATUS, "none_of", ["open", null]), null),
     ).toBe(false);
     const tags = ["red", "blue"];
-    expect(matchesFilter(TAGS, list(TAGS, "any_of", ["blue", "x"]), tags)).toBe(
+    expect(matchesFilter(TAGS, list(TAGS, "in", ["blue", "x"]), tags)).toBe(
       true,
     );
     expect(
@@ -459,7 +350,7 @@ describe("whether a cell matches a filter", () => {
       false,
     );
     expect(matchesFilter(TAGS, list(TAGS, "none_of", ["x"]), tags)).toBe(true);
-    expect(matchesFilter(TAGS, list(TAGS, "any_of", [null]), [])).toBe(true);
+    expect(matchesFilter(TAGS, list(TAGS, "in", [null]), [])).toBe(true);
   });
 });
 
@@ -467,53 +358,37 @@ describe("a filter test", () => {
   test("an operator the field's filter type does not take matches nothing", () => {
     const matches = createFilterTest(NAME, {
       field: NAME.key,
-      op: "greater_than",
+      op: "gt",
       value: "a",
     });
     expect(matches("b")).toBe(false);
     expect(matches(null)).toBe(false);
   });
-
-  test("a period matches as the between it resolves to today", () => {
-    const period: Filter = { field: DUE.key, op: "in_period", preset: "today" };
-    const resolved = resolvePeriod(DUE, period, new Date());
-    const matches = createFilterTest(DUE, period);
-    expect(matches(resolved.min)).toBe(true);
-    expect(matches("1999-01-01")).toBe(false);
-  });
 });
 
 const NEGATIONS: [FilterOp, FilterOp][] = [
-  ["equals", "not_equals"],
+  ["eq", "neq"],
   ["between", "not_between"],
   ["contains", "not_contains"],
-  ["any_of", "none_of"],
+  ["in", "none_of"],
   ["blank", "not_blank"],
 ];
 
 const COMPARISONS: [FilterOp, (cell: number, value: number) => boolean][] = [
-  ["equals", (cell, value) => cell === value],
-  ["greater_than", (cell, value) => cell > value],
-  ["greater_or_equal", (cell, value) => cell >= value],
-  ["less_than", (cell, value) => cell < value],
-  ["less_or_equal", (cell, value) => cell <= value],
+  ["eq", (cell, value) => cell === value],
+  ["gt", (cell, value) => cell > value],
+  ["gte", (cell, value) => cell >= value],
+  ["lt", (cell, value) => cell < value],
+  ["lte", (cell, value) => cell <= value],
 ];
 
 const TEXT_OPS: FilterOp[] = [
-  "equals",
-  "not_equals",
+  "eq",
+  "neq",
   "contains",
   "not_contains",
   "starts_with",
   "ends_with",
-];
-
-const TODAY_PRESETS: DatePreset[] = [
-  "today",
-  "last-7-days",
-  "last-30-days",
-  "this-month",
-  "this-year",
 ];
 
 const VALUE_KEYS: Record<OperatorValue, string[]> = {
@@ -547,7 +422,7 @@ function arbitraryFixedCell(field: BaseFieldDef): fc.Arbitrary<string | null> {
 
 describe("filter values properties", () => {
   test(
-    "a negated operator matches exactly the cells its positive twin does not",
+    "a negated operator matches exactly the cells its positive twin does not, and drops a missing value on a field that is never blank",
     () => {
       const cases = WIDE_DEF.fields.flatMap((field) =>
         NEGATIONS.filter(([positive]) => isFieldOp(field, positive)).map(
@@ -567,8 +442,11 @@ describe("filter values properties", () => {
       fc.assert(
         fc.property(arbitrary, ({ field, negative, filter, cell }) => {
           const negated = { ...filter, op: negative } as Filter;
+          const absent = cell === null || cell === undefined;
           expect(matchesFilter(field, negated, cell)).toBe(
-            !matchesFilter(field, filter, cell),
+            absent && field.nullable !== true
+              ? false
+              : !matchesFilter(field, filter, cell),
           );
         }),
         FC_PARAMS,
@@ -608,26 +486,6 @@ describe("filter values properties", () => {
           expect(matchesFilter(field, between, cell)).toBe(
             cell >= Number(value) && cell <= Number(max),
           );
-        }),
-        FC_PARAMS,
-      );
-    },
-    FC_TIMEOUT,
-  );
-
-  test(
-    "a day compared with a datetime stands for every instant of that day",
-    () => {
-      fc.assert(
-        fc.property(arbitraryDay, arbitraryInstant, (day, cell) => {
-          const cellDay = cell.slice(0, 10);
-          const order = cellDay < day ? -1 : cellDay > day ? 1 : 0;
-          for (const [op, compare] of COMPARISONS) {
-            const filter = { field: CREATED.key, op, value: day } as Filter;
-            expect(matchesFilter(CREATED, filter, cell)).toBe(
-              compare(order, 0),
-            );
-          }
         }),
         FC_PARAMS,
       );
@@ -751,23 +609,23 @@ describe("filter values properties", () => {
     "a list survives a trip through another list operator, and a value a trip through a pair",
     () => {
       const lists = fc
-        .constantFrom(...listFieldOpPairs(["any_of"]))
-        .chain(([field]) => arbitraryFilterOf(field, "any_of"));
+        .constantFrom(...listFieldOpPairs(["in"]))
+        .chain(([field]) => arbitraryFilterOf(field, "in"));
       const values = fc
-        .constantFrom(...listFieldOpPairs(["equals"]))
-        .chain(([field]) => arbitraryFilterOf(field, "equals"));
+        .constantFrom(...listFieldOpPairs(["eq"]))
+        .chain(([field]) => arbitraryFilterOf(field, "eq"));
       fc.assert(
         fc.property(lists, values, (filter, equals) => {
           const anyOf = filter as ListFilter;
           const viaNone = convertFilter(anyOf, "none_of");
-          expect(viaNone && convertFilter(viaNone, "any_of")).toEqual(anyOf);
+          expect(viaNone && convertFilter(viaNone, "in")).toEqual(anyOf);
           const present = anyOf.values.filter((value) => value !== null);
           const viaAll = convertFilter(anyOf, "all_of");
-          expect(viaAll && convertFilter(viaAll, "any_of")).toEqual(
+          expect(viaAll && convertFilter(viaAll, "in")).toEqual(
             present.length > 0 ? { ...anyOf, values: present } : null,
           );
           const viaPair = convertFilter(equals, "between");
-          expect(viaPair && convertFilter(viaPair, "equals")).toEqual(equals);
+          expect(viaPair && convertFilter(viaPair, "eq")).toEqual(equals);
         }),
         FC_PARAMS,
       );
@@ -789,7 +647,9 @@ describe("filter values properties", () => {
           finite,
           cents,
           (day, end, value, amount) => {
-            expect(fromDayBound(toDayBound(day, end))).toBe(day);
+            expect(
+              fromDayBound(`${day}T${end ? "23:59:59" : "00:00:00"}Z`),
+            ).toBe(day);
             expect(fromNumberBound(RATE, toNumberBound(RATE, value))).toBe(
               value,
             );
@@ -801,45 +661,6 @@ describe("filter values properties", () => {
             ).toBe(amount / 100);
           },
         ),
-        FC_PARAMS,
-      );
-    },
-    FC_TIMEOUT,
-  );
-
-  test(
-    "a period is an ordered between, of days on a date and instants on a datetime, and holds now when it includes today",
-    () => {
-      const now = fc.date({
-        min: new Date("1971-01-01T00:00:00Z"),
-        max: new Date("2199-12-31T00:00:00Z"),
-        noInvalidDate: true,
-      });
-      fc.assert(
-        fc.property(fc.constantFrom(...DATE_PRESETS), now, (preset, at) => {
-          const day = resolvePeriod(
-            DUE,
-            { field: DUE.key, op: "in_period", preset },
-            at,
-          );
-          expect(day.op).toBe("between");
-          expect(day.min).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-          expect(day.max).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-          expect(day.min <= day.max).toBe(true);
-          const instant = resolvePeriod(
-            CREATED,
-            { field: CREATED.key, op: "in_period", preset },
-            at,
-          );
-          const min = Date.parse(instant.min);
-          const max = Date.parse(instant.max);
-          expect(min <= max).toBe(true);
-          if (TODAY_PRESETS.includes(preset)) {
-            const today = toLocalDay(at);
-            expect(min <= at.getTime() && at.getTime() <= max).toBe(true);
-            expect(day.min <= today && today <= day.max).toBe(true);
-          }
-        }),
         FC_PARAMS,
       );
     },

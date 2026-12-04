@@ -10,7 +10,7 @@ import {
 import { listFilterChips } from "./chips.ts";
 import {
   DATE_PRESETS,
-  resolveDatePreset,
+  resolvePresetDays,
   type DatePreset,
 } from "./date-presets.ts";
 import { canExpandNoneOf, expandNoneOf } from "./filter-values.ts";
@@ -28,6 +28,7 @@ import {
 import { toLiteralQuery, withLiteralFilters } from "./literal-filters.ts";
 import { createQueryStore } from "./query-store.ts";
 import { decodeQuery, encodeQuery } from "./query-url.ts";
+import { addDays, getZoneDay, toZoneStart } from "./time-zone.ts";
 import { validateFilterOps, validateQueryValues } from "./query-validate.ts";
 
 const BASE = defaultQuery(TEST_DEF);
@@ -65,7 +66,7 @@ function indexed(def: BaseGridDef) {
 describe("none of", () => {
   test("only a field with a fixed list of values is resolved in the browser", () => {
     expect(isLiteralOp(STATUS, "none_of")).toBe(true);
-    expect(isLiteralOp(STATUS, "any_of")).toBe(false);
+    expect(isLiteralOp(STATUS, "in")).toBe(false);
     expect(
       isLiteralOp(
         { ...STATUS, type: "boolean", options: undefined },
@@ -92,7 +93,7 @@ describe("none of", () => {
   test("it expands to the remaining values, and to blank on a nullable field", () => {
     expect(expandNoneOf(STATUS, NOT_OPEN)).toEqual({
       field: "status",
-      op: "any_of",
+      op: "in",
       values: ["done"],
     });
     expect(
@@ -103,7 +104,7 @@ describe("none of", () => {
       }),
     ).toEqual({
       field: "region",
-      op: "any_of",
+      op: "in",
       values: ["south", "east", null],
     });
   });
@@ -125,7 +126,7 @@ describe("none of", () => {
   test("the query keeps the intent, and the resolved query holds plain values", () => {
     const query: QueryState = { ...BASE, filters: [NOT_OPEN] };
     expect(toLiteralQuery(TEST_DEF, query, null).filters).toEqual([
-      { field: "status", op: "any_of", values: ["done"] },
+      { field: "status", op: "in", values: ["done"] },
     ]);
     expect(toLiteralQuery(TEST_DEF, BASE, null)).toBe(BASE);
     expect(validateFilterOps(TEST_DEF, query)).toEqual({
@@ -158,7 +159,7 @@ describe("none of", () => {
       ),
     };
     expect(toLiteralQuery(grown, decoded, null).filters).toEqual([
-      { field: "status", op: "any_of", values: ["done", "held"] },
+      { field: "status", op: "in", values: ["done", "held"] },
     ]);
   });
 
@@ -229,42 +230,10 @@ describe("date presets", () => {
     setSystemTime();
   });
 
-  const local = (iso: string) => new Date(iso);
-  const endOf = (afterLast: Date) => afterLast.getTime() - 1;
   const inPeriod = (field: string, preset: DatePreset): Filter => ({
     field,
     op: "in_period",
     preset,
-  });
-
-  test("each preset is whole days where the viewer is, both ends included", () => {
-    const today = resolveDatePreset("today", NOW);
-    expect(local(today.min)).toEqual(new Date(2026, 10, 15));
-    expect(local(today.max).getTime()).toBe(endOf(new Date(2026, 10, 16)));
-    expect(today.max).toEndWith(".999999Z");
-    const week = resolveDatePreset("last-7-days", NOW);
-    expect(local(week.min)).toEqual(new Date(2026, 10, 9));
-    expect(week.max).toBe(today.max);
-    const yesterday = resolveDatePreset("yesterday", NOW);
-    expect(local(yesterday.min)).toEqual(new Date(2026, 10, 14));
-    expect(local(yesterday.max).getTime()).toBe(endOf(new Date(2026, 10, 15)));
-    expect(local(resolveDatePreset("last-30-days", NOW).min)).toEqual(
-      new Date(2026, 9, 17),
-    );
-    const month = resolveDatePreset("this-month", NOW);
-    expect(local(month.min)).toEqual(new Date(2026, 10, 1));
-    expect(local(month.max).getTime()).toBe(endOf(new Date(2026, 11, 1)));
-    const lastMonth = resolveDatePreset("last-month", NOW);
-    expect(local(lastMonth.min)).toEqual(new Date(2026, 9, 1));
-    expect(local(lastMonth.max).getTime()).toBe(endOf(new Date(2026, 10, 1)));
-    const year = resolveDatePreset("this-year", NOW);
-    expect(local(year.min)).toEqual(new Date(2026, 0, 1));
-    expect(local(year.max).getTime()).toBe(endOf(new Date(2027, 0, 1)));
-  });
-
-  test("last month in January is December of the year before", () => {
-    const bounds = resolveDatePreset("last-month", new Date(2026, 0, 10));
-    expect(local(bounds.min)).toEqual(new Date(2025, 11, 1));
   });
 
   test("the URL stores the name and the bounds are resolved when the query runs", () => {
@@ -277,11 +246,14 @@ describe("date presets", () => {
       expect(params.get("f.created_at.in_period")).toBe(preset);
       expect(decodeQuery(TEST_DEF, params).filters).toEqual(query.filters);
       const literal = toLiteralQuery(TEST_DEF, query, NOW);
+      const { first, last } = resolvePresetDays(preset, getZoneDay(NOW, "UTC"));
       expect(literal.filters).toEqual([
         {
           field: "created_at",
           op: "between",
-          ...resolveDatePreset(preset, NOW),
+          min: toZoneStart(first, "UTC"),
+          max: toZoneStart(addDays(last, 1), "UTC"),
+          maxOpen: true,
         },
       ]);
       expect(validateFilterOps(TEST_DEF, query)).toEqual({
@@ -299,9 +271,8 @@ describe("date presets", () => {
         .filters,
     ).toEqual([]);
     expect(
-      decodeQuery(TEST_DEF, new URLSearchParams("f.total.greater_or_equal=5"))
-        .filters,
-    ).toEqual([{ field: "total", op: "greater_or_equal", value: "5" }]);
+      decodeQuery(TEST_DEF, new URLSearchParams("f.total.gte=5")).filters,
+    ).toEqual([{ field: "total", op: "gte", value: "5" }]);
   });
 
   test("a period on a field that is no date is never resolved", () => {
@@ -368,12 +339,159 @@ describe("date presets", () => {
     await source.fetchPage({ ...query, cursor: "10" }, 10, signal);
     expect(seen[0].filters).toBe(seen[1].filters);
     expect(seen[0].filters.map((filter) => filter.op)).toEqual([
-      "any_of",
+      "in",
       "between",
     ]);
     expect(seen[1].cursor).toBe("10");
     await source.fetchPage(BASE, 10, signal);
     expect(seen[2]).toBe(BASE);
+  });
+});
+
+describe("a day on a datetime", () => {
+  const ZONE = "Africa/Johannesburg";
+  const START = "2026-03-03T00:00:00+02:00";
+  const NEXT = "2026-03-04T00:00:00+02:00";
+  const DUE_DEF: BaseGridDef = {
+    ...TEST_DEF,
+    fields: [...TEST_DEF.fields, { key: "due", label: "Due", type: "date" }],
+    filters: [...(TEST_DEF.filters ?? []), "due"],
+  };
+  const resolve = (filter: Filter, zone = ZONE) =>
+    toLiteralQuery(DUE_DEF, { ...BASE, filters: [filter] }, NOW, zone)
+      .filters[0];
+
+  test("is the grid zone's calendar day, from its start up to the next day's start", () => {
+    const day = "2026-03-03";
+    const on = { field: "created_at", op: "eq", value: day } as const;
+    expect(resolve(on)).toEqual({
+      field: "created_at",
+      op: "between",
+      min: START,
+      max: NEXT,
+      maxOpen: true,
+    });
+    expect(resolve({ ...on, op: "neq" })).toEqual({
+      field: "created_at",
+      op: "not_between",
+      min: START,
+      max: NEXT,
+      maxOpen: true,
+    });
+    expect(resolve({ ...on, op: "gt" })).toEqual({
+      field: "created_at",
+      op: "gte",
+      value: NEXT,
+    });
+    expect(resolve({ ...on, op: "gte" })).toEqual({
+      field: "created_at",
+      op: "gte",
+      value: START,
+    });
+    expect(resolve({ ...on, op: "lt" })).toEqual({
+      field: "created_at",
+      op: "lt",
+      value: START,
+    });
+    expect(resolve({ ...on, op: "lte" })).toEqual({
+      field: "created_at",
+      op: "lt",
+      value: NEXT,
+    });
+  });
+
+  test("a range of days, or one end of one, keeps its open end", () => {
+    expect(
+      resolve({
+        field: "created_at",
+        op: "between",
+        min: "2026-03-03",
+        max: "2026-03-09",
+      }),
+    ).toEqual({
+      field: "created_at",
+      op: "between",
+      min: START,
+      max: "2026-03-10T00:00:00+02:00",
+      maxOpen: true,
+    });
+    expect(
+      resolve({
+        field: "created_at",
+        op: "between",
+        min: "2026-03-03",
+        max: null,
+      }),
+    ).toEqual({ field: "created_at", op: "between", min: START, max: null });
+    expect(
+      resolve({
+        field: "created_at",
+        op: "not_between",
+        min: null,
+        max: "2026-03-03",
+      }),
+    ).toEqual({
+      field: "created_at",
+      op: "not_between",
+      min: null,
+      max: NEXT,
+      maxOpen: true,
+    });
+  });
+
+  test("a daylight saving day in New York is 23 hours long", () => {
+    expect(
+      resolve(
+        { field: "created_at", op: "eq", value: "2026-03-08" },
+        "America/New_York",
+      ),
+    ).toEqual({
+      field: "created_at",
+      op: "between",
+      min: "2026-03-08T00:00:00-05:00",
+      max: "2026-03-09T00:00:00-04:00",
+      maxOpen: true,
+    });
+  });
+
+  test("an instant on a datetime and a day on a date field are left as they are", () => {
+    const instant = {
+      field: "created_at",
+      op: "gt",
+      value: "2026-03-03T10:00:00Z",
+    } as const;
+    expect(resolve(instant)).toBe(instant);
+    const due = { field: "due", op: "eq", value: "2026-03-03" } as const;
+    expect(resolve(due)).toBe(due);
+  });
+
+  test("the memory source in Johannesburg keeps a row from half past midnight and drops one from the next local day", async () => {
+    const rows: GridRow[] = [
+      { id: "early", created_at: "2026-03-02T22:30:00Z" },
+      { id: "late", created_at: "2026-03-03T21:59:59Z" },
+      { id: "next", created_at: "2026-03-03T22:00:00Z" },
+      { id: "before", created_at: "2026-03-02T21:59:59Z" },
+    ];
+    const source = createMemorySource(TEST_DEF, rows, { timeZone: ZONE });
+    const page = await source.fetchPage(
+      {
+        ...BASE,
+        filters: [{ field: "created_at", op: "eq", value: "2026-03-03" }],
+      },
+      10,
+      signal,
+    );
+    expect(page.rows.map((row) => row.id).sort()).toEqual(["early", "late"]);
+  });
+
+  test("the URL keeps the day, not the instants", () => {
+    const query: QueryState = {
+      ...BASE,
+      filters: [{ field: "created_at", op: "eq", value: "2026-03-03" }],
+    };
+    expect(encodeQuery(TEST_DEF, query).get("f.created_at.eq")).toBe(
+      "2026-03-03",
+    );
   });
 });
 
@@ -396,7 +514,7 @@ describe("several bound filters", () => {
       one,
       {
         type: "setFilter",
-        filter: { field: "number", op: "greater_or_equal", value: "5" },
+        filter: { field: "number", op: "gte", value: "5" },
       },
       context,
     );
@@ -409,13 +527,13 @@ describe("several bound filters", () => {
       two,
       {
         type: "setFilter",
-        filter: { field: "total", op: "greater_or_equal", value: "2" },
+        filter: { field: "total", op: "gte", value: "2" },
       },
       context,
     );
     expect(replaced.filters).toEqual([
-      { field: "total", op: "greater_or_equal", value: "2" },
-      { field: "number", op: "greater_or_equal", value: "5" },
+      { field: "total", op: "gte", value: "2" },
+      { field: "number", op: "gte", value: "5" },
     ]);
     const cleared = applyAction(
       TEST_DEF,
@@ -437,7 +555,7 @@ describe("several bound filters", () => {
   test("the same field takes several filters, up to the cap", () => {
     const first: Filter = {
       field: "total",
-      op: "greater_or_equal",
+      op: "gte",
       value: "1",
     };
     const second: Filter = {

@@ -7,7 +7,7 @@ import { TASKS_GRID_DEF } from "../tasks/tasks-grid-def";
 function toAssigneeHref(value: string): string {
   const query = encodeQuery(TASKS_GRID_DEF, {
     ...defaultQuery(TASKS_GRID_DEF),
-    filters: [{ field: "assignee", op: "any_of", values: [value] }],
+    filters: [{ field: "assignee", op: "in", values: [value] }],
   });
   return `/memory?${query.toString()}`;
 }

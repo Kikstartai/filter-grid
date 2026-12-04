@@ -5,6 +5,8 @@ import {
   encodeQuery,
   type GridRow,
   type QueryState,
+  resolveTimeZone,
+  toZoneStart,
 } from "@kikstart/filter-grid";
 import { createServerSource } from "@kikstart/filter-grid";
 
@@ -82,7 +84,7 @@ function postStatus(body: unknown): RequestInit {
 describe("the routes", () => {
   test("the base path answers a keyset page with the requested limit", async () => {
     const { handle, sent } = createHandler([ROW]);
-    const response = await handle("?f.status.any_of=open&limit=25");
+    const response = await handle("?f.status.in=open&limit=25");
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
       rows: [ROW],
@@ -104,12 +106,12 @@ describe("the routes", () => {
 
   test("/count is capped, and exact on request", async () => {
     const { handle, sent } = createHandler([{ count: 12 }]);
-    const capped = await handle("/count?f.region.any_of=north");
+    const capped = await handle("/count?f.region.in=north");
     expect(await capped.json()).toEqual({
       count: 12,
       capped: false,
     });
-    const exact = await handle("/count?f.region.any_of=north&exact=1");
+    const exact = await handle("/count?f.region.in=north&exact=1");
     expect(await exact.json()).toEqual({
       count: 12,
       capped: false,
@@ -123,7 +125,7 @@ describe("the routes", () => {
       { count: 3, total_sum: 900, number_sum: 3003 },
     ]);
     expect(
-      await (await live.handle("/total?f.region.any_of=north")).json(),
+      await (await live.handle("/total?f.region.in=north")).json(),
     ).toEqual([
       { field: "total", available: true, sum: 900, rows: 3 },
       { field: "number", available: true, sum: 3003, rows: 3 },
@@ -131,7 +133,7 @@ describe("the routes", () => {
     const narrow = createHandler([{ count: 1, total_sum: 5, number_sum: 6 }], {
       def: TEST_DEF,
     });
-    const response = await narrow.handle("/total?f.region.any_of=north");
+    const response = await narrow.handle("/total?f.region.in=north");
     expect(response.status).toBe(200);
     expect(narrow.sent).toHaveLength(1);
   });
@@ -141,7 +143,7 @@ describe("the routes", () => {
       { value: "open", count: 30, total_sum: 9000, number_sum: 30030 },
     ];
     const { handle, sent } = createHandler(counts);
-    const response = await handle("/facets?f.status.any_of=open");
+    const response = await handle("/facets?f.status.in=open");
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual([
       {
@@ -191,8 +193,8 @@ describe("the URL codec", () => {
   test("a query encoded by core reaches the SQL through core's decoder", async () => {
     const query: QueryState = {
       filters: [
-        { field: "status", op: "any_of", values: ["open", "done"] },
-        { field: "total", op: "greater_or_equal", value: "100" },
+        { field: "status", op: "in", values: ["open", "done"] },
+        { field: "total", op: "gte", value: "100" },
       ],
       group: [],
       combine: "and",
@@ -230,9 +232,7 @@ describe("the URL codec", () => {
       );
       const signal = new AbortController().signal;
       const query: QueryState = {
-        filters: [
-          { field: "region", op: "any_of", values: ["north", "south"] },
-        ],
+        filters: [{ field: "region", op: "in", values: ["north", "south"] }],
         group: [],
         combine: "and",
         search: null,
@@ -258,7 +258,7 @@ describe("the URL codec", () => {
       globalThis.fetch = original;
     }
     expect(fetched[0]).toBe(
-      `${BASE_PATH}/count?f.region.any_of=north&f.region.any_of=south`,
+      `${BASE_PATH}/count?f.region.in=north&f.region.in=south`,
     );
   });
 });
@@ -270,7 +270,7 @@ describe("refusals", () => {
 
   test("a filter on a field no index names is a 400 with filter_not_indexed and no SQL", async () => {
     const { handle, sent } = createHandler([], { def: TEST_DEF });
-    const response = await handle("?f.name.not_equals=Ann");
+    const response = await handle("?f.name.neq=Ann");
     expect(response.status).toBe(400);
     expect(await readError(response)).toEqual({
       error: "not_indexed",
@@ -298,9 +298,9 @@ describe("refusals", () => {
     const { handle, sent } = createHandler([{ count: 1 }], { def: TEST_DEF });
     const paths = [
       "?q=smith",
-      "?f.status.any_of=open&f.region.any_of=north&match=any",
-      "?f.total.greater_or_equal=100&sort=total.asc",
-      "/count?f.status.any_of=open&exact=1",
+      "?f.status.in=open&f.region.in=north&match=any",
+      "?f.total.gte=100&sort=total.asc",
+      "/count?f.status.in=open&exact=1",
       "/groups?group=status",
     ];
     for (const path of paths) {
@@ -317,7 +317,7 @@ describe("refusals", () => {
       ),
     };
     const { handle, sent } = createHandler([], { def: capped });
-    const response = await handle("?f.status.any_of=open&f.status.any_of=done");
+    const response = await handle("?f.status.in=open&f.status.in=done");
     expect(response.status).toBe(400);
     expect(await readError(response)).toEqual({
       error: "invalid_value",
@@ -330,7 +330,7 @@ describe("refusals", () => {
 
   test("a field named like an object internal is a 400, not a crash", async () => {
     const { handle, sent } = createHandler([]);
-    const response = await handle("?f.__proto__.any_of=x");
+    const response = await handle("?f.__proto__.in=x");
     expect(response.status).toBe(400);
     expect((await readError(response)).error).toBe("invalid_value");
     expect(sent).toEqual([]);
@@ -338,7 +338,7 @@ describe("refusals", () => {
 
   test("a bad value is a 400 that names the field in params", async () => {
     const { handle } = createHandler([]);
-    const response = await handle("?f.status.any_of=nope");
+    const response = await handle("?f.status.in=nope");
     expect(response.status).toBe(400);
     expect(await readError(response)).toEqual({
       error: "invalid_value",
@@ -385,8 +385,8 @@ describe("refusals", () => {
     });
     const paths = [
       "",
-      "/count?f.region.any_of=north",
-      "/total?f.region.any_of=north",
+      "/count?f.region.in=north",
+      "/total?f.region.in=north",
       "/facets",
       "/options?field=region",
       "/transitions",
@@ -567,7 +567,7 @@ describe("limits", () => {
       def: { ...OPEN_DEF, pageLimit: 40, countCap: 250 },
     });
     await handle("");
-    await handle("/count?f.region.any_of=north");
+    await handle("/count?f.region.in=north");
     await handle("?q=smith");
     expect(sent[0].text).toEndWith("LIMIT 41");
     expect(sent[1].text).toContain("LIMIT 251");
@@ -635,11 +635,10 @@ describe("intent the browser resolves", () => {
         10,
         signal,
       );
+      const zone = resolveTimeZone();
       expect(sent[1].values).toEqual([
-        new Date(2026, 10, 15).toISOString(),
-        new Date(new Date(2026, 10, 16).getTime() - 1)
-          .toISOString()
-          .replace(".999Z", ".999999Z"),
+        toZoneStart("2026-11-15", zone),
+        toZoneStart("2026-11-16", zone),
       ]);
     } finally {
       globalThis.fetch = original;
@@ -654,19 +653,19 @@ describe("search", () => {
       { count: 7, total_sum: 1, number_sum: 2 },
     ]);
     const response = await handle(
-      "?q=smith&f.status.any_of=open&f.name.not_equals=Ann&sort=total.asc",
+      "?q=smith&f.status.in=open&f.name.neq=Ann&sort=total.asc",
     );
     expect(response.status).toBe(200);
     expect(sent[0].text).toContain(
       "WHERE t.status = $1::text AND t.name IS DISTINCT FROM $2 AND (t.name || ' ' || t.number::text) ILIKE $3 ORDER BY t.total ASC, t.id ASC",
     );
     expect(sent[0].values).toEqual(["open", "Ann", "%smith%"]);
-    const count = await handle("/count?q=smith&f.status.any_of=open&exact=1");
+    const count = await handle("/count?q=smith&f.status.in=open&exact=1");
     expect(await count.json()).toEqual({
       count: 7,
       capped: false,
     });
-    const total = await handle("/total?q=smith&f.status.any_of=open");
+    const total = await handle("/total?q=smith&f.status.in=open");
     expect(await total.json()).toEqual([
       { field: "total", available: true, sum: 1, rows: 7 },
       { field: "number", available: true, sum: 2, rows: 7 },

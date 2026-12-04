@@ -29,7 +29,7 @@ describe("buildGroupSql", () => {
     const sql = buildGroupSql(OPEN_DEF, {
       ...BASE,
       group: ["region"],
-      filters: [{ field: "status", op: "any_of", values: ["open"] }],
+      filters: [{ field: "status", op: "in", values: ["open"] }],
     });
     expect(sql.text).toBe(
       "SELECT t.region::text AS value, count(*)::float8 AS count, coalesce(sum(t.total), 0)::float8 AS total_sum, coalesce(sum(t.number), 0)::float8 AS number_sum FROM things t WHERE t.status = $1::text GROUP BY t.region ORDER BY count(*) DESC, t.region LIMIT 201",
@@ -86,7 +86,7 @@ describe("live group headers", () => {
       search: "acme",
       combine: "or",
       filters: [
-        { field: "status", op: "any_of", values: ["open"] },
+        { field: "status", op: "in", values: ["open"] },
         { field: "note", op: "not_contains", value: "gift" },
       ],
       group: ["region"],
@@ -168,9 +168,7 @@ describe("live group headers", () => {
     ]);
     const result = await listGridGroups(OPEN_DEF, execute, {
       ...BASE,
-      filters: [
-        { field: "created_at", op: "greater_than", value: "2026-01-01" },
-      ],
+      filters: [{ field: "created_at", op: "gt", value: "2026-01-01" }],
       group: ["status", "region"],
     });
     expect(calls).toHaveLength(1);

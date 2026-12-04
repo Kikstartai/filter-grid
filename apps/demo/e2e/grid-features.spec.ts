@@ -13,7 +13,7 @@ import {
   texts,
 } from "./fixtures";
 
-const NARROW = "f.status_code.any_of=failed&f.channel.any_of=phone";
+const NARROW = "f.status_code.in=failed&f.channel.in=phone";
 const note = (page: Page) => page.locator("[data-grid-note]");
 const headerSort = (page: Page, field: string) =>
   page.locator(`[data-header-sort="${field}"]`);
@@ -216,7 +216,7 @@ test.describe("export", () => {
   test("a client grid exports from memory what its filters leave", async ({
     page,
   }) => {
-    await openGrid(page, "/memory?f.team.any_of=growth&sort=rank.asc");
+    await openGrid(page, "/memory?f.team.in=growth&sort=rank.asc");
     const shown = Number(await loaded(page).getAttribute("data-value"));
     const lines = await download(page);
     expect(lines).toHaveLength(shown + 1);
@@ -231,7 +231,7 @@ test.describe("selection for bulk actions", () => {
   test("everything matching is selected as the query, from the count the page already has", async ({
     page,
   }) => {
-    await openGrid(page, "/orders?f.region.any_of=gauteng");
+    await openGrid(page, "/orders?f.region.in=gauteng");
     const counted: string[] = [];
     page.on("request", (request) => {
       if (request.url().includes("/api/orders")) {
@@ -261,7 +261,7 @@ test.describe("selection for bulk actions", () => {
     );
     await page.locator("[data-bulk-action]").click();
     await expect(note(page)).toHaveText(
-      'Bulk action on every row matching "f.region.any_of=gauteng"',
+      'Bulk action on every row matching "f.region.in=gauteng"',
     );
     await expect(bar).toBeHidden();
     await expect(page.locator("[data-status=selected]")).toHaveAttribute(
@@ -480,7 +480,7 @@ test.describe("header menu, row context menu, cell tooltips and add filter", () 
   test("Add filter shows and removes controls, and removing one clears its filter", async ({
     page,
   }) => {
-    await openGrid(page, "/orders?f.status_code.any_of=paid");
+    await openGrid(page, "/orders?f.status_code.in=paid");
     const trigger = bar(page).locator("[data-part=add-filter-trigger]");
     const control = (field: string) =>
       bar(page).locator(`[data-field="${field}"]`);
@@ -590,7 +590,7 @@ test.describe("row reorder", () => {
   test("a row is dragged by its handle to a new place under a filter", async ({
     page,
   }) => {
-    await openGrid(page, "/memory?sort=rank.asc&f.team.any_of=growth");
+    await openGrid(page, "/memory?sort=rank.asc&f.team.in=growth");
     const before = await column(page, "number", 4);
     await drag(page, 0, 2);
     await expect
@@ -604,7 +604,7 @@ test.describe("row numbers", () => {
   test("the # column counts the rows in view under any sort and counts on as pages load", async ({
     page,
   }) => {
-    await openGrid(page, "/memory?sort=budget.desc&f.team.any_of=growth");
+    await openGrid(page, "/memory?sort=budget.desc&f.team.in=growth");
     const numbers = page.locator(".qg-row [data-row-number]");
     expect((await texts(numbers)).slice(0, 3)).toEqual(["1", "2", "3"]);
     await expect(page.locator("[data-row-number-header]")).toHaveText("#");
@@ -615,7 +615,7 @@ test.describe("ready-made cells", () => {
   test("a badge field and a list field render through the package's cells", async ({
     page,
   }) => {
-    await openGrid(page, "/memory?f.priority.any_of=high&f.labels.any_of=bug");
+    await openGrid(page, "/memory?f.priority.in=high&f.labels.in=bug");
     const badge = cells(page, "priority").first().locator(".qg-badge");
     await expect(badge).toHaveAttribute("data-tone", "danger");
     await expect(badge).toHaveText("High");

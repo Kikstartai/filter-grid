@@ -292,7 +292,7 @@ describe("the problem a query gets", () => {
   }
 
   test("each part of the query is refused with its own code", () => {
-    const status: Filter = { field: "status", op: "any_of", values: ["open"] };
+    const status: Filter = { field: "status", op: "in", values: ["open"] };
     expectCode(
       { filters: Array.from({ length: FILTER_MAX + 1 }, () => status) },
       "too_many_filters",
@@ -302,7 +302,7 @@ describe("the problem a query gets", () => {
       "unknown_field",
     );
     expectCode(
-      { filters: [{ field: "name", op: "greater_than", value: "a" }] },
+      { filters: [{ field: "name", op: "gt", value: "a" }] },
       "invalid_op",
     );
     expectCode(
@@ -310,7 +310,7 @@ describe("the problem a query gets", () => {
         filters: [
           {
             field: "status",
-            op: "any_of",
+            op: "in",
             values: Array.from({ length: 21 }, () => "open"),
           },
         ],
@@ -318,7 +318,7 @@ describe("the problem a query gets", () => {
       "too_many_values",
     );
     expectCode(
-      { filters: [{ field: "status", op: "any_of", values: [null] }] },
+      { filters: [{ field: "status", op: "in", values: [null] }] },
       "invalid_value",
     );
     expectCode({ group: ["missing"] }, "unknown_field");

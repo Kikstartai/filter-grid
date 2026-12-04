@@ -28,7 +28,7 @@ export interface FieldChip {
   type: "filter";
   field: string;
   op: FilterOp;
-  operands: string[];
+  operands: (string | null)[];
   preset: DatePreset | null;
   values: ChipValue[];
   clear: QueryAction;
@@ -101,7 +101,7 @@ function formatChoice(format: ChipFormat, key: string, value: string): string {
     : value;
 }
 
-function listOperands(filter: Filter): string[] {
+function listOperands(filter: Filter): (string | null)[] {
   if ("value" in filter) {
     return [filter.value];
   }
@@ -125,7 +125,7 @@ function fieldChip(
     field,
     op,
     operands: listOperands(filter).map((operand) =>
-      formatOperand(format, field, operand),
+      operand === null ? null : formatOperand(format, field, operand),
     ),
     preset: "preset" in filter ? filter.preset : null,
     values:

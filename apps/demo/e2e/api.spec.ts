@@ -9,7 +9,7 @@ interface ErrorBody {
 
 const REFUSALS: [string, number, string, string, Record<string, unknown>][] = [
   [
-    "/api/orders?f.channel.any_of=web&sort=region.desc",
+    "/api/orders?f.channel.in=web&sort=region.desc",
     400,
     "not_indexed",
     "sort_not_indexed",
@@ -23,7 +23,7 @@ const REFUSALS: [string, number, string, string, Record<string, unknown>][] = [
     { field: "note" },
   ],
   [
-    "/api/orders?f.status_code.any_of=nope",
+    "/api/orders?f.status_code.in=nope",
     400,
     "invalid_value",
     "invalid_value",
@@ -47,8 +47,8 @@ test.describe("the server refuses the rest", () => {
   }
 
   for (const path of [
-    "/api/orders?f.total.not_equals=100000&limit=5",
-    "/api/orders?match=any&f.status_code.any_of=failed&f.channel.any_of=phone&limit=5",
+    "/api/orders?f.total.neq=100000&limit=5",
+    "/api/orders?match=any&f.status_code.in=failed&f.channel.in=phone&limit=5",
     "/api/orders?q=mokoena&limit=5",
   ]) {
     test(`${path} runs live`, async ({ request }) => {
@@ -72,7 +72,7 @@ test.describe("the server refuses the rest", () => {
     const query = Array.from(
       { length: 21 },
       (_, i) =>
-        `f.customer_id.any_of=00000000-0000-7000-8000-${String(i + 1).padStart(12, "0")}`,
+        `f.customer_id.in=00000000-0000-7000-8000-${String(i + 1).padStart(12, "0")}`,
     ).join("&");
     const response = await request.get(`/api/orders?${query}`);
     expect(response.status()).toBe(400);
@@ -83,7 +83,7 @@ test.describe("the server refuses the rest", () => {
 
   test("a completed order cannot move back to pending", async ({ request }) => {
     const page = await request.get(
-      "/api/orders?f.status_code.any_of=completed&limit=1",
+      "/api/orders?f.status_code.in=completed&limit=1",
     );
     const { rows } = (await page.json()) as { rows: { id: string }[] };
     const response = await request.post("/api/orders/lane", {

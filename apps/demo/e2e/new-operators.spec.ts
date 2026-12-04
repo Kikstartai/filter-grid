@@ -76,7 +76,7 @@ test.describe("a text filter with an index of its own", () => {
   }) => {
     await openGrid(page, "/orders");
     await bar(page).locator('[data-filter="customer_name.op"]').click();
-    for (const op of ["equals", "not_equals", "not_contains"]) {
+    for (const op of ["eq", "neq", "not_contains"]) {
       await expect(option(page, op)).not.toHaveAttribute(
         "aria-disabled",
         "true",
@@ -124,13 +124,13 @@ test.describe("a text filter with an index of its own", () => {
     page,
   }) => {
     const holds: Record<string, (name: string) => boolean> = {
-      equals: (name) => name === "mokoena",
-      not_equals: (name) => name !== "mokoena",
+      eq: (name) => name === "mokoena",
+      neq: (name) => name !== "mokoena",
       not_contains: (name) => !name.includes("mokoena"),
     };
     for (const [op, holdsFor] of Object.entries(holds)) {
       const answered = await page.request.get(
-        `/api/orders?f.status_code.any_of=failed&f.customer_name.${op}=mokoena&limit=50`,
+        `/api/orders?f.status_code.in=failed&f.customer_name.${op}=mokoena&limit=50`,
       );
       expect(answered.status()).toBe(200);
       const { rows } = (await answered.json()) as {
@@ -145,8 +145,7 @@ test.describe("a text filter with an index of its own", () => {
   test("a second filter on the same field, from the URL, narrows it further", async ({
     page,
   }) => {
-    const first =
-      "f.status_code.any_of=failed&f.customer_name.contains=mokoena";
+    const first = "f.status_code.in=failed&f.customer_name.contains=mokoena";
     const second = `${first}&f.customer_name.starts_with=L`;
     await openGrid(page, `/orders?${second}`);
     await expect(chip(page, "filter:customer_name:contains")).toHaveText(
@@ -175,24 +174,21 @@ test.describe("comparisons and ranges, on the server", () => {
   test("greater than leaves the bound out, between keeps it, and not between leaves the range out", async ({
     page,
   }) => {
-    const failed = "f.status_code.any_of=failed";
+    const failed = "f.status_code.in=failed";
     await openGrid(page, `/orders?${failed}`);
     await expect(bar(page).locator('[data-filter="total.op"]')).toContainText(
       "between",
     );
-    await chooseOp(page, "total", "greater_than");
+    await chooseOp(page, "total", "gt");
     await fillValue(page, "total", "200");
-    await expect(page).toHaveURL(/f\.total\.greater_than=20000/);
-    await expect(chip(page, "filter:total:greater_than")).toHaveText(
+    await expect(page).toHaveURL(/f\.total\.gt=20000/);
+    await expect(chip(page, "filter:total:gt")).toHaveText(
       /^Total greater than R\s200,00$/,
     );
-    const over = await apiCount(page, `${failed}&f.total.greater_than=20000`);
-    const from = await apiCount(
-      page,
-      `${failed}&f.total.greater_or_equal=20000`,
-    );
+    const over = await apiCount(page, `${failed}&f.total.gt=20000`);
+    const from = await apiCount(page, `${failed}&f.total.gte=20000`);
     expect(over).toBeLessThanOrEqual(from);
-    await expectApiCount(page, `${failed}&f.total.greater_than=20000`);
+    await expectApiCount(page, `${failed}&f.total.gt=20000`);
 
     await chooseOp(page, "total", "between");
     const min = bar(page).locator('[data-filter="total.min"]');
@@ -238,21 +234,21 @@ test.describe("comparisons and ranges, on the server", () => {
     page,
   }) => {
     await openGrid(page, "/orders");
-    await chooseOp(page, "created_at", "equals");
+    await chooseOp(page, "created_at", "eq");
     await expect(
       bar(page).locator('[data-filter="created_at.value"]'),
     ).toBeVisible();
     await expect(
       bar(page).locator('[data-filter="created_at.preset"]'),
     ).toHaveCount(0);
-    await openGrid(page, "/orders?f.created_at.equals=2026-01-10");
-    await expect(chip(page, "filter:created_at:equals")).toHaveText(
+    await openGrid(page, "/orders?f.created_at.eq=2026-01-10");
+    await expect(chip(page, "filter:created_at:eq")).toHaveText(
       "Created on 2026-01-10",
     );
     await expect(
       bar(page).locator('[data-filter="created_at.op"]'),
     ).toContainText("on");
-    await expectApiCount(page, "f.created_at.equals=2026-01-10");
+    await expectApiCount(page, "f.created_at.eq=2026-01-10");
   });
 });
 
@@ -264,7 +260,7 @@ test.describe("the filter types, in memory", () => {
     const all = await count(page);
 
     await pick(page, "blocked", "true");
-    await expect(chip(page, "filter:blocked:any_of")).toContainText("Yes");
+    await expect(chip(page, "filter:blocked:in")).toContainText("Yes");
     const blocked = await count(page);
     expect(blocked).toBeGreaterThan(0);
     expect(blocked).toBeLessThan(all);
@@ -278,11 +274,11 @@ test.describe("the filter types, in memory", () => {
     );
     await bar(page).locator('[data-filter="labels"]').click();
     await option(page, "bug").click();
-    await expect(page).toHaveURL(/f\.labels\.any_of=bug/);
+    await expect(page).toHaveURL(/f\.labels\.in=bug/);
     await option(page, "urgent").click();
-    await expect(page).toHaveURL(/f\.labels\.any_of=urgent/);
+    await expect(page).toHaveURL(/f\.labels\.in=urgent/);
     await page.keyboard.press("Escape");
-    await expect(chip(page, "filter:labels:any_of")).toContainText(
+    await expect(chip(page, "filter:labels:in")).toContainText(
       "Labels any of:",
     );
     await expect
@@ -327,7 +323,7 @@ test.describe("the filter types, in memory", () => {
         .click();
     }
     await page
-      .locator('[data-chip-remove="filter:blocked:any_of"]')
+      .locator('[data-chip-remove="filter:blocked:in"]')
       .first()
       .click();
     await expect(countValue(page)).toHaveAttribute("data-count", String(all));
@@ -340,10 +336,10 @@ test.describe("the filter types, in memory", () => {
       .toEqual([""]);
     await page.locator('[data-chip-remove="filter:labels:blank"]').click();
 
-    await chooseOp(page, "rate", "less_than");
+    await chooseOp(page, "rate", "lt");
     await fillValue(page, "rate", "50.5");
-    await expect(page).toHaveURL(/f\.rate\.less_than=50\.5/);
-    await expect(chip(page, "filter:rate:less_than")).toHaveText(
+    await expect(page).toHaveURL(/f\.rate\.lt=50\.5/);
+    await expect(chip(page, "filter:rate:lt")).toHaveText(
       "Rate less than 50.5",
     );
     await expect
@@ -359,8 +355,8 @@ test.describe("the filter types, in memory", () => {
   }) => {
     await openGrid(page, "/memory");
     const all = await count(page);
-    await openGrid(page, "/memory?f.start_on.equals=2026-11-20");
-    await expect(chip(page, "filter:start_on:equals")).toHaveText(
+    await openGrid(page, "/memory?f.start_on.eq=2026-11-20");
+    await expect(chip(page, "filter:start_on:eq")).toHaveText(
       "Start on 2026-11-20",
     );
     await expect(
@@ -374,8 +370,8 @@ test.describe("the filter types, in memory", () => {
     for (const start of await cells(page, "start_on")) {
       expect(start).toBe("Nov 20, 2026");
     }
-    await openGrid(page, "/memory?f.start_on.not_equals=2026-11-20");
-    await expect(chip(page, "filter:start_on:not_equals")).toHaveText(
+    await openGrid(page, "/memory?f.start_on.neq=2026-11-20");
+    await expect(chip(page, "filter:start_on:neq")).toHaveText(
       "Start not on 2026-11-20",
     );
     await expect(

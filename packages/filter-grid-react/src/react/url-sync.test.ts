@@ -17,7 +17,7 @@ import { createUrlSync } from "./url-sync.ts";
 const DEF = TEST_GRID_DEF;
 
 function statusFilter(values: string[]): Filter {
-  return { field: "status", op: "any_of", values };
+  return { field: "status", op: "in", values };
 }
 
 function setStatus(values: string[]): QueryAction {
@@ -68,9 +68,9 @@ describe("createUrlSync", () => {
     store.dispatch(setStatus(["open"]));
     store.dispatch(setStatus(["open", "done"]));
     expect(written).toEqual([
-      { queryString: "f.status.any_of=open", history: "push" },
+      { queryString: "f.status.in=open", history: "push" },
       {
-        queryString: "f.status.any_of=open&f.status.any_of=done",
+        queryString: "f.status.in=open&f.status.in=done",
         history: "push",
       },
     ]);
@@ -93,7 +93,7 @@ describe("createUrlSync", () => {
   test("a torn value, which the real URL does not hold, is skipped", () => {
     const { store, replaced, sync } = createHarness();
     store.dispatch(setStatus(["open"]));
-    sync.navigate("f.status.any_of=open&q=stale", () => "");
+    sync.navigate("f.status.in=open&q=stale", () => "");
     expect(replaced()).toBe(0);
     expect(store.getQuery().filters).toEqual([statusFilter(["open"])]);
   });
@@ -126,7 +126,7 @@ describe("createUrlSync", () => {
     const { store, written, sync } = createHarness(true);
     store.dispatch(setStatus(["open"]));
     expect(written).toHaveLength(0);
-    sync.navigate("f.status.any_of=open", () => "f.status.any_of=open");
+    sync.navigate("f.status.in=open", () => "f.status.in=open");
     expect(store.getEdit()).toBe(false);
     expect(store.getQuery().filters).toEqual([statusFilter(["open"])]);
     expect(written).toHaveLength(0);
@@ -134,7 +134,7 @@ describe("createUrlSync", () => {
 
   test("without a real URL, as on the static provider, the given value is followed", () => {
     const { store, replaced, sync } = createHarness();
-    sync.navigate("f.status.any_of=done", () => "f.status.any_of=done");
+    sync.navigate("f.status.in=done", () => "f.status.in=done");
     expect(replaced()).toBe(1);
     expect(store.getQuery().filters).toEqual([statusFilter(["done"])]);
   });

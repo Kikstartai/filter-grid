@@ -133,7 +133,7 @@ test("the drawer fills the screen and applies a filter", async ({ page }) => {
   await expect(
     page.locator('[data-chip="filter:status_code:in"]'),
   ).toBeVisible();
-  await expectCount(page, await apiCount(page, "f.status_code.in=shipped"));
+  await expectCount(page, await apiCount("f.status_code.in=shipped"));
   await expectNoSidewaysScroll(page);
 });
 

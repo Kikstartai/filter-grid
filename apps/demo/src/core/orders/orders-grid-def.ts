@@ -13,7 +13,7 @@ import {
   type WeightedOption,
 } from "./orders-reference";
 
-export const ORDERS_API = "/api/orders";
+export const ORDERS_RELATION = "orders_grid";
 export const ORDERS_LANE_FIELD = "status_code";
 export const ORDER_FACET_FIELDS = [ORDERS_LANE_FIELD];
 
@@ -29,7 +29,7 @@ export const ORDER_STATUS_FIELD: BaseFieldDef = {
   width: 120,
 };
 
-// A column sorts or filters only where the demo's indexes answer it, so its header offers nothing the route refuses.
+// A column sorts or filters only where the demo's indexes answer it, so its header offers nothing that would scan every order.
 const ORDER_FIELDS: BaseFieldDef[] = [
   {
     key: "order_number",

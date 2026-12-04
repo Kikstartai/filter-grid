@@ -1,4 +1,10 @@
+import { existsSync } from "node:fs";
+
 import { defineConfig, devices } from "@playwright/test";
+
+if (existsSync(".env.local")) {
+  process.loadEnvFile(".env.local");
+}
 
 const PORT = Number(process.env.E2E_PORT ?? 3040);
 

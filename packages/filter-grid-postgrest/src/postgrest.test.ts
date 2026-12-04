@@ -369,4 +369,63 @@ describe("the source", () => {
       'and(at.gte."2026-03-03T00:00:00+02:00",at.lt."2026-03-04T00:00:00+02:00")',
     );
   });
+
+  test("an option lookup reads a known value, a typed text, or the first options", async () => {
+    const { client, calls } = createFakeClient(() => ({
+      data: [{ value: "c1", label: "Acme #1" }],
+      error: null,
+    }));
+    const { options } = createPostgrestSource(DEF, client, {
+      relation: "conformance_rows",
+      lookups: {
+        name: {
+          relation: "people",
+          value: "id",
+          label: "full_name",
+          order: "seq",
+        },
+      },
+    });
+    expect(await options?.("name", { query: "ac%" }, signal)).toEqual([
+      { value: "c1", label: "Acme #1" },
+    ]);
+    await options?.("name", { value: "c1" }, signal);
+    await options?.("name", { query: "a" }, signal);
+    expect(
+      calls.map(({ relation, select, filters, order, limit }) => ({
+        relation,
+        select,
+        filters,
+        order,
+        limit,
+      })),
+    ).toEqual([
+      {
+        relation: "people",
+        select: "value:id,label:full_name",
+        filters: [["full_name", "ilike", '"*ac\\\\%*"']],
+        order: [["seq", true]],
+        limit: 20,
+      },
+      {
+        relation: "people",
+        select: "value:id,label:full_name",
+        filters: [["id", "eq", '"c1"']],
+        order: [["seq", true]],
+        limit: 1,
+      },
+      {
+        relation: "people",
+        select: "value:id,label:full_name",
+        filters: [],
+        order: [["seq", true]],
+        limit: 20,
+      },
+    ]);
+    await expect(
+      options?.("note", { query: "x" }, signal),
+    ).rejects.toMatchObject({
+      code: "no_option_lookup",
+    });
+  });
 });

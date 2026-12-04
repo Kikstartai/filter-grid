@@ -4,6 +4,7 @@ import type { Locator, Page } from "@playwright/test";
 
 import {
   apiCount,
+  ORDERS_ROWS_PATH,
   bar,
   center,
   expect,
@@ -64,26 +65,11 @@ test.describe("several sort columns", () => {
     expect(items).toEqual([...items].sort((a, b) => b - a));
   });
 
-  test("a column not marked sortable has no sort, and a typed sort the route refuses shows its message", async ({
-    page,
-  }) => {
+  test("a column not marked sortable has no sort", async ({ page }) => {
     await openGrid(page, "/orders");
     await expect(headerSort(page, "total")).toBeVisible();
     await expect(headerSort(page, "region")).toHaveCount(0);
     await expect(headerSort(page, "note")).toHaveCount(0);
-    const refused = page.waitForResponse(
-      (response) =>
-        new URL(response.url()).pathname === "/api/orders" &&
-        response.status() === 400,
-    );
-    await page.goto("/orders?sort=region.desc");
-    expect(await (await refused).json()).toMatchObject({
-      code: "sort_not_indexed",
-      params: { field: "region" },
-    });
-    await expect(page.locator('[data-feed-state="error"]')).toHaveText(
-      "This grid cannot sort by Region: no index covers it.",
-    );
   });
 
   test("on a client grid a further column is added, turned and removed with Shift", async ({
@@ -108,46 +94,6 @@ test.describe("several sort columns", () => {
     await holdShift(page, budget);
     await expect(page).not.toHaveURL(/budget\.(asc|desc)/);
     await expect(budget).not.toHaveAttribute("data-sort-position");
-  });
-
-  test("the server refuses a then-by on a field no index sorts and answers one each index sorts", async ({
-    page,
-  }) => {
-    const refused = await page.request.get(
-      "/api/orders?sort=created_at.desc,region.asc",
-    );
-    expect(refused.status()).toBe(400);
-    expect(await refused.json()).toMatchObject({
-      code: "sort_not_indexed",
-      params: { field: "region" },
-    });
-    const mixed = await page.request.get(
-      "/api/orders?sort=created_at.desc,total.asc&limit=20",
-    );
-    expect(mixed.status()).toBe(200);
-    const answered = await page.request.get(
-      "/api/orders?sort=item_count.asc,total.asc&limit=50",
-    );
-    expect(answered.status()).toBe(200);
-    const body = (await answered.json()) as {
-      rows: { item_count: number; total: number }[];
-      nextCursor: string;
-    };
-    const keys = body.rows.map((row) => row.item_count * 1e12 + row.total);
-    expect(keys).toEqual([...keys].sort((a, b) => a - b));
-    const next = await page.request.get(
-      `/api/orders?sort=item_count.asc,total.asc&limit=50&cursor=${body.nextCursor}`,
-    );
-    const after = (await next.json()) as { rows: { item_count: number }[] };
-    expect(after.rows).toHaveLength(50);
-    const many = await page.request.get(
-      `/api/orders?${NARROW}&sort=created_at.desc,total.asc,item_count.asc,total.desc`,
-    );
-    expect(many.status()).toBe(400);
-    expect(await many.json()).toMatchObject({
-      code: "too_many_sorts",
-      params: { max: 3 },
-    });
   });
 
   test("a client grid sorts by any columns, each its own way", async ({
@@ -177,23 +123,13 @@ test.describe("export", () => {
     await openGrid(page, "/orders");
     await page.locator("[data-export]").click();
     await expect(page.locator("[data-export-error]")).toHaveText(/50.000 rows/);
-    const refused = await page.request.get("/api/orders/export");
-    expect(refused.status()).toBe(400);
-    expect(await refused.json()).toMatchObject({
-      code: "export_too_large",
-      params: { limit: 50000 },
-    });
-    const stray = await page.request.get(
-      `/api/orders/export?${NARROW}&columns=nope`,
-    );
-    expect(stray.status()).toBe(400);
   });
 
   test("a small result downloads whole, in the visible columns", async ({
     page,
   }) => {
     await openGrid(page, `/orders?${NARROW}`);
-    const count = await apiCount(page, NARROW);
+    const count = await apiCount(NARROW);
     expect(count).toBeLessThan(10000);
     const lines = await download(page);
     expect(lines).toHaveLength(count + 1);
@@ -203,14 +139,6 @@ test.describe("export", () => {
     expect(lines[0]).not.toContain("Customer account");
     expect(lines[1]).toContain(',"Failed",');
     expect(lines[1]).toContain(',"Phone",');
-    const direct = await page.request.get(
-      `/api/orders/export?${NARROW}&columns=order_number`,
-    );
-    expect(direct.headers()["content-type"]).toBe("text/csv; charset=utf-8");
-    expect(direct.headers()["content-disposition"]).toContain("orders.csv");
-    expect((await direct.text()).trimEnd().split("\r\n")).toHaveLength(
-      count + 1,
-    );
   });
 
   test("a client grid exports from memory what its filters leave", async ({
@@ -234,7 +162,7 @@ test.describe("selection for bulk actions", () => {
     await openGrid(page, "/orders?f.region.in=gauteng");
     const counted: string[] = [];
     page.on("request", (request) => {
-      if (request.url().includes("/api/orders")) {
+      if (new URL(request.url()).pathname === ORDERS_ROWS_PATH) {
         counted.push(request.url());
       }
     });

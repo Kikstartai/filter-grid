@@ -1,113 +1,63 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { Client, type Pool } from "pg";
+import { Client } from "pg";
 
-import {
-  decodeQuery,
-  type GridRow,
-  type QueryState,
-  SourceError,
-} from "@kikstart/filter-grid";
-
-import { buildRankMoveSql } from "../src/core/orders/orders-moves";
-import { type ReorderBody } from "../src/lib/grid-protocol";
-import { buildRowSql } from "@kikstart/filter-grid-sql";
-import {
-  createGridHandler,
-  type GridMoves,
-} from "../src/server/grid/grid-handler";
-import { listGridPage, type SqlExecutor } from "@kikstart/filter-grid-sql";
-import { type SqlGridDef } from "@kikstart/filter-grid-sql";
-import { createPgExecutor } from "../src/lib/pg";
-import { createDemoPool } from "../src/lib/pg-executor";
-import { offerAll } from "./offer-all";
-
-const TABLE = `qg_moves_${process.pid}`;
-const ROW_COUNT = 120;
 const SLOW = 60_000;
+const TOP = 120;
 
-const DEF: SqlGridDef = offerAll({
-  id: "moves",
-  relation: TABLE,
-  defaultSort: [{ field: "name", direction: "asc" }],
-  laneField: "team",
-  reorderField: "rank",
-  fields: [
-    { key: "id", label: "ID", type: "id", hidden: true },
-    { key: "name", label: "Name", type: "text" },
-    {
-      key: "team",
-      label: "Team",
-      type: "enum",
-      options: [
-        { value: "even", label: "Even" },
-        { value: "odd", label: "Odd" },
-      ],
-    },
-  ],
-  indexes: [{ filter: [], sort: ["name"] }],
-});
-
-const MANUAL = decodeQuery(DEF, new URLSearchParams("sort=rank.asc"));
-
-function laneQuery(team: string): QueryState {
-  return {
-    ...MANUAL,
-    filters: [{ field: "team", op: "in", values: [team] }],
-  };
-}
-
-function idOf(index: number): string {
-  return `00000000-0000-7000-8000-${String(index + 1).padStart(12, "0")}`;
+interface RankRow {
+  id: string;
+  rank: string;
+  status_code: string;
 }
 
 const client = new Client({
   connectionString: process.env.FILTER_GRID_DATABASE_URL,
 });
-let pool: Pool;
-let execute: SqlExecutor;
 
-async function reorder(move: ReorderBody): Promise<GridRow[]> {
-  const changed = await execute<{ id: string }>(buildRankMoveSql(TABLE, move));
-  return Promise.all(
-    changed.map(async ({ id }) => {
-      const [row] = await execute<GridRow>(buildRowSql(DEF, id));
-      return row;
-    }),
-  );
-}
-
-async function walk(query: QueryState, limit: number): Promise<GridRow[]> {
-  const rows: GridRow[] = [];
-  let cursor: string | null = null;
-  for (;;) {
-    const page = await listGridPage(DEF, execute, { ...query, cursor }, limit);
-    rows.push(...page.rows);
-    if (!(page.nextCursor !== null)) {
-      return rows;
-    }
-    cursor = page.nextCursor;
+// Each case runs as the Data API's anonymous role inside a transaction it rolls back, so the board's real functions run on the real orders and leave them as they were.
+async function asAnonymous(run: () => Promise<void>): Promise<void> {
+  await client.query("BEGIN");
+  try {
+    await client.query("SET LOCAL ROLE anonymous");
+    await run();
+  } finally {
+    await client.query("ROLLBACK");
   }
 }
 
-async function readLane(team: string): Promise<string[]> {
-  return (await walk(laneQuery(team), 500)).map((row) => String(row.id));
+async function listTop(status?: string): Promise<RankRow[]> {
+  const where = status ? "WHERE g.status_code = $1" : "";
+  const { rows } = await client.query<RankRow>(
+    `SELECT g.id, g.rank::text AS rank, g.status_code FROM orders_grid g ${where} ORDER BY g.rank, g.id LIMIT ${TOP}`,
+    status ? [status] : [],
+  );
+  return rows;
 }
 
-function postOrder(body: ReorderBody, change: GridMoves["change"]) {
-  const handler = createGridHandler({
-    def: DEF,
-    execute,
-    basePath: "/moves",
-    moves: { transitions: async () => [], change, reorder },
-    onError: () => undefined,
-  });
-  return handler(
-    new Request("http://grid.test/moves/order", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-    }),
+async function moveRank(
+  id: string,
+  after: string | null,
+  before: string | null,
+  lane: string | null = null,
+): Promise<RankRow[]> {
+  const { rows } = await client.query<RankRow>(
+    "SELECT id, rank::text AS rank, status_code FROM move_order_rank($1, $2, $3, $4)",
+    [id, after, before, lane],
   );
+  return rows;
+}
+
+async function readRefusal(run: () => Promise<unknown>) {
+  await client.query("SAVEPOINT refused");
+  try {
+    await run();
+    return null;
+  } catch (error) {
+    const { message, detail } = error as { message: string; detail?: string };
+    return { message, detail: JSON.parse(detail ?? "{}") as unknown };
+  } finally {
+    await client.query("ROLLBACK TO SAVEPOINT refused");
+  }
 }
 
 function placeAfter(order: string[], id: string, anchor: string): string[] {
@@ -118,161 +68,118 @@ function placeAfter(order: string[], id: string, anchor: string): string[] {
 
 beforeAll(async () => {
   await client.connect();
-  pool = createDemoPool(process.env.FILTER_GRID_DATABASE_URL);
-  execute = createPgExecutor(pool);
-  await client.query(`DROP TABLE IF EXISTS ${TABLE}`);
-  await client.query(
-    `CREATE TABLE ${TABLE} (id uuid PRIMARY KEY, name text NOT NULL, team text NOT NULL, rank numeric NOT NULL, updated_at timestamptz NOT NULL DEFAULT now())`,
-  );
-  await client.query(
-    `INSERT INTO ${TABLE} (id, name, team, rank) SELECT ($1::text || lpad(n::text, 12, '0'))::uuid, 'Row ' || n, CASE WHEN n % 2 = 0 THEN 'even' ELSE 'odd' END, n FROM generate_series(1, ${ROW_COUNT}) n`,
-    ["00000000-0000-7000-8000-"],
-  );
-  await client.query(
-    `CREATE INDEX ${TABLE}_rank ON ${TABLE} (rank, id); CREATE INDEX ${TABLE}_team_rank ON ${TABLE} (team, rank, id)`,
-  );
 }, SLOW);
 
 afterAll(async () => {
-  await client.query(`DROP TABLE IF EXISTS ${TABLE}`);
   await client.end();
-  await pool.end();
 }, SLOW);
 
-describe("the application's move callbacks on a real table, through the pg executor", () => {
+describe("the board's move functions on the orders", () => {
   test(
-    "a move writes one row, halfway between its new neighbours in the whole table",
-    async () => {
-      const changed = await reorder({
-        id: idOf(9),
-        after: idOf(2),
-        before: idOf(3),
-      });
-      expect(changed).toEqual([
-        expect.objectContaining({ id: idOf(9), rank: 3.5 }),
-      ]);
-      const top = await reorder({ id: idOf(5), after: null, before: idOf(0) });
-      expect(top).toEqual([expect.objectContaining({ id: idOf(5), rank: 0 })]);
-      const bottom = await reorder({
-        id: idOf(0),
-        after: idOf(ROW_COUNT - 1),
-        before: null,
-      });
-      expect(bottom).toEqual([
-        expect.objectContaining({ id: idOf(0), rank: ROW_COUNT + 1 }),
-      ]);
-    },
-    SLOW,
-  );
-
-  test(
-    "an unknown row or neighbour writes nothing",
-    async () => {
-      expect(
-        await reorder({ id: idOf(500), after: idOf(1), before: null }),
-      ).toEqual([]);
-      expect(
-        await reorder({ id: idOf(1), after: idOf(500), before: null }),
-      ).toEqual([]);
-    },
-    SLOW,
-  );
-
-  test(
-    "moves into one gap until it runs out spread the packed rows, and a keyset walk still reads every row once in order",
-    async () => {
-      let order = (await walk(MANUAL, 500)).map((row) => String(row.id));
-      const anchor = idOf(40);
-      let spread = 0;
-      for (let step = 0; step < 70; step += 1) {
-        const id = idOf(60 + (step % 30));
-        const changed = await execute<{ id: string }>(
-          buildRankMoveSql(TABLE, { id, after: anchor, before: null }),
+    "a move writes one row, halfway between the anchor and its neighbour in the whole order",
+    () =>
+      asAnonymous(async () => {
+        const [first, second, , , moving] = await listTop();
+        const changed = await moveRank(moving.id, first.id, null);
+        expect(changed).toHaveLength(1);
+        expect(changed[0].id).toBe(moving.id);
+        expect(Number(changed[0].rank)).toBe(
+          (Number(first.rank) + Number(second.rank)) / 2,
         );
-        expect(changed.length).toBeGreaterThan(0);
-        if (changed.length > 1) {
-          spread += 1;
+        const top = await moveRank(second.id, null, first.id);
+        expect(Number(top[0].rank)).toBe(Math.ceil(Number(first.rank)) - 1);
+      }),
+    SLOW,
+  );
+
+  test(
+    "an unknown row or anchor is refused as move_conflict and writes nothing",
+    () =>
+      asAnonymous(async () => {
+        const [first] = await listTop();
+        const unknown = "00000000-0000-7000-8000-000000000000";
+        expect(
+          await readRefusal(() => moveRank(unknown, first.id, null)),
+        ).toEqual({ message: "move_conflict", detail: {} });
+        expect(
+          await readRefusal(() => moveRank(first.id, unknown, null)),
+        ).toEqual({ message: "move_conflict", detail: {} });
+      }),
+    SLOW,
+  );
+
+  test(
+    "moves into one gap until it runs out spread the packed rows, and the order stays as moved",
+    () =>
+      asAnonymous(async () => {
+        const start = await listTop();
+        let order = start.map((row) => row.id);
+        const anchor = start[10].id;
+        let spread = 0;
+        for (let step = 0; step < 70; step += 1) {
+          const id = start[40 + (step % 30)].id;
+          const changed = await moveRank(id, anchor, null);
+          expect(changed.length).toBeGreaterThan(0);
+          if (changed.length > 1) {
+            spread += 1;
+          }
+          order = placeAfter(order, id, anchor);
         }
-        order = placeAfter(order, id, anchor);
-      }
-      expect(spread).toBeGreaterThan(0);
-      const rows = await walk(MANUAL, 7);
-      expect(rows.map((row) => String(row.id))).toEqual(order);
-      const values = rows.map((row) => Number(row.rank));
-      expect(new Set(values).size).toBe(values.length);
-    },
+        expect(spread).toBeGreaterThan(0);
+        const after = await listTop();
+        expect(after.map((row) => row.id)).toEqual(order);
+        expect(new Set(after.map((row) => row.rank)).size).toBe(after.length);
+      }),
     SLOW,
   );
 
   test(
-    "a move within a lane lands between its neighbours there",
-    async () => {
-      const [first, second, third] = await readLane("odd");
-      const response = await postOrder(
-        { id: third, after: first, before: second },
-        async () => {
-          throw new Error("no lane change");
-        },
-      );
-      expect(response.status).toBe(200);
-      expect((await readLane("odd")).slice(0, 3)).toEqual([
-        first,
-        third,
-        second,
-      ]);
-    },
+    "a move across lanes changes the status, then lands after the anchor in its new lane",
+    () =>
+      asAnonymous(async () => {
+        const [moving] = await listTop("pending");
+        const [anchor, next] = await listTop("paid");
+        const changed = await moveRank(moving.id, anchor.id, next.id, "paid");
+        expect(changed.map((row) => [row.id, row.status_code])).toEqual([
+          [moving.id, "paid"],
+        ]);
+        const lane = (await listTop("paid")).map((row) => row.id);
+        expect(lane.slice(0, 3)).toEqual([anchor.id, moving.id, next.id]);
+      }),
     SLOW,
   );
 
   test(
-    "a move across lanes runs the change callback, then the reorder callback writes the place",
-    async () => {
-      const moving = idOf(0);
-      const [anchor, next] = await readLane("even");
-      const changes: string[] = [];
-      const response = await postOrder(
-        { id: moving, after: anchor, before: next, lane: "even" },
-        async (id, to) => {
-          changes.push(id);
-          const [row] = await execute<GridRow>({
-            text: `UPDATE ${TABLE} SET team = $2 WHERE id = $1::uuid RETURNING id`,
-            values: [id, to],
-          });
-          return row;
-        },
-      );
-      expect(response.status).toBe(200);
-      expect(await response.json()).toEqual([
-        expect.objectContaining({ id: moving, team: "even" }),
-      ]);
-      expect(changes).toEqual([moving]);
-      expect((await readLane("even")).slice(0, 3)).toEqual([
-        anchor,
-        moving,
-        next,
-      ]);
-      expect(await readLane("odd")).not.toContain(moving);
-    },
+    "a lane the transitions refuse writes neither the lane nor the place",
+    () =>
+      asAnonymous(async () => {
+        const [moving] = await listTop("pending");
+        const [anchor] = await listTop("shipped");
+        expect(
+          await readRefusal(() =>
+            moveRank(moving.id, anchor.id, null, "shipped"),
+          ),
+        ).toEqual({ message: "transition_refused", detail: { to: "shipped" } });
+        const [still] = (await listTop("pending")).filter(
+          (row) => row.id === moving.id,
+        );
+        expect(still).toEqual(moving);
+      }),
     SLOW,
   );
 
   test(
-    "a lane the change callback refuses writes neither the lane nor the place",
-    async () => {
-      const moving = idOf(2);
-      const before = await readLane("odd");
-      const [anchor] = await readLane("even");
-      const response = await postOrder(
-        { id: moving, after: anchor, before: null, lane: "even" },
-        async (_id, to) => {
-          throw new SourceError("transition_refused", {
-            to,
-          });
-        },
-      );
-      expect(response.status).toBe(409);
-      expect(await readLane("odd")).toEqual(before);
-    },
+    "the anonymous role reads the grid and calls the moves, and writes nothing itself",
+    () =>
+      asAnonymous(async () => {
+        const [first] = await listTop();
+        const refused = await readRefusal(() =>
+          client.query("UPDATE orders SET note = 'x' WHERE id = $1", [
+            first.id,
+          ]),
+        );
+        expect(refused?.message).toContain("permission denied");
+      }),
     SLOW,
   );
 });

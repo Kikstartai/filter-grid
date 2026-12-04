@@ -2,6 +2,9 @@ import type { Page } from "@playwright/test";
 
 import {
   apiCount,
+  apiRows,
+  isOrdersRead,
+  refuseFilter,
   bar,
   countValue,
   expect,
@@ -27,17 +30,26 @@ async function cells(page: Page, field: string): Promise<string[]> {
   return texts(page.locator(`.qg-cell[data-field=${field}]`));
 }
 
-async function apiValues(
-  page: Page,
-  query: string,
-  field: string,
-): Promise<unknown[]> {
-  const response = await page.request.get(`/api/orders?${query}&limit=1000`);
-  expect(response.status()).toBe(200);
-  const { rows } = (await response.json()) as {
-    rows: Record<string, unknown>[];
-  };
+async function apiValues(query: string, field: string): Promise<unknown[]> {
+  const rows = await apiRows(`${query}&limit=1000`);
   return [...new Set(rows.map((row) => row[field]))].sort();
+}
+
+function listSentValues(url: string, column: string): string[] {
+  const found = decodeURIComponent(url).match(
+    new RegExp(`${column}\\.in\\.\\(([^)]*)\\)`),
+  );
+  return (found?.[1] ?? "")
+    .split(",")
+    .map((value) => JSON.parse(value) as string);
+}
+
+function listSentInstants(url: string, column: string): number[] {
+  const text = decodeURIComponent(url);
+  return ["gte", "lt"].map((op) => {
+    const found = text.match(new RegExp(`${column}\\.${op}\\."([^"]+)"`));
+    return new Date(found?.[1] ?? "").getTime();
+  });
 }
 
 async function chooseOp(page: Page, field: string, op: string) {
@@ -139,7 +151,7 @@ test.describe("blank and not blank", () => {
     await expect(bar(page).locator('[data-filter="assignee"]')).toHaveCount(0);
     await expectCount(
       page,
-      Math.min(await apiCount(page, "f.assignee.blank="), 10000),
+      Math.min(await apiCount("f.assignee.blank="), 10000),
       "capped",
     );
     await expect
@@ -166,7 +178,6 @@ test.describe("blank and not blank", () => {
     expect(
       new Set(
         await apiValues(
-          page,
           "f.assignee.in=_empty&f.assignee.in=wanjiru",
           "assignee",
         ),
@@ -190,7 +201,7 @@ test.describe("blank and not blank", () => {
         return shown.length > 0 && !shown.includes("");
       })
       .toBe(true);
-    const assigned = await apiValues(page, "f.assignee.not_blank=", "assignee");
+    const assigned = await apiValues("f.assignee.not_blank=", "assignee");
     expect(assigned.length).toBeGreaterThan(1);
     expect(assigned).not.toContain(null);
 
@@ -217,16 +228,6 @@ test.describe("blank and not blank", () => {
       page.getByRole("option", { name: "(blank)", exact: true }),
     ).toHaveCount(0);
     await page.keyboard.press("Escape");
-    const refused = await page.request.get("/api/orders?f.region.blank=");
-    expect(refused.status()).toBe(400);
-    expect(await refused.json()).toMatchObject({
-      code: "invalid_op",
-      params: { field: "region", op: "blank" },
-    });
-    const blankRegion = await page.request.get(
-      "/api/orders?f.region.in=_empty",
-    );
-    expect(blankRegion.status()).toBe(400);
   });
 });
 
@@ -240,15 +241,15 @@ test.describe("none of", () => {
 
     const expanded = page.waitForRequest(
       (request) =>
-        request.url().includes("/api/orders?") &&
-        request.url().includes("f.status_code.in=completed"),
+        isOrdersRead(request.url()) &&
+        decodeURIComponent(request.url()).includes('"completed"'),
     );
     await bar(page).locator('[data-filter="status_code"]').click();
     await option(page, "cancelled").click();
     await page.keyboard.press("Escape");
     await expect(page).toHaveURL(/f\.status_code\.none_of=cancelled/);
-    const sent = new URL((await expanded).url()).searchParams;
-    expect(sent.getAll("f.status_code.in").sort()).toEqual([
+    const sent = (await expanded).url();
+    expect(listSentValues(sent, "status_code").sort()).toEqual([
       "completed",
       "failed",
       "paid",
@@ -256,7 +257,7 @@ test.describe("none of", () => {
       "refunded",
       "shipped",
     ]);
-    expect(sent.has("f.status_code.none_of")).toBe(false);
+    expect(decodeURIComponent(sent)).not.toContain("none_of");
     await expect(chip(page, "filter:status_code:none_of")).toContainText(
       "Status none of:",
     );
@@ -314,21 +315,6 @@ test.describe("none of", () => {
       "true",
     );
   });
-
-  test("the server never sees none of on a fixed list, or a period", async ({
-    page,
-  }) => {
-    for (const query of [
-      "f.status_code.none_of=cancelled",
-      "f.created_at.in_period=last-7-days",
-    ]) {
-      const refused = await page.request.get(`/api/orders?${query}`);
-      expect(refused.status()).toBe(400);
-      const body = (await refused.json()) as { error: string; code: string };
-      expect(body.error).toBe("invalid_value");
-      expect(body.code).toBe("literal_required");
-    }
-  });
 });
 
 test.describe("in period", () => {
@@ -340,17 +326,15 @@ test.describe("in period", () => {
     await openGrid(page, "/orders");
     const bounded = page.waitForRequest(
       (request) =>
-        request.url().includes("/api/orders?") &&
-        request.url().includes("f.created_at.between="),
+        isOrdersRead(request.url()) &&
+        decodeURIComponent(request.url()).includes("created_at.gte."),
     );
     await pickPeriod(page, "created_at", "last-7-days");
     await expect(page).toHaveURL(/f\.created_at\.in_period=last-7-days/);
     await expect(chip(page, "filter:created_at:in_period")).toHaveText(
       "Created in period Last 7 days",
     );
-    const sent = new URL((await bounded).url()).searchParams.get(
-      "f.created_at.between",
-    );
+    const sent = listSentInstants((await bounded).url(), "created_at");
     const expected = await page.evaluate(() => {
       const now = new Date();
       const first = new Date(
@@ -365,14 +349,12 @@ test.describe("in period", () => {
       );
       return {
         zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        instants: [first.getTime(), afterLast.getTime()],
         min: first.toISOString(),
-        max: new Date(afterLast.getTime() - 1)
-          .toISOString()
-          .replace(".999Z", ".999999Z"),
       };
     });
     expect(expected.zone).toBe("Pacific/Auckland");
-    expect(sent).toBe(`${expected.min}..${expected.max}`);
+    expect(sent).toEqual(expected.instants);
     expect(expected.min).not.toContain("T00:00:00");
     await expect(
       bar(page).locator('[data-filter="created_at.min"]'),
@@ -520,10 +502,9 @@ test.describe("search beside filters", () => {
       })
       .toBe(true);
     expect(new Set(await cells(page, "region"))).toEqual(new Set(["Gauteng"]));
-    const answered = await page.request.get(
-      "/api/orders?q=smith&f.region.in=gauteng&limit=5",
-    );
-    expect(answered.status()).toBe(200);
+    expect(
+      await apiRows("q=smith&f.region.in=gauteng&limit=5"),
+    ).not.toHaveLength(0);
   });
 });
 
@@ -559,7 +540,7 @@ test.describe("what the orders grid answers", () => {
     await pick(page, "status_code", "failed");
     await expectCount(
       page,
-      await apiCount(page, "f.total.gte=20000&f.status_code.in=failed"),
+      await apiCount("f.total.gte=20000&f.status_code.in=failed"),
       "exact",
     );
     await expect(page.locator("[data-chip]")).toHaveCount(3);
@@ -573,11 +554,11 @@ test.describe("what the orders grid answers", () => {
     await expect(
       bar(page).locator('[data-filter="combine"]'),
     ).not.toHaveAttribute("aria-description", /.+/);
-    const both = await apiCount(page, pair);
+    const both = await apiCount(pair);
     await expectCount(page, both, "exact");
     await bar(page).locator('[data-combine="or"]').click();
     await expect(page).toHaveURL(/match=any/);
-    const either = await apiCount(page, `${pair}&match=any`);
+    const either = await apiCount(`${pair}&match=any`);
     expect(either).toBeGreaterThan(both);
     await expectCount(page, either, "exact");
     await expect
@@ -596,24 +577,13 @@ test.describe("what the orders grid answers", () => {
       .toBe(true);
   });
 
-  test("a filter the route's index check refuses shows its message after the request", async ({
+  test("a filter the application refuses shows its message after the request", async ({
     page,
   }) => {
-    const refused = await page.request.get("/api/orders?f.note.contains=gift");
-    expect(refused.status()).toBe(400);
-    expect(await refused.json()).toMatchObject({
-      code: "filter_not_indexed",
-      params: { field: "note" },
-    });
-    const negated = await page.request.get(
-      "/api/orders?f.customer_name.not_contains=gift&limit=5",
-    );
-    expect(negated.status()).toBe(200);
     await openGrid(page, "/orders");
+    await refuseFilter(page, "note", "filter_not_indexed", { field: "note" });
     const answer = page.waitForResponse(
-      (response) =>
-        new URL(response.url()).pathname === "/api/orders" &&
-        response.status() === 400,
+      (response) => isOrdersRead(response.url()) && response.status() === 400,
     );
     const input = bar(page).locator('[data-filter="note.value"]');
     await input.fill("gift");

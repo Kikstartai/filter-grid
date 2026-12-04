@@ -5,6 +5,8 @@ import {
   type Page,
 } from "@playwright/test";
 
+import { ORDERS_ROWS_PATH, toRaisedRefusal } from "./grid-oracle";
+
 interface Fixtures {
   pageErrors: string[];
 }
@@ -31,6 +33,32 @@ export const test = base.extend<Fixtures>({
 });
 
 export { expect };
+export {
+  apiCount,
+  apiGroups,
+  apiRows,
+  isOrdersRead,
+  ORDERS_ROWS_PATH,
+} from "./grid-oracle";
+
+export async function refuseFilter(
+  page: Page,
+  column: string,
+  code: string,
+  params: object,
+) {
+  await page.route(
+    (url) =>
+      url.pathname === ORDERS_ROWS_PATH &&
+      decodeURIComponent(url.search).includes(`${column}.`),
+    (route) =>
+      route.fulfill({
+        status: 400,
+        contentType: "application/json",
+        body: toRaisedRefusal(code, params),
+      }),
+  );
+}
 
 export const bar = (page: Page) => page.locator("[data-part=filter-bar]");
 export const countValue = (page: Page) => page.locator("[data-count]");
@@ -63,12 +91,6 @@ export async function search(page: Page, text: string) {
   const input = bar(page).locator("[data-filter=search]");
   await input.fill(text);
   await input.press("Enter");
-}
-
-export async function apiCount(page: Page, query: string): Promise<number> {
-  const response = await page.request.get(`/api/orders/count?${query}`);
-  expect(response.status()).toBe(200);
-  return ((await response.json()) as { count: number }).count;
 }
 
 export async function expectCount(
@@ -181,13 +203,15 @@ interface UrlWrite {
   to: string;
 }
 
+// A Data API count is a HEAD and a total, facet or group selects an aggregate, so only a GET of plain columns counts as a rows read.
 // Next may replace an entry with the same URL, so only a push or a replace that moves the URL counts as a write.
 export async function watchUrl(page: Page, rowsPath: string) {
   const rows: string[] = [];
   page.on("request", (request) => {
     const url = new URL(request.url());
-    if (url.pathname === rowsPath) {
-      rows.push(url.search);
+    const aggregate = url.searchParams.get("select")?.includes("()") ?? false;
+    if (url.pathname === rowsPath && request.method() === "GET" && !aggregate) {
+      rows.push(decodeURIComponent(url.search));
     }
   });
   await page.evaluate(() => {

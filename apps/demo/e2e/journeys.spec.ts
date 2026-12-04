@@ -1,6 +1,9 @@
 import type { Locator, Page } from "@playwright/test";
 
 import {
+  apiCount,
+  apiRows,
+  refuseFilter,
   bar,
   countValue,
   expect,
@@ -21,12 +24,6 @@ async function tabTo(page: Page, target: Locator, limit = 60): Promise<void> {
     }
   }
   throw new Error("the control was never reached by Tab");
-}
-
-async function exactCount(page: Page, query: string): Promise<number> {
-  const response = await page.request.get(`/api/orders/count?${query}&exact=1`);
-  expect(response.status()).toBe(200);
-  return ((await response.json()) as { count: number }).count;
 }
 
 test.describe("orders, with every operation running live", () => {
@@ -50,7 +47,7 @@ test.describe("orders, with every operation running live", () => {
     );
     const exact = page.locator("[data-count-exact]");
     await expect(exact).toBeEnabled();
-    const rows = await exactCount(page, "f.status_code.in=paid");
+    const rows = await apiCount("f.status_code.in=paid", true);
     await exact.click();
     await expect(countValue(page)).toHaveAttribute(
       "data-count-source",
@@ -105,28 +102,17 @@ test.describe("orders, with every operation running live", () => {
     await expect(page.locator("[data-feed-state=error]")).toHaveCount(0);
   });
 
-  test("journey 4: a typed URL with not equals runs, and one the route refuses shows its message with the chip kept", async ({
+  test("journey 4: a typed URL with not equals runs, and one the application refuses shows its message with the chip kept", async ({
     page,
   }) => {
-    const answered = await page.request.get(
-      "/api/orders?f.total.neq=100000&limit=5",
-    );
-    expect(answered.status()).toBe(200);
+    expect(await apiRows("f.total.neq=100000&limit=5")).toHaveLength(5);
     await openGrid(page, "/orders?f.total.neq=100000");
     await expect(page.locator('[data-chip="filter:total:neq"]')).toBeVisible();
     await expect(countValue(page)).toHaveText(/^10.000\+ rows$/);
     await expect(page.getByText("Application error")).toHaveCount(0);
 
-    const refused = page.waitForResponse(
-      (response) =>
-        new URL(response.url()).pathname === "/api/orders" &&
-        response.status() === 400,
-    );
+    await refuseFilter(page, "note", "filter_not_indexed", { field: "note" });
     await page.goto("/orders?f.note.contains=gift");
-    expect(await (await refused).json()).toMatchObject({
-      code: "filter_not_indexed",
-      params: { field: "note" },
-    });
     await expect(page.locator("[data-feed-state=error]")).toHaveText(
       "This grid cannot filter by Note: no index covers it.",
     );

@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import {
+  apiGroups,
   bar,
   expect,
   loaded,
@@ -53,13 +54,7 @@ test.describe("grouping on the orders grid", () => {
     await groupBy(page, "status_code");
     await expect(page.locator("[data-group]")).toHaveCount(7);
     await expect(dataRows(page)).toHaveCount(0);
-    const answered = await page.request.get(
-      "/api/orders/groups?group=status_code",
-    );
-    expect(answered.status()).toBe(200);
-    const { groups } = (await answered.json()) as {
-      groups: { value: string; count: number }[];
-    };
+    const groups = await apiGroups("group=status_code");
     const paid = groups.find((item) => item.value === "paid");
     expect(paid?.count).toBeGreaterThan(0);
     expect(await countOf(page, "paid")).toBe(paid?.count);
@@ -81,13 +76,7 @@ test.describe("grouping on the orders grid", () => {
     await expect
       .poll(() => page.locator('[data-group][data-depth="1"]').count())
       .toBeGreaterThan(1);
-    const answered = await page.request.get(
-      "/api/orders/groups?group=region&f.status_code.in=paid",
-    );
-    expect(answered.status()).toBe(200);
-    const { groups } = (await answered.json()) as {
-      groups: { value: string; count: number }[];
-    };
+    const groups = await apiGroups("group=region&f.status_code.in=paid");
     const leaf = '["paid","gauteng"]';
     expect(await countOf(page, leaf)).toBe(
       groups.find((item) => item.value === "gauteng")?.count,

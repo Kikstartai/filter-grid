@@ -1,5 +1,3 @@
-import type { Page } from "@playwright/test";
-
 import {
   apiCount,
   countValue,
@@ -12,14 +10,6 @@ import {
   total,
   urlPath,
 } from "./fixtures";
-
-async function exactCount(page: Page, query: string): Promise<number> {
-  const response = await page.request.get(`/api/orders/count?${query}&exact=1`);
-  expect(response.status()).toBe(200);
-  const body = (await response.json()) as { count: number; capped: boolean };
-  expect(body.capped).toBe(false);
-  return body.count;
-}
 
 function digits(text: string): number {
   return Number(text.replace(/\D/g, ""));
@@ -37,7 +27,7 @@ test("the default and Paid counts are capped, and facet counts and totals run li
   await expect(page.locator(".qg-facet-note")).toHaveText(
     "Counts follow the other filters.",
   );
-  const paidExact = await exactCount(page, "f.status_code.in=paid");
+  const paidExact = await apiCount("f.status_code.in=paid", true);
   await expect
     .poll(async () =>
       digits(
@@ -47,7 +37,7 @@ test("the default and Paid counts are capped, and facet counts and totals run li
       ),
     )
     .toBe(paidExact);
-  const paid = await apiCount(page, "f.status_code.in=paid");
+  const paid = await apiCount("f.status_code.in=paid");
   await pick(page, "status_code", "paid");
   await expectCount(page, paid);
   expect(await urlPath(page)).toBe("/orders?f.status_code.in=paid");
@@ -62,9 +52,9 @@ test("the default and Paid counts are capped, and facet counts and totals run li
 
 test("facet counts follow the other filters", async ({ page }) => {
   await openGrid(page, "/orders?f.region.in=gauteng");
-  const paid = await exactCount(
-    page,
+  const paid = await apiCount(
     "f.region.in=gauteng&f.status_code.in=paid",
+    true,
   );
   await expect
     .poll(async () =>
@@ -95,9 +85,9 @@ test("a capped count turns exact on Exact count, and the server answers it", asy
   const exact = page.locator("[data-count-exact]");
   await expect(exact).toBeEnabled();
   await expect(exact).not.toHaveAttribute("aria-disabled", "true");
-  const rows = await exactCount(
-    page,
+  const rows = await apiCount(
     "f.status_code.in=paid&f.total.between=20000..60000",
+    true,
   );
   expect(rows).toBeGreaterThan(10000);
   await exact.click();

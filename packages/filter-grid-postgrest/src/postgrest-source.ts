@@ -20,16 +20,20 @@ import {
   type RowMove,
   type SaveEditsResult,
   type TotalResult,
+  type FieldOption,
+  type OptionSearch,
 } from "@kikstart/filter-grid";
 
 import {
   buildFacetRead,
   buildGroupRead,
+  buildOptionRead,
   buildPageRead,
   buildTotalRead,
   column,
   sumAlias,
   toNextCursor,
+  type PostgrestLookup,
   type PostgrestRead,
 } from "./postgrest.ts";
 
@@ -99,6 +103,7 @@ export interface PostgrestSourceOptions {
   reorderRow?: { rpc: string };
   saveEdits?: { rpc: string };
   transitions?: PostgrestTransitions;
+  lookups?: Record<string, PostgrestLookup>;
 }
 
 const DEFAULT_PAGE_LIMIT = 200;
@@ -456,8 +461,34 @@ export function createPostgrestSource(
     ]);
   };
 
+  const lookups = options.lookups ?? {};
+  const listOptions = async (
+    field: string,
+    search: OptionSearch,
+    signal: AbortSignal,
+  ): Promise<FieldOption[]> => {
+    if (!Object.hasOwn(lookups, field)) {
+      throw new SourceError("no_option_lookup", { field });
+    }
+    const spec = buildOptionRead(lookups[field], search);
+    let builder = client
+      .from(spec.relation)
+      .select(spec.select)
+      .order(spec.order)
+      .limit(spec.limit);
+    if (spec.filter) {
+      builder = builder.filter(...spec.filter);
+    }
+    const found = answer(await builder.abortSignal(signal)) ?? [];
+    return found.map((row) => ({
+      value: String(row.value),
+      label: String(row.label),
+    }));
+  };
+
   return {
     rows: ({ limit, ...query }, signal) => rows(query, limit, signal),
+    ...(Object.keys(lookups).length > 0 ? { options: listOptions } : {}),
     count: ({ exact, ...query }, signal) => count(query, exact, signal),
     ...((def.totalFields ?? []).length > 0 ? { totals } : {}),
     ...(listFacetFields(def).length > 0 ? { facets } : {}),

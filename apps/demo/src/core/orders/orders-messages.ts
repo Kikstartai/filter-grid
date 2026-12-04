@@ -1,6 +1,6 @@
 import type { FilterGridMessageOverrides } from "@kikstart/filter-grid-react/components";
 
-// The demo's route refuses with codes of its own; the library only renders them.
+// The demo's grid functions refuse with codes of their own; the library only renders them.
 export const ORDER_MESSAGES: FilterGridMessageOverrides = {
   errors: {
     filter_not_indexed: ({ field }) =>

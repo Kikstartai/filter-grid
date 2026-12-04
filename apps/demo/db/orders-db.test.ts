@@ -15,7 +15,7 @@ import {
   listSortIndexes,
   type SqlGridDef,
 } from "@kikstart/filter-grid-sql";
-import { createGridHandler } from "../src/server/grid/grid-handler";
+import { callGrid } from "./grid-call";
 import {
   getGridCount,
   listFacetCounts,
@@ -66,14 +66,8 @@ async function countSql(where: string, values: unknown[] = []) {
   return rows[0].count;
 }
 
-function get(def: SqlGridDef, path: string): Promise<Response> {
-  const handler = createGridHandler({
-    def,
-    execute,
-    basePath: "/api/orders",
-    onError: () => undefined,
-  });
-  return handler(new Request(`http://grid.test/api/orders${path}`));
+function get(def: SqlGridDef, path: string) {
+  return callGrid(def, execute, path);
 }
 
 describe("the plain migrations", () => {
@@ -196,12 +190,10 @@ describe("reads the demo route answers", () => {
         ["/count?f.note.contains=gift", "filter_not_indexed", "note"],
       ];
       for (const [path, code, field] of cases) {
-        const response = await get(ORDERS_SERVER_DEF, path);
-        expect([path, response.status]).toEqual([path, 400]);
-        expect(await response.json()).toMatchObject({
-          code,
-          params: { field },
-        });
+        expect([path, await get(ORDERS_SERVER_DEF, path)]).toMatchObject([
+          path,
+          { ok: false, code, params: { field } },
+        ]);
       }
       expect(calls).toEqual([]);
       expect(() =>
@@ -228,8 +220,10 @@ describe("reads the demo route answers", () => {
         "/facets?f.status_code.in=failed",
         "/groups?group=status_code&f.status_code.in=failed",
       ]) {
-        const response = await get(ORDERS_SERVER_DEF, path);
-        expect([path, response.status]).toEqual([path, 200]);
+        expect([path, (await get(ORDERS_SERVER_DEF, path)).ok]).toEqual([
+          path,
+          true,
+        ]);
       }
     },
     SLOW,

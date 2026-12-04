@@ -1,5 +1,6 @@
 import {
   apiCount,
+  apiRows,
   attrs,
   bar,
   countValue,
@@ -49,7 +50,7 @@ test("chips and Reset", async ({ page }) => {
   await expect(countValue(page)).toHaveAttribute("data-count-source", /.+/);
   await page.locator('[data-chip-remove="filter:region:in"]').click();
   await expect(page.locator("[data-chip]")).toHaveCount(2);
-  await expectCount(page, await apiCount(page, "f.status_code.in=shipped"));
+  await expectCount(page, await apiCount("f.status_code.in=shipped"));
   await page.locator("[data-chips-reset]").click();
   await expect(page.locator("[data-chip]")).toHaveCount(1);
   expect(await urlPath(page)).toBe("/orders");
@@ -61,7 +62,7 @@ test("several values per field", async ({ page }) => {
   await openGrid(page, "/orders");
   const [paid, shipped, refunded, failed] = await Promise.all(
     ["paid", "shipped", "refunded", "failed"].map((status) =>
-      apiCount(page, `f.status_code.in=${status}`),
+      apiCount(`f.status_code.in=${status}`),
     ),
   );
   await pick(page, "status_code", "paid", "shipped");
@@ -129,7 +130,6 @@ test("several values restore from the URL and narrow the board", async ({
   await expectCount(
     page,
     await apiCount(
-      page,
       "f.region.in=gauteng&f.region.in=limpopo&f.status_code.in=paid",
     ),
     "capped",
@@ -168,7 +168,7 @@ test("URL history", async ({ page }) => {
   await page.goBack();
   await expect(page).not.toHaveURL(/f\.region/);
   await expect(page.locator("[data-chip]")).toHaveCount(2);
-  await expectCount(page, await apiCount(page, "f.status_code.in=paid"));
+  await expectCount(page, await apiCount("f.status_code.in=paid"));
   await page.goBack();
   expect(await urlPath(page)).toBe("/orders");
   await expectCount(page, 10000);
@@ -213,8 +213,7 @@ test("search on the orders grid matches the customer name, and the server answer
       return names.length > 0 && names.every((name) => /mokoena/i.test(name));
     })
     .toBe(true);
-  const answered = await page.request.get("/api/orders?q=mokoena&limit=1");
-  expect(answered.status()).toBe(200);
+  expect(await apiRows("q=mokoena&limit=1")).toHaveLength(1);
 });
 
 test("search on the in-memory grid matches, sorts and counts exactly", async ({

@@ -1,6 +1,15 @@
 import type { Page } from "@playwright/test";
 
-import { bar, expect, openGrid, test, urlPath, watchUrl } from "./fixtures";
+import {
+  bar,
+  expect,
+  openGrid,
+  ORDERS_ROWS_PATH,
+  refuseFilter,
+  test,
+  urlPath,
+  watchUrl,
+} from "./fixtures";
 
 const sidebar = (page: Page) => page.locator("[data-part=filter-sidebar]");
 const headerMenu = (page: Page, field: string) =>
@@ -22,7 +31,7 @@ test.describe("the redesign's journeys on /orders", () => {
   }) => {
     await openGrid(page, "/orders");
     await page.waitForLoadState("networkidle");
-    const watched = await watchUrl(page, "/api/orders");
+    const watched = await watchUrl(page, ORDERS_ROWS_PATH);
     await page.locator("[data-part=filter-sidebar-trigger]").click();
     await expect(sidebar(page)).toBeVisible();
     await sidebar(page).locator('[data-filter="status_code"]').click();
@@ -36,7 +45,7 @@ test.describe("the redesign's journeys on /orders", () => {
       .toEqual(["Paid"]);
     await page.waitForLoadState("networkidle");
     expect(watched.rows).toHaveLength(1);
-    expect(watched.rows[0]).toContain("f.status_code.in=paid");
+    expect(watched.rows[0]).toContain('status_code.in.("paid")');
   });
 
   test("journey 2: a header sort and Back each take one rows request, and Back writes nothing", async ({
@@ -44,7 +53,7 @@ test.describe("the redesign's journeys on /orders", () => {
   }) => {
     await openGrid(page, "/orders");
     await page.waitForLoadState("networkidle");
-    const watched = await watchUrl(page, "/api/orders");
+    const watched = await watchUrl(page, ORDERS_ROWS_PATH);
     await page.locator('[data-header="total"]').hover();
     await headerMenu(page, "total").click();
     await menuItem(page, "sort-desc").click();
@@ -57,29 +66,20 @@ test.describe("the redesign's journeys on /orders", () => {
     await page.waitForLoadState("networkidle");
     expect(await urlPath(page)).toBe("/orders");
     expect(watched.rows).toHaveLength(2);
-    expect(watched.rows[1]).not.toContain("sort=");
+    expect(watched.rows[1]).not.toContain("total.desc");
     expect((await watched.changes()).length).toBe(writes);
   });
 
-  test("journey 3: a filter on a field the demo's indexes do not name is refused after the request, and the rows stay", async ({
+  test("journey 3: a filter the application refuses is said after the request, and the rows stay", async ({
     page,
   }) => {
     await openGrid(page, "/orders");
     const before = await listCells(page, "order_number");
     expect(before.length).toBeGreaterThan(0);
-    const refused = page.waitForResponse(
-      (response) =>
-        new URL(response.url()).pathname === "/api/orders" &&
-        response.status() === 400,
-    );
+    await refuseFilter(page, "note", "filter_not_indexed", { field: "note" });
     const note = bar(page).locator('[data-filter="note.value"]');
     await note.fill("gift");
     await note.press("Enter");
-    const response = await refused;
-    expect(await response.json()).toMatchObject({
-      code: "filter_not_indexed",
-      params: { field: "note" },
-    });
     const alert = page.locator('[data-feed-state="error"]');
     await expect(alert).toHaveText(
       "This grid cannot filter by Note: no index covers it.",
@@ -99,6 +99,7 @@ test.describe("the redesign's journeys on /orders", () => {
     }) => {
       await openGrid(page, "/orders");
       await page.waitForLoadState("networkidle");
+      await refuseFilter(page, "note", "filter_not_indexed", { field: "note" });
       await expect(page.locator("[data-status=loaded]")).toBeVisible();
       await expect(page.locator("[data-count]")).toBeVisible();
       await expect(page.locator("[data-facet-count]").first()).toBeVisible();

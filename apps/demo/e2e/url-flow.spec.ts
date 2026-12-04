@@ -1,4 +1,12 @@
-import { expect, openGrid, pick, test, urlPath, watchUrl } from "./fixtures";
+import {
+  expect,
+  openGrid,
+  ORDERS_ROWS_PATH,
+  pick,
+  test,
+  urlPath,
+  watchUrl,
+} from "./fixtures";
 
 test("Back and Forward restore the query with one rows request each, and write nothing back", async ({
   page,
@@ -6,7 +14,7 @@ test("Back and Forward restore the query with one rows request each, and write n
   await openGrid(page, "/orders");
   await pick(page, "status_code", "paid");
   await page.waitForLoadState("networkidle");
-  const watched = await watchUrl(page, "/api/orders");
+  const watched = await watchUrl(page, ORDERS_ROWS_PATH);
   const chip = page.locator('[data-chip="filter:status_code:in"]');
 
   await page.goBack();

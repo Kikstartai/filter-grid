@@ -6,11 +6,12 @@ import {
   type CellEdit,
   type GridRow,
   type GridValue,
-  type SaveEditsResult,
 } from "@kikstart/filter-grid";
-import { createGridHandler } from "../src/server/grid/grid-handler";
-import { type SqlGridDef } from "@kikstart/filter-grid-sql";
-import { type SqlQuery } from "@kikstart/filter-grid-sql";
+import {
+  createSqlSource,
+  type SqlGridDef,
+  type SqlQuery,
+} from "@kikstart/filter-grid-sql";
 import { offerAll } from "./offer-all";
 
 const TABLE = "filter_grid_edit_probe";
@@ -46,25 +47,24 @@ function edit(id: string, field: string, value: unknown, expected: unknown) {
 
 const sent: SqlQuery[] = [];
 
-const handler = createGridHandler({
-  def: PROBE,
-  execute: async <T extends object>(sql: SqlQuery) => {
+const { saveEdits } = createSqlSource(
+  PROBE,
+  async <T extends object>(sql: SqlQuery) => {
     sent.push(sql);
     const { rows } = await client.query(sql.text, sql.values);
     return rows as T[];
   },
-  edit: { fields: PROBE.fields.map((field) => field.key) },
-});
+  { edit: { fields: PROBE.fields.map((field) => field.key) } },
+);
 
 async function save(edits: CellEdit[]) {
-  const response = await handler(
-    new Request("http://grid.test/edit", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ edits }),
-    }),
-  );
-  const result = (await response.json()) as SaveEditsResult;
+  if (!saveEdits) {
+    throw new Error("the probe source offers no saveEdits");
+  }
+  const result = await saveEdits(edits);
+  if (!("saved" in result)) {
+    throw new Error(result.code);
+  }
   return {
     rows: result.saved ? result.rows : ([] as GridRow[]),
     failures: result.saved ? [] : result.failures,

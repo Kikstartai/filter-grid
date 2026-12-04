@@ -17,7 +17,7 @@ import { createMemorySource } from "@kikstart/filter-grid/memory";
 
 import { ORDERS_SERVER_DEF } from "../src/core/orders/orders-server-def";
 import { DEFAULT_SQL_LIMITS, type SqlGridDef } from "@kikstart/filter-grid-sql";
-import { createGridHandler } from "../src/server/grid/grid-handler";
+import { callGrid } from "./grid-call";
 import {
   getGridCount,
   listFacetCounts,
@@ -635,15 +635,8 @@ describe("a composite order on the orders table", () => {
 });
 
 describe("an export is the memory source's file", () => {
-  const read = async (def: SqlGridDef, query: QueryState, path = "") => {
-    const handler = createGridHandler({
-      def,
-      execute,
-      onError: () => undefined,
-    });
-    const params = encodeQuery(def, query);
-    return handler(new Request(`http://grid.test/export?${params}${path}`));
-  };
+  const read = async (def: SqlGridDef, query: QueryState, path = "") =>
+    callGrid(def, execute, `/export?${encodeQuery(def, query)}${path}`);
 
   test("the same rows, order and cells, for a filter, a text filter and several sort columns", async () => {
     const cases: Partial<QueryState>[] = [
@@ -660,10 +653,10 @@ describe("an export is the memory source's file", () => {
     for (const filters of cases) {
       const query = { ...BASE, ...filters };
       const response = await read(DEF, query);
-      expect(response.status).toBe(200);
-      const text = new TextDecoder().decode(await response.arrayBuffer());
+      expect(response.ok).toBe(true);
+      const text = response.ok ? String(response.value) : "";
       const expected = await memory.fetchExport(query, {}, signal);
-      expect(`${CSV_BOM}${text}`).toBe(expected);
+      expect(text).toBe(expected);
     }
   }, 120_000);
 
@@ -671,8 +664,8 @@ describe("an export is the memory source's file", () => {
     const base = defaultQuery(ORDERS_SERVER_DEF);
     calls.length = 0;
     const refused = await read(ORDERS_SERVER_DEF, base);
-    expect(refused.status).toBe(400);
-    expect(await refused.json()).toMatchObject({
+    expect(refused).toMatchObject({
+      ok: false,
       code: "export_too_large",
       params: { limit: DEFAULT_SQL_LIMITS.exportLimit },
     });
@@ -692,8 +685,8 @@ describe("an export is the memory source's file", () => {
       small,
       "&columns=order_number,total",
     );
-    const lines = (await sent.text()).trimEnd().split("\r\n");
-    expect(lines[0]).toBe('"Order","Total"');
+    const lines = (sent.ok ? String(sent.value) : "").trimEnd().split("\r\n");
+    expect(lines[0]).toBe(`${CSV_BOM}"Order","Total"`);
     expect(lines).toHaveLength(count.count + 1);
     expect(new Set(lines.slice(1).map((line) => line.split(",")[0])).size).toBe(
       count.count,

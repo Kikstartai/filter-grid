@@ -428,3 +428,48 @@ export function buildGroupRead(
     limit: null,
   };
 }
+
+export interface PostgrestLookup {
+  relation: string;
+  value: string;
+  label: string;
+  order?: string;
+}
+
+export interface PostgrestOptionRead {
+  relation: string;
+  select: string;
+  filter: [string, string, string] | null;
+  order: string;
+  limit: number;
+}
+
+export const OPTION_LIMIT = 20;
+const OPTION_TEXT_MIN = 2;
+const OPTION_TEXT_MAX = 80;
+
+// A known value reads its own label; a typed text of two or more characters matches the label anywhere; anything shorter lists the first options in order.
+export function buildOptionRead(
+  lookup: PostgrestLookup,
+  search: { value?: string; query?: string },
+): PostgrestOptionRead {
+  const value = column(lookup.value);
+  const label = column(lookup.label);
+  const base = {
+    relation: lookup.relation,
+    select: `value:${value},label:${label}`,
+    order: column(lookup.order ?? lookup.label),
+  };
+  if (search.value !== undefined) {
+    return { ...base, filter: [value, "eq", quote(search.value)], limit: 1 };
+  }
+  const text = (search.query ?? "").trim().slice(0, OPTION_TEXT_MAX);
+  if (text.length < OPTION_TEXT_MIN) {
+    return { ...base, filter: null, limit: OPTION_LIMIT };
+  }
+  return {
+    ...base,
+    filter: [label, "ilike", likePattern(text, true, true)],
+    limit: OPTION_LIMIT,
+  };
+}

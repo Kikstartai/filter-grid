@@ -2,7 +2,7 @@ import type { IndexDef, SqlGridDef } from "@kikstart/filter-grid-sql";
 
 import { ORDERS_GRID_DEF } from "./orders-grid-def";
 
-// The demo's own declaration of the indexes 0003_orders_indexes.sql builds: its route refuses a filter or a sort on a field none of them names.
+// The demo's own declaration of the indexes 0003_orders_indexes.sql builds: the SQL source refuses a filter or a sort on a field none of them names.
 export const ORDER_INDEXES: IndexDef[] = [
   { filter: [], sort: ["created_at"] },
   { filter: [], sort: ["total"] },

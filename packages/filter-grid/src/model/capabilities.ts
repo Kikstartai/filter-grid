@@ -129,14 +129,23 @@ function hasValidSort(query: QueryState, thenBy: string[]): boolean {
   );
 }
 
+// The operators a group's rows are read with, which a grouping field takes whether or not it is one of the grid's filters.
+function listGroupOps(field: BaseFieldDef): FilterOp[] {
+  const filterType = resolveFilterType(field);
+  const equal: FilterOp =
+    filterType === "choice" || filterType === "array" ? "in" : "eq";
+  return field.nullable ? [equal, "blank"] : [equal];
+}
+
 function hasFilterOps(
   filterOps: Record<string, FilterOp[]>,
+  groupOps: Record<string, FilterOp[]>,
   query: QueryState,
 ): boolean {
   return query.filters.every(
     (filter) =>
-      Object.hasOwn(filterOps, filter.field) &&
-      filterOps[filter.field].includes(filter.op),
+      filterOps[filter.field]?.includes(filter.op) ||
+      groupOps[filter.field]?.includes(filter.op),
   );
 }
 
@@ -155,9 +164,11 @@ function buildCapabilities(
   holdsAllRows: boolean,
 ): DataSourceCapabilities {
   const filterOps = listGridFilterOps(def);
-  const groupFields = listReadFields(def)
-    .filter(isGroupField)
-    .map((field) => field.key);
+  const groupable = listReadFields(def).filter(isGroupField);
+  const groupFields = groupable.map((field) => field.key);
+  const groupOps = Object.fromEntries(
+    groupable.map((field) => [field.key, listGroupOps(field)] as const),
+  );
   const sortFields = listSortFields(def, holdsAllRows);
   const thenByFields = listThenByFields(def, holdsAllRows);
   const searchFields = listSearchFields(def);
@@ -172,7 +183,7 @@ function buildCapabilities(
     allows: (query) =>
       hasValidSort(query, thenByFields) &&
       sortFields.includes(query.sort[0].field) &&
-      hasFilterOps(filterOps, query) &&
+      hasFilterOps(filterOps, groupOps, query) &&
       (query.search === null || searchFields.length > 0) &&
       isGroupShape(query.group) &&
       query.group.every((key) => groupFields.includes(key)),

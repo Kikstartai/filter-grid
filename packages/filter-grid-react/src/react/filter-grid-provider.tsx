@@ -1,6 +1,11 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 
 import {
   createCountStore,
@@ -21,12 +26,12 @@ import {
   type DataSource,
   type GridFunctions,
   type GridRow,
+  type PageResult,
   type QueryScope,
   type ViewPersistence,
   type BaseGridDef,
 } from "@kikstart/filter-grid";
 import { createMemorySource } from "@kikstart/filter-grid/memory";
-import { throttle, useQueryStates } from "nuqs";
 
 import {
   createColumnStore,
@@ -34,7 +39,7 @@ import {
   type ColumnPersistence,
 } from "../components/column-state.ts";
 import { createSavedViewStore } from "../components/saved-view-store.ts";
-import { useLatest } from "../components/use-latest.ts";
+import { createBrowserUrl } from "./browser-url.ts";
 import {
   FilterGridContext,
   type FilterGridActions,
@@ -47,17 +52,13 @@ import {
   restoreSavedViews,
 } from "./saved-view-actions.ts";
 import {
-  buildUrlParsers,
   normalizeQueryString,
   readUrlState,
-  toQueryString,
   toUrlValues,
-  type UrlValues,
 } from "./url-state.ts";
 import { createUrlSync, type UrlSync, type UrlWriter } from "./url-sync.ts";
 
 const DEFAULT_PAGE_SIZE = 500;
-const REPLACE_THROTTLE_MS = 250;
 
 interface GridProviderProps {
   def: BaseGridDef;
@@ -67,6 +68,8 @@ interface GridProviderProps {
   editLimit?: number;
   timeZone?: string;
   urlPrefix?: string;
+  queryString?: string;
+  initialPage?: PageResult;
   columnPersistence?: ColumnPersistence;
   viewPersistence?: ViewPersistence;
   children: ReactNode;
@@ -130,6 +133,7 @@ function createGridStores(
     query,
     source,
     props.pageSize ?? DEFAULT_PAGE_SIZE,
+    props.initialPage,
   );
   // Only a server grid's summaries wait for the rows: in memory there is nothing to contend for, and waiting would only make them arrive late.
   const after = source.capabilities.holdsAllRows ? undefined : rows.settled;
@@ -229,6 +233,7 @@ function createValue(
       scope: scope && !isScopeEmpty(scope) ? scope : null,
       editable: props.editable ?? [],
       editLimit: props.editLimit ?? DEFAULT_EDIT_LIMIT,
+      urlPrefix: props.urlPrefix ?? "",
     },
   };
 }
@@ -278,40 +283,34 @@ function useSavedViewsRestore({ value }: GridSession): void {
   }, [query, columns, views]);
 }
 
+// The address is read through an external store: the server, and a hydrating client, see the queryString prop, and the client moves to the real address right after.
 export function FilterGridProvider(props: FilterGridProviderProps) {
   const prefix = props.urlPrefix ?? "";
   const source = useScopedSource(props);
   const { capabilities } = source;
   const [def] = useState(() => props.def);
-  const [parsers] = useState(() => buildUrlParsers(capabilities, prefix));
-  const [urlValues, setUrlValues] = useQueryStates(parsers);
-  const queryString = toQueryString(
-    capabilities,
-    urlValues as UrlValues,
-    prefix,
+  const [url] = useState(() => createBrowserUrl(capabilities, prefix));
+  const [serverQueryString] = useState(() =>
+    normalizeQueryString(capabilities, props.queryString ?? "", prefix),
   );
-  const setter = useLatest(setUrlValues);
+  const queryString = useSyncExternalStore(
+    url.subscribe,
+    url.read,
+    () => serverQueryString,
+  );
   const session = useGridSession(
     props,
     source,
     queryString,
     (state, history) => {
-      void setter.current(
-        toUrlValues(def, capabilities, state, prefix),
-        history === "push"
-          ? { history }
-          : { history, limitUrlUpdates: throttle(REPLACE_THROTTLE_MS) },
-      );
+      url.write(toUrlValues(def, capabilities, state, prefix), history);
     },
   );
 
   useEffect(() => session.sync.start(), [session.sync]);
-  // nuqs reports a URL change only through its hook, and listening to popstate directly would miss a same-page link.
-  useLayoutEffect(() => {
-    session.sync.navigate(queryString, () =>
-      normalizeQueryString(capabilities, window.location.search, prefix),
-    );
-  }, [session.sync, queryString, capabilities, prefix]);
+  useEffect(() => {
+    session.sync.navigate(queryString);
+  }, [session.sync, queryString]);
   useSavedViewsRestore(session);
 
   return (
@@ -330,7 +329,7 @@ export function StaticFilterGridProvider(props: StaticFilterGridProviderProps) {
   );
   const session = useGridSession(props, source, queryString, ignoreFailure);
   useEffect(() => {
-    session.sync.navigate(queryString, () => queryString);
+    session.sync.navigate(queryString);
   }, [session.sync, queryString]);
   useSavedViewsRestore(session);
 

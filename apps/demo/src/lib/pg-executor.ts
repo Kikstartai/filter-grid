@@ -25,18 +25,33 @@ function normalizeConnectionString(value: string | undefined): string {
   return value;
 }
 
+export const READER_ROLE = "grid_reader";
+
+function toStartupOptions(
+  statementTimeoutMs: number | null,
+  role: string | null,
+): string | undefined {
+  const settings = [
+    ...(statementTimeoutMs === null
+      ? []
+      : [`-c statement_timeout=${Math.floor(statementTimeoutMs)}`]),
+    ...(role === null ? [] : [`-c role=${role}`]),
+  ];
+  return settings.length > 0 ? settings.join(" ") : undefined;
+}
+
 export function createDemoPool(
   connectionString: string | undefined,
   statementTimeoutMs: number | null = DEFAULT_SQL_LIMITS.statementTimeoutMs,
+  role: string | null = null,
 ): Pool {
+  const options = toStartupOptions(statementTimeoutMs, role);
   const pool = new Pool({
     connectionString: normalizeConnectionString(connectionString),
     max: POOL_MAX,
     idleTimeoutMillis: IDLE_MS,
     connectionTimeoutMillis: CONNECT_MS,
-    ...(statementTimeoutMs === null
-      ? {}
-      : { options: `-c statement_timeout=${Math.floor(statementTimeoutMs)}` }),
+    ...(options ? { options } : {}),
   });
   // An idle client the server drops emits an error the pool already handles; without a listener it would end the process.
   pool.on("error", () => undefined);
@@ -69,3 +84,20 @@ export function getSqlExecutor(
 }
 
 export const executeSql: SqlExecutor = getSqlExecutor();
+
+let reader: SqlExecutor | null = null;
+
+// The storefront's first page runs as grid_reader, a role that may read the grid views and write nothing, so a statement the SQL source builds cannot change data.
+export const executeReaderSql: SqlExecutor = <T extends object>(
+  query: Parameters<SqlExecutor>[0],
+  signal?: AbortSignal,
+) => {
+  reader ??= createPgExecutor(
+    createDemoPool(
+      process.env.FILTER_GRID_DATABASE_URL,
+      DEFAULT_SQL_LIMITS.statementTimeoutMs,
+      READER_ROLE,
+    ),
+  );
+  return reader<T>(query, signal);
+};

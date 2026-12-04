@@ -1,4 +1,5 @@
 export { CardList, type CardListProps } from "./card-list.tsx";
+export { PagedList, type PagedListProps } from "./paged-list.tsx";
 export {
   clampWidth,
   COLUMN_DEFAULT_WIDTH,

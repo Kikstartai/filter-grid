@@ -1,5 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
@@ -29,7 +28,7 @@ import {
   StaticFilterGridProvider,
 } from "./filter-grid-provider.tsx";
 import {
-  buildUrlParsers,
+  listUrlNames,
   readUrlState,
   toQueryString,
   toUrlValues,
@@ -76,15 +75,14 @@ function read(element: ReactElement): Shown {
 
 function renderAt(search: string) {
   return read(
-    <NuqsTestingAdapter searchParams={search}>
-      <FilterGridProvider
-        def={DEF}
-        rows={TEST_ROWS}
-        columnPersistence={NO_PERSISTENCE}
-      >
-        <Readout />
-      </FilterGridProvider>
-    </NuqsTestingAdapter>,
+    <FilterGridProvider
+      def={DEF}
+      rows={TEST_ROWS}
+      queryString={search}
+      columnPersistence={NO_PERSISTENCE}
+    >
+      <Readout />
+    </FilterGridProvider>,
   );
 }
 
@@ -105,7 +103,7 @@ describe("the URL parsers", () => {
     const filterKeys = Object.entries(CAPABILITIES.filterOps).flatMap(
       ([field, ops]) => ops.map((op) => `f.${field}.${op}`),
     );
-    expect(Object.keys(buildUrlParsers(CAPABILITIES))).toEqual([
+    expect(listUrlNames(CAPABILITIES)).toEqual([
       ...filterKeys,
       "match",
       "group",
@@ -121,7 +119,7 @@ describe("the URL parsers", () => {
     expect(filterKeys).not.toContain("f.name.blank");
   });
 
-  test("a state written for nuqs is the one core encodes, and reads back", () => {
+  test("a state written to the URL is the one core encodes, and reads back", () => {
     const state = {
       query: {
         ...BASE,
@@ -165,8 +163,8 @@ describe("the URL parsers", () => {
   });
 });
 
-describe("the provider under a nuqs adapter", () => {
-  test("it starts from the URL, with several values, a sort and a layout", () => {
+describe("the provider on the server", () => {
+  test("it starts from the queryString prop, with several values, a sort and a layout", () => {
     expect(
       renderAt(
         "?f.status.in=open&f.status.in=done&sort=total.asc&layout=board",
@@ -199,9 +197,9 @@ describe("the provider under a nuqs adapter", () => {
     });
   });
 
-  test("without an adapter it says so", () => {
-    expect(() =>
-      renderToStaticMarkup(
+  test("without a queryString it is the default query", () => {
+    expect(
+      read(
         <FilterGridProvider
           def={DEF}
           rows={TEST_ROWS}
@@ -210,7 +208,7 @@ describe("the provider under a nuqs adapter", () => {
           <Readout />
         </FilterGridProvider>,
       ),
-    ).toThrow(/adapter/i);
+    ).toEqual({ query: BASE, layout: "table" });
   });
 });
 
@@ -228,20 +226,24 @@ function connectGrid(url: UrlValues, prefix: string): PrefixedGrid {
   return { store, sync };
 }
 
+const TWO_GRIDS =
+  "?a.f.status.in=open&a.q=acme&b.f.status.in=done&b.layout=list&q=stray";
+
 describe("two grids on one page", () => {
   test("a prefix puts every key of a grid under its own name", () => {
-    expect(Object.keys(buildUrlParsers(CAPABILITIES, "a"))).toEqual(
-      Object.keys(buildUrlParsers(CAPABILITIES)).map((key) => `a.${key}`),
+    expect(listUrlNames(CAPABILITIES, "a")).toEqual(
+      listUrlNames(CAPABILITIES).map((key) => `a.${key}`),
     );
   });
 
   test("each provider reads its own keys from one URL", () => {
     const [first, second] = readAll(
-      <NuqsTestingAdapter searchParams="?a.f.status.in=open&a.q=acme&b.f.status.in=done&b.layout=list&q=stray">
+      <>
         <FilterGridProvider
           def={DEF}
           rows={TEST_ROWS}
           urlPrefix="a"
+          queryString={TWO_GRIDS}
           columnPersistence={NO_PERSISTENCE}
         >
           <Readout />
@@ -250,11 +252,12 @@ describe("two grids on one page", () => {
           def={DEF}
           rows={TEST_ROWS}
           urlPrefix="b"
+          queryString={TWO_GRIDS}
           columnPersistence={NO_PERSISTENCE}
         >
           <Readout />
         </FilterGridProvider>
-      </NuqsTestingAdapter>,
+      </>,
     );
     expect(first).toEqual({
       query: { ...BASE, filters: [statusAnyOf(["open"])], search: "acme" },
@@ -272,15 +275,11 @@ describe("two grids on one page", () => {
     const second = connectGrid(url, "b");
     first.store.dispatch({ type: "setSearch", value: "acme" });
     first.store.setLayout("board");
-    second.sync.navigate(toQueryString(CAPABILITIES, url, "b"), () =>
-      toQueryString(CAPABILITIES, url, "b"),
-    );
+    second.sync.navigate(toQueryString(CAPABILITIES, url, "b"));
     expect(second.store.getQuery()).toEqual(BASE);
     expect(second.store.getLayout()).toBe("table");
     second.store.dispatch({ type: "setFilter", filter: statusAnyOf(["done"]) });
-    first.sync.navigate(toQueryString(CAPABILITIES, url, "a"), () =>
-      toQueryString(CAPABILITIES, url, "a"),
-    );
+    first.sync.navigate(toQueryString(CAPABILITIES, url, "a"));
     expect(first.store.getQuery()).toEqual({ ...BASE, search: "acme" });
     expect(toQueryString(CAPABILITIES, url, "a")).toBe("q=acme&layout=board");
     expect(toQueryString(CAPABILITIES, url, "b")).toBe("f.status.in=done");

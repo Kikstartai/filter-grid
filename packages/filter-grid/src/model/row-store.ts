@@ -1,5 +1,6 @@
 import type { DataSource } from "./data-source.ts";
 import type { Listener } from "./store.ts";
+import type { PageResult } from "./data-source.ts";
 import { readRowKey, type GridRow } from "./grid-def.ts";
 import type { QueryState } from "./query-state.ts";
 import {
@@ -17,6 +18,7 @@ export interface RowsState {
   rows: GridRow[];
   status: LoadStatus;
   hasNext: boolean;
+  nextCursor: string | null;
   pages: number;
   error: Problem | null;
 }
@@ -43,7 +45,20 @@ function initialRowsState(query: QueryState): RowsState {
     rows: [],
     status: "idle",
     hasNext: true,
+    nextCursor: null,
     pages: 0,
+    error: null,
+  };
+}
+
+function seededRowsState(query: QueryState, page: PageResult): RowsState {
+  return {
+    query,
+    rows: page.rows,
+    status: "idle",
+    hasNext: page.nextCursor !== null,
+    nextCursor: page.nextCursor,
+    pages: 1,
     error: null,
   };
 }
@@ -52,18 +67,26 @@ export function createRowStore(
   queryStore: QueryStore,
   source: DataSource,
   pageSize: number,
+  initialPage?: PageResult,
 ): RowStore {
   const def = queryStore.def;
-  const store = createStore(initialRowsState(queryStore.getQuery()));
+  const store = createStore(
+    initialPage
+      ? seededRowsState(queryStore.getQuery(), initialPage)
+      : initialRowsState(queryStore.getQuery()),
+  );
   const begin = createAbortable();
   const insertedIds = new Set<string>();
   let started = false;
-  let nextCursor: string | null = null;
+  let nextCursor: string | null = initialPage?.nextCursor ?? null;
 
   const set = (patch: Partial<RowsState>) =>
     store.set({ ...store.get(), ...patch });
 
-  let kept: Pick<RowsState, "rows" | "pages"> = { rows: [], pages: 0 };
+  let kept: Pick<RowsState, "rows" | "pages"> = {
+    rows: initialPage?.rows ?? [],
+    pages: initialPage ? 1 : 0,
+  };
 
   const isSettled = () => !started || store.get().status !== "loading";
 
@@ -102,6 +125,7 @@ export function createRowStore(
         rows: state.rows.concat(fresh),
         status: "idle",
         hasNext: page.nextCursor !== null,
+        nextCursor: page.nextCursor,
         pages: state.pages + 1,
       });
       kept = { rows: store.get().rows, pages: store.get().pages };
@@ -113,7 +137,7 @@ export function createRowStore(
       set({
         status: "error",
         error: toProblem(error),
-        ...(refusedFirst ? { ...kept, hasNext: false } : {}),
+        ...(refusedFirst ? { ...kept, hasNext: false, nextCursor: null } : {}),
       });
     }
   };
@@ -149,7 +173,12 @@ export function createRowStore(
       if (!started) {
         started = true;
         queryStore.subscribe(follow);
-        restart();
+        // A page the server already read for this query is kept; the first fetch is the next page.
+        if (initialPage) {
+          follow();
+        } else {
+          restart();
+        }
       }
       return store.subscribe(listener);
     },

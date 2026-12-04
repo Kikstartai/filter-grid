@@ -146,6 +146,7 @@ export const AF_MESSAGES: FilterGridMessages = {
   thenGroupBy: "Groepeer dan volgens",
   groupToggle: ({ label }) => `${label}-groep`,
   groupLoadMore: "Laai meer",
+  loadMore: "Laai meer",
   chipGroup: ({ label }) => `Groep: ${label}`,
   chipThenGroup: ({ label }) => `Groepeer dan: ${label}`,
   moreValues: ({ count }) => `nog ${count}`,

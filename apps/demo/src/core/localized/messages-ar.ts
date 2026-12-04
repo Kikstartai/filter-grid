@@ -157,6 +157,7 @@ export const AR_MESSAGES: FilterGridMessages = {
   thenGroupBy: "ثم تجميع حسب",
   groupToggle: ({ label }) => `مجموعة ${label}`,
   groupLoadMore: "تحميل المزيد",
+  loadMore: "تحميل المزيد",
   chipGroup: ({ label }) => `تجميع: ${label}`,
   chipThenGroup: ({ label }) => `ثم تجميع: ${label}`,
   moreValues: ({ count }) => `${count} أخرى`,

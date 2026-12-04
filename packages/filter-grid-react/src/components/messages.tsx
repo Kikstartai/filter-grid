@@ -132,6 +132,7 @@ export interface FilterGridMessages {
   thenGroupBy: string;
   groupToggle: (params: LabelParams) => string;
   groupLoadMore: string;
+  loadMore: string;
   chipGroup: (params: LabelParams) => string;
   chipThenGroup: (params: LabelParams) => string;
   moreValues: (params: { count: number }) => string;
@@ -432,6 +433,7 @@ export const DEFAULT_MESSAGES: FilterGridMessages = {
   thenGroupBy: "Then group by",
   groupToggle: ({ label }) => `${label} group`,
   groupLoadMore: "Load more",
+  loadMore: "Load more",
   chipGroup: ({ label }) => `Group: ${label}`,
   chipThenGroup: ({ label }) => `Then group: ${label}`,
   moreValues: ({ count }) => `${count} more`,

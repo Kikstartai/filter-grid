@@ -1,0 +1,37 @@
+import { FacetPanel, PagedList } from "@kikstart/filter-grid-react/ui";
+
+import { ByKikstart, SiteBrand } from "@/lib/site-brand";
+
+import { STOREFRONT_FACET_FIELD } from "../storefront-grid-def";
+import { StorefrontProvider } from "../storefront-provider";
+import { readStorefrontPage } from "../storefront-server";
+
+interface StorefrontWorkspaceProps {
+  queryString: string;
+}
+
+export async function StorefrontWorkspace({
+  queryString,
+}: StorefrontWorkspaceProps) {
+  const { page } = await readStorefrontPage(queryString);
+  return (
+    <div className="workspace storefront" data-source="storefront">
+      <header className="workspace-head">
+        <SiteBrand />
+        <h1>Storefront</h1>
+      </header>
+      <p className="workspace-note">
+        A product list rendered on the server: Postgres answers the first page
+        in the HTML, so it reads without script and links to the next page. With
+        script, Load more appends the next page through the Neon Data API.
+      </p>
+      <StorefrontProvider queryString={queryString} initialPage={page}>
+        <FacetPanel field={STOREFRONT_FACET_FIELD} />
+        <PagedList titleField="name" badgeField="category" />
+      </StorefrontProvider>
+      <footer className="workspace-foot">
+        <ByKikstart />
+      </footer>
+    </div>
+  );
+}

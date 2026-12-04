@@ -88,7 +88,7 @@ interface CardValueProps {
   cells: GridCells;
 }
 
-function CardValue({ field, row, cells }: CardValueProps) {
+export function CardValue({ field, row, cells }: CardValueProps) {
   const messages = useMessages();
   const locale = useLocale();
   const currency = useCurrency();

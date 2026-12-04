@@ -20,6 +20,7 @@ export {
   type FilterBarProps,
   type FilterSidebarProps,
 } from "./filters.tsx";
+export { PagedList, type PagedListProps } from "./paged-list.tsx";
 export { SavedViews } from "./saved-views.tsx";
 export { StatusBoard, type StatusBoardProps } from "./status-board.tsx";
 export {

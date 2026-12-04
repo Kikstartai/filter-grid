@@ -313,6 +313,7 @@
 }
 
 :where(.qg-facet-count) {
+  min-inline-size: 3ch;
   color: var(--ui-muted-foreground);
   font-variant-numeric: tabular-nums;
 }
@@ -1375,4 +1376,38 @@
 :where(.qg-edit-conflict-actions) {
   display: flex;
   gap: calc(var(--ui-spacing) * 2);
+}
+
+:where(.qg-paged-list) {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--ui-spacing) * 3);
+}
+
+:where(.qg-paged-items) {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  gap: calc(var(--ui-spacing) * 2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+:where(.qg-paged-items > li) {
+  display: flex;
+  min-inline-size: 0;
+}
+
+:where(.qg-paged-items > li > .qg-card) {
+  flex: 1 1 auto;
+}
+
+:where(.qg-paged-more) {
+  display: flex;
+  justify-content: center;
+}
+
+:where(.qg-paged-list) :where(h3.qg-card-title) {
+  margin: 0;
+  font-size: inherit;
 }

@@ -34,6 +34,11 @@ export const DEMO_LINKS: DemoLink[] = [
     note: "one keyset feed per status, with server-checked moves",
   },
   {
+    href: "/storefront",
+    label: "Storefront",
+    note: "a server-rendered product list: SQL reads the first page into the HTML, a next link works without script, and Load more continues through the Neon Data API",
+  },
+  {
     href: "/memory",
     label: "In memory",
     note: "the same parts over 400 rows held in the browser",

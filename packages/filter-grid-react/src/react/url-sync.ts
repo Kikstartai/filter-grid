@@ -12,13 +12,11 @@ export type UrlWriter = (state: UrlState, history: HistoryWrite) => void;
 
 export interface UrlSync {
   start: () => () => void;
-  navigate: (queryString: string, readLocation: () => string) => void;
+  navigate: (queryString: string) => void;
 }
 
 export function createUrlSync(query: QueryStore, write: UrlWriter): UrlSync {
   const { def, capabilities } = query;
-  const canonical = (raw: string) =>
-    encodeUrlState(def, capabilities, readUrlState(def, capabilities, raw));
   let known = encodeStore(query);
   const flush = () => {
     const target = encodeStore(query);
@@ -33,14 +31,10 @@ export function createUrlSync(query: QueryStore, write: UrlWriter): UrlSync {
       flush();
       return query.subscribe(flush);
     },
-    navigate: (next, readLocation) => {
-      if (next === known) {
-        return;
-      }
+    navigate: (next) => {
       const state = readUrlState(def, capabilities, next);
       const target = encodeUrlState(def, capabilities, state);
-      const location = readLocation();
-      if (location !== next && target !== canonical(location)) {
+      if (target === known) {
         return;
       }
       known = target;

@@ -85,31 +85,23 @@ describe("createUrlSync", () => {
   test("the URL catching up with the store is an echo: nothing is replaced or written", () => {
     const { store, written, replaced, sync } = createHarness();
     store.dispatch(setStatus(["open"]));
-    sync.navigate(written[0].queryString, () => written[0].queryString);
+    sync.navigate(written[0].queryString);
     expect(replaced()).toBe(0);
     expect(written).toHaveLength(1);
   });
 
-  test("a torn value, which the real URL does not hold, is skipped", () => {
-    const { store, replaced, sync } = createHarness();
-    store.dispatch(setStatus(["open"]));
-    sync.navigate("f.status.in=open&q=stale", () => "");
-    expect(replaced()).toBe(0);
-    expect(store.getQuery().filters).toEqual([statusFilter(["open"])]);
-  });
-
-  test("a navigation the real URL holds dispatches exactly one replace and writes nothing", () => {
+  test("a navigation dispatches exactly one replace and writes nothing", () => {
     const { store, written, replaced, sync } = createHarness();
     store.dispatch(setStatus(["open"]));
-    sync.navigate("", () => "");
+    sync.navigate("");
     expect(replaced()).toBe(1);
     expect(store.getQuery().filters).toEqual([]);
     expect(written).toHaveLength(1);
   });
 
-  test("a real URL that repeats a single-value key still matches the value nuqs reads from it", () => {
+  test("a URL that repeats a single-value key is read by its first value", () => {
     const { store, replaced, sync } = createHarness();
-    sync.navigate("q=apple", () => "q=apple&q=pear");
+    sync.navigate("q=apple&q=pear");
     expect(replaced()).toBe(1);
     expect(store.getQuery().search).toBe("apple");
   });
@@ -117,7 +109,7 @@ describe("createUrlSync", () => {
   test("a URL the def cannot hold seeds the store and is not rewritten", () => {
     const { store, written, sync } = createHarness();
     store.dispatch(setStatus(["open"]));
-    sync.navigate("f.nope=1&layout=sideways", () => "f.nope=1&layout=sideways");
+    sync.navigate("f.nope=1&layout=sideways");
     expect(store.getQuery()).toEqual(defaultQuery(DEF));
     expect(written).toHaveLength(1);
   });
@@ -126,15 +118,15 @@ describe("createUrlSync", () => {
     const { store, written, sync } = createHarness(true);
     store.dispatch(setStatus(["open"]));
     expect(written).toHaveLength(0);
-    sync.navigate("f.status.in=open", () => "f.status.in=open");
+    sync.navigate("f.status.in=open");
     expect(store.getEdit()).toBe(false);
     expect(store.getQuery().filters).toEqual([statusFilter(["open"])]);
     expect(written).toHaveLength(0);
   });
 
-  test("without a real URL, as on the static provider, the given value is followed", () => {
+  test("on the static provider, the given value is followed", () => {
     const { store, replaced, sync } = createHarness();
-    sync.navigate("f.status.in=done", () => "f.status.in=done");
+    sync.navigate("f.status.in=done");
     expect(replaced()).toBe(1);
     expect(store.getQuery().filters).toEqual([statusFilter(["done"])]);
   });

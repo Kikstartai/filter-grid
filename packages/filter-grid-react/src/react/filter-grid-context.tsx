@@ -74,6 +74,7 @@ export interface FilterGridMeta {
   scope: QueryScope | null;
   editable: string[];
   editLimit: number;
+  urlPrefix: string;
 }
 
 export interface FilterGridContextValue {

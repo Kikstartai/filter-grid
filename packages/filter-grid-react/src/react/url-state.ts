@@ -1,5 +1,3 @@
-import { parseAsNativeArrayOf, parseAsString } from "nuqs";
-
 import {
   decodeQuery,
   encodeQuery,
@@ -35,16 +33,29 @@ function urlName(key: QueryKey, prefix: string): string {
   return prefix ? `${prefix}.${key.name}` : key.name;
 }
 
-export function buildUrlParsers(
+export function listUrlNames(
   capabilities: DataSourceCapabilities,
   prefix = "",
-) {
-  return Object.fromEntries(
-    listUrlKeys(capabilities).map((key) => [
-      urlName(key, prefix),
-      key.repeated ? parseAsNativeArrayOf(parseAsString) : parseAsString,
-    ]),
-  );
+): string[] {
+  return listUrlKeys(capabilities).map((key) => urlName(key, prefix));
+}
+
+export function replaceUrlValues(
+  search: string,
+  capabilities: DataSourceCapabilities,
+  prefix: string,
+  values: UrlValues,
+): string {
+  const params = new URLSearchParams(search);
+  for (const name of listUrlNames(capabilities, prefix)) {
+    params.delete(name);
+  }
+  for (const [name, value] of Object.entries(values)) {
+    for (const item of [value ?? []].flat()) {
+      params.append(name, item);
+    }
+  }
+  return params.toString();
 }
 
 export function toQueryString(

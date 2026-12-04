@@ -270,3 +270,33 @@ describe("the rows a refusal keeps", () => {
     });
   });
 });
+
+describe("a row store given the server's first page", () => {
+  test("it holds that page before anything subscribes, and the first fetch is the next page", async () => {
+    const calls: Calls = { pages: [], counts: [] };
+    const query = createQueryStore(TEST_DEF, SERVER, defaultQuery(TEST_DEF));
+    const rows = createRowStore(query, createSource(calls), 2, {
+      rows: ROWS.slice(0, 2),
+      nextCursor: "next",
+    });
+    expect(rows.getState()).toMatchObject({
+      rows: ROWS.slice(0, 2),
+      status: "idle",
+      hasNext: true,
+      nextCursor: "next",
+      pages: 1,
+    });
+    rows.subscribe(() => undefined);
+    await settle();
+    expect(calls.pages).toEqual([]);
+    rows.loadMore();
+    await settle();
+    expect(calls.pages.map((page) => page.cursor)).toEqual(["next"]);
+    expect(rows.getState()).toMatchObject({
+      rows: [...ROWS.slice(0, 2), ...ROWS],
+      hasNext: false,
+      nextCursor: null,
+      pages: 2,
+    });
+  });
+});

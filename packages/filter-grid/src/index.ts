@@ -274,6 +274,14 @@ export {
   type QueryKey,
 } from "./model/query-url.ts";
 export {
+  decodeCursor,
+  encodeCursor,
+  listOrderKeys,
+  toNextCursor,
+  validateRead,
+  type OrderKey,
+} from "./model/paging.ts";
+export {
   validateFilterOps,
   isValidFieldValue,
   isValidSearchValue,

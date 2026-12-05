@@ -10,7 +10,7 @@ import {
 } from "@kikstart/filter-grid";
 
 import { OPEN_DEF, TEST_DEF, offerAll } from "./sql-def.fixture.ts";
-import { decodeCursor, encodeCursor } from "./sql.ts";
+import { decodeCursor, encodeCursor } from "@kikstart/filter-grid";
 import {
   getGridCount,
   listFacetCounts,
@@ -67,7 +67,7 @@ describe("buildPageSql", () => {
       ...BASE,
       filters: [{ field: "status", op: "in", values: ["open"] }],
       sort: BY_TOTAL,
-      cursor: encodeCursor({ sortValues: ["1200"], id: ID }),
+      cursor: encodeCursor(["1200", ID]),
     };
     const sql = buildPageSql(TEST_DEF, query, 10);
     expect(sql.text).toContain(
@@ -79,10 +79,7 @@ describe("buildPageSql", () => {
   test("a descending cursor compares with less-than", () => {
     const query: QueryState = {
       ...BASE,
-      cursor: encodeCursor({
-        sortValues: ["2026-01-01T00:00:00.000000Z"],
-        id: ID,
-      }),
+      cursor: encodeCursor(["2026-01-01T00:00:00.000000Z", ID]),
     };
     expect(buildPageSql(TEST_DEF, query, 10).text).toContain(
       "(t.created_at, t.id) < ($1::timestamptz, $2::uuid)",
@@ -290,8 +287,8 @@ describe("buildPageSql", () => {
       buildPageSql(TEST_DEF, { ...BASE, cursor: "garbage" }, 10),
     ).toThrow(SourceError);
     for (const forged of [
-      encodeCursor({ sortValues: ["not a date"], id: ID }),
-      encodeCursor({ sortValues: ["2026-01-01T00:00:00Z"], id: "not-a-uuid" }),
+      encodeCursor(["not a date", ID]),
+      encodeCursor(["2026-01-01T00:00:00Z", "not-a-uuid"]),
     ]) {
       let refusal: unknown = null;
       try {
@@ -442,10 +439,10 @@ describe("toPageResult", () => {
     const page = toPageResult(TEST_DEF, BASE, [row(3), row(2), row(1)], 2);
     expect(page.rows).toHaveLength(2);
     expect(page.nextCursor).not.toBeNull();
-    expect(decodeCursor(page.nextCursor!)).toEqual({
-      sortValues: [row(2).created_at as string],
-      id: String(row(2).id),
-    });
+    expect(decodeCursor(page.nextCursor!)).toEqual([
+      row(2).created_at as string,
+      String(row(2).id),
+    ]);
   });
 
   test("a short page ends the feed", () => {

@@ -7,6 +7,7 @@ import {
   type PageResult,
   type QueryState,
 } from "@kikstart/filter-grid";
+import { decodeCursor, encodeCursor } from "@kikstart/filter-grid";
 import {
   CONFORMANCE_DEF,
   toConformanceQuery,
@@ -16,8 +17,6 @@ import {
   buildGroupRead,
   buildPageRead,
   buildTotalRead,
-  decodeCursor,
-  encodeCursor,
   listConditions,
   quote,
 } from "./postgrest.ts";

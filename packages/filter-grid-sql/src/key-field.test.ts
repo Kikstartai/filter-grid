@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 
 import type { QueryState } from "@kikstart/filter-grid";
 
-import { decodeCursor } from "./sql.ts";
+import { decodeCursor } from "@kikstart/filter-grid";
 import { buildPageSql, buildRowSql, toPageResult } from "./sql.ts";
 import type { SqlGridDef } from "./sql-def.ts";
 
@@ -48,9 +48,6 @@ describe("a grid keyed on customer_no", () => {
       { customer_no: "c-3", rank: 3 },
     ];
     const page = toPageResult(CUSTOMERS_DEF, BASE, rows, 2);
-    expect(decodeCursor(page.nextCursor ?? "")).toEqual({
-      sortValues: ["2"],
-      id: "c-2",
-    });
+    expect(decodeCursor(page.nextCursor ?? "")).toEqual(["2", "c-2"]);
   });
 });

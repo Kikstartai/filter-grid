@@ -8,6 +8,7 @@ import {
   sortGroups,
   SourceError,
   toGroupValue,
+  toNextCursor,
   toProblem,
   type BaseGridDef,
   type CellEdit,
@@ -35,7 +36,6 @@ import {
   column,
   selectColumns,
   sumAlias,
-  toNextCursor,
   type PostgrestLookup,
   type PostgrestRead,
 } from "./postgrest.ts";

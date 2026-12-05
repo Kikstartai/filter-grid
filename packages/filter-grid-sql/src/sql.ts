@@ -1,20 +1,20 @@
 import {
-  listGridCapabilities,
-  validateFilterOps,
+  decodeCursor,
   getField,
-  getSortField,
+  toNextCursor,
+  validateRead,
+  type OrderKey,
   GROUP_LIMIT,
   isCombineOr,
   isPointBounds,
   isNumberType,
   isValidFieldValue,
-  readRowKey,
+  listOrderKeys,
   resolveKeyField,
   listReadFields,
   listSearchFields,
   resolveFilterType,
   toFilterBounds,
-  validateQueryValues,
   resolveCellComparison,
   SourceError,
   toEditFailure,
@@ -29,7 +29,6 @@ import {
   type GridRow,
   type PageResult,
   type QueryState,
-  type SortDirection,
 } from "@kikstart/filter-grid";
 
 import {
@@ -133,10 +132,6 @@ function requireField(def: SqlGridDef, key: string): BaseFieldDef {
   return field;
 }
 
-function requireSortField(def: SqlGridDef, key: string): BaseFieldDef {
-  return getSortField(def, key) ?? requireField(def, key);
-}
-
 function searchPart(field: BaseFieldDef, prefix: string): string {
   const name = `${prefix}${identifier(field.key)}`;
   const text =
@@ -151,27 +146,9 @@ export function searchExpression(def: SqlGridDef, prefix = ""): string {
 }
 
 export function assertDeclared(def: SqlGridDef, query: QueryState): void {
-  const refused = validateFilterOps(def, query);
-  if (refused) {
-    throw new SourceError(refused.code, refused.params);
-  }
-  const problem = validateQueryValues(def, query);
+  const problem = validateRead(def, query) ?? validateIndexedFields(def, query);
   if (problem) {
     throw new SourceError(problem.code, problem.params);
-  }
-  const unindexed = validateIndexedFields(def, query);
-  if (unindexed) {
-    throw new SourceError(unindexed.code, unindexed.params);
-  }
-  // The keyset compares the last row's sort values, so a column that may hold no value cannot page.
-  const blank = query.sort.find((sort) => getField(def, sort.field)?.nullable);
-  if (blank) {
-    throw new SourceError("sort_nullable", {
-      field: blank.field,
-    });
-  }
-  if (!listGridCapabilities(def).allows(query)) {
-    throw new SourceError("invalid_query");
   }
 }
 
@@ -407,27 +384,8 @@ function clampLimit(def: SqlGridDef, requested: number): number {
   return Math.min(Math.floor(requested), PAGE_LIMIT_MAX);
 }
 
-interface OrderKey {
-  field: BaseFieldDef;
-  direction: SortDirection;
-}
-
 const CURSOR_TEXT_MAX = 2000;
 const CURSOR_NUMBER = /^-?\d{1,40}(\.\d{1,40})?(e[+-]?\d{1,3})?$/i;
-
-// The key follows the first sort column, so one index read forward or backward gives the whole order.
-function listOrderKeys(def: SqlGridDef, query: QueryState): OrderKey[] {
-  return [
-    ...query.sort.map((sort) => ({
-      field: requireSortField(def, sort.field),
-      direction: sort.direction,
-    })),
-    {
-      field: requireField(def, resolveKeyField(def)),
-      direction: query.sort[0].direction,
-    },
-  ];
-}
 
 function orderBy(keys: OrderKey[]): string {
   return keys
@@ -494,8 +452,7 @@ export function buildPageSql(
   const clauses = or ? [] : filtered.clauses;
   const keys = listOrderKeys(def, query);
   if (query.cursor) {
-    const cursor = decodeCursor(query.cursor);
-    const values = cursor ? [...cursor.sortValues, cursor.id] : [];
+    const values = decodeCursor(query.cursor) ?? [];
     const usable =
       values.length === keys.length &&
       keys.every((key, at) => isCursorValue(def, key.field, values[at]));
@@ -654,50 +611,7 @@ export function toPageResult(
   if (!hasNext || !last) {
     return { rows: page, nextCursor: null };
   }
-  const sortValues = query.sort.map((sort) => {
-    const value = last[sort.field];
-    if (value === null || value === undefined) {
-      throw new Error(`sort column ${sort.field} is missing from the row`);
-    }
-    return String(value);
-  });
-  return {
-    rows: page,
-    nextCursor: encodeCursor({ sortValues, id: readRowKey(def, last) }),
-  };
-}
-
-export interface Cursor {
-  sortValues: string[];
-  id: string;
-}
-
-const CURSOR_PARTS_MAX = 8;
-
-export function encodeCursor(cursor: Cursor): string {
-  return Buffer.from(
-    JSON.stringify([...cursor.sortValues, cursor.id]),
-  ).toString("base64url");
-}
-
-export function decodeCursor(raw: string): Cursor | null {
-  try {
-    const parsed: unknown = JSON.parse(
-      Buffer.from(raw, "base64url").toString("utf8"),
-    );
-    if (
-      !Array.isArray(parsed) ||
-      parsed.length < 2 ||
-      parsed.length > CURSOR_PARTS_MAX ||
-      !parsed.every((part) => typeof part === "string")
-    ) {
-      return null;
-    }
-    const parts = parsed as string[];
-    return { sortValues: parts.slice(0, -1), id: parts[parts.length - 1] };
-  } catch {
-    return null;
-  }
+  return { rows: page, nextCursor: toNextCursor(def, query, last) };
 }
 
 // Postgres takes at most 65,535 bound values in one statement.

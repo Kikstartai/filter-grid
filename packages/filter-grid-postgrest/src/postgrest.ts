@@ -1,25 +1,21 @@
 import {
+  decodeCursor,
   getField,
-  getSortField,
+  listOrderKeys,
+  validateRead,
+  type OrderKey,
   isCombineOr,
   isPointBounds,
-  listGridCapabilities,
   listReadFields,
   listSearchFields,
-  readRowKey,
   resolveFilterType,
-  resolveKeyField,
   SourceError,
   toFilterBounds,
-  validateFilterOps,
-  validateQueryValues,
   type BaseFieldDef,
   type BaseGridDef,
   type Filter,
   type FilterBounds,
-  type GridRow,
   type QueryState,
-  type SortDirection,
 } from "@kikstart/filter-grid";
 
 export interface PostgrestOrder {
@@ -36,7 +32,6 @@ export interface PostgrestRead {
 }
 
 const COLUMN = /^[a-z_][a-z0-9_]*$/;
-const CURSOR_PARTS_MAX = 8;
 
 export function column(name: string): string {
   if (!COLUMN.test(name)) {
@@ -78,21 +73,6 @@ function requireField(def: BaseGridDef, key: string): BaseFieldDef {
     throw new SourceError("unknown_field", { field: key });
   }
   return field;
-}
-
-export function validateRead(def: BaseGridDef, query: QueryState): void {
-  const problem =
-    validateFilterOps(def, query) ?? validateQueryValues(def, query);
-  if (problem) {
-    throw new SourceError(problem.code, problem.params);
-  }
-  const blank = query.sort.find((sort) => getField(def, sort.field)?.nullable);
-  if (blank) {
-    throw new SourceError("sort_nullable", { field: blank.field });
-  }
-  if (!listGridCapabilities(def).allows(query)) {
-    throw new SourceError("invalid_query");
-  }
 }
 
 function keepBlank(field: BaseFieldDef, name: string, parts: string[]): string {
@@ -232,7 +212,10 @@ function searchTerm(def: BaseGridDef, search: string): string | null {
 }
 
 export function listConditions(def: BaseGridDef, query: QueryState): string[] {
-  validateRead(def, query);
+  const problem = validateRead(def, query);
+  if (problem) {
+    throw new SourceError(problem.code, problem.params);
+  }
   const terms = query.filters.map((item) => filterTerm(def, item));
   const conditions =
     isCombineOr(query) && terms.length > 0 ? [or(terms)] : terms;
@@ -248,60 +231,6 @@ export function selectColumns(def: BaseGridDef): string {
   return listReadFields(def)
     .map((field) => column(field.key))
     .join(",");
-}
-
-interface OrderKey {
-  field: BaseFieldDef;
-  direction: SortDirection;
-}
-
-function listOrderKeys(def: BaseGridDef, query: QueryState): OrderKey[] {
-  const keyField = requireField(def, resolveKeyField(def));
-  const sorted = query.sort.map((sort) => ({
-    field: getSortField(def, sort.field) ?? requireField(def, sort.field),
-    direction: sort.direction,
-  }));
-  const direction = query.sort[0]?.direction ?? "asc";
-  return [...sorted, { field: keyField, direction }];
-}
-
-function encodeBase64Url(text: string): string {
-  const bytes = new TextEncoder().encode(text);
-  const binary = Array.from(bytes, (byte) => String.fromCharCode(byte)).join(
-    "",
-  );
-  return btoa(binary)
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=+$/, "");
-}
-
-function decodeBase64Url(raw: string): string {
-  const binary = atob(raw.replace(/-/g, "+").replace(/_/g, "/"));
-  return new TextDecoder().decode(
-    Uint8Array.from(binary, (char) => char.charCodeAt(0)),
-  );
-}
-
-export function encodeCursor(values: string[]): string {
-  return encodeBase64Url(JSON.stringify(values));
-}
-
-export function decodeCursor(raw: string): string[] | null {
-  try {
-    const parsed: unknown = JSON.parse(decodeBase64Url(raw));
-    if (
-      !Array.isArray(parsed) ||
-      parsed.length < 1 ||
-      parsed.length > CURSOR_PARTS_MAX ||
-      !parsed.every((part) => typeof part === "string")
-    ) {
-      return null;
-    }
-    return parsed as string[];
-  } catch {
-    return null;
-  }
 }
 
 // Past the last row means past it on the first key, or equal there and past it on the rest, nested to the key.
@@ -338,21 +267,6 @@ export function buildPageRead(
     })),
     limit: limit + 1,
   };
-}
-
-export function toNextCursor(
-  def: BaseGridDef,
-  query: QueryState,
-  row: GridRow,
-): string {
-  const values = query.sort.map((sort) => {
-    const value = row[sort.field];
-    if (value === null || value === undefined) {
-      throw new Error(`sort column ${sort.field} is missing from the row`);
-    }
-    return String(value);
-  });
-  return encodeCursor([...values, readRowKey(def, row)]);
 }
 
 export function sumAlias(field: string): string {

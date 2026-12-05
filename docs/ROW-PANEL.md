@@ -83,7 +83,7 @@ While the panel is open it shows the active row, as the reading pane in Outlook 
 ### Named sorts
 
 - One toolbar button opens a menu of named orders, such as "Revenue, highest first". Each is a label and one to three sort columns.
-- The application passes them as a layout prop on the bound component, like `fields`. They are never in the def.
+- The application passes them as a layout prop on the component, like `cells`. They are never in the def.
 - The first entry is the default order, the def's `defaultSort`.
 - An order the source can't run now is unavailable with its reason, as a header sort is.
 - When the query's sort matches an entry, it is checked. When it matches none (a header click), nothing is checked and the button shows the sort is custom.

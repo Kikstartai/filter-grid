@@ -36,7 +36,7 @@ The library owns no data access. A client grid is given rows and does everything
 - **Unavailable, never hidden.** A control the browser knows cannot apply now (a fourth sort column, anything in Edit mode) stays visible, disabled, with its reason; the keyboard reaches it and a screen reader reads the reason.
 - **Filter defs.** The provider's `filters` (name, type, label, and optionally control, operator, items, initialHidden, initialValues, required) decide which filters the bar, the sidebar and the phone drawer show, in order; a fixed `operator` drops the operator select.
 - **Filter bar and sidebar.** The bar sits above the grid; the sidebar is a drawer on either side that keeps the grid usable, shows each reason as text and has a reset.
-- **Header filters.** A `filterable` field's header opens its filter in a popover.
+- **Header filters.** A field in the def's `filters` opens its filter from its header, in a popover.
 - **"+ Add".** Lists the filter defs parked with `initialHidden`; picking one shows its control, removing a control clears its filter, and an active filter keeps its control.
 - **Chips.** Each filter and the sort read as a sentence; remove one value, one filter, the sort or everything.
 - **Facet panel.** Click a value to filter by it, with its count beside it.
@@ -91,7 +91,7 @@ The library owns no data access. A client grid is given rows and does everything
 ## Columns
 
 - **Columns menu.** Show, hide and pin columns.
-- **Header menu.** Each column's menu pins or hides it; a `sortable` field's menu sorts it either way and adds it to or removes it from the sort, and a `filterable` field's opens its filter.
+- **Header menu.** Each column's menu pins or hides it; a `sortable` field's menu sorts it either way and adds it to or removes it from the sort, and a field in the def's `filters` opens its filter.
 - **Quiet headers.** A header's controls show on hover or focus, stay visible while the column is sorted or filtered, and always show on touch screens.
 - **Reorder.** Drag a header, or move it by keyboard.
 - **Resize.** Drag a header's edge, or use the arrow keys on it (10 px, 50 px with Shift), between 60 and 600 px.

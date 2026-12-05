@@ -19,25 +19,24 @@ Four packages, released together at the same version.
 | Package                           | Depends on                             | Holds                                                                                                                                                                                                                                      |
 | --------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `@kikstart/filter-grid`           | `intl-messageformat`; UI SDK, optional | the core: the query contract, `OPERATORS`, the URL codec and sync, validation, actions and availability, the stores, the grid functions contract, the memory source, the edit session, the UI SDK behaviour and the ICU messages. No React |
-| `@kikstart/filter-grid-react`     | core, React, UI SDK                    | controlled base components, the provider and hooks, and the same components bound to the query state                                                                                                                                       |
+| `@kikstart/filter-grid-react`     | core, React, UI SDK                    | the provider and hooks, and the components, each reading its grid from the provider                                                                                                                                                        |
 | `@kikstart/filter-grid-sql`       | core                                   | `createSqlSource(def, execute)`: `GridFunctions` as parameterised SQL over one view, run by the application's own executor. No `pg`                                                                                                        |
 | `@kikstart/filter-grid-postgrest` | core                                   | `createPostgrestSource(def, client, options)`: `GridFunctions` over PostgREST, through any client of the right shape. No auth                                                                                                              |
 
-| Entry point                              | Holds                                                                                                                                                                                         |
-| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@kikstart/filter-grid`                  | field and query types, `OPERATORS`, the URL codec, validation, actions and availability, the stores and `createBoardStore`, chips, formatting, problems, `GridFunctions` and its result types |
-| `@kikstart/filter-grid/memory`           | `createMemorySource`                                                                                                                                                                          |
-| `@kikstart/filter-grid/conformance`      | `CONFORMANCE_DEF`, its rows and cases: one suite every source runs, so a filter means the same in memory, in SQL and through PostgREST                                                        |
-| `@kikstart/filter-grid/edit`             | `validateCellValue`, `parseCellText`, `formatCellText` and `createDraftStore`, for editing (see "Editing")                                                                                    |
-| `@kikstart/filter-grid/ui`               | the grid, board, row-picker, row-rail and editor behaviour built on `@ui-sdk/core` (an optional peer), for a component layer of your own                                                      |
-| `@kikstart/filter-grid/messages`         | the English ICU catalogue (`en.json`, also at `./messages/en.json`), `formatMessage`, `formatProblem` and the `Messages`, `MessageKey` and `PartialMessages` types                            |
-| `@kikstart/filter-grid-react`            | `FilterGridProvider`, `StaticFilterGridProvider`, the read hooks, `useCapabilities`, `useFeatures`, `useAvailabilityState`, `useFilterGridActions`                                            |
-| `@kikstart/filter-grid-react/components` | the controlled base components, `useFormat`, `useFormatProblem`, `useLocale`, `useCurrency`, the column-state API, `GridCells` and `CellRenderer`                                             |
-| `@kikstart/filter-grid-react/ui`         | the same components, by the same names, bound to the provider                                                                                                                                 |
-| `@kikstart/filter-grid-react/edit`       | `EditableDataGrid` and `EditButton`; the editor, the keys and the edit bar load when Edit mode first turns on                                                                                 |
-| `@kikstart/filter-grid-react/styles.css` | layout and look for the package's own elements, on UI SDK's `--ui-*` tokens                                                                                                                   |
+| Entry point                              | Holds                                                                                                                                                                                                                             |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@kikstart/filter-grid`                  | field and query types, `OPERATORS`, the URL codec, validation, actions and availability, the stores and `createBoardStore`, chips, formatting, problems, `GridFunctions` and its result types                                     |
+| `@kikstart/filter-grid/memory`           | `createMemorySource`                                                                                                                                                                                                              |
+| `@kikstart/filter-grid/conformance`      | `CONFORMANCE_DEF`, its rows and cases: one suite every source runs, so a filter means the same in memory, in SQL and through PostgREST                                                                                            |
+| `@kikstart/filter-grid/edit`             | `validateCellValue`, `parseCellText`, `formatCellText` and `createDraftStore`, for editing (see "Editing")                                                                                                                        |
+| `@kikstart/filter-grid/ui`               | the grid, board, row-picker, row-rail and editor behaviour built on `@ui-sdk/core` (an optional peer), for a component layer of your own                                                                                          |
+| `@kikstart/filter-grid/messages`         | the English ICU catalogue (`en.json`, also at `./messages/en.json`), `formatMessage`, `formatProblem` and the `Messages`, `MessageKey` and `PartialMessages` types                                                                |
+| `@kikstart/filter-grid-react`            | `FilterGridProvider`, `StaticFilterGridProvider`, the read hooks, `useCapabilities`, `useFeatures`, `useAvailabilityState`, `useFilterGridActions`, `FormatProvider`, `useFormat`, `useFormatProblem`, `useLocale`, `useCurrency` |
+| `@kikstart/filter-grid-react/ui`         | the components (see "Components"), the ready-made cells, `GridCells` and `CellRenderer`                                                                                                                                           |
+| `@kikstart/filter-grid-react/edit`       | `EditableDataGrid` and `EditButton`; the editor, the keys and the edit bar load when Edit mode first turns on                                                                                                                     |
+| `@kikstart/filter-grid-react/styles.css` | layout and look for the package's own elements, on UI SDK's `--ui-*` tokens                                                                                                                                                       |
 
-Every symbol has one home: nothing is exported from two entry points, except that `@kikstart/filter-grid-react/components` still re-exports core's column-state API and saved-view store, so code written against it keeps working.
+Every symbol has one home: nothing is exported from two entry points. Core's column-state API and saved-view store are imported from `@kikstart/filter-grid`.
 
 ## Install
 
@@ -72,33 +71,17 @@ export const TASKS_GRID_DEF = {
   searchFields: ["title"],
   fields: [
     { key: "id", label: "ID", type: "id", hidden: true },
-    {
-      key: "title",
-      label: "Title",
-      type: "text",
-      sortable: true,
-      filterable: true,
-    },
-    {
-      key: "status",
-      label: "Status",
-      type: "enum",
-      options: STATUSES,
-      filterable: true,
-    },
-    {
-      key: "due",
-      label: "Due",
-      type: "date",
-      sortable: true,
-      filterable: true,
-    },
+    { key: "title", label: "Title", type: "text", sortable: true },
+    { key: "status", label: "Status", type: "enum", options: STATUSES },
+    { key: "due", label: "Due", type: "date", sortable: true },
     { key: "estimate", label: "Estimate", type: "integer", sortable: true },
   ],
+  filters: ["title", "status", "due"],
 } satisfies BaseGridDef;
 ```
 
-- **`sortable` and `filterable`** (both default false) put sort and Filter… in the column's header menu and list the column in the columns menu. They say nothing about the filter bar.
+- **`filters`** is the one place a field becomes filterable: the filter bar, the sidebar, the phone drawer, "+ Add" and the column header menus offer these, in this order (see "Filters and sorts").
+- **`sortable`** (default false) makes a field one of the sort control's choices and puts sort in its column's header menu. A sort that is not a visible column is a field with `hidden: true` and `sortable: true`.
 - `laneField` is the board's lane field; a board move changes it. `totalFields` are summed in the totals footer. `searchFields` are what the search box matches: text, choice and number fields. A row matches when every word of the search is in one of them, contained in a text or choice field (by its stored value) or equal to a number.
 
 ### A client grid
@@ -119,12 +102,7 @@ import {
 
 export function Tasks({ rows }: { rows: GridRow[] }) {
   return (
-    <FilterGridProvider
-      def={TASKS_GRID_DEF}
-      rows={rows}
-      filters={TASK_FILTERS}
-      sorts={TASK_SORTS}
-    >
+    <FilterGridProvider def={TASKS_GRID_DEF} rows={rows}>
       <CountDisplay />
       <FilterBar />
       <FilterChips />
@@ -206,44 +184,48 @@ Nothing is disabled in advance because a function might refuse: the library cann
 
 ### Filters and sorts
 
-The provider takes `filters` and `sorts` defs, plain data set once and shared by the bound filter bar, filter sidebar, phone drawer and sort control, which compose from them.
+The grid def's `filters` lists the grid's filters, and its fields' `sortable` its sorts. The filter bar, filter sidebar, phone drawer and sort control compose from them; the provider takes no filter or sort defs of its own.
 
 ```ts
-import type { FilterDef, SortDef } from "@kikstart/filter-grid";
-
-export const ORDER_FILTERS: FilterDef[] = [
-  { name: "status_code", type: "choice", label: "Status" },
-  { name: "created_at", type: "date", label: "Created" },
-  {
-    name: "customer_id",
-    type: "choice",
-    label: "Customer",
-    control: "combobox",
-  },
-  { name: "total", type: "number", label: "Total", operator: "between" },
-  { name: "region", type: "choice", label: "Region", initialHidden: true },
-];
-
-export const ORDER_SORTS: SortDef[] = [
-  { name: "created_at", label: "Created", type: "date" },
-  { name: "total", label: "Total", type: "number" },
-];
+export const ORDERS_GRID_DEF = {
+  id: "orders",
+  defaultSort: [{ field: "created_at", direction: "desc" }],
+  fields: [
+    { key: "created_at", label: "Created", type: "datetime", sortable: true },
+    { key: "total", label: "Total", type: "money", sortable: true },
+    {
+      key: "rank",
+      label: "Rank",
+      type: "number",
+      hidden: true,
+      sortable: true,
+    },
+    // …
+  ],
+  filters: [
+    "status_code",
+    "created_at",
+    { field: "customer_id", label: "Customer", control: "combobox" },
+    { field: "total", operator: "between" },
+    { field: "region", parked: true },
+  ],
+} satisfies BaseGridDef;
 ```
+
+An entry is a field key, or an object:
 
 | Key             | Does                                                                                                      |
 | --------------- | --------------------------------------------------------------------------------------------------------- |
-| `name`          | the field key the filter is on                                                                            |
-| `type`          | the field's filter type: `text`, `number`, `date`, `choice` or `array`                                    |
-| `label`         | the control's label                                                                                       |
+| `field`         | the field key the filter is on; the field's type gives its filter type and operators                      |
+| `label`         | the control's label, over the field's own                                                                 |
 | `control`       | the input: `text`, `number`, `date`, `select` or `combobox`; by default it follows the type and the field |
 | `operator`      | fixes the operator, and the operator select is gone; otherwise the operators of the filter type apply     |
-| `items`         | the choices, `{ value, label }`, over the field's own `options`                                           |
-| `initialHidden` | parks the filter under "+ Add" until the user picks it                                                    |
+| `parked`        | parks the filter under "+ Add" until the user picks it                                                    |
 | `initialValues` | seed values when the control is first shown                                                               |
 | `required`      | always shown and active; cleared, it falls back to `initialValues`                                        |
 
-- **Order is the layout.** The bar and the sidebar show the filters that are not parked, in the defs' order, then "+ Add" for the parked ones. A filter with a value, from the URL say, always shows. The list of shown filters is layout state, never persisted.
-- A sort def's `type` words its directions: A to Z, oldest first, lowest first. The sort control lists the sort defs; a column header sorts by its field when the field is `sortable`.
+- **Order is the layout.** The bar and the sidebar show the filters that are not parked, in the def's order, then "+ Add" for the parked ones. A filter with a value, from the URL say, always shows. The list of shown filters is layout state, never persisted. A field the def's `filters` leaves out is no filter, even from the URL.
+- **Sorts come from the fields.** The sort control lists the `sortable` fields the source can sort by, and a field's type words its directions: A to Z, oldest first, lowest first. A column header sorts by its field when the field is `sortable`.
 - **One store.** There is no separate filters provider: filters, sort, search and grouping are the one query store, in the URL.
 
 ### Layouts
@@ -270,7 +252,6 @@ The provider keeps the query in the URL itself, with no adapter and no router de
 | -------------------------------------- | --------------- | ------------------------------------------------------------ |
 | `def`                                  | required        | the grid def                                                 |
 | `rows` or `server`                     | one is required | the client grid's rows, or the server grid's `GridFunctions` |
-| `filters`, `sorts`                     | none            | the filter and sort defs                                     |
 | `scope`                                | none            | fixed filters ANDed into every read (see "Scopes")           |
 | `pageSize`                             | 500             | rows per page                                                |
 | `editable`                             | none            | the fields Edit mode may change                              |
@@ -280,43 +261,41 @@ The provider keeps the query in the URL itself, with no adapter and no router de
 | `initialPage`                          | none            | the first page, read on the server, shown before any request |
 | `columnPersistence`, `viewPersistence` | local storage   | where column state and saved views are kept                  |
 
-## Base components
+## Components
 
-`@kikstart/filter-grid-react/components` holds the components with nothing under them: props in, callbacks out, no provider, no query state, no URL and no server. A control takes `disabled` and a `reason`; an option may carry them too.
+`@kikstart/filter-grid-react/ui` holds the components. Each exists once and reads its grid (the query, the rows, the data source and the URL state) from the `FilterGridProvider` above it; its props carry only presentation and callbacks the application handles. Two grids on one page are two providers.
 
 ```tsx
-import { DataGrid, FacetPanel } from "@kikstart/filter-grid-react/components";
+import { DataGrid, FacetPanel } from "@kikstart/filter-grid-react/ui";
 
-<FacetPanel label="Category" options={categories} values={selected} onValuesChange={setSelected} multiple />
-<DataGrid fields={fields} rows={rows} hasNext={false} onEndReached={loadMore} loading={false} />
+<FilterGridProvider def={CATALOG_GRID_DEF} rows={rows}>
+  <FacetPanel field="category" />
+  <DataGrid />
+</FilterGridProvider>;
 ```
 
-| Component                                                    | Takes                                                                                                                                                                                        |
-| ------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DataGrid`, or `DataGrid.Root` around its parts              | `fields`, `rows`, `hasNext`, `onEndReached`, `loading`; optionally `error`, `sorts` and `onSortChange`, header `filters`, column state, selection, row open, row actions and reorder         |
-| `ExportButton`                                               | `onExport`, `exporting`, `error`, and `disabled` with a `reason`                                                                                                                             |
-| `BadgeCell`, `ListCell`, `LinkCell`, `FieldCell`             | a label and a tone, a list of items, an `href`, or a field with its value                                                                                                                    |
-| `CardList`                                                   | the same row window, plus `titleField`, `badgeField` and `maxColumns`; optionally selection, row open and row actions as on `DataGrid`, and `selectionActions`                               |
-| `PagedList`                                                  | `rows`, `fields`, `titleField`, `hasNext`, `loading`, `nextHref` and `onLoadMore`: cards in document flow, no virtualisation, and Load more as a `rel="next"` link that works with no script |
-| `StatusBoard`                                                | generic `lanes`, `onMove(id, to, { from, index, after, before })` and `canMove(from, to)`; optionally `reorderable`, selection, row open, row actions and `selectionActions`                 |
-| `FilterBar`, `FilterSidebar`                                 | children; the sidebar also takes `side: "start" \| "end"`, `activeCount` and `onReset`                                                                                                       |
-| `FieldFilter`                                                | a `field`, its `ops` (each `{ op, disabled, reason }`), the `filter`, `onFilterChange`, and optionally `control`; `loadOptions` for a lookup                                                 |
-| `EqualsSelect`                                               | a `field` with `options`, `values` (`null` is blank) and `onValuesChange`; `multiple`, `blank`                                                                                               |
-| `LookupFilter`                                               | the same, plus a required `loadOptions`, and `valueLabels` and `onOptionPick` for the chosen values' labels                                                                                  |
-| `SortControl`, `SearchFilter`                                | options or a value, and one change callback                                                                                                                                                  |
-| `FilterChips`                                                | `chips`, `onRemove(chipId, valueId?)`, `onReset`                                                                                                                                             |
-| `FacetPanel`                                                 | `options` with counts, `values`, `onValuesChange`, `multiple`                                                                                                                                |
-| `LayoutSwitch`, `ColumnsMenu`, `CountDisplay`, `TotalFooter` | a value and, where it changes, a callback                                                                                                                                                    |
+| Component                                                                                                                                 | Takes                                                                                                                                     |
+| ----------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `DataGrid`, or `DataGrid.Root` around its parts                                                                                           | optionally `cells`, `rowLabel`, `onRowOpen`, `rowHref`, `rowActions` with `onRowAction`, and `rowNumbers`                                 |
+| `CardList`                                                                                                                                | `titleField`, `badgeField`, optionally `maxColumns` and `selectionActions`, and the row options of `DataGrid`                             |
+| `PagedList`                                                                                                                               | `titleField`, optionally `badgeField` and `cells`: cards in document flow, and Load more as a `rel="next"` link that works with no script |
+| `StatusBoard`                                                                                                                             | `titleField`, `detailFields`, optionally `transitions`, `selectionActions` and the row options of `DataGrid`                              |
+| `FilterBar`, `FilterSidebar`                                                                                                              | optionally children, which replace the default controls; the bar takes a `label`, the sidebar `side` and `label`                          |
+| `FieldFilter`                                                                                                                             | a `field` and optionally its filter entry `def`                                                                                           |
+| `FacetPanel`                                                                                                                              | a `field` with `options`                                                                                                                  |
+| `LayoutSwitch`                                                                                                                            | `layouts`, each `{ layout, label }`                                                                                                       |
+| `ExportButton`                                                                                                                            | optionally `fileName` and `columns`                                                                                                       |
+| `SearchFilter`, `SortControl`, `GroupControl`, `CombineToggle`, `FilterChips`, `ColumnsMenu`, `CountDisplay`, `TotalFooter`, `SavedViews` | nothing                                                                                                                                   |
+| `BadgeCell`, `ListCell`, `LinkCell`, `FieldCell`, `createLinkCell`                                                                        | a label and a tone, a list of items, an `href`, or a field with its value: cells for a `GridCells` map                                    |
 
-- **`DataGrid` is a compound.** `<DataGrid />` is the default composition: `DataGrid.Root` holding a `DataGrid.Toolbar` with `DataGrid.Status` and `DataGrid.ColumnsMenu`, then `DataGrid.Selection` and `DataGrid.Body`. Compose the parts yourself to drop the toolbar, move the status under the grid or put your own controls beside it; a part outside `DataGrid.Root` throws.
-- **Column state** (order, width, visibility, pin) is internal to `DataGrid` by default and kept nowhere. Pass `columns` and `onColumnsChange` to control it, or a `columnPersistence` (`load` and `save`, sync or async; `createLocalStoragePersistence(key)` is one) to keep the internal state somewhere.
-- **`FieldFilter` takes its operators as props**, each with whether it is available and, if not, why, so the base control knows no query or source.
+- **`DataGrid` is a compound.** `<DataGrid />` is the default composition: `DataGrid.Root` holding a `DataGrid.Toolbar` with `DataGrid.Status` and `DataGrid.ColumnsMenu`, then `DataGrid.Selection` and `DataGrid.Body` (with `DataGrid.Totals` when the def has totals). Compose the parts yourself to drop the toolbar, move the status under the grid or put your own controls beside it; a part outside `DataGrid.Root` throws.
+- **Column state** (order, width, visibility, pin) is the provider's, kept by its `columnPersistence`; `DataGrid` and `ColumnsMenu` share it.
 - **An unavailable control stays reachable.** A select or input with a reason stays focusable as read-only and carries the reason as its accessible description, so the keyboard reaches it and a screen reader reads why.
 - **`CardList` fits more cards per row as the list widens**: one below 640px of its own width, two from 640, three from 1024 and four from 1440, never more than `maxColumns` (default 4). It virtualises rows of cards.
-- **`StatusBoard`** moves a card at once and calls `onMove`. If `onMove` returns a promise that rejects, the board puts the card back. With `reorderable`, a card also moves within its lane.
-- **`./ui` holds one bound wrapper per base component, under the same name.** A wrapper reads the provider and renders the base component; none of the base component files imports a provider hook.
+- **`StatusBoard`** moves a card at once and saves the move; a refused move puts the card back and says why. With a reorder field, a card also moves within its lane.
+- **A UI of your own** builds on the same parts the components use: core's stores, core's `./ui` behaviours (grid, board, row picker, row rail, editors) and this package's hooks.
 
-The demo's [`/components`](https://query-grid.vercel.app/components) route is these components over sixty rows in a constant and two `useState` calls.
+The demo's [`/components`](https://query-grid.vercel.app/components) route places a count, a facet panel, a sort control, the chips and the grid by hand around one client grid of sixty rows.
 
 ## Localization
 
@@ -344,7 +323,7 @@ import fr from "./messages/fr.json";
 }
 ```
 
-- **An override names only what it changes.** `formatMessage` looks a key up in the application's `messages`, then in `en.json`, then returns the key. A nested provider, or `FormatProvider` from `./components` around base components, is searched first and falls back to the provider around it. A message that does not parse, or lacks a param, falls through to English, so a bad translation never breaks the grid.
+- **An override names only what it changes.** `formatMessage` looks a key up in the application's `messages`, then in `en.json`, then returns the key. A nested provider, or `FormatProvider` around components of your own, is searched first and falls back to the provider around it. A message that does not parse, or lacks a param, falls through to English, so a bad translation never breaks the grid.
 - **Plurals and numbers are ICU's.** `{count, plural, one {# ligne} other {# lignes}}` follows the locale's plural rules, and `#` or `{n, number}` groups the digits. Lists go through `Intl.ListFormat`.
 - **A translation keeps the English variables.** Chip messages carry the raw operator in a `select` (`{opCode, select, other {{label} {op} {value}}}`), so a language that words one operator differently adds a branch without a new variable.
 - **Check a translation** with FormatJS's verifier, which refuses a missing key, an extra key and a changed variable:
@@ -532,7 +511,7 @@ import { EditableDataGrid, EditButton } from "@kikstart/filter-grid-react/edit";
 
 ## Saved views
 
-A saved view is a name, the grid's query string (filters, Match, group, search, sort and the `layout` key) and its column state. The bound `SavedViews` saves the current state under a name, lists the grid's views, applies, renames and deletes them, and marks the applied one **Modified** once it differs.
+A saved view is a name, the grid's query string (filters, Match, group, search, sort and the `layout` key) and its column state. `SavedViews` saves the current state under a name, lists the grid's views, applies, renames and deletes them, and marks the applied one **Modified** once it differs.
 
 - Views are kept per `def.id` through a `ViewPersistence`; the default is `localStorage`.
 - Applying a view replaces the query with a push, so Back returns to the state before it.
@@ -543,7 +522,7 @@ A saved view is a name, the grid's query string (filters, Match, group, search, 
 
 ## Cells
 
-A field renders through the layout's cell for it when there is one. Cells live apart from the def, in a browser-only `GridCells` map, and go to the bound `DataGrid`, `CardList` and `EditableDataGrid` as `cells`. Keep the map a module constant. Without one, `render` on the field picks a ready-made cell: the formatted value, `"badge"` (toned by `tones[value]`) or `"list"`.
+A field renders through the layout's cell for it when there is one. Cells live apart from the def, in a browser-only `GridCells` map, and go to `DataGrid`, `CardList` and `EditableDataGrid` as `cells`. Keep the map a module constant. Without one, `render` on the field picks a ready-made cell: the formatted value, `"badge"` (toned by `tones[value]`) or `"list"`.
 
 ## Styling
 
@@ -587,27 +566,27 @@ What AG Grid has that filter-grid does not: pivoting, tree data, Excel export, a
 
 ## Decisions
 
-| Decision                                                                                           | Why                                                                                                                             |
-| -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| The application owns its data: rows for a client grid, functions for a server grid                 | What runs, how it is checked and how fast it is depend on the application's database and rules, which the library cannot know   |
-| The grid keeps no row model or block cache                                                         | Storing, indexing and caching belong to the application's data layer; the browser needs only the next page and the rows it has  |
-| No pivoting or tree data                                                                           | Neither fits a grid whose job is finding rows; an application that needs them needs a different tool                            |
-| A missing function means the feature's control is absent                                           | An optional feature costs nothing until the application can answer it                                                           |
-| A refusal is shown after the request, never predicted                                              | Only the application knows what it will refuse; a prediction in the browser drifts from the answer                              |
-| Field `sortable` / `filterable` drive only the header and columns menus; filter defs drive the bar | A column and a filter are different things: one grid can filter by a field it does not show, or show a column nobody filters by |
-| Filter and sort defs are set once at the provider                                                  | The URL decoding, the initial state and every container need the complete set up front                                          |
-| A layout is table, list or board; "view" is a saved view                                           | One word, one meaning                                                                                                           |
-| A negation keeps a blank cell                                                                      | Not between, not contains, not equals and none of all mean "anything but", and a blank cell is anything but                     |
-| A scope is a wrapper around the data source, read once                                             | The user's query stays the user's, and a grid under another scope is another grid                                               |
-| `none_of` on fixed values and `in_period` are rewritten in the browser                             | A function sees plain filters, and an option added later is included                                                            |
-| Core sends codes and params, never sentences                                                       | The words belong to the app's language, and only the React package knows it                                                     |
-| Base components take props and know no query                                                       | They are usable for any list                                                                                                    |
-| An unavailable control stays focusable with its reason as its description                          | A keyboard or screen reader user learns why, as a pointer user does from the visible reason                                     |
-| Everything matching is selected as the query, not as ids                                           | The ids of 620,000 rows are a query the page never needed                                                                       |
-| A filter, sort or layout change is a new history entry; the search replaces the current one        | Back should undo the last deliberate change                                                                                     |
-| URL state is the provider's own, on the History and Navigation APIs                                | Back, Forward, a router's navigations and throttled writes need no adapter, and a page renders the same on the server           |
-| UI SDK components keep UI SDK's own stylesheet                                                     | A consumer restyles by repointing one set of tokens                                                                             |
-| The package is compiled with the React Compiler and ships no `useMemo`                             | A consumer's compiler does not reach into `node_modules`                                                                        |
+| Decision                                                                                    | Why                                                                                                                             |
+| ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| The application owns its data: rows for a client grid, functions for a server grid          | What runs, how it is checked and how fast it is depend on the application's database and rules, which the library cannot know   |
+| The grid keeps no row model or block cache                                                  | Storing, indexing and caching belong to the application's data layer; the browser needs only the next page and the rows it has  |
+| No pivoting or tree data                                                                    | Neither fits a grid whose job is finding rows; an application that needs them needs a different tool                            |
+| A missing function means the feature's control is absent                                    | An optional feature costs nothing until the application can answer it                                                           |
+| A refusal is shown after the request, never predicted                                       | Only the application knows what it will refuse; a prediction in the browser drifts from the answer                              |
+| The def's `filters` decides the filters; field `sortable` decides the sorts                 | A column and a filter are different things: one grid can filter by a field it does not show, or show a column nobody filters by |
+| Filters and sorts are set once, in the def                                                  | The URL decoding, the initial state and every container need the complete set up front                                          |
+| A layout is table, list or board; "view" is a saved view                                    | One word, one meaning                                                                                                           |
+| A negation keeps a blank cell                                                               | Not between, not contains, not equals and none of all mean "anything but", and a blank cell is anything but                     |
+| A scope is a wrapper around the data source, read once                                      | The user's query stays the user's, and a grid under another scope is another grid                                               |
+| `none_of` on fixed values and `in_period` are rewritten in the browser                      | A function sees plain filters, and an option added later is included                                                            |
+| Core sends codes and params, never sentences                                                | The words belong to the app's language, and only the React package knows it                                                     |
+| Each component exists once and reads its grid from the provider                             | One way to get the data; a custom UI uses core's stores, core's `./ui` and the hooks instead                                    |
+| An unavailable control stays focusable with its reason as its description                   | A keyboard or screen reader user learns why, as a pointer user does from the visible reason                                     |
+| Everything matching is selected as the query, not as ids                                    | The ids of 620,000 rows are a query the page never needed                                                                       |
+| A filter, sort or layout change is a new history entry; the search replaces the current one | Back should undo the last deliberate change                                                                                     |
+| URL state is the provider's own, on the History and Navigation APIs                         | Back, Forward, a router's navigations and throttled writes need no adapter, and a page renders the same on the server           |
+| UI SDK components keep UI SDK's own stylesheet                                              | A consumer restyles by repointing one set of tokens                                                                             |
+| The package is compiled with the React Compiler and ships no `useMemo`                      | A consumer's compiler does not reach into `node_modules`                                                                        |
 
 ## Develop
 

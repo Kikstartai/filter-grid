@@ -87,7 +87,7 @@ function CountValueText() {
   );
 }
 
-export type TotalValue = Pick<TotalAvailable, "sum" | "rows">;
+type TotalValue = Pick<TotalAvailable, "sum" | "rows">;
 
 export interface TotalCell {
   field: BaseFieldDef;

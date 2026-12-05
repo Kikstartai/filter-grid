@@ -40,15 +40,16 @@ bun run --filter demo e2e
 
 ## Checks
 
-| Suite         | Command                         | Needed when                                                                                                     | Rough time |
-| ------------- | ------------------------------- | --------------------------------------------------------------------------------------------------------------- | ---------- |
-| unit          | `bun run test`                  | every change                                                                                                    | 1 min      |
-| typecheck     | `bun run typecheck`             | every change                                                                                                    | 1 min      |
-| lint          | `bun run lint`                  | every change                                                                                                    | 1 min      |
-| database      | `bun run --filter demo test:db` | any change reaching the demo's server functions, its SQL, a def or `apps/demo/db`; needs `apps/demo/.env.local` | 2 min      |
-| build         | `bun run build`                 | before e2e and before a commit                                                                                  | 2 min      |
-| browser (e2e) | `bun run --filter demo e2e`     | any change the demo renders; needs a build; board moves write to the database; `E2E_PORT` when 3040 is taken    | 5 min      |
-| lag           | `bun run --filter demo lag`     | a change to editing, the grid's rendering or the orders data path; needs a build                                | 3 min      |
+| Suite         | Command                         | Needed when                                                                                                                                             | Rough time |
+| ------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| unit          | `bun run test`                  | every change                                                                                                                                            | 1 min      |
+| typecheck     | `bun run typecheck`             | every change                                                                                                                                            | 1 min      |
+| lint          | `bun run lint`                  | every change                                                                                                                                            | 1 min      |
+| database      | `bun run --filter demo test:db` | any change reaching the demo's server functions, its SQL, a def or `apps/demo/db`; needs `apps/demo/.env.local`                                         | 2 min      |
+| build         | `bun run build`                 | before e2e and before a commit                                                                                                                          | 2 min      |
+| browser (e2e) | `bun run --filter demo e2e`     | any change the demo renders; needs a build; board moves write to the database; `E2E_PORT` when 3040 is taken                                            | 5 min      |
+| dev console   | `bun run --filter demo e2e:dev` | a change to a route, its segment config or Next.js; starts `next dev` on 3041, and Next allows one per project, so `E2E_DEV_PORT` at yours when it runs | 2 min      |
+| lag           | `bun run --filter demo lag`     | a change to editing, the grid's rendering or the orders data path; needs a build                                                                        | 3 min      |
 
 ## UI SDK
 

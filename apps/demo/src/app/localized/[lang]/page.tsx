@@ -1,7 +1,11 @@
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
 import { getLanguage, LANGUAGE_CODES } from "@/core/localized/languages";
-import { LocalizedWorkspace } from "@/core/localized/ui/localized-workspace";
+import {
+  LocalizedSkeleton,
+  LocalizedWorkspace,
+} from "@/core/localized/ui/localized-workspace";
 
 export const ensureStatic = "navigation";
 
@@ -24,5 +28,11 @@ function LocalizedRoute({ code }: LocalizedRouteProps) {
 export default function LocalizedPage({
   params,
 }: PageProps<"/localized/[lang]">) {
-  return params.then(({ lang }) => <LocalizedRoute code={lang} />);
+  return (
+    <Suspense fallback={<LocalizedSkeleton />}>
+      {params.then(({ lang }) => (
+        <LocalizedRoute code={lang} />
+      ))}
+    </Suspense>
+  );
 }

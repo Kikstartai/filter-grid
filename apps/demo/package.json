@@ -8,6 +8,7 @@
     "db:setup": "bun --env-file=.env.local db/setup.ts",
     "dev": "next dev -p 3040",
     "e2e": "playwright test --project=read --project=mobile --project=board",
+    "e2e:dev": "playwright test --config playwright.dev.config.ts",
     "lag": "playwright test --config playwright.lag.config.ts",
     "messages:verify": "formatjs verify --source-locale en --missing-keys --extra-keys --structural-equality node_modules/@kikstart/filter-grid/dist/messages/en.json src/core/localized/af.json",
     "lint": "eslint .",

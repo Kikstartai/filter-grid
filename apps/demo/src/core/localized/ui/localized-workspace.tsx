@@ -7,7 +7,7 @@ import { ByKikstart, SiteBrand } from "@/lib/site-brand";
 import { WorkspaceParts } from "@/lib/workspace-parts";
 import { WorkspaceSkeleton } from "@/lib/workspace-skeleton";
 
-import { TASK_FACET_FIELDS } from "../../tasks/tasks-grid-def";
+import { TASK_FACET_FIELDS, TASKS_GRID_DEF } from "../../tasks/tasks-grid-def";
 import {
   LANGUAGES,
   listLayouts,
@@ -38,6 +38,20 @@ function LanguageNav({ language }: LocalizedWorkspaceProps) {
         </Link>
       ))}
     </nav>
+  );
+}
+
+export function LocalizedSkeleton() {
+  return (
+    <div className="workspace" data-source="memory">
+      <header className="workspace-head">
+        <SiteBrand />
+      </header>
+      <WorkspaceSkeleton
+        def={TASKS_GRID_DEF}
+        capabilities={listGridCapabilities(TASKS_GRID_DEF, true)}
+      />
+    </div>
   );
 }
 

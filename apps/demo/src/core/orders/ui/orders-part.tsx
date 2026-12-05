@@ -55,6 +55,15 @@ function OrdersPartSkeleton() {
   );
 }
 
+export function OrdersPartPageSkeleton() {
+  return (
+    <div className="part-page">
+      <SiteBrand />
+      <OrdersPartSkeleton />
+    </div>
+  );
+}
+
 export function OrdersPart({ part }: OrdersPartProps) {
   const Part = PARTS[part];
   return (

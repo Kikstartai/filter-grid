@@ -45,6 +45,7 @@ export function createBrowserUrl(
   let snapshot: string | null = null;
   let pending: UrlValues | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
+  let notify: (() => void) | null = null;
 
   const readOwn = () =>
     normalizeQueryString(capabilities, getWindow().location.search, prefix);
@@ -60,6 +61,7 @@ export function createBrowserUrl(
       view.history.replaceState(null, "", url);
     }
     snapshot = readOwn();
+    notify?.();
   };
 
   const flush = () => {
@@ -103,13 +105,27 @@ export function createBrowserUrl(
         onChange();
       };
       const onPop = () => listener();
+      notify = onChange;
+      const stop = () => {
+        notify = null;
+        pending = null;
+        if (timer) {
+          clearTimeout(timer);
+          timer = null;
+        }
+      };
       if (view.navigation) {
         view.navigation.addEventListener("currententrychange", listener);
-        return () =>
+        return () => {
+          stop();
           view.navigation?.removeEventListener("currententrychange", listener);
+        };
       }
       view.addEventListener("popstate", onPop);
-      return () => view.removeEventListener("popstate", onPop);
+      return () => {
+        stop();
+        view.removeEventListener("popstate", onPop);
+      };
     },
     write: (values, history) => {
       if (history === "push") {

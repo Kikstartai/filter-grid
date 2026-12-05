@@ -12,13 +12,18 @@ interface Run {
   live: boolean;
 }
 
-// The marker reads no random value or clock, which Next refuses while it prerenders a page; the process's start time and id keep it apart from every other server's.
+// The marker reads no random value or clock, which Next refuses while it prerenders a page; the process's start time and id keep it apart from every other server's, and one counter on globalThis serves every bundled copy of this module.
 const PROCESS_MARK = `${process.pid}-${Math.round(performance.timeOrigin)}`;
-let statementCount = 0;
+const COUNTER = Symbol.for("filter-grid.statement-marker");
+
+interface MarkerCounter {
+  [COUNTER]?: number;
+}
 
 export function createStatementMarker(): string {
-  statementCount += 1;
-  return `/* qg:${PROCESS_MARK}-${statementCount} */`;
+  const shared = globalThis as MarkerCounter;
+  shared[COUNTER] = (shared[COUNTER] ?? 0) + 1;
+  return `/* qg:${PROCESS_MARK}-${shared[COUNTER]} */`;
 }
 
 // A cancel that arrives before the marked statement is active finds nothing, so it tries again until the statement has settled; the marker means it can never cancel another request's statement on a reused connection.

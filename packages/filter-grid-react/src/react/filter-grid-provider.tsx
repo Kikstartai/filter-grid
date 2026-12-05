@@ -2,6 +2,7 @@
 
 import {
   useEffect,
+  useLayoutEffect,
   useState,
   useSyncExternalStore,
   type ReactNode,
@@ -307,10 +308,11 @@ export function FilterGridProvider(props: FilterGridProviderProps) {
     },
   );
 
+  // A layout effect runs before any child's effect, so a child that acts on mount finds the real address in the store, not the server's.
+  useLayoutEffect(() => {
+    session.sync.navigate(url.read());
+  }, [session.sync, queryString, url]);
   useEffect(() => session.sync.start(), [session.sync]);
-  useEffect(() => {
-    session.sync.navigate(queryString);
-  }, [session.sync, queryString]);
   useSavedViewsRestore(session);
 
   return (

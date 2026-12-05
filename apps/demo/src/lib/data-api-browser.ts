@@ -28,17 +28,26 @@ type Fetch = (
 
 function createTokenFetch(): Fetch {
   let pending: Promise<TokenAnswer> | null = null;
-  const readToken = async () => {
-    pending ??= requestToken();
-    const answer = await pending.catch((error: unknown) => {
-      pending = null;
-      throw error;
+  const fetchToken = () => {
+    const request = requestToken();
+    pending = request;
+    request.catch(() => {
+      if (pending === request) {
+        pending = null;
+      }
     });
+    return request;
+  };
+  const readToken = async () => {
+    const request = pending ?? fetchToken();
+    const answer = await request;
     if (answer.expiresAt - Date.now() > REFRESH_BEFORE_MS) {
       return answer.token;
     }
-    pending = requestToken();
-    return (await pending).token;
+    if (pending === request) {
+      fetchToken();
+    }
+    return (await (pending ?? fetchToken())).token;
   };
   return async (input: RequestInfo | URL, init?: RequestInit) => {
     const headers = new Headers(init?.headers);

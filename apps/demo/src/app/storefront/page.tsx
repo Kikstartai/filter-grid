@@ -15,10 +15,9 @@ function toQueryString(params: SearchParams): string {
   return search.toString();
 }
 
-export default function StorefrontPage({
+export default async function StorefrontPage({
   searchParams,
 }: PageProps<"/storefront">) {
-  return searchParams.then((params) => (
-    <StorefrontWorkspace queryString={toQueryString(params)} />
-  ));
+  const params = await searchParams;
+  return <StorefrontWorkspace queryString={toQueryString(params)} />;
 }

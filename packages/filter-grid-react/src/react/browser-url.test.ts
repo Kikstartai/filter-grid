@@ -148,7 +148,7 @@ describe("the browser URL", () => {
     expect(seen).toEqual([]);
   });
 
-  test("without the Navigation API it follows popstate", () => {
+  test("without the Navigation API it reports its own writes and follows popstate", () => {
     const view = new FakeWindow("/?q=a");
     view.navigation = undefined;
     const url = createBrowserUrl(CAPABILITIES, "", () => view);
@@ -157,7 +157,19 @@ describe("the browser URL", () => {
     url.write({ q: "b" }, "push");
     expect(url.read()).toBe("q=b");
     view.back();
-    expect(seen).toEqual(["q=a"]);
+    expect(seen).toEqual(["q=b", "q=a"]);
+  });
+
+  test("a pending replace dies with the subscription", async () => {
+    const view = new FakeWindow("/?q=a");
+    const url = createBrowserUrl(CAPABILITIES, "", () => view);
+    const stop = url.subscribe(() => undefined);
+    url.write({ q: "b" }, "replace");
+    url.write({ q: "c" }, "replace");
+    stop();
+    view.go({ url: "/memory" }, "push");
+    await wait(REPLACE_THROTTLE_MS + 50);
+    expect(view.location.search).toBe("");
   });
 });
 

@@ -31,7 +31,8 @@ import { createPgExecutor } from "../src/lib/pg";
 import { createDemoPool } from "../src/lib/pg-executor";
 import { offerAll } from "./offer-all";
 
-const TABLE = "qg_operator_files";
+// Each run owns its table, so two runs against the shared database never drop each other's rows.
+const TABLE = `qg_operator_files_${process.pid}`;
 const ROW_COUNT = 1500;
 const FOLDERS = [
   "11111111-1111-4111-8111-111111111111",

@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
 const RUNS = 15;
-const ROWS_PATH = /^\/api\/orders(\/rows)?$/;
+const ROWS_PATH = /\/orders_grid$/;
 
 const CASES = [
   { name: "First page", search: "" },
@@ -17,7 +17,12 @@ const CASES = [
 async function timeRowsRequest(page: Page, search: string): Promise<number> {
   const response = page.waitForResponse((candidate) => {
     const url = new URL(candidate.url());
-    return ROWS_PATH.test(url.pathname) && candidate.status() === 200;
+    return (
+      candidate.request().method() === "GET" &&
+      ROWS_PATH.test(url.pathname) &&
+      url.searchParams.has("limit") &&
+      candidate.status() === 200
+    );
   });
   await page.goto(`/orders${search}`);
   const done = await response;

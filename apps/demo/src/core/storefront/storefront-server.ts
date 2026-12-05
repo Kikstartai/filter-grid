@@ -33,29 +33,38 @@ const source = createServerSource(
   createSqlSource(STOREFRONT_SQL_DEF, executeReaderSql),
 );
 
-// The reader pool's statement timeout bounds every read, and only a signal that never aborts lets the source name a timeout query_timeout.
+// A server render has no request to drop, and only a signal that has not aborted lets the source name a timeout query_timeout.
 const NEVER = new AbortController().signal;
 
-function normalizeStorefrontQuery(queryString: string): QueryState {
-  return normalizeQuery(
+function decodeStorefrontQuery(params: URLSearchParams): QueryState {
+  return decodeQuery(STOREFRONT_GRID_DEF, params);
+}
+
+export async function readFirstStorefrontPage(
+  queryString: string,
+): Promise<PageResult> {
+  const query = normalizeQuery(
     STOREFRONT_GRID_DEF,
     source.capabilities,
-    decodeQuery(STOREFRONT_GRID_DEF, new URLSearchParams(queryString)),
+    decodeStorefrontQuery(new URLSearchParams(queryString)),
   );
+  return source.fetchPage(query, STOREFRONT_PAGE_SIZE, NEVER);
 }
 
 export async function readStorefrontPage(
-  queryString: string,
+  params: URLSearchParams,
+  signal: AbortSignal,
 ): Promise<PageResult> {
   return source.fetchPage(
-    normalizeStorefrontQuery(queryString),
+    decodeStorefrontQuery(params),
     STOREFRONT_PAGE_SIZE,
-    NEVER,
+    signal,
   );
 }
 
 export async function listStorefrontFacets(
-  queryString: string,
+  params: URLSearchParams,
+  signal: AbortSignal,
 ): Promise<FacetCount[]> {
-  return source.fetchFacets(normalizeStorefrontQuery(queryString), NEVER);
+  return source.fetchFacets(decodeStorefrontQuery(params), signal);
 }

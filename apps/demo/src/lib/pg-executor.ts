@@ -87,7 +87,7 @@ export function getSqlExecutor(
 
 export const executeSql: SqlExecutor = getSqlExecutor();
 
-// Every storefront page runs as grid_reader, a role that may read the grid views and write nothing, so a statement the SQL source builds cannot change data.
+// Every storefront page runs as grid_reader, a role that may read the catalog and write nothing, so a statement the SQL source builds cannot change data.
 export const executeReaderSql: SqlExecutor = getSqlExecutor(
   DEFAULT_SQL_LIMITS.statementTimeoutMs,
   READER_ROLE,

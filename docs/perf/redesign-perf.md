@@ -4,7 +4,7 @@ Both runs used the production build of the demo on one machine, against the same
 
 ## The /orders rows request
 
-From request start to the response's end, 15 loads each, by `apps/demo/lag/orders-timing.spec.ts`.
+From request start to the response's end, 15 loads each, by `apps/demo/lag/orders-timing.spec.ts`. Both columns timed the demo's old `/api/orders` route; the orders grid now reads the Data API directly, so the script times that request instead and `orders-timing.md` holds those figures, which don't compare with these.
 
 | Request                           | Before (median) | After (median) |
 | --------------------------------- | --------------- | -------------- |

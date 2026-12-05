@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { Client } from "pg";
 
 import type { FacetCount, PageResult, Problem } from "@kikstart/filter-grid";
 
@@ -75,5 +76,37 @@ describe("GET /api/storefront", () => {
   test("an unknown read answers 404", async () => {
     const { status } = await getStorefront("totals", "");
     expect(status).toBe(404);
+  });
+});
+
+describe("the grid_reader role", () => {
+  test("reads the catalog and none of the orders views", async () => {
+    const client = new Client({
+      connectionString: process.env.FILTER_GRID_DATABASE_URL,
+      options: "-c role=grid_reader",
+    });
+    await client.connect();
+    try {
+      const catalog = await client.query(
+        "SELECT count(*)::int AS n FROM catalog_products",
+      );
+      expect(catalog.rows[0].n).toBeGreaterThan(0);
+      for (const relation of [
+        "orders_grid",
+        "order_customers",
+        "order_status_transitions",
+        "conformance_rows",
+      ]) {
+        const refused = await client
+          .query(`SELECT 1 FROM ${relation} LIMIT 1`)
+          .then(
+            () => null,
+            (error: { code?: string }) => error.code,
+          );
+        expect({ relation, refused }).toEqual({ relation, refused: "42501" });
+      }
+    } finally {
+      await client.end();
+    }
   });
 });

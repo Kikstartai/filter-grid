@@ -10,7 +10,7 @@ BEGIN
 END
 $$;
 
--- The SQL source's pool runs as grid_reader, so a statement it builds can read the grid views and write nothing.
+-- The storefront's SQL source pool runs as grid_reader, so a statement it builds can read the catalog and write nothing.
 GRANT grid_reader TO CURRENT_USER;
 GRANT USAGE ON SCHEMA public TO anonymous, grid_reader;
 
@@ -25,7 +25,7 @@ SELECT id AS value, name || ' #' || seq AS label, name, seq
 FROM customers;
 
 GRANT SELECT ON orders_grid, order_customers, order_status_transitions
-  TO anonymous, grid_reader;
+  TO anonymous;
 
 -- Rounded to the digits a double prints back exactly, so the number the page reads is the rank stored and a keyset cursor lands on its row.
 CREATE OR REPLACE FUNCTION order_rank_round(value numeric) RETURNS numeric

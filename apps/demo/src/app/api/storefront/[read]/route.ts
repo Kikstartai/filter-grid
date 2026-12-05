@@ -1,4 +1,4 @@
-import { toProblem, type Problem } from "@kikstart/filter-grid";
+import { SourceError, toProblem, type Problem } from "@kikstart/filter-grid";
 
 import {
   decodeStorefrontQuery,
@@ -15,6 +15,8 @@ const READS = {
 function isStorefrontRead(read: string): read is keyof typeof READS {
   return Object.hasOwn(READS, read);
 }
+
+const REQUEST_FAILED: Problem = { code: "request_failed", params: {} };
 
 const SERVER_FAULTS: Record<string, number> = {
   request_failed: 500,
@@ -41,7 +43,8 @@ export async function GET(
   try {
     return Response.json(await READS[read](query, request.signal));
   } catch (error) {
-    const problem = toProblem(error);
+    const problem =
+      error instanceof SourceError ? toProblem(error) : REQUEST_FAILED;
     return answerProblem(problem, SERVER_FAULTS[problem.code] ?? 422);
   }
 }

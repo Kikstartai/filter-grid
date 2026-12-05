@@ -16,7 +16,7 @@ import {
   formatList,
   useCurrency,
   useLocale,
-  useMessages,
+  useFormat,
 } from "./messages.tsx";
 
 const LIST_MAX_ITEMS = 3;
@@ -43,13 +43,13 @@ export interface ListCellProps {
 }
 
 function ListMore({ count }: { count: number }) {
-  const messages = useMessages();
+  const format = useFormat();
   if (count <= 0) {
     return null;
   }
   return (
     <span className="qg-list-more" data-list-more={count}>
-      <bdi>{messages.moreItems({ count })}</bdi>
+      <bdi>{format("more-items", { count })}</bdi>
     </span>
   );
 }
@@ -124,7 +124,7 @@ export interface FieldCellProps {
 }
 
 export function FieldCell({ field, value, row, cell }: FieldCellProps) {
-  const messages = useMessages();
+  const format = useFormat();
   const locale = useLocale();
   const currency = useCurrency();
   if (cell) {
@@ -133,7 +133,7 @@ export function FieldCell({ field, value, row, cell }: FieldCellProps) {
   if (field.render === "badge") {
     return (
       <BadgeCell
-        label={formatCell(messages, field, value, locale, currency)}
+        label={formatCell(format, field, value, locale, currency)}
         tone={field.tones?.[String(value)]}
       />
     );
@@ -145,5 +145,5 @@ export function FieldCell({ field, value, row, cell }: FieldCellProps) {
       />
     );
   }
-  return <bdi>{formatCell(messages, field, value, locale, currency)}</bdi>;
+  return <bdi>{formatCell(format, field, value, locale, currency)}</bdi>;
 }

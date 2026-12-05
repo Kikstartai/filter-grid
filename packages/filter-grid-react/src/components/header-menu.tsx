@@ -27,7 +27,7 @@ import {
   type HeaderControls,
 } from "./header-sorts.ts";
 import { MoreIcon } from "./icons.tsx";
-import { useMessages, type FilterGridMessages } from "./messages.tsx";
+import { useFormat, type Format } from "./messages.tsx";
 
 export type HeaderMenuAction =
   | "sort-asc"
@@ -93,19 +93,16 @@ export function listHeaderMenuItems(
   return items;
 }
 
-function menuItemLabel(
-  messages: FilterGridMessages,
-  action: HeaderMenuAction,
-): string {
+function menuItemLabel(format: Format, action: HeaderMenuAction): string {
   const labels: Record<HeaderMenuAction, string> = {
-    "sort-asc": messages.sortAscending,
-    "sort-desc": messages.sortDescending,
-    "sort-add": messages.addToSort,
-    "sort-remove": messages.removeFromSort,
-    pin: messages.pin,
-    unpin: messages.unpin,
-    hide: messages.hideColumn,
-    filter: messages.filterMenuItem,
+    "sort-asc": format("sort-ascending"),
+    "sort-desc": format("sort-descending"),
+    "sort-add": format("add-to-sort"),
+    "sort-remove": format("remove-from-sort"),
+    pin: format("pin"),
+    unpin: format("unpin"),
+    hide: format("hide-column"),
+    filter: format("filter-menu-item"),
   };
   return labels[action];
 }
@@ -130,7 +127,7 @@ interface HeaderMenuButtonProps {
 }
 
 export function HeaderMenuButton({ column, controls }: HeaderMenuButtonProps) {
-  const messages = useMessages();
+  const format = useFormat();
   const menus = use(HeaderMenusContext);
   const { key, label } = column.field;
   if (
@@ -148,7 +145,7 @@ export function HeaderMenuButton({ column, controls }: HeaderMenuButtonProps) {
       data-no-drag
       data-header-menu={key}
       data-active={active ? "" : undefined}
-      aria-label={messages.columnMenu({ label })}
+      aria-label={format("column-menu", { label })}
     >
       <MoreIcon size={14} />
     </MenuTrigger>
@@ -161,7 +158,7 @@ interface HeaderMenuItemsProps {
 }
 
 function HeaderMenuItems({ column, controls }: HeaderMenuItemsProps) {
-  const messages = useMessages();
+  const format = useFormat();
   if (!column) {
     return null;
   }
@@ -170,7 +167,7 @@ function HeaderMenuItems({ column, controls }: HeaderMenuItemsProps) {
     <HeaderMenuEntry
       key={item.action}
       item={item}
-      label={menuItemLabel(messages, item.action)}
+      label={menuItemLabel(format, item.action)}
       separated={index > 0 && items[index - 1]?.group !== item.group}
     />
   ));
@@ -226,7 +223,6 @@ export function HeaderMenu({
   controls,
   getAnchor,
 }: HeaderMenuProps) {
-  const messages = useMessages();
   const columnOf = (key: string | undefined) =>
     columns.find((column) => column.field.key === key);
   const runAction = (action: HeaderMenuAction, key: string) => {
@@ -293,7 +289,6 @@ export function HeaderMenu({
             <HeaderFilterBody
               field={columnOf(state.payload)?.field}
               controls={controls}
-              title={messages.filterField}
             />
           )}
         </PopoverContent>
@@ -305,16 +300,18 @@ export function HeaderMenu({
 interface HeaderFilterBodyProps {
   field: BaseFieldDef | undefined;
   controls: HeaderControls;
-  title: FilterGridMessages["filterField"];
 }
 
-function HeaderFilterBody({ field, controls, title }: HeaderFilterBodyProps) {
+function HeaderFilterBody({ field, controls }: HeaderFilterBodyProps) {
+  const format = useFormat();
   if (!field) {
     return null;
   }
   return (
     <>
-      <PopoverTitle>{title({ label: field.label })}</PopoverTitle>
+      <PopoverTitle>
+        {format("filter-field", { label: field.label })}
+      </PopoverTitle>
       {controls.filters?.[field.key]}
     </>
   );

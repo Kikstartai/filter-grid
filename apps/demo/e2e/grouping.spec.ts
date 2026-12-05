@@ -184,20 +184,24 @@ test.describe("grouping under right to left", () => {
   test("the headers render and the collapsed chevron mirrors", async ({
     page,
   }) => {
-    await openGrid(page, "/localized/ar?group=status");
-    await expect(page.locator("[data-group]")).toHaveCount(4);
-    const chevron = toggle(page, "done").locator(".qg-group-chevron");
+    await openGrid(page, "/rtl?group=status_code");
+    await expect(page.locator("[data-group]").first()).toBeVisible();
+    const key = await page
+      .locator("[data-group-toggle]")
+      .first()
+      .getAttribute("data-group-toggle");
+    const chevron = toggle(page, key!).locator(".qg-group-chevron");
     expect(
       await chevron.evaluate((element) => getComputedStyle(element).transform),
     ).toBe("matrix(-1, 0, 0, 1, 0, 0)");
     const [cellBox, gridBox] = await Promise.all([
-      toggle(page, "done").boundingBox(),
+      toggle(page, key!).boundingBox(),
       scroller(page).boundingBox(),
     ]);
     expect(cellBox!.x + cellBox!.width).toBeGreaterThan(
       gridBox!.x + gridBox!.width / 2,
     );
-    await toggle(page, "done").click();
+    await toggle(page, key!).click();
     await expect(loaded(page)).toHaveAttribute("data-value", /\d+/);
     await expect(dataRows(page).first()).toBeVisible();
   });

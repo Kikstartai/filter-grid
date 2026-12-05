@@ -14,8 +14,11 @@ import {
 import { createMemorySource } from "@kikstart/filter-grid/memory";
 
 import type { CellBounds, EditSheet } from "../../components/grid-edit.ts";
-import { DEFAULT_MESSAGES } from "../../components/messages.tsx";
+import { formatMessage, formatProblem } from "@kikstart/filter-grid/messages";
+
+import { formatCell } from "../../components/messages.tsx";
 import { createEditSession } from "./edit-session.ts";
+import type { EditText } from "./edit-text.ts";
 
 const FIELDS: BaseFieldDef[] = [
   { key: "id", label: "ID", type: "id" },
@@ -37,7 +40,14 @@ const ROWS: GridRow[] = ["a", "b", "c"].map((id) => ({
   note: null,
   points: 1,
 }));
-const TEXT = { messages: DEFAULT_MESSAGES, locale: "en", currency: undefined };
+const TEXT: EditText = {
+  format: (key, params) => formatMessage(undefined, "en", key, params),
+  formatProblem: (problem) => formatProblem(undefined, "en", problem),
+  formatCell: (field, value) =>
+    formatCell(TEXT.format, field, value, "en", undefined),
+  locale: "en",
+  currency: undefined,
+};
 const TITLE: GridCell = { row: 0, col: 1 };
 const OWNER: GridCell = { row: 0, col: 2 };
 const NOTE: GridCell = { row: 0, col: 3 };

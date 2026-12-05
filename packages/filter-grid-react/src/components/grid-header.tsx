@@ -52,7 +52,7 @@ import {
   ArrowUpIcon,
   LockIcon,
 } from "./icons.tsx";
-import { useMessages } from "./messages.tsx";
+import { useFormat } from "./messages.tsx";
 import { withData } from "./part-props.ts";
 
 export type { HeaderControls } from "./header-sorts.ts";
@@ -189,7 +189,7 @@ function SortPosition({ position, count }: SortPositionProps) {
 
 // An unavailable sort disables only its arrow, so the label keeps its look and the column still reads as one that can be dragged.
 function UnavailableSort({ field, controls }: HeaderPartProps) {
-  const messages = useMessages();
+  const format = useFormat();
   const sorts = listHeaderSorts(controls);
   const position = sorts.findIndex((sort) => sort.field === field.key);
   const direction = sorts[position]?.direction ?? null;
@@ -201,7 +201,7 @@ function UnavailableSort({ field, controls }: HeaderPartProps) {
         data-header-sort={field.key}
         data-sorted={direction ?? undefined}
         data-sort-position={position >= 0 ? position + 1 : undefined}
-        aria-label={messages.sortByField({ label: field.label })}
+        aria-label={format("sort-by-field", { label: field.label })}
         title={controls.sortReasons?.[field.key]}
         disabled
         focusableWhenDisabled
@@ -214,7 +214,7 @@ function UnavailableSort({ field, controls }: HeaderPartProps) {
 }
 
 function HeaderLabel({ field, controls }: HeaderPartProps) {
-  const messages = useMessages();
+  const format = useFormat();
   const { onSortChange } = controls;
   const sorts = listHeaderSorts(controls);
   const position = sorts.findIndex((sort) => sort.field === field.key);
@@ -241,8 +241,8 @@ function HeaderLabel({ field, controls }: HeaderPartProps) {
       data-sort-position={position >= 0 ? position + 1 : undefined}
       aria-label={
         position > 0
-          ? messages.sortPosition({ ...label, position: position + 1 })
-          : messages.sortByField(label)
+          ? format("sort-position", { ...label, position: position + 1 })
+          : format("sort-by-field", label)
       }
       onClick={(event) => {
         if (addable && (event.shiftKey || !sortable)) {
@@ -265,7 +265,7 @@ interface HeaderCellProps {
 }
 
 function ResizeHandle({ column, controls }: HeaderCellProps) {
-  const messages = useMessages();
+  const format = useFormat();
   const resize = controls.onResize;
   const stop = useRef<(() => void) | null>(null);
   const keys = useRef<ResizeSession | null>(null);
@@ -317,7 +317,7 @@ function ResizeHandle({ column, controls }: HeaderCellProps) {
       role="separator"
       tabIndex={0}
       aria-orientation="vertical"
-      aria-label={messages.resizeColumn({ label: column.field.label })}
+      aria-label={format("resize-column", { label: column.field.label })}
       aria-valuenow={column.width}
       aria-valuemin={COLUMN_MIN_WIDTH}
       aria-valuemax={COLUMN_MAX_WIDTH}
@@ -332,7 +332,7 @@ function ResizeHandle({ column, controls }: HeaderCellProps) {
 }
 
 function HeaderLock({ field, controls }: HeaderPartProps) {
-  const messages = useMessages();
+  const format = useFormat();
   const reason = controls.readOnly?.[field.key];
   if (reason === undefined) {
     return null;
@@ -341,7 +341,7 @@ function HeaderLock({ field, controls }: HeaderPartProps) {
     <span
       className="qg-header-lock"
       role="img"
-      aria-label={messages.editLocked}
+      aria-label={format("edit-locked")}
       title={reason}
       data-header-lock={field.key}
     >

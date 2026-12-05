@@ -4,7 +4,6 @@ import { useState, type ReactNode } from "react";
 
 import { createPostgrestSource } from "@kikstart/filter-grid-postgrest";
 import { FilterGridProvider } from "@kikstart/filter-grid-react";
-import { FilterGridMessagesProvider } from "@kikstart/filter-grid-react/components";
 
 import { createBrowserDataApiClient } from "@/lib/data-api-browser";
 
@@ -41,14 +40,14 @@ interface OrdersQueryProviderProps {
 export function OrdersQueryProvider({ children }: OrdersQueryProviderProps) {
   const [server] = useState(createOrdersFunctions);
   return (
-    <FilterGridMessagesProvider
+    <FilterGridProvider
       locale={ORDERS_LOCALE}
       currency="ZAR"
       messages={ORDER_MESSAGES}
+      def={ORDERS_GRID_DEF}
+      server={server}
     >
-      <FilterGridProvider def={ORDERS_GRID_DEF} server={server}>
-        {children}
-      </FilterGridProvider>
-    </FilterGridMessagesProvider>
+      {children}
+    </FilterGridProvider>
   );
 }

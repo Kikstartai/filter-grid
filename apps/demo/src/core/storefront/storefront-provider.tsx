@@ -11,7 +11,6 @@ import {
   type QueryState,
 } from "@kikstart/filter-grid";
 import { FilterGridProvider } from "@kikstart/filter-grid-react";
-import { FilterGridMessagesProvider } from "@kikstart/filter-grid-react/components";
 
 import {
   STOREFRONT_GRID_DEF,
@@ -51,16 +50,16 @@ export function StorefrontProvider({
   children,
 }: StorefrontProviderProps) {
   return (
-    <FilterGridMessagesProvider locale="en-ZA" currency="ZAR">
-      <FilterGridProvider
-        def={STOREFRONT_GRID_DEF}
-        server={STOREFRONT_FUNCTIONS}
-        queryString={queryString}
-        initialPage={initialPage}
-        pageSize={STOREFRONT_PAGE_SIZE}
-      >
-        {children}
-      </FilterGridProvider>
-    </FilterGridMessagesProvider>
+    <FilterGridProvider
+      locale="en-ZA"
+      currency="ZAR"
+      def={STOREFRONT_GRID_DEF}
+      server={STOREFRONT_FUNCTIONS}
+      queryString={queryString}
+      initialPage={initialPage}
+      pageSize={STOREFRONT_PAGE_SIZE}
+    >
+      {children}
+    </FilterGridProvider>
   );
 }

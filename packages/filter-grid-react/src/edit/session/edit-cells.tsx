@@ -17,14 +17,15 @@ import {
   type EditorProps,
   type GridEditing,
 } from "../../components/grid-edit.ts";
-import { useLocale, useMessages } from "../../components/messages.tsx";
+import { useLocale, useFormat } from "../../components/messages.tsx";
 import { useStoreValue } from "../../components/use-store-value.ts";
 import { useFilterGridMeta } from "../../react/filter-grid-context.tsx";
 import { useQueryState } from "../../react/filter-grid-hooks.ts";
 import { CellInput } from "../components/cell-input.tsx";
 import { describeDraft } from "./edit-text.ts";
 import type { EditSession } from "./edit-session.ts";
-import { noteId, useEditText, type EditText } from "../use-edit-settings.ts";
+import type { EditText } from "./edit-text.ts";
+import { noteId, useEditText } from "../use-edit-settings.ts";
 
 const NO_READ_ONLY: Record<string, string> = {};
 
@@ -60,7 +61,7 @@ function buildRowView(input: RowViewInput): EditRowView {
   const { id, grid, fields, text, row, drafts } = input;
   // A row with no drafts keeps its identity, so starting an edit leaves its other cells drawn as they were.
   const shown: GridRow = drafts === null ? row : { ...row };
-  const unmatched = input.matches ? null : text.messages.editUnmatched;
+  const unmatched = input.matches ? null : text.format("edit-unmatched");
   const cells: Record<string, EditCellView> = {};
   for (const field of fields) {
     const draft = drafts?.[field.key] ?? null;
@@ -133,11 +134,11 @@ interface SessionEditorProps extends EditorProps {
 }
 
 function CellEditor({ session, field, index }: SessionEditorProps) {
-  const messages = useMessages();
+  const format = useFormat();
   const locale = useLocale();
   return (
     <CellInput
-      label={messages.editorLabel({
+      label={format("editor-label", {
         label: field.label,
         row: formatCount(index + 1, locale),
       })}

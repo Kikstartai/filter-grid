@@ -14,7 +14,7 @@ import {
   type TotalCell,
 } from "./count-display.tsx";
 import { SELECT_COLUMN_WIDTH } from "./grid-header.tsx";
-import { useMessages } from "./messages.tsx";
+import { useFormat } from "./messages.tsx";
 
 export const TOTAL_ROW_HEIGHT = 36;
 const TOTAL_CAPTION_HEIGHT = 24;
@@ -46,7 +46,7 @@ function TotalColumnContent({
   cell,
   labelled,
 }: Pick<TotalColumnCellProps, "cell" | "labelled">) {
-  const messages = useMessages();
+  const format = useFormat();
   if (cell?.reason) {
     return (
       <bdi className="qg-muted" data-total-unavailable aria-hidden="true">
@@ -61,7 +61,7 @@ function TotalColumnContent({
     return null;
   }
   if (labelled) {
-    return <bdi className="qg-total-label">{messages.totalRow}</bdi>;
+    return <bdi className="qg-total-label">{format("total-row")}</bdi>;
   }
   return null;
 }
@@ -174,7 +174,7 @@ export function GridTotals({
   trail,
   totalWidth,
 }: GridTotalsProps) {
-  const messages = useMessages();
+  const format = useFormat();
   if (totals.length === 0) {
     return null;
   }
@@ -199,7 +199,7 @@ export function GridTotals({
       <div
         className="qg-total-row"
         role="row"
-        aria-label={messages.totalRow}
+        aria-label={format("total-row")}
         style={{ display: "flex", height: TOTAL_ROW_HEIGHT }}
       >
         <LeadCells lead={lead} />

@@ -24,7 +24,7 @@ import { isSafeHref } from "./cells.tsx";
 import { isUnmodified, type ModifierKeys } from "./grid-primitive.ts";
 import { CheckIcon, MoreIcon } from "./icons.tsx";
 import type { GridSelection } from "./data-grid.tsx";
-import { countParams, useLocale, useMessages } from "./messages.tsx";
+import { useFormat } from "./messages.tsx";
 import { withData } from "./part-props.ts";
 import {
   rowPicker,
@@ -109,13 +109,13 @@ export function RowActionsTrigger({
   label,
   tabIndex,
 }: RowActionsTriggerProps) {
-  const messages = useMessages();
+  const format = useFormat();
   return (
     <MenuTrigger
       controller={controller}
       payload={row}
       className="qg-row-actions"
-      aria-label={messages.rowActions({ label })}
+      aria-label={format("row-actions", { label })}
       data-row-actions={id}
       tabIndex={tabIndex}
     >
@@ -161,12 +161,12 @@ interface RowCheckProps {
 }
 
 export function RowCheck({ id, checked, onPress }: RowCheckProps) {
-  const messages = useMessages();
+  const format = useFormat();
   return (
     <span
       className="qg-row-check"
       role="checkbox"
-      aria-label={messages.selectRow}
+      aria-label={format("select-row")}
       aria-checked={checked}
       data-select-row={id}
       data-checked={checked ? "" : undefined}
@@ -200,18 +200,17 @@ function SelectionSummary({
   allMatching,
   matchingCount,
 }: Pick<SelectionBarProps, "count" | "allMatching" | "matchingCount">) {
-  const messages = useMessages();
-  const locale = useLocale();
+  const format = useFormat();
   if (allMatching) {
     return (
       <bdi data-selection="matching">
-        {messages.allMatchingSelected({ rows: matchingCount ?? "" })}
+        {format("all-matching-selected", { rows: matchingCount ?? "" })}
       </bdi>
     );
   }
   return (
     <bdi data-selection="rows" data-value={count}>
-      {messages.selectedRows(countParams(count, locale))}
+      {format("selected-rows", { count: count })}
     </bdi>
   );
 }
@@ -222,19 +221,19 @@ function SelectMatchingButton({
   canSelectMatching,
   onSelectMatching,
 }: Omit<SelectionBarProps, "count" | "onClear">) {
-  const messages = useMessages();
+  const format = useFormat();
   if (allMatching || !canSelectMatching || !matchingCount) {
     return null;
   }
   return (
     <Button data-select-matching onClick={onSelectMatching}>
-      <bdi>{messages.selectAllMatching({ rows: matchingCount })}</bdi>
+      <bdi>{format("select-all-matching", { rows: matchingCount })}</bdi>
     </Button>
   );
 }
 
 export function SelectionBarContent(props: SelectionBarProps) {
-  const messages = useMessages();
+  const format = useFormat();
   return (
     <>
       <span role="status">
@@ -242,7 +241,7 @@ export function SelectionBarContent(props: SelectionBarProps) {
       </span>
       <SelectMatchingButton {...props} />
       <Button data-selection-clear onClick={props.onClear}>
-        <bdi>{messages.clearSelection}</bdi>
+        <bdi>{format("clear-selection")}</bdi>
       </Button>
       <span className="qg-selection-actions">{props.children}</span>
     </>
@@ -364,7 +363,7 @@ interface PickerCheckBoxProps {
 }
 
 export function PickerCheckBox({ handle, id }: PickerCheckBoxProps) {
-  const messages = useMessages();
+  const format = useFormat();
   return usePart(
     handle,
     "check",
@@ -372,7 +371,7 @@ export function PickerCheckBox({ handle, id }: PickerCheckBoxProps) {
     withData(
       {
         className: "qg-row-check",
-        "aria-label": messages.selectRow,
+        "aria-label": format("select-row"),
         children: <CheckIcon size={12} />,
       },
       { "data-select-row": id },

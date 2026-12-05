@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 
 import { formatCount } from "@kikstart/filter-grid";
 
-import { useLocale, useMessages } from "./messages.tsx";
+import { useLocale, useFormat } from "./messages.tsx";
 
 export interface FacetOption {
   value: string;
@@ -66,7 +66,7 @@ export function FacetPanel({
   disabled,
   reason,
 }: FacetPanelProps) {
-  const messages = useMessages();
+  const format = useFormat();
   const none = values.length === 0;
   return (
     <div
@@ -85,7 +85,7 @@ export function FacetPanel({
           disabled={none}
           onClick={() => onValuesChange([])}
         >
-          <bdi>{messages.all}</bdi>
+          <bdi>{format("all")}</bdi>
           <FacetCountText count={total} />
         </Button>
         {options.map((option) => (

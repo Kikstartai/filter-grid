@@ -29,8 +29,9 @@ Four packages, released together at the same version.
 | `@kikstart/filter-grid/memory`           | `createMemorySource`                                                                                                                                                                          |
 | `@kikstart/filter-grid/conformance`      | `CONFORMANCE_DEF`, its rows and cases: one suite every source runs, so a filter means the same in memory, in SQL and through PostgREST                                                        |
 | `@kikstart/filter-grid/edit`             | `validateCellValue`, `parseCellText`, `formatCellText` and `createDraftStore`, for editing (see "Editing")                                                                                    |
+| `@kikstart/filter-grid/messages`         | the English ICU catalogue (`en.json`, also at `./messages/en.json`), `formatMessage`, `formatProblem` and the `Messages`, `MessageKey` and `PartialMessages` types                            |
 | `@kikstart/filter-grid-react`            | `FilterGridProvider`, `StaticFilterGridProvider`, the read hooks, `useCapabilities`, `useFeatures`, `useAvailabilityState`, `useFilterGridActions`                                            |
-| `@kikstart/filter-grid-react/components` | the controlled base components, `FilterGridMessagesProvider`, `useMessages`, `useLocale`, `useCurrency`, the column-state API, `GridCells` and `CellRenderer`                                 |
+| `@kikstart/filter-grid-react/components` | the controlled base components, `useFormat`, `useFormatProblem`, `useLocale`, `useCurrency`, the column-state API, `GridCells` and `CellRenderer`                                             |
 | `@kikstart/filter-grid-react/ui`         | the same components, by the same names, bound to the provider                                                                                                                                 |
 | `@kikstart/filter-grid-react/edit`       | `EditableDataGrid` and `EditButton`; the editor, the keys and the edit bar load when Edit mode first turns on                                                                                 |
 | `@kikstart/filter-grid-react/styles.css` | layout and look for the package's own elements, on UI SDK's `--ui-*` tokens                                                                                                                   |
@@ -187,14 +188,18 @@ const ORDERS_FUNCTIONS: GridFunctions = {
 Any function may refuse: throw a `SourceError(code, params)`, throw anything carrying `code` and `params`, or return `{ code, params }`. The user sees the message for that code after the request, where the result would have been: the grid's status line, the count, a total, the export button or a lane. A refused rows request is said once, in the status line: the rows already shown stay, dimmed, and the count, totals and facet counts go blank. An aborted request (the user changed the query again) shows nothing.
 
 ```tsx
-<FilterGridMessagesProvider
+<FilterGridProvider
+  def={ORDERS_GRID_DEF}
+  server={functions}
   messages={{
     errors: {
-      filter_not_indexed: ({ field }) => `Filtering by ${field} is not supported here.`,
+      filter_not_indexed: "Filtering by {label} is not supported here.",
     },
   }}
 >
 ```
+
+An application's code is an `errors.<code>` key. Its message reads the problem's params as ICU variables, plus `code`, `label` (the field's label) and `opLabel` (the operator's label). A number in an `errors.*` message goes through `#`, `{max, number}` or a plural, as every default does: a bare `{max}` prints without grouping.
 
 Nothing is disabled in advance because a function might refuse: the library cannot know, and the application answers. The demo's orders grid shows one way to answer: its route checks each filtered and sorted field against its own declared indexes before any SQL, refuses the rest with `filter_not_indexed` or `sort_not_indexed`, runs every statement under a `statement_timeout`, and refuses a cancelled statement with `query_timeout`.
 
@@ -314,29 +319,42 @@ The demo's [`/components`](https://query-grid.vercel.app/components) route is th
 
 ## Localization
 
-Every visible string and `aria-label` comes from one messages object. English is built in; with no provider a component renders English.
+Every visible string and `aria-label` comes from one ICU catalogue, `en.json` in `@kikstart/filter-grid/messages`, formatted with FormatJS. Keys are nested and kebab-case (`no-rows`, `sort-directions.text.asc`, `errors.too_long`); with no `messages` a grid renders English.
 
 ```tsx
-import { FilterGridMessagesProvider } from "@kikstart/filter-grid-react/components";
+import fr from "./messages/fr.json";
 
-<FilterGridMessagesProvider
-  locale="af-ZA"
-  messages={{
-    noRows: "Geen rye nie.",
-    rows: ({ count, formatted, locale }) =>
-      `${formatted} ${selectPlural(locale, count, { one: "ry", other: "rye" })}`,
-    errors: { export_too_large: () => "Daardie uitvoer is te groot." },
-  }}
+<FilterGridProvider
+  def={ORDERS_GRID_DEF}
+  server={functions}
+  locale="fr-FR"
+  currency="EUR"
+  messages={fr}
 >
   <Orders />
-</FilterGridMessagesProvider>;
+</FilterGridProvider>;
 ```
 
-- `useMessages()` merges the provider's messages over the defaults, so an override names only what it changes.
-- **Plurals** go through `Intl.PluralRules`, and lists through `Intl.ListFormat`. `selectPlural(locale, count, forms)` is exported for your own messages. Every sentence that carries a count agrees with it.
-- **Core speaks codes, never English.** An unavailable control's reason is `{ code, field, op }`; a refusal and an unavailable total are `{ code, params }`; a chip is data. The React package turns each into a sentence through `messages.reasons` and `messages.errors`, and your own codes go in `messages.errors`. A code with no message reads as the generic failure sentence.
-- **The locale and the currency are the app's.** `FilterGridMessagesProvider` takes `locale` (default `en`) and `currency`, and every count, sum, money value, date, plural and list is formatted in them. A money field's own `currency` wins. A nested provider keeps what its outer provider set and it does not name.
-- Only English ships. The demo's [`/localized/af`](https://query-grid.vercel.app/localized/af) route is a client grid in English, Afrikaans and Arabic, the Arabic page right to left with all six plural forms.
+```json
+{
+  "no-rows": "Aucune ligne.",
+  "rows": "{count, plural, one {# ligne} other {# lignes}}",
+  "errors": { "export_too_large": "Cet export est trop grand." }
+}
+```
+
+- **An override names only what it changes.** `formatMessage` looks a key up in the application's `messages`, then in `en.json`, then returns the key. A message that does not parse, or lacks a param, falls through to English, so a bad translation never breaks the grid.
+- **Plurals and numbers are ICU's.** `{count, plural, one {# ligne} other {# lignes}}` follows the locale's plural rules, and `#` or `{n, number}` groups the digits. Lists go through `Intl.ListFormat`.
+- **A translation keeps the English variables.** Chip messages carry the raw operator in a `select` (`{opCode, select, other {{label} {op} {value}}}`), so a language that words one operator differently adds a branch without a new variable.
+- **Check a translation** with FormatJS's verifier, which refuses a missing key, an extra key and a changed variable:
+
+```bash
+formatjs verify --source-locale en --missing-keys --extra-keys --structural-equality node_modules/@kikstart/filter-grid/dist/messages/en.json messages/fr.json
+```
+
+- **Core speaks codes, never English.** An unavailable control's reason is `{ code, field, op }`; a refusal and an unavailable total are `{ code, params }`; a chip is data. Each becomes a sentence from `errors.<code>`, and your own codes go there too. A code with no message reads as `error-fallback`.
+- **The locale and the currency are the app's.** The provider takes `locale` (default `en`) and `currency`, and every count, sum, money value, date, plural and list is formatted in them. A money field's own `currency` wins. `useFormat()` returns `(key, params) => string` for your own components.
+- Only English ships. The demo's [`/localized/af`](https://query-grid.vercel.app/localized/af) route is a client grid in English and Afrikaans, the Afrikaans messages a JSON file its unit test verifies against `en.json`.
 
 ## Right to left
 

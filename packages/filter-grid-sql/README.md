@@ -29,6 +29,6 @@ const functions = createSqlSource(ORDERS_SQL_DEF, (sql, signal) =>
 - **Edits** run only with the `edit` option (`{ fields, transitions?, authorize? }`): one statement locks the rows, checks every expected value and writes all cells or none.
 - Moves (`changeLane`, `reorderRow`, `transitions`) and `options` are the application's; spread them onto the returned functions.
 
-Every refusal is a `SourceError` with a code and params; the grid shows the matching message from `messages.tsx`.
+Every refusal is a `SourceError` with a code and params; the grid shows the matching `errors.<code>` message from `@kikstart/filter-grid/messages`.
 
 The translator is `src/sql.ts`. The package runs the conformance cases from `@kikstart/filter-grid/conformance` against a real database in the demo's `test:db`.

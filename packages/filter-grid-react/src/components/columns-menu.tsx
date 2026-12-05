@@ -17,7 +17,7 @@ import {
   type ColumnState,
 } from "./column-state.ts";
 import { ColumnsIcon, PinIcon } from "./icons.tsx";
-import { useMessages } from "./messages.tsx";
+import { useFormat } from "./messages.tsx";
 
 export interface ColumnsMenuProps {
   fields: BaseFieldDef[];
@@ -40,17 +40,17 @@ interface ColumnMarksProps {
 }
 
 export function ColumnMarks({ field, filterable }: ColumnMarksProps) {
-  const messages = useMessages();
+  const format = useFormat();
   if (!field || (!field.sortable && !filterable)) {
     return null;
   }
   return (
     <span className="qg-column-marks qg-muted">
       {field.sortable ? (
-        <bdi data-column-mark="sortable">{messages.columnSortable}</bdi>
+        <bdi data-column-mark="sortable">{format("column-sortable")}</bdi>
       ) : null}
       {filterable ? (
-        <bdi data-column-mark="filterable">{messages.columnFilterable}</bdi>
+        <bdi data-column-mark="filterable">{format("column-filterable")}</bdi>
       ) : null}
     </span>
   );
@@ -63,7 +63,7 @@ function ColumnToggle({
   filterable,
   onPatch,
 }: ColumnToggleProps) {
-  const messages = useMessages();
+  const format = useFormat();
   return (
     <div className="qg-column-row" data-column={column.key}>
       <label className="qg-check-label">
@@ -81,7 +81,7 @@ function ColumnToggle({
       <ColumnMarks field={field} filterable={filterable} />
       <Button
         className="qg-pin"
-        aria-label={messages.pinColumn({ label })}
+        aria-label={format("pin-column", { label })}
         aria-pressed={column.pinned}
         data-column-pin={column.key}
         onClick={() => onPatch(column.key, { pinned: !column.pinned })}
@@ -98,21 +98,21 @@ export function ColumnsMenu({
   columns,
   onColumnsChange,
 }: ColumnsMenuProps) {
-  const messages = useMessages();
+  const format = useFormat();
   const fieldOf = (key: string) =>
     fields.find((field) => field.key === key) ?? null;
   return (
     <Popover>
       <PopoverTrigger data-part="columns-menu-trigger">
         <ColumnsIcon />
-        {messages.columns}
+        {format("columns")}
       </PopoverTrigger>
       <PopoverContent
         className="qg-columns-menu"
         align="end"
         data-part="columns-menu"
       >
-        <PopoverTitle>{messages.columns}</PopoverTitle>
+        <PopoverTitle>{format("columns")}</PopoverTitle>
         <div className="qg-columns-list">
           {columns.map((column) => (
             <ColumnToggle
@@ -131,7 +131,7 @@ export function ColumnsMenu({
           data-columns-reset
           onClick={() => onColumnsChange(defaultColumns(fields))}
         >
-          {messages.resetColumns}
+          {format("reset-columns")}
         </Button>
       </PopoverContent>
     </Popover>

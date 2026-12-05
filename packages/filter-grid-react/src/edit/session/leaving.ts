@@ -1,5 +1,4 @@
 import { isPlainClick } from "../../components/row-features.tsx";
-import { countParams } from "../../components/messages.tsx";
 import type { PromptAnswer } from "../components/unsaved-prompt.tsx";
 import type { Saving } from "./saving.ts";
 import type { SessionCore } from "./session-core.ts";
@@ -58,8 +57,8 @@ export function createLeaving(
     if (changes === 0 || !saving.dropDrafts()) {
       return;
     }
-    const { messages, locale } = core.settings().text;
-    core.announce(messages.editDiscarded(countParams(changes, locale)));
+    const { format } = core.settings().text;
+    core.announce(format("edit-discarded", { count: changes }));
     core.onDiscard(changes);
   };
 

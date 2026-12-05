@@ -26,11 +26,13 @@ describe("core stays free of React, the DOM and pg", () => {
     expect(offenders).toEqual([]);
   });
 
-  test("the package declares no runtime or peer dependency", () => {
+  test("the package's one runtime dependency is the message formatter, and it declares no peer", () => {
     const manifest = JSON.parse(
       readFileSync(join(root, "package.json"), "utf8"),
     ) as Record<string, unknown>;
-    expect(manifest.dependencies).toBeUndefined();
+    expect(Object.keys(manifest.dependencies ?? {})).toEqual([
+      "intl-messageformat",
+    ]);
     expect(manifest.peerDependencies).toBeUndefined();
   });
 

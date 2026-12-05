@@ -7,7 +7,7 @@ import {
 } from "@ui-sdk/react/segmented-control";
 
 import type { ControlState } from "./fields.ts";
-import { useMessages } from "./messages.tsx";
+import { useFormat } from "./messages.tsx";
 import { useMounted } from "./use-mounted.ts";
 
 export interface LayoutOption<V extends string = string> {
@@ -39,10 +39,10 @@ export function LayoutSwitch<V extends string = string>({
   disabled,
   reason,
 }: LayoutSwitchProps<V>) {
-  const messages = useMessages();
+  const format = useFormat();
   return (
     <SegmentedControl
-      aria-label={messages.layout}
+      aria-label={format("layout")}
       aria-description={disabled ? (reason ?? undefined) : undefined}
       data-part="layout-switch"
       value={value}

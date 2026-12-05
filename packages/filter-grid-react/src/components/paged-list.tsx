@@ -17,7 +17,7 @@ import {
   LoadedText,
 } from "./feed-notice.tsx";
 import type { GridCells } from "./fields.ts";
-import { useMessages } from "./messages.tsx";
+import { useFormat } from "./messages.tsx";
 
 const NO_CELLS: GridCells = {};
 
@@ -81,7 +81,7 @@ interface LoadMoreProps {
 }
 
 function LoadMore({ hasNext, loading, nextHref, onLoadMore }: LoadMoreProps) {
-  const messages = useMessages();
+  const format = useFormat();
   if (!hasNext || nextHref === null) {
     return null;
   }
@@ -98,7 +98,7 @@ function LoadMore({ hasNext, loading, nextHref, onLoadMore }: LoadMoreProps) {
           onLoadMore();
         }}
       >
-        <bdi>{messages.loadMore}</bdi>
+        <bdi>{format("load-more")}</bdi>
       </Button>
     </div>
   );

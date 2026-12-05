@@ -16,7 +16,7 @@ import type { SortDirection, SortState } from "@kikstart/filter-grid";
 import { FieldFrame, toReachableState } from "./field-frame.tsx";
 import type { ControlOption, ControlState } from "./fields.ts";
 import { ArrowDownIcon, ArrowUpIcon, XIcon } from "./icons.tsx";
-import { useMessages } from "./messages.tsx";
+import { useFormat } from "./messages.tsx";
 import { SelectOption } from "./select-option.tsx";
 
 export interface SortControlProps extends ControlState {
@@ -50,7 +50,7 @@ function ThenBy({
   onSortRemove,
   disabled,
 }: ThenByProps) {
-  const messages = useMessages();
+  const format = useFormat();
   if (!onSortAdd || !onSortRemove || thenOptions.length === 0) {
     return null;
   }
@@ -72,11 +72,11 @@ function ThenBy({
             .forEach((field) => onSortAdd(field, direction));
         }}
       >
-        <SelectTrigger aria-label={messages.thenBy} data-sort="then">
-          <span className="qg-select-prefix">{messages.thenBy}</span>
+        <SelectTrigger aria-label={format("then-by")} data-sort="then">
+          <span className="qg-select-prefix">{format("then-by")}</span>
           <SelectValue
             maxLabels={THEN_MAX_LABELS}
-            getMoreLabel={(count) => messages.moreValues({ count })}
+            getMoreLabel={(count) => format("more-values", { count })}
           />
         </SelectTrigger>
         <SelectContent>
@@ -94,12 +94,12 @@ function ThenBy({
       {thenBy.map((sort) => (
         <Button
           key={sort.field}
-          aria-label={messages.thenByDirection({
+          aria-label={format("then-by-direction", {
             label: labelOf(sort.field),
             direction:
               sort.direction === "desc"
-                ? messages.descending
-                : messages.ascending,
+                ? format("descending")
+                : format("ascending"),
           })}
           data-sort-then={sort.field}
           data-direction={sort.direction}
@@ -118,13 +118,13 @@ function ThenBy({
 export function SortControl(props: SortControlProps) {
   const { options, sort, onSortChange, disabled, reason } = props;
   const [{ field: value, direction }] = sort;
-  const messages = useMessages();
+  const format = useFormat();
   const descending = direction === "desc";
   return (
     <FieldFrame
       name="sort"
       type="sort"
-      label={messages.sort}
+      label={format("sort")}
       disabled={disabled}
       reason={reason}
     >
@@ -138,8 +138,8 @@ export function SortControl(props: SortControlProps) {
           }
         }}
       >
-        <SelectTrigger aria-label={messages.sortBy} data-sort="field">
-          <span className="qg-select-prefix">{messages.sort}</span>
+        <SelectTrigger aria-label={format("sort-by")} data-sort="field">
+          <span className="qg-select-prefix">{format("sort")}</span>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -157,7 +157,7 @@ export function SortControl(props: SortControlProps) {
       <Button
         aria-label={
           props.directionLabels?.[direction] ??
-          (descending ? messages.descending : messages.ascending)
+          (descending ? format("descending") : format("ascending"))
         }
         data-sort="direction"
         disabled={disabled}
@@ -199,7 +199,7 @@ function GroupSelect({
   disabled,
   reason,
 }: GroupSelectProps) {
-  const messages = useMessages();
+  const format = useFormat();
   const { "aria-description": description, ...reachable } = toReachableState(
     disabled,
     reason,
@@ -216,7 +216,7 @@ function GroupSelect({
         items={options}
         value={value}
         {...reachable}
-        placeholder={messages.none}
+        placeholder={format("none")}
         onValueChange={(next: string | null) => onChange(next)}
       >
         <SelectTrigger
@@ -229,7 +229,7 @@ function GroupSelect({
         </SelectTrigger>
         <SelectClear
           className="qg-clear"
-          aria-label={messages.clearField({ label })}
+          aria-label={format("clear-field", { label })}
           data-filter-clear={name}
         >
           <XIcon size={12} />
@@ -262,7 +262,7 @@ function ThenGroup({
   thenReason = null,
   onThenChange,
 }: ThenGroupProps) {
-  const messages = useMessages();
+  const format = useFormat();
   if (value === null || !onThenChange || thenOptions.length === 0) {
     return null;
   }
@@ -271,8 +271,8 @@ function ThenGroup({
   return (
     <GroupSelect
       name="subgroup"
-      label={messages.thenGroup}
-      triggerLabel={messages.thenGroupBy}
+      label={format("then-group")}
+      triggerLabel={format("then-group-by")}
       options={thenOptions}
       value={thenValue}
       onChange={onThenChange}
@@ -283,13 +283,13 @@ function ThenGroup({
 }
 
 export function GroupControl(props: GroupControlProps) {
-  const messages = useMessages();
+  const format = useFormat();
   return (
     <>
       <GroupSelect
         name="group"
-        label={messages.group}
-        triggerLabel={messages.groupBy}
+        label={format("group")}
+        triggerLabel={format("group-by")}
         options={props.options}
         value={props.value}
         onChange={props.onGroupChange}
@@ -316,13 +316,13 @@ interface SearchHintProps {
 }
 
 function SearchHint({ show, min, max }: SearchHintProps) {
-  const messages = useMessages();
+  const format = useFormat();
   if (!show) {
     return null;
   }
   return (
     <span className="qg-search-hint" role="status" data-search-hint>
-      {messages.searchHint({ min, max })}
+      {format("search-hint", { min, max })}
     </span>
   );
 }
@@ -336,7 +336,7 @@ function SearchFilterForm({
   disabled,
   reason,
 }: SearchFilterProps) {
-  const messages = useMessages();
+  const format = useFormat();
   const [draft, setDraft] = useState(value);
   const [invalid, setInvalid] = useState(false);
   const apply = (text: string) => {
@@ -359,7 +359,7 @@ function SearchFilterForm({
     <FieldFrame
       name="search"
       type="search"
-      label={messages.searchFilter}
+      label={format("search-filter")}
       disabled={disabled}
       reason={reason}
     >
@@ -368,8 +368,8 @@ function SearchFilterForm({
           <Input
             className="qg-search-input"
             type="search"
-            aria-label={messages.searchFilter}
-            placeholder={messages.searchPlaceholder({
+            aria-label={format("search-filter")}
+            placeholder={format("search-placeholder", {
               fields: fieldLabels.join(", "),
             })}
             data-filter="search"
@@ -382,7 +382,7 @@ function SearchFilterForm({
           />
           <InputClear
             className="qg-clear"
-            aria-label={messages.clearSearchFilter}
+            aria-label={format("clear-search-filter")}
             data-filter-clear="search"
             onClick={() => {
               setDraft("");
@@ -430,14 +430,14 @@ interface ChipRemoveProps {
 }
 
 function ChipRemove({ chip, value, onRemove, reason }: ChipRemoveProps) {
-  const messages = useMessages();
+  const format = useFormat();
   if (!chip.removable) {
     return null;
   }
   return (
     <Button
       className="qg-chip-remove"
-      aria-label={messages.removeChip({
+      aria-label={format("remove-chip", {
         label: value ? `${chip.label} ${value.label}` : chip.label,
       })}
       aria-description={reason ?? undefined}
@@ -485,13 +485,13 @@ export function FilterChips({
   onReset,
   reason = null,
 }: FilterChipsProps) {
-  const messages = useMessages();
+  const format = useFormat();
   const pristine = chips.every((chip) => !chip.removable);
   return (
     <div
       className="qg-chips"
       role="group"
-      aria-label={messages.activeFilters}
+      aria-label={format("active-filters")}
       data-part="filter-chips"
     >
       {chips.map((chip) => (
@@ -511,7 +511,7 @@ export function FilterChips({
         focusableWhenDisabled={!pristine}
         onClick={onReset}
       >
-        {messages.reset}
+        {format("reset")}
       </Button>
     </div>
   );
@@ -523,12 +523,12 @@ export interface FilterBarProps {
 }
 
 export function FilterBar({ label, children }: FilterBarProps) {
-  const messages = useMessages();
+  const format = useFormat();
   return (
     <div
       className="qg-filter-bar"
       role="toolbar"
-      aria-label={label ?? messages.filters}
+      aria-label={label ?? format("filters")}
       data-part="filter-bar"
     >
       {children}

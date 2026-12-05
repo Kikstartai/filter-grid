@@ -1,7 +1,7 @@
 "use client";
 
 import type { RowWindow } from "./fields.ts";
-import { formatLoaded, useLocale, useMessages } from "./messages.tsx";
+import { formatLoaded, useFormat } from "./messages.tsx";
 
 type NoticeProps = Pick<RowWindow, "rows" | "loading" | "error" | "pages">;
 
@@ -30,8 +30,7 @@ function isWindowPending(props: Pick<RowWindow, "loading" | "pages">): boolean {
 type LoadedTextProps = Pick<RowWindow, "rows" | "loading" | "pages" | "error">;
 
 export function LoadedText({ rows, loading, pages, error }: LoadedTextProps) {
-  const messages = useMessages();
-  const locale = useLocale();
+  const format = useFormat();
   if (error) {
     return null;
   }
@@ -40,13 +39,13 @@ export function LoadedText({ rows, loading, pages, error }: LoadedTextProps) {
   }
   return (
     <bdi data-status="loaded" data-value={rows.length}>
-      {formatLoaded(messages, rows.length, pages, locale)}
+      {formatLoaded(format, rows.length, pages)}
     </bdi>
   );
 }
 
 export function FeedNotice({ loading, error, pages }: NoticeProps) {
-  const messages = useMessages();
+  const format = useFormat();
   if (error) {
     return (
       <p
@@ -61,13 +60,13 @@ export function FeedNotice({ loading, error, pages }: NoticeProps) {
   if (isWindowPending({ loading, pages })) {
     return (
       <p className="qg-notice" data-feed-state="loading">
-        <bdi>{messages.loading}</bdi>
+        <bdi>{format("loading")}</bdi>
       </p>
     );
   }
   return (
     <p className="qg-notice" data-feed-state="empty">
-      <bdi>{messages.noRows}</bdi>
+      <bdi>{format("no-rows")}</bdi>
     </p>
   );
 }

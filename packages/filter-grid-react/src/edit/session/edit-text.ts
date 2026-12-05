@@ -1,13 +1,19 @@
-import type { FieldType, BaseFieldDef } from "@kikstart/filter-grid";
+import type {
+  BaseFieldDef,
+  FieldType,
+  GridValue,
+  Problem,
+} from "@kikstart/filter-grid";
 import type { Draft, DraftSummary } from "@kikstart/filter-grid/edit";
+import type { Format } from "@kikstart/filter-grid/messages";
 
-import {
-  countParams,
-  formatCell,
-  formatProblemMessage,
-  type FilterGridMessages,
-} from "../../components/messages.tsx";
-import type { EditText } from "../use-edit-settings.ts";
+export interface EditText {
+  format: Format;
+  formatProblem: (problem: Problem) => string;
+  formatCell: (field: BaseFieldDef, value: GridValue) => string;
+  locale: string;
+  currency: string | undefined;
+}
 
 export const EDITOR_TYPES: FieldType[] = ["text"];
 
@@ -15,24 +21,24 @@ export const EDITOR_TYPES: FieldType[] = ["text"];
 export function resolveReadOnlyReason(
   field: BaseFieldDef,
   editable: string[],
-  messages: FilterGridMessages,
+  format: Format,
 ): string | null {
   if (!editable.includes(field.key)) {
-    return messages.editReadOnly({ label: field.label });
+    return format("edit-read-only", { label: field.label });
   }
   return EDITOR_TYPES.includes(field.type)
     ? null
-    : messages.editNoEditor({ label: field.label });
+    : format("edit-no-editor", { label: field.label });
 }
 
 export function listReadOnlyReasons(
   fields: BaseFieldDef[],
   editable: string[],
-  messages: FilterGridMessages,
+  format: Format,
 ): Record<string, string> {
   return Object.fromEntries(
     fields.flatMap((field) => {
-      const reason = resolveReadOnlyReason(field, editable, messages);
+      const reason = resolveReadOnlyReason(field, editable, format);
       return reason === null ? [] : [[field.key, reason]];
     }),
   );
@@ -41,18 +47,16 @@ export function listReadOnlyReasons(
 export function resolveUnavailableReason(
   summary: DraftSummary,
   editLimit: number,
-  { messages, locale }: EditText,
+  { format }: EditText,
 ): string | null {
   if (summary.changes === 0) {
-    return messages.editUnavailableNothing;
+    return format("edit-unavailable-nothing");
   }
   if (summary.problems > 0) {
-    return messages.editUnavailableProblems(
-      countParams(summary.problems, locale),
-    );
+    return format("edit-unavailable-problems", { count: summary.problems });
   }
   return summary.changes > editLimit
-    ? messages.editUnavailableLimit(countParams(editLimit, locale))
+    ? format("edit-unavailable-limit", { count: editLimit })
     : null;
 }
 
@@ -61,17 +65,14 @@ export function describeDraft(
   field: BaseFieldDef,
   draft: Draft,
 ): string {
-  const { messages, locale, currency } = text;
   if (draft.type === "changed") {
-    return messages.editChanged;
+    return text.format("edit-changed");
   }
   if (draft.type === "conflict") {
-    const value = formatCell(messages, field, draft.current, locale, currency);
+    const value = text.formatCell(field, draft.current);
     return value === ""
-      ? messages.editConflictEmpty
-      : messages.editConflict({ value });
+      ? text.format("edit-conflict-empty")
+      : text.format("edit-conflict", { value });
   }
-  return draft.problem
-    ? formatProblemMessage(messages, draft.problem, locale)
-    : "";
+  return draft.problem ? text.formatProblem(draft.problem) : "";
 }

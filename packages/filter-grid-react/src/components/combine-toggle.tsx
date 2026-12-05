@@ -10,7 +10,7 @@ import type { Combinator } from "@kikstart/filter-grid";
 
 import { FieldFrame } from "./field-frame.tsx";
 import type { ControlState } from "./fields.ts";
-import { useMessages } from "./messages.tsx";
+import { useFormat } from "./messages.tsx";
 import { useMounted } from "./use-mounted.ts";
 
 export interface CombineToggleProps extends ControlState {
@@ -33,17 +33,17 @@ export function CombineToggle({
   disabled,
   reason,
 }: CombineToggleProps) {
-  const messages = useMessages();
+  const format = useFormat();
   return (
     <FieldFrame
       name="combine"
       type="combine"
-      label={messages.matchMode}
+      label={format("match-mode")}
       disabled={disabled}
       reason={reason}
     >
       <SegmentedControl
-        aria-label={messages.matchMode}
+        aria-label={format("match-mode")}
         aria-description={disabled ? (reason ?? undefined) : undefined}
         data-filter="combine"
         value={value}
@@ -55,14 +55,14 @@ export function CombineToggle({
       >
         <CombineIndicator />
         <SegmentedControlItem value="and" data-combine="and">
-          {messages.matchAll}
+          {format("match-all")}
         </SegmentedControlItem>
         <SegmentedControlItem
           value="or"
           data-combine="or"
           disabled={disabled && value !== "or"}
         >
-          {messages.matchAny}
+          {format("match-any")}
         </SegmentedControlItem>
       </SegmentedControl>
     </FieldFrame>

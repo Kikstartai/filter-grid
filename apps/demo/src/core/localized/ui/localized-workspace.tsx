@@ -15,7 +15,7 @@ import {
   type Language,
 } from "../languages";
 import {
-  LocalizedMessages,
+  LocalizedDocument,
   LocalizedQueryProvider,
 } from "../localized-provider";
 import { LocalizedLayouts } from "./localized-layouts";
@@ -47,7 +47,6 @@ export function LocalizedWorkspace({ language }: LocalizedWorkspaceProps) {
     <div
       className="workspace"
       lang={language.locale}
-      dir={language.dir}
       data-source="memory"
       data-language={language.code}
     >
@@ -57,7 +56,7 @@ export function LocalizedWorkspace({ language }: LocalizedWorkspaceProps) {
         <LanguageNav language={language} />
       </header>
       <p className="workspace-note">{language.note}</p>
-      <LocalizedMessages language={language}>
+      <LocalizedDocument language={language}>
         <Suspense
           fallback={
             <WorkspaceSkeleton
@@ -75,7 +74,7 @@ export function LocalizedWorkspace({ language }: LocalizedWorkspaceProps) {
             </WorkspaceParts>
           </LocalizedQueryProvider>
         </Suspense>
-      </LocalizedMessages>
+      </LocalizedDocument>
       <footer className="workspace-foot">
         <ByKikstart />
       </footer>

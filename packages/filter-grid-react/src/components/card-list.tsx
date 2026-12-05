@@ -18,12 +18,7 @@ import {
   LoadedText,
 } from "./feed-notice.tsx";
 import type { GridCells, RowWindow } from "./fields.ts";
-import {
-  formatCell,
-  useCurrency,
-  useLocale,
-  useMessages,
-} from "./messages.tsx";
+import { formatCell, useCurrency, useLocale, useFormat } from "./messages.tsx";
 import { FILL_COLUMN_STYLE, withData } from "./part-props.ts";
 import {
   CardActions,
@@ -89,7 +84,7 @@ interface CardValueProps {
 }
 
 export function CardValue({ field, row, cells }: CardValueProps) {
-  const messages = useMessages();
+  const format = useFormat();
   const locale = useLocale();
   const currency = useCurrency();
   const value = row[field.key] ?? null;
@@ -97,7 +92,7 @@ export function CardValue({ field, row, cells }: CardValueProps) {
   if (cell) {
     return cell(value, row);
   }
-  return <bdi>{formatCell(messages, field, value, locale, currency)}</bdi>;
+  return <bdi>{formatCell(format, field, value, locale, currency)}</bdi>;
 }
 
 interface CardContentProps {
@@ -118,14 +113,14 @@ interface CardDetailsProps {
 }
 
 export function CardDetails({ row, fields, cells }: CardDetailsProps) {
-  const messages = useMessages();
+  const format = useFormat();
   const locale = useLocale();
   const currency = useCurrency();
   return (
     <dl className="qg-card-details">
       {fields.flatMap((field) => {
         const text = formatCell(
-          messages,
+          format,
           field,
           row[field.key] ?? null,
           locale,

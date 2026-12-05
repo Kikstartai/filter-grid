@@ -14,13 +14,13 @@ import {
   type TotalCell,
 } from "../components/count-display.tsx";
 import { FacetPanel as BaseFacetPanel } from "../components/facet-panel.tsx";
-import { useLocale, useMessages } from "../components/messages.tsx";
+import { useFormat, useFormatProblem } from "../components/messages.tsx";
 import {
   LayoutSwitch as BaseLayoutSwitch,
   type LayoutOption as BaseLayoutOption,
 } from "../components/layout-switch.tsx";
 import type { GridLayout } from "@kikstart/filter-grid";
-import { formatGridProblem } from "../react/filter-grid-format.ts";
+import { nameProblem } from "../react/filter-grid-format.ts";
 import {
   useCountState,
   useFacetState,
@@ -67,8 +67,8 @@ function BoundCountDisplay() {
 
 export function useTotalCells(): TotalCell[] {
   const { def } = useFilterGridMeta();
-  const messages = useMessages();
-  const locale = useLocale();
+  const format = useFormat();
+  const formatProblem = useFormatProblem();
   const state = useTotalState();
   const refused = useRowsRefused();
   if (!useFeatures().totals) {
@@ -84,9 +84,7 @@ export function useTotalCells(): TotalCell[] {
     return {
       field,
       value: result?.available ? result : null,
-      reason: problem
-        ? formatGridProblem(messages, def, problem, locale)
-        : null,
+      reason: problem ? formatProblem(nameProblem(format, def, problem)) : null,
     };
   });
 }
@@ -105,7 +103,7 @@ export interface FacetPanelProps {
 
 export function FacetPanel({ field: key }: FacetPanelProps) {
   const { def } = useFilterGridMeta();
-  const messages = useMessages();
+  const format = useFormat();
   const query = useQueryState();
   const counted = useFeatures().facets;
   const facets = useFacetState();
@@ -150,7 +148,7 @@ export function FacetPanel({ field: key }: FacetPanelProps) {
       total={
         showCounts ? counts.reduce((sum, facet) => sum + facet.count, 0) : null
       }
-      note={refused ? null : messages.facetNotes[note]}
+      note={refused ? null : format(`facet-notes.${note}`)}
       disabled={anyOf?.disabled ?? true}
       reason={anyOf?.reason ?? null}
     />

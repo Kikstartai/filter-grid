@@ -6,6 +6,7 @@ import { describe, expect, test } from "bun:test";
 const src = import.meta.dir;
 const STATIC_IMPORT = /(?:from|import)\s+"([^"]+)"/g;
 const ANY_IMPORT = /(?:from|import)\s*\(?\s*"([^"]+)"/g;
+const TYPE_ONLY = /(?:import|export) type [^;]+;/g;
 const READ_ENTRIES = ["index.ts", "components/index.ts", "ui/index.ts"];
 const CORE_EDIT = "@kikstart/filter-grid/edit";
 
@@ -26,7 +27,9 @@ function listReached(entry: string, pattern: RegExp): Reached {
       return;
     }
     files.add(path);
-    for (const match of readFileSync(path, "utf8").matchAll(pattern)) {
+    for (const match of readFileSync(path, "utf8")
+      .replace(TYPE_ONLY, "")
+      .matchAll(pattern)) {
       if (match[1].startsWith(".")) {
         walk(resolve(dirname(path), match[1]));
       } else {

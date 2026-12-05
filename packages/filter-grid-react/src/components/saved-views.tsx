@@ -14,7 +14,7 @@ import {
 import type { ViewNameProblem } from "@kikstart/filter-grid";
 
 import { BookmarkIcon, PencilIcon, TrashIcon } from "./icons.tsx";
-import { useMessages } from "./messages.tsx";
+import { useFormat } from "./messages.tsx";
 
 export interface SavedViewItem {
   id: string;
@@ -49,13 +49,13 @@ interface ProblemProps {
 }
 
 function NameProblem({ problem }: ProblemProps) {
-  const messages = useMessages();
+  const format = useFormat();
   if (!problem) {
     return null;
   }
   return (
     <p className="qg-saved-views-problem" role="alert">
-      <bdi>{messages.viewNameProblems[problem]}</bdi>
+      <bdi>{format(`errors.${problem}`)}</bdi>
     </p>
   );
 }
@@ -65,13 +65,13 @@ interface CancelProps {
 }
 
 function CancelButton({ onCancel }: CancelProps) {
-  const messages = useMessages();
+  const format = useFormat();
   if (!onCancel) {
     return null;
   }
   return (
     <Button type="button" data-view-cancel onClick={onCancel}>
-      <bdi>{messages.cancelRename}</bdi>
+      <bdi>{format("cancel-rename")}</bdi>
     </Button>
   );
 }
@@ -138,16 +138,16 @@ function ViewRow({
   onRename,
   onDelete,
 }: ViewRowProps) {
-  const messages = useMessages();
+  const format = useFormat();
   const [renaming, setRenaming] = useState(false);
   if (renaming) {
     return (
       <li className="qg-saved-view" data-saved-view={view.name}>
         <NameForm
           className="qg-saved-view-rename"
-          label={messages.renameView({ name: view.name })}
+          label={format("rename-view", { name: view.name })}
           initial={view.name}
-          submitLabel={messages.saveView}
+          submitLabel={format("save-view")}
           onSubmit={async (name) => {
             const problem = await onRename(view.id, name);
             if (!problem) {
@@ -175,7 +175,7 @@ function ViewRow({
       </Button>
       <Button
         className="qg-pin"
-        aria-label={messages.renameView({ name: view.name })}
+        aria-label={format("rename-view", { name: view.name })}
         data-view-rename
         onClick={() => setRenaming(true)}
       >
@@ -183,7 +183,7 @@ function ViewRow({
       </Button>
       <Button
         className="qg-pin"
-        aria-label={messages.deleteView({ name: view.name })}
+        aria-label={format("delete-view", { name: view.name })}
         data-view-delete
         onClick={() => onDelete(view.id)}
       >
@@ -210,11 +210,11 @@ function ViewList({
   onRename,
   onDelete,
 }: ViewListProps) {
-  const messages = useMessages();
+  const format = useFormat();
   if (views.length === 0) {
     return (
       <p className="qg-saved-views-empty">
-        <bdi>{messages.noSavedViews}</bdi>
+        <bdi>{format("no-saved-views")}</bdi>
       </p>
     );
   }
@@ -242,13 +242,13 @@ interface SaveOverProps {
 }
 
 function SaveOverButton({ applied, modified, onSaveOver }: SaveOverProps) {
-  const messages = useMessages();
+  const format = useFormat();
   if (!applied || !modified) {
     return null;
   }
   return (
     <Button data-view-save-over onClick={() => onSaveOver(applied.id)}>
-      <bdi>{messages.saveOverView({ name: applied.name })}</bdi>
+      <bdi>{format("save-over-view", { name: applied.name })}</bdi>
     </Button>
   );
 }
@@ -263,25 +263,25 @@ interface ModifiedBadgeProps {
 }
 
 function ModifiedBadge({ modified }: ModifiedBadgeProps) {
-  const messages = useMessages();
+  const format = useFormat();
   if (!modified) {
     return null;
   }
   return (
     <span className="qg-badge" data-tone="warning" data-view-modified>
-      <bdi>{messages.viewModified}</bdi>
+      <bdi>{format("view-modified")}</bdi>
     </span>
   );
 }
 
 function TriggerLabel({ applied, modified }: TriggerLabelProps) {
-  const messages = useMessages();
+  const format = useFormat();
   if (!applied) {
-    return <bdi>{messages.savedViews}</bdi>;
+    return <bdi>{format("saved-views")}</bdi>;
   }
   return (
     <>
-      <bdi>{messages.savedViews}</bdi>
+      <bdi>{format("saved-views")}</bdi>
       <bdi className="qg-saved-views-applied" data-view-applied>
         {applied.name}
       </bdi>
@@ -301,7 +301,7 @@ export function SavedViews({
   onSaveOver,
   applyReason = null,
 }: SavedViewsProps) {
-  const messages = useMessages();
+  const format = useFormat();
   const applied = views.find((view) => view.id === appliedId) ?? null;
   return (
     <Popover>
@@ -318,7 +318,7 @@ export function SavedViews({
         data-part="saved-views"
       >
         <PopoverTitle>
-          <bdi>{messages.savedViews}</bdi>
+          <bdi>{format("saved-views")}</bdi>
         </PopoverTitle>
         <ViewList
           views={views}
@@ -335,9 +335,9 @@ export function SavedViews({
         />
         <NameForm
           className="qg-saved-views-save"
-          label={messages.saveViewAs}
+          label={format("save-view-as")}
           initial=""
-          submitLabel={messages.saveView}
+          submitLabel={format("save-view")}
           onSubmit={onSave}
         />
       </PopoverContent>

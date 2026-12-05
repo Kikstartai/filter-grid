@@ -1,64 +1,71 @@
 import { describe, expect, test } from "bun:test";
 
-import {
-  countParams,
-  DEFAULT_MESSAGES,
-  formatProblemMessage,
-} from "./messages.tsx";
+import { formatMessage, formatProblem } from "@kikstart/filter-grid/messages";
 
-const one = countParams(1, "en");
-const many = countParams(3, "en");
+const one = { count: 1 };
+const many = { count: 3 };
 
 function problem(code: string, max: number): string {
-  return formatProblemMessage(
-    DEFAULT_MESSAGES,
-    { code, params: { field: "title", max } },
-    "en",
-  );
+  return formatProblem(undefined, "en", {
+    code,
+    params: { field: "title", max },
+  });
 }
 
 describe("the edit messages agree with their count", () => {
   test("the unsaved-changes prompt, for one change and for many", () => {
-    expect(DEFAULT_MESSAGES.editPromptTitle(one)).toBe(
+    expect(formatMessage(undefined, "en", "edit-prompt-title", one)).toBe(
       "You have 1 unsaved change",
     );
-    expect(DEFAULT_MESSAGES.editPromptBody(one)).toBe(
+    expect(formatMessage(undefined, "en", "edit-prompt-body", one)).toBe(
       "Save it, discard it, or keep editing.",
     );
-    expect(DEFAULT_MESSAGES.editPromptTitle(many)).toBe(
+    expect(formatMessage(undefined, "en", "edit-prompt-title", many)).toBe(
       "You have 3 unsaved changes",
     );
-    expect(DEFAULT_MESSAGES.editPromptBody(many)).toBe(
+    expect(formatMessage(undefined, "en", "edit-prompt-body", many)).toBe(
       "Save them, discard them, or keep editing.",
     );
   });
 
   test("the edit bar's count and the reasons Save is unavailable", () => {
-    expect(DEFAULT_MESSAGES.editChanges(one)).toBe("1 change");
-    expect(DEFAULT_MESSAGES.editChanges(many)).toBe("3 changes");
-    expect(DEFAULT_MESSAGES.editProblems(one)).toBe("1 to fix");
-    expect(DEFAULT_MESSAGES.editProblems(many)).toBe("3 to fix");
-    expect(DEFAULT_MESSAGES.editUnavailableProblems(one)).toBe(
-      "Fix the marked cell before saving.",
+    expect(formatMessage(undefined, "en", "edit-changes", one)).toBe(
+      "1 change",
     );
-    expect(DEFAULT_MESSAGES.editUnavailableProblems(many)).toBe(
-      "Fix the marked cells before saving.",
+    expect(formatMessage(undefined, "en", "edit-changes", many)).toBe(
+      "3 changes",
     );
-    expect(DEFAULT_MESSAGES.editUnavailableLimit(one)).toBe(
+    expect(formatMessage(undefined, "en", "edit-problems", one)).toBe(
+      "1 to fix",
+    );
+    expect(formatMessage(undefined, "en", "edit-problems", many)).toBe(
+      "3 to fix",
+    );
+    expect(
+      formatMessage(undefined, "en", "edit-unavailable-problems", one),
+    ).toBe("Fix the marked cell before saving.");
+    expect(
+      formatMessage(undefined, "en", "edit-unavailable-problems", many),
+    ).toBe("Fix the marked cells before saving.");
+    expect(formatMessage(undefined, "en", "edit-unavailable-limit", one)).toBe(
       "At most 1 cell can be saved at once.",
     );
-    expect(DEFAULT_MESSAGES.editUnavailableLimit(countParams(500, "en"))).toBe(
-      "At most 500 cells can be saved at once.",
-    );
+    expect(
+      formatMessage(undefined, "en", "edit-unavailable-limit", { count: 500 }),
+    ).toBe("At most 500 cells can be saved at once.");
   });
 
   test("the announcements after a save", () => {
-    expect(DEFAULT_MESSAGES.editSaved(one)).toBe("Saved 1 change.");
-    expect(DEFAULT_MESSAGES.editSaved(many)).toBe("Saved 3 changes.");
-    expect(DEFAULT_MESSAGES.editSaveRefused(one)).toBe(
+    expect(formatMessage(undefined, "en", "edit-saved", one)).toBe(
+      "Saved 1 change.",
+    );
+    expect(formatMessage(undefined, "en", "edit-saved", many)).toBe(
+      "Saved 3 changes.",
+    );
+    expect(formatMessage(undefined, "en", "edit-save-refused", one)).toBe(
       "Nothing was saved. 1 cell needs attention.",
     );
-    expect(DEFAULT_MESSAGES.editSaveRefused(many)).toBe(
+    expect(formatMessage(undefined, "en", "edit-save-refused", many)).toBe(
       "Nothing was saved. 3 cells need attention.",
     );
   });

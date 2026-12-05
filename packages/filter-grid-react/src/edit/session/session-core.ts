@@ -16,7 +16,7 @@ import {
   type DraftStore,
 } from "@kikstart/filter-grid/edit";
 
-import type { EditText } from "../use-edit-settings.ts";
+import type { EditText } from "./edit-text.ts";
 import type { CellTip } from "./cell-tip.ts";
 import { resolveReadOnlyReason } from "./edit-text.ts";
 
@@ -74,7 +74,7 @@ export function createSessionCore(deps: EditSessionDeps): SessionCore {
     status.set({ ...status.get(), ...change });
   const keyOf = (row: GridRow) => readRowKey(def, row);
   const readOnlyReason = (field: BaseFieldDef) =>
-    resolveReadOnlyReason(field, settings.editable, settings.text.messages);
+    resolveReadOnlyReason(field, settings.editable, settings.text.format);
   return {
     ...deps,
     drafts,

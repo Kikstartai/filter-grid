@@ -213,7 +213,7 @@ export {
 } from "./model/format.ts";
 export type { LoadStatus } from "./model/load.ts";
 export {
-  formatProblem,
+  describeProblem,
   isProblem,
   SourceError,
   toProblem,

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import fc from "fast-check";
 
-import { formatProblem, SourceError, toProblem } from "./problems.ts";
+import { describeProblem, SourceError, toProblem } from "./problems.ts";
 import { FC_PARAMS, FC_TIMEOUT } from "./query.fixture.ts";
 
 const arbitraryWord = fc.stringMatching(/^[a-z_]{1,10}$/);
@@ -43,9 +43,9 @@ describe("a problem", () => {
   });
 
   test("is written as its code then each param", () => {
-    expect(formatProblem("too_many_values", { field: "tags", max: 3 })).toBe(
+    expect(describeProblem("too_many_values", { field: "tags", max: 3 })).toBe(
       "too_many_values field=tags max=3",
     );
-    expect(formatProblem("request_failed", {})).toBe("request_failed");
+    expect(describeProblem("request_failed", {})).toBe("request_failed");
   });
 });

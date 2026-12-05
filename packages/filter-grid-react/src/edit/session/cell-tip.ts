@@ -1,7 +1,7 @@
 import { getField, type BaseGridDef } from "@kikstart/filter-grid";
 import type { Draft } from "@kikstart/filter-grid/edit";
 
-import type { EditText } from "../use-edit-settings.ts";
+import type { EditText } from "./edit-text.ts";
 import { describeDraft } from "./edit-text.ts";
 
 export interface CellTip {

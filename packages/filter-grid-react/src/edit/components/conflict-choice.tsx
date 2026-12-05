@@ -2,7 +2,7 @@
 
 import { Button } from "@ui-sdk/react/button";
 
-import { useMessages } from "../../components/messages.tsx";
+import { useFormat } from "../../components/messages.tsx";
 
 export interface ConflictChoiceProps {
   reason: string;
@@ -15,7 +15,7 @@ export function ConflictChoice({
   onKeepMine,
   onTakeTheirs,
 }: ConflictChoiceProps) {
-  const messages = useMessages();
+  const format = useFormat();
   return (
     <div className="qg-edit-conflict-body">
       <bdi data-edit-conflict-reason>{reason}</bdi>
@@ -25,14 +25,14 @@ export function ConflictChoice({
           data-edit-keep-mine="popover"
           onClick={onKeepMine}
         >
-          {messages.editKeepMine}
+          {format("edit-keep-mine")}
         </Button>
         <Button
           data-size="sm"
           data-edit-take-theirs="popover"
           onClick={onTakeTheirs}
         >
-          {messages.editTakeTheirs}
+          {format("edit-take-theirs")}
         </Button>
       </div>
     </div>

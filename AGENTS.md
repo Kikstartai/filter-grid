@@ -57,14 +57,14 @@ Before using ui-sdk, follow the ui-sdk skill if it's installed (`.agents/skills/
 ## Principles
 
 1. Composition, not a monolith. The grid, its filters and its layouts (table, list, board) are separate parts around one query state.
-2. Agent-friendly by design. Field, filter and sort defs are plain data; a refusal from the application reaches the user as a code with a message from `messages.tsx`.
+2. Agent-friendly by design. Field, filter and sort defs are plain data; a refusal from the application reaches the user as a code with a message from core's `./messages`.
 3. The application owns its data. It passes rows for a client grid, or functions for a server grid; what runs, and how fast, is its concern.
 
 ## Library rules
 
 - The library has no domain names. The application passes its defs in; nothing in `packages/` imports one.
 - The library owns no data access. A client grid is given `rows` (an array, or a promise of one) and the memory source filters, sorts, searches, groups, counts and totals them in the browser. A server grid is given `GridFunctions`: `rows` is required, and `count`, `totals`, `facets`, `options`, `groups`, `export`, `saveEdits`, `changeLane`, `reorderRow` and `transitions` each light up their feature only when supplied; without one its control is absent. `@kikstart/filter-grid-sql` and `@kikstart/filter-grid-postgrest` are optional ready-made `GridFunctions`; the SQL source writes SQL but never runs it, and nothing in `packages/` imports `pg`, holds auth or speaks to a server route of its own.
-- Any grid function may refuse by throwing or returning a problem `{ code, params }`. The library shows the matching message from `messages.tsx` after the request; it never disables a control in advance because a function might refuse. The application adds its own codes through `FilterGridMessagesProvider`.
+- Any grid function may refuse by throwing or returning a problem `{ code, params }`. The library shows the matching `errors.<code>` message from core's `./messages` after the request; it never disables a control in advance because a function might refuse. The application adds its own codes as `errors.<code>` keys in the provider's `messages`.
 - Every filter is `{ field, op, … }`, and core's two flat tables say the rest: `FILTER_VALUE_TYPES` gives each op the shape of its value (`value`, `between`, `period`, `list`, `blank`), and `OPERATORS` gives each filter type its ops; a field's filter type (from its def) picks its row. A field def carries no operators.
 - A field def's `sortable` and `filterable` (both default false) drive only the column header menu and the columns menu. Which filters the bar, the sidebar and the phone drawer show comes from the provider's `filters` defs (`{ name, type, label, control?, operator?, items?, initialHidden?, initialValues?, required? }`), and the sort control's choices from its `sorts` defs (`{ name, label, type }`). Defs are set once at the provider; there is no second filters provider, and filters, sort, search and grouping live in the one query store.
 - A layout is `table`, `list` or `board` (`LayoutSwitch`, `setLayout`, `?layout=`). "View" means only a saved view.
@@ -75,7 +75,7 @@ Before using ui-sdk, follow the ui-sdk skill if it's installed (`.agents/skills/
 - There is one query contract, in core. The React package imports it and never copies it.
 - Core, the SQL source and the PostgREST source import no React, no DOM global and no `pg` (each package's `purity.test.ts`).
 - The query store is the one writer of the URL, and a navigation enters it as one guarded action; the data stores follow the query store and call the application's functions.
-- Core emits codes and params, never English. Every sentence a user reads comes from `components/messages.tsx`, through `useMessages()`, and a sentence that carries a count agrees with it in the singular and the plural.
+- Every sentence a user reads comes from `./messages`' `en.json` or the application's `messages` prop, through `useFormat()`, and a sentence that carries a count agrees with it through an ICU plural.
 - A base component under `packages/filter-grid-react/src/components` gets its data only through props and reports back through callbacks. It never reads the shared grid state (the query, the rows, the data source or the URL) from the FilterGrid provider; the bound wrapper of the same name under `src/ui` does that. A context the component declares and owns itself, carrying none of that state, is allowed: the grid's `GridEditContext` (`components/grid-edit.ts`, null outside Edit mode) is how the edit layer hands the grid its session.
 - The React package is built entirely on UI SDK components and behaviours. No hand-written primitives, no native `<select>` or date input, no Tailwind, no table library.
 - Never read a mutable UI SDK object (`virtual.size()`, `virtual.items()`, `handle.state`) directly in render. Read it through `useSyncExternalStore` or a part's `state` / `children` function: the React Compiler caches the read on the stable object.

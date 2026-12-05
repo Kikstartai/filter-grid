@@ -4,7 +4,7 @@ import { Button } from "@ui-sdk/react/button";
 
 import type { ControlState } from "./fields.ts";
 import { DownloadIcon } from "./icons.tsx";
-import { useMessages } from "./messages.tsx";
+import { useFormat } from "./messages.tsx";
 
 export interface ExportButtonProps extends ControlState {
   onExport: () => void;
@@ -30,7 +30,7 @@ export function ExportButton({
   disabled = false,
   reason,
 }: ExportButtonProps) {
-  const messages = useMessages();
+  const format = useFormat();
   return (
     <span
       className="qg-export"
@@ -46,7 +46,7 @@ export function ExportButton({
         onClick={onExport}
       >
         <DownloadIcon />
-        <bdi>{exporting ? messages.exporting : messages.exportCsv}</bdi>
+        <bdi>{exporting ? format("exporting") : format("export-csv")}</bdi>
       </Button>
       <ExportError error={error} />
     </span>

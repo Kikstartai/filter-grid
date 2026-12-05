@@ -46,10 +46,7 @@ import {
   SortControl as BaseSortControl,
 } from "../components/filter-bar.tsx";
 import { FilterSidebar as BaseFilterSidebar } from "../components/filter-sidebar.tsx";
-import {
-  useMessages,
-  type FilterGridMessages,
-} from "../components/messages.tsx";
+import { useFormat, type Format } from "../components/messages.tsx";
 import { formatReason, formatSortLabel } from "../react/filter-grid-format.ts";
 import {
   useLabelState,
@@ -77,7 +74,7 @@ export function useFilterOps(
   filterDef?: GridFilter,
 ): FilterOpOption[] {
   const { def } = useFilterGridMeta();
-  const messages = useMessages();
+  const format = useFormat();
   const availability = useAvailability();
   const entries = availability.filters[key] ?? [];
   const kept = filterDef
@@ -91,7 +88,7 @@ export function useFilterOps(
     .map((entry) => ({
       op: entry.op,
       disabled: !entry.available,
-      reason: entry.reason ? formatReason(messages, def, entry.reason) : null,
+      reason: entry.reason ? formatReason(format, def, entry.reason) : null,
     }));
 }
 
@@ -124,18 +121,15 @@ export function useFieldFilter(key: string, filterDef?: GridFilter) {
   };
 }
 
-function withBooleanOptions(
-  field: BaseFieldDef,
-  messages: FilterGridMessages,
-): BaseFieldDef {
+function withBooleanOptions(field: BaseFieldDef, format: Format): BaseFieldDef {
   if (field.type !== "boolean" || field.options) {
     return field;
   }
   return {
     ...field,
     options: [
-      { value: "true", label: messages.booleanTrue },
-      { value: "false", label: messages.booleanFalse },
+      { value: "true", label: format("boolean-true") },
+      { value: "false", label: format("boolean-false") },
     ],
   };
 }
@@ -178,10 +172,10 @@ function searchOptions(options: FieldOption[], text: string): FieldOption[] {
 }
 
 function BoundChoiceFilter({ field, def: filterDef }: FieldFilterProps) {
-  const messages = useMessages();
+  const format = useFormat();
   return (
     <BaseFieldFilter
-      field={withBooleanOptions(field, messages)}
+      field={withBooleanOptions(field, format)}
       {...useFieldFilter(field.key, filterDef)}
     />
   );
@@ -189,10 +183,10 @@ function BoundChoiceFilter({ field, def: filterDef }: FieldFilterProps) {
 
 function BoundLookupFilter({ field, def: filterDef }: FieldFilterProps) {
   const { loadOptions, rememberLabel } = useFilterGridActions();
-  const messages = useMessages();
+  const format = useFormat();
   const known = useLabelState();
   const bound = useFieldFilter(field.key, filterDef);
-  const local = withBooleanOptions(field, messages).options;
+  const local = withBooleanOptions(field, format).options;
   const values =
     bound.filter && "values" in bound.filter ? bound.filter.values : [];
   return (
@@ -268,7 +262,7 @@ interface BoundSortControlProps {
 
 function BoundSortControl({ sorts }: BoundSortControlProps) {
   const { def } = useFilterGridMeta();
-  const messages = useMessages();
+  const format = useFormat();
   const query = useQueryState();
   const capabilities = useCapabilities();
   const availability = useAvailability();
@@ -278,7 +272,7 @@ function BoundSortControl({ sorts }: BoundSortControlProps) {
   const [lead] = query.sort;
   const labelOf = (key: string) =>
     sorts.find((item) => item.name === key)?.label ??
-    formatSortLabel(messages, def, key);
+    formatSortLabel(format, def, key);
   const listed = sorts.some((item) => item.name === lead.field)
     ? sorts.map((item) => item.name)
     : [lead.field, ...sorts.map((item) => item.name)];
@@ -291,7 +285,14 @@ function BoundSortControl({ sorts }: BoundSortControlProps) {
         disabled: !availability.sorts.includes(key),
       }))}
       sort={query.sort}
-      directionLabels={sortType ? messages.sortDirections[sortType] : null}
+      directionLabels={
+        sortType
+          ? {
+              asc: format(`sort-directions.${sortType}.asc`),
+              desc: format(`sort-directions.${sortType}.desc`),
+            }
+          : null
+      }
       onSortChange={(field, direction) =>
         dispatch(
           query.sort.length > 1 && field === lead.field

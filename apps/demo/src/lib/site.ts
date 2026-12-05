@@ -56,7 +56,7 @@ export const DEMO_LINKS: DemoLink[] = [
   {
     href: "/localized/af",
     label: "Localized",
-    note: "the same grid in English, Afrikaans and Arabic: translated messages and labels, and numbers, dates and plurals in the page's locale",
+    note: "the same grid in English and Afrikaans: translated messages and labels, and numbers, dates and plurals in the page's locale",
   },
   {
     href: "/restyled",

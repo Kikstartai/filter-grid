@@ -5,7 +5,7 @@ export interface Problem {
   params: ProblemParams;
 }
 
-export function formatProblem(code: string, params: ProblemParams): string {
+export function describeProblem(code: string, params: ProblemParams): string {
   return [
     code,
     ...Object.entries(params).map(([name, value]) => `${name}=${value}`),
@@ -17,7 +17,7 @@ export class SourceError extends Error implements Problem {
   readonly params: ProblemParams;
 
   constructor(code: string, params: ProblemParams = {}) {
-    super(formatProblem(code, params));
+    super(describeProblem(code, params));
     this.code = code;
     this.params = params;
   }

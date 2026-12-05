@@ -5,10 +5,6 @@ import {
   type GridRow,
 } from "@kikstart/filter-grid";
 
-import {
-  countParams,
-  formatProblemMessage,
-} from "../../components/messages.tsx";
 import type { Problems } from "./problems.ts";
 import type { SessionCore } from "./session-core.ts";
 import type { TextEditing } from "./text-editing.ts";
@@ -31,7 +27,7 @@ export function createSaving(
   const { def, drafts, rows, query } = core;
 
   const refuseSave = (failures: EditFailure[]) => {
-    const { messages, locale } = core.settings().text;
+    const { format, formatProblem } = core.settings().text;
     const unmatched = failures.find(
       (failure) => drafts.getDraft(failure.id, failure.field) === null,
     );
@@ -47,24 +43,24 @@ export function createSaving(
     }
     rows.patchRows(theirs);
     const failure = unmatched
-      ? messages.editSaveFailed({
-          reason: formatProblemMessage(messages, unmatched, locale),
+      ? format("edit-save-failed", {
+          reason: formatProblem(unmatched),
         })
       : null;
     core.patch({ saving: false, failure });
     core.announce(
       failure ??
-        messages.editSaveRefused(
-          countParams(drafts.getSummary().problems, locale),
-        ),
+        format("edit-save-refused", {
+          count: drafts.getSummary().problems,
+        }),
     );
     problems.goToFirstProblem();
   };
 
   const failRequest = (error: unknown) => {
-    const { messages, locale } = core.settings().text;
-    const failure = messages.editSaveFailed({
-      reason: formatProblemMessage(messages, toProblem(error), locale),
+    const { format, formatProblem } = core.settings().text;
+    const failure = format("edit-save-failed", {
+      reason: formatProblem(toProblem(error)),
     });
     core.patch({ saving: false, failure });
     core.announce(failure);
@@ -107,7 +103,7 @@ export function createSaving(
         failRequest(error);
         return false;
       }
-      const { messages, locale } = core.settings().text;
+      const { format } = core.settings().text;
       drafts.reset();
       core.patch({ saving: false });
       const loaded = rows.getState().query;
@@ -116,7 +112,7 @@ export function createSaving(
         (row) => source.matchesRow(loaded, row),
       );
       core.reloadSummaries();
-      core.announce(messages.editSaved(countParams(edits.length, locale)));
+      core.announce(format("edit-saved", { count: edits.length }));
       if (!stay) {
         query.setEdit(false);
       }

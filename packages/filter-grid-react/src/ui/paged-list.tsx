@@ -6,12 +6,12 @@ import {
   PagedList as BasePagedList,
   type PagedListProps as BasePagedListProps,
 } from "../components/paged-list.tsx";
-import { useLocale, useMessages } from "../components/messages.tsx";
+import { useFormat, useFormatProblem } from "../components/messages.tsx";
 import {
   useFilterGridActions,
   useFilterGridMeta,
 } from "../react/filter-grid-context.tsx";
-import { formatGridProblem } from "../react/filter-grid-format.ts";
+import { nameProblem } from "../react/filter-grid-format.ts";
 import { useGridLayout, useRowsState } from "../react/filter-grid-hooks.ts";
 import { replaceUrlValues, toUrlValues } from "../react/url-state.ts";
 
@@ -23,8 +23,8 @@ export type PagedListProps = Pick<
 export function PagedList(props: PagedListProps) {
   const { def, source, urlPrefix } = useFilterGridMeta();
   const { loadMore } = useFilterGridActions();
-  const messages = useMessages();
-  const locale = useLocale();
+  const format = useFormat();
+  const formatProblem = useFormatProblem();
   const state = useRowsState();
   const layout = useGridLayout();
   const nextHref =
@@ -55,7 +55,7 @@ export function PagedList(props: PagedListProps) {
       loading={state.status === "loading"}
       error={
         state.error
-          ? formatGridProblem(messages, def, state.error, locale)
+          ? formatProblem(nameProblem(format, def, state.error))
           : null
       }
       pages={state.pages}

@@ -3,7 +3,6 @@
 import { useState, type ReactNode } from "react";
 
 import { FilterGridProvider } from "@kikstart/filter-grid-react";
-import { FilterGridMessagesProvider } from "@kikstart/filter-grid-react/components";
 
 import { listTaskRows } from "../tasks/tasks-grid-def";
 import { TasksLayouts } from "../tasks/ui/tasks-layouts";
@@ -19,11 +18,14 @@ export function FeaturesQueryProvider({
 }: FeaturesQueryProviderProps) {
   const [rows] = useState(listTaskRows);
   return (
-    <FilterGridMessagesProvider locale="en-US" currency="USD">
-      <FilterGridProvider def={FEATURES_GRID_DEF} rows={rows}>
-        {children}
-      </FilterGridProvider>
-    </FilterGridMessagesProvider>
+    <FilterGridProvider
+      locale="en-US"
+      currency="USD"
+      def={FEATURES_GRID_DEF}
+      rows={rows}
+    >
+      {children}
+    </FilterGridProvider>
   );
 }
 

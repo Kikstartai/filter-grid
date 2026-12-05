@@ -38,7 +38,7 @@ import {
   formatRows,
   useCurrency,
   useLocale,
-  useMessages,
+  useFormat,
 } from "../components/messages.tsx";
 import { useStoreValue } from "../components/use-store-value.ts";
 import { formatChip, formatReason } from "./filter-grid-format.ts";
@@ -86,11 +86,11 @@ export function useEditMode(): boolean {
 }
 
 export function useEditLock(): string | null {
-  const messages = useMessages();
+  const format = useFormat();
   const { def } = useFilterGridMeta();
   const editing = useEditMode();
   return editing
-    ? formatReason(messages, def, { code: "edit_mode", field: null, op: null })
+    ? formatReason(format, def, { code: "edit_mode", field: null, op: null })
     : null;
 }
 
@@ -192,11 +192,11 @@ function isTargetAvailable(
 
 export function useExplain(): (target: AvailabilityTarget) => string {
   const { def } = useFilterGridMeta();
-  const messages = useMessages();
+  const format = useFormat();
   const query = useQueryState();
   const editing = useEditMode();
   return (target) =>
-    formatReason(messages, def, explainUnavailable(query, target, editing));
+    formatReason(format, def, explainUnavailable(query, target, editing));
 }
 
 export function useAvailabilityState(
@@ -209,14 +209,14 @@ export function useAvailabilityState(
 
 export function useFilterChips(): LabelledChip[] {
   const { def } = useFilterGridMeta();
-  const messages = useMessages();
+  const format = useFormat();
   const locale = useLocale();
   const currency = useCurrency();
   const query = useQueryState();
   const known = useLabelState();
   return listFilterChips(def, query, known, locale, currency).map((chip) => ({
     chip,
-    item: formatChip(messages, def, chip),
+    item: formatChip(format, def, chip),
   }));
 }
 
@@ -295,14 +295,11 @@ export function useRowSelection(): RowSelection {
 }
 
 export function useMatchingCount(): string | null {
-  const messages = useMessages();
-  const locale = useLocale();
+  const format = useFormat();
   const { selection } = useFilterGridState();
   const state = useStoreValue(selection.subscribe, selection.get);
   const { result } = useSelectionCount(state.ids.length > 0);
-  return result
-    ? formatRows(messages, result.count, locale, result.capped)
-    : null;
+  return result ? formatRows(format, result.count, result.capped) : null;
 }
 
 export interface ReorderAvailability {
@@ -312,7 +309,7 @@ export interface ReorderAvailability {
 
 export function useReorderAvailability(): ReorderAvailability | null {
   const { def, source } = useFilterGridMeta();
-  const messages = useMessages();
+  const format = useFormat();
   const query = useQueryState();
   const context = useCapabilities();
   const availability = readAvailability(def, query, context);
@@ -340,9 +337,8 @@ export function useReorderAvailability(): ReorderAvailability | null {
     const reason = explainUnavailable(query, target);
     return {
       mode: state.mode,
-      reason: formatReason(messages, def, reason),
+      reason: formatReason(format, def, reason),
     };
   }
-  const code = state.problem.code as keyof typeof messages.reorderReasons;
-  return { mode: state.mode, reason: messages.reorderReasons[code]() };
+  return { mode: state.mode, reason: format(`errors.${state.problem.code}`) };
 }

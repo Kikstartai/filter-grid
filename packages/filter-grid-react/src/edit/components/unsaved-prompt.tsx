@@ -9,11 +9,7 @@ import {
   AlertDialogTitle,
 } from "@ui-sdk/react/alert-dialog";
 
-import {
-  countParams,
-  useLocale,
-  useMessages,
-} from "../../components/messages.tsx";
+import { useFormat } from "../../components/messages.tsx";
 import { Note } from "./edit-bar.tsx";
 
 export type PromptAnswer = "save" | "discard" | "keep";
@@ -31,8 +27,7 @@ export function UnsavedPrompt({
   unavailableReason,
   onAnswer,
 }: UnsavedPromptProps) {
-  const messages = useMessages();
-  const locale = useLocale();
+  const format = useFormat();
   return (
     <AlertDialog
       open={open}
@@ -48,19 +43,19 @@ export function UnsavedPrompt({
       <AlertDialogContent className="qg-edit-prompt" data-part="edit-prompt">
         <div data-slot="stack">
           <AlertDialogTitle>
-            <bdi>{messages.editPromptTitle(countParams(changes, locale))}</bdi>
+            <bdi>{format("edit-prompt-title", { count: changes })}</bdi>
           </AlertDialogTitle>
           <AlertDialogDescription>
-            <bdi>{messages.editPromptBody(countParams(changes, locale))}</bdi>
+            <bdi>{format("edit-prompt-body", { count: changes })}</bdi>
           </AlertDialogDescription>
           <Note text={unavailableReason} type="unavailable" />
         </div>
         <div data-slot="row">
           <AlertDialogClose data-edit-prompt="keep" value="keep">
-            {messages.editKeepEditing}
+            {format("edit-keep-editing")}
           </AlertDialogClose>
           <AlertDialogClose data-edit-prompt="discard" value="discard">
-            {messages.editDiscard}
+            {format("edit-discard")}
           </AlertDialogClose>
           <AlertDialogClose
             data-variant="solid"
@@ -68,7 +63,7 @@ export function UnsavedPrompt({
             value="save"
             disabled={unavailableReason !== null}
           >
-            {messages.editSave}
+            {format("edit-save")}
           </AlertDialogClose>
         </div>
       </AlertDialogContent>

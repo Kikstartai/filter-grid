@@ -73,7 +73,7 @@ import {
   formatOpLabel,
   useCurrency,
   useLocale,
-  useMessages,
+  useFormat,
 } from "./messages.tsx";
 import { SelectOption } from "./select-option.tsx";
 
@@ -156,23 +156,23 @@ interface ChoicePartsProps {
 }
 
 function ChoiceParts({ field, items, multiple }: ChoicePartsProps) {
-  const messages = useMessages();
+  const format = useFormat();
   const label = { label: field.label };
   return (
     <>
       <SelectTrigger
-        aria-label={messages.fieldFilter(label)}
+        aria-label={format("field-filter", label)}
         data-filter={field.key}
         data-multiple={multiple ? "" : undefined}
       >
         <SelectValue
           maxLabels={MAX_LABELS}
-          getMoreLabel={(count) => messages.moreValues({ count })}
+          getMoreLabel={(count) => format("more-values", { count })}
         />
       </SelectTrigger>
       <SelectClear
         className="qg-clear"
-        aria-label={messages.clearField(label)}
+        aria-label={format("clear-field", label)}
         data-filter-clear={field.key}
       >
         <XIcon size={12} />
@@ -198,8 +198,8 @@ export function EqualsSelect({
   blank = false,
   disabled,
 }: EqualsSelectProps) {
-  const messages = useMessages();
-  const items = listItems(field, blank, messages.blankValue);
+  const format = useFormat();
+  const items = listItems(field, blank, format("blank-value"));
   const choices = toChoices(values);
   if (multiple) {
     return (
@@ -208,7 +208,7 @@ export function EqualsSelect({
         items={items}
         value={choices}
         disabled={disabled}
-        placeholder={messages.any}
+        placeholder={format("any")}
         onValueChange={(next: string[]) => onValuesChange(fromChoices(next))}
       >
         <ChoiceParts field={field} items={items} multiple />
@@ -220,7 +220,7 @@ export function EqualsSelect({
       items={items}
       value={choices[0] ?? null}
       disabled={disabled}
-      placeholder={messages.any}
+      placeholder={format("any")}
       onValueChange={(next: string | null) =>
         onValuesChange(fromChoices(toList(next)))
       }
@@ -238,14 +238,14 @@ function useLookup({
   onOptionPick,
   onValuesChange,
 }: LookupFilterProps) {
-  const messages = useMessages();
+  const format = useFormat();
   const [text, setText] = useState("");
   const options = useAsyncOptions<FieldOption>(
     (query, { signal }) => loadOptions(query, signal),
     { debounce: 250, immediate: true },
   );
   const reserved = blank
-    ? [{ value: BLANK_CHOICE, label: messages.blankValue }]
+    ? [{ value: BLANK_CHOICE, label: format("blank-value") }]
     : [];
   const choose = (value: string | string[] | null) => {
     const next = toList(value);
@@ -262,7 +262,7 @@ function useLookup({
     items: text.trim() === "" ? [...reserved, ...options.items] : options.items,
     labels: {
       ...valueLabels,
-      [BLANK_CHOICE]: messages.blankValue,
+      [BLANK_CHOICE]: format("blank-value"),
     } as Record<string, string>,
     setQuery: (query: string) => {
       setText(query);
@@ -273,11 +273,11 @@ function useLookup({
 }
 
 function LookupItems({ items }: { items: FieldOption[] }) {
-  const messages = useMessages();
+  const format = useFormat();
   return (
     <ComboboxContent>
       <ComboboxStatus />
-      <ComboboxEmpty>{messages.noMatch}</ComboboxEmpty>
+      <ComboboxEmpty>{format("no-match")}</ComboboxEmpty>
       <ComboboxList>
         {items.map((option) => (
           <ComboboxItem
@@ -296,7 +296,7 @@ function LookupItems({ items }: { items: FieldOption[] }) {
 
 function LookupSingle(props: LookupFilterProps) {
   const { field, disabled } = props;
-  const messages = useMessages();
+  const format = useFormat();
   const lookup = useLookup(props);
   const current = lookup.choices[0] ?? null;
   const label = { label: field.label };
@@ -314,13 +314,13 @@ function LookupSingle(props: LookupFilterProps) {
     >
       <ComboboxInput
         className="qg-combobox-input"
-        aria-label={messages.fieldFilter(label)}
-        placeholder={messages.searchField(label)}
+        aria-label={format("field-filter", label)}
+        placeholder={format("search-field", label)}
         data-filter={field.key}
       />
       <ComboboxClear
         className="qg-clear"
-        aria-label={messages.clearField(label)}
+        aria-label={format("clear-field", label)}
         data-filter-clear={field.key}
       >
         <XIcon size={12} />
@@ -336,7 +336,7 @@ interface LookupChipState {
 
 function LookupMultiple(props: LookupFilterProps) {
   const { field, disabled } = props;
-  const messages = useMessages();
+  const format = useFormat();
   const lookup = useLookup(props);
   const label = { label: field.label };
   return (
@@ -363,7 +363,7 @@ function LookupMultiple(props: LookupFilterProps) {
                 <bdi>{lookup.labels[value] ?? value}</bdi>
                 <ComboboxChipRemove
                   className="qg-chip-remove"
-                  aria-label={messages.removeChip({
+                  aria-label={format("remove-chip", {
                     label: lookup.labels[value] ?? value,
                   })}
                 >
@@ -375,8 +375,8 @@ function LookupMultiple(props: LookupFilterProps) {
         </ComboboxValue>
         <ComboboxInput
           className="qg-combobox-input"
-          aria-label={messages.fieldFilter(label)}
-          placeholder={messages.searchField(label)}
+          aria-label={format("field-filter", label)}
+          placeholder={format("search-field", label)}
           data-filter={field.key}
           data-multiple=""
         />
@@ -431,7 +431,7 @@ function readPair(filter: Filter | null): [string | null, string | null] {
 }
 
 function DateOne({ field, op, filter, disabled, onFilterChange }: EditorProps) {
-  const messages = useMessages();
+  const format = useFormat();
   const label = { label: field.label };
   const value = readOne(filter);
   const change = (next: unknown) =>
@@ -448,11 +448,11 @@ function DateOne({ field, op, filter, disabled, onFilterChange }: EditorProps) {
     >
       <div className="qg-range">
         <DatePickerInput
-          aria-label={messages.rangeValue(label)}
+          aria-label={format("range-value", label)}
           data-filter={`${field.key}.value`}
         />
         <DatePickerTrigger
-          aria-label={messages.pickDate(label)}
+          aria-label={format("pick-date", label)}
           data-filter={`${field.key}.calendar`}
         />
       </div>
@@ -468,7 +468,7 @@ function DatePair({
   disabled,
   onFilterChange,
 }: EditorProps) {
-  const messages = useMessages();
+  const format = useFormat();
   const label = { label: field.label };
   const [min, max] = readPair(filter);
   const change = (next: unknown) =>
@@ -491,19 +491,19 @@ function DatePair({
     >
       <div className="qg-range">
         <DatePickerInput
-          aria-label={messages.rangeFrom(label)}
-          placeholder={messages.from}
+          aria-label={format("range-from", label)}
+          placeholder={format("from")}
           data-filter={`${field.key}.min`}
         />
         <span className="qg-range-dash">–</span>
         <DatePickerInput
           end
-          placeholder={messages.to}
-          aria-label={messages.rangeTo(label)}
+          placeholder={format("to")}
+          aria-label={format("range-to", label)}
           data-filter={`${field.key}.max`}
         />
         <DatePickerTrigger
-          aria-label={messages.pickDates(label)}
+          aria-label={format("pick-dates", label)}
           data-filter={`${field.key}.calendar`}
         />
       </div>
@@ -529,14 +529,14 @@ function NumberBound({
   onValueChange,
   onValueCommit,
 }: NumberBoundProps) {
-  const messages = useMessages();
+  const format = useFormat();
   const locale = useLocale();
   const currency = useCurrency();
   const label = { label: field.label };
   const names = {
-    min: messages.rangeFrom(label),
-    max: messages.rangeTo(label),
-    value: messages.rangeValue(label),
+    min: format("range-from", label),
+    max: format("range-to", label),
+    value: format("range-value", label),
   };
   const entry = numberEntryOptions(field, resolveCurrency(field, currency));
   return (
@@ -554,7 +554,7 @@ function NumberBound({
         <NumberInputControl
           className="qg-number-input"
           aria-label={names[part]}
-          placeholder={messages[part]}
+          placeholder={format(part)}
           data-filter={`${field.key}.${part}`}
         />
       </NumberInputGroup>
@@ -641,7 +641,7 @@ function NumberPair(props: EditorProps) {
 
 function TextOne(props: EditorProps) {
   const { field, op, filter, disabled, onFilterChange } = props;
-  const messages = useMessages();
+  const format = useFormat();
   const value = readOne(filter) ?? "";
   const [seen, setSeen] = useState(value);
   const [draft, setDraft] = useState(value);
@@ -669,11 +669,12 @@ function TextOne(props: EditorProps) {
         <Input
           className="qg-search-input"
           type="search"
-          aria-label={messages.textValue({
+          aria-label={format("text-value", {
             label: field.label,
-            op: formatOpLabel(messages, field, op),
+            opCode: op,
+            op: formatOpLabel(format, field, op),
           })}
-          placeholder={messages.textPlaceholder}
+          placeholder={format("text-placeholder")}
           data-filter={`${field.key}.value`}
           value={draft}
           maxLength={TEXT_MAX_LENGTH}
@@ -682,7 +683,7 @@ function TextOne(props: EditorProps) {
         />
         <InputClear
           className="qg-clear"
-          aria-label={messages.clearField({ label: field.label })}
+          aria-label={format("clear-field", { label: field.label })}
           data-filter-clear={field.key}
           onClick={() => {
             setDraft("");
@@ -702,11 +703,11 @@ function PresetSelect({
   disabled,
   onFilterChange,
 }: EditorProps) {
-  const messages = useMessages();
+  const format = useFormat();
   const label = { label: field.label };
   const items = DATE_PRESETS.map((preset) => ({
     value: preset as string,
-    label: messages.datePresets[preset],
+    label: format(`date-presets.${preset}`),
   }));
   const current = filter && "preset" in filter ? filter.preset : null;
   return (
@@ -714,7 +715,7 @@ function PresetSelect({
       items={items}
       value={current}
       disabled={disabled}
-      placeholder={messages.any}
+      placeholder={format("any")}
       onValueChange={(next: string | null) =>
         onFilterChange(
           next !== null && isDatePreset(next)
@@ -724,14 +725,14 @@ function PresetSelect({
       }
     >
       <SelectTrigger
-        aria-label={messages.presetField(label)}
+        aria-label={format("preset-field", label)}
         data-filter={`${field.key}.preset`}
       >
         <SelectValue />
       </SelectTrigger>
       <SelectClear
         className="qg-clear"
-        aria-label={messages.clearField(label)}
+        aria-label={format("clear-field", label)}
         data-filter-clear={field.key}
       >
         <XIcon size={12} />
@@ -831,13 +832,13 @@ interface OpSelectProps extends ControlState {
 }
 
 function OpSelect({ field, ops, op, disabled, onOpChange }: OpSelectProps) {
-  const messages = useMessages();
+  const format = useFormat();
   if (ops.length < 2) {
     return null;
   }
   const items = ops.map((item) => ({
     value: item.op as string,
-    label: formatOpLabel(messages, field, item.op),
+    label: formatOpLabel(format, field, item.op),
   }));
   return (
     <Select
@@ -853,7 +854,7 @@ function OpSelect({ field, ops, op, disabled, onOpChange }: OpSelectProps) {
     >
       <SelectTrigger
         className="qg-op"
-        aria-label={messages.opField({ label: field.label })}
+        aria-label={format("op-field", { label: field.label })}
         data-filter={`${field.key}.op`}
       >
         <SelectValue />
@@ -863,7 +864,7 @@ function OpSelect({ field, ops, op, disabled, onOpChange }: OpSelectProps) {
           <SelectOption
             key={item.op}
             value={item.op}
-            label={formatOpLabel(messages, field, item.op)}
+            label={formatOpLabel(format, field, item.op)}
             disabled={item.disabled}
             reason={item.disabled ? item.reason : null}
           />

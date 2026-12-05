@@ -3,11 +3,7 @@
 import { Button } from "@ui-sdk/react/button";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 
-import {
-  countParams,
-  useLocale,
-  useMessages,
-} from "../../components/messages.tsx";
+import { useFormat } from "../../components/messages.tsx";
 
 export interface EditBarProps {
   bind?: (el: HTMLDivElement | null) => void;
@@ -34,8 +30,7 @@ interface ProblemsProps {
 }
 
 function Problems({ count, onNextProblem }: ProblemsProps) {
-  const messages = useMessages();
-  const locale = useLocale();
+  const format = useFormat();
   if (count === 0) {
     return null;
   }
@@ -43,10 +38,10 @@ function Problems({ count, onNextProblem }: ProblemsProps) {
     <Button
       data-variant="destructive"
       data-edit-problems={count}
-      title={messages.editNextProblem}
+      title={format("edit-next-problem")}
       onClick={onNextProblem}
     >
-      <bdi>{messages.editProblems(countParams(count, locale))}</bdi>
+      <bdi>{format("edit-problems", { count: count })}</bdi>
     </Button>
   );
 }
@@ -100,8 +95,7 @@ export function Note({ text, type }: NoteProps) {
 }
 
 export function EditBar({ bind, ...props }: EditBarProps) {
-  const messages = useMessages();
-  const locale = useLocale();
+  const format = useFormat();
   const held = props.unavailableReason !== null || props.saving;
   const leave = (event: ReactKeyboardEvent) => {
     if (event.key === "F6") {
@@ -114,27 +108,27 @@ export function EditBar({ bind, ...props }: EditBarProps) {
       ref={bind}
       className="qg-edit-bar"
       role="group"
-      aria-label={messages.editBar}
+      aria-label={format("edit-bar")}
       data-part="edit-bar"
       onKeyDown={leave}
     >
       <bdi className="qg-edit-changes" data-edit-changes={props.changes}>
-        {messages.editChanges(countParams(props.changes, locale))}
+        {format("edit-changes", { count: props.changes })}
       </bdi>
       <Problems count={props.problems} onNextProblem={props.onNextProblem} />
       <ConflictActions
         shown={props.activeConflict}
         scope="cell"
-        mine={messages.editKeepMine}
-        theirs={messages.editTakeTheirs}
+        mine={format("edit-keep-mine")}
+        theirs={format("edit-take-theirs")}
         onMine={props.onKeepMine}
         onTheirs={props.onTakeTheirs}
       />
       <ConflictActions
         shown={props.conflicts > 1}
         scope="all"
-        mine={messages.editKeepAllMine}
-        theirs={messages.editTakeAllTheirs}
+        mine={format("edit-keep-all-mine")}
+        theirs={format("edit-take-all-theirs")}
         onMine={props.onKeepAllMine}
         onTheirs={props.onTakeAllTheirs}
       />
@@ -145,7 +139,7 @@ export function EditBar({ bind, ...props }: EditBarProps) {
       />
       <Note text={props.failure} type="failure" />
       <Button data-edit-cancel onClick={props.onCancel}>
-        {messages.editCancel}
+        {format("edit-cancel")}
       </Button>
       <Button
         data-variant={held ? undefined : "solid"}
@@ -155,7 +149,7 @@ export function EditBar({ bind, ...props }: EditBarProps) {
         title={props.unavailableReason ?? undefined}
         onClick={props.onSave}
       >
-        {props.saving ? messages.editSaving : messages.editSave}
+        {props.saving ? format("edit-saving") : format("edit-save")}
       </Button>
     </div>
   );

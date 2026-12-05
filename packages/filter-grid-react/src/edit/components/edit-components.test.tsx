@@ -8,7 +8,7 @@ import {
   GridEditContext,
   type GridEditing,
 } from "../../components/grid-edit.ts";
-import { FilterGridMessagesProvider } from "../../components/messages.tsx";
+import { FormatProvider } from "../../components/messages.tsx";
 import { CellInput } from "./cell-input.tsx";
 import { EditBar, type EditBarProps } from "./edit-bar.tsx";
 
@@ -116,11 +116,11 @@ describe("the edit bar", () => {
 
   test("every sentence comes from the messages", () => {
     const html = render(
-      <FilterGridMessagesProvider
-        messages={{ editSave: "Stoor", editCancel: "Kanselleer" }}
+      <FormatProvider
+        messages={{ "edit-save": "Stoor", "edit-cancel": "Kanselleer" }}
       >
         <EditBar {...BAR} />
-      </FilterGridMessagesProvider>,
+      </FormatProvider>,
     );
     expect(html).toContain("Stoor");
     expect(html).toContain("Kanselleer");

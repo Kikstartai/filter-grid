@@ -9,6 +9,7 @@
     "dev": "next dev -p 3040",
     "e2e": "playwright test --project=read --project=mobile --project=board",
     "lag": "playwright test --config playwright.lag.config.ts",
+    "messages:verify": "formatjs verify --source-locale en --missing-keys --extra-keys --structural-equality node_modules/@kikstart/filter-grid/dist/messages/en.json src/core/localized/af.json",
     "lint": "eslint .",
     "start": "next start -p 3040",
     "test": "bun test src",
@@ -30,6 +31,7 @@
     "server-only": "^0.0.1"
   },
   "devDependencies": {
+    "@formatjs/cli": "^6.23.2",
     "@playwright/test": "^1.65.1",
     "@types/bun": "latest",
     "@types/node": "^22",
@@ -39,7 +41,7 @@
     "babel-plugin-react-compiler": "1.0.0",
     "eslint": "^9",
     "eslint-config-next": "16.5.0",
-    "typescript": "^6.0.3",
-    "fast-check": "4.10.3"
+    "fast-check": "4.10.3",
+    "typescript": "^6.0.3"
   }
 }

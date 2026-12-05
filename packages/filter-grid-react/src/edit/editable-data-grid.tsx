@@ -16,12 +16,7 @@ import { createStore, type QueryState } from "@kikstart/filter-grid";
 
 import { GridEditContext, type GridEditing } from "../components/grid-edit.ts";
 import { PencilIcon } from "../components/icons.tsx";
-import {
-  countParams,
-  useLocale,
-  useMessages,
-  type FilterGridMessages,
-} from "../components/messages.tsx";
+import { useFormat, type Format } from "../components/messages.tsx";
 import { FILL_COLUMN_STYLE } from "../components/part-props.ts";
 import { useStoreValue } from "../components/use-store-value.ts";
 import {
@@ -155,13 +150,13 @@ function useOpenSession(
 function useGridEditing(open: OpenSession | null): GridEditing | null {
   const { def } = useFilterGridMeta();
   const editable = useEditable();
-  const messages = useMessages();
+  const format = useFormat();
   if (open === null) {
     return null;
   }
   return {
     ...open.parts,
-    readOnly: open.module.listReadOnlyReasons(def.fields, editable, messages),
+    readOnly: open.module.listReadOnlyReasons(def.fields, editable, format),
   };
 }
 
@@ -192,16 +187,16 @@ function resolveModeState(input: ModeInput): EditModeState {
 
 function resolveButtonTitle(
   state: EditModeState,
-  messages: FilterGridMessages,
+  format: Format,
 ): string | undefined {
   if (state === "grouped") {
-    return messages.editUnavailableGrouped;
+    return format("edit-unavailable-grouped");
   }
-  return state === "failed" ? messages.editLoadFailed : undefined;
+  return state === "failed" ? format("edit-load-failed") : undefined;
 }
 
 export function EditButton() {
-  const messages = useMessages();
+  const format = useFormat();
   const mode = use(EditModeContext);
   if (mode === null || mode.state === "unavailable" || mode.state === "open") {
     return null;
@@ -214,13 +209,13 @@ export function EditButton() {
       disabled={state === "grouped" || state === "opening"}
       focusableWhenDisabled
       aria-busy={state === "opening" || undefined}
-      title={resolveButtonTitle(state, messages)}
+      title={resolveButtonTitle(state, format)}
       onPointerEnter={preloadEditing}
       onFocus={preloadEditing}
       onClick={mode.start}
     >
       <PencilIcon />
-      {messages.editStart}
+      {format("edit-start")}
     </Button>
   );
 }
@@ -247,17 +242,14 @@ interface DiscardNoticeProps {
 
 // The notice stays until the query moves on, so it describes the page it was shown on.
 function DiscardNotice({ discarded }: DiscardNoticeProps) {
-  const messages = useMessages();
-  const locale = useLocale();
+  const format = useFormat();
   const query = useQueryState();
   if (discarded.query !== query) {
     return null;
   }
   return (
     <p className="qg-notice" role="status" data-part="edit-discarded">
-      <bdi>
-        {messages.editDiscarded(countParams(discarded.changes, locale))}
-      </bdi>
+      <bdi>{format("edit-discarded", { count: discarded.changes })}</bdi>
     </p>
   );
 }
@@ -276,7 +268,7 @@ export function EditableDataGrid({
   children,
   ...props
 }: EditableDataGridProps) {
-  const messages = useMessages();
+  const format = useFormat();
   const { setEdit } = useFilterGridActions();
   const canEdit = useCanEdit();
   const grouped = useGrouped();
@@ -313,7 +305,7 @@ export function EditableDataGrid({
     start: () =>
       startTransition(async () => {
         if ((await loadEditing()) === null) {
-          announce(messages.editLoadFailed);
+          announce(format("edit-load-failed"));
           return;
         }
         setEdit(true);

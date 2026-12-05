@@ -33,6 +33,10 @@ import {
   createLocalStoragePersistence,
   type ColumnPersistence,
 } from "../components/column-state.ts";
+import {
+  FormatProvider,
+  type PartialMessages,
+} from "../components/messages.tsx";
 import { createSavedViewStore } from "../components/saved-view-store.ts";
 import { createBrowserUrl } from "./browser-url.ts";
 import {
@@ -67,6 +71,9 @@ interface GridProviderProps {
   initialPage?: PageResult;
   columnPersistence?: ColumnPersistence;
   viewPersistence?: ViewPersistence;
+  messages?: PartialMessages;
+  locale?: string;
+  currency?: string;
   children: ReactNode;
 }
 
@@ -311,7 +318,13 @@ export function FilterGridProvider(props: FilterGridProviderProps) {
 
   return (
     <FilterGridContext value={session.value}>
-      {props.children}
+      <FormatProvider
+        messages={props.messages}
+        locale={props.locale}
+        currency={props.currency}
+      >
+        {props.children}
+      </FormatProvider>
     </FilterGridContext>
   );
 }
@@ -331,7 +344,13 @@ export function StaticFilterGridProvider(props: StaticFilterGridProviderProps) {
 
   return (
     <FilterGridContext value={session.value}>
-      {props.children}
+      <FormatProvider
+        messages={props.messages}
+        locale={props.locale}
+        currency={props.currency}
+      >
+        {props.children}
+      </FormatProvider>
     </FilterGridContext>
   );
 }

@@ -3,14 +3,13 @@ import type { LayoutOption } from "@kikstart/filter-grid-react/ui";
 
 import { TASKS_GRID_DEF } from "../tasks/tasks-grid-def";
 
-export const LANGUAGE_CODES = ["en", "af", "ar"] as const;
+export const LANGUAGE_CODES = ["en", "af"] as const;
 
 export type LanguageCode = (typeof LANGUAGE_CODES)[number];
 
 export interface Language {
   code: LanguageCode;
   locale: string;
-  dir: "ltr" | "rtl";
   name: string;
   title: string;
   note: string;
@@ -23,10 +22,9 @@ export interface Language {
 const ENGLISH: Language = {
   code: "en",
   locale: "en-ZA",
-  dir: "ltr",
   name: "English",
   title: "Tasks, localized",
-  note: "The same grid in three languages. Every string the components render comes from one messages object, and every number, date, plural and list is formatted in the page's locale. The field and option labels are the host's, translated in its def. The task titles and names are data, so they stay as they are stored.",
+  note: "The same grid in two languages. Every string the components render comes from one ICU messages file, and every number, date, plural and list is formatted in the page's locale. The field and option labels are the host's, translated in its def. The task titles and names are data, so they stay as they are stored.",
   languagesLabel: "Language",
   layouts: { table: "Table", list: "List", board: "Board" },
   fields: {},
@@ -36,10 +34,9 @@ const ENGLISH: Language = {
 const AFRIKAANS: Language = {
   code: "af",
   locale: "af-ZA",
-  dir: "ltr",
   name: "Afrikaans",
   title: "Take, gelokaliseer",
-  note: "Dieselfde rooster in drie tale. Elke teks wat die komponente wys, kom uit een boodskap-objek, en elke getal, datum, meervoud en lys word in die bladsy se lokaal geformateer. Die veld- en opsie-etikette is die gasheer s'n, vertaal in sy definisie. Die taaktitels en name is data en bly soos hulle gestoor is.",
+  note: "Dieselfde rooster in twee tale. Elke teks wat die komponente wys, kom uit een ICU-boodskaplêer, en elke getal, datum, meervoud en lys word in die bladsy se lokaal geformateer. Die veld- en opsie-etikette is die gasheer s'n, vertaal in sy definisie. Die taaktitels en name is data en bly soos hulle gestoor is.",
   languagesLabel: "Taal",
   layouts: { table: "Tabel", list: "Lys", board: "Bord" },
   fields: {
@@ -83,57 +80,7 @@ const AFRIKAANS: Language = {
   },
 };
 
-const ARABIC: Language = {
-  code: "ar",
-  locale: "ar-EG",
-  dir: "rtl",
-  name: "العربية",
-  title: "المهام، مترجمة",
-  note: "الشبكة نفسها بثلاث لغات. كل نص تعرضه المكوّنات يأتي من كائن رسائل واحد، وكل رقم وتاريخ وصيغة جمع وقائمة تُنسَّق بحسب لغة الصفحة. تسميات الحقول والخيارات يملكها التطبيق المضيف، وهي مترجمة في تعريفه. أما عناوين المهام والأسماء فبيانات، فتبقى كما هي مخزّنة.",
-  languagesLabel: "اللغة",
-  layouts: { table: "جدول", list: "قائمة", board: "لوحة" },
-  fields: {
-    number: "المهمة",
-    title: "العنوان",
-    status: "الحالة",
-    team: "الفريق",
-    priority: "الأولوية",
-    assignee: "المكلَّف",
-    budget: "الميزانية",
-    estimate: "الساعات",
-    rate: "السعر",
-    blocked: "معطَّلة",
-    labels: "الوسوم",
-    start_on: "البدء",
-    due_at: "الاستحقاق",
-    rank: "الترتيب",
-    id: "المعرّف",
-  },
-  options: {
-    status: {
-      todo: "للتنفيذ",
-      doing: "قيد التنفيذ",
-      review: "قيد المراجعة",
-      done: "منجزة",
-    },
-    team: {
-      platform: "المنصّة",
-      growth: "النمو",
-      billing: "الفوترة",
-      support: "الدعم",
-    },
-    priority: { low: "منخفضة", normal: "عادية", high: "عالية" },
-    labels: {
-      bug: "خلل",
-      feature: "ميزة",
-      chore: "روتيني",
-      customer: "عميل",
-      urgent: "عاجل",
-    },
-  },
-};
-
-export const LANGUAGES: Language[] = [ENGLISH, AFRIKAANS, ARABIC];
+export const LANGUAGES: Language[] = [ENGLISH, AFRIKAANS];
 
 export function getLanguage(code: string): Language | null {
   return LANGUAGES.find((language) => language.code === code) ?? null;

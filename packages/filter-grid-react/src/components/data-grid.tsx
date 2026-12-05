@@ -73,7 +73,7 @@ import {
   type SheetLayout,
 } from "./grid-primitive.ts";
 import { ChevronDownIcon, ChevronRightIcon, GripIcon } from "./icons.tsx";
-import { useCurrency, useLocale, useMessages } from "./messages.tsx";
+import { useCurrency, useLocale, useFormat } from "./messages.tsx";
 import { GridTotals, TOTAL_ROW_HEIGHT } from "./grid-totals.tsx";
 import {
   RowActionsMenu,
@@ -324,7 +324,7 @@ interface ReorderHandleProps extends ReachableProps {
 
 function ReorderHandle({ rail, row, reachable }: ReorderHandleProps) {
   const { props, labelOf, keyOf, switchOrder } = useDataGrid();
-  const messages = useMessages();
+  const format = useFormat();
   const mode = props.reorder?.mode ?? "ready";
   const switches = mode === "switch";
   return usePart(
@@ -336,12 +336,12 @@ function ReorderHandle({ rail, row, reachable }: ReorderHandleProps) {
         type: "button" as const,
         className: "qg-reorder-handle",
         "aria-label": switches
-          ? messages.reorderSwitch
-          : messages.reorderRow({ label: labelOf(row) }),
+          ? format("reorder-switch")
+          : format("reorder-row", { label: labelOf(row) }),
         "aria-disabled": mode === "unavailable" ? true : undefined,
         tabIndex: reachable ? 0 : -1,
         title: switches
-          ? messages.reorderSwitch
+          ? format("reorder-switch")
           : (props.reorder?.reason ?? undefined),
         style: { touchAction: "none" as const },
         onClick: switches ? () => switchOrder(row) : undefined,
@@ -816,7 +816,7 @@ function GroupDetail({ detail }: { detail?: string | null }) {
 
 function GroupHeaderRow({ handle, item, start, group, layout }: GroupRowProps) {
   const { props } = useDataGrid();
-  const messages = useMessages();
+  const format = useFormat();
   return (
     <div
       ref={(el) => handle.api.virtual.measure(item, el)}
@@ -836,7 +836,7 @@ function GroupHeaderRow({ handle, item, start, group, layout }: GroupRowProps) {
         <Button
           className="qg-group-toggle"
           aria-expanded={group.expanded}
-          aria-label={messages.groupToggle({ label: group.label })}
+          aria-label={format("group-toggle", { label: group.label })}
           data-group-toggle={group.key}
           onClick={() => props.onGroupToggle?.(group.key)}
         >
@@ -854,7 +854,7 @@ function GroupHeaderRow({ handle, item, start, group, layout }: GroupRowProps) {
 
 function GroupMoreContent({ group }: { group: GridGroup }) {
   const { props } = useDataGrid();
-  const messages = useMessages();
+  const format = useFormat();
   if (group.error) {
     return (
       <bdi className="qg-notice-error" data-group-error={group.key}>
@@ -863,14 +863,14 @@ function GroupMoreContent({ group }: { group: GridGroup }) {
     );
   }
   if (group.loading) {
-    return <bdi data-group-loading={group.key}>{messages.feedLoading}</bdi>;
+    return <bdi data-group-loading={group.key}>{format("feed-loading")}</bdi>;
   }
   return (
     <Button
       data-group-more={group.key}
       onClick={() => props.onGroupLoadMore?.(group.key)}
     >
-      {messages.groupLoadMore}
+      {format("group-load-more")}
     </Button>
   );
 }
@@ -1067,18 +1067,18 @@ interface SheetStatus {
 
 function FeedProgress() {
   const { props, entries } = useDataGrid();
-  const messages = useMessages();
+  const format = useFormat();
   if (props.error) {
     return <span data-status="feed" />;
   }
   if (props.loading) {
-    return <bdi data-status="feed">{messages.feedLoading}</bdi>;
+    return <bdi data-status="feed">{format("feed-loading")}</bdi>;
   }
   if (props.truncated) {
-    return <bdi data-status="feed">{messages.feedTruncated}</bdi>;
+    return <bdi data-status="feed">{format("feed-truncated")}</bdi>;
   }
   if (!props.hasNext && !entries) {
-    return <bdi data-status="feed">{messages.feedEnd}</bdi>;
+    return <bdi data-status="feed">{format("feed-end")}</bdi>;
   }
   return <span data-status="feed" />;
 }
@@ -1098,7 +1098,7 @@ function ReorderError() {
 
 function SelectAll() {
   const { rows, handle } = useDataGrid();
-  const messages = useMessages();
+  const format = useFormat();
   const loaded = rows.length;
   return usePart(
     handle,
@@ -1107,7 +1107,7 @@ function SelectAll() {
     {
       children: (status: SheetStatus) => (
         <Checkbox
-          aria-label={messages.selectAll}
+          aria-label={format("select-all")}
           data-select-all
           checked={loaded > 0 && status.selectedCount === loaded}
           onCheckedChange={handle.api.toggleAll}
@@ -1417,7 +1417,7 @@ function ignoreEnd(): void {
 }
 
 function ReorderableGrid(props: DataGridRootProps) {
-  const messages = useMessages();
+  const format = useFormat();
   const locale = useLocale();
   const currency = useCurrency();
   const { rows, onRowReorder } = props;
@@ -1435,7 +1435,11 @@ function ReorderableGrid(props: DataGridRootProps) {
     disabled: props.reorder !== undefined && props.reorder.mode !== "ready",
     labelOf,
     describe: (message: ReorderMessage) =>
-      messages.reorderSteps[message.type](message),
+      format(`reorder-steps.${message.type}`, {
+        label: message.label,
+        position: message.position,
+        total: message.total,
+      }),
     onOrderChange: (order) => {
       const move = resolveRowMove(ids, order);
       if (move) {
@@ -1478,8 +1482,8 @@ function DataGridToolbar({ children }: DataGridToolbarProps) {
 
 function DataGridStatus() {
   const { props, rows, handle } = useDataGrid();
-  const messages = useMessages();
-  const none = (value: string) => (value === "none" ? messages.none : value);
+  const format = useFormat();
+  const none = (value: string) => (value === "none" ? format("none") : value);
   return usePart(
     handle,
     "status",
@@ -1502,13 +1506,13 @@ function DataGridStatus() {
             </span>
             <span className="qg-status-sheet">
               <bdi data-status="selected" data-value={status.selectedCount}>
-                {messages.selected({ count: status.selectedCount })}
+                {format("selected", { count: status.selectedCount })}
               </bdi>
               <bdi data-status="active" data-value={status.active}>
-                {messages.activeCell({ cell: none(status.active) })}
+                {format("active-cell", { cell: none(status.active) })}
               </bdi>
               <bdi data-status="range" data-value={status.range}>
-                {messages.cellRange({ range: none(status.range) })}
+                {format("cell-range", { range: none(status.range) })}
               </bdi>
             </span>
             <pre data-status="copied" hidden>
@@ -1539,7 +1543,7 @@ const HEADER_CELL_STYLE = { ...LEAD_CELL_STYLE, zIndex: 3 };
 
 function ReorderHeaderCell() {
   const { props, rail } = useDataGrid();
-  const messages = useMessages();
+  const format = useFormat();
   if (!rail) {
     return null;
   }
@@ -1547,8 +1551,8 @@ function ReorderHeaderCell() {
     <div
       className="qg-header-cell qg-reorder-cell"
       role="columnheader"
-      aria-label={messages.reorderColumn}
-      title={props.reorder?.reason ?? messages.reorderHelp}
+      aria-label={format("reorder-column")}
+      title={props.reorder?.reason ?? format("reorder-help")}
       data-reorder-header
       data-unavailable={props.reorder?.mode === "unavailable" ? "" : undefined}
       style={{
@@ -1562,7 +1566,7 @@ function ReorderHeaderCell() {
 
 function RowNumberHeaderCell() {
   const { props, layout } = useDataGrid();
-  const messages = useMessages();
+  const format = useFormat();
   if (!props.rowNumbers) {
     return null;
   }
@@ -1570,7 +1574,7 @@ function RowNumberHeaderCell() {
     <div
       className="qg-header-cell qg-row-number-cell"
       role="columnheader"
-      aria-label={messages.rowNumberColumn}
+      aria-label={format("row-number-column")}
       data-row-number-header
       style={{
         ...HEADER_CELL_STYLE,
@@ -1578,14 +1582,14 @@ function RowNumberHeaderCell() {
         width: ROW_NUMBER_COLUMN_WIDTH,
       }}
     >
-      <bdi>{messages.rowNumberHeader}</bdi>
+      <bdi>{format("row-number-header")}</bdi>
     </div>
   );
 }
 
 function ActionsHeaderCell() {
   const { props } = useDataGrid();
-  const messages = useMessages();
+  const format = useFormat();
   if (!props.rowActions) {
     return null;
   }
@@ -1593,7 +1597,7 @@ function ActionsHeaderCell() {
     <div
       className="qg-header-cell qg-actions-cell"
       role="columnheader"
-      aria-label={messages.rowActionsColumn}
+      aria-label={format("row-actions-column")}
       style={{
         ...HEADER_CELL_STYLE,
         insetInlineEnd: 0,

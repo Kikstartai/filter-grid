@@ -47,7 +47,7 @@ export function DraftNotes({ session }: SessionProps) {
   return (
     <div hidden>
       <span id={noteId(def.id, "changed")}>
-        <bdi>{text.messages.editChanged}</bdi>
+        <bdi>{text.format("edit-changed")}</bdi>
       </span>
       {listed.flatMap((draft) => {
         const field = getField(def, draft.field);

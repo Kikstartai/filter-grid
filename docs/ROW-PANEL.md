@@ -2,7 +2,7 @@
 
 The design for a panel that opens beside the grid for one row, and for six smaller features, with the plan for building them in four phases. The ideas come from the Signalt table (`github.com/Codehagen/Table`), a client-side table built on the same UI SDK. Its features are taken; its architecture is not, because it filters, sorts and totals an in-memory array.
 
-**Status:** not started. Editing phase 1 ([EDITING.md](EDITING.md)) is on `main`, so this builds on it; editing changed every file this touches: `data-grid.tsx`, `grid-primitive.ts`, `grid-header.tsx`, `row-features.tsx`, `messages.tsx`, `styles.css`, `ui/filters.tsx`, `saved-view-actions.ts` and the query store.
+**Status:** not started. Editing phase 1 ([EDITING.md](EDITING.md)) is on `main`, so this builds on it; editing changed every file this touches: `data-grid.tsx`, `grid-primitive.ts`, `grid-header.tsx`, `row-features.tsx`, `messages/en.json`, `styles.css`, `ui/filters.tsx`, `saved-view-actions.ts` and the query store.
 
 ## Goal
 
@@ -136,7 +136,7 @@ While the panel is open it shows the active row, as the reading pane in Outlook 
   - Base `RowPanel` (header, body, footer; props and callbacks only) and `RowPanelLayout`, the Resizable pair of grid and panel.
   - Bound wrappers of the same names under `src/ui`, reading the open row, the active row and the persistence.
   - Base `SortMenu`; `SavedViews` gains `presets`; `DataGrid` gains `headerExtra`, `headerMenuItems`, `empty` and the wider `rowActions`.
-  - Every sentence in `messages.tsx`.
+  - Every sentence in core's `messages/en.json`.
 - **Demo:** the orders grid opens a panel with one application section above the default body, named sorts and three preset views. A part page shows the panel alone.
 
 Built entirely on UI SDK: Resizable, Scroll Area, Button, Tooltip and Menu. No Drawer: it is modal and drags from a screen edge, and the panel is neither.

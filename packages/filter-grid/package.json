@@ -40,7 +40,12 @@
     "./conformance": {
       "types": "./dist/conformance.d.ts",
       "default": "./dist/conformance.js"
-    }
+    },
+    "./messages": {
+      "types": "./dist/messages.d.ts",
+      "default": "./dist/messages.js"
+    },
+    "./messages/en.json": "./dist/messages/en.json"
   },
   "publishConfig": {
     "access": "public"
@@ -59,5 +64,8 @@
     "fast-check": "4.10.3",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.46.0"
+  },
+  "dependencies": {
+    "intl-messageformat": "^11"
   }
 }

@@ -12,12 +12,7 @@ import {
 } from "@kikstart/filter-grid";
 
 import type { LoadStatus } from "./fields.ts";
-import {
-  formatRows,
-  useCurrency,
-  useLocale,
-  useMessages,
-} from "./messages.tsx";
+import { formatRows, useCurrency, useLocale, useFormat } from "./messages.tsx";
 
 export type CountValue = CountResult;
 
@@ -41,7 +36,7 @@ function ExactCountButton({
   reason,
   onRequestExact,
 }: ExactCountButtonProps) {
-  const messages = useMessages();
+  const format = useFormat();
   if (!capped || !onRequestExact) {
     return null;
   }
@@ -54,7 +49,7 @@ function ExactCountButton({
       title={reason ?? undefined}
       onClick={onRequestExact}
     >
-      {loading ? messages.counting : messages.exactCount}
+      {loading ? format("counting") : format("exact-count")}
     </Button>
   );
 }
@@ -65,19 +60,18 @@ export function CountDisplay({
   onRequestExact,
   exactReason = null,
 }: CountDisplayProps) {
-  const messages = useMessages();
-  const locale = useLocale();
+  const format = useFormat();
   if (status === "error") {
     return (
       <div className="qg-count qg-count-error" data-part="count">
-        {messages.countUnavailable}
+        {format("count-unavailable")}
       </div>
     );
   }
   if (!value) {
     return (
       <div className="qg-count qg-muted" data-part="count">
-        {messages.counting}
+        {format("counting")}
       </div>
     );
   }
@@ -90,9 +84,9 @@ export function CountDisplay({
         data-count={count}
         data-count-source={source}
       >
-        {formatRows(messages, count, locale, capped)}
+        {formatRows(format, count, capped)}
       </bdi>
-      <bdi className="qg-muted">{messages.countSources[source]}</bdi>
+      <bdi className="qg-muted">{format(`count-sources.${source}`)}</bdi>
       <ExactCountButton
         capped={capped}
         loading={status === "loading"}
@@ -116,10 +110,10 @@ export interface TotalFooterProps {
 }
 
 function TotalUnavailable({ reason }: { reason: string }) {
-  const messages = useMessages();
+  const format = useFormat();
   return (
     <div className="qg-total" data-part="total" data-total="unavailable">
-      <bdi className="qg-total-label">{messages.noTotal}</bdi>
+      <bdi className="qg-total-label">{format("no-total")}</bdi>
       <bdi className="qg-muted" data-total-reason>
         {reason}
       </bdi>
@@ -132,11 +126,11 @@ interface TotalCellProps {
 }
 
 export function TotalCellValue({ cell }: TotalCellProps) {
-  const messages = useMessages();
+  const format = useFormat();
   const locale = useLocale();
   const currency = useCurrency();
   if (!cell.value) {
-    return <bdi className="qg-muted">{messages.totalling}</bdi>;
+    return <bdi className="qg-muted">{format("totalling")}</bdi>;
   }
   return (
     <>
@@ -154,7 +148,7 @@ interface TotalAverageProps {
 }
 
 function TotalAverage({ cell, value }: TotalAverageProps) {
-  const messages = useMessages();
+  const format = useFormat();
   const locale = useLocale();
   const currency = useCurrency();
   const average = getAverage(value.sum, value.rows);
@@ -165,9 +159,9 @@ function TotalAverage({ cell, value }: TotalAverageProps) {
     <bdi
       className="qg-total-average"
       data-total-average={average}
-      title={messages.totalAverage({ label: cell.field.label })}
+      title={format("total-average", { label: cell.field.label })}
     >
-      {messages.averageValue({
+      {format("average-value", {
         value: formatAverage(cell.field, average, locale, currency),
       })}
     </bdi>
@@ -193,7 +187,7 @@ function TotalCellBody({ cell }: TotalCellProps) {
 }
 
 export function TotalCellView({ cell }: TotalCellProps) {
-  const messages = useMessages();
+  const format = useFormat();
   return (
     <div
       className="qg-total-cell"
@@ -201,7 +195,7 @@ export function TotalCellView({ cell }: TotalCellProps) {
       data-total={resolveCellState(cell)}
     >
       <bdi className="qg-total-label">
-        {messages.totalSum({ label: cell.field.label })}
+        {format("total-sum", { label: cell.field.label })}
       </bdi>
       <TotalCellBody cell={cell} />
     </div>
@@ -220,11 +214,11 @@ export function listTotalReasons(totals: TotalCell[]): string[] {
 }
 
 function NoTotal({ totals }: TotalFooterProps) {
-  const messages = useMessages();
+  const format = useFormat();
   if (resolveTotalsState(totals) !== "unavailable") {
     return null;
   }
-  return <bdi className="qg-muted">{messages.noTotal}</bdi>;
+  return <bdi className="qg-muted">{format("no-total")}</bdi>;
 }
 
 export function TotalCaption({ totals }: TotalFooterProps) {
@@ -241,7 +235,7 @@ export function TotalCaption({ totals }: TotalFooterProps) {
 }
 
 export function TotalFooter({ totals }: TotalFooterProps) {
-  const messages = useMessages();
+  const format = useFormat();
   if (totals.length === 0) {
     return null;
   }
@@ -252,7 +246,7 @@ export function TotalFooter({ totals }: TotalFooterProps) {
   if (state === "loading") {
     return (
       <div className="qg-total qg-muted" data-part="total" data-total="loading">
-        {messages.totalling}
+        {format("totalling")}
       </div>
     );
   }

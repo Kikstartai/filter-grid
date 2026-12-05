@@ -66,26 +66,15 @@ test.describe("localized page", () => {
     await expect(page.locator(".qg-row").first()).toContainText("Nee");
   });
 
-  test("Arabic runs right to left with its own digits and plural", async ({
-    page,
-  }) => {
-    await openGrid(page, "/localized/ar");
-    await expect(workspace(page)).toHaveAttribute("dir", "rtl");
-    await expect(html(page)).toHaveAttribute("dir", "rtl");
-    await expect(countValue(page)).toContainText("٤٠٠ صف");
-    await expect(header(page, "priority")).toContainText("الأولوية");
-    await expect(page.locator("[data-export]")).toHaveText("تصدير CSV");
-  });
-
   test("the language links switch the page and restore the document", async ({
     page,
   }) => {
-    await openGrid(page, "/localized/ar");
+    await openGrid(page, "/localized/af");
     await page.locator(".language-nav a", { hasText: "English" }).click();
     await expect(page).toHaveURL(/\/localized\/en$/);
     // The page left stays mounted, hidden, so only what shows is read.
     await expect(page.locator("[data-count]:visible")).toHaveText("400 rows");
-    await expect(html(page)).toHaveAttribute("dir", "ltr");
+    await expect(html(page)).toHaveAttribute("lang", "en-ZA");
     await expect(
       page.locator('[data-header="priority"]:visible'),
     ).toContainText("Priority");

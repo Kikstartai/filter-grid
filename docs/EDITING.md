@@ -282,7 +282,7 @@ Editing lives in the existing packages, behind its own entry points, like `./mem
 - **React:**
   - The Edit button, the edit bar with Save and Cancel, the unsaved-changes prompt (UI SDK's Alert Dialog) with the browser's leave warning, and read-only cells.
   - The editors and keys above, range edits, copy, cut and paste, and marks for changed, invalid and failed cells from `--ui-*` tokens.
-  - Every sentence in `messages.tsx`.
+  - Every sentence in core's `messages/en.json`.
   - Base components take props; bound wrappers live under `src/ui`.
 - **Demo:** an `/editing` page over in-memory rows with every field type editable. The orders grid doesn't edit the shared database by default.
 

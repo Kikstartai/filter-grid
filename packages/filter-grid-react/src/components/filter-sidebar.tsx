@@ -13,7 +13,7 @@ import type { ReactNode } from "react";
 
 import { ReasonDisplayContext } from "./field-frame.tsx";
 import { SlidersIcon, XIcon } from "./icons.tsx";
-import { useMessages } from "./messages.tsx";
+import { useFormat } from "./messages.tsx";
 
 export interface FilterSidebarProps {
   side?: "start" | "end";
@@ -32,8 +32,8 @@ export function FilterSidebar({
   reason = null,
   children,
 }: FilterSidebarProps) {
-  const messages = useMessages();
-  const title = label ?? messages.filters;
+  const format = useFormat();
+  const title = label ?? format("filters");
   return (
     <Drawer side={side} modal={false} closeOnOutsidePress={false}>
       <DrawerTrigger
@@ -49,12 +49,12 @@ export function FilterSidebar({
       <DrawerContent className="qg-drawer" data-part="filter-sidebar">
         <header className="qg-drawer-header">
           <DrawerTitle>{title}</DrawerTitle>
-          <DrawerClose aria-label={messages.closeFilters} data-sidebar-close>
+          <DrawerClose aria-label={format("close-filters")} data-sidebar-close>
             <XIcon />
           </DrawerClose>
         </header>
         <DrawerDescription>
-          <bdi>{messages.filtersDescription}</bdi>
+          <bdi>{format("filters-description")}</bdi>
         </DrawerDescription>
         <div className="qg-drawer-body">
           <ReasonDisplayContext value={true}>{children}</ReasonDisplayContext>
@@ -69,9 +69,9 @@ export function FilterSidebar({
             focusableWhenDisabled={activeCount > 0}
             onClick={onReset}
           >
-            {messages.reset}
+            {format("reset")}
           </Button>
-          <DrawerClose data-variant="solid">{messages.done}</DrawerClose>
+          <DrawerClose data-variant="solid">{format("done")}</DrawerClose>
         </footer>
       </DrawerContent>
     </Drawer>

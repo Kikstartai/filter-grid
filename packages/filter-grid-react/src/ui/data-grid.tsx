@@ -46,11 +46,12 @@ import {
   useCurrency,
   useLocale,
   formatCell,
-  useMessages,
-  type FilterGridMessages,
+  useFormat,
+  useFormatProblem,
+  type Format,
 } from "../components/messages.tsx";
 import { useStoreValue } from "../components/use-store-value.ts";
-import { formatGridProblem } from "../react/filter-grid-format.ts";
+import { nameProblem } from "../react/filter-grid-format.ts";
 import {
   useColumns,
   useRowsState,
@@ -72,8 +73,8 @@ import { useTotalCells } from "./summaries.tsx";
 function useRowWindow(): RowWindow {
   const { def } = useFilterGridMeta();
   const { loadMore } = useFilterGridActions();
-  const messages = useMessages();
-  const locale = useLocale();
+  const format = useFormat();
+  const formatProblem = useFormatProblem();
   const state = useRowsState();
   return {
     rows: state.rows,
@@ -81,7 +82,7 @@ function useRowWindow(): RowWindow {
     onEndReached: loadMore,
     loading: state.status === "loading",
     error: state.error
-      ? formatGridProblem(messages, def, state.error, locale)
+      ? formatProblem(nameProblem(format, def, state.error))
       : null,
     pages: state.pages,
   };
@@ -125,8 +126,8 @@ interface ReorderFailure {
 
 function useGridReorder() {
   const { def } = useFilterGridMeta();
-  const messages = useMessages();
-  const locale = useLocale();
+  const format = useFormat();
+  const formatProblem = useFormatProblem();
   const reorder = useReorderAvailability();
   const query = useQueryState();
   const { reorderRow, dispatch } = useFilterGridActions();
@@ -139,8 +140,8 @@ function useGridReorder() {
     reorder: {
       ...reorder,
       error: problem
-        ? messages.reorderFailed({
-            reason: formatGridProblem(messages, def, problem, locale),
+        ? format("reorder-failed", {
+            reason: formatProblem(nameProblem(format, def, problem)),
           })
         : null,
     },
@@ -259,25 +260,25 @@ function ignoreEnd(): void {
 }
 
 function formatGroupLabel(
-  messages: FilterGridMessages,
+  format: Format,
   field: BaseFieldDef | null,
   header: GroupHeader,
   locale: string,
   currency: string | undefined,
 ): string {
   if (field?.nullable && header.value === BLANK_GROUP) {
-    return messages.blankValue;
+    return format("blank-value");
   }
   if (header.label !== null) {
     return header.label;
   }
   return field
-    ? formatCell(messages, field, header.value, locale, currency)
+    ? formatCell(format, field, header.value, locale, currency)
     : header.value;
 }
 
 function formatGroupSums(
-  messages: FilterGridMessages,
+  format: Format,
   totals: BaseFieldDef[],
   group: GroupNode,
   locale: string,
@@ -290,13 +291,13 @@ function formatGroupSums(
   return formatList(
     locale,
     totals.flatMap((field) => {
-      const sum = `${messages.totalSum({ label: field.label })} ${formatSum(field, sums[field.key] ?? 0, locale, currency)}`;
+      const sum = `${format("total-sum", { label: field.label })} ${formatSum(field, sums[field.key] ?? 0, locale, currency)}`;
       const average = group.averages?.[field.key] ?? null;
       return average === null
         ? [sum]
         : [
             sum,
-            `${messages.totalAverage({ label: field.label })} ${formatAverage(field, average, locale, currency)}`,
+            `${format("total-average", { label: field.label })} ${formatAverage(field, average, locale, currency)}`,
           ];
     }),
     "unit",
@@ -305,40 +306,36 @@ function formatGroupSums(
 
 interface GroupFormat {
   def: BaseGridDef;
-  messages: FilterGridMessages;
+  format: Format;
+  formatProblem: (problem: Problem) => string;
   fields: (BaseFieldDef | null)[];
   totals: BaseFieldDef[];
   locale: string;
   currency: string | undefined;
 }
 
-function toGridGroup(group: GroupNode, format: GroupFormat): GridGroup {
-  const { def, messages, locale, currency } = format;
+function toGridGroup(group: GroupNode, context: GroupFormat): GridGroup {
+  const { def, format, formatProblem, locale, currency } = context;
   const depth = group.path.length - 1;
   return {
     key: group.key,
     depth,
     label: formatGroupLabel(
-      messages,
-      format.fields[depth] ?? null,
+      format,
+      context.fields[depth] ?? null,
       group.header,
       locale,
       currency,
     ),
-    count: formatRows(
-      messages,
-      group.header.count,
-      locale,
-      group.header.capped,
-    ),
-    detail: formatGroupSums(messages, format.totals, group, locale, currency),
+    count: formatRows(format, group.header.count, group.header.capped),
+    detail: formatGroupSums(format, context.totals, group, locale, currency),
     expanded: group.expanded,
-    children: group.children?.map((child) => toGridGroup(child, format)),
+    children: group.children?.map((child) => toGridGroup(child, context)),
     rows: group.rows,
     hasNext: group.hasNext,
     loading: group.status === "loading",
     error: group.error
-      ? formatGridProblem(messages, def, group.error, locale)
+      ? formatProblem(nameProblem(format, def, group.error))
       : null,
   };
 }
@@ -346,16 +343,18 @@ function toGridGroup(group: GroupNode, format: GroupFormat): GridGroup {
 function GroupedRoot({ children, ...host }: DataGridRootProps) {
   const { def, source } = useFilterGridMeta();
   const query = useQueryState();
-  const messages = useMessages();
+  const format = useFormat();
+  const formatProblem = useFormatProblem();
   const locale = useLocale();
   const currency = useCurrency();
   const controls = useGridControls();
   const { onSelectionChange, selectionKey } = useGridSelection();
   const [groupStore] = useState(() => createGroupStore(def, source, query));
   const state = useStoreValue(groupStore.subscribe, groupStore.getState);
-  const format: GroupFormat = {
+  const context: GroupFormat = {
     def,
-    messages,
+    format,
+    formatProblem,
     fields: query.group.map((key) => getField(def, key)),
     totals: listTotalFields(def),
     locale,
@@ -374,12 +373,12 @@ function GroupedRoot({ children, ...host }: DataGridRootProps) {
       pages={state.loaded ? undefined : 0}
       error={
         state.error
-          ? formatGridProblem(messages, def, state.error, locale)
+          ? formatProblem(nameProblem(format, def, state.error))
           : null
       }
       truncated={state.truncated}
       resetKey={groupStore}
-      groups={state.groups.map((group) => toGridGroup(group, format))}
+      groups={state.groups.map((group) => toGridGroup(group, context))}
       onGroupToggle={groupStore.toggle}
       onGroupLoadMore={groupStore.loadMore}
     >

@@ -5,13 +5,13 @@ import { useState } from "react";
 import { CSV_TYPE, toProblem, type Problem } from "@kikstart/filter-grid";
 
 import { ExportButton as BaseExportButton } from "../components/export-button.tsx";
-import { useLocale, useMessages } from "../components/messages.tsx";
+import { useFormat, useFormatProblem } from "../components/messages.tsx";
 import { saveTextFile } from "../react/download.ts";
 import {
   useFilterGridActions,
   useFilterGridMeta,
 } from "../react/filter-grid-context.tsx";
-import { formatGridProblem } from "../react/filter-grid-format.ts";
+import { nameProblem } from "../react/filter-grid-format.ts";
 import { useColumns, useFeatures } from "../react/filter-grid-hooks.ts";
 
 export interface ExportButtonProps {
@@ -35,8 +35,8 @@ export function ExportButton(props: ExportButtonProps) {
 
 function BoundExportButton({ fileName, columns }: ExportButtonProps) {
   const { def } = useFilterGridMeta();
-  const messages = useMessages();
-  const locale = useLocale();
+  const format = useFormat();
+  const formatProblem = useFormatProblem();
   const { fetchExport } = useFilterGridActions();
   const { layout } = useColumns();
   const [state, setState] = useState(IDLE);
@@ -58,7 +58,7 @@ function BoundExportButton({ fileName, columns }: ExportButtonProps) {
       exporting={state.exporting}
       error={
         state.problem
-          ? formatGridProblem(messages, def, state.problem, locale)
+          ? formatProblem(nameProblem(format, def, state.problem))
           : null
       }
     />

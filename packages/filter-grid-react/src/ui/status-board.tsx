@@ -15,7 +15,8 @@ import {
 import {
   useCurrency,
   useLocale,
-  useMessages,
+  useFormat,
+  useFormatProblem,
 } from "../components/messages.tsx";
 import {
   StatusBoard as BaseStatusBoard,
@@ -23,7 +24,7 @@ import {
   type StatusBoardProps as BaseStatusBoardProps,
 } from "../components/status-board.tsx";
 import { useStoreValue } from "../components/use-store-value.ts";
-import { formatGridProblem } from "../react/filter-grid-format.ts";
+import { nameProblem } from "../react/filter-grid-format.ts";
 import { useQueryState } from "../react/filter-grid-hooks.ts";
 import { useGridSelection } from "./data-grid.tsx";
 import {
@@ -58,7 +59,8 @@ function BoardLanes({
 }: BoardLanesProps) {
   const { def, source } = useFilterGridMeta();
   const { moveRow } = useFilterGridActions();
-  const messages = useMessages();
+  const format = useFormat();
+  const formatProblem = useFormatProblem();
   const locale = useLocale();
   const currency = useCurrency();
   const [board] = useState(() =>
@@ -72,7 +74,7 @@ function BoardLanes({
   if (!state.transitions) {
     return (
       <p className="qg-notice" data-board-state="loading">
-        {messages.loading}
+        {format("loading")}
       </p>
     );
   }
@@ -85,8 +87,8 @@ function BoardLanes({
       const problem = toProblem(failure);
       setError(
         problem.code === "request_failed"
-          ? messages.moveFailed
-          : formatGridProblem(messages, def, problem, locale),
+          ? format("move-failed")
+          : formatProblem(nameProblem(format, def, problem)),
       );
       throw failure;
     }
@@ -123,13 +125,13 @@ function BoardLanes({
 
 export function StatusBoard(props: StatusBoardProps) {
   const { def, source } = useFilterGridMeta();
-  const messages = useMessages();
+  const format = useFormat();
   const query = useQueryState();
   const queries = getLaneQueries(def, query, source.capabilities);
   if (!queries) {
     return (
       <p className="qg-notice" data-board-state="unavailable">
-        {messages.boardUnavailable}
+        {format("board-unavailable")}
       </p>
     );
   }

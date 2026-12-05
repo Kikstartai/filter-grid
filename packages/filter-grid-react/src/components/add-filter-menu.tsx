@@ -9,7 +9,7 @@ import {
 } from "@ui-sdk/react/menu";
 
 import { CheckIcon, PlusIcon } from "./icons.tsx";
-import { useMessages } from "./messages.tsx";
+import { useFormat } from "./messages.tsx";
 
 export interface AddFilterField {
   key: string;
@@ -49,7 +49,7 @@ export function AddFilterMenu({
   shown,
   onShownChange,
 }: AddFilterMenuProps) {
-  const messages = useMessages();
+  const format = useFormat();
   if (fields.length === 0) {
     return null;
   }
@@ -61,7 +61,7 @@ export function AddFilterMenu({
     >
       <MenuTrigger className="qg-add-filter" data-part="add-filter-trigger">
         <PlusIcon size={14} />
-        <bdi>{messages.addFilter}</bdi>
+        <bdi>{format("add-filter")}</bdi>
       </MenuTrigger>
       <MenuContent align="start" data-part="add-filter-menu">
         {fields.map((field) => (

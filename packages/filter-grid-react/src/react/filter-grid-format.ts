@@ -2,6 +2,7 @@ import {
   getField,
   getFieldLabel,
   getFilterValueType,
+  isFilterOp,
   isManualOrderField,
   resolveFilterType,
   type BaseGridDef,
@@ -17,72 +18,78 @@ import type { ChipItem } from "../components/filter-bar.tsx";
 import {
   formatBoolean,
   formatOpLabel,
-  formatProblemMessage,
-  type FilterGridMessages,
+  type Format,
 } from "../components/messages.tsx";
 
 export function formatSortLabel(
-  messages: FilterGridMessages,
+  format: Format,
   def: BaseGridDef,
   key: string,
 ): string {
   return isManualOrderField(def, key)
-    ? messages.manualOrder
+    ? format("manual-order")
     : getFieldLabel(def, key);
 }
 
 export function formatReason(
-  messages: FilterGridMessages,
+  format: Format,
   def: BaseGridDef,
   reason: UnavailableReason,
 ): string {
-  const label = reason.field
-    ? formatSortLabel(messages, def, reason.field)
-    : "";
+  const label = reason.field ? formatSortLabel(format, def, reason.field) : "";
   const field = reason.field ? getField(def, reason.field) : null;
-  const op =
-    reason.op && field ? formatOpLabel(messages, field, reason.op) : "";
-  return messages.reasons[reason.code]({ label, op });
+  const op = reason.op && field ? formatOpLabel(format, field, reason.op) : "";
+  return format(`errors.${reason.code}`, { label, opLabel: op });
 }
 
 function formatChipValue(
-  messages: FilterGridMessages,
+  format: Format,
   value: ChipValue,
   boolean: boolean,
 ): string {
   if (value.value === null) {
-    return messages.blankValue;
+    return format("blank-value");
   }
-  return boolean ? formatBoolean(messages, value.value) : (value.text ?? "");
+  return boolean ? formatBoolean(format, value.value) : (value.text ?? "");
 }
 
 function formatFieldChip(
-  messages: FilterGridMessages,
+  format: Format,
   def: BaseGridDef,
   chip: FieldChip,
   label: string,
 ): string {
   const field = getField(def, chip.field);
-  const op = field ? formatOpLabel(messages, field, chip.op) : chip.op;
+  const opCode = chip.op;
+  const op = field ? formatOpLabel(format, field, opCode) : opCode;
   const text = field !== null && resolveFilterType(field) === "text";
   const [first = null, second = null] = chip.operands.map((operand) =>
-    operand !== null && text ? messages.chipText({ value: operand }) : operand,
+    operand !== null && text
+      ? format("chip-text", { value: operand })
+      : operand,
   );
   switch (getFilterValueType(chip.op)) {
     case "list":
-      return messages.chipList({ label, op });
+      return format("chip-list", { label, op, opCode });
     case "blank":
-      return messages.chipNone({ label, op });
+      return format("chip-none", { label, op, opCode });
     case "between":
-      return messages.chipPair({ label, op, min: first, max: second });
-    case "period":
-      return messages.chipOne({
+      return format("chip-pair", {
         label,
         op,
-        value: chip.preset ? messages.datePresets[chip.preset] : "",
+        opCode,
+        min: first ?? format("chip-open-end"),
+        max: second ?? format("chip-open-end"),
+      });
+    case "period":
+      return format("chip-one", {
+        label,
+        op,
+        opCode,
+        value: chip.preset ? format(`date-presets.${chip.preset}`) : "",
       });
     case "value":
-      return messages.chipOne({ label, op, value: first ?? "" });
+      return format("chip-one", { label, op, opCode, value: first ?? "" });
   }
 }
 
@@ -91,14 +98,14 @@ function formatArrow(direction: SortDirection): string {
 }
 
 export function formatChip(
-  messages: FilterGridMessages,
+  format: Format,
   def: BaseGridDef,
   chip: FilterChip,
 ): ChipItem {
   const label =
     "field" in chip
-      ? formatSortLabel(messages, def, chip.field)
-      : messages.searchFilter;
+      ? formatSortLabel(format, def, chip.field)
+      : format("search-filter");
   const removable = chip.clear !== null;
   switch (chip.type) {
     case "filter": {
@@ -107,11 +114,11 @@ export function formatChip(
       return {
         id: chip.id,
         type: chip.type,
-        label: formatFieldChip(messages, def, chip, label),
+        label: formatFieldChip(format, def, chip, label),
         values: listed
           ? chip.values.map((value) => ({
               id: value.value ?? "",
-              label: formatChipValue(messages, value, boolean),
+              label: formatChipValue(format, value, boolean),
             }))
           : undefined,
         removable,
@@ -121,7 +128,7 @@ export function formatChip(
       return {
         id: chip.id,
         type: chip.type,
-        label: messages.chipMatchAny,
+        label: format("chip-match-any"),
         removable,
       };
     case "group":
@@ -130,15 +137,15 @@ export function formatChip(
         type: chip.type,
         label:
           chip.id === "subgroup"
-            ? messages.chipThenGroup({ label })
-            : messages.chipGroup({ label }),
+            ? format("chip-then-group", { label })
+            : format("chip-group", { label }),
         removable,
       };
     case "search":
       return {
         id: chip.id,
         type: chip.type,
-        label: messages.chipSearch({ value: chip.value }),
+        label: format("chip-search", { value: chip.value }),
         removable,
       };
     case "sort":
@@ -147,8 +154,8 @@ export function formatChip(
         type: chip.type,
         label: chip.sort
           .map((sort, at) =>
-            (at === 0 ? messages.chipSort : messages.chipSortThen)({
-              label: formatSortLabel(messages, def, sort.field),
+            format(at === 0 ? "chip-sort" : "chip-sort-then", {
+              label: formatSortLabel(format, def, sort.field),
               direction: formatArrow(sort.direction),
             }),
           )
@@ -159,19 +166,26 @@ export function formatChip(
 }
 
 // A refusal names its field by key, the one thing a server knows; the user reads the field's label.
-export function formatGridProblem(
-  messages: FilterGridMessages,
+export function nameProblem(
+  format: Format,
   def: BaseGridDef,
   problem: Problem,
-  locale: string,
-): string {
-  const field = problem.params.field;
-  const named =
-    typeof field === "string" && getField(def, field)
-      ? {
-          ...problem,
-          params: { ...problem.params, field: getFieldLabel(def, field) },
-        }
-      : problem;
-  return formatProblemMessage(messages, named, locale);
+): Problem {
+  const { field: key, op } = problem.params;
+  const field = typeof key === "string" ? getField(def, key) : null;
+  if (!field) {
+    return problem;
+  }
+  const opLabel =
+    typeof op === "string" && isFilterOp(op)
+      ? formatOpLabel(format, field, op)
+      : op;
+  return {
+    ...problem,
+    params: {
+      ...problem.params,
+      label: getFieldLabel(def, field.key),
+      ...(opLabel === undefined ? {} : { opLabel }),
+    },
+  };
 }

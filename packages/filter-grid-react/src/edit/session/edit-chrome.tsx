@@ -109,7 +109,8 @@ export function EditChrome({ session }: SessionProps) {
 
   useEffect(() => session.leaving.listen(), [session]);
 
-  const { editEntered, editLeft } = text.messages;
+  const editEntered = text.format("edit-entered");
+  const editLeft = text.format("edit-left");
   useEffect(() => {
     announce(editEntered);
     return () => announce(editLeft);

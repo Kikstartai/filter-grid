@@ -2,25 +2,20 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 
+import type { PartialMessages } from "@kikstart/filter-grid/messages";
 import { FilterGridProvider } from "@kikstart/filter-grid-react";
-import {
-  FilterGridMessagesProvider,
-  type FilterGridMessageOverrides,
-} from "@kikstart/filter-grid-react/components";
 
 import { listTaskRows } from "../tasks/tasks-grid-def";
+import AF from "./af.json";
 import {
   localizeTasksDef,
   type Language,
   type LanguageCode,
 } from "./languages";
-import { AF_MESSAGES } from "./messages-af";
-import { AR_MESSAGES } from "./messages-ar";
 
-const MESSAGES: Record<LanguageCode, FilterGridMessageOverrides> = {
-  en: {},
-  af: AF_MESSAGES,
-  ar: AR_MESSAGES,
+const MESSAGES: Record<LanguageCode, PartialMessages | undefined> = {
+  en: undefined,
+  af: AF,
 };
 
 interface LocalizedProps {
@@ -28,38 +23,30 @@ interface LocalizedProps {
   children: ReactNode;
 }
 
-// Menus, drawers and date pickers are portalled to the body, outside the workspace that carries lang and dir.
-function useDocumentLanguage(language: Language) {
+// Menus, drawers and date pickers are portalled to the body, outside the workspace that carries lang.
+export function LocalizedDocument({ language, children }: LocalizedProps) {
   useEffect(() => {
     const root = document.documentElement;
-    const previous = { lang: root.lang, dir: root.dir };
+    const previous = root.lang;
     root.lang = language.locale;
-    root.dir = language.dir;
     return () => {
-      root.lang = previous.lang;
-      root.dir = previous.dir;
+      root.lang = previous;
     };
   }, [language]);
-}
-
-export function LocalizedMessages({ language, children }: LocalizedProps) {
-  useDocumentLanguage(language);
-  return (
-    <FilterGridMessagesProvider
-      locale={language.locale}
-      currency="USD"
-      messages={MESSAGES[language.code]}
-    >
-      {children}
-    </FilterGridMessagesProvider>
-  );
+  return children;
 }
 
 export function LocalizedQueryProvider({ language, children }: LocalizedProps) {
   const [def] = useState(() => localizeTasksDef(language));
   const [rows] = useState(listTaskRows);
   return (
-    <FilterGridProvider def={def} rows={rows}>
+    <FilterGridProvider
+      def={def}
+      rows={rows}
+      locale={language.locale}
+      currency="USD"
+      messages={MESSAGES[language.code]}
+    >
       {children}
     </FilterGridProvider>
   );

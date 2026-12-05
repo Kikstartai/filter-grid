@@ -9,7 +9,6 @@ import {
 } from "@kikstart/filter-grid";
 import { createMemorySource } from "@kikstart/filter-grid/memory";
 import { FilterGridProvider } from "@kikstart/filter-grid-react";
-import { FilterGridMessagesProvider } from "@kikstart/filter-grid-react/components";
 
 import {
   EDITING_EDITABLE_FIELDS,
@@ -54,16 +53,16 @@ export function EditingQueryProvider({ children }: EditingQueryProviderProps) {
   );
   const [functions] = useState(() => toGridFunctions(source));
   return (
-    <FilterGridMessagesProvider locale="en-US" currency="USD">
-      <EditingSourceContext value={source}>
-        <FilterGridProvider
-          def={EDITING_GRID_DEF}
-          server={functions}
-          editable={EDITING_EDITABLE_FIELDS}
-        >
-          {children}
-        </FilterGridProvider>
-      </EditingSourceContext>
-    </FilterGridMessagesProvider>
+    <EditingSourceContext value={source}>
+      <FilterGridProvider
+        locale="en-US"
+        currency="USD"
+        def={EDITING_GRID_DEF}
+        server={functions}
+        editable={EDITING_EDITABLE_FIELDS}
+      >
+        {children}
+      </FilterGridProvider>
+    </EditingSourceContext>
   );
 }

@@ -29,11 +29,16 @@ import {
 } from "./filter-bar.tsx";
 import { FilterSidebar } from "./filter-sidebar.tsx";
 import {
-  formatLoaded,
-  formatRows,
-  DEFAULT_MESSAGES,
-  FilterGridMessagesProvider,
-} from "./messages.tsx";
+  formatMessage,
+  type Format,
+  type PartialMessages,
+} from "@kikstart/filter-grid/messages";
+
+import { formatLoaded, formatRows, FormatProvider } from "./messages.tsx";
+
+function formatIn(locale: string, messages?: PartialMessages): Format {
+  return (key, params) => formatMessage(messages, locale, key, params);
+}
 import { StatusBoard } from "./status-board.tsx";
 import { LayoutSwitch } from "./layout-switch.tsx";
 
@@ -524,7 +529,7 @@ describe("each base component mounts alone, with plain props and no provider", (
     expect(blank).toContain("(blank)");
     expect(blank).toContain("Ann");
     const translated = render(
-      <FilterGridMessagesProvider messages={{ blankValue: "(leeg)" }}>
+      <FormatProvider messages={{ "blank-value": "(leeg)" }}>
         <LookupFilter
           field={NOTE}
           values={[null]}
@@ -533,7 +538,7 @@ describe("each base component mounts alone, with plain props and no provider", (
           multiple
           blank
         />
-      </FilterGridMessagesProvider>,
+      </FormatProvider>,
     );
     expect(translated).toContain("(leeg)");
     expect(translated).toContain('aria-label="Remove (leeg)"');
@@ -959,29 +964,27 @@ describe("each base component mounts alone, with plain props and no provider", (
 
 describe("messages", () => {
   test("plurals follow the locale's rules, not an English ternary", () => {
-    expect(formatRows(DEFAULT_MESSAGES, 1, "en")).toBe("1 row");
-    expect(formatRows(DEFAULT_MESSAGES, 0, "en")).toBe("0 rows");
-    expect(formatRows(DEFAULT_MESSAGES, 620000, "de-DE")).toBe("620.000 rows");
-    expect(formatLoaded(DEFAULT_MESSAGES, 500, 1, "en")).toBe(
+    expect(formatRows(formatIn("en"), 1)).toBe("1 row");
+    expect(formatRows(formatIn("en"), 0)).toBe("0 rows");
+    expect(formatRows(formatIn("de-DE"), 620000)).toBe("620.000 rows");
+    expect(formatLoaded(formatIn("en"), 500, 1)).toBe(
       "500 rows loaded in 1 keyset page",
     );
-    expect(formatLoaded(DEFAULT_MESSAGES, 2000, 1200, "de-DE")).toBe(
+    expect(formatLoaded(formatIn("de-DE"), 2000, 1200)).toBe(
       "2.000 rows loaded in 1.200 keyset pages",
     );
-    const welsh = {
-      ...DEFAULT_MESSAGES,
-      rows: ({ count, locale }: { count: number; locale: string }) =>
-        new Intl.PluralRules(locale).select(count),
-    };
-    expect(formatRows(welsh, 2, "cy")).toBe("two");
-    expect(formatRows(welsh, 3, "cy")).toBe("few");
+    const welsh = formatIn("cy", {
+      rows: "{count, plural, two {two} few {few} other {other}}",
+    });
+    expect(formatRows(welsh, 2)).toBe("two");
+    expect(formatRows(welsh, 3)).toBe("few");
   });
 
   test("the provider's locale formats every number, and a money field's own currency wins over the provider's", () => {
     const rand = { ...TOTAL, currency: "ZAR" };
     const euro = { ...TOTAL, key: "fee", label: "Fee", currency: "EUR" };
     const html = render(
-      <FilterGridMessagesProvider locale="de-DE" currency="USD">
+      <FormatProvider locale="de-DE" currency="USD">
         <CountDisplay status="idle" value={{ count: 620000, capped: false }} />
         <TotalFooter
           totals={[
@@ -995,7 +998,7 @@ describe("messages", () => {
           {...ROW_WINDOW}
           rows={[{ ...TEST_ROWS[0], fee: 250000 }]}
         />
-      </FilterGridMessagesProvider>,
+      </FormatProvider>,
     );
     expect(html).toContain("620.000 rows");
     expect(html).toContain("1.234,56 ZAR");
@@ -1011,21 +1014,21 @@ describe("messages", () => {
 
   test("the provider's messages replace the defaults in every component", () => {
     const html = render(
-      <FilterGridMessagesProvider
+      <FormatProvider
         messages={{
-          noRows: "Geen rye nie.",
+          "no-rows": "Geen rye nie.",
           columns: "Kolomme",
-          rows: ({ formatted }) => `${formatted} rye`,
-          selectAll: "Kies alles",
+          rows: "{count, plural, one {# ry} other {# rye}}",
+          "select-all": "Kies alles",
           reset: "Herstel",
-          countSources: { exact: "presiese telling" },
-          facetNotes: { following: "Tellings volg die filters." },
+          "count-sources": { exact: "presiese telling" },
+          "facet-notes": { following: "Tellings volg die filters." },
         }}
       >
         <DataGrid fields={TEST_FIELDS} {...ROW_WINDOW} rows={[]} />
         <CountDisplay status="idle" value={{ count: 7, capped: false }} />
         <FilterChips chips={[]} onRemove={noop} onReset={noop} />
-      </FilterGridMessagesProvider>,
+      </FormatProvider>,
     );
     expect(html).toContain("Geen rye nie.");
     expect(html).toContain("Kolomme");
@@ -1037,21 +1040,19 @@ describe("messages", () => {
     expect(html).not.toContain("Columns");
   });
 
-  test("a nested provider keeps what the outer one set and it does not name", () => {
+  test("a nested provider keeps the locale and messages the outer one set", () => {
     const html = render(
-      <FilterGridMessagesProvider
+      <FormatProvider
         locale="de-DE"
-        messages={{ countSources: { exact: "genau" } }}
+        messages={{ "count-sources": { exact: "genau" } }}
       >
-        <FilterGridMessagesProvider
-          messages={{ countSources: { capped: "x" } }}
-        >
+        <FormatProvider currency="EUR">
           <CountDisplay status="idle" value={{ count: 1234, capped: false }} />
-        </FilterGridMessagesProvider>
-        <FilterGridMessagesProvider locale="en">
+        </FormatProvider>
+        <FormatProvider locale="en">
           <CountDisplay status="idle" value={{ count: 5678, capped: false }} />
-        </FilterGridMessagesProvider>
-      </FilterGridMessagesProvider>,
+        </FormatProvider>
+      </FormatProvider>,
     );
     expect(html).toContain("1.234 rows");
     expect(html.match(/genau/g)).toHaveLength(2);
@@ -1063,14 +1064,14 @@ describe("messages", () => {
       { field: TOTAL, value: { sum, rows: 1 as const } },
     ];
     const html = render(
-      <FilterGridMessagesProvider currency="EUR">
-        <FilterGridMessagesProvider locale="de-DE">
+      <FormatProvider currency="EUR">
+        <FormatProvider locale="de-DE">
           <TotalFooter totals={totals(123456)} />
-        </FilterGridMessagesProvider>
-        <FilterGridMessagesProvider currency="JPY">
+        </FormatProvider>
+        <FormatProvider currency="JPY">
           <TotalFooter totals={totals(500)} />
-        </FilterGridMessagesProvider>
-      </FilterGridMessagesProvider>,
+        </FormatProvider>
+      </FormatProvider>,
     );
     expect(html).toContain("1.234,56 €");
     expect(html).toContain("¥5");
@@ -1081,9 +1082,9 @@ describe("messages", () => {
 
   test("an override keeps the defaults it does not name", () => {
     const html = render(
-      <FilterGridMessagesProvider messages={{ countSources: { capped: "x" } }}>
+      <FormatProvider messages={{ "count-sources": { capped: "x" } }}>
         <CountDisplay status="idle" value={{ count: 7, capped: false }} />
-      </FilterGridMessagesProvider>,
+      </FormatProvider>,
     );
     expect(html).toContain("exact count");
   });

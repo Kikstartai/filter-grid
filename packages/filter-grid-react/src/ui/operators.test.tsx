@@ -11,7 +11,6 @@ import {
 import { CardList } from "../components/card-list.tsx";
 import { NO_PERSISTENCE } from "../components/column-state.ts";
 import { FieldFilter } from "../components/field-filter.tsx";
-import { FilterGridMessagesProvider } from "../components/messages.tsx";
 import { StaticFilterGridProvider } from "../react/filter-grid-provider.tsx";
 import { FilterBar, FilterChips } from "./filters.tsx";
 
@@ -309,22 +308,19 @@ describe("the chips of the new filters", () => {
 
   test("the words are the host's to change", () => {
     const html = renderToStaticMarkup(
-      <FilterGridMessagesProvider
+      <StaticFilterGridProvider
+        def={{ ...DEF, filters: DEF.fields.map((field) => field.key) }}
+        rows={ROWS}
+        queryString="f.size.gt=5&f.name.starts_with=inv&f.starred.in=true&f.rate.neq=2"
+        columnPersistence={NO_PERSISTENCE}
         messages={{
           ops: { number: { gt: "over" } },
-          chipText: ({ value }) => `«${value}»`,
-          booleanTrue: "On",
+          "chip-text": "«{value}»",
+          "boolean-true": "On",
         }}
       >
-        <StaticFilterGridProvider
-          def={{ ...DEF, filters: DEF.fields.map((field) => field.key) }}
-          rows={ROWS}
-          queryString="f.size.gt=5&f.name.starts_with=inv&f.starred.in=true&f.rate.neq=2"
-          columnPersistence={NO_PERSISTENCE}
-        >
-          <FilterChips />
-        </StaticFilterGridProvider>
-      </FilterGridMessagesProvider>,
+        <FilterChips />
+      </StaticFilterGridProvider>,
     );
     expect(listChips(html)).toEqual([
       "Name starts with «inv»",

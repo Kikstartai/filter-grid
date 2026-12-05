@@ -1,18 +1,14 @@
 import { listEditableFields } from "@kikstart/filter-grid";
 
 import {
+  formatCell,
   useCurrency,
+  useFormat,
+  useFormatProblem,
   useLocale,
-  useMessages,
-  type FilterGridMessages,
 } from "../components/messages.tsx";
 import { useFilterGridMeta } from "../react/filter-grid-context.tsx";
-
-export interface EditText {
-  messages: FilterGridMessages;
-  locale: string;
-  currency: string | undefined;
-}
+import type { EditText } from "./session/edit-text.ts";
 
 export type NoteType = "cell" | "locked" | "changed";
 
@@ -37,10 +33,16 @@ export function noteId(
 }
 
 export function useEditText(): EditText {
+  const format = useFormat();
+  const locale = useLocale();
+  const currency = useCurrency();
   return {
-    messages: useMessages(),
-    locale: useLocale(),
-    currency: useCurrency(),
+    format,
+    formatProblem: useFormatProblem(),
+    formatCell: (field, value) =>
+      formatCell(format, field, value, locale, currency),
+    locale,
+    currency,
   };
 }
 

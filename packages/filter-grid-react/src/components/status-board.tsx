@@ -27,7 +27,7 @@ import {
   useCurrency,
   formatCappedCount,
   useLocale,
-  useMessages,
+  useFormat,
 } from "./messages.tsx";
 import { FILL_COLUMN_STYLE, withData } from "./part-props.ts";
 import {
@@ -97,7 +97,7 @@ function BoardCardBody({
   details,
   features,
 }: BoardCardBodyProps) {
-  const messages = useMessages();
+  const format = useFormat();
   const locale = useLocale();
   const currency = useCurrency();
   if (!row) {
@@ -117,7 +117,7 @@ function BoardCardBody({
             <bdi>
               {title.label}{" "}
               {formatCell(
-                messages,
+                format,
                 title,
                 row[title.key] ?? null,
                 locale,
@@ -132,7 +132,7 @@ function BoardCardBody({
         <div key={field.key} className="qg-board-card-detail">
           <bdi>
             {formatCell(
-              messages,
+              format,
               field,
               row[field.key] ?? null,
               locale,
@@ -195,12 +195,12 @@ interface LaneCountProps {
 }
 
 function LaneCount({ count, capped }: LaneCountProps) {
-  const messages = useMessages();
+  const format = useFormat();
   const locale = useLocale();
   if (count === null || count === undefined) {
     return null;
   }
-  return <bdi>{formatCappedCount(messages, count, locale, capped)}</bdi>;
+  return <bdi>{formatCappedCount(format, count, locale, capped)}</bdi>;
 }
 
 function LaneCards({ ids, virtual, rows, ...content }: LaneCardsProps) {
@@ -311,7 +311,7 @@ function laneOf(
 
 export function StatusBoard(props: StatusBoardProps) {
   const { lanes, fields, titleField, detailFields, message, keyField } = props;
-  const messages = useMessages();
+  const format = useFormat();
   const locale = useLocale();
   const currency = useCurrency();
   const latest = useLatest(props);
@@ -372,8 +372,8 @@ export function StatusBoard(props: StatusBoardProps) {
     (key) => fields.find((field) => field.key === key) ?? [],
   );
   const help = props.reorderable
-    ? messages.boardReorderHelp
-    : messages.boardHelp;
+    ? format("board-reorder-help")
+    : format("board-help");
   const features = createCardFeatures(
     props,
     title,

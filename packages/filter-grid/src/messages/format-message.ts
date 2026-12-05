@@ -23,6 +23,11 @@ export type PartialMessages = DeepPartial<Omit<Messages, "errors">> & {
 
 export type MessageParams = Record<string, string | number>;
 
+export type MessageSource =
+  | PartialMessages
+  | readonly PartialMessages[]
+  | undefined;
+
 export type Format = (
   key: MessageKey | ErrorKey,
   params?: MessageParams,
@@ -79,13 +84,20 @@ function formatText(
   }
 }
 
+function listSources(messages: MessageSource): readonly unknown[] {
+  if (messages === undefined) {
+    return [EN];
+  }
+  return Array.isArray(messages) ? [...messages, EN] : [messages, EN];
+}
+
 function formatFound(
-  messages: PartialMessages | undefined,
+  messages: MessageSource,
   locale: string,
   key: string,
   params: MessageParams,
 ): string | null {
-  for (const source of [messages, EN]) {
+  for (const source of listSources(messages)) {
     const text = getText(source, key);
     const formatted = text === null ? null : formatText(text, locale, params);
     if (formatted !== null) {
@@ -96,7 +108,7 @@ function formatFound(
 }
 
 export function formatMessage(
-  messages: PartialMessages | undefined,
+  messages: MessageSource,
   locale: string,
   key: MessageKey | ErrorKey,
   params: MessageParams = {},
@@ -105,7 +117,7 @@ export function formatMessage(
 }
 
 export function formatProblem(
-  messages: PartialMessages | undefined,
+  messages: MessageSource,
   locale: string,
   problem: Problem,
 ): string {

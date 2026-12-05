@@ -30,13 +30,13 @@ export type {
 } from "@kikstart/filter-grid/messages";
 
 interface FormatContextValue {
-  messages: PartialMessages | undefined;
+  messages: readonly PartialMessages[];
   locale: string;
   currency: string | undefined;
 }
 
 const FormatContext = createContext<FormatContextValue>({
-  messages: undefined,
+  messages: [],
   locale: DEFAULT_LOCALE,
   currency: undefined,
 });
@@ -58,7 +58,7 @@ export function FormatProvider({
   return (
     <FormatContext
       value={{
-        messages: messages ?? outer.messages,
+        messages: messages ? [messages, ...outer.messages] : outer.messages,
         locale: locale ?? outer.locale,
         currency: currency ?? outer.currency,
       }}

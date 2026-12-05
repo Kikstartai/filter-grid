@@ -123,6 +123,8 @@ export {
   useFormat,
   useFormatProblem,
   useLocale,
+  FormatProvider,
+  type FormatProviderProps,
   type Format,
   type MessageKey,
   type MessageParams,

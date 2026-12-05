@@ -344,7 +344,7 @@ import fr from "./messages/fr.json";
 }
 ```
 
-- **An override names only what it changes.** `formatMessage` looks a key up in the application's `messages`, then in `en.json`, then returns the key. A message that does not parse, or lacks a param, falls through to English, so a bad translation never breaks the grid.
+- **An override names only what it changes.** `formatMessage` looks a key up in the application's `messages`, then in `en.json`, then returns the key. A nested provider, or `FormatProvider` from `./components` around base components, is searched first and falls back to the provider around it. A message that does not parse, or lacks a param, falls through to English, so a bad translation never breaks the grid.
 - **Plurals and numbers are ICU's.** `{count, plural, one {# ligne} other {# lignes}}` follows the locale's plural rules, and `#` or `{n, number}` groups the digits. Lists go through `Intl.ListFormat`.
 - **A translation keeps the English variables.** Chip messages carry the raw operator in a `select` (`{opCode, select, other {{label} {op} {value}}}`), so a language that words one operator differently adds a branch without a new variable.
 - **Check a translation** with FormatJS's verifier, which refuses a missing key, an extra key and a changed variable:

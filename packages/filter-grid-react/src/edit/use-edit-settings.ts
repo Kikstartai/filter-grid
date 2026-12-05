@@ -8,6 +8,7 @@ import {
   useLocale,
 } from "../components/messages.tsx";
 import { useFilterGridMeta } from "../provider/filter-grid-context.tsx";
+import { nameProblem } from "../provider/filter-grid-format.ts";
 import type { EditText } from "@kikstart/filter-grid/edit";
 
 export type NoteType = "cell" | "locked" | "changed";
@@ -36,9 +37,12 @@ export function useEditText(): EditText {
   const format = useFormat();
   const locale = useLocale();
   const currency = useCurrency();
+  const formatProblem = useFormatProblem();
+  const { def } = useFilterGridMeta();
   return {
     format,
-    formatProblem: useFormatProblem(),
+    formatProblem: (problem) =>
+      formatProblem(nameProblem(format, def, problem)),
     formatCell: (field, value) =>
       formatCell(format, field, value, locale, currency),
     locale,

@@ -542,6 +542,21 @@ describe("each base component mounts alone, with plain props and no provider", (
     );
     expect(translated).toContain("(leeg)");
     expect(translated).toContain('aria-label="Remove (leeg)"');
+    const nested = render(
+      <FormatProvider messages={{ "blank-value": "(leeg)" }}>
+        <FormatProvider messages={{ "remove-chip": "Verwyder {label}" }}>
+          <LookupFilter
+            field={NOTE}
+            values={[null]}
+            onValuesChange={noop}
+            loadOptions={async () => []}
+            multiple
+            blank
+          />
+        </FormatProvider>
+      </FormatProvider>,
+    );
+    expect(nested).toContain('aria-label="Verwyder (leeg)"');
     const plain = render(
       <EqualsSelect field={STATUS} values={[]} onValuesChange={noop} />,
     );

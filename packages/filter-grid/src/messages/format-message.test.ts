@@ -85,6 +85,18 @@ describe("formatProblem", () => {
     ).toBe("The request failed (toString).");
   });
 
+  test("a chain of maps is searched in order before English", () => {
+    const outer = { errors: { teapot: "Outer {code}." }, "no-rows": "Niks" };
+    const inner = { "no-rows": "Nothing here" };
+    expect(formatMessage([inner, outer], "en", "no-rows")).toBe("Nothing here");
+    expect(
+      formatProblem([inner, outer], "en", { code: "teapot", params: {} }),
+    ).toBe("Outer teapot.");
+    expect(
+      formatMessage([inner, outer], "en", "rows-capped", { count: 5 }),
+    ).toBe(formatMessage(undefined, "en", "rows-capped", { count: 5 }));
+  });
+
   test("an unknown code uses the fallback", () => {
     expect(
       formatProblem({ errors: {} }, "en", { code: "teapot", params: {} }),

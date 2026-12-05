@@ -173,11 +173,11 @@ describe("buildPageSql", () => {
     );
   });
 
-  test("the search is an ILIKE over the joined columns, in the grid's order and paged by its keyset", () => {
+  test("the search is one ILIKE per search field, any of them matching, in the grid's order and paged by its keyset", () => {
     const query: QueryState = { ...BASE, search: " 50%_off ", sort: BY_TOTAL };
     const sql = buildPageSql(OPEN_DEF, query, 10);
     expect(sql.text).toEndWith(
-      "FROM things t WHERE (t.name || ' ' || t.number::text) ILIKE $1 ORDER BY t.total ASC, t.id ASC LIMIT 11",
+      "FROM things t WHERE (t.name ILIKE $1 OR t.note ILIKE $1) ORDER BY t.total ASC, t.id ASC LIMIT 11",
     );
     expect(sql.values).toEqual(["%50\\%\\_off%"]);
     expect(buildPageSql(TEST_DEF, query, 10)).toEqual(sql);

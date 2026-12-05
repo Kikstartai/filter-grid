@@ -10,11 +10,11 @@ function matchesSearch(
   fields: string[],
   needle: string,
 ): boolean {
-  return fields
-    .map((key) => String(row[key] ?? ""))
-    .join(" ")
-    .toLowerCase()
-    .includes(needle);
+  return fields.some((key) =>
+    String(row[key] ?? "")
+      .toLowerCase()
+      .includes(needle),
+  );
 }
 
 function listRowTests(def: BaseGridDef, query: QueryState): RowTest[] {

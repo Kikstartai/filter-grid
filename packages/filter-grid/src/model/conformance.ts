@@ -489,6 +489,16 @@ export const CONFORMANCE_CASES: ConformanceCase[] = [
     ids: [1, 3, 6],
   },
   {
+    name: "a search term matches within one field, spaces included",
+    query: { search: "gift wrap" },
+    ids: [1],
+  },
+  {
+    name: "a search term that spans two fields matches nothing",
+    query: { search: "alpha gift" },
+    ids: [],
+  },
+  {
     name: "a tie in the sort is broken by the key, in the sort's direction",
     query: { sort: [{ field: "status", direction: "asc" }] },
     ids: [1, 5, 8, 2, 3, 7, 4, 6],

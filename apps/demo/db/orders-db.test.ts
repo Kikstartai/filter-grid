@@ -89,6 +89,26 @@ describe("the plain migrations", () => {
       ]);
     }
   });
+
+  test("the search reads the customer name's trigram index, through the SQL source and the orders view", async () => {
+    calls.length = 0;
+    await getGridCount(OPEN, execute, { ...BASE, search: "zanele" }, true);
+    const [counted] = calls;
+    const viewed = {
+      text: "SELECT count(*) FROM orders_grid WHERE customer_name ILIKE $1",
+      values: ["%zanele%"],
+    };
+    for (const sql of [counted, viewed]) {
+      const { rows } = await client.query<{ "QUERY PLAN": string }>(
+        `EXPLAIN ${sql.text}`,
+        sql.values,
+      );
+      const plan = rows.map((row) => row["QUERY PLAN"]).join("\n");
+      expect(plan).toContain(
+        "Bitmap Index Scan on auto_orders_customer_name_trgm",
+      );
+    }
+  });
 });
 
 describe("reads the demo route answers", () => {
@@ -261,7 +281,7 @@ describe("summaries run live", () => {
       const exact = await getGridCount(OPEN, execute, searched, true);
       expect(exact.count).toBe(
         await countSql(
-          "(customer_name || ' ' || order_number::text) ILIKE '%zanele%' AND customer_name NOT ILIKE '%mok%'",
+          "customer_name ILIKE '%zanele%' AND customer_name NOT ILIKE '%mok%'",
         ),
       );
     },

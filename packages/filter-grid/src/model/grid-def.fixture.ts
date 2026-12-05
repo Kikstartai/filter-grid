@@ -4,7 +4,7 @@ import type { DataSourceCapabilities } from "./capabilities.ts";
 import type { FilterOp } from "./operators.ts";
 import type { Availability } from "./query-actions.ts";
 
-export const TEST_SEARCH_FIELDS = ["name", "number"];
+export const TEST_SEARCH_FIELDS = ["name", "note"];
 
 const PLAIN_FIELDS: BaseFieldDef[] = [
   { key: "id", label: "ID", type: "id" },

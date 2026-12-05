@@ -243,7 +243,7 @@ describe("through createServerSource", () => {
       signal,
     );
     expect(sent[0].text).toContain(
-      "WHERE t.status = $1::text AND t.name IS DISTINCT FROM $2 AND (t.name || ' ' || t.number::text) ILIKE $3 ORDER BY t.total ASC, t.id ASC",
+      "WHERE t.status = $1::text AND t.name IS DISTINCT FROM $2 AND (t.name ILIKE $3 OR t.note ILIKE $3) ORDER BY t.total ASC, t.id ASC",
     );
     expect(sent[0].values).toEqual(["open", "Ann", "%smith%"]);
   });

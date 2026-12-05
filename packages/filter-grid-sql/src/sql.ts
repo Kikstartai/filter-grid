@@ -132,21 +132,10 @@ function requireField(def: SqlGridDef, key: string): BaseFieldDef {
   return field;
 }
 
-function searchPart(field: BaseFieldDef, prefix: string): string {
-  const name = `${prefix}${identifier(field.key)}`;
-  const text =
-    field.type === "text" || field.type === "enum" ? name : `${name}::text`;
-  return field.nullable ? `coalesce(${text}, '')` : text;
-}
-
-export function searchExpression(def: SqlGridDef, prefix = ""): string {
-  return listSearchFields(def)
-    .map((key) => searchPart(requireField(def, key), prefix))
-    .join(" || ' ' || ");
-}
-
 export function assertDeclared(def: SqlGridDef, query: QueryState): void {
-  const problem = validateRead(def, query) ?? validateIndexedFields(def, query);
+  const problem = validateRead(def, query, (read) =>
+    validateIndexedFields(def, read),
+  );
   if (problem) {
     throw new SourceError(problem.code, problem.params);
   }
@@ -365,9 +354,11 @@ function filter(def: SqlGridDef, query: QueryState): Filtered {
   );
   const clauses = isCombineOr(query) ? anyOf(terms) : terms.flat();
   if (query.search !== null) {
-    const pattern = `%${escapeLike(query.search.trim())}%`;
+    const pattern = params.addText(`%${escapeLike(query.search.trim())}%`);
     clauses.push(
-      `(${searchExpression(def, `${TABLE_ALIAS}.`)}) ILIKE ${params.addText(pattern)}`,
+      either(
+        listSearchFields(def).map((key) => `${column(key)} ILIKE ${pattern}`),
+      ),
     );
   }
   return { params, clauses };

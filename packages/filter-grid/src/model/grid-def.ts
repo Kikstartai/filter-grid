@@ -157,8 +157,23 @@ export function getFieldLabel(def: BaseGridDef, key: string): string {
   return getField(def, key)?.label ?? key;
 }
 
+function isSearchType(type: FieldType): boolean {
+  return type === "text" || type === "enum";
+}
+
+// A term must match within one field, and PostgREST matches a column only as itself, so a search field is a text or choice field and the def is refused otherwise.
 export function listSearchFields(def: BaseGridDef): string[] {
-  return def.searchFields ?? [];
+  const keys = def.searchFields ?? [];
+  const unsearchable = keys.find((key) => {
+    const field = getField(def, key);
+    return !field || !isSearchType(field.type);
+  });
+  if (unsearchable !== undefined) {
+    throw new Error(
+      `search field "${unsearchable}" is not a text or enum field of grid "${def.id}"`,
+    );
+  }
+  return keys;
 }
 
 export function listFacetFields<F extends BaseFieldDef>(

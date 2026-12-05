@@ -42,12 +42,16 @@ export function listOrderKeys(def: BaseGridDef, query: QueryState): OrderKey[] {
   ];
 }
 
+// A source's own refusal runs after the values and before the grid's shape, so a refusal that names a field wins over the bare invalid_query.
 export function validateRead(
   def: BaseGridDef,
   query: QueryState,
+  validateSource: (query: QueryState) => Problem | null = () => null,
 ): Problem | null {
   const problem =
-    validateFilterOps(def, query) ?? validateQueryValues(def, query);
+    validateFilterOps(def, query) ??
+    validateQueryValues(def, query) ??
+    validateSource(query);
   if (problem) {
     return problem;
   }

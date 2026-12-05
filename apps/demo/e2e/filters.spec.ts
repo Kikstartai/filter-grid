@@ -216,7 +216,7 @@ test("search on the orders grid matches the customer name, and the server answer
   expect(await apiRows("q=mokoena&limit=1")).toHaveLength(1);
 });
 
-test("search on the in-memory grid matches, sorts and counts exactly", async ({
+test("search on the in-memory grid matches within one field, sorts and counts exactly", async ({
   page,
 }) => {
   await openGrid(page, "/memory");
@@ -251,10 +251,16 @@ test("search on the in-memory grid matches, sorts and counts exactly", async ({
     })
     .toBe(true);
 
-  await search(page, "123");
-  await expect(countValue(page)).toHaveAttribute("data-count", "1");
-  await expect(page.locator(".qg-cell[data-field=number]")).toHaveText(["123"]);
+  await search(page, "fix invoice");
+  const fixes = Number(await countValue(page).getAttribute("data-count"));
+  expect(fixes).toBeGreaterThan(0);
+  for (const title of await texts(page.locator(".qg-cell[data-field=title]"))) {
+    expect(title).toBe("Fix invoice export");
+  }
   await expect(total(page).first()).toHaveAttribute("data-total", "live");
+
+  await search(page, "mokoena fix");
+  await expect(countValue(page)).toHaveAttribute("data-count", "0");
 });
 
 test("customer picker", async ({ page }) => {

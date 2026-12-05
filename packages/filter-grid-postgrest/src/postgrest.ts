@@ -199,16 +199,11 @@ function filterTerm(def: BaseGridDef, filter: Filter): string {
   }
 }
 
-// PostgREST matches one column at a time, so the search tries each text search field on its own.
-function searchTerm(def: BaseGridDef, search: string): string | null {
-  const fields = listSearchFields(def)
-    .map((key) => requireField(def, key))
-    .filter((field) => field.type === "text" || field.type === "enum");
-  if (fields.length === 0) {
-    return null;
-  }
+function searchTerm(def: BaseGridDef, search: string): string {
   const pattern = likePattern(search.trim(), true, true);
-  return or(fields.map((field) => `${column(field.key)}.ilike.${pattern}`));
+  return or(
+    listSearchFields(def).map((key) => `${column(key)}.ilike.${pattern}`),
+  );
 }
 
 export function listConditions(def: BaseGridDef, query: QueryState): string[] {
@@ -219,8 +214,9 @@ export function listConditions(def: BaseGridDef, query: QueryState): string[] {
   const terms = query.filters.map((item) => filterTerm(def, item));
   const conditions =
     isCombineOr(query) && terms.length > 0 ? [or(terms)] : terms;
-  const search = query.search === null ? null : searchTerm(def, query.search);
-  return search ? [...conditions, search] : conditions;
+  return query.search === null
+    ? conditions
+    : [...conditions, searchTerm(def, query.search)];
 }
 
 export function toWhere(conditions: string[]): string | null {

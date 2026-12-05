@@ -431,7 +431,12 @@ export function createPostgrestSource(
   const laneField = def.laneField;
   const changeLane = async (id: string, to: string): Promise<GridRow> => {
     if (typeof lane === "object") {
-      return call<GridRow>(lane.rpc, { id, to });
+      const moved = await call<GridRow | GridRow[]>(lane.rpc, { id, to });
+      const row = Array.isArray(moved) ? moved[0] : moved;
+      if (!row) {
+        throw new SourceError("unknown_row", { id });
+      }
+      return row;
     }
     const key = column(def.key ?? "id");
     const response = await client
@@ -476,8 +481,8 @@ export function createPostgrestSource(
       .select(spec.select)
       .order(spec.order)
       .limit(spec.limit);
-    if (spec.filter) {
-      builder = builder.filter(...spec.filter);
+    if (spec.where) {
+      builder = builder.or(spec.where);
     }
     const found = answer(await builder.abortSignal(signal)) ?? [];
     return found.map((row) => ({

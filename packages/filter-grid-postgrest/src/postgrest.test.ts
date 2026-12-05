@@ -46,7 +46,10 @@ interface Call {
   filters: [string, string, unknown][];
 }
 
-function createFakeClient(answer: (call: Call) => PostgrestResponse<unknown>) {
+function createFakeClient(
+  answer: (call: Call) => PostgrestResponse<unknown>,
+  rpcAnswer: unknown = { saved: true, rows: [] },
+) {
   const calls: Call[] = [];
   const rpcs: [string, unknown][] = [];
   const builder = (call: Call): PostgrestFilterBuilder<GridRow[]> => {
@@ -101,7 +104,7 @@ function createFakeClient(answer: (call: Call) => PostgrestResponse<unknown>) {
     }),
     rpc: async (fn, args) => {
       rpcs.push([fn, args]);
-      return { data: { saved: true, rows: [] }, error: null };
+      return { data: rpcAnswer, error: null };
     },
   };
   return { client, calls, rpcs };
@@ -351,6 +354,29 @@ describe("the source", () => {
     ]);
   });
 
+  test("a lane move takes the row out of a set-returning function's answer", async () => {
+    const moved = { id: "1", status: "paid" };
+    const { client } = createFakeClient(
+      () => ({ data: [], error: null }),
+      [moved],
+    );
+    const { changeLane } = createPostgrestSource(
+      { ...DEF, laneField: "status" },
+      client,
+      { relation: "conformance_rows", changeLane: { rpc: "move_lane" } },
+    );
+    expect(await changeLane?.("1", "paid")).toEqual(moved);
+    const empty = createFakeClient(() => ({ data: [], error: null }), []);
+    const none = createPostgrestSource(
+      { ...DEF, laneField: "status" },
+      empty.client,
+      { relation: "conformance_rows", changeLane: { rpc: "move_lane" } },
+    );
+    await expect(none.changeLane?.("1", "paid")).rejects.toMatchObject({
+      code: "unknown_row",
+    });
+  });
+
   test("a day on a datetime reaches PostgREST as the grid zone's instants", async () => {
     const { client, calls } = createFakeClient(() => ({
       data: [],
@@ -393,10 +419,10 @@ describe("the source", () => {
     await options?.("name", { value: "c1" }, signal);
     await options?.("name", { query: "a" }, signal);
     expect(
-      calls.map(({ relation, select, filters, order, limit }) => ({
+      calls.map(({ relation, select, or, order, limit }) => ({
         relation,
         select,
-        filters,
+        or,
         order,
         limit,
       })),
@@ -404,21 +430,21 @@ describe("the source", () => {
       {
         relation: "people",
         select: "value:id,label:full_name",
-        filters: [["full_name", "ilike", '"*ac\\\\%*"']],
+        or: 'full_name.ilike."*ac\\\\%*"',
         order: [["seq", true]],
         limit: 20,
       },
       {
         relation: "people",
         select: "value:id,label:full_name",
-        filters: [["id", "eq", '"c1"']],
+        or: 'id.eq."c1"',
         order: [["seq", true]],
         limit: 1,
       },
       {
         relation: "people",
         select: "value:id,label:full_name",
-        filters: [],
+        or: undefined,
         order: [["seq", true]],
         limit: 20,
       },

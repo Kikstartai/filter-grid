@@ -11,7 +11,7 @@
   }
 
   .workspace-head {
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     gap: 10px;
   }
 
@@ -32,22 +32,15 @@
   }
 
   .workspace-head h1 {
-    flex: 1;
+    flex: 1 0 auto;
     order: 1;
-    min-width: 0;
     padding-inline-start: 10px;
-    overflow: hidden;
     font-size: 16px;
-    text-overflow: ellipsis;
     white-space: nowrap;
   }
 
   .workspace-head [data-part="theme-toggle"] {
     order: 2;
-  }
-
-  .workspace-head:has(> .language-nav) {
-    flex-wrap: wrap;
   }
 
   .workspace-head > .language-nav {

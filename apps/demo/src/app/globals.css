@@ -189,6 +189,12 @@ pre {
   min-height: 100dvh;
 }
 
+/* The library scrolls a narrow facet strip sideways; a shop's few categories wrap instead, so each one shows and takes a tap. */
+.workspace.storefront .qg-facet-list {
+  flex-wrap: wrap;
+  overflow-x: visible;
+}
+
 .workspace-head,
 .workspace-tools {
   display: flex;

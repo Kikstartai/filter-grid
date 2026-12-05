@@ -152,7 +152,7 @@ for (const size of [
   test.describe(`at ${size.width} by ${size.height}`, () => {
     test.use({ viewport: size });
 
-    test("the facets sit whole above the products, and nothing covers a card", async ({
+    test("every category and the heading show whole, the facets sit above the products, and nothing covers a card", async ({
       page,
     }) => {
       await page.goto("/storefront");
@@ -165,16 +165,25 @@ for (const size of [
       expect(strip.x + strip.width).toBeLessThanOrEqual(
         facets.x + facets.width + 0.5,
       );
-      const last = page.locator(".qg-facets .qg-facet").last();
-      await last.scrollIntoViewIfNeeded();
-      const [shown] = await listBoxes(page, ".qg-facets .qg-facet:last-child");
-      expect(shown.x).toBeGreaterThanOrEqual(strip.x - 0.5);
-      expect(shown.x + shown.width).toBeLessThanOrEqual(
-        strip.x + strip.width + 0.5,
-      );
-      expect(shown.y + shown.height).toBeLessThanOrEqual(
-        facets.y + facets.height + 0.5,
-      );
+      const viewport = page.viewportSize() ?? size;
+      for (const button of await listBoxes(page, ".qg-facets .qg-facet")) {
+        expect(button.x).toBeGreaterThanOrEqual(strip.x - 0.5);
+        expect(button.x + button.width).toBeLessThanOrEqual(
+          Math.min(strip.x + strip.width, viewport.width) + 0.5,
+        );
+        expect(button.y + button.height).toBeLessThanOrEqual(
+          facets.y + facets.height + 0.5,
+        );
+      }
+      const heading = page.getByRole("heading", { level: 1 });
+      await expect(heading).toHaveText("Storefront");
+      const [title] = await listBoxes(page, "h1");
+      expect(title.x + title.width).toBeLessThanOrEqual(viewport.width + 0.5);
+      expect(
+        await heading.evaluate(
+          (element) => element.scrollWidth <= element.clientWidth,
+        ),
+      ).toBe(true);
       const cards = await listBoxes(page, items);
       for (const brand of await listBoxes(
         page,

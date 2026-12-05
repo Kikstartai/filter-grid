@@ -156,7 +156,11 @@ export function useRowsState(): RowsState {
 
 // The grid says a refused query once, beside its rows; a summary of it would claim results it does not have.
 export function useRowsRefused(): boolean {
-  return useRowsState().status === "error";
+  const { rows } = useFilterGridState();
+  return useStoreValue(
+    rows.subscribe,
+    () => rows.getState().status === "error",
+  );
 }
 
 export function useCountState(): CountState {

@@ -2,7 +2,6 @@
 
 import {
   SegmentedControl,
-  SegmentedControlIndicator,
   SegmentedControlItem,
 } from "@ui-sdk/react/segmented-control";
 
@@ -16,16 +15,7 @@ import {
 } from "../provider/filter-grid-hooks.ts";
 import { FieldFrame } from "./field-frame.tsx";
 import { useFormat } from "./messages.tsx";
-import { useMounted } from "./use-mounted.ts";
-
-function CombineIndicator() {
-  // The indicator is measured in the browser, so one in the server HTML would jump to its item on hydration.
-  const mounted = useMounted();
-  if (!mounted) {
-    return null;
-  }
-  return <SegmentedControlIndicator />;
-}
+import { MountedIndicator } from "./mounted-indicator.tsx";
 
 export function CombineToggle() {
   const { source } = useFilterGridMeta();
@@ -60,7 +50,7 @@ function CombineControl() {
           }
         }}
       >
-        <CombineIndicator />
+        <MountedIndicator />
         <SegmentedControlItem value="and" data-combine="and">
           {format("match-all")}
         </SegmentedControlItem>

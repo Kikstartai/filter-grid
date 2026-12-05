@@ -2,7 +2,6 @@
 
 import {
   SegmentedControl,
-  SegmentedControlIndicator,
   SegmentedControlItem,
 } from "@ui-sdk/react/segmented-control";
 
@@ -11,7 +10,7 @@ import type { GridLayout } from "@kikstart/filter-grid";
 import { useFilterGridActions } from "../provider/filter-grid-context.tsx";
 import { useEditLock, useGridLayout } from "../provider/filter-grid-hooks.ts";
 import { useFormat } from "./messages.tsx";
-import { useMounted } from "./use-mounted.ts";
+import { MountedIndicator } from "./mounted-indicator.tsx";
 
 export interface LayoutOption {
   layout: GridLayout;
@@ -20,15 +19,6 @@ export interface LayoutOption {
 
 export interface LayoutSwitchProps {
   layouts: LayoutOption[];
-}
-
-function LayoutSwitchIndicator() {
-  // The indicator is measured in the browser, so one in the server HTML would jump to its item on hydration.
-  const mounted = useMounted();
-  if (!mounted) {
-    return null;
-  }
-  return <SegmentedControlIndicator />;
 }
 
 export function LayoutSwitch({ layouts }: LayoutSwitchProps) {
@@ -50,7 +40,7 @@ export function LayoutSwitch({ layouts }: LayoutSwitchProps) {
         }
       }}
     >
-      <LayoutSwitchIndicator />
+      <MountedIndicator />
       {layouts.map(({ layout, label }) => (
         <SegmentedControlItem
           key={layout}

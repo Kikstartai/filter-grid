@@ -1071,8 +1071,9 @@ export function useOfferedFilters(): Record<string, GridFilter> {
       const field = getField(def, filter.field);
       const offered =
         field !== null &&
-        listAllowedOps(source.capabilities, field.key).length > 0 &&
-        isFilterOffered(field, source.features, filter);
+        isFilterOffered(field, source.features, filter) &&
+        listFilterOps(listAllowedOps(source.capabilities, field.key), filter)
+          .length > 0;
       return offered ? [[filter.field, filter]] : [];
     }),
   );

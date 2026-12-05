@@ -4,12 +4,17 @@ import { Button } from "@ui-sdk/react/button";
 import type { MouseEvent } from "react";
 
 import {
+  getField,
   readRowKey,
   replaceUrlValues,
   resolveKeyField,
   toUrlValues,
   type BaseFieldDef,
+  type BaseGridDef,
+  type DataSourceCapabilities,
+  type GridLayout,
   type GridRow,
+  type RowsState,
 } from "@kikstart/filter-grid";
 
 import {
@@ -30,6 +35,7 @@ import {
 } from "./feed-notice.tsx";
 import type { GridCells } from "./fields.ts";
 import { useFormat } from "./messages.tsx";
+import { toRowWindow } from "./use-grid-feed.ts";
 
 const NO_CELLS: GridCells = {};
 
@@ -42,7 +48,7 @@ export interface PagedListProps {
 interface PagedCardProps {
   row: GridRow;
   title: BaseFieldDef;
-  badge: BaseFieldDef | undefined;
+  badge: BaseFieldDef | null;
   details: BaseFieldDef[];
   cells: GridCells;
 }
@@ -107,20 +113,31 @@ function LoadMore({ hasNext, loading, nextHref, onLoadMore }: LoadMoreProps) {
   );
 }
 
-function useNextHref(): string | null {
-  const { def, source, urlPrefix } = useFilterGridMeta();
-  const state = useRowsState();
-  const layout = useGridLayout();
+interface NextHrefInput {
+  def: BaseGridDef;
+  capabilities: DataSourceCapabilities;
+  urlPrefix: string;
+  state: RowsState;
+  layout: GridLayout;
+}
+
+function toNextHref({
+  def,
+  capabilities,
+  urlPrefix,
+  state,
+  layout,
+}: NextHrefInput): string | null {
   if (state.nextCursor === null) {
     return null;
   }
   return `?${replaceUrlValues(
     "",
-    source.capabilities,
+    capabilities,
     urlPrefix,
     toUrlValues(
       def,
-      source.capabilities,
+      capabilities,
       {
         query: { ...state.query, cursor: state.nextCursor },
         layout,
@@ -132,26 +149,27 @@ function useNextHref(): string | null {
 }
 
 export function PagedList({ titleField, badgeField, cells }: PagedListProps) {
-  const { def } = useFilterGridMeta();
+  const { def, source, urlPrefix } = useFilterGridMeta();
   const { loadMore } = useFilterGridActions();
   const formatGridProblem = useFormatGridProblem();
   const state = useRowsState();
-  const nextHref = useNextHref();
-  const { rows, hasNext } = state;
-  const fields = def.fields;
+  const layout = useGridLayout();
+  const nextHref = toNextHref({
+    def,
+    capabilities: source.capabilities,
+    urlPrefix,
+    state,
+    layout,
+  });
+  const feed = toRowWindow(state, loadMore, formatGridProblem);
+  const { rows, hasNext } = feed;
   const keyField = resolveKeyField(def);
-  const feed = {
-    rows,
-    loading: state.status === "loading",
-    error: state.error ? formatGridProblem(state.error) : null,
-    pages: state.pages,
-  };
-  const title = fields.find((field) => field.key === titleField);
+  const title = getField(def, titleField);
   if (isWindowBlank(feed) || !title) {
     return <FeedNotice {...feed} />;
   }
-  const badge = fields.find((field) => field.key === badgeField);
-  const details = fields.filter(
+  const badge = badgeField ? getField(def, badgeField) : null;
+  const details = def.fields.filter(
     (field) =>
       field.key !== titleField && field.key !== badgeField && !field.hidden,
   );

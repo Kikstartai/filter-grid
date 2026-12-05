@@ -46,8 +46,6 @@ import {
   type ReorderMode,
   type RowMove,
   type SortDirection,
-  type GridFilter,
-  type SortState,
   type BaseFieldDef,
 } from "@kikstart/filter-grid";
 
@@ -61,7 +59,7 @@ import {
   type GridColumn,
 } from "@kikstart/filter-grid";
 import { CellTooltipContent, createCellTooltip } from "./cell-tooltip.tsx";
-import { ColumnsPopover } from "./columns-menu.tsx";
+import { ColumnsMenu } from "./columns-menu.tsx";
 import {
   useFilterGridActions,
   useFilterGridMeta,
@@ -74,7 +72,6 @@ import {
   useFormatGridProblem,
   useQueryState,
   useReorderAvailability,
-  useRowsState,
 } from "../provider/filter-grid-hooks.ts";
 import { useTotalCells, type TotalCell } from "./count-display.tsx";
 import { useOfferedFilters } from "./field-filter.tsx";
@@ -160,7 +157,7 @@ export interface GridSelection {
   allMatching: boolean;
 }
 
-export interface GridReorder {
+interface GridReorder {
   mode: ReorderMode;
   reason?: string | null;
   error?: string | null;
@@ -174,15 +171,6 @@ interface GridModel extends RowWindow {
   onGroupLoadMore?: (key: string) => void;
   truncated?: boolean;
   resetKey?: unknown;
-  sorts?: SortState[];
-  sortableFields?: string[];
-  addableSortFields?: string[];
-  sortReasons?: Record<string, string>;
-  onSortChange?: (field: string, direction: SortDirection) => void;
-  onSortAdd?: (field: string, direction: SortDirection) => void;
-  onSortRemove?: (field: string) => void;
-  filters?: Record<string, GridFilter>;
-  activeFilters?: string[];
   onSelectionChange?: (selection: GridSelection) => void;
   selectionKey?: unknown;
   matchingCount?: string | null;
@@ -202,15 +190,15 @@ interface GridModelProps extends GridModel {
   children: ReactNode;
 }
 
-export interface DataGridToolbarProps {
+interface DataGridToolbarProps {
   children: ReactNode;
 }
 
-export interface DataGridSelectionProps {
+interface DataGridSelectionProps {
   children?: ReactNode;
 }
 
-export interface DataGridBodyProps {
+interface DataGridBodyProps {
   children?: ReactNode;
 }
 
@@ -294,7 +282,6 @@ interface DataGridContextValue {
   labelOf: (row: GridRow) => string;
   keyOf: (row: GridRow) => string;
   switchOrder: (row: GridRow) => void;
-  state: ColumnState[];
   update: (change: ColumnUpdate) => void;
   layout: GridLayout;
   setScroller: (element: HTMLDivElement | null) => void;
@@ -1212,7 +1199,7 @@ function GridFrame({ children, rail, keepRow, ...props }: GridFrameProps) {
   const locale = useLocale();
   const currency = useCurrency();
   const editing = use(GridEditContext);
-  const { state, layout: columnLayout, store } = useColumns();
+  const { layout: columnLayout, store } = useColumns();
   const update = (change: ColumnUpdate) =>
     store.setColumns(change(store.getColumns()));
   const columns: Column[] = columnLayout.map((column) => ({
@@ -1382,7 +1369,6 @@ function GridFrame({ children, rail, keepRow, ...props }: GridFrameProps) {
             switching.current = { key: keyOf(row), from: resetKey, pages: 0 };
             props.onReorderSwitch?.(row);
           },
-          state,
           update,
           layout,
           setScroller,
@@ -1565,11 +1551,6 @@ function DataGridStatus() {
   );
 }
 
-function DataGridColumnsMenu() {
-  const { props } = useDataGrid();
-  return <ColumnsPopover filterableFields={Object.keys(props.filters ?? {})} />;
-}
-
 const HEADER_CELL_STYLE = { ...LEAD_CELL_STYLE, zIndex: 3 };
 
 function ReorderHeaderCell() {
@@ -1652,21 +1633,13 @@ function GridTotalsRow({ totals }: GridTotalsRowProps) {
 }
 
 function DataGridBody({ children }: DataGridBodyProps) {
-  const { props, handle, update, layout, setScroller } = useDataGrid();
+  const { handle, update, layout, setScroller } = useDataGrid();
   const editing = use(GridEditContext);
   const [tooltip] = useState(createCellTooltip);
   const patch = (key: string, change: Partial<ColumnState>) =>
     update((current) => patchColumn(current, key, change));
   const controls: HeaderControls = {
-    sorts: props.sorts,
-    sortableFields: props.sortableFields,
-    addableSortFields: props.addableSortFields,
-    sortReasons: props.sortReasons,
-    onSortChange: props.onSortChange,
-    onSortAdd: props.onSortAdd,
-    onSortRemove: props.onSortRemove,
-    filters: props.filters,
-    activeFilters: props.activeFilters,
+    ...useHeaderQueryControls(),
     readOnly: editing?.readOnly,
     onPin: (key, pinned) => patch(key, { pinned }),
     onHide: (key) => patch(key, { visible: false }),
@@ -1730,7 +1703,7 @@ function DefaultPartsFrame({ children }: DataGridBodyProps) {
     <>
       <DataGridToolbar>
         <DataGridStatus />
-        <DataGridColumnsMenu />
+        <ColumnsMenu />
       </DataGridToolbar>
       <DataGridSelection />
       <DataGridBody>{children}</DataGridBody>
@@ -1826,7 +1799,7 @@ function useSortReasons(sortable: Set<string>): Record<string, string> {
   );
 }
 
-function useGridControls() {
+function useHeaderQueryControls() {
   const { def } = useFilterGridMeta();
   const query = useQueryState();
   const availability = useAvailability();
@@ -1834,8 +1807,6 @@ function useGridControls() {
   const sortable = listSortableKeys(def);
   const sortReasons = useSortReasons(sortable);
   return {
-    fields: def.fields,
-    keyField: resolveKeyField(def),
     sorts: query.sort,
     sortableFields: availability.sorts.filter((key) => sortable.has(key)),
     addableSortFields: availability.thenBy.filter((key) => sortable.has(key)),
@@ -1851,19 +1822,18 @@ function useGridControls() {
 }
 
 function FlatRoot({ children, ...host }: DataGridRootProps) {
+  const { def } = useFilterGridMeta();
   const rowWindow = useRowWindow();
-  const state = useRowsState();
-  const controls = useGridControls();
   const selection = useGridSelection();
   const reorder = useGridReorder();
   return (
     <GridModelRoot
       {...host}
-      {...controls}
+      fields={def.fields}
+      keyField={resolveKeyField(def)}
       {...rowWindow}
       {...selection}
       {...reorder}
-      resetKey={state.query}
     >
       {children}
     </GridModelRoot>
@@ -1955,7 +1925,6 @@ function GroupedRoot({ children, ...host }: DataGridRootProps) {
   const formatGridProblem = useFormatGridProblem();
   const locale = useLocale();
   const currency = useCurrency();
-  const controls = useGridControls();
   const { onSelectionChange, selectionKey } = useGridSelection();
   const [groupStore] = useState(() => createGroupStore(def, source, query));
   const state = useStoreValue(groupStore.subscribe, groupStore.getState);
@@ -1970,7 +1939,8 @@ function GroupedRoot({ children, ...host }: DataGridRootProps) {
   return (
     <GridModelRoot
       {...host}
-      {...controls}
+      fields={def.fields}
+      keyField={resolveKeyField(def)}
       onSelectionChange={onSelectionChange}
       selectionKey={selectionKey}
       rows={[]}
@@ -2047,7 +2017,7 @@ export const DataGrid = Object.assign(DefaultDataGrid, {
   Root: DataGridRoot,
   Toolbar: DataGridToolbar,
   Status: DataGridStatus,
-  ColumnsMenu: DataGridColumnsMenu,
+  ColumnsMenu,
   Selection: DataGridSelection,
   Body: DataGridBodyWithTotals,
   Totals: DataGridTotals,

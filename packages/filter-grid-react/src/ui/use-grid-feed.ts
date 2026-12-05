@@ -2,6 +2,8 @@
 
 import { useEffect } from "react";
 
+import type { Problem, RowsState } from "@kikstart/filter-grid";
+
 import {
   useFilterGridActions,
   useFilterGridState,
@@ -15,10 +17,15 @@ import type { RowWindow } from "./fields.ts";
 import type { GridSelection } from "./data-grid.tsx";
 import { useStoreValue } from "./use-store-value.ts";
 
-export function useRowWindow(): RowWindow {
-  const { loadMore } = useFilterGridActions();
-  const formatGridProblem = useFormatGridProblem();
-  const state = useRowsState();
+export interface FeedWindow extends RowWindow {
+  resetKey: unknown;
+}
+
+export function toRowWindow(
+  state: RowsState,
+  loadMore: () => void,
+  formatGridProblem: (problem: Problem) => string,
+): FeedWindow {
   return {
     rows: state.rows,
     hasNext: state.hasNext,
@@ -26,7 +33,13 @@ export function useRowWindow(): RowWindow {
     loading: state.status === "loading",
     error: state.error ? formatGridProblem(state.error) : null,
     pages: state.pages,
+    resetKey: state.query,
   };
+}
+
+export function useRowWindow(): FeedWindow {
+  const { loadMore } = useFilterGridActions();
+  return toRowWindow(useRowsState(), loadMore, useFormatGridProblem());
 }
 
 export function useGridSelection() {

@@ -48,6 +48,7 @@ import { FilterSidebar } from "./filter-sidebar.tsx";
 import {
   createFixtureValue,
   loadValue,
+  patchSource,
   renderGrid,
   renderLoaded,
   renderValue,
@@ -111,8 +112,7 @@ function withCapabilities(
   patch: Partial<DataSourceCapabilities>,
   def: BaseGridDef = FILTER_DEF,
 ): DataSource {
-  const source = createMemorySource(def, TEST_ROWS);
-  return { ...source, capabilities: { ...source.capabilities, ...patch } };
+  return patchSource(patch, def);
 }
 
 function withOps(
@@ -120,9 +120,8 @@ function withOps(
   ops: FilterOp[],
   refused: FilterOp[] = [],
 ): DataSource {
-  const { capabilities } = createMemorySource(FILTER_DEF, TEST_ROWS);
   return withCapabilities({
-    filterOps: { ...capabilities.filterOps, [key]: ops },
+    filterOps: { [key]: ops },
     allows: (query) =>
       !query.filters.some(
         (filter) => filter.field === key && refused.includes(filter.op),

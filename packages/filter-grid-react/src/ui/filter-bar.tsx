@@ -17,7 +17,6 @@ import {
   listAllowedOps,
   listFilterOps,
   listFilteredFields,
-  listGridFilters,
   listSortableFields,
   resolveSortType,
   SEARCH_MAX_LENGTH,
@@ -46,8 +45,8 @@ import { AddFilterMenu, resolveShownFilters } from "./add-filter-menu.tsx";
 import { CombineToggle } from "./combine-toggle.tsx";
 import {
   FieldFilter,
-  isFilterOffered,
   toInitialFilter,
+  useOfferedFilters,
 } from "./field-filter.tsx";
 import { FieldFrame, toReachableState } from "./field-frame.tsx";
 import type { ControlOption, ControlState } from "./fields.ts";
@@ -678,19 +677,11 @@ export function DefaultFilters() {
   const { def, source } = useFilterGridMeta();
   const query = useQueryState();
   const { dispatch } = useFilterGridActions();
+  const filterDefs = Object.values(useOfferedFilters());
   const [picked, setPicked] = useState<string[] | null>(null);
   const [dropping, setDropping] = useState<string[]>([]);
   const editing = useEditMode();
   const active = listFilteredFields(query);
-  const filterDefs = listGridFilters(def).filter((item) => {
-    const field = getField(def, item.field);
-    return (
-      field !== null &&
-      isFilterOffered(field, source.features, item) &&
-      listFilterOps(listAllowedOps(source.capabilities, item.field), item)
-        .length > 0
-    );
-  });
   if (dropping.some((key) => !active.includes(key))) {
     setDropping(dropping.filter((key) => active.includes(key)));
   }

@@ -11,13 +11,12 @@ import {
   type QueryScope,
   type QueryState,
 } from "@kikstart/filter-grid";
-import { createMemorySource } from "@kikstart/filter-grid/memory";
 
 import { StaticFilterGridProvider } from "../provider/filter-grid-provider.tsx";
 import { CardList } from "./card-list.tsx";
 import { FieldFilter } from "./field-filter.tsx";
 import { FilterBar, FilterChips } from "./filter-bar.tsx";
-import { renderGrid, renderLoaded } from "./grid.fixture.tsx";
+import { patchSource, renderGrid, renderLoaded } from "./grid.fixture.tsx";
 
 const DEF: BaseGridDef = {
   id: "files",
@@ -118,15 +117,7 @@ describe("an operator and its value editor", () => {
     ops: Record<string, FilterOp[]>,
     allows: (query: QueryState) => boolean = () => true,
   ): DataSource {
-    const source = createMemorySource(FILTER_DEF, ROWS);
-    return {
-      ...source,
-      capabilities: {
-        ...source.capabilities,
-        filterOps: { ...source.capabilities.filterOps, ...ops },
-        allows: (query) => allows(query) && source.capabilities.allows(query),
-      },
-    };
+    return patchSource({ filterOps: ops, allows }, FILTER_DEF, ROWS);
   }
 
   const sizeOps = { size: ["between", "gt", "not_between"] as FilterOp[] };

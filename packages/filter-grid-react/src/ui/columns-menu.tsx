@@ -22,10 +22,6 @@ import { useOfferedFilters } from "./field-filter.tsx";
 import { ColumnsIcon, PinIcon } from "./icons.tsx";
 import { useFormat } from "./messages.tsx";
 
-interface ColumnsPopoverProps {
-  filterableFields: string[];
-}
-
 interface ColumnToggleProps {
   column: ColumnState;
   label: string;
@@ -93,10 +89,7 @@ function ColumnToggle({
 }
 
 export function ColumnsMenu() {
-  return <ColumnsPopover filterableFields={Object.keys(useOfferedFilters())} />;
-}
-
-export function ColumnsPopover({ filterableFields }: ColumnsPopoverProps) {
+  const filterableFields = Object.keys(useOfferedFilters());
   const format = useFormat();
   const { def } = useFilterGridMeta();
   const { state: columns, store } = useColumns();

@@ -7,6 +7,7 @@ import {
   withScope,
   type BaseGridDef,
   type DataSource,
+  type DataSourceCapabilities,
   type GridRow,
   type ViewPersistence,
 } from "@kikstart/filter-grid";
@@ -30,6 +31,26 @@ export interface GridFixture {
   locale?: string;
   currency?: string;
   messages?: PartialMessages;
+}
+
+// A memory source with some capabilities changed: its filter ops merge per field, and allows narrows the memory source's own.
+export function patchSource(
+  patch: Partial<DataSourceCapabilities>,
+  def: BaseGridDef = TEST_GRID_DEF,
+  rows: GridRow[] = TEST_ROWS,
+): DataSource {
+  const source = createMemorySource(def, rows);
+  const { capabilities } = source;
+  const allows = patch.allows ?? (() => true);
+  return {
+    ...source,
+    capabilities: {
+      ...capabilities,
+      ...patch,
+      filterOps: { ...capabilities.filterOps, ...patch.filterOps },
+      allows: (query) => allows(query) && capabilities.allows(query),
+    },
+  };
 }
 
 export function createFixtureValue(
@@ -72,14 +93,25 @@ export function renderValue(
   );
 }
 
-// The rows, the count, the totals and the facets load before the render, as they would after the first paint.
+const SETTLE_TICK_LIMIT = 50;
+
+function nextTick(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+// The rows, the count, the totals and the facets load before the render, as they would after the first paint: the wait ends once a tick passes with no store changing.
 export async function loadValue(value: FilterGridContextValue): Promise<void> {
   const { rows, count, total, facet } = value.state;
+  let changed = true;
   for (const store of [rows, count, total, facet]) {
-    store.subscribe(() => undefined);
+    store.subscribe(() => {
+      changed = true;
+    });
   }
-  for (let tick = 0; tick < 5; tick += 1) {
-    await new Promise((resolve) => setTimeout(resolve, 0));
+  for (let tick = 0; changed && tick < SETTLE_TICK_LIMIT; tick += 1) {
+    changed = false;
+    await nextTick();
+    changed ||= rows.getState().status === "loading";
   }
 }
 

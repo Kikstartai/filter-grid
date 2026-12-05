@@ -13,7 +13,6 @@ import {
 } from "@kikstart/filter-grid";
 
 import { useFilterGridMeta } from "../provider/filter-grid-context.tsx";
-import { useRowsState } from "../provider/filter-grid-hooks.ts";
 import {
   FeedError,
   FeedNotice,
@@ -263,14 +262,12 @@ export interface CardListProps extends RowFeatureProps {
 
 export function CardList(host: CardListProps) {
   const { def } = useFilterGridMeta();
-  const state = useRowsState();
   const props = {
     ...host,
     ...useRowWindow(),
     ...useGridSelection(),
     fields: def.fields,
     keyField: resolveKeyField(def),
-    resetKey: state.query,
   };
   const { rows, onEndReached, titleField, badgeField, keyField } = props;
   const maxColumns = props.maxColumns ?? DEFAULT_CARD_COLUMNS;

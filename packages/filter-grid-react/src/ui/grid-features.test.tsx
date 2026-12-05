@@ -8,7 +8,6 @@ import type {
   GridRow,
   QueryState,
 } from "@kikstart/filter-grid";
-import { createMemorySource } from "@kikstart/filter-grid/memory";
 
 import {
   BadgeCell,
@@ -22,7 +21,7 @@ import { DataGrid, layoutGroups, type GridGroup } from "./data-grid.tsx";
 import { ExportButton } from "./export-button.tsx";
 import { TEST_GRID_DEF, TEST_ROWS } from "./fields.fixture.ts";
 import { SortControl } from "./filter-bar.tsx";
-import { renderLoaded } from "./grid.fixture.tsx";
+import { patchSource, renderLoaded } from "./grid.fixture.tsx";
 
 function render(element: ReactElement): string {
   return renderToStaticMarkup(element);
@@ -38,14 +37,7 @@ function refusing(
   rows: GridRow[],
   refuses: (query: QueryState) => boolean,
 ): DataSource {
-  const memory = createMemorySource(def, rows);
-  return {
-    ...memory,
-    capabilities: {
-      ...memory.capabilities,
-      allows: (query) => !refuses(query) && memory.capabilities.allows(query),
-    },
-  };
+  return patchSource({ allows: (query) => !refuses(query) }, def, rows);
 }
 
 describe("several sort columns", () => {
@@ -113,12 +105,8 @@ describe("several sort columns", () => {
     expect(control).toContain('aria-label="Then by"');
     expect(control).toContain('data-sort-then="number"');
     expect(control).toContain('aria-label="Number: Ascending"');
-    const memory = createMemorySource(TEST_GRID_DEF, TEST_ROWS);
     const plain = await renderLoaded(<SortControl />, {
-      source: {
-        ...memory,
-        capabilities: { ...memory.capabilities, thenByFields: [] },
-      },
+      source: patchSource({ thenByFields: [] }),
       queryString: "sort=total.desc",
     });
     expect(plain).not.toContain('data-sort="then"');

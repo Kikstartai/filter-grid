@@ -1,5 +1,5 @@
 | Request                           | Median   | Min      | Max      |
 | --------------------------------- | -------- | -------- | -------- |
-| First page                        | 240.1 ms | 200.1 ms | 299.0 ms |
-| A filter change (Status = Paid)   | 219.6 ms | 202.9 ms | 420.9 ms |
-| A sort change (Total, descending) | 260.8 ms | 203.4 ms | 373.4 ms |
+| First page                        | 206.8 ms | 199.7 ms | 221.2 ms |
+| A filter change (Status = Paid)   | 205.7 ms | 201.9 ms | 217.4 ms |
+| A sort change (Total, descending) | 204.1 ms | 201.9 ms | 221.2 ms |

@@ -80,11 +80,14 @@ test("resize by keyboard, and it persists", async ({ page }) => {
   await expectWidth(page, "customer_name", 260);
   await expect
     .poll(() =>
-      page.evaluate(
-        () => localStorage.getItem("filter-grid:orders:columns") ?? "",
-      ),
+      page.evaluate(() => {
+        const stored = JSON.parse(
+          localStorage.getItem("filter-grid:orders:columns") ?? "[]",
+        ) as { key: string; width: number }[];
+        return stored.find((column) => column.key === "customer_name")?.width;
+      }),
     )
-    .toContain("260");
+    .toBe(260);
   await page.reload();
   await expect(loaded(page)).toBeVisible();
   await expectWidth(page, "customer_name", 260);

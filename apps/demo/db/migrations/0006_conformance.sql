@@ -12,4 +12,4 @@ CREATE TABLE IF NOT EXISTS conformance_rows (
   labels text[]
 );
 
-GRANT SELECT ON conformance_rows TO anonymous, grid_reader;
+GRANT SELECT ON conformance_rows TO anonymous;

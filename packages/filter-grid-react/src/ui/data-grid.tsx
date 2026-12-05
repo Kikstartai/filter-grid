@@ -29,9 +29,7 @@ import {
   formatSum,
   formatValue,
   getField,
-  listAllowedOps,
   listFilteredFields,
-  listGridFilters,
   listSortableFields,
   listTotalFields,
   manualOrderAction,
@@ -48,6 +46,7 @@ import {
   type ReorderMode,
   type RowMove,
   type SortDirection,
+  type GridFilter,
   type SortState,
   type BaseFieldDef,
 } from "@kikstart/filter-grid";
@@ -55,11 +54,8 @@ import {
 import { FieldCell } from "./cells.tsx";
 import {
   clampWidth,
-  layoutColumns,
   patchColumn,
   reorderColumns,
-  defaultColumns,
-  normalizeColumns,
   type ColumnState,
   type ColumnUpdate,
   type GridColumn,
@@ -81,7 +77,7 @@ import {
   useRowsState,
 } from "../provider/filter-grid-hooks.ts";
 import { useTotalCells, type TotalCell } from "./count-display.tsx";
-import { FieldFilter, isFilterOffered } from "./field-filter.tsx";
+import { useOfferedFilters } from "./field-filter.tsx";
 import {
   FeedError,
   FeedNotice,
@@ -178,9 +174,6 @@ interface GridModel extends RowWindow {
   onGroupLoadMore?: (key: string) => void;
   truncated?: boolean;
   resetKey?: unknown;
-  columns?: ColumnState[];
-  onColumnsChange?: (columns: ColumnState[]) => void;
-  sort?: SortState | null;
   sorts?: SortState[];
   sortableFields?: string[];
   addableSortFields?: string[];
@@ -188,7 +181,7 @@ interface GridModel extends RowWindow {
   onSortChange?: (field: string, direction: SortDirection) => void;
   onSortAdd?: (field: string, direction: SortDirection) => void;
   onSortRemove?: (field: string) => void;
-  filters?: Record<string, ReactNode>;
+  filters?: Record<string, GridFilter>;
   activeFilters?: string[];
   onSelectionChange?: (selection: GridSelection) => void;
   selectionKey?: unknown;
@@ -1212,23 +1205,17 @@ interface GridFrameProps extends GridModelProps {
 }
 
 function GridFrame({ children, rail, keepRow, ...props }: GridFrameProps) {
-  const { fields, resetKey, selectionKey, onSelectionChange } = props;
+  const { resetKey, selectionKey, onSelectionChange } = props;
   const keyOf = (row: GridRow) => readRowKey({ key: props.keyField }, row);
   const grouped = props.groups ? layoutGroups(props.groups, keyOf) : null;
   const rows = grouped?.rows ?? props.rows;
   const locale = useLocale();
   const currency = useCurrency();
   const editing = use(GridEditContext);
-  const { state: storedColumns, store } = useColumns();
-  const state =
-    normalizeColumns(fields, storedColumns) ?? defaultColumns(fields);
+  const { state, layout: columnLayout, store } = useColumns();
   const update = (change: ColumnUpdate) =>
-    store.setColumns(
-      change(
-        normalizeColumns(fields, store.getColumns()) ?? defaultColumns(fields),
-      ),
-    );
-  const columns: Column[] = layoutColumns(fields, state).map((column) => ({
+    store.setColumns(change(store.getColumns()));
+  const columns: Column[] = columnLayout.map((column) => ({
     ...column,
     cell: props.cells?.[column.field.key] ?? null,
   }));
@@ -1671,7 +1658,6 @@ function DataGridBody({ children }: DataGridBodyProps) {
   const patch = (key: string, change: Partial<ColumnState>) =>
     update((current) => patchColumn(current, key, change));
   const controls: HeaderControls = {
-    sort: props.sort,
     sorts: props.sorts,
     sortableFields: props.sortableFields,
     addableSortFields: props.addableSortFields,
@@ -1841,7 +1827,7 @@ function useSortReasons(sortable: Set<string>): Record<string, string> {
 }
 
 function useGridControls() {
-  const { def, source } = useFilterGridMeta();
+  const { def } = useFilterGridMeta();
   const query = useQueryState();
   const availability = useAvailability();
   const { dispatch } = useFilterGridActions();
@@ -1859,23 +1845,7 @@ function useGridControls() {
     onSortAdd: (field: string, direction: SortDirection) =>
       dispatch({ type: "addSort", field, direction }),
     onSortRemove: (field: string) => dispatch({ type: "removeSort", field }),
-    filters: Object.fromEntries(
-      listGridFilters(def).flatMap((filter) => {
-        const field = getField(def, filter.field);
-        const offered =
-          field !== null &&
-          listAllowedOps(source.capabilities, field.key).length > 0 &&
-          isFilterOffered(field, source.features, filter);
-        return offered
-          ? [
-              [
-                filter.field,
-                <FieldFilter key={filter.field} field={field} def={filter} />,
-              ],
-            ]
-          : [];
-      }),
-    ),
+    filters: useOfferedFilters(),
     activeFilters: listFilteredFields(query),
   };
 }

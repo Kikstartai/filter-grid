@@ -1,10 +1,11 @@
-import type { ReactNode } from "react";
-
-import type { SortDirection, SortState } from "@kikstart/filter-grid";
+import type {
+  GridFilter,
+  SortDirection,
+  SortState,
+} from "@kikstart/filter-grid";
 
 export interface HeaderControls {
   readOnly?: Record<string, string>;
-  sort?: SortState | null;
   sorts?: SortState[];
   sortableFields?: string[];
   addableSortFields?: string[];
@@ -12,7 +13,7 @@ export interface HeaderControls {
   onSortChange?: (field: string, direction: SortDirection) => void;
   onSortAdd?: (field: string, direction: SortDirection) => void;
   onSortRemove?: (field: string) => void;
-  filters?: Record<string, ReactNode>;
+  filters?: Record<string, GridFilter>;
   activeFilters?: string[];
   onPin?: (key: string, pinned: boolean) => void;
   onHide?: (key: string) => void;
@@ -21,10 +22,7 @@ export interface HeaderControls {
 }
 
 export function listHeaderSorts(controls: HeaderControls): SortState[] {
-  if (controls.sorts) {
-    return controls.sorts;
-  }
-  return controls.sort ? [controls.sort] : [];
+  return controls.sorts ?? [];
 }
 
 export function flip(direction: SortDirection | null): SortDirection {

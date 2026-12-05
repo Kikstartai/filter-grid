@@ -40,7 +40,11 @@ function FacetCountText({ count }: FacetCountProps) {
   );
 }
 
-function FacetNote({ note }: { note: string | null }) {
+interface FacetNoteProps {
+  note: string | null;
+}
+
+function FacetNote({ note }: FacetNoteProps) {
   if (!note) {
     return null;
   }

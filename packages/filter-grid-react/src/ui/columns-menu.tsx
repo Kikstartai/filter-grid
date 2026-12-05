@@ -11,7 +11,6 @@ import {
 
 import {
   defaultColumns,
-  listGridFilters,
   patchColumn,
   type BaseFieldDef,
   type ColumnState,
@@ -19,6 +18,7 @@ import {
 
 import { useFilterGridMeta } from "../provider/filter-grid-context.tsx";
 import { useColumns } from "../provider/filter-grid-hooks.ts";
+import { useOfferedFilters } from "./field-filter.tsx";
 import { ColumnsIcon, PinIcon } from "./icons.tsx";
 import { useFormat } from "./messages.tsx";
 
@@ -93,12 +93,7 @@ function ColumnToggle({
 }
 
 export function ColumnsMenu() {
-  const { def } = useFilterGridMeta();
-  return (
-    <ColumnsPopover
-      filterableFields={listGridFilters(def).map((filter) => filter.field)}
-    />
-  );
+  return <ColumnsPopover filterableFields={Object.keys(useOfferedFilters())} />;
 }
 
 export function ColumnsPopover({ filterableFields }: ColumnsPopoverProps) {

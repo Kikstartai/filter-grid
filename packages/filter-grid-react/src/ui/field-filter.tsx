@@ -48,7 +48,10 @@ import { useState, type FormEvent } from "react";
 import {
   convertFilter,
   DATE_PRESETS,
+  getField,
   getFieldFilter,
+  listAllowedOps,
+  listGridFilters,
   hasFixedValues,
   labelKey,
   listFilterOps,
@@ -1058,6 +1061,20 @@ export function isFilterOffered(
     !isLookupField(own, filterDef?.control) ||
     features.options ||
     hasFixedValues(own)
+  );
+}
+
+export function useOfferedFilters(): Record<string, GridFilter> {
+  const { def, source } = useFilterGridMeta();
+  return Object.fromEntries(
+    listGridFilters(def).flatMap((filter) => {
+      const field = getField(def, filter.field);
+      const offered =
+        field !== null &&
+        listAllowedOps(source.capabilities, field.key).length > 0 &&
+        isFilterOffered(field, source.features, filter);
+      return offered ? [[filter.field, filter]] : [];
+    }),
   );
 }
 

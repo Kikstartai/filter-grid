@@ -26,6 +26,7 @@ import {
   pressNextSort,
   type HeaderControls,
 } from "./header-sorts.ts";
+import { FieldFilter } from "./field-filter.tsx";
 import { MoreIcon } from "./icons.tsx";
 import { useFormat, type Format } from "./messages.tsx";
 
@@ -304,7 +305,8 @@ interface HeaderFilterBodyProps {
 
 function HeaderFilterBody({ field, controls }: HeaderFilterBodyProps) {
   const format = useFormat();
-  if (!field) {
+  const filter = field ? controls.filters?.[field.key] : undefined;
+  if (!field || !filter) {
     return null;
   }
   return (
@@ -312,7 +314,7 @@ function HeaderFilterBody({ field, controls }: HeaderFilterBodyProps) {
       <PopoverTitle>
         {format("filter-field", { label: field.label })}
       </PopoverTitle>
-      {controls.filters?.[field.key]}
+      <FieldFilter field={field} def={filter} />
     </>
   );
 }

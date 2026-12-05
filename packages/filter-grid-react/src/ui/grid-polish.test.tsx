@@ -76,7 +76,15 @@ describe("the header menu items", () => {
       actions("status", true, {
         ...BASE,
         onPin: noop,
-        filters: { status: <span /> },
+        filters: {
+          status: {
+            field: "status",
+            label: "Status",
+            parked: false,
+            required: false,
+            initialValues: [],
+          },
+        },
       }),
     ).toEqual(["unpin", "filter"]);
   });

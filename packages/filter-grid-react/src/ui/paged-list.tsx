@@ -13,22 +13,12 @@ import {
 } from "../react/filter-grid-context.tsx";
 import { formatGridProblem } from "../react/filter-grid-format.ts";
 import { useGridLayout, useRowsState } from "../react/filter-grid-hooks.ts";
-import { toUrlValues } from "../react/url-state.ts";
+import { replaceUrlValues, toUrlValues } from "../react/url-state.ts";
 
 export type PagedListProps = Pick<
   BasePagedListProps,
   "titleField" | "badgeField" | "cells"
 >;
-
-function toHref(values: Record<string, string | string[] | null>): string {
-  const params = new URLSearchParams();
-  for (const [name, value] of Object.entries(values)) {
-    for (const item of [value ?? []].flat()) {
-      params.append(name, item);
-    }
-  }
-  return `?${params.toString()}`;
-}
 
 export function PagedList(props: PagedListProps) {
   const { def, source, urlPrefix } = useFilterGridMeta();
@@ -40,7 +30,10 @@ export function PagedList(props: PagedListProps) {
   const nextHref =
     state.nextCursor === null
       ? null
-      : toHref(
+      : `?${replaceUrlValues(
+          "",
+          source.capabilities,
+          urlPrefix,
           toUrlValues(
             def,
             source.capabilities,
@@ -51,7 +44,7 @@ export function PagedList(props: PagedListProps) {
             },
             urlPrefix,
           ),
-        );
+        )}`;
   return (
     <BasePagedList
       {...props}

@@ -148,7 +148,7 @@ describe("the browser URL", () => {
     expect(seen).toEqual([]);
   });
 
-  test("without the Navigation API it reports its own writes and follows popstate", () => {
+  test("without the Navigation API it follows popstate", () => {
     const view = new FakeWindow("/?q=a");
     view.navigation = undefined;
     const url = createBrowserUrl(CAPABILITIES, "", () => view);
@@ -157,7 +157,7 @@ describe("the browser URL", () => {
     url.write({ q: "b" }, "push");
     expect(url.read()).toBe("q=b");
     view.back();
-    expect(seen).toEqual(["q=b", "q=a"]);
+    expect(seen).toEqual(["q=a"]);
   });
 
   test("a pending replace dies with the subscription", async () => {

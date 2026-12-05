@@ -111,10 +111,44 @@ interface CardBodyProps extends CardContentProps {
   cells: GridCells;
 }
 
-function CardBody({ id, row, fields, cells, features }: CardBodyProps) {
+interface CardDetailsProps {
+  row: GridRow;
+  fields: BaseFieldDef[];
+  cells: GridCells;
+}
+
+export function CardDetails({ row, fields, cells }: CardDetailsProps) {
   const messages = useMessages();
   const locale = useLocale();
   const currency = useCurrency();
+  return (
+    <dl className="qg-card-details">
+      {fields.flatMap((field) => {
+        const text = formatCell(
+          messages,
+          field,
+          row[field.key] ?? null,
+          locale,
+          currency,
+        );
+        return text
+          ? [
+              <div key={field.key} className="qg-card-detail">
+                <dt>
+                  <bdi>{field.label}:</bdi>
+                </dt>
+                <dd>
+                  <CardValue field={field} row={row} cells={cells} />
+                </dd>
+              </div>,
+            ]
+          : [];
+      })}
+    </dl>
+  );
+}
+
+function CardBody({ id, row, fields, cells, features }: CardBodyProps) {
   const [title, badge, ...rest] = fields;
   return (
     <div className="qg-card">
@@ -136,29 +170,7 @@ function CardBody({ id, row, fields, cells, features }: CardBodyProps) {
         </span>
         <CardActions id={id} row={row} features={features} />
       </div>
-      <dl className="qg-card-details">
-        {rest.flatMap((field) => {
-          const text = formatCell(
-            messages,
-            field,
-            row[field.key] ?? null,
-            locale,
-            currency,
-          );
-          return text
-            ? [
-                <div key={field.key} className="qg-card-detail">
-                  <dt>
-                    <bdi>{field.label}:</bdi>
-                  </dt>
-                  <dd>
-                    <CardValue field={field} row={row} cells={cells} />
-                  </dd>
-                </div>,
-              ]
-            : [];
-        })}
-      </dl>
+      <CardDetails row={row} fields={rest} cells={cells} />
     </div>
   );
 }

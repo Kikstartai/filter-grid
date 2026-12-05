@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  useEffect,
-  useLayoutEffect,
-  useState,
-  useSyncExternalStore,
-  type ReactNode,
-} from "react";
+import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 
 import {
   createCountStore,
@@ -284,7 +278,6 @@ function useSavedViewsRestore({ value }: GridSession): void {
   }, [query, columns, views]);
 }
 
-// The address is read through an external store: the server, and a hydrating client, see the queryString prop, and the client moves to the real address right after.
 export function FilterGridProvider(props: FilterGridProviderProps) {
   const prefix = props.urlPrefix ?? "";
   const source = useScopedSource(props);
@@ -294,15 +287,10 @@ export function FilterGridProvider(props: FilterGridProviderProps) {
   const [serverQueryString] = useState(() =>
     normalizeQueryString(capabilities, props.queryString ?? "", prefix),
   );
-  const queryString = useSyncExternalStore(
-    url.subscribe,
-    url.read,
-    () => serverQueryString,
-  );
   const session = useGridSession(
     props,
     source,
-    queryString,
+    serverQueryString,
     (state, history) => {
       url.write(toUrlValues(def, capabilities, state, prefix), history);
     },
@@ -310,9 +298,15 @@ export function FilterGridProvider(props: FilterGridProviderProps) {
 
   // A layout effect runs before any child's effect, so a child that acts on mount finds the real address in the store, not the server's.
   useLayoutEffect(() => {
-    session.sync.navigate(url.read());
-  }, [session.sync, queryString, url]);
-  useEffect(() => session.sync.start(), [session.sync]);
+    const { sync } = session;
+    sync.navigate(url.read());
+    const stopSync = sync.start();
+    const stopUrl = url.subscribe(() => sync.navigate(url.read()));
+    return () => {
+      stopUrl();
+      stopSync();
+    };
+  }, [session, url]);
   useSavedViewsRestore(session);
 
   return (

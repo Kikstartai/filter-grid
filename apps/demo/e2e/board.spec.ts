@@ -42,6 +42,19 @@ async function laneCards(page: Page, lane: string, n: number) {
   ).slice(0, n);
 }
 
+// The move is saved after the card moves on screen, so a reload waits for the save to land.
+const savedMove = (page: Page) =>
+  page.waitForResponse((response) =>
+    /\/rpc\/move_order_(lane|rank)\b/.test(response.url()),
+  );
+
+async function moveByKeyboard(page: Page, card: string, key: string) {
+  await page.locator(`[data-card="${card}"]`).focus();
+  await page.keyboard.press("Space");
+  await page.keyboard.press(key);
+  await page.keyboard.press("Space");
+}
+
 async function openBoard(page: Page) {
   await open(page, BOARD);
   await expect(page.locator("[data-column]")).toHaveCount(7);
@@ -59,10 +72,7 @@ test("board moves by keyboard and pointer, and the lane counts follow", async ({
   const before = await laneCounts(page);
 
   const pending = await firstCard(page, "pending");
-  await page.locator(`[data-card="${pending}"]`).focus();
-  await page.keyboard.press("Space");
-  await page.keyboard.press("ArrowLeft");
-  await page.keyboard.press("Space");
+  await moveByKeyboard(page, pending, "ArrowLeft");
   await expect.poll(() => laneOf(page, pending)).toBe("paid");
   await expect
     .poll(async () => (await laneCounts(page)).pending)
@@ -157,23 +167,21 @@ test("journey 4: the layout switch opens the board, and a card dragged to anothe
   await expect(page).toHaveURL(/layout=board/);
   await expect(page.locator("[data-column]")).toHaveCount(7);
   const moving = await firstCard(page, "pending");
+  const saved = savedMove(page);
   await dragTo(
     page,
     page.locator(`[data-card="${moving}"]`),
     page.locator('[data-column="failed"] [data-card]').first(),
   );
   await expect.poll(() => laneOf(page, moving)).toBe("failed");
-  // The move is saved after the card moves on screen, so the reload waits for the save to land.
-  await page.waitForLoadState("networkidle");
+  await saved;
   await page.reload();
   await expect(page.locator("[data-column]")).toHaveCount(7);
   await expect.poll(() => laneOf(page, moving)).toBe("failed");
 
   // Failed goes back to pending, so the journey leaves the lanes as it found them.
-  await page.locator(`[data-card="${moving}"]`).focus();
-  await page.keyboard.press("Space");
-  await page.keyboard.press("ArrowLeft");
-  await page.keyboard.press("Space");
+  const restored = savedMove(page);
+  await moveByKeyboard(page, moving, "ArrowLeft");
   await expect.poll(() => laneOf(page, moving)).toBe("pending");
-  await page.waitForLoadState("networkidle");
+  await restored;
 });

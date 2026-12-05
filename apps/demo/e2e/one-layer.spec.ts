@@ -8,6 +8,7 @@ import {
   isOrdersRead,
   loaded,
   openGrid,
+  pick,
   test,
 } from "./fixtures";
 import { toRaisedRefusal } from "./grid-oracle";
@@ -64,10 +65,7 @@ test.describe("the one component layer, driven by hand", () => {
     page,
   }) => {
     await openGrid(page, "/orders");
-    await bar(page).locator('[data-filter="status_code"]').click();
-    await page.locator('[data-option="paid"]').click();
-    await page.locator('[data-option="shipped"]').click();
-    await page.keyboard.press("Escape");
+    await pick(page, "status_code", "paid", "shipped");
     const chip = chips(page).locator('[data-chip="filter:status_code:in"]');
     await expect(chip.locator("[data-value]")).toHaveCount(2);
     await expect(chip).toContainText("Paid");
@@ -116,10 +114,7 @@ test.describe("the one component layer, driven by hand", () => {
       page,
     }) => {
       await openGrid(page, `/localized/${code}`);
-      const input = bar(page).locator("[data-filter=search]:visible");
-      await input.click();
-      await page.keyboard.type("Ship audit log");
-      await page.keyboard.press("Enter");
+      await typeInto(page, "[data-filter=search]:visible", "Ship audit log");
       await expect(countValue(page)).toHaveText(one);
     });
   }

@@ -1,9 +1,7 @@
 import { offerAll } from "./sql-def.fixture.ts";
 import { describe, expect, test } from "bun:test";
 
-import type { QueryState } from "@kikstart/filter-grid";
-
-import { decodeCursor } from "@kikstart/filter-grid";
+import { decodeCursor, type QueryState } from "@kikstart/filter-grid";
 import { buildPageSql, buildRowSql, toPageResult } from "./sql.ts";
 import type { SqlGridDef } from "./sql-def.ts";
 

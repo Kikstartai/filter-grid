@@ -14,6 +14,26 @@ import { toRaisedRefusal } from "./grid-oracle";
 
 const chips = (page: Page) => page.locator("[data-part=filter-chips]:visible");
 
+async function readTotals(page: Page): Promise<number[]> {
+  const texts = await page
+    .locator('.qg-row .qg-cell[data-field="total"]')
+    .allTextContents();
+  return texts.map((text) => Number(text.replace(/[^\d.-]/g, "")));
+}
+
+function isSortedBy(values: number[], direction: string): boolean {
+  return (
+    values.length > 1 &&
+    values.every(
+      (value, index) =>
+        index === 0 ||
+        (direction === "asc"
+          ? value >= values[index - 1]
+          : value <= values[index - 1]),
+    )
+  );
+}
+
 async function typeInto(page: Page, selector: string, text: string) {
   await bar(page).locator(selector).click();
   await page.keyboard.type(text);
@@ -25,6 +45,7 @@ test.describe("the one component layer, driven by hand", () => {
     page,
   }) => {
     await openGrid(page, "/orders");
+    await expect(countValue(page)).toHaveAttribute("data-count", /^\d+$/);
     const before = await countValue(page).getAttribute("data-count");
     await typeInto(page, "[data-filter=search]", "Ava");
     await expect(page).toHaveURL(/[?&]q=Ava\b/);
@@ -66,13 +87,14 @@ test.describe("the one component layer, driven by hand", () => {
     await page.locator('[data-header-sort="total"]').click();
     await expect(page).toHaveURL(/sort=total\.(asc|desc)/);
     const first = new URL(page.url()).searchParams.get("sort") ?? "";
-    const opposite = first.endsWith("asc") ? "desc" : "asc";
+    const direction = first.endsWith("asc") ? "asc" : "desc";
+    const opposite = direction === "asc" ? "desc" : "asc";
     await expect(loaded(page)).toBeVisible();
+    await expect
+      .poll(async () => isSortedBy(await readTotals(page), direction))
+      .toBe(true);
     const sortChip = chips(page).locator('[data-chip="sort"]');
     const firstChip = await sortChip.textContent();
-    const firstTotals = await page
-      .locator('.qg-row .qg-cell[data-field="total"]')
-      .allTextContents();
     await page.locator('[data-header="total"]').hover();
     await page.locator('[data-header-menu="total"]').click();
     await page
@@ -82,10 +104,8 @@ test.describe("the one component layer, driven by hand", () => {
     await expect(page).toHaveURL(new RegExp(`sort=total\\.${opposite}`));
     await expect(sortChip).not.toHaveText(firstChip ?? "");
     await expect
-      .poll(() =>
-        page.locator('.qg-row .qg-cell[data-field="total"]').allTextContents(),
-      )
-      .not.toEqual(firstTotals);
+      .poll(async () => isSortedBy(await readTotals(page), opposite))
+      .toBe(true);
   });
 
   for (const [code, one] of [

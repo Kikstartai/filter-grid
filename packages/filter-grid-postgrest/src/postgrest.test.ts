@@ -284,6 +284,7 @@ describe("the source", () => {
       capped: true,
     });
     expect(calls[0].options).toEqual({ count: "estimated", head: true });
+    expect(calls[0].limit).toBe(0);
     await count?.({ ...query({}), exact: true }, signal);
     expect(calls[1].options).toEqual({ count: "exact", head: true });
   });

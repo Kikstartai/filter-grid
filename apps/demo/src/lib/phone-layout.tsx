@@ -18,7 +18,8 @@ export function PhoneDefaultLayout({ layout }: PhoneDefaultLayoutProps) {
     if (chosen || !matchMedia(PHONE_QUERY).matches) {
       return;
     }
-    setLayout(layout, "replace");
+    // A child's effect runs before the provider has read the address, so the layout waits until it has.
+    queueMicrotask(() => setLayout(layout, "replace"));
   }, [setLayout, layout]);
   return null;
 }

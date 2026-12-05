@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
 
 import type { Pool, PoolClient, QueryResultRow } from "pg";
@@ -13,8 +12,13 @@ interface Run {
   live: boolean;
 }
 
+// The marker reads no random value or clock, which Next refuses while it prerenders a page; the process's start time and id keep it apart from every other server's.
+const PROCESS_MARK = `${process.pid}-${Math.round(performance.timeOrigin)}`;
+let statementCount = 0;
+
 export function createStatementMarker(): string {
-  return `/* qg:${randomUUID()} */`;
+  statementCount += 1;
+  return `/* qg:${PROCESS_MARK}-${statementCount} */`;
 }
 
 // A cancel that arrives before the marked statement is active finds nothing, so it tries again until the statement has settled; the marker means it can never cancel another request's statement on a reused connection.

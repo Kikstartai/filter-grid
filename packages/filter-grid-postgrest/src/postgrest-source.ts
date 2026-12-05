@@ -335,7 +335,7 @@ export function createPostgrestSource(
   ): Promise<CountResult> => {
     const request = { ...buildPageRead(def, { ...query, cursor: null }, 0) };
     const response = await read(
-      { ...request, order: [], limit: null },
+      { ...request, order: [], limit: 0 },
       signal,
       exact ? "exact" : "estimated",
     );

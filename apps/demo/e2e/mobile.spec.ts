@@ -32,6 +32,19 @@ test("a phone opens the orders in the card list", async ({ page }) => {
   await expectNoSidewaysScroll(page);
 });
 
+test("a phone keeps the filters of a shared URL in the card list", async ({
+  page,
+}) => {
+  await openList(
+    page,
+    "/orders?f.status_code.in=paid&f.status_code.in=shipped",
+  );
+  await expect(page).toHaveURL(/layout=list/);
+  await expect(page).toHaveURL(
+    /f\.status_code\.in=paid&f\.status_code\.in=shipped/,
+  );
+});
+
 test("the grid features page stays in the grid on a phone", async ({
   page,
 }) => {

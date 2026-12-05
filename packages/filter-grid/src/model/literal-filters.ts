@@ -130,17 +130,20 @@ function resolveFilter(
   return resolveDayFilter(filter, edges);
 }
 
+function hasLiteralFilter(def: BaseGridDef, query: QueryState): boolean {
+  return query.filters.some((filter) => {
+    const field = getField(def, filter.field);
+    return field !== null && needsRewrite(field, filter);
+  });
+}
+
 function resolveFilters(
   def: BaseGridDef,
   query: QueryState,
   now: Date,
   timeZone: string,
 ): QueryState {
-  const literal = query.filters.some((filter) => {
-    const field = getField(def, filter.field);
-    return field !== null && needsRewrite(field, filter);
-  });
-  if (!literal) {
+  if (!hasLiteralFilter(def, query)) {
     return query;
   }
   const today = getZoneDay(now, timeZone);
@@ -180,6 +183,9 @@ function createResolver(
 ): (query: QueryState) => QueryState {
   let last: Resolved | null = null;
   return (query) => {
+    if (!hasLiteralFilter(def, query)) {
+      return query;
+    }
     const at = new Date();
     const day = getZoneDay(at, timeZone);
     const fresh =

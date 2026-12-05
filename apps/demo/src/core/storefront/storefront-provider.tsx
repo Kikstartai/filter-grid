@@ -1,19 +1,21 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
-import type { PageResult } from "@kikstart/filter-grid";
-import { createPostgrestSource } from "@kikstart/filter-grid-postgrest";
+import type { GridFunctions, PageResult } from "@kikstart/filter-grid";
 import { FilterGridProvider } from "@kikstart/filter-grid-react";
 import { FilterGridMessagesProvider } from "@kikstart/filter-grid-react/components";
 
-import { createBrowserDataApiClient } from "@/lib/data-api-browser";
-
+import { listStorefrontFacets, listStorefrontPage } from "./storefront-actions";
 import {
   STOREFRONT_GRID_DEF,
   STOREFRONT_PAGE_SIZE,
-  STOREFRONT_RELATION,
 } from "./storefront-grid-def";
+
+const STOREFRONT_FUNCTIONS: GridFunctions = {
+  rows: (query) => listStorefrontPage(query),
+  facets: (query) => listStorefrontFacets(query),
+};
 
 interface StorefrontProviderProps {
   queryString: string;
@@ -26,16 +28,11 @@ export function StorefrontProvider({
   initialPage,
   children,
 }: StorefrontProviderProps) {
-  const [server] = useState(() =>
-    createPostgrestSource(STOREFRONT_GRID_DEF, createBrowserDataApiClient(), {
-      relation: STOREFRONT_RELATION,
-    }),
-  );
   return (
     <FilterGridMessagesProvider locale="en-ZA" currency="ZAR">
       <FilterGridProvider
         def={STOREFRONT_GRID_DEF}
-        server={server}
+        server={STOREFRONT_FUNCTIONS}
         queryString={queryString}
         initialPage={initialPage}
         pageSize={STOREFRONT_PAGE_SIZE}

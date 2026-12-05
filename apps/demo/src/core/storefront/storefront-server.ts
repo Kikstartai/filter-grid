@@ -4,7 +4,12 @@ import {
   createServerSource,
   decodeQuery,
   normalizeQuery,
+  validateQueryValues,
+  type FacetCount,
+  type PageQuery,
   type PageResult,
+  type Problem,
+  type QueryState,
 } from "@kikstart/filter-grid";
 import { createSqlSource, type SqlGridDef } from "@kikstart/filter-grid-sql";
 
@@ -26,10 +31,10 @@ const STOREFRONT_SQL_DEF: SqlGridDef = {
   ],
 };
 
-const source = createServerSource(
-  STOREFRONT_GRID_DEF,
-  createSqlSource(STOREFRONT_SQL_DEF, executeReaderSql),
-);
+const STOREFRONT_TIMEOUT_MS = 10_000;
+
+const functions = createSqlSource(STOREFRONT_SQL_DEF, executeReaderSql);
+const source = createServerSource(STOREFRONT_GRID_DEF, functions);
 
 export async function readStorefrontPage(
   queryString: string,
@@ -42,6 +47,32 @@ export async function readStorefrontPage(
   return source.fetchPage(
     query,
     STOREFRONT_PAGE_SIZE,
-    AbortSignal.timeout(10_000),
+    AbortSignal.timeout(STOREFRONT_TIMEOUT_MS),
   );
+}
+
+export async function listStorefrontRows(
+  query: PageQuery,
+): Promise<PageResult | Problem> {
+  const problem = validateQueryValues(STOREFRONT_GRID_DEF, query);
+  if (problem) {
+    return problem;
+  }
+  return functions.rows(
+    { ...query, limit: Math.min(query.limit, STOREFRONT_PAGE_SIZE) },
+    AbortSignal.timeout(STOREFRONT_TIMEOUT_MS),
+  );
+}
+
+export async function listStorefrontFacetCounts(
+  query: QueryState,
+): Promise<FacetCount[] | Problem> {
+  const problem = validateQueryValues(STOREFRONT_GRID_DEF, query);
+  if (problem) {
+    return problem;
+  }
+  if (!functions.facets) {
+    return [];
+  }
+  return functions.facets(query, AbortSignal.timeout(STOREFRONT_TIMEOUT_MS));
 }

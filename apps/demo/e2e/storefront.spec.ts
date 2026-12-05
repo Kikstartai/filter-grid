@@ -26,17 +26,93 @@ test.describe("without script", () => {
   });
 });
 
-test("with script, Load more appends the next page in place", async ({
+function recordRequests(page: import("@playwright/test").Page): string[] {
+  const requests: string[] = [];
+  page.on("request", (request) => requests.push(request.url()));
+  return requests;
+}
+
+function listDataApiRequests(
+  page: import("@playwright/test").Page,
+  requests: string[],
+): string[] {
+  const origin = new URL(page.url()).origin;
+  return requests.filter((request) => {
+    const url = new URL(request);
+    return (
+      (url.protocol.startsWith("http") && url.origin !== origin) ||
+      url.pathname === "/api/data-token"
+    );
+  });
+}
+
+test("with script, Load more appends the next page from the server, with no Data API request", async ({
   page,
 }) => {
+  const requests = recordRequests(page);
   await page.goto("/storefront");
   await expect(page.locator(items)).toHaveCount(24);
-  await page.locator(loadMore).click();
+  await page.getByRole("button", { name: "Load more" }).click();
   await expect(page.locator(items)).toHaveCount(48);
   await expect(page).toHaveURL(/\/storefront$/);
   await expect(page.locator("[data-status=loaded]")).toHaveText(
     "48 rows loaded in 2 keyset pages",
   );
+  expect(listDataApiRequests(page, requests)).toEqual([]);
+});
+
+test("a category keeps every page filtered, with no Data API request", async ({
+  page,
+}) => {
+  const requests = recordRequests(page);
+  await page.goto("/storefront");
+  await expect(page.locator(items)).toHaveCount(24);
+  const facets = page.getByRole("group", { name: "Category" });
+  const lighting = facets.getByRole("button", { name: /^Lighting/ });
+  await lighting.click();
+  await expect(lighting).toHaveAttribute("aria-pressed", "true");
+  await expect(page).toHaveURL(/f\.category\.in=lighting/);
+  await expect(page.locator(`${items} .qg-badge`).first()).toHaveAttribute(
+    "data-value",
+    "lighting",
+  );
+  await expect(page.locator(items)).toHaveCount(24);
+  await page.getByRole("button", { name: "Load more" }).click();
+  await expect(page.locator(items)).toHaveCount(48);
+  const badges = await page
+    .locator(`${items} .qg-badge`)
+    .evaluateAll((elements) =>
+      elements.map((element) => element.getAttribute("data-value")),
+    );
+  expect(new Set(badges)).toEqual(new Set(["lighting"]));
+  await expect(page.locator(loadMore)).toHaveCount(0);
+  expect(listDataApiRequests(page, requests)).toEqual([]);
+});
+
+test.describe("at phone width", () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+
+  test("Tab reaches Load more and Enter loads the next page", async ({
+    page,
+  }) => {
+    await page.goto("/storefront");
+    await expect(page.locator(items)).toHaveCount(24);
+    const more = page.getByRole("button", { name: "Load more" });
+    for (let step = 0; step < 60; step += 1) {
+      await page.keyboard.press("Tab");
+      if (
+        await more.evaluate((element) => element === document.activeElement)
+      ) {
+        break;
+      }
+    }
+    await expect(more).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.locator(items)).toHaveCount(48);
+    await expect(page.locator("[data-status=loaded]")).toHaveText(
+      "48 rows loaded in 2 keyset pages",
+    );
+  });
 });
 
 interface Box {

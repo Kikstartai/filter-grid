@@ -87,7 +87,7 @@ Before using ui-sdk, follow the ui-sdk skill if it's installed (`.agents/skills/
 ## Demo
 
 - The orders grid is the reference server grid, on `createPostgrestSource` over the `orders_grid` view of the Neon Data API. The browser asks `/api/data-token` for a short token signed with `role: anonymous`, and the Data API checks it against `/.well-known/jwks.json`; the public key is committed and the private key lives only in `.env.local`. The anonymous role may read the grid's views and call the security-definer `move_order_lane` and `move_order_rank`, and nothing else; all of it is in `apps/demo/db/migrations`.
-- `/storefront` renders its first page on the server with `createSqlSource` under the read-only `grid_reader` role, and Load more continues through the Data API from the same cursor. `ORDERS_SERVER_DEF` (the orders def with `ORDER_INDEXES`) is what `test:db` runs the SQL source on.
+- `/storefront` renders its first page on the server with `createSqlSource` under the read-only `grid_reader` role, and every later page (Load more, a category) comes from the same SQL source through server actions: one source per grid, so one cursor. `ORDERS_SERVER_DEF` (the orders def with `ORDER_INDEXES`) is what `test:db` runs the SQL source on.
 - The conformance cases run through the memory source in unit tests and through the SQL source and the Data API in `test:db`.
 - Verify runtime changes with `/verify`, following `.agents/skills/verify/SKILL.md`.
 - Never force a subtree dynamic to satisfy the framework (`connection()`, `noStore`, `force-dynamic`, an `AtRequest`-style wrapper). A page renders static unless it reads real request data, and if a build complains, fix the cause, not the symptom.

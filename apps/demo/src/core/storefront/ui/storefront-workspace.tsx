@@ -21,9 +21,10 @@ export async function StorefrontWorkspace({
         <h1>Storefront</h1>
       </header>
       <p className="workspace-note">
-        A product list rendered on the server: Postgres answers the first page
-        in the HTML, so it reads without script and links to the next page. With
-        script, Load more appends the next page through the Neon Data API.
+        A product list read on the server: Postgres answers the first page in
+        the HTML, so it reads without script and links to the next page. With
+        script, Load more and the categories ask the same SQL source through
+        server actions.
       </p>
       <StorefrontProvider queryString={queryString} initialPage={page}>
         <div className="workspace-body">

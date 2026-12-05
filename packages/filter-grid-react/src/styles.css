@@ -401,6 +401,7 @@
 
 :where(.qg-grid-toolbar) {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: calc(var(--ui-spacing) * 2);
@@ -419,7 +420,7 @@
 
 :where(.qg-grid-toolbar) > :where(.qg-status) {
   flex: 1 1 0%;
-  min-inline-size: 0;
+  min-inline-size: min-content;
 }
 
 :where(.qg-status-feed, .qg-status-sheet) {
@@ -917,11 +918,8 @@
 }
 
 :where(.qg-export-error) {
-  overflow: hidden;
   color: var(--ui-destructive);
   font-size: calc(var(--ui-font-size) - 0.125rem);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 :where(.qg-cell.qg-reorder-cell, .qg-cell.qg-actions-cell),

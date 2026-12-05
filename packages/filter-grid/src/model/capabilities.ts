@@ -13,6 +13,7 @@ import {
   isLiteralOp,
   listFieldOps,
   resolveFilterType,
+  resolveGroupOp,
   type FilterOp,
 } from "./operators.ts";
 import { GROUP_MAX, SORT_MAX, type QueryState } from "./query-state.ts";
@@ -129,12 +130,10 @@ function hasValidSort(query: QueryState, thenBy: string[]): boolean {
   );
 }
 
-// The operators a group's rows are read with, which a grouping field takes whether or not it is one of the grid's filters.
 function listGroupOps(field: BaseFieldDef): FilterOp[] {
-  const filterType = resolveFilterType(field);
-  const equal: FilterOp =
-    filterType === "choice" || filterType === "array" ? "in" : "eq";
-  return field.nullable ? [equal, "blank"] : [equal];
+  return field.nullable
+    ? [resolveGroupOp(field), "blank"]
+    : [resolveGroupOp(field)];
 }
 
 function hasFilterOps(

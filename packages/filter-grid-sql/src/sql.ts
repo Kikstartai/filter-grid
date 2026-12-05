@@ -201,7 +201,7 @@ export class Params {
   }
 }
 
-export function escapeLike(value: string): string {
+function escapeLike(value: string): string {
   return value.replace(/[\\%_]/g, (match) => `\\${match}`);
 }
 
@@ -520,15 +520,6 @@ export function buildRowSql(def: SqlGridDef, id: string): SqlQuery {
   const params = new Params();
   return {
     text: `SELECT ${selectList(def)} FROM ${from(def)} WHERE ${column(keyField.key)} = ${params.add(id, keyField)}`,
-    values: params.values,
-  };
-}
-
-export function buildRowsSql(def: SqlGridDef, ids: string[]): SqlQuery {
-  const keyField = requireField(def, resolveKeyField(def));
-  const params = new Params();
-  return {
-    text: `SELECT ${selectList(def)} FROM ${from(def)} WHERE ${column(keyField.key)} = ANY(${params.addList(ids, keyField)})`,
     values: params.values,
   };
 }

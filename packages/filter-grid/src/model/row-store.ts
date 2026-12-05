@@ -1,6 +1,5 @@
-import type { DataSource } from "./data-source.ts";
+import type { DataSource, PageResult } from "./data-source.ts";
 import type { Listener } from "./store.ts";
-import type { PageResult } from "./data-source.ts";
 import { readRowKey, type GridRow } from "./grid-def.ts";
 import type { QueryState } from "./query-state.ts";
 import {
@@ -51,16 +50,10 @@ function initialRowsState(query: QueryState): RowsState {
   };
 }
 
-function seededRowsState(query: QueryState, page: PageResult): RowsState {
-  return {
-    query,
-    rows: page.rows,
-    status: "idle",
-    hasNext: page.nextCursor !== null,
-    nextCursor: page.nextCursor,
-    pages: 1,
-    error: null,
-  };
+function toCursorState(
+  nextCursor: string | null,
+): Pick<RowsState, "nextCursor" | "hasNext"> {
+  return { nextCursor, hasNext: nextCursor !== null };
 }
 
 export function createRowStore(
@@ -70,22 +63,27 @@ export function createRowStore(
   initialPage?: PageResult,
 ): RowStore {
   const def = queryStore.def;
-  const store = createStore(
+  const initial = initialRowsState(queryStore.getQuery());
+  const store = createStore<RowsState>(
     initialPage
-      ? seededRowsState(queryStore.getQuery(), initialPage)
-      : initialRowsState(queryStore.getQuery()),
+      ? {
+          ...initial,
+          rows: initialPage.rows,
+          ...toCursorState(initialPage.nextCursor),
+          pages: 1,
+        }
+      : initial,
   );
   const begin = createAbortable();
   const insertedIds = new Set<string>();
   let started = false;
-  let nextCursor: string | null = initialPage?.nextCursor ?? null;
 
   const set = (patch: Partial<RowsState>) =>
     store.set({ ...store.get(), ...patch });
 
   let kept: Pick<RowsState, "rows" | "pages"> = {
-    rows: initialPage?.rows ?? [],
-    pages: initialPage ? 1 : 0,
+    rows: store.get().rows,
+    pages: store.get().pages,
   };
 
   const isSettled = () => !started || store.get().status !== "loading";
@@ -109,14 +107,13 @@ export function createRowStore(
     store.set({ ...base, status: "loading", error: null });
     try {
       const page = await source.fetchPage(
-        { ...query, cursor: nextCursor },
+        { ...query, cursor: base.pages === 0 ? query.cursor : base.nextCursor },
         pageSize,
         controller.signal,
       );
       if (controller.signal.aborted) {
         return;
       }
-      nextCursor = page.nextCursor;
       const fresh = page.rows.filter(
         (row) => !insertedIds.has(readRowKey(def, row)),
       );
@@ -124,8 +121,7 @@ export function createRowStore(
       set({
         rows: state.rows.concat(fresh),
         status: "idle",
-        hasNext: page.nextCursor !== null,
-        nextCursor: page.nextCursor,
+        ...toCursorState(page.nextCursor),
         pages: state.pages + 1,
       });
       kept = { rows: store.get().rows, pages: store.get().pages };
@@ -137,17 +133,15 @@ export function createRowStore(
       set({
         status: "error",
         error: toProblem(error),
-        ...(refusedFirst ? { ...kept, hasNext: false, nextCursor: null } : {}),
+        ...(refusedFirst ? { ...kept, ...toCursorState(null) } : {}),
       });
     }
   };
 
   // A refused first page keeps the rows the last answered query showed, so a refusal never blanks the grid.
   const restart = () => {
-    const initial = initialRowsState(queryStore.getQuery());
     insertedIds.clear();
-    nextCursor = initial.query.cursor;
-    void load(initial);
+    void load(initialRowsState(queryStore.getQuery()));
   };
 
   const follow = () => {

@@ -137,15 +137,12 @@ function hasLiteralFilter(def: BaseGridDef, query: QueryState): boolean {
   });
 }
 
-function resolveFilters(
+function rewriteFilters(
   def: BaseGridDef,
   query: QueryState,
   now: Date,
   timeZone: string,
 ): QueryState {
-  if (!hasLiteralFilter(def, query)) {
-    return query;
-  }
   const today = getZoneDay(now, timeZone);
   const edges = createDayEdges(timeZone);
   return {
@@ -157,6 +154,18 @@ function resolveFilters(
         : filter;
     }),
   };
+}
+
+function resolveFilters(
+  def: BaseGridDef,
+  query: QueryState,
+  now: Date,
+  timeZone: string,
+): QueryState {
+  if (!hasLiteralFilter(def, query)) {
+    return query;
+  }
+  return rewriteFilters(def, query, now, timeZone);
 }
 
 // Without a clock a period is resolved against a fixed day in UTC: what is checked is the filter's shape, not which instants it holds.
@@ -183,21 +192,20 @@ function createResolver(
 ): (query: QueryState) => QueryState {
   let last: Resolved | null = null;
   return (query) => {
-    if (!hasLiteralFilter(def, query)) {
+    const seen = last !== null && last.filters === query.filters;
+    if (!seen && !hasLiteralFilter(def, query)) {
       return query;
     }
     const at = new Date();
     const day = getZoneDay(at, timeZone);
-    const fresh =
-      last !== null && last.filters === query.filters && last.day === day;
-    if (!fresh) {
+    if (last === null || !seen || last.day !== day) {
       last = {
         filters: query.filters,
         day,
-        query: toLiteralQuery(def, query, at, timeZone),
+        query: rewriteFilters(def, query, at, timeZone),
       };
     }
-    const { filters } = (last as Resolved).query;
+    const { filters } = last.query;
     return filters === query.filters ? query : { ...query, filters };
   };
 }

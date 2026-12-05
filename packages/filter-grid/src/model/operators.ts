@@ -141,3 +141,9 @@ export function isLiteralOp(field: BaseFieldDef, op: FilterOp): boolean {
       listFixedValues(field) !== null)
   );
 }
+
+// A set field takes its value as a one-item list; every other filter type takes equals, the operator its equality index answers.
+export function resolveGroupOp(field: BaseFieldDef): "in" | "eq" {
+  const filterType = resolveFilterType(field);
+  return filterType === "choice" || filterType === "array" ? "in" : "eq";
+}

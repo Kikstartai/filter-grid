@@ -27,9 +27,6 @@ export {
   type TextIndexDef,
 } from "./sql-def.ts";
 export {
-  buildRowSql,
-  buildRowsSql,
-  escapeLike,
   identifier,
   isIdentifier,
   type SqlQuery,

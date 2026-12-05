@@ -13,7 +13,7 @@ import {
   type QueryState,
 } from "./query-state.ts";
 import { createAbortable, isAbort, type LoadStatus } from "./load.ts";
-import { resolveFilterType } from "./operators.ts";
+import { resolveFilterType, resolveGroupOp } from "./operators.ts";
 import { toProblem, type Problem } from "./problems.ts";
 import { createQueryStore } from "./query-store.ts";
 import { createRowStore, type RowStore } from "./row-store.ts";
@@ -96,14 +96,12 @@ export function getGroupQuery(
   };
 }
 
-// A set field takes its value as a one-item list; every other filter type takes equals, the operator its equality index answers.
 export function toGroupFilter(field: BaseFieldDef, value: string): Filter {
   const { key } = field;
   if (value === BLANK_GROUP) {
     return { field: key, op: "blank" };
   }
-  const filterType = resolveFilterType(field);
-  return filterType === "choice" || filterType === "array"
+  return resolveGroupOp(field) === "in"
     ? { field: key, op: "in", values: [value] }
     : { field: key, op: "eq", value };
 }

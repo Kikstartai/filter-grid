@@ -291,7 +291,6 @@ export {
   isManualOrder,
   manualOrderAction,
   numberRows,
-  ORDER_DIGITS,
   placeBetween,
   REORDER_CODES,
   reorderRows,

@@ -16,9 +16,9 @@ import {
   type EditRowView,
   type EditorProps,
   type GridEditing,
-} from "../../components/grid-edit.ts";
-import { useLocale, useFormat } from "../../components/messages.tsx";
-import { useStoreValue } from "../../components/use-store-value.ts";
+} from "../../ui/grid-edit.ts";
+import { useLocale, useFormat } from "../../ui/messages.tsx";
+import { useStoreValue } from "../../ui/use-store-value.ts";
 import { useFilterGridMeta } from "../../provider/filter-grid-context.tsx";
 import { useQueryState } from "../../provider/filter-grid-hooks.ts";
 import { CellInput } from "../components/cell-input.tsx";

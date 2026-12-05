@@ -9,21 +9,21 @@ import {
   PopoverTrigger,
 } from "@ui-sdk/react/popover";
 
-import type { BaseFieldDef } from "@kikstart/filter-grid";
-
 import {
   defaultColumns,
+  listGridFilters,
   patchColumn,
+  type BaseFieldDef,
   type ColumnState,
 } from "@kikstart/filter-grid";
+
+import { useFilterGridMeta } from "../provider/filter-grid-context.tsx";
+import { useColumns } from "../provider/filter-grid-hooks.ts";
 import { ColumnsIcon, PinIcon } from "./icons.tsx";
 import { useFormat } from "./messages.tsx";
 
-export interface ColumnsMenuProps {
-  fields: BaseFieldDef[];
-  filterableFields?: string[];
-  columns: ColumnState[];
-  onColumnsChange: (columns: ColumnState[]) => void;
+interface ColumnsPopoverProps {
+  filterableFields: string[];
 }
 
 interface ColumnToggleProps {
@@ -92,13 +92,21 @@ function ColumnToggle({
   );
 }
 
-export function ColumnsMenu({
-  fields,
-  filterableFields = [],
-  columns,
-  onColumnsChange,
-}: ColumnsMenuProps) {
+export function ColumnsMenu() {
+  const { def } = useFilterGridMeta();
+  return (
+    <ColumnsPopover
+      filterableFields={listGridFilters(def).map((filter) => filter.field)}
+    />
+  );
+}
+
+export function ColumnsPopover({ filterableFields }: ColumnsPopoverProps) {
   const format = useFormat();
+  const { def } = useFilterGridMeta();
+  const { state: columns, store } = useColumns();
+  const fields = def.fields;
+  const onColumnsChange = store.setColumns;
   const fieldOf = (key: string) =>
     fields.find((field) => field.key === key) ?? null;
   return (

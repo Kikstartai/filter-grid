@@ -7,10 +7,13 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 
 import {
   readRowKey,
+  resolveKeyField,
   type GridRow,
   type BaseFieldDef,
 } from "@kikstart/filter-grid";
 
+import { useFilterGridMeta } from "../provider/filter-grid-context.tsx";
+import { useRowsState } from "../provider/filter-grid-hooks.ts";
 import {
   FeedError,
   FeedNotice,
@@ -33,6 +36,7 @@ import {
   type RowFeatureProps,
   type RowSelectionProps,
 } from "./row-features.tsx";
+import { useGridSelection, useRowWindow } from "./use-grid-feed.ts";
 import { useLatest } from "./use-latest.ts";
 import { useVirtualItems } from "./use-virtual-items.ts";
 
@@ -249,18 +253,25 @@ function CardLine(props: CardLineProps) {
   );
 }
 
-export interface CardListProps
-  extends RowWindow, RowFeatureProps, RowSelectionProps {
-  fields: BaseFieldDef[];
+export interface CardListProps extends RowFeatureProps {
   cells?: GridCells;
   titleField: string;
   badgeField: string;
-  keyField?: string;
   maxColumns?: number;
-  resetKey?: unknown;
+  selectionActions?: RowSelectionProps["selectionActions"];
 }
 
-export function CardList(props: CardListProps) {
+export function CardList(host: CardListProps) {
+  const { def } = useFilterGridMeta();
+  const state = useRowsState();
+  const props = {
+    ...host,
+    ...useRowWindow(),
+    ...useGridSelection(),
+    fields: def.fields,
+    keyField: resolveKeyField(def),
+    resetKey: state.query,
+  };
   const { rows, onEndReached, titleField, badgeField, keyField } = props;
   const maxColumns = props.maxColumns ?? DEFAULT_CARD_COLUMNS;
   const [fit, setFit] = useState(1);

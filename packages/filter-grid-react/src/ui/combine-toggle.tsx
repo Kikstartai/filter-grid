@@ -6,17 +6,17 @@ import {
   SegmentedControlItem,
 } from "@ui-sdk/react/segmented-control";
 
-import type { Combinator } from "@kikstart/filter-grid";
-
+import {
+  useFilterGridActions,
+  useFilterGridMeta,
+} from "../provider/filter-grid-context.tsx";
+import {
+  useAvailabilityState,
+  useQueryState,
+} from "../provider/filter-grid-hooks.ts";
 import { FieldFrame } from "./field-frame.tsx";
-import type { ControlState } from "./fields.ts";
 import { useFormat } from "./messages.tsx";
 import { useMounted } from "./use-mounted.ts";
-
-export interface CombineToggleProps extends ControlState {
-  value: Combinator;
-  onValueChange: (combine: Combinator) => void;
-}
 
 function CombineIndicator() {
   // The indicator is measured in the browser, so one in the server HTML would jump to its item on hydration.
@@ -27,13 +27,20 @@ function CombineIndicator() {
   return <SegmentedControlIndicator />;
 }
 
-export function CombineToggle({
-  value,
-  onValueChange,
-  disabled,
-  reason,
-}: CombineToggleProps) {
+export function CombineToggle() {
+  const { source } = useFilterGridMeta();
+  if (!source.capabilities.combineOr) {
+    return null;
+  }
+  return <CombineControl />;
+}
+
+function CombineControl() {
   const format = useFormat();
+  const { combine: value } = useQueryState();
+  const { dispatch } = useFilterGridActions();
+  const { available, reason } = useAvailabilityState({ type: "combine" });
+  const disabled = !available;
   return (
     <FieldFrame
       name="combine"
@@ -49,7 +56,7 @@ export function CombineToggle({
         value={value}
         onValueChange={(next: string | null) => {
           if (next === "and" || next === "or") {
-            onValueChange(next);
+            dispatch({ type: "setCombine", combine: next });
           }
         }}
       >

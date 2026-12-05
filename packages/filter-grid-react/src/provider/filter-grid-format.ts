@@ -14,12 +14,8 @@ import {
   type UnavailableReason,
 } from "@kikstart/filter-grid";
 
-import type { ChipItem } from "../components/filter-bar.tsx";
-import {
-  formatBoolean,
-  formatOpLabel,
-  type Format,
-} from "../components/messages.tsx";
+import type { ChipItem } from "../ui/filter-bar.tsx";
+import { formatBoolean, formatOpLabel, type Format } from "../ui/messages.tsx";
 
 export function formatSortLabel(
   format: Format,

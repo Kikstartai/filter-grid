@@ -1,7 +1,7 @@
 {
   "name": "@kikstart/filter-grid-react",
   "version": "0.4.0",
-  "description": "React components for filter-grid on UI SDK: controlled base components, and a filter and data grid bound to a query state that only allows what an index answers.",
+  "description": "React components for filter-grid on UI SDK: a filter and data grid that read one query state from their provider and only allow what an index answers.",
   "keywords": [
     "react",
     "data-grid",
@@ -32,10 +32,6 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
-    },
-    "./components": {
-      "types": "./dist/components/index.d.ts",
-      "default": "./dist/components/index.js"
     },
     "./ui": {
       "types": "./dist/ui/index.d.ts",

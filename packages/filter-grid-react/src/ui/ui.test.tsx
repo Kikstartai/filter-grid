@@ -3,16 +3,14 @@ import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { NO_PERSISTENCE } from "@kikstart/filter-grid";
-import { TEST_GRID_DEF, TEST_ROWS } from "../components/fields.fixture.ts";
+import { TEST_GRID_DEF, TEST_ROWS } from "./fields.fixture.ts";
 import { StaticFilterGridProvider } from "../provider/filter-grid-provider.tsx";
-import { ColumnsMenu, DataGrid } from "./data-grid.tsx";
-import {
-  FilterBar,
-  FilterChips,
-  FilterSidebar,
-  SortControl,
-} from "./filters.tsx";
-import { FacetPanel, LayoutSwitch } from "./summaries.tsx";
+import { ColumnsMenu } from "./columns-menu.tsx";
+import { DataGrid } from "./data-grid.tsx";
+import { FilterBar, FilterChips, SortControl } from "./filter-bar.tsx";
+import { FilterSidebar } from "./filter-sidebar.tsx";
+import { FacetPanel } from "./facet-panel.tsx";
+import { LayoutSwitch } from "./layout-switch.tsx";
 
 const DEF = TEST_GRID_DEF;
 

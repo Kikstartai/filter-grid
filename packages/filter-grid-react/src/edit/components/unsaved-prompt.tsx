@@ -9,7 +9,7 @@ import {
   AlertDialogTitle,
 } from "@ui-sdk/react/alert-dialog";
 
-import { useFormat } from "../../components/messages.tsx";
+import { useFormat } from "../../ui/messages.tsx";
 import type { PromptAnswer } from "@kikstart/filter-grid/edit";
 
 import { Note } from "./edit-bar.tsx";

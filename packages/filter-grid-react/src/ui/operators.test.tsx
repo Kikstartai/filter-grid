@@ -3,16 +3,21 @@ import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import {
+  NO_PERSISTENCE,
   type BaseGridDef,
+  type DataSource,
+  type FilterOp,
   type GridRow,
   type QueryScope,
+  type QueryState,
 } from "@kikstart/filter-grid";
+import { createMemorySource } from "@kikstart/filter-grid/memory";
 
-import { CardList } from "../components/card-list.tsx";
-import { NO_PERSISTENCE } from "@kikstart/filter-grid";
-import { FieldFilter } from "../components/field-filter.tsx";
 import { StaticFilterGridProvider } from "../provider/filter-grid-provider.tsx";
-import { FilterBar, FilterChips } from "./filters.tsx";
+import { CardList } from "./card-list.tsx";
+import { FieldFilter } from "./field-filter.tsx";
+import { FilterBar, FilterChips } from "./filter-bar.tsx";
+import { renderGrid, renderLoaded } from "./grid.fixture.tsx";
 
 const DEF: BaseGridDef = {
   id: "files",
@@ -54,8 +59,6 @@ const ROWS: GridRow[] = [
     labels: ["x"],
   },
 ];
-
-const noop = () => undefined;
 
 function render(
   element: ReactElement,
@@ -109,140 +112,110 @@ describe("the controls of the new field types", () => {
 describe("an operator and its value editor", () => {
   const size = DEF.fields[2];
   const created = DEF.fields[6];
-  const sizeOps = [
-    { op: "between" as const },
-    { op: "gt" as const },
-    { op: "not_between" as const },
-  ];
-  const createdOps = [
-    { op: "eq" as const },
-    { op: "gt" as const },
-    { op: "between" as const },
-    { op: "not_between" as const },
-    { op: "in_period" as const },
-  ];
+  const FILTER_DEF = { ...DEF, filters: DEF.fields.map((field) => field.key) };
+
+  function createOpsSource(
+    ops: Record<string, FilterOp[]>,
+    allows: (query: QueryState) => boolean = () => true,
+  ): DataSource {
+    const source = createMemorySource(FILTER_DEF, ROWS);
+    return {
+      ...source,
+      capabilities: {
+        ...source.capabilities,
+        filterOps: { ...source.capabilities.filterOps, ...ops },
+        allows: (query) => allows(query) && source.capabilities.allows(query),
+      },
+    };
+  }
+
+  const sizeOps = { size: ["between", "gt", "not_between"] as FilterOp[] };
+  const createdOps = {
+    created_at: [
+      "eq",
+      "gt",
+      "between",
+      "not_between",
+      "in_period",
+    ] as FilterOp[],
+  };
+
+  function renderFilter(
+    field: BaseGridDef["fields"][number],
+    queryString: string,
+    source: DataSource,
+  ): string {
+    return renderGrid(<FieldFilter field={field} />, {
+      def: FILTER_DEF,
+      source,
+      queryString,
+    });
+  }
 
   test("a number filter shows its operator, with one value or two", () => {
-    const between = renderToStaticMarkup(
-      <FieldFilter
-        field={size}
-        ops={sizeOps}
-        filter={null}
-        onFilterChange={noop}
-      />,
-    );
+    const source = createOpsSource(sizeOps);
+    const between = renderFilter(size, "", source);
     expect(between).toContain('data-filter="size.op"');
     expect(between).toContain(">between<");
     expect(between).toContain('data-filter="size.min"');
     expect(between).toContain('data-filter="size.max"');
-    const greater = renderToStaticMarkup(
-      <FieldFilter
-        field={size}
-        ops={sizeOps}
-        filter={{ field: "size", op: "gt", value: "5" }}
-        onFilterChange={noop}
-      />,
-    );
+    const greater = renderFilter(size, "f.size.gt=5", source);
     expect(greater).toContain(">greater than<");
     expect(greater).toContain('data-filter="size.value"');
     expect(greater).toContain('aria-label="Size value"');
     expect(greater).not.toContain('data-filter="size.max"');
-    const not = renderToStaticMarkup(
-      <FieldFilter
-        field={size}
-        ops={sizeOps}
-        filter={{ field: "size", op: "not_between", min: "5", max: "9" }}
-        onFilterChange={noop}
-      />,
-    );
+    const not = renderFilter(size, "f.size.not_between=5..9", source);
     expect(not).toContain(">not between<");
     expect(not).toContain('data-filter="size.max"');
   });
 
   test("with no filter the control opens on the filter type's usual operator when it is available", () => {
-    const unavailable = renderToStaticMarkup(
-      <FieldFilter
-        field={size}
-        ops={[
-          { op: "between", disabled: true, reason: "Narrow first." },
-          { op: "gt" },
-        ]}
-        filter={null}
-        onFilterChange={noop}
-      />,
+    const unavailable = renderFilter(
+      size,
+      "",
+      createOpsSource(
+        { size: ["between", "gt"] },
+        (query) => !query.filters.some((filter) => filter.op === "between"),
+      ),
     );
     expect(unavailable).toContain(">greater than<");
     expect(unavailable).toContain('data-filter="size.value"');
   });
 
   test("a date filter names its operator in the dates' words and picks one date or two", () => {
-    const on = renderToStaticMarkup(
-      <FieldFilter
-        field={created}
-        ops={createdOps}
-        filter={{ field: "created_at", op: "eq", value: "2026-03-03" }}
-        onFilterChange={noop}
-      />,
-    );
+    const source = createOpsSource(createdOps);
+    const on = renderFilter(created, "f.created_at.eq=2026-03-03", source);
     expect(on).toContain(">on<");
     expect(on).toContain('data-filter="created_at.value"');
     expect(on).toContain('aria-label="Pick a Created date"');
     expect(on).not.toContain('aria-label="Pick Created dates"');
-    const after = renderToStaticMarkup(
-      <FieldFilter
-        field={created}
-        ops={createdOps}
-        filter={{
-          field: "created_at",
-          op: "gt",
-          value: "2026-03-03",
-        }}
-        onFilterChange={noop}
-      />,
-    );
+    const after = renderFilter(created, "f.created_at.gt=2026-03-03", source);
     expect(after).toContain(">after<");
-    const not = renderToStaticMarkup(
-      <FieldFilter
-        field={created}
-        ops={createdOps}
-        filter={{
-          field: "created_at",
-          op: "not_between",
-          min: "2026-03-03",
-          max: "2026-03-09",
-        }}
-        onFilterChange={noop}
-      />,
+    const not = renderFilter(
+      created,
+      "f.created_at.not_between=2026-03-03..2026-03-09",
+      source,
     );
     expect(not).toContain(">not between<");
     expect(not).toContain('aria-label="Pick Created dates"');
-    const idle = renderToStaticMarkup(
-      <FieldFilter
-        field={created}
-        ops={createdOps}
-        filter={null}
-        onFilterChange={noop}
-      />,
-    );
+    const idle = renderFilter(created, "", source);
     expect(idle).toContain(">in period<");
     expect(idle).toContain('data-filter="created_at.preset"');
   });
 
   test("an operator the data cannot answer keeps the filter it already holds", () => {
-    const unavailable = renderToStaticMarkup(
-      <FieldFilter
-        field={size}
-        ops={[
-          { op: "between" },
-          {
-            op: "not_between",
-            disabled: true,
-            reason: "Narrow by Status first: 620,000+ rows.",
-          },
-        ]}
-        filter={{ field: "size", op: "not_between", min: "5", max: "9" }}
-        onFilterChange={noop}
-      />,
+    const probe = (query: QueryState) =>
+      query.filters.some(
+        (filter) =>
+          filter.op === "not_between" && "min" in filter && filter.min === "x",
+      );
+    const unavailable = renderFilter(
+      size,
+      "f.size.not_between=5..9",
+      createOpsSource(
+        { size: ["between", "not_between"] },
+        (query) => !probe(query),
+      ),
     );
     expect(unavailable).toContain(">not between<");
     expect(unavailable).toMatch(/data-filter="size\.max"(?![^>]*disabled)/);
@@ -380,17 +353,10 @@ describe("a scope on the provider", () => {
 });
 
 describe("a cell of the new field types", () => {
-  test("a boolean reads in the messages' words and an array as a list", () => {
-    const html = renderToStaticMarkup(
-      <CardList
-        fields={DEF.fields}
-        rows={ROWS}
-        hasNext={false}
-        loading={false}
-        onEndReached={noop}
-        titleField="name"
-        badgeField="starred"
-      />,
+  test("a boolean reads in the messages' words and an array as a list", async () => {
+    const html = await renderLoaded(
+      <CardList titleField="name" badgeField="starred" />,
+      { def: DEF, rows: ROWS },
     );
     expect(html).toContain("<bdi>Yes</bdi>");
     expect(html).toContain("<bdi>Red, Blue</bdi>");

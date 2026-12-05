@@ -2,13 +2,10 @@ import { describe, expect, test } from "bun:test";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { DataGrid } from "../../components/data-grid.tsx";
-import { TEST_FIELDS, TEST_ROWS } from "../../components/fields.fixture.ts";
-import {
-  GridEditContext,
-  type GridEditing,
-} from "../../components/grid-edit.ts";
-import { FormatProvider } from "../../components/messages.tsx";
+import { DataGrid } from "../../ui/data-grid.tsx";
+import { renderLoaded } from "../../ui/grid.fixture.tsx";
+import { GridEditContext, type GridEditing } from "../../ui/grid-edit.ts";
+import { FormatProvider } from "../../ui/messages.tsx";
 import { CellInput } from "./cell-input.tsx";
 import { EditBar, type EditBarProps } from "./edit-bar.tsx";
 
@@ -148,18 +145,11 @@ describe("the grid in Edit mode, read from the edit context", () => {
     onCellKeyDown: () => false,
     onCellDoubleClick: noop,
   };
-  const props = {
-    fields: TEST_FIELDS,
-    rows: TEST_ROWS,
-    hasNext: false,
-    onEndReached: noop,
-    loading: false,
-  };
 
-  test("a read-only column's header carries a lock with its reason", () => {
-    const html = render(
+  test("a read-only column's header carries a lock with its reason", async () => {
+    const html = await renderLoaded(
       <GridEditContext value={editing}>
-        <DataGrid {...props} />
+        <DataGrid />
       </GridEditContext>,
     );
     expect(html).toContain('data-editing=""');
@@ -169,8 +159,8 @@ describe("the grid in Edit mode, read from the edit context", () => {
     expect(html).not.toContain('data-header-lock="name"');
   });
 
-  test("read mode draws no editing marks at all", () => {
-    const html = render(<DataGrid {...props} />);
+  test("read mode draws no editing marks at all", async () => {
+    const html = await renderLoaded(<DataGrid />);
     expect(html).not.toContain("data-editing");
     expect(html).not.toContain("data-header-lock");
     expect(html).not.toContain("aria-readonly");

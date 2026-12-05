@@ -3,7 +3,7 @@
 import { Button } from "@ui-sdk/react/button";
 import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 
-import { useFormat } from "../../components/messages.tsx";
+import { useFormat } from "../../ui/messages.tsx";
 
 export interface EditBarProps {
   bind?: (el: HTMLDivElement | null) => void;

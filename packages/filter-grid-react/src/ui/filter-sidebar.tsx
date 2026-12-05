@@ -11,28 +11,29 @@ import {
 } from "@ui-sdk/react/drawer";
 import type { ReactNode } from "react";
 
+import { useFilterGridActions } from "../provider/filter-grid-context.tsx";
+import { useEditLock, useFilterChips } from "../provider/filter-grid-hooks.ts";
 import { ReasonDisplayContext } from "./field-frame.tsx";
+import { DefaultFilters } from "./filter-bar.tsx";
 import { SlidersIcon, XIcon } from "./icons.tsx";
 import { useFormat } from "./messages.tsx";
 
 export interface FilterSidebarProps {
   side?: "start" | "end";
   label?: string;
-  activeCount: number;
-  onReset: () => void;
-  reason?: string | null;
-  children: ReactNode;
+  children?: ReactNode;
 }
 
 export function FilterSidebar({
   side = "end",
   label,
-  activeCount,
-  onReset,
-  reason = null,
   children,
 }: FilterSidebarProps) {
   const format = useFormat();
+  const { dispatch } = useFilterGridActions();
+  const chips = useFilterChips();
+  const reason = useEditLock();
+  const activeCount = chips.filter(({ chip }) => chip.clear !== null).length;
   const title = label ?? format("filters");
   return (
     <Drawer side={side} modal={false} closeOnOutsidePress={false}>
@@ -57,7 +58,9 @@ export function FilterSidebar({
           <bdi>{format("filters-description")}</bdi>
         </DrawerDescription>
         <div className="qg-drawer-body">
-          <ReasonDisplayContext value={true}>{children}</ReasonDisplayContext>
+          <ReasonDisplayContext value={true}>
+            {children ?? <DefaultFilters />}
+          </ReasonDisplayContext>
         </div>
         <footer className="qg-drawer-footer">
           <Button
@@ -67,7 +70,7 @@ export function FilterSidebar({
             }
             disabled={activeCount === 0 || reason !== null}
             focusableWhenDisabled={activeCount > 0}
-            onClick={onReset}
+            onClick={() => dispatch({ type: "reset" })}
           >
             {format("reset")}
           </Button>

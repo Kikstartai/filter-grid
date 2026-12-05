@@ -8,7 +8,8 @@ import {
 } from "./add-filter-menu.tsx";
 import { isTruncated } from "./cell-tooltip.tsx";
 import { DataGrid } from "./data-grid.tsx";
-import { TEST_FIELDS, TEST_ROWS } from "./fields.fixture.ts";
+import { TEST_FIELDS } from "./fields.fixture.ts";
+import { renderLoaded } from "./grid.fixture.tsx";
 import type { HeaderControls } from "./grid-header.tsx";
 import { listHeaderMenuItems } from "./header-menu.tsx";
 
@@ -80,16 +81,8 @@ describe("the header menu items", () => {
     ).toEqual(["unpin", "filter"]);
   });
 
-  test("the grid renders one menu button per column, labelled per column", () => {
-    const html = renderToStaticMarkup(
-      <DataGrid
-        fields={TEST_FIELDS}
-        rows={TEST_ROWS}
-        hasNext={false}
-        onEndReached={noop}
-        loading={false}
-      />,
-    );
+  test("the grid renders one menu button per column, labelled per column", async () => {
+    const html = await renderLoaded(<DataGrid />);
     expect(html).toContain('aria-label="Total options"');
     expect(html.match(/data-header-menu="/g)?.length).toBe(
       TEST_FIELDS.filter((field) => !field.hidden).length,

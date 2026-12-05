@@ -2,7 +2,7 @@
 
 import { Button } from "@ui-sdk/react/button";
 
-import { useFormat } from "../../components/messages.tsx";
+import { useFormat } from "../../ui/messages.tsx";
 
 export interface ConflictChoiceProps {
   reason: string;

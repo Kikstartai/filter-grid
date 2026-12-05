@@ -34,15 +34,15 @@ import {
   type ColumnStore,
   type GridColumn,
 } from "@kikstart/filter-grid";
-import type { ChipItem } from "../components/filter-bar.tsx";
+import type { ChipItem } from "../ui/filter-bar.tsx";
 import {
   formatRows,
   useCurrency,
   useLocale,
   useFormat,
   useFormatProblem,
-} from "../components/messages.tsx";
-import { useStoreValue } from "../components/use-store-value.ts";
+} from "../ui/messages.tsx";
+import { useStoreValue } from "../ui/use-store-value.ts";
 import { formatChip, formatReason, nameProblem } from "./filter-grid-format.ts";
 import { encodeUrlState } from "@kikstart/filter-grid";
 import {
@@ -152,6 +152,11 @@ export function useAvailability(): Availability {
 export function useRowsState(): RowsState {
   const { rows } = useFilterGridState();
   return useStoreValue(rows.subscribe, rows.getState);
+}
+
+// The grid says a refused query once, beside its rows; a summary of it would claim results it does not have.
+export function useRowsRefused(): boolean {
+  return useRowsState().status === "error";
 }
 
 export function useCountState(): CountState {

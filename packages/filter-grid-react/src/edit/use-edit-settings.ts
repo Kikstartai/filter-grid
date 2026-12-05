@@ -3,7 +3,7 @@ import {
   useCurrency,
   useFormat,
   useLocale,
-} from "../components/messages.tsx";
+} from "../ui/messages.tsx";
 import { useFilterGridMeta } from "../provider/filter-grid-context.tsx";
 import { useFormatGridProblem } from "../provider/filter-grid-hooks.ts";
 import type { EditText } from "@kikstart/filter-grid/edit";

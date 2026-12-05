@@ -11,23 +11,49 @@ import {
 } from "@ui-sdk/react/select";
 import { useState, type FormEvent, type ReactNode } from "react";
 
-import type { SortDirection, SortState } from "@kikstart/filter-grid";
+import {
+  getField,
+  getFieldLabel,
+  listAllowedOps,
+  listFilterOps,
+  listFilteredFields,
+  listGridFilters,
+  listSortableFields,
+  resolveSortType,
+  SEARCH_MAX_LENGTH,
+  SEARCH_MIN_LENGTH,
+  type SortDirection,
+  type SortState,
+  type SortType,
+} from "@kikstart/filter-grid";
 
+import {
+  useFilterGridActions,
+  useFilterGridMeta,
+} from "../provider/filter-grid-context.tsx";
+import { formatSortLabel } from "../provider/filter-grid-format.ts";
+import {
+  useAvailability,
+  useAvailabilityState,
+  useCapabilities,
+  useEditLock,
+  useEditMode,
+  useExplain,
+  useFilterChips,
+  useQueryState,
+} from "../provider/filter-grid-hooks.ts";
+import { AddFilterMenu, resolveShownFilters } from "./add-filter-menu.tsx";
+import { CombineToggle } from "./combine-toggle.tsx";
+import {
+  FieldFilter,
+  isFilterOffered,
+  toInitialFilter,
+} from "./field-filter.tsx";
 import { FieldFrame, toReachableState } from "./field-frame.tsx";
 import type { ControlOption, ControlState } from "./fields.ts";
 import { ArrowDownIcon, ArrowUpIcon, XIcon } from "./icons.tsx";
 import { useFormat } from "./messages.tsx";
 import { SelectOption } from "./select-option.tsx";
-
-export interface SortControlProps extends ControlState {
-  options: ControlOption[];
-  sort: SortState[];
-  onSortChange: (field: string, direction: SortDirection) => void;
-  thenOptions?: ControlOption[];
-  onSortAdd?: (field: string, direction: SortDirection) => void;
-  onSortRemove?: (field: string) => void;
-  directionLabels?: Record<SortDirection, string> | null;
-}
 
 const THEN_MAX_LABELS = 2;
 
@@ -38,20 +64,23 @@ function DirectionIcon({ direction }: { direction: SortDirection }) {
   return <ArrowUpIcon />;
 }
 
-type ThenByProps = Pick<
-  SortControlProps,
-  "thenOptions" | "sort" | "onSortAdd" | "onSortRemove" | "disabled"
->;
+interface ThenByProps {
+  thenOptions: ControlOption[];
+  sort: SortState[];
+  onSortAdd: (field: string, direction: SortDirection) => void;
+  onSortRemove: (field: string) => void;
+  disabled: boolean;
+}
 
 function ThenBy({
-  thenOptions = [],
+  thenOptions,
   sort: [lead, ...thenBy],
   onSortAdd,
   onSortRemove,
   disabled,
 }: ThenByProps) {
   const format = useFormat();
-  if (!onSortAdd || !onSortRemove || thenOptions.length === 0) {
+  if (thenOptions.length === 0) {
     return null;
   }
   const { direction } = lead;
@@ -115,11 +144,84 @@ function ThenBy({
   );
 }
 
-export function SortControl(props: SortControlProps) {
-  const { options, sort, onSortChange, disabled, reason } = props;
-  const [{ field: value, direction }] = sort;
+interface SortOption {
+  name: string;
+  label: string;
+  type: SortType;
+}
+
+function useSortOptions(): SortOption[] {
+  const { def } = useFilterGridMeta();
+  const capabilities = useCapabilities();
+  return listSortableFields(def)
+    .filter((field) => capabilities.sortFields.includes(field.key))
+    .map((field) => ({
+      name: field.key,
+      label: field.label,
+      type: resolveSortType(field),
+    }));
+}
+
+export function SortControl() {
+  const sorts = useSortOptions();
+  if (sorts.length === 0) {
+    return null;
+  }
+  return <SortFields sorts={sorts} />;
+}
+
+interface SortFieldsProps {
+  sorts: SortOption[];
+}
+
+function SortFields({ sorts }: SortFieldsProps) {
+  const { def } = useFilterGridMeta();
   const format = useFormat();
+  const query = useQueryState();
+  const capabilities = useCapabilities();
+  const availability = useAvailability();
+  const explain = useExplain();
+  const { dispatch } = useFilterGridActions();
+  const disabled = availability.sorts.length === 0;
+  const sort = query.sort;
+  const [{ field: value, direction }] = sort;
+  const reason = disabled ? explain({ type: "sort", field: value }) : null;
   const descending = direction === "desc";
+  const labelOf = (key: string) =>
+    sorts.find((item) => item.name === key)?.label ??
+    formatSortLabel(format, def, key);
+  const listed = sorts.some((item) => item.name === value)
+    ? sorts.map((item) => item.name)
+    : [value, ...sorts.map((item) => item.name)];
+  const options: ControlOption[] = listed.map((key) => ({
+    value: key,
+    label: labelOf(key),
+    disabled: !availability.sorts.includes(key),
+  }));
+  const sortType = sorts.find((item) => item.name === value)?.type;
+  const directionLabel = sortType
+    ? format(`sort-directions.${sortType}.${direction}`)
+    : null;
+  const onSortChange = (field: string, next: SortDirection) =>
+    dispatch(
+      sort.length > 1 && field === value
+        ? { type: "addSort", field, direction: next }
+        : { type: "setSort", field, direction: next },
+    );
+  const thenOptions: ControlOption[] = sorts
+    .map((item) => item.name)
+    .filter((key) => key !== value && capabilities.thenByFields.includes(key))
+    .map((key) => {
+      const unavailable =
+        !availability.thenBy.includes(key) &&
+        !sort.some((item) => item.field === key);
+      return {
+        value: key,
+        label: labelOf(key),
+        disabled: unavailable,
+        reason: unavailable ? explain({ type: "thenBy", field: key }) : null,
+      };
+    });
   return (
     <FieldFrame
       name="sort"
@@ -156,7 +258,7 @@ export function SortControl(props: SortControlProps) {
       </Select>
       <Button
         aria-label={
-          props.directionLabels?.[direction] ??
+          directionLabel ??
           (descending ? format("descending") : format("ascending"))
         }
         data-sort="direction"
@@ -165,19 +267,17 @@ export function SortControl(props: SortControlProps) {
       >
         <DirectionIcon direction={direction} />
       </Button>
-      <ThenBy {...props} />
+      <ThenBy
+        thenOptions={thenOptions}
+        sort={sort}
+        onSortAdd={(field, next) =>
+          dispatch({ type: "addSort", field, direction: next })
+        }
+        onSortRemove={(field) => dispatch({ type: "removeSort", field })}
+        disabled={disabled}
+      />
     </FieldFrame>
   );
-}
-
-export interface GroupControlProps extends ControlState {
-  options: ControlOption[];
-  value: string | null;
-  onGroupChange: (field: string | null) => void;
-  thenOptions?: ControlOption[];
-  thenValue?: string | null;
-  thenReason?: string | null;
-  onThenChange?: (field: string | null) => void;
 }
 
 interface GroupSelectProps extends ControlState {
@@ -250,20 +350,23 @@ function GroupSelect({
   );
 }
 
-type ThenGroupProps = Pick<
-  GroupControlProps,
-  "value" | "thenOptions" | "thenValue" | "thenReason" | "onThenChange"
->;
+interface ThenGroupProps {
+  value: string | null;
+  thenOptions: ControlOption[];
+  thenValue: string | null;
+  thenReason: string | null;
+  onThenChange: (field: string | null) => void;
+}
 
 function ThenGroup({
   value,
-  thenOptions = [],
-  thenValue = null,
-  thenReason = null,
+  thenOptions,
+  thenValue,
+  thenReason,
   onThenChange,
 }: ThenGroupProps) {
   const format = useFormat();
-  if (value === null || !onThenChange || thenOptions.length === 0) {
+  if (value === null || thenOptions.length === 0) {
     return null;
   }
   const unavailable =
@@ -282,31 +385,72 @@ function ThenGroup({
   );
 }
 
-export function GroupControl(props: GroupControlProps) {
+export function GroupControl() {
+  const capabilities = useCapabilities();
+  if (capabilities.groupFields.length === 0) {
+    return null;
+  }
+  return <GroupFields />;
+}
+
+function GroupFields() {
   const format = useFormat();
+  const { def } = useFilterGridMeta();
+  const query = useQueryState();
+  const capabilities = useCapabilities();
+  const availability = useAvailability();
+  const { dispatch } = useFilterGridActions();
+  const explain = useExplain();
+  const fields = capabilities.groupFields;
+  const [lead = null, second = null] = query.group;
+  const thenFields = fields.filter((key) => key !== lead);
+  const unavailable = lead === null && availability.groups.length === 0;
   return (
     <>
       <GroupSelect
         name="group"
         label={format("group")}
         triggerLabel={format("group-by")}
-        options={props.options}
-        value={props.value}
-        onChange={props.onGroupChange}
-        disabled={props.disabled}
-        reason={props.reason}
+        options={fields.map((key) => {
+          const available = availability.groups.includes(key) || lead === key;
+          return {
+            value: key,
+            label: getFieldLabel(def, key),
+            disabled: !available,
+            reason: available ? null : explain({ type: "group", field: key }),
+          };
+        })}
+        value={lead}
+        onChange={(field) => dispatch({ type: "setGroup", field })}
+        disabled={unavailable}
+        reason={
+          unavailable ? explain({ type: "group", field: fields[0] }) : null
+        }
       />
-      <ThenGroup {...props} />
+      <ThenGroup
+        value={lead}
+        thenOptions={thenFields.map((key) => {
+          const available =
+            availability.subgroups.includes(key) || second === key;
+          return {
+            value: key,
+            label: getFieldLabel(def, key),
+            disabled: !available,
+            reason: available
+              ? null
+              : explain({ type: "subgroup", field: key }),
+          };
+        })}
+        thenValue={second}
+        thenReason={
+          thenFields.length > 0
+            ? explain({ type: "subgroup", field: thenFields[0] })
+            : null
+        }
+        onThenChange={(field) => dispatch({ type: "setSubgroup", field })}
+      />
     </>
   );
-}
-
-export interface SearchFilterProps extends ControlState {
-  value: string;
-  onValueChange: (value: string) => void;
-  fieldLabels?: string[];
-  minLength?: number;
-  maxLength?: number;
 }
 
 interface SearchHintProps {
@@ -327,17 +471,22 @@ function SearchHint({ show, min, max }: SearchHintProps) {
   );
 }
 
-function SearchFilterForm({
-  value,
-  onValueChange,
-  fieldLabels = [],
-  minLength = 1,
-  maxLength = 200,
-  disabled,
-  reason,
-}: SearchFilterProps) {
+interface SearchFormProps {
+  fields: string[];
+}
+
+function SearchForm({ fields }: SearchFormProps) {
   const format = useFormat();
-  const [draft, setDraft] = useState(value);
+  const { def } = useFilterGridMeta();
+  const query = useQueryState();
+  const { dispatch } = useFilterGridActions();
+  const { available, reason } = useAvailabilityState({ type: "search" });
+  const disabled = !available;
+  const minLength = SEARCH_MIN_LENGTH;
+  const maxLength = SEARCH_MAX_LENGTH;
+  const onValueChange = (value: string) =>
+    dispatch(value ? { type: "setSearch", value } : { type: "clearSearch" });
+  const [draft, setDraft] = useState(query.search ?? "");
   const [invalid, setInvalid] = useState(false);
   const apply = (text: string) => {
     const length = text.trim().length;
@@ -370,7 +519,7 @@ function SearchFilterForm({
             type="search"
             aria-label={format("search-filter")}
             placeholder={format("search-placeholder", {
-              fields: fieldLabels.join(", "),
+              fields: fields.map((key) => getFieldLabel(def, key)).join(", "),
             })}
             data-filter="search"
             value={draft}
@@ -398,8 +547,13 @@ function SearchFilterForm({
   );
 }
 
-export function SearchFilter(props: SearchFilterProps) {
-  return <SearchFilterForm key={props.value} {...props} />;
+export function SearchFilter() {
+  const query = useQueryState();
+  const { searchFields } = useCapabilities();
+  if (searchFields.length === 0) {
+    return null;
+  }
+  return <SearchForm key={query.search ?? ""} fields={searchFields} />;
 }
 
 export interface ChipValueItem {
@@ -415,17 +569,10 @@ export interface ChipItem {
   removable: boolean;
 }
 
-export interface FilterChipsProps {
-  chips: ChipItem[];
-  onRemove: (chipId: string, valueId?: string) => void;
-  onReset: () => void;
-  reason?: string | null;
-}
-
 interface ChipRemoveProps {
   chip: ChipItem;
   value?: ChipValueItem;
-  onRemove: FilterChipsProps["onRemove"];
+  onRemove: (chipId: string, valueId?: string) => void;
   reason: string | null;
 }
 
@@ -479,13 +626,23 @@ function ChipBody({ chip, onRemove, reason }: Omit<ChipRemoveProps, "value">) {
   );
 }
 
-export function FilterChips({
-  chips,
-  onRemove,
-  onReset,
-  reason = null,
-}: FilterChipsProps) {
+export function FilterChips() {
   const format = useFormat();
+  const labelled = useFilterChips();
+  const reason = useEditLock();
+  const { dispatch } = useFilterGridActions();
+  const chips = labelled.map(({ item }) => item);
+  const onRemove = (chipId: string, valueId?: string) => {
+    const chip = labelled.find(({ item }) => item.id === chipId)?.chip;
+    const value =
+      chip?.type === "filter"
+        ? chip.values.find((item) => (item.value ?? "") === valueId)
+        : undefined;
+    const clear = value?.clear ?? chip?.clear;
+    if (clear) {
+      dispatch(clear);
+    }
+  };
   const pristine = chips.every((chip) => !chip.removable);
   return (
     <div
@@ -509,7 +666,7 @@ export function FilterChips({
         aria-description={pristine ? undefined : (reason ?? undefined)}
         disabled={pristine || reason !== null}
         focusableWhenDisabled={!pristine}
-        onClick={onReset}
+        onClick={() => dispatch({ type: "reset" })}
       >
         {format("reset")}
       </Button>
@@ -517,9 +674,96 @@ export function FilterChips({
   );
 }
 
+export function DefaultFilters() {
+  const { def, source } = useFilterGridMeta();
+  const query = useQueryState();
+  const { dispatch } = useFilterGridActions();
+  const [picked, setPicked] = useState<string[] | null>(null);
+  const [dropping, setDropping] = useState<string[]>([]);
+  const editing = useEditMode();
+  const active = listFilteredFields(query);
+  const filterDefs = listGridFilters(def).filter((item) => {
+    const field = getField(def, item.field);
+    return (
+      field !== null &&
+      isFilterOffered(field, source.features, item) &&
+      listFilterOps(listAllowedOps(source.capabilities, item.field), item)
+        .length > 0
+    );
+  });
+  if (dropping.some((key) => !active.includes(key))) {
+    setDropping(dropping.filter((key) => active.includes(key)));
+  }
+  const byName = new Map(filterDefs.map((item) => [item.field, item]));
+  const names = [...byName.keys()];
+  const required = filterDefs
+    .filter((item) => item.required)
+    .map((item) => item.field);
+  const base =
+    picked ??
+    filterDefs.filter((item) => !item.parked).map((item) => item.field);
+  const shown = resolveShownFilters(
+    names,
+    base,
+    [...required, ...active].filter((key) => !dropping.includes(key)),
+  );
+  if (shown.some((key) => !base.includes(key))) {
+    setPicked(shown);
+  }
+  const changeShown = (next: string[]) => {
+    const kept = [...next, ...required.filter((key) => !next.includes(key))];
+    const removed = editing
+      ? []
+      : shown.filter((key) => !kept.includes(key) && active.includes(key));
+    for (const field of removed) {
+      dispatch({ type: "removeFilter", field });
+    }
+    const added = kept.filter((key) => !shown.includes(key));
+    for (const name of added) {
+      const filterDef = byName.get(name);
+      const op = filterDef
+        ? listFilterOps(listAllowedOps(source.capabilities, name), filterDef)[0]
+        : undefined;
+      const seeded =
+        filterDef && op && !active.includes(name)
+          ? toInitialFilter(filterDef, filterDef.operator ?? op)
+          : null;
+      if (seeded) {
+        dispatch({ type: "setFilter", filter: seeded });
+      }
+    }
+    setDropping(removed);
+    setPicked(kept);
+  };
+  return (
+    <>
+      <SearchFilter />
+      {shown.flatMap((name) => {
+        const filterDef = byName.get(name);
+        const field = getField(def, name);
+        return filterDef && field
+          ? [<FieldFilter key={name} field={field} def={filterDef} />]
+          : [];
+      })}
+      <AddFilterMenu
+        fields={filterDefs.map((item) => ({
+          key: item.field,
+          label: item.label,
+          locked: item.required,
+        }))}
+        shown={shown}
+        onShownChange={changeShown}
+      />
+      <CombineToggle />
+      <SortControl />
+      <GroupControl />
+    </>
+  );
+}
+
 export interface FilterBarProps {
   label?: string;
-  children: ReactNode;
+  children?: ReactNode;
 }
 
 export function FilterBar({ label, children }: FilterBarProps) {
@@ -531,7 +775,7 @@ export function FilterBar({ label, children }: FilterBarProps) {
       aria-label={label ?? format("filters")}
       data-part="filter-bar"
     >
-      {children}
+      {children ?? <DefaultFilters />}
     </div>
   );
 }

@@ -7,7 +7,7 @@ const src = import.meta.dir;
 const STATIC_IMPORT = /(?:from|import)\s+"([^"]+)"/g;
 const ANY_IMPORT = /(?:from|import)\s*\(?\s*"([^"]+)"/g;
 const TYPE_ONLY = /(?:import|export) type [^;]+;/g;
-const READ_ENTRIES = ["index.ts", "components/index.ts", "ui/index.ts"];
+const READ_ENTRIES = ["index.ts", "ui/index.ts"];
 const CORE_EDIT = "@kikstart/filter-grid/edit";
 
 interface Reached {
@@ -70,13 +70,12 @@ describe("entry points", () => {
     expect(all.packages).toContain(CORE_EDIT);
   });
 
-  test("the package exports the edit entry", () => {
+  test("the package exports the root, ./ui, ./edit and the styles, and no ./components", () => {
     const manifest = JSON.parse(
       readFileSync(join(src, "..", "package.json"), "utf8"),
     ) as { exports: Record<string, unknown> };
     expect(Object.keys(manifest.exports)).toEqual([
       ".",
-      "./components",
       "./ui",
       "./edit",
       "./styles.css",

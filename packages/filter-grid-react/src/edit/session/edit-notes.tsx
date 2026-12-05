@@ -9,8 +9,8 @@ import { use, useDeferredValue, useState } from "react";
 
 import { getField, toEditKey } from "@kikstart/filter-grid";
 
-import { GridEditContext } from "../../components/grid-edit.ts";
-import { useStoreValue } from "../../components/use-store-value.ts";
+import { GridEditContext } from "../../ui/grid-edit.ts";
+import { useStoreValue } from "../../ui/use-store-value.ts";
 import { useFilterGridMeta } from "../../provider/filter-grid-context.tsx";
 import type { CellTip } from "@kikstart/filter-grid/edit";
 import { describeDraft } from "@kikstart/filter-grid/edit";

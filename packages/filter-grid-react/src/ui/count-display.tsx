@@ -6,61 +6,56 @@ import {
   formatAverage,
   formatSum,
   getAverage,
+  listTotalFields,
   type BaseFieldDef,
-  type CountResult,
   type TotalAvailable,
 } from "@kikstart/filter-grid";
 
-import type { LoadStatus } from "./fields.ts";
+import {
+  useFilterGridActions,
+  useFilterGridMeta,
+} from "../provider/filter-grid-context.tsx";
+import {
+  useCountState,
+  useFeatures,
+  useFormatGridProblem,
+  useRowsRefused,
+  useTotalState,
+} from "../provider/filter-grid-hooks.ts";
 import { formatRows, useCurrency, useLocale, useFormat } from "./messages.tsx";
-
-export type CountValue = CountResult;
-
-export interface CountDisplayProps {
-  status: LoadStatus;
-  value: CountValue | null;
-  onRequestExact?: () => void;
-  exactReason?: string | null;
-}
 
 interface ExactCountButtonProps {
   capped: boolean;
   loading: boolean;
-  reason: string | null;
-  onRequestExact?: () => void;
 }
 
-function ExactCountButton({
-  capped,
-  loading,
-  reason,
-  onRequestExact,
-}: ExactCountButtonProps) {
+function ExactCountButton({ capped, loading }: ExactCountButtonProps) {
   const format = useFormat();
-  if (!capped || !onRequestExact) {
+  const { requestExact } = useFilterGridActions();
+  if (!capped) {
     return null;
   }
   return (
-    <Button
-      data-count-exact
-      disabled={loading || reason !== null}
-      focusableWhenDisabled={reason !== null}
-      aria-description={reason ?? undefined}
-      title={reason ?? undefined}
-      onClick={onRequestExact}
-    >
+    <Button data-count-exact disabled={loading} onClick={requestExact}>
       {loading ? format("counting") : format("exact-count")}
     </Button>
   );
 }
 
-export function CountDisplay({
-  status,
-  value,
-  onRequestExact,
-  exactReason = null,
-}: CountDisplayProps) {
+export function CountDisplay() {
+  const refused = useRowsRefused();
+  if (!useFeatures().count) {
+    return null;
+  }
+  if (refused) {
+    return null;
+  }
+  return <CountValueText />;
+}
+
+function CountValueText() {
   const format = useFormat();
+  const { status, result: value } = useCountState();
   if (status === "error") {
     return (
       <div className="qg-count qg-count-error" data-part="count">
@@ -87,12 +82,7 @@ export function CountDisplay({
         {formatRows(format, count, capped)}
       </bdi>
       <bdi className="qg-muted">{format(`count-sources.${source}`)}</bdi>
-      <ExactCountButton
-        capped={capped}
-        loading={status === "loading"}
-        reason={exactReason}
-        onRequestExact={onRequestExact}
-      />
+      <ExactCountButton capped={capped} loading={status === "loading"} />
     </div>
   );
 }
@@ -105,8 +95,31 @@ export interface TotalCell {
   reason?: string | null;
 }
 
-export interface TotalFooterProps {
+interface TotalsProps {
   totals: TotalCell[];
+}
+
+export function useTotalCells(): TotalCell[] {
+  const { def } = useFilterGridMeta();
+  const formatGridProblem = useFormatGridProblem();
+  const state = useTotalState();
+  const refused = useRowsRefused();
+  if (!useFeatures().totals) {
+    return [];
+  }
+  if (refused) {
+    return [];
+  }
+  return listTotalFields(def).map((field): TotalCell => {
+    const result = state.result.find((item) => item.field === field.key);
+    const unavailable = result && !result.available ? result : null;
+    const problem = state.error ?? unavailable;
+    return {
+      field,
+      value: result?.available ? result : null,
+      reason: problem ? formatGridProblem(problem) : null,
+    };
+  });
 }
 
 function TotalUnavailable({ reason }: { reason: string }) {
@@ -213,7 +226,7 @@ export function listTotalReasons(totals: TotalCell[]): string[] {
   return [...new Set(totals.flatMap((cell) => cell.reason || []))];
 }
 
-function NoTotal({ totals }: TotalFooterProps) {
+function NoTotal({ totals }: TotalsProps) {
   const format = useFormat();
   if (resolveTotalsState(totals) !== "unavailable") {
     return null;
@@ -221,7 +234,7 @@ function NoTotal({ totals }: TotalFooterProps) {
   return <bdi className="qg-muted">{format("no-total")}</bdi>;
 }
 
-export function TotalCaption({ totals }: TotalFooterProps) {
+export function TotalCaption({ totals }: TotalsProps) {
   return (
     <>
       <NoTotal totals={totals} />
@@ -234,8 +247,9 @@ export function TotalCaption({ totals }: TotalFooterProps) {
   );
 }
 
-export function TotalFooter({ totals }: TotalFooterProps) {
+export function TotalFooter() {
   const format = useFormat();
+  const totals = useTotalCells();
   if (totals.length === 0) {
     return null;
   }

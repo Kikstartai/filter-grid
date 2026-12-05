@@ -14,11 +14,11 @@ import {
 
 import { createStore, type QueryState } from "@kikstart/filter-grid";
 
-import { GridEditContext, type GridEditing } from "../components/grid-edit.ts";
-import { PencilIcon } from "../components/icons.tsx";
-import { useFormat, type Format } from "../components/messages.tsx";
-import { FILL_COLUMN_STYLE } from "../components/part-props.ts";
-import { useStoreValue } from "../components/use-store-value.ts";
+import { GridEditContext, type GridEditing } from "../ui/grid-edit.ts";
+import { PencilIcon } from "../ui/icons.tsx";
+import { useFormat, type Format } from "../ui/messages.tsx";
+import { FILL_COLUMN_STYLE } from "../ui/part-props.ts";
+import { useStoreValue } from "../ui/use-store-value.ts";
 import {
   useFilterGridActions,
   useFilterGridMeta,

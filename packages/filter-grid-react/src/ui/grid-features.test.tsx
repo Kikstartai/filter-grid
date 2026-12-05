@@ -2,6 +2,14 @@ import { describe, expect, test } from "bun:test";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
+import type {
+  BaseGridDef,
+  DataSource,
+  GridRow,
+  QueryState,
+} from "@kikstart/filter-grid";
+import { createMemorySource } from "@kikstart/filter-grid/memory";
+
 import {
   BadgeCell,
   createLinkCell,
@@ -12,16 +20,9 @@ import {
 } from "./cells.tsx";
 import { DataGrid, layoutGroups, type GridGroup } from "./data-grid.tsx";
 import { ExportButton } from "./export-button.tsx";
-import { TEST_FIELDS, TEST_ROWS } from "./fields.fixture.ts";
+import { TEST_GRID_DEF, TEST_ROWS } from "./fields.fixture.ts";
 import { SortControl } from "./filter-bar.tsx";
-
-const noop = () => undefined;
-const ROW_WINDOW = {
-  rows: TEST_ROWS,
-  hasNext: false,
-  onEndReached: noop,
-  loading: false,
-};
+import { renderLoaded } from "./grid.fixture.tsx";
 
 function render(element: ReactElement): string {
   return renderToStaticMarkup(element);
@@ -32,25 +33,43 @@ function headerSort(html: string, field: string): string {
   return at < 0 ? "" : html.slice(html.lastIndexOf("<button", at), at + 400);
 }
 
-describe("several sort columns", () => {
-  const html = render(
-    <DataGrid
-      fields={TEST_FIELDS}
-      {...ROW_WINDOW}
-      sorts={[
-        { field: "total", direction: "desc" },
-        { field: "number", direction: "asc" },
-      ]}
-      sortableFields={["total", "created_at"]}
-      addableSortFields={["name"]}
-      sortReasons={{ status: "No index sorts by Status." }}
-      onSortChange={noop}
-      onSortAdd={noop}
-      onSortRemove={noop}
-    />,
-  );
+function refusing(
+  def: BaseGridDef,
+  rows: GridRow[],
+  refuses: (query: QueryState) => boolean,
+): DataSource {
+  const memory = createMemorySource(def, rows);
+  return {
+    ...memory,
+    capabilities: {
+      ...memory.capabilities,
+      allows: (query) => !refuses(query) && memory.capabilities.allows(query),
+    },
+  };
+}
 
-  test("each sorted header shows its direction and its place in the order", () => {
+describe("several sort columns", () => {
+  const def: BaseGridDef = {
+    ...TEST_GRID_DEF,
+    fields: TEST_GRID_DEF.fields.map((field) =>
+      field.key === "note" ? { ...field, sortable: false } : field,
+    ),
+  };
+  const source = refusing(
+    def,
+    TEST_ROWS,
+    (query) =>
+      query.sort[0].field === "name" ||
+      query.sort.some((sort) => sort.field === "status"),
+  );
+  const loaded = renderLoaded(<DataGrid />, {
+    def,
+    source,
+    queryString: "sort=total.desc,number.asc",
+  });
+
+  test("each sorted header shows its direction and its place in the order", async () => {
+    const html = await loaded;
     const total = headerSort(html, "total");
     expect(total).toContain('data-sorted="desc"');
     expect(total).toContain('data-sort-position="1"');
@@ -62,111 +81,72 @@ describe("several sort columns", () => {
     expect(html).toContain('class="qg-header-sort-position"');
   });
 
-  test("a column that can only be added still has its button", () => {
-    const name = headerSort(html, "name");
+  test("a column that can only be added still has its button", async () => {
+    const name = headerSort(await loaded, "name");
     expect(name).not.toBe("");
     expect(name).not.toContain("aria-disabled");
   });
 
-  test("a sort the data cannot answer is disabled with its reason", () => {
-    const status = headerSort(html, "status");
+  test("a sort the data cannot answer is disabled with its reason", async () => {
+    const status = headerSort(await loaded, "status");
     expect(status).toContain('aria-disabled="true"');
-    expect(status).toContain('title="No index sorts by Status."');
+    expect(status).toContain('title="Not available with the current query."');
   });
 
-  test("a column that never sorts is a plain label", () => {
-    expect(headerSort(html, "note")).toBe("");
+  test("a column that never sorts is a plain label", async () => {
+    expect(headerSort(await loaded, "note")).toBe("");
   });
 
-  test("one sort shows no position", () => {
-    const single = render(
-      <DataGrid
-        fields={TEST_FIELDS}
-        {...ROW_WINDOW}
-        sort={{ field: "total", direction: "desc" }}
-        sortableFields={["total"]}
-        onSortChange={noop}
-      />,
-    );
+  test("one sort shows no position", async () => {
+    const single = await renderLoaded(<DataGrid />, {
+      queryString: "sort=total.desc",
+    });
     expect(single).toContain('data-sorted="desc"');
     expect(single).not.toContain("qg-header-sort-position");
   });
 
-  test("the sort control lists the further columns, each with its direction", () => {
-    const control = render(
-      <SortControl
-        options={[{ value: "total", label: "Total" }]}
-        sort={[
-          { field: "total", direction: "desc" },
-          { field: "number", direction: "asc" },
-        ]}
-        onSortChange={noop}
-        thenOptions={[
-          { value: "number", label: "Number" },
-          {
-            value: "name",
-            label: "Name",
-            disabled: true,
-            reason: "Narrow first",
-          },
-        ]}
-        onSortAdd={noop}
-        onSortRemove={noop}
-      />,
-    );
+  test("the sort control lists the further columns, each with its direction", async () => {
+    const control = await renderLoaded(<SortControl />, {
+      queryString: "sort=total.desc,number.asc",
+    });
     expect(control).toContain('data-sort="then"');
     expect(control).toContain('aria-label="Then by"');
     expect(control).toContain('data-sort-then="number"');
     expect(control).toContain('aria-label="Number: Ascending"');
-    const plain = render(
-      <SortControl
-        options={[{ value: "total", label: "Total" }]}
-        sort={[{ field: "total", direction: "desc" }]}
-        onSortChange={noop}
-      />,
-    );
+    const memory = createMemorySource(TEST_GRID_DEF, TEST_ROWS);
+    const plain = await renderLoaded(<SortControl />, {
+      source: {
+        ...memory,
+        capabilities: { ...memory.capabilities, thenByFields: [] },
+      },
+      queryString: "sort=total.desc",
+    });
     expect(plain).not.toContain('data-sort="then"');
   });
 });
 
 describe("the export button", () => {
-  test("names itself and says so while it runs", () => {
-    const idle = render(<ExportButton onExport={noop} />);
+  test("names itself", async () => {
+    const idle = await renderLoaded(<ExportButton />);
     expect(idle).toContain("data-export");
     expect(idle).toContain("<bdi>Export CSV</bdi>");
     expect(idle).not.toContain("aria-disabled");
-    const busy = render(<ExportButton onExport={noop} exporting />);
-    expect(busy).toContain("<bdi>Exporting…</bdi>");
-    expect(busy).toContain('aria-busy="true"');
-    expect(busy).toContain('aria-disabled="true"');
-  });
-
-  test("unavailable, it carries its reason, and a refusal is shown beside it", () => {
-    const unavailable = render(
-      <ExportButton onExport={noop} disabled reason="Too many rows" />,
-    );
-    expect(unavailable).toContain('title="Too many rows"');
-    expect(unavailable).toContain('aria-disabled="true"');
-    const failed = render(
-      <ExportButton onExport={noop} error="More than 50,000 rows match." />,
-    );
-    expect(failed).toContain('role="alert"');
-    expect(failed).toContain("More than 50,000 rows match.");
+    expect(idle).not.toContain('role="alert"');
   });
 });
 
 describe("selection for bulk actions", () => {
-  test("the selection bar is in the default grid, hidden while nothing is selected", () => {
-    const html = render(<DataGrid fields={TEST_FIELDS} {...ROW_WINDOW} />);
+  test("the selection bar is in the default grid, hidden while nothing is selected", async () => {
+    const html = await renderLoaded(<DataGrid />);
     expect(html).toContain('data-part="grid-selection"');
     expect(html).toContain('class="qg-selection qg-selection-empty"');
     expect(html).toContain("<bdi>Clear selection</bdi>");
     expect(html).not.toContain("data-select-matching");
   });
 
-  test("a host puts its bulk actions in the bar", () => {
-    const html = render(
-      <DataGrid.Root fields={TEST_FIELDS} {...ROW_WINDOW}>
+  test("a host puts its bulk actions in the bar", async () => {
+    const html = await renderLoaded(
+      <DataGrid.Root>
         <DataGrid.Selection>
           <span data-bulk>Archive</span>
         </DataGrid.Selection>
@@ -180,37 +160,25 @@ describe("selection for bulk actions", () => {
 });
 
 describe("row open and row actions", () => {
-  test("with an href the first cell is a link, kept out of the tab order", () => {
-    const html = render(
-      <DataGrid
-        fields={TEST_FIELDS}
-        {...ROW_WINDOW}
-        rowHref={(row) => `/things/${row.id}`}
-      />,
+  test("with an href the first cell is a link, kept out of the tab order", async () => {
+    const html = await renderLoaded(
+      <DataGrid rowHref={(row) => `/things/${row.id}`} />,
     );
     expect(html).toContain(
       '<a class="qg-row-open" href="/things/row-0" tabindex="-1" data-row-open="row-0">',
     );
     expect(html.match(/data-row-open=/g)).toHaveLength(TEST_ROWS.length);
-    const unsafe = render(
-      <DataGrid
-        fields={TEST_FIELDS}
-        {...ROW_WINDOW}
-        rowHref={() => "javascript:alert(1)"}
-      />,
+    const unsafe = await renderLoaded(
+      <DataGrid rowHref={() => "javascript:alert(1)"} />,
     );
     expect(unsafe).not.toContain("data-row-open");
     expect(unsafe).not.toContain("javascript:");
   });
 
-  test("the open target is the first column the grid renders itself, never a host's own cell", () => {
-    const html = render(
+  test("the open target is the first column the grid renders itself, never a host's own cell", async () => {
+    const html = await renderLoaded(
       <DataGrid
-        fields={TEST_FIELDS}
-        cells={{
-          [TEST_FIELDS[0].key]: createLinkCell((_value, row) => `/x/${row.id}`),
-        }}
-        {...ROW_WINDOW}
+        cells={{ id: createLinkCell((_value, row) => `/x/${row.id}`) }}
         rowHref={(row) => `/things/${row.id}`}
       />,
     );
@@ -220,22 +188,18 @@ describe("row open and row actions", () => {
     expect(html).not.toMatch(/<a [^>]*><a /);
   });
 
-  test("with a callback alone it is a button, and without either the cell is plain", () => {
-    const opened = render(
-      <DataGrid fields={TEST_FIELDS} {...ROW_WINDOW} onRowOpen={noop} />,
-    );
+  test("with a callback alone it is a button, and without either the cell is plain", async () => {
+    const opened = await renderLoaded(<DataGrid onRowOpen={() => undefined} />);
     expect(opened).toContain('data-row-open="row-0"');
     expect(opened).not.toContain("<a ");
-    const plain = render(<DataGrid fields={TEST_FIELDS} {...ROW_WINDOW} />);
+    const plain = await renderLoaded(<DataGrid />);
     expect(plain).not.toContain("data-row-open");
     expect(plain).not.toContain("data-row-actions");
   });
 
-  test("row actions add one trailing cell a row, each trigger named for its row", () => {
-    const html = render(
+  test("row actions add one trailing cell a row, each trigger named for its row", async () => {
+    const html = await renderLoaded(
       <DataGrid
-        fields={TEST_FIELDS}
-        {...ROW_WINDOW}
         rowLabel={(row) => String(row.name)}
         rowActions={() => <span>Rename</span>}
       />,
@@ -251,16 +215,15 @@ describe("row open and row actions", () => {
 });
 
 describe("row reorder", () => {
-  test("a handle a row, named for the row, and a header that says how", () => {
-    const html = render(
-      <DataGrid
-        fields={TEST_FIELDS}
-        {...ROW_WINDOW}
-        rowLabel={(row) => String(row.name)}
-        onRowReorder={noop}
-      />,
+  const def: BaseGridDef = { ...TEST_GRID_DEF, reorderField: "position" };
+  const rows = TEST_ROWS.map((row, at) => ({ ...row, position: at + 1 }));
+
+  test("a handle a row, named for the row, and a header that says how", async () => {
+    const html = await renderLoaded(
+      <DataGrid rowLabel={(row) => String(row.name)} />,
+      { def, rows, queryString: "sort=position.asc" },
     );
-    expect(html.match(/data-reorder-handle=/g)).toHaveLength(TEST_ROWS.length);
+    expect(html.match(/data-reorder-handle=/g)).toHaveLength(rows.length);
     expect(html).toContain('aria-label="Reorder Name 0"');
     expect(html).toContain("data-reorder-header");
     expect(html).toContain("Drag a row by its handle");
@@ -268,65 +231,49 @@ describe("row reorder", () => {
     expect(html.match(/qg-reorder-handle[^>]*tabindex="0"/g)).toHaveLength(1);
   });
 
-  test("unavailable, every handle is disabled with the reason, and a failure is shown", () => {
-    const html = render(
-      <DataGrid
-        fields={TEST_FIELDS}
-        {...ROW_WINDOW}
-        onRowReorder={noop}
-        reorder={{
-          mode: "unavailable",
-          reason: "Clear the grouping to reorder.",
-          error: "The new order was not saved",
-        }}
-      />,
+  test("unavailable, every handle is disabled with the reason", async () => {
+    const memory = refusing(def, rows, (query) =>
+      query.sort.some((sort) => sort.field === "position"),
     );
-    expect(html.match(/aria-disabled="true"/g)).toHaveLength(TEST_ROWS.length);
-    expect(html).toContain('title="Clear the grouping to reorder."');
-    expect(html).toContain("data-reorder-error");
-    expect(html).toContain("The new order was not saved");
+    const source: DataSource = {
+      ...memory,
+      capabilities: {
+        ...memory.capabilities,
+        sortFields: memory.capabilities.sortFields.filter(
+          (key) => key !== "position",
+        ),
+      },
+    };
+    const html = await renderLoaded(<DataGrid />, { def, source });
+    expect(html.match(/aria-disabled="true"/g)).toHaveLength(rows.length);
+    expect(html).toContain('title="This list cannot be put in manual order."');
   });
 
-  test("under another sort every handle looks enabled and switches the sort", () => {
-    const html = render(
-      <DataGrid
-        fields={TEST_FIELDS}
-        {...ROW_WINDOW}
-        onRowReorder={noop}
-        onReorderSwitch={noop}
-        reorder={{ mode: "switch" }}
-      />,
-    );
+  test("under another sort every handle looks enabled and switches the sort", async () => {
+    const html = await renderLoaded(<DataGrid />, { def, rows });
     expect(html).not.toContain('aria-disabled="true"');
     expect(
       html.match(/aria-label="Switch to manual order"/g) ?? [],
-    ).toHaveLength(TEST_ROWS.length);
-    expect(html.match(/data-reorder-mode="switch"/g)).toHaveLength(
-      TEST_ROWS.length,
-    );
+    ).toHaveLength(rows.length);
+    expect(html.match(/data-reorder-mode="switch"/g)).toHaveLength(rows.length);
     expect(html).not.toContain("data-unavailable");
   });
 
-  test("a grouped grid and a grid with no hook have no handles", () => {
-    const plain = render(<DataGrid fields={TEST_FIELDS} {...ROW_WINDOW} />);
+  test("a grouped grid and a grid with no reorder field have no handles", async () => {
+    const plain = await renderLoaded(<DataGrid />);
     expect(plain).not.toContain("data-reorder-handle");
-    const grouped = render(
-      <DataGrid
-        fields={TEST_FIELDS}
-        {...ROW_WINDOW}
-        onRowReorder={noop}
-        groups={[]}
-      />,
-    );
+    const grouped = await renderLoaded(<DataGrid />, {
+      def,
+      rows,
+      queryString: "group=status",
+    });
     expect(grouped).not.toContain("data-reorder-handle");
   });
 });
 
 describe("row numbers", () => {
-  test("a # column numbers the rows in view, 1, 2, 3, under a header of its own", () => {
-    const html = render(
-      <DataGrid fields={TEST_FIELDS} {...ROW_WINDOW} rowNumbers />,
-    );
+  test("a # column numbers the rows in view, 1, 2, 3, under a header of its own", async () => {
+    const html = await renderLoaded(<DataGrid rowNumbers />);
     expect(html).toContain('aria-label="Row number"');
     expect(html).toContain("<bdi>#</bdi>");
     expect([...(html.match(/data-row-number="\d+"/g) ?? [])]).toEqual(
@@ -334,29 +281,32 @@ describe("row numbers", () => {
     );
   });
 
-  test("without the prop there is no # column", () => {
-    const html = render(<DataGrid fields={TEST_FIELDS} {...ROW_WINDOW} />);
+  test("without the prop there is no # column", async () => {
+    const html = await renderLoaded(<DataGrid />);
     expect(html).not.toContain("data-row-number");
   });
 });
 
 describe("ready-made cells", () => {
-  const fields = TEST_FIELDS.map((field) => {
-    if (field.key === "status") {
-      return {
-        ...field,
-        render: "badge" as const,
-        tones: { open: "success" as const },
-      };
-    }
-    return field;
-  });
+  const def: BaseGridDef = {
+    ...TEST_GRID_DEF,
+    fields: TEST_GRID_DEF.fields.map((field) => {
+      if (field.key === "status") {
+        return {
+          ...field,
+          render: "badge" as const,
+          tones: { open: "success" as const },
+        };
+      }
+      return field;
+    }),
+  };
   const cells = {
     name: createLinkCell((_value, row) => `/things/${row.id}`),
   };
 
-  test("a badge field renders its label in a badge with the value's tone", () => {
-    const html = render(<DataGrid fields={fields} {...ROW_WINDOW} />);
+  test("a badge field renders its label in a badge with the value's tone", async () => {
+    const html = await renderLoaded(<DataGrid />, { def });
     expect(html).toContain(
       '<span class="qg-badge" data-tone="success"><bdi>Open</bdi></span>',
     );
@@ -365,10 +315,8 @@ describe("ready-made cells", () => {
     );
   });
 
-  test("a link cell links a safe address and leaves any other as text", () => {
-    const html = render(
-      <DataGrid fields={fields} cells={cells} {...ROW_WINDOW} />,
-    );
+  test("a link cell links a safe address and leaves any other as text", async () => {
+    const html = await renderLoaded(<DataGrid cells={cells} />, { def });
     expect(html).toContain(
       '<a class="qg-link-cell" href="/things/row-0"><bdi>Name 0</bdi></a>',
     );

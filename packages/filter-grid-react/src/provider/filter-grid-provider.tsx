@@ -34,10 +34,7 @@ import {
   createLocalStoragePersistence,
   type ColumnPersistence,
 } from "@kikstart/filter-grid";
-import {
-  FormatProvider,
-  type PartialMessages,
-} from "../components/messages.tsx";
+import { FormatProvider, type PartialMessages } from "../ui/messages.tsx";
 import { createSavedViewStore } from "@kikstart/filter-grid";
 import { createBrowserUrl } from "@kikstart/filter-grid";
 import {
@@ -224,7 +221,7 @@ function createGridActions(
   };
 }
 
-function createValue(
+export function createGridValue(
   props: FilterGridProviderProps,
   source: DataSource,
   queryString: string,
@@ -279,7 +276,7 @@ function useGridSession(
   queryString: string,
   write: UrlWriter,
 ): GridSession {
-  const [value] = useState(() => createValue(props, source, queryString));
+  const [value] = useState(() => createGridValue(props, source, queryString));
   const [sync] = useState(() => createUrlSync(value.state.query, write));
   return { value, sync };
 }

@@ -7,7 +7,7 @@ import {
 } from "@ui-sdk/react/popover";
 import { useState } from "react";
 
-import { useStoreValue } from "../../components/use-store-value.ts";
+import { useStoreValue } from "../../ui/use-store-value.ts";
 import { ConflictChoice } from "../components/conflict-choice.tsx";
 import type { CellTip } from "@kikstart/filter-grid/edit";
 import type { EditSession } from "@kikstart/filter-grid/edit";

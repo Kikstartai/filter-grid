@@ -6,21 +6,20 @@ import {
   SegmentedControlItem,
 } from "@ui-sdk/react/segmented-control";
 
-import type { ControlState } from "./fields.ts";
+import type { GridLayout } from "@kikstart/filter-grid";
+
+import { useFilterGridActions } from "../provider/filter-grid-context.tsx";
+import { useEditLock, useGridLayout } from "../provider/filter-grid-hooks.ts";
 import { useFormat } from "./messages.tsx";
 import { useMounted } from "./use-mounted.ts";
 
-export interface LayoutOption<V extends string = string> {
-  layout: V;
+export interface LayoutOption {
+  layout: GridLayout;
   label: string;
 }
 
-export interface LayoutSwitchProps<
-  V extends string = string,
-> extends ControlState {
-  layouts: LayoutOption<V>[];
-  value: V;
-  onValueChange: (layout: V) => void;
+export interface LayoutSwitchProps {
+  layouts: LayoutOption[];
 }
 
 function LayoutSwitchIndicator() {
@@ -32,24 +31,22 @@ function LayoutSwitchIndicator() {
   return <SegmentedControlIndicator />;
 }
 
-export function LayoutSwitch<V extends string = string>({
-  layouts,
-  value,
-  onValueChange,
-  disabled,
-  reason,
-}: LayoutSwitchProps<V>) {
+export function LayoutSwitch({ layouts }: LayoutSwitchProps) {
   const format = useFormat();
+  const { setLayout } = useFilterGridActions();
+  const value = useGridLayout();
+  const reason = useEditLock();
+  const disabled = reason !== null;
   return (
     <SegmentedControl
       aria-label={format("layout")}
-      aria-description={disabled ? (reason ?? undefined) : undefined}
+      aria-description={disabled ? reason : undefined}
       data-part="layout-switch"
       value={value}
       onValueChange={(next: string | null) => {
         const option = layouts.find((item) => item.layout === next);
         if (option) {
-          onValueChange(option.layout);
+          setLayout(option.layout);
         }
       }}
     >

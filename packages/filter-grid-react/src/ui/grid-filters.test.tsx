@@ -5,14 +5,15 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { BaseGridDef, FilterEntry } from "@kikstart/filter-grid";
 
 import { NO_PERSISTENCE } from "@kikstart/filter-grid";
-import { TEST_GRID_DEF, TEST_ROWS } from "../components/fields.fixture.ts";
+import { TEST_GRID_DEF, TEST_ROWS } from "./fields.fixture.ts";
 import {
   useFilterGridState,
   type FilterGridState,
 } from "../provider/filter-grid-context.tsx";
 import { StaticFilterGridProvider } from "../provider/filter-grid-provider.tsx";
 import { DataGrid } from "./data-grid.tsx";
-import { FilterBar, FilterSidebar, SortControl } from "./filters.tsx";
+import { FilterBar, SortControl } from "./filter-bar.tsx";
+import { FilterSidebar } from "./filter-sidebar.tsx";
 
 function withFilters(filters: FilterEntry[]): BaseGridDef {
   return { ...TEST_GRID_DEF, filters };

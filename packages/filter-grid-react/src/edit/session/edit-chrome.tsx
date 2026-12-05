@@ -4,7 +4,7 @@ import { announce } from "@ui-sdk/core";
 import { usePrimitive } from "@ui-sdk/react/primitive";
 import { useDeferredValue, useEffect, useLayoutEffect } from "react";
 
-import { useStoreValue } from "../../components/use-store-value.ts";
+import { useStoreValue } from "../../ui/use-store-value.ts";
 import { EditBar } from "../components/edit-bar.tsx";
 import { UnsavedPrompt } from "../components/unsaved-prompt.tsx";
 import { cellEditor } from "@kikstart/filter-grid/ui";

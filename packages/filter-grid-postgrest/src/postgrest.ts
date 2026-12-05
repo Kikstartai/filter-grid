@@ -27,8 +27,8 @@ export interface PostgrestOrder {
   ascending: boolean;
 }
 
-// One read, as plain data: the columns, one logic tree that holds every condition, the order and the limit.
 export interface PostgrestRead {
+  relation?: string;
   select: string;
   where: string | null;
   order: PostgrestOrder[];
@@ -436,29 +436,21 @@ export interface PostgrestLookup {
   order?: string;
 }
 
-export interface PostgrestOptionRead {
-  relation: string;
-  select: string;
-  where: string | null;
-  order: string;
-  limit: number;
-}
-
 export const OPTION_LIMIT = 20;
 const OPTION_TEXT_MIN = 2;
 const OPTION_TEXT_MAX = 80;
 
-// The filter goes through a logic tree, the one place PostgREST reads a quoted value; a known value reads its own label; a typed text of two or more characters matches the label anywhere; anything shorter lists the first options in order.
+// The filter goes through a logic tree, the one place PostgREST reads a quoted value.
 export function buildOptionRead(
   lookup: PostgrestLookup,
   search: { value?: string; query?: string },
-): PostgrestOptionRead {
+): PostgrestRead {
   const value = column(lookup.value);
   const label = column(lookup.label);
   const base = {
     relation: lookup.relation,
     select: `value:${value},label:${label}`,
-    order: column(lookup.order ?? lookup.label),
+    order: [{ column: column(lookup.order ?? lookup.label), ascending: true }],
   };
   if (search.value !== undefined) {
     return { ...base, where: `${value}.eq.${quote(search.value)}`, limit: 1 };

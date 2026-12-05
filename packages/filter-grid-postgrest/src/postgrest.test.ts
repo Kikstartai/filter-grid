@@ -397,6 +397,44 @@ describe("the source", () => {
     );
   });
 
+  test("an export past the limit is refused on its count, before a page is read", async () => {
+    const { client, calls } = createFakeClient(() => ({
+      data: [],
+      error: null,
+      count: 4,
+    }));
+    const source = createPostgrestSource(DEF, client, {
+      relation: "conformance_rows",
+      exportLimit: 2,
+    });
+    await expect(
+      source.export?.({ ...query({}), columns: null }, signal),
+    ).rejects.toMatchObject({ code: "export_too_large", params: { limit: 2 } });
+    expect(calls).toHaveLength(1);
+    expect(calls[0].limit).toBe(0);
+  });
+
+  test("transitions read the pairs relation through the one reader", async () => {
+    const { client, calls } = createFakeClient(() => ({
+      data: [{ from_code: "open", to_code: "paid" }],
+      error: null,
+    }));
+    const source = createPostgrestSource(DEF, client, {
+      relation: "conformance_rows",
+      transitions: {
+        relation: "status_transitions",
+        from: "from_code",
+        to: "to_code",
+      },
+    });
+    expect(await source.transitions?.(signal)).toEqual([["open", "paid"]]);
+    expect(calls[0]).toMatchObject({
+      relation: "status_transitions",
+      select: "from_code,to_code",
+      order: [],
+    });
+  });
+
   test("an option lookup reads a known value, a typed text, or the first options", async () => {
     const { client, calls } = createFakeClient(() => ({
       data: [{ value: "c1", label: "Acme #1" }],

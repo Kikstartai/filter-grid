@@ -4,8 +4,11 @@ import {
   GROUP_LIMIT,
   listExportFields,
   listFacetFields,
+  resolveKeyField,
+  sortGroups,
   SourceError,
   toGroupValue,
+  toProblem,
   type BaseGridDef,
   type CellEdit,
   type CountResult,
@@ -15,7 +18,6 @@ import {
   type GroupHeader,
   type GroupsResult,
   type PageResult,
-  type ProblemParams,
   type QueryState,
   type RowMove,
   type SaveEditsResult,
@@ -31,6 +33,7 @@ import {
   buildPageRead,
   buildTotalRead,
   column,
+  selectColumns,
   sumAlias,
   toNextCursor,
   type PostgrestLookup,
@@ -52,7 +55,6 @@ export interface PostgrestResponse<T> {
 
 export type PostgrestCount = "exact" | "planned" | "estimated";
 
-// The part of a PostgREST client's query builder the source calls; postgrest-js and the clients built on it match it.
 export interface PostgrestFilterBuilder<T> extends PromiseLike<
   PostgrestResponse<T>
 > {
@@ -115,24 +117,25 @@ const QUERY_CANCELED = "57014";
 const RAISED = "P0001";
 const CODE = /^[a-z][a-z0-9_]*$/;
 
-function readParams(details: string | null | undefined): ProblemParams {
+function parseDetails(details: string | null | undefined): unknown {
   try {
-    const parsed: unknown = JSON.parse(details ?? "{}");
-    return typeof parsed === "object" && parsed !== null
-      ? (parsed as ProblemParams)
-      : {};
+    return JSON.parse(details ?? "{}");
   } catch {
     return {};
   }
 }
 
-// A function that refuses raises its code as the message and its params as JSON in the detail; a statement timeout is named with the grid's limit.
+// A function that refuses raises its code as the message and its params as JSON in the detail.
 function toSourceError(error: PostgrestError, timeoutMs: number): SourceError {
   if (error.code === QUERY_CANCELED) {
     return new SourceError("query_timeout", { ms: timeoutMs });
   }
   if (error.code === RAISED && CODE.test(error.message)) {
-    return new SourceError(error.message, readParams(error.details));
+    const problem = toProblem({
+      code: error.message,
+      params: parseDetails(error.details),
+    });
+    return new SourceError(problem.code, problem.params);
   }
   return new SourceError("request_failed");
 }
@@ -163,7 +166,7 @@ function createReader(
     count?: PostgrestCount,
   ): Promise<PostgrestResponse<T>> => {
     let builder = client
-      .from(column(relation))
+      .from(column(request.relation ?? relation))
       .select(request.select, count ? { count, head: true } : undefined)
       .abortSignal(signal);
     if (request.where !== null) {
@@ -175,11 +178,9 @@ function createReader(
     if (request.limit !== null) {
       builder = builder.limit(request.limit);
     }
-    const response = await builder;
-    if (response.error) {
-      throw toSourceError(response.error, timeoutMs);
-    }
-    return response as PostgrestResponse<T>;
+    const response = (await builder) as PostgrestResponse<T>;
+    answer(response);
+    return response;
   };
   return { read, answer };
 }
@@ -214,12 +215,6 @@ function toHeader(
   };
 }
 
-function sortHeaders(headers: GroupHeader[]): GroupHeader[] {
-  return [...headers].sort(
-    (a, b) => b.count - a.count || a.value.localeCompare(b.value),
-  );
-}
-
 function addSums(
   into: Record<string, number> | null,
   from: Record<string, number> | null,
@@ -244,7 +239,9 @@ function toGroups(
   const [key, subkey] = query.group;
   const field = getField(def, key);
   if (subkey === undefined) {
-    const headers = sortHeaders(
+    const headers = sortGroups(
+      def,
+      key,
       rows.flatMap((row) => {
         const value = toGroupValue(field, row.value);
         return value === null ? [] : [toHeader(def, row, value, row.label)];
@@ -264,22 +261,26 @@ function toGroups(
       continue;
     }
     const child = toHeader(def, row, subvalue, row.sublabel);
-    const known = parents.get(value);
-    const parent: GroupHeader = known
-      ? {
-          ...known,
-          count: known.count + child.count,
-          sums: addSums(known.sums, child.sums),
-        }
-      : { ...toHeader(def, row, value, row.label), children: [] };
-    parent.children = [...(known?.children ?? []), child];
-    parents.set(value, parent);
+    const parent = parents.get(value);
+    if (!parent) {
+      parents.set(value, {
+        ...toHeader(def, row, value, row.label),
+        children: [child],
+      });
+      continue;
+    }
+    parent.count += child.count;
+    parent.sums = addSums(parent.sums, child.sums);
+    parent.children?.push(child);
   }
-  const sorted = sortHeaders([...parents.values()]);
+  const sorted = sortGroups(def, key, [...parents.values()]);
   return {
     groups: sorted.slice(0, GROUP_LIMIT).map((parent) => ({
       ...parent,
-      children: sortHeaders(parent.children ?? []).slice(0, GROUP_LIMIT),
+      children: sortGroups(def, subkey, parent.children ?? []).slice(
+        0,
+        GROUP_LIMIT,
+      ),
     })),
     truncated: sorted.length > GROUP_LIMIT,
   };
@@ -333,9 +334,12 @@ export function createPostgrestSource(
     exact: boolean,
     signal: AbortSignal,
   ): Promise<CountResult> => {
-    const request = { ...buildPageRead(def, { ...query, cursor: null }, 0) };
     const response = await read(
-      { ...request, order: [], limit: 0 },
+      {
+        ...buildPageRead(def, { ...query, cursor: null }, 0),
+        order: [],
+        limit: 0,
+      },
       signal,
       exact ? "exact" : "estimated",
     );
@@ -402,7 +406,7 @@ export function createPostgrestSource(
     return toGroups(def, query, response.data ?? []);
   };
 
-  // The rows are counted up to the export limit first, so an export too large to send is refused before a page of it is read.
+  // The rows are counted first, so an export too large to send is refused before a page of it is read.
   const exportCsv = async (
     query: QueryState,
     columns: string[] | null,
@@ -438,12 +442,11 @@ export function createPostgrestSource(
       }
       return row;
     }
-    const key = column(def.key ?? "id");
     const response = await client
       .from(column(options.relation))
       .update({ [column(laneField ?? "")]: to })
-      .filter(key, "eq", id)
-      .select(def.fields.map((field) => column(field.key)).join(","));
+      .filter(column(resolveKeyField(def)), "eq", id)
+      .select(selectColumns(def));
     const [row] = answer(response) ?? [];
     if (!row) {
       throw new SourceError("unknown_row", { id });
@@ -451,16 +454,22 @@ export function createPostgrestSource(
     return row;
   };
 
-  const transitions = options.transitions;
+  const { reorderRow, saveEdits, transitions } = options;
   const listTransitions = async (
+    spec: PostgrestTransitions,
     signal: AbortSignal,
   ): Promise<[string, string][]> => {
-    const spec = transitions as PostgrestTransitions;
-    const response = await client
-      .from(column(spec.relation))
-      .select(`${column(spec.from)},${column(spec.to)}`)
-      .abortSignal(signal);
-    return (answer(response) ?? []).map((row) => [
+    const response = await read<GridRow[]>(
+      {
+        relation: spec.relation,
+        select: `${column(spec.from)},${column(spec.to)}`,
+        where: null,
+        order: [],
+        limit: null,
+      },
+      signal,
+    );
+    return (response.data ?? []).map((row) => [
       String(row[spec.from]),
       String(row[spec.to]),
     ]);
@@ -475,17 +484,11 @@ export function createPostgrestSource(
     if (!Object.hasOwn(lookups, field)) {
       throw new SourceError("no_option_lookup", { field });
     }
-    const spec = buildOptionRead(lookups[field], search);
-    let builder = client
-      .from(spec.relation)
-      .select(spec.select)
-      .order(spec.order)
-      .limit(spec.limit);
-    if (spec.where) {
-      builder = builder.or(spec.where);
-    }
-    const found = answer(await builder.abortSignal(signal)) ?? [];
-    return found.map((row) => ({
+    const response = await read<GridRow[]>(
+      buildOptionRead(lookups[field], search),
+      signal,
+    );
+    return (response.data ?? []).map((row) => ({
       value: String(row.value),
       label: String(row.label),
     }));
@@ -505,10 +508,10 @@ export function createPostgrestSource(
         }
       : {}),
     ...(lane !== undefined && laneField !== undefined ? { changeLane } : {}),
-    ...(options.reorderRow
+    ...(reorderRow
       ? {
           reorderRow: (move: RowMove) =>
-            call<GridRow[]>((options.reorderRow as { rpc: string }).rpc, {
+            call<GridRow[]>(reorderRow.rpc, {
               id: move.id,
               after: move.after,
               before: move.before,
@@ -516,14 +519,17 @@ export function createPostgrestSource(
             }),
         }
       : {}),
-    ...(options.saveEdits
+    ...(saveEdits
       ? {
           saveEdits: (edits: CellEdit[]) =>
-            call<SaveEditsResult>((options.saveEdits as { rpc: string }).rpc, {
-              edits,
-            }),
+            call<SaveEditsResult>(saveEdits.rpc, { edits }),
         }
       : {}),
-    ...(transitions ? { transitions: listTransitions } : {}),
+    ...(transitions
+      ? {
+          transitions: (signal: AbortSignal) =>
+            listTransitions(transitions, signal),
+        }
+      : {}),
   };
 }

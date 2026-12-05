@@ -15,7 +15,6 @@ export {
   listConditions,
   quote,
   type PostgrestLookup,
-  type PostgrestOptionRead,
   type PostgrestOrder,
   type PostgrestRead,
 } from "./postgrest.ts";

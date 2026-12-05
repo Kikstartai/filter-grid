@@ -1,26 +1,20 @@
 "use server";
 
-import type {
-  FacetCount,
-  PageQuery,
-  PageResult,
-  Problem,
-  QueryState,
-} from "@kikstart/filter-grid";
+import type { FacetCount, PageResult, Problem } from "@kikstart/filter-grid";
 
 import {
   listStorefrontFacetCounts,
-  listStorefrontRows,
+  readStorefrontRows,
 } from "./storefront-server";
 
-export async function listStorefrontPage(
-  query: PageQuery,
+export async function readStorefrontPageAction(
+  queryString: string,
 ): Promise<PageResult | Problem> {
-  return listStorefrontRows(query);
+  return readStorefrontRows(queryString);
 }
 
-export async function listStorefrontFacets(
-  query: QueryState,
+export async function listStorefrontFacetsAction(
+  queryString: string,
 ): Promise<FacetCount[] | Problem> {
-  return listStorefrontFacetCounts(query);
+  return listStorefrontFacetCounts(queryString);
 }

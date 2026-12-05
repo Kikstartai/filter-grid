@@ -2,19 +2,31 @@
 
 import type { ReactNode } from "react";
 
-import type { GridFunctions, PageResult } from "@kikstart/filter-grid";
+import {
+  encodeQuery,
+  type GridFunctions,
+  type PageResult,
+  type QueryState,
+} from "@kikstart/filter-grid";
 import { FilterGridProvider } from "@kikstart/filter-grid-react";
 import { FilterGridMessagesProvider } from "@kikstart/filter-grid-react/components";
 
-import { listStorefrontFacets, listStorefrontPage } from "./storefront-actions";
+import {
+  listStorefrontFacetsAction,
+  readStorefrontPageAction,
+} from "./storefront-actions";
 import {
   STOREFRONT_GRID_DEF,
   STOREFRONT_PAGE_SIZE,
 } from "./storefront-grid-def";
 
+function toWire(query: QueryState): string {
+  return encodeQuery(STOREFRONT_GRID_DEF, query).toString();
+}
+
 const STOREFRONT_FUNCTIONS: GridFunctions = {
-  rows: (query) => listStorefrontPage(query),
-  facets: (query) => listStorefrontFacets(query),
+  rows: (query) => readStorefrontPageAction(toWire(query)),
+  facets: (query) => listStorefrontFacetsAction(toWire(query)),
 };
 
 interface StorefrontProviderProps {

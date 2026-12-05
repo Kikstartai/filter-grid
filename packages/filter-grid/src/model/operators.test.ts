@@ -15,12 +15,13 @@ import { toLiteralQuery, withLiteralFilters } from "./literal-filters.ts";
 import { createMemorySource } from "./memory-source.ts";
 import {
   FILTER_OPS,
-  getOperatorValue,
+  getFilterValueType,
   isFieldOp,
   isFilterOp,
   isLiteralOp,
   listFieldOps,
   listFixedValues,
+  OPERATORS,
   resolveFilterType,
   type FilterOp,
 } from "./operators.ts";
@@ -115,17 +116,22 @@ describe("the operator table", () => {
     expect(isFilterOp("toString")).toBe(false);
   });
 
+  test("offers every operator to some filter type", () => {
+    const offered = new Set(Object.values(OPERATORS).flat());
+    expect(FILTER_OPS.filter((op) => !offered.has(op))).toEqual([]);
+  });
+
   test("gives each operator the shape of its value", () => {
-    expect(getOperatorValue("eq")).toBe("one");
-    expect(getOperatorValue("contains")).toBe("one");
-    expect(getOperatorValue("lte")).toBe("one");
-    expect(getOperatorValue("between")).toBe("pair");
-    expect(getOperatorValue("not_between")).toBe("pair");
-    expect(getOperatorValue("in")).toBe("list");
-    expect(getOperatorValue("all_of")).toBe("list");
-    expect(getOperatorValue("in_period")).toBe("preset");
-    expect(getOperatorValue("blank")).toBe("none");
-    expect(getOperatorValue("not_blank")).toBe("none");
+    expect(getFilterValueType("eq")).toBe("value");
+    expect(getFilterValueType("contains")).toBe("value");
+    expect(getFilterValueType("lte")).toBe("value");
+    expect(getFilterValueType("between")).toBe("between");
+    expect(getFilterValueType("not_between")).toBe("between");
+    expect(getFilterValueType("in")).toBe("list");
+    expect(getFilterValueType("all_of")).toBe("list");
+    expect(getFilterValueType("in_period")).toBe("period");
+    expect(getFilterValueType("blank")).toBe("blank");
+    expect(getFilterValueType("not_blank")).toBe("blank");
   });
 
   test("reads a field's filter type from its type, options and lookup", () => {

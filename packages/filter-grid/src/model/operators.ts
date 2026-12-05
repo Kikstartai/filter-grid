@@ -10,74 +10,107 @@ export const FILTER_TYPES = [
 
 export type FilterType = (typeof FILTER_TYPES)[number];
 
-export const OPERATOR_VALUES = [
-  "one",
-  "pair",
-  "list",
-  "preset",
-  "none",
+export type FilterValueType = "value" | "between" | "period" | "list" | "blank";
+
+export const VALUE_OPS = [
+  "eq",
+  "neq",
+  "contains",
+  "not_contains",
+  "starts_with",
+  "ends_with",
+  "gt",
+  "gte",
+  "lt",
+  "lte",
 ] as const;
+export const BETWEEN_OPS = ["between", "not_between"] as const;
+export const PERIOD_OPS = ["in_period"] as const;
+export const LIST_OPS = ["in", "none_of", "all_of"] as const;
+export const BLANK_OPS = ["blank", "not_blank"] as const;
 
-export type OperatorValue = (typeof OPERATOR_VALUES)[number];
+export type ValueOp = (typeof VALUE_OPS)[number];
+export type BetweenOp = (typeof BETWEEN_OPS)[number];
+export type PeriodOp = (typeof PERIOD_OPS)[number];
+export type ListOp = (typeof LIST_OPS)[number];
+export type BlankOp = (typeof BLANK_OPS)[number];
+export type FilterOp = ValueOp | BetweenOp | PeriodOp | ListOp | BlankOp;
 
-export interface OperatorDef {
-  value: OperatorValue;
-  filterTypes: readonly FilterType[];
-}
-
-const COMPARED = ["number", "date"] as const;
-const SETS = ["choice", "array"] as const;
+export const FILTER_VALUE_TYPES: Record<FilterOp, FilterValueType> = {
+  eq: "value",
+  neq: "value",
+  contains: "value",
+  not_contains: "value",
+  starts_with: "value",
+  ends_with: "value",
+  gt: "value",
+  gte: "value",
+  lt: "value",
+  lte: "value",
+  between: "between",
+  not_between: "between",
+  in_period: "period",
+  in: "list",
+  none_of: "list",
+  all_of: "list",
+  blank: "blank",
+  not_blank: "blank",
+};
 
 export const OPERATORS = {
-  one: {
-    eq: ["text", ...COMPARED],
-    neq: ["text", ...COMPARED],
-    contains: ["text"],
-    not_contains: ["text"],
-    starts_with: ["text"],
-    ends_with: ["text"],
-    gt: COMPARED,
-    gte: COMPARED,
-    lt: COMPARED,
-    lte: COMPARED,
-  },
-  pair: { between: COMPARED, not_between: COMPARED },
-  preset: { in_period: ["date"] },
-  list: { in: SETS, none_of: SETS, all_of: ["array"] },
-  none: { blank: FILTER_TYPES, not_blank: ["text", ...COMPARED, "choice"] },
-} as const satisfies Record<
-  OperatorValue,
-  Record<string, readonly FilterType[]>
->;
+  text: [
+    "eq",
+    "neq",
+    "contains",
+    "not_contains",
+    "starts_with",
+    "ends_with",
+    "blank",
+    "not_blank",
+  ],
+  number: [
+    "eq",
+    "neq",
+    "gt",
+    "gte",
+    "lt",
+    "lte",
+    "between",
+    "not_between",
+    "blank",
+    "not_blank",
+  ],
+  date: [
+    "eq",
+    "neq",
+    "gt",
+    "gte",
+    "lt",
+    "lte",
+    "between",
+    "not_between",
+    "in_period",
+    "blank",
+    "not_blank",
+  ],
+  choice: ["in", "none_of", "blank", "not_blank"],
+  array: ["in", "none_of", "all_of", "blank"],
+} as const satisfies Record<FilterType, readonly FilterOp[]>;
 
-export type ValueOp = keyof typeof OPERATORS.one;
-export type PairOp = keyof typeof OPERATORS.pair;
-export type PresetOp = keyof typeof OPERATORS.preset;
-export type ListOp = keyof typeof OPERATORS.list;
-export type BlankOp = keyof typeof OPERATORS.none;
-export type FilterOp = ValueOp | PairOp | PresetOp | ListOp | BlankOp;
-
-const OPERATOR_DEFS = new Map<string, OperatorDef>(
-  Object.entries(OPERATORS).flatMap(([value, ops]) =>
-    Object.entries(ops).map(([op, filterTypes]): [string, OperatorDef] => [
-      op,
-      { value: value as OperatorValue, filterTypes },
-    ]),
-  ),
-);
-
-function getOperatorDef(op: FilterOp): OperatorDef {
-  return OPERATOR_DEFS.get(op) as OperatorDef;
-}
-
-export const FILTER_OPS = [...OPERATOR_DEFS.keys()] as FilterOp[];
+export const FILTER_OPS: readonly FilterOp[] = [
+  ...VALUE_OPS,
+  ...BETWEEN_OPS,
+  ...PERIOD_OPS,
+  ...LIST_OPS,
+  ...BLANK_OPS,
+];
 
 export function isFilterOp(value: string): value is FilterOp {
-  return OPERATOR_DEFS.has(value);
+  return Object.hasOwn(FILTER_VALUE_TYPES, value);
 }
 
-export function getOperatorValue(op: FilterOp): OperatorValue {
-  return getOperatorDef(op).value;
+export function getFilterValueType(op: FilterOp): FilterValueType {
+  return FILTER_VALUE_TYPES[op];
 }
 
 export const TEXT_MATCH_OPS: FilterOp[] = [
@@ -105,24 +138,24 @@ export function resolveFilterType(field: BaseFieldDef): FilterType {
   return isNumberType(field.type) ? "number" : "text";
 }
 
-function takesOp(
-  field: BaseFieldDef,
-  filterType: FilterType,
-  op: FilterOp,
-): boolean {
-  if (!getOperatorDef(op).filterTypes.includes(filterType)) {
-    return false;
-  }
-  return getOperatorValue(op) !== "none" || field.nullable === true;
+function listTypeOps(filterType: FilterType): readonly FilterOp[] {
+  return OPERATORS[filterType];
+}
+
+function takesBlank(field: BaseFieldDef, op: FilterOp): boolean {
+  return getFilterValueType(op) !== "blank" || field.nullable === true;
 }
 
 export function listFieldOps(field: BaseFieldDef): FilterOp[] {
-  const filterType = resolveFilterType(field);
-  return FILTER_OPS.filter((op) => takesOp(field, filterType, op));
+  return listTypeOps(resolveFilterType(field)).filter((op) =>
+    takesBlank(field, op),
+  );
 }
 
 export function isFieldOp(field: BaseFieldDef, op: FilterOp): boolean {
-  return takesOp(field, resolveFilterType(field), op);
+  return (
+    listTypeOps(resolveFilterType(field)).includes(op) && takesBlank(field, op)
+  );
 }
 
 export function listFixedValues(field: BaseFieldDef): string[] | null {

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import fc from "fast-check";
 
-import { getOperatorValue } from "./operators.ts";
+import { getFilterValueType } from "./operators.ts";
 import { defaultQuery } from "./query-actions.ts";
 import {
   getFieldFilter,
@@ -67,7 +67,7 @@ describe("query state properties", () => {
         fc.property(arbitraryFilter, (filter) => {
           expect(isListFilter(filter)).toBe("values" in filter);
           expect(isListFilter(filter)).toBe(
-            getOperatorValue(filter.op) === "list",
+            getFilterValueType(filter.op) === "list",
           );
         }),
         FC_PARAMS,

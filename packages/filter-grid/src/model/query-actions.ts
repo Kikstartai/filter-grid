@@ -15,7 +15,7 @@ import {
 import { listAllowedOps, type DataSourceCapabilities } from "./capabilities.ts";
 import { canExpandNoneOf } from "./filter-values.ts";
 import {
-  getOperatorValue,
+  getFilterValueType,
   isLiteralOp,
   listFixedValues,
   resolveFilterType,
@@ -92,18 +92,18 @@ export function defaultQuery(def: BaseGridDef): QueryState {
 // A probe stands for any value the control could send: a list one the fixed values keep a remainder of.
 export function createProbeFilter(field: BaseFieldDef, op: FilterOp): Filter {
   const { key } = field;
-  switch (getOperatorValue(op)) {
-    case "one":
+  switch (getFilterValueType(op)) {
+    case "value":
       return { field: key, op, value: "x" } as Filter;
-    case "pair":
+    case "between":
       return { field: key, op, min: "x", max: "y" } as Filter;
     case "list": {
       const [first] = listFixedValues(field) ?? PROBE;
       return { field: key, op, values: [first] } as Filter;
     }
-    case "preset":
+    case "period":
       return { field: key, op: "in_period", preset: "today" };
-    case "none":
+    case "blank":
       return { field: key, op } as Filter;
   }
 }
@@ -113,7 +113,7 @@ function isBoundFilter(def: BaseGridDef, filter: Filter): boolean {
   const filterType = field ? resolveFilterType(field) : null;
   return (
     (filterType === "number" || filterType === "date") &&
-    getOperatorValue(filter.op) !== "none"
+    getFilterValueType(filter.op) !== "blank"
   );
 }
 

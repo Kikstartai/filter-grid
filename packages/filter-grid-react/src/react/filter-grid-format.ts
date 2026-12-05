@@ -1,7 +1,7 @@
 import {
   getField,
   getFieldLabel,
-  getOperatorValue,
+  getFilterValueType,
   isManualOrderField,
   resolveFilterType,
   type BaseGridDef,
@@ -68,20 +68,20 @@ function formatFieldChip(
   const [first = null, second = null] = chip.operands.map((operand) =>
     operand !== null && text ? messages.chipText({ value: operand }) : operand,
   );
-  switch (getOperatorValue(chip.op)) {
+  switch (getFilterValueType(chip.op)) {
     case "list":
       return messages.chipList({ label, op });
-    case "none":
+    case "blank":
       return messages.chipNone({ label, op });
-    case "pair":
+    case "between":
       return messages.chipPair({ label, op, min: first, max: second });
-    case "preset":
+    case "period":
       return messages.chipOne({
         label,
         op,
         value: chip.preset ? messages.datePresets[chip.preset] : "",
       });
-    case "one":
+    case "value":
       return messages.chipOne({ label, op, value: first ?? "" });
   }
 }
@@ -103,7 +103,7 @@ export function formatChip(
   switch (chip.type) {
     case "filter": {
       const boolean = getField(def, chip.field)?.type === "boolean";
-      const listed = getOperatorValue(chip.op) === "list";
+      const listed = getFilterValueType(chip.op) === "list";
       return {
         id: chip.id,
         type: chip.type,

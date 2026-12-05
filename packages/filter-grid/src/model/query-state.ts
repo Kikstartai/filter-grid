@@ -1,11 +1,11 @@
 import type { DatePreset } from "./date-presets.ts";
 import type { SortState } from "./grid-def.ts";
 import {
-  getOperatorValue,
+  getFilterValueType,
   type BlankOp,
   type ListOp,
-  type PairOp,
-  type PresetOp,
+  type BetweenOp,
+  type PeriodOp,
   type ValueOp,
 } from "./operators.ts";
 
@@ -19,7 +19,7 @@ export interface ValueFilter {
 // Two bounds, both included; either may be left open, but not both. Only the browser's rewrite of a day into instants sets maxOpen, so the upper bound is excluded.
 export interface BetweenFilter {
   field: string;
-  op: PairOp;
+  op: BetweenOp;
   min: string | null;
   max: string | null;
   maxOpen?: true;
@@ -28,7 +28,7 @@ export interface BetweenFilter {
 // A named date period, resolved in the browser.
 export interface PeriodFilter {
   field: string;
-  op: PresetOp;
+  op: PeriodOp;
   preset: DatePreset;
 }
 
@@ -81,5 +81,5 @@ export function listFilteredFields(query: QueryState): string[] {
 }
 
 export function isListFilter(filter: Filter): filter is ListFilter {
-  return getOperatorValue(filter.op) === "list";
+  return getFilterValueType(filter.op) === "list";
 }

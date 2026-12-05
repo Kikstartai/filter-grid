@@ -7,7 +7,7 @@ import {
   type FilterControl,
   type FilterEntry,
 } from "./grid-def.ts";
-import { getOperatorValue, type FilterOp } from "./operators.ts";
+import { getFilterValueType, type FilterOp } from "./operators.ts";
 import type { Filter, QueryState } from "./query-state.ts";
 import { listAllowedOps, type DataSourceCapabilities } from "./capabilities.ts";
 
@@ -115,22 +115,22 @@ export function toDefFilter(
   values: string[],
 ): Filter | null {
   const [first = null, second = null] = values;
-  switch (getOperatorValue(op)) {
+  switch (getFilterValueType(op)) {
     case "list":
       return { field: name, op, values } as Filter;
-    case "pair":
+    case "between":
       return first === null && second === null
         ? null
         : ({ field: name, op, min: first, max: second } as Filter);
-    case "preset":
+    case "period":
       return first === null
         ? null
         : ({ field: name, op, preset: first } as Filter);
-    case "one":
+    case "value":
       return first === null
         ? null
         : ({ field: name, op, value: first } as Filter);
-    case "none":
+    case "blank":
       return { field: name, op } as Filter;
   }
 }
@@ -154,7 +154,7 @@ export function withRequiredFilters(
     );
     const values = filter.initialValues;
     const empty =
-      values.length === 0 && getOperatorValue(op ?? "blank") !== "none";
+      values.length === 0 && getFilterValueType(op ?? "blank") !== "blank";
     const seeded = op && !empty ? toDefFilter(filter.field, op, values) : null;
     return seeded ? [seeded] : [];
   });

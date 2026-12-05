@@ -17,13 +17,13 @@ import {
 import type { BaseFieldDef } from "./grid-def.ts";
 import {
   FILTER_OPS,
-  getOperatorValue,
+  getFilterValueType,
   isFieldOp,
   listFieldOps,
   listFixedValues,
   resolveFilterType,
   type FilterOp,
-  type OperatorValue,
+  type FilterValueType,
 } from "./operators.ts";
 import type { Filter, ListFilter } from "./query-state.ts";
 import {
@@ -391,12 +391,12 @@ const TEXT_OPS: FilterOp[] = [
   "ends_with",
 ];
 
-const VALUE_KEYS: Record<OperatorValue, string[]> = {
-  one: ["value"],
-  pair: ["max", "min"],
+const VALUE_KEYS: Record<FilterValueType, string[]> = {
+  value: ["value"],
+  between: ["max", "min"],
+  period: ["preset"],
   list: ["values"],
-  preset: ["preset"],
-  none: [],
+  blank: [],
 };
 
 const FIXED_FIELDS = [STATUS, STARRED];
@@ -407,7 +407,9 @@ const TEXT_FIELDS = WIDE_DEF.fields.filter(
   (field) => resolveFilterType(field) === "text",
 );
 
-function listFieldOpPairs(ops: FilterOp[]): [BaseFieldDef, FilterOp][] {
+function listFieldOpPairs(
+  ops: readonly FilterOp[],
+): [BaseFieldDef, FilterOp][] {
   return WIDE_DEF.fields.flatMap((field) =>
     ops
       .filter((op) => isFieldOp(field, op))
@@ -596,7 +598,7 @@ describe("filter values properties", () => {
           expect(converted.field).toBe(filter.field);
           expect(converted.op).toBe(target);
           expect(Object.keys(converted).sort()).toEqual(
-            ["field", "op", ...VALUE_KEYS[getOperatorValue(target)]].sort(),
+            ["field", "op", ...VALUE_KEYS[getFilterValueType(target)]].sort(),
           );
         }),
         FC_PARAMS,

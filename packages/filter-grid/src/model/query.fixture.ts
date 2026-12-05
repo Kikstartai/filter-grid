@@ -12,7 +12,7 @@ import {
 import { offerAll, TEST_DEF } from "./grid-def.fixture.ts";
 import { createMemorySource } from "./memory-source.ts";
 import {
-  getOperatorValue,
+  getFilterValueType,
   listFixedValues,
   resolveFilterType,
   type FilterOp,
@@ -153,12 +153,12 @@ export function arbitraryFilterOf(
   op: FilterOp,
 ): fc.Arbitrary<Filter> {
   const { key } = field;
-  switch (getOperatorValue(op)) {
-    case "one":
+  switch (getFilterValueType(op)) {
+    case "value":
       return arbitraryOperand(field).map(
         (value) => ({ field: key, op, value }) as Filter,
       );
-    case "pair":
+    case "between":
       return fc
         .tuple(arbitraryOperand(field), arbitraryOperand(field))
         .map(([min, max]) => ({ field: key, op, min, max }) as Filter);
@@ -166,11 +166,11 @@ export function arbitraryFilterOf(
       return arbitraryListValues(field, op).map(
         (values) => ({ field: key, op, values }) as Filter,
       );
-    case "preset":
+    case "period":
       return fc
         .constantFrom(...DATE_PRESETS)
         .map((preset) => ({ field: key, op: "in_period", preset }) as Filter);
-    case "none":
+    case "blank":
       return fc.constant({ field: key, op } as Filter);
   }
 }
@@ -183,8 +183,8 @@ export const arbitraryFilter = fc.oneof(
 
 // The URL holds one key per field and operator, so a list or a valueless filter appears once per field and operator.
 function filterIdentity(filter: Filter): string {
-  const shape = getOperatorValue(filter.op);
-  return shape === "list" || shape === "none"
+  const shape = getFilterValueType(filter.op);
+  return shape === "list" || shape === "blank"
     ? `${filter.field}:${filter.op}`
     : JSON.stringify(filter);
 }

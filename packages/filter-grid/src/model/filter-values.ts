@@ -4,7 +4,7 @@ import {
   type GridValue,
 } from "./grid-def.ts";
 import {
-  getOperatorValue,
+  getFilterValueType,
   listFixedValues,
   type FilterOp,
 } from "./operators.ts";
@@ -273,8 +273,8 @@ export function convertFilter(filter: Filter, op: FilterOp): Filter | null {
   if (filter.op === op) {
     return filter;
   }
-  switch (getOperatorValue(op)) {
-    case "none":
+  switch (getFilterValueType(op)) {
+    case "blank":
       return { field, op } as Filter;
     case "list": {
       const values = "values" in filter ? filter.values : [];
@@ -282,11 +282,11 @@ export function convertFilter(filter: Filter, op: FilterOp): Filter | null {
         op === "all_of" ? values.filter((value) => value !== null) : values;
       return kept.length > 0 ? ({ field, op, values: kept } as Filter) : null;
     }
-    case "one": {
+    case "value": {
       const value = "values" in filter ? null : firstValue(filter);
       return value === null ? null : ({ field, op, value } as Filter);
     }
-    case "pair": {
+    case "between": {
       if ("min" in filter) {
         return { field, op, min: filter.min, max: filter.max } as Filter;
       }
@@ -295,7 +295,7 @@ export function convertFilter(filter: Filter, op: FilterOp): Filter | null {
         ? null
         : ({ field, op, min: value, max: value } as Filter);
     }
-    case "preset":
+    case "period":
       return null;
   }
 }

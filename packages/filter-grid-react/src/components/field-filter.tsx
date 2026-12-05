@@ -50,7 +50,7 @@ import {
   DATE_PRESETS,
   fromDayBound,
   fromNumberBound,
-  getOperatorValue,
+  getFilterValueType,
   isDatePreset,
   isDateType,
   numberEntryOptions,
@@ -809,16 +809,16 @@ function OneEditor(props: EditorProps) {
 }
 
 function ValueEditor(props: ListEditorProps) {
-  switch (getOperatorValue(props.op)) {
-    case "none":
+  switch (getFilterValueType(props.op)) {
+    case "blank":
       return null;
     case "list":
       return <ListEditor {...props} />;
-    case "preset":
+    case "period":
       return <PresetSelect {...props} />;
-    case "pair":
+    case "between":
       return <PairEditor {...props} />;
-    case "one":
+    case "value":
       return <OneEditor {...props} />;
   }
 }
@@ -897,7 +897,7 @@ export function FieldFilter(props: FieldFilterProps) {
   const current = listed.find((item) => item.op === op);
   const chooseOp = (next: FilterOp) => {
     setPicked(next);
-    if (getOperatorValue(next) === "none") {
+    if (getFilterValueType(next) === "blank") {
       onFilterChange({ field: field.key, op: next } as Filter);
       return;
     }

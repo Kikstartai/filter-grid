@@ -351,7 +351,7 @@ The demo's [`/rtl`](https://query-grid.vercel.app/rtl) route is the orders grid 
 
 ## Operators
 
-A filter is `{ field, op, … }`, and `op` is a key of one table, `OPERATORS` in core. The table groups the operators by value (`one`, `pair`, `preset`, `list`, `none`) and gives each the filter types it applies to; a field's filter type follows from its def (an array; a choice: options, a lookup, an enum, a boolean or an id; a date; a number; otherwise text).
+A filter is `{ field, op, … }`, described by two flat tables in core: `FILTER_VALUE_TYPES` gives each op the shape of its value (`value`, `between`, `period`, `list`, `blank`), and `OPERATORS` gives each filter type its ops. A field's filter type follows from its def (an array; a choice: options, a lookup, an enum, a boolean or an id; a date; a number; otherwise text).
 
 | Op                 | Text         | Number           | Date         | Choice    | Array   |
 | ------------------ | ------------ | ---------------- | ------------ | --------- | ------- |
@@ -374,13 +374,13 @@ A filter is `{ field, op, … }`, and `op` is a key of one table, `OPERATORS` in
 | `blank`            | blank        | blank            | blank        | blank     | blank   |
 | `not_blank`        | not blank    | not blank        | not blank    | not blank | –       |
 
-| Value     | Operators               | In the query                   | In the URL                                  |
-| --------- | ----------------------- | ------------------------------ | ------------------------------------------- |
-| one value | equals … less_or_equal  | `{ value }`                    | `f.total.greater_than=500`                  |
-| a pair    | between, not_between    | `{ min, max }`                 | `f.total.between=100..900`                  |
-| a list    | any_of, none_of, all_of | `{ values }`, `null` for blank | `f.owner.any_of=glen&f.owner.any_of=_empty` |
-| a preset  | in_period               | `{ preset }`                   | `f.created_at.in_period=last-7-days`        |
-| none      | blank, not_blank        | `{}`                           | `f.note.blank=`                             |
+| Value type | Operators               | In the query                   | In the URL                                  |
+| ---------- | ----------------------- | ------------------------------ | ------------------------------------------- |
+| `value`    | equals … less_or_equal  | `{ value }`                    | `f.total.greater_than=500`                  |
+| `between`  | between, not_between    | `{ min, max }`                 | `f.total.between=100..900`                  |
+| `list`     | any_of, none_of, all_of | `{ values }`, `null` for blank | `f.owner.any_of=glen&f.owner.any_of=_empty` |
+| `period`   | in_period               | `{ preset }`                   | `f.created_at.in_period=last-7-days`        |
+| `blank`    | blank, not_blank        | `{}`                           | `f.note.blank=`                             |
 
 - **Blank.** `blank` and `not_blank` exist on a field the def marks `nullable`. `null` in an `any_of` list is "or blank", a choice the list shows as `(blank)`.
 - **None of** on a field with a fixed list of values is intent: the URL keeps it, and before a function sees it it becomes `any_of` the remaining values (and blank, on a nullable field). It is not available when nothing would remain.

@@ -14,6 +14,7 @@ function createFakePool(settle: (text: string) => Promise<object[]>) {
   const calls: FakeCalls = { queries: [], cancels: [], released: 0 };
   const pool = {
     connect: async () => ({
+      processID: 4242,
       query: async (text: string, values: unknown[]) => {
         calls.queries.push({ text, values });
         return { rows: await settle(text) };
@@ -42,7 +43,7 @@ describe("createPgExecutor", () => {
     });
     expect(rows).toEqual([{ count: 3 }]);
     expect(calls.queries[0].text).toMatch(
-      /^\/\* qg:\d+-\d+-\d+ \*\/ SELECT count\(\*\) FROM things WHERE id = \$1$/,
+      /^\/\* qg:4242-\d+ \*\/ SELECT count\(\*\) FROM things WHERE id = \$1$/,
     );
     expect(calls.queries[0].values).toEqual(["a"]);
     expect(calls.queries).toHaveLength(1);

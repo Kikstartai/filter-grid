@@ -58,17 +58,28 @@ function encodePart(value: object | Uint8Array): string {
   return Buffer.from(bytes).toString("base64url");
 }
 
-// The token carries only the anonymous role: the Data API runs every request under that role's grants, which allow reads of the demo's views and its move functions.
-export async function signAnonymousToken(
-  now: number = Date.now(),
-): Promise<DataApiToken> {
+interface SigningKey {
+  kid: string;
+  key: CryptoKey;
+}
+
+let keyPromise: Promise<SigningKey> | null = null;
+
+async function importSigningKey(): Promise<SigningKey> {
   const jwk = readPrivateJwk();
   const key = await crypto.subtle.importKey("jwk", jwk, ALGORITHM, false, [
     "sign",
   ]);
+  return { kid: jwk.kid, key };
+}
+
+export async function signAnonymousToken(
+  now: number = Date.now(),
+): Promise<DataApiToken> {
+  const { kid, key } = await (keyPromise ??= importSigningKey());
   const issuedAt = Math.floor(now / 1000);
   const expiresAt = issuedAt + TOKEN_SECONDS;
-  const header = encodePart({ alg: "ES256", typ: "JWT", kid: jwk.kid });
+  const header = encodePart({ alg: "ES256", typ: "JWT", kid });
   const payload = encodePart({
     role: ANONYMOUS_ROLE,
     sub: ANONYMOUS_ROLE,

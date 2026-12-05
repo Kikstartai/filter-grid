@@ -5,7 +5,6 @@ import { createServerSource, type DataSource } from "@kikstart/filter-grid";
 import {
   CONFORMANCE_CASES,
   CONFORMANCE_DEF,
-  CONFORMANCE_ROWS,
   CONFORMANCE_TIME_ZONE,
   resolveConformanceResult,
   runConformanceCase,
@@ -15,38 +14,19 @@ import { createPostgrestSource } from "@kikstart/filter-grid-postgrest";
 import { createDataApiClient } from "../src/lib/data-api";
 import { signAnonymousToken } from "../src/lib/data-api-token";
 import { createDemoPool } from "../src/lib/pg-executor";
-
-const NAMES = [
-  "id",
-  "name",
-  "note",
-  "status",
-  "tag",
-  "qty",
-  "amount",
-  "day",
-  "at",
-  "labels",
-];
+import { listConformanceInserts } from "./conformance-rows";
 
 let pool: Pool;
 let source: DataSource;
 
-// The rows are written as the owner and read back through the Data API as the anonymous role, which may only read them.
 beforeAll(async () => {
   pool = createDemoPool(process.env.FILTER_GRID_DATABASE_URL);
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
     await client.query("TRUNCATE conformance_rows");
-    for (const row of CONFORMANCE_ROWS) {
-      await client.query(
-        `INSERT INTO conformance_rows (${NAMES.join(", ")}) VALUES (${NAMES.map((_, at) => `$${at + 1}`).join(", ")})`,
-        NAMES.map((name) => {
-          const value = row[name];
-          return value === null || Array.isArray(value) ? value : String(value);
-        }),
-      );
+    for (const insert of listConformanceInserts("conformance_rows")) {
+      await client.query(insert.text, insert.values);
     }
     await client.query("COMMIT");
   } finally {

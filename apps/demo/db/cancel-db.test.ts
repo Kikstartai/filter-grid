@@ -83,7 +83,7 @@ for (const { name, url, pooled: viaPooler } of connections) {
       await outside.connect();
       try {
         const other = outside.query<{ done: number }>(
-          `${createStatementMarker()} ${SHORT_SLEEP.text}`,
+          `${createStatementMarker(outside)} ${SHORT_SLEEP.text}`,
         );
         await abortMidQuery(execute);
         expect((await other).rows).toEqual([{ done: 1 }]);

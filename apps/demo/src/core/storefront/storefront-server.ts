@@ -31,24 +31,17 @@ const source = createServerSource(
   createSqlSource(STOREFRONT_SQL_DEF, executeReaderSql),
 );
 
-export interface StorefrontPage {
-  queryString: string;
-  page: PageResult;
-}
-
-// The server reads the first page with SQL, as the page's own query string asks, so the HTML is the page and the browser continues it through the Data API.
 export async function readStorefrontPage(
   queryString: string,
-): Promise<StorefrontPage> {
+): Promise<PageResult> {
   const query = normalizeQuery(
     STOREFRONT_GRID_DEF,
     source.capabilities,
     decodeQuery(STOREFRONT_GRID_DEF, new URLSearchParams(queryString)),
   );
-  const page = await source.fetchPage(
+  return source.fetchPage(
     query,
     STOREFRONT_PAGE_SIZE,
     AbortSignal.timeout(10_000),
   );
-  return { queryString, page };
 }

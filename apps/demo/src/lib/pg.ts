@@ -1,6 +1,6 @@
 import { setTimeout as delay } from "node:timers/promises";
 
-import type { Pool, PoolClient, QueryResultRow } from "pg";
+import type { ClientBase, Pool, PoolClient, QueryResultRow } from "pg";
 
 import type { SqlExecutor } from "@kikstart/filter-grid-sql";
 
@@ -12,18 +12,17 @@ interface Run {
   live: boolean;
 }
 
-// The marker reads no random value or clock, which Next refuses while it prerenders a page; the process's start time and id keep it apart from every other server's, and one counter on globalThis serves every bundled copy of this module.
-const PROCESS_MARK = `${process.pid}-${Math.round(performance.timeOrigin)}`;
-const COUNTER = Symbol.for("filter-grid.statement-marker");
-
-interface MarkerCounter {
-  [COUNTER]?: number;
+interface BackendClient extends ClientBase {
+  processID: number | null;
 }
 
-export function createStatementMarker(): string {
-  const shared = globalThis as MarkerCounter;
-  shared[COUNTER] = (shared[COUNTER] ?? 0) + 1;
-  return `/* qg:${PROCESS_MARK}-${shared[COUNTER]} */`;
+const counters = new WeakMap<ClientBase, number>();
+
+// The marker reads no random value or clock, which Next refuses while it prerenders a page; the connection's backend pid keeps it apart from every other connection's.
+export function createStatementMarker(client: ClientBase): string {
+  const count = (counters.get(client) ?? 0) + 1;
+  counters.set(client, count);
+  return `/* qg:${(client as BackendClient).processID}-${count} */`;
 }
 
 // A cancel that arrives before the marked statement is active finds nothing, so it tries again until the statement has settled; the marker means it can never cancel another request's statement on a reused connection.
@@ -68,7 +67,7 @@ export function createPgExecutor(
   ) => {
     signal?.throwIfAborted();
     const client: PoolClient = await pool.connect();
-    const marker = createStatementMarker();
+    const marker = createStatementMarker(client);
     const run: Run = { live: true };
     const cancel = () => {
       void cancelStatement(cancels, marker, run);

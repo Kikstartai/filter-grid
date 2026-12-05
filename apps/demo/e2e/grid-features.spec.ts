@@ -4,7 +4,7 @@ import type { Locator, Page } from "@playwright/test";
 
 import {
   apiCount,
-  ORDERS_ROWS_PATH,
+  isOrdersRead,
   bar,
   center,
   expect,
@@ -162,7 +162,7 @@ test.describe("selection for bulk actions", () => {
     await openGrid(page, "/orders?f.region.in=gauteng");
     const counted: string[] = [];
     page.on("request", (request) => {
-      if (new URL(request.url()).pathname === ORDERS_ROWS_PATH) {
+      if (isOrdersRead(request.url())) {
         counted.push(request.url());
       }
     });

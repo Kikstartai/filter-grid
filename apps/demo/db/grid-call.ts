@@ -12,7 +12,6 @@ import {
 
 export type GridCall = { ok: true; value: unknown } | ({ ok: false } & Problem);
 
-// A path names one grid function and its query as the URL would carry it, so a test reads like the request the browser would make.
 export async function callGrid(
   def: SqlGridDef,
   execute: SqlExecutor,

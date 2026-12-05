@@ -1,6 +1,6 @@
 import { StorefrontWorkspace } from "@/core/storefront/ui/storefront-workspace";
 
-// The first page is the request's own: the whole route renders per request and blocks until that page is read, so the HTML holds it and works without script.
+// The route blocks until the request's first page is read, so the HTML holds it and works without script.
 export const instant = false;
 
 type SearchParams = Record<string, string | string[] | undefined>;

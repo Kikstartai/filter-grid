@@ -5,7 +5,7 @@ import {
   type Page,
 } from "@playwright/test";
 
-import { ORDERS_ROWS_PATH, toRaisedRefusal } from "./grid-oracle";
+import { isOrdersRead, toRaisedRefusal } from "./grid-oracle";
 
 interface Fixtures {
   pageErrors: string[];
@@ -49,7 +49,7 @@ export async function refuseFilter(
 ) {
   await page.route(
     (url) =>
-      url.pathname === ORDERS_ROWS_PATH &&
+      isOrdersRead(url.href) &&
       decodeURIComponent(url.search).includes(`${column}.`),
     (route) =>
       route.fulfill({

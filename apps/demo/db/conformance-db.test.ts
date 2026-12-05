@@ -5,7 +5,6 @@ import { createServerSource, type DataSource } from "@kikstart/filter-grid";
 import {
   CONFORMANCE_CASES,
   CONFORMANCE_DEF,
-  CONFORMANCE_ROWS,
   CONFORMANCE_TIME_ZONE,
   resolveConformanceResult,
   runConformanceCase,
@@ -18,6 +17,10 @@ import {
 
 import { createPgExecutor } from "../src/lib/pg";
 import { createDemoPool } from "../src/lib/pg-executor";
+import {
+  CONFORMANCE_COLUMNS,
+  listConformanceInserts,
+} from "./conformance-rows";
 
 const RELATION = "qg_conformance";
 
@@ -30,21 +33,6 @@ const DEF: SqlGridDef = {
   })),
 };
 
-const COLUMNS = [
-  "id bigint PRIMARY KEY",
-  "name text NOT NULL",
-  "note text",
-  "status text NOT NULL",
-  "tag text",
-  "qty bigint",
-  "amount bigint NOT NULL",
-  "day date",
-  "at timestamptz NOT NULL",
-  "labels text[]",
-];
-
-const NAMES = COLUMNS.map((column) => column.split(" ")[0]);
-
 let pool: Pool;
 let execute: SqlExecutor;
 let source: DataSource;
@@ -56,17 +44,11 @@ beforeAll(async () => {
   pool.options.idleTimeoutMillis = 0;
   execute = createPgExecutor(pool);
   await execute({
-    text: `CREATE TEMPORARY TABLE ${RELATION} (${COLUMNS.join(", ")})`,
+    text: `CREATE TEMPORARY TABLE ${RELATION} (${CONFORMANCE_COLUMNS.join(", ")})`,
     values: [],
   });
-  for (const row of CONFORMANCE_ROWS) {
-    await execute({
-      text: `INSERT INTO ${RELATION} (${NAMES.join(", ")}) VALUES (${NAMES.map((_, at) => `$${at + 1}`).join(", ")})`,
-      values: NAMES.map((name) => {
-        const value = row[name];
-        return value === null || Array.isArray(value) ? value : String(value);
-      }),
-    });
+  for (const insert of listConformanceInserts(RELATION)) {
+    await execute(insert);
   }
   source = createServerSource(DEF, createSqlSource(DEF, execute), {
     timeZone: CONFORMANCE_TIME_ZONE,

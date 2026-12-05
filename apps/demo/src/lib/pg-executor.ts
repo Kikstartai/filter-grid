@@ -25,7 +25,7 @@ function normalizeConnectionString(value: string | undefined): string {
   return value;
 }
 
-export const READER_ROLE = "grid_reader";
+const READER_ROLE = "grid_reader";
 
 function toStartupOptions(
   statementTimeoutMs: number | null,
@@ -58,46 +58,37 @@ export function createDemoPool(
   return pool;
 }
 
-const executors = new Map<number, SqlExecutor>();
+const executors = new Map<string, SqlExecutor>();
 
 // A transaction pooler refuses startup parameters: a pool for one passes null to createDemoPool and runs under the role's timeout; the demo connects directly.
-// One pool per statement timeout a grid asks for: the demo's grids share one value, so they share one pool.
+// One pool per statement timeout and role a grid asks for: the demo's grids share one value, so they share one pool.
 export function getSqlExecutor(
   statementTimeoutMs: number = DEFAULT_SQL_LIMITS.statementTimeoutMs,
+  role: string | null = null,
 ): SqlExecutor {
+  const key = `${statementTimeoutMs}:${role ?? ""}`;
   return async <T extends object>(
     query: Parameters<SqlExecutor>[0],
     signal?: AbortSignal,
   ) => {
-    const known = executors.get(statementTimeoutMs);
     const execute =
-      known ??
+      executors.get(key) ??
       createPgExecutor(
         createDemoPool(
           process.env.FILTER_GRID_DATABASE_URL,
           statementTimeoutMs,
+          role,
         ),
       );
-    executors.set(statementTimeoutMs, execute);
+    executors.set(key, execute);
     return execute<T>(query, signal);
   };
 }
 
 export const executeSql: SqlExecutor = getSqlExecutor();
 
-let reader: SqlExecutor | null = null;
-
 // The storefront's first page runs as grid_reader, a role that may read the grid views and write nothing, so a statement the SQL source builds cannot change data.
-export const executeReaderSql: SqlExecutor = <T extends object>(
-  query: Parameters<SqlExecutor>[0],
-  signal?: AbortSignal,
-) => {
-  reader ??= createPgExecutor(
-    createDemoPool(
-      process.env.FILTER_GRID_DATABASE_URL,
-      DEFAULT_SQL_LIMITS.statementTimeoutMs,
-      READER_ROLE,
-    ),
-  );
-  return reader<T>(query, signal);
-};
+export const executeReaderSql: SqlExecutor = getSqlExecutor(
+  DEFAULT_SQL_LIMITS.statementTimeoutMs,
+  READER_ROLE,
+);

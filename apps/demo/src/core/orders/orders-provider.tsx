@@ -13,7 +13,6 @@ import { ORDERS_GRID_DEF, ORDERS_RELATION } from "./orders-grid-def";
 
 const ORDERS_LOCALE = "en-ZA";
 
-// The grid reads the orders view through the Neon Data API as the anonymous role, which may read it and call the two move functions; it is given no saveEdits, so it offers no Edit mode.
 function createOrdersFunctions() {
   return createPostgrestSource(ORDERS_GRID_DEF, createBrowserDataApiClient(), {
     relation: ORDERS_RELATION,

@@ -13,7 +13,7 @@ interface StorefrontWorkspaceProps {
 export async function StorefrontWorkspace({
   queryString,
 }: StorefrontWorkspaceProps) {
-  const { page } = await readStorefrontPage(queryString);
+  const page = await readStorefrontPage(queryString);
   return (
     <div className="workspace storefront" data-source="storefront">
       <header className="workspace-head">

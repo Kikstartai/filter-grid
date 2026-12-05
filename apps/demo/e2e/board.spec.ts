@@ -5,16 +5,17 @@ import { center, dragTo, expect, open, test } from "./fixtures";
 const BOARD = "/orders?layout=board&f.channel.in=phone";
 
 async function laneCounts(page: Page): Promise<Record<string, number>> {
-  return page
-    .locator("[data-column-count]")
-    .evaluateAll((elements) =>
-      Object.fromEntries(
-        elements.map((element) => [
+  return page.locator("[data-column-count]").evaluateAll((elements) =>
+    Object.fromEntries(
+      elements
+        .map((element) => [
           (element as HTMLElement).dataset.columnCount,
-          Number(element.textContent?.replace(/\D/g, "")),
-        ]),
-      ),
-    );
+          element.textContent?.replace(/\D/g, "") ?? "",
+        ])
+        .filter(([, digits]) => digits !== "")
+        .map(([lane, digits]) => [lane, Number(digits)]),
+    ),
+  );
 }
 
 const laneOf = (page: Page, card: string) =>

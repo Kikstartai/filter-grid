@@ -1,4 +1,9 @@
-import { decodeQuery, toProblem, type Problem } from "@kikstart/filter-grid";
+import {
+  decodeQuery,
+  toLiteralQuery,
+  toProblem,
+  type Problem,
+} from "@kikstart/filter-grid";
 import {
   createSqlSource,
   type SqlExecutor,
@@ -12,10 +17,14 @@ export async function callGrid(
   def: SqlGridDef,
   execute: SqlExecutor,
   path: string,
+  timeZone?: string,
 ): Promise<GridCall> {
   const [name, search = ""] = path.split("?");
   const params = new URLSearchParams(search);
-  const query = decodeQuery(def, params);
+  const decoded = decodeQuery(def, params);
+  const query = timeZone
+    ? toLiteralQuery(def, decoded, new Date(), timeZone)
+    : decoded;
   const functions = createSqlSource(def, execute);
   const signal = new AbortController().signal;
   const calls: Record<string, () => Promise<unknown> | unknown> = {

@@ -23,7 +23,12 @@ const ORACLE_DEF: SqlGridDef = {
 export const ORDERS_ROWS_PATH = `${new URL(process.env.NEXT_PUBLIC_FILTER_GRID_DATA_API_URL ?? "http://data.api/rest/v1").pathname}/${ORDERS_RELATION}`;
 
 async function call(path: string): Promise<unknown> {
-  const answer = await callGrid(ORACLE_DEF, getSqlExecutor(30_000), path);
+  const answer = await callGrid(
+    ORACLE_DEF,
+    getSqlExecutor(30_000),
+    path,
+    Intl.DateTimeFormat().resolvedOptions().timeZone,
+  );
   expect(answer, path).toMatchObject({ ok: true });
   return answer.ok ? answer.value : null;
 }

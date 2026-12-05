@@ -148,3 +148,21 @@ test("on the whole table a lane over the cap shows a capped count", async ({
     /^10.000\+$/,
   );
 });
+
+test("journey 4: the layout switch opens the board, and a card dragged to another lane stays there after a reload", async ({
+  page,
+}) => {
+  await open(page, "/orders?f.channel.in=phone");
+  await page.locator('[data-part=layout-switch] [data-layout="board"]').click();
+  await expect(page).toHaveURL(/layout=board/);
+  await expect(page.locator("[data-column]")).toHaveCount(7);
+  const moving = await firstCard(page, "pending");
+  const target = page.locator('[data-column="paid"] [data-card]').first();
+  await dragTo(page, page.locator(`[data-card="${moving}"]`), target);
+  await expect.poll(() => laneOf(page, moving)).toBe("paid");
+  // The move is saved after the card moves on screen, so the reload waits for the save to land.
+  await page.waitForLoadState("networkidle");
+  await page.reload();
+  await expect(page.locator("[data-column]")).toHaveCount(7);
+  await expect.poll(() => laneOf(page, moving)).toBe("paid");
+});

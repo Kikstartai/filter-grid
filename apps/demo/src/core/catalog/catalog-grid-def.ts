@@ -1,0 +1,65 @@
+import type { BaseGridDef, GridRow } from "@kikstart/filter-grid";
+
+const CATEGORIES = [
+  { value: "fruit", label: "Fruit" },
+  { value: "vegetable", label: "Vegetable" },
+  { value: "grain", label: "Grain" },
+];
+
+const NAMES = [
+  "Apple",
+  "Barley",
+  "Carrot",
+  "Date",
+  "Endive",
+  "Fig",
+  "Garlic",
+  "Hops",
+  "Iceberg",
+  "Jujube",
+  "Kale",
+  "Lime",
+];
+
+export const CATALOG_GRID_DEF: BaseGridDef = {
+  id: "catalog",
+  defaultSort: [{ field: "name", direction: "asc" }],
+  filters: ["category"],
+  fields: [
+    { key: "name", label: "Name", type: "text", width: 220, sortable: true },
+    {
+      key: "category",
+      label: "Category",
+      type: "enum",
+      options: CATEGORIES,
+      width: 140,
+      sortable: true,
+    },
+    {
+      key: "price",
+      label: "Price",
+      type: "money",
+      currency: "USD",
+      width: 120,
+      sortable: true,
+    },
+    {
+      key: "stock",
+      label: "Stock",
+      type: "integer",
+      width: 100,
+      sortable: true,
+    },
+    { key: "id", label: "ID", type: "id", hidden: true },
+  ],
+};
+
+export function listCatalogRows(): GridRow[] {
+  return Array.from({ length: 60 }, (_, index) => ({
+    id: `item-${index + 1}`,
+    name: `${NAMES[index % NAMES.length]} ${Math.floor(index / NAMES.length) + 1}`,
+    category: CATEGORIES[index % CATEGORIES.length].value,
+    price: 250 + ((index * 137) % 900),
+    stock: (index * 29) % 180,
+  }));
+}

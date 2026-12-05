@@ -4,15 +4,15 @@ import { CatalogGrid } from "./catalog-grid";
 
 export function CatalogWorkspace() {
   return (
-    <div className="workspace" data-source="props">
+    <div className="workspace" data-source="memory">
       <header className="workspace-head">
         <SiteBrand />
-        <h1>Base components</h1>
+        <h1>Composed by hand</h1>
       </header>
       <p className="workspace-note">
-        The same components with no provider, no query state and no server:
-        sixty rows in a constant, filtered and sorted by this page&apos;s own{" "}
-        <code>useState</code>, passed in as plain props.
+        A count, a facet panel, a sort control, the chips and the grid, each
+        placed by hand: every part reads one client grid&apos;s provider over
+        sixty rows in a constant, with no server and no requests.
       </p>
       <CatalogGrid />
     </div>

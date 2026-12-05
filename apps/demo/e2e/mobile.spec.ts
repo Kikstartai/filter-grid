@@ -215,3 +215,25 @@ for (const path of [
       .toBeLessThanOrEqual(0);
   });
 }
+
+test("journey 6: at 375 px a filter added in the drawer shows as a chip, and nothing is clipped", async ({
+  page,
+}) => {
+  await openList(page, "/orders");
+  await page.locator("[data-part=filter-sidebar-trigger]").click();
+  await expect(sidebar(page)).toBeVisible();
+  await sidebar(page).locator('[data-filter="status_code"]').click();
+  await page.locator('[data-option="paid"]').click();
+  await page.keyboard.press("Escape");
+  await sidebar(page).locator("[data-slot=drawer-close]").last().click();
+  await expect(sidebar(page)).toBeHidden();
+  const chip = page.locator('[data-chip="filter:status_code:in"]:visible');
+  await expect(chip).toContainText("Paid");
+  const clipped = await chip.evaluate((element) =>
+    [element, ...element.querySelectorAll("bdi")].some(
+      (node) => node.scrollWidth > node.clientWidth + 1,
+    ),
+  );
+  expect(clipped).toBe(false);
+  await expectNoSidewaysScroll(page);
+});

@@ -70,8 +70,8 @@ export const DEMO_LINKS: DemoLink[] = [
   },
   {
     href: "/components",
-    label: "Base components",
-    note: "the controlled components with plain props: no provider, no query state, no server",
+    label: "Composed by hand",
+    note: "the parts placed one by one around a client grid of sixty rows: no server, no requests",
   },
   {
     href: "/parts/facets",

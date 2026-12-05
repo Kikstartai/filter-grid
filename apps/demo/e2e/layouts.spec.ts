@@ -169,7 +169,9 @@ test("virtualised board columns page by 50", async ({ page }) => {
   expect(mounted).toBeLessThan(30);
 });
 
-test("base components stand alone", async ({ page }) => {
+test("parts composed by hand stand alone over a client grid", async ({
+  page,
+}) => {
   const requests = countApiRequests(page);
   await openGrid(page, "/components");
   await expect(countValue(page)).toHaveAttribute("data-count", "60");
@@ -199,7 +201,7 @@ test("base components stand alone", async ({ page }) => {
     })
     .toBe(true);
   await page
-    .locator('[data-chip-remove="category"][data-chip-value="fruit"]')
+    .locator('[data-chip-remove="filter:category:in"][data-chip-value="fruit"]')
     .click();
   await expect(countValue(page)).toHaveAttribute("data-count", "20");
   const start = await page

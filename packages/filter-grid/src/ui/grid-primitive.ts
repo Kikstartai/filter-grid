@@ -17,6 +17,13 @@ import {
   type BaseFieldDef,
   type GridRow,
 } from "../model/grid-def.ts";
+import { isUnmodified } from "../model/modifier-keys.ts";
+
+export {
+  isPlainClick,
+  isUnmodified,
+  type ModifierKeys,
+} from "../model/modifier-keys.ts";
 
 const ROW_ESTIMATE = 37;
 export const HEADER_HEIGHT = 40;
@@ -68,21 +75,6 @@ interface RowPart {
 const rowName = (row: number) => `r${row}`;
 
 const selectedSets = new WeakMap<string[], Set<string>>();
-
-export type ModifierKeys = Pick<
-  KeyboardEvent,
-  "shiftKey" | "ctrlKey" | "metaKey" | "altKey"
->;
-
-export function isUnmodified(event: ModifierKeys): boolean {
-  return !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey;
-}
-
-export function isPlainClick(
-  event: ModifierKeys & Pick<MouseEvent, "button">,
-): boolean {
-  return event.button === 0 && isUnmodified(event);
-}
 
 export function readSelectedSet(ids: string[]): Set<string> {
   const known = selectedSets.get(ids) ?? new Set(ids);

@@ -1,4 +1,4 @@
-import { isPlainClick } from "../../ui/grid-primitive.ts";
+import { isPlainClick } from "../../model/modifier-keys.ts";
 import type { Saving } from "./saving.ts";
 import type { SessionCore } from "./session-core.ts";
 import type { TextEditing } from "../../ui/text-editing.ts";

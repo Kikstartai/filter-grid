@@ -4,6 +4,7 @@ import type { Saving } from "../edit/session/saving.ts";
 import type { SessionCore } from "../edit/session/session-core.ts";
 import type { SheetLink } from "./sheet-link.ts";
 import type { TextEditing } from "./text-editing.ts";
+import { isPlainKey } from "../model/modifier-keys.ts";
 
 export interface EditKeysDeps {
   sheet: SheetLink;
@@ -23,10 +24,6 @@ const ARROWS: Record<string, [number, number]> = {
   ArrowLeft: [0, -1],
   ArrowRight: [0, 1],
 };
-
-function isPlainKey(event: KeyboardEvent): boolean {
-  return !event.ctrlKey && !event.metaKey && !event.altKey;
-}
 
 function isCommand(event: KeyboardEvent, key: string): boolean {
   return (

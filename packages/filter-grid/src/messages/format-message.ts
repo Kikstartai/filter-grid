@@ -35,26 +35,35 @@ export type Format = (
 
 const formatters = new Map<string, Map<string, IntlMessageFormat | null>>();
 
-function getFormatter(text: string, locale: string): IntlMessageFormat | null {
-  const byText = formatters.get(locale) ?? new Map();
-  formatters.set(locale, byText);
-  if (!byText.has(text)) {
-    try {
-      byText.set(
-        text,
-        new IntlMessageFormat(text, locale, undefined, { ignoreTag: true }),
-      );
-    } catch {
-      byText.set(text, null);
-    }
+function parseFormatter(
+  text: string,
+  locale: string,
+): IntlMessageFormat | null {
+  try {
+    return new IntlMessageFormat(text, locale, undefined, { ignoreTag: true });
+  } catch {
+    return null;
   }
-  return byText.get(text) ?? null;
+}
+
+function getFormatter(text: string, locale: string): IntlMessageFormat | null {
+  let byText = formatters.get(locale);
+  if (!byText) {
+    byText = new Map();
+    formatters.set(locale, byText);
+  }
+  let formatter = byText.get(text);
+  if (formatter === undefined) {
+    formatter = parseFormatter(text, locale);
+    byText.set(text, formatter);
+  }
+  return formatter;
 }
 
 // Codes arrive from servers, so only a map's own keys resolve: errors.constructor finds nothing.
-function getText(messages: unknown, key: string): string | null {
+function getText(messages: unknown, path: string[]): string | null {
   let node = messages;
-  for (const segment of key.split(".")) {
+  for (const segment of path) {
     if (
       typeof node !== "object" ||
       node === null ||
@@ -97,8 +106,9 @@ function formatFound(
   key: string,
   params: MessageParams,
 ): string | null {
+  const path = key.split(".");
   for (const source of listSources(messages)) {
-    const text = getText(source, key);
+    const text = getText(source, path);
     const formatted = text === null ? null : formatText(text, locale, params);
     if (formatted !== null) {
       return formatted;

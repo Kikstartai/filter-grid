@@ -5,7 +5,8 @@ import {
   definePrimitive,
 } from "@ui-sdk/core";
 
-import { isUnmodified, readSelectedSet } from "./grid-primitive.ts";
+import { isUnmodified } from "../model/modifier-keys.ts";
+import { readSelectedSet } from "./grid-primitive.ts";
 
 export type RowCommand = "open" | "menu";
 

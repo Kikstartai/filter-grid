@@ -1,9 +1,6 @@
+export { isPlainClick, type ModifierKeys } from "./model/modifier-keys.ts";
 export {
   HEADER_HEIGHT,
-  isPlainClick,
-  isUnmodified,
-  type ModifierKeys,
-  readSelectedSet,
   type RowView,
   sheet,
   type SheetLayout,

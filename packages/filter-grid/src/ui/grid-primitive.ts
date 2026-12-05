@@ -19,12 +19,6 @@ import {
 } from "../model/grid-def.ts";
 import { isUnmodified } from "../model/modifier-keys.ts";
 
-export {
-  isPlainClick,
-  isUnmodified,
-  type ModifierKeys,
-} from "../model/modifier-keys.ts";
-
 const ROW_ESTIMATE = 37;
 export const HEADER_HEIGHT = 40;
 const REACH_EVERY_ROW = 400;

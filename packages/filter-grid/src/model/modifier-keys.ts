@@ -3,6 +3,10 @@ export type ModifierKeys = Pick<
   "shiftKey" | "ctrlKey" | "metaKey" | "altKey"
 >;
 
+export function isPlainKey(event: ModifierKeys): boolean {
+  return !event.ctrlKey && !event.metaKey && !event.altKey;
+}
+
 export function isUnmodified(event: ModifierKeys): boolean {
   return !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey;
 }

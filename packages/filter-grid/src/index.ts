@@ -378,7 +378,6 @@ export {
   encodeView,
   listUrlNames,
   normalizeQueryString,
-  readStoreState,
   readUrlState,
   replaceUrlValues,
   toQueryString,
@@ -394,7 +393,6 @@ export {
 export {
   type BrowserUrl,
   createBrowserUrl,
-  REPLACE_THROTTLE_MS,
   type UrlWindow,
 } from "./model/browser-url.ts";
 export { saveTextFile } from "./model/download.ts";
@@ -418,8 +416,6 @@ export {
   normalizeColumns,
   patchColumn,
   reorderColumns,
-  RESIZE_LARGE_STEP,
-  RESIZE_STEP,
   type ResizeSession,
   resizeWidth,
   stepWidth,

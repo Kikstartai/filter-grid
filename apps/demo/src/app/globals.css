@@ -183,6 +183,12 @@ pre {
   padding: 14px 16px;
 }
 
+/* A paged list grows with its pages, so the page scrolls as a whole and the footer follows the last card. */
+.workspace.storefront {
+  height: auto;
+  min-height: 100dvh;
+}
+
 .workspace-head,
 .workspace-tools {
   display: flex;

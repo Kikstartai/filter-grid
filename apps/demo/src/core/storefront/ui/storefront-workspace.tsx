@@ -26,8 +26,10 @@ export async function StorefrontWorkspace({
         script, Load more appends the next page through the Neon Data API.
       </p>
       <StorefrontProvider queryString={queryString} initialPage={page}>
-        <FacetPanel field={STOREFRONT_FACET_FIELD} />
-        <PagedList titleField="name" badgeField="category" />
+        <div className="workspace-body">
+          <FacetPanel field={STOREFRONT_FACET_FIELD} />
+          <PagedList titleField="name" badgeField="category" />
+        </div>
       </StorefrontProvider>
       <footer className="workspace-foot">
         <ByKikstart />

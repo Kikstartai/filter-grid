@@ -14,15 +14,20 @@ import { listGridCapabilities } from "./capabilities.ts";
 import { toLiteralQuery, withLiteralFilters } from "./literal-filters.ts";
 import { createMemorySource } from "./memory-source.ts";
 import {
+  BETWEEN_OPS,
+  BLANK_OPS,
   FILTER_OPS,
   getFilterValueType,
   isFieldOp,
   isFilterOp,
   isLiteralOp,
+  LIST_OPS,
   listFieldOps,
   listFixedValues,
   OPERATORS,
+  PERIOD_OPS,
   resolveFilterType,
+  VALUE_OPS,
   type FilterOp,
 } from "./operators.ts";
 import {
@@ -119,6 +124,28 @@ describe("the operator table", () => {
   test("offers every operator to some filter type", () => {
     const offered = new Set(Object.values(OPERATORS).flat());
     expect(FILTER_OPS.filter((op) => !offered.has(op))).toEqual([]);
+  });
+
+  test("lists each filter type's ops in the global order", () => {
+    for (const ops of Object.values(OPERATORS)) {
+      const ordered: readonly FilterOp[] = ops;
+      expect(ordered).toEqual(FILTER_OPS.filter((op) => ordered.includes(op)));
+    }
+  });
+
+  test("gives each op list one value type", () => {
+    const lists = [
+      [VALUE_OPS, "value"],
+      [BETWEEN_OPS, "between"],
+      [PERIOD_OPS, "period"],
+      [LIST_OPS, "list"],
+      [BLANK_OPS, "blank"],
+    ] as const;
+    for (const [ops, valueType] of lists) {
+      for (const op of ops) {
+        expect(getFilterValueType(op)).toBe(valueType);
+      }
+    }
   });
 
   test("gives each operator the shape of its value", () => {

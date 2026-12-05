@@ -36,7 +36,7 @@ export type ListOp = (typeof LIST_OPS)[number];
 export type BlankOp = (typeof BLANK_OPS)[number];
 export type FilterOp = ValueOp | BetweenOp | PeriodOp | ListOp | BlankOp;
 
-export const FILTER_VALUE_TYPES: Record<FilterOp, FilterValueType> = {
+export const FILTER_VALUE_TYPES = {
   eq: "value",
   neq: "value",
   contains: "value",
@@ -55,7 +55,7 @@ export const FILTER_VALUE_TYPES: Record<FilterOp, FilterValueType> = {
   all_of: "list",
   blank: "blank",
   not_blank: "blank",
-};
+} as const satisfies Record<FilterOp, FilterValueType>;
 
 export const OPERATORS = {
   text: [

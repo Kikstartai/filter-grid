@@ -1,3 +1,4 @@
+import type { EditSheet } from "@kikstart/filter-grid/ui";
 import type { GridCell } from "@ui-sdk/core";
 import { createContext, type ReactNode } from "react";
 
@@ -30,24 +31,6 @@ export interface EditorProps {
   row: GridRow;
   index: number;
   field: BaseFieldDef;
-}
-
-export interface EditSheet {
-  subscribe: (listener: () => void) => () => void;
-  getActive: () => GridCell | null;
-  getBounds: () => CellBounds | null;
-  focusCell: (cell: GridCell, keepRange?: boolean) => void;
-  selectRange: (anchor: GridCell, end: GridCell) => void;
-  listRows: () => GridRow[];
-  listFields: () => BaseFieldDef[];
-  getCellElement: (cell: GridCell) => HTMLElement | null;
-}
-
-export interface CellBounds {
-  top: number;
-  left: number;
-  bottom: number;
-  right: number;
 }
 
 // What the grid's own parts read in Edit mode: they draw what a row's view says and hand cell keys and double clicks over first.

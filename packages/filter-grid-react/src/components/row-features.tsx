@@ -21,7 +21,7 @@ import {
 } from "@kikstart/filter-grid";
 
 import { isSafeHref } from "./cells.tsx";
-import { isUnmodified, type ModifierKeys } from "./grid-primitive.ts";
+import { isPlainClick } from "@kikstart/filter-grid/ui";
 import { CheckIcon, MoreIcon } from "./icons.tsx";
 import type { GridSelection } from "./data-grid.tsx";
 import { useFormat } from "./messages.tsx";
@@ -31,7 +31,7 @@ import {
   type PickerStatus,
   type RowCommand,
   type RowCommandRunner,
-} from "./row-picker.ts";
+} from "@kikstart/filter-grid/ui";
 
 export interface RowFeatureProps {
   rowLabel?: (row: GridRow) => string;
@@ -39,12 +39,6 @@ export interface RowFeatureProps {
   rowHref?: (row: GridRow) => string | null;
   rowActions?: (row: GridRow) => ReactNode;
   onRowAction?: (value: string, row: GridRow) => unknown;
-}
-
-export function isPlainClick(
-  event: ModifierKeys & Pick<MouseEvent, "button">,
-): boolean {
-  return event.button === 0 && isUnmodified(event);
 }
 
 interface RowOpenProps extends Pick<RowFeatureProps, "onRowOpen" | "rowHref"> {

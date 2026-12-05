@@ -23,12 +23,12 @@ import {
   useFilterGridActions,
   useFilterGridMeta,
   useFilterGridState,
-} from "../react/filter-grid-context.tsx";
+} from "../provider/filter-grid-context.tsx";
 import {
   useEditMode,
   useGridLayout,
   useQueryState,
-} from "../react/filter-grid-hooks.ts";
+} from "../provider/filter-grid-hooks.ts";
 import { DataGrid, type DataGridProps } from "../ui/data-grid.tsx";
 import { useEditable, useEditLimit, useEditText } from "./use-edit-settings.ts";
 

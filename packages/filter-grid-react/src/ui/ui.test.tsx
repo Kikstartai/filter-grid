@@ -2,9 +2,9 @@ import { describe, expect, test } from "bun:test";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { NO_PERSISTENCE } from "../components/column-state.ts";
+import { NO_PERSISTENCE } from "@kikstart/filter-grid";
 import { TEST_GRID_DEF, TEST_ROWS } from "../components/fields.fixture.ts";
-import { StaticFilterGridProvider } from "../react/filter-grid-provider.tsx";
+import { StaticFilterGridProvider } from "../provider/filter-grid-provider.tsx";
 import { ColumnsMenu, DataGrid } from "./data-grid.tsx";
 import {
   FilterBar,

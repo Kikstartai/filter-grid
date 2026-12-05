@@ -20,7 +20,7 @@ import { createContext, use } from "react";
 
 import type { BaseFieldDef } from "@kikstart/filter-grid";
 
-import type { GridColumn } from "./column-state.ts";
+import type { GridColumn } from "@kikstart/filter-grid";
 import {
   listHeaderSorts,
   pressNextSort,

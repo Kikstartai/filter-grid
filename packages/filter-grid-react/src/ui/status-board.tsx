@@ -24,13 +24,13 @@ import {
   type StatusBoardProps as BaseStatusBoardProps,
 } from "../components/status-board.tsx";
 import { useStoreValue } from "../components/use-store-value.ts";
-import { nameProblem } from "../react/filter-grid-format.ts";
-import { useQueryState } from "../react/filter-grid-hooks.ts";
+import { nameProblem } from "../provider/filter-grid-format.ts";
+import { useQueryState } from "../provider/filter-grid-hooks.ts";
 import { useGridSelection } from "./data-grid.tsx";
 import {
   useFilterGridActions,
   useFilterGridMeta,
-} from "../react/filter-grid-context.tsx";
+} from "../provider/filter-grid-context.tsx";
 
 export interface StatusBoardProps extends Pick<
   BaseStatusBoardProps,

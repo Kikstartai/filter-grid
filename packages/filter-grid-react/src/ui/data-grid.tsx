@@ -51,7 +51,7 @@ import {
   type Format,
 } from "../components/messages.tsx";
 import { useStoreValue } from "../components/use-store-value.ts";
-import { nameProblem } from "../react/filter-grid-format.ts";
+import { nameProblem } from "../provider/filter-grid-format.ts";
 import {
   useColumns,
   useRowsState,
@@ -61,12 +61,12 @@ import {
   useAvailability,
   useQueryState,
   useReorderAvailability,
-} from "../react/filter-grid-hooks.ts";
+} from "../provider/filter-grid-hooks.ts";
 import {
   useFilterGridActions,
   useFilterGridMeta,
   useFilterGridState,
-} from "../react/filter-grid-context.tsx";
+} from "../provider/filter-grid-context.tsx";
 import { FieldFilter, isFilterOffered } from "./filters.tsx";
 import { useTotalCells } from "./summaries.tsx";
 

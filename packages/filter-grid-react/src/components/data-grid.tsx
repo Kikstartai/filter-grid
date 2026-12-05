@@ -43,7 +43,7 @@ import {
   type ColumnState,
   type ColumnUpdate,
   type GridColumn,
-} from "./column-state.ts";
+} from "@kikstart/filter-grid";
 import { CellTooltipContent, createCellTooltip } from "./cell-tooltip.tsx";
 import { ColumnsMenu } from "./columns-menu.tsx";
 import type { TotalCell } from "./count-display.tsx";
@@ -58,7 +58,6 @@ import {
   GridEditContext,
   type EditCellView,
   type EditRowView,
-  type EditSheet,
   type GridEditing,
 } from "./grid-edit.ts";
 import {
@@ -69,9 +68,10 @@ import {
 import {
   HEADER_HEIGHT,
   sheet,
+  type EditSheet,
   type RowView,
   type SheetLayout,
-} from "./grid-primitive.ts";
+} from "@kikstart/filter-grid/ui";
 import { ChevronDownIcon, ChevronRightIcon, GripIcon } from "./icons.tsx";
 import { useCurrency, useLocale, useFormat } from "./messages.tsx";
 import { GridTotals, TOTAL_ROW_HEIGHT } from "./grid-totals.tsx";
@@ -84,7 +84,7 @@ import {
   selectionBarClass,
 } from "./row-features.tsx";
 import { FILL_COLUMN_STYLE, withData } from "./part-props.ts";
-import { rowRail, type RailView } from "./row-rail.ts";
+import { rowRail, type RailView } from "@kikstart/filter-grid/ui";
 import { useColumnState } from "./use-column-state.ts";
 import { useLatest } from "./use-latest.ts";
 import { useVirtualItems } from "./use-virtual-items.ts";

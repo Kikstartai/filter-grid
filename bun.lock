@@ -49,11 +49,18 @@
       "devDependencies": {
         "@types/bun": "latest",
         "@types/node": "^22",
+        "@ui-sdk/core": "0.1.0-beta.17",
         "eslint": "^9",
         "fast-check": "4.10.3",
         "typescript": "^6.0.3",
         "typescript-eslint": "^8.46.0",
       },
+      "peerDependencies": {
+        "@ui-sdk/core": ">=0.1.0-beta.1",
+      },
+      "optionalPeers": [
+        "@ui-sdk/core",
+      ],
     },
     "packages/filter-grid-postgrest": {
       "name": "@kikstart/filter-grid-postgrest",

@@ -12,7 +12,7 @@ import type {
 } from "@kikstart/filter-grid";
 
 import { CardList, fitCardColumns, resolveCardColumns } from "./card-list.tsx";
-import { defaultColumns } from "./column-state.ts";
+import { defaultColumns } from "@kikstart/filter-grid";
 import { ColumnMarks, ColumnsMenu } from "./columns-menu.tsx";
 import { CountDisplay, TotalFooter } from "./count-display.tsx";
 import { DataGrid } from "./data-grid.tsx";

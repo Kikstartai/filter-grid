@@ -15,7 +15,7 @@ import {
   defaultColumns,
   patchColumn,
   type ColumnState,
-} from "./column-state.ts";
+} from "@kikstart/filter-grid";
 import { ColumnsIcon, PinIcon } from "./icons.tsx";
 import { useFormat } from "./messages.tsx";
 

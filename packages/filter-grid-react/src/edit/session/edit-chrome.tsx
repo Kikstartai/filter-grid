@@ -7,11 +7,11 @@ import { useDeferredValue, useEffect, useLayoutEffect } from "react";
 import { useStoreValue } from "../../components/use-store-value.ts";
 import { EditBar } from "../components/edit-bar.tsx";
 import { UnsavedPrompt } from "../components/unsaved-prompt.tsx";
-import { cellEditor } from "./cell-editor.ts";
+import { cellEditor } from "@kikstart/filter-grid/ui";
 import { ConflictPopover } from "./conflict-popover.tsx";
-import { resolveUnavailableReason } from "./edit-text.ts";
+import { resolveUnavailableReason } from "@kikstart/filter-grid/edit";
 import { DraftNotes, LockedNotes, ReasonTip } from "./edit-notes.tsx";
-import type { EditSession } from "./edit-session.ts";
+import type { EditSession } from "@kikstart/filter-grid/edit";
 import { useEditLimit, useEditText } from "../use-edit-settings.ts";
 
 interface SessionProps {

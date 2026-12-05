@@ -2,8 +2,8 @@ export { useStoreValue } from "./components/use-store-value.ts";
 export {
   useFilterGridActions,
   type FilterGridActions,
-} from "./react/filter-grid-context.tsx";
-export { formatChip, formatReason } from "./react/filter-grid-format.ts";
+} from "./provider/filter-grid-context.tsx";
+export { formatChip, formatReason } from "./provider/filter-grid-format.ts";
 export {
   useColumns,
   useCountState,
@@ -28,10 +28,10 @@ export {
   type ReorderAvailability,
   type RowSelection,
   type SavedViewsModel,
-} from "./react/filter-grid-hooks.ts";
+} from "./provider/filter-grid-hooks.ts";
 export {
   FilterGridProvider,
   StaticFilterGridProvider,
   type FilterGridProviderProps,
   type StaticFilterGridProviderProps,
-} from "./react/filter-grid-provider.tsx";
+} from "./provider/filter-grid-provider.tsx";

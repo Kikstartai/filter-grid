@@ -2,13 +2,13 @@
 
 A bun workspace of four published packages and one demo. The README holds the usage and the decisions; `docs/DESIGN.md` holds the current design.
 
-| Path                             | Package                           | Holds                                                                                                                                       |
-| -------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/filter-grid`           | `@kikstart/filter-grid`           | the core: the query contract, `OPERATORS`, the query and data stores, the grid functions contract, the memory source. No React, DOM or `pg` |
-| `packages/filter-grid-react`     | `@kikstart/filter-grid-react`     | base components (`./components`), provider and hooks (`.`), bound wrappers (`./ui`), Edit mode (`./edit`), `./styles.css`                   |
-| `packages/filter-grid-sql`       | `@kikstart/filter-grid-sql`       | `createSqlSource(def, execute)`: grid functions as parameterised SQL, run by the application's executor. No React, DOM or `pg`              |
-| `packages/filter-grid-postgrest` | `@kikstart/filter-grid-postgrest` | `createPostgrestSource(def, client, options)`: grid functions over a structurally typed PostgREST client. No React, DOM, `pg` or auth       |
-| `apps/demo`                      | `demo`                            | the Next.js demo site: its defs, Data API migrations, token and JWKS routes, and the storefront                                             |
+| Path                             | Package                           | Holds                                                                                                                                                                                                                 |
+| -------------------------------- | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/filter-grid`           | `@kikstart/filter-grid`           | the core: the query contract, `OPERATORS`, the stores, URL sync, column state, the memory source (`.`), the edit session (`./edit`), the UI SDK behaviour (`./ui`), the ICU messages (`./messages`). No React or `pg` |
+| `packages/filter-grid-react`     | `@kikstart/filter-grid-react`     | base components (`./components`), provider and hooks (`.`), bound wrappers (`./ui`), Edit mode (`./edit`), `./styles.css`: components, hooks, the provider and adapters only                                          |
+| `packages/filter-grid-sql`       | `@kikstart/filter-grid-sql`       | `createSqlSource(def, execute)`: grid functions as parameterised SQL, run by the application's executor. No React, DOM or `pg`                                                                                        |
+| `packages/filter-grid-postgrest` | `@kikstart/filter-grid-postgrest` | `createPostgrestSource(def, client, options)`: grid functions over a structurally typed PostgREST client. No React, DOM, `pg` or auth                                                                                 |
+| `apps/demo`                      | `demo`                            | the Next.js demo site: its defs, Data API migrations, token and JWKS routes, and the storefront                                                                                                                       |
 
 ## Commands
 
@@ -73,8 +73,9 @@ Before using ui-sdk, follow the ui-sdk skill if it's installed (`.agents/skills/
 - What the browser needs to bound itself (`pageSize`, `editLimit`, the `editable` fields) is a plain provider prop with a default. Every other limit is the application's, inside its functions.
 - One def per grid. Core's `BaseGridDef` and `BaseFieldDef` are the def; it is plain data in a `.ts` file, and a cell renderer lives in a browser-only `GridCells` map passed as `cells` to the bound layout. A grid def constant ends in `_GRID_DEF`.
 - There is one query contract, in core. The React package imports it and never copies it.
-- Core, the SQL source and the PostgREST source import no React, no DOM global and no `pg` (each package's `purity.test.ts`).
-- The query store is the one writer of the URL, and a navigation enters it as one guarded action; the data stores follow the query store and call the application's functions.
+- Core, the SQL source and the PostgREST source import no React and no `pg` (each package's `purity.test.ts`).
+- Core's `./ui` holds the behaviour built on `@ui-sdk/core` (an optional peer of core), and `./messages` the ICU catalogue and formatter.
+- The query store is the one writer of the URL, and a navigation enters it as one guarded action; the provider wires core's `createBrowserUrl` and `createUrlSync` to it, and nothing else does. The data stores follow the query store and call the application's functions.
 - Every sentence a user reads comes from `./messages`' `en.json` or the application's `messages` prop, through `useFormat()`, and a sentence that carries a count agrees with it through an ICU plural.
 - A base component under `packages/filter-grid-react/src/components` gets its data only through props and reports back through callbacks. It never reads the shared grid state (the query, the rows, the data source or the URL) from the FilterGrid provider; the bound wrapper of the same name under `src/ui` does that. A context the component declares and owns itself, carrying none of that state, is allowed: the grid's `GridEditContext` (`components/grid-edit.ts`, null outside Edit mode) is how the edit layer hands the grid its session.
 - The React package is built entirely on UI SDK components and behaviours. No hand-written primitives, no native `<select>` or date input, no Tailwind, no table library.

@@ -11,10 +11,10 @@ import { getField, toEditKey } from "@kikstart/filter-grid";
 
 import { GridEditContext } from "../../components/grid-edit.ts";
 import { useStoreValue } from "../../components/use-store-value.ts";
-import { useFilterGridMeta } from "../../react/filter-grid-context.tsx";
-import type { CellTip } from "./cell-tip.ts";
-import { describeDraft } from "./edit-text.ts";
-import type { EditSession } from "./edit-session.ts";
+import { useFilterGridMeta } from "../../provider/filter-grid-context.tsx";
+import type { CellTip } from "@kikstart/filter-grid/edit";
+import { describeDraft } from "@kikstart/filter-grid/edit";
+import type { EditSession } from "@kikstart/filter-grid/edit";
 import { useAnchoredTip } from "./use-anchored-tip.ts";
 import { noteId, useEditText } from "../use-edit-settings.ts";
 

@@ -10,10 +10,10 @@ import { useFormat, useFormatProblem } from "../components/messages.tsx";
 import {
   useFilterGridActions,
   useFilterGridMeta,
-} from "../react/filter-grid-context.tsx";
-import { nameProblem } from "../react/filter-grid-format.ts";
-import { useGridLayout, useRowsState } from "../react/filter-grid-hooks.ts";
-import { replaceUrlValues, toUrlValues } from "../react/url-state.ts";
+} from "../provider/filter-grid-context.tsx";
+import { nameProblem } from "../provider/filter-grid-format.ts";
+import { useGridLayout, useRowsState } from "../provider/filter-grid-hooks.ts";
+import { replaceUrlValues, toUrlValues } from "@kikstart/filter-grid";
 
 export type PagedListProps = Pick<
   BasePagedListProps,

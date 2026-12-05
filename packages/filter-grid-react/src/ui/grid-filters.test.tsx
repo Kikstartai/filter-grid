@@ -4,13 +4,13 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import type { BaseGridDef, FilterEntry } from "@kikstart/filter-grid";
 
-import { NO_PERSISTENCE } from "../components/column-state.ts";
+import { NO_PERSISTENCE } from "@kikstart/filter-grid";
 import { TEST_GRID_DEF, TEST_ROWS } from "../components/fields.fixture.ts";
 import {
   useFilterGridState,
   type FilterGridState,
-} from "../react/filter-grid-context.tsx";
-import { StaticFilterGridProvider } from "../react/filter-grid-provider.tsx";
+} from "../provider/filter-grid-context.tsx";
+import { StaticFilterGridProvider } from "../provider/filter-grid-provider.tsx";
 import { DataGrid } from "./data-grid.tsx";
 import { FilterBar, FilterSidebar, SortControl } from "./filters.tsx";
 

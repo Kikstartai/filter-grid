@@ -47,7 +47,10 @@ import {
 } from "../components/filter-bar.tsx";
 import { FilterSidebar as BaseFilterSidebar } from "../components/filter-sidebar.tsx";
 import { useFormat, type Format } from "../components/messages.tsx";
-import { formatReason, formatSortLabel } from "../react/filter-grid-format.ts";
+import {
+  formatReason,
+  formatSortLabel,
+} from "../provider/filter-grid-format.ts";
 import {
   useLabelState,
   useEditLock,
@@ -58,11 +61,11 @@ import {
   useAvailabilityState,
   useAvailability,
   useQueryState,
-} from "../react/filter-grid-hooks.ts";
+} from "../provider/filter-grid-hooks.ts";
 import {
   useFilterGridActions,
   useFilterGridMeta,
-} from "../react/filter-grid-context.tsx";
+} from "../provider/filter-grid-context.tsx";
 
 export interface FieldFilterProps {
   field: BaseFieldDef;

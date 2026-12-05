@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 
-import { decodeTip, type CellTip } from "./cell-tip.ts";
-import type { SheetLink } from "./sheet-link.ts";
+import { decodeTip, type CellTip } from "@kikstart/filter-grid/edit";
+import type { SheetLink } from "@kikstart/filter-grid/ui";
 
 interface AnchoredController {
   open: (details: { payload: CellTip; anchor: HTMLElement }) => unknown;

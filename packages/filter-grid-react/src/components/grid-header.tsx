@@ -32,8 +32,8 @@ import {
   stepWidth,
   type GridColumn,
   type ResizeSession,
-} from "./column-state.ts";
-import { HEADER_HEIGHT } from "./grid-primitive.ts";
+} from "@kikstart/filter-grid";
+import { HEADER_HEIGHT } from "@kikstart/filter-grid/ui";
 import {
   createHeaderMenus,
   HeaderMenu,

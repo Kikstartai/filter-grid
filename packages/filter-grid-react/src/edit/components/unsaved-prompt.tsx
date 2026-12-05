@@ -10,9 +10,9 @@ import {
 } from "@ui-sdk/react/alert-dialog";
 
 import { useFormat } from "../../components/messages.tsx";
-import { Note } from "./edit-bar.tsx";
+import type { PromptAnswer } from "@kikstart/filter-grid/edit";
 
-export type PromptAnswer = "save" | "discard" | "keep";
+import { Note } from "./edit-bar.tsx";
 
 export interface UnsavedPromptProps {
   open: boolean;

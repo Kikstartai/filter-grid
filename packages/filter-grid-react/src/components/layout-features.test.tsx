@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import { CardList } from "./card-list.tsx";
 import { TEST_FIELDS, TEST_ROWS } from "./fields.fixture.ts";
-import { readRowCommand } from "./row-picker.ts";
+import { readRowCommand } from "@kikstart/filter-grid/ui";
 import { StatusBoard } from "./status-board.tsx";
 
 const noop = () => undefined;

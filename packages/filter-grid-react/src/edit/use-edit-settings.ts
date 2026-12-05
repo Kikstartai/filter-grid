@@ -7,8 +7,8 @@ import {
   useFormatProblem,
   useLocale,
 } from "../components/messages.tsx";
-import { useFilterGridMeta } from "../react/filter-grid-context.tsx";
-import type { EditText } from "./session/edit-text.ts";
+import { useFilterGridMeta } from "../provider/filter-grid-context.tsx";
+import type { EditText } from "@kikstart/filter-grid/edit";
 
 export type NoteType = "cell" | "locked" | "changed";
 

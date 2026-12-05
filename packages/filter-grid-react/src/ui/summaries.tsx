@@ -20,7 +20,7 @@ import {
   type LayoutOption as BaseLayoutOption,
 } from "../components/layout-switch.tsx";
 import type { GridLayout } from "@kikstart/filter-grid";
-import { nameProblem } from "../react/filter-grid-format.ts";
+import { nameProblem } from "../provider/filter-grid-format.ts";
 import {
   useCountState,
   useFacetState,
@@ -30,11 +30,11 @@ import {
   useQueryState,
   useRowsState,
   useTotalState,
-} from "../react/filter-grid-hooks.ts";
+} from "../provider/filter-grid-hooks.ts";
 import {
   useFilterGridActions,
   useFilterGridMeta,
-} from "../react/filter-grid-context.tsx";
+} from "../provider/filter-grid-context.tsx";
 import { useFilterOps } from "./filters.tsx";
 
 // The grid says a refused query once, beside its rows; a summary of it would claim results it does not have.

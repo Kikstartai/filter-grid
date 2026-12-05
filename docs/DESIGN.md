@@ -22,20 +22,22 @@ The grid never takes on a row model, a block cache or more rows than the user ca
 
 Four npm packages, released together at one version. One query contract lives in core; the other packages import it and never copy it. The library has no domain names: the application passes its defs in.
 
-| Package                           | Depends on          | Entry points                                          | Never imports                                |
-| --------------------------------- | ------------------- | ----------------------------------------------------- | -------------------------------------------- |
-| `@kikstart/filter-grid`           | nothing             | `.`, `./memory`, `./edit`                             | React, DOM globals, `pg`                     |
-| `@kikstart/filter-grid-react`     | core, React, UI SDK | `./components`, `.`, `./ui`, `./edit`, `./styles.css` | `pg`                                         |
-| `@kikstart/filter-grid-sql`       | core                | `.`                                                   | React, DOM globals, `pg`                     |
-| `@kikstart/filter-grid-postgrest` | core                | `.`                                                   | React, DOM globals, `pg`, a PostgREST client |
+| Package                           | Depends on                             | Entry points                                                     | Never imports                                |
+| --------------------------------- | -------------------------------------- | ---------------------------------------------------------------- | -------------------------------------------- |
+| `@kikstart/filter-grid`           | `intl-messageformat`; UI SDK, optional | `.`, `./memory`, `./edit`, `./conformance`, `./messages`, `./ui` | React, `pg`                                  |
+| `@kikstart/filter-grid-react`     | core, React, UI SDK                    | `./components`, `.`, `./ui`, `./edit`, `./styles.css`            | `pg`                                         |
+| `@kikstart/filter-grid-sql`       | core                                   | `.`                                                              | React, DOM globals, `pg`                     |
+| `@kikstart/filter-grid-postgrest` | core                                   | `.`                                                              | React, DOM globals, `pg`, a PostgREST client |
 
-| #   | Layer       | Package | Answers                                         | Main files                                                                                                               |
-| --- | ----------- | ------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| 1   | Define      | core    | What is a grid, a filter and a query?           | `grid-def`, `operators`, `query-state`, `filter-values`, `date-presets`, `query-validate`, `query-url`, `problems`       |
-| 2   | Act         | core    | What may the query become next?                 | `capabilities`, `query-actions`, `scope`, `literal-filters`, `reorder`                                                   |
-| 3   | Data source | core    | Where do rows come from?                        | `data-source` (`GridFunctions`, `createServerSource`), `memory-source`, `paging`                                         |
-| 3   | Store       | core    | What is loaded now?                             | `store`, `query-store`, `query-resource`, `row-store`, `groups`, `board`, `summary-stores`, `label-store`, `saved-views` |
-| 4   | React       | react   | How does the user see, press and reach the URL? | `react/filter-grid-provider`, `filter-grid-hooks`, `url-sync`, `components/*` (base), `ui/*` (bound)                     |
+| #   | Layer       | Package | Answers                                                             | Main files                                                                                                                                                   |
+| --- | ----------- | ------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1   | Define      | core    | What is a grid, a filter and a query?                               | `grid-def`, `operators`, `query-state`, `filter-values`, `date-presets`, `query-validate`, `query-url`, `problems`                                           |
+| 2   | Act         | core    | What may the query become next?                                     | `capabilities`, `query-actions`, `scope`, `literal-filters`, `reorder`                                                                                       |
+| 3   | Data source | core    | Where do rows come from?                                            | `data-source` (`GridFunctions`, `createServerSource`), `memory-source`, `paging`                                                                             |
+| 3   | Store       | core    | What is loaded now?                                                 | `store`, `query-store`, `query-resource`, `row-store`, `groups`, `board`, `summary-stores`, `label-store`, `saved-views`, `saved-view-store`, `column-state` |
+| 3   | URL         | core    | How does the query reach the address bar?                           | `url-state`, `url-sync`, `browser-url`, wired by the provider alone                                                                                          |
+| 3   | Behaviour   | core    | How do the grid, the board and the editor answer keys and pointers? | `./ui`: `grid-primitive`, `board-primitive`, `row-picker`, `row-rail`, `cell-editor`, `edit-keys`, `sheet-link`, `text-editing`, all on `@ui-sdk/core`       |
+| 4   | React       | react   | How does the user see and press it?                                 | `provider/filter-grid-provider`, `filter-grid-hooks`, `components/*` (base), `ui/*` (bound)                                                                  |
 
 ## 1. Define
 
@@ -152,7 +154,7 @@ Editing is secondary to querying and lives behind `./edit` entry points; `EDITIN
 - **Saving.** `saveEdits(edits)` sends `{ id, field, value, expected }` cells and answers `{ saved: true, rows }` or `{ saved: false, failures }`. Nothing is written when anything fails. A server grid edits only when it supplies `saveEdits` and names the `editable` fields; the demo's orders edit is one locking statement that compares every expected value first.
 - **Edit mode.** It is on the query store and in the URL (`edit=1`), only on the table layout and never while the query is grouped. While it is on, the store refuses query and layout changes, and every query control (filters, chips, facets, sort, search, Match any, grouping, the layout switch, saved views) is unavailable with the `edit_mode` reason (`lockAvailability`). A navigation is the only thing that moves the query: one that leaves Edit mode or changes the query discards the drafts and the grid shows how many. Closing the tab with drafts gets the browser's warning, and a link to another page asks first.
 - **Ownership.** `EditableDataGrid` (React `./edit`) owns Edit mode: it fetches the session chunk once, creates the session and hands it down to the edit bar, the prompt and the grid through `GridEditContext`, and it shows the discarded notice after a navigation out.
-- **The session.** Plain TypeScript, one file per job under `edit/session`; the React files there only draw it.
+- **The session.** Plain TypeScript in core, one file per job under `edit/session`, exported from `./edit` and handed its formatter; its key, sheet and text handling is in `./ui`. React's `edit/session` only draws it.
 
 ## Cross-cutting
 

@@ -6,13 +6,13 @@ import { CSV_TYPE, toProblem, type Problem } from "@kikstart/filter-grid";
 
 import { ExportButton as BaseExportButton } from "../components/export-button.tsx";
 import { useFormat, useFormatProblem } from "../components/messages.tsx";
-import { saveTextFile } from "../react/download.ts";
+import { saveTextFile } from "@kikstart/filter-grid";
 import {
   useFilterGridActions,
   useFilterGridMeta,
-} from "../react/filter-grid-context.tsx";
-import { nameProblem } from "../react/filter-grid-format.ts";
-import { useColumns, useFeatures } from "../react/filter-grid-hooks.ts";
+} from "../provider/filter-grid-context.tsx";
+import { nameProblem } from "../provider/filter-grid-format.ts";
+import { useColumns, useFeatures } from "../provider/filter-grid-hooks.ts";
 
 export interface ExportButtonProps {
   fileName?: string;

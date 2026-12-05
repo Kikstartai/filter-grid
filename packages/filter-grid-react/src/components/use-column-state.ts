@@ -12,7 +12,7 @@ import {
   type ColumnPersistence,
   type ColumnState,
   type ColumnUpdate,
-} from "./column-state.ts";
+} from "@kikstart/filter-grid";
 import { useLatest } from "./use-latest.ts";
 import { useStoreValue } from "./use-store-value.ts";
 

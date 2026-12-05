@@ -9,8 +9,8 @@ import { useState } from "react";
 
 import { useStoreValue } from "../../components/use-store-value.ts";
 import { ConflictChoice } from "../components/conflict-choice.tsx";
-import type { CellTip } from "./cell-tip.ts";
-import type { EditSession } from "./edit-session.ts";
+import type { CellTip } from "@kikstart/filter-grid/edit";
+import type { EditSession } from "@kikstart/filter-grid/edit";
 import { useAnchoredTip } from "./use-anchored-tip.ts";
 
 interface ConflictPopoverProps {

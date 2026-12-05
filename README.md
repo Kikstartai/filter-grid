@@ -16,12 +16,12 @@ The demo's [`/features`](https://query-grid.vercel.app/features) route walks thr
 
 Four packages, released together at the same version.
 
-| Package                           | Depends on          | Holds                                                                                                                                                                        |
-| --------------------------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@kikstart/filter-grid`           | nothing             | the core: the query contract, `OPERATORS`, the URL codec, validation, actions and availability, the stores, the grid functions contract, the memory source. No React, no DOM |
-| `@kikstart/filter-grid-react`     | core, React, UI SDK | controlled base components, the provider and hooks, and the same components bound to the query state                                                                         |
-| `@kikstart/filter-grid-sql`       | core                | `createSqlSource(def, execute)`: `GridFunctions` as parameterised SQL over one view, run by the application's own executor. No `pg`                                          |
-| `@kikstart/filter-grid-postgrest` | core                | `createPostgrestSource(def, client, options)`: `GridFunctions` over PostgREST, through any client of the right shape. No auth                                                |
+| Package                           | Depends on                             | Holds                                                                                                                                                                                                                                      |
+| --------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `@kikstart/filter-grid`           | `intl-messageformat`; UI SDK, optional | the core: the query contract, `OPERATORS`, the URL codec and sync, validation, actions and availability, the stores, the grid functions contract, the memory source, the edit session, the UI SDK behaviour and the ICU messages. No React |
+| `@kikstart/filter-grid-react`     | core, React, UI SDK                    | controlled base components, the provider and hooks, and the same components bound to the query state                                                                                                                                       |
+| `@kikstart/filter-grid-sql`       | core                                   | `createSqlSource(def, execute)`: `GridFunctions` as parameterised SQL over one view, run by the application's own executor. No `pg`                                                                                                        |
+| `@kikstart/filter-grid-postgrest` | core                                   | `createPostgrestSource(def, client, options)`: `GridFunctions` over PostgREST, through any client of the right shape. No auth                                                                                                              |
 
 | Entry point                              | Holds                                                                                                                                                                                         |
 | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -29,6 +29,7 @@ Four packages, released together at the same version.
 | `@kikstart/filter-grid/memory`           | `createMemorySource`                                                                                                                                                                          |
 | `@kikstart/filter-grid/conformance`      | `CONFORMANCE_DEF`, its rows and cases: one suite every source runs, so a filter means the same in memory, in SQL and through PostgREST                                                        |
 | `@kikstart/filter-grid/edit`             | `validateCellValue`, `parseCellText`, `formatCellText` and `createDraftStore`, for editing (see "Editing")                                                                                    |
+| `@kikstart/filter-grid/ui`               | the grid, board, row-picker, row-rail and editor behaviour built on `@ui-sdk/core` (an optional peer), for a component layer of your own                                                      |
 | `@kikstart/filter-grid/messages`         | the English ICU catalogue (`en.json`, also at `./messages/en.json`), `formatMessage`, `formatProblem` and the `Messages`, `MessageKey` and `PartialMessages` types                            |
 | `@kikstart/filter-grid-react`            | `FilterGridProvider`, `StaticFilterGridProvider`, the read hooks, `useCapabilities`, `useFeatures`, `useAvailabilityState`, `useFilterGridActions`                                            |
 | `@kikstart/filter-grid-react/components` | the controlled base components, `useFormat`, `useFormatProblem`, `useLocale`, `useCurrency`, the column-state API, `GridCells` and `CellRenderer`                                             |
@@ -36,7 +37,7 @@ Four packages, released together at the same version.
 | `@kikstart/filter-grid-react/edit`       | `EditableDataGrid` and `EditButton`; the editor, the keys and the edit bar load when Edit mode first turns on                                                                                 |
 | `@kikstart/filter-grid-react/styles.css` | layout and look for the package's own elements, on UI SDK's `--ui-*` tokens                                                                                                                   |
 
-Every symbol has one home: nothing is exported from two entry points.
+Every symbol has one home: nothing is exported from two entry points, except that `@kikstart/filter-grid-react/components` still re-exports core's column-state API and saved-view store, so code written against it keeps working.
 
 ## Install
 

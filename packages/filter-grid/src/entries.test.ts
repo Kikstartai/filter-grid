@@ -45,7 +45,7 @@ describe("entry points", () => {
     expect(reached).toContain("model/cell-validate.ts");
   });
 
-  test("the package exports the edit, conformance and messages entries", () => {
+  test("the package exports the edit, conformance, messages and ui entries", () => {
     const manifest = JSON.parse(
       readFileSync(join(src, "..", "package.json"), "utf8"),
     ) as { exports: Record<string, unknown> };
@@ -56,6 +56,7 @@ describe("entry points", () => {
       "./conformance",
       "./messages",
       "./messages/en.json",
+      "./ui",
     ]);
   });
 });

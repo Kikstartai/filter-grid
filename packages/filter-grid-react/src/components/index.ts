@@ -18,12 +18,12 @@ export {
   type ColumnStore,
   type GridColumn,
   type LocalStoragePersistence,
-} from "./column-state.ts";
+} from "@kikstart/filter-grid";
 export {
   createSavedViewStore,
   type SavedViewStore,
   type SavedViewsState,
-} from "./saved-view-store.ts";
+} from "@kikstart/filter-grid";
 export {
   SavedViews,
   type SavedViewItem,

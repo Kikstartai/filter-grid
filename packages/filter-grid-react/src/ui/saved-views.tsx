@@ -1,8 +1,8 @@
 "use client";
 
 import { SavedViews as BaseSavedViews } from "../components/saved-views.tsx";
-import { useFilterGridActions } from "../react/filter-grid-context.tsx";
-import { useEditLock, useSavedViews } from "../react/filter-grid-hooks.ts";
+import { useFilterGridActions } from "../provider/filter-grid-context.tsx";
+import { useEditLock, useSavedViews } from "../provider/filter-grid-hooks.ts";
 
 export function SavedViews() {
   const { saveView, applyView, renameView, deleteView, saveOverView } =

@@ -3,7 +3,7 @@
 import type { BaseFieldDef } from "@kikstart/filter-grid";
 import type { CSSProperties } from "react";
 
-import type { GridColumn } from "./column-state.ts";
+import type { GridColumn } from "@kikstart/filter-grid";
 import {
   resolveCellState,
   listTotalReasons,

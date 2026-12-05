@@ -19,12 +19,12 @@ import {
 } from "../../components/grid-edit.ts";
 import { useLocale, useFormat } from "../../components/messages.tsx";
 import { useStoreValue } from "../../components/use-store-value.ts";
-import { useFilterGridMeta } from "../../react/filter-grid-context.tsx";
-import { useQueryState } from "../../react/filter-grid-hooks.ts";
+import { useFilterGridMeta } from "../../provider/filter-grid-context.tsx";
+import { useQueryState } from "../../provider/filter-grid-hooks.ts";
 import { CellInput } from "../components/cell-input.tsx";
-import { describeDraft } from "./edit-text.ts";
-import type { EditSession } from "./edit-session.ts";
-import type { EditText } from "./edit-text.ts";
+import { describeDraft } from "@kikstart/filter-grid/edit";
+import type { EditSession } from "@kikstart/filter-grid/edit";
+import type { EditText } from "@kikstart/filter-grid/edit";
 import { noteId, useEditText } from "../use-edit-settings.ts";
 
 const NO_READ_ONLY: Record<string, string> = {};

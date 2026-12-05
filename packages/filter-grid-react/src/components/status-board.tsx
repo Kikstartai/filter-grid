@@ -21,7 +21,7 @@ import {
   CARD_HEIGHT,
   type BoardMove,
   type BoardSource,
-} from "./board-primitive.ts";
+} from "@kikstart/filter-grid/ui";
 import {
   formatCell,
   useCurrency,
@@ -43,7 +43,7 @@ import {
   type RowFeatureProps,
   type RowSelectionProps,
 } from "./row-features.tsx";
-import type { RowCommand } from "./row-picker.ts";
+import type { RowCommand } from "@kikstart/filter-grid/ui";
 import { useLatest } from "./use-latest.ts";
 import { useVirtualItems } from "./use-virtual-items.ts";
 

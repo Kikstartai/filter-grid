@@ -9,9 +9,9 @@ import {
 } from "@kikstart/filter-grid";
 
 import { CardList } from "../components/card-list.tsx";
-import { NO_PERSISTENCE } from "../components/column-state.ts";
+import { NO_PERSISTENCE } from "@kikstart/filter-grid";
 import { FieldFilter } from "../components/field-filter.tsx";
-import { StaticFilterGridProvider } from "../react/filter-grid-provider.tsx";
+import { StaticFilterGridProvider } from "../provider/filter-grid-provider.tsx";
 import { FilterBar, FilterChips } from "./filters.tsx";
 
 const DEF: BaseGridDef = {

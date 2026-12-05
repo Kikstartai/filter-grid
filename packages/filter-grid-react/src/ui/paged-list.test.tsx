@@ -4,9 +4,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { toGridFunctions } from "@kikstart/filter-grid";
 import { createMemorySource } from "@kikstart/filter-grid/memory";
 
-import { NO_PERSISTENCE } from "../components/column-state.ts";
+import { NO_PERSISTENCE } from "@kikstart/filter-grid";
 import { TEST_GRID_DEF, TEST_ROWS } from "../components/fields.fixture.ts";
-import { FilterGridProvider } from "../react/filter-grid-provider.tsx";
+import { FilterGridProvider } from "../provider/filter-grid-provider.tsx";
 import { PagedList } from "./paged-list.tsx";
 
 const server = toGridFunctions(createMemorySource(TEST_GRID_DEF, TEST_ROWS));

@@ -2,12 +2,13 @@ import { describe, expect, test } from "bun:test";
 
 import {
   createServerSource,
+  decodeCursor,
+  encodeCursor,
   SourceError,
   type GridRow,
   type PageResult,
   type QueryState,
 } from "@kikstart/filter-grid";
-import { decodeCursor, encodeCursor } from "@kikstart/filter-grid";
 import {
   CONFORMANCE_DEF,
   toConformanceQuery,

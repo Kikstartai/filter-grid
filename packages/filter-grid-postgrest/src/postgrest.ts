@@ -7,7 +7,8 @@ import {
   isCombineOr,
   isPointBounds,
   listReadFields,
-  listSearchFields,
+  listSearchMatches,
+  resolveKeyField,
   resolveFilterType,
   SourceError,
   toFilterBounds,
@@ -199,11 +200,21 @@ function filterTerm(def: BaseGridDef, filter: Filter): string {
   }
 }
 
-function searchTerm(def: BaseGridDef, search: string): string {
-  const pattern = likePattern(search.trim(), true, true);
-  return or(
-    listSearchFields(def).map((key) => `${column(key)}.ilike.${pattern}`),
-  );
+// One term per word, each an or over the fields; a word no field can take matches no row, and the key is never blank.
+function listSearchTerms(def: BaseGridDef, search: string): string[] {
+  return listSearchMatches(def, search).map((matches) => {
+    if (matches.length === 0) {
+      return `${column(resolveKeyField(def))}.is.null`;
+    }
+    return or(
+      matches.map((match) => {
+        const name = column(match.field.key);
+        return match.op === "eq"
+          ? `${name}.eq.${quote(match.value)}`
+          : `${name}.ilike.${likePattern(match.value, true, true)}`;
+      }),
+    );
+  });
 }
 
 export function listConditions(def: BaseGridDef, query: QueryState): string[] {
@@ -216,7 +227,7 @@ export function listConditions(def: BaseGridDef, query: QueryState): string[] {
     isCombineOr(query) && terms.length > 0 ? [or(terms)] : terms;
   return query.search === null
     ? conditions
-    : [...conditions, searchTerm(def, query.search)];
+    : [...conditions, ...listSearchTerms(def, query.search)];
 }
 
 export function toWhere(conditions: string[]): string | null {

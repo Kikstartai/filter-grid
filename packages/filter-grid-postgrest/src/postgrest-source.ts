@@ -25,6 +25,7 @@ import {
   type TotalResult,
   type FieldOption,
   type OptionSearch,
+  listSearchFields,
 } from "@kikstart/filter-grid";
 
 import {
@@ -298,6 +299,8 @@ export function createPostgrestSource(
   client: PostgrestClient,
   options: PostgrestSourceOptions,
 ): GridFunctions {
+  // A def with a search field no source can match is refused when the source is made, not at its first read.
+  listSearchFields(def);
   const pageLimit = Math.min(
     options.pageLimit ?? DEFAULT_PAGE_LIMIT,
     PAGE_LIMIT_MAX,

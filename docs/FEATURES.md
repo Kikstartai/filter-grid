@@ -46,7 +46,7 @@ The library owns no data access. A client grid is given rows and does everything
 
 ## Search
 
-- **Search box.** A case-insensitive match of 3 to 80 characters within any one of the text or choice fields the def names.
+- **Search box.** 3 to 80 characters, split into words; a row matches when every word is in one of the fields the def names, in any order: contained, ignoring case, in a text or choice field, or equal to a number field.
 - **With filters and sorts.** Combines with any filter and keeps the grid's order.
 
 ## Sorting

@@ -3,13 +3,22 @@ import { Client, type Pool } from "pg";
 
 import {
   BLANK_GROUP,
+  createServerSource,
   defaultQuery,
   type Filter,
   type QueryState,
   SourceError,
 } from "@kikstart/filter-grid";
 
+import { createPostgrestSource } from "@kikstart/filter-grid-postgrest";
+
+import {
+  ORDERS_GRID_DEF,
+  ORDERS_RELATION,
+} from "../src/core/orders/orders-grid-def";
 import { ORDERS_SERVER_DEF } from "../src/core/orders/orders-server-def";
+import { createDataApiClient } from "../src/lib/data-api";
+import { signAnonymousToken } from "../src/lib/data-api-token";
 import {
   listGridIndexes,
   listSortIndexes,
@@ -90,24 +99,47 @@ describe("the plain migrations", () => {
     }
   });
 
-  test("the search reads the customer name's trigram index, through the SQL source and the orders view", async () => {
-    calls.length = 0;
-    await getGridCount(OPEN, execute, { ...BASE, search: "zanele" }, true);
-    const [counted] = calls;
+  test("a two-word search reads the customer name's trigram index and never scans the whole table, through the SQL source and the orders view", async () => {
+    const counted: SqlQuery[] = [];
+    for (const search of ["zanele mokoena", "zanele 1042"]) {
+      calls.length = 0;
+      await getGridCount(OPEN, execute, { ...BASE, search }, true);
+      counted.push(calls[0]);
+    }
     const viewed = {
-      text: "SELECT count(*) FROM orders_grid WHERE customer_name ILIKE $1",
-      values: ["%zanele%"],
+      text: "SELECT count(*) FROM orders_grid WHERE customer_name ILIKE $1 AND (customer_name ILIKE $2 OR order_number = $3)",
+      values: ["%zanele%", "%1042%", "1042"],
     };
-    for (const sql of [counted, viewed]) {
+    for (const sql of [...counted, viewed]) {
       const { rows } = await client.query<{ "QUERY PLAN": string }>(
         `EXPLAIN ${sql.text}`,
         sql.values,
       );
       const plan = rows.map((row) => row["QUERY PLAN"]).join("\n");
-      expect(plan).toContain(
-        "Bitmap Index Scan on auto_orders_customer_name_trgm",
-      );
+      expect([
+        sql.text,
+        plan.includes("auto_orders_customer_name_trgm"),
+      ]).toEqual([sql.text, true]);
+      expect([sql.text, plan.includes("Seq Scan")]).toEqual([sql.text, false]);
     }
+  });
+
+  test("a search for an order number finds that order through the SQL source and the Data API", async () => {
+    const { rows } = await client.query<{ id: string; order_number: string }>(
+      "SELECT id, order_number::text FROM orders ORDER BY created_at DESC LIMIT 1",
+    );
+    const [order] = rows;
+    const query: QueryState = { ...BASE, search: order.order_number };
+    const viaSql = await listGridPage(OPEN, execute, query, 50);
+    expect(viaSql.rows.map((row) => row.id)).toContain(order.id);
+    const { token } = await signAnonymousToken();
+    const viaApi = await createServerSource(
+      ORDERS_GRID_DEF,
+      createPostgrestSource(ORDERS_GRID_DEF, createDataApiClient(token), {
+        relation: ORDERS_RELATION,
+      }),
+    ).fetchPage(query, 50, new AbortController().signal);
+    expect(viaApi.rows.map((row) => row.id)).toContain(order.id);
   });
 });
 

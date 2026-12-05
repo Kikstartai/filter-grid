@@ -69,36 +69,37 @@ describe("the in-memory source", () => {
     ]);
   });
 
-  test("the search matches within each of its columns, never across them", async () => {
+  test("the search matches across its columns", async () => {
     const byName = await source.fetchCount(
       { ...BASE, search: "SMITH" },
       false,
       signal,
     );
     expect(byName).toEqual({ count: 8, capped: false });
-    const byNote = await source.fetchPage(
-      { ...BASE, search: "fragile" },
+    const byNumber = await source.fetchPage(
+      { ...BASE, search: "1017" },
       10,
       signal,
     );
-    expect(byNote.rows.map((row) => row.id)).toEqual([
-      "row-30",
-      "row-20",
-      "row-10",
-      "row-00",
-    ]);
-    const within = await source.fetchCount(
-      { ...BASE, search: "smith 5" },
-      false,
-      signal,
-    );
-    expect(within.count).toBe(1);
+    expect(byNumber.rows.map((row) => row.id)).toEqual(["row-17"]);
     const across = await source.fetchCount(
-      { ...BASE, search: "smith 10 fragile" },
+      { ...BASE, search: "5 1005" },
       false,
       signal,
     );
-    expect(across.count).toBe(0);
+    expect(across.count).toBe(1);
+    const reversed = await source.fetchCount(
+      { ...BASE, search: "  1005   smith " },
+      false,
+      signal,
+    );
+    expect(reversed.count).toBe(1);
+    const missing = await source.fetchCount(
+      { ...BASE, search: "smith 1017" },
+      false,
+      signal,
+    );
+    expect(missing.count).toBe(0);
   });
 
   test("each total is the sum of the filtered rows", async () => {

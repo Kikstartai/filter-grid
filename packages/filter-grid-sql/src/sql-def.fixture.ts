@@ -41,7 +41,7 @@ const PLAIN_DEF: SqlGridDef = {
       nullable: true,
     },
   ],
-  searchFields: ["name", "note"],
+  searchFields: ["name", "number"],
   indexes: [
     { filter: [], sort: ["created_at"] },
     { filter: [], sort: ["total"] },

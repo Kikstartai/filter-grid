@@ -2,20 +2,9 @@ import { createFilterTest } from "./filter-values.ts";
 import { getField, type BaseGridDef, type GridRow } from "./grid-def.ts";
 import { isCombineOr } from "./capabilities.ts";
 import type { QueryState } from "./query-state.ts";
+import { createSearchTest } from "./search.ts";
 
 export type RowTest = (row: GridRow) => boolean;
-
-function matchesSearch(
-  row: GridRow,
-  fields: string[],
-  needle: string,
-): boolean {
-  return fields.some((key) =>
-    String(row[key] ?? "")
-      .toLowerCase()
-      .includes(needle),
-  );
-}
 
 function listRowTests(def: BaseGridDef, query: QueryState): RowTest[] {
   return query.filters.map((filter) => {
@@ -35,10 +24,13 @@ export function createRowMatcher(
 ): RowTest {
   const tests = listRowTests(def, query);
   const or = isCombineOr(query);
-  const needle = query.search?.trim().toLowerCase() ?? null;
+  const search =
+    query.search === null
+      ? null
+      : createSearchTest(def, query.search, searchFields);
   return (row) =>
     (or ? tests.some((test) => test(row)) : tests.every((test) => test(row))) &&
-    (needle === null || matchesSearch(row, searchFields, needle));
+    (search === null || search(row));
 }
 
 export function createRowMatch(

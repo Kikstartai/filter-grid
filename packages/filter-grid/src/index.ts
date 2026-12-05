@@ -274,6 +274,13 @@ export {
   type QueryKey,
 } from "./model/query-url.ts";
 export {
+  createSearchTest,
+  listSearchMatches,
+  listSearchWords,
+  SEARCH_WORD_MAX,
+  type SearchMatch,
+} from "./model/search.ts";
+export {
   decodeCursor,
   encodeCursor,
   listOrderKeys,

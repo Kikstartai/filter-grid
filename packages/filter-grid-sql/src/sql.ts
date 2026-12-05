@@ -12,7 +12,7 @@ import {
   listOrderKeys,
   resolveKeyField,
   listReadFields,
-  listSearchFields,
+  listSearchMatches,
   resolveFilterType,
   toFilterBounds,
   resolveCellComparison,
@@ -354,14 +354,33 @@ function filter(def: SqlGridDef, query: QueryState): Filtered {
   );
   const clauses = isCombineOr(query) ? anyOf(terms) : terms.flat();
   if (query.search !== null) {
-    const pattern = params.addText(`%${escapeLike(query.search.trim())}%`);
-    clauses.push(
-      either(
-        listSearchFields(def).map((key) => `${column(key)} ILIKE ${pattern}`),
-      ),
-    );
+    clauses.push(...searchClauses(def, query.search, params));
   }
   return { params, clauses };
+}
+
+// One group per word, each an OR over the fields, so Postgres can read each field's own index for it.
+function searchClauses(
+  def: SqlGridDef,
+  search: string,
+  params: Params,
+): string[] {
+  return listSearchMatches(def, search).map((matches) => {
+    if (matches.length === 0) {
+      return "FALSE";
+    }
+    let pattern: string | null = null;
+    return either(
+      matches.map((match) => {
+        const name = column(match.field.key);
+        if (match.op === "eq") {
+          return `${name} = ${params.add(match.value, match.field)}`;
+        }
+        pattern ??= params.addText(`%${escapeLike(match.value)}%`);
+        return `${name} ILIKE ${pattern}`;
+      }),
+    );
+  });
 }
 
 function whereClause(clauses: string[]): string {

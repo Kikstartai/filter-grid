@@ -1,8 +1,10 @@
-import { SourceError } from "@kikstart/filter-grid";
 import { describe, expect, test } from "bun:test";
 
 import {
+  decodeCursor,
   defaultQuery,
+  encodeCursor,
+  SourceError,
   type Filter,
   type GridRow,
   type QueryState,
@@ -10,7 +12,6 @@ import {
 } from "@kikstart/filter-grid";
 
 import { OPEN_DEF, TEST_DEF, offerAll } from "./sql-def.fixture.ts";
-import { decodeCursor, encodeCursor } from "@kikstart/filter-grid";
 import {
   getGridCount,
   listFacetCounts,
@@ -173,11 +174,17 @@ describe("buildPageSql", () => {
     );
   });
 
-  test("the search is one ILIKE per search field, any of them matching, in the grid's order and paged by its keyset", () => {
+  test("the search is one group per word, each an OR over the fields a word can match, in the grid's order and paged by its keyset", () => {
+    const words: QueryState = { ...BASE, search: " acme  42 ", sort: BY_TOTAL };
+    const both = buildPageSql(OPEN_DEF, words, 10);
+    expect(both.text).toEndWith(
+      "FROM things t WHERE t.name ILIKE $1 AND (t.name ILIKE $2 OR t.number = $3::bigint) ORDER BY t.total ASC, t.id ASC LIMIT 11",
+    );
+    expect(both.values).toEqual(["%acme%", "%42%", "42"]);
     const query: QueryState = { ...BASE, search: " 50%_off ", sort: BY_TOTAL };
     const sql = buildPageSql(OPEN_DEF, query, 10);
     expect(sql.text).toEndWith(
-      "FROM things t WHERE (t.name ILIKE $1 OR t.note ILIKE $1) ORDER BY t.total ASC, t.id ASC LIMIT 11",
+      "FROM things t WHERE t.name ILIKE $1 ORDER BY t.total ASC, t.id ASC LIMIT 11",
     );
     expect(sql.values).toEqual(["%50\\%\\_off%"]);
     expect(buildPageSql(TEST_DEF, query, 10)).toEqual(sql);

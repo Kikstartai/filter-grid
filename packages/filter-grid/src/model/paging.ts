@@ -113,7 +113,7 @@ export function toNextCursor(
   const values = query.sort.map((sort) => {
     const value = row[sort.field];
     if (value === null || value === undefined) {
-      throw new Error(`sort column ${sort.field} is missing from the row`);
+      throw new SourceError("sort_value_missing", { field: sort.field });
     }
     return String(value);
   });

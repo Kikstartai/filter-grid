@@ -47,17 +47,17 @@ describe("the parts of a grid def", () => {
     ]);
   });
 
-  test("a search field that is not a text or choice field of the grid is refused", () => {
+  test("a search field that is not a text, choice or number field of the grid is refused", () => {
     expect(() =>
-      listSearchFields({ ...TEST_DEF, searchFields: ["name", "number"] }),
-    ).toThrow('search field "number" is not a text or enum field');
+      listSearchFields({ ...TEST_DEF, searchFields: ["name", "created_at"] }),
+    ).toThrow("invalid_search_field grid=things field=created_at");
     expect(() =>
       listSearchFields({ ...TEST_DEF, searchFields: ["missing"] }),
-    ).toThrow('search field "missing"');
+    ).toThrow("invalid_search_field grid=things field=missing");
   });
 
   test("search and total fields default to none, and an unknown total is dropped", () => {
-    expect(listSearchFields(TEST_DEF)).toEqual(["name", "note"]);
+    expect(listSearchFields(TEST_DEF)).toEqual(["name", "number"]);
     expect(listSearchFields({ ...TEST_DEF, searchFields: undefined })).toEqual(
       [],
     );

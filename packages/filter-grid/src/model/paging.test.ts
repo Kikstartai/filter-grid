@@ -95,7 +95,7 @@ describe("the cursor codec", () => {
         query({ sort: [{ field: "amount", direction: "desc" }] }),
         { id: 7, amount: null },
       ),
-    ).toThrow("amount");
+    ).toThrow("sort_value_missing field=amount");
   });
 });
 

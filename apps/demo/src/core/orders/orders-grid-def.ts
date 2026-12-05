@@ -167,5 +167,5 @@ export const ORDERS_GRID_DEF = {
   laneField: ORDERS_LANE_FIELD,
   reorderField: "rank",
   totalFields: ["total", "item_count"],
-  searchFields: ["customer_name"],
+  searchFields: ["customer_name", "order_number"],
 } satisfies BaseGridDef;

@@ -1,4 +1,5 @@
 import type { FilterOp } from "./operators.ts";
+import { SourceError } from "./problems.ts";
 
 export const FIELD_TYPES = [
   "id",
@@ -157,11 +158,19 @@ export function getFieldLabel(def: BaseGridDef, key: string): string {
   return getField(def, key)?.label ?? key;
 }
 
-function isSearchType(type: FieldType): boolean {
-  return type === "text" || type === "enum";
+const SEARCH_TYPES: FieldType[] = [
+  "text",
+  "enum",
+  "integer",
+  "decimal",
+  "money",
+];
+
+export function isSearchType(type: FieldType): boolean {
+  return SEARCH_TYPES.includes(type);
 }
 
-// A term must match within one field, and PostgREST matches a column only as itself, so a search field is a text or choice field and the def is refused otherwise.
+// Every source matches a word against one field at a time, by contains on text and by equality on a number, so a field no word can match that way is refused rather than silently skipped.
 export function listSearchFields(def: BaseGridDef): string[] {
   const keys = def.searchFields ?? [];
   const unsearchable = keys.find((key) => {
@@ -169,9 +178,10 @@ export function listSearchFields(def: BaseGridDef): string[] {
     return !field || !isSearchType(field.type);
   });
   if (unsearchable !== undefined) {
-    throw new Error(
-      `search field "${unsearchable}" is not a text or enum field of grid "${def.id}"`,
-    );
+    throw new SourceError("invalid_search_field", {
+      grid: def.id,
+      field: unsearchable,
+    });
   }
   return keys;
 }

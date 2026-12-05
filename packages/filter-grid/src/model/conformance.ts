@@ -61,7 +61,7 @@ export const CONFORMANCE_DEF: BaseGridDef = {
   ],
   defaultSort: [{ field: "id", direction: "asc" }],
   totalFields: ["amount"],
-  searchFields: ["name", "note"],
+  searchFields: ["name", "note", "qty"],
 };
 
 export const CONFORMANCE_ROWS: GridRow[] = [
@@ -489,14 +489,39 @@ export const CONFORMANCE_CASES: ConformanceCase[] = [
     ids: [1, 3, 6],
   },
   {
-    name: "a search term matches within one field, spaces included",
-    query: { search: "gift wrap" },
+    name: "search words may sit in different fields",
+    query: { search: "alpha gift" },
     ids: [1],
   },
   {
-    name: "a search term that spans two fields matches nothing",
-    query: { search: "alpha gift" },
+    name: "search words match in either order",
+    query: { search: "gift alpha" },
+    ids: [1],
+  },
+  {
+    name: "a search word found in no field excludes the row",
+    query: { search: "gift zulu" },
     ids: [],
+  },
+  {
+    name: "extra spaces between and around search words are ignored",
+    query: { search: "   gift    alpha  " },
+    ids: [1],
+  },
+  {
+    name: "a numeric search word matches a number field by equality, not as a substring",
+    query: { search: "gift 5" },
+    ids: [1],
+  },
+  {
+    name: "a search word that is no number skips the number fields",
+    query: { search: "rush" },
+    ids: [4],
+  },
+  {
+    name: "a numeric search word and a text word each find their field",
+    query: { search: "card 15" },
+    ids: [6],
   },
   {
     name: "a tie in the sort is broken by the key, in the sort's direction",

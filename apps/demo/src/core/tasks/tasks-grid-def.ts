@@ -77,7 +77,7 @@ export const TASKS_GRID_DEF: BaseGridDef = {
   defaultSort: [{ field: "due_at", direction: "asc" }],
   laneField: "status",
   totalFields: ["budget"],
-  searchFields: ["title", "assignee"],
+  searchFields: ["title", "assignee", "number"],
   reorderField: "rank",
   filters: [
     "title",

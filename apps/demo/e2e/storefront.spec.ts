@@ -52,7 +52,7 @@ test("with script, Load more appends the next page from the server, with no Data
   const requests = recordRequests(page);
   await page.goto("/storefront");
   await expect(page.locator(items)).toHaveCount(24);
-  await page.getByRole("button", { name: "Load more" }).click();
+  await page.getByRole("link", { name: "Load more" }).click();
   await expect(page.locator(items)).toHaveCount(48);
   await expect(page).toHaveURL(/\/storefront$/);
   await expect(page.locator("[data-status=loaded]")).toHaveText(
@@ -77,7 +77,7 @@ test("a category keeps every page filtered, with no Data API request", async ({
     "lighting",
   );
   await expect(page.locator(items)).toHaveCount(24);
-  await page.getByRole("button", { name: "Load more" }).click();
+  await page.getByRole("link", { name: "Load more" }).click();
   await expect(page.locator(items)).toHaveCount(48);
   const badges = await page
     .locator(`${items} .qg-badge`)
@@ -97,7 +97,7 @@ test.describe("at phone width", () => {
   }) => {
     await page.goto("/storefront");
     await expect(page.locator(items)).toHaveCount(24);
-    const more = page.getByRole("button", { name: "Load more" });
+    const more = page.getByRole("link", { name: "Load more" });
     for (let step = 0; step < 60; step += 1) {
       await page.keyboard.press("Tab");
       if (

@@ -3,15 +3,17 @@ import { Client } from "pg";
 
 import type { FacetCount, PageResult, Problem } from "@kikstart/filter-grid";
 
-import { GET } from "../src/app/api/storefront/[read]/route";
+import { GET as getFacets } from "../src/app/api/storefront/facets/route";
+import { GET as getRows } from "../src/app/api/storefront/rows/route";
+
+const ROUTES = { rows: getRows, facets: getFacets };
 
 async function getStorefront(
-  read: string,
+  read: keyof typeof ROUTES,
   search: string,
 ): Promise<{ status: number; body: unknown }> {
-  const response = await GET(
+  const response = await ROUTES[read](
     new Request(`http://demo.test/api/storefront/${read}?${search}`),
-    { params: Promise.resolve({ read }) },
   );
   return { status: response.status, body: await response.json() };
 }
@@ -67,15 +69,10 @@ describe("GET /api/storefront", () => {
     }
   });
 
-  test("a refusal from the source answers its problem", async () => {
+  test("an unreadable cursor answers 400 with invalid_cursor", async () => {
     const { status, body } = await getStorefront("rows", "cursor=bogus");
-    expect(status).toBe(422);
+    expect(status).toBe(400);
     expect((body as Problem).code).toBe("invalid_cursor");
-  });
-
-  test("an unknown read answers 404", async () => {
-    const { status } = await getStorefront("totals", "");
-    expect(status).toBe(404);
   });
 });
 

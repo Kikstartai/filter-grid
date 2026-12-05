@@ -4,10 +4,7 @@ import { ByKikstart, SiteBrand } from "@/lib/site-brand";
 
 import { STOREFRONT_FACET_FIELD } from "../storefront-grid-def";
 import { StorefrontProvider } from "../storefront-provider";
-import {
-  decodeStorefrontQuery,
-  readStorefrontPage,
-} from "../storefront-server";
+import { readFirstStorefrontPage } from "../storefront-server";
 
 interface StorefrontWorkspaceProps {
   queryString: string;
@@ -16,9 +13,7 @@ interface StorefrontWorkspaceProps {
 export async function StorefrontWorkspace({
   queryString,
 }: StorefrontWorkspaceProps) {
-  const page = await readStorefrontPage(
-    decodeStorefrontQuery(new URLSearchParams(queryString)),
-  );
+  const page = await readFirstStorefrontPage(queryString);
   return (
     <div className="workspace storefront" data-source="storefront">
       <header className="workspace-head">

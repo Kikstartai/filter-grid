@@ -4,11 +4,8 @@ import {
   createServerSource,
   decodeQuery,
   normalizeQuery,
-  toLiteralQuery,
-  validateQueryValues,
   type FacetCount,
   type PageResult,
-  type Problem,
   type QueryState,
 } from "@kikstart/filter-grid";
 import { createSqlSource, type SqlGridDef } from "@kikstart/filter-grid-sql";
@@ -36,40 +33,38 @@ const source = createServerSource(
   createSqlSource(STOREFRONT_SQL_DEF, executeReaderSql),
 );
 
+// A server render has no request to drop, and only a signal that has not aborted lets the source name a timeout query_timeout.
 const NEVER = new AbortController().signal;
 
-export function decodeStorefrontQuery(params: URLSearchParams): QueryState {
+function decodeStorefrontQuery(params: URLSearchParams): QueryState {
   return decodeQuery(STOREFRONT_GRID_DEF, params);
 }
 
-export function validateStorefrontQuery(query: QueryState): Problem | null {
-  if (!source.capabilities.allows(query)) {
-    return { code: "invalid_query", params: {} };
-  }
-  return validateQueryValues(
+export async function readFirstStorefrontPage(
+  queryString: string,
+): Promise<PageResult> {
+  const query = normalizeQuery(
     STOREFRONT_GRID_DEF,
-    toLiteralQuery(STOREFRONT_GRID_DEF, query, null),
+    source.capabilities,
+    decodeStorefrontQuery(new URLSearchParams(queryString)),
   );
-}
-
-function normalizeStorefrontQuery(query: QueryState): QueryState {
-  return normalizeQuery(STOREFRONT_GRID_DEF, source.capabilities, query);
+  return source.fetchPage(query, STOREFRONT_PAGE_SIZE, NEVER);
 }
 
 export async function readStorefrontPage(
-  query: QueryState,
-  signal = NEVER,
+  params: URLSearchParams,
+  signal: AbortSignal,
 ): Promise<PageResult> {
   return source.fetchPage(
-    normalizeStorefrontQuery(query),
+    decodeStorefrontQuery(params),
     STOREFRONT_PAGE_SIZE,
     signal,
   );
 }
 
 export async function listStorefrontFacets(
-  query: QueryState,
-  signal = NEVER,
+  params: URLSearchParams,
+  signal: AbortSignal,
 ): Promise<FacetCount[]> {
-  return source.fetchFacets(normalizeStorefrontQuery(query), signal);
+  return source.fetchFacets(decodeStorefrontQuery(params), signal);
 }

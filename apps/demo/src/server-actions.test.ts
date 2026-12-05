@@ -55,6 +55,9 @@ function listListedNames(source: string): string[] {
 }
 
 function listServerFunctionNames(source: string): string[] {
+  if (!source.includes("use server")) {
+    return [];
+  }
   const inline = [...source.matchAll(INLINE)].map(
     (match) => match[1] ?? match[2],
   );

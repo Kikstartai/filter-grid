@@ -184,7 +184,7 @@ The orders grid in the demo is the reference for a server grid, and the storefro
 
 - **The orders grid reads the Neon Data API.** `createPostgrestSource` reads the `orders_grid` view from the browser with a short anonymous token the demo signs; the API checks it against the demo's JWKS.
 - **The database decides what the browser may do.** The anonymous role reads the grid's views and calls two security-definer move functions, which refuse a lane the transitions do not allow with `transition_refused`.
-- **The storefront works without script.** Its first page is read on the server with `createSqlSource` under a read-only role and rendered as HTML with a `rel="next"` link; with script, Load more and the category facets call server actions on the same SQL source, sending the query in the URL format. A refusal comes back as a problem; Next runs one action at a time per page, so a quick run of category changes is answered in turn.
+- **The storefront works without script.** Its first page is read on the server with `createSqlSource` under a read-only role and rendered as HTML with a `rel="next"` link; with script, Load more and the category facets fetch `/api/storefront/rows` and `/api/storefront/facets` by GET from the same SQL source, sending the query in the URL format. A query the storefront cannot run answers 400 with a problem, and a refusal from the source answers its problem.
 - **A statement timeout.** A statement the database cancels is refused as `query_timeout`, while a request the browser drops is cancelled quietly.
 - **Keyset everywhere.** Both sources page by the sort columns and the key; each cursor belongs to the source that wrote it.
 

@@ -12,7 +12,7 @@
     "lint": "eslint .",
     "start": "next start -p 3040",
     "test": "bun test src",
-    "test:db": "bun --env-file=.env.local test ./db",
+    "test:db": "bun --env-file=.env.local test --conditions=react-server ./db",
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {

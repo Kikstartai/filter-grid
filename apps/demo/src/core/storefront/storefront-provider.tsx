@@ -4,29 +4,36 @@ import type { ReactNode } from "react";
 
 import {
   encodeQuery,
+  type FacetCount,
   type GridFunctions,
   type PageResult,
+  type Problem,
   type QueryState,
 } from "@kikstart/filter-grid";
 import { FilterGridProvider } from "@kikstart/filter-grid-react";
 import { FilterGridMessagesProvider } from "@kikstart/filter-grid-react/components";
 
 import {
-  listStorefrontFacetsAction,
-  readStorefrontPageAction,
-} from "./storefront-actions";
-import {
   STOREFRONT_GRID_DEF,
   STOREFRONT_PAGE_SIZE,
 } from "./storefront-grid-def";
 
-function toWire(query: QueryState): string {
-  return encodeQuery(STOREFRONT_GRID_DEF, query).toString();
+async function fetchStorefront<T>(
+  read: "rows" | "facets",
+  query: QueryState,
+  signal: AbortSignal,
+): Promise<T | Problem> {
+  const search = encodeQuery(STOREFRONT_GRID_DEF, query).toString();
+  const response = await fetch(`/api/storefront/${read}?${search}`, {
+    signal,
+  });
+  return (await response.json()) as T | Problem;
 }
 
 const STOREFRONT_FUNCTIONS: GridFunctions = {
-  rows: (query) => readStorefrontPageAction(toWire(query)),
-  facets: (query) => listStorefrontFacetsAction(toWire(query)),
+  rows: (query, signal) => fetchStorefront<PageResult>("rows", query, signal),
+  facets: (query, signal) =>
+    fetchStorefront<FacetCount[]>("facets", query, signal),
 };
 
 interface StorefrontProviderProps {

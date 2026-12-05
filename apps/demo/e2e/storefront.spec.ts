@@ -32,6 +32,22 @@ function recordRequests(page: import("@playwright/test").Page): string[] {
   return requests;
 }
 
+function recordServerActions(page: import("@playwright/test").Page): string[] {
+  const actions: string[] = [];
+  page.on("request", (request) => {
+    if (request.headers()["next-action"] !== undefined) {
+      actions.push(request.url());
+    }
+  });
+  return actions;
+}
+
+function listStorefrontReads(requests: string[]): string[] {
+  return requests
+    .map((request) => new URL(request).pathname)
+    .filter((path) => path.startsWith("/api/storefront/"));
+}
+
 function listDataApiRequests(
   page: import("@playwright/test").Page,
   requests: string[],
@@ -46,10 +62,16 @@ function listDataApiRequests(
   });
 }
 
-test("with script, Load more appends the next page from the server, with no Data API request", async ({
+test("with script, Load more appends the next page from the GET route, with no server action or Data API request", async ({
   page,
 }) => {
   const requests = recordRequests(page);
+  const actions = recordServerActions(page);
+  const reads = page.waitForRequest(
+    (request) =>
+      request.method() === "GET" &&
+      new URL(request.url()).pathname === "/api/storefront/rows",
+  );
   await page.goto("/storefront");
   await expect(page.locator(items)).toHaveCount(24);
   await page.getByRole("link", { name: "Load more" }).click();
@@ -58,13 +80,17 @@ test("with script, Load more appends the next page from the server, with no Data
   await expect(page.locator("[data-status=loaded]")).toHaveText(
     "48 rows loaded in 2 keyset pages",
   );
+  expect(new URL((await reads).url()).searchParams.get("cursor")).toBeTruthy();
+  expect(listStorefrontReads(requests)).toEqual(["/api/storefront/rows"]);
+  expect(actions).toEqual([]);
   expect(listDataApiRequests(page, requests)).toEqual([]);
 });
 
-test("a category keeps every page filtered, with no Data API request", async ({
+test("a category keeps every page filtered through the GET route, with no server action or Data API request", async ({
   page,
 }) => {
   const requests = recordRequests(page);
+  const actions = recordServerActions(page);
   await page.goto("/storefront");
   await expect(page.locator(items)).toHaveCount(24);
   const facets = page.getByRole("group", { name: "Category" });
@@ -86,6 +112,10 @@ test("a category keeps every page filtered, with no Data API request", async ({
     );
   expect(new Set(badges)).toEqual(new Set(["lighting"]));
   await expect(page.locator(loadMore)).toHaveCount(0);
+  expect(new Set(listStorefrontReads(requests))).toEqual(
+    new Set(["/api/storefront/rows", "/api/storefront/facets"]),
+  );
+  expect(actions).toEqual([]);
   expect(listDataApiRequests(page, requests)).toEqual([]);
 });
 

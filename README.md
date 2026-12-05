@@ -97,7 +97,7 @@ export const TASKS_GRID_DEF = {
 ```
 
 - **`sortable` and `filterable`** (both default false) put sort and Filter… in the column's header menu and list the column in the columns menu. They say nothing about the filter bar.
-- `laneField` is the board's lane field; a board move changes it. `totalFields` are summed in the totals footer. `searchFields` are what the search box matches.
+- `laneField` is the board's lane field; a board move changes it. `totalFields` are summed in the totals footer. `searchFields` are what the search box matches: each a `text` or `enum` field, and a term matches when one of them holds it.
 
 ### A client grid
 

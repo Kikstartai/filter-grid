@@ -21,7 +21,8 @@ const functions = createSqlSource(ORDERS_SQL_DEF, (sql, signal) =>
 );
 ```
 
-- **Rows** page by keyset: the sort columns and the key, in the first sort's direction.
+- **Rows** page by keyset: the sort columns and the key, in the first sort's direction (core's `listOrderKeys`). The cursor is this source's own: hand it back only to the same source.
+- **The search** is one `ILIKE` per search field, joined by `OR`, so a trigram index on each field serves it; a term matches within one field.
 - **count** is capped at `countCap` unless asked for exactly; **totals**, **facets**, **groups** and **export** (paged, refused past `exportLimit`) light up from the def.
 - **The index allowlist**: a filtered field must be named by some index in `indexes`, a sorted field must be in some index's `sort`. Anything else is refused with `filter_not_indexed` or `sort_not_indexed` before any SQL.
 - **Timeouts**: run the pool under `statement_timeout`. A Postgres cancel (`57014`) on a request that is still live is refused as `query_timeout` with the grid's `statementTimeoutMs`.

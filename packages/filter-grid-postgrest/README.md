@@ -27,7 +27,8 @@ const functions = createPostgrestSource(ORDERS_GRID_DEF, client, {
 });
 ```
 
-- **Rows** page by keyset over the sort columns and the key. The cursor is this source's own: hand it back only to the same source.
+- **Rows** page by keyset over the sort columns and the key (core's `listOrderKeys`). The cursor is this source's own: hand it back only to the same source.
+- **The search** is one `ilike` per search field in an `or`; a term matches within one field.
 - **count** asks PostgREST for an estimate and caps it at `countCap`; Exact count asks for an exact one. **totals**, **facets** and **groups** read aggregates, so the API must allow them (`db-aggregates-enabled`).
 - **export** pages through the rows and is refused past `exportLimit` with `export_too_large`.
 - **Moves**: `changeLane` runs an `update` of the lane field or an RPC `(id, to)`; `reorderRow` runs an RPC `(id, after, before, lane)`; `transitions` reads a relation of allowed pairs. **Edits** run only through an RPC `(edits)`, so the database checks them.

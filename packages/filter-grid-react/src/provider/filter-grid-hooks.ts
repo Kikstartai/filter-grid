@@ -39,9 +39,10 @@ import {
   useCurrency,
   useLocale,
   useFormat,
+  useFormatProblem,
 } from "../components/messages.tsx";
 import { useStoreValue } from "../components/use-store-value.ts";
-import { formatChip, formatReason } from "./filter-grid-format.ts";
+import { formatChip, formatReason, nameProblem } from "./filter-grid-format.ts";
 import { encodeUrlState } from "@kikstart/filter-grid";
 import {
   useFilterGridMeta,
@@ -310,6 +311,7 @@ export interface ReorderAvailability {
 export function useReorderAvailability(): ReorderAvailability | null {
   const { def, source } = useFilterGridMeta();
   const format = useFormat();
+  const formatProblem = useFormatProblem();
   const query = useQueryState();
   const context = useCapabilities();
   const availability = readAvailability(def, query, context);
@@ -340,5 +342,8 @@ export function useReorderAvailability(): ReorderAvailability | null {
       reason: formatReason(format, def, reason),
     };
   }
-  return { mode: state.mode, reason: format(`errors.${state.problem.code}`) };
+  return {
+    mode: state.mode,
+    reason: formatProblem(nameProblem(format, def, state.problem)),
+  };
 }

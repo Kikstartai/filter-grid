@@ -1,5 +1,5 @@
 import type { FilterOp } from "./operators.ts";
-import { SourceError } from "./problems.ts";
+import type { Problem } from "./problems.ts";
 
 export const FIELD_TYPES = [
   "id",
@@ -166,24 +166,22 @@ const SEARCH_TYPES: FieldType[] = [
   "money",
 ];
 
-export function isSearchType(type: FieldType): boolean {
-  return SEARCH_TYPES.includes(type);
+export function listSearchFields(def: BaseGridDef): string[] {
+  return def.searchFields ?? [];
 }
 
-// Every source matches a word against one field at a time, by contains on text and by equality on a number, so a field no word can match that way is refused rather than silently skipped.
-export function listSearchFields(def: BaseGridDef): string[] {
-  const keys = def.searchFields ?? [];
-  const unsearchable = keys.find((key) => {
+// Every source matches a word against one field at a time, by contains on text and by equality on a number, so a field no word can match that way is refused when a source is made rather than silently skipped.
+export function validateSearchFields(def: BaseGridDef): Problem | null {
+  const unsearchable = listSearchFields(def).find((key) => {
     const field = getField(def, key);
-    return !field || !isSearchType(field.type);
+    return !field || !SEARCH_TYPES.includes(field.type);
   });
-  if (unsearchable !== undefined) {
-    throw new SourceError("invalid_search_field", {
-      grid: def.id,
-      field: unsearchable,
-    });
-  }
-  return keys;
+  return unsearchable === undefined
+    ? null
+    : {
+        code: "invalid_search_field",
+        params: { grid: def.id, field: unsearchable },
+      };
 }
 
 export function listFacetFields<F extends BaseFieldDef>(

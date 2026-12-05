@@ -13,6 +13,7 @@ import {
   isNumberType,
   isRangeType,
   listSearchFields,
+  validateSearchFields,
   listTotalFields,
   resolveMaxValues,
   type BaseFieldDef,
@@ -48,12 +49,19 @@ describe("the parts of a grid def", () => {
   });
 
   test("a search field that is not a text, choice or number field of the grid is refused", () => {
-    expect(() =>
-      listSearchFields({ ...TEST_DEF, searchFields: ["name", "created_at"] }),
-    ).toThrow("invalid_search_field grid=things field=created_at");
-    expect(() =>
-      listSearchFields({ ...TEST_DEF, searchFields: ["missing"] }),
-    ).toThrow("invalid_search_field grid=things field=missing");
+    expect(validateSearchFields(TEST_DEF)).toBeNull();
+    expect(
+      validateSearchFields({
+        ...TEST_DEF,
+        searchFields: ["name", "created_at"],
+      }),
+    ).toEqual({
+      code: "invalid_search_field",
+      params: { grid: "things", field: "created_at" },
+    });
+    expect(
+      validateSearchFields({ ...TEST_DEF, searchFields: ["missing"] })?.params,
+    ).toEqual({ grid: "things", field: "missing" });
   });
 
   test("search and total fields default to none, and an unknown total is dropped", () => {

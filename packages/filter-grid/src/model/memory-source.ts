@@ -5,6 +5,7 @@ import {
   getReorderField,
   listFacetFields,
   listSearchFields,
+  validateSearchFields,
   listTotalFields,
   type BaseFieldDef,
   type FieldOption,
@@ -161,6 +162,10 @@ function createRowsSource(
       ? initialRows
       : numberRows(reorderField, resolveKeyField(def), initialRows);
   let selected: Selection | null = null;
+  const unsearchable = validateSearchFields(def);
+  if (unsearchable) {
+    throw new SourceError(unsearchable.code, unsearchable.params);
+  }
   const searchFields = listSearchFields(def);
   const totals = listTotalFields(def).map((field) => field.key);
   let matched: Selection | null = null;

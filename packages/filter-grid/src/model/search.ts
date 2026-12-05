@@ -1,4 +1,5 @@
 import { toNumberBound } from "./filter-values.ts";
+import { DECIMAL } from "./query-validate.ts";
 import {
   getField,
   listSearchFields,
@@ -9,8 +10,6 @@ import {
 } from "./grid-def.ts";
 
 export const SEARCH_WORD_MAX = 8;
-
-const SEARCH_NUMBER = /^-?\d{1,15}(?:\.(\d{1,15}))?$/;
 
 const DECIMALS_ALLOWED: Partial<Record<FieldType, number>> = {
   integer: 0,
@@ -36,12 +35,9 @@ function toSearchMatch(field: BaseFieldDef, word: string): SearchMatch | null {
   if (field.type === "text" || field.type === "enum") {
     return { field, op: "contains", value: word };
   }
-  const parsed = SEARCH_NUMBER.exec(word);
   const allowed = DECIMALS_ALLOWED[field.type];
-  if (
-    !parsed ||
-    (allowed !== undefined && (parsed[1] ?? "").length > allowed)
-  ) {
+  const decimals = word.split(".")[1]?.length ?? 0;
+  if (!DECIMAL.test(word) || (allowed !== undefined && decimals > allowed)) {
     return null;
   }
   const value = toNumberBound(field, Number(word));
@@ -60,23 +56,28 @@ export function listSearchMatches(
   );
 }
 
-function matchesWord(row: GridRow, match: SearchMatch): boolean {
-  const value = row[match.field.key];
-  if (value === null || value === undefined) {
-    return false;
+type RowTest = (row: GridRow) => boolean;
+
+function toRowTest({ field, op, value }: SearchMatch): RowTest {
+  if (op === "eq") {
+    const number = Number(value);
+    return (row) =>
+      row[field.key] !== null && Number(row[field.key]) === number;
   }
-  if (match.op === "eq") {
-    return Number(value) === Number(match.value);
-  }
-  return String(value).toLowerCase().includes(match.value.toLowerCase());
+  const needle = value.toLowerCase();
+  return (row) =>
+    String(row[field.key] ?? "")
+      .toLowerCase()
+      .includes(needle);
 }
 
 export function createSearchTest(
   def: BaseGridDef,
   search: string,
   keys: string[] = listSearchFields(def),
-): (row: GridRow) => boolean {
-  const words = listSearchMatches(def, search, keys);
-  return (row) =>
-    words.every((matches) => matches.some((match) => matchesWord(row, match)));
+): RowTest {
+  const words = listSearchMatches(def, search, keys).map((matches) =>
+    matches.map(toRowTest),
+  );
+  return (row) => words.every((tests) => tests.some((test) => test(row)));
 }

@@ -24,7 +24,7 @@ import {
   type PageResult,
   type QueryState,
   type TotalResult,
-  listSearchFields,
+  validateSearchFields,
 } from "@kikstart/filter-grid";
 
 import {
@@ -419,8 +419,10 @@ export function createSqlSource(
   given: SqlExecutor,
   { edit }: SqlSourceOptions = {},
 ): GridFunctions {
-  // A def with a search field no source can match is refused when the source is made, not at its first read.
-  listSearchFields(def);
+  const unsearchable = validateSearchFields(def);
+  if (unsearchable) {
+    throw new SourceError(unsearchable.code, unsearchable.params);
+  }
   const limits = resolveSqlLimits(def);
   const execute = withTimeoutProblem(given, limits.statementTimeoutMs);
   const hasTotals = (def.totalFields ?? []).length > 0;

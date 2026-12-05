@@ -31,8 +31,10 @@ import { createPgExecutor } from "../src/lib/pg";
 import { createDemoPool } from "../src/lib/pg-executor";
 import { offerAll } from "./offer-all";
 
-// Each run owns its table, so two runs against the shared database never drop each other's rows.
-const TABLE = `qg_operator_files_${crypto.randomUUID().replaceAll("-", "")}`;
+// Each run owns its table, so two runs against the shared database never drop each other's rows; its name starts with when it was made, so a later run sweeps one a crashed run left.
+const TABLE_PREFIX = "qg_operator_files_";
+const TABLE = `${TABLE_PREFIX}${Date.now()}_${crypto.randomUUID().slice(0, 8)}`;
+const STALE_MS = 60 * 60 * 1000;
 const ROW_COUNT = 1500;
 const FOLDERS = [
   "11111111-1111-4111-8111-111111111111",
@@ -161,8 +163,21 @@ const execute: SqlExecutor = (sql, abort) => {
   return executor(sql, abort);
 };
 
+async function dropStaleTables(): Promise<void> {
+  const { rows } = await client.query<{ tablename: string }>(
+    "SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND starts_with(tablename, $1)",
+    [TABLE_PREFIX],
+  );
+  for (const { tablename } of rows) {
+    const made = Number(tablename.slice(TABLE_PREFIX.length).split("_")[0]);
+    if (Date.now() - made > STALE_MS) {
+      await client.query(`DROP TABLE IF EXISTS ${tablename}`);
+    }
+  }
+}
+
 async function createTable(): Promise<void> {
-  await client.query(`DROP TABLE IF EXISTS ${TABLE}`);
+  await dropStaleTables();
   await client.query(`CREATE TABLE ${TABLE} (
     id uuid PRIMARY KEY,
     name text NOT NULL,

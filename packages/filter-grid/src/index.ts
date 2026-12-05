@@ -96,6 +96,7 @@ export {
   getLaneField,
   listFacetFields,
   listSearchFields,
+  validateSearchFields,
   getField,
   getFieldLabel,
   hasFixedValues,

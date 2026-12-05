@@ -6,6 +6,7 @@ import { CSV_BOM, type ExportRequest } from "./csv.ts";
 import type { CellEdit, SaveEditsResult } from "./edits.ts";
 import {
   listSearchFields,
+  validateSearchFields,
   type BaseGridDef,
   type FieldOption,
   type GridRow,
@@ -213,6 +214,10 @@ export function createServerSource(
   functions: GridFunctions,
   { timeZone }: ServerSourceOptions = {},
 ): DataSource {
+  const unsearchable = validateSearchFields(def);
+  if (unsearchable) {
+    throw new SourceError(unsearchable.code, unsearchable.params);
+  }
   const features = Object.fromEntries(
     GRID_FEATURES.map((feature) => [feature, functions[feature] !== undefined]),
   ) as GridFeatures;

@@ -102,6 +102,12 @@ describe("the in-memory source", () => {
     expect(missing.count).toBe(0);
   });
 
+  test("a def with a search field no source can match is refused when the source is made", () => {
+    expect(() =>
+      createMemorySource({ ...TEST_DEF, searchFields: ["created_at"] }, ROWS),
+    ).toThrow("invalid_search_field grid=things field=created_at");
+  });
+
   test("each total is the sum of the filtered rows", async () => {
     const totals = await source.fetchTotals(
       {

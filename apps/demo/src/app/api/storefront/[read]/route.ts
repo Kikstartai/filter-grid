@@ -16,6 +16,11 @@ function isStorefrontRead(read: string): read is keyof typeof READS {
   return Object.hasOwn(READS, read);
 }
 
+const SERVER_FAULTS: Record<string, number> = {
+  request_failed: 500,
+  query_timeout: 504,
+};
+
 function answerProblem(problem: Problem, status: number): Response {
   return Response.json(problem, { status });
 }
@@ -34,8 +39,9 @@ export async function GET(
     return answerProblem(problem, 400);
   }
   try {
-    return Response.json(await READS[read](query));
+    return Response.json(await READS[read](query, request.signal));
   } catch (error) {
-    return answerProblem(toProblem(error), 422);
+    const problem = toProblem(error);
+    return answerProblem(problem, SERVER_FAULTS[problem.code] ?? 422);
   }
 }

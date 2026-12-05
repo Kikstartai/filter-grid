@@ -27,6 +27,9 @@ async function fetchStorefront<T>(
   const response = await fetch(`/api/storefront/${read}?${search}`, {
     signal,
   });
+  if (!response.headers.get("content-type")?.includes("application/json")) {
+    return { code: "request_failed", params: {} };
+  }
   return (await response.json()) as T | Problem;
 }
 

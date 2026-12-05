@@ -36,7 +36,6 @@ const source = createServerSource(
   createSqlSource(STOREFRONT_SQL_DEF, executeReaderSql),
 );
 
-// The reader pool's statement timeout bounds every read, and only a signal that never aborts lets the source name a timeout query_timeout.
 const NEVER = new AbortController().signal;
 
 export function decodeStorefrontQuery(params: URLSearchParams): QueryState {
@@ -59,16 +58,18 @@ function normalizeStorefrontQuery(query: QueryState): QueryState {
 
 export async function readStorefrontPage(
   query: QueryState,
+  signal = NEVER,
 ): Promise<PageResult> {
   return source.fetchPage(
     normalizeStorefrontQuery(query),
     STOREFRONT_PAGE_SIZE,
-    NEVER,
+    signal,
   );
 }
 
 export async function listStorefrontFacets(
   query: QueryState,
+  signal = NEVER,
 ): Promise<FacetCount[]> {
-  return source.fetchFacets(normalizeStorefrontQuery(query), NEVER);
+  return source.fetchFacets(normalizeStorefrontQuery(query), signal);
 }

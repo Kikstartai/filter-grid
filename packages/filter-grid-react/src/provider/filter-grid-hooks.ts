@@ -2,6 +2,7 @@
 
 import {
   explainUnavailable,
+  type Problem,
   getReorderField,
   getSavedView,
   isViewModified,
@@ -86,12 +87,22 @@ export function useEditMode(): boolean {
   return useStoreValue(query.subscribe, query.getEdit);
 }
 
-export function useEditLock(): string | null {
+export function useFormatGridProblem(): (problem: Problem) => string {
   const format = useFormat();
+  const formatProblem = useFormatProblem();
   const { def } = useFilterGridMeta();
+  return (problem) => formatProblem(nameProblem(format, def, problem));
+}
+
+export function useEditLock(): string | null {
+  const formatGridProblem = useFormatGridProblem();
   const editing = useEditMode();
   return editing
-    ? formatReason(format, def, { code: "edit_mode", field: null, op: null })
+    ? formatReason(formatGridProblem, {
+        code: "edit_mode",
+        field: null,
+        op: null,
+      })
     : null;
 }
 
@@ -192,12 +203,11 @@ function isTargetAvailable(
 }
 
 export function useExplain(): (target: AvailabilityTarget) => string {
-  const { def } = useFilterGridMeta();
-  const format = useFormat();
+  const formatGridProblem = useFormatGridProblem();
   const query = useQueryState();
   const editing = useEditMode();
   return (target) =>
-    formatReason(format, def, explainUnavailable(query, target, editing));
+    formatReason(formatGridProblem, explainUnavailable(query, target, editing));
 }
 
 export function useAvailabilityState(
@@ -310,8 +320,7 @@ export interface ReorderAvailability {
 
 export function useReorderAvailability(): ReorderAvailability | null {
   const { def, source } = useFilterGridMeta();
-  const format = useFormat();
-  const formatProblem = useFormatProblem();
+  const formatGridProblem = useFormatGridProblem();
   const query = useQueryState();
   const context = useCapabilities();
   const availability = readAvailability(def, query, context);
@@ -339,11 +348,11 @@ export function useReorderAvailability(): ReorderAvailability | null {
     const reason = explainUnavailable(query, target);
     return {
       mode: state.mode,
-      reason: formatReason(format, def, reason),
+      reason: formatReason(formatGridProblem, reason),
     };
   }
   return {
     mode: state.mode,
-    reason: formatProblem(nameProblem(format, def, state.problem)),
+    reason: formatGridProblem(state.problem),
   };
 }

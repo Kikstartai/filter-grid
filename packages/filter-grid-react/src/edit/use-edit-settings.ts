@@ -1,14 +1,11 @@
-import { listEditableFields } from "@kikstart/filter-grid";
-
 import {
   formatCell,
   useCurrency,
   useFormat,
-  useFormatProblem,
   useLocale,
 } from "../components/messages.tsx";
 import { useFilterGridMeta } from "../provider/filter-grid-context.tsx";
-import { nameProblem } from "../provider/filter-grid-format.ts";
+import { useFormatGridProblem } from "../provider/filter-grid-hooks.ts";
 import type { EditText } from "@kikstart/filter-grid/edit";
 
 export type NoteType = "cell" | "locked" | "changed";
@@ -37,12 +34,10 @@ export function useEditText(): EditText {
   const format = useFormat();
   const locale = useLocale();
   const currency = useCurrency();
-  const formatProblem = useFormatProblem();
-  const { def } = useFilterGridMeta();
+  const formatGridProblem = useFormatGridProblem();
   return {
     format,
-    formatProblem: (problem) =>
-      formatProblem(nameProblem(format, def, problem)),
+    formatProblem: formatGridProblem,
     formatCell: (field, value) =>
       formatCell(format, field, value, locale, currency),
     locale,
@@ -50,10 +45,8 @@ export function useEditText(): EditText {
   };
 }
 
-// The memory source checks the same fields, but a server grid edits only when it can save too.
 export function useEditable(): string[] {
-  const { def, editable, source } = useFilterGridMeta();
-  return source.features.saveEdits ? listEditableFields(def, editable) : [];
+  return useFilterGridMeta().editable;
 }
 
 export function useEditLimit(): number {

@@ -4,6 +4,7 @@ export {
   type FilterGridActions,
 } from "./provider/filter-grid-context.tsx";
 export { formatChip, formatReason } from "./provider/filter-grid-format.ts";
+export { useFormatGridProblem } from "./provider/filter-grid-hooks.ts";
 export {
   useColumns,
   useCountState,

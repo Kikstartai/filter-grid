@@ -61,6 +61,7 @@ import {
   useAvailabilityState,
   useAvailability,
   useQueryState,
+  useFormatGridProblem,
 } from "../provider/filter-grid-hooks.ts";
 import {
   useFilterGridActions,
@@ -76,8 +77,7 @@ export function useFilterOps(
   key: string,
   filterDef?: GridFilter,
 ): FilterOpOption[] {
-  const { def } = useFilterGridMeta();
-  const format = useFormat();
+  const formatGridProblem = useFormatGridProblem();
   const availability = useAvailability();
   const entries = availability.filters[key] ?? [];
   const kept = filterDef
@@ -91,7 +91,9 @@ export function useFilterOps(
     .map((entry) => ({
       op: entry.op,
       disabled: !entry.available,
-      reason: entry.reason ? formatReason(format, def, entry.reason) : null,
+      reason: entry.reason
+        ? formatReason(formatGridProblem, entry.reason)
+        : null,
     }));
 }
 

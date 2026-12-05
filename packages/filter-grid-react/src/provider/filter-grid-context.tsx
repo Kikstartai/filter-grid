@@ -72,6 +72,7 @@ export interface FilterGridMeta {
   def: BaseGridDef;
   source: DataSource;
   scope: QueryScope | null;
+  // The memory source checks the same fields, but a server grid edits only when it can save too.
   editable: string[];
   editLimit: number;
   urlPrefix: string;

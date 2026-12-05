@@ -12,19 +12,14 @@ import {
   type QueryState,
 } from "@kikstart/filter-grid";
 
-import {
-  useCurrency,
-  useLocale,
-  useFormat,
-  useFormatProblem,
-} from "../components/messages.tsx";
+import { useCurrency, useLocale, useFormat } from "../components/messages.tsx";
 import {
   StatusBoard as BaseStatusBoard,
   type BoardMoveDetails,
   type StatusBoardProps as BaseStatusBoardProps,
 } from "../components/status-board.tsx";
 import { useStoreValue } from "../components/use-store-value.ts";
-import { nameProblem } from "../provider/filter-grid-format.ts";
+import { useFormatGridProblem } from "../provider/filter-grid-hooks.ts";
 import { useQueryState } from "../provider/filter-grid-hooks.ts";
 import { useGridSelection } from "./data-grid.tsx";
 import {
@@ -60,7 +55,7 @@ function BoardLanes({
   const { def, source } = useFilterGridMeta();
   const { moveRow } = useFilterGridActions();
   const format = useFormat();
-  const formatProblem = useFormatProblem();
+  const formatGridProblem = useFormatGridProblem();
   const locale = useLocale();
   const currency = useCurrency();
   const [board] = useState(() =>
@@ -88,7 +83,7 @@ function BoardLanes({
       setError(
         problem.code === "request_failed"
           ? format("move-failed")
-          : formatProblem(nameProblem(format, def, problem)),
+          : formatGridProblem(problem),
       );
       throw failure;
     }

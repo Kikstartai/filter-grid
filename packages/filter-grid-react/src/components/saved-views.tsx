@@ -14,7 +14,7 @@ import {
 import type { ViewNameProblem } from "@kikstart/filter-grid";
 
 import { BookmarkIcon, PencilIcon, TrashIcon } from "./icons.tsx";
-import { useFormat } from "./messages.tsx";
+import { useFormat, useFormatProblem } from "./messages.tsx";
 
 export interface SavedViewItem {
   id: string;
@@ -49,13 +49,13 @@ interface ProblemProps {
 }
 
 function NameProblem({ problem }: ProblemProps) {
-  const format = useFormat();
+  const formatProblem = useFormatProblem();
   if (!problem) {
     return null;
   }
   return (
     <p className="qg-saved-views-problem" role="alert">
-      <bdi>{format(`errors.${problem}`)}</bdi>
+      <bdi>{formatProblem({ code: problem, params: {} })}</bdi>
     </p>
   );
 }

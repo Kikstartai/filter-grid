@@ -16,6 +16,7 @@ import {
   withRequiredFilters,
   type QueryCompletion,
   isScopeEmpty,
+  listEditableFields,
   readRowKey,
   withScope,
   type DataSource,
@@ -237,7 +238,9 @@ function createValue(
       def,
       source,
       scope: scope && !isScopeEmpty(scope) ? scope : null,
-      editable: props.editable ?? [],
+      editable: source.features.saveEdits
+        ? listEditableFields(def, props.editable ?? [])
+        : [],
       editLimit: props.editLimit ?? DEFAULT_EDIT_LIMIT,
       urlPrefix: props.urlPrefix ?? "",
     },

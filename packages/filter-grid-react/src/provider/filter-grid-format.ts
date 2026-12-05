@@ -32,14 +32,16 @@ export function formatSortLabel(
 }
 
 export function formatReason(
-  format: Format,
-  def: BaseGridDef,
+  formatGridProblem: (problem: Problem) => string,
   reason: UnavailableReason,
 ): string {
-  const label = reason.field ? formatSortLabel(format, def, reason.field) : "";
-  const field = reason.field ? getField(def, reason.field) : null;
-  const op = reason.op && field ? formatOpLabel(format, field, reason.op) : "";
-  return format(`errors.${reason.code}`, { label, opLabel: op });
+  return formatGridProblem({
+    code: reason.code,
+    params: {
+      ...(reason.field ? { field: reason.field } : {}),
+      ...(reason.op ? { op: reason.op } : {}),
+    },
+  });
 }
 
 function formatChipValue(
@@ -172,19 +174,22 @@ export function nameProblem(
   problem: Problem,
 ): Problem {
   const { field: key, op } = problem.params;
-  const field = typeof key === "string" ? getField(def, key) : null;
-  if (!field) {
+  if (typeof key !== "string") {
+    return problem;
+  }
+  const field = getField(def, key);
+  if (!field && !isManualOrderField(def, key)) {
     return problem;
   }
   const opLabel =
-    typeof op === "string" && isFilterOp(op)
+    field && typeof op === "string" && isFilterOp(op)
       ? formatOpLabel(format, field, op)
       : op;
   return {
     ...problem,
     params: {
       ...problem.params,
-      label: getFieldLabel(def, field.key),
+      label: formatSortLabel(format, def, key),
       ...(opLabel === undefined ? {} : { opLabel }),
     },
   };

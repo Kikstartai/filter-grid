@@ -14,13 +14,13 @@ import {
   type TotalCell,
 } from "../components/count-display.tsx";
 import { FacetPanel as BaseFacetPanel } from "../components/facet-panel.tsx";
-import { useFormat, useFormatProblem } from "../components/messages.tsx";
+import { useFormat } from "../components/messages.tsx";
 import {
   LayoutSwitch as BaseLayoutSwitch,
   type LayoutOption as BaseLayoutOption,
 } from "../components/layout-switch.tsx";
 import type { GridLayout } from "@kikstart/filter-grid";
-import { nameProblem } from "../provider/filter-grid-format.ts";
+import { useFormatGridProblem } from "../provider/filter-grid-hooks.ts";
 import {
   useCountState,
   useFacetState,
@@ -67,8 +67,7 @@ function BoundCountDisplay() {
 
 export function useTotalCells(): TotalCell[] {
   const { def } = useFilterGridMeta();
-  const format = useFormat();
-  const formatProblem = useFormatProblem();
+  const formatGridProblem = useFormatGridProblem();
   const state = useTotalState();
   const refused = useRowsRefused();
   if (!useFeatures().totals) {
@@ -84,7 +83,7 @@ export function useTotalCells(): TotalCell[] {
     return {
       field,
       value: result?.available ? result : null,
-      reason: problem ? formatProblem(nameProblem(format, def, problem)) : null,
+      reason: problem ? formatGridProblem(problem) : null,
     };
   });
 }

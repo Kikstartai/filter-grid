@@ -15,6 +15,7 @@ const CSV_EOL = "\r\n";
 const LIST_SEPARATOR = ", ";
 const MONEY_DIGITS = 2;
 const FORMULA_START = /^(\s*[=+\-@＝＋－＠]|[\t\r])/;
+const NUMBER_TEXT = /^-?\d+(\.\d+)?(e[+-]?\d+)?$/i;
 
 export interface ExportRequest {
   columns?: string[];
@@ -73,18 +74,19 @@ export function encodeCsvHeader(fields: BaseFieldDef[]): string {
   return encodeCsvRow(fields.map((field) => encodeCsvCell(field.label)));
 }
 
+// A number is told by its field and its printed text, since a driver may hand a bigint or a numeric over as a string.
+function isNumberCell(field: BaseFieldDef, text: string): boolean {
+  return isNumberType(field.type) && !field.options && NUMBER_TEXT.test(text);
+}
+
 export function encodeCsvRows(fields: BaseFieldDef[], rows: GridRow[]): string {
   return rows
     .map((row) =>
       encodeCsvRow(
-        fields.map((field) =>
-          encodeCsvCell(
-            formatExportValue(field, row[field.key] ?? null),
-            isNumberType(field.type) &&
-              !field.options &&
-              typeof row[field.key] === "number",
-          ),
-        ),
+        fields.map((field) => {
+          const text = formatExportValue(field, row[field.key] ?? null);
+          return encodeCsvCell(text, isNumberCell(field, text));
+        }),
       ),
     )
     .join("");

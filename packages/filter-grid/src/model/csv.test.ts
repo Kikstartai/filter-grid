@@ -80,6 +80,13 @@ describe("a value in an export", () => {
     );
   });
 
+  test("a number a driver hands over as a string is written as the same number", () => {
+    const rows = [
+      { id: "1", total: "-150", delta: "-3" },
+    ] as unknown as GridRow[];
+    expect(encodeCsvRows([MONEY, COUNT], rows)).toBe(`-1.50,-3\r\n`);
+  });
+
   test("text held in a number field is still neutralised", () => {
     const rows = [{ id: "1", delta: "=1+1" }] as unknown as GridRow[];
     expect(encodeCsvRows([COUNT], rows)).toBe(`"'=1+1"\r\n`);

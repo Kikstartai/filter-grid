@@ -4,6 +4,8 @@ import {
   createGridSource,
   decodeCursor,
   encodeCursor,
+  GROUP_LIMIT,
+  isProblem,
   SourceError,
   type GridRow,
   type PageResult,
@@ -233,8 +235,15 @@ describe("the translator", () => {
       "count(),amount_sum:amount.sum()",
     );
     expect(
-      buildGroupRead(DEF, query({ group: ["status", "tag"] })).select,
-    ).toBe("value:status,subvalue:tag,count(),amount_sum:amount.sum()");
+      buildGroupRead(DEF, query({ group: ["status", "tag"] }), 201),
+    ).toMatchObject({
+      select: "value:status,count(),amount_sum:amount.sum()",
+      order: [
+        { column: "count", ascending: false },
+        { column: "status", ascending: true },
+      ],
+      limit: 201,
+    });
   });
 
   test("a query the grid does not allow is refused before any request", () => {
@@ -290,6 +299,100 @@ describe("the source", () => {
     expect(calls[0].limit).toBe(0);
     await count?.({ ...query({}), exact: true }, signal);
     expect(calls[1].options).toEqual({ count: "exact", head: true });
+  });
+
+  test("groups are counted, ordered and cut in the database: one read past the limit flags the cut and keeps what it read", async () => {
+    const rows = Array.from({ length: GROUP_LIMIT + 1 }, (_, at) => ({
+      value: `v${at}`,
+      count: GROUP_LIMIT + 1 - at,
+      amount_sum: at,
+    }));
+    const { client, calls } = createFakeClient(() => ({
+      data: rows,
+      error: null,
+    }));
+    const def = {
+      ...DEF,
+      fields: DEF.fields.map((field) =>
+        field.key === "name" ? { ...field, grouping: true } : field,
+      ),
+    };
+    const functions = createPostgrestSource(def, client, {
+      relation: "conformance_rows",
+    });
+    const result = await functions.groups?.(query({ group: ["name"] }), signal);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({
+      select: "value:name,count(),amount_sum:amount.sum()",
+      order: [
+        ["count", false],
+        ["name", true],
+      ],
+      limit: GROUP_LIMIT + 1,
+    });
+    expect(result).toMatchObject({ truncated: true });
+    expect(
+      isProblem(result) ? [] : result?.groups.map((group) => group.value),
+    ).toEqual(rows.slice(0, GROUP_LIMIT).map((row) => row.value));
+  });
+
+  test("a second level is one read per kept parent, under the parent's group filter, each cut in the database", async () => {
+    const { client, calls } = createFakeClient((call) => {
+      if (call.or?.includes("status")) {
+        return {
+          data: [
+            { value: "red", count: 2, amount_sum: 5 },
+            { value: null, count: 1, amount_sum: 1 },
+          ],
+          error: null,
+        };
+      }
+      return {
+        data: [
+          { value: "open", count: 3, amount_sum: 6 },
+          { value: "paid", count: 1, amount_sum: 2 },
+        ],
+        error: null,
+      };
+    });
+    const functions = createPostgrestSource(DEF, client, {
+      relation: "conformance_rows",
+    });
+    const result = await functions.groups?.(
+      query({ group: ["status", "tag"] }),
+      signal,
+    );
+    expect(calls).toHaveLength(3);
+    expect(calls.slice(1).map((call) => [call.or, call.limit])).toEqual([
+      ['status.in.("open")', GROUP_LIMIT],
+      ['status.in.("paid")', GROUP_LIMIT],
+    ]);
+    expect(result).toEqual({
+      truncated: false,
+      groups: ["open", "paid"].map((value, at) => ({
+        value,
+        label: null,
+        count: [3, 1][at],
+        capped: false,
+        sums: { amount: [6, 2][at] },
+        children: [
+          {
+            value: "red",
+            label: null,
+            count: 2,
+            capped: false,
+            sums: { amount: 5 },
+          },
+          {
+            value: "_empty",
+            label: null,
+            count: 1,
+            capped: false,
+            sums: { amount: 1 },
+          },
+        ],
+      })),
+    });
   });
 
   test("a statement timeout and a raised code reach the grid as problems", async () => {

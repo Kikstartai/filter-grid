@@ -3,6 +3,7 @@ import {
   buildQueryCondition,
   expandRow,
   getField,
+  GROUP_KEEP_ORDER,
   listOrderKeys,
   validateRead,
   listReadFields,
@@ -262,28 +263,30 @@ function labelColumn(def: BaseGridDef, key: string, alias: string): string[] {
     : [];
 }
 
+// PostgREST orders by the count() aggregate and cuts with limit, so the database counts, orders and keeps the largest groups of the query's first group field.
 export function buildGroupRead(
   def: BaseGridDef,
   query: QueryState,
+  limit: number,
 ): PostgrestRead {
-  const [key, subkey] = query.group;
+  const [key] = query.group;
   if (key === undefined) {
     throw new SourceError("invalid_value", { field: "group" });
   }
-  const levels =
-    subkey === undefined
-      ? [`value:${column(key)}`, ...labelColumn(def, key, "label")]
-      : [
-          `value:${column(key)}`,
-          `subvalue:${column(subkey)}`,
-          ...labelColumn(def, key, "label"),
-          ...labelColumn(def, subkey, "sublabel"),
-        ];
+  const name = column(key);
   return {
-    select: [...levels, "count()", ...sumList(def)].join(","),
+    select: [
+      `value:${name}`,
+      ...labelColumn(def, key, "label"),
+      "count()",
+      ...sumList(def),
+    ].join(","),
     where: toWhere(listConditions(def, { ...query, group: [], cursor: null })),
-    order: [],
-    limit: null,
+    order: GROUP_KEEP_ORDER.map((order) => ({
+      column: order.by === "count" ? "count" : name,
+      ascending: order.direction === "asc",
+    })),
+    limit,
   };
 }
 

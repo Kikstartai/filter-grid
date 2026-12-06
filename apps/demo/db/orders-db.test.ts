@@ -368,4 +368,35 @@ describe("summaries run live", () => {
     },
     SLOW,
   );
+
+  test(
+    "the Data API's groups equal the SQL source's, one level and two, the cut of a free-text field included",
+    async () => {
+      const { token } = await signAnonymousToken();
+      const viaApi = createPostgrestSource(
+        ORDERS_GRID_DEF,
+        createDataApiClient(token),
+        { relation: ORDERS_RELATION },
+      );
+      const cases: QueryState[] = [
+        { ...BASE, group: ["status_code"] },
+        { ...BASE, group: ["region"], filters: [anyOf("channel", "web")] },
+        { ...BASE, group: ["customer_name"] },
+        { ...BASE, group: ["status_code", "region"] },
+        {
+          ...BASE,
+          group: ["assignee", "customer_name"],
+          filters: [anyOf("status_code", "failed")],
+        },
+      ];
+      for (const query of cases) {
+        const [fromApi, fromSql] = await Promise.all([
+          viaApi.groups?.(query, new AbortController().signal),
+          listGridGroups(OPEN, execute, query),
+        ]);
+        expect([query.group, fromApi]).toEqual([query.group, fromSql]);
+      }
+    },
+    SLOW,
+  );
 });

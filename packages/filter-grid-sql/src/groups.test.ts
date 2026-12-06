@@ -36,7 +36,7 @@ describe("buildGroupSql", () => {
       filters: [{ field: "status", op: "in", values: ["open"] }],
     });
     expect(sql.text).toBe(
-      "SELECT t.region::text AS value, count(*)::float8 AS count, coalesce(sum(t.total), 0)::float8 AS total_sum, coalesce(sum(t.number), 0)::float8 AS number_sum FROM things t WHERE t.status = $1::text GROUP BY t.region ORDER BY count(*) DESC, t.region LIMIT 201",
+      "SELECT t.region::text AS value, count(*)::float8 AS count, coalesce(sum(t.total), 0)::float8 AS total_sum, coalesce(sum(t.number), 0)::float8 AS number_sum FROM things t WHERE t.status = $1::text GROUP BY t.region ORDER BY count(*) DESC, t.region ASC LIMIT 201",
     );
     expect(sql.values).toEqual(["open"]);
   });
@@ -49,7 +49,7 @@ describe("buildGroupSql", () => {
     expect(sql.text).toContain("t.region::text AS subvalue");
     expect(sql.text).toContain("GROUP BY t.status, t.region");
     expect(sql.text).toContain(
-      "sum(pairs.count) OVER (PARTITION BY pairs.value) AS parent_count",
+      "sum(pairs.count) OVER (PARTITION BY pairs.value_key) AS parent_count",
     );
     expect(sql.text).toContain(
       `parent_rank <= ${GROUP_LIMIT + 1} AND child_rank <= ${GROUP_LIMIT}`,

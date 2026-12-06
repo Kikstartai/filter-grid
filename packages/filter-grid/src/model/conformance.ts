@@ -231,6 +231,35 @@ export const CONFORMANCE_ROWS: GridRow[] = ROWS.map((row, at) => ({
   rank: Number(row.id),
 }));
 
+const PAIRED_SIZES = Array.from({ length: 199 }, (_, at) => at + 11);
+const SINGLE_SIZES = [9, 10];
+
+export const CONFORMANCE_GROUP_DEF: BaseGridDef = {
+  id: "conformance_groups",
+  fields: [
+    { key: "id", label: "Id", type: "integer", sortable: true },
+    {
+      key: "size",
+      label: "Size",
+      type: "integer",
+      options: toOptions(
+        [...SINGLE_SIZES, ...PAIRED_SIZES].map((size) => String(size)),
+      ),
+      grouping: true,
+    },
+    { key: "amount", label: "Amount", type: "money" },
+  ],
+  filters: ["size"],
+  defaultSort: [{ field: "id", direction: "asc" }],
+  totalFields: ["amount"],
+};
+
+// 199 sizes hold two rows and 9 and 10 one each, so the 200th and 201st groups tie on count, and number order keeps 9 where text order would keep "10".
+export const CONFORMANCE_GROUP_ROWS: GridRow[] = [
+  ...PAIRED_SIZES.flatMap((size) => [size, size]),
+  ...SINGLE_SIZES,
+].map((size, at) => ({ id: at + 1, size, amount: size }));
+
 export interface ConformanceGroup {
   value: string;
   count: number;
@@ -274,6 +303,21 @@ export interface ConformanceResult {
   facets?: ConformanceFacet[];
   problem?: ConformanceProblem;
 }
+
+export const CONFORMANCE_GROUP_CASES: ConformanceCase[] = [
+  {
+    name: "past the group limit a tie on count keeps the value first in the field's own sort order",
+    query: { group: ["size"] },
+    groups: [
+      ...PAIRED_SIZES.map((size) => ({
+        value: String(size),
+        count: 2,
+        amount: size * 2,
+      })),
+      { value: "9", count: 1, amount: 9 },
+    ],
+  },
+];
 
 export function isMoveCase(item: ConformanceCase): boolean {
   return item.move !== undefined || item.laneChange !== undefined;

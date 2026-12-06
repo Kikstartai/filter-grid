@@ -431,7 +431,7 @@ A scope is a filter the user did not choose and cannot see: the folder a file li
 
 `?group=status_code` groups the grid by one field; `?group=status_code,channel` nests a second level under it. A client grid groups in memory; a server grid groups when it supplies `groups`.
 
-- **Headers** carry each group's count and every total. Past 200 groups (`GROUP_LIMIT`) the list is cut and says so. Every source keeps the same groups, by core's `GROUP_KEEP_ORDER`: the largest first, ties by value in code-point order; a server source counts, orders and cuts in the database, so grouping by a free-text field never downloads a row per record. The kept groups are then shown in the field's option order, or largest first (`sortGroups`).
+- **Headers** carry each group's count and every total. Past 200 groups (`GROUP_LIMIT`) the list is cut and says so. Every source keeps the same groups, by core's `GROUP_KEEP_ORDER`: the largest first, ties by value in the field's own sort order (numbers numerically, text by code point); a server source counts, orders and cuts in the database, so grouping by a free-text field never downloads a row per record. The kept groups are then shown in the field's option order, or largest first (`sortGroups`).
 - **Rows** load per group: opening a group starts a row store for the query with that value added.
 - **Two levels, loaded one at a time.** `GroupControl` gets a Then select once a group is chosen; a third level is refused. `groups` answers one level: expanding a parent asks it again with the parent's group filters and the remaining key, so each expand is one bounded request, and a cut child level says so under its parent. Collapsing keeps the children.
 - **Averages.** A group header shows each total's sum and its average.

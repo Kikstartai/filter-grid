@@ -1,4 +1,5 @@
 import {
+  CONFORMANCE_GROUP_ROWS,
   CONFORMANCE_ROWS,
   CONFORMANCE_TRANSITIONS,
 } from "@kikstart/filter-grid/conformance";
@@ -38,4 +39,19 @@ export function listTransitionInserts(relation: string): SqlQuery[] {
     text: `INSERT INTO ${relation} (from_status, to_status) VALUES ($1, $2)`,
     values: [from, to],
   }));
+}
+
+export const CONFORMANCE_GROUP_COLUMNS = [
+  "id bigint PRIMARY KEY",
+  "size bigint NOT NULL",
+  "amount bigint NOT NULL",
+];
+
+export function buildConformanceGroupInsert(relation: string): SqlQuery {
+  return {
+    text: `INSERT INTO ${relation} (id, size, amount) SELECT * FROM unnest($1::bigint[], $2::bigint[], $3::bigint[])`,
+    values: ["id", "size", "amount"].map((name) =>
+      CONFORMANCE_GROUP_ROWS.map((row) => String(row[name])),
+    ),
+  };
 }

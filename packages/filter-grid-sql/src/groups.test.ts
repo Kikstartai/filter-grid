@@ -36,7 +36,7 @@ describe("buildGroupSql", () => {
       filters: [{ field: "status", op: "in", values: ["open"] }],
     });
     expect(sql.text).toBe(
-      "SELECT NULLIF(t.region, '')::text AS value, count(*)::float8 AS count, coalesce(sum(t.total), 0)::float8 AS total_sum, coalesce(sum(t.number), 0)::float8 AS number_sum FROM things t WHERE t.status = $1::text GROUP BY NULLIF(t.region, '')::text ORDER BY count(*) DESC, NULLIF(t.region, '')::text COLLATE pg_c_utf8 ASC NULLS LAST LIMIT 201",
+      "SELECT NULLIF(t.region, '')::text AS value, count(*)::float8 AS count, coalesce(sum(t.total), 0)::float8 AS total_sum, coalesce(sum(t.number), 0)::float8 AS number_sum FROM things t WHERE t.status = $1::text GROUP BY NULLIF(t.region, '') ORDER BY count(*) DESC, NULLIF(t.region, '') COLLATE pg_c_utf8 ASC NULLS LAST LIMIT 201",
     );
     expect(sql.values).toEqual(["open"]);
   });
@@ -46,7 +46,7 @@ describe("buildGroupSql", () => {
       ...BASE,
       group: ["status", "region"],
     });
-    expect(sql.text).toContain("GROUP BY NULLIF(t.status, '')::text ORDER BY");
+    expect(sql.text).toContain("GROUP BY NULLIF(t.status, '') ORDER BY");
     expect(sql.text).not.toContain("region");
   });
 
@@ -68,7 +68,7 @@ describe("buildGroupSql", () => {
     expect(
       buildGroupSql(TEST_DEF, { ...defaultQuery(TEST_DEF), group: ["status"] })
         .text,
-    ).toContain("GROUP BY NULLIF(t.status, '')::text ORDER BY count(*) DESC");
+    ).toContain("GROUP BY NULLIF(t.status, '') ORDER BY count(*) DESC");
     expect(() => buildGroupSql(TEST_DEF, BASE)).toThrow(SourceError);
   });
 });
@@ -183,6 +183,6 @@ describe("the source's groups", () => {
     const { groups } = createSqlSource(TEST_DEF, execute);
     await groups?.({ ...BASE, group: ["note"] }, signal);
     expect(calls).toHaveLength(1);
-    expect(calls[0].text).toContain("GROUP BY NULLIF(t.note, '')::text");
+    expect(calls[0].text).toContain("GROUP BY NULLIF(t.note, '')");
   });
 });

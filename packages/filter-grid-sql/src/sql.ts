@@ -484,19 +484,21 @@ function bucketOf(def: SqlGridDef, key: BucketKey): string {
   return key.emptyIsBlank ? `NULLIF(${name}, '')` : name;
 }
 
+// A tie on count is broken by the bucket in the field's own sort order, as a sort on that field orders it.
 function printBucketOrder(
+  def: SqlGridDef,
+  key: BucketKey,
   order: BucketOrder[],
-  count: string,
-  value: string,
 ): string {
+  const value = ordered(requireField(def, key.field), bucketOf(def, key));
   return order
-    .map((key) => {
-      const direction = printDirection(key.direction);
-      if (key.by === "count") {
-        return `${count} ${direction}`;
+    .map((item) => {
+      const direction = printDirection(item.direction);
+      if (item.by === "count") {
+        return `count(*) ${direction}`;
       }
-      const nulls = key.direction === "asc" ? "LAST" : "FIRST";
-      return `${value} ${TEXT_ORDER} ${direction} NULLS ${nulls}`;
+      const nulls = item.direction === "asc" ? "LAST" : "FIRST";
+      return `${value} ${direction} NULLS ${nulls}`;
     })
     .join(", ");
 }
@@ -505,7 +507,7 @@ export function printFacetSql(def: SqlGridDef, facets: FacetsQuery): SqlQuery {
   const params = new Params();
   const bucket = bucketOf(def, facets.field);
   return {
-    text: `SELECT ${bucket}::text AS value, count(*)::float8 AS count${sumList(def, facets.sums)} FROM ${from(def)}${printWhere(def, facets.where, params)} GROUP BY ${bucket} ORDER BY ${printBucketOrder(facets.order, "count(*)", `${bucket}::text`)}`,
+    text: `SELECT ${bucket}::text AS value, count(*)::float8 AS count${sumList(def, facets.sums)} FROM ${from(def)}${printWhere(def, facets.where, params)} GROUP BY ${bucket} ORDER BY ${printBucketOrder(def, facets.field, facets.order)}`,
     values: params.values,
   };
 }
@@ -526,10 +528,10 @@ function labelOf(def: SqlGridDef, key: BucketKey): string | null {
 
 export function printGroupSql(def: SqlGridDef, groups: GroupsQuery): SqlQuery {
   const params = new Params();
-  const bucket = `${bucketOf(def, groups.by)}::text`;
+  const bucket = bucketOf(def, groups.by);
   const label = labelOf(def, groups.by);
   return {
-    text: `SELECT ${bucket} AS value${label ? `, ${label} AS label` : ""}, count(*)::float8 AS count${sumList(def, groups.sums)} FROM ${from(def)}${printWhere(def, groups.where, params)} GROUP BY ${bucket} ORDER BY ${printBucketOrder(groups.order, "count(*)", bucket)} LIMIT ${groups.limit + 1}`,
+    text: `SELECT ${bucket}::text AS value${label ? `, ${label} AS label` : ""}, count(*)::float8 AS count${sumList(def, groups.sums)} FROM ${from(def)}${printWhere(def, groups.where, params)} GROUP BY ${bucket} ORDER BY ${printBucketOrder(def, groups.by, groups.order)} LIMIT ${groups.limit + 1}`,
     values: params.values,
   };
 }

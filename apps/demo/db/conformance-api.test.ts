@@ -5,6 +5,8 @@ import { createGridSource, type DataSource } from "@kikstart/filter-grid";
 import {
   CONFORMANCE_CASES,
   CONFORMANCE_DEF,
+  CONFORMANCE_GROUP_CASES,
+  CONFORMANCE_GROUP_DEF,
   CONFORMANCE_TIME_ZONE,
   isMoveCase,
   resolveConformanceResult,
@@ -15,10 +17,14 @@ import { createPostgrestSource } from "@kikstart/filter-grid-postgrest";
 import { createDataApiClient } from "../src/lib/data-api";
 import { signAnonymousToken } from "../src/lib/data-api-token";
 import { createDemoPool } from "../src/lib/pg-executor";
-import { listConformanceInserts } from "./conformance-rows";
+import {
+  buildConformanceGroupInsert,
+  listConformanceInserts,
+} from "./conformance-rows";
 
 let pool: Pool;
 let source: DataSource;
+let grouped: DataSource;
 
 beforeAll(async () => {
   pool = createDemoPool(process.env.FILTER_GRID_DATABASE_URL);
@@ -29,6 +35,9 @@ beforeAll(async () => {
     for (const insert of listConformanceInserts("conformance_rows")) {
       await client.query(insert.text, insert.values);
     }
+    await client.query("TRUNCATE conformance_group_rows");
+    const groupInsert = buildConformanceGroupInsert("conformance_group_rows");
+    await client.query(groupInsert.text, groupInsert.values);
     await client.query("COMMIT");
   } finally {
     client.release();
@@ -40,6 +49,12 @@ beforeAll(async () => {
       relation: "conformance_rows",
     }),
     { timeZone: CONFORMANCE_TIME_ZONE },
+  );
+  grouped = createGridSource(
+    CONFORMANCE_GROUP_DEF,
+    createPostgrestSource(CONFORMANCE_GROUP_DEF, createDataApiClient(token), {
+      relation: "conformance_group_rows",
+    }),
   );
 });
 
@@ -53,6 +68,16 @@ describe("the PostgREST source conforms through the Data API", () => {
     test(item.name, async () => {
       expect(await runConformanceCase(source, item)).toEqual(
         resolveConformanceResult(item, ["unsupported_character"]),
+      );
+    });
+  }
+});
+
+describe("the PostgREST source keeps the same groups past the limit", () => {
+  for (const item of CONFORMANCE_GROUP_CASES) {
+    test(item.name, async () => {
+      expect(await runConformanceCase(grouped, item)).toEqual(
+        resolveConformanceResult(item),
       );
     });
   }

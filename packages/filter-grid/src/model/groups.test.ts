@@ -262,17 +262,29 @@ describe("the query of one group", () => {
     ).toEqual(["c", "a", "b"]);
   });
 
-  test("past the limit the largest groups are kept, ties by value, whatever order the options give", () => {
+  test("past the limit the largest groups are kept, ties by value in the field's sort order, whatever order the options give", () => {
     expect(GROUP_KEEP_ORDER).toEqual([
       { by: "count", direction: "desc" },
       { by: "value", direction: "asc" },
     ]);
+    const text: BaseFieldDef = { key: "name", label: "Name", type: "text" };
     expect(
       keepGroups(
+        text,
         [header("open", 1), header("done", 9), header("b", 3), header("a", 3)],
         3,
       ).map((group) => group.value),
     ).toEqual(["done", "a", "b"]);
+    const tied = [header("10", 3), header("9", 3), header("100", 3)];
+    const integer: BaseFieldDef = { key: "n", label: "N", type: "integer" };
+    expect(keepGroups(integer, tied, 2).map((group) => group.value)).toEqual([
+      "9",
+      "10",
+    ]);
+    expect(keepGroups(text, tied, 2).map((group) => group.value)).toEqual([
+      "10",
+      "100",
+    ]);
   });
 });
 

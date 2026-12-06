@@ -275,7 +275,7 @@ describe("counts and totals", () => {
       ],
     };
     expect(buildFacetSql(TEST_DEF, query, "status")).toEqual({
-      text: "SELECT NULLIF(t.status, '')::text AS value, count(*)::float8 AS count, coalesce(sum(t.total), 0)::float8 AS total_sum, coalesce(sum(t.number), 0)::float8 AS number_sum FROM things t WHERE t.region = $1::text GROUP BY NULLIF(t.status, '') ORDER BY count(*) DESC, NULLIF(t.status, '')::text COLLATE pg_c_utf8 ASC NULLS LAST",
+      text: "SELECT NULLIF(t.status, '')::text AS value, count(*)::float8 AS count, coalesce(sum(t.total), 0)::float8 AS total_sum, coalesce(sum(t.number), 0)::float8 AS number_sum FROM things t WHERE t.region = $1::text GROUP BY NULLIF(t.status, '') ORDER BY count(*) DESC, NULLIF(t.status, '') COLLATE pg_c_utf8 ASC NULLS LAST",
       values: ["north"],
     });
   });

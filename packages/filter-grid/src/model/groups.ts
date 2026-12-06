@@ -141,12 +141,15 @@ export function toGroupValue(
   return text;
 }
 
-// Past GROUP_LIMIT every source keeps the largest groups, ties by value in text order, and cuts in the database where it has one; sortGroups then puts the kept ones in display order.
+// Past GROUP_LIMIT every source keeps the largest groups, ties by value in the field's sort order, and cuts in the database where it has one; sortGroups then puts the kept ones in display order.
 export function keepGroups(
+  field: BaseFieldDef | null,
   groups: GroupHeader[],
   limit: number = GROUP_LIMIT,
 ): GroupHeader[] {
-  return [...groups].sort(compareBuckets(GROUP_KEEP_ORDER)).slice(0, limit);
+  return [...groups]
+    .sort(compareBuckets(GROUP_KEEP_ORDER, field))
+    .slice(0, limit);
 }
 
 export function sortGroups(

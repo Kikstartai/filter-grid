@@ -177,7 +177,7 @@ function listMemoryGroups(
   }
   const ranked = [...grouped]
     .map(([value, group]) => ({ value, count: group.members.length, group }))
-    .sort(compareBuckets(query.order));
+    .sort(compareBuckets(query.order, field));
   const groups = ranked.slice(0, query.limit).flatMap(({ count, group }) => {
     const value = toGroupValue(field, group.raw);
     if (value === null) {
@@ -323,7 +323,7 @@ function createRowsFunctions(
           tallies.set(value, tally);
         }
         return [...tallies.values()]
-          .sort(compareBuckets(faceted.order))
+          .sort(compareBuckets(faceted.order, getField(def, key)))
           .map((tally) => ({ ...tally, sums: toSumNumbers(tally.sums) }));
       }),
     options: async (key, search) => {

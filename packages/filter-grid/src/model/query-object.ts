@@ -1,3 +1,4 @@
+import { compareCellValues, readCellValue } from "./cell-value.ts";
 import {
   buildKeysetCondition,
   buildQueryCondition,
@@ -10,6 +11,7 @@ import {
   holdsText,
   isManualOrderField,
   listTotalFields,
+  type BaseFieldDef,
   type BaseGridDef,
   type FieldOption,
   type GridRow,
@@ -41,7 +43,7 @@ export interface BucketOrder {
   direction: SortDirection;
 }
 
-// Groups and facets rank the largest first, ties by value in text order.
+// Groups and facets rank the largest first, ties by value in the field's own sort order.
 export const GROUP_KEEP_ORDER: BucketOrder[] = [
   { by: "count", direction: "desc" },
   { by: "value", direction: "asc" },
@@ -304,16 +306,26 @@ export interface Bucket {
   count: number;
 }
 
-// The blank bucket ranks after every value, as a null sorts last ascending.
-function compareBucketValues(a: string, b: string): number {
+// The blank bucket ranks after every value, as a null sorts last ascending; values compare as a sort on the field compares them.
+function compareBucketValues(
+  field: BaseFieldDef | null,
+  a: string,
+  b: string,
+): number {
   if (a === BLANK_GROUP || b === BLANK_GROUP) {
     return Number(a === BLANK_GROUP) - Number(b === BLANK_GROUP);
   }
-  return compareText(a, b);
+  const left = field ? readCellValue(field, a) : null;
+  const right = field ? readCellValue(field, b) : null;
+  if (left === null || right === null) {
+    return compareText(a, b);
+  }
+  return compareCellValues(left, right);
 }
 
 export function compareBuckets(
   order: BucketOrder[],
+  field: BaseFieldDef | null,
 ): (a: Bucket, b: Bucket) => number {
   return (a, b) => {
     for (const key of order) {
@@ -321,7 +333,7 @@ export function compareBuckets(
       const by =
         key.by === "count"
           ? a.count - b.count
-          : compareBucketValues(a.value, b.value);
+          : compareBucketValues(field, a.value, b.value);
       if (by !== 0) {
         return Math.sign(by) * sign;
       }

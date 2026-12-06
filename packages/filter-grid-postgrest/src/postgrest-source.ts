@@ -351,7 +351,8 @@ export function createPostgrestSource(
               : bucket,
           );
         }
-        return [...merged.values()].sort(compareBuckets(faceted.order)).map(
+        const ranked = compareBuckets(faceted.order, getField(def, key));
+        return [...merged.values()].sort(ranked).map(
           (bucket): FacetCount => ({
             field: key,
             value: bucket.value,
@@ -385,7 +386,7 @@ export function createPostgrestSource(
         toBucket(grouped.by, grouped.sums, { ...blankRow, value: null }),
       );
     }
-    const ranked = buckets.sort(compareBuckets(grouped.order));
+    const ranked = buckets.sort(compareBuckets(grouped.order, field));
     return {
       groups: ranked
         .slice(0, grouped.limit)

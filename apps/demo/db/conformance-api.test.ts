@@ -6,6 +6,7 @@ import {
   CONFORMANCE_CASES,
   CONFORMANCE_DEF,
   CONFORMANCE_TIME_ZONE,
+  isMoveCase,
   resolveConformanceResult,
   runConformanceCase,
 } from "@kikstart/filter-grid/conformance";
@@ -46,11 +47,12 @@ afterAll(async () => {
   await pool.end();
 });
 
+// A move through PostgREST is the application's function, so the move cases run on the orders' functions in moves-db.test.ts, and the anonymous role writes nothing here.
 describe("the PostgREST source conforms through the Data API", () => {
-  for (const item of CONFORMANCE_CASES) {
+  for (const item of CONFORMANCE_CASES.filter((item) => !isMoveCase(item))) {
     test(item.name, async () => {
       expect(await runConformanceCase(source, item)).toEqual(
-        resolveConformanceResult(item),
+        resolveConformanceResult(item, ["unsupported_character"]),
       );
     });
   }

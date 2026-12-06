@@ -431,9 +431,9 @@ A scope is a filter the user did not choose and cannot see: the folder a file li
 
 `?group=status_code` groups the grid by one field; `?group=status_code,channel` nests a second level under it. A client grid groups in memory; a server grid groups when it supplies `groups`.
 
-- **Headers** carry each group's count and every total. Past 200 groups (`GROUP_LIMIT`) the list is cut and says so. Every source keeps the same groups, by core's `GROUP_KEEP_ORDER`: the largest first, ties by value; a server source counts, orders and cuts in the database, so grouping by a free-text field never downloads a row per record. The kept groups are then shown in the field's option order, or largest first (`sortGroups`).
+- **Headers** carry each group's count and every total. Past 200 groups (`GROUP_LIMIT`) the list is cut and says so. Every source keeps the same groups, by core's `GROUP_KEEP_ORDER`: the largest first, ties by value in code-point order; a server source counts, orders and cuts in the database, so grouping by a free-text field never downloads a row per record. The kept groups are then shown in the field's option order, or largest first (`sortGroups`).
 - **Rows** load per group: opening a group starts a row store for the query with that value added.
-- **Two levels.** `GroupControl` gets a Then select once a group is chosen. A third level is refused.
+- **Two levels, loaded one at a time.** `GroupControl` gets a Then select once a group is chosen; a third level is refused. `groups` answers one level: expanding a parent asks it again with the parent's group filters and the remaining key, so each expand is one bounded request, and a cut child level says so under its parent. Collapsing keeps the children.
 - **Averages.** A group header shows each total's sum and its average.
 
 ## Sorting by several columns
@@ -450,6 +450,8 @@ A sort is one list of up to three columns (`SORT_MAX` is 3): `QueryState.sort` i
 `ExportButton` downloads the whole filtered result as CSV: the query's filters, sort and scope, every row, not the loaded pages. A client grid exports from memory; a server grid exports when it supplies `export`, which answers the CSV text for the visible columns (`ExportInput.columns`). The button shows a refusal beside it and downloads `<def.id>.csv`.
 
 - **The cells** are plain values: money in major units, a date as stored, an option as its label, a list joined with commas. The file is UTF-8 with a byte order mark and CRLF line ends. `encodeCsv`, `formatExportValue` and `listExportFields` in core are the pieces, for a server that wants the same format.
+- **An instant is written in UTC**, RFC 3339 with `Z`, whatever zone the grid shows.
+- **Every source stops at the same ceiling**, 50,000 rows (`EXPORT_CEILING`): it reads one row past it and refuses with `export_too_large`, since a count capped at 10,000 cannot prove the size.
 - **Formula cells are neutralised.** A text cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return is led by an apostrophe.
 
 ## Selection and bulk actions
@@ -483,7 +485,8 @@ function ArchiveSelected() {
 
 With a `reorderField` (a hidden decimal column) on the def, drag any row by its handle, or press Space, the arrows and Space, to put it in your own order. Manual order is the sort `reorderField` ascending.
 
-- **A move names its neighbours.** The grid sends `{ id, after, before, lane? }` to `reorderRow`; `placeBetween` in core gives the halfway value. The write is yours.
+- **A move names its neighbours.** The grid sends `{ id, after, before, lane? }` to `reorderRow`; `placeBetween` in core gives the halfway value, and with no room `reorderRows` spreads the rows in the two units above the lower rank. The write is yours, or the SQL source's under `edit`.
+- **Every source refuses a move alike:** a missing moved row is `unknown_row`, a missing anchor `move_conflict`, a lane the transitions do not hold `transition_refused`, checked in that order, and a refusal writes nothing. Staying in the lane is no step.
 - **On the board**, with a `laneField` too, the lanes are in manual order and a card dropped into another lane takes its place there.
 - The grid moves the row at once; a refused move reloads the rows and says so.
 

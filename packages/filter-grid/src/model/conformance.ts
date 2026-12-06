@@ -1,6 +1,9 @@
 import type { DataSource, GroupHeader } from "./data-source.ts";
 import type { BaseGridDef, GridRow } from "./grid-def.ts";
+import { SourceError } from "./problems.ts";
+import { BLANK_GROUP } from "./query-object.ts";
 import type { Filter, QueryState } from "./query-state.ts";
+import type { RowMove } from "./reorder.ts";
 
 export const CONFORMANCE_TIME_ZONE = "Africa/Johannesburg";
 
@@ -19,7 +22,13 @@ export const CONFORMANCE_DEF: BaseGridDef = {
   fields: [
     { key: "id", label: "Id", type: "integer", sortable: true },
     { key: "name", label: "Name", type: "text", sortable: true },
-    { key: "note", label: "Note", type: "text", nullable: true },
+    {
+      key: "note",
+      label: "Note",
+      type: "text",
+      nullable: true,
+      sortable: true,
+    },
     {
       key: "status",
       label: "Status",
@@ -47,6 +56,8 @@ export const CONFORMANCE_DEF: BaseGridDef = {
       nullable: true,
       options: toOptions(LABELS),
     },
+    { key: "ref", label: "Ref", type: "id" },
+    { key: "weight", label: "Weight", type: "decimal", nullable: true },
   ],
   filters: [
     "name",
@@ -58,13 +69,27 @@ export const CONFORMANCE_DEF: BaseGridDef = {
     "day",
     "at",
     "labels",
+    "ref",
   ],
   defaultSort: [{ field: "id", direction: "asc" }],
-  totalFields: ["amount"],
+  totalFields: ["amount", "weight"],
   searchFields: ["name", "note", "qty"],
+  laneField: "status",
+  reorderField: "rank",
 };
 
-export const CONFORMANCE_ROWS: GridRow[] = [
+export const CONFORMANCE_TRANSITIONS: [string, string][] = [
+  ["open", "paid"],
+  ["paid", "shipped"],
+];
+
+const WEIGHTS = [0.1, 0.2, null, 1.5, 0.25, 2, null, 0.05, 0.1, 0.2, null];
+
+export function toConformanceRef(id: number): string {
+  return `018f4b5e-0000-7000-8000-${String(id).padStart(12, "0")}`;
+}
+
+const ROWS: GridRow[] = [
   {
     id: 1,
     name: "alpha",
@@ -161,7 +186,50 @@ export const CONFORMANCE_ROWS: GridRow[] = [
     at: "2026-03-07T10:00:00Z",
     labels: ["y"],
   },
+  {
+    id: 9,
+    name: "Alpha",
+    note: "",
+    status: "open",
+    tag: "",
+    qty: 1,
+    amount: 10,
+    day: "2026-03-10",
+    at: "2026-03-10T08:00:00Z",
+    labels: ["x"],
+  },
+  {
+    id: 10,
+    name: "Ångström 😀",
+    note: null,
+    status: "paid",
+    tag: "red",
+    qty: null,
+    amount: 20,
+    day: null,
+    at: "2026-03-10T09:00:00Z",
+    labels: null,
+  },
+  {
+    id: 11,
+    name: "",
+    note: "star*",
+    status: "shipped",
+    tag: null,
+    qty: 3,
+    amount: 30,
+    day: "2026-03-11",
+    at: "2026-03-11T08:00:00Z",
+    labels: ["y"],
+  },
 ];
+
+export const CONFORMANCE_ROWS: GridRow[] = ROWS.map((row, at) => ({
+  ...row,
+  ref: toConformanceRef(Number(row.id)),
+  weight: WEIGHTS[at],
+  rank: Number(row.id),
+}));
 
 export interface ConformanceGroup {
   value: string;
@@ -169,18 +237,46 @@ export interface ConformanceGroup {
   amount: number;
 }
 
+export interface ConformanceFacet {
+  value: string;
+  count: number;
+}
+
+export interface ConformanceProblem {
+  code: string;
+  params: Record<string, unknown>;
+}
+
+export interface ConformanceLaneChange {
+  id: string;
+  to: string;
+}
+
 export interface ConformanceCase {
   name: string;
   query: Partial<QueryState>;
   ids?: number[];
   groups?: ConformanceGroup[];
+  facets?: { field: string; buckets: ConformanceFacet[] };
+  weight?: number;
+  move?: RowMove;
+  laneChange?: ConformanceLaneChange;
+  problem?: ConformanceProblem;
+  unsupported?: ConformanceProblem;
 }
 
 export interface ConformanceResult {
   ids?: number[];
   count?: number;
   amount?: number;
+  weight?: number;
   groups?: ConformanceGroup[];
+  facets?: ConformanceFacet[];
+  problem?: ConformanceProblem;
+}
+
+export function isMoveCase(item: ConformanceCase): boolean {
+  return item.move !== undefined || item.laneChange !== undefined;
 }
 
 function where(...filters: Filter[]): Partial<QueryState> {
@@ -197,7 +293,7 @@ function pair(
 }
 
 export const CONFORMANCE_CASES: ConformanceCase[] = [
-  { name: "no filter", query: {}, ids: [1, 2, 3, 4, 5, 6, 7, 8] },
+  { name: "no filter", query: {}, ids: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] },
   {
     name: "text eq is exact",
     query: where({ field: "note", op: "eq", value: "plain" }),
@@ -206,12 +302,12 @@ export const CONFORMANCE_CASES: ConformanceCase[] = [
   {
     name: "text neq keeps blanks on a nullable field",
     query: where({ field: "note", op: "neq", value: "plain" }),
-    ids: [1, 2, 3, 4, 5, 6, 8],
+    ids: [1, 2, 3, 4, 5, 6, 8, 9, 10, 11],
   },
   {
     name: "text neq on a field that is never blank",
     query: where({ field: "name", op: "neq", value: "alpha" }),
-    ids: [2, 3, 4, 5, 6, 7, 8],
+    ids: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11],
   },
   {
     name: "text contains ignores case",
@@ -221,7 +317,7 @@ export const CONFORMANCE_CASES: ConformanceCase[] = [
   {
     name: "text not_contains keeps blanks on a nullable field",
     query: where({ field: "note", op: "not_contains", value: "gift" }),
-    ids: [2, 4, 5, 7, 8],
+    ids: [2, 4, 5, 7, 8, 9, 10, 11],
   },
   {
     name: "text starts_with",
@@ -236,12 +332,12 @@ export const CONFORMANCE_CASES: ConformanceCase[] = [
   {
     name: "text blank",
     query: where({ field: "note", op: "blank" }),
-    ids: [2, 5, 8],
+    ids: [2, 5, 8, 9, 10],
   },
   {
     name: "text not_blank",
     query: where({ field: "note", op: "not_blank" }),
-    ids: [1, 3, 4, 6, 7],
+    ids: [1, 3, 4, 6, 7, 11],
   },
   {
     name: "number eq",
@@ -251,12 +347,12 @@ export const CONFORMANCE_CASES: ConformanceCase[] = [
   {
     name: "number neq keeps blanks on a nullable field",
     query: where({ field: "qty", op: "neq", value: "10" }),
-    ids: [1, 3, 4, 5, 6, 7, 8],
+    ids: [1, 3, 4, 5, 6, 7, 8, 9, 10, 11],
   },
   {
     name: "number neq on a field that is never blank",
     query: where({ field: "amount", op: "neq", value: "200" }),
-    ids: [1, 3, 4, 5, 6, 8],
+    ids: [1, 3, 4, 5, 6, 8, 9, 10, 11],
   },
   {
     name: "number gt",
@@ -271,12 +367,12 @@ export const CONFORMANCE_CASES: ConformanceCase[] = [
   {
     name: "number lt",
     query: where({ field: "qty", op: "lt", value: "7" }),
-    ids: [1, 4],
+    ids: [1, 4, 9, 11],
   },
   {
     name: "number lte",
     query: where({ field: "qty", op: "lte", value: "7" }),
-    ids: [1, 4, 7],
+    ids: [1, 4, 7, 9, 11],
   },
   {
     name: "number between includes both ends",
@@ -286,12 +382,12 @@ export const CONFORMANCE_CASES: ConformanceCase[] = [
   {
     name: "number not_between keeps blanks on a nullable field",
     query: where(pair("qty", "not_between", "5", "15")),
-    ids: [3, 4, 5, 8],
+    ids: [3, 4, 5, 8, 9, 10, 11],
   },
   {
     name: "number not_between on a field that is never blank",
     query: where(pair("amount", "not_between", "100", "200")),
-    ids: [4, 5, 6],
+    ids: [4, 5, 6, 9, 10, 11],
   },
   {
     name: "number between with no upper end",
@@ -301,22 +397,22 @@ export const CONFORMANCE_CASES: ConformanceCase[] = [
   {
     name: "number between with no lower end",
     query: where(pair("qty", "between", null, "5")),
-    ids: [1, 4],
+    ids: [1, 4, 9, 11],
   },
   {
     name: "number not_between with no upper end",
     query: where(pair("qty", "not_between", "10", null)),
-    ids: [1, 3, 4, 7, 8],
+    ids: [1, 3, 4, 7, 8, 9, 10, 11],
   },
   {
     name: "number blank",
     query: where({ field: "qty", op: "blank" }),
-    ids: [3, 8],
+    ids: [3, 8, 10],
   },
   {
     name: "number not_blank",
     query: where({ field: "qty", op: "not_blank" }),
-    ids: [1, 2, 4, 5, 6, 7],
+    ids: [1, 2, 4, 5, 6, 7, 9, 11],
   },
   {
     name: "date eq is the plain date",
@@ -326,12 +422,12 @@ export const CONFORMANCE_CASES: ConformanceCase[] = [
   {
     name: "date neq keeps blanks on a nullable field",
     query: where({ field: "day", op: "neq", value: "2026-03-02" }),
-    ids: [1, 3, 4, 5, 6, 7],
+    ids: [1, 3, 4, 5, 6, 7, 9, 10, 11],
   },
   {
     name: "date gt",
     query: where({ field: "day", op: "gt", value: "2026-03-03" }),
-    ids: [5, 6],
+    ids: [5, 6, 9, 11],
   },
   {
     name: "date lte",
@@ -346,12 +442,12 @@ export const CONFORMANCE_CASES: ConformanceCase[] = [
   {
     name: "date not_between keeps blanks on a nullable field",
     query: where(pair("day", "not_between", "2026-03-02", "2026-03-03")),
-    ids: [1, 3, 5, 6, 7],
+    ids: [1, 3, 5, 6, 7, 9, 10, 11],
   },
   {
     name: "date blank",
     query: where({ field: "day", op: "blank" }),
-    ids: [3, 7],
+    ids: [3, 7, 10],
   },
   {
     name: "a day on a datetime is the calendar day in the grid's zone",
@@ -361,17 +457,17 @@ export const CONFORMANCE_CASES: ConformanceCase[] = [
   {
     name: "a day on a datetime, neq",
     query: where({ field: "at", op: "neq", value: "2026-03-03" }),
-    ids: [1, 5, 6, 7, 8],
+    ids: [1, 5, 6, 7, 8, 9, 10, 11],
   },
   {
     name: "a day on a datetime, gt is after the whole day",
     query: where({ field: "at", op: "gt", value: "2026-03-03" }),
-    ids: [5, 6, 7, 8],
+    ids: [5, 6, 7, 8, 9, 10, 11],
   },
   {
     name: "a day on a datetime, gte",
     query: where({ field: "at", op: "gte", value: "2026-03-04" }),
-    ids: [5, 6, 7, 8],
+    ids: [5, 6, 7, 8, 9, 10, 11],
   },
   {
     name: "a day on a datetime, lt is before the day starts",
@@ -391,32 +487,32 @@ export const CONFORMANCE_CASES: ConformanceCase[] = [
   {
     name: "days on a datetime, not_between",
     query: where(pair("at", "not_between", "2026-03-03", "2026-03-05")),
-    ids: [1, 7, 8],
+    ids: [1, 7, 8, 9, 10, 11],
   },
   {
     name: "days on a datetime, between with no upper end",
     query: where(pair("at", "between", "2026-03-06", null)),
-    ids: [7, 8],
+    ids: [7, 8, 9, 10, 11],
   },
   {
     name: "choice in",
     query: where({ field: "status", op: "in", values: ["open", "shipped"] }),
-    ids: [1, 4, 5, 6, 8],
+    ids: [1, 4, 5, 6, 8, 9, 11],
   },
   {
     name: "choice none_of",
     query: where({ field: "status", op: "none_of", values: ["paid"] }),
-    ids: [1, 4, 5, 6, 8],
+    ids: [1, 4, 5, 6, 8, 9, 11],
   },
   {
     name: "choice in a value or blank",
     query: where({ field: "tag", op: "in", values: ["red", null] }),
-    ids: [1, 3, 4, 5, 7],
+    ids: [1, 3, 4, 5, 7, 9, 10, 11],
   },
   {
     name: "choice none_of keeps blanks on a nullable field",
     query: where({ field: "tag", op: "none_of", values: ["red"] }),
-    ids: [2, 3, 5, 6, 8],
+    ids: [2, 3, 5, 6, 8, 9, 11],
   },
   {
     name: "choice none_of a value and blank",
@@ -426,17 +522,17 @@ export const CONFORMANCE_CASES: ConformanceCase[] = [
   {
     name: "choice blank",
     query: where({ field: "tag", op: "blank" }),
-    ids: [3, 5],
+    ids: [3, 5, 9, 11],
   },
   {
     name: "choice not_blank",
     query: where({ field: "tag", op: "not_blank" }),
-    ids: [1, 2, 4, 6, 7, 8],
+    ids: [1, 2, 4, 6, 7, 8, 10],
   },
   {
     name: "array in is any overlap",
     query: where({ field: "labels", op: "in", values: ["x", "z"] }),
-    ids: [1, 2, 4, 6, 7],
+    ids: [1, 2, 4, 6, 7, 9],
   },
   {
     name: "array all_of",
@@ -446,12 +542,12 @@ export const CONFORMANCE_CASES: ConformanceCase[] = [
   {
     name: "array none_of keeps blanks on a nullable field",
     query: where({ field: "labels", op: "none_of", values: ["x"] }),
-    ids: [3, 4, 5, 6, 8],
+    ids: [3, 4, 5, 6, 8, 10, 11],
   },
   {
     name: "array blank",
     query: where({ field: "labels", op: "blank" }),
-    ids: [3, 5],
+    ids: [3, 5, 10],
   },
   {
     name: "filters combine with and",
@@ -470,7 +566,7 @@ export const CONFORMANCE_CASES: ConformanceCase[] = [
         { field: "qty", op: "gt", value: "15" },
       ],
     },
-    ids: [4, 5, 6],
+    ids: [4, 5, 6, 11],
   },
   {
     name: "match any keeps a between whole",
@@ -481,7 +577,7 @@ export const CONFORMANCE_CASES: ConformanceCase[] = [
         pair("amount", "between", "200", "250"),
       ],
     },
-    ids: [1, 2, 5, 6, 7, 8],
+    ids: [1, 2, 5, 6, 7, 8, 9],
   },
   {
     name: "search matches any search field, ignoring case",
@@ -526,12 +622,12 @@ export const CONFORMANCE_CASES: ConformanceCase[] = [
   {
     name: "a tie in the sort is broken by the key, in the sort's direction",
     query: { sort: [{ field: "status", direction: "asc" }] },
-    ids: [1, 5, 8, 2, 3, 7, 4, 6],
+    ids: [1, 5, 8, 9, 2, 3, 7, 10, 4, 6, 11],
   },
   {
     name: "a descending tie is broken by the key descending",
     query: { sort: [{ field: "status", direction: "desc" }] },
-    ids: [6, 4, 7, 3, 2, 8, 5, 1],
+    ids: [11, 6, 4, 10, 7, 3, 2, 9, 8, 5, 1],
   },
   {
     name: "a second sort orders within the first",
@@ -541,20 +637,20 @@ export const CONFORMANCE_CASES: ConformanceCase[] = [
         { field: "name", direction: "asc" },
       ],
     },
-    ids: [4, 6, 2, 7, 3, 8, 1, 5],
+    ids: [4, 6, 2, 7, 3, 8, 1, 5, 11, 10, 9],
   },
   {
     name: "datetime sort",
     query: { sort: [{ field: "at", direction: "desc" }] },
-    ids: [8, 7, 6, 5, 4, 3, 2, 1],
+    ids: [11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1],
   },
   {
     name: "groups count and total each value",
     query: { group: ["status"] },
     groups: [
-      { value: "open", count: 3, amount: 270 },
-      { value: "paid", count: 3, amount: 550 },
-      { value: "shipped", count: 2, amount: 550 },
+      { value: "open", count: 4, amount: 280 },
+      { value: "paid", count: 4, amount: 570 },
+      { value: "shipped", count: 3, amount: 580 },
     ],
   },
   {
@@ -568,6 +664,122 @@ export const CONFORMANCE_CASES: ConformanceCase[] = [
       { value: "open", count: 1, amount: 50 },
       { value: "paid", count: 1, amount: 200 },
     ],
+  },
+  {
+    name: "text sorts by code point: empty text, then capitals, then lowercase, then accented letters",
+    query: { sort: [{ field: "name", direction: "asc" }] },
+    ids: [11, 9, 1, 2, 3, 4, 5, 6, 7, 8, 10],
+  },
+  {
+    name: "a descending text sort is the code-point order reversed",
+    query: { sort: [{ field: "name", direction: "desc" }] },
+    ids: [10, 8, 7, 6, 5, 4, 3, 2, 1, 9, 11],
+  },
+  {
+    name: "blanks sort last ascending, empty text sorts as text, and pages continue past the blanks",
+    query: { sort: [{ field: "note", direction: "asc" }] },
+    ids: [9, 6, 1, 3, 7, 4, 11, 2, 5, 8, 10],
+  },
+  {
+    name: "blanks sort first descending",
+    query: { sort: [{ field: "note", direction: "desc" }] },
+    ids: [10, 8, 5, 2, 11, 4, 7, 3, 1, 6, 9],
+  },
+  {
+    name: "a text match folds the case of an accented letter",
+    query: where({ field: "name", op: "contains", value: "ÅNG" }),
+    ids: [10],
+  },
+  {
+    name: "a text match finds an emoji",
+    query: where({ field: "name", op: "contains", value: "😀" }),
+    ids: [10],
+  },
+  {
+    name: "a * in a search is a literal character, refused where it cannot be one",
+    query: { search: "ar*" },
+    ids: [11],
+    unsupported: {
+      code: "unsupported_character",
+      params: { character: "*" },
+    },
+  },
+  {
+    name: "a wall time with no offset is in the grid's zone",
+    query: where({ field: "at", op: "gte", value: "2026-03-10T10:00:00" }),
+    ids: [9, 10, 11],
+  },
+  {
+    name: "a wall time a second later leaves out the row at that instant",
+    query: where({ field: "at", op: "gte", value: "2026-03-10T10:00:01" }),
+    ids: [10, 11],
+  },
+  {
+    name: "an uppercase UUID finds its row",
+    query: where({
+      field: "ref",
+      op: "in",
+      values: [toConformanceRef(10).toUpperCase()],
+    }),
+    ids: [10],
+  },
+  {
+    name: "a decimal total is the exact sum",
+    query: where({
+      field: "ref",
+      op: "in",
+      values: [toConformanceRef(1), toConformanceRef(2)],
+    }),
+    ids: [1, 2],
+    weight: 0.3,
+  },
+  {
+    name: "a facet holds null and empty text in one blank bucket, after a value of the same count",
+    query: {},
+    facets: {
+      field: "tag",
+      buckets: [
+        { value: "red", count: 4 },
+        { value: BLANK_GROUP, count: 4 },
+        { value: "blue", count: 3 },
+      ],
+    },
+  },
+  {
+    name: "a move of a row that is not there is refused as unknown_row",
+    query: {},
+    move: { id: "99", index: 0, after: "1", before: null },
+    problem: { code: "unknown_row", params: { id: "99" } },
+  },
+  {
+    name: "a move beside a row that is not there is refused as move_conflict",
+    query: {},
+    move: { id: "1", index: 0, after: "99", before: null },
+    problem: { code: "move_conflict", params: {} },
+  },
+  {
+    name: "a move into a lane the transitions refuse is refused as transition_refused",
+    query: {},
+    move: { id: "1", index: 0, after: "4", before: null, lane: "shipped" },
+    problem: { code: "transition_refused", params: { to: "shipped" } },
+  },
+  {
+    name: "a move anchored on itself is an invalid id",
+    query: {},
+    move: { id: "1", index: 0, after: "1", before: null },
+    problem: { code: "invalid_value", params: { field: "id" } },
+  },
+  {
+    name: "a lane change of a row that is not there is refused as unknown_row",
+    query: {},
+    laneChange: { id: "99", to: "paid" },
+    problem: { code: "unknown_row", params: { id: "99" } },
+  },
+  {
+    name: "a lane change the transitions refuse is refused as transition_refused",
+    query: {},
+    laneChange: { id: "1", to: "shipped" },
+    problem: { code: "transition_refused", params: { to: "shipped" } },
   },
 ];
 
@@ -591,16 +803,6 @@ function sumAmount(ids: number[]): number {
     (sum, row) => sum + Number(row.amount),
     0,
   );
-}
-
-export function resolveConformanceResult(
-  item: ConformanceCase,
-): ConformanceResult {
-  if (item.groups) {
-    return { groups: sortConformanceGroups(item.groups) };
-  }
-  const ids = item.ids ?? [];
-  return { ids, count: ids.length, amount: sumAmount(ids) };
 }
 
 async function listAllIds(
@@ -645,13 +847,64 @@ export function normalizeConformanceResult(
     : result;
 }
 
-// Every source answers the same cases: pages are walked three rows at a time, so the keyset is part of what is checked.
-export async function runConformanceCase(
+function withWeight(weight: number | undefined): { weight?: number } {
+  return weight === undefined ? {} : { weight };
+}
+
+// A source that cannot express a case refuses it with the case's unsupported problem; its suite names the codes it refuses with.
+export function resolveConformanceResult(
+  item: ConformanceCase,
+  refuses: string[] = [],
+): ConformanceResult {
+  if (item.unsupported && refuses.includes(item.unsupported.code)) {
+    return { problem: item.unsupported };
+  }
+  if (item.problem) {
+    return { problem: item.problem };
+  }
+  if (item.facets) {
+    return { facets: item.facets.buckets };
+  }
+  if (item.groups) {
+    return { groups: sortConformanceGroups(item.groups) };
+  }
+  const ids = item.ids ?? [];
+  return {
+    ids,
+    count: ids.length,
+    amount: sumAmount(ids),
+    ...withWeight(item.weight),
+  };
+}
+
+async function runMove(
   source: DataSource,
   item: ConformanceCase,
-  signal: AbortSignal = new AbortController().signal,
+): Promise<ConformanceResult> {
+  if (item.move) {
+    await source.reorderRow(item.move);
+  }
+  if (item.laneChange) {
+    await source.changeLane(item.laneChange.id, item.laneChange.to);
+  }
+  return {};
+}
+
+async function runRead(
+  source: DataSource,
+  item: ConformanceCase,
+  signal: AbortSignal,
 ): Promise<ConformanceResult> {
   const query = toConformanceQuery(CONFORMANCE_DEF, item.query);
+  if (item.facets) {
+    const field = item.facets.field;
+    const facets = await source.fetchFacets(query, signal);
+    return {
+      facets: facets
+        .filter((facet) => facet.field === field)
+        .map(({ value, count }) => ({ value, count })),
+    };
+  }
   if (item.groups) {
     const result = await source.fetchGroups(query, signal);
     return normalizeConformanceResult({
@@ -664,9 +917,31 @@ export async function runConformanceCase(
     source.fetchTotals(query, signal),
   ]);
   const amount = totals.find((total) => total.field === "amount");
+  const weight = totals.find((total) => total.field === "weight");
   return {
     ids,
     count: count.count,
     amount: amount?.available ? amount.sum : undefined,
+    ...withWeight(
+      item.weight !== undefined && weight?.available ? weight.sum : undefined,
+    ),
   };
+}
+
+// Every source answers the same cases: pages are walked three rows at a time, so the keyset is part of what is checked, and a refusal is part of the answer.
+export async function runConformanceCase(
+  source: DataSource,
+  item: ConformanceCase,
+  signal: AbortSignal = new AbortController().signal,
+): Promise<ConformanceResult> {
+  try {
+    return isMoveCase(item)
+      ? await runMove(source, item)
+      : await runRead(source, item, signal);
+  } catch (error) {
+    if (error instanceof SourceError) {
+      return { problem: { code: error.code, params: error.params } };
+    }
+    throw error;
+  }
 }

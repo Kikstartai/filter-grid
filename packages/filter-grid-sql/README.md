@@ -19,11 +19,14 @@ const functions = createSqlSource(ORDERS_SQL_DEF, (sql, signal) =>
 - **Filters, the search and the keyset** are core's `Condition` (`buildQueryCondition`, `buildKeysetCondition`), printed as SQL; the package decides syntax only.
 - **Rows** page by keyset: the sort columns and the key, in the first sort's direction (core's `listOrderKeys`). The cursor is this source's own: hand it back only to the same source.
 - **The search** is one group per word, ANDed, each an `OR` of `ILIKE` on the text fields and `=` on the number fields the word parses as; give each searched text field a trigram index so Postgres reads it.
-- **count** is capped at `countCap` unless asked for exactly; **totals**, **facets**, **groups** and **export** (paged, refused past `exportLimit`) light up from the def.
-- **groups** are one statement: counted, ordered by core's `GROUP_KEEP_ORDER` (the largest first, ties by value) and cut at `GROUP_LIMIT` in Postgres; two levels rank the parents by their whole count and keep the largest children under each.
+- **count** is exact up to core's `COUNT_CAP` (10,000) and capped past it, unless asked for exactly; **totals** are the exact decimal sum; **facets** hold null and empty text in one blank bucket.
+- **groups** are one statement for one level: counted, ordered by core's `GROUP_KEEP_ORDER` (the largest first, ties by value in code-point order) and cut at `GROUP_LIMIT` in Postgres. Expanding a parent asks again for the next level under its filters.
+- **export** reads pages until one row past core's `EXPORT_CEILING` (lowered with `exportCeiling`) and then refuses with `export_too_large`; an instant is written in UTC with `Z`.
+- **options** read the grid relation, or a relation named in `lookups`, and match the typed text case-folded, in label order.
+- **Text order** is code point, `COLLATE pg_c_utf8`; declare a sortable text column `COLLATE pg_c_utf8` so its index serves the order.
 - **What is too expensive** is the database's to say: every filter and sort the def offers becomes SQL, and the pool's `statement_timeout` stops what runs too long. A Postgres cancel (`57014`) on a request that is still live is refused as `query_timeout` with the grid's `statementTimeoutMs`, as the PostgREST source refuses one. There is no index list to keep in step with the migrations, and the same filter runs, or times out, on both sources.
 - **Edits** run only with the `edit` option (`{ fields, transitions?, authorize? }`): one statement locks the rows, checks every expected value and writes all cells or none.
-- Moves (`changeLane`, `reorderRow`, `transitions`) and `options` are the application's; spread them onto the returned functions.
+- **Moves** light up with `edit` too: `changeLane` and `transitions` when the def has a `laneField`, `reorderRow` when it has a `reorderField`. Each move is one statement that locks its rows in key order, checks the step against `transitions` (`{ relation, from, to }`, or any lane option without it) and writes core's midpoint, or with no room spreads the ranks in the two units above the lower one. It refuses `unknown_row`, then `move_conflict`, then `transition_refused`, and a refusal writes nothing. Keep `updated_at` with a trigger.
 
 Every refusal is a `SourceError` with a code and params; the grid shows the matching `errors.<code>` message from `@kikstart/filter-grid/messages`.
 

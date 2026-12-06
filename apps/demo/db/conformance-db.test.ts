@@ -20,9 +20,11 @@ import { createDemoPool } from "../src/lib/pg-executor";
 import {
   CONFORMANCE_COLUMNS,
   listConformanceInserts,
+  listTransitionInserts,
 } from "./conformance-rows";
 
 const RELATION = "qg_conformance";
+const TRANSITIONS = "qg_conformance_transitions";
 
 const DEF: SqlGridDef = {
   ...CONFORMANCE_DEF,
@@ -43,10 +45,27 @@ beforeAll(async () => {
     text: `CREATE TEMPORARY TABLE ${RELATION} (${CONFORMANCE_COLUMNS.join(", ")})`,
     values: [],
   });
-  for (const insert of listConformanceInserts(RELATION)) {
+  await execute({
+    text: `CREATE TEMPORARY TABLE ${TRANSITIONS} (from_status text, to_status text)`,
+    values: [],
+  });
+  for (const insert of [
+    ...listConformanceInserts(RELATION),
+    ...listTransitionInserts(TRANSITIONS),
+  ]) {
     await execute(insert);
   }
-  source = createGridSource(DEF, createSqlSource(DEF, execute), {
+  const functions = createSqlSource(DEF, execute, {
+    edit: {
+      fields: [],
+      transitions: {
+        relation: TRANSITIONS,
+        from: "from_status",
+        to: "to_status",
+      },
+    },
+  });
+  source = createGridSource(DEF, functions, {
     timeZone: CONFORMANCE_TIME_ZONE,
   });
 });

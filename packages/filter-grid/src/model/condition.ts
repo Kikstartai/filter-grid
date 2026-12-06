@@ -1,7 +1,17 @@
 import { isCombineOr } from "./capabilities.ts";
-import { getField, type BaseFieldDef, type BaseGridDef } from "./grid-def.ts";
+import {
+  getField,
+  holdsText,
+  type BaseFieldDef,
+  type BaseGridDef,
+} from "./grid-def.ts";
 import { resolveFilterType } from "./operators.ts";
-import { decodeCursor, listOrderKeys } from "./paging.ts";
+import {
+  decodeCursor,
+  isCursorValue,
+  listOrderKeys,
+  type CursorValue,
+} from "./paging.ts";
 import { SourceError } from "./problems.ts";
 import type { Filter, QueryState } from "./query-state.ts";
 import { listSearchMatches, type SearchMatch } from "./search.ts";
@@ -172,11 +182,6 @@ function missing(field: BaseFieldDef): Condition {
   return { type: "null", field: field.key };
 }
 
-// A text field may hold an empty text, which is as blank as a missing value.
-export function holdsText(field: BaseFieldDef): boolean {
-  return field.type === "text" || field.type === "enum";
-}
-
 function emptyOf(field: BaseFieldDef): Condition | null {
   if (field.type === "array") {
     return { type: "empty", field: field.key };
@@ -287,11 +292,34 @@ function textOf(field: BaseFieldDef, op: string, raw: string): Condition {
   }
 }
 
+// A UUID has one canonical spelling, lowercase (RFC 9562), so every source compares that one.
+export function normalizeOperand(field: BaseFieldDef, value: string): string {
+  return field.type === "id" ? value.toLowerCase() : value;
+}
+
+function normalizeFilter(field: BaseFieldDef, filter: Filter): Filter {
+  if (field.type !== "id") {
+    return filter;
+  }
+  if ("values" in filter) {
+    return {
+      ...filter,
+      values: filter.values.map((value) =>
+        value === null ? null : normalizeOperand(field, value),
+      ),
+    };
+  }
+  return "value" in filter
+    ? { ...filter, value: normalizeOperand(field, filter.value) }
+    : filter;
+}
+
 // A period is resolved in the browser before any source sees it, and an operator the field's filter type does not take matches nothing.
 export function buildFilterCondition(
   field: BaseFieldDef,
-  filter: Filter,
+  given: Filter,
 ): Condition {
+  const filter = normalizeFilter(field, given);
   switch (filter.op) {
     case "blank":
       return blankOf(field);
@@ -351,70 +379,88 @@ export function buildQueryCondition(
 }
 
 interface KeysetStep {
-  field: string;
+  field: BaseFieldDef;
   op: "gt" | "lt";
-  value: string;
+  value: CursorValue;
+}
+
+// Ascending puts blanks last and descending puts them first, so past a value ascending lies every blank, and past a blank descending lies every value.
+function stepBeyond({ field, op, value }: KeysetStep): Condition {
+  if (value === null) {
+    return op === "gt" ? MATCH_NONE : not(missing(field));
+  }
+  const beyond = compare(field.key, op, value);
+  return op === "gt" && field.nullable ? any([beyond, missing(field)]) : beyond;
+}
+
+function stepEqual({ field, value }: KeysetStep): Condition {
+  return value === null ? missing(field) : compare(field.key, "eq", value);
 }
 
 // Past the cursor means past it on the first key, or equal there and past it on the rest, nested to the last key.
 function spellAfter(steps: KeysetStep[]): Condition {
   const [step, ...rest] = steps;
-  const beyond = compare(step.field, step.op, step.value);
+  const beyond = stepBeyond(step);
   if (rest.length === 0) {
     return beyond;
   }
-  return any([
-    beyond,
-    all([compare(step.field, "eq", step.value), spellAfter(rest)]),
-  ]);
+  return any([beyond, all([stepEqual(step), spellAfter(rest)])]);
 }
 
 export function expandRow(row: RowCondition): Condition {
-  return spellAfter(
-    row.fields.map((field, at) => ({
-      field,
-      op: row.op,
-      value: row.values[at],
-    })),
-  );
+  const spell = (at: number): Condition => {
+    const beyond = compare(row.fields[at], row.op, row.values[at]);
+    if (at === row.fields.length - 1) {
+      return beyond;
+    }
+    return any([
+      beyond,
+      all([compare(row.fields[at], "eq", row.values[at]), spell(at + 1)]),
+    ]);
+  };
+  return spell(0);
 }
 
-// Keys that all run one way compare as a row, which an index reads as one range; mixed directions have no row form, so they are spelled out behind a bound on the first key, which lets its index still start at the cursor.
+// Keys that all run one way and are never blank compare as a row, which an index reads as one range; otherwise they are spelled out, behind a bound on a first key that is never blank, which lets its index still start at the cursor.
 export function buildKeysetCondition(
   def: BaseGridDef,
   query: QueryState,
-  isCursorValue: (field: BaseFieldDef, value: string) => boolean = () => true,
 ): Condition | null {
   if (!query.cursor) {
     return null;
   }
   const keys = listOrderKeys(def, query);
   const values = decodeCursor(query.cursor);
-  const usable =
-    values !== null &&
-    values.length === keys.length &&
-    keys.every((key, at) => isCursorValue(key.field, values[at]));
-  if (!usable) {
+  if (
+    values === null ||
+    values.length !== keys.length ||
+    !keys.every((key, at) => isCursorValue(def, key.field, values[at]))
+  ) {
     throw new SourceError("invalid_cursor");
   }
-  const steps = keys.map(
-    (key, at): KeysetStep => ({
-      field: key.field.key,
+  const steps = keys.map((key, at): KeysetStep => {
+    const value = values[at];
+    return {
+      field: key.field,
       op: key.direction === "asc" ? "gt" : "lt",
-      value: values[at],
-    }),
-  );
+      value: value === null ? null : normalizeOperand(key.field, value),
+    };
+  });
   const [first] = steps;
-  if (steps.every((step) => step.op === first.op)) {
+  const filled = steps.every((step) => !step.field.nullable);
+  if (filled && steps.every((step) => step.op === first.op)) {
     return {
       type: "row",
-      fields: steps.map((step) => step.field),
+      fields: steps.map((step) => step.field.key),
       op: first.op,
-      values,
+      values: steps.map((step) => String(step.value)),
     };
   }
+  if (first.value === null || first.field.nullable) {
+    return spellAfter(steps);
+  }
   return all([
-    compare(first.field, first.op === "gt" ? "gte" : "lte", first.value),
+    compare(first.field.key, first.op === "gt" ? "gte" : "lte", first.value),
     spellAfter(steps),
   ]);
 }

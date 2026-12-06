@@ -6,6 +6,8 @@ import {
   createGridSource,
   defaultQuery,
   encodeQuery,
+  EXPORT_CEILING,
+  getGroupQuery,
   type Combinator,
   type Filter,
   type GridRow,
@@ -16,7 +18,7 @@ import {
 import { createMemorySource } from "@kikstart/filter-grid/memory";
 
 import { ORDERS_SERVER_DEF } from "../src/core/orders/orders-server-def";
-import { DEFAULT_SQL_LIMITS, type SqlGridDef } from "@kikstart/filter-grid-sql";
+import { type SqlGridDef } from "@kikstart/filter-grid-sql";
 import { callGrid } from "./grid-call";
 import {
   getGridCount,
@@ -509,19 +511,23 @@ describe("the rest answers as the memory source does", () => {
       listGridGroups(DEF, execute, query),
       memory.fetchGroups(query, signal),
     ]);
-    const shape = (
-      groups: { value: string; count: number; children?: unknown[] }[],
-    ) =>
-      groups
-        .map((group) => [
-          group.value,
-          group.count,
-          (group.children as { value: string; count: number }[] | undefined)
-            ?.map((child) => [child.value, child.count])
-            .sort(),
-        ])
-        .sort();
+    const shape = (groups: { value: string; count: number }[]) =>
+      groups.map((group) => [group.value, group.count]).sort();
     expect(shape(fromPostgres.groups)).toEqual(shape(fromMemory.groups));
+    for (const parent of fromPostgres.groups) {
+      const within: QueryState = {
+        ...getGroupQuery(DEF, query, [parent.value]),
+        group: ["starred"],
+      };
+      const [children, memoryChildren] = await Promise.all([
+        listGridGroups(DEF, execute, within),
+        memory.fetchGroups(within, signal),
+      ]);
+      expect(shape(children.groups)).toEqual(shape(memoryChildren.groups));
+      expect(children.groups.reduce((sum, child) => sum + child.count, 0)).toBe(
+        parent.count,
+      );
+    }
     const flat = await listGridGroups(DEF, execute, {
       ...query,
       group: ["category"],
@@ -646,16 +652,16 @@ describe("an export is the memory source's file", () => {
     }
   }, 120_000);
 
-  test("on 620,000 orders the whole table is refused by its capped count and a small set is sent whole", async () => {
+  test("on 620,000 orders the whole table is refused once the row past the ceiling is read, and a small set is sent whole", async () => {
     const base = defaultQuery(ORDERS_SERVER_DEF);
     calls.length = 0;
     const refused = await read(ORDERS_SERVER_DEF, base);
     expect(refused).toMatchObject({
       ok: false,
       code: "export_too_large",
-      params: { limit: DEFAULT_SQL_LIMITS.exportLimit },
+      params: { limit: EXPORT_CEILING },
     });
-    expect(calls).toHaveLength(1);
+    expect(calls).toHaveLength(Math.ceil((EXPORT_CEILING + 1) / 1000));
     const small: QueryState = {
       ...base,
       filters: [anyOf("status_code", "failed"), anyOf("channel", "phone")],

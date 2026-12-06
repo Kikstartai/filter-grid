@@ -221,6 +221,11 @@ export function isNumberType(type: FieldType): boolean {
   return NUMBER_TYPES.includes(type);
 }
 
+// A text field may hold an empty text, which is as blank as a missing value.
+export function holdsText(field: BaseFieldDef): boolean {
+  return field.type === "text" || field.type === "enum";
+}
+
 export function hasFixedValues(field: BaseFieldDef): boolean {
   return field.options !== undefined || field.type === "boolean";
 }

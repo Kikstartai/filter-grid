@@ -10,9 +10,9 @@ export {
   type PostgrestTransitions,
 } from "./postgrest-source.ts";
 export {
-  buildOptionRead,
-  buildPageRead,
-  listConditions,
+  printOptionsRead,
+  printRowsRead,
+  printWhere,
   quote,
   type PostgrestLookup,
   type PostgrestOrder,

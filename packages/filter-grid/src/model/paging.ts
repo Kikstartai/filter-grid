@@ -1,7 +1,8 @@
 import { listGridCapabilities } from "./capabilities.ts";
 import {
-  getField,
   getSortField,
+  holdsText,
+  isNumberType,
   readRowKey,
   resolveKeyField,
   type BaseFieldDef,
@@ -9,8 +10,13 @@ import {
   type GridRow,
   type SortDirection,
 } from "./grid-def.ts";
+import { parseInstant } from "./instant.ts";
 import { SourceError, type Problem } from "./problems.ts";
-import { validateFilterOps, validateQueryValues } from "./query-validate.ts";
+import {
+  isValidFieldValue,
+  validateFilterOps,
+  validateQueryValues,
+} from "./query-validate.ts";
 import type { QueryState } from "./query-state.ts";
 
 export interface OrderKey {
@@ -18,7 +24,11 @@ export interface OrderKey {
   direction: SortDirection;
 }
 
+export type CursorValue = string | null;
+
 const CURSOR_PARTS_MAX = 8;
+const CURSOR_TEXT_MAX = 2000;
+const CURSOR_NUMBER = /^-?\d{1,40}(\.\d{1,40})?(e[+-]?\d{1,3})?$/i;
 
 function requireOrderField(def: BaseGridDef, key: string): BaseFieldDef {
   const field = getSortField(def, key);
@@ -42,7 +52,30 @@ export function listOrderKeys(def: BaseGridDef, query: QueryState): OrderKey[] {
   ];
 }
 
-// A source's own refusal runs after the values and before the grid's shape, so a refusal that names a field wins over the bare invalid_query.
+export type NullsPlacement = "first" | "last";
+
+export interface OrderTerm {
+  field: string;
+  direction: SortDirection;
+  nulls: NullsPlacement;
+}
+
+// Ascending puts blanks last and descending puts them first: Postgres's default, the placement one btree serves both ways.
+export function toOrderTerm(key: OrderKey): OrderTerm {
+  return {
+    field: key.field.key,
+    direction: key.direction,
+    nulls: key.direction === "asc" ? "last" : "first",
+  };
+}
+
+export function listOrderTerms(
+  def: BaseGridDef,
+  query: QueryState,
+): OrderTerm[] {
+  return listOrderKeys(def, query).map(toOrderTerm);
+}
+
 export function validateRead(
   def: BaseGridDef,
   query: QueryState,
@@ -51,11 +84,6 @@ export function validateRead(
     validateFilterOps(def, query) ?? validateQueryValues(def, query);
   if (problem) {
     return problem;
-  }
-  // The keyset compares the last row's sort values, so a column that may hold no value cannot page.
-  const blank = query.sort.find((sort) => getField(def, sort.field)?.nullable);
-  if (blank) {
-    return { code: "sort_nullable", params: { field: blank.field } };
   }
   if (!listGridCapabilities(def).allows(query)) {
     return { code: "invalid_query", params: {} };
@@ -81,25 +109,48 @@ function decodeBase64Url(raw: string): string {
   );
 }
 
-export function encodeCursor(values: string[]): string {
+export function encodeCursor(values: CursorValue[]): string {
   return encodeBase64Url(JSON.stringify(values));
 }
 
-export function decodeCursor(raw: string): string[] | null {
+// A blank sort value is null in the cursor; the key, last, never is.
+export function decodeCursor(raw: string): CursorValue[] | null {
   try {
     const parsed: unknown = JSON.parse(decodeBase64Url(raw));
     if (
       !Array.isArray(parsed) ||
       parsed.length < 1 ||
       parsed.length > CURSOR_PARTS_MAX ||
-      !parsed.every((part) => typeof part === "string")
+      !parsed.every((part) => typeof part === "string" || part === null) ||
+      parsed[parsed.length - 1] === null
     ) {
       return null;
     }
-    return parsed as string[];
+    return parsed as CursorValue[];
   } catch {
     return null;
   }
+}
+
+// A cursor holds what a source read from a row, which is wider than what a filter may be given: a float8 prints small and large numbers with an exponent, and a text value may be empty.
+export function isCursorValue(
+  def: BaseGridDef,
+  field: BaseFieldDef,
+  value: CursorValue,
+): boolean {
+  if (value === null) {
+    return field.nullable === true;
+  }
+  if (holdsText(field)) {
+    return value.length <= CURSOR_TEXT_MAX && !value.includes("\u0000");
+  }
+  if (isNumberType(field.type)) {
+    return CURSOR_NUMBER.test(value);
+  }
+  if (field.type === "datetime") {
+    return parseInstant(value) !== null;
+  }
+  return isValidFieldValue(def, field.key, value);
 }
 
 export function toNextCursor(
@@ -107,12 +158,9 @@ export function toNextCursor(
   query: QueryState,
   row: GridRow,
 ): string {
-  const values = query.sort.map((sort) => {
+  const values = query.sort.map((sort): CursorValue => {
     const value = row[sort.field];
-    if (value === null || value === undefined) {
-      throw new SourceError("sort_value_missing", { field: sort.field });
-    }
-    return String(value);
+    return value === null || value === undefined ? null : String(value);
   });
   return encodeCursor([...values, readRowKey(def, row)]);
 }

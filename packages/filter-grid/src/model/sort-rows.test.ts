@@ -9,7 +9,12 @@ import {
   getWideField,
   WIDE_DEF,
 } from "./query.fixture.ts";
-import { sortRows, toComparable } from "./sort-rows.ts";
+import {
+  compareCellValues,
+  readCellValue,
+  type CellValue,
+} from "./cell-value.ts";
+import { sortRows } from "./sort-rows.ts";
 
 const SORT_KEYS = WIDE_DEF.fields.map((field) => field.key);
 
@@ -27,10 +32,7 @@ function listIds(rows: GridRow[]): string[] {
   return rows.map((row) => String(row.id));
 }
 
-function compareNullsLast(
-  a: string | number | null,
-  b: string | number | null,
-): number {
+function compareNullsLast(a: CellValue | null, b: CellValue | null): number {
   if (a === b) {
     return 0;
   }
@@ -40,7 +42,7 @@ function compareNullsLast(
   if (b === null) {
     return -1;
   }
-  return a < b ? -1 : 1;
+  return compareCellValues(a, b);
 }
 
 describe("sort rows properties", () => {
@@ -126,7 +128,7 @@ describe("sort rows properties", () => {
             const field = getWideField(key);
             const values = sortRows(WIDE_DEF, rows, [
               { field: key, direction: "asc" },
-            ]).map((row) => toComparable(field, row[key] ?? null));
+            ]).map((row) => readCellValue(field, row[key]));
             for (let at = 1; at < values.length; at++) {
               expect(
                 compareNullsLast(values[at - 1], values[at]),
@@ -148,19 +150,36 @@ describe("the value a row sorts by", () => {
     type,
   });
 
-  test("a number reads as a number, a date as its instant, text and lists in lower case", () => {
-    expect(toComparable(field("money"), "1250")).toBe(1250);
-    expect(toComparable(field("decimal"), 2.5)).toBe(2.5);
-    expect(toComparable(field("date"), "2026-03-01")).toBe(
-      Date.UTC(2026, 2, 1),
+  test("a number reads as a number, a decimal exactly, a date as its day, an instant in microseconds, text as it is", () => {
+    expect(readCellValue(field("money"), "1250")).toBe(1250);
+    expect(readCellValue(field("decimal"), 2.5)).toEqual({
+      coefficient: 25n,
+      scale: 1,
+    });
+    expect(readCellValue(field("date"), "2026-03-01")).toBe("2026-03-01");
+    expect(readCellValue(field("datetime"), "1970-01-01T00:00:01Z")).toBe(
+      1_000_000n,
     );
-    expect(toComparable(field("text"), "Acme")).toBe("acme");
-    expect(toComparable(field("array"), ["B", "a"])).toBe("b a");
+    expect(readCellValue(field("text"), "Acme")).toBe("Acme");
+    expect(readCellValue(field("id"), "ABC")).toBe("abc");
+    expect(readCellValue(field("array"), ["B", "a"])).toBeNull();
   });
 
-  test("a missing or empty value is blank", () => {
-    expect(toComparable(field("text"), null)).toBeNull();
-    expect(toComparable(field("integer"), "")).toBeNull();
+  test("a missing value is blank, and an empty text is ordinary text", () => {
+    expect(readCellValue(field("text"), null)).toBeNull();
+    expect(readCellValue(field("integer"), "")).toBeNull();
+    expect(readCellValue(field("text"), "")).toBe("");
+  });
+
+  test("text sorts by code point: capitals first, then small letters, accents and emoji, with empty text first", () => {
+    const rows: GridRow[] = ["émile", "😀", "zulu", "Zulu", "", "alpha"].map(
+      (name, at) => ({ id: String(at), name }),
+    );
+    expect(
+      sortRows(WIDE_DEF, rows, [{ field: "name", direction: "asc" }]).map(
+        (row) => row.name,
+      ),
+    ).toEqual(["", "Zulu", "alpha", "zulu", "émile", "😀"]);
   });
 
   test("a sort by an unknown field leaves the rows as they came", () => {

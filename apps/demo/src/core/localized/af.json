@@ -282,6 +282,8 @@
     "unsupported": "Hierdie rooster beantwoord nie daardie versoek nie.",
     "internal": "Die navraag het misluk.",
     "request_failed": "Die versoek het misluk.",
+    "unsupported_character": "Hierdie rooster kan nie na {character} soek nie.",
+    "no_option_lookup": "{label} het geen opsies om te lys nie.",
     "sort_limit": "’n Sortering neem nie meer kolomme nie.",
     "edit_mode": "Verlaat Wysig-modus om dit te verander.",
     "unavailable": "Nie beskikbaar met die huidige navraag nie.",

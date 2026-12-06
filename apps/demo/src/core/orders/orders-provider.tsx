@@ -27,7 +27,6 @@ function createOrdersFunctions() {
         relation: "order_customers",
         value: "value",
         label: "label",
-        order: "seq",
       },
     },
   });

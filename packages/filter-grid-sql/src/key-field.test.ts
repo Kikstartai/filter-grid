@@ -28,7 +28,7 @@ const BASE: QueryState = {
 describe("a grid keyed on customer_no", () => {
   test("pages order by the key last", () => {
     expect(buildPageSql(CUSTOMERS_DEF, BASE, 50).text).toEndWith(
-      "ORDER BY t.rank ASC, t.customer_no ASC LIMIT 51",
+      "ORDER BY t.rank ASC, t.customer_no COLLATE pg_c_utf8 ASC LIMIT 51",
     );
   });
 

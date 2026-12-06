@@ -1,0 +1,344 @@
+import {
+  buildKeysetCondition,
+  buildQueryCondition,
+  type Condition,
+} from "./condition.ts";
+import { listExportFields } from "./csv.ts";
+import type { CountResult, OptionSearch, PageResult } from "./data-source.ts";
+import {
+  getField,
+  holdsText,
+  isManualOrderField,
+  listTotalFields,
+  type BaseGridDef,
+  type FieldOption,
+  type GridRow,
+  type GridValue,
+  type SortDirection,
+} from "./grid-def.ts";
+import {
+  listOrderTerms,
+  toNextCursor,
+  validateRead,
+  type OrderTerm,
+} from "./paging.ts";
+import { SourceError } from "./problems.ts";
+import type { QueryState } from "./query-state.ts";
+import { compareText, foldCase } from "./text-order.ts";
+
+export const COUNT_CAP = 10_000;
+export const PAGE_LIMIT_DEFAULT = 200;
+export const PAGE_LIMIT_MAX = 1000;
+export const EXPORT_CEILING = 50_000;
+export const GROUP_LIMIT = 200;
+export const OPTION_LIMIT = 20;
+export const OPTION_MIN_LENGTH = 2;
+export const OPTION_MAX_LENGTH = 80;
+export const BLANK_GROUP = "_empty";
+
+export interface BucketOrder {
+  by: "count" | "value";
+  direction: SortDirection;
+}
+
+// Groups and facets rank the largest first, ties by value in text order.
+export const GROUP_KEEP_ORDER: BucketOrder[] = [
+  { by: "count", direction: "desc" },
+  { by: "value", direction: "asc" },
+];
+
+export interface BucketKey {
+  field: string;
+  label: string | null;
+  emptyIsBlank: boolean;
+}
+
+export interface RowsQuery {
+  where: Condition;
+  order: OrderTerm[];
+  after: Condition | null;
+  limit: number;
+}
+
+export interface CountQuery {
+  where: Condition;
+  cap: number | null;
+}
+
+export interface TotalsQuery {
+  where: Condition;
+  sums: string[];
+}
+
+export interface FacetsQuery {
+  where: Condition;
+  field: BucketKey;
+  sums: string[];
+  order: BucketOrder[];
+}
+
+export interface GroupsQuery {
+  where: Condition;
+  by: BucketKey;
+  sums: string[];
+  order: BucketOrder[];
+  limit: number;
+}
+
+export interface OptionsQuery {
+  field: string;
+  label: string;
+  value: string | null;
+  match: string | null;
+  fixed: FieldOption[] | null;
+  order: "label";
+  limit: number;
+  minLength: number;
+}
+
+export interface ExportQuery {
+  where: Condition;
+  order: OrderTerm[];
+  columns: string[];
+  ceiling: number;
+}
+
+function readWhere(def: BaseGridDef, query: QueryState): Condition {
+  const problem = validateRead(def, query);
+  if (problem) {
+    throw new SourceError(problem.code, problem.params);
+  }
+  return buildQueryCondition(def, { ...query, group: [], cursor: null });
+}
+
+function listSums(def: BaseGridDef): string[] {
+  return listTotalFields(def).map((field) => field.key);
+}
+
+function toBucketKey(def: BaseGridDef, key: string): BucketKey {
+  const field = getField(def, key);
+  if (!field) {
+    throw new SourceError("unknown_field", { field: key });
+  }
+  return {
+    field: key,
+    label: field.lookup?.labelField ?? null,
+    emptyIsBlank: holdsText(field),
+  };
+}
+
+export function clampPageLimit(limit: number): number {
+  if (!Number.isFinite(limit) || limit < 1) {
+    return PAGE_LIMIT_DEFAULT;
+  }
+  return Math.min(Math.floor(limit), PAGE_LIMIT_MAX);
+}
+
+export function buildRowsQuery(
+  def: BaseGridDef,
+  query: QueryState,
+  limit: number,
+): RowsQuery {
+  return {
+    where: readWhere(def, query),
+    order: listOrderTerms(def, query),
+    after: buildKeysetCondition(def, query),
+    limit: clampPageLimit(limit),
+  };
+}
+
+export function buildCountQuery(
+  def: BaseGridDef,
+  query: QueryState,
+  exact = false,
+): CountQuery {
+  return { where: readWhere(def, query), cap: exact ? null : COUNT_CAP };
+}
+
+export function buildTotalsQuery(
+  def: BaseGridDef,
+  query: QueryState,
+): TotalsQuery {
+  return { where: readWhere(def, query), sums: listSums(def) };
+}
+
+// Each field is counted under the other filters and never its own, so a facet shows what picking another of its values would give.
+export function buildFacetsQuery(
+  def: BaseGridDef,
+  query: QueryState,
+  key: string,
+): FacetsQuery {
+  const field = toBucketKey(def, key);
+  return {
+    where: readWhere(def, {
+      ...query,
+      filters: query.filters.filter((filter) => filter.field !== key),
+    }),
+    field,
+    sums: listSums(def),
+    order: GROUP_KEEP_ORDER,
+  };
+}
+
+export function buildGroupsQuery(
+  def: BaseGridDef,
+  query: QueryState,
+): GroupsQuery {
+  if (query.group.length === 0) {
+    throw new SourceError("invalid_value", { field: "group" });
+  }
+  return {
+    where: readWhere(def, query),
+    by: toBucketKey(def, query.group[0]),
+    sums: listSums(def),
+    order: GROUP_KEEP_ORDER,
+    limit: GROUP_LIMIT,
+  };
+}
+
+// A list field's options are its declared ones: a row holds many of its values, so no single label reads off a row.
+export function buildOptionsQuery(
+  def: BaseGridDef,
+  key: string,
+  search: OptionSearch,
+): OptionsQuery {
+  const field = getField(def, key);
+  if (!field) {
+    throw new SourceError("unknown_field", { field: key });
+  }
+  if (field.type === "array" && !field.options) {
+    throw new SourceError("no_option_lookup", { field: key });
+  }
+  const text = (search.query ?? "").trim().slice(0, OPTION_MAX_LENGTH);
+  return {
+    field: key,
+    label: field.lookup?.labelField ?? key,
+    value: search.value ?? null,
+    match: text.length >= OPTION_MIN_LENGTH ? text : null,
+    fixed: field.options ?? null,
+    order: "label",
+    limit: search.value === undefined ? OPTION_LIMIT : 1,
+    minLength: OPTION_MIN_LENGTH,
+  };
+}
+
+export function buildExportQuery(
+  def: BaseGridDef,
+  query: QueryState,
+  columns: string[] | null,
+  ceiling: number = EXPORT_CEILING,
+): ExportQuery {
+  const stray = columns?.find(
+    (key) => !getField(def, key) && !isManualOrderField(def, key),
+  );
+  if (stray !== undefined || columns?.length === 0) {
+    throw new SourceError("unknown_field", { field: stray ?? "columns" });
+  }
+  return {
+    where: readWhere(def, query),
+    order: listOrderTerms(def, query),
+    columns: listExportFields(def, columns ?? undefined).map(
+      (field) => field.key,
+    ),
+    ceiling: Math.max(0, Math.min(Math.trunc(ceiling), EXPORT_CEILING)),
+  };
+}
+
+// A source reads one row past the limit, so whether a next page exists is known without a count.
+export function toPageResult(
+  def: BaseGridDef,
+  query: QueryState,
+  rowsQuery: RowsQuery,
+  fetched: GridRow[],
+): PageResult {
+  const rows = fetched.slice(0, rowsQuery.limit);
+  const last = rows[rows.length - 1];
+  return {
+    rows,
+    nextCursor:
+      fetched.length > rowsQuery.limit && last
+        ? toNextCursor(def, query, last)
+        : null,
+  };
+}
+
+export function toCountResult(count: number, cap: number | null): CountResult {
+  return cap === null || count <= cap
+    ? { count, capped: false }
+    : { count: cap, capped: true };
+}
+
+// A source reads at most one row past the ceiling, since a capped count cannot prove a total above the cap.
+export function validateExportSize(
+  query: ExportQuery,
+  read: number,
+): SourceError | null {
+  return read > query.ceiling
+    ? new SourceError("export_too_large", { limit: query.ceiling })
+    : null;
+}
+
+export function toBucketValue(
+  key: BucketKey,
+  value: GridValue | undefined,
+): string {
+  if (
+    value === null ||
+    value === undefined ||
+    (key.emptyIsBlank && value === "")
+  ) {
+    return BLANK_GROUP;
+  }
+  return String(value);
+}
+
+export interface Bucket {
+  value: string;
+  count: number;
+}
+
+// The blank bucket ranks after every value, as a null sorts last ascending.
+function compareBucketValues(a: string, b: string): number {
+  if (a === BLANK_GROUP || b === BLANK_GROUP) {
+    return Number(a === BLANK_GROUP) - Number(b === BLANK_GROUP);
+  }
+  return compareText(a, b);
+}
+
+export function compareBuckets(
+  order: BucketOrder[],
+): (a: Bucket, b: Bucket) => number {
+  return (a, b) => {
+    for (const key of order) {
+      const sign = key.direction === "asc" ? 1 : -1;
+      const by =
+        key.by === "count"
+          ? a.count - b.count
+          : compareBucketValues(a.value, b.value);
+      if (by !== 0) {
+        return Math.sign(by) * sign;
+      }
+    }
+    return 0;
+  };
+}
+
+function compareOptions(a: FieldOption, b: FieldOption): number {
+  return compareText(a.label, b.label) || compareText(a.value, b.value);
+}
+
+// The options an application declares, or the ones a source read, chosen and ordered by the one rule: the value asked for, or labels holding the text by simple case folding, by label in text order.
+export function selectOptions(
+  query: OptionsQuery,
+  candidates: FieldOption[],
+): FieldOption[] {
+  const { value, match } = query;
+  const needle = match === null ? null : foldCase(match);
+  const kept = candidates.filter((option) => {
+    if (value !== null) {
+      return option.value === value;
+    }
+    return needle === null || foldCase(option.label).includes(needle);
+  });
+  return [...kept].sort(compareOptions).slice(0, query.limit);
+}

@@ -11,6 +11,7 @@ import {
   test,
   texts,
 } from "./fixtures";
+import { ORDERS_ROWS_PATH } from "./grid-oracle";
 
 const group = (page: Page, value: string) =>
   page.locator(`[data-group='${value}']`);
@@ -66,16 +67,27 @@ test.describe("grouping on the orders grid", () => {
     );
   });
 
-  test("a typed URL with two levels nests region under status", async ({
+  test("a typed URL with two levels nests region under status, the children read only when a parent opens", async ({
     page,
   }) => {
+    const groupReads: string[] = [];
+    page.on("request", (request) => {
+      const url = decodeURIComponent(request.url());
+      if (url.includes(ORDERS_ROWS_PATH) && url.includes("count()")) {
+        groupReads.push(url);
+      }
+    });
     await openGrid(page, "/orders?group=status_code,region");
     await expect(page.locator('[data-group][data-depth="0"]')).toHaveCount(7);
     await expect(page.locator('[data-group][data-depth="1"]')).toHaveCount(0);
+    expect(groupReads.some((url) => url.includes("value:region"))).toBe(false);
     await toggle(page, '["paid"]').click();
     await expect
       .poll(() => page.locator('[data-group][data-depth="1"]').count())
       .toBeGreaterThan(1);
+    expect(
+      groupReads.filter((url) => url.includes("value:region")),
+    ).toHaveLength(1);
     const groups = await apiGroups("group=region&f.status_code.in=paid");
     const leaf = '["paid","gauteng"]';
     expect(await countOf(page, leaf)).toBe(

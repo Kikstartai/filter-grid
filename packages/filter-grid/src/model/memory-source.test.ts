@@ -9,6 +9,7 @@ import { ALL_FEATURES, createGridSource } from "./data-source.ts";
 import { createMemorySource, filterRows } from "./memory-source.ts";
 import { createMemoryDataSource } from "./memory-source.fixture.ts";
 import { defaultQuery } from "./query-actions.ts";
+import { buildExportQuery, EXPORT_CEILING } from "./query-object.ts";
 import {
   arbitraryFilter,
   arbitraryRows,
@@ -20,7 +21,7 @@ import {
 } from "./query.fixture.ts";
 
 const ROWS: GridRow[] = Array.from({ length: 40 }, (_, index) => ({
-  id: `row-${String(index).padStart(2, "0")}`,
+  id: `00000000-0000-7000-8000-0000000000${String(index).padStart(2, "0")}`,
   number: 1000 + index,
   created_at: new Date(Date.UTC(2026, 0, 1 + index)).toISOString(),
   total: (index + 1) * 100,
@@ -63,11 +64,11 @@ describe("the in-memory source", () => {
       signal,
     );
     expect(page.rows.map((row) => row.id)).toEqual([
-      "row-00",
-      "row-10",
-      "row-20",
-      "row-30",
-      "row-01",
+      "00000000-0000-7000-8000-000000000000",
+      "00000000-0000-7000-8000-000000000010",
+      "00000000-0000-7000-8000-000000000020",
+      "00000000-0000-7000-8000-000000000030",
+      "00000000-0000-7000-8000-000000000001",
     ]);
   });
 
@@ -83,7 +84,9 @@ describe("the in-memory source", () => {
       10,
       signal,
     );
-    expect(byNumber.rows.map((row) => row.id)).toEqual(["row-17"]);
+    expect(byNumber.rows.map((row) => row.id)).toEqual([
+      "00000000-0000-7000-8000-000000000017",
+    ]);
     const across = await source.fetchCount(
       { ...BASE, search: "5 1005" },
       false,
@@ -242,7 +245,10 @@ describe("the in-memory source", () => {
 
   test("a status change is kept", async () => {
     const mutable = createMemoryDataSource(TEST_DEF, ROWS);
-    const updated = await mutable.changeLane("row-01", "done");
+    const updated = await mutable.changeLane(
+      "00000000-0000-7000-8000-000000000001",
+      "done",
+    );
     expect(updated.status).toBe("done");
     const count = await mutable.fetchCount(
       {
@@ -393,5 +399,27 @@ describe("the memory grid functions", () => {
     const page = await grid.fetchPage({ ...BASE, filters }, 50, signal);
     expect(seen).toEqual([[{ field: "status", op: "in", values: ["done"] }]]);
     expect(page.rows.every((row) => row.status === "done")).toBe(true);
+  });
+
+  test("an export past the ceiling is refused with it, and one at the ceiling is sent", async () => {
+    const lowered = createMemorySource(TEST_DEF, ROWS, { exportCeiling: 39 });
+    await expect(
+      lowered.export({ ...BASE, columns: ["number"] }, signal),
+    ).rejects.toMatchObject({
+      code: "export_too_large",
+      params: { limit: 39 },
+    });
+    const exact = createMemorySource(TEST_DEF, ROWS, { exportCeiling: 40 });
+    const csv = await exact.export({ ...BASE, columns: ["number"] }, signal);
+    expect(csv.trimEnd().split("\r\n")).toHaveLength(41);
+    const raised = createMemorySource(TEST_DEF, ROWS, {
+      exportCeiling: EXPORT_CEILING * 2,
+    });
+    expect(
+      buildExportQuery(TEST_DEF, BASE, null, EXPORT_CEILING * 2).ceiling,
+    ).toBe(EXPORT_CEILING);
+    expect(await raised.export({ ...BASE, columns: ["number"] }, signal)).toBe(
+      csv,
+    );
   });
 });

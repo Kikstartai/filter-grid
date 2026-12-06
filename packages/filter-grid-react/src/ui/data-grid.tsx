@@ -146,6 +146,7 @@ export interface GridGroup {
   depth?: number;
   expanded: boolean;
   children?: GridGroup[];
+  truncated?: boolean;
   rows: GridRow[];
   hasNext: boolean;
   loading: boolean;
@@ -246,6 +247,9 @@ export function layoutGroups(
       }
       if (group.children) {
         place(group.children);
+        if (group.truncated) {
+          entries.push({ type: "more", key: `more:${group.key}`, group });
+        }
         continue;
       }
       for (const row of group.rows) {
@@ -887,6 +891,11 @@ function GroupMoreContent({ group }: { group: GridGroup }) {
   }
   if (group.loading) {
     return <bdi data-group-loading={group.key}>{format("feed-loading")}</bdi>;
+  }
+  if (group.children) {
+    return (
+      <bdi data-group-truncated={group.key}>{format("feed-truncated")}</bdi>
+    );
   }
   return (
     <Button
@@ -1911,6 +1920,7 @@ function toGridGroup(group: GroupNode, context: GroupFormat): GridGroup {
     detail: formatGroupSums(format, context.totals, group, locale, currency),
     expanded: group.expanded,
     children: group.children?.map((child) => toGridGroup(child, context)),
+    truncated: group.truncated,
     rows: group.rows,
     hasNext: group.hasNext,
     loading: group.status === "loading",

@@ -20,6 +20,7 @@ import {
 } from "./query-actions.ts";
 import { decodeQuery, encodeQuery } from "./query-url.ts";
 import { validateQueryValues } from "./query-validate.ts";
+import { SourceError } from "./problems.ts";
 
 const NESTED_DEF: BaseGridDef = {
   ...TEST_DEF,
@@ -37,7 +38,7 @@ function contextOf(capabilities = NESTED) {
 }
 
 const ROWS: GridRow[] = Array.from({ length: 12 }, (_, index) => ({
-  id: `row-${String(index).padStart(2, "0")}`,
+  id: `00000000-0000-7000-8000-0000000000${String(index).padStart(2, "0")}`,
   number: index,
   created_at: new Date(Date.UTC(2026, 0, 1 + index)).toISOString(),
   total: (index + 1) * 100,
@@ -172,28 +173,45 @@ describe("a second group level", () => {
     expect(toGroupKey(["open", "north"], 2)).toBe('["open","north"]');
   });
 
-  test("a parent toggles its children and a leaf loads its own rows", async () => {
+  test("a parent loads its children with one request on expand, keeps them collapsed, and a leaf loads its own rows", async () => {
     const source = createMemoryDataSource(NESTED_DEF, ROWS);
+    const asked: QueryState[] = [];
+    const fetchGroups = source.fetchGroups;
+    source.fetchGroups = (query, signal) => {
+      asked.push(query);
+      return fetchGroups(query, signal);
+    };
     const groupStore = createGroupStore(NESTED_DEF, source, {
       ...BASE,
       group: ["status", "region"],
     });
     groupStore.subscribe(() => undefined);
     await settle();
+    expect(asked.map((query) => query.group)).toEqual([["status", "region"]]);
     const [open] = groupStore.getState().groups;
     expect(open.header.value).toBe("open");
-    expect(open.children?.map((child) => child.header.value)).toEqual([
-      "north",
-      "south",
-    ]);
-    expect(open.children?.map((child) => child.header.count)).toEqual([4, 4]);
+    expect(open.children).toBeNull();
     const parent = toGroupKey(["open"], 2);
     expect(open.key).toBe(parent);
     groupStore.toggle(parent);
+    expect(groupStore.getState().groups[0].status).toBe("loading");
     await settle();
+    expect(asked[1].group).toEqual(["region"]);
+    expect(asked[1].filters).toEqual([
+      { field: "status", op: "in", values: ["open"] },
+    ]);
     const expanded = groupStore.getState().groups[0];
     expect(expanded.expanded).toBe(true);
+    expect(expanded.status).toBe("idle");
+    expect(expanded.truncated).toBe(false);
     expect(expanded.rows).toEqual([]);
+    expect(expanded.children?.map((child) => child.header.value)).toEqual([
+      "north",
+      "south",
+    ]);
+    expect(expanded.children?.map((child) => child.header.count)).toEqual([
+      4, 4,
+    ]);
     const leaf = toGroupKey(["open", "north"], 2);
     groupStore.toggle(leaf);
     await settle();
@@ -204,7 +222,39 @@ describe("a second group level", () => {
     );
     expect(north?.averages?.total).toBe((north?.header.sums?.total ?? 0) / 4);
     groupStore.toggle(parent);
+    groupStore.toggle(parent);
+    await settle();
+    expect(asked).toHaveLength(2);
     expect(groupStore.getState().groups[0].children?.[0].expanded).toBe(true);
+  });
+
+  test("a child level carries its own truncation, and a refused expand shows on the parent", async () => {
+    const source = createMemoryDataSource(NESTED_DEF, ROWS);
+    const fetchGroups = source.fetchGroups;
+    source.fetchGroups = async (query, signal) => {
+      if (query.group[0] === "region") {
+        return { groups: [], truncated: true };
+      }
+      return fetchGroups(query, signal);
+    };
+    const groupStore = createGroupStore(NESTED_DEF, source, {
+      ...BASE,
+      group: ["status", "region"],
+    });
+    groupStore.subscribe(() => undefined);
+    await settle();
+    groupStore.toggle(toGroupKey(["open"], 2));
+    await settle();
+    expect(groupStore.getState().groups[0].truncated).toBe(true);
+    expect(groupStore.getState().truncated).toBe(false);
+    source.fetchGroups = async () => {
+      throw new SourceError("query_timeout");
+    };
+    groupStore.toggle(toGroupKey(["done"], 2));
+    await settle();
+    const done = groupStore.getState().groups[1];
+    expect(done.status).toBe("error");
+    expect(done.error).toEqual({ code: "query_timeout", params: {} });
   });
 });
 

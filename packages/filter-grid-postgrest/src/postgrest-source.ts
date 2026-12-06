@@ -1,40 +1,57 @@
 import {
+  addDecimal,
+  buildCountQuery,
+  buildExportQuery,
+  buildFacetsQuery,
+  buildGroupsQuery,
+  buildOptionsQuery,
+  buildRowsQuery,
+  buildTotalsQuery,
+  compareBuckets,
   encodeCsv,
   getField,
-  GROUP_LIMIT,
-  listExportFields,
   listFacetFields,
   resolveKeyField,
-  getGroupQuery,
+  selectOptions,
   SourceError,
+  toBucketValue,
+  toCountResult,
+  toDecimal,
+  toDecimalNumber,
   toGroupValue,
-  toNextCursor,
+  toPageResult,
   toProblem,
+  validateExportSize,
+  ZERO,
+  type BaseFieldDef,
   type BaseGridDef,
   type CellEdit,
   type CountResult,
+  type Decimal,
   type FacetCount,
+  type FieldOption,
   type GridFunctions,
   type GridRow,
   type GroupHeader,
   type GroupsResult,
+  type OptionSearch,
   type PageResult,
   type QueryState,
   type RowMove,
   type SaveEditsResult,
   type TotalResult,
-  type FieldOption,
-  type OptionSearch,
   validateSearchFields,
 } from "@kikstart/filter-grid";
 
 import {
-  buildFacetRead,
-  buildGroupRead,
-  buildOptionRead,
-  buildPageRead,
-  buildTotalRead,
   column,
+  printBlankGroupRead,
+  printCountRead,
+  printFacetRead,
+  printGroupRead,
+  printOptionsRead,
+  printRowsRead,
+  printTotalsRead,
   selectColumns,
   sumAlias,
   type PostgrestLookup,
@@ -67,7 +84,7 @@ export interface PostgrestFilterBuilder<T> extends PromiseLike<
   ): PostgrestFilterBuilder<T>;
   order(
     column: string,
-    options?: { ascending?: boolean },
+    options?: { ascending?: boolean; nullsFirst?: boolean },
   ): PostgrestFilterBuilder<T>;
   limit(count: number): PostgrestFilterBuilder<T>;
   abortSignal(signal: AbortSignal): PostgrestFilterBuilder<T>;
@@ -98,10 +115,8 @@ export interface PostgrestTransitions {
 
 export interface PostgrestSourceOptions {
   relation: string;
-  pageLimit?: number;
-  countCap?: number;
-  exportLimit?: number;
   statementTimeoutMs?: number;
+  exportCeiling?: number;
   changeLane?: "update" | { rpc: string };
   reorderRow?: { rpc: string };
   saveEdits?: { rpc: string };
@@ -109,10 +124,6 @@ export interface PostgrestSourceOptions {
   lookups?: Record<string, PostgrestLookup>;
 }
 
-const DEFAULT_PAGE_LIMIT = 200;
-const PAGE_LIMIT_MAX = 1000;
-const DEFAULT_COUNT_CAP = 10_000;
-const DEFAULT_EXPORT_LIMIT = 50_000;
 const EXPORT_PAGE_SIZE = 1000;
 const QUERY_CANCELED = "57014";
 const RAISED = "P0001";
@@ -174,7 +185,10 @@ function createReader(
       builder = builder.or(request.where);
     }
     for (const order of request.order) {
-      builder = builder.order(order.column, { ascending: order.ascending });
+      builder = builder.order(order.column, {
+        ascending: order.ascending,
+        nullsFirst: order.nullsFirst,
+      });
     }
     if (request.limit !== null) {
       builder = builder.limit(request.limit);
@@ -188,12 +202,26 @@ function createReader(
 
 type AggregateRow = Record<string, string | number | boolean | null>;
 
-function readSums(def: BaseGridDef, row: AggregateRow): Record<string, number> {
+type Sums = Record<string, Decimal>;
+
+function readSums(sums: string[], row: AggregateRow): Sums {
   return Object.fromEntries(
-    (def.totalFields ?? []).map((field) => [
+    sums.map((field) => [field, toDecimal(row[sumAlias(field)]) ?? ZERO]),
+  );
+}
+
+function addSums(a: Sums, b: Sums): Sums {
+  return Object.fromEntries(
+    Object.entries(a).map(([field, sum]) => [
       field,
-      Number(row[sumAlias(field)] ?? 0),
+      addDecimal(sum, b[field] ?? ZERO),
     ]),
+  );
+}
+
+function toSumNumbers(sums: Sums): Record<string, number> {
+  return Object.fromEntries(
+    Object.entries(sums).map(([field, sum]) => [field, toDecimalNumber(sum)]),
   );
 }
 
@@ -201,38 +229,42 @@ function readLabel(value: unknown): string | null {
   return value === undefined || value === null ? null : String(value);
 }
 
-function toHeader(
-  def: BaseGridDef,
+interface Bucket {
+  value: string;
+  raw: AggregateRow["value"];
+  label: string | null;
+  count: number;
+  sums: Sums;
+}
+
+function toBucket(
+  key: Parameters<typeof toBucketValue>[0],
+  sums: string[],
   row: AggregateRow,
-  value: string,
-  label: unknown,
-): GroupHeader {
+): Bucket {
   return {
-    value,
-    label: readLabel(label),
+    value: toBucketValue(key, row.value),
+    raw: row.value ?? null,
+    label: readLabel(row.label),
     count: Number(row.count),
-    capped: false,
-    sums: readSums(def, row),
+    sums: readSums(sums, row),
   };
 }
 
-function toHeaders(
-  def: BaseGridDef,
-  key: string,
-  rows: AggregateRow[],
-): GroupHeader[] {
-  const field = getField(def, key);
-  return rows.flatMap((row) => {
-    const value = toGroupValue(field, row.value);
-    return value === null ? [] : [toHeader(def, row, value, row.label)];
-  });
-}
-
-function clampLimit(limit: number, pageLimit: number): number {
-  if (!Number.isFinite(limit) || limit < 1) {
-    return pageLimit;
+function toHeader(field: BaseFieldDef | null, bucket: Bucket): GroupHeader[] {
+  const value = toGroupValue(field, bucket.raw);
+  if (value === null) {
+    return [];
   }
-  return Math.min(Math.floor(limit), PAGE_LIMIT_MAX);
+  return [
+    {
+      value,
+      label: bucket.label,
+      count: bucket.count,
+      capped: false,
+      sums: toSumNumbers(bucket.sums),
+    },
+  ];
 }
 
 export function createPostgrestSource(
@@ -244,12 +276,6 @@ export function createPostgrestSource(
   if (unsearchable) {
     throw new SourceError(unsearchable.code, unsearchable.params);
   }
-  const pageLimit = Math.min(
-    options.pageLimit ?? DEFAULT_PAGE_LIMIT,
-    PAGE_LIMIT_MAX,
-  );
-  const countCap = options.countCap ?? DEFAULT_COUNT_CAP;
-  const exportLimit = options.exportLimit ?? DEFAULT_EXPORT_LIMIT;
   const timeoutMs = options.statementTimeoutMs ?? 0;
   const { read, answer } = createReader(client, options.relation, timeoutMs);
   const call = async <T>(fn: string, args: Record<string, unknown>) =>
@@ -260,53 +286,38 @@ export function createPostgrestSource(
     limit: number,
     signal: AbortSignal,
   ): Promise<PageResult> => {
-    const size = clampLimit(limit, pageLimit);
-    const response = await read<GridRow[]>(
-      buildPageRead(def, query, size),
-      signal,
-    );
-    const all = response.data ?? [];
-    const page = all.slice(0, size);
-    const last = page[page.length - 1];
-    return {
-      rows: page,
-      nextCursor:
-        all.length > size && last ? toNextCursor(def, query, last) : null,
-    };
+    const asked = buildRowsQuery(def, query, limit);
+    const response = await read<GridRow[]>(printRowsRead(def, asked), signal);
+    return toPageResult(def, query, asked, response.data ?? []);
   };
 
+  // An estimated count is exact up to the Data API's maximum rows and planned above it, so clamped to the cap it reads the same as every other source.
   const count = async (
     query: QueryState,
     exact: boolean,
     signal: AbortSignal,
   ): Promise<CountResult> => {
+    const counted = buildCountQuery(def, query, exact);
     const response = await read(
-      {
-        ...buildPageRead(def, { ...query, cursor: null }, 0),
-        order: [],
-        limit: 0,
-      },
+      printCountRead(def, counted),
       signal,
-      exact ? "exact" : "estimated",
+      counted.cap === null ? "exact" : "estimated",
     );
-    const total = response.count ?? 0;
-    if (exact) {
-      return { count: total, capped: false };
-    }
-    return { count: Math.min(total, countCap), capped: total > countCap };
+    return toCountResult(response.count ?? 0, counted.cap);
   };
 
   const totals = async (
     query: QueryState,
     signal: AbortSignal,
   ): Promise<TotalResult[]> => {
+    const totalled = buildTotalsQuery(def, query);
     const response = await read<AggregateRow[]>(
-      buildTotalRead(def, query),
+      printTotalsRead(def, totalled),
       signal,
     );
     const [row = { count: 0 }] = response.data ?? [];
-    const sums = readSums(def, row);
-    return (def.totalFields ?? []).map((field) => ({
+    const sums = toSumNumbers(readSums(totalled.sums, row));
+    return totalled.sums.map((field) => ({
       field,
       available: true,
       sum: sums[field],
@@ -320,89 +331,101 @@ export function createPostgrestSource(
   ): Promise<FacetCount[]> => {
     const perField = await Promise.all(
       listFacetFields(def).map(async ({ key }) => {
+        const faceted = buildFacetsQuery(def, query, key);
         const response = await read<AggregateRow[]>(
-          buildFacetRead(def, query, key),
+          printFacetRead(def, faceted),
           signal,
         );
-        return (response.data ?? []).flatMap((row): FacetCount[] =>
-          row.value === null
-            ? []
-            : [
-                {
-                  field: key,
-                  value: String(row.value),
-                  count: Number(row.count),
-                  sums: readSums(def, row),
-                },
-              ],
+        const merged = new Map<string, Bucket>();
+        for (const row of response.data ?? []) {
+          const bucket = toBucket(faceted.field, faceted.sums, row);
+          const known = merged.get(bucket.value);
+          merged.set(
+            bucket.value,
+            known
+              ? {
+                  ...known,
+                  count: known.count + bucket.count,
+                  sums: addSums(known.sums, bucket.sums),
+                }
+              : bucket,
+          );
+        }
+        return [...merged.values()].sort(compareBuckets(faceted.order)).map(
+          (bucket): FacetCount => ({
+            field: key,
+            value: bucket.value,
+            count: bucket.count,
+            sums: toSumNumbers(bucket.sums),
+          }),
         );
       }),
     );
     return perField.flat();
   };
 
-  const listChildren = async (
-    query: QueryState,
-    parent: GroupHeader,
-    subkey: string,
-    signal: AbortSignal,
-  ): Promise<GroupHeader[]> => {
-    const within = getGroupQuery(def, query, [parent.value]);
-    const response = await read<AggregateRow[]>(
-      buildGroupRead(def, { ...within, group: [subkey] }, GROUP_LIMIT),
-      signal,
-    );
-    return toHeaders(def, subkey, response.data ?? []);
-  };
-
-  // A per-parent cut is a ranking PostgREST's URL cannot express, so the second level is one read per kept parent, each cut in the database.
   const groups = async (
     query: QueryState,
     signal: AbortSignal,
   ): Promise<GroupsResult> => {
-    const [key, subkey] = query.group;
-    const response = await read<AggregateRow[]>(
-      buildGroupRead(def, query, GROUP_LIMIT + 1),
-      signal,
+    const grouped = buildGroupsQuery(def, query);
+    const field = getField(def, grouped.by.field);
+    const [present, blank] = await Promise.all([
+      read<AggregateRow[]>(printGroupRead(def, grouped), signal),
+      grouped.by.emptyIsBlank || field?.nullable
+        ? read<AggregateRow[]>(printBlankGroupRead(def, grouped), signal)
+        : null,
+    ]);
+    const buckets = (present.data ?? []).map((row) =>
+      toBucket(grouped.by, grouped.sums, row),
     );
-    const rows = response.data ?? [];
-    const parents = toHeaders(def, key, rows.slice(0, GROUP_LIMIT));
-    const truncated = rows.length > GROUP_LIMIT;
-    if (subkey === undefined) {
-      return { groups: parents, truncated };
+    const [blankRow] = blank?.data ?? [];
+    if (blankRow && Number(blankRow.count) > 0) {
+      buckets.push(
+        toBucket(grouped.by, grouped.sums, { ...blankRow, value: null }),
+      );
     }
-    const nested = await Promise.all(
-      parents.map(async (parent) => {
-        const children = await listChildren(query, parent, subkey, signal);
-        return children.length === 0 ? [] : [{ ...parent, children }];
-      }),
-    );
-    return { groups: nested.flat(), truncated };
+    const ranked = buckets.sort(compareBuckets(grouped.order));
+    return {
+      groups: ranked
+        .slice(0, grouped.limit)
+        .flatMap((bucket) => toHeader(field, bucket)),
+      truncated: ranked.length > grouped.limit,
+    };
   };
 
-  // The rows are counted first, so an export too large to send is refused before a page of it is read.
+  // Pages are read up to one row past the ceiling, since a count capped at 10,000 could never prove an export larger than 50,000.
   const exportCsv = async (
     query: QueryState,
     columns: string[] | null,
     signal: AbortSignal,
   ): Promise<string> => {
-    const stray = columns?.find((key) => !getField(def, key));
-    if (stray !== undefined || columns?.length === 0) {
-      throw new SourceError("unknown_field", { field: stray ?? "columns" });
-    }
     const whole: QueryState = { ...query, group: [], cursor: null };
-    const counted = await count(whole, true, signal);
-    if (counted.count > exportLimit) {
-      throw new SourceError("export_too_large", { limit: exportLimit });
-    }
+    const exported = buildExportQuery(
+      def,
+      whole,
+      columns,
+      options.exportCeiling,
+    );
     const all: GridRow[] = [];
     let cursor: string | null = null;
     do {
-      const page = await rows({ ...whole, cursor }, EXPORT_PAGE_SIZE, signal);
+      const page = await rows(
+        { ...whole, cursor },
+        Math.min(EXPORT_PAGE_SIZE, exported.ceiling + 1 - all.length),
+        signal,
+      );
       all.push(...page.rows);
+      const refused = validateExportSize(exported, all.length);
+      if (refused) {
+        throw refused;
+      }
       cursor = page.nextCursor;
     } while (cursor !== null);
-    return encodeCsv(listExportFields(def, columns ?? undefined), all);
+    return encodeCsv(
+      exported.columns.map((key) => getField(def, key) as BaseFieldDef),
+      all,
+    );
   };
 
   const lane = options.changeLane;
@@ -455,32 +478,30 @@ export function createPostgrestSource(
     search: OptionSearch,
     signal: AbortSignal,
   ): Promise<FieldOption[]> => {
-    if (!Object.hasOwn(lookups, field)) {
-      throw new SourceError("no_option_lookup", { field });
+    const asked = buildOptionsQuery(def, field, search);
+    if (asked.fixed) {
+      return selectOptions(asked, asked.fixed);
     }
+    const lookup = Object.hasOwn(lookups, field) ? lookups[field] : null;
     const response = await read<GridRow[]>(
-      buildOptionRead(lookups[field], search),
+      printOptionsRead(def, asked, lookup),
       signal,
     );
     return (response.data ?? []).map((row) => ({
       value: String(row.value),
-      label: String(row.label),
+      label: String(row.label ?? row.value),
     }));
   };
 
   return {
     rows: ({ limit, ...query }, signal) => rows(query, limit, signal),
-    ...(Object.keys(lookups).length > 0 ? { options: listOptions } : {}),
+    options: listOptions,
     count: ({ exact, ...query }, signal) => count(query, exact, signal),
     ...((def.totalFields ?? []).length > 0 ? { totals } : {}),
     ...(listFacetFields(def).length > 0 ? { facets } : {}),
     groups,
-    ...(exportLimit > 0
-      ? {
-          export: ({ columns, ...query }, signal) =>
-            exportCsv(query, columns, signal),
-        }
-      : {}),
+    export: ({ columns, ...query }, signal) =>
+      exportCsv(query, columns, signal),
     ...(lane !== undefined && laneField !== undefined ? { changeLane } : {}),
     ...(reorderRow
       ? {

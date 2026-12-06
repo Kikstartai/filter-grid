@@ -88,14 +88,14 @@ describe("the cursor codec", () => {
     expect(decodeCursor(cursor)).toEqual(["200", "7"]);
   });
 
-  test("a row without its sort value has no next cursor", () => {
-    expect(() =>
-      toNextCursor(
-        CONFORMANCE_DEF,
-        query({ sort: [{ field: "amount", direction: "desc" }] }),
-        { id: 7, amount: null },
-      ),
-    ).toThrow("sort_value_missing field=amount");
+  test("a blank sort value is null in the cursor, and the key never is", () => {
+    const cursor = toNextCursor(
+      CONFORMANCE_DEF,
+      query({ sort: [{ field: "qty", direction: "desc" }] }),
+      { id: 7, qty: null },
+    );
+    expect(decodeCursor(cursor)).toEqual([null, "7"]);
+    expect(decodeCursor(encodeCursor(["5", null]))).toBeNull();
   });
 });
 
@@ -122,7 +122,7 @@ describe("validateRead", () => {
     ).toBe("invalid_value");
   });
 
-  test("a sort on a nullable column is refused", () => {
+  test("a sort on a nullable column reads like any other", () => {
     const def: BaseGridDef = {
       ...CONFORMANCE_DEF,
       fields: CONFORMANCE_DEF.fields.map((field) =>
@@ -131,7 +131,7 @@ describe("validateRead", () => {
     };
     expect(
       validateRead(def, query({ sort: [{ field: "note", direction: "asc" }] })),
-    ).toEqual({ code: "sort_nullable", params: { field: "note" } });
+    ).toBeNull();
   });
 
   test("a query the grid cannot express is refused", () => {

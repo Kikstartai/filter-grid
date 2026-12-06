@@ -4,12 +4,12 @@ import {
   createGridSource,
   CSV_BOM,
   defaultQuery,
+  EXPORT_CEILING,
   SourceError,
   type GridRow,
 } from "@kikstart/filter-grid";
 
 import { TEST_DEF } from "./sql-def.fixture.ts";
-import { DEFAULT_SQL_LIMITS } from "./sql-def.ts";
 import {
   createSqlSource,
   walkExportPages,
@@ -45,7 +45,7 @@ interface Fake {
   sent: SqlQuery[];
 }
 
-function createFake(count: number, pageSize = 1000): Fake {
+function createFake(count: number): Fake {
   const all = Array.from({ length: count }, (_, at) => row(count - at));
   const sent: SqlQuery[] = [];
   const execute: SqlExecutor = async <T extends object>(sql: SqlQuery) => {
@@ -59,17 +59,17 @@ function createFake(count: number, pageSize = 1000): Fake {
     const after = sql.values.at(-1);
     const cursor = sql.text.includes("(t.created_at, t.id) <");
     const start = cursor ? all.findIndex((item) => item.id === after) + 1 : 0;
-    return all.slice(start, start + pageSize + 1) as unknown as T[];
+    const limit = Number(/LIMIT (\d+)$/.exec(sql.text)?.[1]);
+    return all.slice(start, start + limit) as unknown as T[];
   };
   return { execute, sent };
 }
 
-function createExport(
-  fake: Fake,
-  exportLimit = DEFAULT_SQL_LIMITS.exportLimit,
-) {
-  const def = { ...TEST_DEF, exportLimit };
-  return createGridSource(def, createSqlSource(def, fake.execute));
+function createExport(fake: Fake, exportCeiling = EXPORT_CEILING) {
+  return createGridSource(
+    TEST_DEF,
+    createSqlSource(TEST_DEF, fake.execute, { exportCeiling }),
+  );
 }
 
 describe("export", () => {
@@ -117,7 +117,7 @@ describe("export", () => {
     expect(fake.sent).toEqual([]);
   });
 
-  test("over the export limit it is refused with the limit, before any page is read", async () => {
+  test("past the ceiling it is refused with the ceiling once the row after it is read, though no count could prove it", async () => {
     const fake = createFake(8);
     await expect(
       createExport(fake, 5).fetchExport(
@@ -130,16 +130,21 @@ describe("export", () => {
       ),
     ).rejects.toMatchObject({ code: "export_too_large", params: { limit: 5 } });
     expect(fake.sent).toHaveLength(1);
-    expect(fake.sent[0].text).toContain("LIMIT 6) capped");
+    expect(fake.sent[0].text).toEndWith("LIMIT 7");
   });
 
-  test("an application that wants no export sets the limit to zero", () => {
-    expect(createExport(createFake(1), 0).features.export).toBe(false);
+  test("a result exactly at the ceiling is sent whole", async () => {
+    const text = await createExport(createFake(5), 5).fetchExport(
+      BASE,
+      { columns: ["number"] },
+      signal,
+    );
+    expect(text.split(CSV_EOL)).toHaveLength(7);
   });
 });
 
 describe("walkExportPages", () => {
-  test("walks the keyset in pages after one count, for a host's own encoder", async () => {
+  test("walks the keyset in pages, for an application's own encoder", async () => {
     const fake = createFake(2500);
     const sizes: number[] = [];
     for await (const rows of walkExportPages(TEST_DEF, fake.execute, {
@@ -149,27 +154,33 @@ describe("walkExportPages", () => {
       sizes.push(rows.length);
     }
     expect(sizes).toEqual([1000, 1000, 500]);
-    expect(fake.sent).toHaveLength(4);
-    expect(fake.sent[0].text).toContain("LIMIT 50001) capped");
-    expect(fake.sent[1].text).toEndWith("LIMIT 1001");
+    expect(fake.sent).toHaveLength(3);
+    expect(fake.sent[0].text).toEndWith("LIMIT 1001");
   });
 
-  test("with every operation allowed a search exports in pages, under the def's export limit", async () => {
-    const open = { ...TEST_DEF, exportLimit: 4 };
+  test("refuses as soon as the row past the ceiling arrives", async () => {
     const small = createFake(3);
     const pages: number[] = [];
-    for await (const rows of walkExportPages(open, small.execute, {
-      ...BASE,
-      search: "name",
-    })) {
+    for await (const rows of walkExportPages(
+      TEST_DEF,
+      small.execute,
+      { ...BASE, search: "name" },
+      signal,
+      null,
+      4,
+    )) {
       pages.push(rows.length);
     }
     expect(pages).toEqual([3]);
     const large = createFake(5);
-    const refusal = await walkExportPages(open, large.execute, {
-      ...BASE,
-      search: "name",
-    })
+    const refusal = await walkExportPages(
+      TEST_DEF,
+      large.execute,
+      { ...BASE, search: "name" },
+      signal,
+      null,
+      4,
+    )
       .next()
       .catch((error: unknown) => error);
     expect(refusal).toBeInstanceOf(SourceError);

@@ -1,12 +1,17 @@
 import { describe, expect, test } from "bun:test";
 
 import {
+  buildCountQuery,
+  buildGroupsQuery,
+  buildRowsQuery,
+  buildTotalsQuery,
   createGridSource,
   decodeCursor,
   encodeCursor,
   GROUP_LIMIT,
   isProblem,
   SourceError,
+  type BaseGridDef,
   type GridRow,
   type PageResult,
   type QueryState,
@@ -17,10 +22,10 @@ import {
 } from "@kikstart/filter-grid/conformance";
 
 import {
-  buildGroupRead,
-  buildPageRead,
-  buildTotalRead,
-  listConditions,
+  printGroupRead,
+  printRowsRead,
+  printTotalsRead,
+  printWhere,
   quote,
 } from "./postgrest.ts";
 import {
@@ -35,6 +40,10 @@ const signal = new AbortController().signal;
 
 function query(partial: Partial<QueryState>): QueryState {
   return toConformanceQuery(DEF, partial);
+}
+
+function where(def: BaseGridDef, asked: QueryState): string | null {
+  return printWhere(def, buildCountQuery(def, asked).where);
 }
 
 interface Call {
@@ -119,50 +128,60 @@ describe("the translator", () => {
 
   test("a negation keeps blanks only on a nullable field", () => {
     expect(
-      listConditions(
+      where(
         DEF,
         query({ filters: [{ field: "note", op: "neq", value: "x" }] }),
       ),
-    ).toEqual(['or(note.neq."x",note.is.null)']);
+    ).toBe('or(note.neq."x",note.is.null)');
     expect(
-      listConditions(
+      where(
         DEF,
         query({ filters: [{ field: "name", op: "neq", value: "x" }] }),
       ),
-    ).toEqual(['name.neq."x"']);
+    ).toBe('name.neq."x"');
   });
 
   test("a between is a condition for each end, and an open end leaves one comparison", () => {
     expect(
-      listConditions(
+      where(
         DEF,
         query({
           filters: [{ field: "qty", op: "between", min: "5", max: "15" }],
         }),
       ),
-    ).toEqual(['qty.gte."5"', 'qty.lte."15"']);
+    ).toBe('and(qty.gte."5",qty.lte."15")');
     expect(
-      listConditions(
+      where(
         DEF,
         query({
           filters: [{ field: "qty", op: "not_between", min: "5", max: null }],
         }),
       ),
-    ).toEqual(['or(qty.lt."5",qty.is.null)']);
+    ).toBe('or(qty.lt."5",qty.is.null)');
   });
 
   test("a pattern escapes the user's wildcards", () => {
     expect(
-      listConditions(
+      where(
         DEF,
         query({ filters: [{ field: "note", op: "contains", value: "50%_" }] }),
       ),
-    ).toEqual(['note.ilike."*50\\\\%\\\\_*"']);
+    ).toBe('note.ilike."*50\\\\%\\\\_*"');
+  });
+
+  test("a text match holding * is refused, since PostgREST reads it as a wildcard", () => {
+    expect(() =>
+      where(
+        DEF,
+        query({ filters: [{ field: "note", op: "contains", value: "a*b" }] }),
+      ),
+    ).toThrow("unsupported_character character=*");
+    expect(() => where(DEF, query({ search: "gi*ft" }))).toThrow(SourceError);
   });
 
   test("lists, arrays and blanks", () => {
     expect(
-      listConditions(
+      where(
         DEF,
         query({
           filters: [
@@ -172,16 +191,14 @@ describe("the translator", () => {
           ],
         }),
       ),
-    ).toEqual([
-      'or(tag.in.("red"),tag.is.null,tag.eq."")',
-      'labels.cs.{"x","z"}',
-      "or(labels.is.null,labels.eq.{})",
-    ]);
+    ).toBe(
+      'and(or(tag.in.("red"),tag.is.null,tag.eq.""),labels.cs.{"x","z"},or(labels.is.null,labels.eq.{}))',
+    );
   });
 
   test("Match any is one or over whole terms, and the search ANDs beside it", () => {
     expect(
-      listConditions(
+      where(
         DEF,
         query({
           combine: "or",
@@ -192,66 +209,72 @@ describe("the translator", () => {
           ],
         }),
       ),
-    ).toEqual([
-      'or(status.in.("open"),and(amount.gte."200",amount.lte."250"))',
-      'or(name.ilike."*gift*",note.ilike."*gift*")',
-    ]);
+    ).toBe(
+      'and(or(status.in.("open"),and(amount.gte."200",amount.lte."250")),or(name.ilike."*gift*",note.ilike."*gift*"))',
+    );
   });
 
-  test("a page orders by the sort and the key, and a cursor continues past the last row", () => {
-    const first = buildPageRead(
+  test("a page orders by the sort and the key, blanks last ascending and first descending, and a cursor continues past the last row", () => {
+    const first = printRowsRead(
       DEF,
-      query({ sort: [{ field: "status", direction: "desc" }] }),
-      3,
+      buildRowsQuery(
+        DEF,
+        query({ sort: [{ field: "status", direction: "desc" }] }),
+        3,
+      ),
     );
     expect(first).toEqual({
       select: "id,name,note,status,tag,qty,amount,day,at,labels",
       where: null,
       order: [
-        { column: "status", ascending: false },
-        { column: "id", ascending: false },
+        { column: "status", ascending: false, nullsFirst: true },
+        { column: "id", ascending: false, nullsFirst: true },
       ],
       limit: 4,
     });
-    const next = buildPageRead(
+    const next = printRowsRead(
       DEF,
-      query({
-        sort: [{ field: "status", direction: "desc" }],
-        cursor: encodeCursor(["paid", "7"]),
-      }),
-      3,
+      buildRowsQuery(
+        DEF,
+        query({
+          sort: [{ field: "status", direction: "desc" }],
+          cursor: encodeCursor(["paid", "7"]),
+        }),
+        3,
+      ),
     );
     expect(next.where).toBe(
       'or(status.lt."paid",and(status.eq."paid",id.lt."7"))',
     );
     expect(decodeCursor("nope")).toBeNull();
     expect(() =>
-      buildPageRead(DEF, query({ cursor: encodeCursor(["a", "b", "c"]) }), 3),
+      buildRowsQuery(DEF, query({ cursor: encodeCursor(["a", "b", "c"]) }), 3),
     ).toThrow(SourceError);
   });
 
   test("totals and groups read aggregates", () => {
-    expect(buildTotalRead(DEF, query({})).select).toBe(
+    expect(printTotalsRead(DEF, buildTotalsQuery(DEF, query({}))).select).toBe(
       "count(),amount_sum:amount.sum()",
     );
     expect(
-      buildGroupRead(DEF, query({ group: ["status", "tag"] }), 201),
+      printGroupRead(
+        DEF,
+        buildGroupsQuery(DEF, query({ group: ["status", "tag"] })),
+      ),
     ).toMatchObject({
       select: "value:status,count(),amount_sum:amount.sum()",
+      where: 'and(status.not.is.null,status.neq."")',
       order: [
-        { column: "count", ascending: false },
-        { column: "status", ascending: true },
+        { column: "count", ascending: false, nullsFirst: true },
+        { column: "status", ascending: true, nullsFirst: false },
       ],
-      limit: 201,
+      limit: GROUP_LIMIT + 1,
     });
   });
 
   test("a query the grid does not allow is refused before any request", () => {
     expect(() =>
-      listConditions(
-        DEF,
-        query({ filters: [{ field: "nope", op: "eq", value: "1" }] }),
-      ),
+      where(DEF, query({ filters: [{ field: "nope", op: "eq", value: "1" }] })),
     ).toThrow(SourceError);
   });
 });
@@ -303,12 +326,12 @@ describe("the source", () => {
 
   test("groups are counted, ordered and cut in the database: one read past the limit flags the cut and keeps what it read", async () => {
     const rows = Array.from({ length: GROUP_LIMIT + 1 }, (_, at) => ({
-      value: `v${at}`,
+      value: `v${String(at).padStart(3, "0")}`,
       count: GROUP_LIMIT + 1 - at,
       amount_sum: at,
     }));
-    const { client, calls } = createFakeClient(() => ({
-      data: rows,
+    const { client, calls } = createFakeClient((call) => ({
+      data: call.select?.startsWith("value:") ? rows : [{ count: 0 }],
       error: null,
     }));
     const def = {
@@ -321,14 +344,19 @@ describe("the source", () => {
       relation: "conformance_rows",
     });
     const result = await functions.groups?.(query({ group: ["name"] }), signal);
-    expect(calls).toHaveLength(1);
+    expect(calls).toHaveLength(2);
     expect(calls[0]).toMatchObject({
       select: "value:name,count(),amount_sum:amount.sum()",
+      or: 'and(name.not.is.null,name.neq."")',
       order: [
         ["count", false],
         ["name", true],
       ],
       limit: GROUP_LIMIT + 1,
+    });
+    expect(calls[1]).toMatchObject({
+      select: "count(),amount_sum:amount.sum()",
+      or: 'or(name.is.null,name.eq."")',
     });
     expect(result).toMatchObject({ truncated: true });
     expect(
@@ -336,63 +364,74 @@ describe("the source", () => {
     ).toEqual(rows.slice(0, GROUP_LIMIT).map((row) => row.value));
   });
 
-  test("a second level is one read per kept parent, under the parent's group filter, each cut in the database", async () => {
-    const { client, calls } = createFakeClient((call) => {
-      if (call.or?.includes("status")) {
-        return {
-          data: [
-            { value: "red", count: 2, amount_sum: 5 },
-            { value: null, count: 1, amount_sum: 1 },
-          ],
-          error: null,
-        };
-      }
-      return {
-        data: [
-          { value: "open", count: 3, amount_sum: 6 },
-          { value: "paid", count: 1, amount_sum: 2 },
-        ],
-        error: null,
-      };
-    });
+  test("with two keys only the first level is read, and null and empty text are one blank bucket ranked among the rest", async () => {
+    const { client, calls } = createFakeClient((call) => ({
+      data: call.select?.startsWith("value:")
+        ? [
+            { value: "red", count: 3, amount_sum: 6 },
+            { value: "blue", count: 1, amount_sum: 2 },
+          ]
+        : [{ count: 2, amount_sum: "0.10" }],
+      error: null,
+    }));
     const functions = createPostgrestSource(DEF, client, {
       relation: "conformance_rows",
     });
     const result = await functions.groups?.(
-      query({ group: ["status", "tag"] }),
+      query({ group: ["tag", "status"] }),
       signal,
     );
-    expect(calls).toHaveLength(3);
-    expect(calls.slice(1).map((call) => [call.or, call.limit])).toEqual([
-      ['status.in.("open")', GROUP_LIMIT],
-      ['status.in.("paid")', GROUP_LIMIT],
-    ]);
+    expect(calls).toHaveLength(2);
+    expect(calls.every((call) => !call.select?.includes("status"))).toBe(true);
     expect(result).toEqual({
       truncated: false,
-      groups: ["open", "paid"].map((value, at) => ({
-        value,
-        label: null,
-        count: [3, 1][at],
-        capped: false,
-        sums: { amount: [6, 2][at] },
-        children: [
-          {
-            value: "red",
-            label: null,
-            count: 2,
-            capped: false,
-            sums: { amount: 5 },
-          },
-          {
-            value: "_empty",
-            label: null,
-            count: 1,
-            capped: false,
-            sums: { amount: 1 },
-          },
-        ],
-      })),
+      groups: [
+        {
+          value: "red",
+          label: null,
+          count: 3,
+          capped: false,
+          sums: { amount: 6 },
+        },
+        {
+          value: "_empty",
+          label: null,
+          count: 2,
+          capped: false,
+          sums: { amount: 0.1 },
+        },
+        {
+          value: "blue",
+          label: null,
+          count: 1,
+          capped: false,
+          sums: { amount: 2 },
+        },
+      ],
     });
+  });
+
+  test("a facet merges the null and empty-text buckets into one blank bucket", async () => {
+    const { client } = createFakeClient(() => ({
+      data: [
+        { value: null, count: 1, amount_sum: 1 },
+        { value: "red", count: 2, amount_sum: 2 },
+        { value: "", count: 2, amount_sum: 3 },
+      ],
+      error: null,
+    }));
+    const { facets } = createPostgrestSource(DEF, client, {
+      relation: "conformance_rows",
+    });
+    const counts = await facets?.(query({}), signal);
+    expect(
+      (Array.isArray(counts) ? counts : [])
+        .filter((item) => item.field === "tag")
+        .map((item) => [item.value, item.count, item.sums]),
+    ).toEqual([
+      ["_empty", 3, { amount: 4 }],
+      ["red", 2, { amount: 2 }],
+    ]);
   });
 
   test("a statement timeout and a raised code reach the grid as problems", async () => {
@@ -500,21 +539,34 @@ describe("the source", () => {
     );
   });
 
-  test("an export past the limit is refused on its count, before a page is read", async () => {
-    const { client, calls } = createFakeClient(() => ({
-      data: [],
+  test("an export past the ceiling is refused once the row after it arrives, though the count stops at 10,000", async () => {
+    const all = Array.from({ length: 6 }, (_, at) => ({
+      id: at + 1,
+      name: `n${at}`,
+    }));
+    const { client, calls } = createFakeClient((call) => ({
+      data: all.slice(0, call.limit),
       error: null,
-      count: 4,
+      count: 10_000,
     }));
     const source = createPostgrestSource(DEF, client, {
       relation: "conformance_rows",
-      exportLimit: 2,
+      exportCeiling: 5,
     });
     await expect(
-      source.export?.({ ...query({}), columns: null }, signal),
-    ).rejects.toMatchObject({ code: "export_too_large", params: { limit: 2 } });
+      source.export?.({ ...query({}), columns: ["name"] }, signal),
+    ).rejects.toMatchObject({ code: "export_too_large", params: { limit: 5 } });
     expect(calls).toHaveLength(1);
-    expect(calls[0].limit).toBe(0);
+    expect(calls[0].limit).toBe(7);
+    const exact = createPostgrestSource(DEF, client, {
+      relation: "conformance_rows",
+      exportCeiling: 6,
+    });
+    const csv = await exact.export?.(
+      { ...query({}), columns: ["name"] },
+      signal,
+    );
+    expect(String(csv).trimEnd().split("\r\n")).toHaveLength(7);
   });
 
   test("transitions read the pairs relation through the one reader", async () => {
@@ -538,7 +590,7 @@ describe("the source", () => {
     });
   });
 
-  test("an option lookup reads a known value, a typed text, or the first options", async () => {
+  test("an option lookup reads a known value, a typed text past the minimum length, or the first options, in label order", async () => {
     const { client, calls } = createFakeClient(() => ({
       data: [{ value: "c1", label: "Acme #1" }],
       error: null,
@@ -546,12 +598,7 @@ describe("the source", () => {
     const { options } = createPostgrestSource(DEF, client, {
       relation: "conformance_rows",
       lookups: {
-        name: {
-          relation: "people",
-          value: "id",
-          label: "full_name",
-          order: "seq",
-        },
+        name: { relation: "people", value: "pid", label: "full_name" },
       },
     });
     expect(await options?.("name", { query: "ac%" }, signal)).toEqual([
@@ -559,6 +606,12 @@ describe("the source", () => {
     ]);
     await options?.("name", { value: "c1" }, signal);
     await options?.("name", { query: "a" }, signal);
+    const present =
+      'pid.not.is.null,pid.neq."",full_name.not.is.null,full_name.neq.""';
+    const order: [string, boolean][] = [
+      ["full_name", true],
+      ["pid", true],
+    ];
     expect(
       calls.map(({ relation, select, or, order, limit }) => ({
         relation,
@@ -570,30 +623,51 @@ describe("the source", () => {
     ).toEqual([
       {
         relation: "people",
-        select: "value:id,label:full_name",
-        or: 'full_name.ilike."*ac\\\\%*"',
-        order: [["seq", true]],
+        select: "value:pid,label:full_name",
+        or: `and(${present},full_name.ilike."*ac\\\\%*")`,
+        order,
         limit: 20,
       },
       {
         relation: "people",
-        select: "value:id,label:full_name",
-        or: 'id.eq."c1"',
-        order: [["seq", true]],
+        select: "value:pid,label:full_name",
+        or: `and(${present},pid.eq."c1")`,
+        order,
         limit: 1,
       },
       {
         relation: "people",
-        select: "value:id,label:full_name",
-        or: undefined,
-        order: [["seq", true]],
+        select: "value:pid,label:full_name",
+        or: `and(${present})`,
+        order,
         limit: 20,
       },
     ]);
     await expect(
-      options?.("note", { query: "x" }, signal),
-    ).rejects.toMatchObject({
-      code: "no_option_lookup",
+      options?.("name", { query: "a*" }, signal),
+    ).rejects.toMatchObject({ code: "unsupported_character" });
+  });
+
+  test("with no lookup a field's options are its distinct values from the grid relation, and declared options never reach it", async () => {
+    const { client, calls } = createFakeClient(() => ({
+      data: [{ value: "x", count: 2 }],
+      error: null,
+    }));
+    const { options } = createPostgrestSource(DEF, client, {
+      relation: "conformance_rows",
     });
+    expect(await options?.("note", { query: "xy" }, signal)).toEqual([
+      { value: "x", label: "x" },
+    ]);
+    expect(calls[0]).toMatchObject({
+      relation: "conformance_rows",
+      select: "value:note,count()",
+      or: 'and(note.not.is.null,note.neq."",note.ilike."*xy*")',
+      order: [["note", true]],
+      limit: 20,
+    });
+    const declared = await options?.("status", { query: "" }, signal);
+    expect(Array.isArray(declared) && declared.length > 0).toBe(true);
+    expect(calls).toHaveLength(1);
   });
 });

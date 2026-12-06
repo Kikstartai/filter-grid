@@ -1,40 +1,45 @@
 import {
-  buildKeysetCondition,
-  buildQueryCondition,
+  buildCountQuery,
+  buildFacetsQuery,
+  buildGroupsQuery,
+  buildRowsQuery,
+  buildTotalsQuery,
   getField,
   getSortField,
-  toNextCursor,
-  validateRead,
-  type CompareOp,
-  type Condition,
-  GROUP_KEEP_ORDER,
-  GROUP_LIMIT,
+  holdsText,
   isCombineOr,
   isNumberType,
-  isValidFieldValue,
-  listOrderKeys,
-  resolveKeyField,
   listReadFields,
+  normalizeOperand,
   resolveCellComparison,
+  resolveKeyField,
   SourceError,
   toEditFailure,
-  type CellEdit,
-  type EditFailure,
-  type GridValue,
+  toPageResult as toPage,
+  validateRead,
   type BaseFieldDef,
+  type BucketKey,
+  type BucketOrder,
+  type CellEdit,
+  type CompareOp,
+  type Condition,
+  type CountQuery,
+  type EditFailure,
+  type FacetsQuery,
   type FieldType,
   type GridRow,
-  type OrderKey,
+  type GridValue,
+  type GroupsQuery,
+  type OptionsQuery,
+  type OrderTerm,
   type PageResult,
   type QueryState,
+  type RowsQuery,
   type TextMatch,
+  type TotalsQuery,
 } from "@kikstart/filter-grid";
 
-import {
-  PAGE_LIMIT_MAX,
-  resolveSqlLimits,
-  type SqlGridDef,
-} from "./sql-def.ts";
+import type { SqlGridDef } from "./sql-def.ts";
 
 export type SqlValue = string | string[] | null;
 
@@ -48,6 +53,9 @@ const IDENTIFIER = /^[a-z_][a-z0-9_]*$/;
 const IDENTIFIER_MAX_LENGTH = 63;
 
 const HASH_LENGTH = 8;
+
+// Code point order, the order core gives text in every source.
+const TEXT_ORDER = "COLLATE pg_c_utf8";
 
 export const SQL_CASTS: Record<FieldType, string> = {
   id: "uuid",
@@ -191,11 +199,6 @@ export function selectList(def: SqlGridDef): string {
   return listReadFields(def).map(selectExpression).join(", ");
 }
 
-interface Filtered {
-  params: Params;
-  clauses: string[];
-}
-
 const SQL_COMPARE: Record<CompareOp, string> = {
   eq: "=",
   neq: "<>",
@@ -228,6 +231,10 @@ function conditionField(def: SqlGridDef, key: string): BaseFieldDef {
   return field;
 }
 
+function ordered(field: BaseFieldDef, expression: string): string {
+  return holdsText(field) ? `${expression} ${TEXT_ORDER}` : expression;
+}
+
 function printNegation(
   def: SqlGridDef,
   condition: Condition,
@@ -248,6 +255,16 @@ function printNegation(
     default:
       return `NOT (${printCondition(def, condition, params)})`;
   }
+}
+
+function printCompare(
+  field: BaseFieldDef,
+  op: CompareOp,
+  place: string,
+): string {
+  const name = column(field.key);
+  const left = op === "eq" || op === "neq" ? name : ordered(field, name);
+  return `${left} ${SQL_COMPARE[op]} ${place}`;
 }
 
 function printCondition(
@@ -274,12 +291,13 @@ function printCondition(
       const field = conditionField(def, condition.field);
       const place =
         condition.value === "" ? "''" : params.share(condition.value, field);
-      return `${column(field.key)} ${SQL_COMPARE[condition.op]} ${place}`;
+      return printCompare(field, condition.op, place);
     }
     case "row": {
-      const names = condition.fields.map(column);
-      const places = condition.fields.map((key, at) =>
-        params.share(condition.values[at], conditionField(def, key)),
+      const fields = condition.fields.map((key) => conditionField(def, key));
+      const names = fields.map((field) => ordered(field, column(field.key)));
+      const places = fields.map((field, at) =>
+        params.share(condition.values[at], field),
       );
       return `(${names.join(", ")}) ${condition.op === "gt" ? ">" : "<"} (${places.join(", ")})`;
     }
@@ -319,51 +337,54 @@ function printClauses(
   return parts.map((part) => printCondition(def, part, params));
 }
 
-function filter(def: SqlGridDef, query: QueryState): Filtered {
-  assertValidRead(def, query);
-  const params = new Params();
-  return {
-    params,
-    clauses: printClauses(def, buildQueryCondition(def, query), params),
-  };
-}
-
 function whereClause(clauses: string[]): string {
   return clauses.length > 0 ? ` WHERE ${clauses.join(" AND ")}` : "";
 }
 
-function clampLimit(def: SqlGridDef, requested: number): number {
-  if (!Number.isFinite(requested) || requested < 1) {
-    return resolveSqlLimits(def).pageLimit;
-  }
-  return Math.min(Math.floor(requested), PAGE_LIMIT_MAX);
+function printWhere(def: SqlGridDef, where: Condition, params: Params): string {
+  return whereClause(printClauses(def, where, params));
 }
 
-const CURSOR_TEXT_MAX = 2000;
-const CURSOR_NUMBER = /^-?\d{1,40}(\.\d{1,40})?(e[+-]?\d{1,3})?$/i;
+function printDirection(direction: OrderTerm["direction"]): string {
+  return direction === "asc" ? "ASC" : "DESC";
+}
 
-function orderBy(keys: OrderKey[]): string {
-  return keys
-    .map(
-      (key) =>
-        `${column(key.field.key)} ${key.direction === "asc" ? "ASC" : "DESC"}`,
-    )
+function orderBy(def: SqlGridDef, order: OrderTerm[]): string {
+  return order
+    .map((term) => {
+      const field = conditionField(def, term.field);
+      const sorted = `${ordered(field, column(field.key))} ${printDirection(term.direction)}`;
+      if (!field.nullable) {
+        return sorted;
+      }
+      return `${sorted} NULLS ${term.nulls === "last" ? "LAST" : "FIRST"}`;
+    })
     .join(", ");
 }
 
-// A cursor holds what the server read from a row, which is wider than what a filter may be given: a float8 prints small and large numbers with an exponent, and a text value may be empty.
-function isCursorValue(
+// An OR across fields has no index that also gives the order, so under Match any the rows are read first, behind OFFSET 0, and sorted after: an ordered walk of the sort index would not stop when few rows match.
+export function printRowsSql(
   def: SqlGridDef,
-  field: BaseFieldDef,
-  value: string,
-): boolean {
-  if (field.type === "text") {
-    return value.length <= CURSOR_TEXT_MAX && !value.includes("\u0000");
-  }
-  if (field.type === "decimal") {
-    return CURSOR_NUMBER.test(value);
-  }
-  return isValidFieldValue(def, field.key, value);
+  rows: RowsQuery,
+  matchAny = false,
+): SqlQuery {
+  const params = new Params();
+  const filtered = printClauses(def, rows.where, params);
+  const table = matchAny
+    ? `(SELECT ${listReadFields(def)
+        .map((field) => column(field.key))
+        .join(
+          ", ",
+        )} FROM ${from(def)}${whereClause(filtered)} OFFSET 0) ${TABLE_ALIAS}`
+    : from(def);
+  const clauses = [
+    ...(matchAny ? [] : filtered),
+    ...printClauses(def, rows.after, params),
+  ];
+  return {
+    text: `SELECT ${selectList(def)} FROM ${table}${whereClause(clauses)} ORDER BY ${orderBy(def, rows.order)} LIMIT ${rows.limit + 1}`,
+    values: params.values,
+  };
 }
 
 export function buildPageSql(
@@ -371,28 +392,11 @@ export function buildPageSql(
   query: QueryState,
   limit: number,
 ): SqlQuery {
-  const filtered = filter(def, query);
-  const { params } = filtered;
-  const or = isCombineOr(query);
-  const select = selectList(def);
-  // An OR across fields has no index that also gives the order, so its rows are read first, behind OFFSET 0, and sorted after: an ordered walk of the sort index would not stop when few rows match.
-  const table = or
-    ? `(SELECT ${listReadFields(def)
-        .map((field) => column(field.key))
-        .join(
-          ", ",
-        )} FROM ${from(def)}${whereClause(filtered.clauses)} OFFSET 0) ${TABLE_ALIAS}`
-    : from(def);
-  const clauses = or ? [] : filtered.clauses;
-  const keyset = buildKeysetCondition(def, query, (field, value) =>
-    isCursorValue(def, field, value),
+  return printRowsSql(
+    def,
+    buildRowsQuery(def, query, limit),
+    isCombineOr(query),
   );
-  clauses.push(...printClauses(def, keyset, params));
-  const keys = listOrderKeys(def, query);
-  return {
-    text: `SELECT ${select} FROM ${table}${whereClause(clauses)} ORDER BY ${orderBy(keys)} LIMIT ${clampLimit(def, limit) + 1}`,
-    values: params.values,
-  };
 }
 
 export function buildRowSql(def: SqlGridDef, id: string): SqlQuery {
@@ -404,31 +408,35 @@ export function buildRowSql(def: SqlGridDef, id: string): SqlQuery {
   };
 }
 
+// A capped count stops reading one row past the cap.
+export function printCountSql(def: SqlGridDef, count: CountQuery): SqlQuery {
+  const params = new Params();
+  const where = printWhere(def, count.where, params);
+  return {
+    text:
+      count.cap === null
+        ? `SELECT count(*)::float8 AS count FROM ${from(def)}${where}`
+        : `SELECT count(*)::int AS count FROM (SELECT 1 FROM ${from(def)}${where} LIMIT ${count.cap + 1}) capped`,
+    values: params.values,
+  };
+}
+
 export function buildCappedCountSql(
   def: SqlGridDef,
   query: QueryState,
-  cap: number = resolveSqlLimits(def).countCap,
 ): SqlQuery {
-  const { params, clauses } = filter(def, query);
-  return {
-    text: `SELECT count(*)::int AS count FROM (SELECT 1 FROM ${from(def)}${whereClause(clauses)} LIMIT ${cap + 1}) capped`,
-    values: params.values,
-  };
+  return printCountSql(def, buildCountQuery(def, query));
 }
 
 export function buildExactCountSql(
   def: SqlGridDef,
   query: QueryState,
 ): SqlQuery {
-  const { params, clauses } = filter(def, query);
-  return {
-    text: `SELECT count(*)::float8 AS count FROM ${from(def)}${whereClause(clauses)}`,
-    values: params.values,
-  };
+  return printCountSql(def, buildCountQuery(def, query, true));
 }
 
-function sumList(def: SqlGridDef): string {
-  return (def.totalFields ?? [])
+function sumList(def: SqlGridDef, sums: string[]): string {
+  return sums
     .map(
       (key) =>
         `, coalesce(sum(${column(requireField(def, key).key)}), 0)::float8 AS ${sumColumn(key)}`,
@@ -436,94 +444,112 @@ function sumList(def: SqlGridDef): string {
     .join("");
 }
 
-export function buildTotalSql(def: SqlGridDef, query: QueryState): SqlQuery {
-  if ((def.totalFields ?? []).length === 0) {
+export function printTotalsSql(def: SqlGridDef, totals: TotalsQuery): SqlQuery {
+  if (totals.sums.length === 0) {
     throw new Error("the grid declares no totals");
   }
-  const { params, clauses } = filter(def, query);
+  const params = new Params();
   return {
-    text: `SELECT count(*)::float8 AS count${sumList(def)} FROM ${from(def)}${whereClause(clauses)}`,
+    text: `SELECT count(*)::float8 AS count${sumList(def, totals.sums)} FROM ${from(def)}${printWhere(def, totals.where, params)}`,
     values: params.values,
   };
 }
 
-// Each field is counted under the other filters and never its own, so a facet shows what picking another of its values would give.
+export function buildTotalSql(def: SqlGridDef, query: QueryState): SqlQuery {
+  return printTotalsSql(def, buildTotalsQuery(def, query));
+}
+
+// An empty text is as blank as a missing value, so it joins the blank bucket.
+function bucketOf(def: SqlGridDef, key: BucketKey): string {
+  const name = column(requireField(def, key.field).key);
+  return key.emptyIsBlank ? `NULLIF(${name}, '')` : name;
+}
+
+function printBucketOrder(
+  order: BucketOrder[],
+  count: string,
+  value: string,
+): string {
+  return order
+    .map((key) => {
+      const direction = printDirection(key.direction);
+      if (key.by === "count") {
+        return `${count} ${direction}`;
+      }
+      const nulls = key.direction === "asc" ? "LAST" : "FIRST";
+      return `${value} ${TEXT_ORDER} ${direction} NULLS ${nulls}`;
+    })
+    .join(", ");
+}
+
+export function printFacetSql(def: SqlGridDef, facets: FacetsQuery): SqlQuery {
+  const params = new Params();
+  const bucket = bucketOf(def, facets.field);
+  return {
+    text: `SELECT ${bucket}::text AS value, count(*)::float8 AS count${sumList(def, facets.sums)} FROM ${from(def)}${printWhere(def, facets.where, params)} GROUP BY ${bucket} ORDER BY ${printBucketOrder(facets.order, "count(*)", `${bucket}::text`)}`,
+    values: params.values,
+  };
+}
+
 export function buildFacetSql(
   def: SqlGridDef,
   query: QueryState,
   key: string,
 ): SqlQuery {
-  const field = requireField(def, key);
-  const { params, clauses } = filter(def, {
-    ...query,
-    filters: query.filters.filter((item) => item.field !== key),
-    group: [],
-    cursor: null,
-  });
-  const name = column(field.key);
+  return printFacetSql(def, buildFacetsQuery(def, query, key));
+}
+
+function labelOf(def: SqlGridDef, key: BucketKey): string | null {
+  return key.label
+    ? `min(${column(requireField(def, key.label).key)}::text ${TEXT_ORDER})`
+    : null;
+}
+
+export function printGroupSql(def: SqlGridDef, groups: GroupsQuery): SqlQuery {
+  const params = new Params();
+  const bucket = `${bucketOf(def, groups.by)}::text`;
+  const label = labelOf(def, groups.by);
   return {
-    text: `SELECT ${name}::text AS value, count(*)::float8 AS count${sumList(def)} FROM ${from(def)}${whereClause(clauses)} GROUP BY ${name}`,
+    text: `SELECT ${bucket} AS value${label ? `, ${label} AS label` : ""}, count(*)::float8 AS count${sumList(def, groups.sums)} FROM ${from(def)}${printWhere(def, groups.where, params)} GROUP BY ${bucket} ORDER BY ${printBucketOrder(groups.order, "count(*)", bucket)} LIMIT ${groups.limit + 1}`,
     values: params.values,
   };
 }
 
-function labelOf(def: SqlGridDef, field: BaseFieldDef): string | null {
-  return field.lookup
-    ? `min(${column(requireField(def, field.lookup.labelField).key)})::text`
-    : null;
+export function buildGroupSql(def: SqlGridDef, query: QueryState): SqlQuery {
+  return printGroupSql(def, buildGroupsQuery(def, query));
 }
 
-function printKeepOrder(count: string, value: string): string {
-  return GROUP_KEEP_ORDER.map(
-    (key) =>
-      `${key.by === "count" ? count : value} ${key.direction === "asc" ? "ASC" : "DESC"}`,
-  ).join(", ");
+export interface SqlLookup {
+  relation: string;
+  value: string;
+  label: string;
 }
 
-// Two levels are one statement: every pair is counted, each parent's count and sums are summed over all its pairs, and only the largest parents and, under each, the largest children are kept.
-export function buildGroupSql(
+// A value with no lookup relation is read off the grid's own relation, labelled by the field's lookup label, each value once with its smallest label.
+export function printOptionsSql(
   def: SqlGridDef,
-  query: QueryState,
-  limit: number = GROUP_LIMIT,
+  options: OptionsQuery,
+  lookup: SqlLookup | null,
 ): SqlQuery {
-  assertValidRead(def, query);
-  const [key, subkey] = query.group;
-  if (key === undefined) {
-    throw new SourceError("invalid_value", {
-      field: "group",
-    });
-  }
-  const field = requireField(def, key);
-  const { params, clauses } = filter(def, {
-    ...query,
-    group: [],
-    cursor: null,
-  });
-  const name = column(field.key);
-  const label = labelOf(def, field);
-  const sums = sumList(def);
-  const labelColumn = label ? `, ${label} AS label` : "";
-  if (subkey === undefined) {
-    return {
-      text: `SELECT ${name}::text AS value${labelColumn}, count(*)::float8 AS count${sums} FROM ${from(def)}${whereClause(clauses)} GROUP BY ${name} ORDER BY ${printKeepOrder("count(*)", name)} LIMIT ${limit + 1}`,
-      values: params.values,
-    };
-  }
-  const subfield = requireField(def, subkey);
-  const subname = column(subfield.key);
-  const sublabel = labelOf(def, subfield);
-  const totals = (def.totalFields ?? []).map(sumColumn);
-  const parentSums = totals
-    .map(
-      (total) =>
-        `, sum(pairs.${total}) OVER (PARTITION BY pairs.value_key) AS parent_${total}`,
-    )
-    .join("");
-  const pairs = `SELECT ${name} AS value_key, ${name}::text AS value${labelColumn}, ${subname} AS subvalue_key, ${subname}::text AS subvalue${sublabel ? `, ${sublabel} AS sublabel` : ""}, count(*)::float8 AS count${sums} FROM ${from(def)}${whereClause(clauses)} GROUP BY ${name}, ${subname}`;
-  const ranked = `SELECT pairs.*, sum(pairs.count) OVER (PARTITION BY pairs.value_key) AS parent_count${parentSums}, row_number() OVER (PARTITION BY pairs.value_key ORDER BY ${printKeepOrder("pairs.count", "pairs.subvalue_key")}) AS child_rank FROM (${pairs}) pairs`;
-  const ordered = `SELECT ranked.*, dense_rank() OVER (ORDER BY ${printKeepOrder("ranked.parent_count", "ranked.value_key")}) AS parent_rank FROM (${ranked}) ranked`;
+  const field = requireField(def, options.field);
+  const relation = identifier(lookup?.relation ?? def.relation);
+  const value = `o.${identifier(lookup?.value ?? options.field)}`;
+  const label = `o.${identifier(lookup?.label ?? options.label)}`;
+  const params = new Params();
+  const asked =
+    options.value === null
+      ? ""
+      : ` AND ${value} = ${params.add(normalizeOperand(field, options.value), field)}`;
+  const matched =
+    options.match === null
+      ? ""
+      : ` AND ${label}::text ILIKE ${likePlace(params, "contains", options.match)}`;
+  const present = (name: string) =>
+    `${name} IS NOT NULL AND ${name}::text <> ''`;
+  const labelled = label === value ? "" : ` AND ${present(label)}`;
+  const listed = `SELECT ${value}::text AS value, min(${label}::text ${TEXT_ORDER}) AS label FROM ${relation} o WHERE ${present(value)}${labelled}${asked}${matched} GROUP BY ${value}`;
   return {
-    text: `SELECT * FROM (${ordered}) grouped WHERE parent_rank <= ${limit + 1} AND child_rank <= ${limit} ORDER BY parent_rank, child_rank`,
+    text: `SELECT * FROM (${listed}) options ORDER BY options.label ${TEXT_ORDER}, options.value ${TEXT_ORDER} LIMIT ${options.limit}`,
     values: params.values,
   };
 }
@@ -534,14 +560,7 @@ export function toPageResult(
   rows: GridRow[],
   limit: number,
 ): PageResult {
-  const size = clampLimit(def, limit);
-  const hasNext = rows.length > size;
-  const page = hasNext ? rows.slice(0, size) : rows;
-  const last = page[page.length - 1];
-  if (!hasNext || !last) {
-    return { rows: page, nextCursor: null };
-  }
-  return { rows: page, nextCursor: toNextCursor(def, query, last) };
+  return toPage(def, query, buildRowsQuery(def, query, limit), rows);
 }
 
 // Postgres takes at most 65,535 bound values in one statement.

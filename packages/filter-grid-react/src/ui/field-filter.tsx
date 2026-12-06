@@ -59,6 +59,7 @@ import {
   toDefFilter,
   type GridFeatures,
   type GridFilter,
+  foldCase,
   fromDayBound,
   fromNumberBound,
   getFilterValueType,
@@ -1080,10 +1081,8 @@ export function useOfferedFilters(): Record<string, GridFilter> {
 }
 
 function searchOptions(options: FieldOption[], text: string): FieldOption[] {
-  const needle = text.trim().toLowerCase();
-  return options.filter((option) =>
-    option.label.toLowerCase().includes(needle),
-  );
+  const needle = foldCase(text.trim());
+  return options.filter((option) => foldCase(option.label).includes(needle));
 }
 
 function ChoiceFieldFilter({ field, def: filterDef }: FieldFilterProps) {

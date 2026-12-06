@@ -117,9 +117,16 @@ describe("a server grid", () => {
     ).toEqual(["status", "code"]);
   });
 
-  test("every column with a value in every row sorts, then-by leaves out the key, and the sort limit holds", () => {
-    expect(availability.sorts).toEqual(["id", "title", "amount", "created_at"]);
-    expect(CAPABILITIES.thenByFields).not.toContain("id");
+  test("every column but a list sorts, blank or not, the key is a then-by too, and the sort limit holds", () => {
+    expect(availability.sorts).toEqual([
+      "id",
+      "title",
+      "code",
+      "amount",
+      "created_at",
+      "status",
+    ]);
+    expect(CAPABILITIES.thenByFields).toContain("id");
     const mixed: QueryState = {
       ...base,
       sort: [
@@ -178,7 +185,7 @@ describe("a server grid", () => {
 });
 
 describe("a client grid", () => {
-  test("allows every operation and sorts every column, a list included", () => {
+  test("allows every operation and sorts every column but a list, as a server grid does", () => {
     const source = createMemoryDataSource(DEF, []);
     const availability = listAvailability(
       DEF,
@@ -186,7 +193,11 @@ describe("a client grid", () => {
       source.capabilities,
     );
     expect(availability.combineOr).toBe(true);
-    expect(availability.sorts).toEqual(FIELDS.map((field) => field.key));
+    expect(availability.sorts).toEqual(
+      FIELDS.filter((field) => field.type !== "array").map(
+        (field) => field.key,
+      ),
+    );
     expect(availability.filters.code.every((entry) => entry.available)).toBe(
       true,
     );

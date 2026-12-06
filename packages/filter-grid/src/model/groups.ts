@@ -6,7 +6,6 @@ import {
   type BaseGridDef,
   type GridRow,
   type GridValue,
-  type SortDirection,
 } from "./grid-def.ts";
 import {
   TEXT_MAX_LENGTH,
@@ -19,10 +18,20 @@ import { toProblem, type Problem } from "./problems.ts";
 import { createQueryStore } from "./query-store.ts";
 import { createRowStore, type RowStore } from "./row-store.ts";
 import { createStore } from "./store.ts";
+import {
+  BLANK_GROUP,
+  compareBuckets,
+  GROUP_KEEP_ORDER,
+  GROUP_LIMIT,
+  type BucketOrder,
+} from "./query-object.ts";
+import { compareText } from "./text-order.ts";
+
+export { BLANK_GROUP, GROUP_KEEP_ORDER, GROUP_LIMIT };
+
+export type GroupKeepKey = BucketOrder;
 
 export const GROUP_PAGE_SIZE = 50;
-export const GROUP_LIMIT = 200;
-export const BLANK_GROUP = "_empty";
 
 export interface GroupNode {
   key: string;
@@ -30,6 +39,7 @@ export interface GroupNode {
   header: GroupHeader;
   averages: Record<string, number | null> | null;
   children: GroupNode[] | null;
+  truncated: boolean;
   expanded: boolean;
   rows: GridRow[];
   hasNext: boolean;
@@ -131,24 +141,12 @@ export function toGroupValue(
   return text;
 }
 
-export interface GroupKeepKey {
-  by: "count" | "value";
-  direction: SortDirection;
-}
-
-// Past GROUP_LIMIT every source keeps the largest groups, ties by value in its own ascending order, and cuts in the database where it has one; sortGroups then puts the kept ones in display order.
-export const GROUP_KEEP_ORDER: GroupKeepKey[] = [
-  { by: "count", direction: "desc" },
-  { by: "value", direction: "asc" },
-];
-
+// Past GROUP_LIMIT every source keeps the largest groups, ties by value in text order, and cuts in the database where it has one; sortGroups then puts the kept ones in display order.
 export function keepGroups(
   groups: GroupHeader[],
   limit: number = GROUP_LIMIT,
 ): GroupHeader[] {
-  return [...groups]
-    .sort((a, b) => b.count - a.count || a.value.localeCompare(b.value))
-    .slice(0, limit);
+  return [...groups].sort(compareBuckets(GROUP_KEEP_ORDER)).slice(0, limit);
 }
 
 export function sortGroups(
@@ -159,7 +157,7 @@ export function sortGroups(
   const options = getField(def, key)?.options;
   if (!options) {
     return [...groups].sort(
-      (a, b) => b.count - a.count || a.value.localeCompare(b.value),
+      (a, b) => b.count - a.count || compareText(a.value, b.value),
     );
   }
   const order = (value: string) => {
@@ -170,24 +168,18 @@ export function sortGroups(
 }
 
 function closedGroup(
-  def: BaseGridDef,
   group: string[],
   header: GroupHeader,
   parent: string[],
 ): GroupNode {
   const path = [...parent, header.value];
-  const nested = group[path.length];
   return {
     key: toGroupKey(path, group.length),
     path,
     header,
     averages: listAverages(header.sums, header.count),
-    children:
-      nested === undefined
-        ? null
-        : sortGroups(def, nested, header.children ?? []).map((child) =>
-            closedGroup(def, group, child, path),
-          ),
+    children: null,
+    truncated: false,
     expanded: false,
     rows: [],
     hasNext: false,
@@ -265,13 +257,46 @@ export function createGroupStore(
         loaded: true,
         truncated: result.truncated,
         groups: sortGroups(def, query.group[0] ?? "", result.groups).map(
-          (header) => closedGroup(def, query.group, header, []),
+          (header) => closedGroup(query.group, header, []),
         ),
       });
     } catch (error) {
       if (!controller.signal.aborted && !isAbort(error)) {
         store.set({ ...store.get(), status: "error", error: toProblem(error) });
       }
+    }
+  };
+
+  const expanding = new Set<AbortController>();
+
+  // A parent's children are one request of their own, the next key under the parent's filters, as a server-side row model loads one level at a time.
+  const loadChildren = async (group: GroupNode) => {
+    const controller = new AbortController();
+    expanding.add(controller);
+    patchGroup(group.key, { expanded: true, status: "loading", error: null });
+    const childQuery: QueryState = {
+      ...getGroupQuery(def, query, group.path),
+      group: query.group.slice(group.path.length),
+    };
+    try {
+      const result = await source.fetchGroups(childQuery, controller.signal);
+      if (controller.signal.aborted) {
+        return;
+      }
+      patchGroup(group.key, {
+        status: "idle",
+        error: null,
+        truncated: result.truncated,
+        children: sortGroups(def, childQuery.group[0] ?? "", result.groups).map(
+          (header) => closedGroup(query.group, header, group.path),
+        ),
+      });
+    } catch (error) {
+      if (!controller.signal.aborted && !isAbort(error)) {
+        patchGroup(group.key, { status: "error", error: toProblem(error) });
+      }
+    } finally {
+      expanding.delete(controller);
     }
   };
 
@@ -307,6 +332,9 @@ export function createGroupStore(
         readers -= 1;
         if (readers === 0) {
           pending?.abort();
+          for (const controller of expanding) {
+            controller.abort();
+          }
         }
       };
     },
@@ -317,6 +345,10 @@ export function createGroupStore(
       }
       if (group.expanded || group.children) {
         patchGroup(key, { expanded: !group.expanded });
+        return;
+      }
+      if (group.path.length < query.group.length) {
+        void loadChildren(group);
         return;
       }
       const rowStore = openRowStore(group);

@@ -60,7 +60,7 @@ describe("buildPageSql", () => {
       expect(statement.text).toContain("t.note ILIKE $1");
     }
     expect(buildPageSql(TEST_DEF, query, 10).text).toContain(
-      "ORDER BY t.name ASC, t.id ASC",
+      "ORDER BY t.name COLLATE pg_c_utf8 ASC, t.id ASC",
     );
   });
 
@@ -251,9 +251,6 @@ describe("counts and totals", () => {
     expect(buildCappedCountSql(TEST_DEF, BASE).text).toBe(
       "SELECT count(*)::int AS count FROM (SELECT 1 FROM things t LIMIT 10001) capped",
     );
-    expect(buildCappedCountSql({ ...TEST_DEF, countCap: 50 }, BASE).text).toBe(
-      "SELECT count(*)::int AS count FROM (SELECT 1 FROM things t LIMIT 51) capped",
-    );
   });
 
   test("the totals sum every total field over every matching row", () => {
@@ -279,7 +276,7 @@ describe("counts and totals", () => {
       ],
     };
     expect(buildFacetSql(TEST_DEF, query, "status")).toEqual({
-      text: "SELECT t.status::text AS value, count(*)::float8 AS count, coalesce(sum(t.total), 0)::float8 AS total_sum, coalesce(sum(t.number), 0)::float8 AS number_sum FROM things t WHERE t.region = $1::text GROUP BY t.status",
+      text: "SELECT NULLIF(t.status, '')::text AS value, count(*)::float8 AS count, coalesce(sum(t.total), 0)::float8 AS total_sum, coalesce(sum(t.number), 0)::float8 AS number_sum FROM things t WHERE t.region = $1::text GROUP BY NULLIF(t.status, '') ORDER BY count(*) DESC, NULLIF(t.status, '')::text COLLATE pg_c_utf8 ASC NULLS LAST",
       values: ["north"],
     });
   });
@@ -629,17 +626,41 @@ describe("the SQL of each operator", () => {
 });
 
 describe("a nullable sort column", () => {
-  test("is refused before any SQL, even when an index sorts by it", () => {
-    const def = {
-      ...TEST_DEF,
-    };
-    expect(() =>
-      buildPageSql(
-        def,
-        { ...defaultQuery(def), sort: [{ field: "note", direction: "asc" }] },
-        10,
-      ),
-    ).toThrow("sort_nullable field=note");
+  test("sorts its blanks last ascending and first descending, and pages past them by a spelled-out keyset", () => {
+    const asc = buildPageSql(
+      TEST_DEF,
+      {
+        ...defaultQuery(TEST_DEF),
+        sort: [{ field: "note", direction: "asc" }],
+      },
+      10,
+    );
+    expect(asc.text).toEndWith(
+      "ORDER BY t.note COLLATE pg_c_utf8 ASC NULLS LAST, t.id ASC LIMIT 11",
+    );
+    const desc = buildPageSql(
+      TEST_DEF,
+      {
+        ...defaultQuery(TEST_DEF),
+        sort: [{ field: "note", direction: "desc" }],
+      },
+      10,
+    );
+    expect(desc.text).toEndWith(
+      "ORDER BY t.note COLLATE pg_c_utf8 DESC NULLS FIRST, t.id DESC LIMIT 11",
+    );
+    const pastBlank = buildPageSql(
+      TEST_DEF,
+      {
+        ...defaultQuery(TEST_DEF),
+        sort: [{ field: "note", direction: "asc" }],
+        cursor: encodeCursor([null, ID]),
+      },
+      10,
+    );
+    expect(pastBlank.text).toContain(
+      "WHERE t.note IS NULL AND t.id > $1::uuid",
+    );
   });
 });
 

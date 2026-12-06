@@ -282,6 +282,8 @@
     "unsupported": "This grid does not answer that request.",
     "internal": "The query failed.",
     "request_failed": "The request failed.",
+    "unsupported_character": "This grid cannot search for {character}.",
+    "no_option_lookup": "{label} has no options to list.",
     "sort_limit": "A sort takes no more columns.",
     "edit_mode": "Leave Edit mode to change this.",
     "unavailable": "Not available with the current query.",

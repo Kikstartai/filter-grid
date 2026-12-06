@@ -11,7 +11,6 @@ import { getSqlExecutor } from "../src/lib/pg-executor";
 const ORACLE_DEF: SqlGridDef = {
   ...ORDERS_SERVER_DEF,
   statementTimeoutMs: 30_000,
-  pageLimit: 1000,
 };
 
 export const ORDERS_ROWS_PATH = `${new URL(process.env.NEXT_PUBLIC_FILTER_GRID_DATA_API_URL ?? "http://data.api/rest/v1").pathname}/${ORDERS_RELATION}`;

@@ -94,12 +94,10 @@ describe("the functions", () => {
 
   test("a feature the def cannot answer is absent, and edits only with the edit option", () => {
     const { execute } = recordingExecutor([]);
-    const bare = createSqlSource(
-      { ...TEST_DEF, totalFields: [], exportLimit: 0 },
-      execute,
-    );
+    const bare = createSqlSource({ ...TEST_DEF, totalFields: [] }, execute);
     expect(bare.totals).toBeUndefined();
-    expect(bare.export).toBeUndefined();
+    expect(bare.export).toBeFunction();
+    expect(bare.options).toBeFunction();
     expect(bare.saveEdits).toBeUndefined();
     expect(bare.changeLane).toBeUndefined();
     const editing = createSqlSource(TEST_DEF, execute, {
@@ -222,5 +220,41 @@ describe("through createGridSource", () => {
       "WHERE t.status = $1::text AND t.name <> $2::text AND t.name ILIKE $3 ORDER BY t.total ASC, t.id ASC",
     );
     expect(sent[0].values).toEqual(["open", "Ann", "%smith%"]);
+  });
+});
+
+describe("options", () => {
+  test("a field's options are its distinct values, labelled, matched past the minimum length, in label order, to the limit", async () => {
+    const { execute, sent } = recordingExecutor([
+      { value: "Acme", label: "Acme" },
+    ]);
+    const { options } = createSqlSource(TEST_DEF, execute);
+    expect(await options?.("name", { query: "ac" }, signal)).toEqual([
+      { value: "Acme", label: "Acme" },
+    ]);
+    expect(sent[0]).toEqual({
+      text: "SELECT * FROM (SELECT o.name::text AS value, min(o.name::text COLLATE pg_c_utf8) AS label FROM things o WHERE o.name IS NOT NULL AND o.name::text <> '' AND o.name::text ILIKE $1 GROUP BY o.name) options ORDER BY options.label COLLATE pg_c_utf8, options.value COLLATE pg_c_utf8 LIMIT 20",
+      values: ["%ac%"],
+    });
+    await options?.("name", { query: "a" }, signal);
+    expect(sent[1].text).not.toContain("ILIKE");
+  });
+
+  test("a lookup reads another relation, a value asks for one option, and declared options never reach the database", async () => {
+    const { execute, sent } = recordingExecutor([]);
+    const { options } = createSqlSource(TEST_DEF, execute, {
+      lookups: { name: { relation: "people", value: "name", label: "title" } },
+    });
+    await options?.("name", { value: "Ann" }, signal);
+    expect(sent[0].text).toContain(
+      "FROM people o WHERE o.name IS NOT NULL AND o.name::text <> '' AND o.title IS NOT NULL AND o.title::text <> '' AND o.name = $1::text GROUP BY o.name",
+    );
+    expect(sent[0].text).toEndWith("LIMIT 1");
+    expect(sent[0].values).toEqual(["Ann"]);
+    const declared = await options?.("status", { query: "op" }, signal);
+    expect(
+      (declared as { value: string }[]).map((option) => option.value),
+    ).toEqual(["open"]);
+    expect(sent).toHaveLength(1);
   });
 });

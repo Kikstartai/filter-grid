@@ -1,28 +1,33 @@
 import {
-  buildKeysetCondition,
-  buildQueryCondition,
   expandRow,
   getField,
-  GROUP_KEEP_ORDER,
-  listOrderKeys,
-  validateRead,
+  holdsText,
   listReadFields,
+  normalizeOperand,
   resolveKeyField,
   SourceError,
+  type AndCondition,
   type BaseFieldDef,
   type BaseGridDef,
-  type AndCondition,
+  type BucketKey,
+  type BucketOrder,
   type Condition,
+  type CountQuery,
+  type FacetsQuery,
+  type GroupsQuery,
   type NotCondition,
+  type OptionsQuery,
   type OrCondition,
-  type QueryState,
   type RowCondition,
+  type RowsQuery,
   type TextMatch,
+  type TotalsQuery,
 } from "@kikstart/filter-grid";
 
 export interface PostgrestOrder {
   column: string;
   ascending: boolean;
+  nullsFirst: boolean;
 }
 
 export interface PostgrestRead {
@@ -55,8 +60,11 @@ function arrayLiteral(values: string[]): string {
   return `{${values.map(quote).join(",")}}`;
 }
 
-// The pattern's own wildcards are escaped, so a percent sign or an underscore in what the user typed is plain text.
+// PostgREST reads every * in a like pattern as a wildcard and has no escape for it, so a text match holding one cannot be literal and is refused.
 function likePattern(value: string, before: boolean, after: boolean): string {
+  if (value.includes("*")) {
+    throw new SourceError("unsupported_character", { character: "*" });
+  }
   const escaped = value.replace(/[\\%_]/g, (match) => `\\${match}`);
   return quote(`${before ? "*" : ""}${escaped}${after ? "*" : ""}`);
 }
@@ -166,25 +174,23 @@ function printTerm(def: BaseGridDef, condition: Condition): string {
 
 function printConditions(
   def: BaseGridDef,
-  condition: Condition | null,
+  conditions: (Condition | null)[],
 ): string[] {
-  if (condition === null) {
-    return [];
-  }
-  const parts = condition.type === "and" ? condition.conditions : [condition];
-  return parts.map((part) => printTerm(def, part));
+  return conditions.flatMap((condition) => {
+    if (condition === null) {
+      return [];
+    }
+    const parts = condition.type === "and" ? condition.conditions : [condition];
+    return parts.map((part) => printTerm(def, part));
+  });
 }
 
-export function listConditions(def: BaseGridDef, query: QueryState): string[] {
-  const problem = validateRead(def, query);
-  if (problem) {
-    throw new SourceError(problem.code, problem.params);
-  }
-  return printConditions(def, buildQueryCondition(def, query));
-}
-
-export function toWhere(conditions: string[]): string | null {
-  return conditions.length === 0 ? null : and(conditions);
+export function printWhere(
+  def: BaseGridDef,
+  ...conditions: (Condition | null)[]
+): string | null {
+  const parts = printConditions(def, conditions);
+  return parts.length === 0 ? null : and(parts);
 }
 
 export function selectColumns(def: BaseGridDef): string {
@@ -193,24 +199,32 @@ export function selectColumns(def: BaseGridDef): string {
     .join(",");
 }
 
-export function buildPageRead(
+// A text column orders by its own collation, which PostgREST cannot override, so the application declares a sortable text column COLLATE pg_c_utf8.
+export function printRowsRead(
   def: BaseGridDef,
-  query: QueryState,
-  limit: number,
+  rows: RowsQuery,
 ): PostgrestRead {
-  const conditions = [
-    ...listConditions(def, query),
-    ...printConditions(def, buildKeysetCondition(def, query)),
-  ];
-  const keys = listOrderKeys(def, query);
   return {
     select: selectColumns(def),
-    where: toWhere(conditions),
-    order: keys.map((key) => ({
-      column: column(key.field.key),
-      ascending: key.direction === "asc",
+    where: printWhere(def, rows.where, rows.after),
+    order: rows.order.map((term) => ({
+      column: column(requireField(def, term.field).key),
+      ascending: term.direction === "asc",
+      nullsFirst: term.nulls === "first",
     })),
-    limit: limit + 1,
+    limit: rows.limit + 1,
+  };
+}
+
+export function printCountRead(
+  def: BaseGridDef,
+  counted: CountQuery,
+): PostgrestRead {
+  return {
+    select: column(resolveKeyField(def)),
+    where: printWhere(def, counted.where),
+    order: [],
+    limit: 0,
   };
 }
 
@@ -218,75 +232,106 @@ export function sumAlias(field: string): string {
   return `${column(field)}_sum`;
 }
 
-function sumList(def: BaseGridDef): string[] {
-  return (def.totalFields ?? []).map(
-    (key) => `${sumAlias(key)}:${column(key)}.sum()`,
-  );
+function sumList(sums: string[]): string[] {
+  return sums.map((key) => `${sumAlias(key)}:${column(key)}.sum()`);
 }
 
-export function buildTotalRead(
+export function printTotalsRead(
   def: BaseGridDef,
-  query: QueryState,
+  totals: TotalsQuery,
 ): PostgrestRead {
   return {
-    select: ["count()", ...sumList(def)].join(","),
-    where: toWhere(listConditions(def, query)),
+    select: ["count()", ...sumList(totals.sums)].join(","),
+    where: printWhere(def, totals.where),
     order: [],
     limit: null,
   };
 }
 
-// Each field is counted under the other filters and never its own, so a facet shows what picking another of its values would give.
-export function buildFacetRead(
+// PostgREST groups by the column as it is, so a facet's null and empty buckets arrive apart and the source merges them.
+export function printFacetRead(
   def: BaseGridDef,
-  query: QueryState,
-  key: string,
+  facets: FacetsQuery,
 ): PostgrestRead {
-  const others: QueryState = {
-    ...query,
-    filters: query.filters.filter((item) => item.field !== key),
-    group: [],
-    cursor: null,
-  };
-  return {
-    select: [`value:${column(key)}`, "count()", ...sumList(def)].join(","),
-    where: toWhere(listConditions(def, others)),
-    order: [],
-    limit: null,
-  };
-}
-
-function labelColumn(def: BaseGridDef, key: string, alias: string): string[] {
-  const field = requireField(def, key);
-  return field.lookup
-    ? [`${alias}:${column(field.lookup.labelField)}.min()`]
-    : [];
-}
-
-// PostgREST orders by the count() aggregate and cuts with limit, so the database counts, orders and keeps the largest groups of the query's first group field.
-export function buildGroupRead(
-  def: BaseGridDef,
-  query: QueryState,
-  limit: number,
-): PostgrestRead {
-  const [key] = query.group;
-  if (key === undefined) {
-    throw new SourceError("invalid_value", { field: "group" });
-  }
-  const name = column(key);
   return {
     select: [
-      `value:${name}`,
-      ...labelColumn(def, key, "label"),
+      `value:${column(facets.field.field)}`,
       "count()",
-      ...sumList(def),
+      ...sumList(facets.sums),
     ].join(","),
-    where: toWhere(listConditions(def, { ...query, group: [], cursor: null })),
-    order: GROUP_KEEP_ORDER.map((order) => ({
-      column: order.by === "count" ? "count" : name,
-      ascending: order.direction === "asc",
-    })),
-    limit,
+    where: printWhere(def, facets.where),
+    order: [],
+    limit: null,
+  };
+}
+
+function labelColumn(key: BucketKey): string[] {
+  return key.label ? [`label:${column(key.label)}.min()`] : [];
+}
+
+const BLANK_TEXT = '""';
+
+function blankTerm(key: BucketKey): string {
+  const name = column(key.field);
+  return key.emptyIsBlank
+    ? `or(${name}.is.null,${name}.eq.${BLANK_TEXT})`
+    : `${name}.is.null`;
+}
+
+function presentTerm(key: BucketKey): string {
+  const name = column(key.field);
+  return key.emptyIsBlank
+    ? `and(${name}.not.is.null,${name}.neq.${BLANK_TEXT})`
+    : `${name}.not.is.null`;
+}
+
+function withTerm(where: string | null, term: string): string {
+  return where === null ? term : and([where, term]);
+}
+
+function printBucketOrder(
+  key: BucketKey,
+  order: BucketOrder[],
+): PostgrestOrder[] {
+  return order.map((item) => ({
+    column: item.by === "count" ? "count" : column(key.field),
+    ascending: item.direction === "asc",
+    nullsFirst: item.direction === "desc",
+  }));
+}
+
+// PostgREST orders by the count() aggregate and cuts with limit, so the database counts, orders and keeps the largest groups; the blank rows are read apart, since null and empty text are one bucket that PostgREST would count as two.
+export function printGroupRead(
+  def: BaseGridDef,
+  groups: GroupsQuery,
+): PostgrestRead {
+  const where = printWhere(def, groups.where);
+  return {
+    select: [
+      `value:${column(groups.by.field)}`,
+      ...labelColumn(groups.by),
+      "count()",
+      ...sumList(groups.sums),
+    ].join(","),
+    where: withTerm(where, presentTerm(groups.by)),
+    order: printBucketOrder(groups.by, groups.order),
+    limit: groups.limit + 1,
+  };
+}
+
+export function printBlankGroupRead(
+  def: BaseGridDef,
+  groups: GroupsQuery,
+): PostgrestRead {
+  return {
+    select: [
+      ...labelColumn(groups.by),
+      "count()",
+      ...sumList(groups.sums),
+    ].join(","),
+    where: withTerm(printWhere(def, groups.where), blankTerm(groups.by)),
+    order: [],
+    limit: null,
   };
 }
 
@@ -294,35 +339,48 @@ export interface PostgrestLookup {
   relation: string;
   value: string;
   label: string;
-  order?: string;
 }
 
-export const OPTION_LIMIT = 20;
-const OPTION_TEXT_MIN = 2;
-const OPTION_TEXT_MAX = 80;
-
-// The filter goes through a logic tree, the one place PostgREST reads a quoted value.
-export function buildOptionRead(
-  lookup: PostgrestLookup,
-  search: { value?: string; query?: string },
+// PostgREST cannot order by a min() label, so a field labelled by another column reads its options from a lookup relation with one row per value.
+export function printOptionsRead(
+  def: BaseGridDef,
+  options: OptionsQuery,
+  lookup: PostgrestLookup | null,
 ): PostgrestRead {
-  const value = column(lookup.value);
-  const label = column(lookup.label);
-  const base = {
-    relation: lookup.relation,
-    select: `value:${value},label:${label}`,
-    order: [{ column: column(lookup.order ?? lookup.label), ascending: true }],
-  };
-  if (search.value !== undefined) {
-    return { ...base, where: `${value}.eq.${quote(search.value)}`, limit: 1 };
+  const field = requireField(def, options.field);
+  if (lookup === null && options.label !== options.field) {
+    throw new SourceError("no_option_lookup", { field: options.field });
   }
-  const text = (search.query ?? "").trim().slice(0, OPTION_TEXT_MAX);
-  if (text.length < OPTION_TEXT_MIN) {
-    return { ...base, where: null, limit: OPTION_LIMIT };
+  const value = column(lookup?.value ?? options.field);
+  const label = column(lookup?.label ?? options.label);
+  const terms = holdsText(field)
+    ? [`${value}.not.is.null`, `${value}.neq.${BLANK_TEXT}`]
+    : [`${value}.not.is.null`];
+  if (label !== value) {
+    terms.push(`${label}.not.is.null`, `${label}.neq.${BLANK_TEXT}`);
   }
+  if (options.value !== null) {
+    terms.push(`${value}.eq.${quote(normalizeOperand(field, options.value))}`);
+  }
+  if (options.match !== null) {
+    terms.push(`${label}.ilike.${likePattern(options.match, true, true)}`);
+  }
+  const ascending = (name: string): PostgrestOrder => ({
+    column: name,
+    ascending: true,
+    nullsFirst: false,
+  });
   return {
-    ...base,
-    where: `${label}.ilike.${likePattern(text, true, true)}`,
-    limit: OPTION_LIMIT,
+    relation: lookup?.relation,
+    select:
+      lookup === null
+        ? `value:${value},count()`
+        : `value:${value},label:${label}`,
+    where: and(terms),
+    order:
+      label === value
+        ? [ascending(value)]
+        : [ascending(label), ascending(value)],
+    limit: options.limit,
   };
 }

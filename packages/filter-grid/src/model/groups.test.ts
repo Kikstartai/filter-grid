@@ -48,7 +48,7 @@ function header(value: string, count: number): GroupHeader {
 }
 
 const ROWS: GridRow[] = Array.from({ length: 12 }, (_, index) => ({
-  id: `row-${String(index).padStart(2, "0")}`,
+  id: `00000000-0000-7000-8000-0000000000${String(index).padStart(2, "0")}`,
   number: index,
   created_at: new Date(Date.UTC(2026, 0, 1 + index)).toISOString(),
   total: (index + 1) * 100,

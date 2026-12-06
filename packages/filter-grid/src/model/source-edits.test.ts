@@ -269,7 +269,9 @@ describe("patching the saved rows", () => {
   test("a save returns the rows it wrote, which patch in place in one emit and leave once they stop matching", async () => {
     const source = createMemoryDataSource(
       EDIT_DEF,
-      Array.from({ length: 7 }, (_, at) => row(`r${at}`, `Row ${at}`)),
+      Array.from({ length: 7 }, (_, at) =>
+        row(`00000000-0000-7000-8000-00000000000${at}`, `Row ${at}`),
+      ),
       { editable: ["title", "status"] },
     );
     const open: QueryState = {
@@ -286,14 +288,14 @@ describe("patching the saved rows", () => {
     await settle();
     expect(rows.getState().rows).toHaveLength(6);
     const result = await source.saveEdits([
-      edit("r5", "title", "Row 5b", "Row 5"),
-      edit("r1", "status", "done", "open"),
+      edit("00000000-0000-7000-8000-000000000005", "title", "Row 5b", "Row 5"),
+      edit("00000000-0000-7000-8000-000000000001", "status", "done", "open"),
     ]);
     expect(result.saved).toBe(true);
     const written = result.saved ? result.rows : [];
     expect(written.map((item) => [item.id, item.title, item.status])).toEqual([
-      ["r5", "Row 5b", "open"],
-      ["r1", "Row 1", "done"],
+      ["00000000-0000-7000-8000-000000000005", "Row 5b", "open"],
+      ["00000000-0000-7000-8000-000000000001", "Row 1", "done"],
     ]);
     let emits = 0;
     const heard = rows.watch(() => {
@@ -306,7 +308,9 @@ describe("patching the saved rows", () => {
     heard();
     expect(emits).toBe(1);
     expect(rows.getState()).toMatchObject({ status: "idle", pages: 3 });
-    expect(rows.getState().rows.map((item) => item.id)).not.toContain("r1");
+    expect(rows.getState().rows.map((item) => item.id)).not.toContain(
+      "00000000-0000-7000-8000-000000000001",
+    );
     expect(rows.getState().rows).toHaveLength(5);
     expect(rows.getState().rows.map((item) => item.title)).toContain("Row 5b");
     stop();

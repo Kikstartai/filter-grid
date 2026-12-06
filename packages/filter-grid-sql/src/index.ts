@@ -3,6 +3,7 @@ export {
   getGridCount,
   listFacetCounts,
   listGridGroups,
+  listGridOptions,
   listGridPage,
   listGridTotals,
   QUERY_CANCELED,
@@ -14,7 +15,6 @@ export {
 } from "./sql-source.ts";
 export {
   DEFAULT_SQL_LIMITS,
-  PAGE_LIMIT_MAX,
   resolveSqlLimits,
   type SqlGridDef,
   type SqlLimits,
@@ -22,6 +22,7 @@ export {
 export {
   identifier,
   isIdentifier,
+  type SqlLookup,
   type SqlQuery,
   type SqlValue,
 } from "./sql.ts";

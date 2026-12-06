@@ -1,15 +1,13 @@
+import { compareCellValues, readCellValue } from "./cell-value.ts";
 import {
   buildFilterCondition,
   buildQueryCondition,
   expandRow,
-  holdsText,
   type CompareOp,
   type Condition,
   type TextMatch,
 } from "./condition.ts";
 import {
-  isDateType,
-  isNumberType,
   listReadFields,
   type BaseFieldDef,
   type BaseGridDef,
@@ -17,6 +15,7 @@ import {
   type GridValue,
 } from "./grid-def.ts";
 import type { Filter, QueryState } from "./query-state.ts";
+import { foldCase } from "./text-order.ts";
 
 export type RowTest = (row: GridRow) => boolean;
 
@@ -24,15 +23,13 @@ type Truth = boolean | null;
 
 type RowTruth = (row: GridRow) => Truth;
 
-type Comparable = string | number;
-
-const COMPARE: Record<CompareOp, (a: Comparable, b: Comparable) => boolean> = {
-  eq: (a, b) => a === b,
-  neq: (a, b) => a !== b,
-  gt: (a, b) => a > b,
-  gte: (a, b) => a >= b,
-  lt: (a, b) => a < b,
-  lte: (a, b) => a <= b,
+const COMPARE: Record<CompareOp, (order: number) => boolean> = {
+  eq: (order) => order === 0,
+  neq: (order) => order !== 0,
+  gt: (order) => order > 0,
+  gte: (order) => order >= 0,
+  lt: (order) => order < 0,
+  lte: (order) => order <= 0,
 };
 
 const TEXT_MATCH: Record<TextMatch, (text: string, needle: string) => boolean> =
@@ -53,26 +50,10 @@ function readList(cell: GridValue | undefined): string[] | null {
   return Array.isArray(cell) ? cell : null;
 }
 
-// A row in the browser is loose data, so an empty text in a field of another type, or a value that does not read as its number or instant, is read as no value.
-function readValue(
-  field: BaseFieldDef,
-  cell: GridValue | undefined,
-): Comparable | null {
-  const text = readText(cell);
-  if (text === null || (text === "" && !holdsText(field))) {
-    return null;
-  }
-  if (isNumberType(field.type) || isDateType(field.type)) {
-    const read = isNumberType(field.type) ? Number(text) : Date.parse(text);
-    return Number.isNaN(read) ? null : read;
-  }
-  return text;
-}
-
 function isMissing(field: BaseFieldDef, cell: GridValue | undefined): boolean {
   return field.type === "array"
     ? readList(cell) === null
-    : readValue(field, cell) === null;
+    : readCellValue(field, cell) === null;
 }
 
 function compileAll(parts: RowTruth[]): RowTruth {
@@ -139,11 +120,13 @@ function compile(
       if (!field) {
         return () => null;
       }
-      const target = readValue(field, condition.value);
+      const target = readCellValue(field, condition.value);
       const test = COMPARE[condition.op];
       return (row) => {
-        const value = readValue(field, row[field.key]);
-        return value === null || target === null ? null : test(value, target);
+        const value = readCellValue(field, row[field.key]);
+        return value === null || target === null
+          ? null
+          : test(compareCellValues(value, target));
       };
     }
     case "row":
@@ -162,10 +145,14 @@ function compile(
       if (!field) {
         return () => null;
       }
-      const targets = condition.values.map((value) => readValue(field, value));
+      const targets = condition.values.flatMap(
+        (value) => readCellValue(field, value) ?? [],
+      );
       return (row) => {
-        const value = readValue(field, row[field.key]);
-        return value === null ? null : targets.includes(value);
+        const value = readCellValue(field, row[field.key]);
+        return value === null
+          ? null
+          : targets.some((target) => compareCellValues(value, target) === 0);
       };
     }
     case "has_any": {
@@ -182,11 +169,11 @@ function compile(
     }
     case "text": {
       const key = condition.field;
-      const needle = condition.value.toLowerCase();
+      const needle = foldCase(condition.value);
       const test = TEXT_MATCH[condition.match];
       return (row) => {
         const text = readText(row[key]);
-        return text === null ? null : test(text.toLowerCase(), needle);
+        return text === null ? null : test(foldCase(text), needle);
       };
     }
     default: {

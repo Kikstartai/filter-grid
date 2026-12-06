@@ -112,11 +112,10 @@ describe("the keyset condition", () => {
       buildKeysetCondition(DEF, sorted(sort, encodeCursor(["5"]))),
     ).toThrow("invalid_cursor");
     expect(() =>
-      buildKeysetCondition(
-        DEF,
-        sorted(sort, encodeCursor(["5", "9"])),
-        () => false,
-      ),
+      buildKeysetCondition(DEF, sorted(sort, encodeCursor(["five", "9"]))),
+    ).toThrow("invalid_cursor");
+    expect(() =>
+      buildKeysetCondition(DEF, sorted(sort, encodeCursor([null, "9"]))),
     ).toThrow("invalid_cursor");
   });
 

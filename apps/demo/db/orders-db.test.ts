@@ -3,6 +3,7 @@ import { Client, type Pool } from "pg";
 
 import {
   BLANK_GROUP,
+  getGroupQuery,
   createGridSource,
   defaultQuery,
   listSortableFields,
@@ -327,7 +328,7 @@ describe("summaries run live", () => {
   );
 
   test(
-    "two group levels equal a live GROUP BY, and a nullable field heads a blank group",
+    "two group levels, the second one request per parent, equal a live GROUP BY, and a nullable field heads a blank group",
     async () => {
       const query: QueryState = {
         ...BASE,
@@ -342,21 +343,26 @@ describe("summaries run live", () => {
       }>(
         "SELECT status_code AS status, channel, count(*)::float8 AS count FROM orders WHERE region = 'gauteng' GROUP BY status_code, channel",
       );
-      const pairs = grouped.groups.flatMap((group) =>
-        (group.children ?? []).map((child) => [
-          group.value,
-          child.value,
-          child.count,
-        ]),
-      );
+      const pairs: (string | number)[][] = [];
+      for (const group of grouped.groups) {
+        const children = await listGridGroups(OPEN, execute, {
+          ...getGroupQuery(OPEN, query, [group.value]),
+          group: ["channel"],
+        });
+        pairs.push(
+          ...children.groups.map((child) => [
+            group.value,
+            child.value,
+            child.count,
+          ]),
+        );
+        expect(group.count).toBe(
+          children.groups.reduce((sum, child) => sum + child.count, 0),
+        );
+      }
       expect(pairs.sort()).toEqual(
         live.rows.map((row) => [row.status, row.channel, row.count]).sort(),
       );
-      for (const group of grouped.groups) {
-        expect(group.count).toBe(
-          (group.children ?? []).reduce((sum, child) => sum + child.count, 0),
-        );
-      }
       const byAssignee = await listGridGroups(OPEN, execute, {
         ...BASE,
         filters: [anyOf("status_code", "failed")],

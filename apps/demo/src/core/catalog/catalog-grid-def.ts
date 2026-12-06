@@ -56,7 +56,7 @@ export const CATALOG_GRID_DEF: BaseGridDef = {
 
 export function listCatalogRows(): GridRow[] {
   return Array.from({ length: 60 }, (_, index) => ({
-    id: `item-${index + 1}`,
+    id: `00000000-0000-7000-8000-${String(index + 1).padStart(12, "0")}`,
     name: `${NAMES[index % NAMES.length]} ${Math.floor(index / NAMES.length) + 1}`,
     category: CATEGORIES[index % CATEGORIES.length].value,
     price: 250 + ((index * 137) % 900),

@@ -36,24 +36,18 @@ describe("buildGroupSql", () => {
       filters: [{ field: "status", op: "in", values: ["open"] }],
     });
     expect(sql.text).toBe(
-      "SELECT t.region::text AS value, count(*)::float8 AS count, coalesce(sum(t.total), 0)::float8 AS total_sum, coalesce(sum(t.number), 0)::float8 AS number_sum FROM things t WHERE t.status = $1::text GROUP BY t.region ORDER BY count(*) DESC, t.region ASC LIMIT 201",
+      "SELECT NULLIF(t.region, '')::text AS value, count(*)::float8 AS count, coalesce(sum(t.total), 0)::float8 AS total_sum, coalesce(sum(t.number), 0)::float8 AS number_sum FROM things t WHERE t.status = $1::text GROUP BY NULLIF(t.region, '')::text ORDER BY count(*) DESC, NULLIF(t.region, '')::text COLLATE pg_c_utf8 ASC NULLS LAST LIMIT 201",
     );
     expect(sql.values).toEqual(["open"]);
   });
 
-  test("two levels are one statement grouped by both fields", () => {
+  test("with two keys the statement groups by the first", () => {
     const sql = buildGroupSql(TEST_DEF, {
       ...BASE,
       group: ["status", "region"],
     });
-    expect(sql.text).toContain("t.region::text AS subvalue");
-    expect(sql.text).toContain("GROUP BY t.status, t.region");
-    expect(sql.text).toContain(
-      "sum(pairs.count) OVER (PARTITION BY pairs.value_key) AS parent_count",
-    );
-    expect(sql.text).toContain(
-      `parent_rank <= ${GROUP_LIMIT + 1} AND child_rank <= ${GROUP_LIMIT}`,
-    );
+    expect(sql.text).toContain("GROUP BY NULLIF(t.status, '')::text ORDER BY");
+    expect(sql.text).not.toContain("region");
   });
 
   test("a lookup field also reads its label", () => {
@@ -66,7 +60,7 @@ describe("buildGroupSql", () => {
       ),
     });
     expect(buildGroupSql(def, { ...BASE, group: ["region"] }).text).toContain(
-      "min(t.name)::text AS label",
+      "min(t.name::text COLLATE pg_c_utf8) AS label",
     );
   });
 
@@ -74,7 +68,7 @@ describe("buildGroupSql", () => {
     expect(
       buildGroupSql(TEST_DEF, { ...defaultQuery(TEST_DEF), group: ["status"] })
         .text,
-    ).toContain("GROUP BY t.status ORDER BY count(*) DESC");
+    ).toContain("GROUP BY NULLIF(t.status, '')::text ORDER BY count(*) DESC");
     expect(() => buildGroupSql(TEST_DEF, BASE)).toThrow(SourceError);
   });
 });
@@ -148,85 +142,25 @@ describe("live group headers", () => {
     ]);
   });
 
-  test("two levels nest the largest children under the largest parents, each parent its whole count and sums", async () => {
-    const pair = (
-      value: string,
-      subvalue: string,
-      count: number,
-      parent: [number, number],
-    ) => ({
-      value,
-      subvalue,
-      count,
-      total_sum: count * 10,
-      number_sum: count,
-      parent_count: parent[0],
-      parent_total_sum: parent[0] * 10,
-      parent_number_sum: parent[0],
-      parent_rank: parent[1],
-    });
+  test("with two keys it answers the first level only, and a parent's children are their own request", async () => {
     const { calls, execute } = answering(() => [
-      pair("open", "north", 5, [12, 1]),
-      pair("open", "south", 4, [12, 1]),
-      pair("done", "north", 2, [2, 2]),
+      { value: "open", count: 12, total_sum: 120, number_sum: 12 },
     ]);
     const result = await listGridGroups(TEST_DEF, execute, {
       ...BASE,
-      filters: [{ field: "created_at", op: "gt", value: "2026-01-01" }],
       group: ["status", "region"],
     });
     expect(calls).toHaveLength(1);
-    expect(result.truncated).toBe(false);
-    expect(
-      result.groups.map((group) => [
-        group.value,
-        group.count,
-        group.sums,
-        group.children?.map((child) => [child.value, child.count]),
-      ]),
-    ).toEqual([
-      [
-        "open",
-        12,
-        { total: 120, number: 12 },
-        [
-          ["north", 5],
-          ["south", 4],
-        ],
-      ],
-      ["done", 2, { total: 20, number: 2 }, [["north", 2]]],
-    ]);
-  });
-
-  test("a parent past the group limit is left out and flagged, and each level reads its own label", async () => {
-    const { execute } = answering(() => [
+    expect(calls[0].text).not.toContain("region");
+    expect(result.groups).toEqual([
       {
-        value: "a",
-        label: "Acme",
-        subvalue: "open",
-        sublabel: null,
-        count: 3,
-        parent_count: 3,
-        parent_rank: 1,
-      },
-      {
-        value: "z",
-        label: "Zed",
-        subvalue: "open",
-        sublabel: null,
-        count: 1,
-        parent_count: 1,
-        parent_rank: GROUP_LIMIT + 1,
+        value: "open",
+        label: null,
+        count: 12,
+        capped: false,
+        sums: { total: 120, number: 12 },
       },
     ]);
-    const result = await listGridGroups(TEST_DEF, execute, {
-      ...BASE,
-      group: ["status", "region"],
-    });
-    expect(result.truncated).toBe(true);
-    expect(result.groups.map((group) => group.value)).toEqual(["a"]);
-    expect(result.groups[0].label).toBe("Acme");
-    expect(result.groups[0].children?.[0].label).toBeNull();
   });
 });
 
@@ -249,6 +183,6 @@ describe("the source's groups", () => {
     const { groups } = createSqlSource(TEST_DEF, execute);
     await groups?.({ ...BASE, group: ["note"] }, signal);
     expect(calls).toHaveLength(1);
-    expect(calls[0].text).toContain("GROUP BY t.note");
+    expect(calls[0].text).toContain("GROUP BY NULLIF(t.note, '')::text");
   });
 });

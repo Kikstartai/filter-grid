@@ -53,7 +53,6 @@ export interface GroupHeader {
   count: number;
   capped: boolean;
   sums: Record<string, number> | null;
-  children?: GroupHeader[];
 }
 
 export interface GroupsResult {

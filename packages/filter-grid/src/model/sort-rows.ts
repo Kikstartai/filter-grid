@@ -1,74 +1,75 @@
 import {
-  getField,
+  compareCellValues,
+  readCellValue,
+  type CellValue,
+} from "./cell-value.ts";
+import {
   getSortField,
-  isDateType,
-  isNumberType,
+  resolveKeyField,
   type BaseFieldDef,
   type BaseGridDef,
   type GridRow,
-  type GridValue,
   type SortState,
-  readRowKey,
-  resolveKeyField,
 } from "./grid-def.ts";
-
-export function toComparable(
-  field: BaseFieldDef,
-  value: GridValue,
-): string | number | null {
-  if (value === null || value === "") {
-    return null;
-  }
-  if (Array.isArray(value)) {
-    return value.join(" ").toLowerCase();
-  }
-  if (isNumberType(field.type)) {
-    return Number(value);
-  }
-  if (isDateType(field.type)) {
-    return Date.parse(String(value));
-  }
-  return String(value).toLowerCase();
-}
-
-// NaN compares false with everything, so a value that does not read as a number or a date sorts as blank instead of scrambling the rows around it.
-function normalizeSortValue(
-  value: string | number | null,
-): string | number | null {
-  return Number.isNaN(value) ? null : value;
-}
-
-function compareValues(
-  a: string | number | null,
-  b: string | number | null,
-): number {
-  if (a === b) {
-    return 0;
-  }
-  if (a === null) {
-    return 1;
-  }
-  if (b === null) {
-    return -1;
-  }
-  return a < b ? -1 : 1;
-}
-
-function toKeyComparable(def: BaseGridDef): (row: GridRow) => string | number {
-  const field = getField(def, resolveKeyField(def));
-  return field && isNumberType(field.type)
-    ? (row) => Number(row[field.key])
-    : (row) => readRowKey(def, row);
-}
+import { toOrderTerm, type OrderTerm } from "./paging.ts";
 
 interface SortKey {
   field: BaseFieldDef;
   sign: number;
+  blankFirst: boolean;
 }
 
-function toSortKey(def: BaseGridDef, sort: SortState): SortKey | null {
-  const field = getSortField(def, sort.field);
-  return field ? { field, sign: sort.direction === "asc" ? 1 : -1 } : null;
+function toSortKeys(def: BaseGridDef, order: OrderTerm[]): SortKey[] {
+  return order.flatMap((term) => {
+    const field = getSortField(def, term.field);
+    return field
+      ? [
+          {
+            field,
+            sign: term.direction === "asc" ? 1 : -1,
+            blankFirst: term.nulls === "first",
+          },
+        ]
+      : [];
+  });
+}
+
+function compareKeyed(
+  keys: SortKey[],
+  a: (CellValue | null)[],
+  b: (CellValue | null)[],
+): number {
+  for (let at = 0; at < keys.length; at++) {
+    const left = a[at];
+    const right = b[at];
+    if (left === null || right === null) {
+      if (left !== right) {
+        return (left === null) === keys[at].blankFirst ? -1 : 1;
+      }
+      continue;
+    }
+    const order = compareCellValues(left, right);
+    if (order !== 0) {
+      return order * keys[at].sign;
+    }
+  }
+  return 0;
+}
+
+// The order every source gives: each type compared as Postgres compares it, text by code point, an empty text as ordinary text, and blanks where the order term puts them.
+export function orderRows(
+  def: BaseGridDef,
+  rows: GridRow[],
+  order: OrderTerm[],
+): GridRow[] {
+  const keys = toSortKeys(def, order);
+  return rows
+    .map((row) => ({
+      row,
+      values: keys.map((key) => readCellValue(key.field, row[key.field.key])),
+    }))
+    .sort((a, b) => compareKeyed(keys, a.values, b.values))
+    .map((keyed) => keyed.row);
 }
 
 export function sortRows(
@@ -76,29 +77,22 @@ export function sortRows(
   rows: GridRow[],
   sort: SortState[],
 ): GridRow[] {
-  const [lead, ...then] = sort;
-  const first = lead ? toSortKey(def, lead) : null;
-  if (!first) {
+  const known = sort.filter((item) => getSortField(def, item.field) !== null);
+  const [lead] = known;
+  if (!lead) {
     return rows;
   }
-  const keys = [first, ...then.flatMap((item) => toSortKey(def, item) ?? [])];
-  const keyOf = toKeyComparable(def);
-  return rows
-    .map((row) => ({
-      row,
-      key: keyOf(row),
-      values: keys.map((key) =>
-        normalizeSortValue(toComparable(key.field, row[key.field.key] ?? null)),
-      ),
-    }))
-    .sort((a, b) => {
-      for (let at = 0; at < keys.length; at++) {
-        const order = compareValues(a.values[at], b.values[at]);
-        if (order !== 0) {
-          return order * keys[at].sign;
-        }
-      }
-      return compareValues(a.key, b.key) * first.sign;
-    })
-    .map((keyed) => keyed.row);
+  const key = getSortField(def, resolveKeyField(def));
+  const order = [
+    ...known,
+    ...(key ? [{ field: key.key, direction: lead.direction }] : []),
+  ];
+  return orderRows(
+    def,
+    rows,
+    order.map((item) => {
+      const field = getSortField(def, item.field) as BaseFieldDef;
+      return toOrderTerm({ field, direction: item.direction });
+    }),
+  );
 }

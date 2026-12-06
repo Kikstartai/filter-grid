@@ -4,7 +4,6 @@ import {
   getSortField,
   listReadFields,
   listSearchFields,
-  resolveKeyField,
   type BaseFieldDef,
   type BaseGridDef,
 } from "./grid-def.ts";
@@ -71,9 +70,9 @@ export function isCombineOr(query: QueryState): boolean {
   return query.combine === "or" && query.filters.length > 1;
 }
 
-// A server grid pages by the last row's sort values, so a column that may be blank or holds a list never sorts one; a source holding every row sorts any column.
-function isSortable(field: BaseFieldDef, holdsAllRows: boolean): boolean {
-  return holdsAllRows || (!field.nullable && !isOverlapField(field));
+// A list has no order a reader would recognise, so a list field sorts in no source; a blank sorts last ascending and first descending everywhere.
+function isSortable(field: BaseFieldDef): boolean {
+  return !isOverlapField(field);
 }
 
 // A field sorts where the def marks it sortable, where the default order names it, or as manual order.
@@ -85,24 +84,21 @@ function isSortChoice(def: BaseGridDef, field: BaseFieldDef): boolean {
   );
 }
 
-function listSortFields(def: BaseGridDef, holdsAllRows: boolean): string[] {
+function listSortFields(def: BaseGridDef): string[] {
   return listReadFields(def)
     .filter(
       (field) =>
         getSortField(def, field.key) !== null &&
         isSortChoice(def, field) &&
-        isSortable(field, holdsAllRows),
+        isSortable(field),
     )
     .map((field) => field.key);
 }
 
-// Manual order is never one column of several, and a server grid's order already ends on the key.
-function listThenByFields(def: BaseGridDef, holdsAllRows: boolean): string[] {
-  const key = resolveKeyField(def);
+// Manual order is never one column of several.
+function listThenByFields(def: BaseGridDef): string[] {
   const reorder = getReorderField(def)?.key;
-  return listSortFields(def, holdsAllRows).filter(
-    (field) => field !== reorder && (holdsAllRows || field !== key),
-  );
+  return listSortFields(def).filter((field) => field !== reorder);
 }
 
 function listGridFilterOps(def: BaseGridDef): Record<string, FilterOp[]> {
@@ -170,8 +166,8 @@ function buildCapabilities(
   const groupOps = Object.fromEntries(
     groupable.map((field) => [field.key, listGroupOps(field)] as const),
   );
-  const sortFields = listSortFields(def, holdsAllRows);
-  const thenByFields = listThenByFields(def, holdsAllRows);
+  const sortFields = listSortFields(def);
+  const thenByFields = listThenByFields(def);
   const searchFields = listSearchFields(def);
   return {
     holdsAllRows,

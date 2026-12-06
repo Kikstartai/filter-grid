@@ -1,45 +1,59 @@
 import {
+  buildCountQuery,
+  buildExportQuery,
+  buildFacetsQuery,
+  buildGroupsQuery,
+  buildOptionsQuery,
+  buildRowsQuery,
+  buildTotalsQuery,
   encodeCsv,
   getField,
-  GROUP_LIMIT,
+  isCombineOr,
   isLaneEdit,
   isValidFieldValue,
   listEditableFields,
-  listExportFields,
   listFacetFields,
   resolveKeyField,
+  selectOptions,
   SourceError,
+  toBucketValue,
+  toCountResult,
   toGroupValue,
+  toPageResult,
   validateCellEdit,
   validateEditBatch,
+  validateExportSize,
+  type BaseFieldDef,
   type CellEdit,
   type CountResult,
   type EditFailure,
-  type GridFunctions,
-  type SaveEditsResult,
   type FacetCount,
+  type FieldOption,
+  type GridFunctions,
   type GridRow,
   type GroupHeader,
+  type GroupsQuery,
   type GroupsResult,
+  type OptionSearch,
   type PageResult,
   type QueryState,
+  type SaveEditsResult,
   type TotalResult,
   validateSearchFields,
 } from "@kikstart/filter-grid";
 
 import {
-  assertValidRead,
-  buildCappedCountSql,
-  buildExactCountSql,
-  buildFacetSql,
-  buildGroupSql,
-  buildPageSql,
   buildEditSql,
-  buildTotalSql,
   listEditFailures,
+  printCountSql,
+  printFacetSql,
+  printGroupSql,
+  printOptionsSql,
+  printRowsSql,
+  printTotalsSql,
   sumColumn,
-  toPageResult,
   type EditResultRow,
+  type SqlLookup,
   type SqlQuery,
 } from "./sql.ts";
 import { resolveSqlLimits, type SqlGridDef } from "./sql-def.ts";
@@ -55,16 +69,9 @@ export type SqlExecutor = <T extends object>(
 
 type SummedRow = Record<string, string | number | null>;
 
-function readSums(
-  def: SqlGridDef,
-  row: SummedRow,
-  prefix = "",
-): Record<string, number> {
+function readSums(sums: string[], row: SummedRow): Record<string, number> {
   return Object.fromEntries(
-    (def.totalFields ?? []).map((field) => [
-      field,
-      Number(row[`${prefix}${sumColumn(field)}`]),
-    ]),
+    sums.map((field) => [field, Number(row[sumColumn(field)])]),
   );
 }
 
@@ -79,8 +86,12 @@ export async function listGridPage(
   limit: number,
   signal?: AbortSignal,
 ): Promise<PageResult> {
-  const rows = await execute<GridRow>(buildPageSql(def, query, limit), signal);
-  return toPageResult(def, query, rows, limit);
+  const read = buildRowsQuery(def, query, limit);
+  const rows = await execute<GridRow>(
+    printRowsSql(def, read, isCombineOr(query)),
+    signal,
+  );
+  return toPageResult(def, query, read, rows);
 }
 
 export async function* walkGridPages(
@@ -108,23 +119,33 @@ export async function* walkGridPages(
   } while (cursor !== null && sent < maxRows);
 }
 
-// The result is counted up to the export limit before the first page is read, so an export too large to send is refused before a byte of it is.
+// Pages are read up to one row past the ceiling, and the walk refuses as soon as that row arrives, so a caller that buffers sends nothing of a refused export.
 export async function* walkExportPages(
   def: SqlGridDef,
   execute: SqlExecutor,
   query: QueryState,
   signal?: AbortSignal,
+  columns: string[] | null = null,
+  ceiling?: number,
 ): AsyncGenerator<GridRow[]> {
   const whole: QueryState = { ...query, group: [], cursor: null };
-  const limit = resolveSqlLimits(def).exportLimit;
-  const [row] = await execute<{ count: number }>(
-    buildCappedCountSql(def, whole, limit),
+  const exported = buildExportQuery(def, whole, columns, ceiling);
+  let read = 0;
+  for await (const rows of walkGridPages(
+    def,
+    execute,
+    whole,
+    Math.min(WALK_PAGE_SIZE, exported.ceiling + 1),
     signal,
-  );
-  if (row.count > limit) {
-    throw new SourceError("export_too_large", { limit });
+    exported.ceiling + 1,
+  )) {
+    read += rows.length;
+    const refused = validateExportSize(exported, read);
+    if (refused) {
+      throw refused;
+    }
+    yield rows;
   }
-  yield* walkGridPages(def, execute, whole, WALK_PAGE_SIZE, signal, limit);
 }
 
 export async function getGridCount(
@@ -134,23 +155,12 @@ export async function getGridCount(
   exact: boolean,
   signal?: AbortSignal,
 ): Promise<CountResult> {
-  assertValidRead(def, query);
-  if (exact) {
-    const [row] = await execute<{ count: number }>(
-      buildExactCountSql(def, query),
-      signal,
-    );
-    return { count: row.count, capped: false };
-  }
-  const cap = resolveSqlLimits(def).countCap;
+  const counted = buildCountQuery(def, query, exact);
   const [row] = await execute<{ count: number }>(
-    buildCappedCountSql(def, query, cap),
+    printCountSql(def, counted),
     signal,
   );
-  return {
-    count: Math.min(row.count, cap),
-    capped: row.count > cap,
-  };
+  return toCountResult(Number(row.count), counted.cap);
 }
 
 export async function listGridTotals(
@@ -159,14 +169,13 @@ export async function listGridTotals(
   query: QueryState,
   signal?: AbortSignal,
 ): Promise<TotalResult[]> {
-  assertValidRead(def, query);
-  const totals = def.totalFields ?? [];
-  if (totals.length === 0) {
+  const totalled = buildTotalsQuery(def, query);
+  if (totalled.sums.length === 0) {
     return [];
   }
-  const [row] = await execute<SummedRow>(buildTotalSql(def, query), signal);
-  const sums = readSums(def, row);
-  return totals.map((field) => ({
+  const [row] = await execute<SummedRow>(printTotalsSql(def, totalled), signal);
+  const sums = readSums(totalled.sums, row);
+  return totalled.sums.map((field) => ({
     field,
     available: true,
     sum: sums[field],
@@ -180,24 +189,20 @@ export async function listFacetCounts(
   query: QueryState,
   signal?: AbortSignal,
 ): Promise<FacetCount[]> {
-  assertValidRead(def, query);
   const perField = await Promise.all(
     listFacetFields(def).map(async ({ key }) => {
+      const faceted = buildFacetsQuery(def, query, key);
       const rows = await execute<SummedRow>(
-        buildFacetSql(def, query, key),
+        printFacetSql(def, faceted),
         signal,
       );
-      return rows.flatMap((row): FacetCount[] =>
-        row.value === null
-          ? []
-          : [
-              {
-                field: key,
-                value: String(row.value),
-                count: Number(row.count),
-                sums: readSums(def, row),
-              },
-            ],
+      return rows.map(
+        (row): FacetCount => ({
+          field: key,
+          value: toBucketValue(faceted.field, row.value),
+          count: Number(row.count),
+          sums: readSums(faceted.sums, row),
+        }),
       );
     }),
   );
@@ -210,7 +215,7 @@ interface GroupRow extends SummedRow {
 }
 
 function toGroupHeader(
-  def: SqlGridDef,
+  grouped: GroupsQuery,
   row: GroupRow,
   value: string,
 ): GroupHeader {
@@ -219,38 +224,8 @@ function toGroupHeader(
     label: readLabel(row.label),
     count: Number(row.count),
     capped: false,
-    sums: readSums(def, row),
+    sums: readSums(grouped.sums, row),
   };
-}
-
-function nestGroups(
-  def: SqlGridDef,
-  query: QueryState,
-  rows: GroupRow[],
-): GroupHeader[] {
-  const [key, subkey] = query.group;
-  const field = getField(def, key);
-  const subfield = getField(def, subkey);
-  const parents = new Map<string, GroupHeader>();
-  for (const row of rows) {
-    const value = toGroupValue(field, row.value);
-    const subvalue = toGroupValue(subfield, row.subvalue);
-    if (value === null || subvalue === null) {
-      continue;
-    }
-    const parent = parents.get(value) ?? {
-      ...toGroupHeader(def, row, value),
-      count: Number(row.parent_count),
-      sums: readSums(def, row, "parent_"),
-      children: [],
-    };
-    parent.children?.push({
-      ...toGroupHeader(def, row, subvalue),
-      label: readLabel(row.sublabel),
-    });
-    parents.set(value, parent);
-  }
-  return [...parents.values()];
 }
 
 export async function listGridGroups(
@@ -259,22 +234,39 @@ export async function listGridGroups(
   query: QueryState,
   signal?: AbortSignal,
 ): Promise<GroupsResult> {
-  const rows = await execute<GroupRow>(buildGroupSql(def, query), signal);
-  if (query.group.length > 1) {
-    const kept = rows.filter((row) => Number(row.parent_rank) <= GROUP_LIMIT);
-    return {
-      groups: nestGroups(def, query, kept),
-      truncated: kept.length < rows.length,
-    };
-  }
-  const field = getField(def, query.group[0]);
+  const grouped = buildGroupsQuery(def, query);
+  const rows = await execute<GroupRow>(printGroupSql(def, grouped), signal);
+  const field = getField(def, grouped.by.field);
   return {
-    groups: rows.slice(0, GROUP_LIMIT).flatMap((row) => {
+    groups: rows.slice(0, grouped.limit).flatMap((row) => {
       const value = toGroupValue(field, row.value);
-      return value === null ? [] : [toGroupHeader(def, row, value)];
+      return value === null ? [] : [toGroupHeader(grouped, row, value)];
     }),
-    truncated: rows.length > GROUP_LIMIT,
+    truncated: rows.length > grouped.limit,
   };
+}
+
+export async function listGridOptions(
+  def: SqlGridDef,
+  execute: SqlExecutor,
+  field: string,
+  search: OptionSearch,
+  lookups: Record<string, SqlLookup>,
+  signal?: AbortSignal,
+): Promise<FieldOption[]> {
+  const asked = buildOptionsQuery(def, field, search);
+  if (asked.fixed) {
+    return selectOptions(asked, asked.fixed);
+  }
+  const lookup = Object.hasOwn(lookups, field) ? lookups[field] : null;
+  const rows = await execute<FieldOption>(
+    printOptionsSql(def, asked, lookup),
+    signal,
+  );
+  return rows.map((row) => ({
+    value: String(row.value),
+    label: String(row.label),
+  }));
 }
 
 export interface SqlEditOptions {
@@ -285,6 +277,8 @@ export interface SqlEditOptions {
 
 export interface SqlSourceOptions {
   edit?: SqlEditOptions;
+  lookups?: Record<string, SqlLookup>;
+  exportCeiling?: number;
 }
 
 function isCanceled(error: unknown): boolean {
@@ -401,23 +395,31 @@ async function exportCsv(
   query: QueryState,
   columns: string[] | null,
   signal: AbortSignal,
+  ceiling?: number,
 ): Promise<string> {
-  const stray = columns?.find((key) => !getField(def, key));
-  if (stray !== undefined || columns?.length === 0) {
-    throw new SourceError("unknown_field", { field: stray ?? "columns" });
-  }
+  const exported = buildExportQuery(def, query, columns, ceiling);
   const rows: GridRow[] = [];
-  for await (const page of walkExportPages(def, execute, query, signal)) {
+  for await (const page of walkExportPages(
+    def,
+    execute,
+    query,
+    signal,
+    columns,
+    ceiling,
+  )) {
     rows.push(...page);
   }
-  return encodeCsv(listExportFields(def, columns ?? undefined), rows);
+  return encodeCsv(
+    exported.columns.map((key) => getField(def, key) as BaseFieldDef),
+    rows,
+  );
 }
 
 // The application's executor runs each statement; the grid's functions read through it and never write, unless the application passes edit.
 export function createSqlSource(
   def: SqlGridDef,
   given: SqlExecutor,
-  { edit }: SqlSourceOptions = {},
+  { edit, lookups = {}, exportCeiling }: SqlSourceOptions = {},
 ): GridFunctions {
   const unsearchable = validateSearchFields(def);
   if (unsearchable) {
@@ -444,13 +446,11 @@ export function createSqlSource(
             listFacetCounts(def, execute, query, signal),
         }
       : {}),
+    options: (field, search, signal) =>
+      listGridOptions(def, execute, field, search, lookups, signal),
     groups: (query, signal) => listGridGroups(def, execute, query, signal),
-    ...(limits.exportLimit > 0
-      ? {
-          export: ({ columns, ...query }, signal) =>
-            exportCsv(def, execute, query, columns, signal),
-        }
-      : {}),
+    export: ({ columns, ...query }, signal) =>
+      exportCsv(def, execute, query, columns, signal, exportCeiling),
     ...(edit
       ? { saveEdits: (edits) => saveSqlEdits(def, execute, edit, edits) }
       : {}),

@@ -150,7 +150,7 @@ const ORDERS_FUNCTIONS: GridFunctions = {
 | `count`       | a `CountInput` (the query plus `exact`), a signal     | `{ count, capped }`                                     | the count, lane counts, Exact count      |
 | `totals`      | the query, a signal                                   | one `{ field, available, sum, rows }` each              | the totals footer, group averages        |
 | `facets`      | the query, a signal                                   | `[{ field, value, count, sums }]`                       | `FacetPanel`                             |
-| `options`     | a field, `{ query?, value? }`, a signal               | `[{ value, label }]`                                    | a lookup field's picker and chip labels  |
+| `options`     | a field, `{ query?, values? }`, a signal              | `[{ value, label }]`                                    | a lookup field's picker and chip labels  |
 | `groups`      | the query, a signal                                   | `{ groups, truncated }`                                 | grouping                                 |
 | `export`      | an `ExportInput` (the query plus `columns`), a signal | the CSV text                                            | `ExportButton`                           |
 | `saveEdits`   | `[{ id, field, value, expected }]`                    | `{ saved: true, rows }` or `{ saved: false, failures }` | Edit mode, with the `editable` prop      |

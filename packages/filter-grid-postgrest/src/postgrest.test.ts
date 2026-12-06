@@ -653,7 +653,7 @@ describe("the source", () => {
     });
   });
 
-  test("an option lookup reads a known value, a typed text past the minimum length, or the first options, in label order", async () => {
+  test("an option lookup reads the known values in one read, a typed text past the minimum length, or the first options, in label order", async () => {
     const { client, calls } = createFakeClient(() => ({
       data: [{ value: "c1", label: "Acme #1" }],
       error: null,
@@ -667,7 +667,7 @@ describe("the source", () => {
     expect(await options?.("name", { query: "ac%" }, signal)).toEqual([
       { value: "c1", label: "Acme #1" },
     ]);
-    await options?.("name", { value: "c1" }, signal);
+    await options?.("name", { values: ["c1", "c2", "c1"] }, signal);
     await options?.("name", { query: "a" }, signal);
     const present =
       'pid.not.is.null,pid.neq."",full_name.not.is.null,full_name.neq.""';
@@ -694,9 +694,9 @@ describe("the source", () => {
       {
         relation: "people",
         select: "value:pid,label:full_name",
-        or: `and(${present},pid.eq."c1")`,
+        or: `and(${present},pid.in.("c1","c2"))`,
         order,
-        limit: 1,
+        limit: 2,
       },
       {
         relation: "people",

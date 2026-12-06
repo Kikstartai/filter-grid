@@ -1,6 +1,6 @@
 import type { DataSource } from "./data-source.ts";
 import { labelKey } from "./format.ts";
-import { getField, hasFixedValues } from "./grid-def.ts";
+import { getField, hasFixedValues, type FieldOption } from "./grid-def.ts";
 import type { QueryStore } from "./query-store.ts";
 import { createStore, type Listener } from "./store.ts";
 
@@ -16,39 +16,71 @@ export function createLabelStore(
 ): LabelStore {
   const labels = createStore<Record<string, string>>({});
   const requested = new Set<string>();
+  const pending = new Map<string, Set<string>>();
+  let scheduled = false;
   let started = false;
-  const remember = (field: string, value: string, label: string) => {
-    const key = labelKey(field, value);
-    if (labels.get()[key] !== label) {
-      labels.set({ ...labels.get(), [key]: label });
+  const rememberAll = (field: string, options: FieldOption[]) => {
+    const known = labels.get();
+    const changed = options.filter(
+      (option) => known[labelKey(field, option.value)] !== option.label,
+    );
+    if (changed.length > 0) {
+      labels.set({
+        ...known,
+        ...Object.fromEntries(
+          changed.map((option) => [
+            labelKey(field, option.value),
+            option.label,
+          ]),
+        ),
+      });
     }
   };
-  const resolve = async (field: string, value: string) => {
-    if (!source.features.options) {
-      return;
-    }
+  const resolve = async (field: string, values: string[]) => {
     try {
       const options = await source.fetchOptions(
         field,
-        { value },
+        { values },
         new AbortController().signal,
       );
-      const match = options.find((option) => option.value === value);
-      if (match) {
-        remember(field, value, match.label);
-      }
+      const asked = new Set(values);
+      rememberAll(
+        field,
+        options.filter((option) => asked.has(option.value)),
+      );
     } catch {
-      requested.delete(labelKey(field, value));
+      for (const value of values) {
+        requested.delete(labelKey(field, value));
+      }
+    }
+  };
+  // Every value asked for in one tick waits for the next microtask, so a field's missing labels are one request however many values the query holds.
+  const flush = () => {
+    scheduled = false;
+    const batches = [...pending];
+    pending.clear();
+    for (const [field, values] of batches) {
+      void resolve(field, [...values]);
     }
   };
   const request = (field: string, value: string) => {
     const key = labelKey(field, value);
-    if (!requested.has(key) && labels.get()[key] === undefined) {
-      requested.add(key);
-      void resolve(field, value);
+    if (requested.has(key) || labels.get()[key] !== undefined) {
+      return;
+    }
+    requested.add(key);
+    const values = pending.get(field) ?? new Set<string>();
+    values.add(value);
+    pending.set(field, values);
+    if (!scheduled) {
+      scheduled = true;
+      queueMicrotask(flush);
     }
   };
   const requestSelected = () => {
+    if (!source.features.options) {
+      return;
+    }
     for (const filter of store.getQuery().filters) {
       const field = getField(store.def, filter.field);
       if (field && !hasFixedValues(field) && "values" in filter) {
@@ -70,6 +102,6 @@ export function createLabelStore(
       }
       return labels.subscribe(listener);
     },
-    remember,
+    remember: (field, value, label) => rememberAll(field, [{ value, label }]),
   };
 }

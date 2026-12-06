@@ -240,17 +240,17 @@ describe("options", () => {
     expect(sent[1].text).not.toContain("ILIKE");
   });
 
-  test("a lookup reads another relation, a value asks for one option, and declared options never reach the database", async () => {
+  test("a lookup reads another relation, a list of values asks for those options in one read, and declared options never reach the database", async () => {
     const { execute, sent } = recordingExecutor([]);
     const { options } = createSqlSource(TEST_DEF, execute, {
       lookups: { name: { relation: "people", value: "name", label: "title" } },
     });
-    await options?.("name", { value: "Ann" }, signal);
+    await options?.("name", { values: ["Ann", "Bo", "Ann"] }, signal);
     expect(sent[0].text).toContain(
-      "FROM people o WHERE o.name IS NOT NULL AND o.name::text <> '' AND o.title IS NOT NULL AND o.title::text <> '' AND o.name = $1::text GROUP BY o.name",
+      "FROM people o WHERE o.name IS NOT NULL AND o.name::text <> '' AND o.title IS NOT NULL AND o.title::text <> '' AND o.name = ANY($1::text[]) GROUP BY o.name",
     );
-    expect(sent[0].text).toEndWith("LIMIT 1");
-    expect(sent[0].values).toEqual(["Ann"]);
+    expect(sent[0].text).toEndWith("LIMIT 2");
+    expect(sent[0].values).toEqual([["Ann", "Bo"]]);
     const declared = await options?.("status", { query: "op" }, signal);
     expect(
       (declared as { value: string }[]).map((option) => option.value),

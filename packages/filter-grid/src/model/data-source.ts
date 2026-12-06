@@ -62,7 +62,7 @@ export interface GroupsResult {
 
 export interface OptionSearch {
   query?: string;
-  value?: string;
+  values?: string[];
 }
 
 export interface RowsInput extends QueryState {

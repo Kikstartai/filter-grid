@@ -558,9 +558,12 @@ export function printOptionsSql(
   const label = `o.${identifier(lookup?.label ?? options.label)}`;
   const params = new Params();
   const asked =
-    options.value === null
+    options.values === null
       ? ""
-      : ` AND ${value} = ${params.add(normalizeOperand(field, options.value), field)}`;
+      : ` AND ${value} = ANY(${params.addList(
+          options.values.map((item) => normalizeOperand(field, item)),
+          field,
+        )})`;
   const matched =
     options.match === null
       ? ""

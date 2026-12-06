@@ -376,8 +376,10 @@ export function printOptionsRead(
   if (label !== value) {
     terms.push(`${label}.not.is.null`, `${label}.neq.${BLANK_TEXT}`);
   }
-  if (options.value !== null) {
-    terms.push(`${value}.eq.${quote(normalizeOperand(field, options.value))}`);
+  if (options.values !== null) {
+    terms.push(
+      `${value}.in.${list(options.values.map((item) => normalizeOperand(field, item)))}`,
+    );
   }
   if (options.match !== null) {
     terms.push(`${label}.ilike.${likePattern(options.match, true, true)}`);

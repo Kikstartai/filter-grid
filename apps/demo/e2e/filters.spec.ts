@@ -287,3 +287,40 @@ test("customer picker", async ({ page }) => {
   await expect(chip.locator(".qg-chip-value")).toHaveCount(2);
   await expect(bar(page).locator("[data-slot=combobox-chip]")).toHaveCount(2);
 });
+
+test("several customers in the URL read their labels in one option request", async ({
+  page,
+}) => {
+  const rows = await apiRows("limit=40");
+  const picked = [...new Set(rows.map((row) => String(row.customer_id)))].slice(
+    0,
+    6,
+  );
+  expect(picked).toHaveLength(6);
+  const lookups: string[] = [];
+  page.on("request", (request) => {
+    const url = new URL(request.url());
+    const search = decodeURIComponent(url.search);
+    if (url.pathname.endsWith("/order_customers") && search.includes(".in.(")) {
+      lookups.push(search);
+    }
+  });
+  await openGrid(
+    page,
+    `/orders?${picked.map((id) => `f.customer_id.in=${id}`).join("&")}`,
+  );
+  const chip = page.locator('[data-chip="filter:customer_id:in"]');
+  await expect(chip.locator(".qg-chip-value")).toHaveCount(6);
+  await expect.poll(() => lookups).toHaveLength(1);
+  await expect
+    .poll(async () =>
+      (await texts(chip.locator(".qg-chip-value"))).filter((text) =>
+        picked.includes(text),
+      ),
+    )
+    .toEqual([]);
+  expect(lookups).toHaveLength(1);
+  for (const id of picked) {
+    expect(lookups[0]).toContain(id);
+  }
+});

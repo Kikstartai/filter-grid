@@ -90,7 +90,7 @@ export interface GroupsQuery {
 export interface OptionsQuery {
   field: string;
   label: string;
-  value: string | null;
+  values: string[] | null;
   match: string | null;
   fixed: FieldOption[] | null;
   order: "label";
@@ -212,14 +212,16 @@ export function buildOptionsQuery(
     throw new SourceError("no_option_lookup", { field: key });
   }
   const text = (search.query ?? "").trim().slice(0, OPTION_MAX_LENGTH);
+  const values =
+    search.values === undefined ? null : [...new Set(search.values)];
   return {
     field: key,
     label: field.lookup?.labelField ?? key,
-    value: search.value ?? null,
-    match: text.length >= OPTION_MIN_LENGTH ? text : null,
+    values,
+    match: values === null && text.length >= OPTION_MIN_LENGTH ? text : null,
     fixed: field.options ?? null,
     order: "label",
-    limit: search.value === undefined ? OPTION_LIMIT : 1,
+    limit: values === null ? OPTION_LIMIT : values.length,
     minLength: OPTION_MIN_LENGTH,
   };
 }
@@ -346,16 +348,17 @@ function compareOptions(a: FieldOption, b: FieldOption): number {
   return compareText(a.label, b.label) || compareText(a.value, b.value);
 }
 
-// The options an application declares, or the ones a source read, chosen and ordered by the one rule: the value asked for, or labels holding the text by simple case folding, by label in text order.
+// The options an application declares, or the ones a source read, chosen and ordered by the one rule: the values asked for, or labels holding the text by simple case folding, by label in text order.
 export function selectOptions(
   query: OptionsQuery,
   candidates: FieldOption[],
 ): FieldOption[] {
-  const { value, match } = query;
+  const { match } = query;
+  const asked = query.values === null ? null : new Set(query.values);
   const needle = match === null ? null : foldCase(match);
   const kept = candidates.filter((option) => {
-    if (value !== null) {
-      return option.value === value;
+    if (asked !== null) {
+      return asked.has(option.value);
     }
     return needle === null || foldCase(option.label).includes(needle);
   });

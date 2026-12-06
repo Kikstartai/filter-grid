@@ -21,6 +21,7 @@ const functions = createSqlSource(ORDERS_SQL_DEF, (sql, signal) =>
 );
 ```
 
+- **Filters, the search and the keyset** are core's `Condition` (`buildQueryCondition`, `buildKeysetCondition`), printed as SQL; the package decides syntax only.
 - **Rows** page by keyset: the sort columns and the key, in the first sort's direction (core's `listOrderKeys`). The cursor is this source's own: hand it back only to the same source.
 - **The search** is one group per word, ANDed, each an `OR` of `ILIKE` on the text fields and `=` on the number fields the word parses as; give each searched text field a trigram index (`{ text: "field" }`) so Postgres reads it.
 - **count** is capped at `countCap` unless asked for exactly; **totals**, **facets**, **groups** and **export** (paged, refused past `exportLimit`) light up from the def.

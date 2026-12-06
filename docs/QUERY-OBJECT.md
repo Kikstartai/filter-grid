@@ -46,6 +46,7 @@ Each is the closest standard option where the design above did not say, with its
 - **A null sorts per the rule only where it can occur:** SQL prints `NULLS LAST`/`NULLS FIRST` only on a nullable column; on the others Postgres's default is the same placement, and the shorter text keeps the plans unchanged.
 - **The keyset is null-aware:** past a null on an ascending key only the other nulls continue (by the next key); descending, every non-null value follows. A row comparison is used only when every key is non-nullable and runs one way.
 - **A memory instant with no offset is UTC**, and a fraction finer than a microsecond rounds half to even, as Postgres's `timestamptz` input does.
+- **A filter's wall time takes the grid zone's offset at that time** (`toZoneTime`, read twice so a change of offset that day is seen); a wall time the zone skips takes the offset after the change. An exported instant keeps its microseconds, trailing zeros dropped.
 - **An `id` field is a UUID** in a filter, a cursor and a cell read alike; the demo and the test fixtures that keyed `id` fields with other text now use UUIDs.
 - **Buckets are ranked first, then dropped:** groups and facets rank every bucket (the blank one after every value on a tie) and cut to the limit, and only then drop a value that cannot head a group, as the database does.
 - **A bucket's label is the smallest label in text order** (`min()` under `pg_c_utf8`); memory does the same.

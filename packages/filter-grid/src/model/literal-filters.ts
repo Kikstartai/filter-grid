@@ -21,7 +21,9 @@ import {
   isDay,
   resolveTimeZone,
   toZoneStart,
+  toZoneTime,
 } from "./time-zone.ts";
+import { isWallTime, readWallTime } from "./instant.ts";
 
 const REFERENCE_DAY = new Date(Date.UTC(2000, 0, 1));
 const REFERENCE_ZONE = "UTC";
@@ -29,13 +31,33 @@ const REFERENCE_ZONE = "UTC";
 interface DayEdges {
   start: (day: string) => string;
   next: (day: string) => string;
+  wall: (text: string) => string;
 }
 
 function createDayEdges(timeZone: string): DayEdges {
   return {
     start: (day) => toZoneStart(day, timeZone),
     next: (day) => toZoneStart(addDays(day, 1), timeZone),
+    wall: (text) => {
+      const wall = readWallTime(text);
+      return wall ? toZoneTime(wall.day, wall.time, timeZone) : text;
+    },
   };
+}
+
+// A wall time with no offset is a time in the grid's zone, so it is given that zone's offset before any source reads it.
+function resolveWallTimes(filter: Filter, edges: DayEdges): Filter {
+  if ("value" in filter) {
+    return { ...filter, value: edges.wall(filter.value) };
+  }
+  if ("min" in filter) {
+    return {
+      ...filter,
+      min: filter.min === null ? null : edges.wall(filter.min),
+      max: filter.max === null ? null : edges.wall(filter.max),
+    };
+  }
+  return filter;
 }
 
 // A day on a datetime field is that calendar day in the grid's time zone, sent as the instant it starts and the instant the next one starts, the second excluded.
@@ -102,12 +124,13 @@ function isDayOfInstants(field: BaseFieldDef, filter: Filter): boolean {
   if (field.type !== "datetime") {
     return false;
   }
+  const isLocal = (text: string) => isDay(text) || isWallTime(text);
   if ("value" in filter) {
-    return isDay(filter.value);
+    return isLocal(filter.value);
   }
   return (
     "min" in filter &&
-    [filter.min, filter.max].some((bound) => bound !== null && isDay(bound))
+    [filter.min, filter.max].some((bound) => bound !== null && isLocal(bound))
   );
 }
 
@@ -127,7 +150,7 @@ function resolveFilter(
   if (filter.op === "in_period") {
     return resolvePeriodFilter(field, filter, today, edges);
   }
-  return resolveDayFilter(filter, edges);
+  return resolveDayFilter(resolveWallTimes(filter, edges), edges);
 }
 
 function hasLiteralFilter(def: BaseGridDef, query: QueryState): boolean {

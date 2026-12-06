@@ -122,17 +122,22 @@ export function addMonths(day: string, months: number): string {
   );
 }
 
-// The offset can change within a day, so it is read again at the first guess; a zone that skips midnight starts its day at the first instant that exists.
-export function toZoneStart(day: string, timeZone: string): string {
-  const midnight = parseDay(day);
-  const guess = midnight - readOffsetMinutes(midnight, timeZone) * MINUTE_MS;
+// The offset can change within a day, so it is read again at the first guess; a wall time a zone skips takes the offset after the change.
+export function toZoneTime(
+  day: string,
+  time: string,
+  timeZone: string,
+): string {
+  const [clock, fraction] = time.split(".");
+  const [hour = 0, minute = 0, second = 0] = clock.split(":").map(Number);
+  const wall = parseDay(day) + ((hour * 60 + minute) * 60 + second) * 1000;
+  const guess = wall - readOffsetMinutes(wall, timeZone) * MINUTE_MS;
   const offset = readOffsetMinutes(guess, timeZone);
-  const at = midnight - offset * MINUTE_MS;
-  const local = new Date(at + offset * MINUTE_MS);
-  const time = [
-    local.getUTCHours(),
-    local.getUTCMinutes(),
-    local.getUTCSeconds(),
-  ].map(pad);
-  return `${formatDay(local.getTime())}T${time.join(":")}${formatOffset(offset)}`;
+  const stamp = [hour, minute, second].map(pad).join(":");
+  const part = fraction === undefined ? "" : `.${fraction}`;
+  return `${day}T${stamp}${part}${formatOffset(offset)}`;
+}
+
+export function toZoneStart(day: string, timeZone: string): string {
+  return toZoneTime(day, "00:00:00", timeZone);
 }

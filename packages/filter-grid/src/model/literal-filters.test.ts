@@ -361,6 +361,45 @@ describe("a day on a datetime", () => {
     toLiteralQuery(DUE_DEF, { ...BASE, filters: [filter] }, NOW, zone)
       .filters[0];
 
+  test("a wall time with no offset is a time in the grid's zone, and one with an offset is left alone", () => {
+    expect(
+      resolve({ field: "created_at", op: "gt", value: "2026-03-03T10:30" }),
+    ).toEqual({
+      field: "created_at",
+      op: "gt",
+      value: "2026-03-03T10:30:00+02:00",
+    });
+    expect(
+      resolve({
+        field: "created_at",
+        op: "between",
+        min: "2026-03-03T10:30:15.25",
+        max: null,
+      }),
+    ).toEqual({
+      field: "created_at",
+      op: "between",
+      min: "2026-03-03T10:30:15.25+02:00",
+      max: null,
+    });
+    expect(
+      resolve(
+        { field: "created_at", op: "lt", value: "2026-07-01T12:00:00" },
+        "Europe/London",
+      ),
+    ).toEqual({
+      field: "created_at",
+      op: "lt",
+      value: "2026-07-01T12:00:00+01:00",
+    });
+    const offset = {
+      field: "created_at",
+      op: "gt",
+      value: "2026-03-03T10:30:00Z",
+    } as const;
+    expect(resolve(offset)).toEqual(offset);
+  });
+
   test("is the grid zone's calendar day, from its start up to the next day's start", () => {
     const day = "2026-03-03";
     const on = { field: "created_at", op: "eq", value: day } as const;

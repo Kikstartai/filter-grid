@@ -132,6 +132,16 @@ describe("the columns and the file", () => {
       `${CSV_BOM}"Name","Total"\r\n"Ann",1.00\r\n"'=Bob",2.50\r\n`,
     );
   });
+
+  test("an instant is written in UTC with Z, whatever offset it was read with", () => {
+    const at: BaseFieldDef = { key: "at", label: "At", type: "datetime" };
+    expect(formatExportValue(at, "2026-03-03T10:30:00.120000+02:00")).toBe(
+      "2026-03-03T08:30:00.12Z",
+    );
+    expect(formatExportValue(at, "2026-03-03 08:30:00Z")).toBe(
+      "2026-03-03T08:30:00Z",
+    );
+  });
 });
 
 describe("the in-memory source exports what the query matches", () => {

@@ -6,6 +6,7 @@ import {
   type GridRow,
   type GridValue,
 } from "./grid-def.ts";
+import { formatInstant, parseInstant } from "./instant.ts";
 
 export const CSV_BOM = "﻿";
 export const CSV_TYPE = "text/csv; charset=utf-8";
@@ -37,6 +38,10 @@ export function formatExportValue(
   }
   if (field.type === "money") {
     return (Number(value) / 100).toFixed(MONEY_DIGITS);
+  }
+  if (field.type === "datetime") {
+    const instant = parseInstant(String(value));
+    return instant === null ? String(value) : formatInstant(instant);
   }
   return field.options ? formatOption(field, String(value)) : String(value);
 }

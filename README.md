@@ -146,20 +146,20 @@ const ORDERS_FUNCTIONS: GridFunctions = {
 
 | Function      | Takes                                                 | Answers                                                 | Lights up                                |
 | ------------- | ----------------------------------------------------- | ------------------------------------------------------- | ---------------------------------------- |
-| `rows`        | a `PageQuery` (the query plus `limit`), a signal      | `{ rows, nextCursor }`                                  | the table, the list, groups' rows, lanes |
-| `count`       | a `CountQuery` (the query plus `exact`), a signal     | `{ count, capped }`                                     | the count, lane counts, Exact count      |
+| `rows`        | a `RowsInput` (the query plus `limit`), a signal      | `{ rows, nextCursor }`                                  | the table, the list, groups' rows, lanes |
+| `count`       | a `CountInput` (the query plus `exact`), a signal     | `{ count, capped }`                                     | the count, lane counts, Exact count      |
 | `totals`      | the query, a signal                                   | one `{ field, available, sum, rows }` each              | the totals footer, group averages        |
 | `facets`      | the query, a signal                                   | `[{ field, value, count, sums }]`                       | `FacetPanel`                             |
 | `options`     | a field, `{ query?, value? }`, a signal               | `[{ value, label }]`                                    | a lookup field's picker and chip labels  |
 | `groups`      | the query, a signal                                   | `{ groups, truncated }`                                 | grouping                                 |
-| `export`      | an `ExportQuery` (the query plus `columns`), a signal | the CSV text                                            | `ExportButton`                           |
+| `export`      | an `ExportInput` (the query plus `columns`), a signal | the CSV text                                            | `ExportButton`                           |
 | `saveEdits`   | `[{ id, field, value, expected }]`                    | `{ saved: true, rows }` or `{ saved: false, failures }` | Edit mode, with the `editable` prop      |
 | `changeLane`  | an id and a lane                                      | the moved row                                           | moves between board lanes                |
 | `reorderRow`  | `{ id, after, before, lane? }`                        | the rows that changed                                   | manual order                             |
 | `transitions` | a signal                                              | `[[from, to]]`                                          | which lane moves the board allows        |
 
 - **A function is the application's.** It may call a GET route, a GraphQL client or a local database; the library never sees how. The query reaches it with browser-only intent already resolved (`in_period` as dates, `none_of` on fixed values as `any_of` of the rest) and with any scope ANDed in. Core's `encodeQuery` and `decodeQuery` are there if you want the page URL's format on the wire, and `validateQueryValues` checks a decoded query against the def.
-- **Paging is yours.** `rows` answers a page and the cursor of the next one, `null` at the end; the library hands that cursor back in the next `PageQuery`. Keyset, offset or anything else works.
+- **Paging is yours.** `rows` answers a page and the cursor of the next one, `null` at the end; the library hands that cursor back in the next `RowsInput`. Keyset, offset or anything else works.
 - **Functions are not plain data**, so they cannot cross from a server component to a client one: the provider module is the client boundary. Keep the functions object a module constant.
 
 ### Refusals
@@ -447,7 +447,7 @@ A sort is one list of up to three columns (`SORT_MAX` is 3): `QueryState.sort` i
 
 ## Export
 
-`ExportButton` downloads the whole filtered result as CSV: the query's filters, sort and scope, every row, not the loaded pages. A client grid exports from memory; a server grid exports when it supplies `export`, which answers the CSV text for the visible columns (`ExportQuery.columns`). The button shows a refusal beside it and downloads `<def.id>.csv`.
+`ExportButton` downloads the whole filtered result as CSV: the query's filters, sort and scope, every row, not the loaded pages. A client grid exports from memory; a server grid exports when it supplies `export`, which answers the CSV text for the visible columns (`ExportInput.columns`). The button shows a refusal beside it and downloads `<def.id>.csv`.
 
 - **The cells** are plain values: money in major units, a date as stored, an option as its label, a list joined with commas. The file is UTF-8 with a byte order mark and CRLF line ends. `encodeCsv`, `formatExportValue` and `listExportFields` in core are the pieces, for a server that wants the same format.
 - **Formula cells are neutralised.** A text cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return is led by an apostrophe.

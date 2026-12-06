@@ -66,23 +66,23 @@ export interface OptionSearch {
   value?: string;
 }
 
-export interface PageQuery extends QueryState {
+export interface RowsInput extends QueryState {
   limit: number;
 }
 
-export interface CountQuery extends QueryState {
+export interface CountInput extends QueryState {
   exact: boolean;
 }
 
-export interface ExportQuery extends QueryState {
+export interface ExportInput extends QueryState {
   columns: string[] | null;
 }
 
 type Answer<R> = Promise<R | Problem>;
 
 export interface GridFunctions {
-  rows: (query: PageQuery, signal: AbortSignal) => Answer<PageResult>;
-  count?: (query: CountQuery, signal: AbortSignal) => Answer<CountResult>;
+  rows: (query: RowsInput, signal: AbortSignal) => Answer<PageResult>;
+  count?: (query: CountInput, signal: AbortSignal) => Answer<CountResult>;
   totals?: (query: QueryState, signal: AbortSignal) => Answer<TotalResult[]>;
   facets?: (query: QueryState, signal: AbortSignal) => Answer<FacetCount[]>;
   options?: (
@@ -91,7 +91,7 @@ export interface GridFunctions {
     signal: AbortSignal,
   ) => Answer<FieldOption[]>;
   groups?: (query: QueryState, signal: AbortSignal) => Answer<GroupsResult>;
-  export?: (query: ExportQuery, signal: AbortSignal) => Answer<string>;
+  export?: (query: ExportInput, signal: AbortSignal) => Answer<string>;
   saveEdits?: (edits: CellEdit[]) => Answer<SaveEditsResult>;
   changeLane?: (id: string, to: string) => Answer<GridRow>;
   reorderRow?: (move: RowMove) => Answer<GridRow[]>;

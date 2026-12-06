@@ -36,10 +36,10 @@ export {
   mapSourceQueries,
 } from "./model/data-source.ts";
 export type {
-  CountQuery,
+  CountInput,
   CountResult,
   DataSource,
-  ExportQuery,
+  ExportInput,
   FacetCount,
   GridFeature,
   GridFeatures,
@@ -48,7 +48,7 @@ export type {
   GroupHeader,
   GroupsResult,
   OptionSearch,
-  PageQuery,
+  RowsInput,
   PageResult,
   QueryMapping,
   TotalAvailable,

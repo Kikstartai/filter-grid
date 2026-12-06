@@ -3,7 +3,7 @@ import type { Locator, Page } from "@playwright/test";
 import {
   apiCount,
   apiRows,
-  refuseFilter,
+  timeOutFilter,
   bar,
   countValue,
   expect,
@@ -111,10 +111,10 @@ test.describe("orders, with every operation running live", () => {
     await expect(countValue(page)).toHaveText(/^10.000\+ rows$/);
     await expect(page.getByText("Application error")).toHaveCount(0);
 
-    await refuseFilter(page, "note", "filter_not_indexed", { field: "note" });
+    await timeOutFilter(page, "note");
     await page.goto("/orders?f.note.contains=gift");
     await expect(page.locator("[data-feed-state=error]")).toHaveText(
-      "This grid cannot filter by Note: no index covers it.",
+      "The query took too long. Narrow the filters and try again.",
     );
     await expect(
       page.locator('[data-chip="filter:note:contains"]'),

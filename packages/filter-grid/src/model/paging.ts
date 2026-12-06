@@ -46,12 +46,9 @@ export function listOrderKeys(def: BaseGridDef, query: QueryState): OrderKey[] {
 export function validateRead(
   def: BaseGridDef,
   query: QueryState,
-  validateSource: (query: QueryState) => Problem | null = () => null,
 ): Problem | null {
   const problem =
-    validateFilterOps(def, query) ??
-    validateQueryValues(def, query) ??
-    validateSource(query);
+    validateFilterOps(def, query) ?? validateQueryValues(def, query);
   if (problem) {
     return problem;
   }

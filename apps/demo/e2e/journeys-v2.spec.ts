@@ -5,7 +5,7 @@ import {
   expect,
   openGrid,
   ORDERS_ROWS_PATH,
-  refuseFilter,
+  timeOutFilter,
   test,
   urlPath,
   watchUrl,
@@ -76,13 +76,13 @@ test.describe("the redesign's journeys on /orders", () => {
     await openGrid(page, "/orders");
     const before = await listCells(page, "order_number");
     expect(before.length).toBeGreaterThan(0);
-    await refuseFilter(page, "note", "filter_not_indexed", { field: "note" });
+    await timeOutFilter(page, "note");
     const note = bar(page).locator('[data-filter="note.value"]');
     await note.fill("gift");
     await note.press("Enter");
     const alert = page.locator('[data-feed-state="error"]');
     await expect(alert).toHaveText(
-      "This grid cannot filter by Note: no index covers it.",
+      "The query took too long. Narrow the filters and try again.",
     );
     await expect(alert).toHaveAttribute("role", "alert");
     expect((await listCells(page, "order_number")).slice(0, 10)).toEqual(
@@ -99,7 +99,7 @@ test.describe("the redesign's journeys on /orders", () => {
     }) => {
       await openGrid(page, "/orders");
       await page.waitForLoadState("networkidle");
-      await refuseFilter(page, "note", "filter_not_indexed", { field: "note" });
+      await timeOutFilter(page, "note");
       await expect(page.locator("[data-status=loaded]")).toBeVisible();
       await expect(page.locator("[data-count]")).toBeVisible();
       await expect(page.locator("[data-facet-count]").first()).toBeVisible();
@@ -110,12 +110,12 @@ test.describe("the redesign's journeys on /orders", () => {
       await expect(page).toHaveURL(/f\.note\.contains=gift/);
       const alert = page.locator("[role=alert]:not(#__next-route-announcer__)");
       await expect(alert).toHaveText(
-        "This grid cannot filter by Note: no index covers it.",
+        "The query took too long. Narrow the filters and try again.",
       );
       await page.waitForLoadState("networkidle");
       await expect(alert).toHaveCount(1);
       await expect(
-        page.getByText("This grid cannot filter by Note", { exact: false }),
+        page.getByText("The query took too long", { exact: false }),
       ).toHaveCount(1);
       await expect(page.locator("[data-status=loaded]")).toHaveCount(0);
       await expect(page.locator("[data-status=feed]")).toHaveText("");

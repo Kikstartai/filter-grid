@@ -4,7 +4,7 @@ import {
   apiCount,
   apiRows,
   isOrdersRead,
-  refuseFilter,
+  timeOutFilter,
   bar,
   countValue,
   expect,
@@ -581,16 +581,16 @@ test.describe("what the orders grid answers", () => {
     page,
   }) => {
     await openGrid(page, "/orders");
-    await refuseFilter(page, "note", "filter_not_indexed", { field: "note" });
+    await timeOutFilter(page, "note");
     const answer = page.waitForResponse(
-      (response) => isOrdersRead(response.url()) && response.status() === 400,
+      (response) => isOrdersRead(response.url()) && response.status() === 500,
     );
     const input = bar(page).locator('[data-filter="note.value"]');
     await input.fill("gift");
     await input.press("Enter");
     await answer;
     await expect(page.locator("[data-feed-state=error]")).toHaveText(
-      "This grid cannot filter by Note: no index covers it.",
+      "The query took too long. Narrow the filters and try again.",
     );
     await expect(page).toHaveURL(/f\.note\.contains=gift/);
     await expect(

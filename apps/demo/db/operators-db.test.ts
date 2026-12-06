@@ -11,7 +11,6 @@ import {
   type GridRow,
   type QueryState,
   type ValueFilter,
-  SourceError,
   toLiteralQuery,
 } from "@kikstart/filter-grid";
 import { createMemorySource } from "@kikstart/filter-grid/memory";
@@ -76,19 +75,6 @@ const DEF: SqlGridDef = offerAll({
     { key: "folder_id", label: "Folder", type: "id", nullable: true },
     { key: "tags", label: "Tags", type: "array", nullable: true },
     { key: "labels", label: "Labels", type: "array", nullable: true },
-  ],
-  indexes: [
-    { filter: [], sort: ["created_at"] },
-    { filter: [], sort: ["size"] },
-    { filter: ["starred"], sort: ["created_at"] },
-    { filter: [], sort: ["starred"] },
-    { filter: ["folder_id", "deleted_at"], sort: ["created_at"] },
-    { filter: [], sort: ["size", "created_at"] },
-    { text: "name" },
-    { array: "tags" },
-    { text: "note" },
-    { array: "labels" },
-    { filter: ["rate", "due", "category"], sort: ["created_at"] },
   ],
 });
 
@@ -482,7 +468,7 @@ describe("every operator answers as the memory source does", () => {
   });
 });
 
-describe("with indexes not enforced, the rest answers as the memory source does", () => {
+describe("the rest answers as the memory source does", () => {
   test("Match any across fields, the search and a negation together", async () => {
     await expectSame("match any with a negation", {
       filters: [
@@ -561,7 +547,7 @@ describe("several sort columns answer as the memory source does", () => {
     }
   }, 60_000);
 
-  test("further columns from other indexes run live, each its own way", async () => {
+  test("further sort columns run live, each its own way", async () => {
     const cases: [string, Partial<QueryState>][] = [
       [
         "created desc, size asc",
@@ -631,26 +617,6 @@ describe("a composite order on the orders table", () => {
         items < lastItems || (items === lastItems && total <= lastTotal),
       ).toBe(true);
     }
-  }, 60_000);
-
-  test("a further column no index sorts by is refused before any SQL", async () => {
-    calls.length = 0;
-    const sort = [
-      ...base.sort,
-      { field: "order_number", direction: "asc" as const },
-    ];
-    const refusal = await listGridPage(
-      ORDERS_SERVER_DEF,
-      execute,
-      { ...base, sort },
-      50,
-    ).catch((error: unknown) => error);
-    expect(refusal).toBeInstanceOf(SourceError);
-    expect(refusal).toMatchObject({
-      code: "sort_not_indexed",
-      params: { field: "order_number" },
-    });
-    expect(calls).toHaveLength(0);
   }, 60_000);
 });
 

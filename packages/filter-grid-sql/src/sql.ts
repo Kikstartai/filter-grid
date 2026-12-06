@@ -32,7 +32,6 @@ import {
 import {
   PAGE_LIMIT_MAX,
   resolveSqlLimits,
-  validateIndexedFields,
   type SqlGridDef,
 } from "./sql-def.ts";
 
@@ -130,10 +129,8 @@ function requireField(def: SqlGridDef, key: string): BaseFieldDef {
   return field;
 }
 
-export function assertDeclared(def: SqlGridDef, query: QueryState): void {
-  const problem = validateRead(def, query, (read) =>
-    validateIndexedFields(def, read),
-  );
+export function assertValidRead(def: SqlGridDef, query: QueryState): void {
+  const problem = validateRead(def, query);
   if (problem) {
     throw new SourceError(problem.code, problem.params);
   }
@@ -322,7 +319,7 @@ function printClauses(
 }
 
 function filter(def: SqlGridDef, query: QueryState): Filtered {
-  assertDeclared(def, query);
+  assertValidRead(def, query);
   const params = new Params();
   return {
     params,
@@ -481,7 +478,7 @@ export function buildGroupSql(
   query: QueryState,
   limit: number = GROUP_LIMIT,
 ): SqlQuery {
-  assertDeclared(def, query);
+  assertValidRead(def, query);
   const [key, subkey] = query.group;
   if (key === undefined) {
     throw new SourceError("invalid_value", {

@@ -11,7 +11,7 @@ import {
   type SortState,
 } from "@kikstart/filter-grid";
 
-import { OPEN_DEF, TEST_DEF, offerAll } from "./sql-def.fixture.ts";
+import { TEST_DEF, offerAll } from "./sql-def.fixture.ts";
 import {
   getGridCount,
   listFacetCounts,
@@ -42,17 +42,28 @@ const BASE: QueryState = {
 };
 const ID = "018f4b5e-0000-7000-8000-000000000001";
 
-function refusalOf(statement: () => unknown): unknown {
-  try {
-    statement();
-  } catch (error) {
-    return error;
-  }
-  return null;
-}
 const BY_TOTAL: SortState[] = [{ field: "total", direction: "asc" }];
 
 describe("buildPageSql", () => {
+  test("a filter and a sort on any field the def offers become SQL in every statement, with no index list to pass", () => {
+    const query: QueryState = {
+      ...BASE,
+      filters: [{ field: "note", op: "contains", value: "gift" }],
+      sort: [{ field: "name", direction: "asc" }],
+    };
+    for (const statement of [
+      buildPageSql(TEST_DEF, query, 10),
+      buildCappedCountSql(TEST_DEF, query),
+      buildExactCountSql(TEST_DEF, query),
+      buildTotalSql(TEST_DEF, query),
+    ]) {
+      expect(statement.text).toContain("t.note ILIKE $1");
+    }
+    expect(buildPageSql(TEST_DEF, query, 10).text).toContain(
+      "ORDER BY t.name ASC, t.id ASC",
+    );
+  });
+
   test("the first page orders by the sort then the key and probes one extra row", () => {
     const sql = buildPageSql(TEST_DEF, BASE, 50);
     expect(sql.text).toEndWith(
@@ -98,7 +109,6 @@ describe("buildPageSql", () => {
     const page = buildPageSql(
       {
         ...TEST_DEF,
-        indexes: [{ filter: ["status", "region"], sort: ["created_at"] }],
       },
       query,
       10,
@@ -141,22 +151,6 @@ describe("buildPageSql", () => {
     });
   });
 
-  test("an index that filters a field takes one value or several", () => {
-    const single = {
-      ...TEST_DEF,
-      indexes: [{ filter: ["status"], sort: ["created_at"] }],
-    };
-    for (const values of [["open"], ["open", "done"]]) {
-      expect(
-        buildPageSql(
-          single,
-          { ...BASE, filters: [{ field: "status", op: "in", values }] },
-          10,
-        ).values,
-      ).toEqual([values.length === 1 ? "open" : values]);
-    }
-  });
-
   test("a range bounds the sort column", () => {
     const query: QueryState = {
       ...BASE,
@@ -176,13 +170,13 @@ describe("buildPageSql", () => {
 
   test("the search is one group per word, each an OR over the fields a word can match, in the grid's order and paged by its keyset", () => {
     const words: QueryState = { ...BASE, search: " acme  42 ", sort: BY_TOTAL };
-    const both = buildPageSql(OPEN_DEF, words, 10);
+    const both = buildPageSql(TEST_DEF, words, 10);
     expect(both.text).toEndWith(
       "FROM things t WHERE t.name ILIKE $1 AND (t.name ILIKE $2 OR t.number = $3::bigint) ORDER BY t.total ASC, t.id ASC LIMIT 11",
     );
     expect(both.values).toEqual(["%acme%", "%42%", "42"]);
     const query: QueryState = { ...BASE, search: " 50%_off ", sort: BY_TOTAL };
-    const sql = buildPageSql(OPEN_DEF, query, 10);
+    const sql = buildPageSql(TEST_DEF, query, 10);
     expect(sql.text).toEndWith(
       "FROM things t WHERE t.name ILIKE $1 ORDER BY t.total ASC, t.id ASC LIMIT 11",
     );
@@ -196,79 +190,6 @@ describe("buildPageSql", () => {
     );
     expect(buildPageSql(TEST_DEF, BASE, Number.NaN).text).toEndWith(
       "LIMIT 201",
-    );
-  });
-
-  test("a filter on a field no index names is refused by every statement with filter_not_indexed and the field", () => {
-    const query: QueryState = {
-      ...BASE,
-      filters: [{ field: "name", op: "neq", value: "acme" }],
-      sort: BY_TOTAL,
-    };
-    const statements = [
-      () => buildPageSql(TEST_DEF, query, 10),
-      () => buildCappedCountSql(TEST_DEF, query),
-      () => buildExactCountSql(TEST_DEF, query),
-      () => buildTotalSql(TEST_DEF, query),
-    ];
-    for (const statement of statements) {
-      expect(statement).toThrow(SourceError);
-      expect(refusalOf(statement)).toMatchObject({
-        code: "filter_not_indexed",
-        params: { field: "name" },
-      });
-    }
-    expect(buildPageSql(OPEN_DEF, query, 10).text).toContain(
-      "t.name <> $1::text",
-    );
-  });
-
-  test("a sort on a field in no index's sort is refused with sort_not_indexed, even when an index filters it", () => {
-    for (const field of ["name", "region"]) {
-      const query: QueryState = {
-        ...BASE,
-        sort: [{ field, direction: "asc" }],
-      };
-      expect(refusalOf(() => buildPageSql(TEST_DEF, query, 10))).toMatchObject({
-        code: "sort_not_indexed",
-        params: { field },
-      });
-    }
-  });
-
-  test("a filter on a field an index names only in its sort, or as its text index, passes the check", () => {
-    const sorted: QueryState = {
-      ...BASE,
-      filters: [{ field: "total", op: "gte", value: "100" }],
-    };
-    expect(buildPageSql(TEST_DEF, sorted, 10).text).toContain(
-      "WHERE t.total >= $1::bigint ORDER BY",
-    );
-    const texted: QueryState = {
-      ...BASE,
-      filters: [{ field: "name", op: "contains", value: "ac" }],
-    };
-    expect(buildPageSql(OPEN_DEF, texted, 10).text).toContain(
-      "WHERE t.name ILIKE $1 ORDER BY",
-    );
-  });
-
-  test("the manual order and its lane are indexed by the reorder field alone", () => {
-    const def: SqlGridDef = offerAll({
-      ...TEST_DEF,
-      fields: [
-        ...TEST_DEF.fields,
-        { key: "position", label: "Position", type: "integer" },
-      ],
-      reorderField: "position",
-    });
-    const query: QueryState = {
-      ...BASE,
-      filters: [{ field: "position", op: "gt", value: "1" }],
-      sort: [{ field: "position", direction: "asc" }],
-    };
-    expect(buildPageSql(def, query, 10).text).toContain(
-      "ORDER BY t.position ASC, t.id ASC",
     );
   });
 
@@ -340,12 +261,12 @@ describe("counts and totals", () => {
       ...BASE,
       filters: [{ field: "region", op: "in", values: ["north"] }],
     };
-    expect(buildTotalSql(OPEN_DEF, query)).toEqual({
+    expect(buildTotalSql(TEST_DEF, query)).toEqual({
       text: "SELECT count(*)::float8 AS count, coalesce(sum(t.total), 0)::float8 AS total_sum, coalesce(sum(t.number), 0)::float8 AS number_sum FROM things t WHERE t.region = $1::text",
       values: ["north"],
     });
     expect(() =>
-      buildTotalSql({ ...OPEN_DEF, totalFields: undefined }, query),
+      buildTotalSql({ ...TEST_DEF, totalFields: undefined }, query),
     ).toThrow("no totals");
   });
 
@@ -357,7 +278,7 @@ describe("counts and totals", () => {
         { field: "region", op: "in", values: ["north"] },
       ],
     };
-    expect(buildFacetSql(OPEN_DEF, query, "status")).toEqual({
+    expect(buildFacetSql(TEST_DEF, query, "status")).toEqual({
       text: "SELECT t.status::text AS value, count(*)::float8 AS count, coalesce(sum(t.total), 0)::float8 AS total_sum, coalesce(sum(t.number), 0)::float8 AS number_sum FROM things t WHERE t.region = $1::text GROUP BY t.status",
       values: ["north"],
     });
@@ -377,11 +298,11 @@ describe("counts and totals", () => {
 
   test("with every operation allowed the count, exact count, totals and facets are live and exact", async () => {
     const counted = recordingExecutor([{ count: 12_345 }]);
-    expect(await getGridCount(OPEN_DEF, counted.execute, BASE, false)).toEqual({
+    expect(await getGridCount(TEST_DEF, counted.execute, BASE, false)).toEqual({
       count: 10_000,
       capped: true,
     });
-    expect(await getGridCount(OPEN_DEF, counted.execute, BASE, true)).toEqual({
+    expect(await getGridCount(TEST_DEF, counted.execute, BASE, true)).toEqual({
       count: 12_345,
       capped: false,
     });
@@ -391,7 +312,7 @@ describe("counts and totals", () => {
     const summed = recordingExecutor([
       { count: 40, total_sum: 10000, number_sum: 40400 },
     ]);
-    expect(await listGridTotals(OPEN_DEF, summed.execute, BASE)).toEqual([
+    expect(await listGridTotals(TEST_DEF, summed.execute, BASE)).toEqual([
       { field: "total", available: true, sum: 10000, rows: 40 },
       {
         field: "number",
@@ -403,7 +324,7 @@ describe("counts and totals", () => {
     const faceted = recordingExecutor([
       { value: "open", count: 3, total_sum: 30, number_sum: 3 },
     ]);
-    const facets = await listFacetCounts(OPEN_DEF, faceted.execute, BASE);
+    const facets = await listFacetCounts(TEST_DEF, faceted.execute, BASE);
     expect(faceted.sent).toHaveLength(2);
     expect(facets).toEqual([
       {
@@ -447,7 +368,7 @@ describe("counts and totals", () => {
 
   test("a grid without totals answers none and reads nothing", async () => {
     const { execute, sent } = recordingExecutor([]);
-    const bare = { ...OPEN_DEF, totalFields: undefined };
+    const bare = { ...TEST_DEF, totalFields: undefined };
     expect(await listGridTotals(bare, execute, BASE)).toEqual([]);
     expect(sent).toEqual([]);
   });
@@ -495,10 +416,6 @@ describe("blank values", () => {
     fields: TEST_DEF.fields.map((field) =>
       field.key === "region" ? { ...field, nullable: true } : field,
     ),
-    indexes: [
-      ...(TEST_DEF.indexes ?? []),
-      { filter: ["note"], sort: ["created_at"] },
-    ],
   });
   const withFilter = (filter: Filter): QueryState => ({
     ...BASE,
@@ -593,24 +510,12 @@ describe("the SQL of each operator", () => {
         ],
       },
     ],
-    indexes: [
-      ...(TEST_DEF.indexes ?? []),
-      { filter: ["owner"], sort: ["created_at"] },
-      { filter: [], sort: ["due"] },
-      { array: "tags" },
-      { array: "labels" },
-    ],
   });
 
   function where(...filters: Filter[]): SqlQuery {
     const sql = buildCappedCountSql(
       {
         ...def,
-        indexes: [
-          ...(def.indexes ?? []),
-          { text: "name" },
-          { filter: ["note", "category"], sort: ["created_at"] },
-        ],
       },
       { ...BASE, filters },
     );
@@ -721,22 +626,12 @@ describe("the SQL of each operator", () => {
       params: { max: 20 },
     });
   });
-
-  test("any of on a choice field no index names is refused with filter_not_indexed", () => {
-    expect(
-      refusal({ field: "category", op: "in", values: ["a"] }),
-    ).toMatchObject({
-      code: "filter_not_indexed",
-      params: { field: "category" },
-    });
-  });
 });
 
 describe("a nullable sort column", () => {
   test("is refused before any SQL, even when an index sorts by it", () => {
     const def = {
       ...TEST_DEF,
-      indexes: [...TEST_DEF.indexes, { filter: [], sort: ["note"] }],
     };
     expect(() =>
       buildPageSql(

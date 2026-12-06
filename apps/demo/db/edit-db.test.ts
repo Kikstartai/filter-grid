@@ -34,7 +34,6 @@ const PROBE: SqlGridDef = offerAll({
     { key: "due", label: "Due", type: "date", nullable: true },
     { key: "seen_at", label: "Seen", type: "datetime" },
   ],
-  indexes: [{ filter: [], sort: ["seen_at"] }],
 });
 
 const client = new Client({

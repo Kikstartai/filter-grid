@@ -25,4 +25,4 @@ CREATE INDEX IF NOT EXISTS catalog_products_category__id ON catalog_products (ca
 CREATE INDEX IF NOT EXISTS catalog_products_price__id ON catalog_products (price, id);
 CREATE INDEX IF NOT EXISTS catalog_products_name__id ON catalog_products (name, id);
 
-GRANT SELECT ON catalog_products TO anonymous, grid_reader;
+GRANT SELECT ON catalog_products TO grid_reader;

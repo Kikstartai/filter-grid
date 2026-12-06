@@ -126,3 +126,27 @@ describe("the grid_reader role", () => {
     }
   });
 });
+
+describe("the anonymous role", () => {
+  test("reads the orders views, their lookups and the conformance tables, and not the catalog", async () => {
+    const client = new Client({
+      connectionString: process.env.FILTER_GRID_DATABASE_URL,
+    });
+    await client.connect();
+    try {
+      const readable = await client.query(
+        "SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public' AND c.relkind IN ('r', 'v', 'm', 'p') AND has_table_privilege('anonymous', c.oid, 'SELECT') ORDER BY c.relname",
+      );
+      expect(readable.rows.map((row) => row.relname)).toEqual([
+        "conformance_group_rows",
+        "conformance_rows",
+        "order_customers",
+        "order_status_transitions",
+        "order_statuses",
+        "orders_grid",
+      ]);
+    } finally {
+      await client.end();
+    }
+  });
+});

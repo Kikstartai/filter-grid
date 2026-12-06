@@ -1,6 +1,7 @@
 import {
   getField,
   getLaneField,
+  getReorderField,
   INTEGER,
   MOVE_CHECKS,
   MOVE_WRITES_MAX,
@@ -69,7 +70,7 @@ function readColumns(
   const keyType = resolveMoveKeyType(def);
   const key = getField(def, resolveKeyField(def)) as BaseFieldDef;
   const lane = getLaneField(def);
-  const rank = def.reorderField ?? null;
+  const rank = getReorderField(def)?.key ?? null;
   if (rank === null && lane === null) {
     throw new SourceError("unsupported", { feature: "moves" });
   }
@@ -198,6 +199,13 @@ function printRefusal(): { code: string; params: string } {
   };
 }
 
+// The lane travels as text and is cast back to its column's type, as an edit casts it.
+function printLaneSet(column: string, lane: BaseFieldDef): string {
+  const cast = SQL_CASTS[lane.type];
+  const value = `coalesce(k.lane, t.${column}::text)`;
+  return `${column} = ${cast === "text" ? value : `(${value})::${cast}`}`;
+}
+
 // The checks are core's MOVE_CHECKS printed in their order; every cast waits on the test that makes it safe, so any input is answered with a refusal and never a database error, and rows are locked only once the list itself holds.
 function printMoveStatement(
   columns: MoveColumns,
@@ -212,9 +220,7 @@ function printMoveStatement(
   const refusal = printRefusal();
   const sets = [
     ...(rankColumn === null ? [] : [`${rankColumn} = k.rank`]),
-    ...(laneColumn === null
-      ? []
-      : [`${laneColumn} = coalesce(k.lane, t.${laneColumn}::text)`]),
+    ...(lane === null ? [] : [printLaneSet(identifier(lane.key), lane)]),
   ];
   return `WITH given AS (
   SELECT $1::jsonb AS v
@@ -265,7 +271,6 @@ SELECT ${refusal.code} AS code, ${refusal.params} AS params, ${answer}${into}
 FROM verdict v`;
 }
 
-// One statement for both moves, with the write list as its one parameter, exactly as the application sent it.
 export function buildMoveSql(
   def: SqlGridDef,
   given: unknown,

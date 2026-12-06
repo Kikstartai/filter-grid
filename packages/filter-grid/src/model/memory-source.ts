@@ -32,7 +32,7 @@ import {
   type EditFailure,
 } from "./edits.ts";
 import { createConditionTest, createRowMatcher } from "./match-row.ts";
-import { sortGroups, toGroupValue } from "./groups.ts";
+import { toGroupValue } from "./groups.ts";
 import { listAllTransitions } from "./board.ts";
 import { sameFilters } from "./load.ts";
 import { SourceError, type Problem } from "./problems.ts";
@@ -59,7 +59,11 @@ import {
   type GroupsQuery,
   type OptionsQuery,
 } from "./query-object.ts";
-import { evaluateMoveChecks, isMoveWriteChange } from "./move-check.ts";
+import {
+  evaluateMoveChecks,
+  isMoveWriteChange,
+  readMoveRowKey,
+} from "./move-check.ts";
 import { numberRows, type MoveWrite } from "./reorder.ts";
 import { orderRows } from "./sort-rows.ts";
 import { compareText, foldCase } from "./text-order.ts";
@@ -274,7 +278,7 @@ function createRowsFunctions(
     return (selected as Selection).rows;
   };
   const applyWrites = (given: MoveWrite[]): GridRow[] => {
-    const byId = new Map(rows.map((row) => [readRowKey(def, row), row]));
+    const byId = new Map(rows.map((row) => [readMoveRowKey(def, row), row]));
     const writes = evaluateMoveChecks(def, given, byId, transitions);
     const lane = def.laneField;
     const changed = writes.filter(isMoveWriteChange).map((write) => ({
@@ -284,8 +288,10 @@ function createRowsFunctions(
         ? {}
         : { [lane]: write.lane }),
     }));
-    const updated = new Map(changed.map((row) => [readRowKey(def, row), row]));
-    rows = rows.map((row) => updated.get(readRowKey(def, row)) ?? row);
+    const updated = new Map(
+      changed.map((row) => [readMoveRowKey(def, row), row]),
+    );
+    rows = rows.map((row) => updated.get(readMoveRowKey(def, row)) ?? row);
     return changed;
   };
   return {
@@ -360,15 +366,7 @@ function createRowsFunctions(
     },
     groups: async (query) => {
       const grouped = buildGroupsQuery(def, query);
-      const { groups, truncated } = listMemoryGroups(
-        def,
-        grouped,
-        matching(query, grouped.where),
-      );
-      return {
-        groups: sortGroups(def, grouped.by.field, groups),
-        truncated,
-      };
+      return listMemoryGroups(def, grouped, matching(query, grouped.where));
     },
     export: async ({ columns, ...query }) => {
       const exported = buildExportQuery(

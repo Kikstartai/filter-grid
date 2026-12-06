@@ -84,6 +84,18 @@ describe("board moves in SQL", () => {
     expect(text).toContain("SET status = coalesce(k.lane, t.status::text)");
   });
 
+  test("a lane is written in its column's own type, so a lane column that is not text takes the move", () => {
+    const def = {
+      ...TEST_DEF,
+      fields: TEST_DEF.fields.map((field) =>
+        field.key === "status" ? { ...field, type: "integer" as const } : field,
+      ),
+    };
+    expect(buildMoveSql(def, [], null).text).toContain(
+      "SET status = (coalesce(k.lane, t.status::text))::bigint",
+    );
+  });
+
   test("a key the database cannot cast is matched by core's pattern first, and a def with no key moves cannot use is unsupported", () => {
     expect(buildMoveSql(DEF, [], null).text).toContain(
       "CASE WHEN w.id ~* '^[0-9a-f]{8}-",

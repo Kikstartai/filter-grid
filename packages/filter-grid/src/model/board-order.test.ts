@@ -123,6 +123,45 @@ describe("manual order in lanes", () => {
     });
   });
 
+  test("a memory grid whose keys are upper-case UUIDs takes the moves the SQL source takes", async () => {
+    const def: BaseGridDef = { ...TEST_DEF, reorderField: "rank" };
+    const uuid = (n: number) => `018F4B5E-0000-7000-8000-00000000000${n}`;
+    const source = createMemoryDataSource(def, [
+      { id: uuid(1), status: "open", rank: 1 },
+      { id: uuid(2), status: "open", rank: 2 },
+      { id: uuid(3), status: "done", rank: 3 },
+    ]);
+    const board = createBoardStore(
+      def,
+      source,
+      getLaneQueries(def, defaultQuery(def), source) ?? new Map(),
+      [["open", "done"]],
+    );
+    board.subscribe(() => undefined);
+    await settle();
+    await board.move({
+      id: uuid(2),
+      from: "open",
+      to: "open",
+      index: 0,
+      after: null,
+      before: uuid(1),
+    });
+    const moved = await board.move({
+      id: uuid(1),
+      from: "open",
+      to: "done",
+      index: 0,
+      after: null,
+      before: uuid(3),
+    });
+    expect(moved.status).toBe("done");
+    expect(listLaneIds(board)).toEqual({
+      open: [uuid(2)],
+      done: [uuid(1), uuid(3)],
+    });
+  });
+
   test("a move next to a row that is gone is a move conflict and leaves the lane as it was", async () => {
     const source = createMemoryDataSource(DEF, ROWS);
     const board = await openBoard(source);

@@ -4,6 +4,7 @@ import {
   getField,
   getLaneField,
   getReorderField,
+  readRowKey,
   resolveKeyField,
   type BaseGridDef,
   type GridRow,
@@ -143,6 +144,12 @@ export function normalizeRowKey(def: BaseGridDef, value: string): string {
     : normalizeOperand(field, value);
 }
 
+// A held row is matched to a move by its key in the same form, so a row the application spells another way is still found.
+export function readMoveRowKey(def: BaseGridDef, row: GridRow): string {
+  const key = readRowKey(def, row);
+  return isMoveKey(def, key) ? normalizeRowKey(def, key) : key;
+}
+
 // A rank prints back exactly from a double when it holds at most 15 significant digits, the rule core plans every rank by.
 export function isPlannedRank(rank: number): boolean {
   if (rank === 0) {
@@ -168,7 +175,7 @@ function isRank(value: unknown): value is number | null {
 // A rank is a number that prints back exactly unless it is the rank the row already holds, and only a def without a reorder field takes a null one.
 function isWrittenRank(def: BaseGridDef, write: MoveWrite): boolean {
   if (write.rank === null) {
-    return def.reorderField === undefined;
+    return getReorderField(def) === null;
   }
   return write.rank === write.expected || isPlannedRank(write.rank);
 }

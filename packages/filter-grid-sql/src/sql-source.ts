@@ -10,6 +10,7 @@ import {
   buildTotalsQuery,
   encodeCsv,
   getField,
+  getReorderField,
   isCombineOr,
   isLaneEdit,
   isValidFieldValue,
@@ -493,7 +494,7 @@ export function createSqlSource(
             listSqlTransitions(def, execute, edit, signal),
         }
       : {}),
-    ...(edit && def.reorderField !== undefined
+    ...(edit && getReorderField(def) !== null
       ? {
           reorderRow: (writes: MoveWrite[]) =>
             writeSqlMove(def, execute, edit, writes),

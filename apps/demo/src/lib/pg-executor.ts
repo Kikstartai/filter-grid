@@ -5,7 +5,7 @@ import {
   type SqlExecutor,
 } from "@kikstart/filter-grid-sql";
 
-import { createPgExecutor } from "./pg";
+import { createCancelPool, createPgExecutor } from "./pg";
 
 const POOL_MAX = 8;
 const IDLE_MS = 10_000;
@@ -58,6 +58,25 @@ export function createDemoPool(
   return pool;
 }
 
+// A session that has set another role can neither see the login role's statements in pg_stat_activity nor cancel them, so cancels run as the login role.
+export function createDemoExecutor(
+  connectionString: string | undefined,
+  statementTimeoutMs: number | null = DEFAULT_SQL_LIMITS.statementTimeoutMs,
+  role: string | null = null,
+): SqlExecutor {
+  const pool = createDemoPool(connectionString, statementTimeoutMs, role);
+  return createPgExecutor(
+    pool,
+    role === null
+      ? {}
+      : {
+          cancels: createCancelPool(
+            createDemoPool(connectionString, statementTimeoutMs),
+          ),
+        },
+  );
+}
+
 const executors = new Map<string, SqlExecutor>();
 
 // A transaction pooler refuses startup parameters: a pool for one passes null to createDemoPool and runs under the role's timeout; the demo connects directly.
@@ -73,12 +92,10 @@ export function getSqlExecutor(
   ) => {
     const execute =
       executors.get(key) ??
-      createPgExecutor(
-        createDemoPool(
-          process.env.FILTER_GRID_DATABASE_URL,
-          statementTimeoutMs,
-          role,
-        ),
+      createDemoExecutor(
+        process.env.FILTER_GRID_DATABASE_URL,
+        statementTimeoutMs,
+        role,
       );
     executors.set(key, execute);
     return execute<T>(query, signal);

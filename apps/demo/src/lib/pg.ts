@@ -41,7 +41,7 @@ async function cancelStatement(
 }
 
 // A cancel waits for no free connection in a busy pool: it runs on one connection of its own, which closes again once idle.
-function createCancelPool(pool: Pool): Pool {
+export function createCancelPool(pool: Pool): Pool {
   const PoolOf = pool.constructor as new (options: Pool["options"]) => Pool;
   const cancels = new PoolOf({
     ...pool.options,

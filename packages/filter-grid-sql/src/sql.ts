@@ -1,20 +1,19 @@
 import {
-  decodeCursor,
+  buildKeysetCondition,
+  buildQueryCondition,
   getField,
+  getSortField,
   toNextCursor,
   validateRead,
-  type OrderKey,
+  type CompareOp,
+  type Condition,
   GROUP_LIMIT,
   isCombineOr,
-  isPointBounds,
   isNumberType,
   isValidFieldValue,
   listOrderKeys,
   resolveKeyField,
   listReadFields,
-  listSearchMatches,
-  resolveFilterType,
-  toFilterBounds,
   resolveCellComparison,
   SourceError,
   toEditFailure,
@@ -23,12 +22,11 @@ import {
   type GridValue,
   type BaseFieldDef,
   type FieldType,
-  type Filter,
-  type FilterBounds,
-  type FilterOp,
   type GridRow,
+  type OrderKey,
   type PageResult,
   type QueryState,
+  type TextMatch,
 } from "@kikstart/filter-grid";
 
 import {
@@ -144,6 +142,26 @@ export function assertDeclared(def: SqlGridDef, query: QueryState): void {
 export class Params {
   readonly values: SqlValue[] = [];
 
+  private readonly shared = new Map<string, string>();
+
+  private reuse(key: string, place: () => string): string {
+    const known = this.shared.get(key);
+    if (known !== undefined) {
+      return known;
+    }
+    const added = place();
+    this.shared.set(key, added);
+    return added;
+  }
+
+  share(value: string, field: BaseFieldDef): string {
+    return this.reuse(`${field.type}:${value}`, () => this.add(value, field));
+  }
+
+  sharePattern(pattern: string): string {
+    return this.reuse(`like:${pattern}`, () => this.addText(pattern));
+  }
+
   addList(values: string[], field: BaseFieldDef): string {
     this.values.push(values);
     return `$${this.values.length}::${SQL_CASTS[field.type]}[]`;
@@ -180,207 +198,136 @@ interface Filtered {
   clauses: string[];
 }
 
-function either(parts: string[]): string {
-  return parts.length > 1 ? `(${parts.join(" OR ")})` : parts[0];
-}
+const SQL_COMPARE: Record<CompareOp, string> = {
+  eq: "=",
+  neq: "<>",
+  gt: ">",
+  gte: ">=",
+  lt: "<",
+  lte: "<=",
+};
 
-// An excluded range is written as the two sides outside it, never as NOT (…): each side stays a plain comparison, and an empty cell is outside every range.
-function boundsClauses(
-  field: BaseFieldDef,
-  bounds: FilterBounds,
-  params: Params,
-): string[] {
-  const name = column(field.key);
-  if (isPointBounds(bounds) && bounds.min !== null) {
-    const place = params.add(bounds.min, field);
-    if (!bounds.outside) {
-      return [`${name} = ${place}`];
-    }
-    const sides = [`${name} <> ${place}`];
-    return [either(field.nullable ? [...sides, `${name} IS NULL`] : sides)];
-  }
-  const { outside } = bounds;
-  const parts: string[] = [];
-  if (bounds.min !== null) {
-    const inside = bounds.minOpen ? ">" : ">=";
-    const operator = outside ? (bounds.minOpen ? "<=" : "<") : inside;
-    parts.push(`${name} ${operator} ${params.add(bounds.min, field)}`);
-  }
-  if (bounds.max !== null) {
-    const inside = bounds.maxOpen ? "<" : "<=";
-    const operator = outside ? (bounds.maxOpen ? ">=" : ">") : inside;
-    parts.push(`${name} ${operator} ${params.add(bounds.max, field)}`);
-  }
-  if (!outside) {
-    return parts;
-  }
-  return [either(field.nullable ? [...parts, `${name} IS NULL`] : parts)];
-}
-
-const LIKE_PATTERNS: Partial<Record<FilterOp, (value: string) => string>> = {
+const LIKE_PATTERNS: Record<TextMatch, (value: string) => string> = {
   contains: (value) => `%${value}%`,
-  not_contains: (value) => `%${value}%`,
   starts_with: (value) => `${value}%`,
   ends_with: (value) => `%${value}`,
 };
 
-function textClause(
-  field: BaseFieldDef,
-  filter: Filter,
+function likePlace(params: Params, match: TextMatch, value: string): string {
+  return params.sharePattern(LIKE_PATTERNS[match](escapeLike(value)));
+}
+
+function joined(parts: string[], separator: string, empty: string): string {
+  return parts.length === 0 ? empty : `(${parts.join(separator)})`;
+}
+
+// A keyset may compare the reorder field, which is read but is no field of the def.
+function conditionField(def: SqlGridDef, key: string): BaseFieldDef {
+  const field = getSortField(def, key);
+  if (!field) {
+    throw new SourceError("unknown_field", { field: key });
+  }
+  return field;
+}
+
+function printNegation(
+  def: SqlGridDef,
+  condition: Condition,
   params: Params,
 ): string {
-  const name = column(field.key);
-  const value = "value" in filter ? filter.value.trim() : "";
-  if (filter.op === "eq") {
-    return `${name} = ${params.addText(value)}`;
+  switch (condition.type) {
+    case "null":
+      return `${column(condition.field)} IS NOT NULL`;
+    case "empty":
+      return `cardinality(${column(condition.field)}) > 0`;
+    case "in":
+      return `${column(condition.field)} <> ALL(${params.addList(condition.values, conditionField(def, condition.field))})`;
+    case "text":
+      return `${column(condition.field)} NOT ILIKE ${likePlace(params, condition.match, condition.value)}`;
+    case "and":
+    case "or":
+      return `NOT ${printCondition(def, condition, params)}`;
+    default:
+      return `NOT (${printCondition(def, condition, params)})`;
   }
-  if (filter.op === "neq") {
-    return `${name} IS DISTINCT FROM ${params.addText(value)}`;
-  }
-  const like = LIKE_PATTERNS[filter.op];
-  if (!like) {
-    throw new SourceError("invalid_op", {
-      field: filter.field,
-      op: filter.op,
-    });
-  }
-  const pattern = params.addText(like(escapeLike(value)));
-  if (filter.op !== "not_contains") {
-    return `${name} ILIKE ${pattern}`;
-  }
-  return field.nullable
-    ? `(${name} NOT ILIKE ${pattern} OR ${name} IS NULL)`
-    : `${name} NOT ILIKE ${pattern}`;
 }
 
-function blankClause(field: BaseFieldDef): string {
-  const name = column(field.key);
-  return field.type === "array"
-    ? `(${name} IS NULL OR cardinality(${name}) = 0)`
-    : `${name} IS NULL`;
-}
-
-function listReal(values: (string | null)[]): string[] {
-  return values.flatMap((value) => (value === null ? [] : [value]));
-}
-
-function anyOfClause(
-  field: BaseFieldDef,
-  values: (string | null)[],
+function printCondition(
+  def: SqlGridDef,
+  condition: Condition,
   params: Params,
 ): string {
-  const name = column(field.key);
-  const real = listReal(values);
-  if (real.length === 0) {
-    return blankClause(field);
-  }
-  const blank = real.length < values.length ? [blankClause(field)] : [];
-  if (field.type === "array") {
-    return either([`${name} && ${params.addList(real, field)}`, ...blank]);
-  }
-  const matches =
-    real.length === 1
-      ? `${name} = ${params.add(real[0], field)}`
-      : `${name} = ANY(${params.addList(real, field)})`;
-  return either([matches, ...blank]);
-}
-
-function noneOfClause(
-  field: BaseFieldDef,
-  values: (string | null)[],
-  params: Params,
-): string {
-  const name = column(field.key);
-  const real = listReal(values);
-  const keepsBlank = real.length === values.length;
-  if (real.length === 0) {
-    return field.type === "array"
-      ? `(${name} IS NOT NULL AND cardinality(${name}) > 0)`
-      : `${name} IS NOT NULL`;
-  }
-  const list = params.addList(real, field);
-  if (field.type === "array") {
-    const outside = `NOT (${name} && ${list})`;
-    if (!keepsBlank) {
-      return `(${outside} AND cardinality(${name}) > 0)`;
+  switch (condition.type) {
+    case "and":
+      return joined(
+        condition.conditions.map((part) => printCondition(def, part, params)),
+        " AND ",
+        "TRUE",
+      );
+    case "or":
+      return joined(
+        condition.conditions.map((part) => printCondition(def, part, params)),
+        " OR ",
+        "FALSE",
+      );
+    case "not":
+      return printNegation(def, condition.condition, params);
+    case "compare": {
+      const field = conditionField(def, condition.field);
+      const place =
+        condition.value === "" ? "''" : params.share(condition.value, field);
+      return `${column(field.key)} ${SQL_COMPARE[condition.op]} ${place}`;
     }
-    return field.nullable ? `(${outside} OR ${name} IS NULL)` : outside;
+    case "row": {
+      const names = condition.fields.map(column);
+      const places = condition.fields.map((key, at) =>
+        params.share(condition.values[at], conditionField(def, key)),
+      );
+      return `(${names.join(", ")}) ${condition.op === "gt" ? ">" : "<"} (${places.join(", ")})`;
+    }
+    case "null":
+      return `${column(condition.field)} IS NULL`;
+    case "empty":
+      return `cardinality(${column(condition.field)}) = 0`;
+    case "in": {
+      const field = conditionField(def, condition.field);
+      const name = column(field.key);
+      return condition.values.length === 1
+        ? `${name} = ${params.share(condition.values[0], field)}`
+        : `${name} = ANY(${params.addList(condition.values, field)})`;
+    }
+    case "has_any":
+      return `${column(condition.field)} && ${params.addList(condition.values, conditionField(def, condition.field))}`;
+    case "has_all":
+      return `${column(condition.field)} @> ${params.addList(condition.values, conditionField(def, condition.field))}`;
+    case "text":
+      return `${column(condition.field)} ILIKE ${likePlace(params, condition.match, condition.value)}`;
+    default: {
+      const unknown: never = condition;
+      throw new Error(`unknown condition ${JSON.stringify(unknown)}`);
+    }
   }
-  const outside = `${name} <> ALL(${list})`;
-  return keepsBlank && field.nullable
-    ? `(${outside} OR ${name} IS NULL)`
-    : outside;
 }
 
-function filterClauses(
-  field: BaseFieldDef,
-  item: Filter,
+function printClauses(
+  def: SqlGridDef,
+  condition: Condition | null,
   params: Params,
 ): string[] {
-  const name = column(field.key);
-  switch (item.op) {
-    case "blank":
-      return [blankClause(field)];
-    case "not_blank":
-      return [`${name} IS NOT NULL`];
-    case "in":
-      return [anyOfClause(field, item.values, params)];
-    case "none_of":
-      return [noneOfClause(field, item.values, params)];
-    case "all_of":
-      return [`${name} @> ${params.addList(listReal(item.values), field)}`];
-    default: {
-      const bounds =
-        resolveFilterType(field) === "text" ? null : toFilterBounds(item);
-      return bounds
-        ? boundsClauses(field, bounds, params)
-        : [textClause(field, item, params)];
-    }
+  if (condition === null) {
+    return [];
   }
-}
-
-function anyOf(terms: string[][]): string[] {
-  const alternatives = terms
-    .filter((parts) => parts.length > 0)
-    .map((parts) => (parts.length > 1 ? `(${parts.join(" AND ")})` : parts[0]));
-  return alternatives.length > 0 ? [`(${alternatives.join(" OR ")})`] : [];
+  const parts = condition.type === "and" ? condition.conditions : [condition];
+  return parts.map((part) => printCondition(def, part, params));
 }
 
 function filter(def: SqlGridDef, query: QueryState): Filtered {
   assertDeclared(def, query);
   const params = new Params();
-  const terms = query.filters.map((item) =>
-    filterClauses(requireField(def, item.field), item, params),
-  );
-  const clauses = isCombineOr(query) ? anyOf(terms) : terms.flat();
-  if (query.search !== null) {
-    clauses.push(...searchClauses(def, query.search, params));
-  }
-  return { params, clauses };
-}
-
-// One group per word, each an OR over the fields, so Postgres can read each field's own index for it.
-function searchClauses(
-  def: SqlGridDef,
-  search: string,
-  params: Params,
-): string[] {
-  return listSearchMatches(def, search).map((matches) => {
-    if (matches.length === 0) {
-      return "FALSE";
-    }
-    let pattern: string | null = null;
-    return either(
-      matches.map((match) => {
-        const name = column(match.field.key);
-        if (match.op === "eq") {
-          return `${name} = ${params.add(match.value, match.field)}`;
-        }
-        pattern ??= params.addText(`%${escapeLike(match.value)}%`);
-        return `${name} ILIKE ${pattern}`;
-      }),
-    );
-  });
+  return {
+    params,
+    clauses: printClauses(def, buildQueryCondition(def, query), params),
+  };
 }
 
 function whereClause(clauses: string[]): string {
@@ -421,27 +368,6 @@ function isCursorValue(
   return isValidFieldValue(def, field.key, value);
 }
 
-function after(key: OrderKey): string {
-  return key.direction === "asc" ? ">" : "<";
-}
-
-// Columns that all run one way compare as a row, which an index reads as one range; mixed directions have no row form, so they are spelled out behind a bound on the first column, which lets its index still start at the cursor.
-function keysetClause(keys: OrderKey[], places: string[]): string {
-  const [first] = keys;
-  if (keys.every((key) => key.direction === first.direction)) {
-    const names = keys.map((key) => column(key.field.key));
-    return `(${names.join(", ")}) ${after(first)} (${places.join(", ")})`;
-  }
-  const spelled = keys.reduceRight((rest, key, at) => {
-    const name = column(key.field.key);
-    const beyond = `${name} ${after(key)} ${places[at]}`;
-    return rest === ""
-      ? beyond
-      : `(${beyond} OR (${name} = ${places[at]} AND ${rest}))`;
-  }, "");
-  return `${column(first.field.key)} ${after(first)}= ${places[0]} AND ${spelled}`;
-}
-
 export function buildPageSql(
   def: SqlGridDef,
   query: QueryState,
@@ -460,22 +386,11 @@ export function buildPageSql(
         )} FROM ${from(def)}${whereClause(filtered.clauses)} OFFSET 0) ${TABLE_ALIAS}`
     : from(def);
   const clauses = or ? [] : filtered.clauses;
+  const keyset = buildKeysetCondition(def, query, (field, value) =>
+    isCursorValue(def, field, value),
+  );
+  clauses.push(...printClauses(def, keyset, params));
   const keys = listOrderKeys(def, query);
-  if (query.cursor) {
-    const values = decodeCursor(query.cursor) ?? [];
-    const usable =
-      values.length === keys.length &&
-      keys.every((key, at) => isCursorValue(def, key.field, values[at]));
-    if (!usable) {
-      throw new SourceError("invalid_cursor");
-    }
-    clauses.push(
-      keysetClause(
-        keys,
-        keys.map((key, at) => params.add(values[at], key.field)),
-      ),
-    );
-  }
   return {
     text: `SELECT ${select} FROM ${table}${whereClause(clauses)} ORDER BY ${orderBy(keys)} LIMIT ${clampLimit(def, limit) + 1}`,
     values: params.values,

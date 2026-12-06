@@ -6,7 +6,6 @@ import {
   type BaseFieldDef,
   type BaseGridDef,
   type FieldType,
-  type GridRow,
 } from "./grid-def.ts";
 
 export const SEARCH_WORD_MAX = 8;
@@ -54,30 +53,4 @@ export function listSearchMatches(
   return listSearchWords(search).map((word) =>
     fields.flatMap((field) => toSearchMatch(field, word) ?? []),
   );
-}
-
-type RowTest = (row: GridRow) => boolean;
-
-function toRowTest({ field, op, value }: SearchMatch): RowTest {
-  if (op === "eq") {
-    const number = Number(value);
-    return (row) =>
-      row[field.key] !== null && Number(row[field.key]) === number;
-  }
-  const needle = value.toLowerCase();
-  return (row) =>
-    String(row[field.key] ?? "")
-      .toLowerCase()
-      .includes(needle);
-}
-
-export function createSearchTest(
-  def: BaseGridDef,
-  search: string,
-  keys: string[] = listSearchFields(def),
-): RowTest {
-  const words = listSearchMatches(def, search, keys).map((matches) =>
-    matches.map(toRowTest),
-  );
-  return (row) => words.every((tests) => tests.some((test) => test(row)));
 }

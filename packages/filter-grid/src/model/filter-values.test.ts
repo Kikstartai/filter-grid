@@ -1,19 +1,16 @@
 import { describe, expect, test } from "bun:test";
 import fc from "fast-check";
 
+import { isPointBounds, toFilterBounds } from "./condition.ts";
 import {
   canExpandNoneOf,
   convertFilter,
-  createFilterTest,
   expandNoneOf,
   fromDayBound,
   fromNumberBound,
-  isPointBounds,
-  listKeptValues,
-  matchesFilter,
-  toFilterBounds,
   toNumberBound,
 } from "./filter-values.ts";
+import { listKeptValues, matchesFilter } from "./match-row.ts";
 import type { BaseFieldDef } from "./grid-def.ts";
 import {
   FILTER_OPS,
@@ -356,13 +353,9 @@ describe("whether a cell matches a filter", () => {
 
 describe("a filter test", () => {
   test("an operator the field's filter type does not take matches nothing", () => {
-    const matches = createFilterTest(NAME, {
-      field: NAME.key,
-      op: "gt",
-      value: "a",
-    });
-    expect(matches("b")).toBe(false);
-    expect(matches(null)).toBe(false);
+    const filter: Filter = { field: NAME.key, op: "gt", value: "a" };
+    expect(matchesFilter(NAME, filter, "b")).toBe(false);
+    expect(matchesFilter(NAME, filter, null)).toBe(false);
   });
 });
 

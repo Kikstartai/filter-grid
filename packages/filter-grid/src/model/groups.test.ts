@@ -15,7 +15,7 @@ import {
   toGroupFilter,
   toGroupValue,
 } from "./groups.ts";
-import { matchesFilter } from "./filter-values.ts";
+import { matchesFilter } from "./match-row.ts";
 import {
   arbitraryCell,
   arbitraryDecimal,

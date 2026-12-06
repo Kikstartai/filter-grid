@@ -8,7 +8,7 @@ import {
 } from "./grid-def.ts";
 import { listFieldFilters, type QueryState } from "./query-state.ts";
 import type { DataSourceCapabilities } from "./capabilities.ts";
-import { listKeptValues } from "./filter-values.ts";
+import { listKeptValues } from "./match-row.ts";
 import { isCombineOr } from "./capabilities.ts";
 import { listFixedValues } from "./operators.ts";
 import { createQueryResource, type QueryResource } from "./query-resource.ts";

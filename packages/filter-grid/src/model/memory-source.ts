@@ -4,7 +4,6 @@ import {
   getField,
   getReorderField,
   listFacetFields,
-  listSearchFields,
   validateSearchFields,
   listTotalFields,
   type BaseFieldDef,
@@ -38,9 +37,8 @@ export function filterRows(
   def: BaseGridDef,
   rows: GridRow[],
   query: QueryState,
-  searchFields: string[] = [],
 ): GridRow[] {
-  return rows.filter(createRowMatcher(def, query, searchFields));
+  return rows.filter(createRowMatcher(def, query));
 }
 
 function listLookupOptions(
@@ -170,7 +168,6 @@ function createRowsFunctions(
   if (unsearchable) {
     throw new SourceError(unsearchable.code, unsearchable.params);
   }
-  const searchFields = listSearchFields(def);
   const totals = listTotalFields(def).map((field) => field.key);
   let matched: Selection | null = null;
   // Count, totals, groups and the sorted page all read one pass over the rows per query.
@@ -183,7 +180,7 @@ function createRowsFunctions(
       matched = {
         source: rows,
         query,
-        rows: filterRows(def, rows, query, searchFields),
+        rows: filterRows(def, rows, query),
       };
     }
     return (matched as Selection).rows;
@@ -236,12 +233,10 @@ function createRowsFunctions(
       listFacetFields(def).flatMap(({ key }) => {
         const others = query.filters.filter((filter) => filter.field !== key);
         const tallies = new Map<string, FacetTally>();
-        for (const row of filterRows(
-          def,
-          rows,
-          { ...query, filters: others },
-          searchFields,
-        )) {
+        for (const row of filterRows(def, rows, {
+          ...query,
+          filters: others,
+        })) {
           const value = String(row[key] ?? "");
           const tally = tallies.get(value) ?? {
             field: key,

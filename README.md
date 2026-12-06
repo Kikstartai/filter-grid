@@ -380,7 +380,7 @@ A filter is `{ field, op, … }`, described by two flat tables in core: `FILTER_
 | `period`   | in_period               | `{ preset }`                   | `f.created_at.in_period=last-7-days`        |
 | `blank`    | blank, not_blank        | `{}`                           | `f.note.blank=`                             |
 
-- **Blank.** `blank` and `not_blank` exist on a field the def marks `nullable`. `null` in an `any_of` list is "or blank", a choice the list shows as `(blank)`.
+- **Blank.** `blank` and `not_blank` exist on a field the def marks `nullable`. A blank cell holds no value, an empty text or an empty list. `null` in an `any_of` list is "or blank", a choice the list shows as `(blank)`.
 - **None of** on a field with a fixed list of values is intent: the URL keeps it, and before a function sees it it becomes `any_of` the remaining values (and blank, on a nullable field). It is not available when nothing would remain.
 - **Periods.** `in_period` names Today, Yesterday, Last 7 days, Last 30 days, This month, Last month or This year, resolved to whole days in the viewer's time zone before a function sees it.
 - **A negation keeps a blank cell.** `not_equals`, `not_between`, `not_contains` and `none_of` match a row whose field is blank.
@@ -577,6 +577,7 @@ What AG Grid has that filter-grid does not: pivoting, tree data, Excel export, a
 | Filters and sorts are set once, in the def                                                  | The URL decoding, the initial state and every container need the complete set up front                                          |
 | A layout is table, list or board; "view" is a saved view                                    | One word, one meaning                                                                                                           |
 | A negation keeps a blank cell                                                               | Not between, not contains, not equals and none of all mean "anything but", and a blank cell is anything but                     |
+| What a filter means is decided once, in core                                                | Each source only executes core's condition, so the same filter returns the same rows from memory, SQL or PostgREST              |
 | A scope is a wrapper around the data source, read once                                      | The user's query stays the user's, and a grid under another scope is another grid                                               |
 | `none_of` on fixed values and `in_period` are rewritten in the browser                      | A function sees plain filters, and an option added later is included                                                            |
 | Core sends codes and params, never sentences                                                | The words belong to the app's language, and only the React package knows it                                                     |

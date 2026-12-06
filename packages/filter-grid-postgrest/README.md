@@ -27,6 +27,7 @@ const functions = createPostgrestSource(ORDERS_GRID_DEF, client, {
 });
 ```
 
+- **Filters, the search and the keyset** are core's `Condition` (`buildQueryCondition`, `buildKeysetCondition`), printed in PostgREST's filter syntax; the package decides syntax only.
 - **Rows** page by keyset over the sort columns and the key (core's `listOrderKeys`). The cursor is this source's own: hand it back only to the same source.
 - **The search** is one `or` per word, ANDed: `ilike` on the text fields and `eq` on the number fields the word parses as.
 - **count** asks PostgREST for an estimate and caps it at `countCap`; Exact count asks for an exact one. **totals**, **facets** and **groups** read aggregates, so the API must allow them (`db-aggregates-enabled`).

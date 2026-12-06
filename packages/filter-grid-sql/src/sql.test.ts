@@ -219,7 +219,7 @@ describe("buildPageSql", () => {
       });
     }
     expect(buildPageSql(OPEN_DEF, query, 10).text).toContain(
-      "t.name IS DISTINCT FROM $1",
+      "t.name <> $1::text",
     );
   });
 
@@ -270,6 +270,23 @@ describe("buildPageSql", () => {
     expect(buildPageSql(def, query, 10).text).toContain(
       "ORDER BY t.position ASC, t.id ASC",
     );
+  });
+
+  test("a reorder field the def does not list still pages from a cursor", () => {
+    const def: SqlGridDef = offerAll({ ...TEST_DEF, reorderField: "rank" });
+    const sql = buildPageSql(
+      def,
+      {
+        ...BASE,
+        sort: [{ field: "rank", direction: "asc" }],
+        cursor: encodeCursor(["1.5", ID]),
+      },
+      10,
+    );
+    expect(sql.text).toContain(
+      "WHERE (t.rank, t.id) > ($1::numeric, $2::uuid)",
+    );
+    expect(sql.values).toEqual(["1.5", ID]);
   });
 
   test("an unknown field or a bad value is rejected before any SQL exists", () => {
@@ -488,22 +505,26 @@ describe("blank values", () => {
     filters: [filter],
   });
 
-  test("blank is IS NULL and takes no parameter", () => {
+  test("blank on a text is IS NULL or the empty text, and takes no parameter", () => {
     const sql = buildPageSql(
       def,
       withFilter({ field: "note", op: "blank" }),
       50,
     );
-    expect(sql.text).toContain("WHERE t.note IS NULL ORDER BY");
+    expect(sql.text).toContain(
+      "WHERE (t.note IS NULL OR t.note = '') ORDER BY",
+    );
     expect(sql.values).toEqual([]);
   });
 
-  test("not blank is IS NOT NULL", () => {
+  test("not blank on a text is IS NOT NULL and not the empty text", () => {
     const sql = buildCappedCountSql(
       def,
       withFilter({ field: "note", op: "not_blank" }),
     );
-    expect(sql.text).toContain("WHERE t.note IS NOT NULL LIMIT");
+    expect(sql.text).toContain(
+      "WHERE t.note IS NOT NULL AND t.note <> '' LIMIT",
+    );
     expect(sql.values).toEqual([]);
   });
 
@@ -514,7 +535,7 @@ describe("blank values", () => {
       50,
     );
     expect(one.text).toContain(
-      "WHERE (t.region = $1::text OR t.region IS NULL)",
+      "WHERE (t.region = $1::text OR t.region IS NULL OR t.region = '')",
     );
     expect(one.values).toEqual(["north"]);
     const two = buildPageSql(
@@ -527,7 +548,7 @@ describe("blank values", () => {
       50,
     );
     expect(two.text).toContain(
-      "WHERE (t.region = ANY($1::text[]) OR t.region IS NULL)",
+      "WHERE (t.region = ANY($1::text[]) OR t.region IS NULL OR t.region = '')",
     );
     expect(two.values).toEqual([["north", "south"]]);
   });
@@ -606,13 +627,13 @@ describe("the SQL of each operator", () => {
     return null;
   }
 
-  test("blank and not blank take no parameter, and an array is blank when empty too", () => {
+  test("blank and not blank take no parameter, and a text is blank when empty and an array when it has no items", () => {
     expect(where({ field: "note", op: "blank" })).toEqual({
-      text: "t.note IS NULL",
+      text: "(t.note IS NULL OR t.note = '')",
       values: [],
     });
     expect(where({ field: "note", op: "not_blank" })).toEqual({
-      text: "t.note IS NOT NULL",
+      text: "t.note IS NOT NULL AND t.note <> ''",
       values: [],
     });
     expect(where({ field: "tags", op: "blank" })).toEqual({
@@ -633,7 +654,7 @@ describe("the SQL of each operator", () => {
 
   test("text equals is one plain comparison of the trimmed value", () => {
     expect(where({ field: "name", op: "eq", value: " Ann " })).toEqual({
-      text: "t.name = $1",
+      text: "t.name = $1::text",
       values: ["Ann"],
     });
   });

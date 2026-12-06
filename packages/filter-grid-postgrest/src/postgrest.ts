@@ -1,22 +1,22 @@
 import {
-  decodeCursor,
+  buildKeysetCondition,
+  buildQueryCondition,
+  expandRow,
   getField,
   listOrderKeys,
   validateRead,
-  type OrderKey,
-  isCombineOr,
-  isPointBounds,
   listReadFields,
-  listSearchMatches,
   resolveKeyField,
-  resolveFilterType,
   SourceError,
-  toFilterBounds,
   type BaseFieldDef,
   type BaseGridDef,
-  type Filter,
-  type FilterBounds,
+  type AndCondition,
+  type Condition,
+  type NotCondition,
+  type OrCondition,
   type QueryState,
+  type RowCondition,
+  type TextMatch,
 } from "@kikstart/filter-grid";
 
 export interface PostgrestOrder {
@@ -76,145 +76,102 @@ function requireField(def: BaseGridDef, key: string): BaseFieldDef {
   return field;
 }
 
-function keepBlank(field: BaseFieldDef, name: string, parts: string[]): string {
-  return or(field.nullable ? [...parts, `${name}.is.null`] : parts);
-}
+const LIKE_SIDES: Record<TextMatch, [boolean, boolean]> = {
+  contains: [true, true],
+  starts_with: [false, true],
+  ends_with: [true, false],
+};
 
-// An excluded range is the two sides outside it, never a negation, so each side stays a plain comparison.
-function boundsTerm(field: BaseFieldDef, bounds: FilterBounds): string {
-  const name = column(field.key);
-  if (isPointBounds(bounds) && bounds.min !== null) {
-    const value = quote(bounds.min);
-    return bounds.outside
-      ? keepBlank(field, name, [`${name}.neq.${value}`])
-      : `${name}.eq.${value}`;
-  }
-  const parts: string[] = [];
-  if (bounds.min !== null) {
-    const inside = bounds.minOpen ? "gt" : "gte";
-    const outside = bounds.minOpen ? "lte" : "lt";
-    parts.push(
-      `${name}.${bounds.outside ? outside : inside}.${quote(bounds.min)}`,
-    );
-  }
-  if (bounds.max !== null) {
-    const inside = bounds.maxOpen ? "lt" : "lte";
-    const outside = bounds.maxOpen ? "gte" : "gt";
-    parts.push(
-      `${name}.${bounds.outside ? outside : inside}.${quote(bounds.max)}`,
-    );
-  }
-  return bounds.outside ? keepBlank(field, name, parts) : and(parts);
-}
+type LeafCondition = Exclude<
+  Condition,
+  AndCondition | OrCondition | NotCondition | RowCondition
+>;
 
-function textTerm(field: BaseFieldDef, filter: Filter): string {
-  const name = column(field.key);
-  const value = "value" in filter ? filter.value.trim() : "";
-  switch (filter.op) {
-    case "eq":
-      return `${name}.eq.${quote(value)}`;
-    case "neq":
-      return keepBlank(field, name, [`${name}.neq.${quote(value)}`]);
-    case "contains":
-      return `${name}.ilike.${likePattern(value, true, true)}`;
-    case "not_contains":
-      return keepBlank(field, name, [
-        `${name}.not.ilike.${likePattern(value, true, true)}`,
-      ]);
-    case "starts_with":
-      return `${name}.ilike.${likePattern(value, false, true)}`;
-    case "ends_with":
-      return `${name}.ilike.${likePattern(value, true, false)}`;
-    default:
-      throw new SourceError("invalid_op", {
-        field: filter.field,
-        op: filter.op,
-      });
-  }
-}
-
-function listReal(values: (string | null)[]): string[] {
-  return values.flatMap((value) => (value === null ? [] : [value]));
-}
-
-function blankTerm(field: BaseFieldDef): string {
-  const name = column(field.key);
-  return field.type === "array"
-    ? `or(${name}.is.null,${name}.eq.{})`
-    : `${name}.is.null`;
-}
-
-function anyOfTerm(field: BaseFieldDef, values: (string | null)[]): string {
-  const name = column(field.key);
-  const real = listReal(values);
-  if (real.length === 0) {
-    return blankTerm(field);
-  }
-  const blank = real.length < values.length ? [blankTerm(field)] : [];
-  const match =
-    field.type === "array"
-      ? `${name}.ov.${arrayLiteral(real)}`
-      : `${name}.in.${list(real)}`;
-  return or([match, ...blank]);
-}
-
-function noneOfTerm(field: BaseFieldDef, values: (string | null)[]): string {
-  const name = column(field.key);
-  const real = listReal(values);
-  const keepsBlank = real.length === values.length;
-  if (real.length === 0) {
-    return field.type === "array"
-      ? `and(${name}.not.is.null,${name}.neq.{})`
-      : `${name}.not.is.null`;
-  }
-  if (field.type === "array") {
-    const outside = `${name}.not.ov.${arrayLiteral(real)}`;
-    if (!keepsBlank) {
-      return `and(${outside},${name}.neq.{})`;
-    }
-    return keepBlank(field, name, [outside]);
-  }
-  const outside = `${name}.not.in.${list(real)}`;
-  return keepsBlank ? keepBlank(field, name, [outside]) : outside;
-}
-
-function filterTerm(def: BaseGridDef, filter: Filter): string {
-  const field = requireField(def, filter.field);
-  const name = column(field.key);
-  switch (filter.op) {
-    case "blank":
-      return blankTerm(field);
-    case "not_blank":
-      return `${name}.not.is.null`;
+// A leaf is column.operator.operand, and its negation puts not. before the operator.
+function printLeaf(condition: LeafCondition, negated: boolean): string {
+  const name = column(condition.field);
+  const not = negated ? "not." : "";
+  switch (condition.type) {
+    case "compare":
+      return `${name}.${not}${condition.op}.${quote(condition.value)}`;
+    case "null":
+      return `${name}.${not}is.null`;
+    case "empty":
+      return `${name}.${not}eq.{}`;
     case "in":
-      return anyOfTerm(field, filter.values);
-    case "none_of":
-      return noneOfTerm(field, filter.values);
-    case "all_of":
-      return `${name}.cs.${arrayLiteral(listReal(filter.values))}`;
+      return `${name}.${not}in.${list(condition.values)}`;
+    case "has_any":
+      return `${name}.${not}ov.${arrayLiteral(condition.values)}`;
+    case "has_all":
+      return `${name}.${not}cs.${arrayLiteral(condition.values)}`;
+    case "text": {
+      const [before, after] = LIKE_SIDES[condition.match];
+      return `${name}.${not}ilike.${likePattern(condition.value, before, after)}`;
+    }
     default: {
-      const bounds =
-        resolveFilterType(field) === "text" ? null : toFilterBounds(filter);
-      return bounds ? boundsTerm(field, bounds) : textTerm(field, filter);
+      const unknown: never = condition;
+      throw new Error(`unknown condition ${JSON.stringify(unknown)}`);
     }
   }
 }
 
-// One term per word, each an or over the fields; a word no field can take matches no row, and the key is never blank.
-function listSearchTerms(def: BaseGridDef, search: string): string[] {
-  return listSearchMatches(def, search).map((matches) => {
-    if (matches.length === 0) {
-      return `${column(resolveKeyField(def))}.is.null`;
+function printNegation(def: BaseGridDef, condition: Condition): string {
+  switch (condition.type) {
+    case "and":
+    case "or": {
+      const opposite = condition.type === "and" ? "or" : "and";
+      return condition.conditions.length === 0
+        ? printTerm(def, { type: opposite, conditions: [] })
+        : `not.${printTerm(def, condition)}`;
     }
-    return or(
-      matches.map((match) => {
-        const name = column(match.field.key);
-        return match.op === "eq"
-          ? `${name}.eq.${quote(match.value)}`
-          : `${name}.ilike.${likePattern(match.value, true, true)}`;
-      }),
-    );
-  });
+    case "not":
+      return printTerm(def, condition.condition);
+    case "row":
+      return printNegation(def, expandRow(condition));
+    default:
+      return printLeaf(condition, true);
+  }
+}
+
+// PostgREST has no literal true or false, so they are a test of the key, which is never blank.
+function printTerm(def: BaseGridDef, condition: Condition): string {
+  switch (condition.type) {
+    case "and":
+      return condition.conditions.length === 0
+        ? `${column(resolveKeyField(def))}.not.is.null`
+        : and(condition.conditions.map((part) => printTerm(def, part)));
+    case "or":
+      return condition.conditions.length === 0
+        ? `${column(resolveKeyField(def))}.is.null`
+        : or(condition.conditions.map((part) => printTerm(def, part)));
+    case "not":
+      return printNegation(def, condition.condition);
+    case "row":
+      return printTerm(def, expandRow(condition));
+    case "compare":
+    case "null":
+    case "empty":
+    case "in":
+    case "has_any":
+    case "has_all":
+    case "text":
+      return printLeaf(condition, false);
+    default: {
+      const unknown: never = condition;
+      throw new Error(`unknown condition ${JSON.stringify(unknown)}`);
+    }
+  }
+}
+
+function printConditions(
+  def: BaseGridDef,
+  condition: Condition | null,
+): string[] {
+  if (condition === null) {
+    return [];
+  }
+  const parts = condition.type === "and" ? condition.conditions : [condition];
+  return parts.map((part) => printTerm(def, part));
 }
 
 export function listConditions(def: BaseGridDef, query: QueryState): string[] {
@@ -222,12 +179,7 @@ export function listConditions(def: BaseGridDef, query: QueryState): string[] {
   if (problem) {
     throw new SourceError(problem.code, problem.params);
   }
-  const terms = query.filters.map((item) => filterTerm(def, item));
-  const conditions =
-    isCombineOr(query) && terms.length > 0 ? [or(terms)] : terms;
-  return query.search === null
-    ? conditions
-    : [...conditions, ...listSearchTerms(def, query.search)];
+  return printConditions(def, buildQueryCondition(def, query));
 }
 
 export function toWhere(conditions: string[]): string | null {
@@ -240,31 +192,16 @@ export function selectColumns(def: BaseGridDef): string {
     .join(",");
 }
 
-// Past the last row means past it on the first key, or equal there and past it on the rest, nested to the key.
-function keysetTerm(keys: OrderKey[], values: string[]): string {
-  return keys.reduceRight((rest, key, at) => {
-    const name = column(key.field.key);
-    const beyond = `${name}.${key.direction === "asc" ? "gt" : "lt"}.${quote(values[at])}`;
-    return rest === ""
-      ? beyond
-      : `or(${beyond},and(${name}.eq.${quote(values[at])},${rest}))`;
-  }, "");
-}
-
 export function buildPageRead(
   def: BaseGridDef,
   query: QueryState,
   limit: number,
 ): PostgrestRead {
-  const conditions = listConditions(def, query);
+  const conditions = [
+    ...listConditions(def, query),
+    ...printConditions(def, buildKeysetCondition(def, query)),
+  ];
   const keys = listOrderKeys(def, query);
-  if (query.cursor) {
-    const values = decodeCursor(query.cursor);
-    if (!values || values.length !== keys.length) {
-      throw new SourceError("invalid_cursor");
-    }
-    conditions.push(keysetTerm(keys, values));
-  }
   return {
     select: selectColumns(def),
     where: toWhere(conditions),

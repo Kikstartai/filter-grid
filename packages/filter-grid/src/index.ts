@@ -31,10 +31,9 @@ export {
 } from "./model/csv.ts";
 export {
   ALL_FEATURES,
-  createServerSource,
+  createGridSource,
   GRID_FEATURES,
   mapSourceQueries,
-  toGridFunctions,
 } from "./model/data-source.ts";
 export type {
   CountQuery,
@@ -45,7 +44,7 @@ export type {
   GridFeature,
   GridFeatures,
   GridFunctions,
-  ServerSourceOptions,
+  GridSourceOptions,
   GroupHeader,
   GroupsResult,
   OptionSearch,

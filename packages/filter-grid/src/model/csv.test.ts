@@ -13,7 +13,7 @@ import {
 } from "./csv.ts";
 import { TEST_DEF } from "./grid-def.fixture.ts";
 import type { BaseFieldDef, BaseGridDef, GridRow } from "./grid-def.ts";
-import { createMemorySource } from "./memory-source.ts";
+import { createMemoryDataSource } from "./memory-source.fixture.ts";
 import { defaultQuery } from "./query-actions.ts";
 import { FC_PARAMS, FC_TIMEOUT } from "./query.fixture.ts";
 import { withScope } from "./scope.ts";
@@ -140,7 +140,7 @@ describe("the in-memory source exports what the query matches", () => {
     { id: "b", number: 1, total: 300, status: "done", name: "=y" },
     { id: "c", number: 3, total: 200, status: "open", name: "z" },
   ];
-  const source = createMemorySource(TEST_DEF, rows);
+  const source = createMemoryDataSource(TEST_DEF, rows);
   const signal = new AbortController().signal;
   const sorted = {
     ...defaultQuery(TEST_DEF),

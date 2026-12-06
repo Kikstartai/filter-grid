@@ -7,10 +7,10 @@ import {
   type SavedView,
   type ViewPersistence,
 } from "@kikstart/filter-grid";
-import { createMemorySource } from "@kikstart/filter-grid/memory";
 
 import { NO_PERSISTENCE, patchColumn } from "@kikstart/filter-grid";
 import { TEST_GRID_DEF, TEST_ROWS } from "../ui/fields.fixture.ts";
+import { createMemoryDataSource } from "../ui/grid.fixture.tsx";
 import {
   useFilterGridActions,
   useFilterGridState,
@@ -211,7 +211,7 @@ describe("saved view actions", () => {
   });
 
   test("a view the def cannot hold falls back like a URL nobody answers", async () => {
-    const source = createMemorySource(DEF, TEST_ROWS);
+    const source = createMemoryDataSource(DEF, TEST_ROWS);
     const stored = "f.gone.in=north&f.status.in=open";
     const mounted = mount(
       "",

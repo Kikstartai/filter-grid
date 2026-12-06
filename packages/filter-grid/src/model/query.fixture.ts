@@ -10,7 +10,7 @@ import {
   type SortState,
 } from "./grid-def.ts";
 import { offerAll, TEST_DEF } from "./grid-def.fixture.ts";
-import { createMemorySource } from "./memory-source.ts";
+import { createMemoryDataSource } from "./memory-source.fixture.ts";
 import {
   getFilterValueType,
   listFixedValues,
@@ -48,7 +48,10 @@ export const WIDE_DEF: BaseGridDef = offerAll({
     { key: "tags", label: "Tags", type: "array" },
   ],
 });
-export const WIDE_CAPABILITIES = createMemorySource(WIDE_DEF, []).capabilities;
+export const WIDE_CAPABILITIES = createMemoryDataSource(
+  WIDE_DEF,
+  [],
+).capabilities;
 
 const FC_RUNS = Number(process.env.FC_RUNS) || 0;
 export const FC_PARAMS = FC_RUNS > 0 ? { numRuns: FC_RUNS } : {};

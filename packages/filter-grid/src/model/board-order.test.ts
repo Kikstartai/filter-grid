@@ -5,7 +5,7 @@ import type { DataSource } from "./data-source.ts";
 import type { BaseGridDef, GridRow } from "./grid-def.ts";
 import { settle, TEST_DEF } from "./grid-def.fixture.ts";
 import { listGridCapabilities } from "./capabilities.ts";
-import { createMemorySource } from "./memory-source.ts";
+import { createMemoryDataSource } from "./memory-source.fixture.ts";
 import { defaultQuery } from "./query-actions.ts";
 
 const DEF: BaseGridDef = { ...TEST_DEF, reorderField: "rank" };
@@ -65,18 +65,18 @@ describe("manual order in lanes", () => {
   });
 
   test("a board in manual order is reorderable, one in another order is not", async () => {
-    const board = await openBoard(createMemorySource(DEF, ROWS));
+    const board = await openBoard(createMemoryDataSource(DEF, ROWS));
     expect(board.reorderable).toBe(true);
     const plain = createBoardStore(
       TEST_DEF,
-      createMemorySource(TEST_DEF, ROWS),
+      createMemoryDataSource(TEST_DEF, ROWS),
       getLaneQueries(TEST_DEF, BASE, listGridCapabilities(DEF)) ?? new Map(),
     );
     expect(plain.reorderable).toBe(false);
   });
 
   test("a move within a lane is written and read back in its new place", async () => {
-    const source = createMemorySource(DEF, ROWS);
+    const source = createMemoryDataSource(DEF, ROWS);
     const board = await openBoard(source);
     await board.move({
       id: "c",
@@ -91,7 +91,7 @@ describe("manual order in lanes", () => {
   });
 
   test("a move across lanes sets the lane and the place in one write", async () => {
-    const source = createMemorySource(DEF, ROWS);
+    const source = createMemoryDataSource(DEF, ROWS);
     const board = await openBoard(source);
     const moved = await board.move({
       id: "b",
@@ -113,7 +113,7 @@ describe("manual order in lanes", () => {
   });
 
   test("a move next to a row that is gone is refused and leaves the lane as it was", async () => {
-    const source = createMemorySource(DEF, ROWS);
+    const source = createMemoryDataSource(DEF, ROWS);
     await expect(
       source.reorderRow({
         id: "a",
@@ -127,7 +127,7 @@ describe("manual order in lanes", () => {
   });
 
   test("a move whose place fails after its lane landed reads both lanes again", async () => {
-    const memory = createMemorySource(DEF, ROWS);
+    const memory = createMemoryDataSource(DEF, ROWS);
     const source: DataSource = {
       ...memory,
       reorderRow: async (move) => {
@@ -152,7 +152,7 @@ describe("manual order in lanes", () => {
   });
 
   test("a move into an empty lane changes only the lane", async () => {
-    const source = createMemorySource(
+    const source = createMemoryDataSource(
       DEF,
       ROWS.filter((row) => row.status === "open"),
     );

@@ -3,7 +3,7 @@ import { Client, type Pool } from "pg";
 
 import {
   BLANK_GROUP,
-  createServerSource,
+  createGridSource,
   defaultQuery,
   type Filter,
   type QueryState,
@@ -133,7 +133,7 @@ describe("the plain migrations", () => {
     const viaSql = await listGridPage(OPEN, execute, query, 50);
     expect(viaSql.rows.map((row) => row.id)).toContain(order.id);
     const { token } = await signAnonymousToken();
-    const viaApi = await createServerSource(
+    const viaApi = await createGridSource(
       ORDERS_GRID_DEF,
       createPostgrestSource(ORDERS_GRID_DEF, createDataApiClient(token), {
         relation: ORDERS_RELATION,

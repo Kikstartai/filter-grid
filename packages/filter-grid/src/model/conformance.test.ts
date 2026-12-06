@@ -8,9 +8,9 @@ import {
   resolveConformanceResult,
   runConformanceCase,
 } from "./conformance.ts";
-import { createMemorySource } from "./memory-source.ts";
+import { createMemoryDataSource } from "./memory-source.fixture.ts";
 
-const source = createMemorySource(CONFORMANCE_DEF, CONFORMANCE_ROWS, {
+const source = createMemoryDataSource(CONFORMANCE_DEF, CONFORMANCE_ROWS, {
   timeZone: CONFORMANCE_TIME_ZONE,
 });
 

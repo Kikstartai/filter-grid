@@ -5,7 +5,9 @@ import { matchesFilter } from "./filter-values.ts";
 import type { GridRow } from "./grid-def.ts";
 import type { Filter, QueryState } from "./query-state.ts";
 import { TEST_DEF } from "./grid-def.fixture.ts";
+import { ALL_FEATURES, createGridSource } from "./data-source.ts";
 import { createMemorySource, filterRows } from "./memory-source.ts";
+import { createMemoryDataSource } from "./memory-source.fixture.ts";
 import { defaultQuery } from "./query-actions.ts";
 import {
   arbitraryFilter,
@@ -30,7 +32,7 @@ const ROWS: GridRow[] = Array.from({ length: 40 }, (_, index) => ({
 
 const BASE = defaultQuery(TEST_DEF);
 const signal = new AbortController().signal;
-const source = createMemorySource(TEST_DEF, ROWS);
+const source = createMemoryDataSource(TEST_DEF, ROWS);
 
 describe("the in-memory source", () => {
   test("it filters, sorts and pages", async () => {
@@ -104,7 +106,10 @@ describe("the in-memory source", () => {
 
   test("a def with a search field no source can match is refused when the source is made", () => {
     expect(() =>
-      createMemorySource({ ...TEST_DEF, searchFields: ["created_at"] }, ROWS),
+      createMemoryDataSource(
+        { ...TEST_DEF, searchFields: ["created_at"] },
+        ROWS,
+      ),
     ).toThrow("invalid_search_field grid=things field=created_at");
   });
 
@@ -189,7 +194,7 @@ describe("the in-memory source", () => {
   });
 
   test("each field with options gets its own counts, following the others' filters", async () => {
-    const both = createMemorySource(TEST_DEF, ROWS);
+    const both = createMemoryDataSource(TEST_DEF, ROWS);
     const facets = await both.fetchFacets(
       {
         ...BASE,
@@ -217,7 +222,7 @@ describe("the in-memory source", () => {
       ].filter(([, , count]) => count !== 0),
     );
     expect(
-      await createMemorySource(
+      await createMemoryDataSource(
         {
           ...TEST_DEF,
           fields: TEST_DEF.fields.filter((field) => !field.options),
@@ -228,7 +233,7 @@ describe("the in-memory source", () => {
   });
 
   test("a grid without totals answers none", async () => {
-    const bare = createMemorySource(
+    const bare = createMemoryDataSource(
       { ...TEST_DEF, totalFields: undefined },
       ROWS,
     );
@@ -236,7 +241,7 @@ describe("the in-memory source", () => {
   });
 
   test("a status change is kept", async () => {
-    const mutable = createMemorySource(TEST_DEF, ROWS);
+    const mutable = createMemoryDataSource(TEST_DEF, ROWS);
     const updated = await mutable.changeLane("row-01", "done");
     expect(updated.status).toBe("done");
     const count = await mutable.fetchCount(
@@ -356,12 +361,42 @@ describe("rows still on their way", () => {
     const pending = new Promise<GridRow[]>((done) => {
       resolve = done;
     });
-    const source = createMemorySource(TEST_DEF, pending);
+    const source = createMemoryDataSource(TEST_DEF, pending);
     const page = source.fetchPage(defaultQuery(TEST_DEF), 10, signal);
     const count = source.fetchCount(defaultQuery(TEST_DEF), true, signal);
     resolve([{ id: "a", total: 1 }]);
     expect((await page).rows).toEqual([{ id: "a", total: 1 }]);
     expect(await count).toEqual({ count: 1, capped: false });
     expect(source.capabilities.holdsAllRows).toBe(true);
+  });
+});
+
+describe("the memory grid functions", () => {
+  test("they supply every grid function", () => {
+    const functions = createMemorySource(TEST_DEF, ROWS);
+    const grid = createGridSource(TEST_DEF, functions, { holdsAllRows: true });
+    expect(grid.features).toEqual(ALL_FEATURES);
+    expect(grid.capabilities.holdsAllRows).toBe(true);
+    expect(
+      createGridSource(TEST_DEF, functions).capabilities.holdsAllRows,
+    ).toBe(false);
+  });
+
+  test("a literal filter reaches them already literal", async () => {
+    const functions = createMemorySource(TEST_DEF, ROWS);
+    const seen: Filter[][] = [];
+    const grid = createGridSource(TEST_DEF, {
+      ...functions,
+      rows: (query, abort) => {
+        seen.push(query.filters);
+        return functions.rows(query, abort);
+      },
+    });
+    const filters: Filter[] = [
+      { field: "status", op: "none_of", values: ["open"] },
+    ];
+    const page = await grid.fetchPage({ ...BASE, filters }, 50, signal);
+    expect(seen).toEqual([[{ field: "status", op: "in", values: ["done"] }]]);
+    expect(page.rows.every((row) => row.status === "done")).toBe(true);
   });
 });

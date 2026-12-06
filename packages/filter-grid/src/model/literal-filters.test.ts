@@ -18,7 +18,7 @@ import { getField, type BaseGridDef, type GridRow } from "./grid-def.ts";
 import type { Filter, QueryState } from "./query-state.ts";
 import { TEST_DEF, listAvailableFields } from "./grid-def.fixture.ts";
 import { listGridCapabilities } from "./capabilities.ts";
-import { createMemorySource } from "./memory-source.ts";
+import { createMemoryDataSource } from "./memory-source.fixture.ts";
 import { isLiteralOp } from "./operators.ts";
 import {
   applyAction,
@@ -58,7 +58,7 @@ const NOT_OPEN: Filter = { field: "status", op: "none_of", values: ["open"] };
 
 function indexed(def: BaseGridDef) {
   return withLiteralFilters(def, {
-    ...createMemorySource(def, []),
+    ...createMemoryDataSource(def, []),
     capabilities: listGridCapabilities(def),
   }).capabilities;
 }
@@ -211,7 +211,7 @@ describe("none of", () => {
       { id: "a", status: "open" },
       { id: "b", status: "done" },
     ];
-    const source = createMemorySource(TEST_DEF, rows);
+    const source = createMemoryDataSource(TEST_DEF, rows);
     const page = await source.fetchPage(
       { ...BASE, filters: [NOT_OPEN] },
       10,
@@ -294,7 +294,7 @@ describe("date presets", () => {
       { id: "old", created_at: new Date(2026, 10, 1, 9).toISOString() },
       { id: "new", created_at: new Date(2026, 10, 12, 9).toISOString() },
     ];
-    const source = createMemorySource(TEST_DEF, rows);
+    const source = createMemoryDataSource(TEST_DEF, rows);
     const context = source.capabilities;
     const query = applyAction(
       TEST_DEF,
@@ -323,7 +323,7 @@ describe("date presets", () => {
 
   test("the resolved parts keep their identity from one fetch to the next", async () => {
     const seen: QueryState[] = [];
-    const inner = createMemorySource(TEST_DEF, []);
+    const inner = createMemoryDataSource(TEST_DEF, []);
     const source = withLiteralFilters(TEST_DEF, {
       ...inner,
       fetchPage: async (query) => {
@@ -472,7 +472,7 @@ describe("a day on a datetime", () => {
       { id: "next", created_at: "2026-03-03T22:00:00Z" },
       { id: "before", created_at: "2026-03-02T21:59:59Z" },
     ];
-    const source = createMemorySource(TEST_DEF, rows, { timeZone: ZONE });
+    const source = createMemoryDataSource(TEST_DEF, rows, { timeZone: ZONE });
     const page = await source.fetchPage(
       {
         ...BASE,
@@ -496,7 +496,7 @@ describe("a day on a datetime", () => {
 });
 
 describe("several bound filters", () => {
-  const source = createMemorySource(TEST_DEF, []);
+  const source = createMemoryDataSource(TEST_DEF, []);
   const context = source.capabilities;
 
   test("a bound filter is set per field and cleared per field", () => {

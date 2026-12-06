@@ -18,7 +18,6 @@ import {
   type GridValue,
   type TotalResult,
 } from "@kikstart/filter-grid";
-import { createMemorySource } from "@kikstart/filter-grid/memory";
 import {
   formatMessage,
   type Format,
@@ -47,6 +46,7 @@ import {
 import { FilterSidebar } from "./filter-sidebar.tsx";
 import {
   createFixtureValue,
+  createMemoryDataSource,
   loadValue,
   patchSource,
   renderGrid,
@@ -105,7 +105,7 @@ function withSource(
   def: BaseGridDef = TEST_GRID_DEF,
   rows: GridRow[] = TEST_ROWS,
 ): DataSource {
-  return { ...createMemorySource(def, rows), ...patch };
+  return { ...createMemoryDataSource(def, rows), ...patch };
 }
 
 function withCapabilities(
@@ -1000,7 +1000,7 @@ describe("a refusal after rows were shown", () => {
   };
 
   function refusingNote(rows: GridRow[] = TEST_ROWS): DataSource {
-    const source = createMemorySource(TEST_GRID_DEF, rows);
+    const source = createMemoryDataSource(TEST_GRID_DEF, rows);
     return {
       ...source,
       fetchPage: async (query, limit, signal) => {

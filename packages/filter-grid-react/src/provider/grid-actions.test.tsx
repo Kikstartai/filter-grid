@@ -6,9 +6,8 @@ import {
   CSV_BOM,
   SourceError,
   type BaseGridDef,
-  type DataSource,
+  type GridFunctions,
   type GridRow,
-  toGridFunctions,
 } from "@kikstart/filter-grid";
 import { createMemorySource } from "@kikstart/filter-grid/memory";
 
@@ -62,7 +61,7 @@ interface Mounted {
 }
 
 function mount(
-  source: DataSource,
+  functions: GridFunctions,
   queryString = "",
   child: ReactElement | null = null,
 ): Mounted & { html: string } {
@@ -77,7 +76,7 @@ function mount(
   const html = renderToStaticMarkup(
     <StaticFilterGridProvider
       def={DEF}
-      server={toGridFunctions(source)}
+      server={functions}
       scope={{ filters: [] }}
       queryString={queryString}
       columnPersistence={NO_PERSISTENCE}
@@ -112,7 +111,7 @@ describe("reorderRow", () => {
   });
 
   test("a save that fails reloads the rows and rejects with the source's code", async () => {
-    const source: DataSource = {
+    const source: GridFunctions = {
       ...createMemorySource(DEF, listRows()),
       reorderRow: async () => {
         throw new SourceError("order_locked");
@@ -130,7 +129,7 @@ describe("reorderRow", () => {
   test("two quick moves are saved in the order they were made", async () => {
     const seen: string[] = [];
     const memory = createMemorySource(DEF, listRows());
-    const source: DataSource = {
+    const source: GridFunctions = {
       ...memory,
       reorderRow: async (next) => {
         seen.push(`start ${next.id}`);

@@ -12,7 +12,7 @@ import {
   toGroupKey,
 } from "./groups.ts";
 import { listGridCapabilities } from "./capabilities.ts";
-import { createMemorySource } from "./memory-source.ts";
+import { createMemoryDataSource } from "./memory-source.fixture.ts";
 import {
   applyAction,
   defaultQuery,
@@ -173,7 +173,7 @@ describe("a second group level", () => {
   });
 
   test("a parent toggles its children and a leaf loads its own rows", async () => {
-    const source = createMemorySource(NESTED_DEF, ROWS);
+    const source = createMemoryDataSource(NESTED_DEF, ROWS);
     const groupStore = createGroupStore(NESTED_DEF, source, {
       ...BASE,
       group: ["status", "region"],

@@ -1,7 +1,7 @@
 import { describe, expect, setSystemTime, test } from "bun:test";
 
 import {
-  createServerSource,
+  createGridSource,
   CSV_BOM,
   decodeQuery,
   SourceError,
@@ -189,12 +189,12 @@ describe("refusals", () => {
   });
 });
 
-describe("through createServerSource", () => {
+describe("through createGridSource", () => {
   test("the source sends the remaining values and the grid zone's day", async () => {
     const { execute, sent } = recordingExecutor([]);
     setSystemTime(new Date("2026-11-15T12:00:00Z"));
     try {
-      const source = createServerSource(
+      const source = createGridSource(
         TEST_DEF,
         createSqlSource(TEST_DEF, execute),
         { timeZone: "Africa/Johannesburg" },

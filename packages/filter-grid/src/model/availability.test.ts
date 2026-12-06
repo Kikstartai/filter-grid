@@ -4,8 +4,8 @@ import { describe, expect, test } from "bun:test";
 import type { BaseFieldDef, BaseGridDef } from "./grid-def.ts";
 import { TEST_DEF } from "./grid-def.fixture.ts";
 import { listGridCapabilities } from "./capabilities.ts";
-import { createServerSource } from "./data-source.ts";
-import { createMemorySource } from "./memory-source.ts";
+import { createGridSource } from "./data-source.ts";
+import { createMemoryDataSource } from "./memory-source.fixture.ts";
 import { isLiteralOp, listFieldOps, type FilterOp } from "./operators.ts";
 import {
   applyAction,
@@ -157,7 +157,7 @@ describe("a server grid", () => {
   });
 
   test("without a groups function grouping is absent, and a grouped URL falls back", () => {
-    const rowsOnly = createServerSource(DEF, {
+    const rowsOnly = createGridSource(DEF, {
       rows: async () => ({ rows: [], nextCursor: null }),
     });
     expect(rowsOnly.capabilities.groupFields).toEqual([]);
@@ -179,7 +179,7 @@ describe("a server grid", () => {
 
 describe("a client grid", () => {
   test("allows every operation and sorts every column, a list included", () => {
-    const source = createMemorySource(DEF, []);
+    const source = createMemoryDataSource(DEF, []);
     const availability = listAvailability(
       DEF,
       defaultQuery(DEF),
@@ -195,7 +195,7 @@ describe("a client grid", () => {
 
 describe("Edit mode", () => {
   test("every query control is unavailable with the edit_mode reason", () => {
-    const source = createMemorySource(TEST_DEF, []);
+    const source = createMemoryDataSource(TEST_DEF, []);
     const query = defaultQuery(TEST_DEF);
     const open = listAvailability(TEST_DEF, query, source.capabilities);
     const locked = lockAvailability(open);

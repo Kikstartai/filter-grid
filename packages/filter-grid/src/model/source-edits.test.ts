@@ -5,7 +5,7 @@ import { sameCellValue, type CellEdit } from "./edits.ts";
 import { createTestSource, settle } from "./grid-def.fixture.ts";
 import type { GridRow } from "./grid-def.ts";
 import { createRowStore } from "./row-store.ts";
-import { createMemorySource } from "./memory-source.ts";
+import { createMemoryDataSource } from "./memory-source.fixture.ts";
 import { defaultQuery } from "./query-actions.ts";
 import { createQueryStore } from "./query-store.ts";
 import type { QueryState } from "./query-state.ts";
@@ -32,9 +32,13 @@ function row(id: string, title: string, status = "open"): GridRow {
 }
 
 function createSource(editable = ["title", "note", "status", "points"]) {
-  return createMemorySource(EDIT_DEF, [row("a", "Alpha"), row("b", "Beta")], {
-    editable,
-  });
+  return createMemoryDataSource(
+    EDIT_DEF,
+    [row("a", "Alpha"), row("b", "Beta")],
+    {
+      editable,
+    },
+  );
 }
 
 function edit(id: string, field: string, value: unknown, expected: unknown) {
@@ -122,7 +126,7 @@ describe("editing the memory source", () => {
   });
 
   test("more edits than editLimit are refused whole", async () => {
-    const source = createMemorySource(EDIT_DEF, [row("a", "Alpha")], {
+    const source = createMemoryDataSource(EDIT_DEF, [row("a", "Alpha")], {
       editable: ["title"],
       editLimit: 1,
     });
@@ -216,7 +220,7 @@ describe("edit mode on the query store", () => {
     const def = { ...EDIT_DEF, aggregateBy: ["status"] };
     const store = createQueryStore(
       def,
-      createMemorySource(def, []).capabilities,
+      createMemoryDataSource(def, []).capabilities,
       defaultQuery(def),
       "table",
       true,
@@ -227,7 +231,7 @@ describe("edit mode on the query store", () => {
     expect(store.getEdit()).toBe(false);
     const grouped = createQueryStore(
       def,
-      createMemorySource(def, []).capabilities,
+      createMemoryDataSource(def, []).capabilities,
       { ...defaultQuery(def), group: ["status"] },
       "table",
       true,
@@ -263,7 +267,7 @@ describe("edit mode on the query store", () => {
 
 describe("patching the saved rows", () => {
   test("a save returns the rows it wrote, which patch in place in one emit and leave once they stop matching", async () => {
-    const source = createMemorySource(
+    const source = createMemoryDataSource(
       EDIT_DEF,
       Array.from({ length: 7 }, (_, at) => row(`r${at}`, `Row ${at}`)),
       { editable: ["title", "status"] },

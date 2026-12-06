@@ -8,16 +8,17 @@ import {
   defaultQuery,
   getLaneQueries,
   encodeQuery,
-  type DataSource,
   type Filter,
   type QueryState,
   type QueryStore,
-  toGridFunctions,
+  createGridSource,
+  type GridFunctions,
 } from "@kikstart/filter-grid";
 import { createMemorySource } from "@kikstart/filter-grid/memory";
 
 import { NO_PERSISTENCE } from "@kikstart/filter-grid";
 import { TEST_GRID_DEF, TEST_ROWS } from "../ui/fields.fixture.ts";
+import { createMemoryDataSource } from "../ui/grid.fixture.tsx";
 import {
   useFilterGridActions,
   type FilterGridActions,
@@ -40,7 +41,7 @@ import { createUrlSync, type UrlSync } from "@kikstart/filter-grid";
 
 const DEF = TEST_GRID_DEF;
 const BASE = defaultQuery(DEF);
-const source = createMemorySource(DEF, TEST_ROWS);
+const source = createMemoryDataSource(DEF, TEST_ROWS);
 const CAPABILITIES = source.capabilities;
 
 function statusAnyOf(values: string[]): Filter {
@@ -292,19 +293,20 @@ describe("two grids on one page", () => {
 describe("the actions", () => {
   test("moveRow moves through the board, then reloads the facets, the count and the total", async () => {
     const calls: string[] = [];
-    const counting: DataSource = {
-      ...source,
-      fetchFacets: (query, signal) => {
+    const memory = createMemorySource(DEF, TEST_ROWS);
+    const counting: GridFunctions = {
+      ...memory,
+      facets: (query, signal) => {
         calls.push("facets");
-        return source.fetchFacets(query, signal);
+        return memory.facets(query, signal);
       },
-      fetchCount: (query, exact, signal) => {
+      count: (query, signal) => {
         calls.push("count");
-        return source.fetchCount(query, exact, signal);
+        return memory.count(query, signal);
       },
-      fetchTotals: (query, signal) => {
+      totals: (query, signal) => {
         calls.push("total");
-        return source.fetchTotals(query, signal);
+        return memory.totals(query, signal);
       },
       changeLane: async (id, to) => {
         calls.push(`move ${id} ${to}`);
@@ -319,15 +321,16 @@ describe("the actions", () => {
     renderToStaticMarkup(
       <StaticFilterGridProvider
         def={DEF}
-        server={toGridFunctions(counting)}
+        server={counting}
         queryString=""
         columnPersistence={NO_PERSISTENCE}
       >
         <Capture />
       </StaticFilterGridProvider>,
     );
-    const lanes = getLaneQueries(DEF, BASE, counting.capabilities);
-    const board = createBoardStore(DEF, counting, lanes ?? new Map());
+    const grid = createGridSource(DEF, counting);
+    const lanes = getLaneQueries(DEF, BASE, grid.capabilities);
+    const board = createBoardStore(DEF, grid, lanes ?? new Map());
     const id = String(TEST_ROWS[0].id);
     const moved = await captured[0].moveRow(board, {
       id,

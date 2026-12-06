@@ -8,7 +8,7 @@ import {
   createRowStore,
   createLabelStore,
   createQueryStore,
-  createServerSource,
+  createGridSource,
   createStore,
   createTotalStore,
   DEFAULT_EDIT_LIMIT,
@@ -251,13 +251,16 @@ interface GridSession {
 
 function createSource(props: FilterGridProviderProps): DataSource {
   if (props.server) {
-    return createServerSource(props.def, props.server, {
+    return createGridSource(props.def, props.server, {
       timeZone: props.timeZone,
     });
   }
-  return createMemorySource(props.def, props.rows, {
+  const functions = createMemorySource(props.def, props.rows, {
     editable: props.editable,
     editLimit: props.editLimit,
+  });
+  return createGridSource(props.def, functions, {
+    holdsAllRows: true,
     timeZone: props.timeZone,
   });
 }

@@ -5,7 +5,7 @@ import { listFilterChips } from "./chips.ts";
 import { TEST_DEF } from "./grid-def.fixture.ts";
 import type { GridRow } from "./grid-def.ts";
 import { listGridCapabilities } from "./capabilities.ts";
-import { createMemorySource } from "./memory-source.ts";
+import { createMemoryDataSource } from "./memory-source.fixture.ts";
 import {
   applyAction,
   defaultQuery,
@@ -197,7 +197,7 @@ describe("the in-memory source sorts by several columns", () => {
     { id: "d", number: 1, total: 100, name: "w" },
     { id: "e", number: 2, total: 300, name: "v" },
   ];
-  const source = createMemorySource(TEST_DEF, rows);
+  const source = createMemoryDataSource(TEST_DEF, rows);
   const signal = new AbortController().signal;
   const ids = async (query: QueryState) =>
     (await source.fetchPage(query, 10, signal)).rows.map((row) => row.id);
@@ -295,9 +295,9 @@ describe("a default order of several columns", () => {
   test("an empty sort runs on no source, so a query from outside falls back to the default", () => {
     const empty = { ...start, sort: [] };
     expect(open.allows(empty)).toBe(false);
-    expect(createMemorySource(TEST_DEF, []).capabilities.allows(empty)).toBe(
-      false,
-    );
+    expect(
+      createMemoryDataSource(TEST_DEF, []).capabilities.allows(empty),
+    ).toBe(false);
     expect(normalizeQuery(BY_ORDER, open, empty).sort).toEqual(ORDER);
   });
 });

@@ -205,14 +205,15 @@ function missing(feature: GridFeature): Promise<never> {
   return Promise.reject(new SourceError("unsupported", { feature }));
 }
 
-export interface ServerSourceOptions {
+export interface GridSourceOptions {
+  holdsAllRows?: boolean;
   timeZone?: string;
 }
 
-export function createServerSource(
+export function createGridSource(
   def: BaseGridDef,
   functions: GridFunctions,
-  { timeZone }: ServerSourceOptions = {},
+  { holdsAllRows = false, timeZone }: GridSourceOptions = {},
 ): DataSource {
   const unsearchable = validateSearchFields(def);
   if (unsearchable) {
@@ -224,7 +225,7 @@ export function createServerSource(
   const { count, totals, facets, options, groups, transitions } = functions;
   const { saveEdits, changeLane, reorderRow } = functions;
   const exported = functions.export;
-  const all = listGridCapabilities(def);
+  const all = listGridCapabilities(def, holdsAllRows);
   const capabilities = features.groups
     ? all
     : {
@@ -270,27 +271,4 @@ export function createServerSource(
     },
     timeZone,
   );
-}
-
-// The inverse of createServerSource: a source's reads as grid functions, for an application that keeps rows in the browser yet wants a server grid's shape, and for tests that spy on a source.
-export function toGridFunctions(source: DataSource): GridFunctions {
-  return {
-    rows: (query, signal) => source.fetchPage(query, query.limit, signal),
-    count: (query, signal) => source.fetchCount(query, query.exact, signal),
-    totals: (query, signal) => source.fetchTotals(query, signal),
-    facets: (query, signal) => source.fetchFacets(query, signal),
-    options: (field, search, signal) =>
-      source.fetchOptions(field, search, signal),
-    groups: (query, signal) => source.fetchGroups(query, signal),
-    export: (query, signal) =>
-      source.fetchExport(
-        query,
-        { columns: query.columns ?? undefined },
-        signal,
-      ),
-    saveEdits: (edits) => source.saveEdits(edits),
-    changeLane: (id, to) => source.changeLane(id, to),
-    reorderRow: (move) => source.reorderRow(move),
-    transitions: (signal) => source.fetchTransitions(signal),
-  };
 }

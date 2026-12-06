@@ -5,7 +5,7 @@ import { createQueryStore } from "../../model/query-store.ts";
 import { createRowStore } from "../../model/row-store.ts";
 import { defaultQuery } from "../../model/query-actions.ts";
 import type { CellEdit, SaveEditsResult } from "../../model/edits.ts";
-import { createMemorySource } from "../../model/memory-source.ts";
+import { createMemoryDataSource } from "../../model/memory-source.fixture.ts";
 
 import type { CellBounds, EditSheet } from "../../ui/sheet-link.ts";
 
@@ -33,7 +33,7 @@ function settle(): Promise<void> {
 }
 
 async function setup(save?: (edits: CellEdit[]) => Promise<SaveEditsResult>) {
-  const memory = createMemorySource(DEF, ROWS, {
+  const memory = createMemoryDataSource(DEF, ROWS, {
     editable: ["title", "note", "points"],
   });
   const source = save ? { ...memory, saveEdits: save } : memory;

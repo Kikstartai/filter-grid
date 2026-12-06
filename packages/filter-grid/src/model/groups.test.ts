@@ -25,7 +25,7 @@ import {
   WIDE_DEF,
 } from "./query.fixture.ts";
 import { listGridCapabilities } from "./capabilities.ts";
-import { createMemorySource } from "./memory-source.ts";
+import { createMemoryDataSource } from "./memory-source.fixture.ts";
 import {
   applyAction,
   defaultQuery,
@@ -64,12 +64,9 @@ describe("what may be grouped", () => {
       "name",
       "note",
     ]);
-    expect(createMemorySource(TEST_DEF, []).capabilities.groupFields).toEqual([
-      "status",
-      "region",
-      "name",
-      "note",
-    ]);
+    expect(
+      createMemoryDataSource(TEST_DEF, []).capabilities.groupFields,
+    ).toEqual(["status", "region", "name", "note"]);
   });
 
   test("a group joins any filter, the search and Match any", () => {
@@ -122,7 +119,7 @@ describe("what may be grouped", () => {
 
 describe("review fixes", () => {
   test("a client grid groups under match any", () => {
-    const memory = createMemorySource(TEST_DEF, []).capabilities;
+    const memory = createMemoryDataSource(TEST_DEF, []).capabilities;
     const either: QueryState = {
       ...BASE,
       combine: "or",
@@ -143,7 +140,7 @@ describe("review fixes", () => {
       { id: "a", status: "open", name: null, note: null },
       { id: "b", status: "open", name: "B", note: "x" },
     ];
-    const source = createMemorySource(TEST_DEF, rows);
+    const source = createMemoryDataSource(TEST_DEF, rows);
     const byName = await source.fetchGroups(
       { ...BASE, group: ["name"] },
       signal,
@@ -165,7 +162,7 @@ describe("review fixes", () => {
       { id: "b", status: "open", note: null },
       { id: "c", status: "open", note: "x" },
     ];
-    const source = createMemorySource(TEST_DEF, rows);
+    const source = createMemoryDataSource(TEST_DEF, rows);
     const query: QueryState = { ...BASE, group: ["note"] };
     const { groups } = await source.fetchGroups(query, signal);
     const blank = groups.find((group) => group.value === BLANK_GROUP);
@@ -394,7 +391,7 @@ describe("the group store", () => {
 });
 
 describe("the in-memory source groups", () => {
-  const source = createMemorySource(TEST_DEF, ROWS);
+  const source = createMemoryDataSource(TEST_DEF, ROWS);
 
   test("by any equality field, with counts and sums, under the other filters", async () => {
     const result = await source.fetchGroups(

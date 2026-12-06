@@ -3,6 +3,7 @@ import { Client, type Pool } from "pg";
 
 import {
   CSV_BOM,
+  createGridSource,
   defaultQuery,
   encodeQuery,
   type Combinator,
@@ -148,7 +149,10 @@ function listRows(): GridRow[] {
 const ROWS = listRows();
 const BASE = defaultQuery(DEF);
 const ZONE = "UTC";
-const memory = createMemorySource(DEF, ROWS, { timeZone: ZONE });
+const memory = createGridSource(DEF, createMemorySource(DEF, ROWS), {
+  holdsAllRows: true,
+  timeZone: ZONE,
+});
 const signal = new AbortController().signal;
 
 const client = new Client({

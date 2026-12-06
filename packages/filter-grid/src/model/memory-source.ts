@@ -1,5 +1,5 @@
 import { encodeCsv, listExportFields } from "./csv.ts";
-import type { DataSource, GroupHeader } from "./data-source.ts";
+import type { GridFunctions, GroupHeader } from "./data-source.ts";
 import {
   getField,
   getReorderField,
@@ -24,14 +24,11 @@ import {
   validateEditBatch,
   type EditFailure,
 } from "./edits.ts";
-import { createRowMatch, createRowMatcher } from "./match-row.ts";
+import { createRowMatcher } from "./match-row.ts";
 import { GROUP_LIMIT, sortGroups, toGroupValue } from "./groups.ts";
 import { listAllTransitions } from "./board.ts";
-import { listGridCapabilities } from "./capabilities.ts";
-import { ALL_FEATURES } from "./data-source.ts";
 import { sameFilters } from "./load.ts";
-import { SourceError } from "./problems.ts";
-import { withLiteralFilters } from "./literal-filters.ts";
+import { SourceError, type Problem } from "./problems.ts";
 import { numberRows, reorderRows } from "./reorder.ts";
 import { sortRows } from "./sort-rows.ts";
 
@@ -146,14 +143,21 @@ interface Selection {
 export interface MemorySourceOptions {
   editable?: string[];
   editLimit?: number;
-  timeZone?: string;
 }
 
-function createRowsSource(
+type Settled<F> = F extends (...args: infer A) => Promise<infer R>
+  ? (...args: A) => Promise<Exclude<R, Problem>>
+  : never;
+
+export type MemoryFunctions = {
+  [K in keyof GridFunctions]-?: Settled<NonNullable<GridFunctions[K]>>;
+};
+
+function createRowsFunctions(
   def: BaseGridDef,
   initialRows: GridRow[],
   options: MemorySourceOptions,
-): DataSource {
+): MemoryFunctions {
   const editableSet = new Set(listEditableFields(def, options.editable ?? []));
   const editLimit = options.editLimit ?? DEFAULT_EDIT_LIMIT;
   const reorderField = getReorderField(def)?.key;
@@ -199,189 +203,181 @@ function createRowsSource(
     }
     return (selected as Selection).rows;
   };
-  return withLiteralFilters(
-    def,
-    {
-      capabilities: listGridCapabilities(def, true),
-      features: ALL_FEATURES,
-      fetchPage: async (query, limit) => {
-        const offset = Number(query.cursor ?? 0) || 0;
-        const found = select(query);
-        const end = offset + limit;
-        const hasNext = end < found.length;
-        return {
-          rows: found.slice(offset, end),
-          nextCursor: hasNext ? String(end) : null,
-        };
-      },
-      fetchCount: async (query) => ({
-        count: matching(query).length,
-        capped: false,
-      }),
-      fetchTotals: async (query) => {
-        const found = matching(query);
-        const sums = emptySums(totals);
-        for (const row of found) {
-          addToSums(sums, totals, row);
-        }
-        return totals.map((field) => ({
-          field,
-          available: true,
-          sum: sums[field],
-          rows: found.length,
-        }));
-      },
-      fetchFacets: async (query) =>
-        listFacetFields(def).flatMap(({ key }) => {
-          const others = query.filters.filter((filter) => filter.field !== key);
-          const tallies = new Map<string, FacetTally>();
-          for (const row of filterRows(
-            def,
-            rows,
-            { ...query, filters: others },
-            searchFields,
-          )) {
-            const value = String(row[key] ?? "");
-            const tally = tallies.get(value) ?? {
-              field: key,
-              value,
-              count: 0,
-              sums: emptySums(totals),
-            };
-            tally.count += 1;
-            addToSums(tally.sums, totals, row);
-            tallies.set(value, tally);
-          }
-          return [...tallies.values()];
-        }),
-      fetchOptions: async (key, search) => {
-        const field = getField(def, key);
-        if (!field) {
-          return [];
-        }
-        const all = listLookupOptions(field, rows);
-        if (search.value !== undefined) {
-          return all.filter((option) => option.value === search.value);
-        }
-        const needle = (search.query ?? "").trim().toLowerCase();
-        return all
-          .filter((option) => option.label.toLowerCase().includes(needle))
-          .slice(0, OPTION_LIMIT);
-      },
-      fetchGroups: async (query) => {
-        const groups = listMemoryGroups(
-          def,
-          totals,
-          query.group,
-          matching(query),
-        );
-        return {
-          groups: groups.slice(0, GROUP_LIMIT),
-          truncated: groups.length > GROUP_LIMIT,
-        };
-      },
-      fetchExport: async (query, request) =>
-        encodeCsv(listExportFields(def, request.columns), select(query)),
-      fetchTransitions: async () => listAllTransitions(def),
-      changeLane: async (id, to) => {
-        const key = def.laneField;
-        const current = rows.find((row) => readRowKey(def, row) === id);
-        if (!key || !current) {
-          throw new SourceError("unknown_row", { id });
-        }
-        const updated: GridRow = { ...current, [key]: to };
-        rows = rows.map((row) => (readRowKey(def, row) === id ? updated : row));
-        return updated;
-      },
-      reorderRow: async (move) => {
-        const field = reorderField;
-        if (!field || !rows.some((row) => readRowKey(def, row) === move.id)) {
-          throw new SourceError("unknown_row", { id: move.id });
-        }
-        const lane = def.laneField;
-        const to = move.lane;
-        const moved =
-          to === undefined || lane === undefined
-            ? rows
-            : rows.map((row) =>
-                readRowKey(def, row) === move.id ? { ...row, [lane]: to } : row,
-              );
-        const changed = reorderRows(field, resolveKeyField(def), moved, move);
-        if (changed.length === 0) {
-          throw new SourceError("unknown_row", {
-            id: move.after ?? move.before ?? move.id,
-          });
-        }
-        const byId = new Map(changed.map((row) => [readRowKey(def, row), row]));
-        rows = moved.map((row) => byId.get(readRowKey(def, row)) ?? row);
-        return changed;
-      },
-      saveEdits: async (edits) => {
-        const refused = validateEditBatch(def, edits, editLimit);
-        if (refused) {
-          throw new SourceError(refused.code, refused.params);
-        }
-        const byId = new Map(rows.map((row) => [readRowKey(def, row), row]));
-        const transitions = listAllTransitions(def);
-        const failures = edits.flatMap((edit): EditFailure[] => {
-          const failure = validateCellEdit(def, editableSet, transitions, edit);
-          if (failure) {
-            return [failure];
-          }
-          const row = byId.get(edit.id);
-          if (!row) {
-            return [toEditFailure(edit, "unknown_row")];
-          }
-          const field = getField(def, edit.field) as BaseFieldDef;
-          const current = row[edit.field] ?? null;
-          return sameCellValue(field, current, edit.expected)
-            ? []
-            : [{ ...toEditFailure(edit, "conflict"), current }];
-        });
-        if (failures.length > 0) {
-          return { saved: false, failures };
-        }
-        const changed = new Map<string, GridRow>();
-        for (const edit of edits) {
-          const current = changed.get(edit.id) ?? byId.get(edit.id);
-          if (current) {
-            changed.set(edit.id, { ...current, [edit.field]: edit.value });
-          }
-        }
-        rows = rows.map((row) => changed.get(readRowKey(def, row)) ?? row);
-        return { saved: true, rows: [...changed.values()] };
-      },
-      matchesRow: createRowMatch(def, searchFields),
+  return {
+    rows: async (query) => {
+      const { limit } = query;
+      const offset = Number(query.cursor ?? 0) || 0;
+      const found = select(query);
+      const end = offset + limit;
+      const hasNext = end < found.length;
+      return {
+        rows: found.slice(offset, end),
+        nextCursor: hasNext ? String(end) : null,
+      };
     },
-    options.timeZone,
-  );
+    count: async (query) => ({
+      count: matching(query).length,
+      capped: false,
+    }),
+    totals: async (query) => {
+      const found = matching(query);
+      const sums = emptySums(totals);
+      for (const row of found) {
+        addToSums(sums, totals, row);
+      }
+      return totals.map((field) => ({
+        field,
+        available: true,
+        sum: sums[field],
+        rows: found.length,
+      }));
+    },
+    facets: async (query) =>
+      listFacetFields(def).flatMap(({ key }) => {
+        const others = query.filters.filter((filter) => filter.field !== key);
+        const tallies = new Map<string, FacetTally>();
+        for (const row of filterRows(
+          def,
+          rows,
+          { ...query, filters: others },
+          searchFields,
+        )) {
+          const value = String(row[key] ?? "");
+          const tally = tallies.get(value) ?? {
+            field: key,
+            value,
+            count: 0,
+            sums: emptySums(totals),
+          };
+          tally.count += 1;
+          addToSums(tally.sums, totals, row);
+          tallies.set(value, tally);
+        }
+        return [...tallies.values()];
+      }),
+    options: async (key, search) => {
+      const field = getField(def, key);
+      if (!field) {
+        return [];
+      }
+      const all = listLookupOptions(field, rows);
+      if (search.value !== undefined) {
+        return all.filter((option) => option.value === search.value);
+      }
+      const needle = (search.query ?? "").trim().toLowerCase();
+      return all
+        .filter((option) => option.label.toLowerCase().includes(needle))
+        .slice(0, OPTION_LIMIT);
+    },
+    groups: async (query) => {
+      const groups = listMemoryGroups(
+        def,
+        totals,
+        query.group,
+        matching(query),
+      );
+      return {
+        groups: groups.slice(0, GROUP_LIMIT),
+        truncated: groups.length > GROUP_LIMIT,
+      };
+    },
+    export: async (query) =>
+      encodeCsv(
+        listExportFields(def, query.columns ?? undefined),
+        select(query),
+      ),
+    transitions: async () => listAllTransitions(def),
+    changeLane: async (id, to) => {
+      const key = def.laneField;
+      const current = rows.find((row) => readRowKey(def, row) === id);
+      if (!key || !current) {
+        throw new SourceError("unknown_row", { id });
+      }
+      const updated: GridRow = { ...current, [key]: to };
+      rows = rows.map((row) => (readRowKey(def, row) === id ? updated : row));
+      return updated;
+    },
+    reorderRow: async (move) => {
+      const field = reorderField;
+      if (!field || !rows.some((row) => readRowKey(def, row) === move.id)) {
+        throw new SourceError("unknown_row", { id: move.id });
+      }
+      const lane = def.laneField;
+      const to = move.lane;
+      const moved =
+        to === undefined || lane === undefined
+          ? rows
+          : rows.map((row) =>
+              readRowKey(def, row) === move.id ? { ...row, [lane]: to } : row,
+            );
+      const changed = reorderRows(field, resolveKeyField(def), moved, move);
+      if (changed.length === 0) {
+        throw new SourceError("unknown_row", {
+          id: move.after ?? move.before ?? move.id,
+        });
+      }
+      const byId = new Map(changed.map((row) => [readRowKey(def, row), row]));
+      rows = moved.map((row) => byId.get(readRowKey(def, row)) ?? row);
+      return changed;
+    },
+    saveEdits: async (edits) => {
+      const refused = validateEditBatch(def, edits, editLimit);
+      if (refused) {
+        throw new SourceError(refused.code, refused.params);
+      }
+      const byId = new Map(rows.map((row) => [readRowKey(def, row), row]));
+      const transitions = listAllTransitions(def);
+      const failures = edits.flatMap((edit): EditFailure[] => {
+        const failure = validateCellEdit(def, editableSet, transitions, edit);
+        if (failure) {
+          return [failure];
+        }
+        const row = byId.get(edit.id);
+        if (!row) {
+          return [toEditFailure(edit, "unknown_row")];
+        }
+        const field = getField(def, edit.field) as BaseFieldDef;
+        const current = row[edit.field] ?? null;
+        return sameCellValue(field, current, edit.expected)
+          ? []
+          : [{ ...toEditFailure(edit, "conflict"), current }];
+      });
+      if (failures.length > 0) {
+        return { saved: false, failures };
+      }
+      const changed = new Map<string, GridRow>();
+      for (const edit of edits) {
+        const current = changed.get(edit.id) ?? byId.get(edit.id);
+        if (current) {
+          changed.set(edit.id, { ...current, [edit.field]: edit.value });
+        }
+      }
+      rows = rows.map((row) => changed.get(readRowKey(def, row)) ?? row);
+      return { saved: true, rows: [...changed.values()] };
+    },
+  };
 }
 
-// Rows still on their way give a source whose every read waits for them, so a grid can mount before its data arrives.
-function createPendingSource(
+// Rows still on their way give functions that each wait for them, so a grid can mount before its data arrives.
+function createPendingFunctions(
   def: BaseGridDef,
   pending: Promise<GridRow[]>,
   options: MemorySourceOptions,
-): DataSource {
-  const ready = pending.then((rows) => createRowsSource(def, rows, options));
+): MemoryFunctions {
+  const ready = pending.then((rows) => createRowsFunctions(def, rows, options));
   ready.catch(() => undefined);
-  const now = createRowsSource(def, [], options);
   return {
-    capabilities: now.capabilities,
-    features: now.features,
-    matchesRow: now.matchesRow,
-    fetchPage: async (...args) => (await ready).fetchPage(...args),
-    fetchCount: async (...args) => (await ready).fetchCount(...args),
-    fetchTotals: async (...args) => (await ready).fetchTotals(...args),
-    fetchFacets: async (...args) => (await ready).fetchFacets(...args),
-    fetchOptions: async (...args) => (await ready).fetchOptions(...args),
-    fetchGroups: async (...args) => (await ready).fetchGroups(...args),
-    fetchExport: async (...args) => (await ready).fetchExport(...args),
-    fetchTransitions: async (...args) =>
-      (await ready).fetchTransitions(...args),
+    rows: async (...args) => (await ready).rows(...args),
+    count: async (...args) => (await ready).count(...args),
+    totals: async (...args) => (await ready).totals(...args),
+    facets: async (...args) => (await ready).facets(...args),
+    options: async (...args) => (await ready).options(...args),
+    groups: async (...args) => (await ready).groups(...args),
+    export: async (...args) => (await ready).export(...args),
+    saveEdits: async (...args) => (await ready).saveEdits(...args),
     changeLane: async (...args) => (await ready).changeLane(...args),
     reorderRow: async (...args) => (await ready).reorderRow(...args),
-    saveEdits: async (...args) => (await ready).saveEdits(...args),
+    transitions: async (...args) => (await ready).transitions(...args),
   };
 }
 
@@ -389,8 +385,8 @@ export function createMemorySource(
   def: BaseGridDef,
   rows: GridRow[] | Promise<GridRow[]>,
   options: MemorySourceOptions = {},
-): DataSource {
+): MemoryFunctions {
   return Array.isArray(rows)
-    ? createRowsSource(def, rows, options)
-    : createPendingSource(def, rows, options);
+    ? createRowsFunctions(def, rows, options)
+    : createPendingFunctions(def, rows, options);
 }

@@ -8,7 +8,7 @@ import {
   type GridRow,
 } from "./grid-def.ts";
 import { listGridCapabilities } from "./capabilities.ts";
-import { createMemorySource } from "./memory-source.ts";
+import { createMemoryDataSource } from "./memory-source.fixture.ts";
 import { defaultQuery } from "./query-actions.ts";
 import { createQueryStore } from "./query-store.ts";
 import { reorderRows } from "./reorder.ts";
@@ -84,7 +84,7 @@ describe("the key field", () => {
   });
 
   test("a memory source changes and reorders rows found by the key", async () => {
-    const source = createMemorySource(CUSTOMERS_DEF, listRows());
+    const source = createMemoryDataSource(CUSTOMERS_DEF, listRows());
     const updated = await source.changeLane("c-1", "done");
     expect(updated).toEqual({ customer_no: "c-1", status: "done", rank: 2 });
     const changed = await source.reorderRow({
@@ -112,7 +112,7 @@ describe("the key field", () => {
   });
 
   test("a row store patches, removes and inserts rows by the key", async () => {
-    const source = createMemorySource(CUSTOMERS_DEF, listRows());
+    const source = createMemoryDataSource(CUSTOMERS_DEF, listRows());
     const store = createQueryStore(
       CUSTOMERS_DEF,
       listGridCapabilities(CUSTOMERS_DEF, true),

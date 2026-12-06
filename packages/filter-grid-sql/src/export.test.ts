@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import {
-  createServerSource,
+  createGridSource,
   CSV_BOM,
   defaultQuery,
   SourceError,
@@ -69,7 +69,7 @@ function createExport(
   exportLimit = DEFAULT_SQL_LIMITS.exportLimit,
 ) {
   const def = { ...TEST_DEF, exportLimit };
-  return createServerSource(def, createSqlSource(def, fake.execute));
+  return createGridSource(def, createSqlSource(def, fake.execute));
 }
 
 describe("export", () => {

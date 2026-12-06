@@ -12,7 +12,7 @@ import type { Filter, QueryState } from "./query-state.ts";
 import { createTestSource } from "./grid-def.fixture.ts";
 import { listGridCapabilities } from "./capabilities.ts";
 import { toLiteralQuery, withLiteralFilters } from "./literal-filters.ts";
-import { createMemorySource } from "./memory-source.ts";
+import { createMemoryDataSource } from "./memory-source.fixture.ts";
 import {
   BETWEEN_OPS,
   BLANK_OPS,
@@ -551,7 +551,7 @@ const ROWS: GridRow[] = [
 ];
 
 describe("the memory source runs every operator", () => {
-  const source = createMemorySource(DEF, ROWS);
+  const source = createMemoryDataSource(DEF, ROWS);
   const signal = new AbortController().signal;
   const ids = async (...filters: Filter[]) => {
     const page = await source.fetchPage(
@@ -802,7 +802,7 @@ describe("the actions of a filter", () => {
   test("none of every fixed value is refused, since nothing would be left", () => {
     const capabilities = withLiteralFilters(
       DEF,
-      createMemorySource(DEF, ROWS),
+      createMemoryDataSource(DEF, ROWS),
     ).capabilities;
     const context = capabilities;
     const kept = applyAction(
@@ -974,7 +974,7 @@ describe("a scope", () => {
   });
 
   test("filters a client grid's rows by any operator", async () => {
-    const source = withScope(createMemorySource(DEF, ROWS), {
+    const source = withScope(createMemoryDataSource(DEF, ROWS), {
       filters: [
         none("deleted_at", "blank"),
         one("size", "gt", "5"),

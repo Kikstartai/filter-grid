@@ -1,13 +1,13 @@
 import { describe, expect, test } from "bun:test";
 
 import {
-  createServerSource,
+  createGridSource,
   mapSourceQueries,
   type DataSource,
 } from "./data-source.ts";
 import { isProblem, toProblem } from "./problems.ts";
 import { createTestSource, TEST_DEF } from "./grid-def.fixture.ts";
-import { createMemorySource } from "./memory-source.ts";
+import { createMemoryDataSource } from "./memory-source.fixture.ts";
 import { defaultQuery } from "./query-actions.ts";
 import type { QueryState } from "./query-state.ts";
 
@@ -25,7 +25,7 @@ describe("mapping a source's queries", () => {
       seen.push(`${name}:${query.cursor}`);
     };
     const capabilities = {
-      ...createMemorySource(TEST_DEF, []).capabilities,
+      ...createMemoryDataSource(TEST_DEF, []).capabilities,
       allows: (query: QueryState) => {
         record("allows")(query);
         return true;
@@ -71,7 +71,7 @@ describe("a server grid's functions", () => {
 
   test("rows answers the query and the page size; a missing function lights nothing up", async () => {
     const seen: QueryState[] = [];
-    const source = createServerSource(TEST_DEF, {
+    const source = createGridSource(TEST_DEF, {
       rows: async (query) => {
         seen.push(query);
         return { rows, nextCursor: null };
@@ -90,7 +90,7 @@ describe("a server grid's functions", () => {
   });
 
   test("a returned problem and a thrown one both reach the caller as a code with params", async () => {
-    const source = createServerSource(TEST_DEF, {
+    const source = createGridSource(TEST_DEF, {
       rows: async () => ({
         code: "filter_not_indexed",
         params: { field: "note" },
@@ -111,7 +111,7 @@ describe("a server grid's functions", () => {
 
   test("a function sees the literal form of browser-only intent, and the exact and column flags", async () => {
     const queries: QueryState[] = [];
-    const source = createServerSource(TEST_DEF, {
+    const source = createGridSource(TEST_DEF, {
       rows: async (query) => {
         queries.push(query);
         return { rows: [], nextCursor: null };

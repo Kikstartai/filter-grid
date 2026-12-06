@@ -1,7 +1,7 @@
 import "server-only";
 
 import {
-  createServerSource,
+  createGridSource,
   decodeQuery,
   normalizeQuery,
   type FacetCount,
@@ -28,7 +28,7 @@ const STOREFRONT_SQL_DEF: SqlGridDef = {
   ],
 };
 
-const source = createServerSource(
+const source = createGridSource(
   STOREFRONT_GRID_DEF,
   createSqlSource(STOREFRONT_SQL_DEF, executeReaderSql),
 );

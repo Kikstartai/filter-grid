@@ -3,7 +3,7 @@ import fc from "fast-check";
 
 import { TEST_DEF } from "./grid-def.fixture.ts";
 import { getSortField, type BaseGridDef, type GridRow } from "./grid-def.ts";
-import { createMemorySource } from "./memory-source.ts";
+import { createMemoryDataSource } from "./memory-source.fixture.ts";
 import { applyAction, defaultQuery } from "./query-actions.ts";
 import {
   canReorder,
@@ -93,7 +93,7 @@ describe("the reorder column", () => {
         { field: "total", direction: "asc" as const },
       ],
     };
-    const context = createMemorySource(DEF, rows()).capabilities;
+    const context = createMemoryDataSource(DEF, rows()).capabilities;
     const next = action ? applyAction(DEF, sorted, action, context) : sorted;
     expect(isManualOrder(DEF, next)).toBe(true);
   });
@@ -351,7 +351,7 @@ describe("the order values after a move", () => {
 
 describe("the in-memory source saves a move", () => {
   test("the next page is in the new order and one row changed", async () => {
-    const source = createMemorySource(DEF, rows());
+    const source = createMemoryDataSource(DEF, rows());
     const signal = new AbortController().signal;
     const changed = await source.reorderRow({
       id: "e",
@@ -365,7 +365,7 @@ describe("the in-memory source saves a move", () => {
   });
 
   test("it sorts by the column on a paged read, and numbers rows that have none", async () => {
-    const source = createMemorySource(
+    const source = createMemoryDataSource(
       DEF,
       rows().map((row) => ({ ...row, position: null })),
     );
@@ -380,12 +380,12 @@ describe("the in-memory source saves a move", () => {
   });
 
   test("a def with no column, or an unknown row, is refused", async () => {
-    const plain = createMemorySource(TEST_DEF, rows());
+    const plain = createMemoryDataSource(TEST_DEF, rows());
     const move = { id: "a", index: 1, after: "b", before: "c" };
     await expect(plain.reorderRow(move)).rejects.toMatchObject({
       code: "unknown_row",
     });
-    const source = createMemorySource(DEF, rows());
+    const source = createMemoryDataSource(DEF, rows());
     await expect(
       source.reorderRow({ ...move, id: "nope" }),
     ).rejects.toMatchObject({ code: "unknown_row" });

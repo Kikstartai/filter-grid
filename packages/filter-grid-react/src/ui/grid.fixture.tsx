@@ -2,8 +2,8 @@ import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import {
+  createGridSource,
   NO_PERSISTENCE,
-  toGridFunctions,
   withScope,
   type BaseGridDef,
   type DataSource,
@@ -11,7 +11,10 @@ import {
   type GridRow,
   type ViewPersistence,
 } from "@kikstart/filter-grid";
-import { createMemorySource } from "@kikstart/filter-grid/memory";
+import {
+  createMemorySource,
+  type MemorySourceOptions,
+} from "@kikstart/filter-grid/memory";
 
 import {
   FilterGridContext,
@@ -33,13 +36,23 @@ export interface GridFixture {
   messages?: PartialMessages;
 }
 
+export function createMemoryDataSource(
+  def: BaseGridDef,
+  rows: GridRow[],
+  options: MemorySourceOptions = {},
+): DataSource {
+  return createGridSource(def, createMemorySource(def, rows, options), {
+    holdsAllRows: true,
+  });
+}
+
 // A memory source with some capabilities changed: its filter ops merge per field, and allows narrows the memory source's own.
 export function patchSource(
   patch: Partial<DataSourceCapabilities>,
   def: BaseGridDef = TEST_GRID_DEF,
   rows: GridRow[] = TEST_ROWS,
 ): DataSource {
-  const source = createMemorySource(def, rows);
+  const source = createMemoryDataSource(def, rows);
   const { capabilities } = source;
   const allows = patch.allows ?? (() => true);
   return {
@@ -58,13 +71,13 @@ export function createFixtureValue(
 ): FilterGridContextValue {
   const def = fixture.def ?? TEST_GRID_DEF;
   const source = withScope(
-    fixture.source ?? createMemorySource(def, fixture.rows ?? TEST_ROWS),
+    fixture.source ?? createMemoryDataSource(def, fixture.rows ?? TEST_ROWS),
     {},
   );
   return createGridValue(
     {
       def,
-      server: toGridFunctions(source),
+      rows: [],
       editable: fixture.editable,
       columnPersistence: NO_PERSISTENCE,
       viewPersistence: fixture.viewPersistence ?? NO_PERSISTENCE,

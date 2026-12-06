@@ -7,7 +7,7 @@ import {
 } from "./query-store.ts";
 import { defaultQuery, type QueryAction } from "./query-actions.ts";
 import type { Filter } from "./query-state.ts";
-import { createMemorySource } from "./memory-source.ts";
+import { createMemoryDataSource } from "./memory-source.fixture.ts";
 
 import { TEST_GRID_DEF } from "./fields.fixture.ts";
 import { encodeUrlState, type UrlState } from "./url-state.ts";
@@ -36,7 +36,7 @@ interface Harness {
 }
 
 function createHarness(edit = false): Harness {
-  const source = createMemorySource(DEF, []);
+  const source = createMemoryDataSource(DEF, []);
   const store = createQueryStore(
     DEF,
     source.capabilities,

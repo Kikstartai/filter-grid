@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import {
-  createServerSource,
+  createGridSource,
   decodeCursor,
   encodeCursor,
   SourceError,
@@ -382,7 +382,7 @@ describe("the source", () => {
       data: [],
       error: null,
     }));
-    const source = createServerSource(
+    const source = createGridSource(
       DEF,
       createPostgrestSource(DEF, client, { relation: "conformance_rows" }),
       { timeZone: "Africa/Johannesburg" },

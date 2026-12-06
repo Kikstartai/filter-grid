@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import type { Pool } from "pg";
 
-import { createServerSource, type DataSource } from "@kikstart/filter-grid";
+import { createGridSource, type DataSource } from "@kikstart/filter-grid";
 import {
   CONFORMANCE_CASES,
   CONFORMANCE_DEF,
@@ -33,7 +33,7 @@ beforeAll(async () => {
     client.release();
   }
   const { token } = await signAnonymousToken();
-  source = createServerSource(
+  source = createGridSource(
     CONFORMANCE_DEF,
     createPostgrestSource(CONFORMANCE_DEF, createDataApiClient(token), {
       relation: "conformance_rows",

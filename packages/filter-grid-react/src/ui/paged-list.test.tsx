@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { toGridFunctions } from "@kikstart/filter-grid";
 import { createMemorySource } from "@kikstart/filter-grid/memory";
 
 import { NO_PERSISTENCE } from "@kikstart/filter-grid";
@@ -9,7 +8,7 @@ import { TEST_GRID_DEF, TEST_ROWS } from "./fields.fixture.ts";
 import { FilterGridProvider } from "../provider/filter-grid-provider.tsx";
 import { PagedList } from "./paged-list.tsx";
 
-const server = toGridFunctions(createMemorySource(TEST_GRID_DEF, TEST_ROWS));
+const server = createMemorySource(TEST_GRID_DEF, TEST_ROWS);
 
 function renderPage(queryString: string, nextCursor: string | null) {
   return renderToStaticMarkup(

@@ -2,12 +2,11 @@
 
 import { createContext, use, useState, type ReactNode } from "react";
 
+import { defaultQuery } from "@kikstart/filter-grid";
 import {
-  defaultQuery,
-  toGridFunctions,
-  type DataSource,
-} from "@kikstart/filter-grid";
-import { createMemorySource } from "@kikstart/filter-grid/memory";
+  createMemorySource,
+  type MemoryFunctions,
+} from "@kikstart/filter-grid/memory";
 import { FilterGridProvider } from "@kikstart/filter-grid-react";
 
 import {
@@ -20,9 +19,9 @@ interface EditingQueryProviderProps {
   children: ReactNode;
 }
 
-const EditingSourceContext = createContext<DataSource | null>(null);
+const EditingSourceContext = createContext<MemoryFunctions | null>(null);
 
-export function useEditingSource(): DataSource {
+export function useEditingSource(): MemoryFunctions {
   const source = use(EditingSourceContext);
   if (!source) {
     throw new Error("useEditingSource needs an EditingQueryProvider above it");
@@ -31,10 +30,11 @@ export function useEditingSource(): DataSource {
 }
 
 // Writes to the source directly, as another person's save would, so the grid still shows the value it loaded.
-export async function changeFirstTitle(source: DataSource): Promise<string> {
-  const page = await source.fetchPage(
-    defaultQuery(EDITING_GRID_DEF),
-    1,
+export async function changeFirstTitle(
+  source: MemoryFunctions,
+): Promise<string> {
+  const page = await source.rows(
+    { ...defaultQuery(EDITING_GRID_DEF), limit: 1 },
     new AbortController().signal,
   );
   const [row] = page.rows;
@@ -51,14 +51,13 @@ export function EditingQueryProvider({ children }: EditingQueryProviderProps) {
       editable: EDITING_EDITABLE_FIELDS,
     }),
   );
-  const [functions] = useState(() => toGridFunctions(source));
   return (
     <EditingSourceContext value={source}>
       <FilterGridProvider
         locale="en-US"
         currency="USD"
         def={EDITING_GRID_DEF}
-        server={functions}
+        server={source}
         editable={EDITING_EDITABLE_FIELDS}
       >
         {children}

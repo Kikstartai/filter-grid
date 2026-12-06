@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import type { Pool } from "pg";
 
-import { createServerSource, type DataSource } from "@kikstart/filter-grid";
+import { createGridSource, type DataSource } from "@kikstart/filter-grid";
 import {
   CONFORMANCE_CASES,
   CONFORMANCE_DEF,
@@ -50,7 +50,7 @@ beforeAll(async () => {
   for (const insert of listConformanceInserts(RELATION)) {
     await execute(insert);
   }
-  source = createServerSource(DEF, createSqlSource(DEF, execute), {
+  source = createGridSource(DEF, createSqlSource(DEF, execute), {
     timeZone: CONFORMANCE_TIME_ZONE,
   });
 });

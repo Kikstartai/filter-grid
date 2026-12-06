@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { createMemorySource } from "./memory-source.ts";
+import { createMemoryDataSource } from "./memory-source.fixture.ts";
 
 import { TEST_GRID_DEF } from "./fields.fixture.ts";
 import {
@@ -9,7 +9,7 @@ import {
   type UrlWindow,
 } from "./browser-url.ts";
 
-const CAPABILITIES = createMemorySource(TEST_GRID_DEF, []).capabilities;
+const CAPABILITIES = createMemoryDataSource(TEST_GRID_DEF, []).capabilities;
 
 interface Entry {
   url: string;

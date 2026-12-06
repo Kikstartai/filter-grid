@@ -38,9 +38,8 @@ The memory source evaluates each object, the SQL source prints it as SQL and the
 
 The database's statement timeout is not a rule here: it cancels a query that runs too long, and any query that completes answers the same everywhere. Allowed transitions are the application's data, not a rule.
 
-## Open points to test before building
+## Settled by test
 
-- PostgREST's capped exact count: whether `count=estimated` is exact below the Data API's row cap, which would make it the cap; otherwise a database function the application supplies.
-- The SQL source's changeLane and reorderRow: the SQL each writes, matching the demo's `move_order_lane` and `move_order_rank`.
-
-Each is settled by a test and recorded here before the build starts.
+- **PostgREST's capped count:** the source keeps `Prefer: count=estimated` and clamps the answer to the cap. PostgREST counts exactly up to `db-max-rows` and plans above it (PostgREST "Estimated Count"; its count query is wrapped in `LIMIT db-max-rows + 1`), so the answer is "exact up to 10,000, else 10,000+" in every case. The application sets the Data API's maximum rows per request to the cap (Neon `db_max_rows = 10000`); without it the answer is still right but the count is unbounded. Measured on the demo: today `estimated` returns the full exact count. A database function is ruled out: PostgREST filters a function's result after it returns, so it could not cap the count without a third filter printer.
+- **The SQL source's changeLane and reorderRow:** one parameterised statement each, built from CTEs like the edit SQL, written only when the application opts in to edits. changeLane locks the row, checks the transitions table in the same statement and updates. reorderRow locks the moved row and the anchor in key order, reads the anchor's neighbour on the `(rank, key)` index, and writes core's midpoint, rounded to 15 significant digits; with no room it spreads the packed window. Transitions become plain data, `{ relation, from, to }`, the shape the PostgREST source already takes, and light up the `transitions` function. The application keeps `updated_at` with a trigger.
+- **Board moves agree everywhere:** a missing moved row is `unknown_row` with its id; a missing anchor is `move_conflict`; a refused lane is `transition_refused`, and a refusal writes nothing. Core's no-room rule is the window spread, not a renumbering of every row. Core rounds ranks in decimal arithmetic, so it writes the same rank as the database. The demo's `move_order_lane` and `move_order_rank` change to match, and lock both rows in key order so two moves cannot deadlock.

@@ -6,7 +6,12 @@ import {
   type BaseGridDef,
   type GridRow,
 } from "./grid-def.ts";
-import { isMoveKey, MOVE_WRITES_MAX, normalizeRowKey } from "./move-check.ts";
+import {
+  isMoveKey,
+  MOVE_WRITES_MAX,
+  normalizeRowKey,
+  readMoveRowKey,
+} from "./move-check.ts";
 import { SourceError } from "./problems.ts";
 import { PAGE_LIMIT_MAX } from "./query-object.ts";
 import type { QueryState } from "./query-state.ts";
@@ -81,17 +86,26 @@ function planMoveWrites(
   more: boolean,
 ): PlannedMove {
   const key = resolveKeyField(def);
-  const found = new Map(rows.map((row) => [readRowKey(def, row), row]));
+  const found = new Map(rows.map((row) => [readMoveRowKey(def, row), row]));
   if (!found.has(move.id)) {
     throw new SourceError("unknown_row", { id: move.id });
   }
-  const plan = planReorder(field, key, rows, move);
+  const held = (id: string | null) => {
+    const row = id === null ? undefined : found.get(id);
+    return row ? readRowKey(def, row) : id;
+  };
+  const plan = planReorder(field, key, rows, {
+    ...move,
+    id: held(move.id) as string,
+    after: held(move.after),
+    before: held(move.before),
+  });
   if (!plan.anchor) {
     throw new SourceError("move_conflict");
   }
   const beyond = rows.filter(
     (row) =>
-      readRowKey(def, row) !== move.id &&
+      readMoveRowKey(def, row) !== move.id &&
       (readRowRank(row, field) ?? 0) >= (plan.high ?? Infinity),
   );
   // Rows load from the top, so the order is known past the anchor only up to the last row held; a neighbour or a spread window that reaches past it needs the next rows first.
@@ -101,7 +115,7 @@ function planMoveWrites(
       ? plan.neighbour !== null || move.after === null
       : beyond.length > 0);
   const changed = new Map(
-    plan.changed.map((row) => [readRowKey(def, row), row]),
+    plan.changed.map((row) => [readMoveRowKey(def, row), row]),
   );
   const writeOf = (id: string, lane?: string): MoveWrite => {
     const expected = readRowRank(found.get(id) as GridRow, field);
@@ -111,7 +125,7 @@ function planMoveWrites(
     return { id, expected, rank, ...(lane === undefined ? {} : { lane }) };
   };
   const checked = [plan.anchor, plan.neighbour].flatMap((row) =>
-    row ? [readRowKey(def, row)] : [],
+    row ? [readMoveRowKey(def, row)] : [],
   );
   const ids = [...new Set([move.id, ...changed.keys(), ...checked])];
   return {
@@ -144,10 +158,10 @@ export async function planRowMove(
     throw new SourceError("unsupported", { feature: "reorderRow" });
   }
   const move = normalizeRowMove(def, given);
-  const known = new Set(held.rows.map((row) => readRowKey(def, row)));
+  const known = new Set(held.rows.map((row) => readMoveRowKey(def, row)));
   const rows = [
     ...held.rows,
-    ...extra.filter((row) => !known.has(readRowKey(def, row))),
+    ...extra.filter((row) => !known.has(readMoveRowKey(def, row))),
   ];
   const first = planMoveWrites(
     def,
@@ -164,8 +178,8 @@ export async function planRowMove(
     PAGE_LIMIT_MAX,
     signal,
   );
-  const seen = new Set(rows.map((row) => readRowKey(def, row)));
-  const read = page.rows.filter((row) => !seen.has(readRowKey(def, row)));
+  const seen = new Set(rows.map((row) => readMoveRowKey(def, row)));
+  const read = page.rows.filter((row) => !seen.has(readMoveRowKey(def, row)));
   const second = planMoveWrites(
     def,
     field,
@@ -177,4 +191,31 @@ export async function planRowMove(
     throw new SourceError("move_window_too_large", { limit: MOVE_WRITES_MAX });
   }
   return validateWriteLimit(second.writes);
+}
+
+// A spread that rewrote a row past those held, or ranked a held row above the last one, leaves the next page's cursor stale, so the rows are read again from the top.
+export function isMoveCursorStale(
+  def: BaseGridDef,
+  held: HeldRows,
+  changed: GridRow[],
+  movedId: string,
+): boolean {
+  const field = getReorderField(def)?.key;
+  if (held.nextCursor === null || field === undefined) {
+    return false;
+  }
+  const moved = normalizeMoveId(def, movedId);
+  const ranks = new Map(
+    held.rows
+      .filter((row) => readMoveRowKey(def, row) !== moved)
+      .map((row) => [readMoveRowKey(def, row), readRowRank(row, field)]),
+  );
+  const top = Math.max(...[...ranks.values()].map((rank) => rank ?? -Infinity));
+  return changed.some((row) => {
+    const key = readMoveRowKey(def, row);
+    if (key === moved) {
+      return false;
+    }
+    return !ranks.has(key) || (readRowRank(row, field) ?? -Infinity) > top;
+  });
 }

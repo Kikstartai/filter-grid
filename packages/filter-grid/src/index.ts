@@ -432,6 +432,7 @@ export {
   readRowRank,
 } from "./model/reorder.ts";
 export {
+  isMoveCursorStale,
   listLaneWrites,
   normalizeMoveId,
   normalizeRowMove,

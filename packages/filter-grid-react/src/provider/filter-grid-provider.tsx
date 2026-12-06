@@ -17,6 +17,7 @@ import {
   type QueryCompletion,
   isScopeEmpty,
   listEditableFields,
+  isMoveCursorStale,
   planRowMove,
   readRowKey,
   withScope,
@@ -216,6 +217,10 @@ function createGridActions(
       saving = saved.catch(ignoreFailure);
       try {
         const changed = await saved;
+        if (isMoveCursorStale(def, rows.getState(), changed, move.id)) {
+          rows.reload();
+          return;
+        }
         rows.patchRows(
           new Map(changed.map((row) => [readRowKey(def, row), row])),
         );

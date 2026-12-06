@@ -15,7 +15,7 @@ import { listFixedValues } from "./operators.ts";
 import { createQueryResource, type QueryResource } from "./query-resource.ts";
 import { createQueryStore, type QueryStore } from "./query-store.ts";
 import { isManualOrder, listManualOrder } from "./reorder.ts";
-import { listLaneWrites, planRowMove } from "./row-move.ts";
+import { isMoveCursorStale, listLaneWrites, planRowMove } from "./row-move.ts";
 import { createRowStore, type RowStore } from "./row-store.ts";
 import { SourceError, toProblem, type Problem } from "./problems.ts";
 import { createStore } from "./store.ts";
@@ -379,6 +379,7 @@ export function createBoardStore(
       if (!updated) {
         throw new SourceError("unknown_row", { id });
       }
+      const stale = isMoveCursorStale(def, target.getState(), changed, id);
       // The window a spread rewrote keeps its new ranks in the browser, or the next move would expect the old ones and be refused.
       const patches = new Map(
         changed
@@ -391,8 +392,8 @@ export function createBoardStore(
         rowStore.removeRow(id);
       });
       rowStores.get(to)?.insertRow(index, updated);
-      if (reading) {
-        void loadLanes([...reading, from, to]);
+      if (reading || stale) {
+        void loadLanes([...(reading ?? []), from, to]);
       }
       if (from !== to) {
         recount();

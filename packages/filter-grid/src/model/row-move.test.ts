@@ -1,9 +1,11 @@
 import { describe, expect, test } from "bun:test";
 
 import { TEST_DEF } from "./grid-def.fixture.ts";
+import { defaultQuery } from "./query-actions.ts";
 import { SourceError } from "./problems.ts";
 import { isMoveWriteChange, normalizeRowKey } from "./move-check.ts";
 import {
+  isMoveCursorStale,
   listLaneWrites,
   normalizeMoveId,
   normalizeRowMove,
@@ -86,5 +88,38 @@ describe("lane writes", () => {
     expect(isMoveWriteChange(write)).toBe(true);
     expect(isMoveWriteChange({ id: A, expected: 7, rank: 7 })).toBe(false);
     expect(isMoveWriteChange({ id: A, expected: 7, rank: 8 })).toBe(true);
+  });
+});
+
+describe("the cursor after a move", () => {
+  test("a move that rewrote a row past those held, or ranked one above the last, leaves the cursor stale", () => {
+    const RANKED = { ...TEST_DEF, reorderField: "rank" };
+    const C = "018f4b5e-0000-7000-8000-000000000003";
+    const held = {
+      query: defaultQuery(RANKED),
+      rows: [
+        { id: A, rank: 1 },
+        { id: B, rank: 2 },
+      ],
+      nextCursor: "next",
+    };
+    expect(isMoveCursorStale(RANKED, held, [{ id: A, rank: 2.5 }], A)).toBe(
+      false,
+    );
+    expect(isMoveCursorStale(RANKED, held, [{ id: B, rank: 1.5 }], A)).toBe(
+      false,
+    );
+    expect(isMoveCursorStale(RANKED, held, [{ id: B, rank: 3 }], A)).toBe(true);
+    expect(isMoveCursorStale(RANKED, held, [{ id: C, rank: 2.1 }], A)).toBe(
+      true,
+    );
+    expect(
+      isMoveCursorStale(
+        RANKED,
+        { ...held, nextCursor: null },
+        [{ id: C, rank: 2.1 }],
+        A,
+      ),
+    ).toBe(false);
   });
 });

@@ -7,6 +7,9 @@ filter-grid composes a data grid, its filters and three layouts (table, list, bo
 1. **Composition, not a monolith.** The filter bar, sidebar, phone drawer, chips, facets, count, totals and the three layouts are separate parts around one query state that none owns. `DataGrid` (the table), `CardList` (the list) and `StatusBoard` (the board) share one query, its stores and the provider. No layout needs its own data layer: the board adds one rows query per lane (`getLaneQueries`) and one count grouped by the lane field for all of them, and hands moves to the application.
 2. **Agent-friendly by design.** Field, filter and sort defs are plain data an agent can generate. A refusal from the application is a code with params, and the user reads it as a sentence from core's `./messages`.
 3. **The application owns its data.** It passes rows for a client grid, or functions for a server grid. What runs, how it is checked and how fast it is are its concern; the library never predicts or refuses a query on the application's behalf.
+4. **Core decides every rule, once.** What a filter means, order, blanks, time, limits, what may be edited or moved and which filters are offered are decided in core. The sources and the React package only carry them out; a rule stated in two places is a bug.
+5. **Every source gives the same answer.** Memory, SQL and PostgREST answer every query and refusal alike. A difference between sources is a bug, never a documented choice; the conformance cases hold it.
+6. **One user action, a fixed few requests.** A click, a filter change or opening the page sends a fixed, small number of requests, never one per row, group, lane or selected value. If a backend cannot answer in one request, the design changes.
 
 ## What the grid owns
 

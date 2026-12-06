@@ -69,6 +69,12 @@ describe("move checks", () => {
     );
     expect(refusal([{ id: A, expected: 1, rank: 0.1 + 0.2 }])).toEqual(writes);
     expect(refusal([{ id: A, expected: 1, rank: 1e-320 }])).toEqual(writes);
+    expect(refusal([{ id: A, expected: 1, rank: null }])).toEqual(writes);
+    expect(refusal([{ id: A, expected: 1, rank: Number.NaN }])).toEqual(writes);
+    expect(refusal([{ id: A, expected: 0.1 + 0.2, rank: 0.1 + 0.2 }])).toEqual({
+      code: "move_conflict",
+      params: {},
+    });
     const long = Array.from({ length: MOVE_WRITES_MAX + 1 }, (_, at) => ({
       id: String(at),
       expected: at,

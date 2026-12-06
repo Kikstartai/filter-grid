@@ -27,7 +27,7 @@ WITH given AS (
 ), k AS (
   SELECT w.*,
     CASE WHEN w.id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN w.id::uuid END AS key,
-    CASE WHEN w.rank IS NULL OR w.rank = 0 THEN true WHEN abs(w.rank) BETWEEN 1e-307 AND 1e+308 THEN w.rank::float8::numeric = w.rank ELSE false END AS planned
+    CASE WHEN w.rank IS NULL THEN false WHEN w.rank = w.expected OR w.rank = 0 THEN true WHEN abs(w.rank) BETWEEN 1e-307 AND 1e+308 THEN w.rank::float8::numeric = w.rank ELSE false END AS planned
   FROM w
 ), shape AS (
   SELECT CASE WHEN NOT (coalesce(jsonb_typeof((SELECT g.v FROM given g)) = 'array', false) AND count(*) BETWEEN 1 AND 1000 AND coalesce(bool_and(k.typed AND k.planned), false)) THEN 0 WHEN false THEN 1 WHEN coalesce(bool_or(k.at = 1 AND k.key IS NULL), false) THEN 2 WHEN coalesce(bool_or(k.key IS NULL), false) THEN 3 WHEN count(DISTINCT k.key) <> count(*) THEN 4 END AS failed, CASE WHEN NOT (coalesce(jsonb_typeof((SELECT g.v FROM given g)) = 'array', false) AND count(*) BETWEEN 1 AND 1000 AND coalesce(bool_and(k.typed AND k.planned), false)) THEN NULL::text WHEN false THEN NULL::text WHEN coalesce(bool_or(k.at = 1 AND k.key IS NULL), false) THEN max(k.id) FILTER (WHERE k.at = 1) WHEN coalesce(bool_or(k.key IS NULL), false) THEN NULL::text WHEN count(DISTINCT k.key) <> count(*) THEN NULL::text END AS value FROM k

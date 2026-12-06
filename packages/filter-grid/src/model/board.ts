@@ -16,7 +16,7 @@ import { createQueryStore, type QueryStore } from "./query-store.ts";
 import { isManualOrder, listManualOrder } from "./reorder.ts";
 import { listLaneWrites, planRowMove } from "./row-move.ts";
 import { createRowStore, type RowStore } from "./row-store.ts";
-import { SourceError } from "./problems.ts";
+import { SourceError, toProblem, type Problem } from "./problems.ts";
 import { createStore } from "./store.ts";
 
 export const LANE_PAGE_SIZE = 50;
@@ -41,6 +41,7 @@ export interface BoardLaneState {
 export interface BoardState {
   lanes: Map<string, BoardLaneState>;
   transitions: [string, string][] | null;
+  problem: Problem | null;
 }
 
 export interface BoardStore {
@@ -215,6 +216,8 @@ export function createBoardStore(
   const unwatch = new Map<string, () => void>();
   const begin = createAbortable();
   const counts = createLaneCounts(def, source, firstStore, lanes);
+  let problem: Problem | null = null;
+  let reading: string[] | null = null;
   const readLanes = () => {
     const counted = counts?.getState().result ?? null;
     return new Map<string, BoardLaneState>(
@@ -224,7 +227,7 @@ export function createBoardStore(
           lane,
           {
             rows: held?.rows ?? NO_ROWS,
-            hasNext: held?.hasNext ?? true,
+            hasNext: held?.hasNext ?? problem === null,
             count: readLaneCount(counted, lane),
           },
         ];
@@ -240,6 +243,7 @@ export function createBoardStore(
       (lane) => asked.includes(lane) || !rowStores.has(lane),
     );
     const controller = begin();
+    reading = wanted;
     try {
       const pages = await source.fetchLaneRows(
         withoutLaneFilter(def, firstStore.getQuery()),
@@ -264,10 +268,18 @@ export function createBoardStore(
           unwatch.set(page.lane, rowStore.watch(followLanes));
         }
       }
-      followLanes();
-    } catch {
-      // A refused read keeps the lanes the board shows; the next query change remounts the board and reads them again.
+      problem = null;
+    } catch (error) {
+      if (controller.signal.aborted) {
+        return;
+      }
+      problem = toProblem(error);
+    } finally {
+      if (!controller.signal.aborted) {
+        reading = null;
+      }
     }
+    followLanes();
   };
   const recount = () => {
     if (started) {
@@ -277,6 +289,7 @@ export function createBoardStore(
   const store = createStore<BoardState>({
     lanes: readLanes(),
     transitions: transitions ?? transitionLoads.get(source)?.value ?? null,
+    problem: null,
   });
   let started = false;
   const [first] = laneQueries.values();
@@ -287,8 +300,11 @@ export function createBoardStore(
 
   const followLanes = () => {
     const next = readLanes();
-    if (!sameLanes(store.get().lanes, next)) {
-      store.set({ ...store.get(), lanes: next });
+    if (
+      !sameLanes(store.get().lanes, next) ||
+      store.get().problem !== problem
+    ) {
+      store.set({ ...store.get(), lanes: next, problem });
     }
   };
 
@@ -369,9 +385,15 @@ export function createBoardStore(
           .filter((item) => item !== updated)
           .map((item) => [readRowKey(def, item), item]),
       );
-      rowStores.forEach((rowStore) => rowStore.patchRows(patches));
-      rowStores.get(from)?.removeRow(id);
-      target.insertRow(index, updated);
+      // A refused move may have swapped in fresh lane stores meanwhile, so the moved row goes to the stores held now, and a lane read still in flight, which may predate this write, is read again.
+      rowStores.forEach((rowStore) => {
+        rowStore.patchRows(patches);
+        rowStore.removeRow(id);
+      });
+      rowStores.get(to)?.insertRow(index, updated);
+      if (reading) {
+        void loadLanes([...reading, from, to]);
+      }
       if (from !== to) {
         recount();
       }

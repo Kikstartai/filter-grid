@@ -389,6 +389,7 @@ describe("the orders' move function writes the list core planned", () => {
           rank,
         })),
         [{ id: moving.id, expected: rank, rank: 0.1 + 0.2 }],
+        [{ id: moving.id, expected: rank, rank: null, lane: "paid" }],
         [{ id: moving.id, expected: rank, rank, lane: null }] as never,
         [
           { id: "x", expected: 1, rank: 2 },
@@ -456,6 +457,7 @@ describe("the orders' move function writes the list core planned", () => {
       }
       expect(byApi).toEqual(bySource);
       expect(bySource).toEqual([
+        { code: "invalid_value", params: { field: "writes" } },
         { code: "invalid_value", params: { field: "writes" } },
         { code: "invalid_value", params: { field: "writes" } },
         { code: "invalid_value", params: { field: "writes" } },

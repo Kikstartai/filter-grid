@@ -158,6 +158,23 @@ describe("the board", () => {
     expect(calls.transitions).toBe(1);
   });
 
+  test("a refused lane read reaches the board as its problem, and its lanes ask for nothing more", async () => {
+    const source = {
+      ...createSource({ transitions: 0, moves: [] }),
+      fetchLaneRows: async () => {
+        throw new SourceError("query_timeout", { statementTimeoutMs: 5000 });
+      },
+    };
+    const board = await openBoard(source);
+    expect(board.getState().problem).toEqual({
+      code: "query_timeout",
+      params: { statementTimeoutMs: 5000 },
+    });
+    expect(
+      [...board.getState().lanes.values()].map((lane) => lane.hasNext),
+    ).toEqual([false, false]);
+  });
+
   test("transitions given to the board replace the source's", async () => {
     const calls: Calls = { transitions: 0, moves: [] };
     const source = createSource(calls);

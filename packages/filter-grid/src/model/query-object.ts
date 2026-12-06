@@ -1,5 +1,6 @@
 import { compareCellValues, readCellValue } from "./cell-value.ts";
 import {
+  all,
   buildKeysetCondition,
   buildQueryCondition,
   type Condition,
@@ -185,7 +186,7 @@ interface LaneWhere {
   lanes: string[];
 }
 
-// The lanes asked for take the place of the query's own filter on the lane field, as each lane's rows query does, so one request answers every lane under the query's other filters.
+// The lanes asked for take the place of the query's own filter on the lane field and are ANDed with the rest, so one request answers every lane under the query's other filters, Match any among them included.
 function readLaneWhere(
   def: BaseGridDef,
   query: QueryState,
@@ -198,13 +199,17 @@ function readLaneWhere(
   }
   const asked = [...new Set(lanes)];
   return {
-    where: readWhere(def, {
-      ...query,
-      filters: [
-        ...query.filters.filter((filter) => filter.field !== lane),
-        { field: lane, op: "in", values: asked },
-      ],
-    }),
+    where: all([
+      readWhere(def, {
+        ...query,
+        filters: query.filters.filter((filter) => filter.field !== lane),
+      }),
+      readWhere(def, {
+        ...query,
+        filters: [{ field: lane, op: "in", values: asked }],
+        search: null,
+      }),
+    ]),
     lane,
     lanes: asked,
   };

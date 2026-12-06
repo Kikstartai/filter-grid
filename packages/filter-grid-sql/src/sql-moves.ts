@@ -231,7 +231,7 @@ function printMoveStatement(
 ), k AS (
   SELECT w.*,
     CASE WHEN ${printKeyTest(columns, "w.id")} THEN w.id::${SQL_CASTS[key.type]} END AS key,
-    CASE WHEN w.rank IS NULL OR w.rank = 0 THEN true WHEN abs(w.rank) BETWEEN ${RANK_MAGNITUDE_MIN} AND ${RANK_MAGNITUDE_MAX} THEN w.rank::float8::numeric = w.rank ELSE false END AS planned
+    CASE WHEN w.rank IS NULL THEN ${rank === null} WHEN w.rank = w.expected OR w.rank = 0 THEN true WHEN abs(w.rank) BETWEEN ${RANK_MAGNITUDE_MIN} AND ${RANK_MAGNITUDE_MAX} THEN w.rank::float8::numeric = w.rank ELSE false END AS planned
   FROM w
 ), shape AS (
   ${printVerdict(columns, "list", "k")}

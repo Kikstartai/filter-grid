@@ -856,6 +856,12 @@ export const CONFORMANCE_CASES: ConformanceCase[] = [
     problem: { code: "invalid_value", params: { field: "writes" } },
   },
   {
+    name: "a move that writes no rank to a reorder field is an invalid value",
+    query: {},
+    laneChange: [{ id: "1", expected: 1, rank: null, lane: "paid" }],
+    problem: { code: "invalid_value", params: { field: "writes" } },
+  },
+  {
     name: "a move that writes one row twice, under two spellings of its key, is an invalid id",
     query: {},
     move: [

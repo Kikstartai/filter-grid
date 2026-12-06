@@ -166,7 +166,15 @@ function isRank(value: unknown): value is number | null {
   return value === null || typeof value === "number";
 }
 
-function isWrite(value: unknown): value is MoveWrite {
+// A rank is a number that prints back exactly unless it is the rank the row already holds, and only a def without a reorder field takes a null one.
+function isWrittenRank(def: BaseGridDef, write: MoveWrite): boolean {
+  if (write.rank === null) {
+    return def.reorderField === undefined;
+  }
+  return write.rank === write.expected || isPlannedRank(write.rank);
+}
+
+function isWrite(def: BaseGridDef, value: unknown): value is MoveWrite {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     return false;
   }
@@ -175,7 +183,7 @@ function isWrite(value: unknown): value is MoveWrite {
     typeof write.id === "string" &&
     isRank(write.expected) &&
     isRank(write.rank) &&
-    (write.rank === null || isPlannedRank(write.rank)) &&
+    isWrittenRank(def, write as MoveWrite) &&
     (write.lane === undefined || typeof write.lane === "string")
   );
 }
@@ -211,7 +219,7 @@ function listKeys(context: MoveContext): string[] {
   );
 }
 
-function runMoveTest(test: MoveTest, context: MoveContext): Failed | null {
+function validateMoveTest(test: MoveTest, context: MoveContext): Failed | null {
   const { def, rows } = context;
   switch (test) {
     case "list": {
@@ -219,7 +227,7 @@ function runMoveTest(test: MoveTest, context: MoveContext): Failed | null {
       return Array.isArray(given) &&
         given.length >= 1 &&
         given.length <= MOVE_WRITES_MAX &&
-        given.every(isWrite)
+        given.every((write) => isWrite(def, write))
         ? null
         : { value: "" };
     }
@@ -293,7 +301,7 @@ export function evaluateMoveChecks(
     transitions,
   };
   for (const check of MOVE_CHECKS) {
-    const failed = runMoveTest(check.test, context);
+    const failed = validateMoveTest(check.test, context);
     if (failed) {
       throw toMoveProblem(check, failed.value);
     }

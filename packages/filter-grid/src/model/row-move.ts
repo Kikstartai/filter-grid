@@ -123,7 +123,7 @@ function planMoveWrites(
 }
 
 // A spread that would write more rows than a source takes in one list is refused before any source sees it.
-function withinWriteLimit(writes: MoveWrite[]): MoveWrite[] {
+function validateWriteLimit(writes: MoveWrite[]): MoveWrite[] {
   if (writes.length > MOVE_WRITES_MAX) {
     throw new SourceError("move_window_too_large", { limit: MOVE_WRITES_MAX });
   }
@@ -157,7 +157,7 @@ export async function planRowMove(
     held.nextCursor !== null,
   );
   if (first.complete || held.nextCursor === null) {
-    return withinWriteLimit(first.writes);
+    return validateWriteLimit(first.writes);
   }
   const page = await source.fetchPage(
     { ...held.query, cursor: held.nextCursor },
@@ -176,5 +176,5 @@ export async function planRowMove(
   if (!second.complete) {
     throw new SourceError("move_window_too_large", { limit: PAGE_LIMIT_MAX });
   }
-  return withinWriteLimit(second.writes);
+  return validateWriteLimit(second.writes);
 }

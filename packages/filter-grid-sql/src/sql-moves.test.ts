@@ -1,11 +1,12 @@
 import { describe, expect, test } from "bun:test";
 
-import { SourceError } from "@kikstart/filter-grid";
+import { MOVE_CHECKS, SourceError } from "@kikstart/filter-grid";
 
 import { TEST_DEF } from "./sql-def.fixture.ts";
 import {
   buildMoveSql,
   buildTransitionsSql,
+  printMoveFunctionSql,
   readMoveResult,
   type MoveResultRow,
 } from "./sql-moves.ts";
@@ -16,12 +17,7 @@ const A = "018f4b5e-0000-7000-8000-000000000001";
 const B = "018f4b5e-0000-7000-8000-000000000002";
 const DEF = { ...TEST_DEF, reorderField: "position" };
 const TRANSITIONS = { relation: "steps", from: "from_status", to: "to_status" };
-const DONE: MoveResultRow = {
-  moved: true,
-  held: true,
-  allowed: true,
-  rows: [{ id: A }],
-};
+const DONE: MoveResultRow = { code: null, params: null, rows: [{ id: A }] };
 const WRITES = [
   { id: A, expected: 3, rank: 1.5, lane: "done" },
   { id: B, expected: 1, rank: 1 },
@@ -50,63 +46,98 @@ function createMover(answer: MoveResultRow) {
 }
 
 describe("board moves in SQL", () => {
-  test("a move is one statement that locks its rows in key order, checks each expected rank and every step, and writes only when all hold", () => {
+  test("a move is one statement over the list as JSON that locks its rows in key order once the list holds, and writes only the rows it changes when every check holds", () => {
     const { text, values } = buildMoveSql(DEF, WRITES, TRANSITIONS);
+    expect(values).toEqual([JSON.stringify(WRITES)]);
+    expect(text).toContain("SELECT $1::jsonb AS v");
     expect(text).toContain(
-      "unnest($1::uuid[], $2::numeric[], $3::numeric[], $4::text[]) WITH ORDINALITY",
+      "AND (SELECT s.failed FROM shape s) IS NULL\n  ORDER BY t.id\n  FOR UPDATE OF t",
     );
-    expect(text).toContain("ORDER BY t.id\n  FOR UPDATE");
-    expect(text).toContain("l.r IS NOT DISTINCT FROM w.expected");
+    expect(text).toContain("f.held_rank IS DISTINCT FROM f.expected");
     expect(text).toContain("FROM steps x");
-    expect(text).toContain("c.moved AND c.held AND c.allowed");
     expect(text).toContain(
-      "w.rank IS DISTINCT FROM w.expected OR w.lane IS NOT NULL",
+      "k.rank IS DISTINCT FROM k.expected OR k.lane IS NOT NULL",
     );
+    expect(text).toContain("w.rank::float8::numeric = w.rank");
     expect(text).not.toContain("div(");
     expect(text).not.toContain("round(");
-    expect(values).toEqual([
-      [A, B],
-      ["3", "1"],
-      ["1.5", "1"],
-      ["done", null],
-    ]);
   });
 
-  test("without transitions a step may lead to any of the lane field's options", () => {
-    const { text, values } = buildMoveSql(DEF, WRITES, null);
-    expect(text).toContain("= ANY(");
-    expect(values).toContainEqual(["open", "done"]);
+  test("every check of core's is printed, in core's order, with its code", () => {
+    const { text } = buildMoveSql(DEF, WRITES, TRANSITIONS);
+    MOVE_CHECKS.forEach((check, at) => {
+      expect(text).toContain(`WHEN ${at} THEN '${check.code}'`);
+    });
   });
 
-  test("a def with no rank column checks and writes the lane alone", () => {
-    const { text, values } = buildMoveSql(
-      TEST_DEF,
-      [{ id: A, expected: null, rank: null, lane: "done" }],
-      null,
+  test("without transitions a step leads from one of the lane field's options to another", () => {
+    const { text } = buildMoveSql(DEF, WRITES, null);
+    expect(text).toContain(
+      "f.held_lane = ANY(ARRAY['open', 'done']::text[]) AND f.lane = ANY(ARRAY['open', 'done']::text[])",
     );
-    expect(text).toContain("NULL::numeric AS r");
-    expect(text).toContain("SET status = coalesce(w.lane, t.status::text)");
-    expect(values.slice(0, 4)).toEqual([[A], [null], [null], ["done"]]);
   });
 
-  test("the answer refuses a missing moved row, then a stale rank, then a step", () => {
+  test("a def with no rank column checks no rank and writes the lane alone", () => {
+    const { text } = buildMoveSql(TEST_DEF, [], null);
+    expect(text).toContain("NULL::numeric AS rank");
+    expect(text).not.toContain("held_rank IS DISTINCT FROM");
+    expect(text).toContain("SET status = coalesce(k.lane, t.status::text)");
+  });
+
+  test("a key the database cannot cast is matched by core's pattern first, and a def with no key moves cannot use is unsupported", () => {
+    expect(buildMoveSql(DEF, [], null).text).toContain(
+      "CASE WHEN w.id ~* '^[0-9a-f]{8}-",
+    );
+    expect(buildMoveSql({ ...DEF, key: "number" }, [], null).text).toContain(
+      "CASE WHEN w.id ~ '^-?[0-9]{1,15}$' THEN w.id::bigint END",
+    );
+    expect(
+      refusalOf(() => buildMoveSql({ ...DEF, key: "total" }, [], null)),
+    ).toEqual({ code: "unsupported", params: { feature: "moves" } });
+  });
+
+  test("the answer refuses with the code and params the statement gave, and otherwise answers the rows it wrote", () => {
     expect(
       refusalOf(() =>
-        readMoveResult(
-          { moved: false, held: false, allowed: false, rows: null },
-          WRITES,
-        ),
+        readMoveResult({
+          code: "transition_refused",
+          params: { to: "done" },
+          rows: null,
+        }),
       ),
-    ).toEqual({ code: "unknown_row", params: { id: A } });
-    expect(
-      refusalOf(() =>
-        readMoveResult({ ...DONE, held: false, allowed: false }, WRITES),
-      ),
-    ).toEqual({ code: "move_conflict", params: {} });
-    expect(
-      refusalOf(() => readMoveResult({ ...DONE, allowed: false }, WRITES)),
     ).toEqual({ code: "transition_refused", params: { to: "done" } });
-    expect(readMoveResult(DONE, WRITES)).toEqual([{ id: A }]);
+    expect(readMoveResult(DONE)).toEqual([{ id: A }]);
+    expect(readMoveResult({ ...DONE, rows: null })).toEqual([]);
+  });
+
+  test("the move function runs the same statement, raises a refusal and answers the changed rows of the relation it returns", () => {
+    const sql = printMoveFunctionSql(DEF, {
+      name: "move_rows",
+      returns: "rows_grid",
+      schema: "public",
+      transitions: TRANSITIONS,
+      roles: ["web"],
+    });
+    const statement = buildMoveSql(DEF, WRITES, TRANSITIONS).text;
+    const shared = statement.slice(
+      0,
+      statement.lastIndexOf("SELECT CASE v.failed"),
+    );
+    expect(sql).toContain(shared);
+    expect(sql).toContain(
+      "CREATE OR REPLACE FUNCTION move_rows(writes jsonb)\nRETURNS SETOF rows_grid\nLANGUAGE plpgsql SECURITY DEFINER SET search_path = public",
+    );
+    expect(sql).toContain("INTO refused_code, refused_params, written_keys");
+    expect(sql).toContain(
+      "RAISE EXCEPTION USING MESSAGE = refused_code, DETAIL = refused_params::text",
+    );
+    expect(sql).toContain(
+      "RETURN QUERY SELECT g.* FROM rows_grid g WHERE g.id = ANY(written_keys)",
+    );
+    expect(sql).toContain(
+      "REVOKE ALL ON FUNCTION move_rows(jsonb) FROM PUBLIC;",
+    );
+    expect(sql).toContain("GRANT EXECUTE ON FUNCTION move_rows(jsonb) TO web;");
   });
 
   test("transitions are read from the application's relation", () => {
@@ -115,44 +146,24 @@ describe("board moves in SQL", () => {
     );
   });
 
-  test("the source lights up moves under edit and refuses a write list that cannot be one before asking", async () => {
+  test("the source lights up moves under edit, sends the list as given and refuses with the statement's answer", async () => {
     const { sent, source } = createMover(DONE);
-    expect(
-      await source.changeLane?.([
-        { id: A.toUpperCase(), expected: 1, rank: 1, lane: "done" },
-      ]),
-    ).toEqual([{ id: A }]);
-    expect(sent[0].values[0]).toEqual([A]);
-    await expect(
-      source.changeLane?.([{ id: "nope", expected: 1, rank: 1, lane: "done" }]),
-    ).rejects.toMatchObject({ code: "unknown_row" });
-    await expect(
-      source.reorderRow?.([
-        { id: A, expected: 1, rank: 2 },
-        { id: "nope", expected: 1, rank: 1 },
-      ]),
-    ).rejects.toMatchObject({ code: "move_conflict" });
-    await expect(source.reorderRow?.([])).rejects.toMatchObject({
-      code: "invalid_value",
-    });
-    expect(sent).toHaveLength(1);
+    const given = [{ id: A.toUpperCase(), expected: 1, rank: 1, lane: "done" }];
+    expect(await source.changeLane?.(given)).toEqual([{ id: A }]);
+    expect(sent[0].values).toEqual([JSON.stringify(given)]);
     expect(await source.transitions?.(new AbortController().signal)).toEqual([
       ["open", "done"],
       ["done", "open"],
     ]);
-  });
-
-  test("a stale expected rank comes back as move_conflict from the one statement", async () => {
-    const { sent, source } = createMover({
-      moved: true,
-      held: false,
-      allowed: true,
+    const refused = createMover({
+      code: "move_conflict",
+      params: {},
       rows: null,
     });
-    await expect(source.reorderRow?.(WRITES)).rejects.toMatchObject({
+    await expect(refused.source.reorderRow?.(WRITES)).rejects.toMatchObject({
       code: "move_conflict",
     });
-    expect(sent).toHaveLength(1);
+    expect(refused.sent).toHaveLength(1);
   });
 
   test("without edit the source offers no moves", () => {

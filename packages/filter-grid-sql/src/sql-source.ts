@@ -15,7 +15,6 @@ import {
   isValidFieldValue,
   listAllTransitions,
   listEditableFields,
-  normalizeMoveWrites,
   normalizeRowKey,
   listFacetFields,
   listFacetQueryFields,
@@ -367,11 +366,10 @@ async function writeSqlMove(
   edit: SqlEditOptions,
   given: MoveWrite[],
 ): Promise<GridRow[]> {
-  const writes = normalizeMoveWrites(def, given);
   const [result] = await execute<MoveResultRow>(
-    buildMoveSql(def, writes, edit.transitions ?? null),
+    buildMoveSql(def, given, edit.transitions ?? null),
   );
-  return readMoveResult(result, writes);
+  return readMoveResult(result);
 }
 
 async function saveSqlEdits(

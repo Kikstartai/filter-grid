@@ -1,14 +1,23 @@
 import {
   getField,
   getLaneField,
+  INTEGER,
+  MOVE_CHECKS,
+  MOVE_WRITES_MAX,
+  RANK_MAGNITUDE_MAX,
+  RANK_MAGNITUDE_MIN,
   resolveKeyField,
+  resolveMoveKeyType,
   SourceError,
+  UUID,
   type BaseFieldDef,
   type GridRow,
-  type MoveWrite,
+  type MoveCheck,
+  type MoveTest,
+  type ProblemParams,
 } from "@kikstart/filter-grid";
 
-import { identifier, Params, selectList, type SqlQuery } from "./sql.ts";
+import { identifier, selectList, SQL_CASTS, type SqlQuery } from "./sql.ts";
 import type { SqlGridDef } from "./sql-def.ts";
 
 export interface SqlTransitions {
@@ -17,108 +26,300 @@ export interface SqlTransitions {
   to: string;
 }
 
+export interface MoveFunctionOptions {
+  name: string;
+  returns: string;
+  schema: string;
+  transitions: SqlTransitions | null;
+  roles: string[];
+}
+
 export interface MoveResultRow {
-  moved: boolean;
-  held: boolean;
-  allowed: boolean;
+  code: string | null;
+  params: ProblemParams | null;
   rows: GridRow[] | null;
 }
 
-function requireKey(def: SqlGridDef): BaseFieldDef {
-  const key = getField(def, resolveKeyField(def));
-  if (!key) {
-    throw new SourceError("unknown_field", { field: resolveKeyField(def) });
-  }
-  return key;
+interface MoveColumns {
+  def: SqlGridDef;
+  key: BaseFieldDef;
+  rank: string | null;
+  lane: BaseFieldDef | null;
+  transitions: SqlTransitions | null;
 }
 
-// A step is allowed when the transitions hold it, or when the application keeps none, when it leads to one of the lane field's options; staying in the lane is no step.
-function allowedStep(
-  lane: BaseFieldDef,
-  current: string,
-  to: string,
+interface PrintedTest {
+  fails: string;
+  value: string;
+}
+
+function literal(value: string): string {
+  return `'${value.replaceAll("'", "''")}'`;
+}
+
+function readColumns(
+  def: SqlGridDef,
   transitions: SqlTransitions | null,
-  params: Params,
-): string {
+): MoveColumns {
+  resolveMoveKeyType(def);
+  const key = getField(def, resolveKeyField(def)) as BaseFieldDef;
+  const lane = getLaneField(def);
+  const rank = def.reorderField ?? null;
+  if (rank === null && lane === null) {
+    throw new SourceError("unsupported", { feature: "moves" });
+  }
+  return { def, key, rank, lane, transitions };
+}
+
+// The key test is core's isMoveKey printed: the same pattern, so a value the database cannot cast never reaches a cast.
+function printKeyTest(columns: MoveColumns, value: string): string {
+  const type = resolveMoveKeyType(columns.def);
+  switch (type) {
+    case "id":
+      return `${value} ~* ${literal(UUID.source)}`;
+    case "integer":
+      return `${value} ~ ${literal(INTEGER.source)}`;
+    case "text":
+      return `${value} <> ''`;
+    default: {
+      const unknown: never = type;
+      throw new Error(`unknown key type ${String(unknown)}`);
+    }
+  }
+}
+
+// A step is allowed when the transitions hold it, or when the application keeps none, when it leads from one of the lane field's options to another; staying in the lane is no step.
+function printAllowedStep(columns: MoveColumns): string {
+  const { transitions } = columns;
   if (transitions === null) {
-    const options = (lane.options ?? []).map((option) => option.value);
-    return `(${current} = ${to} OR ${to} = ANY(${params.addTextList(options)}))`;
+    const options = (columns.lane?.options ?? []).map((option) =>
+      literal(option.value),
+    );
+    const list = `ARRAY[${options.join(", ")}]::text[]`;
+    return `(f.held_lane = f.lane OR (f.held_lane = ANY(${list}) AND f.lane = ANY(${list})))`;
   }
   const relation = identifier(transitions.relation);
   const before = identifier(transitions.from);
   const after = identifier(transitions.to);
-  return `(${current} = ${to} OR EXISTS (SELECT 1 FROM ${relation} x WHERE x.${before}::text = ${current} AND x.${after}::text = ${to}))`;
+  return `(f.held_lane = f.lane OR EXISTS (SELECT 1 FROM ${relation} x WHERE x.${before}::text = f.held_lane AND x.${after}::text = f.lane))`;
 }
 
-function toRankText(rank: number | null): string | null {
-  return rank === null ? null : String(rank);
+function printMoveTest(test: MoveTest, columns: MoveColumns): PrintedTest {
+  const none = "NULL::text";
+  switch (test) {
+    case "list":
+      return {
+        fails: `NOT (coalesce(jsonb_typeof((SELECT g.v FROM given g)) = 'array', false) AND count(*) BETWEEN 1 AND ${MOVE_WRITES_MAX} AND coalesce(bool_and(k.typed AND k.planned), false))`,
+        value: none,
+      };
+    case "lane_field":
+      return {
+        fails:
+          columns.lane === null
+            ? "coalesce(bool_or(k.lane IS NOT NULL), false)"
+            : "false",
+        value: none,
+      };
+    case "first_key":
+      return {
+        fails: "coalesce(bool_or(k.at = 1 AND k.key IS NULL), false)",
+        value: "max(k.id) FILTER (WHERE k.at = 1)",
+      };
+    case "keys":
+      return {
+        fails: "coalesce(bool_or(k.key IS NULL), false)",
+        value: none,
+      };
+    case "repeated":
+      return { fails: "count(DISTINCT k.key) <> count(*)", value: none };
+    case "first_row":
+      return {
+        fails: "coalesce(bool_or(f.at = 1 AND NOT f.present), false)",
+        value: "max(f.key::text) FILTER (WHERE f.at = 1)",
+      };
+    case "held":
+      return {
+        fails: `coalesce(bool_or(NOT f.present${columns.rank === null ? "" : " OR f.held_rank IS DISTINCT FROM f.expected"}), false)`,
+        value: none,
+      };
+    case "step": {
+      if (columns.lane === null) {
+        return { fails: "false", value: none };
+      }
+      const refused = `f.lane IS NOT NULL AND NOT ${printAllowedStep(columns)}`;
+      return {
+        fails: `coalesce(bool_or(${refused}), false)`,
+        value: `(array_agg(f.lane ORDER BY f.at) FILTER (WHERE ${refused}))[1]`,
+      };
+    }
+    default: {
+      const unknown: never = test;
+      throw new Error(`unknown move test ${String(unknown)}`);
+    }
+  }
 }
 
-// One statement: it locks every written row in key order, checks that each still holds the rank the browser read and that every lane step is allowed, and writes only when all of it holds; the ranks are core's, so no arithmetic runs here.
-export function buildMoveSql(
-  def: SqlGridDef,
-  writes: MoveWrite[],
-  transitions: SqlTransitions | null,
-): SqlQuery {
-  const key = requireKey(def);
-  const lane = getLaneField(def);
+// One phase's checks in core's order, as aggregates over every write, so reading them reads (and locks) every row.
+function printVerdict(
+  columns: MoveColumns,
+  phase: MoveCheck["phase"],
+  from: string,
+): string {
+  const tests = MOVE_CHECKS.flatMap((check, at) =>
+    check.phase === phase
+      ? [{ at, ...printMoveTest(check.test, columns) }]
+      : [],
+  );
+  const failed = tests.map((test) => `WHEN ${test.fails} THEN ${test.at}`);
+  const value = tests.map((test) => `WHEN ${test.fails} THEN ${test.value}`);
+  return `SELECT CASE ${failed.join(" ")} END AS failed, CASE ${value.join(" ")} END AS value FROM ${from}`;
+}
+
+function printRefusal(): { code: string; params: string } {
+  const codes = MOVE_CHECKS.map(
+    (check, at) => `WHEN ${at} THEN ${literal(check.code)}`,
+  );
+  const params = MOVE_CHECKS.map((check, at) => {
+    const fixed = `${literal(JSON.stringify(check.params))}::jsonb`;
+    const given =
+      check.param === null
+        ? ""
+        : ` || jsonb_build_object(${literal(check.param)}, v.value)`;
+    return `WHEN ${at} THEN ${fixed}${given}`;
+  });
+  return {
+    code: `CASE v.failed ${codes.join(" ")} END`,
+    params: `CASE v.failed ${params.join(" ")} END`,
+  };
+}
+
+// The checks are core's MOVE_CHECKS printed in their order; every cast waits on the test that makes it safe, so any input is answered with a refusal and never a database error, and rows are locked only once the list itself holds.
+function printMoveStatement(
+  columns: MoveColumns,
+  answer: string,
+  into: string,
+): string {
+  const { def, key, rank, lane } = columns;
   const table = identifier(def.relation);
   const keyColumn = identifier(key.key);
-  const rankColumn =
-    def.reorderField === undefined ? null : identifier(def.reorderField);
-  const laneColumn = lane ? identifier(lane.key) : null;
-  const params = new Params();
-  const ids = params.addList(
-    writes.map((write) => write.id),
-    key,
-  );
-  const expected = params.addCastList(
-    writes.map((write) => toRankText(write.expected)),
-    "numeric",
-  );
-  const ranks = params.addCastList(
-    writes.map((write) => toRankText(write.rank)),
-    "numeric",
-  );
-  const lanes = params.addCastList(
-    writes.map((write) => write.lane ?? null),
-    "text",
-  );
-  const rankRead = rankColumn === null ? "NULL::numeric" : `t.${rankColumn}`;
-  const laneRead = laneColumn === null ? "NULL::text" : `t.${laneColumn}::text`;
-  const allowed =
-    lane === null
-      ? "true"
-      : allowedStep(lane, "l.lane", "w.lane", transitions, params);
+  const rankColumn = rank === null ? null : identifier(rank);
+  const laneColumn = lane === null ? null : identifier(lane.key);
+  const refusal = printRefusal();
   const sets = [
-    ...(rankColumn === null ? [] : [`${rankColumn} = w.rank`]),
+    ...(rankColumn === null ? [] : [`${rankColumn} = k.rank`]),
     ...(laneColumn === null
       ? []
-      : [`${laneColumn} = coalesce(w.lane, t.${laneColumn}::text)`]),
+      : [`${laneColumn} = coalesce(k.lane, t.${laneColumn}::text)`]),
   ];
-  const text = `WITH w AS (
-  SELECT * FROM unnest(${ids}, ${expected}, ${ranks}, ${lanes}) WITH ORDINALITY AS w(k, expected, rank, lane, at)
+  return `WITH given AS (
+  SELECT $1::jsonb AS v
+), e AS (
+  SELECT x.v, x.at FROM given g
+  CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(g.v) = 'array' THEN g.v ELSE '[]'::jsonb END) WITH ORDINALITY AS x(v, at)
+), w AS (
+  SELECT e.at,
+    CASE WHEN jsonb_typeof(e.v->'id') = 'string' THEN e.v->>'id' END AS id,
+    CASE WHEN jsonb_typeof(e.v->'expected') = 'number' THEN (e.v->>'expected')::numeric END AS expected,
+    CASE WHEN jsonb_typeof(e.v->'rank') = 'number' THEN (e.v->>'rank')::numeric END AS rank,
+    CASE WHEN jsonb_typeof(e.v->'lane') = 'string' THEN e.v->>'lane' END AS lane,
+    coalesce(jsonb_typeof(e.v) = 'object'
+      AND jsonb_typeof(e.v->'id') = 'string'
+      AND jsonb_typeof(e.v->'expected') IN ('null', 'number')
+      AND jsonb_typeof(e.v->'rank') IN ('null', 'number')
+      AND (e.v->'lane' IS NULL OR jsonb_typeof(e.v->'lane') = 'string'), false) AS typed
+  FROM e
+), k AS (
+  SELECT w.*,
+    CASE WHEN ${printKeyTest(columns, "w.id")} THEN w.id::${SQL_CASTS[key.type]} END AS key,
+    CASE WHEN w.rank IS NULL OR w.rank = 0 THEN true WHEN abs(w.rank) BETWEEN ${RANK_MAGNITUDE_MIN} AND ${RANK_MAGNITUDE_MAX} THEN w.rank::float8::numeric = w.rank ELSE false END AS planned
+  FROM w
+), shape AS (
+  ${printVerdict(columns, "list", "k")}
 ), locked AS (
-  SELECT t.${keyColumn} AS k, ${rankRead} AS r, ${laneRead} AS lane FROM ${table} t
-  WHERE t.${keyColumn} = ANY(${ids})
+  SELECT t.${keyColumn} AS key, ${rankColumn === null ? "NULL::numeric" : `t.${rankColumn}`} AS rank, ${laneColumn === null ? "NULL::text" : `coalesce(t.${laneColumn}::text, '')`} AS lane
+  FROM ${table} t
+  WHERE t.${keyColumn} IN (SELECT k.key FROM k) AND (SELECT s.failed FROM shape s) IS NULL
   ORDER BY t.${keyColumn}
-  FOR UPDATE
+  FOR UPDATE OF t
+), found AS (
+  SELECT k.at, k.key, k.expected, k.lane, l.key IS NOT NULL AS present, l.rank AS held_rank, l.lane AS held_lane
+  FROM k LEFT JOIN locked l ON l.key = k.key
 ), checked AS (
-  SELECT
-    EXISTS (SELECT 1 FROM locked l JOIN w ON w.k = l.k WHERE w.at = 1) AS moved,
-    (SELECT count(*) FROM locked l JOIN w ON w.k = l.k WHERE ${rankColumn === null ? "true" : "l.r IS NOT DISTINCT FROM w.expected"}) = (SELECT count(*) FROM w) AS held,
-    NOT EXISTS (SELECT 1 FROM locked l JOIN w ON w.k = l.k WHERE w.lane IS NOT NULL AND NOT ${allowed}) AS allowed
+  ${printVerdict(columns, "rows", "found f")}
+), verdict AS (
+  SELECT coalesce(s.failed, c.failed) AS failed, CASE WHEN s.failed IS NULL THEN c.value ELSE s.value END AS value
+  FROM shape s, checked c
 ), written AS (
   UPDATE ${table} AS t SET ${sets.join(", ")}
-  FROM w, checked c
-  WHERE t.${keyColumn} = w.k AND c.moved AND c.held AND c.allowed
-    AND (w.rank IS DISTINCT FROM w.expected OR w.lane IS NOT NULL)
+  FROM k, verdict v
+  WHERE t.${keyColumn} = k.key AND v.failed IS NULL
+    AND (k.rank IS DISTINCT FROM k.expected OR k.lane IS NOT NULL)
   RETURNING t.*
 )
-SELECT c.moved, c.held, c.allowed,
-  (SELECT json_agg(saved) FROM (SELECT ${selectList(def)} FROM written t) saved) AS rows
-FROM checked c`;
-  return { text, values: params.values };
+SELECT ${refusal.code} AS code, ${refusal.params} AS params, ${answer}${into}
+FROM verdict v`;
+}
+
+// One statement for both moves, with the write list as its one parameter, exactly as the application sent it.
+export function buildMoveSql(
+  def: SqlGridDef,
+  given: unknown,
+  transitions: SqlTransitions | null,
+): SqlQuery {
+  const columns = readColumns(def, transitions);
+  return {
+    text: printMoveStatement(
+      columns,
+      `(SELECT json_agg(saved) FROM (SELECT ${selectList(def)} FROM written t) saved) AS rows`,
+      "",
+    ),
+    values: [JSON.stringify(given ?? null)],
+  };
+}
+
+export function readMoveResult(result: MoveResultRow | undefined): GridRow[] {
+  if (result?.code) {
+    throw new SourceError(result.code, result.params ?? {});
+  }
+  return result?.rows ?? [];
+}
+
+// The same statement as a database function for a source that can only call one, such as PostgREST: it raises a refusal as its code with the params as JSON in the detail, and answers the changed rows of the relation it returns.
+export function printMoveFunctionSql(
+  def: SqlGridDef,
+  options: MoveFunctionOptions,
+): string {
+  const columns = readColumns(def, options.transitions);
+  const name = identifier(options.name);
+  const returns = identifier(options.returns);
+  const keyColumn = identifier(columns.key.key);
+  const statement = printMoveStatement(
+    columns,
+    `(SELECT array_agg(t.${keyColumn}) FROM written t) AS written`,
+    "\n  INTO refused_code, refused_params, written_keys",
+  );
+  const grants = options.roles.map(
+    (role) =>
+      `GRANT EXECUTE ON FUNCTION ${name}(jsonb) TO ${identifier(role)};\n`,
+  );
+  return `CREATE OR REPLACE FUNCTION ${name}(writes jsonb)
+RETURNS SETOF ${returns}
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = ${identifier(options.schema)} AS $function$
+DECLARE
+  refused_code text;
+  refused_params jsonb;
+  written_keys ${SQL_CASTS[columns.key.type]}[];
+BEGIN
+${statement};
+  IF refused_code IS NOT NULL THEN
+    RAISE EXCEPTION USING MESSAGE = refused_code, DETAIL = refused_params::text;
+  END IF;
+  RETURN QUERY SELECT g.* FROM ${returns} g WHERE g.${keyColumn} = ANY(written_keys);
+END
+$function$;
+
+REVOKE ALL ON FUNCTION ${name}(jsonb) FROM PUBLIC;
+${grants.join("")}`;
 }
 
 export function buildTransitionsSql(transitions: SqlTransitions): SqlQuery {
@@ -126,22 +327,4 @@ export function buildTransitionsSql(transitions: SqlTransitions): SqlQuery {
     text: `SELECT x.${identifier(transitions.from)}::text AS "from", x.${identifier(transitions.to)}::text AS "to" FROM ${identifier(transitions.relation)} x`,
     values: [],
   };
-}
-
-export function readMoveResult(
-  result: MoveResultRow | undefined,
-  writes: MoveWrite[],
-): GridRow[] {
-  const [first] = writes;
-  if (!result?.moved) {
-    throw new SourceError("unknown_row", { id: first.id });
-  }
-  if (!result.held) {
-    throw new SourceError("move_conflict");
-  }
-  if (!result.allowed) {
-    const to = writes.find((write) => write.lane !== undefined)?.lane ?? "";
-    throw new SourceError("transition_refused", { to });
-  }
-  return result.rows ?? [];
 }

@@ -4,6 +4,7 @@ import { Client } from "pg";
 import {
   createGridSource,
   defaultQuery,
+  MOVE_WRITES_MAX,
   planRowMove,
   SourceError,
   type DataSource,
@@ -11,22 +12,26 @@ import {
   type MoveWrite,
   type RowMove,
 } from "@kikstart/filter-grid";
+import { createPostgrestSource } from "@kikstart/filter-grid-postgrest";
 import {
   createSqlSource,
   type SqlExecutor,
   type SqlQuery,
 } from "@kikstart/filter-grid-sql";
 
+import {
+  ORDERS_GRID_DEF,
+  ORDERS_MOVE_FUNCTION,
+  ORDERS_RELATION,
+  ORDERS_TRANSITIONS,
+} from "../src/core/orders/orders-grid-def";
 import { ORDERS_SERVER_DEF } from "../src/core/orders/orders-server-def";
+import { createDataApiClient } from "../src/lib/data-api";
+import { signAnonymousToken } from "../src/lib/data-api-token";
 
 const SLOW = 60_000;
 const TOP = 120;
 const UNKNOWN = "00000000-0000-7000-8000-000000000000";
-const ORDER_TRANSITIONS = {
-  relation: "order_status_transitions",
-  from: "from_code",
-  to: "to_code",
-};
 const MANUAL = {
   ...defaultQuery(ORDERS_SERVER_DEF),
   sort: [{ field: "rank", direction: "asc" as const }],
@@ -123,6 +128,27 @@ async function readSourceRefusal(run: () => Promise<unknown> | undefined) {
   }
 }
 
+// Every list sent through the Data API is one the function refuses, since its call commits.
+async function readApiRefusal(run: () => Promise<unknown> | undefined) {
+  try {
+    await run();
+    return null;
+  } catch (error) {
+    if (error instanceof SourceError) {
+      return { code: error.code, params: error.params };
+    }
+    throw error;
+  }
+}
+
+async function createOrdersApiSource() {
+  const { token } = await signAnonymousToken();
+  return createPostgrestSource(ORDERS_GRID_DEF, createDataApiClient(token), {
+    relation: ORDERS_RELATION,
+    reorderRow: { rpc: ORDERS_MOVE_FUNCTION },
+  });
+}
+
 function placeAfter(order: string[], id: string, anchor: string): string[] {
   const rest = order.filter((item) => item !== id);
   const at = rest.indexOf(anchor) + 1;
@@ -133,7 +159,7 @@ function createOrdersSqlSource() {
   const execute: SqlExecutor = async <T extends object>(sql: SqlQuery) =>
     (await client.query(sql.text, sql.values)).rows as T[];
   return createSqlSource(ORDERS_SERVER_DEF, execute, {
-    edit: { fields: [], transitions: ORDER_TRANSITIONS },
+    edit: { fields: [], transitions: ORDERS_TRANSITIONS },
   });
 }
 
@@ -333,7 +359,16 @@ describe("the orders' move function writes the list core planned", () => {
         expect(spread).toBeGreaterThan(0);
         const after = await listTop();
         expect(after.map((row) => row.id)).toEqual(order);
-        expect(new Set(after.map((row) => row.rank)).size).toBe(after.length);
+        // A board move plans within one lane, so the shared orders may already tie across lanes; only the ranks written here must be unique.
+        const before = new Map(start.map((row) => [row.id, row.rank]));
+        const ranks = after.map((row) => row.rank);
+        const written = after.filter((row) => before.get(row.id) !== row.rank);
+        expect(written.length).toBeGreaterThan(0);
+        expect(
+          written.filter(
+            (row) => ranks.indexOf(row.rank) !== ranks.lastIndexOf(row.rank),
+          ),
+        ).toEqual([]);
       }),
     SLOW,
   );
@@ -348,6 +383,25 @@ describe("the orders' move function writes the list core planned", () => {
       const top = await listTop();
       const rank = Number(moving.rank);
       const lists: MoveWrite[][] = [
+        Array.from({ length: MOVE_WRITES_MAX + 1 }, () => ({
+          id: moving.id,
+          expected: rank,
+          rank,
+        })),
+        [{ id: moving.id, expected: rank, rank: 0.1 + 0.2 }],
+        [{ id: moving.id, expected: rank, rank, lane: null }] as never,
+        [
+          { id: "x", expected: 1, rank: 2 },
+          { id: "y", expected: 1, rank: 2 },
+        ],
+        [
+          { id: moving.id, expected: rank, rank },
+          { id: "y", expected: 1, rank: 2 },
+        ],
+        [
+          { id: moving.id.toUpperCase(), expected: rank, rank },
+          { id: moving.id, expected: rank, rank },
+        ],
         [{ id: UNKNOWN, expected: 1, rank: 2 }],
         [{ id: moving.id, expected: rank + 1, rank: rank - 1 }],
         await planOn(
@@ -367,13 +421,15 @@ describe("the orders' move function writes the list core planned", () => {
       const byFunction: unknown[] = [];
       await client.query("BEGIN");
       try {
-        for (const writes of lists.slice(0, 3)) {
+        for (const writes of lists.slice(0, -1)) {
           bySource.push(
             await readSourceRefusal(() => source.reorderRow?.(writes)),
           );
         }
         bySource.push(
-          await readSourceRefusal(() => source.changeLane?.(lists[3])),
+          await readSourceRefusal(() =>
+            source.changeLane?.(lists[lists.length - 1]),
+          ),
         );
         const writes = await planRowMove(
           ORDERS_SERVER_DEF,
@@ -393,7 +449,19 @@ describe("the orders' move function writes the list core planned", () => {
           byFunction.push(await readRefusal(() => moveOrders(writes)));
         }
       });
+      const api = await createOrdersApiSource();
+      const byApi: unknown[] = [];
+      for (const writes of lists) {
+        byApi.push(await readApiRefusal(() => api.reorderRow?.(writes)));
+      }
+      expect(byApi).toEqual(bySource);
       expect(bySource).toEqual([
+        { code: "invalid_value", params: { field: "writes" } },
+        { code: "invalid_value", params: { field: "writes" } },
+        { code: "invalid_value", params: { field: "writes" } },
+        { code: "unknown_row", params: { id: "x" } },
+        { code: "move_conflict", params: {} },
+        { code: "invalid_value", params: { field: "id" } },
         { code: "unknown_row", params: { id: UNKNOWN } },
         { code: "move_conflict", params: {} },
         { code: "transition_refused", params: { to: "shipped" } },

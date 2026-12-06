@@ -11,7 +11,9 @@ import { ORDER_MESSAGES } from "./orders-messages";
 import {
   ORDERS_GRID_DEF,
   ORDERS_LANES,
+  ORDERS_MOVE_FUNCTION,
   ORDERS_RELATION,
+  ORDERS_TRANSITIONS,
 } from "./orders-grid-def";
 
 const ORDERS_LOCALE = "en-ZA";
@@ -20,13 +22,9 @@ function createOrdersFunctions() {
   return createPostgrestSource(ORDERS_GRID_DEF, createBrowserDataApiClient(), {
     relation: ORDERS_RELATION,
     lanes: ORDERS_LANES,
-    changeLane: { rpc: "move_orders" },
-    reorderRow: { rpc: "move_orders" },
-    transitions: {
-      relation: "order_status_transitions",
-      from: "from_code",
-      to: "to_code",
-    },
+    changeLane: { rpc: ORDERS_MOVE_FUNCTION },
+    reorderRow: { rpc: ORDERS_MOVE_FUNCTION },
+    transitions: ORDERS_TRANSITIONS,
     lookups: {
       customer_id: {
         relation: "order_customers",

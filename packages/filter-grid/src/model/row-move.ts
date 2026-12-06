@@ -1,17 +1,15 @@
-import { normalizeOperand } from "./condition.ts";
 import type { DataSource } from "./data-source.ts";
 import {
-  getField,
   getReorderField,
   readRowKey,
   resolveKeyField,
   type BaseGridDef,
   type GridRow,
 } from "./grid-def.ts";
+import { isMoveKey, MOVE_WRITES_MAX, normalizeRowKey } from "./move-check.ts";
 import { SourceError } from "./problems.ts";
 import { PAGE_LIMIT_MAX } from "./query-object.ts";
 import type { QueryState } from "./query-state.ts";
-import { isValidFieldValue } from "./query-validate.ts";
 import {
   planReorder,
   readRowRank,
@@ -19,21 +17,8 @@ import {
   type RowMove,
 } from "./reorder.ts";
 
-// A key is kept in the form Postgres prints it, so two spellings of one row are one row in every source.
-export function normalizeRowKey(def: BaseGridDef, value: string): string {
-  const field = getField(def, resolveKeyField(def));
-  if (!field) {
-    return value;
-  }
-  return field.type === "integer"
-    ? BigInt(value).toString()
-    : normalizeOperand(field, value);
-}
-
 function readKey(def: BaseGridDef, value: string): string | null {
-  return isValidFieldValue(def, resolveKeyField(def), value)
-    ? normalizeRowKey(def, value)
-    : null;
+  return isMoveKey(def, value) ? normalizeRowKey(def, value) : null;
 }
 
 // A moved row that cannot be a key is not found, and an anchor that cannot be one is gone, so every source refuses them as it refuses missing rows.
@@ -64,62 +49,6 @@ export function normalizeRowMove(def: BaseGridDef, move: RowMove): RowMove {
     after: move.after === null ? null : anchor,
     before: move.after === null ? anchor : null,
   };
-}
-
-function isRank(value: unknown): value is number | null {
-  return (
-    value === null || (typeof value === "number" && Number.isFinite(value))
-  );
-}
-
-function isMoveWrite(value: unknown): value is MoveWrite {
-  const write = (value ?? {}) as Partial<MoveWrite>;
-  return (
-    typeof write.id === "string" &&
-    isRank(write.expected) &&
-    isRank(write.rank) &&
-    (write.lane === undefined || typeof write.lane === "string")
-  );
-}
-
-// A write list may come straight from a request, so its shape and keys are checked before any source locks a row: the first write is the moved row, missing as unknown_row, and any other row that cannot be a key is gone, a move_conflict.
-export function normalizeMoveWrites(
-  def: BaseGridDef,
-  given: unknown,
-): MoveWrite[] {
-  if (
-    !Array.isArray(given) ||
-    given.length === 0 ||
-    !given.every(isMoveWrite)
-  ) {
-    throw new SourceError("invalid_value", { field: "writes" });
-  }
-  if (given.some((write) => write.lane !== undefined) && !def.laneField) {
-    throw new SourceError("invalid_value", { field: "lane" });
-  }
-  const writes = given.map((write, at) => {
-    const id = readKey(def, write.id);
-    if (id === null) {
-      throw at === 0
-        ? new SourceError("unknown_row", { id: write.id })
-        : new SourceError("move_conflict");
-    }
-    return {
-      id,
-      expected: write.expected,
-      rank: write.rank,
-      ...(write.lane === undefined ? {} : { lane: write.lane }),
-    };
-  });
-  if (new Set(writes.map((write) => write.id)).size !== writes.length) {
-    throw new SourceError("invalid_value", { field: "id" });
-  }
-  return writes;
-}
-
-// Whether a write changes its row, rather than only checking that the row still holds its rank.
-export function isMoveWriteChange(write: MoveWrite): boolean {
-  return write.rank !== write.expected || write.lane !== undefined;
 }
 
 // A lane change keeps the row's rank, so its write only checks that the rank is still the one the browser read.
@@ -193,6 +122,14 @@ function planMoveWrites(
   };
 }
 
+// A spread that would write more rows than a source takes in one list is refused before any source sees it.
+function withinWriteLimit(writes: MoveWrite[]): MoveWrite[] {
+  if (writes.length > MOVE_WRITES_MAX) {
+    throw new SourceError("move_window_too_large", { limit: MOVE_WRITES_MAX });
+  }
+  return writes;
+}
+
 // Core computes every rank from the rows the browser holds, reading the rows after them once when the neighbour or the spread window reaches past what is loaded, so a move is at most one read and one write.
 export async function planRowMove(
   def: BaseGridDef,
@@ -220,7 +157,7 @@ export async function planRowMove(
     held.nextCursor !== null,
   );
   if (first.complete || held.nextCursor === null) {
-    return first.writes;
+    return withinWriteLimit(first.writes);
   }
   const page = await source.fetchPage(
     { ...held.query, cursor: held.nextCursor },
@@ -239,5 +176,5 @@ export async function planRowMove(
   if (!second.complete) {
     throw new SourceError("move_window_too_large", { limit: PAGE_LIMIT_MAX });
   }
-  return second.writes;
+  return withinWriteLimit(second.writes);
 }

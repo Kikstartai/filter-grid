@@ -659,7 +659,7 @@ describe("the source", () => {
         "move_rank",
         {
           writes: [
-            { id: "1", expected: 1, rank: 0.5 },
+            { id: "01", expected: 1, rank: 0.5 },
             { id: "2", expected: 2, rank: 2 },
           ],
         },
@@ -702,38 +702,6 @@ describe("the source", () => {
       ]),
     ).rejects.toMatchObject({ code: "move_conflict", params: {} });
     expect(rpcs).toHaveLength(1);
-  });
-
-  test("a move whose ids cannot be keys is refused before any call, as every source refuses it", async () => {
-    const { client, rpcs } = createFakeClient(() => ({
-      data: [],
-      error: null,
-    }));
-    const source = createPostgrestSource(
-      { ...DEF, laneField: "status", reorderField: "amount" },
-      client,
-      {
-        relation: "conformance_rows",
-        changeLane: { rpc: "move_lane" },
-        reorderRow: { rpc: "move_rank" },
-      },
-    );
-    await expect(
-      source.changeLane?.([{ id: "x", expected: 1, rank: 1, lane: "paid" }]),
-    ).rejects.toMatchObject({ code: "unknown_row", params: { id: "x" } });
-    await expect(
-      source.reorderRow?.([
-        { id: "007", expected: 1, rank: 2 },
-        { id: "y", expected: 1, rank: 1 },
-      ]),
-    ).rejects.toMatchObject({ code: "move_conflict" });
-    await expect(
-      source.reorderRow?.([
-        { id: "1", expected: 1, rank: 2 },
-        { id: "001", expected: 1, rank: 1 },
-      ]),
-    ).rejects.toMatchObject({ code: "invalid_value", params: { field: "id" } });
-    expect(rpcs).toEqual([]);
   });
 
   test("a day on a datetime reaches PostgREST as the grid zone's instants", async () => {

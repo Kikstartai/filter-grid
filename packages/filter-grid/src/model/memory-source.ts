@@ -59,8 +59,8 @@ import {
   type GroupsQuery,
   type OptionsQuery,
 } from "./query-object.ts";
-import { numberRows, readRowRank, type MoveWrite } from "./reorder.ts";
-import { isMoveWriteChange, normalizeMoveWrites } from "./row-move.ts";
+import { evaluateMoveChecks, isMoveWriteChange } from "./move-check.ts";
+import { numberRows, type MoveWrite } from "./reorder.ts";
 import { orderRows } from "./sort-rows.ts";
 import { compareText, foldCase } from "./text-order.ts";
 
@@ -200,19 +200,6 @@ function listMemoryGroups(
   return { groups, truncated: ranked.length > query.limit };
 }
 
-// A lane move is allowed when the transitions hold its step; staying in the lane is no step.
-function validateLaneMove(
-  transitions: [string, string][],
-  from: GridValue,
-  to: string,
-): SourceError | null {
-  const known = String(from ?? "");
-  if (known === to || transitions.some(([a, b]) => a === known && b === to)) {
-    return null;
-  }
-  return new SourceError("transition_refused", { to });
-}
-
 interface Selection {
   source: GridRow[];
   query: QueryState;
@@ -287,37 +274,9 @@ function createRowsFunctions(
     return (selected as Selection).rows;
   };
   const applyWrites = (given: MoveWrite[]): GridRow[] => {
-    const writes = normalizeMoveWrites(def, given);
+    const writes = evaluateMoveChecks(def, given, rows, transitions);
     const byId = new Map(rows.map((row) => [readRowKey(def, row), row]));
-    const [first] = writes;
-    if (!byId.has(first.id)) {
-      throw new SourceError("unknown_row", { id: first.id });
-    }
-    const stale = writes.some((write) => {
-      const row = byId.get(write.id);
-      return (
-        !row ||
-        (reorderField !== undefined &&
-          readRowRank(row, reorderField) !== write.expected)
-      );
-    });
-    if (stale) {
-      throw new SourceError("move_conflict");
-    }
     const lane = def.laneField;
-    for (const write of writes) {
-      const refused =
-        lane !== undefined && write.lane !== undefined
-          ? validateLaneMove(
-              transitions,
-              byId.get(write.id)?.[lane] ?? null,
-              write.lane,
-            )
-          : null;
-      if (refused) {
-        throw refused;
-      }
-    }
     const changed = writes.filter(isMoveWriteChange).map((write) => ({
       ...byId.get(write.id),
       ...(reorderField === undefined ? {} : { [reorderField]: write.rank }),

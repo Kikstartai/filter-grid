@@ -14,7 +14,6 @@ import {
   getField,
   listFacetFields,
   listFacetQueryFields,
-  normalizeMoveWrites,
   selectOptions,
   SourceError,
   toBucketValue,
@@ -512,9 +511,9 @@ export function createPostgrestSource(
   const lane = options.changeLane;
   const { lanes } = options;
   const laneField = def.laneField;
-  // The application's function takes the write list as jsonb and checks and writes it in one transaction; the ranks are core's.
+  // The application's function, printed by the SQL package's printMoveFunctionSql, runs every move check on the list exactly as given.
   const move = async (spec: { rpc: string }, given: MoveWrite[]) =>
-    call<GridRow[]>(spec.rpc, { writes: normalizeMoveWrites(def, given) });
+    call<GridRow[]>(spec.rpc, { writes: given ?? null });
 
   const { reorderRow, saveEdits, transitions } = options;
   const listTransitions = async (

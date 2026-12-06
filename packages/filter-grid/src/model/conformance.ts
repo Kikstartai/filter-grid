@@ -1,5 +1,6 @@
 import type { DataSource, GroupHeader, LaneCount } from "./data-source.ts";
 import type { BaseGridDef, GridRow } from "./grid-def.ts";
+import { MOVE_WRITES_MAX } from "./move-check.ts";
 import { SourceError } from "./problems.ts";
 import { BLANK_GROUP } from "./query-object.ts";
 import type { Filter, QueryState } from "./query-state.ts";
@@ -839,13 +840,47 @@ export const CONFORMANCE_CASES: ConformanceCase[] = [
     problem: { code: "invalid_value", params: { field: "writes" } },
   },
   {
-    name: "a move that writes one row twice is an invalid id",
+    name: "a move longer than core ever plans is an invalid value",
+    query: {},
+    move: Array.from({ length: MOVE_WRITES_MAX + 1 }, (_, at) => ({
+      id: String(at + 1),
+      expected: at + 1,
+      rank: at + 1,
+    })),
+    problem: { code: "invalid_value", params: { field: "writes" } },
+  },
+  {
+    name: "a move to a rank that does not print back exactly from a double is an invalid value",
+    query: {},
+    move: [{ id: "1", expected: 1, rank: 0.1 + 0.2 }],
+    problem: { code: "invalid_value", params: { field: "writes" } },
+  },
+  {
+    name: "a move that writes one row twice, under two spellings of its key, is an invalid id",
     query: {},
     move: [
       { id: "1", expected: 1, rank: 4.5 },
-      { id: "1", expected: 1, rank: 4.6 },
+      { id: "001", expected: 1, rank: 4.6 },
     ],
     problem: { code: "invalid_value", params: { field: "id" } },
+  },
+  {
+    name: "a move of a row whose id cannot be a key is refused as unknown_row",
+    query: {},
+    move: [
+      { id: "x", expected: 1, rank: 4.5 },
+      { id: "y", expected: 2, rank: 4.6 },
+    ],
+    problem: { code: "unknown_row", params: { id: "x" } },
+  },
+  {
+    name: "a move beside a row whose id cannot be a key is refused as move_conflict",
+    query: {},
+    move: [
+      { id: "1", expected: 1, rank: 4.5 },
+      { id: "y", expected: 2, rank: 4.6 },
+    ],
+    problem: { code: "move_conflict", params: {} },
   },
   {
     name: "a move of a row that is not there is refused as unknown_row",

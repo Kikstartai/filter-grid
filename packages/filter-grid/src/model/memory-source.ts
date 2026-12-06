@@ -24,7 +24,7 @@ import {
   type EditFailure,
 } from "./edits.ts";
 import { createRowMatcher } from "./match-row.ts";
-import { GROUP_LIMIT, sortGroups, toGroupValue } from "./groups.ts";
+import { GROUP_LIMIT, keepGroups, sortGroups, toGroupValue } from "./groups.ts";
 import { listAllTransitions } from "./board.ts";
 import { sameFilters } from "./load.ts";
 import { SourceError, type Problem } from "./problems.ts";
@@ -123,13 +123,14 @@ function listMemoryGroups(
       ? header
       : {
           ...header,
-          children: listMemoryGroups(def, totals, rest, members).slice(
-            0,
-            GROUP_LIMIT,
+          children: sortGroups(
+            def,
+            rest[0],
+            keepGroups(listMemoryGroups(def, totals, rest, members)),
           ),
         };
   });
-  return sortGroups(def, key, listed);
+  return listed;
 }
 
 interface Selection {
@@ -272,7 +273,7 @@ function createRowsFunctions(
         matching(query),
       );
       return {
-        groups: groups.slice(0, GROUP_LIMIT),
+        groups: sortGroups(def, query.group[0] ?? "", keepGroups(groups)),
         truncated: groups.length > GROUP_LIMIT,
       };
     },

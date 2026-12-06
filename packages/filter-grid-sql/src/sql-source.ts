@@ -28,7 +28,7 @@ import {
 } from "@kikstart/filter-grid";
 
 import {
-  assertDeclared,
+  assertValidRead,
   buildCappedCountSql,
   buildExactCountSql,
   buildFacetSql,
@@ -134,7 +134,7 @@ export async function getGridCount(
   exact: boolean,
   signal?: AbortSignal,
 ): Promise<CountResult> {
-  assertDeclared(def, query);
+  assertValidRead(def, query);
   if (exact) {
     const [row] = await execute<{ count: number }>(
       buildExactCountSql(def, query),
@@ -159,7 +159,7 @@ export async function listGridTotals(
   query: QueryState,
   signal?: AbortSignal,
 ): Promise<TotalResult[]> {
-  assertDeclared(def, query);
+  assertValidRead(def, query);
   const totals = def.totalFields ?? [];
   if (totals.length === 0) {
     return [];
@@ -180,7 +180,7 @@ export async function listFacetCounts(
   query: QueryState,
   signal?: AbortSignal,
 ): Promise<FacetCount[]> {
-  assertDeclared(def, query);
+  assertValidRead(def, query);
   const perField = await Promise.all(
     listFacetFields(def).map(async ({ key }) => {
       const rows = await execute<SummedRow>(

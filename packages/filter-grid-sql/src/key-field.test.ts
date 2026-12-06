@@ -14,7 +14,6 @@ const CUSTOMERS_DEF: SqlGridDef = offerAll({
     { key: "customer_no", label: "Customer", type: "text" },
     { key: "rank", label: "Rank", type: "integer" },
   ],
-  indexes: [{ filter: [], sort: ["rank"] }],
 });
 
 const BASE: QueryState = {

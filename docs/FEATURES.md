@@ -16,7 +16,7 @@ The library owns no data access. A client grid is given rows and does everything
 - **Count.** How many rows match, counted up to a cap and shown as "10 000+", with an Exact count button when the count is capped.
 - **Totals.** Sums of chosen number fields over every matching row, live.
 - **Facets.** Each value of a field with options, with its count and sums under the other filters, live.
-- **Grouping.** Group the grid by a choice or text field, up to 200 groups, with live counts and sums.
+- **Grouping.** Group the grid by a choice or text field, up to 200 groups, with live counts and sums; a server grid counts, orders and keeps the largest groups in the database.
 - **Two-level grouping.** Group by two fields, such as Status then Channel; both levels are one live read.
 - **Averages.** Every total also shows its average, the sum over the row count, in the totals row and in every group header; money stays money.
 - **Scope.** The application can fix filters the user neither sees nor removes (a folder, the Bin), applied to every read.
@@ -185,14 +185,14 @@ The orders grid in the demo is the reference for a server grid, and the storefro
 - **The orders grid reads the Neon Data API.** `createPostgrestSource` reads the `orders_grid` view from the browser with a short anonymous token the demo signs; the API checks it against the demo's JWKS.
 - **The database decides what the browser may do.** The anonymous role reads the grid's views and calls two security-definer move functions, which refuse a lane the transitions do not allow with `transition_refused`.
 - **The storefront works without script.** Its first page is read on the server with `createSqlSource` under a read-only role and rendered as HTML with a `rel="next"` link; with script, Load more and the category facets fetch `/api/storefront/rows` and `/api/storefront/facets` by GET from the same SQL source, sending the query in the URL format. A query the SQL source refuses answers 400 with its problem; a timeout answers 504.
-- **A statement timeout.** A statement the database cancels is refused as `query_timeout`, while a request the browser drops is cancelled quietly.
+- **A statement timeout.** A statement the database cancels is refused as `query_timeout` on both sources, while a request the browser drops is cancelled quietly. Every filter and sort the def offers runs; the timeout, not an index list, says what is too expensive.
 - **Keyset everywhere.** Both sources page by the sort columns and the key; each cursor belongs to the source that wrote it.
 
 ## Performance
 
 - **Rows first.** On a server grid the count, totals and facets wait for the first page of a new query before they ask, so a full-table summary never slows the rows.
 - **One interaction, a few reads.** One page, and the count, totals and facets only when something shows them.
-- **The application's cost.** A server grid costs what its functions cost; the demo bounds its own with estimated counts, the index allowlist on its SQL reads and the timeout.
+- **The application's cost.** A server grid costs what its functions cost; the demo bounds its own with estimated counts and the database's statement timeout.
 - **Virtualised everywhere.** The grid, the card list and every lane render only what is in view.
 - **Only what is shown.** The count, totals and facets load only when something shows them, and a new query cancels the old request.
 

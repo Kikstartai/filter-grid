@@ -7,15 +7,9 @@ import { ORDERS_RELATION } from "../src/core/orders/orders-grid-def";
 import { ORDERS_SERVER_DEF } from "../src/core/orders/orders-server-def";
 import { getSqlExecutor } from "../src/lib/pg-executor";
 
-const keys = ORDERS_SERVER_DEF.fields.map((field) => field.key);
-const texts = ORDERS_SERVER_DEF.fields
-  .filter((field) => field.type === "text")
-  .map((field) => ({ text: field.key }));
-
-// The browser reads the orders from the Data API; a test checks it against the SQL source on the same table, without the route's index allowlist.
+// The browser reads the orders from the Data API; a test checks it against the SQL source on the same table, under a longer timeout.
 const ORACLE_DEF: SqlGridDef = {
   ...ORDERS_SERVER_DEF,
-  indexes: [{ filter: keys, sort: keys }, ...texts],
   statementTimeoutMs: 30_000,
   pageLimit: 1000,
 };

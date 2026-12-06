@@ -5,9 +5,9 @@ import {
   BLANK_GROUP,
   createGridSource,
   defaultQuery,
+  listSortableFields,
   type Filter,
   type QueryState,
-  SourceError,
 } from "@kikstart/filter-grid";
 
 import { createPostgrestSource } from "@kikstart/filter-grid-postgrest";
@@ -19,11 +19,7 @@ import {
 import { ORDERS_SERVER_DEF } from "../src/core/orders/orders-server-def";
 import { createDataApiClient } from "../src/lib/data-api";
 import { signAnonymousToken } from "../src/lib/data-api-token";
-import {
-  listGridIndexes,
-  listSortIndexes,
-  type SqlGridDef,
-} from "@kikstart/filter-grid-sql";
+import { type SqlGridDef } from "@kikstart/filter-grid-sql";
 import { callGrid } from "./grid-call";
 import {
   getGridCount,
@@ -80,25 +76,6 @@ function get(def: SqlGridDef, path: string) {
 }
 
 describe("the plain migrations", () => {
-  test("every index the def declares, the manual order's included, stands in pg_indexes", async () => {
-    const { rows } = await client.query<{ indexdef: string }>(
-      "SELECT indexdef FROM pg_indexes WHERE schemaname = 'public' AND tablename = 'orders'",
-    );
-    const defs = rows.map((row) => row.indexdef);
-    for (const index of listGridIndexes(ORDERS_SERVER_DEF)) {
-      const shape =
-        "text" in index
-          ? `gin (${index.text} gin_trgm_ops)`
-          : "array" in index
-            ? `gin (${index.array})`
-            : `btree (${[...index.filter, ...index.sort, "id"].join(", ")})`;
-      expect([shape, defs.some((def) => def.includes(shape))]).toEqual([
-        shape,
-        true,
-      ]);
-    }
-  });
-
   test("a two-word search reads the customer name's trigram index and never scans the whole table, through the SQL source and the orders view", async () => {
     const counted: SqlQuery[] = [];
     for (const search of ["zanele mokoena", "zanele 1042"]) {
@@ -145,21 +122,20 @@ describe("the plain migrations", () => {
 
 describe("reads the demo route answers", () => {
   test(
-    "three keyset pages equal one page three times the size, for every sort index",
+    "three keyset pages equal one page three times the size, for every sortable field, with and without a status filter",
     async () => {
-      for (const index of listSortIndexes(listGridIndexes(ORDERS_SERVER_DEF))) {
-        const sample = index.filter.length
-          ? await client.query<Record<string, string>>(
-              `SELECT ${index.filter.join(", ")} FROM orders WHERE ${index.filter.map((key) => `${key} IS NOT NULL`).join(" AND ")} LIMIT 1`,
-            )
-          : { rows: [{}] };
+      const sortable = listSortableFields(ORDERS_GRID_DEF).map(
+        (field) => field.key,
+      );
+      for (const [field, filters] of sortable.flatMap((key) => [
+        [key, []] as const,
+        [key, [anyOf("status_code", "paid")]] as const,
+      ])) {
         for (const direction of ["asc", "desc"] as const) {
           const query: QueryState = {
             ...BASE,
-            filters: Object.entries(sample.rows[0]).map(([field, value]) =>
-              anyOf(field, value),
-            ),
-            sort: index.sort.map((field) => ({ field, direction })),
+            filters: [...filters],
+            sort: [{ field, direction }],
           };
           const whole = await listGridPage(
             ORDERS_SERVER_DEF,
@@ -232,36 +208,25 @@ describe("reads the demo route answers", () => {
   );
 
   test(
-    "a filter on a field no index names, or a sort no index sorts by, is refused with the field before any SQL",
+    "a filter or a sort on a field no index covers runs, under the statement timeout",
     async () => {
-      calls.length = 0;
-      const cases: [string, string, string][] = [
-        ["?f.note.blank=", "filter_not_indexed", "note"],
-        ["?f.priority.in=high", "filter_not_indexed", "priority"],
-        ["?sort=customer_name.asc", "sort_not_indexed", "customer_name"],
-        ["/count?f.note.contains=gift", "filter_not_indexed", "note"],
-      ];
-      for (const [path, code, field] of cases) {
-        expect([path, await get(ORDERS_SERVER_DEF, path)]).toMatchObject([
+      for (const path of [
+        "?f.note.blank=",
+        "?f.priority.in=high",
+        "?sort=item_count.asc",
+        "/count?f.note.contains=gift",
+      ]) {
+        expect([path, (await get(ORDERS_SERVER_DEF, path)).ok]).toEqual([
           path,
-          { ok: false, code, params: { field } },
+          true,
         ]);
       }
-      expect(calls).toEqual([]);
-      expect(() =>
-        listGridPage(
-          ORDERS_SERVER_DEF,
-          execute,
-          { ...BASE, filters: [anyOf("priority", "high")] },
-          10,
-        ),
-      ).toThrow(SourceError);
     },
     SLOW,
   );
 
   test(
-    "negations, the search, Match any, Exact count, facets and groups on indexed fields run",
+    "negations, the search, Match any, Exact count, facets and groups run",
     async () => {
       for (const path of [
         "?f.customer_name.not_contains=mok",
@@ -400,6 +365,37 @@ describe("summaries run live", () => {
       expect(byAssignee.groups.map((group) => group.value)).toContain(
         BLANK_GROUP,
       );
+    },
+    SLOW,
+  );
+
+  test(
+    "the Data API's groups equal the SQL source's, one level and two, the cut of a free-text field included",
+    async () => {
+      const { token } = await signAnonymousToken();
+      const viaApi = createPostgrestSource(
+        ORDERS_GRID_DEF,
+        createDataApiClient(token),
+        { relation: ORDERS_RELATION },
+      );
+      const cases: QueryState[] = [
+        { ...BASE, group: ["status_code"] },
+        { ...BASE, group: ["region"], filters: [anyOf("channel", "web")] },
+        { ...BASE, group: ["customer_name"] },
+        { ...BASE, group: ["status_code", "region"] },
+        {
+          ...BASE,
+          group: ["assignee", "customer_name"],
+          filters: [anyOf("status_code", "failed")],
+        },
+      ];
+      for (const query of cases) {
+        const [fromApi, fromSql] = await Promise.all([
+          viaApi.groups?.(query, new AbortController().signal),
+          listGridGroups(OPEN, execute, query),
+        ]);
+        expect([query.group, fromApi]).toEqual([query.group, fromSql]);
+      }
     },
     SLOW,
   );

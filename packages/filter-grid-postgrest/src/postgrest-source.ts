@@ -5,7 +5,7 @@ import {
   listExportFields,
   listFacetFields,
   resolveKeyField,
-  sortGroups,
+  getGroupQuery,
   SourceError,
   toGroupValue,
   toNextCursor,
@@ -216,75 +216,16 @@ function toHeader(
   };
 }
 
-function addSums(
-  into: Record<string, number> | null,
-  from: Record<string, number> | null,
-): Record<string, number> | null {
-  if (!into || !from) {
-    return into ?? from;
-  }
-  return Object.fromEntries(
-    Object.entries(into).map(([field, sum]) => [
-      field,
-      sum + (from[field] ?? 0),
-    ]),
-  );
-}
-
-// Two levels arrive as one row per pair; each parent sums its pairs, and only the largest parents and, under each, the largest children are kept.
-function toGroups(
+function toHeaders(
   def: BaseGridDef,
-  query: QueryState,
+  key: string,
   rows: AggregateRow[],
-): GroupsResult {
-  const [key, subkey] = query.group;
+): GroupHeader[] {
   const field = getField(def, key);
-  if (subkey === undefined) {
-    const headers = sortGroups(
-      def,
-      key,
-      rows.flatMap((row) => {
-        const value = toGroupValue(field, row.value);
-        return value === null ? [] : [toHeader(def, row, value, row.label)];
-      }),
-    );
-    return {
-      groups: headers.slice(0, GROUP_LIMIT),
-      truncated: headers.length > GROUP_LIMIT,
-    };
-  }
-  const subfield = getField(def, subkey);
-  const parents = new Map<string, GroupHeader>();
-  for (const row of rows) {
+  return rows.flatMap((row) => {
     const value = toGroupValue(field, row.value);
-    const subvalue = toGroupValue(subfield, row.subvalue);
-    if (value === null || subvalue === null) {
-      continue;
-    }
-    const child = toHeader(def, row, subvalue, row.sublabel);
-    const parent = parents.get(value);
-    if (!parent) {
-      parents.set(value, {
-        ...toHeader(def, row, value, row.label),
-        children: [child],
-      });
-      continue;
-    }
-    parent.count += child.count;
-    parent.sums = addSums(parent.sums, child.sums);
-    parent.children?.push(child);
-  }
-  const sorted = sortGroups(def, key, [...parents.values()]);
-  return {
-    groups: sorted.slice(0, GROUP_LIMIT).map((parent) => ({
-      ...parent,
-      children: sortGroups(def, subkey, parent.children ?? []).slice(
-        0,
-        GROUP_LIMIT,
-      ),
-    })),
-    truncated: sorted.length > GROUP_LIMIT,
-  };
+    return value === null ? [] : [toHeader(def, row, value, row.label)];
+  });
 }
 
 function clampLimit(limit: number, pageLimit: number): number {
@@ -400,15 +341,43 @@ export function createPostgrestSource(
     return perField.flat();
   };
 
+  const listChildren = async (
+    query: QueryState,
+    parent: GroupHeader,
+    subkey: string,
+    signal: AbortSignal,
+  ): Promise<GroupHeader[]> => {
+    const within = getGroupQuery(def, query, [parent.value]);
+    const response = await read<AggregateRow[]>(
+      buildGroupRead(def, { ...within, group: [subkey] }, GROUP_LIMIT),
+      signal,
+    );
+    return toHeaders(def, subkey, response.data ?? []);
+  };
+
+  // A per-parent cut is a ranking PostgREST's URL cannot express, so the second level is one read per kept parent, each cut in the database.
   const groups = async (
     query: QueryState,
     signal: AbortSignal,
   ): Promise<GroupsResult> => {
+    const [key, subkey] = query.group;
     const response = await read<AggregateRow[]>(
-      buildGroupRead(def, query),
+      buildGroupRead(def, query, GROUP_LIMIT + 1),
       signal,
     );
-    return toGroups(def, query, response.data ?? []);
+    const rows = response.data ?? [];
+    const parents = toHeaders(def, key, rows.slice(0, GROUP_LIMIT));
+    const truncated = rows.length > GROUP_LIMIT;
+    if (subkey === undefined) {
+      return { groups: parents, truncated };
+    }
+    const nested = await Promise.all(
+      parents.map(async (parent) => {
+        const children = await listChildren(query, parent, subkey, signal);
+        return children.length === 0 ? [] : [{ ...parent, children }];
+      }),
+    );
+    return { groups: nested.flat(), truncated };
   };
 
   // The rows are counted first, so an export too large to send is refused before a page of it is read.

@@ -42,13 +42,6 @@ const PLAIN_DEF: SqlGridDef = {
     },
   ],
   searchFields: ["name", "number"],
-  indexes: [
-    { filter: [], sort: ["created_at"] },
-    { filter: [], sort: ["total"] },
-    { filter: ["status"], sort: ["created_at"] },
-    { filter: ["status"], sort: ["total"] },
-    { filter: ["region"], sort: ["created_at"] },
-  ],
 };
 
 // A test def offers every field as a filter and a sort, so the handler's own checks are what a test exercises.
@@ -58,12 +51,3 @@ export function offerAll(def: SqlGridDef): SqlGridDef {
 }
 
 export const TEST_DEF = offerAll(PLAIN_DEF);
-
-export const OPEN_DEF: SqlGridDef = {
-  ...TEST_DEF,
-  indexes: [
-    ...(TEST_DEF.indexes ?? []),
-    { filter: ["note"], sort: ["number"] },
-    { text: "name" },
-  ],
-};

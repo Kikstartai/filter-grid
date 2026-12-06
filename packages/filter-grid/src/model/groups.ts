@@ -6,6 +6,7 @@ import {
   type BaseGridDef,
   type GridRow,
   type GridValue,
+  type SortDirection,
 } from "./grid-def.ts";
 import {
   TEXT_MAX_LENGTH,
@@ -128,6 +129,26 @@ export function toGroupValue(
     return null;
   }
   return text;
+}
+
+export interface GroupKeepKey {
+  by: "count" | "value";
+  direction: SortDirection;
+}
+
+// Past GROUP_LIMIT every source keeps the largest groups, ties by value in its own ascending order, and cuts in the database where it has one; sortGroups then puts the kept ones in display order.
+export const GROUP_KEEP_ORDER: GroupKeepKey[] = [
+  { by: "count", direction: "desc" },
+  { by: "value", direction: "asc" },
+];
+
+export function keepGroups(
+  groups: GroupHeader[],
+  limit: number = GROUP_LIMIT,
+): GroupHeader[] {
+  return [...groups]
+    .sort((a, b) => b.count - a.count || a.value.localeCompare(b.value))
+    .slice(0, limit);
 }
 
 export function sortGroups(

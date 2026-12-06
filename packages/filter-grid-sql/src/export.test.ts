@@ -133,20 +133,6 @@ describe("export", () => {
     expect(fake.sent[0].text).toContain("LIMIT 6) capped");
   });
 
-  test("a sort no index answers is refused like any read", async () => {
-    await expect(
-      createExport(createFake(1)).fetchExport(
-        {
-          ...BASE,
-          filters: [{ field: "region", op: "in", values: ["north"] }],
-          sort: [{ field: "region", direction: "desc" }],
-        },
-        {},
-        signal,
-      ),
-    ).rejects.toMatchObject({ code: "sort_not_indexed" });
-  });
-
   test("an application that wants no export sets the limit to zero", () => {
     expect(createExport(createFake(1), 0).features.export).toBe(false);
   });

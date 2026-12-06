@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 
-import { bar, expect, openGrid, refuseFilter, test } from "./fixtures";
+import { bar, expect, openGrid, timeOutFilter, test } from "./fixtures";
 
 const WIDTHS = [1500, 800, 375];
 
@@ -105,7 +105,7 @@ for (const width of WIDTHS) {
       page,
     }) => {
       await openGrid(page, "/orders");
-      await refuseFilter(page, "note", "filter_not_indexed", { field: "note" });
+      await timeOutFilter(page, "note");
       const inBar = await bar(page)
         .locator('[data-filter="note.value"]')
         .isVisible();

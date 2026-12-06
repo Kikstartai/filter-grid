@@ -11,6 +11,8 @@ import {
   BLANK_GROUP,
   createGroupStore,
   getGroupQuery,
+  GROUP_KEEP_ORDER,
+  keepGroups,
   sortGroups,
   toGroupFilter,
   toGroupValue,
@@ -258,6 +260,19 @@ describe("the query of one group", () => {
         header("c", 7),
       ]).map((group) => group.value),
     ).toEqual(["c", "a", "b"]);
+  });
+
+  test("past the limit the largest groups are kept, ties by value, whatever order the options give", () => {
+    expect(GROUP_KEEP_ORDER).toEqual([
+      { by: "count", direction: "desc" },
+      { by: "value", direction: "asc" },
+    ]);
+    expect(
+      keepGroups(
+        [header("open", 1), header("done", 9), header("b", 3), header("a", 3)],
+        3,
+      ).map((group) => group.value),
+    ).toEqual(["done", "a", "b"]);
   });
 });
 

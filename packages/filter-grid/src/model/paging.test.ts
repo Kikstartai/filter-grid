@@ -122,24 +122,6 @@ describe("validateRead", () => {
     ).toBe("invalid_value");
   });
 
-  test("a source's own refusal comes after the values and before the grid's shape", () => {
-    const refuse = () => ({ code: "sort_not_indexed", params: { field: "x" } });
-    expect(
-      validateRead(
-        { ...CONFORMANCE_DEF, searchFields: [] },
-        query({ search: "gift" }),
-        refuse,
-      ),
-    ).toEqual(refuse());
-    expect(
-      validateRead(
-        CONFORMANCE_DEF,
-        query({ filters: [{ field: "qty", op: "eq", value: "abc" }] }),
-        refuse,
-      )?.code,
-    ).toBe("invalid_value");
-  });
-
   test("a sort on a nullable column is refused", () => {
     const def: BaseGridDef = {
       ...CONFORMANCE_DEF,

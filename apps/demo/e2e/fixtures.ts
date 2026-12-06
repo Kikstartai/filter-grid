@@ -5,7 +5,7 @@ import {
   type Page,
 } from "@playwright/test";
 
-import { isOrdersRead, toRaisedRefusal } from "./grid-oracle";
+import { isOrdersRead } from "./grid-oracle";
 
 interface Fixtures {
   pageErrors: string[];
@@ -41,21 +41,22 @@ export {
   ORDERS_ROWS_PATH,
 } from "./grid-oracle";
 
-export async function refuseFilter(
-  page: Page,
-  column: string,
-  code: string,
-  params: object,
-) {
+// A filter too slow for the database comes back as PostgREST answers a cancelled statement.
+export async function timeOutFilter(page: Page, column: string) {
   await page.route(
     (url) =>
       isOrdersRead(url.href) &&
       decodeURIComponent(url.search).includes(`${column}.`),
     (route) =>
       route.fulfill({
-        status: 400,
+        status: 500,
         contentType: "application/json",
-        body: toRaisedRefusal(code, params),
+        body: JSON.stringify({
+          code: "57014",
+          message: "canceling statement due to statement timeout",
+          details: null,
+          hint: null,
+        }),
       }),
   );
 }

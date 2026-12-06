@@ -7,6 +7,7 @@ import {
   validateRead,
   type CompareOp,
   type Condition,
+  GROUP_KEEP_ORDER,
   GROUP_LIMIT,
   isCombineOr,
   isNumberType,
@@ -32,7 +33,6 @@ import {
 import {
   PAGE_LIMIT_MAX,
   resolveSqlLimits,
-  validateIndexedFields,
   type SqlGridDef,
 } from "./sql-def.ts";
 
@@ -130,10 +130,8 @@ function requireField(def: SqlGridDef, key: string): BaseFieldDef {
   return field;
 }
 
-export function assertDeclared(def: SqlGridDef, query: QueryState): void {
-  const problem = validateRead(def, query, (read) =>
-    validateIndexedFields(def, read),
-  );
+export function assertValidRead(def: SqlGridDef, query: QueryState): void {
+  const problem = validateRead(def, query);
   if (problem) {
     throw new SourceError(problem.code, problem.params);
   }
@@ -322,7 +320,7 @@ function printClauses(
 }
 
 function filter(def: SqlGridDef, query: QueryState): Filtered {
-  assertDeclared(def, query);
+  assertValidRead(def, query);
   const params = new Params();
   return {
     params,
@@ -475,13 +473,20 @@ function labelOf(def: SqlGridDef, field: BaseFieldDef): string | null {
     : null;
 }
 
+function printKeepOrder(count: string, value: string): string {
+  return GROUP_KEEP_ORDER.map(
+    (key) =>
+      `${key.by === "count" ? count : value} ${key.direction === "asc" ? "ASC" : "DESC"}`,
+  ).join(", ");
+}
+
 // Two levels are one statement: every pair is counted, each parent's count and sums are summed over all its pairs, and only the largest parents and, under each, the largest children are kept.
 export function buildGroupSql(
   def: SqlGridDef,
   query: QueryState,
   limit: number = GROUP_LIMIT,
 ): SqlQuery {
-  assertDeclared(def, query);
+  assertValidRead(def, query);
   const [key, subkey] = query.group;
   if (key === undefined) {
     throw new SourceError("invalid_value", {
@@ -500,7 +505,7 @@ export function buildGroupSql(
   const labelColumn = label ? `, ${label} AS label` : "";
   if (subkey === undefined) {
     return {
-      text: `SELECT ${name}::text AS value${labelColumn}, count(*)::float8 AS count${sums} FROM ${from(def)}${whereClause(clauses)} GROUP BY ${name} ORDER BY count(*) DESC, ${name} LIMIT ${limit + 1}`,
+      text: `SELECT ${name}::text AS value${labelColumn}, count(*)::float8 AS count${sums} FROM ${from(def)}${whereClause(clauses)} GROUP BY ${name} ORDER BY ${printKeepOrder("count(*)", name)} LIMIT ${limit + 1}`,
       values: params.values,
     };
   }
@@ -511,12 +516,12 @@ export function buildGroupSql(
   const parentSums = totals
     .map(
       (total) =>
-        `, sum(pairs.${total}) OVER (PARTITION BY pairs.value) AS parent_${total}`,
+        `, sum(pairs.${total}) OVER (PARTITION BY pairs.value_key) AS parent_${total}`,
     )
     .join("");
-  const pairs = `SELECT ${name}::text AS value${labelColumn}, ${subname}::text AS subvalue${sublabel ? `, ${sublabel} AS sublabel` : ""}, count(*)::float8 AS count${sums} FROM ${from(def)}${whereClause(clauses)} GROUP BY ${name}, ${subname}`;
-  const ranked = `SELECT pairs.*, sum(pairs.count) OVER (PARTITION BY pairs.value) AS parent_count${parentSums}, row_number() OVER (PARTITION BY pairs.value ORDER BY pairs.count DESC, pairs.subvalue) AS child_rank FROM (${pairs}) pairs`;
-  const ordered = `SELECT ranked.*, dense_rank() OVER (ORDER BY ranked.parent_count DESC, ranked.value) AS parent_rank FROM (${ranked}) ranked`;
+  const pairs = `SELECT ${name} AS value_key, ${name}::text AS value${labelColumn}, ${subname} AS subvalue_key, ${subname}::text AS subvalue${sublabel ? `, ${sublabel} AS sublabel` : ""}, count(*)::float8 AS count${sums} FROM ${from(def)}${whereClause(clauses)} GROUP BY ${name}, ${subname}`;
+  const ranked = `SELECT pairs.*, sum(pairs.count) OVER (PARTITION BY pairs.value_key) AS parent_count${parentSums}, row_number() OVER (PARTITION BY pairs.value_key ORDER BY ${printKeepOrder("pairs.count", "pairs.subvalue_key")}) AS child_rank FROM (${pairs}) pairs`;
+  const ordered = `SELECT ranked.*, dense_rank() OVER (ORDER BY ${printKeepOrder("ranked.parent_count", "ranked.value_key")}) AS parent_rank FROM (${ranked}) ranked`;
   return {
     text: `SELECT * FROM (${ordered}) grouped WHERE parent_rank <= ${limit + 1} AND child_rank <= ${limit} ORDER BY parent_rank, child_rank`,
     values: params.values,

@@ -21,11 +21,6 @@ import {
 const STOREFRONT_SQL_DEF: SqlGridDef = {
   ...STOREFRONT_GRID_DEF,
   relation: STOREFRONT_RELATION,
-  indexes: [
-    { filter: [], sort: ["name"] },
-    { filter: [], sort: ["price"] },
-    { filter: ["category"], sort: [] },
-  ],
 };
 
 const source = createGridSource(

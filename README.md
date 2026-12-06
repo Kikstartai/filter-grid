@@ -172,7 +172,7 @@ Any function may refuse: throw a `SourceError(code, params)`, throw anything car
   server={functions}
   messages={{
     errors: {
-      filter_not_indexed: "Filtering by {label} is not supported here.",
+      region_closed: "Orders in {label} are closed for the day.",
     },
   }}
 >
@@ -180,7 +180,7 @@ Any function may refuse: throw a `SourceError(code, params)`, throw anything car
 
 An application's code is an `errors.<code>` key. Its message reads the problem's params as ICU variables, plus `code`, `label` (the field's label) and `opLabel` (the operator's label). A number in an `errors.*` message goes through `#`, `{max, number}` or a plural, as every default does: a bare `{max}` prints without grouping.
 
-Nothing is disabled in advance because a function might refuse: the library cannot know, and the application answers. The demo's orders grid shows one way to answer: its route checks each filtered and sorted field against its own declared indexes before any SQL, refuses the rest with `filter_not_indexed` or `sort_not_indexed`, runs every statement under a `statement_timeout`, and refuses a cancelled statement with `query_timeout`.
+Nothing is disabled in advance because a function might refuse: the library cannot know, and the application answers. What is too expensive is the database's to say, the same way on every path: both ready-made sources send every filter and sort the def offers, the database's `statement_timeout` cancels what runs too long, and both refuse the cancelled statement (`57014`) as `query_timeout`. Neither keeps a list of indexes in the browser or the def, which would drift from the migrations and refuse on one path what runs on the other.
 
 ### Filters and sorts
 
@@ -431,7 +431,7 @@ A scope is a filter the user did not choose and cannot see: the folder a file li
 
 `?group=status_code` groups the grid by one field; `?group=status_code,channel` nests a second level under it. A client grid groups in memory; a server grid groups when it supplies `groups`.
 
-- **Headers** carry each group's count and every total. Past 200 groups (`GROUP_LIMIT`) the list is cut and says so.
+- **Headers** carry each group's count and every total. Past 200 groups (`GROUP_LIMIT`) the list is cut and says so. Every source keeps the same groups, by core's `GROUP_KEEP_ORDER`: the largest first, ties by value; a server source counts, orders and cuts in the database, so grouping by a free-text field never downloads a row per record. The kept groups are then shown in the field's option order, or largest first (`sortGroups`).
 - **Rows** load per group: opening a group starts a row store for the query with that value added.
 - **Two levels.** `GroupControl` gets a Then select once a group is chosen. A third level is refused.
 - **Averages.** A group header shows each total's sum and its average.
@@ -573,6 +573,9 @@ What AG Grid has that filter-grid does not: pivoting, tree data, Excel export, a
 | No pivoting or tree data                                                                    | Neither fits a grid whose job is finding rows; an application that needs them needs a different tool                            |
 | A missing function means the feature's control is absent                                    | An optional feature costs nothing until the application can answer it                                                           |
 | A refusal is shown after the request, never predicted                                       | Only the application knows what it will refuse; a prediction in the browser drifts from the answer                              |
+| The database's statement timeout decides what is too expensive, on every source             | An index list in the def drifts from the migrations and refuses on one path what the other runs; the database knows the cost    |
+| A public role's limits live on the role and the API, not in the browser                     | Anyone holding the token can send any request; only a statement timeout and a row cap bind them                                 |
+| Groups are counted, ordered and cut in the database, by one order from core                 | Cutting in the browser downloads a row per record for a free-text field, and one order makes every source keep the same groups  |
 | The def's `filters` decides the filters; field `sortable` decides the sorts                 | A column and a filter are different things: one grid can filter by a field it does not show, or show a column nobody filters by |
 | Filters and sorts are set once, in the def                                                  | The URL decoding, the initial state and every container need the complete set up front                                          |
 | A layout is table, list or board; "view" is a saved view                                    | One word, one meaning                                                                                                           |
@@ -613,15 +616,20 @@ bun run dev
 
 The demo needs `apps/demo/.env.local` holding `FILTER_GRID_DATABASE_URL`, a direct Postgres 18 connection string (see `apps/demo/.env.example`). It serves on port 3040. Its orders grid is a server grid on `@kikstart/filter-grid-postgrest`, reading the Neon Data API from the browser with a short anonymous token the demo signs (`/api/data-token`, verified against `/.well-known/jwks.json`); its board moves are security-definer functions in `apps/demo/db/migrations`. `/storefront` reads every page on the server with `@kikstart/filter-grid-sql` under a read-only role: the first in the HTML, the rest through GET routes (`/api/storefront/rows` and `/api/storefront/facets`). The tasks, features and editing grids are client grids. The Data API needs `NEXT_PUBLIC_FILTER_GRID_DATA_API_URL` and `FILTER_GRID_JWT_PRIVATE_KEY` in `.env.local`, and the deployment's JWKS URL registered with Neon as the API's auth provider.
 
-| Script (`bun run --filter demo …`) | What                                                                                                                                                                                                                            |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `db:setup`                         | the schema and indexes, then the seed (620,000 orders and 30,000 customers by default)                                                                                                                                          |
-| `db:migrate`                       | the schema and indexes, one statement at a time, no seeding                                                                                                                                                                     |
-| `test`                             | the demo's defs, its index check and its SQL builder (no database)                                                                                                                                                              |
-| `test:db`                          | the SQL source against the database (every operator, counts, totals, facets, groups, export, refusals, the timeout, cancellation and edits), the board's move functions, and the conformance suite through SQL and the Data API |
-| `e2e`                              | the browser suite against `next start` on port 3040 (or `E2E_PORT`)                                                                                                                                                             |
-| `e2e:dev`                          | every demo page under `next dev` on port 3041 (or `E2E_DEV_PORT`), failing on any browser error, such as an instant-navigation insight                                                                                          |
-| `lag`                              | the editing lag script and the orders request timing on the production build; writes `lag/lag-report.md` and `lag/orders-timing.md`                                                                                             |
+Anyone can get an anonymous token, so the browser's page size, count cap and export ceiling bound nothing; the database and the API must. Two settings live on Neon's side, not in this repository:
+
+- **Statement timeout on `anonymous`**: it should be the 5 s the server pool runs the SQL source under (`DEFAULT_SQL_LIMITS.statementTimeoutMs`). Neon creates the role and sets `statement_timeout=3s` on it, and the project owner holds no ADMIN option on it, so a migration's `ALTER ROLE anonymous` is refused (`42501`). The Data API also does not apply that role setting today: a request as `anonymous` is cancelled after the authenticator's 8 s (`authenticator` and `authenticated` carry `statement_timeout=8s`), which `test:db` shows with a statement too slow for any timeout. Until Neon applies the impersonated role's settings, 8 s is the bound.
+- **Maximum rows per request**: set it to 1000 in the Neon Console under the database's **Data API** > **Settings** > **Advanced settings** > **Maximum rows per request**. 1000 is the largest page and export page the PostgREST source asks for (`PAGE_LIMIT_MAX`), and the group read asks for at most 201 rows.
+
+| Script (`bun run --filter demo …`) | What                                                                                                                                                                                                                                                                                                      |
+| ---------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `db:setup`                         | the schema and indexes, then the seed (620,000 orders and 30,000 customers by default)                                                                                                                                                                                                                    |
+| `db:migrate`                       | the schema and indexes, one statement at a time, no seeding                                                                                                                                                                                                                                               |
+| `test`                             | the demo's defs and its SQL builder (no database)                                                                                                                                                                                                                                                         |
+| `test:db`                          | the SQL source against the database (every operator, counts, totals, facets, groups, export, refusals, the timeout, cancellation and edits), the board's move functions, the Data API's groups against the SQL source's and its statement timeout, and the conformance suite through SQL and the Data API |
+| `e2e`                              | the browser suite against `next start` on port 3040 (or `E2E_PORT`)                                                                                                                                                                                                                                       |
+| `e2e:dev`                          | every demo page under `next dev` on port 3041 (or `E2E_DEV_PORT`), failing on any browser error, such as an instant-navigation insight                                                                                                                                                                    |
+| `lag`                              | the editing lag script and the orders request timing on the production build; writes `lag/lag-report.md` and `lag/orders-timing.md`                                                                                                                                                                       |
 
 `e2e` needs a production build (`bun run build`) and starts `next start` itself unless one is already listening; run `bunx playwright install chromium` once. Board moves write to the database, so they run after every read-only test.
 

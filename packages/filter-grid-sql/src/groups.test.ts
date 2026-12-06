@@ -8,7 +8,7 @@ import {
   type QueryState,
 } from "@kikstart/filter-grid";
 
-import { OPEN_DEF, TEST_DEF, offerAll } from "./sql-def.fixture.ts";
+import { TEST_DEF, offerAll } from "./sql-def.fixture.ts";
 import {
   createSqlSource,
   listGridGroups,
@@ -17,7 +17,7 @@ import {
 import { buildGroupSql, type SqlQuery } from "./sql.ts";
 import type { SqlGridDef } from "./sql-def.ts";
 
-const BASE = defaultQuery(OPEN_DEF);
+const BASE = defaultQuery(TEST_DEF);
 
 function answering(answer: (sql: SqlQuery) => object[]) {
   const calls: SqlQuery[] = [];
@@ -30,26 +30,26 @@ function answering(answer: (sql: SqlQuery) => object[]) {
 
 describe("buildGroupSql", () => {
   test("it groups the filtered rows by the field, with the count and every total, largest first", () => {
-    const sql = buildGroupSql(OPEN_DEF, {
+    const sql = buildGroupSql(TEST_DEF, {
       ...BASE,
       group: ["region"],
       filters: [{ field: "status", op: "in", values: ["open"] }],
     });
     expect(sql.text).toBe(
-      "SELECT t.region::text AS value, count(*)::float8 AS count, coalesce(sum(t.total), 0)::float8 AS total_sum, coalesce(sum(t.number), 0)::float8 AS number_sum FROM things t WHERE t.status = $1::text GROUP BY t.region ORDER BY count(*) DESC, t.region LIMIT 201",
+      "SELECT t.region::text AS value, count(*)::float8 AS count, coalesce(sum(t.total), 0)::float8 AS total_sum, coalesce(sum(t.number), 0)::float8 AS number_sum FROM things t WHERE t.status = $1::text GROUP BY t.region ORDER BY count(*) DESC, t.region ASC LIMIT 201",
     );
     expect(sql.values).toEqual(["open"]);
   });
 
   test("two levels are one statement grouped by both fields", () => {
-    const sql = buildGroupSql(OPEN_DEF, {
+    const sql = buildGroupSql(TEST_DEF, {
       ...BASE,
       group: ["status", "region"],
     });
     expect(sql.text).toContain("t.region::text AS subvalue");
     expect(sql.text).toContain("GROUP BY t.status, t.region");
     expect(sql.text).toContain(
-      "sum(pairs.count) OVER (PARTITION BY pairs.value) AS parent_count",
+      "sum(pairs.count) OVER (PARTITION BY pairs.value_key) AS parent_count",
     );
     expect(sql.text).toContain(
       `parent_rank <= ${GROUP_LIMIT + 1} AND child_rank <= ${GROUP_LIMIT}`,
@@ -58,8 +58,8 @@ describe("buildGroupSql", () => {
 
   test("a lookup field also reads its label", () => {
     const def: SqlGridDef = offerAll({
-      ...OPEN_DEF,
-      fields: OPEN_DEF.fields.map((field) =>
+      ...TEST_DEF,
+      fields: TEST_DEF.fields.map((field) =>
         field.key === "region"
           ? { ...field, options: undefined, lookup: { labelField: "name" } }
           : field,
@@ -75,7 +75,7 @@ describe("buildGroupSql", () => {
       buildGroupSql(TEST_DEF, { ...defaultQuery(TEST_DEF), group: ["status"] })
         .text,
     ).toContain("GROUP BY t.status ORDER BY count(*) DESC");
-    expect(() => buildGroupSql(OPEN_DEF, BASE)).toThrow(SourceError);
+    expect(() => buildGroupSql(TEST_DEF, BASE)).toThrow(SourceError);
   });
 });
 
@@ -95,7 +95,7 @@ describe("live group headers", () => {
       ],
       group: ["region"],
     };
-    const result = await listGridGroups(OPEN_DEF, execute, query);
+    const result = await listGridGroups(TEST_DEF, execute, query);
     expect(calls).toHaveLength(1);
     expect(result).toEqual({
       groups: [
@@ -125,7 +125,7 @@ describe("live group headers", () => {
         count: 1,
       })),
     );
-    const result = await listGridGroups(OPEN_DEF, execute, {
+    const result = await listGridGroups(TEST_DEF, execute, {
       ...BASE,
       group: ["name"],
     });
@@ -138,7 +138,7 @@ describe("live group headers", () => {
       { value: null, count: 3 },
       { value: "gift", count: 1 },
     ]);
-    const result = await listGridGroups(OPEN_DEF, execute, {
+    const result = await listGridGroups(TEST_DEF, execute, {
       ...BASE,
       group: ["note"],
     });
@@ -170,7 +170,7 @@ describe("live group headers", () => {
       pair("open", "south", 4, [12, 1]),
       pair("done", "north", 2, [2, 2]),
     ]);
-    const result = await listGridGroups(OPEN_DEF, execute, {
+    const result = await listGridGroups(TEST_DEF, execute, {
       ...BASE,
       filters: [{ field: "created_at", op: "gt", value: "2026-01-01" }],
       group: ["status", "region"],
@@ -219,7 +219,7 @@ describe("live group headers", () => {
         parent_rank: GROUP_LIMIT + 1,
       },
     ]);
-    const result = await listGridGroups(OPEN_DEF, execute, {
+    const result = await listGridGroups(TEST_DEF, execute, {
       ...BASE,
       group: ["status", "region"],
     });
@@ -235,7 +235,7 @@ describe("the source's groups", () => {
 
   test("answers the headers and refuses a query with no group", async () => {
     const { execute } = answering(() => [{ value: "open", count: 1 }]);
-    const { groups } = createSqlSource(OPEN_DEF, execute);
+    const { groups } = createSqlSource(TEST_DEF, execute);
     const result = await groups?.({ ...BASE, group: ["status"] }, signal);
     expect(result).toMatchObject({
       groups: [{ value: "open", count: 1 }],

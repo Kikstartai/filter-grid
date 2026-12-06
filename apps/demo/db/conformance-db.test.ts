@@ -27,10 +27,6 @@ const RELATION = "qg_conformance";
 const DEF: SqlGridDef = {
   ...CONFORMANCE_DEF,
   relation: RELATION,
-  indexes: CONFORMANCE_DEF.fields.map((field) => ({
-    filter: [field.key],
-    sort: [field.key],
-  })),
 };
 
 let pool: Pool;

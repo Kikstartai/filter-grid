@@ -1,4 +1,3 @@
-import { SourceError } from "@kikstart/filter-grid";
 import { offerAll } from "./sql-def.fixture.ts";
 import { describe, expect, test } from "bun:test";
 
@@ -13,17 +12,9 @@ import {
 
 import { listGridPage, type SqlExecutor } from "./sql-source.ts";
 import { buildCappedCountSql, buildPageSql, type SqlQuery } from "./sql.ts";
-import type { IndexDef, SqlGridDef } from "./sql-def.ts";
+import type { SqlGridDef } from "./sql-def.ts";
 
 const FOLDER = "11111111-1111-4111-8111-111111111111";
-
-const DECLARED: IndexDef[] = [
-  { filter: [], sort: ["created_at"] },
-  { filter: ["starred"], sort: ["created_at"] },
-  { filter: ["folder_id"], sort: ["created_at"] },
-  { text: "name" },
-  { array: "tags" },
-];
 
 const DEF: SqlGridDef = offerAll({
   id: "files",
@@ -44,19 +35,9 @@ const DEF: SqlGridDef = offerAll({
     { key: "tags", label: "Tags", type: "array", nullable: true },
     { key: "labels", label: "Labels", type: "array", nullable: true },
   ],
-  indexes: [
-    ...DECLARED,
-    { filter: ["deleted_at", "rate", "due"], sort: ["size"] },
-    { text: "note" },
-    { array: "labels" },
-  ],
 });
 
 const BASE = defaultQuery(DEF);
-const OFF: SqlGridDef = offerAll({
-  ...DEF,
-  indexes: DECLARED,
-});
 
 function where(query: Partial<QueryState>): SqlQuery {
   const sql = buildCappedCountSql(DEF, { ...BASE, ...query });
@@ -227,19 +208,12 @@ describe("the SQL of the new field types", () => {
   });
 });
 
-describe("on the declared indexes only", () => {
-  test("an operator an index answers runs in index order with one statement", async () => {
-    const def: SqlGridDef = offerAll({
-      ...OFF,
-      indexes: [
-        ...(OFF.indexes ?? []),
-        { filter: ["deleted_at"], sort: ["created_at"] },
-      ],
-    });
+describe("every field the def offers", () => {
+  test("a blank test or a text match runs in the sort's order with one statement", async () => {
     for (const op of ["blank", "not_blank"] as const) {
       const { calls, execute } = recording(() => []);
       await listGridPage(
-        def,
+        DEF,
         execute,
         { ...BASE, filters: [{ field: "deleted_at", op }] },
         20,
@@ -251,7 +225,7 @@ describe("on the declared indexes only", () => {
     }
     const texted = recording(() => []);
     await listGridPage(
-      OFF,
+      DEF,
       texted.execute,
       { ...BASE, filters: [text("name", "contains", "ac")] },
       20,
@@ -259,9 +233,11 @@ describe("on the declared indexes only", () => {
     expect(texted.calls[0].text).toContain("t.name ILIKE $1");
   });
 
-  test("any operator on a field an index names runs live, negations included", async () => {
+  test("any operator runs live, negations included, whatever index covers the field", async () => {
     const filters: Filter[] = [
       text("name", "not_contains", "gift"),
+      text("note", "contains", "gift"),
+      { field: "size", op: "gt", value: "1" },
       { field: "tags", op: "none_of", values: ["a"] },
       {
         field: "created_at",
@@ -272,31 +248,8 @@ describe("on the declared indexes only", () => {
     ];
     for (const filter of filters) {
       const { calls, execute } = recording(() => []);
-      await listGridPage(OFF, execute, { ...BASE, filters: [filter] }, 20);
+      await listGridPage(DEF, execute, { ...BASE, filters: [filter] }, 20);
       expect(calls).toHaveLength(1);
-    }
-  });
-
-  test("a field no index names takes no filter, refused with filter_not_indexed before any SQL", async () => {
-    const filters: Filter[] = [
-      { field: "deleted_at", op: "blank" },
-      text("note", "contains", "gift"),
-      { field: "size", op: "gt", value: "1" },
-    ];
-    for (const filter of filters) {
-      const { calls, execute } = recording(() => []);
-      const error = await listGridPage(
-        OFF,
-        execute,
-        { ...BASE, filters: [filter] },
-        20,
-      ).catch((caught: unknown) => caught);
-      expect(error).toBeInstanceOf(SourceError);
-      expect(error).toMatchObject({
-        code: "filter_not_indexed",
-        params: { field: filter.field },
-      });
-      expect(calls).toHaveLength(0);
     }
   });
 });

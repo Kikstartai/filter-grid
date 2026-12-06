@@ -40,11 +40,12 @@ async function cancelStatement(
   }
 }
 
-// A cancel waits for no free connection in a busy pool: it runs on one connection of its own, which closes again once idle.
-export function createCancelPool(pool: Pool): Pool {
+// A cancel waits for no free connection in a busy pool: it runs on one connection of its own, which closes again once idle, and as the login role without the pool's startup settings, since a session set to another role can neither see the login role's statements nor cancel them.
+function createCancelPool(pool: Pool): Pool {
   const PoolOf = pool.constructor as new (options: Pool["options"]) => Pool;
   const cancels = new PoolOf({
     ...pool.options,
+    options: undefined,
     max: 1,
     allowExitOnIdle: true,
   });

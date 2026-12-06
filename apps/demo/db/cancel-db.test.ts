@@ -11,7 +11,7 @@ import {
   type SqlGridDef,
 } from "@kikstart/filter-grid-sql";
 import { createPgExecutor, createStatementMarker } from "../src/lib/pg";
-import { createDemoExecutor, createDemoPool } from "../src/lib/pg-executor";
+import { createDemoPool } from "../src/lib/pg-executor";
 
 const SLEEP = { text: "SELECT pg_sleep(20)", values: [] };
 const SHORT_SLEEP = { text: "SELECT 1 AS done FROM pg_sleep(2)", values: [] };
@@ -119,7 +119,9 @@ for (const { name, url, pooled: viaPooler } of connections) {
 
 describe("the storefront's reader executor under an abort signal", () => {
   test("an abort cancels the running statement though the session runs as grid_reader", async () => {
-    const execute = createDemoExecutor(direct, undefined, "grid_reader");
+    const execute = createPgExecutor(
+      createDemoPool(direct, undefined, "grid_reader"),
+    );
     await execute(ONE);
     const controller = new AbortController();
     const started = performance.now();

@@ -7,8 +7,6 @@ export {
   listGridPage,
   listGridTotals,
   QUERY_CANCELED,
-  walkExportPages,
-  walkGridPages,
   type SqlEditOptions,
   type SqlExecutor,
   type SqlSourceOptions,

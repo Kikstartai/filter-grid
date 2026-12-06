@@ -50,7 +50,7 @@ import {
   toBucketValue,
   toCountResult,
   toPageResult,
-  validateExportSize,
+  validateExportCount,
   type BucketKey,
   type GroupsQuery,
   type OptionsQuery,
@@ -349,14 +349,18 @@ function createRowsFunctions(
         columns,
         options.exportCeiling,
       );
-      const found = select(query, exported.where, exported.order);
-      const refused = validateExportSize(exported, found.length);
+      const counted = toCountResult(
+        matching(query, exported.count.where).length,
+        exported.count.cap,
+      );
+      const refused = validateExportCount(exported, counted);
       if (refused) {
         throw refused;
       }
+      const found = select(query, exported.rows.where, exported.rows.order);
       return encodeCsv(
         exported.columns.map((key) => getField(def, key) as BaseFieldDef),
-        found,
+        found.slice(0, exported.rows.limit),
       );
     },
     transitions: async () => transitions,

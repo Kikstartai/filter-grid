@@ -29,7 +29,7 @@ import { compareText, foldCase } from "./text-order.ts";
 export const COUNT_CAP = 10_000;
 export const PAGE_LIMIT_DEFAULT = 200;
 export const PAGE_LIMIT_MAX = 1000;
-export const EXPORT_CEILING = 50_000;
+export const EXPORT_CEILING = COUNT_CAP;
 export const GROUP_LIMIT = 200;
 export const OPTION_LIMIT = 20;
 export const OPTION_MIN_LENGTH = 2;
@@ -97,8 +97,8 @@ export interface OptionsQuery {
 }
 
 export interface ExportQuery {
-  where: Condition;
-  order: OrderTerm[];
+  count: CountQuery;
+  rows: RowsQuery;
   columns: string[];
   ceiling: number;
 }
@@ -234,13 +234,20 @@ export function buildExportQuery(
   if (stray !== undefined || columns?.length === 0) {
     throw new SourceError("unknown_field", { field: stray ?? "columns" });
   }
+  const where = readWhere(def, query);
+  const kept = Math.max(0, Math.min(Math.trunc(ceiling), EXPORT_CEILING));
   return {
-    where: readWhere(def, query),
-    order: listOrderTerms(def, query),
+    count: { where, cap: kept },
+    rows: {
+      where,
+      order: listOrderTerms(def, { ...query, cursor: null }),
+      after: null,
+      limit: kept,
+    },
     columns: listExportFields(def, columns ?? undefined).map(
       (field) => field.key,
     ),
-    ceiling: Math.max(0, Math.min(Math.trunc(ceiling), EXPORT_CEILING)),
+    ceiling: kept,
   };
 }
 
@@ -268,12 +275,12 @@ export function toCountResult(count: number, cap: number | null): CountResult {
     : { count: cap, capped: true };
 }
 
-// A source reads at most one row past the ceiling, since a capped count cannot prove a total above the cap.
-export function validateExportSize(
+// The ceiling is the count cap, so one capped count proves an export too large before any row is read.
+export function validateExportCount(
   query: ExportQuery,
-  read: number,
+  counted: CountResult,
 ): SourceError | null {
-  return read > query.ceiling
+  return counted.capped
     ? new SourceError("export_too_large", { limit: query.ceiling })
     : null;
 }

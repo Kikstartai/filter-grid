@@ -652,7 +652,7 @@ describe("an export is the memory source's file", () => {
     }
   }, 120_000);
 
-  test("on 620,000 orders the whole table is refused once the row past the ceiling is read, and a small set is sent whole", async () => {
+  test("on 620,000 orders the whole table is refused by its capped count with no row read, and a small set is one count and one read", async () => {
     const base = defaultQuery(ORDERS_SERVER_DEF);
     calls.length = 0;
     const refused = await read(ORDERS_SERVER_DEF, base);
@@ -661,7 +661,8 @@ describe("an export is the memory source's file", () => {
       code: "export_too_large",
       params: { limit: EXPORT_CEILING },
     });
-    expect(calls).toHaveLength(Math.ceil((EXPORT_CEILING + 1) / 1000));
+    expect(calls).toHaveLength(1);
+    expect(calls[0].text).toContain(`LIMIT ${EXPORT_CEILING + 1}) capped`);
     const small: QueryState = {
       ...base,
       filters: [anyOf("status_code", "failed"), anyOf("channel", "phone")],
@@ -672,11 +673,13 @@ describe("an export is the memory source's file", () => {
       small,
       true,
     );
+    calls.length = 0;
     const sent = await read(
       ORDERS_SERVER_DEF,
       small,
       "&columns=order_number,total",
     );
+    expect(calls).toHaveLength(2);
     const lines = (sent.ok ? String(sent.value) : "").trimEnd().split("\r\n");
     expect(lines[0]).toBe(`${CSV_BOM}"Order","Total"`);
     expect(lines).toHaveLength(count.count + 1);

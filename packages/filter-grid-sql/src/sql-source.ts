@@ -26,7 +26,7 @@ import {
   toPageResult,
   validateCellEdit,
   validateEditBatch,
-  validateExportSize,
+  validateExportCount,
   type BaseFieldDef,
   type CellEdit,
   type CountResult,
@@ -51,6 +51,7 @@ import {
   buildEditSql,
   listEditFailures,
   printCountSql,
+  printExportSql,
   printFacetSql,
   printGroupSql,
   printOptionsSql,
@@ -72,8 +73,6 @@ import {
 } from "./sql-moves.ts";
 
 export const QUERY_CANCELED = "57014";
-
-const WALK_PAGE_SIZE = 1000;
 
 export type SqlExecutor = <T extends object>(
   sql: SqlQuery,
@@ -105,60 +104,6 @@ export async function listGridPage(
     signal,
   );
   return toPageResult(def, query, read, rows);
-}
-
-export async function* walkGridPages(
-  def: SqlGridDef,
-  execute: SqlExecutor,
-  query: QueryState,
-  pageSize: number = WALK_PAGE_SIZE,
-  signal?: AbortSignal,
-  maxRows: number = Number.POSITIVE_INFINITY,
-): AsyncGenerator<GridRow[]> {
-  let cursor: string | null = query.cursor;
-  let sent = 0;
-  do {
-    signal?.throwIfAborted();
-    const page = await listGridPage(
-      def,
-      execute,
-      { ...query, cursor },
-      pageSize,
-      signal,
-    );
-    sent += page.rows.length;
-    yield page.rows;
-    cursor = page.nextCursor;
-  } while (cursor !== null && sent < maxRows);
-}
-
-// Pages are read up to one row past the ceiling, and the walk refuses as soon as that row arrives, so a caller that buffers sends nothing of a refused export.
-export async function* walkExportPages(
-  def: SqlGridDef,
-  execute: SqlExecutor,
-  query: QueryState,
-  signal?: AbortSignal,
-  columns: string[] | null = null,
-  ceiling?: number,
-): AsyncGenerator<GridRow[]> {
-  const whole: QueryState = { ...query, group: [], cursor: null };
-  const exported = buildExportQuery(def, whole, columns, ceiling);
-  let read = 0;
-  for await (const rows of walkGridPages(
-    def,
-    execute,
-    whole,
-    Math.min(WALK_PAGE_SIZE, exported.ceiling + 1),
-    signal,
-    exported.ceiling + 1,
-  )) {
-    read += rows.length;
-    const refused = validateExportSize(exported, read);
-    if (refused) {
-      throw refused;
-    }
-    yield rows;
-  }
 }
 
 export async function getGridCount(
@@ -450,17 +395,21 @@ async function exportCsv(
   ceiling?: number,
 ): Promise<string> {
   const exported = buildExportQuery(def, query, columns, ceiling);
-  const rows: GridRow[] = [];
-  for await (const page of walkExportPages(
-    def,
-    execute,
-    query,
+  const [counted] = await execute<{ count: number }>(
+    printCountSql(def, exported.count),
     signal,
-    columns,
-    ceiling,
-  )) {
-    rows.push(...page);
+  );
+  const refused = validateExportCount(
+    exported,
+    toCountResult(Number(counted.count), exported.count.cap),
+  );
+  if (refused) {
+    throw refused;
   }
+  const rows = await execute<GridRow>(
+    printExportSql(def, exported, isCombineOr(query)),
+    signal,
+  );
   return encodeCsv(
     exported.columns.map((key) => getField(def, key) as BaseFieldDef),
     rows,

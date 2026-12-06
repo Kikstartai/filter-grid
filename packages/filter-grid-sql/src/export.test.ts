@@ -5,16 +5,11 @@ import {
   CSV_BOM,
   defaultQuery,
   EXPORT_CEILING,
-  SourceError,
   type GridRow,
 } from "@kikstart/filter-grid";
 
 import { TEST_DEF } from "./sql-def.fixture.ts";
-import {
-  createSqlSource,
-  walkExportPages,
-  type SqlExecutor,
-} from "./sql-source.ts";
+import { createSqlSource, type SqlExecutor } from "./sql-source.ts";
 import type { SqlQuery } from "./sql.ts";
 
 const BASE = defaultQuery(TEST_DEF);
@@ -53,8 +48,9 @@ function createFake(count: number): Fake {
     if (sql.text.includes("thing_status_counts")) {
       return [{ value: "open", count }] as T[];
     }
-    if (sql.text.includes(") capped")) {
-      return [{ count }] as T[];
+    const capped = /LIMIT (\d+)\) capped$/.exec(sql.text);
+    if (capped) {
+      return [{ count: Math.min(count, Number(capped[1])) }] as T[];
     }
     const after = sql.values.at(-1);
     const cursor = sql.text.includes("(t.created_at, t.id) <");
@@ -117,7 +113,7 @@ describe("export", () => {
     expect(fake.sent).toEqual([]);
   });
 
-  test("past the ceiling it is refused with the ceiling once the row after it is read, though no count could prove it", async () => {
+  test("past the ceiling the count refuses it with the ceiling, and no row is read", async () => {
     const fake = createFake(8);
     await expect(
       createExport(fake, 5).fetchExport(
@@ -130,63 +126,30 @@ describe("export", () => {
       ),
     ).rejects.toMatchObject({ code: "export_too_large", params: { limit: 5 } });
     expect(fake.sent).toHaveLength(1);
-    expect(fake.sent[0].text).toEndWith("LIMIT 7");
+    expect(fake.sent[0].text).toEndWith("LIMIT 6) capped");
   });
 
-  test("a result exactly at the ceiling is sent whole", async () => {
-    const text = await createExport(createFake(5), 5).fetchExport(
+  test("a result exactly at the ceiling is one count and one read of every row", async () => {
+    const fake = createFake(5);
+    const text = await createExport(fake, 5).fetchExport(
       BASE,
       { columns: ["number"] },
       signal,
     );
     expect(text.split(CSV_EOL)).toHaveLength(7);
+    expect(fake.sent).toHaveLength(2);
+    expect(fake.sent[1].text).toEndWith("LIMIT 5");
   });
-});
 
-describe("walkExportPages", () => {
-  test("walks the keyset in pages, for an application's own encoder", async () => {
+  test("the whole default ceiling is one read", async () => {
     const fake = createFake(2500);
-    const sizes: number[] = [];
-    for await (const rows of walkExportPages(TEST_DEF, fake.execute, {
-      ...BASE,
-      filters: [{ field: "region", op: "in", values: ["north"] }],
-    })) {
-      sizes.push(rows.length);
-    }
-    expect(sizes).toEqual([1000, 1000, 500]);
-    expect(fake.sent).toHaveLength(3);
-    expect(fake.sent[0].text).toEndWith("LIMIT 1001");
-  });
-
-  test("refuses as soon as the row past the ceiling arrives", async () => {
-    const small = createFake(3);
-    const pages: number[] = [];
-    for await (const rows of walkExportPages(
-      TEST_DEF,
-      small.execute,
+    const text = await createExport(fake).fetchExport(
       { ...BASE, search: "name" },
+      { columns: ["number"] },
       signal,
-      null,
-      4,
-    )) {
-      pages.push(rows.length);
-    }
-    expect(pages).toEqual([3]);
-    const large = createFake(5);
-    const refusal = await walkExportPages(
-      TEST_DEF,
-      large.execute,
-      { ...BASE, search: "name" },
-      signal,
-      null,
-      4,
-    )
-      .next()
-      .catch((error: unknown) => error);
-    expect(refusal).toBeInstanceOf(SourceError);
-    expect(refusal).toMatchObject({
-      code: "export_too_large",
-      params: { limit: 4 },
-    });
+    );
+    expect(text.split(CSV_EOL)).toHaveLength(2502);
+    expect(fake.sent).toHaveLength(2);
+    expect(fake.sent[1].text).toEndWith(`LIMIT ${EXPORT_CEILING}`);
   });
 });

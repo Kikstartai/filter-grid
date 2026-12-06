@@ -25,6 +25,7 @@ import {
   type Condition,
   type CountQuery,
   type EditFailure,
+  type ExportQuery,
   type FacetsQuery,
   type FieldType,
   type GridRow,
@@ -363,10 +364,11 @@ function orderBy(def: SqlGridDef, order: OrderTerm[]): string {
 }
 
 // An OR across fields has no index that also gives the order, so under Match any the rows are read first, behind OFFSET 0, and sorted after: an ordered walk of the sort index would not stop when few rows match.
-export function printRowsSql(
+function printOrderedSql(
   def: SqlGridDef,
   rows: RowsQuery,
-  matchAny = false,
+  matchAny: boolean,
+  limit: number,
 ): SqlQuery {
   const params = new Params();
   const filtered = printClauses(def, rows.where, params);
@@ -382,9 +384,26 @@ export function printRowsSql(
     ...printClauses(def, rows.after, params),
   ];
   return {
-    text: `SELECT ${selectList(def)} FROM ${table}${whereClause(clauses)} ORDER BY ${orderBy(def, rows.order)} LIMIT ${rows.limit + 1}`,
+    text: `SELECT ${selectList(def)} FROM ${table}${whereClause(clauses)} ORDER BY ${orderBy(def, rows.order)} LIMIT ${limit}`,
     values: params.values,
   };
+}
+
+export function printRowsSql(
+  def: SqlGridDef,
+  rows: RowsQuery,
+  matchAny = false,
+): SqlQuery {
+  return printOrderedSql(def, rows, matchAny, rows.limit + 1);
+}
+
+// An export reads every row in one statement, after its count proved them within the ceiling.
+export function printExportSql(
+  def: SqlGridDef,
+  exported: ExportQuery,
+  matchAny = false,
+): SqlQuery {
+  return printOrderedSql(def, exported.rows, matchAny, exported.rows.limit);
 }
 
 export function buildPageSql(

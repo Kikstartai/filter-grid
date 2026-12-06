@@ -348,7 +348,7 @@ export {
   toBucketValue,
   toCountResult,
   toPageResult,
-  validateExportSize,
+  validateExportCount,
   type Bucket,
   type BucketKey,
   type BucketOrder,

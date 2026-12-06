@@ -13,6 +13,7 @@ import {
   type BucketOrder,
   type Condition,
   type CountQuery,
+  type ExportQuery,
   type FacetsQuery,
   type GroupsQuery,
   type NotCondition,
@@ -200,9 +201,10 @@ export function selectColumns(def: BaseGridDef): string {
 }
 
 // A text column orders by its own collation, which PostgREST cannot override, so the application declares a sortable text column COLLATE pg_c_utf8.
-export function printRowsRead(
+function printOrderedRead(
   def: BaseGridDef,
   rows: RowsQuery,
+  limit: number,
 ): PostgrestRead {
   return {
     select: selectColumns(def),
@@ -212,8 +214,23 @@ export function printRowsRead(
       ascending: term.direction === "asc",
       nullsFirst: term.nulls === "first",
     })),
-    limit: rows.limit + 1,
+    limit,
   };
+}
+
+export function printRowsRead(
+  def: BaseGridDef,
+  rows: RowsQuery,
+): PostgrestRead {
+  return printOrderedRead(def, rows, rows.limit + 1);
+}
+
+// An export reads every row in one request, which the Data API's maximum rows of 10,000 allows at the ceiling.
+export function printExportRead(
+  def: BaseGridDef,
+  exported: ExportQuery,
+): PostgrestRead {
+  return printOrderedRead(def, exported.rows, exported.rows.limit);
 }
 
 export function printCountRead(

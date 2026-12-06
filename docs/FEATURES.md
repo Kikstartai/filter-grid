@@ -145,7 +145,7 @@ Text cells edit today. The design, the keys and the plan for the other editors a
 ## Export
 
 - **CSV export.** The whole filtered, sorted result in the visible columns and their order, not just the loaded rows.
-- **The application's file.** A server grid's `export` function answers the CSV; the demo's streams up to 50,000 rows and refuses more with a message.
+- **The application's file.** A server grid's `export` function answers the CSV; the demo's sends up to 10,000 rows in one count and one read, and refuses more with a message.
 - **Spreadsheet-safe.** Cells that look like formulas are neutralised; options export as labels and money in whole units; UTF-8 with a byte order mark.
 - **Client grid.** Exports from memory with no limit.
 

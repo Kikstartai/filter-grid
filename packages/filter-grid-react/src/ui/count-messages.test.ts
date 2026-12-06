@@ -56,8 +56,8 @@ describe("every sentence that carries a count agrees with it", () => {
     expect(problem("export_too_large", { limit: 1 })).toBe(
       "More than 1 row matches. Narrow the filters to export them.",
     );
-    expect(problem("export_too_large", { limit: 50_000 })).toBe(
-      "More than 50,000 rows match. Narrow the filters to export them.",
+    expect(problem("export_too_large", { limit: 10_000 })).toBe(
+      "More than 10,000 rows match. Narrow the filters to export them.",
     );
     expect(problem("too_many_edits", { max: 1 })).toBe(
       "At most 1 cell can be saved at once.",

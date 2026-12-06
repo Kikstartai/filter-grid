@@ -597,7 +597,7 @@ describe("the source", () => {
     );
   });
 
-  test("an export past the ceiling is refused once the row after it arrives, though the count stops at 10,000", async () => {
+  test("an export is one count and one read: a capped count refuses it before any row is read", async () => {
     const all = Array.from({ length: 6 }, (_, at) => ({
       id: at + 1,
       name: `n${at}`,
@@ -605,7 +605,7 @@ describe("the source", () => {
     const { client, calls } = createFakeClient((call) => ({
       data: all.slice(0, call.limit),
       error: null,
-      count: 10_000,
+      count: all.length,
     }));
     const source = createPostgrestSource(DEF, client, {
       relation: "conformance_rows",
@@ -615,7 +615,7 @@ describe("the source", () => {
       source.export?.({ ...query({}), columns: ["name"] }, signal),
     ).rejects.toMatchObject({ code: "export_too_large", params: { limit: 5 } });
     expect(calls).toHaveLength(1);
-    expect(calls[0].limit).toBe(7);
+    expect(calls[0].limit).toBe(0);
     const exact = createPostgrestSource(DEF, client, {
       relation: "conformance_rows",
       exportCeiling: 6,
@@ -625,6 +625,8 @@ describe("the source", () => {
       signal,
     );
     expect(String(csv).trimEnd().split("\r\n")).toHaveLength(7);
+    expect(calls).toHaveLength(3);
+    expect(calls[2].limit).toBe(6);
   });
 
   test("transitions read the pairs relation through the one reader", async () => {

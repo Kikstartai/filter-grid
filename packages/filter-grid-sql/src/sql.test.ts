@@ -17,7 +17,6 @@ import {
   listFacetCounts,
   listGridGroups,
   listGridTotals,
-  walkGridPages,
   type SqlExecutor,
 } from "./sql-source.ts";
 import {
@@ -390,20 +389,6 @@ describe("toPageResult", () => {
   test("a short page ends the feed", () => {
     const page = toPageResult(TEST_DEF, BASE, [row(1)], 2);
     expect(page).toEqual({ rows: [row(1)], nextCursor: null });
-  });
-
-  test("walkGridPages follows the keyset to the end", async () => {
-    const all = [row(5), row(4), row(3), row(2), row(1)];
-    const execute: SqlExecutor = async <T extends object>(sql: SqlQuery) => {
-      const after = sql.values[1];
-      const start = after ? all.findIndex((item) => item.id === after) + 1 : 0;
-      return all.slice(start, start + 3) as unknown as T[];
-    };
-    const pages: number[] = [];
-    for await (const rows of walkGridPages(TEST_DEF, execute, BASE, 2)) {
-      pages.push(rows.length);
-    }
-    expect(pages).toEqual([2, 2, 1]);
   });
 });
 

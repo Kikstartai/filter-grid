@@ -22,7 +22,7 @@ import {
   toGroupValue,
   toPageResult,
   toProblem,
-  validateExportSize,
+  validateExportCount,
   ZERO,
   type BaseFieldDef,
   type BaseGridDef,
@@ -48,6 +48,7 @@ import {
   column,
   printBlankGroupRead,
   printCountRead,
+  printExportRead,
   printFacetRead,
   printGroupRead,
   printOptionsRead,
@@ -124,7 +125,6 @@ export interface PostgrestSourceOptions {
   lookups?: Record<string, PostgrestLookup>;
 }
 
-const EXPORT_PAGE_SIZE = 1000;
 const QUERY_CANCELED = "57014";
 const RAISED = "P0001";
 const CODE = /^[a-z][a-z0-9_]*$/;
@@ -394,37 +394,36 @@ export function createPostgrestSource(
     };
   };
 
-  // Pages are read up to one row past the ceiling, since a count capped at 10,000 could never prove an export larger than 50,000.
   const exportCsv = async (
     query: QueryState,
     columns: string[] | null,
     signal: AbortSignal,
   ): Promise<string> => {
-    const whole: QueryState = { ...query, group: [], cursor: null };
     const exported = buildExportQuery(
       def,
-      whole,
+      query,
       columns,
       options.exportCeiling,
     );
-    const all: GridRow[] = [];
-    let cursor: string | null = null;
-    do {
-      const page = await rows(
-        { ...whole, cursor },
-        Math.min(EXPORT_PAGE_SIZE, exported.ceiling + 1 - all.length),
-        signal,
-      );
-      all.push(...page.rows);
-      const refused = validateExportSize(exported, all.length);
-      if (refused) {
-        throw refused;
-      }
-      cursor = page.nextCursor;
-    } while (cursor !== null);
+    const counted = await read(
+      printCountRead(def, exported.count),
+      signal,
+      "estimated",
+    );
+    const refused = validateExportCount(
+      exported,
+      toCountResult(counted.count ?? 0, exported.count.cap),
+    );
+    if (refused) {
+      throw refused;
+    }
+    const response = await read<GridRow[]>(
+      printExportRead(def, exported),
+      signal,
+    );
     return encodeCsv(
       exported.columns.map((key) => getField(def, key) as BaseFieldDef),
-      all,
+      response.data ?? [],
     );
   };
 

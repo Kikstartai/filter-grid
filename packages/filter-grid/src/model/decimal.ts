@@ -80,6 +80,14 @@ export function toDecimalNumber(value: Decimal): number {
   return Number(formatDecimal(value));
 }
 
+export type DecimalSums = Record<string, Decimal>;
+
+export function toSumNumbers(sums: DecimalSums): Record<string, number> {
+  return Object.fromEntries(
+    Object.entries(sums).map(([field, sum]) => [field, toDecimalNumber(sum)]),
+  );
+}
+
 // Half away from zero, as Postgres rounds a numeric.
 function roundToScale(value: Decimal, scale: number): Decimal {
   if (scale >= value.scale) {

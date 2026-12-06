@@ -424,7 +424,7 @@ describe("the memory grid functions", () => {
       exportCeiling: EXPORT_CEILING * 2,
     });
     expect(
-      buildExportQuery(TEST_DEF, BASE, null, EXPORT_CEILING * 2).ceiling,
+      buildExportQuery(TEST_DEF, BASE, null, EXPORT_CEILING * 2).count.cap,
     ).toBe(EXPORT_CEILING);
     expect(await raised.export({ ...BASE, columns: ["number"] }, signal)).toBe(
       csv,

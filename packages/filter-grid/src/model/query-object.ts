@@ -12,6 +12,7 @@ import type {
   LanePage,
   OptionSearch,
   PageResult,
+  TotalResult,
 } from "./data-source.ts";
 import {
   getField,
@@ -116,16 +117,13 @@ export interface OptionsQuery {
   values: string[] | null;
   match: string | null;
   fixed: FieldOption[] | null;
-  order: "label";
   limit: number;
-  minLength: number;
 }
 
 export interface ExportQuery {
   count: CountQuery;
   rows: RowsQuery;
-  columns: string[];
-  ceiling: number;
+  fields: BaseFieldDef[];
 }
 
 function readWhere(def: BaseGridDef, query: QueryState): Condition {
@@ -338,9 +336,7 @@ export function buildOptionsQuery(
     values,
     match: values === null && text.length >= OPTION_MIN_LENGTH ? text : null,
     fixed: field.options ?? null,
-    order: "label",
     limit: values === null ? OPTION_LIMIT : values.length,
-    minLength: OPTION_MIN_LENGTH,
   };
 }
 
@@ -366,10 +362,7 @@ export function buildExportQuery(
       after: null,
       limit: kept,
     },
-    columns: listExportFields(def, columns ?? undefined).map(
-      (field) => field.key,
-    ),
-    ceiling: kept,
+    fields: listExportFields(def, columns ?? undefined),
   };
 }
 
@@ -391,6 +384,19 @@ export function toPageResult(
   };
 }
 
+export function toTotalResults(
+  query: TotalsQuery,
+  sums: Record<string, number>,
+  rows: number,
+): TotalResult[] {
+  return query.sums.map((field) => ({
+    field,
+    available: true,
+    sum: sums[field],
+    rows,
+  }));
+}
+
 export function toCountResult(count: number, cap: number | null): CountResult {
   return cap === null || count <= cap
     ? { count, capped: false }
@@ -403,7 +409,7 @@ export function validateExportCount(
   counted: CountResult,
 ): SourceError | null {
   return counted.capped
-    ? new SourceError("export_too_large", { limit: query.ceiling })
+    ? new SourceError("export_too_large", { limit: query.rows.limit })
     : null;
 }
 

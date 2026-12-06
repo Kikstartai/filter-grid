@@ -152,7 +152,7 @@ describe("board moves in SQL", () => {
     expect(sql).toContain("GRANT EXECUTE ON FUNCTION move_rows(jsonb) TO web;");
   });
 
-  test("a lane option that would close the function's dollar quote is refused", () => {
+  test("a lane option that would close the function's dollar quote picks another tag", () => {
     const quoted = {
       ...DEF,
       fields: DEF.fields.map((field) =>
@@ -161,15 +161,15 @@ describe("board moves in SQL", () => {
           : field,
       ),
     };
-    expect(() =>
-      printMoveFunctionSql(quoted, {
-        name: "move_rows",
-        returns: "rows_grid",
-        schema: "public",
-        transitions: null,
-        roles: [],
-      }),
-    ).toThrow("$function$");
+    const sql = printMoveFunctionSql(quoted, {
+      name: "move_rows",
+      returns: "rows_grid",
+      schema: "public",
+      transitions: null,
+      roles: [],
+    });
+    expect(sql).toContain("pg_temp AS $function1$\n");
+    expect(sql).toContain("END\n$function1$;");
   });
 
   test("transitions are read from the application's relation", () => {

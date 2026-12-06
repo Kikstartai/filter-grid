@@ -190,17 +190,13 @@ function compareKeys(a: GridValue, b: GridValue): number {
   return compareText(String(a), String(b));
 }
 
-function readOrder(row: GridRow, field: string): number | null {
+export function readRowRank(row: GridRow, field: string): number | null {
   const value = row[field];
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
-export function readRowRank(row: GridRow, field: string): number | null {
-  return readOrder(row, field);
-}
-
 function readRank(row: GridRow, field: string): Decimal {
-  return toRank(readOrder(row, field) ?? 0);
+  return toRank(readRowRank(row, field) ?? 0);
 }
 
 function compareOrder(
@@ -221,11 +217,11 @@ export function numberRows(
   rows: GridRow[],
 ): GridRow[] {
   const last = rows.reduce(
-    (most, row) => Math.max(most, readOrder(row, field) ?? 0),
+    (most, row) => Math.max(most, readRowRank(row, field) ?? 0),
     0,
   );
   const loose = rows
-    .filter((row) => readOrder(row, field) === null)
+    .filter((row) => readRowRank(row, field) === null)
     .sort((a, b) => compareKeys(a[key], b[key]));
   const placed = new Map(
     loose.map((row, at) => [

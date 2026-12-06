@@ -16,7 +16,6 @@ import {
   SourceError,
   toEditFailure,
   toPageResult as toPage,
-  validateRead,
   type BaseFieldDef,
   type BucketKey,
   type BucketOrder,
@@ -138,13 +137,6 @@ function requireField(def: SqlGridDef, key: string): BaseFieldDef {
     });
   }
   return field;
-}
-
-export function assertValidRead(def: SqlGridDef, query: QueryState): void {
-  const problem = validateRead(def, query);
-  if (problem) {
-    throw new SourceError(problem.code, problem.params);
-  }
 }
 
 export class Params {

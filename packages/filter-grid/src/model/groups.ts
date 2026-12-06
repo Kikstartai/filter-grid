@@ -1,4 +1,4 @@
-import type { DataSource, GroupHeader } from "./data-source.ts";
+import type { DataSource, GroupHeader, GroupsResult } from "./data-source.ts";
 import type { Listener } from "./store.ts";
 import {
   getField,
@@ -23,13 +23,11 @@ import {
   compareBuckets,
   GROUP_KEEP_ORDER,
   GROUP_LIMIT,
-  type BucketOrder,
+  type GroupsQuery,
 } from "./query-object.ts";
 import { compareText } from "./text-order.ts";
 
 export { BLANK_GROUP, GROUP_KEEP_ORDER, GROUP_LIMIT };
-
-export type GroupKeepKey = BucketOrder;
 
 export const GROUP_PAGE_SIZE = 50;
 
@@ -141,15 +139,32 @@ export function toGroupValue(
   return text;
 }
 
-// Past GROUP_LIMIT every source keeps the largest groups, ties by value in the field's sort order, and cuts in the database where it has one; sortGroups then puts the kept ones in display order.
-export function keepGroups(
+export interface GroupBucket {
+  value: string;
+  raw: GridValue | undefined;
+  label: string | null;
+  count: number;
+  sums: Record<string, number>;
+}
+
+// Every source ranks its buckets and cuts them first, as the database does, and only then drops a value that heads no group; sortGroups puts the kept ones in display order.
+export function toGroupsResult(
+  query: Pick<GroupsQuery, "order" | "limit">,
   field: BaseFieldDef | null,
-  groups: GroupHeader[],
-  limit: number = GROUP_LIMIT,
-): GroupHeader[] {
-  return [...groups]
-    .sort(compareBuckets(GROUP_KEEP_ORDER, field))
-    .slice(0, limit);
+  buckets: GroupBucket[],
+): GroupsResult {
+  const ranked = [...buckets].sort(compareBuckets(query.order, field));
+  return {
+    groups: ranked.slice(0, query.limit).flatMap((bucket) => {
+      const value = toGroupValue(field, bucket.raw);
+      if (value === null) {
+        return [];
+      }
+      const { label, count, sums } = bucket;
+      return [{ value, label, count, capped: false, sums }];
+    }),
+    truncated: ranked.length > query.limit,
+  };
 }
 
 export function sortGroups(
@@ -220,7 +235,7 @@ export function findGroup(groups: GroupNode[], key: string): GroupNode | null {
   return null;
 }
 
-const UNANSWERED: Problem = { code: "unindexed_query", params: {} };
+const UNANSWERED: Problem = { code: "invalid_query", params: {} };
 
 export function createGroupStore(
   def: BaseGridDef,

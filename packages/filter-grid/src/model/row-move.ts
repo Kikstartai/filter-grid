@@ -210,7 +210,10 @@ export function isMoveCursorStale(
       .filter((row) => readMoveRowKey(def, row) !== moved)
       .map((row) => [readMoveRowKey(def, row), readRowRank(row, field)]),
   );
-  const top = Math.max(...[...ranks.values()].map((rank) => rank ?? -Infinity));
+  const top = [...ranks.values()].reduce<number>(
+    (highest, rank) => Math.max(highest, rank ?? -Infinity),
+    -Infinity,
+  );
   return changed.some((row) => {
     const key = readMoveRowKey(def, row);
     if (key === moved) {

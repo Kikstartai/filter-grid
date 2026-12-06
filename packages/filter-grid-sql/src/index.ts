@@ -7,7 +7,6 @@ export {
   listGridPage,
   listGridTotals,
   listLaneRows,
-  QUERY_CANCELED,
   type SqlEditOptions,
   type SqlExecutor,
   type SqlSourceOptions,
@@ -34,3 +33,4 @@ export {
   type SqlQuery,
   type SqlValue,
 } from "./sql.ts";
+export { QUERY_CANCELED } from "@kikstart/filter-grid";

@@ -73,10 +73,10 @@ export {
   GROUP_KEEP_ORDER,
   GROUP_LIMIT,
   GROUP_PAGE_SIZE,
-  keepGroups,
   sortGroups,
+  toGroupsResult,
   toGroupValue,
-  type GroupKeepKey,
+  type GroupBucket,
   type GroupStore,
   type GroupStoreState,
   type GroupNode,
@@ -249,8 +249,10 @@ export type { LoadStatus } from "./model/load.ts";
 export {
   describeProblem,
   isProblem,
+  QUERY_CANCELED,
   SourceError,
   toProblem,
+  toTimeoutProblem,
   type Problem,
   type ProblemParams,
 } from "./model/problems.ts";
@@ -356,6 +358,7 @@ export {
   toBucketValue,
   toCountResult,
   toLaneCounts,
+  toTotalResults,
   toLanePages,
   toPageResult,
   validateExportCount,
@@ -385,8 +388,10 @@ export {
   roundSignificant,
   toDecimal,
   toDecimalNumber,
+  toSumNumbers,
   ZERO,
   type Decimal,
+  type DecimalSums,
 } from "./model/decimal.ts";
 export { formatInstant, isWallTime, parseInstant } from "./model/instant.ts";
 export {

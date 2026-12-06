@@ -213,6 +213,8 @@ export function mapSourceQueries(
   { fetch, check }: QueryMapping,
 ): DataSource {
   const { capabilities } = source;
+  // The row test is cached per query, so the rewritten query must be the same object each time a row is tested.
+  const matched = new WeakMap<QueryState, QueryState>();
   return {
     ...source,
     capabilities: {
@@ -233,7 +235,11 @@ export function mapSourceQueries(
     fetchGroups: (query, signal) => source.fetchGroups(fetch(query), signal),
     fetchExport: (query, request, signal) =>
       source.fetchExport(fetch(query), request, signal),
-    matchesRow: (query, row) => source.matchesRow(fetch(query), row),
+    matchesRow: (query, row) => {
+      const fetched = matched.get(query) ?? fetch(query);
+      matched.set(query, fetched);
+      return source.matchesRow(fetched, row);
+    },
   };
 }
 

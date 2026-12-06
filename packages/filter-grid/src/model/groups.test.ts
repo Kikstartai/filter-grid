@@ -12,10 +12,11 @@ import {
   createGroupStore,
   getGroupQuery,
   GROUP_KEEP_ORDER,
-  keepGroups,
   sortGroups,
   toGroupFilter,
+  toGroupsResult,
   toGroupValue,
+  type GroupBucket,
 } from "./groups.ts";
 import { matchesFilter } from "./match-row.ts";
 import {
@@ -267,24 +268,39 @@ describe("the query of one group", () => {
       { by: "count", direction: "desc" },
       { by: "value", direction: "asc" },
     ]);
+    const bucket = (value: string, count: number): GroupBucket => ({
+      value,
+      raw: value,
+      label: null,
+      count,
+      sums: {},
+    });
+    const keep = (
+      field: BaseFieldDef,
+      buckets: GroupBucket[],
+      limit: number,
+    ): string[] =>
+      toGroupsResult(
+        { order: GROUP_KEEP_ORDER, limit },
+        field,
+        buckets,
+      ).groups.map((group) => group.value);
     const text: BaseFieldDef = { key: "name", label: "Name", type: "text" };
     expect(
-      keepGroups(
+      keep(
         text,
-        [header("open", 1), header("done", 9), header("b", 3), header("a", 3)],
+        [bucket("open", 1), bucket("done", 9), bucket("b", 3), bucket("a", 3)],
         3,
-      ).map((group) => group.value),
+      ),
     ).toEqual(["done", "a", "b"]);
-    const tied = [header("10", 3), header("9", 3), header("100", 3)];
+    const tied = [bucket("10", 3), bucket("9", 3), bucket("100", 3)];
     const integer: BaseFieldDef = { key: "n", label: "N", type: "integer" };
-    expect(keepGroups(integer, tied, 2).map((group) => group.value)).toEqual([
-      "9",
-      "10",
-    ]);
-    expect(keepGroups(text, tied, 2).map((group) => group.value)).toEqual([
-      "10",
-      "100",
-    ]);
+    expect(keep(integer, tied, 2)).toEqual(["9", "10"]);
+    expect(keep(text, tied, 2)).toEqual(["10", "100"]);
+    expect(
+      toGroupsResult({ order: GROUP_KEEP_ORDER, limit: 2 }, text, tied)
+        .truncated,
+    ).toBe(true);
   });
 });
 
@@ -411,7 +427,7 @@ describe("the group store", () => {
     expect(groupStore.getState().groups[0]).toMatchObject({
       expanded: true,
       status: "error",
-      error: { code: "unindexed_query" },
+      error: { code: "invalid_query" },
     });
     expect(pages).toBe(0);
   });

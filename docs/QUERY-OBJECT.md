@@ -14,8 +14,8 @@ buildLaneRowsQuery(def, query, lanes, limit) → LaneRowsQuery { where, lane, la
 buildTotalsQuery(def, query)        → TotalsQuery { where, sums }
 buildFacetsQuery(def, query, field) → FacetsQuery { where, field, order }
 buildGroupsQuery(def, query)        → GroupsQuery { where, by, order, limit }
-buildOptionsQuery(def, field, search) → OptionsQuery { values, match, order, limit, minLength }
-buildExportQuery(def, query)        → ExportQuery { where, order, columns, ceiling }
+buildOptionsQuery(def, field, search) → OptionsQuery { field, label, values, match, fixed, limit }
+buildExportQuery(def, query)        → ExportQuery { count, rows, fields }
 ```
 
 The memory source evaluates each object, the SQL source prints it as SQL and the PostgREST source as a PostgREST read; every switch over its parts is exhaustive. The grid functions' inputs keep their shape and are renamed so the names are free: `PageQuery` → `RowsInput`, `CountQuery` → `CountInput`, `ExportQuery` → `ExportInput`. An application writing its own functions calls the same builders.

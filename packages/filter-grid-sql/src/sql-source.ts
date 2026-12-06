@@ -24,14 +24,15 @@ import {
   SourceError,
   toBucketValue,
   toCountResult,
-  toGroupValue,
+  toGroupsResult,
   toLaneCounts,
   toLanePages,
   toPageResult,
+  toTimeoutProblem,
+  toTotalResults,
   validateCellEdit,
   validateEditBatch,
   validateExportCount,
-  type BaseFieldDef,
   type CellEdit,
   type CountResult,
   type EditFailure,
@@ -39,8 +40,6 @@ import {
   type FieldOption,
   type GridFunctions,
   type GridRow,
-  type GroupHeader,
-  type GroupsQuery,
   type GroupsResult,
   type LaneCount,
   type LaneCountsInput,
@@ -81,8 +80,6 @@ import {
   type MoveResultRow,
   type SqlTransitions,
 } from "./sql-moves.ts";
-
-export const QUERY_CANCELED = "57014";
 
 export type SqlExecutor = <T extends object>(
   sql: SqlQuery,
@@ -171,13 +168,11 @@ export async function listGridTotals(
     return [];
   }
   const [row] = await execute<SummedRow>(printTotalsSql(def, totalled), signal);
-  const sums = readSums(totalled.sums, row);
-  return totalled.sums.map((field) => ({
-    field,
-    available: true,
-    sum: sums[field],
-    rows: Number(row.count),
-  }));
+  return toTotalResults(
+    totalled,
+    readSums(totalled.sums, row),
+    Number(row.count),
+  );
 }
 
 export async function listFacetCounts(
@@ -212,20 +207,6 @@ interface GroupRow extends SummedRow {
   count: number;
 }
 
-function toGroupHeader(
-  grouped: GroupsQuery,
-  row: GroupRow,
-  value: string,
-): GroupHeader {
-  return {
-    value,
-    label: readLabel(row.label),
-    count: Number(row.count),
-    capped: false,
-    sums: readSums(grouped.sums, row),
-  };
-}
-
 export async function listGridGroups(
   def: SqlGridDef,
   execute: SqlExecutor,
@@ -234,14 +215,17 @@ export async function listGridGroups(
 ): Promise<GroupsResult> {
   const grouped = buildGroupsQuery(def, query);
   const rows = await execute<GroupRow>(printGroupSql(def, grouped), signal);
-  const field = getField(def, grouped.by.field);
-  return {
-    groups: rows.slice(0, grouped.limit).flatMap((row) => {
-      const value = toGroupValue(field, row.value);
-      return value === null ? [] : [toGroupHeader(grouped, row, value)];
-    }),
-    truncated: rows.length > grouped.limit,
-  };
+  return toGroupsResult(
+    grouped,
+    getField(def, grouped.by.field),
+    rows.map((row) => ({
+      value: toBucketValue(grouped.by, row.value),
+      raw: row.value,
+      label: readLabel(row.label),
+      count: Number(row.count),
+      sums: readSums(grouped.sums, row),
+    })),
+  );
 }
 
 export async function listGridOptions(
@@ -279,20 +263,12 @@ export interface SqlSourceOptions {
   exportCeiling?: number;
 }
 
-function isCanceled(error: unknown): boolean {
-  return (error as { code?: unknown } | null)?.code === QUERY_CANCELED;
-}
-
-// Postgres cancels with one code whether the request was dropped or the timeout fired; only a dropped request has an aborted signal.
 function withTimeoutProblem(execute: SqlExecutor, ms: number): SqlExecutor {
   return async <T extends object>(sql: SqlQuery, signal?: AbortSignal) => {
     try {
       return await execute<T>(sql, signal);
     } catch (error) {
-      if (isCanceled(error) && !signal?.aborted) {
-        throw new SourceError("query_timeout", { ms });
-      }
-      throw error;
+      throw toTimeoutProblem(error, signal?.aborted ?? false, ms) ?? error;
     }
   };
 }
@@ -431,10 +407,7 @@ async function exportCsv(
     printExportSql(def, exported, isCombineOr(query)),
     signal,
   );
-  return encodeCsv(
-    exported.columns.map((key) => getField(def, key) as BaseFieldDef),
-    rows,
-  );
+  return encodeCsv(exported.fields, rows);
 }
 
 // The application's executor runs each statement; the grid's functions read through it and never write, unless the application passes edit.

@@ -19,25 +19,26 @@ import {
   toBucketValue,
   toCountResult,
   toDecimal,
-  toDecimalNumber,
-  toGroupValue,
+  toGroupsResult,
+  toSumNumbers,
   toLaneCounts,
   toLanePages,
   toPageResult,
   toProblem,
+  toTimeoutProblem,
+  toTotalResults,
   validateExportCount,
   ZERO,
-  type BaseFieldDef,
   type BaseGridDef,
   type CellEdit,
   type CountResult,
-  type Decimal,
+  type DecimalSums,
   type FacetCount,
   type FacetsInput,
   type FieldOption,
   type GridFunctions,
   type GridRow,
-  type GroupHeader,
+  type GroupBucket,
   type GroupsResult,
   type LaneCount,
   type LaneCountsInput,
@@ -147,7 +148,6 @@ export interface PostgrestSourceOptions {
   lanes?: PostgrestLanes;
 }
 
-const QUERY_CANCELED = "57014";
 const RAISED = "P0001";
 const CODE = /^[a-z][a-z0-9_]*$/;
 
@@ -161,8 +161,9 @@ function parseDetails(details: string | null | undefined): unknown {
 
 // A function that refuses raises its code as the message and its params as JSON in the detail.
 function toSourceError(error: PostgrestError, timeoutMs: number): SourceError {
-  if (error.code === QUERY_CANCELED) {
-    return new SourceError("query_timeout", { ms: timeoutMs });
+  const timedOut = toTimeoutProblem(error, false, timeoutMs);
+  if (timedOut) {
+    return timedOut;
   }
   if (error.code === RAISED && CODE.test(error.message)) {
     const problem = toProblem({
@@ -246,15 +247,13 @@ interface LaneRowsRow {
   rows: GridRow[] | null;
 }
 
-type Sums = Record<string, Decimal>;
-
-function readSums(sums: string[], row: AggregateRow): Sums {
+function readSums(sums: string[], row: AggregateRow): DecimalSums {
   return Object.fromEntries(
     sums.map((field) => [field, toDecimal(row[sumAlias(field)]) ?? ZERO]),
   );
 }
 
-function addSums(a: Sums, b: Sums): Sums {
+function addSums(a: DecimalSums, b: DecimalSums): DecimalSums {
   return Object.fromEntries(
     Object.entries(a).map(([field, sum]) => [
       field,
@@ -263,22 +262,12 @@ function addSums(a: Sums, b: Sums): Sums {
   );
 }
 
-function toSumNumbers(sums: Sums): Record<string, number> {
-  return Object.fromEntries(
-    Object.entries(sums).map(([field, sum]) => [field, toDecimalNumber(sum)]),
-  );
-}
-
 function readLabel(value: unknown): string | null {
   return value === undefined || value === null ? null : String(value);
 }
 
-interface Bucket {
-  value: string;
-  raw: AggregateRow["value"];
-  label: string | null;
-  count: number;
-  sums: Sums;
+interface Bucket extends Omit<GroupBucket, "sums"> {
+  sums: DecimalSums;
 }
 
 function toBucket(
@@ -288,27 +277,11 @@ function toBucket(
 ): Bucket {
   return {
     value: toBucketValue(key, row.value),
-    raw: row.value ?? null,
+    raw: row.value,
     label: readLabel(row.label),
     count: Number(row.count),
     sums: readSums(sums, row),
   };
-}
-
-function toHeader(field: BaseFieldDef | null, bucket: Bucket): GroupHeader[] {
-  const value = toGroupValue(field, bucket.raw);
-  if (value === null) {
-    return [];
-  }
-  return [
-    {
-      value,
-      label: bucket.label,
-      count: bucket.count,
-      capped: false,
-      sums: toSumNumbers(bucket.sums),
-    },
-  ];
 }
 
 export function createPostgrestSource(
@@ -396,13 +369,11 @@ export function createPostgrestSource(
       signal,
     );
     const [row = { count: 0 }] = response.data ?? [];
-    const sums = toSumNumbers(readSums(totalled.sums, row));
-    return totalled.sums.map((field) => ({
-      field,
-      available: true,
-      sum: sums[field],
-      rows: Number(row.count),
-    }));
+    return toTotalResults(
+      totalled,
+      toSumNumbers(readSums(totalled.sums, row)),
+      Number(row.count),
+    );
   };
 
   const facets = async (
@@ -466,13 +437,11 @@ export function createPostgrestSource(
         toBucket(grouped.by, grouped.sums, { ...blankRow, value: null }),
       );
     }
-    const ranked = buckets.sort(compareBuckets(grouped.order, field));
-    return {
-      groups: ranked
-        .slice(0, grouped.limit)
-        .flatMap((bucket) => toHeader(field, bucket)),
-      truncated: ranked.length > grouped.limit,
-    };
+    return toGroupsResult(
+      grouped,
+      field,
+      buckets.map((bucket) => ({ ...bucket, sums: toSumNumbers(bucket.sums) })),
+    );
   };
 
   const exportCsv = async (
@@ -502,10 +471,7 @@ export function createPostgrestSource(
       printExportRead(def, exported),
       signal,
     );
-    return encodeCsv(
-      exported.columns.map((key) => getField(def, key) as BaseFieldDef),
-      response.data ?? [],
-    );
+    return encodeCsv(exported.fields, response.data ?? []);
   };
 
   const lane = options.changeLane;

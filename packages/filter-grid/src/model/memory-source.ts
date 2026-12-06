@@ -1,12 +1,12 @@
 import type { Condition } from "./condition.ts";
 import { encodeCsv } from "./csv.ts";
-import type { GridFunctions, GroupHeader } from "./data-source.ts";
+import type { GridFunctions, GroupsResult } from "./data-source.ts";
 import {
   addDecimal,
   toDecimal,
-  toDecimalNumber,
+  toSumNumbers,
   ZERO,
-  type Decimal,
+  type DecimalSums,
 } from "./decimal.ts";
 import {
   getField,
@@ -32,7 +32,7 @@ import {
   type EditFailure,
 } from "./edits.ts";
 import { createConditionTest, createRowMatcher } from "./match-row.ts";
-import { toGroupValue } from "./groups.ts";
+import { toGroupsResult } from "./groups.ts";
 import { listAllTransitions } from "./board.ts";
 import { sameFilters } from "./load.ts";
 import { SourceError, type Problem } from "./problems.ts";
@@ -54,6 +54,7 @@ import {
   toLaneCounts,
   toLanePages,
   toPageResult,
+  toTotalResults,
   validateExportCount,
   type BucketKey,
   type GroupsQuery,
@@ -106,19 +107,17 @@ function listRowOptions(query: OptionsQuery, rows: GridRow[]): FieldOption[] {
   return [...labels].map(([value, label]) => ({ value, label }));
 }
 
-type Sums = Record<string, Decimal>;
-
-function emptySums(fields: string[]): Sums {
+function emptySums(fields: string[]): DecimalSums {
   return Object.fromEntries(fields.map((field) => [field, ZERO]));
 }
 
-function addToSums(sums: Sums, fields: string[], row: GridRow): void {
+function addToSums(sums: DecimalSums, fields: string[], row: GridRow): void {
   for (const field of fields) {
     sums[field] = addDecimal(sums[field], toDecimal(row[field]) ?? ZERO);
   }
 }
 
-function sumRows(fields: string[], rows: GridRow[]): Sums {
+function sumRows(fields: string[], rows: GridRow[]): DecimalSums {
   const sums = emptySums(fields);
   for (const row of rows) {
     addToSums(sums, fields, row);
@@ -126,17 +125,11 @@ function sumRows(fields: string[], rows: GridRow[]): Sums {
   return sums;
 }
 
-function toSumNumbers(sums: Sums): Record<string, number> {
-  return Object.fromEntries(
-    Object.entries(sums).map(([field, sum]) => [field, toDecimalNumber(sum)]),
-  );
-}
-
 interface FacetTally {
   field: string;
   value: string;
   count: number;
-  sums: Sums;
+  sums: DecimalSums;
 }
 
 function readGroupCell(key: BucketKey, row: GridRow) {
@@ -162,17 +155,11 @@ interface Grouped {
   members: GridRow[];
 }
 
-interface GroupLevel {
-  groups: GroupHeader[];
-  truncated: boolean;
-}
-
-// Every bucket is ranked and cut first, as the database does, and only then does a value that heads no group drop out.
 function listMemoryGroups(
   def: BaseGridDef,
   query: GroupsQuery,
   rows: GridRow[],
-): GroupLevel {
+): GroupsResult {
   const key = query.by;
   const field = getField(def, key.field);
   const grouped = new Map<string, Grouped>();
@@ -183,25 +170,35 @@ function listMemoryGroups(
     group.members.push(row);
     grouped.set(bucket, group);
   }
-  const ranked = [...grouped]
-    .map(([value, group]) => ({ value, count: group.members.length, group }))
-    .sort(compareBuckets(query.order, field));
-  const groups = ranked.slice(0, query.limit).flatMap(({ count, group }) => {
-    const value = toGroupValue(field, group.raw);
-    if (value === null) {
-      return [];
+  return toGroupsResult(
+    query,
+    field,
+    [...grouped].map(([value, { raw, members }]) => ({
+      value,
+      raw,
+      label: readGroupLabel(key, members),
+      count: members.length,
+      sums: toSumNumbers(sumRows(query.sums, members)),
+    })),
+  );
+}
+
+// The rows are in the order the cursor was read from, so the keyset test is false and then true over them, and its first true row is found by halving.
+function findFirstAfter(
+  rows: GridRow[],
+  after: (row: GridRow) => boolean,
+): number {
+  let low = 0;
+  let high = rows.length;
+  while (low < high) {
+    const middle = (low + high) >> 1;
+    if (after(rows[middle])) {
+      high = middle;
+    } else {
+      low = middle + 1;
     }
-    return [
-      {
-        value,
-        label: readGroupLabel(key, group.members),
-        count,
-        capped: false,
-        sums: toSumNumbers(sumRows(query.sums, group.members)),
-      },
-    ];
-  });
-  return { groups, truncated: ranked.length > query.limit };
+  }
+  return low;
 }
 
 interface Selection {
@@ -281,26 +278,33 @@ function createRowsFunctions(
     const byId = new Map(rows.map((row) => [readMoveRowKey(def, row), row]));
     const writes = evaluateMoveChecks(def, given, byId, transitions);
     const lane = def.laneField;
-    const changed = writes.filter(isMoveWriteChange).map((write) => ({
-      ...byId.get(write.id),
-      ...(reorderField === undefined ? {} : { [reorderField]: write.rank }),
-      ...(lane === undefined || write.lane === undefined
-        ? {}
-        : { [lane]: write.lane }),
-    }));
-    const updated = new Map(
-      changed.map((row) => [readMoveRowKey(def, row), row]),
+    const replaced = new Map(
+      writes.filter(isMoveWriteChange).map((write) => {
+        const row = byId.get(write.id) as GridRow;
+        return [
+          row,
+          {
+            ...row,
+            ...(reorderField === undefined
+              ? {}
+              : { [reorderField]: write.rank }),
+            ...(lane === undefined || write.lane === undefined
+              ? {}
+              : { [lane]: write.lane }),
+          },
+        ];
+      }),
     );
-    rows = rows.map((row) => updated.get(readMoveRowKey(def, row)) ?? row);
-    return changed;
+    rows = rows.map((row) => replaced.get(row) ?? row);
+    return [...replaced.values()];
   };
   return {
     rows: async ({ limit, ...query }) => {
       const read = buildRowsQuery(def, query, limit);
       const found = select(query, read.where, read.order);
       const after = read.after && createConditionTest(readFields, read.after);
-      const start = after ? found.findIndex(after) : 0;
-      const page = start < 0 ? [] : found.slice(start, start + read.limit + 1);
+      const start = after ? findFirstAfter(found, after) : 0;
+      const page = found.slice(start, start + read.limit + 1);
       return toPageResult(def, query, read, page);
     },
     count: async ({ exact, ...query }) => {
@@ -332,13 +336,11 @@ function createRowsFunctions(
     totals: async (query) => {
       const totalled = buildTotalsQuery(def, query);
       const found = matching(query, totalled.where);
-      const sums = toSumNumbers(sumRows(totalled.sums, found));
-      return totalled.sums.map((field) => ({
-        field,
-        available: true,
-        sum: sums[field],
-        rows: found.length,
-      }));
+      return toTotalResults(
+        totalled,
+        toSumNumbers(sumRows(totalled.sums, found)),
+        found.length,
+      );
     },
     facets: async ({ fields, ...query }) =>
       listFacetQueryFields(def, fields).flatMap((key) => {
@@ -384,10 +386,7 @@ function createRowsFunctions(
         throw refused;
       }
       const found = select(query, exported.rows.where, exported.rows.order);
-      return encodeCsv(
-        exported.columns.map((key) => getField(def, key) as BaseFieldDef),
-        found.slice(0, exported.rows.limit),
-      );
+      return encodeCsv(exported.fields, found.slice(0, exported.rows.limit));
     },
     transitions: async () => transitions,
     changeLane: async (given) => applyWrites(given),

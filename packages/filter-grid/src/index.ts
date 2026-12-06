@@ -188,13 +188,38 @@ export {
   expandNoneOf,
   fromDayBound,
   fromNumberBound,
+  toNumberBound,
+} from "./model/filter-values.ts";
+export {
+  buildFilterCondition,
+  buildKeysetCondition,
+  buildQueryCondition,
+  expandRow,
+  holdsText,
   isPointBounds,
+  MATCH_NONE,
+  toFilterBounds,
+  type AndCondition,
+  type CompareCondition,
+  type CompareOp,
+  type Condition,
+  type EmptyCondition,
+  type FilterBounds,
+  type HasAllCondition,
+  type HasAnyCondition,
+  type InCondition,
+  type NotCondition,
+  type NullCondition,
+  type OrCondition,
+  type RowCondition,
+  type TextCondition,
+  type TextMatch,
+} from "./model/condition.ts";
+export {
+  createConditionTest,
   listKeptValues,
   matchesFilter,
-  toFilterBounds,
-  toNumberBound,
-  type FilterBounds,
-} from "./model/filter-values.ts";
+} from "./model/match-row.ts";
 export {
   DEFAULT_LOCALE,
   formatCount,
@@ -278,7 +303,6 @@ export {
   type QueryKey,
 } from "./model/query-url.ts";
 export {
-  createSearchTest,
   listSearchMatches,
   listSearchWords,
   SEARCH_WORD_MAX,

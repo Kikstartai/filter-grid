@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import fc from "fast-check";
 
-import { matchesFilter } from "./filter-values.ts";
+import { matchesFilter } from "./match-row.ts";
 import type { GridRow } from "./grid-def.ts";
 import type { Filter, QueryState } from "./query-state.ts";
 import { TEST_DEF } from "./grid-def.fixture.ts";
@@ -276,7 +276,6 @@ describe("the in-memory source", () => {
 });
 
 const WIDE_BASE = defaultQuery(WIDE_DEF);
-const SEARCH_FIELDS = ["name", "note"];
 
 function filterOne(rows: GridRow[], filter: Filter): GridRow[] {
   return filterRows(WIDE_DEF, rows, { ...WIDE_BASE, filters: [filter] });
@@ -338,13 +337,9 @@ describe("filter rows properties", () => {
           arbitrarySearch,
           (rows, filters, search) => {
             const query = { ...WIDE_BASE, filters };
-            const without = filterRows(WIDE_DEF, rows, query, SEARCH_FIELDS);
-            const searched = filterRows(
-              WIDE_DEF,
-              rows,
-              { ...query, search },
-              SEARCH_FIELDS,
-            );
+            const def = { ...WIDE_DEF, searchFields: ["name", "note"] };
+            const without = filterRows(def, rows, query);
+            const searched = filterRows(def, rows, { ...query, search });
             expect(searched.every((row) => without.includes(row))).toBe(true);
           },
         ),

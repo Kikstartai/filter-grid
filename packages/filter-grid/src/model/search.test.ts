@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test";
 
-import type { BaseGridDef } from "./grid-def.ts";
+import type { BaseGridDef, GridRow } from "./grid-def.ts";
+import { createRowMatcher } from "./match-row.ts";
+import { defaultQuery } from "./query-actions.ts";
 import {
-  createSearchTest,
   listSearchMatches,
   listSearchWords,
   SEARCH_WORD_MAX,
@@ -58,20 +59,27 @@ describe("listSearchMatches", () => {
   });
 });
 
-describe("createSearchTest", () => {
+function createSearchMatcher(
+  def: BaseGridDef,
+  search: string,
+): (row: GridRow) => boolean {
+  return createRowMatcher(def, { ...defaultQuery(def), search });
+}
+
+describe("a search through the memory source's row test", () => {
   const row = { id: 1, name: "Acme 150", count: 15, price: 999, rate: null };
 
   test("every word must match some field, in any order", () => {
-    expect(createSearchTest(DEF, "15 acme")(row)).toBe(true);
-    expect(createSearchTest(DEF, "acme zulu")(row)).toBe(false);
+    expect(createSearchMatcher(DEF, "15 acme")(row)).toBe(true);
+    expect(createSearchMatcher(DEF, "acme zulu")(row)).toBe(false);
   });
 
   test("a number field matches by equality, never as a substring", () => {
-    expect(createSearchTest(DEF, "9.99")(row)).toBe(true);
-    expect(createSearchTest(DEF, "1")(row)).toBe(true);
-    expect(createSearchTest(DEF, "5")(row)).toBe(true);
+    expect(createSearchMatcher(DEF, "9.99")(row)).toBe(true);
+    expect(createSearchMatcher(DEF, "1")(row)).toBe(true);
+    expect(createSearchMatcher(DEF, "5")(row)).toBe(true);
     expect(
-      createSearchTest({ ...DEF, searchFields: ["count"] }, "5")(row),
+      createSearchMatcher({ ...DEF, searchFields: ["count"] }, "5")(row),
     ).toBe(false);
   });
 });

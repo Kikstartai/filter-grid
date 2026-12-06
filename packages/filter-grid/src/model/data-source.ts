@@ -5,7 +5,6 @@ import {
 import { CSV_BOM, type ExportRequest } from "./csv.ts";
 import type { CellEdit, SaveEditsResult } from "./edits.ts";
 import {
-  listSearchFields,
   validateSearchFields,
   type BaseGridDef,
   type FieldOption,
@@ -267,7 +266,7 @@ export function createGridSource(
         reorderRow ? answer(reorderRow(move)) : missing("reorderRow"),
       saveEdits: (edits) =>
         saveEdits ? answer(saveEdits(edits)) : missing("saveEdits"),
-      matchesRow: createRowMatch(def, listSearchFields(def)),
+      matchesRow: createRowMatch(def),
     },
     timeZone,
   );

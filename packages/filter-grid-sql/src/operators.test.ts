@@ -151,7 +151,7 @@ describe("the SQL of a text filter", () => {
       where({ filters: [text("name", "not_contains", "gift")] }).text,
     ).toBe("t.name NOT ILIKE $1");
     expect(where({ filters: [text("note", "neq", "50%")] })).toEqual({
-      text: "t.note IS DISTINCT FROM $1",
+      text: "(t.note <> $1::text OR t.note IS NULL)",
       values: ["50%"],
     });
   });
@@ -165,7 +165,7 @@ describe("the SQL of a text filter", () => {
       "t.note ILIKE $1 AND (t.note NOT ILIKE $2 OR t.note IS NULL)",
     );
     expect(where({ filters: texts, combine: "or" }).text).toBe(
-      "(t.note ILIKE $1 OR (t.note NOT ILIKE $2 OR t.note IS NULL))",
+      "(t.note ILIKE $1 OR t.note NOT ILIKE $2 OR t.note IS NULL)",
     );
   });
 });

@@ -130,7 +130,7 @@ describe("the translator", () => {
     ).toEqual(['name.neq."x"']);
   });
 
-  test("a between is one term with both ends, and an open end leaves one comparison", () => {
+  test("a between is a condition for each end, and an open end leaves one comparison", () => {
     expect(
       listConditions(
         DEF,
@@ -138,7 +138,7 @@ describe("the translator", () => {
           filters: [{ field: "qty", op: "between", min: "5", max: "15" }],
         }),
       ),
-    ).toEqual(['and(qty.gte."5",qty.lte."15")']);
+    ).toEqual(['qty.gte."5"', 'qty.lte."15"']);
     expect(
       listConditions(
         DEF,
@@ -171,7 +171,7 @@ describe("the translator", () => {
         }),
       ),
     ).toEqual([
-      'or(tag.in.("red"),tag.is.null)',
+      'or(tag.in.("red"),tag.is.null,tag.eq."")',
       'labels.cs.{"x","z"}',
       "or(labels.is.null,labels.eq.{})",
     ]);

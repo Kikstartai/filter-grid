@@ -143,8 +143,10 @@ function hasFilterOps(
 ): boolean {
   return query.filters.every(
     (filter) =>
-      filterOps[filter.field]?.includes(filter.op) ||
-      groupOps[filter.field]?.includes(filter.op),
+      (Object.hasOwn(filterOps, filter.field) &&
+        filterOps[filter.field].includes(filter.op)) ||
+      (Object.hasOwn(groupOps, filter.field) &&
+        groupOps[filter.field].includes(filter.op)),
   );
 }
 

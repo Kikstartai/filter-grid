@@ -4,6 +4,7 @@ import {
   buildExportQuery,
   buildFacetsQuery,
   buildGroupsQuery,
+  buildLaneCountsQuery,
   buildOptionsQuery,
   buildRowsQuery,
   buildTotalsQuery,
@@ -21,6 +22,7 @@ import {
   toDecimal,
   toDecimalNumber,
   toGroupValue,
+  toLaneCounts,
   toPageResult,
   toProblem,
   validateExportCount,
@@ -37,6 +39,8 @@ import {
   type GridRow,
   type GroupHeader,
   type GroupsResult,
+  type LaneCount,
+  type LaneCountsInput,
   type OptionSearch,
   type PageResult,
   type QueryState,
@@ -53,6 +57,7 @@ import {
   printExportRead,
   printFacetRead,
   printGroupRead,
+  printLaneCountsRead,
   printOptionsRead,
   printRowsRead,
   printTotalsRead,
@@ -304,6 +309,26 @@ export function createPostgrestSource(
     return toCountResult(response.count ?? 0, counted.cap);
   };
 
+  const laneCounts = async (
+    { lanes, ...query }: LaneCountsInput,
+    signal: AbortSignal,
+  ): Promise<LaneCount[]> => {
+    const counted = buildLaneCountsQuery(def, query, lanes);
+    const response = await read<AggregateRow[]>(
+      printLaneCountsRead(def, counted),
+      signal,
+    );
+    return toLaneCounts(
+      counted,
+      new Map(
+        (response.data ?? []).map((row) => [
+          String(row.lane),
+          Number(row.count),
+        ]),
+      ),
+    );
+  };
+
   const totals = async (
     query: QueryState,
     signal: AbortSignal,
@@ -502,6 +527,7 @@ export function createPostgrestSource(
     rows: ({ limit, ...query }, signal) => rows(query, limit, signal),
     options: listOptions,
     count: ({ exact, ...query }, signal) => count(query, exact, signal),
+    ...(laneField !== undefined ? { laneCounts } : {}),
     ...((def.totalFields ?? []).length > 0 ? { totals } : {}),
     ...(listFacetFields(def).length > 0 ? { facets } : {}),
     groups,

@@ -31,6 +31,7 @@ import {
   type GridRow,
   type GridValue,
   type GroupsQuery,
+  type LaneCountsQuery,
   type OptionsQuery,
   type OrderTerm,
   type PageResult,
@@ -436,6 +437,22 @@ export function printCountSql(def: SqlGridDef, count: CountQuery): SqlQuery {
       count.cap === null
         ? `SELECT count(*)::float8 AS count FROM ${from(def)}${where}`
         : `SELECT count(*)::int AS count FROM (SELECT 1 FROM ${from(def)}${where} LIMIT ${count.cap + 1}) capped`,
+    values: params.values,
+  };
+}
+
+// Each lane is counted in its own bounded subquery on the lane column, so one statement answers every lane and never reads past the cap in any.
+export function printLaneCountsSql(
+  def: SqlGridDef,
+  counts: LaneCountsQuery,
+): SqlQuery {
+  const params = new Params();
+  const lane = requireField(def, counts.lane);
+  const clauses = printClauses(def, counts.where, params);
+  const lanes = params.addList(counts.lanes, lane);
+  const where = whereClause([...clauses, `${column(lane.key)} = l.lane`]);
+  return {
+    text: `SELECT l.lane::text AS lane, (SELECT count(*)::int FROM (SELECT 1 FROM ${from(def)}${where} LIMIT ${counts.cap + 1}) capped) AS count FROM unnest(${lanes}) AS l(lane)`,
     values: params.values,
   };
 }

@@ -445,6 +445,48 @@ describe("the source", () => {
     });
   });
 
+  test("lane counts are one aggregate grouped by the lane, each lane clamped to the cap, every lane answered", async () => {
+    const { client, calls } = createFakeClient(() => ({
+      data: [
+        { lane: "open", count: 12_000 },
+        { lane: "paid", count: 3 },
+      ],
+      error: null,
+    }));
+    const { laneCounts } = createPostgrestSource(
+      { ...DEF, laneField: "status" },
+      client,
+      { relation: "conformance_rows" },
+    );
+    expect(
+      await laneCounts?.(
+        {
+          ...query({
+            filters: [
+              { field: "status", op: "in", values: ["open"] },
+              { field: "tag", op: "in", values: ["red"] },
+            ],
+          }),
+          lanes: ["open", "paid", "shipped"],
+        },
+        signal,
+      ),
+    ).toEqual([
+      { lane: "open", count: 10_000, capped: true },
+      { lane: "paid", count: 3, capped: false },
+      { lane: "shipped", count: 0, capped: false },
+    ]);
+    expect(
+      calls.map(({ select, or, limit }) => ({ select, or, limit })),
+    ).toEqual([
+      {
+        select: "lane:status,count()",
+        or: 'and(tag.in.("red"),status.in.("open","paid","shipped"))',
+        limit: undefined,
+      },
+    ]);
+  });
+
   test("a facet reads only the named field and merges the null and empty-text buckets into one blank bucket", async () => {
     const { client, calls } = createFakeClient(() => ({
       data: [

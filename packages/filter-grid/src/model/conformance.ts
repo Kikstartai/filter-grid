@@ -1,4 +1,4 @@
-import type { DataSource, GroupHeader } from "./data-source.ts";
+import type { DataSource, GroupHeader, LaneCount } from "./data-source.ts";
 import type { BaseGridDef, GridRow } from "./grid-def.ts";
 import { SourceError } from "./problems.ts";
 import { BLANK_GROUP } from "./query-object.ts";
@@ -287,6 +287,7 @@ export interface ConformanceCase {
   ids?: number[];
   groups?: ConformanceGroup[];
   facets?: { field: string; buckets: ConformanceFacet[] };
+  laneCounts?: LaneCount[];
   weight?: number;
   move?: RowMove;
   laneChange?: ConformanceLaneChange;
@@ -301,6 +302,7 @@ export interface ConformanceResult {
   weight?: number;
   groups?: ConformanceGroup[];
   facets?: ConformanceFacet[];
+  laneCounts?: LaneCount[];
   problem?: ConformanceProblem;
 }
 
@@ -790,6 +792,18 @@ export const CONFORMANCE_CASES: ConformanceCase[] = [
     },
   },
   {
+    name: "one grouped count answers every lane under the other filters, the lane filter giving way to the lanes asked for",
+    query: where(
+      { field: "status", op: "in", values: ["open"] },
+      { field: "tag", op: "in", values: ["red"] },
+    ),
+    laneCounts: [
+      { lane: "open", count: 1, capped: false },
+      { lane: "paid", count: 2, capped: false },
+      { lane: "shipped", count: 1, capped: false },
+    ],
+  },
+  {
     name: "a move of a row that is not there is refused as unknown_row",
     query: {},
     move: { id: "99", index: 0, after: "1", before: null },
@@ -909,6 +923,9 @@ export function resolveConformanceResult(
   if (item.facets) {
     return { facets: item.facets.buckets };
   }
+  if (item.laneCounts) {
+    return { laneCounts: item.laneCounts };
+  }
   if (item.groups) {
     return { groups: sortConformanceGroups(item.groups) };
   }
@@ -947,6 +964,15 @@ async function runRead(
       facets: facets
         .filter((facet) => facet.field === field)
         .map(({ value, count }) => ({ value, count })),
+    };
+  }
+  if (item.laneCounts) {
+    return {
+      laneCounts: await source.fetchLaneCounts(
+        query,
+        item.laneCounts.map((count) => count.lane),
+        signal,
+      ),
     };
   }
   if (item.groups) {

@@ -80,7 +80,7 @@ The library owns no data access. A client grid is given rows and does everything
 
 ### Board
 
-- **One lane per value.** Each value of the lane field is a lane with its own paged, virtualised list of cards and its own count when the application supplies one.
+- **One lane per value.** Each value of the lane field is a lane with its own paged, virtualised list of cards and its own count when the application supplies `laneCounts`; one request counts every lane.
 - **Move a card.** Drag it, or move it by keyboard, to another lane; it moves at once, is saved through the application's hook and goes back if refused.
 - **Allowed moves.** The application's transitions decide which lanes a card may go to; the others are skipped.
 - **Order within a lane.** On a grid with a manual order, drag a card, or move it by keyboard, to its place in the lane; the place is written by the application's reorder callback, and a move into another lane goes through its change callback first. When the rows changed under a move, both lanes reload and say so.

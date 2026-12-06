@@ -78,6 +78,34 @@ describe("the functions", () => {
     );
   });
 
+  test("lane counts are one statement, each lane bounded at the cap under the other filters, every lane answered", async () => {
+    const { execute, sent } = recordingExecutor([
+      { lane: "open", count: 10_001 },
+    ]);
+    const { laneCounts } = createSqlSource(TEST_DEF, execute);
+    expect(
+      await laneCounts?.(
+        {
+          ...query(TEST_DEF, "f.status.in=done&f.region.in=north"),
+          lanes: ["open", "done"],
+        },
+        signal,
+      ),
+    ).toEqual([
+      { lane: "open", count: 10_000, capped: true },
+      { lane: "done", count: 0, capped: false },
+    ]);
+    expect(sent).toHaveLength(1);
+    expect(sent[0].text).toBe(
+      "SELECT l.lane::text AS lane, (SELECT count(*)::int FROM (SELECT 1 FROM things t WHERE t.region = $1::text AND t.status = ANY($2::text[]) AND t.status = l.lane LIMIT 10001) capped) AS count FROM unnest($3::text[]) AS l(lane)",
+    );
+    expect(sent[0].values).toEqual([
+      "north",
+      ["open", "done"],
+      ["open", "done"],
+    ]);
+  });
+
   test("facets count only the named fields, each under the other filters", async () => {
     const { execute, sent } = recordingExecutor([
       { value: "open", count: 3, total_sum: 0, number_sum: 0 },

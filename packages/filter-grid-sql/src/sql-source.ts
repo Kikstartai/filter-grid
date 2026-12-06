@@ -3,6 +3,7 @@ import {
   buildExportQuery,
   buildFacetsQuery,
   buildGroupsQuery,
+  buildLaneCountsQuery,
   buildOptionsQuery,
   buildRowsQuery,
   buildTotalsQuery,
@@ -24,6 +25,7 @@ import {
   toBucketValue,
   toCountResult,
   toGroupValue,
+  toLaneCounts,
   toPageResult,
   validateCellEdit,
   validateEditBatch,
@@ -39,6 +41,8 @@ import {
   type GroupHeader,
   type GroupsQuery,
   type GroupsResult,
+  type LaneCount,
+  type LaneCountsInput,
   type OptionSearch,
   type PageResult,
   type QueryState,
@@ -55,6 +59,7 @@ import {
   printExportSql,
   printFacetSql,
   printGroupSql,
+  printLaneCountsSql,
   printOptionsSql,
   printRowsSql,
   printTotalsSql,
@@ -120,6 +125,24 @@ export async function getGridCount(
     signal,
   );
   return toCountResult(Number(row.count), counted.cap);
+}
+
+export async function listLaneCounts(
+  def: SqlGridDef,
+  execute: SqlExecutor,
+  query: QueryState,
+  lanes: string[],
+  signal?: AbortSignal,
+): Promise<LaneCount[]> {
+  const counted = buildLaneCountsQuery(def, query, lanes);
+  const rows = await execute<{ lane: string; count: number }>(
+    printLaneCountsSql(def, counted),
+    signal,
+  );
+  return toLaneCounts(
+    counted,
+    new Map(rows.map((row) => [String(row.lane), Number(row.count)])),
+  );
 }
 
 export async function listGridTotals(
@@ -437,6 +460,14 @@ export function createSqlSource(
       listGridPage(def, execute, query, limit, signal),
     count: ({ exact, ...query }, signal) =>
       getGridCount(def, execute, query, exact, signal),
+    ...(def.laneField !== undefined
+      ? {
+          laneCounts: (
+            { lanes, ...query }: LaneCountsInput,
+            signal: AbortSignal,
+          ) => listLaneCounts(def, execute, query, lanes, signal),
+        }
+      : {}),
     ...(hasTotals
       ? {
           totals: (query, signal) =>

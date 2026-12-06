@@ -192,24 +192,36 @@ describe("the board", () => {
 });
 
 describe("lane counts", () => {
-  const countSource = (exact: boolean[], features = ALL_FEATURES) => ({
+  interface CountCalls {
+    lanes: string[][];
+    filters: QueryState["filters"][];
+    counts: number;
+  }
+
+  const countSource = (calls: CountCalls, features = ALL_FEATURES) => ({
     ...createTestSource(CAPABILITIES, {
       fetchTransitions: async () => [["open", "done"]],
       changeLane: async (id, to) => ({ id, status: to }),
-      fetchCount: async (query, wanted) => {
-        exact.push(wanted);
-        const lane = query.filters.find((filter) => filter.field === "status");
-        const value = lane && "values" in lane ? lane.values[0] : null;
-        const count = ROWS.filter((row) => row.status === value).length;
-        return { count, capped: false };
+      fetchCount: async () => {
+        calls.counts += 1;
+        return { count: 0, capped: false };
+      },
+      fetchLaneCounts: async (query, lanes) => {
+        calls.lanes.push(lanes);
+        calls.filters.push(query.filters);
+        return lanes.map((lane) => ({
+          lane,
+          count: ROWS.filter((row) => row.status === lane).length,
+          capped: false,
+        }));
       },
     }),
     features,
   });
 
-  test("ask the count function, never for an exact count, and follow a move between lanes", async () => {
-    const exact: boolean[] = [];
-    const source = countSource(exact);
+  test("one grouped count answers every lane, with no count per lane, and a move between lanes recounts with that one request", async () => {
+    const calls: CountCalls = { lanes: [], filters: [], counts: 0 };
+    const source = countSource(calls);
     const queries = getLaneQueries(TEST_DEF, BASE, source.capabilities);
     const board = createBoardStore(TEST_DEF, source, queries ?? new Map());
     board.subscribe(() => undefined);
@@ -222,20 +234,28 @@ describe("lane counts", () => {
         ]),
       );
     expect(counts()).toEqual({ open: 2, done: 1 });
-    expect(exact).toEqual([false, false]);
+    expect(calls.lanes).toEqual([["open", "done"]]);
+    expect(calls.filters[0].some((filter) => filter.field === "status")).toBe(
+      false,
+    );
+    expect(calls.counts).toBe(0);
     await board.move({ id: "a", from: "open", to: "done", index: 0 });
     await settle();
-    expect(exact).toHaveLength(4);
+    expect(calls.lanes).toEqual([
+      ["open", "done"],
+      ["open", "done"],
+    ]);
+    expect(calls.counts).toBe(0);
   });
 
-  test("are absent without a count function", async () => {
-    const exact: boolean[] = [];
-    const source = countSource(exact, { ...ALL_FEATURES, count: false });
+  test("are absent without a laneCounts function", async () => {
+    const calls: CountCalls = { lanes: [], filters: [], counts: 0 };
+    const source = countSource(calls, { ...ALL_FEATURES, laneCounts: false });
     const queries = getLaneQueries(TEST_DEF, BASE, source.capabilities);
     const board = createBoardStore(TEST_DEF, source, queries ?? new Map());
     board.subscribe(() => undefined);
     await settle();
-    expect(exact).toEqual([]);
+    expect(calls).toEqual({ lanes: [], filters: [], counts: 0 });
     expect(board.getState().lanes.get("open")?.count).toBeNull();
   });
 });

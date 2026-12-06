@@ -16,6 +16,7 @@ import {
   type ExportQuery,
   type FacetsQuery,
   type GroupsQuery,
+  type LaneCountsQuery,
   type NotCondition,
   type OptionsQuery,
   type OrCondition,
@@ -260,6 +261,19 @@ export function printTotalsRead(
   return {
     select: ["count()", ...sumList(totals.sums)].join(","),
     where: printWhere(def, totals.where),
+    order: [],
+    limit: null,
+  };
+}
+
+// One aggregate counts every lane exactly; the source clamps each lane to the cap, as the SQL source's bounded count stops at it.
+export function printLaneCountsRead(
+  def: BaseGridDef,
+  counts: LaneCountsQuery,
+): PostgrestRead {
+  return {
+    select: `lane:${column(counts.lane)},count()`,
+    where: printWhere(def, counts.where),
     order: [],
     limit: null,
   };

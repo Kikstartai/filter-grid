@@ -5,7 +5,12 @@ import {
   type Condition,
 } from "./condition.ts";
 import { listExportFields } from "./csv.ts";
-import type { CountResult, OptionSearch, PageResult } from "./data-source.ts";
+import type {
+  CountResult,
+  LaneCount,
+  OptionSearch,
+  PageResult,
+} from "./data-source.ts";
 import {
   getField,
   holdsText,
@@ -66,6 +71,13 @@ export interface RowsQuery {
 export interface CountQuery {
   where: Condition;
   cap: number | null;
+}
+
+export interface LaneCountsQuery {
+  where: Condition;
+  lane: string;
+  lanes: string[];
+  cap: number;
 }
 
 export interface TotalsQuery {
@@ -156,6 +168,42 @@ export function buildCountQuery(
   exact = false,
 ): CountQuery {
   return { where: readWhere(def, query), cap: exact ? null : COUNT_CAP };
+}
+
+// Every lane is counted in one request under the query's other filters, each capped as every count is; the lanes asked for take the place of the query's own filter on the lane field, as each lane's rows query does.
+export function buildLaneCountsQuery(
+  def: BaseGridDef,
+  query: QueryState,
+  lanes: string[],
+): LaneCountsQuery {
+  const lane = def.laneField;
+  if (lane === undefined || !getField(def, lane)) {
+    throw new SourceError("unsupported", { feature: "laneCounts" });
+  }
+  const asked = [...new Set(lanes)];
+  return {
+    where: readWhere(def, {
+      ...query,
+      filters: [
+        ...query.filters.filter((filter) => filter.field !== lane),
+        { field: lane, op: "in", values: asked },
+      ],
+    }),
+    lane,
+    lanes: asked,
+    cap: COUNT_CAP,
+  };
+}
+
+// A source answers every lane asked for, a lane with no rows as zero.
+export function toLaneCounts(
+  query: LaneCountsQuery,
+  counted: Map<string, number>,
+): LaneCount[] {
+  return query.lanes.map((lane) => ({
+    lane,
+    ...toCountResult(counted.get(lane) ?? 0, query.cap),
+  }));
 }
 
 export function buildTotalsQuery(

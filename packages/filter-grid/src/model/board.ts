@@ -1,4 +1,4 @@
-import type { CountResult, DataSource } from "./data-source.ts";
+import type { CountResult, DataSource, LaneCount } from "./data-source.ts";
 import type { Listener } from "./store.ts";
 import {
   getLaneField,
@@ -12,7 +12,7 @@ import { listKeptValues } from "./match-row.ts";
 import { isCombineOr } from "./capabilities.ts";
 import { listFixedValues } from "./operators.ts";
 import { createQueryResource, type QueryResource } from "./query-resource.ts";
-import { createQueryStore } from "./query-store.ts";
+import { createQueryStore, type QueryStore } from "./query-store.ts";
 import { isManualOrder, listManualOrder, type RowMove } from "./reorder.ts";
 import { createRowStore, type RowStore } from "./row-store.ts";
 import { SourceError } from "./problems.ts";
@@ -144,6 +144,40 @@ export function getLaneQueries(
   );
 }
 
+function readLaneCount(
+  counted: LaneCount[] | null,
+  lane: string,
+): CountResult | null {
+  const found = counted?.find((item) => item.lane === lane);
+  return found ? { count: found.count, capped: found.capped } : null;
+}
+
+// One count grouped by the lane field answers every lane, so the board asks once per change however many lanes it shows.
+function createLaneCounts(
+  def: BaseGridDef,
+  source: DataSource,
+  laneStore: QueryStore | undefined,
+  lanes: string[],
+): QueryResource<LaneCount[] | null> | null {
+  const field = def.laneField;
+  if (!source.features.laneCounts || !laneStore || field === undefined) {
+    return null;
+  }
+  return createQueryResource<LaneCount[] | null>(
+    laneStore,
+    (query, signal) =>
+      source.fetchLaneCounts(
+        {
+          ...query,
+          filters: query.filters.filter((filter) => filter.field !== field),
+        },
+        lanes,
+        signal,
+      ),
+    { initial: null, keepResult: true },
+  );
+}
+
 function sameLanes(
   current: Map<string, BoardLaneState>,
   next: Map<string, BoardLaneState>,
@@ -153,7 +187,8 @@ function sameLanes(
     return (
       known?.rows === state.rows &&
       known.hasNext === state.hasNext &&
-      known.count === state.count
+      known.count?.count === state.count?.count &&
+      known.count?.capped === state.count?.capped
     );
   });
 }
@@ -165,8 +200,7 @@ export function createBoardStore(
   transitions: [string, string][] | null = null,
 ): BoardStore {
   const rowStores = new Map<string, RowStore>();
-  const counts = new Map<string, QueryResource<CountResult | null>>();
-  for (const [lane, query] of laneQueries) {
+  const laneStores = [...laneQueries].map(([lane, query]) => {
     const laneStore = createQueryStore(
       def,
       source.capabilities,
@@ -174,31 +208,23 @@ export function createBoardStore(
       "board",
     );
     rowStores.set(lane, createRowStore(laneStore, source, LANE_PAGE_SIZE));
-    if (source.features.count) {
-      counts.set(
-        lane,
-        createQueryResource<CountResult | null>(
-          laneStore,
-          (current, signal) => source.fetchCount(current, false, signal),
-          { initial: null, keepResult: true },
-        ),
-      );
-    }
-  }
-  const readLanes = () =>
-    new Map<string, BoardLaneState>(
+    return laneStore;
+  });
+  const counts = createLaneCounts(def, source, laneStores[0], [
+    ...laneQueries.keys(),
+  ]);
+  const readLanes = () => {
+    const counted = counts?.getState().result ?? null;
+    return new Map<string, BoardLaneState>(
       [...rowStores].map(([lane, rowStore]) => {
         const { rows, hasNext } = rowStore.getState();
-        const count = counts.get(lane)?.getState().result ?? null;
-        return [lane, { rows, hasNext, count }];
+        return [lane, { rows, hasNext, count: readLaneCount(counted, lane) }];
       }),
     );
-  const recount = (lanes: string[]) => {
-    if (!started) {
-      return;
-    }
-    for (const lane of new Set(lanes)) {
-      counts.get(lane)?.reload();
+  };
+  const recount = () => {
+    if (started) {
+      counts?.reload();
     }
   };
   const store = createStore<BoardState>({
@@ -233,7 +259,7 @@ export function createBoardStore(
       if (!started) {
         started = true;
         rowStores.forEach((rowStore) => rowStore.subscribe(followLanes));
-        counts.forEach((count) => count.subscribe(followLanes));
+        counts?.subscribe(followLanes);
         if (!transitions) {
           void followTransitions();
         }
@@ -264,14 +290,14 @@ export function createBoardStore(
         if (ordered) {
           rowStores.get(from)?.reload();
           rowStores.get(to)?.reload();
-          recount([from, to]);
+          recount();
         }
         throw error;
       }
       rowStores.get(from)?.removeRow(id);
       rowStores.get(to)?.insertRow(index, updated);
       if (from !== to) {
-        recount([from, to]);
+        recount();
       }
       return updated;
     },

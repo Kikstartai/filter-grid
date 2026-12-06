@@ -41,6 +41,7 @@ import {
   buildExportQuery,
   buildFacetsQuery,
   buildGroupsQuery,
+  buildLaneCountsQuery,
   buildOptionsQuery,
   buildRowsQuery,
   buildTotalsQuery,
@@ -49,6 +50,7 @@ import {
   selectOptions,
   toBucketValue,
   toCountResult,
+  toLaneCounts,
   toPageResult,
   validateExportCount,
   type BucketKey,
@@ -295,6 +297,15 @@ function createRowsFunctions(
       const counted = buildCountQuery(def, query, exact);
       return toCountResult(matching(query, counted.where).length, counted.cap);
     },
+    laneCounts: async ({ lanes, ...query }) => {
+      const counted = buildLaneCountsQuery(def, query, lanes);
+      const tally = new Map<string, number>();
+      for (const row of keep(counted.where)) {
+        const lane = String(row[counted.lane] ?? "");
+        tally.set(lane, (tally.get(lane) ?? 0) + 1);
+      }
+      return toLaneCounts(counted, tally);
+    },
     totals: async (query) => {
       const totalled = buildTotalsQuery(def, query);
       const found = matching(query, totalled.where);
@@ -461,6 +472,7 @@ function createPendingFunctions(
   return {
     rows: async (...args) => (await ready).rows(...args),
     count: async (...args) => (await ready).count(...args),
+    laneCounts: async (...args) => (await ready).laneCounts(...args),
     totals: async (...args) => (await ready).totals(...args),
     facets: async (...args) => (await ready).facets(...args),
     options: async (...args) => (await ready).options(...args),

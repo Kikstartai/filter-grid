@@ -30,7 +30,7 @@ A client grid takes rows:
 </FilterGridProvider>
 ```
 
-A server grid takes your functions; `rows` is required and each of `count`, `totals`, `facets`, `options`, `groups`, `export`, `saveEdits`, `changeLane`, `reorderRow` and `transitions` lights up its feature when you supply it:
+A server grid takes your functions; `rows` is required and each of `count`, `laneCounts`, `totals`, `facets`, `options`, `groups`, `export`, `saveEdits`, `changeLane`, `reorderRow` and `transitions` lights up its feature when you supply it:
 
 ```tsx
 const ORDERS_FUNCTIONS: GridFunctions = {

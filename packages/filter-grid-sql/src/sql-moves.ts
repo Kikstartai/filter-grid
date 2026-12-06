@@ -8,6 +8,7 @@ import {
   RANK_MAGNITUDE_MIN,
   resolveKeyField,
   resolveMoveKeyType,
+  type MoveKeyType,
   SourceError,
   UUID,
   type BaseFieldDef,
@@ -43,6 +44,7 @@ export interface MoveResultRow {
 interface MoveColumns {
   def: SqlGridDef;
   key: BaseFieldDef;
+  keyType: MoveKeyType;
   rank: string | null;
   lane: BaseFieldDef | null;
   transitions: SqlTransitions | null;
@@ -64,19 +66,19 @@ function readColumns(
   def: SqlGridDef,
   transitions: SqlTransitions | null,
 ): MoveColumns {
-  resolveMoveKeyType(def);
+  const keyType = resolveMoveKeyType(def);
   const key = getField(def, resolveKeyField(def)) as BaseFieldDef;
   const lane = getLaneField(def);
   const rank = def.reorderField ?? null;
   if (rank === null && lane === null) {
     throw new SourceError("unsupported", { feature: "moves" });
   }
-  return { def, key, rank, lane, transitions };
+  return { def, key, keyType, rank, lane, transitions };
 }
 
 // The key test is core's isMoveKey printed: the same pattern, so a value the database cannot cast never reaches a cast.
 function printKeyTest(columns: MoveColumns, value: string): string {
-  const type = resolveMoveKeyType(columns.def);
+  const type = columns.keyType;
   switch (type) {
     case "id":
       return `${value} ~* ${literal(UUID.source)}`;

@@ -274,8 +274,8 @@ function createRowsFunctions(
     return (selected as Selection).rows;
   };
   const applyWrites = (given: MoveWrite[]): GridRow[] => {
-    const writes = evaluateMoveChecks(def, given, rows, transitions);
     const byId = new Map(rows.map((row) => [readRowKey(def, row), row]));
+    const writes = evaluateMoveChecks(def, given, byId, transitions);
     const lane = def.laneField;
     const changed = writes.filter(isMoveWriteChange).map((write) => ({
       ...byId.get(write.id),

@@ -14,10 +14,12 @@ const A = "018F4B5E-0000-7000-8000-000000000001";
 const B = "018f4b5e-0000-7000-8000-000000000002";
 const C = "018f4b5e-0000-7000-8000-000000000003";
 const RANKED = { ...TEST_DEF, reorderField: "rank" };
-const ROWS = [
-  { id: A.toLowerCase(), rank: 1, status: "open" },
-  { id: B, rank: 2, status: "done" },
-];
+const ROWS = new Map(
+  [
+    { id: A.toLowerCase(), rank: 1, status: "open" },
+    { id: B, rank: 2, status: "done" },
+  ].map((row) => [row.id, row]),
+);
 const OPEN_TO_DONE: [string, string][] = [["open", "done"]];
 
 function refusalOf(run: () => unknown): { code: string; params: unknown } {

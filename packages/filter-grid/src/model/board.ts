@@ -7,6 +7,7 @@ import {
   type GridRow,
 } from "./grid-def.ts";
 import { listFieldFilters, type QueryState } from "./query-state.ts";
+import { isTransitionAllowed } from "./edits.ts";
 import { createAbortable } from "./load.ts";
 import { listKeptValues } from "./match-row.ts";
 import { isCombineOr } from "./capabilities.ts";
@@ -158,6 +159,7 @@ function readLaneCount(
   return found ? { count: found.count, capped: found.capped } : null;
 }
 
+// An application's own lane functions are handed the board's query without any lane's filter, since each answers every lane.
 function withoutLaneFilter(def: BaseGridDef, query: QueryState): QueryState {
   return {
     ...query,
@@ -331,9 +333,7 @@ export function createBoardStore(
     },
     loadMore: (lane) => rowStores.get(lane)?.loadMore(),
     canMove: (from, to) =>
-      (store.get().transitions ?? []).some(
-        ([start, end]) => start === from && end === to,
-      ),
+      isTransitionAllowed(store.get().transitions ?? [], from, to),
     reorderable,
     move: async ({ id, from, to, index, after = null, before = null }) => {
       const ordered = reorderable && (after !== null || before !== null);

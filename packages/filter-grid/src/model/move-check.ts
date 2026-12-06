@@ -1,13 +1,12 @@
 import { normalizeOperand } from "./condition.ts";
+import { isTransitionAllowed } from "./edits.ts";
 import {
   getField,
   getLaneField,
   getReorderField,
-  readRowKey,
   resolveKeyField,
   type BaseGridDef,
   type GridRow,
-  type GridValue,
 } from "./grid-def.ts";
 import { SourceError } from "./problems.ts";
 import { PAGE_LIMIT_MAX } from "./query-object.ts";
@@ -188,19 +187,11 @@ function isWrite(def: BaseGridDef, value: unknown): value is MoveWrite {
   );
 }
 
-// A lane step is allowed when the transitions hold it; staying in the lane is no step.
-function isAllowedStep(
-  transitions: [string, string][],
-  from: GridValue,
-  to: string,
-): boolean {
-  const known = String(from ?? "");
-  return known === to || transitions.some(([a, b]) => a === known && b === to);
-}
-
 interface MoveContext {
   def: BaseGridDef;
   given: unknown;
+  writes: MoveWrite[];
+  keys: string[] | null;
   rows: Map<string, GridRow>;
   transitions: [string, string][];
 }
@@ -209,18 +200,16 @@ interface Failed {
   value: string;
 }
 
-function listWrites(context: MoveContext): MoveWrite[] {
-  return context.given as MoveWrite[];
-}
-
+// The keys are normalized once, after the key checks hold, since only a valid key normalizes.
 function listKeys(context: MoveContext): string[] {
-  return listWrites(context).map((write) =>
+  context.keys ??= context.writes.map((write) =>
     normalizeRowKey(context.def, write.id),
   );
+  return context.keys;
 }
 
 function validateMoveTest(test: MoveTest, context: MoveContext): Failed | null {
-  const { def, rows } = context;
+  const { def, rows, writes } = context;
   switch (test) {
     case "list": {
       const { given } = context;
@@ -233,15 +222,13 @@ function validateMoveTest(test: MoveTest, context: MoveContext): Failed | null {
     }
     case "lane_field":
       return def.laneField === undefined &&
-        listWrites(context).some((write) => write.lane !== undefined)
+        writes.some((write) => write.lane !== undefined)
         ? { value: "" }
         : null;
-    case "first_key": {
-      const [first] = listWrites(context);
-      return isMoveKey(def, first.id) ? null : { value: first.id };
-    }
+    case "first_key":
+      return isMoveKey(def, writes[0].id) ? null : { value: writes[0].id };
     case "keys":
-      return listWrites(context).every((write) => isMoveKey(def, write.id))
+      return writes.every((write) => isMoveKey(def, write.id))
         ? null
         : { value: "" };
     case "repeated": {
@@ -255,7 +242,7 @@ function validateMoveTest(test: MoveTest, context: MoveContext): Failed | null {
     case "held": {
       const rank = getReorderField(def)?.key;
       const keys = listKeys(context);
-      return listWrites(context).some((write, at) => {
+      return writes.some((write, at) => {
         const row = rows.get(keys[at]);
         return (
           row === undefined ||
@@ -268,16 +255,15 @@ function validateMoveTest(test: MoveTest, context: MoveContext): Failed | null {
     case "step": {
       const lane = getLaneField(def)?.key;
       const keys = listKeys(context);
-      const refused = listWrites(context).find(
-        (write, at) =>
+      const refused = writes.find((write, at) => {
+        const from = lane === undefined ? null : rows.get(keys[at])?.[lane];
+        return (
           lane !== undefined &&
           write.lane !== undefined &&
-          !isAllowedStep(
-            context.transitions,
-            rows.get(keys[at])?.[lane] ?? null,
-            write.lane,
-          ),
-      );
+          String(from ?? "") !== write.lane &&
+          !isTransitionAllowed(context.transitions, from ?? null, write.lane)
+        );
+      });
       return refused?.lane === undefined ? null : { value: refused.lane };
     }
     default: {
@@ -287,17 +273,20 @@ function validateMoveTest(test: MoveTest, context: MoveContext): Failed | null {
   }
 }
 
-// The memory source's evaluation of the move checks: the list is read as JSON, the form every source receives it in, the first check that fails refuses the move, and the writes come back with their keys as Postgres prints them.
+// The memory source's evaluation of the move checks over its rows by key: the list is read as JSON, the form every source receives it in, the first check that fails refuses the move, and the writes come back with their keys as Postgres prints them.
 export function evaluateMoveChecks(
   def: BaseGridDef,
   given: unknown,
-  rows: GridRow[],
+  rows: Map<string, GridRow>,
   transitions: [string, string][],
 ): MoveWrite[] {
+  const read: unknown = JSON.parse(JSON.stringify(given ?? null));
   const context: MoveContext = {
     def,
-    given: JSON.parse(JSON.stringify(given ?? null)),
-    rows: new Map(rows.map((row) => [readRowKey(def, row), row])),
+    given: read,
+    writes: read as MoveWrite[],
+    keys: null,
+    rows,
     transitions,
   };
   for (const check of MOVE_CHECKS) {
@@ -307,5 +296,5 @@ export function evaluateMoveChecks(
     }
   }
   const keys = listKeys(context);
-  return listWrites(context).map((write, at) => ({ ...write, id: keys[at] }));
+  return context.writes.map((write, at) => ({ ...write, id: keys[at] }));
 }

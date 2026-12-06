@@ -111,13 +111,16 @@ export function isLaneEdit(def: BaseGridDef, key: string): boolean {
   return getLaneField(def)?.key === key;
 }
 
-function isTransitionAllowed(
+// One rule for every lane step the browser offers or a source checks: the transitions hold the pair, a blank lane read as empty text.
+export function isTransitionAllowed(
   transitions: [string, string][],
   from: GridValue,
   to: GridValue,
 ): boolean {
+  const start = String(from ?? "");
+  const end = String(to ?? "");
   return transitions.some(
-    ([before, after]) => before === String(from) && after === String(to),
+    ([before, after]) => before === start && after === end,
   );
 }
 

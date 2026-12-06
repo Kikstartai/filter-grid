@@ -174,7 +174,7 @@ export async function planRowMove(
     page.nextCursor !== null,
   );
   if (!second.complete) {
-    throw new SourceError("move_window_too_large", { limit: PAGE_LIMIT_MAX });
+    throw new SourceError("move_window_too_large", { limit: MOVE_WRITES_MAX });
   }
   return validateWriteLimit(second.writes);
 }

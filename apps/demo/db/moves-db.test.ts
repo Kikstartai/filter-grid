@@ -67,6 +67,14 @@ async function listTop(status?: string): Promise<RankRow[]> {
   return rows;
 }
 
+// A board move plans within one lane, so the shared orders may tie across lanes; a move that needs a gap goes after the first row ranked below its next one.
+function findGap(rows: RankRow[]): number {
+  return rows.findIndex(
+    (row, at) =>
+      at + 1 < rows.length && Number(row.rank) < Number(rows[at + 1].rank),
+  );
+}
+
 function toGridRow(row: RankRow): GridRow {
   return { id: row.id, rank: Number(row.rank), status_code: row.status_code };
 }
@@ -177,7 +185,8 @@ describe("the orders' move function writes the list core planned", () => {
     () =>
       asAnonymous(async () => {
         const top = await listTop();
-        const [first, second, , , moving] = top;
+        const at = findGap(top);
+        const [first, second, , , moving] = top.slice(at);
         const writes = await planOn(top, {
           id: moving.id,
           index: 1,
@@ -436,11 +445,16 @@ describe("the orders' move function writes the list core planned", () => {
           ORDERS_SERVER_DEF,
           reader,
           { query: MANUAL, rows: top.map(toGridRow), nextCursor: null },
-          { id: top[4].id, index: 1, after: top[0].id, before: null },
+          {
+            id: top[findGap(top) + 4].id,
+            index: 1,
+            after: top[findGap(top)].id,
+            before: null,
+          },
         );
         const written = await reader.reorderRow(writes);
         expect(written.map((row) => [row.id, row.rank])).toEqual([
-          [top[4].id, writes[0].rank],
+          [top[findGap(top) + 4].id, writes[0].rank],
         ]);
       } finally {
         await client.query("ROLLBACK");

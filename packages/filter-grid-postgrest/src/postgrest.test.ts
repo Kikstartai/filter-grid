@@ -445,8 +445,8 @@ describe("the source", () => {
     });
   });
 
-  test("a facet merges the null and empty-text buckets into one blank bucket", async () => {
-    const { client } = createFakeClient(() => ({
+  test("a facet reads only the named field and merges the null and empty-text buckets into one blank bucket", async () => {
+    const { client, calls } = createFakeClient(() => ({
       data: [
         { value: null, count: 1, amount_sum: 1 },
         { value: "red", count: 2, amount_sum: 2 },
@@ -457,7 +457,7 @@ describe("the source", () => {
     const { facets } = createPostgrestSource(DEF, client, {
       relation: "conformance_rows",
     });
-    const counts = await facets?.(query({}), signal);
+    const counts = await facets?.({ ...query({}), fields: ["tag"] }, signal);
     expect(
       (Array.isArray(counts) ? counts : [])
         .filter((item) => item.field === "tag")
@@ -465,6 +465,9 @@ describe("the source", () => {
     ).toEqual([
       ["_empty", 3, { amount: 4 }],
       ["red", 2, { amount: 2 }],
+    ]);
+    expect(calls.map((call) => call.select)).toEqual([
+      "value:tag,count(),amount_sum:amount.sum()",
     ]);
   });
 

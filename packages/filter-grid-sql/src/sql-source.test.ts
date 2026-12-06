@@ -78,18 +78,24 @@ describe("the functions", () => {
     );
   });
 
-  test("facets count each field with options under the other filters", async () => {
+  test("facets count only the named fields, each under the other filters", async () => {
     const { execute, sent } = recordingExecutor([
       { value: "open", count: 3, total_sum: 0, number_sum: 0 },
     ]);
     const { facets } = createSqlSource(TEST_DEF, execute);
     const counts = (await facets?.(
-      query(TEST_DEF, "f.status.in=open"),
+      { ...query(TEST_DEF, "f.status.in=open"), fields: ["region", "status"] },
       signal,
     )) as FacetCount[];
     expect(counts.map((item) => item.field)).toEqual(["status", "region"]);
     expect(sent[0].text).not.toContain("t.status = ");
     expect(sent[1].text).toContain("t.status = ");
+    await facets?.({ ...query(TEST_DEF, ""), fields: ["region"] }, signal);
+    expect(sent).toHaveLength(3);
+    expect(sent[2].text).toContain("t.region");
+    expect(
+      facets?.({ ...query(TEST_DEF, ""), fields: ["name"] }, signal),
+    ).rejects.toMatchObject({ code: "unknown_field" });
   });
 
   test("a feature the def cannot answer is absent, and edits only with the edit option", () => {

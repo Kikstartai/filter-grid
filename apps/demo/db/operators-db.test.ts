@@ -8,6 +8,7 @@ import {
   encodeQuery,
   EXPORT_CEILING,
   getGroupQuery,
+  listFacetFields,
   type Combinator,
   type Filter,
   type GridRow,
@@ -79,6 +80,8 @@ const DEF: SqlGridDef = offerAll({
     { key: "labels", label: "Labels", type: "array", nullable: true },
   ],
 });
+
+const FACET_FIELDS = listFacetFields(DEF).map((field) => field.key);
 
 function createRandom(seed: number): () => number {
   let state = seed;
@@ -493,8 +496,8 @@ describe("the rest answers as the memory source does", () => {
       filters: [anyOf("category", "doc"), one("size", "gt", "100")],
     };
     const [fromPostgres, fromMemory] = await Promise.all([
-      listFacetCounts(DEF, execute, query),
-      memory.fetchFacets(query, signal),
+      listFacetCounts(DEF, execute, query, FACET_FIELDS),
+      memory.fetchFacets(query, FACET_FIELDS, signal),
     ]);
     const shape = (facets: { value: string; count: number }[]) =>
       facets.map((facet) => [facet.value, facet.count]).sort();

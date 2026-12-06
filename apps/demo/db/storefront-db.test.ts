@@ -49,7 +49,7 @@ describe("GET /api/storefront", () => {
   });
 
   test("facets answers a count for each category", async () => {
-    const { status, body } = await getStorefront("facets", "");
+    const { status, body } = await getStorefront("facets", "facet=category");
     expect(status).toBe(200);
     const values = (body as FacetCount[]).map((facet) => facet.value).sort();
     expect(values).toEqual([

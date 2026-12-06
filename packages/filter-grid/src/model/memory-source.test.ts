@@ -141,7 +141,7 @@ describe("the in-memory source", () => {
     ]);
   });
 
-  test("facet counts follow the other filters, not the facet itself", async () => {
+  test("facet counts follow the other filters, not the facet itself, and count only the named fields", async () => {
     const facets = await source.fetchFacets(
       {
         ...BASE,
@@ -150,8 +150,10 @@ describe("the in-memory source", () => {
           { field: "region", op: "in", values: ["north"] },
         ],
       },
+      ["status"],
       signal,
     );
+    expect(facets.every((facet) => facet.field === "status")).toBe(true);
     expect(
       Object.fromEntries(
         facets
@@ -187,6 +189,7 @@ describe("the in-memory source", () => {
         ...BASE,
         filters: [{ field: "status", op: "in", values: ["open", "done"] }],
       },
+      ["status"],
       signal,
     );
     expect(
@@ -206,6 +209,7 @@ describe("the in-memory source", () => {
           { field: "region", op: "in", values: ["north"] },
         ],
       },
+      ["region", "status"],
       signal,
     );
     const countOf = (field: string, value: string) =>
@@ -231,7 +235,7 @@ describe("the in-memory source", () => {
           fields: TEST_DEF.fields.filter((field) => !field.options),
         },
         ROWS,
-      ).fetchFacets(BASE, signal),
+      ).fetchFacets(BASE, [], signal),
     ).toEqual([]);
   });
 

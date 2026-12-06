@@ -66,7 +66,7 @@ export function FacetPanel({ field: key }: FacetPanelProps) {
   const format = useFormat();
   const query = useQueryState();
   const counted = useFeatures().facets;
-  const facets = useFacetState();
+  const facets = useFacetState(key);
   const refused = useRowsRefused();
   const { dispatch } = useFilterGridActions();
   const anyOf = useFilterOps(key).find((item) => item.op === "in");

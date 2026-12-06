@@ -37,7 +37,8 @@ export async function callGrid(
         { ...query, exact: params.get("exact") === "1" },
         signal,
       ),
-    "/facets": () => functions.facets?.(query, signal),
+    "/facets": () =>
+      functions.facets?.({ ...query, fields: params.getAll("facet") }, signal),
     "/groups": () => functions.groups?.(query, signal),
     "/export": () =>
       functions.export?.(

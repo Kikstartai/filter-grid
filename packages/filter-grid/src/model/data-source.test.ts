@@ -51,7 +51,7 @@ describe("mapping a source's queries", () => {
     await mapped.fetchPage(BASE, 10, signal);
     await mapped.fetchCount(BASE, false, signal);
     await mapped.fetchTotals(BASE, signal);
-    await mapped.fetchFacets(BASE, signal);
+    await mapped.fetchFacets(BASE, ["status"], signal);
     await mapped.fetchGroups(BASE, signal);
     await mapped.fetchExport(BASE, {}, signal);
     expect(seen).toEqual([

@@ -73,6 +73,10 @@ export interface CountInput extends QueryState {
   exact: boolean;
 }
 
+export interface FacetsInput extends QueryState {
+  fields: string[];
+}
+
 export interface ExportInput extends QueryState {
   columns: string[] | null;
 }
@@ -83,7 +87,7 @@ export interface GridFunctions {
   rows: (query: RowsInput, signal: AbortSignal) => Answer<PageResult>;
   count?: (query: CountInput, signal: AbortSignal) => Answer<CountResult>;
   totals?: (query: QueryState, signal: AbortSignal) => Answer<TotalResult[]>;
-  facets?: (query: QueryState, signal: AbortSignal) => Answer<FacetCount[]>;
+  facets?: (query: FacetsInput, signal: AbortSignal) => Answer<FacetCount[]>;
   options?: (
     field: string,
     search: OptionSearch,
@@ -142,6 +146,7 @@ export interface DataSource {
   ) => Promise<TotalResult[]>;
   fetchFacets: (
     query: QueryState,
+    fields: string[],
     signal: AbortSignal,
   ) => Promise<FacetCount[]>;
   fetchOptions: (
@@ -182,7 +187,8 @@ export function mapSourceQueries(
     fetchCount: (query, exact, signal) =>
       source.fetchCount(fetch(query), exact, signal),
     fetchTotals: (query, signal) => source.fetchTotals(fetch(query), signal),
-    fetchFacets: (query, signal) => source.fetchFacets(fetch(query), signal),
+    fetchFacets: (query, fields, signal) =>
+      source.fetchFacets(fetch(query), fields, signal),
     fetchGroups: (query, signal) => source.fetchGroups(fetch(query), signal),
     fetchExport: (query, request, signal) =>
       source.fetchExport(fetch(query), request, signal),
@@ -243,8 +249,10 @@ export function createGridSource(
         count ? answer(count({ ...query, exact }, signal)) : missing("count"),
       fetchTotals: (query, signal) =>
         totals ? answer(totals(query, signal)) : missing("totals"),
-      fetchFacets: (query, signal) =>
-        facets ? answer(facets(query, signal)) : missing("facets"),
+      fetchFacets: (query, fields, signal) =>
+        facets
+          ? answer(facets({ ...query, fields }, signal))
+          : missing("facets"),
       fetchOptions: (field, search, signal) =>
         options ? answer(options(field, search, signal)) : missing("options"),
       fetchGroups: (query, signal) =>

@@ -10,6 +10,7 @@ import {
   getField,
   holdsText,
   isManualOrderField,
+  listFacetFields,
   listTotalFields,
   type BaseFieldDef,
   type BaseGridDef,
@@ -162,6 +163,19 @@ export function buildTotalsQuery(
   query: QueryState,
 ): TotalsQuery {
   return { where: readWhere(def, query), sums: listSums(def) };
+}
+
+// A facet request names the fields its panels show, kept in the def's order; a field without options has no facet.
+export function listFacetQueryFields(
+  def: BaseGridDef,
+  fields: string[],
+): string[] {
+  const facetable = listFacetFields(def).map((field) => field.key);
+  const stray = fields.find((key) => !facetable.includes(key));
+  if (stray !== undefined) {
+    throw new SourceError("unknown_field", { field: stray });
+  }
+  return facetable.filter((key) => fields.includes(key));
 }
 
 // Each field is counted under the other filters and never its own, so a facet shows what picking another of its values would give.

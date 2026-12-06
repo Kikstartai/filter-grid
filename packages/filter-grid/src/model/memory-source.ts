@@ -11,7 +11,6 @@ import {
 import {
   getField,
   getReorderField,
-  listFacetFields,
   listReadFields,
   validateSearchFields,
   type BaseFieldDef,
@@ -46,6 +45,7 @@ import {
   buildRowsQuery,
   buildTotalsQuery,
   compareBuckets,
+  listFacetQueryFields,
   selectOptions,
   toBucketValue,
   toCountResult,
@@ -306,8 +306,8 @@ function createRowsFunctions(
         rows: found.length,
       }));
     },
-    facets: async (query) =>
-      listFacetFields(def).flatMap(({ key }) => {
+    facets: async ({ fields, ...query }) =>
+      listFacetQueryFields(def, fields).flatMap((key) => {
         const faceted = buildFacetsQuery(def, query, key);
         const tallies = new Map<string, FacetTally>();
         for (const row of keep(faceted.where)) {

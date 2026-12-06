@@ -149,7 +149,7 @@ const ORDERS_FUNCTIONS: GridFunctions = {
 | `rows`        | a `RowsInput` (the query plus `limit`), a signal      | `{ rows, nextCursor }`                                  | the table, the list, groups' rows, lanes |
 | `count`       | a `CountInput` (the query plus `exact`), a signal     | `{ count, capped }`                                     | the count, lane counts, Exact count      |
 | `totals`      | the query, a signal                                   | one `{ field, available, sum, rows }` each              | the totals footer, group averages        |
-| `facets`      | the query, a signal                                   | `[{ field, value, count, sums }]`                       | `FacetPanel`                             |
+| `facets`      | a `FacetsInput` (the query plus `fields`), a signal   | `[{ field, value, count, sums }]` for those fields      | `FacetPanel`                             |
 | `options`     | a field, `{ query?, values? }`, a signal              | `[{ value, label }]`                                    | a lookup field's picker and chip labels  |
 | `groups`      | the query, a signal                                   | `{ groups, truncated }`                                 | grouping                                 |
 | `export`      | an `ExportInput` (the query plus `columns`), a signal | the CSV text                                            | `ExportButton`                           |
@@ -546,7 +546,7 @@ The hooks in `@kikstart/filter-grid-react` are complete without `./ui`.
 | `useFeatures`                                     | which optional functions the grid has                                                                                                                 |
 | `useFilterDefs`, `useSortDefs`                    | the provider's filter and sort defs                                                                                                                   |
 | `useRowsState`                                    | the loaded rows, paging status and any refusal                                                                                                        |
-| `useCountState`, `useTotalState`, `useFacetState` | count, total and facet counts, each fetched only once something reads it                                                                              |
+| `useCountState`, `useTotalState`, `useFacetState` | count, total and facet counts, each fetched only once something reads it; `useFacetState(field)` names the field it shows                             |
 | `useFilterChips`                                  | one entry per active filter and the sort                                                                                                              |
 | `useColumns`                                      | column order, widths, visibility and pinning                                                                                                          |
 | `useGridLayout`                                   | the current layout                                                                                                                                    |

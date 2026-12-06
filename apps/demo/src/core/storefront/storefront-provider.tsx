@@ -21,9 +21,13 @@ async function fetchStorefront<T>(
   read: "rows" | "facets",
   query: QueryState,
   signal: AbortSignal,
+  facets: string[] = [],
 ): Promise<T | Problem> {
-  const search = encodeQuery(STOREFRONT_GRID_DEF, query).toString();
-  const response = await fetch(`/api/storefront/${read}?${search}`, {
+  const params = encodeQuery(STOREFRONT_GRID_DEF, query);
+  for (const field of facets) {
+    params.append("facet", field);
+  }
+  const response = await fetch(`/api/storefront/${read}?${params}`, {
     signal,
   });
   if (!response.headers.get("content-type")?.includes("application/json")) {
@@ -34,8 +38,8 @@ async function fetchStorefront<T>(
 
 const STOREFRONT_FUNCTIONS: GridFunctions = {
   rows: (query, signal) => fetchStorefront<PageResult>("rows", query, signal),
-  facets: (query, signal) =>
-    fetchStorefront<FacetCount[]>("facets", query, signal),
+  facets: ({ fields, ...query }, signal) =>
+    fetchStorefront<FacetCount[]>("facets", query, signal, fields),
 };
 
 interface StorefrontProviderProps {

@@ -291,7 +291,7 @@ describe("two grids on one page", () => {
 });
 
 describe("the actions", () => {
-  test("moveRow moves through the board, then reloads the facets, the count and the total", async () => {
+  test("moveRow moves through the board, then reloads the count and the total, and the facets ask nothing with no panel mounted", async () => {
     const calls: string[] = [];
     const memory = createMemorySource(DEF, TEST_ROWS);
     const counting: GridFunctions = {
@@ -340,7 +340,7 @@ describe("the actions", () => {
     });
     expect(moved.status).toBe("done");
     await new Promise((resolve) => setTimeout(resolve, 10));
-    expect(calls).toEqual([`move ${id} done`, "facets", "count", "total"]);
+    expect(calls).toEqual([`move ${id} done`, "count", "total"]);
   });
 });
 

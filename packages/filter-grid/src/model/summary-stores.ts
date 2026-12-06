@@ -10,6 +10,7 @@ import {
   type ResourceGate,
   type ResourceState,
 } from "./query-resource.ts";
+import { listFacetFields } from "./grid-def.ts";
 import type { QueryStore } from "./query-store.ts";
 
 export type CountState = ResourceState<CountResult | null>;
@@ -26,7 +27,10 @@ export interface CountStore extends ResourceStore<CountResult | null> {
 }
 
 export type TotalStore = ResourceStore<TotalResult[]>;
-export type FacetStore = ResourceStore<FacetCount[]>;
+
+export interface FacetStore extends ResourceStore<FacetCount[]> {
+  watch: (field: string) => () => void;
+}
 
 // A feature whose function the application left out asks for nothing.
 export function createCountStore(
@@ -69,16 +73,48 @@ export function createTotalStore(
   );
 }
 
+// Only the fields a mounted panel shows are counted, so a page with no facet panel asks for no facets.
 export function createFacetStore(
   store: QueryStore,
   source: DataSource,
   after?: ResourceGate,
 ): FacetStore {
   const supplied = source.features.facets;
-  return createQueryResource<FacetCount[]>(
+  const watched = new Map<string, number>();
+  const resource = createQueryResource<FacetCount[]>(
     store,
-    async (query, signal) =>
-      supplied ? source.fetchFacets(query, signal) : [],
+    async (query, signal) => {
+      const fields = listFacetFields(store.def)
+        .map((field) => field.key)
+        .filter((key) => watched.has(key));
+      return supplied && fields.length > 0
+        ? source.fetchFacets(query, fields, signal)
+        : [];
+    },
     { initial: [], keepResult: true, after },
   );
+  let started = false;
+  return {
+    getState: resource.getState,
+    subscribe: (listener) => {
+      started = true;
+      return resource.subscribe(listener);
+    },
+    reload: resource.reload,
+    watch: (field) => {
+      const known = watched.get(field) ?? 0;
+      watched.set(field, known + 1);
+      if (known === 0 && started) {
+        resource.reload();
+      }
+      return () => {
+        const left = (watched.get(field) ?? 1) - 1;
+        if (left > 0) {
+          watched.set(field, left);
+        } else {
+          watched.delete(field);
+        }
+      };
+    },
+  };
 }

@@ -942,7 +942,7 @@ async function runRead(
   const query = toConformanceQuery(CONFORMANCE_DEF, item.query);
   if (item.facets) {
     const field = item.facets.field;
-    const facets = await source.fetchFacets(query, signal);
+    const facets = await source.fetchFacets(query, [field], signal);
     return {
       facets: facets
         .filter((facet) => facet.field === field)

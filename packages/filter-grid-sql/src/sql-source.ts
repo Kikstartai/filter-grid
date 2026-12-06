@@ -17,6 +17,7 @@ import {
   normalizeRowKey,
   normalizeRowMove,
   listFacetFields,
+  listFacetQueryFields,
   resolveKeyField,
   selectOptions,
   SourceError,
@@ -145,10 +146,11 @@ export async function listFacetCounts(
   def: SqlGridDef,
   execute: SqlExecutor,
   query: QueryState,
+  fields: string[],
   signal?: AbortSignal,
 ): Promise<FacetCount[]> {
   const perField = await Promise.all(
-    listFacetFields(def).map(async ({ key }) => {
+    listFacetQueryFields(def, fields).map(async (key) => {
       const faceted = buildFacetsQuery(def, query, key);
       const rows = await execute<SummedRow>(
         printFacetSql(def, faceted),
@@ -443,8 +445,8 @@ export function createSqlSource(
       : {}),
     ...(hasFacets
       ? {
-          facets: (query, signal) =>
-            listFacetCounts(def, execute, query, signal),
+          facets: ({ fields, ...query }, signal) =>
+            listFacetCounts(def, execute, query, fields, signal),
         }
       : {}),
     options: (field, search, signal) =>

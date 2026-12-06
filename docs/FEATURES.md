@@ -15,7 +15,7 @@ The library owns no data access. A client grid is given rows and does everything
 - **Options and lookups.** A choice field takes its values from options, or from a lookup that loads them through the application's `options` function as you type.
 - **Count.** How many rows match, counted up to a cap and shown as "10 000+", with an Exact count button when the count is capped.
 - **Totals.** Sums of chosen number fields over every matching row, live.
-- **Facets.** Each value of a field with options, with its count and sums under the other filters, live.
+- **Facets.** Each value of a field with options, with its count and sums under the other filters, live. Only the fields a panel shows are counted.
 - **Grouping.** Group the grid by a choice or text field, up to 200 groups, with live counts and sums; a server grid counts, orders and keeps the largest groups in the database.
 - **Two-level grouping.** Group by two fields, such as Status then Channel; both levels are one live read.
 - **Averages.** Every total also shows its average, the sum over the row count, in the totals row and in every group header; money stays money.

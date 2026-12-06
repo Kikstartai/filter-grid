@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import {
   createGridSource,
+  listFacetFields,
   NO_PERSISTENCE,
   withScope,
   type BaseGridDef,
@@ -112,9 +113,12 @@ function nextTick(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
-// The rows, the count, the totals and the facets load before the render, as they would after the first paint: the wait ends once a tick passes with no store changing.
+// The rows, the count, the totals and the facets load before the render, as they would after the first paint, every facet field watched as a mounted panel would: the wait ends once a tick passes with no store changing.
 export async function loadValue(value: FilterGridContextValue): Promise<void> {
   const { rows, count, total, facet } = value.state;
+  for (const field of listFacetFields(value.meta.def)) {
+    facet.watch(field.key);
+  }
   let changed = true;
   for (const store of [rows, count, total, facet]) {
     store.subscribe(() => {

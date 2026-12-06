@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect } from "react";
+
 import {
   explainUnavailable,
   type Problem,
@@ -173,8 +175,10 @@ export function useTotalState(): TotalState {
   return useStoreValue(total.subscribe, total.getState);
 }
 
-export function useFacetState(): FacetState {
+// A panel names its field while mounted, so the facet request counts only the fields on screen.
+export function useFacetState(field: string): FacetState {
   const { facet } = useFilterGridState();
+  useEffect(() => facet.watch(field), [facet, field]);
   return useStoreValue(facet.subscribe, facet.getState);
 }
 

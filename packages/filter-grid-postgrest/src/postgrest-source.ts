@@ -11,6 +11,7 @@ import {
   encodeCsv,
   getField,
   listFacetFields,
+  listFacetQueryFields,
   normalizeMoveId,
   normalizeRowMove,
   selectOptions,
@@ -30,6 +31,7 @@ import {
   type CountResult,
   type Decimal,
   type FacetCount,
+  type FacetsInput,
   type FieldOption,
   type GridFunctions,
   type GridRow,
@@ -322,11 +324,11 @@ export function createPostgrestSource(
   };
 
   const facets = async (
-    query: QueryState,
+    { fields, ...query }: FacetsInput,
     signal: AbortSignal,
   ): Promise<FacetCount[]> => {
     const perField = await Promise.all(
-      listFacetFields(def).map(async ({ key }) => {
+      listFacetQueryFields(def, fields).map(async (key) => {
         const faceted = buildFacetsQuery(def, query, key);
         const response = await read<AggregateRow[]>(
           printFacetRead(def, faceted),

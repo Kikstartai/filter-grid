@@ -61,5 +61,9 @@ export async function listStorefrontFacets(
   params: URLSearchParams,
   signal: AbortSignal,
 ): Promise<FacetCount[]> {
-  return source.fetchFacets(decodeStorefrontQuery(params), signal);
+  return source.fetchFacets(
+    decodeStorefrontQuery(params),
+    params.getAll("facet"),
+    signal,
+  );
 }

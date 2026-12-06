@@ -320,7 +320,10 @@ describe("counts and totals", () => {
     const faceted = recordingExecutor([
       { value: "open", count: 3, total_sum: 30, number_sum: 3 },
     ]);
-    const facets = await listFacetCounts(TEST_DEF, faceted.execute, BASE);
+    const facets = await listFacetCounts(TEST_DEF, faceted.execute, BASE, [
+      "status",
+      "region",
+    ]);
     expect(faceted.sent).toHaveLength(2);
     expect(facets).toEqual([
       {
@@ -354,7 +357,9 @@ describe("counts and totals", () => {
       { field: "total", available: true, sum: 1, rows: 7 },
       { field: "number", available: true, sum: 2, rows: 7 },
     ]);
-    expect(await listFacetCounts(TEST_DEF, execute, BASE)).toHaveLength(2);
+    expect(
+      await listFacetCounts(TEST_DEF, execute, BASE, ["status", "region"]),
+    ).toHaveLength(2);
     expect(
       (await listGridGroups(TEST_DEF, execute, { ...BASE, group: ["status"] }))
         .groups,

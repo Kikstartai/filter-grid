@@ -265,7 +265,7 @@ describe("reads the demo route answers", () => {
         "?q=smith",
         "?f.region.in=gauteng&f.channel.in=web&match=any",
         "/count?exact=1&f.status_code.in=failed",
-        "/facets?f.status_code.in=failed",
+        "/facets?f.status_code.in=failed&facet=status_code",
         "/groups?group=status_code&f.status_code.in=failed",
       ]) {
         expect([path, (await get(ORDERS_SERVER_DEF, path)).ok]).toEqual([
@@ -345,7 +345,9 @@ describe("summaries run live", () => {
           rows: rows[0].count,
         },
       ]);
-      const facets = await listFacetCounts(OPEN, execute, query);
+      const facets = await listFacetCounts(OPEN, execute, query, [
+        "status_code",
+      ]);
       const live = await client.query<{ value: string; count: number }>(
         "SELECT status_code AS value, count(*)::float8 AS count FROM orders WHERE channel = 'phone' GROUP BY status_code",
       );

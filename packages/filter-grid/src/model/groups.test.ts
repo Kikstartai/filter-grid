@@ -261,6 +261,11 @@ describe("the query of one group", () => {
         header("c", 7),
       ]).map((group) => group.value),
     ).toEqual(["c", "a", "b"]);
+    expect(
+      sortGroups(DEF, "name", [header(BLANK_GROUP, 2), header("a", 2)]).map(
+        (group) => group.value,
+      ),
+    ).toEqual(["a", BLANK_GROUP]);
   });
 
   test("past the limit the largest groups are kept, ties by value in the field's sort order, whatever order the options give", () => {

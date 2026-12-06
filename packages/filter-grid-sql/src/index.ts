@@ -11,12 +11,7 @@ export {
   type SqlExecutor,
   type SqlSourceOptions,
 } from "./sql-source.ts";
-export {
-  DEFAULT_SQL_LIMITS,
-  resolveSqlLimits,
-  type SqlGridDef,
-  type SqlLimits,
-} from "./sql-def.ts";
+export { type SqlGridDef } from "./sql-def.ts";
 export {
   buildMoveSql,
   buildTransitionsSql,
@@ -42,7 +37,7 @@ export type {
 } from "./sql-write.ts";
 export {
   identifier,
-  isIdentifier,
+  quoteName,
   type SqlLookup,
   type SqlQuery,
   type SqlValue,

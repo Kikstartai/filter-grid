@@ -36,7 +36,7 @@ describe("buildGroupSql", () => {
       filters: [{ field: "status", op: "in", values: ["open"] }],
     });
     expect(sql.text).toBe(
-      "SELECT NULLIF(t.region, '')::text AS value, count(*)::float8 AS count, coalesce(sum(t.total), 0)::float8 AS total_sum, coalesce(sum(t.number), 0)::float8 AS number_sum FROM things t WHERE t.status = $1::text GROUP BY NULLIF(t.region, '') ORDER BY count(*) DESC, NULLIF(t.region, '') COLLATE pg_c_utf8 ASC NULLS LAST LIMIT 201",
+      "SELECT NULLIF(t.region, '')::text AS value, count(*)::float8 AS count, coalesce(sum(t.total), 0)::float8 AS total_sum, coalesce(sum(t.number), 0)::float8 AS number_sum FROM \"things\" t WHERE t.status = $1::text GROUP BY NULLIF(t.region, '') ORDER BY count(*) DESC, NULLIF(t.region, '') COLLATE pg_c_utf8 ASC NULLS LAST LIMIT 201",
     );
     expect(sql.values).toEqual(["open"]);
   });

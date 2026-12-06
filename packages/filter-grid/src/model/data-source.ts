@@ -5,7 +5,7 @@ import {
 import { CSV_BOM, type ExportRequest } from "./csv.ts";
 import type { CellEdit, SaveEditsResult } from "./edits.ts";
 import {
-  validateSearchFields,
+  validateGridDef,
   type BaseGridDef,
   type FieldOption,
   type GridRow,
@@ -266,7 +266,7 @@ export function createGridSource(
   functions: GridFunctions,
   { holdsAllRows = false, timeZone }: GridSourceOptions = {},
 ): DataSource {
-  const unsearchable = validateSearchFields(def);
+  const unsearchable = validateGridDef(def);
   if (unsearchable) {
     throw new SourceError(unsearchable.code, unsearchable.params);
   }

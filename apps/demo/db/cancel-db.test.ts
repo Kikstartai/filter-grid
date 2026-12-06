@@ -141,7 +141,6 @@ const SLEEPY_DEF: SqlGridDef = {
   relation: "qg_sleepy",
   fields: [{ key: "id", label: "Id", type: "integer", sortable: true }],
   defaultSort: [{ field: "id", direction: "asc" }],
-  statementTimeoutMs: TIMEOUT_MS,
 };
 
 function readSleepy(execute: SqlExecutor, signal: AbortSignal) {
@@ -175,7 +174,7 @@ describe("the grid's statement timeout", () => {
       readSleepy(execute, new AbortController().signal),
     ).rejects.toMatchObject({
       code: "query_timeout",
-      params: { ms: TIMEOUT_MS },
+      params: {},
     });
     expect(performance.now() - started).toBeLessThan(CANCELED_WITHIN_MS);
   }, 30_000);

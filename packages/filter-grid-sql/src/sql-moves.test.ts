@@ -54,7 +54,7 @@ describe("board moves in SQL", () => {
       "AND (SELECT s.failed FROM shape s) IS NULL\n  ORDER BY t.id\n  FOR UPDATE OF t",
     );
     expect(text).toContain("f.held_rank IS DISTINCT FROM f.expected");
-    expect(text).toContain("FROM steps x");
+    expect(text).toContain('FROM "steps" x');
     expect(text).toContain(
       "k.rank IS DISTINCT FROM k.expected OR k.lane IS NOT NULL",
     );
@@ -81,7 +81,7 @@ describe("board moves in SQL", () => {
     const { text } = buildMoveSql(TEST_DEF, [], null);
     expect(text).toContain("NULL::numeric AS rank");
     expect(text).not.toContain("held_rank IS DISTINCT FROM");
-    expect(text).toContain("SET status = coalesce(k.lane, t.status::text)");
+    expect(text).toContain('SET "status" = coalesce(k.lane, t.status::text)');
   });
 
   test("a lane is written in its column's own type, so a lane column that is not text takes the move", () => {
@@ -92,7 +92,7 @@ describe("board moves in SQL", () => {
       ),
     };
     expect(buildMoveSql(def, [], null).text).toContain(
-      "SET status = (coalesce(k.lane, t.status::text))::bigint",
+      'SET "status" = (coalesce(k.lane, t.status::text))::bigint',
     );
   });
 
@@ -137,19 +137,21 @@ describe("board moves in SQL", () => {
     );
     expect(sql).toContain(shared);
     expect(sql).toContain(
-      "CREATE OR REPLACE FUNCTION move_rows(writes jsonb)\nRETURNS SETOF rows_grid\nLANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp",
+      'CREATE OR REPLACE FUNCTION "move_rows"(writes jsonb)\nRETURNS SETOF "rows_grid"\nLANGUAGE plpgsql SECURITY DEFINER SET search_path = "public", pg_temp',
     );
     expect(sql).toContain("INTO refused_code, refused_params, written_keys");
     expect(sql).toContain(
       "RAISE EXCEPTION USING MESSAGE = refused_code, DETAIL = refused_params::text",
     );
     expect(sql).toContain(
-      "RETURN QUERY SELECT g.* FROM rows_grid g WHERE g.id = ANY(written_keys)",
+      'RETURN QUERY SELECT g.* FROM "rows_grid" g WHERE g.id = ANY(written_keys)',
     );
     expect(sql).toContain(
-      "REVOKE ALL ON FUNCTION move_rows(jsonb) FROM PUBLIC;",
+      'REVOKE ALL ON FUNCTION "move_rows"(jsonb) FROM PUBLIC;',
     );
-    expect(sql).toContain("GRANT EXECUTE ON FUNCTION move_rows(jsonb) TO web;");
+    expect(sql).toContain(
+      'GRANT EXECUTE ON FUNCTION "move_rows"(jsonb) TO "web";',
+    );
   });
 
   test("a lane option that would close the function's dollar quote picks another tag", () => {
@@ -174,7 +176,7 @@ describe("board moves in SQL", () => {
 
   test("transitions are read from the application's relation", () => {
     expect(buildTransitionsSql(TRANSITIONS).text).toBe(
-      `SELECT x.from_status::text AS "from", x.to_status::text AS "to" FROM steps x`,
+      `SELECT x.from_status::text AS "from", x.to_status::text AS "to" FROM \"steps\" x`,
     );
   });
 

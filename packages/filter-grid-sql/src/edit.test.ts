@@ -80,7 +80,7 @@ describe("saveEdits", () => {
     ]);
     expect(text).toContain("FOR UPDATE OF t");
     expect(text).toContain("ORDER BY t.id");
-    expect(text).toContain("UPDATE things AS t SET");
+    expect(text).toContain('UPDATE "things" AS t SET');
     expect(text).not.toContain("Hello");
   });
 
@@ -152,9 +152,9 @@ describe("the edit statement", () => {
   }).text;
 
   test("the key and the manual-order field are never written, even when listed", () => {
-    expect(sql).toContain("name = CASE WHEN r.vals ? 'name'");
-    expect(sql).not.toContain("id = CASE WHEN r.vals");
-    expect(sql).not.toContain("position = CASE WHEN r.vals");
+    expect(sql).toContain("\"name\" = CASE WHEN r.vals ? 'name'");
+    expect(sql).not.toContain('"id" = CASE WHEN r.vals');
+    expect(sql).not.toContain('"position" = CASE WHEN r.vals');
   });
 
   test("each cell's value is checked by core's cell checks, with their codes", () => {
@@ -172,7 +172,7 @@ describe("the edit statement", () => {
 
   test("a lane edit runs the move's lane step over the transitions", () => {
     expect(sql).toContain(
-      "EXISTS (SELECT 1 FROM transitions x WHERE x.from_status::text = coalesce(k.expected #>> '{}', '')",
+      "EXISTS (SELECT 1 FROM \"transitions\" x WHERE x.from_status::text = coalesce(k.expected #>> '{}', '')",
     );
   });
 
@@ -226,7 +226,7 @@ describe("the edit statement", () => {
     const shared = sql.slice(0, sql.lastIndexOf("SELECT CASE s.failed"));
     expect(fn).toContain(shared);
     expect(fn).toContain(
-      "CREATE OR REPLACE FUNCTION edit_rows(edits jsonb)\nRETURNS jsonb",
+      'CREATE OR REPLACE FUNCTION "edit_rows"(edits jsonb)\nRETURNS jsonb',
     );
     expect(fn).toContain(
       "INTO refused_code, refused_params, failures, written_keys",
@@ -234,6 +234,8 @@ describe("the edit statement", () => {
     expect(fn).toContain(
       "RAISE EXCEPTION USING MESSAGE = refused_code, DETAIL = refused_params::text",
     );
-    expect(fn).toContain("GRANT EXECUTE ON FUNCTION edit_rows(jsonb) TO web;");
+    expect(fn).toContain(
+      'GRANT EXECUTE ON FUNCTION "edit_rows"(jsonb) TO "web";',
+    );
   });
 });

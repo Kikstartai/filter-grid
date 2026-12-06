@@ -5,13 +5,12 @@ import {
 } from "./cell-value.ts";
 import {
   getSortField,
-  resolveKeyField,
   type BaseFieldDef,
   type BaseGridDef,
   type GridRow,
   type SortState,
 } from "./grid-def.ts";
-import { toOrderTerm, type OrderTerm } from "./paging.ts";
+import { listOrderTerms, type OrderTerm } from "./paging.ts";
 
 interface SortKey {
   field: BaseFieldDef;
@@ -78,21 +77,8 @@ export function sortRows(
   sort: SortState[],
 ): GridRow[] {
   const known = sort.filter((item) => getSortField(def, item.field) !== null);
-  const [lead] = known;
-  if (!lead) {
+  if (known.length === 0) {
     return rows;
   }
-  const key = getSortField(def, resolveKeyField(def));
-  const order = [
-    ...known,
-    ...(key ? [{ field: key.key, direction: lead.direction }] : []),
-  ];
-  return orderRows(
-    def,
-    rows,
-    order.map((item) => {
-      const field = getSortField(def, item.field) as BaseFieldDef;
-      return toOrderTerm({ field, direction: item.direction });
-    }),
-  );
+  return orderRows(def, rows, listOrderTerms(def, { sort: known }));
 }

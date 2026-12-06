@@ -46,7 +46,7 @@ import {
   type MoveWrite,
   type SaveEditsResult,
   type TotalResult,
-  validateSearchFields,
+  validateGridDef,
 } from "@kikstart/filter-grid";
 
 import {
@@ -64,7 +64,7 @@ import {
   type SqlLookup,
   type SqlQuery,
 } from "./sql.ts";
-import { resolveSqlLimits, type SqlGridDef } from "./sql-def.ts";
+import type { SqlGridDef } from "./sql-def.ts";
 import {
   buildEditSql,
   readEditResult,
@@ -261,12 +261,12 @@ export interface SqlSourceOptions {
   exportCeiling?: number;
 }
 
-function withTimeoutProblem(execute: SqlExecutor, ms: number): SqlExecutor {
+function withTimeoutProblem(execute: SqlExecutor): SqlExecutor {
   return async <T extends object>(sql: SqlQuery, signal?: AbortSignal) => {
     try {
       return await execute<T>(sql, signal);
     } catch (error) {
-      throw toTimeoutProblem(error, signal?.aborted ?? false, ms) ?? error;
+      throw toTimeoutProblem(error, signal?.aborted ?? false) ?? error;
     }
   };
 }
@@ -367,12 +367,11 @@ export function createSqlSource(
   given: SqlExecutor,
   { edit, lookups = {}, exportCeiling }: SqlSourceOptions = {},
 ): GridFunctions {
-  const unsearchable = validateSearchFields(def);
+  const unsearchable = validateGridDef(def);
   if (unsearchable) {
     throw new SourceError(unsearchable.code, unsearchable.params);
   }
-  const limits = resolveSqlLimits(def);
-  const execute = withTimeoutProblem(given, limits.statementTimeoutMs);
+  const execute = withTimeoutProblem(given);
   const hasTotals = (def.totalFields ?? []).length > 0;
   const hasFacets = listFacetFields(def).length > 0;
   return {

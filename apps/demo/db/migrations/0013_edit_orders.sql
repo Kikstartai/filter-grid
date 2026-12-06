@@ -1,7 +1,7 @@
 -- Generated from ORDERS_SERVER_DEF by the SQL package (bun run db:write-functions): change the def or the SQL package and regenerate, never this file.
-CREATE OR REPLACE FUNCTION edit_orders(edits jsonb)
+CREATE OR REPLACE FUNCTION "edit_orders"(edits jsonb)
 RETURNS jsonb
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $function$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = "public", pg_temp AS $function$
 DECLARE
   refused_code text;
   refused_params jsonb;
@@ -36,7 +36,7 @@ WITH given AS (
 ), shape AS (
   SELECT CASE WHEN NOT (coalesce(jsonb_typeof((SELECT g.v FROM given g)) = 'array', false) AND coalesce(bool_and(k.typed), true)) THEN 0 WHEN count(*) > 500 THEN 1 WHEN coalesce(bool_or(k.key IS NULL), false) THEN 2 WHEN coalesce(bool_or(k.repeat), false) THEN 3 WHEN NOT coalesce(bool_and(k.shaped), true) THEN 4 END AS failed, CASE WHEN NOT (coalesce(jsonb_typeof((SELECT g.v FROM given g)) = 'array', false) AND coalesce(bool_and(k.typed), true)) THEN NULL::text WHEN count(*) > 500 THEN NULL::text WHEN coalesce(bool_or(k.key IS NULL), false) THEN NULL::text WHEN coalesce(bool_or(k.repeat), false) THEN (array_agg(k.field ORDER BY k.at) FILTER (WHERE k.repeat))[1] WHEN NOT coalesce(bool_and(k.shaped), true) THEN (array_agg(k.field ORDER BY k.at) FILTER (WHERE NOT k.shaped))[1] END AS value FROM k
 ), locked AS (
-  SELECT t.* FROM orders t
+  SELECT t.* FROM "orders" t
   WHERE t.id IN (SELECT k.key FROM k) AND (SELECT s.failed FROM shape s) IS NULL
   ORDER BY t.id
   FOR UPDATE OF t
@@ -47,14 +47,14 @@ WITH given AS (
     CASE
       WHEN NOT k.field = ANY(ARRAY['status_code', 'priority', 'assignee', 'item_count', 'note']::text[]) THEN 'not_editable'
       WHEN k.value_failed IS NOT NULL THEN CASE k.field WHEN 'status_code' THEN CASE k.value_failed WHEN -1 THEN 'required' WHEN 0 THEN 'wrong_type' WHEN 1 THEN 'not_an_option' END WHEN 'priority' THEN CASE k.value_failed WHEN -1 THEN 'required' WHEN 0 THEN 'wrong_type' WHEN 1 THEN 'not_an_option' END WHEN 'assignee' THEN CASE k.value_failed WHEN -1 THEN 'required' WHEN 0 THEN 'wrong_type' WHEN 1 THEN 'not_an_option' END WHEN 'item_count' THEN CASE k.value_failed WHEN -1 THEN 'required' WHEN 0 THEN 'wrong_type' END WHEN 'note' THEN CASE k.value_failed WHEN -1 THEN 'required' WHEN 0 THEN 'wrong_type' WHEN 1 THEN 'too_long' END ELSE NULL::text END
-      WHEN k.field = 'status_code' AND NOT (coalesce(k.expected #>> '{}', '') = coalesce(k.value #>> '{}', '') OR EXISTS (SELECT 1 FROM order_status_transitions x WHERE x.from_code::text = coalesce(k.expected #>> '{}', '') AND x.to_code::text = coalesce(k.value #>> '{}', ''))) THEN 'transition_refused'
+      WHEN k.field = 'status_code' AND NOT (coalesce(k.expected #>> '{}', '') = coalesce(k.value #>> '{}', '') OR EXISTS (SELECT 1 FROM "order_status_transitions" x WHERE x.from_code::text = coalesce(k.expected #>> '{}', '') AND x.to_code::text = coalesce(k.value #>> '{}', ''))) THEN 'transition_refused'
       WHEN l.id IS NULL THEN 'unknown_row'
       WHEN CASE k.field WHEN 'status_code' THEN l.status_code IS DISTINCT FROM (k.expected #>> '{}') WHEN 'priority' THEN l.priority IS DISTINCT FROM (k.expected #>> '{}') WHEN 'assignee' THEN l.assignee IS DISTINCT FROM (k.expected #>> '{}') WHEN 'item_count' THEN l.item_count IS DISTINCT FROM (k.expected #>> '{}')::bigint WHEN 'note' THEN coalesce(l.note, '') IS DISTINCT FROM coalesce((k.expected #>> '{}'), '') ELSE false END THEN 'conflict'
     END AS code,
     CASE
       WHEN NOT k.field = ANY(ARRAY['status_code', 'priority', 'assignee', 'item_count', 'note']::text[]) THEN '{}'::jsonb
       WHEN k.value_failed IS NOT NULL THEN CASE k.field WHEN 'status_code' THEN CASE k.value_failed WHEN 0 THEN '{}'::jsonb WHEN 1 THEN '{}'::jsonb ELSE '{}'::jsonb END WHEN 'priority' THEN CASE k.value_failed WHEN 0 THEN '{}'::jsonb WHEN 1 THEN '{}'::jsonb ELSE '{}'::jsonb END WHEN 'assignee' THEN CASE k.value_failed WHEN 0 THEN '{}'::jsonb WHEN 1 THEN '{}'::jsonb ELSE '{}'::jsonb END WHEN 'item_count' THEN CASE k.value_failed WHEN 0 THEN '{}'::jsonb ELSE '{}'::jsonb END WHEN 'note' THEN CASE k.value_failed WHEN 0 THEN '{}'::jsonb WHEN 1 THEN '{"max":2000}'::jsonb ELSE '{}'::jsonb END ELSE '{}'::jsonb END
-      WHEN k.field = 'status_code' AND NOT (coalesce(k.expected #>> '{}', '') = coalesce(k.value #>> '{}', '') OR EXISTS (SELECT 1 FROM order_status_transitions x WHERE x.from_code::text = coalesce(k.expected #>> '{}', '') AND x.to_code::text = coalesce(k.value #>> '{}', ''))) THEN jsonb_build_object('to', coalesce(k.value #>> '{}', ''))
+      WHEN k.field = 'status_code' AND NOT (coalesce(k.expected #>> '{}', '') = coalesce(k.value #>> '{}', '') OR EXISTS (SELECT 1 FROM "order_status_transitions" x WHERE x.from_code::text = coalesce(k.expected #>> '{}', '') AND x.to_code::text = coalesce(k.value #>> '{}', ''))) THEN jsonb_build_object('to', coalesce(k.value #>> '{}', ''))
       ELSE '{}'::jsonb
     END AS params,
     CASE k.field WHEN 'status_code' THEN to_jsonb(l.status_code) WHEN 'priority' THEN to_jsonb(l.priority) WHEN 'assignee' THEN to_jsonb(l.assignee) WHEN 'item_count' THEN to_jsonb(l.item_count::float8) WHEN 'note' THEN to_jsonb(l.note) ELSE NULL::jsonb END AS current
@@ -69,7 +69,7 @@ WITH given AS (
 ), r AS (
   SELECT k.key, jsonb_object_agg(k.field, k.value) AS vals FROM k WHERE k.key IS NOT NULL AND k.field IS NOT NULL GROUP BY k.key
 ), written AS (
-  UPDATE orders AS t SET status_code = CASE WHEN r.vals ? 'status_code' THEN (r.vals->'status_code' #>> '{}') ELSE t.status_code END, priority = CASE WHEN r.vals ? 'priority' THEN (r.vals->'priority' #>> '{}') ELSE t.priority END, assignee = CASE WHEN r.vals ? 'assignee' THEN (r.vals->'assignee' #>> '{}') ELSE t.assignee END, item_count = CASE WHEN r.vals ? 'item_count' THEN (r.vals->'item_count' #>> '{}')::bigint ELSE t.item_count END, note = CASE WHEN r.vals ? 'note' THEN (r.vals->'note' #>> '{}') ELSE t.note END
+  UPDATE "orders" AS t SET "status_code" = CASE WHEN r.vals ? 'status_code' THEN (r.vals->'status_code' #>> '{}') ELSE t.status_code END, "priority" = CASE WHEN r.vals ? 'priority' THEN (r.vals->'priority' #>> '{}') ELSE t.priority END, "assignee" = CASE WHEN r.vals ? 'assignee' THEN (r.vals->'assignee' #>> '{}') ELSE t.assignee END, "item_count" = CASE WHEN r.vals ? 'item_count' THEN (r.vals->'item_count' #>> '{}')::bigint ELSE t.item_count END, "note" = CASE WHEN r.vals ? 'note' THEN (r.vals->'note' #>> '{}') ELSE t.note END
   FROM r
   WHERE t.id = r.key
     AND (SELECT s.failed FROM shape s) IS NULL
@@ -85,8 +85,8 @@ FROM shape s;
   IF failures IS NOT NULL THEN
     RETURN jsonb_build_object('saved', false, 'failures', failures);
   END IF;
-  RETURN jsonb_build_object('saved', true, 'rows', coalesce((SELECT jsonb_agg(to_jsonb(g)) FROM orders_grid g WHERE g.id = ANY(written_keys)), '[]'::jsonb));
+  RETURN jsonb_build_object('saved', true, 'rows', coalesce((SELECT jsonb_agg(to_jsonb(g)) FROM "orders_grid" g WHERE g.id = ANY(written_keys)), '[]'::jsonb));
 END
 $function$;
 
-REVOKE ALL ON FUNCTION edit_orders(jsonb) FROM PUBLIC;
+REVOKE ALL ON FUNCTION "edit_orders"(jsonb) FROM PUBLIC;

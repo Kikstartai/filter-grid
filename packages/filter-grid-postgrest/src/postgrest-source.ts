@@ -53,7 +53,7 @@ import {
   type MoveWrite,
   type SaveEditsResult,
   type TotalResult,
-  validateSearchFields,
+  validateGridDef,
 } from "@kikstart/filter-grid";
 
 import {
@@ -141,7 +141,6 @@ export interface PostgrestTransitions {
 
 export interface PostgrestSourceOptions {
   relation: string;
-  statementTimeoutMs?: number;
   exportCeiling?: number;
   changeLane?: { rpc: string };
   reorderRow?: { rpc: string };
@@ -163,8 +162,8 @@ function parseDetails(details: string | null | undefined): unknown {
 }
 
 // A function that refuses raises its code as the message and its params as JSON in the detail.
-function toSourceError(error: PostgrestError, timeoutMs: number): SourceError {
-  const timedOut = toTimeoutProblem(error, false, timeoutMs);
+function toSourceError(error: PostgrestError): SourceError {
+  const timedOut = toTimeoutProblem(error, false);
   if (timedOut) {
     return timedOut;
   }
@@ -213,14 +212,10 @@ function applyClauses<T>(
   return builder;
 }
 
-function createReader(
-  client: PostgrestClient,
-  relation: string,
-  timeoutMs: number,
-): Reader {
+function createReader(client: PostgrestClient, relation: string): Reader {
   const answer = <T>(response: PostgrestResponse<T>): T => {
     if (response.error) {
-      throw toSourceError(response.error, timeoutMs);
+      throw toSourceError(response.error);
     }
     return response.data as T;
   };
@@ -292,12 +287,11 @@ export function createPostgrestSource(
   client: PostgrestClient,
   options: PostgrestSourceOptions,
 ): GridFunctions {
-  const unsearchable = validateSearchFields(def);
+  const unsearchable = validateGridDef(def);
   if (unsearchable) {
     throw new SourceError(unsearchable.code, unsearchable.params);
   }
-  const timeoutMs = options.statementTimeoutMs ?? 0;
-  const { read, answer } = createReader(client, options.relation, timeoutMs);
+  const { read, answer } = createReader(client, options.relation);
   const call = async <T>(fn: string, args: Record<string, unknown>) =>
     answer((await client.rpc(fn, args)) as PostgrestResponse<T>);
 

@@ -17,7 +17,13 @@ import {
   type ProblemParams,
 } from "@kikstart/filter-grid";
 
-import { identifier, selectList, SQL_CASTS, type SqlQuery } from "./sql.ts";
+import {
+  identifier,
+  quoteName,
+  selectList,
+  SQL_CASTS,
+  type SqlQuery,
+} from "./sql.ts";
 import type { SqlGridDef } from "./sql-def.ts";
 import {
   literal,
@@ -162,10 +168,10 @@ function printRefusal(): { code: string; params: string } {
 }
 
 // The lane travels as text and is cast back to its column's type, as an edit casts it.
-function printLaneSet(column: string, lane: BaseFieldDef): string {
+function printLaneSet(lane: BaseFieldDef): string {
   const cast = SQL_CASTS[lane.type];
-  const value = `coalesce(k.lane, t.${column}::text)`;
-  return `${column} = ${cast === "text" ? value : `(${value})::${cast}`}`;
+  const value = `coalesce(k.lane, t.${identifier(lane.key)}::text)`;
+  return `${quoteName(lane.key)} = ${cast === "text" ? value : `(${value})::${cast}`}`;
 }
 
 // The checks are core's MOVE_CHECKS printed in their order; every cast waits on the test that makes it safe, so any input is answered with a refusal and never a database error, and rows are locked only once the list itself holds.
@@ -175,14 +181,14 @@ function printMoveStatement(
   into: string,
 ): string {
   const { def, key, rank, lane } = columns;
-  const table = identifier(def.relation);
+  const table = quoteName(def.relation);
   const keyColumn = identifier(key.key);
   const rankColumn = rank === null ? null : identifier(rank);
   const laneColumn = lane === null ? null : identifier(lane.key);
   const refusal = printRefusal();
   const sets = [
-    ...(rankColumn === null ? [] : [`${rankColumn} = k.rank`]),
-    ...(lane === null ? [] : [printLaneSet(identifier(lane.key), lane)]),
+    ...(rank === null ? [] : [`${quoteName(rank)} = k.rank`]),
+    ...(lane === null ? [] : [printLaneSet(lane)]),
   ];
   return `WITH given AS (
   SELECT $1::jsonb AS v
@@ -268,8 +274,8 @@ export function printMoveFunctionSql(
   options: WriteFunctionOptions,
 ): string {
   const columns = readColumns(def, options.transitions);
-  const name = identifier(options.name);
-  const returns = identifier(options.returns);
+  const name = quoteName(options.name);
+  const returns = quoteName(options.returns);
   const keyColumn = identifier(columns.key.key);
   const statement = printMoveStatement(
     columns,
@@ -279,7 +285,7 @@ export function printMoveFunctionSql(
   const quote = pickDollarQuote(statement);
   return `CREATE OR REPLACE FUNCTION ${name}(writes jsonb)
 RETURNS SETOF ${returns}
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = ${identifier(options.schema)}, pg_temp AS ${quote}
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = ${quoteName(options.schema)}, pg_temp AS ${quote}
 DECLARE
   refused_code text;
   refused_params jsonb;
@@ -298,7 +304,7 @@ ${printGrants(name, options.roles)}`;
 
 export function buildTransitionsSql(transitions: SqlTransitions): SqlQuery {
   return {
-    text: `SELECT x.${identifier(transitions.from)}::text AS "from", x.${identifier(transitions.to)}::text AS "to" FROM ${identifier(transitions.relation)} x`,
+    text: `SELECT x.${identifier(transitions.from)}::text AS "from", x.${identifier(transitions.to)}::text AS "to" FROM ${quoteName(transitions.relation)} x`,
     values: [],
   };
 }

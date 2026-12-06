@@ -162,13 +162,13 @@ describe("the board", () => {
     const source = {
       ...createSource({ transitions: 0, moves: [] }),
       fetchLaneRows: async () => {
-        throw new SourceError("query_timeout", { statementTimeoutMs: 5000 });
+        throw new SourceError("query_timeout");
       },
     };
     const board = await openBoard(source);
     expect(board.getState().problem).toEqual({
       code: "query_timeout",
-      params: { statementTimeoutMs: 5000 },
+      params: {},
     });
     expect(
       [...board.getState().lanes.values()].map((lane) => lane.hasNext),

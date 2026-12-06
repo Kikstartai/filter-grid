@@ -103,7 +103,7 @@ function validateValue(
   return isValidValue(field, value) ? null : invalid(key);
 }
 
-function isValidTextValue(value: string): boolean {
+export function isValidTextValue(value: string): boolean {
   const length = value.trim().length;
   return length > 0 && length <= TEXT_MAX_LENGTH && !value.includes(NUL);
 }

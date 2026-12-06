@@ -27,7 +27,13 @@ import {
   type SaveEditsResult,
 } from "@kikstart/filter-grid";
 
-import { identifier, readExpression, selectList, SQL_CASTS } from "./sql.ts";
+import {
+  identifier,
+  quoteName,
+  readExpression,
+  selectList,
+  SQL_CASTS,
+} from "./sql.ts";
 import type { SqlQuery } from "./sql.ts";
 import type { SqlGridDef } from "./sql-def.ts";
 import {
@@ -348,9 +354,8 @@ function printCurrent(columns: EditColumns): string {
 }
 
 function printSet(field: BaseFieldDef): string {
-  const column = identifier(field.key);
   const value = `r.vals->${literal(field.key)}`;
-  return `${column} = CASE WHEN r.vals ? ${literal(field.key)} THEN ${readJsonAs(field, value)} ELSE t.${column} END`;
+  return `${quoteName(field.key)} = CASE WHEN r.vals ? ${literal(field.key)} THEN ${readJsonAs(field, value)} ELSE t.${identifier(field.key)} END`;
 }
 
 // The checks are core's EDIT_CHECKS printed in their order, with each cell's value checked by core's cell checks; every cast waits on the test that makes it safe, so any input is answered with a refusal and never a database error, and rows are locked only once the list itself holds.
@@ -360,7 +365,7 @@ function printEditStatement(
   into: string,
 ): string {
   const { def, key, fields, editable } = columns;
-  const table = identifier(def.relation);
+  const table = quoteName(def.relation);
   const keyColumn = identifier(key.key);
   const refusal = printRefusal(columns);
   const cell = printCellFailure(columns);
@@ -377,7 +382,7 @@ function printEditStatement(
   );
   const sets =
     editable.length === 0
-      ? `${keyColumn} = t.${keyColumn}`
+      ? `${quoteName(key.key)} = t.${keyColumn}`
       : editable.map(printSet).join(", ");
   return `WITH given AS (
   SELECT $1::jsonb AS v
@@ -475,8 +480,8 @@ export function printEditFunctionSql(
   options: EditFunctionOptions,
 ): string {
   const columns = readColumns(def, options);
-  const name = identifier(options.name);
-  const returns = identifier(options.returns);
+  const name = quoteName(options.name);
+  const returns = quoteName(options.returns);
   const keyColumn = identifier(columns.key.key);
   const statement = printEditStatement(
     columns,
@@ -486,7 +491,7 @@ export function printEditFunctionSql(
   const quote = pickDollarQuote(statement);
   return `CREATE OR REPLACE FUNCTION ${name}(edits jsonb)
 RETURNS jsonb
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = ${identifier(options.schema)}, pg_temp AS ${quote}
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = ${quoteName(options.schema)}, pg_temp AS ${quote}
 DECLARE
   refused_code text;
   refused_params jsonb;

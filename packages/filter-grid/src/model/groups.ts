@@ -7,14 +7,11 @@ import {
   type GridRow,
   type GridValue,
 } from "./grid-def.ts";
-import {
-  TEXT_MAX_LENGTH,
-  type Filter,
-  type QueryState,
-} from "./query-state.ts";
+import { type Filter, type QueryState } from "./query-state.ts";
 import { createAbortable, isAbort, type LoadStatus } from "./load.ts";
 import { resolveFilterType, resolveGroupOp } from "./operators.ts";
 import { toProblem, type Problem } from "./problems.ts";
+import { isValidTextValue } from "./query-validate.ts";
 import { createQueryStore } from "./query-store.ts";
 import { createRowStore, type RowStore } from "./row-store.ts";
 import { createStore } from "./store.ts";
@@ -25,7 +22,6 @@ import {
   GROUP_LIMIT,
   type GroupsQuery,
 } from "./query-object.ts";
-import { compareText } from "./text-order.ts";
 
 export { BLANK_GROUP, GROUP_KEEP_ORDER, GROUP_LIMIT };
 
@@ -117,12 +113,7 @@ export function toGroupFilter(field: BaseFieldDef, value: string): Filter {
 
 // An equals filter trims its text and caps its length, so a text it would read as another value heads no group, since its group query could never open on it.
 function isGroupText(text: string): boolean {
-  return (
-    text.length > 0 &&
-    text.length <= TEXT_MAX_LENGTH &&
-    text === text.trim() &&
-    !text.includes("\u0000")
-  );
+  return text === text.trim() && isValidTextValue(text);
 }
 
 export function toGroupValue(
@@ -172,11 +163,10 @@ export function sortGroups(
   key: string,
   groups: GroupHeader[],
 ): GroupHeader[] {
-  const options = getField(def, key)?.options;
+  const field = getField(def, key);
+  const options = field?.options;
   if (!options) {
-    return [...groups].sort(
-      (a, b) => b.count - a.count || compareText(a.value, b.value),
-    );
+    return [...groups].sort(compareBuckets(GROUP_KEEP_ORDER, field));
   }
   const order = (value: string) => {
     const at = options.findIndex((option) => option.value === value);

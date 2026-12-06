@@ -1,7 +1,7 @@
 -- Generated from ORDERS_SERVER_DEF by the SQL package (bun run db:write-functions): change the def or the SQL package and regenerate, never this file.
-CREATE OR REPLACE FUNCTION move_orders(writes jsonb)
-RETURNS SETOF orders_grid
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $function$
+CREATE OR REPLACE FUNCTION "move_orders"(writes jsonb)
+RETURNS SETOF "orders_grid"
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = "public", pg_temp AS $function$
 DECLARE
   refused_code text;
   refused_params jsonb;
@@ -39,7 +39,7 @@ WITH given AS (
   SELECT CASE WHEN NOT (coalesce(jsonb_typeof((SELECT g.v FROM given g)) = 'array', false) AND count(*) BETWEEN 1 AND 1000 AND coalesce(bool_and(k.typed AND k.planned), false)) THEN 0 WHEN false THEN 1 WHEN coalesce(bool_or(k.at = 1 AND k.key IS NULL), false) THEN 2 WHEN coalesce(bool_or(k.key IS NULL), false) THEN 3 WHEN count(DISTINCT k.key) <> count(*) THEN 4 WHEN (coalesce(bool_or(k.at > 1 AND k.lane IS NOT NULL), false) OR coalesce(bool_or(k.spread AND k.ranked_before > k.rank), false) OR coalesce(greatest(max(k.placed) FILTER (WHERE k.spread), max(k.rank) FILTER (WHERE k.spread OR (k.at = 1 AND k.spreads))) >= floor(least(min(k.placed) FILTER (WHERE k.spread), min(k.rank) FILTER (WHERE k.spread OR (k.at = 1 AND k.spreads)))) + 2, false)) THEN 5 END AS failed, CASE WHEN NOT (coalesce(jsonb_typeof((SELECT g.v FROM given g)) = 'array', false) AND count(*) BETWEEN 1 AND 1000 AND coalesce(bool_and(k.typed AND k.planned), false)) THEN NULL::text WHEN false THEN NULL::text WHEN coalesce(bool_or(k.at = 1 AND k.key IS NULL), false) THEN max(k.id) FILTER (WHERE k.at = 1) WHEN coalesce(bool_or(k.key IS NULL), false) THEN NULL::text WHEN count(DISTINCT k.key) <> count(*) THEN NULL::text WHEN (coalesce(bool_or(k.at > 1 AND k.lane IS NOT NULL), false) OR coalesce(bool_or(k.spread AND k.ranked_before > k.rank), false) OR coalesce(greatest(max(k.placed) FILTER (WHERE k.spread), max(k.rank) FILTER (WHERE k.spread OR (k.at = 1 AND k.spreads))) >= floor(least(min(k.placed) FILTER (WHERE k.spread), min(k.rank) FILTER (WHERE k.spread OR (k.at = 1 AND k.spreads)))) + 2, false)) THEN NULL::text END AS value FROM k
 ), locked AS (
   SELECT t.id AS key, t.rank AS rank, coalesce(t.status_code::text, '') AS lane
-  FROM orders t
+  FROM "orders" t
   WHERE t.id IN (SELECT k.key FROM k) AND (SELECT s.failed FROM shape s) IS NULL
   ORDER BY t.id
   FOR UPDATE OF t
@@ -47,12 +47,12 @@ WITH given AS (
   SELECT k.at, k.key, k.expected, k.lane, l.key IS NOT NULL AS present, l.rank AS held_rank, l.lane AS held_lane
   FROM k LEFT JOIN locked l ON l.key = k.key
 ), checked AS (
-  SELECT CASE WHEN coalesce(bool_or(f.at = 1 AND NOT f.present), false) THEN 6 WHEN coalesce(bool_or(NOT f.present OR f.held_rank IS DISTINCT FROM f.expected), false) THEN 7 WHEN coalesce(bool_or(f.lane IS NOT NULL AND NOT (f.held_lane = f.lane OR EXISTS (SELECT 1 FROM order_status_transitions x WHERE x.from_code::text = f.held_lane AND x.to_code::text = f.lane))), false) THEN 8 END AS failed, CASE WHEN coalesce(bool_or(f.at = 1 AND NOT f.present), false) THEN max(f.key::text) FILTER (WHERE f.at = 1) WHEN coalesce(bool_or(NOT f.present OR f.held_rank IS DISTINCT FROM f.expected), false) THEN NULL::text WHEN coalesce(bool_or(f.lane IS NOT NULL AND NOT (f.held_lane = f.lane OR EXISTS (SELECT 1 FROM order_status_transitions x WHERE x.from_code::text = f.held_lane AND x.to_code::text = f.lane))), false) THEN (array_agg(f.lane ORDER BY f.at) FILTER (WHERE f.lane IS NOT NULL AND NOT (f.held_lane = f.lane OR EXISTS (SELECT 1 FROM order_status_transitions x WHERE x.from_code::text = f.held_lane AND x.to_code::text = f.lane))))[1] END AS value FROM found f
+  SELECT CASE WHEN coalesce(bool_or(f.at = 1 AND NOT f.present), false) THEN 6 WHEN coalesce(bool_or(NOT f.present OR f.held_rank IS DISTINCT FROM f.expected), false) THEN 7 WHEN coalesce(bool_or(f.lane IS NOT NULL AND NOT (f.held_lane = f.lane OR EXISTS (SELECT 1 FROM "order_status_transitions" x WHERE x.from_code::text = f.held_lane AND x.to_code::text = f.lane))), false) THEN 8 END AS failed, CASE WHEN coalesce(bool_or(f.at = 1 AND NOT f.present), false) THEN max(f.key::text) FILTER (WHERE f.at = 1) WHEN coalesce(bool_or(NOT f.present OR f.held_rank IS DISTINCT FROM f.expected), false) THEN NULL::text WHEN coalesce(bool_or(f.lane IS NOT NULL AND NOT (f.held_lane = f.lane OR EXISTS (SELECT 1 FROM "order_status_transitions" x WHERE x.from_code::text = f.held_lane AND x.to_code::text = f.lane))), false) THEN (array_agg(f.lane ORDER BY f.at) FILTER (WHERE f.lane IS NOT NULL AND NOT (f.held_lane = f.lane OR EXISTS (SELECT 1 FROM "order_status_transitions" x WHERE x.from_code::text = f.held_lane AND x.to_code::text = f.lane))))[1] END AS value FROM found f
 ), verdict AS (
   SELECT coalesce(s.failed, c.failed) AS failed, CASE WHEN s.failed IS NULL THEN c.value ELSE s.value END AS value
   FROM shape s, checked c
 ), written AS (
-  UPDATE orders AS t SET rank = k.rank, status_code = coalesce(k.lane, t.status_code::text)
+  UPDATE "orders" AS t SET "rank" = k.rank, "status_code" = coalesce(k.lane, t.status_code::text)
   FROM k, verdict v
   WHERE t.id = k.key AND v.failed IS NULL
     AND (k.rank IS DISTINCT FROM k.expected OR k.lane IS NOT NULL)
@@ -64,9 +64,9 @@ FROM verdict v;
   IF refused_code IS NOT NULL THEN
     RAISE EXCEPTION USING MESSAGE = refused_code, DETAIL = refused_params::text;
   END IF;
-  RETURN QUERY SELECT g.* FROM orders_grid g WHERE g.id = ANY(written_keys);
+  RETURN QUERY SELECT g.* FROM "orders_grid" g WHERE g.id = ANY(written_keys);
 END
 $function$;
 
-REVOKE ALL ON FUNCTION move_orders(jsonb) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION move_orders(jsonb) TO anonymous;
+REVOKE ALL ON FUNCTION "move_orders"(jsonb) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION "move_orders"(jsonb) TO "anonymous";

@@ -66,7 +66,7 @@ describe("buildPageSql", () => {
   test("the first page orders by the sort then the key and probes one extra row", () => {
     const sql = buildPageSql(TEST_DEF, BASE, 50);
     expect(sql.text).toEndWith(
-      "FROM things t ORDER BY t.created_at DESC, t.id DESC LIMIT 51",
+      'FROM "things" t ORDER BY t.created_at DESC, t.id DESC LIMIT 51',
     );
     expect(sql.text).not.toContain("OFFSET");
     expect(sql.text).toContain("t.total::float8 AS total");
@@ -171,13 +171,13 @@ describe("buildPageSql", () => {
     const words: QueryState = { ...BASE, search: " acme  42 ", sort: BY_TOTAL };
     const both = buildPageSql(TEST_DEF, words, 10);
     expect(both.text).toEndWith(
-      "FROM things t WHERE t.name ILIKE $1 AND (t.name ILIKE $2 OR t.number = $3::bigint) ORDER BY t.total ASC, t.id ASC LIMIT 11",
+      'FROM "things" t WHERE t.name ILIKE $1 AND (t.name ILIKE $2 OR t.number = $3::bigint) ORDER BY t.total ASC, t.id ASC LIMIT 11',
     );
     expect(both.values).toEqual(["%acme%", "%42%", "42"]);
     const query: QueryState = { ...BASE, search: " 50%_off ", sort: BY_TOTAL };
     const sql = buildPageSql(TEST_DEF, query, 10);
     expect(sql.text).toEndWith(
-      "FROM things t WHERE t.name ILIKE $1 ORDER BY t.total ASC, t.id ASC LIMIT 11",
+      'FROM "things" t WHERE t.name ILIKE $1 ORDER BY t.total ASC, t.id ASC LIMIT 11',
     );
     expect(sql.values).toEqual(["%50\\%\\_off%"]);
     expect(buildPageSql(TEST_DEF, query, 10)).toEqual(sql);
@@ -248,7 +248,7 @@ describe("buildPageSql", () => {
 describe("counts and totals", () => {
   test("the capped count never scans past the cap", () => {
     expect(buildCappedCountSql(TEST_DEF, BASE).text).toBe(
-      "SELECT count(*)::int AS count FROM (SELECT 1 FROM things t LIMIT 10001) capped",
+      'SELECT count(*)::int AS count FROM (SELECT 1 FROM "things" t LIMIT 10001) capped',
     );
   });
 
@@ -258,7 +258,7 @@ describe("counts and totals", () => {
       filters: [{ field: "region", op: "in", values: ["north"] }],
     };
     expect(buildTotalSql(TEST_DEF, query)).toEqual({
-      text: "SELECT count(*)::float8 AS count, coalesce(sum(t.total), 0)::float8 AS total_sum, coalesce(sum(t.number), 0)::float8 AS number_sum FROM things t WHERE t.region = $1::text",
+      text: 'SELECT count(*)::float8 AS count, coalesce(sum(t.total), 0)::float8 AS total_sum, coalesce(sum(t.number), 0)::float8 AS number_sum FROM "things" t WHERE t.region = $1::text',
       values: ["north"],
     });
     expect(() =>
@@ -275,7 +275,7 @@ describe("counts and totals", () => {
       ],
     };
     expect(buildFacetSql(TEST_DEF, query, "status")).toEqual({
-      text: "SELECT NULLIF(t.status, '')::text AS value, count(*)::float8 AS count, coalesce(sum(t.total), 0)::float8 AS total_sum, coalesce(sum(t.number), 0)::float8 AS number_sum FROM things t WHERE t.region = $1::text GROUP BY NULLIF(t.status, '') ORDER BY count(*) DESC, NULLIF(t.status, '') COLLATE pg_c_utf8 ASC NULLS LAST",
+      text: "SELECT NULLIF(t.status, '')::text AS value, count(*)::float8 AS count, coalesce(sum(t.total), 0)::float8 AS total_sum, coalesce(sum(t.number), 0)::float8 AS number_sum FROM \"things\" t WHERE t.region = $1::text GROUP BY NULLIF(t.status, '') ORDER BY count(*) DESC, NULLIF(t.status, '') COLLATE pg_c_utf8 ASC NULLS LAST",
       values: ["north"],
     });
   });
@@ -303,7 +303,7 @@ describe("counts and totals", () => {
       capped: false,
     });
     expect(counted.sent[1].text).toBe(
-      "SELECT count(*)::float8 AS count FROM things t",
+      'SELECT count(*)::float8 AS count FROM "things" t',
     );
     const summed = recordingExecutor([
       { count: 40, total_sum: 10000, number_sum: 40400 },

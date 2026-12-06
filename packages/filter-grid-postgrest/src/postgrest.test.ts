@@ -599,11 +599,10 @@ describe("the source", () => {
     }));
     const source = createPostgrestSource(DEF, timeout.client, {
       relation: "conformance_rows",
-      statementTimeoutMs: 3000,
     });
     await expect(
       source.rows({ ...query({}), limit: 3 }, signal),
-    ).rejects.toMatchObject({ code: "query_timeout", params: { ms: 3000 } });
+    ).rejects.toMatchObject({ code: "query_timeout", params: {} });
     const raised = createFakeClient(() => ({
       data: null,
       error: {

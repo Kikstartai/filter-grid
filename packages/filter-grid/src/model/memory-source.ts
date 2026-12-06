@@ -12,7 +12,7 @@ import {
   getField,
   getReorderField,
   listReadFields,
-  validateSearchFields,
+  validateGridDef,
   type FieldOption,
   type BaseGridDef,
   type GridRow,
@@ -228,7 +228,7 @@ function createRowsFunctions(
       ? initialRows
       : numberRows(reorderField, resolveKeyField(def), initialRows);
   let selected: Selection | null = null;
-  const unsearchable = validateSearchFields(def);
+  const unsearchable = validateGridDef(def);
   if (unsearchable) {
     throw new SourceError(unsearchable.code, unsearchable.params);
   }

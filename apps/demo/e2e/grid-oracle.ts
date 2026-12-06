@@ -1,23 +1,17 @@
 import { expect } from "@playwright/test";
 import type { GridRow, PageResult } from "@kikstart/filter-grid";
-import type { SqlGridDef } from "@kikstart/filter-grid-sql";
 
 import { callGrid } from "../db/grid-call";
 import { ORDERS_RELATION } from "../src/core/orders/orders-grid-def";
 import { ORDERS_SERVER_DEF } from "../src/core/orders/orders-server-def";
 import { getSqlExecutor } from "../src/lib/pg-executor";
 
-// The browser reads the orders from the Data API; a test checks it against the SQL source on the same table, under a longer timeout.
-const ORACLE_DEF: SqlGridDef = {
-  ...ORDERS_SERVER_DEF,
-  statementTimeoutMs: 30_000,
-};
-
 export const ORDERS_ROWS_PATH = `${new URL(process.env.NEXT_PUBLIC_FILTER_GRID_DATA_API_URL ?? "http://data.api/rest/v1").pathname}/${ORDERS_RELATION}`;
 
+// The browser reads the orders from the Data API; a test checks it against the SQL source on the same table, on a pool with a longer timeout.
 async function call(path: string): Promise<unknown> {
   const answer = await callGrid(
-    ORACLE_DEF,
+    ORDERS_SERVER_DEF,
     getSqlExecutor(30_000),
     path,
     Intl.DateTimeFormat().resolvedOptions().timeZone,

@@ -39,7 +39,10 @@ function requireOrderField(def: BaseGridDef, key: string): BaseFieldDef {
 }
 
 // The key follows the first sort column, so one index read forward or backward gives the whole order.
-export function listOrderKeys(def: BaseGridDef, query: QueryState): OrderKey[] {
+export function listOrderKeys(
+  def: BaseGridDef,
+  query: Pick<QueryState, "sort">,
+): OrderKey[] {
   return [
     ...query.sort.map((sort) => ({
       field: requireOrderField(def, sort.field),
@@ -71,7 +74,7 @@ export function toOrderTerm(key: OrderKey): OrderTerm {
 
 export function listOrderTerms(
   def: BaseGridDef,
-  query: QueryState,
+  query: Pick<QueryState, "sort">,
 ): OrderTerm[] {
   return listOrderKeys(def, query).map(toOrderTerm);
 }

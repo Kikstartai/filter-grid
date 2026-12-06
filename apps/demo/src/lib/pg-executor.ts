@@ -1,12 +1,10 @@
 import { Client, Pool } from "pg";
 
-import {
-  DEFAULT_SQL_LIMITS,
-  type SqlExecutor,
-} from "@kikstart/filter-grid-sql";
+import type { SqlExecutor } from "@kikstart/filter-grid-sql";
 
 import { createPgExecutor } from "./pg";
 
+export const DEMO_STATEMENT_TIMEOUT_MS = 5000;
 const POOL_MAX = 8;
 const IDLE_MS = 10_000;
 const CONNECT_MS = 5000;
@@ -42,7 +40,7 @@ function toStartupOptions(
 
 export function createDemoPool(
   connectionString: string | undefined,
-  statementTimeoutMs: number | null = DEFAULT_SQL_LIMITS.statementTimeoutMs,
+  statementTimeoutMs: number | null = DEMO_STATEMENT_TIMEOUT_MS,
   role: string | null = null,
 ): Pool {
   const options = toStartupOptions(statementTimeoutMs, role);
@@ -63,7 +61,7 @@ const executors = new Map<string, SqlExecutor>();
 // A transaction pooler refuses startup parameters: a pool for one passes null to createDemoPool and runs under the role's timeout; the demo connects directly.
 // One pool per statement timeout and role a grid asks for: the demo's grids share one value, so they share one pool.
 export function getSqlExecutor(
-  statementTimeoutMs: number = DEFAULT_SQL_LIMITS.statementTimeoutMs,
+  statementTimeoutMs: number = DEMO_STATEMENT_TIMEOUT_MS,
   role: string | null = null,
 ): SqlExecutor {
   const key = `${statementTimeoutMs}:${role ?? ""}`;
@@ -89,6 +87,6 @@ export const executeSql: SqlExecutor = getSqlExecutor();
 
 // Every storefront page runs as grid_reader, a role that may read the catalog and write nothing, so a statement the SQL source builds cannot change data.
 export const executeReaderSql: SqlExecutor = getSqlExecutor(
-  DEFAULT_SQL_LIMITS.statementTimeoutMs,
+  DEMO_STATEMENT_TIMEOUT_MS,
   READER_ROLE,
 );

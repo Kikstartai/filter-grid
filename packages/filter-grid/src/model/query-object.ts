@@ -231,7 +231,7 @@ export function buildLaneRowsQuery(
 ): LaneRowsQuery {
   return {
     ...readLaneWhere(def, query, lanes, "laneRows"),
-    order: listOrderTerms(def, { ...query, cursor: null }),
+    order: listOrderTerms(def, query),
     limit: clampPageLimit(limit),
   };
 }
@@ -358,7 +358,7 @@ export function buildExportQuery(
     count: { where, cap: kept },
     rows: {
       where,
-      order: listOrderTerms(def, { ...query, cursor: null }),
+      order: listOrderTerms(def, query),
       after: null,
       limit: kept,
     },

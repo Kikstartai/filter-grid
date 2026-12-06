@@ -45,8 +45,6 @@ export interface SqlQuery {
   values: SqlValue[];
 }
 
-const IDENTIFIER = /^[a-z_][a-z0-9_]*$/;
-
 const IDENTIFIER_MAX_LENGTH = 63;
 
 const HASH_LENGTH = 8;
@@ -68,15 +66,16 @@ export const SQL_CASTS: Record<FieldType, string> = {
 
 const TABLE_ALIAS = "t";
 
-export function isIdentifier(name: string): boolean {
-  return IDENTIFIER.test(name);
+const PLAIN_NAME = /^[a-z_][a-z0-9_]*$/;
+
+// A name standing alone is always double-quoted, as the driver's escapeIdentifier quotes it, so a reserved word, a capital or a space names what it says.
+export function quoteName(name: string): string {
+  return `"${name.replace(/"/g, '""')}"`;
 }
 
+// A column after a table alias or AS may be any keyword in Postgres, so only a name that is not plain needs quoting there.
 export function identifier(name: string): string {
-  if (!isIdentifier(name)) {
-    throw new Error(`"${name}" is not a plain SQL identifier`);
-  }
-  return name;
+  return PLAIN_NAME.test(name) ? name : quoteName(name);
 }
 
 function hashName(name: string): string {
@@ -97,7 +96,7 @@ function shortenIdentifier(name: string): string {
 }
 
 export function sumColumn(field: string): string {
-  return shortenIdentifier(`${identifier(field)}_sum`);
+  return shortenIdentifier(`${field}_sum`);
 }
 
 function column(name: string): string {
@@ -105,7 +104,7 @@ function column(name: string): string {
 }
 
 function from(def: SqlGridDef): string {
-  return `${identifier(def.relation)} ${TABLE_ALIAS}`;
+  return `${quoteName(def.relation)} ${TABLE_ALIAS}`;
 }
 
 export function readExpression(field: BaseFieldDef, name: string): string {
@@ -508,7 +507,7 @@ function sumList(def: SqlGridDef, sums: string[]): string {
   return sums
     .map(
       (key) =>
-        `, coalesce(sum(${column(requireField(def, key).key)}), 0)::float8 AS ${sumColumn(key)}`,
+        `, coalesce(sum(${column(requireField(def, key).key)}), 0)::float8 AS ${identifier(sumColumn(key))}`,
     )
     .join("");
 }
@@ -603,7 +602,7 @@ export function printOptionsSql(
   lookup: SqlLookup | null,
 ): SqlQuery {
   const field = requireField(def, options.field);
-  const relation = identifier(lookup?.relation ?? def.relation);
+  const relation = quoteName(lookup?.relation ?? def.relation);
   const value = `o.${identifier(lookup?.value ?? options.field)}`;
   const label = `o.${identifier(lookup?.label ?? options.label)}`;
   const params = new Params();

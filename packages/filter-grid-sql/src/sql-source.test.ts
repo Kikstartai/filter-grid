@@ -98,7 +98,7 @@ describe("the functions", () => {
     ]);
     expect(sent).toHaveLength(1);
     expect(sent[0].text).toBe(
-      "SELECT l.lane::text AS lane, (SELECT count(*)::int FROM (SELECT 1 FROM things t WHERE t.region = $1::text AND t.status = ANY($2::text[]) AND t.status = l.lane LIMIT 10001) capped) AS count FROM unnest($3::text[]) AS l(lane)",
+      'SELECT l.lane::text AS lane, (SELECT count(*)::int FROM (SELECT 1 FROM "things" t WHERE t.region = $1::text AND t.status = ANY($2::text[]) AND t.status = l.lane LIMIT 10001) capped) AS count FROM unnest($3::text[]) AS l(lane)',
     );
     expect(sent[0].values).toEqual([
       "north",
@@ -134,7 +134,7 @@ describe("the functions", () => {
       "FROM unnest($3::text[]) WITH ORDINALITY AS l(lane, at) CROSS JOIN LATERAL (SELECT ",
     );
     expect(sent[0].text).toContain(
-      'FROM things t WHERE t.region = $1::text AND t.status = ANY($2::text[]) AND t.status = l.lane ORDER BY t.created_at DESC, t.id DESC LIMIT 2) p ORDER BY l.at, p."at#"',
+      'FROM \"things\" t WHERE t.region = $1::text AND t.status = ANY($2::text[]) AND t.status = l.lane ORDER BY t.created_at DESC, t.id DESC LIMIT 2) p ORDER BY l.at, p."at#"',
     );
   });
 
@@ -189,22 +189,19 @@ describe("the functions", () => {
 });
 
 describe("refusals", () => {
-  test("Postgres's cancel is a query_timeout with the grid's timeout, unless the request was dropped", async () => {
+  test("Postgres's cancel is a query_timeout, unless the request was dropped", async () => {
     const canceled = Object.assign(new Error("canceled"), { code: "57014" });
     const execute: SqlExecutor = async () => {
       throw canceled;
     };
-    const { rows } = createSqlSource(
-      { ...TEST_DEF, statementTimeoutMs: 1234 },
-      execute,
-    );
+    const { rows } = createSqlSource(TEST_DEF, execute);
     const error = await rows({ ...query(TEST_DEF), limit: 10 }, signal).catch(
       (caught: unknown) => caught,
     );
     expect(error).toBeInstanceOf(SourceError);
     expect(error).toMatchObject({
       code: "query_timeout",
-      params: { ms: 1234 },
+      params: {},
     });
     const dropped = new AbortController();
     dropped.abort();
@@ -299,7 +296,7 @@ describe("options", () => {
       { value: "Acme", label: "Acme" },
     ]);
     expect(sent[0]).toEqual({
-      text: "SELECT * FROM (SELECT o.name::text AS value, min(o.name::text COLLATE pg_c_utf8) AS label FROM things o WHERE o.name IS NOT NULL AND o.name::text <> '' AND o.name::text ILIKE $1 GROUP BY o.name) options ORDER BY options.label COLLATE pg_c_utf8, options.value COLLATE pg_c_utf8 LIMIT 20",
+      text: "SELECT * FROM (SELECT o.name::text AS value, min(o.name::text COLLATE pg_c_utf8) AS label FROM \"things\" o WHERE o.name IS NOT NULL AND o.name::text <> '' AND o.name::text ILIKE $1 GROUP BY o.name) options ORDER BY options.label COLLATE pg_c_utf8, options.value COLLATE pg_c_utf8 LIMIT 20",
       values: ["%ac%"],
     });
     await options?.("name", { query: "a" }, signal);
@@ -313,7 +310,7 @@ describe("options", () => {
     });
     await options?.("name", { values: ["Ann", "Bo", "Ann"] }, signal);
     expect(sent[0].text).toContain(
-      "FROM people o WHERE o.name IS NOT NULL AND o.name::text <> '' AND o.title IS NOT NULL AND o.title::text <> '' AND o.name = ANY($1::text[]) GROUP BY o.name",
+      "FROM \"people\" o WHERE o.name IS NOT NULL AND o.name::text <> '' AND o.title IS NOT NULL AND o.title::text <> '' AND o.name = ANY($1::text[]) GROUP BY o.name",
     );
     expect(sent[0].text).toEndWith("LIMIT 2");
     expect(sent[0].values).toEqual([["Ann", "Bo"]]);

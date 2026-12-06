@@ -1,4 +1,5 @@
 import {
+  isFieldKey,
   expandRow,
   getSortField,
   holdsText,
@@ -54,10 +55,8 @@ export interface PostgrestLanes {
   value: string;
 }
 
-const COLUMN = /^[a-z_][a-z0-9_]*$/;
-
 export function column(name: string): string {
-  if (!COLUMN.test(name)) {
+  if (!isFieldKey(name)) {
     throw new Error(`"${name}" is not a plain column name`);
   }
   return name;

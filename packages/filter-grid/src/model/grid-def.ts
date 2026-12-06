@@ -170,12 +170,31 @@ export function listSearchFields(def: BaseGridDef): string[] {
   return def.searchFields ?? [];
 }
 
+// A field key is a URL key, a PostgREST column and, with `_sum`, a Postgres alias of at most 63 bytes, so it is one plain lowercase name.
+export const FIELD_KEY = /^[a-z_][a-z0-9_]{0,58}$/;
+
+export function isFieldKey(name: string): boolean {
+  return FIELD_KEY.test(name);
+}
+
 // Every source matches a word against one field at a time, by contains on text and by equality on a number, so a field no word can match that way is refused when a source is made rather than silently skipped.
-export function validateSearchFields(def: BaseGridDef): Problem | null {
-  const unsearchable = listSearchFields(def).find((key) => {
+function findUnsearchable(def: BaseGridDef): string | undefined {
+  return listSearchFields(def).find((key) => {
     const field = getField(def, key);
     return !field || !SEARCH_TYPES.includes(field.type);
   });
+}
+
+// Every source checks its def here once, when it is made: each field key against the one rule, then the search fields.
+export function validateGridDef(def: BaseGridDef): Problem | null {
+  const named = def.fields.find((field) => !isFieldKey(field.key));
+  if (named) {
+    return {
+      code: "invalid_field_key",
+      params: { grid: def.id, field: named.key },
+    };
+  }
+  const unsearchable = findUnsearchable(def);
   return unsearchable === undefined
     ? null
     : {

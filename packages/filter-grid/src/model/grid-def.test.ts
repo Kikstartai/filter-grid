@@ -13,7 +13,8 @@ import {
   isNumberType,
   isRangeType,
   listSearchFields,
-  validateSearchFields,
+  isFieldKey,
+  validateGridDef,
   listTotalFields,
   resolveMaxValues,
   type BaseFieldDef,
@@ -49,9 +50,9 @@ describe("the parts of a grid def", () => {
   });
 
   test("a search field that is not a text, choice or number field of the grid is refused", () => {
-    expect(validateSearchFields(TEST_DEF)).toBeNull();
+    expect(validateGridDef(TEST_DEF)).toBeNull();
     expect(
-      validateSearchFields({
+      validateGridDef({
         ...TEST_DEF,
         searchFields: ["name", "created_at"],
       }),
@@ -60,8 +61,30 @@ describe("the parts of a grid def", () => {
       params: { grid: "things", field: "created_at" },
     });
     expect(
-      validateSearchFields({ ...TEST_DEF, searchFields: ["missing"] })?.params,
+      validateGridDef({ ...TEST_DEF, searchFields: ["missing"] })?.params,
     ).toEqual({ grid: "things", field: "missing" });
+  });
+
+  test("a field key that is not one plain lowercase name a Postgres alias can hold is refused", () => {
+    for (const key of [
+      "Name",
+      "first name",
+      "order-id",
+      "1st",
+      "a".repeat(60),
+    ]) {
+      expect(
+        validateGridDef({
+          ...TEST_DEF,
+          fields: [...TEST_DEF.fields, { key, label: key, type: "text" }],
+        }),
+      ).toEqual({
+        code: "invalid_field_key",
+        params: { grid: "things", field: key },
+      });
+    }
+    expect(isFieldKey("a".repeat(59))).toBe(true);
+    expect(isFieldKey("_order")).toBe(true);
   });
 
   test("search and total fields default to none, and an unknown total is dropped", () => {

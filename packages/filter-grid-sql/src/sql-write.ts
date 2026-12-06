@@ -8,7 +8,7 @@ import {
   type Problem,
 } from "@kikstart/filter-grid";
 
-import { identifier } from "./sql.ts";
+import { identifier, quoteName } from "./sql.ts";
 
 export interface SqlTransitions {
   relation: string;
@@ -85,7 +85,7 @@ export function printLaneStep(
     const list = textArray((lane.options ?? []).map((option) => option.value));
     return `(${from} = ${to} OR (${from} = ANY(${list}) AND ${to} = ANY(${list})))`;
   }
-  const relation = identifier(transitions.relation);
+  const relation = quoteName(transitions.relation);
   const before = identifier(transitions.from);
   const after = identifier(transitions.to);
   return `(${from} = ${to} OR EXISTS (SELECT 1 FROM ${relation} x WHERE x.${before}::text = ${from} AND x.${after}::text = ${to}))`;
@@ -94,7 +94,7 @@ export function printLaneStep(
 export function printGrants(name: string, roles: string[]): string {
   const grants = roles.map(
     (role) =>
-      `GRANT EXECUTE ON FUNCTION ${name}(jsonb) TO ${identifier(role)};\n`,
+      `GRANT EXECUTE ON FUNCTION ${name}(jsonb) TO ${quoteName(role)};\n`,
   );
   return `REVOKE ALL ON FUNCTION ${name}(jsonb) FROM PUBLIC;\n${grants.join("")}`;
 }

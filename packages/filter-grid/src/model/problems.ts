@@ -62,10 +62,9 @@ export const QUERY_CANCELED = "57014";
 export function toTimeoutProblem(
   error: unknown,
   aborted: boolean,
-  ms: number,
 ): SourceError | null {
   const code = (error as { code?: unknown } | null)?.code;
   return code === QUERY_CANCELED && !aborted
-    ? new SourceError("query_timeout", { ms })
+    ? new SourceError("query_timeout")
     : null;
 }

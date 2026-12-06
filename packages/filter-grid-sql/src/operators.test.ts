@@ -187,7 +187,7 @@ describe("the SQL of the new field types", () => {
     expect(sql).toContain("to_char(t.due, 'YYYY-MM-DD') AS due");
     expect(sql).toContain("t.rate::float8 AS rate");
     expect(sql).toContain("t.starred, ");
-    expect(sql).toContain("t.tags, t.labels FROM files t");
+    expect(sql).toContain('t.tags, t.labels FROM "files" t');
   });
 
   test("a query core encodes and decodes into the same SQL", () => {

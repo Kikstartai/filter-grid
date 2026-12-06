@@ -4,6 +4,7 @@ import {
   createGridSource,
   decodeQuery,
   normalizeQuery,
+  SourceError,
   type FacetCount,
   type PageResult,
   type QueryState,
@@ -35,6 +36,15 @@ function decodeStorefrontQuery(params: URLSearchParams): QueryState {
   return decodeQuery(STOREFRONT_GRID_DEF, params);
 }
 
+// A source holds a filter only to its field's filter type, so the route, where the user acts, holds the query to the def's filters.
+function readUserQuery(params: URLSearchParams): QueryState {
+  const query = decodeStorefrontQuery(params);
+  if (!source.capabilities.allows(query)) {
+    throw new SourceError("invalid_query");
+  }
+  return query;
+}
+
 export async function readFirstStorefrontPage(
   queryString: string,
 ): Promise<PageResult> {
@@ -50,11 +60,7 @@ export async function readStorefrontPage(
   params: URLSearchParams,
   signal: AbortSignal,
 ): Promise<PageResult> {
-  return source.fetchPage(
-    decodeStorefrontQuery(params),
-    STOREFRONT_PAGE_SIZE,
-    signal,
-  );
+  return source.fetchPage(readUserQuery(params), STOREFRONT_PAGE_SIZE, signal);
 }
 
 export async function listStorefrontFacets(
@@ -62,7 +68,7 @@ export async function listStorefrontFacets(
   signal: AbortSignal,
 ): Promise<FacetCount[]> {
   return source.fetchFacets(
-    decodeStorefrontQuery(params),
+    readUserQuery(params),
     params.getAll("facet"),
     signal,
   );

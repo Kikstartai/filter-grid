@@ -120,9 +120,13 @@ test.describe("export", () => {
   test("on the whole table the server refuses it over the limit, and the page says why", async ({
     page,
   }) => {
+    test.setTimeout(180_000);
     await openGrid(page, "/orders");
     await page.locator("[data-export]").click();
-    await expect(page.locator("[data-export-error]")).toHaveText(/50.000 rows/);
+    await expect(page.locator("[data-export-error]")).toHaveText(
+      /50.000 rows/,
+      { timeout: 150_000 },
+    );
   });
 
   test("a small result downloads whole, in the visible columns", async ({

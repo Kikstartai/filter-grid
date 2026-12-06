@@ -64,6 +64,7 @@ export const EDITING_GRID_DEF: BaseGridDef = {
     "due_on",
   ],
   fields: [
+    { key: "id", label: "ID", type: "id", hidden: true },
     {
       key: "number",
       sortable: true,

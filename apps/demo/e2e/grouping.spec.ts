@@ -73,7 +73,11 @@ test.describe("grouping on the orders grid", () => {
     const groupReads: string[] = [];
     page.on("request", (request) => {
       const url = decodeURIComponent(request.url());
-      if (url.includes(ORDERS_ROWS_PATH) && url.includes("count()")) {
+      if (
+        url.includes(ORDERS_ROWS_PATH) &&
+        url.includes("count()") &&
+        url.includes("limit=")
+      ) {
         groupReads.push(url);
       }
     });

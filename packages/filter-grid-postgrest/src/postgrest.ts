@@ -1,6 +1,6 @@
 import {
   expandRow,
-  getField,
+  getSortField,
   holdsText,
   listReadFields,
   normalizeOperand,
@@ -78,7 +78,7 @@ function or(parts: string[]): string {
 }
 
 function requireField(def: BaseGridDef, key: string): BaseFieldDef {
-  const field = getField(def, key);
+  const field = getSortField(def, key);
   if (!field) {
     throw new SourceError("unknown_field", { field: key });
   }

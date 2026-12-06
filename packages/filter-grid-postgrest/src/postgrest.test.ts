@@ -262,6 +262,27 @@ describe("the translator", () => {
     ).toThrow(SourceError);
   });
 
+  test("a page in manual order orders by the reorder field, which is no field of the def", () => {
+    const ranked = { ...DEF, reorderField: "rank" };
+    const read = printRowsRead(
+      ranked,
+      buildRowsQuery(
+        ranked,
+        query({
+          sort: [{ field: "rank", direction: "asc" }],
+          cursor: encodeCursor(["2.5", "7"]),
+        }),
+        3,
+      ),
+    );
+    expect(read.order[0]).toEqual({
+      column: "rank",
+      ascending: true,
+      nullsFirst: false,
+    });
+    expect(read.where).toContain("rank.gt.");
+  });
+
   test("totals and groups read aggregates", () => {
     expect(printTotalsRead(DEF, buildTotalsQuery(DEF, query({}))).select).toBe(
       "count(),amount_sum:amount.sum()",

@@ -1,7 +1,7 @@
 -- Generated from ORDERS_SERVER_DEF by printMoveFunctionSql (bun run db:move-function): change the def or the SQL package and regenerate, never this file.
 CREATE OR REPLACE FUNCTION move_orders(writes jsonb)
 RETURNS SETOF orders_grid
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $function$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $function$
 DECLARE
   refused_code text;
   refused_params jsonb;

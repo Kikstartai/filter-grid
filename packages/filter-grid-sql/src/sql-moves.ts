@@ -53,6 +53,9 @@ interface PrintedTest {
   value: string;
 }
 
+// The function body is dollar-quoted with this tag, so a lane option holding it is refused rather than printed.
+const FUNCTION_QUOTE = "$function$";
+
 function literal(value: string): string {
   return `'${value.replaceAll("'", "''")}'`;
 }
@@ -298,13 +301,16 @@ export function printMoveFunctionSql(
     `(SELECT array_agg(t.${keyColumn}) FROM written t) AS written`,
     "\n  INTO refused_code, refused_params, written_keys",
   );
+  if (statement.includes(FUNCTION_QUOTE)) {
+    throw new Error(`a lane option holds ${FUNCTION_QUOTE}`);
+  }
   const grants = options.roles.map(
     (role) =>
       `GRANT EXECUTE ON FUNCTION ${name}(jsonb) TO ${identifier(role)};\n`,
   );
   return `CREATE OR REPLACE FUNCTION ${name}(writes jsonb)
 RETURNS SETOF ${returns}
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = ${identifier(options.schema)} AS $function$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = ${identifier(options.schema)}, pg_temp AS ${FUNCTION_QUOTE}
 DECLARE
   refused_code text;
   refused_params jsonb;
@@ -316,7 +322,7 @@ ${statement};
   END IF;
   RETURN QUERY SELECT g.* FROM ${returns} g WHERE g.${keyColumn} = ANY(written_keys);
 END
-$function$;
+${FUNCTION_QUOTE};
 
 REVOKE ALL ON FUNCTION ${name}(jsonb) FROM PUBLIC;
 ${grants.join("")}`;

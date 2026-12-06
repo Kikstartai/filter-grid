@@ -125,7 +125,7 @@ describe("board moves in SQL", () => {
     );
     expect(sql).toContain(shared);
     expect(sql).toContain(
-      "CREATE OR REPLACE FUNCTION move_rows(writes jsonb)\nRETURNS SETOF rows_grid\nLANGUAGE plpgsql SECURITY DEFINER SET search_path = public",
+      "CREATE OR REPLACE FUNCTION move_rows(writes jsonb)\nRETURNS SETOF rows_grid\nLANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp",
     );
     expect(sql).toContain("INTO refused_code, refused_params, written_keys");
     expect(sql).toContain(
@@ -138,6 +138,26 @@ describe("board moves in SQL", () => {
       "REVOKE ALL ON FUNCTION move_rows(jsonb) FROM PUBLIC;",
     );
     expect(sql).toContain("GRANT EXECUTE ON FUNCTION move_rows(jsonb) TO web;");
+  });
+
+  test("a lane option that would close the function's dollar quote is refused", () => {
+    const quoted = {
+      ...DEF,
+      fields: DEF.fields.map((field) =>
+        field.key === "status"
+          ? { ...field, options: [{ value: "$function$", label: "x" }] }
+          : field,
+      ),
+    };
+    expect(() =>
+      printMoveFunctionSql(quoted, {
+        name: "move_rows",
+        returns: "rows_grid",
+        schema: "public",
+        transitions: null,
+        roles: [],
+      }),
+    ).toThrow("$function$");
   });
 
   test("transitions are read from the application's relation", () => {

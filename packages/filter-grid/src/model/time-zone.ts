@@ -122,7 +122,19 @@ export function addMonths(day: string, months: number): string {
   );
 }
 
-// The offset can change within a day, so it is read again at the first guess; a wall time a zone skips takes the offset after the change.
+// A wall time a zone skips takes the offset from before the change, as Postgres reads it, so it lands just after the gap and never before it.
+function resolveWallOffset(wall: number, timeZone: string): number {
+  const first = readOffsetMinutes(wall, timeZone);
+  const offset = readOffsetMinutes(wall - first * MINUTE_MS, timeZone);
+  if (
+    offset === first ||
+    readOffsetMinutes(wall - offset * MINUTE_MS, timeZone) === offset
+  ) {
+    return offset;
+  }
+  return Math.min(first, offset);
+}
+
 export function toZoneTime(
   day: string,
   time: string,
@@ -131,8 +143,7 @@ export function toZoneTime(
   const [clock, fraction] = time.split(".");
   const [hour = 0, minute = 0, second = 0] = clock.split(":").map(Number);
   const wall = parseDay(day) + ((hour * 60 + minute) * 60 + second) * 1000;
-  const guess = wall - readOffsetMinutes(wall, timeZone) * MINUTE_MS;
-  const offset = readOffsetMinutes(guess, timeZone);
+  const offset = resolveWallOffset(wall, timeZone);
   const stamp = [hour, minute, second].map(pad).join(":");
   const part = fraction === undefined ? "" : `.${fraction}`;
   return `${day}T${stamp}${part}${formatOffset(offset)}`;

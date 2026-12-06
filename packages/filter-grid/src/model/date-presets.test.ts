@@ -13,6 +13,7 @@ import {
   getZoneDay,
   resolveTimeZone,
   toZoneStart,
+  toZoneTime,
 } from "./time-zone.ts";
 
 const TODAY_PRESETS: DatePreset[] = [
@@ -100,6 +101,7 @@ describe("date preset properties", () => {
         "UTC",
         "Africa/Johannesburg",
         "America/New_York",
+        "America/Santiago",
         "Asia/Kolkata",
         "Pacific/Chatham",
       );
@@ -164,6 +166,15 @@ describe("the grid's time zone", () => {
         Date.parse(toZoneStart("2026-03-08", "America/New_York"))) /
       3_600_000;
     expect(hours).toBe(23);
+  });
+
+  test("a wall time the clock skips takes the offset from before the change, as Postgres reads it", () => {
+    expect(
+      Date.parse(toZoneTime("2024-03-10", "02:30:00", "America/New_York")),
+    ).toBe(Date.parse("2024-03-10T07:30:00Z"));
+    expect(Date.parse(toZoneStart("2024-09-08", "America/Santiago"))).toBe(
+      Date.parse("2024-09-08T04:00:00Z"),
+    );
   });
 
   test("an unknown zone falls back to the viewer's", () => {

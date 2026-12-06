@@ -14,7 +14,7 @@ The demo's [`/features`](https://query-grid.vercel.app/features) route walks thr
 
 ## Packages
 
-Four packages, released together at the same version.
+Four packages, released together at the same version, so an application installs only what it runs: core alone under another framework, the React package for React, and the one source that matches its backend.
 
 | Package                           | Depends on                             | Holds                                                                                                                                                                                                                                      |
 | --------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

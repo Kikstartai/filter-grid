@@ -18,8 +18,7 @@ export {
   type SqlLimits,
 } from "./sql-def.ts";
 export {
-  buildChangeLaneSql,
-  buildReorderSql,
+  buildMoveSql,
   buildTransitionsSql,
   type SqlTransitions,
 } from "./sql-moves.ts";

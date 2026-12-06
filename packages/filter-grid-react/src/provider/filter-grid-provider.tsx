@@ -17,6 +17,7 @@ import {
   type QueryCompletion,
   isScopeEmpty,
   listEditableFields,
+  planRowMove,
   readRowKey,
   withScope,
   type DataSource,
@@ -206,7 +207,12 @@ function createGridActions(
       }
       rows.removeRow(move.id);
       rows.insertRow(move.index, moved);
-      const saved = saving.then(() => source.reorderRow(move));
+      // Each move is planned once the one before it is saved, from the ranks that save patched in.
+      const saved = saving.then(async () =>
+        source.reorderRow(
+          await planRowMove(def, source, rows.getState(), move),
+        ),
+      );
       saving = saved.catch(ignoreFailure);
       try {
         const changed = await saved;

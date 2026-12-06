@@ -417,13 +417,22 @@ export {
   spreadRank,
   type ReorderCode,
   type ReorderMode,
+  type MoveWrite,
+  type ReorderPlan,
   type ReorderState,
   type RowMove,
+  planReorder,
+  readRowRank,
 } from "./model/reorder.ts";
 export {
+  isMoveWriteChange,
+  listLaneWrites,
   normalizeMoveId,
+  normalizeMoveWrites,
   normalizeRowKey,
   normalizeRowMove,
+  planRowMove,
+  type HeldRows,
 } from "./model/row-move.ts";
 export { orderRows, sortRows } from "./model/sort-rows.ts";
 export {

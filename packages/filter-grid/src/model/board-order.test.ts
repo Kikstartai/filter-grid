@@ -120,24 +120,33 @@ describe("manual order in lanes", () => {
 
   test("a move next to a row that is gone is a move conflict and leaves the lane as it was", async () => {
     const source = createMemoryDataSource(DEF, ROWS);
+    const board = await openBoard(source);
     await expect(
-      source.reorderRow({
+      board.move({
         id: "a",
+        from: "open",
+        to: "done",
         index: 0,
         after: "gone",
         before: null,
-        lane: "done",
       }),
     ).rejects.toMatchObject({ code: "move_conflict" });
     expect((await reopen(source)).open).toContain("a");
   });
 
-  test("a move whose place fails after its lane landed reads both lanes again", async () => {
+  test("a move refused because the rows changed under it reads both lanes again", async () => {
     const memory = createMemoryDataSource(DEF, ROWS);
     const source: DataSource = {
       ...memory,
-      reorderRow: async (move) => {
-        await memory.changeLane(move.id, move.lane ?? "open");
+      reorderRow: async ([moved]) => {
+        await memory.changeLane([
+          {
+            id: moved.id,
+            expected: moved.expected,
+            rank: moved.expected,
+            lane: "done",
+          },
+        ]);
         throw new Error("move_conflict");
       },
     };
@@ -155,6 +164,44 @@ describe("manual order in lanes", () => {
     await settle();
     expect(listLaneIds(board).open).not.toContain("a");
     expect(listLaneIds(board).done).toContain("a");
+  });
+
+  test("a spread keeps the window's new ranks in the lane, so the next move expects them", async () => {
+    const tied: GridRow[] = ["a", "b", "c", "d"].map((id) => ({
+      id,
+      status: "open",
+      rank: 1,
+    }));
+    const source = createMemoryDataSource(DEF, tied);
+    const board = await openBoard(source);
+    await board.move({
+      id: "d",
+      from: "open",
+      to: "open",
+      index: 1,
+      after: "a",
+      before: "b",
+    });
+    const ranks = board
+      .getState()
+      .lanes.get("open")
+      ?.rows.map((row) => [row.id, row.rank]);
+    expect(ranks).toEqual([
+      ["a", 1.4],
+      ["d", 1.8],
+      ["b", 2.2],
+      ["c", 2.6],
+    ]);
+    await board.move({
+      id: "c",
+      from: "open",
+      to: "open",
+      index: 0,
+      after: null,
+      before: "a",
+    });
+    expect(listLaneIds(board).open).toEqual(["c", "a", "d", "b"]);
+    expect((await reopen(source)).open).toEqual(["c", "a", "d", "b"]);
   });
 
   test("a move into an empty lane changes only the lane", async () => {

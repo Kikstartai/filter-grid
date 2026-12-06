@@ -276,6 +276,7 @@
     "transition_refused": "A move to {to} is not allowed.",
     "unknown_row": "That row no longer exists.",
     "move_conflict": "The rows changed while you moved this one, so they were refreshed.",
+    "move_window_too_large": "Too many rows share this place to move a row between them; one move reads at most {limit, plural, one {# row} other {# rows}}.",
     "literal_required": "{label} {opLabel} is resolved in the browser before it is sent.",
     "invalid_query": "This grid cannot answer that query.",
     "query_timeout": "The query took too long. Narrow the filters and try again.",

@@ -70,6 +70,7 @@ interface Call {
 function createFakeClient(
   answer: (call: Call) => PostgrestResponse<unknown>,
   rpcAnswer: unknown = { saved: true, rows: [] },
+  rpcError: PostgrestResponse<unknown>["error"] = null,
 ) {
   const calls: Call[] = [];
   const rpcs: [string, unknown][] = [];
@@ -125,7 +126,9 @@ function createFakeClient(
     }),
     rpc: async (fn, args) => {
       rpcs.push([fn, args]);
-      return { data: rpcAnswer, error: null };
+      return rpcError
+        ? { data: null, error: rpcError }
+        : { data: rpcAnswer, error: null };
     },
   };
   return { client, calls, rpcs };
@@ -565,17 +568,31 @@ describe("the source", () => {
         saveEdits: { rpc: "save_edits" },
       },
     );
-    await full.changeLane?.("1", "paid");
-    await full.reorderRow?.({ id: "1", index: 0, after: null, before: "2" });
+    await full.changeLane?.([{ id: "1", expected: 1, rank: 1, lane: "paid" }]);
+    await full.reorderRow?.([
+      { id: "01", expected: 1, rank: 0.5 },
+      { id: "2", expected: 2, rank: 2 },
+    ]);
     await full.saveEdits?.([]);
     expect(rpcs).toEqual([
-      ["move_lane", { id: "1", to: "paid" }],
-      ["move_rank", { id: "1", after: null, before: "2", lane: null }],
+      [
+        "move_lane",
+        { writes: [{ id: "1", expected: 1, rank: 1, lane: "paid" }] },
+      ],
+      [
+        "move_rank",
+        {
+          writes: [
+            { id: "1", expected: 1, rank: 0.5 },
+            { id: "2", expected: 2, rank: 2 },
+          ],
+        },
+      ],
       ["save_edits", { edits: [] }],
     ]);
   });
 
-  test("a lane move takes the row out of a set-returning function's answer", async () => {
+  test("a move answers the rows the application's function changed", async () => {
     const moved = { id: "1", status: "paid" };
     const { client } = createFakeClient(
       () => ({ data: [], error: null }),
@@ -586,16 +603,29 @@ describe("the source", () => {
       client,
       { relation: "conformance_rows", changeLane: { rpc: "move_lane" } },
     );
-    expect(await changeLane?.("1", "paid")).toEqual(moved);
-    const empty = createFakeClient(() => ({ data: [], error: null }), []);
-    const none = createPostgrestSource(
-      { ...DEF, laneField: "status" },
-      empty.client,
-      { relation: "conformance_rows", changeLane: { rpc: "move_lane" } },
+    expect(
+      await changeLane?.([{ id: "1", expected: 1, rank: 1, lane: "paid" }]),
+    ).toEqual([moved]);
+  });
+
+  test("a stale expected rank comes back from the function as move_conflict", async () => {
+    const { client, rpcs } = createFakeClient(
+      () => ({ data: [], error: null }),
+      [],
+      { message: "move_conflict", code: "P0001", details: "", hint: "" },
     );
-    await expect(none.changeLane?.("1", "paid")).rejects.toMatchObject({
-      code: "unknown_row",
-    });
+    const source = createPostgrestSource(
+      { ...DEF, laneField: "status", reorderField: "amount" },
+      client,
+      { relation: "conformance_rows", reorderRow: { rpc: "move_rank" } },
+    );
+    await expect(
+      source.reorderRow?.([
+        { id: "1", expected: 9, rank: 0.5 },
+        { id: "2", expected: 2, rank: 2 },
+      ]),
+    ).rejects.toMatchObject({ code: "move_conflict", params: {} });
+    expect(rpcs).toHaveLength(1);
   });
 
   test("a move whose ids cannot be keys is refused before any call, as every source refuses it", async () => {
@@ -612,15 +642,20 @@ describe("the source", () => {
         reorderRow: { rpc: "move_rank" },
       },
     );
-    await expect(source.changeLane?.("x", "paid")).rejects.toMatchObject({
-      code: "unknown_row",
-      params: { id: "x" },
-    });
     await expect(
-      source.reorderRow?.({ id: "007", index: 0, after: "y", before: null }),
+      source.changeLane?.([{ id: "x", expected: 1, rank: 1, lane: "paid" }]),
+    ).rejects.toMatchObject({ code: "unknown_row", params: { id: "x" } });
+    await expect(
+      source.reorderRow?.([
+        { id: "007", expected: 1, rank: 2 },
+        { id: "y", expected: 1, rank: 1 },
+      ]),
     ).rejects.toMatchObject({ code: "move_conflict" });
     await expect(
-      source.reorderRow?.({ id: "1", index: 0, after: "001", before: null }),
+      source.reorderRow?.([
+        { id: "1", expected: 1, rank: 2 },
+        { id: "001", expected: 1, rank: 1 },
+      ]),
     ).rejects.toMatchObject({ code: "invalid_value", params: { field: "id" } });
     expect(rpcs).toEqual([]);
   });

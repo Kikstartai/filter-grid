@@ -14,9 +14,8 @@ import {
   isValidFieldValue,
   listAllTransitions,
   listEditableFields,
-  normalizeMoveId,
+  normalizeMoveWrites,
   normalizeRowKey,
-  normalizeRowMove,
   listFacetFields,
   listFacetQueryFields,
   resolveKeyField,
@@ -46,7 +45,7 @@ import {
   type OptionSearch,
   type PageResult,
   type QueryState,
-  type RowMove,
+  type MoveWrite,
   type SaveEditsResult,
   type TotalResult,
   validateSearchFields,
@@ -70,8 +69,7 @@ import {
 } from "./sql.ts";
 import { resolveSqlLimits, type SqlGridDef } from "./sql-def.ts";
 import {
-  buildChangeLaneSql,
-  buildReorderSql,
+  buildMoveSql,
   buildTransitionsSql,
   readMoveResult,
   type MoveResultRow,
@@ -346,35 +344,17 @@ async function listSqlTransitions(
   return rows.map((row) => [String(row.from), String(row.to)]);
 }
 
-async function changeSqlLane(
+async function writeSqlMove(
   def: SqlGridDef,
   execute: SqlExecutor,
   edit: SqlEditOptions,
-  id: string,
-  to: string,
-): Promise<GridRow> {
-  const [result] = await execute<MoveResultRow>(
-    buildChangeLaneSql(
-      def,
-      normalizeMoveId(def, id),
-      to,
-      edit.transitions ?? null,
-    ),
-  );
-  const [row] = readMoveResult(result, id, to);
-  return row;
-}
-
-async function reorderSqlRow(
-  def: SqlGridDef,
-  execute: SqlExecutor,
-  edit: SqlEditOptions,
-  move: RowMove,
+  given: MoveWrite[],
 ): Promise<GridRow[]> {
+  const writes = normalizeMoveWrites(def, given);
   const [result] = await execute<MoveResultRow>(
-    buildReorderSql(def, normalizeRowMove(def, move), edit.transitions ?? null),
+    buildMoveSql(def, writes, edit.transitions ?? null),
   );
-  return readMoveResult(result, move.id, move.lane);
+  return readMoveResult(result, writes);
 }
 
 async function saveSqlEdits(
@@ -490,16 +470,16 @@ export function createSqlSource(
       : {}),
     ...(edit && def.laneField !== undefined
       ? {
-          changeLane: (id: string, to: string) =>
-            changeSqlLane(def, execute, edit, id, to),
+          changeLane: (writes: MoveWrite[]) =>
+            writeSqlMove(def, execute, edit, writes),
           transitions: (signal: AbortSignal) =>
             listSqlTransitions(def, execute, edit, signal),
         }
       : {}),
     ...(edit && def.reorderField !== undefined
       ? {
-          reorderRow: (move: RowMove) =>
-            reorderSqlRow(def, execute, edit, move),
+          reorderRow: (writes: MoveWrite[]) =>
+            writeSqlMove(def, execute, edit, writes),
         }
       : {}),
   };

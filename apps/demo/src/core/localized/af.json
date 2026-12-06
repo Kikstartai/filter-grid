@@ -276,6 +276,7 @@
     "transition_refused": "’n Skuif na {to} word nie toegelaat nie.",
     "unknown_row": "Daardie ry bestaan nie meer nie.",
     "move_conflict": "Die rye het verander terwyl jy hierdie een geskuif het, dus is hulle verfris.",
+    "move_window_too_large": "Te veel rye deel hierdie plek om ’n ry tussen hulle te skuif; een skuif lees hoogstens {limit, plural, one {# ry} other {# rye}}.",
     "literal_required": "{label} {opLabel} word in die blaaier opgelos voordat dit gestuur word.",
     "invalid_query": "Hierdie rooster kan nie daardie navraag beantwoord nie.",
     "query_timeout": "Die navraag het te lank geneem. Vernou die filters en probeer weer.",

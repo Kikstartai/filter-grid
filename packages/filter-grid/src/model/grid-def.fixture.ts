@@ -81,7 +81,7 @@ export function createTestSource(
     fetchGroups: async () => ({ groups: [], truncated: false }),
     fetchExport: async () => "",
     fetchTransitions: none,
-    changeLane: async (id) => ({ id }),
+    changeLane: async (writes) => writes.map(({ id }) => ({ id })),
     reorderRow: none,
     saveEdits: async () => ({ saved: true, rows: [] }),
     matchesRow: () => true,

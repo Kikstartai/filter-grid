@@ -13,7 +13,8 @@ import { isCombineOr } from "./capabilities.ts";
 import { listFixedValues } from "./operators.ts";
 import { createQueryResource, type QueryResource } from "./query-resource.ts";
 import { createQueryStore, type QueryStore } from "./query-store.ts";
-import { isManualOrder, listManualOrder, type RowMove } from "./reorder.ts";
+import { isManualOrder, listManualOrder } from "./reorder.ts";
+import { listLaneWrites, planRowMove } from "./row-move.ts";
 import { createRowStore, type RowStore } from "./row-store.ts";
 import { SourceError } from "./problems.ts";
 import { createStore } from "./store.ts";
@@ -274,45 +275,62 @@ export function createBoardStore(
     reorderable,
     move: async ({ id, from, to, index, after = null, before = null }) => {
       const ordered = reorderable && (after !== null || before !== null);
-      let updated: GridRow;
+      const row = rowStores
+        .get(from)
+        ?.getState()
+        .rows.find((item) => readRowKey(def, item) === id);
+      const target = rowStores.get(to);
+      if (!row || !target) {
+        throw new SourceError("unknown_row", { id });
+      }
+      let changed: GridRow[];
       try {
-        updated = ordered
-          ? await moveInOrder(source, def, {
-              id,
-              index,
-              after,
-              before,
-              lane: from === to ? undefined : to,
-            })
-          : await source.changeLane(id, to);
+        changed = ordered
+          ? await source.reorderRow(
+              await planRowMove(
+                def,
+                source,
+                target.getState(),
+                {
+                  id,
+                  index,
+                  after,
+                  before,
+                  lane: from === to ? undefined : to,
+                },
+                [row],
+              ),
+            )
+          : await source.changeLane(listLaneWrites(def, row, to));
       } catch (error) {
-        // An ordered move can land its lane and then fail its place, or fail because the lane changed under it, so both lanes are read again rather than trusted.
-        if (ordered) {
+        // A refused move may mean the ranks or lanes the browser holds are stale, so both lanes are read again rather than trusted.
+        if (
+          ordered ||
+          (error instanceof SourceError && error.code === "move_conflict")
+        ) {
           rowStores.get(from)?.reload();
-          rowStores.get(to)?.reload();
+          target.reload();
           recount();
         }
         throw error;
       }
+      const updated = changed.find((item) => readRowKey(def, item) === id);
+      if (!updated) {
+        throw new SourceError("unknown_row", { id });
+      }
+      // The window a spread rewrote keeps its new ranks in the browser, or the next move would expect the old ones and be refused.
+      const patches = new Map(
+        changed
+          .filter((item) => item !== updated)
+          .map((item) => [readRowKey(def, item), item]),
+      );
+      rowStores.forEach((rowStore) => rowStore.patchRows(patches));
       rowStores.get(from)?.removeRow(id);
-      rowStores.get(to)?.insertRow(index, updated);
+      target.insertRow(index, updated);
       if (from !== to) {
         recount();
       }
       return updated;
     },
   };
-}
-
-async function moveInOrder(
-  source: DataSource,
-  def: BaseGridDef,
-  move: RowMove,
-): Promise<GridRow> {
-  const changed = await source.reorderRow(move);
-  const moved = changed.find((row) => readRowKey(def, row) === move.id);
-  if (!moved) {
-    throw new SourceError("unknown_row", { id: move.id });
-  }
-  return moved;
 }

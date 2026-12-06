@@ -1,7 +1,16 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Client } from "pg";
 
-import { SourceError } from "@kikstart/filter-grid";
+import {
+  createGridSource,
+  defaultQuery,
+  planRowMove,
+  SourceError,
+  type DataSource,
+  type GridRow,
+  type MoveWrite,
+  type RowMove,
+} from "@kikstart/filter-grid";
 import {
   createSqlSource,
   type SqlExecutor,
@@ -12,10 +21,15 @@ import { ORDERS_SERVER_DEF } from "../src/core/orders/orders-server-def";
 
 const SLOW = 60_000;
 const TOP = 120;
+const UNKNOWN = "00000000-0000-7000-8000-000000000000";
 const ORDER_TRANSITIONS = {
   relation: "order_status_transitions",
   from: "from_code",
   to: "to_code",
+};
+const MANUAL = {
+  ...defaultQuery(ORDERS_SERVER_DEF),
+  sort: [{ field: "rank", direction: "asc" as const }],
 };
 
 interface RankRow {
@@ -28,7 +42,7 @@ const client = new Client({
   connectionString: process.env.FILTER_GRID_DATABASE_URL,
 });
 
-// Each case runs as the Data API's anonymous role inside a transaction it rolls back, so the board's real functions run on the real orders and leave them as they were.
+// Each case runs as the Data API's anonymous role inside a transaction it rolls back, so the board's real function runs on the real orders and leaves them as they were.
 async function asAnonymous(run: () => Promise<void>): Promise<void> {
   await client.query("BEGIN");
   try {
@@ -48,17 +62,37 @@ async function listTop(status?: string): Promise<RankRow[]> {
   return rows;
 }
 
-async function moveRank(
-  id: string,
-  after: string | null,
-  before: string | null,
-  lane: string | null = null,
-): Promise<RankRow[]> {
+function toGridRow(row: RankRow): GridRow {
+  return { id: row.id, rank: Number(row.rank), status_code: row.status_code };
+}
+
+async function moveOrders(writes: unknown): Promise<RankRow[]> {
   const { rows } = await client.query<RankRow>(
-    "SELECT id, rank::text AS rank, status_code FROM move_order_rank($1, $2, $3, $4)",
-    [id, after, before, lane],
+    "SELECT id, rank::text AS rank, status_code FROM move_orders($1::jsonb)",
+    [JSON.stringify(writes)],
   );
   return rows;
+}
+
+// The top of the order is held as the browser holds a loaded page; a move that reaches past it would read more, which none of these do.
+const HELD_ONLY = {
+  fetchPage: async () => {
+    throw new Error("the move read past the rows held");
+  },
+} as unknown as DataSource;
+
+async function planOn(
+  rows: RankRow[],
+  move: RowMove,
+  extra: RankRow[] = [],
+): Promise<MoveWrite[]> {
+  return planRowMove(
+    ORDERS_SERVER_DEF,
+    HELD_ONLY,
+    { query: MANUAL, rows: rows.map(toGridRow), nextCursor: null },
+    move,
+    extra.map(toGridRow),
+  );
 }
 
 async function readRefusal(run: () => Promise<unknown>) {
@@ -68,13 +102,14 @@ async function readRefusal(run: () => Promise<unknown>) {
     return null;
   } catch (error) {
     const { message, detail } = error as { message: string; detail?: string };
-    return { message, detail: JSON.parse(detail ?? "{}") as unknown };
+    return { code: message, params: JSON.parse(detail ?? "{}") as unknown };
   } finally {
     await client.query("ROLLBACK TO SAVEPOINT refused");
   }
 }
 
 async function readSourceRefusal(run: () => Promise<unknown> | undefined) {
+  await client.query("SAVEPOINT refused");
   try {
     await run();
     return null;
@@ -83,6 +118,8 @@ async function readSourceRefusal(run: () => Promise<unknown> | undefined) {
       return { code: error.code, params: error.params };
     }
     throw error;
+  } finally {
+    await client.query("ROLLBACK TO SAVEPOINT refused");
   }
 }
 
@@ -90,6 +127,14 @@ function placeAfter(order: string[], id: string, anchor: string): string[] {
   const rest = order.filter((item) => item !== id);
   const at = rest.indexOf(anchor) + 1;
   return [...rest.slice(0, at), id, ...rest.slice(at)];
+}
+
+function createOrdersSqlSource() {
+  const execute: SqlExecutor = async <T extends object>(sql: SqlQuery) =>
+    (await client.query(sql.text, sql.values)).rows as T[];
+  return createSqlSource(ORDERS_SERVER_DEF, execute, {
+    edit: { fields: [], transitions: ORDER_TRANSITIONS },
+  });
 }
 
 beforeAll(async () => {
@@ -100,43 +145,122 @@ afterAll(async () => {
   await client.end();
 }, SLOW);
 
-describe("the board's move functions on the orders", () => {
+describe("the orders' move function writes the list core planned", () => {
   test(
-    "a move writes one row, halfway between the anchor and its neighbour in the whole order",
+    "a planned move writes the moved order alone, at the rank core gave it",
     () =>
       asAnonymous(async () => {
-        const [first, second, , , moving] = await listTop();
-        const changed = await moveRank(moving.id, first.id, null);
+        const top = await listTop();
+        const [first, second, , , moving] = top;
+        const writes = await planOn(top, {
+          id: moving.id,
+          index: 1,
+          after: first.id,
+          before: null,
+        });
+        const changed = await moveOrders(writes);
         expect(changed).toHaveLength(1);
         expect(changed[0].id).toBe(moving.id);
         expect(Number(changed[0].rank)).toBe(
           (Number(first.rank) + Number(second.rank)) / 2,
         );
-        const top = await moveRank(second.id, null, first.id);
-        expect(Number(top[0].rank)).toBe(Math.ceil(Number(first.rank)) - 1);
+        expect(Number(changed[0].rank)).toBe(Number(writes[0].rank));
       }),
     SLOW,
   );
 
   test(
-    "an unknown moved row is unknown_row, an unknown anchor move_conflict, and an unknown lane row unknown_row",
+    "a stale write is refused as move_conflict and writes nothing, whether the moved order or a checked one went stale",
     () =>
       asAnonymous(async () => {
-        const [first] = await listTop();
-        const unknown = "00000000-0000-7000-8000-000000000000";
-        expect(
-          await readRefusal(() => moveRank(unknown, first.id, null)),
-        ).toEqual({ message: "unknown_row", detail: { id: unknown } });
-        expect(
-          await readRefusal(() => moveRank(first.id, unknown, null)),
-        ).toEqual({ message: "move_conflict", detail: {} });
+        const top = await listTop();
+        const [first, , , , moving] = top;
+        const writes = await planOn(top, {
+          id: moving.id,
+          index: 1,
+          after: first.id,
+          before: null,
+        });
+        const staleMoved = writes.map((write, at) =>
+          at === 0 ? { ...write, expected: Number(write.expected) + 1 } : write,
+        );
+        const staleCheck = writes.map((write, at) =>
+          at === 1 ? { ...write, expected: Number(write.expected) + 1 } : write,
+        );
+        expect(await readRefusal(() => moveOrders(staleMoved))).toEqual({
+          code: "move_conflict",
+          params: {},
+        });
+        expect(await readRefusal(() => moveOrders(staleCheck))).toEqual({
+          code: "move_conflict",
+          params: {},
+        });
+        expect(await listTop()).toEqual(top);
+      }),
+    SLOW,
+  );
+
+  test(
+    "a lane the transitions refuse is refused as transition_refused and writes neither the lane nor the place",
+    () =>
+      asAnonymous(async () => {
+        const [moving] = await listTop("pending");
+        const shipped = await listTop("shipped");
+        const writes = await planOn(
+          shipped,
+          {
+            id: moving.id,
+            index: 1,
+            after: shipped[0].id,
+            before: null,
+            lane: "shipped",
+          },
+          [moving],
+        );
+        expect(await readRefusal(() => moveOrders(writes))).toEqual({
+          code: "transition_refused",
+          params: { to: "shipped" },
+        });
+        const [still] = (await listTop("pending")).filter(
+          (row) => row.id === moving.id,
+        );
+        expect(still).toEqual(moving);
+        expect(await listTop("shipped")).toEqual(shipped);
+      }),
+    SLOW,
+  );
+
+  test(
+    "a missing moved order is unknown_row, any other missing order move_conflict, and a list with no writes or one order twice an invalid value",
+    () =>
+      asAnonymous(async () => {
+        const [first, second] = await listTop();
+        const rank = Number(first.rank);
         expect(
           await readRefusal(() =>
-            client.query("SELECT * FROM move_order_lane($1, 'paid')", [
-              unknown,
+            moveOrders([{ id: UNKNOWN, expected: 1, rank: 2 }]),
+          ),
+        ).toEqual({ code: "unknown_row", params: { id: UNKNOWN } });
+        expect(
+          await readRefusal(() =>
+            moveOrders([
+              { id: first.id, expected: rank, rank: rank - 1 },
+              { id: UNKNOWN, expected: 1, rank: 1 },
             ]),
           ),
-        ).toEqual({ message: "unknown_row", detail: { id: unknown } });
+        ).toEqual({ code: "move_conflict", params: {} });
+        expect(await readRefusal(() => moveOrders([]))).toEqual({
+          code: "invalid_value",
+          params: { field: "writes" },
+        });
+        expect(
+          await readRefusal(() =>
+            moveOrders([
+              { id: second.id, expected: 1, rank: 2 },
+              { id: second.id, expected: 1, rank: 2 },
+            ]),
+          ),
+        ).toEqual({ code: "invalid_value", params: { field: "id" } });
       }),
     SLOW,
   );
@@ -146,17 +270,45 @@ describe("the board's move functions on the orders", () => {
     () =>
       asAnonymous(async () => {
         const [moving] = await listTop("shipped");
-        const { rows } = await client.query<RankRow>(
-          "SELECT id, rank::text AS rank, status_code FROM move_order_lane($1, 'shipped')",
-          [moving.id],
-        );
-        expect(rows.map((row) => row.status_code)).toEqual(["shipped"]);
+        const rank = Number(moving.rank);
+        const changed = await moveOrders([
+          { id: moving.id, expected: rank, rank, lane: "shipped" },
+        ]);
+        expect(changed.map((row) => row.status_code)).toEqual(["shipped"]);
       }),
     SLOW,
   );
 
   test(
-    "moves into one gap until it runs out spread the packed rows, and the order stays as moved",
+    "a move across lanes writes the status and the place in one call",
+    () =>
+      asAnonymous(async () => {
+        const [moving] = await listTop("pending");
+        const paid = await listTop("paid");
+        const [anchor, next] = paid;
+        const writes = await planOn(
+          paid,
+          {
+            id: moving.id,
+            index: 1,
+            after: anchor.id,
+            before: next.id,
+            lane: "paid",
+          },
+          [moving],
+        );
+        const changed = await moveOrders(writes);
+        expect(changed.map((row) => [row.id, row.status_code])).toEqual([
+          [moving.id, "paid"],
+        ]);
+        const lane = (await listTop("paid")).map((row) => row.id);
+        expect(lane.slice(0, 3)).toEqual([anchor.id, moving.id, next.id]);
+      }),
+    SLOW,
+  );
+
+  test(
+    "moves into one gap until it runs out spread the window core planned, and the order stays as moved",
     () =>
       asAnonymous(async () => {
         const start = await listTop();
@@ -165,7 +317,13 @@ describe("the board's move functions on the orders", () => {
         let spread = 0;
         for (let step = 0; step < 70; step += 1) {
           const id = start[40 + (step % 30)].id;
-          const changed = await moveRank(id, anchor, null);
+          const writes = await planOn(await listTop(), {
+            id,
+            index: 0,
+            after: anchor,
+            before: null,
+          });
+          const changed = await moveOrders(writes);
           expect(changed.length).toBeGreaterThan(0);
           if (changed.length > 1) {
             spread += 1;
@@ -181,137 +339,73 @@ describe("the board's move functions on the orders", () => {
   );
 
   test(
-    "the SQL source writes the same ranks as the orders' function, move for move, spreads included",
+    "the SQL source writes a planned move and refuses as the orders' function does",
     async () => {
-      const execute: SqlExecutor = async <T extends object>(sql: SqlQuery) =>
-        (await client.query(sql.text, sql.values)).rows as T[];
-      const { reorderRow } = createSqlSource(ORDERS_SERVER_DEF, execute, {
-        edit: { fields: [], transitions: ORDER_TRANSITIONS },
-      });
-      const runMoves = async (
-        move: (id: string, anchor: string) => Promise<unknown>,
-      ) => {
-        const start = await listTop();
-        for (let step = 0; step < 70; step += 1) {
-          await move(start[40 + (step % 30)].id, start[10].id);
-        }
-        return (await listTop()).map((row) => [row.id, row.rank]);
-      };
-      let bySql: string[][] = [];
-      await client.query("BEGIN");
-      try {
-        bySql = await runMoves((id, anchor) =>
-          Promise.resolve(
-            reorderRow?.({ id, index: 0, after: anchor, before: null }),
-          ),
-        );
-      } finally {
-        await client.query("ROLLBACK");
-      }
-      let byFunction: string[][] = [];
-      await asAnonymous(async () => {
-        byFunction = await runMoves((id, anchor) => moveRank(id, anchor, null));
-      });
-      expect(bySql.length).toBe(TOP);
-      expect(bySql).toEqual(byFunction);
-    },
-    SLOW,
-  );
-
-  test(
-    "the SQL source refuses as the orders' functions do",
-    async () => {
-      const execute: SqlExecutor = async <T extends object>(sql: SqlQuery) =>
-        (await client.query(sql.text, sql.values)).rows as T[];
-      const source = createSqlSource(ORDERS_SERVER_DEF, execute, {
-        edit: { fields: [], transitions: ORDER_TRANSITIONS },
-      });
-      const unknown = "00000000-0000-7000-8000-000000000000";
+      const source = createOrdersSqlSource();
+      const reader = createGridSource(ORDERS_SERVER_DEF, source);
       const [moving] = await listTop("pending");
-      const [anchor] = await listTop("shipped");
-      const refusals: unknown[] = [];
+      const shipped = await listTop("shipped");
+      const top = await listTop();
+      const rank = Number(moving.rank);
+      const lists: MoveWrite[][] = [
+        [{ id: UNKNOWN, expected: 1, rank: 2 }],
+        [{ id: moving.id, expected: rank + 1, rank: rank - 1 }],
+        await planOn(
+          shipped,
+          {
+            id: moving.id,
+            index: 1,
+            after: shipped[0].id,
+            before: null,
+            lane: "shipped",
+          },
+          [moving],
+        ),
+        [{ id: moving.id, expected: rank, rank, lane: "shipped" }],
+      ];
+      const bySource: unknown[] = [];
+      const byFunction: unknown[] = [];
       await client.query("BEGIN");
       try {
-        for (const run of [
-          () =>
-            source.reorderRow?.({
-              id: unknown,
-              index: 0,
-              after: anchor.id,
-              before: null,
-            }),
-          () =>
-            source.reorderRow?.({
-              id: moving.id,
-              index: 0,
-              after: unknown,
-              before: null,
-            }),
-          () =>
-            source.reorderRow?.({
-              id: moving.id,
-              index: 0,
-              after: anchor.id,
-              before: null,
-              lane: "shipped",
-            }),
-          () => source.changeLane?.(moving.id, "shipped"),
-        ]) {
-          refusals.push(await readSourceRefusal(run));
+        for (const writes of lists.slice(0, 3)) {
+          bySource.push(
+            await readSourceRefusal(() => source.reorderRow?.(writes)),
+          );
         }
-        expect(
-          await source.transitions?.(new AbortController().signal),
-        ).toContainEqual(["pending", "paid"]);
+        bySource.push(
+          await readSourceRefusal(() => source.changeLane?.(lists[3])),
+        );
+        const writes = await planRowMove(
+          ORDERS_SERVER_DEF,
+          reader,
+          { query: MANUAL, rows: top.map(toGridRow), nextCursor: null },
+          { id: top[4].id, index: 1, after: top[0].id, before: null },
+        );
+        const written = await reader.reorderRow(writes);
+        expect(written.map((row) => [row.id, row.rank])).toEqual([
+          [top[4].id, writes[0].rank],
+        ]);
       } finally {
         await client.query("ROLLBACK");
       }
-      expect(refusals).toEqual([
-        { code: "unknown_row", params: { id: unknown } },
+      await asAnonymous(async () => {
+        for (const writes of lists) {
+          byFunction.push(await readRefusal(() => moveOrders(writes)));
+        }
+      });
+      expect(bySource).toEqual([
+        { code: "unknown_row", params: { id: UNKNOWN } },
         { code: "move_conflict", params: {} },
         { code: "transition_refused", params: { to: "shipped" } },
         { code: "transition_refused", params: { to: "shipped" } },
       ]);
+      expect(byFunction).toEqual(bySource);
     },
     SLOW,
   );
 
   test(
-    "a move across lanes changes the status, then lands after the anchor in its new lane",
-    () =>
-      asAnonymous(async () => {
-        const [moving] = await listTop("pending");
-        const [anchor, next] = await listTop("paid");
-        const changed = await moveRank(moving.id, anchor.id, next.id, "paid");
-        expect(changed.map((row) => [row.id, row.status_code])).toEqual([
-          [moving.id, "paid"],
-        ]);
-        const lane = (await listTop("paid")).map((row) => row.id);
-        expect(lane.slice(0, 3)).toEqual([anchor.id, moving.id, next.id]);
-      }),
-    SLOW,
-  );
-
-  test(
-    "a lane the transitions refuse writes neither the lane nor the place",
-    () =>
-      asAnonymous(async () => {
-        const [moving] = await listTop("pending");
-        const [anchor] = await listTop("shipped");
-        expect(
-          await readRefusal(() =>
-            moveRank(moving.id, anchor.id, null, "shipped"),
-          ),
-        ).toEqual({ message: "transition_refused", detail: { to: "shipped" } });
-        const [still] = (await listTop("pending")).filter(
-          (row) => row.id === moving.id,
-        );
-        expect(still).toEqual(moving);
-      }),
-    SLOW,
-  );
-
-  test(
-    "the anonymous role reads the grid and calls the moves, and writes nothing itself",
+    "the anonymous role reads the grid and calls the move function, and writes nothing itself",
     () =>
       asAnonymous(async () => {
         const [first] = await listTop();
@@ -320,7 +414,11 @@ describe("the board's move functions on the orders", () => {
             first.id,
           ]),
         );
-        expect(refused?.message).toContain("permission denied");
+        expect(refused?.code).toContain("permission denied");
+        const old = await readRefusal(() =>
+          client.query("SELECT * FROM move_order_rank($1)", [first.id]),
+        );
+        expect(old?.code).toContain("does not exist");
       }),
     SLOW,
   );

@@ -155,7 +155,7 @@ test.describe("the one component layer, driven by hand", () => {
     page,
   }) => {
     await openGrid(page, "/orders?sort=rank.asc");
-    await page.route("**/rpc/move_order_rank", (route) =>
+    await page.route("**/rpc/move_orders", (route) =>
       route.fulfill({
         status: 400,
         contentType: "application/json",

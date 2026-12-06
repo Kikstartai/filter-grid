@@ -43,12 +43,12 @@ function createSource(calls: Calls): DataSource {
       calls.transitions += 1;
       return [["open", "done"]];
     },
-    changeLane: async (id, to) => {
-      calls.moves.push([id, to]);
-      if (to === "open") {
+    changeLane: async ([{ id, lane = "" }]) => {
+      calls.moves.push([id, lane]);
+      if (lane === "open") {
         throw new SourceError("invalid_transition", {});
       }
-      return { id, status: to };
+      return [{ id, status: lane }];
     },
   });
 }
@@ -201,7 +201,8 @@ describe("lane counts", () => {
   const countSource = (calls: CountCalls, features = ALL_FEATURES) => ({
     ...createTestSource(CAPABILITIES, {
       fetchTransitions: async () => [["open", "done"]],
-      changeLane: async (id, to) => ({ id, status: to }),
+      fetchPage: createSource({ transitions: 0, moves: [] }).fetchPage,
+      changeLane: async ([{ id, lane }]) => [{ id, status: lane ?? null }],
       fetchCount: async () => {
         calls.counts += 1;
         return { count: 0, capped: false };

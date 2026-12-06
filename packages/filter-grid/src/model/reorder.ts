@@ -33,6 +33,14 @@ export interface RowMove {
   lane?: string;
 }
 
+// One row's new rank, written only if the row still holds the rank the browser read; the first write of a list is the moved row.
+export interface MoveWrite {
+  id: string;
+  expected: number | null;
+  rank: number | null;
+  lane?: string;
+}
+
 export type ReorderMode = "ready" | "switch" | "unavailable";
 
 export interface ReorderState {
@@ -187,6 +195,10 @@ function readOrder(row: GridRow, field: string): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
+export function readRowRank(row: GridRow, field: string): number | null {
+  return readOrder(row, field);
+}
+
 function readRank(row: GridRow, field: string): Decimal {
   return toRank(readOrder(row, field) ?? 0);
 }
@@ -253,19 +265,36 @@ function spreadWindow(
   }));
 }
 
-// The moved row and its anchor are present; a source refuses a move without them before it gets here.
+export interface ReorderPlan {
+  changed: GridRow[];
+  anchor: GridRow | null;
+  neighbour: GridRow | null;
+  high: number | null;
+}
+
+// The moved row and its anchor are present; the caller refuses a move without them before it gets here.
 export function reorderRows(
   field: string,
   key: string,
   rows: GridRow[],
   move: RowMove,
 ): GridRow[] {
+  return planReorder(field, key, rows, move).changed;
+}
+
+// The rows a move rewrites, the anchor and the neighbour it was placed between, and the top of the spread window when the gap ran out.
+export function planReorder(
+  field: string,
+  key: string,
+  rows: GridRow[],
+  move: RowMove,
+): ReorderPlan {
   const byKey = (id: string | null) =>
     rows.find((row) => String(row[key]) === id);
   const moved = byKey(move.id);
-  const anchor = byKey(move.after ?? move.before);
+  const anchor = byKey(move.after ?? move.before) ?? null;
   if (!moved || !anchor) {
-    return [];
+    return { changed: [], anchor, neighbour: null, high: null };
   }
   const down = move.after !== null;
   const sign = down ? 1 : -1;
@@ -287,19 +316,22 @@ export function reorderRows(
     next ? readRank(next, field) : null,
   );
   if (value !== null) {
-    return [{ ...moved, [field]: toDecimalNumber(value) }];
+    return {
+      changed: [{ ...moved, [field]: toDecimalNumber(value) }],
+      anchor,
+      neighbour,
+      high: null,
+    };
   }
   const anchorRank = readRank(anchor, field);
   const neighbourRank = neighbour ? readRank(neighbour, field) : anchorRank;
   const lower =
     compareDecimal(anchorRank, neighbourRank) < 0 ? anchorRank : neighbourRank;
-  return spreadWindow(
-    field,
-    key,
-    rows,
-    moved,
+  const low = floorDecimal(lower);
+  return {
+    changed: spreadWindow(field, key, rows, moved, anchor, low, down),
     anchor,
-    floorDecimal(lower),
-    down,
-  );
+    neighbour,
+    high: toDecimalNumber(addDecimal(low, decimalOf(2))),
+  };
 }

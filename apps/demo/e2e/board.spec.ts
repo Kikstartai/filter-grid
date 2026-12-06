@@ -45,7 +45,7 @@ async function laneCards(page: Page, lane: string, n: number) {
 // The move is saved after the card moves on screen, so a reload waits for the save to land.
 const savedMove = (page: Page) =>
   page.waitForResponse((response) =>
-    /\/rpc\/move_order_(lane|rank)\b/.test(response.url()),
+    /\/rpc\/move_orders\b/.test(response.url()),
   );
 
 async function moveByKeyboard(page: Page, card: string, key: string) {

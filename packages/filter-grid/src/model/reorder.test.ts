@@ -6,6 +6,9 @@ import { TEST_DEF } from "./grid-def.fixture.ts";
 import { getSortField, type BaseGridDef, type GridRow } from "./grid-def.ts";
 import { createMemoryDataSource } from "./memory-source.fixture.ts";
 import { applyAction, defaultQuery } from "./query-actions.ts";
+import { PAGE_LIMIT_MAX } from "./query-object.ts";
+import { planRowMove } from "./row-move.ts";
+import type { DataSource } from "./data-source.ts";
 import {
   canReorder,
   isManualOrder,
@@ -388,18 +391,46 @@ describe("the order values after a move", () => {
   });
 });
 
-describe("the in-memory source saves a move", () => {
-  test("the next page is in the new order and one row changed", async () => {
+const SIGNAL = new AbortController().signal;
+
+async function holdRows(source: DataSource, limit: number) {
+  const page = await source.fetchPage(MANUAL, limit, SIGNAL);
+  return { query: MANUAL, rows: page.rows, nextCursor: page.nextCursor };
+}
+
+function countReads(source: DataSource): {
+  source: DataSource;
+  reads: number[];
+} {
+  const reads: number[] = [];
+  return {
+    reads,
+    source: {
+      ...source,
+      fetchPage: (query, limit, signal) => {
+        reads.push(limit);
+        return source.fetchPage(query, limit, signal);
+      },
+    },
+  };
+}
+
+describe("core plans a move and the in-memory source writes it", () => {
+  test("the writes carry the ranks read, the next page is in the new order and one row changed", async () => {
     const source = createMemoryDataSource(DEF, rows());
-    const signal = new AbortController().signal;
-    const changed = await source.reorderRow({
+    const writes = await planRowMove(DEF, source, await holdRows(source, 10), {
       id: "e",
       index: 0,
       after: null,
       before: "a",
     });
-    expect(changed).toHaveLength(1);
-    const page = await source.fetchPage(MANUAL, 10, signal);
+    expect(writes).toEqual([
+      { id: "e", expected: 5, rank: 0 },
+      { id: "a", expected: 1, rank: 1 },
+    ]);
+    const changed = await source.reorderRow(writes);
+    expect(changed).toEqual([{ id: "e", position: 0, status: "open" }]);
+    const page = await source.fetchPage(MANUAL, 10, SIGNAL);
     expect(page.rows.map((row) => row.id)).toEqual(["e", "a", "b", "c", "d"]);
   });
 
@@ -408,26 +439,116 @@ describe("the in-memory source saves a move", () => {
       DEF,
       rows().map((row) => ({ ...row, position: null })),
     );
-    const signal = new AbortController().signal;
     expect(source.capabilities.sortFields).toContain("position");
     expect(source.capabilities.thenByFields).not.toContain("position");
-    const first = await source.fetchPage(MANUAL, 2, signal);
+    const first = await source.fetchPage(MANUAL, 2, SIGNAL);
     expect(first.rows.map((row) => row.position)).toEqual([1, 2]);
-    await source.reorderRow({ id: "e", index: 1, after: "a", before: "b" });
-    const page = await source.fetchPage(MANUAL, 10, signal);
+    await source.reorderRow(
+      await planRowMove(DEF, source, await holdRows(source, 10), {
+        id: "e",
+        index: 1,
+        after: "a",
+        before: "b",
+      }),
+    );
+    const page = await source.fetchPage(MANUAL, 10, SIGNAL);
     expect(page.rows.map((row) => row.id)).toEqual(["a", "e", "b", "c", "d"]);
   });
 
-  test("a def with no column, or an unknown row, is refused", async () => {
-    const plain = createMemoryDataSource(TEST_DEF, rows());
-    const move = { id: "a", index: 1, after: "b", before: "c" };
-    await expect(plain.reorderRow(move)).rejects.toMatchObject({
-      code: "unknown_row",
+  test("a move below the last row held reads the next rows once to find its neighbour", async () => {
+    const counted = countReads(createMemoryDataSource(DEF, rows()));
+    const held = await holdRows(counted.source, 2);
+    counted.reads.length = 0;
+    const writes = await planRowMove(DEF, counted.source, held, {
+      id: "a",
+      index: 1,
+      after: "b",
+      before: null,
     });
+    expect(counted.reads).toEqual([PAGE_LIMIT_MAX]);
+    expect(writes).toEqual([
+      { id: "a", expected: 1, rank: 2.5 },
+      { id: "b", expected: 2, rank: 2 },
+      { id: "c", expected: 3, rank: 3 },
+    ]);
+  });
+
+  test("a move between rows held reads nothing more", async () => {
+    const counted = countReads(createMemoryDataSource(DEF, rows()));
+    const held = await holdRows(counted.source, 3);
+    counted.reads.length = 0;
+    await planRowMove(DEF, counted.source, held, {
+      id: "c",
+      index: 1,
+      after: "a",
+      before: "b",
+    });
+    expect(counted.reads).toEqual([]);
+  });
+
+  test("a spread whose window reaches past one more read is refused as move_window_too_large", async () => {
+    const tied = Array.from({ length: PAGE_LIMIT_MAX + 3 }, (_, at) => ({
+      id: String(at).padStart(5, "0"),
+      position: 1,
+    }));
+    const source = createMemoryDataSource(DEF, tied);
+    await expect(
+      planRowMove(DEF, source, await holdRows(source, 2), {
+        id: "00000",
+        index: 1,
+        after: "00001",
+        before: null,
+      }),
+    ).rejects.toMatchObject({
+      code: "move_window_too_large",
+      params: { limit: PAGE_LIMIT_MAX },
+    });
+  });
+
+  test("a move anchored on itself is an invalid id, and a def with no column cannot plan one", async () => {
+    const source = createMemoryDataSource(DEF, rows());
+    const held = await holdRows(source, 10);
+    await expect(
+      planRowMove(DEF, source, held, {
+        id: "a",
+        index: 0,
+        after: "a",
+        before: null,
+      }),
+    ).rejects.toMatchObject({ code: "invalid_value", params: { field: "id" } });
+    await expect(
+      planRowMove(TEST_DEF, source, held, {
+        id: "1",
+        index: 0,
+        after: "2",
+        before: null,
+      }),
+    ).rejects.toMatchObject({ code: "unsupported" });
+  });
+
+  test("a stale expected rank is refused as move_conflict and writes nothing", async () => {
     const source = createMemoryDataSource(DEF, rows());
     await expect(
-      source.reorderRow({ ...move, id: "nope" }),
-    ).rejects.toMatchObject({ code: "unknown_row" });
+      source.reorderRow([
+        { id: "e", expected: 5, rank: 0 },
+        { id: "a", expected: 2, rank: 1 },
+      ]),
+    ).rejects.toMatchObject({ code: "move_conflict" });
+    const page = await source.fetchPage(MANUAL, 10, SIGNAL);
+    expect(page.rows.map((row) => [row.id, row.position])).toEqual([
+      ["a", 1],
+      ["b", 2],
+      ["c", 3],
+      ["d", 4],
+      ["e", 5],
+    ]);
+  });
+
+  test("an unknown moved row is refused as unknown_row", async () => {
+    const source = createMemoryDataSource(DEF, rows());
+    await expect(
+      source.reorderRow([{ id: "nope", expected: 1, rank: 2 }]),
+    ).rejects.toMatchObject({ code: "unknown_row", params: { id: "nope" } });
   });
 });
 

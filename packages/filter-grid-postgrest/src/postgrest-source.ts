@@ -13,8 +13,7 @@ import {
   getField,
   listFacetFields,
   listFacetQueryFields,
-  normalizeMoveId,
-  normalizeRowMove,
+  normalizeMoveWrites,
   selectOptions,
   SourceError,
   toBucketValue,
@@ -44,7 +43,7 @@ import {
   type OptionSearch,
   type PageResult,
   type QueryState,
-  type RowMove,
+  type MoveWrite,
   type SaveEditsResult,
   type TotalResult,
   validateSearchFields,
@@ -453,33 +452,9 @@ export function createPostgrestSource(
 
   const lane = options.changeLane;
   const laneField = def.laneField;
-  const changeLane = async (
-    spec: { rpc: string },
-    id: string,
-    to: string,
-  ): Promise<GridRow> => {
-    const moved = await call<GridRow | GridRow[]>(spec.rpc, {
-      id: normalizeMoveId(def, id),
-      to,
-    });
-    const row = Array.isArray(moved) ? moved[0] : moved;
-    if (!row) {
-      throw new SourceError("unknown_row", { id });
-    }
-    return row;
-  };
-  const reorder = async (
-    spec: { rpc: string },
-    given: RowMove,
-  ): Promise<GridRow[]> => {
-    const move = normalizeRowMove(def, given);
-    return call<GridRow[]>(spec.rpc, {
-      id: move.id,
-      after: move.after,
-      before: move.before,
-      lane: move.lane ?? null,
-    });
-  };
+  // The application's function takes the write list as jsonb and checks and writes it in one transaction; the ranks are core's.
+  const move = async (spec: { rpc: string }, given: MoveWrite[]) =>
+    call<GridRow[]>(spec.rpc, { writes: normalizeMoveWrites(def, given) });
 
   const { reorderRow, saveEdits, transitions } = options;
   const listTransitions = async (
@@ -535,11 +510,11 @@ export function createPostgrestSource(
       exportCsv(query, columns, signal),
     ...(lane !== undefined && laneField !== undefined
       ? {
-          changeLane: (id: string, to: string) => changeLane(lane, id, to),
+          changeLane: (writes: MoveWrite[]) => move(lane, writes),
         }
       : {}),
     ...(reorderRow
-      ? { reorderRow: (move: RowMove) => reorder(reorderRow, move) }
+      ? { reorderRow: (writes: MoveWrite[]) => move(reorderRow, writes) }
       : {}),
     ...(saveEdits
       ? {

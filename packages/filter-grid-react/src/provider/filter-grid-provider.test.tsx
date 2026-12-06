@@ -308,9 +308,9 @@ describe("the actions", () => {
         calls.push("total");
         return memory.totals(query, signal);
       },
-      changeLane: async (id, to) => {
-        calls.push(`move ${id} ${to}`);
-        return { ...TEST_ROWS[0], id, status: to };
+      changeLane: async ([{ id, lane }]) => {
+        calls.push(`move ${id} ${lane}`);
+        return [{ ...TEST_ROWS[0], id, status: lane ?? null }];
       },
     };
     const captured: FilterGridActions[] = [];
@@ -331,6 +331,8 @@ describe("the actions", () => {
     const grid = createGridSource(DEF, counting);
     const lanes = getLaneQueries(DEF, BASE, grid.capabilities);
     const board = createBoardStore(DEF, grid, lanes ?? new Map());
+    board.subscribe(() => undefined);
+    await new Promise((resolve) => setTimeout(resolve, 10));
     const id = String(TEST_ROWS[0].id);
     const moved = await captured[0].moveRow(board, {
       id,

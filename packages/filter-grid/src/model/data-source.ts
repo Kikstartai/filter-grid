@@ -14,7 +14,7 @@ import { withLiteralFilters } from "./literal-filters.ts";
 import { createRowMatch } from "./match-row.ts";
 import { isProblem, SourceError, type Problem } from "./problems.ts";
 import type { QueryState } from "./query-state.ts";
-import type { RowMove } from "./reorder.ts";
+import type { MoveWrite } from "./reorder.ts";
 
 export interface PageResult {
   rows: GridRow[];
@@ -110,8 +110,8 @@ export interface GridFunctions {
   groups?: (query: QueryState, signal: AbortSignal) => Answer<GroupsResult>;
   export?: (query: ExportInput, signal: AbortSignal) => Answer<string>;
   saveEdits?: (edits: CellEdit[]) => Answer<SaveEditsResult>;
-  changeLane?: (id: string, to: string) => Answer<GridRow>;
-  reorderRow?: (move: RowMove) => Answer<GridRow[]>;
+  changeLane?: (writes: MoveWrite[]) => Answer<GridRow[]>;
+  reorderRow?: (writes: MoveWrite[]) => Answer<GridRow[]>;
   transitions?: (signal: AbortSignal) => Answer<[string, string][]>;
 }
 
@@ -184,8 +184,8 @@ export interface DataSource {
     signal: AbortSignal,
   ) => Promise<string>;
   fetchTransitions: (signal: AbortSignal) => Promise<[string, string][]>;
-  changeLane: (id: string, to: string) => Promise<GridRow>;
-  reorderRow: (move: RowMove) => Promise<GridRow[]>;
+  changeLane: (writes: MoveWrite[]) => Promise<GridRow[]>;
+  reorderRow: (writes: MoveWrite[]) => Promise<GridRow[]>;
   saveEdits: (edits: CellEdit[]) => Promise<SaveEditsResult>;
   matchesRow: (query: QueryState, row: GridRow) => boolean;
 }
@@ -294,10 +294,10 @@ export function createGridSource(
       },
       fetchTransitions: (signal) =>
         transitions ? answer(transitions(signal)) : missing("transitions"),
-      changeLane: (id, to) =>
-        changeLane ? answer(changeLane(id, to)) : missing("changeLane"),
-      reorderRow: (move) =>
-        reorderRow ? answer(reorderRow(move)) : missing("reorderRow"),
+      changeLane: (writes) =>
+        changeLane ? answer(changeLane(writes)) : missing("changeLane"),
+      reorderRow: (writes) =>
+        reorderRow ? answer(reorderRow(writes)) : missing("reorderRow"),
       saveEdits: (edits) =>
         saveEdits ? answer(saveEdits(edits)) : missing("saveEdits"),
       matchesRow: createRowMatch(def),

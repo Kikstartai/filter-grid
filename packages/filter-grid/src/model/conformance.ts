@@ -3,7 +3,7 @@ import type { BaseGridDef, GridRow } from "./grid-def.ts";
 import { SourceError } from "./problems.ts";
 import { BLANK_GROUP } from "./query-object.ts";
 import type { Filter, QueryState } from "./query-state.ts";
-import type { RowMove } from "./reorder.ts";
+import type { MoveWrite } from "./reorder.ts";
 
 export const CONFORMANCE_TIME_ZONE = "Africa/Johannesburg";
 
@@ -276,11 +276,6 @@ export interface ConformanceProblem {
   params: Record<string, unknown>;
 }
 
-export interface ConformanceLaneChange {
-  id: string;
-  to: string;
-}
-
 export interface ConformanceCase {
   name: string;
   query: Partial<QueryState>;
@@ -289,8 +284,8 @@ export interface ConformanceCase {
   facets?: { field: string; buckets: ConformanceFacet[] };
   laneCounts?: LaneCount[];
   weight?: number;
-  move?: RowMove;
-  laneChange?: ConformanceLaneChange;
+  move?: MoveWrite[];
+  laneChange?: MoveWrite[];
   problem?: ConformanceProblem;
   unsupported?: ConformanceProblem;
 }
@@ -304,6 +299,13 @@ export interface ConformanceResult {
   facets?: ConformanceFacet[];
   laneCounts?: LaneCount[];
   problem?: ConformanceProblem;
+  held?: ConformanceHeld[];
+}
+
+export interface ConformanceHeld {
+  id: number;
+  status: string;
+  rank: number;
 }
 
 export const CONFORMANCE_GROUP_CASES: ConformanceCase[] = [
@@ -804,42 +806,78 @@ export const CONFORMANCE_CASES: ConformanceCase[] = [
     ],
   },
   {
+    name: "a move with no writes is an invalid value",
+    query: {},
+    move: [],
+    problem: { code: "invalid_value", params: { field: "writes" } },
+  },
+  {
+    name: "a move that writes one row twice is an invalid id",
+    query: {},
+    move: [
+      { id: "1", expected: 1, rank: 4.5 },
+      { id: "1", expected: 1, rank: 4.6 },
+    ],
+    problem: { code: "invalid_value", params: { field: "id" } },
+  },
+  {
     name: "a move of a row that is not there is refused as unknown_row",
     query: {},
-    move: { id: "99", index: 0, after: "1", before: null },
+    move: [{ id: "99", expected: 99, rank: 1.5 }],
     problem: { code: "unknown_row", params: { id: "99" } },
   },
   {
     name: "a move beside a row that is not there is refused as move_conflict",
     query: {},
-    move: { id: "1", index: 0, after: "99", before: null },
+    move: [
+      { id: "1", expected: 1, rank: 4.5 },
+      { id: "99", expected: 99, rank: 99 },
+    ],
+    problem: { code: "move_conflict", params: {} },
+  },
+  {
+    name: "a move whose rows no longer hold the ranks it read is refused as move_conflict and writes none of them",
+    query: {},
+    move: [
+      { id: "1", expected: 1, rank: 4.5 },
+      { id: "2", expected: 9, rank: 4.6 },
+    ],
     problem: { code: "move_conflict", params: {} },
   },
   {
     name: "a move into a lane the transitions refuse is refused as transition_refused",
     query: {},
-    move: { id: "1", index: 0, after: "4", before: null, lane: "shipped" },
+    move: [
+      { id: "1", expected: 1, rank: 4.5, lane: "shipped" },
+      { id: "4", expected: 4, rank: 4 },
+    ],
     problem: { code: "transition_refused", params: { to: "shipped" } },
-  },
-  {
-    name: "a move anchored on itself is an invalid id",
-    query: {},
-    move: { id: "1", index: 0, after: "1", before: null },
-    problem: { code: "invalid_value", params: { field: "id" } },
   },
   {
     name: "a lane change of a row that is not there is refused as unknown_row",
     query: {},
-    laneChange: { id: "99", to: "paid" },
+    laneChange: [{ id: "99", expected: 99, rank: 99, lane: "paid" }],
     problem: { code: "unknown_row", params: { id: "99" } },
+  },
+  {
+    name: "a lane change whose row no longer holds the rank it read is refused as move_conflict",
+    query: {},
+    laneChange: [{ id: "1", expected: 2, rank: 2, lane: "paid" }],
+    problem: { code: "move_conflict", params: {} },
   },
   {
     name: "a lane change the transitions refuse is refused as transition_refused",
     query: {},
-    laneChange: { id: "1", to: "shipped" },
+    laneChange: [{ id: "1", expected: 1, rank: 1, lane: "shipped" }],
     problem: { code: "transition_refused", params: { to: "shipped" } },
   },
 ];
+
+const HELD: ConformanceHeld[] = CONFORMANCE_ROWS.map((row) => ({
+  id: Number(row.id),
+  status: String(row.status),
+  rank: Number(row.rank),
+}));
 
 export function toConformanceQuery(
   def: BaseGridDef,
@@ -917,6 +955,9 @@ export function resolveConformanceResult(
   if (item.unsupported && refuses.includes(item.unsupported.code)) {
     return { problem: item.unsupported };
   }
+  if (item.problem && isMoveCase(item)) {
+    return { problem: item.problem, held: HELD };
+  }
   if (item.problem) {
     return { problem: item.problem };
   }
@@ -938,17 +979,42 @@ export function resolveConformanceResult(
   };
 }
 
+async function listHeld(
+  source: DataSource,
+  signal: AbortSignal,
+): Promise<ConformanceHeld[]> {
+  const query = toConformanceQuery(CONFORMANCE_DEF, {});
+  const page = await source.fetchPage(query, ROWS.length, signal);
+  return page.rows.map((row) => ({
+    id: Number(row.id),
+    status: String(row.status),
+    rank: Number(row.rank),
+  }));
+}
+
+// A refused move answers with the rows as they stand after it, so writing nothing is part of the answer.
 async function runMove(
   source: DataSource,
   item: ConformanceCase,
+  signal: AbortSignal,
 ): Promise<ConformanceResult> {
-  if (item.move) {
-    await source.reorderRow(item.move);
+  try {
+    if (item.move) {
+      await source.reorderRow(item.move);
+    }
+    if (item.laneChange) {
+      await source.changeLane(item.laneChange);
+    }
+    return { held: await listHeld(source, signal) };
+  } catch (error) {
+    if (error instanceof SourceError) {
+      return {
+        problem: { code: error.code, params: error.params },
+        held: await listHeld(source, signal),
+      };
+    }
+    throw error;
   }
-  if (item.laneChange) {
-    await source.changeLane(item.laneChange.id, item.laneChange.to);
-  }
-  return {};
 }
 
 async function runRead(
@@ -1006,7 +1072,7 @@ export async function runConformanceCase(
 ): Promise<ConformanceResult> {
   try {
     return isMoveCase(item)
-      ? await runMove(source, item)
+      ? await runMove(source, item, signal)
       : await runRead(source, item, signal);
   } catch (error) {
     if (error instanceof SourceError) {

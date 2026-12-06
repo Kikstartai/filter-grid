@@ -16,7 +16,7 @@ export {
   type ConformanceCase,
   type ConformanceFacet,
   type ConformanceGroup,
-  type ConformanceLaneChange,
+  type ConformanceHeld,
   type ConformanceProblem,
   type ConformanceResult,
 } from "./model/conformance.ts";

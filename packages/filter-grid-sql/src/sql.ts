@@ -43,7 +43,7 @@ import {
 
 import type { SqlGridDef } from "./sql-def.ts";
 
-export type SqlValue = string | string[] | null;
+export type SqlValue = string | (string | null)[] | null;
 
 export interface SqlQuery {
   text: string;
@@ -180,6 +180,11 @@ export class Params {
     const cast = SQL_CASTS[field.type];
     const type = field.type === "array" ? `${cast}[]` : cast;
     return `$${this.values.length}::${type}`;
+  }
+
+  addCastList(values: (string | null)[], cast: string): string {
+    this.values.push(values);
+    return `$${this.values.length}::${cast}[]`;
   }
 
   addTextList(values: string[]): string {

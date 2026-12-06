@@ -131,10 +131,10 @@ describe("reorderRow", () => {
     const memory = createMemorySource(DEF, listRows());
     const source: GridFunctions = {
       ...memory,
-      reorderRow: async (next) => {
-        seen.push(`start ${next.id}`);
-        const changed = await memory.reorderRow(next);
-        seen.push(`end ${next.id}`);
+      reorderRow: async (writes) => {
+        seen.push(`start ${writes[0].id}`);
+        const changed = await memory.reorderRow(writes);
+        seen.push(`end ${writes[0].id}`);
         return changed;
       },
     };

@@ -57,8 +57,8 @@ import {
   type GroupsQuery,
   type OptionsQuery,
 } from "./query-object.ts";
-import { numberRows, reorderRows } from "./reorder.ts";
-import { normalizeMoveId, normalizeRowMove } from "./row-move.ts";
+import { numberRows, readRowRank, type MoveWrite } from "./reorder.ts";
+import { isMoveWriteChange, normalizeMoveWrites } from "./row-move.ts";
 import { orderRows } from "./sort-rows.ts";
 import { compareText, foldCase } from "./text-order.ts";
 
@@ -284,6 +284,49 @@ function createRowsFunctions(
     }
     return (selected as Selection).rows;
   };
+  const applyWrites = (given: MoveWrite[]): GridRow[] => {
+    const writes = normalizeMoveWrites(def, given);
+    const byId = new Map(rows.map((row) => [readRowKey(def, row), row]));
+    const [first] = writes;
+    if (!byId.has(first.id)) {
+      throw new SourceError("unknown_row", { id: first.id });
+    }
+    const stale = writes.some((write) => {
+      const row = byId.get(write.id);
+      return (
+        !row ||
+        (reorderField !== undefined &&
+          readRowRank(row, reorderField) !== write.expected)
+      );
+    });
+    if (stale) {
+      throw new SourceError("move_conflict");
+    }
+    const lane = def.laneField;
+    for (const write of writes) {
+      const refused =
+        lane !== undefined && write.lane !== undefined
+          ? validateLaneMove(
+              transitions,
+              byId.get(write.id)?.[lane] ?? null,
+              write.lane,
+            )
+          : null;
+      if (refused) {
+        throw refused;
+      }
+    }
+    const changed = writes.filter(isMoveWriteChange).map((write) => ({
+      ...byId.get(write.id),
+      ...(reorderField === undefined ? {} : { [reorderField]: write.rank }),
+      ...(lane === undefined || write.lane === undefined
+        ? {}
+        : { [lane]: write.lane }),
+    }));
+    const updated = new Map(changed.map((row) => [readRowKey(def, row), row]));
+    rows = rows.map((row) => updated.get(readRowKey(def, row)) ?? row);
+    return changed;
+  };
   return {
     rows: async ({ limit, ...query }) => {
       const read = buildRowsQuery(def, query, limit);
@@ -375,55 +418,8 @@ function createRowsFunctions(
       );
     },
     transitions: async () => transitions,
-    changeLane: async (given, to) => {
-      const key = def.laneField;
-      const id = normalizeMoveId(def, given);
-      const current = rows.find((row) => readRowKey(def, row) === id);
-      if (!key || !current) {
-        throw new SourceError("unknown_row", { id: given });
-      }
-      const refused = validateLaneMove(transitions, current[key] ?? null, to);
-      if (refused) {
-        throw refused;
-      }
-      const updated: GridRow = { ...current, [key]: to };
-      rows = rows.map((row) => (readRowKey(def, row) === id ? updated : row));
-      return updated;
-    },
-    reorderRow: async (given) => {
-      const field = reorderField;
-      const move = normalizeRowMove(def, given);
-      const anchorId = move.after ?? move.before;
-      const current = rows.find((row) => readRowKey(def, row) === move.id);
-      if (!field || !current) {
-        throw new SourceError("unknown_row", { id: given.id });
-      }
-      if (!rows.some((row) => readRowKey(def, row) === anchorId)) {
-        throw new SourceError("move_conflict");
-      }
-      const lane = def.laneField;
-      const to = move.lane;
-      if (to !== undefined && lane !== undefined) {
-        const refused = validateLaneMove(
-          transitions,
-          current[lane] ?? null,
-          to,
-        );
-        if (refused) {
-          throw refused;
-        }
-      }
-      const moved =
-        to === undefined || lane === undefined
-          ? rows
-          : rows.map((row) =>
-              readRowKey(def, row) === move.id ? { ...row, [lane]: to } : row,
-            );
-      const changed = reorderRows(field, resolveKeyField(def), moved, move);
-      const byId = new Map(changed.map((row) => [readRowKey(def, row), row]));
-      rows = moved.map((row) => byId.get(readRowKey(def, row)) ?? row);
-      return changed;
-    },
+    changeLane: async (given) => applyWrites(given),
+    reorderRow: async (given) => applyWrites(given),
     saveEdits: async (edits) => {
       const refused = validateEditBatch(def, edits, editLimit);
       if (refused) {

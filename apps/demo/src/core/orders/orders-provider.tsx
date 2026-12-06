@@ -15,8 +15,8 @@ const ORDERS_LOCALE = "en-ZA";
 function createOrdersFunctions() {
   return createPostgrestSource(ORDERS_GRID_DEF, createBrowserDataApiClient(), {
     relation: ORDERS_RELATION,
-    changeLane: { rpc: "move_order_lane" },
-    reorderRow: { rpc: "move_order_rank" },
+    changeLane: { rpc: "move_orders" },
+    reorderRow: { rpc: "move_orders" },
     transitions: {
       relation: "order_status_transitions",
       from: "from_code",

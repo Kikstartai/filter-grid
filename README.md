@@ -425,6 +425,7 @@ A scope is a filter the user did not choose and cannot see: the folder a file li
 
 - **It is ANDed into every read**: the page, the count, the totals, the facets, the groups and the export. `withScope(source, scope)` is the wrapper the provider applies, built on `mapSourceQueries`.
 - **It is never the user's.** The query, the URL, the chips and the active-filter count hold only what the user picked. A scoped field has no control and no URL key.
+- **It may filter any declared field**, one the def does not offer as a filter included: the user's query is held to `filters` before the scope is added, and a source holds each filter only to its field's filter type.
 - **Match any is withdrawn** while a scope is set. It would OR the scope with the user's filters.
 - **A scope is read once**, like the def. Give the provider a `key`, as above, when it changes.
 - A scope is a convenience, not access control: the rows a user may not read are the application's functions to refuse.

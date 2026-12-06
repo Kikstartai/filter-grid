@@ -1,4 +1,4 @@
-import { listGridCapabilities } from "./capabilities.ts";
+import { isReadableQuery } from "./capabilities.ts";
 import {
   getSortField,
   holdsText,
@@ -85,7 +85,7 @@ export function validateRead(
   if (problem) {
     return problem;
   }
-  if (!listGridCapabilities(def).allows(query)) {
+  if (!isReadableQuery(def, query)) {
     return { code: "invalid_query", params: {} };
   }
   return null;

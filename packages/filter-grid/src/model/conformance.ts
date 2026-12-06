@@ -853,6 +853,16 @@ export const CONFORMANCE_CASES: ConformanceCase[] = [
     },
   },
   {
+    name: "a filter on a field the def does not offer as a filter, as a scope sends it, reads by its field's filter type",
+    query: where({ field: "weight", op: "gt", value: "0.15" }),
+    ids: [2, 4, 5, 6, 10],
+  },
+  {
+    name: "a filter on a field the def does not declare is an unknown field",
+    query: where({ field: "colour", op: "eq", value: "red" }),
+    problem: { code: "unknown_field", params: { field: "colour" } },
+  },
+  {
     name: "a move with no writes is an invalid value",
     query: {},
     move: [],

@@ -178,13 +178,21 @@ function buildCapabilities(
     thenByFields,
     searchFields,
     allows: (query) =>
-      hasValidSort(query, thenByFields) &&
-      sortFields.includes(query.sort[0].field) &&
-      hasFilterOps(filterOps, groupOps, query) &&
-      (query.search === null || searchFields.length > 0) &&
-      isGroupShape(query.group) &&
-      query.group.every((key) => groupFields.includes(key)),
+      hasFilterOps(filterOps, groupOps, query) && isReadableQuery(def, query),
   };
+}
+
+// A source reads the query a wrapper built, the scope ANDed in, so it holds each filter only to its field's filter type (validateFilterOps); which filters the user may pick is the def's filters, held where the user acts.
+export function isReadableQuery(def: BaseGridDef, query: QueryState): boolean {
+  const { sortFields, thenByFields, searchFields, groupFields } =
+    listGridCapabilities(def);
+  return (
+    hasValidSort(query, thenByFields) &&
+    sortFields.includes(query.sort[0].field) &&
+    (query.search === null || searchFields.length > 0) &&
+    isGroupShape(query.group) &&
+    query.group.every((key) => groupFields.includes(key))
+  );
 }
 
 // What the query contract can express on this grid: every operator of each listed filter's filter type, every sortable column as a sort, every choice or text field as a group. Whether it runs is the application's answer.

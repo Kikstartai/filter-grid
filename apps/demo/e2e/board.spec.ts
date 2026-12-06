@@ -160,7 +160,8 @@ test("journey 7: the layout switch reads every lane's first page in one request,
     if (url.includes("/order_statuses?") && url.includes("rows:orders_grid")) {
       lanes.push(url);
     }
-    if (url.includes("/orders_grid?") && /[?&]limit=/.test(url)) {
+    // The toolbar's count (limit=0) waits for the table's rows, not the scroll, so it may land at any point here.
+    if (url.includes("/orders_grid?") && /[?&]limit=[1-9]/.test(url)) {
       pages.push(url);
     }
   });

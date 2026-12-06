@@ -13,6 +13,7 @@ import {
   SourceError,
   type BaseGridDef,
   type GridRow,
+  type LanePage,
   type PageResult,
   type QueryState,
 } from "@kikstart/filter-grid";
@@ -65,6 +66,13 @@ interface Call {
   limit?: number;
   update?: Record<string, unknown>;
   filters: [string, string, unknown][];
+  embedded?: Record<string, { or?: string; order: string[]; limit?: number }>;
+}
+
+function embeddedOf(call: Call, table: string) {
+  call.embedded ??= {};
+  call.embedded[table] ??= { order: [] };
+  return call.embedded[table];
 }
 
 function createFakeClient(
@@ -76,8 +84,12 @@ function createFakeClient(
   const rpcs: [string, unknown][] = [];
   const builder = (call: Call): PostgrestFilterBuilder<GridRow[]> => {
     const self: PostgrestFilterBuilder<GridRow[]> = {
-      or: (filters) => {
-        call.or = filters;
+      or: (filters, options) => {
+        if (options?.referencedTable) {
+          embeddedOf(call, options.referencedTable).or = filters;
+        } else {
+          call.or = filters;
+        }
         return self;
       },
       filter: (column, operator, value) => {
@@ -85,11 +97,21 @@ function createFakeClient(
         return self;
       },
       order: (column, options) => {
-        call.order.push([column, options?.ascending ?? true]);
+        if (options?.referencedTable) {
+          embeddedOf(call, options.referencedTable).order.push(
+            `${column}.${options.ascending ? "asc" : "desc"}${options.nullsFirst ? ".nullsfirst" : ""}`,
+          );
+        } else {
+          call.order.push([column, options?.ascending ?? true]);
+        }
         return self;
       },
-      limit: (count) => {
-        call.limit = count;
+      limit: (count, options) => {
+        if (options?.referencedTable) {
+          embeddedOf(call, options.referencedTable).limit = count;
+        } else {
+          call.limit = count;
+        }
         return self;
       },
       abortSignal: () => self,
@@ -488,6 +510,60 @@ describe("the source", () => {
         limit: undefined,
       },
     ]);
+  });
+
+  test("lane rows are one read of the lane relation, each lane embedding its own filtered, ordered page one row past the limit, and light up only with a lane relation", async () => {
+    const { client, calls } = createFakeClient(() => ({
+      data: [
+        { lane: "open", rows: [{ id: 8 }, { id: 5 }] },
+        { lane: "paid", rows: [{ id: 2 }] },
+      ],
+      error: null,
+    }));
+    const laned = { ...DEF, laneField: "status" };
+    const bare = createPostgrestSource(laned, client, {
+      relation: "conformance_rows",
+    });
+    expect(bare.laneRows).toBeUndefined();
+    const { laneRows } = createPostgrestSource(laned, client, {
+      relation: "conformance_rows",
+      lanes: { relation: "statuses", value: "code" },
+    });
+    const pages = (await laneRows?.(
+      {
+        ...query({
+          filters: [
+            { field: "status", op: "in", values: ["open"] },
+            { field: "tag", op: "in", values: ["red"] },
+          ],
+          sort: [{ field: "note", direction: "desc" }],
+        }),
+        lanes: ["open", "paid", "shipped"],
+        limit: 1,
+      },
+      signal,
+    )) as LanePage[];
+    expect(pages.map(({ lane, rows }) => [lane, rows])).toEqual([
+      ["open", [{ id: 8 }]],
+      ["paid", [{ id: 2 }]],
+      ["shipped", []],
+    ]);
+    expect(pages.map((page) => page.nextCursor !== null)).toEqual([
+      true,
+      false,
+      false,
+    ]);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].relation).toBe("statuses");
+    expect(calls[0].select).toStartWith("lane:code,rows:conformance_rows(id,");
+    expect(calls[0].or).toBe('code.in.("open","paid","shipped")');
+    expect(calls[0].embedded).toEqual({
+      rows: {
+        or: 'and(tag.in.("red"),status.in.("open","paid","shipped"))',
+        order: ["note.desc.nullsfirst", "id.desc.nullsfirst"],
+        limit: 2,
+      },
+    });
   });
 
   test("a facet reads only the named field and merges the null and empty-text buckets into one blank bucket", async () => {

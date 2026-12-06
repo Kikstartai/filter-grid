@@ -15,6 +15,7 @@ import {
 
 export const ORDERS_RELATION = "orders_grid";
 export const ORDERS_LANE_FIELD = "status_code";
+export const ORDERS_LANES = { relation: "order_statuses", value: "code" };
 export const ORDER_FACET_FIELDS = [ORDERS_LANE_FIELD];
 
 function toOptions(options: WeightedOption[]): FieldOption[] {

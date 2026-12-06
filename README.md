@@ -144,20 +144,21 @@ const ORDERS_FUNCTIONS: GridFunctions = {
 </FilterGridProvider>;
 ```
 
-| Function      | Takes                                                  | Answers                                                 | Lights up                                |
-| ------------- | ------------------------------------------------------ | ------------------------------------------------------- | ---------------------------------------- |
-| `rows`        | a `RowsInput` (the query plus `limit`), a signal       | `{ rows, nextCursor }`                                  | the table, the list, groups' rows, lanes |
-| `count`       | a `CountInput` (the query plus `exact`), a signal      | `{ count, capped }`                                     | the count, Exact count                   |
-| `laneCounts`  | a `LaneCountsInput` (the query plus `lanes`), a signal | one `{ lane, count, capped }` per lane                  | the board's lane counts                  |
-| `totals`      | the query, a signal                                    | one `{ field, available, sum, rows }` each              | the totals footer, group averages        |
-| `facets`      | a `FacetsInput` (the query plus `fields`), a signal    | `[{ field, value, count, sums }]` for those fields      | `FacetPanel`                             |
-| `options`     | a field, `{ query?, values? }`, a signal               | `[{ value, label }]`                                    | a lookup field's picker and chip labels  |
-| `groups`      | the query, a signal                                    | `{ groups, truncated }`                                 | grouping                                 |
-| `export`      | an `ExportInput` (the query plus `columns`), a signal  | the CSV text                                            | `ExportButton`                           |
-| `saveEdits`   | `[{ id, field, value, expected }]`                     | `{ saved: true, rows }` or `{ saved: false, failures }` | Edit mode, with the `editable` prop      |
-| `changeLane`  | a `MoveWrite[]` core planned                           | the rows that changed                                   | moves between board lanes                |
-| `reorderRow`  | a `MoveWrite[]` core planned                           | the rows that changed                                   | manual order                             |
-| `transitions` | a signal                                               | `[[from, to]]`                                          | which lane moves the board allows        |
+| Function      | Takes                                                            | Answers                                                 | Lights up                                              |
+| ------------- | ---------------------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------ |
+| `rows`        | a `RowsInput` (the query plus `limit`), a signal                 | `{ rows, nextCursor }`                                  | the table, the list, groups' rows, a lane's next pages |
+| `count`       | a `CountInput` (the query plus `exact`), a signal                | `{ count, capped }`                                     | the count, Exact count                                 |
+| `laneCounts`  | a `LaneCountsInput` (the query plus `lanes`), a signal           | one `{ lane, count, capped }` per lane                  | the board's lane counts                                |
+| `laneRows`    | a `LaneRowsInput` (the query plus `lanes` and `limit`), a signal | one `{ lane, rows, nextCursor }` per lane               | the board                                              |
+| `totals`      | the query, a signal                                              | one `{ field, available, sum, rows }` each              | the totals footer, group averages                      |
+| `facets`      | a `FacetsInput` (the query plus `fields`), a signal              | `[{ field, value, count, sums }]` for those fields      | `FacetPanel`                                           |
+| `options`     | a field, `{ query?, values? }`, a signal                         | `[{ value, label }]`                                    | a lookup field's picker and chip labels                |
+| `groups`      | the query, a signal                                              | `{ groups, truncated }`                                 | grouping                                               |
+| `export`      | an `ExportInput` (the query plus `columns`), a signal            | the CSV text                                            | `ExportButton`                                         |
+| `saveEdits`   | `[{ id, field, value, expected }]`                               | `{ saved: true, rows }` or `{ saved: false, failures }` | Edit mode, with the `editable` prop                    |
+| `changeLane`  | a `MoveWrite[]` core planned                                     | the rows that changed                                   | moves between board lanes                              |
+| `reorderRow`  | a `MoveWrite[]` core planned                                     | the rows that changed                                   | manual order                                           |
+| `transitions` | a signal                                                         | `[[from, to]]`                                          | which lane moves the board allows                      |
 
 - **A function is the application's.** It may call a GET route, a GraphQL client or a local database; the library never sees how. The query reaches it with browser-only intent already resolved (`in_period` as dates, `none_of` on fixed values as `any_of` of the rest) and with any scope ANDed in. Core's `encodeQuery` and `decodeQuery` are there if you want the page URL's format on the wire, and `validateQueryValues` checks a decoded query against the def.
 - **Paging is yours.** `rows` answers a page and the cursor of the next one, `null` at the end; the library hands that cursor back in the next `RowsInput`. Keyset, offset or anything else works.

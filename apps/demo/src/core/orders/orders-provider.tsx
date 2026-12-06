@@ -8,13 +8,18 @@ import { FilterGridProvider } from "@kikstart/filter-grid-react";
 import { createBrowserDataApiClient } from "@/lib/data-api-browser";
 
 import { ORDER_MESSAGES } from "./orders-messages";
-import { ORDERS_GRID_DEF, ORDERS_RELATION } from "./orders-grid-def";
+import {
+  ORDERS_GRID_DEF,
+  ORDERS_LANES,
+  ORDERS_RELATION,
+} from "./orders-grid-def";
 
 const ORDERS_LOCALE = "en-ZA";
 
 function createOrdersFunctions() {
   return createPostgrestSource(ORDERS_GRID_DEF, createBrowserDataApiClient(), {
     relation: ORDERS_RELATION,
+    lanes: ORDERS_LANES,
     changeLane: { rpc: "move_orders" },
     reorderRow: { rpc: "move_orders" },
     transitions: {

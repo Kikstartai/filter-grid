@@ -8,6 +8,7 @@ import { listExportFields } from "./csv.ts";
 import type {
   CountResult,
   LaneCount,
+  LanePage,
   OptionSearch,
   PageResult,
 } from "./data-source.ts";
@@ -78,6 +79,14 @@ export interface LaneCountsQuery {
   lane: string;
   lanes: string[];
   cap: number;
+}
+
+export interface LaneRowsQuery {
+  where: Condition;
+  lane: string;
+  lanes: string[];
+  order: OrderTerm[];
+  limit: number;
 }
 
 export interface TotalsQuery {
@@ -170,15 +179,22 @@ export function buildCountQuery(
   return { where: readWhere(def, query), cap: exact ? null : COUNT_CAP };
 }
 
-// Every lane is counted in one request under the query's other filters, each capped as every count is; the lanes asked for take the place of the query's own filter on the lane field, as each lane's rows query does.
-export function buildLaneCountsQuery(
+interface LaneWhere {
+  where: Condition;
+  lane: string;
+  lanes: string[];
+}
+
+// The lanes asked for take the place of the query's own filter on the lane field, as each lane's rows query does, so one request answers every lane under the query's other filters.
+function readLaneWhere(
   def: BaseGridDef,
   query: QueryState,
   lanes: string[],
-): LaneCountsQuery {
+  feature: "laneCounts" | "laneRows",
+): LaneWhere {
   const lane = def.laneField;
   if (lane === undefined || !getField(def, lane)) {
-    throw new SourceError("unsupported", { feature: "laneCounts" });
+    throw new SourceError("unsupported", { feature });
   }
   const asked = [...new Set(lanes)];
   return {
@@ -191,8 +207,43 @@ export function buildLaneCountsQuery(
     }),
     lane,
     lanes: asked,
-    cap: COUNT_CAP,
   };
+}
+
+// Every lane is counted in one request, each capped as every count is.
+export function buildLaneCountsQuery(
+  def: BaseGridDef,
+  query: QueryState,
+  lanes: string[],
+): LaneCountsQuery {
+  return { ...readLaneWhere(def, query, lanes, "laneCounts"), cap: COUNT_CAP };
+}
+
+// Every lane's first page is read in one request, each lane ordered and cut as its own rows query would be.
+export function buildLaneRowsQuery(
+  def: BaseGridDef,
+  query: QueryState,
+  lanes: string[],
+  limit: number,
+): LaneRowsQuery {
+  return {
+    ...readLaneWhere(def, query, lanes, "laneRows"),
+    order: listOrderTerms(def, { ...query, cursor: null }),
+    limit: clampPageLimit(limit),
+  };
+}
+
+// A source reads one row past the limit in each lane, so each lane's page carries the cursor its own rows query would give.
+export function toLanePages(
+  def: BaseGridDef,
+  query: QueryState,
+  laneRows: LaneRowsQuery,
+  fetched: Map<string, GridRow[]>,
+): LanePage[] {
+  return laneRows.lanes.map((lane) => ({
+    lane,
+    ...toPageResult(def, query, laneRows, fetched.get(lane) ?? []),
+  }));
 }
 
 // A source answers every lane asked for, a lane with no rows as zero.
@@ -321,15 +372,15 @@ export function buildExportQuery(
 export function toPageResult(
   def: BaseGridDef,
   query: QueryState,
-  rowsQuery: RowsQuery,
+  read: Pick<RowsQuery, "limit">,
   fetched: GridRow[],
 ): PageResult {
-  const rows = fetched.slice(0, rowsQuery.limit);
+  const rows = fetched.slice(0, read.limit);
   const last = rows[rows.length - 1];
   return {
     rows,
     nextCursor:
-      fetched.length > rowsQuery.limit && last
+      fetched.length > read.limit && last
         ? toNextCursor(def, query, last)
         : null,
   };

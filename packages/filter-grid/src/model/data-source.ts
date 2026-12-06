@@ -32,6 +32,10 @@ export interface LaneCount {
   capped: boolean;
 }
 
+export interface LanePage extends PageResult {
+  lane: string;
+}
+
 export interface FacetCount {
   field: string;
   value: string;
@@ -83,6 +87,11 @@ export interface LaneCountsInput extends QueryState {
   lanes: string[];
 }
 
+export interface LaneRowsInput extends QueryState {
+  lanes: string[];
+  limit: number;
+}
+
 export interface FacetsInput extends QueryState {
   fields: string[];
 }
@@ -100,6 +109,7 @@ export interface GridFunctions {
     query: LaneCountsInput,
     signal: AbortSignal,
   ) => Answer<LaneCount[]>;
+  laneRows?: (query: LaneRowsInput, signal: AbortSignal) => Answer<LanePage[]>;
   totals?: (query: QueryState, signal: AbortSignal) => Answer<TotalResult[]>;
   facets?: (query: FacetsInput, signal: AbortSignal) => Answer<FacetCount[]>;
   options?: (
@@ -122,6 +132,7 @@ export type GridFeatures = Record<GridFeature, boolean>;
 export const GRID_FEATURES: readonly GridFeature[] = [
   "count",
   "laneCounts",
+  "laneRows",
   "totals",
   "facets",
   "options",
@@ -160,6 +171,12 @@ export interface DataSource {
     lanes: string[],
     signal: AbortSignal,
   ) => Promise<LaneCount[]>;
+  fetchLaneRows: (
+    query: QueryState,
+    lanes: string[],
+    limit: number,
+    signal: AbortSignal,
+  ) => Promise<LanePage[]>;
   fetchTotals: (
     query: QueryState,
     signal: AbortSignal,
@@ -208,6 +225,8 @@ export function mapSourceQueries(
       source.fetchCount(fetch(query), exact, signal),
     fetchLaneCounts: (query, lanes, signal) =>
       source.fetchLaneCounts(fetch(query), lanes, signal),
+    fetchLaneRows: (query, lanes, limit, signal) =>
+      source.fetchLaneRows(fetch(query), lanes, limit, signal),
     fetchTotals: (query, signal) => source.fetchTotals(fetch(query), signal),
     fetchFacets: (query, fields, signal) =>
       source.fetchFacets(fetch(query), fields, signal),
@@ -248,8 +267,9 @@ export function createGridSource(
   const features = Object.fromEntries(
     GRID_FEATURES.map((feature) => [feature, functions[feature] !== undefined]),
   ) as GridFeatures;
-  const { count, laneCounts, totals, facets, options, groups, transitions } =
+  const { count, laneCounts, laneRows, totals, facets, options, groups } =
     functions;
+  const { transitions } = functions;
   const { saveEdits, changeLane, reorderRow } = functions;
   const exported = functions.export;
   const all = listGridCapabilities(def, holdsAllRows);
@@ -274,6 +294,10 @@ export function createGridSource(
         laneCounts
           ? answer(laneCounts({ ...query, lanes }, signal))
           : missing("laneCounts"),
+      fetchLaneRows: (query, lanes, limit, signal) =>
+        laneRows
+          ? answer(laneRows({ ...query, lanes, limit }, signal))
+          : missing("laneRows"),
       fetchTotals: (query, signal) =>
         totals ? answer(totals(query, signal)) : missing("totals"),
       fetchFacets: (query, fields, signal) =>

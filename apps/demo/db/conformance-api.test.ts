@@ -62,9 +62,11 @@ afterAll(async () => {
   await pool.end();
 });
 
-// A move through PostgREST is the application's function, so the move cases run on the orders' functions in moves-db.test.ts, and the anonymous role writes nothing here.
+// A move through PostgREST is the application's function, so the move cases run on the orders' functions in moves-db.test.ts, and the anonymous role writes nothing here; lane rows embed the grid under a lane relation, which the conformance rows have none of, so they run on the orders in orders-db.test.ts.
 describe("the PostgREST source conforms through the Data API", () => {
-  for (const item of CONFORMANCE_CASES.filter((item) => !isMoveCase(item))) {
+  for (const item of CONFORMANCE_CASES.filter(
+    (item) => !isMoveCase(item) && item.laneRows === undefined,
+  )) {
     test(item.name, async () => {
       expect(await runConformanceCase(source, item)).toEqual(
         resolveConformanceResult(item, ["unsupported_character"]),

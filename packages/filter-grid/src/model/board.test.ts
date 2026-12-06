@@ -12,6 +12,7 @@ import { listGridCapabilities } from "./capabilities.ts";
 const CAPABILITIES = listGridCapabilities({
   ...TEST_DEF,
 });
+const LANES = { capabilities: CAPABILITIES, features: ALL_FEATURES };
 const BASE = defaultQuery(TEST_DEF);
 
 const ROWS: GridRow[] = [
@@ -23,22 +24,22 @@ const ROWS: GridRow[] = [
 interface Calls {
   transitions: number;
   moves: [string, string][];
+  laneRows?: string[][];
 }
 
 function createSource(calls: Calls): DataSource {
   return createTestSource(CAPABILITIES, {
-    fetchPage: async (query) => ({
-      rows: ROWS.filter((row) =>
-        query.filters.some(
-          (filter) =>
-            filter.field === "status" &&
-            "values" in filter &&
-            filter.values.includes(String(row.status)),
-        ),
-      ),
-      nextCursor: null,
-      hasNext: false,
-    }),
+    fetchPage: async () => {
+      throw new Error("a lane read its first page alone");
+    },
+    fetchLaneRows: async (_query, lanes) => {
+      calls.laneRows?.push(lanes);
+      return lanes.map((lane) => ({
+        lane,
+        rows: ROWS.filter((row) => row.status === lane),
+        nextCursor: null,
+      }));
+    },
     fetchTransitions: async () => {
       calls.transitions += 1;
       return [["open", "done"]];
@@ -63,13 +64,11 @@ function listLaneIds(board: BoardStore): Record<string, string[]> {
 }
 
 function listLanes(query: QueryState): string[] {
-  return [
-    ...(getLaneQueries(TEST_DEF, query, CAPABILITIES) ?? new Map()).keys(),
-  ];
+  return [...(getLaneQueries(TEST_DEF, query, LANES) ?? new Map()).keys()];
 }
 
 async function openBoard(source: DataSource): Promise<BoardStore> {
-  const queries = getLaneQueries(TEST_DEF, BASE, source.capabilities);
+  const queries = getLaneQueries(TEST_DEF, BASE, source);
   const board = createBoardStore(TEST_DEF, source, queries ?? new Map());
   board.subscribe(() => undefined);
   await settle();
@@ -83,12 +82,10 @@ describe("lane queries", () => {
       sort: [{ field: "total", direction: "asc" }],
     };
     expect(listLanes(sorted)).toEqual(["open", "done"]);
-    expect(getLaneQueries(TEST_DEF, sorted, CAPABILITIES)?.get("open")).toEqual(
-      {
-        ...sorted,
-        filters: [{ field: "status", op: "in", values: ["open"] }],
-      },
-    );
+    expect(getLaneQueries(TEST_DEF, sorted, LANES)?.get("open")).toEqual({
+      ...sorted,
+      filters: [{ field: "status", op: "in", values: ["open"] }],
+    });
   });
 
   test("a selected facet value narrows the lanes", () => {
@@ -109,12 +106,15 @@ describe("lane queries", () => {
         { field: "name", op: "contains", value: "a" },
       ],
     };
-    expect(getLaneQueries(TEST_DEF, either, CAPABILITIES)).toBeNull();
+    expect(getLaneQueries(TEST_DEF, either, LANES)).toBeNull();
     const off = {
-      ...CAPABILITIES,
-      allows: (query: QueryState) =>
-        query.search === null &&
-        query.filters.every((filter) => filter.op !== "contains"),
+      ...LANES,
+      capabilities: {
+        ...CAPABILITIES,
+        allows: (query: QueryState) =>
+          query.search === null &&
+          query.filters.every((filter) => filter.op !== "contains"),
+      },
     };
     expect(
       getLaneQueries(TEST_DEF, { ...BASE, search: "abc" }, off),
@@ -130,17 +130,27 @@ describe("lane queries", () => {
       ),
     ).toBeNull();
     expect(
-      getLaneQueries(TEST_DEF, { ...BASE, search: "abc" }, CAPABILITIES),
+      getLaneQueries(TEST_DEF, { ...BASE, search: "abc" }, LANES),
     ).not.toBeNull();
+  });
+
+  test("a source without laneRows leaves no board, rather than a request per lane", () => {
+    expect(
+      getLaneQueries(TEST_DEF, BASE, {
+        capabilities: CAPABILITIES,
+        features: { ...ALL_FEATURES, laneRows: false },
+      }),
+    ).toBeNull();
   });
 });
 
 describe("the board", () => {
-  test("it loads each lane, and the transitions once per source", async () => {
-    const calls: Calls = { transitions: 0, moves: [] };
+  test("it loads every lane in one request, and the transitions once per source", async () => {
+    const calls: Calls = { transitions: 0, moves: [], laneRows: [] };
     const source = createSource(calls);
     const board = await openBoard(source);
     expect(listLaneIds(board)).toEqual({ open: ["a", "b"], done: ["c"] });
+    expect(calls.laneRows).toEqual([["open", "done"]]);
     expect(board.getState().transitions).toEqual([["open", "done"]]);
     board.subscribe(() => undefined);
     const second = await openBoard(source);
@@ -151,7 +161,7 @@ describe("the board", () => {
   test("transitions given to the board replace the source's", async () => {
     const calls: Calls = { transitions: 0, moves: [] };
     const source = createSource(calls);
-    const queries = getLaneQueries(TEST_DEF, BASE, source.capabilities);
+    const queries = getLaneQueries(TEST_DEF, BASE, source);
     const board = createBoardStore(TEST_DEF, source, queries ?? new Map(), [
       ["done", "open"],
     ]);
@@ -189,6 +199,47 @@ describe("the board", () => {
     await expect(refused).rejects.toThrow();
     expect(board.getState()).toBe(before);
   });
+
+  test("a move refused as stale reads both its lanes again in one request", async () => {
+    const calls: Calls = { transitions: 0, moves: [], laneRows: [] };
+    const source = {
+      ...createSource(calls),
+      changeLane: async () => {
+        throw new SourceError("move_conflict");
+      },
+    };
+    const board = await openBoard(source);
+    const refused = board.move({ id: "a", from: "open", to: "done", index: 0 });
+    await expect(refused).rejects.toThrow();
+    await settle();
+    expect(calls.laneRows).toEqual([
+      ["open", "done"],
+      ["open", "done"],
+    ]);
+    expect(listLaneIds(board)).toEqual({ open: ["a", "b"], done: ["c"] });
+  });
+
+  test("load more pages one lane on from the cursor its first page carried", async () => {
+    const pages: (string | null)[] = [];
+    const source = createTestSource(CAPABILITIES, {
+      fetchLaneRows: async (_query, lanes) =>
+        lanes.map((lane) => ({
+          lane,
+          rows: ROWS.filter((row) => row.status === lane).slice(0, 1),
+          nextCursor: lane === "open" ? "after-a" : null,
+        })),
+      fetchPage: async (query) => {
+        pages.push(query.cursor);
+        return { rows: [ROWS[1]], nextCursor: null };
+      },
+    });
+    const board = await openBoard(source);
+    board.loadMore("done");
+    board.loadMore("open");
+    await settle();
+    expect(pages).toEqual(["after-a"]);
+    expect(listLaneIds(board)).toEqual({ open: ["a", "b"], done: ["c"] });
+  });
 });
 
 describe("lane counts", () => {
@@ -201,7 +252,7 @@ describe("lane counts", () => {
   const countSource = (calls: CountCalls, features = ALL_FEATURES) => ({
     ...createTestSource(CAPABILITIES, {
       fetchTransitions: async () => [["open", "done"]],
-      fetchPage: createSource({ transitions: 0, moves: [] }).fetchPage,
+      fetchLaneRows: createSource({ transitions: 0, moves: [] }).fetchLaneRows,
       changeLane: async ([{ id, lane }]) => [{ id, status: lane ?? null }],
       fetchCount: async () => {
         calls.counts += 1;
@@ -223,7 +274,7 @@ describe("lane counts", () => {
   test("one grouped count answers every lane, with no count per lane, and a move between lanes recounts with that one request", async () => {
     const calls: CountCalls = { lanes: [], filters: [], counts: 0 };
     const source = countSource(calls);
-    const queries = getLaneQueries(TEST_DEF, BASE, source.capabilities);
+    const queries = getLaneQueries(TEST_DEF, BASE, source);
     const board = createBoardStore(TEST_DEF, source, queries ?? new Map());
     board.subscribe(() => undefined);
     await settle();
@@ -252,7 +303,7 @@ describe("lane counts", () => {
   test("are absent without a laneCounts function", async () => {
     const calls: CountCalls = { lanes: [], filters: [], counts: 0 };
     const source = countSource(calls, { ...ALL_FEATURES, laneCounts: false });
-    const queries = getLaneQueries(TEST_DEF, BASE, source.capabilities);
+    const queries = getLaneQueries(TEST_DEF, BASE, source);
     const board = createBoardStore(TEST_DEF, source, queries ?? new Map());
     board.subscribe(() => undefined);
     await settle();

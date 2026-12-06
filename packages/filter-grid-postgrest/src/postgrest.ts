@@ -17,6 +17,7 @@ import {
   type FacetsQuery,
   type GroupsQuery,
   type LaneCountsQuery,
+  type LaneRowsQuery,
   type NotCondition,
   type OptionsQuery,
   type OrCondition,
@@ -32,12 +33,25 @@ export interface PostgrestOrder {
   nullsFirst: boolean;
 }
 
+export interface PostgrestEmbed {
+  name: string;
+  where: string | null;
+  order: PostgrestOrder[];
+  limit: number | null;
+}
+
 export interface PostgrestRead {
   relation?: string;
   select: string;
   where: string | null;
   order: PostgrestOrder[];
   limit: number | null;
+  embed?: PostgrestEmbed;
+}
+
+export interface PostgrestLanes {
+  relation: string;
+  value: string;
 }
 
 const COLUMN = /^[a-z_][a-z0-9_]*$/;
@@ -232,6 +246,32 @@ export function printExportRead(
   exported: ExportQuery,
 ): PostgrestRead {
   return printOrderedRead(def, exported.rows, exported.rows.limit);
+}
+
+const LANE_ROWS = "rows";
+
+// PostgREST limits rows per parent only in an embedded resource, so every lane's page is one read of the lane relation, each lane embedding its own ordered page of the grid relation through the lane column's foreign key.
+export function printLaneRowsRead(
+  def: BaseGridDef,
+  laneRows: LaneRowsQuery,
+  lanes: PostgrestLanes,
+  relation: string,
+): PostgrestRead {
+  const rows = printRowsRead(def, { ...laneRows, after: null });
+  const value = column(lanes.value);
+  return {
+    relation: lanes.relation,
+    select: `lane:${value},${LANE_ROWS}:${column(relation)}(${rows.select})`,
+    where: `${value}.in.${list(laneRows.lanes)}`,
+    order: [],
+    limit: null,
+    embed: {
+      name: LANE_ROWS,
+      where: rows.where,
+      order: rows.order,
+      limit: rows.limit,
+    },
+  };
 }
 
 export function printCountRead(

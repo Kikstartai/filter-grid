@@ -42,6 +42,7 @@ import {
   buildFacetsQuery,
   buildGroupsQuery,
   buildLaneCountsQuery,
+  buildLaneRowsQuery,
   buildOptionsQuery,
   buildRowsQuery,
   buildTotalsQuery,
@@ -51,6 +52,7 @@ import {
   toBucketValue,
   toCountResult,
   toLaneCounts,
+  toLanePages,
   toPageResult,
   validateExportCount,
   type BucketKey,
@@ -349,6 +351,19 @@ function createRowsFunctions(
       }
       return toLaneCounts(counted, tally);
     },
+    laneRows: async ({ lanes, limit, ...query }) => {
+      const read = buildLaneRowsQuery(def, query, lanes, limit);
+      const byLane = new Map<string, GridRow[]>();
+      for (const row of orderRows(def, keep(read.where), read.order)) {
+        const lane = String(row[read.lane] ?? "");
+        const held = byLane.get(lane) ?? [];
+        if (held.length <= read.limit) {
+          held.push(row);
+          byLane.set(lane, held);
+        }
+      }
+      return toLanePages(def, query, read, byLane);
+    },
     totals: async (query) => {
       const totalled = buildTotalsQuery(def, query);
       const found = matching(query, totalled.where);
@@ -469,6 +484,7 @@ function createPendingFunctions(
     rows: async (...args) => (await ready).rows(...args),
     count: async (...args) => (await ready).count(...args),
     laneCounts: async (...args) => (await ready).laneCounts(...args),
+    laneRows: async (...args) => (await ready).laneRows(...args),
     totals: async (...args) => (await ready).totals(...args),
     facets: async (...args) => (await ready).facets(...args),
     options: async (...args) => (await ready).options(...args),

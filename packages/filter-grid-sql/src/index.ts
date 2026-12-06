@@ -6,6 +6,7 @@ export {
   listGridOptions,
   listGridPage,
   listGridTotals,
+  listLaneRows,
   QUERY_CANCELED,
   type SqlEditOptions,
   type SqlExecutor,

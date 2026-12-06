@@ -1,4 +1,4 @@
--- The orders grid reads one view through the Neon Data API as the anonymous role, which may read the view and the lookups and call the move function of 0011, and nothing else.
+-- The orders grid reads one view through the Neon Data API as the anonymous role, which may read the view and the lookups (the board embeds the orders under their statuses) and call the move function of 0011, and nothing else.
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'anonymous') THEN
@@ -24,5 +24,5 @@ CREATE OR REPLACE VIEW order_customers AS
 SELECT id AS value, name || ' #' || seq AS label, name, seq
 FROM customers;
 
-GRANT SELECT ON orders_grid, order_customers, order_status_transitions
+GRANT SELECT ON orders_grid, order_customers, order_statuses, order_status_transitions
   TO anonymous;

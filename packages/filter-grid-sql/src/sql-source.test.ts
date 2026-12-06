@@ -7,6 +7,7 @@ import {
   SourceError,
   toZoneStart,
   type FacetCount,
+  type LanePage,
   type QueryState,
 } from "@kikstart/filter-grid";
 
@@ -104,6 +105,37 @@ describe("the functions", () => {
       ["open", "done"],
       ["open", "done"],
     ]);
+  });
+
+  test("lane rows are one statement, each lane its own ordered page one row past the limit, every lane answered in order", async () => {
+    const { execute, sent } = recordingExecutor([
+      { "lane#": "open", "at#": 1, id: "a" },
+      { "lane#": "open", "at#": 2, id: "b" },
+    ]);
+    const { laneRows } = createSqlSource(TEST_DEF, execute);
+    const pages = (await laneRows?.(
+      {
+        ...query(TEST_DEF, "f.status.in=done&f.region.in=north"),
+        lanes: ["open", "done"],
+        limit: 1,
+      },
+      signal,
+    )) as LanePage[];
+    expect(pages.map(({ lane, rows }) => [lane, rows])).toEqual([
+      ["open", [{ id: "a" }]],
+      ["done", []],
+    ]);
+    expect(pages.map((page) => page.nextCursor !== null)).toEqual([
+      true,
+      false,
+    ]);
+    expect(sent).toHaveLength(1);
+    expect(sent[0].text).toContain(
+      "FROM unnest($3::text[]) WITH ORDINALITY AS l(lane, at) CROSS JOIN LATERAL (SELECT ",
+    );
+    expect(sent[0].text).toContain(
+      'FROM things t WHERE t.region = $1::text AND t.status = ANY($2::text[]) AND t.status = l.lane ORDER BY t.created_at DESC, t.id DESC LIMIT 2) p ORDER BY l.at, p."at#"',
+    );
   });
 
   test("facets count only the named fields, each under the other filters", async () => {

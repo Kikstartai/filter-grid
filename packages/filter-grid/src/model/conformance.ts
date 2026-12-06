@@ -283,6 +283,7 @@ export interface ConformanceCase {
   groups?: ConformanceGroup[];
   facets?: { field: string; buckets: ConformanceFacet[] };
   laneCounts?: LaneCount[];
+  laneRows?: { limit: number; lanes: ConformanceLane[] };
   weight?: number;
   move?: MoveWrite[];
   laneChange?: MoveWrite[];
@@ -298,8 +299,16 @@ export interface ConformanceResult {
   groups?: ConformanceGroup[];
   facets?: ConformanceFacet[];
   laneCounts?: LaneCount[];
+  laneRows?: ConformanceLane[];
   problem?: ConformanceProblem;
   held?: ConformanceHeld[];
+}
+
+// A lane's first page comes from the one lane rows request, the rest from paging that lane on from its cursor.
+export interface ConformanceLane {
+  lane: string;
+  first: number[];
+  rest: number[];
 }
 
 export interface ConformanceHeld {
@@ -806,6 +815,24 @@ export const CONFORMANCE_CASES: ConformanceCase[] = [
     ],
   },
   {
+    name: "one request reads every lane's first page under the other filters, and each lane pages on past its blanks from its own cursor",
+    query: {
+      ...where(
+        { field: "status", op: "in", values: ["open"] },
+        { field: "name", op: "contains", value: "o" },
+      ),
+      sort: [{ field: "note", direction: "desc" }],
+    },
+    laneRows: {
+      limit: 1,
+      lanes: [
+        { lane: "open", first: [8], rest: [5] },
+        { lane: "paid", first: [2], rest: [7] },
+        { lane: "shipped", first: [6], rest: [] },
+      ],
+    },
+  },
+  {
     name: "a move with no writes is an invalid value",
     query: {},
     move: [],
@@ -905,9 +932,10 @@ async function listAllIds(
   source: DataSource,
   query: QueryState,
   signal: AbortSignal,
+  from: string | null = null,
 ): Promise<number[]> {
   const ids: number[] = [];
-  let cursor: string | null = null;
+  let cursor = from;
   do {
     const page = await source.fetchPage(
       { ...query, cursor },
@@ -967,6 +995,9 @@ export function resolveConformanceResult(
   if (item.laneCounts) {
     return { laneCounts: item.laneCounts };
   }
+  if (item.laneRows) {
+    return { laneRows: item.laneRows.lanes };
+  }
   if (item.groups) {
     return { groups: sortConformanceGroups(item.groups) };
   }
@@ -1017,6 +1048,43 @@ async function runMove(
   }
 }
 
+async function listLaneRows(
+  source: DataSource,
+  query: QueryState,
+  asked: NonNullable<ConformanceCase["laneRows"]>,
+  signal: AbortSignal,
+): Promise<ConformanceLane[]> {
+  const lane = CONFORMANCE_DEF.laneField as string;
+  const others = query.filters.filter((filter) => filter.field !== lane);
+  const pages = await source.fetchLaneRows(
+    query,
+    asked.lanes.map((item) => item.lane),
+    asked.limit,
+    signal,
+  );
+  return Promise.all(
+    pages.map(async (page) => ({
+      lane: page.lane,
+      first: page.rows.map((row) => Number(row.id)),
+      rest:
+        page.nextCursor === null
+          ? []
+          : await listAllIds(
+              source,
+              {
+                ...query,
+                filters: [
+                  ...others,
+                  { field: lane, op: "in", values: [page.lane] },
+                ],
+              },
+              signal,
+              page.nextCursor,
+            ),
+    })),
+  );
+}
+
 async function runRead(
   source: DataSource,
   item: ConformanceCase,
@@ -1039,6 +1107,11 @@ async function runRead(
         item.laneCounts.map((count) => count.lane),
         signal,
       ),
+    };
+  }
+  if (item.laneRows) {
+    return {
+      laneRows: await listLaneRows(source, query, item.laneRows, signal),
     };
   }
   if (item.groups) {

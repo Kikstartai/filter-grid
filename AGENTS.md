@@ -68,6 +68,7 @@ Before using ui-sdk, follow the ui-sdk skill if it's installed (`.agents/skills/
 - Record decisions with their reason: when a design is decided or rejected, write the reason into the README or design doc in the same change, so later sessions don't reopen it.
 - Settle the design before building: one agreed design, with every open point tested, before code. Never work a design out by building it.
 - Check claims against the code before agreeing: a summary from another session, a doc or a report is a lead, not a fact.
+- Fixed request count: one user action makes a fixed, small number of requests, never one per row, group or item (the N+1 query problem). If a backend cannot answer in one request, change the design (load on demand, a database function); never loop.
 
 ## Library rules
 

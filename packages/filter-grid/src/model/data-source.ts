@@ -5,6 +5,7 @@ import {
 import { CSV_BOM, type ExportRequest } from "./csv.ts";
 import type { CellEdit, SaveEditsResult } from "./edits.ts";
 import {
+  getField,
   validateGridDef,
   type BaseGridDef,
   type FieldOption,
@@ -15,6 +16,7 @@ import { createRowMatch } from "./match-row.ts";
 import { isProblem, SourceError, type Problem } from "./problems.ts";
 import type { QueryState } from "./query-state.ts";
 import type { MoveWrite } from "./reorder.ts";
+import { toWireRows, toWireValue } from "./wire-value.ts";
 
 export interface PageResult {
   rows: GridRow[];
@@ -256,6 +258,28 @@ function missing(feature: GridFeature): Promise<never> {
   return Promise.reject(new SourceError("unsupported", { feature }));
 }
 
+function toWirePage<P extends PageResult>(def: BaseGridDef, page: P): P {
+  return { ...page, rows: toWireRows(def, page.rows) };
+}
+
+function toWireSave(
+  def: BaseGridDef,
+  result: SaveEditsResult,
+): SaveEditsResult {
+  if (result.saved) {
+    return { ...result, rows: toWireRows(def, result.rows) };
+  }
+  return {
+    ...result,
+    failures: result.failures.map((failure) => {
+      const field = getField(def, failure.field);
+      return field && "current" in failure
+        ? { ...failure, current: toWireValue(field, failure.current) }
+        : failure;
+    }),
+  };
+}
+
 export interface GridSourceOptions {
   holdsAllRows?: boolean;
   timeZone?: string;
@@ -292,8 +316,11 @@ export function createGridSource(
     {
       capabilities,
       features,
-      fetchPage: (query, limit, signal) =>
-        answer(functions.rows({ ...query, limit }, signal)),
+      fetchPage: async (query, limit, signal) =>
+        toWirePage(
+          def,
+          await answer(functions.rows({ ...query, limit }, signal)),
+        ),
       fetchCount: (query, exact, signal) =>
         count ? answer(count({ ...query, exact }, signal)) : missing("count"),
       fetchLaneCounts: (query, lanes, signal) =>
@@ -302,7 +329,9 @@ export function createGridSource(
           : missing("laneCounts"),
       fetchLaneRows: (query, lanes, limit, signal) =>
         laneRows
-          ? answer(laneRows({ ...query, lanes, limit }, signal))
+          ? answer(laneRows({ ...query, lanes, limit }, signal)).then((pages) =>
+              pages.map((page) => toWirePage(def, page)),
+            )
           : missing("laneRows"),
       fetchTotals: (query, signal) =>
         totals ? answer(totals(query, signal)) : missing("totals"),
@@ -325,11 +354,17 @@ export function createGridSource(
       fetchTransitions: (signal) =>
         transitions ? answer(transitions(signal)) : missing("transitions"),
       changeLane: (writes) =>
-        changeLane ? answer(changeLane(writes)) : missing("changeLane"),
+        changeLane
+          ? answer(changeLane(writes)).then((rows) => toWireRows(def, rows))
+          : missing("changeLane"),
       reorderRow: (writes) =>
-        reorderRow ? answer(reorderRow(writes)) : missing("reorderRow"),
+        reorderRow
+          ? answer(reorderRow(writes)).then((rows) => toWireRows(def, rows))
+          : missing("reorderRow"),
       saveEdits: (edits) =>
-        saveEdits ? answer(saveEdits(edits)) : missing("saveEdits"),
+        saveEdits
+          ? answer(saveEdits(edits)).then((result) => toWireSave(def, result))
+          : missing("saveEdits"),
       matchesRow: createRowMatch(def),
     },
     timeZone,

@@ -156,9 +156,10 @@ describe("manual order in lanes", () => {
       before: uuid(3),
     });
     expect(moved.status).toBe("done");
+    const wire = (n: number) => uuid(n).toLowerCase();
     expect(listLaneIds(board)).toEqual({
-      open: [uuid(2)],
-      done: [uuid(1), uuid(3)],
+      open: [wire(2)],
+      done: [wire(1), wire(3)],
     });
   });
 

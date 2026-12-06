@@ -19,6 +19,7 @@ import { isMoveCursorStale, listLaneWrites, planRowMove } from "./row-move.ts";
 import { createRowStore, type RowStore } from "./row-store.ts";
 import { SourceError, toProblem, type Problem } from "./problems.ts";
 import { createStore } from "./store.ts";
+import { toWireKey } from "./wire-value.ts";
 
 export const LANE_PAGE_SIZE = 50;
 
@@ -335,7 +336,15 @@ export function createBoardStore(
     canMove: (from, to) =>
       isTransitionAllowed(store.get().transitions ?? [], from, to),
     reorderable,
-    move: async ({ id, from, to, index, after = null, before = null }) => {
+    move: async ({
+      id: given,
+      from,
+      to,
+      index,
+      after = null,
+      before = null,
+    }) => {
+      const id = toWireKey(def, given);
       const ordered = reorderable && (after !== null || before !== null);
       const row = rowStores
         .get(from)

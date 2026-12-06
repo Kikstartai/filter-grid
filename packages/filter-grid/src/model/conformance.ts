@@ -294,6 +294,7 @@ export interface ConformanceCase {
   groups?: ConformanceGroup[];
   facets?: { field: string; buckets: ConformanceFacet[] };
   options?: { field: string; search: OptionSearch; found: FieldOption[] };
+  row?: GridRow;
   laneCounts?: LaneCount[];
   laneRows?: { limit: number; lanes: ConformanceLane[] };
   weight?: number;
@@ -314,6 +315,7 @@ export interface ConformanceResult {
   groups?: ConformanceGroup[];
   facets?: ConformanceFacet[];
   options?: FieldOption[];
+  row?: GridRow;
   laneCounts?: LaneCount[];
   laneRows?: ConformanceLane[];
   problem?: ConformanceProblem;
@@ -452,6 +454,24 @@ export const CONFORMANCE_CASES: ConformanceCase[] = [
     name: "an _ in an option search is literal",
     query: {},
     options: { field: "note", search: { query: "f_" }, found: [] },
+  },
+  {
+    name: "a page carries each value type in its one wire form",
+    query: {},
+    row: {
+      id: 2,
+      name: "bravo",
+      note: null,
+      status: "paid",
+      tag: "blue",
+      qty: 10,
+      amount: 200,
+      day: "2026-03-02",
+      at: "2026-03-02T22:30:00Z",
+      labels: ["x", "y"],
+      ref: toConformanceRef(2),
+      weight: 0.2,
+    },
   },
   {
     name: "options asked by value are the values that exist, in label order",
@@ -1249,6 +1269,9 @@ export function resolveConformanceResult(
   if (item.options) {
     return { options: item.options.found };
   }
+  if (item.row) {
+    return { row: item.row };
+  }
   if (item.laneCounts) {
     return { laneCounts: item.laneCounts };
   }
@@ -1367,6 +1390,21 @@ async function listLaneRows(
   );
 }
 
+async function getWireRow(
+  source: DataSource,
+  query: QueryState,
+  id: GridRow[string],
+  signal: AbortSignal,
+): Promise<GridRow | undefined> {
+  const page = await source.fetchPage(query, ROWS.length, signal);
+  const row = page.rows.find((item) => item.id === id);
+  return row
+    ? Object.fromEntries(
+        CONFORMANCE_DEF.fields.map((field) => [field.key, row[field.key]]),
+      )
+    : undefined;
+}
+
 async function runRead(
   source: DataSource,
   item: ConformanceCase,
@@ -1376,6 +1414,9 @@ async function runRead(
   if (item.options) {
     const { field, search } = item.options;
     return { options: await source.fetchOptions(field, search, signal) };
+  }
+  if (item.row) {
+    return { row: await getWireRow(source, query, item.row.id, signal) };
   }
   if (item.facets) {
     const field = item.facets.field;

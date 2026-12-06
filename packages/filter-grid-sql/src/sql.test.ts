@@ -381,12 +381,12 @@ describe("toPageResult", () => {
     created_at: `2026-01-0${n}T00:00:00.000000Z`,
   });
 
-  test("the extra row becomes the next cursor, from the last kept row is the last kept row", () => {
+  test("the extra row becomes the next cursor, from the last kept row in its wire form", () => {
     const page = toPageResult(TEST_DEF, BASE, [row(3), row(2), row(1)], 2);
     expect(page.rows).toHaveLength(2);
     expect(page.nextCursor).not.toBeNull();
     expect(decodeCursor(page.nextCursor!)).toEqual([
-      row(2).created_at as string,
+      "2026-01-02T00:00:00Z",
       String(row(2).id),
     ]);
   });

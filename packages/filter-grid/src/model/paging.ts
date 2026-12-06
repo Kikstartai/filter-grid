@@ -1,5 +1,6 @@
 import { isReadableQuery } from "./capabilities.ts";
 import {
+  getField,
   getSortField,
   holdsText,
   isNumberType,
@@ -18,6 +19,7 @@ import {
   validateQueryValues,
 } from "./query-validate.ts";
 import type { QueryState } from "./query-state.ts";
+import { toWireValue } from "./wire-value.ts";
 
 export interface OrderKey {
   field: BaseFieldDef;
@@ -162,7 +164,8 @@ export function toNextCursor(
   row: GridRow,
 ): string {
   const values = query.sort.map((sort): CursorValue => {
-    const value = row[sort.field];
+    const field = getField(def, sort.field);
+    const value = field ? toWireValue(field, row[sort.field]) : row[sort.field];
     return value === null || value === undefined ? null : String(value);
   });
   return encodeCursor([...values, readRowKey(def, row)]);

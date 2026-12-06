@@ -408,6 +408,12 @@ export {
   type CellValue,
 } from "./model/cell-value.ts";
 export {
+  toWireKey,
+  toWireRow,
+  toWireRows,
+  toWireValue,
+} from "./model/wire-value.ts";
+export {
   validateFilterOps,
   INTEGER,
   isValidFieldValue,

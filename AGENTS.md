@@ -61,6 +61,14 @@ Before using ui-sdk, follow the ui-sdk skill if it's installed (`.agents/skills/
 2. Agent-friendly by design. Field, filter and sort defs are plain data; a refusal from the application reaches the user as a code with a message from core's `./messages`.
 3. The application owns its data. It passes rows for a client grid, or functions for a server grid; what runs, and how fast, is its concern.
 
+## Working rules
+
+- Standard first: before building anything, name the documented standard approach for it (the framework's or vendor's own guidance, a standard library) and use it. A custom solution needs a written reason in this repo's docs.
+- Name each read's transport: every read is a server render or a GET route, never a server action. A brief or design states the transport of every read.
+- Record decisions with their reason: when a design is decided or rejected, write the reason into the README or design doc in the same change, so later sessions don't reopen it.
+- Settle the design before building: one agreed design, with every open point tested, before code. Never work a design out by building it.
+- Check claims against the code before agreeing: a summary from another session, a doc or a report is a lead, not a fact.
+
 ## Library rules
 
 - The library has no domain names. The application passes its defs in; nothing in `packages/` imports one.

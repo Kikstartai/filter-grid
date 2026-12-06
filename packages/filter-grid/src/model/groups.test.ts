@@ -276,7 +276,7 @@ describe("the query of one group", () => {
   test("past the limit the largest groups are kept, ties by value in the field's sort order, whatever order the options give", () => {
     expect(GROUP_KEEP_ORDER).toEqual([
       { by: "count", direction: "desc" },
-      { by: "value", direction: "asc" },
+      { by: "value", direction: "asc", nulls: "last" },
     ]);
     const bucket = (value: string, count: number): GroupBucket => ({
       value,

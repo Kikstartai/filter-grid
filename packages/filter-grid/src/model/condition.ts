@@ -100,12 +100,32 @@ export interface HasAllCondition {
   values: string[];
 }
 
-// The field's text holds the value, ignoring case.
+// The field's text holds the value as literal text, ignoring case by foldCase; before and after say whether other text may stand on that side.
 export interface TextCondition {
   type: "text";
   field: string;
-  match: TextMatch;
   value: string;
+  before: boolean;
+  after: boolean;
+}
+
+const TEXT_SIDES: Record<TextMatch, Pick<TextCondition, "before" | "after">> = {
+  contains: { before: true, after: true },
+  starts_with: { before: false, after: true },
+  ends_with: { before: true, after: false },
+};
+
+export function toTextCondition(
+  field: string,
+  match: TextMatch,
+  value: string,
+): TextCondition {
+  return { type: "text", field, value, ...TEXT_SIDES[match] };
+}
+
+// A Postgres LIKE pattern reads a backslash, % and _ as its own syntax, so a literal text escapes each with the default escape, a backslash.
+export function escapeLike(value: string): string {
+  return value.replace(/[\\%_]/g, (match) => `\\${match}`);
 }
 
 export interface FilterBounds {
@@ -281,12 +301,9 @@ function textOf(field: BaseFieldDef, op: string, raw: string): Condition {
     case "contains":
     case "starts_with":
     case "ends_with":
-      return { type: "text", field: key, match: op, value };
+      return toTextCondition(key, op, value);
     case "not_contains":
-      return orMissing(
-        field,
-        not({ type: "text", field: key, match: "contains", value }),
-      );
+      return orMissing(field, not(toTextCondition(key, "contains", value)));
     default:
       return MATCH_NONE;
   }
@@ -354,10 +371,38 @@ export function buildFilterCondition(
   }
 }
 
+// An option row has two columns: value, one value of the field in its own type, and label, the lookup's text or, with no lookup, the value again.
+export function listOptionFields(field: BaseFieldDef): BaseFieldDef[] {
+  const valueType = field.type === "array" ? "enum" : field.type;
+  const labelType = field.lookup ? "text" : valueType;
+  return [
+    { ...field, key: "value", type: valueType, nullable: true },
+    { key: "label", label: "label", type: labelType, nullable: true },
+  ];
+}
+
+// An option row is kept when its value and label are not blank and it is one of the values asked for, or its label holds the typed text; a field with no lookup label is its own label.
+export function buildOptionCondition(
+  field: BaseFieldDef,
+  values: string[] | null,
+  match: string | null,
+): Condition {
+  const [value, label] = listOptionFields(field);
+  const parts = [filledOf(value), filledOf(label)];
+  if (values !== null) {
+    const asked = values.map((item) => normalizeOperand(field, item));
+    parts.push({ type: "in", field: value.key, values: asked });
+  }
+  if (match !== null) {
+    parts.push(toTextCondition(label.key, "contains", match));
+  }
+  return all(parts);
+}
+
 function toSearchCondition({ field, op, value }: SearchMatch): Condition {
   return op === "eq"
     ? compare(field.key, "eq", value)
-    : { type: "text", field: field.key, match: "contains", value };
+    : toTextCondition(field.key, "contains", value);
 }
 
 // Each search word must match at least one search field; a word no field can take matches no row.

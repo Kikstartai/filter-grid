@@ -40,6 +40,7 @@ import {
   compareBuckets,
   listFacetQueryFields,
   selectOptions,
+  createOptionTest,
   toBucketValue,
   toCountResult,
   toLaneCounts,
@@ -58,7 +59,7 @@ import {
 } from "./move-check.ts";
 import { numberRows, type MoveWrite } from "./reorder.ts";
 import { orderRows } from "./sort-rows.ts";
-import { compareText, foldCase } from "./text-order.ts";
+import { compareText } from "./text-order.ts";
 
 export function filterRows(
   def: BaseGridDef,
@@ -78,16 +79,12 @@ function readOptionText(row: GridRow, key: string): string | null {
 
 // The options a source reads off its rows: each value once, from the rows whose label matches, labelled by the smallest of those labels in text order, as Postgres's min() picks.
 function listRowOptions(query: OptionsQuery, rows: GridRow[]): FieldOption[] {
-  const needle = query.match === null ? null : foldCase(query.match);
+  const isKept = createOptionTest(query);
   const labels = new Map<string, string>();
   for (const row of rows) {
     const value = readOptionText(row, query.field);
     const label = readOptionText(row, query.label);
-    if (
-      value === null ||
-      label === null ||
-      (needle !== null && !foldCase(label).includes(needle))
-    ) {
+    if (value === null || label === null || !isKept({ value, label })) {
       continue;
     }
     const known = labels.get(value);

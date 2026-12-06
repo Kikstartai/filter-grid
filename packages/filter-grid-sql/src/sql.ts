@@ -4,13 +4,13 @@ import {
   buildGroupsQuery,
   buildRowsQuery,
   buildTotalsQuery,
+  escapeLike,
   getField,
   getSortField,
   holdsText,
   isCombineOr,
   isNumberType,
   listReadFields,
-  normalizeOperand,
   resolveKeyField,
   SourceError,
   toPageResult as toPage,
@@ -32,7 +32,7 @@ import {
   type PageResult,
   type QueryState,
   type RowsQuery,
-  type TextMatch,
+  type TextCondition,
   type TotalsQuery,
 } from "@kikstart/filter-grid";
 
@@ -184,10 +184,6 @@ export class Params {
   }
 }
 
-function escapeLike(value: string): string {
-  return value.replace(/[\\%_]/g, (match) => `\\${match}`);
-}
-
 export function selectList(def: SqlGridDef): string {
   return listReadFields(def).map(selectExpression).join(", ");
 }
@@ -201,14 +197,10 @@ const SQL_COMPARE: Record<CompareOp, string> = {
   lte: "<=",
 };
 
-const LIKE_PATTERNS: Record<TextMatch, (value: string) => string> = {
-  contains: (value) => `%${value}%`,
-  starts_with: (value) => `${value}%`,
-  ends_with: (value) => `%${value}`,
-};
-
-function likePlace(params: Params, match: TextMatch, value: string): string {
-  return params.sharePattern(LIKE_PATTERNS[match](escapeLike(value)));
+function likePlace(params: Params, text: TextCondition): string {
+  const before = text.before ? "%" : "";
+  const after = text.after ? "%" : "";
+  return params.sharePattern(`${before}${escapeLike(text.value)}${after}`);
 }
 
 function joined(parts: string[], separator: string, empty: string): string {
@@ -241,7 +233,7 @@ function printNegation(
     case "in":
       return `${column(condition.field)} <> ALL(${params.addList(condition.values, conditionField(def, condition.field))})`;
     case "text":
-      return `${column(condition.field)} NOT ILIKE ${likePlace(params, condition.match, condition.value)}`;
+      return `${column(condition.field)} NOT ILIKE ${likePlace(params, condition)}`;
     case "and":
     case "or":
       return `NOT ${printCondition(def, condition, params)}`;
@@ -310,7 +302,7 @@ function printCondition(
     case "has_all":
       return `${column(condition.field)} @> ${params.addList(condition.values, conditionField(def, condition.field))}`;
     case "text":
-      return `${column(condition.field)} ILIKE ${likePlace(params, condition.match, condition.value)}`;
+      return `${column(condition.field)} ILIKE ${likePlace(params, condition)}`;
     default: {
       const unknown: never = condition;
       throw new Error(`unknown condition ${JSON.stringify(unknown)}`);
@@ -546,7 +538,7 @@ function printBucketOrder(
       if (item.by === "count") {
         return `count(*) ${direction}`;
       }
-      const nulls = item.direction === "asc" ? "LAST" : "FIRST";
+      const nulls = item.nulls === "last" ? "LAST" : "FIRST";
       return `${value} ${direction} NULLS ${nulls}`;
     })
     .join(", ");
@@ -595,34 +587,28 @@ export interface SqlLookup {
   label: string;
 }
 
-// A value with no lookup relation is read off the grid's own relation, labelled by the field's lookup label, each value once with its smallest label.
+// The option row's two columns are read off the lookup relation or the grid's own, under the names core's condition gives them; Postgres flattens the subquery, so each column keeps its index.
 export function printOptionsSql(
   def: SqlGridDef,
   options: OptionsQuery,
   lookup: SqlLookup | null,
 ): SqlQuery {
-  const field = requireField(def, options.field);
   const relation = quoteName(lookup?.relation ?? def.relation);
   const value = `o.${identifier(lookup?.value ?? options.field)}`;
   const label = `o.${identifier(lookup?.label ?? options.label)}`;
+  const rows = `(SELECT ${value} AS value, ${label}::text AS label FROM ${relation} o) ${TABLE_ALIAS}`;
   const params = new Params();
-  const asked =
-    options.values === null
-      ? ""
-      : ` AND ${value} = ANY(${params.addList(
-          options.values.map((item) => normalizeOperand(field, item)),
-          field,
-        )})`;
-  const matched =
-    options.match === null
-      ? ""
-      : ` AND ${label}::text ILIKE ${likePlace(params, "contains", options.match)}`;
-  const present = (name: string) =>
-    `${name} IS NOT NULL AND ${name}::text <> ''`;
-  const labelled = label === value ? "" : ` AND ${present(label)}`;
-  const listed = `SELECT ${value}::text AS value, min(${label}::text ${TEXT_ORDER}) AS label FROM ${relation} o WHERE ${present(value)}${labelled}${asked}${matched} GROUP BY ${value}`;
+  const where = printWhere(
+    { ...def, fields: options.columns },
+    options.where,
+    params,
+  );
+  const listed = `SELECT ${column("value")}::text AS value, min(${column("label")} ${TEXT_ORDER}) AS label FROM ${rows}${where} GROUP BY ${column("value")}`;
+  const order = options.order
+    .map((name) => `options.${name} ${TEXT_ORDER}`)
+    .join(", ");
   return {
-    text: `SELECT * FROM (${listed}) options ORDER BY options.label ${TEXT_ORDER}, options.value ${TEXT_ORDER} LIMIT ${options.limit}`,
+    text: `SELECT * FROM (${listed}) options ORDER BY ${order} LIMIT ${options.limit}`,
     values: params.values,
   };
 }

@@ -1,10 +1,9 @@
 import {
+  escapeLike,
   isFieldKey,
   expandRow,
   getSortField,
-  holdsText,
   listReadFields,
-  normalizeOperand,
   resolveKeyField,
   SourceError,
   type AndCondition,
@@ -20,11 +19,12 @@ import {
   type LaneCountsQuery,
   type LaneRowsQuery,
   type NotCondition,
+  type OptionColumn,
   type OptionsQuery,
   type OrCondition,
   type RowCondition,
   type RowsQuery,
-  type TextMatch,
+  type TextCondition,
   type TotalsQuery,
 } from "@kikstart/filter-grid";
 
@@ -76,12 +76,11 @@ function arrayLiteral(values: string[]): string {
 }
 
 // PostgREST reads every * in a like pattern as a wildcard and has no escape for it, so a text match holding one cannot be literal and is refused.
-function likePattern(value: string, before: boolean, after: boolean): string {
+function likePattern({ value, before, after }: TextCondition): string {
   if (value.includes("*")) {
     throw new SourceError("unsupported_character", { character: "*" });
   }
-  const escaped = value.replace(/[\\%_]/g, (match) => `\\${match}`);
-  return quote(`${before ? "*" : ""}${escaped}${after ? "*" : ""}`);
+  return quote(`${before ? "*" : ""}${escapeLike(value)}${after ? "*" : ""}`);
 }
 
 function and(parts: string[]): string {
@@ -99,12 +98,6 @@ function requireField(def: BaseGridDef, key: string): BaseFieldDef {
   }
   return field;
 }
-
-const LIKE_SIDES: Record<TextMatch, [boolean, boolean]> = {
-  contains: [true, true],
-  starts_with: [false, true],
-  ends_with: [true, false],
-};
 
 type LeafCondition = Exclude<
   Condition,
@@ -128,10 +121,8 @@ function printLeaf(condition: LeafCondition, negated: boolean): string {
       return `${name}.${not}ov.${arrayLiteral(condition.values)}`;
     case "has_all":
       return `${name}.${not}cs.${arrayLiteral(condition.values)}`;
-    case "text": {
-      const [before, after] = LIKE_SIDES[condition.match];
-      return `${name}.${not}ilike.${likePattern(condition.value, before, after)}`;
-    }
+    case "text":
+      return `${name}.${not}ilike.${likePattern(condition)}`;
     default: {
       const unknown: never = condition;
       throw new Error(`unknown condition ${JSON.stringify(unknown)}`);
@@ -204,7 +195,7 @@ export function printWhere(
   def: BaseGridDef,
   ...conditions: (Condition | null)[]
 ): string | null {
-  const parts = printConditions(def, conditions);
+  const parts = [...new Set(printConditions(def, conditions))];
   return parts.length === 0 ? null : and(parts);
 }
 
@@ -366,7 +357,7 @@ function printBucketOrder(
   return order.map((item) => ({
     column: item.by === "count" ? "count" : column(key.field),
     ascending: item.direction === "asc",
-    nullsFirst: item.direction === "desc",
+    nullsFirst: item.by === "value" && item.nulls === "first",
   }));
 }
 
@@ -417,42 +408,54 @@ export function printOptionsRead(
   options: OptionsQuery,
   lookup: PostgrestLookup | null,
 ): PostgrestRead {
-  const field = requireField(def, options.field);
   if (lookup === null && options.label !== options.field) {
     throw new SourceError("no_option_lookup", { field: options.field });
   }
-  const value = column(lookup?.value ?? options.field);
-  const label = column(lookup?.label ?? options.label);
-  const terms = holdsText(field)
-    ? [`${value}.not.is.null`, `${value}.neq.${BLANK_TEXT}`]
-    : [`${value}.not.is.null`];
-  if (label !== value) {
-    terms.push(`${label}.not.is.null`, `${label}.neq.${BLANK_TEXT}`);
-  }
-  if (options.values !== null) {
-    terms.push(
-      `${value}.in.${list(options.values.map((item) => normalizeOperand(field, item)))}`,
-    );
-  }
-  if (options.match !== null) {
-    terms.push(`${label}.ilike.${likePattern(options.match, true, true)}`);
-  }
-  const ascending = (name: string): PostgrestOrder => ({
-    column: name,
-    ascending: true,
-    nullsFirst: false,
-  });
+  const names: Record<OptionColumn, string> = {
+    value: column(lookup?.value ?? options.field),
+    label: column(lookup?.label ?? options.label),
+  };
+  const columns = [...new Set(options.order.map((name) => names[name]))];
   return {
     relation: lookup?.relation,
     select:
       lookup === null
-        ? `value:${value},count()`
-        : `value:${value},label:${label}`,
-    where: and(terms),
-    order:
-      label === value
-        ? [ascending(value)]
-        : [ascending(label), ascending(value)],
+        ? `value:${names.value},count()`
+        : `value:${names.value},label:${names.label}`,
+    where: printWhere(def, renameColumns(options.where, names)),
+    order: columns.map((name) => ({
+      column: name,
+      ascending: true,
+      nullsFirst: false,
+    })),
     limit: options.limit,
   };
+}
+
+function renameColumns(
+  condition: Condition,
+  names: Record<string, string>,
+): Condition {
+  switch (condition.type) {
+    case "and":
+    case "or":
+      return {
+        ...condition,
+        conditions: condition.conditions.map((part) =>
+          renameColumns(part, names),
+        ),
+      };
+    case "not":
+      return {
+        ...condition,
+        condition: renameColumns(condition.condition, names),
+      };
+    case "row":
+      return {
+        ...condition,
+        fields: condition.fields.map((field) => names[field] ?? field),
+      };
+    default:
+      return { ...condition, field: names[condition.field] ?? condition.field };
+  }
 }

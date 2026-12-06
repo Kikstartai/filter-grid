@@ -321,7 +321,7 @@ describe("the translator", () => {
       select: "value:status,count(),amount_sum:amount.sum()",
       where: 'and(status.not.is.null,status.neq."")',
       order: [
-        { column: "count", ascending: false, nullsFirst: true },
+        { column: "count", ascending: false, nullsFirst: false },
         { column: "status", ascending: true, nullsFirst: false },
       ],
       limit: GROUP_LIMIT + 1,

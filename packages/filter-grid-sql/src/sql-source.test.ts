@@ -296,7 +296,7 @@ describe("options", () => {
       { value: "Acme", label: "Acme" },
     ]);
     expect(sent[0]).toEqual({
-      text: "SELECT * FROM (SELECT o.name::text AS value, min(o.name::text COLLATE pg_c_utf8) AS label FROM \"things\" o WHERE o.name IS NOT NULL AND o.name::text <> '' AND o.name::text ILIKE $1 GROUP BY o.name) options ORDER BY options.label COLLATE pg_c_utf8, options.value COLLATE pg_c_utf8 LIMIT 20",
+      text: "SELECT * FROM (SELECT t.value::text AS value, min(t.label COLLATE pg_c_utf8) AS label FROM (SELECT o.name AS value, o.name::text AS label FROM \"things\" o) t WHERE t.value IS NOT NULL AND t.value <> '' AND t.label IS NOT NULL AND t.label <> '' AND t.label ILIKE $1 GROUP BY t.value) options ORDER BY options.label COLLATE pg_c_utf8, options.value COLLATE pg_c_utf8 LIMIT 20",
       values: ["%ac%"],
     });
     await options?.("name", { query: "a" }, signal);
@@ -310,7 +310,7 @@ describe("options", () => {
     });
     await options?.("name", { values: ["Ann", "Bo", "Ann"] }, signal);
     expect(sent[0].text).toContain(
-      "FROM \"people\" o WHERE o.name IS NOT NULL AND o.name::text <> '' AND o.title IS NOT NULL AND o.title::text <> '' AND o.name = ANY($1::text[]) GROUP BY o.name",
+      "FROM (SELECT o.name AS value, o.title::text AS label FROM \"people\" o) t WHERE t.value IS NOT NULL AND t.value <> '' AND t.label IS NOT NULL AND t.label <> '' AND t.value = ANY($1::text[]) GROUP BY t.value",
     );
     expect(sent[0].text).toEndWith("LIMIT 2");
     expect(sent[0].values).toEqual([["Ann", "Bo"]]);

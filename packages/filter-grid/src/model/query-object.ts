@@ -2,10 +2,13 @@ import { compareCellValues, readCellValue } from "./cell-value.ts";
 import {
   all,
   buildKeysetCondition,
+  buildOptionCondition,
   buildQueryCondition,
+  listOptionFields,
   type Condition,
 } from "./condition.ts";
 import { listExportFields } from "./csv.ts";
+import { createConditionTest } from "./match-row.ts";
 import type {
   CountResult,
   LaneCount,
@@ -31,11 +34,12 @@ import {
   listOrderTerms,
   toNextCursor,
   validateRead,
+  type NullsPlacement,
   type OrderTerm,
 } from "./paging.ts";
 import { SourceError } from "./problems.ts";
 import type { QueryState } from "./query-state.ts";
-import { compareText, foldCase } from "./text-order.ts";
+import { compareText } from "./text-order.ts";
 
 export const COUNT_CAP = 10_000;
 export const PAGE_LIMIT_DEFAULT = 200;
@@ -47,15 +51,23 @@ export const OPTION_MIN_LENGTH = 2;
 export const OPTION_MAX_LENGTH = 80;
 export const BLANK_GROUP = "_empty";
 
-export interface BucketOrder {
-  by: "count" | "value";
+export interface CountOrder {
+  by: "count";
   direction: SortDirection;
 }
 
-// Groups and facets rank the largest first, ties by value in the field's own sort order.
+export interface ValueOrder {
+  by: "value";
+  direction: SortDirection;
+  nulls: NullsPlacement;
+}
+
+export type BucketOrder = CountOrder | ValueOrder;
+
+// Groups and facets rank the largest first, ties by value in the field's own sort order, the blank bucket after every value.
 export const GROUP_KEEP_ORDER: BucketOrder[] = [
   { by: "count", direction: "desc" },
-  { by: "value", direction: "asc" },
+  { by: "value", direction: "asc", nulls: "last" },
 ];
 
 export interface BucketKey {
@@ -111,11 +123,18 @@ export interface GroupsQuery {
   limit: number;
 }
 
+export type OptionColumn = "label" | "value";
+
+// Option rows are ordered by label, then value, each as text in text order.
+export const OPTION_ORDER: OptionColumn[] = ["label", "value"];
+
+// An option row's columns are value and label, read off the field and its label column (or a lookup relation's), and where and order name only those.
 export interface OptionsQuery {
   field: string;
   label: string;
-  values: string[] | null;
-  match: string | null;
+  columns: BaseFieldDef[];
+  where: Condition;
+  order: OptionColumn[];
   fixed: FieldOption[] | null;
   limit: number;
 }
@@ -330,11 +349,14 @@ export function buildOptionsQuery(
   const text = (search.query ?? "").trim().slice(0, OPTION_MAX_LENGTH);
   const values =
     search.values === undefined ? null : [...new Set(search.values)];
+  const match =
+    values === null && text.length >= OPTION_MIN_LENGTH ? text : null;
   return {
     field: key,
     label: field.lookup?.labelField ?? key,
-    values,
-    match: values === null && text.length >= OPTION_MIN_LENGTH ? text : null,
+    columns: listOptionFields(field),
+    where: buildOptionCondition(field, values, match),
+    order: OPTION_ORDER,
     fixed: field.options ?? null,
     limit: values === null ? OPTION_LIMIT : values.length,
   };
@@ -432,21 +454,24 @@ export interface Bucket {
   count: number;
 }
 
-// The blank bucket ranks after every value, as a null sorts last ascending; values compare as a sort on the field compares them.
+// The blank bucket stands where the term's nulls put it, whatever the direction; values compare as a sort on the field compares them.
 function compareBucketValues(
   field: BaseFieldDef | null,
+  key: ValueOrder,
   a: string,
   b: string,
 ): number {
   if (a === BLANK_GROUP || b === BLANK_GROUP) {
-    return Number(a === BLANK_GROUP) - Number(b === BLANK_GROUP);
+    const last = Number(a === BLANK_GROUP) - Number(b === BLANK_GROUP);
+    return key.nulls === "last" ? last : -last;
   }
   const left = field ? readCellValue(field, a) : null;
   const right = field ? readCellValue(field, b) : null;
+  const sign = key.direction === "asc" ? 1 : -1;
   if (left === null || right === null) {
-    return compareText(a, b);
+    return compareText(a, b) * sign;
   }
-  return compareCellValues(left, right);
+  return compareCellValues(left, right) * sign;
 }
 
 export function compareBuckets(
@@ -455,36 +480,44 @@ export function compareBuckets(
 ): (a: Bucket, b: Bucket) => number {
   return (a, b) => {
     for (const key of order) {
-      const sign = key.direction === "asc" ? 1 : -1;
       const by =
         key.by === "count"
-          ? a.count - b.count
-          : compareBucketValues(field, a.value, b.value);
+          ? (a.count - b.count) * (key.direction === "asc" ? 1 : -1)
+          : compareBucketValues(field, key, a.value, b.value);
       if (by !== 0) {
-        return Math.sign(by) * sign;
+        return Math.sign(by);
       }
     }
     return 0;
   };
 }
 
-function compareOptions(a: FieldOption, b: FieldOption): number {
-  return compareText(a.label, b.label) || compareText(a.value, b.value);
+function compareOptions(
+  order: OptionColumn[],
+): (a: FieldOption, b: FieldOption) => number {
+  return (a, b) => {
+    for (const column of order) {
+      const by = compareText(a[column], b[column]);
+      if (by !== 0) {
+        return by;
+      }
+    }
+    return 0;
+  };
 }
 
-// The options an application declares, or the ones a source read, chosen and ordered by the one rule: the values asked for, or labels holding the text by simple case folding, by label in text order.
+export function createOptionTest(
+  query: OptionsQuery,
+): (option: FieldOption) => boolean {
+  const test = createConditionTest(query.columns, query.where);
+  return (option) => test({ value: option.value, label: option.label });
+}
+
+// The options an application declares, or the ones a source read off its rows, kept by the query's condition and ordered by its order.
 export function selectOptions(
   query: OptionsQuery,
   candidates: FieldOption[],
 ): FieldOption[] {
-  const { match } = query;
-  const asked = query.values === null ? null : new Set(query.values);
-  const needle = match === null ? null : foldCase(match);
-  const kept = candidates.filter((option) => {
-    if (asked !== null) {
-      return asked.has(option.value);
-    }
-    return needle === null || foldCase(option.label).includes(needle);
-  });
-  return [...kept].sort(compareOptions).slice(0, query.limit);
+  const kept = candidates.filter(createOptionTest(query));
+  return kept.sort(compareOptions(query.order)).slice(0, query.limit);
 }

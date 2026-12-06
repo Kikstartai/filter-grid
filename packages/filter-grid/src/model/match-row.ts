@@ -5,7 +5,7 @@ import {
   expandRow,
   type CompareOp,
   type Condition,
-  type TextMatch,
+  type TextCondition,
 } from "./condition.ts";
 import {
   listReadFields,
@@ -32,12 +32,19 @@ const COMPARE: Record<CompareOp, (order: number) => boolean> = {
   lte: (order) => order <= 0,
 };
 
-const TEXT_MATCH: Record<TextMatch, (text: string, needle: string) => boolean> =
-  {
-    contains: (text, needle) => text.includes(needle),
-    starts_with: (text, needle) => text.startsWith(needle),
-    ends_with: (text, needle) => text.endsWith(needle),
-  };
+function matchesText(
+  { before, after }: TextCondition,
+  text: string,
+  needle: string,
+): boolean {
+  if (before && after) {
+    return text.includes(needle);
+  }
+  if (before) {
+    return text.endsWith(needle);
+  }
+  return after ? text.startsWith(needle) : text === needle;
+}
 
 function readText(cell: GridValue | undefined): string | null {
   if (cell === null || cell === undefined || Array.isArray(cell)) {
@@ -170,10 +177,11 @@ function compile(
     case "text": {
       const key = condition.field;
       const needle = foldCase(condition.value);
-      const test = TEXT_MATCH[condition.match];
       return (row) => {
         const text = readText(row[key]);
-        return text === null ? null : test(foldCase(text), needle);
+        return text === null
+          ? null
+          : matchesText(condition, foldCase(text), needle);
       };
     }
     default: {

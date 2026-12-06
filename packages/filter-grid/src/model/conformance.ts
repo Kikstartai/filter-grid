@@ -1,10 +1,15 @@
-import type { DataSource, GroupHeader, LaneCount } from "./data-source.ts";
+import type {
+  DataSource,
+  GroupHeader,
+  LaneCount,
+  OptionSearch,
+} from "./data-source.ts";
 import {
   DEFAULT_EDIT_LIMIT,
   type CellEdit,
   type EditFailure,
 } from "./edits.ts";
-import type { BaseGridDef, GridRow } from "./grid-def.ts";
+import type { BaseGridDef, FieldOption, GridRow } from "./grid-def.ts";
 import { MOVE_WRITES_MAX } from "./move-check.ts";
 import { SourceError } from "./problems.ts";
 import { BLANK_GROUP } from "./query-object.ts";
@@ -288,6 +293,7 @@ export interface ConformanceCase {
   ids?: number[];
   groups?: ConformanceGroup[];
   facets?: { field: string; buckets: ConformanceFacet[] };
+  options?: { field: string; search: OptionSearch; found: FieldOption[] };
   laneCounts?: LaneCount[];
   laneRows?: { limit: number; lanes: ConformanceLane[] };
   weight?: number;
@@ -307,6 +313,7 @@ export interface ConformanceResult {
   weight?: number;
   groups?: ConformanceGroup[];
   facets?: ConformanceFacet[];
+  options?: FieldOption[];
   laneCounts?: LaneCount[];
   laneRows?: ConformanceLane[];
   problem?: ConformanceProblem;
@@ -405,6 +412,55 @@ export const CONFORMANCE_CASES: ConformanceCase[] = [
     name: "text ends_with",
     query: where({ field: "note", op: "ends_with", value: "gift" }),
     ids: [3],
+  },
+  {
+    name: "a % in a text match is literal",
+    query: where({ field: "note", op: "contains", value: "%" }),
+    ids: [],
+  },
+  {
+    name: "an _ in a text match is literal",
+    query: where({ field: "note", op: "contains", value: "_" }),
+    ids: [],
+  },
+  {
+    name: "options are a field's values that are not blank, in label order",
+    query: {},
+    options: {
+      field: "note",
+      search: {},
+      found: toOptions([
+        "Gift card",
+        "gift wrap",
+        "no gift",
+        "plain",
+        "rush",
+        "star*",
+      ]),
+    },
+  },
+  {
+    name: "options match the typed text by case folding",
+    query: {},
+    options: {
+      field: "note",
+      search: { query: "GI" },
+      found: toOptions(["Gift card", "gift wrap", "no gift"]),
+    },
+  },
+  {
+    name: "an _ in an option search is literal",
+    query: {},
+    options: { field: "note", search: { query: "f_" }, found: [] },
+  },
+  {
+    name: "options asked by value are the values that exist, in label order",
+    query: {},
+    options: {
+      field: "note",
+      search: { values: ["rush", "plain", "nope"] },
+      found: toOptions(["plain", "rush"]),
+    },
   },
   {
     name: "text blank",
@@ -1190,6 +1246,9 @@ export function resolveConformanceResult(
   if (item.facets) {
     return { facets: item.facets.buckets };
   }
+  if (item.options) {
+    return { options: item.options.found };
+  }
   if (item.laneCounts) {
     return { laneCounts: item.laneCounts };
   }
@@ -1314,6 +1373,10 @@ async function runRead(
   signal: AbortSignal,
 ): Promise<ConformanceResult> {
   const query = toConformanceQuery(CONFORMANCE_DEF, item.query);
+  if (item.options) {
+    const { field, search } = item.options;
+    return { options: await source.fetchOptions(field, search, signal) };
+  }
   if (item.facets) {
     const field = item.facets.field;
     const facets = await source.fetchFacets(query, [field], signal);

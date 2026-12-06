@@ -17,6 +17,14 @@ export const ORDERS_RELATION = "orders_grid";
 export const ORDERS_LANE_FIELD = "status_code";
 export const ORDERS_LANES = { relation: "order_statuses", value: "code" };
 export const ORDERS_MOVE_FUNCTION = "move_orders";
+export const ORDERS_EDIT_FUNCTION = "edit_orders";
+export const ORDERS_EDITABLE_FIELDS = [
+  "status_code",
+  "priority",
+  "assignee",
+  "item_count",
+  "note",
+];
 export const ORDERS_TRANSITIONS = {
   relation: "order_status_transitions",
   from: "from_code",

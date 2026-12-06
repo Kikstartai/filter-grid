@@ -1,5 +1,5 @@
 import { normalizeOperand } from "./condition.ts";
-import { isTransitionAllowed } from "./edits.ts";
+import { isLaneStepAllowed } from "./edits.ts";
 import {
   getField,
   getLaneField,
@@ -11,7 +11,7 @@ import {
 } from "./grid-def.ts";
 import { SourceError } from "./problems.ts";
 import { PAGE_LIMIT_MAX } from "./query-object.ts";
-import { INTEGER, UUID } from "./query-validate.ts";
+import { INTEGER, NUL, UUID } from "./query-validate.ts";
 import { ORDER_DIGITS, readRowRank, type MoveWrite } from "./reorder.ts";
 
 // The most writes core plans for one move, and so the longest list a source writes.
@@ -27,6 +27,7 @@ export type MoveTest =
   | "first_key"
   | "keys"
   | "repeated"
+  | "plan"
   | "first_row"
   | "held"
   | "step";
@@ -39,7 +40,7 @@ export interface MoveCheck {
   param: "id" | "to" | null;
 }
 
-// A move is refused by the first check that fails, in this order, in every source: the list's shape and keys, then, with the named rows locked in key order, the moved row, every row's expected rank and every lane step.
+// A move is refused by the first check that fails, in this order, in every source: the list's shape and keys and whether it is one planned move, then, with the named rows locked in key order, the moved row, every row's expected rank and every lane step.
 export const MOVE_CHECKS: readonly MoveCheck[] = [
   {
     test: "list",
@@ -74,6 +75,13 @@ export const MOVE_CHECKS: readonly MoveCheck[] = [
     phase: "list",
     code: "invalid_value",
     params: { field: "id" },
+    param: null,
+  },
+  {
+    test: "plan",
+    phase: "list",
+    code: "invalid_value",
+    params: { field: "writes" },
     param: null,
   },
   {
@@ -242,6 +250,8 @@ function validateMoveTest(test: MoveTest, context: MoveContext): Failed | null {
       const keys = listKeys(context);
       return new Set(keys).size === keys.length ? null : { value: "" };
     }
+    case "plan":
+      return isPlannedMove(writes) ? null : { value: "" };
     case "first_row": {
       const [first] = listKeys(context);
       return rows.has(first) ? null : { value: first };
@@ -267,8 +277,7 @@ function validateMoveTest(test: MoveTest, context: MoveContext): Failed | null {
         return (
           lane !== undefined &&
           write.lane !== undefined &&
-          String(from ?? "") !== write.lane &&
-          !isTransitionAllowed(context.transitions, from ?? null, write.lane)
+          !isLaneStepAllowed(context.transitions, from ?? null, write.lane)
         );
       });
       return refused?.lane === undefined ? null : { value: refused.lane };
@@ -280,14 +289,83 @@ function validateMoveTest(test: MoveTest, context: MoveContext): Failed | null {
   }
 }
 
-// The memory source's evaluation of the move checks over its rows by key: the list is read as JSON, the form every source receives it in, the first check that fails refuses the move, and the writes come back with their keys as Postgres prints them.
-export function evaluateMoveChecks(
+// The writes after the first that change a rank: the spread window of a planned move.
+function listSpread(writes: MoveWrite[]): MoveWrite[] {
+  return writes
+    .slice(1)
+    .filter((write) => write.rank !== null && write.rank !== write.expected);
+}
+
+// A list is one planned move: only the moved row takes a lane, and the other rows it re-ranks lie, with the moved row's new rank, in one window of two units above a whole number and keep their order, as core's spread places them; a row with no rank is placed at 0, as the planner reads it.
+export function isPlannedMove(writes: MoveWrite[]): boolean {
+  if (writes.slice(1).some((write) => write.lane !== undefined)) {
+    return false;
+  }
+  const spread = listSpread(writes).map((write) => ({
+    placed: write.expected ?? 0,
+    rank: write.rank as number,
+  }));
+  if (spread.length === 0) {
+    return true;
+  }
+  const ranks = [
+    ...spread.flatMap((write) => [write.placed, write.rank]),
+    writes[0].rank ?? spread[0].rank,
+  ];
+  const low = Math.floor(Math.min(...ranks));
+  if (Math.max(...ranks) >= low + 2) {
+    return false;
+  }
+  return spread.every((write) =>
+    spread.every(
+      (other) => other.placed <= write.placed || other.rank >= write.rank,
+    ),
+  );
+}
+
+const LONE_SURROGATE =
+  /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+
+// Postgres's jsonb holds no NUL and no lone surrogate, so a request holding either never reaches a database and is refused before it is sent.
+export function isRequestText(value: unknown): boolean {
+  if (typeof value === "string") {
+    return !value.includes(NUL) && !LONE_SURROGATE.test(value);
+  }
+  if (Array.isArray(value)) {
+    return value.every(isRequestText);
+  }
+  if (typeof value === "object" && value !== null) {
+    return Object.entries(value).every(
+      ([key, item]) => isRequestText(key) && isRequestText(item),
+    );
+  }
+  return true;
+}
+
+// A request is read as JSON, the form every source receives it in.
+export function readRequest(given: unknown): unknown {
+  return isRequestText(given)
+    ? JSON.parse(JSON.stringify(given ?? null))
+    : null;
+}
+
+function runMoveChecks(context: MoveContext, phase: MoveCheck["phase"]): void {
+  for (const check of MOVE_CHECKS) {
+    const failed =
+      check.phase === phase ? validateMoveTest(check.test, context) : null;
+    if (failed) {
+      throw toMoveProblem(check, failed.value);
+    }
+  }
+}
+
+function readMoveContext(
   def: BaseGridDef,
   given: unknown,
   rows: Map<string, GridRow>,
   transitions: [string, string][],
-): MoveWrite[] {
-  const read: unknown = JSON.parse(JSON.stringify(given ?? null));
+): MoveContext {
+  const read = readRequest(given);
   const context: MoveContext = {
     def,
     given: read,
@@ -296,12 +374,31 @@ export function evaluateMoveChecks(
     rows,
     transitions,
   };
-  for (const check of MOVE_CHECKS) {
-    const failed = validateMoveTest(check.test, context);
-    if (failed) {
-      throw toMoveProblem(check, failed.value);
-    }
-  }
+  runMoveChecks(context, "list");
+  return context;
+}
+
+function withKeys(context: MoveContext): MoveWrite[] {
   const keys = listKeys(context);
   return context.writes.map((write, at) => ({ ...write, id: keys[at] }));
+}
+
+// Every source reads a move first through this: refused by the first list check that fails, with each key as Postgres prints it.
+export function normalizeMoveWrites(
+  def: BaseGridDef,
+  given: unknown,
+): MoveWrite[] {
+  return withKeys(readMoveContext(def, given, new Map(), []));
+}
+
+// The memory source's evaluation of the move checks over its rows by key: the list checks, then the rows checks, the first that fails refusing the move.
+export function evaluateMoveChecks(
+  def: BaseGridDef,
+  given: unknown,
+  rows: Map<string, GridRow>,
+  transitions: [string, string][],
+): MoveWrite[] {
+  const context = readMoveContext(def, given, rows, transitions);
+  runMoveChecks(context, "rows");
+  return withKeys(context);
 }

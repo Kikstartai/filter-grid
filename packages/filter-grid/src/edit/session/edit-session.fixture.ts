@@ -8,7 +8,7 @@ import type {
 import type { EditText } from "./edit-text.ts";
 
 export const FIELDS: BaseFieldDef[] = [
-  { key: "id", label: "ID", type: "id" },
+  { key: "id", label: "ID", type: "text" },
   { key: "title", label: "Title", type: "text" },
   { key: "owner", label: "Owner", type: "text" },
   { key: "note", label: "Note", type: "text", nullable: true },

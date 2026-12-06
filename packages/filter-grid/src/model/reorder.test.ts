@@ -5,7 +5,7 @@ import { decimalOf, formatDecimal } from "./decimal.ts";
 import { TEST_DEF } from "./grid-def.fixture.ts";
 import { getSortField, type BaseGridDef, type GridRow } from "./grid-def.ts";
 import { createMemoryDataSource } from "./memory-source.fixture.ts";
-import { MOVE_WRITES_MAX } from "./move-check.ts";
+import { isPlannedMove, MOVE_WRITES_MAX } from "./move-check.ts";
 import { applyAction, defaultQuery } from "./query-actions.ts";
 import { PAGE_LIMIT_MAX } from "./query-object.ts";
 import { planRowMove } from "./row-move.ts";
@@ -550,8 +550,8 @@ describe("core plans a move and the in-memory source writes it", () => {
     const source = createMemoryDataSource(DEF, rows());
     await expect(
       source.reorderRow([
-        { id: "e", expected: 5, rank: 0 },
-        { id: "a", expected: 2, rank: 1 },
+        { id: "e", expected: 5, rank: 0.5 },
+        { id: "a", expected: 1.5, rank: 1 },
       ]),
     ).rejects.toMatchObject({ code: "move_conflict" });
     const page = await source.fetchPage(MANUAL, 10, SIGNAL);
@@ -569,6 +569,44 @@ describe("core plans a move and the in-memory source writes it", () => {
     await expect(
       source.reorderRow([{ id: "nope", expected: 1, rank: 2 }]),
     ).rejects.toMatchObject({ code: "unknown_row", params: { id: "nope" } });
+  });
+
+  test("every move core plans, over any ranks with ties, unranked rows and a page cut, is one planned move every source takes", async () => {
+    const ids = ["a", "b", "c", "d", "e", "f", "g"];
+    const rank = fc.option(
+      fc.integer({ min: 0, max: 24 }).map((quarter) => quarter / 4),
+      { nil: null },
+    );
+    const move = fc.record({
+      ranks: fc.array(rank, { minLength: ids.length, maxLength: ids.length }),
+      id: fc.constantFrom(...ids),
+      anchor: fc.constantFrom(...ids),
+      after: fc.boolean(),
+      held: fc.integer({ min: 2, max: ids.length }),
+    });
+    await fc.assert(
+      fc.asyncProperty(move, async (step) => {
+        fc.pre(step.id !== step.anchor);
+        const source = createMemoryDataSource(
+          DEF,
+          ids.map((id, at) => ({ id, position: step.ranks[at] })),
+        );
+        const writes = await planRowMove(
+          DEF,
+          source,
+          await holdRows(source, step.held),
+          {
+            id: step.id,
+            index: 0,
+            after: step.after ? step.anchor : null,
+            before: step.after ? null : step.anchor,
+          },
+        ).catch(() => null);
+        fc.pre(writes !== null);
+        expect(isPlannedMove(writes)).toBe(true);
+        await source.reorderRow(writes);
+      }),
+    );
   });
 });
 

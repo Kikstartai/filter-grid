@@ -8,18 +8,16 @@ import {
   buildOptionsQuery,
   buildRowsQuery,
   buildTotalsQuery,
+  DEFAULT_EDIT_LIMIT,
   encodeCsv,
   getField,
   getReorderField,
   isCombineOr,
-  isLaneEdit,
-  isValidFieldValue,
   listAllTransitions,
-  listEditableFields,
-  normalizeRowKey,
   listFacetFields,
   listFacetQueryFields,
-  resolveKeyField,
+  normalizeCellEdits,
+  normalizeMoveWrites,
   selectOptions,
   SourceError,
   toBucketValue,
@@ -30,12 +28,9 @@ import {
   toPageResult,
   toTimeoutProblem,
   toTotalResults,
-  validateCellEdit,
-  validateEditBatch,
   validateExportCount,
   type CellEdit,
   type CountResult,
-  type EditFailure,
   type FacetCount,
   type FieldOption,
   type GridFunctions,
@@ -55,8 +50,6 @@ import {
 } from "@kikstart/filter-grid";
 
 import {
-  buildEditSql,
-  listEditFailures,
   printCountSql,
   printExportSql,
   printFacetSql,
@@ -68,18 +61,22 @@ import {
   printRowsSql,
   printTotalsSql,
   sumColumn,
-  type EditResultRow,
   type SqlLookup,
   type SqlQuery,
 } from "./sql.ts";
 import { resolveSqlLimits, type SqlGridDef } from "./sql-def.ts";
 import {
+  buildEditSql,
+  readEditResult,
+  type EditResultRow,
+} from "./sql-edits.ts";
+import {
   buildMoveSql,
   buildTransitionsSql,
   readMoveResult,
   type MoveResultRow,
-  type SqlTransitions,
 } from "./sql-moves.ts";
+import type { SqlAuthorize, SqlTransitions, SqlWrite } from "./sql-write.ts";
 
 export type SqlExecutor = <T extends object>(
   sql: SqlQuery,
@@ -254,7 +251,8 @@ export async function listGridOptions(
 export interface SqlEditOptions {
   fields: string[];
   transitions?: SqlTransitions;
-  authorize?: (edits: CellEdit[]) => EditFailure[] | Promise<EditFailure[]>;
+  authorize?: SqlAuthorize;
+  editLimit?: number;
 }
 
 export interface SqlSourceOptions {
@@ -273,54 +271,6 @@ function withTimeoutProblem(execute: SqlExecutor, ms: number): SqlExecutor {
   };
 }
 
-// A lane edit is one UPDATE and never goes through the application's lane change, so the lane field edits only when the application also passes transitions and authorize, where its own lane rules run.
-function listEditable(def: SqlGridDef, edit: SqlEditOptions): Set<string> {
-  const lane = edit.transitions !== undefined && edit.authorize !== undefined;
-  return new Set(
-    listEditableFields(def, edit.fields).filter(
-      (key) => lane || !isLaneEdit(def, key),
-    ),
-  );
-}
-
-function isCellEdit(value: unknown): value is CellEdit {
-  const edit = (value ?? {}) as Partial<CellEdit>;
-  return (
-    typeof edit.id === "string" &&
-    typeof edit.field === "string" &&
-    edit.value !== undefined &&
-    edit.expected !== undefined
-  );
-}
-
-// Edits may come straight from a request, so their shape and keys are checked here before the batch rules run on the keys as Postgres prints them.
-function normalizeEdits(def: SqlGridDef, given: unknown): CellEdit[] {
-  const key = resolveKeyField(def);
-  if (!Array.isArray(given) || !given.every(isCellEdit)) {
-    throw new SourceError("invalid_value", { field: "edits" });
-  }
-  const edits = given.map((item) => {
-    if (!isValidFieldValue(def, key, item.id)) {
-      throw new SourceError("invalid_value", { field: key });
-    }
-    return {
-      id: normalizeRowKey(def, item.id),
-      field: item.field,
-      value: item.value,
-      expected: item.expected,
-    };
-  });
-  const problem = validateEditBatch(
-    def,
-    edits,
-    resolveSqlLimits(def).editLimit,
-  );
-  if (problem) {
-    throw new SourceError(problem.code, problem.params);
-  }
-  return edits;
-}
-
 async function listSqlTransitions(
   def: SqlGridDef,
   execute: SqlExecutor,
@@ -337,14 +287,27 @@ async function listSqlTransitions(
   return rows.map((row) => [String(row.from), String(row.to)]);
 }
 
+// Every write, a save or a move, passes the application's one authorize hook once core has read its list, so a lane change is authorized alike whether it is an edit or a move.
+async function authorizeWrite(
+  edit: SqlEditOptions,
+  write: SqlWrite,
+): Promise<void> {
+  const refused = (await edit.authorize?.(write)) ?? null;
+  if (refused) {
+    throw new SourceError(refused.code, refused.params);
+  }
+}
+
 async function writeSqlMove(
   def: SqlGridDef,
   execute: SqlExecutor,
   edit: SqlEditOptions,
   given: MoveWrite[],
 ): Promise<GridRow[]> {
+  const writes = normalizeMoveWrites(def, given);
+  await authorizeWrite(edit, { type: "move", writes });
   const [result] = await execute<MoveResultRow>(
-    buildMoveSql(def, given, edit.transitions ?? null),
+    buildMoveSql(def, writes, edit.transitions ?? null),
   );
   return readMoveResult(result);
 }
@@ -355,32 +318,20 @@ async function saveSqlEdits(
   edit: SqlEditOptions,
   given: CellEdit[],
 ): Promise<SaveEditsResult> {
-  const edits = normalizeEdits(def, given);
+  const editLimit = edit.editLimit ?? DEFAULT_EDIT_LIMIT;
+  const edits = normalizeCellEdits(def, given, { editLimit });
   if (edits.length === 0) {
     return { saved: true, rows: [] };
   }
-  const lane = edits.some((item) => isLaneEdit(def, item.field));
-  const signal = new AbortController().signal;
-  const transitions = lane
-    ? await listSqlTransitions(def, execute, edit, signal)
-    : [];
-  const editable = listEditable(def, edit);
-  const refused = edits.flatMap(
-    (item) => validateCellEdit(def, editable, transitions, item) ?? [],
+  await authorizeWrite(edit, { type: "edits", edits });
+  const [result] = await execute<EditResultRow>(
+    buildEditSql(def, edits, {
+      fields: edit.fields,
+      transitions: edit.transitions ?? null,
+      editLimit,
+    }),
   );
-  if (refused.length > 0) {
-    return { saved: false, failures: refused };
-  }
-  const denied = (await edit.authorize?.(edits)) ?? [];
-  if (denied.length > 0) {
-    return { saved: false, failures: denied };
-  }
-  const sql = buildEditSql(def, edits);
-  const [result] = await execute<EditResultRow>(sql);
-  const failures = listEditFailures(sql, edits, result?.failures ?? []);
-  return failures.length > 0
-    ? { saved: false, failures }
-    : { saved: true, rows: result?.rows ?? [] };
+  return readEditResult(result);
 }
 
 async function exportCsv(

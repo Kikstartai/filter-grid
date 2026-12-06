@@ -9,11 +9,14 @@ import {
   buildOptionsQuery,
   buildRowsQuery,
   buildTotalsQuery,
+  DEFAULT_EDIT_LIMIT,
   compareBuckets,
   encodeCsv,
   getField,
   listFacetFields,
   listFacetQueryFields,
+  normalizeCellEdits,
+  normalizeMoveWrites,
   selectOptions,
   SourceError,
   toBucketValue,
@@ -142,7 +145,7 @@ export interface PostgrestSourceOptions {
   exportCeiling?: number;
   changeLane?: { rpc: string };
   reorderRow?: { rpc: string };
-  saveEdits?: { rpc: string };
+  saveEdits?: { rpc: string; editLimit?: number };
   transitions?: PostgrestTransitions;
   lookups?: Record<string, PostgrestLookup>;
   lanes?: PostgrestLanes;
@@ -477,9 +480,21 @@ export function createPostgrestSource(
   const lane = options.changeLane;
   const { lanes } = options;
   const laneField = def.laneField;
-  // The application's function, printed by the SQL package's printMoveFunctionSql, runs every move check on the list exactly as given.
+  // Core reads the list first, as every source does; the application's function, printed by the SQL package, runs every check again, since the role may call it directly.
   const move = async (spec: { rpc: string }, given: MoveWrite[]) =>
-    call<GridRow[]>(spec.rpc, { writes: given ?? null });
+    call<GridRow[]>(spec.rpc, { writes: normalizeMoveWrites(def, given) });
+  const save = async (
+    spec: { rpc: string; editLimit?: number },
+    given: CellEdit[],
+  ): Promise<SaveEditsResult> => {
+    const edits = normalizeCellEdits(def, given, {
+      editLimit: spec.editLimit ?? DEFAULT_EDIT_LIMIT,
+    });
+    if (edits.length === 0) {
+      return { saved: true, rows: [] };
+    }
+    return call<SaveEditsResult>(spec.rpc, { edits });
+  };
 
   const { reorderRow, saveEdits, transitions } = options;
   const listTransitions = async (
@@ -549,8 +564,7 @@ export function createPostgrestSource(
       : {}),
     ...(saveEdits
       ? {
-          saveEdits: (edits: CellEdit[]) =>
-            call<SaveEditsResult>(saveEdits.rpc, { edits }),
+          saveEdits: (edits: CellEdit[]) => save(saveEdits, edits),
         }
       : {}),
     ...(transitions

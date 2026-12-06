@@ -1,4 +1,9 @@
 import type { DataSource, GroupHeader, LaneCount } from "./data-source.ts";
+import {
+  DEFAULT_EDIT_LIMIT,
+  type CellEdit,
+  type EditFailure,
+} from "./edits.ts";
 import type { BaseGridDef, GridRow } from "./grid-def.ts";
 import { MOVE_WRITES_MAX } from "./move-check.ts";
 import { SourceError } from "./problems.ts";
@@ -288,6 +293,9 @@ export interface ConformanceCase {
   weight?: number;
   move?: MoveWrite[];
   laneChange?: MoveWrite[];
+  edits?: unknown;
+  failures?: EditFailure[];
+  saved?: true;
   problem?: ConformanceProblem;
   unsupported?: ConformanceProblem;
 }
@@ -303,6 +311,8 @@ export interface ConformanceResult {
   laneRows?: ConformanceLane[];
   problem?: ConformanceProblem;
   held?: ConformanceHeld[];
+  failures?: EditFailure[];
+  saved?: true;
 }
 
 // A lane's first page comes from the one lane rows request, the rest from paging that lane on from its cursor.
@@ -314,6 +324,7 @@ export interface ConformanceLane {
 
 export interface ConformanceHeld {
   id: number;
+  name: string;
   status: string;
   rank: number;
 }
@@ -335,6 +346,14 @@ export const CONFORMANCE_GROUP_CASES: ConformanceCase[] = [
 
 export function isMoveCase(item: ConformanceCase): boolean {
   return item.move !== undefined || item.laneChange !== undefined;
+}
+
+export function isEditCase(item: ConformanceCase): boolean {
+  return item.edits !== undefined;
+}
+
+export function isWriteCase(item: ConformanceCase): boolean {
+  return isMoveCase(item) || isEditCase(item);
 }
 
 function where(...filters: Filter[]): Partial<QueryState> {
@@ -856,6 +875,34 @@ export const CONFORMANCE_CASES: ConformanceCase[] = [
     problem: { code: "invalid_value", params: { field: "writes" } },
   },
   {
+    name: "a move that re-ranks a row outside the two units its spread can reach is an invalid value",
+    query: {},
+    move: [
+      { id: "1", expected: 1, rank: 4.5 },
+      { id: "8", expected: 8, rank: 4.6 },
+    ],
+    problem: { code: "invalid_value", params: { field: "writes" } },
+  },
+  {
+    name: "a move that re-ranks rows out of their order is an invalid value",
+    query: {},
+    move: [
+      { id: "1", expected: 1, rank: 4.5 },
+      { id: "4", expected: 4, rank: 4.8 },
+      { id: "5", expected: 5, rank: 4.6 },
+    ],
+    problem: { code: "invalid_value", params: { field: "writes" } },
+  },
+  {
+    name: "a move that changes the lane of a row other than the moved one is an invalid value",
+    query: {},
+    move: [
+      { id: "1", expected: 1, rank: 4.5 },
+      { id: "4", expected: 4, rank: 4, lane: "paid" },
+    ],
+    problem: { code: "invalid_value", params: { field: "writes" } },
+  },
+  {
     name: "a move that writes no rank to a reorder field is an invalid value",
     query: {},
     laneChange: [{ id: "1", expected: 1, rank: null, lane: "paid" }],
@@ -908,7 +955,7 @@ export const CONFORMANCE_CASES: ConformanceCase[] = [
     query: {},
     move: [
       { id: "1", expected: 1, rank: 4.5 },
-      { id: "2", expected: 9, rank: 4.6 },
+      { id: "2", expected: 5, rank: 4.6 },
     ],
     problem: { code: "move_conflict", params: {} },
   },
@@ -939,10 +986,104 @@ export const CONFORMANCE_CASES: ConformanceCase[] = [
     laneChange: [{ id: "1", expected: 1, rank: 1, lane: "shipped" }],
     problem: { code: "transition_refused", params: { to: "shipped" } },
   },
+  {
+    name: "a save that is not a list of cell edits is an invalid value",
+    query: {},
+    edits: { id: "1", field: "name", value: "a", expected: "alpha" },
+    problem: { code: "invalid_value", params: { field: "edits" } },
+  },
+  {
+    name: "a save longer than the edit limit is refused as too_many_edits",
+    query: {},
+    edits: Array.from({ length: DEFAULT_EDIT_LIMIT + 1 }, (_, at) => ({
+      id: String(at + 1),
+      field: "name",
+      value: "a",
+      expected: "a",
+    })),
+    problem: { code: "too_many_edits", params: { max: DEFAULT_EDIT_LIMIT } },
+  },
+  {
+    name: "a save whose id cannot be a key is an invalid id",
+    query: {},
+    edits: [{ id: "x", field: "name", value: "a", expected: "alpha" }],
+    problem: { code: "invalid_value", params: { field: "id" } },
+  },
+  {
+    name: "a save that edits one cell twice, under two spellings of its key, is an invalid value of that field",
+    query: {},
+    edits: [
+      { id: "1", field: "name", value: "a", expected: "alpha" },
+      { id: "01", field: "name", value: "b", expected: "alpha" },
+    ],
+    problem: { code: "invalid_value", params: { field: "name" } },
+  },
+  {
+    name: "a save whose expected value is not the shape its column stores is an invalid value of that field",
+    query: {},
+    edits: [{ id: "1", field: "qty", value: 6, expected: "5" }],
+    problem: { code: "invalid_value", params: { field: "qty" } },
+  },
+  {
+    name: "each cell of a save is refused by its first failing check, in core's order, and nothing is written",
+    query: {},
+    edits: [
+      { id: "1", field: "ref", value: toConformanceRef(9), expected: null },
+      { id: "1", field: "name", value: null, expected: "alpha" },
+      { id: "1", field: "qty", value: 1.5, expected: 5 },
+      { id: "1", field: "status", value: "shipped", expected: "open" },
+      { id: "99", field: "name", value: "zulu", expected: "zulu" },
+      { id: "2", field: "name", value: "zulu", expected: "alpha" },
+      { id: "2", field: "status", value: "paid", expected: "paid" },
+      { id: "1", field: "note", value: "", expected: "gift wrap" },
+    ],
+    failures: [
+      {
+        id: "1",
+        field: "ref",
+        code: "not_editable",
+        params: { field: "ref" },
+      },
+      { id: "1", field: "name", code: "required", params: { field: "name" } },
+      { id: "1", field: "qty", code: "wrong_type", params: { field: "qty" } },
+      {
+        id: "1",
+        field: "status",
+        code: "transition_refused",
+        params: { field: "status", to: "shipped" },
+      },
+      {
+        id: "99",
+        field: "name",
+        code: "unknown_row",
+        params: { field: "name" },
+      },
+      {
+        id: "2",
+        field: "name",
+        code: "conflict",
+        params: { field: "name" },
+        current: "bravo",
+      },
+    ],
+  },
+  {
+    name: "a save whose every cell passes is saved",
+    query: {},
+    edits: [
+      { id: "1", field: "name", value: "alpha", expected: "alpha" },
+      { id: "2", field: "note", value: null, expected: "" },
+      { id: "2", field: "status", value: "paid", expected: "paid" },
+    ],
+    saved: true,
+  },
 ];
+
+export const CONFORMANCE_EDITABLE = ["name", "note", "status", "qty", "day"];
 
 const HELD: ConformanceHeld[] = CONFORMANCE_ROWS.map((row) => ({
   id: Number(row.id),
+  name: String(row.name),
   status: String(row.status),
   rank: Number(row.rank),
 }));
@@ -1024,8 +1165,14 @@ export function resolveConformanceResult(
   if (item.unsupported && refuses.includes(item.unsupported.code)) {
     return { problem: item.unsupported };
   }
-  if (item.problem && isMoveCase(item)) {
+  if (item.problem && isWriteCase(item)) {
     return { problem: item.problem, held: HELD };
+  }
+  if (item.failures) {
+    return { failures: item.failures, held: HELD };
+  }
+  if (item.saved) {
+    return { saved: true, held: HELD };
   }
   if (item.problem) {
     return { problem: item.problem };
@@ -1059,9 +1206,34 @@ async function listHeld(
   const page = await source.fetchPage(query, ROWS.length, signal);
   return page.rows.map((row) => ({
     id: Number(row.id),
+    name: String(row.name),
     status: String(row.status),
     rank: Number(row.rank),
   }));
+}
+
+// A save answers its refusal, its failed cells or that it saved, with the rows as they stand after it.
+async function runEdit(
+  source: DataSource,
+  item: ConformanceCase,
+  signal: AbortSignal,
+): Promise<ConformanceResult> {
+  try {
+    const result = await source.saveEdits(item.edits as CellEdit[]);
+    const held = await listHeld(source, signal);
+    if (result.saved) {
+      return { saved: true, held };
+    }
+    return { failures: result.failures, held };
+  } catch (error) {
+    if (error instanceof SourceError) {
+      return {
+        problem: { code: error.code, params: error.params },
+        held: await listHeld(source, signal),
+      };
+    }
+    throw error;
+  }
 }
 
 // A refused move answers with the rows as they stand after it, so writing nothing is part of the answer.
@@ -1185,9 +1357,13 @@ export async function runConformanceCase(
   signal: AbortSignal = new AbortController().signal,
 ): Promise<ConformanceResult> {
   try {
-    return isMoveCase(item)
-      ? await runMove(source, item, signal)
-      : await runRead(source, item, signal);
+    if (isEditCase(item)) {
+      return await runEdit(source, item, signal);
+    }
+    if (isMoveCase(item)) {
+      return await runMove(source, item, signal);
+    }
+    return await runRead(source, item, signal);
   } catch (error) {
     if (error instanceof SourceError) {
       return { problem: { code: error.code, params: error.params } };

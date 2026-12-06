@@ -14,6 +14,9 @@ import { EDIT_DEF, editField } from "./edit.fixture.ts";
 
 const signal = new AbortController().signal;
 const BASE = defaultQuery(EDIT_DEF);
+const A = "018f4b5e-0000-7000-8000-00000000000a";
+const B = "018f4b5e-0000-7000-8000-00000000000b";
+const GHOST = "018f4b5e-0000-7000-8000-0000000000ff";
 
 function row(id: string, title: string, status = "open"): GridRow {
   return {
@@ -32,13 +35,9 @@ function row(id: string, title: string, status = "open"): GridRow {
 }
 
 function createSource(editable = ["title", "note", "status", "points"]) {
-  return createMemoryDataSource(
-    EDIT_DEF,
-    [row("a", "Alpha"), row("b", "Beta")],
-    {
-      editable,
-    },
-  );
+  return createMemoryDataSource(EDIT_DEF, [row(A, "Alpha"), row(B, "Beta")], {
+    editable,
+  });
 }
 
 function edit(id: string, field: string, value: unknown, expected: unknown) {
@@ -72,9 +71,9 @@ describe("editing the memory source", () => {
   test("a save writes every edit", async () => {
     const source = createSource();
     const result = await source.saveEdits([
-      edit("a", "title", "Hello", "Alpha"),
-      edit("a", "note", "World", null),
-      edit("b", "title", "Bye", "Beta"),
+      edit(A, "title", "Hello", "Alpha"),
+      edit(A, "note", "World", null),
+      edit(B, "title", "Bye", "Beta"),
     ]);
     expect(result.saved).toBe(true);
     const page = await source.fetchPage(BASE, 10, signal);
@@ -84,38 +83,38 @@ describe("editing the memory source", () => {
 
   test("one failure writes nothing and every failed cell is named with its code", async () => {
     const source = createSource();
-    await source.saveEdits([edit("b", "title", "Changed", "Beta")]);
+    await source.saveEdits([edit(B, "title", "Changed", "Beta")]);
     const result = await source.saveEdits([
-      edit("a", "title", "Fine", "Alpha"),
-      edit("b", "title", "Mine", "Beta"),
-      edit("a", "budget", 5, 100),
-      edit("a", "points", 1.5, 1),
-      edit("zz", "title", "Ghost", "x"),
+      edit(A, "title", "Fine", "Alpha"),
+      edit(B, "title", "Mine", "Beta"),
+      edit(A, "budget", 5, 100),
+      edit(A, "points", 1.5, 1),
+      edit(GHOST, "title", "Ghost", "x"),
     ]);
     expect(result).toEqual({
       saved: false,
       failures: [
         {
-          id: "b",
+          id: B,
           field: "title",
           code: "conflict",
           params: { field: "title" },
           current: "Changed",
         },
         {
-          id: "a",
+          id: A,
           field: "budget",
           code: "not_editable",
           params: { field: "budget" },
         },
         {
-          id: "a",
+          id: A,
           field: "points",
           code: "wrong_type",
           params: { field: "points" },
         },
         {
-          id: "zz",
+          id: GHOST,
           field: "title",
           code: "unknown_row",
           params: { field: "title" },
@@ -126,13 +125,13 @@ describe("editing the memory source", () => {
   });
 
   test("more edits than editLimit are refused whole", async () => {
-    const source = createMemoryDataSource(EDIT_DEF, [row("a", "Alpha")], {
+    const source = createMemoryDataSource(EDIT_DEF, [row(A, "Alpha")], {
       editable: ["title"],
       editLimit: 1,
     });
     const over = source.saveEdits([
-      edit("a", "title", "One", "Alpha"),
-      edit("a", "note", "Two", null),
+      edit(A, "title", "One", "Alpha"),
+      edit(A, "note", "Two", null),
     ]);
     expect(over).rejects.toMatchObject({
       code: "too_many_edits",
@@ -146,12 +145,12 @@ describe("editing the memory source", () => {
       ...BASE,
       filters: [{ field: "status", op: "in", values: ["open"] }],
     };
-    expect(source.matchesRow(query, row("a", "Alpha"))).toBe(true);
-    expect(source.matchesRow(query, row("a", "Alpha", "done"))).toBe(false);
-    expect(
-      source.matchesRow({ ...BASE, search: "alp" }, row("a", "Alpha")),
-    ).toBe(true);
-    expect(source.matchesRow({ ...BASE, search: "alp" }, row("a", "Zed"))).toBe(
+    expect(source.matchesRow(query, row(A, "Alpha"))).toBe(true);
+    expect(source.matchesRow(query, row(A, "Alpha", "done"))).toBe(false);
+    expect(source.matchesRow({ ...BASE, search: "alp" }, row(A, "Alpha"))).toBe(
+      true,
+    );
+    expect(source.matchesRow({ ...BASE, search: "alp" }, row(A, "Zed"))).toBe(
       false,
     );
   });
@@ -175,9 +174,9 @@ describe("wrappers", () => {
       fetch: (query) => ({ ...query, cursor: "fetch" }),
       check: (query) => ({ ...query, cursor: "check" }),
     });
-    const edits = [edit("a", "title", "x", "y")];
+    const edits = [edit(A, "title", "x", "y")];
     await mapped.saveEdits(edits);
-    mapped.matchesRow(BASE, row("a", "Alpha"));
+    mapped.matchesRow(BASE, row(A, "Alpha"));
     expect(saved).toEqual([edits]);
     expect(seen.map((query) => query.cursor)).toEqual(["fetch"]);
   });
@@ -186,8 +185,8 @@ describe("wrappers", () => {
     const scoped = withScope(createSource(), {
       filters: [{ field: "status", op: "in", values: ["done"] }],
     });
-    expect(scoped.matchesRow(BASE, row("a", "Alpha"))).toBe(false);
-    expect(scoped.matchesRow(BASE, row("a", "Alpha", "done"))).toBe(true);
+    expect(scoped.matchesRow(BASE, row(A, "Alpha"))).toBe(false);
+    expect(scoped.matchesRow(BASE, row(A, "Alpha", "done"))).toBe(true);
   });
 });
 
@@ -242,8 +241,8 @@ describe("edit mode on the query store", () => {
 
   test("a repeated cell is refused by the memory source", () => {
     const repeated = createSource().saveEdits([
-      edit("a", "title", "One", "Alpha"),
-      edit("a", "title", "Two", "Alpha"),
+      edit(A, "title", "One", "Alpha"),
+      edit(A, "title", "Two", "Alpha"),
     ]);
     expect(repeated).rejects.toMatchObject({ code: "invalid_value" });
   });

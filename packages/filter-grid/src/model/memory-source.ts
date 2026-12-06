@@ -13,24 +13,15 @@ import {
   getReorderField,
   listReadFields,
   validateSearchFields,
-  type BaseFieldDef,
   type FieldOption,
   type BaseGridDef,
   type GridRow,
   type GridValue,
-  readRowKey,
   resolveKeyField,
 } from "./grid-def.ts";
 import type { QueryState } from "./query-state.ts";
-import {
-  DEFAULT_EDIT_LIMIT,
-  listEditableFields,
-  sameCellValue,
-  toEditFailure,
-  validateCellEdit,
-  validateEditBatch,
-  type EditFailure,
-} from "./edits.ts";
+import { DEFAULT_EDIT_LIMIT } from "./edits.ts";
+import { evaluateEditChecks, normalizeCellEdits } from "./edit-check.ts";
 import { createConditionTest, createRowMatcher } from "./match-row.ts";
 import { toGroupsResult } from "./groups.ts";
 import { listAllTransitions } from "./board.ts";
@@ -227,9 +218,9 @@ function createRowsFunctions(
   initialRows: GridRow[],
   options: MemorySourceOptions,
 ): MemoryFunctions {
-  const editableSet = new Set(listEditableFields(def, options.editable ?? []));
   const editLimit = options.editLimit ?? DEFAULT_EDIT_LIMIT;
   const transitions = options.transitions ?? listAllTransitions(def);
+  const rules = { editable: options.editable ?? [], transitions };
   const reorderField = getReorderField(def)?.key;
   const readFields = listReadFields(def);
   let rows =
@@ -391,27 +382,10 @@ function createRowsFunctions(
     transitions: async () => transitions,
     changeLane: async (given) => applyWrites(given),
     reorderRow: async (given) => applyWrites(given),
-    saveEdits: async (edits) => {
-      const refused = validateEditBatch(def, edits, editLimit);
-      if (refused) {
-        throw new SourceError(refused.code, refused.params);
-      }
-      const byId = new Map(rows.map((row) => [readRowKey(def, row), row]));
-      const failures = edits.flatMap((edit): EditFailure[] => {
-        const failure = validateCellEdit(def, editableSet, transitions, edit);
-        if (failure) {
-          return [failure];
-        }
-        const row = byId.get(edit.id);
-        if (!row) {
-          return [toEditFailure(edit, "unknown_row")];
-        }
-        const field = getField(def, edit.field) as BaseFieldDef;
-        const current = row[edit.field] ?? null;
-        return sameCellValue(field, current, edit.expected)
-          ? []
-          : [{ ...toEditFailure(edit, "conflict"), current }];
-      });
+    saveEdits: async (given) => {
+      const edits = normalizeCellEdits(def, given, { editLimit });
+      const byId = new Map(rows.map((row) => [readMoveRowKey(def, row), row]));
+      const failures = evaluateEditChecks(def, edits, rules, byId);
       if (failures.length > 0) {
         return { saved: false, failures };
       }
@@ -422,7 +396,7 @@ function createRowsFunctions(
           changed.set(edit.id, { ...current, [edit.field]: edit.value });
         }
       }
-      rows = rows.map((row) => changed.get(readRowKey(def, row)) ?? row);
+      rows = rows.map((row) => changed.get(readMoveRowKey(def, row)) ?? row);
       return { saved: true, rows: [...changed.values()] };
     },
   };

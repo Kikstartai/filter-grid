@@ -1,4 +1,3 @@
-import { validateCellShape, validateCellValue } from "./cell-validate.ts";
 import {
   getField,
   getLaneField,
@@ -124,60 +123,16 @@ export function isTransitionAllowed(
   );
 }
 
-export function toEditFailure(edit: CellEdit, code: string): EditFailure {
-  return {
-    id: edit.id,
-    field: edit.field,
-    code,
-    params: { field: edit.field },
-  };
-}
-
-export function validateCellEdit(
-  def: BaseGridDef,
-  editable: ReadonlySet<string>,
+// Staying in the lane is no step, for a move and an edit alike.
+export function isLaneStepAllowed(
   transitions: [string, string][],
-  edit: CellEdit,
-): EditFailure | null {
-  const field = getField(def, edit.field);
-  if (!field || !editable.has(edit.field)) {
-    return toEditFailure(edit, "not_editable");
-  }
-  const problem = validateCellValue(field, edit.value);
-  if (problem) {
-    return { id: edit.id, field: edit.field, ...problem };
-  }
-  if (
-    isLaneEdit(def, edit.field) &&
-    !isTransitionAllowed(transitions, edit.expected, edit.value)
-  ) {
-    const refused = toEditFailure(edit, "transition_refused");
-    return {
-      ...refused,
-      params: { ...refused.params, to: String(edit.value) },
-    };
-  }
-  return null;
-}
-
-export function validateEditBatch(
-  def: BaseGridDef,
-  edits: CellEdit[],
-  editLimit: number,
-): Problem | null {
-  if (edits.length > editLimit) {
-    return { code: "too_many_edits", params: { max: editLimit } };
-  }
-  const cells = new Set<string>();
-  for (const edit of edits) {
-    const cell = toEditKey(edit.id, edit.field);
-    const field = getField(def, edit.field);
-    if (cells.has(cell) || (field && validateCellShape(field, edit.expected))) {
-      return { code: "invalid_value", params: { field: edit.field } };
-    }
-    cells.add(cell);
-  }
-  return null;
+  from: GridValue,
+  to: GridValue,
+): boolean {
+  return (
+    String(from ?? "") === String(to ?? "") ||
+    isTransitionAllowed(transitions, from, to)
+  );
 }
 
 const EDIT_KEY_SEPARATOR = "\u0000";

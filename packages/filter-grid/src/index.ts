@@ -446,6 +446,10 @@ export {
 } from "./model/row-move.ts";
 export {
   evaluateMoveChecks,
+  isPlannedMove,
+  isRequestText,
+  normalizeMoveWrites,
+  readRequest,
   isMoveKey,
   isMoveWriteChange,
   isPlannedRank,
@@ -487,15 +491,33 @@ export {
   listEditableFields,
   resolveCellComparison,
   sameCellValue,
-  toEditFailure,
+  isLaneStepAllowed,
+  isTransitionAllowed,
   toEditKey,
-  validateCellEdit,
-  validateEditBatch,
   type CellComparison,
   type CellEdit,
   type EditFailure,
   type SaveEditsResult,
 } from "./model/edits.ts";
+export {
+  EDIT_CHECKS,
+  evaluateEditChecks,
+  normalizeCellEdits,
+  toEditListParams,
+  type EditCheck,
+  type EditLimits,
+  type EditRules,
+  type EditTest,
+} from "./model/edit-check.ts";
+export {
+  CELL_DAY,
+  CELL_INSTANT,
+  CELL_TEXT_MAX_LENGTH,
+  listCellChecks,
+  listCellShapeChecks,
+  type CellCheck,
+  type CellTest,
+} from "./model/cell-validate.ts";
 export {
   getGridFilter,
   hasRequiredFilters,

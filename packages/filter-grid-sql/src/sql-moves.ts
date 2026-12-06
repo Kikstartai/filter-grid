@@ -2,7 +2,6 @@ import {
   getField,
   getLaneField,
   getReorderField,
-  INTEGER,
   MOVE_CHECKS,
   MOVE_WRITES_MAX,
   RANK_MAGNITUDE_MAX,
@@ -11,7 +10,6 @@ import {
   resolveMoveKeyType,
   type MoveKeyType,
   SourceError,
-  UUID,
   type BaseFieldDef,
   type GridRow,
   type MoveCheck,
@@ -21,20 +19,15 @@ import {
 
 import { identifier, selectList, SQL_CASTS, type SqlQuery } from "./sql.ts";
 import type { SqlGridDef } from "./sql-def.ts";
-
-export interface SqlTransitions {
-  relation: string;
-  from: string;
-  to: string;
-}
-
-export interface MoveFunctionOptions {
-  name: string;
-  returns: string;
-  schema: string;
-  transitions: SqlTransitions | null;
-  roles: string[];
-}
+import {
+  literal,
+  pickDollarQuote,
+  printGrants,
+  printKeyTest,
+  printLaneStep,
+  type SqlTransitions,
+  type WriteFunctionOptions,
+} from "./sql-write.ts";
 
 export interface MoveResultRow {
   code: string | null;
@@ -56,19 +49,6 @@ interface PrintedTest {
   value: string;
 }
 
-// The body is dollar-quoted with the first tag it does not hold, so no lane option can close the quote.
-function pickDollarQuote(body: string): string {
-  let tag = "$function$";
-  for (let at = 1; body.includes(tag); at += 1) {
-    tag = `$function${at}$`;
-  }
-  return tag;
-}
-
-function literal(value: string): string {
-  return `'${value.replaceAll("'", "''")}'`;
-}
-
 function readColumns(
   def: SqlGridDef,
   transitions: SqlTransitions | null,
@@ -81,39 +61,6 @@ function readColumns(
     throw new SourceError("unsupported", { feature: "moves" });
   }
   return { def, key, keyType, rank, lane, transitions };
-}
-
-// The key test is core's isMoveKey printed: the same pattern, so a value the database cannot cast never reaches a cast.
-function printKeyTest(columns: MoveColumns, value: string): string {
-  const type = columns.keyType;
-  switch (type) {
-    case "id":
-      return `${value} ~* ${literal(UUID.source)}`;
-    case "integer":
-      return `${value} ~ ${literal(INTEGER.source)}`;
-    case "text":
-      return `${value} <> ''`;
-    default: {
-      const unknown: never = type;
-      throw new Error(`unknown key type ${String(unknown)}`);
-    }
-  }
-}
-
-// A step is allowed when the transitions hold it, or when the application keeps none, when it leads from one of the lane field's options to another; staying in the lane is no step.
-function printAllowedStep(columns: MoveColumns): string {
-  const { transitions } = columns;
-  if (transitions === null) {
-    const options = (columns.lane?.options ?? []).map((option) =>
-      literal(option.value),
-    );
-    const list = `ARRAY[${options.join(", ")}]::text[]`;
-    return `(f.held_lane = f.lane OR (f.held_lane = ANY(${list}) AND f.lane = ANY(${list})))`;
-  }
-  const relation = identifier(transitions.relation);
-  const before = identifier(transitions.from);
-  const after = identifier(transitions.to);
-  return `(f.held_lane = f.lane OR EXISTS (SELECT 1 FROM ${relation} x WHERE x.${before}::text = f.held_lane AND x.${after}::text = f.lane))`;
 }
 
 function printMoveTest(test: MoveTest, columns: MoveColumns): PrintedTest {
@@ -144,6 +91,15 @@ function printMoveTest(test: MoveTest, columns: MoveColumns): PrintedTest {
       };
     case "repeated":
       return { fails: "count(DISTINCT k.key) <> count(*)", value: none };
+    case "plan": {
+      const spanned = "k.spread OR (k.at = 1 AND k.spreads)";
+      const values = (pick: string) =>
+        `${pick}(k.placed) FILTER (WHERE k.spread), ${pick}(k.rank) FILTER (WHERE ${spanned})`;
+      return {
+        fails: `(coalesce(bool_or(k.at > 1 AND k.lane IS NOT NULL), false) OR coalesce(bool_or(k.spread AND k.ranked_before > k.rank), false) OR coalesce(greatest(${values("max")}) >= floor(least(${values("min")})) + 2, false))`,
+        value: none,
+      };
+    }
     case "first_row":
       return {
         fails: "coalesce(bool_or(f.at = 1 AND NOT f.present), false)",
@@ -158,7 +114,7 @@ function printMoveTest(test: MoveTest, columns: MoveColumns): PrintedTest {
       if (columns.lane === null) {
         return { fails: "false", value: none };
       }
-      const refused = `f.lane IS NOT NULL AND NOT ${printAllowedStep(columns)}`;
+      const refused = `f.lane IS NOT NULL AND NOT ${printLaneStep(columns.lane, columns.transitions, "f.held_lane", "f.lane")}`;
       return {
         fails: `coalesce(bool_or(${refused}), false)`,
         value: `(array_agg(f.lane ORDER BY f.at) FILTER (WHERE ${refused}))[1]`,
@@ -245,11 +201,17 @@ function printMoveStatement(
       AND jsonb_typeof(e.v->'rank') IN ('null', 'number')
       AND (e.v->'lane' IS NULL OR jsonb_typeof(e.v->'lane') = 'string'), false) AS typed
   FROM e
-), k AS (
+), c AS (
   SELECT w.*,
-    CASE WHEN ${printKeyTest(columns, "w.id")} THEN w.id::${SQL_CASTS[key.type]} END AS key,
-    CASE WHEN w.rank IS NULL THEN ${rank === null} WHEN w.rank = w.expected OR w.rank = 0 THEN true WHEN abs(w.rank) BETWEEN ${RANK_MAGNITUDE_MIN} AND ${RANK_MAGNITUDE_MAX} THEN w.rank::float8::numeric = w.rank ELSE false END AS planned
+    CASE WHEN ${printKeyTest(columns.keyType, "w.id")} THEN w.id::${SQL_CASTS[key.type]} END AS key,
+    CASE WHEN w.rank IS NULL THEN ${rank === null} WHEN w.rank = w.expected OR w.rank = 0 THEN true WHEN abs(w.rank) BETWEEN ${RANK_MAGNITUDE_MIN} AND ${RANK_MAGNITUDE_MAX} THEN w.rank::float8::numeric = w.rank ELSE false END AS planned,
+    (w.at > 1 AND w.rank IS NOT NULL AND w.rank IS DISTINCT FROM w.expected) AS spread,
+    coalesce(w.expected, 0) AS placed
   FROM w
+), k AS (
+  SELECT c.*, bool_or(c.spread) OVER () AS spreads,
+    max(c.rank) FILTER (WHERE c.spread) OVER (ORDER BY c.placed RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW EXCLUDE GROUP) AS ranked_before
+  FROM c
 ), shape AS (
   ${printVerdict(columns, "list", "k")}
 ), locked AS (
@@ -303,7 +265,7 @@ export function readMoveResult(result: MoveResultRow | undefined): GridRow[] {
 // The same statement as a database function for a source that can only call one, such as PostgREST: it raises a refusal as its code with the params as JSON in the detail, and answers the changed rows of the relation it returns.
 export function printMoveFunctionSql(
   def: SqlGridDef,
-  options: MoveFunctionOptions,
+  options: WriteFunctionOptions,
 ): string {
   const columns = readColumns(def, options.transitions);
   const name = identifier(options.name);
@@ -315,10 +277,6 @@ export function printMoveFunctionSql(
     "\n  INTO refused_code, refused_params, written_keys",
   );
   const quote = pickDollarQuote(statement);
-  const grants = options.roles.map(
-    (role) =>
-      `GRANT EXECUTE ON FUNCTION ${name}(jsonb) TO ${identifier(role)};\n`,
-  );
   return `CREATE OR REPLACE FUNCTION ${name}(writes jsonb)
 RETURNS SETOF ${returns}
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = ${identifier(options.schema)}, pg_temp AS ${quote}
@@ -335,8 +293,7 @@ ${statement};
 END
 ${quote};
 
-REVOKE ALL ON FUNCTION ${name}(jsonb) FROM PUBLIC;
-${grants.join("")}`;
+${printGrants(name, options.roles)}`;
 }
 
 export function buildTransitionsSql(transitions: SqlTransitions): SqlQuery {

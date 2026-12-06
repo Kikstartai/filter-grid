@@ -22,10 +22,24 @@ export {
   buildTransitionsSql,
   printMoveFunctionSql,
   readMoveResult,
-  type MoveFunctionOptions,
   type MoveResultRow,
-  type SqlTransitions,
 } from "./sql-moves.ts";
+export {
+  buildEditSql,
+  printEditFunctionSql,
+  readEditResult,
+  type EditFunctionOptions,
+  type EditResultRow,
+  type EditStatementOptions,
+} from "./sql-edits.ts";
+export type {
+  EditsWrite,
+  MoveWriteList,
+  SqlAuthorize,
+  SqlTransitions,
+  SqlWrite,
+  WriteFunctionOptions,
+} from "./sql-write.ts";
 export {
   identifier,
   isIdentifier,

@@ -649,7 +649,10 @@ describe("the source", () => {
       { id: "01", expected: 1, rank: 0.5 },
       { id: "2", expected: 2, rank: 2 },
     ]);
-    await full.saveEdits?.([]);
+    expect(await full.saveEdits?.([])).toEqual({ saved: true, rows: [] });
+    await full.saveEdits?.([
+      { id: "02", field: "name", value: "a", expected: "b" },
+    ]);
     expect(rpcs).toEqual([
       [
         "move_lane",
@@ -659,13 +662,43 @@ describe("the source", () => {
         "move_rank",
         {
           writes: [
-            { id: "01", expected: 1, rank: 0.5 },
+            { id: "1", expected: 1, rank: 0.5 },
             { id: "2", expected: 2, rank: 2 },
           ],
         },
       ],
-      ["save_edits", { edits: [] }],
+      [
+        "save_edits",
+        { edits: [{ id: "2", field: "name", value: "a", expected: "b" }] },
+      ],
     ]);
+  });
+
+  test("core reads a move or a save first, so a list it refuses never reaches the function", async () => {
+    const { client, rpcs } = createFakeClient(() => ({
+      data: [],
+      error: null,
+    }));
+    const source = createPostgrestSource(
+      { ...DEF, laneField: "status" },
+      client,
+      {
+        relation: "conformance_rows",
+        reorderRow: { rpc: "move_rank" },
+        saveEdits: { rpc: "save_edits", editLimit: 1 },
+      },
+    );
+    await expect(source.reorderRow?.([])).rejects.toMatchObject({
+      code: "invalid_value",
+      params: { field: "writes" },
+    });
+    await expect(
+      source.saveEdits?.([
+        { id: "1", field: "name", value: "a", expected: "b" },
+        { id: "2", field: "name", value: "a", expected: "b" },
+      ]),
+    ).rejects.toMatchObject({ code: "too_many_edits", params: { max: 1 } });
+    expect(rpcs).toEqual([]);
   });
 
   test("a move answers the rows the application's function changed", async () => {

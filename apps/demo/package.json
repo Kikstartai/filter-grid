@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "build": "next build",
-    "db:move-function": "bun db/move-function.ts",
+    "db:write-functions": "bun db/write-functions.ts",
     "db:migrate": "bun --env-file=.env.local db/setup.ts --migrate-only",
     "db:setup": "bun --env-file=.env.local db/setup.ts",
     "dev": "next dev -p 3040",

@@ -178,11 +178,13 @@ describe("board moves in SQL", () => {
     );
   });
 
-  test("the source lights up moves under edit, sends the list as given and refuses with the statement's answer", async () => {
+  test("the source lights up moves under edit, sends the list core read and refuses with the statement's answer", async () => {
     const { sent, source } = createMover(DONE);
     const given = [{ id: A.toUpperCase(), expected: 1, rank: 1, lane: "done" }];
     expect(await source.changeLane?.(given)).toEqual([{ id: A }]);
-    expect(sent[0].values).toEqual([JSON.stringify(given)]);
+    expect(sent[0].values).toEqual([
+      JSON.stringify([{ id: A, expected: 1, rank: 1, lane: "done" }]),
+    ]);
     expect(await source.transitions?.(new AbortController().signal)).toEqual([
       ["open", "done"],
       ["done", "open"],

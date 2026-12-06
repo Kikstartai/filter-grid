@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { TEST_DEF } from "./grid-def.fixture.ts";
 import {
   evaluateMoveChecks,
+  isPlannedMove,
   isPlannedRank,
   MOVE_WRITES_MAX,
   normalizeRowKey,
@@ -118,7 +119,7 @@ describe("move checks", () => {
     expect(
       refusal([
         { id: C.toUpperCase(), expected: 1, rank: 2, lane: "nowhere" },
-        { id: A, expected: 9, rank: 2 },
+        { id: A, expected: 3, rank: 2 },
       ]),
     ).toEqual({ code: "unknown_row", params: { id: C } });
     expect(
@@ -133,9 +134,50 @@ describe("move checks", () => {
     expect(
       refusal([
         { id: B, expected: 2, rank: 2, lane: "open" },
-        { id: A, expected: 1, rank: 1, lane: "nowhere" },
+        { id: A, expected: 1, rank: 1 },
       ]),
     ).toEqual({ code: "transition_refused", params: { to: "open" } });
+  });
+
+  test("a planned move re-ranks, beside the moved row, only rows in one window of two units, in their order, and only the moved row takes a lane", () => {
+    const moved = { id: A, expected: 9, rank: 4.5, lane: "done" };
+    expect(isPlannedMove([moved])).toBe(true);
+    expect(
+      isPlannedMove([
+        moved,
+        { id: B, expected: 4, rank: 4.25 },
+        { id: C, expected: 5.75, rank: 5.5 },
+        { id: "d", expected: 30, rank: 30 },
+      ]),
+    ).toBe(true);
+    expect(isPlannedMove([moved, { id: B, expected: null, rank: 0.5 }])).toBe(
+      false,
+    );
+    expect(
+      isPlannedMove([
+        { ...moved, rank: 0.25 },
+        { id: B, expected: null, rank: 0.5 },
+      ]),
+    ).toBe(true);
+    expect(isPlannedMove([moved, { id: B, expected: 6, rank: 5 }])).toBe(false);
+    expect(isPlannedMove([moved, { id: B, expected: 4, rank: 6 }])).toBe(false);
+    expect(
+      isPlannedMove([
+        moved,
+        { id: B, expected: 4, rank: 5 },
+        { id: C, expected: 5, rank: 4.75 },
+      ]),
+    ).toBe(false);
+    expect(
+      isPlannedMove([
+        moved,
+        { id: B, expected: 4.5, rank: 4.75 },
+        { id: C, expected: 4.5, rank: 4.25 },
+      ]),
+    ).toBe(true);
+    expect(
+      isPlannedMove([moved, { id: B, expected: 4, rank: 4, lane: "done" }]),
+    ).toBe(false);
   });
 
   test("staying in the lane is no step, and a def with no reorder field checks no rank", () => {

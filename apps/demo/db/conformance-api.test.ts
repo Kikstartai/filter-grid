@@ -8,7 +8,7 @@ import {
   CONFORMANCE_GROUP_CASES,
   CONFORMANCE_GROUP_DEF,
   CONFORMANCE_TIME_ZONE,
-  isMoveCase,
+  isWriteCase,
   resolveConformanceResult,
   runConformanceCase,
 } from "@kikstart/filter-grid/conformance";
@@ -62,10 +62,10 @@ afterAll(async () => {
   await pool.end();
 });
 
-// A move through PostgREST is the application's function, so the move cases run on the orders' functions in moves-db.test.ts, and the anonymous role writes nothing here; lane rows embed the grid under a lane relation, which the conformance rows have none of, so they run on the orders in orders-db.test.ts.
+// A move or a save through PostgREST is the application's function, so the write cases run through the functions the SQL package prints in conformance-db.test.ts and on the orders' move function in moves-db.test.ts, and the anonymous role writes nothing here; lane rows embed the grid under a lane relation, which the conformance rows have none of, so they run on the orders in orders-db.test.ts.
 describe("the PostgREST source conforms through the Data API", () => {
   for (const item of CONFORMANCE_CASES.filter(
-    (item) => !isMoveCase(item) && item.laneRows === undefined,
+    (item) => !isWriteCase(item) && item.laneRows === undefined,
   )) {
     test(item.name, async () => {
       expect(await runConformanceCase(source, item)).toEqual(

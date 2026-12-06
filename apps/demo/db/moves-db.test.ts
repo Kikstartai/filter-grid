@@ -219,17 +219,21 @@ describe("the orders' move function writes the list core planned", () => {
         const staleMoved = writes.map((write, at) =>
           at === 0 ? { ...write, expected: Number(write.expected) + 1 } : write,
         );
-        const staleCheck = writes.map((write, at) =>
-          at === 1 ? { ...write, expected: Number(write.expected) + 1 } : write,
-        );
         expect(await readRefusal(() => moveOrders(staleMoved))).toEqual({
           code: "move_conflict",
           params: {},
         });
-        expect(await readRefusal(() => moveOrders(staleCheck))).toEqual({
-          code: "move_conflict",
-          params: {},
-        });
+        expect(
+          await readRefusal(async () => {
+            await client.query("RESET ROLE");
+            await client.query(
+              "UPDATE orders SET rank = rank + 1 WHERE id = $1",
+              [writes[1].id],
+            );
+            await client.query("SET LOCAL ROLE anonymous");
+            return moveOrders(writes);
+          }),
+        ).toEqual({ code: "move_conflict", params: {} });
         expect(await listTop()).toEqual(top);
       }),
     SLOW,
@@ -414,6 +418,10 @@ describe("the orders' move function writes the list core planned", () => {
         ],
         [{ id: UNKNOWN, expected: 1, rank: 2 }],
         [{ id: moving.id, expected: rank + 1, rank: rank - 1 }],
+        [
+          { id: moving.id, expected: rank, rank: rank + 0.5 },
+          { id: shipped[0].id, expected: Number(shipped[0].rank), rank: 9e9 },
+        ],
         await planOn(
           shipped,
           {
@@ -480,6 +488,7 @@ describe("the orders' move function writes the list core planned", () => {
         { code: "invalid_value", params: { field: "id" } },
         { code: "unknown_row", params: { id: UNKNOWN } },
         { code: "move_conflict", params: {} },
+        { code: "invalid_value", params: { field: "writes" } },
         { code: "transition_refused", params: { to: "shipped" } },
         { code: "transition_refused", params: { to: "shipped" } },
       ]);

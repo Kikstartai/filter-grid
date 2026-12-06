@@ -336,7 +336,7 @@ describe("the source", () => {
     expect(decodeCursor(String(page.nextCursor))).toEqual(["3", "3"]);
   });
 
-  test("a capped count asks for an estimate, and exact on request", async () => {
+  test("every count is exact, clamped to the cap unless exact is asked for", async () => {
     const { client, calls } = createFakeClient(() => ({
       data: null,
       error: null,
@@ -349,9 +349,12 @@ describe("the source", () => {
       count: 10_000,
       capped: true,
     });
-    expect(calls[0].options).toEqual({ count: "estimated", head: true });
+    expect(calls[0].options).toEqual({ count: "exact", head: true });
     expect(calls[0].limit).toBe(0);
-    await count?.({ ...query({}), exact: true }, signal);
+    expect(await count?.({ ...query({}), exact: true }, signal)).toEqual({
+      count: 20_000,
+      capped: false,
+    });
     expect(calls[1].options).toEqual({ count: "exact", head: true });
   });
 

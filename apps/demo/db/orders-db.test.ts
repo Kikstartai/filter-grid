@@ -15,6 +15,7 @@ import { createPostgrestSource } from "@kikstart/filter-grid-postgrest";
 
 import {
   ORDERS_GRID_DEF,
+  ORDERS_LANE_FIELD,
   ORDERS_RELATION,
 } from "../src/core/orders/orders-grid-def";
 import { ORDERS_SERVER_DEF } from "../src/core/orders/orders-server-def";
@@ -75,6 +76,35 @@ async function countSql(where: string, values: unknown[] = []) {
 function get(def: SqlGridDef, path: string) {
   return callGrid(def, execute, path);
 }
+
+describe("the capped count", () => {
+  test("correlated filters the planner underestimates are counted exactly and capped alike through the SQL source and the Data API", async () => {
+    const filters = [...ORDERS_GRID_DEF.filters, "shipped_at"];
+    const apiDef = { ...ORDERS_GRID_DEF, filters };
+    const sqlDef: SqlGridDef = { ...OPEN, filters };
+    const query: QueryState = {
+      ...BASE,
+      filters: [
+        anyOf(ORDERS_LANE_FIELD, "refunded"),
+        { field: "shipped_at", op: "blank" },
+      ],
+    };
+    const exact = await countSql(
+      "status_code = 'refunded' AND shipped_at IS NULL",
+    );
+    expect(exact).toBeGreaterThan(10_000);
+    const viaSql = await getGridCount(sqlDef, execute, query, false);
+    const { token } = await signAnonymousToken();
+    const viaApi = await createGridSource(
+      apiDef,
+      createPostgrestSource(apiDef, createDataApiClient(token), {
+        relation: ORDERS_RELATION,
+      }),
+    ).fetchCount(query, false, new AbortController().signal);
+    expect(viaSql).toEqual({ count: 10_000, capped: true });
+    expect(viaApi).toEqual(viaSql);
+  });
+});
 
 describe("the plain migrations", () => {
   test("a two-word search reads the customer name's trigram index and never scans the whole table, through the SQL source and the orders view", async () => {

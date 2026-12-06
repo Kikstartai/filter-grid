@@ -291,18 +291,14 @@ export function createPostgrestSource(
     return toPageResult(def, query, asked, response.data ?? []);
   };
 
-  // An estimated count is exact up to the Data API's maximum rows and planned above it, so clamped to the cap it reads the same as every other source.
+  // A planned estimate can sit under the cap when far more rows match, so the count is always exact and clamped to the cap; the statement timeout bounds it.
   const count = async (
     query: QueryState,
     exact: boolean,
     signal: AbortSignal,
   ): Promise<CountResult> => {
     const counted = buildCountQuery(def, query, exact);
-    const response = await read(
-      printCountRead(def, counted),
-      signal,
-      counted.cap === null ? "exact" : "estimated",
-    );
+    const response = await read(printCountRead(def, counted), signal, "exact");
     return toCountResult(response.count ?? 0, counted.cap);
   };
 
@@ -409,7 +405,7 @@ export function createPostgrestSource(
     const counted = await read(
       printCountRead(def, exported.count),
       signal,
-      "estimated",
+      "exact",
     );
     const refused = validateExportCount(
       exported,

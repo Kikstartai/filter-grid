@@ -5,6 +5,7 @@ import { decimalOf, formatDecimal } from "./decimal.ts";
 import { TEST_DEF } from "./grid-def.fixture.ts";
 import { getSortField, type BaseGridDef, type GridRow } from "./grid-def.ts";
 import { createMemoryDataSource } from "./memory-source.fixture.ts";
+import { MOVE_WRITES_MAX } from "./move-check.ts";
 import { applyAction, defaultQuery } from "./query-actions.ts";
 import { PAGE_LIMIT_MAX } from "./query-object.ts";
 import { planRowMove } from "./row-move.ts";
@@ -502,6 +503,25 @@ describe("core plans a move and the in-memory source writes it", () => {
     ).rejects.toMatchObject({
       code: "move_window_too_large",
       params: { limit: PAGE_LIMIT_MAX },
+    });
+  });
+
+  test("a spread that would write more rows than one write list holds is refused as move_window_too_large", async () => {
+    const tied = Array.from({ length: MOVE_WRITES_MAX + 20 }, (_, at) => ({
+      id: String(at).padStart(5, "0"),
+      position: 1,
+    }));
+    const source = createMemoryDataSource(DEF, tied);
+    await expect(
+      planRowMove(DEF, source, await holdRows(source, PAGE_LIMIT_MAX), {
+        id: "00000",
+        index: 1,
+        after: "00001",
+        before: null,
+      }),
+    ).rejects.toMatchObject({
+      code: "move_window_too_large",
+      params: { limit: MOVE_WRITES_MAX },
     });
   });
 

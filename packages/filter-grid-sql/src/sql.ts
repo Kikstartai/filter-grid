@@ -32,6 +32,7 @@ import {
   type GridValue,
   type GroupsQuery,
   type LaneCountsQuery,
+  type LaneRowsQuery,
   type OptionsQuery,
   type OrderTerm,
   type PageResult,
@@ -446,16 +447,59 @@ export function printCountSql(def: SqlGridDef, count: CountQuery): SqlQuery {
   };
 }
 
-// Each lane is counted in its own bounded subquery on the lane column, so one statement answers every lane and never reads past the cap in any.
+interface LaneWhere {
+  lanes: string;
+  where: string;
+}
+
+// One statement answers every lane: each lane's own subquery reads the lane column's index for its lane, over unnest of the lanes asked for.
+function printLaneWhere(
+  def: SqlGridDef,
+  query: LaneCountsQuery | LaneRowsQuery,
+  params: Params,
+): LaneWhere {
+  const lane = requireField(def, query.lane);
+  const clauses = printClauses(def, query.where, params);
+  return {
+    lanes: params.addList(query.lanes, lane),
+    where: whereClause([...clauses, `${column(lane.key)} = l.lane`]),
+  };
+}
+
+const LANE_KEY = "lane#";
+const LANE_AT = "at#";
+
+// Each lane reads its own ordered page, one row past the limit, so no lane reads more than that; the row number keeps each lane's order through the join, and a quoted name with # cannot be a field's.
+export function printLaneRowsSql(
+  def: SqlGridDef,
+  laneRows: LaneRowsQuery,
+): SqlQuery {
+  const params = new Params();
+  const { lanes, where } = printLaneWhere(def, laneRows, params);
+  const order = orderBy(def, laneRows.order);
+  return {
+    text: `SELECT l.lane::text AS "${LANE_KEY}", p.* FROM unnest(${lanes}) WITH ORDINALITY AS l(lane, at) CROSS JOIN LATERAL (SELECT ${selectList(def)}, row_number() OVER (ORDER BY ${order}) AS "${LANE_AT}" FROM ${from(def)}${where} ORDER BY ${order} LIMIT ${laneRows.limit + 1}) p ORDER BY l.at, p."${LANE_AT}"`,
+    values: params.values,
+  };
+}
+
+export function groupLaneRows(fetched: GridRow[]): Map<string, GridRow[]> {
+  const byLane = new Map<string, GridRow[]>();
+  for (const { [LANE_KEY]: lane, [LANE_AT]: _at, ...row } of fetched) {
+    const held = byLane.get(String(lane)) ?? [];
+    held.push(row);
+    byLane.set(String(lane), held);
+  }
+  return byLane;
+}
+
+// Each lane is counted in its own bounded subquery, so one statement never reads past the cap in any lane.
 export function printLaneCountsSql(
   def: SqlGridDef,
   counts: LaneCountsQuery,
 ): SqlQuery {
   const params = new Params();
-  const lane = requireField(def, counts.lane);
-  const clauses = printClauses(def, counts.where, params);
-  const lanes = params.addList(counts.lanes, lane);
-  const where = whereClause([...clauses, `${column(lane.key)} = l.lane`]);
+  const { lanes, where } = printLaneWhere(def, counts, params);
   return {
     text: `SELECT l.lane::text AS lane, (SELECT count(*)::int FROM (SELECT 1 FROM ${from(def)}${where} LIMIT ${counts.cap + 1}) capped) AS count FROM unnest(${lanes}) AS l(lane)`,
     values: params.values,

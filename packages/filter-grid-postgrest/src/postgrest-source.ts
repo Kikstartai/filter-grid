@@ -5,6 +5,7 @@ import {
   buildFacetsQuery,
   buildGroupsQuery,
   buildLaneCountsQuery,
+  buildLaneRowsQuery,
   buildOptionsQuery,
   buildRowsQuery,
   buildTotalsQuery,
@@ -13,7 +14,6 @@ import {
   getField,
   listFacetFields,
   listFacetQueryFields,
-  normalizeMoveWrites,
   selectOptions,
   SourceError,
   toBucketValue,
@@ -22,6 +22,7 @@ import {
   toDecimalNumber,
   toGroupValue,
   toLaneCounts,
+  toLanePages,
   toPageResult,
   toProblem,
   validateExportCount,
@@ -40,6 +41,8 @@ import {
   type GroupsResult,
   type LaneCount,
   type LaneCountsInput,
+  type LanePage,
+  type LaneRowsInput,
   type OptionSearch,
   type PageResult,
   type QueryState,
@@ -57,10 +60,12 @@ import {
   printFacetRead,
   printGroupRead,
   printLaneCountsRead,
+  printLaneRowsRead,
   printOptionsRead,
   printRowsRead,
   printTotalsRead,
   sumAlias,
+  type PostgrestLanes,
   type PostgrestLookup,
   type PostgrestRead,
 } from "./postgrest.ts";
@@ -80,10 +85,14 @@ export interface PostgrestResponse<T> {
 
 export type PostgrestCount = "exact" | "planned" | "estimated";
 
+export interface PostgrestReferenced {
+  referencedTable?: string;
+}
+
 export interface PostgrestFilterBuilder<T> extends PromiseLike<
   PostgrestResponse<T>
 > {
-  or(filters: string): PostgrestFilterBuilder<T>;
+  or(filters: string, options?: PostgrestReferenced): PostgrestFilterBuilder<T>;
   filter(
     column: string,
     operator: string,
@@ -91,9 +100,15 @@ export interface PostgrestFilterBuilder<T> extends PromiseLike<
   ): PostgrestFilterBuilder<T>;
   order(
     column: string,
-    options?: { ascending?: boolean; nullsFirst?: boolean },
+    options?: PostgrestReferenced & {
+      ascending?: boolean;
+      nullsFirst?: boolean;
+    },
   ): PostgrestFilterBuilder<T>;
-  limit(count: number): PostgrestFilterBuilder<T>;
+  limit(
+    count: number,
+    options?: PostgrestReferenced,
+  ): PostgrestFilterBuilder<T>;
   abortSignal(signal: AbortSignal): PostgrestFilterBuilder<T>;
   select(columns?: string): PostgrestFilterBuilder<T>;
 }
@@ -129,6 +144,7 @@ export interface PostgrestSourceOptions {
   saveEdits?: { rpc: string };
   transitions?: PostgrestTransitions;
   lookups?: Record<string, PostgrestLookup>;
+  lanes?: PostgrestLanes;
 }
 
 const QUERY_CANCELED = "57014";
@@ -167,6 +183,32 @@ interface Reader {
   answer: <T>(response: PostgrestResponse<T>) => T;
 }
 
+type Clauses = Pick<PostgrestRead, "where" | "order" | "limit">;
+
+function applyClauses<T>(
+  given: PostgrestFilterBuilder<T>,
+  clauses: Clauses,
+  referencedTable?: string,
+): PostgrestFilterBuilder<T> {
+  const options =
+    referencedTable === undefined ? undefined : { referencedTable };
+  let builder = given;
+  if (clauses.where !== null) {
+    builder = builder.or(clauses.where, options);
+  }
+  for (const order of clauses.order) {
+    builder = builder.order(order.column, {
+      ascending: order.ascending,
+      nullsFirst: order.nullsFirst,
+      ...options,
+    });
+  }
+  if (clauses.limit !== null) {
+    builder = builder.limit(clauses.limit, options);
+  }
+  return builder;
+}
+
 function createReader(
   client: PostgrestClient,
   relation: string,
@@ -183,23 +225,14 @@ function createReader(
     signal: AbortSignal,
     count?: PostgrestCount,
   ): Promise<PostgrestResponse<T>> => {
-    let builder = client
+    const builder = client
       .from(column(request.relation ?? relation))
       .select(request.select, count ? { count, head: true } : undefined)
       .abortSignal(signal);
-    if (request.where !== null) {
-      builder = builder.or(request.where);
-    }
-    for (const order of request.order) {
-      builder = builder.order(order.column, {
-        ascending: order.ascending,
-        nullsFirst: order.nullsFirst,
-      });
-    }
-    if (request.limit !== null) {
-      builder = builder.limit(request.limit);
-    }
-    const response = (await builder) as PostgrestResponse<T>;
+    const read = applyClauses(builder, request);
+    const response = (await (request.embed
+      ? applyClauses(read, request.embed, request.embed.name)
+      : read)) as PostgrestResponse<T>;
     answer(response);
     return response;
   };
@@ -207,6 +240,11 @@ function createReader(
 }
 
 type AggregateRow = Record<string, string | number | boolean | null>;
+
+interface LaneRowsRow {
+  lane: string;
+  rows: GridRow[] | null;
+}
 
 type Sums = Record<string, Decimal>;
 
@@ -324,6 +362,26 @@ export function createPostgrestSource(
           String(row.lane),
           Number(row.count),
         ]),
+      ),
+    );
+  };
+
+  const laneRows = async (
+    lanes: PostgrestLanes,
+    { lanes: asked, limit, ...query }: LaneRowsInput,
+    signal: AbortSignal,
+  ): Promise<LanePage[]> => {
+    const paged = buildLaneRowsQuery(def, query, asked, limit);
+    const response = await read<LaneRowsRow[]>(
+      printLaneRowsRead(def, paged, lanes, options.relation),
+      signal,
+    );
+    return toLanePages(
+      def,
+      query,
+      paged,
+      new Map(
+        (response.data ?? []).map((row) => [String(row.lane), row.rows ?? []]),
       ),
     );
   };
@@ -451,10 +509,11 @@ export function createPostgrestSource(
   };
 
   const lane = options.changeLane;
+  const { lanes } = options;
   const laneField = def.laneField;
-  // The application's function takes the write list as jsonb and checks and writes it in one transaction; the ranks are core's.
+  // The application's function, printed by the SQL package's printMoveFunctionSql, runs every move check on the list exactly as given.
   const move = async (spec: { rpc: string }, given: MoveWrite[]) =>
-    call<GridRow[]>(spec.rpc, { writes: normalizeMoveWrites(def, given) });
+    call<GridRow[]>(spec.rpc, { writes: given ?? null });
 
   const { reorderRow, saveEdits, transitions } = options;
   const listTransitions = async (
@@ -503,6 +562,12 @@ export function createPostgrestSource(
     options: listOptions,
     count: ({ exact, ...query }, signal) => count(query, exact, signal),
     ...(laneField !== undefined ? { laneCounts } : {}),
+    ...(laneField !== undefined && lanes !== undefined
+      ? {
+          laneRows: (input: LaneRowsInput, signal: AbortSignal) =>
+            laneRows(lanes, input, signal),
+        }
+      : {}),
     ...((def.totalFields ?? []).length > 0 ? { totals } : {}),
     ...(listFacetFields(def).length > 0 ? { facets } : {}),
     groups,

@@ -156,7 +156,7 @@ export function isPointBounds(value: FilterBounds): boolean {
   return value.min !== null && value.min === value.max;
 }
 
-function all(conditions: Condition[]): Condition {
+export function all(conditions: Condition[]): Condition {
   const flat = conditions.flatMap((condition) =>
     condition.type === "and" ? condition.conditions : [condition],
   );

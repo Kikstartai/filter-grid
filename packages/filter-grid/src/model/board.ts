@@ -7,7 +7,8 @@ import {
   type GridRow,
 } from "./grid-def.ts";
 import { listFieldFilters, type QueryState } from "./query-state.ts";
-import type { DataSourceCapabilities } from "./capabilities.ts";
+import { isTransitionAllowed } from "./edits.ts";
+import { createAbortable } from "./load.ts";
 import { listKeptValues } from "./match-row.ts";
 import { isCombineOr } from "./capabilities.ts";
 import { listFixedValues } from "./operators.ts";
@@ -16,10 +17,12 @@ import { createQueryStore, type QueryStore } from "./query-store.ts";
 import { isManualOrder, listManualOrder } from "./reorder.ts";
 import { listLaneWrites, planRowMove } from "./row-move.ts";
 import { createRowStore, type RowStore } from "./row-store.ts";
-import { SourceError } from "./problems.ts";
+import { SourceError, toProblem, type Problem } from "./problems.ts";
 import { createStore } from "./store.ts";
 
 export const LANE_PAGE_SIZE = 50;
+
+const NO_ROWS: GridRow[] = [];
 
 export interface BoardMove {
   id: string;
@@ -39,6 +42,7 @@ export interface BoardLaneState {
 export interface BoardState {
   lanes: Map<string, BoardLaneState>;
   transitions: [string, string][] | null;
+  problem: Problem | null;
 }
 
 export interface BoardStore {
@@ -101,15 +105,17 @@ function loadTransitions(source: DataSource, def: BaseGridDef): TransitionLoad {
   return load;
 }
 
+// A board reads every lane's first rows in one request, so without a laneRows function it is unavailable rather than one request per lane.
 export function getLaneQueries(
   def: BaseGridDef,
   query: QueryState,
-  capabilities: DataSourceCapabilities,
+  source: Pick<DataSource, "capabilities" | "features">,
 ): Map<string, QueryState> | null {
   const field = getLaneField(def);
-  if (!field?.options) {
+  if (!field?.options || !source.features.laneRows) {
     return null;
   }
+  const { capabilities } = source;
   const own = listFieldFilters(query, field.key);
   const others = query.filters.filter((filter) => filter.field !== field.key);
   const statuses = listKeptValues(field, own, listFixedValues(field) ?? []);
@@ -153,6 +159,14 @@ function readLaneCount(
   return found ? { count: found.count, capped: found.capped } : null;
 }
 
+// An application's own lane functions are handed the board's query without any lane's filter, since each answers every lane.
+function withoutLaneFilter(def: BaseGridDef, query: QueryState): QueryState {
+  return {
+    ...query,
+    filters: query.filters.filter((filter) => filter.field !== def.laneField),
+  };
+}
+
 // One count grouped by the lane field answers every lane, so the board asks once per change however many lanes it shows.
 function createLaneCounts(
   def: BaseGridDef,
@@ -160,21 +174,13 @@ function createLaneCounts(
   laneStore: QueryStore | undefined,
   lanes: string[],
 ): QueryResource<LaneCount[] | null> | null {
-  const field = def.laneField;
-  if (!source.features.laneCounts || !laneStore || field === undefined) {
+  if (!source.features.laneCounts || !laneStore) {
     return null;
   }
   return createQueryResource<LaneCount[] | null>(
     laneStore,
     (query, signal) =>
-      source.fetchLaneCounts(
-        {
-          ...query,
-          filters: query.filters.filter((filter) => filter.field !== field),
-        },
-        lanes,
-        signal,
-      ),
+      source.fetchLaneCounts(withoutLaneFilter(def, query), lanes, signal),
     { initial: null, keepResult: true },
   );
 }
@@ -200,28 +206,82 @@ export function createBoardStore(
   laneQueries: Map<string, QueryState>,
   transitions: [string, string][] | null = null,
 ): BoardStore {
+  const lanes = [...laneQueries.keys()];
+  const laneStores = new Map(
+    [...laneQueries].map(([lane, query]) => [
+      lane,
+      createQueryStore(def, source.capabilities, query, "board"),
+    ]),
+  );
+  const [firstStore] = laneStores.values();
   const rowStores = new Map<string, RowStore>();
-  const laneStores = [...laneQueries].map(([lane, query]) => {
-    const laneStore = createQueryStore(
-      def,
-      source.capabilities,
-      query,
-      "board",
-    );
-    rowStores.set(lane, createRowStore(laneStore, source, LANE_PAGE_SIZE));
-    return laneStore;
-  });
-  const counts = createLaneCounts(def, source, laneStores[0], [
-    ...laneQueries.keys(),
-  ]);
+  const unwatch = new Map<string, () => void>();
+  const begin = createAbortable();
+  const counts = createLaneCounts(def, source, firstStore, lanes);
+  let problem: Problem | null = null;
+  let reading: string[] | null = null;
   const readLanes = () => {
     const counted = counts?.getState().result ?? null;
     return new Map<string, BoardLaneState>(
-      [...rowStores].map(([lane, rowStore]) => {
-        const { rows, hasNext } = rowStore.getState();
-        return [lane, { rows, hasNext, count: readLaneCount(counted, lane) }];
+      lanes.map((lane) => {
+        const held = rowStores.get(lane)?.getState();
+        return [
+          lane,
+          {
+            rows: held?.rows ?? NO_ROWS,
+            hasNext: held?.hasNext ?? problem === null,
+            count: readLaneCount(counted, lane),
+          },
+        ];
       }),
     );
+  };
+  // One request reads the first page of the lanes asked for and of every lane not read yet; each lane then pages on through its own row store.
+  const loadLanes = async (asked: string[]) => {
+    if (!firstStore) {
+      return;
+    }
+    const wanted = lanes.filter(
+      (lane) => asked.includes(lane) || !rowStores.has(lane),
+    );
+    const controller = begin();
+    reading = wanted;
+    try {
+      const pages = await source.fetchLaneRows(
+        withoutLaneFilter(def, firstStore.getQuery()),
+        wanted,
+        LANE_PAGE_SIZE,
+        controller.signal,
+      );
+      if (controller.signal.aborted) {
+        return;
+      }
+      for (const page of pages) {
+        const laneStore = laneStores.get(page.lane);
+        if (laneStore) {
+          const rowStore = createRowStore(
+            laneStore,
+            source,
+            LANE_PAGE_SIZE,
+            page,
+          );
+          unwatch.get(page.lane)?.();
+          rowStores.set(page.lane, rowStore);
+          unwatch.set(page.lane, rowStore.watch(followLanes));
+        }
+      }
+      problem = null;
+    } catch (error) {
+      if (controller.signal.aborted) {
+        return;
+      }
+      problem = toProblem(error);
+    } finally {
+      if (!controller.signal.aborted) {
+        reading = null;
+      }
+    }
+    followLanes();
   };
   const recount = () => {
     if (started) {
@@ -231,6 +291,7 @@ export function createBoardStore(
   const store = createStore<BoardState>({
     lanes: readLanes(),
     transitions: transitions ?? transitionLoads.get(source)?.value ?? null,
+    problem: null,
   });
   let started = false;
   const [first] = laneQueries.values();
@@ -240,9 +301,12 @@ export function createBoardStore(
     isManualOrder(def, first);
 
   const followLanes = () => {
-    const lanes = readLanes();
-    if (!sameLanes(store.get().lanes, lanes)) {
-      store.set({ ...store.get(), lanes });
+    const next = readLanes();
+    if (
+      !sameLanes(store.get().lanes, next) ||
+      store.get().problem !== problem
+    ) {
+      store.set({ ...store.get(), lanes: next, problem });
     }
   };
 
@@ -259,7 +323,7 @@ export function createBoardStore(
     subscribe: (listener) => {
       if (!started) {
         started = true;
-        rowStores.forEach((rowStore) => rowStore.subscribe(followLanes));
+        void loadLanes(lanes);
         counts?.subscribe(followLanes);
         if (!transitions) {
           void followTransitions();
@@ -269,9 +333,7 @@ export function createBoardStore(
     },
     loadMore: (lane) => rowStores.get(lane)?.loadMore(),
     canMove: (from, to) =>
-      (store.get().transitions ?? []).some(
-        ([start, end]) => start === from && end === to,
-      ),
+      isTransitionAllowed(store.get().transitions ?? [], from, to),
     reorderable,
     move: async ({ id, from, to, index, after = null, before = null }) => {
       const ordered = reorderable && (after !== null || before !== null);
@@ -303,13 +365,12 @@ export function createBoardStore(
             )
           : await source.changeLane(listLaneWrites(def, row, to));
       } catch (error) {
-        // A refused move may mean the ranks or lanes the browser holds are stale, so both lanes are read again rather than trusted.
+        // A refused move may mean the ranks or lanes the browser holds are stale, so both lanes are read again, in one request, rather than trusted.
         if (
           ordered ||
           (error instanceof SourceError && error.code === "move_conflict")
         ) {
-          rowStores.get(from)?.reload();
-          target.reload();
+          void loadLanes([from, to]);
           recount();
         }
         throw error;
@@ -324,9 +385,15 @@ export function createBoardStore(
           .filter((item) => item !== updated)
           .map((item) => [readRowKey(def, item), item]),
       );
-      rowStores.forEach((rowStore) => rowStore.patchRows(patches));
-      rowStores.get(from)?.removeRow(id);
-      target.insertRow(index, updated);
+      // A refused move may have swapped in fresh lane stores meanwhile, so the moved row goes to the stores held now, and a lane read still in flight, which may predate this write, is read again.
+      rowStores.forEach((rowStore) => {
+        rowStore.patchRows(patches);
+        rowStore.removeRow(id);
+      });
+      rowStores.get(to)?.insertRow(index, updated);
+      if (reading) {
+        void loadLanes([...reading, from, to]);
+      }
       if (from !== to) {
         recount();
       }

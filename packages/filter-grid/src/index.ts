@@ -46,6 +46,8 @@ export type {
   GridFeature,
   LaneCount,
   LaneCountsInput,
+  LanePage,
+  LaneRowsInput,
   GridFeatures,
   GridFunctions,
   GridSourceOptions,
@@ -337,6 +339,7 @@ export {
   listFacetQueryFields,
   buildGroupsQuery,
   buildLaneCountsQuery,
+  buildLaneRowsQuery,
   buildOptionsQuery,
   buildRowsQuery,
   buildTotalsQuery,
@@ -353,6 +356,7 @@ export {
   toBucketValue,
   toCountResult,
   toLaneCounts,
+  toLanePages,
   toPageResult,
   validateExportCount,
   type Bucket,
@@ -363,6 +367,7 @@ export {
   type FacetsQuery,
   type GroupsQuery,
   type LaneCountsQuery,
+  type LaneRowsQuery,
   type OptionsQuery,
   type RowsQuery,
   type TotalsQuery,
@@ -391,11 +396,13 @@ export {
 } from "./model/cell-value.ts";
 export {
   validateFilterOps,
+  INTEGER,
   isValidFieldValue,
   isValidSearchValue,
   SEARCH_MAX_LENGTH,
   SEARCH_MIN_LENGTH,
   validateQueryValues,
+  UUID,
 } from "./model/query-validate.ts";
 export {
   createRowStore,
@@ -425,15 +432,28 @@ export {
   readRowRank,
 } from "./model/reorder.ts";
 export {
-  isMoveWriteChange,
   listLaneWrites,
   normalizeMoveId,
-  normalizeMoveWrites,
-  normalizeRowKey,
   normalizeRowMove,
   planRowMove,
   type HeldRows,
 } from "./model/row-move.ts";
+export {
+  evaluateMoveChecks,
+  isMoveKey,
+  isMoveWriteChange,
+  isPlannedRank,
+  MOVE_CHECKS,
+  MOVE_WRITES_MAX,
+  normalizeRowKey,
+  RANK_MAGNITUDE_MAX,
+  RANK_MAGNITUDE_MIN,
+  resolveMoveKeyType,
+  toMoveProblem,
+  type MoveCheck,
+  type MoveKeyType,
+  type MoveTest,
+} from "./model/move-check.ts";
 export { orderRows, sortRows } from "./model/sort-rows.ts";
 export {
   createEmitter,

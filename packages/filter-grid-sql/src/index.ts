@@ -6,6 +6,7 @@ export {
   listGridOptions,
   listGridPage,
   listGridTotals,
+  listLaneRows,
   QUERY_CANCELED,
   type SqlEditOptions,
   type SqlExecutor,
@@ -20,6 +21,10 @@ export {
 export {
   buildMoveSql,
   buildTransitionsSql,
+  printMoveFunctionSql,
+  readMoveResult,
+  type MoveFunctionOptions,
+  type MoveResultRow,
   type SqlTransitions,
 } from "./sql-moves.ts";
 export {

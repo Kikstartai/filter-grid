@@ -431,3 +431,28 @@ describe("the memory grid functions", () => {
     );
   });
 });
+
+describe("lane reads under Match any", () => {
+  test("the lanes asked for are ANDed with the query's other filters, which keep their Match any", async () => {
+    const source = createMemoryDataSource(TEST_DEF, ROWS);
+    const signal = new AbortController().signal;
+    const query: QueryState = {
+      ...defaultQuery(TEST_DEF),
+      combine: "or",
+      filters: [
+        { field: "region", op: "in", values: ["north"] },
+        { field: "name", op: "contains", value: "Smith" },
+        { field: "status", op: "in", values: ["done"] },
+      ],
+    };
+    const expected = ROWS.filter(
+      (row) =>
+        row.status === "open" &&
+        (row.region === "north" || String(row.name).startsWith("Smith")),
+    ).length;
+    const [counted] = await source.fetchLaneCounts(query, ["open"], signal);
+    expect(counted.count).toBe(expected);
+    const [page] = await source.fetchLaneRows(query, ["open"], 1000, signal);
+    expect(page.rows).toHaveLength(expected);
+  });
+});

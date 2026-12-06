@@ -4,6 +4,7 @@ import {
   buildFacetsQuery,
   buildGroupsQuery,
   buildLaneCountsQuery,
+  buildLaneRowsQuery,
   buildOptionsQuery,
   buildRowsQuery,
   buildTotalsQuery,
@@ -14,7 +15,6 @@ import {
   isValidFieldValue,
   listAllTransitions,
   listEditableFields,
-  normalizeMoveWrites,
   normalizeRowKey,
   listFacetFields,
   listFacetQueryFields,
@@ -25,6 +25,7 @@ import {
   toCountResult,
   toGroupValue,
   toLaneCounts,
+  toLanePages,
   toPageResult,
   validateCellEdit,
   validateEditBatch,
@@ -42,6 +43,8 @@ import {
   type GroupsResult,
   type LaneCount,
   type LaneCountsInput,
+  type LanePage,
+  type LaneRowsInput,
   type OptionSearch,
   type PageResult,
   type QueryState,
@@ -58,7 +61,9 @@ import {
   printExportSql,
   printFacetSql,
   printGroupSql,
+  groupLaneRows,
   printLaneCountsSql,
+  printLaneRowsSql,
   printOptionsSql,
   printRowsSql,
   printTotalsSql,
@@ -141,6 +146,17 @@ export async function listLaneCounts(
     counted,
     new Map(rows.map((row) => [String(row.lane), Number(row.count)])),
   );
+}
+
+export async function listLaneRows(
+  def: SqlGridDef,
+  execute: SqlExecutor,
+  { lanes, limit, ...query }: LaneRowsInput,
+  signal?: AbortSignal,
+): Promise<LanePage[]> {
+  const read = buildLaneRowsQuery(def, query, lanes, limit);
+  const rows = await execute<GridRow>(printLaneRowsSql(def, read), signal);
+  return toLanePages(def, query, read, groupLaneRows(rows));
 }
 
 export async function listGridTotals(
@@ -350,11 +366,10 @@ async function writeSqlMove(
   edit: SqlEditOptions,
   given: MoveWrite[],
 ): Promise<GridRow[]> {
-  const writes = normalizeMoveWrites(def, given);
   const [result] = await execute<MoveResultRow>(
-    buildMoveSql(def, writes, edit.transitions ?? null),
+    buildMoveSql(def, given, edit.transitions ?? null),
   );
-  return readMoveResult(result, writes);
+  return readMoveResult(result);
 }
 
 async function saveSqlEdits(
@@ -446,6 +461,8 @@ export function createSqlSource(
             { lanes, ...query }: LaneCountsInput,
             signal: AbortSignal,
           ) => listLaneCounts(def, execute, query, lanes, signal),
+          laneRows: (input: LaneRowsInput, signal: AbortSignal) =>
+            listLaneRows(def, execute, input, signal),
         }
       : {}),
     ...(hasTotals

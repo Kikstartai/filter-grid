@@ -329,7 +329,7 @@ describe("the actions", () => {
       </StaticFilterGridProvider>,
     );
     const grid = createGridSource(DEF, counting);
-    const lanes = getLaneQueries(DEF, BASE, grid.capabilities);
+    const lanes = getLaneQueries(DEF, BASE, grid);
     const board = createBoardStore(DEF, grid, lanes ?? new Map());
     board.subscribe(() => undefined);
     await new Promise((resolve) => setTimeout(resolve, 10));

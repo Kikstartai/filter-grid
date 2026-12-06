@@ -7,7 +7,9 @@ import {
   createGridSource,
   defaultQuery,
   listSortableFields,
+  type DataSource,
   type Filter,
+  type LanePage,
   type QueryState,
 } from "@kikstart/filter-grid";
 
@@ -16,6 +18,7 @@ import { createPostgrestSource } from "@kikstart/filter-grid-postgrest";
 import {
   ORDERS_GRID_DEF,
   ORDERS_LANE_FIELD,
+  ORDERS_LANES,
   ORDERS_RELATION,
 } from "../src/core/orders/orders-grid-def";
 import { ORDERS_SERVER_DEF } from "../src/core/orders/orders-server-def";
@@ -24,7 +27,9 @@ import { signAnonymousToken } from "../src/lib/data-api-token";
 import { type SqlGridDef } from "@kikstart/filter-grid-sql";
 import { callGrid } from "./grid-call";
 import {
+  createSqlSource,
   getGridCount,
+  listLaneRows,
   listFacetCounts,
   listGridGroups,
   listGridPage,
@@ -103,6 +108,96 @@ describe("the capped count", () => {
     ).fetchCount(query, false, new AbortController().signal);
     expect(viaSql).toEqual({ count: 10_000, capped: true });
     expect(viaApi).toEqual(viaSql);
+  });
+});
+
+describe("the board's lane rows", () => {
+  const lanes = ["completed", "shipped", "paid", "pending", "cancelled"];
+  const queries: QueryState[] = [
+    { ...BASE, sort: [{ field: "rank", direction: "asc" }] },
+    {
+      ...BASE,
+      filters: [anyOf("region", "gauteng"), anyOf(ORDERS_LANE_FIELD, "paid")],
+      sort: [{ field: "shipped_at", direction: "desc" }],
+    },
+    {
+      ...BASE,
+      filters: [{ field: "total", op: "gt", value: "1000" }],
+      sort: [{ field: "item_count", direction: "asc" }],
+    },
+  ];
+
+  test(
+    "one statement and one Data API read give every lane the page its own rows query gives, with the same cursor",
+    async () => {
+      const fields = ORDERS_GRID_DEF.fields.map((field) =>
+        field.key === "shipped_at" ? { ...field, sortable: true } : field,
+      );
+      const sqlDef: SqlGridDef = { ...OPEN, fields };
+      const apiDef = { ...ORDERS_GRID_DEF, fields };
+      const sql = createGridSource(sqlDef, createSqlSource(sqlDef, execute));
+      const { token } = await signAnonymousToken();
+      const api = createGridSource(
+        apiDef,
+        createPostgrestSource(apiDef, createDataApiClient(token), {
+          relation: ORDERS_RELATION,
+          lanes: ORDERS_LANES,
+        }),
+      );
+      const signal = new AbortController().signal;
+      const readLanes = (source: DataSource, query: QueryState) =>
+        Promise.all([
+          source.fetchLaneRows(query, lanes, 20, signal),
+          Promise.all(
+            lanes.map(async (lane) => ({
+              lane,
+              ...(await source.fetchPage(
+                {
+                  ...query,
+                  filters: [
+                    ...query.filters.filter(
+                      (filter) => filter.field !== ORDERS_LANE_FIELD,
+                    ),
+                    anyOf(ORDERS_LANE_FIELD, lane),
+                  ],
+                },
+                20,
+                signal,
+              )),
+            })),
+          ),
+        ]);
+      const ids = (pages: LanePage[]) =>
+        pages.map((page) => ({
+          lane: page.lane,
+          ids: page.rows.map((row) => row.id),
+          more: page.nextCursor !== null,
+        }));
+      for (const query of queries) {
+        calls.length = 0;
+        const [viaSql, sqlLanes] = await readLanes(sql, query);
+        expect(calls).toHaveLength(1 + lanes.length);
+        const [viaApi, apiLanes] = await readLanes(api, query);
+        expect(viaSql).toEqual(sqlLanes);
+        expect(viaApi).toEqual(apiLanes);
+        expect(ids(viaApi)).toEqual(ids(viaSql));
+        expect(viaSql.some((page) => page.rows.length > 0)).toBe(true);
+      }
+    },
+    SLOW,
+  );
+
+  test("the lane rows statement reads each lane through an index and never scans the table", async () => {
+    calls.length = 0;
+    await listLaneRows(OPEN, execute, { ...queries[0], lanes, limit: 51 });
+    const [sql] = calls;
+    const { rows } = await client.query<{ "QUERY PLAN": string }>(
+      `EXPLAIN ${sql.text}`,
+      sql.values,
+    );
+    const plan = rows.map((row) => row["QUERY PLAN"]).join("\n");
+    expect(plan).toContain("orders_status_code__rank");
+    expect(plan.includes("Seq Scan on orders")).toBe(false);
   });
 });
 

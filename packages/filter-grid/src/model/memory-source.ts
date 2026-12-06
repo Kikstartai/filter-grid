@@ -42,6 +42,7 @@ import {
   buildFacetsQuery,
   buildGroupsQuery,
   buildLaneCountsQuery,
+  buildLaneRowsQuery,
   buildOptionsQuery,
   buildRowsQuery,
   buildTotalsQuery,
@@ -51,14 +52,15 @@ import {
   toBucketValue,
   toCountResult,
   toLaneCounts,
+  toLanePages,
   toPageResult,
   validateExportCount,
   type BucketKey,
   type GroupsQuery,
   type OptionsQuery,
 } from "./query-object.ts";
-import { numberRows, readRowRank, type MoveWrite } from "./reorder.ts";
-import { isMoveWriteChange, normalizeMoveWrites } from "./row-move.ts";
+import { evaluateMoveChecks, isMoveWriteChange } from "./move-check.ts";
+import { numberRows, type MoveWrite } from "./reorder.ts";
 import { orderRows } from "./sort-rows.ts";
 import { compareText, foldCase } from "./text-order.ts";
 
@@ -198,19 +200,6 @@ function listMemoryGroups(
   return { groups, truncated: ranked.length > query.limit };
 }
 
-// A lane move is allowed when the transitions hold its step; staying in the lane is no step.
-function validateLaneMove(
-  transitions: [string, string][],
-  from: GridValue,
-  to: string,
-): SourceError | null {
-  const known = String(from ?? "");
-  if (known === to || transitions.some(([a, b]) => a === known && b === to)) {
-    return null;
-  }
-  return new SourceError("transition_refused", { to });
-}
-
 interface Selection {
   source: GridRow[];
   query: QueryState;
@@ -285,37 +274,9 @@ function createRowsFunctions(
     return (selected as Selection).rows;
   };
   const applyWrites = (given: MoveWrite[]): GridRow[] => {
-    const writes = normalizeMoveWrites(def, given);
     const byId = new Map(rows.map((row) => [readRowKey(def, row), row]));
-    const [first] = writes;
-    if (!byId.has(first.id)) {
-      throw new SourceError("unknown_row", { id: first.id });
-    }
-    const stale = writes.some((write) => {
-      const row = byId.get(write.id);
-      return (
-        !row ||
-        (reorderField !== undefined &&
-          readRowRank(row, reorderField) !== write.expected)
-      );
-    });
-    if (stale) {
-      throw new SourceError("move_conflict");
-    }
+    const writes = evaluateMoveChecks(def, given, byId, transitions);
     const lane = def.laneField;
-    for (const write of writes) {
-      const refused =
-        lane !== undefined && write.lane !== undefined
-          ? validateLaneMove(
-              transitions,
-              byId.get(write.id)?.[lane] ?? null,
-              write.lane,
-            )
-          : null;
-      if (refused) {
-        throw refused;
-      }
-    }
     const changed = writes.filter(isMoveWriteChange).map((write) => ({
       ...byId.get(write.id),
       ...(reorderField === undefined ? {} : { [reorderField]: write.rank }),
@@ -348,6 +309,19 @@ function createRowsFunctions(
         tally.set(lane, (tally.get(lane) ?? 0) + 1);
       }
       return toLaneCounts(counted, tally);
+    },
+    laneRows: async ({ lanes, limit, ...query }) => {
+      const read = buildLaneRowsQuery(def, query, lanes, limit);
+      const byLane = new Map<string, GridRow[]>();
+      for (const row of orderRows(def, keep(read.where), read.order)) {
+        const lane = String(row[read.lane] ?? "");
+        const held = byLane.get(lane) ?? [];
+        if (held.length <= read.limit) {
+          held.push(row);
+          byLane.set(lane, held);
+        }
+      }
+      return toLanePages(def, query, read, byLane);
     },
     totals: async (query) => {
       const totalled = buildTotalsQuery(def, query);
@@ -469,6 +443,7 @@ function createPendingFunctions(
     rows: async (...args) => (await ready).rows(...args),
     count: async (...args) => (await ready).count(...args),
     laneCounts: async (...args) => (await ready).laneCounts(...args),
+    laneRows: async (...args) => (await ready).laneRows(...args),
     totals: async (...args) => (await ready).totals(...args),
     facets: async (...args) => (await ready).facets(...args),
     options: async (...args) => (await ready).options(...args),

@@ -528,7 +528,7 @@ function BoardLanes({
       detailFields={detailFields}
       onMove={onMove}
       canMove={boardStore.canMove}
-      message={error}
+      message={error ?? (state.problem && formatGridProblem(state.problem))}
     />
   );
 }
@@ -537,7 +537,7 @@ export function StatusBoard(props: StatusBoardProps) {
   const { def, source } = useFilterGridMeta();
   const format = useFormat();
   const query = useQueryState();
-  const queries = getLaneQueries(def, query, source.capabilities);
+  const queries = getLaneQueries(def, query, source);
   if (!queries) {
     return (
       <p className="qg-notice" data-board-state="unavailable">

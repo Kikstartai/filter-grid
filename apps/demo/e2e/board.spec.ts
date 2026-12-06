@@ -150,6 +150,41 @@ test("the board refuses a move the transitions do not allow", async ({
   expect(await laneCounts(page)).toEqual(before);
 });
 
+test("journey 7: the layout switch reads every lane's first page in one request, and scrolling one lane to its end reads only that lane's next page", async ({
+  page,
+}) => {
+  const lanes: string[] = [];
+  const pages: string[] = [];
+  page.on("request", (request) => {
+    const url = decodeURIComponent(request.url());
+    if (url.includes("/order_statuses?") && url.includes("rows:orders_grid")) {
+      lanes.push(url);
+    }
+    if (url.includes("/orders_grid?") && /[?&]limit=/.test(url)) {
+      pages.push(url);
+    }
+  });
+  await open(page, "/orders?f.channel.in=phone");
+  await page.locator('[data-part=layout-switch] [data-layout="board"]').click();
+  await expect(page.locator("[data-column]")).toHaveCount(7);
+  const cards = page.locator('[data-column="pending"] [data-card]');
+  await expect(cards.first()).toBeVisible();
+  expect(lanes).toHaveLength(1);
+  const first = await cards.count();
+  pages.length = 0;
+  await cards.first().hover();
+  await expect
+    .poll(async () => {
+      await page.mouse.wheel(0, 2000);
+      return pages.length;
+    })
+    .toBeGreaterThan(0);
+  expect(lanes).toHaveLength(1);
+  expect(pages).toHaveLength(1);
+  expect(pages[0]).toContain('status_code.in.("pending")');
+  await expect.poll(() => cards.count()).toBeGreaterThan(first);
+});
+
 test("on the whole table a lane over the cap shows a capped count", async ({
   page,
 }) => {

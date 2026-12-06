@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { createBoardStore, getLaneQueries, type BoardStore } from "./board.ts";
-import type { DataSource } from "./data-source.ts";
+import { ALL_FEATURES, type DataSource } from "./data-source.ts";
 import type { BaseGridDef, GridRow } from "./grid-def.ts";
 import { settle, TEST_DEF } from "./grid-def.fixture.ts";
 import { listGridCapabilities } from "./capabilities.ts";
@@ -35,7 +35,7 @@ function listLaneIds(board: BoardStore): Record<string, string[]> {
 }
 
 async function openBoard(source: DataSource): Promise<BoardStore> {
-  const queries = getLaneQueries(DEF, BASE, source.capabilities);
+  const queries = getLaneQueries(DEF, BASE, source);
   const board = createBoardStore(DEF, source, queries ?? new Map(), [
     ["open", "done"],
     ["done", "open"],
@@ -55,18 +55,20 @@ describe("manual order in lanes", () => {
       ...BASE,
       sort: [{ field: "total", direction: "asc" as const }],
     };
-    const queries = getLaneQueries(DEF, sorted, listGridCapabilities(DEF));
+    const queries = getLaneQueries(DEF, sorted, {
+      capabilities: listGridCapabilities(DEF),
+      features: ALL_FEATURES,
+    });
     expect(queries?.get("open")?.sort).toEqual([
       { field: "rank", direction: "asc" },
     ]);
   });
 
   test("a def with no reorder field keeps the default sort on a server grid", () => {
-    const queries = getLaneQueries(
-      TEST_DEF,
-      BASE,
-      listGridCapabilities(TEST_DEF),
-    );
+    const queries = getLaneQueries(TEST_DEF, BASE, {
+      capabilities: listGridCapabilities(TEST_DEF),
+      features: ALL_FEATURES,
+    });
     expect(queries?.get("open")?.sort).toEqual(TEST_DEF.defaultSort);
   });
 
@@ -76,7 +78,10 @@ describe("manual order in lanes", () => {
     const plain = createBoardStore(
       TEST_DEF,
       createMemoryDataSource(TEST_DEF, ROWS),
-      getLaneQueries(TEST_DEF, BASE, listGridCapabilities(DEF)) ?? new Map(),
+      getLaneQueries(TEST_DEF, BASE, {
+        capabilities: listGridCapabilities(DEF),
+        features: ALL_FEATURES,
+      }) ?? new Map(),
     );
     expect(plain.reorderable).toBe(false);
   });

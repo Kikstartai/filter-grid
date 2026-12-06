@@ -1,5 +1,6 @@
 import type { DataSource, GroupHeader, LaneCount } from "./data-source.ts";
 import type { BaseGridDef, GridRow } from "./grid-def.ts";
+import { MOVE_WRITES_MAX } from "./move-check.ts";
 import { SourceError } from "./problems.ts";
 import { BLANK_GROUP } from "./query-object.ts";
 import type { Filter, QueryState } from "./query-state.ts";
@@ -283,6 +284,7 @@ export interface ConformanceCase {
   groups?: ConformanceGroup[];
   facets?: { field: string; buckets: ConformanceFacet[] };
   laneCounts?: LaneCount[];
+  laneRows?: { limit: number; lanes: ConformanceLane[] };
   weight?: number;
   move?: MoveWrite[];
   laneChange?: MoveWrite[];
@@ -298,8 +300,16 @@ export interface ConformanceResult {
   groups?: ConformanceGroup[];
   facets?: ConformanceFacet[];
   laneCounts?: LaneCount[];
+  laneRows?: ConformanceLane[];
   problem?: ConformanceProblem;
   held?: ConformanceHeld[];
+}
+
+// A lane's first page comes from the one lane rows request, the rest from paging that lane on from its cursor.
+export interface ConformanceLane {
+  lane: string;
+  first: number[];
+  rest: number[];
 }
 
 export interface ConformanceHeld {
@@ -806,19 +816,77 @@ export const CONFORMANCE_CASES: ConformanceCase[] = [
     ],
   },
   {
+    name: "one request reads every lane's first page under the other filters, and each lane pages on past its blanks from its own cursor",
+    query: {
+      ...where(
+        { field: "status", op: "in", values: ["open"] },
+        { field: "name", op: "contains", value: "o" },
+      ),
+      sort: [{ field: "note", direction: "desc" }],
+    },
+    laneRows: {
+      limit: 1,
+      lanes: [
+        { lane: "open", first: [8], rest: [5] },
+        { lane: "paid", first: [2], rest: [7] },
+        { lane: "shipped", first: [6], rest: [] },
+      ],
+    },
+  },
+  {
     name: "a move with no writes is an invalid value",
     query: {},
     move: [],
     problem: { code: "invalid_value", params: { field: "writes" } },
   },
   {
-    name: "a move that writes one row twice is an invalid id",
+    name: "a move longer than core ever plans is an invalid value",
+    query: {},
+    move: Array.from({ length: MOVE_WRITES_MAX + 1 }, (_, at) => ({
+      id: String(at + 1),
+      expected: at + 1,
+      rank: at + 1,
+    })),
+    problem: { code: "invalid_value", params: { field: "writes" } },
+  },
+  {
+    name: "a move to a rank that does not print back exactly from a double is an invalid value",
+    query: {},
+    move: [{ id: "1", expected: 1, rank: 0.1 + 0.2 }],
+    problem: { code: "invalid_value", params: { field: "writes" } },
+  },
+  {
+    name: "a move that writes no rank to a reorder field is an invalid value",
+    query: {},
+    laneChange: [{ id: "1", expected: 1, rank: null, lane: "paid" }],
+    problem: { code: "invalid_value", params: { field: "writes" } },
+  },
+  {
+    name: "a move that writes one row twice, under two spellings of its key, is an invalid id",
     query: {},
     move: [
       { id: "1", expected: 1, rank: 4.5 },
-      { id: "1", expected: 1, rank: 4.6 },
+      { id: "001", expected: 1, rank: 4.6 },
     ],
     problem: { code: "invalid_value", params: { field: "id" } },
+  },
+  {
+    name: "a move of a row whose id cannot be a key is refused as unknown_row",
+    query: {},
+    move: [
+      { id: "x", expected: 1, rank: 4.5 },
+      { id: "y", expected: 2, rank: 4.6 },
+    ],
+    problem: { code: "unknown_row", params: { id: "x" } },
+  },
+  {
+    name: "a move beside a row whose id cannot be a key is refused as move_conflict",
+    query: {},
+    move: [
+      { id: "1", expected: 1, rank: 4.5 },
+      { id: "y", expected: 2, rank: 4.6 },
+    ],
+    problem: { code: "move_conflict", params: {} },
   },
   {
     name: "a move of a row that is not there is refused as unknown_row",
@@ -905,9 +973,10 @@ async function listAllIds(
   source: DataSource,
   query: QueryState,
   signal: AbortSignal,
+  from: string | null = null,
 ): Promise<number[]> {
   const ids: number[] = [];
-  let cursor: string | null = null;
+  let cursor = from;
   do {
     const page = await source.fetchPage(
       { ...query, cursor },
@@ -967,6 +1036,9 @@ export function resolveConformanceResult(
   if (item.laneCounts) {
     return { laneCounts: item.laneCounts };
   }
+  if (item.laneRows) {
+    return { laneRows: item.laneRows.lanes };
+  }
   if (item.groups) {
     return { groups: sortConformanceGroups(item.groups) };
   }
@@ -1017,6 +1089,43 @@ async function runMove(
   }
 }
 
+async function listLaneRows(
+  source: DataSource,
+  query: QueryState,
+  asked: NonNullable<ConformanceCase["laneRows"]>,
+  signal: AbortSignal,
+): Promise<ConformanceLane[]> {
+  const lane = CONFORMANCE_DEF.laneField as string;
+  const others = query.filters.filter((filter) => filter.field !== lane);
+  const pages = await source.fetchLaneRows(
+    query,
+    asked.lanes.map((item) => item.lane),
+    asked.limit,
+    signal,
+  );
+  return Promise.all(
+    pages.map(async (page) => ({
+      lane: page.lane,
+      first: page.rows.map((row) => Number(row.id)),
+      rest:
+        page.nextCursor === null
+          ? []
+          : await listAllIds(
+              source,
+              {
+                ...query,
+                filters: [
+                  ...others,
+                  { field: lane, op: "in", values: [page.lane] },
+                ],
+              },
+              signal,
+              page.nextCursor,
+            ),
+    })),
+  );
+}
+
 async function runRead(
   source: DataSource,
   item: ConformanceCase,
@@ -1039,6 +1148,11 @@ async function runRead(
         item.laneCounts.map((count) => count.lane),
         signal,
       ),
+    };
+  }
+  if (item.laneRows) {
+    return {
+      laneRows: await listLaneRows(source, query, item.laneRows, signal),
     };
   }
   if (item.groups) {

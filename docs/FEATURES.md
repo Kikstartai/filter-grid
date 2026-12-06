@@ -80,7 +80,7 @@ The library owns no data access. A client grid is given rows and does everything
 
 ### Board
 
-- **One lane per value.** Each value of the lane field is a lane with its own paged, virtualised list of cards and its own count when the application supplies `laneCounts`; one request counts every lane.
+- **One lane per value.** Each value of the lane field is a lane with its own paged, virtualised list of cards and its own count when the application supplies `laneCounts`; one request reads every lane's first cards (`laneRows`) and one counts every lane.
 - **Move a card.** Drag it, or move it by keyboard, to another lane; it moves at once, is saved through the application's hook and goes back if refused.
 - **Allowed moves.** The application's transitions decide which lanes a card may go to; the others are skipped.
 - **Order within a lane.** On a grid with a manual order, drag a card, or move it by keyboard, to its place in the lane; the place is written by the application's reorder callback, and a move into another lane goes through its change callback first. When the rows changed under a move, both lanes reload and say so.
@@ -183,7 +183,7 @@ Text cells edit today. The design, the keys and the plan for the other editors a
 The orders grid in the demo is the reference for a server grid, and the storefront for a server-rendered one. Both use the library's ready-made sources; the database rules are the demo's.
 
 - **The orders grid reads the Neon Data API.** `createPostgrestSource` reads the `orders_grid` view from the browser with a short anonymous token the demo signs; the API checks it against the demo's JWKS.
-- **The database decides what the browser may do.** The anonymous role reads the grid's views and calls two security-definer move functions, which refuse a lane the transitions do not allow with `transition_refused`.
+- **The database decides what the browser may do.** The anonymous role reads the grid's views and calls one security-definer move function, generated from the orders def by the SQL package, which refuses a lane the transitions do not allow with `transition_refused`.
 - **The storefront works without script.** Its first page is read on the server with `createSqlSource` under a read-only role and rendered as HTML with a `rel="next"` link; with script, Load more and the category facets fetch `/api/storefront/rows` and `/api/storefront/facets` by GET from the same SQL source, sending the query in the URL format. A query the SQL source refuses answers 400 with its problem; a timeout answers 504.
 - **A statement timeout.** A statement the database cancels is refused as `query_timeout` on both sources, while a request the browser drops is cancelled quietly. Every filter and sort the def offers runs; the timeout, not an index list, says what is too expensive.
 - **Keyset everywhere.** Both sources page by the sort columns and the key; each cursor belongs to the source that wrote it.

@@ -6,7 +6,22 @@ import {
   type GridRow,
   type GridValue,
 } from "./grid-def.ts";
+import {
+  addDecimal,
+  ceilDecimal,
+  compareDecimal,
+  decimalOf,
+  divideTruncated,
+  floorDecimal,
+  halveDecimal,
+  roundSignificant,
+  toDecimal,
+  toDecimalNumber,
+  ZERO,
+  type Decimal,
+} from "./decimal.ts";
 import type { Problem } from "./problems.ts";
+import { compareText } from "./text-order.ts";
 import type { QueryAction } from "./query-actions.ts";
 import type { QueryState } from "./query-state.ts";
 
@@ -81,25 +96,54 @@ export function resolveReorderState(
   };
 }
 
-function roundOrder(value: number): number {
-  return Number(value.toPrecision(ORDER_DIGITS));
+// A spread rank is truncated to this many decimal places before it is rounded, a quotient Postgres reproduces exactly with div().
+export const SPREAD_SCALE = 20;
+
+function toRank(value: number): Decimal {
+  return toDecimal(value) ?? ZERO;
+}
+
+function placeRanks(
+  prev: Decimal | null,
+  next: Decimal | null,
+): Decimal | null {
+  if (prev === null && next === null) {
+    return decimalOf(1);
+  }
+  if (prev === null) {
+    return addDecimal(ceilDecimal(next as Decimal), decimalOf(-1));
+  }
+  if (next === null) {
+    return addDecimal(floorDecimal(prev), decimalOf(1));
+  }
+  const value = roundSignificant(
+    halveDecimal(addDecimal(prev, next)),
+    ORDER_DIGITS,
+  );
+  return compareDecimal(prev, value) < 0 && compareDecimal(value, next) < 0
+    ? value
+    : null;
 }
 
 export function placeBetween(
   prev: number | null,
   next: number | null,
 ): number | null {
-  if (prev === null && next === null) {
-    return 1;
-  }
-  if (prev === null) {
-    return Math.ceil(next as number) - 1;
-  }
-  if (next === null) {
-    return Math.floor(prev) + 1;
-  }
-  const value = roundOrder((prev + next) / 2);
-  return prev < value && value < next ? value : null;
+  const value = placeRanks(
+    prev === null ? null : toRank(prev),
+    next === null ? null : toRank(next),
+  );
+  return value === null ? null : toDecimalNumber(value);
+}
+
+// The i-th of count ranks spread evenly over the two units above low.
+export function spreadRank(low: Decimal, at: number, count: number): Decimal {
+  const step = divideTruncated(
+    2n * BigInt(at),
+    BigInt(count + 1),
+    SPREAD_SCALE,
+  );
+  return roundSignificant(addDecimal(low, step), ORDER_DIGITS);
 }
 
 function without(ids: string[], id: string): string[] {
@@ -135,15 +179,16 @@ function compareKeys(a: GridValue, b: GridValue): number {
   if (typeof a === "number" && typeof b === "number") {
     return a - b;
   }
-  if (String(a) === String(b)) {
-    return 0;
-  }
-  return String(a) < String(b) ? -1 : 1;
+  return compareText(String(a), String(b));
 }
 
 function readOrder(row: GridRow, field: string): number | null {
   const value = row[field];
   return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function readRank(row: GridRow, field: string): Decimal {
+  return toRank(readOrder(row, field) ?? 0);
 }
 
 function compareOrder(
@@ -153,14 +198,8 @@ function compareOrder(
   b: GridRow,
 ): number {
   return (
-    (readOrder(a, field) ?? 0) - (readOrder(b, field) ?? 0) ||
+    compareDecimal(readRank(a, field), readRank(b, field)) ||
     compareKeys(a[key], b[key])
-  );
-}
-
-function renumber(field: string, rows: GridRow[]): GridRow[] {
-  return rows.flatMap((row, at) =>
-    readOrder(row, field) === at + 1 ? [] : [{ ...row, [field]: at + 1 }],
   );
 }
 
@@ -185,6 +224,36 @@ export function numberRows(
   return rows.map((row) => placed.get(row) ?? row);
 }
 
+// With no rank between the anchor and its neighbour, the rows ranked from the lower one's floor up to two units above it are spread evenly over that window, the moved row among them beside its anchor; the database writes the same window.
+function spreadWindow(
+  field: string,
+  key: string,
+  rows: GridRow[],
+  moved: GridRow,
+  anchor: GridRow,
+  low: Decimal,
+  down: boolean,
+): GridRow[] {
+  const high = addDecimal(low, decimalOf(2));
+  const packed = rows
+    .filter((row) => {
+      const rank = readRank(row, field);
+      return (
+        row !== moved &&
+        compareDecimal(rank, low) >= 0 &&
+        compareDecimal(rank, high) < 0
+      );
+    })
+    .sort((a, b) => compareOrder(field, key, a, b));
+  const at = packed.indexOf(anchor) + (down ? 1 : 0);
+  const placed = [...packed.slice(0, at), moved, ...packed.slice(at)];
+  return placed.map((row, index) => ({
+    ...row,
+    [field]: toDecimalNumber(spreadRank(low, index + 1, placed.length)),
+  }));
+}
+
+// The moved row and its anchor are present; a source refuses a move without them before it gets here.
 export function reorderRows(
   field: string,
   key: string,
@@ -198,7 +267,8 @@ export function reorderRows(
   if (!moved || !anchor) {
     return [];
   }
-  const sign = move.after === null ? -1 : 1;
+  const down = move.after !== null;
+  const sign = down ? 1 : -1;
   let neighbour: GridRow | null = null;
   for (const row of rows) {
     const beyond =
@@ -211,21 +281,25 @@ export function reorderRows(
       neighbour = row;
     }
   }
-  const [prev, next] = sign > 0 ? [anchor, neighbour] : [neighbour, anchor];
-  const value = placeBetween(
-    prev ? readOrder(prev, field) : null,
-    next ? readOrder(next, field) : null,
+  const [prev, next] = down ? [anchor, neighbour] : [neighbour, anchor];
+  const value = placeRanks(
+    prev ? readRank(prev, field) : null,
+    next ? readRank(next, field) : null,
   );
   if (value !== null) {
-    return [{ ...moved, [field]: value }];
+    return [{ ...moved, [field]: toDecimalNumber(value) }];
   }
-  const rest = rows
-    .filter((row) => row !== moved)
-    .sort((a, b) => compareOrder(field, key, a, b));
-  const place = rest.indexOf(anchor) + (sign > 0 ? 1 : 0);
-  return renumber(field, [
-    ...rest.slice(0, place),
+  const anchorRank = readRank(anchor, field);
+  const neighbourRank = neighbour ? readRank(neighbour, field) : anchorRank;
+  const lower =
+    compareDecimal(anchorRank, neighbourRank) < 0 ? anchorRank : neighbourRank;
+  return spreadWindow(
+    field,
+    key,
+    rows,
     moved,
-    ...rest.slice(place),
-  ]);
+    anchor,
+    floorDecimal(lower),
+    down,
+  );
 }

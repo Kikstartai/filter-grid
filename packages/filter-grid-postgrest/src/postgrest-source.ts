@@ -11,7 +11,8 @@ import {
   encodeCsv,
   getField,
   listFacetFields,
-  resolveKeyField,
+  normalizeMoveId,
+  normalizeRowMove,
   selectOptions,
   SourceError,
   toBucketValue,
@@ -52,7 +53,6 @@ import {
   printOptionsRead,
   printRowsRead,
   printTotalsRead,
-  selectColumns,
   sumAlias,
   type PostgrestLookup,
   type PostgrestRead,
@@ -117,7 +117,7 @@ export interface PostgrestSourceOptions {
   relation: string;
   statementTimeoutMs?: number;
   exportCeiling?: number;
-  changeLane?: "update" | { rpc: string };
+  changeLane?: { rpc: string };
   reorderRow?: { rpc: string };
   saveEdits?: { rpc: string };
   transitions?: PostgrestTransitions;
@@ -430,25 +430,32 @@ export function createPostgrestSource(
 
   const lane = options.changeLane;
   const laneField = def.laneField;
-  const changeLane = async (id: string, to: string): Promise<GridRow> => {
-    if (typeof lane === "object") {
-      const moved = await call<GridRow | GridRow[]>(lane.rpc, { id, to });
-      const row = Array.isArray(moved) ? moved[0] : moved;
-      if (!row) {
-        throw new SourceError("unknown_row", { id });
-      }
-      return row;
-    }
-    const response = await client
-      .from(column(options.relation))
-      .update({ [column(laneField ?? "")]: to })
-      .filter(column(resolveKeyField(def)), "eq", id)
-      .select(selectColumns(def));
-    const [row] = answer(response) ?? [];
+  const changeLane = async (
+    spec: { rpc: string },
+    id: string,
+    to: string,
+  ): Promise<GridRow> => {
+    const moved = await call<GridRow | GridRow[]>(spec.rpc, {
+      id: normalizeMoveId(def, id),
+      to,
+    });
+    const row = Array.isArray(moved) ? moved[0] : moved;
     if (!row) {
       throw new SourceError("unknown_row", { id });
     }
     return row;
+  };
+  const reorder = async (
+    spec: { rpc: string },
+    given: RowMove,
+  ): Promise<GridRow[]> => {
+    const move = normalizeRowMove(def, given);
+    return call<GridRow[]>(spec.rpc, {
+      id: move.id,
+      after: move.after,
+      before: move.before,
+      lane: move.lane ?? null,
+    });
   };
 
   const { reorderRow, saveEdits, transitions } = options;
@@ -502,17 +509,13 @@ export function createPostgrestSource(
     groups,
     export: ({ columns, ...query }, signal) =>
       exportCsv(query, columns, signal),
-    ...(lane !== undefined && laneField !== undefined ? { changeLane } : {}),
-    ...(reorderRow
+    ...(lane !== undefined && laneField !== undefined
       ? {
-          reorderRow: (move: RowMove) =>
-            call<GridRow[]>(reorderRow.rpc, {
-              id: move.id,
-              after: move.after,
-              before: move.before,
-              lane: move.lane ?? null,
-            }),
+          changeLane: (id: string, to: string) => changeLane(lane, id, to),
         }
+      : {}),
+    ...(reorderRow
+      ? { reorderRow: (move: RowMove) => reorder(reorderRow, move) }
       : {}),
     ...(saveEdits
       ? {

@@ -8,7 +8,13 @@ import { listGridCapabilities } from "./capabilities.ts";
 import { createMemoryDataSource } from "./memory-source.fixture.ts";
 import { defaultQuery } from "./query-actions.ts";
 
-const DEF: BaseGridDef = { ...TEST_DEF, reorderField: "rank" };
+const DEF: BaseGridDef = {
+  ...TEST_DEF,
+  reorderField: "rank",
+  fields: TEST_DEF.fields.map((field) =>
+    field.key === "id" ? { ...field, type: "text" } : field,
+  ),
+};
 const BASE = defaultQuery(DEF);
 
 const ROWS: GridRow[] = [
@@ -112,7 +118,7 @@ describe("manual order in lanes", () => {
     });
   });
 
-  test("a move next to a row that is gone is refused and leaves the lane as it was", async () => {
+  test("a move next to a row that is gone is a move conflict and leaves the lane as it was", async () => {
     const source = createMemoryDataSource(DEF, ROWS);
     await expect(
       source.reorderRow({
@@ -122,7 +128,7 @@ describe("manual order in lanes", () => {
         before: null,
         lane: "done",
       }),
-    ).rejects.toMatchObject({ code: "unknown_row" });
+    ).rejects.toMatchObject({ code: "move_conflict" });
     expect((await reopen(source)).open).toContain("a");
   });
 

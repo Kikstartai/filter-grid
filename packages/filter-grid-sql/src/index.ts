@@ -20,6 +20,12 @@ export {
   type SqlLimits,
 } from "./sql-def.ts";
 export {
+  buildChangeLaneSql,
+  buildReorderSql,
+  buildTransitionsSql,
+  type SqlTransitions,
+} from "./sql-moves.ts";
+export {
   identifier,
   isIdentifier,
   type SqlLookup,

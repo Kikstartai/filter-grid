@@ -1,8 +1,22 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Client } from "pg";
 
+import { SourceError } from "@kikstart/filter-grid";
+import {
+  createSqlSource,
+  type SqlExecutor,
+  type SqlQuery,
+} from "@kikstart/filter-grid-sql";
+
+import { ORDERS_SERVER_DEF } from "../src/core/orders/orders-server-def";
+
 const SLOW = 60_000;
 const TOP = 120;
+const ORDER_TRANSITIONS = {
+  relation: "order_status_transitions",
+  from: "from_code",
+  to: "to_code",
+};
 
 interface RankRow {
   id: string;
@@ -60,6 +74,18 @@ async function readRefusal(run: () => Promise<unknown>) {
   }
 }
 
+async function readSourceRefusal(run: () => Promise<unknown> | undefined) {
+  try {
+    await run();
+    return null;
+  } catch (error) {
+    if (error instanceof SourceError) {
+      return { code: error.code, params: error.params };
+    }
+    throw error;
+  }
+}
+
 function placeAfter(order: string[], id: string, anchor: string): string[] {
   const rest = order.filter((item) => item !== id);
   const at = rest.indexOf(anchor) + 1;
@@ -93,17 +119,38 @@ describe("the board's move functions on the orders", () => {
   );
 
   test(
-    "an unknown row or anchor is refused as move_conflict and writes nothing",
+    "an unknown moved row is unknown_row, an unknown anchor move_conflict, and an unknown lane row unknown_row",
     () =>
       asAnonymous(async () => {
         const [first] = await listTop();
         const unknown = "00000000-0000-7000-8000-000000000000";
         expect(
           await readRefusal(() => moveRank(unknown, first.id, null)),
-        ).toEqual({ message: "move_conflict", detail: {} });
+        ).toEqual({ message: "unknown_row", detail: { id: unknown } });
         expect(
           await readRefusal(() => moveRank(first.id, unknown, null)),
         ).toEqual({ message: "move_conflict", detail: {} });
+        expect(
+          await readRefusal(() =>
+            client.query("SELECT * FROM move_order_lane($1, 'paid')", [
+              unknown,
+            ]),
+          ),
+        ).toEqual({ message: "unknown_row", detail: { id: unknown } });
+      }),
+    SLOW,
+  );
+
+  test(
+    "a lane change to the lane the order is in is no step and is allowed",
+    () =>
+      asAnonymous(async () => {
+        const [moving] = await listTop("shipped");
+        const { rows } = await client.query<RankRow>(
+          "SELECT id, rank::text AS rank, status_code FROM move_order_lane($1, 'shipped')",
+          [moving.id],
+        );
+        expect(rows.map((row) => row.status_code)).toEqual(["shipped"]);
       }),
     SLOW,
   );
@@ -130,6 +177,101 @@ describe("the board's move functions on the orders", () => {
         expect(after.map((row) => row.id)).toEqual(order);
         expect(new Set(after.map((row) => row.rank)).size).toBe(after.length);
       }),
+    SLOW,
+  );
+
+  test(
+    "the SQL source writes the same ranks as the orders' function, move for move, spreads included",
+    async () => {
+      const execute: SqlExecutor = async <T extends object>(sql: SqlQuery) =>
+        (await client.query(sql.text, sql.values)).rows as T[];
+      const { reorderRow } = createSqlSource(ORDERS_SERVER_DEF, execute, {
+        edit: { fields: [], transitions: ORDER_TRANSITIONS },
+      });
+      const runMoves = async (
+        move: (id: string, anchor: string) => Promise<unknown>,
+      ) => {
+        const start = await listTop();
+        for (let step = 0; step < 70; step += 1) {
+          await move(start[40 + (step % 30)].id, start[10].id);
+        }
+        return (await listTop()).map((row) => [row.id, row.rank]);
+      };
+      let bySql: string[][] = [];
+      await client.query("BEGIN");
+      try {
+        bySql = await runMoves((id, anchor) =>
+          Promise.resolve(
+            reorderRow?.({ id, index: 0, after: anchor, before: null }),
+          ),
+        );
+      } finally {
+        await client.query("ROLLBACK");
+      }
+      let byFunction: string[][] = [];
+      await asAnonymous(async () => {
+        byFunction = await runMoves((id, anchor) => moveRank(id, anchor, null));
+      });
+      expect(bySql.length).toBe(TOP);
+      expect(bySql).toEqual(byFunction);
+    },
+    SLOW,
+  );
+
+  test(
+    "the SQL source refuses as the orders' functions do",
+    async () => {
+      const execute: SqlExecutor = async <T extends object>(sql: SqlQuery) =>
+        (await client.query(sql.text, sql.values)).rows as T[];
+      const source = createSqlSource(ORDERS_SERVER_DEF, execute, {
+        edit: { fields: [], transitions: ORDER_TRANSITIONS },
+      });
+      const unknown = "00000000-0000-7000-8000-000000000000";
+      const [moving] = await listTop("pending");
+      const [anchor] = await listTop("shipped");
+      const refusals: unknown[] = [];
+      await client.query("BEGIN");
+      try {
+        for (const run of [
+          () =>
+            source.reorderRow?.({
+              id: unknown,
+              index: 0,
+              after: anchor.id,
+              before: null,
+            }),
+          () =>
+            source.reorderRow?.({
+              id: moving.id,
+              index: 0,
+              after: unknown,
+              before: null,
+            }),
+          () =>
+            source.reorderRow?.({
+              id: moving.id,
+              index: 0,
+              after: anchor.id,
+              before: null,
+              lane: "shipped",
+            }),
+          () => source.changeLane?.(moving.id, "shipped"),
+        ]) {
+          refusals.push(await readSourceRefusal(run));
+        }
+        expect(
+          await source.transitions?.(new AbortController().signal),
+        ).toContainEqual(["pending", "paid"]);
+      } finally {
+        await client.query("ROLLBACK");
+      }
+      expect(refusals).toEqual([
+        { code: "unknown_row", params: { id: unknown } },
+        { code: "move_conflict", params: {} },
+        { code: "transition_refused", params: { to: "shipped" } },
+        { code: "transition_refused", params: { to: "shipped" } },
+      ]);
+    },
     SLOW,
   );
 

@@ -76,6 +76,25 @@ describe("GET /api/storefront", () => {
   });
 });
 
+describe("the catalog's text order", () => {
+  test("the name index serves the code-point order every source sorts by", async () => {
+    const client = new Client({
+      connectionString: process.env.FILTER_GRID_DATABASE_URL,
+    });
+    await client.connect();
+    try {
+      const { rows } = await client.query<{ "QUERY PLAN": string }>(
+        "EXPLAIN SELECT id FROM catalog_products ORDER BY name COLLATE pg_c_utf8, id LIMIT 25",
+      );
+      expect(rows.map((row) => row["QUERY PLAN"]).join("\n")).toContain(
+        "catalog_products_name__id",
+      );
+    } finally {
+      await client.end();
+    }
+  });
+});
+
 describe("the grid_reader role", () => {
   test("reads the catalog and none of the orders views", async () => {
     const client = new Client({

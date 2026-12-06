@@ -2,6 +2,7 @@ export {
   createBoardStore,
   getLaneQueries,
   LANE_PAGE_SIZE,
+  listAllTransitions,
   type BoardStore,
   type BoardLaneState,
   type BoardMove,
@@ -399,16 +400,24 @@ export {
   isManualOrder,
   manualOrderAction,
   numberRows,
+  ORDER_DIGITS,
   placeBetween,
   REORDER_CODES,
   reorderRows,
   resolveReorderState,
   resolveRowMove,
+  SPREAD_SCALE,
+  spreadRank,
   type ReorderCode,
   type ReorderMode,
   type ReorderState,
   type RowMove,
 } from "./model/reorder.ts";
+export {
+  normalizeMoveId,
+  normalizeRowKey,
+  normalizeRowMove,
+} from "./model/row-move.ts";
 export { orderRows, sortRows } from "./model/sort-rows.ts";
 export {
   createEmitter,

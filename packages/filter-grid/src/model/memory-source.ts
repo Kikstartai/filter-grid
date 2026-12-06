@@ -56,6 +56,7 @@ import {
   type OptionsQuery,
 } from "./query-object.ts";
 import { numberRows, reorderRows } from "./reorder.ts";
+import { normalizeMoveId, normalizeRowMove } from "./row-move.ts";
 import { orderRows } from "./sort-rows.ts";
 import { compareText, foldCase } from "./text-order.ts";
 
@@ -195,6 +196,19 @@ function listMemoryGroups(
   return { groups, truncated: ranked.length > query.limit };
 }
 
+// A lane move is allowed when the transitions hold its step; staying in the lane is no step.
+function validateLaneMove(
+  transitions: [string, string][],
+  from: GridValue,
+  to: string,
+): SourceError | null {
+  const known = String(from ?? "");
+  if (known === to || transitions.some(([a, b]) => a === known && b === to)) {
+    return null;
+  }
+  return new SourceError("transition_refused", { to });
+}
+
 interface Selection {
   source: GridRow[];
   query: QueryState;
@@ -205,6 +219,7 @@ export interface MemorySourceOptions {
   editable?: string[];
   editLimit?: number;
   exportCeiling?: number;
+  transitions?: [string, string][];
 }
 
 type Settled<F> = F extends (...args: infer A) => Promise<infer R>
@@ -222,6 +237,7 @@ function createRowsFunctions(
 ): MemoryFunctions {
   const editableSet = new Set(listEditableFields(def, options.editable ?? []));
   const editLimit = options.editLimit ?? DEFAULT_EDIT_LIMIT;
+  const transitions = options.transitions ?? listAllTransitions(def);
   const reorderField = getReorderField(def)?.key;
   const readFields = listReadFields(def);
   let rows =
@@ -343,24 +359,45 @@ function createRowsFunctions(
         found,
       );
     },
-    transitions: async () => listAllTransitions(def),
-    changeLane: async (id, to) => {
+    transitions: async () => transitions,
+    changeLane: async (given, to) => {
       const key = def.laneField;
+      const id = normalizeMoveId(def, given);
       const current = rows.find((row) => readRowKey(def, row) === id);
       if (!key || !current) {
-        throw new SourceError("unknown_row", { id });
+        throw new SourceError("unknown_row", { id: given });
+      }
+      const refused = validateLaneMove(transitions, current[key] ?? null, to);
+      if (refused) {
+        throw refused;
       }
       const updated: GridRow = { ...current, [key]: to };
       rows = rows.map((row) => (readRowKey(def, row) === id ? updated : row));
       return updated;
     },
-    reorderRow: async (move) => {
+    reorderRow: async (given) => {
       const field = reorderField;
-      if (!field || !rows.some((row) => readRowKey(def, row) === move.id)) {
-        throw new SourceError("unknown_row", { id: move.id });
+      const move = normalizeRowMove(def, given);
+      const anchorId = move.after ?? move.before;
+      const current = rows.find((row) => readRowKey(def, row) === move.id);
+      if (!field || !current) {
+        throw new SourceError("unknown_row", { id: given.id });
+      }
+      if (!rows.some((row) => readRowKey(def, row) === anchorId)) {
+        throw new SourceError("move_conflict");
       }
       const lane = def.laneField;
       const to = move.lane;
+      if (to !== undefined && lane !== undefined) {
+        const refused = validateLaneMove(
+          transitions,
+          current[lane] ?? null,
+          to,
+        );
+        if (refused) {
+          throw refused;
+        }
+      }
       const moved =
         to === undefined || lane === undefined
           ? rows
@@ -368,11 +405,6 @@ function createRowsFunctions(
               readRowKey(def, row) === move.id ? { ...row, [lane]: to } : row,
             );
       const changed = reorderRows(field, resolveKeyField(def), moved, move);
-      if (changed.length === 0) {
-        throw new SourceError("unknown_row", {
-          id: move.after ?? move.before ?? move.id,
-        });
-      }
       const byId = new Map(changed.map((row) => [readRowKey(def, row), row]));
       rows = moved.map((row) => byId.get(readRowKey(def, row)) ?? row);
       return changed;
@@ -383,7 +415,6 @@ function createRowsFunctions(
         throw new SourceError(refused.code, refused.params);
       }
       const byId = new Map(rows.map((row) => [readRowKey(def, row), row]));
-      const transitions = listAllTransitions(def);
       const failures = edits.flatMap((edit): EditFailure[] => {
         const failure = validateCellEdit(def, editableSet, transitions, edit);
         if (failure) {

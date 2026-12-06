@@ -9,6 +9,7 @@ import {
 import { buildEditSql, listEditFailures } from "./sql.ts";
 import { TEST_DEF } from "./sql-def.fixture.ts";
 import type { SqlGridDef } from "./sql-def.ts";
+import type { SqlTransitions } from "./sql-moves.ts";
 import {
   createSqlSource,
   type SqlEditOptions,
@@ -22,7 +23,11 @@ const DEF = { ...TEST_DEF, reorderField: "position" };
 const EDIT: SqlEditOptions = {
   fields: ["name", "note", "total", "status", "id", "position"],
 };
-const TRANSITIONS = async (): Promise<[string, string][]> => [["open", "done"]];
+const TRANSITIONS: SqlTransitions = {
+  relation: "transitions",
+  from: "from_status",
+  to: "to_status",
+};
 
 function edit(id: string, field: string, value: unknown, expected: unknown) {
   return { id, field, value, expected } as CellEdit;
@@ -40,6 +45,9 @@ function createSaver(
 ): Saver {
   const sent: SqlQuery[] = [];
   const execute: SqlExecutor = async <T extends object>(sql: SqlQuery) => {
+    if (sql.text.includes('AS "from"')) {
+      return [{ from: "open", to: "done" }] as T[];
+    }
     sent.push(sql);
     return rows as T[];
   };

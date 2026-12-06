@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import fc from "fast-check";
 
+import { decimalOf, formatDecimal } from "./decimal.ts";
 import { TEST_DEF } from "./grid-def.fixture.ts";
 import { getSortField, type BaseGridDef, type GridRow } from "./grid-def.ts";
 import { createMemoryDataSource } from "./memory-source.fixture.ts";
@@ -15,9 +16,16 @@ import {
   reorderRows,
   resolveReorderState,
   resolveRowMove,
+  spreadRank,
 } from "./reorder.ts";
 
-const DEF: BaseGridDef = { ...TEST_DEF, reorderField: "position" };
+const DEF: BaseGridDef = {
+  ...TEST_DEF,
+  reorderField: "position",
+  fields: TEST_DEF.fields.map((field) =>
+    field.key === "id" ? { ...field, type: "text" } : field,
+  ),
+};
 const MANUAL = {
   ...defaultQuery(DEF),
   sort: [{ field: "position", direction: "asc" as const }],
@@ -263,7 +271,7 @@ describe("the order values after a move", () => {
     expect(orderOf(apply(list, changed))).toEqual(["a", "e", "b", "c", "d"]);
   });
 
-  test("when the gap runs out the whole list is numbered afresh with the move in place", () => {
+  test("when the gap runs out the window from the lower rank's floor up two units is spread evenly with the move in place", () => {
     const tied: GridRow[] = [
       { id: "a", position: 1 },
       { id: "b", position: 1 },
@@ -275,8 +283,39 @@ describe("the order values after a move", () => {
       after: "a",
       before: "b",
     });
-    expect(changed.map((row) => [row.id, row.position])).toEqual([["b", 3]]);
+    expect(changed.map((row) => [row.id, row.position])).toEqual([
+      ["a", 1.5],
+      ["c", 2],
+      ["b", 2.5],
+    ]);
     expect(orderOf(apply(tied, changed))).toEqual(["a", "c", "b"]);
+    const packed: GridRow[] = [
+      { id: "a", position: 0.5 },
+      { id: "b", position: 1 },
+      { id: "c", position: 1 + 1e-14 },
+      { id: "d", position: 2.5 },
+      { id: "e", position: 3 },
+    ];
+    const spread = reorderRows("position", "id", packed, {
+      id: "e",
+      index: 2,
+      after: "b",
+      before: "c",
+    });
+    expect(spread.map((row) => [row.id, row.position])).toEqual([
+      ["b", 1.4],
+      ["e", 1.8],
+      ["c", 2.2],
+      ["d", 2.6],
+    ]);
+    expect(orderOf(apply(packed, spread))).toEqual(["a", "b", "e", "c", "d"]);
+  });
+
+  test("a spread rank is truncated to twenty places, then rounded to fifteen significant digits", () => {
+    expect(formatDecimal(spreadRank(decimalOf(1), 1, 3))).toBe("1.5");
+    expect(formatDecimal(spreadRank(decimalOf(4), 1, 6))).toBe(
+      "4.28571428571429",
+    );
   });
 
   test("an unknown row or neighbour changes nothing", () => {

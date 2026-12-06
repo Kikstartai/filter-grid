@@ -35,7 +35,17 @@ import {
   type PostgrestResponse,
 } from "./postgrest-source.ts";
 
-const DEF = CONFORMANCE_DEF;
+const EDGE_FIELDS = new Set(["ref", "weight"]);
+const DEF: BaseGridDef = {
+  ...CONFORMANCE_DEF,
+  fields: CONFORMANCE_DEF.fields.filter((field) => !EDGE_FIELDS.has(field.key)),
+  filters: (CONFORMANCE_DEF.filters ?? []).filter(
+    (entry) => typeof entry !== "string" || !EDGE_FIELDS.has(entry),
+  ),
+  totalFields: ["amount"],
+  laneField: undefined,
+  reorderField: undefined,
+};
 const signal = new AbortController().signal;
 
 function query(partial: Partial<QueryState>): QueryState {
@@ -517,6 +527,33 @@ describe("the source", () => {
     await expect(none.changeLane?.("1", "paid")).rejects.toMatchObject({
       code: "unknown_row",
     });
+  });
+
+  test("a move whose ids cannot be keys is refused before any call, as every source refuses it", async () => {
+    const { client, rpcs } = createFakeClient(() => ({
+      data: [],
+      error: null,
+    }));
+    const source = createPostgrestSource(
+      { ...DEF, laneField: "status", reorderField: "amount" },
+      client,
+      {
+        relation: "conformance_rows",
+        changeLane: { rpc: "move_lane" },
+        reorderRow: { rpc: "move_rank" },
+      },
+    );
+    await expect(source.changeLane?.("x", "paid")).rejects.toMatchObject({
+      code: "unknown_row",
+      params: { id: "x" },
+    });
+    await expect(
+      source.reorderRow?.({ id: "007", index: 0, after: "y", before: null }),
+    ).rejects.toMatchObject({ code: "move_conflict" });
+    await expect(
+      source.reorderRow?.({ id: "1", index: 0, after: "001", before: null }),
+    ).rejects.toMatchObject({ code: "invalid_value", params: { field: "id" } });
+    expect(rpcs).toEqual([]);
   });
 
   test("a day on a datetime reaches PostgREST as the grid zone's instants", async () => {

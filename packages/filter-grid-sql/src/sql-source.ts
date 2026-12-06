@@ -11,7 +11,11 @@ import {
   isCombineOr,
   isLaneEdit,
   isValidFieldValue,
+  listAllTransitions,
   listEditableFields,
+  normalizeMoveId,
+  normalizeRowKey,
+  normalizeRowMove,
   listFacetFields,
   resolveKeyField,
   selectOptions,
@@ -37,6 +41,7 @@ import {
   type OptionSearch,
   type PageResult,
   type QueryState,
+  type RowMove,
   type SaveEditsResult,
   type TotalResult,
   validateSearchFields,
@@ -57,6 +62,14 @@ import {
   type SqlQuery,
 } from "./sql.ts";
 import { resolveSqlLimits, type SqlGridDef } from "./sql-def.ts";
+import {
+  buildChangeLaneSql,
+  buildReorderSql,
+  buildTransitionsSql,
+  readMoveResult,
+  type MoveResultRow,
+  type SqlTransitions,
+} from "./sql-moves.ts";
 
 export const QUERY_CANCELED = "57014";
 
@@ -271,7 +284,7 @@ export async function listGridOptions(
 
 export interface SqlEditOptions {
   fields: string[];
-  transitions?: (signal: AbortSignal) => Promise<[string, string][]>;
+  transitions?: SqlTransitions;
   authorize?: (edits: CellEdit[]) => EditFailure[] | Promise<EditFailure[]>;
 }
 
@@ -297,15 +310,6 @@ function withTimeoutProblem(execute: SqlExecutor, ms: number): SqlExecutor {
       throw error;
     }
   };
-}
-
-// A key is kept in the form Postgres prints it, so two spellings of one row are one row and an answer matches its edit exactly.
-function normalizeRowId(def: SqlGridDef, value: string): string {
-  const type = getField(def, resolveKeyField(def))?.type;
-  if (type === "id") {
-    return value.toLowerCase();
-  }
-  return type === "integer" ? BigInt(value).toString() : value;
 }
 
 // A lane edit is one UPDATE and never goes through the application's lane change, so the lane field edits only when the application also passes transitions and authorize, where its own lane rules run.
@@ -339,7 +343,7 @@ function normalizeEdits(def: SqlGridDef, given: unknown): CellEdit[] {
       throw new SourceError("invalid_value", { field: key });
     }
     return {
-      id: normalizeRowId(def, item.id),
+      id: normalizeRowKey(def, item.id),
       field: item.field,
       value: item.value,
       expected: item.expected,
@@ -356,6 +360,53 @@ function normalizeEdits(def: SqlGridDef, given: unknown): CellEdit[] {
   return edits;
 }
 
+async function listSqlTransitions(
+  def: SqlGridDef,
+  execute: SqlExecutor,
+  edit: SqlEditOptions,
+  signal: AbortSignal,
+): Promise<[string, string][]> {
+  if (!edit.transitions) {
+    return listAllTransitions(def);
+  }
+  const rows = await execute<{ from: string; to: string }>(
+    buildTransitionsSql(edit.transitions),
+    signal,
+  );
+  return rows.map((row) => [String(row.from), String(row.to)]);
+}
+
+async function changeSqlLane(
+  def: SqlGridDef,
+  execute: SqlExecutor,
+  edit: SqlEditOptions,
+  id: string,
+  to: string,
+): Promise<GridRow> {
+  const [result] = await execute<MoveResultRow>(
+    buildChangeLaneSql(
+      def,
+      normalizeMoveId(def, id),
+      to,
+      edit.transitions ?? null,
+    ),
+  );
+  const [row] = readMoveResult(result, id, to);
+  return row;
+}
+
+async function reorderSqlRow(
+  def: SqlGridDef,
+  execute: SqlExecutor,
+  edit: SqlEditOptions,
+  move: RowMove,
+): Promise<GridRow[]> {
+  const [result] = await execute<MoveResultRow>(
+    buildReorderSql(def, normalizeRowMove(def, move), edit.transitions ?? null),
+  );
+  return readMoveResult(result, move.id, move.lane);
+}
+
 async function saveSqlEdits(
   def: SqlGridDef,
   execute: SqlExecutor,
@@ -368,8 +419,9 @@ async function saveSqlEdits(
   }
   const lane = edits.some((item) => isLaneEdit(def, item.field));
   const signal = new AbortController().signal;
-  const transitions =
-    lane && edit.transitions ? await edit.transitions(signal) : [];
+  const transitions = lane
+    ? await listSqlTransitions(def, execute, edit, signal)
+    : [];
   const editable = listEditable(def, edit);
   const refused = edits.flatMap(
     (item) => validateCellEdit(def, editable, transitions, item) ?? [],
@@ -453,6 +505,20 @@ export function createSqlSource(
       exportCsv(def, execute, query, columns, signal, exportCeiling),
     ...(edit
       ? { saveEdits: (edits) => saveSqlEdits(def, execute, edit, edits) }
+      : {}),
+    ...(edit && def.laneField !== undefined
+      ? {
+          changeLane: (id: string, to: string) =>
+            changeSqlLane(def, execute, edit, id, to),
+          transitions: (signal: AbortSignal) =>
+            listSqlTransitions(def, execute, edit, signal),
+        }
+      : {}),
+    ...(edit && def.reorderField !== undefined
+      ? {
+          reorderRow: (move: RowMove) =>
+            reorderSqlRow(def, execute, edit, move),
+        }
       : {}),
   };
 }

@@ -57,7 +57,6 @@ const IDENTIFIER_MAX_LENGTH = 63;
 
 const HASH_LENGTH = 8;
 
-// Code point order, the order core gives text in every source.
 const TEXT_ORDER = "COLLATE pg_c_utf8";
 
 export const SQL_CASTS: Record<FieldType, string> = {
@@ -434,7 +433,6 @@ export function buildRowSql(def: SqlGridDef, id: string): SqlQuery {
   };
 }
 
-// A capped count stops reading one row past the cap.
 export function printCountSql(def: SqlGridDef, count: CountQuery): SqlQuery {
   const params = new Params();
   const where = printWhere(def, count.where, params);
@@ -452,7 +450,6 @@ interface LaneWhere {
   where: string;
 }
 
-// One statement answers every lane: each lane's own subquery reads the lane column's index for its lane, over unnest of the lanes asked for.
 function printLaneWhere(
   def: SqlGridDef,
   query: LaneCountsQuery | LaneRowsQuery,

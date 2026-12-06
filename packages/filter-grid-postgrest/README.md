@@ -35,5 +35,6 @@ const functions = createPostgrestSource(ORDERS_GRID_DEF, client, {
 - **Moves**: `changeLane` runs an `update` of the lane field or an RPC `(id, to)`; `reorderRow` runs an RPC `(id, after, before, lane)`; `transitions` reads a relation of allowed pairs. **Edits** run only through an RPC `(edits)`, so the database checks them.
 - **options** answer a lookup field's picker from the relation named in `lookups`.
 - **Refusals**: a function that raises its code as the message and its params as JSON in the detail reaches the grid as that code and those params. A statement timeout (`57014`) is refused as `query_timeout` with `statementTimeoutMs`.
+- **Limits**: `pageLimit`, `countCap` and `exportLimit` only shape the requests this source sends; anyone holding the token can send others. An application that exposes a role to the public sets a statement timeout on that role and a maximum-rows cap on the API, so the database and the API bound what the role can ask.
 
 The translator is one file, `src/postgrest.ts`. The conformance cases from `@kikstart/filter-grid/conformance` run against the demo's Data API in its `test:db`.

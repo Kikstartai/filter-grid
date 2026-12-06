@@ -6,15 +6,15 @@ The core of [filter-grid](https://github.com/Kikstartai/query-grid): the query c
 npm install @kikstart/filter-grid
 ```
 
-| Entry point                    | Holds                                                                                                                                                                                            |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `@kikstart/filter-grid`        | Field and query types, `OPERATORS`, filter and sort defs, the URL codec, validation, actions and availability, the stores, chips, formatting, problems, `GridFunctions` and `createServerSource` |
-| `@kikstart/filter-grid/memory` | `createMemorySource`, which answers the whole contract from an array or a promise of one                                                                                                         |
-| `@kikstart/filter-grid/edit`   | `validateCellValue`, `parseCellText`, `formatCellText` and `createDraftStore`                                                                                                                    |
+| Entry point                    | Holds                                                                                                                                                                                          |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@kikstart/filter-grid`        | Field and query types, `OPERATORS`, filter and sort defs, the URL codec, validation, actions and availability, the stores, chips, formatting, problems, `GridFunctions` and `createGridSource` |
+| `@kikstart/filter-grid/memory` | `createMemorySource`, grid functions answering the whole contract from an array or a promise of one                                                                                            |
+| `@kikstart/filter-grid/edit`   | `validateCellValue`, `parseCellText`, `formatCellText` and `createDraftStore`                                                                                                                  |
 
 ```ts
 import {
-  createServerSource,
+  createGridSource,
   defaultQuery,
   type GridFunctions,
 } from "@kikstart/filter-grid";
@@ -23,7 +23,7 @@ const functions: GridFunctions = {
   rows: async (query, signal) => fetchPage(query, signal),
 };
 
-const source = createServerSource(ORDERS_GRID_DEF, functions);
+const source = createGridSource(ORDERS_GRID_DEF, functions);
 const page = await source.fetchPage(
   defaultQuery(ORDERS_GRID_DEF),
   50,

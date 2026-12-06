@@ -272,7 +272,7 @@ Editing lives in the existing packages, behind its own entry points, like `./mem
   - Edit types and `validateCellValue` (type, `nullable`, options, array items, `maxValues`, length).
   - Strict parsing and formatting of cell text, shared by typing and paste.
   - A draft store keyed by row and field: drafts, undo history, invalid and failed cells. The `RowStore` stays read-only until a save succeeds.
-  - `saveEdits` and `matchesRow` on every `DataSource`; editing in `createMemorySource` with its own editable fields.
+  - `saveEdits` and `matchesRow` on every `DataSource`; editing in `createMemorySource`'s `saveEdits` with its own editable fields.
   - `editLimit` as a provider prop (500 by default), and edit mode on the query store.
 - **The demo's server (not the library):**
   - The SQL source's `edit` option, checked against the def and the editable fields before any SQL, and tested on a probe table.

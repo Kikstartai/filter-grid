@@ -11,7 +11,7 @@ import {
   type GridCell,
 } from "@ui-sdk/core";
 
-import { formatValue } from "../model/format.ts";
+import { formatValue, type ValueFormat } from "../model/format.ts";
 import {
   readRowKey,
   type BaseFieldDef,
@@ -32,8 +32,7 @@ interface SheetOptions {
   rows: GridRow[];
   keyField?: string;
   columns: BaseFieldDef[];
-  locale: string;
-  currency?: string;
+  format: ValueFormat;
   layout?: SheetLayout | null;
   keepRow?: number | null;
   onEndReached?: () => void;
@@ -144,8 +143,7 @@ export const sheet = definePrimitive({
     rows: "value",
     keyField: "value",
     columns: "value",
-    locale: "value",
-    currency: "value",
+    format: "value",
     layout: "value",
     keepRow: "value",
     onEndReached: "callback",
@@ -178,12 +176,7 @@ export const sheet = definePrimitive({
       const field = columns()[cell.col];
       const row = rows()[cell.row];
       return field && row
-        ? formatValue(
-            field,
-            row[field.key] ?? null,
-            context.options().locale,
-            context.options().currency,
-          )
+        ? formatValue(field, row[field.key] ?? null, context.options().format)
         : "";
     };
     const virtual = createVirtualizer({

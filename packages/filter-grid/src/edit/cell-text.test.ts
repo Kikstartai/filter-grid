@@ -12,9 +12,15 @@ import {
 import { EDIT_FIELDS, editField } from "../model/edit.fixture.ts";
 
 const LOCALES = ["en", "en-ZA", "de", "fr", "de-CH", "ar-EG-u-nu-latn", "hi"];
+const FIXED_ZONES = ["UTC", "Asia/Kolkata", "Africa/Johannesburg"];
+const ZONES = [...FIXED_ZONES, "America/New_York", "Europe/London"];
 
-function parse(key: string, text: string, options?: CellTextOptions) {
-  const result = parseCellText(editField(key), text, options);
+function text(locale = "en", timeZone = "UTC"): CellTextOptions {
+  return { locale, timeZone };
+}
+
+function parse(key: string, typed: string, options = text()) {
+  const result = parseCellText(editField(key), typed, options);
   return result.ok ? result.value : result.code;
 }
 
@@ -29,20 +35,20 @@ describe("parsing cell text", () => {
 
   test("numbers read the locale's marks, a minus or brackets", () => {
     expect(parse("points", "1,234")).toBe(1234);
-    expect(parse("points", "1.234", { locale: "de" })).toBe(1234);
+    expect(parse("points", "1.234", text("de"))).toBe(1234);
     expect(parse("points", "-12")).toBe(-12);
     expect(parse("points", "(12)")).toBe(-12);
     expect(parse("points", "1.5")).toBe("not_a_whole_number");
     expect(parse("points", "twelve")).toBe("not_a_number");
-    expect(parse("ratio", "1,5", { locale: "de" })).toBe(1.5);
-    expect(parse("ratio", "1.5", { locale: "fr" })).toBe(1.5);
+    expect(parse("ratio", "1,5", text("de"))).toBe(1.5);
+    expect(parse("ratio", "1.5", text("fr"))).toBe(1.5);
     expect(parse("ratio", "0.1234567891")).toBe("too_many_decimals");
     expect(parse("ratio", "1.2.3")).toBe("not_a_number");
   });
 
   test("money is typed in major units and held in cents, never rounded", () => {
     expect(parse("budget", "1160")).toBe(116000);
-    expect(parse("budget", "R 1 160,00", { locale: "fr" })).toBe(116000);
+    expect(parse("budget", "R 1 160,00", text("fr"))).toBe(116000);
     expect(parse("budget", "1,5")).toBe("not_a_number");
     expect(parse("budget", "1,160.00")).toBe(116000);
     expect(parse("budget", "ZAR 12.5")).toBe(1250);
@@ -81,30 +87,55 @@ describe("parsing cell text", () => {
     expect(parse("due", "4 March")).toBe("not_a_date");
     const parseDate = (text: string) =>
       text === "4 March" ? "2026-03-04" : null;
-    expect(parse("due", "4 March", { parseDate })).toBe("2026-03-04");
+    expect(parse("due", "4 March", { ...text(), parseDate })).toBe(
+      "2026-03-04",
+    );
   });
 
-  test("a date-time is read to the minute in local time", () => {
-    const value = parse("seen_at", "2026-03-04 10:30");
-    expect(value).toBe(new Date(2026, 2, 4, 10, 30).toISOString());
+  test("a date-time is read to the minute in the grid's zone", () => {
+    expect(parse("seen_at", "2026-03-04 10:30")).toBe(
+      "2026-03-04T10:30:00.000Z",
+    );
+    expect(parse("seen_at", "2026-03-04 10:30", text("en", "Asia/Tokyo"))).toBe(
+      "2026-03-04T01:30:00.000Z",
+    );
     expect(parse("seen_at", "2026-03-04T25:00")).toBe("not_a_date");
     expect(parse("seen_at", "tomorrow")).toBe("not_a_date");
   });
 
-  test("the editing text drops separators and symbols", () => {
-    expect(formatCellText(editField("budget"), 116000)).toBe("1160.00");
-    expect(formatCellText(editField("budget"), -5, { locale: "de" })).toBe(
-      "-0,05",
+  test("a wall time a zone skips lands after the gap, and the edit text shows the grid's zone", () => {
+    const york = text("en", "America/New_York");
+    expect(parse("seen_at", "2026-03-08 02:30", york)).toBe(
+      "2026-03-08T07:30:00.000Z",
     );
-    expect(formatCellText(editField("points"), 1234567)).toBe("1234567");
-    expect(formatCellText(editField("ratio"), 1234.5, { locale: "de" })).toBe(
+    expect(
+      formatCellText(editField("seen_at"), "2026-03-08T07:30:00.000Z", york),
+    ).toBe("2026-03-08 03:30");
+    expect(
+      formatCellText(
+        editField("seen_at"),
+        "2026-03-04T01:30:00.000Z",
+        text("en", "Asia/Tokyo"),
+      ),
+    ).toBe("2026-03-04 10:30");
+  });
+
+  test("the editing text drops separators and symbols", () => {
+    expect(formatCellText(editField("budget"), 116000, text())).toBe("1160.00");
+    expect(formatCellText(editField("budget"), -5, text("de"))).toBe("-0,05");
+    expect(formatCellText(editField("points"), 1234567, text())).toBe(
+      "1234567",
+    );
+    expect(formatCellText(editField("ratio"), 1234.5, text("de"))).toBe(
       "1234,5",
     );
-    expect(formatCellText(editField("status"), "in_review")).toBe("In review");
-    expect(formatCellText(editField("tags"), ["bug", "ui"])).toBe(
+    expect(formatCellText(editField("status"), "in_review", text())).toBe(
+      "In review",
+    );
+    expect(formatCellText(editField("tags"), ["bug", "ui"], text())).toBe(
       "Bug, Interface",
     );
-    expect(formatCellText(editField("note"), null)).toBe("");
+    expect(formatCellText(editField("note"), null, text())).toBe("");
   });
 });
 
@@ -156,15 +187,28 @@ const cases = fc
       fc.constant(field),
       VALUES[field.key],
       fc.constantFrom(...LOCALES),
+      fc.constantFrom(...FIXED_ZONES),
     ),
   );
 
+const wallMinute = fc
+  .tuple(
+    fc.constantFrom("2026-03-08", "2026-03-29", "2026-10-25", "2026-11-01"),
+    fc.integer({ min: 0, max: 23 }),
+    fc.integer({ min: 0, max: 59 }),
+  )
+  .map(
+    ([date, hour, minute]) =>
+      `${date} ${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`,
+  );
+
 describe("cell text properties", () => {
-  test("round trip: the text a value is edited as parses back to the value", () => {
+  test("round trip: in a zone with no change of offset, the text a value is edited as parses back to the value", () => {
     fc.assert(
-      fc.property(cases, ([field, value, locale]) => {
-        const text = formatCellText(field, value, { locale });
-        const parsed = parseCellText(field, text, { locale });
+      fc.property(cases, ([field, value, locale, timeZone]) => {
+        const options = text(locale, timeZone);
+        const typed = formatCellText(field, value, options);
+        const parsed = parseCellText(field, typed, options);
         expect(parsed.ok).toBe(true);
         if (parsed.ok) {
           expect(sameCellValue(field, parsed.value, value)).toBe(true);
@@ -175,30 +219,33 @@ describe("cell text properties", () => {
     );
   });
 
-  test("canonical form: text that parses formats to text that parses to the same value and formats the same", () => {
+  test("canonical form: text that parses formats to text that parses to the same value and formats the same, across a change of offset too", () => {
     const typed = fc.oneof(
       fc.string({ maxLength: 16 }),
       fc.stringMatching(/^[ (-]?[R$€]? ?[0-9][0-9 .,]{0,12}\)?$/),
       fc.constantFrom("yes", "No", "✓", "x", "Open", "in review", "bug, ui"),
       day,
+      wallMinute,
     );
     fc.assert(
       fc.property(
         fc.constantFrom(...EDIT_FIELDS),
         typed,
         fc.constantFrom(...LOCALES),
-        (field, text, locale) => {
-          const first = parseCellText(field, text, { locale });
+        fc.constantFrom(...ZONES),
+        (field, typedText, locale, timeZone) => {
+          const options = text(locale, timeZone);
+          const first = parseCellText(field, typedText, options);
           if (!first.ok) {
             expect(first.params.field).toBe(field.key);
             return;
           }
-          const canonical = formatCellText(field, first.value, { locale });
-          const second = parseCellText(field, canonical, { locale });
+          const canonical = formatCellText(field, first.value, options);
+          const second = parseCellText(field, canonical, options);
           expect(second.ok).toBe(true);
           if (second.ok) {
             expect(sameCellValue(field, second.value, first.value)).toBe(true);
-            expect(formatCellText(field, second.value, { locale })).toBe(
+            expect(formatCellText(field, second.value, options)).toBe(
               canonical,
             );
           }
@@ -214,8 +261,13 @@ describe("cell text properties", () => {
         fc.constantFrom(...EDIT_FIELDS),
         fc.string({ maxLength: 30, unit: "grapheme" }),
         fc.constantFrom(...LOCALES),
-        (field, text, locale) => {
-          const parsed = parseCellText(field, text, { locale });
+        fc.constantFrom(...ZONES),
+        (field, typedText, locale, timeZone) => {
+          const parsed = parseCellText(
+            field,
+            typedText,
+            text(locale, timeZone),
+          );
           if (parsed.ok && typeof parsed.value === "number") {
             expect(Number.isFinite(parsed.value)).toBe(true);
           }

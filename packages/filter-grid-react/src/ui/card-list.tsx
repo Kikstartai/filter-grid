@@ -20,7 +20,7 @@ import {
   LoadedText,
 } from "./feed-notice.tsx";
 import type { GridCells, RowWindow } from "./fields.ts";
-import { formatCell, useCurrency, useLocale, useFormat } from "./messages.tsx";
+import { formatCell, useFormat, useValueFormat } from "./messages.tsx";
 import { FILL_COLUMN_STYLE, withData } from "./part-props.ts";
 import {
   CardActions,
@@ -88,14 +88,13 @@ interface CardValueProps {
 
 export function CardValue({ field, row, cells }: CardValueProps) {
   const format = useFormat();
-  const locale = useLocale();
-  const currency = useCurrency();
+  const view = useValueFormat();
   const value = row[field.key] ?? null;
   const cell = cells[field.key];
   if (cell) {
     return cell(value, row);
   }
-  return <bdi>{formatCell(format, field, value, locale, currency)}</bdi>;
+  return <bdi>{formatCell(format, field, value, view)}</bdi>;
 }
 
 interface CardContentProps {
@@ -117,18 +116,11 @@ interface CardDetailsProps {
 
 export function CardDetails({ row, fields, cells }: CardDetailsProps) {
   const format = useFormat();
-  const locale = useLocale();
-  const currency = useCurrency();
+  const view = useValueFormat();
   return (
     <dl className="qg-card-details">
       {fields.flatMap((field) => {
-        const text = formatCell(
-          format,
-          field,
-          row[field.key] ?? null,
-          locale,
-          currency,
-        );
+        const text = formatCell(format, field, row[field.key] ?? null, view);
         return text
           ? [
               <div key={field.key} className="qg-card-detail">
@@ -278,8 +270,7 @@ export function CardList(host: CardListProps) {
   const { items, size } = useVirtualItems(virtual);
   const scroller = useRef<HTMLDivElement | null>(null);
   const shownColumns = useRef(columns);
-  const locale = useLocale();
-  const currency = useCurrency();
+  const view = useValueFormat();
   const [menu] = useState(() => createMenuController<GridRow>());
   const byId = new Map(
     rows.map((row) => [readRowKey({ key: keyField }, row), row] as const),
@@ -325,14 +316,7 @@ export function CardList(host: CardListProps) {
     return <FeedNotice {...props} />;
   }
   const title = fields[0];
-  const features = createCardFeatures(
-    props,
-    title,
-    picker.handle,
-    menu,
-    locale,
-    currency,
-  );
+  const features = createCardFeatures(props, title, picker.handle, menu, view);
   return (
     <div className="qg-list" data-part="list" style={FILL_COLUMN_STYLE}>
       <div className="qg-status">

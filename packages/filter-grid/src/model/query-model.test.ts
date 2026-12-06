@@ -13,6 +13,7 @@ import {
   TEST_SEARCH_FIELDS,
   UNTIERED,
   listAvailableFields,
+  TEST_FORMAT,
 } from "./grid-def.fixture.ts";
 import { listGridCapabilities } from "./capabilities.ts";
 import {
@@ -586,7 +587,7 @@ describe("chips", () => {
       ],
       sort: [{ field: "total", direction: "asc" }],
     };
-    const chips = listFilterChips(TEST_DEF, query);
+    const chips = listFilterChips(TEST_DEF, query, TEST_FORMAT);
     expect(chips).toEqual([
       {
         id: "filter:status:in",
@@ -636,7 +637,7 @@ describe("chips", () => {
         clear: { type: "resetSort" },
       },
     ]);
-    const idle = listFilterChips(TEST_DEF, BASE);
+    const idle = listFilterChips(TEST_DEF, BASE, TEST_FORMAT);
     expect(idle).toHaveLength(1);
     expect(idle[0].clear).toBeNull();
   });

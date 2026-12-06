@@ -22,12 +22,6 @@ export function isDatePreset(value: string): value is DatePreset {
   return DATE_PRESETS.some((preset) => preset === value);
 }
 
-export function toDay(date: Date): string {
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${date.getFullYear()}-${month}-${day}`;
-}
-
 function monthStart(day: string): string {
   return `${day.slice(0, 7)}-01`;
 }

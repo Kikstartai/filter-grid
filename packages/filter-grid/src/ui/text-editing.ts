@@ -58,8 +58,8 @@ export function createTextEditing(
 
   const readEditing = () => editor?.readEditing() ?? null;
   const textOptions = () => {
-    const { locale, currency } = core.settings().text;
-    return { locale, currency };
+    const { locale, currency, timeZone } = core.settings().text;
+    return { locale, currency, timeZone };
   };
 
   const baseValue = (ref: CellRef, row: GridRow | null): GridValue => {

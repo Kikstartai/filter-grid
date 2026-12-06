@@ -14,6 +14,7 @@ import {
   moneyFormatOptions,
   numberEntryOptions,
   resolveCurrency,
+  type ValueFormat,
 } from "./format.ts";
 import { FC_PARAMS, FC_TIMEOUT } from "./query.fixture.ts";
 
@@ -107,6 +108,12 @@ const FEE: BaseFieldDef = { ...PRICE, key: "fee", currency: "EUR" };
 const UNITS: BaseFieldDef = { key: "units", label: "Units", type: "integer" };
 const TAGS: BaseFieldDef = { key: "tags", label: "Tags", type: "array" };
 const RATE: BaseFieldDef = { key: "rate", label: "Rate", type: "decimal" };
+const PLACED: BaseFieldDef = { key: "at", label: "At", type: "datetime" };
+const DUE: BaseFieldDef = { key: "due", label: "Due", type: "date" };
+
+function view(locale = "en", currency?: string, timeZone = "UTC"): ValueFormat {
+  return { locale, currency, timeZone };
+}
 
 describe("formatting", () => {
   test("a field's currency wins over the host's, and neither is assumed", () => {
@@ -116,23 +123,23 @@ describe("formatting", () => {
   });
 
   test("money with no currency is a plain number with two fraction digits", () => {
-    expect(formatValue(PRICE, 123400)).toBe("1,234.00");
-    expect(formatValue(PRICE, 123456, "de-DE")).toBe("1.234,56");
+    expect(formatValue(PRICE, 123400, view())).toBe("1,234.00");
+    expect(formatValue(PRICE, 123456, view("de-DE"))).toBe("1.234,56");
     expect(formatSum(PRICE, 5, "en")).toBe("0.05");
     expect(formatMoney(123456)).toBe("1,234.56");
   });
 
   test("the locale is an argument and the currency is the field's or the host's", () => {
-    expect(formatValue(PRICE, 123456, "en", "USD")).toBe("$1,234.56");
-    expect(formatValue(FEE, 123456, "en", "USD")).toBe("€1,234.56");
-    expect(formatValue(FEE, 123456, "de-DE")).toBe("1.234,56\u00a0€");
+    expect(formatValue(PRICE, 123456, view("en", "USD"))).toBe("$1,234.56");
+    expect(formatValue(FEE, 123456, view("en", "USD"))).toBe("€1,234.56");
+    expect(formatValue(FEE, 123456, view("de-DE"))).toBe("1.234,56\u00a0€");
     expect(formatMoney(123456, "en-ZA", "ZAR")).toContain("234");
   });
 
   test("a sum is money in the field's currency, or a grouped number", () => {
     expect(formatSum(FEE, 123456, "de-DE")).toBe("1.234,56\u00a0€");
     expect(formatSum(UNITS, 1234567, "de-DE")).toBe("1.234.567");
-    expect(formatValue(UNITS, 1234567, "de-DE")).toBe("1.234.567");
+    expect(formatValue(UNITS, 1234567, view("de-DE"))).toBe("1.234.567");
     expect(formatCount(1234567)).toBe("1,234,567");
   });
 
@@ -143,15 +150,26 @@ describe("formatting", () => {
   });
 
   test("an integer and a list follow the locale's digits and separators", () => {
-    expect(formatValue(UNITS, 137, "ar-EG")).toBe("١٣٧");
-    expect(formatValue(TAGS, ["a", "b"])).toBe("a, b");
-    expect(formatValue(TAGS, ["a", "b", "c"], "ar-EG")).toBe("a، وb، وc");
+    expect(formatValue(UNITS, 137, view("ar-EG"))).toBe("١٣٧");
+    expect(formatValue(TAGS, ["a", "b"], view())).toBe("a, b");
+    expect(formatValue(TAGS, ["a", "b", "c"], view("ar-EG"))).toBe("a، وb، وc");
   });
 
   test("an integer that names a row keeps its digits but drops the grouping", () => {
     const ORDER: BaseFieldDef = { ...UNITS, grouping: false };
-    expect(formatValue(ORDER, 569801, "en-ZA")).toBe("569801");
-    expect(formatValue(ORDER, 5698, "ar-EG")).toBe("٥٦٩٨");
-    expect(formatValue(UNITS, 569801, "en-US")).toBe("569,801");
+    expect(formatValue(ORDER, 569801, view("en-ZA"))).toBe("569801");
+    expect(formatValue(ORDER, 5698, view("ar-EG"))).toBe("٥٦٩٨");
+    expect(formatValue(UNITS, 569801, view("en-US"))).toBe("569,801");
+  });
+
+  test("an instant shows the wall time of the grid's zone, and a date has no zone", () => {
+    const at = "2026-03-10T22:30:00Z";
+    expect(formatValue(PLACED, at, view())).toBe("Mar 10, 2026, 10:30 PM");
+    expect(formatValue(PLACED, at, view("en", undefined, "Asia/Tokyo"))).toBe(
+      "Mar 11, 2026, 7:30 AM",
+    );
+    expect(
+      formatValue(DUE, "2026-03-10", view("en", undefined, "Asia/Tokyo")),
+    ).toBe("Mar 10, 2026");
   });
 });

@@ -3,16 +3,15 @@ import type {
   FieldType,
   GridValue,
 } from "../../model/grid-def.ts";
+import type { ValueFormat } from "../../model/format.ts";
 import type { Problem } from "../../model/problems.ts";
 import type { Draft, DraftSummary } from "../draft-store.ts";
 import type { Format } from "../../messages/format-message.ts";
 
-export interface EditText {
+export interface EditText extends ValueFormat {
   format: Format;
   formatProblem: (problem: Problem) => string;
   formatCell: (field: BaseFieldDef, value: GridValue) => string;
-  locale: string;
-  currency: string | undefined;
 }
 
 export const EDITOR_TYPES: FieldType[] = ["text"];

@@ -28,7 +28,7 @@ The library owns no data access. A client grid is given rows and does everything
 - **Operators by filter type.** Text: equals, contains, starts with, ends with and their negations. Numbers and dates: comparisons, between, not between. Choices: any of, none of. Arrays: any of, all of, none of. Optional fields add blank and not blank.
 - **Several values.** Any of takes up to 20 values per field (or the field's own cap).
 - **Blank in a list.** "Glen or nobody" is one filter.
-- **Date periods.** Today, Yesterday, Last 7 days, Last 30 days, This month, Last month and This year, in the viewer's time zone, sent to the application as a range.
+- **Date periods.** Today, Yesterday, Last 7 days, Last 30 days, This month, Last month and This year, in the grid's time zone (the application's `timeZone`, else the viewer's), sent to the application as a range.
 - **None of on fixed values.** On a field with a fixed list of options, "Status is none of Cancelled" is sent as "Status is any of New, Open, Shipped". The URL keeps "none of Cancelled", so an option the application adds later is included.
 - **Several filters.** A field can carry more than one filter, up to 20 per query.
 - **Match all or Match any.** A toggle; withdrawn under a scope.

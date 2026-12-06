@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import type { DataSourceCapabilities } from "./capabilities.ts";
 import { listFilterChips } from "./chips.ts";
-import { TEST_DEF } from "./grid-def.fixture.ts";
+import { TEST_DEF, TEST_FORMAT } from "./grid-def.fixture.ts";
 import type { GridRow } from "./grid-def.ts";
 import { listGridCapabilities } from "./capabilities.ts";
 import { createMemoryDataSource } from "./memory-source.fixture.ts";
@@ -171,7 +171,7 @@ describe("the sort in the URL, the validator and the chips", () => {
   });
 
   test("the sort chip carries the further columns and clears them all", () => {
-    const chip = listFilterChips(DEF, query).find(
+    const chip = listFilterChips(DEF, query, TEST_FORMAT).find(
       (item) => item.type === "sort",
     );
     expect(chip).toMatchObject({
@@ -184,6 +184,7 @@ describe("the sort in the URL, the validator and the chips", () => {
         ["created_at", "desc"],
         ["total", "asc"],
       ]),
+      TEST_FORMAT,
     ).find((item) => item.type === "sort");
     expect(idle?.clear).not.toBeNull();
   });
@@ -262,7 +263,9 @@ describe("a default order of several columns", () => {
 
   test("the chip clears back to the whole order", () => {
     const sortChip = (query: QueryState) =>
-      listFilterChips(BY_ORDER, query).find((item) => item.type === "sort");
+      listFilterChips(BY_ORDER, query, TEST_FORMAT).find(
+        (item) => item.type === "sort",
+      );
     expect(sortChip(start)?.clear).toBeNull();
     const moved = applyAction(
       BY_ORDER,

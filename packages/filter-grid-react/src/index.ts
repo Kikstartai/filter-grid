@@ -10,6 +10,7 @@ export {
   useFormat,
   useFormatProblem,
   useLocale,
+  useValueFormat,
   type Format,
   type FormatProviderProps,
   type MessageKey,

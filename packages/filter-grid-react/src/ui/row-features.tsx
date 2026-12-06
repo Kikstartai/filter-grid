@@ -18,6 +18,7 @@ import {
   formatValue,
   type BaseFieldDef,
   type GridRow,
+  type ValueFormat,
 } from "@kikstart/filter-grid";
 
 import { isSafeHref } from "./cells.tsx";
@@ -388,15 +389,13 @@ export function createCardFeatures(
   title: BaseFieldDef,
   picker: PickerHandle,
   menu: MenuController<GridRow>,
-  locale: string,
-  currency: string | undefined,
+  view: ValueFormat,
 ): CardFeatures {
   return {
     picker,
     menu,
     labelOf: (row) =>
-      props.rowLabel?.(row) ??
-      formatValue(title, row[title.key] ?? null, locale, currency),
+      props.rowLabel?.(row) ?? formatValue(title, row[title.key] ?? null, view),
     onRowOpen: props.onRowOpen,
     rowHref: props.rowHref,
     rowActions: props.rowActions,

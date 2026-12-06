@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import type { GridRow, BaseGridDef } from "./grid-def.ts";
 import type { QueryState } from "./query-state.ts";
 import { listFilterChips } from "./chips.ts";
-import { settle, TEST_DEF } from "./grid-def.fixture.ts";
+import { settle, TEST_DEF, TEST_FORMAT } from "./grid-def.fixture.ts";
 import {
   createGroupStore,
   getAverage,
@@ -111,7 +111,7 @@ describe("a second group level", () => {
     );
     expect(nested.group).toEqual(["status", "region"]);
     expect(
-      listFilterChips(NESTED_DEF, nested).filter(
+      listFilterChips(NESTED_DEF, nested, TEST_FORMAT).filter(
         (chip) => chip.type === "group",
       ),
     ).toMatchObject([

@@ -246,6 +246,7 @@ export {
   numberEntryOptions,
   resolveCurrency,
   type NumberEntry,
+  type ValueFormat,
 } from "./model/format.ts";
 export type { LoadStatus } from "./model/load.ts";
 export {

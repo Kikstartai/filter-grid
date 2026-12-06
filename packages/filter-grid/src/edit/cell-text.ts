@@ -1,21 +1,19 @@
 import { isIsoDay } from "../model/cell-validate.ts";
-import { toDay } from "../model/date-presets.ts";
 import {
   cached,
   DECIMAL_DIGITS,
-  DEFAULT_LOCALE,
   MONEY_DIGITS,
   resolveCurrency,
+  type ValueFormat,
 } from "../model/format.ts";
 import type { BaseFieldDef, GridValue } from "../model/grid-def.ts";
 import type { Problem } from "../model/problems.ts";
+import { getZoneMinute, toZoneTime } from "../model/time-zone.ts";
 
 export const MONEY_DECIMALS = MONEY_DIGITS;
 export const DECIMAL_DECIMALS = DECIMAL_DIGITS;
 
-export interface CellTextOptions {
-  locale?: string;
-  currency?: string;
+export interface CellTextOptions extends ValueFormat {
   parseDate?: (text: string, locale: string) => string | null;
   formatDate?: (day: string, locale: string) => string;
 }
@@ -260,32 +258,29 @@ function parseDay(
     : fail("not_a_date", field);
 }
 
-function pad(value: number): string {
-  return String(value).padStart(2, "0");
-}
-
-function parseMinute(field: BaseFieldDef, text: string): CellParseResult {
+function parseMinute(
+  field: BaseFieldDef,
+  text: string,
+  timeZone: string,
+): CellParseResult {
   const match = LOCAL_MINUTE.exec(text.trim());
   if (!match || !isIsoDay(match[1])) {
     return fail("not_a_date", field);
   }
-  const [year, month, day] = match[1].split("-").map(Number);
   const [hour, minute] = [Number(match[2]), Number(match[3])];
   if (hour > 23 || minute > 59) {
     return fail("not_a_date", field);
   }
-  const date = new Date(year, month - 1, day, hour, minute);
-  return Number.isNaN(date.getTime())
-    ? fail("not_a_date", field)
-    : pass(date.toISOString());
+  const wall = toZoneTime(match[1], `${hour}:${minute}`, timeZone);
+  return pass(new Date(wall).toISOString());
 }
 
-function formatMinute(value: GridValue): string {
+function formatMinute(value: GridValue, timeZone: string): string {
   const date = new Date(String(value));
   if (Number.isNaN(date.getTime())) {
     return String(value);
   }
-  return `${toDay(date)} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  return getZoneMinute(date, timeZone);
 }
 
 function formatScaled(value: number, scale: number, decimal: string): string {
@@ -320,9 +315,9 @@ function parseEmpty(field: BaseFieldDef): CellParsed {
 export function parseCellText(
   field: BaseFieldDef,
   text: string,
-  options: CellTextOptions = {},
+  options: CellTextOptions,
 ): CellParseResult {
-  const locale = options.locale ?? DEFAULT_LOCALE;
+  const { locale } = options;
   if (text.trim() === "" && (field.type !== "text" || text === "")) {
     return parseEmpty(field);
   }
@@ -348,7 +343,7 @@ export function parseCellText(
     case "date":
       return parseDay(field, text, locale, options);
     case "datetime":
-      return parseMinute(field, text);
+      return parseMinute(field, text, options.timeZone);
   }
 }
 
@@ -356,9 +351,9 @@ export function parseCellText(
 export function formatCellText(
   field: BaseFieldDef,
   value: GridValue,
-  options: CellTextOptions = {},
+  options: CellTextOptions,
 ): string {
-  const locale = options.locale ?? DEFAULT_LOCALE;
+  const { locale } = options;
   if (value === null || value === "") {
     return "";
   }
@@ -384,7 +379,7 @@ export function formatCellText(
         String(value).slice(0, 10)
       );
     case "datetime":
-      return formatMinute(value);
+      return formatMinute(value, options.timeZone);
     case "boolean":
     case "text":
     case "id":

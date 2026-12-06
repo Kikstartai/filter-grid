@@ -96,6 +96,12 @@ export function getZoneDay(at: Date, timeZone: string): string {
   return formatDay(toUtcDay(wall.year, wall.month, wall.day));
 }
 
+export function getZoneMinute(at: Date, timeZone: string): string {
+  const wall = readWallTime(at.getTime(), timeZone);
+  const day = formatDay(toUtcDay(wall.year, wall.month, wall.day));
+  return `${day} ${pad(wall.hour)}:${pad(wall.minute)}`;
+}
+
 function parseDay(day: string): number {
   const [year, month, date] = day.split("-").map(Number);
   return toUtcDay(year, month, date);

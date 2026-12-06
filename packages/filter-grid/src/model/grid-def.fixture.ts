@@ -1,4 +1,5 @@
 import { ALL_FEATURES, type DataSource } from "./data-source.ts";
+import type { ValueFormat } from "./format.ts";
 import type { BaseFieldDef, BaseGridDef } from "./grid-def.ts";
 import type { DataSourceCapabilities } from "./capabilities.ts";
 import type { FilterOp } from "./operators.ts";
@@ -47,6 +48,8 @@ export function offerAll(def: BaseGridDef): BaseGridDef {
   const fields = def.fields.map((field) => ({ ...field, sortable: true }));
   return { ...def, fields, filters: fields.map((field) => field.key) };
 }
+
+export const TEST_FORMAT: ValueFormat = { locale: "en", timeZone: "UTC" };
 
 export const TEST_DEF: BaseGridDef = offerAll({
   id: "things",

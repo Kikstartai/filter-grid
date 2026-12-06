@@ -43,6 +43,7 @@ import {
   type Problem,
   type QueryState,
   type GridRow,
+  type ValueFormat,
   type ReorderMode,
   type RowMove,
   type SortDirection,
@@ -105,7 +106,7 @@ import {
   formatCell,
   formatList,
   formatRows,
-  useCurrency,
+  useValueFormat,
   useLocale,
   useFormat,
   type Format,
@@ -1205,8 +1206,7 @@ function GridFrame({ children, rail, keepRow, ...props }: GridFrameProps) {
   const keyOf = (row: GridRow) => readRowKey({ key: props.keyField }, row);
   const grouped = props.groups ? layoutGroups(props.groups, keyOf) : null;
   const rows = grouped?.rows ?? props.rows;
-  const locale = useLocale();
-  const currency = useCurrency();
+  const view = useValueFormat();
   const editing = use(GridEditContext);
   const { layout: columnLayout, store } = useColumns();
   const update = (change: ColumnUpdate) =>
@@ -1265,8 +1265,7 @@ function GridFrame({ children, rail, keepRow, ...props }: GridFrameProps) {
     rows,
     keyField: props.keyField,
     columns: columns.map((column) => column.field),
-    locale,
-    currency,
+    format: view,
     layout: grouped?.layout ?? null,
     keepRow,
     onEndReached: props.onEndReached,
@@ -1290,7 +1289,7 @@ function GridFrame({ children, rail, keepRow, ...props }: GridFrameProps) {
     columns.map((column) => column.field),
   );
   const labelOf = (row: GridRow) =>
-    formatRowLabel(props, columns[0]?.field, row, locale, currency);
+    formatRowLabel(props, columns[0]?.field, row, view);
 
   const entryCount = grouped?.entries.length ?? rows.length;
 
@@ -1421,14 +1420,13 @@ function formatRowLabel(
   props: GridModel,
   first: BaseFieldDef | undefined,
   row: GridRow,
-  locale: string,
-  currency: string | undefined,
+  view: ValueFormat,
 ): string {
   if (props.rowLabel) {
     return props.rowLabel(row);
   }
   return first
-    ? formatValue(first, row[first.key] ?? null, locale, currency)
+    ? formatValue(first, row[first.key] ?? null, view)
     : readRowKey({ key: props.keyField }, row);
 }
 
@@ -1451,17 +1449,14 @@ function ignoreEnd(): void {
 
 function ReorderableGrid(props: GridModelProps) {
   const format = useFormat();
-  const locale = useLocale();
-  const currency = useCurrency();
+  const view = useValueFormat();
   const { rows, onRowReorder } = props;
   const keyOf = (row: GridRow) => readRowKey({ key: props.keyField }, row);
   const ids = rows.map(keyOf);
   const first = props.fields.find((field) => !field.hidden);
   const labelOf = (id: string) => {
     const row = rows.find((item) => keyOf(item) === id);
-    return row
-      ? formatRowLabel(props, first, row, locale, currency)
-      : undefined;
+    return row ? formatRowLabel(props, first, row, view) : undefined;
   };
   const rail = usePrimitive(rowRail, {
     order: ids,
@@ -1853,8 +1848,7 @@ function formatGroupLabel(
   format: Format,
   field: BaseFieldDef | null,
   header: GroupHeader,
-  locale: string,
-  currency: string | undefined,
+  view: ValueFormat,
 ): string {
   if (field?.nullable && header.value === BLANK_GROUP) {
     return format("blank-value");
@@ -1862,32 +1856,29 @@ function formatGroupLabel(
   if (header.label !== null) {
     return header.label;
   }
-  return field
-    ? formatCell(format, field, header.value, locale, currency)
-    : header.value;
+  return field ? formatCell(format, field, header.value, view) : header.value;
 }
 
 function formatGroupSums(
   format: Format,
   totals: BaseFieldDef[],
   group: GroupNode,
-  locale: string,
-  currency: string | undefined,
+  view: ValueFormat,
 ): string | null {
   const { sums } = group.header;
   if (!sums || totals.length === 0) {
     return null;
   }
   return formatList(
-    locale,
+    view.locale,
     totals.flatMap((field) => {
-      const sum = `${format("total-sum", { label: field.label })} ${formatSum(field, sums[field.key] ?? 0, locale, currency)}`;
+      const sum = `${format("total-sum", { label: field.label })} ${formatSum(field, sums[field.key] ?? 0, view.locale, view.currency)}`;
       const average = group.averages?.[field.key] ?? null;
       return average === null
         ? [sum]
         : [
             sum,
-            `${format("total-average", { label: field.label })} ${formatAverage(field, average, locale, currency)}`,
+            `${format("total-average", { label: field.label })} ${formatAverage(field, average, view.locale, view.currency)}`,
           ];
     }),
     "unit",
@@ -1899,12 +1890,11 @@ interface GroupFormat {
   formatGridProblem: (problem: Problem) => string;
   fields: (BaseFieldDef | null)[];
   totals: BaseFieldDef[];
-  locale: string;
-  currency: string | undefined;
+  view: ValueFormat;
 }
 
 function toGridGroup(group: GroupNode, context: GroupFormat): GridGroup {
-  const { format, formatGridProblem, locale, currency } = context;
+  const { format, formatGridProblem, view } = context;
   const depth = group.path.length - 1;
   return {
     key: group.key,
@@ -1913,11 +1903,10 @@ function toGridGroup(group: GroupNode, context: GroupFormat): GridGroup {
       format,
       context.fields[depth] ?? null,
       group.header,
-      locale,
-      currency,
+      view,
     ),
     count: formatRows(format, group.header.count, group.header.capped),
-    detail: formatGroupSums(format, context.totals, group, locale, currency),
+    detail: formatGroupSums(format, context.totals, group, view),
     expanded: group.expanded,
     children: group.children?.map((child) => toGridGroup(child, context)),
     truncated: group.truncated,
@@ -1933,8 +1922,7 @@ function GroupedRoot({ children, ...host }: DataGridRootProps) {
   const query = useQueryState();
   const format = useFormat();
   const formatGridProblem = useFormatGridProblem();
-  const locale = useLocale();
-  const currency = useCurrency();
+  const view = useValueFormat();
   const { onSelectionChange, selectionKey } = useGridSelection();
   const [groupStore] = useState(() => createGroupStore(def, source, query));
   const state = useStoreValue(groupStore.subscribe, groupStore.getState);
@@ -1943,8 +1931,7 @@ function GroupedRoot({ children, ...host }: DataGridRootProps) {
     formatGridProblem,
     fields: query.group.map((key) => getField(def, key)),
     totals: listTotalFields(def),
-    locale,
-    currency,
+    view,
   };
   return (
     <GridModelRoot

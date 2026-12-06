@@ -39,7 +39,7 @@ import {
 } from "@kikstart/filter-grid/ui";
 import {
   formatCell,
-  useCurrency,
+  useValueFormat,
   formatCappedCount,
   useLocale,
   useFormat,
@@ -115,8 +115,7 @@ function BoardCardBody({
   features,
 }: BoardCardBodyProps) {
   const format = useFormat();
-  const locale = useLocale();
-  const currency = useCurrency();
+  const view = useValueFormat();
   if (!row) {
     return null;
   }
@@ -133,13 +132,7 @@ function BoardCardBody({
           >
             <bdi>
               {title.label}{" "}
-              {formatCell(
-                format,
-                title,
-                row[title.key] ?? null,
-                locale,
-                currency,
-              )}
+              {formatCell(format, title, row[title.key] ?? null, view)}
             </bdi>
           </RowOpen>
         </div>
@@ -147,15 +140,7 @@ function BoardCardBody({
       </div>
       {details.map((field) => (
         <div key={field.key} className="qg-board-card-detail">
-          <bdi>
-            {formatCell(
-              format,
-              field,
-              row[field.key] ?? null,
-              locale,
-              currency,
-            )}
-          </bdi>
+          <bdi>{formatCell(format, field, row[field.key] ?? null, view)}</bdi>
         </div>
       ))}
     </>
@@ -329,8 +314,7 @@ function laneOf(
 function BoardColumns(props: BoardColumnsProps) {
   const { lanes, fields, titleField, detailFields, message, keyField } = props;
   const format = useFormat();
-  const locale = useLocale();
-  const currency = useCurrency();
+  const view = useValueFormat();
   const latest = useLatest(props);
   const [syncVersion, setSyncVersion] = useState(0);
   const [menu] = useState(() => createMenuController<GridRow>());
@@ -391,14 +375,7 @@ function BoardColumns(props: BoardColumnsProps) {
   const help = props.reorderable
     ? format("board-reorder-help")
     : format("board-help");
-  const features = createCardFeatures(
-    props,
-    title,
-    picker.handle,
-    menu,
-    locale,
-    currency,
-  );
+  const features = createCardFeatures(props, title, picker.handle, menu, view);
   return (
     <div className="qg-board" data-part="board" style={FILL_COLUMN_STYLE}>
       <p
@@ -471,8 +448,7 @@ function BoardLanes({
   const { moveRow } = useFilterGridActions();
   const format = useFormat();
   const formatGridProblem = useFormatGridProblem();
-  const locale = useLocale();
-  const currency = useCurrency();
+  const view = useValueFormat();
   const [boardStore] = useState(() =>
     createBoardStore(def, source, queries, transitions ?? null),
   );
@@ -512,9 +488,7 @@ function BoardLanes({
       lanes={[...state.lanes].map(([status, lane]) => {
         return {
           id: status,
-          label: laneField
-            ? formatValue(laneField, status, locale, currency)
-            : status,
+          label: laneField ? formatValue(laneField, status, view) : status,
           count: lane.count?.count ?? null,
           countCapped: lane.count?.capped ?? false,
           rows: lane.rows,

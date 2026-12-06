@@ -2,6 +2,13 @@ import type { BaseFieldDef, GridValue } from "./grid-def.ts";
 
 export const DEFAULT_LOCALE = "en";
 
+// The grid's time zone is resolveTimeZone's answer, read once by the provider, so a cell, an edit and a filter all read a wall time in the same zone.
+export interface ValueFormat {
+  locale: string;
+  currency?: string;
+  timeZone: string;
+}
+
 const dateTimes = new Map<string, Intl.DateTimeFormat>();
 const dates = new Map<string, Intl.DateTimeFormat>();
 const decimals = new Map<string, Intl.NumberFormat>();
@@ -123,14 +130,15 @@ export function formatMoney(
   ).format(cents / 100);
 }
 
-function formatDateTime(date: Date, locale: string): string {
+function formatDateTime(date: Date, locale: string, timeZone: string): string {
   return cached(
     dateTimes,
-    locale,
+    `${locale}|${timeZone}`,
     () =>
       new Intl.DateTimeFormat(locale, {
         dateStyle: "medium",
         timeStyle: "short",
+        timeZone,
       }),
   ).format(date);
 }
@@ -189,8 +197,7 @@ export function formatAverage(
 export function formatValue(
   field: BaseFieldDef,
   value: GridValue,
-  locale = DEFAULT_LOCALE,
-  currency?: string,
+  { locale, currency, timeZone }: ValueFormat,
 ): string {
   if (value === null || value === "") {
     return "";
@@ -217,7 +224,7 @@ export function formatValue(
       const date = new Date(String(value));
       return Number.isNaN(date.getTime())
         ? String(value)
-        : formatDateTime(date, locale);
+        : formatDateTime(date, locale, timeZone);
     }
     case "money":
       return formatMoney(

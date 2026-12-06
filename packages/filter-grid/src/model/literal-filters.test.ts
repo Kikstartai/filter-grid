@@ -16,7 +16,11 @@ import {
 import { canExpandNoneOf, expandNoneOf } from "./filter-values.ts";
 import { getField, type BaseGridDef, type GridRow } from "./grid-def.ts";
 import type { Filter, QueryState } from "./query-state.ts";
-import { TEST_DEF, listAvailableFields } from "./grid-def.fixture.ts";
+import {
+  TEST_DEF,
+  TEST_FORMAT,
+  listAvailableFields,
+} from "./grid-def.fixture.ts";
 import { listGridCapabilities } from "./capabilities.ts";
 import { createMemoryDataSource } from "./memory-source.fixture.ts";
 import { isLiteralOp } from "./operators.ts";
@@ -186,7 +190,11 @@ describe("none of", () => {
   });
 
   test("the chip names the excluded values and removes one by its value", () => {
-    const [chip] = listFilterChips(TEST_DEF, { ...BASE, filters: [NOT_OPEN] });
+    const [chip] = listFilterChips(
+      TEST_DEF,
+      { ...BASE, filters: [NOT_OPEN] },
+      TEST_FORMAT,
+    );
     expect(chip).toMatchObject({
       id: "filter:status:none_of",
       type: "filter",
@@ -303,7 +311,7 @@ describe("date presets", () => {
       context,
     );
     expect(query.filters).toEqual([inPeriod("created_at", "last-7-days")]);
-    const chip = listFilterChips(TEST_DEF, query).find(
+    const chip = listFilterChips(TEST_DEF, query, TEST_FORMAT).find(
       (item) => item.type === "filter",
     );
     expect(chip).toMatchObject({

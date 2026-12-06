@@ -4,6 +4,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import {
   createBoardStore,
+  formatValue,
+  resolveTimeZone,
   createQueryStore,
   defaultQuery,
   getLaneQueries,
@@ -24,6 +26,7 @@ import {
   type FilterGridActions,
 } from "./filter-grid-context.tsx";
 import { useGridLayout, useQueryState } from "./filter-grid-hooks.ts";
+import { useValueFormat } from "../ui/messages.tsx";
 import {
   FilterGridProvider,
   StaticFilterGridProvider,
@@ -343,6 +346,39 @@ describe("the actions", () => {
     expect(moved.status).toBe("done");
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(calls).toEqual([`move ${id} done`, "count", "total"]);
+  });
+});
+
+describe("the grid's time zone", () => {
+  function Zoned() {
+    const view = useValueFormat();
+    const field = DEF.fields.find((item) => item.key === "created_at");
+    return (
+      <span>
+        {view.timeZone}|
+        {field ? formatValue(field, "2026-01-01T20:00:00Z", view) : ""}
+      </span>
+    );
+  }
+
+  test("is the application's, else the viewer's, and every cell reads it", () => {
+    const render = (timeZone?: string) =>
+      renderToStaticMarkup(
+        <StaticFilterGridProvider
+          def={DEF}
+          rows={TEST_ROWS}
+          queryString=""
+          timeZone={timeZone}
+          columnPersistence={NO_PERSISTENCE}
+        >
+          <Zoned />
+        </StaticFilterGridProvider>,
+      );
+    expect(render("Asia/Tokyo")).toBe(
+      "<span>Asia/Tokyo|Jan 2, 2026, 5:00 AM</span>",
+    );
+    expect(render("Not/AZone")).toContain(`<span>${resolveTimeZone()}|`);
+    expect(render()).toContain(`<span>${resolveTimeZone()}|`);
   });
 });
 

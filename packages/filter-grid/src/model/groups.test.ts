@@ -6,7 +6,12 @@ import type { BaseFieldDef, GridRow, GridValue } from "./grid-def.ts";
 import { validateFilterOps, validateQueryValues } from "./query-validate.ts";
 import { resolveFilterType } from "./operators.ts";
 import type { QueryState } from "./query-state.ts";
-import { createTestSource, settle, TEST_DEF } from "./grid-def.fixture.ts";
+import {
+  createTestSource,
+  settle,
+  TEST_DEF,
+  TEST_FORMAT,
+} from "./grid-def.fixture.ts";
 import {
   BLANK_GROUP,
   createGroupStore,
@@ -104,7 +109,7 @@ describe("what may be grouped", () => {
     expect(params.get("group")).toBe("region");
     expect(decodeQuery(DEF, params)).toEqual(grouped);
     expect(encodeQuery(DEF, BASE).has("group")).toBe(false);
-    const chip = listFilterChips(DEF, grouped).find(
+    const chip = listFilterChips(DEF, grouped, TEST_FORMAT).find(
       (item) => item.type === "group",
     );
     expect(chip).toEqual({

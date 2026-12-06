@@ -39,8 +39,7 @@ import {
 import type { ChipItem } from "../ui/filter-bar.tsx";
 import {
   formatRows,
-  useCurrency,
-  useLocale,
+  useValueFormat,
   useFormat,
   useFormatProblem,
 } from "../ui/messages.tsx";
@@ -234,11 +233,10 @@ export function useAvailabilityState(
 export function useFilterChips(): LabelledChip[] {
   const { def } = useFilterGridMeta();
   const format = useFormat();
-  const locale = useLocale();
-  const currency = useCurrency();
+  const view = useValueFormat();
   const query = useQueryState();
   const known = useLabelState();
-  return listFilterChips(def, query, known, locale, currency).map((chip) => ({
+  return listFilterChips(def, query, view, known).map((chip) => ({
     chip,
     item: formatChip(format, def, chip),
   }));

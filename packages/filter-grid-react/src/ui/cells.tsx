@@ -14,7 +14,7 @@ import type { CellRenderer } from "./fields.ts";
 import {
   formatCell,
   formatList,
-  useCurrency,
+  useValueFormat,
   useLocale,
   useFormat,
 } from "./messages.tsx";
@@ -125,25 +125,22 @@ export interface FieldCellProps {
 
 export function FieldCell({ field, value, row, cell }: FieldCellProps) {
   const format = useFormat();
-  const locale = useLocale();
-  const currency = useCurrency();
+  const view = useValueFormat();
   if (cell) {
     return cell(value, row);
   }
   if (field.render === "badge") {
     return (
       <BadgeCell
-        label={formatCell(format, field, value, locale, currency)}
+        label={formatCell(format, field, value, view)}
         tone={field.tones?.[String(value)]}
       />
     );
   }
   if (field.render === "list" && Array.isArray(value)) {
     return (
-      <ListCell
-        items={value.map((item) => formatValue(field, item, locale, currency))}
-      />
+      <ListCell items={value.map((item) => formatValue(field, item, view))} />
     );
   }
-  return <bdi>{formatCell(format, field, value, locale, currency)}</bdi>;
+  return <bdi>{formatCell(format, field, value, view)}</bdi>;
 }

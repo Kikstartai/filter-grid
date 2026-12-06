@@ -7,7 +7,7 @@ import {
   type BaseGridDef,
   type SortState,
 } from "./grid-def.ts";
-import { formatValue, labelKey } from "./format.ts";
+import { formatValue, labelKey, type ValueFormat } from "./format.ts";
 import { isCombineOr } from "./capabilities.ts";
 import type { FilterOp } from "./operators.ts";
 import type { QueryAction } from "./query-actions.ts";
@@ -71,8 +71,7 @@ export type FilterChip =
 interface ChipFormat {
   def: BaseGridDef;
   labels: Record<string, string>;
-  locale: string | undefined;
-  currency: string | undefined;
+  value: ValueFormat;
 }
 
 function formatOperand(
@@ -87,7 +86,7 @@ function formatOperand(
   if (isDateType(field.type)) {
     return fromDayBound(operand);
   }
-  return formatValue(field, operand, format.locale, format.currency);
+  return formatValue(field, operand, format.value);
 }
 
 function formatChoice(format: ChipFormat, key: string, value: string): string {
@@ -96,9 +95,7 @@ function formatChoice(format: ChipFormat, key: string, value: string): string {
   if (known) {
     return known;
   }
-  return field
-    ? formatValue(field, value, format.locale, format.currency)
-    : value;
+  return field ? formatValue(field, value, format.value) : value;
 }
 
 function listOperands(filter: Filter): (string | null)[] {
@@ -143,11 +140,10 @@ function fieldChip(
 export function listFilterChips(
   def: BaseGridDef,
   query: QueryState,
+  value: ValueFormat,
   labels: Record<string, string> = {},
-  locale?: string,
-  currency?: string,
 ): FilterChip[] {
-  const format: ChipFormat = { def, labels, locale, currency };
+  const format: ChipFormat = { def, labels, value };
   const chips: FilterChip[] = query.filters.map((filter) =>
     fieldChip(format, query, filter),
   );

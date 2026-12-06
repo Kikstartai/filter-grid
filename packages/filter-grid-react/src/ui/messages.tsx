@@ -7,10 +7,12 @@ import {
   formatCount,
   formatValue,
   resolveFilterType,
+  resolveTimeZone,
   type BaseFieldDef,
   type FilterOp,
   type GridValue,
   type Problem,
+  type ValueFormat,
 } from "@kikstart/filter-grid";
 import {
   formatMessage,
@@ -29,22 +31,22 @@ export type {
   PartialMessages,
 } from "@kikstart/filter-grid/messages";
 
-interface FormatContextValue {
+interface FormatContextValue extends ValueFormat {
   messages: readonly PartialMessages[];
-  locale: string;
-  currency: string | undefined;
 }
 
 const FormatContext = createContext<FormatContextValue>({
   messages: [],
   locale: DEFAULT_LOCALE,
   currency: undefined,
+  timeZone: resolveTimeZone(),
 });
 
 export interface FormatProviderProps {
   messages?: PartialMessages;
   locale?: string;
   currency?: string;
+  timeZone?: string;
   children: ReactNode;
 }
 
@@ -52,6 +54,7 @@ export function FormatProvider({
   messages,
   locale,
   currency,
+  timeZone,
   children,
 }: FormatProviderProps) {
   const outer = use(FormatContext);
@@ -61,6 +64,7 @@ export function FormatProvider({
         messages: messages ? [messages, ...outer.messages] : outer.messages,
         locale: locale ?? outer.locale,
         currency: currency ?? outer.currency,
+        timeZone: timeZone ? resolveTimeZone(timeZone) : outer.timeZone,
       }}
     >
       {children}
@@ -86,6 +90,11 @@ export function useCurrency(): string | undefined {
   return use(FormatContext).currency;
 }
 
+export function useValueFormat(): ValueFormat {
+  const { locale, currency, timeZone } = use(FormatContext);
+  return { locale, currency, timeZone };
+}
+
 export function formatOpLabel(
   format: Format,
   field: BaseFieldDef,
@@ -106,13 +115,12 @@ export function formatCell(
   format: Format,
   field: BaseFieldDef,
   value: GridValue,
-  locale: string,
-  currency?: string,
+  view: ValueFormat,
 ): string {
   if (field.type === "boolean" && value !== null) {
     return formatBoolean(format, value);
   }
-  return formatValue(field, value, locale, currency);
+  return formatValue(field, value, view);
 }
 
 export function formatRows(

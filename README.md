@@ -250,18 +250,19 @@ The provider keeps the query in the URL itself, with no adapter and no router de
 
 ### Provider props
 
-| Prop                                   | Default         | Does                                                         |
-| -------------------------------------- | --------------- | ------------------------------------------------------------ |
-| `def`                                  | required        | the grid def                                                 |
-| `rows` or `server`                     | one is required | the client grid's rows, or the server grid's `GridFunctions` |
-| `scope`                                | none            | fixed filters ANDed into every read (see "Scopes")           |
-| `pageSize`                             | 500             | rows per page                                                |
-| `editable`                             | none            | the fields Edit mode may change                              |
-| `editLimit`                            | 500             | the cells one save may hold                                  |
-| `urlPrefix`                            | none            | namespaces the grid's URL keys                               |
-| `queryString`                          | none            | the request's query string, for the server render            |
-| `initialPage`                          | none            | the first page, read on the server, shown before any request |
-| `columnPersistence`, `viewPersistence` | local storage   | where column state and saved views are kept                  |
+| Prop                                   | Default         | Does                                                                    |
+| -------------------------------------- | --------------- | ----------------------------------------------------------------------- |
+| `def`                                  | required        | the grid def                                                            |
+| `rows` or `server`                     | one is required | the client grid's rows, or the server grid's `GridFunctions`            |
+| `scope`                                | none            | fixed filters ANDed into every read (see "Scopes")                      |
+| `pageSize`                             | 500             | rows per page                                                           |
+| `editable`                             | none            | the fields Edit mode may change                                         |
+| `editLimit`                            | 500             | the cells one save may hold                                             |
+| `timeZone`                             | the viewer's    | the grid's one zone: every cell, edit and period reads wall times in it |
+| `urlPrefix`                            | none            | namespaces the grid's URL keys                                          |
+| `queryString`                          | none            | the request's query string, for the server render                       |
+| `initialPage`                          | none            | the first page, read on the server, shown before any request            |
+| `columnPersistence`, `viewPersistence` | local storage   | where column state and saved views are kept                             |
 
 ## Components
 

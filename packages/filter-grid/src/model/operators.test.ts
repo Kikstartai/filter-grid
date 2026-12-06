@@ -1,4 +1,4 @@
-import { offerAll } from "./grid-def.fixture.ts";
+import { offerAll, TEST_FORMAT } from "./grid-def.fixture.ts";
 import { describe, expect, test } from "bun:test";
 
 import { listFilterChips } from "./chips.ts";
@@ -835,7 +835,7 @@ describe("the actions of a filter", () => {
         none("note", "blank"),
       ],
     };
-    const chips = listFilterChips(DEF, query);
+    const chips = listFilterChips(DEF, query, TEST_FORMAT);
     expect(chips.map((chip) => chip.id)).toEqual([
       "filter:size:gt",
       "filter:size:neq:1",
@@ -947,10 +947,9 @@ describe("a scope", () => {
       expect(query.filters).toEqual([...(scope.filters ?? []), own]);
     }
     expect(user.filters).toEqual([own]);
-    expect(listFilterChips(DEF, user).map((chip) => chip.id)).toEqual([
-      "filter:starred:in",
-      "sort",
-    ]);
+    expect(
+      listFilterChips(DEF, user, TEST_FORMAT).map((chip) => chip.id),
+    ).toEqual(["filter:starred:in", "sort"]);
   });
 
   test("takes its fields and Match any out of what is available", () => {

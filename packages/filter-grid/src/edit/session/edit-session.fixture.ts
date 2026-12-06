@@ -30,7 +30,9 @@ export const ROWS: GridRow[] = ["a", "b", "c"].map((id) => ({
 export const TEXT: EditText = {
   format: (key, params) => formatMessage(undefined, "en", key, params),
   formatProblem: (problem) => formatProblem(undefined, "en", problem),
-  formatCell: (field, value) => formatValue(field, value, "en"),
+  formatCell: (field, value) =>
+    formatValue(field, value, { locale: "en", timeZone: "UTC" }),
   locale: "en",
   currency: undefined,
+  timeZone: "UTC",
 };

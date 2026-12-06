@@ -1,9 +1,4 @@
-import {
-  formatCell,
-  useCurrency,
-  useFormat,
-  useLocale,
-} from "../ui/messages.tsx";
+import { formatCell, useFormat, useValueFormat } from "../ui/messages.tsx";
 import { useFilterGridMeta } from "../provider/filter-grid-context.tsx";
 import { useFormatGridProblem } from "../provider/filter-grid-hooks.ts";
 import type { EditText } from "@kikstart/filter-grid/edit";
@@ -32,16 +27,13 @@ export function noteId(
 
 export function useEditText(): EditText {
   const format = useFormat();
-  const locale = useLocale();
-  const currency = useCurrency();
+  const view = useValueFormat();
   const formatGridProblem = useFormatGridProblem();
   return {
+    ...view,
     format,
     formatProblem: formatGridProblem,
-    formatCell: (field, value) =>
-      formatCell(format, field, value, locale, currency),
-    locale,
-    currency,
+    formatCell: (field, value) => formatCell(format, field, value, view),
   };
 }
 

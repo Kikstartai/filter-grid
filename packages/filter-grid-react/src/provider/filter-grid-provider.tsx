@@ -16,6 +16,7 @@ import {
   withRequiredFilters,
   type QueryCompletion,
   isScopeEmpty,
+  resolveTimeZone,
   listEditableFields,
   isMoveCursorStale,
   planRowMove,
@@ -260,10 +261,13 @@ interface GridSession {
   sync: UrlSync;
 }
 
-function createSource(props: FilterGridProviderProps): DataSource {
+function createSource(
+  props: FilterGridProviderProps,
+  timeZone: string,
+): DataSource {
   if (props.server) {
     return createGridSource(props.def, props.server, {
-      timeZone: props.timeZone,
+      timeZone,
     });
   }
   const functions = createMemorySource(props.def, props.rows, {
@@ -272,14 +276,17 @@ function createSource(props: FilterGridProviderProps): DataSource {
   });
   return createGridSource(props.def, functions, {
     holdsAllRows: true,
-    timeZone: props.timeZone,
+    timeZone,
   });
 }
 
 // The rows, the functions and the scope are read once, like the def: a grid whose data or scope changes is a new grid, remounted under a key.
-function useScopedSource(props: FilterGridProviderProps): DataSource {
+function useScopedSource(
+  props: FilterGridProviderProps,
+  timeZone: string,
+): DataSource {
   const [source] = useState(() =>
-    withScope(createSource(props), props.scope ?? {}),
+    withScope(createSource(props, timeZone), props.scope ?? {}),
   );
   return source;
 }
@@ -305,7 +312,8 @@ function useSavedViewsRestore({ value }: GridSession): void {
 
 export function FilterGridProvider(props: FilterGridProviderProps) {
   const prefix = props.urlPrefix ?? "";
-  const source = useScopedSource(props);
+  const [timeZone] = useState(() => resolveTimeZone(props.timeZone));
+  const source = useScopedSource(props, timeZone);
   const { capabilities } = source;
   const [def] = useState(() => props.def);
   const [url] = useState(() => createBrowserUrl(capabilities, prefix));
@@ -340,6 +348,7 @@ export function FilterGridProvider(props: FilterGridProviderProps) {
         messages={props.messages}
         locale={props.locale}
         currency={props.currency}
+        timeZone={timeZone}
       >
         {props.children}
       </FormatProvider>
@@ -348,7 +357,8 @@ export function FilterGridProvider(props: FilterGridProviderProps) {
 }
 
 export function StaticFilterGridProvider(props: StaticFilterGridProviderProps) {
-  const source = useScopedSource(props);
+  const [timeZone] = useState(() => resolveTimeZone(props.timeZone));
+  const source = useScopedSource(props, timeZone);
   const queryString = normalizeQueryString(
     source.capabilities,
     props.queryString,
@@ -366,6 +376,7 @@ export function StaticFilterGridProvider(props: StaticFilterGridProviderProps) {
         messages={props.messages}
         locale={props.locale}
         currency={props.currency}
+        timeZone={timeZone}
       >
         {props.children}
       </FormatProvider>

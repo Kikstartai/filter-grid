@@ -97,12 +97,13 @@ export function readUrlState(
   defaultLayout: GridLayout = DEFAULT_LAYOUT,
 ): UrlState {
   const params = new URLSearchParams(queryString);
+  const edit = params.get(EDIT_KEY.name) === EDIT_ON;
+  // Edit mode exists only on the table, so an edit link that names no layout opens the table whatever the default.
   const layout = normalizeLayout(
     params.get(LAYOUT_KEY.name),
-    normalizeLayout(defaultLayout),
+    edit ? "table" : normalizeLayout(defaultLayout),
   );
   const query = normalizeQuery(def, capabilities, decodeQuery(def, params));
-  const edit = params.get(EDIT_KEY.name) === EDIT_ON;
   return normalizeEdit({ query, layout, edit });
 }
 

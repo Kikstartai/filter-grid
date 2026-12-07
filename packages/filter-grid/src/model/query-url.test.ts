@@ -182,6 +182,14 @@ describe("layout default", () => {
     );
   });
 
+  test("an edit link with no layout opens the table in Edit mode whatever the default", () => {
+    const state = readUrlState(DEF, CAPABILITIES, "edit=1", "list");
+    expect(state).toMatchObject({ layout: "table", edit: true });
+    expect(encodeUrlState(DEF, CAPABILITIES, state, "list")).toBe(
+      "layout=table&edit=1",
+    );
+  });
+
   test("the layout is written only when it differs from the default", () => {
     expect(writeLayout("list", "list")).toBe("");
     expect(writeLayout("table", "list")).toBe("layout=table");

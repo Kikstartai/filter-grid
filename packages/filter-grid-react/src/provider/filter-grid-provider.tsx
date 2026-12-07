@@ -33,6 +33,7 @@ import {
   type ViewPersistence,
   type BaseGridDef,
   type GridLayout,
+  type QueryStore,
 } from "@kikstart/filter-grid";
 import type { PartialMessages } from "@kikstart/filter-grid/messages";
 import { createMemorySource } from "@kikstart/filter-grid/memory";
@@ -279,10 +280,12 @@ function useGridSession(
   props: FilterGridProviderProps,
   source: DataSource,
   queryString: string,
-  write: UrlWriter,
+  createWriter: (query: QueryStore) => UrlWriter,
 ): GridSession {
   const [value] = useState(() => createGridValue(props, source, queryString));
-  const [sync] = useState(() => createUrlSync(value.state.query, write));
+  const [sync] = useState(() =>
+    createUrlSync(value.state.query, createWriter(value.state.query)),
+  );
   return { value, sync };
 }
 
@@ -301,7 +304,6 @@ export function FilterGridProvider(props: FilterGridProviderProps) {
   const source = useScopedSource(props, timeZone);
   const { capabilities } = source;
   const [def] = useState(() => props.def);
-  const [defaultLayout] = useState(() => props.defaultLayout);
   const [url] = useState(() => createBrowserUrl(capabilities, prefix));
   const [serverQueryString] = useState(() =>
     normalizeQueryString(capabilities, props.queryString ?? "", prefix),
@@ -310,9 +312,9 @@ export function FilterGridProvider(props: FilterGridProviderProps) {
     props,
     source,
     serverQueryString,
-    (state, history) => {
+    (query) => (state, history) => {
       url.write(
-        toUrlValues(def, capabilities, state, prefix, defaultLayout),
+        toUrlValues(def, capabilities, state, prefix, query.defaultLayout),
         history,
       );
     },
@@ -353,7 +355,12 @@ export function StaticFilterGridProvider(props: StaticFilterGridProviderProps) {
     props.queryString,
     props.urlPrefix ?? "",
   );
-  const session = useGridSession(props, source, queryString, ignoreFailure);
+  const session = useGridSession(
+    props,
+    source,
+    queryString,
+    () => ignoreFailure,
+  );
   useEffect(() => {
     session.sync.navigate(queryString);
   }, [session.sync, queryString]);

@@ -2,7 +2,7 @@
 
 import { createContext, use, useState, type ReactNode } from "react";
 
-import { defaultQuery } from "@kikstart/filter-grid";
+import { defaultQuery, type GridRow } from "@kikstart/filter-grid";
 import {
   createMemorySource,
   type MemoryFunctions,
@@ -13,6 +13,7 @@ import {
   EDITING_EDITABLE_FIELDS,
   EDITING_GRID_DEF,
   listEditingRows,
+  toEditingId,
 } from "./editing-grid-def";
 
 interface EditingQueryProviderProps {
@@ -43,6 +44,53 @@ export async function changeFirstTitle(
     { id: String(row.id), field: "title", value: title, expected: row.title },
   ]);
   return title;
+}
+
+export interface TaskDraft {
+  title: string;
+  owner: string;
+  status: string;
+  points: number;
+}
+
+async function readNextNumber(source: MemoryFunctions): Promise<number> {
+  const page = await source.rows(
+    {
+      ...defaultQuery(EDITING_GRID_DEF),
+      sort: [{ field: "number", direction: "desc" }],
+      limit: 1,
+    },
+    new AbortController().signal,
+  );
+  return Number(page.rows[0]?.number ?? 0) + 1;
+}
+
+// The form writes through the source the grid reads, as the application's own save would, and returns the row as written.
+export async function writeTask(
+  source: MemoryFunctions,
+  draft: TaskDraft,
+  row: GridRow | null,
+): Promise<GridRow> {
+  if (row) {
+    const [written] = await source.writeRows([{ id: row.id, ...draft }]);
+    return written;
+  }
+  const number = await readNextNumber(source);
+  const [written] = await source.writeRows([
+    {
+      id: toEditingId(number),
+      number,
+      ...draft,
+      note: null,
+      ratio: null,
+      budget: 0,
+      done: false,
+      tags: [],
+      due_on: null,
+      seen_at: new Date().toISOString(),
+    },
+  ]);
+  return written;
 }
 
 export function EditingQueryProvider({ children }: EditingQueryProviderProps) {

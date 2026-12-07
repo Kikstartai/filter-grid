@@ -402,11 +402,11 @@ interface BetweenDatesProps extends EditorProps {
 
 function BetweenDates(props: BetweenDatesProps) {
   const format = useFormat();
-  const ranged = props.filter?.op === props.op ? props.filter : null;
+  const ranged = props.filter && "min" in props.filter ? props.filter : null;
   return (
     <div className="qg-date-custom">
       <span className="qg-date-custom-label">{format("date-custom")}</span>
-      <DatePair {...props} filter={ranged} />
+      <DatePair {...props} op={ranged?.op ?? props.op} filter={ranged} />
     </div>
   );
 }

@@ -161,7 +161,7 @@ describe("the def's sorts", () => {
       "sort=created_at.desc,total.asc",
     );
     expect(one).toContain(
-      'aria-label="Sort: Created, Newest first, and 1 more sort"',
+      'aria-description="Sort: Created, Newest first, and 1 more sort"',
     );
     expect(one).toContain(">+1<");
   });

@@ -132,14 +132,14 @@ export function SortMenu() {
     <Menu onAction={run}>
       <MenuTrigger
         className="qg-toolbar-button"
-        aria-label={
-          extra > 0
-            ? format("sort-button-more", { entry, count: extra })
-            : format("sort-button", { entry })
-        }
         disabled={reason !== null}
         focusableWhenDisabled
-        aria-description={reason ?? undefined}
+        aria-description={
+          reason ??
+          (extra > 0
+            ? format("sort-button-more", { entry, count: extra })
+            : undefined)
+        }
         data-part="sort-button"
       >
         <bdi className="qg-toolbar-button-text">
@@ -218,7 +218,7 @@ function ThenGroupMenu({ lead, second }: ThenGroupMenuProps) {
         }
       >
         <MenuGroupLabel>{format("then-by")}</MenuGroupLabel>
-        <MenuRadioItem value={NO_GROUP} data-subgroup-entry="">
+        <MenuRadioItem value={NO_GROUP} closeOnSelect data-subgroup-entry="">
           <MenuItemIndicator>
             <span aria-hidden="true">✓</span>
           </MenuItemIndicator>
@@ -229,6 +229,7 @@ function ThenGroupMenu({ lead, second }: ThenGroupMenuProps) {
             key={key}
             value={key}
             disabled={!availability.subgroups.includes(key) && second !== key}
+            closeOnSelect
             data-subgroup-entry={key}
           >
             <MenuItemIndicator>
@@ -280,7 +281,7 @@ function GroupButton() {
           }
         >
           <MenuGroupLabel>{format("group-by")}</MenuGroupLabel>
-          <MenuRadioItem value={NO_GROUP} data-group-entry="">
+          <MenuRadioItem value={NO_GROUP} closeOnSelect data-group-entry="">
             <MenuItemIndicator>
               <span aria-hidden="true">✓</span>
             </MenuItemIndicator>
@@ -291,6 +292,7 @@ function GroupButton() {
               key={key}
               value={key}
               disabled={!availability.groups.includes(key) && lead !== key}
+              closeOnSelect
               data-group-entry={key}
             >
               <MenuItemIndicator>

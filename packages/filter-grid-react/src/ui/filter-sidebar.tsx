@@ -119,7 +119,7 @@ export function FilterSidebarToggle() {
     return (
       <DrawerTrigger
         className="qg-toolbar-button"
-        aria-label={label}
+        aria-description={label}
         data-part="filter-sidebar-trigger"
         data-active={active}
       >
@@ -130,7 +130,7 @@ export function FilterSidebarToggle() {
   return (
     <CollapsibleTrigger
       className="qg-toolbar-button"
-      aria-label={label}
+      aria-description={label}
       data-part="filter-sidebar-trigger"
       data-active={active}
     >
@@ -233,32 +233,6 @@ function SidebarAdd({ parked, reason, onAdd }: SidebarAddProps) {
   );
 }
 
-interface SidebarClearProps {
-  reason: string | null;
-}
-
-function SidebarClear({ reason }: SidebarClearProps) {
-  const format = useFormat();
-  const query = useQueryState();
-  const { dispatch } = useFilterGridActions();
-  if (query.filters.length === 0 && query.combine === "and") {
-    return null;
-  }
-  return (
-    <Button
-      className="qg-pills-clear"
-      data-variant="ghost"
-      aria-description={reason ?? undefined}
-      disabled={reason !== null}
-      focusableWhenDisabled
-      data-sidebar-clear
-      onClick={() => dispatch({ type: "clearFilters" })}
-    >
-      <bdi>{format("clear-filters")}</bdi>
-    </Button>
-  );
-}
-
 interface SidebarTitleProps {
   mode: SidebarMode;
 }
@@ -313,7 +287,6 @@ function SidebarBody({ mode }: SidebarTitleProps) {
           reason={reason}
           onAdd={shownFilters.show}
         />
-        <SidebarClear reason={reason} />
         <SidebarClose mode={mode} />
       </header>
       {shownFilters.shown.map((shown) => (

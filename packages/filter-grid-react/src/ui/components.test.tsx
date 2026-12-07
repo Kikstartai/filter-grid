@@ -434,7 +434,7 @@ describe("each component mounts inside the provider", () => {
     });
     expect(dates).toContain('data-type="date"');
     expect(dates).toContain('aria-label="Created period"');
-    expect(dates).toContain('aria-label="Pick Created dates"');
+    expect(dates).not.toContain('aria-label="Pick Created dates"');
     const custom = renderFiltered(<FieldFilter field={created} />, {
       field: "created_at",
       op: "between",

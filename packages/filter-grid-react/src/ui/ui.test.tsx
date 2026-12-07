@@ -121,7 +121,7 @@ describe("the bound filter containers", () => {
       </FilterSidebar>,
       "f.status.in=open",
     );
-    expect(one).toContain('aria-label="Filters, 1 active"');
+    expect(one).toContain('aria-description="Filters, 1 active"');
     expect(one).toContain('data-sidebar-active="1"');
     const two = render(
       <FilterSidebar>
@@ -129,7 +129,7 @@ describe("the bound filter containers", () => {
       </FilterSidebar>,
       "f.status.in=open&f.region.in=north",
     );
-    expect(two).toContain('aria-label="Filters, 2 active"');
+    expect(two).toContain('aria-description="Filters, 2 active"');
   });
 });
 

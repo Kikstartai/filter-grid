@@ -61,6 +61,7 @@ import {
   useLocale,
 } from "./messages.tsx";
 import { useCommitTimer } from "./use-commit-timer.ts";
+import { useMounted } from "./use-mounted.ts";
 
 export type LoadOptions = (
   text: string,
@@ -311,7 +312,25 @@ export function readPair(
   return filter && "min" in filter ? [filter.min, filter.max] : [null, null];
 }
 
-export function DateOne({
+// An empty date picker reads today's date when it is made, which a static prerender refuses, so it renders once mounted.
+export function DateOne(props: EditorProps) {
+  const mounted = useMounted();
+  if (!mounted && readOne(props.filter) === null) {
+    return null;
+  }
+  return <DateOnePicker {...props} />;
+}
+
+export function DatePair(props: EditorProps) {
+  const mounted = useMounted();
+  const [min, max] = readPair(props.filter);
+  if (!mounted && (min === null || max === null)) {
+    return null;
+  }
+  return <DatePairPicker {...props} />;
+}
+
+function DateOnePicker({
   field,
   op,
   filter,
@@ -348,7 +367,7 @@ export function DateOne({
   );
 }
 
-export function DatePair({
+function DatePairPicker({
   field,
   op,
   filter,

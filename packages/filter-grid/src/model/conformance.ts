@@ -45,7 +45,7 @@ export const CONFORMANCE_DEF: BaseGridDef = {
       label: "Status",
       type: "enum",
       options: toOptions(STATUSES),
-      grouping: true,
+      digitGrouping: true,
     },
     {
       key: "tag",
@@ -53,7 +53,7 @@ export const CONFORMANCE_DEF: BaseGridDef = {
       type: "enum",
       nullable: true,
       options: toOptions(TAGS),
-      grouping: true,
+      digitGrouping: true,
     },
     { key: "qty", label: "Qty", type: "integer", nullable: true },
     { key: "amount", label: "Amount", type: "money" },
@@ -256,7 +256,7 @@ export const CONFORMANCE_GROUP_DEF: BaseGridDef = {
       options: toOptions(
         [...SINGLE_SIZES, ...PAIRED_SIZES].map((size) => String(size)),
       ),
-      grouping: true,
+      digitGrouping: true,
     },
     { key: "amount", label: "Amount", type: "money" },
   ],

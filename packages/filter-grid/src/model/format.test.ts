@@ -156,7 +156,7 @@ describe("formatting", () => {
   });
 
   test("an integer that names a row keeps its digits but drops the grouping", () => {
-    const ORDER: BaseFieldDef = { ...UNITS, grouping: false };
+    const ORDER: BaseFieldDef = { ...UNITS, digitGrouping: false };
     expect(formatValue(ORDER, 569801, view("en-ZA"))).toBe("569801");
     expect(formatValue(ORDER, 5698, view("ar-EG"))).toBe("٥٦٩٨");
     expect(formatValue(UNITS, 569801, view("en-US"))).toBe("569,801");

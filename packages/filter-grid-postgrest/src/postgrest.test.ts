@@ -434,7 +434,7 @@ describe("the source", () => {
     const def = {
       ...DEF,
       fields: DEF.fields.map((field) =>
-        field.key === "name" ? { ...field, grouping: true } : field,
+        field.key === "name" ? { ...field, digitGrouping: true } : field,
       ),
     };
     const functions = createPostgrestSource(def, client, {

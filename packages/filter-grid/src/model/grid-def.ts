@@ -54,7 +54,7 @@ export interface BaseFieldDef {
   lookup?: FieldLookup;
   maxValues?: number;
   currency?: string;
-  grouping?: boolean;
+  digitGrouping?: boolean;
   width?: number;
   pinned?: boolean;
   hidden?: boolean;

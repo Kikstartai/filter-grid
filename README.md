@@ -401,6 +401,7 @@ A filter is `{ field, op, … }`, described by two flat tables in core: `FILTER_
 
 - **A boolean** is a choice field with the two values `true` and `false`, worded by `messages.booleanTrue` and `messages.booleanFalse`.
 - **A date** is a day everywhere: the URL and the row both hold `2026-03-01`.
+- **An integer** shows the locale's thousands separators; `digitGrouping: false` drops them, for a number that names a row. The flag is not called `grouping`, because that word means row grouping (`query.group`, the `groups` function).
 - A row value is a `GridValue`: `string | number | boolean | string[] | null`.
 
 ## Scopes

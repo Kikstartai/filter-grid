@@ -50,7 +50,7 @@ const ORDER_FIELDS: BaseFieldDef[] = [
     key: "order_number",
     label: "Order",
     type: "integer",
-    grouping: false,
+    digitGrouping: false,
     width: 110,
     pinned: true,
   },

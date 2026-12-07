@@ -64,7 +64,7 @@ function formatInteger(
   value: number,
   locale: string,
 ): string {
-  if (field.grouping !== false) {
+  if (field.digitGrouping !== false) {
     return formatCount(value, locale);
   }
   return cached(

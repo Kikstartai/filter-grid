@@ -82,7 +82,7 @@ export const EDITING_GRID_DEF: BaseGridDef = {
       key: "number",
       label: "Task",
       type: "integer",
-      grouping: false,
+      digitGrouping: false,
       width: 80,
       pinned: true,
     },

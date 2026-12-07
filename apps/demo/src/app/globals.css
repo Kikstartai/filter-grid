@@ -798,9 +798,10 @@ pre {
 }
 
 .grid-tools {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
+  display: contents;
+}
+
+.grid-tools > :first-child {
   margin-inline-start: auto;
 }
 

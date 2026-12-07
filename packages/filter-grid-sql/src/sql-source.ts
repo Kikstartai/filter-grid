@@ -359,9 +359,9 @@ export function createSqlSource(
   given: SqlExecutor,
   { edit, lookups = {}, exportCeiling }: SqlSourceOptions = {},
 ): GridFunctions {
-  const unsearchable = validateGridDef(def);
-  if (unsearchable) {
-    throw new SourceError(unsearchable.code, unsearchable.params);
+  const problem = validateGridDef(def);
+  if (problem) {
+    throw new SourceError(problem.code, problem.params);
   }
   const execute = withTimeoutProblem(given);
   const hasTotals = (def.totalFields ?? []).length > 0;

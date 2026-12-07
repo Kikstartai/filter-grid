@@ -126,9 +126,8 @@ function hasValidSort(query: QueryState, thenBy: string[]): boolean {
   );
 }
 
-// A field groups only where the def's groups name it, in that order; validateGridDef refuses a key that names no group field.
 function listGroupableFields<F extends BaseFieldDef>(def: BaseGridDef<F>): F[] {
-  return [...new Set(def.groups ?? [])].flatMap((key) => {
+  return (def.groups ?? []).flatMap((key) => {
     const field = getField(def, key);
     return field && isGroupField(field) ? [field] : [];
   });

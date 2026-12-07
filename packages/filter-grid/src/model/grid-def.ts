@@ -186,9 +186,10 @@ function findUnsearchable(def: BaseGridDef): string | undefined {
 }
 
 function findUngroupable(def: BaseGridDef): string | undefined {
-  return (def.groups ?? []).find((key) => {
+  const groups = def.groups ?? [];
+  return groups.find((key, at) => {
     const field = getField(def, key);
-    return !field || !isGroupField(field);
+    return !field || !isGroupField(field) || groups.indexOf(key) !== at;
   });
 }
 

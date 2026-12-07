@@ -65,11 +65,11 @@ describe("the parts of a grid def", () => {
     ).toEqual({ grid: "things", field: "missing" });
   });
 
-  test("a group that names no field, or a field that cannot group, is refused", () => {
+  test("a group that names no field, a field that cannot group, or a field twice is refused", () => {
     expect(
       validateGridDef({ ...TEST_DEF, groups: ["status", "name"] }),
     ).toBeNull();
-    for (const key of ["missing", "id", "total", "created_at"]) {
+    for (const key of ["missing", "id", "total", "created_at", "status"]) {
       expect(validateGridDef({ ...TEST_DEF, groups: ["status", key] })).toEqual(
         {
           code: "invalid_group_field",

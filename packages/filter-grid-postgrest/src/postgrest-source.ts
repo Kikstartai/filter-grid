@@ -284,9 +284,9 @@ export function createPostgrestSource(
   client: PostgrestClient,
   options: PostgrestSourceOptions,
 ): GridFunctions {
-  const unsearchable = validateGridDef(def);
-  if (unsearchable) {
-    throw new SourceError(unsearchable.code, unsearchable.params);
+  const problem = validateGridDef(def);
+  if (problem) {
+    throw new SourceError(problem.code, problem.params);
   }
   const { read, answer } = createReader(client, options.relation);
   const call = async <T>(fn: string, args: Record<string, unknown>) =>

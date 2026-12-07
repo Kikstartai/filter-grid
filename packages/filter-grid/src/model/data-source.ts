@@ -275,9 +275,9 @@ export function createGridSource(
   functions: GridFunctions,
   { holdsAllRows = false, timeZone }: GridSourceOptions = {},
 ): DataSource {
-  const unsearchable = validateGridDef(def);
-  if (unsearchable) {
-    throw new SourceError(unsearchable.code, unsearchable.params);
+  const problem = validateGridDef(def);
+  if (problem) {
+    throw new SourceError(problem.code, problem.params);
   }
   const features = Object.fromEntries(
     GRID_FEATURES.map((feature) => [feature, functions[feature] !== undefined]),

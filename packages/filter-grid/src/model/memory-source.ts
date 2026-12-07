@@ -224,9 +224,9 @@ function createRowsFunctions(
       ? initialRows
       : numberRows(reorderField, resolveKeyField(def), initialRows);
   let selected: Selection | null = null;
-  const unsearchable = validateGridDef(def);
-  if (unsearchable) {
-    throw new SourceError(unsearchable.code, unsearchable.params);
+  const problem = validateGridDef(def);
+  if (problem) {
+    throw new SourceError(problem.code, problem.params);
   }
   let matched: Selection | null = null;
   const keep = (where: Condition, from: GridRow[] = rows) =>

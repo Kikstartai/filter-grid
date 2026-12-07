@@ -7,8 +7,8 @@ import {
   CountDisplay,
   DataGrid,
   FacetPanel,
-  FilterChips,
-  SortControl,
+  FilterPills,
+  SortMenu,
 } from "@kikstart/filter-grid-react/ui";
 
 import { CATALOG_GRID_DEF, listCatalogRows } from "../catalog-grid-def";
@@ -27,10 +27,8 @@ export function CatalogGrid() {
       </div>
       <div className="workspace-body">
         <FacetPanel field="category" />
-        <div className="workspace-chips">
-          <SortControl />
-          <FilterChips />
-        </div>
+        <SortMenu />
+        <FilterPills activeOnly />
         <div className="workspace-main">
           <DataGrid />
         </div>

@@ -4,7 +4,7 @@ import {
   CountDisplay,
   DataGrid,
   FacetPanel,
-  FilterChips,
+  FilterPills,
   TotalFooter,
 } from "@kikstart/filter-grid-react/ui";
 
@@ -27,7 +27,7 @@ function OrdersFacetPanel() {
 
 const PARTS: Record<PartName, ComponentType> = {
   "filter-bar": OrdersFilterBar,
-  chips: FilterChips,
+  pills: FilterPills,
   sidebar: OrdersFilterSidebar,
   facets: OrdersFacetPanel,
   count: CountDisplay,

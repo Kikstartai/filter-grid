@@ -1,8 +1,14 @@
-import { FacetPanel, PagedList } from "@kikstart/filter-grid-react/ui";
+import {
+  FilterPills,
+  FilterSidebar,
+  FilterSidebarLayout,
+  FilterSidebarToggle,
+  PagedList,
+  SortMenu,
+} from "@kikstart/filter-grid-react/ui";
 
 import { ByKikstart, SiteBrand } from "@/lib/site-brand";
 
-import { STOREFRONT_FACET_FIELD } from "../storefront-grid-def";
 import { StorefrontProvider } from "../storefront-provider";
 import { readFirstStorefrontPage } from "../storefront-server";
 
@@ -23,14 +29,22 @@ export async function StorefrontWorkspace({
       <p className="workspace-note">
         A product list read on the server: Postgres answers the first page in
         the HTML, so it reads without script and links to the next page. With
-        script, Load more and the categories ask the same SQL source through a
-        GET route.
+        script, Load more and the filters ask the same SQL source through a GET
+        route.
       </p>
       <StorefrontProvider queryString={queryString} initialPage={page}>
-        <div className="workspace-body">
-          <FacetPanel field={STOREFRONT_FACET_FIELD} />
-          <PagedList titleField="name" badgeField="category" />
-        </div>
+        <FilterSidebar>
+          <div className="workspace-tools">
+            <FilterSidebarToggle />
+            <SortMenu />
+          </div>
+          <div className="workspace-body">
+            <FilterPills activeOnly />
+            <FilterSidebarLayout>
+              <PagedList titleField="name" badgeField="category" />
+            </FilterSidebarLayout>
+          </div>
+        </FilterSidebar>
       </StorefrontProvider>
       <footer className="workspace-foot">
         <ByKikstart />

@@ -6,8 +6,7 @@ import {
   CountDisplay,
   FacetPanel,
   FilterBar,
-  FilterChips,
-  FilterSidebar,
+  FilterPills,
   SavedViews,
   LayoutSwitch,
   type LayoutOption,
@@ -47,10 +46,7 @@ export function WorkspaceParts({
           <FacetPanel key={field} field={field} />
         ))}
         <FilterBar />
-        <div className="workspace-chips">
-          <FilterSidebar />
-          <FilterChips />
-        </div>
+        <FilterPills />
         <div className="workspace-main">{children}</div>
       </div>
       <WorkspaceTotal />

@@ -82,7 +82,7 @@ export const DEMO_LINKS: DemoLink[] = [
 
 export const PART_NAMES = [
   "filter-bar",
-  "chips",
+  "pills",
   "sidebar",
   "facets",
   "count",

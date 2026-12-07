@@ -5,6 +5,8 @@ import {
   DataGrid,
   FilterBar,
   FilterSidebar,
+  FilterSidebarLayout,
+  FilterSidebarToggle,
   StatusBoard,
 } from "@kikstart/filter-grid-react/ui";
 
@@ -21,7 +23,12 @@ export function OrdersFilterBar() {
 }
 
 export function OrdersFilterSidebar() {
-  return <FilterSidebar />;
+  return (
+    <FilterSidebar>
+      <FilterSidebarToggle />
+      <FilterSidebarLayout>{null}</FilterSidebarLayout>
+    </FilterSidebar>
+  );
 }
 
 export function OrdersCardList() {

@@ -2,12 +2,12 @@ import { Suspense } from "react";
 
 import { listGridCapabilities } from "@kikstart/filter-grid";
 
-import { CountDisplay, FilterChips } from "@kikstart/filter-grid-react/ui";
+import { CountDisplay, FilterPills } from "@kikstart/filter-grid-react/ui";
 
 import { SiteBrand } from "@/lib/site-brand";
 import {
-  SkeletonChips,
   SkeletonFilters,
+  SkeletonPills,
   SkeletonGrid,
   SkeletonTools,
 } from "@/lib/workspace-skeleton";
@@ -26,11 +26,11 @@ function RestyledSkeleton() {
         role="status"
         aria-label="The grid is on its way"
       >
-        <SkeletonFilters
+        <SkeletonFilters def={ORDERS_GRID_DEF} />
+        <SkeletonPills
           def={ORDERS_GRID_DEF}
           capabilities={listGridCapabilities(ORDERS_GRID_DEF)}
         />
-        <SkeletonChips />
         <SkeletonGrid />
       </div>
     </>
@@ -45,7 +45,7 @@ function RestyledGrid() {
       </div>
       <div className="workspace-body">
         <OrdersFilterBar />
-        <FilterChips />
+        <FilterPills />
         <OrdersGrid />
       </div>
     </OrdersQueryProvider>

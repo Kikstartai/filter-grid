@@ -22,7 +22,7 @@ export const THEME_PAGES = [
   "/rtl?group=status_code",
   "/components",
   "/parts/filter-bar",
-  "/parts/chips",
+  "/parts/pills",
   "/parts/sidebar",
   "/parts/facets",
   "/parts/count",

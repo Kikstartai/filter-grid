@@ -268,11 +268,11 @@ pre {
   font-size: 13px;
 }
 
-.workspace-chips {
+.skeleton-pills {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
 }
 
 .workspace-main {
@@ -377,7 +377,17 @@ pre {
 }
 
 .skeleton-control[data-type="sort"] {
-  width: 11rem;
+  width: 14rem;
+}
+
+.skeleton-control[data-type="group"] {
+  width: 6rem;
+}
+
+.skeleton-control[data-type="pill"] {
+  width: 7rem;
+  height: 1.75rem;
+  border-radius: 999px;
 }
 
 .skeleton-control[data-type="text"] {

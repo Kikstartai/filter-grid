@@ -3,7 +3,6 @@ import {
   listAllowedOps,
   listFacetFields,
   listGridFilters,
-  resolveFilterType,
   type BaseGridDef,
   type DataSourceCapabilities,
 } from "@kikstart/filter-grid";
@@ -19,18 +18,6 @@ interface SkeletonFiltersProps extends SkeletonProps {
   capabilities: DataSourceCapabilities;
 }
 
-interface SkeletonControlProps {
-  type: string;
-  shown: boolean;
-}
-
-function SkeletonControl({ type, shown }: SkeletonControlProps) {
-  if (!shown) {
-    return null;
-  }
-  return <span className="skeleton skeleton-control" data-type={type} />;
-}
-
 export function SkeletonTools() {
   return (
     <div className="workspace-tools" aria-hidden="true">
@@ -41,36 +28,44 @@ export function SkeletonTools() {
   );
 }
 
-export function SkeletonFilters({ def, capabilities }: SkeletonFiltersProps) {
-  const shown = listGridFilters(def).flatMap((filter) => {
-    const field = getField(def, filter.field);
-    const offered =
-      field !== null &&
-      !filter.parked &&
-      listAllowedOps(capabilities, filter.field).length > 0;
-    return offered ? [field] : [];
-  });
+export function SkeletonFilters({ def }: SkeletonProps) {
+  const grouped = (def.groups?.length ?? 0) > 0;
   return (
     <div className="skeleton-filters" aria-hidden="true">
       <span className="skeleton skeleton-control" data-type="search" />
-      {shown.map((field) => (
-        <span
-          key={field.key}
-          className="skeleton skeleton-control"
-          data-type={resolveFilterType(field)}
-        />
-      ))}
-      <SkeletonControl type="combine" shown={capabilities.combineOr} />
       <span className="skeleton skeleton-control" data-type="sort" />
+      <SkeletonGroup shown={grouped} />
     </div>
   );
 }
 
-export function SkeletonChips() {
+interface SkeletonGroupProps {
+  shown: boolean;
+}
+
+function SkeletonGroup({ shown }: SkeletonGroupProps) {
+  if (!shown) {
+    return null;
+  }
+  return <span className="skeleton skeleton-control" data-type="group" />;
+}
+
+export function SkeletonPills({ def, capabilities }: SkeletonFiltersProps) {
+  const shown = listGridFilters(def).filter(
+    (filter) =>
+      getField(def, filter.field) !== null &&
+      !filter.parked &&
+      listAllowedOps(capabilities, filter.field).length > 0,
+  );
   return (
-    <div className="workspace-chips" aria-hidden="true">
-      <span className="skeleton skeleton-control" data-type="chip" />
-      <span className="skeleton skeleton-control" data-type="chip" />
+    <div className="skeleton-pills" aria-hidden="true">
+      {shown.map((filter) => (
+        <span
+          key={filter.field}
+          className="skeleton skeleton-control"
+          data-type="pill"
+        />
+      ))}
     </div>
   );
 }
@@ -124,8 +119,8 @@ export function WorkspaceSkeleton({ def, capabilities }: SkeletonFiltersProps) {
         aria-label="The grid is on its way"
       >
         <SkeletonFacets def={def} />
-        <SkeletonFilters def={def} capabilities={capabilities} />
-        <SkeletonChips />
+        <SkeletonFilters def={def} />
+        <SkeletonPills def={def} capabilities={capabilities} />
         <div className="workspace-main">
           <SkeletonGrid />
         </div>

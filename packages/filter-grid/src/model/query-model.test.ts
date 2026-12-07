@@ -363,7 +363,7 @@ describe("the store and browser history", () => {
     expect(store.getHistoryWrite()).toBe("push");
   });
 
-  test("a search pushes when the previous write was not a search and replaces when it was", () => {
+  test("a typed search pushes when the previous write was not one and replaces when it was, and a clear always pushes", () => {
     const search: QueryAction = { type: "setSearch", value: "mok" };
     const clear: QueryAction = { type: "clearSearch" };
     const filter: QueryAction = {
@@ -372,13 +372,19 @@ describe("the store and browser history", () => {
     };
     expect(resolveHistoryWrite(search, "other")).toBe("push");
     expect(resolveHistoryWrite(search, "search")).toBe("replace");
-    expect(resolveHistoryWrite(clear, "search")).toBe("replace");
+    expect(resolveHistoryWrite(clear, "search")).toBe("push");
+    expect(
+      resolveHistoryWrite(
+        { type: "batch", actions: [search, search] },
+        "search",
+      ),
+    ).toBe("replace");
     expect(
       resolveHistoryWrite(
         { type: "batch", actions: [search, clear] },
         "search",
       ),
-    ).toBe("replace");
+    ).toBe("push");
     expect(
       resolveHistoryWrite(
         { type: "batch", actions: [search, filter] },
@@ -402,6 +408,13 @@ describe("the store and browser history", () => {
     expect(store.getHistoryWrite()).toBe("push");
     store.replace({ ...BASE, search: "abc" });
     store.dispatch({ type: "setSearch", value: "abcd" });
+    expect(store.getHistoryWrite()).toBe("push");
+    store.endSearchRun();
+    store.dispatch({ type: "setSearch", value: "abcde" });
+    expect(store.getHistoryWrite()).toBe("push");
+    store.dispatch({ type: "clearSearch" });
+    expect(store.getHistoryWrite()).toBe("push");
+    store.dispatch({ type: "setSearch", value: "xyz" });
     expect(store.getHistoryWrite()).toBe("push");
   });
 

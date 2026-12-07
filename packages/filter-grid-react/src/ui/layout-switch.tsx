@@ -19,9 +19,10 @@ export interface LayoutOption {
 
 export interface LayoutSwitchProps {
   layouts: LayoutOption[];
+  onPick?: (layout: GridLayout) => void;
 }
 
-export function LayoutSwitch({ layouts }: LayoutSwitchProps) {
+export function LayoutSwitch({ layouts, onPick }: LayoutSwitchProps) {
   const format = useFormat();
   const { setLayout } = useFilterGridActions();
   const value = useGridLayout();
@@ -37,6 +38,7 @@ export function LayoutSwitch({ layouts }: LayoutSwitchProps) {
         const option = layouts.find((item) => item.layout === next);
         if (option) {
           setLayout(option.layout);
+          onPick?.(option.layout);
         }
       }}
     >

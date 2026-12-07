@@ -232,7 +232,7 @@ A filter def is a field key, or an object (`FilterDef`):
 
 ### Layouts
 
-`table` (`DataGrid`), `list` (`CardList`) and `board` (`StatusBoard`) read the same query. `LayoutSwitch` moves between them and writes `?layout=list` or `?layout=board` (the provider's `defaultLayout`, `table` unless set, leaves the key out). `setLayout(layout, "push" | "replace")` does it from code, `useGridLayout()` reads it. "View" names only a saved view.
+`table` (`DataGrid`), `list` (`CardList`) and `board` (`StatusBoard`) read the same query. `LayoutSwitch` moves between them and writes `?layout=list` or `?layout=board` (the provider's `defaultLayout`, `table` unless set, leaves the key out); its `onPick` tells the application of a layout the user picked, never of one a URL set. `setLayout(layout, "push" | "replace")` does it from code, `useGridLayout()` reads it. "View" names only a saved view.
 
 ### The URL
 

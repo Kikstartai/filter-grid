@@ -16,7 +16,7 @@ import {
 } from "@kikstart/filter-grid-react/ui";
 
 import { GridTools } from "./demo-grid";
-import { PhoneDefaultLayout } from "./phone-layout";
+import { PhoneDefaultLayout, savePhoneLayoutPick } from "./phone-layout";
 import { LAYOUTS } from "./site";
 import { WorkspaceTotal } from "./workspace-total";
 
@@ -94,7 +94,7 @@ export function WorkspaceParts({
         <CountDisplay />
         <span className="workspace-spacer" />
         <SavedViews />
-        <LayoutSwitch layouts={layouts} />
+        <LayoutSwitch layouts={layouts} onPick={savePhoneLayoutPick} />
       </div>
       <div className="workspace-body">
         {facetFields.map((field) => (

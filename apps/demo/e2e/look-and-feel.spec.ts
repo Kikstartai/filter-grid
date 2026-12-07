@@ -521,6 +521,22 @@ test.describe("search as you type", () => {
     await expect(input).toHaveValue("");
   });
 
+  test("clearing an applied search is its own entry, so Back brings the search back", async ({
+    page,
+  }) => {
+    await openGrid(page, "/orders");
+    await page.waitForLoadState("networkidle");
+    const input = page.locator('[data-filter="search"]');
+    await input.click();
+    await input.pressSequentially("mokini");
+    await expect(page).toHaveURL(/[?&]q=mokini$/);
+    await page.locator('[data-filter-clear="search"]').click();
+    await expect(page).not.toHaveURL(/[?&]q=/);
+    await page.goBack();
+    await expect(page).toHaveURL(/[?&]q=mokini$/);
+    await expect(input).toHaveValue("mokini");
+  });
+
   test("a search too short shows the hint and sends nothing, and emptying the box clears at once", async ({
     page,
   }) => {

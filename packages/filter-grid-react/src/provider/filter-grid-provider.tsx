@@ -192,6 +192,7 @@ function createGridActions(
     dispatch: query.dispatch,
     loadMore: rows.loadMore,
     setLayout: query.setLayout,
+    endSearchRun: query.endSearchRun,
     setEdit: query.setEdit,
     rememberLabel: label.remember,
     loadOptions: (field, text, signal) =>

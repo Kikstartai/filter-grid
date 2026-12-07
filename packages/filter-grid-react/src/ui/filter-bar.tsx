@@ -51,18 +51,19 @@ function SearchForm({ fields }: SearchFormProps) {
   const format = useFormat();
   const { def } = useFilterGridMeta();
   const query = useQueryState();
-  const { dispatch } = useFilterGridActions();
+  const { dispatch, endSearchRun } = useFilterGridActions();
   const { available, reason } = useAvailabilityState({ type: "search" });
   const disabled = !available;
   const current = query.search ?? "";
   const [seen, setSeen] = useState(current);
   const [draft, setDraft] = useState(current);
   const [invalid, setInvalid] = useState(false);
-  const timer = useCommitTimer(current);
+  const timer = useCommitTimer(query, "drop");
   if (seen !== current) {
     setSeen(current);
     if (current !== draft.trim()) {
       setDraft(current);
+      setInvalid(false);
     }
   }
   const apply = (text: string) => {
@@ -75,6 +76,7 @@ function SearchForm({ fields }: SearchFormProps) {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     timer.flush(() => apply(draft));
+    endSearchRun();
   };
   return (
     <FieldFrame
@@ -96,6 +98,10 @@ function SearchForm({ fields }: SearchFormProps) {
             data-filter="search"
             value={draft}
             {...toReachableState(disabled, reason)}
+            onBlur={() => {
+              timer.runPending();
+              endSearchRun();
+            }}
             onChange={(event) => {
               const text = event.target.value;
               setDraft(text);

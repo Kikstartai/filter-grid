@@ -30,6 +30,11 @@ interface EntryChange extends Event {
   navigationType?: string | null;
 }
 
+function readAddress(view: UrlWindow): string {
+  const { pathname, search, hash } = view.location;
+  return `${pathname}${search}${hash}`;
+}
+
 function readWindow(): UrlWindow {
   return window;
 }
@@ -43,6 +48,7 @@ export function createBrowserUrl(
   let snapshot: string | null = null;
   let pending: UrlValues | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
+  let written: string | null = null;
 
   const readOwn = () =>
     normalizeQueryString(capabilities, getWindow().location.search, prefix);
@@ -52,6 +58,7 @@ export function createBrowserUrl(
     const { pathname, search, hash } = view.location;
     const next = replaceUrlValues(search, capabilities, prefix, values);
     const url = `${pathname}${next ? `?${next}` : ""}${hash}`;
+    written = url;
     if (history === "push") {
       view.history.pushState(null, "", url);
     } else {
@@ -86,7 +93,15 @@ export function createBrowserUrl(
       const pathname = view.location.pathname;
       // A router may write the address of a client navigation only after the page's first render, so the address is read again once the grid listens.
       snapshot = readOwn();
+      // The Navigation API reports the grid's own pushState and replaceState, and a router writing the same address again, as entry changes; only one that moves the address is a navigation.
       const listener = (event?: EntryChange) => {
+        if (
+          event?.navigationType !== "traverse" &&
+          event !== undefined &&
+          readAddress(view) === written
+        ) {
+          return;
+        }
         if (view.location.pathname !== pathname) {
           pending = null;
           return;

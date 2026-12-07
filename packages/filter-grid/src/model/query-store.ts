@@ -41,6 +41,7 @@ export interface QueryStore {
   subscribe: (listener: () => void) => () => void;
   dispatch: (action: QueryAction) => void;
   setLayout: (layout: GridLayout, historyWrite?: HistoryWrite) => void;
+  endSearchRun: () => void;
   replace: (
     query: QueryState,
     layout?: GridLayout,
@@ -59,11 +60,11 @@ export function normalizeQuery(
     : defaultQuery(def);
 }
 
-function isSearchAction(action: QueryAction): boolean {
+function isTypedSearch(action: QueryAction): boolean {
   if (action.type === "batch") {
-    return action.actions.length > 0 && action.actions.every(isSearchAction);
+    return action.actions.length > 0 && action.actions.every(isTypedSearch);
   }
-  return action.type === "setSearch" || action.type === "clearSearch";
+  return action.type === "setSearch";
 }
 
 // A search applied as the user types pushes once per typing run and replaces after that, so Back skips the half-typed words.
@@ -71,12 +72,11 @@ export function resolveHistoryWrite(
   action: QueryAction,
   previous: LastWrite,
 ): HistoryWrite {
-  return isSearchAction(action) && previous === "search" ? "replace" : "push";
+  return isTypedSearch(action) && previous === "search" ? "replace" : "push";
 }
 
 interface QueryStoreState extends EditModeState {
   historyWrite: HistoryWrite;
-  lastWrite: LastWrite;
 }
 
 export interface EditModeState {
@@ -135,13 +135,13 @@ export function createQueryStore(
   editable = true,
   defaultLayout: GridLayout = DEFAULT_LAYOUT,
 ): QueryStore {
+  let lastWrite: LastWrite = "other";
   const store = createStore<QueryStoreState>(
     normalizeEdit(
       {
         query: complete(normalizeQuery(def, capabilities, initial)),
         layout: initialLayout,
         historyWrite: "replace",
-        lastWrite: "other",
         edit: initialEdit,
       },
       editable,
@@ -172,29 +172,32 @@ export function createQueryStore(
     getEdit: () => store.get().edit,
     setEdit: (edit) => {
       if (edit !== store.get().edit) {
-        change({ edit, historyWrite: "push", lastWrite: "other" });
+        lastWrite = "other";
+        change({ edit, historyWrite: "push" });
       }
     },
     subscribe: store.subscribe,
     dispatch: (action) => {
-      const { query, edit, lastWrite } = store.get();
+      const { query, edit } = store.get();
       if (edit) {
         return;
       }
       const next = applyAction(def, query, action, capabilities);
       if (next !== query) {
-        change({
-          query: next,
-          historyWrite: resolveHistoryWrite(action, lastWrite),
-          lastWrite: isSearchAction(action) ? "search" : "other",
-        });
+        const historyWrite = resolveHistoryWrite(action, lastWrite);
+        lastWrite = isTypedSearch(action) ? "search" : "other";
+        change({ query: next, historyWrite });
       }
     },
     setLayout: (layout, historyWrite = "push") => {
       const current = store.get();
       if (!current.edit && layout !== current.layout) {
-        change({ layout, historyWrite, lastWrite: "other" });
+        lastWrite = "other";
+        change({ layout, historyWrite });
       }
+    },
+    endSearchRun: () => {
+      lastWrite = "other";
     },
     replace: (
       next,
@@ -202,6 +205,7 @@ export function createQueryStore(
       historyWrite = "replace",
       edit = store.get().edit,
     ) => {
+      lastWrite = "other";
       change({
         query: reuseQuery(
           store.get().query,
@@ -209,7 +213,6 @@ export function createQueryStore(
         ),
         layout,
         historyWrite,
-        lastWrite: "other",
         edit,
       });
     },

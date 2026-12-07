@@ -6,9 +6,15 @@ import {
   type CommitClock,
 } from "./use-commit-timer.ts";
 
+interface FakeTimer {
+  at: number;
+  run: () => void;
+  id: number;
+}
+
 function createFakeClock() {
   let now = 0;
-  let timers: { at: number; run: () => void; id: number }[] = [];
+  let timers: FakeTimer[] = [];
   let next = 0;
   const clock: CommitClock = {
     set: (run, ms) => {

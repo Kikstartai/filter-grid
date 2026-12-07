@@ -39,6 +39,7 @@ export function createUrlSync(
       return query.subscribe(flush);
     },
     navigate: (next) => {
+      query.endSearchRun();
       const state = readUrlState(def, capabilities, next, defaultLayout);
       const target = encodeUrlState(def, capabilities, state, defaultLayout);
       if (target === known) {

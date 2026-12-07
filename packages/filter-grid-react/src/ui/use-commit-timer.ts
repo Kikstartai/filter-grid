@@ -60,10 +60,16 @@ export function createCommitTimer(
   };
 }
 
-// Typing commits once the keys pause; a change from outside (Clear all, another operator) drops the pending commit, and closing the editor runs it.
-export function useCommitTimer(outside: string): CommitTimer {
+// Typing commits once the keys pause; a change from outside (Clear all, another operator) drops the pending commit, and closing the editor runs it unless it says to drop it.
+export function useCommitTimer(
+  outside: unknown,
+  onUnmount: "run" | "drop" = "run",
+): CommitTimer {
   const [timer] = useState(() => createCommitTimer());
-  useEffect(() => () => timer.runPending(), [timer]);
+  useEffect(
+    () => () => (onUnmount === "run" ? timer.runPending() : timer.cancel()),
+    [timer, onUnmount],
+  );
   useEffect(() => timer.cancel, [timer, outside]);
   return timer;
 }

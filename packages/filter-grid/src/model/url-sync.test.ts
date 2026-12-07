@@ -82,6 +82,14 @@ describe("createUrlSync", () => {
     expect(written.map((item) => item.history)).toEqual(["push", "replace"]);
   });
 
+  test("any navigation ends a typing run, even one that leaves the grid's keys alone", () => {
+    const { store, written, sync } = createHarness();
+    store.dispatch({ type: "setSearch", value: "acm" });
+    sync.navigate(written[0].queryString);
+    store.dispatch({ type: "setSearch", value: "acme" });
+    expect(written.map((item) => item.history)).toEqual(["push", "push"]);
+  });
+
   test("the URL catching up with the store is an echo: nothing is replaced or written", () => {
     const { store, written, replaced, sync } = createHarness();
     store.dispatch(setStatus(["open"]));

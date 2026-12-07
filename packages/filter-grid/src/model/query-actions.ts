@@ -4,6 +4,7 @@ import {
   type BaseFieldDef,
   type BaseGridDef,
   type SortDirection,
+  type SortState,
 } from "./grid-def.ts";
 import {
   listFieldFilters,
@@ -492,6 +493,51 @@ export function lockAvailability(availability: Availability): Availability {
     groups: [],
     subgroups: [],
     search: false,
+  };
+}
+
+export function isTargetAvailable(
+  availability: Availability,
+  target: AvailabilityTarget,
+): boolean {
+  switch (target.type) {
+    case "search":
+      return availability.search;
+    case "combine":
+      return availability.combineOr;
+    case "filter":
+      return (availability.filters[target.field] ?? []).some(
+        (entry) => entry.op === target.op && entry.available,
+      );
+    case "group":
+      return availability.groups.includes(target.field);
+    case "subgroup":
+      return availability.subgroups.includes(target.field);
+    case "sort":
+      return availability.sorts.includes(target.field);
+    case "thenBy":
+      return availability.thenBy.includes(target.field);
+  }
+}
+
+export function flipDirection(direction: SortDirection | null): SortDirection {
+  return direction === "desc" ? "asc" : "desc";
+}
+
+// A further sort column cycles: added the way the first runs, then turned, then removed.
+export function planSortPress(sorts: SortState[], field: string): QueryAction {
+  const [first, ...thenBy] = sorts;
+  const known = thenBy.find((sort) => sort.field === field);
+  if (known && first && known.direction !== first.direction) {
+    return { type: "removeSort", field };
+  }
+  const direction = sorts.find((sort) => sort.field === field)?.direction;
+  return {
+    type: "addSort",
+    field,
+    direction: direction
+      ? flipDirection(direction)
+      : (first?.direction ?? "asc"),
   };
 }
 

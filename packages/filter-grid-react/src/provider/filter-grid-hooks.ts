@@ -4,6 +4,7 @@ import { useEffect } from "react";
 
 import {
   explainUnavailable,
+  isTargetAvailable,
   type Problem,
   getReorderField,
   getSavedView,
@@ -203,30 +204,6 @@ export function useLabelState(): Record<string, string> {
 
 export function useFeatures(): GridFeatures {
   return useFilterGridMeta().source.features;
-}
-
-function isTargetAvailable(
-  availability: Availability,
-  target: AvailabilityTarget,
-): boolean {
-  switch (target.type) {
-    case "search":
-      return availability.search;
-    case "combine":
-      return availability.combineOr;
-    case "filter":
-      return (availability.filters[target.field] ?? []).some(
-        (entry) => entry.op === target.op && entry.available,
-      );
-    case "group":
-      return availability.groups.includes(target.field);
-    case "subgroup":
-      return availability.subgroups.includes(target.field);
-    case "sort":
-      return availability.sorts.includes(target.field);
-    case "thenBy":
-      return availability.thenBy.includes(target.field);
-  }
 }
 
 export function useExplain(): (target: AvailabilityTarget) => string {

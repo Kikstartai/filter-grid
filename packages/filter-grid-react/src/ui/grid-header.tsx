@@ -15,6 +15,7 @@ import type { BaseFieldDef, SortDirection } from "@kikstart/filter-grid";
 import {
   COLUMN_MAX_WIDTH,
   COLUMN_MIN_WIDTH,
+  flipDirection,
   type GridColumn,
 } from "@kikstart/filter-grid";
 import {
@@ -29,7 +30,6 @@ import {
   HeaderMenusContext,
 } from "./header-menu.tsx";
 import {
-  flip,
   listHeaderSorts,
   pressNextSort,
   type HeaderControls,
@@ -141,7 +141,7 @@ function HeaderLabel({ field, controls }: HeaderPartProps) {
           pressNextSort(controls, sorts, field.key);
           return;
         }
-        onSortChange(field.key, flip(direction));
+        onSortChange(field.key, flipDirection(direction));
       }}
     >
       <span className="qg-header-label">{field.label}</span>

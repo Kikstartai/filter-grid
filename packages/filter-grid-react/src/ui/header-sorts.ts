@@ -1,7 +1,8 @@
-import type {
-  GridFilter,
-  SortDirection,
-  SortState,
+import {
+  planSortPress,
+  type GridFilter,
+  type SortDirection,
+  type SortState,
 } from "@kikstart/filter-grid";
 
 export interface HeaderControls {
@@ -25,25 +26,17 @@ export function listHeaderSorts(controls: HeaderControls): SortState[] {
   return controls.sorts ?? [];
 }
 
-export function flip(direction: SortDirection | null): SortDirection {
-  return direction === "desc" ? "asc" : "desc";
-}
-
-// A further sort column cycles with Shift: added the way the first runs, then turned, then removed.
 export function pressNextSort(
   controls: HeaderControls,
   sorts: SortState[],
   field: string,
 ): void {
-  const [first, ...thenBy] = sorts;
-  const known = thenBy.find((sort) => sort.field === field);
-  if (known && first && known.direction !== first.direction) {
+  const action = planSortPress(sorts, field);
+  if (action.type === "removeSort") {
     controls.onSortRemove?.(field);
     return;
   }
-  const direction = sorts.find((sort) => sort.field === field)?.direction;
-  controls.onSortAdd?.(
-    field,
-    direction ? flip(direction) : (first?.direction ?? "asc"),
-  );
+  if (action.type === "addSort") {
+    controls.onSortAdd?.(field, action.direction);
+  }
 }

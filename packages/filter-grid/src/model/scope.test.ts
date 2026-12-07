@@ -6,6 +6,7 @@ import {
   toConformanceQuery,
 } from "./conformance.ts";
 import { createMemoryDataSource } from "./memory-source.fixture.ts";
+import { applyAction } from "./query-actions.ts";
 import { normalizeQuery, validateUserQuery } from "./query-store.ts";
 import { FILTER_MAX } from "./query-state.ts";
 import { isScopeEmpty, withScope } from "./scope.ts";
@@ -55,6 +56,13 @@ describe("a scope on a field the def does not offer as a filter", () => {
     expect(
       validateUserQuery(CONFORMANCE_DEF, source.capabilities, over),
     ).toEqual({ code: "too_many_filters", params: { max: FILTER_MAX } });
+    const labels = {
+      type: "setFilter" as const,
+      filter: { field: "labels", op: "in" as const, values: ["x"] },
+    };
+    expect(applyAction(CONFORMANCE_DEF, own, labels, source.capabilities)).toBe(
+      own,
+    );
     expect(
       normalizeQuery(CONFORMANCE_DEF, source.capabilities, over).filters,
     ).toEqual([]);

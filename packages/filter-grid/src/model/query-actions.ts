@@ -22,6 +22,7 @@ import {
   resolveFilterType,
   type FilterOp,
 } from "./operators.ts";
+import { validateFilterCount } from "./query-validate.ts";
 
 export type QueryAction =
   | { type: "setFilter"; filter: Filter; at?: number }
@@ -362,8 +363,16 @@ export function applyAction(
   const next = withSubgroupFallback(
     action,
     proposeAction(def, query, action),
-  ).find((candidate) => capabilities.allows(candidate));
+  ).find((candidate) => isUserQueryAllowed(capabilities, candidate));
   return next ?? query;
+}
+
+// The filter cap bounds what the user asks for, so an action past it never lands, rather than landing and being wiped when the URL is read again.
+function isUserQueryAllowed(
+  capabilities: DataSourceCapabilities,
+  query: QueryState,
+): boolean {
+  return capabilities.allows(query) && validateFilterCount(query) === null;
 }
 
 function isAvailable(
@@ -377,7 +386,7 @@ function isAvailable(
     return false;
   }
   return withSubgroupFallback(action, [first]).some((candidate) =>
-    capabilities.allows(candidate),
+    isUserQueryAllowed(capabilities, candidate),
   );
 }
 

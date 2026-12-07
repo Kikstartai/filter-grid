@@ -674,25 +674,20 @@ A migration that adds or changes a function the Data API calls needs the API's s
 
 ## Releasing
 
-The four packages are released together at one version, core first because the others depend on it by exact version. Each is built and packed from its own folder; `prepack` builds `dist` and copies the LICENSE beside it.
+The four packages are released together at one version by one command: `bun run release <version>` (`scripts/release.ts`). It refuses a dirty working tree, runs `typecheck`, `lint` and `test`, sets the version in all four `package.json` files and core's exact pin in the other three, refreshes `bun.lock`, builds core and then the others, and publishes with `npm publish --access public` in dependency order: `@kikstart/filter-grid`, then `-react`, `-sql` and `-postgrest`. Each package's `prepack` rebuilds its `dist` and copies the root LICENSE beside it. A real run then commits `Release <version>` and tags `v<version>` (push them yourself); `--dry-run` runs every step except the upload and puts the bumped files back. If a publish fails part way, it names what was published and leaves the bump uncommitted.
 
-```bash
-cd packages/filter-grid && npm publish --access public
-```
+1. Log in with `npm login`.
+2. Check `npm whoami`, and that the `@kikstart` scope belongs to that account (`npm org ls kikstart` for an organisation).
+3. Run `bun run release --dry-run <version>` and read each package's file list.
+4. Run `bun run release <version>`.
 
-```bash
-cd packages/filter-grid-react && npm publish --access public
-```
+Run the slower checks first too: `bun run --filter demo test:db`, `bun run build` and `bun run --filter demo e2e`.
 
-```bash
-cd packages/filter-grid-sql && npm publish --access public
-```
+Reasons for the tooling:
 
-```bash
-cd packages/filter-grid-postgrest && npm publish --access public
-```
-
-Before a release, run every check: `bun run typecheck`, `bun run lint`, `bun run test`, `bun run --filter demo test:db`, `bun run build` and `bun run --filter demo e2e`.
+- A script, not Changesets. Changesets is the standard for versioning monorepo packages, but what it adds is a changeset file per change, changelogs and independent bumps. These four packages always share one version with exact internal pins, so it would be configured as one `fixed` group to do what the script does in a few lines: write one version into four files.
+- `npm publish`, not `bun publish`. `bun publish` rewrites `workspace:` ranges, and the packages have none: core is pinned by exact version. Bun-specific (1.3.4): `bun publish --dry-run` refuses without a login, while `npm publish --dry-run` packs and reports without one, so the dry run can be checked before logging in.
+- The first public version is 0.5.0: nothing was published at 0.4.0, and the API has changed incompatibly since it was set.
 
 ## Licence
 

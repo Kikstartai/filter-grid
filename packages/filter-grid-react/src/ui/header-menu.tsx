@@ -87,7 +87,12 @@ export function listHeaderMenuItems(
     items.push({ action: "filter", disabled: false, group: "filter" });
   }
   if (controls.onFilterClear && controls.activeFilters?.includes(key)) {
-    items.push({ action: "filter-clear", disabled: false, group: "filter" });
+    items.push({
+      action: "filter-clear",
+      disabled: controls.filterClearReason !== undefined,
+      reason: controls.filterClearReason,
+      group: "filter",
+    });
   }
   if (controls.onGroup && controls.groupFields?.includes(key)) {
     items.push({ action: "group", disabled: false, group: "group" });

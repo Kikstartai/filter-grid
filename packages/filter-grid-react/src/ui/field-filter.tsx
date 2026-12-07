@@ -144,15 +144,17 @@ function DateRangeEditor(props: ListEditorProps) {
   return <DatePresets {...props} between={findOpenOp(props.ops, "between")} />;
 }
 
+// The presets sit beside between only: a preset is in_period, which not between cannot hold.
 function PairEditor(props: ListEditorProps) {
-  if (isDateType(props.field.type) && findOpenOp(props.ops, "in_period")) {
+  if (
+    isDateType(props.field.type) &&
+    props.op === "between" &&
+    findOpenOp(props.ops, "in_period")
+  ) {
     return <DateRangeEditor {...props} />;
   }
   if (isDateType(props.field.type)) {
     return <DatePair {...props} />;
-  }
-  if (props.filterDef?.control === "slider") {
-    return <SliderEditor {...props} filterDef={props.filterDef} />;
   }
   return <NumberPair {...props} />;
 }
@@ -170,6 +172,9 @@ function OneEditor(props: EditorProps) {
 function ValueEditor(props: ListEditorProps) {
   if (props.filterDef?.control === "switch") {
     return <SwitchEditor {...props} />;
+  }
+  if (props.filterDef?.control === "slider") {
+    return <SliderEditor {...props} filterDef={props.filterDef} />;
   }
   switch (getFilterValueType(props.op)) {
     case "blank":

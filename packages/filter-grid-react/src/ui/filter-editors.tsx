@@ -486,7 +486,7 @@ function useNumberDraft(field: BaseFieldDef, filter: Filter | null) {
 export function NumberOne(props: EditorProps) {
   const { field, op, filter, disabled, onFilterChange } = props;
   const draft = useNumberDraft(field, filter);
-  const timer = useCommitTimer();
+  const timer = useCommitTimer(`${draft.key}|${op}`);
   const commit = (next: number | null) => {
     const value = toNumberBound(field, next);
     if (value !== null) {
@@ -520,7 +520,7 @@ export function NumberOne(props: EditorProps) {
 export function NumberPair(props: EditorProps) {
   const { field, op, filter, disabled, onFilterChange } = props;
   const draft = useNumberDraft(field, filter);
-  const timer = useCommitTimer();
+  const timer = useCommitTimer(`${draft.key}|${op}`);
   const commit = (low: number | null, high: number | null) => {
     const min = toNumberBound(field, low);
     const max = toNumberBound(field, high);
@@ -575,10 +575,12 @@ export function TextOne(props: EditorProps) {
   const value = readOne(filter) ?? "";
   const [seen, setSeen] = useState(value);
   const [draft, setDraft] = useState(value);
-  const timer = useCommitTimer();
+  const timer = useCommitTimer(`${value}|${op}`);
   if (seen !== value) {
     setSeen(value);
-    setDraft(value);
+    if (value !== (normalizeTextInput(draft) ?? "")) {
+      setDraft(value);
+    }
   }
   const apply = (text: string) => {
     const next = normalizeTextInput(text);

@@ -80,7 +80,9 @@ function SortedList({ sorts }: SortedListProps) {
   return (
     <>
       <MenuGroup>
-        <MenuGroupLabel>{format("sorted-by")}</MenuGroupLabel>
+        <MenuGroupLabel>
+          <bdi>{format("sorted-by")}</bdi>
+        </MenuGroupLabel>
         {sorts.map((sort) => (
           <MenuItem
             key={sort.field}
@@ -159,7 +161,9 @@ export function SortMenu() {
             }
           }}
         >
-          <MenuGroupLabel>{format("sort-choices")}</MenuGroupLabel>
+          <MenuGroupLabel>
+            <bdi>{format("sort-choices")}</bdi>
+          </MenuGroupLabel>
           {fields.flatMap((field) =>
             DIRECTIONS.map((direction) => {
               const sort = { field: field.key, direction };
@@ -222,7 +226,9 @@ function ThenGroupMenu({ lead, second }: ThenGroupMenuProps) {
           })
         }
       >
-        <MenuGroupLabel>{format("then-by")}</MenuGroupLabel>
+        <MenuGroupLabel>
+          <bdi>{format("then-by")}</bdi>
+        </MenuGroupLabel>
         <MenuRadioItem value={THEN_PREFIX} closeOnSelect data-subgroup-entry="">
           <MenuItemIndicator />
           <bdi className="qg-menu-item-text">{format("group-none")}</bdi>
@@ -281,7 +287,9 @@ function GroupButton() {
             })
           }
         >
-          <MenuGroupLabel>{format("group-by")}</MenuGroupLabel>
+          <MenuGroupLabel>
+            <bdi>{format("group-by")}</bdi>
+          </MenuGroupLabel>
           <MenuRadioItem value={GROUP_PREFIX} closeOnSelect data-group-entry="">
             <MenuItemIndicator />
             <bdi className="qg-menu-item-text">{format("group-none")}</bdi>

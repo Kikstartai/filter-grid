@@ -1394,10 +1394,6 @@
   border-radius: 999px;
 }
 
-:where(.qg-pills-clear) {
-  color: var(--ui-muted-foreground);
-}
-
 :where(.qg-popover-title) {
   margin: 0;
   font-size: var(--ui-font-size);
@@ -1599,21 +1595,9 @@
 }
 
 :where(.qg-sidebar-section-trigger) {
-  display: flex;
   flex: 1;
-  align-items: center;
   justify-content: space-between;
-  gap: var(--ui-spacing);
   min-inline-size: 0;
-  padding-block: var(--ui-spacing);
-  padding-inline: 0;
-  border: 0;
-  background: transparent;
-  color: var(--ui-foreground);
-  font: inherit;
-  font-weight: 500;
-  text-align: start;
-  cursor: pointer;
 }
 
 :where(.qg-sidebar-section-trigger[aria-expanded="false"]) :where(.qg-icon) {

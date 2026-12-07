@@ -211,4 +211,14 @@ describe("a required filter in the def", () => {
     query.dispatch({ type: "removeFilter", field: "region" });
     expect(region()).toHaveLength(1);
   });
+
+  test("Clear all is absent while the required filter holds its initial values, and offered once it moves", () => {
+    const def = withFilters([
+      { field: "region", required: true, initialValues: ["north"] },
+    ]);
+    expect(render(<FilterPills />, def)).not.toContain("data-pills-clear");
+    expect(render(<FilterPills />, def, "f.region.in=south")).toContain(
+      "data-pills-clear",
+    );
+  });
 });

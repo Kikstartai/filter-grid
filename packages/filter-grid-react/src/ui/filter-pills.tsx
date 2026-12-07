@@ -11,7 +11,11 @@ import {
 } from "@ui-sdk/react/popover";
 import { useRef, useState, type RefObject } from "react";
 
-import type { FieldChip, GridFilter } from "@kikstart/filter-grid";
+import {
+  hasClearableFilters,
+  type FieldChip,
+  type GridFilter,
+} from "@kikstart/filter-grid";
 import { formatPill } from "@kikstart/filter-grid/messages";
 
 import {
@@ -19,6 +23,7 @@ import {
   useFilterGridMeta,
 } from "../provider/filter-grid-context.tsx";
 import {
+  useCapabilities,
   useEditLock,
   useFilterChips,
   useQueryState,
@@ -177,7 +182,6 @@ function ClearFilters({ show, reason }: ClearFiltersProps) {
   return (
     <Button
       className="qg-pills-clear"
-      data-variant="ghost"
       aria-description={reason ?? undefined}
       disabled={reason !== null}
       focusableWhenDisabled
@@ -215,6 +219,8 @@ export function FilterPills({ activeOnly = false, label }: FilterPillsProps) {
   const query = useQueryState();
   const reason = useEditLock();
   const { dispatch } = useFilterGridActions();
+  const { def } = useFilterGridMeta();
+  const capabilities = useCapabilities();
   const shownFilters = useShownFilters();
   const pillText = usePillText();
   const bar = useRef<HTMLDivElement>(null);
@@ -271,7 +277,10 @@ export function FilterPills({ activeOnly = false, label }: FilterPillsProps) {
       <PillCombine
         show={shownFilters.active.length > 1 || query.combine === "or"}
       />
-      <ClearFilters show={filtered} reason={reason} />
+      <ClearFilters
+        show={hasClearableFilters(def, query, capabilities)}
+        reason={reason}
+      />
       <Popover controller={popover}>
         <PopoverContent<string>
           className="qg-popover-filter"

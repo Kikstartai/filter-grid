@@ -71,6 +71,7 @@ import {
   useAvailability,
   useCapabilities,
   useColumns,
+  useEditLock,
   useExplain,
   useFormatGridProblem,
   useQueryState,
@@ -1797,6 +1798,7 @@ function useHeaderQueryControls() {
   const { dispatch } = useFilterGridActions();
   const sortable = listSortableKeys(def);
   const sortReasons = useSortReasons(sortable);
+  const lock = useEditLock();
   return {
     sorts: query.sort,
     sortableFields: availability.sorts.filter((key) => sortable.has(key)),
@@ -1811,6 +1813,7 @@ function useHeaderQueryControls() {
       dispatch(planHeaderSortPress(def, query.sort, field)),
     filters: useOfferedFilters(),
     activeFilters: listFilteredFields(query),
+    filterClearReason: lock ?? undefined,
     onFilterClear: (field: string) => dispatch({ type: "removeFilter", field }),
     groupFields: availability.groups,
     onGroup: (field: string) => dispatch({ type: "setGroup", field }),

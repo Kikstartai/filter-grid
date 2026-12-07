@@ -17,6 +17,7 @@ export interface HeaderControls {
   onSortPress?: (field: string) => void;
   filters?: Record<string, GridFilter>;
   activeFilters?: string[];
+  filterClearReason?: string;
   onFilterClear?: (field: string) => void;
   groupFields?: string[];
   onGroup?: (field: string) => void;

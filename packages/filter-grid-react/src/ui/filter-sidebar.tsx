@@ -242,11 +242,15 @@ function SidebarTitle({ mode }: SidebarTitleProps) {
   if (mode === "drawer") {
     return (
       <DrawerTitle className="qg-sidebar-title">
-        {format("filters")}
+        <bdi>{format("filters")}</bdi>
       </DrawerTitle>
     );
   }
-  return <h2 className="qg-sidebar-title">{format("filters")}</h2>;
+  return (
+    <h2 className="qg-sidebar-title">
+      <bdi>{format("filters")}</bdi>
+    </h2>
+  );
 }
 
 interface SidebarCloseProps {

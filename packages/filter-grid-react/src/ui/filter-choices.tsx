@@ -405,7 +405,7 @@ function BetweenDates(props: BetweenDatesProps) {
   const ranged = props.filter && "min" in props.filter ? props.filter : null;
   return (
     <div className="qg-date-custom">
-      <span className="qg-date-custom-label">{format("date-custom")}</span>
+      <bdi className="qg-date-custom-label">{format("date-custom")}</bdi>
       <DatePair {...props} op={ranged?.op ?? props.op} filter={ranged} />
     </div>
   );

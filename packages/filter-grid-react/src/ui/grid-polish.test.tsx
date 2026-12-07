@@ -146,6 +146,21 @@ describe("the header menu order", () => {
     ).toEqual([]);
   });
 
+  test("in Edit mode Clear filter is offered but unavailable, with the reason", () => {
+    const [clear] = listHeaderMenuItems("status", false, {
+      ...BASE,
+      activeFilters: ["status"],
+      filterClearReason: "Leave Edit mode to change this.",
+      onFilterClear: noop,
+    });
+    expect(clear).toEqual({
+      action: "filter-clear",
+      disabled: true,
+      reason: "Leave Edit mode to change this.",
+      group: "filter",
+    });
+  });
+
   test("a filtered column shows its filter icon in the header", async () => {
     const html = await renderLoaded(<DataGrid />, {
       queryString: "f.status.in=open",

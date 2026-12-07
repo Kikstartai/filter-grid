@@ -25,7 +25,7 @@ import {
   useQueryState,
   useSidebarState,
 } from "../provider/filter-grid-hooks.ts";
-import { FieldFilter } from "./field-filter.tsx";
+import { FieldFilter, type FilterBodyPartProps } from "./field-filter.tsx";
 import { ReasonDisplayContext } from "./field-frame.tsx";
 import { SlidersIcon, XIcon } from "./icons.tsx";
 import { useFormat } from "./messages.tsx";
@@ -140,10 +140,10 @@ interface SidebarSectionProps {
   reason: string | null;
 }
 
-function SectionBody({ children }: { children: ReactNode }) {
+function SectionBody({ children }: FilterBodyPartProps) {
   return (
     <CollapsiblePanel className="qg-sidebar-section-panel">
-      <div className="qg-filter-body">{children}</div>
+      {children}
     </CollapsiblePanel>
   );
 }

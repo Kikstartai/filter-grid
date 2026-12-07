@@ -190,7 +190,7 @@ Kikstart's grid and filter code is replaced by this repo, so its UI is the bar: 
   - A switch's own label is its section heading or popover title; the switch is named by `aria-label`, so the text shows once.
   - A sort entry reads its direction in sentence case after the comma ("Created, newest first") from `sort-entry-directions`. The header menu's standalone items keep their capital from `sort-directions`. Two keys, not lower-casing in code, so a translation chooses its own case.
   - The choice list fills its section; UI SDK draws a listbox 16rem wide.
-  - The demo puts Columns and Export in the toolbar row after Sort and Group, as `FilterBar` children, so the toolbar is one row that wraps only when the width cannot hold it.
+  - The demo puts Columns and Export in the toolbar row after Sort and Group, as `FilterBar` children, so the toolbar is one row that wraps only when the width cannot hold it. The toolbar's search shrinks from 17.5rem toward 12rem before the row wraps: a static page renders the table layout on the server, and a board read from the URL drops Group and the table tools after hydration, so a row that wrapped only for the table would shift the page.
   - "0 rows loaded" while every group is collapsed is right: it counts loaded rows, and an expanded group loads its own.
   - The orders' tall rows are the `note` column's `wrap: true`; long notes wrap to three or four lines. Left as it is.
 

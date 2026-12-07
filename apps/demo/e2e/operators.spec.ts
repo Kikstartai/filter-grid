@@ -696,13 +696,12 @@ test.describe("right to left", () => {
     );
     const opSelect = section.locator('[data-filter="status_code.op"]');
     await expect(opSelect).toContainText("none of");
-    const [opBox, valueBox] = await Promise.all([
+    const [opBox, labelBox] = await Promise.all([
       opSelect.boundingBox(),
-      section.locator('[data-filter="status_code"]').boundingBox(),
+      section.locator('[data-section-toggle="status_code"]').boundingBox(),
     ]);
-    expect(
-      Math.abs(opBox!.x + opBox!.width - (valueBox!.x + valueBox!.width)),
-    ).toBeLessThanOrEqual(2);
+    expect(opBox!.x + opBox!.width).toBeLessThanOrEqual(labelBox!.x + 1);
+    expect(Math.abs(opBox!.y - labelBox!.y)).toBeLessThanOrEqual(8);
     await openGrid(page, "/rtl?f.assignee.blank=");
     await expect(pill(page, "assignee")).toHaveText("Assignee: blank");
   });

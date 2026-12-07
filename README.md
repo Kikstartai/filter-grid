@@ -299,7 +299,7 @@ The demo's [`/components`](https://query-grid.vercel.app/components) route place
 
 ## Localization
 
-Every visible string and `aria-label` comes from one ICU catalogue, `en.json` in `@kikstart/filter-grid/messages`, formatted with FormatJS. Keys are nested and kebab-case (`no-rows`, `sort-directions.text.asc`, `errors.too_long`); with no `messages` a grid renders English.
+Every visible string and `aria-label` comes from one ICU catalogue, `en.json` in `@kikstart/filter-grid/messages`, formatted with FormatJS. Keys are nested and kebab-case (`no-rows`, `sort-directions.text.asc`, `errors.too_long`); with no `messages` a grid renders English. A sort entry's direction reads from `sort-entry-directions.<text|number|date|other>.<asc|desc>`, in sentence case for after a comma; the former `ascending` and `descending` keys are gone.
 
 ```tsx
 import fr from "./messages/fr.json";

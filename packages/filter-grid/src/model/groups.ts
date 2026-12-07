@@ -225,6 +225,61 @@ export function findGroup(groups: GroupNode[], key: string): GroupNode | null {
   return null;
 }
 
+export type GroupMore = "error" | "loading" | "truncated" | "next";
+
+export type GroupEntry =
+  | { type: "group"; key: string; group: GroupNode }
+  | { type: "row"; key: string; row: number }
+  | { type: "more"; key: string; group: GroupNode; more: GroupMore };
+
+export interface GroupLayout {
+  rows: GridRow[];
+  entries: GroupEntry[];
+}
+
+export function resolveGroupMore(group: GroupNode): GroupMore | null {
+  if (group.children) {
+    return group.truncated ? "truncated" : null;
+  }
+  if (group.error) {
+    return "error";
+  }
+  if (group.status === "loading") {
+    return "loading";
+  }
+  return group.hasNext ? "next" : null;
+}
+
+export function toGroupLayout(
+  groups: GroupNode[],
+  keyOf: (row: GridRow) => string,
+): GroupLayout {
+  const rows: GridRow[] = [];
+  const entries: GroupEntry[] = [];
+  const place = (level: GroupNode[]) => {
+    for (const group of level) {
+      entries.push({ type: "group", key: `group:${group.key}`, group });
+      if (!group.expanded) {
+        continue;
+      }
+      if (group.children) {
+        place(group.children);
+      } else {
+        for (const row of group.rows) {
+          entries.push({ type: "row", key: keyOf(row), row: rows.length });
+          rows.push(row);
+        }
+      }
+      const more = resolveGroupMore(group);
+      if (more) {
+        entries.push({ type: "more", key: `more:${group.key}`, group, more });
+      }
+    }
+  };
+  place(groups);
+  return { rows, entries };
+}
+
 const UNANSWERED: Problem = { code: "invalid_query", params: {} };
 
 export function createGroupStore(

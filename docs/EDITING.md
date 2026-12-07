@@ -281,7 +281,7 @@ Editing lives in the existing packages, behind its own entry points, like `./mem
   - Errors are codes, never English.
 - **React:**
   - The Edit button, the edit bar with Save and Cancel, the unsaved-changes prompt (UI SDK's Alert Dialog) with the browser's leave warning, and read-only cells.
-  - The editors and keys above, range edits, copy, cut and paste, and marks for changed, invalid and failed cells from `--ui-*` tokens.
+  - The editors and keys above, and marks for changed, invalid and failed cells from `--ui-*` tokens; range edits and copy, cut and paste are [still to build](#still-to-build).
   - Every sentence in core's `messages/en.json`.
   - The components live under `src/ui` and read the grid from the provider; Edit mode hands the grid its session through `GridEditContext`.
 - **Demo:** an `/editing` page over in-memory rows with every field type editable. The orders grid doesn't edit the shared database by default.

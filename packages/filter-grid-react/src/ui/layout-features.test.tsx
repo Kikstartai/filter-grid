@@ -2,7 +2,13 @@ import { describe, expect, test } from "bun:test";
 
 import { readRowCommand } from "@kikstart/filter-grid/ui";
 
-import { CardList, type CardListProps } from "./card-list.tsx";
+import type { GridRow } from "@kikstart/filter-grid";
+
+import {
+  CardList,
+  type CardListProps,
+  type GridCardProps,
+} from "./card-list.tsx";
 import { renderGrid, renderLoaded } from "./grid.fixture.tsx";
 import { StatusBoard, type StatusBoardProps } from "./status-board.tsx";
 
@@ -85,6 +91,75 @@ describe("open and actions in the card list", () => {
     });
     expect(html.match(/data-row-actions=/g)).toHaveLength(countCards(html));
     expect(html).toContain('aria-label="Actions for Name 0"');
+  });
+});
+
+function ProductCard({ row, title }: GridCardProps) {
+  return (
+    <section data-product={String(row.id)}>
+      <h4>{title}</h4>
+      <p data-product-region>{String(row.region)}</p>
+    </section>
+  );
+}
+
+function renderCustomCards(
+  props: Partial<CardListProps> = {},
+): Promise<string> {
+  return renderLoaded(
+    <CardList titleField="number" card={ProductCard} {...props} />,
+    { queryString: "sort=created_at.asc" },
+  );
+}
+
+describe("an application's card in the card list", () => {
+  test("the card draws each row below the library's top bar, in place of the title, badge and details", async () => {
+    const html = await renderCustomCards();
+    expect(html.match(/data-product=/g)).toHaveLength(countCards(html));
+    expect(html).toContain(
+      '<div class="qg-card qg-card-custom"><div class="qg-card-head">',
+    );
+    expect(html).toContain('<section data-product="row-0"><h4>');
+    expect(html).not.toContain("qg-badge");
+    expect(html).not.toContain("qg-card-details");
+  });
+
+  test("its title is the library's open element for the row, through an href or a callback", async () => {
+    const linked = await renderCustomCards({
+      rowHref: (row: GridRow) => `/things/${row.id}`,
+    });
+    expect(linked).toContain(
+      '<section data-product="row-0"><h4><a class="qg-row-open" href="/things/row-0" tabindex="-1" data-row-open="row-0">',
+    );
+    const opened = await renderCustomCards({ onRowOpen: noop });
+    expect(opened.match(/data-row-open=/g)).toHaveLength(countCards(opened));
+    const plain = await renderCustomCards();
+    expect(plain).not.toContain("data-row-open");
+  });
+
+  test("selection, row actions and the card's name stay the library's", async () => {
+    const html = await renderCustomCards({
+      rowLabel: (row: GridRow) => String(row.name),
+      rowActions: () => <span>Rename</span>,
+    });
+    const cards = countCards(html);
+    expect(html.match(/data-select-row=/g)).toHaveLength(cards);
+    expect(html.match(/data-row-actions=/g)).toHaveLength(cards);
+    expect(html).toContain('aria-label="Actions for Name 0"');
+    expect(html).toContain('aria-label="Name 0"');
+    expect(html).toContain('data-part="list-selection"');
+    expect(html.match(/<article[^>]*tabindex="0"/g)).toHaveLength(1);
+  });
+
+  test("without a card the default card is unchanged", async () => {
+    const html = await renderCards();
+    expect(html).not.toContain("qg-card-custom");
+    expect(html).toContain(
+      '<div class="qg-card"><div class="qg-card-head"><span class="qg-row-check"',
+    );
+    expect(html).toContain('<div class="qg-card-title"><bdi>Number</bdi> ');
+    expect(html).toContain('<span class="qg-badge" data-value="open">');
+    expect(html).toContain('<dl class="qg-card-details">');
   });
 });
 

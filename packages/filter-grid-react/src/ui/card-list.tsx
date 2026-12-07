@@ -9,7 +9,13 @@ import {
 } from "@kikstart/filter-grid/ui";
 import { createMenuController } from "@ui-sdk/react/menu";
 import { usePart } from "@ui-sdk/react/primitive";
-import { useEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ComponentType,
+  type ReactNode,
+} from "react";
 
 import {
   readRowKey,
@@ -47,6 +53,13 @@ import { useLatest } from "./use-latest.ts";
 import { useVirtualItems } from "./use-virtual-items.ts";
 
 const NO_CELLS: GridCells = {};
+
+export interface GridCardProps {
+  row: GridRow;
+  title: ReactNode;
+}
+
+export type GridCard = ComponentType<GridCardProps>;
 
 interface CardValueProps {
   field: BaseFieldDef;
@@ -133,11 +146,59 @@ function CardBody({ id, row, fields, cells, features }: CardBodyProps) {
   );
 }
 
-interface CardProps extends CardBodyProps {
+interface CustomCardBodyProps extends CardContentProps {
+  title: BaseFieldDef;
+  cells: GridCells;
+  card: GridCard;
+}
+
+function CustomCardBody({
+  id,
+  row,
+  title,
+  cells,
+  card: AppCard,
+  features,
+}: CustomCardBodyProps) {
+  return (
+    <div className="qg-card qg-card-custom">
+      <div className="qg-card-head">
+        <PickerCheckBox handle={features.picker} id={id} />
+        <CardActions id={id} row={row} features={features} />
+      </div>
+      <AppCard
+        row={row}
+        title={
+          <RowOpen
+            row={row}
+            id={id}
+            onRowOpen={features.onRowOpen}
+            rowHref={features.rowHref}
+          >
+            <CardValue field={title} row={row} cells={cells} />
+          </RowOpen>
+        }
+      />
+    </div>
+  );
+}
+
+interface CardContentChoiceProps extends CardBodyProps {
+  card?: GridCard;
+}
+
+function CardContent({ card, ...props }: CardContentChoiceProps) {
+  if (card) {
+    return <CustomCardBody {...props} title={props.fields[0]} card={card} />;
+  }
+  return <CardBody {...props} />;
+}
+
+interface CardProps extends CardContentChoiceProps {
   index: number;
 }
 
-function Card({ index, id, row, fields, cells, features }: CardProps) {
+function Card({ index, id, row, fields, cells, card, features }: CardProps) {
   return usePart(
     features.picker,
     "card",
@@ -147,11 +208,12 @@ function Card({ index, id, row, fields, cells, features }: CardProps) {
         className: "qg-card-slot",
         "aria-label": features.labelOf(row),
         children: (
-          <CardBody
+          <CardContent
             id={id}
             row={row}
             fields={fields}
             cells={cells}
+            card={card}
             features={features}
           />
         ),
@@ -171,12 +233,13 @@ interface CardLineProps {
   keyField?: string;
   fields: BaseFieldDef[];
   cells: GridCells;
+  card?: GridCard;
   features: CardFeatures;
 }
 
 function CardLine(props: CardLineProps) {
-  const { virtual, line, start, columns, keyField, fields, cells, features } =
-    props;
+  const { virtual, line, start, columns, keyField, fields, cells } = props;
+  const { card, features } = props;
   const first = line * columns;
   const rows = props.rows.slice(first, first + columns);
   return (
@@ -204,6 +267,7 @@ function CardLine(props: CardLineProps) {
             row={row}
             fields={fields}
             cells={cells}
+            card={card}
             features={features}
           />
         );
@@ -212,13 +276,24 @@ function CardLine(props: CardLineProps) {
   );
 }
 
-export interface CardListProps extends RowFeatureProps {
+interface CardListBaseProps extends RowFeatureProps {
   cells?: GridCells;
   titleField: string;
-  badgeField: string;
   maxColumns?: number;
   selectionActions?: RowSelectionProps["selectionActions"];
 }
+
+interface DefaultCardListProps extends CardListBaseProps {
+  card?: undefined;
+  badgeField: string;
+}
+
+interface CustomCardListProps extends CardListBaseProps {
+  card: GridCard;
+  badgeField?: string;
+}
+
+export type CardListProps = DefaultCardListProps | CustomCardListProps;
 
 export function CardList(host: CardListProps) {
   const { def } = useFilterGridMeta();
@@ -280,7 +355,7 @@ export function CardList(host: CardListProps) {
     ),
   ];
 
-  if (isWindowBlank(props) || fields.length < 2) {
+  if (isWindowBlank(props) || fields.length < (props.card ? 1 : 2)) {
     return <FeedNotice {...props} />;
   }
   const title = fields[0];
@@ -342,6 +417,7 @@ export function CardList(host: CardListProps) {
               keyField={keyField}
               fields={fields}
               cells={props.cells ?? NO_CELLS}
+              card={props.card}
               features={features}
             />
           ))}

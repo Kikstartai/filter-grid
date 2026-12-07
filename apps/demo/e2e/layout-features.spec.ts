@@ -89,6 +89,34 @@ test.describe("row features in the card list", () => {
   });
 });
 
+test.describe("an application's card in the card list", () => {
+  test("the catalog's own card shows each row, its title opens the row, and selection and actions still work", async ({
+    page,
+  }) => {
+    await open(page, "/components");
+    await switchLayout(page, "List");
+    await expect(page).toHaveURL(/layout=list/);
+    const cards = page.locator("[data-part=list] [data-card]");
+    const first = cards.first();
+    await expect(first.locator("[data-catalog-card]")).toBeVisible();
+    await expect(first.locator("[data-catalog-price]")).toHaveText(/^\$/);
+    await expect(first.locator(".qg-badge")).toHaveCount(0);
+    const label = await first.getAttribute("aria-label");
+    await first.locator(".catalog-card-name [data-row-open]").click();
+    await expect(note(page)).toHaveText(`Opened ${label}`);
+    await first.locator("[data-select-row]").click();
+    await expect(
+      page.locator("[data-part=list-selection] [data-selection=rows]"),
+    ).toHaveText("1 selected");
+    await first.locator("[data-row-actions]").click();
+    await page
+      .locator("[data-part=row-actions-menu]")
+      .getByText("Duplicate")
+      .click();
+    await expect(note(page)).toHaveText(`duplicate: ${label}`);
+  });
+});
+
 test.describe("row features in the lanes", () => {
   test("checks select cards across lanes for a bulk action, and the title and Enter open", async ({
     page,

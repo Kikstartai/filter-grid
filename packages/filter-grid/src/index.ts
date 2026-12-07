@@ -254,6 +254,7 @@ export {
   type ValueFormat,
 } from "./model/format.ts";
 export type { LoadStatus } from "./model/load.ts";
+export { sameJson } from "./model/load.ts";
 export {
   describeProblem,
   isProblem,
@@ -631,6 +632,7 @@ export {
   COLUMN_DEFAULT_WIDTH,
   COLUMN_MAX_WIDTH,
   COLUMN_MIN_WIDTH,
+  estimateHeaderWidth,
   type ColumnPersistence,
   type ColumnStore,
   type ColumnUpdate,

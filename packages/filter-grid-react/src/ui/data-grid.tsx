@@ -59,6 +59,7 @@ import { formatCell, type Format } from "@kikstart/filter-grid/messages";
 import { FieldCell } from "./cells.tsx";
 import {
   clampWidth,
+  sameJson,
   patchColumn,
   reorderColumns,
   type ColumnState,
@@ -66,11 +67,7 @@ import {
   type GridColumn,
 } from "@kikstart/filter-grid";
 import { CellTooltipContent, createCellTooltip } from "./cell-tooltip.tsx";
-import {
-  isSameFloors,
-  measureColumnFloors,
-  observeColumnFloors,
-} from "./column-floors.ts";
+import { observeColumnFloors } from "./column-floors.ts";
 import { ColumnsMenu } from "./columns-menu.tsx";
 import {
   useFilterGridActions,
@@ -1223,13 +1220,12 @@ function GridFrame({ children, rail, keepRow, ...props }: GridFrameProps) {
     if (!scroller) {
       return;
     }
-    return observeColumnFloors(scroller, () => {
-      const next = measureColumnFloors(scroller);
-      if (!isSameFloors(next, floors.get())) {
+    return observeColumnFloors(scroller, (next) => {
+      if (!sameJson(next, floors.get())) {
         floors.set(next);
       }
     });
-  }, [scroller, floors]);
+  }, [scroller, floors, resetKey]);
   const allMatching = props.allMatching ?? false;
   const [seenKey, setSeenKey] = useState(resetKey);
   const [seenSelectionKey, setSeenSelectionKey] = useState(selectionKey);
@@ -1675,7 +1671,12 @@ function DataGridBody({ children }: DataGridBodyProps) {
     readOnly: editing?.readOnly,
     onPin: (key, pinned) => patch(key, { pinned }),
     onHide: (key) => patch(key, { visible: false }),
-    onResize: (key, width) => patch(key, { width: clampWidth(width) }),
+    onResize: (key, width) => {
+      const column = layout.columns.find((item) => item.field.key === key);
+      patch(key, {
+        width: Math.max(clampWidth(width), column?.minWidth ?? 0),
+      });
+    },
     onReorder: (keys) => update((current) => reorderColumns(current, keys)),
   };
   return usePart(

@@ -9,12 +9,15 @@ export const COLUMN_MIN_WIDTH = 60;
 export const COLUMN_MAX_WIDTH = 600;
 export const COLUMN_DEFAULT_WIDTH = 150;
 export const RESIZE_STEP = 10;
+const HEADER_LABEL_CHAR_WIDTH = 10;
+const HEADER_CHROME_WIDTH = 60;
 export const RESIZE_LARGE_STEP = 50;
 const COLUMN_SAVE_DELAY_MS = 200;
 
 export interface GridColumn<F extends BaseFieldDef = BaseFieldDef> {
   field: F;
   width: number;
+  minWidth: number;
   pinned: boolean;
   start: number;
 }
@@ -37,6 +40,13 @@ export const NO_PERSISTENCE: ColumnPersistence &
 };
 
 export type ColumnUpdate = (columns: ColumnState[]) => ColumnState[];
+
+// The server cannot measure text, so a header starts wide enough for its label at a generous character width beside its padding, sort arrow and menu button.
+export function estimateHeaderWidth(field: BaseFieldDef): number {
+  return Math.ceil(
+    field.label.length * HEADER_LABEL_CHAR_WIDTH + HEADER_CHROME_WIDTH,
+  );
+}
 
 export function clampWidth(width: number): number {
   return Math.min(
@@ -169,10 +179,12 @@ export function layoutColumns<F extends BaseFieldDef>(
       return [];
     }
     const floor = Math.min(floors[column.key] ?? 0, COLUMN_MAX_WIDTH);
-    const width = Math.max(column.width, floor);
+    const minWidth = Math.max(COLUMN_MIN_WIDTH, floor);
+    const width = Math.max(column.width, minWidth);
     const placed = {
       field,
       width,
+      minWidth,
       pinned: column.pinned,
       start: column.pinned ? start : 0,
     };

@@ -18,6 +18,7 @@ const noop = () => undefined;
 const NAME: GridColumn = {
   field: { key: "name", label: "Name", type: "text" },
   width: 150,
+  minWidth: 60,
   pinned: false,
   start: 0,
 };

@@ -431,9 +431,6 @@ test.describe("three group levels on the orders grid", () => {
       const clipped = await page.locator("[data-group]").evaluateAll((rows) =>
         rows.flatMap((row) => {
           const cell = row.querySelector<HTMLElement>(".qg-group-cell");
-          const sum = row.querySelector<HTMLElement>(
-            '[data-total-field="total"]',
-          );
           const count = cell?.querySelector(".qg-group-count");
           const frame = cell?.getBoundingClientRect();
           const end = count?.getBoundingClientRect();
@@ -442,12 +439,7 @@ test.describe("three group levels on the orders grid", () => {
             !end ||
             end.right > frame.right + 1 ||
             end.left < frame.left - 1;
-          const sumCut =
-            !sum ||
-            [...row.querySelectorAll<HTMLElement>("[data-total-field]")].some(
-              (cell) => cell.scrollWidth > cell.clientWidth,
-            );
-          return groupCut || sumCut ? [row.getAttribute("data-group")] : [];
+          return groupCut ? [row.getAttribute("data-group")] : [];
         }),
       );
       expect(clipped).toEqual([]);

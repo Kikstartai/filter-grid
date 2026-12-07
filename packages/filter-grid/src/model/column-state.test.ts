@@ -146,9 +146,20 @@ describe("column state", () => {
     });
     const placed = (key: string) =>
       layout.find((column) => column.field.key === key);
-    expect(placed("number")).toMatchObject({ width: 140, start: 0 });
-    expect(placed("name")).toMatchObject({ width: 100, start: 140 });
-    expect(placed("total")?.width).toBe(COLUMN_MAX_WIDTH);
+    expect(placed("number")).toMatchObject({
+      width: 140,
+      minWidth: 140,
+      start: 0,
+    });
+    expect(placed("name")).toMatchObject({
+      width: 100,
+      minWidth: COLUMN_MIN_WIDTH,
+      start: 140,
+    });
+    expect(placed("total")).toMatchObject({
+      width: COLUMN_MAX_WIDTH,
+      minWidth: COLUMN_MAX_WIDTH,
+    });
   });
 
   test("the store saves through the host function after a restore", async () => {

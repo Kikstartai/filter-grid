@@ -449,4 +449,26 @@ describe("group rows are rows of cells", () => {
       dataRow.indexOf('data-field="'),
     );
   });
+
+  test("the group toggle is a plain button: no UI SDK variant, the quiet qg-group-toggle look, and its expanded state", async () => {
+    const html = await renderLoaded(
+      <GroupedModel
+        state={state}
+        resetKey={state}
+        onGroupToggle={() => undefined}
+        onGroupLoadMore={() => undefined}
+      >
+        <DataGrid.Body />
+      </GroupedModel>,
+      { def, queryString: "group=status" },
+    );
+    const at = html.indexOf('data-group-toggle="open"');
+    const tag = html.slice(
+      html.lastIndexOf("<button", at),
+      html.indexOf(">", at),
+    );
+    expect(tag).toContain('class="qg-group-toggle"');
+    expect(tag).toContain('aria-expanded="true"');
+    expect(tag).not.toContain("data-variant");
+  });
 });

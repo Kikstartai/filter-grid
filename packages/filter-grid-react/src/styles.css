@@ -634,7 +634,25 @@
   display: inline-flex;
   align-items: center;
   gap: var(--ui-spacing);
+  min-inline-size: 0;
+  block-size: auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ui-radius);
+  background: transparent;
+  color: inherit;
+  font: inherit;
   font-weight: 600;
+  cursor: pointer;
+}
+
+:where(.qg-group-toggle:hover) :where(.qg-group-label) {
+  text-decoration: underline;
+}
+
+:where(.qg-group-toggle:focus-visible) {
+  outline: 2px solid var(--ui-ring);
+  outline-offset: 1px;
 }
 
 :where(.qg-group-chevron) {

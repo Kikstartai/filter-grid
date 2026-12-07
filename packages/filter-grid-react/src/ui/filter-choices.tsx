@@ -278,8 +278,8 @@ export function SwitchEditor(props: SwitchEditorProps) {
     );
   }
   return (
-    <label className="qg-switch-row" data-switch-label={props.field.key}>
-      <bdi className="qg-switch-label">{props.field.label}</bdi>
+    <label className="qg-switch-row">
+      <bdi className="qg-filter-label">{props.field.label}</bdi>
       <SwitchControl {...props} />
     </label>
   );

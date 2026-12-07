@@ -429,7 +429,7 @@ describe("each component mounts inside the provider", () => {
       def,
     });
     expect(html).toMatch(
-      /<label[^>]*class="qg-switch-row"[^>]*><bdi class="qg-switch-label">In stock only<\/bdi><button[^>]*role="switch"/,
+      /<label[^>]*class="qg-switch-row"[^>]*><bdi class="qg-filter-label">In stock only<\/bdi><button[^>]*role="switch"/,
     );
     expect(html).not.toContain('aria-label="In stock only"');
     expect(html.match(/In stock only/g)).toHaveLength(1);

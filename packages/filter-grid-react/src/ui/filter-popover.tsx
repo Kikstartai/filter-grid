@@ -4,7 +4,7 @@ import { PopoverTitle } from "@ui-sdk/react/popover";
 
 import type { BaseFieldDef, GridFilter } from "@kikstart/filter-grid";
 
-import { FieldFilter } from "./field-filter.tsx";
+import { FieldFilter, useFilterOffered } from "./field-filter.tsx";
 import { ReasonDisplayContext } from "./field-frame.tsx";
 import { useFormat } from "./messages.tsx";
 
@@ -26,9 +26,15 @@ function FilterPopoverTitle({ filter }: FilterPopoverTitleProps) {
   );
 }
 
-export function FilterPopoverBody({ field, filter }: FilterPopoverBodyProps) {
-  if (!field || !filter) {
-    return null;
+interface FilterPopoverFieldProps {
+  field: BaseFieldDef;
+  filter: GridFilter;
+}
+
+function FilterPopoverField({ field, filter }: FilterPopoverFieldProps) {
+  const offered = useFilterOffered(field, filter);
+  if (!offered) {
+    return <FilterPopoverTitle filter={filter} />;
   }
   return (
     <ReasonDisplayContext value={true}>
@@ -39,4 +45,11 @@ export function FilterPopoverBody({ field, filter }: FilterPopoverBodyProps) {
       />
     </ReasonDisplayContext>
   );
+}
+
+export function FilterPopoverBody({ field, filter }: FilterPopoverBodyProps) {
+  if (!field || !filter) {
+    return null;
+  }
+  return <FilterPopoverField field={field} filter={filter} />;
 }

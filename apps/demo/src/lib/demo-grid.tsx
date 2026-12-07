@@ -1,7 +1,6 @@
 "use client";
 
 import type { BaseGridDef } from "@kikstart/filter-grid";
-import { useGridLayout } from "@kikstart/filter-grid-react";
 import { useState } from "react";
 
 import {
@@ -46,10 +45,6 @@ export function DemoGrid({
 }
 
 export function GridTools() {
-  const layout = useGridLayout();
-  if (layout !== "table") {
-    return null;
-  }
   return (
     <div className="grid-tools">
       <DataGrid.ColumnsMenu />

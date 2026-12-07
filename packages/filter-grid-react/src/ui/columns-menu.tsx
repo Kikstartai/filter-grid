@@ -17,7 +17,11 @@ import {
 } from "@kikstart/filter-grid";
 
 import { useFilterGridMeta } from "../provider/filter-grid-context.tsx";
-import { useCapabilities, useColumns } from "../provider/filter-grid-hooks.ts";
+import {
+  useCapabilities,
+  useColumns,
+  useGridLayout,
+} from "../provider/filter-grid-hooks.ts";
 import { useOfferedFilters } from "./field-filter.tsx";
 import { ColumnsIcon, PinIcon } from "./icons.tsx";
 import { useFormat } from "./messages.tsx";
@@ -89,6 +93,14 @@ function ColumnToggle({
 }
 
 export function ColumnsMenu() {
+  const layout = useGridLayout();
+  if (layout !== "table") {
+    return null;
+  }
+  return <ColumnsPopover />;
+}
+
+function ColumnsPopover() {
   const filterableFields = Object.keys(useOfferedFilters());
   const format = useFormat();
   const { def } = useFilterGridMeta();

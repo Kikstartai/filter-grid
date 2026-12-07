@@ -15,6 +15,7 @@ import {
   type LayoutOption,
 } from "@kikstart/filter-grid-react/ui";
 
+import { GridTools } from "./demo-grid";
 import { PhoneDefaultLayout } from "./phone-layout";
 import { LAYOUTS } from "./site";
 import { WorkspaceTotal } from "./workspace-total";
@@ -24,23 +25,38 @@ interface WorkspacePartsProps {
   filters?: "pills" | "sidebar";
   layouts?: LayoutOption[];
   phoneLayout?: GridLayout | null;
-  tools?: ReactNode;
+  gridTools?: boolean;
   children: ReactNode;
 }
 
 interface WorkspaceFiltersProps {
   filters: "pills" | "sidebar";
-  tools?: ReactNode;
+  gridTools: boolean;
   children: ReactNode;
 }
 
-function WorkspaceFilters({ filters, tools, children }: WorkspaceFiltersProps) {
+interface ToolsProps {
+  show: boolean;
+}
+
+function Tools({ show }: ToolsProps) {
+  if (!show) {
+    return null;
+  }
+  return <GridTools />;
+}
+
+function WorkspaceFilters({
+  filters,
+  gridTools,
+  children,
+}: WorkspaceFiltersProps) {
   if (filters === "sidebar") {
     return (
       <FilterSidebar>
         <FilterBar>
           <FilterSidebarToggle />
-          {tools}
+          <Tools show={gridTools} />
         </FilterBar>
         <FilterSidebarLayout>
           <FilterPills activeOnly />
@@ -51,7 +67,9 @@ function WorkspaceFilters({ filters, tools, children }: WorkspaceFiltersProps) {
   }
   return (
     <>
-      <FilterBar>{tools}</FilterBar>
+      <FilterBar>
+        <Tools show={gridTools} />
+      </FilterBar>
       <FilterPills />
       <div className="workspace-main">{children}</div>
     </>
@@ -63,7 +81,7 @@ export function WorkspaceParts({
   filters = "pills",
   layouts = LAYOUTS,
   phoneLayout = "list",
-  tools,
+  gridTools = true,
   children,
 }: WorkspacePartsProps) {
   const phoneDefault = layouts.some((option) => option.layout === phoneLayout)
@@ -82,7 +100,7 @@ export function WorkspaceParts({
         {facetFields.map((field) => (
           <FacetPanel key={field} field={field} />
         ))}
-        <WorkspaceFilters filters={filters} tools={tools}>
+        <WorkspaceFilters filters={filters} gridTools={gridTools}>
           {children}
         </WorkspaceFilters>
       </div>

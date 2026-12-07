@@ -204,7 +204,7 @@ describe("the plain migrations", () => {
     const counted: SqlQuery[] = [];
     for (const search of ["zanele mokoena", "zanele 1042"]) {
       calls.length = 0;
-      await getGridCount(OPEN, execute, { ...BASE, search }, true);
+      await getGridCount(OPEN, execute, { ...BASE, search });
       counted.push(calls[0]);
     }
     const viewed = {

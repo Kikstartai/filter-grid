@@ -260,8 +260,8 @@ async function expectSame(
     listFromMemory(query),
   ]);
   expect({ name, ids: fromPostgres }).toEqual({ name, ids: fromMemory });
-  const count = await getGridCount(DEF, execute, toLiteral(query), true);
-  expect({ name, count: count.count }).toEqual({
+  const count = await getGridCount(DEF, execute, toLiteral(query));
+  expect({ name, count }).toEqual({
     name,
     count: fromMemory.length,
   });
@@ -536,7 +536,7 @@ describe("the rest answers as the memory source does", () => {
       group: ["category"],
     });
     expect(flat.groups.reduce((sum, group) => sum + group.count, 0)).toBe(
-      (await getGridCount(DEF, execute, { ...query, group: [] }, true)).count,
+      await getGridCount(DEF, execute, { ...query, group: [] }),
     );
   }, 60_000);
 });
@@ -655,7 +655,7 @@ describe("an export is the memory source's file", () => {
     }
   }, 120_000);
 
-  test("on 620,000 orders the whole table is refused by its capped count with no row read, and a small set is one count and one read", async () => {
+  test("on 620,000 orders the whole table is refused by its bounded count with no row read, and a small set is one count and one read", async () => {
     const base = defaultQuery(ORDERS_SERVER_DEF);
     calls.length = 0;
     const refused = await read(ORDERS_SERVER_DEF, base);
@@ -665,17 +665,12 @@ describe("an export is the memory source's file", () => {
       params: { limit: EXPORT_CEILING },
     });
     expect(calls).toHaveLength(1);
-    expect(calls[0].text).toContain(`LIMIT ${EXPORT_CEILING + 1}) capped`);
+    expect(calls[0].text).toContain(`LIMIT ${EXPORT_CEILING + 1}) bounded`);
     const small: QueryState = {
       ...base,
       filters: [anyOf("status_code", "failed"), anyOf("channel", "phone")],
     };
-    const count = await getGridCount(
-      { ...ORDERS_SERVER_DEF },
-      execute,
-      small,
-      true,
-    );
+    const count = await getGridCount({ ...ORDERS_SERVER_DEF }, execute, small);
     calls.length = 0;
     const sent = await read(
       ORDERS_SERVER_DEF,
@@ -685,9 +680,9 @@ describe("an export is the memory source's file", () => {
     expect(calls).toHaveLength(2);
     const lines = (sent.ok ? String(sent.value) : "").trimEnd().split("\r\n");
     expect(lines[0]).toBe(`${CSV_BOM}"Order","Total"`);
-    expect(lines).toHaveLength(count.count + 1);
+    expect(lines).toHaveLength(count + 1);
     expect(new Set(lines.slice(1).map((line) => line.split(",")[0])).size).toBe(
-      count.count,
+      count,
     );
   }, 120_000);
 });

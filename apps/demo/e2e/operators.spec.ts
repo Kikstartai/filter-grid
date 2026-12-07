@@ -264,7 +264,9 @@ test.describe("none of", () => {
     );
     await expectCount(
       page,
-      await apiCount(left.map((value) => `f.status_code.in=${value}`).join("&")),
+      await apiCount(
+        left.map((value) => `f.status_code.in=${value}`).join("&"),
+      ),
     );
     await expect
       .poll(async () =>

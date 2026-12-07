@@ -552,3 +552,49 @@ test.describe("ready-made cells", () => {
     await expect(list).toContainText("Bug");
   });
 });
+
+test.describe("the memory grid", () => {
+  const digits = (text: string | null) =>
+    Number((text ?? "").replace(/\D/g, ""));
+
+  test("the labels facet counts each label by the rows that carry it", async ({
+    page,
+  }) => {
+    await openGrid(page, "/memory");
+    const labels = page.locator('[data-part=facet-panel][aria-label="Labels"]');
+    const bug = labels.locator('[data-facet="bug"] [data-facet-count]');
+    await expect(bug).toHaveText(/\d/);
+    const counted = digits(await bug.textContent());
+    expect(counted).toBeGreaterThan(0);
+    await openGrid(page, "/memory?f.labels.in=bug");
+    await expect(page.locator("[data-count]")).toHaveAttribute(
+      "data-count",
+      String(counted),
+    );
+  });
+
+  test("?edit on a grid with no editable fields opens no Edit mode", async ({
+    page,
+  }) => {
+    await openGrid(page, "/memory?edit=1");
+    await expect(page).not.toHaveURL(/edit=1/);
+    await expect(page.locator("[data-part=edit-bar]")).toHaveCount(0);
+    await expect(page.locator("[data-edit-start]")).toHaveCount(0);
+  });
+
+  test("picked rows are counted by the selection bar and clear together", async ({
+    page,
+  }) => {
+    await openGrid(page, "/memory");
+    const selection = page.locator("[data-part=grid-selection]");
+    for (const n of [0, 1, 2, 3]) {
+      await page.locator("[data-select-row]").nth(n).click();
+    }
+    await expect(selection.locator("[data-selection=rows]")).toHaveText(
+      "4 selected",
+    );
+    await page.locator("[data-select-all]").click();
+    await page.locator("[data-select-all]").click();
+    await expect(selection).toBeHidden();
+  });
+});

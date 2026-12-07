@@ -20,6 +20,7 @@ import {
   resolveGroupMore,
   sortGroups,
   toGroupFilter,
+  toGroupKey,
   toGroupLayout,
   toGroupsResult,
   toGroupValue,
@@ -652,7 +653,7 @@ describe("a group a server allows", () => {
 describe("the grouped row list", () => {
   function node(path: string[], patch: Partial<GroupNode> = {}): GroupNode {
     return {
-      key: JSON.stringify(path),
+      key: toGroupKey(path, 2),
       path,
       header: {
         value: path[path.length - 1],
@@ -672,7 +673,6 @@ describe("the grouped row list", () => {
     };
   }
   const rows: GridRow[] = [{ id: 1 }, { id: 2 }];
-  const keyOf = (row: GridRow) => String(row.id);
   const leaf = node(["open", "north"], { expanded: true, rows, hasNext: true });
 
   test("an open parent lists its children, and each open leaf its rows and load more", () => {
@@ -684,7 +684,7 @@ describe("the grouped row list", () => {
         }),
         node(["done"], { children: [node(["done", "north"])] }),
       ],
-      keyOf,
+      TEST_DEF,
     );
     expect(layout.entries.map((entry) => entry.key)).toEqual([
       'group:["open"]',
@@ -696,10 +696,14 @@ describe("the grouped row list", () => {
       'group:["done"]',
     ]);
     expect(layout.rows).toEqual(rows);
+    expect(layout.rowEntries).toEqual([2, 3]);
   });
 
   test("a closed parent hides its open leaves", () => {
-    const layout = toGroupLayout([node(["open"], { children: [leaf] })], keyOf);
+    const layout = toGroupLayout(
+      [node(["open"], { children: [leaf] })],
+      TEST_DEF,
+    );
     expect(layout.entries.map((entry) => entry.key)).toEqual([
       'group:["open"]',
     ]);
@@ -708,7 +712,7 @@ describe("the grouped row list", () => {
   test("an open parent whose children were cut ends with a truncated entry", () => {
     const layout = toGroupLayout(
       [node(["open"], { expanded: true, truncated: true, children: [] })],
-      keyOf,
+      TEST_DEF,
     );
     expect(layout.entries.at(-1)).toMatchObject({
       type: "more",

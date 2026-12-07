@@ -146,14 +146,17 @@ const ROW_NUMBER_COLUMN_WIDTH = 48;
 const SWITCH_FOCUS_FRAMES = 30;
 const ACTIONS_COLUMN_WIDTH = 44;
 
-interface GridGroup {
+interface GroupStatus {
   key: string;
+  depth: number;
+  error: string | null;
+}
+
+interface GridGroup extends GroupStatus {
   label: string;
   count: string;
   detail?: string | null;
-  depth: number;
   expanded: boolean;
-  error: string | null;
 }
 
 interface GridReorder {
@@ -215,7 +218,7 @@ interface GridLayout {
 type GridEntry =
   | { type: "row"; key: string; row: number }
   | { type: "group"; key: string; group: GridGroup }
-  | { type: "more"; key: string; group: GridGroup; more: GroupMore };
+  | { type: "more"; key: string; group: GroupStatus; more: GroupMore };
 
 interface GroupedRows {
   rows: GridRow[];
@@ -834,7 +837,7 @@ function GroupHeaderRow({ handle, item, start, group, layout }: GroupRowProps) {
 }
 
 interface GroupMoreContentProps {
-  group: GridGroup;
+  group: GroupStatus;
   more: GroupMore;
 }
 
@@ -866,7 +869,8 @@ function GroupMoreContent({ group, more }: GroupMoreContentProps) {
   );
 }
 
-interface GroupMoreRowProps extends GroupRowProps {
+interface GroupMoreRowProps extends Omit<GroupRowProps, "group"> {
+  group: GroupStatus;
   more: GroupMore;
 }
 
@@ -1179,8 +1183,7 @@ interface GridFrameProps extends GridModelProps {
 function GridFrame({ children, rail, keepRow, ...props }: GridFrameProps) {
   const { resetKey, selectionKey, onSelectionChange } = props;
   const keyOf = (row: GridRow) => readRowKey({ key: props.keyField }, row);
-  const grouped = props.groups ?? null;
-  const rows = grouped?.rows ?? props.rows;
+  const rows = props.groups?.rows ?? props.rows;
   const view = useValueFormat();
   const editing = use(GridEditContext);
   const { layout: columnLayout, store } = useColumns();
@@ -1239,7 +1242,7 @@ function GridFrame({ children, rail, keepRow, ...props }: GridFrameProps) {
     keyField: props.keyField,
     columns: columns.map((column) => column.field),
     format: view,
-    layout: grouped?.layout ?? null,
+    layout: props.groups?.layout ?? null,
     keepRow,
     onEndReached: props.onEndReached,
     onSelectedChange: (ids) => onSelectionChange?.(ids, rows.length),
@@ -1260,7 +1263,7 @@ function GridFrame({ children, rail, keepRow, ...props }: GridFrameProps) {
   const labelOf = (row: GridRow) =>
     formatRowLabel(props, columns[0]?.field, row, view);
 
-  const entryCount = grouped?.entries.length ?? rows.length;
+  const entryCount = props.groups?.entries.length ?? rows.length;
 
   useEffect(() => {
     handle.api.virtual.refresh();
@@ -1323,7 +1326,7 @@ function GridFrame({ children, rail, keepRow, ...props }: GridFrameProps) {
         value={{
           props,
           rows,
-          entries: grouped?.entries ?? null,
+          entries: props.groups?.entries ?? null,
           handle,
           rail,
           menu,
@@ -1859,12 +1862,21 @@ interface GroupFormat {
   view: ValueFormat;
 }
 
-function toGridGroup(group: GroupNode, context: GroupFormat): GridGroup {
-  const { format, formatGridProblem, view } = context;
-  const depth = group.path.length - 1;
+function toGroupStatus(group: GroupNode, context: GroupFormat): GroupStatus {
+  const { error } = group;
   return {
     key: group.key,
-    depth,
+    depth: group.path.length - 1,
+    error: error ? context.formatGridProblem(error) : null,
+  };
+}
+
+function toGridGroup(group: GroupNode, context: GroupFormat): GridGroup {
+  const { format, view } = context;
+  const status = toGroupStatus(group, context);
+  const { depth } = status;
+  return {
+    ...status,
     label: formatGroupLabel(
       format,
       context.fields[depth] ?? null,
@@ -1874,35 +1886,25 @@ function toGridGroup(group: GroupNode, context: GroupFormat): GridGroup {
     count: formatRows(format, group.header.count),
     detail: formatGroupSums(format, context.totals, group, view),
     expanded: group.expanded,
-    error: group.error ? formatGridProblem(group.error) : null,
   };
 }
 
 function toGroupedRows(layout: GroupLayout, context: GroupFormat): GroupedRows {
-  const formatted = new Map<string, GridGroup>();
-  const formatOnce = (group: GroupNode) => {
-    const known = formatted.get(group.key);
-    if (known) {
-      return known;
-    }
-    const made = toGridGroup(group, context);
-    formatted.set(group.key, made);
-    return made;
-  };
   const entries = layout.entries.map((entry): GridEntry => {
     if (entry.type === "row") {
       return entry;
     }
-    return { ...entry, group: formatOnce(entry.group) };
+    if (entry.type === "more") {
+      return { ...entry, group: toGroupStatus(entry.group, context) };
+    }
+    return { ...entry, group: toGridGroup(entry.group, context) };
   });
   return {
     rows: layout.rows,
     entries,
     layout: {
       keys: entries.map((entry) => entry.key),
-      rowItems: entries.flatMap((entry, at) =>
-        entry.type === "row" ? [at] : [],
-      ),
+      rowItems: layout.rowEntries,
     },
   };
 }
@@ -1923,15 +1925,12 @@ function GroupedRoot({ children, ...host }: DataGridRootProps) {
     totals: listTotalFields(def),
     view,
   };
-  const keyField = resolveKeyField(def);
-  const layout = toGroupLayout(state.groups, (row) =>
-    readRowKey({ key: keyField }, row),
-  );
+  const layout = toGroupLayout(state.groups, def);
   return (
     <GridModelRoot
       {...host}
       fields={def.fields}
-      keyField={keyField}
+      keyField={resolveKeyField(def)}
       onSelectionChange={onSelectionChange}
       selectionKey={selectionKey}
       rows={[]}

@@ -33,6 +33,15 @@ describe("the wire form of a value", () => {
     );
   });
 
+  test("a decimal is a double, so one past 15 significant digits rounds, as the SQL source's float8 does", () => {
+    expect(toWireValue(field("decimal"), "12345678901234567.89")).toBe(
+      12345678901234568,
+    );
+    expect(toWireValue(field("decimal"), "123456789012.345")).toBe(
+      123456789012.345,
+    );
+  });
+
   test("a number, a day, an id and a boolean each have one form", () => {
     expect(toWireValue(field("decimal"), "0.10")).toBe(0.1);
     expect(toWireValue(field("money"), "1250")).toBe(1250);

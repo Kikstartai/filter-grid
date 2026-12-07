@@ -79,17 +79,6 @@
   inline-size: 16rem;
 }
 
-:where(.qg-filter-bar > .qg-field[data-type="search"]) {
-  flex: 1 1 12rem;
-  max-inline-size: 17.5rem;
-}
-
-:where(.qg-filter-bar > .qg-field[data-type="search"])
-  :where(.qg-field-control, .qg-search, .qg-search-group, .qg-search-input) {
-  inline-size: 100%;
-  min-inline-size: 0;
-}
-
 :where(.qg-range) :where([data-slot="date-picker-input"]) {
   inline-size: 9rem;
 }

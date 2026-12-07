@@ -1100,3 +1100,65 @@ describe("a refusal after rows were shown", () => {
     expect(html).toContain("qg-notice qg-notice-error");
   });
 });
+
+describe("the layout switch's onLayoutChange", () => {
+  const LAYOUTS = [
+    { layout: "table" as const, label: "Table" },
+    { layout: "list" as const, label: "List" },
+    { layout: "board" as const, label: "Board" },
+  ];
+
+  function pick(
+    value: FilterGridContextValue,
+    onLayoutChange: (layout: string) => void,
+    layout: string,
+  ) {
+    const control = renderShallow(
+      <LayoutSwitch layouts={LAYOUTS} onLayoutChange={onLayoutChange} />,
+      value,
+    );
+    (control.props.onValueChange as (next: string | null) => void)(layout);
+  }
+
+  function listCalls(fixture: GridFixture, layout: string) {
+    const value = createFixtureValue(fixture);
+    const calls: string[] = [];
+    pick(value, (next) => calls.push(next), layout);
+    return { calls, layout: value.state.query.getLayout() };
+  }
+
+  test("picking a layout sets it and calls onLayoutChange once with it", () => {
+    expect(listCalls({}, "list")).toEqual({ calls: ["list"], layout: "list" });
+  });
+
+  test("picking the current layout does not call it", () => {
+    expect(listCalls({ queryString: "layout=board" }, "board")).toEqual({
+      calls: [],
+      layout: "board",
+    });
+  });
+
+  test("a pick Edit mode refuses does not call it", () => {
+    expect(
+      listCalls({ queryString: "edit=1", editable: ["name"] }, "list"),
+    ).toEqual({ calls: [], layout: "table" });
+  });
+
+  test("a layout set through the store or a navigation does not call it", () => {
+    const value = createFixtureValue();
+    const calls: string[] = [];
+    renderShallow(
+      <LayoutSwitch
+        layouts={LAYOUTS}
+        onLayoutChange={(next) => calls.push(next)}
+      />,
+      value,
+    );
+    const { query } = value.state;
+    query.setLayout("board");
+    query.replace(query.getQuery(), "list");
+    value.actions.setLayout("table");
+    expect(query.getLayout()).toBe("table");
+    expect(calls).toEqual([]);
+  });
+});

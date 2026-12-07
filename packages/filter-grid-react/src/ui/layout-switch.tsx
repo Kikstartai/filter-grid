@@ -7,7 +7,10 @@ import {
 
 import type { GridLayout } from "@kikstart/filter-grid";
 
-import { useFilterGridActions } from "../provider/filter-grid-context.tsx";
+import {
+  useFilterGridActions,
+  useFilterGridState,
+} from "../provider/filter-grid-context.tsx";
 import { useEditLock, useGridLayout } from "../provider/filter-grid-hooks.ts";
 import { useFormat } from "./messages.tsx";
 import { MountedIndicator } from "./mounted-indicator.tsx";
@@ -19,11 +22,13 @@ export interface LayoutOption {
 
 export interface LayoutSwitchProps {
   layouts: LayoutOption[];
+  onLayoutChange?: (layout: GridLayout) => void;
 }
 
-export function LayoutSwitch({ layouts }: LayoutSwitchProps) {
+export function LayoutSwitch({ layouts, onLayoutChange }: LayoutSwitchProps) {
   const format = useFormat();
   const { setLayout } = useFilterGridActions();
+  const { query } = useFilterGridState();
   const value = useGridLayout();
   const reason = useEditLock();
   const disabled = reason !== null;
@@ -35,8 +40,13 @@ export function LayoutSwitch({ layouts }: LayoutSwitchProps) {
       value={value}
       onValueChange={(next: string | null) => {
         const option = layouts.find((item) => item.layout === next);
-        if (option) {
-          setLayout(option.layout);
+        if (!option) {
+          return;
+        }
+        const previous = query.getLayout();
+        setLayout(option.layout);
+        if (query.getLayout() !== previous) {
+          onLayoutChange?.(option.layout);
         }
       }}
     >

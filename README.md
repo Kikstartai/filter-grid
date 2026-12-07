@@ -234,6 +234,17 @@ A filter def is a field key, or an object (`FilterDef`):
 
 `table` (`DataGrid`), `list` (`CardList`) and `board` (`StatusBoard`) read the same query. `LayoutSwitch` moves between them and writes `?layout=list` or `?layout=board` (the provider's `defaultLayout`, `table` unless set, leaves the key out). `setLayout(layout, "push" | "replace")` does it from code, `useGridLayout()` reads it. "View" names only a saved view.
 
+`LayoutSwitch`'s `onLayoutChange` runs when the user picks a different layout there, and never on Back or Forward, a `?layout=` link or a saved view, so an application saves a remembered layout in it and passes the saved value back as `defaultLayout`:
+
+```tsx
+<LayoutSwitch
+  layouts={layouts}
+  onLayoutChange={(layout) => {
+    document.cookie = `grid-layout=${layout}; path=/`;
+  }}
+/>
+```
+
 ### The URL
 
 The provider keeps the query in the URL itself, with no adapter and no router dependency.
@@ -248,7 +259,7 @@ The provider keeps the query in the URL itself, with no adapter and no router de
 - Two grids on one page each take a `urlPrefix`: `urlPrefix="a"` writes `a.f.status`, `a.q`, `a.sort` and `a.layout`.
 - `def.id` keys the column state, the saved views and the sidebar's open state the provider keeps in `localStorage`. Pass `columnPersistence`, `viewPersistence` or `sidebarPersistence` to keep them elsewhere, or `NO_PERSISTENCE` to keep them nowhere.
 
-- `defaultLayout` is the layout when `?layout=` names none, and the URL leaves `layout` out only when it equals it. An application that remembers a user's layout (in a cookie, say, read from `useGridLayout()`) passes it as the default; the URL still wins, so a shared link opens as it was sent. Saved views write their layout against `table`, so a view keeps its layout when the default changes. A history entry with no `layout` key reads as whatever the default is when it is read, so when the default changes between visits Back shows the new one; an application that needs the old entry exact writes the layout into its links. An `edit=1` link with no `layout` opens the table, the only layout Edit mode runs on.
+- `defaultLayout` is the layout when `?layout=` names none, and the URL leaves `layout` out only when it equals it. An application that remembers a user's layout (in a cookie, say, saved in `LayoutSwitch`'s `onLayoutChange`) passes it as the default; the URL still wins, so a shared link opens as it was sent. Saved views write their layout against `table`, so a view keeps its layout when the default changes. A history entry with no `layout` key reads as whatever the default is when it is read, so when the default changes between visits Back shows the new one; an application that needs the old entry exact writes the layout into its links. An `edit=1` link with no `layout` opens the table, the only layout Edit mode runs on.
 
 ### Provider props
 
@@ -291,7 +302,7 @@ import { DataGrid, FacetPanel } from "@kikstart/filter-grid-react/ui";
 | `FilterSidebar`, `FilterSidebarToggle`, `FilterSidebarLayout`                                                        | the sidebar takes `defaultOpen` and children; the layout takes the content it pushes over; the toggle nothing. A drawer from the start edge below 48rem                     |
 | `FieldFilter`                                                                                                        | a `field`, optionally its filter entry `def`, and `head`, `actions` and `Body` to place the operator in a header row                                                        |
 | `FacetPanel`                                                                                                         | a `field` with `options`                                                                                                                                                    |
-| `LayoutSwitch`                                                                                                       | `layouts`, each `{ layout, label }`                                                                                                                                         |
+| `LayoutSwitch`                                                                                                       | `layouts`, each `{ layout, label }`; `onLayoutChange(layout)`, when the user picks a different layout                                                                       |
 | `ExportButton`                                                                                                       | optionally `fileName` and `columns`                                                                                                                                         |
 | `SearchFilter`, `SortMenu`, `GroupMenu`, `CombineToggle`, `ColumnsMenu`, `CountDisplay`, `TotalFooter`, `SavedViews` | nothing                                                                                                                                                                     |
 | `BadgeCell`, `ListCell`, `LinkCell`, `FieldCell`, `createLinkCell`                                                   | a label and a tone, a list of items, an `href`, or a field with its value: cells for a `GridCells` map                                                                      |

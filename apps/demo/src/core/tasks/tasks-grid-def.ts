@@ -109,6 +109,7 @@ export const TASKS_GRID_DEF: BaseGridDef = {
     "due_at",
     "id",
   ],
+  groups: ["status", "team", "priority", "assignee", "blocked"],
   fields: [
     {
       key: "number",

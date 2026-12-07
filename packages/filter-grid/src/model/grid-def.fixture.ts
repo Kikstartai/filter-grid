@@ -1,7 +1,7 @@
 import { ALL_FEATURES, type DataSource } from "./data-source.ts";
 import type { ValueFormat } from "./format.ts";
 import type { BaseFieldDef, BaseGridDef } from "./grid-def.ts";
-import type { DataSourceCapabilities } from "./capabilities.ts";
+import { isGroupField, type DataSourceCapabilities } from "./capabilities.ts";
 import type { FilterOp } from "./operators.ts";
 import type { Availability } from "./query-actions.ts";
 
@@ -43,10 +43,11 @@ const PLAIN_FIELDS: BaseFieldDef[] = [
   },
 ];
 
-// A test def offers every field as a filter and a sort, so a test exercises the contract rather than one def's choices.
+// A test def offers every field as a filter and a sort, and every field that can group as a group, so a test exercises the contract rather than one def's choices.
 export function offerAll(def: BaseGridDef): BaseGridDef {
   const keys = def.fields.map((field) => field.key);
-  return { ...def, filters: keys, sorts: keys };
+  const groups = def.fields.filter(isGroupField).map((field) => field.key);
+  return { ...def, filters: keys, sorts: keys, groups };
 }
 
 export const TEST_FORMAT: ValueFormat = { locale: "en", timeZone: "UTC" };

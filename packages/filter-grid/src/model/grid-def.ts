@@ -1,3 +1,4 @@
+import { isGroupField } from "./capabilities.ts";
 import type { FilterOp } from "./operators.ts";
 import type { Problem } from "./problems.ts";
 
@@ -93,6 +94,7 @@ export interface BaseGridDef<F extends BaseFieldDef = BaseFieldDef> {
   fields: F[];
   filters?: (string | FilterDef)[];
   sorts?: string[];
+  groups?: string[];
   defaultSort: Sort[];
   laneField?: string;
   totalFields?: string[];
@@ -183,7 +185,14 @@ function findUnsearchable(def: BaseGridDef): string | undefined {
   });
 }
 
-// Every source checks its def here once, when it is made: each field key against the one rule, then the search fields.
+function findUngroupable(def: BaseGridDef): string | undefined {
+  return (def.groups ?? []).find((key) => {
+    const field = getField(def, key);
+    return !field || !isGroupField(field);
+  });
+}
+
+// Every source checks its def here once, when it is made: each field key against the one rule, then the search fields, then the group fields.
 export function validateGridDef(def: BaseGridDef): Problem | null {
   const named = def.fields.find((field) => !isFieldKey(field.key));
   if (named) {
@@ -193,11 +202,18 @@ export function validateGridDef(def: BaseGridDef): Problem | null {
     };
   }
   const unsearchable = findUnsearchable(def);
-  return unsearchable === undefined
+  if (unsearchable !== undefined) {
+    return {
+      code: "invalid_search_field",
+      params: { grid: def.id, field: unsearchable },
+    };
+  }
+  const ungroupable = findUngroupable(def);
+  return ungroupable === undefined
     ? null
     : {
-        code: "invalid_search_field",
-        params: { grid: def.id, field: unsearchable },
+        code: "invalid_group_field",
+        params: { grid: def.id, field: ungroupable },
       };
 }
 

@@ -496,7 +496,7 @@ describe("summaries run live", () => {
   );
 
   test(
-    "the Data API's groups equal the SQL source's, one level and two, the cut of a free-text field included",
+    "the Data API's groups equal the SQL source's, one level and two, the cut of a many-valued lookup field included",
     async () => {
       const { token } = await signAnonymousToken();
       const viaApi = createPostgrestSource(
@@ -507,11 +507,11 @@ describe("summaries run live", () => {
       const cases: QueryState[] = [
         { ...BASE, group: ["status_code"] },
         { ...BASE, group: ["region"], filters: [anyOf("channel", "web")] },
-        { ...BASE, group: ["customer_name"] },
+        { ...BASE, group: ["customer_id"] },
         { ...BASE, group: ["status_code", "region"] },
         {
           ...BASE,
-          group: ["assignee", "customer_name"],
+          group: ["assignee", "customer_id"],
           filters: [anyOf("status_code", "failed")],
         },
       ];

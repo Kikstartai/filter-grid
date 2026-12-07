@@ -65,7 +65,7 @@ const ROWS: GridRow[] = Array.from({ length: 12 }, (_, index) => ({
 }));
 
 describe("what may be grouped", () => {
-  test("every choice or text field groups, on a server grid and a client grid alike", () => {
+  test("every field the def's groups list groups, on a server grid and a client grid alike", () => {
     expect(CAPABILITIES.groupFields).toEqual([
       "status",
       "region",

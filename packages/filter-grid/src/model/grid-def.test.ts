@@ -65,6 +65,20 @@ describe("the parts of a grid def", () => {
     ).toEqual({ grid: "things", field: "missing" });
   });
 
+  test("a group that names no field, or a field that cannot group, is refused", () => {
+    expect(
+      validateGridDef({ ...TEST_DEF, groups: ["status", "name"] }),
+    ).toBeNull();
+    for (const key of ["missing", "id", "total", "created_at"]) {
+      expect(validateGridDef({ ...TEST_DEF, groups: ["status", key] })).toEqual(
+        {
+          code: "invalid_group_field",
+          params: { grid: "things", field: key },
+        },
+      );
+    }
+  });
+
   test("a field key that is not one plain lowercase name a Postgres alias can hold is refused", () => {
     for (const key of [
       "Name",

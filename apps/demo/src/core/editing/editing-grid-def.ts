@@ -76,6 +76,7 @@ export const EDITING_GRID_DEF: BaseGridDef = {
     "due_on",
     "seen_at",
   ],
+  groups: ["status", "owner", "done"],
   fields: [
     { key: "id", label: "ID", type: "id", hidden: true },
     {

@@ -47,6 +47,7 @@ export const TEST_GRID_DEF: BaseGridDef = {
   fields: TEST_FIELDS,
   sorts: TEST_FIELDS.map((field) => field.key),
   filters: TEST_FIELDS.map((field) => field.key),
+  groups: ["status", "region", "name", "note"],
   defaultSort: [{ field: "created_at", direction: "desc" }],
   laneField: "status",
   searchFields: ["name"],

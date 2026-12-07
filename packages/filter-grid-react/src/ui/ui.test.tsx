@@ -186,7 +186,7 @@ describe("the narrowed-set controls, bound", () => {
 });
 
 describe("grouping, bound", () => {
-  test("the group control lists the equality fields and the URL picks one", () => {
+  test("the group control lists the def's groups and the URL picks one", () => {
     const html = render(<FilterBar />, "group=region");
     expect(html).toContain('data-field="group"');
     expect(html).toMatch(/data-filter="group"[^>]*>.*Region/s);

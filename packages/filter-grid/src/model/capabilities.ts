@@ -126,6 +126,14 @@ function hasValidSort(query: QueryState, thenBy: string[]): boolean {
   );
 }
 
+// A field groups only where the def's groups name it, in that order; validateGridDef refuses a key that names no group field.
+function listGroupableFields<F extends BaseFieldDef>(def: BaseGridDef<F>): F[] {
+  return [...new Set(def.groups ?? [])].flatMap((key) => {
+    const field = getField(def, key);
+    return field && isGroupField(field) ? [field] : [];
+  });
+}
+
 function listGroupOps(field: BaseFieldDef): FilterOp[] {
   return field.nullable
     ? [resolveGroupOp(field), "blank"]
@@ -161,7 +169,7 @@ function buildCapabilities(
   holdsAllRows: boolean,
 ): DataSourceCapabilities {
   const filterOps = listGridFilterOps(def);
-  const groupable = listReadFields(def).filter(isGroupField);
+  const groupable = listGroupableFields(def);
   const groupFields = groupable.map((field) => field.key);
   const groupOps = Object.fromEntries(
     groupable.map((field) => [field.key, listGroupOps(field)] as const),
@@ -195,7 +203,7 @@ export function isReadableQuery(def: BaseGridDef, query: QueryState): boolean {
   );
 }
 
-// What the query contract can express on this grid: every operator of each listed filter's filter type, every sortable column as a sort, every choice or text field as a group. Whether it runs is the application's answer.
+// What the query contract can express on this grid: every operator of each listed filter's filter type, every sortable column as a sort, every field the def's groups name as a group. Whether it runs is the application's answer.
 export function listGridCapabilities(
   def: BaseGridDef,
   holdsAllRows = false,

@@ -104,6 +104,14 @@ test.describe("grouping on the orders grid", () => {
     );
     expect(new Set(await cells(page, "region"))).toEqual(new Set(["Gauteng"]));
   });
+
+  test("an empty value is its own group", async ({ page }) => {
+    await openGrid(page, "/orders?group=assignee");
+    await expect(group(page, "_empty")).toContainText("(blank)");
+    await toggle(page, "_empty").click();
+    await expect(dataRows(page).first()).toBeVisible();
+    expect(new Set(await cells(page, "assignee"))).toEqual(new Set([""]));
+  });
 });
 
 test.describe("grouping in the in-memory grid", () => {
@@ -164,7 +172,7 @@ test.describe("grouping in the in-memory grid", () => {
     await expect(loaded(page)).toHaveAttribute("data-value", "50");
   });
 
-  test("any equality field groups, with counts that add up and rows per group", async ({
+  test("a listed group field groups, with counts that add up and rows per group", async ({
     page,
   }) => {
     await openGrid(page, "/memory");
@@ -185,14 +193,6 @@ test.describe("grouping in the in-memory grid", () => {
       "aria-expanded",
       "false",
     );
-  });
-
-  test("an empty value is its own group", async ({ page }) => {
-    await openGrid(page, "/editing?group=note");
-    await expect(group(page, "_empty")).toContainText("(blank)");
-    await toggle(page, "_empty").click();
-    await expect(dataRows(page).first()).toBeVisible();
-    expect(new Set(await cells(page, "note"))).toEqual(new Set([""]));
   });
 });
 

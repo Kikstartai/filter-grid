@@ -228,6 +228,7 @@ describe("the in-memory source", () => {
         {
           ...TEST_DEF,
           fields: TEST_DEF.fields.filter((field) => !field.options),
+          groups: [],
         },
         ROWS,
       ).fetchFacets(BASE, [], signal),

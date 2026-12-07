@@ -32,6 +32,7 @@ const DEF: BaseGridDef = {
   reorderField: "position",
   filters: ["name", "category"],
   sorts: ["name"],
+  groups: ["category"],
   fields: [
     { key: "id", label: "ID", type: "text", hidden: true },
     { key: "name", label: "Name", type: "text" },

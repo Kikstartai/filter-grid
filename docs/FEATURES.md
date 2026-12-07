@@ -16,7 +16,7 @@ The library owns no data access. A client grid is given rows and does everything
 - **Count.** How many rows match, as the application's count function answers it; the ready-made sources count exactly.
 - **Totals.** Sums of chosen number fields over every matching row, live.
 - **Facets.** Each value of a field with options, with its count and sums under the other filters, live; a list field's values filter but are never counted. Only the fields a panel shows are counted.
-- **Grouping.** Group the grid by a choice or text field, up to 200 groups, with live counts and sums; a server grid counts, orders and keeps the largest groups in the database.
+- **Grouping.** Group the grid by a choice or text field the def's `groups` lists, up to 200 groups, with live counts and sums; a server grid counts, orders and keeps the largest groups in the database.
 - **Two-level grouping.** Group by two fields, such as Status then Channel; both levels are one live read.
 - **Averages.** Every total also shows its average, the sum over the row count, in the totals row and in every group header; money stays money.
 - **Scope.** The application can fix filters the user neither sees nor removes (a folder, the Bin), applied to every read.

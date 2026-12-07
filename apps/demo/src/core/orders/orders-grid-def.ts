@@ -164,6 +164,14 @@ export const ORDERS_GRID_DEF = {
   id: "orders",
   fields: ORDER_FIELDS,
   sorts: ["created_at", "total", "item_count"],
+  groups: [
+    ORDERS_LANE_FIELD,
+    "region",
+    "channel",
+    "priority",
+    "assignee",
+    "customer_id",
+  ],
   filters: [
     ORDERS_LANE_FIELD,
     { field: "customer_id", label: "Customer", control: "combobox" },

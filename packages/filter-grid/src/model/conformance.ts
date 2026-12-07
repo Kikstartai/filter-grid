@@ -31,6 +31,7 @@ function toOptions(values: string[]): { value: string; label: string }[] {
 export const CONFORMANCE_DEF: BaseGridDef = {
   id: "conformance",
   sorts: ["id", "name", "note", "status", "amount", "at"],
+  groups: ["status", "tag", "name", "note"],
   fields: [
     { key: "id", label: "Id", type: "integer" },
     { key: "name", label: "Name", type: "text" },
@@ -247,6 +248,7 @@ const SINGLE_SIZES = [9, 10];
 export const CONFORMANCE_GROUP_DEF: BaseGridDef = {
   id: "conformance_groups",
   sorts: ["id"],
+  groups: ["size"],
   fields: [
     { key: "id", label: "Id", type: "integer" },
     {

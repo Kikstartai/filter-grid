@@ -260,7 +260,6 @@ export function createRowStore(
   };
 }
 
-// A saved row replaces the held row with its key, and leaves when it no longer matches the query the rows were read for; a row not held is never added.
 export function patchSavedRows(
   def: BaseGridDef,
   source: DataSource,

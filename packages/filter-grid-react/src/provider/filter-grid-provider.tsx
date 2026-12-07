@@ -22,6 +22,7 @@ import {
   listGridEditableFields,
   createMoveQueue,
   createRowChangeActions,
+  patchSavedRows,
   reloadSummaries,
   reorderHeldRow,
   withScope,
@@ -202,7 +203,7 @@ function createGridActions(
       source.fetchOptions(field, { query: text }, signal),
     moveRow: async (board, move) => {
       const updated = await board.move(move);
-      rows.patchRow(move.id, updated);
+      patchSavedRows(def, source, rows, [updated]);
       reloadSummaries(state);
       return updated;
     },

@@ -111,7 +111,8 @@ function useOpenSession(
   onDiscard: (changes: number) => void,
 ): OpenSession | null {
   const { def, source } = useFilterGridMeta();
-  const { query, rows, count, total, facet } = useFilterGridState();
+  const state = useFilterGridState();
+  const { query, rows } = state;
   const text = useEditText();
   const editable = useEditable();
   const editLimit = useEditLimit();
@@ -125,7 +126,7 @@ function useOpenSession(
       def,
       query,
       rows,
-      reloadSummaries: () => reloadSummaries({ count, total, facet }),
+      reloadSummaries: () => reloadSummaries(state),
       announce,
       onDiscard,
       settings,

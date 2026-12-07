@@ -576,11 +576,11 @@ The hooks in `@kikstart/filter-grid-react` are complete without `./ui`.
 
 When the application changes rows outside the grid (its own form, a row delete, an agent writing data), it tells the grid with one of three actions:
 
-- `refresh()` after a create or any other outside change: the first page and the summaries (count, totals, facets, lane counts) are read again, the requests a filter change makes. It does nothing while Edit mode is on, like every query action, so it never reads rows away from under drafts.
+- `refresh()` after a create or any other outside change: the first page and the summaries (count, totals, facets, lane counts) are read again, the requests a filter change makes.
 - `patchRows(rows)` after an edit, with the saved rows the mutation returned: they replace the held rows by key and the summaries are read again, by the rule an Edit mode save follows (a row that no longer matches leaves, a row not held is not added). No page is read.
 - `removeRows(keys)` after a delete: the rows leave the held rows and the summaries are read again. No page is read.
 
-A grouped table and a board hold their own rows, so there each action reads that layout's groups or lanes again instead of patching them. A memory source held by the application (passed as `server`) takes the application's own writes with `writeRows(rows)`, which replaces a row by key or adds it, and `deleteRows(keys)`; a client grid given `rows` is remounted under a key when its rows change. The demo's editing grid shows `refresh` after its New row form and `patchRows` after the same form opened from a row's Edit action.
+While Edit mode is on, all three wait and one `refresh` runs when Edit mode ends, so no change reads rows away from under drafts or strands a removed row's drafts. A removed row that was selected clears the selection. A grouped table and a board hold their own rows, so there each action reads that layout's groups or lanes again instead of patching them. A memory source held by the application (passed as `server`) takes the application's own writes with `writeRows(rows)`, which replaces a row by key or adds it, and `deleteRows(keys)`; a client grid given `rows` is remounted under a key when its rows change. The demo's editing grid shows `refresh` after its New row form and `patchRows` after the same form opened from a row's Edit action.
 
 Without React at all, core is the whole model: `createQueryStore`, `createRowStore`, `createCountStore`, `listAvailability` and `applyAction` are plain functions over an emitter.
 

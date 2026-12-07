@@ -10,6 +10,7 @@ import { defaultQuery } from "./query-actions.ts";
 import { createQueryStore } from "./query-store.ts";
 import { createRowChangeActions } from "./row-changes.ts";
 import { createRowStore } from "./row-store.ts";
+import { createSelectionStore } from "./selection.ts";
 import { createStore } from "./store.ts";
 import {
   createCountStore,
@@ -144,6 +145,7 @@ async function mount(holdsAllRows: boolean, reader: Reader = "rows") {
     count: createCountStore(query, source, after),
     total: createTotalStore(query, source, after),
     facet: createFacetStore(query, source, after),
+    selection: createSelectionStore(),
     board: createStore<BoardStore | null>(null),
     groups: createStore<GroupStore | null>(null),
   };
@@ -253,18 +255,39 @@ for (const [path, holdsAllRows] of [
       expect(calls).toEqual(SUMMARIES_ONLY);
     });
 
-    test("while Edit mode is on, refresh does nothing, as every query action does, and patchRows still applies", async () => {
+    test("while Edit mode is on every action waits, and one refresh runs when Edit mode ends", async () => {
       const { memory, calls, actions, stores } = await mount(holdsAllRows);
       stores.query.setEdit(true);
       expect(stores.query.getEdit()).toBe(true);
-      actions.refresh();
-      await flush();
-      expect(calls).toEqual(listNoCalls());
       const saved = await memory.writeRows([
         { id: "a", name: "a", status: "open", points: 10 },
       ]);
+      await memory.deleteRows(["b"]);
+      actions.refresh();
       actions.patchRows(saved);
-      expect(stores.rows.getState().rows[0]?.points).toBe(10);
+      actions.removeRows(["b"]);
+      await flush();
+      expect(calls).toEqual(listNoCalls());
+      expect(names(stores.rows.getState().rows)).toEqual(["a", "b", "c", "d"]);
+      stores.query.setEdit(false);
+      await flush();
+      expect(calls).toEqual({ ...SUMMARIES_ONLY, rows: 1 });
+      expect(
+        stores.rows.getState().rows.map((row) => [row.name, row.points]),
+      ).toEqual([
+        ["a", 10],
+        ["c", 3],
+        ["d", 4],
+      ]);
+    });
+
+    test("a removed row that was selected clears the selection, and an untouched one keeps it", async () => {
+      const { actions, stores } = await mount(holdsAllRows);
+      stores.selection.change(["a"], 4);
+      actions.removeRows(["b"]);
+      expect(stores.selection.get().ids).toEqual(["a"]);
+      actions.removeRows(["a"]);
+      expect(stores.selection.get().ids).toEqual([]);
     });
 
     test("in a grouped table every action reads the groups again instead of patching, one request plus the summaries", async () => {

@@ -440,6 +440,7 @@ export {
 export {
   createRowStore,
   DEFAULT_PAGE_SIZE,
+  patchSavedRows,
   type RowStore,
   type RowsState,
 } from "./model/row-store.ts";

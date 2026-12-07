@@ -356,7 +356,6 @@ export function createBoardStore(
       isTransitionAllowed(store.get().transitions ?? [], from, to),
     reorderable,
     move: (move) => queue(() => moveNow(move)),
-    // Every lane's first page is read again in one request, and its count with it.
     reload: () => {
       counts?.reload();
       if (started) {

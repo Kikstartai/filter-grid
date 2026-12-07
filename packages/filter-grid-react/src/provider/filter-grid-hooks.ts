@@ -16,6 +16,7 @@ import {
   type BaseGridDef,
   type BoardStore,
   type GroupStore,
+  type Store,
   type CountState,
   type FacetState,
   type RowsState,
@@ -168,30 +169,24 @@ export function useRowsRefused(): boolean {
   return useStoreValue(refusal.subscribe, refusal.get);
 }
 
-// The board hands its store to the provider while mounted, so the summaries read the board's refusal and never start the table's rows.
-export function useBoardSlot(board: BoardStore): void {
-  const { board: slot } = useFilterGridState();
+function useSlot<T>(slot: Store<T | null>, value: T): void {
   useEffect(() => {
-    slot.set(board);
+    slot.set(value);
     return () => {
-      if (slot.get() === board) {
+      if (slot.get() === value) {
         slot.set(null);
       }
     };
-  }, [slot, board]);
+  }, [slot, value]);
 }
 
-// A grouped table hands its store to the provider while mounted, so an outside change reads its groups again.
+// The board hands its store to the provider while mounted, so the summaries read the board's refusal and never start the table's rows.
+export function useBoardSlot(board: BoardStore): void {
+  useSlot(useFilterGridState().board, board);
+}
+
 export function useGroupSlot(groups: GroupStore): void {
-  const { groups: slot } = useFilterGridState();
-  useEffect(() => {
-    slot.set(groups);
-    return () => {
-      if (slot.get() === groups) {
-        slot.set(null);
-      }
-    };
-  }, [slot, groups]);
+  useSlot(useFilterGridState().groups, groups);
 }
 
 export function useCountState(): CountState {

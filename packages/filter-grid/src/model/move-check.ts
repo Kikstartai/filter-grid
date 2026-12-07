@@ -154,7 +154,10 @@ export function normalizeRowKey(def: BaseGridDef, value: string): string {
 
 // A held row is matched to a move by its key in the same form, so a row the application spells another way is still found.
 export function readMoveRowKey(def: BaseGridDef, row: GridRow): string {
-  const key = readRowKey(def, row);
+  return normalizeMoveKey(def, readRowKey(def, row));
+}
+
+export function normalizeMoveKey(def: BaseGridDef, key: string): string {
   return isMoveKey(def, key) ? normalizeRowKey(def, key) : key;
 }
 

@@ -267,12 +267,7 @@ function proposeGroup(query: QueryState, field: string | null): QueryState[] {
     return [{ ...top, group: [] }];
   }
   const kept = query.group.slice(1).filter((key) => key !== field);
-  return kept.length > 0
-    ? [
-        { ...top, group: [field, ...kept] },
-        { ...top, group: [field] },
-      ]
-    : [{ ...top, group: [field] }];
+  return [{ ...top, group: [field, ...kept] }];
 }
 
 function proposeSubgroup(
@@ -285,21 +280,6 @@ function proposeSubgroup(
   }
   const group = field === null ? [lead] : [lead, field];
   return [{ ...query, cursor: null, group }];
-}
-
-// A change the second level cannot follow keeps the first level alone.
-function withSubgroupFallback(
-  action: QueryAction,
-  candidates: QueryState[],
-): QueryState[] {
-  if (action.type === "setSubgroup") {
-    return candidates;
-  }
-  return candidates.flatMap((candidate) =>
-    candidate.group.length > 1
-      ? [candidate, { ...candidate, group: candidate.group.slice(0, 1) }]
-      : [candidate],
-  );
 }
 
 function proposeAction(
@@ -363,10 +343,9 @@ export function applyAction(
       query,
     );
   }
-  const next = withSubgroupFallback(
-    action,
-    proposeAction(def, query, action),
-  ).find((candidate) => isUserQueryAllowed(capabilities, candidate));
+  const next = proposeAction(def, query, action).find((candidate) =>
+    isUserQueryAllowed(capabilities, candidate),
+  );
   return next ?? query;
 }
 
@@ -385,12 +364,7 @@ function isAvailable(
   capabilities: DataSourceCapabilities,
 ): boolean {
   const [first] = proposeAction(def, query, action);
-  if (first === undefined) {
-    return false;
-  }
-  return withSubgroupFallback(action, [first]).some((candidate) =>
-    isUserQueryAllowed(capabilities, candidate),
-  );
+  return first !== undefined && isUserQueryAllowed(capabilities, first);
 }
 
 interface OpListing {
@@ -426,10 +400,9 @@ function listCoreAvailability(
   return {
     sorts: capabilities.sortFields.filter((field) => {
       const action: QueryAction = { type: "setSort", field, direction: "asc" };
-      return withSubgroupFallback(
-        action,
-        proposeAction(def, query, action),
-      ).some((candidate) => capabilities.allows(candidate));
+      return proposeAction(def, query, action).some((candidate) =>
+        capabilities.allows(candidate),
+      );
     }),
     thenBy: capabilities.thenByFields.filter(
       (field) =>

@@ -382,7 +382,6 @@ export function useSidebarState(): SidebarState {
 export interface RowPanelModel {
   size: RowPanelState;
   open: OpenRowState;
-  openRow: (key: string) => void;
   followRow: (key: string) => void;
   close: () => void;
   setWidth: (width: number) => void;
@@ -396,7 +395,6 @@ export function useRowPanel(): RowPanelModel {
   return {
     size,
     open,
-    openRow: (key) => query.setOpenRow(key, "push"),
     followRow: (key) => query.setOpenRow(key, "replace"),
     close: () => query.setOpenRow(null, "push"),
     setWidth: rowPanel.setWidth,
@@ -410,8 +408,11 @@ export function useRowOpener(
 ): ((row: GridRow) => void) | undefined {
   const { rowPanel, query } = useFilterGridState();
   const { def } = useFilterGridMeta();
-  const size = useStoreValue(rowPanel.subscribe, rowPanel.get);
-  if (size.mounted === 0) {
+  const mounted = useStoreValue(
+    rowPanel.subscribe,
+    () => rowPanel.get().mounted > 0,
+  );
+  if (!mounted) {
     return onRowOpen;
   }
   return (row) => query.setOpenRow(readRowKey(def, row), "push");
@@ -422,13 +423,23 @@ export function useShownOpenRowKey(): string | null {
   const { query, rowPanel } = useFilterGridState();
   const mounted = useStoreValue(
     rowPanel.subscribe,
-    () => rowPanel.get().mounted,
+    () => rowPanel.get().mounted > 0,
   );
   const open = useStoreValue(query.subscribe, query.getOpenRow);
-  return mounted > 0 ? open : null;
+  return mounted ? open : null;
 }
 
 export function useIsOpenRow(key: string): boolean {
+  const { query, rowPanel } = useFilterGridState();
   const { def } = useFilterGridMeta();
-  return useShownOpenRowKey() === normalizeOpenRowKey(def, key);
+  const wanted = normalizeOpenRowKey(def, key);
+  const mounted = useStoreValue(
+    rowPanel.subscribe,
+    () => rowPanel.get().mounted > 0,
+  );
+  const open = useStoreValue(
+    query.subscribe,
+    () => query.getOpenRow() === wanted,
+  );
+  return mounted && open;
 }

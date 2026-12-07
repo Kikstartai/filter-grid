@@ -1745,7 +1745,8 @@
   border-block-start: 1px solid var(--ui-border);
 }
 
-:where(.qg-row[data-open-row]) {
+:where(.qg-row[data-open-row]),
+:where(.qg-card-slot[data-open-row], .qg-board-card[data-open-row]) {
   background: color-mix(in oklab, var(--ui-primary) 8%, var(--ui-background));
 }
 

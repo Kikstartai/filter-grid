@@ -28,6 +28,7 @@ import {
 
 import {
   formatValue,
+  getField,
   listPanelSections,
   readRowKey,
   resolveRowPanelWidth,
@@ -35,9 +36,9 @@ import {
   ROW_PANEL_MIN_WIDTH,
   ROW_PANEL_WIDE_WIDTH,
   type BaseFieldDef,
+  type BaseGridDef,
   type GridRow,
   type OpenRowState,
-  type PanelSection,
 } from "@kikstart/filter-grid";
 
 import {
@@ -104,28 +105,20 @@ function useInlineSize(el: HTMLElement | null): number | null {
 }
 
 function resolveTitleField(
-  sections: PanelSection[],
-  fields: BaseFieldDef[],
+  def: BaseGridDef,
   key: string | undefined,
 ): BaseFieldDef | null {
-  const named = key ? fields.find((field) => field.key === key) : undefined;
-  return named ?? sections[0]?.fields[0] ?? null;
+  const named = key ? getField(def, key) : null;
+  return named ?? listPanelSections(def)[0]?.fields[0] ?? null;
 }
 
-interface PanelTitleProps {
-  row: GridRow | null;
-  fallback: string;
-}
-
-function usePanelTitle({ row, fallback }: PanelTitleProps): string {
+function usePanelTitle(row: GridRow | null): string {
   const { def } = useFilterGridMeta();
   const view = useValueFormat();
+  const format = useFormat();
   const { titleField } = use(RowPanelContext);
-  const field = resolveTitleField(
-    listPanelSections(def),
-    def.fields,
-    titleField,
-  );
+  const field = resolveTitleField(def, titleField);
+  const fallback = format("row-panel");
   if (!row || !field) {
     return fallback;
   }
@@ -327,20 +320,15 @@ interface PanelAsideProps {
   cover: boolean;
 }
 
-function focusOpenRow(layout: HTMLElement | null, key: string | null) {
-  const card = key === null ? null : `[data-card="${CSS.escape(key)}"]`;
+function focusOpenRow(layout: HTMLElement | null) {
   const target =
     layout?.querySelector<HTMLElement>("[data-open-row] [data-col]") ??
-    (card ? layout?.querySelector<HTMLElement>(card) : null);
+    layout?.querySelector<HTMLElement>("[data-open-row]");
   target?.focus({ preventScroll: true });
 }
 
 function PanelAside({ panel, cover }: PanelAsideProps) {
-  const format = useFormat();
-  const title = usePanelTitle({
-    row: panel.open.row,
-    fallback: format("row-panel"),
-  });
+  const title = usePanelTitle(panel.open.row);
   const closeFromPanel = (event: ReactKeyboardEvent<HTMLElement>) => {
     const inPopup = (event.target as Element).closest(
       "[role=dialog], [role=menu], [role=listbox], input, textarea",
@@ -353,7 +341,7 @@ function PanelAside({ panel, cover }: PanelAsideProps) {
       ".qg-row-panel-layout",
     );
     panel.close();
-    focusOpenRow(layout, panel.open.key);
+    focusOpenRow(layout);
   };
   return (
     <aside
@@ -363,7 +351,6 @@ function PanelAside({ panel, cover }: PanelAsideProps) {
       data-part="row-panel"
       data-cover={cover ? "" : undefined}
       data-row-panel-status={panel.open.status}
-      data-row-key={panel.open.key ?? undefined}
       onKeyDown={closeFromPanel}
     >
       <PanelHeader panel={panel} title={title} cover={cover} />
@@ -452,7 +439,7 @@ function moveRegion(event: ReactKeyboardEvent<HTMLElement>) {
   }
   event.preventDefault();
   if (aside.contains(event.target as Node)) {
-    focusOpenRow(layout, aside.dataset.rowKey ?? null);
+    focusOpenRow(layout);
     return;
   }
   aside.focus();

@@ -1,16 +1,11 @@
 import type { DataSource } from "./data-source.ts";
-import {
-  getField,
-  readRowKey,
-  resolveKeyField,
-  type BaseGridDef,
-  type GridRow,
-} from "./grid-def.ts";
+import { readRowKey, type BaseGridDef, type GridRow } from "./grid-def.ts";
 import { createAbortable, isAbort } from "./load.ts";
-import { normalizeMoveKey } from "./move-check.ts";
+import { getMoveKeyType, normalizeMoveKey } from "./move-check.ts";
 import { toProblem, type Problem } from "./problems.ts";
 import type { QueryStore } from "./query-store.ts";
-import type { RowStore } from "./row-store.ts";
+import type { RowPanelStore } from "./row-panel-state.ts";
+import type { RowChange, RowStore } from "./row-store.ts";
 import { createStore, subscribeOnDemand, type Listener } from "./store.ts";
 
 export type OpenRowStatus =
@@ -31,8 +26,6 @@ export interface OpenRowState {
 export interface OpenRowStore {
   getState: () => OpenRowState;
   subscribe: (listener: Listener) => () => void;
-  patch: (saved: GridRow[]) => void;
-  refresh: () => void;
 }
 
 interface Fetched {
@@ -57,11 +50,7 @@ const CLOSED: OpenRowState = {
 
 // A grid whose key cannot be moved still opens rows, so its keys are compared as they are spelled.
 export function normalizeOpenRowKey(def: BaseGridDef, key: string): string {
-  const type = getField(def, resolveKeyField(def))?.type;
-  if (type !== "id" && type !== "integer" && type !== "text") {
-    return key;
-  }
-  return normalizeMoveKey(def, key);
+  return getMoveKeyType(def) === null ? key : normalizeMoveKey(def, key);
 }
 
 function isSameOpenRow(a: OpenRowState, b: OpenRowState): boolean {
@@ -78,6 +67,7 @@ export function createOpenRowStore(
   query: QueryStore,
   rows: RowStore,
   source: DataSource,
+  panel: RowPanelStore,
 ): OpenRowStore {
   const def = query.def;
   const begin = createAbortable();
@@ -87,8 +77,16 @@ export function createOpenRowStore(
   let live = false;
   const keyOf = (row: GridRow) =>
     normalizeOpenRowKey(def, readRowKey(def, row));
-  const findLoaded = (key: string): GridRow | null =>
-    rows.getState().rows.find((row) => keyOf(row) === key) ?? null;
+  let scanned: { rows: GridRow[]; key: string; row: GridRow | null } | null =
+    null;
+  const findLoaded = (key: string): GridRow | null => {
+    const loaded = rows.getState().rows;
+    if (scanned?.rows !== loaded || scanned.key !== key) {
+      const row = loaded.find((candidate) => keyOf(candidate) === key) ?? null;
+      scanned = { rows: loaded, key, row };
+    }
+    return scanned.row;
+  };
   const show = (key: string, row: GridRow): OpenRowState => ({
     key,
     row,
@@ -159,10 +157,32 @@ export function createOpenRowStore(
     if (!source.features.row) {
       return kept ? show(key, kept.row) : { ...CLOSED, key, status: "missing" };
     }
-    if (live && asking !== key) {
+    // A row key in the URL of a grid with no panel mounted is never read.
+    if (live && asking !== key && panel.get().mounted > 0) {
       ask(key);
     }
     return kept ? show(key, kept.row) : { ...CLOSED, key, status: "loading" };
+  };
+  const take = (change: RowChange) => {
+    if (change.type === "reloaded") {
+      fetched = null;
+      held = held ? { ...held, loaded: false } : null;
+      stopAsking();
+    } else {
+      for (const [id, patch] of change.patches) {
+        const key = normalizeOpenRowKey(def, id);
+        if (held?.key === key) {
+          held = { ...held, row: { ...held.row, ...patch } as GridRow };
+        }
+        if (fetched?.key === key && fetched.row) {
+          fetched = {
+            ...fetched,
+            row: { ...fetched.row, ...patch } as GridRow,
+          };
+        }
+      }
+    }
+    update();
   };
   const store = createStore<OpenRowState>(compute());
   const update = () => {
@@ -186,33 +206,17 @@ export function createOpenRowStore(
       live = true;
       const stopQuery = query.subscribe(update);
       const stopRows = rows.watch(update);
+      const stopChanges = rows.watchChanges(take);
+      const stopPanel = panel.subscribe(update);
       update();
       return () => {
         live = false;
         stopAsking();
         stopQuery();
         stopRows();
+        stopChanges();
+        stopPanel();
       };
     }),
-    patch: (saved) => {
-      const byKey = new Map(saved.map((row) => [keyOf(row), row]));
-      const heldRow = held ? byKey.get(held.key) : undefined;
-      if (held && heldRow) {
-        held = { ...held, row: heldRow };
-      }
-      const fetchedRow = fetched ? byKey.get(fetched.key) : undefined;
-      if (fetched && fetchedRow) {
-        fetched = { ...fetched, row: fetchedRow, problem: null };
-      }
-      update();
-    },
-    refresh: () => {
-      fetched = null;
-      if (held) {
-        held = { ...held, loaded: false };
-      }
-      stopAsking();
-      update();
-    },
   };
 }

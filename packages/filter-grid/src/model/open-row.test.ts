@@ -7,7 +7,17 @@ import { createOpenRowStore } from "./open-row.ts";
 import { defaultQuery } from "./query-actions.ts";
 import { createQueryStore } from "./query-store.ts";
 import { createRowStore } from "./row-store.ts";
+import { createRowPanelStore } from "./row-panel-state.ts";
 import { SourceError } from "./problems.ts";
+
+function createMountedPanel() {
+  const panel = createRowPanelStore({
+    load: () => null,
+    save: () => undefined,
+  });
+  panel.attach();
+  return panel;
+}
 
 function createHarness(features = true, fail = false) {
   const memory = createMemoryDataSource(CONFORMANCE_DEF, CONFORMANCE_ROWS);
@@ -29,10 +39,15 @@ function createHarness(features = true, fail = false) {
     defaultQuery(CONFORMANCE_DEF),
   );
   const rows = createRowStore(query, source, 3);
-  const open = createOpenRowStore(query, rows, source);
+  const panel = createRowPanelStore({
+    load: () => null,
+    save: () => undefined,
+  });
+  const unmount = panel.attach();
+  const open = createOpenRowStore(query, rows, source, panel);
   rows.subscribe(() => undefined);
   open.subscribe(() => undefined);
-  return { query, rows, open, asked };
+  return { query, rows, open, asked, unmount };
 }
 
 describe("the open row", () => {
@@ -101,7 +116,7 @@ describe("the open row", () => {
   });
 
   test("a read that fails says why, and a refresh asks again", async () => {
-    const { query, open, asked } = createHarness(true, true);
+    const { query, rows, open, asked } = createHarness(true, true);
     await settle();
     query.setOpenRow("10");
     await settle();
@@ -109,18 +124,17 @@ describe("the open row", () => {
       status: "failed",
       problem: { code: "query_timeout" },
     });
-    open.refresh();
+    rows.reload();
     await settle();
     expect(asked).toEqual(["10", "10"]);
   });
 
   test("a saved row replaces the one read by key", async () => {
-    const { query, open } = createHarness();
+    const { query, rows, open } = createHarness();
     await settle();
     query.setOpenRow("10");
     await settle();
-    const row = open.getState().row;
-    open.patch([{ ...row, status: "refunded" }]);
+    rows.patchRows(new Map([["10", { status: "refunded" }]]));
     expect(open.getState().row?.status).toBe("refunded");
   });
 
@@ -144,9 +158,19 @@ describe("the open row", () => {
     const rows = createRowStore(query, memory, 3);
     rows.subscribe(() => undefined);
     await settle();
-    const open = createOpenRowStore(query, rows, memory);
+    const open = createOpenRowStore(query, rows, memory, createMountedPanel());
     const key = String(rows.getState().rows[0].status);
     query.setOpenRow(key);
     expect(open.getState().status).toBe("shown");
+  });
+
+  test("without a mounted panel a row that isn't loaded is never read", async () => {
+    const { query, open, asked, unmount } = createHarness();
+    await settle();
+    unmount();
+    query.setOpenRow("10");
+    await settle();
+    expect(open.getState().status).toBe("loading");
+    expect(asked).toEqual([]);
   });
 });

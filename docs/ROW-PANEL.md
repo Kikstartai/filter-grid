@@ -24,7 +24,7 @@ The single record of what is left. Each item is one commit, checked before the n
 - **One row by key is a grid function of its own.** `row(key, signal)` answers one row or null, optional like every function but `rows`. Reusing `rows` with a filter on the key was rejected: an application checks every query against the def's filters (the demo's storefront route does), so a key filter would be refused unless every def offered the key as a filter, and a separate function tells the application it is reading one row, not listing.
 - **Transports.** A read is never a server action. The PostgREST source reads the row from the browser, one GET to the Data API (the orders grid). The SQL source runs on the server behind the application's GET route (the storefront's `GET /api/storefront/row?key=`).
 - **Scope.** `withScope` reads the row, then tests it against the scope with the source's row match; a row outside the scope answers null.
-- **One read, only when needed.** The panel reads by key only when the open row isn't among the loaded rows (a reload, a link). Following never reads: the active row is loaded. A change of open row aborts the read.
+- **One read, only when needed.** The panel reads by key only when the open row isn't among the loaded rows (a reload, a link). Following never reads: the active row is loaded. A change of open row aborts the read. Without a mounted panel nothing is read. The open-row store follows the row store's own changes (a patch from any save or move, a reload), so a row read by key stays current without each write path telling it; wiring a call into every write path was rejected after Edit mode's save was found to miss it.
 
 ## Behaviour
 

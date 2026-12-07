@@ -6,7 +6,6 @@ import type { BaseGridDef, GridRow } from "./grid-def.ts";
 import { settle } from "./grid-def.fixture.ts";
 import { createGroupStore, type GroupStore } from "./groups.ts";
 import { createMemorySource, type MemoryFunctions } from "./memory-source.ts";
-import { createOpenRowStore } from "./open-row.ts";
 import { defaultQuery } from "./query-actions.ts";
 import { createQueryStore } from "./query-store.ts";
 import { createRowChangeActions } from "./row-changes.ts";
@@ -149,7 +148,6 @@ async function mount(holdsAllRows: boolean, reader: Reader = "rows") {
     selection: createSelectionStore(),
     board: createStore<BoardStore | null>(null),
     groups: createStore<GroupStore | null>(null),
-    openRow: createOpenRowStore(query, rows, source),
   };
   if (reader === "rows") {
     rows.subscribe(never);

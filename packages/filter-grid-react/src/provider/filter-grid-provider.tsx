@@ -170,6 +170,12 @@ function createGridStores(
   // Only a server grid's summaries wait for the rows: in memory there is nothing to contend for, and waiting would only make them arrive late.
   const after = source.capabilities.holdsAllRows ? undefined : rows.settled;
   const board = createStore<BoardStore | null>(null);
+  const rowPanel = createRowPanelStore(
+    props.rowPanelPersistence ??
+      createLocalStoragePersistence<RowPanelSize>(
+        `filter-grid:${def.id}:row-panel`,
+      ),
+  );
   return {
     board,
     groups: createStore<GroupStore | null>(null),
@@ -187,13 +193,8 @@ function createGridStores(
       props.sidebarPersistence ??
         createLocalStoragePersistence<boolean>(`filter-grid:${def.id}:sidebar`),
     ),
-    rowPanel: createRowPanelStore(
-      props.rowPanelPersistence ??
-        createLocalStoragePersistence<RowPanelSize>(
-          `filter-grid:${def.id}:row-panel`,
-        ),
-    ),
-    openRow: createOpenRowStore(query, rows, source),
+    rowPanel,
+    openRow: createOpenRowStore(query, rows, source, rowPanel),
   };
 }
 
@@ -217,7 +218,6 @@ function createGridActions(
     moveRow: async (board, move) => {
       const updated = await board.move(move);
       patchSavedRows(def, source, rows, [updated]);
-      state.openRow.patch([updated]);
       reloadSummaries(state);
       return updated;
     },

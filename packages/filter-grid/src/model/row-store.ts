@@ -24,6 +24,10 @@ export interface RowsState {
   error: Problem | null;
 }
 
+export type RowChange =
+  | { type: "patched"; patches: Map<string, Partial<GridRow>> }
+  | { type: "reloaded" };
+
 export interface RowStore {
   getState: () => RowsState;
   subscribe: (listener: Listener) => () => void;
@@ -39,6 +43,7 @@ export interface RowStore {
   insertRow: (index: number, row: GridRow) => void;
   reload: () => void;
   settled: () => Promise<boolean>;
+  watchChanges: (listener: (change: RowChange) => void) => () => void;
 }
 
 function initialRowsState(query: QueryState): RowsState {
@@ -190,6 +195,13 @@ export function createRowStore(
     };
   };
 
+  const changes = new Set<(change: RowChange) => void>();
+  const announce = (change: RowChange) => {
+    for (const listener of changes) {
+      listener(change);
+    }
+  };
+
   const removeRows = (ids: string[]) => {
     const dropped = new Set(ids);
     for (const id of ids) {
@@ -240,6 +252,7 @@ export function createRowStore(
       if (changed) {
         set({ rows });
       }
+      announce({ type: "patched", patches });
     },
     removeRow: (id) => removeRows([id]),
     removeRows,
@@ -248,7 +261,10 @@ export function createRowStore(
       const { rows } = store.get();
       set({ rows: [...rows.slice(0, index), row, ...rows.slice(index)] });
     },
-    reload: restart,
+    reload: () => {
+      announce({ type: "reloaded" });
+      restart();
+    },
     // Checked a task later, so a row store that a sibling starts in the same commit, or that a query change restarts, counts as loading.
     settled: () =>
       new Promise<boolean>((resolve) => {
@@ -257,6 +273,12 @@ export function createRowStore(
           0,
         );
       }),
+    watchChanges: (listener) => {
+      changes.add(listener);
+      return () => {
+        changes.delete(listener);
+      };
+    },
   };
 }
 

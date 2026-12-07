@@ -35,7 +35,6 @@ export interface QueryStore {
   ) => void;
 }
 
-// What the user may ask for: the def's filters, at most FILTER_MAX of them, held before a scope adds its own.
 export function normalizeQuery(
   def: BaseGridDef,
   capabilities: DataSourceCapabilities,

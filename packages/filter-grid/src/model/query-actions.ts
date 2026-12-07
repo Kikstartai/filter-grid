@@ -25,7 +25,11 @@ import {
 } from "./operators.ts";
 import { toLiteralQuery } from "./literal-filters.ts";
 import type { Problem } from "./problems.ts";
-import { validateFilterCount, validateQueryValues } from "./query-validate.ts";
+import {
+  SEARCH_MIN_LENGTH,
+  validateFilterCount,
+  validateQueryValues,
+} from "./query-validate.ts";
 
 export type QueryAction =
   | { type: "setFilter"; filter: Filter; at?: number }
@@ -81,7 +85,6 @@ export type AvailabilityTarget =
   | { type: "subgroup"; field: string }
   | { type: "search" };
 
-const PROBE = ["x", "y"];
 const PROBE_VALUES: Record<FieldType, [string, string]> = {
   id: [
     "00000000-0000-4000-8000-000000000001",
@@ -97,7 +100,10 @@ const PROBE_VALUES: Record<FieldType, [string, string]> = {
   datetime: ["2026-01-01T00:00:00Z", "2026-01-02T00:00:00Z"],
   array: ["x", "y"],
 };
-const SEARCH_PROBE: QueryAction = { type: "setSearch", value: "xxx" };
+const SEARCH_PROBE: QueryAction = {
+  type: "setSearch",
+  value: "x".repeat(SEARCH_MIN_LENGTH),
+};
 
 export function defaultQuery(def: BaseGridDef): QueryState {
   return {
@@ -108,6 +114,11 @@ export function defaultQuery(def: BaseGridDef): QueryState {
     group: [],
     cursor: null,
   };
+}
+
+function listProbeValues(def: BaseGridDef, key: string): [string, string] {
+  const field = getField(def, key);
+  return field ? PROBE_VALUES[field.type] : PROBE_VALUES.text;
 }
 
 // A probe stands for any valid value the control could send: a list one the fixed values keep a remainder of.
@@ -365,7 +376,7 @@ export function applyAction(
   return next ?? query;
 }
 
-// An action lands only on a query the URL would read back as it is, so nothing lands that a reload or Back would wipe.
+// One rule for what the store holds, on an action, a control's availability and a URL read alike, so nothing lands that a reload or Back would wipe.
 export function validateUserQuery(
   def: BaseGridDef,
   capabilities: DataSourceCapabilities,
@@ -380,13 +391,6 @@ export function validateUserQuery(
   );
 }
 
-function isUserQueryAllowed(
-  capabilities: DataSourceCapabilities,
-  query: QueryState,
-): boolean {
-  return capabilities.allows(query) && validateFilterCount(query) === null;
-}
-
 function isAvailable(
   def: BaseGridDef,
   query: QueryState,
@@ -394,7 +398,9 @@ function isAvailable(
   capabilities: DataSourceCapabilities,
 ): boolean {
   const [first] = proposeAction(def, query, action);
-  return first !== undefined && isUserQueryAllowed(capabilities, first);
+  return (
+    first !== undefined && validateUserQuery(def, capabilities, first) === null
+  );
 }
 
 interface OpListing {
@@ -428,12 +434,14 @@ function listCoreAvailability(
   capabilities: DataSourceCapabilities,
 ): Omit<Availability, "filters"> {
   return {
-    sorts: capabilities.sortFields.filter((field) => {
-      const action: QueryAction = { type: "setSort", field, direction: "asc" };
-      return proposeAction(def, query, action).some((candidate) =>
-        capabilities.allows(candidate),
-      );
-    }),
+    sorts: capabilities.sortFields.filter((field) =>
+      isAvailable(
+        def,
+        query,
+        { type: "setSort", field, direction: "asc" },
+        capabilities,
+      ),
+    ),
     thenBy: capabilities.thenByFields.filter(
       (field) =>
         !query.sort.some((sort) => sort.field === field) &&
@@ -615,7 +623,7 @@ export function listControlActions(
         type: "removeFilterValue",
         field: filter.field,
         at,
-        value: PROBE[1],
+        value: listProbeValues(def, filter.field)[1],
       });
     }
   }

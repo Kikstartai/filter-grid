@@ -188,4 +188,21 @@ export const ORDERS_GRID_DEF = {
   reorderField: "rank",
   totalFields: ["total", "item_count"],
   searchFields: ["customer_name", "order_number"],
+  panel: [
+    {
+      fields: [
+        ORDERS_LANE_FIELD,
+        "created_at",
+        "total",
+        "item_count",
+        "channel",
+        "priority",
+        "assignee",
+        "paid_at",
+        "shipped_at",
+        "note",
+      ],
+    },
+    { label: "Customer", fields: ["customer_name", "region", "customer_id"] },
+  ],
 } satisfies BaseGridDef;

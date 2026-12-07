@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import {
   encodeQuery,
   type FacetCount,
+  type GridRow,
   type GridFunctions,
   type PageResult,
   type Problem,
@@ -36,10 +37,23 @@ async function fetchStorefront<T>(
   return (await response.json()) as T | Problem;
 }
 
+async function getStorefrontRow(
+  key: string,
+  signal: AbortSignal,
+): Promise<GridRow | null | Problem> {
+  const params = new URLSearchParams({ key });
+  const response = await fetch(`/api/storefront/row?${params}`, { signal });
+  if (!response.headers.get("content-type")?.includes("application/json")) {
+    return { code: "request_failed", params: {} };
+  }
+  return (await response.json()) as GridRow | null | Problem;
+}
+
 const STOREFRONT_FUNCTIONS: GridFunctions = {
   rows: (query, signal) => fetchStorefront<PageResult>("rows", query, signal),
   facets: ({ fields, ...query }, signal) =>
     fetchStorefront<FacetCount[]>("facets", query, signal, fields),
+  row: getStorefrontRow,
 };
 
 interface StorefrontProviderProps {

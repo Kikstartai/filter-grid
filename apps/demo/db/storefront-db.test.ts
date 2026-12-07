@@ -4,9 +4,10 @@ import { Client } from "pg";
 import type { FacetCount, PageResult, Problem } from "@kikstart/filter-grid";
 
 import { GET as getFacets } from "../src/app/api/storefront/facets/route";
+import { GET as getRow } from "../src/app/api/storefront/row/route";
 import { GET as getRows } from "../src/app/api/storefront/rows/route";
 
-const ROUTES = { rows: getRows, facets: getFacets };
+const ROUTES = { rows: getRows, facets: getFacets, row: getRow };
 
 async function getStorefront(
   read: keyof typeof ROUTES,
@@ -66,6 +67,17 @@ describe("GET /api/storefront", () => {
       const { status, body } = await getStorefront("rows", search);
       expect({ search, status }).toEqual({ search, status: 400 });
       expect((body as Problem).code).toBeString();
+    }
+  });
+
+  test("row answers one item by its key, and null for a key no item holds", async () => {
+    const first = (await getStorefront("rows", "")).body as PageResult;
+    const wanted = first.rows[3];
+    const found = await getStorefront("row", `key=${wanted.id}`);
+    expect(found).toEqual({ status: 200, body: wanted });
+    for (const key of ["999999999", "lamp", ""]) {
+      const missing = await getStorefront("row", `key=${key}`);
+      expect({ key, ...missing }).toEqual({ key, status: 200, body: null });
     }
   });
 

@@ -61,6 +61,9 @@ import {
 import { useFormat, useValueFormat } from "./messages.tsx";
 
 const PANEL_ID = "qg-row-panel";
+// Resizable's own look pads its panels and frames the group, which would take the panel's width from what the def and the user set.
+const FLUSH_GROUP = { borderWidth: 0, borderRadius: 0, minBlockSize: 0 };
+const FLUSH_PANEL = { padding: 0 };
 
 interface RowPanelOptions {
   titleField?: string;
@@ -389,6 +392,7 @@ function SidePanel({ panel, controller }: SidePanelProps) {
       <ResizablePanel
         id={PANEL_ID}
         className="qg-row-panel-slot"
+        style={FLUSH_PANEL}
         defaultSize={`${width}px`}
         minSize={`${ROW_PANEL_MIN_WIDTH}px`}
         maxSize={`${ROW_PANEL_MAX_SHARE * 100}%`}
@@ -467,6 +471,7 @@ export function RowPanelLayout({ children }: RowPanelLayoutProps) {
     >
       <Resizable
         className="qg-row-panel-group"
+        style={FLUSH_GROUP}
         controller={controller}
         onLayoutCommit={(
           sizes: number[],
@@ -477,7 +482,7 @@ export function RowPanelLayout({ children }: RowPanelLayoutProps) {
           }
         }}
       >
-        <ResizablePanel className="qg-row-panel-content">
+        <ResizablePanel className="qg-row-panel-content" style={FLUSH_PANEL}>
           {children}
         </ResizablePanel>
         {cover ? null : <SidePanel panel={panel} controller={controller} />}

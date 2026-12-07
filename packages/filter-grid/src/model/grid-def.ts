@@ -1,6 +1,4 @@
-import { isGroupField } from "./capabilities.ts";
 import type { FilterOp } from "./operators.ts";
-import type { Problem } from "./problems.ts";
 
 export const FIELD_TYPES = [
   "id",
@@ -158,14 +156,6 @@ export function getFieldLabel(def: BaseGridDef, key: string): string {
   return getField(def, key)?.label ?? key;
 }
 
-const SEARCH_TYPES: FieldType[] = [
-  "text",
-  "enum",
-  "integer",
-  "decimal",
-  "money",
-];
-
 export function listSearchFields(def: BaseGridDef): string[] {
   return def.searchFields ?? [];
 }
@@ -175,47 +165,6 @@ export const FIELD_KEY = /^[a-z_][a-z0-9_]{0,58}$/;
 
 export function isFieldKey(name: string): boolean {
   return FIELD_KEY.test(name);
-}
-
-// Every source matches a word against one field at a time, by contains on text and by equality on a number, so a field no word can match that way is refused when a source is made rather than silently skipped.
-function findUnsearchable(def: BaseGridDef): string | undefined {
-  return listSearchFields(def).find((key) => {
-    const field = getField(def, key);
-    return !field || !SEARCH_TYPES.includes(field.type);
-  });
-}
-
-function findUngroupable(def: BaseGridDef): string | undefined {
-  const groups = def.groups ?? [];
-  return groups.find((key, at) => {
-    const field = getField(def, key);
-    return !field || !isGroupField(field) || groups.indexOf(key) !== at;
-  });
-}
-
-// Every source checks its def here once, when it is made: each field key against the one rule, then the search fields, then the group fields.
-export function validateGridDef(def: BaseGridDef): Problem | null {
-  const named = def.fields.find((field) => !isFieldKey(field.key));
-  if (named) {
-    return {
-      code: "invalid_field_key",
-      params: { grid: def.id, field: named.key },
-    };
-  }
-  const unsearchable = findUnsearchable(def);
-  if (unsearchable !== undefined) {
-    return {
-      code: "invalid_search_field",
-      params: { grid: def.id, field: unsearchable },
-    };
-  }
-  const ungroupable = findUngroupable(def);
-  return ungroupable === undefined
-    ? null
-    : {
-        code: "invalid_group_field",
-        params: { grid: def.id, field: ungroupable },
-      };
 }
 
 export function listFacetFields<F extends BaseFieldDef>(

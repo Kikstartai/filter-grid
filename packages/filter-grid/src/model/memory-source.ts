@@ -12,13 +12,13 @@ import {
   getField,
   getReorderField,
   listReadFields,
-  validateGridDef,
   type FieldOption,
   type BaseGridDef,
   type GridRow,
   type GridValue,
   resolveKeyField,
 } from "./grid-def.ts";
+import { validateGridDef } from "./grid-def-validate.ts";
 import type { QueryState } from "./query-state.ts";
 import { DEFAULT_EDIT_LIMIT } from "./edits.ts";
 import { evaluateEditChecks, normalizeCellEdits } from "./edit-check.ts";

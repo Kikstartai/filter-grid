@@ -14,11 +14,11 @@ import {
   isRangeType,
   listSearchFields,
   isFieldKey,
-  validateGridDef,
   listTotalFields,
   resolveMaxValues,
   type BaseFieldDef,
 } from "./grid-def.ts";
+import { validateGridDef } from "./grid-def-validate.ts";
 import { getWideField } from "./query.fixture.ts";
 
 describe("the parts of a grid def", () => {

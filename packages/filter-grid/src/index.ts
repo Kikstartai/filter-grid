@@ -94,6 +94,7 @@ export {
   resolveTimeZone,
   toZoneStart,
 } from "./model/time-zone.ts";
+export { validateGridDef } from "./model/grid-def-validate.ts";
 export {
   DEFAULT_MAX_VALUES,
   FIELD_RENDERS,
@@ -107,7 +108,6 @@ export {
   listSearchFields,
   FIELD_KEY,
   isFieldKey,
-  validateGridDef,
   getField,
   getFieldLabel,
   hasFixedValues,

@@ -9,7 +9,7 @@ const PACKAGES = [
   "packages/filter-grid-sql",
   "packages/filter-grid-postgrest",
 ];
-const BUMPED = [...PACKAGES.map((dir) => `${dir}/package.json`), "bun.lock"];
+const BUMPED = PACKAGES.map((dir) => `${dir}/package.json`);
 
 interface Manifest {
   name: string;
@@ -22,10 +22,10 @@ function fail(message: string): never {
   process.exit(1);
 }
 
-function run(command: string[], cwd = root): void {
-  console.log(`\n$ ${command.join(" ")}${cwd === root ? "" : `  (in ${cwd})`}`);
+function run(command: string[], dir = ""): void {
+  console.log(`\n$ ${command.join(" ")}${dir ? `  (in ${dir})` : ""}`);
   const result = Bun.spawnSync(command, {
-    cwd: join(root, cwd),
+    cwd: join(root, dir),
     stdio: ["inherit", "inherit", "inherit"],
   });
   if (result.exitCode !== 0) {
@@ -76,7 +76,6 @@ try {
   run(["bun", "run", "lint"]);
   run(["bun", "run", "test"]);
   names = PACKAGES.map((dir) => bump(dir, version));
-  run(["bun", "install"]);
   run(["bun", "run", "build:package"]);
   for (const [index, dir] of PACKAGES.entries()) {
     run(

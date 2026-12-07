@@ -1,8 +1,12 @@
 import { offerAll } from "./sql-def.fixture.ts";
 import { describe, expect, test } from "bun:test";
 
-import { decodeCursor, type QueryState } from "@kikstart/filter-grid";
-import { buildPageSql, buildRowSql, toPageResult } from "./sql.ts";
+import {
+  decodeCursor,
+  toPageResult,
+  type QueryState,
+} from "@kikstart/filter-grid";
+import { buildPageSql, buildRowSql } from "./sql.ts";
 import type { SqlGridDef } from "./sql-def.ts";
 
 const CUSTOMERS_DEF: SqlGridDef = offerAll({
@@ -44,7 +48,7 @@ describe("a grid keyed on customer_no", () => {
       { customer_no: "c-2", rank: 2 },
       { customer_no: "c-3", rank: 3 },
     ];
-    const page = toPageResult(CUSTOMERS_DEF, BASE, rows, 2);
+    const page = toPageResult(CUSTOMERS_DEF, BASE, { limit: 2 }, rows);
     expect(decodeCursor(page.nextCursor ?? "")).toEqual(["2", "c-2"]);
   });
 });

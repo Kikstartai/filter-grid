@@ -5,6 +5,7 @@ import {
   defaultQuery,
   encodeCursor,
   SourceError,
+  toPageResult,
   type Filter,
   type GridRow,
   type QueryState,
@@ -25,7 +26,6 @@ import {
   buildGroupSql,
   buildPageSql,
   buildTotalSql,
-  toPageResult,
   type SqlQuery,
 } from "./sql.ts";
 import type { SqlGridDef } from "./sql-def.ts";
@@ -364,7 +364,11 @@ describe("toPageResult", () => {
   });
 
   test("the extra row becomes the next cursor, from the last kept row in its wire form", () => {
-    const page = toPageResult(TEST_DEF, BASE, [row(3), row(2), row(1)], 2);
+    const page = toPageResult(TEST_DEF, BASE, { limit: 2 }, [
+      row(3),
+      row(2),
+      row(1),
+    ]);
     expect(page.rows).toHaveLength(2);
     expect(page.nextCursor).not.toBeNull();
     expect(decodeCursor(page.nextCursor!)).toEqual([
@@ -374,7 +378,7 @@ describe("toPageResult", () => {
   });
 
   test("a short page ends the feed", () => {
-    const page = toPageResult(TEST_DEF, BASE, [row(1)], 2);
+    const page = toPageResult(TEST_DEF, BASE, { limit: 2 }, [row(1)]);
     expect(page).toEqual({ rows: [row(1)], nextCursor: null });
   });
 });

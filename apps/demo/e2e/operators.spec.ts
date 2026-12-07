@@ -16,8 +16,6 @@ import {
   texts,
 } from "./fixtures";
 
-const ORDERS = 10000;
-
 function chip(page: Page, id: string) {
   return page.locator(`[data-chip="${id}"]`);
 }
@@ -130,7 +128,7 @@ test.describe("the operator select", () => {
     await openGrid(page, "/orders?r.total=5..9&f.status_code=paid");
     await expect(page.locator("[data-chip]")).toHaveCount(1);
     await expect(chip(page, "sort")).toBeVisible();
-    await expectCount(page, ORDERS);
+    await expectCount(page, await apiCount(""));
     await expect(page.locator("[data-feed-state=error]")).toHaveCount(0);
     await expect(
       bar(page).locator('[data-filter="status_code"]'),
@@ -149,11 +147,7 @@ test.describe("blank and not blank", () => {
       "Assignee blank",
     );
     await expect(bar(page).locator('[data-filter="assignee"]')).toHaveCount(0);
-    await expectCount(
-      page,
-      Math.min(await apiCount("f.assignee.blank="), 10000),
-      "capped",
-    );
+    await expectCount(page, await apiCount("f.assignee.blank="));
     await expect
       .poll(async () => [...new Set(await cells(page, "assignee"))])
       .toEqual([""]);
@@ -174,7 +168,10 @@ test.describe("blank and not blank", () => {
     await expect(chip(page, "filter:assignee:in")).toContainText(
       "Assignee any of:",
     );
-    await expectCount(page, 10000, "capped");
+    await expectCount(
+      page,
+      await apiCount("f.assignee.in=_empty&f.assignee.in=wanjiru"),
+    );
     expect(
       new Set(
         await apiValues(
@@ -249,14 +246,15 @@ test.describe("none of", () => {
     await page.keyboard.press("Escape");
     await expect(page).toHaveURL(/f\.status_code\.none_of=cancelled/);
     const sent = (await expanded).url();
-    expect(listSentValues(sent, "status_code").sort()).toEqual([
+    const left = [
       "completed",
       "failed",
       "paid",
       "pending",
       "refunded",
       "shipped",
-    ]);
+    ];
+    expect(listSentValues(sent, "status_code").sort()).toEqual(left);
     expect(decodeURIComponent(sent)).not.toContain("none_of");
     await expect(chip(page, "filter:status_code:none_of")).toContainText(
       "Status none of:",
@@ -264,7 +262,10 @@ test.describe("none of", () => {
     await expect(chip(page, "filter:status_code:none_of")).toContainText(
       "Cancelled",
     );
-    await expectCount(page, ORDERS);
+    await expectCount(
+      page,
+      await apiCount(left.map((value) => `f.status_code.in=${value}`).join("&")),
+    );
     await expect
       .poll(async () =>
         (await cells(page, "status_code")).includes("Cancelled"),
@@ -435,10 +436,7 @@ test.describe("search beside filters", () => {
         Number(await countValue(page).getAttribute("data-count")),
       )
       .toBeLessThan(searched);
-    await expect(countValue(page)).toHaveAttribute(
-      "data-count-source",
-      "exact",
-    );
+    await expect(countValue(page)).toHaveAttribute("data-count", /^\d+$/);
     expect(new Set(await cells(page, "status"))).toEqual(new Set(["To do"]));
     for (const name of await cells(page, "assignee")) {
       expect(name.toLowerCase()).toContain("mokoena");
@@ -541,7 +539,6 @@ test.describe("what the orders grid answers", () => {
     await expectCount(
       page,
       await apiCount("f.total.gte=20000&f.status_code.in=failed"),
-      "exact",
     );
     await expect(page.locator("[data-chip]")).toHaveCount(3);
   });
@@ -555,12 +552,12 @@ test.describe("what the orders grid answers", () => {
       bar(page).locator('[data-filter="combine"]'),
     ).not.toHaveAttribute("aria-description", /.+/);
     const both = await apiCount(pair);
-    await expectCount(page, both, "exact");
+    await expectCount(page, both);
     await bar(page).locator('[data-combine="or"]').click();
     await expect(page).toHaveURL(/match=any/);
     const either = await apiCount(`${pair}&match=any`);
     expect(either).toBeGreaterThan(both);
-    await expectCount(page, either, "exact");
+    await expectCount(page, either);
     await expect
       .poll(async () => {
         const [statuses, channels] = await Promise.all([

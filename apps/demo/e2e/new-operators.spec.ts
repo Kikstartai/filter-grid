@@ -31,8 +31,7 @@ async function count(page: Page): Promise<number> {
 }
 
 async function expectApiCount(page: Page, query: string) {
-  const counted = await apiCount(query);
-  await expectCount(page, counted, counted >= 10_000 ? "capped" : "exact");
+  await expectCount(page, await apiCount(query));
 }
 
 async function chooseOp(page: Page, field: string, op: string) {

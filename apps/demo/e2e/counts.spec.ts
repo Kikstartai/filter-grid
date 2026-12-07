@@ -15,19 +15,19 @@ function digits(text: string): number {
   return Number(text.replace(/\D/g, ""));
 }
 
-test("the default and Paid counts are capped, and facet counts and totals run live", async ({
+test("the default and Paid counts are exact, and facet counts and totals run live", async ({
   page,
 }) => {
   await openGrid(page, "/orders");
-  await expectCount(page, 10000);
-  await expect(countValue(page)).toHaveText(/^10\s000\+ rows$/);
+  await expectCount(page, await apiCount(""));
+  await expect(countValue(page)).not.toContainText("+");
   const facets = await texts(page.locator("[data-facet] bdi:first-child"));
   expect(facets[0]).toBe("All");
   expect(facets).toHaveLength(8);
   await expect(page.locator(".qg-facet-note")).toHaveText(
     "Counts follow the other filters.",
   );
-  const paidExact = await apiCount("f.status_code.in=paid", true);
+  const paid = await apiCount("f.status_code.in=paid");
   await expect
     .poll(async () =>
       digits(
@@ -36,8 +36,7 @@ test("the default and Paid counts are capped, and facet counts and totals run li
           .textContent()) ?? "",
       ),
     )
-    .toBe(paidExact);
-  const paid = await apiCount("f.status_code.in=paid");
+    .toBe(paid);
   await pick(page, "status_code", "paid");
   await expectCount(page, paid);
   expect(await urlPath(page)).toBe("/orders?f.status_code.in=paid");
@@ -52,10 +51,7 @@ test("the default and Paid counts are capped, and facet counts and totals run li
 
 test("facet counts follow the other filters", async ({ page }) => {
   await openGrid(page, "/orders?f.region.in=gauteng");
-  const paid = await apiCount(
-    "f.region.in=gauteng&f.status_code.in=paid",
-    true,
-  );
+  const paid = await apiCount("f.region.in=gauteng&f.status_code.in=paid");
   await expect
     .poll(async () =>
       digits(
@@ -73,47 +69,19 @@ test("facet counts follow the other filters", async ({ page }) => {
   );
 });
 
-test("a capped count turns exact on Exact count, and the server answers it", async ({
-  page,
-}) => {
+test("Paid in a week counts the rows the server counts", async ({ page }) => {
   const query =
-    "f.status_code.in=paid&f.total.between=20000..60000&sort=total.desc";
+    "f.status_code.in=paid&f.created_at.between=2026-11-01T00:00:00.000000Z..2026-11-07T23:59:59.999999Z";
   await openGrid(page, `/orders?${query}`);
-  await expectCount(page, 10000);
-  await expect(countValue(page)).toHaveText(/^10\s000\+ rows$/);
-  await expect(total(page)).toHaveAttribute("data-total", "live");
-  const exact = page.locator("[data-count-exact]");
-  await expect(exact).toBeEnabled();
-  await expect(exact).not.toHaveAttribute("aria-disabled", "true");
-  const rows = await apiCount(
-    "f.status_code.in=paid&f.total.between=20000..60000",
-    true,
-  );
-  expect(rows).toBeGreaterThan(10000);
-  await exact.click();
-  await expectCount(page, rows, "exact");
+  const rows = await apiCount(query);
+  expect(rows).toBeGreaterThan(0);
+  await expectCount(page, rows);
   await expect(countValue(page)).not.toContainText("+");
-  await expect(exact).toHaveCount(0);
-});
-
-test("Paid in a week counts under the cap, with no Exact count to ask for", async ({
-  page,
-}) => {
-  await openGrid(
-    page,
-    "/orders?f.status_code.in=paid&f.created_at.between=2026-11-01T00:00:00.000000Z..2026-11-07T23:59:59.999999Z",
-  );
-  await expect(countValue(page)).toHaveAttribute("data-count-source", "exact");
-  const rows = await countValue(page).getAttribute("data-count");
-  expect(Number(rows)).toBeGreaterThan(0);
-  expect(Number(rows)).toBeLessThan(10000);
-  await expect(countValue(page)).not.toContainText("+");
-  await expect(page.locator("[data-count-exact]")).toHaveCount(0);
 });
 
 test("an in-memory grid counts exactly and sums live", async ({ page }) => {
   await openGrid(page, "/memory?f.team.in=growth");
-  await expect(countValue(page)).toHaveAttribute("data-count-source", "exact");
+  await expect(countValue(page)).toHaveAttribute("data-count", /^\d+$/);
   await expect(total(page).first()).toHaveAttribute("data-total", "live");
   await expect(
     total(page).locator("[data-total-field=budget] [data-total-sum]"),

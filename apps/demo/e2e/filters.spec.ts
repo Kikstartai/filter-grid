@@ -37,7 +37,7 @@ test("filter sidebar", async ({ page }) => {
   ).toContainText("↑");
   await sidebar.locator("[data-filter-clear=status_code]").click();
   await expect(page).not.toHaveURL(/f\.status_code/);
-  await expectCount(page, 10000);
+  await expectCount(page, await apiCount(""));
   await page.locator("[data-sidebar-close]").click();
   await expect(sidebar).toBeHidden();
 });
@@ -47,7 +47,7 @@ test("chips and Reset", async ({ page }) => {
   await pick(page, "status_code", "shipped");
   await pick(page, "region", "gauteng");
   await expect(page.locator("[data-chip]")).toHaveCount(3);
-  await expect(countValue(page)).toHaveAttribute("data-count-source", /.+/);
+  await expect(countValue(page)).toHaveAttribute("data-count", /^\d+$/);
   await page.locator('[data-chip-remove="filter:region:in"]').click();
   await expect(page.locator("[data-chip]")).toHaveCount(2);
   await expectCount(page, await apiCount("f.status_code.in=shipped"));
@@ -55,7 +55,7 @@ test("chips and Reset", async ({ page }) => {
   await expect(page.locator("[data-chip]")).toHaveCount(1);
   expect(await urlPath(page)).toBe("/orders");
   await expect(page.locator("[data-chips-reset]")).toBeDisabled();
-  await expectCount(page, 10000);
+  await expectCount(page, await apiCount(""));
 });
 
 test("several values per field", async ({ page }) => {
@@ -77,7 +77,7 @@ test("several values per field", async ({ page }) => {
   await expect
     .poll(() => attrs(chip.locator("[data-chip-remove]"), "data-chip-value"))
     .toEqual(["paid", "shipped"]);
-  await expectCount(page, Math.min(paid + shipped, 10000));
+  await expectCount(page, paid + shipped);
   await expect(total(page)).toHaveAttribute("data-total", "live");
   await expect(
     total(page).locator("[data-total-field=total] [data-total-sum]"),
@@ -111,10 +111,10 @@ test("several values per field", async ({ page }) => {
   await expect(page).toHaveURL(/refunded/);
   await page.locator('[data-facet="failed"]').click();
   await expect(page).toHaveURL(/failed/);
-  await expectCount(page, Math.min(shipped + refunded + failed, 10000));
+  await expectCount(page, shipped + refunded + failed);
   await page.locator('[data-facet=""]').click();
   await expect(page).not.toHaveURL(/f\.status_code/);
-  await expectCount(page, 10000);
+  await expectCount(page, await apiCount(""));
 });
 
 test("several values restore from the URL and narrow the board", async ({
@@ -132,7 +132,6 @@ test("several values restore from the URL and narrow the board", async ({
     await apiCount(
       "f.region.in=gauteng&f.region.in=limpopo&f.status_code.in=paid",
     ),
-    "capped",
   );
   const regions = new Set(
     await texts(page.locator(".qg-cell[data-field=region]")),
@@ -171,7 +170,7 @@ test("URL history", async ({ page }) => {
   await expectCount(page, await apiCount("f.status_code.in=paid"));
   await page.goBack();
   expect(await urlPath(page)).toBe("/orders");
-  await expectCount(page, 10000);
+  await expectCount(page, await apiCount(""));
   await page.goForward();
   expect(await urlPath(page)).toBe("/orders?f.status_code.in=paid");
   await expect(
@@ -222,7 +221,7 @@ test("search on the in-memory grid matches, sorts and counts exactly", async ({
   await openGrid(page, "/memory");
   await search(page, "lerato mokoena");
   await expect(page).toHaveURL(/q=lerato/);
-  await expect(countValue(page)).toHaveAttribute("data-count-source", "exact");
+  await expect(countValue(page)).toHaveAttribute("data-count", /^\d+$/);
   const matched = Number(await countValue(page).getAttribute("data-count"));
   expect(matched).toBeGreaterThan(0);
   expect(matched).toBeLessThan(400);

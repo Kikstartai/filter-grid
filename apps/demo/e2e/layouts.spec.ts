@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import {
+  apiCount,
   attrs,
   bar,
   countValue,
@@ -148,7 +149,10 @@ test("URL round-trip", async ({ page }) => {
   await openGrid(page, "/orders?f.total.neq=100000");
   await expect(page.locator("[data-chip]")).toHaveCount(2);
   await expect(page.locator('[data-chip="filter:total:neq"]')).toBeVisible();
-  await expect(countValue(page)).toHaveAttribute("data-count", "10000");
+  await expect(countValue(page)).toHaveAttribute(
+    "data-count",
+    String(await apiCount("f.total.neq=100000")),
+  );
   expect(await urlPath(page)).toBe("/orders?f.total.neq=100000");
 });
 

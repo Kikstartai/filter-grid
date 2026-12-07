@@ -180,8 +180,12 @@ test.describe("selection for bulk actions", () => {
       "rows",
     );
     await page.locator("[data-select-matching]").click();
-    await expect(bar.locator("[data-selection=matching]")).toContainText(
-      /All 10.000\+ rows that match are selected/,
+    const matching = bar.locator("[data-selection=matching]");
+    await expect(matching).toContainText(
+      /All [\d\s.,]+ rows that match are selected/,
+    );
+    expect(Number((await matching.textContent())?.replace(/\D/g, ""))).toBe(
+      await apiCount("f.region.in=gauteng"),
     );
     await expect(page.locator("[data-bulk-action]")).toHaveAttribute(
       "data-selection-type",

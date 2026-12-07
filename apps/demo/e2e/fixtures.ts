@@ -94,13 +94,8 @@ export async function search(page: Page, text: string) {
   await input.press("Enter");
 }
 
-export async function expectCount(
-  page: Page,
-  count: number,
-  source = "capped",
-) {
+export async function expectCount(page: Page, count: number) {
   await expect(countValue(page)).toHaveAttribute("data-count", String(count));
-  await expect(countValue(page)).toHaveAttribute("data-count-source", source);
 }
 
 export async function texts(locator: Locator): Promise<string[]> {

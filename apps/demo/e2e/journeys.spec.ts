@@ -27,16 +27,14 @@ async function tabTo(page: Page, target: Locator, limit = 60): Promise<void> {
 }
 
 test.describe("orders, with every operation running live", () => {
-  test("journey 1: a filter loads its rows, the count reads 10,000+, and Exact count turns it exact", async ({
+  test("journey 1: a filter loads its rows and the count reads the server's exact count", async ({
     page,
   }) => {
     await openGrid(page, "/orders");
     await pick(page, "status_code", "paid");
-    await expect(countValue(page)).toHaveAttribute(
-      "data-count-source",
-      "capped",
-    );
-    await expect(countValue(page)).toHaveText(/^10.000\+ rows$/);
+    const rows = await apiCount("f.status_code.in=paid");
+    await expect(countValue(page)).toHaveAttribute("data-count", String(rows));
+    await expect(countValue(page)).not.toContainText("+");
     await expect(loaded(page)).toBeVisible();
     const statuses = await page
       .locator(".qg-cell[data-field=status_code]")
@@ -45,15 +43,6 @@ test.describe("orders, with every operation running live", () => {
     expect(new Set(statuses.map((text) => text.trim()))).toEqual(
       new Set(["Paid"]),
     );
-    const exact = page.locator("[data-count-exact]");
-    await expect(exact).toBeEnabled();
-    const rows = await apiCount("f.status_code.in=paid", true);
-    await exact.click();
-    await expect(countValue(page)).toHaveAttribute(
-      "data-count-source",
-      "exact",
-    );
-    await expect(countValue(page)).toHaveAttribute("data-count", String(rows));
     await expect(total(page)).toHaveAttribute("data-total", "live");
   });
 
@@ -74,7 +63,10 @@ test.describe("orders, with every operation running live", () => {
     await value.press("Enter");
     await expect(page).toHaveURL(/f\.total\.neq=100000/);
     await expect(page.locator('[data-chip="filter:total:neq"]')).toBeVisible();
-    await expect(countValue(page)).toHaveText(/^10.000\+ rows$/);
+    await expect(countValue(page)).toHaveAttribute(
+      "data-count",
+      String(await apiCount("f.total.neq=100000")),
+    );
     await expect(page.locator("[data-feed-state=error]")).toHaveCount(0);
   });
 
@@ -108,7 +100,10 @@ test.describe("orders, with every operation running live", () => {
     expect(await apiRows("f.total.neq=100000&limit=5")).toHaveLength(5);
     await openGrid(page, "/orders?f.total.neq=100000");
     await expect(page.locator('[data-chip="filter:total:neq"]')).toBeVisible();
-    await expect(countValue(page)).toHaveText(/^10.000\+ rows$/);
+    await expect(countValue(page)).toHaveAttribute(
+      "data-count",
+      String(await apiCount("f.total.neq=100000")),
+    );
     await expect(page.getByText("Application error")).toHaveCount(0);
 
     await timeOutFilter(page, "note");
@@ -136,10 +131,7 @@ test.describe("tasks, with every operation allowed", () => {
     await bar(page).locator("[data-filter=group]").click();
     await page.locator('[data-option="status"]').click();
     await expect(page).toHaveURL(/group=status/);
-    await expect(countValue(page)).toHaveAttribute(
-      "data-count-source",
-      "exact",
-    );
+    await expect(countValue(page)).toHaveAttribute("data-count", /^\d+$/);
     const counted = Number(await countValue(page).getAttribute("data-count"));
     expect(counted).toBeGreaterThan(0);
     await expect(total(page).first()).toHaveAttribute("data-total", "live");

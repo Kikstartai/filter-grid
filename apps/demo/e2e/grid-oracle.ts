@@ -34,8 +34,8 @@ export function toRaisedRefusal(code: string, params: object): string {
   });
 }
 
-export async function apiCount(query: string, exact = false): Promise<number> {
-  const result = (await call(`/count?${query}${exact ? "&exact=1" : ""}`)) as {
+export async function apiCount(query: string): Promise<number> {
+  const result = (await call(`/count?${query}`)) as {
     count: number;
   };
   return result.count;

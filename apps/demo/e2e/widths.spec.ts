@@ -37,17 +37,12 @@ for (const width of WIDTHS) {
   test.describe(`at ${width} px`, () => {
     test.use({ viewport: { width, height: 900 } });
 
-    test("the capped count, the Exact count and an unavailable control's reason are whole", async ({
+    test("the count and an unavailable control's reason are whole", async ({
       page,
     }) => {
       await openGrid(page, "/orders");
-      await expect(page.locator("[data-count-exact]")).toBeVisible();
+      await expect(page.locator("[data-count]")).toBeVisible();
       await expectWhole(page, page.locator("[data-count]"), "the count");
-      await expectWhole(
-        page,
-        page.locator("[data-count-exact]"),
-        "the Exact count button",
-      );
       await openGrid(page, "/editing");
       await page.locator("[data-edit-start]").click();
       await expect(page).toHaveURL(/edit=1/);
@@ -83,7 +78,7 @@ for (const width of WIDTHS) {
       await expectWhole(page, sum, "the total's sum");
     });
 
-    test("each lane's label and capped count sit side by side, whole", async ({
+    test("each lane's label and count sit side by side, whole", async ({
       page,
     }) => {
       await open(page, "/orders?layout=board");

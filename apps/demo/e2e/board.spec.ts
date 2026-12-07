@@ -186,15 +186,6 @@ test("journey 7: the layout switch reads every lane's first page in one request,
   await expect.poll(() => cards.count()).toBeGreaterThan(first);
 });
 
-test("on the whole table a lane over the cap shows a capped count", async ({
-  page,
-}) => {
-  await open(page, "/orders?layout=board");
-  await expect(page.locator('[data-column-count="completed"]')).toHaveText(
-    /^10.000\+$/,
-  );
-});
-
 test("journey 4: the layout switch opens the board, and a card dragged to another lane stays there after a reload", async ({
   page,
 }) => {

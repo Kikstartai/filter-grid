@@ -82,8 +82,8 @@ function get(def: SqlGridDef, path: string) {
   return callGrid(def, execute, path);
 }
 
-describe("the capped count", () => {
-  test("correlated filters the planner underestimates are counted exactly and capped alike through the SQL source and the Data API", async () => {
+describe("the count", () => {
+  test("correlated filters the planner underestimates are counted exactly, alike through the SQL source and the Data API", async () => {
     const filters = [...ORDERS_GRID_DEF.filters, "shipped_at"];
     const apiDef = { ...ORDERS_GRID_DEF, filters };
     const sqlDef: SqlGridDef = { ...OPEN, filters };
@@ -97,17 +97,17 @@ describe("the capped count", () => {
     const exact = await countSql(
       "status_code = 'refunded' AND shipped_at IS NULL",
     );
-    expect(exact).toBeGreaterThan(10_000);
-    const viaSql = await getGridCount(sqlDef, execute, query, false);
+    expect(exact).toBeGreaterThan(0);
+    const viaSql = await getGridCount(sqlDef, execute, query);
     const { token } = await signAnonymousToken();
     const viaApi = await createGridSource(
       apiDef,
       createPostgrestSource(apiDef, createDataApiClient(token), {
         relation: ORDERS_RELATION,
       }),
-    ).fetchCount(query, false, new AbortController().signal);
-    expect(viaSql).toEqual({ count: 10_000, capped: true });
-    expect(viaApi).toEqual(viaSql);
+    ).fetchCount(query, new AbortController().signal);
+    expect(viaSql).toBe(exact);
+    expect(viaApi).toBe(exact);
   });
 });
 
@@ -291,7 +291,7 @@ describe("reads the demo route answers", () => {
   );
 
   test(
-    "an indexed filter loads in index order and the count is capped",
+    "an indexed filter loads in index order and the count is exact",
     async () => {
       const query: QueryState = {
         ...BASE,
@@ -301,13 +301,8 @@ describe("reads the demo route answers", () => {
       const stamps = page.rows.map((row) => String(row.created_at));
       expect(page.rows.every((row) => row.status_code === "paid")).toBe(true);
       expect(stamps).toEqual([...stamps].sort().reverse());
-      const count = await getGridCount(
-        ORDERS_SERVER_DEF,
-        execute,
-        query,
-        false,
-      );
-      expect(count).toEqual({ count: 10_000, capped: true });
+      const count = await getGridCount(ORDERS_SERVER_DEF, execute, query);
+      expect(count).toBe(await countSql("status_code = 'paid'"));
     },
     SLOW,
   );
@@ -350,14 +345,14 @@ describe("reads the demo route answers", () => {
   );
 
   test(
-    "negations, the search, Match any, Exact count, facets and groups run",
+    "negations, the search, Match any, the count, facets and groups run",
     async () => {
       for (const path of [
         "?f.customer_name.not_contains=mok",
         "?f.total.not_between=1..2",
         "?q=smith",
         "?f.region.in=gauteng&f.channel.in=web&match=any",
-        "/count?exact=1&f.status_code.in=failed",
+        "/count?f.status_code.in=failed",
         "/facets?f.status_code.in=failed&facet=status_code",
         "/groups?group=status_code&f.status_code.in=failed",
       ]) {
@@ -373,7 +368,7 @@ describe("reads the demo route answers", () => {
 
 describe("summaries run live", () => {
   test(
-    "Match any, a negation and the search run live, and Exact count equals a COUNT(*)",
+    "Match any, a negation and the search run live, and the count equals a COUNT(*)",
     async () => {
       const query: QueryState = {
         ...BASE,
@@ -383,8 +378,8 @@ describe("summaries run live", () => {
           { field: "assignee", op: "not_blank" },
         ],
       };
-      const count = await getGridCount(OPEN, execute, query, true);
-      expect(count.count).toBe(
+      const count = await getGridCount(OPEN, execute, query);
+      expect(count).toBe(
         await countSql("channel = 'phone' OR assignee IS NOT NULL"),
       );
       const page = await listGridPage(OPEN, execute, query, 30);
@@ -399,8 +394,8 @@ describe("summaries run live", () => {
         filters: [{ field: "customer_name", op: "not_contains", value: "mok" }],
         sort: [{ field: "total", direction: "asc" }],
       };
-      const exact = await getGridCount(OPEN, execute, searched, true);
-      expect(exact.count).toBe(
+      const exact = await getGridCount(OPEN, execute, searched);
+      expect(exact).toBe(
         await countSql(
           "customer_name ILIKE '%zanele%' AND customer_name NOT ILIKE '%mok%'",
         ),

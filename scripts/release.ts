@@ -77,12 +77,12 @@ if (!dryRun) {
 
 const published: string[] = [];
 let names: string[] = [];
+let failure: Error | undefined;
 try {
   run(["bun", "run", "typecheck"]);
   run(["bun", "run", "lint"]);
   run(["bun", "run", "test"]);
   names = PACKAGES.map((dir) => bump(dir, version));
-  run(["bun", "run", "build:package"]);
   for (const [index, dir] of PACKAGES.entries()) {
     run(
       [
@@ -96,22 +96,24 @@ try {
     );
     published.push(`${names[index]}@${version}`);
   }
-  if (dryRun) {
-    run(["git", "checkout", "--", ...BUMPED]);
-  } else {
+  if (!dryRun) {
     run(["git", "commit", "-m", `Release ${version}`, "--", ...BUMPED]);
     run(["git", "tag", "-a", `v${version}`, "-m", `Release ${version}`]);
   }
 } catch (error) {
+  failure = error as Error;
+}
+if (dryRun) {
+  run(["git", "checkout", "--", ...BUMPED]);
+}
+if (failure) {
   const remaining = names.slice(published.length);
-  console.error(`\nrelease: ${(error as Error).message}`);
+  console.error(`\nrelease: ${failure.message}`);
   console.error(`published: ${published.join(", ") || "none"}`);
   if (!dryRun && remaining.length > 0) {
     console.error(`not published: ${remaining.join(", ")}`);
   }
-  if (dryRun) {
-    run(["git", "checkout", "--", ...BUMPED]);
-  } else {
+  if (!dryRun) {
     console.error(
       "the version bump, release commit and tag may be unfinished; check git status",
     );

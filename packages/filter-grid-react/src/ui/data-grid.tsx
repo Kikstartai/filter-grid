@@ -86,7 +86,6 @@ import {
   useExplain,
   useFormatGridProblem,
   useGroupSlot,
-  useIsOpenRow,
   useShownOpenRowKey,
   useQueryState,
   useReorderAvailability,
@@ -247,6 +246,7 @@ interface DataGridContextValue {
   selection: SelectionControls;
   labelOf: (row: GridRow) => string;
   keyOf: (row: GridRow) => string;
+  openRowId: string | null;
   switchOrder: (row: GridRow) => void;
   update: (change: ColumnUpdate) => void;
   layout: GridLayout;
@@ -640,8 +640,8 @@ function GridRowPart({
   row,
   layout,
 }: GridRowPartProps) {
-  const { keyOf, props, menu } = useDataGrid();
-  const open = useIsOpenRow(keyOf(row));
+  const { keyOf, props, menu, openRowId } = useDataGrid();
+  const open = openRowId !== null && keyOf(row) === openRowId;
   const openMenu = (event: ReactMouseEvent) => {
     event.preventDefault();
     void menu.open({
@@ -1276,7 +1276,7 @@ function GridFrame({ children, rail, keepRow, ...given }: GridFrameProps) {
     formatRowLabel(props, columns[0]?.field, row, view);
 
   const entryCount = props.groups?.entries.length ?? rows.length;
-  useFollowOpenRow(handle, rows, keyOf);
+  const openRowId = useFollowOpenRow(handle, rows, keyOf);
 
   useEffect(() => {
     handle.api.virtual.refresh();
@@ -1349,6 +1349,7 @@ function GridFrame({ children, rail, keepRow, ...given }: GridFrameProps) {
           },
           labelOf,
           keyOf,
+          openRowId,
           switchOrder: (row: GridRow) => {
             switching.current = { key: keyOf(row), from: resetKey };
             props.onReorderSwitch?.(row);
@@ -1374,11 +1375,12 @@ function isOpenKey(
   return row !== undefined && normalizeOpenRowKey(def, keyOf(row)) === key;
 }
 
+// Returns the open row's key as the rows spell it, so each row compares one string.
 function useFollowOpenRow(
   handle: SheetHandle,
   rows: GridRow[],
   keyOf: (row: GridRow) => string,
-) {
+): string | null {
   const { query } = useFilterGridState();
   const { def } = useFilterGridMeta();
   const openKey = useShownOpenRowKey();
@@ -1417,6 +1419,11 @@ function useFollowOpenRow(
       );
     }
   }, [handle, rows, keyOf, openKey, def]);
+  if (openKey === null) {
+    return null;
+  }
+  const open = rows.find((row) => isOpenKey(def, keyOf, row, openKey));
+  return open ? keyOf(open) : null;
 }
 
 interface SwitchingRow {

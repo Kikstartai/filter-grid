@@ -100,7 +100,7 @@ Built on UI SDK: Resizable, Scroll Area, Button and Tooltip. No Drawer: it is mo
 - **Unit:** `fetchRow` on the memory source and under `withScope`; the open row in the URL codec and the query store's history writes; `invalid_panel_field`; `listPanelSections`; the panel's states in React.
 - **Database:** `row` through the SQL and PostgREST sources in `test:db`, by the conformance cases, and the storefront's row route.
 - **Unchanged:** a grid with no panel passes every existing test untouched.
-- **Lag,** on the production build by the lag script, at the 95th percentile: following (an arrow key to the panel showing the row) at most 16 ms at normal CPU and 50 ms at 4x slowdown; opening at most 50 ms; no frame over 50 ms while expanding or resizing.
+- **Lag,** on the production build by the lag script (`lag/row-panel-lag.spec.ts`), at the 95th percentile and normal CPU: following (an arrow key to the panel showing the row) at most 5 ms over the same arrow key with no panel; opening at most 50 ms; no frame over 50 ms while opening, following, expanding or resizing. The 4x figures are reported, not graded. Reason: the first marks were absolute (16 ms following, 50 ms at 4x), but on the orders grid the arrow key alone measured 17 ms at normal CPU and about 90 ms at 4x, so they graded the grid, not the panel; the panel's own cost is the difference.
 
 ### Journeys
 

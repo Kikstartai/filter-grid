@@ -4,10 +4,11 @@ import { Button } from "@ui-sdk/react/button";
 
 import {
   formatCount,
-  getField,
+  listFacetFields,
   listFieldFilters,
   listFixedValues,
   listKeptValues,
+  sumFacetCounts,
 } from "@kikstart/filter-grid";
 
 import {
@@ -70,7 +71,7 @@ export function FacetPanel({ field: key }: FacetPanelProps) {
   const refused = useRowsRefused();
   const { dispatch } = useFilterGridActions();
   const anyOf = useFilterOps(key).find((item) => item.op === "in");
-  const field = getField(def, key);
+  const field = listFacetFields(def).find((item) => item.key === key);
   if (!field?.options) {
     return null;
   }
@@ -116,11 +117,7 @@ export function FacetPanel({ field: key }: FacetPanelProps) {
         >
           <bdi>{format("all")}</bdi>
           <FacetCountText
-            count={
-              showCounts
-                ? counts.reduce((sum, facet) => sum + facet.count, 0)
-                : null
-            }
+            count={showCounts ? sumFacetCounts(field, counts) : null}
           />
         </Button>
         {field.options.map((option) => (

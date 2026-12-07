@@ -5,6 +5,7 @@ import {
   buildGroupsQuery,
   buildRowsQuery,
   buildTotalsQuery,
+  BLANK_GROUP,
   createGridSource,
   decodeCursor,
   encodeCursor,
@@ -359,6 +360,30 @@ describe("the source", () => {
     });
     expect(page.rows).toHaveLength(3);
     expect(decodeCursor(String(page.nextCursor))).toEqual(["3", "3"]);
+  });
+
+  test("a list field's facet adds each list's rows to every value it holds, and a list holding none to the blank bucket", async () => {
+    const { client, calls } = createFakeClient(() => ({
+      data: [
+        { value: ["x", "y"], count: 2 },
+        { value: ["y"], count: 1 },
+        { value: null, count: 3 },
+        { value: [], count: 1 },
+      ],
+      error: null,
+    }));
+    const def = { ...DEF, totalFields: undefined };
+    const { facets } = createPostgrestSource(def, client, {
+      relation: "conformance_rows",
+    });
+    expect(
+      await facets?.({ ...query({}), fields: ["labels"] }, signal),
+    ).toEqual([
+      { field: "labels", value: BLANK_GROUP, count: 4, sums: {} },
+      { field: "labels", value: "y", count: 3, sums: {} },
+      { field: "labels", value: "x", count: 2, sums: {} },
+    ]);
+    expect(calls[0].select).toBe("value:labels,count()");
   });
 
   test("more filters than the user's cap read, since a scope adds its filters to the user's", async () => {

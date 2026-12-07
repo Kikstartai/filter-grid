@@ -45,6 +45,7 @@ function mount(
     <StaticFilterGridProvider
       def={DEF}
       rows={TEST_ROWS}
+      editable={["name"]}
       queryString={queryString}
       columnPersistence={NO_PERSISTENCE}
       viewPersistence={viewPersistence}

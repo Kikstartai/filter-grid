@@ -12,7 +12,12 @@ import {
   type ReactNode,
 } from "react";
 
-import { createStore, type QueryState } from "@kikstart/filter-grid";
+import {
+  createStore,
+  resolveEditAvailability,
+  type EditAvailability,
+  type QueryState,
+} from "@kikstart/filter-grid";
 
 import { GridEditContext, type GridEditing } from "../ui/grid-edit.ts";
 import { PencilIcon } from "../ui/icons.tsx";
@@ -90,18 +95,11 @@ function preloadEditing(): void {
   }
 }
 
-function useGrouped(): boolean {
-  const { query } = useFilterGridState();
-  return useStoreValue(
-    query.subscribe,
-    () => query.getQuery().group.length > 0,
-  );
-}
-
-function useCanEdit(): boolean {
+function useEditAvailability(): EditAvailability {
+  const query = useQueryState();
   const layout = useGridLayout();
   const editable = useEditable();
-  return layout === "table" && editable.length > 0;
+  return resolveEditAvailability({ query, layout }, editable.length > 0);
 }
 
 function useOpenSession(
@@ -161,8 +159,7 @@ function useGridEditing(open: OpenSession | null): GridEditing | null {
 }
 
 interface ModeInput {
-  canEdit: boolean;
-  grouped: boolean;
+  availability: EditAvailability;
   editing: boolean;
   open: boolean;
   failed: boolean;
@@ -170,11 +167,8 @@ interface ModeInput {
 }
 
 function resolveModeState(input: ModeInput): EditModeState {
-  if (!input.canEdit) {
-    return "unavailable";
-  }
-  if (input.grouped) {
-    return "grouped";
+  if (input.availability !== "available") {
+    return input.availability;
   }
   if (input.open) {
     return "open";
@@ -270,11 +264,8 @@ export function EditableDataGrid({
 }: EditableDataGridProps) {
   const format = useFormat();
   const { setEdit } = useFilterGridActions();
-  const canEdit = useCanEdit();
-  const grouped = useGrouped();
-  const modeOn = useEditMode();
-  const editable = useEditable();
-  const editing = modeOn && editable.length > 0;
+  const availability = useEditAvailability();
+  const editing = useEditMode();
   const { module, failed } = useStoreValue(
     moduleLoad.subscribe,
     moduleLoad.get,
@@ -295,8 +286,7 @@ export function EditableDataGrid({
   const grid = useGridEditing(open);
   const mode: EditModeValue = {
     state: resolveModeState({
-      canEdit,
-      grouped,
+      availability,
       editing,
       open: open !== null,
       failed,

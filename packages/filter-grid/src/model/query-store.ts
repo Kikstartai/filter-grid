@@ -85,9 +85,24 @@ export interface EditModeState {
   edit: boolean;
 }
 
-export function normalizeEdit<T extends EditModeState>(state: T): T {
+export type EditAvailability = "unavailable" | "grouped" | "available";
+
+export function resolveEditAvailability(
+  state: Pick<EditModeState, "query" | "layout">,
+  editable: boolean,
+): EditAvailability {
+  if (!editable || state.layout !== "table") {
+    return "unavailable";
+  }
+  return state.query.group.length > 0 ? "grouped" : "available";
+}
+
+export function normalizeEdit<T extends EditModeState>(
+  state: T,
+  editable = true,
+): T {
   const edit =
-    state.edit && state.layout === "table" && state.query.group.length === 0;
+    state.edit && resolveEditAvailability(state, editable) === "available";
   return edit === state.edit ? state : { ...state, edit };
 }
 
@@ -117,14 +132,18 @@ export function createQueryStore(
   initialLayout: GridLayout = "table",
   initialEdit = false,
   complete: QueryCompletion = keepQuery,
+  editable = true,
 ): QueryStore {
   const store = createStore<QueryStoreState>(
-    normalizeEdit({
-      query: complete(normalizeQuery(def, capabilities, initial)),
-      layout: initialLayout,
-      historyWrite: "replace",
-      edit: initialEdit,
-    }),
+    normalizeEdit(
+      {
+        query: complete(normalizeQuery(def, capabilities, initial)),
+        layout: initialLayout,
+        historyWrite: "replace",
+        edit: initialEdit,
+      },
+      editable,
+    ),
   );
   // Every query the store takes passes through completion in the same change, so a required filter never leaves for one emit and its history write is kept.
   const change = (patch: Partial<QueryStoreState>) => {
@@ -132,7 +151,7 @@ export function createQueryStore(
     const completed = patch.query
       ? { ...patch, query: reuseQuery(current.query, complete(patch.query)) }
       : patch;
-    const next = normalizeEdit({ ...current, ...completed });
+    const next = normalizeEdit({ ...current, ...completed }, editable);
     const same =
       next.query === current.query &&
       next.layout === current.layout &&

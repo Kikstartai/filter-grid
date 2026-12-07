@@ -899,6 +899,19 @@ export const CONFORMANCE_CASES: ConformanceCase[] = [
     },
   },
   {
+    name: "a list field's facet counts a row in the bucket of each value it holds, and a row holding none in the blank one, under every filter but its own",
+    query: where({ field: "labels", op: "in", values: ["z"] }),
+    facets: {
+      field: "labels",
+      buckets: [
+        { value: "x", count: 4 },
+        { value: "y", count: 4 },
+        { value: "z", count: 3 },
+        { value: BLANK_GROUP, count: 3 },
+      ],
+    },
+  },
+  {
     name: "one grouped count answers every lane under the other filters, the lane filter giving way to the lanes asked for",
     query: where(
       { field: "status", op: "in", values: ["open"] },

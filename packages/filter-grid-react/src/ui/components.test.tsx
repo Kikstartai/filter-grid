@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import {
   createBoardStore,
+  DEFAULT_PAGE_SIZE,
   defaultColumns,
   getLaneQueries,
   getField,
@@ -416,7 +417,7 @@ describe("each component mounts inside the provider", () => {
   });
 
   test("a disabled control carries its reason", () => {
-    const fixture = { queryString: "edit=1" };
+    const fixture = { queryString: "edit=1", editable: ["name"] };
     const html = renderGrid(<SortControl />, fixture);
     expect(html).toContain("data-unavailable");
     expect(html).toContain('title="Leave Edit mode to change this."');
@@ -714,6 +715,44 @@ describe("each component mounts inside the provider", () => {
     expect(html).toContain("Counts follow the other filters.");
   });
 
+  test("FacetPanel on a list field counts each value, presses the filtered one and shows no total for All", async () => {
+    const tags: BaseFieldDef = {
+      key: "tags",
+      label: "Tags",
+      type: "array",
+      nullable: true,
+      options: [
+        { value: "a", label: "Tag A" },
+        { value: "b", label: "Tag B" },
+      ],
+    };
+    const def: BaseGridDef = {
+      ...TEST_GRID_DEF,
+      fields: [...TEST_GRID_DEF.fields, tags],
+      filters: [...(TEST_GRID_DEF.filters ?? []), "tags"],
+    };
+    const rows = TEST_ROWS.map((row, index) => ({
+      ...row,
+      tags: [["a"], ["a", "b"], null][index % 3],
+    }));
+    const html = await renderLoaded(<FacetPanel field="tags" />, {
+      def,
+      rows,
+      queryString: "f.tags.in=b",
+    });
+    expect(html).toContain('data-facet="b" aria-pressed="true"');
+    expect(html).toContain('data-facet="a" aria-pressed="false"');
+    expect(html).toMatch(
+      /Tag A<\/bdi><bdi class="qg-facet-count" data-facet-count="true">4</,
+    );
+    expect(html).toMatch(
+      /Tag B<\/bdi><bdi class="qg-facet-count" data-facet-count="true">2</,
+    );
+    expect(html).toMatch(
+      /All<\/bdi><bdi class="qg-facet-count" data-facet-count="true"><\/bdi>/,
+    );
+  });
+
   test("LayoutSwitch", () => {
     const html = renderGrid(
       <LayoutSwitch
@@ -993,6 +1032,23 @@ describe("the columns menu marks", () => {
     expect(
       renderToStaticMarkup(<ColumnMarks field={field} filterable={false} />),
     ).toBe("");
+  });
+});
+
+describe("the provider's page size", () => {
+  test("defaults to core's DEFAULT_PAGE_SIZE", async () => {
+    const limits: number[] = [];
+    const memory = createMemoryDataSource(TEST_GRID_DEF, TEST_ROWS);
+    const source: DataSource = {
+      ...memory,
+      fetchPage: async (query, limit, signal) => {
+        limits.push(limit);
+        return memory.fetchPage(query, limit, signal);
+      },
+    };
+    const value = createFixtureValue({ source });
+    await loadValue(value);
+    expect(limits).toEqual([DEFAULT_PAGE_SIZE]);
   });
 });
 

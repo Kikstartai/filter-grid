@@ -2,6 +2,7 @@ import type { FieldOption, BaseGridDef, GridRow } from "@kikstart/filter-grid";
 
 export const TASK_COUNT = 400;
 export const TASK_FACET_FIELDS = ["status"];
+export const MEMORY_FACET_FIELDS = [...TASK_FACET_FIELDS, "labels"];
 const TASK_STATUSES: FieldOption[] = [
   { value: "todo", label: "To do" },
   { value: "doing", label: "In progress" },

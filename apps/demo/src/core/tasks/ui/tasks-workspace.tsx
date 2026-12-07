@@ -8,7 +8,7 @@ import { WorkspaceSkeleton } from "@/lib/workspace-skeleton";
 
 import {
   TASK_COUNT,
-  TASK_FACET_FIELDS,
+  MEMORY_FACET_FIELDS,
   TASKS_GRID_DEF,
 } from "../tasks-grid-def";
 import { TasksQueryProvider } from "../tasks-provider";
@@ -35,7 +35,7 @@ export function TasksWorkspace() {
         }
       >
         <TasksQueryProvider>
-          <WorkspaceParts facetFields={TASK_FACET_FIELDS}>
+          <WorkspaceParts facetFields={MEMORY_FACET_FIELDS}>
             <TasksLayouts />
           </WorkspaceParts>
         </TasksQueryProvider>

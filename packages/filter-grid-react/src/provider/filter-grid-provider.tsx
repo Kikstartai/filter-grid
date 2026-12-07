@@ -13,12 +13,13 @@ import {
   createStore,
   createTotalStore,
   DEFAULT_EDIT_LIMIT,
+  DEFAULT_PAGE_SIZE,
   hasRequiredFilters,
   withRequiredFilters,
   type QueryCompletion,
   isScopeEmpty,
   resolveTimeZone,
-  listEditableFields,
+  listGridEditableFields,
   isMoveCursorStale,
   planRowMove,
   readRowKey,
@@ -63,8 +64,6 @@ import {
   type UrlSync,
   type UrlWriter,
 } from "@kikstart/filter-grid";
-
-const DEFAULT_PAGE_SIZE = 500;
 
 interface GridProviderProps {
   def: BaseGridDef;
@@ -118,6 +117,7 @@ function createGridStores(
   props: FilterGridProviderProps,
   source: DataSource,
   queryString: string,
+  editable: string[],
 ): FilterGridState {
   const { def } = props;
   const initial = readUrlState(def, source.capabilities, queryString);
@@ -128,6 +128,7 @@ function createGridStores(
     initial.layout,
     initial.edit,
     completeRequired(props, source),
+    editable.length > 0,
   );
   const persistence =
     props.columnPersistence ??
@@ -244,7 +245,12 @@ export function createGridValue(
   queryString: string,
 ): FilterGridContextValue {
   const { def, scope } = props;
-  const state = createGridStores(props, source, queryString);
+  const editable = listGridEditableFields(
+    def,
+    props.editable ?? [],
+    source.features,
+  );
+  const state = createGridStores(props, source, queryString, editable);
   return {
     state,
     actions: createGridActions(state, source, def),
@@ -252,9 +258,7 @@ export function createGridValue(
       def,
       source,
       scope: scope && !isScopeEmpty(scope) ? scope : null,
-      editable: source.features.saveEdits
-        ? listEditableFields(def, props.editable ?? [])
-        : [],
+      editable,
       editLimit: props.editLimit ?? DEFAULT_EDIT_LIMIT,
       urlPrefix: props.urlPrefix ?? "",
     },

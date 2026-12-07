@@ -74,6 +74,7 @@ export interface BucketKey {
   field: string;
   label: string | null;
   emptyIsBlank: boolean;
+  each: boolean;
 }
 
 export interface RowsQuery {
@@ -166,6 +167,7 @@ function toBucketKey(def: BaseGridDef, key: string): BucketKey {
     field: key,
     label: field.lookup?.labelField ?? null,
     emptyIsBlank: holdsText(field),
+    each: field.type === "array",
   };
 }
 
@@ -449,6 +451,20 @@ export function toBucketValue(
   return String(value);
 }
 
+// A list field's row sits in the bucket of each value it holds, once however often it holds it, and a row holding none in the blank one.
+export function listBucketValues(
+  key: BucketKey,
+  value: GridValue | undefined,
+): string[] {
+  if (!key.each) {
+    return [toBucketValue(key, value)];
+  }
+  const held = Array.isArray(value)
+    ? [...new Set(value.filter((item) => item !== null).map(String))]
+    : [];
+  return held.length > 0 ? held : [BLANK_GROUP];
+}
+
 export interface Bucket {
   value: string;
   count: number;
@@ -465,8 +481,9 @@ function compareBucketValues(
     const last = Number(a === BLANK_GROUP) - Number(b === BLANK_GROUP);
     return key.nulls === "last" ? last : -last;
   }
-  const left = field ? readCellValue(field, a) : null;
-  const right = field ? readCellValue(field, b) : null;
+  const valued = field !== null && field.type !== "array";
+  const left = valued ? readCellValue(field, a) : null;
+  const right = valued ? readCellValue(field, b) : null;
   const sign = key.direction === "asc" ? 1 : -1;
   if (left === null || right === null) {
     return compareText(a, b) * sign;

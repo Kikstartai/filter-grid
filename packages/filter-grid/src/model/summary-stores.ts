@@ -10,7 +10,7 @@ import {
   type ResourceGate,
   type ResourceState,
 } from "./query-resource.ts";
-import { listFacetFields } from "./grid-def.ts";
+import { listFacetFields, type BaseFieldDef } from "./grid-def.ts";
 import type { QueryStore } from "./query-store.ts";
 
 export type CountState = ResourceState<CountResult | null>;
@@ -71,6 +71,19 @@ export function createTotalStore(
       supplied ? source.fetchTotals(query, signal) : [],
     { initial: [], after },
   );
+}
+
+// The rows a facet's buckets hold together: a list field's row sits in one bucket per value it holds, so its buckets add up to no row count.
+export function sumFacetCounts(
+  field: BaseFieldDef,
+  counts: FacetCount[],
+): number | null {
+  if (field.type === "array") {
+    return null;
+  }
+  return counts
+    .filter((item) => item.field === field.key)
+    .reduce((sum, item) => sum + item.count, 0);
 }
 
 // Only the fields a mounted panel shows are counted, so a page with no facet panel asks for no facets.

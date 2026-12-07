@@ -10,7 +10,10 @@ import {
 } from "./grid-def.fixture.ts";
 import { defaultQuery } from "./query-actions.ts";
 import { createQueryStore } from "./query-store.ts";
-import { createFacetStore } from "./summary-stores.ts";
+import { createFacetStore, sumFacetCounts } from "./summary-stores.ts";
+import { listFacetFields, type BaseFieldDef } from "./grid-def.ts";
+import { listKeptValues } from "./match-row.ts";
+import type { Filter } from "./query-state.ts";
 
 const SERVER: DataSourceCapabilities = {
   ...UNTIERED,
@@ -51,5 +54,50 @@ describe("the facet store", () => {
     });
     await settle();
     expect(asked).toEqual([["region"], ["status", "region"], ["status"]]);
+  });
+});
+
+describe("a list field's facet", () => {
+  const LABELS: BaseFieldDef = {
+    key: "labels",
+    label: "Labels",
+    type: "array",
+    options: [
+      { value: "x", label: "X" },
+      { value: "y", label: "Y" },
+    ],
+  };
+  const STATUS: BaseFieldDef = {
+    key: "status",
+    label: "Status",
+    type: "enum",
+    options: [{ value: "open", label: "Open" }],
+  };
+
+  test("is a facet field, and its buckets add up to no row count, so All shows none", () => {
+    expect(
+      listFacetFields({ ...TEST_DEF, fields: [LABELS, STATUS] }).map(
+        (field) => field.key,
+      ),
+    ).toEqual(["labels", "status"]);
+    const counts = [
+      { field: "labels", value: "x", count: 2 },
+      { field: "labels", value: "y", count: 2 },
+      { field: "status", value: "open", count: 3 },
+    ];
+    expect(sumFacetCounts(LABELS, counts)).toBeNull();
+    expect(sumFacetCounts(STATUS, counts)).toBe(3);
+  });
+
+  test("shows a value pressed when the list filter keeps a row holding it", () => {
+    const filters: Filter[] = [{ field: "labels", op: "in", values: ["y"] }];
+    expect(listKeptValues(LABELS, filters, ["x", "y"])).toEqual(["y"]);
+    expect(
+      listKeptValues(
+        LABELS,
+        [{ field: "labels", op: "none_of", values: ["y"] }],
+        ["x", "y"],
+      ),
+    ).toEqual(["x"]);
   });
 });

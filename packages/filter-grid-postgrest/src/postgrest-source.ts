@@ -19,6 +19,7 @@ import {
   normalizeMoveWrites,
   selectOptions,
   SourceError,
+  listBucketValues,
   toBucketValue,
   toCountResult,
   toDecimal,
@@ -238,7 +239,7 @@ function createReader(client: PostgrestClient, relation: string): Reader {
   return { read, answer };
 }
 
-type AggregateRow = Record<string, string | number | boolean | null>;
+type AggregateRow = Record<string, string | number | boolean | null | string[]>;
 
 interface LaneRowsRow {
   lane: string;
@@ -385,19 +386,23 @@ export function createPostgrestSource(
           signal,
         );
         const merged = new Map<string, Bucket>();
+        // PostgREST groups a list field by the whole list, so each list's rows are added to the bucket of every value it holds.
         for (const row of response.data ?? []) {
-          const bucket = toBucket(faceted.field, faceted.sums, row);
-          const known = merged.get(bucket.value);
-          merged.set(
-            bucket.value,
-            known
-              ? {
-                  ...known,
-                  count: known.count + bucket.count,
-                  sums: addSums(known.sums, bucket.sums),
-                }
-              : bucket,
-          );
+          const read = toBucket(faceted.field, faceted.sums, row);
+          for (const value of listBucketValues(faceted.field, row.value)) {
+            const bucket = { ...read, value };
+            const known = merged.get(value);
+            merged.set(
+              value,
+              known
+                ? {
+                    ...known,
+                    count: known.count + bucket.count,
+                    sums: addSums(known.sums, bucket.sums),
+                  }
+                : bucket,
+            );
+          }
         }
         const ranked = compareBuckets(faceted.order, getField(def, key));
         return [...merged.values()].sort(ranked).map(

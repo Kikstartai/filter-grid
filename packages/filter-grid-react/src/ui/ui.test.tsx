@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import { NO_PERSISTENCE } from "@kikstart/filter-grid";
 import { TEST_GRID_DEF, TEST_ROWS } from "./fields.fixture.ts";
+import { EditableDataGrid } from "../edit/editable-data-grid.tsx";
 import { StaticFilterGridProvider } from "../provider/filter-grid-provider.tsx";
 import { ColumnsMenu } from "./columns-menu.tsx";
 import { DataGrid } from "./data-grid.tsx";
@@ -23,6 +24,7 @@ function render(
     <StaticFilterGridProvider
       def={{ ...DEF, filters }}
       rows={TEST_ROWS}
+      editable={["name"]}
       queryString={queryString}
       columnPersistence={NO_PERSISTENCE}
     >
@@ -234,5 +236,23 @@ describe("the controls in Edit mode", () => {
     expect(html).toMatch(/<button[^>]*data-chip-remove[^>]*disabled/);
     expect(html).toMatch(/<button[^>]*data-layout="list"[^>]*disabled/);
     expect(render(<FilterBar />)).not.toContain(reason);
+  });
+
+  test("?edit on a grid with no editable fields opens no Edit mode and locks nothing", () => {
+    const html = renderToStaticMarkup(
+      <StaticFilterGridProvider
+        def={DEF}
+        rows={TEST_ROWS}
+        queryString="f.status.in=open&edit=1"
+        columnPersistence={NO_PERSISTENCE}
+      >
+        <FilterChips />
+        <EditableDataGrid />
+      </StaticFilterGridProvider>,
+    );
+    expect(html).not.toContain("Leave Edit mode to change this.");
+    expect(html).not.toMatch(/<button[^>]*data-chip-remove[^>]*disabled/);
+    expect(html).not.toContain("data-edit-start");
+    expect(html).toContain('data-part="grid-scroller"');
   });
 });

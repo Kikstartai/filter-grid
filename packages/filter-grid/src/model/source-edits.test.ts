@@ -1,13 +1,17 @@
 import { describe, expect, test } from "bun:test";
 
 import { mapSourceQueries } from "./data-source.ts";
-import { sameCellValue, type CellEdit } from "./edits.ts";
+import {
+  listGridEditableFields,
+  sameCellValue,
+  type CellEdit,
+} from "./edits.ts";
 import { createTestSource, settle } from "./grid-def.fixture.ts";
 import type { GridRow } from "./grid-def.ts";
 import { createRowStore } from "./row-store.ts";
 import { createMemoryDataSource } from "./memory-source.fixture.ts";
 import { defaultQuery } from "./query-actions.ts";
-import { createQueryStore } from "./query-store.ts";
+import { createQueryStore, resolveEditAvailability } from "./query-store.ts";
 import type { QueryState } from "./query-state.ts";
 import { withScope } from "./scope.ts";
 import { EDIT_DEF, editField } from "./edit.fixture.ts";
@@ -237,6 +241,52 @@ describe("edit mode on the query store", () => {
     );
     expect(grouped.getQuery().group).toEqual(["status"]);
     expect(grouped.getEdit()).toBe(false);
+  });
+
+  test("a grid with no editable fields never holds edit mode, so ?edit leaves the query unlocked", () => {
+    const store = createQueryStore(
+      EDIT_DEF,
+      createSource().capabilities,
+      BASE,
+      "table",
+      true,
+      undefined,
+      false,
+    );
+    expect(store.getEdit()).toBe(false);
+    store.setEdit(true);
+    expect(store.getEdit()).toBe(false);
+    store.dispatch({ type: "setSearch", value: "abc" });
+    expect(store.getQuery().search).toBe("abc");
+    store.replace(store.getQuery(), "table", "push", true);
+    expect(store.getEdit()).toBe(false);
+  });
+
+  test("edit availability: no fields or another layout is unavailable, a grouped table is grouped", () => {
+    expect(
+      resolveEditAvailability({ query: BASE, layout: "table" }, true),
+    ).toBe("available");
+    expect(
+      resolveEditAvailability({ query: BASE, layout: "table" }, false),
+    ).toBe("unavailable");
+    expect(
+      resolveEditAvailability({ query: BASE, layout: "board" }, true),
+    ).toBe("unavailable");
+    expect(
+      resolveEditAvailability(
+        { query: { ...BASE, group: ["status"] }, layout: "table" },
+        true,
+      ),
+    ).toBe("grouped");
+  });
+
+  test("the editable fields need a save function", () => {
+    expect(
+      listGridEditableFields(EDIT_DEF, ["title"], { saveEdits: true }),
+    ).toEqual(["title"]);
+    expect(
+      listGridEditableFields(EDIT_DEF, ["title"], { saveEdits: false }),
+    ).toEqual([]);
   });
 
   test("a repeated cell is refused by the memory source", () => {

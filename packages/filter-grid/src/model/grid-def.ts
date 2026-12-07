@@ -206,9 +206,7 @@ export function validateGridDef(def: BaseGridDef): Problem | null {
 export function listFacetFields<F extends BaseFieldDef>(
   def: BaseGridDef<F>,
 ): F[] {
-  return def.fields.filter(
-    (field) => field.options !== undefined && field.type !== "array",
-  );
+  return def.fields.filter((field) => field.options !== undefined);
 }
 
 export function listTotalFields<F extends BaseFieldDef>(

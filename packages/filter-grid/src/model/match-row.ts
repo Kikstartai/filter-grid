@@ -244,7 +244,9 @@ export function listKeptValues(
   const tests = filters.map((filter) =>
     createConditionTest([field], buildFilterCondition(field, filter)),
   );
+  // A list field's value is tested as a row holding that one value.
+  const cell = (value: string) => (field.type === "array" ? [value] : value);
   return values.filter((value) =>
-    tests.every((test) => test({ [field.key]: value })),
+    tests.every((test) => test({ [field.key]: cell(value) })),
   );
 }

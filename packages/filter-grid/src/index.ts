@@ -307,7 +307,9 @@ export {
   GRID_LAYOUTS,
   normalizeEdit,
   normalizeQuery,
+  resolveEditAvailability,
   validateUserQuery,
+  type EditAvailability,
   type EditModeState,
   type GridLayout,
   type HistoryWrite,
@@ -362,6 +364,7 @@ export {
   PAGE_LIMIT_DEFAULT,
   PAGE_LIMIT_MAX,
   selectOptions,
+  listBucketValues,
   toBucketValue,
   toCountResult,
   toLaneCounts,
@@ -428,6 +431,7 @@ export {
 } from "./model/query-validate.ts";
 export {
   createRowStore,
+  DEFAULT_PAGE_SIZE,
   type RowStore,
   type RowsState,
 } from "./model/row-store.ts";
@@ -493,6 +497,7 @@ export { createLabelStore, type LabelStore } from "./model/label-store.ts";
 export {
   createCountStore,
   createFacetStore,
+  sumFacetCounts,
   createTotalStore,
   type CountState,
   type CountStore,
@@ -506,6 +511,7 @@ export {
   fromEditKey,
   isLaneEdit,
   listEditableFields,
+  listGridEditableFields,
   resolveCellComparison,
   sameCellValue,
   isLaneStepAllowed,

@@ -7,6 +7,7 @@ import {
   type GridRow,
   type GridValue,
 } from "./grid-def.ts";
+import type { GridFeatures } from "./data-source.ts";
 import type { Problem } from "./problems.ts";
 
 export interface CellEdit {
@@ -104,6 +105,15 @@ export function listEditableFields(def: BaseGridDef, keys: string[]): string[] {
   return keys.filter(
     (key) => getField(def, key) !== null && !reserved.includes(key),
   );
+}
+
+// The fields the grid lets the user edit: the application's list, only where it can save, so Edit mode is allowed exactly when this is not empty.
+export function listGridEditableFields(
+  def: BaseGridDef,
+  keys: string[],
+  features: Pick<GridFeatures, "saveEdits">,
+): string[] {
+  return features.saveEdits ? listEditableFields(def, keys) : [];
 }
 
 export function isLaneEdit(def: BaseGridDef, key: string): boolean {

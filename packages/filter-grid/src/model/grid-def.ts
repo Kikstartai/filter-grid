@@ -124,7 +124,6 @@ export interface BaseGridDef<F extends BaseFieldDef = BaseFieldDef> {
   key?: string;
 }
 
-// Without panel sections the row panel shows every field, hidden ones included, in one section.
 export function listPanelSections<F extends BaseFieldDef>(
   def: BaseGridDef<F>,
 ): PanelSection<F>[] {

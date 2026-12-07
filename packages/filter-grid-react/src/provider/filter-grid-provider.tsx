@@ -217,6 +217,7 @@ function createGridActions(
     moveRow: async (board, move) => {
       const updated = await board.move(move);
       patchSavedRows(def, source, rows, [updated]);
+      state.openRow.patch([updated]);
       reloadSummaries(state);
       return updated;
     },

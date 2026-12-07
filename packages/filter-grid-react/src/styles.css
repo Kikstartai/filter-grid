@@ -1225,7 +1225,7 @@
 }
 
 :where(.qg-cell[data-edit]) {
-  background: color-mix(in oklab, var(--ui-primary) 8%, var(--ui-background));
+  box-shadow: inset 3px 0 0 var(--ui-primary);
 }
 
 :where([dir="rtl"]) :where(.qg-cell[data-edit]) {

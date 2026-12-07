@@ -8,6 +8,7 @@ import {
   type QueryAction,
 } from "./query-actions.ts";
 import { sameJson } from "./load.ts";
+import { normalizeOpenRowKey } from "./open-row.ts";
 import { createStore } from "./store.ts";
 
 export type GridLayout = "table" | "list" | "board";
@@ -134,6 +135,8 @@ export function createQueryStore(
   defaultLayout: GridLayout = DEFAULT_LAYOUT,
   initialRow: string | null = null,
 ): QueryStore {
+  const normalizeRow = (row: string | null) =>
+    row === null ? null : normalizeOpenRowKey(def, row);
   const store = createStore<QueryStoreState>(
     normalizeEdit(
       {
@@ -141,7 +144,7 @@ export function createQueryStore(
         layout: initialLayout,
         historyWrite: "replace",
         edit: initialEdit,
-        row: initialRow,
+        row: normalizeRow(initialRow),
       },
       editable,
     ),
@@ -176,7 +179,8 @@ export function createQueryStore(
       }
     },
     getOpenRow: () => store.get().row,
-    setOpenRow: (row, historyWrite = "push") => {
+    setOpenRow: (key, historyWrite = "push") => {
+      const row = normalizeRow(key);
       if (row !== store.get().row) {
         change({ row, historyWrite });
       }
@@ -213,7 +217,7 @@ export function createQueryStore(
         layout,
         historyWrite,
         edit,
-        row,
+        row: normalizeRow(row),
       });
     },
   };

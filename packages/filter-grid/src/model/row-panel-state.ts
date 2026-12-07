@@ -43,7 +43,6 @@ function normalizeRowPanelSize(value: unknown): RowPanelSize | null {
   return { width: width as number | null, expanded };
 }
 
-// A dragged width wins; otherwise the panel is its normal or its wide width.
 export function resolveRowPanelWidth(size: RowPanelSize): number {
   if (size.width !== null) {
     return size.width;

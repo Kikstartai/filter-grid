@@ -7,8 +7,9 @@ import { createOpenRowStore } from "./open-row.ts";
 import { defaultQuery } from "./query-actions.ts";
 import { createQueryStore } from "./query-store.ts";
 import { createRowStore } from "./row-store.ts";
+import { SourceError } from "./problems.ts";
 
-function createHarness(features = true) {
+function createHarness(features = true, fail = false) {
   const memory = createMemoryDataSource(CONFORMANCE_DEF, CONFORMANCE_ROWS);
   const asked: string[] = [];
   const source = {
@@ -16,6 +17,9 @@ function createHarness(features = true) {
     features: { ...memory.features, row: features },
     fetchRow: (key: string, signal: AbortSignal) => {
       asked.push(key);
+      if (fail) {
+        return Promise.reject(new SourceError("query_timeout", {}));
+      }
       return memory.fetchRow(key, signal);
     },
   };
@@ -85,5 +89,64 @@ describe("the open row", () => {
     await settle();
     expect(open.getState().status).toBe("missing");
     expect(asked).toEqual([]);
+  });
+
+  test("a key spelled another way names the same row", async () => {
+    const { query, open, asked } = createHarness();
+    await settle();
+    query.setOpenRow("02");
+    expect(query.getOpenRow()).toBe("2");
+    expect(open.getState().row?.id).toBe(2);
+    expect(asked).toEqual([]);
+  });
+
+  test("a read that fails says why, and a refresh asks again", async () => {
+    const { query, open, asked } = createHarness(true, true);
+    await settle();
+    query.setOpenRow("10");
+    await settle();
+    expect(open.getState()).toMatchObject({
+      status: "failed",
+      problem: { code: "query_timeout" },
+    });
+    open.refresh();
+    await settle();
+    expect(asked).toEqual(["10", "10"]);
+  });
+
+  test("a saved row replaces the one read by key", async () => {
+    const { query, open } = createHarness();
+    await settle();
+    query.setOpenRow("10");
+    await settle();
+    const row = open.getState().row;
+    open.patch([{ ...row, status: "refunded" }]);
+    expect(open.getState().row?.status).toBe("refunded");
+  });
+
+  test("opening a loaded row drops the read still asked for another", async () => {
+    const { query, open, asked } = createHarness();
+    await settle();
+    query.setOpenRow("10");
+    query.setOpenRow("2");
+    await settle();
+    expect(asked).toEqual(["10"]);
+    expect(open.getState().row?.id).toBe(2);
+  });
+
+  test("a grid whose key cannot move still opens a loaded row", async () => {
+    const def = {
+      ...CONFORMANCE_DEF,
+      key: "status",
+    };
+    const memory = createMemoryDataSource(def, CONFORMANCE_ROWS);
+    const query = createQueryStore(def, memory.capabilities, defaultQuery(def));
+    const rows = createRowStore(query, memory, 3);
+    rows.subscribe(() => undefined);
+    await settle();
+    const open = createOpenRowStore(query, rows, memory);
+    const key = String(rows.getState().rows[0].status);
+    query.setOpenRow(key);
+    expect(open.getState().status).toBe("shown");
   });
 });

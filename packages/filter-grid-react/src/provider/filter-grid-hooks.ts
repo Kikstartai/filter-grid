@@ -35,6 +35,7 @@ import {
   type GridRow,
   type OpenRowState,
   type RowPanelState,
+  normalizeOpenRowKey,
   readRowKey,
 } from "@kikstart/filter-grid";
 
@@ -416,18 +417,18 @@ export function useRowOpener(
   return (row) => query.setOpenRow(readRowKey(def, row), "push");
 }
 
-export function useOpenRowKey(): string | null {
-  const { query } = useFilterGridState();
-  return useStoreValue(query.subscribe, query.getOpenRow);
+// A row key in the URL of a grid without a panel opens nothing.
+export function useShownOpenRowKey(): string | null {
+  const { query, rowPanel } = useFilterGridState();
+  const mounted = useStoreValue(
+    rowPanel.subscribe,
+    () => rowPanel.get().mounted,
+  );
+  const open = useStoreValue(query.subscribe, query.getOpenRow);
+  return mounted > 0 ? open : null;
 }
 
-// A row is marked open only while a panel shows it, so a row key in the URL of a grid without one changes nothing.
 export function useIsOpenRow(key: string): boolean {
-  const { query, rowPanel } = useFilterGridState();
-  const shown = useStoreValue(
-    rowPanel.subscribe,
-    () => rowPanel.get().mounted > 0,
-  );
-  const open = useStoreValue(query.subscribe, () => query.getOpenRow() === key);
-  return shown && open;
+  const { def } = useFilterGridMeta();
+  return useShownOpenRowKey() === normalizeOpenRowKey(def, key);
 }

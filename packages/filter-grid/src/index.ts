@@ -674,6 +674,7 @@ export {
 } from "./model/row-panel-state.ts";
 export {
   createOpenRowStore,
+  normalizeOpenRowKey,
   type OpenRowState,
   type OpenRowStatus,
   type OpenRowStore,

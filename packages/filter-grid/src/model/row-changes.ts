@@ -2,6 +2,7 @@ import type { BoardStore } from "./board.ts";
 import type { DataSource } from "./data-source.ts";
 import { readRowKey, type BaseGridDef, type GridRow } from "./grid-def.ts";
 import type { GroupStore } from "./groups.ts";
+import type { OpenRowStore } from "./open-row.ts";
 import type { QueryStore } from "./query-store.ts";
 import { patchSavedRows, type RowStore } from "./row-store.ts";
 import type { SelectionStore } from "./selection.ts";
@@ -14,6 +15,7 @@ export interface RowChangeStores extends SummaryStores {
   selection: SelectionStore;
   board: Store<BoardStore | null>;
   groups: Store<GroupStore | null>;
+  openRow: OpenRowStore;
 }
 
 export interface RowChangeActions {
@@ -27,13 +29,14 @@ export function createRowChangeActions(
   source: DataSource,
   stores: RowChangeStores,
 ): RowChangeActions {
-  const { query, rows, selection, board, groups } = stores;
+  const { query, rows, selection, board, groups, openRow } = stores;
   let deferred = false;
 
   const reload = () => {
     rows.reload();
     board.get()?.reload();
     groups.get()?.reload();
+    openRow.refresh();
     reloadSummaries(stores);
   };
 
@@ -80,7 +83,10 @@ export function createRowChangeActions(
     refresh: () => unlessEditing(reload),
     patchRows: (saved) =>
       unlessEditing(() =>
-        change(() => patchSavedRows(def, source, rows, saved)),
+        change(() => {
+          patchSavedRows(def, source, rows, saved);
+          openRow.patch(saved);
+        }),
       ),
     removeRows: (keys) =>
       unlessEditing(() => change(() => rows.removeRows(keys))),

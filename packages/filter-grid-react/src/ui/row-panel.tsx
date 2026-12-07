@@ -58,7 +58,7 @@ import {
   ExpandIcon,
   XIcon,
 } from "./icons.tsx";
-import { useFormat, useValueFormat } from "./messages.tsx";
+import { useFormat, useFormatProblem, useValueFormat } from "./messages.tsx";
 
 const PANEL_ID = "qg-row-panel";
 // Resizable's own look pads its panels and frames the group, which would take the panel's width from what the def and the user set.
@@ -77,7 +77,6 @@ export interface RowPanelProps extends RowPanelOptions {
   children: ReactNode;
 }
 
-// While it is mounted every layout of the grid opens a row here.
 export function RowPanel({ children, ...options }: RowPanelProps) {
   const { rowPanel } = useFilterGridState();
   useEffect(() => rowPanel.attach(), [rowPanel]);
@@ -261,10 +260,22 @@ interface PanelBodyProps {
 
 function PanelBody({ open }: PanelBodyProps) {
   const format = useFormat();
+  const formatProblem = useFormatProblem();
   if (open.status === "loading") {
     return (
       <p className="qg-row-panel-note" data-row-panel-state="loading">
         <bdi>{format("row-panel-loading")}</bdi>
+      </p>
+    );
+  }
+  if (open.problem) {
+    return (
+      <p
+        className="qg-row-panel-note"
+        data-row-panel-state="failed"
+        role="alert"
+      >
+        <bdi>{formatProblem(open.problem)}</bdi>
       </p>
     );
   }
@@ -316,10 +327,12 @@ interface PanelAsideProps {
   cover: boolean;
 }
 
-function focusOpenRowCell(layout: HTMLElement | null) {
-  layout
-    ?.querySelector<HTMLElement>("[data-open-row] [data-col]")
-    ?.focus({ preventScroll: true });
+function focusOpenRow(layout: HTMLElement | null, key: string | null) {
+  const card = key === null ? null : `[data-card="${CSS.escape(key)}"]`;
+  const target =
+    layout?.querySelector<HTMLElement>("[data-open-row] [data-col]") ??
+    (card ? layout?.querySelector<HTMLElement>(card) : null);
+  target?.focus({ preventScroll: true });
 }
 
 function PanelAside({ panel, cover }: PanelAsideProps) {
@@ -340,7 +353,7 @@ function PanelAside({ panel, cover }: PanelAsideProps) {
       ".qg-row-panel-layout",
     );
     panel.close();
-    focusOpenRowCell(layout);
+    focusOpenRow(layout, panel.open.key);
   };
   return (
     <aside
@@ -350,6 +363,7 @@ function PanelAside({ panel, cover }: PanelAsideProps) {
       data-part="row-panel"
       data-cover={cover ? "" : undefined}
       data-row-panel-status={panel.open.status}
+      data-row-key={panel.open.key ?? undefined}
       onKeyDown={closeFromPanel}
     >
       <PanelHeader panel={panel} title={title} cover={cover} />
@@ -427,7 +441,6 @@ function isRegionKey(event: ReactKeyboardEvent): boolean {
   return event.key === "F6" && !event.altKey && !event.ctrlKey;
 }
 
-// F6 moves focus between the grid and the panel, as it moves between the regions of a page.
 function moveRegion(event: ReactKeyboardEvent<HTMLElement>) {
   if (!isRegionKey(event) || event.defaultPrevented) {
     return;
@@ -439,7 +452,7 @@ function moveRegion(event: ReactKeyboardEvent<HTMLElement>) {
   }
   event.preventDefault();
   if (aside.contains(event.target as Node)) {
-    focusOpenRowCell(layout);
+    focusOpenRow(layout, aside.dataset.rowKey ?? null);
     return;
   }
   aside.focus();

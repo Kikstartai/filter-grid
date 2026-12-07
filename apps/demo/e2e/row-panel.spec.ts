@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { expect, openGrid, test } from "./fixtures";
+import { expect, openGrid, pick, test } from "./fixtures";
 
 const panel = (page: Page) => page.locator("[data-part=row-panel]");
 const button = (page: Page, name: string) =>
@@ -18,6 +18,10 @@ async function openFirstRow(page: Page): Promise<string> {
   await page.locator("[data-row-open]").first().click();
   await expect(panel(page)).toHaveAttribute("aria-label", order);
   return order;
+}
+
+function key(page: Page): string {
+  return new URL(page.url()).searchParams.get("row") ?? "";
 }
 
 async function panelWidth(page: Page): Promise<number> {
@@ -149,10 +153,12 @@ test.describe("the row panel on /orders", () => {
       .locator('[data-row="0"] [data-field="status_code"]')
       .getAttribute("data-value");
     const other = status === "failed" ? "refunded" : "failed";
-    const url = new URL(page.url());
-    url.searchParams.set("f.status_code.in", other);
-    await page.goto(url.toString());
+    const opened = key(page);
+    await page.locator('[data-row="0"] [data-field="customer_name"]').click();
+    await pick(page, "status_code", other);
+    await expect(orderCell(page, 0)).not.toHaveText(order);
     await expect(panel(page)).toHaveAttribute("aria-label", order);
+    await expect(page).toHaveURL(new RegExp(`row=${opened}`));
     await expect(
       panel(page).locator('[data-row-panel-state="not-matching"]'),
     ).toBeVisible();
@@ -195,4 +201,35 @@ test.describe("the row panel on /orders", () => {
     await expect(orderCell(page, 0)).toHaveText(order);
     await expect(orderCell(page, 0)).toBeInViewport();
   });
+
+  test("in the list, Escape from the panel gives focus back to the open card", async ({
+    page,
+  }) => {
+    await openGrid(page, "/orders?layout=list");
+    await page.locator("[data-row-open]").first().click();
+    await expect(panel(page)).toBeVisible();
+    await page.keyboard.press("F6");
+    await expect(panel(page)).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(panel(page)).toHaveCount(0);
+    expect(
+      await page.evaluate(
+        () => document.activeElement?.closest("[data-card]") !== null,
+      ),
+    ).toBe(true);
+  });
+});
+
+test("a grid without a panel leaves a row key in the URL alone", async ({
+  page,
+}) => {
+  await openGrid(page, "/memory?row=3");
+  await page.locator('[data-row="0"] [data-col]').nth(1).click();
+  await page.keyboard.press("ArrowDown");
+  await expect(page).toHaveURL(/[?&]row=3(&|$)/);
+  await expect(page.locator("[data-open-row]")).toHaveCount(0);
+  await expect(page.locator("[data-status=active]")).toHaveAttribute(
+    "data-value",
+    /^1:/,
+  );
 });

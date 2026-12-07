@@ -270,9 +270,10 @@ function useLookup({
 }: LookupFilterProps) {
   const format = useFormat();
   const [text, setText] = useState("");
+  const [opened, setOpened] = useState(false);
   const options = useAsyncOptions<FieldOption>(
     (query, { signal }) => loadOptions(query, signal),
-    { debounce: 250, immediate: true },
+    { debounce: 250 },
   );
   const reserved = blank
     ? [{ value: BLANK_CHOICE, label: format("blank-value") }]
@@ -297,6 +298,13 @@ function useLookup({
     setQuery: (query: string) => {
       setText(query);
       options.setQuery(query);
+    },
+    // A lookup asks for its options when first opened, so a page of lookup filters sends no option request until one opens.
+    open: (open: boolean) => {
+      if (open && !opened) {
+        setOpened(true);
+        options.reload();
+      }
     },
     choose,
   };
@@ -340,6 +348,7 @@ function LookupSingle(props: LookupFilterProps) {
       disabled={disabled}
       itemToLabel={(value) => lookup.labels[value] ?? value}
       onQueryChange={lookup.setQuery}
+      onOpenChange={lookup.open}
       onValueChange={lookup.choose}
     >
       <ComboboxInput
@@ -379,6 +388,7 @@ function LookupMultiple(props: LookupFilterProps) {
       disabled={disabled}
       itemToLabel={(value) => lookup.labels[value] ?? value}
       onQueryChange={lookup.setQuery}
+      onOpenChange={lookup.open}
       onValueChange={lookup.choose}
     >
       <ComboboxChips className="qg-combobox-chips">

@@ -136,7 +136,6 @@ interface Column extends GridColumn<BaseFieldDef> {
 const REORDER_COLUMN_WIDTH = 32;
 const ROW_NUMBER_COLUMN_WIDTH = 48;
 const SWITCH_FOCUS_FRAMES = 30;
-const SWITCH_PAGE_LIMIT = 10;
 const ACTIONS_COLUMN_WIDTH = 44;
 
 export interface GridGroup {
@@ -1319,7 +1318,7 @@ function GridFrame({ children, rail, keepRow, ...props }: GridFrameProps) {
   }, [handle, allMatching, loadedCount]);
 
   const switching = useRef<SwitchingRow | null>(null);
-  const { loading, hasNext, onEndReached } = props;
+  const { loading } = props;
   useEffect(() => {
     const pending = switching.current;
     if (!pending || pending.from === resetKey || loading) {
@@ -1329,17 +1328,14 @@ function GridFrame({ children, rail, keepRow, ...props }: GridFrameProps) {
       switching.current = null;
       return;
     }
-    const index = rows.findIndex((row) => keyOf(row) === pending.key);
-    if (index < 0 && hasNext && pending.pages < SWITCH_PAGE_LIMIT) {
-      pending.pages += 1;
-      onEndReached();
-      return;
-    }
     switching.current = null;
-    if (index >= 0) {
+    const found = rows.findIndex((row) => keyOf(row) === pending.key);
+    const index = found < 0 ? 0 : found;
+    const row = rows[index];
+    if (row) {
       focusHandle(
         scroller,
-        pending.key,
+        keyOf(row),
         () => handle.api.virtual.scrollToIndex(index),
         SWITCH_FOCUS_FRAMES,
       );
@@ -1374,7 +1370,7 @@ function GridFrame({ children, rail, keepRow, ...props }: GridFrameProps) {
           labelOf,
           keyOf,
           switchOrder: (row: GridRow) => {
-            switching.current = { key: keyOf(row), from: resetKey, pages: 0 };
+            switching.current = { key: keyOf(row), from: resetKey };
             props.onReorderSwitch?.(row);
           },
           update,
@@ -1392,7 +1388,6 @@ function GridFrame({ children, rail, keepRow, ...props }: GridFrameProps) {
 interface SwitchingRow {
   key: string;
   from: unknown;
-  pages: number;
 }
 
 // The grid resets its scroll after a sort change and the row mounts only once the virtualizer reaches it, so the scroll and the look-up repeat over a few frames.

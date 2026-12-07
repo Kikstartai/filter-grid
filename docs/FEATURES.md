@@ -53,7 +53,7 @@ The library owns no data access. A client grid is given rows and does everything
 
 - **Header sort.** Click a column the def's `sorts` names to sort by it.
 - **Up to three columns.** Shift+click adds a column, turns it, then removes it; the header shows the direction and the column's place.
-- **Sort control.** A sort select over the def's `sorts`, with Then by and a direction button per column, plus a sort chip.
+- **Sort control.** One Sort button over the def's `sorts`, each field in both directions; with several sorts its menu lists them, each with a ✕, and Default sort returns to the def's default sort. A sort chip reads the sort.
 - **Default order.** One to three columns; Reset and every fallback return to it.
 - **Stable order.** In memory the row key breaks ties; on a server grid the application's paging decides.
 - **Manual order.** Sort by the order users drag rows into (see Rows).

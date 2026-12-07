@@ -165,6 +165,48 @@ test.describe("the Sort button and the header", () => {
   });
 });
 
+test.describe("Default sort", () => {
+  test("after a second sort, Default sort puts back the def's sort", async ({
+    page,
+  }) => {
+    await openGrid(page, "/orders");
+    await sortButton(page).click();
+    await expect(page.locator("[data-sort-reset]")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await headerSort(page, "total").click({ modifiers: ["Shift"] });
+    await expect.poll(() => sortParam(page)).toBe("created_at.desc,total.desc");
+    await sortButton(page).click();
+    await page.locator("[data-sort-reset]").click();
+    await expect.poll(() => sortParam(page)).toBeNull();
+    await expect(headerSort(page, "created_at")).toHaveAttribute(
+      "data-sorted",
+      "desc",
+    );
+    await expect(sortButton(page).locator("[data-sort-more]")).toHaveCount(0);
+  });
+
+  for (const width of [800, 375]) {
+    test(`at ${width}px the Default sort item is not clipped`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await openGrid(
+        page,
+        "/orders?layout=table&sort=created_at.desc,total.asc",
+      );
+      await sortButton(page).click();
+      const item = page.locator("[data-sort-reset]");
+      await item.scrollIntoViewIfNeeded();
+      await expect(item).toBeInViewport({ ratio: 1 });
+      const text = item.locator("bdi");
+      await expect(text).toHaveText("Default sort");
+      expect(
+        await text.evaluate((node) => node.scrollWidth <= node.clientWidth),
+      ).toBe(true);
+    });
+  }
+});
+
 test.describe("the Group button", () => {
   test("journey 4: group by Status, then by Region, and the List layout has no Group button", async ({
     page,

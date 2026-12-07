@@ -95,6 +95,7 @@
   "sorted-by": "Gesorteer volgens",
   "sort-remove": "Verwyder {label} uit die sortering",
   "sort-choices": "Sorteer volgens",
+  "default-sort": "Verstek-sortering",
   "group-button": "{count, plural, =0 {Groepeer} one {Groepeer: {label}} other {Groepeer: {label} › {then}}}",
   "group-none": "Geen",
   "group-by-column": "Groepeer volgens hierdie kolom",

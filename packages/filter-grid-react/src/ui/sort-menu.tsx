@@ -15,6 +15,7 @@ import {
 
 import {
   getFieldLabel,
+  isDefaultSort,
   listOfferedSorts,
   type BaseFieldDef,
   type Sort,
@@ -38,6 +39,7 @@ import { useFormat, type MessageKey } from "./messages.tsx";
 
 const DIRECTIONS: SortDirection[] = ["asc", "desc"];
 const REMOVE_PREFIX = "remove:";
+const RESET_SORT = "reset-sort";
 
 function toEntryValue(sort: Sort): string {
   return `${sort.field}:${sort.direction}`;
@@ -152,6 +154,23 @@ function SortChoices({ fields, sorts }: SortChoicesProps) {
   );
 }
 
+export function DefaultSortItem() {
+  const format = useFormat();
+  const { def } = useFilterGridMeta();
+  const query = useQueryState();
+  if (isDefaultSort(def, query.sort)) {
+    return null;
+  }
+  return (
+    <>
+      <MenuSeparator />
+      <MenuItem value={RESET_SORT} data-sort-reset="">
+        <bdi className="qg-menu-item-text">{format("default-sort")}</bdi>
+      </MenuItem>
+    </>
+  );
+}
+
 export function SortMenu() {
   const format = useFormat();
   const { def } = useFilterGridMeta();
@@ -167,6 +186,9 @@ export function SortMenu() {
   const extra = query.sort.length - 1;
   const entry = formatSortEntry(format, def, lead);
   const run = (value: string) => {
+    if (value === RESET_SORT) {
+      dispatch({ type: "resetSort" });
+    }
     if (value.startsWith(REMOVE_PREFIX)) {
       dispatch({
         type: "removeSort",
@@ -197,6 +219,7 @@ export function SortMenu() {
       <MenuContent align="start" data-part="sort-menu">
         <SortedList sorts={query.sort} />
         <SortChoices fields={fields} sorts={query.sort} />
+        <DefaultSortItem />
       </MenuContent>
     </Menu>
   );

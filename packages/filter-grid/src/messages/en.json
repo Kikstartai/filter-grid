@@ -95,6 +95,7 @@
   "sorted-by": "Sorted by",
   "sort-remove": "Remove {label} from the sort",
   "sort-choices": "Sort by",
+  "default-sort": "Default sort",
   "group-button": "{count, plural, =0 {Group} one {Group: {label}} other {Group: {label} › {then}}}",
   "group-none": "None",
   "group-by-column": "Group by this column",

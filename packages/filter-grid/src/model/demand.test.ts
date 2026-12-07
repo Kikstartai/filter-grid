@@ -63,6 +63,7 @@ describe("a row store", () => {
     await settle();
     expect(calls.pages).toBe(1);
     leave();
+    await settle();
     query.dispatch(OPEN);
     await settle();
     expect(calls.pages).toBe(1);
@@ -99,6 +100,29 @@ describe("a row store", () => {
     rows.subscribe(never);
     await settle();
     expect(asked).toBe(2);
+  });
+
+  test("a reader handed over in the same tick, as one layout replaces another, keeps the load in flight", async () => {
+    let aborted = 0;
+    let asked = 0;
+    const source = createTestSource(CAPABILITIES, {
+      fetchPage: (_query, _limit, signal) => {
+        asked += 1;
+        return new Promise((_resolve, reject) => {
+          signal.addEventListener("abort", () => {
+            aborted += 1;
+            reject(new DOMException("aborted", "AbortError"));
+          });
+        });
+      },
+    });
+    const query = createQueryStore(TEST_DEF, CAPABILITIES, BASE);
+    const rows = createRowStore(query, source, 50);
+    rows.subscribe(never)();
+    rows.subscribe(never);
+    await settle();
+    expect(aborted).toBe(0);
+    expect(asked).toBe(1);
   });
 });
 

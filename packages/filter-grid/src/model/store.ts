@@ -33,7 +33,7 @@ export function subscribeOnDemand(
   return (listener) => {
     const unsubscribe = subscribe(listener);
     readers += 1;
-    if (readers === 1) {
+    if (readers === 1 && !stop) {
       stop = start();
     }
     let left = false;
@@ -44,10 +44,13 @@ export function subscribeOnDemand(
       left = true;
       unsubscribe();
       readers -= 1;
-      if (readers === 0) {
-        stop?.();
-        stop = null;
-      }
+      // React drops one layout's subscription before the next layout's arrives in the same commit, so the stop waits a microtask and a hand-over keeps the load in flight.
+      queueMicrotask(() => {
+        if (readers === 0 && stop) {
+          stop();
+          stop = null;
+        }
+      });
     };
   };
 }

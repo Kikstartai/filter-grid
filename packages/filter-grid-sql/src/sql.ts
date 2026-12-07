@@ -415,10 +415,20 @@ export function printCountSql(def: SqlGridDef, count: CountQuery): SqlQuery {
   const params = new Params();
   const where = printWhere(def, count.where, params);
   return {
-    text:
-      count.cap === null
-        ? `SELECT count(*)::float8 AS count FROM ${from(def)}${where}`
-        : `SELECT count(*)::int AS count FROM (SELECT 1 FROM ${from(def)}${where} LIMIT ${count.cap + 1}) bounded`,
+    text: `SELECT count(*)::float8 AS count FROM ${from(def)}${where}`,
+    values: params.values,
+  };
+}
+
+// An export counts one row past its limit, enough to know it is too large without counting every row.
+export function printExportCountSql(
+  def: SqlGridDef,
+  exported: ExportQuery,
+): SqlQuery {
+  const params = new Params();
+  const where = printWhere(def, exported.count.where, params);
+  return {
+    text: `SELECT count(*)::float8 AS count FROM (SELECT 1 FROM ${from(def)}${where} LIMIT ${exported.rows.limit + 1}) bounded`,
     values: params.values,
   };
 }
@@ -430,7 +440,7 @@ interface LaneWhere {
 
 function printLaneWhere(
   def: SqlGridDef,
-  query: LaneCountsQuery | LaneRowsQuery,
+  query: LaneRowsQuery,
   params: Params,
 ): LaneWhere {
   const lane = requireField(def, query.lane);
@@ -473,9 +483,10 @@ export function printLaneCountsSql(
   counts: LaneCountsQuery,
 ): SqlQuery {
   const params = new Params();
-  const { lanes, where } = printLaneWhere(def, counts, params);
+  const lane = column(requireField(def, counts.lane).key);
+  const where = whereClause(printClauses(def, counts.where, params));
   return {
-    text: `SELECT l.lane::text AS lane, (SELECT count(*)::float8 FROM ${from(def)}${where}) AS count FROM unnest(${lanes}) AS l(lane)`,
+    text: `SELECT ${lane}::text AS lane, count(*)::float8 AS count FROM ${from(def)}${where} GROUP BY ${lane}`,
     values: params.values,
   };
 }

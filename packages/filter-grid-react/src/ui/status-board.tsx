@@ -70,7 +70,7 @@ type BoardHandle = PrimitiveHandle<typeof board>;
 interface BoardLane {
   id: string;
   label: string;
-  count?: number | null;
+  count: number | null;
   rows: GridRow[];
   hasNext: boolean;
   onEndReached: () => void;
@@ -192,12 +192,12 @@ interface LaneCardsProps extends LaneContent {
 }
 
 interface LaneCountProps {
-  count: number | null | undefined;
+  count: number | null;
 }
 
 function LaneCount({ count }: LaneCountProps) {
   const locale = useLocale();
-  if (count === null || count === undefined) {
+  if (count === null) {
     return null;
   }
   return <bdi>{formatCount(count, locale)}</bdi>;

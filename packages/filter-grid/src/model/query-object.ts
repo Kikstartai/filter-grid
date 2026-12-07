@@ -82,10 +82,8 @@ export interface RowsQuery {
   limit: number;
 }
 
-// Only an export caps its count, at the ceiling, so a source that can bound a count learns the rows are too many without counting them all.
 export interface CountQuery {
   where: Condition;
-  cap: number | null;
 }
 
 export interface LaneCountsQuery {
@@ -193,7 +191,7 @@ export function buildCountQuery(
   def: BaseGridDef,
   query: QueryState,
 ): CountQuery {
-  return { where: readWhere(def, query), cap: null };
+  return { where: readWhere(def, query) };
 }
 
 interface LaneWhere {
@@ -385,7 +383,7 @@ export function buildExportQuery(
   const where = readWhere(def, query);
   const kept = Math.max(0, Math.min(Math.trunc(ceiling), EXPORT_CEILING));
   return {
-    count: { where, cap: kept },
+    count: { where },
     rows: {
       where,
       order: listOrderTerms(def, query),

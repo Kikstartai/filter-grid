@@ -1,5 +1,4 @@
 import {
-  buildCountQuery,
   buildExportQuery,
   buildFacetsQuery,
   buildGroupsQuery,
@@ -48,7 +47,8 @@ import {
 } from "@kikstart/filter-grid";
 
 import {
-  printCountSql,
+  buildCountSql,
+  printExportCountSql,
   printExportSql,
   printFacetSql,
   printGroupSql,
@@ -115,7 +115,7 @@ export async function getGridCount(
   signal?: AbortSignal,
 ): Promise<number> {
   const [row] = await execute<{ count: number }>(
-    printCountSql(def, buildCountQuery(def, query)),
+    buildCountSql(def, query),
     signal,
   );
   return Number(row.count);
@@ -340,7 +340,7 @@ async function exportCsv(
 ): Promise<string> {
   const exported = buildExportQuery(def, query, columns, ceiling);
   const [counted] = await execute<{ count: number }>(
-    printCountSql(def, exported.count),
+    printExportCountSql(def, exported),
     signal,
   );
   const refused = validateExportCount(exported, Number(counted.count));

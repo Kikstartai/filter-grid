@@ -6,37 +6,47 @@ import {
   type ResourceState,
 } from "./query-resource.ts";
 import { listFacetFields, type BaseFieldDef } from "./grid-def.ts";
+import type { QueryState } from "./query-state.ts";
 import type { QueryStore } from "./query-store.ts";
 
 export type CountState = ResourceState<number | null>;
 export type TotalState = ResourceState<TotalResult[]>;
 export type FacetState = ResourceState<FacetCount[]>;
 
-type ResourceStore<R> = Pick<
-  QueryResource<R>,
-  "getState" | "subscribe" | "reload"
->;
+export type CountStore = QueryResource<number | null>;
 
-export type CountStore = ResourceStore<number | null>;
+export type TotalStore = QueryResource<TotalResult[]>;
 
-export type TotalStore = ResourceStore<TotalResult[]>;
-
-export interface FacetStore extends ResourceStore<FacetCount[]> {
+export interface FacetStore extends QueryResource<FacetCount[]> {
   watch: (field: string) => () => void;
 }
 
 // A feature whose function the application left out asks for nothing.
+function createFeatureResource<R>(
+  store: QueryStore,
+  supplied: boolean,
+  fetch: (query: QueryState, signal: AbortSignal) => Promise<R>,
+  empty: R,
+  after?: ResourceGate,
+): QueryResource<R> {
+  return createQueryResource<R>(
+    store,
+    async (query, signal) => (supplied ? fetch(query, signal) : empty),
+    { initial: empty, after },
+  );
+}
+
 export function createCountStore(
   store: QueryStore,
   source: DataSource,
   after?: ResourceGate,
 ): CountStore {
-  const supplied = source.features.count;
-  return createQueryResource<number | null>(
+  return createFeatureResource<number | null>(
     store,
-    async (query, signal) =>
-      supplied ? source.fetchCount(query, signal) : null,
-    { initial: null, after },
+    source.features.count,
+    source.fetchCount,
+    null,
+    after,
   );
 }
 
@@ -45,12 +55,12 @@ export function createTotalStore(
   source: DataSource,
   after?: ResourceGate,
 ): TotalStore {
-  const supplied = source.features.totals;
-  return createQueryResource<TotalResult[]>(
+  return createFeatureResource(
     store,
-    async (query, signal) =>
-      supplied ? source.fetchTotals(query, signal) : [],
-    { initial: [], after },
+    source.features.totals,
+    source.fetchTotals,
+    [],
+    after,
   );
 }
 
@@ -88,9 +98,7 @@ export function createFacetStore(
     { initial: [], keepResult: true, after },
   );
   return {
-    getState: resource.getState,
-    subscribe: resource.subscribe,
-    reload: resource.reload,
+    ...resource,
     watch: (field) => {
       const known = watched.get(field) ?? 0;
       watched.set(field, known + 1);

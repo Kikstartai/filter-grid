@@ -15,7 +15,7 @@ The library owns no data access. A client grid is given rows and does everything
 - **Options and lookups.** A choice field takes its values from options, or from a lookup that loads them through the application's `options` function as you type.
 - **Count.** How many rows match, as the application's count function answers it; the ready-made sources count exactly.
 - **Totals.** Sums of chosen number fields over every matching row, live.
-- **Facets.** Each value of a field with options, with its count and sums under the other filters, live. Only the fields a panel shows are counted.
+- **Facets.** Each value of a field with options, with its count and sums under the other filters, live; a list field's values filter but are never counted. Only the fields a panel shows are counted.
 - **Grouping.** Group the grid by a choice or text field, up to 200 groups, with live counts and sums; a server grid counts, orders and keeps the largest groups in the database.
 - **Two-level grouping.** Group by two fields, such as Status then Channel; both levels are one live read.
 - **Averages.** Every total also shows its average, the sum over the row count, in the totals row and in every group header; money stays money.
@@ -39,7 +39,7 @@ The library owns no data access. A client grid is given rows and does everything
 - **Header filters.** A field in the def's `filters` opens its filter from its header, in a popover.
 - **"+ Add".** Lists the filter defs parked with `initialHidden`; picking one shows its control, removing a control clears its filter, and an active filter keeps its control.
 - **Chips.** Each filter and the sort read as a sentence; remove one value, one filter, the sort or everything.
-- **Facet panel.** Click a value to filter by it, with its count beside it.
+- **Facet panel.** Click a value to filter by it, with its count beside it (none on a list field).
 - **Lookup picker.** A combobox with chips that loads its options through the application.
 - **Operator changes keep the value.** Between 5 and 9 turned into greater than keeps greater than 5.
 - **A URL the def cannot hold falls back.** An unknown field, an operator its filter type does not take, or a bad value is rewritten to the default query.

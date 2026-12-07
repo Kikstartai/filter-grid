@@ -281,7 +281,6 @@ export function buildTotalsQuery(
   return { where: readWhere(def, query), sums: listSums(def) };
 }
 
-// A facet request names the counted fields its panels show, kept in the def's order.
 export function listFacetQueryFields(
   def: BaseGridDef,
   fields: string[],
@@ -300,7 +299,8 @@ export function buildFacetsQuery(
   query: QueryState,
   key: string,
 ): FacetsQuery {
-  const field = toBucketKey(def, key);
+  const [counted] = listFacetQueryFields(def, [key]);
+  const field = toBucketKey(def, counted);
   return {
     where: readWhere(def, {
       ...query,

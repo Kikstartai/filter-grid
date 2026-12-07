@@ -8,7 +8,7 @@ import {
   encodeQuery,
   EXPORT_CEILING,
   getGroupQuery,
-  listFacetFields,
+  listCountedFacetFields,
   type Combinator,
   type Filter,
   type GridRow,
@@ -81,7 +81,7 @@ const DEF: SqlGridDef = offerAll({
   ],
 });
 
-const FACET_FIELDS = listFacetFields(DEF).map((field) => field.key);
+const FACET_FIELDS = listCountedFacetFields(DEF).map((field) => field.key);
 
 function createRandom(seed: number): () => number {
   let state = seed;

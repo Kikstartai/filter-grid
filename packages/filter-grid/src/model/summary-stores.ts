@@ -81,6 +81,9 @@ export function createFacetStore(
 ): FacetStore {
   const supplied = source.features.facets;
   const watched = new Map<string, number>();
+  const countedFields = new Set(
+    listCountedFacetFields(store.def).map((field) => field.key),
+  );
   const resource = createQueryResource<FacetCount[]>(
     store,
     async (query, signal) => {
@@ -98,7 +101,7 @@ export function createFacetStore(
     watch: (field) => {
       const known = watched.get(field) ?? 0;
       watched.set(field, known + 1);
-      if (known === 0) {
+      if (known === 0 && countedFields.has(field)) {
         resource.reload();
       }
       return () => {

@@ -559,19 +559,20 @@ test.describe("ready-made cells", () => {
 });
 
 test.describe("the memory grid", () => {
-  test("the labels facet counts each label by the rows that carry it", async ({
+  test("the labels facet filters by a label and counts none", async ({
     page,
   }) => {
     await openGrid(page, "/memory");
     const labels = page.locator('[data-part=facet-panel][aria-label="Labels"]');
-    const bug = labels.locator('[data-facet="bug"] [data-facet-count]');
-    await expect(bug).toHaveText(/\d/);
-    const counted = digits((await bug.textContent()) ?? "");
-    expect(counted).toBeGreaterThan(0);
-    await openGrid(page, "/memory?f.labels.in=bug");
-    await expect(page.locator("[data-count]")).toHaveAttribute(
-      "data-count",
-      String(counted),
+    await expect(labels.locator("[data-facet-count]").first()).toHaveText("");
+    await expect(labels).toContainText(
+      "This grid does not count these values.",
+    );
+    await labels.locator('[data-facet="bug"]').click();
+    await expect(page).toHaveURL(/f\.labels\.in=bug/);
+    await expect(labels.locator('[data-facet="bug"]')).toHaveAttribute(
+      "aria-pressed",
+      "true",
     );
   });
 

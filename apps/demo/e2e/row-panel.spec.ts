@@ -45,7 +45,7 @@ test.describe("the row panel on /orders", () => {
     await expect(page).toHaveURL(/[?&]row=[0-9a-f-]{36}/);
     await expect(page.locator("[data-open-row]")).toHaveCount(1);
     expect(Math.round(await panelWidth(page))).toBe(420);
-    await expect(panel(page).locator("[data-panel-field]")).toHaveCount(13);
+    await expect(panel(page).locator("[data-panel-field]")).toHaveCount(12);
     await expect(
       panel(page).locator('[data-panel-field="customer_name"]'),
     ).toBeVisible();
@@ -196,6 +196,19 @@ test.describe("the row panel on /orders", () => {
     await openGrid(page, "/orders?layout=table");
     const order = await openFirstRow(page);
     await expect(panel(page)).toHaveAttribute("data-cover", "");
+    expect(
+      await panel(page)
+        .locator("[data-panel-field] dt")
+        .first()
+        .evaluate((field) => {
+          const box = field.getBoundingClientRect();
+          const top = document.elementFromPoint(
+            box.x + box.width / 2,
+            box.y + box.height / 2,
+          );
+          return top?.closest("[data-part=row-panel]") !== null;
+        }),
+    ).toBe(true);
     await button(page, "close").click();
     await expect(panel(page)).toHaveCount(0);
     await expect(orderCell(page, 0)).toHaveText(order);

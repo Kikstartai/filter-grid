@@ -203,6 +203,6 @@ export const ORDERS_GRID_DEF = {
         "note",
       ],
     },
-    { label: "Customer", fields: ["customer_name", "region", "customer_id"] },
+    { label: "Customer", fields: ["customer_name", "region"] },
   ],
 } satisfies BaseGridDef;

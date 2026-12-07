@@ -10,7 +10,7 @@ import type { Filter } from "./query-state.ts";
 import { createMemoryDataSource } from "./memory-source.fixture.ts";
 
 import { TEST_GRID_DEF } from "./fields.fixture.ts";
-import { toQueryString, type UrlValues } from "./url-state.ts";
+import { encodeView, toQueryString, type UrlValues } from "./url-state.ts";
 import { createUrlSync } from "./url-sync.ts";
 
 const DEF = TEST_GRID_DEF;
@@ -128,5 +128,41 @@ describe("createUrlSync", () => {
     sync.navigate("f.status.in=done");
     expect(replaced()).toBe(1);
     expect(store.getQuery().filters).toEqual([statusFilter(["done"])]);
+  });
+});
+
+describe("the open row in the URL", () => {
+  test("opening pushes row, following replaces it and closing pushes its removal", () => {
+    const { store, written } = createHarness();
+    store.setOpenRow("7");
+    store.setOpenRow("8", "replace");
+    store.setOpenRow(null);
+    expect(written).toEqual([
+      { queryString: "row=7", history: "push" },
+      { queryString: "row=8", history: "replace" },
+      { queryString: "", history: "push" },
+    ]);
+  });
+
+  test("a navigation enters the open row, and Back to no row closes it", () => {
+    const { store, sync } = createHarness();
+    sync.navigate("row=7");
+    expect(store.getOpenRow()).toBe("7");
+    sync.navigate("");
+    expect(store.getOpenRow()).toBeNull();
+  });
+
+  test("the open row stays through a filter change and is never part of a saved view", () => {
+    const { store } = createHarness();
+    store.setOpenRow("7");
+    store.dispatch(setStatus(["open"]));
+    expect(store.getOpenRow()).toBe("7");
+    expect(encodeView(store)).toBe("f.status.in=open");
+  });
+
+  test("a row opens in Edit mode too", () => {
+    const { store } = createHarness(true);
+    store.setOpenRow("7");
+    expect(store.getOpenRow()).toBe("7");
   });
 });

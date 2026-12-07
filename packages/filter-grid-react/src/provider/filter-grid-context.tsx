@@ -15,12 +15,14 @@ import type {
   GroupStore,
   HistoryWrite,
   LabelStore,
+  OpenRowStore,
   PanelStore,
   QueryAction,
   QueryScope,
   QueryStore,
   RefusalStore,
   RowMove,
+  RowPanelStore,
   SelectionStore,
   Store,
   TotalStore,
@@ -45,6 +47,8 @@ export interface FilterGridState {
   groups: Store<GroupStore | null>;
   refusal: RefusalStore;
   sidebar: PanelStore;
+  rowPanel: RowPanelStore;
+  openRow: OpenRowStore;
 }
 
 export interface FilterGridActions {

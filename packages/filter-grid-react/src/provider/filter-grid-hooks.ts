@@ -32,6 +32,10 @@ import {
   type SavedView,
   type TotalState,
   type BaseFieldDef,
+  type GridRow,
+  type OpenRowState,
+  type RowPanelState,
+  readRowKey,
 } from "@kikstart/filter-grid";
 
 import {
@@ -372,4 +376,47 @@ export function useSidebarState(): SidebarState {
   const { sidebar } = useFilterGridState();
   const open = useStoreValue(sidebar.subscribe, sidebar.getOpen);
   return { open, setOpen: sidebar.setOpen };
+}
+
+export interface RowPanelModel {
+  size: RowPanelState;
+  open: OpenRowState;
+  openRow: (key: string) => void;
+  followRow: (key: string) => void;
+  close: () => void;
+  setWidth: (width: number) => void;
+  setExpanded: (expanded: boolean) => void;
+}
+
+export function useRowPanel(): RowPanelModel {
+  const { rowPanel, openRow, query } = useFilterGridState();
+  const size = useStoreValue(rowPanel.subscribe, rowPanel.get);
+  const open = useStoreValue(openRow.subscribe, openRow.getState);
+  return {
+    size,
+    open,
+    openRow: (key) => query.setOpenRow(key, "push"),
+    followRow: (key) => query.setOpenRow(key, "replace"),
+    close: () => query.setOpenRow(null, "push"),
+    setWidth: rowPanel.setWidth,
+    setExpanded: rowPanel.setExpanded,
+  };
+}
+
+// While a row panel is mounted it is where every layout opens a row; otherwise the application's own handler is.
+export function useRowOpener(
+  onRowOpen: ((row: GridRow) => void) | undefined,
+): ((row: GridRow) => void) | undefined {
+  const { rowPanel, query } = useFilterGridState();
+  const { def } = useFilterGridMeta();
+  const size = useStoreValue(rowPanel.subscribe, rowPanel.get);
+  if (size.mounted === 0) {
+    return onRowOpen;
+  }
+  return (row) => query.setOpenRow(readRowKey(def, row), "push");
+}
+
+export function useOpenRowKey(): string | null {
+  const { query } = useFilterGridState();
+  return useStoreValue(query.subscribe, query.getOpenRow);
 }

@@ -44,9 +44,13 @@ import { createMemorySource } from "@kikstart/filter-grid/memory";
 import {
   createColumnStore,
   createLocalStoragePersistence,
+  createOpenRowStore,
   createPanelStore,
+  createRowPanelStore,
   type ColumnPersistence,
   type PanelPersistence,
+  type RowPanelPersistence,
+  type RowPanelSize,
 } from "@kikstart/filter-grid";
 import { FormatProvider } from "../ui/messages.tsx";
 import { createSavedViewStore } from "@kikstart/filter-grid";
@@ -86,6 +90,7 @@ interface GridProviderProps {
   columnPersistence?: ColumnPersistence;
   viewPersistence?: ViewPersistence;
   sidebarPersistence?: PanelPersistence;
+  rowPanelPersistence?: RowPanelPersistence;
   messages?: PartialMessages;
   locale?: string;
   currency?: string;
@@ -145,6 +150,7 @@ function createGridStores(
     completeRequired(props, source),
     editable.length > 0,
     defaultLayout,
+    initial.row,
   );
   const persistence =
     props.columnPersistence ??
@@ -181,6 +187,13 @@ function createGridStores(
       props.sidebarPersistence ??
         createLocalStoragePersistence<boolean>(`filter-grid:${def.id}:sidebar`),
     ),
+    rowPanel: createRowPanelStore(
+      props.rowPanelPersistence ??
+        createLocalStoragePersistence<RowPanelSize>(
+          `filter-grid:${def.id}:row-panel`,
+        ),
+    ),
+    openRow: createOpenRowStore(query, rows, source),
   };
 }
 
@@ -293,12 +306,13 @@ function useGridSession(
 }
 
 function useSavedViewsRestore({ value }: GridSession): void {
-  const { columns, views, query, sidebar } = value.state;
+  const { columns, views, query, sidebar, rowPanel } = value.state;
 
   useEffect(() => {
     restoreSavedViews(query, columns, views).catch(ignoreFailure);
     sidebar.restore().catch(ignoreFailure);
-  }, [query, columns, views, sidebar]);
+    rowPanel.restore().catch(ignoreFailure);
+  }, [query, columns, views, sidebar, rowPanel]);
 }
 
 export function FilterGridProvider(props: FilterGridProviderProps) {

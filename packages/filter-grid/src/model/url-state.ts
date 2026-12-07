@@ -19,6 +19,7 @@ import type { QueryState } from "./query-state.ts";
 
 const LAYOUT_KEY: QueryKey = { name: "layout", repeated: false };
 const EDIT_KEY: QueryKey = { name: "edit", repeated: false };
+const ROW_KEY: QueryKey = { name: "row", repeated: false };
 const EDIT_ON = "1";
 
 export type UrlValues = Record<string, string | string[] | null>;
@@ -27,10 +28,11 @@ export interface UrlState {
   query: QueryState;
   layout: GridLayout;
   edit: boolean;
+  row: string | null;
 }
 
 function listUrlKeys(capabilities: DataSourceCapabilities): QueryKey[] {
-  return [...listQueryKeys(capabilities), LAYOUT_KEY, EDIT_KEY];
+  return [...listQueryKeys(capabilities), LAYOUT_KEY, EDIT_KEY, ROW_KEY];
 }
 
 function urlName(key: QueryKey, prefix: string): string {
@@ -105,7 +107,8 @@ export function readUrlState(
     edit ? EDIT_LAYOUT : defaultLayout,
   );
   const query = normalizeQuery(def, capabilities, decodeQuery(def, params));
-  return normalizeEdit({ query, layout, edit });
+  const row = params.get(ROW_KEY.name) || null;
+  return normalizeEdit({ query, layout, edit, row });
 }
 
 export function toUrlValues(
@@ -121,6 +124,9 @@ export function toUrlValues(
   }
   if (state.edit) {
     params.set(EDIT_KEY.name, EDIT_ON);
+  }
+  if (state.row !== null) {
+    params.set(ROW_KEY.name, state.row);
   }
   return Object.fromEntries(
     listUrlKeys(capabilities).map((key) => [
@@ -147,10 +153,11 @@ export function readStoreState(query: QueryStore): UrlState {
     query: query.getQuery(),
     layout: query.getLayout(),
     edit: query.getEdit(),
+    row: query.getOpenRow(),
   };
 }
 
-// What a saved view holds: the query and the layout, never Edit mode, against the fixed default so a view keeps its layout when the application's default changes.
+// What a saved view holds: the query and the layout, never Edit mode or the open row, against the fixed default so a view keeps its layout when the application's default changes.
 export function encodeViewState(
   def: BaseGridDef,
   capabilities: DataSourceCapabilities,
@@ -160,7 +167,7 @@ export function encodeViewState(
   return encodeUrlState(
     def,
     capabilities,
-    { query, layout, edit: false },
+    { query, layout, edit: false, row: null },
     DEFAULT_LAYOUT,
   );
 }

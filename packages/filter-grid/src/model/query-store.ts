@@ -36,6 +36,8 @@ export interface QueryStore {
   getHistoryWrite: () => HistoryWrite;
   getEdit: () => boolean;
   setEdit: (edit: boolean) => void;
+  getOpenRow: () => string | null;
+  setOpenRow: (row: string | null, historyWrite?: HistoryWrite) => void;
   subscribe: (listener: () => void) => () => void;
   dispatch: (action: QueryAction) => void;
   setLayout: (layout: GridLayout, historyWrite?: HistoryWrite) => void;
@@ -44,6 +46,7 @@ export interface QueryStore {
     layout?: GridLayout,
     historyWrite?: HistoryWrite,
     edit?: boolean,
+    row?: string | null,
   ) => void;
 }
 
@@ -71,6 +74,7 @@ function resolveHistoryWrite(action: QueryAction): HistoryWrite {
 
 interface QueryStoreState extends EditModeState {
   historyWrite: HistoryWrite;
+  row: string | null;
 }
 
 export interface EditModeState {
@@ -128,6 +132,7 @@ export function createQueryStore(
   complete: QueryCompletion = keepQuery,
   editable = true,
   defaultLayout: GridLayout = DEFAULT_LAYOUT,
+  initialRow: string | null = null,
 ): QueryStore {
   const store = createStore<QueryStoreState>(
     normalizeEdit(
@@ -136,6 +141,7 @@ export function createQueryStore(
         layout: initialLayout,
         historyWrite: "replace",
         edit: initialEdit,
+        row: initialRow,
       },
       editable,
     ),
@@ -150,7 +156,8 @@ export function createQueryStore(
     const same =
       next.query === current.query &&
       next.layout === current.layout &&
-      next.edit === current.edit;
+      next.edit === current.edit &&
+      next.row === current.row;
     if (!same) {
       store.set(next);
     }
@@ -166,6 +173,12 @@ export function createQueryStore(
     setEdit: (edit) => {
       if (edit !== store.get().edit) {
         change({ edit, historyWrite: "push" });
+      }
+    },
+    getOpenRow: () => store.get().row,
+    setOpenRow: (row, historyWrite = "push") => {
+      if (row !== store.get().row) {
+        change({ row, historyWrite });
       }
     },
     subscribe: store.subscribe,
@@ -190,6 +203,7 @@ export function createQueryStore(
       layout = store.get().layout,
       historyWrite = "replace",
       edit = store.get().edit,
+      row = store.get().row,
     ) => {
       change({
         query: reuseQuery(
@@ -199,6 +213,7 @@ export function createQueryStore(
         layout,
         historyWrite,
         edit,
+        row,
       });
     },
   };

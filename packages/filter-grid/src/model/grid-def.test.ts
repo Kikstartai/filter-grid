@@ -14,6 +14,7 @@ import {
   isRangeType,
   listSearchFields,
   isFieldKey,
+  listPanelSections,
   listTotalFields,
   resolveMaxValues,
   type BaseFieldDef,
@@ -208,5 +209,40 @@ describe("the parts of a grid def", () => {
     ).toBe(false);
     expect(resolveMaxValues(field({}))).toBe(DEFAULT_MAX_VALUES);
     expect(resolveMaxValues(field({ maxValues: 3 }))).toBe(3);
+  });
+});
+
+describe("the row panel's sections", () => {
+  test("without panel sections, every field shows in one unnamed section", () => {
+    expect(listPanelSections(TEST_DEF)).toEqual([
+      { label: null, fields: TEST_DEF.fields },
+    ]);
+  });
+
+  test("panel sections pick and order the fields, each section with its label", () => {
+    const [first, second] = TEST_DEF.fields;
+    const def = {
+      ...TEST_DEF,
+      panel: [{ fields: [second.key] }, { label: "more", fields: [first.key] }],
+    };
+    expect(listPanelSections(def)).toEqual([
+      { label: null, fields: [second] },
+      { label: "more", fields: [first] },
+    ]);
+  });
+
+  test("a panel key naming no field, or named twice, is refused", () => {
+    const key = TEST_DEF.fields[0].key;
+    const cases: [string[], string][] = [
+      [["nope"], "nope"],
+      [[key, key], key],
+    ];
+    for (const [fields, field] of cases) {
+      const problem = validateGridDef({ ...TEST_DEF, panel: [{ fields }] });
+      expect(problem).toEqual({
+        code: "invalid_panel_field",
+        params: { grid: "things", field },
+      });
+    }
   });
 });

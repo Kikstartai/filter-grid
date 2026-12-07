@@ -129,6 +129,7 @@ export {
   listTotalFields,
   getReorderField,
   listReadFields,
+  listPanelSections,
   getSortField,
   isManualOrderField,
   resolveMaxValues,
@@ -141,6 +142,8 @@ export {
   type BaseGridDef,
   type FilterControl,
   type FilterDef,
+  type PanelSection,
+  type PanelSectionDef,
   type GridRow,
   type GridValue,
   type SortDirection,
@@ -657,6 +660,24 @@ export {
   type PanelPersistence,
   type PanelStore,
 } from "./model/panel-state.ts";
+export {
+  createRowPanelStore,
+  resolveRowPanelWidth,
+  ROW_PANEL_MAX_SHARE,
+  ROW_PANEL_MIN_WIDTH,
+  ROW_PANEL_WIDE_WIDTH,
+  ROW_PANEL_WIDTH,
+  type RowPanelPersistence,
+  type RowPanelSize,
+  type RowPanelState,
+  type RowPanelStore,
+} from "./model/row-panel-state.ts";
+export {
+  createOpenRowStore,
+  type OpenRowState,
+  type OpenRowStatus,
+  type OpenRowStore,
+} from "./model/open-row.ts";
 export {
   createSavedViewStore,
   type SavedViewsState,

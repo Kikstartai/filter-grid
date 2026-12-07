@@ -99,18 +99,45 @@ export interface Sort {
   direction: SortDirection;
 }
 
+export interface PanelSectionDef {
+  label?: string;
+  fields: string[];
+}
+
+export interface PanelSection<F extends BaseFieldDef = BaseFieldDef> {
+  label: string | null;
+  fields: F[];
+}
+
 export interface BaseGridDef<F extends BaseFieldDef = BaseFieldDef> {
   id: string;
   fields: F[];
   filters?: (string | FilterDef)[];
   sorts?: string[];
   groups?: string[];
+  panel?: PanelSectionDef[];
   defaultSort: Sort[];
   laneField?: string;
   totalFields?: string[];
   searchFields?: string[];
   reorderField?: string;
   key?: string;
+}
+
+// Without panel sections the row panel shows every field, hidden ones included, in one section.
+export function listPanelSections<F extends BaseFieldDef>(
+  def: BaseGridDef<F>,
+): PanelSection<F>[] {
+  if (!def.panel) {
+    return [{ label: null, fields: def.fields }];
+  }
+  return def.panel.map((section) => ({
+    label: section.label ?? null,
+    fields: section.fields.flatMap((key) => {
+      const field = getField(def, key);
+      return field ? [field] : [];
+    }),
+  }));
 }
 
 export const DEFAULT_KEY_FIELD = "id";

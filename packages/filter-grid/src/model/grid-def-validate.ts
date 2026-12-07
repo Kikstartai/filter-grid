@@ -97,7 +97,7 @@ function findInvalidControl(def: BaseGridDef): FilterDef | undefined {
   });
 }
 
-// Every source checks its def here once, when it is made: each field key against the one rule, then the search fields, whose every word a source matches against one field at a time, by contains on text and by equality on a number, then the group fields, then each filter's control.
+// Every source checks its def here once, when it is made: each field key against the one rule, then the search fields, whose every word a source matches against one field at a time, by contains on text and by equality on a number, then the group fields, then the panel's fields, then each filter's control.
 export function validateGridDef(def: BaseGridDef): Problem | null {
   const named = def.fields.find((field) => !isFieldKey(field.key));
   if (named) {
@@ -116,6 +116,12 @@ export function validateGridDef(def: BaseGridDef): Problem | null {
     findInvalidKey(def, groups, isGroupField) ?? findRepeatedKey(groups);
   if (ungroupable !== undefined) {
     return toFieldProblem(def, "invalid_group_field", ungroupable);
+  }
+  const shown = (def.panel ?? []).flatMap((section) => section.fields);
+  const unshown =
+    findInvalidKey(def, shown, () => true) ?? findRepeatedKey(shown);
+  if (unshown !== undefined) {
+    return toFieldProblem(def, "invalid_panel_field", unshown);
   }
   const misdrawn = findInvalidControl(def);
   if (misdrawn !== undefined) {

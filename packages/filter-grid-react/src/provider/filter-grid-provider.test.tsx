@@ -218,6 +218,66 @@ describe("the provider on the server", () => {
   });
 });
 
+describe("the default layout", () => {
+  function captureDefault(queryString?: string): FilterGridState {
+    const states: FilterGridState[] = [];
+    function Capture() {
+      states.push(useFilterGridState());
+      return null;
+    }
+    renderToStaticMarkup(
+      <FilterGridProvider
+        def={DEF}
+        rows={TEST_ROWS}
+        defaultLayout="list"
+        queryString={queryString}
+        columnPersistence={NO_PERSISTENCE}
+      >
+        <Capture />
+      </FilterGridProvider>,
+    );
+    return states[0];
+  }
+
+  test("with no layout in the URL the grid opens on the default, and the URL still wins", () => {
+    expect(
+      read(
+        <FilterGridProvider
+          def={DEF}
+          rows={TEST_ROWS}
+          defaultLayout="list"
+          columnPersistence={NO_PERSISTENCE}
+        >
+          <Readout />
+        </FilterGridProvider>,
+      ),
+    ).toEqual({ query: BASE, layout: "list" });
+    expect(captureDefault("layout=table").query.getLayout()).toBe("table");
+  });
+
+  test("switching away from the default writes the layout, and back to it removes it", () => {
+    const { query } = captureDefault();
+    const url: UrlValues = {};
+    createUrlSync(query, (state) =>
+      Object.assign(
+        url,
+        toUrlValues(DEF, CAPABILITIES, state, "", query.defaultLayout),
+      ),
+    ).start();
+    expect(toQueryString(CAPABILITIES, url)).toBe("");
+    query.setLayout("table");
+    expect(toQueryString(CAPABILITIES, url)).toBe("layout=table");
+    expect(encodeStore(query)).toBe("layout=table");
+    query.setLayout("list");
+    expect(toQueryString(CAPABILITIES, url)).toBe("");
+  });
+
+  test("a saved view keeps its layout whatever the default", () => {
+    const { query } = captureDefault();
+    expect(encodeView(query)).toBe("layout=list");
+  });
+});
+
 interface PrefixedGrid {
   store: QueryStore;
   sync: UrlSync;

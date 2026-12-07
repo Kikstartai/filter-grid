@@ -32,6 +32,7 @@ import {
   type QueryScope,
   type ViewPersistence,
   type BaseGridDef,
+  type GridLayout,
 } from "@kikstart/filter-grid";
 import type { PartialMessages } from "@kikstart/filter-grid/messages";
 import { createMemorySource } from "@kikstart/filter-grid/memory";
@@ -71,6 +72,7 @@ interface GridProviderProps {
   def: BaseGridDef;
   scope?: QueryScope;
   pageSize?: number;
+  defaultLayout?: GridLayout;
   editable?: string[];
   editLimit?: number;
   timeZone?: string;
@@ -123,7 +125,12 @@ function createGridStores(
   editable: string[],
 ): FilterGridState {
   const { def } = props;
-  const initial = readUrlState(def, source.capabilities, queryString);
+  const initial = readUrlState(
+    def,
+    source.capabilities,
+    queryString,
+    props.defaultLayout,
+  );
   const query = createQueryStore(
     def,
     source.capabilities,
@@ -132,6 +139,7 @@ function createGridStores(
     initial.edit,
     completeRequired(props, source),
     editable.length > 0,
+    props.defaultLayout,
   );
   const persistence =
     props.columnPersistence ??
@@ -293,6 +301,7 @@ export function FilterGridProvider(props: FilterGridProviderProps) {
   const source = useScopedSource(props, timeZone);
   const { capabilities } = source;
   const [def] = useState(() => props.def);
+  const [defaultLayout] = useState(() => props.defaultLayout);
   const [url] = useState(() => createBrowserUrl(capabilities, prefix));
   const [serverQueryString] = useState(() =>
     normalizeQueryString(capabilities, props.queryString ?? "", prefix),
@@ -302,7 +311,10 @@ export function FilterGridProvider(props: FilterGridProviderProps) {
     source,
     serverQueryString,
     (state, history) => {
-      url.write(toUrlValues(def, capabilities, state, prefix), history);
+      url.write(
+        toUrlValues(def, capabilities, state, prefix, defaultLayout),
+        history,
+      );
     },
   );
 

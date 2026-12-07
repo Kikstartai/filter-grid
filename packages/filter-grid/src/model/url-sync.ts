@@ -16,7 +16,7 @@ export interface UrlSync {
 }
 
 export function createUrlSync(query: QueryStore, write: UrlWriter): UrlSync {
-  const { def, capabilities } = query;
+  const { def, capabilities, defaultLayout } = query;
   let known = encodeStore(query);
   const flush = () => {
     const target = encodeStore(query);
@@ -32,8 +32,8 @@ export function createUrlSync(query: QueryStore, write: UrlWriter): UrlSync {
       return query.subscribe(flush);
     },
     navigate: (next) => {
-      const state = readUrlState(def, capabilities, next);
-      const target = encodeUrlState(def, capabilities, state);
+      const state = readUrlState(def, capabilities, next, defaultLayout);
+      const target = encodeUrlState(def, capabilities, state, defaultLayout);
       if (target === known) {
         return;
       }

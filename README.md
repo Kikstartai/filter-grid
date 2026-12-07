@@ -248,6 +248,8 @@ The provider keeps the query in the URL itself, with no adapter and no router de
 - Two grids on one page each take a `urlPrefix`: `urlPrefix="a"` writes `a.f.status`, `a.q`, `a.sort` and `a.layout`.
 - `def.id` keys the column state, the saved views and the sidebar's open state the provider keeps in `localStorage`. Pass `columnPersistence`, `viewPersistence` or `sidebarPersistence` to keep them elsewhere, or `NO_PERSISTENCE` to keep them nowhere.
 
+- `defaultLayout` is the layout when `?layout=` names none, and the URL leaves `layout` out only when it equals it. An application that remembers a user's layout (in a cookie, say, read from `useGridLayout()`) passes it as the default; the URL still wins, so a shared link opens as it was sent. Saved views write their layout against `table`, so a view keeps its layout when the default changes.
+
 ### Provider props
 
 | Prop                                                         | Default         | Does                                                                    |
@@ -256,6 +258,7 @@ The provider keeps the query in the URL itself, with no adapter and no router de
 | `rows` or `server`                                           | one is required | the client grid's rows, or the server grid's `GridFunctions`            |
 | `scope`                                                      | none            | fixed filters ANDed into every read (see "Scopes")                      |
 | `pageSize`                                                   | 500             | rows per page                                                           |
+| `defaultLayout`                                              | `table`         | the layout shown when the URL names none; the URL still wins            |
 | `editable`                                                   | none            | the fields Edit mode may change                                         |
 | `editLimit`                                                  | 500             | the cells one save may hold                                             |
 | `timeZone`                                                   | the viewer's    | the grid's one zone: every cell, edit and period reads wall times in it |

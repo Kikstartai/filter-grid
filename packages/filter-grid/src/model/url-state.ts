@@ -5,8 +5,9 @@ import {
   type QueryKey,
 } from "./query-url.ts";
 import {
-  GRID_LAYOUTS,
+  DEFAULT_LAYOUT,
   normalizeEdit,
+  normalizeLayout,
   normalizeQuery,
   type GridLayout,
   type QueryStore,
@@ -93,11 +94,13 @@ export function readUrlState(
   def: BaseGridDef,
   capabilities: DataSourceCapabilities,
   queryString: string,
+  defaultLayout: GridLayout = DEFAULT_LAYOUT,
 ): UrlState {
   const params = new URLSearchParams(queryString);
-  const layout =
-    GRID_LAYOUTS.find((item) => item === params.get(LAYOUT_KEY.name)) ??
-    "table";
+  const layout = normalizeLayout(
+    params.get(LAYOUT_KEY.name),
+    normalizeLayout(defaultLayout),
+  );
   const query = normalizeQuery(def, capabilities, decodeQuery(def, params));
   const edit = params.get(EDIT_KEY.name) === EDIT_ON;
   return normalizeEdit({ query, layout, edit });
@@ -108,9 +111,10 @@ export function toUrlValues(
   capabilities: DataSourceCapabilities,
   state: UrlState,
   prefix = "",
+  defaultLayout: GridLayout = DEFAULT_LAYOUT,
 ): UrlValues {
   const params = encodeQuery(def, state.query);
-  if (state.layout !== "table") {
+  if (state.layout !== normalizeLayout(defaultLayout)) {
     params.set(LAYOUT_KEY.name, state.layout);
   }
   if (state.edit) {
@@ -128,8 +132,12 @@ export function encodeUrlState(
   def: BaseGridDef,
   capabilities: DataSourceCapabilities,
   state: UrlState,
+  defaultLayout: GridLayout = DEFAULT_LAYOUT,
 ): string {
-  return toQueryString(capabilities, toUrlValues(def, capabilities, state));
+  return toQueryString(
+    capabilities,
+    toUrlValues(def, capabilities, state, "", defaultLayout),
+  );
 }
 
 export function readStoreState(query: QueryStore): UrlState {
@@ -140,7 +148,7 @@ export function readStoreState(query: QueryStore): UrlState {
   };
 }
 
-// What a saved view holds: the query and the layout, never Edit mode.
+// What a saved view holds: the query and the layout, never Edit mode, written against the fixed default so a view survives a change of the application's default.
 export function encodeView(query: QueryStore): string {
   return encodeUrlState(query.def, query.capabilities, {
     query: query.getQuery(),
@@ -150,5 +158,10 @@ export function encodeView(query: QueryStore): string {
 }
 
 export function encodeStore(query: QueryStore): string {
-  return encodeUrlState(query.def, query.capabilities, readStoreState(query));
+  return encodeUrlState(
+    query.def,
+    query.capabilities,
+    readStoreState(query),
+    query.defaultLayout,
+  );
 }

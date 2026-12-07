@@ -20,6 +20,7 @@ import {
 import {
   useFilterGridActions,
   useFilterGridMeta,
+  useFilterGridState,
 } from "../provider/filter-grid-context.tsx";
 import {
   useFormatGridProblem,
@@ -119,6 +120,7 @@ interface NextHrefInput {
   urlPrefix: string;
   state: RowsState;
   layout: GridLayout;
+  defaultLayout: GridLayout;
 }
 
 function toNextHref({
@@ -127,6 +129,7 @@ function toNextHref({
   urlPrefix,
   state,
   layout,
+  defaultLayout,
 }: NextHrefInput): string | null {
   if (state.nextCursor === null) {
     return null;
@@ -144,6 +147,7 @@ function toNextHref({
         edit: false,
       },
       urlPrefix,
+      defaultLayout,
     ),
   )}`;
 }
@@ -154,12 +158,14 @@ export function PagedList({ titleField, badgeField, cells }: PagedListProps) {
   const formatGridProblem = useFormatGridProblem();
   const state = useRowsState();
   const layout = useGridLayout();
+  const { defaultLayout } = useFilterGridState().query;
   const nextHref = toNextHref({
     def,
     capabilities: source.capabilities,
     urlPrefix,
     state,
     layout,
+    defaultLayout,
   });
   const feed = toRowWindow(state, loadMore, formatGridProblem);
   const { rows, hasNext } = feed;

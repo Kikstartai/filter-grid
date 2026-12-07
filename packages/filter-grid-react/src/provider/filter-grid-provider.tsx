@@ -17,13 +17,13 @@ import {
   DEFAULT_PAGE_SIZE,
   hasRequiredFilters,
   withRequiredFilters,
-  type QueryCompletion,
   isScopeEmpty,
   resolveTimeZone,
   listGridEditableFields,
   createMoveQueue,
   reorderHeldRow,
   withScope,
+  type QueryCompletion,
   type BoardStore,
   type DataSource,
   type GridFunctions,
@@ -32,7 +32,9 @@ import {
   type QueryScope,
   type ViewPersistence,
   type BaseGridDef,
+  type GridLayout,
 } from "@kikstart/filter-grid";
+import type { PartialMessages } from "@kikstart/filter-grid/messages";
 import { createMemorySource } from "@kikstart/filter-grid/memory";
 
 import {
@@ -42,7 +44,7 @@ import {
   type ColumnPersistence,
   type PanelPersistence,
 } from "@kikstart/filter-grid";
-import { FormatProvider, type PartialMessages } from "../ui/messages.tsx";
+import { FormatProvider } from "../ui/messages.tsx";
 import { createSavedViewStore } from "@kikstart/filter-grid";
 import { createBrowserUrl } from "@kikstart/filter-grid";
 import {
@@ -56,9 +58,9 @@ import {
   restoreSavedViews,
 } from "./saved-view-actions.ts";
 import {
+  normalizeLayout,
   normalizeQueryString,
   readUrlState,
-  toUrlValues,
 } from "@kikstart/filter-grid";
 import {
   createUrlSync,
@@ -70,6 +72,7 @@ interface GridProviderProps {
   def: BaseGridDef;
   scope?: QueryScope;
   pageSize?: number;
+  defaultLayout?: GridLayout;
   editable?: string[];
   editLimit?: number;
   timeZone?: string;
@@ -122,7 +125,13 @@ function createGridStores(
   editable: string[],
 ): FilterGridState {
   const { def } = props;
-  const initial = readUrlState(def, source.capabilities, queryString);
+  const defaultLayout = normalizeLayout(props.defaultLayout);
+  const initial = readUrlState(
+    def,
+    source.capabilities,
+    queryString,
+    defaultLayout,
+  );
   const query = createQueryStore(
     def,
     source.capabilities,
@@ -131,6 +140,7 @@ function createGridStores(
     initial.edit,
     completeRequired(props, source),
     editable.length > 0,
+    defaultLayout,
   );
   const persistence =
     props.columnPersistence ??
@@ -273,7 +283,9 @@ function useGridSession(
   write: UrlWriter,
 ): GridSession {
   const [value] = useState(() => createGridValue(props, source, queryString));
-  const [sync] = useState(() => createUrlSync(value.state.query, write));
+  const [sync] = useState(() =>
+    createUrlSync(value.state.query, write, props.urlPrefix ?? ""),
+  );
   return { value, sync };
 }
 
@@ -291,19 +303,11 @@ export function FilterGridProvider(props: FilterGridProviderProps) {
   const [timeZone] = useState(() => resolveTimeZone(props.timeZone));
   const source = useScopedSource(props, timeZone);
   const { capabilities } = source;
-  const [def] = useState(() => props.def);
   const [url] = useState(() => createBrowserUrl(capabilities, prefix));
   const [serverQueryString] = useState(() =>
     normalizeQueryString(capabilities, props.queryString ?? "", prefix),
   );
-  const session = useGridSession(
-    props,
-    source,
-    serverQueryString,
-    (state, history) => {
-      url.write(toUrlValues(def, capabilities, state, prefix), history);
-    },
-  );
+  const session = useGridSession(props, source, serverQueryString, url.write);
 
   // A layout effect runs before any child's effect, so a child that acts on mount finds the real address in the store, not the server's.
   useLayoutEffect(() => {

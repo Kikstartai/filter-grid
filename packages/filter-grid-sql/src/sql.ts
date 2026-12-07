@@ -13,7 +13,6 @@ import {
   listReadFields,
   resolveKeyField,
   SourceError,
-  toPageResult as toPage,
   type BaseFieldDef,
   type BucketKey,
   type BucketOrder,
@@ -29,7 +28,6 @@ import {
   type LaneRowsQuery,
   type OptionsQuery,
   type OrderTerm,
-  type PageResult,
   type QueryState,
   type RowsQuery,
   type TextCondition,
@@ -611,13 +609,4 @@ export function printOptionsSql(
     text: `SELECT * FROM (${listed}) options ORDER BY ${order} LIMIT ${options.limit}`,
     values: params.values,
   };
-}
-
-export function toPageResult(
-  def: SqlGridDef,
-  query: QueryState,
-  rows: GridRow[],
-  limit: number,
-): PageResult {
-  return toPage(def, query, buildRowsQuery(def, query, limit), rows);
 }

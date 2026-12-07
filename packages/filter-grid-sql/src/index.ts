@@ -42,4 +42,3 @@ export {
   type SqlQuery,
   type SqlValue,
 } from "./sql.ts";
-export { QUERY_CANCELED } from "@kikstart/filter-grid";

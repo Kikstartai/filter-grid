@@ -5,8 +5,10 @@ import {
   type QueryKey,
 } from "./query-url.ts";
 import {
-  GRID_LAYOUTS,
+  DEFAULT_LAYOUT,
+  EDIT_LAYOUT,
   normalizeEdit,
+  normalizeLayout,
   normalizeQuery,
   type GridLayout,
   type QueryStore,
@@ -93,13 +95,16 @@ export function readUrlState(
   def: BaseGridDef,
   capabilities: DataSourceCapabilities,
   queryString: string,
+  defaultLayout: GridLayout = DEFAULT_LAYOUT,
 ): UrlState {
   const params = new URLSearchParams(queryString);
-  const layout =
-    GRID_LAYOUTS.find((item) => item === params.get(LAYOUT_KEY.name)) ??
-    "table";
-  const query = normalizeQuery(def, capabilities, decodeQuery(def, params));
   const edit = params.get(EDIT_KEY.name) === EDIT_ON;
+  // An edit link that names no layout opens the one layout Edit mode runs on, whatever the default.
+  const layout = normalizeLayout(
+    params.get(LAYOUT_KEY.name),
+    edit ? EDIT_LAYOUT : defaultLayout,
+  );
+  const query = normalizeQuery(def, capabilities, decodeQuery(def, params));
   return normalizeEdit({ query, layout, edit });
 }
 
@@ -108,9 +113,10 @@ export function toUrlValues(
   capabilities: DataSourceCapabilities,
   state: UrlState,
   prefix = "",
+  defaultLayout: GridLayout = DEFAULT_LAYOUT,
 ): UrlValues {
   const params = encodeQuery(def, state.query);
-  if (state.layout !== "table") {
+  if (state.layout !== defaultLayout) {
     params.set(LAYOUT_KEY.name, state.layout);
   }
   if (state.edit) {
@@ -128,8 +134,12 @@ export function encodeUrlState(
   def: BaseGridDef,
   capabilities: DataSourceCapabilities,
   state: UrlState,
+  defaultLayout: GridLayout = DEFAULT_LAYOUT,
 ): string {
-  return toQueryString(capabilities, toUrlValues(def, capabilities, state));
+  return toQueryString(
+    capabilities,
+    toUrlValues(def, capabilities, state, "", defaultLayout),
+  );
 }
 
 export function readStoreState(query: QueryStore): UrlState {
@@ -140,15 +150,44 @@ export function readStoreState(query: QueryStore): UrlState {
   };
 }
 
-// What a saved view holds: the query and the layout, never Edit mode.
+// What a saved view holds: the query and the layout, never Edit mode, against the fixed default so a view keeps its layout when the application's default changes.
+export function encodeViewState(
+  def: BaseGridDef,
+  capabilities: DataSourceCapabilities,
+  query: QueryState,
+  layout: GridLayout,
+): string {
+  return encodeUrlState(
+    def,
+    capabilities,
+    { query, layout, edit: false },
+    DEFAULT_LAYOUT,
+  );
+}
+
 export function encodeView(query: QueryStore): string {
-  return encodeUrlState(query.def, query.capabilities, {
-    query: query.getQuery(),
-    layout: query.getLayout(),
-    edit: false,
-  });
+  return encodeViewState(
+    query.def,
+    query.capabilities,
+    query.getQuery(),
+    query.getLayout(),
+  );
+}
+
+export function toStoreUrlValues(
+  query: QueryStore,
+  prefix = "",
+  state: UrlState = readStoreState(query),
+): UrlValues {
+  return toUrlValues(
+    query.def,
+    query.capabilities,
+    state,
+    prefix,
+    query.defaultLayout,
+  );
 }
 
 export function encodeStore(query: QueryStore): string {
-  return encodeUrlState(query.def, query.capabilities, readStoreState(query));
+  return toQueryString(query.capabilities, toStoreUrlValues(query));
 }

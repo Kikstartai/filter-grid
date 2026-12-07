@@ -2,6 +2,7 @@ import type { DataSource, GroupHeader, GroupsResult } from "./data-source.ts";
 import type { Listener } from "./store.ts";
 import {
   getField,
+  readRowKey,
   type BaseFieldDef,
   type BaseGridDef,
   type GridRow,
@@ -225,6 +226,71 @@ export function findGroup(groups: GroupNode[], key: string): GroupNode | null {
   return null;
 }
 
+export type GroupMore = "error" | "loading" | "truncated" | "next";
+
+export type GroupEntry =
+  | { type: "group"; key: string; group: GroupNode }
+  | { type: "row"; key: string; row: number }
+  | { type: "more"; key: string; group: GroupNode; more: GroupMore };
+
+export interface GroupLayout {
+  rows: GridRow[];
+  entries: GroupEntry[];
+  rowEntries: number[];
+}
+
+export function resolveGroupMore(group: GroupNode): GroupMore | null {
+  if (!group.expanded) {
+    return null;
+  }
+  if (group.error) {
+    return "error";
+  }
+  if (group.status === "loading") {
+    return "loading";
+  }
+  if (group.children) {
+    return group.truncated ? "truncated" : null;
+  }
+  return group.hasNext ? "next" : null;
+}
+
+export function toGroupLayout(
+  groups: GroupNode[],
+  def: { key?: string },
+): GroupLayout {
+  const rows: GridRow[] = [];
+  const entries: GroupEntry[] = [];
+  const rowEntries: number[] = [];
+  const place = (level: GroupNode[]) => {
+    for (const group of level) {
+      entries.push({ type: "group", key: `group:${group.key}`, group });
+      if (!group.expanded) {
+        continue;
+      }
+      if (group.children) {
+        place(group.children);
+      } else {
+        for (const row of group.rows) {
+          rowEntries.push(entries.length);
+          entries.push({
+            type: "row",
+            key: `row:${readRowKey(def, row)}`,
+            row: rows.length,
+          });
+          rows.push(row);
+        }
+      }
+      const more = resolveGroupMore(group);
+      if (more) {
+        entries.push({ type: "more", key: `more:${group.key}`, group, more });
+      }
+    }
+  };
+  place(groups);
+  return { rows, entries, rowEntries };
+}
+
 const UNANSWERED: Problem = { code: "invalid_query", params: {} };
 
 export function createGroupStore(
@@ -275,12 +341,12 @@ export function createGroupStore(
     }
   };
 
-  const expanding = new Set<AbortController>();
+  const expanding = new Map<string, AbortController>();
 
   // A parent's children are one request of their own, the next key under the parent's filters, as a server-side row model loads one level at a time.
   const loadChildren = async (group: GroupNode) => {
     const controller = new AbortController();
-    expanding.add(controller);
+    expanding.set(group.key, controller);
     patchGroup(group.key, { expanded: true, status: "loading", error: null });
     const childQuery: QueryState = {
       ...getGroupQuery(def, query, group.path),
@@ -304,7 +370,9 @@ export function createGroupStore(
         patchGroup(group.key, { status: "error", error: toProblem(error) });
       }
     } finally {
-      expanding.delete(controller);
+      if (expanding.get(group.key) === controller) {
+        expanding.delete(group.key);
+      }
     }
   };
 
@@ -340,7 +408,7 @@ export function createGroupStore(
         readers -= 1;
         if (readers === 0) {
           pending?.abort();
-          for (const controller of expanding) {
+          for (const controller of expanding.values()) {
             controller.abort();
           }
         }
@@ -351,7 +419,7 @@ export function createGroupStore(
       if (!group) {
         return;
       }
-      if (group.expanded || group.children) {
+      if (group.expanded || group.children || expanding.has(key)) {
         patchGroup(key, { expanded: !group.expanded });
         return;
       }

@@ -8,7 +8,7 @@ The library owns no data access. A client grid is given rows and does everything
 
 - **Server grid.** Rows come a page at a time from the application's `rows` function; count, totals, facets, options, groups, export, edits and moves each light up when their function is supplied.
 - **Refusals.** Any function may refuse with a code and params; the user reads its message where the result would be. A refused rows request is one alert: the rows already shown stay, dimmed, and the count, totals, facet counts and load status go blank.
-- **Client grid.** Up to a few thousand rows held in the browser; every field filters and sorts, in any combination.
+- **Client grid.** Up to a few thousand rows held in the browser; every filter and sort the def offers works, in any combination.
 - **One def per grid.** The fields, filters, sorts, default sort, lane, totals and search fields are written once as plain data.
 - **Row key.** Any field can identify the row (`id` by default); selection, moves, reorder and paging all read it.
 - **Field types.** id, text, enum, integer, decimal, money, boolean, date, datetime and array.
@@ -17,7 +17,7 @@ The library owns no data access. A client grid is given rows and does everything
 - **Totals.** Sums of chosen number fields over every matching row, live.
 - **Facets.** Each value of a field with options, with its count and sums under the other filters, live; a list field's values filter but are never counted. Only the fields a panel shows are counted.
 - **Grouping.** Group the grid by a choice or text field the def's `groups` lists, up to 200 groups, with live counts and sums; a server grid counts, orders and keeps the largest groups in the database.
-- **Two-level grouping.** Group by two fields, such as Status then Channel; both levels are one live read.
+- **Two-level grouping.** Group by two fields, such as Status then Channel; the first level is one live read, and expanding a group reads its second level in one request.
 - **Averages.** Every total also shows its average, the sum over the row count, in the totals row and in every group header; money stays money.
 - **Scope.** The application can fix filters the user neither sees nor removes (a folder, the Bin), applied to every read.
 - **Live updates. Planned, deferred.** An optional change feed on the data source, by polling or server-sent events as the application chooses, that patches the loaded rows and refreshes the counts; it matters most for lanes several people use at once.
@@ -25,7 +25,7 @@ The library owns no data access. A client grid is given rows and does everything
 ## Querying and filtering
 
 - **One filter per field.** Pick an operator, then a value editor that fits it: a list, a number, a date, text, a pair or a period.
-- **Operators by filter type.** Text: equals, contains, starts with, ends with and their negations. Numbers and dates: comparisons, between, not between. Choices: any of, none of. Arrays: any of, all of, none of. Optional fields add blank and not blank.
+- **Operators by filter type.** Text: equals, contains, starts with, ends with and their negations. Numbers and dates: comparisons, between, not between. Choices: any of, none of. Arrays: any of, all of, none of. Optional fields add blank and not blank (an array field, blank only).
 - **Several values.** Any of takes up to 20 values per field (or the field's own cap).
 - **Blank in a list.** "Glen or nobody" is one filter.
 - **Date periods.** Today, Yesterday, Last 7 days, Last 30 days, This month, Last month and This year, in the grid's time zone (the application's `timeZone`, else the viewer's), sent to the application as a range.
@@ -34,11 +34,11 @@ The library owns no data access. A client grid is given rows and does everything
 - **Match all or Match any.** A toggle; withdrawn under a scope.
 - **Negations.** Not equals, not between, not contains and none of keep blank cells.
 - **Unavailable, never hidden.** A control the browser knows cannot apply now (a fourth sort column, anything in Edit mode) stays visible, disabled, with its reason; the keyboard reaches it and a screen reader reads the reason.
-- **Filter defs.** The provider's `filters` (name, type, label, and optionally control, operator, items, initialHidden, initialValues, required) decide which filters the bar, the sidebar and the phone drawer show, in order; a fixed `operator` drops the operator select.
-- **Filter bar and sidebar.** The bar sits above the grid; the sidebar is a drawer on either side that keeps the grid usable, shows each reason as text and has a reset.
+- **Filter defs.** The def's `filters` (a field key, or `{ field, label?, control?, operator?, parked?, required?, initialValues?, min?, max?, step? }`) decide which filters the pill bar, the sidebar and its phone drawer offer, in order; a fixed `operator` drops the operator menu.
+- **Pill bar and sidebar.** The pill bar sits above the grid; the sidebar sits beside it at the start edge, or is a drawer from the start edge below 48rem, with a collapsible section per filter, each with ✕ to clear it.
 - **Header filters.** A field in the def's `filters` opens its filter from its header, in a popover.
-- **"+ Add".** Lists the filter defs parked with `initialHidden`; picking one shows its control, removing a control clears its filter, and an active filter keeps its control.
-- **Chips.** Each filter and the sort read as a sentence; remove one value, one filter, the sort or everything.
+- **"+ Add filter".** Lists the filter defs marked `parked`; picking one shows its control, removing a control clears its filter, and an active filter keeps its control.
+- **Pills.** Each active filter reads as a sentence; ✕ removes one, and Clear all removes every filter and leaves the sort.
 - **Facet panel.** Click a value to filter by it, with its count beside it (none on a list field).
 - **Lookup picker.** A combobox with chips that loads its options through the application.
 - **Operator changes keep the value.** Between 5 and 9 turned into greater than keeps greater than 5.
@@ -53,9 +53,9 @@ The library owns no data access. A client grid is given rows and does everything
 
 - **Header sort.** Click a column the def's `sorts` names to sort by it.
 - **Up to three columns.** Shift+click adds a column, turns it, then removes it; the header shows the direction and the column's place.
-- **Sort control.** One Sort button over the def's `sorts`, each field in both directions; with several sorts its menu lists them, each with a ✕, and Default sort returns to the def's default sort. A sort chip reads the sort.
+- **Sort button.** Lists each field in the def's `sorts` in both directions; picking one sorts by it alone. With several columns sorted it lists them, each removable, and Default sort returns to the def's default sort.
 - **Default order.** One to three columns; Reset and every fallback return to it.
-- **Stable order.** In memory the row key breaks ties; on a server grid the application's paging decides.
+- **Stable order.** Core always adds the row key as the last sort column, so ties break the same way in every source (`listOrderKeys`).
 - **Manual order.** Sort by the order users drag rows into (see Rows).
 
 ## Layouts
@@ -103,7 +103,7 @@ The library owns no data access. A client grid is given rows and does everything
 
 - **Open a row.** A link (middle click opens a new tab) or a callback; Enter on any cell opens its row.
 - **Row actions.** A menu per row, opened by its button, Shift+F10, the menu key or a right click, which opens it at the pointer.
-- **Manual order.** Drag a row by its handle, or move it by keyboard, to keep your own order, filtered or not; one row is written per move at any size.
+- **Manual order.** Drag a row by its handle, or move it by keyboard, to keep your own order, filtered or not; a move writes the moved row, or a small window of rows when there is no room between its neighbours, never a renumbering of every row.
 - **Switch to manual order.** Under another sort the handle switches the sort and keeps that row in view; it is unavailable with its reason while grouped.
 - **Row numbers.** A "#" column numbering the rows in the current order.
 - **Variable heights.** Rows with wrapped text keep their own measured height.
@@ -125,7 +125,7 @@ Text cells edit today. The design, the keys and the plan for the other editors a
 - **Edit mode.** An Edit button on the table layout turns it on; it is in the URL (`edit=1`) and never in a saved view. It is allowed only when the provider names `editable` fields and the grid can save.
 - **Drafts.** Edits stay in the browser until Save. A changed cell is marked; typing the old value back removes the draft. Nothing goes to the network while typing.
 - **Save and Cancel.** Save sends every draft in one call and the application writes all of them or none. Cancel drops them. Both leave Edit mode with the same cell selected.
-- **The layout holds still.** While drafts exist the rows keep their places and the count, totals and facets keep their values; a row that no longer matches the filters is marked. After Save they reload.
+- **The layout holds still.** While drafts exist the rows keep their places and the count, totals and facets keep their values; a row that no longer matches the filters is marked. After Save the saved rows are patched in and the count, totals and facets reload.
 - **Unsaved changes.** The query controls are unavailable while editing. Back or Forward leaves Edit mode and discards the drafts with a notice, a link to another page asks first (Save, Discard or Keep editing), and closing the tab gets the browser's warning.
 - **Conflicts.** Each edit carries the value the user saw. A cell changed elsewhere since it loaded writes nothing and shows the value it now holds, with Keep mine and Take theirs.
 - **Spreadsheet keys.** Typing replaces, Enter or F2 edits in place, Tab and Enter save and move, Escape cancels, Delete clears, Ctrl+Z and Ctrl+Y undo and redo, Ctrl+S saves, F6 reaches the edit bar.
@@ -186,7 +186,7 @@ The orders grid in the demo is the reference for a server grid, and the storefro
 - **The database decides what the browser may do.** The anonymous role reads the grid's views, their lookups and the two conformance tables the database tests read through the API, and calls one security-definer move function, generated from the orders def by the SQL package, which refuses a lane the transitions do not allow with `transition_refused`.
 - **The storefront works without script.** Its first page is read on the server with `createSqlSource` under a read-only role and rendered as HTML with a `rel="next"` link; with script, Load more and the category facets fetch `/api/storefront/rows` and `/api/storefront/facets` by GET from the same SQL source, sending the query in the URL format. A query the SQL source refuses answers 400 with its problem; a timeout answers 504.
 - **A statement timeout.** A statement the database cancels is refused as `query_timeout` on both sources, while a request the browser drops is cancelled quietly. Every filter and sort the def offers runs; the timeout, not an index list, says what is too expensive.
-- **Keyset everywhere.** Both sources page by the sort columns and the key; each cursor belongs to the source that wrote it.
+- **Keyset everywhere.** Every source pages by the sort columns and the key, with one cursor form, core's (see `docs/SOURCES.md`).
 
 ## Performance
 

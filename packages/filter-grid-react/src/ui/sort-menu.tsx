@@ -21,7 +21,10 @@ import {
   type Sort,
   type SortDirection,
 } from "@kikstart/filter-grid";
-import { formatSortEntry } from "@kikstart/filter-grid/messages";
+import {
+  formatSortEntry,
+  type MessageKey,
+} from "@kikstart/filter-grid/messages";
 
 import {
   useFilterGridActions,
@@ -35,7 +38,7 @@ import {
   useQueryState,
 } from "../provider/filter-grid-hooks.ts";
 import { ChevronDownIcon, XIcon } from "./icons.tsx";
-import { useFormat, type MessageKey } from "./messages.tsx";
+import { useFormat } from "./messages.tsx";
 
 const DIRECTIONS: SortDirection[] = ["asc", "desc"];
 const REMOVE_PREFIX = "remove:";

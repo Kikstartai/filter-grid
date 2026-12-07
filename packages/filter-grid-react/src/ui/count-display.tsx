@@ -8,6 +8,7 @@ import {
   type BaseFieldDef,
   type TotalAvailable,
 } from "@kikstart/filter-grid";
+import { formatRows } from "@kikstart/filter-grid/messages";
 
 import { useFilterGridMeta } from "../provider/filter-grid-context.tsx";
 import {
@@ -17,7 +18,7 @@ import {
   useRowsRefused,
   useTotalState,
 } from "../provider/filter-grid-hooks.ts";
-import { formatRows, useCurrency, useLocale, useFormat } from "./messages.tsx";
+import { useCurrency, useLocale, useFormat } from "./messages.tsx";
 
 export function CountDisplay() {
   const refused = useRowsRefused();

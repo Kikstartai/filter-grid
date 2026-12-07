@@ -13,19 +13,24 @@ import "@ui-sdk/core/web.css";
 import "@kikstart/filter-grid-react/styles.css";
 ```
 
-| Entry point                              | Holds                                                                                                                                                                                                                                                                                                                                                          |
-| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@kikstart/filter-grid-react`            | `FilterGridProvider`, `StaticFilterGridProvider`, the read hooks, `useFeatures`, `useFilterGridActions`, `FormatProvider`, `useFormat`, `useLocale` and `useCurrency`                                                                                                                                                                                          |
-| `@kikstart/filter-grid-react/ui`         | The components: `DataGrid` and its parts, `FilterBar`, `FilterSidebar`, `FieldFilter`, `SortControl`, `SearchFilter`, `FilterChips`, `FacetPanel`, `CardList`, `PagedList`, `StatusBoard`, `LayoutSwitch`, `ColumnsMenu`, `CountDisplay`, `TotalFooter`, `ExportButton`, `SavedViews` and the ready-made cells. Each reads its grid from the provider above it |
-| `@kikstart/filter-grid-react/edit`       | `EditableDataGrid` and `EditButton`                                                                                                                                                                                                                                                                                                                            |
-| `@kikstart/filter-grid-react/styles.css` | Layout and look for the package's own elements, on UI SDK's `--ui-*` tokens                                                                                                                                                                                                                                                                                    |
+| Entry point                              | Holds                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@kikstart/filter-grid-react`            | `FilterGridProvider`, `StaticFilterGridProvider`, the read hooks, `useFeatures`, `useFilterGridActions`, `FormatProvider`, `useFormat`, `useLocale` and `useCurrency`                                                                                                                                                                                                                                                                   |
+| `@kikstart/filter-grid-react/ui`         | The components: `DataGrid` and its parts, `FilterBar`, `FilterSidebar`, `FilterSidebarToggle`, `FilterSidebarLayout`, `FieldFilter`, `SortMenu`, `GroupMenu`, `SearchFilter`, `FilterPills`, `CombineToggle`, `FacetPanel`, `CardList`, `PagedList`, `StatusBoard`, `LayoutSwitch`, `ColumnsMenu`, `CountDisplay`, `TotalFooter`, `ExportButton`, `SavedViews` and the ready-made cells. Each reads its grid from the provider above it |
+| `@kikstart/filter-grid-react/edit`       | `EditableDataGrid` and `EditButton`                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `@kikstart/filter-grid-react/styles.css` | Layout and look for the package's own elements, on UI SDK's `--ui-*` tokens                                                                                                                                                                                                                                                                                                                                                             |
 
 A client grid takes rows:
 
 ```tsx
 <FilterGridProvider def={TASKS_GRID_DEF} rows={rows}>
   <FilterBar />
-  <LayoutSwitch />
+  <LayoutSwitch
+    layouts={[
+      { layout: "table", label: "Table" },
+      { layout: "list", label: "List" },
+    ]}
+  />
   <DataGrid />
 </FilterGridProvider>
 ```

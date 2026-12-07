@@ -3,10 +3,9 @@ import { Client } from "pg";
 
 import type { Pool } from "pg";
 
-import { defaultQuery } from "@kikstart/filter-grid";
+import { defaultQuery, QUERY_CANCELED } from "@kikstart/filter-grid";
 import {
   createSqlSource,
-  QUERY_CANCELED,
   type SqlExecutor,
   type SqlGridDef,
 } from "@kikstart/filter-grid-sql";

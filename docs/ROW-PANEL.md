@@ -2,7 +2,9 @@
 
 The design for a panel that opens beside the grid for one row, and for six smaller features, with the plan for building them in four phases. The ideas come from the Signalt table (`github.com/Codehagen/Table`), a client-side table built on the same UI SDK. Its features are taken; its architecture is not, because it filters, sorts and totals an in-memory array.
 
-**Status:** not started. Editing phase 1 ([EDITING.md](EDITING.md)) is on `main`, so this builds on it; editing changed every file this touches: `data-grid.tsx`, `grid-primitive.ts`, `grid-header.tsx`, `row-features.tsx`, `messages/en.json`, `styles.css`, `ui/filters.tsx`, `saved-view-actions.ts` and the query store.
+**Not built.** It builds on editing ([EDITING.md](EDITING.md)) and touches `data-grid.tsx`, `grid-primitive.ts`, `grid-header.tsx`, `row-features.tsx`, `messages/en.json`, `styles.css`, `filter-pills.tsx`, `filter-sidebar.tsx`, `field-filter.tsx`, `saved-view-actions.ts` and the query store.
+
+Before building, settle: the base/bound component split conflicts with AGENTS.md's one-component rule.
 
 ## Goal
 
@@ -87,7 +89,7 @@ While the panel is open it shows the active row, as the reading pane in Outlook 
 - The first entry is the default order, the def's `defaultSort`.
 - An order the source can't run now is unavailable with its reason, as a header sort is.
 - When the query's sort matches an entry, it is checked. When it matches none (a header click), nothing is checked and the button shows the sort is custom.
-- The existing sort select, header clicks and header menu stay.
+- The Sort button (`SortMenu`), header clicks and header menu stay.
 
 ### Preset views
 
@@ -135,7 +137,7 @@ While the panel is open it shows the active row, as the reading pane in Outlook 
 - **React:**
   - Base `RowPanel` (header, body, footer; props and callbacks only) and `RowPanelLayout`, the Resizable pair of grid and panel.
   - Bound wrappers of the same names under `src/ui`, reading the open row, the active row and the persistence.
-  - Base `SortMenu`; `SavedViews` gains `presets`; `DataGrid` gains `headerExtra`, `headerMenuItems`, `empty` and the wider `rowActions`.
+  - Base `SortPresets`; `SavedViews` gains `presets`; `DataGrid` gains `headerExtra`, `headerMenuItems`, `empty` and the wider `rowActions`.
   - Every sentence in core's `messages/en.json`.
 - **Demo:** the orders grid opens a panel with one application section above the default body, named sorts and three preset views. A part page shows the panel alone.
 
@@ -173,7 +175,7 @@ Following changes only the panel and the two rows whose open mark changes.
 | unit, typecheck, lint                    | all     | 3 min      |
 | build, then browser (e2e)                | all     | 7 min      |
 | lag script                               | 1       | 3 min      |
-| database                                 | 1 and 3 | 2 min      |
+| database                                 | 1 and 3 | 6 min      |
 | by hand in the demo, following `/verify` | all     | 10 min     |
 
 ## Plan
@@ -197,7 +199,7 @@ Each phase is one commit series, checked and driven by hand before the next star
 
 ### Phase 2: named sorts and preset views
 
-- **Build:** `SortMenu`, `presets` on `SavedViews`, and both in the demo.
+- **Build:** `SortPresets`, `presets` on `SavedViews`, and both in the demo.
 - **Journeys:**
   1. Open the sort menu and pick "Total, highest first". The rows reorder, the entry is checked, and the URL holds the sort.
   2. Click another column's header. No entry is checked.

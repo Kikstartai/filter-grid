@@ -228,6 +228,57 @@ describe("a second group level", () => {
     expect(groupStore.getState().groups[0].children?.[0].expanded).toBe(true);
   });
 
+  test("collapsing and reopening a parent while its children load asks once", async () => {
+    const source = createMemoryDataSource(NESTED_DEF, ROWS);
+    const asked: QueryState[] = [];
+    const fetchGroups = source.fetchGroups;
+    source.fetchGroups = (query, signal) => {
+      asked.push(query);
+      return fetchGroups(query, signal);
+    };
+    const groupStore = createGroupStore(NESTED_DEF, source, {
+      ...BASE,
+      group: ["status", "region"],
+    });
+    groupStore.subscribe(() => undefined);
+    await settle();
+    const parent = toGroupKey(["open"], 2);
+    groupStore.toggle(parent);
+    groupStore.toggle(parent);
+    groupStore.toggle(parent);
+    await settle();
+    expect(asked).toHaveLength(2);
+    const open = groupStore.getState().groups[0];
+    expect(open.expanded).toBe(true);
+    expect(open.children).toHaveLength(2);
+  });
+
+  test("a parent whose child request was dropped with its last reader asks again on the next open", async () => {
+    const source = createMemoryDataSource(NESTED_DEF, ROWS);
+    const asked: QueryState[] = [];
+    const fetchGroups = source.fetchGroups;
+    source.fetchGroups = (query, signal) => {
+      asked.push(query);
+      return fetchGroups(query, signal);
+    };
+    const groupStore = createGroupStore(NESTED_DEF, source, {
+      ...BASE,
+      group: ["status", "region"],
+    });
+    const leave = groupStore.subscribe(() => undefined);
+    await settle();
+    const parent = toGroupKey(["open"], 2);
+    groupStore.toggle(parent);
+    leave();
+    await settle();
+    groupStore.subscribe(() => undefined);
+    groupStore.toggle(parent);
+    groupStore.toggle(parent);
+    await settle();
+    expect(asked).toHaveLength(3);
+    expect(groupStore.getState().groups[0].children).toHaveLength(2);
+  });
+
   test("a child level carries its own truncation, and a refused expand shows on the parent", async () => {
     const source = createMemoryDataSource(NESTED_DEF, ROWS);
     const fetchGroups = source.fetchGroups;

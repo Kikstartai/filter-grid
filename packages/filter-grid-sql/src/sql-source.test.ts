@@ -11,26 +11,11 @@ import {
   type QueryState,
 } from "@kikstart/filter-grid";
 
-import { TEST_DEF } from "./sql-def.fixture.ts";
+import { recordingExecutor, TEST_DEF } from "./sql-def.fixture.ts";
 import type { SqlGridDef } from "./sql-def.ts";
 import { createSqlSource, type SqlExecutor } from "./sql-source.ts";
-import type { SqlQuery } from "./sql.ts";
 
 const signal = new AbortController().signal;
-
-interface Recorded {
-  execute: SqlExecutor;
-  sent: SqlQuery[];
-}
-
-function recordingExecutor(rows: object[]): Recorded {
-  const sent: SqlQuery[] = [];
-  const execute: SqlExecutor = async <T extends object>(sql: SqlQuery) => {
-    sent.push(sql);
-    return rows as T[];
-  };
-  return { execute, sent };
-}
 
 function query(def: SqlGridDef, search = ""): QueryState {
   return decodeQuery(def, new URLSearchParams(search));

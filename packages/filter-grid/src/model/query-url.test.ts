@@ -7,7 +7,12 @@ import { toLiteralQuery } from "./literal-filters.ts";
 import { FILTER_OPS } from "./operators.ts";
 import { defaultQuery } from "./query-actions.ts";
 import type { QueryState } from "./query-state.ts";
-import { normalizeQuery } from "./query-store.ts";
+import {
+  GRID_LAYOUTS,
+  normalizeLayout,
+  normalizeQuery,
+  type GridLayout,
+} from "./query-store.ts";
 import { decodeQuery, encodeQuery, listQueryKeys } from "./query-url.ts";
 import { validateQueryValues } from "./query-validate.ts";
 import {
@@ -20,6 +25,7 @@ import {
   WIDE_CAPABILITIES,
   WIDE_DEF,
 } from "./query.fixture.ts";
+import { encodeUrlState, readUrlState } from "./url-state.ts";
 
 const DEF = WIDE_DEF;
 const CAPABILITIES = WIDE_CAPABILITIES;
@@ -147,7 +153,89 @@ describe("query url examples", () => {
   });
 });
 
+describe("layout default", () => {
+  const query = defaultQuery(DEF);
+
+  function writeLayout(layout: GridLayout, defaultLayout: GridLayout): string {
+    return encodeUrlState(
+      DEF,
+      CAPABILITIES,
+      { query, layout, edit: false },
+      defaultLayout,
+    );
+  }
+
+  test("with no layout in the url the default is the layout", () => {
+    for (const defaultLayout of GRID_LAYOUTS) {
+      expect(readUrlState(DEF, CAPABILITIES, "", defaultLayout).layout).toBe(
+        defaultLayout,
+      );
+    }
+    expect(readUrlState(DEF, CAPABILITIES, "").layout).toBe("table");
+  });
+
+  test("a valid layout in the url wins over the default, and an invalid one falls back to it", () => {
+    expect(readUrlState(DEF, CAPABILITIES, "layout=table", "list").layout).toBe(
+      "table",
+    );
+    expect(readUrlState(DEF, CAPABILITIES, "layout=grid", "list").layout).toBe(
+      "list",
+    );
+  });
+
+  test("an edit link with no layout opens the table in Edit mode whatever the default", () => {
+    const state = readUrlState(DEF, CAPABILITIES, "edit=1", "list");
+    expect(state).toMatchObject({ layout: "table", edit: true });
+    expect(encodeUrlState(DEF, CAPABILITIES, state, "list")).toBe(
+      "layout=table&edit=1",
+    );
+  });
+
+  test("the layout is written only when it differs from the default", () => {
+    expect(writeLayout("list", "list")).toBe("");
+    expect(writeLayout("table", "list")).toBe("layout=table");
+    expect(writeLayout("table", "table")).toBe("");
+    expect(writeLayout("board", "table")).toBe("layout=board");
+  });
+
+  test("a default the grid has no layout for falls back to table", () => {
+    expect(normalizeLayout("grid")).toBe("table");
+    expect(normalizeLayout(undefined)).toBe("table");
+    expect(normalizeLayout("list")).toBe("list");
+  });
+});
+
 describe("query url properties", () => {
+  test(
+    "every layout survives the round trip under every default",
+    () => {
+      const layout = fc.constantFrom(...GRID_LAYOUTS);
+      fc.assert(
+        fc.property(
+          arbitraryQuery,
+          layout,
+          layout,
+          (query, current, defaultLayout) => {
+            const url = encodeUrlState(
+              DEF,
+              CAPABILITIES,
+              { query, layout: current, edit: false },
+              defaultLayout,
+            );
+            expect(new URLSearchParams(url).has("layout")).toBe(
+              current !== defaultLayout,
+            );
+            expect(
+              readUrlState(DEF, CAPABILITIES, url, defaultLayout).layout,
+            ).toBe(current);
+          },
+        ),
+        PARAMS,
+      );
+    },
+    TIMEOUT,
+  );
+
   test(
     "a valid query survives the round trip",
     () => {

@@ -18,9 +18,21 @@ export type LastWrite = "search" | "other";
 
 export const GRID_LAYOUTS: readonly GridLayout[] = ["table", "list", "board"];
 
+export const DEFAULT_LAYOUT: GridLayout = "table";
+
+export const EDIT_LAYOUT: GridLayout = "table";
+
+export function normalizeLayout(
+  value: string | null | undefined,
+  fallback: GridLayout = DEFAULT_LAYOUT,
+): GridLayout {
+  return GRID_LAYOUTS.find((item) => item === value) ?? fallback;
+}
+
 export interface QueryStore {
   def: BaseGridDef;
   capabilities: DataSourceCapabilities;
+  defaultLayout: GridLayout;
   getQuery: () => QueryState;
   getLayout: () => GridLayout;
   getHistoryWrite: () => HistoryWrite;
@@ -79,7 +91,7 @@ export function resolveEditAvailability(
   state: Pick<EditModeState, "query" | "layout">,
   editable: boolean,
 ): EditAvailability {
-  if (!editable || state.layout !== "table") {
+  if (!editable || state.layout !== EDIT_LAYOUT) {
     return "unavailable";
   }
   return state.query.group.length > 0 ? "grouped" : "available";
@@ -117,10 +129,11 @@ export function createQueryStore(
   def: BaseGridDef,
   capabilities: DataSourceCapabilities,
   initial: QueryState,
-  initialLayout: GridLayout = "table",
+  initialLayout: GridLayout = DEFAULT_LAYOUT,
   initialEdit = false,
   complete: QueryCompletion = keepQuery,
   editable = true,
+  defaultLayout: GridLayout = DEFAULT_LAYOUT,
 ): QueryStore {
   const store = createStore<QueryStoreState>(
     normalizeEdit(
@@ -152,6 +165,7 @@ export function createQueryStore(
   return {
     def,
     capabilities,
+    defaultLayout,
     getQuery: () => store.get().query,
     getLayout: () => store.get().layout,
     getHistoryWrite: () => store.get().historyWrite,

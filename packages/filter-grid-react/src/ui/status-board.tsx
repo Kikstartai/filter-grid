@@ -17,11 +17,12 @@ import {
   readRowKey,
   resolveKeyField,
   toProblem,
+  formatCount,
   type BaseFieldDef,
   type GridRow,
   type QueryState,
-  formatCount,
 } from "@kikstart/filter-grid";
+import { formatCell } from "@kikstart/filter-grid/messages";
 
 import {
   useFilterGridActions,
@@ -39,12 +40,7 @@ import {
   type BoardMove,
   type BoardSource,
 } from "@kikstart/filter-grid/ui";
-import {
-  formatCell,
-  useValueFormat,
-  useLocale,
-  useFormat,
-} from "./messages.tsx";
+import { useValueFormat, useLocale, useFormat } from "./messages.tsx";
 import { FILL_COLUMN_STYLE, withData } from "./part-props.ts";
 import {
   CardActions,

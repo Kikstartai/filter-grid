@@ -3,10 +3,10 @@ import { describe, expect, test } from "bun:test";
 import {
   formatMessage,
   formatProblem,
+  formatLoaded,
+  formatRows,
   type Format,
 } from "@kikstart/filter-grid/messages";
-
-import { formatLoaded, formatRows } from "./messages.tsx";
 
 const format: Format = (key, params) =>
   formatMessage(undefined, "en", key, params);

@@ -19,7 +19,11 @@ import {
 import { createContext, use } from "react";
 
 import type { BaseFieldDef, GridColumn } from "@kikstart/filter-grid";
-import { formatSortDirection } from "@kikstart/filter-grid/messages";
+import {
+  formatSortDirection,
+  type Format,
+  type MessageKey,
+} from "@kikstart/filter-grid/messages";
 
 import {
   listHeaderSorts,
@@ -28,7 +32,7 @@ import {
 } from "./header-sorts.ts";
 import { FilterPopoverBody } from "./filter-popover.tsx";
 import { FilterIcon, MoreIcon } from "./icons.tsx";
-import { useFormat, type Format, type MessageKey } from "./messages.tsx";
+import { useFormat } from "./messages.tsx";
 
 export type HeaderMenuAction =
   | "sort-asc"

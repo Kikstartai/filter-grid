@@ -51,15 +51,11 @@ import {
   type Filter,
   type FilterOp,
 } from "@kikstart/filter-grid";
+import { formatOpLabel } from "@kikstart/filter-grid/messages";
 
 import type { ControlState } from "./fields.ts";
 import { ChevronLeftIcon, ChevronRightIcon, XIcon } from "./icons.tsx";
-import {
-  formatOpLabel,
-  useCurrency,
-  useFormat,
-  useLocale,
-} from "./messages.tsx";
+import { useCurrency, useFormat, useLocale } from "./messages.tsx";
 import { useCommitTimer } from "./use-commit-timer.ts";
 import { useMounted } from "./use-mounted.ts";
 

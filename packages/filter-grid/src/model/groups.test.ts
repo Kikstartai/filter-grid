@@ -17,11 +17,15 @@ import {
   createGroupStore,
   getGroupQuery,
   GROUP_KEEP_ORDER,
+  resolveGroupMore,
   sortGroups,
   toGroupFilter,
+  toGroupKey,
+  toGroupLayout,
   toGroupsResult,
   toGroupValue,
   type GroupBucket,
+  type GroupNode,
 } from "./groups.ts";
 import { matchesFilter } from "./match-row.ts";
 import {
@@ -643,5 +647,91 @@ describe("a group a server allows", () => {
     expect(toGroupValue(name, "Acme ")).toBeNull();
     expect(toGroupValue(name, "x".repeat(81))).toBeNull();
     expect(toGroupValue(name, "Acme")).toBe("Acme");
+  });
+});
+
+describe("the grouped row list", () => {
+  function node(path: string[], patch: Partial<GroupNode> = {}): GroupNode {
+    return {
+      key: toGroupKey(path, 2),
+      path,
+      header: {
+        value: path[path.length - 1],
+        label: null,
+        count: 1,
+        sums: null,
+      },
+      averages: null,
+      children: null,
+      truncated: false,
+      expanded: false,
+      rows: [],
+      hasNext: false,
+      status: "idle",
+      error: null,
+      ...patch,
+    };
+  }
+  const rows: GridRow[] = [{ id: 1 }, { id: 2 }];
+  const leaf = node(["open", "north"], { expanded: true, rows, hasNext: true });
+
+  test("an open parent lists its children, and each open leaf its rows and load more", () => {
+    const layout = toGroupLayout(
+      [
+        node(["open"], {
+          expanded: true,
+          children: [leaf, node(["open", "south"])],
+        }),
+        node(["done"], { children: [node(["done", "north"])] }),
+      ],
+      TEST_DEF,
+    );
+    expect(layout.entries.map((entry) => entry.key)).toEqual([
+      'group:["open"]',
+      'group:["open","north"]',
+      "row:1",
+      "row:2",
+      'more:["open","north"]',
+      'group:["open","south"]',
+      'group:["done"]',
+    ]);
+    expect(layout.rows).toEqual(rows);
+    expect(layout.rowEntries).toEqual([2, 3]);
+  });
+
+  test("a closed parent hides its open leaves", () => {
+    const layout = toGroupLayout(
+      [node(["open"], { children: [leaf] })],
+      TEST_DEF,
+    );
+    expect(layout.entries.map((entry) => entry.key)).toEqual([
+      'group:["open"]',
+    ]);
+  });
+
+  test("an open parent whose children were cut ends with a truncated entry", () => {
+    const layout = toGroupLayout(
+      [node(["open"], { expanded: true, truncated: true, children: [] })],
+      TEST_DEF,
+    );
+    expect(layout.entries.at(-1)).toMatchObject({
+      type: "more",
+      more: "truncated",
+    });
+  });
+
+  test("an open group's more entry is its error, then its loading, then its cut children or next page", () => {
+    const error = { code: "query_timeout", params: {} };
+    const open = (patch: Partial<GroupNode>) =>
+      resolveGroupMore(node(["a"], { expanded: true, ...patch }));
+    expect(
+      open({ error, status: "error", children: [], truncated: true }),
+    ).toBe("error");
+    expect(open({ status: "loading", hasNext: true })).toBe("loading");
+    expect(open({ children: [], truncated: true })).toBe("truncated");
+    expect(open({ children: [], hasNext: true })).toBeNull();
+    expect(open({ hasNext: true })).toBe("next");
+    expect(open({})).toBeNull();
+    expect(resolveGroupMore(node(["a"], { hasNext: true }))).toBeNull();
   });
 });

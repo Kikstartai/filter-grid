@@ -36,7 +36,7 @@ Four packages, released together at the same version, so an application installs
 | `@kikstart/filter-grid-react/edit`       | `EditableDataGrid` and `EditButton`; the editor, the keys and the edit bar load when Edit mode first turns on                                                                                                                     |
 | `@kikstart/filter-grid-react/styles.css` | layout and look for the package's own elements, on UI SDK's `--ui-*` tokens                                                                                                                                                       |
 
-Every symbol has one home: nothing is exported from two entry points. Core's column-state API and saved-view store are imported from `@kikstart/filter-grid`.
+Every symbol has one home: nothing is exported from two entry points. Core's column-state API and saved-view store are imported from `@kikstart/filter-grid`, and its formatters (`formatList`, `formatCell`, `formatBoolean`, `formatChip`, `formatReason` and the message types) from `@kikstart/filter-grid` or `@kikstart/filter-grid/messages`.
 
 ## Install
 
@@ -85,7 +85,7 @@ export const TASKS_GRID_DEF = {
 - **`filters`** is the one place a field becomes filterable: the filter bar, the sidebar, the phone drawer, "+ Add" and the column header menus offer these, in this order (see "Filters and sorts").
 - **`sorts`** is the one place a field becomes sortable: the sort control offers these, in this order, and their column headers sort. A sort that is not a visible column is a field with `hidden: true` named in `sorts`.
 - **`groups`** is the one place a field becomes groupable: Group by and Then group by offer these, in this order. Absent, nothing groups. A group is a choice or text field (an `id` field only with a `lookup`, never an `array`); a key naming no field, or a field that cannot group, is refused when a source is made, by `validateGridDef`, with `invalid_group_field`.
-- `laneField` is the board's lane field; a board move changes it. `totalFields` are summed in the totals footer. `searchFields` are what the search box matches: text, choice and number fields. A row matches when every word of the search is in one of them, contained in a text or choice field (by its stored value) or equal to a number.
+- `laneField` is the board's lane field; a board move changes it. `totalFields` are summed in the totals footer. `searchFields` are what the search box matches: `text`, `enum`, `integer`, `decimal` and `money` fields. A row matches when every word of the search is in one of them, contained in a text or enum field (by its stored value) or equal to a number.
 
 ### A client grid
 
@@ -109,7 +109,12 @@ export function Tasks({ rows }: { rows: GridRow[] }) {
       <CountDisplay />
       <FilterBar />
       <FilterPills />
-      <LayoutSwitch />
+      <LayoutSwitch
+        layouts={[
+          { layout: "table", label: "Table" },
+          { layout: "list", label: "List" },
+        ]}
+      />
       <DataGrid />
     </FilterGridProvider>
   );
@@ -148,7 +153,7 @@ const ORDERS_FUNCTIONS: GridFunctions = {
 | `count`       | the query, a signal                                              | a number                                                | the count                                              |
 | `laneCounts`  | a `LaneCountsInput` (the query plus `lanes`), a signal           | one `{ lane, count }` per lane                          | the board's lane counts                                |
 | `laneRows`    | a `LaneRowsInput` (the query plus `lanes` and `limit`), a signal | one `{ lane, rows, nextCursor }` per lane               | the board                                              |
-| `totals`      | the query, a signal                                              | one `{ field, available, sum, rows }` each              | the totals footer, group averages                      |
+| `totals`      | the query, a signal                                              | one `{ field, available, sum, rows }` each              | the totals footer, group sums                          |
 | `facets`      | a `FacetsInput` (the query plus `fields`), a signal              | `[{ field, value, count, sums }]` for those fields      | `FacetPanel`                                           |
 | `options`     | a field, `{ query?, values? }`, a signal                         | `[{ value, label }]`                                    | a lookup field's picker and chip labels                |
 | `groups`      | the query, a signal                                              | `{ groups, truncated }`                                 | grouping                                               |
@@ -158,7 +163,7 @@ const ORDERS_FUNCTIONS: GridFunctions = {
 | `reorderRow`  | a `MoveWrite[]` core planned                                     | the rows that changed                                   | manual order                                           |
 | `transitions` | a signal                                                         | `[[from, to]]`                                          | which lane moves the board allows                      |
 
-- **A function is the application's.** It may call a GET route, a GraphQL client or a local database; the library never sees how. The query reaches it with browser-only intent already resolved (`in_period` as dates, `none_of` on fixed values as `any_of` of the rest) and with any scope ANDed in. Core's `encodeQuery` and `decodeQuery` are there if you want the page URL's format on the wire, and `validateQueryValues` checks a decoded query against the def.
+- **A function is the application's.** It may call a GET route, a GraphQL client or a local database; the library never sees how. The query reaches it with browser-only intent already resolved (`in_period` as dates, `none_of` on fixed values as `in` the rest) and with any scope ANDed in. Core's `encodeQuery` and `decodeQuery` are there if you want the page URL's format on the wire, and `validateQueryValues` checks a decoded query against the def.
 - **Paging is yours.** `rows` answers a page and the cursor of the next one, `null` at the end; the library hands that cursor back in the next `RowsInput`. Keyset, offset or anything else works.
 - **Functions are not plain data**, so they cannot cross from a server component to a client one: the provider module is the client boundary. Keep the functions object a module constant.
 
@@ -227,7 +232,7 @@ A filter def is a field key, or an object (`FilterDef`):
 
 ### Layouts
 
-`table` (`DataGrid`), `list` (`CardList`) and `board` (`StatusBoard`) read the same query. `LayoutSwitch` moves between them and writes `?layout=list` or `?layout=board` (the table is the default and leaves the key out). `setLayout(layout, "push" | "replace")` does it from code, `useGridLayout()` reads it. "View" names only a saved view.
+`table` (`DataGrid`), `list` (`CardList`) and `board` (`StatusBoard`) read the same query. `LayoutSwitch` moves between them and writes `?layout=list` or `?layout=board` (the provider's `defaultLayout`, `table` unless set, leaves the key out). `setLayout(layout, "push" | "replace")` does it from code, `useGridLayout()` reads it. "View" names only a saved view.
 
 ### The URL
 
@@ -241,23 +246,26 @@ The provider keeps the query in the URL itself, with no adapter and no router de
 - **Only the grid writes its keys.** Change the query or the layout through the grid's actions (`dispatch`, `setLayout(layout, "replace")`), never by writing the grid's URL keys yourself.
 - `StaticFilterGridProvider` leaves the URL alone and needs no adapter. It takes the same props plus a required `queryString`.
 - Two grids on one page each take a `urlPrefix`: `urlPrefix="a"` writes `a.f.status`, `a.q`, `a.sort` and `a.layout`.
-- `def.id` keys the column state and the saved views the provider keeps in `localStorage`. Pass `columnPersistence` or `viewPersistence` to keep them elsewhere, or `NO_PERSISTENCE` to keep them nowhere.
+- `def.id` keys the column state, the saved views and the sidebar's open state the provider keeps in `localStorage`. Pass `columnPersistence`, `viewPersistence` or `sidebarPersistence` to keep them elsewhere, or `NO_PERSISTENCE` to keep them nowhere.
+
+- `defaultLayout` is the layout when `?layout=` names none, and the URL leaves `layout` out only when it equals it. An application that remembers a user's layout (in a cookie, say, read from `useGridLayout()`) passes it as the default; the URL still wins, so a shared link opens as it was sent. Saved views write their layout against `table`, so a view keeps its layout when the default changes. A history entry with no `layout` key reads as whatever the default is when it is read, so when the default changes between visits Back shows the new one; an application that needs the old entry exact writes the layout into its links. An `edit=1` link with no `layout` opens the table, the only layout Edit mode runs on.
 
 ### Provider props
 
-| Prop                                   | Default         | Does                                                                    |
-| -------------------------------------- | --------------- | ----------------------------------------------------------------------- |
-| `def`                                  | required        | the grid def                                                            |
-| `rows` or `server`                     | one is required | the client grid's rows, or the server grid's `GridFunctions`            |
-| `scope`                                | none            | fixed filters ANDed into every read (see "Scopes")                      |
-| `pageSize`                             | 500             | rows per page                                                           |
-| `editable`                             | none            | the fields Edit mode may change                                         |
-| `editLimit`                            | 500             | the cells one save may hold                                             |
-| `timeZone`                             | the viewer's    | the grid's one zone: every cell, edit and period reads wall times in it |
-| `urlPrefix`                            | none            | namespaces the grid's URL keys                                          |
-| `queryString`                          | none            | the request's query string, for the server render                       |
-| `initialPage`                          | none            | the first page, read on the server, shown before any request            |
-| `columnPersistence`, `viewPersistence` | local storage   | where column state and saved views are kept                             |
+| Prop                                                         | Default         | Does                                                                    |
+| ------------------------------------------------------------ | --------------- | ----------------------------------------------------------------------- |
+| `def`                                                        | required        | the grid def                                                            |
+| `rows` or `server`                                           | one is required | the client grid's rows, or the server grid's `GridFunctions`            |
+| `scope`                                                      | none            | fixed filters ANDed into every read (see "Scopes")                      |
+| `pageSize`                                                   | 500             | rows per page                                                           |
+| `defaultLayout`                                              | `table`         | the layout shown when the URL names none; the URL still wins            |
+| `editable`                                                   | none            | the fields Edit mode may change                                         |
+| `editLimit`                                                  | 500             | the cells one save may hold                                             |
+| `timeZone`                                                   | the viewer's    | the grid's one zone: every cell, edit and period reads wall times in it |
+| `urlPrefix`                                                  | none            | namespaces the grid's URL keys                                          |
+| `queryString`                                                | none            | the request's query string, for the server render                       |
+| `initialPage`                                                | none            | the first page, read on the server, shown before any request            |
+| `columnPersistence`, `viewPersistence`, `sidebarPersistence` | local storage   | where column state, saved views and the sidebar's open state are kept   |
 
 ## Components
 
@@ -352,7 +360,7 @@ The components follow the page's direction. Nothing is configured.
 
 - Pinned columns, the select column and virtual rows are placed with `inset-inline-start`; the stylesheet uses logical properties throughout.
 - A column resize reads the direction when the gesture starts.
-- Column reorder, the roving focus and the drawer come from UI SDK and already mirror. `FilterSidebar` takes `side: "start" | "end"`.
+- Column reorder, the roving focus and the drawer come from UI SDK and already mirror. `FilterSidebar`'s phone drawer opens from the start side.
 - Every piece of text a component renders is isolated with `<bdi>`.
 
 The demo's [`/rtl`](https://query-grid.vercel.app/rtl) route is the orders grid under `dir="rtl"`.
@@ -361,41 +369,41 @@ The demo's [`/rtl`](https://query-grid.vercel.app/rtl) route is the orders grid 
 
 A filter is `{ field, op, … }`, described by two flat tables in core: `FILTER_VALUE_TYPES` gives each op the shape of its value (`value`, `between`, `period`, `list`, `blank`), and `OPERATORS` gives each filter type its ops. A field's filter type follows from its def (an array; a choice: options, a lookup, an enum, a boolean or an id; a date; a number; otherwise text).
 
-| Op                 | Text         | Number           | Date         | Choice    | Array   |
-| ------------------ | ------------ | ---------------- | ------------ | --------- | ------- |
-| `equals`           | equals       | equals           | on           | –         | –       |
-| `not_equals`       | not equals   | not equals       | not on       | –         | –       |
-| `contains`         | contains     | –                | –            | –         | –       |
-| `not_contains`     | not contains | –                | –            | –         | –       |
-| `starts_with`      | starts with  | –                | –            | –         | –       |
-| `ends_with`        | ends with    | –                | –            | –         | –       |
-| `greater_than`     | –            | greater than     | after        | –         | –       |
-| `greater_or_equal` | –            | greater or equal | on or after  | –         | –       |
-| `less_than`        | –            | less than        | before       | –         | –       |
-| `less_or_equal`    | –            | less or equal    | on or before | –         | –       |
-| `between`          | –            | between          | between      | –         | –       |
-| `not_between`      | –            | not between      | not between  | –         | –       |
-| `in_period`        | –            | –                | in period    | –         | –       |
-| `any_of`           | –            | –                | –            | any of    | any of  |
-| `none_of`          | –            | –                | –            | none of   | none of |
-| `all_of`           | –            | –                | –            | –         | all of  |
-| `blank`            | blank        | blank            | blank        | blank     | blank   |
-| `not_blank`        | not blank    | not blank        | not blank    | not blank | –       |
+| Op             | Text         | Number           | Date         | Choice    | Array   |
+| -------------- | ------------ | ---------------- | ------------ | --------- | ------- |
+| `eq`           | equals       | equals           | on           | –         | –       |
+| `neq`          | not equals   | not equals       | not on       | –         | –       |
+| `contains`     | contains     | –                | –            | –         | –       |
+| `not_contains` | not contains | –                | –            | –         | –       |
+| `starts_with`  | starts with  | –                | –            | –         | –       |
+| `ends_with`    | ends with    | –                | –            | –         | –       |
+| `gt`           | –            | greater than     | after        | –         | –       |
+| `gte`          | –            | greater or equal | on or after  | –         | –       |
+| `lt`           | –            | less than        | before       | –         | –       |
+| `lte`          | –            | less or equal    | on or before | –         | –       |
+| `between`      | –            | between          | between      | –         | –       |
+| `not_between`  | –            | not between      | not between  | –         | –       |
+| `in_period`    | –            | –                | in period    | –         | –       |
+| `in`           | –            | –                | –            | any of    | any of  |
+| `none_of`      | –            | –                | –            | none of   | none of |
+| `all_of`       | –            | –                | –            | –         | all of  |
+| `blank`        | blank        | blank            | blank        | blank     | blank   |
+| `not_blank`    | not blank    | not blank        | not blank    | not blank | –       |
 
-| Value type | Operators               | In the query                   | In the URL                                  |
-| ---------- | ----------------------- | ------------------------------ | ------------------------------------------- |
-| `value`    | equals … less_or_equal  | `{ value }`                    | `f.total.greater_than=500`                  |
-| `between`  | between, not_between    | `{ min, max }`                 | `f.total.between=100..900`                  |
-| `list`     | any_of, none_of, all_of | `{ values }`, `null` for blank | `f.owner.any_of=glen&f.owner.any_of=_empty` |
-| `period`   | in_period               | `{ preset }`                   | `f.created_at.in_period=last-7-days`        |
-| `blank`    | blank, not_blank        | `{}`                           | `f.note.blank=`                             |
+| Value type | Operators            | In the query                   | In the URL                           |
+| ---------- | -------------------- | ------------------------------ | ------------------------------------ |
+| `value`    | eq … lte             | `{ value }`                    | `f.total.gt=500`                     |
+| `between`  | between, not_between | `{ min, max }`                 | `f.total.between=100..900`           |
+| `list`     | in, none_of, all_of  | `{ values }`, `null` for blank | `f.owner.in=glen&f.owner.in=_empty`  |
+| `period`   | in_period            | `{ preset }`                   | `f.created_at.in_period=last-7-days` |
+| `blank`    | blank, not_blank     | `{}`                           | `f.note.blank=`                      |
 
-- **Blank.** `blank` and `not_blank` exist on a field the def marks `nullable`. A blank cell holds no value, an empty text or an empty list. `null` in an `any_of` list is "or blank", a choice the list shows as `(blank)`.
-- **None of** on a field with a fixed list of values is intent: the URL keeps it, and before a function sees it it becomes `any_of` the remaining values (and blank, on a nullable field). It is not available when nothing would remain.
+- **Blank.** `blank` and `not_blank` exist on a field the def marks `nullable`. A blank cell holds no value, an empty text or an empty list. `null` in an `in` list is "or blank", a choice the list shows as `(blank)`.
+- **None of** on a field with a fixed list of values is intent: the URL keeps it, and before a function sees it it becomes `in` the remaining values (and blank, on a nullable field). It is not available when nothing would remain.
 - **Periods.** `in_period` names Today, Yesterday, Last 7 days, Last 30 days, This month, Last month or This year, resolved to whole days in the viewer's time zone before a function sees it.
-- **A negation keeps a blank cell.** `not_equals`, `not_between`, `not_contains` and `none_of` match a row whose field is blank.
+- **A negation keeps a blank cell.** `neq`, `not_between`, `not_contains` and `none_of` match a row whose field is blank.
 - **A day.** On a `datetime` field a day means the whole of it.
-- **Text.** `contains`, `starts_with` and `ends_with` ignore case; `equals` and `not_equals` compare the exact text.
+- **Text.** `contains`, `starts_with` and `ends_with` ignore case; `eq` and `neq` compare the exact text.
 - **Several values per field.** A list takes at most `maxValues` values, 20 unless the field says otherwise; in the URL its key repeats. The user's query holds up to 20 filters (`FILTER_MAX`), held where the user acts (`validateUserQuery`: the query store, the URL, a route) before a scope adds its own; a source counts none.
 - **Chips** read as a sentence: `Total greater or equal R 500,00`, `Created between 2026-03-01 and 2026-03-31`, `Status any of:` with a removable chip per value.
 
@@ -414,7 +422,7 @@ A filter is `{ field, op, … }`, described by two flat tables in core: `FILTER_
 | `datetime` | an instant                   | date                       | an ISO timestamp |
 | `array`    | a list of text values        | array                      | `string[]`       |
 
-- **A boolean** is a choice field with the two values `true` and `false`, worded by `messages.booleanTrue` and `messages.booleanFalse`.
+- **A boolean** is a choice field with the two values `true` and `false`, worded by the `boolean-true` and `boolean-false` messages.
 - **A date** is a day everywhere: the URL and the row both hold `2026-03-01`.
 - **An integer** shows the locale's thousands separators; `digitGrouping: false` drops them, for a number that names a row. The flag is not called `grouping`, because that word means row grouping (`query.group`, the `groups` function).
 - A row value is a `GridValue`: `string | number | boolean | string[] | null`.
@@ -428,7 +436,7 @@ A scope is a filter the user did not choose and cannot see: the folder a file li
   key={folderId}
   def={FILES_GRID_DEF}
   server={FILES_FUNCTIONS}
-  scope={{ filters: [{ field: "folder_id", op: "any_of", values: [folderId] }] }}
+  scope={{ filters: [{ field: "folder_id", op: "in", values: [folderId] }] }}
 >
 ```
 
@@ -445,15 +453,15 @@ A scope is a filter the user did not choose and cannot see: the folder a file li
 
 - **Headers** carry each group's count and every total. Past 200 groups (`GROUP_LIMIT`) the list is cut and says so. Every source keeps the same groups, by core's `GROUP_KEEP_ORDER`: the largest first, ties by value in the field's own sort order (numbers numerically, text by code point); a server source counts, orders and cuts in the database, so grouping by a free-text field never downloads a row per record. The kept groups are then shown in the field's option order, or largest first (`sortGroups`).
 - **Rows** load per group: opening a group starts a row store for the query with that value added.
-- **Two levels, loaded one at a time.** The Group button's menu gets a Then by section once a group is chosen; a third level is refused. `groups` answers one level: expanding a parent asks it again with the parent's group filters and the remaining key, so each expand is one bounded request, and a cut child level says so under its parent. Collapsing keeps the children.
-- **Averages.** A group header shows each total's sum and its average.
+- **Three levels, loaded one at a time.** The Group button's menu gets a Then by section once a level is chosen, up to three; a fourth level is refused. `groups` answers one level: expanding a parent asks it again with the parent's group filters and the remaining key, so each expand is one bounded request, and a cut child level says so under its parent. Collapsing keeps the children.
+- **Sums.** A group row shows each total field's sum in its own column, under a leading Group column; there is no average.
 
 ## Sorting by several columns
 
 A sort is one list of up to three columns (`SORT_MAX` is 3): `QueryState.sort` is `[{ field, direction }, …]`, first column first. The URL holds every column (`?sort=item_count.desc,total.desc`) and leaves the sort out when it is the default order.
 
 - **Headers show the order.** A sorted header carries its direction and, with more than one, its place. Click sorts by that column alone; Shift+click adds it as the next column, turns it, then removes it. Only a header whose field the def's `sorts` names sorts.
-- **The sort control** lists the sort defs, with a Then by select beside it.
+- **The Sort button** lists each field in `sorts` in both directions; picking one sorts by it alone. With several columns sorted, it also lists them under Sorted by, each removable. Then by is the Group button's.
 - **A default order** starts the grid and comes back from Reset and the sort chip's clear.
 - Actions: `setSort`, `addSort`, `removeSort`, `resetSort`.
 
@@ -504,7 +512,7 @@ With a `reorderField` (a hidden decimal column) on the def, drag any row by its 
 
 ## Editing
 
-Press Edit, change cells like a spreadsheet, then Save or Cancel. Edits are drafts in the browser until Save sends them all in one call. Text cells edit today; the behaviour, the keys and the plan are in [`docs/EDITING.md`](docs/EDITING.md).
+Press Edit, change cells like a spreadsheet, then Save or Cancel. Edits are drafts in the browser until Save sends them all in one call. Text cells have an editor; the other types are read-only in Edit mode. The behaviour, the keys and what is still to build are in [`docs/EDITING.md`](docs/EDITING.md).
 
 ```tsx
 import { EditableDataGrid, EditButton } from "@kikstart/filter-grid-react/edit";
@@ -550,19 +558,19 @@ A field renders through the layout's cell for it when there is one. Cells live a
 
 The hooks in `@kikstart/filter-grid-react` are complete without `./ui`.
 
-| Hook                                              | Gives                                                                                                                                 |
-| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `useQueryState`                                   | the query                                                                                                                             |
-| `useAvailability`                                 | which filters, sorts, then-by columns, groups, Match any and search are available now                                                 |
-| `useCapabilities`                                 | what the def can express                                                                                                              |
-| `useFeatures`                                     | which optional functions the grid has                                                                                                 |
-| `useRowsState`                                    | the loaded rows, paging status and any refusal                                                                                        |
-| `useCountState`, `useTotalState`, `useFacetState` | count, total and facet counts, each fetched only once something reads it; `useFacetState(field)` names the field it shows             |
-| `useFilterChips`                                  | one entry per active filter and the sort                                                                                              |
-| `useColumns`                                      | column order, widths, visibility and pinning                                                                                          |
-| `useGridLayout`                                   | the current layout                                                                                                                    |
-| `useRowSelection`                                 | the selection                                                                                                                         |
-| `useFilterGridActions`                            | every change: `dispatch`, `loadMore`, `setLayout`, `loadOptions`, `moveRow`, `fetchExport`, `clearSelection`, `reorderRow`, `setEdit` |
+| Hook                                              | Gives                                                                                                                                                                                                                                               |
+| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `useQueryState`                                   | the query                                                                                                                                                                                                                                           |
+| `useAvailability`                                 | which filters, sorts, then-by columns, groups, Match any and search are available now                                                                                                                                                               |
+| `useCapabilities`                                 | what the def can express                                                                                                                                                                                                                            |
+| `useFeatures`                                     | which optional functions the grid has                                                                                                                                                                                                               |
+| `useRowsState`                                    | the loaded rows, paging status and any refusal                                                                                                                                                                                                      |
+| `useCountState`, `useTotalState`, `useFacetState` | count, total and facet counts, each fetched only once something reads it; `useFacetState(field)` names the field it shows                                                                                                                           |
+| `useFilterChips`                                  | one entry per active filter and the sort                                                                                                                                                                                                            |
+| `useColumns`                                      | column order, widths, visibility and pinning                                                                                                                                                                                                        |
+| `useGridLayout`                                   | the current layout                                                                                                                                                                                                                                  |
+| `useRowSelection`                                 | the selection                                                                                                                                                                                                                                       |
+| `useFilterGridActions`                            | every change: `dispatch`, `loadMore`, `setLayout`, `setEdit`, `rememberLabel`, `loadOptions`, `moveRow`, `reorderRow`, `fetchExport`, `clearSelection`, and the saved views' `saveView`, `applyView`, `renameView`, `deleteView` and `saveOverView` |
 
 Without React at all, core is the whole model: `createQueryStore`, `createRowStore`, `createCountStore`, `listAvailability` and `applyAction` are plain functions over an emitter.
 
@@ -580,35 +588,35 @@ What AG Grid has that filter-grid does not: pivoting, tree data, Excel export, a
 
 ## Decisions
 
-| Decision                                                                                                        | Why                                                                                                                                                                                                                                                                                                                                      |
-| --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| One framework-free core, one package per UI framework, one source package per backend                           | Core is shared by every framework and backend, so each one is added, versioned and left out on its own; each package's `purity.test.ts` keeps React and `pg` out of core and the sources                                                                                                                                                 |
-| The application owns its data: rows for a client grid, functions for a server grid                              | What runs, how it is checked and how fast it is depend on the application's database and rules, which the library cannot know                                                                                                                                                                                                            |
-| The grid keeps no row model or block cache                                                                      | Storing, indexing and caching belong to the application's data layer; the browser needs only the next page and the rows it has                                                                                                                                                                                                           |
-| No pivoting or tree data                                                                                        | Neither fits a grid whose job is finding rows; an application that needs them needs a different tool                                                                                                                                                                                                                                     |
-| A missing function means the feature's control is absent                                                        | An optional feature costs nothing until the application can answer it                                                                                                                                                                                                                                                                    |
-| A refusal is shown after the request, never predicted                                                           | Only the application knows what it will refuse; a prediction in the browser drifts from the answer                                                                                                                                                                                                                                       |
-| The database's statement timeout decides what is too expensive, on every source                                 | An index list in the def drifts from the migrations and refuses on one path what the other runs; the database knows the cost                                                                                                                                                                                                             |
-| A public role's limits live on the role and the API, not in the browser                                         | Anyone holding the token can send any request; only a statement timeout and a row cap bind them                                                                                                                                                                                                                                          |
-| Groups are counted, ordered and cut in the database, by one order from core                                     | Cutting in the browser downloads a row per record for a free-text field, and one order makes every source keep the same groups                                                                                                                                                                                                           |
-| The def's `filters` decides the filters and its `sorts` the sorts, each one list for the header and the toolbar | A column is not a filter or a sort: one grid can filter or sort by a field it does not show, or show a column nobody filters or sorts by; one list per kind keeps the two declared alike, in the order the controls show, and one entry per field keeps the header and the toolbar from drifting apart                                   |
-| The def's `groups` decides which fields group, never the field type                                             | Grouping was derived from the type, so every choice or text field could be grouped and only the statement timeout guarded an expensive GROUP BY; the def's author knows which columns group cheaply, and one rule (the def lists it) now covers filters, sorts and groups; the demo lists only fields it can group cheaply, no free text |
-| Facets stay derived from `options`                                                                              | An options field has a short fixed list, so its facet is a bounded count; no def list is needed to keep it cheap                                                                                                                                                                                                                         |
-| Filters and sorts are set once, in the def                                                                      | The URL decoding, the initial state and every container need the complete set up front                                                                                                                                                                                                                                                   |
-| A layout is table, list or board; "view" is a saved view                                                        | One word, one meaning                                                                                                                                                                                                                                                                                                                    |
-| A negation keeps a blank cell                                                                                   | Not between, not contains, not equals and none of all mean "anything but", and a blank cell is anything but                                                                                                                                                                                                                              |
-| What a filter means is decided once, in core                                                                    | Each source only executes core's condition, so the same filter returns the same rows from memory, SQL or PostgREST                                                                                                                                                                                                                       |
-| A scope is a wrapper around the data source, read once                                                          | The user's query stays the user's, and a grid under another scope is another grid                                                                                                                                                                                                                                                        |
-| `none_of` on fixed values and `in_period` are rewritten in the browser                                          | A function sees plain filters, and an option added later is included                                                                                                                                                                                                                                                                     |
-| Core sends codes and params, never sentences                                                                    | The words belong to the app's language, and only the React package knows it                                                                                                                                                                                                                                                              |
-| Each component exists once and reads its grid from the provider                                                 | One way to get the data; a custom UI uses core's stores, core's `./ui` and the hooks instead                                                                                                                                                                                                                                             |
-| An unavailable control stays focusable with its reason as its description                                       | A keyboard or screen reader user learns why, as a pointer user does from the visible reason                                                                                                                                                                                                                                              |
-| Everything matching is selected as the query, not as ids                                                        | The ids of 620,000 rows are a query the page never needed                                                                                                                                                                                                                                                                                |
-| A filter, sort or layout change is a new history entry; a typing run of searches is one                         | Back should undo the last deliberate change, never land on a half-typed search                                                                                                                                                                                                                                                           |
-| URL state is the provider's own, on the History and Navigation APIs                                             | Back, Forward, a router's navigations and throttled writes need no adapter, and a page renders the same on the server                                                                                                                                                                                                                    |
-| UI SDK components keep UI SDK's own stylesheet                                                                  | A consumer restyles by repointing one set of tokens                                                                                                                                                                                                                                                                                      |
-| The package is compiled with the React Compiler and ships no `useMemo`                                          | A consumer's compiler does not reach into `node_modules`                                                                                                                                                                                                                                                                                 |
-| React unit tests render statically; what sits behind a popup, a click or focus is tested in Playwright          | UI SDK tests its own components and its testing guide puts popups and focus in a real browser; the e2e suite already drives saved views, export, the column and header menus and Edit mode, so a jsdom setup would test the same wiring twice                                                                                            |
+| Decision                                                                                                        | Why                                                                                                                                                                                                                                                                                                                             |
+| --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| One framework-free core, one package per UI framework, one source package per backend                           | Core is shared by every framework and backend, so each one is added, versioned and left out on its own; each package's `purity.test.ts` keeps React and `pg` out of core and the sources                                                                                                                                        |
+| The application owns its data: rows for a client grid, functions for a server grid                              | What runs, how it is checked and how fast it is depend on the application's database and rules, which the library cannot know                                                                                                                                                                                                   |
+| The grid keeps no row model or block cache                                                                      | Storing, indexing and caching belong to the application's data layer; the browser needs only the next page and the rows it has                                                                                                                                                                                                  |
+| No pivoting or tree data                                                                                        | Neither fits a grid whose job is finding rows; an application that needs them needs a different tool                                                                                                                                                                                                                            |
+| A missing function means the feature's control is absent                                                        | An optional feature costs nothing until the application can answer it                                                                                                                                                                                                                                                           |
+| A refusal is shown after the request, never predicted                                                           | Only the application knows what it will refuse; a prediction in the browser drifts from the answer                                                                                                                                                                                                                              |
+| The database's statement timeout decides what is too expensive, on every source                                 | An index list in the def drifts from the migrations and refuses on one path what the other runs; the database knows the cost                                                                                                                                                                                                    |
+| A public role's limits live on the role and the API, not in the browser                                         | Anyone holding the token can send any request; only a statement timeout and a row cap bind them                                                                                                                                                                                                                                 |
+| Groups are counted, ordered and cut in the database, by one order from core                                     | Cutting in the browser downloads a row per record for a free-text field, and one order makes every source keep the same groups                                                                                                                                                                                                  |
+| The def's `filters` decides the filters and its `sorts` the sorts, each one list for the header and the toolbar | A column is not a filter or a sort: one grid can filter or sort by a field it does not show, or show a column nobody filters or sorts by; one list per kind keeps the two declared alike, in the order the controls show, and one entry per field keeps the header and the toolbar from drifting apart                          |
+| The def's `groups` decides which fields group, never the field type                                             | Deriving grouping from the type would let every choice or text field group, with only the statement timeout guarding an expensive GROUP BY; the def's author knows which columns group cheaply, and one rule (the def lists it) covers filters, sorts and groups; the demo lists only fields it can group cheaply, no free text |
+| Facets stay derived from `options`                                                                              | An options field has a short fixed list, so its facet is a bounded count; no def list is needed to keep it cheap                                                                                                                                                                                                                |
+| Filters and sorts are set once, in the def                                                                      | The URL decoding, the initial state and every container need the complete set up front                                                                                                                                                                                                                                          |
+| A layout is table, list or board; "view" is a saved view                                                        | One word, one meaning                                                                                                                                                                                                                                                                                                           |
+| A negation keeps a blank cell                                                                                   | Not between, not contains, not equals and none of all mean "anything but", and a blank cell is anything but                                                                                                                                                                                                                     |
+| What a filter means is decided once, in core                                                                    | Each source only executes core's condition, so the same filter returns the same rows from memory, SQL or PostgREST                                                                                                                                                                                                              |
+| A scope is a wrapper around the data source, read once                                                          | The user's query stays the user's, and a grid under another scope is another grid                                                                                                                                                                                                                                               |
+| `none_of` on fixed values and `in_period` are rewritten in the browser                                          | A function sees plain filters, and an option added later is included                                                                                                                                                                                                                                                            |
+| Core sends codes and params, never sentences                                                                    | The words belong to the app's language, and only the React package knows it                                                                                                                                                                                                                                                     |
+| Each component exists once and reads its grid from the provider                                                 | One way to get the data; a custom UI uses core's stores, core's `./ui` and the hooks instead                                                                                                                                                                                                                                    |
+| An unavailable control stays focusable with its reason as its description                                       | A keyboard or screen reader user learns why, as a pointer user does from the visible reason                                                                                                                                                                                                                                     |
+| Everything matching is selected as the query, not as ids                                                        | The ids of 620,000 rows are a query the page never needed                                                                                                                                                                                                                                                                       |
+| A filter, sort or layout change is a new history entry; a typing run of searches is one                         | Back should undo the last deliberate change, never land on a half-typed search                                                                                                                                                                                                                                                  |
+| URL state is the provider's own, on the History and Navigation APIs                                             | Back, Forward, a router's navigations and throttled writes need no adapter, and a page renders the same on the server                                                                                                                                                                                                           |
+| UI SDK components keep UI SDK's own stylesheet                                                                  | A consumer restyles by repointing one set of tokens                                                                                                                                                                                                                                                                             |
+| The package is compiled with the React Compiler and ships no `useMemo`                                          | A consumer's compiler does not reach into `node_modules`                                                                                                                                                                                                                                                                        |
+| React unit tests render statically; what sits behind a popup, a click or focus is tested in Playwright          | UI SDK tests its own components and its testing guide puts popups and focus in a real browser; the e2e suite already drives saved views, export, the column and header menus and Edit mode, so a jsdom setup would test the same wiring twice                                                                                   |
 
 ## Develop
 
@@ -634,10 +642,10 @@ bun run dev
 
 The demo needs `apps/demo/.env.local` holding `FILTER_GRID_DATABASE_URL`, a direct Postgres 18 connection string (see `apps/demo/.env.example`). It serves on port 3040. Its orders grid is a server grid on `@kikstart/filter-grid-postgrest`, reading the Neon Data API from the browser with a short anonymous token the demo signs (`/api/data-token`, verified against `/.well-known/jwks.json`); its board moves go through one security-definer function, `move_orders`, which the SQL package's `printMoveFunctionSql` generates from the orders def into `apps/demo/db/migrations/0012_move_orders.sql`. `/storefront` reads every page on the server with `@kikstart/filter-grid-sql` under a read-only role: the first in the HTML, the rest through GET routes (`/api/storefront/rows` and `/api/storefront/facets`). The tasks, features and editing grids are client grids. The Data API needs `NEXT_PUBLIC_FILTER_GRID_DATA_API_URL` and `FILTER_GRID_JWT_PRIVATE_KEY` in `.env.local`, and the deployment's JWKS URL registered with Neon as the API's auth provider.
 
-Anyone can get an anonymous token, so the browser's page size and export ceiling bound nothing; the database and the API must. The role reads only what something reads through the API: the orders views and their lookups, and the two conformance tables `test:db` reads; the storefront's `catalog_products` is read on the server as `grid_reader`, so `0014_catalog_not_anonymous.sql` revokes the grant it once held, and `storefront-db.test.ts` checks the list. Two settings live on Neon's side, not in this repository:
+Anyone can get an anonymous token, so the browser's page size and export ceiling bound nothing; the database and the API must. The role reads only what something reads through the API: the orders views and their lookups, and the two conformance tables `test:db` reads; the storefront's `catalog_products` is read on the server as `grid_reader`, so `0014_catalog_not_anonymous.sql` revokes any grant to `anonymous` on it, and `storefront-db.test.ts` checks the list. Two settings live on Neon's side, not in this repository:
 
-- **Statement timeout on `anonymous`**: it should be the 5 s the server pool runs the SQL source under (`DEMO_STATEMENT_TIMEOUT_MS` in `apps/demo/src/lib/pg-executor.ts`). Neon creates the role and sets `statement_timeout=3s` on it, and the project owner holds no ADMIN option on it, so a migration's `ALTER ROLE anonymous` is refused (`42501`). The Data API also does not apply that role setting today: a request as `anonymous` is cancelled after the authenticator's 8 s (`authenticator` and `authenticated` carry `statement_timeout=8s`), which `test:db` shows with a statement too slow for any timeout. Until Neon applies the impersonated role's settings, 8 s is the bound.
-- **Maximum rows per request**: set it to 10000 in the Neon Console under the database's **Data API** > **Settings** > **Advanced settings** > **Maximum rows per request**. It caps the rows one response may hold; the PostgREST source's count is exact (`Prefer: count=exact`) with no cap, since a planned estimate can sit far under the true count (see `docs/QUERY-OBJECT.md`). Every read the source makes fits under it: a page is at most 1000 rows (`PAGE_LIMIT_MAX`), an export at most 10,000 (`EXPORT_CEILING`) and a group read at most 201.
+- **Statement timeout on `anonymous`**: it should be the 5 s the server pool runs the SQL source under (`DEMO_STATEMENT_TIMEOUT_MS` in `apps/demo/src/lib/pg-executor.ts`). Neon creates the role and sets `statement_timeout=3s` on it, and the project owner holds no ADMIN option on it, so a migration's `ALTER ROLE anonymous` is refused (`42501`). The Data API does not apply that role setting: a request as `anonymous` is cancelled after the authenticator's 8 s (`authenticator` and `authenticated` carry `statement_timeout=8s`), which `test:db` shows with a statement too slow for any timeout, so 8 s is the bound.
+- **Maximum rows per request**: set it to 10000 in the Neon Console under the database's **Data API** > **Settings** > **Advanced settings** > **Maximum rows per request**. It caps the rows one response may hold; the PostgREST source's count is exact (`Prefer: count=exact`) with no cap, since a planned estimate can sit far under the true count (see `docs/SOURCES.md`). Every read the source makes fits under it: a page is at most 1000 rows (`PAGE_LIMIT_MAX`), an export at most 10,000 (`EXPORT_CEILING`) and a group read at most 201.
 
 A migration that adds or changes a function the Data API calls needs the API's schema cache refreshed afterwards (`neon data-api refresh-schema --database neondb`, or **Refresh schema cache** on the Console's Data API page); until then the API answers `PGRST202`. PostgREST's own `NOTIFY pgrst, 'reload schema'` reached no listener on Neon's Data API when tried with `move_orders`, so the migrations do not send it.
 

@@ -18,10 +18,11 @@ import {
   type EditAvailability,
   type QueryState,
 } from "@kikstart/filter-grid";
+import type { Format } from "@kikstart/filter-grid/messages";
 
 import { GridEditContext, type GridEditing } from "../ui/grid-edit.ts";
 import { PencilIcon } from "../ui/icons.tsx";
-import { useFormat, type Format } from "../ui/messages.tsx";
+import { useFormat } from "../ui/messages.tsx";
 import { FILL_COLUMN_STYLE } from "../ui/part-props.ts";
 import { useStoreValue } from "../ui/use-store-value.ts";
 import {

@@ -10,7 +10,7 @@ import type { Filter } from "./query-state.ts";
 import { createMemoryDataSource } from "./memory-source.fixture.ts";
 
 import { TEST_GRID_DEF } from "./fields.fixture.ts";
-import { encodeUrlState, type UrlState } from "./url-state.ts";
+import { toQueryString, type UrlValues } from "./url-state.ts";
 import { createUrlSync } from "./url-sync.ts";
 
 const DEF = TEST_GRID_DEF;
@@ -51,9 +51,9 @@ function createHarness(edit = false): Harness {
     replaces += 1;
     replace(...args);
   };
-  const sync = createUrlSync(store, (state: UrlState, history) =>
+  const sync = createUrlSync(store, (values: UrlValues, history) =>
     written.push({
-      queryString: encodeUrlState(DEF, source.capabilities, state),
+      queryString: toQueryString(source.capabilities, values),
       history,
     }),
   );

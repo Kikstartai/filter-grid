@@ -11,8 +11,8 @@ export default function LandingPage() {
     <main className="landing">
       <LandingNav />
       <LandingHero />
-      <LandingPrinciples />
       <LandingDemos />
+      <LandingPrinciples />
       <LandingFooter />
     </main>
   );

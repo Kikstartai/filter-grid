@@ -70,6 +70,33 @@ describe("entry points", () => {
     expect(all.packages).toContain(CORE_EDIT);
   });
 
+  test("no entry point re-exports core, so each core symbol has one entry point", async () => {
+    const coreManifest = JSON.parse(
+      readFileSync(
+        join(src, "..", "..", "filter-grid", "package.json"),
+        "utf8",
+      ),
+    ) as { exports: Record<string, unknown> };
+    const coreEntries = Object.keys(coreManifest.exports)
+      .filter((path) => !path.endsWith(".json"))
+      .map((path) => path.replace(/^\./, "@kikstart/filter-grid"));
+    const entries = [...READ_ENTRIES, "edit/index.ts"];
+    const [coreModules, entryModules] = await Promise.all([
+      Promise.all(coreEntries.map((entry) => import(entry))),
+      Promise.all(entries.map((entry) => import(join(src, entry)))),
+    ]);
+    const core = new Set(coreModules.flatMap((module) => Object.keys(module)));
+    expect(core.size).toBeGreaterThan(0);
+    for (const [at, entry] of entries.entries()) {
+      expect(readFileSync(join(src, entry), "utf8")).not.toMatch(
+        /export[^;]*from\s+"@kikstart\/filter-grid/,
+      );
+      const exported = Object.keys(entryModules[at]);
+      expect(exported.length).toBeGreaterThan(0);
+      expect(exported.filter((key) => core.has(key))).toEqual([]);
+    }
+  });
+
   test("the package exports the root, ./ui, ./edit and the styles, and no ./components", () => {
     const manifest = JSON.parse(
       readFileSync(join(src, "..", "package.json"), "utf8"),

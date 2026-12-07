@@ -530,13 +530,13 @@ function bucketOf(def: SqlGridDef, key: BucketKey): string {
   return key.emptyIsBlank ? `NULLIF(${name}, '')` : name;
 }
 
-// A row joins once per distinct value its list holds, and once with no value when it holds none, so it counts in each of its buckets.
+// A row joins once per distinct non-null value its list holds, and once with no value when it holds none, so it counts in each of its buckets as the memory source does.
 function eachOf(def: SqlGridDef, key: BucketKey): string {
   if (!key.each) {
     return "";
   }
   const name = column(requireField(def, key.field).key);
-  return ` LEFT JOIN LATERAL (SELECT DISTINCT unnest(${name})::text AS value) ${EACH_ALIAS} ON true`;
+  return ` LEFT JOIN LATERAL (SELECT DISTINCT v::text AS value FROM unnest(${name}) AS v WHERE v IS NOT NULL) ${EACH_ALIAS} ON true`;
 }
 
 // A tie on count is broken by the bucket in the field's own sort order, as a sort on that field orders it.

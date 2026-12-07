@@ -295,7 +295,7 @@ describe("counts and totals", () => {
       ],
     };
     expect(buildFacetSql(def, BASE, "tags")).toEqual({
-      text: 'SELECT e.value::text AS value, count(*)::float8 AS count FROM "things" t LEFT JOIN LATERAL (SELECT DISTINCT unnest(t.tags)::text AS value) e ON true GROUP BY e.value ORDER BY count(*) DESC, e.value COLLATE pg_c_utf8 ASC NULLS LAST',
+      text: 'SELECT e.value::text AS value, count(*)::float8 AS count FROM "things" t LEFT JOIN LATERAL (SELECT DISTINCT v::text AS value FROM unnest(t.tags) AS v WHERE v IS NOT NULL) e ON true GROUP BY e.value ORDER BY count(*) DESC, e.value COLLATE pg_c_utf8 ASC NULLS LAST',
       values: [],
     });
   });

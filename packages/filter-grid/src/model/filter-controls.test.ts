@@ -89,12 +89,38 @@ describe("the starting operator", () => {
     expect(seed("status")).toBeNull();
   });
 
+  test("no initial values seed nothing, and a fixed operator seeds whatever it holds", () => {
+    const def: BaseGridDef = {
+      ...TEST_DEF,
+      filters: [
+        { field: "note", parked: true },
+        { field: "total", operator: "between", initialValues: ["10"] },
+        { field: "status", operator: "in" },
+      ],
+    };
+    const capabilities = listGridCapabilities(def, true);
+    const seed = (key: string) =>
+      seedGridFilter(def, getGridFilter(def, key)!, capabilities);
+    expect(seed("note")).toBeNull();
+    expect(seed("total")).toEqual({
+      field: "total",
+      op: "between",
+      min: "10",
+      max: null,
+    });
+    expect(seed("status")).toBeNull();
+  });
+
   test("one seed value on a number or a date is an equality, never a half range or a period", () => {
     expect(resolveSeedOp([...OPERATORS.number], ["5"])).toBe("eq");
     expect(resolveSeedOp([...OPERATORS.date], ["2024-01-01"])).toBe("eq");
     expect(resolveSeedOp([...OPERATORS.text], ["open"])).toBe("eq");
     expect(resolveSeedOp([...OPERATORS.choice], ["a", "b"])).toBe("in");
     expect(resolveSeedOp(["in_period"], ["last-7-days"])).toBe("in_period");
+    expect(resolveSeedOp([...OPERATORS.date], ["last-7-days"])).toBe(
+      "in_period",
+    );
+    expect(resolveSeedOp([...OPERATORS.text], [])).toBeNull();
     expect(resolveSeedOp(["between"], ["5"])).toBeNull();
   });
 });

@@ -14,6 +14,7 @@ import {
   type FilterType,
   type FilterValueType,
 } from "./operators.ts";
+import { isDatePreset } from "./date-presets.ts";
 import type { Filter, QueryState } from "./query-state.ts";
 import { listAllowedOps, type DataSourceCapabilities } from "./capabilities.ts";
 
@@ -123,7 +124,9 @@ export function toDefFilter(
   const [first = null, second = null] = values;
   switch (getFilterValueType(op)) {
     case "list":
-      return { field: name, op, values } as Filter;
+      return values.length === 0
+        ? null
+        : ({ field: name, op, values } as Filter);
     case "between":
       return first === null && second === null
         ? null
@@ -168,21 +171,24 @@ export function resolveStartingOp(
   return pick?.op ?? preferred;
 }
 
-const SEED_FITS: Record<FilterValueType, (count: number) => boolean> = {
-  list: (count) => count > 0,
-  value: (count) => count === 1,
-  period: (count) => count === 1,
-  between: (count) => count === 2,
-  blank: (count) => count === 0,
+const SEED_FITS: Record<FilterValueType, (values: string[]) => boolean> = {
+  list: (values) => values.length > 0,
+  value: (values) => values.length === 1,
+  period: (values) => values.length === 1 && isDatePreset(values[0] ?? ""),
+  between: (values) => values.length === 2,
+  blank: () => false,
 };
 
-// The operator that holds the def's initial values: the first allowed one whose value takes exactly that many, so no value is dropped or read as the wrong kind.
+// The operator that holds the def's initial values: a period for one preset, else the first allowed one whose value takes exactly that many, so no value is dropped or read as the wrong kind.
 export function resolveSeedOp(
   ops: FilterOp[],
   values: string[],
 ): FilterOp | null {
+  const fits = (op: FilterOp) => SEED_FITS[getFilterValueType(op)](values);
   return (
-    ops.find((op) => SEED_FITS[getFilterValueType(op)](values.length)) ?? null
+    ops.find((op) => getFilterValueType(op) === "period" && fits(op)) ??
+    ops.find(fits) ??
+    null
   );
 }
 
@@ -191,10 +197,14 @@ export function seedGridFilter(
   filter: GridFilter,
   capabilities: DataSourceCapabilities,
 ): Filter | null {
+  if (!getField(def, filter.field)) {
+    return null;
+  }
   const ops = listFilterOps(listAllowedOps(capabilities, filter.field), filter);
-  const op = getField(def, filter.field)
-    ? resolveSeedOp(ops, filter.initialValues)
-    : null;
+  const op =
+    filter.operator === undefined
+      ? resolveSeedOp(ops, filter.initialValues)
+      : (ops[0] ?? null);
   return op ? toDefFilter(filter.field, op, filter.initialValues) : null;
 }
 

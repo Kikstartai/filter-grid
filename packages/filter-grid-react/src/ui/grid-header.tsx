@@ -1,14 +1,5 @@
 "use client";
 
-import {
-  bindDrag,
-  createReorder,
-  createRovingFocus,
-  definePrimitive,
-  dragThreshold,
-  isRTL,
-  type ReorderDraft,
-} from "@ui-sdk/core";
 import { Button } from "@ui-sdk/react/button";
 import { usePart, usePrimitive } from "@ui-sdk/react/primitive";
 import {
@@ -16,24 +7,21 @@ import {
   useRef,
   useState,
   type CSSProperties,
-  type KeyboardEvent as ReactKeyboardEvent,
-  type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
 
 import type { BaseFieldDef, SortDirection } from "@kikstart/filter-grid";
 
 import {
-  beginResize,
-  cancelResize,
   COLUMN_MAX_WIDTH,
   COLUMN_MIN_WIDTH,
-  resizeWidth,
-  stepWidth,
   type GridColumn,
-  type ResizeSession,
 } from "@kikstart/filter-grid";
-import { HEADER_HEIGHT } from "@kikstart/filter-grid/ui";
+import {
+  createColumnResizer,
+  HEADER_HEIGHT,
+  headerRow,
+} from "@kikstart/filter-grid/ui";
 import {
   createHeaderMenus,
   HeaderMenu,
@@ -54,107 +42,11 @@ import {
 } from "./icons.tsx";
 import { useFormat } from "./messages.tsx";
 import { withData } from "./part-props.ts";
+import { useLatest } from "./use-latest.ts";
 
 export type { HeaderControls } from "./header-sorts.ts";
 
 export const SELECT_COLUMN_WIDTH = 40;
-
-interface HeaderOptions {
-  order: string[];
-  onOrderChange?: (order: string[]) => void;
-}
-
-interface HeaderState {
-  value: string[];
-  moving: ReorderDraft | null;
-  stop: string | null;
-}
-
-const headerRow = definePrimitive({
-  name: "filter-grid-header",
-  options: { order: "list", onOrderChange: "callback" },
-  state: (options: HeaderOptions): HeaderState => ({
-    value: options.order,
-    moving: null,
-    stop: null,
-  }),
-  api: (context) => {
-    const roving = createRovingFocus(context, {
-      slot: "column",
-      key: "stop",
-      orientation: () => "horizontal",
-    });
-    const reorder = createReorder(context, {
-      slot: "column",
-      key: "value",
-      draft: "moving",
-      set: (value) => {
-        context.store.set({ value });
-        context.options().onOrderChange?.(value);
-        return true;
-      },
-      orientation: () => "horizontal",
-    });
-    context.onOptions((options) => {
-      const { value, moving } = context.store.get();
-      const same =
-        options.order.length === value.length &&
-        options.order.every((key, index) => key === value[index]);
-      if (!moving && !same) {
-        context.store.set({ value: options.order });
-      }
-    });
-    return { roving, reorder };
-  },
-  slots: (slot) => ({
-    root: slot<object, { order: string[] }>({
-      state: (state, { api }) => ({ order: api.reorder.order(state) }),
-    }),
-    column: slot<{ value: string }>({
-      props: { value: "string" },
-      role: "columnheader",
-      attrs: (state, { key, props, api }) => ({
-        tabindex: api.roving.tabIndex(state, { key, props }),
-        "data-dragging": api.reorder.dragging(state, key) ? "" : undefined,
-        "data-moving": api.reorder.moving(state, key) ? "" : undefined,
-      }),
-      on: {
-        keydown: (event, { el, api, key }) => {
-          if (!el || event.target !== el) {
-            return;
-          }
-          if (!api.reorder.keydown(event, key)) {
-            api.roving.keydown(event, el);
-          }
-        },
-        pointerdown: (event, { api, key }) => {
-          const onControl =
-            event.target instanceof Element &&
-            event.target.closest("[data-no-drag]") !== null;
-          if (!onControl) {
-            api.reorder.pointerdown(event, key);
-          }
-        },
-      },
-      bind: (el, part) => {
-        const reveal = () => {
-          const moving = part.store.get().moving;
-          if (moving && !moving.pointer && moving.key === part.key) {
-            requestAnimationFrame(() =>
-              el.scrollIntoView({ block: "nearest", inline: "center" }),
-            );
-          }
-        };
-        const cleanups = [
-          part.api.roving.bind(el, part),
-          part.api.reorder.bind(el, part),
-          part.store.subscribe(reveal),
-        ];
-        return () => cleanups.forEach((cleanup) => cleanup());
-      },
-    }),
-  }),
-});
 
 function SortIcon({ direction }: { direction: SortDirection | null }) {
   if (direction === "asc") {
@@ -266,49 +158,13 @@ interface HeaderCellProps {
 
 function ResizeHandle({ column, controls }: HeaderCellProps) {
   const format = useFormat();
-  const resize = controls.onResize;
-  const stop = useRef<(() => void) | null>(null);
-  const keys = useRef<ResizeSession | null>(null);
+  const latest = useLatest(controls.onResize);
+  const [resizer] = useState(() =>
+    createColumnResizer((key, width) => latest.current(key, width)),
+  );
   const key = column.field.key;
-  useEffect(() => () => stop.current?.(), []);
-  const startDrag = (event: ReactPointerEvent<HTMLSpanElement>) => {
-    if (event.button !== 0) {
-      return;
-    }
-    const session = beginResize(key, column.width);
-    const originX = event.clientX;
-    const rtl = isRTL(event.currentTarget);
-    stop.current?.();
-    stop.current = bindDrag(event.currentTarget, event.nativeEvent, {
-      threshold: dragThreshold,
-      cancelOnEscape: true,
-      onMove: ({ x }) => resize(key, resizeWidth(session, x - originX, rtl)),
-      onEnd: (_event, canceled) => {
-        if (canceled) {
-          resize(key, cancelResize(session));
-        }
-      },
-    });
-  };
-  const stepByKey = (event: ReactKeyboardEvent<HTMLSpanElement>) => {
-    if (event.key === "Escape" && keys.current) {
-      resize(key, cancelResize(keys.current));
-      keys.current = null;
-      return;
-    }
-    const next = stepWidth(
-      column.width,
-      event.key,
-      event.shiftKey,
-      isRTL(event.currentTarget),
-    );
-    if (next === column.width) {
-      return;
-    }
-    event.preventDefault();
-    keys.current ??= beginResize(key, column.width);
-    resize(key, next);
-  };
+  const resized = { key, width: column.width };
+  useEffect(() => resizer.stop, [resizer]);
   return (
     <span
       className="qg-resize-handle"
@@ -322,11 +178,13 @@ function ResizeHandle({ column, controls }: HeaderCellProps) {
       aria-valuemin={COLUMN_MIN_WIDTH}
       aria-valuemax={COLUMN_MAX_WIDTH}
       style={{ touchAction: "none" }}
-      onPointerDown={startDrag}
-      onKeyDown={stepByKey}
-      onBlur={() => {
-        keys.current = null;
-      }}
+      onPointerDown={(event) =>
+        resizer.pointerdown(event.currentTarget, event.nativeEvent, resized)
+      }
+      onKeyDown={(event) =>
+        resizer.keydown(event.currentTarget, event.nativeEvent, resized)
+      }
+      onBlur={resizer.blur}
     />
   );
 }

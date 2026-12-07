@@ -31,7 +31,7 @@ import {
   FilterGridContext,
   type FilterGridContextValue,
 } from "../provider/filter-grid-context.tsx";
-import { CardList, fitCardColumns, resolveCardColumns } from "./card-list.tsx";
+import { CardList } from "./card-list.tsx";
 import { ColumnMarks, ColumnsMenu } from "./columns-menu.tsx";
 import { CombineToggle } from "./combine-toggle.tsx";
 import { CountDisplay, TotalFooter } from "./count-display.tsx";
@@ -345,14 +345,6 @@ describe("each component mounts inside the provider", () => {
     );
     expect(html).toContain('data-part="list"');
     expect(html).toContain("6 rows loaded");
-  });
-
-  test("CardList fits more cards per row as the list widens, up to maxColumns", () => {
-    const widths = [0, 639, 640, 1023, 1024, 1439, 1440, 2400];
-    expect(widths.map(fitCardColumns)).toEqual([1, 1, 2, 2, 3, 3, 4, 4]);
-    expect(resolveCardColumns(4, 2)).toBe(2);
-    expect(resolveCardColumns(4, 0)).toBe(1);
-    expect(resolveCardColumns(4, Number.NaN)).toBe(4);
   });
 
   test("CardList renders a field through its cell in the title, the badge and the body", async () => {

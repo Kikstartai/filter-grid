@@ -41,3 +41,23 @@ export {
   type EditStart,
   type TextEditing,
 } from "./ui/text-editing.ts";
+export {
+  type HeaderOptions,
+  type HeaderState,
+  headerRow,
+} from "./ui/header-row.ts";
+export {
+  type ColumnResize,
+  type ColumnResizer,
+  createColumnResizer,
+  type ResizedColumn,
+} from "./ui/column-resize.ts";
+export {
+  CARD_ESTIMATE,
+  type CardVirtualizer,
+  type CardWindow,
+  createCardVirtualizer,
+  DEFAULT_CARD_COLUMNS,
+  fitCardColumns,
+  resolveCardColumns,
+} from "./ui/card-virtualizer.ts";

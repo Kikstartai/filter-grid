@@ -1,9 +1,15 @@
 "use client";
 
-import { createVirtualizer } from "@ui-sdk/core";
+import {
+  createCardVirtualizer,
+  DEFAULT_CARD_COLUMNS,
+  fitCardColumns,
+  resolveCardColumns,
+  type CardVirtualizer,
+} from "@kikstart/filter-grid/ui";
 import { createMenuController } from "@ui-sdk/react/menu";
 import { usePart } from "@ui-sdk/react/primitive";
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   readRowKey,
@@ -19,7 +25,7 @@ import {
   isWindowBlank,
   LoadedText,
 } from "./feed-notice.tsx";
-import type { GridCells, RowWindow } from "./fields.ts";
+import type { GridCells } from "./fields.ts";
 import { formatCell, useFormat, useValueFormat } from "./messages.tsx";
 import { FILL_COLUMN_STYLE, withData } from "./part-props.ts";
 import {
@@ -39,46 +45,7 @@ import { useGridSelection, useRowWindow } from "./use-grid-feed.ts";
 import { useLatest } from "./use-latest.ts";
 import { useVirtualItems } from "./use-virtual-items.ts";
 
-const CARD_ESTIMATE = 92;
-
-const CARD_BREAKPOINTS = [640, 1024, 1440];
-
-const DEFAULT_CARD_COLUMNS = CARD_BREAKPOINTS.length + 1;
-
-export function fitCardColumns(inlineSize: number): number {
-  return 1 + CARD_BREAKPOINTS.filter((min) => inlineSize >= min).length;
-}
-
-export function resolveCardColumns(fit: number, max: number): number {
-  const cap = Number.isFinite(max) ? Math.floor(max) : DEFAULT_CARD_COLUMNS;
-  return Math.max(1, Math.min(fit, cap));
-}
-
-interface ListWindow extends Pick<RowWindow, "rows" | "onEndReached"> {
-  keyField?: string;
-  columns: number;
-}
-
-type LatestWindow = RefObject<ListWindow>;
-
-function createListVirtualizer(latest: LatestWindow) {
-  return createVirtualizer({
-    count: () => Math.ceil(latest.current.rows.length / latest.current.columns),
-    estimate: () => CARD_ESTIMATE,
-    key: (line) => {
-      const { rows, columns, keyField } = latest.current;
-      const row = rows[line * columns];
-      return row ? readRowKey({ key: keyField }, row) : String(line);
-    },
-    overscan: 4,
-    endThreshold: 20,
-    onEnd: () => latest.current.onEndReached(),
-  });
-}
-
 const NO_CELLS: GridCells = {};
-
-type ListVirtualizer = ReturnType<typeof createListVirtualizer>;
 
 interface CardValueProps {
   field: BaseFieldDef;
@@ -195,7 +162,7 @@ function Card({ index, id, row, fields, cells, features }: CardProps) {
 }
 
 interface CardLineProps {
-  virtual: ListVirtualizer;
+  virtual: CardVirtualizer;
   line: number;
   start: number;
   columns: number;
@@ -266,7 +233,7 @@ export function CardList(host: CardListProps) {
   const [fit, setFit] = useState(1);
   const columns = resolveCardColumns(fit, maxColumns);
   const latest = useLatest({ rows, onEndReached, keyField, columns });
-  const [virtual] = useState(() => createListVirtualizer(latest));
+  const [virtual] = useState(() => createCardVirtualizer(() => latest.current));
   const { items, size } = useVirtualItems(virtual);
   const scroller = useRef<HTMLDivElement | null>(null);
   const shownColumns = useRef(columns);

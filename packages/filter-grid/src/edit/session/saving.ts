@@ -1,4 +1,5 @@
-import { readRowKey, type GridRow } from "../../model/grid-def.ts";
+import type { GridRow } from "../../model/grid-def.ts";
+import { patchSavedRows } from "../../model/row-store.ts";
 import { toProblem } from "../../model/problems.ts";
 import type { EditFailure } from "../../model/edits.ts";
 
@@ -103,11 +104,7 @@ export function createSaving(
       const { format } = core.settings().text;
       drafts.reset();
       core.patch({ saving: false });
-      const loaded = rows.getState().query;
-      rows.patchRows(
-        new Map(written.map((row) => [readRowKey(def, row), row])),
-        (row) => source.matchesRow(loaded, row),
-      );
+      patchSavedRows(def, source, rows, written);
       core.reloadSummaries();
       core.announce(format("edit-saved", { count: edits.length }));
       if (!stay) {

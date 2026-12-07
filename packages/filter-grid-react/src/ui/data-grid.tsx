@@ -83,6 +83,7 @@ import {
   useEditLock,
   useExplain,
   useFormatGridProblem,
+  useGroupSlot,
   useQueryState,
   useReorderAvailability,
 } from "../provider/filter-grid-hooks.ts";
@@ -1917,6 +1918,7 @@ function GroupedRoot({ children, ...host }: DataGridRootProps) {
   const view = useValueFormat();
   const { onSelectionChange, selectionKey } = useGridSelection();
   const [groupStore] = useState(() => createGroupStore(def, source, query));
+  useGroupSlot(groupStore);
   const state = useStoreValue(groupStore.subscribe, groupStore.getState);
   const context: GroupFormat = {
     format,

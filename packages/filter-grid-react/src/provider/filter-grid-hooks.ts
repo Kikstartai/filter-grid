@@ -15,6 +15,7 @@ import {
   type Problem,
   type BaseGridDef,
   type BoardStore,
+  type GroupStore,
   type CountState,
   type FacetState,
   type RowsState,
@@ -178,6 +179,19 @@ export function useBoardSlot(board: BoardStore): void {
       }
     };
   }, [slot, board]);
+}
+
+// A grouped table hands its store to the provider while mounted, so an outside change reads its groups again.
+export function useGroupSlot(groups: GroupStore): void {
+  const { groups: slot } = useFilterGridState();
+  useEffect(() => {
+    slot.set(groups);
+    return () => {
+      if (slot.get() === groups) {
+        slot.set(null);
+      }
+    };
+  }, [slot, groups]);
 }
 
 export function useCountState(): CountState {

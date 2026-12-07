@@ -14,6 +14,7 @@ import {
 
 import {
   createStore,
+  reloadSummaries,
   resolveEditAvailability,
   type EditAvailability,
   type QueryState,
@@ -124,11 +125,7 @@ function useOpenSession(
       def,
       query,
       rows,
-      reloadSummaries: () => {
-        count.reload();
-        total.reload();
-        facet.reload();
-      },
+      reloadSummaries: () => reloadSummaries({ count, total, facet }),
       announce,
       onDiscard,
       settings,

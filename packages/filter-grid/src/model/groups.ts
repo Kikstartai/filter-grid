@@ -55,6 +55,7 @@ export interface GroupStore {
   subscribe: (listener: Listener) => () => void;
   toggle: (key: string) => void;
   loadMore: (key: string) => void;
+  reload: () => void;
 }
 
 export function getAverage(sum: number, rows: number): number | null {
@@ -307,6 +308,7 @@ export function createGroupStore(
     groups: [],
   });
   const rowStores = new Map<string, RowStore>();
+  const stopRowStores: (() => void)[] = [];
   const begin = createAbortable();
   let readers = 0;
   let pending: AbortController | null = null;
@@ -388,10 +390,12 @@ export function createGroupStore(
     }
     const rowStore = createRowStore(rows, source, pageSize);
     rowStores.set(group.key, rowStore);
-    rowStore.subscribe(() => {
-      const { rows: loaded, hasNext, status, error } = rowStore.getState();
-      patchGroup(group.key, { rows: loaded, hasNext, status, error });
-    });
+    stopRowStores.push(
+      rowStore.subscribe(() => {
+        const { rows: loaded, hasNext, status, error } = rowStore.getState();
+        patchGroup(group.key, { rows: loaded, hasNext, status, error });
+      }),
+    );
     return rowStore;
   };
 
@@ -440,5 +444,19 @@ export function createGroupStore(
       patchGroup(key, { expanded: true, rows, hasNext, status, error });
     },
     loadMore: (key) => rowStores.get(key)?.loadMore(),
+    // The groups are read again from the top, closed, so no open group keeps rows from before the change.
+    reload: () => {
+      for (const controller of expanding.values()) {
+        controller.abort();
+      }
+      expanding.clear();
+      stopRowStores.splice(0).forEach((stop) => stop());
+      rowStores.clear();
+      if (readers > 0) {
+        void load();
+      } else {
+        store.set({ ...store.get(), loaded: false });
+      }
+    },
   };
 }

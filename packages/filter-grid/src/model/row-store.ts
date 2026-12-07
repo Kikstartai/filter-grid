@@ -1,6 +1,6 @@
 import type { DataSource, PageResult } from "./data-source.ts";
 import type { Listener } from "./store.ts";
-import { readRowKey, type GridRow } from "./grid-def.ts";
+import { readRowKey, type BaseGridDef, type GridRow } from "./grid-def.ts";
 import type { QueryState } from "./query-state.ts";
 import {
   createAbortable,
@@ -35,6 +35,7 @@ export interface RowStore {
     keep?: (row: GridRow) => boolean,
   ) => void;
   removeRow: (id: string) => void;
+  removeRows: (ids: string[]) => void;
   insertRow: (index: number, row: GridRow) => void;
   reload: () => void;
   settled: () => Promise<boolean>;
@@ -189,6 +190,18 @@ export function createRowStore(
     };
   };
 
+  const removeRows = (ids: string[]) => {
+    const dropped = new Set(ids);
+    for (const id of ids) {
+      insertedIds.delete(id);
+    }
+    const { rows } = store.get();
+    const kept = rows.filter((row) => !dropped.has(readRowKey(def, row)));
+    if (kept.length < rows.length) {
+      set({ rows: kept });
+    }
+  };
+
   return {
     getState: store.get,
     subscribe: subscribeOnDemand(store.subscribe, start),
@@ -228,13 +241,8 @@ export function createRowStore(
         set({ rows });
       }
     },
-    removeRow: (id) => {
-      insertedIds.delete(id);
-      const { rows } = store.get();
-      if (rows.some((row) => readRowKey(def, row) === id)) {
-        set({ rows: rows.filter((row) => readRowKey(def, row) !== id) });
-      }
-    },
+    removeRow: (id) => removeRows([id]),
+    removeRows,
     insertRow: (index, row) => {
       insertedIds.add(readRowKey(def, row));
       const { rows } = store.get();
@@ -250,4 +258,18 @@ export function createRowStore(
         );
       }),
   };
+}
+
+// A saved row replaces the held row with its key, and leaves when it no longer matches the query the rows were read for; a row not held is never added.
+export function patchSavedRows(
+  def: BaseGridDef,
+  source: DataSource,
+  rows: RowStore,
+  saved: GridRow[],
+): void {
+  const loaded = rows.getState().query;
+  rows.patchRows(
+    new Map(saved.map((row) => [readRowKey(def, row), row])),
+    (row) => source.matchesRow(loaded, row),
+  );
 }

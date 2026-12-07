@@ -1,4 +1,4 @@
-import { formatCount, formatValue, type ValueFormat } from "../model/format.ts";
+import { formatValue, type ValueFormat } from "../model/format.ts";
 import type { ChipValue, FieldChip, FilterChip } from "../model/chips.ts";
 import {
   getField,

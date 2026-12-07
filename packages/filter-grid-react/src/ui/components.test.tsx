@@ -1,4 +1,3 @@
-import { SelectContent } from "@ui-sdk/react/select";
 import { describe, expect, test } from "bun:test";
 import * as React from "react";
 import { Children, type ReactElement, type ReactNode } from "react";
@@ -40,13 +39,10 @@ import { FacetPanel } from "./facet-panel.tsx";
 import { FieldFilter } from "./field-filter.tsx";
 import { ReasonDisplayContext } from "./field-frame.tsx";
 import { TEST_GRID_DEF, TEST_ROWS } from "./fields.fixture.ts";
-import {
-  FilterBar,
-  FilterChips,
-  SearchFilter,
-  SortControl,
-} from "./filter-bar.tsx";
-import { FilterSidebar } from "./filter-sidebar.tsx";
+import { FilterBar } from "./filter-bar.tsx";
+import { FilterPills } from "./filter-pills.tsx";
+import { FilterSidebar, FilterSidebarToggle } from "./filter-sidebar.tsx";
+import { SortMenu } from "./sort-menu.tsx";
 import {
   createFixtureValue,
   createMemoryDataSource,
@@ -235,15 +231,6 @@ function choose(select: ShallowElement, op: FilterOp) {
   (select.props.onOpChange as (op: FilterOp) => void)(op);
 }
 
-function listOptions(content: ShallowElement) {
-  return listElements(content).map(({ props }) => ({
-    value: props.value,
-    label: props.label,
-    disabled: props.disabled,
-    reason: props.reason,
-  }));
-}
-
 function listFieldFilters(value: FilterGridContextValue, key: string) {
   return value.state.query
     .getQuery()
@@ -387,35 +374,30 @@ describe("each component mounts inside the provider", () => {
     expect(html).toContain("Drag a card");
   });
 
-  test("FilterBar, SortControl and SearchFilter", () => {
+  test("FilterBar with the search and the Sort button", () => {
     const def: BaseGridDef = { ...TEST_GRID_DEF, sorts: ["total"] };
-    const html = renderGrid(
-      <FilterBar>
-        <SearchFilter />
-        <SortControl />
-      </FilterBar>,
-      { def },
-    );
-    expect(html).toContain('role="toolbar"');
+    const html = renderGrid(<FilterBar />, { def });
+    expect(html).toContain('role="group"');
     expect(html).toContain('placeholder="Search: Name"');
-    expect(html).toContain('aria-label="Sort by"');
-    expect(html).toContain('aria-label="Descending"');
+    expect(html).toContain('data-part="sort-button"');
   });
 
   test("a disabled control carries its reason", () => {
     const fixture = { queryString: "edit=1", editable: ["name"] };
-    const html = renderGrid(<SortControl />, fixture);
-    expect(html).toContain("data-unavailable");
-    expect(html).toContain('title="Leave Edit mode to change this."');
-    expect(html).not.toContain("data-field-reason");
-    expect(
-      renderGrid(
-        <ReasonDisplayContext value={true}>
-          <SortControl />
-        </ReasonDisplayContext>,
-        fixture,
-      ),
-    ).toContain("data-field-reason");
+    const html = renderGrid(<SortMenu />, fixture);
+    expect(html).toMatch(
+      /data-part="sort-button"[^>]*|disabled[^>]*data-part="sort-button"/,
+    );
+    expect(html).toContain(
+      'aria-description="Leave Edit mode to change this."',
+    );
+    const filter = renderGrid(
+      <ReasonDisplayContext value={true}>
+        <FieldFilter field={fieldOf("note", TEST_GRID_DEF)} />
+      </ReasonDisplayContext>,
+      fixture,
+    );
+    expect(filter).toContain("data-field-reason");
   });
 
   test("each filter variant", () => {
@@ -426,7 +408,7 @@ describe("each component mounts inside the provider", () => {
       values: ["open", "done"],
     });
     expect(multiple).toContain('aria-label="Status filter"');
-    expect(multiple).toContain("data-multiple");
+    expect(multiple).toContain('aria-multiselectable="true"');
     const known = filtered({
       field: "customer",
       op: "in",
@@ -452,7 +434,7 @@ describe("each component mounts inside the provider", () => {
     });
     expect(dates).toContain('data-type="date"');
     expect(dates).toContain('aria-label="Created period"');
-    expect(dates).not.toContain('aria-label="Pick Created dates"');
+    expect(dates).toContain('aria-label="Pick Created dates"');
     const custom = renderFiltered(<FieldFilter field={created} />, {
       field: "created_at",
       op: "between",
@@ -468,7 +450,9 @@ describe("each component mounts inside the provider", () => {
     });
     expect(preset).toContain("Last 7 days");
     expect(preset).toContain('data-filter="created_at.preset"');
-    expect(preset).not.toContain('aria-label="Pick Created dates"');
+    expect(preset).toMatch(
+      /data-option="last-7-days"[^>]*aria-selected="true"/,
+    );
   });
 
   test("a nullable field words its blank value through the messages", () => {
@@ -509,22 +493,13 @@ describe("each component mounts inside the provider", () => {
       ["not_between"],
     );
     const value = createFixtureValue({ def: FILTER_DEF, source });
-    const select = renderShallow(
-      findChild(renderFrame(value, "total"), "OpSelect"),
-      value,
-    );
-    expect(select.props.value).toBe("between");
-    expect(listOptions(findChild(select, SelectContent))).toEqual([
-      { value: "between", label: "between", disabled: false, reason: null },
+    const menu = findChild(renderFrame(value, "total"), "OpMenu");
+    expect(menu.props.op).toBe("between");
+    expect(menu.props.ops).toEqual([
+      { op: "between", disabled: false, reason: null },
+      { op: "gt", disabled: false, reason: null },
       {
-        value: "gt",
-        label: "greater than",
-        disabled: false,
-        reason: null,
-      },
-      {
-        value: "not_between",
-        label: "not between",
+        op: "not_between",
         disabled: true,
         reason: "Not available with the current query.",
       },
@@ -534,7 +509,7 @@ describe("each component mounts inside the provider", () => {
       def: FILTER_DEF,
       source: withOps("total", ["between", "gt"]),
     });
-    expect(html).toContain('aria-label="Total operator"');
+    expect(html).toContain('aria-label="Total: between. Change the operator"');
     expect(html).toContain('data-filter="total.op"');
     const alone = renderGrid(<FieldFilter field={total} />, {
       def: FILTER_DEF,
@@ -547,7 +522,7 @@ describe("each component mounts inside the provider", () => {
   test("choosing a blank operator filters at once, and another waits for a value", () => {
     const source = withOps("note", ["contains", "blank", "not_blank"]);
     const value = createFixtureValue({ def: FILTER_DEF, source });
-    const select = findChild(renderFrame(value, "note"), "OpSelect");
+    const select = findChild(renderFrame(value, "note"), "OpMenu");
     choose(select, "blank");
     choose(select, "contains");
     expect(listFieldFilters(value, "note")).toEqual([
@@ -564,7 +539,7 @@ describe("each component mounts inside the provider", () => {
       { field: "total", op: "between", min: "5", max: "9" },
       { source },
     );
-    const select = findChild(renderFrame(value, "total"), "OpSelect");
+    const select = findChild(renderFrame(value, "total"), "OpMenu");
     choose(select, "gt");
     expect(listFieldFilters(value, "total")).toEqual([
       { field: "total", op: "gt", value: "5" },
@@ -575,15 +550,15 @@ describe("each component mounts inside the provider", () => {
     ]);
   });
 
-  test("the list editor is a select over options and a lookup over anything else", () => {
+  test("the list editor is a checkbox list over options and a lookup over anything else", () => {
     const options = renderFiltered(<FieldFilter field={fieldOf("status")} />, {
       field: "status",
       op: "in",
       values: ["open"],
     });
     expect(options).toContain('data-type="choice"');
-    expect(options).toMatch(/<button[^>]*data-filter="status"/);
-    expect(options).toContain('data-filter-clear="status"');
+    expect(options).toMatch(/data-filter="status"[^>]*role="listbox"/);
+    expect(options).toMatch(/data-option="open"[^>]*aria-selected="true"/);
     const lookup = renderGrid(<FieldFilter field={CUSTOMER} />, {
       def: FILTER_DEF,
     });
@@ -615,7 +590,8 @@ describe("each component mounts inside the provider", () => {
       op: "in",
       values: [null, "ann"],
     });
-    expect(html).toContain("(blank) and Ann");
+    expect(html).toMatch(/data-option="_empty"[^>]*aria-selected="true"/);
+    expect(html).toContain(">(blank)<");
   });
 
   test("the text editor names its field and operator", () => {
@@ -670,20 +646,19 @@ describe("each component mounts inside the provider", () => {
     expect(unavailable).not.toMatch(/data-combine="and"[^>]*disabled/);
   });
 
-  test("FilterChips with one chip per field and one remove per value", () => {
-    const html = renderGrid(<FilterChips />, {
+  test("FilterPills reads one pill per field, each value once", () => {
+    const html = renderGrid(<FilterPills />, {
       queryString: "f.status.in=open&f.status.in=done",
     });
-    expect(html.match(/data-chip=/g)).toHaveLength(2);
-    expect(html.match(/data-chip-remove="filter:status:in"/g)).toHaveLength(2);
-    expect(html).toContain('aria-label="Remove Status any of: Done"');
-    expect(html).toContain('data-chip-value="open"');
+    expect(html).toContain("Status: Open, Done");
+    expect(html).toContain('aria-label="Clear the Status filter"');
+    expect(html).toContain('data-pill-remove="status"');
   });
 
   test("FilterSidebar", () => {
     const html = renderGrid(
       <FilterSidebar>
-        <span>body</span>
+        <FilterSidebarToggle />
       </FilterSidebar>,
       { queryString: "f.status.in=open&f.region.in=north" },
     );
@@ -919,16 +894,17 @@ describe("messages", () => {
       <>
         <DataGrid />
         <CountDisplay />
-        <FilterChips />
+        <FilterPills />
       </>,
       {
+        queryString: "f.status.in=open",
         source: withSource({ fetchCount: async () => 7 }, TEST_GRID_DEF, []),
         messages: {
           "no-rows": "Geen rye nie.",
           columns: "Kolomme",
           rows: "{count, plural, one {# ry} other {# rye}}",
           "select-all": "Kies alles",
-          reset: "Herstel",
+          "clear-filters": "Herstel",
           "facet-notes": { following: "Tellings volg die filters." },
         },
       },

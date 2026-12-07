@@ -14,6 +14,7 @@ import type {
   GridLayout,
   HistoryWrite,
   LabelStore,
+  PanelStore,
   QueryAction,
   QueryScope,
   QueryStore,
@@ -41,6 +42,7 @@ export interface FilterGridState {
   selection: SelectionStore;
   board: Store<BoardStore | null>;
   refusal: RefusalStore;
+  sidebar: PanelStore;
 }
 
 export interface FilterGridActions {

@@ -13,21 +13,24 @@ import {
   createPopoverController,
   Popover,
   PopoverContent,
-  PopoverTitle,
+  PopoverTrigger,
   type PopoverController,
 } from "@ui-sdk/react/popover";
 import { createContext, use } from "react";
 
-import type { BaseFieldDef } from "@kikstart/filter-grid";
+import {
+  resolveSortType,
+  type BaseFieldDef,
+  type GridColumn,
+} from "@kikstart/filter-grid";
 
-import type { GridColumn } from "@kikstart/filter-grid";
 import {
   listHeaderSorts,
   pressNextSort,
   type HeaderControls,
 } from "./header-sorts.ts";
-import { FieldFilter } from "./field-filter.tsx";
-import { MoreIcon } from "./icons.tsx";
+import { FilterPopoverBody } from "./filter-popover.tsx";
+import { FilterIcon, MoreIcon } from "./icons.tsx";
 import { useFormat, type Format } from "./messages.tsx";
 
 export type HeaderMenuAction =
@@ -35,16 +38,18 @@ export type HeaderMenuAction =
   | "sort-desc"
   | "sort-add"
   | "sort-remove"
+  | "filter"
+  | "filter-clear"
+  | "group"
   | "pin"
   | "unpin"
-  | "hide"
-  | "filter";
+  | "hide";
 
 export interface HeaderMenuItem {
   action: HeaderMenuAction;
   disabled: boolean;
   reason?: string;
-  group: "sort" | "column" | "filter";
+  group: "sort" | "filter" | "group" | "column";
 }
 
 export function listHeaderMenuItems(
@@ -78,6 +83,15 @@ export function listHeaderMenuItems(
   if (controls.onSortRemove && position > 0) {
     items.push({ action: "sort-remove", disabled: false, group: "sort" });
   }
+  if (controls.filters?.[key]) {
+    items.push({ action: "filter", disabled: false, group: "filter" });
+  }
+  if (controls.onFilterClear && controls.activeFilters?.includes(key)) {
+    items.push({ action: "filter-clear", disabled: false, group: "filter" });
+  }
+  if (controls.onGroup && controls.groupFields?.includes(key)) {
+    items.push({ action: "group", disabled: false, group: "group" });
+  }
   if (controls.onPin) {
     items.push({
       action: pinned ? "unpin" : "pin",
@@ -88,22 +102,26 @@ export function listHeaderMenuItems(
   if (controls.onHide) {
     items.push({ action: "hide", disabled: false, group: "column" });
   }
-  if (controls.filters?.[key]) {
-    items.push({ action: "filter", disabled: false, group: "filter" });
-  }
   return items;
 }
 
-function menuItemLabel(format: Format, action: HeaderMenuAction): string {
+function menuItemLabel(
+  format: Format,
+  field: BaseFieldDef,
+  action: HeaderMenuAction,
+): string {
+  const sortType = resolveSortType(field);
   const labels: Record<HeaderMenuAction, string> = {
-    "sort-asc": format("sort-ascending"),
-    "sort-desc": format("sort-descending"),
+    "sort-asc": format(`sort-directions.${sortType}.asc`),
+    "sort-desc": format(`sort-directions.${sortType}.desc`),
     "sort-add": format("add-to-sort"),
     "sort-remove": format("remove-from-sort"),
+    filter: format("filter-menu-item"),
+    "filter-clear": format("clear-filter-item"),
+    group: format("group-by-column"),
     pin: format("pin"),
     unpin: format("unpin"),
     hide: format("hide-column"),
-    filter: format("filter-menu-item"),
   };
   return labels[action];
 }
@@ -125,6 +143,34 @@ export const HeaderMenusContext = createContext<HeaderMenus | null>(null);
 interface HeaderMenuButtonProps {
   column: GridColumn;
   controls: HeaderControls;
+}
+
+// The filter icon shows only while the column is filtered, and opens the same control a pill opens.
+export function HeaderFilterButton({
+  column,
+  controls,
+}: HeaderMenuButtonProps) {
+  const format = useFormat();
+  const menus = use(HeaderMenusContext);
+  const { key, label } = column.field;
+  const filtered =
+    controls.activeFilters?.includes(key) === true &&
+    controls.filters?.[key] !== undefined;
+  if (!menus || !filtered) {
+    return null;
+  }
+  return (
+    <PopoverTrigger
+      controller={menus.filter}
+      payload={key}
+      className="qg-header-filter"
+      data-no-drag
+      data-header-filter={key}
+      aria-label={format("column-filtered", { label })}
+    >
+      <FilterIcon size={12} />
+    </PopoverTrigger>
+  );
 }
 
 export function HeaderMenuButton({ column, controls }: HeaderMenuButtonProps) {
@@ -168,7 +214,7 @@ function HeaderMenuItems({ column, controls }: HeaderMenuItemsProps) {
     <HeaderMenuEntry
       key={item.action}
       item={item}
-      label={menuItemLabel(format, item.action)}
+      label={menuItemLabel(format, column.field, item.action)}
       separated={index > 0 && items[index - 1]?.group !== item.group}
     />
   ));
@@ -260,6 +306,14 @@ export function HeaderMenu({
         });
         return;
       }
+      case "filter-clear": {
+        controls.onFilterClear?.(key);
+        return;
+      }
+      case "group": {
+        controls.onGroup?.(key);
+        return;
+      }
     }
   };
   const run = (value: string) => {
@@ -287,34 +341,17 @@ export function HeaderMenu({
           data-part="header-filter"
         >
           {(state) => (
-            <HeaderFilterBody
+            <FilterPopoverBody
               field={columnOf(state.payload)?.field}
-              controls={controls}
+              filter={
+                state.payload === undefined
+                  ? undefined
+                  : controls.filters?.[state.payload]
+              }
             />
           )}
         </PopoverContent>
       </Popover>
-    </>
-  );
-}
-
-interface HeaderFilterBodyProps {
-  field: BaseFieldDef | undefined;
-  controls: HeaderControls;
-}
-
-function HeaderFilterBody({ field, controls }: HeaderFilterBodyProps) {
-  const format = useFormat();
-  const filter = field ? controls.filters?.[field.key] : undefined;
-  if (!field || !filter) {
-    return null;
-  }
-  return (
-    <>
-      <PopoverTitle>
-        {format("filter-field", { label: field.label })}
-      </PopoverTitle>
-      <FieldFilter field={field} def={filter} />
     </>
   );
 }

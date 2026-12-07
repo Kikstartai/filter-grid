@@ -32,6 +32,7 @@ import {
   getField,
   listFilteredFields,
   listSortableFields,
+  planHeaderSortPress,
   listTotalFields,
   manualOrderAction,
   readRowKey,
@@ -1806,8 +1807,13 @@ function useHeaderQueryControls() {
     onSortAdd: (field: string, direction: SortDirection) =>
       dispatch({ type: "addSort", field, direction }),
     onSortRemove: (field: string) => dispatch({ type: "removeSort", field }),
+    onSortPress: (field: string) =>
+      dispatch(planHeaderSortPress(def, query.sort, field)),
     filters: useOfferedFilters(),
     activeFilters: listFilteredFields(query),
+    onFilterClear: (field: string) => dispatch({ type: "removeFilter", field }),
+    groupFields: availability.groups,
+    onGroup: (field: string) => dispatch({ type: "setGroup", field }),
   };
 }
 

@@ -15,7 +15,6 @@ import type { BaseFieldDef, SortDirection } from "@kikstart/filter-grid";
 import {
   COLUMN_MAX_WIDTH,
   COLUMN_MIN_WIDTH,
-  flipDirection,
   type GridColumn,
 } from "@kikstart/filter-grid";
 import {
@@ -25,6 +24,7 @@ import {
 } from "@kikstart/filter-grid/ui";
 import {
   createHeaderMenus,
+  HeaderFilterButton,
   HeaderMenu,
   HeaderMenuButton,
   HeaderMenusContext,
@@ -141,7 +141,7 @@ function HeaderLabel({ field, controls }: HeaderPartProps) {
           pressNextSort(controls, sorts, field.key);
           return;
         }
-        onSortChange(field.key, flipDirection(direction));
+        controls.onSortPress?.(field.key);
       }}
     >
       <span className="qg-header-label">{field.label}</span>
@@ -213,6 +213,7 @@ function HeaderCellContent({ column, controls }: HeaderCellProps) {
     <>
       <HeaderLabel field={column.field} controls={controls} />
       <HeaderLock field={column.field} controls={controls} />
+      <HeaderFilterButton column={column} controls={controls} />
       <HeaderMenuButton column={column} controls={controls} />
       <ResizeHandle column={column} controls={controls} />
     </>

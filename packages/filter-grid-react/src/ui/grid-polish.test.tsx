@@ -1,11 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { renderToStaticMarkup } from "react-dom/server";
 
-import { AddFilterMenu } from "./add-filter-menu.tsx";
 import { isTruncated } from "./cell-tooltip.tsx";
 import { DataGrid } from "./data-grid.tsx";
 import { TEST_FIELDS } from "./fields.fixture.ts";
-import { renderLoaded } from "./grid.fixture.tsx";
+import { FilterPills } from "./filter-pills.tsx";
+import { renderGrid, renderLoaded } from "./grid.fixture.tsx";
+import { TEST_GRID_DEF } from "./fields.fixture.ts";
 import type { HeaderControls } from "./grid-header.tsx";
 import { listHeaderMenuItems } from "./header-menu.tsx";
 
@@ -82,7 +82,7 @@ describe("the header menu items", () => {
           },
         },
       }),
-    ).toEqual(["unpin", "filter"]);
+    ).toEqual(["filter", "unpin"]);
   });
 
   test("the grid renders one menu button per column, labelled per column", async () => {
@@ -95,22 +95,90 @@ describe("the header menu items", () => {
   });
 });
 
+describe("the header menu order", () => {
+  test("sorts, then the filter, then grouping, then the column", () => {
+    expect(
+      actions("status", false, {
+        ...BASE,
+        sorts: [{ field: "total", direction: "desc" }],
+        sortableFields: ["status"],
+        addableSortFields: ["status"],
+        onSortChange: noop,
+        onSortAdd: noop,
+        onSortRemove: noop,
+        filters: {
+          status: {
+            field: "status",
+            label: "Status",
+            parked: false,
+            required: false,
+            initialValues: [],
+          },
+        },
+        activeFilters: ["status"],
+        onFilterClear: noop,
+        groupFields: ["status"],
+        onGroup: noop,
+        onPin: noop,
+        onHide: noop,
+      }),
+    ).toEqual([
+      "sort-asc",
+      "sort-desc",
+      "sort-add",
+      "filter",
+      "filter-clear",
+      "group",
+      "pin",
+      "hide",
+    ]);
+  });
+
+  test("Clear filter only while the column is filtered, and Group by only for a group field", () => {
+    expect(
+      actions("name", false, {
+        ...BASE,
+        activeFilters: ["status"],
+        onFilterClear: noop,
+        groupFields: ["status"],
+        onGroup: noop,
+      }),
+    ).toEqual([]);
+  });
+
+  test("a filtered column shows its filter icon in the header", async () => {
+    const html = await renderLoaded(<DataGrid />, {
+      queryString: "f.status.in=open",
+    });
+    expect(html.match(/data-header-filter="/g)?.length).toBe(1);
+    expect(html).toContain('data-header-filter="status"');
+  });
+});
+
 describe("the add filter menu", () => {
-  test("it renders its trigger only when a field can be filtered", () => {
+  test("its trigger shows only while a filter is parked", () => {
+    const parked = {
+      ...TEST_GRID_DEF,
+      filters: ["status", { field: "region", parked: true }],
+    };
+    expect(renderGrid(<FilterPills />, { def: parked })).toContain(
+      'data-part="add-filter-trigger"',
+    );
     expect(
-      renderToStaticMarkup(
-        <AddFilterMenu fields={[]} shown={[]} onShownChange={noop} />,
-      ),
-    ).toBe("");
-    expect(
-      renderToStaticMarkup(
-        <AddFilterMenu
-          fields={[{ key: "a", label: "A" }]}
-          shown={[]}
-          onShownChange={noop}
-        />,
-      ),
-    ).toContain("Add filter");
+      renderGrid(<FilterPills />, {
+        def: { ...TEST_GRID_DEF, filters: ["status"] },
+      }),
+    ).not.toContain('data-part="add-filter-trigger"');
+  });
+
+  test("the active-only pill bar shows only active filters, and nothing while none is", () => {
+    expect(renderGrid(<FilterPills activeOnly />)).toBe("");
+    const html = renderGrid(<FilterPills activeOnly />, {
+      queryString: "f.status.in=open",
+    });
+    expect(html.match(/data-pill-field="/g)?.length).toBe(1);
+    expect(html).toContain("data-pills-clear");
+    expect(html).not.toContain('data-part="add-filter-trigger"');
   });
 });
 

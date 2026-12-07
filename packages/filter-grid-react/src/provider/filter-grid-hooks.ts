@@ -357,3 +357,14 @@ export function useReorderAvailability(): ReorderAvailability | null {
     reason: formatGridProblem(state.problem),
   };
 }
+
+export interface SidebarState {
+  open: boolean | null;
+  setOpen: (open: boolean) => void;
+}
+
+export function useSidebarState(): SidebarState {
+  const { sidebar } = useFilterGridState();
+  const open = useStoreValue(sidebar.subscribe, sidebar.getOpen);
+  return { open, setOpen: sidebar.setOpen };
+}

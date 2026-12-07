@@ -15,7 +15,8 @@ import {
 import { StaticFilterGridProvider } from "../provider/filter-grid-provider.tsx";
 import { CardList } from "./card-list.tsx";
 import { FieldFilter } from "./field-filter.tsx";
-import { FilterBar, FilterChips } from "./filter-bar.tsx";
+import { FilterPills } from "./filter-pills.tsx";
+import { FilterSidebar, FilterSidebarLayout } from "./filter-sidebar.tsx";
 import { patchSource, renderGrid, renderLoaded } from "./grid.fixture.tsx";
 
 const DEF: BaseGridDef = {
@@ -78,15 +79,21 @@ function render(
   );
 }
 
-function listChips(html: string): string[] {
-  return [
-    ...html.matchAll(/data-chip="[^"]*" data-type="[^"]*"><bdi>([^<]+)/g),
-  ].map((match) => match[1]);
+function listPills(html: string): string[] {
+  return [...html.matchAll(/data-pill="[^"]*"><bdi>([^<]+)/g)].map(
+    (match) => match[1],
+  );
 }
+
+const SIDEBAR = (
+  <FilterSidebar>
+    <FilterSidebarLayout>{null}</FilterSidebarLayout>
+  </FilterSidebar>
+);
 
 describe("the controls of the new field types", () => {
   test("a boolean is a Yes / No select, an array a list, and each filter type says so", () => {
-    const html = render(<FilterBar />);
+    const html = render(SIDEBAR);
     expect(html).toMatch(/data-field="starred" data-type="choice"/);
     expect(html).toMatch(/data-field="tags" data-type="array"/);
     expect(html).toMatch(/data-field="labels" data-type="array"/);
@@ -94,14 +101,14 @@ describe("the controls of the new field types", () => {
     expect(html).toMatch(/data-field="rate" data-type="number"/);
     expect(html).toMatch(/data-field="name" data-type="text"/);
     expect(html).not.toContain("(blank)");
-    const starred = render(<FilterBar />, "f.starred.in=true", undefined, [
+    const starred = render(SIDEBAR, "f.starred.in=true", undefined, [
       "starred",
     ]);
     expect(starred).toContain(">Yes<");
   });
 
   test("an array field with no options looks its values up", () => {
-    const html = render(<FilterBar />, "f.labels.in=x", undefined, ["labels"]);
+    const html = render(SIDEBAR, "f.labels.in=x", undefined, ["labels"]);
     expect(html).toContain('data-filter="labels"');
     expect(html).toContain('role="combobox"');
     expect(html).toContain(">x<");
@@ -213,7 +220,7 @@ describe("an operator and its value editor", () => {
   });
 
   test("the bound filter reads the field's first filter, in the query's order", () => {
-    const html = render(<FilterBar />, "f.size.lt=9&f.size.gt=5", undefined, [
+    const html = render(SIDEBAR, "f.size.lt=9&f.size.gt=5", undefined, [
       "size",
     ]);
     expect(html).toContain(">greater than<");
@@ -222,10 +229,10 @@ describe("an operator and its value editor", () => {
   });
 });
 
-describe("the chips of the new filters", () => {
+describe("the pills of the new filters", () => {
   test("each says its operator in the messages' words", () => {
     const html = render(
-      <FilterChips />,
+      <FilterPills activeOnly />,
       [
         "f.size.gt=5",
         "f.size.neq=9",
@@ -240,33 +247,26 @@ describe("the chips of the new filters", () => {
         "f.tags.all_of=red",
       ].join("&"),
     );
-    expect(listChips(html)).toEqual([
-      "Name not contains “draft”",
-      "Name starts with “inv”",
-      "Size not equals 9",
-      "Size greater than 5",
-      "Rate between 1.5 and 2.5",
-      "Rate blank",
-      "Starred any of:",
-      "Due before 2026-03-01",
-      "Created not between 2026-03-03 and 2026-03-09",
-      "Folder not equals “inbox”",
-      "Tags all of:",
-      "Sort: Created ↓",
+    expect(listPills(html)).toEqual([
+      "Name: not contains “draft”, starts with “inv”",
+      "Size: not equals 9, greater than 5",
+      "Rate: 1.5 – 2.5, blank",
+      "Starred: No",
+      "Due: before 2026-03-01",
+      "Created: not between 2026-03-03 – 2026-03-09",
+      "Folder: not equals “inbox”",
+      "Tags: all of Red",
     ]);
-    expect(html).toContain(">No<");
-    expect(html).toContain(">Red<");
   });
 
   test("a range with one end open says so with an ellipsis", () => {
     const html = render(
-      <FilterChips />,
+      <FilterPills activeOnly />,
       "f.size.between=5..&f.rate.not_between=..2",
     );
-    expect(listChips(html)).toEqual([
-      "Size between 5 and …",
-      "Rate not between … and 2",
-      "Sort: Created ↓",
+    expect(listPills(html)).toEqual([
+      "Size: from 5",
+      "Rate: not between … – 2",
     ]);
   });
 
@@ -283,24 +283,22 @@ describe("the chips of the new filters", () => {
           "boolean-true": "On",
         }}
       >
-        <FilterChips />
+        <FilterPills activeOnly />
       </StaticFilterGridProvider>,
     );
-    expect(listChips(html)).toEqual([
-      "Name starts with «inv»",
-      "Size over 5",
-      "Rate not equals 2",
-      "Starred any of:",
-      "Sort: Created ↓",
+    expect(listPills(html)).toEqual([
+      "Name: starts with «inv»",
+      "Size: over 5",
+      "Rate: not equals 2",
+      "Starred: On",
     ]);
-    expect(html).toContain(">On<");
   });
 });
 
 describe("the text filter, bound", () => {
   test("shows the field's first text filter with its operator", () => {
     const html = render(
-      <FilterBar />,
+      SIDEBAR,
       "f.name.contains=inv&f.folder.blank=",
       undefined,
       ["name", "folder"],
@@ -323,13 +321,13 @@ describe("a scope on the provider", () => {
   test("is no chip, no control and no URL key", () => {
     const html = render(
       <>
-        <FilterBar />
-        <FilterChips />
+        {SIDEBAR}
+        <FilterPills activeOnly />
       </>,
-      "f.starred.in=true&f.folder.eq=other&f.tags.in=blue",
+      "f.starred.in=true&f.folder.eq=other&f.tags.in=blue&f.labels.in=x",
       scope,
     );
-    expect(listChips(html)).toEqual(["Starred any of:", "Sort: Created ↓"]);
+    expect(listPills(html)).toEqual(["Starred: Yes", "Labels: x"]);
     expect(html).not.toContain('data-field="folder"');
     expect(html).not.toContain('data-field="tags"');
     expect(html).toContain('data-field="labels"');
@@ -337,7 +335,13 @@ describe("a scope on the provider", () => {
   });
 
   test("leaves the same grid untouched without one", () => {
-    const html = render(<FilterBar />, "f.folder.eq=other");
+    const html = render(
+      <>
+        {SIDEBAR}
+        <FilterPills activeOnly />
+      </>,
+      "f.folder.eq=other&f.starred.in=true",
+    );
     expect(html).toContain('data-field="folder"');
     expect(html).toContain('data-field="combine"');
   });

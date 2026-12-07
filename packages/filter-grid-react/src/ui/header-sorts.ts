@@ -14,8 +14,12 @@ export interface HeaderControls {
   onSortChange?: (field: string, direction: SortDirection) => void;
   onSortAdd?: (field: string, direction: SortDirection) => void;
   onSortRemove?: (field: string) => void;
+  onSortPress?: (field: string) => void;
   filters?: Record<string, GridFilter>;
   activeFilters?: string[];
+  onFilterClear?: (field: string) => void;
+  groupFields?: string[];
+  onGroup?: (field: string) => void;
   onPin?: (key: string, pinned: boolean) => void;
   onHide?: (key: string) => void;
   onResize: (key: string, width: number) => void;

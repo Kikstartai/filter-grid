@@ -33,7 +33,7 @@ export function toReachableState(
   return { readOnly: true, "aria-disabled": true, "aria-description": reason };
 }
 
-function FieldReason({ reason }: Pick<ControlState, "reason">) {
+export function FieldReason({ reason }: Pick<ControlState, "reason">) {
   const shown = use(ReasonDisplayContext);
   if (!shown || !reason) {
     return null;

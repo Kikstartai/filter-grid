@@ -22,15 +22,16 @@ export { ExportButton, type ExportButtonProps } from "./export-button.tsx";
 export { FacetPanel, type FacetPanelProps } from "./facet-panel.tsx";
 export { FieldFilter, type FieldFilterProps } from "./field-filter.tsx";
 export type { CellRenderer, GridCells } from "./fields.ts";
+export { FilterBar, SearchFilter, type FilterBarProps } from "./filter-bar.tsx";
+export { FilterPills, type FilterPillsProps } from "./filter-pills.tsx";
 export {
-  FilterBar,
-  FilterChips,
-  GroupControl,
-  SearchFilter,
-  SortControl,
-  type FilterBarProps,
-} from "./filter-bar.tsx";
-export { FilterSidebar, type FilterSidebarProps } from "./filter-sidebar.tsx";
+  FilterSidebar,
+  FilterSidebarLayout,
+  FilterSidebarToggle,
+  type FilterSidebarLayoutProps,
+  type FilterSidebarProps,
+} from "./filter-sidebar.tsx";
+export { GroupMenu, SortMenu } from "./sort-menu.tsx";
 export {
   LayoutSwitch,
   type LayoutOption,

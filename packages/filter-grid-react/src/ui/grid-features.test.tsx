@@ -20,7 +20,7 @@ import {
 import { DataGrid, layoutGroups, type GridGroup } from "./data-grid.tsx";
 import { ExportButton } from "./export-button.tsx";
 import { TEST_GRID_DEF, TEST_ROWS } from "./fields.fixture.ts";
-import { SortControl } from "./filter-bar.tsx";
+import { SortMenu } from "./sort-menu.tsx";
 import { patchSource, renderLoaded } from "./grid.fixture.tsx";
 
 function render(element: ReactElement): string {
@@ -95,19 +95,21 @@ describe("several sort columns", () => {
     expect(single).not.toContain("qg-header-sort-position");
   });
 
-  test("the sort control lists the further columns, each with its direction", async () => {
-    const control = await renderLoaded(<SortControl />, {
+  test("the Sort button reads the lead sort and counts the further ones", async () => {
+    const control = await renderLoaded(<SortMenu />, {
       queryString: "sort=total.desc,number.asc",
     });
-    expect(control).toContain('data-sort="then"');
-    expect(control).toContain('aria-label="Then by"');
-    expect(control).toContain('data-sort-then="number"');
-    expect(control).toContain('aria-label="Number: Ascending"');
-    const plain = await renderLoaded(<SortControl />, {
-      source: patchSource({ thenByFields: [] }),
+    expect(control).toContain('data-sort-more="1"');
+    expect(control).toContain("and 1 more sort");
+    const two = await renderLoaded(<SortMenu />, {
+      queryString: "sort=total.desc,number.asc,name.asc",
+    });
+    expect(two).toContain("and 2 more sorts");
+    expect(two).toContain(">+2<");
+    const plain = await renderLoaded(<SortMenu />, {
       queryString: "sort=total.desc",
     });
-    expect(plain).not.toContain('data-sort="then"');
+    expect(plain).not.toContain("data-sort-more");
   });
 });
 

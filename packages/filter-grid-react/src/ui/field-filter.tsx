@@ -1,79 +1,34 @@
 "use client";
 
-import { useAsyncOptions } from "@ui-sdk/react/async-options";
 import {
-  Combobox,
-  ComboboxChip,
-  ComboboxChipRemove,
-  ComboboxChips,
-  ComboboxClear,
-  ComboboxContent,
-  ComboboxEmpty,
-  ComboboxInput,
-  ComboboxItem,
-  ComboboxItemIndicator,
-  ComboboxList,
-  ComboboxStatus,
-  ComboboxValue,
-} from "@ui-sdk/react/combobox";
-import {
-  CalendarDay,
-  CalendarGrid,
-  CalendarHeading,
-  CalendarNext,
-  CalendarPrevious,
-  CalendarWeekday,
-  CalendarWeekdays,
-  CalendarWeeks,
-  DatePicker,
-  DatePickerContent,
-  DatePickerInput,
-  DatePickerTrigger,
-} from "@ui-sdk/react/date-picker";
-import { Input, InputClear, InputGroup } from "@ui-sdk/react/input";
-import {
-  NumberInput,
-  NumberInputControl,
-  NumberInputGroup,
-} from "@ui-sdk/react/number-input";
-import {
-  Select,
-  SelectClear,
-  SelectContent,
-  SelectTrigger,
-  SelectValue,
-} from "@ui-sdk/react/select";
-import { useState, type FormEvent } from "react";
+  Menu,
+  MenuContent,
+  MenuItemIndicator,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuTrigger,
+} from "@ui-sdk/react/menu";
+import { useState } from "react";
 
 import {
   convertFilter,
-  DATE_PRESETS,
   getFieldFilter,
+  getFilterValueType,
+  isDateType,
   isFilterOffered,
   isLookupField,
   labelKey,
   listFilterOps,
   listLocalOptions,
   listOfferedFilters,
-  normalizeTextInput,
   resolveFilterField,
-  resolveStartingOp,
-  type GridFilter,
-  fromDayBound,
-  fromNumberBound,
-  getFilterValueType,
-  isDatePreset,
-  isDateType,
-  numberEntryOptions,
-  resolveCurrency,
   resolveFilterType,
-  TEXT_MAX_LENGTH,
-  toNumberBound,
+  resolveStartingOp,
   type BaseFieldDef,
   type FieldOption,
-  type FilterControl,
   type Filter,
   type FilterOp,
+  type GridFilter,
 } from "@kikstart/filter-grid";
 import {
   formatReason,
@@ -91,42 +46,32 @@ import {
   useLabelState,
   useQueryState,
 } from "../provider/filter-grid-hooks.ts";
-import { FieldFrame } from "./field-frame.tsx";
-import type { ControlState } from "./fields.ts";
-import { ChevronLeftIcon, ChevronRightIcon, XIcon } from "./icons.tsx";
+import { FieldReason } from "./field-frame.tsx";
 import {
-  formatOpLabel,
-  useCurrency,
-  useLocale,
-  useFormat,
-} from "./messages.tsx";
-import { SelectOption } from "./select-option.tsx";
-
-type LoadOptions = (
-  text: string,
-  signal: AbortSignal,
-) => Promise<FieldOption[]>;
+  ChoiceEditor,
+  DatePresets,
+  SliderEditor,
+  SwitchEditor,
+  ToggleEditor,
+} from "./filter-choices.tsx";
+import {
+  DateOne,
+  DatePair,
+  LookupFilter,
+  NumberOne,
+  NumberPair,
+  TextOne,
+  type EditorProps,
+  type LoadOptions,
+} from "./filter-editors.tsx";
+import type { ControlState } from "./fields.ts";
+import { ChevronDownIcon } from "./icons.tsx";
+import { formatOpLabel, useFormat } from "./messages.tsx";
 
 interface FilterOpOption {
   op: FilterOp;
   disabled?: boolean;
   reason?: string | null;
-}
-
-interface ListProps extends ControlState {
-  field: BaseFieldDef;
-  values: (string | null)[];
-  onValuesChange: (values: (string | null)[]) => void;
-  multiple?: boolean;
-  blank?: boolean;
-}
-
-type EqualsSelectProps = ListProps;
-
-interface LookupFilterProps extends ListProps {
-  loadOptions: LoadOptions;
-  valueLabels?: Record<string, string>;
-  onOptionPick?: (option: FieldOption) => void;
 }
 
 export interface FieldFilterProps {
@@ -136,7 +81,7 @@ export interface FieldFilterProps {
 
 interface FilterFrameProps extends ControlState {
   field: BaseFieldDef;
-  control?: FilterControl;
+  filterDef?: GridFilter;
   ops: FilterOpOption[];
   filter: Filter | null;
   onFilterChange: (filter: Filter | null) => void;
@@ -145,653 +90,16 @@ interface FilterFrameProps extends ControlState {
   onOptionPick?: (option: FieldOption) => void;
 }
 
-const MAX_LABELS = 2;
-const BLANK_CHOICE = "\u0000blank";
-
-function toChoices(values: (string | null)[]): string[] {
-  return values.map((value) => value ?? BLANK_CHOICE);
-}
-
-function fromChoices(choices: string[]): (string | null)[] {
-  return choices.map((choice) => (choice === BLANK_CHOICE ? null : choice));
-}
-
-function toList(value: string | string[] | null): string[] {
-  if (value === null) {
-    return [];
-  }
-  return Array.isArray(value) ? value : [value];
-}
-
-function listItems(
-  field: BaseFieldDef,
-  blank: boolean,
-  label: string,
-): FieldOption[] {
-  const options = field.options ?? [];
-  return blank ? [{ value: BLANK_CHOICE, label }, ...options] : options;
-}
-
-interface ChoicePartsProps {
-  field: BaseFieldDef;
-  items: FieldOption[];
-  multiple?: boolean;
-}
-
-function ChoiceParts({ field, items, multiple }: ChoicePartsProps) {
-  const format = useFormat();
-  const label = { label: field.label };
-  return (
-    <>
-      <SelectTrigger
-        aria-label={format("field-filter", label)}
-        data-filter={field.key}
-        data-multiple={multiple ? "" : undefined}
-      >
-        <SelectValue
-          maxLabels={MAX_LABELS}
-          getMoreLabel={(count) => format("more-values", { count })}
-        />
-      </SelectTrigger>
-      <SelectClear
-        className="qg-clear"
-        aria-label={format("clear-field", label)}
-        data-filter-clear={field.key}
-      >
-        <XIcon size={12} />
-      </SelectClear>
-      <SelectContent>
-        {items.map((option) => (
-          <SelectOption
-            key={option.value}
-            value={option.value}
-            label={option.label}
-          />
-        ))}
-      </SelectContent>
-    </>
-  );
-}
-
-function EqualsSelect({
-  field,
-  values,
-  onValuesChange,
-  multiple,
-  blank = false,
-  disabled,
-}: EqualsSelectProps) {
-  const format = useFormat();
-  const items = listItems(field, blank, format("blank-value"));
-  const choices = toChoices(values);
-  if (multiple) {
-    return (
-      <Select
-        multiple
-        items={items}
-        value={choices}
-        disabled={disabled}
-        placeholder={format("any")}
-        onValueChange={(next: string[]) => onValuesChange(fromChoices(next))}
-      >
-        <ChoiceParts field={field} items={items} multiple />
-      </Select>
-    );
-  }
-  return (
-    <Select
-      items={items}
-      value={choices[0] ?? null}
-      disabled={disabled}
-      placeholder={format("any")}
-      onValueChange={(next: string | null) =>
-        onValuesChange(fromChoices(toList(next)))
-      }
-    >
-      <ChoiceParts field={field} items={items} />
-    </Select>
-  );
-}
-
-function useLookup({
-  values,
-  valueLabels = {},
-  blank = false,
-  loadOptions,
-  onOptionPick,
-  onValuesChange,
-}: LookupFilterProps) {
-  const format = useFormat();
-  const [text, setText] = useState("");
-  const [opened, setOpened] = useState(false);
-  const options = useAsyncOptions<FieldOption>(
-    (query, { signal }) => loadOptions(query, signal),
-    { debounce: 250 },
-  );
-  const reserved = blank
-    ? [{ value: BLANK_CHOICE, label: format("blank-value") }]
-    : [];
-  const choose = (value: string | string[] | null) => {
-    const next = toList(value);
-    for (const option of options.items) {
-      if (next.includes(option.value)) {
-        onOptionPick?.(option);
-      }
-    }
-    onValuesChange(fromChoices(next));
-  };
-  return {
-    status: options.status,
-    choices: toChoices(values),
-    items: text.trim() === "" ? [...reserved, ...options.items] : options.items,
-    labels: {
-      ...valueLabels,
-      [BLANK_CHOICE]: format("blank-value"),
-    } as Record<string, string>,
-    setQuery: (query: string) => {
-      setText(query);
-      options.setQuery(query);
-    },
-    // A lookup asks for its options when first opened, so a page of lookup filters sends no option request until one opens.
-    open: (open: boolean) => {
-      if (open && !opened) {
-        setOpened(true);
-        options.reload();
-      }
-    },
-    choose,
-  };
-}
-
-function LookupItems({ items }: { items: FieldOption[] }) {
-  const format = useFormat();
-  return (
-    <ComboboxContent>
-      <ComboboxStatus />
-      <ComboboxEmpty>{format("no-match")}</ComboboxEmpty>
-      <ComboboxList>
-        {items.map((option) => (
-          <ComboboxItem
-            key={option.value}
-            value={option.value}
-            label={option.label}
-          >
-            {option.label}
-            <ComboboxItemIndicator />
-          </ComboboxItem>
-        ))}
-      </ComboboxList>
-    </ComboboxContent>
-  );
-}
-
-function LookupSingle(props: LookupFilterProps) {
-  const { field, disabled } = props;
-  const format = useFormat();
-  const lookup = useLookup(props);
-  const current = lookup.choices[0] ?? null;
-  const label = { label: field.label };
-  return (
-    <Combobox<string>
-      key={current ? (lookup.labels[current] ?? "") : ""}
-      items={lookup.items}
-      filter={false}
-      status={lookup.status}
-      value={current}
-      disabled={disabled}
-      itemToLabel={(value) => lookup.labels[value] ?? value}
-      onQueryChange={lookup.setQuery}
-      onOpenChange={lookup.open}
-      onValueChange={lookup.choose}
-    >
-      <ComboboxInput
-        className="qg-combobox-input"
-        aria-label={format("field-filter", label)}
-        placeholder={format("search-field", label)}
-        data-filter={field.key}
-      />
-      <ComboboxClear
-        className="qg-clear"
-        aria-label={format("clear-field", label)}
-        data-filter-clear={field.key}
-      >
-        <XIcon size={12} />
-      </ComboboxClear>
-      <LookupItems items={lookup.items} />
-    </Combobox>
-  );
-}
-
-interface LookupChipState {
-  value: unknown;
-}
-
-function LookupMultiple(props: LookupFilterProps) {
-  const { field, disabled } = props;
-  const format = useFormat();
-  const lookup = useLookup(props);
-  const label = { label: field.label };
-  return (
-    <Combobox<string>
-      multiple
-      items={lookup.items}
-      filter={false}
-      status={lookup.status}
-      value={lookup.choices}
-      disabled={disabled}
-      itemToLabel={(value) => lookup.labels[value] ?? value}
-      onQueryChange={lookup.setQuery}
-      onOpenChange={lookup.open}
-      onValueChange={lookup.choose}
-    >
-      <ComboboxChips className="qg-combobox-chips">
-        <ComboboxValue>
-          {(state: LookupChipState) =>
-            toList(state.value as string[]).map((value) => (
-              <ComboboxChip
-                key={value}
-                value={value}
-                className="qg-combobox-chip"
-              >
-                <bdi>{lookup.labels[value] ?? value}</bdi>
-                <ComboboxChipRemove
-                  className="qg-chip-remove"
-                  aria-label={format("remove-chip", {
-                    label: lookup.labels[value] ?? value,
-                  })}
-                >
-                  <XIcon size={12} />
-                </ComboboxChipRemove>
-              </ComboboxChip>
-            ))
-          }
-        </ComboboxValue>
-        <ComboboxInput
-          className="qg-combobox-input"
-          aria-label={format("field-filter", label)}
-          placeholder={format("search-field", label)}
-          data-filter={field.key}
-          data-multiple=""
-        />
-      </ComboboxChips>
-      <LookupItems items={lookup.items} />
-    </Combobox>
-  );
-}
-
-function LookupFilter(props: LookupFilterProps) {
-  if (props.multiple) {
-    return <LookupMultiple {...props} />;
-  }
-  return <LookupSingle {...props} />;
-}
-
-function CalendarParts() {
-  return (
-    <DatePickerContent>
-      <CalendarPrevious>
-        <ChevronLeftIcon />
-      </CalendarPrevious>
-      <CalendarHeading />
-      <CalendarNext>
-        <ChevronRightIcon />
-      </CalendarNext>
-      <CalendarGrid>
-        <CalendarWeekdays>
-          {(index) => <CalendarWeekday index={index} />}
-        </CalendarWeekdays>
-        <CalendarWeeks>
-          {(cell) => <CalendarDay value={cell.date} />}
-        </CalendarWeeks>
-      </CalendarGrid>
-    </DatePickerContent>
-  );
-}
-
-interface EditorProps extends ControlState {
-  field: BaseFieldDef;
-  op: FilterOp;
-  filter: Filter | null;
-  onFilterChange: (filter: Filter | null) => void;
-}
-
-function readOne(filter: Filter | null): string | null {
-  return filter && "value" in filter ? filter.value : null;
-}
-
-function readPair(filter: Filter | null): [string | null, string | null] {
-  return filter && "min" in filter ? [filter.min, filter.max] : [null, null];
-}
-
-function DateOne({ field, op, filter, disabled, onFilterChange }: EditorProps) {
-  const format = useFormat();
-  const label = { label: field.label };
-  const value = readOne(filter);
-  const change = (next: unknown) =>
-    onFilterChange(
-      typeof next === "string" && next
-        ? ({ field: field.key, op, value: next } as Filter)
-        : null,
-    );
-  return (
-    <DatePicker
-      value={value === null ? null : fromDayBound(value)}
-      disabled={disabled}
-      onValueChange={change}
-    >
-      <div className="qg-range">
-        <DatePickerInput
-          aria-label={format("range-value", label)}
-          data-filter={`${field.key}.value`}
-        />
-        <DatePickerTrigger
-          aria-label={format("pick-date", label)}
-          data-filter={`${field.key}.calendar`}
-        />
-      </div>
-      <CalendarParts />
-    </DatePicker>
-  );
-}
-
-function DatePair({
-  field,
-  op,
-  filter,
-  disabled,
-  onFilterChange,
-}: EditorProps) {
-  const format = useFormat();
-  const label = { label: field.label };
-  const [min, max] = readPair(filter);
-  const change = (next: unknown) =>
-    onFilterChange(
-      Array.isArray(next) && next.length === 2
-        ? ({
-            field: field.key,
-            op,
-            min: String(next[0]),
-            max: String(next[1]),
-          } as Filter)
-        : null,
-    );
-  return (
-    <DatePicker
-      mode="range"
-      value={min && max ? [fromDayBound(min), fromDayBound(max)] : null}
-      disabled={disabled}
-      onValueChange={change}
-    >
-      <div className="qg-range">
-        <DatePickerInput
-          aria-label={format("range-from", label)}
-          placeholder={format("from")}
-          data-filter={`${field.key}.min`}
-        />
-        <span className="qg-range-dash">–</span>
-        <DatePickerInput
-          end
-          placeholder={format("to")}
-          aria-label={format("range-to", label)}
-          data-filter={`${field.key}.max`}
-        />
-        <DatePickerTrigger
-          aria-label={format("pick-dates", label)}
-          data-filter={`${field.key}.calendar`}
-        />
-      </div>
-      <CalendarParts />
-    </DatePicker>
-  );
-}
-
-interface NumberBoundProps {
-  field: BaseFieldDef;
-  part: "min" | "max" | "value";
-  value: number | null;
-  disabled?: boolean;
-  onValueChange: (value: number | null) => void;
-  onValueCommit: (value: number | null) => void;
-}
-
-function NumberBound({
-  field,
-  part,
-  value,
-  disabled,
-  onValueChange,
-  onValueCommit,
-}: NumberBoundProps) {
-  const format = useFormat();
-  const locale = useLocale();
-  const currency = useCurrency();
-  const label = { label: field.label };
-  const names = {
-    min: format("range-from", label),
-    max: format("range-to", label),
-    value: format("range-value", label),
-  };
-  const entry = numberEntryOptions(field, resolveCurrency(field, currency));
-  return (
-    <NumberInput
-      value={value}
-      min={0}
-      step={entry.step}
-      format={entry.format}
-      locale={locale}
-      disabled={disabled}
-      onValueChange={onValueChange}
-      onValueCommit={onValueCommit}
-    >
-      <NumberInputGroup>
-        <NumberInputControl
-          className="qg-number-input"
-          aria-label={names[part]}
-          placeholder={format(part)}
-          data-filter={`${field.key}.${part}`}
-        />
-      </NumberInputGroup>
-    </NumberInput>
-  );
-}
-
-function useNumberDraft(field: BaseFieldDef, filter: Filter | null) {
-  const [first, second] =
-    filter && "min" in filter ? readPair(filter) : [readOne(filter), null];
-  const key = `${first ?? ""}|${second ?? ""}`;
-  const [seen, setSeen] = useState(key);
-  const [low, setLow] = useState(fromNumberBound(field, first));
-  const [high, setHigh] = useState(fromNumberBound(field, second));
-  if (seen !== key) {
-    setSeen(key);
-    setLow(fromNumberBound(field, first));
-    setHigh(fromNumberBound(field, second));
-  }
-  return { low, high, setLow, setHigh };
-}
-
-function NumberOne(props: EditorProps) {
-  const { field, op, filter, disabled, onFilterChange } = props;
-  const draft = useNumberDraft(field, filter);
-  const commit = (next: number | null) => {
-    const value = toNumberBound(field, next);
-    if (value !== null) {
-      onFilterChange({ field: field.key, op, value } as Filter);
-      return;
-    }
-    if (filter) {
-      onFilterChange(null);
-    }
-  };
-  return (
-    <NumberBound
-      field={field}
-      part="value"
-      value={draft.low}
-      disabled={disabled}
-      onValueChange={draft.setLow}
-      onValueCommit={commit}
-    />
-  );
-}
-
-function NumberPair(props: EditorProps) {
-  const { field, op, filter, disabled, onFilterChange } = props;
-  const draft = useNumberDraft(field, filter);
-  const commit = (low: number | null, high: number | null) => {
-    const min = toNumberBound(field, low);
-    const max = toNumberBound(field, high);
-    if (min !== null || max !== null) {
-      onFilterChange({ field: field.key, op, min, max } as Filter);
-      return;
-    }
-    if (filter) {
-      onFilterChange(null);
-    }
-  };
-  return (
-    <div className="qg-range">
-      <NumberBound
-        field={field}
-        part="min"
-        value={draft.low}
-        disabled={disabled}
-        onValueChange={draft.setLow}
-        onValueCommit={(value) => commit(value, draft.high)}
-      />
-      <span className="qg-range-dash">–</span>
-      <NumberBound
-        field={field}
-        part="max"
-        value={draft.high}
-        disabled={disabled}
-        onValueChange={draft.setHigh}
-        onValueCommit={(value) => commit(draft.low, value)}
-      />
-    </div>
-  );
-}
-
-function TextOne(props: EditorProps) {
-  const { field, op, filter, disabled, onFilterChange } = props;
-  const format = useFormat();
-  const value = readOne(filter) ?? "";
-  const [seen, setSeen] = useState(value);
-  const [draft, setDraft] = useState(value);
-  if (seen !== value) {
-    setSeen(value);
-    setDraft(value);
-  }
-  const apply = (text: string) => {
-    const next = normalizeTextInput(text);
-    if (next !== null) {
-      onFilterChange({ field: field.key, op, value: next } as Filter);
-      return;
-    }
-    if (filter) {
-      onFilterChange(null);
-    }
-  };
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    apply(draft);
-  };
-  return (
-    <form className="qg-search" onSubmit={submit}>
-      <InputGroup className="qg-search-group">
-        <Input
-          className="qg-search-input"
-          type="search"
-          aria-label={format("text-value", {
-            label: field.label,
-            opCode: op,
-            op: formatOpLabel(format, field, op),
-          })}
-          placeholder={format("text-placeholder")}
-          data-filter={`${field.key}.value`}
-          value={draft}
-          maxLength={TEXT_MAX_LENGTH}
-          disabled={disabled}
-          onChange={(event) => setDraft(event.target.value)}
-        />
-        <InputClear
-          className="qg-clear"
-          aria-label={format("clear-field", { label: field.label })}
-          data-filter-clear={field.key}
-          onClick={() => {
-            setDraft("");
-            apply("");
-          }}
-        >
-          <XIcon size={12} />
-        </InputClear>
-      </InputGroup>
-    </form>
-  );
-}
-
-function PresetSelect({
-  field,
-  filter,
-  disabled,
-  onFilterChange,
-}: EditorProps) {
-  const format = useFormat();
-  const label = { label: field.label };
-  const items = DATE_PRESETS.map((preset) => ({
-    value: preset as string,
-    label: format(`date-presets.${preset}`),
-  }));
-  const current = filter && "preset" in filter ? filter.preset : null;
-  return (
-    <Select
-      items={items}
-      value={current}
-      disabled={disabled}
-      placeholder={format("any")}
-      onValueChange={(next: string | null) =>
-        onFilterChange(
-          next !== null && isDatePreset(next)
-            ? { field: field.key, op: "in_period", preset: next }
-            : null,
-        )
-      }
-    >
-      <SelectTrigger
-        aria-label={format("preset-field", label)}
-        data-filter={`${field.key}.preset`}
-      >
-        <SelectValue />
-      </SelectTrigger>
-      <SelectClear
-        className="qg-clear"
-        aria-label={format("clear-field", label)}
-        data-filter-clear={field.key}
-      >
-        <XIcon size={12} />
-      </SelectClear>
-      <SelectContent>
-        {items.map((option) => (
-          <SelectOption
-            key={option.value}
-            value={option.value}
-            label={option.label}
-          />
-        ))}
-      </SelectContent>
-    </Select>
-  );
-}
-
 interface ListEditorProps extends EditorProps {
-  control?: FilterControl;
+  filterDef?: GridFilter;
+  ops: FilterOpOption[];
   loadOptions?: LoadOptions;
   valueLabels?: Record<string, string>;
   onOptionPick?: (option: FieldOption) => void;
 }
 
 function ListEditor(props: ListEditorProps) {
-  const { field, op, filter, onFilterChange } = props;
+  const { field, op, filter, onFilterChange, filterDef } = props;
   const values = filter && "values" in filter ? filter.values : [];
   const list = {
     field,
@@ -809,11 +117,14 @@ function ListEditor(props: ListEditorProps) {
       ),
   };
   const { loadOptions } = props;
+  const control = filterDef?.control;
+  if (control === "toggle") {
+    return <ToggleEditor {...list} />;
+  }
   const searched =
-    loadOptions !== undefined &&
-    (props.control === "combobox" || !field.options);
+    loadOptions !== undefined && (control === "combobox" || !field.options);
   if (!searched) {
-    return <EqualsSelect {...list} />;
+    return <ChoiceEditor {...list} />;
   }
   return (
     <LookupFilter
@@ -825,9 +136,23 @@ function ListEditor(props: ListEditorProps) {
   );
 }
 
-function PairEditor(props: EditorProps) {
+function findOpenOp(ops: FilterOpOption[], op: FilterOp): FilterOp | null {
+  return ops.some((item) => item.op === op && !item.disabled) ? op : null;
+}
+
+function DateRangeEditor(props: ListEditorProps) {
+  return <DatePresets {...props} between={findOpenOp(props.ops, "between")} />;
+}
+
+function PairEditor(props: ListEditorProps) {
+  if (isDateType(props.field.type) && findOpenOp(props.ops, "in_period")) {
+    return <DateRangeEditor {...props} />;
+  }
   if (isDateType(props.field.type)) {
     return <DatePair {...props} />;
+  }
+  if (props.filterDef?.control === "slider") {
+    return <SliderEditor {...props} filterDef={props.filterDef} />;
   }
   return <NumberPair {...props} />;
 }
@@ -843,13 +168,16 @@ function OneEditor(props: EditorProps) {
 }
 
 function ValueEditor(props: ListEditorProps) {
+  if (props.filterDef?.control === "switch") {
+    return <SwitchEditor {...props} />;
+  }
   switch (getFilterValueType(props.op)) {
     case "blank":
       return null;
     case "list":
       return <ListEditor {...props} />;
     case "period":
-      return <PresetSelect {...props} />;
+      return <DateRangeEditor {...props} />;
     case "between":
       return <PairEditor {...props} />;
     case "value":
@@ -857,53 +185,87 @@ function ValueEditor(props: ListEditorProps) {
   }
 }
 
-interface OpSelectProps extends ControlState {
+interface OpMenuProps extends ControlState {
   field: BaseFieldDef;
+  filterDef?: GridFilter;
   ops: FilterOpOption[];
   op: FilterOp;
   onOpChange: (op: FilterOp) => void;
 }
 
-function OpSelect({ field, ops, op, disabled, onOpChange }: OpSelectProps) {
-  const format = useFormat();
-  if (ops.length < 2) {
+function OpReason({ item }: { item: FilterOpOption }) {
+  if (!item.disabled || !item.reason) {
     return null;
   }
-  const items = ops.map((item) => ({
-    value: item.op as string,
-    label: formatOpLabel(format, field, item.op),
-  }));
   return (
-    <Select
-      items={items}
-      value={op}
-      disabled={disabled}
-      onValueChange={(next: string | null) => {
-        const chosen = ops.find((item) => item.op === next);
-        if (chosen && !chosen.disabled) {
-          onOpChange(chosen.op);
-        }
-      }}
-    >
-      <SelectTrigger
+    <span className="qg-option-reason" data-option-reason>
+      <bdi>{item.reason}</bdi>
+    </span>
+  );
+}
+
+// A slider, a switch and a toggle each write one operator, so only the other controls offer the operator menu.
+const FIXED_OP_CONTROLS = new Set(["slider", "switch", "toggle"]);
+
+function OpMenu({
+  field,
+  filterDef,
+  ops,
+  op,
+  disabled,
+  onOpChange,
+}: OpMenuProps) {
+  const format = useFormat();
+  if (ops.length < 2 || FIXED_OP_CONTROLS.has(filterDef?.control ?? "")) {
+    return null;
+  }
+  const opLabel = formatOpLabel(format, field, op);
+  return (
+    <Menu>
+      <MenuTrigger
         className="qg-op"
-        aria-label={format("op-field", { label: field.label })}
+        aria-label={format("filter-operator", {
+          label: field.label,
+          op: opLabel,
+        })}
+        disabled={disabled}
         data-filter={`${field.key}.op`}
+        data-op={op}
       >
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {ops.map((item) => (
-          <SelectOption
-            key={item.op}
-            value={item.op}
-            label={formatOpLabel(format, field, item.op)}
-            disabled={item.disabled}
-            reason={item.disabled ? item.reason : null}
-          />
-        ))}
-      </SelectContent>
-    </Select>
+        <bdi>{opLabel}</bdi>
+        <ChevronDownIcon size={12} />
+      </MenuTrigger>
+      <MenuContent align="start" data-part="op-menu">
+        <MenuRadioGroup
+          value={op}
+          onValueChange={(next: string) => {
+            const chosen = ops.find((item) => item.op === next);
+            if (chosen && !chosen.disabled) {
+              onOpChange(chosen.op);
+            }
+          }}
+        >
+          {ops.map((item) => (
+            <MenuRadioItem
+              key={item.op}
+              value={item.op}
+              disabled={item.disabled}
+              closeOnSelect
+              title={item.disabled ? (item.reason ?? undefined) : undefined}
+              data-option={item.op}
+            >
+              <MenuItemIndicator>
+                <span aria-hidden="true">✓</span>
+              </MenuItemIndicator>
+              <span className="qg-menu-item-text">
+                <bdi>{formatOpLabel(format, field, item.op)}</bdi>
+                <OpReason item={item} />
+              </span>
+            </MenuRadioItem>
+          ))}
+        </MenuRadioGroup>
+      </MenuContent>
+    </Menu>
   );
 }
 
@@ -926,15 +288,17 @@ function FilterFrame(props: FilterFrameProps) {
     }
   };
   return (
-    <FieldFrame
-      name={field.key}
-      type={resolveFilterType(field)}
-      label={field.label}
-      disabled={disabled}
-      reason={reason}
+    <div
+      className="qg-filter-control"
+      data-field={field.key}
+      data-type={resolveFilterType(field)}
+      data-control={props.filterDef?.control}
+      data-unavailable={disabled ? "" : undefined}
+      title={reason ?? undefined}
     >
-      <OpSelect
+      <OpMenu
         field={field}
+        filterDef={props.filterDef}
         ops={listed}
         op={op}
         disabled={disabled}
@@ -943,15 +307,17 @@ function FilterFrame(props: FilterFrameProps) {
       <ValueEditor
         field={field}
         op={op}
+        ops={listed}
         filter={filter}
+        filterDef={props.filterDef}
         disabled={disabled || (current?.disabled === true && filter === null)}
-        control={props.control}
         loadOptions={props.loadOptions}
         valueLabels={props.valueLabels}
         onOptionPick={props.onOptionPick}
         onFilterChange={onFilterChange}
       />
-    </FieldFrame>
+      <FieldReason reason={reason} />
+    </div>
   );
 }
 
@@ -1012,6 +378,7 @@ function ChoiceFieldFilter({ field, def: filterDef }: FieldFilterProps) {
   return (
     <FilterFrame
       field={withBooleanOptions(field, format)}
+      filterDef={filterDef}
       {...useFieldFilter(field.key, filterDef)}
     />
   );
@@ -1029,7 +396,7 @@ function LookupFieldFilter({ field, def: filterDef }: FieldFilterProps) {
   return (
     <FilterFrame
       field={field}
-      control={filterDef?.control}
+      filterDef={filterDef}
       {...bound}
       loadOptions={(text, signal) =>
         local

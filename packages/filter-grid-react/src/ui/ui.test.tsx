@@ -8,8 +8,13 @@ import { EditableDataGrid } from "../edit/editable-data-grid.tsx";
 import { StaticFilterGridProvider } from "../provider/filter-grid-provider.tsx";
 import { ColumnsMenu } from "./columns-menu.tsx";
 import { DataGrid } from "./data-grid.tsx";
-import { FilterBar, FilterChips, SortControl } from "./filter-bar.tsx";
-import { FilterSidebar } from "./filter-sidebar.tsx";
+import { FilterBar } from "./filter-bar.tsx";
+import { FilterPills } from "./filter-pills.tsx";
+import {
+  FilterSidebar,
+  FilterSidebarLayout,
+  FilterSidebarToggle,
+} from "./filter-sidebar.tsx";
 import { FacetPanel } from "./facet-panel.tsx";
 import { LayoutSwitch } from "./layout-switch.tsx";
 
@@ -63,92 +68,91 @@ describe("the bound FacetPanel", () => {
   });
 });
 
-describe("the bound filter containers", () => {
-  test("FilterBar fills itself with every control by default", () => {
-    const html = render(<FilterBar />);
-    expect(html).toContain('data-field="search"');
-    expect(html).toContain('data-field="status"');
-    expect(html).toContain('data-field="sort"');
-  });
+const SIDEBAR = (
+  <FilterSidebar>
+    <FilterSidebarLayout>{null}</FilterSidebarLayout>
+  </FilterSidebar>
+);
 
-  test("FilterBar renders the children it is given and nothing else", () => {
+function listShown(html: string): string[] {
+  return [...html.matchAll(/data-field="([a-z_]+)"/g)].map((match) => match[1]);
+}
+
+describe("the bound filter containers", () => {
+  test("FilterBar holds the search, the Sort and Group buttons, then its children", () => {
     const html = render(
       <FilterBar>
-        <SortControl />
+        <span data-extra />
       </FilterBar>,
     );
-    expect(html).toContain('data-field="sort"');
-    expect(html).not.toContain('data-field="search"');
+    expect(html).toContain('data-field="search"');
+    expect(html).toContain('data-part="sort-button"');
+    expect(html).toContain('data-part="group-button"');
+    expect(html).toContain("data-extra");
     expect(html).not.toContain('data-field="status"');
   });
 
-  test("fields picks the filters a container shows, in that order", () => {
-    const html = render(<FilterBar />, "", ["region", "status"]);
-    const shown = [...html.matchAll(/data-field="([a-z_]+)"/g)].map(
-      (match) => match[1],
-    );
-    expect(shown).toEqual([
-      "search",
+  test("the def's filters pick what the sidebar shows, in that order", () => {
+    expect(listShown(render(SIDEBAR, "", ["region", "status"]))).toEqual([
       "region",
       "status",
-      "combine",
-      "sort",
-      "group",
     ]);
-    const withText = render(<FilterBar />, "", ["region", "note"]);
+    const withText = render(SIDEBAR, "", ["region", "note"]);
     expect(withText).toMatch(/data-field="note" data-type="text"/);
     expect(withText).toContain("Note");
   });
 
   test("a field the def's filters leave out is no filter, even from the URL", () => {
-    const html = render(<FilterBar />, "f.status.in=open", ["region"]);
-    const shown = [...html.matchAll(/data-field="([a-z_]+)"/g)].map(
-      (match) => match[1],
-    );
-    expect(shown.slice(0, 2)).toEqual(["search", "region"]);
-    expect(shown).not.toContain("status");
+    const html = render(SIDEBAR, "f.status.in=open", ["region"]);
+    expect(listShown(html)).toEqual(["region"]);
   });
 
   test("a def listing every field shows a filter for every field", () => {
-    const html = render(<FilterBar />);
+    const html = render(SIDEBAR);
     for (const field of DEF.fields) {
       expect(html).toContain(`data-field="${field.key}"`);
     }
   });
 
-  test("FilterSidebar takes children the same way", () => {
-    expect(
-      render(
-        <FilterSidebar>
-          <SortControl />
-        </FilterSidebar>,
-      ),
-    ).toContain("data-part");
+  test("the sidebar's toggle counts the active filters, in a plural", () => {
+    const one = render(
+      <FilterSidebar>
+        <FilterSidebarToggle />
+      </FilterSidebar>,
+      "f.status.in=open",
+    );
+    expect(one).toContain('aria-label="Filters, 1 active"');
+    expect(one).toContain('data-sidebar-active="1"');
+    const two = render(
+      <FilterSidebar>
+        <FilterSidebarToggle />
+      </FilterSidebar>,
+      "f.status.in=open&f.region.in=north",
+    );
+    expect(two).toContain('aria-label="Filters, 2 active"');
   });
 });
 
 describe("an exclusion and a preset, bound", () => {
   const QUERY = "f.status.none_of=open&f.created_at.in_period=last-7-days";
 
-  test("the chips word the intent the URL holds", () => {
-    const html = render(<FilterChips />, QUERY);
-    expect(html).toContain("Status none of:");
-    expect(html).toContain('data-chip-value="open"');
-    expect(html).toContain("Created in period Last 7 days");
+  test("the pills word the intent the URL holds", () => {
+    const html = render(<FilterPills activeOnly />, QUERY);
+    expect(html).toContain("Status: none of Open");
+    expect(html).toContain("Created: Last 7 days");
   });
 
-  test("the operator select shows none of, and the period its preset", () => {
-    const html = render(<FilterBar />, QUERY, ["status", "created_at"]);
+  test("the operator menu shows none of, and the period its preset", () => {
+    const html = render(SIDEBAR, QUERY, ["status", "created_at"]);
     expect(html).toMatch(/data-filter="status\.op"[^>]*>.*?none of/s);
     expect(html).toMatch(/data-filter="created_at\.op"[^>]*>.*?in period/s);
     expect(html).toContain("Last 7 days");
-    expect(html).not.toContain('data-filter="created_at.min"');
+    expect(html).toMatch(/data-option="last-7-days"[^>]*aria-selected="true"/);
   });
 
-  test("a blank filter is a chip with no value", () => {
-    const html = render(<FilterChips />, "f.note.blank=");
-    expect(html).toContain("Note blank");
-    expect(html).not.toContain("data-chip-value");
+  test("a blank filter's pill reads the operator alone", () => {
+    const html = render(<FilterPills activeOnly />, "f.note.blank=");
+    expect(html).toContain("Note: blank");
   });
 
   test("the facet panel presses the values that remain", () => {
@@ -160,7 +164,13 @@ describe("an exclusion and a preset, bound", () => {
 
 describe("the narrowed-set controls, bound", () => {
   test("a client grid allows the text operators and Match any with no limit", () => {
-    const html = render(<FilterBar />);
+    const html = render(
+      <>
+        {SIDEBAR}
+        <FilterPills activeOnly />
+      </>,
+      "f.status.in=open&f.total.gte=100",
+    );
     expect(html).toMatch(/data-field="note" data-type="text"/);
     expect(html).toContain('data-filter="note.op"');
     expect(html).toContain('data-field="combine"');
@@ -168,44 +178,43 @@ describe("the narrowed-set controls, bound", () => {
     expect(html).not.toMatch(/data-combine="or"[^>]*disabled/);
   });
 
-  test("the URL sets them and the chips word them", () => {
+  test("the URL sets them and the pills word them", () => {
     const html = render(
       <>
-        <FilterBar />
-        <FilterChips />
+        {SIDEBAR}
+        <FilterPills activeOnly />
       </>,
       "f.status.in=open&f.total.gte=100&f.note.contains=gift&match=any",
     );
     expect(html).toMatch(/data-combine="or"[^>]*aria-checked="true"/);
     expect(html).toContain('value="gift"');
-    expect(html).toContain("Note contains “gift”");
-    expect(html).toContain("Total greater or equal");
-    expect(html).toContain('data-chip="combine"');
-    expect(html).toContain("Match any");
+    expect(html).toContain("Note: contains “gift”");
+    expect(html).toContain("Total: greater or equal");
+  });
+
+  test("Match any alone keeps Clear all and the combine toggle", () => {
+    const html = render(<FilterPills activeOnly />, "match=any");
+    expect(html).toContain("data-pills-clear");
+    expect(html).toContain('data-field="combine"');
   });
 });
 
 describe("grouping, bound", () => {
-  test("the group control lists the def's groups and the URL picks one", () => {
-    const html = render(<FilterBar />, "group=region");
-    expect(html).toContain('data-field="group"');
-    expect(html).toMatch(/data-filter="group"[^>]*>.*Region/s);
-    const chips = render(<FilterChips />, "group=region");
-    expect(chips).toContain('data-chip="group"');
-    expect(chips).toContain("Group: Region");
+  test("the Group button reads the URL's groups", () => {
+    expect(render(<FilterBar />)).toContain(">Group<");
+    expect(render(<FilterBar />, "group=region")).toContain("Group: Region");
+    expect(render(<FilterBar />, "group=status,region")).toContain(
+      "Group: Status › Region",
+    );
   });
 
-  test("a first group makes a second level available, and the URL picks both", () => {
-    expect(render(<FilterBar />)).not.toContain('data-field="subgroup"');
-    const available = render(<FilterBar />, "group=status");
-    expect(available).toContain('data-field="subgroup"');
-    expect(available).toContain('aria-label="Then group by"');
-    const nested = render(<FilterBar />, "group=status,region");
-    expect(nested).toMatch(/data-filter="subgroup"[^>]*>.*Region/s);
-    const chips = render(<FilterChips />, "group=status,region");
-    expect(chips).toContain('data-chip="group"');
-    expect(chips).toContain('data-chip="subgroup"');
-    expect(chips).toContain("Then group: Region");
+  test("the Group button shows only in the table layout", () => {
+    expect(render(<FilterBar />, "layout=list")).not.toContain(
+      'data-part="group-button"',
+    );
+    expect(render(<FilterBar />, "layout=board")).not.toContain(
+      'data-part="group-button"',
+    );
   });
 
   test("a grouped grid mounts with no rows of its own before the headers load", () => {
@@ -217,12 +226,12 @@ describe("grouping, bound", () => {
 });
 
 describe("the controls in Edit mode", () => {
-  test("every query control is unavailable with its reason, and no chip can be removed", () => {
+  test("every query control is unavailable with its reason, and no pill can be removed", () => {
     const reason = "Leave Edit mode to change this.";
     const html = render(
       <>
         <FilterBar />
-        <FilterChips />
+        <FilterPills />
         <LayoutSwitch
           layouts={[
             { layout: "table", label: "Table" },
@@ -233,7 +242,8 @@ describe("the controls in Edit mode", () => {
       "f.status.in=open&edit=1",
     );
     expect(html).toContain(reason);
-    expect(html).toMatch(/<button[^>]*data-chip-remove[^>]*disabled/);
+    expect(html).toMatch(/<button[^>]*data-pill-remove[^>]*disabled/);
+    expect(html).toMatch(/<button[^>]*data-part="sort-button"[^>]*disabled/);
     expect(html).toMatch(/<button[^>]*data-layout="list"[^>]*disabled/);
     expect(render(<FilterBar />)).not.toContain(reason);
   });
@@ -246,12 +256,12 @@ describe("the controls in Edit mode", () => {
         queryString="f.status.in=open&edit=1"
         columnPersistence={NO_PERSISTENCE}
       >
-        <FilterChips />
+        <FilterPills />
         <EditableDataGrid />
       </StaticFilterGridProvider>,
     );
     expect(html).not.toContain("Leave Edit mode to change this.");
-    expect(html).not.toMatch(/<button[^>]*data-chip-remove[^>]*disabled/);
+    expect(html).not.toMatch(/<button[^>]*data-pill-remove[^>]*disabled/);
     expect(html).not.toContain("data-edit-start");
     expect(html).toContain('data-part="grid-scroller"');
   });

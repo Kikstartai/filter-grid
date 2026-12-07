@@ -153,7 +153,7 @@ const ORDERS_FUNCTIONS: GridFunctions = {
 | `count`       | the query, a signal                                              | a number                                                | the count                                              |
 | `laneCounts`  | a `LaneCountsInput` (the query plus `lanes`), a signal           | one `{ lane, count }` per lane                          | the board's lane counts                                |
 | `laneRows`    | a `LaneRowsInput` (the query plus `lanes` and `limit`), a signal | one `{ lane, rows, nextCursor }` per lane               | the board                                              |
-| `totals`      | the query, a signal                                              | one `{ field, available, sum, rows }` each              | the totals footer, group averages                      |
+| `totals`      | the query, a signal                                              | one `{ field, available, sum, rows }` each              | the totals footer, group sums                          |
 | `facets`      | a `FacetsInput` (the query plus `fields`), a signal              | `[{ field, value, count, sums }]` for those fields      | `FacetPanel`                                           |
 | `options`     | a field, `{ query?, values? }`, a signal                         | `[{ value, label }]`                                    | a lookup field's picker and chip labels                |
 | `groups`      | the query, a signal                                              | `{ groups, truncated }`                                 | grouping                                               |
@@ -443,8 +443,8 @@ A scope is a filter the user did not choose and cannot see: the folder a file li
 
 - **Headers** carry each group's count and every total. Past 200 groups (`GROUP_LIMIT`) the list is cut and says so. Every source keeps the same groups, by core's `GROUP_KEEP_ORDER`: the largest first, ties by value in the field's own sort order (numbers numerically, text by code point); a server source counts, orders and cuts in the database, so grouping by a free-text field never downloads a row per record. The kept groups are then shown in the field's option order, or largest first (`sortGroups`).
 - **Rows** load per group: opening a group starts a row store for the query with that value added.
-- **Two levels, loaded one at a time.** The Group button's menu gets a Then by section once a group is chosen; a third level is refused. `groups` answers one level: expanding a parent asks it again with the parent's group filters and the remaining key, so each expand is one bounded request, and a cut child level says so under its parent. Collapsing keeps the children.
-- **Averages.** A group header shows each total's sum and its average.
+- **Three levels, loaded one at a time.** The Group button's menu gets a Then by section once a level is chosen, up to three; a fourth level is refused. `groups` answers one level: expanding a parent asks it again with the parent's group filters and the remaining key, so each expand is one bounded request, and a cut child level says so under its parent. Collapsing keeps the children.
+- **Sums.** A group row shows each total field's sum in its own column, under a leading Group column; there is no average.
 
 ## Sorting by several columns
 

@@ -40,7 +40,6 @@ import {
 } from "@kikstart/filter-grid";
 import type { ChipItem } from "@kikstart/filter-grid/messages";
 import {
-  formatRows,
   useValueFormat,
   useFormat,
   useFormatProblem,
@@ -50,6 +49,7 @@ import {
   formatChip,
   formatReason,
   nameProblem,
+  formatRows,
 } from "@kikstart/filter-grid/messages";
 import { encodeUrlState } from "@kikstart/filter-grid";
 import {

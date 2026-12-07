@@ -33,6 +33,7 @@ import {
 import {
   formatReason,
   withBooleanOptions,
+  formatOpLabel,
 } from "@kikstart/filter-grid/messages";
 
 import {
@@ -66,7 +67,7 @@ import {
 } from "./filter-editors.tsx";
 import type { ControlState } from "./fields.ts";
 import { ChevronDownIcon } from "./icons.tsx";
-import { formatOpLabel, useFormat } from "./messages.tsx";
+import { useFormat } from "./messages.tsx";
 
 interface FilterOpOption {
   op: FilterOp;

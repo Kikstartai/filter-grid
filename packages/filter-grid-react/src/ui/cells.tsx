@@ -8,16 +8,12 @@ import {
   type GridRow,
   type GridValue,
   type BaseFieldDef,
+  formatList,
 } from "@kikstart/filter-grid";
+import { formatCell } from "@kikstart/filter-grid/messages";
 
 import type { CellRenderer } from "./fields.ts";
-import {
-  formatCell,
-  formatList,
-  useValueFormat,
-  useLocale,
-  useFormat,
-} from "./messages.tsx";
+import { useValueFormat, useLocale, useFormat } from "./messages.tsx";
 
 const LIST_MAX_ITEMS = 3;
 

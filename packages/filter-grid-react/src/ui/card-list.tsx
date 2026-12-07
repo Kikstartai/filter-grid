@@ -17,6 +17,7 @@ import {
   type GridRow,
   type BaseFieldDef,
 } from "@kikstart/filter-grid";
+import { formatCell } from "@kikstart/filter-grid/messages";
 
 import { useFilterGridMeta } from "../provider/filter-grid-context.tsx";
 import {
@@ -26,7 +27,7 @@ import {
   LoadedText,
 } from "./feed-notice.tsx";
 import type { GridCells } from "./fields.ts";
-import { formatCell, useFormat, useValueFormat } from "./messages.tsx";
+import { useFormat, useValueFormat } from "./messages.tsx";
 import { FILL_COLUMN_STYLE, withData } from "./part-props.ts";
 import {
   CardActions,

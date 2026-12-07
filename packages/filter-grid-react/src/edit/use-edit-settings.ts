@@ -1,4 +1,5 @@
-import { formatCell, useFormat, useValueFormat } from "../ui/messages.tsx";
+import { formatCell } from "@kikstart/filter-grid/messages";
+import { useFormat, useValueFormat } from "../ui/messages.tsx";
 import { useFilterGridMeta } from "../provider/filter-grid-context.tsx";
 import { useFormatGridProblem } from "../provider/filter-grid-hooks.ts";
 import type { EditText } from "@kikstart/filter-grid/edit";

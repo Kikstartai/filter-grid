@@ -4,9 +4,9 @@ import {
   formatMessage,
   formatProblem,
   type Format,
+  formatLoaded,
+  formatRows,
 } from "@kikstart/filter-grid/messages";
-
-import { formatLoaded, formatRows } from "./messages.tsx";
 
 const format: Format = (key, params) =>
   formatMessage(undefined, "en", key, params);

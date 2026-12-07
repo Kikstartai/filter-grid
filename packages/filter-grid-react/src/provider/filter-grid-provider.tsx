@@ -33,6 +33,7 @@ import {
   type ViewPersistence,
   type BaseGridDef,
 } from "@kikstart/filter-grid";
+import { type PartialMessages } from "@kikstart/filter-grid/messages";
 import { createMemorySource } from "@kikstart/filter-grid/memory";
 
 import {
@@ -42,7 +43,7 @@ import {
   type ColumnPersistence,
   type PanelPersistence,
 } from "@kikstart/filter-grid";
-import { FormatProvider, type PartialMessages } from "../ui/messages.tsx";
+import { FormatProvider } from "../ui/messages.tsx";
 import { createSavedViewStore } from "@kikstart/filter-grid";
 import { createBrowserUrl } from "@kikstart/filter-grid";
 import {

@@ -70,6 +70,14 @@ describe("entry points", () => {
     expect(all.packages).toContain(CORE_EDIT);
   });
 
+  test("no entry point re-exports core, so each core symbol has one entry point", () => {
+    for (const entry of [...READ_ENTRIES, "edit/index.ts"]) {
+      expect(readFileSync(join(src, entry), "utf8")).not.toMatch(
+        /export[^;]*from\s+"@kikstart\/filter-grid/,
+      );
+    }
+  });
+
   test("the package exports the root, ./ui, ./edit and the styles, and no ./components", () => {
     const manifest = JSON.parse(
       readFileSync(join(src, "..", "package.json"), "utf8"),

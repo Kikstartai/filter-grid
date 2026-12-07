@@ -50,7 +50,13 @@ import {
   type RowMove,
   type SortDirection,
   type BaseFieldDef,
+  formatList,
 } from "@kikstart/filter-grid";
+import {
+  formatCell,
+  formatRows,
+  type Format,
+} from "@kikstart/filter-grid/messages";
 
 import { FieldCell } from "./cells.tsx";
 import {
@@ -105,15 +111,7 @@ import {
   type SheetLayout,
 } from "@kikstart/filter-grid/ui";
 import { ChevronDownIcon, ChevronRightIcon, GripIcon } from "./icons.tsx";
-import {
-  formatCell,
-  formatList,
-  formatRows,
-  useValueFormat,
-  useLocale,
-  useFormat,
-  type Format,
-} from "./messages.tsx";
+import { useValueFormat, useLocale, useFormat } from "./messages.tsx";
 import { GridTotals, TOTAL_ROW_HEIGHT } from "./grid-totals.tsx";
 import {
   RowActionsMenu,

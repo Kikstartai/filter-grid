@@ -24,6 +24,8 @@ import {
   formatMessage,
   type Format,
   type PartialMessages,
+  formatLoaded,
+  formatRows,
 } from "@kikstart/filter-grid/messages";
 
 import {
@@ -54,7 +56,7 @@ import {
   type GridFixture,
 } from "./grid.fixture.tsx";
 import { LayoutSwitch } from "./layout-switch.tsx";
-import { formatLoaded, formatRows, FormatProvider } from "./messages.tsx";
+import { FormatProvider } from "./messages.tsx";
 import { StatusBoard } from "./status-board.tsx";
 
 const noop = () => undefined;

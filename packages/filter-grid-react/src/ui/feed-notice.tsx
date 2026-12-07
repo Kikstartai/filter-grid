@@ -1,7 +1,8 @@
 "use client";
 
+import { formatLoaded } from "@kikstart/filter-grid/messages";
 import type { RowWindow } from "./fields.ts";
-import { formatLoaded, useFormat } from "./messages.tsx";
+import { useFormat } from "./messages.tsx";
 
 type NoticeProps = Pick<RowWindow, "rows" | "loading" | "error" | "pages">;
 

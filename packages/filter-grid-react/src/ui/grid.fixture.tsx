@@ -12,6 +12,7 @@ import {
   type GridRow,
   type ViewPersistence,
 } from "@kikstart/filter-grid";
+import { type PartialMessages } from "@kikstart/filter-grid/messages";
 import {
   createMemorySource,
   type MemorySourceOptions,
@@ -23,7 +24,7 @@ import {
 } from "../provider/filter-grid-context.tsx";
 import { createGridValue } from "../provider/filter-grid-provider.tsx";
 import { TEST_GRID_DEF, TEST_ROWS } from "./fields.fixture.ts";
-import { FormatProvider, type PartialMessages } from "./messages.tsx";
+import { FormatProvider } from "./messages.tsx";
 
 export interface GridFixture {
   def?: BaseGridDef;

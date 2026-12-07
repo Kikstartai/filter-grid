@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import type { GridRow } from "@kikstart/filter-grid";
-import { useGridLayout } from "@kikstart/filter-grid-react";
+import { useEditMode, useGridLayout } from "@kikstart/filter-grid-react";
 import { EditableDataGrid, EditButton } from "@kikstart/filter-grid-react/edit";
 import { DataGrid } from "@kikstart/filter-grid-react/ui";
 import { Button } from "@ui-sdk/react/button";
@@ -41,10 +41,15 @@ function TaskRowActions() {
 
 function TaskGrid() {
   const [target, setTarget] = useState<TaskFormTarget | null>(null);
+  const editing = useEditMode();
   return (
     <div className="editing-main">
       <div className="editing-aside">
-        <Button data-new-row onClick={() => setTarget({ row: null })}>
+        <Button
+          data-new-row
+          disabled={editing}
+          onClick={() => setTarget({ row: null })}
+        >
           {TASK_FORM_MESSAGES.newRow}
         </Button>
         <ChangeElsewhere />
@@ -52,7 +57,7 @@ function TaskGrid() {
       <TaskForm target={target} onClose={() => setTarget(null)} />
       <EditableDataGrid
         rowNumbers
-        rowActions={TaskRowActions}
+        rowActions={editing ? undefined : TaskRowActions}
         onRowAction={(_value: string, row: GridRow) => setTarget({ row })}
       >
         <DataGrid.Toolbar>

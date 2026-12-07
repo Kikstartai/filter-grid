@@ -1,9 +1,12 @@
 "use client";
 
-import type { FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 
-import { getField, type GridRow } from "@kikstart/filter-grid";
-import { useFilterGridActions } from "@kikstart/filter-grid-react";
+import { getField, toProblem, type GridRow } from "@kikstart/filter-grid";
+import {
+  useFilterGridActions,
+  useFormatGridProblem,
+} from "@kikstart/filter-grid-react";
 import { Button } from "@ui-sdk/react/button";
 import {
   Dialog,
@@ -58,19 +61,42 @@ function readDraft(data: FormData): TaskDraft {
   };
 }
 
+function TaskFormFailure({ text }: { text: string | null }) {
+  if (text === null) {
+    return null;
+  }
+  return (
+    <p role="alert" data-task-form-error>
+      <bdi>{text}</bdi>
+    </p>
+  );
+}
+
 export function TaskForm({ target, onClose }: TaskFormProps) {
   const source = useEditingSource();
   const { refresh, patchRows } = useFilterGridActions();
-  const row = target?.row ?? null;
+  const formatGridProblem = useFormatGridProblem();
+  const [shown, setShown] = useState(target);
+  const [failure, setFailure] = useState<string | null>(null);
+  // The closing dialog keeps the task it showed, so its title does not switch to New task on the way out.
+  if (target !== null && target !== shown) {
+    setShown(target);
+    setFailure(null);
+  }
+  const row = shown?.row ?? null;
 
   const save = async (draft: TaskDraft) => {
-    const written = await writeTask(source, draft, row);
-    if (row) {
-      patchRows([written]);
-    } else {
-      refresh();
+    try {
+      const written = await writeTask(source, draft, row);
+      if (row) {
+        patchRows([written]);
+      } else {
+        refresh();
+      }
+      onClose();
+    } catch (error) {
+      setFailure(formatGridProblem(toProblem(error)));
     }
-    onClose();
   };
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -147,6 +173,7 @@ export function TaskForm({ target, onClose }: TaskFormProps) {
               </NumberInputGroup>
             </NumberInput>
           </Field>
+          <TaskFormFailure text={failure} />
           <div data-slot="row">
             <DialogClose>{TASK_FORM_MESSAGES.cancel}</DialogClose>
             <Button type="submit" data-variant="solid" data-task-save>

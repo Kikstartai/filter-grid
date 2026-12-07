@@ -63,6 +63,13 @@ export function normalizeQuery(
 }
 
 function resolveHistoryWrite(action: QueryAction): HistoryWrite {
+  if (action.type === "batch") {
+    return action.actions.every(
+      (step) => resolveHistoryWrite(step) === "replace",
+    ) && action.actions.length > 0
+      ? "replace"
+      : "push";
+  }
   return action.type === "setSearch" || action.type === "clearSearch"
     ? "replace"
     : "push";

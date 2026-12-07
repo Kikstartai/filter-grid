@@ -129,6 +129,31 @@ describe("the row store", () => {
     expect(calls.pages).toHaveLength(3);
     expect(rowStore.getState().query.search).toBeNull();
   });
+
+  test("a batch that changes the search, the sort and a filter fetches one first page", async () => {
+    const calls: Calls = { pages: [], counts: [] };
+    const store = createQueryStore(TEST_DEF, SERVER, defaultQuery(TEST_DEF));
+    const rowStore = createRowStore(store, createSource(calls), 50);
+    rowStore.subscribe(() => undefined);
+    await settle();
+    store.dispatch({
+      type: "batch",
+      actions: [
+        { type: "setSearch", value: "abc" },
+        { type: "setSort", field: "total", direction: "asc" },
+        { type: "reset" },
+        {
+          type: "setFilter",
+          filter: { field: "status", op: "in", values: ["open"] },
+        },
+      ],
+    });
+    await settle();
+    expect(calls.pages).toHaveLength(2);
+    expect(calls.pages[1].filters).toEqual([
+      { field: "status", op: "in", values: ["open"] },
+    ]);
+  });
 });
 
 describe("the count store on the shared resource", () => {

@@ -362,6 +362,44 @@ describe("the store and browser history", () => {
     expect(store.getHistoryWrite()).toBe("push");
   });
 
+  test("a change to several parts of the query is one batch: one emit and one history entry", () => {
+    const store = createQueryStore(TEST_DEF, MEMORY, {
+      ...BASE,
+      filters: [{ field: "region", op: "in", values: ["north"] }],
+    });
+    let emitted = 0;
+    store.subscribe(() => {
+      emitted += 1;
+    });
+    store.dispatch({
+      type: "batch",
+      actions: [
+        { type: "removeFilter", field: "region" },
+        {
+          type: "setFilter",
+          filter: { field: "status", op: "in", values: ["open"] },
+        },
+        { type: "setSort", field: "total", direction: "desc" },
+      ],
+    });
+    expect(emitted).toBe(1);
+    expect(store.getHistoryWrite()).toBe("push");
+    expect(store.getQuery().filters).toEqual([
+      { field: "status", op: "in", values: ["open"] },
+    ]);
+    expect(store.getQuery().sort).toEqual([
+      { field: "total", direction: "desc" },
+    ]);
+    store.dispatch({
+      type: "batch",
+      actions: [{ type: "setSearch", value: "abc" }],
+    });
+    expect(emitted).toBe(2);
+    expect(store.getHistoryWrite()).toBe("replace");
+    store.dispatch({ type: "batch", actions: [] });
+    expect(emitted).toBe(2);
+  });
+
   test("replace loads a query and a layout from the URL without a new entry", () => {
     const store = createQueryStore(TEST_DEF, MEMORY, BASE);
     let emitted = 0;

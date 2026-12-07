@@ -40,7 +40,8 @@ export type QueryAction =
   | { type: "resetSort" }
   | { type: "setSearch"; value: string }
   | { type: "clearSearch" }
-  | { type: "reset" };
+  | { type: "reset" }
+  | { type: "batch"; actions: QueryAction[] };
 
 export type ReasonCode = "sort_limit" | "edit_mode" | "unavailable";
 
@@ -339,15 +340,24 @@ function proposeAction(
       return [{ ...top, search: null }, defaultQuery(def)];
     case "reset":
       return [defaultQuery(def)];
+    case "batch":
+      return [];
   }
 }
 
+// A change to several parts of the query is one action, so the store emits once: one URL write, one load.
 export function applyAction(
   def: BaseGridDef,
   query: QueryState,
   action: QueryAction,
   capabilities: DataSourceCapabilities,
 ): QueryState {
+  if (action.type === "batch") {
+    return action.actions.reduce(
+      (current, step) => applyAction(def, current, step, capabilities),
+      query,
+    );
+  }
   const next = withSubgroupFallback(
     action,
     proposeAction(def, query, action),

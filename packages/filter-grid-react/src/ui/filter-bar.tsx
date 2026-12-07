@@ -21,6 +21,7 @@ import {
   resolveSortType,
   SEARCH_MAX_LENGTH,
   SEARCH_MIN_LENGTH,
+  type QueryAction,
   type SortDirection,
   type SortState,
   type SortType,
@@ -706,9 +707,10 @@ export function DefaultFilters() {
     const removed = editing
       ? []
       : shown.filter((key) => !kept.includes(key) && active.includes(key));
-    for (const field of removed) {
-      dispatch({ type: "removeFilter", field });
-    }
+    const actions: QueryAction[] = removed.map((field) => ({
+      type: "removeFilter",
+      field,
+    }));
     const added = kept.filter((key) => !shown.includes(key));
     for (const name of added) {
       const filterDef = byName.get(name);
@@ -720,8 +722,11 @@ export function DefaultFilters() {
           ? toInitialFilter(filterDef, filterDef.operator ?? op)
           : null;
       if (seeded) {
-        dispatch({ type: "setFilter", filter: seeded });
+        actions.push({ type: "setFilter", filter: seeded });
       }
+    }
+    if (actions.length > 0) {
+      dispatch({ type: "batch", actions });
     }
     setDropping(removed);
     setPicked(kept);

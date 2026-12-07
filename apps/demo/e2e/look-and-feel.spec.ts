@@ -461,6 +461,24 @@ test.describe("search as you type", () => {
     await expect(input).toHaveValue("");
   });
 
+  test("a pause mid-word applies the search, and Back skips the half-typed word", async ({
+    page,
+  }) => {
+    await openGrid(page, "/orders");
+    await page.waitForLoadState("networkidle");
+    const input = page.locator('[data-filter="search"]');
+    await input.click();
+    await input.pressSequentially("mok");
+    await page.waitForTimeout(600);
+    await expect(page).toHaveURL(/[?&]q=mok$/);
+    await input.pressSequentially("ini mandla");
+    await page.waitForTimeout(600);
+    await expect(page).toHaveURL(/[?&]q=mokini(\+|%20)mandla$/);
+    await page.goBack();
+    await expect(page).not.toHaveURL(/[?&]q=/);
+    await expect(input).toHaveValue("");
+  });
+
   test("a search too short shows the hint and sends nothing, and emptying the box clears at once", async ({
     page,
   }) => {

@@ -22,8 +22,9 @@ import {
   enumerateReachableStates,
   explainUnavailable,
   listAvailability,
+  type QueryAction,
 } from "./query-actions.ts";
-import { createQueryStore } from "./query-store.ts";
+import { createQueryStore, resolveHistoryWrite } from "./query-store.ts";
 import { decodeQuery, encodeQuery, listQueryKeys } from "./query-url.ts";
 import { validateQueryValues } from "./query-validate.ts";
 
@@ -359,6 +360,48 @@ describe("the store and browser history", () => {
     store.dispatch({ type: "clearSearch" });
     expect(store.getHistoryWrite()).toBe("push");
     store.dispatch({ type: "reset" });
+    expect(store.getHistoryWrite()).toBe("push");
+  });
+
+  test("a search pushes when the previous write was not a search and replaces when it was", () => {
+    const search: QueryAction = { type: "setSearch", value: "mok" };
+    const clear: QueryAction = { type: "clearSearch" };
+    const filter: QueryAction = {
+      type: "setFilter",
+      filter: { field: "status", op: "in", values: ["open"] },
+    };
+    expect(resolveHistoryWrite(search, "other")).toBe("push");
+    expect(resolveHistoryWrite(search, "search")).toBe("replace");
+    expect(resolveHistoryWrite(clear, "search")).toBe("replace");
+    expect(
+      resolveHistoryWrite(
+        { type: "batch", actions: [search, clear] },
+        "search",
+      ),
+    ).toBe("replace");
+    expect(
+      resolveHistoryWrite(
+        { type: "batch", actions: [search, filter] },
+        "search",
+      ),
+    ).toBe("push");
+    expect(resolveHistoryWrite({ type: "batch", actions: [] }, "search")).toBe(
+      "push",
+    );
+    expect(resolveHistoryWrite(filter, "search")).toBe("push");
+  });
+
+  test("a typing run is one history entry, and anything else starts a new run", () => {
+    const store = createQueryStore(TEST_DEF, MEMORY, BASE);
+    store.dispatch({ type: "setSearch", value: "mok" });
+    expect(store.getHistoryWrite()).toBe("push");
+    store.dispatch({ type: "setSearch", value: "mokini mandla" });
+    expect(store.getHistoryWrite()).toBe("replace");
+    store.setLayout("list");
+    store.dispatch({ type: "setSearch", value: "lerato" });
+    expect(store.getHistoryWrite()).toBe("push");
+    store.replace({ ...BASE, search: "abc" });
+    store.dispatch({ type: "setSearch", value: "abcd" });
     expect(store.getHistoryWrite()).toBe("push");
   });
 

@@ -152,7 +152,7 @@ Text cells edit today. The design, the keys and the plan for the other editors a
 ## State
 
 - **Shareable URL.** Filters, Match any, search, sort, group, layout and position are in the URL.
-- **Back and Forward.** Step through deliberate changes; a search is one entry per pause in typing, never one per keystroke.
+- **Back and Forward.** Step through deliberate changes; a run of typing in the search is one entry, however often the typing pauses, so Back never lands on a half-typed word.
 - **Safe URLs.** A URL the def cannot hold is rewritten to the default query.
 - **Two grids on a page.** Each takes its own URL prefix.
 - **No URL.** A grid can start from a fixed query string and leave the address bar alone.

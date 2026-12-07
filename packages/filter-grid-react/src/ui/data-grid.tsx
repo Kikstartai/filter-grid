@@ -1890,7 +1890,7 @@ function toGridGroup(group: GroupNode, context: GroupFormat): GridGroup {
       group.header,
       view,
     ),
-    count: formatRows(format, group.header.count, group.header.capped),
+    count: formatRows(format, group.header.count),
     detail: formatGroupSums(format, context.totals, group, view),
     expanded: group.expanded,
     children: group.children?.map((child) => toGridGroup(child, context)),

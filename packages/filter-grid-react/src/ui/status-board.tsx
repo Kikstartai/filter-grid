@@ -20,6 +20,7 @@ import {
   type BaseFieldDef,
   type GridRow,
   type QueryState,
+  formatCount,
 } from "@kikstart/filter-grid";
 
 import {
@@ -41,7 +42,6 @@ import {
 import {
   formatCell,
   useValueFormat,
-  formatCappedCount,
   useLocale,
   useFormat,
 } from "./messages.tsx";
@@ -71,7 +71,6 @@ interface BoardLane {
   id: string;
   label: string;
   count?: number | null;
-  countCapped?: boolean;
   rows: GridRow[];
   hasNext: boolean;
   onEndReached: () => void;
@@ -194,16 +193,14 @@ interface LaneCardsProps extends LaneContent {
 
 interface LaneCountProps {
   count: number | null | undefined;
-  capped: boolean;
 }
 
-function LaneCount({ count, capped }: LaneCountProps) {
-  const format = useFormat();
+function LaneCount({ count }: LaneCountProps) {
   const locale = useLocale();
   if (count === null || count === undefined) {
     return null;
   }
-  return <bdi>{formatCappedCount(format, count, locale, capped)}</bdi>;
+  return <bdi>{formatCount(count, locale)}</bdi>;
 }
 
 function LaneCards({ ids, virtual, rows, ...content }: LaneCardsProps) {
@@ -283,7 +280,7 @@ function BoardLaneColumn({
       <header className="qg-board-column-head">
         <span>{lane.label}</span>
         <span className="qg-board-column-count" data-column-count={lane.id}>
-          <LaneCount count={lane.count} capped={lane.countCapped === true} />
+          <LaneCount count={lane.count} />
         </span>
       </header>
       {list}
@@ -491,8 +488,7 @@ function BoardLanes({
         return {
           id: status,
           label: laneField ? formatValue(laneField, status, view) : status,
-          count: lane.count?.count ?? null,
-          countCapped: lane.count?.capped ?? false,
+          count: lane.count,
           rows: lane.rows,
           hasNext: lane.hasNext,
           onEndReached: () => boardStore.loadMore(status),

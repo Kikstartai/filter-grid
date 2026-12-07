@@ -407,7 +407,7 @@ describe("the source", () => {
     expect(calls).toHaveLength(1);
   });
 
-  test("every count is exact, clamped to the cap unless exact is asked for", async () => {
+  test("the count is exact, with no cap", async () => {
     const { client, calls } = createFakeClient(() => ({
       data: null,
       error: null,
@@ -416,17 +416,9 @@ describe("the source", () => {
     const { count } = createPostgrestSource(DEF, client, {
       relation: "conformance_rows",
     });
-    expect(await count?.({ ...query({}), exact: false }, signal)).toEqual({
-      count: 10_000,
-      capped: true,
-    });
+    expect(await count?.(query({}), signal)).toBe(20_000);
     expect(calls[0].options).toEqual({ count: "exact", head: true });
     expect(calls[0].limit).toBe(0);
-    expect(await count?.({ ...query({}), exact: true }, signal)).toEqual({
-      count: 20_000,
-      capped: false,
-    });
-    expect(calls[1].options).toEqual({ count: "exact", head: true });
   });
 
   test("groups are counted, ordered and cut in the database: one read past the limit flags the cut and keeps what it read", async () => {
@@ -495,28 +487,25 @@ describe("the source", () => {
           value: "red",
           label: null,
           count: 3,
-          capped: false,
           sums: { amount: 6 },
         },
         {
           value: "_empty",
           label: null,
           count: 2,
-          capped: false,
           sums: { amount: 0.1 },
         },
         {
           value: "blue",
           label: null,
           count: 1,
-          capped: false,
           sums: { amount: 2 },
         },
       ],
     });
   });
 
-  test("lane counts are one aggregate grouped by the lane, each lane clamped to the cap, every lane answered", async () => {
+  test("lane counts are one aggregate grouped by the lane, every lane answered", async () => {
     const { client, calls } = createFakeClient(() => ({
       data: [
         { lane: "open", count: 12_000 },
@@ -543,9 +532,9 @@ describe("the source", () => {
         signal,
       ),
     ).toEqual([
-      { lane: "open", count: 10_000, capped: true },
-      { lane: "paid", count: 3, capped: false },
-      { lane: "shipped", count: 0, capped: false },
+      { lane: "open", count: 12_000 },
+      { lane: "paid", count: 3 },
+      { lane: "shipped", count: 0 },
     ]);
     expect(
       calls.map(({ select, or, limit }) => ({ select, or, limit })),

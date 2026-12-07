@@ -2,18 +2,11 @@
   "loading": "Laai…",
   "no-rows": "Geen rye pas nie.",
   "rows": "{count, plural, one {# ry} other {# rye}}",
-  "rows-capped": "{count, number}+ rye",
-  "count-capped": "{count, number}+",
   "loaded": "{rows} gelaai",
   "loaded-in-pages": "{rows} gelaai in {pages, plural, one {# keyset-bladsy} other {# keyset-bladsye}}",
   "layout": "Uitleg",
   "count-unavailable": "Telling nie beskikbaar nie",
   "counting": "Tel…",
-  "exact-count": "Presiese telling",
-  "count-sources": {
-    "capped": "begrensde telling",
-    "exact": "presiese telling"
-  },
   "no-total": "Geen totaal vir hierdie filter nie.",
   "total-row": "Totaal",
   "totalling": "Tel op…",

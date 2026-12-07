@@ -20,8 +20,7 @@ import {
   type SqlExecutor,
 } from "./sql-source.ts";
 import {
-  buildCappedCountSql,
-  buildExactCountSql,
+  buildCountSql,
   buildFacetSql,
   buildGroupSql,
   buildPageSql,
@@ -52,8 +51,7 @@ describe("buildPageSql", () => {
     };
     for (const statement of [
       buildPageSql(TEST_DEF, query, 10),
-      buildCappedCountSql(TEST_DEF, query),
-      buildExactCountSql(TEST_DEF, query),
+      buildCountSql(TEST_DEF, query),
       buildTotalSql(TEST_DEF, query),
     ]) {
       expect(statement.text).toContain("t.note ILIKE $1");
@@ -116,13 +114,11 @@ describe("buildPageSql", () => {
       "WHERE t.status = ANY($1::text[]) AND t.region = $2::text ORDER BY",
     );
     expect(page.values).toEqual([["open", "done"], "north"]);
-    const count = buildCappedCountSql(TEST_DEF, {
+    const count = buildCountSql(TEST_DEF, {
       ...BASE,
       filters: [{ field: "status", op: "in", values: ["open", "done"] }],
     });
-    expect(count.text).toContain(
-      "WHERE t.status = ANY($1::text[]) LIMIT 10001",
-    );
+    expect(count.text).toContain("WHERE t.status = ANY($1::text[])");
     expect(count.values).toEqual([["open", "done"]]);
   });
 
@@ -246,9 +242,9 @@ describe("buildPageSql", () => {
 });
 
 describe("counts and totals", () => {
-  test("the capped count never scans past the cap", () => {
-    expect(buildCappedCountSql(TEST_DEF, BASE).text).toBe(
-      'SELECT count(*)::int AS count FROM (SELECT 1 FROM "things" t LIMIT 10001) capped',
+  test("the count counts every matching row, with no cap", () => {
+    expect(buildCountSql(TEST_DEF, BASE).text).toBe(
+      'SELECT count(*)::float8 AS count FROM "things" t',
     );
   });
 
@@ -312,17 +308,10 @@ describe("counts and totals", () => {
     return { execute, sent };
   }
 
-  test("with every operation allowed the count, exact count, totals and facets are live and exact", async () => {
+  test("with every operation allowed the count, totals and facets are live and exact", async () => {
     const counted = recordingExecutor([{ count: 12_345 }]);
-    expect(await getGridCount(TEST_DEF, counted.execute, BASE, false)).toEqual({
-      count: 10_000,
-      capped: true,
-    });
-    expect(await getGridCount(TEST_DEF, counted.execute, BASE, true)).toEqual({
-      count: 12_345,
-      capped: false,
-    });
-    expect(counted.sent[1].text).toBe(
+    expect(await getGridCount(TEST_DEF, counted.execute, BASE)).toBe(12_345);
+    expect(counted.sent[0].text).toBe(
       'SELECT count(*)::float8 AS count FROM "things" t',
     );
     const summed = recordingExecutor([
@@ -361,18 +350,11 @@ describe("counts and totals", () => {
     ]);
   });
 
-  test("on a def with no index beyond its filters and sorts, the count, exact count, totals, facets and groups all run live", async () => {
+  test("on a def with no index beyond its filters and sorts, the count, totals, facets and groups all run live", async () => {
     const { execute, sent } = recordingExecutor([
       { count: 7, value: "open", total_sum: 1, number_sum: 2 },
     ]);
-    expect(await getGridCount(TEST_DEF, execute, BASE, false)).toEqual({
-      count: 7,
-      capped: false,
-    });
-    expect(await getGridCount(TEST_DEF, execute, BASE, true)).toEqual({
-      count: 7,
-      capped: false,
-    });
+    expect(await getGridCount(TEST_DEF, execute, BASE)).toBe(7);
     expect(await listGridTotals(TEST_DEF, execute, BASE)).toEqual([
       { field: "total", available: true, sum: 1, rows: 7 },
       { field: "number", available: true, sum: 2, rows: 7 },
@@ -384,7 +366,7 @@ describe("counts and totals", () => {
       (await listGridGroups(TEST_DEF, execute, { ...BASE, group: ["status"] }))
         .groups,
     ).toHaveLength(1);
-    expect(sent).toHaveLength(6);
+    expect(sent).toHaveLength(5);
   });
 
   test("a grid without totals answers none and reads nothing", async () => {
@@ -442,13 +424,11 @@ describe("blank values", () => {
   });
 
   test("not blank on a text is IS NOT NULL and not the empty text", () => {
-    const sql = buildCappedCountSql(
+    const sql = buildCountSql(
       def,
       withFilter({ field: "note", op: "not_blank" }),
     );
-    expect(sql.text).toContain(
-      "WHERE t.note IS NOT NULL AND t.note <> '' LIMIT",
-    );
+    expect(sql.text).toContain("WHERE t.note IS NOT NULL AND t.note <> ''");
     expect(sql.values).toEqual([]);
   });
 
@@ -520,13 +500,13 @@ describe("the SQL of each operator", () => {
   });
 
   function where(...filters: Filter[]): SqlQuery {
-    const sql = buildCappedCountSql(
+    const sql = buildCountSql(
       {
         ...def,
       },
       { ...BASE, filters },
     );
-    const match = /WHERE (.*) LIMIT \d+\) capped$/.exec(sql.text);
+    const match = /WHERE (.*)$/.exec(sql.text);
     return { text: match ? match[1] : sql.text, values: sql.values };
   }
 

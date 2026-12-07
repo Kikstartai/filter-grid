@@ -1,4 +1,4 @@
-import type { CountResult, DataSource, LaneCount } from "./data-source.ts";
+import type { DataSource, LaneCount } from "./data-source.ts";
 import type { Listener } from "./store.ts";
 import {
   getLaneField,
@@ -43,7 +43,7 @@ export interface BoardMove {
 export interface BoardLaneState {
   rows: GridRow[];
   hasNext: boolean;
-  count: CountResult | null;
+  count: number | null;
 }
 
 export interface BoardState {
@@ -162,9 +162,8 @@ export function getLaneQueries(
 function readLaneCount(
   counted: LaneCount[] | null,
   lane: string,
-): CountResult | null {
-  const found = counted?.find((item) => item.lane === lane);
-  return found ? { count: found.count, capped: found.capped } : null;
+): number | null {
+  return counted?.find((item) => item.lane === lane)?.count ?? null;
 }
 
 // An application's own lane functions are handed the board's query without any lane's filter, since each answers every lane.
@@ -202,8 +201,7 @@ function sameLanes(
     return (
       known?.rows === state.rows &&
       known.hasNext === state.hasNext &&
-      known.count?.count === state.count?.count &&
-      known.count?.capped === state.count?.capped
+      known.count === state.count
     );
   });
 }

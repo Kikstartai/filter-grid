@@ -2,18 +2,11 @@
   "loading": "Loading…",
   "no-rows": "No rows match.",
   "rows": "{count, plural, one {# row} other {# rows}}",
-  "rows-capped": "{count, number}+ rows",
-  "count-capped": "{count, number}+",
   "loaded": "{rows} loaded",
   "loaded-in-pages": "{rows} loaded in {pages, plural, one {# keyset page} other {# keyset pages}}",
   "layout": "Layout",
   "count-unavailable": "Count unavailable",
   "counting": "Counting…",
-  "exact-count": "Exact count",
-  "count-sources": {
-    "capped": "capped count",
-    "exact": "exact count"
-  },
   "no-total": "No total for this filter.",
   "total-row": "Total",
   "totalling": "Totalling…",

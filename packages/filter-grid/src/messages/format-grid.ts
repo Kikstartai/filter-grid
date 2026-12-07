@@ -79,23 +79,8 @@ export function formatCell(
   return formatValue(field, value, view);
 }
 
-export function formatRows(
-  format: Format,
-  count: number,
-  capped = false,
-): string {
-  return format(capped ? "rows-capped" : "rows", { count });
-}
-
-export function formatCappedCount(
-  format: Format,
-  count: number,
-  locale: string,
-  capped: boolean,
-): string {
-  return capped
-    ? format("count-capped", { count })
-    : formatCount(count, locale);
+export function formatRows(format: Format, count: number): string {
+  return format("rows", { count });
 }
 
 export function formatLoaded(

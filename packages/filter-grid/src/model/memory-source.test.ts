@@ -75,10 +75,9 @@ describe("the in-memory source", () => {
   test("the search matches across its columns", async () => {
     const byName = await source.fetchCount(
       { ...BASE, search: "SMITH" },
-      false,
       signal,
     );
-    expect(byName).toEqual({ count: 8, capped: false });
+    expect(byName).toEqual(8);
     const byNumber = await source.fetchPage(
       { ...BASE, search: "1017" },
       10,
@@ -89,22 +88,19 @@ describe("the in-memory source", () => {
     ]);
     const across = await source.fetchCount(
       { ...BASE, search: "5 1005" },
-      false,
       signal,
     );
-    expect(across.count).toBe(1);
+    expect(across).toBe(1);
     const reversed = await source.fetchCount(
       { ...BASE, search: "  1005   smith " },
-      false,
       signal,
     );
-    expect(reversed.count).toBe(1);
+    expect(reversed).toBe(1);
     const missing = await source.fetchCount(
       { ...BASE, search: "smith 1017" },
-      false,
       signal,
     );
-    expect(missing.count).toBe(0);
+    expect(missing).toBe(0);
   });
 
   test("a def with a search field no source can match is refused when the source is made", () => {
@@ -180,10 +176,9 @@ describe("the in-memory source", () => {
           { field: "region", op: "in", values: ["north"] },
         ],
       },
-      false,
       signal,
     );
-    expect(either.count).toBe(20);
+    expect(either).toBe(20);
     const facets = await source.fetchFacets(
       {
         ...BASE,
@@ -263,10 +258,9 @@ describe("the in-memory source", () => {
         ...BASE,
         filters: [{ field: "status", op: "in", values: ["done"] }],
       },
-      false,
       signal,
     );
-    expect(count.count).toBe(11);
+    expect(count).toBe(11);
     expect(await mutable.fetchTransitions(signal)).toEqual([
       ["open", "done"],
       ["done", "open"],
@@ -372,10 +366,10 @@ describe("rows still on their way", () => {
     });
     const source = createMemoryDataSource(TEST_DEF, pending);
     const page = source.fetchPage(defaultQuery(TEST_DEF), 10, signal);
-    const count = source.fetchCount(defaultQuery(TEST_DEF), true, signal);
+    const count = source.fetchCount(defaultQuery(TEST_DEF), signal);
     resolve([{ id: "a", total: 1 }]);
     expect((await page).rows).toEqual([{ id: "a", total: 1 }]);
-    expect(await count).toEqual({ count: 1, capped: false });
+    expect(await count).toEqual(1);
     expect(source.capabilities.holdsAllRows).toBe(true);
   });
 });

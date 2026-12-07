@@ -18,7 +18,6 @@ import {
 export { formatList } from "@kikstart/filter-grid";
 export {
   formatBoolean,
-  formatCappedCount,
   formatCell,
   formatLoaded,
   formatOpLabel,

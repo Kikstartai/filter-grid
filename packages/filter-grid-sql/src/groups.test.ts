@@ -97,14 +97,12 @@ describe("live group headers", () => {
           value: "north",
           label: null,
           count: 30,
-          capped: false,
           sums: { total: 900, number: 60 },
         },
         {
           value: "south",
           label: null,
           count: 12,
-          capped: false,
           sums: { total: 400, number: 20 },
         },
       ],
@@ -157,7 +155,7 @@ describe("live group headers", () => {
         value: "open",
         label: null,
         count: 12,
-        capped: false,
+
         sums: { total: 120, number: 12 },
       },
     ]);

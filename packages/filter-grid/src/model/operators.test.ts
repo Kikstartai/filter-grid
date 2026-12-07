@@ -929,7 +929,7 @@ describe("a scope", () => {
         },
         fetchCount: async (query) => {
           await record(query);
-          return { count: 0, capped: false };
+          return 0;
         },
         fetchTotals: async (query) => {
           await record(query);
@@ -946,7 +946,7 @@ describe("a scope", () => {
     const own = list("starred", "in", ["true"]);
     const user: QueryState = { ...BASE, filters: [own] };
     await source.fetchPage(user, 10, signal);
-    await source.fetchCount(user, false, signal);
+    await source.fetchCount(user, signal);
     await source.fetchTotals(user, signal);
     await source.fetchGroups(user, signal);
     expect(seen).toHaveLength(4);
@@ -990,7 +990,7 @@ describe("a scope", () => {
     const signal = new AbortController().signal;
     const page = await source.fetchPage(BASE, 10, signal);
     expect(page.rows.map((row) => row.id)).toEqual(["b"]);
-    expect((await source.fetchCount(BASE, false, signal)).count).toBe(1);
+    expect(await source.fetchCount(BASE, signal)).toBe(1);
   });
 
   test("an empty scope is no wrapper at all", () => {

@@ -75,9 +75,9 @@ export function createTestSource(
     capabilities,
     features: ALL_FEATURES,
     fetchPage: async () => ({ rows: [], nextCursor: null }),
-    fetchCount: async () => ({ count: 0, capped: false }),
+    fetchCount: async () => 0,
     fetchLaneCounts: async (_query, lanes) =>
-      lanes.map((lane) => ({ lane, count: 0, capped: false })),
+      lanes.map((lane) => ({ lane, count: 0 })),
     fetchLaneRows: async (_query, lanes) =>
       lanes.map((lane) => ({ lane, rows: [], nextCursor: null })),
     fetchTotals: none,

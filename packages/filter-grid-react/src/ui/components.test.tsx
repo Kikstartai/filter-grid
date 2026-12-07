@@ -136,8 +136,8 @@ function withTotals(totals: TotalResult[], def = TOTALS_DEF): DataSource {
   return withSource({ fetchTotals: async () => totals }, def);
 }
 
-function withCount(count: number, capped = false): DataSource {
-  return withSource({ fetchCount: async () => ({ count, capped }) });
+function withCount(count: number): DataSource {
+  return withSource({ fetchCount: async () => count });
 }
 
 function filtered(filter: Filter, fixture: GridFixture = {}) {
@@ -754,11 +754,11 @@ describe("each component mounts inside the provider", () => {
   });
 
   test("CountDisplay", async () => {
-    const capped = await renderLoaded(<CountDisplay />, {
-      source: withCount(10000, true),
+    const large = await renderLoaded(<CountDisplay />, {
+      source: withCount(20000),
     });
-    expect(capped).toContain("10,000+ rows");
-    expect(capped).toContain("Exact count");
+    expect(large).toContain("20,000 rows");
+    expect(large).not.toContain("+");
     expect(renderGrid(<CountDisplay />)).toContain("Counting…");
     expect(
       await renderLoaded(<CountDisplay />, { source: withCount(1) }),
@@ -887,7 +887,7 @@ describe("messages", () => {
     const rows = [{ ...TEST_ROWS[0], fee: 250000, levy: 0 }];
     const source = withSource(
       {
-        fetchCount: async () => ({ count: 620000, capped: false }),
+        fetchCount: async () => 620000,
         fetchTotals: async () => [
           { field: "levy", available: true, sum: 123456, rows: 1200 },
           { field: "fee", available: true, sum: 123456, rows: 1200 },
@@ -925,18 +925,13 @@ describe("messages", () => {
         <FilterChips />
       </>,
       {
-        source: withSource(
-          { fetchCount: async () => ({ count: 7, capped: false }) },
-          TEST_GRID_DEF,
-          [],
-        ),
+        source: withSource({ fetchCount: async () => 7 }, TEST_GRID_DEF, []),
         messages: {
           "no-rows": "Geen rye nie.",
           columns: "Kolomme",
           rows: "{count, plural, one {# ry} other {# rye}}",
           "select-all": "Kies alles",
           reset: "Herstel",
-          "count-sources": { exact: "presiese telling" },
           "facet-notes": { following: "Tellings volg die filters." },
         },
       },
@@ -944,7 +939,6 @@ describe("messages", () => {
     expect(html).toContain("Geen rye nie.");
     expect(html).toContain("Kolomme");
     expect(html).toContain("7 rye");
-    expect(html).toContain("presiese telling");
     expect(html).toContain('aria-label="Kies alles"');
     expect(html).toContain("Herstel");
     expect(html).not.toContain("No rows match.");
@@ -964,12 +958,11 @@ describe("messages", () => {
       {
         source: withCount(1234),
         locale: "de-DE",
-        messages: { "count-sources": { exact: "genau" } },
+        messages: { rows: "{count, plural, one {# Zeile} other {# Zeilen}}" },
       },
     );
-    expect(html).toContain("1.234 rows");
-    expect(html.match(/genau/g)).toHaveLength(2);
-    expect(html).toContain("1,234 rows");
+    expect(html).toContain("1.234 Zeilen");
+    expect(html).toContain("1,234 Zeilen");
   });
 
   test("a nested provider inherits the currency, and with none money is a plain two-digit number", async () => {
@@ -1000,9 +993,9 @@ describe("messages", () => {
   test("an override keeps the defaults it does not name", async () => {
     const html = await renderLoaded(<CountDisplay />, {
       source: withCount(7),
-      messages: { "count-sources": { capped: "x" } },
+      messages: { "count-unavailable": "x" },
     });
-    expect(html).toContain("exact count");
+    expect(html).toContain("7 rows");
   });
 });
 

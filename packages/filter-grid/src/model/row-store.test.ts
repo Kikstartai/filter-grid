@@ -34,7 +34,7 @@ const ROWS: GridRow[] = [
 
 interface Calls {
   pages: QueryState[];
-  counts: boolean[];
+  counts: QueryState[];
 }
 
 function createSource(calls: Calls): DataSource {
@@ -43,9 +43,9 @@ function createSource(calls: Calls): DataSource {
       calls.pages.push(query);
       return { rows: ROWS, nextCursor: null };
     },
-    fetchCount: async (_query, exact) => {
-      calls.counts.push(exact);
-      return { count: 3, capped: !exact };
+    fetchCount: async (query) => {
+      calls.counts.push(query);
+      return 3;
     },
   });
 }
@@ -157,7 +157,7 @@ describe("the row store", () => {
 });
 
 describe("the count store on the shared resource", () => {
-  test("it loads on the first subscriber, follows the filters, and refines to exact in place", async () => {
+  test("it loads on the first subscriber and follows the filters, not the sort", async () => {
     const calls: Calls = { pages: [], counts: [] };
     const store = createQueryStore(TEST_DEF, SERVER, defaultQuery(TEST_DEF));
     const counts = createCountStore(store, createSource(calls));
@@ -166,27 +166,20 @@ describe("the count store on the shared resource", () => {
     counts.subscribe(() => undefined);
     await settle();
     expect(counts.getState().loaded).toBe(true);
-    expect(counts.getState().result).toEqual({
-      count: 3,
-      capped: true,
-    });
+    expect(counts.getState().result).toBe(3);
     store.dispatch({ type: "setSort", field: "total", direction: "asc" });
     await settle();
-    expect(calls.counts).toEqual([false]);
-    counts.requestExact();
-    expect(counts.getState().result?.capped).toBe(true);
-    await settle();
-    expect(counts.getState().result?.capped).toBe(false);
+    expect(calls.counts).toHaveLength(1);
     store.dispatch({
       type: "setFilter",
       filter: { field: "status", op: "in", values: ["open"] },
     });
     expect(counts.getState().result).toBeNull();
     await settle();
-    expect(calls.counts).toEqual([false, true, false]);
+    expect(calls.counts).toHaveLength(2);
   });
 
-  test("without a count function the count asks for nothing, Exact count included", async () => {
+  test("without a count function the count asks for nothing", async () => {
     const calls: Calls = { pages: [], counts: [] };
     const store = createQueryStore(TEST_DEF, SERVER, defaultQuery(TEST_DEF));
     const counts = createCountStore(store, {
@@ -194,8 +187,6 @@ describe("the count store on the shared resource", () => {
       features: { ...ALL_FEATURES, count: false },
     });
     counts.subscribe(() => undefined);
-    await settle();
-    counts.requestExact();
     await settle();
     expect(calls.counts).toEqual([]);
     expect(counts.getState().result).toBeNull();
@@ -238,9 +229,9 @@ describe("the summaries' gate", () => {
         }
         return { rows: ROWS, nextCursor: null };
       },
-      fetchCount: async (_query, exact) => {
-        calls.counts.push(exact);
-        return { count: 3, capped: false };
+      fetchCount: async (query) => {
+        calls.counts.push(query);
+        return 3;
       },
     });
     const store = createQueryStore(TEST_DEF, SERVER, defaultQuery(TEST_DEF));
@@ -249,7 +240,7 @@ describe("the summaries' gate", () => {
     const counts = createCountStore(store, source, rowStore.settled);
     counts.subscribe(() => undefined);
     await new Promise((resolve) => setTimeout(resolve, 5));
-    expect(counts.getState().result).toEqual({ count: 3, capped: false });
+    expect(counts.getState().result).toEqual(3);
     refuse = true;
     store.dispatch({
       type: "setFilter",
@@ -258,7 +249,7 @@ describe("the summaries' gate", () => {
     });
     expect(await rowStore.settled()).toBe(false);
     await new Promise((resolve) => setTimeout(resolve, 5));
-    expect(calls.counts).toEqual([false]);
+    expect(calls.counts).toHaveLength(1);
     expect(counts.getState()).toMatchObject({
       result: null,
       status: "idle",

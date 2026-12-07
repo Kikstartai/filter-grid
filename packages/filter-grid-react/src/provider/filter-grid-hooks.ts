@@ -272,7 +272,6 @@ export type RowSelection =
       query: QueryState;
       scope: QueryScope | null;
       count: number | null;
-      capped: boolean;
     };
 
 function subscribeNothing(): () => void {
@@ -299,8 +298,7 @@ export function useRowSelection(): RowSelection {
       type: "matching",
       query,
       scope,
-      count: result?.count ?? null,
-      capped: result?.capped ?? false,
+      count: result,
     };
   }
   return state.ids.length > 0
@@ -313,7 +311,7 @@ export function useMatchingCount(): string | null {
   const { selection } = useFilterGridState();
   const state = useStoreValue(selection.subscribe, selection.get);
   const { result } = useSelectionCount(state.ids.length > 0);
-  return result ? formatRows(format, result.count, result.capped) : null;
+  return result === null ? null : formatRows(format, result);
 }
 
 export interface ReorderAvailability {

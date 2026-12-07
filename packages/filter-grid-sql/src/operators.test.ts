@@ -11,7 +11,7 @@ import {
 } from "@kikstart/filter-grid";
 
 import { listGridPage, type SqlExecutor } from "./sql-source.ts";
-import { buildCappedCountSql, buildPageSql, type SqlQuery } from "./sql.ts";
+import { buildCountSql, buildPageSql, type SqlQuery } from "./sql.ts";
 import type { SqlGridDef } from "./sql-def.ts";
 
 const FOLDER = "11111111-1111-4111-8111-111111111111";
@@ -40,10 +40,10 @@ const DEF: SqlGridDef = offerAll({
 const BASE = defaultQuery(DEF);
 
 function where(query: Partial<QueryState>): SqlQuery {
-  const sql = buildCappedCountSql(DEF, { ...BASE, ...query });
+  const sql = buildCountSql(DEF, { ...BASE, ...query });
   const start = sql.text.indexOf(" WHERE ") + " WHERE ".length;
   return {
-    text: sql.text.slice(start, sql.text.indexOf(" LIMIT ")),
+    text: sql.text.slice(start),
     values: sql.values,
   };
 }
@@ -202,9 +202,7 @@ describe("the SQL of the new field types", () => {
       ],
     };
     const decoded = decodeQuery(DEF, encodeQuery(DEF, query));
-    expect(buildCappedCountSql(DEF, decoded)).toEqual(
-      buildCappedCountSql(DEF, query),
-    );
+    expect(buildCountSql(DEF, decoded)).toEqual(buildCountSql(DEF, query));
   });
 });
 

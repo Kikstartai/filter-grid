@@ -296,7 +296,6 @@ export function printTotalsRead(
   };
 }
 
-// One aggregate counts every lane exactly; the source clamps each lane to the cap, as the SQL source's bounded count stops at it.
 export function printLaneCountsRead(
   def: BaseGridDef,
   counts: LaneCountsQuery,

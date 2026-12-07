@@ -43,7 +43,6 @@ import {
   createOptionTest,
   listBucketValues,
   toBucketValue,
-  toCountResult,
   toLaneCounts,
   toLanePages,
   toPageResult,
@@ -296,10 +295,8 @@ function createRowsFunctions(
       const page = found.slice(start, start + read.limit + 1);
       return toPageResult(def, query, read, page);
     },
-    count: async ({ exact, ...query }) => {
-      const counted = buildCountQuery(def, query, exact);
-      return toCountResult(matching(query, counted.where).length, counted.cap);
-    },
+    count: async (query) =>
+      matching(query, buildCountQuery(def, query).where).length,
     laneCounts: async ({ lanes, ...query }) => {
       const counted = buildLaneCountsQuery(def, query, lanes);
       const tally = new Map<string, number>();
@@ -367,11 +364,10 @@ function createRowsFunctions(
         columns,
         options.exportCeiling,
       );
-      const counted = toCountResult(
+      const refused = validateExportCount(
+        exported,
         matching(query, exported.count.where).length,
-        exported.count.cap,
       );
-      const refused = validateExportCount(exported, counted);
       if (refused) {
         throw refused;
       }

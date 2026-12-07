@@ -21,7 +21,6 @@ import {
   selectOptions,
   SourceError,
   toBucketValue,
-  toCountResult,
   toGroupsResult,
   toLaneCounts,
   toLanePages,
@@ -30,7 +29,6 @@ import {
   toTotalResults,
   validateExportCount,
   type CellEdit,
-  type CountResult,
   type FacetCount,
   type FieldOption,
   type GridFunctions,
@@ -114,15 +112,13 @@ export async function getGridCount(
   def: SqlGridDef,
   execute: SqlExecutor,
   query: QueryState,
-  exact: boolean,
   signal?: AbortSignal,
-): Promise<CountResult> {
-  const counted = buildCountQuery(def, query, exact);
+): Promise<number> {
   const [row] = await execute<{ count: number }>(
-    printCountSql(def, counted),
+    printCountSql(def, buildCountQuery(def, query)),
     signal,
   );
-  return toCountResult(Number(row.count), counted.cap);
+  return Number(row.count);
 }
 
 export async function listLaneCounts(
@@ -347,10 +343,7 @@ async function exportCsv(
     printCountSql(def, exported.count),
     signal,
   );
-  const refused = validateExportCount(
-    exported,
-    toCountResult(Number(counted.count), exported.count.cap),
-  );
+  const refused = validateExportCount(exported, Number(counted.count));
   if (refused) {
     throw refused;
   }
@@ -377,8 +370,7 @@ export function createSqlSource(
   return {
     rows: ({ limit, ...query }, signal) =>
       listGridPage(def, execute, query, limit, signal),
-    count: ({ exact, ...query }, signal) =>
-      getGridCount(def, execute, query, exact, signal),
+    count: (query, signal) => getGridCount(def, execute, query, signal),
     ...(def.laneField !== undefined
       ? {
           laneCounts: (

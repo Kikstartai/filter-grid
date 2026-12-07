@@ -13,7 +13,7 @@ The library owns no data access. A client grid is given rows and does everything
 - **Row key.** Any field can identify the row (`id` by default); selection, moves, reorder and paging all read it.
 - **Field types.** id, text, enum, integer, decimal, money, boolean, date, datetime and array.
 - **Options and lookups.** A choice field takes its values from options, or from a lookup that loads them through the application's `options` function as you type.
-- **Count.** How many rows match, counted up to a cap and shown as "10 000+", with an Exact count button when the count is capped.
+- **Count.** How many rows match, as the application's count function answers it; the ready-made sources count exactly.
 - **Totals.** Sums of chosen number fields over every matching row, live.
 - **Facets.** Each value of a field with options, with its count and sums under the other filters, live. Only the fields a panel shows are counted.
 - **Grouping.** Group the grid by a choice or text field, up to 200 groups, with live counts and sums; a server grid counts, orders and keeps the largest groups in the database.
@@ -192,7 +192,7 @@ The orders grid in the demo is the reference for a server grid, and the storefro
 
 - **Rows first.** On a server grid the count, totals and facets wait for the first page of a new query before they ask, so a full-table summary never slows the rows.
 - **One interaction, a few reads.** One page, and the count, totals and facets only when something shows them.
-- **The application's cost.** A server grid costs what its functions cost; the demo bounds its own with capped counts and the database's statement timeout.
+- **The application's cost.** A server grid costs what its functions cost; the demo bounds its own with the database's statement timeout.
 - **Virtualised everywhere.** The grid, the card list and every lane render only what is in view.
 - **Only what is shown.** The count, totals and facets load only when something shows them, and a new query cancels the old request.
 

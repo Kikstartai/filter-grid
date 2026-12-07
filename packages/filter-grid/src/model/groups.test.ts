@@ -50,7 +50,7 @@ const CAPABILITIES = listGridCapabilities(DEF);
 const signal = new AbortController().signal;
 
 function header(value: string, count: number): GroupHeader {
-  return { value, label: null, count, capped: false, sums: null };
+  return { value, label: null, count, sums: null };
 }
 
 const ROWS: GridRow[] = Array.from({ length: 12 }, (_, index) => ({
@@ -461,14 +461,12 @@ describe("the in-memory source groups", () => {
         value: "north",
         label: null,
         count: 4,
-        capped: false,
         sums: { total: 300 + 500 + 900 + 1100, number: 2 + 4 + 8 + 10 },
       },
       {
         value: "south",
         label: null,
         count: 4,
-        capped: false,
         sums: { total: 200 + 600 + 800 + 1200, number: 1 + 5 + 7 + 11 },
       },
     ]);

@@ -32,11 +32,7 @@ export async function callGrid(
         { ...query, limit: Number(params.get("limit") ?? 50) },
         signal,
       ),
-    "/count": () =>
-      functions.count?.(
-        { ...query, exact: params.get("exact") === "1" },
-        signal,
-      ),
+    "/count": () => functions.count?.(query, signal),
     "/facets": () =>
       functions.facets?.({ ...query, fields: params.getAll("facet") }, signal),
     "/groups": () => functions.groups?.(query, signal),

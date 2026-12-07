@@ -152,7 +152,7 @@ export function toGroupsResult(
         return [];
       }
       const { label, count, sums } = bucket;
-      return [{ value, label, count, capped: false, sums }];
+      return [{ value, label, count, sums }];
     }),
     truncated: ranked.length > query.limit,
   };

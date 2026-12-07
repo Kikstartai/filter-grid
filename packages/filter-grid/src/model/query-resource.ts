@@ -32,7 +32,6 @@ export interface QueryResource<R> {
   getState: () => ResourceState<R>;
   subscribe: (listener: Listener) => () => void;
   reload: () => void;
-  refine: (fetch: ResourceFetch<R>) => void;
 }
 
 export function createQueryResource<R>(
@@ -51,13 +50,13 @@ export function createQueryResource<R>(
   let following = false;
   let stale = false;
 
-  const load = async (run: ResourceFetch<R>, keepResult: boolean) => {
+  const load = async () => {
     const controller = begin();
     const query = queryStore.getQuery();
     store.set({
       ...store.get(),
       query,
-      result: keepResult ? store.get().result : options.initial,
+      result: options.keepResult ? store.get().result : options.initial,
       status: "loading",
       error: null,
     });
@@ -76,7 +75,7 @@ export function createQueryResource<R>(
         });
         return;
       }
-      const result = await run(query, controller.signal);
+      const result = await fetch(query, controller.signal);
       if (!controller.signal.aborted) {
         store.set({ ...store.get(), result, status: "idle", loaded: true });
       }
@@ -97,7 +96,7 @@ export function createQueryResource<R>(
       return;
     }
     stale = false;
-    void load(fetch, options.keepResult ?? false);
+    void load();
   };
 
   const follow = () => {
@@ -130,10 +129,5 @@ export function createQueryResource<R>(
     getState: store.get,
     subscribe: subscribeOnDemand(store.subscribe, start),
     reload,
-    refine: (run) => {
-      if (following) {
-        void load(run, true);
-      }
-    },
   };
 }

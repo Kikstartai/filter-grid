@@ -174,7 +174,6 @@ function createGridActions(
     ...createSavedViewActions(query, columns, views),
     dispatch: query.dispatch,
     loadMore: rows.loadMore,
-    requestExact: count.requestExact,
     setLayout: query.setLayout,
     setEdit: query.setEdit,
     rememberLabel: label.remember,

@@ -48,7 +48,7 @@ function createFake(count: number): Fake {
     if (sql.text.includes("thing_status_counts")) {
       return [{ value: "open", count }] as T[];
     }
-    const capped = /LIMIT (\d+)\) capped$/.exec(sql.text);
+    const capped = /LIMIT (\d+)\) bounded$/.exec(sql.text);
     if (capped) {
       return [{ count: Math.min(count, Number(capped[1])) }] as T[];
     }
@@ -126,7 +126,7 @@ describe("export", () => {
       ),
     ).rejects.toMatchObject({ code: "export_too_large", params: { limit: 5 } });
     expect(fake.sent).toHaveLength(1);
-    expect(fake.sent[0].text).toEndWith("LIMIT 6) capped");
+    expect(fake.sent[0].text).toEndWith("LIMIT 6) bounded");
   });
 
   test("a result exactly at the ceiling is one count and one read of every row", async () => {

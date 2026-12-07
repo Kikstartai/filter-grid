@@ -246,7 +246,6 @@ describe("the selection a host reads", () => {
     expect(selection).toMatchObject({
       type: "matching",
       scope: { filters: [{ field: "category", op: "in", values: ["a"] }] },
-      capped: false,
     });
     expect(selection.type === "matching" && selection.query.sort).toEqual([
       { field: "name", direction: "asc" },

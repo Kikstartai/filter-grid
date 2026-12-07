@@ -49,7 +49,7 @@ describe("mapping a source's queries", () => {
     });
     mapped.capabilities.allows(BASE);
     await mapped.fetchPage(BASE, 10, signal);
-    await mapped.fetchCount(BASE, false, signal);
+    await mapped.fetchCount(BASE, signal);
     await mapped.fetchTotals(BASE, signal);
     await mapped.fetchFacets(BASE, ["status"], signal);
     await mapped.fetchGroups(BASE, signal);
@@ -83,7 +83,7 @@ describe("a server grid's functions", () => {
     });
     expect(seen[0]).toMatchObject({ limit: 25, sort: BASE.sort });
     expect(Object.values(source.features).every((on) => !on)).toBe(true);
-    await expect(source.fetchCount(BASE, false, signal)).rejects.toMatchObject({
+    await expect(source.fetchCount(BASE, signal)).rejects.toMatchObject({
       code: "unsupported",
       params: { feature: "count" },
     });
@@ -104,12 +104,12 @@ describe("a server grid's functions", () => {
       params: { field: "note" },
     });
     const thrown = await source
-      .fetchCount(BASE, false, signal)
+      .fetchCount(BASE, signal)
       .catch((error: unknown) => toProblem(error));
     expect(thrown).toEqual({ code: "query_timeout", params: {} });
   });
 
-  test("a function sees the literal form of browser-only intent, and the exact and column flags", async () => {
+  test("a function sees the literal form of browser-only intent, and the column flags", async () => {
     const queries: QueryState[] = [];
     const source = createGridSource(TEST_DEF, {
       rows: async (query) => {
@@ -118,7 +118,7 @@ describe("a server grid's functions", () => {
       },
       count: async (query) => {
         queries.push(query);
-        return { count: 1, capped: !query.exact };
+        return 1;
       },
       export: async (query) => {
         queries.push(query);
@@ -133,11 +133,7 @@ describe("a server grid's functions", () => {
     expect(queries[0].filters).toEqual([
       { field: "status", op: "in", values: ["done"] },
     ]);
-    expect(await source.fetchCount(BASE, true, signal)).toEqual({
-      count: 1,
-      capped: false,
-    });
-    expect(queries[1]).toMatchObject({ exact: true });
+    expect(await source.fetchCount(BASE, signal)).toBe(1);
     const csv = await source.fetchExport(BASE, { columns: ["total"] }, signal);
     expect(csv.startsWith("﻿")).toBe(true);
     expect(queries[2]).toMatchObject({ columns: ["total"] });

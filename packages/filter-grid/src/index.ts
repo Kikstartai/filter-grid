@@ -38,8 +38,6 @@ export {
   mapSourceQueries,
 } from "./model/data-source.ts";
 export type {
-  CountInput,
-  CountResult,
   DataSource,
   ExportInput,
   FacetCount,
@@ -357,7 +355,6 @@ export {
   buildTotalsQuery,
   clampPageLimit,
   compareBuckets,
-  COUNT_CAP,
   EXPORT_CEILING,
   OPTION_LIMIT,
   OPTION_MAX_LENGTH,
@@ -368,7 +365,6 @@ export {
   selectOptions,
   listBucketValues,
   toBucketValue,
-  toCountResult,
   toLaneCounts,
   toTotalResults,
   toLanePages,

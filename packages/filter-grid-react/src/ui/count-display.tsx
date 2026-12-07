@@ -1,7 +1,5 @@
 "use client";
 
-import { Button } from "@ui-sdk/react/button";
-
 import {
   formatAverage,
   formatSum,
@@ -11,10 +9,7 @@ import {
   type TotalAvailable,
 } from "@kikstart/filter-grid";
 
-import {
-  useFilterGridActions,
-  useFilterGridMeta,
-} from "../provider/filter-grid-context.tsx";
+import { useFilterGridMeta } from "../provider/filter-grid-context.tsx";
 import {
   useCountState,
   useFeatures,
@@ -23,24 +18,6 @@ import {
   useTotalState,
 } from "../provider/filter-grid-hooks.ts";
 import { formatRows, useCurrency, useLocale, useFormat } from "./messages.tsx";
-
-interface ExactCountButtonProps {
-  capped: boolean;
-  loading: boolean;
-}
-
-function ExactCountButton({ capped, loading }: ExactCountButtonProps) {
-  const format = useFormat();
-  const { requestExact } = useFilterGridActions();
-  if (!capped) {
-    return null;
-  }
-  return (
-    <Button data-count-exact disabled={loading} onClick={requestExact}>
-      {loading ? format("counting") : format("exact-count")}
-    </Button>
-  );
-}
 
 export function CountDisplay() {
   const refused = useRowsRefused();
@@ -55,7 +32,7 @@ export function CountDisplay() {
 
 function CountValueText() {
   const format = useFormat();
-  const { status, result: value } = useCountState();
+  const { status, result: count } = useCountState();
   if (status === "error") {
     return (
       <div className="qg-count qg-count-error" data-part="count">
@@ -63,26 +40,18 @@ function CountValueText() {
       </div>
     );
   }
-  if (!value) {
+  if (count === null) {
     return (
       <div className="qg-count qg-muted" data-part="count">
         {format("counting")}
       </div>
     );
   }
-  const { count, capped } = value;
-  const source = capped ? "capped" : "exact";
   return (
     <div className="qg-count" data-part="count">
-      <bdi
-        className="qg-count-value"
-        data-count={count}
-        data-count-source={source}
-      >
-        {formatRows(format, count, capped)}
+      <bdi className="qg-count-value" data-count={count}>
+        {formatRows(format, count)}
       </bdi>
-      <bdi className="qg-muted">{format(`count-sources.${source}`)}</bdi>
-      <ExactCountButton capped={capped} loading={status === "loading"} />
     </div>
   );
 }

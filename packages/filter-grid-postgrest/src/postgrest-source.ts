@@ -21,7 +21,6 @@ import {
   SourceError,
   listBucketValues,
   toBucketValue,
-  toCountResult,
   toDecimal,
   toGroupsResult,
   toSumNumbers,
@@ -35,7 +34,6 @@ import {
   ZERO,
   type BaseGridDef,
   type CellEdit,
-  type CountResult,
   type DecimalSums,
   type FacetCount,
   type FacetsInput,
@@ -306,15 +304,14 @@ export function createPostgrestSource(
     return toPageResult(def, query, asked, response.data ?? []);
   };
 
-  // A planned estimate can sit under the cap when far more rows match, so the count is always exact and clamped to the cap; the statement timeout bounds it.
+  // A planned estimate can be far from the true count, so the count is exact; the statement timeout bounds it.
   const count = async (
     query: QueryState,
-    exact: boolean,
     signal: AbortSignal,
-  ): Promise<CountResult> => {
-    const counted = buildCountQuery(def, query, exact);
+  ): Promise<number> => {
+    const counted = buildCountQuery(def, query);
     const response = await read(printCountRead(def, counted), signal, "exact");
-    return toCountResult(response.count ?? 0, counted.cap);
+    return response.count ?? 0;
   };
 
   const laneCounts = async (
@@ -462,10 +459,7 @@ export function createPostgrestSource(
       signal,
       "exact",
     );
-    const refused = validateExportCount(
-      exported,
-      toCountResult(counted.count ?? 0, exported.count.cap),
-    );
+    const refused = validateExportCount(exported, counted.count ?? 0);
     if (refused) {
       throw refused;
     }
@@ -540,7 +534,7 @@ export function createPostgrestSource(
   return {
     rows: ({ limit, ...query }, signal) => rows(query, limit, signal),
     options: listOptions,
-    count: ({ exact, ...query }, signal) => count(query, exact, signal),
+    count,
     ...(laneField !== undefined ? { laneCounts } : {}),
     ...(laneField !== undefined && lanes !== undefined
       ? {

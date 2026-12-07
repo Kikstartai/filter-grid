@@ -52,18 +52,11 @@ describe("the functions", () => {
     expect(sent[0].text).toEndWith("LIMIT 1001");
   });
 
-  test("count is capped, and exact on request", async () => {
+  test("count is exact, with no cap", async () => {
     const { execute, sent } = recordingExecutor([{ count: 10_001 }]);
     const { count } = createSqlSource(TEST_DEF, execute);
-    expect(await count?.({ ...query(TEST_DEF), exact: false }, signal)).toEqual(
-      { count: 10_000, capped: true },
-    );
-    expect(sent[0].text).toContain("LIMIT 10001");
-    expect(await count?.({ ...query(TEST_DEF), exact: true }, signal)).toEqual({
-      count: 10_001,
-      capped: false,
-    });
-    expect(sent[1].text).not.toContain("LIMIT");
+    expect(await count?.(query(TEST_DEF), signal)).toBe(10_001);
+    expect(sent[0].text).not.toContain("LIMIT");
   });
 
   test("totals answer one sum per total field", async () => {
@@ -79,7 +72,7 @@ describe("the functions", () => {
     );
   });
 
-  test("lane counts are one statement, each lane bounded at the cap under the other filters, every lane answered", async () => {
+  test("lane counts are one statement, each lane under the other filters, every lane answered", async () => {
     const { execute, sent } = recordingExecutor([
       { lane: "open", count: 10_001 },
     ]);
@@ -93,12 +86,12 @@ describe("the functions", () => {
         signal,
       ),
     ).toEqual([
-      { lane: "open", count: 10_000, capped: true },
-      { lane: "done", count: 0, capped: false },
+      { lane: "open", count: 10_001 },
+      { lane: "done", count: 0 },
     ]);
     expect(sent).toHaveLength(1);
     expect(sent[0].text).toBe(
-      'SELECT l.lane::text AS lane, (SELECT count(*)::int FROM (SELECT 1 FROM "things" t WHERE t.region = $1::text AND t.status = ANY($2::text[]) AND t.status = l.lane LIMIT 10001) capped) AS count FROM unnest($3::text[]) AS l(lane)',
+      'SELECT l.lane::text AS lane, (SELECT count(*)::int FROM "things" t WHERE t.region = $1::text AND t.status = ANY($2::text[]) AND t.status = l.lane) AS count FROM unnest($3::text[]) AS l(lane)',
     );
     expect(sent[0].values).toEqual([
       "north",

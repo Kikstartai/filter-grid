@@ -918,9 +918,9 @@ export const CONFORMANCE_CASES: ConformanceCase[] = [
       { field: "tag", op: "in", values: ["red"] },
     ),
     laneCounts: [
-      { lane: "open", count: 1, capped: false },
-      { lane: "paid", count: 2, capped: false },
-      { lane: "shipped", count: 1, capped: false },
+      { lane: "open", count: 1 },
+      { lane: "paid", count: 2 },
+      { lane: "shipped", count: 1 },
     ],
   },
   {
@@ -1474,14 +1474,14 @@ async function runRead(
   }
   const [ids, count, totals] = await Promise.all([
     listAllIds(source, query, signal),
-    source.fetchCount(query, true, signal),
+    source.fetchCount(query, signal),
     source.fetchTotals(query, signal),
   ]);
   const amount = totals.find((total) => total.field === "amount");
   const weight = totals.find((total) => total.field === "weight");
   return {
     ids,
-    count: count.count,
+    count,
     amount: amount?.available ? amount.sum : undefined,
     ...withWeight(
       item.weight !== undefined && weight?.available ? weight.sum : undefined,

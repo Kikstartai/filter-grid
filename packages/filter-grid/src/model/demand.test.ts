@@ -38,7 +38,7 @@ function createSource(calls: Calls, refuseLanes = false): DataSource {
     },
     fetchCount: async () => {
       calls.counts += 1;
-      return { count: ROWS.length, capped: false };
+      return ROWS.length;
     },
     fetchLaneRows: async (_query, lanes) => {
       calls.lanes += 1;

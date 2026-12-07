@@ -92,9 +92,9 @@ describe("formatProblem", () => {
     expect(
       formatProblem([inner, outer], "en", { code: "teapot", params: {} }),
     ).toBe("Outer teapot.");
-    expect(
-      formatMessage([inner, outer], "en", "rows-capped", { count: 5 }),
-    ).toBe(formatMessage(undefined, "en", "rows-capped", { count: 5 }));
+    expect(formatMessage([inner, outer], "en", "rows", { count: 5 })).toBe(
+      formatMessage(undefined, "en", "rows", { count: 5 }),
+    );
   });
 
   test("an unknown code uses the fallback", () => {

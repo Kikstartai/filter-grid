@@ -46,7 +46,6 @@ export interface FilterGridState {
 export interface FilterGridActions {
   dispatch: (action: QueryAction) => void;
   loadMore: () => void;
-  requestExact: () => void;
   setLayout: (layout: GridLayout, historyWrite?: HistoryWrite) => void;
   setEdit: (edit: boolean) => void;
   rememberLabel: (field: string, value: string, label: string) => void;

@@ -6,7 +6,7 @@ import {
   type Format,
 } from "@kikstart/filter-grid/messages";
 
-import { formatCappedCount, formatLoaded, formatRows } from "./messages.tsx";
+import { formatLoaded, formatRows } from "./messages.tsx";
 
 const format: Format = (key, params) =>
   formatMessage(undefined, "en", key, params);
@@ -16,17 +16,12 @@ function problem(code: string, params: Record<string, string | number>) {
 }
 
 describe("every sentence that carries a count agrees with it", () => {
-  test("the row count, capped or not, and the loaded rows and pages", () => {
+  test("the row count and the loaded rows and pages", () => {
     expect(formatRows(format, 1)).toBe("1 row");
     expect(formatRows(format, 3)).toBe("3 rows");
-    expect(formatRows(format, 10_000, true)).toBe("10,000+ rows");
+    expect(formatRows(format, 20_000)).toBe("20,000 rows");
     expect(formatLoaded(format, 1, 1)).toBe("1 row loaded in 1 keyset page");
     expect(formatLoaded(format, 3, 3)).toBe("3 rows loaded in 3 keyset pages");
-  });
-
-  test("a lane count is the number, with a plus when it is capped", () => {
-    expect(formatCappedCount(format, 1, "en", false)).toBe("1");
-    expect(formatCappedCount(format, 10_000, "en", true)).toBe("10,000+");
   });
 
   test("the selection", () => {

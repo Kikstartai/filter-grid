@@ -297,7 +297,7 @@ describe("lane counts", () => {
       changeLane: async ([{ id, lane }]) => [{ id, status: lane ?? null }],
       fetchCount: async () => {
         calls.counts += 1;
-        return { count: 0, capped: false };
+        return 0;
       },
       fetchLaneCounts: async (query, lanes) => {
         calls.lanes.push(lanes);
@@ -305,7 +305,6 @@ describe("lane counts", () => {
         return lanes.map((lane) => ({
           lane,
           count: ROWS.filter((row) => row.status === lane).length,
-          capped: false,
         }));
       },
     }),
@@ -321,10 +320,7 @@ describe("lane counts", () => {
     await settle();
     const counts = () =>
       Object.fromEntries(
-        [...board.getState().lanes].map(([lane, state]) => [
-          lane,
-          state.count?.count,
-        ]),
+        [...board.getState().lanes].map(([lane, state]) => [lane, state.count]),
       );
     expect(counts()).toEqual({ open: 2, done: 1 });
     expect(calls.lanes).toEqual([["open", "done"]]);

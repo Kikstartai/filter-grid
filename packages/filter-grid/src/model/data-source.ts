@@ -23,15 +23,9 @@ export interface PageResult {
   nextCursor: string | null;
 }
 
-export interface CountResult {
-  count: number;
-  capped: boolean;
-}
-
 export interface LaneCount {
   lane: string;
   count: number;
-  capped: boolean;
 }
 
 export interface LanePage extends PageResult {
@@ -63,7 +57,6 @@ export interface GroupHeader {
   value: string;
   label: string | null;
   count: number;
-  capped: boolean;
   sums: Record<string, number> | null;
 }
 
@@ -79,10 +72,6 @@ export interface OptionSearch {
 
 export interface RowsInput extends QueryState {
   limit: number;
-}
-
-export interface CountInput extends QueryState {
-  exact: boolean;
 }
 
 export interface LaneCountsInput extends QueryState {
@@ -106,7 +95,7 @@ type Answer<R> = Promise<R | Problem>;
 
 export interface GridFunctions {
   rows: (query: RowsInput, signal: AbortSignal) => Answer<PageResult>;
-  count?: (query: CountInput, signal: AbortSignal) => Answer<CountResult>;
+  count?: (query: QueryState, signal: AbortSignal) => Answer<number>;
   laneCounts?: (
     query: LaneCountsInput,
     signal: AbortSignal,
@@ -163,11 +152,7 @@ export interface DataSource {
     limit: number,
     signal: AbortSignal,
   ) => Promise<PageResult>;
-  fetchCount: (
-    query: QueryState,
-    exact: boolean,
-    signal: AbortSignal,
-  ) => Promise<CountResult>;
+  fetchCount: (query: QueryState, signal: AbortSignal) => Promise<number>;
   fetchLaneCounts: (
     query: QueryState,
     lanes: string[],
@@ -225,8 +210,7 @@ export function mapSourceQueries(
     },
     fetchPage: (query, limit, signal) =>
       source.fetchPage(fetch(query), limit, signal),
-    fetchCount: (query, exact, signal) =>
-      source.fetchCount(fetch(query), exact, signal),
+    fetchCount: (query, signal) => source.fetchCount(fetch(query), signal),
     fetchLaneCounts: (query, lanes, signal) =>
       source.fetchLaneCounts(fetch(query), lanes, signal),
     fetchLaneRows: (query, lanes, limit, signal) =>
@@ -321,8 +305,8 @@ export function createGridSource(
           def,
           await answer(functions.rows({ ...query, limit }, signal)),
         ),
-      fetchCount: (query, exact, signal) =>
-        count ? answer(count({ ...query, exact }, signal)) : missing("count"),
+      fetchCount: (query, signal) =>
+        count ? answer(count(query, signal)) : missing("count"),
       fetchLaneCounts: (query, lanes, signal) =>
         laneCounts
           ? answer(laneCounts({ ...query, lanes }, signal))

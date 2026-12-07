@@ -327,10 +327,9 @@ describe("date presets", () => {
     expect(page.rows.map((row) => row.id)).toEqual(["new"]);
     const month = await source.fetchCount(
       { ...query, filters: [inPeriod("created_at", "this-month")] },
-      false,
       signal,
     );
-    expect(month.count).toBe(2);
+    expect(month).toBe(2);
   });
 
   test("the resolved parts keep their identity from one fetch to the next", async () => {

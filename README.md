@@ -143,8 +143,8 @@ const ORDERS_FUNCTIONS: GridFunctions = {
 | Function      | Takes                                                            | Answers                                                 | Lights up                                              |
 | ------------- | ---------------------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------ |
 | `rows`        | a `RowsInput` (the query plus `limit`), a signal                 | `{ rows, nextCursor }`                                  | the table, the list, groups' rows, a lane's next pages |
-| `count`       | a `CountInput` (the query plus `exact`), a signal                | `{ count, capped }`                                     | the count, Exact count                                 |
-| `laneCounts`  | a `LaneCountsInput` (the query plus `lanes`), a signal           | one `{ lane, count, capped }` per lane                  | the board's lane counts                                |
+| `count`       | the query, a signal                                              | a number                                                | the count                                              |
+| `laneCounts`  | a `LaneCountsInput` (the query plus `lanes`), a signal           | one `{ lane, count }` per lane                          | the board's lane counts                                |
 | `laneRows`    | a `LaneRowsInput` (the query plus `lanes` and `limit`), a signal | one `{ lane, rows, nextCursor }` per lane               | the board                                              |
 | `totals`      | the query, a signal                                              | one `{ field, available, sum, rows }` each              | the totals footer, group averages                      |
 | `facets`      | a `FacetsInput` (the query plus `fields`), a signal              | `[{ field, value, count, sums }]` for those fields      | `FacetPanel`                                           |
@@ -447,7 +447,7 @@ A sort is one list of up to three columns (`SORT_MAX` is 3): `QueryState.sort` i
 
 - **The cells** are plain values: money in major units, a date as stored, an option as its label, a list joined with commas. The file is UTF-8 with a byte order mark and CRLF line ends. `encodeCsv`, `formatExportValue` and `listExportFields` in core are the pieces, for a server that wants the same format.
 - **An instant is written in UTC**, RFC 3339 with `Z`, whatever zone the grid shows.
-- **Every source stops at the same ceiling**, 10,000 rows (`EXPORT_CEILING`, the count cap): it counts first and refuses a capped count with `export_too_large` before reading a row, and otherwise reads every row in one request. An export is one count and one read, never a loop of pages.
+- **Every source stops at the same ceiling**, 10,000 rows (`EXPORT_CEILING`): it counts up to one row past the ceiling first and refuses a larger result with `export_too_large` before reading a row, and otherwise reads every row in one request. An export is one count and one read, never a loop of pages.
 - **Formula cells are neutralised.** A text cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return is led by an apostrophe.
 
 ## Selection and bulk actions
@@ -469,7 +469,7 @@ function ArchiveSelected() {
 }
 ```
 
-- `useRowSelection()` is `{ type: "none" }`, `{ type: "rows", ids }` or `{ type: "matching", query, scope, count, capped }`.
+- `useRowSelection()` is `{ type: "none" }`, `{ type: "rows", ids }` or `{ type: "matching", query, scope, count }`.
 - **Everything matching is the query, never ids.** When every loaded row is selected and more match, the bar offers to select all rows that match.
 - The table, the list and the board select into the provider's one selection.
 
@@ -534,19 +534,19 @@ A field renders through the layout's cell for it when there is one. Cells live a
 
 The hooks in `@kikstart/filter-grid-react` are complete without `./ui`.
 
-| Hook                                              | Gives                                                                                                                                                 |
-| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `useQueryState`                                   | the query                                                                                                                                             |
-| `useAvailability`                                 | which filters, sorts, then-by columns, groups, Match any and search are available now                                                                 |
-| `useCapabilities`                                 | what the def can express                                                                                                                              |
-| `useFeatures`                                     | which optional functions the grid has                                                                                                                 |
-| `useRowsState`                                    | the loaded rows, paging status and any refusal                                                                                                        |
-| `useCountState`, `useTotalState`, `useFacetState` | count, total and facet counts, each fetched only once something reads it; `useFacetState(field)` names the field it shows                             |
-| `useFilterChips`                                  | one entry per active filter and the sort                                                                                                              |
-| `useColumns`                                      | column order, widths, visibility and pinning                                                                                                          |
-| `useGridLayout`                                   | the current layout                                                                                                                                    |
-| `useRowSelection`                                 | the selection                                                                                                                                         |
-| `useFilterGridActions`                            | every change: `dispatch`, `loadMore`, `requestExact`, `setLayout`, `loadOptions`, `moveRow`, `fetchExport`, `clearSelection`, `reorderRow`, `setEdit` |
+| Hook                                              | Gives                                                                                                                                 |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `useQueryState`                                   | the query                                                                                                                             |
+| `useAvailability`                                 | which filters, sorts, then-by columns, groups, Match any and search are available now                                                 |
+| `useCapabilities`                                 | what the def can express                                                                                                              |
+| `useFeatures`                                     | which optional functions the grid has                                                                                                 |
+| `useRowsState`                                    | the loaded rows, paging status and any refusal                                                                                        |
+| `useCountState`, `useTotalState`, `useFacetState` | count, total and facet counts, each fetched only once something reads it; `useFacetState(field)` names the field it shows             |
+| `useFilterChips`                                  | one entry per active filter and the sort                                                                                              |
+| `useColumns`                                      | column order, widths, visibility and pinning                                                                                          |
+| `useGridLayout`                                   | the current layout                                                                                                                    |
+| `useRowSelection`                                 | the selection                                                                                                                         |
+| `useFilterGridActions`                            | every change: `dispatch`, `loadMore`, `setLayout`, `loadOptions`, `moveRow`, `fetchExport`, `clearSelection`, `reorderRow`, `setEdit` |
 
 Without React at all, core is the whole model: `createQueryStore`, `createRowStore`, `createCountStore`, `listAvailability` and `applyAction` are plain functions over an emitter.
 
@@ -614,7 +614,7 @@ bun run dev
 
 The demo needs `apps/demo/.env.local` holding `FILTER_GRID_DATABASE_URL`, a direct Postgres 18 connection string (see `apps/demo/.env.example`). It serves on port 3040. Its orders grid is a server grid on `@kikstart/filter-grid-postgrest`, reading the Neon Data API from the browser with a short anonymous token the demo signs (`/api/data-token`, verified against `/.well-known/jwks.json`); its board moves go through one security-definer function, `move_orders`, which the SQL package's `printMoveFunctionSql` generates from the orders def into `apps/demo/db/migrations/0012_move_orders.sql`. `/storefront` reads every page on the server with `@kikstart/filter-grid-sql` under a read-only role: the first in the HTML, the rest through GET routes (`/api/storefront/rows` and `/api/storefront/facets`). The tasks, features and editing grids are client grids. The Data API needs `NEXT_PUBLIC_FILTER_GRID_DATA_API_URL` and `FILTER_GRID_JWT_PRIVATE_KEY` in `.env.local`, and the deployment's JWKS URL registered with Neon as the API's auth provider.
 
-Anyone can get an anonymous token, so the browser's page size, count cap and export ceiling bound nothing; the database and the API must. The role reads only what something reads through the API: the orders views and their lookups, and the two conformance tables `test:db` reads; the storefront's `catalog_products` is read on the server as `grid_reader`, so `0014_catalog_not_anonymous.sql` revokes the grant it once held, and `storefront-db.test.ts` checks the list. Two settings live on Neon's side, not in this repository:
+Anyone can get an anonymous token, so the browser's page size and export ceiling bound nothing; the database and the API must. The role reads only what something reads through the API: the orders views and their lookups, and the two conformance tables `test:db` reads; the storefront's `catalog_products` is read on the server as `grid_reader`, so `0014_catalog_not_anonymous.sql` revokes the grant it once held, and `storefront-db.test.ts` checks the list. Two settings live on Neon's side, not in this repository:
 
 - **Statement timeout on `anonymous`**: it should be the 5 s the server pool runs the SQL source under (`DEMO_STATEMENT_TIMEOUT_MS` in `apps/demo/src/lib/pg-executor.ts`). Neon creates the role and sets `statement_timeout=3s` on it, and the project owner holds no ADMIN option on it, so a migration's `ALTER ROLE anonymous` is refused (`42501`). The Data API also does not apply that role setting today: a request as `anonymous` is cancelled after the authenticator's 8 s (`authenticator` and `authenticated` carry `statement_timeout=8s`), which `test:db` shows with a statement too slow for any timeout. Until Neon applies the impersonated role's settings, 8 s is the bound.
 - **Maximum rows per request**: set it to 10000 in the Neon Console under the database's **Data API** > **Settings** > **Advanced settings** > **Maximum rows per request**. It caps the rows one response may hold; the PostgREST source's count is exact (`Prefer: count=exact`) and clamped to 10,000 in the source, since a planned estimate can sit far under the true count (see `docs/QUERY-OBJECT.md`). Every read the source makes fits under it: a page is at most 1000 rows (`PAGE_LIMIT_MAX`), an export at most 10,000 (`EXPORT_CEILING`) and a group read at most 201.

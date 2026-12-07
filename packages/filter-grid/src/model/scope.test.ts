@@ -34,9 +34,9 @@ describe("a scope on a field the def does not offer as a filter", () => {
       filters: [{ field: "status", op: "in", values: ["paid"] }],
     });
     const page = await source.fetchPage(own, 20, SIGNAL);
-    const count = await source.fetchCount(own, true, SIGNAL);
+    const count = await source.fetchCount(own, SIGNAL);
     expect(page.rows.map((row) => row.id)).toEqual([2, 10]);
-    expect(count.count).toBe(2);
+    expect(count).toBe(2);
   });
 
   test("adds its filters past the user's cap, since the cap bounds only what the user picks", async () => {

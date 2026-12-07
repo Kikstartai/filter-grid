@@ -11,7 +11,6 @@ export {
 } from "./messages/format-message.ts";
 export {
   formatBoolean,
-  formatCappedCount,
   formatCell,
   formatChip,
   formatLoaded,

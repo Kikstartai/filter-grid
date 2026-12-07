@@ -10,7 +10,6 @@ import {
 import { listExportFields } from "./csv.ts";
 import { createConditionTest } from "./match-row.ts";
 import type {
-  CountResult,
   LaneCount,
   LanePage,
   OptionSearch,
@@ -41,10 +40,9 @@ import { SourceError } from "./problems.ts";
 import type { QueryState } from "./query-state.ts";
 import { compareText } from "./text-order.ts";
 
-export const COUNT_CAP = 10_000;
 export const PAGE_LIMIT_DEFAULT = 200;
 export const PAGE_LIMIT_MAX = 1000;
-export const EXPORT_CEILING = COUNT_CAP;
+export const EXPORT_CEILING = 10_000;
 export const GROUP_LIMIT = 200;
 export const OPTION_LIMIT = 20;
 export const OPTION_MIN_LENGTH = 2;
@@ -84,6 +82,7 @@ export interface RowsQuery {
   limit: number;
 }
 
+// Only an export caps its count, at the ceiling, so it learns the rows are too many without counting them all.
 export interface CountQuery {
   where: Condition;
   cap: number | null;
@@ -93,7 +92,6 @@ export interface LaneCountsQuery {
   where: Condition;
   lane: string;
   lanes: string[];
-  cap: number;
 }
 
 export interface LaneRowsQuery {
@@ -194,9 +192,8 @@ export function buildRowsQuery(
 export function buildCountQuery(
   def: BaseGridDef,
   query: QueryState,
-  exact = false,
 ): CountQuery {
-  return { where: readWhere(def, query), cap: exact ? null : COUNT_CAP };
+  return { where: readWhere(def, query), cap: null };
 }
 
 interface LaneWhere {
@@ -234,13 +231,13 @@ function readLaneWhere(
   };
 }
 
-// Every lane is counted in one request, each capped as every count is.
+// Every lane is counted in one request.
 export function buildLaneCountsQuery(
   def: BaseGridDef,
   query: QueryState,
   lanes: string[],
 ): LaneCountsQuery {
-  return { ...readLaneWhere(def, query, lanes, "laneCounts"), cap: COUNT_CAP };
+  return readLaneWhere(def, query, lanes, "laneCounts");
 }
 
 // Every lane's first page is read in one request, each lane ordered and cut as its own rows query would be.
@@ -277,7 +274,7 @@ export function toLaneCounts(
 ): LaneCount[] {
   return query.lanes.map((lane) => ({
     lane,
-    ...toCountResult(counted.get(lane) ?? 0, query.cap),
+    count: counted.get(lane) ?? 0,
   }));
 }
 
@@ -430,18 +427,11 @@ export function toTotalResults(
   }));
 }
 
-export function toCountResult(count: number, cap: number | null): CountResult {
-  return cap === null || count <= cap
-    ? { count, capped: false }
-    : { count: cap, capped: true };
-}
-
-// The ceiling is the count cap, so one capped count proves an export too large before any row is read.
 export function validateExportCount(
   query: ExportQuery,
-  counted: CountResult,
+  counted: number,
 ): SourceError | null {
-  return counted.capped
+  return counted > query.rows.limit
     ? new SourceError("export_too_large", { limit: query.rows.limit })
     : null;
 }

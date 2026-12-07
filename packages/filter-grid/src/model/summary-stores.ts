@@ -1,9 +1,4 @@
-import type {
-  CountResult,
-  DataSource,
-  FacetCount,
-  TotalResult,
-} from "./data-source.ts";
+import type { DataSource, FacetCount, TotalResult } from "./data-source.ts";
 import {
   createQueryResource,
   type QueryResource,
@@ -13,7 +8,7 @@ import {
 import { listFacetFields, type BaseFieldDef } from "./grid-def.ts";
 import type { QueryStore } from "./query-store.ts";
 
-export type CountState = ResourceState<CountResult | null>;
+export type CountState = ResourceState<number | null>;
 export type TotalState = ResourceState<TotalResult[]>;
 export type FacetState = ResourceState<FacetCount[]>;
 
@@ -22,9 +17,7 @@ type ResourceStore<R> = Pick<
   "getState" | "subscribe" | "reload"
 >;
 
-export interface CountStore extends ResourceStore<CountResult | null> {
-  requestExact: () => void;
-}
+export type CountStore = ResourceStore<number | null>;
 
 export type TotalStore = ResourceStore<TotalResult[]>;
 
@@ -39,24 +32,12 @@ export function createCountStore(
   after?: ResourceGate,
 ): CountStore {
   const supplied = source.features.count;
-  const resource = createQueryResource<CountResult | null>(
+  return createQueryResource<number | null>(
     store,
     async (query, signal) =>
-      supplied ? source.fetchCount(query, false, signal) : null,
+      supplied ? source.fetchCount(query, signal) : null,
     { initial: null, after },
   );
-  return {
-    getState: resource.getState,
-    subscribe: resource.subscribe,
-    reload: resource.reload,
-    requestExact: () => {
-      if (supplied) {
-        resource.refine((query, signal) =>
-          source.fetchCount(query, true, signal),
-        );
-      }
-    },
-  };
 }
 
 export function createTotalStore(

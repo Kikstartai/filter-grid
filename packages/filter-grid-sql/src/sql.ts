@@ -418,7 +418,7 @@ export function printCountSql(def: SqlGridDef, count: CountQuery): SqlQuery {
     text:
       count.cap === null
         ? `SELECT count(*)::float8 AS count FROM ${from(def)}${where}`
-        : `SELECT count(*)::int AS count FROM (SELECT 1 FROM ${from(def)}${where} LIMIT ${count.cap + 1}) capped`,
+        : `SELECT count(*)::int AS count FROM (SELECT 1 FROM ${from(def)}${where} LIMIT ${count.cap + 1}) bounded`,
     values: params.values,
   };
 }
@@ -468,7 +468,6 @@ export function groupLaneRows(fetched: GridRow[]): Map<string, GridRow[]> {
   return byLane;
 }
 
-// Each lane is counted in its own bounded subquery, so one statement never reads past the cap in any lane.
 export function printLaneCountsSql(
   def: SqlGridDef,
   counts: LaneCountsQuery,
@@ -476,23 +475,13 @@ export function printLaneCountsSql(
   const params = new Params();
   const { lanes, where } = printLaneWhere(def, counts, params);
   return {
-    text: `SELECT l.lane::text AS lane, (SELECT count(*)::int FROM (SELECT 1 FROM ${from(def)}${where} LIMIT ${counts.cap + 1}) capped) AS count FROM unnest(${lanes}) AS l(lane)`,
+    text: `SELECT l.lane::text AS lane, (SELECT count(*)::int FROM ${from(def)}${where}) AS count FROM unnest(${lanes}) AS l(lane)`,
     values: params.values,
   };
 }
 
-export function buildCappedCountSql(
-  def: SqlGridDef,
-  query: QueryState,
-): SqlQuery {
+export function buildCountSql(def: SqlGridDef, query: QueryState): SqlQuery {
   return printCountSql(def, buildCountQuery(def, query));
-}
-
-export function buildExactCountSql(
-  def: SqlGridDef,
-  query: QueryState,
-): SqlQuery {
-  return printCountSql(def, buildCountQuery(def, query, true));
 }
 
 function sumList(def: SqlGridDef, sums: string[]): string {

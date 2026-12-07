@@ -207,27 +207,40 @@ test.describe("the Group button", () => {
   });
 });
 
-test.describe("tall rows on /orders", () => {
-  test("a row is taller than one line only where its wrapped note needs the room", async ({
-    page,
-  }) => {
+test.describe("row height on /orders", () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test("every row in the first page is one line tall", async ({ page }) => {
     await openGrid(page, "/orders");
-    const rows = await page.evaluate(() =>
-      [...document.querySelectorAll(".qg-row")].slice(0, 30).map((row) => {
-        const note = row.querySelector<HTMLElement>('[data-field="note"]');
-        const inner = note?.firstElementChild as HTMLElement | null;
-        return {
-          height: Math.round(row.getBoundingClientRect().height),
-          wrapped: note?.hasAttribute("data-wrap") ?? false,
-          note: Math.round(inner?.getBoundingClientRect().height ?? 0),
-        };
-      }),
+    const heights = await page.evaluate(() =>
+      [...document.querySelectorAll(".qg-row")].map(
+        (row) => row.getBoundingClientRect().height,
+      ),
     );
-    const base = Math.min(...rows.map((row) => row.height));
-    for (const row of rows.filter((item) => item.height > base + 2)) {
-      expect(row.wrapped).toBe(true);
-      expect(row.note).toBeGreaterThan(base / 2);
+    expect(heights.length).toBeGreaterThan(5);
+    const [first] = heights;
+    for (const height of heights) {
+      expect(Math.abs(height - first)).toBeLessThanOrEqual(1);
     }
+  });
+
+  test("a cut-off note shows its full text on hover", async ({ page }) => {
+    await openGrid(page, "/orders");
+    const notes = page.locator('.qg-row [data-field="note"]');
+    const index = await notes.evaluateAll((all) =>
+      all.findIndex((el) =>
+        [el, ...el.querySelectorAll("*")].some(
+          (inner) => inner.scrollWidth > inner.clientWidth + 1,
+        ),
+      ),
+    );
+    expect(index).toBeGreaterThanOrEqual(0);
+    const cut = notes.nth(index);
+    const full = (await cut.textContent())?.trim() ?? "";
+    await cut.hover();
+    const tooltip = page.locator("[data-part=cell-tooltip]");
+    await expect(tooltip).toBeVisible();
+    await expect(tooltip).toHaveText(full);
   });
 });
 

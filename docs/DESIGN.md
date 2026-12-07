@@ -195,7 +195,7 @@ Kikstart's grid and filter code is replaced by this repo, so its UI is the bar: 
   - `ColumnsMenu` renders only in the table layout, since only the table has columns; an application that places it in `FilterBar` needs no guard of its own.
   - The demo puts Columns and Export in the toolbar row after Sort and Group, as `FilterBar` children, so the toolbar is one row that wraps only when the width cannot hold it. The toolbar search starts at 17.5rem and shrinks with the row (`flex: 0 1 17.5rem` in the package); the demo sets its basis to 13rem above phone width (wider than 640px, the phone stylesheet's counterpart), so the row holds at 800px and a 320px phone's search still fills the bar: a static page renders the table layout on the server, and a board read from the URL drops Group and the table tools after hydration, so a row that wrapped only for the table would shift the page.
   - "0 rows loaded" while every group is collapsed is right: it counts loaded rows, and an expanded group loads its own.
-  - The orders' tall rows are the `note` column's `wrap: true`; long notes wrap to three or four lines. Left as it is.
+  - The orders' `note` column does not wrap: it sits off-screen to the right at common widths, so a wrapped note made rows two or three times taller with no visible reason. Note truncates to one line and the cell tooltip shows the full text. The library keeps `wrap` and its tests; no demo page uses it, since no grid has a long text column in view without scrolling (the task titles on /features fit their column).
 
 ## Editing
 

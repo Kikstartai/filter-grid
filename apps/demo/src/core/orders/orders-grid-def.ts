@@ -135,7 +135,6 @@ const ORDER_FIELDS: BaseFieldDef[] = [
     type: "text",
     nullable: true,
     width: 260,
-    wrap: true,
   },
   {
     key: "updated_at",

@@ -5,7 +5,6 @@ import {
   defaultQuery,
   encodeCursor,
   SourceError,
-  toPageResult,
   type Filter,
   type GridRow,
   type QueryState,
@@ -17,6 +16,7 @@ import {
   getGridCount,
   listFacetCounts,
   listGridGroups,
+  listGridPage,
   listGridTotals,
   type SqlExecutor,
 } from "./sql-source.ts";
@@ -357,18 +357,20 @@ describe("counts and totals", () => {
   });
 });
 
-describe("toPageResult", () => {
+describe("a page read", () => {
   const row = (n: number): GridRow => ({
     id: `${ID.slice(0, -1)}${n}`,
     created_at: `2026-01-0${n}T00:00:00.000000Z`,
   });
 
-  test("the extra row becomes the next cursor, from the last kept row in its wire form", () => {
-    const page = toPageResult(TEST_DEF, BASE, { limit: 2 }, [
-      row(3),
-      row(2),
-      row(1),
-    ]);
+  const answering =
+    (rows: GridRow[]): SqlExecutor =>
+    async <T extends object>() =>
+      rows as T[];
+
+  test("the extra row becomes the next cursor, from the last kept row in its wire form", async () => {
+    const execute = answering([row(3), row(2), row(1)]);
+    const page = await listGridPage(TEST_DEF, execute, BASE, 2);
     expect(page.rows).toHaveLength(2);
     expect(page.nextCursor).not.toBeNull();
     expect(decodeCursor(page.nextCursor!)).toEqual([
@@ -377,8 +379,8 @@ describe("toPageResult", () => {
     ]);
   });
 
-  test("a short page ends the feed", () => {
-    const page = toPageResult(TEST_DEF, BASE, { limit: 2 }, [row(1)]);
+  test("a short page ends the feed", async () => {
+    const page = await listGridPage(TEST_DEF, answering([row(1)]), BASE, 2);
     expect(page).toEqual({ rows: [row(1)], nextCursor: null });
   });
 });

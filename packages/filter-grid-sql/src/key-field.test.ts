@@ -1,11 +1,8 @@
 import { offerAll } from "./sql-def.fixture.ts";
 import { describe, expect, test } from "bun:test";
 
-import {
-  decodeCursor,
-  toPageResult,
-  type QueryState,
-} from "@kikstart/filter-grid";
+import { decodeCursor, type QueryState } from "@kikstart/filter-grid";
+import { listGridPage, type SqlExecutor } from "./sql-source.ts";
 import { buildPageSql, buildRowSql } from "./sql.ts";
 import type { SqlGridDef } from "./sql-def.ts";
 
@@ -42,13 +39,14 @@ describe("a grid keyed on customer_no", () => {
     expect(sql.values).toEqual(["c-1"]);
   });
 
-  test("the cursor carries the key of the last row", () => {
+  test("the cursor carries the key of the last row", async () => {
     const rows = [
       { customer_no: "c-1", rank: 1 },
       { customer_no: "c-2", rank: 2 },
       { customer_no: "c-3", rank: 3 },
     ];
-    const page = toPageResult(CUSTOMERS_DEF, BASE, { limit: 2 }, rows);
+    const execute: SqlExecutor = async <T extends object>() => rows as T[];
+    const page = await listGridPage(CUSTOMERS_DEF, execute, BASE, 2);
     expect(decodeCursor(page.nextCursor ?? "")).toEqual(["2", "c-2"]);
   });
 });

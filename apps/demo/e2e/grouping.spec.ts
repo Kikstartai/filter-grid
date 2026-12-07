@@ -133,7 +133,9 @@ test.describe("grouping in the in-memory grid", () => {
           rows.map((row) => row.getAttribute("data-group")),
         ),
     ).toEqual(["todo", "doing", "review", "done"]);
-    await expect(group(page, "done")).toContainText("Budget sum");
+    await expect(
+      group(page, "done").locator('[data-total-field="budget"]'),
+    ).toHaveText(/^\$[\d,]+\.\d\d$/);
     await expect(dataRows(page)).toHaveCount(0);
     await expect(groupButton(page)).toHaveText("Group: Status");
     const done = await countOf(page, "done");
@@ -230,17 +232,22 @@ test.describe("two group levels", () => {
   const parentKey = '["done"]';
   const leafKey = '["done","growth"]';
 
-  test("status then team nests headers with averages, and a leaf loads its own rows", async ({
+  test("status then team nests headers with their sums, and a leaf loads its own rows", async ({
     page,
   }) => {
     await openGrid(page, "/memory?group=status");
     await expect(page.locator("[data-group]")).toHaveCount(4);
-    await chooseGroup(page, '[data-subgroup-entry="team"]');
+    await chooseGroup(
+      page,
+      '[data-group-level="1"][data-subgroup-entry="team"]',
+    );
     await expect(page).toHaveURL(/group=status(%2C|,)team/);
     await expect(groupButton(page)).toHaveText("Group: Status › Team");
     await expect(page.locator('[data-group][data-depth="0"]')).toHaveCount(4);
     await expect(page.locator('[data-group][data-depth="1"]')).toHaveCount(0);
-    await expect(group(page, parentKey)).toContainText("Budget average");
+    await expect(
+      group(page, parentKey).locator('[data-total-field="budget"]'),
+    ).toHaveText(/\d/);
 
     await toggle(page, parentKey).click();
     await expect(page.locator('[data-group][data-depth="1"]')).toHaveCount(4);
@@ -253,7 +260,9 @@ test.describe("two group levels", () => {
     expect(children.reduce((sum, count) => sum + count, 0)).toBe(
       await countOf(page, parentKey),
     );
-    await expect(group(page, leafKey)).toContainText("Budget average");
+    await expect(
+      group(page, leafKey).locator('[data-total-field="budget"]'),
+    ).toHaveText(/\d/);
 
     await toggle(page, leafKey).click();
     await expect(dataRows(page).first()).toBeVisible();
@@ -266,19 +275,200 @@ test.describe("two group levels", () => {
     await toggle(page, parentKey).click();
     await expect(dataRows(page).first()).toBeVisible();
 
-    await chooseGroup(page, '[data-subgroup-entry=""]');
+    await chooseGroup(page, '[data-group-level="1"][data-subgroup-entry=""]');
     await expect(page).toHaveURL(/group=status(&|$)/);
     await expect(page.locator('[data-group][data-depth="1"]')).toHaveCount(0);
   });
 
-  test("the totals footer shows an average beside each sum", async ({
+  test("group rows and the totals footer show the sum only, never an average", async ({
     page,
   }) => {
-    await openGrid(page, "/memory?f.team.in=growth");
-    const average = page.locator(
-      '[data-part="grid-totals"] [data-total-field="budget"] [data-total-average]',
-    );
-    await expect(average).toHaveText(/^avg /);
-    await expect(average).toHaveAttribute("title", "Budget average");
+    await openGrid(page, "/memory?group=status");
+    await expect(page.locator("[data-group]")).toHaveCount(4);
+    await expect(
+      page.locator('[data-part="grid-totals"] [data-total-field="budget"]'),
+    ).toHaveText(/\d/);
+    const text = await page.locator("[data-part=grid-scroller]").innerText();
+    expect(text).not.toMatch(/\bavg\b|average/i);
   });
+});
+
+test.describe("three group levels on the orders grid", () => {
+  test("Status › Channel › Region expands one groups request per level down to a leaf, which loads its rows", async ({
+    page,
+  }) => {
+    const groupReads: string[] = [];
+    const rowReads: string[] = [];
+    page.on("request", (request) => {
+      const url = decodeURIComponent(request.url());
+      if (!url.includes(ORDERS_ROWS_PATH)) {
+        return;
+      }
+      if (url.includes("count()") && url.includes("limit=")) {
+        groupReads.push(url);
+      } else if (!url.includes("count()")) {
+        rowReads.push(url);
+      }
+    });
+    await openGrid(page, "/orders");
+    await groupBy(page, "status_code");
+    await chooseGroup(
+      page,
+      '[data-group-level="1"][data-subgroup-entry="channel"]',
+    );
+    await chooseGroup(
+      page,
+      '[data-group-level="2"][data-subgroup-entry="region"]',
+    );
+    await expect(page).toHaveURL(
+      /group=status_code(%2C|,)channel(%2C|,)region/,
+    );
+    await expect(groupButton(page)).toHaveText(
+      "Group: Status › Channel › Region",
+    );
+    await expect(page.locator('[data-group][data-depth="0"]')).toHaveCount(7);
+    await page.waitForLoadState("networkidle");
+
+    const before = groupReads.length;
+    await toggle(page, '["paid"]').click();
+    await expect
+      .poll(() => page.locator('[data-group][data-depth="1"]').count())
+      .toBeGreaterThan(0);
+    await page.waitForLoadState("networkidle");
+    expect(groupReads.length - before).toBe(1);
+
+    const channel = await page
+      .locator('[data-group][data-depth="1"]')
+      .first()
+      .getAttribute("data-group");
+    const middle = groupReads.length;
+    await toggle(page, channel ?? "").click();
+    await expect
+      .poll(() => page.locator('[data-group][data-depth="2"]').count())
+      .toBeGreaterThan(0);
+    await page.waitForLoadState("networkidle");
+    expect(groupReads.length - middle).toBe(1);
+    expect(groupReads.at(-1)).toContain("region");
+
+    const leaf = page.locator('[data-group][data-depth="2"]').first();
+    const leafKey = await leaf.getAttribute("data-group");
+    const leafCount = await countOf(page, leafKey ?? "");
+    const deep = groupReads.length;
+    const rowsBefore = rowReads.length;
+    await toggle(page, leafKey ?? "").click();
+    await expect(dataRows(page).first()).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    expect(groupReads.length - deep).toBe(0);
+    expect(rowReads.length - rowsBefore).toBe(1);
+    expect(new Set(await cells(page, "status_code"))).toEqual(
+      new Set(["Paid"]),
+    );
+    expect(await dataRows(page).count()).toBeLessThanOrEqual(leafCount);
+  });
+
+  test("scrolled to the far end, the Group column stays in view and its toggle still opens the group", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 800, height: 900 });
+    await openGrid(page, "/orders?layout=table&group=status_code");
+    await expect(toggle(page, "paid")).toBeVisible();
+    await scroller(page).evaluate((element) =>
+      element.scrollTo({ left: element.scrollWidth }),
+    );
+    await expect
+      .poll(() => scroller(page).evaluate((element) => element.scrollLeft))
+      .toBeGreaterThan(0);
+    const frame = await scroller(page).boundingBox();
+    const box = await toggle(page, "paid").boundingBox();
+    expect(box?.x ?? -1).toBeGreaterThanOrEqual(frame?.x ?? 0);
+    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(
+      (frame?.x ?? 0) + (frame?.width ?? 0),
+    );
+    await toggle(page, "paid").click();
+    await expect(group(page, "paid")).toHaveAttribute("data-expanded", "");
+  });
+
+  for (const width of [1280, 800, 375]) {
+    test(`at ${width}px a group row's Total sits under the Total header and no header, sum or group label is clipped`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await openGrid(
+        page,
+        "/orders?layout=table&group=status_code,channel,region",
+      );
+      await expect(page.locator('[data-group][data-depth="0"]')).toHaveCount(7);
+      await toggle(page, '["paid"]').click();
+      await expect
+        .poll(() => page.locator('[data-group][data-depth="1"]').count())
+        .toBeGreaterThan(0);
+      const second = page.locator('[data-group][data-depth="1"]').first();
+      await toggle(
+        page,
+        (await second.getAttribute("data-group")) ?? "",
+      ).click();
+      await expect
+        .poll(() => page.locator('[data-group][data-depth="2"]').count())
+        .toBeGreaterThan(0);
+      await expect(page.locator("[data-group-header]")).toHaveText("Group");
+      const header = page.locator('[data-header="total"]');
+      await header.scrollIntoViewIfNeeded();
+      for (const depth of [0, 1, 2]) {
+        const row = page.locator(`[data-group][data-depth="${depth}"]`).first();
+        const sum = row.locator('[data-total-field="total"]');
+        await expect(sum).toHaveText(/\d/);
+        const [cellBox, headerBox] = [
+          await sum.boundingBox(),
+          await header.boundingBox(),
+        ];
+        expect(Math.round(cellBox?.x ?? -1)).toBe(
+          Math.round(headerBox?.x ?? -2),
+        );
+        expect(Math.round(cellBox?.width ?? -1)).toBe(
+          Math.round(headerBox?.width ?? -2),
+        );
+      }
+      const clipped = await page.locator("[data-group]").evaluateAll((rows) =>
+        rows.flatMap((row) => {
+          const cell = row.querySelector<HTMLElement>(".qg-group-cell");
+          const count = cell?.querySelector(".qg-group-count");
+          const frame = cell?.getBoundingClientRect();
+          const end = count?.getBoundingClientRect();
+          const groupCut =
+            !frame ||
+            !end ||
+            end.right > frame.right + 1 ||
+            end.left < frame.left - 1;
+          return groupCut ? [row.getAttribute("data-group")] : [];
+        }),
+      );
+      expect(clipped).toEqual([]);
+      const cut = await scroller(page).evaluate((root) =>
+        [
+          ...root.querySelectorAll<HTMLElement>(
+            "[data-header] .qg-header-label, .qg-total-row [data-total-field], [data-total-field] .qg-total-value",
+          ),
+        ]
+          .filter((element) => {
+            const cell = element.closest<HTMLElement>(
+              "[data-header], .qg-cell",
+            );
+            const inner = element.getBoundingClientRect();
+            const outer = cell?.getBoundingClientRect();
+            return (
+              element.scrollWidth > element.clientWidth ||
+              !outer ||
+              inner.right > outer.right + 1 ||
+              inner.left < outer.left - 1
+            );
+          })
+          .map(
+            (element) =>
+              element.closest<HTMLElement>("[data-header]")?.dataset.header ??
+              `total:${element.closest<HTMLElement>("[data-total-field]")?.dataset.totalField}`,
+          ),
+      );
+      expect(cut).toEqual([]);
+    });
+  }
 });

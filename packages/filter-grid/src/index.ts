@@ -64,9 +64,7 @@ export {
   BLANK_GROUP,
   createGroupStore,
   findGroup,
-  getAverage,
   getGroupQuery,
-  listAverages,
   resolveGroupMore,
   toGroupKey,
   toGroupLayout,
@@ -248,7 +246,6 @@ export {
   formatCount,
   formatList,
   formatMoney,
-  formatAverage,
   formatSum,
   formatValue,
   isCurrencyCode,
@@ -260,6 +257,7 @@ export {
   type ValueFormat,
 } from "./model/format.ts";
 export type { LoadStatus } from "./model/load.ts";
+export { sameJson } from "./model/load.ts";
 export {
   describeProblem,
   isProblem,
@@ -283,6 +281,7 @@ export {
   planSortPress,
   listControlActions,
   listAvailability,
+  listGroupLevelFields,
   lockAvailability,
   type Availability,
   type AvailabilityTarget,
@@ -638,6 +637,7 @@ export {
   COLUMN_DEFAULT_WIDTH,
   COLUMN_MAX_WIDTH,
   COLUMN_MIN_WIDTH,
+  estimateHeaderWidth,
   type ColumnPersistence,
   type ColumnStore,
   type ColumnUpdate,

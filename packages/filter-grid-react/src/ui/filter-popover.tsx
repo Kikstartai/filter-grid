@@ -4,7 +4,7 @@ import { PopoverTitle } from "@ui-sdk/react/popover";
 
 import type { BaseFieldDef, GridFilter } from "@kikstart/filter-grid";
 
-import { FieldFilter } from "./field-filter.tsx";
+import { FieldFilter, useFilterOffered } from "./field-filter.tsx";
 import { ReasonDisplayContext } from "./field-frame.tsx";
 import { useFormat } from "./messages.tsx";
 
@@ -13,22 +13,43 @@ interface FilterPopoverBodyProps {
   filter: GridFilter | undefined;
 }
 
-export function FilterPopoverBody({ field, filter }: FilterPopoverBodyProps) {
+interface FilterPopoverTitleProps {
+  filter: GridFilter;
+}
+
+function FilterPopoverTitle({ filter }: FilterPopoverTitleProps) {
   const format = useFormat();
-  if (!field || !filter) {
-    return null;
+  return (
+    <PopoverTitle className="qg-popover-title">
+      <bdi>{format("filter-field", { label: filter.label })}</bdi>
+    </PopoverTitle>
+  );
+}
+
+interface FilterPopoverFieldProps {
+  field: BaseFieldDef;
+  filter: GridFilter;
+}
+
+function FilterPopoverField({ field, filter }: FilterPopoverFieldProps) {
+  const offered = useFilterOffered(field, filter);
+  if (!offered) {
+    return <FilterPopoverTitle filter={filter} />;
   }
   return (
     <ReasonDisplayContext value={true}>
       <FieldFilter
         field={field}
         def={filter}
-        head={
-          <PopoverTitle className="qg-popover-title">
-            <bdi>{format("filter-field", { label: filter.label })}</bdi>
-          </PopoverTitle>
-        }
+        head={<FilterPopoverTitle filter={filter} />}
       />
     </ReasonDisplayContext>
   );
+}
+
+export function FilterPopoverBody({ field, filter }: FilterPopoverBodyProps) {
+  if (!field || !filter) {
+    return null;
+  }
+  return <FilterPopoverField field={field} filter={filter} />;
 }

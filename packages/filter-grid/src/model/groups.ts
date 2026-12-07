@@ -32,7 +32,6 @@ export interface GroupNode {
   key: string;
   path: string[];
   header: GroupHeader;
-  averages: Record<string, number | null> | null;
   children: GroupNode[] | null;
   truncated: boolean;
   expanded: boolean;
@@ -56,22 +55,6 @@ export interface GroupStore {
   toggle: (key: string) => void;
   loadMore: (key: string) => void;
   reload: () => void;
-}
-
-export function getAverage(sum: number, rows: number): number | null {
-  return rows > 0 ? sum / rows : null;
-}
-
-export function listAverages(
-  sums: Record<string, number> | null,
-  rows: number,
-): Record<string, number | null> | null {
-  if (!sums) {
-    return null;
-  }
-  return Object.fromEntries(
-    Object.entries(sums).map(([key, sum]) => [key, getAverage(sum, rows)]),
-  );
 }
 
 // One level keeps the bare value; two levels key every header by its whole path, so a value can never read as a path.
@@ -187,7 +170,6 @@ function closedGroup(
     key: toGroupKey(path, group.length),
     path,
     header,
-    averages: listAverages(header.sums, header.count),
     children: null,
     truncated: false,
     expanded: false,

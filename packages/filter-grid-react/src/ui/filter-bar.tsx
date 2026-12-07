@@ -22,6 +22,7 @@ import {
 import { FieldFrame, toReachableState } from "./field-frame.tsx";
 import { XIcon } from "./icons.tsx";
 import { useFormat } from "./messages.tsx";
+import { useCommitTimer } from "./use-commit-timer.ts";
 import { GroupMenu, SortMenu } from "./sort-menu.tsx";
 
 interface SearchHintProps {
@@ -50,11 +51,21 @@ function SearchForm({ fields }: SearchFormProps) {
   const format = useFormat();
   const { def } = useFilterGridMeta();
   const query = useQueryState();
-  const { dispatch } = useFilterGridActions();
+  const { dispatch, endSearchRun } = useFilterGridActions();
   const { available, reason } = useAvailabilityState({ type: "search" });
   const disabled = !available;
-  const [draft, setDraft] = useState(query.search ?? "");
+  const current = query.search ?? "";
+  const [seen, setSeen] = useState(current);
+  const [draft, setDraft] = useState(current);
   const [invalid, setInvalid] = useState(false);
+  const timer = useCommitTimer(query, "drop");
+  if (seen !== current) {
+    setSeen(current);
+    if (current !== draft.trim()) {
+      setDraft(current);
+      setInvalid(false);
+    }
+  }
   const apply = (text: string) => {
     const action = normalizeSearchInput(text);
     setInvalid(action === null);
@@ -64,7 +75,8 @@ function SearchForm({ fields }: SearchFormProps) {
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    apply(draft);
+    timer.flush(() => apply(draft));
+    endSearchRun();
   };
   return (
     <FieldFrame
@@ -86,9 +98,19 @@ function SearchForm({ fields }: SearchFormProps) {
             data-filter="search"
             value={draft}
             {...toReachableState(disabled, reason)}
+            onBlur={() => {
+              timer.runPending();
+              endSearchRun();
+            }}
             onChange={(event) => {
-              setDraft(event.target.value);
+              const text = event.target.value;
+              setDraft(text);
               setInvalid(false);
+              if (text.trim() === "") {
+                timer.flush(() => apply(text));
+                return;
+              }
+              timer.schedule(() => apply(text));
             }}
           />
           <InputClear
@@ -97,7 +119,7 @@ function SearchForm({ fields }: SearchFormProps) {
             data-filter-clear="search"
             onClick={() => {
               setDraft("");
-              apply("");
+              timer.flush(() => apply(""));
             }}
           >
             <XIcon size={12} />
@@ -114,12 +136,11 @@ function SearchForm({ fields }: SearchFormProps) {
 }
 
 export function SearchFilter() {
-  const query = useQueryState();
   const { searchFields } = useCapabilities();
   if (searchFields.length === 0) {
     return null;
   }
-  return <SearchForm key={query.search ?? ""} fields={searchFields} />;
+  return <SearchForm fields={searchFields} />;
 }
 
 export interface FilterBarProps {

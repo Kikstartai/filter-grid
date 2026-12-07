@@ -72,7 +72,7 @@ const ORDER_FIELDS: BaseFieldDef[] = [
     label: "Total",
     type: "money",
     currency: "ZAR",
-    width: 120,
+    width: 144,
   },
   {
     key: "region",

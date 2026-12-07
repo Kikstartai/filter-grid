@@ -177,11 +177,20 @@ test("URL history", async ({ page }) => {
 
   await openGrid(page, "/memory");
   const before = await page.evaluate(() => history.length);
-  await search(page, "lerato mokoena");
+  const box = bar(page).locator("[data-filter=search]");
+  await box.fill("lerato mokoena");
   await expect(page).toHaveURL(/q=lerato/);
-  await search(page, "lerato mok");
+  await box.fill("lerato mok");
   await expect(page).toHaveURL(/q=lerato\+mok$/);
-  expect(await page.evaluate(() => history.length)).toBe(before);
+  expect(await page.evaluate(() => history.length)).toBe(before + 1);
+  await box.press("Enter");
+  await search(page, "lerato");
+  await expect(page).toHaveURL(/q=lerato$/);
+  expect(await page.evaluate(() => history.length)).toBe(before + 2);
+  await page.goBack();
+  await expect(page).toHaveURL(/q=lerato\+mok$/);
+  await page.goBack();
+  await expect(page).not.toHaveURL(/q=/);
 
   await open(page, "/");
   await page.locator('a[href="/orders?layout=board"]').first().click();

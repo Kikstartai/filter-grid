@@ -14,7 +14,9 @@ import { StaticFilterGridProvider } from "../provider/filter-grid-provider.tsx";
 import { DataGrid } from "./data-grid.tsx";
 import { FilterBar } from "./filter-bar.tsx";
 import { FilterPills } from "./filter-pills.tsx";
-import { SortMenu } from "./sort-menu.tsx";
+import { Menu, MenuContent } from "@ui-sdk/react/menu";
+
+import { DefaultSortItem, SortMenu } from "./sort-menu.tsx";
 import { FilterSidebar, FilterSidebarLayout } from "./filter-sidebar.tsx";
 
 function withFilters(filters: (string | FilterDef)[]): BaseGridDef {
@@ -164,6 +166,20 @@ describe("the def's sorts", () => {
       'aria-description="Sort: Created, newest first, and 1 more sort"',
     );
     expect(one).toContain(">+1<");
+  });
+
+  test("Default sort is offered only while the sort differs from the def's default", () => {
+    const item = (
+      <Menu defaultOpen>
+        <MenuContent>
+          <DefaultSortItem />
+        </MenuContent>
+      </Menu>
+    );
+    expect(render(item, SORTABLE)).not.toContain("data-sort-reset");
+    const changed = render(item, SORTABLE, "sort=total.asc");
+    expect(changed).toContain("data-sort-reset");
+    expect(changed).toContain("Default sort");
   });
 
   test("with no sorts there is no Sort button", () => {

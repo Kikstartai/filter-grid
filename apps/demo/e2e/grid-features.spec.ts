@@ -402,13 +402,13 @@ test.describe("header menu, row context menu, cell tooltips and add filter", () 
     page,
   }) => {
     await openGrid(page, "/orders");
-    const handle = page.locator('[data-resize="customer_name"]');
+    const handle = page.locator('[data-resize="note"]');
     await handle.focus();
     for (let step = 0; step < 8; step += 1) {
       await page.keyboard.press("ArrowLeft");
     }
     const tooltip = page.locator("[data-part=cell-tooltip]");
-    const names = page.locator('.qg-row [data-field="customer_name"]');
+    const names = page.locator('.qg-row [data-field="note"]');
     const index = await names.evaluateAll((all) =>
       all.findIndex((el) =>
         [el, ...el.querySelectorAll("*")].some(
@@ -425,7 +425,7 @@ test.describe("header menu, row context menu, cell tooltips and add filter", () 
     await page.locator('[data-row="0"] [data-field="channel"]').hover();
     await expect(tooltip).toBeHidden();
     const row = await cut.locator("xpath=..").getAttribute("data-row");
-    await page.locator(`[data-row="${row}"] [data-field="total"]`).click();
+    await page.locator(`[data-row="${row}"] [data-field="updated_at"]`).click();
     await expect(tooltip).toBeHidden();
     await page.keyboard.press("ArrowLeft");
     await expect(cut).toBeFocused();

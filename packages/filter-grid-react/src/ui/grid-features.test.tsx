@@ -3,6 +3,7 @@ import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import type {
+  GroupStoreState,
   BaseGridDef,
   DataSource,
   GridRow,
@@ -17,7 +18,7 @@ import {
   LinkCell,
   ListCell,
 } from "./cells.tsx";
-import { DataGrid } from "./data-grid.tsx";
+import { DataGrid, GroupedModel } from "./data-grid.tsx";
 import { ExportButton } from "./export-button.tsx";
 import { TEST_GRID_DEF, TEST_ROWS } from "./fields.fixture.ts";
 import { SortMenu } from "./sort-menu.tsx";
@@ -380,5 +381,94 @@ describe("ready-made cells", () => {
     );
     expect(html).toContain("<bdi>Alpha</bdi>");
     expect(html).toContain("<bdi>b</bdi>");
+  });
+});
+
+describe("group rows are rows of cells", () => {
+  const def: BaseGridDef = { ...TEST_GRID_DEF, totalFields: ["total"] };
+  const open = TEST_ROWS.filter((row) => row.status === "open");
+  const state: GroupStoreState = {
+    status: "idle",
+    error: null,
+    loaded: true,
+    truncated: false,
+    groups: [
+      {
+        key: "open",
+        path: ["open"],
+        header: {
+          value: "open",
+          label: null,
+          count: open.length,
+          sums: { total: 600 },
+        },
+        children: null,
+        truncated: false,
+        expanded: true,
+        rows: open.slice(0, 1),
+        hasNext: false,
+        status: "idle",
+        error: null,
+      },
+    ],
+  };
+
+  test("a Group column leads, a group row's sum sits in its own column, and a data row's Group cell is empty", async () => {
+    const html = await renderLoaded(
+      <GroupedModel
+        state={state}
+        resetKey={state}
+        onGroupToggle={() => undefined}
+        onGroupLoadMore={() => undefined}
+      >
+        <DataGrid.Body />
+      </GroupedModel>,
+      { def, queryString: "group=status" },
+    );
+    const header = html.indexOf("data-group-header");
+    expect(header).toBeGreaterThan(-1);
+    expect(html.slice(header, html.indexOf("</div>", header))).toContain(
+      "<bdi>Group</bdi>",
+    );
+    expect(header).toBeLessThan(html.indexOf("data-header="));
+    const start = html.indexOf('data-group="open"');
+    const end = html.indexOf("data-row=", start);
+    const groupRow = html.slice(start, end);
+    expect(groupRow).toContain('data-group-cell="open"');
+    expect(groupRow).toContain(`(${open.length})`);
+    expect(groupRow.match(/data-total-field="total"/g)).toHaveLength(1);
+    expect(groupRow).toContain('data-total-sum="600"');
+    expect(groupRow).not.toContain('data-total-field="number"');
+    expect(groupRow.indexOf('data-group-cell="open"')).toBeLessThan(
+      groupRow.indexOf('data-total-field="total"'),
+    );
+    expect(groupRow).not.toContain("avg");
+    const dataRow = html.slice(end);
+    expect(dataRow).toMatch(/data-group-cell="" style="[^"]*"><\/div>/);
+    expect(dataRow.indexOf('data-group-cell=""')).toBeLessThan(
+      dataRow.indexOf('data-field="'),
+    );
+  });
+
+  test("the group toggle is a plain button: no UI SDK variant, the quiet qg-group-toggle look, and its expanded state", async () => {
+    const html = await renderLoaded(
+      <GroupedModel
+        state={state}
+        resetKey={state}
+        onGroupToggle={() => undefined}
+        onGroupLoadMore={() => undefined}
+      >
+        <DataGrid.Body />
+      </GroupedModel>,
+      { def, queryString: "group=status" },
+    );
+    const at = html.indexOf('data-group-toggle="open"');
+    const tag = html.slice(
+      html.lastIndexOf("<button", at),
+      html.indexOf(">", at),
+    );
+    expect(tag).toContain('class="qg-group-toggle"');
+    expect(tag).toContain('aria-expanded="true"');
+    expect(tag).not.toContain("data-variant");
   });
 });

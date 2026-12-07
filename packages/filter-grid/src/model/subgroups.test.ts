@@ -4,13 +4,7 @@ import type { GridRow, BaseGridDef } from "./grid-def.ts";
 import type { QueryState } from "./query-state.ts";
 import { listFilterChips } from "./chips.ts";
 import { settle, TEST_DEF, TEST_FORMAT } from "./grid-def.fixture.ts";
-import {
-  createGroupStore,
-  getAverage,
-  getGroupQuery,
-  listAverages,
-  toGroupKey,
-} from "./groups.ts";
+import { createGroupStore, getGroupQuery, toGroupKey } from "./groups.ts";
 import { listGridCapabilities } from "./capabilities.ts";
 import { createMemoryDataSource } from "./memory-source.fixture.ts";
 import {
@@ -20,6 +14,7 @@ import {
 } from "./query-actions.ts";
 import { decodeQuery, encodeQuery } from "./query-url.ts";
 import { validateQueryValues } from "./query-validate.ts";
+import { createQueryStore } from "./query-store.ts";
 import { SourceError } from "./problems.ts";
 
 const NESTED_DEF: BaseGridDef = {
@@ -48,7 +43,7 @@ const ROWS: GridRow[] = Array.from({ length: 12 }, (_, index) => ({
   note: null,
 }));
 
-describe("a second group level", () => {
+describe("nested group levels", () => {
   test("the URL holds both levels and one level as before", () => {
     const nested: QueryState = { ...BASE, group: ["status", "region"] };
     const params = encodeQuery(NESTED_DEF, nested);
@@ -63,13 +58,31 @@ describe("a second group level", () => {
     ).toEqual(["status", "region"]);
   });
 
-  test("a third level, a repeated level and an unknown field are refused", () => {
+  test("three levels round-trip through the URL and the store, and a fourth is refused", () => {
+    const three: QueryState = { ...BASE, group: ["status", "region", "name"] };
+    const params = encodeQuery(NESTED_DEF, three);
+    expect(params.get("group")).toBe("status,region,name");
+    expect(decodeQuery(NESTED_DEF, params)).toEqual(three);
+    expect(validateQueryValues(NESTED_DEF, three)).toBeNull();
+    expect(NESTED.allows(three)).toBe(true);
     expect(
-      validateQueryValues(NESTED_DEF, {
-        ...BASE,
-        group: ["status", "region", "name"],
-      }),
-    ).toEqual({ code: "invalid_value", params: { field: "group" } });
+      createQueryStore(NESTED_DEF, NESTED, three).getQuery().group,
+    ).toEqual(["status", "region", "name"]);
+    const four: QueryState = {
+      ...BASE,
+      group: ["status", "region", "name", "note"],
+    };
+    expect(validateQueryValues(NESTED_DEF, four)).toEqual({
+      code: "invalid_value",
+      params: { field: "group" },
+    });
+    expect(NESTED.allows(four)).toBe(false);
+    expect(createQueryStore(NESTED_DEF, NESTED, four).getQuery().group).toEqual(
+      [],
+    );
+  });
+
+  test("a repeated level and an unknown field are refused", () => {
     expect(
       validateQueryValues(NESTED_DEF, { ...BASE, group: ["status", "status"] }),
     ).toEqual({ code: "invalid_value", params: { field: "status" } });
@@ -95,18 +108,18 @@ describe("a second group level", () => {
     const grouped: QueryState = { ...BASE, group: ["status"] };
     expect(
       listAvailability(NESTED_DEF, grouped, contextOf()).subgroups,
-    ).toEqual(["region", "name", "note"]);
+    ).toEqual([["region", "name", "note"]]);
     expect(listAvailability(NESTED_DEF, BASE, contextOf()).subgroups).toEqual(
       [],
     );
     const filtered = { ...grouped, filters: [LATER] };
     expect(
       listAvailability(NESTED_DEF, filtered, contextOf()).subgroups,
-    ).toEqual(["region", "name", "note"]);
+    ).toEqual([["region", "name", "note"]]);
     const nested = applyAction(
       NESTED_DEF,
       grouped,
-      { type: "setSubgroup", field: "region" },
+      { type: "setSubgroup", field: "region", level: 1 },
       contextOf(),
     );
     expect(nested.group).toEqual(["status", "region"]);
@@ -116,13 +129,17 @@ describe("a second group level", () => {
       ),
     ).toMatchObject([
       { id: "group", field: "status" },
-      { id: "subgroup", field: "region", clear: { type: "setSubgroup" } },
+      {
+        id: "subgroup-1",
+        field: "region",
+        clear: { type: "setSubgroup", level: 1 },
+      },
     ]);
     expect(
       applyAction(
         NESTED_DEF,
         nested,
-        { type: "setSubgroup", field: null },
+        { type: "setSubgroup", field: null, level: 1 },
         contextOf(),
       ).group,
     ).toEqual(["status"]);
@@ -220,7 +237,6 @@ describe("a second group level", () => {
     expect(north?.rows.map((row) => [row.status, row.region])).toEqual(
       Array.from({ length: 4 }, () => ["open", "north"]),
     );
-    expect(north?.averages?.total).toBe((north?.header.sums?.total ?? 0) / 4);
     groupStore.toggle(parent);
     groupStore.toggle(parent);
     await settle();
@@ -307,17 +323,98 @@ describe("a second group level", () => {
     expect(done.status).toBe("error");
     expect(done.error).toEqual({ code: "query_timeout", params: {} });
   });
-});
 
-describe("averages", () => {
-  test("an average is the sum over the rows, and none over no rows", () => {
-    expect(getAverage(300, 4)).toBe(75);
-    expect(getAverage(0, 0)).toBeNull();
-    expect(listAverages({ total: 30, number: 3 }, 3)).toEqual({
-      total: 10,
-      number: 1,
+  test("a third level is picked under the second, and None at a level drops the levels under it", () => {
+    const two: QueryState = { ...BASE, group: ["status", "region"] };
+    const availability = listAvailability(NESTED_DEF, two, contextOf());
+    expect(availability.subgroups).toEqual([
+      ["region", "name", "note"],
+      ["name", "note"],
+    ]);
+    const three = applyAction(
+      NESTED_DEF,
+      two,
+      { type: "setSubgroup", field: "name", level: 2 },
+      contextOf(),
+    );
+    expect(three.group).toEqual(["status", "region", "name"]);
+    expect(
+      listAvailability(NESTED_DEF, three, contextOf()).subgroups,
+    ).toHaveLength(2);
+    expect(
+      applyAction(
+        NESTED_DEF,
+        three,
+        { type: "setSubgroup", field: "note", level: 1 },
+        contextOf(),
+      ).group,
+    ).toEqual(["status", "note", "name"]);
+    expect(
+      applyAction(
+        NESTED_DEF,
+        three,
+        { type: "setSubgroup", field: null, level: 1 },
+        contextOf(),
+      ).group,
+    ).toEqual(["status"]);
+    expect(
+      applyAction(
+        NESTED_DEF,
+        { ...BASE, group: ["status"] },
+        { type: "setSubgroup", field: "name", level: 2 },
+        contextOf(),
+      ).group,
+    ).toEqual(["status"]);
+    expect(
+      listFilterChips(NESTED_DEF, three, TEST_FORMAT)
+        .filter((chip) => chip.type === "group")
+        .map((chip) => chip.id),
+    ).toEqual(["group", "subgroup-1", "subgroup-2"]);
+  });
+
+  test("three levels expand one request at a time down to a leaf's rows", async () => {
+    const source = createMemoryDataSource(NESTED_DEF, ROWS);
+    const asked: QueryState[] = [];
+    const fetchGroups = source.fetchGroups;
+    source.fetchGroups = (query, signal) => {
+      asked.push(query);
+      return fetchGroups(query, signal);
+    };
+    const pages: QueryState[] = [];
+    const fetchPage = source.fetchPage;
+    source.fetchPage = (query, size, signal) => {
+      pages.push(query);
+      return fetchPage(query, size, signal);
+    };
+    const groupStore = createGroupStore(NESTED_DEF, source, {
+      ...BASE,
+      group: ["status", "region", "name"],
     });
-    expect(listAverages({ total: 0 }, 0)).toEqual({ total: null });
-    expect(listAverages(null, 3)).toBeNull();
+    groupStore.subscribe(() => undefined);
+    await settle();
+    expect(asked).toHaveLength(1);
+    groupStore.toggle(toGroupKey(["open"], 3));
+    await settle();
+    expect(asked).toHaveLength(2);
+    expect(asked[1].group).toEqual(["region", "name"]);
+    groupStore.toggle(toGroupKey(["open", "north"], 3));
+    await settle();
+    expect(asked).toHaveLength(3);
+    expect(asked[2].group).toEqual(["name"]);
+    expect(asked[2].filters).toEqual([
+      { field: "status", op: "in", values: ["open"] },
+      { field: "region", op: "in", values: ["north"] },
+    ]);
+    const north = groupStore.getState().groups[0].children?.[0];
+    const [leaf] = north?.children ?? [];
+    expect(leaf.path).toHaveLength(3);
+    expect(pages).toHaveLength(0);
+    groupStore.toggle(leaf.key);
+    await settle();
+    expect(asked).toHaveLength(3);
+    expect(pages).toHaveLength(1);
+    const loaded = groupStore.getState().groups[0].children?.[0].children?.[0];
+    expect(loaded?.rows).toHaveLength(1);
+    expect(loaded?.rows[0].name).toBe(leaf.header.value);
   });
 });

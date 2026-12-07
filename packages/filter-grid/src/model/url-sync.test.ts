@@ -75,10 +75,25 @@ describe("createUrlSync", () => {
     ]);
   });
 
-  test("the search is written as a replace", () => {
+  test("a typing run writes the search as one push, then replaces it", () => {
     const { store, written } = createHarness();
+    store.dispatch({ type: "setSearch", value: "acm" });
     store.dispatch({ type: "setSearch", value: "acme" });
-    expect(written.map((item) => item.history)).toEqual(["replace"]);
+    expect(written.map((item) => item.history)).toEqual(["push", "replace"]);
+  });
+
+  test("the echo of its own write keeps a typing run going, and a navigation to another query ends it", () => {
+    const { store, written, sync } = createHarness();
+    store.dispatch({ type: "setSearch", value: "acm" });
+    sync.navigate(written[0].queryString);
+    store.dispatch({ type: "setSearch", value: "acme" });
+    sync.navigate("");
+    store.dispatch({ type: "setSearch", value: "lerato" });
+    expect(written.map((item) => item.history)).toEqual([
+      "push",
+      "replace",
+      "push",
+    ]);
   });
 
   test("the URL catching up with the store is an echo: nothing is replaced or written", () => {

@@ -3,7 +3,6 @@ import { Suspense } from "react";
 import { listGridCapabilities } from "@kikstart/filter-grid";
 
 import { ByKikstart, SiteBrand } from "@/lib/site-brand";
-import { GridTools } from "@/lib/demo-grid";
 import { WorkspaceParts } from "@/lib/workspace-parts";
 import { WorkspaceSkeleton } from "@/lib/workspace-skeleton";
 
@@ -33,11 +32,7 @@ export function FeaturesWorkspace() {
       <Suspense fallback={<FeaturesFallback />}>
         <FeaturesQueryProvider>
           <FeatureGuide />
-          <WorkspaceParts
-            facetFields={TASK_FACET_FIELDS}
-            phoneLayout={null}
-            tools={<GridTools />}
-          >
+          <WorkspaceParts facetFields={TASK_FACET_FIELDS} phoneLayout={null}>
             <FeaturesView />
           </WorkspaceParts>
         </FeaturesQueryProvider>

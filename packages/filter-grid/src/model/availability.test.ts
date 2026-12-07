@@ -111,7 +111,7 @@ describe("a server grid", () => {
       applyAction(
         DEF,
         grouped,
-        { type: "setSubgroup", field: "code" },
+        { type: "setSubgroup", field: "code", level: 1 },
         CAPABILITIES,
       ).group,
     ).toEqual(["status", "code"]);

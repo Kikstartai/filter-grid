@@ -133,6 +133,35 @@ describe("column state", () => {
     ]);
   });
 
+  test("a column is laid out no narrower than its floor, capped at the widest column, and a pinned floor moves the next offset", () => {
+    const pinned = columns.map((column) =>
+      column.key === "number" || column.key === "name"
+        ? { ...column, pinned: true, width: 100 }
+        : column,
+    );
+    const layout = layoutColumns(TEST_FIELDS, pinned, {
+      number: 140,
+      name: 10,
+      total: 9999,
+    });
+    const placed = (key: string) =>
+      layout.find((column) => column.field.key === key);
+    expect(placed("number")).toMatchObject({
+      width: 140,
+      minWidth: 140,
+      start: 0,
+    });
+    expect(placed("name")).toMatchObject({
+      width: 100,
+      minWidth: COLUMN_MIN_WIDTH,
+      start: 140,
+    });
+    expect(placed("total")).toMatchObject({
+      width: COLUMN_MAX_WIDTH,
+      minWidth: COLUMN_MAX_WIDTH,
+    });
+  });
+
   test("the store saves through the host function after a restore", async () => {
     const saved: ColumnState[][] = [];
     const store = createColumnStore(TEST_FIELDS, {

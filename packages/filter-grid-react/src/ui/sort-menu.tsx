@@ -15,6 +15,8 @@ import {
 
 import {
   getFieldLabel,
+  isDefaultSort,
+  listGroupLevelFields,
   listOfferedSorts,
   type BaseFieldDef,
   type Sort,
@@ -41,6 +43,7 @@ import { useFormat } from "./messages.tsx";
 
 const DIRECTIONS: SortDirection[] = ["asc", "desc"];
 const REMOVE_PREFIX = "remove:";
+const RESET_SORT = "reset-sort";
 
 function toEntryValue(sort: Sort): string {
   return `${sort.field}:${sort.direction}`;
@@ -155,6 +158,23 @@ function SortChoices({ fields, sorts }: SortChoicesProps) {
   );
 }
 
+export function DefaultSortItem() {
+  const format = useFormat();
+  const { def } = useFilterGridMeta();
+  const query = useQueryState();
+  if (isDefaultSort(def, query.sort)) {
+    return null;
+  }
+  return (
+    <>
+      <MenuSeparator />
+      <MenuItem value={RESET_SORT} data-sort-reset="">
+        <bdi className="qg-menu-item-text">{format("default-sort")}</bdi>
+      </MenuItem>
+    </>
+  );
+}
+
 export function SortMenu() {
   const format = useFormat();
   const { def } = useFilterGridMeta();
@@ -170,6 +190,10 @@ export function SortMenu() {
   const extra = query.sort.length - 1;
   const entry = formatSortEntry(format, def, lead);
   const run = (value: string) => {
+    if (value === RESET_SORT) {
+      dispatch({ type: "resetSort" });
+      return;
+    }
     if (value.startsWith(REMOVE_PREFIX)) {
       dispatch({
         type: "removeSort",
@@ -200,6 +224,7 @@ export function SortMenu() {
       <MenuContent align="start" data-part="sort-menu">
         <SortedList sorts={query.sort} />
         <SortChoices fields={fields} sorts={query.sort} />
+        <DefaultSortItem />
       </MenuContent>
     </Menu>
   );
@@ -215,6 +240,7 @@ function readLevel(value: string, prefix: string): string | null {
 }
 
 interface GroupLevelProps {
+  level: number;
   prefix: string;
   label: MessageKey;
   value: string | null;
@@ -225,6 +251,7 @@ interface GroupLevelProps {
 }
 
 function GroupLevel({
+  level,
   prefix,
   label,
   value,
@@ -243,7 +270,12 @@ function GroupLevel({
       <MenuGroupLabel>
         <bdi>{format(label)}</bdi>
       </MenuGroupLabel>
-      <MenuRadioItem value={prefix} closeOnSelect {...{ [marker]: "" }}>
+      <MenuRadioItem
+        value={prefix}
+        closeOnSelect
+        data-group-level={level}
+        {...{ [marker]: "" }}
+      >
         <MenuItemIndicator />
         <bdi className="qg-menu-item-text">{format("group-none")}</bdi>
       </MenuRadioItem>
@@ -253,6 +285,7 @@ function GroupLevel({
           value={prefix + key}
           disabled={!available.includes(key) && value !== key}
           closeOnSelect
+          data-group-level={level}
           {...{ [marker]: key }}
         >
           <MenuItemIndicator />
@@ -264,30 +297,36 @@ function GroupLevel({
 }
 
 interface ThenGroupMenuProps {
-  lead: string | null;
-  second: string | null;
+  level: number;
 }
 
-function ThenGroupMenu({ lead, second }: ThenGroupMenuProps) {
+function ThenGroupMenu({ level }: ThenGroupMenuProps) {
+  const query = useQueryState();
   const capabilities = useCapabilities();
   const availability = useAvailability();
   const { dispatch } = useFilterGridActions();
-  const fields = capabilities.groupFields.filter((key) => key !== lead);
-  if (lead === null || fields.length === 0) {
+  const fields = listGroupLevelFields(
+    capabilities.groupFields,
+    query.group,
+    level,
+  );
+  if (fields.length === 0) {
     return null;
   }
   return (
     <>
       <MenuSeparator />
       <GroupLevel
-        prefix={THEN_PREFIX}
+        level={level}
+        prefix={`${THEN_PREFIX}${level}:`}
         label="then-by"
-        value={second}
+        value={query.group[level] ?? null}
         fields={fields}
-        available={availability.subgroups}
+        available={availability.subgroups[level - 1] ?? []}
         marker="data-subgroup-entry"
-        onPick={(field) => dispatch({ type: "setSubgroup", field })}
+        onPick={(field) => dispatch({ type: "setSubgroup", field, level })}
       />
+      <ThenGroupMenu level={level + 1} />
     </>
   );
 }
@@ -300,12 +339,15 @@ function GroupButton() {
   const availability = useAvailability();
   const reason = useEditLock();
   const { dispatch } = useFilterGridActions();
-  const [lead = null, second = null] = query.group;
-  const text = format("group-button", {
-    count: query.group.length,
-    label: lead === null ? "" : getFieldLabel(def, lead),
-    then: second === null ? "" : getFieldLabel(def, second),
-  });
+  const [lead = null] = query.group;
+  const [first = "", ...rest] = query.group.map((key) =>
+    getFieldLabel(def, key),
+  );
+  const path = rest.reduce(
+    (joined, label) => format("group-path", { path: joined, label }),
+    first,
+  );
+  const text = format("group-button", { count: query.group.length, path });
   return (
     <Menu>
       <MenuTrigger
@@ -321,6 +363,7 @@ function GroupButton() {
       </MenuTrigger>
       <MenuContent align="start" data-part="group-menu">
         <GroupLevel
+          level={0}
           prefix={GROUP_PREFIX}
           label="group-by"
           value={lead}
@@ -329,7 +372,7 @@ function GroupButton() {
           marker="data-group-entry"
           onPick={(field) => dispatch({ type: "setGroup", field })}
         />
-        <ThenGroupMenu lead={lead} second={second} />
+        <ThenGroupMenu level={1} />
       </MenuContent>
     </Menu>
   );

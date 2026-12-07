@@ -148,15 +148,38 @@ function SectionBody({ children }: FilterBodyPartProps) {
   );
 }
 
-function SidebarSection(props: SidebarSectionProps) {
-  const { filter, field, active } = props.shown;
+function SectionClear(props: SidebarSectionProps) {
   return (
-    <Collapsible
-      defaultOpen
-      className="qg-sidebar-section"
-      data-section={filter.field}
-      data-active={active ? "" : undefined}
-    >
+    <ShownFilterRemove
+      {...props}
+      marker={{ "data-section-clear": props.shown.filter.field }}
+    />
+  );
+}
+
+function toSectionMarkers({ filter, active }: ShownFilter) {
+  return {
+    className: "qg-sidebar-section",
+    "data-section": filter.field,
+    "data-active": active ? "" : undefined,
+  };
+}
+
+function SidebarSection(props: SidebarSectionProps) {
+  const { filter, field } = props.shown;
+  if (filter.control === "switch") {
+    return (
+      <div {...toSectionMarkers(props.shown)}>
+        <FieldFilter
+          field={field}
+          def={filter}
+          actions={<SectionClear {...props} />}
+        />
+      </div>
+    );
+  }
+  return (
+    <Collapsible defaultOpen {...toSectionMarkers(props.shown)}>
       <FieldFilter
         field={field}
         def={filter}
@@ -168,12 +191,7 @@ function SidebarSection(props: SidebarSectionProps) {
             <bdi>{filter.label}</bdi>
           </CollapsibleTrigger>
         }
-        actions={
-          <ShownFilterRemove
-            {...props}
-            marker={{ "data-section-clear": filter.field }}
-          />
-        }
+        actions={<SectionClear {...props} />}
         Body={SectionBody}
       />
     </Collapsible>

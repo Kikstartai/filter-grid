@@ -12,11 +12,7 @@ import {
 
 import type { BaseFieldDef, SortDirection } from "@kikstart/filter-grid";
 
-import {
-  COLUMN_MAX_WIDTH,
-  COLUMN_MIN_WIDTH,
-  type GridColumn,
-} from "@kikstart/filter-grid";
+import { COLUMN_MAX_WIDTH, type GridColumn } from "@kikstart/filter-grid";
 import {
   createColumnResizer,
   HEADER_HEIGHT,
@@ -175,7 +171,7 @@ function ResizeHandle({ column, controls }: HeaderCellProps) {
       aria-orientation="vertical"
       aria-label={format("resize-column", { label: column.field.label })}
       aria-valuenow={column.width}
-      aria-valuemin={COLUMN_MIN_WIDTH}
+      aria-valuemin={column.minWidth}
       aria-valuemax={COLUMN_MAX_WIDTH}
       style={{ touchAction: "none" }}
       onPointerDown={(event) =>

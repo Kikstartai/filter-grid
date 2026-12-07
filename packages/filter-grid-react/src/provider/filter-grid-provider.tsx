@@ -187,6 +187,7 @@ function createGridStores(
     facet: createFacetStore(query, source, after),
     label: createLabelStore(query, source),
     columns,
+    floors: createStore<Record<string, number>>({}),
     views,
     selection: createSelectionStore(),
     sidebar: createPanelStore(
@@ -211,6 +212,7 @@ function createGridActions(
     dispatch: query.dispatch,
     loadMore: rows.loadMore,
     setLayout: query.setLayout,
+    endSearchRun: query.endSearchRun,
     setEdit: query.setEdit,
     rememberLabel: label.remember,
     loadOptions: (field, text, signal) =>

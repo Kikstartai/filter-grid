@@ -57,6 +57,7 @@ import {
   useFormat,
   useFormatProblem,
 } from "../ui/messages.tsx";
+import { resolveColumnFloors } from "../ui/column-floors.ts";
 import { useStoreValue } from "../ui/use-store-value.ts";
 import { encodeViewState } from "@kikstart/filter-grid";
 import {
@@ -250,9 +251,15 @@ export function useFilterChips(): LabelledChip[] {
 
 export function useColumns(): ColumnsModel {
   const { def } = useFilterGridMeta();
-  const { columns } = useFilterGridState();
+  const { columns, floors } = useFilterGridState();
   const state = useStoreValue(columns.subscribe, columns.getColumns);
-  return { state, layout: layoutColumns(def.fields, state), store: columns };
+  const measured = useStoreValue(floors.subscribe, floors.get);
+  const layout = layoutColumns(
+    def.fields,
+    state,
+    resolveColumnFloors(def.fields, measured),
+  );
+  return { state, layout, store: columns };
 }
 
 export function useSavedViews(): SavedViewsModel {

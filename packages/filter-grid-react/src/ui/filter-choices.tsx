@@ -236,35 +236,52 @@ export function ToggleEditor({
 
 const SWITCH_ON = "true";
 
-export function SwitchEditor({
+interface SwitchEditorProps extends EditorProps {
+  labelled?: boolean;
+}
+
+function SwitchControl({
   field,
   filter,
   disabled,
+  labelled,
   onFilterChange,
-}: EditorProps) {
+}: SwitchEditorProps) {
   const on =
     filter !== null &&
     "values" in filter &&
     filter.values.length === 1 &&
     filter.values[0] === SWITCH_ON;
   return (
-    <div className="qg-switch-row">
-      <Switch
-        aria-label={field.label}
-        checked={on}
-        disabled={disabled}
-        data-filter={field.key}
-        onCheckedChange={(checked: boolean) =>
-          onFilterChange(
-            checked
-              ? { field: field.key, op: "in", values: [SWITCH_ON] }
-              : null,
-          )
-        }
-      >
-        <SwitchThumb />
-      </Switch>
-    </div>
+    <Switch
+      aria-label={labelled ? field.label : undefined}
+      checked={on}
+      disabled={disabled}
+      data-filter={field.key}
+      onCheckedChange={(checked: boolean) =>
+        onFilterChange(
+          checked ? { field: field.key, op: "in", values: [SWITCH_ON] } : null,
+        )
+      }
+    >
+      <SwitchThumb />
+    </Switch>
+  );
+}
+
+export function SwitchEditor(props: SwitchEditorProps) {
+  if (props.labelled) {
+    return (
+      <div className="qg-switch-row">
+        <SwitchControl {...props} />
+      </div>
+    );
+  }
+  return (
+    <label className="qg-switch-row">
+      <bdi className="qg-filter-label">{props.field.label}</bdi>
+      <SwitchControl {...props} />
+    </label>
   );
 }
 

@@ -41,6 +41,7 @@ export interface FilterGridState {
   facet: FacetStore;
   label: LabelStore;
   columns: ColumnStore;
+  floors: Store<Record<string, number>>;
   views: SavedViewStore;
   selection: SelectionStore;
   board: Store<BoardStore | null>;
@@ -55,6 +56,7 @@ export interface FilterGridActions {
   dispatch: (action: QueryAction) => void;
   loadMore: () => void;
   setLayout: (layout: GridLayout, historyWrite?: HistoryWrite) => void;
+  endSearchRun: () => void;
   setEdit: (edit: boolean) => void;
   rememberLabel: (field: string, value: string, label: string) => void;
   loadOptions: (

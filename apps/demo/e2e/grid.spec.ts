@@ -42,14 +42,16 @@ async function offsets(
   }, selector);
 }
 
-test("resize by mouse", async ({ page }) => {
+test("resize by mouse, never narrower than the header label", async ({
+  page,
+}) => {
   await openGrid(page, "/orders");
   await expectWidth(page, "customer_name", 200);
   await dragBy(page, page.locator(CUSTOMER), 100);
   await expectWidth(page, "customer_name", 300);
   expect(await width(page, ".qg-cell[data-field=customer_name]")).toBe(300);
   await dragBy(page, page.locator(CUSTOMER), -180, { hold: true });
-  await expectWidth(page, "customer_name", 120);
+  await expectWidth(page, "customer_name", 140);
   await page.keyboard.press("Escape");
   await page.mouse.up();
   await expectWidth(page, "customer_name", 300);
@@ -74,10 +76,11 @@ test("resize by keyboard, and it persists", async ({ page }) => {
   await pressTimes(page, "Shift+ArrowRight", 7);
   await expectWidth(page, "customer_name", 600);
   await pressTimes(page, "Shift+ArrowLeft", 12);
-  await expectWidth(page, "customer_name", 60);
+  await expectWidth(page, "customer_name", 140);
+  await expect(handle).toHaveAttribute("aria-valuemin", "140");
   await handle.focus();
   await pressTimes(page, "Shift+ArrowRight", 4);
-  await expectWidth(page, "customer_name", 260);
+  await expectWidth(page, "customer_name", 340);
   await expect
     .poll(() =>
       page.evaluate(() => {
@@ -87,11 +90,11 @@ test("resize by keyboard, and it persists", async ({ page }) => {
         return stored.find((column) => column.key === "customer_name")?.width;
       }),
     )
-    .toBe(260);
+    .toBe(340);
   await page.reload();
   await expect(loaded(page)).toBeVisible();
-  await expectWidth(page, "customer_name", 260);
-  expect(await width(page, ".qg-cell[data-field=customer_name]")).toBe(260);
+  await expectWidth(page, "customer_name", 340);
+  expect(await width(page, ".qg-cell[data-field=customer_name]")).toBe(340);
 });
 
 test("resize while scrolled sideways keeps the pinned columns in place", async ({

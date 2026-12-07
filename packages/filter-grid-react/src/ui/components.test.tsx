@@ -9,6 +9,7 @@ import {
   defaultColumns,
   getLaneQueries,
   getField,
+  listGridFilters,
   SourceError,
   type BaseFieldDef,
   type BaseGridDef,
@@ -409,6 +410,38 @@ describe("each component mounts inside the provider", () => {
       fixture,
     );
     expect(filter).toContain("data-field-reason");
+    expect(filter).toMatch(
+      /aria-description="Leave Edit mode to change this\."[^>]*data-filter="note\.op"/,
+    );
+  });
+
+  test("a switch FieldFilter used alone is named by its own visible label", () => {
+    const inStock = {
+      key: "in_stock",
+      label: "In stock only",
+      type: "boolean",
+    } as const;
+    const def: BaseGridDef = {
+      ...TEST_GRID_DEF,
+      fields: [...TEST_GRID_DEF.fields, inStock],
+      filters: [{ field: "in_stock", control: "switch" }],
+    };
+    const [filter] = listGridFilters(def);
+    const html = renderGrid(<FieldFilter field={inStock} def={filter} />, {
+      def,
+    });
+    expect(html).toMatch(
+      /<label[^>]*class="qg-switch-row"[^>]*><bdi class="qg-filter-label">In stock only<\/bdi><button[^>]*role="switch"/,
+    );
+    expect(html).not.toContain('aria-label="In stock only"');
+    expect(html.match(/In stock only/g)).toHaveLength(1);
+  });
+
+  test("a FieldFilter used alone shows its field's label", () => {
+    const html = renderGrid(
+      <FieldFilter field={fieldOf("note", TEST_GRID_DEF)} />,
+    );
+    expect(html).toContain('data-filter-label="note"');
   });
 
   test("each filter variant", () => {
@@ -764,18 +797,8 @@ describe("each component mounts inside the provider", () => {
     expect(live).toContain("2,001");
     expect(live).toContain('data-total="live"');
     expect(live).not.toContain("summed live");
-    expect(live).toContain('data-total-average="61728"');
-    expect(live).toContain("avg 617.28");
-    expect(live).toContain('title="Number average"');
-    expect(live).toContain("avg 1,000.5");
-    const empty = await renderLoaded(<TotalFooter />, {
-      def: TOTALS_DEF,
-      source: withTotals([
-        { field: "total", available: true, sum: 0, rows: 0 },
-        { field: "number", available: true, sum: 0, rows: 0 },
-      ]),
-    });
-    expect(empty).not.toContain("data-total-average");
+    expect(live).not.toContain("avg");
+    expect(live).not.toContain("average");
     const tooMany = { code: "too_many", params: {}, available: false as const };
     const refused = await renderLoaded(<TotalFooter />, {
       def: TOTALS_DEF,

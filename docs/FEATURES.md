@@ -17,8 +17,7 @@ The library owns no data access. A client grid is given rows and does everything
 - **Totals.** Sums of chosen number fields over every matching row, live.
 - **Facets.** Each value of a field with options, with its count and sums under the other filters, live; a list field's values filter but are never counted. Only the fields a panel shows are counted.
 - **Grouping.** Group the grid by a choice or text field the def's `groups` lists, up to 200 groups, with live counts and sums; a server grid counts, orders and keeps the largest groups in the database.
-- **Two-level grouping.** Group by two fields, such as Status then Channel; the first level is one live read, and expanding a group reads its second level in one request.
-- **Averages.** Every total also shows its average, the sum over the row count, in the totals row and in every group header; money stays money.
+- **Three-level grouping.** Group by up to three fields, such as Status, then Channel, then Region; the first level is one live read, and expanding a group reads its next level in one request.
 - **Scope.** The application can fix filters the user neither sees nor removes (a folder, the Bin), applied to every read.
 - **Live updates. Planned, deferred.** An optional change feed on the data source, by polling or server-sent events as the application chooses, that patches the loaded rows and refreshes the counts; it matters most for lanes several people use at once.
 
@@ -53,7 +52,7 @@ The library owns no data access. A client grid is given rows and does everything
 
 - **Header sort.** Click a column the def's `sorts` names to sort by it.
 - **Up to three columns.** Shift+click adds a column, turns it, then removes it; the header shows the direction and the column's place.
-- **Sort button.** Lists each field in the def's `sorts` in both directions; picking one sorts by it alone. With several columns sorted it lists them, each removable.
+- **Sort button.** Lists each field in the def's `sorts` in both directions; picking one sorts by it alone. With several columns sorted it lists them, each removable, and Default sort returns to the def's default sort.
 - **Default order.** One to three columns; Reset and every fallback return to it.
 - **Stable order.** Core always adds the row key as the last sort column, so ties break the same way in every source (`listOrderKeys`).
 - **Manual order.** Sort by the order users drag rows into (see Rows).
@@ -67,7 +66,7 @@ The library owns no data access. A client grid is given rows and does everything
 - **Endless scroll.** Rows render virtualised and the next page loads as you scroll.
 - **Keyboard cells.** Arrows, Home, End and Page keys move between cells; Shift selects a range; copy puts it on the clipboard as tab-separated text, even across rows out of view.
 - **Totals row.** A sticky row at the foot of the grid shows each total under its column.
-- **Group rows.** Group headers, the rows of open groups and a Load more per group share the one scrolling list; a closed group loads nothing. A second level is indented under its parent, and each level opens and closes on its own.
+- **Group rows.** Group headers, the rows of open groups and a Load more per group share the one scrolling list; a closed group loads nothing. Each deeper level is indented under its parent and opens and closes on its own. A Group column leads the table: a group row shows its label and count there and each total field's sum in that field's own column.
 - **Status.** Shows the rows loaded and in how many pages, and any load error in place.
 - **Rearrangeable parts.** The toolbar, status, columns menu, selection bar, body and totals can be placed by the application.
 
@@ -152,7 +151,7 @@ Text cells edit today. The design, the keys and the plan for the other editors a
 ## State
 
 - **Shareable URL.** Filters, Match any, search, sort, group, layout and position are in the URL.
-- **Back and Forward.** Step through deliberate changes; search terms replace the current entry instead of piling up.
+- **Back and Forward.** Step through deliberate changes; a run of typing in the search is one entry, however often the typing pauses, so Back never lands on a half-typed word.
 - **Safe URLs.** A URL the def cannot hold is rewritten to the default query.
 - **Two grids on a page.** Each takes its own URL prefix.
 - **No URL.** A grid can start from a fixed query string and leave the address bar alone.

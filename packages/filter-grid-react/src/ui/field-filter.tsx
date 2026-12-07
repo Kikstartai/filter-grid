@@ -8,7 +8,7 @@ import {
   MenuRadioItem,
   MenuTrigger,
 } from "@ui-sdk/react/menu";
-import { useState, type ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 
 import {
   convertFilter,
@@ -102,6 +102,7 @@ interface FilterFrameProps extends ControlState, FrameLayout {
 
 interface ListEditorProps extends EditorProps {
   filterDef?: GridFilter;
+  labelled?: boolean;
   ops: FilterOpOption[];
   loadOptions?: LoadOptions;
   valueLabels?: Record<string, string>;
@@ -180,8 +181,11 @@ function OneEditor(props: EditorProps) {
 }
 
 function ValueEditor(props: ListEditorProps) {
-  if (props.filterDef?.control === "switch") {
+  if (props.filterDef?.control === "switch" && props.labelled) {
     return <SwitchEditor {...props} />;
+  }
+  if (props.filterDef?.control === "switch") {
+    return null;
   }
   if (props.filterDef?.control === "slider") {
     return <SliderEditor {...props} filterDef={props.filterDef} />;
@@ -218,7 +222,7 @@ function OpReason({ item }: { item: FilterOpOption }) {
   );
 }
 
-function OpMenu({ field, ops, op, disabled, onOpChange }: OpMenuProps) {
+function OpMenu({ field, ops, op, disabled, reason, onOpChange }: OpMenuProps) {
   const format = useFormat();
   if (ops.length < 2) {
     return null;
@@ -233,6 +237,9 @@ function OpMenu({ field, ops, op, disabled, onOpChange }: OpMenuProps) {
           op: opLabel,
         })}
         disabled={disabled}
+        focusableWhenDisabled
+        title={reason ?? undefined}
+        aria-description={reason ?? undefined}
         data-filter={`${field.key}.op`}
         data-op={op}
       >
@@ -271,29 +278,22 @@ function OpMenu({ field, ops, op, disabled, onOpChange }: OpMenuProps) {
   );
 }
 
-interface FilterBodyProps {
-  Body: FieldFilterProps["Body"];
-  reason?: string | null;
-  children: ReactNode;
+interface FilterHeadingProps {
+  head: ReactNode;
+  editor: ListEditorProps;
 }
 
-function FilterBodyInner({ reason, children }: FilterBodyProps) {
-  return (
-    <div className="qg-filter-body" title={reason ?? undefined}>
-      {children}
-    </div>
-  );
-}
-
-function FilterBody(props: FilterBodyProps) {
-  const { Body } = props;
-  if (!Body) {
-    return <FilterBodyInner {...props} />;
+function FilterHeading({ head, editor }: FilterHeadingProps) {
+  if (head !== undefined) {
+    return head;
+  }
+  if (editor.filterDef?.control === "switch") {
+    return <SwitchEditor {...editor} />;
   }
   return (
-    <Body>
-      <FilterBodyInner {...props} />
-    </Body>
+    <bdi className="qg-filter-label" data-filter-label={editor.field.key}>
+      {editor.field.label}
+    </bdi>
   );
 }
 
@@ -315,6 +315,20 @@ function FilterFrame(props: FilterFrameProps) {
       onFilterChange(convertFilter(filter, next));
     }
   };
+  const editor: ListEditorProps = {
+    field,
+    op,
+    ops: listed,
+    filter,
+    filterDef: props.filterDef,
+    disabled: disabled || (current?.disabled === true && filter === null),
+    loadOptions: props.loadOptions,
+    valueLabels: props.valueLabels,
+    onOptionPick: props.onOptionPick,
+    labelled: props.head !== undefined,
+    onFilterChange,
+  };
+  const BodyPart = props.Body ?? Fragment;
   return (
     <div
       className="qg-filter-control"
@@ -324,31 +338,23 @@ function FilterFrame(props: FilterFrameProps) {
       data-unavailable={disabled ? "" : undefined}
     >
       <div className="qg-filter-head" data-filter-head={field.key}>
-        {props.head}
+        <FilterHeading head={props.head} editor={editor} />
         <OpMenu
           field={field}
           ops={listed}
           op={op}
           disabled={disabled}
+          reason={reason}
           onOpChange={chooseOp}
         />
         {props.actions}
       </div>
-      <FilterBody Body={props.Body} reason={reason}>
-        <ValueEditor
-          field={field}
-          op={op}
-          ops={listed}
-          filter={filter}
-          filterDef={props.filterDef}
-          disabled={disabled || (current?.disabled === true && filter === null)}
-          loadOptions={props.loadOptions}
-          valueLabels={props.valueLabels}
-          onOptionPick={props.onOptionPick}
-          onFilterChange={onFilterChange}
-        />
-        <FieldReason reason={reason} />
-      </FilterBody>
+      <BodyPart>
+        <div className="qg-filter-body" title={reason ?? undefined}>
+          <ValueEditor {...editor} />
+        </div>
+      </BodyPart>
+      <FieldReason reason={reason} />
     </div>
   );
 }
@@ -462,12 +468,20 @@ function LookupFieldFilter({
   );
 }
 
-export function FieldFilter(props: FieldFilterProps) {
+export function useFilterOffered(
+  field: BaseFieldDef,
+  def?: GridFilter,
+): boolean {
   const { source } = useFilterGridMeta();
+  return isFilterOffered(field, source.features, def);
+}
+
+export function FieldFilter(props: FieldFilterProps) {
+  const offered = useFilterOffered(props.field, props.def);
   const field = props.def
     ? resolveFilterField(props.field, props.def)
     : props.field;
-  if (!isFilterOffered(props.field, source.features, props.def)) {
+  if (!offered) {
     return null;
   }
   if (isLookupField(field, props.def?.control)) {

@@ -134,6 +134,18 @@ test("the bar holds the search on its own row above Sort", async ({ page }) => {
   await expectNoSidewaysScroll(page);
 });
 
+test("at 320px the toolbar search shrinks to the bar, never the desktop's 13rem", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await openList(page, "/orders");
+  const search = await box(page, "[data-part=filter-bar] [data-type=search]");
+  const whole = await box(page, "[data-part=filter-bar]");
+  expect(search.width).toBeGreaterThanOrEqual(whole.width - 1);
+  expect(search.width).toBeLessThanOrEqual(320);
+  await expectNoSidewaysScroll(page);
+});
+
 test("the pills keep every filter on one scrolling row", async ({ page }) => {
   await open(page, "/restyled");
   await expect(pills(page).locator('[data-pill="status_code"]')).toBeVisible();

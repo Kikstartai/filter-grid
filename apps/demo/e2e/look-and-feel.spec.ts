@@ -2,12 +2,15 @@ import type { Page } from "@playwright/test";
 
 import {
   expect,
+  expectCount,
   filterPanel,
   groupButton,
   openGrid,
+  ORDERS_ROWS_PATH,
   pills,
   sortButton,
   test,
+  watchUrl,
 } from "./fixtures";
 
 const pill = (page: Page, field: string) =>
@@ -162,6 +165,48 @@ test.describe("the Sort button and the header", () => {
   });
 });
 
+test.describe("Default sort", () => {
+  test("after a second sort, Default sort puts back the def's sort", async ({
+    page,
+  }) => {
+    await openGrid(page, "/orders");
+    await sortButton(page).click();
+    await expect(page.locator("[data-sort-reset]")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await headerSort(page, "total").click({ modifiers: ["Shift"] });
+    await expect.poll(() => sortParam(page)).toBe("created_at.desc,total.desc");
+    await sortButton(page).click();
+    await page.locator("[data-sort-reset]").click();
+    await expect.poll(() => sortParam(page)).toBeNull();
+    await expect(headerSort(page, "created_at")).toHaveAttribute(
+      "data-sorted",
+      "desc",
+    );
+    await expect(sortButton(page).locator("[data-sort-more]")).toHaveCount(0);
+  });
+
+  for (const width of [800, 375]) {
+    test(`at ${width}px the Default sort item is not clipped`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await openGrid(
+        page,
+        "/orders?layout=table&sort=created_at.desc,total.asc",
+      );
+      await sortButton(page).click();
+      const item = page.locator("[data-sort-reset]");
+      await item.scrollIntoViewIfNeeded();
+      await expect(item).toBeInViewport({ ratio: 1 });
+      const text = item.locator("bdi");
+      await expect(text).toHaveText("Default sort");
+      expect(
+        await text.evaluate((node) => node.scrollWidth <= node.clientWidth),
+      ).toBe(true);
+    });
+  }
+});
+
 test.describe("the Group button", () => {
   test("journey 4: group by Status, then by Region, and the List layout has no Group button", async ({
     page,
@@ -172,7 +217,9 @@ test.describe("the Group button", () => {
     await page.locator('[data-group-entry="status_code"]').click();
     await expect(groupButton(page)).toHaveText("Group: Status");
     await groupButton(page).click();
-    await page.locator('[data-subgroup-entry="region"]').click();
+    await page
+      .locator('[data-group-level="1"][data-subgroup-entry="region"]')
+      .click();
     await expect(groupButton(page)).toHaveText("Group: Status › Region");
     await expect(page).toHaveURL(
       /group=status_code%2Cregion|group=status_code,region/,
@@ -183,16 +230,26 @@ test.describe("the Group button", () => {
     await expect(groupButton(page)).toHaveCount(0);
   });
 
-  test("the header's Group by this column replaces the first level", async ({
+  test("the header's Group by Region replaces the first level", async ({
     page,
   }) => {
     await openGrid(page, "/orders?group=status_code");
     await page.locator('[data-header="region"]').hover();
     await page.locator('[data-header-menu="region"]').click();
     await page
-      .locator('[data-part=header-menu] [data-header-menu-item="group"]')
+      .locator("[data-part=header-menu]")
+      .getByRole("menuitem", { name: "Group by Region" })
       .click();
     await expect(groupButton(page)).toHaveText("Group: Region");
+  });
+
+  test("the Channel header menu offers Group by Channel", async ({ page }) => {
+    await openGrid(page, "/orders");
+    await page.locator('[data-header="channel"]').hover();
+    await page.locator('[data-header-menu="channel"]').click();
+    await expect(
+      page.locator('[data-part=header-menu] [data-header-menu-item="group"]'),
+    ).toHaveText("Group by Channel");
   });
 
   test("a filtered column shows its filter icon, which opens the same filter", async ({
@@ -207,27 +264,40 @@ test.describe("the Group button", () => {
   });
 });
 
-test.describe("tall rows on /orders", () => {
-  test("a row is taller than one line only where its wrapped note needs the room", async ({
-    page,
-  }) => {
+test.describe("row height on /orders", () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test("every row in the first page is one line tall", async ({ page }) => {
     await openGrid(page, "/orders");
-    const rows = await page.evaluate(() =>
-      [...document.querySelectorAll(".qg-row")].slice(0, 30).map((row) => {
-        const note = row.querySelector<HTMLElement>('[data-field="note"]');
-        const inner = note?.firstElementChild as HTMLElement | null;
-        return {
-          height: Math.round(row.getBoundingClientRect().height),
-          wrapped: note?.hasAttribute("data-wrap") ?? false,
-          note: Math.round(inner?.getBoundingClientRect().height ?? 0),
-        };
-      }),
+    const heights = await page.evaluate(() =>
+      [...document.querySelectorAll(".qg-row")].map(
+        (row) => row.getBoundingClientRect().height,
+      ),
     );
-    const base = Math.min(...rows.map((row) => row.height));
-    for (const row of rows.filter((item) => item.height > base + 2)) {
-      expect(row.wrapped).toBe(true);
-      expect(row.note).toBeGreaterThan(base / 2);
+    expect(heights.length).toBeGreaterThan(5);
+    const [first] = heights;
+    for (const height of heights) {
+      expect(Math.abs(height - first)).toBeLessThanOrEqual(1);
     }
+  });
+
+  test("a cut-off note shows its full text on hover", async ({ page }) => {
+    await openGrid(page, "/orders");
+    const notes = page.locator('.qg-row [data-field="note"]');
+    const index = await notes.evaluateAll((all) =>
+      all.findIndex((el) =>
+        [el, ...el.querySelectorAll("*")].some(
+          (inner) => inner.scrollWidth > inner.clientWidth + 1,
+        ),
+      ),
+    );
+    expect(index).toBeGreaterThanOrEqual(0);
+    const cut = notes.nth(index);
+    const full = (await cut.textContent())?.trim() ?? "";
+    await cut.hover();
+    const tooltip = page.locator("[data-part=cell-tooltip]");
+    await expect(tooltip).toBeVisible();
+    await expect(tooltip).toHaveText(full);
   });
 });
 
@@ -302,6 +372,34 @@ test.describe("a switch section", () => {
       page.getByRole("switch", { name: "In stock only" }),
     ).toHaveCount(1);
   });
+
+  test("clicking its text sets the filter, and it has no collapse trigger", async ({
+    page,
+  }) => {
+    await page.goto("/storefront");
+    const section = page.locator(
+      '[data-part=filter-sidebar]:visible [data-section="in_stock"]',
+    );
+    await expect(section.locator("[data-section-toggle]")).toHaveCount(0);
+    await section.getByText("In stock only", { exact: true }).click();
+    await expect(page).toHaveURL(/f\.in_stock\.in=true/);
+    await expect(
+      page.getByRole("switch", { name: "In stock only" }),
+    ).toBeChecked();
+    const clear = section.locator('[data-section-clear="in_stock"]');
+    await expect(clear).toBeVisible();
+    const [clearBox, switchBox] = await Promise.all([
+      clear.boundingBox(),
+      section.getByRole("switch").boundingBox(),
+    ]);
+    expect(
+      Math.abs(
+        clearBox!.y +
+          clearBox!.height / 2 -
+          (switchBox!.y + switchBox!.height / 2),
+      ),
+    ).toBeLessThanOrEqual(4);
+  });
 });
 
 test.describe("the orders toolbar", () => {
@@ -342,5 +440,128 @@ test.describe("the orders toolbar", () => {
         true,
       );
     }
+  });
+});
+
+test.describe("one clear button and a square header ring", () => {
+  test("the search shows only the library's Clear search, never the native cancel", async ({
+    page,
+  }) => {
+    await openGrid(page, "/orders");
+    const input = page.locator('[data-filter="search"]');
+    await input.fill("gift");
+    const hidden = await input.evaluate((el) =>
+      [...document.styleSheets]
+        .flatMap((sheet) => [...sheet.cssRules])
+        .filter((rule): rule is CSSStyleRule => rule instanceof CSSStyleRule)
+        .some((rule) => {
+          const [base, pseudo] = rule.selectorText.split("::");
+          return (
+            pseudo === "-webkit-search-cancel-button" &&
+            el.matches(base) &&
+            rule.style.display === "none"
+          );
+        }),
+    );
+    expect(hidden).toBe(true);
+    await expect(
+      page.getByRole("button", { name: "Clear search" }),
+    ).toHaveCount(1);
+  });
+
+  test("a header reached by keyboard has a square ring inside its cell", async ({
+    page,
+  }) => {
+    await openGrid(page, "/orders");
+    const total = page.locator('[data-header-sort="total"]');
+    await total.focus();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    await expect(total).toBeFocused();
+    const header = total;
+    const ring = await header.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return {
+        offset: parseFloat(style.outlineOffset),
+        width: parseFloat(style.outlineWidth),
+        radius: style.borderTopLeftRadius,
+        outline: style.outlineStyle,
+      };
+    });
+    expect(ring.outline).toBe("solid");
+    expect(ring.width).toBeGreaterThan(0);
+    expect(ring.offset).toBeLessThan(0);
+    expect(ring.radius).toBe("0px");
+  });
+});
+
+test.describe("search as you type", () => {
+  test("a pause applies the search with one rows request, and Back removes it whole", async ({
+    page,
+  }) => {
+    await openGrid(page, "/orders");
+    await page.waitForLoadState("networkidle");
+    const watched = await watchUrl(page, ORDERS_ROWS_PATH);
+    const input = page.locator('[data-filter="search"]');
+    await input.click();
+    await input.pressSequentially("mokini mandla", { delay: 40 });
+    await expectCount(page, 102);
+    await expect(page).toHaveURL(/[?&]q=mokini(\+|%20)mandla/);
+    await page.waitForLoadState("networkidle");
+    expect(watched.rows).toHaveLength(1);
+    expect(await watched.changes()).toHaveLength(1);
+    await page.goBack();
+    await expect(page).not.toHaveURL(/[?&]q=/);
+    await expect(input).toHaveValue("");
+  });
+
+  test("a pause mid-word applies the search, and Back skips the half-typed word", async ({
+    page,
+  }) => {
+    await openGrid(page, "/orders");
+    await page.waitForLoadState("networkidle");
+    const input = page.locator('[data-filter="search"]');
+    await input.click();
+    await input.pressSequentially("mok");
+    await page.waitForTimeout(600);
+    await expect(page).toHaveURL(/[?&]q=mok$/);
+    await input.pressSequentially("ini mandla");
+    await page.waitForTimeout(600);
+    await expect(page).toHaveURL(/[?&]q=mokini(\+|%20)mandla$/);
+    await page.goBack();
+    await expect(page).not.toHaveURL(/[?&]q=/);
+    await expect(input).toHaveValue("");
+  });
+
+  test("clearing an applied search is its own entry, so Back brings the search back", async ({
+    page,
+  }) => {
+    await openGrid(page, "/orders");
+    await page.waitForLoadState("networkidle");
+    const input = page.locator('[data-filter="search"]');
+    await input.click();
+    await input.pressSequentially("mokini");
+    await expect(page).toHaveURL(/[?&]q=mokini$/);
+    await page.locator('[data-filter-clear="search"]').click();
+    await expect(page).not.toHaveURL(/[?&]q=/);
+    await page.goBack();
+    await expect(page).toHaveURL(/[?&]q=mokini$/);
+    await expect(input).toHaveValue("mokini");
+  });
+
+  test("a search too short shows the hint and sends nothing, and emptying the box clears at once", async ({
+    page,
+  }) => {
+    await openGrid(page, "/orders?q=mokini");
+    await page.waitForLoadState("networkidle");
+    const watched = await watchUrl(page, ORDERS_ROWS_PATH);
+    const input = page.locator('[data-filter="search"]');
+    await input.fill("");
+    await expect(page).not.toHaveURL(/[?&]q=/);
+    await input.pressSequentially("m");
+    await expect(page.locator("[data-search-hint]")).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    expect(watched.rows).toHaveLength(1);
+    await expect(page).not.toHaveURL(/[?&]q=/);
   });
 });

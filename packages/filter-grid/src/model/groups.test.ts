@@ -661,7 +661,6 @@ describe("the grouped row list", () => {
         count: 1,
         sums: null,
       },
-      averages: null,
       children: null,
       truncated: false,
       expanded: false,

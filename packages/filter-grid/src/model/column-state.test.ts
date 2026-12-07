@@ -133,22 +133,22 @@ describe("column state", () => {
     ]);
   });
 
-  test("a column is laid out no narrower than its floor, and a pinned floor moves the next offset", () => {
+  test("a column is laid out no narrower than its floor, capped at the widest column, and a pinned floor moves the next offset", () => {
     const pinned = columns.map((column) =>
-      column.key === "number"
+      column.key === "number" || column.key === "name"
         ? { ...column, pinned: true, width: 100 }
         : column,
     );
     const layout = layoutColumns(TEST_FIELDS, pinned, {
       number: 140,
       name: 10,
+      total: 9999,
     });
-    const number = layout.find((column) => column.field.key === "number");
-    const name = layout.find((column) => column.field.key === "name");
-    const nameWidth = pinned.find((column) => column.key === "name")?.width;
-    expect(number?.width).toBe(140);
-    expect(name?.width).toBe(nameWidth);
-    expect(layout.filter((column) => column.pinned).at(-1)?.start).toBe(0);
+    const placed = (key: string) =>
+      layout.find((column) => column.field.key === key);
+    expect(placed("number")).toMatchObject({ width: 140, start: 0 });
+    expect(placed("name")).toMatchObject({ width: 100, start: 140 });
+    expect(placed("total")?.width).toBe(COLUMN_MAX_WIDTH);
   });
 
   test("the store saves through the host function after a restore", async () => {

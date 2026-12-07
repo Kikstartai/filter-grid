@@ -152,7 +152,6 @@ export function reorderColumns(
   );
 }
 
-// A floor is the width a column's header label or sums need, measured by the browser; a column is never laid out narrower.
 export function layoutColumns<F extends BaseFieldDef>(
   fields: F[],
   columns: ColumnState[],
@@ -169,7 +168,8 @@ export function layoutColumns<F extends BaseFieldDef>(
     if (!field) {
       return [];
     }
-    const width = Math.max(column.width, floors[column.key] ?? 0);
+    const floor = Math.min(floors[column.key] ?? 0, COLUMN_MAX_WIDTH);
+    const width = Math.max(column.width, floor);
     const placed = {
       field,
       width,

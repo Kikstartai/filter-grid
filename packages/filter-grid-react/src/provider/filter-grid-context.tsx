@@ -39,6 +39,7 @@ export interface FilterGridState {
   facet: FacetStore;
   label: LabelStore;
   columns: ColumnStore;
+  floors: Store<Record<string, number>>;
   views: SavedViewStore;
   selection: SelectionStore;
   board: Store<BoardStore | null>;

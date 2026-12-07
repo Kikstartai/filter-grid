@@ -454,14 +454,26 @@ test.describe("three group levels on the orders grid", () => {
       const cut = await scroller(page).evaluate((root) =>
         [
           ...root.querySelectorAll<HTMLElement>(
-            "[data-header] .qg-header-label, .qg-total-row [data-total-field]",
+            "[data-header] .qg-header-label, .qg-total-row [data-total-field], [data-total-field] .qg-total-value",
           ),
         ]
-          .filter((element) => element.scrollWidth > element.clientWidth)
+          .filter((element) => {
+            const cell = element.closest<HTMLElement>(
+              "[data-header], .qg-cell",
+            );
+            const inner = element.getBoundingClientRect();
+            const outer = cell?.getBoundingClientRect();
+            return (
+              element.scrollWidth > element.clientWidth ||
+              !outer ||
+              inner.right > outer.right + 1 ||
+              inner.left < outer.left - 1
+            );
+          })
           .map(
             (element) =>
               element.closest<HTMLElement>("[data-header]")?.dataset.header ??
-              `total:${element.dataset.totalField}`,
+              `total:${element.closest<HTMLElement>("[data-total-field]")?.dataset.totalField}`,
           ),
       );
       expect(cut).toEqual([]);

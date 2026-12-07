@@ -174,6 +174,7 @@ function createGridStores(
     facet: createFacetStore(query, source, after),
     label: createLabelStore(query, source),
     columns,
+    floors: createStore<Record<string, number>>({}),
     views,
     selection: createSelectionStore(),
     sidebar: createPanelStore(

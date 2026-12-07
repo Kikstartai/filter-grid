@@ -28,9 +28,7 @@ import {
   encodeQuery,
   formatCount,
   formatValue,
-  createStore,
   getField,
-  layoutColumns,
   listFilteredFields,
   listSortableFields,
   planHeaderSortPress,
@@ -69,14 +67,15 @@ import {
 } from "@kikstart/filter-grid";
 import { CellTooltipContent, createCellTooltip } from "./cell-tooltip.tsx";
 import {
-  estimateHeaderFloors,
+  isSameFloors,
+  measureColumnFloors,
   observeColumnFloors,
-  resolveColumnFloors,
 } from "./column-floors.ts";
 import { ColumnsMenu } from "./columns-menu.tsx";
 import {
   useFilterGridActions,
   useFilterGridMeta,
+  useFilterGridState,
 } from "../provider/filter-grid-context.tsx";
 import {
   useAvailability,
@@ -1210,13 +1209,8 @@ function GridFrame({ children, rail, keepRow, ...props }: GridFrameProps) {
   const rows = props.groups?.rows ?? props.rows;
   const view = useValueFormat();
   const editing = use(GridEditContext);
-  const { def } = useFilterGridMeta();
-  const { state: columnState, store } = useColumns();
-  const [floorStore] = useState(() =>
-    createStore(estimateHeaderFloors(def.fields)),
-  );
-  const floors = useStoreValue(floorStore.subscribe, floorStore.get);
-  const columnLayout = layoutColumns(def.fields, columnState, floors);
+  const { layout: columnLayout, store } = useColumns();
+  const { floors } = useFilterGridState();
   const update = (change: ColumnUpdate) =>
     store.setColumns(change(store.getColumns()));
   const columns: Column[] = columnLayout.map((column) => ({
@@ -1230,12 +1224,12 @@ function GridFrame({ children, rail, keepRow, ...props }: GridFrameProps) {
       return;
     }
     return observeColumnFloors(scroller, () => {
-      const next = resolveColumnFloors(scroller, floorStore.get());
-      if (next) {
-        floorStore.set(next);
+      const next = measureColumnFloors(scroller);
+      if (!isSameFloors(next, floors.get())) {
+        floors.set(next);
       }
     });
-  }, [scroller, floorStore]);
+  }, [scroller, floors]);
   const allMatching = props.allMatching ?? false;
   const [seenKey, setSeenKey] = useState(resetKey);
   const [seenSelectionKey, setSeenSelectionKey] = useState(selectionKey);

@@ -12,7 +12,6 @@ import { toProblem, type Problem } from "./problems.ts";
 import type { QueryStore } from "./query-store.ts";
 import { createStore, subscribeOnDemand } from "./store.ts";
 
-// The rows a table or list asks for at once when the application names no page size.
 export const DEFAULT_PAGE_SIZE = 500;
 
 export interface RowsState {

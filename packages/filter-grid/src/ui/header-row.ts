@@ -16,7 +16,6 @@ export interface HeaderState {
   stop: string | null;
 }
 
-// The table's header row: one tab stop moved by the arrow keys, and columns dragged or moved by keyboard into a new order.
 export const headerRow = definePrimitive({
   name: "filter-grid-header",
   options: { order: "list", onOrderChange: "callback" },

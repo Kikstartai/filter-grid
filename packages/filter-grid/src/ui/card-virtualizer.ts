@@ -24,7 +24,6 @@ export interface CardWindow {
   columns: number;
 }
 
-// The card list virtualizes lines of cards, each keyed by its first card, and asks for the next page as the last lines come into view.
 export function createCardVirtualizer(read: () => CardWindow) {
   return createVirtualizer({
     count: () => Math.ceil(read().rows.length / read().columns),

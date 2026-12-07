@@ -30,7 +30,6 @@ export interface ColumnResizer {
   stop: () => void;
 }
 
-// A column edge resizes by drag or arrow keys, mirrored in a right-to-left page, and Escape puts back the width the drag or the keys started from.
 export function createColumnResizer(resize: ColumnResize): ColumnResizer {
   let stopDrag: (() => void) | null = null;
   let keys: ResizeSession | null = null;

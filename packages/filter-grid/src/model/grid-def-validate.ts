@@ -59,7 +59,8 @@ function isValidSlider(filter: FilterDef): boolean {
     isFiniteNumber(min) &&
     isFiniteNumber(max) &&
     min < max &&
-    (step === undefined || (isFiniteNumber(step) && step > 0))
+    (step === undefined || (isFiniteNumber(step) && step > 0)) &&
+    (filter.operator === undefined || filter.operator === "between")
   );
 }
 
@@ -78,7 +79,7 @@ const CONTROL_FITS: Record<
   switch: (field) => field.type === "boolean",
 };
 
-// A control draws one filter type's value, so a def that gives it a field of another type, or a slider no bounds, would draw a control that cannot write its filter.
+// A control draws one filter type's value, so a def that gives it a field of another type, or a slider no bounds or an operator other than between, would draw a control that cannot write its filter.
 function findInvalidControl(def: BaseGridDef): FilterDef | undefined {
   return (def.filters ?? []).find((entry): entry is FilterDef => {
     if (typeof entry === "string" || entry.control === undefined) {

@@ -263,6 +263,7 @@ export {
 export {
   applyAction,
   createProbeFilter,
+  hasClearableFilters,
   defaultQuery,
   enumerateReachableStates,
   explainUnavailable,

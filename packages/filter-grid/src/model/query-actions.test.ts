@@ -12,6 +12,7 @@ import { TEST_DEF } from "./grid-def.fixture.ts";
 import { withRequiredFilters } from "./grid-filters.ts";
 import {
   applyAction,
+  hasClearableFilters,
   createProbeFilter,
   defaultQuery,
   listControlActions,
@@ -151,6 +152,64 @@ describe("clearFilters", () => {
     ]);
     expect(store.getQuery().sort).toEqual(busy.sort);
     expect(store.getHistoryWrite()).toBe("push");
+  });
+
+  test("where the sort is refused without a filter, Clear all falls back to the default sort as removing the filter does", () => {
+    const strict = {
+      ...capabilities,
+      allows: (query: QueryState) =>
+        capabilities.allows(query) &&
+        (query.filters.length > 0 || query.sort[0]?.field !== "total"),
+    };
+    const next = applyAction(def, busy, { type: "clearFilters" }, strict);
+    expect(next.filters).toEqual([]);
+    expect(next.sort).toEqual(def.defaultSort);
+    expect(next.search).toBe("abc");
+  });
+});
+
+describe("hasClearableFilters", () => {
+  const def = {
+    ...TEST_DEF,
+    filters: [
+      "name",
+      { field: "status", required: true, initialValues: ["open"] },
+    ],
+  };
+  const capabilities = listGridCapabilities(def);
+  const seeded = withRequiredFilters(def, defaultQuery(def), capabilities);
+
+  test("a required filter on its initial values leaves nothing to clear", () => {
+    expect(hasClearableFilters(def, seeded, capabilities)).toBe(false);
+  });
+
+  test("another filter, a required filter moved off its initial values, or Match any can be cleared", () => {
+    expect(
+      hasClearableFilters(
+        def,
+        {
+          ...seeded,
+          filters: [
+            ...seeded.filters,
+            { field: "name", op: "contains", value: "ab" },
+          ],
+        },
+        capabilities,
+      ),
+    ).toBe(true);
+    expect(
+      hasClearableFilters(
+        def,
+        {
+          ...seeded,
+          filters: [{ field: "status", op: "in", values: ["done"] }],
+        },
+        capabilities,
+      ),
+    ).toBe(true);
+    expect(
+      hasClearableFilters(def, { ...seeded, combine: "or" }, capabilities),
+    ).toBe(true);
   });
 });
 

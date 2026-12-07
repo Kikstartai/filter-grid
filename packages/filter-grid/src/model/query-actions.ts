@@ -24,6 +24,8 @@ import {
   type FilterOp,
 } from "./operators.ts";
 import { toLiteralQuery } from "./literal-filters.ts";
+import { withRequiredFilters } from "./grid-filters.ts";
+import { encodeQuery } from "./query-url.ts";
 import type { Problem } from "./problems.ts";
 import {
   SEARCH_MIN_LENGTH,
@@ -352,12 +354,32 @@ function proposeAction(
     case "clearSearch":
       return [{ ...top, search: null }, defaultQuery(def)];
     case "clearFilters":
-      return [{ ...top, filters: [], combine: "and" }];
+      return [
+        { ...top, filters: [], combine: "and" },
+        { ...top, filters: [], combine: "and", sort: def.defaultSort },
+        defaultQuery(def),
+      ];
     case "reset":
       return [defaultQuery(def)];
     case "batch":
       return [];
   }
+}
+
+// Clear all is offered only where it changes the query once the required filters take their initial values back.
+export function hasClearableFilters(
+  def: BaseGridDef,
+  query: QueryState,
+  capabilities: DataSourceCapabilities,
+): boolean {
+  const cleared = withRequiredFilters(
+    def,
+    applyAction(def, query, { type: "clearFilters" }, capabilities),
+    capabilities,
+  );
+  return (
+    encodeQuery(def, cleared).toString() !== encodeQuery(def, query).toString()
+  );
 }
 
 // A change to several parts of the query is one action, so the store emits once: one URL write, one load.

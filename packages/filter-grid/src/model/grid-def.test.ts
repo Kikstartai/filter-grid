@@ -103,7 +103,7 @@ describe("the parts of a grid def", () => {
     expect(validateGridDef(def)).toBeNull();
   });
 
-  test("a control its field cannot take, or a slider without bounds, is refused as invalid_filter_control", () => {
+  test("a control its field cannot take, or a slider without bounds or on another operator, is refused as invalid_filter_control", () => {
     const refused = (filter: Record<string, unknown>) =>
       validateGridDef({
         ...TEST_DEF,
@@ -120,6 +120,11 @@ describe("the parts of a grid def", () => {
       ],
       [
         { field: "total", control: "slider", min: 0, max: 9, step: 0 },
+        "total",
+        "slider",
+      ],
+      [
+        { field: "total", control: "slider", min: 0, max: 9, operator: "gte" },
         "total",
         "slider",
       ],

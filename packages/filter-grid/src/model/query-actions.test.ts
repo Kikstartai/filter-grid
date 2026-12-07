@@ -10,6 +10,7 @@ import {
 import {
   applyAction,
   createProbeFilter,
+  defaultQuery,
   listControlActions,
 } from "./query-actions.ts";
 import { listFieldFilters } from "./query-state.ts";
@@ -20,6 +21,13 @@ import {
   WIDE_CAPABILITIES,
   WIDE_DEF,
 } from "./query.fixture.ts";
+import { normalizeQuery } from "./query-store.ts";
+import { toLiteralQuery } from "./literal-filters.ts";
+import {
+  SEARCH_MAX_LENGTH,
+  SEARCH_MIN_LENGTH,
+  validateQueryValues,
+} from "./query-validate.ts";
 
 const CONTEXT: DataSourceCapabilities = WIDE_CAPABILITIES;
 
@@ -31,15 +39,14 @@ describe("a probe filter", () => {
         expect(probe.field).toBe(field.key);
         expect(probe.op).toBe(op);
         const shape = getFilterValueType(op);
-        if (shape === "value" && "value" in probe) {
-          expect(probe.value).toBe("x");
+        const fixed = listFixedValues(field);
+        if (shape === "list" && "values" in probe && fixed) {
+          expect(probe.values).toEqual([fixed[0]]);
         }
-        if (shape === "list" && "values" in probe) {
-          expect(probe.values).toEqual([(listFixedValues(field) ?? ["x"])[0]]);
-        }
-        if (shape === "between") {
-          expect(probe).toMatchObject({ min: "x", max: "y" });
-        }
+        const query = { ...defaultQuery(WIDE_DEF), filters: [probe] };
+        expect(
+          validateQueryValues(WIDE_DEF, toLiteralQuery(WIDE_DEF, query, null)),
+        ).toBeNull();
       }
     }
   });
@@ -93,4 +100,30 @@ describe("control action properties", () => {
     },
     FC_TIMEOUT,
   );
+});
+
+describe("an action the URL would reset", () => {
+  test("a search outside its length never lands, so a reload keeps the query", () => {
+    const query = defaultQuery(WIDE_DEF);
+    for (const value of [
+      "x".repeat(SEARCH_MIN_LENGTH - 1),
+      "x".repeat(SEARCH_MAX_LENGTH + 1),
+    ]) {
+      const next = applyAction(
+        WIDE_DEF,
+        query,
+        { type: "setSearch", value },
+        CONTEXT,
+      );
+      expect(next).toBe(query);
+    }
+    const landed = applyAction(
+      WIDE_DEF,
+      query,
+      { type: "setSearch", value: "x".repeat(SEARCH_MIN_LENGTH) },
+      CONTEXT,
+    );
+    expect(normalizeQuery(WIDE_DEF, CONTEXT, landed)).toBe(landed);
+    expect(landed.search).toBe("x".repeat(SEARCH_MIN_LENGTH));
+  });
 });

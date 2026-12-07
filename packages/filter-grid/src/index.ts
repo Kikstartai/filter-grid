@@ -278,6 +278,7 @@ export {
   type QueryAction,
   type ReasonCode,
   type UnavailableReason,
+  validateUserQuery,
 } from "./model/query-actions.ts";
 export { toLiteralQuery, withLiteralFilters } from "./model/literal-filters.ts";
 export {
@@ -310,7 +311,6 @@ export {
   normalizeEdit,
   normalizeQuery,
   resolveEditAvailability,
-  validateUserQuery,
   type EditAvailability,
   type EditModeState,
   type GridLayout,

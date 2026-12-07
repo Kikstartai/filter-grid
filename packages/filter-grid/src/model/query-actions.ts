@@ -3,6 +3,7 @@ import {
   resolveMaxValues,
   type BaseFieldDef,
   type BaseGridDef,
+  type FieldType,
   type SortDirection,
   type Sort,
 } from "./grid-def.ts";
@@ -22,7 +23,9 @@ import {
   resolveFilterType,
   type FilterOp,
 } from "./operators.ts";
-import { validateFilterCount } from "./query-validate.ts";
+import { toLiteralQuery } from "./literal-filters.ts";
+import type { Problem } from "./problems.ts";
+import { validateFilterCount, validateQueryValues } from "./query-validate.ts";
 
 export type QueryAction =
   | { type: "setFilter"; filter: Filter; at?: number }
@@ -79,6 +82,21 @@ export type AvailabilityTarget =
   | { type: "search" };
 
 const PROBE = ["x", "y"];
+const PROBE_VALUES: Record<FieldType, [string, string]> = {
+  id: [
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000002",
+  ],
+  text: ["x", "y"],
+  enum: ["x", "y"],
+  integer: ["1", "2"],
+  decimal: ["1", "2"],
+  money: ["1", "2"],
+  boolean: ["true", "false"],
+  date: ["2026-01-01", "2026-01-02"],
+  datetime: ["2026-01-01T00:00:00Z", "2026-01-02T00:00:00Z"],
+  array: ["x", "y"],
+};
 const SEARCH_PROBE: QueryAction = { type: "setSearch", value: "xxx" };
 
 export function defaultQuery(def: BaseGridDef): QueryState {
@@ -92,16 +110,17 @@ export function defaultQuery(def: BaseGridDef): QueryState {
   };
 }
 
-// A probe stands for any value the control could send: a list one the fixed values keep a remainder of.
+// A probe stands for any valid value the control could send: a list one the fixed values keep a remainder of.
 export function createProbeFilter(field: BaseFieldDef, op: FilterOp): Filter {
   const { key } = field;
+  const [low, high] = PROBE_VALUES[field.type];
   switch (getFilterValueType(op)) {
     case "value":
-      return { field: key, op, value: "x" } as Filter;
+      return { field: key, op, value: low } as Filter;
     case "between":
-      return { field: key, op, min: "x", max: "y" } as Filter;
+      return { field: key, op, min: low, max: high } as Filter;
     case "list": {
-      const [first] = listFixedValues(field) ?? PROBE;
+      const [first] = listFixedValues(field) ?? [low];
       return { field: key, op, values: [first] } as Filter;
     }
     case "period":
@@ -340,13 +359,27 @@ export function applyAction(
       query,
     );
   }
-  const next = proposeAction(def, query, action).find((candidate) =>
-    isUserQueryAllowed(capabilities, candidate),
+  const next = proposeAction(def, query, action).find(
+    (candidate) => validateUserQuery(def, capabilities, candidate) === null,
   );
   return next ?? query;
 }
 
-// The filter cap bounds what the user asks for, so an action past it never lands, rather than landing and being wiped when the URL is read again.
+// An action lands only on a query the URL would read back as it is, so nothing lands that a reload or Back would wipe.
+export function validateUserQuery(
+  def: BaseGridDef,
+  capabilities: DataSourceCapabilities,
+  query: QueryState,
+): Problem | null {
+  if (!capabilities.allows(query)) {
+    return { code: "invalid_query", params: {} };
+  }
+  return (
+    validateFilterCount(query) ??
+    validateQueryValues(def, toLiteralQuery(def, query, null))
+  );
+}
+
 function isUserQueryAllowed(
   capabilities: DataSourceCapabilities,
   query: QueryState,

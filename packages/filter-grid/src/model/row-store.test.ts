@@ -244,7 +244,7 @@ describe("the summaries' gate", () => {
     refuse = true;
     store.dispatch({
       type: "setFilter",
-      filter: { field: "status", op: "in", values: ["paid"] },
+      filter: { field: "status", op: "in", values: ["done"] },
       at: 0,
     });
     expect(await rowStore.settled()).toBe(false);

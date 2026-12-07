@@ -51,7 +51,7 @@ import {
   useFormatProblem,
 } from "../ui/messages.tsx";
 import { useStoreValue } from "../ui/use-store-value.ts";
-import { encodeUrlState } from "@kikstart/filter-grid";
+import { encodeViewState } from "@kikstart/filter-grid";
 import {
   useFilterGridMeta,
   useFilterGridState,
@@ -250,11 +250,7 @@ export function useSavedViews(): SavedViewsModel {
   const layout = useGridLayout();
   const applied = getSavedView(state.views, state.appliedId);
   const snapshot = {
-    query: encodeUrlState(def, source.capabilities, {
-      query,
-      layout,
-      edit: false,
-    }),
+    query: encodeViewState(def, source.capabilities, query, layout),
     columns: columnState,
   };
   return {

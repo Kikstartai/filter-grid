@@ -18,6 +18,8 @@ export const GRID_LAYOUTS: readonly GridLayout[] = ["table", "list", "board"];
 
 export const DEFAULT_LAYOUT: GridLayout = "table";
 
+export const EDIT_LAYOUT: GridLayout = "table";
+
 export function normalizeLayout(
   value: string | null | undefined,
   fallback: GridLayout = DEFAULT_LAYOUT,
@@ -83,7 +85,7 @@ export function resolveEditAvailability(
   state: Pick<EditModeState, "query" | "layout">,
   editable: boolean,
 ): EditAvailability {
-  if (!editable || state.layout !== "table") {
+  if (!editable || state.layout !== EDIT_LAYOUT) {
     return "unavailable";
   }
   return state.query.group.length > 0 ? "grouped" : "available";
@@ -156,7 +158,7 @@ export function createQueryStore(
   return {
     def,
     capabilities,
-    defaultLayout: normalizeLayout(defaultLayout),
+    defaultLayout,
     getQuery: () => store.get().query,
     getLayout: () => store.get().layout,
     getHistoryWrite: () => store.get().historyWrite,

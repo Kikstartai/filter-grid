@@ -8,11 +8,10 @@ import {
   readRowKey,
   replaceUrlValues,
   resolveKeyField,
-  toUrlValues,
+  toStoreUrlValues,
   type BaseFieldDef,
-  type BaseGridDef,
-  type DataSourceCapabilities,
   type GridLayout,
+  type QueryStore,
   type GridRow,
   type RowsState,
 } from "@kikstart/filter-grid";
@@ -115,58 +114,41 @@ function LoadMore({ hasNext, loading, nextHref, onLoadMore }: LoadMoreProps) {
 }
 
 interface NextHrefInput {
-  def: BaseGridDef;
-  capabilities: DataSourceCapabilities;
+  query: QueryStore;
   urlPrefix: string;
   state: RowsState;
   layout: GridLayout;
-  defaultLayout: GridLayout;
 }
 
 function toNextHref({
-  def,
-  capabilities,
+  query,
   urlPrefix,
   state,
   layout,
-  defaultLayout,
 }: NextHrefInput): string | null {
   if (state.nextCursor === null) {
     return null;
   }
   return `?${replaceUrlValues(
     "",
-    capabilities,
+    query.capabilities,
     urlPrefix,
-    toUrlValues(
-      def,
-      capabilities,
-      {
-        query: { ...state.query, cursor: state.nextCursor },
-        layout,
-        edit: false,
-      },
-      urlPrefix,
-      defaultLayout,
-    ),
+    toStoreUrlValues(query, urlPrefix, {
+      query: { ...state.query, cursor: state.nextCursor },
+      layout,
+      edit: false,
+    }),
   )}`;
 }
 
 export function PagedList({ titleField, badgeField, cells }: PagedListProps) {
-  const { def, source, urlPrefix } = useFilterGridMeta();
+  const { def, urlPrefix } = useFilterGridMeta();
   const { loadMore } = useFilterGridActions();
   const formatGridProblem = useFormatGridProblem();
   const state = useRowsState();
   const layout = useGridLayout();
-  const { defaultLayout } = useFilterGridState().query;
-  const nextHref = toNextHref({
-    def,
-    capabilities: source.capabilities,
-    urlPrefix,
-    state,
-    layout,
-    defaultLayout,
-  });
+  const { query } = useFilterGridState();
+  const nextHref = toNextHref({ query, urlPrefix, state, layout });
   const feed = toRowWindow(state, loadMore, formatGridProblem);
   const { rows, hasNext } = feed;
   const keyField = resolveKeyField(def);

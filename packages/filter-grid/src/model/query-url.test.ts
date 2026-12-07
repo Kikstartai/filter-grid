@@ -9,6 +9,7 @@ import { defaultQuery } from "./query-actions.ts";
 import type { QueryState } from "./query-state.ts";
 import {
   GRID_LAYOUTS,
+  normalizeLayout,
   normalizeQuery,
   type GridLayout,
 } from "./query-store.ts";
@@ -198,9 +199,9 @@ describe("layout default", () => {
   });
 
   test("a default the grid has no layout for falls back to table", () => {
-    const unknown = "grid" as GridLayout;
-    expect(readUrlState(DEF, CAPABILITIES, "", unknown).layout).toBe("table");
-    expect(writeLayout("table", unknown)).toBe("");
+    expect(normalizeLayout("grid")).toBe("table");
+    expect(normalizeLayout(undefined)).toBe("table");
+    expect(normalizeLayout("list")).toBe("list");
   });
 });
 

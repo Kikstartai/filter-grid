@@ -240,30 +240,14 @@ describe("the default layout", () => {
   }
 
   test("with no layout in the URL the grid opens on the default, and the URL still wins", () => {
-    expect(
-      read(
-        <FilterGridProvider
-          def={DEF}
-          rows={TEST_ROWS}
-          defaultLayout="list"
-          columnPersistence={NO_PERSISTENCE}
-        >
-          <Readout />
-        </FilterGridProvider>,
-      ),
-    ).toEqual({ query: BASE, layout: "list" });
+    expect(captureDefault().query.getLayout()).toBe("list");
     expect(captureDefault("layout=table").query.getLayout()).toBe("table");
   });
 
   test("switching away from the default writes the layout, and back to it removes it", () => {
     const { query } = captureDefault();
     const url: UrlValues = {};
-    createUrlSync(query, (state) =>
-      Object.assign(
-        url,
-        toUrlValues(DEF, CAPABILITIES, state, "", query.defaultLayout),
-      ),
-    ).start();
+    createUrlSync(query, (values) => Object.assign(url, values)).start();
     expect(toQueryString(CAPABILITIES, url)).toBe("");
     query.setLayout("table");
     expect(toQueryString(CAPABILITIES, url)).toBe("layout=table");
@@ -285,8 +269,10 @@ interface PrefixedGrid {
 
 function connectGrid(url: UrlValues, prefix: string): PrefixedGrid {
   const store = createQueryStore(DEF, source.capabilities, BASE);
-  const sync = createUrlSync(store, (state) =>
-    Object.assign(url, toUrlValues(DEF, CAPABILITIES, state, prefix)),
+  const sync = createUrlSync(
+    store,
+    (values) => Object.assign(url, values),
+    prefix,
   );
   sync.start();
   return { store, sync };

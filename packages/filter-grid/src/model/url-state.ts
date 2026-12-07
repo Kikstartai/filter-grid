@@ -6,6 +6,7 @@ import {
 } from "./query-url.ts";
 import {
   DEFAULT_LAYOUT,
+  EDIT_LAYOUT,
   normalizeEdit,
   normalizeLayout,
   normalizeQuery,
@@ -98,10 +99,10 @@ export function readUrlState(
 ): UrlState {
   const params = new URLSearchParams(queryString);
   const edit = params.get(EDIT_KEY.name) === EDIT_ON;
-  // Edit mode exists only on the table, so an edit link that names no layout opens the table whatever the default.
+  // An edit link that names no layout opens the one layout Edit mode runs on, whatever the default.
   const layout = normalizeLayout(
     params.get(LAYOUT_KEY.name),
-    edit ? "table" : normalizeLayout(defaultLayout),
+    edit ? EDIT_LAYOUT : defaultLayout,
   );
   const query = normalizeQuery(def, capabilities, decodeQuery(def, params));
   return normalizeEdit({ query, layout, edit });
@@ -115,7 +116,7 @@ export function toUrlValues(
   defaultLayout: GridLayout = DEFAULT_LAYOUT,
 ): UrlValues {
   const params = encodeQuery(def, state.query);
-  if (state.layout !== normalizeLayout(defaultLayout)) {
+  if (state.layout !== defaultLayout) {
     params.set(LAYOUT_KEY.name, state.layout);
   }
   if (state.edit) {
@@ -149,20 +150,44 @@ export function readStoreState(query: QueryStore): UrlState {
   };
 }
 
-// What a saved view holds: the query and the layout, never Edit mode, written against the fixed default so a view survives a change of the application's default.
+// What a saved view holds: the query and the layout, never Edit mode, against the fixed default so a view keeps its layout when the application's default changes.
+export function encodeViewState(
+  def: BaseGridDef,
+  capabilities: DataSourceCapabilities,
+  query: QueryState,
+  layout: GridLayout,
+): string {
+  return encodeUrlState(
+    def,
+    capabilities,
+    { query, layout, edit: false },
+    DEFAULT_LAYOUT,
+  );
+}
+
 export function encodeView(query: QueryStore): string {
-  return encodeUrlState(query.def, query.capabilities, {
-    query: query.getQuery(),
-    layout: query.getLayout(),
-    edit: false,
-  });
+  return encodeViewState(
+    query.def,
+    query.capabilities,
+    query.getQuery(),
+    query.getLayout(),
+  );
+}
+
+export function toStoreUrlValues(
+  query: QueryStore,
+  prefix = "",
+  state: UrlState = readStoreState(query),
+): UrlValues {
+  return toUrlValues(
+    query.def,
+    query.capabilities,
+    state,
+    prefix,
+    query.defaultLayout,
+  );
 }
 
 export function encodeStore(query: QueryStore): string {
-  return encodeUrlState(
-    query.def,
-    query.capabilities,
-    readStoreState(query),
-    query.defaultLayout,
-  );
+  return toQueryString(query.capabilities, toStoreUrlValues(query));
 }

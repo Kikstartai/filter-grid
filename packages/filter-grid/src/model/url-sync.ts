@@ -1,30 +1,37 @@
 import type { HistoryWrite, QueryStore } from "./query-store.ts";
 
 import {
-  encodeStore,
   encodeUrlState,
-  readStoreState,
   readUrlState,
-  type UrlState,
+  toQueryString,
+  toStoreUrlValues,
+  type UrlValues,
 } from "./url-state.ts";
 
-export type UrlWriter = (state: UrlState, history: HistoryWrite) => void;
+export type UrlWriter = (values: UrlValues, history: HistoryWrite) => void;
 
 export interface UrlSync {
   start: () => () => void;
   navigate: (queryString: string) => void;
 }
 
-export function createUrlSync(query: QueryStore, write: UrlWriter): UrlSync {
+export function createUrlSync(
+  query: QueryStore,
+  write: UrlWriter,
+  prefix = "",
+): UrlSync {
   const { def, capabilities, defaultLayout } = query;
-  let known = encodeStore(query);
+  const encode = (values: UrlValues) =>
+    toQueryString(capabilities, values, prefix);
+  let known = encode(toStoreUrlValues(query, prefix));
   const flush = () => {
-    const target = encodeStore(query);
+    const values = toStoreUrlValues(query, prefix);
+    const target = encode(values);
     if (target === known) {
       return;
     }
     known = target;
-    write(readStoreState(query), query.getHistoryWrite());
+    write(values, query.getHistoryWrite());
   };
   return {
     start: () => {
@@ -38,7 +45,7 @@ export function createUrlSync(query: QueryStore, write: UrlWriter): UrlSync {
         return;
       }
       known = target;
-      if (target !== encodeStore(query)) {
+      if (target !== encode(toStoreUrlValues(query, prefix))) {
         query.replace(state.query, state.layout, "replace", state.edit);
       }
     },

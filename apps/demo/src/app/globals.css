@@ -804,7 +804,7 @@ pre {
   margin-inline-start: auto;
 }
 
-@media (min-width: 641px) {
+@media (width > 640px) {
   .workspace-body .qg-filter-bar > .qg-field[data-type="search"] {
     flex: none;
     width: 13rem;

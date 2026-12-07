@@ -316,6 +316,19 @@ test.describe("a switch section", () => {
     await expect(
       page.getByRole("switch", { name: "In stock only" }),
     ).toBeChecked();
+    const clear = section.locator('[data-section-clear="in_stock"]');
+    await expect(clear).toBeVisible();
+    const [clearBox, switchBox] = await Promise.all([
+      clear.boundingBox(),
+      section.getByRole("switch").boundingBox(),
+    ]);
+    expect(
+      Math.abs(
+        clearBox!.y +
+          clearBox!.height / 2 -
+          (switchBox!.y + switchBox!.height / 2),
+      ),
+    ).toBeLessThanOrEqual(4);
   });
 });
 

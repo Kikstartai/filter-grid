@@ -234,6 +234,7 @@ function OpMenu({ field, ops, op, disabled, reason, onOpChange }: OpMenuProps) {
         })}
         disabled={disabled}
         focusableWhenDisabled
+        title={reason ?? undefined}
         aria-description={reason ?? undefined}
         data-filter={`${field.key}.op`}
         data-op={op}
@@ -275,16 +276,26 @@ function OpMenu({ field, ops, op, disabled, reason, onOpChange }: OpMenuProps) {
 
 interface FilterBodyProps {
   Body: FieldFilterProps["Body"];
+  reason: string | null | undefined;
   children: ReactNode;
 }
 
-function FilterBody({ Body, children }: FilterBodyProps) {
+function FilterBodyInner({ reason, children }: FilterBodyProps) {
+  return (
+    <div className="qg-filter-body" title={reason ?? undefined}>
+      {children}
+    </div>
+  );
+}
+
+function FilterBody(props: FilterBodyProps) {
+  const { Body } = props;
   if (!Body) {
-    return <div className="qg-filter-body">{children}</div>;
+    return <FilterBodyInner {...props} />;
   }
   return (
     <Body>
-      <div className="qg-filter-body">{children}</div>
+      <FilterBodyInner {...props} />
     </Body>
   );
 }
@@ -334,7 +345,6 @@ function FilterFrame(props: FilterFrameProps) {
       data-type={resolveFilterType(field)}
       data-control={props.filterDef?.control}
       data-unavailable={disabled ? "" : undefined}
-      title={reason ?? undefined}
     >
       <div className="qg-filter-head" data-filter-head={field.key}>
         <FilterHeading
@@ -352,7 +362,7 @@ function FilterFrame(props: FilterFrameProps) {
         />
         {props.actions}
       </div>
-      <FilterBody Body={props.Body}>
+      <FilterBody Body={props.Body} reason={reason}>
         <ValueEditor
           field={field}
           op={op}
@@ -366,8 +376,8 @@ function FilterFrame(props: FilterFrameProps) {
           labelled={props.head !== undefined}
           onFilterChange={onFilterChange}
         />
-        <FieldReason reason={reason} />
       </FilterBody>
+      <FieldReason reason={reason} />
     </div>
   );
 }
@@ -487,7 +497,7 @@ export function FieldFilter(props: FieldFilterProps) {
     ? resolveFilterField(props.field, props.def)
     : props.field;
   if (!isFilterOffered(props.field, source.features, props.def)) {
-    return null;
+    return props.head ?? null;
   }
   if (isLookupField(field, props.def?.control)) {
     return <LookupFieldFilter {...props} field={field} />;

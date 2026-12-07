@@ -97,7 +97,7 @@ describe("the count", () => {
     const exact = await countSql(
       "status_code = 'refunded' AND shipped_at IS NULL",
     );
-    expect(exact).toBeGreaterThan(0);
+    expect(exact).toBeGreaterThan(10_000);
     const viaSql = await getGridCount(sqlDef, execute, query);
     const { token } = await signAnonymousToken();
     const viaApi = await createGridSource(

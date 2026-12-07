@@ -1,7 +1,7 @@
 {
   "name": "@kikstart/filter-grid-postgrest",
   "version": "0.4.0",
-  "description": "A filter-grid source over PostgREST: keyset rows, capped counts, aggregates and groups through any structurally matching PostgREST client.",
+  "description": "A filter-grid source over PostgREST: keyset rows, exact counts, aggregates and groups through any structurally matching PostgREST client.",
   "keywords": [
     "data-grid",
     "filter",

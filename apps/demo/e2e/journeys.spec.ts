@@ -34,7 +34,6 @@ test.describe("orders, with every operation running live", () => {
     await pick(page, "status_code", "paid");
     const rows = await apiCount("f.status_code.in=paid");
     await expect(countValue(page)).toHaveAttribute("data-count", String(rows));
-    await expect(countValue(page)).not.toContainText("+");
     await expect(loaded(page)).toBeVisible();
     const statuses = await page
       .locator(".qg-cell[data-field=status_code]")

@@ -91,7 +91,7 @@ describe("the functions", () => {
     ]);
     expect(sent).toHaveLength(1);
     expect(sent[0].text).toBe(
-      'SELECT l.lane::text AS lane, (SELECT count(*)::int FROM "things" t WHERE t.region = $1::text AND t.status = ANY($2::text[]) AND t.status = l.lane) AS count FROM unnest($3::text[]) AS l(lane)',
+      'SELECT l.lane::text AS lane, (SELECT count(*)::float8 FROM "things" t WHERE t.region = $1::text AND t.status = ANY($2::text[]) AND t.status = l.lane) AS count FROM unnest($3::text[]) AS l(lane)',
     );
     expect(sent[0].values).toEqual([
       "north",

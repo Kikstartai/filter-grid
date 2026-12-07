@@ -82,7 +82,7 @@ export interface RowsQuery {
   limit: number;
 }
 
-// Only an export caps its count, at the ceiling, so it learns the rows are too many without counting them all.
+// Only an export caps its count, at the ceiling, so a source that can bound a count learns the rows are too many without counting them all.
 export interface CountQuery {
   where: Condition;
   cap: number | null;

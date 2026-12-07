@@ -35,10 +35,7 @@ export function toRaisedRefusal(code: string, params: object): string {
 }
 
 export async function apiCount(query: string): Promise<number> {
-  const result = (await call(`/count?${query}`)) as {
-    count: number;
-  };
-  return result.count;
+  return (await call(`/count?${query}`)) as number;
 }
 
 export async function apiRows(query: string): Promise<GridRow[]> {

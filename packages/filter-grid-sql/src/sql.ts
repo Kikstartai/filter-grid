@@ -475,7 +475,7 @@ export function printLaneCountsSql(
   const params = new Params();
   const { lanes, where } = printLaneWhere(def, counts, params);
   return {
-    text: `SELECT l.lane::text AS lane, (SELECT count(*)::int FROM ${from(def)}${where}) AS count FROM unnest(${lanes}) AS l(lane)`,
+    text: `SELECT l.lane::text AS lane, (SELECT count(*)::float8 FROM ${from(def)}${where}) AS count FROM unnest(${lanes}) AS l(lane)`,
     values: params.values,
   };
 }

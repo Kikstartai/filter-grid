@@ -38,7 +38,7 @@ import {
 import { decodeQuery, encodeQuery, listQueryKeys } from "./query-url.ts";
 import { validateFilterOps, validateQueryValues } from "./query-validate.ts";
 import { applyScope, withScope, type QueryScope } from "./scope.ts";
-import { validateUserQuery } from "./query-store.ts";
+import { validateUserQuery } from "./query-actions.ts";
 
 const DEF: BaseGridDef = offerAll({
   id: "files",

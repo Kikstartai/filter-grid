@@ -6,8 +6,8 @@ import {
   toConformanceQuery,
 } from "./conformance.ts";
 import { createMemoryDataSource } from "./memory-source.fixture.ts";
-import { applyAction } from "./query-actions.ts";
-import { normalizeQuery, validateUserQuery } from "./query-store.ts";
+import { applyAction, validateUserQuery } from "./query-actions.ts";
+import { normalizeQuery } from "./query-store.ts";
 import { FILTER_MAX } from "./query-state.ts";
 import { isScopeEmpty, withScope } from "./scope.ts";
 

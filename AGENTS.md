@@ -2,6 +2,8 @@
 
 A bun workspace of four published packages and one demo. The README holds the usage and the decisions; `docs/DESIGN.md` holds the current design.
 
+One framework-free core, one package per UI framework (`filter-grid-react`), one source package per backend (`filter-grid-sql`, `filter-grid-postgrest`). A new framework or backend is a new package, never code in core or in another package.
+
 | Path                             | Package                           | Holds                                                                                                                                                                                                                 |
 | -------------------------------- | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `packages/filter-grid`           | `@kikstart/filter-grid`           | the core: the query contract, `OPERATORS`, the stores, URL sync, column state, the memory source (`.`), the edit session (`./edit`), the UI SDK behaviour (`./ui`), the ICU messages (`./messages`). No React or `pg` |

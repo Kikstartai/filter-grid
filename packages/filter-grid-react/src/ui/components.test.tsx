@@ -65,6 +65,8 @@ const OWNER: BaseFieldDef = {
   nullable: true,
   options: [{ value: "ann", label: "Ann" }],
 };
+const CUSTOMER_A = "00000000-0000-4000-8000-00000000000a";
+const CUSTOMER_B = "00000000-0000-4000-8000-00000000000b";
 const CUSTOMER: BaseFieldDef = {
   key: "customer",
   label: "Customer",
@@ -412,10 +414,10 @@ describe("each component mounts inside the provider", () => {
     const known = filtered({
       field: "customer",
       op: "in",
-      values: ["a", "b"],
+      values: [CUSTOMER_A, CUSTOMER_B],
     });
-    known.actions.rememberLabel("customer", "a", "Alpha");
-    known.actions.rememberLabel("customer", "b", "Beta");
+    known.actions.rememberLabel("customer", CUSTOMER_A, "Alpha");
+    known.actions.rememberLabel("customer", CUSTOMER_B, "Beta");
     const lookup = renderValue(known, <FieldFilter field={CUSTOMER} />);
     expect(lookup).toContain("Alpha");
     expect(lookup).toContain('aria-label="Remove Beta"');

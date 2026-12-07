@@ -17,6 +17,7 @@ import type {
   QueryAction,
   QueryScope,
   QueryStore,
+  RefusalStore,
   RowMove,
   Store,
   TotalStore,
@@ -43,6 +44,8 @@ export interface FilterGridState {
   columns: ColumnStore;
   views: SavedViewStore;
   selection: Store<SelectionState>;
+  board: Store<BoardStore | null>;
+  refusal: RefusalStore;
 }
 
 export interface FilterGridActions {

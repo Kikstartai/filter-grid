@@ -8,6 +8,7 @@ export {
   type BoardMove,
   type BoardState,
 } from "./model/board.ts";
+export { createRefusalStore, type RefusalStore } from "./model/refusal.ts";
 export {
   listFilterChips,
   type ChipValue,

@@ -13,6 +13,7 @@ import {
   lockAvailability,
   resolveReorderState,
   type BaseGridDef,
+  type BoardStore,
   type CountState,
   type FacetState,
   type RowsState,
@@ -157,11 +158,21 @@ export function useRowsState(): RowsState {
 
 // The grid says a refused query once, beside its rows; a summary of it would claim results it does not have.
 export function useRowsRefused(): boolean {
-  const { rows } = useFilterGridState();
-  return useStoreValue(
-    rows.subscribe,
-    () => rows.getState().status === "error",
-  );
+  const { refusal } = useFilterGridState();
+  return useStoreValue(refusal.subscribe, refusal.get);
+}
+
+// The board hands its store to the provider while mounted, so the summaries read the board's refusal and never start the table's rows.
+export function useBoardSlot(board: BoardStore): void {
+  const { board: slot } = useFilterGridState();
+  useEffect(() => {
+    slot.set(board);
+    return () => {
+      if (slot.get() === board) {
+        slot.set(null);
+      }
+    };
+  }, [slot, board]);
 }
 
 export function useCountState(): CountState {

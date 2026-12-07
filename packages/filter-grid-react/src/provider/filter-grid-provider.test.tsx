@@ -23,6 +23,8 @@ import { TEST_GRID_DEF, TEST_ROWS } from "../ui/fields.fixture.ts";
 import { createMemoryDataSource } from "../ui/grid.fixture.tsx";
 import {
   useFilterGridActions,
+  useFilterGridState,
+  type FilterGridState,
   type FilterGridActions,
 } from "./filter-grid-context.tsx";
 import { useGridLayout, useQueryState } from "./filter-grid-hooks.ts";
@@ -294,7 +296,7 @@ describe("two grids on one page", () => {
 });
 
 describe("the actions", () => {
-  test("moveRow moves through the board, then reloads the count and the total, and the facets ask nothing with no panel mounted", async () => {
+  test("moveRow moves through the board, then reloads the count and the total while they are read, and the facets ask nothing with no panel mounted", async () => {
     const calls: string[] = [];
     const memory = createMemorySource(DEF, TEST_ROWS);
     const counting: GridFunctions = {
@@ -317,8 +319,10 @@ describe("the actions", () => {
       },
     };
     const captured: FilterGridActions[] = [];
+    const states: FilterGridState[] = [];
     function Capture() {
       captured.push(useFilterGridActions());
+      states.push(useFilterGridState());
       return null;
     }
     renderToStaticMarkup(
@@ -335,7 +339,10 @@ describe("the actions", () => {
     const lanes = getLaneQueries(DEF, BASE, grid);
     const board = createBoardStore(DEF, grid, lanes ?? new Map());
     board.subscribe(() => undefined);
+    states[0].count.subscribe(() => undefined);
+    states[0].total.subscribe(() => undefined);
     await new Promise((resolve) => setTimeout(resolve, 10));
+    calls.length = 0;
     const id = String(TEST_ROWS[0].id);
     const moved = await captured[0].moveRow(board, {
       id,

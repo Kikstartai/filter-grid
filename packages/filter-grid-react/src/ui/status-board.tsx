@@ -27,6 +27,7 @@ import {
   useFilterGridMeta,
 } from "../provider/filter-grid-context.tsx";
 import {
+  useBoardSlot,
   useFormatGridProblem,
   useQueryState,
 } from "../provider/filter-grid-hooks.ts";
@@ -452,6 +453,7 @@ function BoardLanes({
   const [boardStore] = useState(() =>
     createBoardStore(def, source, queries, transitions ?? null),
   );
+  useBoardSlot(boardStore);
   const state = useStoreValue(boardStore.subscribe, boardStore.getState);
   const [error, setError] = useState<string | null>(null);
   const laneField = getLaneField(def);

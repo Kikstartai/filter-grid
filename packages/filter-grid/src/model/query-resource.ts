@@ -8,7 +8,7 @@ import {
 } from "./load.ts";
 import { toProblem, type Problem } from "./problems.ts";
 import type { QueryStore } from "./query-store.ts";
-import { createStore } from "./store.ts";
+import { createStore, subscribeOnDemand } from "./store.ts";
 
 export interface ResourceState<R> {
   query: QueryState;
@@ -48,7 +48,8 @@ export function createQueryResource<R>(
     loaded: false,
   });
   const begin = createAbortable();
-  let started = false;
+  let following = false;
+  let stale = false;
 
   const load = async (run: ResourceFetch<R>, keepResult: boolean) => {
     const controller = begin();
@@ -90,23 +91,49 @@ export function createQueryResource<R>(
     }
   };
 
-  const reload = () => void load(fetch, options.keepResult ?? false);
+  const reload = () => {
+    if (!following) {
+      stale = true;
+      return;
+    }
+    stale = false;
+    void load(fetch, options.keepResult ?? false);
+  };
+
+  const follow = () => {
+    if (!sameFilters(queryStore.getQuery(), store.get().query)) {
+      reload();
+    }
+  };
+
+  // A resource read again finds its answer where the query has not moved, and asks again where it has, or where the last reader left it mid-way.
+  const start = () => {
+    following = true;
+    const stopFollowing = queryStore.subscribe(follow);
+    if (!store.get().loaded || stale) {
+      reload();
+    } else {
+      follow();
+    }
+    return () => {
+      stopFollowing();
+      following = false;
+      if (store.get().status === "loading") {
+        begin();
+        stale = true;
+        store.set({ ...store.get(), status: "idle" });
+      }
+    };
+  };
 
   return {
     getState: store.get,
-    subscribe: (listener) => {
-      if (!started) {
-        started = true;
-        queryStore.subscribe(() => {
-          if (!sameFilters(queryStore.getQuery(), store.get().query)) {
-            reload();
-          }
-        });
-        reload();
-      }
-      return store.subscribe(listener);
-    },
+    subscribe: subscribeOnDemand(store.subscribe, start),
     reload,
-    refine: (run) => void load(run, true),
+    refine: (run) => {
+      if (following) {
+        void load(run, true);
+      }
+    },
   };
 }

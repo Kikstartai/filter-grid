@@ -93,18 +93,14 @@ export function createFacetStore(
     },
     { initial: [], keepResult: true, after },
   );
-  let started = false;
   return {
     getState: resource.getState,
-    subscribe: (listener) => {
-      started = true;
-      return resource.subscribe(listener);
-    },
+    subscribe: resource.subscribe,
     reload: resource.reload,
     watch: (field) => {
       const known = watched.get(field) ?? 0;
       watched.set(field, known + 1);
-      if (known === 0 && started) {
+      if (known === 0) {
         resource.reload();
       }
       return () => {

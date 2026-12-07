@@ -7,6 +7,7 @@ import {
   createFacetStore,
   createRowStore,
   createLabelStore,
+  createRefusalStore,
   createQueryStore,
   createGridSource,
   createStore,
@@ -22,6 +23,7 @@ import {
   planRowMove,
   readRowKey,
   withScope,
+  type BoardStore,
   type DataSource,
   type GridFunctions,
   type GridRow,
@@ -144,7 +146,10 @@ function createGridStores(
   );
   // Only a server grid's summaries wait for the rows: in memory there is nothing to contend for, and waiting would only make them arrive late.
   const after = source.capabilities.holdsAllRows ? undefined : rows.settled;
+  const board = createStore<BoardStore | null>(null);
   return {
+    board,
+    refusal: createRefusalStore(query, rows, board),
     query,
     rows,
     count: createCountStore(query, source, after),

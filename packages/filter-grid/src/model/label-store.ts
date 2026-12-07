@@ -2,7 +2,7 @@ import type { DataSource } from "./data-source.ts";
 import { labelKey } from "./format.ts";
 import { getField, hasFixedValues, type FieldOption } from "./grid-def.ts";
 import type { QueryStore } from "./query-store.ts";
-import { createStore, type Listener } from "./store.ts";
+import { createStore, subscribeOnDemand, type Listener } from "./store.ts";
 
 export interface LabelStore {
   getState: () => Record<string, string>;
@@ -18,7 +18,6 @@ export function createLabelStore(
   const requested = new Set<string>();
   const pending = new Map<string, Set<string>>();
   let scheduled = false;
-  let started = false;
   const rememberAll = (field: string, options: FieldOption[]) => {
     const known = labels.get();
     const changed = options.filter(
@@ -94,14 +93,11 @@ export function createLabelStore(
   };
   return {
     getState: labels.get,
-    subscribe: (listener) => {
-      if (!started) {
-        started = true;
-        store.subscribe(requestSelected);
-        requestSelected();
-      }
-      return labels.subscribe(listener);
-    },
+    subscribe: subscribeOnDemand(labels.subscribe, () => {
+      const stop = store.subscribe(requestSelected);
+      requestSelected();
+      return stop;
+    }),
     remember: (field, value, label) => rememberAll(field, [{ value, label }]),
   };
 }

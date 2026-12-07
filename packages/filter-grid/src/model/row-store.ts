@@ -10,7 +10,7 @@ import {
 } from "./load.ts";
 import { toProblem, type Problem } from "./problems.ts";
 import type { QueryStore } from "./query-store.ts";
-import { createStore } from "./store.ts";
+import { createStore, subscribeOnDemand } from "./store.ts";
 
 export interface RowsState {
   query: QueryState;
@@ -76,7 +76,9 @@ export function createRowStore(
   );
   const begin = createAbortable();
   const insertedIds = new Set<string>();
+  let following = false;
   let started = false;
+  let stale = false;
 
   const set = (patch: Partial<RowsState>) =>
     store.set({ ...store.get(), ...patch });
@@ -86,7 +88,7 @@ export function createRowStore(
     pages: store.get().pages,
   };
 
-  const isSettled = () => !started || store.get().status !== "loading";
+  const isSettled = () => !following || store.get().status !== "loading";
 
   const waitForPage = (resolve: () => void) => {
     if (isSettled()) {
@@ -140,6 +142,11 @@ export function createRowStore(
 
   // A refused first page keeps the rows the last answered query showed, so a refusal never blanks the grid.
   const restart = () => {
+    if (!following) {
+      stale = true;
+      return;
+    }
+    stale = false;
     insertedIds.clear();
     void load(initialRowsState(queryStore.getQuery()));
   };
@@ -161,21 +168,31 @@ export function createRowStore(
     restart();
   };
 
+  // A page the server already read for this query is kept, so the first fetch is the next page; a load the last reader left mid-way starts again.
+  const start = () => {
+    following = true;
+    const stopFollowing = queryStore.subscribe(follow);
+    const first = !started;
+    started = true;
+    if ((first && !initialPage) || stale) {
+      restart();
+    } else {
+      follow();
+    }
+    return () => {
+      stopFollowing();
+      following = false;
+      if (store.get().status === "loading") {
+        begin();
+        stale = store.get().pages === 0;
+        set({ status: "idle" });
+      }
+    };
+  };
+
   return {
     getState: store.get,
-    subscribe: (listener) => {
-      if (!started) {
-        started = true;
-        queryStore.subscribe(follow);
-        // A page the server already read for this query is kept; the first fetch is the next page.
-        if (initialPage) {
-          follow();
-        } else {
-          restart();
-        }
-      }
-      return store.subscribe(listener);
-    },
+    subscribe: subscribeOnDemand(store.subscribe, start),
     watch: store.subscribe,
     loadMore: () => {
       const state = store.get();

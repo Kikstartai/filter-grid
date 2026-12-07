@@ -5,7 +5,9 @@ import { Children, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import {
+  createBoardStore,
   defaultColumns,
+  getLaneQueries,
   getField,
   SourceError,
   type BaseFieldDef,
@@ -1025,6 +1027,36 @@ describe("a refusal after rows were shown", () => {
     expect(html).toContain("This grid cannot filter by Note.");
     expect(html).toContain('data-part="grid-scroller"');
     expect(html).not.toContain("qg-notice qg-notice-error");
+  });
+
+  test("on the board the count reads the board's refusal and never the table's rows", async () => {
+    let pages = 0;
+    const memory = createMemoryDataSource(TEST_GRID_DEF, TEST_ROWS);
+    const source: DataSource = {
+      ...memory,
+      fetchPage: async (query, limit, signal) => {
+        pages += 1;
+        return memory.fetchPage(query, limit, signal);
+      },
+      fetchLaneRows: async () => {
+        throw new SourceError("no_note");
+      },
+    };
+    const value = createFixtureValue({ source, queryString: "layout=board" });
+    const lanes = getLaneQueries(
+      TEST_GRID_DEF,
+      value.state.query.getQuery(),
+      source,
+    );
+    const board = createBoardStore(TEST_GRID_DEF, source, lanes ?? new Map());
+    board.subscribe(() => undefined);
+    value.state.board.set(board);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(value.state.refusal.get()).toBe(true);
+    expect(renderValue(value, <CountDisplay />)).toBe("");
+    value.state.board.set(null);
+    expect(renderValue(value, <CountDisplay />)).not.toBe("");
+    expect(pages).toBe(0);
   });
 
   test("with no rows to keep, the notice takes their place", async () => {

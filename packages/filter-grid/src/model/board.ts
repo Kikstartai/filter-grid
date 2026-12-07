@@ -18,7 +18,7 @@ import { isManualOrder, listManualOrder } from "./reorder.ts";
 import { isMoveCursorStale, listLaneWrites, planRowMove } from "./row-move.ts";
 import { createRowStore, type RowStore } from "./row-store.ts";
 import { SourceError, toProblem, type Problem } from "./problems.ts";
-import { createStore } from "./store.ts";
+import { createStore, subscribeOnDemand } from "./store.ts";
 import { toWireKey } from "./wire-value.ts";
 
 export const LANE_PAGE_SIZE = 50;
@@ -49,6 +49,7 @@ export interface BoardState {
 export interface BoardStore {
   getState: () => BoardState;
   subscribe: (listener: Listener) => () => void;
+  watch: (listener: Listener) => () => void;
   loadMore: (lane: string) => void;
   canMove: (from: string, to: string) => boolean;
   reorderable: boolean;
@@ -295,6 +296,7 @@ export function createBoardStore(
     problem: null,
   });
   let started = false;
+  let loaded = false;
   const [first] = laneQueries.values();
   const reorderable =
     source.features.reorderRow &&
@@ -319,19 +321,30 @@ export function createBoardStore(
     }
   };
 
+  // The lanes are read once while the board is read, and again only when the last reader left a read mid-way.
+  const start = () => {
+    started = true;
+    if (!loaded || reading) {
+      loaded = true;
+      void loadLanes(lanes);
+    }
+    const stopCounts = counts?.subscribe(followLanes);
+    if (!transitions) {
+      void followTransitions();
+    }
+    return () => {
+      started = false;
+      stopCounts?.();
+      if (reading) {
+        begin();
+      }
+    };
+  };
+
   return {
     getState: store.get,
-    subscribe: (listener) => {
-      if (!started) {
-        started = true;
-        void loadLanes(lanes);
-        counts?.subscribe(followLanes);
-        if (!transitions) {
-          void followTransitions();
-        }
-      }
-      return store.subscribe(listener);
-    },
+    subscribe: subscribeOnDemand(store.subscribe, start),
+    watch: store.subscribe,
     loadMore: (lane) => rowStores.get(lane)?.loadMore(),
     canMove: (from, to) =>
       isTransitionAllowed(store.get().transitions ?? [], from, to),

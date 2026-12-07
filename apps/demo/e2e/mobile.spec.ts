@@ -43,6 +43,28 @@ test("a phone opens the orders in the card list", async ({ page }) => {
   await expectNoSidewaysScroll(page);
 });
 
+test("a phone keeps the Table the user picked across a reload", async ({
+  page,
+}) => {
+  await openList(page, "/orders");
+  await page.getByRole("radio", { name: "Table" }).click();
+  await expect(page.locator("[data-part=grid]")).toBeVisible();
+  await expect(page).not.toHaveURL(/layout=/);
+  await page.reload();
+  await expect(page.locator("[data-part=grid]")).toBeVisible();
+  await expect(list(page)).toHaveCount(0);
+  await expect(page).not.toHaveURL(/layout=list/);
+});
+
+test("a phone with nothing picked still opens the orders in the card list", async ({
+  page,
+}) => {
+  await page.goto("/orders");
+  await page.evaluate(() => window.localStorage.clear());
+  await openList(page, "/orders");
+  await expect(page).toHaveURL(/layout=list/);
+});
+
 test("a phone keeps the filters of a shared URL in the card list", async ({
   page,
 }) => {

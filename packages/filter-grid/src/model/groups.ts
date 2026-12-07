@@ -238,14 +238,17 @@ export interface GroupLayout {
 }
 
 export function resolveGroupMore(group: GroupNode): GroupMore | null {
-  if (group.children) {
-    return group.truncated ? "truncated" : null;
+  if (!group.expanded) {
+    return null;
   }
   if (group.error) {
     return "error";
   }
   if (group.status === "loading") {
     return "loading";
+  }
+  if (group.children) {
+    return group.truncated ? "truncated" : null;
   }
   return group.hasNext ? "next" : null;
 }
@@ -266,7 +269,11 @@ export function toGroupLayout(
         place(group.children);
       } else {
         for (const row of group.rows) {
-          entries.push({ type: "row", key: keyOf(row), row: rows.length });
+          entries.push({
+            type: "row",
+            key: `row:${keyOf(row)}`,
+            row: rows.length,
+          });
           rows.push(row);
         }
       }
@@ -406,7 +413,8 @@ export function createGroupStore(
       if (!group) {
         return;
       }
-      if (group.expanded || group.children) {
+      // A parent whose children are still loading only reopens, so a collapse and reopen never asks twice.
+      if (group.expanded || group.children || group.status === "loading") {
         patchGroup(key, { expanded: !group.expanded });
         return;
       }

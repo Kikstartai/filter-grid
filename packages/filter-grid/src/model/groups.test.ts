@@ -689,8 +689,8 @@ describe("the grouped row list", () => {
     expect(layout.entries.map((entry) => entry.key)).toEqual([
       'group:["open"]',
       'group:["open","north"]',
-      "1",
-      "2",
+      "row:1",
+      "row:2",
       'more:["open","north"]',
       'group:["open","south"]',
       'group:["done"]',
@@ -716,18 +716,18 @@ describe("the grouped row list", () => {
     });
   });
 
-  test("a leaf's more entry is its error, then its loading, then its next page", () => {
+  test("an open group's more entry is its error, then its loading, then its cut children or next page", () => {
     const error = { code: "query_timeout", params: {} };
+    const open = (patch: Partial<GroupNode>) =>
+      resolveGroupMore(node(["a"], { expanded: true, ...patch }));
     expect(
-      resolveGroupMore(node(["a"], { error, status: "error", hasNext: true })),
+      open({ error, status: "error", children: [], truncated: true }),
     ).toBe("error");
-    expect(
-      resolveGroupMore(node(["a"], { status: "loading", hasNext: true })),
-    ).toBe("loading");
-    expect(resolveGroupMore(node(["a"], { hasNext: true }))).toBe("next");
-    expect(resolveGroupMore(node(["a"]))).toBeNull();
-    expect(
-      resolveGroupMore(node(["a"], { children: [], hasNext: true })),
-    ).toBeNull();
+    expect(open({ status: "loading", hasNext: true })).toBe("loading");
+    expect(open({ children: [], truncated: true })).toBe("truncated");
+    expect(open({ children: [], hasNext: true })).toBeNull();
+    expect(open({ hasNext: true })).toBe("next");
+    expect(open({})).toBeNull();
+    expect(resolveGroupMore(node(["a"], { hasNext: true }))).toBeNull();
   });
 });

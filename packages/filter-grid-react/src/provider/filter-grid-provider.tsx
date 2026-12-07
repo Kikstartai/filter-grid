@@ -21,11 +21,14 @@ import {
   resolveTimeZone,
   listGridEditableFields,
   createMoveQueue,
+  createRowChangeActions,
+  reloadSummaries,
   reorderHeldRow,
   withScope,
   type QueryCompletion,
   type BoardStore,
   type DataSource,
+  type GroupStore,
   type GridFunctions,
   type GridRow,
   type PageResult,
@@ -162,6 +165,7 @@ function createGridStores(
   const board = createStore<BoardStore | null>(null);
   return {
     board,
+    groups: createStore<GroupStore | null>(null),
     refusal: createRefusalStore(query, rows, board),
     query,
     rows,
@@ -184,11 +188,11 @@ function createGridActions(
   source: DataSource,
   def: BaseGridDef,
 ): FilterGridActions {
-  const { query, rows, count, total, facet, label, columns, views, selection } =
-    state;
+  const { query, rows, label, columns, views, selection } = state;
   const queue = createMoveQueue();
   return {
     ...createSavedViewActions(query, columns, views),
+    ...createRowChangeActions(def, source, state),
     dispatch: query.dispatch,
     loadMore: rows.loadMore,
     setLayout: query.setLayout,
@@ -200,9 +204,7 @@ function createGridActions(
     moveRow: async (board, move) => {
       const updated = await board.move(move);
       rows.patchRow(move.id, updated);
-      facet.reload();
-      count.reload();
-      total.reload();
+      reloadSummaries(state);
       return updated;
     },
     fetchExport: (fields) =>

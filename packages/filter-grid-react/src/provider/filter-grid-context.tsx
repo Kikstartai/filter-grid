@@ -12,6 +12,7 @@ import type {
   FieldOption,
   GridRow,
   GridLayout,
+  GroupStore,
   HistoryWrite,
   LabelStore,
   PanelStore,
@@ -41,6 +42,7 @@ export interface FilterGridState {
   views: SavedViewStore;
   selection: SelectionStore;
   board: Store<BoardStore | null>;
+  groups: Store<GroupStore | null>;
   refusal: RefusalStore;
   sidebar: PanelStore;
 }
@@ -66,6 +68,9 @@ export interface FilterGridActions {
   renameView: (id: string, name: string) => Promise<ViewNameProblem | null>;
   deleteView: (id: string) => Promise<void>;
   saveOverView: (id: string) => Promise<void>;
+  refresh: () => void;
+  patchRows: (rows: GridRow[]) => void;
+  removeRows: (keys: string[]) => void;
 }
 
 export interface FilterGridMeta {

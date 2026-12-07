@@ -11,6 +11,7 @@
     "build:package": "bun run --filter @kikstart/filter-grid build && bun run --filter @kikstart/filter-grid-sql build && bun run --filter @kikstart/filter-grid-postgrest build && bun run --filter @kikstart/filter-grid-react build",
     "dev": "bun run build:package && bun run --filter demo dev",
     "lint": "bun run --filter \"*\" lint",
+    "release": "bun scripts/release.ts",
     "test": "bun run build:package && bun run --filter \"*\" test",
     "typecheck": "bun run build:package && bun run --filter \"*\" typecheck"
   },

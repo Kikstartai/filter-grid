@@ -108,3 +108,15 @@ export function createFacetStore(
     },
   };
 }
+
+export interface SummaryStores {
+  count: CountStore;
+  total: TotalStore;
+  facet: FacetStore;
+}
+
+export function reloadSummaries({ count, total, facet }: SummaryStores): void {
+  count.reload();
+  total.reload();
+  facet.reload();
+}

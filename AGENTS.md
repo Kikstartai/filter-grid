@@ -40,6 +40,12 @@ The browser suite is Playwright in `apps/demo/e2e`. It needs `bun run build` fir
 bun run --filter demo e2e
 ```
 
+The four packages are released together by `release` (see the README's Releasing section): it refuses a dirty tree or a failing check, bumps all four to one version, builds core first and publishes each with `npm publish --access public` in dependency order. `--dry-run` runs everything except the upload. Only the user publishes.
+
+```bash
+bun run release --dry-run 0.5.0
+```
+
 ## Checks
 
 | Suite         | Command                         | Needed when                                                                                                                                                                                                                        | Rough time |

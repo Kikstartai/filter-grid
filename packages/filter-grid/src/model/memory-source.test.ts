@@ -451,3 +451,30 @@ describe("lane reads under Match any", () => {
     expect(page.rows).toHaveLength(expected);
   });
 });
+
+describe("the application's writes to a memory source", () => {
+  const RANKED = { ...TEST_DEF, reorderField: "rank" };
+  const held = (): GridRow[] => [
+    { id: "a", status: "open", rank: 1 },
+    { id: "b", status: "done", rank: 2 },
+  ];
+
+  test("writeRows replaces a row by key, adds a new one with the next rank, and returns both as held", async () => {
+    const memory = createMemorySource(RANKED, held());
+    const written = await memory.writeRows([
+      { id: "b", status: "open" },
+      { id: "c", status: "open" },
+    ]);
+    expect(written).toEqual([
+      { id: "b", status: "open", rank: 2 },
+      { id: "c", status: "open", rank: 3 },
+    ]);
+    expect(await memory.count(BASE, signal)).toBe(3);
+  });
+
+  test("deleteRows removes the rows with the given keys", async () => {
+    const memory = createMemorySource(RANKED, held());
+    await memory.deleteRows(["a"]);
+    expect(await memory.count(BASE, signal)).toBe(1);
+  });
+});

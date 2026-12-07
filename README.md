@@ -26,7 +26,7 @@ Four packages, released together at the same version, so an application installs
 | Entry point                              | Holds                                                                                                                                                                                                                             |
 | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `@kikstart/filter-grid`                  | field and query types, `OPERATORS`, the URL codec, validation, actions and availability, the stores and `createBoardStore`, chips, formatting, problems, `GridFunctions` and its result types                                     |
-| `@kikstart/filter-grid/memory`           | `createMemorySource`, grid functions over rows in the browser                                                                                                                                                                     |
+| `@kikstart/filter-grid/memory`           | `createMemorySource`, grid functions over rows in the browser, with `writeRows` and `deleteRows` for the application's own writes                                                                                                 |
 | `@kikstart/filter-grid/conformance`      | `CONFORMANCE_DEF`, its rows and cases: one suite every source runs, so a filter means the same in memory, in SQL and through PostgREST                                                                                            |
 | `@kikstart/filter-grid/edit`             | `validateCellValue`, `parseCellText`, `formatCellText` and `createDraftStore`, for editing (see "Editing")                                                                                                                        |
 | `@kikstart/filter-grid/ui`               | the grid, board, row-picker, row-rail and editor behaviour built on `@ui-sdk/core` (an optional peer), for a component layer of your own                                                                                          |
@@ -234,6 +234,17 @@ A filter def is a field key, or an object (`FilterDef`):
 
 `table` (`DataGrid`), `list` (`CardList`) and `board` (`StatusBoard`) read the same query. `LayoutSwitch` moves between them and writes `?layout=list` or `?layout=board` (the provider's `defaultLayout`, `table` unless set, leaves the key out); its `onPick` tells the application of a layout the user picked, never of one a URL set. `setLayout(layout, "push" | "replace")` does it from code, `useGridLayout()` reads it. "View" names only a saved view.
 
+`LayoutSwitch`'s `onLayoutChange` runs when the user picks a different layout there, and never on Back or Forward, a `?layout=` link or a saved view, so an application saves a remembered layout in it and passes the saved value back as `defaultLayout`. The provider reads `defaultLayout` when it mounts, so the page reads the cookie as it renders, on the server or before the provider mounts:
+
+```tsx
+<LayoutSwitch
+  layouts={layouts}
+  onLayoutChange={(layout) => {
+    document.cookie = `orders-layout=${layout}; path=/; max-age=31536000; samesite=lax`;
+  }}
+/>
+```
+
 ### The URL
 
 The provider keeps the query in the URL itself, with no adapter and no router dependency.
@@ -248,7 +259,7 @@ The provider keeps the query in the URL itself, with no adapter and no router de
 - Two grids on one page each take a `urlPrefix`: `urlPrefix="a"` writes `a.f.status`, `a.q`, `a.sort` and `a.layout`.
 - `def.id` keys the column state, the saved views and the sidebar's open state the provider keeps in `localStorage`. Pass `columnPersistence`, `viewPersistence` or `sidebarPersistence` to keep them elsewhere, or `NO_PERSISTENCE` to keep them nowhere.
 
-- `defaultLayout` is the layout when `?layout=` names none, and the URL leaves `layout` out only when it equals it. An application that remembers a user's layout (in a cookie, say, read from `useGridLayout()`) passes it as the default; the URL still wins, so a shared link opens as it was sent. Saved views write their layout against `table`, so a view keeps its layout when the default changes. A history entry with no `layout` key reads as whatever the default is when it is read, so when the default changes between visits Back shows the new one; an application that needs the old entry exact writes the layout into its links. An `edit=1` link with no `layout` opens the table, the only layout Edit mode runs on.
+- `defaultLayout` is the layout when `?layout=` names none, and the URL leaves `layout` out only when it equals it. An application that remembers a user's layout (in a cookie, say, saved in `LayoutSwitch`'s `onLayoutChange`) passes it as the default; the URL still wins, so a shared link opens as it was sent. Saved views write their layout against `table`, so a view keeps its layout when the default changes. A history entry with no `layout` key reads as whatever the default is when it is read, so when the default changes between visits Back shows the new one; an application that needs the old entry exact writes the layout into its links. An `edit=1` link with no `layout` opens the table, the only layout Edit mode runs on.
 
 ### Provider props
 
@@ -283,7 +294,7 @@ import { DataGrid, FacetPanel } from "@kikstart/filter-grid-react/ui";
 | Component                                                                                                            | Takes                                                                                                                                                                                                                    |
 | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `DataGrid`, or `DataGrid.Root` around its parts                                                                      | optionally `cells`, `rowLabel`, `onRowOpen`, `rowHref`, `rowActions` with `onRowAction`, and `rowNumbers`                                                                                                                |
-| `CardList`                                                                                                           | `titleField`, `badgeField`, optionally `maxColumns` and `selectionActions`, and the row options of `DataGrid`                                                                                                            |
+| `CardList`                                                                                                           | `titleField`, `badgeField`, optionally `maxColumns`, `selectionActions` and `card`, and the row options of `DataGrid`; with `card`, `badgeField` is optional                                                             |
 | `PagedList`                                                                                                          | `titleField`, optionally `badgeField` and `cells`: cards in document flow, and Load more as a `rel="next"` link that works with no script                                                                                |
 | `StatusBoard`                                                                                                        | `titleField`, `detailFields`, optionally `transitions`, `selectionActions` and the row options of `DataGrid`                                                                                                             |
 | `FilterBar`                                                                                                          | optionally a `label` and children: the search, the Sort and Group buttons, then the children                                                                                                                             |
@@ -291,7 +302,7 @@ import { DataGrid, FacetPanel } from "@kikstart/filter-grid-react/ui";
 | `FilterSidebar`, `FilterSidebarToggle`, `FilterSidebarLayout`                                                        | the sidebar takes `defaultOpen` and children; the layout takes the content it pushes over; the toggle nothing. A drawer from the start edge below 48rem                                                                  |
 | `FieldFilter`                                                                                                        | a `field`, optionally its filter entry `def` (from `listGridFilters`), and `head`, `actions` and `Body` to place the operator in a header row; with no `head` it shows the field's label, and a switch its own `<label>` |
 | `FacetPanel`                                                                                                         | a `field` with `options`                                                                                                                                                                                                 |
-| `LayoutSwitch`                                                                                                       | `layouts`, each `{ layout, label }`                                                                                                                                                                                      |
+| `LayoutSwitch`                                                                                                       | `layouts`, each `{ layout, label }`; `onLayoutChange(layout)`, when the user picks a different layout                                                                                                                    |
 | `ExportButton`                                                                                                       | optionally `fileName` and `columns`                                                                                                                                                                                      |
 | `SearchFilter`, `SortMenu`, `GroupMenu`, `CombineToggle`, `ColumnsMenu`, `CountDisplay`, `TotalFooter`, `SavedViews` | nothing                                                                                                                                                                                                                  |
 | `BadgeCell`, `ListCell`, `LinkCell`, `FieldCell`, `createLinkCell`                                                   | a label and a tone, a list of items, an `href`, or a field with its value: cells for a `GridCells` map                                                                                                                   |
@@ -299,6 +310,7 @@ import { DataGrid, FacetPanel } from "@kikstart/filter-grid-react/ui";
 - **`DataGrid` is a compound.** `<DataGrid />` is the default composition: `DataGrid.Root` holding a `DataGrid.Toolbar` with `DataGrid.Status` and `DataGrid.ColumnsMenu`, then `DataGrid.Selection` and `DataGrid.Body` (with `DataGrid.Totals` when the def has totals). Compose the parts yourself to drop the toolbar, move the status under the grid or put your own controls beside it; a part outside `DataGrid.Root` throws.
 - **Column state** (order, width, visibility, pin) is the provider's, kept by its `columnPersistence`; `DataGrid` and `ColumnsMenu` share it. `ColumnsMenu` renders only in the table layout, so it can sit in `FilterBar` beside the layouts.
 - **An unavailable control stays reachable.** A select or input with a reason stays focusable as read-only and carries the reason as its accessible description, so the keyboard reaches it and a screen reader reads why.
+- **`CardList` takes the application's card as `card`**, a `GridCard` (`ComponentType<GridCardProps>`, from `./ui`) given `{ row, title }`. `title` is the library's open element for the row (the `titleField` value, opening through `onRowOpen` or `rowHref`), placed wherever the card wants, so the card never builds its own link. The card must render it: with only `rowHref`, Enter on a card opens the row through it. A `titleField`, or without `card` a `badgeField`, that names no field shows the empty notice rather than another field's value. The card replaces the title, badge and details below the top bar; the library keeps the check and the actions menu in that bar, the card's accessible name, the virtual window (each line is measured, so a taller card needs nothing more), the columns, Load more and the empty and error states. Like `cells`, it is a component, never a render function: keep it a module constant. Without `card` the default card draws the title, the badge and the other fields.
 - **`CardList` fits more cards per row as the list widens**: one below 640px of its own width, two from 640, three from 1024 and four from 1440, never more than `maxColumns` (default 4). It virtualises rows of cards.
 - **`StatusBoard`** moves a card at once and saves the move; a refused move puts the card back and says why. With a reorder field, a card also moves within its lane.
 - **A UI of your own** builds on the same parts the components use: core's stores, core's `./ui` behaviours (grid, board, row picker, row rail, editors) and this package's hooks.
@@ -558,19 +570,27 @@ A field renders through the layout's cell for it when there is one. Cells live a
 
 The hooks in `@kikstart/filter-grid-react` are complete without `./ui`.
 
-| Hook                                              | Gives                                                                                                                                                                                                                                               |
-| ------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `useQueryState`                                   | the query                                                                                                                                                                                                                                           |
-| `useAvailability`                                 | which filters, sorts, then-by columns, groups, Match any and search are available now                                                                                                                                                               |
-| `useCapabilities`                                 | what the def can express                                                                                                                                                                                                                            |
-| `useFeatures`                                     | which optional functions the grid has                                                                                                                                                                                                               |
-| `useRowsState`                                    | the loaded rows, paging status and any refusal                                                                                                                                                                                                      |
-| `useCountState`, `useTotalState`, `useFacetState` | count, total and facet counts, each fetched only once something reads it; `useFacetState(field)` names the field it shows                                                                                                                           |
-| `useFilterChips`                                  | one entry per active filter and the sort                                                                                                                                                                                                            |
-| `useColumns`                                      | column order, widths, visibility and pinning                                                                                                                                                                                                        |
-| `useGridLayout`                                   | the current layout                                                                                                                                                                                                                                  |
-| `useRowSelection`                                 | the selection                                                                                                                                                                                                                                       |
-| `useFilterGridActions`                            | every change: `dispatch`, `loadMore`, `setLayout`, `setEdit`, `rememberLabel`, `loadOptions`, `moveRow`, `reorderRow`, `fetchExport`, `clearSelection`, and the saved views' `saveView`, `applyView`, `renameView`, `deleteView` and `saveOverView` |
+| Hook                                              | Gives                                                                                                                                                                                                                                                                                     |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `useQueryState`                                   | the query                                                                                                                                                                                                                                                                                 |
+| `useAvailability`                                 | which filters, sorts, then-by columns, groups, Match any and search are available now                                                                                                                                                                                                     |
+| `useCapabilities`                                 | what the def can express                                                                                                                                                                                                                                                                  |
+| `useFeatures`                                     | which optional functions the grid has                                                                                                                                                                                                                                                     |
+| `useRowsState`                                    | the loaded rows, paging status and any refusal                                                                                                                                                                                                                                            |
+| `useCountState`, `useTotalState`, `useFacetState` | count, total and facet counts, each fetched only once something reads it; `useFacetState(field)` names the field it shows                                                                                                                                                                 |
+| `useFilterChips`                                  | one entry per active filter and the sort                                                                                                                                                                                                                                                  |
+| `useColumns`                                      | column order, widths, visibility and pinning                                                                                                                                                                                                                                              |
+| `useGridLayout`                                   | the current layout                                                                                                                                                                                                                                                                        |
+| `useRowSelection`                                 | the selection                                                                                                                                                                                                                                                                             |
+| `useFilterGridActions`                            | every change: `dispatch`, `loadMore`, `setLayout`, `setEdit`, `rememberLabel`, `loadOptions`, `moveRow`, `reorderRow`, `fetchExport`, `clearSelection`, `refresh`, `patchRows`, `removeRows`, and the saved views' `saveView`, `applyView`, `renameView`, `deleteView` and `saveOverView` |
+
+When the application changes rows outside the grid (its own form, a row delete, an agent writing data), it tells the grid with one of three actions:
+
+- `refresh()` after a create or any other outside change: the first page and the summaries (count, totals, facets, lane counts) are read again, the requests a filter change makes. It does nothing while Edit mode is on, like every query action, so it never reads rows away from under drafts.
+- `patchRows(rows)` after an edit, with the saved rows the mutation returned: they replace the held rows by key and the summaries are read again, by the rule an Edit mode save follows (a row that no longer matches leaves, a row not held is not added). No page is read.
+- `removeRows(keys)` after a delete: the rows leave the held rows and the summaries are read again. No page is read.
+
+A grouped table and a board hold their own rows, so there each action reads that layout's groups or lanes again instead of patching them. A memory source held by the application (passed as `server`) takes the application's own writes with `writeRows(rows)`, which replaces a row by key or adds it, and `deleteRows(keys)`; a client grid given `rows` is remounted under a key when its rows change. The demo's editing grid shows `refresh` after its New row form and `patchRows` after the same form opened from a row's Edit action.
 
 Without React at all, core is the whole model: `createQueryStore`, `createRowStore`, `createCountStore`, `listAvailability` and `applyAction` are plain functions over an emitter.
 
@@ -664,25 +684,20 @@ A migration that adds or changes a function the Data API calls needs the API's s
 
 ## Releasing
 
-The four packages are released together at one version, core first because the others depend on it by exact version. Each is built and packed from its own folder; `prepack` builds `dist` and copies the LICENSE beside it.
+The four packages are released together at one version by one command: `bun run release <version>` (`scripts/release.ts`). It refuses a dirty working tree, a branch other than `main`, a version that is not plain `x.y.z` or one already tagged, runs `typecheck`, `lint` and `test`, sets the version in all four `package.json` files and core's exact pin in the other three, builds core and then the others, and publishes with `npm publish --access public` in dependency order: `@kikstart/filter-grid`, then `-react`, `-sql` and `-postgrest`. Each package's `prepack` rebuilds its `dist` and copies the root LICENSE beside it. A real run then commits `Release <version>` and tags `v<version>` (push them yourself); `--dry-run` runs every step except the upload and puts the bumped files back. If a step fails after the bump, it names what was published and what was not, and leaves the bump for you to finish. `bun.lock` is not touched: Bun (1.3.4) does not record a workspace package's version change in it.
 
-```bash
-cd packages/filter-grid && npm publish --access public
-```
+1. Log in with `npm login`.
+2. Check `npm whoami`, and that the `@kikstart` scope belongs to that account (`npm org ls kikstart` for an organisation).
+3. Run `bun run release --dry-run <version>` and read each package's file list.
+4. Run `bun run release <version>`.
 
-```bash
-cd packages/filter-grid-react && npm publish --access public
-```
+Run the slower checks first too: `bun run --filter demo test:db`, `bun run build` and `bun run --filter demo e2e`.
 
-```bash
-cd packages/filter-grid-sql && npm publish --access public
-```
+Reasons for the tooling:
 
-```bash
-cd packages/filter-grid-postgrest && npm publish --access public
-```
-
-Before a release, run every check: `bun run typecheck`, `bun run lint`, `bun run test`, `bun run --filter demo test:db`, `bun run build` and `bun run --filter demo e2e`.
+- A script, not Changesets. Changesets is the standard for versioning monorepo packages, but what it adds is a changeset file per change, changelogs and independent bumps. These four packages always share one version with exact internal pins, so it would be configured as one `fixed` group to do what the script does in a few lines: write one version into four files.
+- `npm publish`, not `bun publish`. `bun publish` rewrites `workspace:` ranges, and the packages have none: core is pinned by exact version. Bun-specific (1.3.4): `bun publish --dry-run` refuses without a login, while `npm publish --dry-run` packs and reports without one, so the dry run can be checked before logging in.
+- The first public version is 0.5.0: nothing was published at 0.4.0, and the API has changed incompatibly since it was set.
 
 ## Licence
 

@@ -16,7 +16,7 @@ export const EDITING_EDITABLE_FIELDS = [
   "seen_at",
 ];
 
-const STATUSES: FieldOption[] = [
+export const EDITING_STATUSES: FieldOption[] = [
   { value: "draft", label: "Draft" },
   { value: "active", label: "Active" },
   { value: "paused", label: "Paused" },
@@ -110,7 +110,7 @@ export const EDITING_GRID_DEF: BaseGridDef = {
       key: "status",
       label: "Status",
       type: "enum",
-      options: STATUSES,
+      options: EDITING_STATUSES,
       width: 120,
       render: "badge",
       tones: { draft: "neutral", active: "info", paused: "warning" },
@@ -177,16 +177,20 @@ function pick<T>(random: () => number, items: T[]): T {
   return items[Math.floor(random() * items.length)];
 }
 
+export function toEditingId(number: number): string {
+  return `00000000-0000-7000-9000-${String(number).padStart(12, "0")}`;
+}
+
 export function listEditingRows(): GridRow[] {
   const random = createRandom(20261128);
   const start = Date.UTC(2026, 10, 1, 9);
   return Array.from({ length: EDITING_ROW_COUNT }, (_, index) => ({
-    id: `00000000-0000-7000-9000-${String(index + 1).padStart(12, "0")}`,
+    id: toEditingId(index + 1),
     number: index + 1,
     title: `${pick(random, VERBS)} ${pick(random, SUBJECTS)}`,
     note: random() < 0.4 ? `Follow up in week ${1 + (index % 9)}` : null,
     owner: pick(random, OWNERS),
-    status: pick(random, STATUSES).value,
+    status: pick(random, EDITING_STATUSES).value,
     points: 1 + Math.floor(random() * 13),
     ratio: random() < 0.2 ? null : Math.round(random() * 1000) / 1000,
     budget: (5 + Math.floor(random() * 195)) * 1000,

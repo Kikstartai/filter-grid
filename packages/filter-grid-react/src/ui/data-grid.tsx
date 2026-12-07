@@ -77,6 +77,7 @@ import {
   useEditLock,
   useExplain,
   useFormatGridProblem,
+  useGroupSlot,
   useQueryState,
   useReorderAvailability,
 } from "../provider/filter-grid-hooks.ts";
@@ -1975,6 +1976,7 @@ function GroupedRoot({ children, ...host }: DataGridRootProps) {
   const { def, source } = useFilterGridMeta();
   const query = useQueryState();
   const [groupStore] = useState(() => createGroupStore(def, source, query));
+  useGroupSlot(groupStore);
   const state = useStoreValue(groupStore.subscribe, groupStore.getState);
   return (
     <GroupedModel

@@ -280,3 +280,60 @@ describe("fetchExport", () => {
     );
   });
 });
+
+async function flush(): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+describe("outside row changes", () => {
+  test("refresh shows a row written elsewhere, patchRows replaces one in place and removeRows drops one, each with a fixed request count", async () => {
+    const memory = createMemorySource(DEF, listRows());
+    let pages = 0;
+    let counts = 0;
+    const { actions, state } = mount({
+      ...memory,
+      rows: async (...args) => {
+        pages += 1;
+        return memory.rows(...args);
+      },
+      count: async (...args) => {
+        counts += 1;
+        return memory.count(...args);
+      },
+    });
+    state.count.subscribe(() => undefined);
+    await loadRows(state);
+    await flush();
+    const read = { pages, counts };
+
+    await memory.writeRows([
+      { id: "five", name: "five", position: 5, category: "a" },
+    ]);
+    actions.refresh();
+    await flush();
+    expect(names(state)).toEqual(["one", "two", "three", "four", "five"]);
+    expect(state.count.getState().result).toBe(5);
+    expect({ pages, counts }).toEqual({
+      pages: read.pages + 1,
+      counts: read.counts + 1,
+    });
+
+    const saved = await memory.writeRows([
+      { id: "two", name: "second", position: 2, category: "b" },
+    ]);
+    actions.patchRows(saved);
+    expect(names(state)).toEqual(["one", "second", "three", "four", "five"]);
+    await flush();
+
+    await memory.deleteRows(["three"]);
+    actions.removeRows(["three"]);
+    expect(names(state)).toEqual(["one", "second", "four", "five"]);
+    await flush();
+    expect(state.count.getState().result).toBe(4);
+    expect({ pages, counts }).toEqual({
+      pages: read.pages + 1,
+      counts: read.counts + 3,
+    });
+  });
+});

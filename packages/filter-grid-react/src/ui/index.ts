@@ -1,4 +1,9 @@
-export { CardList, type CardListProps } from "./card-list.tsx";
+export {
+  CardList,
+  type CardListProps,
+  type GridCard,
+  type GridCardProps,
+} from "./card-list.tsx";
 export {
   BadgeCell,
   createLinkCell,

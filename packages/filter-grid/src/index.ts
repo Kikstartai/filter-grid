@@ -441,6 +441,11 @@ export {
   type RowsState,
 } from "./model/row-store.ts";
 export {
+  createRowChangeActions,
+  type RowChangeActions,
+  type RowChangeStores,
+} from "./model/row-changes.ts";
+export {
   canReorder,
   isManualOrder,
   manualOrderAction,
@@ -514,6 +519,8 @@ export {
   createFacetStore,
   sumFacetCounts,
   createTotalStore,
+  reloadSummaries,
+  type SummaryStores,
   type CountState,
   type CountStore,
   type FacetState,

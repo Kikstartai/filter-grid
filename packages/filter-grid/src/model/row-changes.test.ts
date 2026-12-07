@@ -1,0 +1,311 @@
+import { describe, expect, test } from "bun:test";
+
+import { createBoardStore, getLaneQueries, type BoardStore } from "./board.ts";
+import { createGridSource, type GridFunctions } from "./data-source.ts";
+import type { BaseGridDef, GridRow } from "./grid-def.ts";
+import { settle } from "./grid-def.fixture.ts";
+import { createGroupStore, type GroupStore } from "./groups.ts";
+import { createMemorySource, type MemoryFunctions } from "./memory-source.ts";
+import { defaultQuery } from "./query-actions.ts";
+import { createQueryStore } from "./query-store.ts";
+import { createRowChangeActions } from "./row-changes.ts";
+import { createRowStore } from "./row-store.ts";
+import { createStore } from "./store.ts";
+import {
+  createCountStore,
+  createFacetStore,
+  createTotalStore,
+} from "./summary-stores.ts";
+
+const DEF: BaseGridDef = {
+  id: "changes",
+  defaultSort: [{ field: "name", direction: "asc" }],
+  laneField: "status",
+  totalFields: ["points"],
+  filters: ["status"],
+  sorts: ["name"],
+  groups: ["status"],
+  fields: [
+    { key: "id", label: "ID", type: "text", hidden: true },
+    { key: "name", label: "Name", type: "text" },
+    {
+      key: "status",
+      label: "Status",
+      type: "enum",
+      options: [
+        { value: "open", label: "Open" },
+        { value: "done", label: "Done" },
+      ],
+    },
+    { key: "points", label: "Points", type: "integer" },
+  ],
+};
+
+const OPEN = {
+  type: "setFilter" as const,
+  filter: { field: "status", op: "in" as const, values: ["open"] },
+};
+
+function listRows(): GridRow[] {
+  return ["a", "b", "c", "d"].map((name, at) => ({
+    id: name,
+    name,
+    status: at % 2 === 0 ? "open" : "done",
+    points: at + 1,
+  }));
+}
+
+type Recorded =
+  | "rows"
+  | "count"
+  | "totals"
+  | "facets"
+  | "groups"
+  | "laneRows"
+  | "laneCounts";
+
+type Calls = Record<Recorded, number>;
+
+function listNoCalls(): Calls {
+  return {
+    rows: 0,
+    count: 0,
+    totals: 0,
+    facets: 0,
+    groups: 0,
+    laneRows: 0,
+    laneCounts: 0,
+  };
+}
+
+function record(memory: MemoryFunctions, calls: Calls): GridFunctions {
+  return {
+    ...memory,
+    rows: async (...args) => {
+      calls.rows += 1;
+      return memory.rows(...args);
+    },
+    count: async (...args) => {
+      calls.count += 1;
+      return memory.count(...args);
+    },
+    totals: async (...args) => {
+      calls.totals += 1;
+      return memory.totals(...args);
+    },
+    facets: async (...args) => {
+      calls.facets += 1;
+      return memory.facets(...args);
+    },
+    groups: async (...args) => {
+      calls.groups += 1;
+      return memory.groups(...args);
+    },
+    laneRows: async (...args) => {
+      calls.laneRows += 1;
+      return memory.laneRows(...args);
+    },
+    laneCounts: async (...args) => {
+      calls.laneCounts += 1;
+      return memory.laneCounts(...args);
+    },
+  };
+}
+
+function never(): void {
+  return;
+}
+
+async function flush(): Promise<void> {
+  for (let turn = 0; turn < 6; turn += 1) {
+    await settle();
+  }
+}
+
+type Reader = "rows" | "groups" | "board";
+
+async function mount(holdsAllRows: boolean, reader: Reader = "rows") {
+  const memory = createMemorySource(DEF, listRows());
+  const calls = listNoCalls();
+  const source = createGridSource(DEF, record(memory, calls), {
+    holdsAllRows,
+  });
+  const query = createQueryStore(
+    DEF,
+    source.capabilities,
+    defaultQuery(DEF),
+    "table",
+  );
+  const rows = createRowStore(query, source, 50);
+  const after = holdsAllRows ? undefined : rows.settled;
+  const stores = {
+    query,
+    rows,
+    count: createCountStore(query, source, after),
+    total: createTotalStore(query, source, after),
+    facet: createFacetStore(query, source, after),
+    board: createStore<BoardStore | null>(null),
+    groups: createStore<GroupStore | null>(null),
+  };
+  if (reader === "rows") {
+    rows.subscribe(never);
+  }
+  if (reader === "groups") {
+    const groups = createGroupStore(DEF, source, {
+      ...defaultQuery(DEF),
+      group: ["status"],
+    });
+    groups.subscribe(never);
+    stores.groups.set(groups);
+  }
+  if (reader === "board") {
+    const lanes = getLaneQueries(DEF, defaultQuery(DEF), source);
+    const board = createBoardStore(DEF, source, lanes ?? new Map(), []);
+    board.subscribe(never);
+    stores.board.set(board);
+  }
+  stores.count.subscribe(never);
+  stores.total.subscribe(never);
+  stores.facet.subscribe(never);
+  stores.facet.watch("status");
+  await flush();
+  Object.assign(calls, listNoCalls());
+  const actions = createRowChangeActions(DEF, source, stores);
+  return { memory, calls, actions, stores };
+}
+
+const names = (rows: GridRow[]) => rows.map((row) => row.name);
+
+const SUMMARIES_ONLY: Calls = {
+  ...listNoCalls(),
+  count: 1,
+  totals: 1,
+  facets: 1,
+};
+
+for (const [path, holdsAllRows] of [
+  ["the memory source", true],
+  ["a recording server source", false],
+] as const) {
+  describe(`outside row changes over ${path}`, () => {
+    test("refresh reads the first page and the summaries again, once each, and shows a row created elsewhere", async () => {
+      const { memory, calls, actions, stores } = await mount(holdsAllRows);
+      await memory.writeRows([
+        { id: "e", name: "e", status: "open", points: 5 },
+      ]);
+      actions.refresh();
+      await flush();
+      expect(names(stores.rows.getState().rows)).toEqual([
+        "a",
+        "b",
+        "c",
+        "d",
+        "e",
+      ]);
+      expect(stores.count.getState().result).toBe(5);
+      expect(calls).toEqual({ ...SUMMARIES_ONLY, rows: 1 });
+    });
+
+    test("patchRows replaces the held rows in place by key and reads only the summaries", async () => {
+      const { memory, calls, actions, stores } = await mount(holdsAllRows);
+      const saved = await memory.writeRows([
+        { id: "b", name: "b", status: "done", points: 20 },
+        { id: "c", name: "c", status: "open", points: 30 },
+      ]);
+      actions.patchRows(saved);
+      expect(
+        stores.rows.getState().rows.map((row) => [row.name, row.points]),
+      ).toEqual([
+        ["a", 1],
+        ["b", 20],
+        ["c", 30],
+        ["d", 4],
+      ]);
+      await flush();
+      expect(stores.total.getState().result).toEqual([
+        { field: "points", available: true, sum: 55, rows: 4 },
+      ]);
+      expect(calls).toEqual(SUMMARIES_ONLY);
+    });
+
+    test("patchRows follows the Edit mode save rule: a saved row that no longer matches leaves, and a row not held is not added", async () => {
+      const { memory, calls, actions, stores } = await mount(holdsAllRows);
+      stores.query.dispatch(OPEN);
+      await flush();
+      Object.assign(calls, listNoCalls());
+      const saved = await memory.writeRows([
+        { id: "a", name: "a", status: "done", points: 1 },
+        { id: "b", name: "b", status: "open", points: 2 },
+      ]);
+      actions.patchRows(saved);
+      expect(names(stores.rows.getState().rows)).toEqual(["c"]);
+      await flush();
+      expect(calls).toEqual(SUMMARIES_ONLY);
+    });
+
+    test("removeRows drops the rows by key and reads only the summaries", async () => {
+      const { memory, calls, actions, stores } = await mount(holdsAllRows);
+      await memory.deleteRows(["b", "d"]);
+      actions.removeRows(["b", "d"]);
+      expect(names(stores.rows.getState().rows)).toEqual(["a", "c"]);
+      await flush();
+      expect(stores.count.getState().result).toBe(2);
+      expect(calls).toEqual(SUMMARIES_ONLY);
+    });
+
+    test("while Edit mode is on, refresh does nothing, as every query action does, and patchRows still applies", async () => {
+      const { memory, calls, actions, stores } = await mount(holdsAllRows);
+      stores.query.setEdit(true);
+      expect(stores.query.getEdit()).toBe(true);
+      actions.refresh();
+      await flush();
+      expect(calls).toEqual(listNoCalls());
+      const saved = await memory.writeRows([
+        { id: "a", name: "a", status: "open", points: 10 },
+      ]);
+      actions.patchRows(saved);
+      expect(stores.rows.getState().rows[0]?.points).toBe(10);
+    });
+
+    test("in a grouped table every action reads the groups again instead of patching, one request plus the summaries", async () => {
+      for (const act of ["refresh", "patchRows", "removeRows"] as const) {
+        const { calls, actions, stores } = await mount(holdsAllRows, "groups");
+        if (act === "refresh") {
+          actions.refresh();
+        } else if (act === "patchRows") {
+          actions.patchRows([{ id: "a", name: "a", status: "done" }]);
+        } else {
+          actions.removeRows(["a"]);
+        }
+        await flush();
+        expect(calls).toEqual({ ...SUMMARIES_ONLY, groups: 1 });
+        expect(stores.groups.get()?.getState().loaded).toBe(true);
+      }
+    });
+
+    test("on a board every action reads the lanes and their counts again in one request each, plus the summaries", async () => {
+      for (const act of ["refresh", "patchRows", "removeRows"] as const) {
+        const { memory, calls, actions, stores } = await mount(
+          holdsAllRows,
+          "board",
+        );
+        await memory.deleteRows(["a"]);
+        if (act === "refresh") {
+          actions.refresh();
+        } else if (act === "patchRows") {
+          actions.patchRows([{ id: "b", name: "b", status: "open" }]);
+        } else {
+          actions.removeRows(["a"]);
+        }
+        await flush();
+        expect(calls).toEqual({
+          ...SUMMARIES_ONLY,
+          laneRows: 1,
+          laneCounts: 1,
+        });
+        const lanes = stores.board.get()?.getState().lanes;
+        expect(names(lanes?.get("open")?.rows ?? [])).toEqual(["c"]);
+      }
+    });
+  });
+}

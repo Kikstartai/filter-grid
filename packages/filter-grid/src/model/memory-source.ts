@@ -16,6 +16,7 @@ import {
   type BaseGridDef,
   type GridRow,
   type GridValue,
+  readRowKey,
   resolveKeyField,
 } from "./grid-def.ts";
 import { validateGridDef } from "./grid-def-validate.ts";
@@ -205,9 +206,15 @@ type Settled<F> = F extends (...args: infer A) => Promise<infer R>
   ? (...args: A) => Promise<Exclude<R, Problem>>
   : never;
 
-export type MemoryFunctions = {
+type MemoryGridFunctions = {
   [K in keyof GridFunctions]-?: Settled<NonNullable<GridFunctions[K]>>;
 };
+
+// The application's own writes to the rows it holds: a row replaces the one with its key or joins the rows, and a key removes its row.
+export interface MemoryFunctions extends MemoryGridFunctions {
+  writeRows: (rows: GridRow[]) => Promise<GridRow[]>;
+  deleteRows: (keys: string[]) => Promise<void>;
+}
 
 function createRowsFunctions(
   def: BaseGridDef,
@@ -219,10 +226,11 @@ function createRowsFunctions(
   const rules = { editable: options.editable ?? [], transitions };
   const reorderField = getReorderField(def)?.key;
   const readFields = listReadFields(def);
-  let rows =
+  const placeRows = (given: GridRow[]) =>
     reorderField === undefined
-      ? initialRows
-      : numberRows(reorderField, resolveKeyField(def), initialRows);
+      ? given
+      : numberRows(reorderField, resolveKeyField(def), given);
+  let rows = placeRows(initialRows);
   let selected: Selection | null = null;
   const problem = validateGridDef(def);
   if (problem) {
@@ -392,6 +400,28 @@ function createRowsFunctions(
       rows = rows.map((row) => changed.get(readMoveRowKey(def, row)) ?? row);
       return { saved: true, rows: [...changed.values()] };
     },
+    writeRows: async (given) => {
+      const written = new Map(given.map((row) => [readRowKey(def, row), row]));
+      const kept = rows.map((row) => {
+        const key = readRowKey(def, row);
+        const next = written.get(key);
+        return next ? { ...row, ...next } : row;
+      });
+      const held = new Set(rows.map((row) => readRowKey(def, row)));
+      rows = placeRows([
+        ...kept,
+        ...given.filter((row) => !held.has(readRowKey(def, row))),
+      ]);
+      const placed = new Map(rows.map((row) => [readRowKey(def, row), row]));
+      return [...written.keys()].flatMap((key): GridRow[] => {
+        const row = placed.get(key);
+        return row ? [row] : [];
+      });
+    },
+    deleteRows: async (keys) => {
+      const dropped = new Set(keys);
+      rows = rows.filter((row) => !dropped.has(readRowKey(def, row)));
+    },
   };
 }
 
@@ -417,6 +447,8 @@ function createPendingFunctions(
     changeLane: async (...args) => (await ready).changeLane(...args),
     reorderRow: async (...args) => (await ready).reorderRow(...args),
     transitions: async (...args) => (await ready).transitions(...args),
+    writeRows: async (...args) => (await ready).writeRows(...args),
+    deleteRows: async (...args) => (await ready).deleteRows(...args),
   };
 }
 

@@ -5,11 +5,14 @@ import type { Locator, Page } from "@playwright/test";
 import {
   apiCount,
   isOrdersRead,
-  bar,
   center,
+  closeFilter,
   expect,
+  filterPanel,
   loaded,
   openGrid,
+  pills,
+  sortButton,
   test,
   texts,
   digits,
@@ -43,6 +46,8 @@ test.describe("several sort columns", () => {
   test("a then-by follows the declared composite order", async ({ page }) => {
     await openGrid(page, "/orders");
     await headerSort(page, "item_count").click();
+    await expect(page).toHaveURL(/sort=item_count\.asc$/);
+    await headerSort(page, "item_count").click();
     await expect(page).toHaveURL(/sort=item_count\.desc$/);
     await holdShift(page, headerSort(page, "total"));
     await expect(page).toHaveURL(/sort=item_count\.desc(,|%2C)total\.desc/);
@@ -58,9 +63,14 @@ test.describe("several sort columns", () => {
       "data-sorted",
       "desc",
     );
-    await expect(page.locator(".qg-chip", { hasText: "Sort" })).toContainText(
-      "Sort: Items ↓, then Total ↓",
+    await expect(sortButton(page)).toContainText("Sort: Items, Highest first");
+    await expect(sortButton(page).locator("[data-sort-more]")).toHaveText("+1");
+    await sortButton(page).click();
+    await expect(page.locator('[data-sort-remove="item_count"]')).toBeVisible();
+    await expect(page.locator('[data-sort-remove="total"]')).toContainText(
+      "Total",
     );
+    await page.keyboard.press("Escape");
     await expect(loaded(page)).toHaveAttribute("data-value", "500");
     const items = (await column(page, "item_count", 20)).map(Number);
     expect(items).toEqual([...items].sort((a, b) => b - a));
@@ -111,9 +121,18 @@ test.describe("several sort columns", () => {
       Number(text.replace(/[^0-9.]/g, "")),
     );
     expect(budgets).toEqual([...budgets].sort((a, b) => b - a));
-    await page.locator('[data-sort-then="budget"]').click();
+    await holdShift(page, headerSort(page, "budget"));
+    await expect(page).toHaveURL(/sort=team\.asc$/);
+    await holdShift(page, headerSort(page, "budget"));
     await expect(page).toHaveURL(/sort=team\.asc(,|%2C)budget\.asc/);
-    await expect(page.locator("[data-sort=then]")).toContainText("Budget");
+    await expect(sortButton(page)).toHaveAttribute(
+      "aria-description",
+      /and 1 more sort$/,
+    );
+    await sortButton(page).click();
+    await expect(page.locator('[data-sort-remove="budget"]')).toContainText(
+      "Budget",
+    );
   });
 });
 
@@ -410,23 +429,29 @@ test.describe("header menu, row context menu, cell tooltips and add filter", () 
     await expect(tooltip).toHaveText(full);
   });
 
-  test("Add filter shows and removes controls, and removing one clears its filter", async ({
+  test("Add filter shows a parked filter, and its ✕ hides it and clears its filter", async ({
     page,
   }) => {
     await openGrid(page, "/orders?f.status_code.in=paid");
-    const trigger = bar(page).locator("[data-part=add-filter-trigger]");
-    const control = (field: string) =>
-      bar(page).locator(`[data-field="${field}"]`);
-    await expect(control("status_code")).toBeVisible();
-    await expect(control("item_count")).toHaveCount(0);
+    const trigger = pills(page).locator("[data-part=add-filter-trigger]");
+    const pill = (field: string) =>
+      pills(page).locator(`[data-pill="${field}"]`);
+    await expect(pill("status_code")).toBeVisible();
+    await expect(pill("item_count")).toHaveCount(0);
     await trigger.click();
     await page.locator('[data-add-filter="item_count"]').click();
-    await expect(control("item_count")).toBeVisible();
+    await expect(pill("item_count")).toBeVisible();
     await expect(page.locator("[data-part=add-filter-menu]")).toBeHidden();
-    await trigger.click();
-    await page.locator('[data-add-filter="status_code"]').click();
+    await filterPanel(page).locator('[data-filter="item_count.min"]').click();
+    await page.keyboard.type("5");
+    await expect(page).toHaveURL(/f\.item_count\.between=5\.\./);
+    await closeFilter(page);
+    await pills(page).locator('[data-pill-remove="item_count"]').click();
+    await expect(page).not.toHaveURL(/f\.item_count/);
+    await expect(pill("item_count")).toHaveCount(0);
+    await pills(page).locator('[data-pill-remove="status_code"]').click();
     await expect(page).not.toHaveURL(/f\.status_code/);
-    await expect(control("status_code")).toHaveCount(0);
+    await expect(pill("status_code")).toHaveText("Status");
   });
 });
 

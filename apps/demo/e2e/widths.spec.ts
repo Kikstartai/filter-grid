@@ -46,9 +46,11 @@ for (const width of WIDTHS) {
       await openGrid(page, "/editing");
       await page.locator("[data-edit-start]").click();
       await expect(page).toHaveURL(/edit=1/);
-      await page.locator("[data-part=filter-sidebar-trigger]").click();
+      await page
+        .locator('[data-part=filter-pills] [data-pill="status"]')
+        .click();
       const reasons = page.locator(
-        "[data-part=filter-sidebar] [data-field-reason]",
+        "[data-part=pill-filter] [data-field-reason]",
       );
       await expect(reasons.first()).toHaveText(
         "Leave Edit mode to change this.",
@@ -96,6 +98,62 @@ for (const width of WIDTHS) {
         return label.right > count.left + 1 && count.width > 0;
       });
       expect(overlap).toBe(false);
+    });
+  });
+}
+
+for (const width of WIDTHS) {
+  test.describe(`the new look at ${width} px`, () => {
+    test.use({ viewport: { width, height: 900 } });
+
+    test("the Sort and Group buttons, a pill and its value read whole, on screen", async ({
+      page,
+    }) => {
+      await openGrid(
+        page,
+        "/orders?f.status_code.in=paid&f.status_code.in=shipped&sort=created_at.desc,total.asc&group=status_code,region&layout=table",
+      );
+      const bar = page.locator("[data-part=filter-bar]");
+      await expectWhole(
+        page,
+        bar.locator("[data-part=sort-button]"),
+        "the Sort button",
+      );
+      await expectWhole(
+        page,
+        bar.locator("[data-part=group-button]"),
+        "the Group button",
+      );
+      const pill = page.locator('[data-pill="status_code"]');
+      await expect(pill).toHaveText("Status: Paid, Shipped");
+      await expectWhole(page, pill, "an active pill");
+      await pill.click();
+      await expectWhole(
+        page,
+        page.locator("[data-part=pill-filter] .qg-choice-label"),
+        "a choice in the pill's list",
+      );
+    });
+
+    test("the storefront's toolbar and active pills read whole, on screen", async ({
+      page,
+    }) => {
+      await open(page, "/storefront?f.category.in=kitchen&f.in_stock.in=true");
+      await expectWhole(
+        page,
+        page.locator("[data-part=filter-sidebar-trigger]"),
+        "the Filters button",
+      );
+      await expectWhole(
+        page,
+        page.locator("[data-part=sort-button]"),
+        "the Sort button",
+      );
+      await expectWhole(
+        page,
+        page.locator("[data-part=filter-pills] .qg-pill-trigger"),
+        "an active pill",
+      );
     });
   });
 }

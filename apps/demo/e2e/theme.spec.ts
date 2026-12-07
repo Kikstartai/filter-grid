@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { bar, expect, test } from "./fixtures";
+import { closeFilter, expect, openFilter, test } from "./fixtures";
 import {
   contrast,
   firstFrameProbe,
@@ -125,19 +125,25 @@ for (const scheme of SCHEMES) {
       page,
     }) => {
       await settle(page, "/orders");
-      await bar(page).locator('[data-filter="status_code"]').click();
-      await expect(page.locator("[data-option]").first()).toBeVisible();
+      const status = await openFilter(page, "status_code");
+      await expect(status.locator("[data-option]").first()).toBeVisible();
       await expectAA(page);
-      await page.keyboard.press("Escape");
-      await bar(page).locator('[data-filter="created_at.preset"]').click();
-      await expect(page.locator('[data-option="last-7-days"]')).toBeVisible();
+      await closeFilter(page);
+      const created = await openFilter(page, "created_at");
+      await expect(
+        created.locator(
+          '[data-filter="created_at.preset"] [data-option="last-7-days"]',
+        ),
+      ).toBeVisible();
       await expectAA(page);
-      await page.keyboard.press("Escape");
-      await bar(page).locator('[data-filter="created_at.op"]').click();
-      await expect(page.locator('[data-option="between"]')).toBeVisible();
+      await created.locator('[data-filter="created_at.op"]').click();
+      const between = page.locator(
+        '[data-part=op-menu] [data-option="between"]',
+      );
+      await expect(between).toBeVisible();
       await expectAA(page);
-      await page.locator('[data-option="between"]').click();
-      await bar(page).locator('[data-filter="created_at.calendar"]').click();
+      await between.click();
+      await created.locator('[data-filter="created_at.calendar"]').click();
       await expect(
         page.locator("[role=dialog], [role=grid]").first(),
       ).toBeVisible();

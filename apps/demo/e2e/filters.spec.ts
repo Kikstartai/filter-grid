@@ -1,28 +1,34 @@
+import type { Page } from "@playwright/test";
+
 import {
   apiCount,
   apiRows,
   attrs,
   bar,
+  closeFilter,
   countValue,
   expect,
   expectCount,
+  filterPanel,
   loaded,
   open,
+  openFilter,
   openGrid,
   pick,
+  pills,
   search,
+  sortButton,
   test,
   texts,
   total,
   urlPath,
 } from "./fixtures";
 
-test("filter sidebar", async ({ page }) => {
+test("a pill's filter and the Sort menu", async ({ page }) => {
   await openGrid(page, "/orders?f.status_code.in=paid&sort=total.desc");
-  await page.locator("[data-part=filter-sidebar-trigger]").click();
-  const sidebar = page.locator("[data-part=filter-sidebar]");
-  await expect(sidebar.locator('[data-field="status_code"]')).toBeVisible();
-  const disabled = sidebar.locator("[data-unavailable]");
+  const panel = await openFilter(page, "status_code");
+  await expect(panel.locator('[data-field="status_code"]')).toBeVisible();
+  const disabled = panel.locator("[data-unavailable]");
   const unavailable = await disabled.count();
   for (const reason of await texts(disabled.locator("[data-field-reason]"))) {
     expect(reason).not.toBe("");
@@ -30,31 +36,32 @@ test("filter sidebar", async ({ page }) => {
   await expect(disabled.locator("[data-field-reason]")).toHaveCount(
     unavailable,
   );
-  await sidebar.locator("[data-sort=direction]").click();
+  await closeFilter(page);
+  await sortButton(page).click();
+  await page.locator('[data-sort-entry="total:asc"]').click();
   await expect(page).toHaveURL(/sort=total\.asc/);
-  await expect(
-    page.locator("[data-chip]").filter({ hasText: "Total" }),
-  ).toContainText("↑");
-  await sidebar.locator("[data-filter-clear=status_code]").click();
+  await expect(sortButton(page)).toHaveText(/Sort: Total, Lowest first/);
+  await pills(page).locator('[data-pill-remove="status_code"]').click();
   await expect(page).not.toHaveURL(/f\.status_code/);
   await expectCount(page, await apiCount(""));
-  await page.locator("[data-sidebar-close]").click();
-  await expect(sidebar).toBeHidden();
 });
 
-test("chips and Reset", async ({ page }) => {
+const activePills = (page: Page) =>
+  pills(page).locator("[data-pill-field][data-active]");
+
+test("pills and Clear all", async ({ page }) => {
   await openGrid(page, "/orders");
   await pick(page, "status_code", "shipped");
   await pick(page, "region", "gauteng");
-  await expect(page.locator("[data-chip]")).toHaveCount(3);
+  await expect(activePills(page)).toHaveCount(2);
   await expect(countValue(page)).toHaveAttribute("data-count", /^\d+$/);
-  await page.locator('[data-chip-remove="filter:region:in"]').click();
-  await expect(page.locator("[data-chip]")).toHaveCount(2);
+  await pills(page).locator('[data-pill-remove="region"]').click();
+  await expect(activePills(page)).toHaveCount(1);
   await expectCount(page, await apiCount("f.status_code.in=shipped"));
-  await page.locator("[data-chips-reset]").click();
-  await expect(page.locator("[data-chip]")).toHaveCount(1);
+  await pills(page).locator("[data-pills-clear]").click();
+  await expect(activePills(page)).toHaveCount(0);
   expect(await urlPath(page)).toBe("/orders");
-  await expect(page.locator("[data-chips-reset]")).toBeDisabled();
+  await expect(pills(page).locator("[data-pills-clear]")).toHaveCount(0);
   await expectCount(page, await apiCount(""));
 });
 
@@ -69,14 +76,9 @@ test("several values per field", async ({ page }) => {
   expect(await urlPath(page)).toBe(
     "/orders?f.status_code.in=paid&f.status_code.in=shipped",
   );
-  await expect(bar(page).locator("[data-filter=status_code]")).toContainText(
-    "Paid",
+  await expect(pills(page).locator('[data-pill="status_code"]')).toHaveText(
+    "Status: Paid, Shipped",
   );
-  const chip = page.locator('[data-chip="filter:status_code:in"]');
-  await expect(chip.locator(".qg-chip-value")).toHaveCount(2);
-  await expect
-    .poll(() => attrs(chip.locator("[data-chip-remove]"), "data-chip-value"))
-    .toEqual(["paid", "shipped"]);
   await expectCount(page, paid + shipped);
   await expect(total(page)).toHaveAttribute("data-total", "live");
   await expect(
@@ -100,11 +102,9 @@ test("several values per field", async ({ page }) => {
     )
     .toEqual(["paid", "shipped"]);
 
-  await page
-    .locator(
-      '[data-chip-remove="filter:status_code:in"][data-chip-value="paid"]',
-    )
-    .click();
+  const panel = await openFilter(page, "status_code");
+  await panel.locator('[data-option="paid"]').click();
+  await closeFilter(page);
   expect(await urlPath(page)).toBe("/orders?f.status_code.in=shipped");
   await expectCount(page, shipped);
   await page.locator('[data-facet="refunded"]').click();
@@ -124,9 +124,9 @@ test("several values restore from the URL and narrow the board", async ({
     page,
     "/orders?f.region.in=gauteng&f.region.in=limpopo&f.status_code.in=paid",
   );
-  await expect(
-    page.locator('[data-chip="filter:region:in"] .qg-chip-value'),
-  ).toHaveCount(2);
+  await expect(pills(page).locator('[data-pill="region"]')).toHaveText(
+    "Region: Gauteng, Limpopo",
+  );
   await expectCount(
     page,
     await apiCount(
@@ -166,16 +166,14 @@ test("URL history", async ({ page }) => {
   await expect(page).not.toHaveURL(/sort=/);
   await page.goBack();
   await expect(page).not.toHaveURL(/f\.region/);
-  await expect(page.locator("[data-chip]")).toHaveCount(2);
+  await expect(activePills(page)).toHaveCount(1);
   await expectCount(page, await apiCount("f.status_code.in=paid"));
   await page.goBack();
   expect(await urlPath(page)).toBe("/orders");
   await expectCount(page, await apiCount(""));
   await page.goForward();
   expect(await urlPath(page)).toBe("/orders?f.status_code.in=paid");
-  await expect(
-    page.locator('[data-chip="filter:status_code:in"]'),
-  ).toBeVisible();
+  await expect(activePills(page)).toHaveCount(1);
 
   await openGrid(page, "/memory");
   const before = await page.evaluate(() => history.length);
@@ -258,7 +256,8 @@ test("search on the in-memory grid matches, sorts and counts exactly", async ({
 
 test("customer picker", async ({ page }) => {
   await openGrid(page, "/orders");
-  await bar(page).locator("[data-filter=customer_id]").click();
+  const panel = await openFilter(page, "customer_id");
+  await panel.locator("[data-filter=customer_id]").click();
   await page.keyboard.type("mokoena");
   const items = page.locator("[data-slot=combobox-item]");
   await expect(items).toHaveCount(20);
@@ -279,12 +278,16 @@ test("customer picker", async ({ page }) => {
     )
     .toBe(2);
   await page.keyboard.press("Escape");
+  if ((await filterPanel(page).count()) > 0) {
+    await closeFilter(page);
+  }
   await expect(countValue(page)).toHaveAttribute("data-count", /\d+/);
-  const chip = page.locator('[data-chip="filter:customer_id:in"]');
-  await expect(chip.locator(".qg-chip-value")).toHaveCount(2);
+  const pill = pills(page).locator('[data-pill="customer_id"]');
+  await expect(pill).toHaveText(/^Customer: [^,]+, [^,]+$/);
   await page.reload();
-  await expect(chip.locator(".qg-chip-value")).toHaveCount(2);
-  await expect(bar(page).locator("[data-slot=combobox-chip]")).toHaveCount(2);
+  await expect(pill).toHaveText(/^Customer: [^,]+, [^,]+$/);
+  const reopened = await openFilter(page, "customer_id");
+  await expect(reopened.locator("[data-slot=combobox-chip]")).toHaveCount(2);
 });
 
 test("several customers in the URL read their labels in one option request", async ({
@@ -308,15 +311,14 @@ test("several customers in the URL read their labels in one option request", asy
     page,
     `/orders?${picked.map((id) => `f.customer_id.in=${id}`).join("&")}`,
   );
-  const chip = page.locator('[data-chip="filter:customer_id:in"]');
-  await expect(chip.locator(".qg-chip-value")).toHaveCount(6);
+  const pill = pills(page).locator('[data-pill="customer_id"]');
+  await expect(pill).toHaveText(/^Customer: .+ \+4$/);
   await expect.poll(() => lookups).toHaveLength(1);
   await expect
-    .poll(async () =>
-      (await texts(chip.locator(".qg-chip-value"))).filter((text) =>
-        picked.includes(text),
-      ),
-    )
+    .poll(async () => {
+      const text = (await pill.textContent()) ?? "";
+      return picked.filter((id) => text.includes(id));
+    })
     .toEqual([]);
   expect(lookups).toHaveLength(1);
   for (const id of picked) {

@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { expect, openGrid, pick, test } from "./fixtures";
+import { expect, openGrid, pick, pills, test } from "./fixtures";
 
 function params(page: Page): string[] {
   const url = new URL(page.url());
@@ -10,9 +10,10 @@ function params(page: Page): string[] {
   ];
 }
 
-const team = (page: Page) => page.locator('[data-chip="filter:team:in"]');
+const team = (page: Page) =>
+  pills(page).locator('[data-pill-field="team"][data-active]');
 const priority = (page: Page) =>
-  page.locator('[data-chip="filter:priority:in"]');
+  pills(page).locator('[data-pill-field="priority"][data-active]');
 
 test("Back lands on an entry the grid wrote, and Forward returns to the next one", async ({
   page,

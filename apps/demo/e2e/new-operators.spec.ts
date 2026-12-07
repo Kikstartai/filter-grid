@@ -3,23 +3,31 @@ import type { Page } from "@playwright/test";
 import {
   apiCount,
   attrs,
-  bar,
+  chooseOp,
+  closeFilter,
   countValue,
   expect,
   expectCount,
+  filterPanel,
   loaded,
+  openFilter,
   openGrid,
   pick,
+  pills,
   test,
   texts,
 } from "./fixtures";
 
-function chip(page: Page, id: string) {
-  return page.locator(`[data-chip="${id}"]`);
+function pill(page: Page, field: string) {
+  return pills(page).locator(`[data-pill="${field}"]`);
 }
 
-function option(page: Page, value: string) {
-  return page.locator(`[data-option="${value}"]:visible`);
+function opItem(page: Page, op: string) {
+  return page.locator(`[data-part=op-menu] [data-option="${op}"]`);
+}
+
+function inPanel(page: Page, selector: string) {
+  return filterPanel(page).locator(selector);
 }
 
 async function cells(page: Page, field: string): Promise<string[]> {
@@ -34,13 +42,13 @@ async function expectApiCount(page: Page, query: string) {
   await expectCount(page, await apiCount(query));
 }
 
-async function chooseOp(page: Page, field: string, op: string) {
-  await bar(page).locator(`[data-filter="${field}.op"]`).click();
-  await option(page, op).click();
+async function openOps(page: Page, field: string) {
+  await inPanel(page, `[data-filter="${field}.op"]`).click();
+  await expect(page.locator("[data-part=op-menu]")).toBeVisible();
 }
 
 async function fillValue(page: Page, field: string, text: string) {
-  const input = bar(page).locator(`[data-filter="${field}.value"]`);
+  const input = inPanel(page, `[data-filter="${field}.value"]`);
   await input.fill(text);
   await input.press("Enter");
 }
@@ -48,15 +56,18 @@ async function fillValue(page: Page, field: string, text: string) {
 test.describe("a text filter with an index of its own", () => {
   test("contains pages the whole table in order", async ({ page }) => {
     await openGrid(page, "/orders");
-    const name = bar(page).locator('[data-field="customer_name"]');
-    await expect(name).toHaveAttribute("data-type", "text");
+    await openFilter(page, "customer_name");
     await expect(
-      bar(page).locator('[data-filter="customer_name.op"]'),
+      inPanel(page, '.qg-filter-control[data-field="customer_name"]'),
+    ).toHaveAttribute("data-type", "text");
+    await expect(
+      inPanel(page, '[data-filter="customer_name.op"]'),
     ).toContainText("contains");
     await fillValue(page, "customer_name", "mokoena");
     await expect(page).toHaveURL(/f\.customer_name\.contains=mokoena/);
-    await expect(chip(page, "filter:customer_name:contains")).toHaveText(
-      "Customer contains “mokoena”",
+    await closeFilter(page);
+    await expect(pill(page, "customer_name")).toHaveText(
+      "Customer name: contains “mokoena”",
     );
     await expect(page.locator("[data-feed-state=error]")).toHaveCount(0);
     await expect(loaded(page)).toBeVisible();
@@ -72,21 +83,22 @@ test.describe("a text filter with an index of its own", () => {
     page,
   }) => {
     await openGrid(page, "/orders");
-    await bar(page).locator('[data-filter="customer_name.op"]').click();
+    await openFilter(page, "customer_name");
+    await openOps(page, "customer_name");
     for (const op of ["eq", "neq", "not_contains"]) {
-      await expect(option(page, op)).not.toHaveAttribute(
+      await expect(opItem(page, op)).not.toHaveAttribute(
         "aria-disabled",
         "true",
       );
       await expect(
-        option(page, op).locator("[data-option-reason]"),
+        opItem(page, op).locator("[data-option-reason]"),
       ).toHaveCount(0);
     }
-    await option(page, "starts_with").click();
+    await opItem(page, "starts_with").click();
     await fillValue(page, "customer_name", "Zan");
     await expect(page).toHaveURL(/f\.customer_name\.starts_with=Zan/);
-    await expect(chip(page, "filter:customer_name:starts_with")).toHaveText(
-      "Customer starts with “Zan”",
+    await expect(pill(page, "customer_name")).toHaveText(
+      "Customer name: starts with “Zan”",
     );
     await expect(loaded(page)).toBeVisible();
     for (const shown of await cells(page, "customer_name")) {
@@ -105,7 +117,10 @@ test.describe("a text filter with an index of its own", () => {
     await chooseOp(page, "customer_name", "not_contains");
     await fillValue(page, "customer_name", "mokoena");
     await expect(page).toHaveURL(/f\.customer_name\.not_contains=mokoena/);
-    await expect(chip(page, "filter:customer_name:not_contains")).toBeVisible();
+    await closeFilter(page);
+    await expect(pill(page, "customer_name")).toHaveText(
+      "Customer name: not contains “mokoena”",
+    );
     await expect
       .poll(async () => {
         const names = await cells(page, "customer_name");
@@ -123,11 +138,8 @@ test.describe("a text filter with an index of its own", () => {
     const first = "f.status_code.in=failed&f.customer_name.contains=mokoena";
     const second = `${first}&f.customer_name.starts_with=L`;
     await openGrid(page, `/orders?${second}`);
-    await expect(chip(page, "filter:customer_name:contains")).toHaveText(
-      "Customer contains “mokoena”",
-    );
-    await expect(chip(page, "filter:customer_name:starts_with:1")).toHaveText(
-      "Customer starts with “L”",
+    await expect(pill(page, "customer_name")).toHaveText(
+      "Customer name: contains “mokoena”, starts with “L”",
     );
     const one = await apiCount(first);
     const both = await apiCount(second);
@@ -137,11 +149,23 @@ test.describe("a text filter with an index of its own", () => {
       expect(name.toLowerCase()).toContain("mokoena");
       expect(name.toLowerCase().startsWith("l")).toBe(true);
     }
-    await page
-      .locator('[data-chip-remove="filter:customer_name:contains"]')
-      .click();
+    await openFilter(page, "customer_name");
+    await expect(
+      inPanel(page, '[data-filter="customer_name.value"]'),
+    ).toHaveValue("mokoena");
+    await inPanel(page, '[data-filter-clear="customer_name"]').click();
     await expect(page).not.toHaveURL(/customer_name\.contains/);
     await expect(page).toHaveURL(/f\.customer_name\.starts_with=L/);
+    await expect(
+      inPanel(page, '[data-filter="customer_name.op"]'),
+    ).toContainText("starts with");
+    await expect(
+      inPanel(page, '[data-filter="customer_name.value"]'),
+    ).toHaveValue("L");
+    await closeFilter(page);
+    await expect(pill(page, "customer_name")).toHaveText(
+      "Customer name: starts with “L”",
+    );
   });
 });
 
@@ -151,14 +175,15 @@ test.describe("comparisons and ranges, on the server", () => {
   }) => {
     const failed = "f.status_code.in=failed";
     await openGrid(page, `/orders?${failed}`);
-    await expect(bar(page).locator('[data-filter="total.op"]')).toContainText(
+    await openFilter(page, "total");
+    await expect(inPanel(page, '[data-filter="total.op"]')).toContainText(
       "between",
     );
     await chooseOp(page, "total", "gt");
     await fillValue(page, "total", "200");
     await expect(page).toHaveURL(/f\.total\.gt=20000/);
-    await expect(chip(page, "filter:total:gt")).toHaveText(
-      /^Total greater than R\s200,00$/,
+    await expect(pill(page, "total")).toHaveText(
+      /^Total: greater than R\s200,00$/,
     );
     const over = await apiCount(`${failed}&f.total.gt=20000`);
     const from = await apiCount(`${failed}&f.total.gte=20000`);
@@ -166,29 +191,30 @@ test.describe("comparisons and ranges, on the server", () => {
     await expectApiCount(page, `${failed}&f.total.gt=20000`);
 
     await chooseOp(page, "total", "between");
-    const min = bar(page).locator('[data-filter="total.min"]');
-    const max = bar(page).locator('[data-filter="total.max"]');
+    const min = inPanel(page, '[data-filter="total.min"]');
+    const max = inPanel(page, '[data-filter="total.max"]');
     await min.fill("100");
     await min.press("Enter");
     await max.fill("900");
     await max.press("Enter");
     await expect(page).toHaveURL(/f\.total\.between=10000\.\.90000/);
-    await expect(chip(page, "filter:total:between")).toHaveText(
-      /^Total between R\s100,00 and R\s900,00$/,
+    await expect(pill(page, "total")).toHaveText(
+      /^Total: R\s100,00 – R\s900,00$/,
     );
     const inside = await apiCount(`${failed}&f.total.between=10000..90000`);
     await expectApiCount(page, `${failed}&f.total.between=10000..90000`);
 
-    await bar(page).locator('[data-filter="total.op"]').click();
-    await expect(option(page, "not_between")).not.toHaveAttribute(
+    await openOps(page, "total");
+    await expect(opItem(page, "not_between")).not.toHaveAttribute(
       "aria-disabled",
       "true",
     );
     await expect(
-      option(page, "not_between").locator("[data-option-reason]"),
+      opItem(page, "not_between").locator("[data-option-reason]"),
     ).toHaveCount(0);
-    await option(page, "not_between").click();
+    await opItem(page, "not_between").click();
     await expect(page).toHaveURL(/f\.total\.not_between=10000\.\.90000/);
+    await closeFilter(page);
     const outside = await apiCount(
       `${failed}&f.total.not_between=10000..90000`,
     );
@@ -205,20 +231,21 @@ test.describe("comparisons and ranges, on the server", () => {
     page,
   }) => {
     await openGrid(page, "/orders");
+    await openFilter(page, "created_at");
     await chooseOp(page, "created_at", "eq");
     await expect(
-      bar(page).locator('[data-filter="created_at.value"]'),
+      inPanel(page, '[data-filter="created_at.value"]'),
     ).toBeVisible();
     await expect(
-      bar(page).locator('[data-filter="created_at.preset"]'),
+      inPanel(page, '[data-filter="created_at.preset"]'),
     ).toHaveCount(0);
     await openGrid(page, "/orders?f.created_at.eq=2026-01-10");
-    await expect(chip(page, "filter:created_at:eq")).toHaveText(
-      "Created on 2026-01-10",
+    await expect(pill(page, "created_at")).toHaveText("Created: on 2026-01-10");
+    await openFilter(page, "created_at");
+    await expect(inPanel(page, '[data-filter="created_at.op"]')).toContainText(
+      "on",
     );
-    await expect(
-      bar(page).locator('[data-filter="created_at.op"]'),
-    ).toContainText("on");
+    await closeFilter(page);
     await expectApiCount(page, "f.created_at.eq=2026-01-10");
   });
 });
@@ -231,7 +258,7 @@ test.describe("the filter types, in memory", () => {
     const all = await count(page);
 
     await pick(page, "blocked", "true");
-    await expect(chip(page, "filter:blocked:in")).toContainText("Yes");
+    await expect(pill(page, "blocked")).toHaveText("Blocked: Yes");
     const blocked = await count(page);
     expect(blocked).toBeGreaterThan(0);
     expect(blocked).toBeLessThan(all);
@@ -239,19 +266,16 @@ test.describe("the filter types, in memory", () => {
       expect(cell).toBe("Yes");
     }
 
-    await expect(bar(page).locator('[data-field="labels"]')).toHaveAttribute(
-      "data-type",
-      "array",
-    );
-    await bar(page).locator('[data-filter="labels"]').click();
-    await option(page, "bug").click();
+    await openFilter(page, "labels");
+    await expect(
+      inPanel(page, '.qg-filter-control[data-field="labels"]'),
+    ).toHaveAttribute("data-type", "array");
+    await inPanel(page, '[data-option="bug"]').click();
     await expect(page).toHaveURL(/f\.labels\.in=bug/);
-    await option(page, "urgent").click();
+    await inPanel(page, '[data-option="urgent"]').click();
     await expect(page).toHaveURL(/f\.labels\.in=urgent/);
-    await page.keyboard.press("Escape");
-    await expect(chip(page, "filter:labels:in")).toContainText(
-      "Labels any of:",
-    );
+    await closeFilter(page);
+    await expect(pill(page, "labels")).toHaveText("Labels: Bug, Urgent");
     await expect
       .poll(async () => {
         const labels = await attrs(
@@ -266,10 +290,12 @@ test.describe("the filter types, in memory", () => {
     const either = await count(page);
     expect(either).toBeLessThan(blocked);
 
+    await openFilter(page, "labels");
     await chooseOp(page, "labels", "all_of");
     await expect(page).toHaveURL(
       /f\.labels\.all_of=bug&f\.labels\.all_of=urgent/,
     );
+    await closeFilter(page);
     await expect
       .poll(async () => {
         const labels = await attrs(
@@ -286,33 +312,28 @@ test.describe("the filter types, in memory", () => {
       .toBe(true);
     expect(await count(page)).toBeLessThanOrEqual(either);
 
-    for (const value of ["bug", "urgent"]) {
-      await page
-        .locator(
-          `[data-chip-remove="filter:labels:all_of"][data-chip-value="${value}"]`,
-        )
-        .click();
-    }
-    await page
-      .locator('[data-chip-remove="filter:blocked:in"]')
-      .first()
-      .click();
+    await pills(page).locator('[data-pill-remove="labels"]').click();
+    await expect(page).not.toHaveURL(/f\.labels/);
+    await pills(page).locator('[data-pill-remove="blocked"]').click();
     await expect(countValue(page)).toHaveAttribute("data-count", String(all));
 
+    await openFilter(page, "labels");
     await chooseOp(page, "labels", "blank");
     await expect(page).toHaveURL(/f\.labels\.blank=/);
-    await expect(chip(page, "filter:labels:blank")).toHaveText("Labels blank");
+    await closeFilter(page);
+    await expect(pill(page, "labels")).toHaveText("Labels: blank");
     await expect
       .poll(async () => [...new Set(await cells(page, "labels"))])
       .toEqual([""]);
-    await page.locator('[data-chip-remove="filter:labels:blank"]').click();
+    await pills(page).locator('[data-pill-remove="labels"]').click();
+    await expect(page).not.toHaveURL(/f\.labels/);
 
+    await openFilter(page, "rate");
     await chooseOp(page, "rate", "lt");
     await fillValue(page, "rate", "50.5");
     await expect(page).toHaveURL(/f\.rate\.lt=50\.5/);
-    await expect(chip(page, "filter:rate:lt")).toHaveText(
-      "Rate less than 50.5",
-    );
+    await closeFilter(page);
+    await expect(pill(page, "rate")).toHaveText("Rate: less than 50.5");
     await expect
       .poll(async () => {
         const rates = await cells(page, "rate");
@@ -327,58 +348,55 @@ test.describe("the filter types, in memory", () => {
     await openGrid(page, "/memory");
     const all = await count(page);
     await openGrid(page, "/memory?f.start_on.eq=2026-11-20");
-    await expect(chip(page, "filter:start_on:eq")).toHaveText(
-      "Start on 2026-11-20",
+    await expect(pill(page, "start_on")).toHaveText("Start: on 2026-11-20");
+    await openFilter(page, "start_on");
+    await expect(inPanel(page, '[data-filter="start_on.op"]')).toContainText(
+      "on",
     );
-    await expect(
-      bar(page).locator('[data-filter="start_on.op"]'),
-    ).toContainText("on");
-    await expect(
-      bar(page).locator('[data-filter="start_on.value"]'),
-    ).toBeVisible();
+    await expect(inPanel(page, '[data-filter="start_on.value"]')).toBeVisible();
+    await closeFilter(page);
     const on = await count(page);
     expect(on).toBeGreaterThan(0);
     for (const start of await cells(page, "start_on")) {
       expect(start).toBe("Nov 20, 2026");
     }
     await openGrid(page, "/memory?f.start_on.neq=2026-11-20");
-    await expect(chip(page, "filter:start_on:neq")).toHaveText(
-      "Start not on 2026-11-20",
+    await expect(pill(page, "start_on")).toHaveText("Start: not on 2026-11-20");
+    await openFilter(page, "start_on");
+    await expect(inPanel(page, '[data-filter="start_on.op"]')).toContainText(
+      "not on",
     );
-    await expect(
-      bar(page).locator('[data-filter="start_on.op"]'),
-    ).toContainText("not on");
+    await closeFilter(page);
     expect(on + (await count(page))).toBe(all);
 
     await openGrid(page, "/memory?f.start_on.blank=");
-    await expect(chip(page, "filter:start_on:blank")).toHaveText("Start blank");
+    await expect(pill(page, "start_on")).toHaveText("Start: blank");
     const blank = await count(page);
     expect(blank).toBeGreaterThan(0);
     await openGrid(page, "/memory?f.start_on.not_blank=");
     expect(blank + (await count(page))).toBe(all);
   });
 
-  test("two text filters on one field, each with its own operator and chip", async ({
+  test("two text filters on one field, each with its own operator, in one pill", async ({
     page,
   }) => {
     await openGrid(page, "/memory?f.title.starts_with=fix");
-    await expect(chip(page, "filter:title:starts_with")).toHaveText(
-      "Title starts with “fix”",
-    );
-    await expect(bar(page).locator('[data-filter="title.op"]')).toContainText(
+    await expect(pill(page, "title")).toHaveText("Title: starts with “fix”");
+    await openFilter(page, "title");
+    await expect(inPanel(page, '[data-filter="title.op"]')).toContainText(
       "starts with",
     );
-    await expect(bar(page).locator('[data-filter="title.value"]')).toHaveValue(
+    await expect(inPanel(page, '[data-filter="title.value"]')).toHaveValue(
       "fix",
     );
+    await closeFilter(page);
     await openGrid(
       page,
       "/memory?f.title.starts_with=fix&f.title.not_contains=login",
     );
-    await expect(
-      page.locator('[data-chip^="filter:title:not_contains"]'),
-    ).toHaveText("Title not contains “login”");
-    await expect(page.locator('[data-chip^="filter:title:"]')).toHaveCount(2);
+    await expect(pill(page, "title")).toHaveText(/^Title: [^,]+, [^,]+$/);
+    await expect(pill(page, "title")).toContainText("not contains “login”");
+    await expect(pill(page, "title")).toContainText("starts with “fix”");
     await expect
       .poll(async () => {
         const titles = await cells(page, "title");

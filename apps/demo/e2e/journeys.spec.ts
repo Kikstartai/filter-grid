@@ -8,12 +8,20 @@ import {
   countValue,
   expect,
   expectCount,
+  groupButton,
   loaded,
+  openFilter,
   openGrid,
   pick,
+  pills,
   test,
   total,
 } from "./fixtures";
+
+const pill = (page: Page, field: string) =>
+  pills(page).locator(`[data-pill="${field}"]`);
+const activePill = (page: Page, field: string) =>
+  pills(page).locator(`[data-pill-field="${field}"][data-active]`);
 
 async function tabTo(page: Page, target: Locator, limit = 60): Promise<void> {
   for (let step = 0; step < limit; step++) {
@@ -50,19 +58,21 @@ test.describe("orders, with every operation running live", () => {
     page,
   }) => {
     await openGrid(page, "/orders");
-    await bar(page).locator('[data-filter="total.op"]').click();
-    const option = page.locator('[data-option="neq"]:visible');
+    const panel = await openFilter(page, "total");
+    await panel.locator('[data-filter="total.op"]').click();
+    const option = page.locator('[data-part=op-menu] [data-option="neq"]');
     await expect(option).not.toHaveAttribute("data-disabled", "");
     await expect(option.locator("[data-option-reason]")).toHaveCount(0);
     await option.click();
-    await expect(bar(page).locator('[data-filter="total.op"]')).toHaveText(
+    await expect(panel.locator('[data-filter="total.op"]')).toHaveText(
       /not equals/,
     );
-    const value = bar(page).locator('[data-filter="total.value"]');
+    const value = panel.locator('[data-filter="total.value"]');
     await value.fill("1000");
     await value.press("Enter");
     await expect(page).toHaveURL(/f\.total\.neq=100000/);
-    await expect(page.locator('[data-chip="filter:total:neq"]')).toBeVisible();
+    await expect(activePill(page, "total")).toBeVisible();
+    await expect(pill(page, "total")).toHaveText(/^Total: not equals /);
     await expectCount(page, await apiCount("f.total.neq=100000"));
     await expect(page.locator("[data-feed-state=error]")).toHaveCount(0);
   });
@@ -80,23 +90,24 @@ test.describe("orders, with every operation running live", () => {
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/q=mokoena/);
     await page.locator("[data-count]").click();
-    const matchAll = bar(page).locator('[data-combine="and"]');
+    const matchAll = pills(page).locator('[data-combine="and"]');
     await tabTo(page, matchAll);
     await expect(
-      bar(page).locator('[data-filter="combine"]'),
+      pills(page).locator('[data-filter="combine"]'),
     ).not.toHaveAttribute("aria-description", /.+/);
-    await expect(bar(page).locator('[data-combine="or"]')).toBeEnabled();
+    await expect(pills(page).locator('[data-combine="or"]')).toBeEnabled();
     await page.keyboard.press("ArrowRight");
     await expect(page).toHaveURL(/match=any/);
     await expect(page.locator("[data-feed-state=error]")).toHaveCount(0);
   });
 
-  test("journey 4: a typed URL with not equals runs, and one the application refuses shows its message with the chip kept", async ({
+  test("journey 4: a typed URL with not equals runs, and one the application refuses shows its message with the pill kept", async ({
     page,
   }) => {
     expect(await apiRows("f.total.neq=100000&limit=5")).toHaveLength(5);
     await openGrid(page, "/orders?f.total.neq=100000");
-    await expect(page.locator('[data-chip="filter:total:neq"]')).toBeVisible();
+    await expect(activePill(page, "total")).toBeVisible();
+    await expect(pill(page, "total")).toHaveText(/^Total: not equals /);
     await expectCount(page, await apiCount("f.total.neq=100000"));
     await expect(page.getByText("Application error")).toHaveCount(0);
 
@@ -105,9 +116,8 @@ test.describe("orders, with every operation running live", () => {
     await expect(page.locator("[data-feed-state=error]")).toHaveText(
       "The query took too long. Narrow the filters and try again.",
     );
-    await expect(
-      page.locator('[data-chip="filter:note:contains"]'),
-    ).toBeVisible();
+    await expect(activePill(page, "note")).toBeVisible();
+    await expect(pill(page, "note")).toHaveText("Note: contains “gift”");
     await expect(page).toHaveURL(/f\.note\.contains=gift/);
     await expect(page.getByText("Application error")).toHaveCount(0);
   });
@@ -120,10 +130,10 @@ test.describe("tasks, with every operation allowed", () => {
     await openGrid(page, "/memory");
     await pick(page, "team", "growth");
     await pick(page, "priority", "high");
-    await bar(page).locator('[data-combine="or"]').click();
+    await pills(page).locator('[data-combine="or"]').click();
     await expect(page).toHaveURL(/match=any/);
-    await bar(page).locator("[data-filter=group]").click();
-    await page.locator('[data-option="status"]').click();
+    await groupButton(page).click();
+    await page.locator('[data-group-entry="status"]').click();
     await expect(page).toHaveURL(/group=status/);
     await expect(countValue(page)).toHaveAttribute("data-count", /^\d+$/);
     const counted = Number(await countValue(page).getAttribute("data-count"));

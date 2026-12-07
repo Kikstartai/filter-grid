@@ -1,9 +1,20 @@
-import { expect, expectCount, apiCount, open, test } from "./fixtures";
+import {
+  attrs,
+  closeFilter,
+  expect,
+  expectCount,
+  apiCount,
+  filterPanel,
+  open,
+  openFilter,
+  pills,
+  sortButton,
+  test,
+} from "./fixtures";
 
 import type { Page } from "@playwright/test";
 
 const list = (page: Page) => page.locator("[data-part=list]");
-const sidebar = (page: Page) => page.locator("[data-part=filter-sidebar]");
 
 async function openList(page: Page, path: string) {
   await open(page, path);
@@ -67,87 +78,102 @@ test("the results take at least half the screen", async ({ page }) => {
   expect(results.height).toBeGreaterThanOrEqual((viewport?.height ?? 0) / 2);
 });
 
-test("the bar keeps only search and sort", async ({ page }) => {
+test("the bar holds the search on its own row above Sort", async ({ page }) => {
   await openList(page, "/orders");
-  const shown = await page
-    .locator("[data-part=filter-bar] > [data-field]")
+  const bar = page.locator("[data-part=filter-bar]");
+  const shown = await bar
+    .locator(":scope > [data-field]")
     .evaluateAll((fields) =>
       fields
         .filter((field) => field.getBoundingClientRect().width > 0)
         .map((field) => field.getAttribute("data-type")),
     );
-  expect(shown).toEqual(["search", "sort"]);
-  const bar = await box(page, "[data-part=filter-bar]");
-  expect(bar.height).toBeLessThan(48);
+  expect(shown).toEqual(["search"]);
+  await expect(bar.locator(".qg-filter-control")).toHaveCount(0);
+  await expect(sortButton(page)).toBeVisible();
+  await expect(bar.locator("[data-part=group-button]")).toHaveCount(0);
+  const search = await box(page, "[data-part=filter-bar] [data-type=search]");
+  const sort = await box(page, "[data-part=sort-button]");
+  const whole = await box(page, "[data-part=filter-bar]");
+  expect(search.height).toBeLessThan(48);
+  expect(search.width).toBeGreaterThanOrEqual(whole.width - 1);
+  expect(sort.y).toBeGreaterThanOrEqual(search.y + search.height - 1);
+  await expectNoSidewaysScroll(page);
 });
 
-test("a bar with no drawer keeps every filter on one scrolling row", async ({
-  page,
-}) => {
+test("the pills keep every filter on one scrolling row", async ({ page }) => {
   await open(page, "/restyled");
-  const bar = page.locator("[data-part=filter-bar]");
-  await expect(bar.locator('[data-field="status_code"]')).toBeVisible();
-  expect((await box(page, "[data-part=filter-bar]")).height).toBeLessThan(48);
+  await expect(pills(page).locator('[data-pill="status_code"]')).toBeVisible();
+  expect((await box(page, "[data-part=filter-pills]")).height).toBeLessThan(48);
   expect(
-    await bar.evaluate((element) => element.scrollWidth > element.clientWidth),
+    await pills(page).evaluate(
+      (element) => element.scrollWidth > element.clientWidth,
+    ),
   ).toBe(true);
   await expectNoSidewaysScroll(page);
 });
 
-test("the facets and the chips each stay on one row", async ({ page }) => {
+test("the facets and the pills each stay on one row", async ({ page }) => {
   await openList(page, "/orders?f.region.in=gauteng&f.channel.in=web");
   const facets = await box(page, "[data-part=facet-panel] > .qg-facet-list");
-  const chips = await box(page, "[data-part=filter-chips]");
+  const row = await box(page, "[data-part=filter-pills]");
   expect(facets.height).toBeLessThan(48);
-  expect(chips.height).toBeLessThan(48);
+  expect(row.height).toBeLessThan(48);
   await page.locator('[data-facet="paid"]').click();
   await expect(page).toHaveURL(/f\.status_code\.in=paid/);
   await expectNoSidewaysScroll(page);
 });
 
 for (const path of ["/orders", "/localized/af"]) {
-  test(`each operator in the drawer reads whole beside its inputs on ${path}`, async ({
+  test(`each pill's operator reads whole beside its inputs on ${path}`, async ({
     page,
   }) => {
     await open(page, path);
-    await page.locator("[data-part=filter-sidebar-trigger]").click();
-    await expect(sidebar(page)).toBeVisible();
-    const cut = await sidebar(page)
-      .locator('[data-filter$=".op"]')
-      .evaluateAll((elements) =>
-        elements
-          .filter((element) => element.scrollWidth > element.clientWidth + 1)
-          .map((element) => element.getAttribute("data-filter")),
+    const viewport = page.viewportSize()?.width ?? 0;
+    const fields = await attrs(pills(page).locator("[data-pill]"), "data-pill");
+    expect(fields.length).toBeGreaterThan(0);
+    for (const field of fields) {
+      const panel = await openFilter(page, field);
+      const cut = await panel
+        .locator('[data-filter$=".op"]')
+        .evaluateAll((elements) =>
+          elements
+            .filter((element) => element.scrollWidth > element.clientWidth + 1)
+            .map((element) => element.getAttribute("data-filter")),
+        );
+      expect(cut, field).toEqual([]);
+      expect(
+        await panel.evaluate(
+          (element) => element.scrollWidth - element.clientWidth,
+        ),
+        field,
+      ).toBeLessThanOrEqual(1);
+      const shown = await panel.boundingBox();
+      expect(shown?.x ?? -1, field).toBeGreaterThanOrEqual(-1);
+      expect((shown?.x ?? 0) + (shown?.width ?? 0), field).toBeLessThanOrEqual(
+        viewport + 1,
       );
-    expect(cut).toEqual([]);
-    const body = sidebar(page).locator(".qg-drawer-body");
-    expect(
-      await body.evaluate(
-        (element) => element.scrollWidth - element.clientWidth,
-      ),
-    ).toBeLessThanOrEqual(1);
+      await closeFilter(page);
+    }
   });
 }
 
-test("journey 6: the drawer fills the screen and applies a filter, whose chip shows unclipped", async ({
+test("journey 6: a pill's filter fits the screen and applies, and the pill shows unclipped", async ({
   page,
 }) => {
   await openList(page, "/orders");
-  await page.locator("[data-part=filter-sidebar-trigger]").click();
-  await expect(sidebar(page)).toBeVisible();
-  const viewport = page.viewportSize();
-  await expect
-    .poll(async () => (await box(page, "[data-part=filter-sidebar]")).width)
-    .toBe(viewport?.width);
-  await sidebar(page).locator('[data-filter="status_code"]').click();
-  await page.locator('[data-option="shipped"]').click();
+  const viewport = page.viewportSize()?.width ?? 0;
+  const panel = await openFilter(page, "status_code");
+  const shown = await box(page, "[data-part=pill-filter]");
+  expect(shown.x).toBeGreaterThanOrEqual(-1);
+  expect(shown.x + shown.width).toBeLessThanOrEqual(viewport + 1);
+  await panel.locator('[data-option="shipped"]').click();
   await expect(page).toHaveURL(/f\.status_code\.in=shipped/);
-  await page.keyboard.press("Escape");
-  await sidebar(page).locator("[data-slot=drawer-close]").last().click();
-  await expect(sidebar(page)).toBeHidden();
-  const chip = page.locator('[data-chip="filter:status_code:in"]:visible');
-  await expect(chip).toContainText("Shipped");
-  const clipped = await chip.evaluate((element) =>
+  await closeFilter(page);
+  await expect(filterPanel(page)).toHaveCount(0);
+  const pill = pills(page).locator('[data-pill="status_code"]');
+  await expect(pill).toHaveText("Status: Shipped");
+  const clipped = await pill.evaluate((element) =>
     [element, ...element.querySelectorAll("bdi")].some(
       (node) => node.scrollWidth > node.clientWidth + 1,
     ),
@@ -192,7 +218,9 @@ for (const path of [
     page,
   }) => {
     await open(page, path);
-    const input = page.locator("[data-part=filter-bar] [data-filter=search]");
+    const input = page.locator(
+      "[data-part=filter-bar]:visible [data-filter=search]",
+    );
     await expect(input).toBeVisible();
     const shown = await input.evaluate((el: HTMLInputElement) => {
       const style = getComputedStyle(el);
@@ -210,9 +238,16 @@ for (const path of [
     expect(shown.fits || shown.ellipsis).toBe(true);
     expect(shown.width).toBeGreaterThanOrEqual(56);
     await expect(
-      page.locator("[data-part=filter-bar] [data-part=add-filter-trigger]"),
+      page
+        .locator(
+          "[data-part=filter-pills]:visible, [data-part=filter-sidebar-trigger]:visible",
+        )
+        .first(),
     ).toBeVisible();
-    expect((await box(page, "[data-part=filter-bar]")).height).toBeLessThan(48);
+    expect(
+      (await box(page, "[data-part=filter-bar]:visible [data-type=search]"))
+        .height,
+    ).toBeLessThan(48);
     await expect
       .poll(() =>
         page.evaluate(

@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 
-import { bar, expect, open, openGrid, test } from "./fixtures";
+import { expect, open, openGrid, test } from "./fixtures";
 
 const BLOCKING = new Set(["serious", "critical"]);
 
@@ -48,8 +48,29 @@ test("an open field filter menu has no serious accessibility violations", async 
   page,
 }) => {
   await openGrid(page, "/orders?layout=list");
-  await bar(page).locator("[data-filter=status_code]").click();
+  await page.locator('[data-pill="status_code"]').click();
   await expect(page.locator("[data-option=paid]")).toBeVisible();
+  await expectAccessible(page);
+});
+
+test("the open Sort and Group menus have no serious accessibility violations", async ({
+  page,
+}) => {
+  await openGrid(page, "/orders");
+  await page.locator("[data-part=sort-button]").click();
+  await expect(page.locator("[data-part=sort-menu]")).toBeVisible();
+  await expectAccessible(page);
+  await page.keyboard.press("Escape");
+  await page.locator("[data-part=group-button]").click();
+  await expect(page.locator("[data-part=group-menu]")).toBeVisible();
+  await expectAccessible(page);
+});
+
+test("the storefront's sidebar, slider and switch have no serious accessibility violations", async ({
+  page,
+}) => {
+  await open(page, "/storefront?f.category.in=kitchen");
+  await expect(page.locator("[data-part=filter-sidebar]")).toBeVisible();
   await expectAccessible(page);
 });
 

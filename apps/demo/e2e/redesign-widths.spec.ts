@@ -1,10 +1,24 @@
 import type { Locator, Page } from "@playwright/test";
 
-import { bar, expect, openGrid, timeOutFilter, test } from "./fixtures";
+import {
+  closeFilter,
+  expect,
+  openFilter,
+  openGrid,
+  pills,
+  timeOutFilter,
+  test,
+} from "./fixtures";
 
 const WIDTHS = [1500, 800, 375];
 
-async function expectWhole(page: Page, locator: Locator, name: string) {
+// A pill row scrolls sideways on a narrow screen, so a pill is only checked for being cut, not for being on screen.
+async function expectWhole(
+  page: Page,
+  locator: Locator,
+  name: string,
+  { scrolls = false } = {},
+) {
   const viewport = page.viewportSize()?.width ?? 0;
   const boxes = await locator.evaluateAll((elements) =>
     elements
@@ -26,6 +40,9 @@ async function expectWhole(page: Page, locator: Locator, name: string) {
       text: box.text,
       clipped: false,
     });
+    if (scrolls) {
+      continue;
+    }
     expect(box.left, `${name} starts on screen`).toBeGreaterThanOrEqual(-1);
     expect(box.right, `${name} ends on screen`).toBeLessThanOrEqual(
       viewport + 1,
@@ -33,38 +50,20 @@ async function expectWhole(page: Page, locator: Locator, name: string) {
   }
 }
 
-async function openSidebar(page: Page): Promise<Locator> {
-  await page.locator("[data-part=filter-sidebar-trigger]").click();
-  const sidebar = page.locator("[data-part=filter-sidebar]");
-  await expect(sidebar).toBeVisible();
-  const viewport = page.viewportSize()?.width ?? 0;
-  await expect
-    .poll(async () => (await sidebar.boundingBox())?.x ?? viewport)
-    .toBeLessThan(viewport);
-  await expect
-    .poll(async () => {
-      const box = await sidebar.boundingBox();
-      return (box?.x ?? 0) + (box?.width ?? 0);
-    })
-    .toBeLessThanOrEqual(viewport + 1);
-  return sidebar;
-}
-
 for (const width of WIDTHS) {
   test.describe(`the redesigned controls at ${width} px`, () => {
     test.use({ viewport: { width, height: 900 } });
 
-    test("the filter labels from the defs and the Add filter menu read whole", async ({
+    test("the pill labels from the defs and the Add filter menu read whole", async ({
       page,
     }) => {
       await openGrid(page, "/orders");
-      const sidebar = await openSidebar(page);
-      await expectWhole(
-        page,
-        sidebar.locator(".qg-field-label"),
-        "filter label",
-      );
-      await sidebar.locator("[data-part=add-filter-trigger]").click();
+      await expectWhole(page, pills(page).locator("[data-pill]"), "pill", {
+        scrolls: true,
+      });
+      const trigger = pills(page).locator("[data-part=add-filter-trigger]");
+      await trigger.scrollIntoViewIfNeeded();
+      await trigger.click();
       await expectWhole(
         page,
         page.locator("[data-part=add-filter-menu] [data-add-filter]"),
@@ -106,12 +105,11 @@ for (const width of WIDTHS) {
     }) => {
       await openGrid(page, "/orders");
       await timeOutFilter(page, "note");
-      const inBar = await bar(page)
-        .locator('[data-filter="note.value"]')
-        .isVisible();
-      const scope = inBar ? bar(page) : await openSidebar(page);
-      await scope.locator('[data-filter="note.value"]').fill("gift");
-      await scope.locator('[data-filter="note.value"]').press("Enter");
+      const panel = await openFilter(page, "note");
+      await panel.locator('[data-filter="note.value"]').fill("gift");
+      await panel.locator('[data-filter="note.value"]').press("Enter");
+      await expect(page).toHaveURL(/f\.note\./);
+      await closeFilter(page);
       await expectWhole(
         page,
         page.locator('[data-feed-state="error"]'),

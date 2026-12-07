@@ -79,13 +79,44 @@ export async function openGrid(page: Page, path: string) {
   await expect(loaded(page)).toBeVisible();
 }
 
+export const pills = (page: Page) => page.locator("[data-part=filter-pills]");
+export const filterPanel = (page: Page) =>
+  page.locator("[data-part=pill-filter]");
+export const sortButton = (page: Page) =>
+  page.locator("[data-part=sort-button]");
+export const groupButton = (page: Page) =>
+  page.locator("[data-part=group-button]");
+
+// A pinned filter opens from its pill, and a parked one is added from "+ Add filter", which opens its pill.
+export async function openFilter(page: Page, field: string): Promise<Locator> {
+  const pill = pills(page).locator(`[data-pill="${field}"]`);
+  if ((await pill.count()) > 0) {
+    await pill.click();
+  } else {
+    await pills(page).locator("[data-part=add-filter-trigger]").click();
+    await page.locator(`[data-add-filter="${field}"]`).click();
+  }
+  await expect(filterPanel(page)).toBeVisible();
+  return filterPanel(page);
+}
+
+export async function closeFilter(page: Page) {
+  await page.keyboard.press("Escape");
+  await expect(filterPanel(page)).toHaveCount(0);
+}
+
 export async function pick(page: Page, field: string, ...options: string[]) {
-  await bar(page).locator(`[data-filter="${field}"]`).click();
+  const panel = await openFilter(page, field);
   for (const option of options) {
-    await page.locator(`[data-option="${option}"]`).click();
+    await panel.locator(`[data-option="${option}"]`).click();
     await expect(page).toHaveURL(new RegExp(`f\\.${field}\\.in=${option}`));
   }
-  await page.keyboard.press("Escape");
+  await closeFilter(page);
+}
+
+export async function chooseOp(page: Page, field: string, op: string) {
+  await filterPanel(page).locator(`[data-filter="${field}.op"]`).click();
+  await page.locator(`[data-part=op-menu] [data-option="${op}"]`).click();
 }
 
 export async function search(page: Page, text: string) {

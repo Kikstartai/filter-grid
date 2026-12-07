@@ -93,10 +93,11 @@ test("a category keeps every page filtered through the GET route, with no server
   const actions = recordServerActions(page);
   await page.goto("/storefront");
   await expect(page.locator(items)).toHaveCount(24);
-  const facets = page.getByRole("group", { name: "Category" });
-  const lighting = facets.getByRole("button", { name: /^Lighting/ });
+  const lighting = page.locator(
+    '[data-part=filter-sidebar] [data-filter="category"] [data-option="lighting"]',
+  );
   await lighting.click();
-  await expect(lighting).toHaveAttribute("aria-pressed", "true");
+  await expect(lighting).toHaveAttribute("aria-selected", "true");
   await expect(page).toHaveURL(/f\.category\.in=lighting/);
   await expect(page.locator(`${items} .qg-badge`).first()).toHaveAttribute(
     "data-value",
@@ -182,28 +183,44 @@ for (const size of [
   test.describe(`at ${size.width} by ${size.height}`, () => {
     test.use({ viewport: size });
 
-    test("every category and the heading show whole, the facets sit above the products, and nothing covers a card", async ({
+    test("every category and the heading show whole, the sidebar sits beside the products or opens as a drawer, and nothing covers a card", async ({
       page,
     }) => {
       await page.goto("/storefront");
       await expect(page.locator(items)).toHaveCount(24);
-      const [facets] = await listBoxes(page, ".qg-facets");
-      const [list] = await listBoxes(page, "[data-part=paged-items]");
-      expect(facets.y + facets.height).toBeLessThanOrEqual(list.y);
-      const [strip] = await listBoxes(page, ".qg-facet-list");
-      expect(strip.x).toBeGreaterThanOrEqual(facets.x);
-      expect(strip.x + strip.width).toBeLessThanOrEqual(
-        facets.x + facets.width + 0.5,
-      );
       const viewport = page.viewportSize() ?? size;
-      for (const button of await listBoxes(page, ".qg-facets .qg-facet")) {
-        expect(button.x).toBeGreaterThanOrEqual(strip.x - 0.5);
-        expect(button.x + button.width).toBeLessThanOrEqual(
-          Math.min(strip.x + strip.width, viewport.width) + 0.5,
+      const sidebar = page.locator("[data-part=filter-sidebar]");
+      if (viewport.width < 768) {
+        await expect(sidebar).toBeHidden();
+        await page
+          .locator("[data-part=filter-sidebar-trigger]:visible")
+          .click();
+        await expect
+          .poll(async () => Math.round((await sidebar.boundingBox())?.x ?? -1))
+          .toBe(0);
+      } else {
+        const [aside] = await listBoxes(page, "[data-part=filter-sidebar]");
+        const [list] = await listBoxes(page, "[data-part=paged-items]");
+        expect(aside.x + aside.width).toBeLessThanOrEqual(list.x + 0.5);
+      }
+      const [panel] = await listBoxes(page, "[data-part=filter-sidebar]");
+      const options = sidebar.locator('[data-filter="category"] [data-option]');
+      await expect(options.first()).toBeVisible();
+      for (const option of await options.evaluateAll((elements) =>
+        elements.map((element) => ({
+          box: element.getBoundingClientRect().toJSON() as Box,
+          clipped: element.scrollWidth > element.clientWidth + 1,
+        })),
+      )) {
+        expect(option.clipped).toBe(false);
+        expect(option.box.x).toBeGreaterThanOrEqual(panel.x - 0.5);
+        expect(option.box.x + option.box.width).toBeLessThanOrEqual(
+          Math.min(panel.x + panel.width, viewport.width) + 0.5,
         );
-        expect(button.y + button.height).toBeLessThanOrEqual(
-          facets.y + facets.height + 0.5,
-        );
+      }
+      if (viewport.width < 768) {
+        await page.locator("[data-sidebar-close]").click();
+        await expect(sidebar).toBeHidden();
       }
       const heading = page.getByRole("heading", { level: 1 });
       await expect(heading).toHaveText("Storefront");
@@ -220,6 +237,182 @@ for (const size of [
         ".workspace-foot [data-brand=by-kikstart]",
       )) {
         expect(cards.filter((card) => overlaps(card, brand))).toEqual([]);
+      }
+    });
+  });
+}
+
+test.describe("the filter sidebar", () => {
+  const sidebar = "[data-part=filter-sidebar]";
+  const trigger = "[data-part=filter-sidebar-trigger]:visible";
+
+  test("journey 5: Kitchen and the price slider filter the list, the sidebar pushes it over, and a reload keeps the sidebar as it was", async ({
+    page,
+  }) => {
+    await page.goto("/storefront");
+    await expect(page.locator(sidebar)).toBeVisible();
+    const aside = await page.locator(sidebar).boundingBox();
+    const content = await page.locator(".qg-sidebar-content").boundingBox();
+    expect(content!.x).toBeGreaterThanOrEqual(aside!.x + aside!.width);
+    await page
+      .locator('[data-filter="category"] [data-option="kitchen"]')
+      .click();
+    await expect(page).toHaveURL(/f\.category\.in=kitchen/);
+    await expect(page.locator(`${items} .qg-badge`).first()).toHaveText(
+      "Kitchen",
+    );
+    await page.locator('[data-filter="price.max"]').click();
+    await page.keyboard.press("PageDown");
+    await page.keyboard.press("PageDown");
+    await expect(page).toHaveURL(/f\.price\.between=\.\.\d+/);
+    await expect(page.locator(`${trigger} [data-sidebar-active]`)).toHaveText(
+      "2",
+    );
+    await page.reload();
+    await expect(page.locator(sidebar)).toBeVisible();
+    await page.locator(trigger).click();
+    await expect(page.locator(sidebar)).toBeHidden();
+    await page.reload();
+    await expect(page.locator(trigger)).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+    await expect(page.locator(sidebar)).toBeHidden();
+    await page.locator(trigger).click();
+    await expect(page.locator(sidebar)).toBeVisible();
+  });
+
+  test("a section collapses, and its ✕ clears its filter", async ({ page }) => {
+    await page.goto("/storefront?f.category.in=kitchen");
+    const section = page.locator('[data-section="category"]');
+    await section.locator("[data-section-toggle]").click();
+    await expect(section.locator('[data-filter="category"]')).toBeHidden();
+    await section.locator("[data-section-toggle]").click();
+    await expect(section.locator('[data-filter="category"]')).toBeVisible();
+    await section.locator('[data-section-clear="category"]').click();
+    await expect(page).not.toHaveURL(/f\.category/);
+  });
+
+  test("the in-stock switch filters on true, and the active pills read the filters beside the list", async ({
+    page,
+  }) => {
+    await page.goto("/storefront");
+    await page.locator('[data-filter="in_stock"]').click();
+    await expect(page).toHaveURL(/f\.in_stock\.in=true/);
+    await expect(
+      page.locator('[data-part=filter-pills] [data-pill="in_stock"]'),
+    ).toHaveText("In stock only: Yes");
+    await expect(page.locator("[data-part=sort-button]")).toHaveText(
+      /Sort: Product, A to Z/,
+    );
+  });
+
+  test.describe("at phone width", () => {
+    test.use({ viewport: { width: 375, height: 760 } });
+
+    test("the sidebar is a drawer from the start edge", async ({ page }) => {
+      await page.goto("/storefront");
+      await expect(page.locator(sidebar)).toBeHidden();
+      await page.locator(trigger).click();
+      const drawer = page.locator(sidebar);
+      await expect(drawer).toBeVisible();
+      await expect
+        .poll(async () => Math.round((await drawer.boundingBox())?.x ?? -1))
+        .toBe(0);
+      await page.locator("[data-sidebar-close]").click();
+      await expect(drawer).toBeHidden();
+    });
+  });
+});
+
+test.describe("the sidebar without script", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("the first page renders beside an open sidebar", async ({ page }) => {
+    await page.goto("/storefront");
+    await expect(
+      page.locator("[data-part=filter-sidebar-trigger]:visible"),
+    ).toHaveText("Filters");
+    await expect(page.locator("[data-part=sort-button]")).toHaveText(
+      /Sort: Product, A to Z/,
+    );
+    await expect(page.locator("[data-part=filter-sidebar]")).toBeVisible();
+    await expect(page.locator('[data-filter="category"]')).toBeVisible();
+    await expect(page.locator(items)).toHaveCount(24);
+  });
+});
+
+test.describe("the sidebar without script at phone width", () => {
+  test.use({ javaScriptEnabled: false, viewport: { width: 375, height: 812 } });
+
+  test("the Filters and Sort buttons are in the first page, and the sidebar waits behind the button", async ({
+    page,
+  }) => {
+    await page.goto("/storefront?f.category.in=kitchen");
+    await expect(
+      page.locator("[data-part=filter-sidebar-trigger]:visible"),
+    ).toHaveText(/^Filters\s*1$/);
+    await expect(page.locator("[data-part=sort-button]")).toBeVisible();
+    await expect(page.locator("[data-part=filter-sidebar]")).toBeHidden();
+    await expect(page.locator(items)).toHaveCount(24);
+  });
+});
+
+for (const size of [
+  { width: 375, height: 812 },
+  { width: 1280, height: 900 },
+]) {
+  test.describe(`hydration at ${size.width} px`, () => {
+    test.use({ viewport: size });
+
+    test("the toolbar's buttons are the server's own, in the same place, once the page runs", async ({
+      page,
+    }) => {
+      await page.addInitScript(() => {
+        document.addEventListener("DOMContentLoaded", () => {
+          const shown = [
+            ...document.querySelectorAll<HTMLElement>(
+              "[data-part=filter-sidebar-trigger], [data-part=sort-button]",
+            ),
+          ].filter((element) => element.offsetParent !== null);
+          Object.assign(window, {
+            qgToolbar: shown.map((element) => ({
+              element,
+              box: element.getBoundingClientRect().toJSON(),
+            })),
+          });
+        });
+      });
+      await page.goto("/storefront?f.category.in=kitchen");
+      await expect(page.locator(items)).toHaveCount(24);
+      await page.waitForLoadState("networkidle");
+      const after = await page.evaluate(() =>
+        (
+          window as unknown as {
+            qgToolbar: { element: HTMLElement; box: DOMRect }[];
+          }
+        ).qgToolbar.map(({ element, box }) => {
+          const now = element.getBoundingClientRect();
+          return {
+            part: element.dataset.part,
+            connected: element.isConnected,
+            shown: element.offsetParent !== null,
+            moved:
+              Math.abs(now.x - box.x) > 0.5 || Math.abs(now.y - box.y) > 0.5,
+          };
+        }),
+      );
+      expect(after.map((button) => button.part).sort()).toEqual([
+        "filter-sidebar-trigger",
+        "sort-button",
+      ]);
+      for (const button of after) {
+        expect(button).toEqual({
+          part: button.part,
+          connected: true,
+          shown: true,
+          moved: false,
+        });
       }
     });
   });

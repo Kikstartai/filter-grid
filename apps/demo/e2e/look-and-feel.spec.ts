@@ -1,0 +1,232 @@
+import type { Page } from "@playwright/test";
+
+import {
+  expect,
+  filterPanel,
+  groupButton,
+  openGrid,
+  pills,
+  sortButton,
+  test,
+} from "./fixtures";
+
+const pill = (page: Page, field: string) =>
+  pills(page).locator(`[data-pill="${field}"]`);
+const headerSort = (page: Page, field: string) =>
+  page.locator(`[data-header-sort="${field}"]`);
+const sortParam = (page: Page) => new URL(page.url()).searchParams.get("sort");
+
+test.describe("the pill bar", () => {
+  test("journey 1: tick two statuses in the Status pill, Escape, and the pill reads them with focus back on it", async ({
+    page,
+  }) => {
+    await openGrid(page, "/orders");
+    await expect(pill(page, "status_code")).toHaveText("Status");
+    await pill(page, "status_code").click();
+    const panel = filterPanel(page);
+    await expect(panel).toBeVisible();
+    await panel.locator('[data-option="paid"]').click();
+    await panel.locator('[data-option="shipped"]').click();
+    await expect(page).toHaveURL(
+      /f\.status_code\.in=paid&f\.status_code\.in=shipped/,
+    );
+    await page.keyboard.press("Escape");
+    await expect(panel).toHaveCount(0);
+    await expect(pill(page, "status_code")).toHaveText("Status: Paid, Shipped");
+    await expect(pill(page, "status_code")).toBeFocused();
+    await expect(
+      pills(page).locator('[data-pill-field="status_code"]'),
+    ).toHaveAttribute("data-active", "");
+  });
+
+  test("journey 2: F adds a parked filter, a typed value makes it active, and Clear all leaves the sort as it was", async ({
+    page,
+  }) => {
+    await openGrid(page, "/orders?f.status_code.in=paid");
+    const sortText = await sortButton(page).textContent();
+    await page.getByRole("heading", { name: "Orders" }).click();
+    await page.keyboard.press("f");
+    await page.locator('[data-add-filter="item_count"]').click();
+    const panel = filterPanel(page);
+    await expect(panel).toBeVisible();
+    await panel.locator('[data-filter="item_count.min"]').click();
+    await page.keyboard.type("5");
+    await expect(page).toHaveURL(/f\.item_count\.between=5\.\./);
+    await page.keyboard.press("Escape");
+    await expect(pill(page, "item_count")).toHaveText("Items: from 5");
+    await pills(page).locator("[data-pills-clear]").click();
+    await expect(page).not.toHaveURL(/f\./);
+    await expect(sortButton(page)).toHaveText(sortText ?? "");
+    await expect(pills(page).locator("[data-pills-clear]")).toHaveCount(0);
+  });
+
+  test("F typed in the search box stays text", async ({ page }) => {
+    await openGrid(page, "/orders");
+    const input = page.locator("[data-part=filter-bar] [data-filter=search]");
+    await input.click();
+    await page.keyboard.type("f");
+    await expect(input).toHaveValue("f");
+    await expect(page.locator("[data-part=add-filter-menu]")).toHaveCount(0);
+  });
+
+  test("an outside click closes a pill's popover, and ✕ clears an active pill", async ({
+    page,
+  }) => {
+    await openGrid(page, "/orders?f.region.in=gauteng");
+    await pill(page, "region").click();
+    await expect(filterPanel(page)).toBeVisible();
+    await page.getByRole("heading", { name: "Orders" }).click();
+    await expect(filterPanel(page)).toHaveCount(0);
+    await pills(page).locator('[data-pill-remove="region"]').click();
+    await expect(page).not.toHaveURL(/f\.region/);
+    await expect(pill(page, "region")).toHaveText("Region");
+  });
+
+  test("journey 6: keyboard only, Tab to a pill, Enter, arrow through the list, Space, Escape", async ({
+    page,
+  }) => {
+    await openGrid(page, "/orders");
+    await page.locator("[data-part=filter-bar] [data-filter=search]").click();
+    for (let step = 0; step < 6; step++) {
+      if (
+        await pill(page, "status_code").evaluate(
+          (element) => element === document.activeElement,
+        )
+      ) {
+        break;
+      }
+      await page.keyboard.press("Tab");
+    }
+    await expect(pill(page, "status_code")).toBeFocused();
+    await page.keyboard.press("Enter");
+    const list = filterPanel(page).locator('[data-filter="status_code"]');
+    await expect(list).toBeVisible();
+    await page.keyboard.press("Tab");
+    await expect(list.locator('[data-option="completed"]')).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect(list.locator('[data-option="shipped"]')).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(page).toHaveURL(/f\.status_code\.in=shipped/);
+    await page.keyboard.press("Escape");
+    await expect(pill(page, "status_code")).toBeFocused();
+    await expect(pill(page, "status_code")).toHaveText("Status: Shipped");
+  });
+});
+
+test.describe("the Sort button and the header", () => {
+  test("journey 3: three presses on a header sort it ascending, descending, then back to the default", async ({
+    page,
+  }) => {
+    await openGrid(page, "/orders");
+    await expect(sortButton(page)).toHaveText(/Sort: Created, Newest first/);
+    await headerSort(page, "total").click();
+    await expect.poll(() => sortParam(page)).toBe("total.asc");
+    await headerSort(page, "total").click();
+    await expect.poll(() => sortParam(page)).toBe("total.desc");
+    await headerSort(page, "total").click();
+    await expect.poll(() => sortParam(page)).toBeNull();
+    await expect(sortButton(page)).toHaveText(/Sort: Created, Newest first/);
+  });
+
+  test("the default column only flips", async ({ page }) => {
+    await openGrid(page, "/orders");
+    await headerSort(page, "created_at").click();
+    await expect.poll(() => sortParam(page)).toBe("created_at.asc");
+    await expect(sortButton(page)).toHaveText(/Sort: Created, Oldest first/);
+    await headerSort(page, "created_at").click();
+    await expect.poll(() => sortParam(page)).toBeNull();
+  });
+
+  test("journey 3: Shift-click adds a further sort, the button says +1, and its ✕ removes it", async ({
+    page,
+  }) => {
+    await openGrid(page, "/orders");
+    await headerSort(page, "total").click({ modifiers: ["Shift"] });
+    await expect(sortButton(page).locator("[data-sort-more]")).toHaveText("+1");
+    await expect(sortButton(page)).toHaveAttribute(
+      "aria-description",
+      /and 1 more sort$/,
+    );
+    await sortButton(page).click();
+    await page.locator('[data-sort-remove="total"]').click();
+    await expect(sortButton(page).locator("[data-sort-more]")).toHaveCount(0);
+    await expect.poll(() => sortParam(page)).toBeNull();
+  });
+
+  test("a pick in the Sort menu replaces the whole sort", async ({ page }) => {
+    await openGrid(page, "/orders?sort=created_at.desc,total.asc");
+    await sortButton(page).click();
+    await page.locator('[data-sort-entry="item_count:desc"]').click();
+    await expect.poll(() => sortParam(page)).toBe("item_count.desc");
+    await expect(sortButton(page).locator("[data-sort-more]")).toHaveCount(0);
+  });
+});
+
+test.describe("the Group button", () => {
+  test("journey 4: group by Status, then by Region, and the List layout has no Group button", async ({
+    page,
+  }) => {
+    await openGrid(page, "/orders");
+    await expect(groupButton(page)).toHaveText("Group");
+    await groupButton(page).click();
+    await page.locator('[data-group-entry="status_code"]').click();
+    await expect(groupButton(page)).toHaveText("Group: Status");
+    await groupButton(page).click();
+    await page.locator('[data-subgroup-entry="region"]').click();
+    await expect(groupButton(page)).toHaveText("Group: Status › Region");
+    await expect(page).toHaveURL(
+      /group=status_code%2Cregion|group=status_code,region/,
+    );
+    await page.getByRole("radio", { name: "List" }).click();
+    await expect(groupButton(page)).toHaveCount(0);
+    await page.getByRole("radio", { name: "Board" }).click();
+    await expect(groupButton(page)).toHaveCount(0);
+  });
+
+  test("the header's Group by this column replaces the first level", async ({
+    page,
+  }) => {
+    await openGrid(page, "/orders?group=status_code");
+    await page.locator('[data-header="region"]').hover();
+    await page.locator('[data-header-menu="region"]').click();
+    await page
+      .locator('[data-part=header-menu] [data-header-menu-item="group"]')
+      .click();
+    await expect(groupButton(page)).toHaveText("Group: Region");
+  });
+
+  test("a filtered column shows its filter icon, which opens the same filter", async ({
+    page,
+  }) => {
+    await openGrid(page, "/orders?f.status_code.in=paid");
+    await expect(page.locator("[data-header-filter]")).toHaveCount(1);
+    await page.locator('[data-header-filter="status_code"]').click();
+    await expect(
+      page.locator('[data-filter="status_code"] [data-option="paid"]'),
+    ).toHaveAttribute("aria-selected", "true");
+  });
+});
+
+test.describe("tall rows on /orders", () => {
+  test("a row is taller than one line only where its wrapped note needs the room", async ({
+    page,
+  }) => {
+    await openGrid(page, "/orders");
+    const rows = await page.evaluate(() =>
+      [...document.querySelectorAll(".qg-row")].slice(0, 30).map((row) => {
+        const note = row.querySelector<HTMLElement>('[data-field="note"]');
+        const inner = note?.firstElementChild as HTMLElement | null;
+        return {
+          height: Math.round(row.getBoundingClientRect().height),
+          wrapped: note?.hasAttribute("data-wrap") ?? false,
+          note: Math.round(inner?.getBoundingClientRect().height ?? 0),
+        };
+      }),
+    );
+    const base = Math.min(...rows.map((row) => row.height));
+    for (const row of rows.filter((item) => item.height > base + 2)) {
+      expect(row.wrapped).toBe(true);
+      expect(row.note).toBeGreaterThan(base / 2);
+    }
+  });
+});

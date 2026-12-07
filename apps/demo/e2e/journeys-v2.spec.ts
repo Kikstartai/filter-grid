@@ -1,9 +1,11 @@
 import type { Page } from "@playwright/test";
 
 import {
-  bar,
   expect,
+  filterPanel,
+  openFilter,
   openGrid,
+  pills,
   ORDERS_ROWS_PATH,
   timeOutFilter,
   test,
@@ -11,7 +13,8 @@ import {
   watchUrl,
 } from "./fixtures";
 
-const sidebar = (page: Page) => page.locator("[data-part=filter-sidebar]");
+const pill = (page: Page, field: string) =>
+  pills(page).locator(`[data-pill="${field}"]`);
 const headerMenu = (page: Page, field: string) =>
   page.locator(`[data-header-menu="${field}"]`);
 const menuItem = (page: Page, action: string) =>
@@ -26,19 +29,18 @@ async function listCells(page: Page, field: string): Promise<string[]> {
 }
 
 test.describe("the redesign's journeys on /orders", () => {
-  test("journey 1: Status = Paid from the sidebar shows only paid orders, in the URL, with one rows request", async ({
+  test("journey 1: Status = Paid from its pill shows only paid orders, in the URL, with one rows request", async ({
     page,
   }) => {
     await openGrid(page, "/orders");
     await page.waitForLoadState("networkidle");
     const watched = await watchUrl(page, ORDERS_ROWS_PATH);
-    await page.locator("[data-part=filter-sidebar-trigger]").click();
-    await expect(sidebar(page)).toBeVisible();
-    await sidebar(page).locator('[data-filter="status_code"]').click();
-    await page.locator('[data-option="paid"]').click();
+    await pill(page, "status_code").click();
+    await expect(filterPanel(page)).toBeVisible();
+    await filterPanel(page).locator('[data-option="paid"]').click();
     await page.keyboard.press("Escape");
-    await sidebar(page).locator("[data-slot=drawer-close]").last().click();
-    await expect(sidebar(page)).toBeHidden();
+    await expect(filterPanel(page)).toHaveCount(0);
+    await expect(pill(page, "status_code")).toHaveText("Status: Paid");
     await expect(page).toHaveURL(/f\.status_code\.in=paid/);
     await expect
       .poll(async () => [...new Set(await listCells(page, "status_code"))])
@@ -77,7 +79,8 @@ test.describe("the redesign's journeys on /orders", () => {
     const before = await listCells(page, "order_number");
     expect(before.length).toBeGreaterThan(0);
     await timeOutFilter(page, "note");
-    const note = bar(page).locator('[data-filter="note.value"]');
+    const panel = await openFilter(page, "note");
+    const note = panel.locator('[data-filter="note.value"]');
     await note.fill("gift");
     await note.press("Enter");
     const alert = page.locator('[data-feed-state="error"]');
@@ -104,7 +107,8 @@ test.describe("the redesign's journeys on /orders", () => {
       await expect(page.locator("[data-count]")).toBeVisible();
       await expect(page.locator("[data-facet-count]").first()).toBeVisible();
       await expect(page.locator(".qg-facet-note")).toBeVisible();
-      const note = bar(page).locator('[data-filter="note.value"]');
+      const panel = await openFilter(page, "note");
+      const note = panel.locator('[data-filter="note.value"]');
       await note.fill("gift");
       await note.press("Enter");
       await expect(page).toHaveURL(/f\.note\.contains=gift/);
@@ -141,26 +145,27 @@ test.describe("the redesign's journeys on /orders", () => {
     });
   });
 
-  test("journey 4: Add filter brings back a parked filter, and its value filters the grid with a chip", async ({
+  test("journey 4: Add filter brings back a parked filter, and its value filters the grid with an active pill", async ({
     page,
   }) => {
     await openGrid(page, "/orders");
-    await expect(bar(page).locator('[data-field="item_count"]')).toHaveCount(0);
-    await bar(page).locator("[data-part=add-filter-trigger]").click();
+    await expect(pill(page, "item_count")).toHaveCount(0);
+    await pills(page).locator("[data-part=add-filter-trigger]").click();
     await page.locator('[data-add-filter="item_count"]').click();
-    const field = bar(page).locator('[data-field="item_count"]');
+    const field = filterPanel(page).locator('[data-field="item_count"]');
     await expect(field).toBeVisible();
-    await expect(field).toContainText("Items");
-    const min = bar(page).locator('[data-filter="item_count.min"]');
-    const max = bar(page).locator('[data-filter="item_count.max"]');
+    await expect(pill(page, "item_count")).toContainText("Items");
+    const min = field.locator('[data-filter="item_count.min"]');
+    const max = field.locator('[data-filter="item_count.max"]');
     await min.fill("5");
     await min.press("Enter");
     await max.fill("9");
     await max.press("Enter");
     await expect(page).toHaveURL(/f.item_count.between=5..9/);
     await expect(
-      page.locator('[data-chip="filter:item_count:between"]'),
+      pills(page).locator('[data-pill-field="item_count"][data-active]'),
     ).toBeVisible();
+    await expect(pill(page, "item_count")).toHaveText("Items: 5 – 9");
     await expect
       .poll(async () =>
         (await listCells(page, "item_count")).every(

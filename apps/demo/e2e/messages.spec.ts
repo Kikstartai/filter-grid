@@ -10,8 +10,18 @@ async function typeSearch(page: Page, text: string) {
 }
 
 const cases = [
-  { code: "af", one: "1 ry", many: "400 rye", loadedOne: "1 ry gelaai in 1 keyset-bladsy" },
-  { code: "en", one: "1 row", many: "400 rows", loadedOne: "1 row loaded in 1 keyset page" },
+  {
+    code: "af",
+    one: "1 ry",
+    many: "400 rye",
+    loadedOne: "1 ry gelaai in 1 keyset-bladsy",
+  },
+  {
+    code: "en",
+    one: "1 row",
+    many: "400 rows",
+    loadedOne: "1 row loaded in 1 keyset page",
+  },
 ];
 
 for (const { code, one, many, loadedOne } of cases) {
@@ -23,7 +33,7 @@ for (const { code, one, many, loadedOne } of cases) {
     await typeSearch(page, "Ship audit log");
     await expect(countValue(page)).toHaveText(one);
     await expect(loaded(page)).toHaveText(loadedOne);
-    await page.locator("[data-chips-reset]:visible").click();
+    await bar(page).locator("[data-filter-clear=search]:visible").click();
     await expect(countValue(page)).toHaveText(many);
   });
 }

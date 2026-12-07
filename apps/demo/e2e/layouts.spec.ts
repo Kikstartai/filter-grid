@@ -4,6 +4,7 @@ import {
   apiCount,
   attrs,
   bar,
+  closeFilter,
   countValue,
   dragBy,
   expect,
@@ -11,9 +12,12 @@ import {
   expectWidth,
   loaded,
   open,
+  openFilter,
   openGrid,
   pick,
+  pills,
   search,
+  sortButton,
   test,
   texts,
   total,
@@ -22,7 +26,7 @@ import {
 
 const PART_ROOTS: Record<string, string> = {
   "filter-bar": "filter-bar",
-  chips: "filter-chips",
+  pills: "filter-pills",
   sidebar: "filter-sidebar-trigger",
   facets: "facet-panel",
   count: "count",
@@ -31,6 +35,9 @@ const PART_ROOTS: Record<string, string> = {
   list: "list",
   board: "board",
 };
+
+const activePill = (page: Page, field: string) =>
+  pills(page).locator(`[data-pill-field="${field}"][data-active]`);
 
 function countApiRequests(page: Page): () => number {
   let requests = 0;
@@ -64,9 +71,9 @@ test("the in-memory route filters, sorts and totals with no request", async ({
   await expect(bar(page).locator("[data-unavailable]")).toHaveCount(0);
   await pick(page, "team", "platform");
   await expect(countValue(page)).toHaveAttribute("data-count", "11");
-  await expect(
-    page.locator('[data-chip="filter:team:in"] .qg-chip-value'),
-  ).toHaveCount(2);
+  await expect(pills(page).locator('[data-pill="team"]')).toHaveText(
+    "Team: Growth, Platform",
+  );
   await page.locator("[data-layout=board]").click();
   await expect(page.locator("[data-column]").first()).toBeVisible();
   const lanes = await attrs(page.locator("[data-column]"), "data-loaded");
@@ -114,7 +121,7 @@ test("table, list and board keep the query", async ({ page }) => {
   await expect(page).toHaveURL(
     /f\.region\.in=gauteng.*layout=list|layout=list.*f\.region\.in=gauteng/,
   );
-  await expect(page.locator('[data-chip="filter:region:in"]')).toBeVisible();
+  await expect(activePill(page, "region")).toBeVisible();
   await expect(page.locator("[data-card]").first()).toBeVisible();
   await page.locator("[data-layout=board]").click();
   await expect(page).toHaveURL(/layout=board/);
@@ -127,11 +134,11 @@ test("table, list and board keep the query", async ({ page }) => {
       ),
     )
     .toBe(true);
-  await expect(page.locator('[data-chip="filter:region:in"]')).toBeVisible();
+  await expect(activePill(page, "region")).toBeVisible();
   await page.locator("[data-layout=table]").click();
   await expect(page).not.toHaveURL(/layout=/);
   await expect(page).toHaveURL(/f\.region\.in=gauteng/);
-  await expect(page.locator('[data-chip="filter:region:in"]')).toBeVisible();
+  await expect(activePill(page, "region")).toBeVisible();
 });
 
 test("URL round-trip", async ({ page }) => {
@@ -140,16 +147,20 @@ test("URL round-trip", async ({ page }) => {
     "/orders?f.status_code.in=shipped&f.region.in=gauteng&sort=created_at.asc&layout=list",
   );
   await expect(page.locator("[data-part=list]")).toBeVisible();
-  await expect(page.locator("[data-chip]")).toHaveCount(3);
   await expect(
-    page.locator("[data-chip]").filter({ hasText: "Created" }),
-  ).toContainText("↑");
+    pills(page).locator("[data-pill-field][data-active]"),
+  ).toHaveCount(2);
+  await expect(sortButton(page)).toHaveText(/Sort: Created, Oldest first/);
   expect(await urlPath(page)).toBe(
     "/orders?f.status_code.in=shipped&f.region.in=gauteng&sort=created_at.asc&layout=list",
   );
   await openGrid(page, "/orders?f.total.neq=100000");
-  await expect(page.locator("[data-chip]")).toHaveCount(2);
-  await expect(page.locator('[data-chip="filter:total:neq"]')).toBeVisible();
+  await expect(
+    pills(page).locator("[data-pill-field][data-active]"),
+  ).toHaveCount(1);
+  await expect(pills(page).locator('[data-pill="total"]')).toHaveText(
+    /^Total: not equals /,
+  );
   await expectCount(page, await apiCount("f.total.neq=100000"));
   expect(await urlPath(page)).toBe("/orders?f.total.neq=100000");
 });
@@ -202,9 +213,9 @@ test("parts composed by hand stand alone over a client grid", async ({
       );
     })
     .toBe(true);
-  await page
-    .locator('[data-chip-remove="filter:category:in"][data-chip-value="fruit"]')
-    .click();
+  const panel = await openFilter(page, "category");
+  await panel.locator('[data-option="fruit"]').click();
+  await closeFilter(page);
   await expect(countValue(page)).toHaveAttribute("data-count", "20");
   const start = await page
     .locator('[data-header="name"]')

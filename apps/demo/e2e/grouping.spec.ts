@@ -2,8 +2,8 @@ import type { Page } from "@playwright/test";
 
 import {
   apiGroups,
-  bar,
   expect,
+  groupButton,
   loaded,
   openGrid,
   pick,
@@ -21,9 +21,15 @@ const groupCount = (page: Page, value: string) =>
   page.locator(`[data-group-count='${value}']`);
 const dataRows = (page: Page) => page.locator("[data-row-id]");
 
+async function chooseGroup(page: Page, entry: string) {
+  await groupButton(page).click();
+  await page.locator(entry).click();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-part=group-menu]")).toHaveCount(0);
+}
+
 async function groupBy(page: Page, field: string) {
-  await bar(page).locator("[data-filter=group]").click();
-  await page.locator(`[data-option="${field}"]`).click();
+  await chooseGroup(page, `[data-group-entry="${field}"]`);
   await expect(page).toHaveURL(new RegExp(`group=${field}`));
 }
 
@@ -47,11 +53,10 @@ test.describe("grouping on the orders grid", () => {
     page,
   }) => {
     await openGrid(page, "/orders");
-    const trigger = bar(page).locator("[data-filter=group]");
-    await expect(trigger).not.toHaveAttribute("aria-disabled", "true");
-    await expect(
-      bar(page).locator('[data-field="group"][data-unavailable]'),
-    ).toHaveCount(0);
+    await expect(groupButton(page)).not.toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
     await groupBy(page, "status_code");
     await expect(page.locator("[data-group]")).toHaveCount(7);
     await expect(dataRows(page)).toHaveCount(0);
@@ -130,9 +135,7 @@ test.describe("grouping in the in-memory grid", () => {
     ).toEqual(["todo", "doing", "review", "done"]);
     await expect(group(page, "done")).toContainText("Budget sum");
     await expect(dataRows(page)).toHaveCount(0);
-    await expect(page.locator('[data-chip="group"]')).toHaveText(
-      /Group: Status/,
-    );
+    await expect(groupButton(page)).toHaveText("Group: Status");
     const done = await countOf(page, "done");
     expect(done).toBeGreaterThan(50);
 
@@ -152,7 +155,7 @@ test.describe("grouping in the in-memory grid", () => {
     await toggle(page, "done").click();
     await expect(dataRows(page)).toHaveCount(0);
 
-    await page.locator('[data-chip-remove="group"]').click();
+    await chooseGroup(page, '[data-group-entry=""]');
     await expect(page).not.toHaveURL(/group=/);
     await expect(page.locator("[data-group]")).toHaveCount(0);
     await expect(loaded(page)).toHaveAttribute("data-value", /\d+/);
@@ -232,12 +235,9 @@ test.describe("two group levels", () => {
   }) => {
     await openGrid(page, "/memory?group=status");
     await expect(page.locator("[data-group]")).toHaveCount(4);
-    await bar(page).locator("[data-filter=subgroup]").click();
-    await page.locator('[data-option="team"]').click();
+    await chooseGroup(page, '[data-subgroup-entry="team"]');
     await expect(page).toHaveURL(/group=status(%2C|,)team/);
-    await expect(page.locator('[data-chip="subgroup"]')).toHaveText(
-      /Then group: Team/,
-    );
+    await expect(groupButton(page)).toHaveText("Group: Status › Team");
     await expect(page.locator('[data-group][data-depth="0"]')).toHaveCount(4);
     await expect(page.locator('[data-group][data-depth="1"]')).toHaveCount(0);
     await expect(group(page, parentKey)).toContainText("Budget average");
@@ -266,7 +266,7 @@ test.describe("two group levels", () => {
     await toggle(page, parentKey).click();
     await expect(dataRows(page).first()).toBeVisible();
 
-    await page.locator('[data-chip-remove="subgroup"]').click();
+    await chooseGroup(page, '[data-subgroup-entry=""]');
     await expect(page).toHaveURL(/group=status(&|$)/);
     await expect(page.locator('[data-group][data-depth="1"]')).toHaveCount(0);
   });

@@ -9,11 +9,11 @@ import {
   loaded,
   openGrid,
   pick,
+  pills,
+  sortButton,
   test,
 } from "./fixtures";
 import { toRaisedRefusal } from "./grid-oracle";
-
-const chips = (page: Page) => page.locator("[data-part=filter-chips]:visible");
 
 async function readTotals(page: Page): Promise<number[]> {
   const texts = await page
@@ -42,7 +42,7 @@ async function typeInto(page: Page, selector: string, text: string) {
 }
 
 test.describe("the one component layer, driven by hand", () => {
-  test("journey 1: a search for Ava updates the count, the chips and the URL", async ({
+  test("journey 1: a search for Ava updates the count, the search box and the URL", async ({
     page,
   }) => {
     await openGrid(page, "/orders");
@@ -50,9 +50,7 @@ test.describe("the one component layer, driven by hand", () => {
     const before = await countValue(page).getAttribute("data-count");
     await typeInto(page, "[data-filter=search]", "Ava");
     await expect(page).toHaveURL(/[?&]q=Ava\b/);
-    await expect(chips(page).locator('[data-chip="search"]')).toContainText(
-      "Ava",
-    );
+    await expect(bar(page).locator("[data-filter=search]")).toHaveValue("Ava");
     const expected = await apiCount("q=Ava");
     await expect(countValue(page)).toHaveAttribute(
       "data-count",
@@ -61,24 +59,26 @@ test.describe("the one component layer, driven by hand", () => {
     expect(String(expected)).not.toBe(before);
   });
 
-  test("journey 2: two statuses show as two chip values with a plural count, and Reset clears them", async ({
+  test("journey 2: two statuses show in one pill with a plural count, and Clear all clears them", async ({
     page,
   }) => {
     await openGrid(page, "/orders");
     await pick(page, "status_code", "paid", "shipped");
-    const chip = chips(page).locator('[data-chip="filter:status_code:in"]');
-    await expect(chip.locator("[data-value]")).toHaveCount(2);
-    await expect(chip).toContainText("Paid");
-    await expect(chip).toContainText("Shipped");
+    const pill = pills(page).locator('[data-pill-field="status_code"]');
+    await expect(pill).toHaveAttribute("data-active", "");
+    await expect(pill.locator("[data-pill]")).toHaveText(
+      "Status: Paid, Shipped",
+    );
     await expect(countValue(page)).toHaveText(/rows/);
     await expect(countValue(page)).not.toHaveText(/^1 row$/);
-    await chips(page).locator("[data-chips-reset]").click();
+    await pills(page).locator("[data-pills-clear]").click();
     await expect(page).not.toHaveURL(/f\./);
-    await expect(chip).toHaveCount(0);
-    await expect(chips(page).locator("[data-chips-reset]")).toBeDisabled();
+    await expect(pill).not.toHaveAttribute("data-active");
+    await expect(pill.locator("[data-pill]")).toHaveText("Status");
+    await expect(pills(page).locator("[data-pills-clear]")).toHaveCount(0);
   });
 
-  test("journey 3: a header sort, then the opposite direction from its menu, reorders the rows and the sort chip", async ({
+  test("journey 3: a header sort, then the opposite direction from its menu, reorders the rows and the Sort button", async ({
     page,
   }) => {
     await openGrid(page, "/orders");
@@ -91,8 +91,7 @@ test.describe("the one component layer, driven by hand", () => {
     await expect
       .poll(async () => isSortedBy(await readTotals(page), direction))
       .toBe(true);
-    const sortChip = chips(page).locator('[data-chip="sort"]');
-    const firstChip = await sortChip.textContent();
+    const firstSort = await sortButton(page).textContent();
     await page.locator('[data-header="total"]').hover();
     await page.locator('[data-header-menu="total"]').click();
     await page
@@ -100,7 +99,7 @@ test.describe("the one component layer, driven by hand", () => {
       .locator(`[data-header-menu-item="sort-${opposite}"]`)
       .click();
     await expect(page).toHaveURL(new RegExp(`sort=total\\.${opposite}`));
-    await expect(sortChip).not.toHaveText(firstChip ?? "");
+    await expect(sortButton(page)).not.toHaveText(firstSort ?? "");
     await expect
       .poll(async () => isSortedBy(await readTotals(page), opposite))
       .toBe(true);

@@ -8,7 +8,6 @@ import {
   expectWidth,
   headers,
   openGrid,
-  pick,
   scroller,
   test,
 } from "./fixtures";
@@ -95,41 +94,54 @@ test("right to left mirrors the grid", async ({ page }) => {
     .toBe(183);
 });
 
-test("right to left places the sidebar and the chips", async ({ page }) => {
+test("right to left puts the sidebar at the start edge and mirrors the pills", async ({
+  page,
+}) => {
   await openGrid(page, "/rtl");
-  await page.locator("[data-part=filter-sidebar-trigger]").click();
   const sidebar = page.locator("[data-part=filter-sidebar]");
   await expect(sidebar).toBeVisible();
-  await expect
-    .poll(() =>
-      sidebar.evaluate((element) =>
-        Math.round(element.getBoundingClientRect().left),
-      ),
-    )
-    .toBe(0);
-  await page.locator("[data-sidebar-close]").click();
-  await expect(sidebar).toBeHidden();
-
-  await pick(page, "status_code", "paid", "shipped");
-  await expect(
-    page.locator('[data-chip="filter:status_code:in"] .qg-chip-value'),
-  ).toHaveCount(2);
-  const placement = await page.evaluate(() => {
-    const chip = document.querySelector("[data-chip]")!.getBoundingClientRect();
-    const reset = document
-      .querySelector("[data-chips-reset]")!
+  const sides = await page.evaluate(() => {
+    const aside = document
+      .querySelector("[data-part=filter-sidebar]")!
       .getBoundingClientRect();
-    const value = document.querySelector(".qg-chip-value")!;
-    const text = value.querySelector("bdi")!.getBoundingClientRect();
-    const remove = value.querySelector("button")!.getBoundingClientRect();
+    const content = document
+      .querySelector(".qg-sidebar-content")!
+      .getBoundingClientRect();
+    return { asideRightOfContent: aside.left >= content.right - 1 };
+  });
+  expect(sides).toEqual({ asideRightOfContent: true });
+
+  const list = sidebar.locator("[data-filter=status_code]");
+  await list.locator("[data-option=paid]").click();
+  await list.locator("[data-option=shipped]").click();
+  await expect(page).toHaveURL(/f\.status_code\.in=shipped/);
+  const pill = page.locator('[data-pill="status_code"]');
+  await expect(pill).toHaveText("Status: Paid, Shipped");
+  const placement = await page.evaluate(() => {
+    const text = document
+      .querySelector('[data-pill="status_code"]')!
+      .getBoundingClientRect();
+    const remove = document
+      .querySelector('[data-pill-remove="status_code"]')!
+      .getBoundingClientRect();
+    const clear = document
+      .querySelector("[data-pills-clear]")!
+      .getBoundingClientRect();
     return {
-      chipRightOfReset: chip.left > reset.left,
-      removeLeftOfValue: remove.left < text.left,
+      removeLeftOfText: remove.right <= text.left + 1,
+      clearLeftOfPill: clear.right <= text.left,
     };
   });
-  expect(placement).toEqual({
-    chipRightOfReset: true,
-    removeLeftOfValue: true,
-  });
+  expect(placement).toEqual({ removeLeftOfText: true, clearLeftOfPill: true });
   await expect(countValue(page)).toHaveAttribute("data-count", /\d+/);
+});
+
+test("beside the sidebar the grid scrolls in its own box and draws only the rows on screen", async ({
+  page,
+}) => {
+  await openGrid(page, "/rtl");
+  const scroller = page.locator("[data-part=grid-scroller]");
+  const box = await scroller.boundingBox();
+  expect(box!.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+  expect(await page.locator("[data-row]").count()).toBeLessThan(100);
 });

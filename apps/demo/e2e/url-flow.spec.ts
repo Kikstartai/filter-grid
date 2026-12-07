@@ -3,6 +3,7 @@ import {
   openGrid,
   ORDERS_ROWS_PATH,
   pick,
+  pills,
   test,
   urlPath,
   watchUrl,
@@ -19,17 +20,19 @@ test("Back and Forward restore the query with one rows request each, and write n
   await pick(page, "status_code", "paid");
   await page.waitForLoadState("networkidle");
   const watched = await watchUrl(page, ORDERS_ROWS_PATH);
-  const chip = page.locator('[data-chip="filter:status_code:in"]');
+  const pill = pills(page).locator(
+    '[data-pill-field="status_code"][data-active]',
+  );
 
   await page.goBack();
-  await expect(chip).toHaveCount(0);
+  await expect(pill).toHaveCount(0);
   await page.waitForLoadState("networkidle");
   expect(await urlPath(page)).toBe("/orders");
   expect(watched.rows).toHaveLength(1);
   expect(readFilter(watched.rows[0])).not.toContain("status_code.in.");
 
   await page.goForward();
-  await expect(chip).toBeVisible();
+  await expect(pill).toBeVisible();
   await page.waitForLoadState("networkidle");
   expect(await urlPath(page)).toBe("/orders?f.status_code.in=paid");
   expect(watched.rows).toHaveLength(2);

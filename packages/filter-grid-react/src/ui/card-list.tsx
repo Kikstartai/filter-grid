@@ -18,6 +18,7 @@ import {
 } from "react";
 
 import {
+  getField,
   readRowKey,
   resolveKeyField,
   type GridRow,
@@ -78,15 +79,18 @@ export function CardValue({ field, row, cells }: CardValueProps) {
   return <bdi>{formatCell(format, field, value, view)}</bdi>;
 }
 
+interface CardFields {
+  title: BaseFieldDef;
+  badge: BaseFieldDef | null;
+  details: BaseFieldDef[];
+}
+
 interface CardContentProps {
   id: string;
   row: GridRow;
-  features: CardFeatures;
-}
-
-interface CardBodyProps extends CardContentProps {
-  fields: BaseFieldDef[];
+  fields: CardFields;
   cells: GridCells;
+  features: CardFeatures;
 }
 
 interface CardDetailsProps {
@@ -119,43 +123,71 @@ export function CardDetails({ row, fields, cells }: CardDetailsProps) {
   );
 }
 
-function CardBody({ id, row, fields, cells, features }: CardBodyProps) {
-  const [title, badge, ...rest] = fields;
+interface CardTitleProps {
+  id: string;
+  row: GridRow;
+  features: CardFeatures;
+  children: ReactNode;
+}
+
+function CardTitle({ id, row, features, children }: CardTitleProps) {
+  return (
+    <RowOpen
+      row={row}
+      id={id}
+      onRowOpen={features.onRowOpen}
+      rowHref={features.rowHref}
+    >
+      {children}
+    </RowOpen>
+  );
+}
+
+interface CardBadgeProps {
+  field: BaseFieldDef | null;
+  row: GridRow;
+  cells: GridCells;
+}
+
+function CardBadge({ field, row, cells }: CardBadgeProps) {
+  if (!field) {
+    return null;
+  }
+  return (
+    <span className="qg-badge" data-value={String(row[field.key] ?? "")}>
+      <CardValue field={field} row={row} cells={cells} />
+    </span>
+  );
+}
+
+function CardBody({ id, row, fields, cells, features }: CardContentProps) {
+  const { title, badge, details } = fields;
   return (
     <div className="qg-card">
       <div className="qg-card-head">
         <PickerCheckBox handle={features.picker} id={id} />
         <div className="qg-card-title">
-          <RowOpen
-            row={row}
-            id={id}
-            onRowOpen={features.onRowOpen}
-            rowHref={features.rowHref}
-          >
+          <CardTitle id={id} row={row} features={features}>
             <bdi>{title.label}</bdi>{" "}
             <CardValue field={title} row={row} cells={cells} />
-          </RowOpen>
+          </CardTitle>
         </div>
-        <span className="qg-badge" data-value={String(row[badge.key] ?? "")}>
-          <CardValue field={badge} row={row} cells={cells} />
-        </span>
+        <CardBadge field={badge} row={row} cells={cells} />
         <CardActions id={id} row={row} features={features} />
       </div>
-      <CardDetails row={row} fields={rest} cells={cells} />
+      <CardDetails row={row} fields={details} cells={cells} />
     </div>
   );
 }
 
 interface CustomCardBodyProps extends CardContentProps {
-  title: BaseFieldDef;
-  cells: GridCells;
   card: GridCard;
 }
 
 function CustomCardBody({
   id,
   row,
-  title,
+  fields,
   cells,
   card: AppCard,
   features,
@@ -169,32 +201,27 @@ function CustomCardBody({
       <AppCard
         row={row}
         title={
-          <RowOpen
-            row={row}
-            id={id}
-            onRowOpen={features.onRowOpen}
-            rowHref={features.rowHref}
-          >
-            <CardValue field={title} row={row} cells={cells} />
-          </RowOpen>
+          <CardTitle id={id} row={row} features={features}>
+            <CardValue field={fields.title} row={row} cells={cells} />
+          </CardTitle>
         }
       />
     </div>
   );
 }
 
-interface CardContentChoiceProps extends CardBodyProps {
+interface CardChoiceProps extends CardContentProps {
   card?: GridCard;
 }
 
-function CardContent({ card, ...props }: CardContentChoiceProps) {
+function CardContent({ card, ...props }: CardChoiceProps) {
   if (card) {
-    return <CustomCardBody {...props} title={props.fields[0]} card={card} />;
+    return <CustomCardBody {...props} card={card} />;
   }
   return <CardBody {...props} />;
 }
 
-interface CardProps extends CardContentChoiceProps {
+interface CardProps extends CardChoiceProps {
   index: number;
 }
 
@@ -231,15 +258,14 @@ interface CardLineProps {
   columns: number;
   rows: GridRow[];
   keyField?: string;
-  fields: BaseFieldDef[];
+  fields: CardFields;
   cells: GridCells;
   card?: GridCard;
   features: CardFeatures;
 }
 
 function CardLine(props: CardLineProps) {
-  const { virtual, line, start, columns, keyField, fields, cells } = props;
-  const { card, features } = props;
+  const { virtual, line, start, columns, keyField } = props;
   const first = line * columns;
   const rows = props.rows.slice(first, first + columns);
   return (
@@ -265,10 +291,10 @@ function CardLine(props: CardLineProps) {
             index={first + offset}
             id={id}
             row={row}
-            fields={fields}
-            cells={cells}
-            card={card}
-            features={features}
+            fields={props.fields}
+            cells={props.cells}
+            card={props.card}
+            features={props.features}
           />
         );
       })}
@@ -301,7 +327,6 @@ export function CardList(host: CardListProps) {
     ...host,
     ...useRowWindow(),
     ...useGridSelection(),
-    fields: def.fields,
     keyField: resolveKeyField(def),
   };
   const { rows, onEndReached, titleField, badgeField, keyField } = props;
@@ -346,19 +371,22 @@ export function CardList(host: CardListProps) {
     }
   }, [virtual, columns]);
 
-  const lead = [titleField, badgeField];
-  const fields = [
-    ...props.fields.filter((field) => field.key === titleField),
-    ...props.fields.filter((field) => field.key === badgeField),
-    ...props.fields.filter(
-      (field) => !lead.includes(field.key) && !field.hidden,
-    ),
-  ];
-
-  if (isWindowBlank(props) || fields.length < (props.card ? 1 : 2)) {
+  const title = getField(def, titleField);
+  const badge = badgeField ? getField(def, badgeField) : null;
+  if (isWindowBlank(props) || !title) {
     return <FeedNotice {...props} />;
   }
-  const title = fields[0];
+  if (!props.card && !badge) {
+    return <FeedNotice {...props} />;
+  }
+  const fields: CardFields = {
+    title,
+    badge,
+    details: def.fields.filter(
+      (field) =>
+        field.key !== titleField && field.key !== badgeField && !field.hidden,
+    ),
+  };
   const features = createCardFeatures(props, title, picker.handle, menu, view);
   return (
     <div className="qg-list" data-part="list" style={FILL_COLUMN_STYLE}>

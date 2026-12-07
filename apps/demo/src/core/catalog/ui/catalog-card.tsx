@@ -1,6 +1,6 @@
 "use client";
 
-import type { BaseFieldDef } from "@kikstart/filter-grid";
+import { getField, type BaseFieldDef } from "@kikstart/filter-grid";
 import { formatCell } from "@kikstart/filter-grid/messages";
 import { useFormat, useValueFormat } from "@kikstart/filter-grid-react";
 import type { GridCardProps } from "@kikstart/filter-grid-react/ui";
@@ -8,7 +8,7 @@ import type { GridCardProps } from "@kikstart/filter-grid-react/ui";
 import { CATALOG_GRID_DEF } from "../catalog-grid-def";
 
 function getCatalogField(key: string): BaseFieldDef {
-  const field = CATALOG_GRID_DEF.fields.find((item) => item.key === key);
+  const field = getField(CATALOG_GRID_DEF, key);
   if (!field) {
     throw new Error(`The catalog has no ${key} field`);
   }
@@ -33,7 +33,7 @@ export function CatalogCard({ row, title }: GridCardProps) {
         {name.slice(0, 1)}
       </span>
       <div className="catalog-card-text">
-        <h3 className="catalog-card-name">{title}</h3>
+        <p className="catalog-card-name">{title}</p>
         <p className="catalog-card-meta">
           <bdi>{formatCell(format, CATEGORY, row.category ?? null, view)}</bdi>
         </p>
@@ -43,8 +43,8 @@ export function CatalogCard({ row, title }: GridCardProps) {
           <bdi>{formatCell(format, PRICE, row.price ?? null, view)}</bdi>
         </strong>
         <span className="catalog-card-meta">
-          <bdi>{formatCell(format, STOCK, row.stock ?? null, view)}</bdi> in
-          stock
+          <bdi>{STOCK.label}:</bdi>{" "}
+          <bdi>{formatCell(format, STOCK, row.stock ?? null, view)}</bdi>
         </span>
       </div>
     </div>

@@ -151,6 +151,12 @@ describe("an application's card in the card list", () => {
     expect(html.match(/<article[^>]*tabindex="0"/g)).toHaveLength(1);
   });
 
+  test("a title field, or without a card a badge field, that names no field draws no cards", async () => {
+    expect(countCards(await renderCustomCards({ titleField: "nope" }))).toBe(0);
+    expect(countCards(await renderCards({ titleField: "nope" }))).toBe(0);
+    expect(countCards(await renderCards({ badgeField: "nope" }))).toBe(0);
+  });
+
   test("without a card the default card is unchanged", async () => {
     const html = await renderCards();
     expect(html).not.toContain("qg-card-custom");

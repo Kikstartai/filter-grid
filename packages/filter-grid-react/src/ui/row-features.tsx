@@ -12,9 +12,10 @@ import {
   usePrimitive,
   type PrimitiveHandle,
 } from "@ui-sdk/react/primitive";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 
 import {
+  canSelectMatching,
   formatValue,
   type BaseFieldDef,
   type GridRow,
@@ -24,8 +25,8 @@ import {
 import { isSafeHref } from "./cells.tsx";
 import { isPlainClick } from "@kikstart/filter-grid/ui";
 import { CheckIcon, MoreIcon } from "./icons.tsx";
-import type { GridSelection } from "./data-grid.tsx";
 import { useFormat } from "./messages.tsx";
+import type { GridSelectionBinding } from "./use-grid-feed.ts";
 import { withData } from "./part-props.ts";
 import {
   rowPicker,
@@ -247,10 +248,7 @@ export function selectionBarClass(count: number): string {
   return count > 0 ? "qg-selection" : "qg-selection qg-selection-empty";
 }
 
-export interface RowSelectionProps {
-  onSelectionChange?: (selection: GridSelection) => void;
-  selectionKey?: unknown;
-  matchingCount?: string | null;
+export interface RowSelectionProps extends Partial<GridSelectionBinding> {
   selectionActions?: ReactNode;
 }
 
@@ -271,19 +269,10 @@ export type PickerHandle = PrimitiveHandle<typeof rowPicker>;
 
 export function useRowPicker(config: RowPickerConfig): RowPicker {
   const { order, resetKey, selectionKey, onSelectionChange } = config;
-  const [allMatching, setAllMatching] = useState(false);
-  const [seen, setSeen] = useState({ resetKey, selectionKey });
-  if (seen.resetKey !== resetKey || seen.selectionKey !== selectionKey) {
-    setSeen({ resetKey, selectionKey });
-    setAllMatching(false);
-  }
+  const allMatching = config.allMatching ?? false;
   const handle = usePrimitive(rowPicker, {
     order,
-    onSelectedChange: (ids: string[]) => {
-      const all = allMatching && ids.length > 0 && ids.length === order.length;
-      setAllMatching(all);
-      onSelectionChange?.({ ids, allMatching: all });
-    },
+    onSelectedChange: (ids: string[]) => onSelectionChange?.(ids, order.length),
     onCommand: config.onCommand,
   });
 
@@ -302,10 +291,7 @@ export function useRowPicker(config: RowPickerConfig): RowPicker {
     handle,
     total: order.length,
     allMatching,
-    selectMatching: () => {
-      setAllMatching(true);
-      onSelectionChange?.({ ids: order, allMatching: true });
-    },
+    selectMatching: () => config.onSelectMatching?.(order),
   };
 }
 
@@ -338,7 +324,12 @@ export function PickerSelectionBar({
             count={status.selectedCount}
             allMatching={allMatching}
             matchingCount={matchingCount}
-            canSelectMatching={hasNext && status.selectedCount === total}
+            canSelectMatching={canSelectMatching({
+              grouped: false,
+              hasNext,
+              selected: status.selectedCount,
+              loaded: total,
+            })}
             onSelectMatching={selectMatching}
             onClear={handle.api.clear}
           >

@@ -19,6 +19,7 @@ import type {
   QueryStore,
   RefusalStore,
   RowMove,
+  SelectionStore,
   Store,
   TotalStore,
   ViewNameProblem,
@@ -27,12 +28,6 @@ import type {
 
 import type { ColumnStore } from "@kikstart/filter-grid";
 import type { SavedViewStore } from "@kikstart/filter-grid";
-
-export interface SelectionState {
-  ids: string[];
-  allMatching: boolean;
-  key: number;
-}
 
 export interface FilterGridState {
   query: QueryStore;
@@ -43,7 +38,7 @@ export interface FilterGridState {
   label: LabelStore;
   columns: ColumnStore;
   views: SavedViewStore;
-  selection: Store<SelectionState>;
+  selection: SelectionStore;
   board: Store<BoardStore | null>;
   refusal: RefusalStore;
 }

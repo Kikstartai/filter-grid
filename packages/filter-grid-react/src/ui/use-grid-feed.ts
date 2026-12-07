@@ -14,7 +14,6 @@ import {
   useRowsState,
 } from "../provider/filter-grid-hooks.ts";
 import type { RowWindow } from "./fields.ts";
-import type { GridSelection } from "./data-grid.tsx";
 import { useStoreValue } from "./use-store-value.ts";
 
 export interface FeedWindow extends RowWindow {
@@ -42,17 +41,22 @@ export function useRowWindow(): FeedWindow {
   return toRowWindow(useRowsState(), loadMore, useFormatGridProblem());
 }
 
-export function useGridSelection() {
+export interface GridSelectionBinding {
+  allMatching: boolean;
+  onSelectionChange: (ids: string[], loaded: number) => void;
+  onSelectMatching: (ids: string[]) => void;
+  selectionKey: number;
+  matchingCount: string | null;
+}
+
+export function useGridSelection(): GridSelectionBinding {
   const { selection } = useFilterGridState();
   const state = useStoreValue(selection.subscribe, selection.get);
-  useEffect(
-    () => () =>
-      selection.set({ ...selection.get(), ids: [], allMatching: false }),
-    [selection],
-  );
+  useEffect(() => selection.release, [selection]);
   return {
-    onSelectionChange: (next: GridSelection) =>
-      selection.set({ ...selection.get(), ...next }),
+    allMatching: state.allMatching,
+    onSelectionChange: selection.change,
+    onSelectMatching: selection.selectMatching,
     selectionKey: state.key,
     matchingCount: useMatchingCount(),
   };

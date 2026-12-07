@@ -494,6 +494,13 @@ export {
   type Listener,
   type Store,
 } from "./model/store.ts";
+export {
+  canSelectMatching,
+  createSelectionStore,
+  type MatchingOffer,
+  type SelectionState,
+  type SelectionStore,
+} from "./model/selection.ts";
 export { createLabelStore, type LabelStore } from "./model/label-store.ts";
 export {
   createCountStore,

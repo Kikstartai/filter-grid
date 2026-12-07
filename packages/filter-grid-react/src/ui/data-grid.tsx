@@ -22,6 +22,7 @@ import {
 
 import {
   BLANK_GROUP,
+  canSelectMatching,
   createGroupStore,
   encodeQuery,
   formatAverage,
@@ -122,7 +123,11 @@ import {
 } from "./row-features.tsx";
 import { FILL_COLUMN_STYLE, withData } from "./part-props.ts";
 import { rowRail, type RailView } from "@kikstart/filter-grid/ui";
-import { useGridSelection, useRowWindow } from "./use-grid-feed.ts";
+import {
+  useGridSelection,
+  useRowWindow,
+  type GridSelectionBinding,
+} from "./use-grid-feed.ts";
 import { useLatest } from "./use-latest.ts";
 import { useStoreValue } from "./use-store-value.ts";
 import { useVirtualItems } from "./use-virtual-items.ts";
@@ -153,18 +158,13 @@ export interface GridGroup {
   error?: string | null;
 }
 
-export interface GridSelection {
-  ids: string[];
-  allMatching: boolean;
-}
-
 interface GridReorder {
   mode: ReorderMode;
   reason?: string | null;
   error?: string | null;
 }
 
-interface GridModel extends RowWindow {
+interface GridModel extends RowWindow, Partial<GridSelectionBinding> {
   fields: BaseFieldDef[];
   cells?: GridCells;
   groups?: GridGroup[];
@@ -172,9 +172,6 @@ interface GridModel extends RowWindow {
   onGroupLoadMore?: (key: string) => void;
   truncated?: boolean;
   resetKey?: unknown;
-  onSelectionChange?: (selection: GridSelection) => void;
-  selectionKey?: unknown;
-  matchingCount?: string | null;
   rowLabel?: (row: GridRow) => string;
   onRowOpen?: (row: GridRow) => void;
   rowHref?: (row: GridRow) => string | null;
@@ -1164,7 +1161,12 @@ function GridSelectionContent({ count, children }: GridSelectionContentProps) {
       count={count}
       allMatching={selection.allMatching}
       matchingCount={props.matchingCount}
-      canSelectMatching={!entries && props.hasNext && count === rows.length}
+      canSelectMatching={canSelectMatching({
+        grouped: entries !== null,
+        hasNext: props.hasNext,
+        selected: count,
+        loaded: rows.length,
+      })}
       onSelectMatching={selection.selectMatching}
       onClear={handle.api.clearSelection}
     >
@@ -1216,7 +1218,7 @@ function GridFrame({ children, rail, keepRow, ...props }: GridFrameProps) {
   }));
   const [menu] = useState(() => createMenuController<GridRow>());
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
-  const [allMatching, setAllMatching] = useState(false);
+  const allMatching = props.allMatching ?? false;
   const [seenKey, setSeenKey] = useState(resetKey);
   const [seenSelectionKey, setSeenSelectionKey] = useState(selectionKey);
   const [epoch, setEpoch] = useState(0);
@@ -1224,12 +1226,10 @@ function GridFrame({ children, rail, keepRow, ...props }: GridFrameProps) {
   if (seenKey !== resetKey) {
     setSeenKey(resetKey);
     setEpoch(epoch + 1);
-    setAllMatching(false);
   }
   if (seenSelectionKey !== selectionKey) {
     setSeenSelectionKey(selectionKey);
     setSelectionEpoch(selectionEpoch + 1);
-    setAllMatching(false);
   }
   // Rows are keyed by the mode: a row binds its cells once, and entering or leaving Edit mode draws them through another component.
   const editMode = editing ? "edit" : "read";
@@ -1268,11 +1268,7 @@ function GridFrame({ children, rail, keepRow, ...props }: GridFrameProps) {
     layout: grouped?.layout ?? null,
     keepRow,
     onEndReached: props.onEndReached,
-    onSelectedChange: (ids) => {
-      const all = allMatching && ids.length > 0 && ids.length === rows.length;
-      setAllMatching(all);
-      onSelectionChange?.({ ids, allMatching: all });
-    },
+    onSelectedChange: (ids) => onSelectionChange?.(ids, rows.length),
     onRowOpen: opens ? openRow : undefined,
     onRowMenu: props.rowActions
       ? (row) => press(row, "data-row-actions")
@@ -1359,13 +1355,7 @@ function GridFrame({ children, rail, keepRow, ...props }: GridFrameProps) {
           menu,
           selection: {
             allMatching,
-            selectMatching: () => {
-              setAllMatching(true);
-              onSelectionChange?.({
-                ids: rows.map(keyOf),
-                allMatching: true,
-              });
-            },
+            selectMatching: () => props.onSelectMatching?.(rows.map(keyOf)),
           },
           labelOf,
           keyOf,

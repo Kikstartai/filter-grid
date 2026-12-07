@@ -8,6 +8,7 @@ import {
   createRowStore,
   createLabelStore,
   createRefusalStore,
+  createSelectionStore,
   createQueryStore,
   createGridSource,
   createStore,
@@ -48,7 +49,6 @@ import {
   type FilterGridActions,
   type FilterGridContextValue,
   type FilterGridState,
-  type SelectionState,
 } from "./filter-grid-context.tsx";
 import {
   createSavedViewActions,
@@ -159,11 +159,7 @@ function createGridStores(
     label: createLabelStore(query, source),
     columns,
     views,
-    selection: createStore<SelectionState>({
-      ids: [],
-      allMatching: false,
-      key: 0,
-    }),
+    selection: createSelectionStore(),
   };
 }
 
@@ -200,12 +196,7 @@ function createGridActions(
         { columns: fields },
         new AbortController().signal,
       ),
-    clearSelection: () =>
-      selection.set({
-        ids: [],
-        allMatching: false,
-        key: selection.get().key + 1,
-      }),
+    clearSelection: selection.clear,
     reorderRow: async (move) => {
       const moved = rows
         .getState()

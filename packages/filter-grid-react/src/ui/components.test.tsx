@@ -1035,6 +1035,22 @@ describe("the columns menu marks", () => {
   });
 });
 
+describe("the selection bar", () => {
+  test("reads every-matching from core's selection store, and a row unticked ends it", async () => {
+    const value = createFixtureValue();
+    await loadValue(value);
+    const ids = value.state.rows.getState().rows.map((row) => String(row.id));
+    value.state.selection.selectMatching(ids);
+    expect(renderValue(value, <DataGrid />)).toContain(
+      'data-selection="matching"',
+    );
+    value.state.selection.change(ids.slice(1), ids.length);
+    expect(renderValue(value, <DataGrid />)).not.toContain(
+      'data-selection="matching"',
+    );
+  });
+});
+
 describe("the provider's page size", () => {
   test("defaults to core's DEFAULT_PAGE_SIZE", async () => {
     const limits: number[] = [];

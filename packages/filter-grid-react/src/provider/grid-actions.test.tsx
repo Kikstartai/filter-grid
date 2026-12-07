@@ -232,16 +232,15 @@ describe("the selection a host reads", () => {
 
   test("nothing, then the ids", () => {
     expect(read(() => undefined)).toEqual({ type: "none" });
-    expect(
-      read((state) =>
-        state.selection.set({ ids: ["one"], allMatching: false, key: 0 }),
-      ),
-    ).toEqual({ type: "rows", ids: ["one"] });
+    expect(read((state) => state.selection.change(["one"], 3))).toEqual({
+      type: "rows",
+      ids: ["one"],
+    });
   });
 
   test("everything matching is the user's query and the scope, never the ids", () => {
     const selection = read((state) =>
-      state.selection.set({ ids: ["one", "three"], allMatching: true, key: 0 }),
+      state.selection.selectMatching(["one", "three"]),
     );
     expect(selection).toMatchObject({
       type: "matching",
@@ -259,12 +258,12 @@ describe("the selection a host reads", () => {
 
   test("clearSelection empties it and tells the grid to clear", () => {
     const { actions, state } = mount(createMemorySource(DEF, listRows()));
-    state.selection.set({ ids: ["one"], allMatching: true, key: 4 });
+    state.selection.selectMatching(["one"]);
     actions.clearSelection();
     expect(state.selection.get()).toEqual({
       ids: [],
       allMatching: false,
-      key: 5,
+      key: 1,
     });
   });
 });

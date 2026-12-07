@@ -24,20 +24,23 @@ interface WorkspacePartsProps {
   filters?: "pills" | "sidebar";
   layouts?: LayoutOption[];
   phoneLayout?: GridLayout | null;
+  tools?: ReactNode;
   children: ReactNode;
 }
 
 interface WorkspaceFiltersProps {
   filters: "pills" | "sidebar";
+  tools?: ReactNode;
   children: ReactNode;
 }
 
-function WorkspaceFilters({ filters, children }: WorkspaceFiltersProps) {
+function WorkspaceFilters({ filters, tools, children }: WorkspaceFiltersProps) {
   if (filters === "sidebar") {
     return (
       <FilterSidebar>
         <FilterBar>
           <FilterSidebarToggle />
+          {tools}
         </FilterBar>
         <FilterSidebarLayout>
           <FilterPills activeOnly />
@@ -48,7 +51,7 @@ function WorkspaceFilters({ filters, children }: WorkspaceFiltersProps) {
   }
   return (
     <>
-      <FilterBar />
+      <FilterBar>{tools}</FilterBar>
       <FilterPills />
       <div className="workspace-main">{children}</div>
     </>
@@ -60,6 +63,7 @@ export function WorkspaceParts({
   filters = "pills",
   layouts = LAYOUTS,
   phoneLayout = "list",
+  tools,
   children,
 }: WorkspacePartsProps) {
   const phoneDefault = layouts.some((option) => option.layout === phoneLayout)
@@ -78,7 +82,9 @@ export function WorkspaceParts({
         {facetFields.map((field) => (
           <FacetPanel key={field} field={field} />
         ))}
-        <WorkspaceFilters filters={filters}>{children}</WorkspaceFilters>
+        <WorkspaceFilters filters={filters} tools={tools}>
+          {children}
+        </WorkspaceFilters>
       </div>
       <WorkspaceTotal />
     </>

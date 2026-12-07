@@ -20,10 +20,15 @@ export function FilterPopoverBody({ field, filter }: FilterPopoverBodyProps) {
   }
   return (
     <ReasonDisplayContext value={true}>
-      <PopoverTitle className="qg-popover-title">
-        <bdi>{format("filter-field", { label: filter.label })}</bdi>
-      </PopoverTitle>
-      <FieldFilter field={field} def={filter} />
+      <FieldFilter
+        field={field}
+        def={filter}
+        head={
+          <PopoverTitle className="qg-popover-title">
+            <bdi>{format("filter-field", { label: filter.label })}</bdi>
+          </PopoverTitle>
+        }
+      />
     </ReasonDisplayContext>
   );
 }

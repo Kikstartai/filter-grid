@@ -1,6 +1,7 @@
 "use client";
 
 import type { BaseGridDef } from "@kikstart/filter-grid";
+import { useGridLayout } from "@kikstart/filter-grid-react";
 import { useState } from "react";
 
 import {
@@ -37,11 +38,22 @@ export function DemoGrid({
         <output className="grid-note" data-grid-note>
           {note}
         </output>
-        <ExportButton />
-        <DataGrid.ColumnsMenu />
       </DataGrid.Toolbar>
       <DataGrid.Selection>{selectionActions}</DataGrid.Selection>
       <DataGrid.Body />
     </DataGrid.Root>
+  );
+}
+
+export function GridTools() {
+  const layout = useGridLayout();
+  if (layout !== "table") {
+    return null;
+  }
+  return (
+    <div className="grid-tools">
+      <DataGrid.ColumnsMenu />
+      <ExportButton />
+    </div>
   );
 }

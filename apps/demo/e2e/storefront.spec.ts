@@ -322,6 +322,25 @@ test.describe("the filter sidebar", () => {
       await page.locator("[data-sidebar-close]").click();
       await expect(drawer).toBeHidden();
     });
+
+    test("the drawer's Category list counts every value and fills its section", async ({
+      page,
+    }) => {
+      await page.goto("/storefront");
+      await page.locator(trigger).click();
+      const section = page.locator(`${sidebar} [data-section="category"]`);
+      const values = section.locator('[role="option"]');
+      await expect(values).toHaveCount(5);
+      await expect(section.locator("[data-facet-count]")).toHaveCount(5);
+      await expect(section.locator("[data-facet-count]").first()).toHaveText(
+        /\d/,
+      );
+      const list = await section.locator('[role="listbox"]').boundingBox();
+      const body = await section
+        .locator(".qg-sidebar-section-panel")
+        .boundingBox();
+      expect(Math.abs((list?.width ?? 0) - (body?.width ?? 0))).toBeLessThan(2);
+    });
   });
 });
 

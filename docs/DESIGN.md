@@ -186,6 +186,12 @@ Kikstart's grid and filter code is replaced by this repo, so its UI is the bar: 
   - Slider bounds are in the field's display units (rand), the same units a typed value uses.
   - An empty date picker renders only once mounted: UI SDK reads today's date when a calendar is made, which a static prerender refuses (UI SDK's own guidance). A picker holding a value renders on the server.
   - A pill names its operator only where it is not the field's plain one ("Status: Paid", "Total: greater than 5"), and joins two filters on one field; the toggle's and the Sort button's accessible names are their visible text, the longer sentence their description (WCAG label in name).
+  - A filter's operator menu sits in the header row beside its label, the popover's title or the sidebar section's toggle, and the body starts with the values. `FieldFilter` takes `head`, `actions` and `Body` for this, so the sidebar's collapsible panel wraps only the values.
+  - A switch's own label is its section heading or popover title; the switch is named by `aria-label`, so the text shows once.
+  - A sort entry reads its direction in sentence case after the comma ("Created, newest first") from `sort-entry-directions`. The header menu's standalone items keep their capital from `sort-directions`. Two keys, not lower-casing in code, so a translation chooses its own case.
+  - The choice list fills its section; UI SDK draws a listbox 16rem wide.
+  - The demo puts Columns and Export in the toolbar row after Sort and Group, as `FilterBar` children, so the toolbar is one row that wraps only when the width cannot hold it.
+  - "0 rows loaded" while every group is collapsed is right: it counts loaded rows, and an expanded group loads its own.
   - The orders' tall rows are the `note` column's `wrap: true`; long notes wrap to three or four lines. Left as it is.
 
 ## Editing

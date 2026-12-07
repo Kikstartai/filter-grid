@@ -796,3 +796,10 @@ pre {
   background: var(--card);
   font-size: 12px;
 }
+
+.grid-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-inline-start: auto;
+}

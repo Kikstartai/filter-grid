@@ -118,21 +118,21 @@ test.describe("the Sort button and the header", () => {
     page,
   }) => {
     await openGrid(page, "/orders");
-    await expect(sortButton(page)).toHaveText(/Sort: Created, Newest first/);
+    await expect(sortButton(page)).toHaveText(/Sort: Created, newest first/);
     await headerSort(page, "total").click();
     await expect.poll(() => sortParam(page)).toBe("total.asc");
     await headerSort(page, "total").click();
     await expect.poll(() => sortParam(page)).toBe("total.desc");
     await headerSort(page, "total").click();
     await expect.poll(() => sortParam(page)).toBeNull();
-    await expect(sortButton(page)).toHaveText(/Sort: Created, Newest first/);
+    await expect(sortButton(page)).toHaveText(/Sort: Created, newest first/);
   });
 
   test("the default column only flips", async ({ page }) => {
     await openGrid(page, "/orders");
     await headerSort(page, "created_at").click();
     await expect.poll(() => sortParam(page)).toBe("created_at.asc");
-    await expect(sortButton(page)).toHaveText(/Sort: Created, Oldest first/);
+    await expect(sortButton(page)).toHaveText(/Sort: Created, oldest first/);
     await headerSort(page, "created_at").click();
     await expect.poll(() => sortParam(page)).toBeNull();
   });
@@ -227,6 +227,120 @@ test.describe("tall rows on /orders", () => {
     for (const row of rows.filter((item) => item.height > base + 2)) {
       expect(row.wrapped).toBe(true);
       expect(row.note).toBeGreaterThan(base / 2);
+    }
+  });
+});
+
+const sameRow = async (
+  page: Page,
+  first: string,
+  second: string,
+): Promise<number> => {
+  const a = await page.locator(first).first().boundingBox();
+  const b = await page.locator(second).first().boundingBox();
+  return Math.abs(
+    (a?.y ?? 0) + (a?.height ?? 0) / 2 - (b?.y ?? 0) - (b?.height ?? 0) / 2,
+  );
+};
+
+const firstFocusable =
+  'button:not([disabled]), input:not([disabled]), [role="option"], [tabindex="0"]';
+
+test.describe("the operator sits in the header corner", () => {
+  test("a pill's popover puts the operator beside its title, and its body starts with the values", async ({
+    page,
+  }) => {
+    await openGrid(page, "/orders");
+    await pill(page, "status_code").click();
+    const panel = filterPanel(page);
+    const head = panel.locator("[data-filter-head]");
+    await expect(head.locator(".qg-popover-title")).toBeVisible();
+    await expect(head.locator(".qg-op")).toBeVisible();
+    expect(
+      await sameRow(
+        page,
+        ".qg-popover-filter .qg-popover-title",
+        ".qg-popover-filter .qg-op",
+      ),
+    ).toBeLessThan(4);
+    await expect(
+      panel.locator(".qg-filter-body").locator(firstFocusable).first(),
+    ).toHaveAttribute("data-option", "completed");
+  });
+
+  test("a sidebar section puts the operator beside its label, and its body starts with the values", async ({
+    page,
+  }) => {
+    await page.goto("/storefront");
+    const section = page.locator('[data-section="category"]');
+    const head = section.locator("[data-filter-head]");
+    await expect(head.locator("[data-section-toggle]")).toBeVisible();
+    await expect(head.locator(".qg-op")).toBeVisible();
+    expect(
+      await sameRow(
+        page,
+        '[data-section="category"] [data-section-toggle]',
+        '[data-section="category"] .qg-op',
+      ),
+    ).toBeLessThan(4);
+    await expect(
+      section.locator(".qg-filter-body").locator(firstFocusable).first(),
+    ).toHaveAttribute("data-option", "lighting");
+  });
+});
+
+test.describe("a switch section", () => {
+  test("shows its label once, and the switch is named by it", async ({
+    page,
+  }) => {
+    await page.goto("/storefront");
+    const section = page.locator('[data-section="in_stock"]');
+    await expect(
+      section.getByText("In stock only", { exact: true }),
+    ).toHaveCount(1);
+    await expect(
+      page.getByRole("switch", { name: "In stock only" }),
+    ).toHaveCount(1);
+  });
+});
+
+test.describe("the orders toolbar", () => {
+  test("at 1280px the search, Sort, Group, Columns and Export share one row", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openGrid(page, "/orders");
+    const bar = "[data-part=filter-bar]";
+    expect(
+      await sameRow(
+        page,
+        "[data-part=sort-button]",
+        "[data-part=columns-menu-trigger]",
+      ),
+    ).toBeLessThan(4);
+    expect(
+      await sameRow(page, "[data-part=sort-button]", "[data-export]"),
+    ).toBeLessThan(4);
+    await expect(
+      page.locator(`${bar} [data-part=columns-menu-trigger]`),
+    ).toBeVisible();
+    await expect(page.locator(`${bar} [data-export]`)).toBeVisible();
+  });
+
+  test("at 800px no toolbar control is clipped", async ({ page }) => {
+    await page.setViewportSize({ width: 800, height: 900 });
+    await openGrid(page, "/orders");
+    const bar = page.locator("[data-part=filter-bar]");
+    const box = await bar.boundingBox();
+    for (const control of await bar
+      .locator("button, input")
+      .filter({ visible: true })
+      .all()) {
+      const own = await control.boundingBox();
+      expect(own && box && own.x >= box.x - 1).toBe(true);
+      expect(own && box && own.x + own.width <= box.x + box.width + 1).toBe(
+        true,
+      );
     }
   });
 });

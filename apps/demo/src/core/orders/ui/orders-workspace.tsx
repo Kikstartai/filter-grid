@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { listGridCapabilities } from "@kikstart/filter-grid";
 
 import { ByKikstart, SiteBrand } from "@/lib/site-brand";
+import { GridTools } from "@/lib/demo-grid";
 import { WorkspaceParts } from "@/lib/workspace-parts";
 import { WorkspaceSkeleton } from "@/lib/workspace-skeleton";
 
@@ -34,6 +35,7 @@ export function OrdersWorkspace({ title, dir }: OrdersWorkspaceProps) {
           <WorkspaceParts
             facetFields={ORDER_FACET_FIELDS}
             filters={dir === "rtl" ? "sidebar" : "pills"}
+            tools={<GridTools />}
           >
             <OrdersLayouts />
           </WorkspaceParts>

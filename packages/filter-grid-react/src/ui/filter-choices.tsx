@@ -248,9 +248,9 @@ export function SwitchEditor({
     filter.values.length === 1 &&
     filter.values[0] === SWITCH_ON;
   return (
-    <label className="qg-switch-row">
-      <bdi>{field.label}</bdi>
+    <div className="qg-switch-row">
       <Switch
+        aria-label={field.label}
         checked={on}
         disabled={disabled}
         data-filter={field.key}
@@ -264,7 +264,7 @@ export function SwitchEditor({
       >
         <SwitchThumb />
       </Switch>
-    </label>
+    </div>
   );
 }
 

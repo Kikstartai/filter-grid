@@ -217,8 +217,15 @@ function listElements(element: ShallowElement): ShallowElement[] {
   return Children.toArray(element.props.children) as ShallowElement[];
 }
 
+function listDescendants(element: ShallowElement): ShallowElement[] {
+  return listElements(element).flatMap((child) => [
+    child,
+    ...listDescendants(child),
+  ]);
+}
+
 function findChild(element: ShallowElement, type: unknown): ShallowElement {
-  const found = listElements(element).find((child) =>
+  const found = listDescendants(element).find((child) =>
     typeof type === "string"
       ? (child.type as { name?: string }).name === type
       : child.type === type,

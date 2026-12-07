@@ -140,6 +140,14 @@ interface SidebarSectionProps {
   reason: string | null;
 }
 
+function SectionBody({ children }: { children: ReactNode }) {
+  return (
+    <CollapsiblePanel className="qg-sidebar-section-panel">
+      <div className="qg-filter-body">{children}</div>
+    </CollapsiblePanel>
+  );
+}
+
 function SidebarSection(props: SidebarSectionProps) {
   const { filter, field, active } = props.shown;
   return (
@@ -149,21 +157,25 @@ function SidebarSection(props: SidebarSectionProps) {
       data-section={filter.field}
       data-active={active ? "" : undefined}
     >
-      <div className="qg-sidebar-section-head">
-        <CollapsibleTrigger
-          className="qg-sidebar-section-trigger"
-          data-section-toggle={filter.field}
-        >
-          <bdi>{filter.label}</bdi>
-        </CollapsibleTrigger>
-        <ShownFilterRemove
-          {...props}
-          marker={{ "data-section-clear": filter.field }}
-        />
-      </div>
-      <CollapsiblePanel className="qg-sidebar-section-panel">
-        <FieldFilter field={field} def={filter} />
-      </CollapsiblePanel>
+      <FieldFilter
+        field={field}
+        def={filter}
+        head={
+          <CollapsibleTrigger
+            className="qg-sidebar-section-trigger"
+            data-section-toggle={filter.field}
+          >
+            <bdi>{filter.label}</bdi>
+          </CollapsibleTrigger>
+        }
+        actions={
+          <ShownFilterRemove
+            {...props}
+            marker={{ "data-section-clear": filter.field }}
+          />
+        }
+        Body={SectionBody}
+      />
     </Collapsible>
   );
 }

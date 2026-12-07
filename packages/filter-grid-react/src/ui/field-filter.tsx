@@ -8,7 +8,7 @@ import {
   MenuRadioItem,
   MenuTrigger,
 } from "@ui-sdk/react/menu";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import {
   convertFilter,
@@ -77,9 +77,14 @@ interface FilterOpOption {
 export interface FieldFilterProps {
   field: BaseFieldDef;
   def?: GridFilter;
+  head?: ReactNode;
+  actions?: ReactNode;
+  Body?: (props: { children: ReactNode }) => ReactNode;
 }
 
-interface FilterFrameProps extends ControlState {
+type FrameLayout = Pick<FieldFilterProps, "head" | "actions" | "Body">;
+
+interface FilterFrameProps extends ControlState, FrameLayout {
   field: BaseFieldDef;
   filterDef?: GridFilter;
   ops: FilterOpOption[];
@@ -261,6 +266,18 @@ function OpMenu({ field, ops, op, disabled, onOpChange }: OpMenuProps) {
   );
 }
 
+interface FilterBodyProps {
+  Body: FieldFilterProps["Body"];
+  children: ReactNode;
+}
+
+function FilterBody({ Body, children }: FilterBodyProps) {
+  if (!Body) {
+    return <div className="qg-filter-body">{children}</div>;
+  }
+  return <Body>{children}</Body>;
+}
+
 function FilterFrame(props: FilterFrameProps) {
   const { field, ops, filter, disabled, reason, onFilterChange } = props;
   const [picked, setPicked] = useState<FilterOp | null>(null);
@@ -288,26 +305,32 @@ function FilterFrame(props: FilterFrameProps) {
       data-unavailable={disabled ? "" : undefined}
       title={reason ?? undefined}
     >
-      <OpMenu
-        field={field}
-        ops={listed}
-        op={op}
-        disabled={disabled}
-        onOpChange={chooseOp}
-      />
-      <ValueEditor
-        field={field}
-        op={op}
-        ops={listed}
-        filter={filter}
-        filterDef={props.filterDef}
-        disabled={disabled || (current?.disabled === true && filter === null)}
-        loadOptions={props.loadOptions}
-        valueLabels={props.valueLabels}
-        onOptionPick={props.onOptionPick}
-        onFilterChange={onFilterChange}
-      />
-      <FieldReason reason={reason} />
+      <div className="qg-filter-head" data-filter-head={field.key}>
+        {props.head}
+        <OpMenu
+          field={field}
+          ops={listed}
+          op={op}
+          disabled={disabled}
+          onOpChange={chooseOp}
+        />
+        {props.actions}
+      </div>
+      <FilterBody Body={props.Body}>
+        <ValueEditor
+          field={field}
+          op={op}
+          ops={listed}
+          filter={filter}
+          filterDef={props.filterDef}
+          disabled={disabled || (current?.disabled === true && filter === null)}
+          loadOptions={props.loadOptions}
+          valueLabels={props.valueLabels}
+          onOptionPick={props.onOptionPick}
+          onFilterChange={onFilterChange}
+        />
+        <FieldReason reason={reason} />
+      </FilterBody>
     </div>
   );
 }
@@ -364,10 +387,15 @@ export function useOfferedFilters(): Record<string, GridFilter> {
   );
 }
 
-function ChoiceFieldFilter({ field, def: filterDef }: FieldFilterProps) {
+function ChoiceFieldFilter({
+  field,
+  def: filterDef,
+  ...layout
+}: FieldFilterProps) {
   const format = useFormat();
   return (
     <FilterFrame
+      {...layout}
       field={withBooleanOptions(field, format)}
       filterDef={filterDef}
       {...useFieldFilter(field.key, filterDef)}
@@ -375,7 +403,11 @@ function ChoiceFieldFilter({ field, def: filterDef }: FieldFilterProps) {
   );
 }
 
-function LookupFieldFilter({ field, def: filterDef }: FieldFilterProps) {
+function LookupFieldFilter({
+  field,
+  def: filterDef,
+  ...layout
+}: FieldFilterProps) {
   const { loadOptions, rememberLabel } = useFilterGridActions();
   const format = useFormat();
   const known = useLabelState();
@@ -386,6 +418,7 @@ function LookupFieldFilter({ field, def: filterDef }: FieldFilterProps) {
     bound.filter && "values" in bound.filter ? bound.filter.values : [];
   return (
     <FilterFrame
+      {...layout}
       field={field}
       filterDef={filterDef}
       {...bound}
@@ -420,7 +453,7 @@ export function FieldFilter(props: FieldFilterProps) {
     return null;
   }
   if (isLookupField(field, props.def?.control)) {
-    return <LookupFieldFilter field={field} def={props.def} />;
+    return <LookupFieldFilter {...props} field={field} />;
   }
-  return <ChoiceFieldFilter field={field} def={props.def} />;
+  return <ChoiceFieldFilter {...props} field={field} />;
 }

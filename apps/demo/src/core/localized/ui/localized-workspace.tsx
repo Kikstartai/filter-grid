@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { listGridCapabilities } from "@kikstart/filter-grid";
 
 import { ByKikstart, SiteBrand } from "@/lib/site-brand";
+import { GridTools } from "@/lib/demo-grid";
 import { WorkspaceParts } from "@/lib/workspace-parts";
 import { WorkspaceSkeleton } from "@/lib/workspace-skeleton";
 
@@ -83,6 +84,7 @@ export function LocalizedWorkspace({ language }: LocalizedWorkspaceProps) {
             <WorkspaceParts
               facetFields={TASK_FACET_FIELDS}
               layouts={listLayouts(language)}
+              tools={<GridTools />}
             >
               <LocalizedLayouts />
             </WorkspaceParts>

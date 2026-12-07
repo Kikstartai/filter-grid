@@ -234,13 +234,13 @@ A filter def is a field key, or an object (`FilterDef`):
 
 `table` (`DataGrid`), `list` (`CardList`) and `board` (`StatusBoard`) read the same query. `LayoutSwitch` moves between them and writes `?layout=list` or `?layout=board` (the provider's `defaultLayout`, `table` unless set, leaves the key out). `setLayout(layout, "push" | "replace")` does it from code, `useGridLayout()` reads it. "View" names only a saved view.
 
-`LayoutSwitch`'s `onLayoutChange` runs when the user picks a different layout there, and never on Back or Forward, a `?layout=` link or a saved view, so an application saves a remembered layout in it and passes the saved value back as `defaultLayout`:
+`LayoutSwitch`'s `onLayoutChange` runs when the user picks a different layout there, and never on Back or Forward, a `?layout=` link or a saved view, so an application saves a remembered layout in it and passes the saved value back as `defaultLayout`. The provider reads `defaultLayout` when it mounts, so the page reads the cookie as it renders, on the server or before the provider mounts:
 
 ```tsx
 <LayoutSwitch
   layouts={layouts}
   onLayoutChange={(layout) => {
-    document.cookie = `grid-layout=${layout}; path=/`;
+    document.cookie = `orders-layout=${layout}; path=/; max-age=31536000; samesite=lax`;
   }}
 />
 ```
@@ -674,7 +674,7 @@ A migration that adds or changes a function the Data API calls needs the API's s
 
 ## Releasing
 
-The four packages are released together at one version by one command: `bun run release <version>` (`scripts/release.ts`). It refuses a dirty working tree, runs `typecheck`, `lint` and `test`, sets the version in all four `package.json` files and core's exact pin in the other three, builds core and then the others, and publishes with `npm publish --access public` in dependency order: `@kikstart/filter-grid`, then `-react`, `-sql` and `-postgrest`. Each package's `prepack` rebuilds its `dist` and copies the root LICENSE beside it. A real run then commits `Release <version>` and tags `v<version>` (push them yourself); `--dry-run` runs every step except the upload and puts the bumped files back. If a publish fails part way, it names what was published and leaves the bump uncommitted.
+The four packages are released together at one version by one command: `bun run release <version>` (`scripts/release.ts`). It refuses a dirty working tree, runs `typecheck`, `lint` and `test`, sets the version in all four `package.json` files and core's exact pin in the other three, refreshes `bun.lock`, builds core and then the others, and publishes with `npm publish --access public` in dependency order: `@kikstart/filter-grid`, then `-react`, `-sql` and `-postgrest`. Each package's `prepack` rebuilds its `dist` and copies the root LICENSE beside it. A real run then commits `Release <version>` and tags `v<version>` (push them yourself); `--dry-run` runs every step except the upload and puts the bumped files back. If a publish fails part way, it names what was published and leaves the bump uncommitted.
 
 1. Log in with `npm login`.
 2. Check `npm whoami`, and that the `@kikstart` scope belongs to that account (`npm org ls kikstart` for an organisation).

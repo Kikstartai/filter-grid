@@ -1108,31 +1108,26 @@ describe("the layout switch's onLayoutChange", () => {
     { layout: "board" as const, label: "Board" },
   ];
 
-  function pick(
-    value: FilterGridContextValue,
-    onLayoutChange: (layout: string) => void,
-    layout: string,
-  ) {
+  function runPick(fixture: GridFixture, layout: string) {
+    const value = createFixtureValue(fixture);
+    const calls: string[] = [];
     const control = renderShallow(
-      <LayoutSwitch layouts={LAYOUTS} onLayoutChange={onLayoutChange} />,
+      <LayoutSwitch
+        layouts={LAYOUTS}
+        onLayoutChange={(next) => calls.push(next)}
+      />,
       value,
     );
     (control.props.onValueChange as (next: string | null) => void)(layout);
-  }
-
-  function listCalls(fixture: GridFixture, layout: string) {
-    const value = createFixtureValue(fixture);
-    const calls: string[] = [];
-    pick(value, (next) => calls.push(next), layout);
     return { calls, layout: value.state.query.getLayout() };
   }
 
   test("picking a layout sets it and calls onLayoutChange once with it", () => {
-    expect(listCalls({}, "list")).toEqual({ calls: ["list"], layout: "list" });
+    expect(runPick({}, "list")).toEqual({ calls: ["list"], layout: "list" });
   });
 
   test("picking the current layout does not call it", () => {
-    expect(listCalls({ queryString: "layout=board" }, "board")).toEqual({
+    expect(runPick({ queryString: "layout=board" }, "board")).toEqual({
       calls: [],
       layout: "board",
     });
@@ -1140,7 +1135,7 @@ describe("the layout switch's onLayoutChange", () => {
 
   test("a pick Edit mode refuses does not call it", () => {
     expect(
-      listCalls({ queryString: "edit=1", editable: ["name"] }, "list"),
+      runPick({ queryString: "edit=1", editable: ["name"] }, "list"),
     ).toEqual({ calls: [], layout: "table" });
   });
 

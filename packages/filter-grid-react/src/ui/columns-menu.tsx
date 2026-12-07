@@ -17,7 +17,7 @@ import {
 } from "@kikstart/filter-grid";
 
 import { useFilterGridMeta } from "../provider/filter-grid-context.tsx";
-import { useColumns } from "../provider/filter-grid-hooks.ts";
+import { useCapabilities, useColumns } from "../provider/filter-grid-hooks.ts";
 import { useOfferedFilters } from "./field-filter.tsx";
 import { ColumnsIcon, PinIcon } from "./icons.tsx";
 import { useFormat } from "./messages.tsx";
@@ -92,7 +92,12 @@ export function ColumnsMenu() {
   const filterableFields = Object.keys(useOfferedFilters());
   const format = useFormat();
   const { def } = useFilterGridMeta();
-  const sortableFields = listSortableFields(def).map((field) => field.key);
+  const { sortFields } = useCapabilities();
+  const sortable = new Set(
+    listSortableFields(def)
+      .map((field) => field.key)
+      .filter((key) => sortFields.includes(key)),
+  );
   const { state: columns, store } = useColumns();
   const fields = def.fields;
   const onColumnsChange = store.setColumns;
@@ -116,7 +121,7 @@ export function ColumnsMenu() {
               key={column.key}
               column={column}
               label={fieldOf(column.key)?.label ?? column.key}
-              sortable={sortableFields.includes(column.key)}
+              sortable={sortable.has(column.key)}
               filterable={filterableFields.includes(column.key)}
               onPatch={(key, patch) =>
                 onColumnsChange(patchColumn(columns, key, patch))

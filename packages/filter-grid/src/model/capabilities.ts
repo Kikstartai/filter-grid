@@ -7,7 +7,7 @@ import {
   type BaseFieldDef,
   type BaseGridDef,
 } from "./grid-def.ts";
-import { listGridFilters } from "./grid-filters.ts";
+import { listGridFilters, listSortableFields } from "./grid-filters.ts";
 import {
   isLiteralOp,
   listFieldOps,
@@ -75,10 +75,10 @@ function isSortable(field: BaseFieldDef): boolean {
   return !isOverlapField(field);
 }
 
-// A field sorts where the def's sorts list names it, where the default order names it, or as manual order.
+// A field sorts where the def's sorts name it, where the default order names it, or as manual order.
 function isSortChoice(def: BaseGridDef, field: BaseFieldDef): boolean {
   return (
-    (def.sorts ?? []).includes(field.key) ||
+    listSortableFields(def).includes(field) ||
     def.reorderField === field.key ||
     def.defaultSort.some((sort) => sort.field === field.key)
   );

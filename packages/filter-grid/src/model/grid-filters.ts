@@ -16,11 +16,7 @@ import {
 } from "./operators.ts";
 import { isDatePreset } from "./date-presets.ts";
 import type { Filter, QueryState } from "./query-state.ts";
-import {
-  isOverlapField,
-  listAllowedOps,
-  type DataSourceCapabilities,
-} from "./capabilities.ts";
+import { listAllowedOps, type DataSourceCapabilities } from "./capabilities.ts";
 
 export interface GridFilter {
   field: string;
@@ -94,13 +90,12 @@ export function isFilterField(def: BaseGridDef, key: string): boolean {
   return getGridFilter(def, key) !== null;
 }
 
-// A list field has no order a reader would recognise, so a sorts entry naming one is dropped like one naming no field.
 export function listSortableFields<F extends BaseFieldDef>(
   def: BaseGridDef<F>,
 ): F[] {
   return [...new Set(def.sorts ?? [])].flatMap((key) => {
     const field = getField(def, key);
-    return field && !isOverlapField(field) ? [field] : [];
+    return field ? [field] : [];
   });
 }
 

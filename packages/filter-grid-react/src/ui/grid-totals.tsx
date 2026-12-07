@@ -19,7 +19,7 @@ import { useFormat } from "./messages.tsx";
 export const TOTAL_ROW_HEIGHT = 36;
 const TOTAL_CAPTION_HEIGHT = 24;
 
-const EDGE_CELL_STYLE: CSSProperties = {
+export const STICKY_CELL_STYLE: CSSProperties = {
   position: "sticky",
   zIndex: 1,
   display: "flex",
@@ -39,7 +39,7 @@ interface GridTotalsProps {
 interface TotalColumnCellProps {
   column: GridColumn<BaseFieldDef>;
   cell: TotalCell | undefined;
-  lead: number;
+  pinStart: number;
   labelled: boolean;
 }
 
@@ -70,7 +70,7 @@ function TotalColumnContent({
 export function TotalColumnCell({
   column,
   cell,
-  lead,
+  pinStart,
   labelled,
 }: TotalColumnCellProps) {
   return (
@@ -89,7 +89,7 @@ export function TotalColumnCell({
         width: column.width,
         position: column.pinned ? "sticky" : undefined,
         zIndex: column.pinned ? 1 : undefined,
-        insetInlineStart: column.pinned ? lead + column.start : undefined,
+        insetInlineStart: column.pinned ? pinStart + column.start : undefined,
       }}
     >
       <TotalColumnContent cell={cell} labelled={labelled} />
@@ -97,7 +97,11 @@ export function TotalColumnCell({
   );
 }
 
-function LeadCells({ lead }: { lead: number }) {
+interface LeadCellsProps {
+  lead: number;
+}
+
+export function LeadCells({ lead }: LeadCellsProps) {
   const rail = lead - SELECT_COLUMN_WIDTH;
   return (
     <>
@@ -105,7 +109,7 @@ function LeadCells({ lead }: { lead: number }) {
         className="qg-cell qg-select-cell"
         role="gridcell"
         style={{
-          ...EDGE_CELL_STYLE,
+          ...STICKY_CELL_STYLE,
           insetInlineStart: 0,
           width: SELECT_COLUMN_WIDTH,
         }}
@@ -115,7 +119,7 @@ function LeadCells({ lead }: { lead: number }) {
           className="qg-cell qg-reorder-cell"
           role="gridcell"
           style={{
-            ...EDGE_CELL_STYLE,
+            ...STICKY_CELL_STYLE,
             insetInlineStart: SELECT_COLUMN_WIDTH,
             width: rail,
           }}
@@ -125,7 +129,12 @@ function LeadCells({ lead }: { lead: number }) {
   );
 }
 
-function GroupSpacer({ lead, width }: { lead: number; width: number }) {
+interface GroupSpacerProps {
+  lead: number;
+  width: number;
+}
+
+export function GroupSpacer({ lead, width }: GroupSpacerProps) {
   if (width === 0) {
     return null;
   }
@@ -133,7 +142,8 @@ function GroupSpacer({ lead, width }: { lead: number; width: number }) {
     <div
       className="qg-cell qg-group-lead-cell"
       role="gridcell"
-      style={{ ...EDGE_CELL_STYLE, insetInlineStart: lead, width }}
+      data-group-cell=""
+      style={{ ...STICKY_CELL_STYLE, insetInlineStart: lead, width }}
     />
   );
 }
@@ -146,7 +156,7 @@ export function TrailCell({ width }: { width: number }) {
     <div
       className="qg-cell qg-actions-cell"
       role="gridcell"
-      style={{ ...EDGE_CELL_STYLE, insetInlineEnd: 0, width }}
+      style={{ ...STICKY_CELL_STYLE, insetInlineEnd: 0, width }}
     />
   );
 }
@@ -224,7 +234,7 @@ export function GridTotals({
             key={column.field.key}
             column={column}
             cell={byKey.get(column.field.key)}
-            lead={lead + groupWidth}
+            pinStart={lead + groupWidth}
             labelled={index === 0 && !byKey.has(column.field.key)}
           />
         ))}

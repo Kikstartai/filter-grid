@@ -8,6 +8,7 @@ import {
   type Sort,
 } from "./grid-def.ts";
 import {
+  GROUP_MAX,
   hasFilters,
   listFieldFilters,
   SORT_MAX,
@@ -45,7 +46,7 @@ export type QueryAction =
     }
   | { type: "setCombine"; combine: Combinator }
   | { type: "setGroup"; field: string | null }
-  | { type: "setSubgroup"; field: string | null; level?: number }
+  | { type: "setSubgroup"; field: string | null; level: number }
   | { type: "setSort"; field: string; direction: SortDirection }
   | { type: "addSort"; field: string; direction: SortDirection }
   | { type: "removeSort"; field: string }
@@ -86,7 +87,7 @@ export type AvailabilityTarget =
   | { type: "thenBy"; field: string }
   | { type: "combine" }
   | { type: "group"; field: string }
-  | { type: "subgroup"; field: string; level?: number }
+  | { type: "subgroup"; field: string; level: number }
   | { type: "search" };
 
 const PROBE_VALUES: Record<FieldType, [string, string]> = {
@@ -303,6 +304,23 @@ function proposeGroup(query: QueryState, field: string | null): QueryState[] {
   return [{ ...top, group: [field, ...kept] }];
 }
 
+function isGroupLevelOpen(group: string[], level: number): boolean {
+  return level >= 1 && level < GROUP_MAX && group.length >= level;
+}
+
+// A level below the first exists only under a set parent, up to GROUP_MAX, and offers the group fields not used above it.
+export function listGroupLevelFields(
+  groupFields: string[],
+  group: string[],
+  level: number,
+): string[] {
+  if (!isGroupLevelOpen(group, level)) {
+    return [];
+  }
+  const above = group.slice(0, level);
+  return groupFields.filter((key) => !above.includes(key));
+}
+
 // A level below the first sets the field at that level and keeps the deeper ones it does not repeat; None drops it and every level under it.
 function proposeSubgroup(
   query: QueryState,
@@ -310,7 +328,10 @@ function proposeSubgroup(
   level: number,
 ): QueryState[] {
   const above = query.group.slice(0, level);
-  if (level < 1 || above.length < level || (field && above.includes(field))) {
+  if (
+    !isGroupLevelOpen(query.group, level) ||
+    (field && above.includes(field))
+  ) {
     return [];
   }
   if (field === null) {
@@ -344,7 +365,7 @@ function proposeAction(
     case "setGroup":
       return proposeGroup(query, action.field);
     case "setSubgroup":
-      return proposeSubgroup(query, action.field, action.level ?? 1);
+      return proposeSubgroup(query, action.field, action.level);
     case "setSort": {
       const sort = { field: action.field, direction: action.direction };
       return [{ ...top, sort: [sort] }];
@@ -504,18 +525,22 @@ function listCoreAvailability(
     groups: capabilities.groupFields.filter((field) =>
       isAvailable(def, query, { type: "setGroup", field }, capabilities),
     ),
-    subgroups: query.group.map((_, at) =>
-      capabilities.groupFields.filter(
-        (field) =>
-          !query.group.slice(0, at + 1).includes(field) &&
+    subgroups: query.group
+      .slice(0, GROUP_MAX - 1)
+      .map((_, at) =>
+        listGroupLevelFields(
+          capabilities.groupFields,
+          query.group,
+          at + 1,
+        ).filter((field) =>
           isAvailable(
             def,
             query,
             { type: "setSubgroup", field, level: at + 1 },
             capabilities,
           ),
+        ),
       ),
-    ),
     search:
       capabilities.searchFields.length > 0 &&
       isAvailable(def, query, SEARCH_PROBE, capabilities),
@@ -582,7 +607,7 @@ export function isTargetAvailable(
     case "group":
       return availability.groups.includes(target.field);
     case "subgroup":
-      return (availability.subgroups[(target.level ?? 1) - 1] ?? []).includes(
+      return (availability.subgroups[target.level - 1] ?? []).includes(
         target.field,
       );
     case "sort":

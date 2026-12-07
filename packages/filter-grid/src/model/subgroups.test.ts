@@ -119,7 +119,7 @@ describe("nested group levels", () => {
     const nested = applyAction(
       NESTED_DEF,
       grouped,
-      { type: "setSubgroup", field: "region" },
+      { type: "setSubgroup", field: "region", level: 1 },
       contextOf(),
     );
     expect(nested.group).toEqual(["status", "region"]);
@@ -139,7 +139,7 @@ describe("nested group levels", () => {
       applyAction(
         NESTED_DEF,
         nested,
-        { type: "setSubgroup", field: null },
+        { type: "setSubgroup", field: null, level: 1 },
         contextOf(),
       ).group,
     ).toEqual(["status"]);
@@ -339,8 +339,8 @@ describe("nested group levels", () => {
     );
     expect(three.group).toEqual(["status", "region", "name"]);
     expect(
-      listAvailability(NESTED_DEF, three, contextOf()).subgroups[2],
-    ).toEqual([]);
+      listAvailability(NESTED_DEF, three, contextOf()).subgroups,
+    ).toHaveLength(2);
     expect(
       applyAction(
         NESTED_DEF,

@@ -217,7 +217,9 @@ test.describe("the Group button", () => {
     await page.locator('[data-group-entry="status_code"]').click();
     await expect(groupButton(page)).toHaveText("Group: Status");
     await groupButton(page).click();
-    await page.locator('[data-subgroup-entry="region"]').click();
+    await page
+      .locator('[data-group-level="1"][data-subgroup-entry="region"]')
+      .click();
     await expect(groupButton(page)).toHaveText("Group: Status › Region");
     await expect(page).toHaveURL(
       /group=status_code%2Cregion|group=status_code,region/,

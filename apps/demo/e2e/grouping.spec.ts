@@ -237,7 +237,10 @@ test.describe("two group levels", () => {
   }) => {
     await openGrid(page, "/memory?group=status");
     await expect(page.locator("[data-group]")).toHaveCount(4);
-    await chooseGroup(page, '[data-subgroup-entry="team"]');
+    await chooseGroup(
+      page,
+      '[data-group-level="1"][data-subgroup-entry="team"]',
+    );
     await expect(page).toHaveURL(/group=status(%2C|,)team/);
     await expect(groupButton(page)).toHaveText("Group: Status › Team");
     await expect(page.locator('[data-group][data-depth="0"]')).toHaveCount(4);
@@ -272,7 +275,7 @@ test.describe("two group levels", () => {
     await toggle(page, parentKey).click();
     await expect(dataRows(page).first()).toBeVisible();
 
-    await chooseGroup(page, '[data-subgroup-entry=""]');
+    await chooseGroup(page, '[data-group-level="1"][data-subgroup-entry=""]');
     await expect(page).toHaveURL(/group=status(&|$)/);
     await expect(page.locator('[data-group][data-depth="1"]')).toHaveCount(0);
   });
@@ -309,8 +312,14 @@ test.describe("three group levels on the orders grid", () => {
     });
     await openGrid(page, "/orders");
     await groupBy(page, "status_code");
-    await chooseGroup(page, '[data-subgroup-entry="channel"]');
-    await chooseGroup(page, '[data-third-group-entry="region"]');
+    await chooseGroup(
+      page,
+      '[data-group-level="1"][data-subgroup-entry="channel"]',
+    );
+    await chooseGroup(
+      page,
+      '[data-group-level="2"][data-subgroup-entry="region"]',
+    );
     await expect(page).toHaveURL(
       /group=status_code(%2C|,)channel(%2C|,)region/,
     );

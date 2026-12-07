@@ -112,6 +112,9 @@ import { ChevronDownIcon, ChevronRightIcon, GripIcon } from "./icons.tsx";
 import { useValueFormat, useLocale, useFormat } from "./messages.tsx";
 import {
   GridTotals,
+  GroupSpacer,
+  LeadCells,
+  STICKY_CELL_STYLE,
   TotalColumnCell,
   TOTAL_ROW_HEIGHT,
   TrailCell,
@@ -266,14 +269,6 @@ function sumWidths(columns: Column[]): number {
   return columns.reduce((sum, column) => sum + column.width, 0);
 }
 
-const LEAD_CELL_STYLE = {
-  position: "sticky" as const,
-  zIndex: 1,
-  display: "flex",
-  flexShrink: 0,
-  boxSizing: "border-box" as const,
-};
-
 interface RowCellProps {
   row: GridRow;
 }
@@ -289,7 +284,7 @@ function SelectCell({ row, view }: SelectCellProps) {
       className="qg-cell qg-select-cell"
       role="gridcell"
       style={{
-        ...LEAD_CELL_STYLE,
+        ...STICKY_CELL_STYLE,
         insetInlineStart: 0,
         width: SELECT_COLUMN_WIDTH,
       }}
@@ -352,7 +347,7 @@ function ReorderCell({ row, reachable }: ReachableProps) {
       className="qg-cell qg-reorder-cell"
       role="gridcell"
       style={{
-        ...LEAD_CELL_STYLE,
+        ...STICKY_CELL_STYLE,
         insetInlineStart: SELECT_COLUMN_WIDTH,
         width: REORDER_COLUMN_WIDTH,
       }}
@@ -378,7 +373,7 @@ function RowNumberCell({ index }: RowNumberCellProps) {
       role="gridcell"
       data-row-number={index + 1}
       style={{
-        ...LEAD_CELL_STYLE,
+        ...STICKY_CELL_STYLE,
         insetInlineStart: layout.lead - ROW_NUMBER_COLUMN_WIDTH,
         width: ROW_NUMBER_COLUMN_WIDTH,
       }}
@@ -388,32 +383,11 @@ function RowNumberCell({ index }: RowNumberCellProps) {
   );
 }
 
-const GROUP_COLUMN_STYLE = {
-  position: "sticky" as const,
-  zIndex: 1,
-  display: "flex",
-  alignItems: "center",
-  flexShrink: 0,
-  boxSizing: "border-box" as const,
-};
+const GROUP_COLUMN_STYLE = { ...STICKY_CELL_STYLE, alignItems: "center" };
 
 function GroupLeadCell() {
   const { layout } = useDataGrid();
-  if (layout.groupWidth === 0) {
-    return null;
-  }
-  return (
-    <div
-      className="qg-cell qg-group-lead-cell"
-      role="gridcell"
-      data-group-cell=""
-      style={{
-        ...GROUP_COLUMN_STYLE,
-        insetInlineStart: layout.lead,
-        width: layout.groupWidth,
-      }}
-    />
-  );
+  return <GroupSpacer lead={layout.lead} width={layout.groupWidth} />;
 }
 
 interface OpenTargetProps extends RowCellProps {
@@ -444,7 +418,7 @@ function ActionsCell({ row, reachable }: ReachableProps) {
       className="qg-cell qg-actions-cell"
       role="gridcell"
       style={{
-        ...LEAD_CELL_STYLE,
+        ...STICKY_CELL_STYLE,
         insetInlineEnd: 0,
         width: ACTIONS_COLUMN_WIDTH,
       }}
@@ -825,24 +799,6 @@ function GroupChevron({ expanded }: { expanded: boolean }) {
   );
 }
 
-function GroupLeadSpacer({ layout }: { layout: GridLayout }) {
-  const width = layout.lead - SELECT_COLUMN_WIDTH;
-  if (width <= 0) {
-    return null;
-  }
-  return (
-    <div
-      className="qg-cell"
-      role="gridcell"
-      style={{
-        ...LEAD_CELL_STYLE,
-        insetInlineStart: SELECT_COLUMN_WIDTH,
-        width,
-      }}
-    />
-  );
-}
-
 function GroupHeaderRow({ handle, item, start, group, layout }: GroupRowProps) {
   const { props } = useDataGrid();
   const format = useFormat();
@@ -857,16 +813,7 @@ function GroupHeaderRow({ handle, item, start, group, layout }: GroupRowProps) {
       data-expanded={group.expanded ? "" : undefined}
       style={rowStyle(start, layout)}
     >
-      <div
-        className="qg-cell qg-select-cell"
-        role="gridcell"
-        style={{
-          ...LEAD_CELL_STYLE,
-          insetInlineStart: 0,
-          width: SELECT_COLUMN_WIDTH,
-        }}
-      />
-      <GroupLeadSpacer layout={layout} />
+      <LeadCells lead={layout.lead} />
       <div
         className="qg-group-cell"
         role="gridcell"
@@ -896,7 +843,7 @@ function GroupHeaderRow({ handle, item, start, group, layout }: GroupRowProps) {
           key={column.field.key}
           column={column}
           cell={byKey.get(column.field.key)}
-          lead={layout.pinStart}
+          pinStart={layout.pinStart}
           labelled={false}
         />
       ))}
@@ -1593,7 +1540,7 @@ function DataGridStatus() {
   );
 }
 
-const HEADER_CELL_STYLE = { ...LEAD_CELL_STYLE, zIndex: 3 };
+const HEADER_CELL_STYLE = { ...STICKY_CELL_STYLE, zIndex: 3 };
 
 function ReorderHeaderCell() {
   const { props, rail } = useDataGrid();
@@ -1950,13 +1897,13 @@ function listGroupTotals(
   header: GroupHeader,
   fields: BaseFieldDef[],
 ): TotalCell[] {
-  const { sums, count } = header;
+  const { sums } = header;
   if (!sums) {
     return [];
   }
   return fields.map((field) => ({
     field,
-    value: { sum: sums[field.key] ?? 0, rows: count },
+    value: { sum: sums[field.key] ?? 0 },
   }));
 }
 

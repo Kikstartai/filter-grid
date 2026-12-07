@@ -61,7 +61,11 @@ function readDraft(data: FormData): TaskDraft {
   };
 }
 
-function TaskFormFailure({ text }: { text: string | null }) {
+interface TaskFormFailureProps {
+  text: string | null;
+}
+
+function TaskFormFailure({ text }: TaskFormFailureProps) {
   if (text === null) {
     return null;
   }

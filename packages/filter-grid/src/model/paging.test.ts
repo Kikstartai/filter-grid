@@ -2,7 +2,6 @@ import { describe, expect, test } from "bun:test";
 import fc from "fast-check";
 
 import { CONFORMANCE_DEF, toConformanceQuery } from "./conformance.ts";
-import type { BaseGridDef } from "./grid-def.ts";
 import {
   decodeCursor,
   encodeCursor,
@@ -123,12 +122,11 @@ describe("validateRead", () => {
   });
 
   test("a sort on a nullable column reads like any other", () => {
-    const def: BaseGridDef = {
-      ...CONFORMANCE_DEF,
-      sorts: [...(CONFORMANCE_DEF.sorts ?? []), "note"],
-    };
     expect(
-      validateRead(def, query({ sort: [{ field: "note", direction: "asc" }] })),
+      validateRead(
+        CONFORMANCE_DEF,
+        query({ sort: [{ field: "note", direction: "asc" }] }),
+      ),
     ).toBeNull();
   });
 

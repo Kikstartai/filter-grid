@@ -9,7 +9,7 @@ The library owns no data access. A client grid is given rows and does everything
 - **Server grid.** Rows come a page at a time from the application's `rows` function; count, totals, facets, options, groups, export, edits and moves each light up when their function is supplied.
 - **Refusals.** Any function may refuse with a code and params; the user reads its message where the result would be. A refused rows request is one alert: the rows already shown stay, dimmed, and the count, totals, facet counts and load status go blank.
 - **Client grid.** Up to a few thousand rows held in the browser; every field filters and sorts, in any combination.
-- **One def per grid.** The fields, sort, lane, totals and search fields are written once as plain data; filter and sort defs sit beside it at the provider.
+- **One def per grid.** The fields, filters, sorts, default sort, lane, totals and search fields are written once as plain data.
 - **Row key.** Any field can identify the row (`id` by default); selection, moves, reorder and paging all read it.
 - **Field types.** id, text, enum, integer, decimal, money, boolean, date, datetime and array.
 - **Options and lookups.** A choice field takes its values from options, or from a lookup that loads them through the application's `options` function as you type.
@@ -53,7 +53,7 @@ The library owns no data access. A client grid is given rows and does everything
 
 - **Header sort.** Click a column the def's `sorts` names to sort by it.
 - **Up to three columns.** Shift+click adds a column, turns it, then removes it; the header shows the direction and the column's place.
-- **Sort control.** A sort select over the provider's sort defs, with Then by and a direction button per column, plus a sort chip.
+- **Sort control.** A sort select over the def's `sorts`, with Then by and a direction button per column, plus a sort chip.
 - **Default order.** One to three columns; Reset and every fallback return to it.
 - **Stable order.** In memory the row key breaks ties; on a server grid the application's paging decides.
 - **Manual order.** Sort by the order users drag rows into (see Rows).

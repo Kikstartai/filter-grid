@@ -135,12 +135,7 @@ const ORDERS_FUNCTIONS: GridFunctions = {
 // createSqlSource(ORDERS_SQL_DEF, execute) on the server
 // createPostgrestSource(ORDERS_GRID_DEF, client, { relation: "orders_grid" }) in the browser
 
-<FilterGridProvider
-  def={ORDERS_GRID_DEF}
-  server={ORDERS_FUNCTIONS}
-  filters={ORDER_FILTERS}
-  sorts={ORDER_SORTS}
->
+<FilterGridProvider def={ORDERS_GRID_DEF} server={ORDERS_FUNCTIONS}>
   …
 </FilterGridProvider>;
 ```
@@ -196,7 +191,7 @@ export const ORDERS_GRID_DEF = {
   fields: [
     { key: "created_at", label: "Created", type: "datetime" },
     { key: "total", label: "Total", type: "money" },
-    { key: "rank", label: "Rank", type: "number", hidden: true },
+    { key: "rank", label: "Rank", type: "integer", hidden: true },
     // …
   ],
   sorts: ["created_at", "total", "rank"],

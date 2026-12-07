@@ -16,7 +16,11 @@ import {
 } from "./operators.ts";
 import { isDatePreset } from "./date-presets.ts";
 import type { Filter, QueryState } from "./query-state.ts";
-import { listAllowedOps, type DataSourceCapabilities } from "./capabilities.ts";
+import {
+  isOverlapField,
+  listAllowedOps,
+  type DataSourceCapabilities,
+} from "./capabilities.ts";
 
 export interface GridFilter {
   field: string;
@@ -61,7 +65,6 @@ function normalizeFilterDef(
 
 const gridFilters = new WeakMap<BaseGridDef, GridFilter[]>();
 
-// The def's filters list is the one place a field becomes filterable; its order is the bar's, and an entry naming no field is dropped.
 export function listGridFilters(def: BaseGridDef): GridFilter[] {
   const known = gridFilters.get(def);
   if (known) {
@@ -91,13 +94,13 @@ export function isFilterField(def: BaseGridDef, key: string): boolean {
   return getGridFilter(def, key) !== null;
 }
 
-// The def's sorts list is the one place a field becomes sortable; its order is the sort control's, and an entry naming no field is dropped.
+// A list field has no order a reader would recognise, so a sorts entry naming one is dropped like one naming no field.
 export function listSortableFields<F extends BaseFieldDef>(
   def: BaseGridDef<F>,
 ): F[] {
   return [...new Set(def.sorts ?? [])].flatMap((key) => {
     const field = getField(def, key);
-    return field ? [field] : [];
+    return field && !isOverlapField(field) ? [field] : [];
   });
 }
 

@@ -73,7 +73,6 @@ export const EDITING_GRID_DEF: BaseGridDef = {
     "ratio",
     "budget",
     "done",
-    "tags",
     "due_on",
     "seen_at",
   ],

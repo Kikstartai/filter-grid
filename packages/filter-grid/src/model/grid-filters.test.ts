@@ -97,6 +97,20 @@ describe("the def's sorts", () => {
     ]);
   });
 
+  test("a list field named in them is dropped, since it has no order", () => {
+    const def: BaseGridDef = {
+      ...MARKED,
+      fields: [
+        ...MARKED.fields,
+        { key: "labels", label: "Labels", type: "array" },
+      ],
+      sorts: ["labels", "total"],
+    };
+    expect(listSortableFields(def).map((field) => field.key)).toEqual([
+      "total",
+    ]);
+  });
+
   test("only they, the default order's field and manual order sort", () => {
     expect(listGridCapabilities(MARKED, true).sortFields).toEqual([
       "created_at",

@@ -65,7 +65,7 @@ test.describe("several sort columns", () => {
     expect(items).toEqual([...items].sort((a, b) => b - a));
   });
 
-  test("a column not marked sortable has no sort", async ({ page }) => {
+  test("a column the def's sorts leaves out has no sort", async ({ page }) => {
     await openGrid(page, "/orders");
     await expect(headerSort(page, "total")).toBeVisible();
     await expect(headerSort(page, "region")).toHaveCount(0);

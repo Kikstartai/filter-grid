@@ -105,7 +105,6 @@ export const TASKS_GRID_DEF: BaseGridDef = {
     "estimate",
     "rate",
     "blocked",
-    "labels",
     "start_on",
     "due_at",
     "id",

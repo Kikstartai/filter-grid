@@ -75,6 +75,7 @@ import { ColumnsMenu } from "./columns-menu.tsx";
 import {
   useFilterGridActions,
   useFilterGridMeta,
+  useFilterGridState,
 } from "../provider/filter-grid-context.tsx";
 import {
   useAvailability,
@@ -84,8 +85,11 @@ import {
   useExplain,
   useFormatGridProblem,
   useGroupSlot,
+  useIsOpenRow,
+  useOpenRowKey,
   useQueryState,
   useReorderAvailability,
+  useRowOpener,
 } from "../provider/filter-grid-hooks.ts";
 import { useTotalCells, type TotalCell } from "./count-display.tsx";
 import { useOfferedFilters } from "./field-filter.tsx";
@@ -636,6 +640,7 @@ function GridRowPart({
   layout,
 }: GridRowPartProps) {
   const { keyOf, props, menu } = useDataGrid();
+  const open = useIsOpenRow(keyOf(row));
   const openMenu = (event: ReactMouseEvent) => {
     event.preventDefault();
     void menu.open({
@@ -662,7 +667,11 @@ function GridRowPart({
           />
         ),
       },
-      { "data-row": index, "data-row-id": keyOf(row) },
+      {
+        "data-row": index,
+        "data-row-id": keyOf(row),
+        "data-open-row": open ? "" : undefined,
+      },
     ),
     "div",
   );
@@ -1181,7 +1190,8 @@ interface GridFrameProps extends GridModelProps {
   keepRow: number | null;
 }
 
-function GridFrame({ children, rail, keepRow, ...props }: GridFrameProps) {
+function GridFrame({ children, rail, keepRow, ...given }: GridFrameProps) {
+  const props = { ...given, onRowOpen: useRowOpener(given.onRowOpen) };
   const { resetKey, selectionKey, onSelectionChange } = props;
   const keyOf = (row: GridRow) => readRowKey({ key: props.keyField }, row);
   const rows = props.groups?.rows ?? props.rows;
@@ -1265,6 +1275,7 @@ function GridFrame({ children, rail, keepRow, ...props }: GridFrameProps) {
     formatRowLabel(props, columns[0]?.field, row, view);
 
   const entryCount = props.groups?.entries.length ?? rows.length;
+  useFollowOpenRow(handle, rows, keyOf);
 
   useEffect(() => {
     handle.api.virtual.refresh();
@@ -1351,6 +1362,45 @@ function GridFrame({ children, rail, keepRow, ...props }: GridFrameProps) {
       </DataGridContext>
     </div>
   );
+}
+
+// While the panel is open the active row is the open row: moving the active cell follows it, and stepping in the panel moves the active cell.
+function useFollowOpenRow(
+  handle: SheetHandle,
+  rows: GridRow[],
+  keyOf: (row: GridRow) => string,
+) {
+  const { query } = useFilterGridState();
+  const openKey = useOpenRowKey();
+  useEffect(
+    () =>
+      handle.instance.subscribe(() => {
+        const open = query.getOpenRow();
+        const active = handle.instance.get().active;
+        const row = active ? rows[active.row] : undefined;
+        if (open !== null && row && keyOf(row) !== open) {
+          query.setOpenRow(keyOf(row), "replace");
+        }
+      }),
+    [handle, query, rows, keyOf],
+  );
+  useEffect(() => {
+    if (openKey === null) {
+      return;
+    }
+    const active = handle.instance.get().active;
+    const current = active ? rows[active.row] : undefined;
+    if (current && keyOf(current) === openKey) {
+      return;
+    }
+    const index = rows.findIndex((row) => keyOf(row) === openKey);
+    if (index >= 0) {
+      handle.api.grid.focus(
+        { row: index, col: active?.col ?? 0 },
+        { reason: "imperative" },
+      );
+    }
+  }, [handle, rows, keyOf, openKey]);
 }
 
 interface SwitchingRow {

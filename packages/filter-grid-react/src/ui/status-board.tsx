@@ -32,6 +32,7 @@ import {
   useBoardSlot,
   useFormatGridProblem,
   useQueryState,
+  useRowOpener,
 } from "../provider/filter-grid-hooks.ts";
 import {
   board,
@@ -501,7 +502,8 @@ function BoardLanes({
   );
 }
 
-export function StatusBoard(props: StatusBoardProps) {
+export function StatusBoard(given: StatusBoardProps) {
+  const props = { ...given, onRowOpen: useRowOpener(given.onRowOpen) };
   const { def, source } = useFilterGridMeta();
   const format = useFormat();
   const query = useQueryState();

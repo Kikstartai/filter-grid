@@ -278,6 +278,7 @@ The provider keeps the query in the URL itself, with no adapter and no router de
 | `queryString`                                                | none            | the request's query string, for the server render                       |
 | `initialPage`                                                | none            | the first page, read on the server, shown before any request            |
 | `columnPersistence`, `viewPersistence`, `sidebarPersistence` | local storage   | where column state, saved views and the sidebar's open state are kept   |
+| `rowPanelPersistence`                                        | local storage   | where the row panel's width and expanded state are kept                 |
 
 ## Components
 
@@ -503,6 +504,27 @@ function ArchiveSelected() {
 ## Row open and row actions
 
 `rowHref`, `onRowOpen`, `rowActions` (UI SDK `MenuItem`s) and `onRowAction` work the same on all three layouts. Enter opens the focused row, Shift+F10 or the menu key opens its actions, and one UI SDK Menu serves the whole layout.
+
+## Row panel
+
+A view-only panel beside the grid for one row. Placing `RowPanel` turns it on: while it is mounted every layout opens a row there instead of calling `onRowOpen`, and a middle click or Ctrl+click still follows `rowHref`.
+
+```tsx
+<RowPanel
+  titleField="number"
+  cells={ORDERS_CELLS}
+  footer={(row) => <EditButton row={row} />}
+>
+  <RowPanelLayout>
+    <DataGrid cells={ORDERS_CELLS} />
+  </RowPanelLayout>
+</RowPanel>
+```
+
+- The def's `panel` picks and groups the fields: `[{ label?, fields }]`. Without it the panel shows every field, hidden ones included. Values draw through `cells` as the grid draws them.
+- The open row is `row=` in the URL; opening pushes a history entry, so Back closes it, and moving the active cell follows it. In the table the panel shows the active row; Previous and Next step through the loaded rows.
+- A row that isn't loaded (a reload, a link) is read once by key through the `row` grid function. Without `row`, such a link says the row wasn't found.
+- Expand and Collapse switch between 420 and 720 px, the handle resizes it, and both persist per grid. Under 720 px of room the panel covers the grid. F6 moves between the grid and the panel; Escape in the panel closes it.
 
 ## Row reorder
 

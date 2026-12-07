@@ -1,0 +1,489 @@
+"use client";
+
+import { Button } from "@ui-sdk/react/button";
+import {
+  createResizableController,
+  Resizable,
+  ResizableHandle,
+  ResizablePanel,
+  type ResizableController,
+  type ResizableLayoutCommitDetails,
+} from "@ui-sdk/react/resizable";
+import {
+  ScrollArea,
+  ScrollAreaContent,
+  ScrollAreaScrollbar,
+  ScrollAreaThumb,
+  ScrollAreaViewport,
+} from "@ui-sdk/react/scroll-area";
+import {
+  createContext,
+  use,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from "react";
+
+import {
+  formatValue,
+  listPanelSections,
+  readRowKey,
+  resolveRowPanelWidth,
+  ROW_PANEL_MAX_SHARE,
+  ROW_PANEL_MIN_WIDTH,
+  ROW_PANEL_WIDE_WIDTH,
+  type BaseFieldDef,
+  type GridRow,
+  type OpenRowState,
+  type PanelSection,
+} from "@kikstart/filter-grid";
+
+import {
+  useFilterGridMeta,
+  useFilterGridState,
+} from "../provider/filter-grid-context.tsx";
+import {
+  useRowPanel,
+  useRowsState,
+  type RowPanelModel,
+} from "../provider/filter-grid-hooks.ts";
+import { FieldCell } from "./cells.tsx";
+import type { GridCells } from "./fields.ts";
+import {
+  ChevronDownIcon,
+  ChevronUpIcon,
+  CollapseIcon,
+  ExpandIcon,
+  XIcon,
+} from "./icons.tsx";
+import { useFormat, useValueFormat } from "./messages.tsx";
+
+const PANEL_ID = "qg-row-panel";
+
+interface RowPanelOptions {
+  titleField?: string;
+  cells?: GridCells;
+  footer?: (row: GridRow) => ReactNode;
+}
+
+const RowPanelContext = createContext<RowPanelOptions>({});
+
+export interface RowPanelProps extends RowPanelOptions {
+  children: ReactNode;
+}
+
+// While it is mounted every layout of the grid opens a row here.
+export function RowPanel({ children, ...options }: RowPanelProps) {
+  const { rowPanel } = useFilterGridState();
+  useEffect(() => rowPanel.attach(), [rowPanel]);
+  return <RowPanelContext value={options}>{children}</RowPanelContext>;
+}
+
+function subscribeSize(el: HTMLElement | null) {
+  return (listener: () => void) => {
+    if (!el) {
+      return () => undefined;
+    }
+    const observer = new ResizeObserver(listener);
+    observer.observe(el);
+    return () => observer.disconnect();
+  };
+}
+
+// The server and the first render draw the panel beside the grid.
+function useInlineSize(el: HTMLElement | null): number | null {
+  return useSyncExternalStore(
+    subscribeSize(el),
+    () => el?.clientWidth ?? null,
+    () => null,
+  );
+}
+
+function resolveTitleField(
+  sections: PanelSection[],
+  fields: BaseFieldDef[],
+  key: string | undefined,
+): BaseFieldDef | null {
+  const named = key ? fields.find((field) => field.key === key) : undefined;
+  return named ?? sections[0]?.fields[0] ?? null;
+}
+
+interface PanelTitleProps {
+  row: GridRow | null;
+  fallback: string;
+}
+
+function usePanelTitle({ row, fallback }: PanelTitleProps): string {
+  const { def } = useFilterGridMeta();
+  const view = useValueFormat();
+  const { titleField } = use(RowPanelContext);
+  const field = resolveTitleField(
+    listPanelSections(def),
+    def.fields,
+    titleField,
+  );
+  if (!row || !field) {
+    return fallback;
+  }
+  return formatValue(field, row[field.key] ?? null, view) || fallback;
+}
+
+interface StepTargets {
+  previous: string | null;
+  next: string | null;
+}
+
+function useStepTargets(open: OpenRowState): StepTargets {
+  const { def } = useFilterGridMeta();
+  const { rows } = useRowsState();
+  const at =
+    open.status === "shown" && open.matches && open.row
+      ? rows.indexOf(open.row)
+      : -1;
+  if (at < 0) {
+    return { previous: null, next: null };
+  }
+  const before = rows[at - 1];
+  const after = rows[at + 1];
+  return {
+    previous: before ? readRowKey(def, before) : null,
+    next: after ? readRowKey(def, after) : null,
+  };
+}
+
+interface PanelHeaderProps {
+  panel: RowPanelModel;
+  title: string;
+  cover: boolean;
+}
+
+function PanelHeader({ panel, title, cover }: PanelHeaderProps) {
+  const format = useFormat();
+  const steps = useStepTargets(panel.open);
+  const { expanded } = panel.size;
+  return (
+    <div className="qg-row-panel-header" data-part="row-panel-header">
+      <h2 className="qg-row-panel-title">
+        <bdi>{title}</bdi>
+      </h2>
+      <Button
+        className="qg-toolbar-button"
+        aria-label={format("row-panel-previous")}
+        disabled={steps.previous === null}
+        data-row-panel="previous"
+        onClick={() => steps.previous && panel.followRow(steps.previous)}
+      >
+        <ChevronUpIcon />
+      </Button>
+      <Button
+        className="qg-toolbar-button"
+        aria-label={format("row-panel-next")}
+        disabled={steps.next === null}
+        data-row-panel="next"
+        onClick={() => steps.next && panel.followRow(steps.next)}
+      >
+        <ChevronDownIcon />
+      </Button>
+      <Button
+        className="qg-toolbar-button"
+        hidden={cover}
+        aria-label={format(
+          expanded ? "row-panel-collapse" : "row-panel-expand",
+        )}
+        data-row-panel={expanded ? "collapse" : "expand"}
+        onClick={() => panel.setExpanded(!expanded)}
+      >
+        {expanded ? <CollapseIcon /> : <ExpandIcon />}
+      </Button>
+      <Button
+        className="qg-toolbar-button"
+        aria-label={format("row-panel-close")}
+        data-row-panel="close"
+        onClick={panel.close}
+      >
+        <XIcon />
+      </Button>
+    </div>
+  );
+}
+
+interface PanelSectionsProps {
+  row: GridRow;
+}
+
+function PanelSections({ row }: PanelSectionsProps) {
+  const { def } = useFilterGridMeta();
+  const { cells = {} } = use(RowPanelContext);
+  return listPanelSections(def).map((section, index) => (
+    <section
+      key={section.label ?? index}
+      className="qg-row-panel-section"
+      data-part="row-panel-section"
+    >
+      {section.label ? (
+        <h3 className="qg-row-panel-section-title">
+          <bdi>{section.label}</bdi>
+        </h3>
+      ) : null}
+      <dl className="qg-row-panel-fields">
+        {section.fields.map((field) => (
+          <div
+            key={field.key}
+            className="qg-row-panel-field"
+            data-panel-field={field.key}
+          >
+            <dt>
+              <bdi>{field.label}</bdi>
+            </dt>
+            <dd>
+              <FieldCell
+                field={field}
+                value={row[field.key] ?? null}
+                row={row}
+                cell={cells[field.key]}
+              />
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  ));
+}
+
+interface PanelBodyProps {
+  open: OpenRowState;
+}
+
+function PanelBody({ open }: PanelBodyProps) {
+  const format = useFormat();
+  if (open.status === "loading") {
+    return (
+      <p className="qg-row-panel-note" data-row-panel-state="loading">
+        <bdi>{format("row-panel-loading")}</bdi>
+      </p>
+    );
+  }
+  if (!open.row) {
+    return (
+      <p className="qg-row-panel-note" data-row-panel-state="missing">
+        <bdi>{format("row-panel-missing")}</bdi>
+      </p>
+    );
+  }
+  return (
+    <>
+      <NotMatching open={open} />
+      <PanelSections row={open.row} />
+    </>
+  );
+}
+
+function NotMatching({ open }: PanelBodyProps) {
+  const format = useFormat();
+  if (open.matches) {
+    return null;
+  }
+  return (
+    <p className="qg-row-panel-note" data-row-panel-state="not-matching">
+      <bdi>{format("row-panel-not-matching")}</bdi>
+    </p>
+  );
+}
+
+interface PanelFooterProps {
+  row: GridRow | null;
+}
+
+function PanelFooter({ row }: PanelFooterProps) {
+  const { footer } = use(RowPanelContext);
+  if (!footer || !row) {
+    return null;
+  }
+  return (
+    <div className="qg-row-panel-footer" data-part="row-panel-footer">
+      {footer(row)}
+    </div>
+  );
+}
+
+interface PanelAsideProps {
+  panel: RowPanelModel;
+  cover: boolean;
+}
+
+function focusOpenRowCell(layout: HTMLElement | null) {
+  layout
+    ?.querySelector<HTMLElement>("[data-open-row] [data-col]")
+    ?.focus({ preventScroll: true });
+}
+
+function PanelAside({ panel, cover }: PanelAsideProps) {
+  const format = useFormat();
+  const title = usePanelTitle({
+    row: panel.open.row,
+    fallback: format("row-panel"),
+  });
+  const closeFromPanel = (event: ReactKeyboardEvent<HTMLElement>) => {
+    const inPopup = (event.target as Element).closest(
+      "[role=dialog], [role=menu], [role=listbox], input, textarea",
+    );
+    if (event.key !== "Escape" || event.defaultPrevented || inPopup) {
+      return;
+    }
+    event.preventDefault();
+    const layout = event.currentTarget.closest<HTMLElement>(
+      ".qg-row-panel-layout",
+    );
+    panel.close();
+    focusOpenRowCell(layout);
+  };
+  return (
+    <aside
+      className="qg-row-panel"
+      aria-label={title}
+      tabIndex={-1}
+      data-part="row-panel"
+      data-cover={cover ? "" : undefined}
+      data-row-panel-status={panel.open.status}
+      onKeyDown={closeFromPanel}
+    >
+      <PanelHeader panel={panel} title={title} cover={cover} />
+      <ScrollArea className="qg-row-panel-body">
+        <ScrollAreaViewport className="qg-row-panel-viewport">
+          <ScrollAreaContent>
+            <PanelBody open={panel.open} />
+          </ScrollAreaContent>
+        </ScrollAreaViewport>
+        <ScrollAreaScrollbar>
+          <ScrollAreaThumb />
+        </ScrollAreaScrollbar>
+      </ScrollArea>
+      <PanelFooter row={panel.open.row} />
+    </aside>
+  );
+}
+
+interface SidePanelProps {
+  panel: RowPanelModel;
+  controller: ResizableController;
+}
+
+function SidePanel({ panel, controller }: SidePanelProps) {
+  const format = useFormat();
+  const width = resolveRowPanelWidth(panel.size);
+  useEffect(() => {
+    controller.resize(PANEL_ID, `${width}px`);
+  }, [controller, width]);
+  if (panel.open.status === "closed") {
+    return null;
+  }
+  return (
+    <>
+      <ResizableHandle
+        className="qg-row-panel-handle"
+        aria-label={format("row-panel-resize")}
+        data-part="row-panel-handle"
+      />
+      <ResizablePanel
+        id={PANEL_ID}
+        className="qg-row-panel-slot"
+        defaultSize={`${width}px`}
+        minSize={`${ROW_PANEL_MIN_WIDTH}px`}
+        maxSize={`${ROW_PANEL_MAX_SHARE * 100}%`}
+      >
+        <PanelAside panel={panel} cover={false} />
+      </ResizablePanel>
+    </>
+  );
+}
+
+interface CoverPanelProps {
+  panel: RowPanelModel;
+}
+
+function CoverPanel({ panel }: CoverPanelProps) {
+  if (panel.open.status === "closed") {
+    return null;
+  }
+  return <PanelAside panel={panel} cover />;
+}
+
+function PanelStatus({ open }: PanelBodyProps) {
+  const format = useFormat();
+  return (
+    <bdi className="qg-row-panel-status" role="status">
+      {format(open.status === "closed" ? "row-panel-closed" : "row-panel-open")}
+    </bdi>
+  );
+}
+
+function isRegionKey(event: ReactKeyboardEvent): boolean {
+  return event.key === "F6" && !event.altKey && !event.ctrlKey;
+}
+
+// F6 moves focus between the grid and the panel, as it moves between the regions of a page.
+function moveRegion(event: ReactKeyboardEvent<HTMLElement>) {
+  if (!isRegionKey(event) || event.defaultPrevented) {
+    return;
+  }
+  const layout = event.currentTarget;
+  const aside = layout.querySelector<HTMLElement>(".qg-row-panel");
+  if (!aside) {
+    return;
+  }
+  event.preventDefault();
+  if (aside.contains(event.target as Node)) {
+    focusOpenRowCell(layout);
+    return;
+  }
+  aside.focus();
+}
+
+export interface RowPanelLayoutProps {
+  children: ReactNode;
+}
+
+export function RowPanelLayout({ children }: RowPanelLayoutProps) {
+  const panel = useRowPanel();
+  const [layout, setLayout] = useState<HTMLElement | null>(null);
+  const [controller] = useState(() => createResizableController());
+  const inline = useInlineSize(layout);
+  const cover = inline !== null && inline < ROW_PANEL_WIDE_WIDTH;
+  const commit = (sizes: number[]) => {
+    const share = sizes[1];
+    if (share !== undefined && layout) {
+      panel.setWidth((share / 100) * layout.clientWidth);
+    }
+  };
+  return (
+    <div
+      ref={setLayout}
+      className="qg-row-panel-layout"
+      data-part="row-panel-layout"
+      data-cover={cover ? "" : undefined}
+      onKeyDown={moveRegion}
+    >
+      <Resizable
+        className="qg-row-panel-group"
+        controller={controller}
+        onLayoutCommit={(
+          sizes: number[],
+          details: ResizableLayoutCommitDetails,
+        ) => {
+          if (details.reason === "drag" || details.reason === "step-key") {
+            commit(sizes);
+          }
+        }}
+      >
+        <ResizablePanel className="qg-row-panel-content">
+          {children}
+        </ResizablePanel>
+        {cover ? null : <SidePanel panel={panel} controller={controller} />}
+      </Resizable>
+      {cover ? <CoverPanel panel={panel} /> : null}
+      <PanelStatus open={panel.open} />
+    </div>
+  );
+}

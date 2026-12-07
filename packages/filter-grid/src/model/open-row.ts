@@ -135,7 +135,13 @@ export function createOpenRowStore(
     }
   };
   return {
-    getState: store.get,
+    // Unwatched, it is worked out when read, so a server render sees the rows the store holds by then.
+    getState: () => {
+      if (!live) {
+        update();
+      }
+      return store.get();
+    },
     subscribe: subscribeOnDemand(store.subscribe, () => {
       live = true;
       const stopQuery = query.subscribe(update);

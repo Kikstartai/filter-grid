@@ -27,6 +27,7 @@ import {
 import { formatCell } from "@kikstart/filter-grid/messages";
 
 import { useFilterGridMeta } from "../provider/filter-grid-context.tsx";
+import { useRowOpener } from "../provider/filter-grid-hooks.ts";
 import {
   FeedError,
   FeedNotice,
@@ -325,6 +326,7 @@ export function CardList(host: CardListProps) {
   const { def } = useFilterGridMeta();
   const props = {
     ...host,
+    onRowOpen: useRowOpener(host.onRowOpen),
     ...useRowWindow(),
     ...useGridSelection(),
     keyField: resolveKeyField(def),

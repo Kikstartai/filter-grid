@@ -420,3 +420,14 @@ export function useOpenRowKey(): string | null {
   const { query } = useFilterGridState();
   return useStoreValue(query.subscribe, query.getOpenRow);
 }
+
+// A row is marked open only while a panel shows it, so a row key in the URL of a grid without one changes nothing.
+export function useIsOpenRow(key: string): boolean {
+  const { query, rowPanel } = useFilterGridState();
+  const shown = useStoreValue(
+    rowPanel.subscribe,
+    () => rowPanel.get().mounted > 0,
+  );
+  const open = useStoreValue(query.subscribe, () => query.getOpenRow() === key);
+  return shown && open;
+}

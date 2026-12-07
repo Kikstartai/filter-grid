@@ -43,5 +43,11 @@ export {
   type LayoutSwitchProps,
 } from "./layout-switch.tsx";
 export { PagedList, type PagedListProps } from "./paged-list.tsx";
+export {
+  RowPanel,
+  RowPanelLayout,
+  type RowPanelLayoutProps,
+  type RowPanelProps,
+} from "./row-panel.tsx";
 export { SavedViews } from "./saved-views.tsx";
 export { StatusBoard, type StatusBoardProps } from "./status-board.tsx";

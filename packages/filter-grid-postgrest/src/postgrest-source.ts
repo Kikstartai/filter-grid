@@ -13,13 +13,12 @@ import {
   compareBuckets,
   encodeCsv,
   getField,
-  listFacetFields,
+  listCountedFacetFields,
   listFacetQueryFields,
   normalizeCellEdits,
   normalizeMoveWrites,
   selectOptions,
   SourceError,
-  listBucketValues,
   toBucketValue,
   toDecimal,
   toGroupsResult,
@@ -383,23 +382,20 @@ export function createPostgrestSource(
           signal,
         );
         const merged = new Map<string, Bucket>();
-        // PostgREST groups a list field by the whole list, so each list's rows are added to the bucket of every value it holds.
+        // PostgREST groups null and empty text apart, so both are added into the one blank bucket.
         for (const row of response.data ?? []) {
-          const read = toBucket(faceted.field, faceted.sums, row);
-          for (const value of listBucketValues(faceted.field, row.value)) {
-            const bucket = { ...read, value };
-            const known = merged.get(value);
-            merged.set(
-              value,
-              known
-                ? {
-                    ...known,
-                    count: known.count + bucket.count,
-                    sums: addSums(known.sums, bucket.sums),
-                  }
-                : bucket,
-            );
-          }
+          const bucket = toBucket(faceted.field, faceted.sums, row);
+          const known = merged.get(bucket.value);
+          merged.set(
+            bucket.value,
+            known
+              ? {
+                  ...known,
+                  count: known.count + bucket.count,
+                  sums: addSums(known.sums, bucket.sums),
+                }
+              : bucket,
+          );
         }
         const ranked = compareBuckets(faceted.order, getField(def, key));
         return [...merged.values()].sort(ranked).map(
@@ -543,7 +539,7 @@ export function createPostgrestSource(
         }
       : {}),
     ...((def.totalFields ?? []).length > 0 ? { totals } : {}),
-    ...(listFacetFields(def).length > 0 ? { facets } : {}),
+    ...(listCountedFacetFields(def).length > 0 ? { facets } : {}),
     groups,
     export: ({ columns, ...query }, signal) =>
       exportCsv(query, columns, signal),

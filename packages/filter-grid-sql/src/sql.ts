@@ -519,24 +519,10 @@ export function buildTotalSql(def: SqlGridDef, query: QueryState): SqlQuery {
   return printTotalsSql(def, buildTotalsQuery(def, query));
 }
 
-const EACH_ALIAS = "e";
-
-// An empty text is as blank as a missing value, so it joins the blank bucket; a list field's bucket is each value it holds.
+// An empty text is as blank as a missing value, so it joins the blank bucket.
 function bucketOf(def: SqlGridDef, key: BucketKey): string {
-  if (key.each) {
-    return `${EACH_ALIAS}.value`;
-  }
   const name = column(requireField(def, key.field).key);
   return key.emptyIsBlank ? `NULLIF(${name}, '')` : name;
-}
-
-// A row joins once per distinct non-null value its list holds, and once with no value when it holds none, so it counts in each of its buckets as the memory source does.
-function eachOf(def: SqlGridDef, key: BucketKey): string {
-  if (!key.each) {
-    return "";
-  }
-  const name = column(requireField(def, key.field).key);
-  return ` LEFT JOIN LATERAL (SELECT DISTINCT v::text AS value FROM unnest(${name}) AS v WHERE v IS NOT NULL) ${EACH_ALIAS} ON true`;
 }
 
 // A tie on count is broken by the bucket in the field's own sort order, as a sort on that field orders it.
@@ -545,9 +531,7 @@ function printBucketOrder(
   key: BucketKey,
   order: BucketOrder[],
 ): string {
-  const value = key.each
-    ? `${bucketOf(def, key)} ${TEXT_ORDER}`
-    : ordered(requireField(def, key.field), bucketOf(def, key));
+  const value = ordered(requireField(def, key.field), bucketOf(def, key));
   return order
     .map((item) => {
       const direction = printDirection(item.direction);
@@ -564,7 +548,7 @@ export function printFacetSql(def: SqlGridDef, facets: FacetsQuery): SqlQuery {
   const params = new Params();
   const bucket = bucketOf(def, facets.field);
   return {
-    text: `SELECT ${bucket}::text AS value, count(*)::float8 AS count${sumList(def, facets.sums)} FROM ${from(def)}${eachOf(def, facets.field)}${printWhere(def, facets.where, params)} GROUP BY ${bucket} ORDER BY ${printBucketOrder(def, facets.field, facets.order)}`,
+    text: `SELECT ${bucket}::text AS value, count(*)::float8 AS count${sumList(def, facets.sums)} FROM ${from(def)}${printWhere(def, facets.where, params)} GROUP BY ${bucket} ORDER BY ${printBucketOrder(def, facets.field, facets.order)}`,
     values: params.values,
   };
 }

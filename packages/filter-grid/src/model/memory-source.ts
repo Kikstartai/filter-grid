@@ -41,7 +41,6 @@ import {
   listFacetQueryFields,
   selectOptions,
   createOptionTest,
-  listBucketValues,
   toBucketValue,
   toLaneCounts,
   toLanePages,
@@ -333,17 +332,16 @@ function createRowsFunctions(
         const faceted = buildFacetsQuery(def, query, key);
         const tallies = new Map<string, FacetTally>();
         for (const row of keep(faceted.where)) {
-          for (const value of listBucketValues(faceted.field, row[key])) {
-            const tally = tallies.get(value) ?? {
-              field: key,
-              value,
-              count: 0,
-              sums: emptySums(faceted.sums),
-            };
-            tally.count += 1;
-            addToSums(tally.sums, faceted.sums, row);
-            tallies.set(value, tally);
-          }
+          const value = toBucketValue(faceted.field, row[key]);
+          const tally = tallies.get(value) ?? {
+            field: key,
+            value,
+            count: 0,
+            sums: emptySums(faceted.sums),
+          };
+          tally.count += 1;
+          addToSums(tally.sums, faceted.sums, row);
+          tallies.set(value, tally);
         }
         return [...tallies.values()]
           .sort(compareBuckets(faceted.order, getField(def, key)))

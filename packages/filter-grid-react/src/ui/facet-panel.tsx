@@ -4,6 +4,7 @@ import { Button } from "@ui-sdk/react/button";
 
 import {
   formatCount,
+  listCountedFacetFields,
   listFacetFields,
   listFieldFilters,
   listFixedValues,
@@ -66,7 +67,9 @@ export function FacetPanel({ field: key }: FacetPanelProps) {
   const { def } = useFilterGridMeta();
   const format = useFormat();
   const query = useQueryState();
-  const counted = useFeatures().facets;
+  const counted =
+    useFeatures().facets &&
+    listCountedFacetFields(def).some((item) => item.key === key);
   const facets = useFacetState(key);
   const refused = useRowsRefused();
   const { dispatch } = useFilterGridActions();

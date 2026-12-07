@@ -276,26 +276,6 @@ describe("counts and totals", () => {
     });
   });
 
-  test("a list field's facet joins each row once per distinct value it holds, and once with none when it holds none", () => {
-    const def = {
-      ...TEST_DEF,
-      totalFields: undefined,
-      fields: [
-        ...TEST_DEF.fields,
-        {
-          key: "tags",
-          label: "Tags",
-          type: "array" as const,
-          options: [{ value: "a", label: "A" }],
-        },
-      ],
-    };
-    expect(buildFacetSql(def, BASE, "tags")).toEqual({
-      text: 'SELECT e.value::text AS value, count(*)::float8 AS count FROM "things" t LEFT JOIN LATERAL (SELECT DISTINCT v::text AS value FROM unnest(t.tags) AS v WHERE v IS NOT NULL) e ON true GROUP BY e.value ORDER BY count(*) DESC, e.value COLLATE pg_c_utf8 ASC NULLS LAST',
-      values: [],
-    });
-  });
-
   function recordingExecutor(rows: object[]): {
     execute: SqlExecutor;
     sent: SqlQuery[];

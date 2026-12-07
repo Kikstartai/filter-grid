@@ -701,7 +701,7 @@ describe("each component mounts inside the provider", () => {
     expect(html).toContain("Counts follow the other filters.");
   });
 
-  test("FacetPanel on a list field counts each value, presses the filtered one and shows no total for All", async () => {
+  test("FacetPanel on a list field filters by each value, presses the filtered one and counts none", async () => {
     const tags: BaseFieldDef = {
       key: "tags",
       label: "Tags",
@@ -728,15 +728,12 @@ describe("each component mounts inside the provider", () => {
     });
     expect(html).toContain('data-facet="b" aria-pressed="true"');
     expect(html).toContain('data-facet="a" aria-pressed="false"');
-    expect(html).toMatch(
-      /Tag A<\/bdi><bdi class="qg-facet-count" data-facet-count="true">4</,
-    );
-    expect(html).toMatch(
-      /Tag B<\/bdi><bdi class="qg-facet-count" data-facet-count="true">2</,
-    );
-    expect(html).toMatch(
-      /All<\/bdi><bdi class="qg-facet-count" data-facet-count="true"><\/bdi>/,
-    );
+    for (const label of ["Tag A", "Tag B", "All"]) {
+      expect(html).toContain(
+        `${label}</bdi><bdi class="qg-facet-count" data-facet-count="true"></bdi>`,
+      );
+    }
+    expect(html).toContain("This grid does not count these values.");
   });
 
   test("LayoutSwitch", () => {

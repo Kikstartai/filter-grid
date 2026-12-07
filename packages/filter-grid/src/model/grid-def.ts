@@ -207,6 +207,13 @@ export function listFacetFields<F extends BaseFieldDef>(
   return def.fields.filter((field) => field.options !== undefined);
 }
 
+// A list field's facet filters but is never counted: a row holding several values sits in several buckets, and no source counts that in one plain grouped read.
+export function listCountedFacetFields<F extends BaseFieldDef>(
+  def: BaseGridDef<F>,
+): F[] {
+  return listFacetFields(def).filter((field) => field.type !== "array");
+}
+
 export function listTotalFields<F extends BaseFieldDef>(
   def: BaseGridDef<F>,
 ): F[] {

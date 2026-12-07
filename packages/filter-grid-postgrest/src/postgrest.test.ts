@@ -5,7 +5,6 @@ import {
   buildGroupsQuery,
   buildRowsQuery,
   buildTotalsQuery,
-  BLANK_GROUP,
   createGridSource,
   decodeCursor,
   encodeCursor,
@@ -362,28 +361,21 @@ describe("the source", () => {
     expect(decodeCursor(String(page.nextCursor))).toEqual(["3", "3"]);
   });
 
-  test("a list field's facet adds each list's rows to every value it holds, and a list holding none to the blank bucket", async () => {
+  test("a list field's facet is never counted: asking for one is refused before any read", async () => {
     const { client, calls } = createFakeClient(() => ({
-      data: [
-        { value: ["x", "y"], count: 2 },
-        { value: ["y"], count: 1 },
-        { value: null, count: 3 },
-        { value: [], count: 1 },
-      ],
+      data: [],
       error: null,
     }));
-    const def = { ...DEF, totalFields: undefined };
-    const { facets } = createPostgrestSource(def, client, {
+    const { facets } = createPostgrestSource(DEF, client, {
       relation: "conformance_rows",
     });
-    expect(
-      await facets?.({ ...query({}), fields: ["labels"] }, signal),
-    ).toEqual([
-      { field: "labels", value: BLANK_GROUP, count: 4, sums: {} },
-      { field: "labels", value: "y", count: 3, sums: {} },
-      { field: "labels", value: "x", count: 2, sums: {} },
-    ]);
-    expect(calls[0].select).toBe("value:labels,count()");
+    await expect(
+      facets?.({ ...query({}), fields: ["labels"] }, signal),
+    ).rejects.toMatchObject({
+      code: "unknown_field",
+      params: { field: "labels" },
+    });
+    expect(calls).toHaveLength(0);
   });
 
   test("more filters than the user's cap read, since a scope adds its filters to the user's", async () => {

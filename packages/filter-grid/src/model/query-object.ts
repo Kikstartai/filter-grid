@@ -20,7 +20,7 @@ import {
   getField,
   holdsText,
   isManualOrderField,
-  listFacetFields,
+  listCountedFacetFields,
   listTotalFields,
   type BaseFieldDef,
   type BaseGridDef,
@@ -72,7 +72,6 @@ export interface BucketKey {
   field: string;
   label: string | null;
   emptyIsBlank: boolean;
-  each: boolean;
 }
 
 export interface RowsQuery {
@@ -163,7 +162,6 @@ function toBucketKey(def: BaseGridDef, key: string): BucketKey {
     field: key,
     label: field.lookup?.labelField ?? null,
     emptyIsBlank: holdsText(field),
-    each: field.type === "array",
   };
 }
 
@@ -283,12 +281,12 @@ export function buildTotalsQuery(
   return { where: readWhere(def, query), sums: listSums(def) };
 }
 
-// A facet request names the fields its panels show, kept in the def's order; a field without options has no facet.
+// A facet request names the counted fields its panels show, kept in the def's order.
 export function listFacetQueryFields(
   def: BaseGridDef,
   fields: string[],
 ): string[] {
-  const facetable = listFacetFields(def).map((field) => field.key);
+  const facetable = listCountedFacetFields(def).map((field) => field.key);
   const stray = fields.find((key) => !facetable.includes(key));
   if (stray !== undefined) {
     throw new SourceError("unknown_field", { field: stray });
@@ -446,20 +444,6 @@ export function toBucketValue(
     return BLANK_GROUP;
   }
   return String(value);
-}
-
-// A list field's row sits in the bucket of each value it holds, once however often it holds it, and a row holding none in the blank one.
-export function listBucketValues(
-  key: BucketKey,
-  value: GridValue | undefined,
-): string[] {
-  if (!key.each) {
-    return [toBucketValue(key, value)];
-  }
-  const held = Array.isArray(value)
-    ? [...new Set(value.filter((item) => item !== null).map(String))]
-    : [];
-  return held.length > 0 ? held : [BLANK_GROUP];
 }
 
 export interface Bucket {

@@ -5,7 +5,7 @@ import {
   type ResourceGate,
   type ResourceState,
 } from "./query-resource.ts";
-import { listFacetFields, type BaseFieldDef } from "./grid-def.ts";
+import { listCountedFacetFields, type BaseFieldDef } from "./grid-def.ts";
 import type { QueryState } from "./query-state.ts";
 import type { QueryStore } from "./query-store.ts";
 
@@ -64,14 +64,10 @@ export function createTotalStore(
   );
 }
 
-// The rows a facet's buckets hold together: a list field's row sits in one bucket per value it holds, so its buckets add up to no row count.
 export function sumFacetCounts(
   field: BaseFieldDef,
   counts: FacetCount[],
-): number | null {
-  if (field.type === "array") {
-    return null;
-  }
+): number {
   return counts
     .filter((item) => item.field === field.key)
     .reduce((sum, item) => sum + item.count, 0);
@@ -88,7 +84,7 @@ export function createFacetStore(
   const resource = createQueryResource<FacetCount[]>(
     store,
     async (query, signal) => {
-      const fields = listFacetFields(store.def)
+      const fields = listCountedFacetFields(store.def)
         .map((field) => field.key)
         .filter((key) => watched.has(key));
       return supplied && fields.length > 0

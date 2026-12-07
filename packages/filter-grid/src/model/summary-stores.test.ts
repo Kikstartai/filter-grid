@@ -11,7 +11,12 @@ import {
 import { defaultQuery } from "./query-actions.ts";
 import { createQueryStore } from "./query-store.ts";
 import { createFacetStore, sumFacetCounts } from "./summary-stores.ts";
-import { listFacetFields, type BaseFieldDef } from "./grid-def.ts";
+import {
+  listCountedFacetFields,
+  listFacetFields,
+  type BaseFieldDef,
+} from "./grid-def.ts";
+import { listFacetQueryFields } from "./query-object.ts";
 import { listKeptValues } from "./match-row.ts";
 import type { Filter } from "./query-state.ts";
 
@@ -74,19 +79,21 @@ describe("a list field's facet", () => {
     options: [{ value: "open", label: "Open" }],
   };
 
-  test("is a facet field, and its buckets add up to no row count, so All shows none", () => {
+  test("is a facet field that is never counted, so no source is asked for it", () => {
+    const def = { ...TEST_DEF, fields: [LABELS, STATUS] };
+    expect(listFacetFields(def).map((field) => field.key)).toEqual([
+      "labels",
+      "status",
+    ]);
+    expect(listCountedFacetFields(def).map((field) => field.key)).toEqual([
+      "status",
+    ]);
+    expect(() => listFacetQueryFields(def, ["labels"])).toThrow(
+      expect.objectContaining({ code: "unknown_field" }),
+    );
     expect(
-      listFacetFields({ ...TEST_DEF, fields: [LABELS, STATUS] }).map(
-        (field) => field.key,
-      ),
-    ).toEqual(["labels", "status"]);
-    const counts = [
-      { field: "labels", value: "x", count: 2 },
-      { field: "labels", value: "y", count: 2 },
-      { field: "status", value: "open", count: 3 },
-    ];
-    expect(sumFacetCounts(LABELS, counts)).toBeNull();
-    expect(sumFacetCounts(STATUS, counts)).toBe(3);
+      sumFacetCounts(STATUS, [{ field: "status", value: "open", count: 3 }]),
+    ).toBe(3);
   });
 
   test("shows a value pressed when the list filter keeps a row holding it", () => {

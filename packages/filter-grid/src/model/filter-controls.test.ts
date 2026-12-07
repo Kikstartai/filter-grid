@@ -18,9 +18,11 @@ import type { BaseFieldDef, BaseGridDef } from "./grid-def.ts";
 import {
   getGridFilter,
   listGridFilters,
+  resolveSeedOp,
   resolveStartingOp,
   seedGridFilter,
 } from "./grid-filters.ts";
+import { OPERATORS } from "./operators.ts";
 import { SEARCH_MAX_LENGTH } from "./query-validate.ts";
 import { TEXT_MAX_LENGTH } from "./query-state.ts";
 
@@ -69,12 +71,12 @@ describe("the starting operator", () => {
     expect(resolveStartingOp(fieldOf("status"), [])).toBe("in");
   });
 
-  test("a seeded filter starts on it too, with its operator fixed by the def where one is", () => {
+  test("a seed takes the first operator that holds its values whole, or the one the def fixes", () => {
     const seed = (key: string) =>
       seedGridFilter(DEF, getGridFilter(DEF, key)!, CAPABILITIES);
     expect(seed("name")).toEqual({
       field: "name",
-      op: "contains",
+      op: "eq",
       value: "acme",
     });
     expect(seed("total")).toEqual({
@@ -85,6 +87,15 @@ describe("the starting operator", () => {
     });
     expect(seed("note")).toEqual({ field: "note", op: "blank" });
     expect(seed("status")).toBeNull();
+  });
+
+  test("one seed value on a number or a date is an equality, never a half range or a period", () => {
+    expect(resolveSeedOp([...OPERATORS.number], ["5"])).toBe("eq");
+    expect(resolveSeedOp([...OPERATORS.date], ["2024-01-01"])).toBe("eq");
+    expect(resolveSeedOp([...OPERATORS.text], ["open"])).toBe("eq");
+    expect(resolveSeedOp([...OPERATORS.choice], ["a", "b"])).toBe("in");
+    expect(resolveSeedOp(["in_period"], ["last-7-days"])).toBe("in_period");
+    expect(resolveSeedOp(["between"], ["5"])).toBeNull();
   });
 });
 
@@ -163,7 +174,7 @@ describe("the shown filters", () => {
         { type: "removeFilter", field: "region" },
         {
           type: "setFilter",
-          filter: { field: "name", op: "contains", value: "acme" },
+          filter: { field: "name", op: "eq", value: "acme" },
         },
       ],
     });

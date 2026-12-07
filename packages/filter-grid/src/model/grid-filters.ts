@@ -12,6 +12,7 @@ import {
   resolveFilterType,
   type FilterOp,
   type FilterType,
+  type FilterValueType,
 } from "./operators.ts";
 import type { Filter, QueryState } from "./query-state.ts";
 import { listAllowedOps, type DataSourceCapabilities } from "./capabilities.ts";
@@ -153,7 +154,6 @@ export interface OpChoice {
   disabled?: boolean;
 }
 
-// A filter control starts on its filter type's usual operator, the first open one when that is closed, so a control and a seeded filter start alike.
 export function resolveStartingOp(
   field: BaseFieldDef,
   ops: OpChoice[],
@@ -168,26 +168,34 @@ export function resolveStartingOp(
   return pick?.op ?? preferred;
 }
 
-// The filter a def's initial values make on its starting operator; nothing when there are no values to seed, unless the operator takes none.
+const SEED_FITS: Record<FilterValueType, (count: number) => boolean> = {
+  list: (count) => count > 0,
+  value: (count) => count === 1,
+  period: (count) => count === 1,
+  between: (count) => count === 2,
+  blank: (count) => count === 0,
+};
+
+// The operator that holds the def's initial values: the first allowed one whose value takes exactly that many, so no value is dropped or read as the wrong kind.
+export function resolveSeedOp(
+  ops: FilterOp[],
+  values: string[],
+): FilterOp | null {
+  return (
+    ops.find((op) => SEED_FITS[getFilterValueType(op)](values.length)) ?? null
+  );
+}
+
 export function seedGridFilter(
   def: BaseGridDef,
   filter: GridFilter,
   capabilities: DataSourceCapabilities,
 ): Filter | null {
-  const field = getField(def, filter.field);
   const ops = listFilterOps(listAllowedOps(capabilities, filter.field), filter);
-  if (!field || ops.length === 0) {
-    return null;
-  }
-  const op = resolveStartingOp(
-    field,
-    ops.map((item) => ({ op: item })),
-  );
-  const values = filter.initialValues;
-  if (values.length === 0 && getFilterValueType(op) !== "blank") {
-    return null;
-  }
-  return toDefFilter(filter.field, op, values);
+  const op = getField(def, filter.field)
+    ? resolveSeedOp(ops, filter.initialValues)
+    : null;
+  return op ? toDefFilter(filter.field, op, filter.initialValues) : null;
 }
 
 // A required filter is always active: a query that lost it, from a URL, a chip, Reset or a clear, gets its initial values back.

@@ -40,6 +40,7 @@ import {
   resolveRowMove,
   toGroupLayout,
   toProblem,
+  formatList,
   type BaseGridDef,
   type GroupHeader,
   type GroupLayout,
@@ -53,7 +54,6 @@ import {
   type RowMove,
   type SortDirection,
   type BaseFieldDef,
-  formatList,
 } from "@kikstart/filter-grid";
 import {
   formatCell,
@@ -146,7 +146,7 @@ const ROW_NUMBER_COLUMN_WIDTH = 48;
 const SWITCH_FOCUS_FRAMES = 30;
 const ACTIONS_COLUMN_WIDTH = 44;
 
-export interface GridGroup {
+interface GridGroup {
   key: string;
   label: string;
   count: string;
@@ -1879,11 +1879,21 @@ function toGridGroup(group: GroupNode, context: GroupFormat): GridGroup {
 }
 
 function toGroupedRows(layout: GroupLayout, context: GroupFormat): GroupedRows {
+  const formatted = new Map<string, GridGroup>();
+  const formatOnce = (group: GroupNode) => {
+    const known = formatted.get(group.key);
+    if (known) {
+      return known;
+    }
+    const made = toGridGroup(group, context);
+    formatted.set(group.key, made);
+    return made;
+  };
   const entries = layout.entries.map((entry): GridEntry => {
     if (entry.type === "row") {
       return entry;
     }
-    return { ...entry, group: toGridGroup(entry.group, context) };
+    return { ...entry, group: formatOnce(entry.group) };
   });
   return {
     rows: layout.rows,

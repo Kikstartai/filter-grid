@@ -22,10 +22,10 @@ import {
 } from "@kikstart/filter-grid";
 import {
   formatMessage,
-  type Format,
-  type PartialMessages,
   formatLoaded,
   formatRows,
+  type Format,
+  type PartialMessages,
 } from "@kikstart/filter-grid/messages";
 
 import {

@@ -12,7 +12,7 @@ import {
   type GridRow,
   type ViewPersistence,
 } from "@kikstart/filter-grid";
-import { type PartialMessages } from "@kikstart/filter-grid/messages";
+import type { PartialMessages } from "@kikstart/filter-grid/messages";
 import {
   createMemorySource,
   type MemorySourceOptions,

@@ -4,11 +4,11 @@ import type { ReactNode } from "react";
 
 import {
   formatValue,
+  formatList,
   type FieldTone,
   type GridRow,
   type GridValue,
   type BaseFieldDef,
-  formatList,
 } from "@kikstart/filter-grid";
 import { formatCell } from "@kikstart/filter-grid/messages";
 

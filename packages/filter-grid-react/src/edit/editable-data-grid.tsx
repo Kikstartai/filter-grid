@@ -18,7 +18,7 @@ import {
   type EditAvailability,
   type QueryState,
 } from "@kikstart/filter-grid";
-import { type Format } from "@kikstart/filter-grid/messages";
+import type { Format } from "@kikstart/filter-grid/messages";
 
 import { GridEditContext, type GridEditing } from "../ui/grid-edit.ts";
 import { PencilIcon } from "../ui/icons.tsx";

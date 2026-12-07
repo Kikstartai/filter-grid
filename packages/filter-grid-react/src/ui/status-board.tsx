@@ -17,10 +17,10 @@ import {
   readRowKey,
   resolveKeyField,
   toProblem,
+  formatCount,
   type BaseFieldDef,
   type GridRow,
   type QueryState,
-  formatCount,
 } from "@kikstart/filter-grid";
 import { formatCell } from "@kikstart/filter-grid/messages";
 

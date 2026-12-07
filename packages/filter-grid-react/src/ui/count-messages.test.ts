@@ -3,9 +3,9 @@ import { describe, expect, test } from "bun:test";
 import {
   formatMessage,
   formatProblem,
-  type Format,
   formatLoaded,
   formatRows,
+  type Format,
 } from "@kikstart/filter-grid/messages";
 
 const format: Format = (key, params) =>

@@ -5,7 +5,6 @@ import { useEffect } from "react";
 import {
   explainUnavailable,
   isTargetAvailable,
-  type Problem,
   getReorderField,
   getSavedView,
   isViewModified,
@@ -13,6 +12,7 @@ import {
   listAvailability,
   lockAvailability,
   resolveReorderState,
+  type Problem,
   type BaseGridDef,
   type BoardStore,
   type CountState,
@@ -38,19 +38,19 @@ import {
   type ColumnStore,
   type GridColumn,
 } from "@kikstart/filter-grid";
-import type { ChipItem } from "@kikstart/filter-grid/messages";
+import {
+  formatChip,
+  formatReason,
+  formatRows,
+  nameProblem,
+  type ChipItem,
+} from "@kikstart/filter-grid/messages";
 import {
   useValueFormat,
   useFormat,
   useFormatProblem,
 } from "../ui/messages.tsx";
 import { useStoreValue } from "../ui/use-store-value.ts";
-import {
-  formatChip,
-  formatReason,
-  nameProblem,
-  formatRows,
-} from "@kikstart/filter-grid/messages";
 import { encodeUrlState } from "@kikstart/filter-grid";
 import {
   useFilterGridMeta,

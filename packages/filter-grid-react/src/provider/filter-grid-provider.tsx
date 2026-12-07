@@ -17,13 +17,13 @@ import {
   DEFAULT_PAGE_SIZE,
   hasRequiredFilters,
   withRequiredFilters,
-  type QueryCompletion,
   isScopeEmpty,
   resolveTimeZone,
   listGridEditableFields,
   createMoveQueue,
   reorderHeldRow,
   withScope,
+  type QueryCompletion,
   type BoardStore,
   type DataSource,
   type GridFunctions,
@@ -33,7 +33,7 @@ import {
   type ViewPersistence,
   type BaseGridDef,
 } from "@kikstart/filter-grid";
-import { type PartialMessages } from "@kikstart/filter-grid/messages";
+import type { PartialMessages } from "@kikstart/filter-grid/messages";
 import { createMemorySource } from "@kikstart/filter-grid/memory";
 
 import {

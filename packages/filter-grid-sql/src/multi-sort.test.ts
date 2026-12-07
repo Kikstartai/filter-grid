@@ -9,9 +9,9 @@ import {
   type SortDirection,
 } from "@kikstart/filter-grid";
 
-import { TEST_DEF, offerAll } from "./sql-def.fixture.ts";
-import { listGridPage, type SqlExecutor } from "./sql-source.ts";
-import { buildPageSql, type SqlQuery } from "./sql.ts";
+import { TEST_DEF, offerAll, recordingExecutor } from "./sql-def.fixture.ts";
+import { listGridPage } from "./sql-source.ts";
+import { buildPageSql } from "./sql.ts";
 import type { SqlGridDef } from "./sql-def.ts";
 
 const DEF: SqlGridDef = TEST_DEF;
@@ -56,7 +56,7 @@ describe("a composite order an index declares", () => {
       { id: ID.replace(/1$/, "2"), number: 7, total: 900 },
       { id: ID.replace(/1$/, "3"), number: 6, total: 100 },
     ];
-    const execute: SqlExecutor = async <T extends object>() => rows as T[];
+    const { execute } = recordingExecutor(rows);
     const page = await listGridPage(DEF, execute, query, 2);
     expect(page.nextCursor).not.toBeNull();
     expect(decodeCursor(page.nextCursor ?? "")).toEqual([
@@ -109,11 +109,7 @@ describe("a composite order an index declares", () => {
   });
 
   test("runs with no size probe: it is no narrowed query", async () => {
-    const sent: SqlQuery[] = [];
-    const execute: SqlExecutor = async (sql) => {
-      sent.push(sql);
-      return [];
-    };
+    const { execute, sent } = recordingExecutor([]);
     await listGridPage(DEF, execute, query, 50);
     expect(sent).toHaveLength(1);
   });

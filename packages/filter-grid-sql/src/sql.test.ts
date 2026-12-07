@@ -11,14 +11,13 @@ import {
   type Sort,
 } from "@kikstart/filter-grid";
 
-import { TEST_DEF, offerAll } from "./sql-def.fixture.ts";
+import { TEST_DEF, offerAll, recordingExecutor } from "./sql-def.fixture.ts";
 import {
   getGridCount,
   listFacetCounts,
   listGridGroups,
   listGridPage,
   listGridTotals,
-  type SqlExecutor,
 } from "./sql-source.ts";
 import {
   buildCountSql,
@@ -276,18 +275,6 @@ describe("counts and totals", () => {
     });
   });
 
-  function recordingExecutor(rows: object[]): {
-    execute: SqlExecutor;
-    sent: SqlQuery[];
-  } {
-    const sent: SqlQuery[] = [];
-    const execute: SqlExecutor = async <T extends object>(sql: SqlQuery) => {
-      sent.push(sql);
-      return rows as T[];
-    };
-    return { execute, sent };
-  }
-
   test("with every operation allowed the count, totals and facets are live and exact", async () => {
     const counted = recordingExecutor([{ count: 12_345 }]);
     expect(await getGridCount(TEST_DEF, counted.execute, BASE)).toBe(12_345);
@@ -363,13 +350,8 @@ describe("a page read", () => {
     created_at: `2026-01-0${n}T00:00:00.000000Z`,
   });
 
-  const answering =
-    (rows: GridRow[]): SqlExecutor =>
-    async <T extends object>() =>
-      rows as T[];
-
   test("the extra row becomes the next cursor, from the last kept row in its wire form", async () => {
-    const execute = answering([row(3), row(2), row(1)]);
+    const { execute } = recordingExecutor([row(3), row(2), row(1)]);
     const page = await listGridPage(TEST_DEF, execute, BASE, 2);
     expect(page.rows).toHaveLength(2);
     expect(page.nextCursor).not.toBeNull();
@@ -380,7 +362,12 @@ describe("a page read", () => {
   });
 
   test("a short page ends the feed", async () => {
-    const page = await listGridPage(TEST_DEF, answering([row(1)]), BASE, 2);
+    const page = await listGridPage(
+      TEST_DEF,
+      recordingExecutor([row(1)]).execute,
+      BASE,
+      2,
+    );
     expect(page).toEqual({ rows: [row(1)], nextCursor: null });
   });
 });

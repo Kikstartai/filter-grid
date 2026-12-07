@@ -8,25 +8,12 @@ import {
   type QueryState,
 } from "@kikstart/filter-grid";
 
-import { TEST_DEF, offerAll } from "./sql-def.fixture.ts";
-import {
-  createSqlSource,
-  listGridGroups,
-  type SqlExecutor,
-} from "./sql-source.ts";
-import { buildGroupSql, type SqlQuery } from "./sql.ts";
+import { TEST_DEF, offerAll, recordingExecutor } from "./sql-def.fixture.ts";
+import { createSqlSource, listGridGroups } from "./sql-source.ts";
+import { buildGroupSql } from "./sql.ts";
 import type { SqlGridDef } from "./sql-def.ts";
 
 const BASE = defaultQuery(TEST_DEF);
-
-function answering(answer: (sql: SqlQuery) => object[]) {
-  const calls: SqlQuery[] = [];
-  const execute: SqlExecutor = async <T extends object>(sql: SqlQuery) => {
-    calls.push(sql);
-    return answer(sql) as T[];
-  };
-  return { calls, execute };
-}
 
 describe("buildGroupSql", () => {
   test("it groups the filtered rows by the field, with the count and every total, largest first", () => {
@@ -75,7 +62,7 @@ describe("buildGroupSql", () => {
 
 describe("live group headers", () => {
   test("one level reads every header exactly, beside the search and Match any", async () => {
-    const { calls, execute } = answering(() => [
+    const { sent, execute } = recordingExecutor(() => [
       { value: "north", count: 30, total_sum: 900, number_sum: 60 },
       { value: "south", count: 12, total_sum: 400, number_sum: 20 },
     ]);
@@ -90,7 +77,7 @@ describe("live group headers", () => {
       group: ["region"],
     };
     const result = await listGridGroups(TEST_DEF, execute, query);
-    expect(calls).toHaveLength(1);
+    expect(sent).toHaveLength(1);
     expect(result).toEqual({
       groups: [
         {
@@ -111,7 +98,7 @@ describe("live group headers", () => {
   });
 
   test("more groups than the group limit are cut and flagged", async () => {
-    const { execute } = answering(() =>
+    const { execute } = recordingExecutor(() =>
       Array.from({ length: GROUP_LIMIT + 1 }, (_, at) => ({
         value: `name ${at}`,
         count: 1,
@@ -126,7 +113,7 @@ describe("live group headers", () => {
   });
 
   test("an empty cell on a nullable field heads a blank group", async () => {
-    const { execute } = answering(() => [
+    const { execute } = recordingExecutor(() => [
       { value: null, count: 3 },
       { value: "gift", count: 1 },
     ]);
@@ -141,15 +128,15 @@ describe("live group headers", () => {
   });
 
   test("with two keys it answers the first level only, and a parent's children are their own request", async () => {
-    const { calls, execute } = answering(() => [
+    const { sent, execute } = recordingExecutor(() => [
       { value: "open", count: 12, total_sum: 120, number_sum: 12 },
     ]);
     const result = await listGridGroups(TEST_DEF, execute, {
       ...BASE,
       group: ["status", "region"],
     });
-    expect(calls).toHaveLength(1);
-    expect(calls[0].text).not.toContain("region");
+    expect(sent).toHaveLength(1);
+    expect(sent[0].text).not.toContain("region");
     expect(result.groups).toEqual([
       {
         value: "open",
@@ -166,7 +153,7 @@ describe("the source's groups", () => {
   const signal = new AbortController().signal;
 
   test("answers the headers and refuses a query with no group", async () => {
-    const { execute } = answering(() => [{ value: "open", count: 1 }]);
+    const { execute } = recordingExecutor(() => [{ value: "open", count: 1 }]);
     const { groups } = createSqlSource(TEST_DEF, execute);
     const result = await groups?.({ ...BASE, group: ["status"] }, signal);
     expect(result).toMatchObject({
@@ -177,10 +164,12 @@ describe("the source's groups", () => {
   });
 
   test("groups on a def with no index for the group field", async () => {
-    const { calls, execute } = answering(() => [{ value: "open", count: 1 }]);
+    const { sent, execute } = recordingExecutor(() => [
+      { value: "open", count: 1 },
+    ]);
     const { groups } = createSqlSource(TEST_DEF, execute);
     await groups?.({ ...BASE, group: ["note"] }, signal);
-    expect(calls).toHaveLength(1);
-    expect(calls[0].text).toContain("GROUP BY NULLIF(t.note, '')");
+    expect(sent).toHaveLength(1);
+    expect(sent[0].text).toContain("GROUP BY NULLIF(t.note, '')");
   });
 });

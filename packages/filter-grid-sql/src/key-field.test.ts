@@ -1,8 +1,8 @@
-import { offerAll } from "./sql-def.fixture.ts";
+import { offerAll, recordingExecutor } from "./sql-def.fixture.ts";
 import { describe, expect, test } from "bun:test";
 
 import { decodeCursor, type QueryState } from "@kikstart/filter-grid";
-import { listGridPage, type SqlExecutor } from "./sql-source.ts";
+import { listGridPage } from "./sql-source.ts";
 import { buildPageSql, buildRowSql } from "./sql.ts";
 import type { SqlGridDef } from "./sql-def.ts";
 
@@ -45,7 +45,7 @@ describe("a grid keyed on customer_no", () => {
       { customer_no: "c-2", rank: 2 },
       { customer_no: "c-3", rank: 3 },
     ];
-    const execute: SqlExecutor = async <T extends object>() => rows as T[];
+    const { execute } = recordingExecutor(rows);
     const page = await listGridPage(CUSTOMERS_DEF, execute, BASE, 2);
     expect(decodeCursor(page.nextCursor ?? "")).toEqual(["2", "c-2"]);
   });

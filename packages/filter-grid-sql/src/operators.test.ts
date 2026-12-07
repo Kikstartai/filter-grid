@@ -1,4 +1,4 @@
-import { offerAll } from "./sql-def.fixture.ts";
+import { offerAll, recordingExecutor } from "./sql-def.fixture.ts";
 import { describe, expect, test } from "bun:test";
 
 import {
@@ -10,7 +10,7 @@ import {
   type QueryState,
 } from "@kikstart/filter-grid";
 
-import { listGridPage, type SqlExecutor } from "./sql-source.ts";
+import { listGridPage } from "./sql-source.ts";
 import { buildCountSql, buildPageSql, type SqlQuery } from "./sql.ts";
 import type { SqlGridDef } from "./sql-def.ts";
 
@@ -50,15 +50,6 @@ function where(query: Partial<QueryState>): SqlQuery {
 
 function text(field: string, op: ValueFilter["op"], value: string): Filter {
   return { field, op, value };
-}
-
-function recording(answer: (sql: SqlQuery) => object[]) {
-  const calls: SqlQuery[] = [];
-  const execute: SqlExecutor = async <T extends object>(sql: SqlQuery) => {
-    calls.push(sql);
-    return answer(sql) as T[];
-  };
-  return { calls, execute };
 }
 
 describe("the SQL of a range", () => {
@@ -209,26 +200,26 @@ describe("the SQL of the new field types", () => {
 describe("every field the def offers", () => {
   test("a blank test or a text match runs in the sort's order with one statement", async () => {
     for (const op of ["blank", "not_blank"] as const) {
-      const { calls, execute } = recording(() => []);
+      const { sent, execute } = recordingExecutor(() => []);
       await listGridPage(
         DEF,
         execute,
         { ...BASE, filters: [{ field: "deleted_at", op }] },
         20,
       );
-      expect(calls).toHaveLength(1);
-      expect(calls[0].text).toContain(
+      expect(sent).toHaveLength(1);
+      expect(sent[0].text).toContain(
         `WHERE t.deleted_at ${op === "blank" ? "IS NULL" : "IS NOT NULL"} ORDER BY t.created_at DESC, t.id DESC LIMIT 21`,
       );
     }
-    const texted = recording(() => []);
+    const texted = recordingExecutor(() => []);
     await listGridPage(
       DEF,
       texted.execute,
       { ...BASE, filters: [text("name", "contains", "ac")] },
       20,
     );
-    expect(texted.calls[0].text).toContain("t.name ILIKE $1");
+    expect(texted.sent[0].text).toContain("t.name ILIKE $1");
   });
 
   test("any operator runs live, negations included, whatever index covers the field", async () => {
@@ -245,9 +236,9 @@ describe("every field the def offers", () => {
       },
     ];
     for (const filter of filters) {
-      const { calls, execute } = recording(() => []);
+      const { sent, execute } = recordingExecutor(() => []);
       await listGridPage(DEF, execute, { ...BASE, filters: [filter] }, 20);
-      expect(calls).toHaveLength(1);
+      expect(sent).toHaveLength(1);
     }
   });
 });

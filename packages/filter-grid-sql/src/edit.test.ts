@@ -7,7 +7,7 @@ import {
   type SaveEditsResult,
 } from "@kikstart/filter-grid";
 
-import { TEST_DEF } from "./sql-def.fixture.ts";
+import { recordingExecutor, TEST_DEF } from "./sql-def.fixture.ts";
 import type { SqlGridDef } from "./sql-def.ts";
 import {
   buildEditSql,
@@ -43,11 +43,7 @@ interface Saver {
 }
 
 function createSaver(answer: object, options: SqlEditOptions = EDIT): Saver {
-  const sent: SqlQuery[] = [];
-  const execute: SqlExecutor = async <T extends object>(sql: SqlQuery) => {
-    sent.push(sql);
-    return [answer] as T[];
-  };
+  const { execute, sent } = recordingExecutor([answer]);
   const { saveEdits } = createSqlSource(DEF, execute, { edit: options });
   const save = async (edits: unknown) =>
     (await saveEdits?.(edits as CellEdit[])) as SaveEditsResult;

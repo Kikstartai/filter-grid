@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import { MOVE_CHECKS, SourceError } from "@kikstart/filter-grid";
 
-import { TEST_DEF } from "./sql-def.fixture.ts";
+import { recordingExecutor, TEST_DEF } from "./sql-def.fixture.ts";
 import {
   buildMoveSql,
   buildTransitionsSql,
@@ -11,7 +11,6 @@ import {
   type MoveResultRow,
 } from "./sql-moves.ts";
 import { createSqlSource, type SqlExecutor } from "./sql-source.ts";
-import type { SqlQuery } from "./sql.ts";
 
 const A = "018f4b5e-0000-7000-8000-000000000001";
 const B = "018f4b5e-0000-7000-8000-000000000002";
@@ -36,11 +35,7 @@ function refusalOf(run: () => unknown): { code: string; params: unknown } {
 }
 
 function createMover(answer: MoveResultRow) {
-  const sent: SqlQuery[] = [];
-  const execute: SqlExecutor = async <T extends object>(sql: SqlQuery) => {
-    sent.push(sql);
-    return [answer] as T[];
-  };
+  const { execute, sent } = recordingExecutor([answer]);
   const source = createSqlSource(DEF, execute, { edit: { fields: [] } });
   return { sent, source };
 }

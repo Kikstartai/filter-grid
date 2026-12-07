@@ -1,6 +1,8 @@
 import { isGroupField } from "@kikstart/filter-grid";
 
 import type { SqlGridDef } from "./sql-def.ts";
+import type { SqlExecutor } from "./sql-source.ts";
+import type { SqlQuery } from "./sql.ts";
 
 const PLAIN_DEF: SqlGridDef = {
   id: "things",
@@ -54,3 +56,19 @@ export function offerAll(def: SqlGridDef): SqlGridDef {
 }
 
 export const TEST_DEF = offerAll(PLAIN_DEF);
+
+export interface RecordingExecutor {
+  execute: SqlExecutor;
+  sent: SqlQuery[];
+}
+
+export function recordingExecutor(
+  answer: object[] | ((sql: SqlQuery) => object[]),
+): RecordingExecutor {
+  const sent: SqlQuery[] = [];
+  const execute: SqlExecutor = async <T extends object>(sql: SqlQuery) => {
+    sent.push(sql);
+    return (typeof answer === "function" ? answer(sql) : answer) as T[];
+  };
+  return { execute, sent };
+}

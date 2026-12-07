@@ -8,12 +8,11 @@ import { FieldFilter } from "./field-filter.tsx";
 import { ReasonDisplayContext } from "./field-frame.tsx";
 import { useFormat } from "./messages.tsx";
 
-export interface FilterPopoverBodyProps {
+interface FilterPopoverBodyProps {
   field: BaseFieldDef | undefined;
   filter: GridFilter | undefined;
 }
 
-// A pill and a column header open the same body: the filter's title and its one control.
 export function FilterPopoverBody({ field, filter }: FilterPopoverBodyProps) {
   const format = useFormat();
   if (!field || !filter) {

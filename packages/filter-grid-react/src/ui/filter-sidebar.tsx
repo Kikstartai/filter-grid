@@ -1,6 +1,5 @@
 "use client";
 
-import { Button } from "@ui-sdk/react/button";
 import {
   Collapsible,
   CollapsiblePanel,
@@ -14,7 +13,6 @@ import {
   DrawerTitle,
   DrawerTrigger,
 } from "@ui-sdk/react/drawer";
-import { Menu, MenuContent, MenuItem, MenuTrigger } from "@ui-sdk/react/menu";
 import {
   createContext,
   use,
@@ -22,9 +20,6 @@ import {
   type ReactNode,
 } from "react";
 
-import type { GridFilter } from "@kikstart/filter-grid";
-
-import { useFilterGridActions } from "../provider/filter-grid-context.tsx";
 import {
   useEditLock,
   useQueryState,
@@ -32,18 +27,26 @@ import {
 } from "../provider/filter-grid-hooks.ts";
 import { FieldFilter } from "./field-filter.tsx";
 import { ReasonDisplayContext } from "./field-frame.tsx";
-import { ChevronDownIcon, PlusIcon, SlidersIcon, XIcon } from "./icons.tsx";
+import { SlidersIcon, XIcon } from "./icons.tsx";
 import { useFormat } from "./messages.tsx";
+import { AddFilterMenu, ShownFilterRemove } from "./shown-filter-controls.tsx";
 import { useShownFilters, type ShownFilter } from "./use-shown-filters.ts";
 
-export const SIDEBAR_WIDE_QUERY = "(min-width: 48rem)";
+const SIDEBAR_WIDE_QUERY = "(min-width: 48rem)";
 
 type SidebarMode = "panel" | "drawer";
 
 const SidebarModeContext = createContext<SidebarMode>("panel");
 
+let wideMedia: MediaQueryList | null = null;
+
+function getWideMedia(): MediaQueryList {
+  wideMedia ??= window.matchMedia(SIDEBAR_WIDE_QUERY);
+  return wideMedia;
+}
+
 function subscribeWide(listener: () => void): () => void {
-  const media = window.matchMedia(SIDEBAR_WIDE_QUERY);
+  const media = getWideMedia();
   media.addEventListener("change", listener);
   return () => media.removeEventListener("change", listener);
 }
@@ -52,7 +55,7 @@ function subscribeWide(listener: () => void): () => void {
 function useSidebarMode(): SidebarMode {
   const wide = useSyncExternalStore(
     subscribeWide,
-    () => window.matchMedia(SIDEBAR_WIDE_QUERY).matches,
+    () => getWideMedia().matches,
     () => true,
   );
   return wide ? "panel" : "drawer";
@@ -63,7 +66,6 @@ export interface FilterSidebarProps {
   children: ReactNode;
 }
 
-// Beside the content on a wide screen, pushing it over, its open state remembered; a drawer from the start edge below the breakpoint. Both roots stay mounted, so crossing the breakpoint never remounts the content.
 export function FilterSidebar({
   defaultOpen = true,
   children,
@@ -114,61 +116,31 @@ export function FilterSidebarToggle() {
   const format = useFormat();
   const query = useQueryState();
   const label = format("filters-active", { count: query.filters.length });
-  const active = query.filters.length > 0 ? "" : undefined;
+  const shared = {
+    className: "qg-toolbar-button qg-sidebar-toggle",
+    "aria-description": label,
+    "data-part": "filter-sidebar-trigger",
+    "data-active": query.filters.length > 0 ? "" : undefined,
+  };
   return (
     <>
-      <CollapsibleTrigger
-        className="qg-toolbar-button qg-sidebar-toggle"
-        aria-description={label}
-        data-part="filter-sidebar-trigger"
-        data-sidebar-toggle="panel"
-        data-active={active}
-      >
+      <CollapsibleTrigger {...shared} data-sidebar-toggle="panel">
         <ToggleContent />
       </CollapsibleTrigger>
-      <DrawerTrigger
-        className="qg-toolbar-button qg-sidebar-toggle"
-        aria-description={label}
-        data-part="filter-sidebar-trigger"
-        data-sidebar-toggle="drawer"
-        data-active={active}
-      >
+      <DrawerTrigger {...shared} data-sidebar-toggle="drawer">
         <ToggleContent />
       </DrawerTrigger>
     </>
   );
 }
 
-interface SectionClearProps {
+interface SidebarSectionProps {
   shown: ShownFilter;
   onRemove: (shown: ShownFilter) => void;
   reason: string | null;
 }
 
-function SectionClear({ shown, onRemove, reason }: SectionClearProps) {
-  const format = useFormat();
-  const { filter, active } = shown;
-  if (filter.required || !(active || filter.parked)) {
-    return null;
-  }
-  return (
-    <Button
-      className="qg-pill-remove"
-      aria-label={format(active ? "clear-filter" : "remove-filter", {
-        label: filter.label,
-      })}
-      aria-description={reason ?? undefined}
-      disabled={reason !== null}
-      focusableWhenDisabled
-      data-section-clear={filter.field}
-      onClick={() => onRemove(shown)}
-    >
-      <XIcon size={12} />
-    </Button>
-  );
-}
-
-function SidebarSection(props: SectionClearProps) {
+function SidebarSection(props: SidebarSectionProps) {
   const { filter, field, active } = props.shown;
   return (
     <Collapsible
@@ -183,9 +155,11 @@ function SidebarSection(props: SectionClearProps) {
           data-section-toggle={filter.field}
         >
           <bdi>{filter.label}</bdi>
-          <ChevronDownIcon size={12} />
         </CollapsibleTrigger>
-        <SectionClear {...props} />
+        <ShownFilterRemove
+          {...props}
+          marker={{ "data-section-clear": filter.field }}
+        />
       </div>
       <CollapsiblePanel className="qg-sidebar-section-panel">
         <FieldFilter field={field} def={filter} />
@@ -194,51 +168,9 @@ function SidebarSection(props: SectionClearProps) {
   );
 }
 
-interface SidebarAddProps {
-  parked: GridFilter[];
-  reason: string | null;
-  onAdd: (key: string) => void;
-}
-
-function SidebarAdd({ parked, reason, onAdd }: SidebarAddProps) {
+function SidebarTitle() {
   const format = useFormat();
-  if (parked.length === 0) {
-    return null;
-  }
-  return (
-    <Menu onAction={onAdd}>
-      <MenuTrigger
-        className="qg-add-filter"
-        disabled={reason !== null}
-        focusableWhenDisabled
-        aria-description={reason ?? undefined}
-        data-part="sidebar-add"
-      >
-        <PlusIcon size={14} />
-        <bdi>{format("add-filter")}</bdi>
-      </MenuTrigger>
-      <MenuContent align="start" data-part="sidebar-add-menu">
-        {parked.map((filter) => (
-          <MenuItem
-            key={filter.field}
-            value={filter.field}
-            label={filter.label}
-            data-add-filter={filter.field}
-          >
-            <bdi>{filter.label}</bdi>
-          </MenuItem>
-        ))}
-      </MenuContent>
-    </Menu>
-  );
-}
-
-interface SidebarTitleProps {
-  mode: SidebarMode;
-}
-
-function SidebarTitle({ mode }: SidebarTitleProps) {
-  const format = useFormat();
+  const mode = use(SidebarModeContext);
   if (mode === "drawer") {
     return (
       <DrawerTitle className="qg-sidebar-title">
@@ -253,12 +185,9 @@ function SidebarTitle({ mode }: SidebarTitleProps) {
   );
 }
 
-interface SidebarCloseProps {
-  mode: SidebarMode;
-}
-
-function SidebarClose({ mode }: SidebarCloseProps) {
+function SidebarClose() {
   const format = useFormat();
+  const mode = use(SidebarModeContext);
   if (mode !== "drawer") {
     return null;
   }
@@ -269,35 +198,27 @@ function SidebarClose({ mode }: SidebarCloseProps) {
   );
 }
 
-function SidebarBody({ mode }: SidebarTitleProps) {
+function SidebarBody() {
   const reason = useEditLock();
-  const { dispatch } = useFilterGridActions();
   const shownFilters = useShownFilters();
-  const remove = ({ filter, active }: ShownFilter) => {
-    if (filter.parked) {
-      shownFilters.hide(filter.field);
-      return;
-    }
-    if (active) {
-      dispatch({ type: "removeFilter", field: filter.field });
-    }
-  };
   return (
     <ReasonDisplayContext value={true}>
       <header className="qg-sidebar-head">
-        <SidebarTitle mode={mode} />
-        <SidebarAdd
+        <SidebarTitle />
+        <AddFilterMenu
           parked={shownFilters.parked}
           reason={reason}
           onAdd={shownFilters.show}
+          part="sidebar-add"
+          menuPart="sidebar-add-menu"
         />
-        <SidebarClose mode={mode} />
+        <SidebarClose />
       </header>
       {shownFilters.shown.map((shown) => (
         <SidebarSection
           key={shown.filter.field}
           shown={shown}
-          onRemove={remove}
+          onRemove={shownFilters.remove}
           reason={reason}
         />
       ))}
@@ -309,12 +230,9 @@ export interface FilterSidebarLayoutProps {
   children: ReactNode;
 }
 
-interface SidebarPanelProps {
-  mode: SidebarMode;
-}
-
-function SidebarPanel({ mode }: SidebarPanelProps) {
+function SidebarPanel() {
   const format = useFormat();
+  const mode = use(SidebarModeContext);
   if (mode === "drawer") {
     return (
       <>
@@ -323,7 +241,7 @@ function SidebarPanel({ mode }: SidebarPanelProps) {
           className="qg-drawer qg-sidebar"
           data-part="filter-sidebar"
         >
-          <SidebarBody mode={mode} />
+          <SidebarBody />
         </DrawerContent>
       </>
     );
@@ -335,16 +253,15 @@ function SidebarPanel({ mode }: SidebarPanelProps) {
       aria-label={format("filters")}
       data-part="filter-sidebar"
     >
-      <SidebarBody mode={mode} />
+      <SidebarBody />
     </CollapsiblePanel>
   );
 }
 
 export function FilterSidebarLayout({ children }: FilterSidebarLayoutProps) {
-  const mode = use(SidebarModeContext);
   return (
     <div className="qg-sidebar-layout">
-      <SidebarPanel mode={mode} />
+      <SidebarPanel />
       <div className="qg-sidebar-content">{children}</div>
     </div>
   );

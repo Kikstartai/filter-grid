@@ -192,7 +192,6 @@ function ValueEditor(props: ListEditorProps) {
 
 interface OpMenuProps extends ControlState {
   field: BaseFieldDef;
-  filterDef?: GridFilter;
   ops: FilterOpOption[];
   op: FilterOp;
   onOpChange: (op: FilterOp) => void;
@@ -209,19 +208,9 @@ function OpReason({ item }: { item: FilterOpOption }) {
   );
 }
 
-// A slider, a switch and a toggle each write one operator, so only the other controls offer the operator menu.
-const FIXED_OP_CONTROLS = new Set(["slider", "switch", "toggle"]);
-
-function OpMenu({
-  field,
-  filterDef,
-  ops,
-  op,
-  disabled,
-  onOpChange,
-}: OpMenuProps) {
+function OpMenu({ field, ops, op, disabled, onOpChange }: OpMenuProps) {
   const format = useFormat();
-  if (ops.length < 2 || FIXED_OP_CONTROLS.has(filterDef?.control ?? "")) {
+  if (ops.length < 2) {
     return null;
   }
   const opLabel = formatOpLabel(format, field, op);
@@ -301,7 +290,6 @@ function FilterFrame(props: FilterFrameProps) {
     >
       <OpMenu
         field={field}
-        filterDef={props.filterDef}
         ops={listed}
         op={op}
         disabled={disabled}

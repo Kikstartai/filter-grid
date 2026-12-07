@@ -18,11 +18,8 @@ import {
 } from "@ui-sdk/react/popover";
 import { createContext, use } from "react";
 
-import {
-  resolveSortType,
-  type BaseFieldDef,
-  type GridColumn,
-} from "@kikstart/filter-grid";
+import type { BaseFieldDef, GridColumn } from "@kikstart/filter-grid";
+import { formatSortDirection } from "@kikstart/filter-grid/messages";
 
 import {
   listHeaderSorts,
@@ -31,7 +28,7 @@ import {
 } from "./header-sorts.ts";
 import { FilterPopoverBody } from "./filter-popover.tsx";
 import { FilterIcon, MoreIcon } from "./icons.tsx";
-import { useFormat, type Format } from "./messages.tsx";
+import { useFormat, type Format, type MessageKey } from "./messages.tsx";
 
 export type HeaderMenuAction =
   | "sort-asc"
@@ -110,25 +107,32 @@ export function listHeaderMenuItems(
   return items;
 }
 
+const MENU_MESSAGES: Record<
+  Exclude<HeaderMenuAction, "sort-asc" | "sort-desc">,
+  MessageKey
+> = {
+  "sort-add": "add-to-sort",
+  "sort-remove": "remove-from-sort",
+  filter: "filter-menu-item",
+  "filter-clear": "clear-filter-item",
+  group: "group-by-column",
+  pin: "pin",
+  unpin: "unpin",
+  hide: "hide-column",
+};
+
 function menuItemLabel(
   format: Format,
   field: BaseFieldDef,
   action: HeaderMenuAction,
 ): string {
-  const sortType = resolveSortType(field);
-  const labels: Record<HeaderMenuAction, string> = {
-    "sort-asc": format(`sort-directions.${sortType}.asc`),
-    "sort-desc": format(`sort-directions.${sortType}.desc`),
-    "sort-add": format("add-to-sort"),
-    "sort-remove": format("remove-from-sort"),
-    filter: format("filter-menu-item"),
-    "filter-clear": format("clear-filter-item"),
-    group: format("group-by-column"),
-    pin: format("pin"),
-    unpin: format("unpin"),
-    hide: format("hide-column"),
-  };
-  return labels[action];
+  if (action === "sort-asc") {
+    return formatSortDirection(format, field, "asc");
+  }
+  if (action === "sort-desc") {
+    return formatSortDirection(format, field, "desc");
+  }
+  return format(MENU_MESSAGES[action]);
 }
 
 interface HeaderMenus {
@@ -150,7 +154,6 @@ interface HeaderMenuButtonProps {
   controls: HeaderControls;
 }
 
-// The filter icon shows only while the column is filtered, and opens the same control a pill opens.
 export function HeaderFilterButton({
   column,
   controls,

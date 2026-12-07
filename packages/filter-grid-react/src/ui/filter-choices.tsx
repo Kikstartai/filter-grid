@@ -52,7 +52,7 @@ import {
 import { CheckIcon } from "./icons.tsx";
 import { useCurrency, useFormat, useLocale } from "./messages.tsx";
 
-export const CHOICE_SEARCH_FROM = 10;
+const CHOICE_SEARCH_FROM = 10;
 
 function listChoiceItems(
   field: BaseFieldDef,
@@ -152,24 +152,28 @@ interface ChoiceListProps extends ListProps {
   counts: Record<string, number> | null;
 }
 
-function ChoiceList(props: ChoiceListProps) {
-  const { field, blank = false, values } = props;
-  const format = useFormat();
-  const [text, setText] = useState("");
-  const all = listChoiceItems(field, blank, format("blank-value"));
+function listMatched(
+  { field, values }: ListProps,
+  all: FieldOption[],
+  text: string,
+): FieldOption[] {
   const matched = new Set(
     listLocalOptions(field, text).map((option) => option.value),
   );
-  const items =
-    text.trim() === ""
-      ? all
-      : all.filter(
-          (option) =>
-            matched.has(option.value) ||
-            values.includes(
-              option.value === BLANK_CHOICE ? null : option.value,
-            ),
-        );
+  const ticked = new Set(values);
+  return all.filter(
+    (option) =>
+      matched.has(option.value) ||
+      ticked.has(option.value === BLANK_CHOICE ? null : option.value),
+  );
+}
+
+function ChoiceList(props: ChoiceListProps) {
+  const { field, blank = false } = props;
+  const format = useFormat();
+  const [text, setText] = useState("");
+  const all = listChoiceItems(field, blank, format("blank-value"));
+  const items = text.trim() === "" ? all : listMatched(props, all, text);
   return (
     <div className="qg-choices">
       <ChoiceSearch field={field} text={text} onTextChange={setText} />
@@ -230,9 +234,8 @@ export function ToggleEditor({
   );
 }
 
-export const SWITCH_ON = "true";
+const SWITCH_ON = "true";
 
-// A switch filters a yes/no field to yes while on, and not at all while off.
 export function SwitchEditor({
   field,
   filter,
@@ -411,7 +414,6 @@ function BetweenDates(props: BetweenDatesProps) {
   );
 }
 
-// A date filter offers its presets and a calendar range together: a preset is in_period, and a range picked on the calendar is between.
 export function DatePresets({ between, ...props }: DatePresetsProps) {
   if (between === null) {
     return <PresetList {...props} />;

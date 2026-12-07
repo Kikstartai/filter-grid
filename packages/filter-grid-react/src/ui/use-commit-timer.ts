@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
-export const TYPING_COMMIT_MS = 400;
+const TYPING_COMMIT_MS = 400;
 
 interface Pending {
   timeout: ReturnType<typeof setTimeout>;
@@ -12,7 +12,7 @@ interface Pending {
 // Typing commits once the keys pause; a change from outside (Clear all, another operator) drops the pending commit, and closing the editor runs it.
 export function useCommitTimer(outside: string): {
   schedule: (commit: () => void) => void;
-  cancel: () => void;
+  flush: (commit: () => void) => void;
 } {
   const pending = useRef<Pending | null>(null);
   const cancel = () => {
@@ -24,11 +24,8 @@ export function useCommitTimer(outside: string): {
   useEffect(
     () => () => {
       const last = pending.current;
-      if (last !== null) {
-        clearTimeout(last.timeout);
-        pending.current = null;
-        last.commit();
-      }
+      cancel();
+      last?.commit();
     },
     [],
   );
@@ -44,6 +41,9 @@ export function useCommitTimer(outside: string): {
         }, TYPING_COMMIT_MS),
       };
     },
-    cancel,
+    flush: (commit) => {
+      cancel();
+      commit();
+    },
   };
 }

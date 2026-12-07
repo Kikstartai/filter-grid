@@ -1600,16 +1600,6 @@
   min-inline-size: 0;
 }
 
-:where(.qg-sidebar-section-trigger[aria-expanded="false"]) :where(.qg-icon) {
-  rotate: -90deg;
-}
-
-:where([dir="rtl"])
-  :where(.qg-sidebar-section-trigger[aria-expanded="false"])
-  :where(.qg-icon) {
-  rotate: 90deg;
-}
-
 :where(.qg-sidebar-section[data-active]) :where(.qg-sidebar-section-trigger) {
   color: var(--ui-primary);
 }

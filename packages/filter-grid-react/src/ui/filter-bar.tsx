@@ -127,7 +127,6 @@ export interface FilterBarProps {
   children?: ReactNode;
 }
 
-// The toolbar row: the search, the Sort and Group buttons, then whatever the application adds; the filters themselves sit in the pill bar or the sidebar.
 export function FilterBar({ label, children }: FilterBarProps) {
   const format = useFormat();
   return (

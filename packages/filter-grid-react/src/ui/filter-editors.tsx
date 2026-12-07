@@ -510,8 +510,7 @@ export function NumberOne(props: EditorProps) {
         timer.schedule(() => commit(next));
       }}
       onValueCommit={(next) => {
-        timer.cancel();
-        commit(next);
+        timer.flush(() => commit(next));
       }}
     />
   );
@@ -546,8 +545,7 @@ export function NumberPair(props: EditorProps) {
           timer.schedule(() => commit(next, draft.high));
         }}
         onValueCommit={(next) => {
-          timer.cancel();
-          commit(next, draft.high);
+          timer.flush(() => commit(next, draft.high));
         }}
       />
       <span className="qg-range-dash">–</span>
@@ -561,8 +559,7 @@ export function NumberPair(props: EditorProps) {
           timer.schedule(() => commit(draft.low, next));
         }}
         onValueCommit={(next) => {
-          timer.cancel();
-          commit(draft.low, next);
+          timer.flush(() => commit(draft.low, next));
         }}
       />
     </div>
@@ -596,8 +593,7 @@ export function TextOne(props: EditorProps) {
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    timer.cancel();
-    apply(draft);
+    timer.flush(() => apply(draft));
   };
   return (
     <form className="qg-search" onSubmit={submit}>
@@ -627,8 +623,7 @@ export function TextOne(props: EditorProps) {
           data-filter-clear={field.key}
           onClick={() => {
             setDraft("");
-            timer.cancel();
-            apply("");
+            timer.flush(() => apply(""));
           }}
         >
           <XIcon size={12} />

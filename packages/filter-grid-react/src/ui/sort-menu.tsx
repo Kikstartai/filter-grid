@@ -15,7 +15,8 @@ import {
 
 import {
   getFieldLabel,
-  listSortableFields,
+  listOfferedSorts,
+  type BaseFieldDef,
   type Sort,
   type SortDirection,
 } from "@kikstart/filter-grid";
@@ -33,7 +34,7 @@ import {
   useQueryState,
 } from "../provider/filter-grid-hooks.ts";
 import { ChevronDownIcon, XIcon } from "./icons.tsx";
-import { useFormat } from "./messages.tsx";
+import { useFormat, type MessageKey } from "./messages.tsx";
 
 const DIRECTIONS: SortDirection[] = ["asc", "desc"];
 const REMOVE_PREFIX = "remove:";
@@ -104,18 +105,61 @@ function SortedList({ sorts }: SortedListProps) {
   );
 }
 
-// One button reads the sort and picks it: each sortable field twice, once per direction, in its type's words, and a pick replaces the whole sort.
+interface SortChoicesProps {
+  fields: BaseFieldDef[];
+  sorts: Sort[];
+}
+
+function SortChoices({ fields, sorts }: SortChoicesProps) {
+  const format = useFormat();
+  const { def } = useFilterGridMeta();
+  const availability = useAvailability();
+  const { dispatch } = useFilterGridActions();
+  return (
+    <MenuRadioGroup
+      value={sorts.length === 1 ? toEntryValue(sorts[0]) : null}
+      onValueChange={(value: string) => {
+        const sort = fromEntryValue(value);
+        if (sort) {
+          dispatch({ type: "setSort", ...sort });
+        }
+      }}
+    >
+      <MenuGroupLabel>
+        <bdi>{format("sort-choices")}</bdi>
+      </MenuGroupLabel>
+      {fields.flatMap((field) =>
+        DIRECTIONS.map((direction) => {
+          const sort = { field: field.key, direction };
+          const value = toEntryValue(sort);
+          return (
+            <MenuRadioItem
+              key={value}
+              value={value}
+              closeOnSelect
+              disabled={!availability.sorts.includes(field.key)}
+              data-sort-entry={value}
+            >
+              <MenuItemIndicator />
+              <bdi className="qg-menu-item-text">
+                {formatSortEntry(format, def, sort)}
+              </bdi>
+            </MenuRadioItem>
+          );
+        }),
+      )}
+    </MenuRadioGroup>
+  );
+}
+
 export function SortMenu() {
   const format = useFormat();
   const { def } = useFilterGridMeta();
   const query = useQueryState();
   const capabilities = useCapabilities();
-  const availability = useAvailability();
   const reason = useEditLock();
   const { dispatch } = useFilterGridActions();
-  const fields = listSortableFields(def).filter((field) =>
-    capabilities.sortFields.includes(field.key),
-  );
+  const fields = listOfferedSorts(def, capabilities);
   if (fields.length === 0) {
     return null;
   }
@@ -152,39 +196,7 @@ export function SortMenu() {
       </MenuTrigger>
       <MenuContent align="start" data-part="sort-menu">
         <SortedList sorts={query.sort} />
-        <MenuRadioGroup
-          value={query.sort.length === 1 ? toEntryValue(lead) : null}
-          onValueChange={(value: string) => {
-            const sort = fromEntryValue(value);
-            if (sort) {
-              dispatch({ type: "setSort", ...sort });
-            }
-          }}
-        >
-          <MenuGroupLabel>
-            <bdi>{format("sort-choices")}</bdi>
-          </MenuGroupLabel>
-          {fields.flatMap((field) =>
-            DIRECTIONS.map((direction) => {
-              const sort = { field: field.key, direction };
-              const value = toEntryValue(sort);
-              return (
-                <MenuRadioItem
-                  key={value}
-                  value={value}
-                  closeOnSelect
-                  disabled={!availability.sorts.includes(field.key)}
-                  data-sort-entry={value}
-                >
-                  <MenuItemIndicator />
-                  <bdi className="qg-menu-item-text">
-                    {formatSortEntry(format, def, sort)}
-                  </bdi>
-                </MenuRadioItem>
-              );
-            }),
-          )}
-        </MenuRadioGroup>
+        <SortChoices fields={fields} sorts={query.sort} />
       </MenuContent>
     </Menu>
   );
@@ -199,14 +211,61 @@ function readLevel(value: string, prefix: string): string | null {
   return key === "" ? null : key;
 }
 
+interface GroupLevelProps {
+  prefix: string;
+  label: MessageKey;
+  value: string | null;
+  fields: string[];
+  available: string[];
+  marker: string;
+  onPick: (field: string | null) => void;
+}
+
+function GroupLevel({
+  prefix,
+  label,
+  value,
+  fields,
+  available,
+  marker,
+  onPick,
+}: GroupLevelProps) {
+  const format = useFormat();
+  const { def } = useFilterGridMeta();
+  return (
+    <MenuRadioGroup
+      value={prefix + (value ?? "")}
+      onValueChange={(next: string) => onPick(readLevel(next, prefix))}
+    >
+      <MenuGroupLabel>
+        <bdi>{format(label)}</bdi>
+      </MenuGroupLabel>
+      <MenuRadioItem value={prefix} closeOnSelect {...{ [marker]: "" }}>
+        <MenuItemIndicator />
+        <bdi className="qg-menu-item-text">{format("group-none")}</bdi>
+      </MenuRadioItem>
+      {fields.map((key) => (
+        <MenuRadioItem
+          key={key}
+          value={prefix + key}
+          disabled={!available.includes(key) && value !== key}
+          closeOnSelect
+          {...{ [marker]: key }}
+        >
+          <MenuItemIndicator />
+          <bdi className="qg-menu-item-text">{getFieldLabel(def, key)}</bdi>
+        </MenuRadioItem>
+      ))}
+    </MenuRadioGroup>
+  );
+}
+
 interface ThenGroupMenuProps {
   lead: string | null;
   second: string | null;
 }
 
 function ThenGroupMenu({ lead, second }: ThenGroupMenuProps) {
-  const format = useFormat();
-  const { def } = useFilterGridMeta();
   const capabilities = useCapabilities();
   const availability = useAvailability();
   const { dispatch } = useFilterGridActions();
@@ -217,35 +276,15 @@ function ThenGroupMenu({ lead, second }: ThenGroupMenuProps) {
   return (
     <>
       <MenuSeparator />
-      <MenuRadioGroup
-        value={THEN_PREFIX + (second ?? "")}
-        onValueChange={(value: string) =>
-          dispatch({
-            type: "setSubgroup",
-            field: readLevel(value, THEN_PREFIX),
-          })
-        }
-      >
-        <MenuGroupLabel>
-          <bdi>{format("then-by")}</bdi>
-        </MenuGroupLabel>
-        <MenuRadioItem value={THEN_PREFIX} closeOnSelect data-subgroup-entry="">
-          <MenuItemIndicator />
-          <bdi className="qg-menu-item-text">{format("group-none")}</bdi>
-        </MenuRadioItem>
-        {fields.map((key) => (
-          <MenuRadioItem
-            key={key}
-            value={THEN_PREFIX + key}
-            disabled={!availability.subgroups.includes(key) && second !== key}
-            closeOnSelect
-            data-subgroup-entry={key}
-          >
-            <MenuItemIndicator />
-            <bdi className="qg-menu-item-text">{getFieldLabel(def, key)}</bdi>
-          </MenuRadioItem>
-        ))}
-      </MenuRadioGroup>
+      <GroupLevel
+        prefix={THEN_PREFIX}
+        label="then-by"
+        value={second}
+        fields={fields}
+        available={availability.subgroups}
+        marker="data-subgroup-entry"
+        onPick={(field) => dispatch({ type: "setSubgroup", field })}
+      />
     </>
   );
 }
@@ -278,42 +317,21 @@ function GroupButton() {
         <ChevronDownIcon size={12} />
       </MenuTrigger>
       <MenuContent align="start" data-part="group-menu">
-        <MenuRadioGroup
-          value={GROUP_PREFIX + (lead ?? "")}
-          onValueChange={(value: string) =>
-            dispatch({
-              type: "setGroup",
-              field: readLevel(value, GROUP_PREFIX),
-            })
-          }
-        >
-          <MenuGroupLabel>
-            <bdi>{format("group-by")}</bdi>
-          </MenuGroupLabel>
-          <MenuRadioItem value={GROUP_PREFIX} closeOnSelect data-group-entry="">
-            <MenuItemIndicator />
-            <bdi className="qg-menu-item-text">{format("group-none")}</bdi>
-          </MenuRadioItem>
-          {capabilities.groupFields.map((key) => (
-            <MenuRadioItem
-              key={key}
-              value={GROUP_PREFIX + key}
-              disabled={!availability.groups.includes(key) && lead !== key}
-              closeOnSelect
-              data-group-entry={key}
-            >
-              <MenuItemIndicator />
-              <bdi className="qg-menu-item-text">{getFieldLabel(def, key)}</bdi>
-            </MenuRadioItem>
-          ))}
-        </MenuRadioGroup>
+        <GroupLevel
+          prefix={GROUP_PREFIX}
+          label="group-by"
+          value={lead}
+          fields={capabilities.groupFields}
+          available={availability.groups}
+          marker="data-group-entry"
+          onPick={(field) => dispatch({ type: "setGroup", field })}
+        />
         <ThenGroupMenu lead={lead} second={second} />
       </MenuContent>
     </Menu>
   );
 }
 
-// Only the table draws groups, so the button is there only in the table layout.
 export function GroupMenu() {
   const capabilities = useCapabilities();
   const layout = useGridLayout();

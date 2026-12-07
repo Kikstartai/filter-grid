@@ -1,7 +1,6 @@
 "use client";
 
 import { Button } from "@ui-sdk/react/button";
-import { Menu, MenuContent, MenuItem, MenuTrigger } from "@ui-sdk/react/menu";
 import {
   createPopoverController,
   Popover,
@@ -13,8 +12,8 @@ import { useRef, useState, type RefObject } from "react";
 
 import {
   hasClearableFilters,
+  hasFilters,
   type FieldChip,
-  type GridFilter,
 } from "@kikstart/filter-grid";
 import { formatPill } from "@kikstart/filter-grid/messages";
 
@@ -30,8 +29,8 @@ import {
 } from "../provider/filter-grid-hooks.ts";
 import { CombineToggle } from "./combine-toggle.tsx";
 import { FilterPopoverBody } from "./filter-popover.tsx";
-import { PlusIcon, XIcon } from "./icons.tsx";
 import { useFormat } from "./messages.tsx";
+import { AddFilterMenu, ShownFilterRemove } from "./shown-filter-controls.tsx";
 import { useShownFilters, type ShownFilter } from "./use-shown-filters.ts";
 
 export interface FilterPillsProps {
@@ -45,16 +44,15 @@ function usePillText(): (key: string, label: string) => string {
   const { def } = useFilterGridMeta();
   const format = useFormat();
   const chips = useFilterChips();
+  const byField = new Map<string, FieldChip[]>();
+  for (const { chip } of chips) {
+    if (chip.type === "filter") {
+      byField.set(chip.field, [...(byField.get(chip.field) ?? []), chip]);
+    }
+  }
   return (key, label) => {
-    const fieldChips = chips
-      .map(({ chip }) => chip)
-      .filter(
-        (chip): chip is FieldChip =>
-          chip.type === "filter" && chip.field === key,
-      );
-    return fieldChips.length > 0
-      ? formatPill(format, def, fieldChips, label)
-      : label;
+    const fieldChips = byField.get(key);
+    return fieldChips ? formatPill(format, def, fieldChips, label) : label;
   };
 }
 
@@ -72,37 +70,10 @@ function findPill(
   );
 }
 
-interface PillRemoveProps {
+interface PillProps {
   shown: ShownFilter;
   onRemove: (shown: ShownFilter) => void;
   reason: string | null;
-}
-
-function PillRemove({ shown, onRemove, reason }: PillRemoveProps) {
-  const format = useFormat();
-  const { filter, active } = shown;
-  const removable = !filter.required && (active || filter.parked);
-  if (!removable) {
-    return null;
-  }
-  return (
-    <Button
-      className="qg-pill-remove"
-      aria-label={format(active ? "clear-filter" : "remove-filter", {
-        label: filter.label,
-      })}
-      aria-description={reason ?? undefined}
-      disabled={reason !== null}
-      focusableWhenDisabled
-      data-pill-remove={filter.field}
-      onClick={() => onRemove(shown)}
-    >
-      <XIcon size={12} />
-    </Button>
-  );
-}
-
-interface PillProps extends PillRemoveProps {
   popover: PopoverController<string>;
   text: string;
 }
@@ -123,48 +94,13 @@ function Pill({ shown, popover, text, onRemove, reason }: PillProps) {
       >
         <bdi>{text}</bdi>
       </PopoverTrigger>
-      <PillRemove shown={shown} onRemove={onRemove} reason={reason} />
+      <ShownFilterRemove
+        shown={shown}
+        onRemove={onRemove}
+        reason={reason}
+        marker={{ "data-pill-remove": filter.field }}
+      />
     </span>
-  );
-}
-
-interface AddFilterProps {
-  parked: GridFilter[];
-  reason: string | null;
-  onAdd: (key: string) => void;
-}
-
-function AddFilter({ parked, reason, onAdd }: AddFilterProps) {
-  const format = useFormat();
-  if (parked.length === 0) {
-    return null;
-  }
-  return (
-    <Menu onAction={onAdd}>
-      <MenuTrigger
-        className="qg-add-filter"
-        shortcut={ADD_FILTER_SHORTCUT}
-        disabled={reason !== null}
-        focusableWhenDisabled
-        aria-description={reason ?? undefined}
-        data-part="add-filter-trigger"
-      >
-        <PlusIcon size={14} />
-        <bdi>{format("add-filter")}</bdi>
-      </MenuTrigger>
-      <MenuContent align="start" data-part="add-filter-menu">
-        {parked.map((filter) => (
-          <MenuItem
-            key={filter.field}
-            value={filter.field}
-            label={filter.label}
-            data-add-filter={filter.field}
-          >
-            <bdi>{filter.label}</bdi>
-          </MenuItem>
-        ))}
-      </MenuContent>
-    </Menu>
   );
 }
 
@@ -218,7 +154,6 @@ export function FilterPills({ activeOnly = false, label }: FilterPillsProps) {
   const format = useFormat();
   const query = useQueryState();
   const reason = useEditLock();
-  const { dispatch } = useFilterGridActions();
   const { def } = useFilterGridMeta();
   const capabilities = useCapabilities();
   const shownFilters = useShownFilters();
@@ -228,16 +163,6 @@ export function FilterPills({ activeOnly = false, label }: FilterPillsProps) {
   const pills = activeOnly
     ? shownFilters.shown.filter((item) => item.active)
     : shownFilters.shown;
-  const filtered = query.filters.length > 0 || query.combine === "or";
-  const remove = ({ filter, active }: ShownFilter) => {
-    if (filter.parked) {
-      shownFilters.hide(filter.field);
-      return;
-    }
-    if (active) {
-      dispatch({ type: "removeFilter", field: filter.field });
-    }
-  };
   const add = (key: string) => {
     shownFilters.show(key);
     requestAnimationFrame(() => {
@@ -247,7 +172,7 @@ export function FilterPills({ activeOnly = false, label }: FilterPillsProps) {
       }
     });
   };
-  if (activeOnly && !filtered) {
+  if (activeOnly && !hasFilters(query)) {
     return null;
   }
   return (
@@ -265,14 +190,17 @@ export function FilterPills({ activeOnly = false, label }: FilterPillsProps) {
           shown={shown}
           popover={popover}
           text={pillText(shown.filter.field, shown.filter.label)}
-          onRemove={remove}
+          onRemove={shownFilters.remove}
           reason={reason}
         />
       ))}
-      <AddFilter
+      <AddFilterMenu
         parked={activeOnly ? [] : shownFilters.parked}
         reason={reason}
         onAdd={add}
+        part="add-filter-trigger"
+        menuPart="add-filter-menu"
+        shortcut={ADD_FILTER_SHORTCUT}
       />
       <PillCombine
         show={shownFilters.active.length > 1 || query.combine === "or"}

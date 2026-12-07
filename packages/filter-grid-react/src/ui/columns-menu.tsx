@@ -11,7 +11,7 @@ import {
 
 import {
   defaultColumns,
-  listSortableFields,
+  listOfferedSorts,
   patchColumn,
   type ColumnState,
 } from "@kikstart/filter-grid";
@@ -92,11 +92,8 @@ export function ColumnsMenu() {
   const filterableFields = Object.keys(useOfferedFilters());
   const format = useFormat();
   const { def } = useFilterGridMeta();
-  const { sortFields } = useCapabilities();
   const sortable = new Set(
-    listSortableFields(def)
-      .map((field) => field.key)
-      .filter((key) => sortFields.includes(key)),
+    listOfferedSorts(def, useCapabilities()).map((field) => field.key),
   );
   const { state: columns, store } = useColumns();
   const fields = def.fields;

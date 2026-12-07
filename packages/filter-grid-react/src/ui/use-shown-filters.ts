@@ -23,6 +23,7 @@ export interface ShownFilter {
   filter: GridFilter;
   field: BaseFieldDef;
   active: boolean;
+  removable: boolean;
 }
 
 export interface ShownFilters {
@@ -31,9 +32,9 @@ export interface ShownFilters {
   active: string[];
   show: (key: string) => void;
   hide: (key: string) => void;
+  remove: (shown: ShownFilter) => void;
 }
 
-// The pill bar and the sidebar show the same filters: core's pick of the unparked, required and active ones, plus what the user added from "+ Add".
 export function useShownFilters(): ShownFilters {
   const { def, source } = useFilterGridMeta();
   const query = useQueryState();
@@ -68,15 +69,33 @@ export function useShownFilters(): ShownFilters {
   const shown = keys.flatMap((key) => {
     const filter = offered.find((item) => item.field === key);
     const field = getField(def, key);
-    return filter && field
-      ? [{ filter, field, active: active.includes(key) }]
-      : [];
+    if (!filter || !field) {
+      return [];
+    }
+    const filtered = active.includes(key);
+    return [
+      {
+        filter,
+        field,
+        active: filtered,
+        removable: !filter.required && (filtered || filter.parked),
+      },
+    ];
   });
+  const hide = (key: string) =>
+    changeShown(keys.filter((item) => item !== key));
   return {
     shown,
     parked: offered.filter((item) => !keys.includes(item.field)),
     active,
     show: (key) => changeShown([...keys, key]),
-    hide: (key) => changeShown(keys.filter((item) => item !== key)),
+    hide,
+    remove: ({ filter }) => {
+      if (filter.parked) {
+        hide(filter.field);
+        return;
+      }
+      dispatch({ type: "removeFilter", field: filter.field });
+    },
   };
 }

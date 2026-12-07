@@ -107,7 +107,7 @@ function UnavailableSort({ field, controls }: HeaderPartProps) {
 
 function HeaderLabel({ field, controls }: HeaderPartProps) {
   const format = useFormat();
-  const { onSortChange } = controls;
+  const { onSortPress } = controls;
   const sorts = listHeaderSorts(controls);
   const position = sorts.findIndex((sort) => sort.field === field.key);
   const direction = sorts[position]?.direction ?? null;
@@ -117,7 +117,7 @@ function HeaderLabel({ field, controls }: HeaderPartProps) {
     (position >= 0 || controls.addableSortFields?.includes(field.key) === true);
   const reason = controls.sortReasons?.[field.key];
   const enabled = sortable || addable;
-  if (!onSortChange || (!enabled && reason === undefined)) {
+  if (!onSortPress || (!enabled && reason === undefined)) {
     return <span className="qg-header-label">{field.label}</span>;
   }
   const label = { label: field.label };
@@ -141,7 +141,7 @@ function HeaderLabel({ field, controls }: HeaderPartProps) {
           pressNextSort(controls, sorts, field.key);
           return;
         }
-        controls.onSortPress?.(field.key);
+        onSortPress(field.key);
       }}
     >
       <span className="qg-header-label">{field.label}</span>

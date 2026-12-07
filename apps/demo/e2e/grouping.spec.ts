@@ -389,7 +389,7 @@ test.describe("three group levels on the orders grid", () => {
   });
 
   for (const width of [1280, 800, 375]) {
-    test(`at ${width}px a group row's Total sits under the Total header and nothing is clipped`, async ({
+    test(`at ${width}px a group row's Total sits under the Total header and no header, sum or group label is clipped`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height: 900 });
@@ -442,11 +442,29 @@ test.describe("three group levels on the orders grid", () => {
             !end ||
             end.right > frame.right + 1 ||
             end.left < frame.left - 1;
-          const sumCut = !sum || sum.scrollWidth > sum.clientWidth;
+          const sumCut =
+            !sum ||
+            [...row.querySelectorAll<HTMLElement>("[data-total-field]")].some(
+              (cell) => cell.scrollWidth > cell.clientWidth,
+            );
           return groupCut || sumCut ? [row.getAttribute("data-group")] : [];
         }),
       );
       expect(clipped).toEqual([]);
+      const cut = await scroller(page).evaluate((root) =>
+        [
+          ...root.querySelectorAll<HTMLElement>(
+            "[data-header] .qg-header-label, .qg-total-row [data-total-field]",
+          ),
+        ]
+          .filter((element) => element.scrollWidth > element.clientWidth)
+          .map(
+            (element) =>
+              element.closest<HTMLElement>("[data-header]")?.dataset.header ??
+              `total:${element.dataset.totalField}`,
+          ),
+      );
+      expect(cut).toEqual([]);
     });
   }
 });

@@ -14,6 +14,7 @@ import {
   use,
   useDeferredValue,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type MouseEvent as ReactMouseEvent,
@@ -27,7 +28,9 @@ import {
   encodeQuery,
   formatCount,
   formatValue,
+  createStore,
   getField,
+  layoutColumns,
   listFilteredFields,
   listSortableFields,
   planHeaderSortPress,
@@ -65,6 +68,11 @@ import {
   type GridColumn,
 } from "@kikstart/filter-grid";
 import { CellTooltipContent, createCellTooltip } from "./cell-tooltip.tsx";
+import {
+  estimateHeaderFloors,
+  observeColumnFloors,
+  resolveColumnFloors,
+} from "./column-floors.ts";
 import { ColumnsMenu } from "./columns-menu.tsx";
 import {
   useFilterGridActions,
@@ -1202,7 +1210,13 @@ function GridFrame({ children, rail, keepRow, ...props }: GridFrameProps) {
   const rows = props.groups?.rows ?? props.rows;
   const view = useValueFormat();
   const editing = use(GridEditContext);
-  const { layout: columnLayout, store } = useColumns();
+  const { def } = useFilterGridMeta();
+  const { state: columnState, store } = useColumns();
+  const [floorStore] = useState(() =>
+    createStore(estimateHeaderFloors(def.fields)),
+  );
+  const floors = useStoreValue(floorStore.subscribe, floorStore.get);
+  const columnLayout = layoutColumns(def.fields, columnState, floors);
   const update = (change: ColumnUpdate) =>
     store.setColumns(change(store.getColumns()));
   const columns: Column[] = columnLayout.map((column) => ({
@@ -1211,6 +1225,17 @@ function GridFrame({ children, rail, keepRow, ...props }: GridFrameProps) {
   }));
   const [menu] = useState(() => createMenuController<GridRow>());
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    if (!scroller) {
+      return;
+    }
+    return observeColumnFloors(scroller, () => {
+      const next = resolveColumnFloors(scroller, floorStore.get());
+      if (next) {
+        floorStore.set(next);
+      }
+    });
+  }, [scroller, floorStore]);
   const allMatching = props.allMatching ?? false;
   const [seenKey, setSeenKey] = useState(resetKey);
   const [seenSelectionKey, setSeenSelectionKey] = useState(selectionKey);

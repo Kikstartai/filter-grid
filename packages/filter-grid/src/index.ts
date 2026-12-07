@@ -397,6 +397,7 @@ export {
   type RowsQuery,
   type TotalsQuery,
 } from "./model/query-object.ts";
+export { buildRowQuery, type RowQuery } from "./model/row-query.ts";
 export { compareText, foldCase } from "./model/text-order.ts";
 export {
   addDecimal,

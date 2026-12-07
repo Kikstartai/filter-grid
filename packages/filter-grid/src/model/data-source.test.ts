@@ -87,6 +87,10 @@ describe("a server grid's functions", () => {
       code: "unsupported",
       params: { feature: "count" },
     });
+    await expect(source.fetchRow("1", signal)).rejects.toMatchObject({
+      code: "unsupported",
+      params: { feature: "row" },
+    });
   });
 
   test("a returned problem and a thrown one both reach the caller as a code with params", async () => {

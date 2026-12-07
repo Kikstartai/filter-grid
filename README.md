@@ -150,6 +150,7 @@ const ORDERS_FUNCTIONS: GridFunctions = {
 | Function      | Takes                                                            | Answers                                                 | Lights up                                              |
 | ------------- | ---------------------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------ |
 | `rows`        | a `RowsInput` (the query plus `limit`), a signal                 | `{ rows, nextCursor }`                                  | the table, the list, groups' rows, a lane's next pages |
+| `row`         | a row key, a signal                                              | the row, or `null`                                      | the row panel's read of a row that isn't loaded        |
 | `count`       | the query, a signal                                              | a number                                                | the count                                              |
 | `laneCounts`  | a `LaneCountsInput` (the query plus `lanes`), a signal           | one `{ lane, count }` per lane                          | the board's lane counts                                |
 | `laneRows`    | a `LaneRowsInput` (the query plus `lanes` and `limit`), a signal | one `{ lane, rows, nextCursor }` per lane               | the board                                              |

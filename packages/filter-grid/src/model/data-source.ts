@@ -96,6 +96,7 @@ type Answer<R> = Promise<R | Problem>;
 
 export interface GridFunctions {
   rows: (query: RowsInput, signal: AbortSignal) => Answer<PageResult>;
+  row?: (key: string, signal: AbortSignal) => Answer<GridRow | null>;
   count?: (query: QueryState, signal: AbortSignal) => Answer<number>;
   laneCounts?: (
     query: LaneCountsInput,
@@ -122,6 +123,7 @@ export type GridFeature = Exclude<keyof GridFunctions, "rows">;
 export type GridFeatures = Record<GridFeature, boolean>;
 
 export const GRID_FEATURES: readonly GridFeature[] = [
+  "row",
   "count",
   "laneCounts",
   "laneRows",
@@ -153,6 +155,7 @@ export interface DataSource {
     limit: number,
     signal: AbortSignal,
   ) => Promise<PageResult>;
+  fetchRow: (key: string, signal: AbortSignal) => Promise<GridRow | null>;
   fetchCount: (query: QueryState, signal: AbortSignal) => Promise<number>;
   fetchLaneCounts: (
     query: QueryState,
@@ -283,7 +286,7 @@ export function createGridSource(
     GRID_FEATURES.map((feature) => [feature, functions[feature] !== undefined]),
   ) as GridFeatures;
   features.facets &&= listCountedFacetFields(def).length > 0;
-  const { count, laneCounts, laneRows, totals, facets, options, groups } =
+  const { row, count, laneCounts, laneRows, totals, facets, options, groups } =
     functions;
   const { transitions } = functions;
   const { saveEdits, changeLane, reorderRow } = functions;
@@ -307,6 +310,13 @@ export function createGridSource(
           def,
           await answer(functions.rows({ ...query, limit }, signal)),
         ),
+      fetchRow: async (key, signal) => {
+        if (!row) {
+          return missing("row");
+        }
+        const found = await answer(row(key, signal));
+        return found ? toWireRows(def, [found])[0] : null;
+      },
       fetchCount: (query, signal) =>
         count ? answer(count(query, signal)) : missing("count"),
       fetchLaneCounts: (query, lanes, signal) =>

@@ -1,9 +1,13 @@
 import { offerAll, recordingExecutor } from "./sql-def.fixture.ts";
 import { describe, expect, test } from "bun:test";
 
-import { decodeCursor, type QueryState } from "@kikstart/filter-grid";
+import {
+  buildRowQuery,
+  decodeCursor,
+  type QueryState,
+} from "@kikstart/filter-grid";
 import { listGridPage } from "./sql-source.ts";
-import { buildPageSql, buildRowSql } from "./sql.ts";
+import { buildPageSql, printRowSql } from "./sql.ts";
 import type { SqlGridDef } from "./sql-def.ts";
 
 const CUSTOMERS_DEF: SqlGridDef = offerAll({
@@ -34,7 +38,7 @@ describe("a grid keyed on customer_no", () => {
   });
 
   test("one row is read by the key column", () => {
-    const sql = buildRowSql(CUSTOMERS_DEF, "c-1");
+    const sql = printRowSql(CUSTOMERS_DEF, buildRowQuery(CUSTOMERS_DEF, "c-1"));
     expect(sql.text).toContain("WHERE t.customer_no = $1");
     expect(sql.values).toEqual(["c-1"]);
   });

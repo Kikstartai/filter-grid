@@ -23,6 +23,7 @@ import {
   type OptionsQuery,
   type OrCondition,
   type RowCondition,
+  type RowQuery,
   type RowsQuery,
   type TextCondition,
   type TotalsQuery,
@@ -261,6 +262,15 @@ export function printLaneRowsRead(
       order: rows.order,
       limit: rows.limit,
     },
+  };
+}
+
+export function printRowRead(def: BaseGridDef, row: RowQuery): PostgrestRead {
+  return {
+    select: selectColumns(def),
+    where: printWhere(def, row.where),
+    order: [],
+    limit: 1,
   };
 }
 

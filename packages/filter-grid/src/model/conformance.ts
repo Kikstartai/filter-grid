@@ -297,6 +297,7 @@ export interface ConformanceCase {
   facets?: { field: string; buckets: ConformanceFacet[] };
   options?: { field: string; search: OptionSearch; found: FieldOption[] };
   row?: GridRow;
+  key?: string;
   laneCounts?: LaneCount[];
   laneRows?: { limit: number; lanes: ConformanceLane[] };
   weight?: number;
@@ -382,6 +383,25 @@ function pair(
 
 export const CONFORMANCE_CASES: ConformanceCase[] = [
   { name: "no filter", query: {}, ids: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] },
+  { name: "a row read by its key", query: {}, key: "7", ids: [7] },
+  {
+    name: "a row read by its key spelled with a leading zero",
+    query: {},
+    key: "07",
+    ids: [7],
+  },
+  {
+    name: "a row read by a key no row holds is not found",
+    query: {},
+    key: "99",
+    ids: [],
+  },
+  {
+    name: "a row read by a key that cannot be a key is not found",
+    query: {},
+    key: "x",
+    ids: [],
+  },
   {
     name: "text eq is exact",
     query: where({ field: "note", op: "eq", value: "plain" }),
@@ -1286,6 +1306,9 @@ export function resolveConformanceResult(
   if (item.row) {
     return { row: item.row };
   }
+  if (item.key !== undefined) {
+    return { ids: item.ids ?? [] };
+  }
   if (item.laneCounts) {
     return { laneCounts: item.laneCounts };
   }
@@ -1431,6 +1454,10 @@ async function runRead(
   }
   if (item.row) {
     return { row: await getWireRow(source, query, item.row.id, signal) };
+  }
+  if (item.key !== undefined) {
+    const found = await source.fetchRow(item.key, signal);
+    return { ids: found ? [Number(found.id)] : [] };
   }
   if (item.facets) {
     const field = item.facets.field;

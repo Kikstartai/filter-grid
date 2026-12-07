@@ -8,16 +8,12 @@ A view-only panel that opens beside the grid for one row, like a reading pane. T
 
 The single record of what is left. Each item is one commit, checked before the next.
 
-**Blocked (2026-12-07):** main holds another session's uncommitted changes in 18 files, untouched since 17:38. They include `index.ts`, `memory-source.ts`, `row-store.ts`, `row-changes.ts` and `filter-grid-provider.tsx`, which item 1 edits, and no live session owns them. The build waits until they are committed or discarded, so that each row panel commit holds only its own work and its checks run on committed code.
-
-1. Core: the `row` grid function, `fetchRow` on `DataSource`, `buildRowQuery`, scope, and the memory source's `row`.
-2. The SQL and PostgREST sources' `row`, and a conformance case for it.
-3. Core: the open row on the query store and `row` in the URL, and the row panel store.
-4. Core: `panel` in `BaseGridDef`, validated, and `listPanelSections`.
-5. React: `RowPanel` and `RowPanelLayout`, the grid's row open and following, and the messages.
-6. Demo: the panel on the orders grid, the storefront's `GET /api/storefront/row`, and the browser journeys.
-7. Deliver: every check, `/verify` by hand, lag marks.
-8. Kikstart: the outcome in `C:\dev\kikstart\docs\FILTER-GRID-MIGRATION.md`.
+1. Core: the open row on the query store and `row` in the URL, and the row panel store.
+2. Core: `panel` in `BaseGridDef`, validated, and `listPanelSections`.
+3. React: `RowPanel` and `RowPanelLayout`, the grid's row open and following, and the messages.
+4. Demo: the panel on the orders grid, the storefront's `GET /api/storefront/row`, and the browser journeys.
+5. Deliver: every check, `/verify` by hand, lag marks.
+6. Kikstart: the outcome in `C:\dev\kikstart\docs\FILTER-GRID-MIGRATION.md`.
 
 ## Decisions
 
@@ -92,7 +88,7 @@ The single record of what is left. Each item is one commit, checked before the n
   - The open row on the query store (`getOpenRow`, `setOpenRow(key, historyWrite)`) and `row` in the URL codec; never in `encodeViewState`.
   - `createRowPanelStore(persistence)`: the width and the expanded state, and whether a panel is mounted.
   - `BaseGridDef.panel`, `invalid_panel_field`, and `listPanelSections(def)`.
-- **Sources:** the SQL source's `row` prints `WHERE key = $1 LIMIT 1`; the PostgREST source's `.eq(key, value).limit(1)`. The conformance cases hold all three alike, an uppercase UUID key included.
+- **Sources:** the SQL source's `row` prints `WHERE key = $1 LIMIT 1`; the PostgREST source's `.eq(key, value).limit(1)`. The conformance cases hold all three alike: a key, the same key with a leading zero, a key no row holds and a key that cannot be one. A key that cannot be one matches no row rather than refusing, so a hand-typed link reads as not found.
 - **React:**
   - `RowPanel` (`titleField?`, `cells?`, `footer?`) and `RowPanelLayout`, under `src/ui`.
   - The provider takes `rowPanelPersistence`; a `useRowPanel` hook for a custom panel.

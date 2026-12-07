@@ -13,6 +13,7 @@ export {
 export {
   printLaneRowsRead,
   printOptionsRead,
+  printRowRead,
   printRowsRead,
   printWhere,
   quote,

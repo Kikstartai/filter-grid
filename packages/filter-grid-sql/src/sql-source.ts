@@ -5,6 +5,7 @@ import {
   buildLaneCountsQuery,
   buildLaneRowsQuery,
   buildOptionsQuery,
+  buildRowQuery,
   buildRowsQuery,
   buildTotalsQuery,
   DEFAULT_EDIT_LIMIT,
@@ -55,6 +56,7 @@ import {
   printLaneCountsSql,
   printLaneRowsSql,
   printOptionsSql,
+  printRowSql,
   printRowsSql,
   printTotalsSql,
   sumColumn,
@@ -105,6 +107,19 @@ export async function listGridPage(
     signal,
   );
   return toPageResult(def, query, read, rows);
+}
+
+export async function getGridRow(
+  def: SqlGridDef,
+  execute: SqlExecutor,
+  key: string,
+  signal?: AbortSignal,
+): Promise<GridRow | null> {
+  const [row] = await execute<GridRow>(
+    printRowSql(def, buildRowQuery(def, key)),
+    signal,
+  );
+  return row ?? null;
 }
 
 export async function getGridCount(
@@ -368,6 +383,7 @@ export function createSqlSource(
   return {
     rows: ({ limit, ...query }, signal) =>
       listGridPage(def, execute, query, limit, signal),
+    row: (key, signal) => getGridRow(def, execute, key, signal),
     count: (query, signal) => getGridCount(def, execute, query, signal),
     ...(def.laneField !== undefined
       ? {

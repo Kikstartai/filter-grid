@@ -1,4 +1,5 @@
 import type { Condition } from "./condition.ts";
+import { buildRowQuery } from "./row-query.ts";
 import { encodeCsv } from "./csv.ts";
 import type { GridFunctions, GroupsResult } from "./data-source.ts";
 import {
@@ -301,6 +302,7 @@ function createRowsFunctions(
       const page = found.slice(start, start + read.limit + 1);
       return toPageResult(def, query, read, page);
     },
+    row: async (key) => keep(buildRowQuery(def, key).where)[0] ?? null,
     count: async (query) =>
       matching(query, buildCountQuery(def, query).where).length,
     laneCounts: async ({ lanes, ...query }) => {
@@ -433,6 +435,7 @@ function createPendingFunctions(
   ready.catch(() => undefined);
   return {
     rows: async (...args) => (await ready).rows(...args),
+    row: async (...args) => (await ready).row(...args),
     count: async (...args) => (await ready).count(...args),
     laneCounts: async (...args) => (await ready).laneCounts(...args),
     laneRows: async (...args) => (await ready).laneRows(...args),

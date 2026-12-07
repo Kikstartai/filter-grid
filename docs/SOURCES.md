@@ -8,6 +8,7 @@ A query object (Fowler, _Patterns of Enterprise Application Architecture_): core
 
 ```
 buildRowsQuery(def, query, limit)                      → RowsQuery       { where, order, after, limit }
+buildRowQuery(def, key)                                → RowQuery        { where }
 buildCountQuery(def, query)                            → CountQuery      { where }
 buildLaneCountsQuery(def, query, lanes)                → LaneCountsQuery { where, lane, lanes }
 buildLaneRowsQuery(def, query, lanes, limit)           → LaneRowsQuery   { where, lane, lanes, order, limit }

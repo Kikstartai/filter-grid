@@ -102,6 +102,7 @@ export function createBrowserUrl(
         ) {
           return;
         }
+        written = null;
         if (view.location.pathname !== pathname) {
           pending = null;
           return;

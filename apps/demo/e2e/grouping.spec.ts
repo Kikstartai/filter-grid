@@ -357,6 +357,28 @@ test.describe("three group levels on the orders grid", () => {
     expect(await dataRows(page).count()).toBeLessThanOrEqual(leafCount);
   });
 
+  test("scrolled to the far end, the Group column stays in view and its toggle still opens the group", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 800, height: 900 });
+    await openGrid(page, "/orders?layout=table&group=status_code");
+    await expect(toggle(page, "paid")).toBeVisible();
+    await scroller(page).evaluate((element) =>
+      element.scrollTo({ left: element.scrollWidth }),
+    );
+    await expect
+      .poll(() => scroller(page).evaluate((element) => element.scrollLeft))
+      .toBeGreaterThan(0);
+    const frame = await scroller(page).boundingBox();
+    const box = await toggle(page, "paid").boundingBox();
+    expect(box?.x ?? -1).toBeGreaterThanOrEqual(frame?.x ?? 0);
+    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(
+      (frame?.x ?? 0) + (frame?.width ?? 0),
+    );
+    await toggle(page, "paid").click();
+    await expect(group(page, "paid")).toHaveAttribute("data-expanded", "");
+  });
+
   for (const width of [1280, 800, 375]) {
     test(`at ${width}px a group row's Total sits under the Total header and nothing is clipped`, async ({
       page,

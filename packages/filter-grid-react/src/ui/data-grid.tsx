@@ -214,6 +214,7 @@ interface GridLayout {
   pinnedWidth: number;
   lead: number;
   groupWidth: number;
+  pinStart: number;
   colspan: number;
   openColumn: number;
   layoutKey: string;
@@ -388,6 +389,8 @@ function RowNumberCell({ index }: RowNumberCellProps) {
 }
 
 const GROUP_COLUMN_STYLE = {
+  position: "sticky" as const,
+  zIndex: 1,
   display: "flex",
   alignItems: "center",
   flexShrink: 0,
@@ -404,7 +407,11 @@ function GroupLeadCell() {
       className="qg-cell qg-group-lead-cell"
       role="gridcell"
       data-group-cell=""
-      style={{ ...GROUP_COLUMN_STYLE, width: layout.groupWidth }}
+      style={{
+        ...GROUP_COLUMN_STYLE,
+        insetInlineStart: layout.lead,
+        width: layout.groupWidth,
+      }}
     />
   );
 }
@@ -586,7 +593,7 @@ function CellList({ view, row, index, columns, edit }: CellListProps) {
               position: column.pinned ? "sticky" : undefined,
               zIndex: column.pinned ? 1 : undefined,
               insetInlineStart: column.pinned
-                ? layout.lead + column.start
+                ? layout.pinStart + column.start
                 : undefined,
             }}
           >
@@ -864,7 +871,11 @@ function GroupHeaderRow({ handle, item, start, group, layout }: GroupRowProps) {
         className="qg-group-cell"
         role="gridcell"
         data-group-cell={group.key}
-        style={{ ...GROUP_COLUMN_STYLE, width: layout.groupWidth }}
+        style={{
+          ...GROUP_COLUMN_STYLE,
+          insetInlineStart: layout.lead,
+          width: layout.groupWidth,
+        }}
       >
         <Button
           className="qg-group-toggle"
@@ -885,7 +896,7 @@ function GroupHeaderRow({ handle, item, start, group, layout }: GroupRowProps) {
           key={column.field.key}
           column={column}
           cell={byKey.get(column.field.key)}
-          lead={layout.lead}
+          lead={layout.pinStart}
           labelled={false}
         />
       ))}
@@ -1283,6 +1294,7 @@ function GridFrame({ children, rail, keepRow, ...props }: GridFrameProps) {
     pinnedWidth: sumWidths(columns.filter((column) => column.pinned)),
     lead,
     groupWidth,
+    pinStart: lead + groupWidth,
     colspan:
       columns.length + (props.rowNumbers ? 2 : 1) + (groupWidth > 0 ? 1 : 0),
     openColumn: columns.findIndex((column) => !column.cell),
@@ -1640,7 +1652,12 @@ function GroupHeaderCell() {
       className="qg-header-cell qg-group-header-cell"
       role="columnheader"
       data-group-header=""
-      style={{ ...GROUP_COLUMN_STYLE, width: layout.groupWidth }}
+      style={{
+        ...GROUP_COLUMN_STYLE,
+        zIndex: 3,
+        insetInlineStart: layout.lead,
+        width: layout.groupWidth,
+      }}
     >
       <bdi>{format("group-column")}</bdi>
     </div>
@@ -1716,7 +1733,7 @@ function DataGridBody({ children }: DataGridBodyProps) {
           minHeight: 0,
           flex: "1 1 0%",
           scrollPaddingTop: HEADER_HEIGHT,
-          scrollPaddingInlineStart: layout.lead + layout.pinnedWidth,
+          scrollPaddingInlineStart: layout.pinStart + layout.pinnedWidth,
           scrollPaddingBottom: children ? TOTAL_ROW_HEIGHT : undefined,
         },
         children: (
@@ -1725,7 +1742,7 @@ function DataGridBody({ children }: DataGridBodyProps) {
               columns={layout.columns}
               controls={controls}
               totalWidth={layout.totalWidth}
-              lead={layout.lead}
+              lead={layout.pinStart}
               selectAll={<SelectAll />}
               leading={
                 <>
@@ -1929,6 +1946,20 @@ function toGroupStatus(group: GroupNode, context: GroupFormat): GroupStatus {
   };
 }
 
+function listGroupTotals(
+  header: GroupHeader,
+  fields: BaseFieldDef[],
+): TotalCell[] {
+  const { sums, count } = header;
+  if (!sums) {
+    return [];
+  }
+  return fields.map((field) => ({
+    field,
+    value: { sum: sums[field.key] ?? 0, rows: count },
+  }));
+}
+
 function toGridGroup(group: GroupNode, context: GroupFormat): GridGroup {
   const { format, view } = context;
   const status = toGroupStatus(group, context);
@@ -1942,12 +1973,7 @@ function toGridGroup(group: GroupNode, context: GroupFormat): GridGroup {
       view,
     ),
     count: group.header.count,
-    totals: context.totals.map((field) => ({
-      field,
-      value: group.header.sums
-        ? { sum: group.header.sums[field.key] ?? 0, rows: group.header.count }
-        : null,
-    })),
+    totals: listGroupTotals(group.header, context.totals),
     expanded: group.expanded,
   };
 }

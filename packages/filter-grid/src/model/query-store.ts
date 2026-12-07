@@ -45,18 +45,6 @@ export function normalizeQuery(
     : defaultQuery(def);
 }
 
-function resolveHistoryWrite(action: QueryAction): HistoryWrite {
-  if (action.type === "batch") {
-    return action.actions.length > 0 &&
-      action.actions.every((step) => resolveHistoryWrite(step) === "replace")
-      ? "replace"
-      : "push";
-  }
-  return action.type === "setSearch" || action.type === "clearSearch"
-    ? "replace"
-    : "push";
-}
-
 interface QueryStoreState extends EditModeState {
   historyWrite: HistoryWrite;
 }
@@ -162,7 +150,7 @@ export function createQueryStore(
       }
       const next = applyAction(def, query, action, capabilities);
       if (next !== query) {
-        change({ query: next, historyWrite: resolveHistoryWrite(action) });
+        change({ query: next, historyWrite: "push" });
       }
     },
     setLayout: (layout, historyWrite = "push") => {

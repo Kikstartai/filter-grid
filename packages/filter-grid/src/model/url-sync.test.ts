@@ -75,10 +75,10 @@ describe("createUrlSync", () => {
     ]);
   });
 
-  test("the search is written as a replace", () => {
+  test("the search is written as a push, like a typed filter", () => {
     const { store, written } = createHarness();
     store.dispatch({ type: "setSearch", value: "acme" });
-    expect(written.map((item) => item.history)).toEqual(["replace"]);
+    expect(written.map((item) => item.history)).toEqual(["push"]);
   });
 
   test("the URL catching up with the store is an echo: nothing is replaced or written", () => {

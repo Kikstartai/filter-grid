@@ -181,7 +181,9 @@ test("URL history", async ({ page }) => {
   await expect(page).toHaveURL(/q=lerato/);
   await search(page, "lerato mok");
   await expect(page).toHaveURL(/q=lerato\+mok$/);
-  expect(await page.evaluate(() => history.length)).toBe(before);
+  expect(await page.evaluate(() => history.length)).toBe(before + 2);
+  await page.goBack();
+  await expect(page).toHaveURL(/q=lerato\+mokoena$/);
 
   await open(page, "/");
   await page.locator('a[href="/orders?layout=board"]').first().click();

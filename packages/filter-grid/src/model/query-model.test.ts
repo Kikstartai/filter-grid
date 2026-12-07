@@ -344,7 +344,7 @@ describe("the memory source", () => {
 });
 
 describe("the store and browser history", () => {
-  test("a filter, sort or layout change asks for a new history entry", () => {
+  test("a filter, search, sort or layout change asks for a new history entry", () => {
     const store = createQueryStore(TEST_DEF, MEMORY, BASE);
     expect(store.getHistoryWrite()).toBe("replace");
     store.dispatch({
@@ -353,11 +353,11 @@ describe("the store and browser history", () => {
     });
     expect(store.getHistoryWrite()).toBe("push");
     store.dispatch({ type: "setSearch", value: "abc" });
-    expect(store.getHistoryWrite()).toBe("replace");
+    expect(store.getHistoryWrite()).toBe("push");
     store.setLayout("list");
     expect(store.getHistoryWrite()).toBe("push");
     store.dispatch({ type: "clearSearch" });
-    expect(store.getHistoryWrite()).toBe("replace");
+    expect(store.getHistoryWrite()).toBe("push");
     store.dispatch({ type: "reset" });
     expect(store.getHistoryWrite()).toBe("push");
   });
@@ -395,7 +395,7 @@ describe("the store and browser history", () => {
       actions: [{ type: "setSearch", value: "abc" }],
     });
     expect(emitted).toBe(2);
-    expect(store.getHistoryWrite()).toBe("replace");
+    expect(store.getHistoryWrite()).toBe("push");
     store.dispatch({ type: "batch", actions: [] });
     expect(emitted).toBe(2);
   });

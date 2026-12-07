@@ -2,12 +2,15 @@ import type { Page } from "@playwright/test";
 
 import {
   expect,
+  expectCount,
   filterPanel,
   groupButton,
   openGrid,
+  ORDERS_ROWS_PATH,
   pills,
   sortButton,
   test,
+  watchUrl,
 } from "./fixtures";
 
 const pill = (page: Page, field: string) =>
@@ -435,5 +438,42 @@ test.describe("one clear button and a square header ring", () => {
     expect(ring.width).toBeGreaterThan(0);
     expect(ring.offset).toBeLessThan(0);
     expect(ring.radius).toBe("0px");
+  });
+});
+
+test.describe("search as you type", () => {
+  test("a pause applies the search with one rows request, and Back removes it whole", async ({
+    page,
+  }) => {
+    await openGrid(page, "/orders");
+    await page.waitForLoadState("networkidle");
+    const watched = await watchUrl(page, ORDERS_ROWS_PATH);
+    const input = page.locator('[data-filter="search"]');
+    await input.click();
+    await input.pressSequentially("mokini mandla", { delay: 40 });
+    await expectCount(page, 102);
+    await expect(page).toHaveURL(/[?&]q=mokini(\+|%20)mandla/);
+    await page.waitForLoadState("networkidle");
+    expect(watched.rows).toHaveLength(1);
+    expect(await watched.changes()).toHaveLength(1);
+    await page.goBack();
+    await expect(page).not.toHaveURL(/[?&]q=/);
+    await expect(input).toHaveValue("");
+  });
+
+  test("a search too short shows the hint and sends nothing, and emptying the box clears at once", async ({
+    page,
+  }) => {
+    await openGrid(page, "/orders?q=mokini");
+    await page.waitForLoadState("networkidle");
+    const watched = await watchUrl(page, ORDERS_ROWS_PATH);
+    const input = page.locator('[data-filter="search"]');
+    await input.fill("");
+    await expect(page).not.toHaveURL(/[?&]q=/);
+    await input.pressSequentially("m");
+    await expect(page.locator("[data-search-hint]")).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    expect(watched.rows).toHaveLength(1);
+    await expect(page).not.toHaveURL(/[?&]q=/);
   });
 });

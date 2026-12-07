@@ -63,79 +63,79 @@ export interface FilterSidebarProps {
   children: ReactNode;
 }
 
-// Beside the content on a wide screen, pushing it over, its open state remembered; a drawer from the start edge below the breakpoint.
+// Beside the content on a wide screen, pushing it over, its open state remembered; a drawer from the start edge below the breakpoint. Both roots stay mounted, so crossing the breakpoint never remounts the content.
 export function FilterSidebar({
   defaultOpen = true,
   children,
 }: FilterSidebarProps) {
   const mode = useSidebarMode();
   const sidebar = useSidebarState();
-  if (mode === "drawer") {
-    return (
-      <SidebarModeContext value="drawer">
-        <Drawer side="start">{children}</Drawer>
-      </SidebarModeContext>
-    );
+  return (
+    <SidebarModeContext value={mode}>
+      <Drawer side="start">
+        <Collapsible
+          className="qg-sidebar-root"
+          open={sidebar.open ?? defaultOpen}
+          onOpenChange={(open: boolean) => sidebar.setOpen(open)}
+        >
+          {children}
+        </Collapsible>
+      </Drawer>
+    </SidebarModeContext>
+  );
+}
+
+function ActiveCount() {
+  const query = useQueryState();
+  const count = query.filters.length;
+  if (count === 0) {
+    return null;
   }
   return (
-    <SidebarModeContext value="panel">
-      <Collapsible
-        className="qg-sidebar-root"
-        open={sidebar.open ?? defaultOpen}
-        onOpenChange={(open: boolean) => sidebar.setOpen(open)}
-      >
-        {children}
-      </Collapsible>
-    </SidebarModeContext>
+    <bdi className="qg-count-pill" data-sidebar-active={count}>
+      {count}
+    </bdi>
   );
 }
 
 function ToggleContent() {
   const format = useFormat();
-  const query = useQueryState();
-  const count = query.filters.length;
   return (
     <>
       <SlidersIcon />
       <bdi>{format("filters")}</bdi>
-      <span
-        className="qg-count-pill"
-        data-sidebar-active={count}
-        hidden={count === 0}
-      >
-        {count}
-      </span>
+      <ActiveCount />
     </>
   );
 }
 
+// Both triggers are in the server HTML and the stylesheet shows the one for the width, so hydration never replaces the button.
 export function FilterSidebarToggle() {
   const format = useFormat();
-  const mode = use(SidebarModeContext);
   const query = useQueryState();
   const label = format("filters-active", { count: query.filters.length });
   const active = query.filters.length > 0 ? "" : undefined;
-  if (mode === "drawer") {
-    return (
-      <DrawerTrigger
-        className="qg-toolbar-button"
+  return (
+    <>
+      <CollapsibleTrigger
+        className="qg-toolbar-button qg-sidebar-toggle"
         aria-description={label}
         data-part="filter-sidebar-trigger"
+        data-sidebar-toggle="panel"
+        data-active={active}
+      >
+        <ToggleContent />
+      </CollapsibleTrigger>
+      <DrawerTrigger
+        className="qg-toolbar-button qg-sidebar-toggle"
+        aria-description={label}
+        data-part="filter-sidebar-trigger"
+        data-sidebar-toggle="drawer"
         data-active={active}
       >
         <ToggleContent />
       </DrawerTrigger>
-    );
-  }
-  return (
-    <CollapsibleTrigger
-      className="qg-toolbar-button"
-      aria-description={label}
-      data-part="filter-sidebar-trigger"
-      data-active={active}
-    >
-      <ToggleContent />
-    </CollapsibleTrigger>
+    </>
   );
 }
 
@@ -305,12 +305,15 @@ export interface FilterSidebarLayoutProps {
   children: ReactNode;
 }
 
-export function FilterSidebarLayout({ children }: FilterSidebarLayoutProps) {
+interface SidebarPanelProps {
+  mode: SidebarMode;
+}
+
+function SidebarPanel({ mode }: SidebarPanelProps) {
   const format = useFormat();
-  const mode = use(SidebarModeContext);
   if (mode === "drawer") {
     return (
-      <div className="qg-sidebar-layout">
+      <>
         <DrawerBackdrop className="qg-drawer-backdrop" />
         <DrawerContent
           className="qg-drawer qg-sidebar"
@@ -318,20 +321,26 @@ export function FilterSidebarLayout({ children }: FilterSidebarLayoutProps) {
         >
           <SidebarBody mode={mode} />
         </DrawerContent>
-        <div className="qg-sidebar-content">{children}</div>
-      </div>
+      </>
     );
   }
   return (
+    <CollapsiblePanel
+      className="qg-sidebar"
+      render={<aside />}
+      aria-label={format("filters")}
+      data-part="filter-sidebar"
+    >
+      <SidebarBody mode={mode} />
+    </CollapsiblePanel>
+  );
+}
+
+export function FilterSidebarLayout({ children }: FilterSidebarLayoutProps) {
+  const mode = use(SidebarModeContext);
+  return (
     <div className="qg-sidebar-layout">
-      <CollapsiblePanel
-        className="qg-sidebar"
-        render={<aside />}
-        aria-label={format("filters")}
-        data-part="filter-sidebar"
-      >
-        <SidebarBody mode={mode} />
-      </CollapsiblePanel>
+      <SidebarPanel mode={mode} />
       <div className="qg-sidebar-content">{children}</div>
     </div>
   );

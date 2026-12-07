@@ -254,9 +254,7 @@ function OpMenu({
               title={item.disabled ? (item.reason ?? undefined) : undefined}
               data-option={item.op}
             >
-              <MenuItemIndicator>
-                <span aria-hidden="true">✓</span>
-              </MenuItemIndicator>
+              <MenuItemIndicator />
               <span className="qg-menu-item-text">
                 <bdi>{formatOpLabel(format, field, item.op)}</bdi>
                 <OpReason item={item} />

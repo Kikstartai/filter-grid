@@ -130,6 +130,13 @@ describe("the bound filter containers", () => {
       "f.status.in=open&f.region.in=north",
     );
     expect(two).toContain('aria-description="Filters, 2 active"');
+    const none = render(
+      <FilterSidebar>
+        <FilterSidebarToggle />
+      </FilterSidebar>,
+      "",
+    );
+    expect(none).not.toContain("data-sidebar-active");
   });
 });
 

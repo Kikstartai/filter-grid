@@ -172,9 +172,7 @@ export function SortMenu() {
                   disabled={!availability.sorts.includes(field.key)}
                   data-sort-entry={value}
                 >
-                  <MenuItemIndicator>
-                    <span aria-hidden="true">✓</span>
-                  </MenuItemIndicator>
+                  <MenuItemIndicator />
                   <bdi className="qg-menu-item-text">
                     {formatSortEntry(format, def, sort)}
                   </bdi>
@@ -188,7 +186,14 @@ export function SortMenu() {
   );
 }
 
-const NO_GROUP = "";
+const GROUP_PREFIX = "group:";
+const THEN_PREFIX = "then:";
+
+// Menu items are keyed by value across the whole menu, so each level's values carry their own prefix.
+function readLevel(value: string, prefix: string): string | null {
+  const key = value.slice(prefix.length);
+  return key === "" ? null : key;
+}
 
 interface ThenGroupMenuProps {
   lead: string | null;
@@ -209,32 +214,28 @@ function ThenGroupMenu({ lead, second }: ThenGroupMenuProps) {
     <>
       <MenuSeparator />
       <MenuRadioGroup
-        value={second ?? NO_GROUP}
+        value={THEN_PREFIX + (second ?? "")}
         onValueChange={(value: string) =>
           dispatch({
             type: "setSubgroup",
-            field: value === NO_GROUP ? null : value,
+            field: readLevel(value, THEN_PREFIX),
           })
         }
       >
         <MenuGroupLabel>{format("then-by")}</MenuGroupLabel>
-        <MenuRadioItem value={NO_GROUP} closeOnSelect data-subgroup-entry="">
-          <MenuItemIndicator>
-            <span aria-hidden="true">✓</span>
-          </MenuItemIndicator>
+        <MenuRadioItem value={THEN_PREFIX} closeOnSelect data-subgroup-entry="">
+          <MenuItemIndicator />
           <bdi className="qg-menu-item-text">{format("group-none")}</bdi>
         </MenuRadioItem>
         {fields.map((key) => (
           <MenuRadioItem
             key={key}
-            value={key}
+            value={THEN_PREFIX + key}
             disabled={!availability.subgroups.includes(key) && second !== key}
             closeOnSelect
             data-subgroup-entry={key}
           >
-            <MenuItemIndicator>
-              <span aria-hidden="true">✓</span>
-            </MenuItemIndicator>
+            <MenuItemIndicator />
             <bdi className="qg-menu-item-text">{getFieldLabel(def, key)}</bdi>
           </MenuRadioItem>
         ))}
@@ -272,32 +273,28 @@ function GroupButton() {
       </MenuTrigger>
       <MenuContent align="start" data-part="group-menu">
         <MenuRadioGroup
-          value={lead ?? NO_GROUP}
+          value={GROUP_PREFIX + (lead ?? "")}
           onValueChange={(value: string) =>
             dispatch({
               type: "setGroup",
-              field: value === NO_GROUP ? null : value,
+              field: readLevel(value, GROUP_PREFIX),
             })
           }
         >
           <MenuGroupLabel>{format("group-by")}</MenuGroupLabel>
-          <MenuRadioItem value={NO_GROUP} closeOnSelect data-group-entry="">
-            <MenuItemIndicator>
-              <span aria-hidden="true">✓</span>
-            </MenuItemIndicator>
+          <MenuRadioItem value={GROUP_PREFIX} closeOnSelect data-group-entry="">
+            <MenuItemIndicator />
             <bdi className="qg-menu-item-text">{format("group-none")}</bdi>
           </MenuRadioItem>
           {capabilities.groupFields.map((key) => (
             <MenuRadioItem
               key={key}
-              value={key}
+              value={GROUP_PREFIX + key}
               disabled={!availability.groups.includes(key) && lead !== key}
               closeOnSelect
               data-group-entry={key}
             >
-              <MenuItemIndicator>
-                <span aria-hidden="true">✓</span>
-              </MenuItemIndicator>
+              <MenuItemIndicator />
               <bdi className="qg-menu-item-text">{getFieldLabel(def, key)}</bdi>
             </MenuRadioItem>
           ))}

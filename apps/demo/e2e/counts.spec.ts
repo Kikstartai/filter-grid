@@ -9,11 +9,8 @@ import {
   texts,
   total,
   urlPath,
+  digits,
 } from "./fixtures";
-
-function digits(text: string): number {
-  return Number(text.replace(/\D/g, ""));
-}
 
 test("the default and Paid counts are exact, and facet counts and totals run live", async ({
   page,

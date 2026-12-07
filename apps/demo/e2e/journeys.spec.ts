@@ -7,6 +7,7 @@ import {
   bar,
   countValue,
   expect,
+  expectCount,
   loaded,
   openGrid,
   pick,
@@ -33,7 +34,7 @@ test.describe("orders, with every operation running live", () => {
     await openGrid(page, "/orders");
     await pick(page, "status_code", "paid");
     const rows = await apiCount("f.status_code.in=paid");
-    await expect(countValue(page)).toHaveAttribute("data-count", String(rows));
+    await expectCount(page, rows);
     await expect(loaded(page)).toBeVisible();
     const statuses = await page
       .locator(".qg-cell[data-field=status_code]")
@@ -62,10 +63,7 @@ test.describe("orders, with every operation running live", () => {
     await value.press("Enter");
     await expect(page).toHaveURL(/f\.total\.neq=100000/);
     await expect(page.locator('[data-chip="filter:total:neq"]')).toBeVisible();
-    await expect(countValue(page)).toHaveAttribute(
-      "data-count",
-      String(await apiCount("f.total.neq=100000")),
-    );
+    await expectCount(page, await apiCount("f.total.neq=100000"));
     await expect(page.locator("[data-feed-state=error]")).toHaveCount(0);
   });
 
@@ -99,10 +97,7 @@ test.describe("orders, with every operation running live", () => {
     expect(await apiRows("f.total.neq=100000&limit=5")).toHaveLength(5);
     await openGrid(page, "/orders?f.total.neq=100000");
     await expect(page.locator('[data-chip="filter:total:neq"]')).toBeVisible();
-    await expect(countValue(page)).toHaveAttribute(
-      "data-count",
-      String(await apiCount("f.total.neq=100000")),
-    );
+    await expectCount(page, await apiCount("f.total.neq=100000"));
     await expect(page.getByText("Application error")).toHaveCount(0);
 
     await timeOutFilter(page, "note");

@@ -12,6 +12,7 @@ import {
   openGrid,
   test,
   texts,
+  digits,
 } from "./fixtures";
 
 const NARROW = "f.status_code.in=failed&f.channel.in=phone";
@@ -184,7 +185,7 @@ test.describe("selection for bulk actions", () => {
     await expect(matching).toContainText(
       /All [\d\s.,]+ rows that match are selected/,
     );
-    expect(Number((await matching.textContent())?.replace(/\D/g, ""))).toBe(
+    expect(digits((await matching.textContent()) ?? "")).toBe(
       await apiCount("f.region.in=gauteng"),
     );
     await expect(page.locator("[data-bulk-action]")).toHaveAttribute(
@@ -558,9 +559,6 @@ test.describe("ready-made cells", () => {
 });
 
 test.describe("the memory grid", () => {
-  const digits = (text: string | null) =>
-    Number((text ?? "").replace(/\D/g, ""));
-
   test("the labels facet counts each label by the rows that carry it", async ({
     page,
   }) => {
@@ -568,7 +566,7 @@ test.describe("the memory grid", () => {
     const labels = page.locator('[data-part=facet-panel][aria-label="Labels"]');
     const bug = labels.locator('[data-facet="bug"] [data-facet-count]');
     await expect(bug).toHaveText(/\d/);
-    const counted = digits(await bug.textContent());
+    const counted = digits((await bug.textContent()) ?? "");
     expect(counted).toBeGreaterThan(0);
     await openGrid(page, "/memory?f.labels.in=bug");
     await expect(page.locator("[data-count]")).toHaveAttribute(

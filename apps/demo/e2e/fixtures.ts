@@ -94,6 +94,10 @@ export async function search(page: Page, text: string) {
   await input.press("Enter");
 }
 
+export function digits(text: string): number {
+  return Number(text.replace(/\D/g, ""));
+}
+
 export async function expectCount(page: Page, count: number) {
   await expect(countValue(page)).toHaveAttribute("data-count", String(count));
 }

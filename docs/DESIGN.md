@@ -90,7 +90,7 @@ The one interface between the stores and the data. The stores and the React adap
 
 ### Store
 
-Where a query becomes live data. Stores are plain objects outside React, so the core works in any framework, with one-way flow: action → store → derived stores → layout, and store → URL. A navigation (Back, Forward, a link, a pasted URL) comes in as an action like any other, and nothing writes back.
+Where a query becomes live data. Stores are plain objects outside React, so the core works in any framework, with one-way flow: action → store → derived stores → layout, and store → URL. A navigation (Back, Forward, a link, a pasted URL) is a user's act too: it enters the store as one guarded `replace` (the whole query, layout and Edit mode, checked by `normalizeQuery`), and nothing writes back. Reason it is not a `QueryAction`: an action is a change to the current query and is ignored in Edit mode, while a navigation carries a whole state, sets the layout and Edit mode too, must work in Edit mode (Back is how drafts are discarded), and falls back to the default query where an action that fails is dropped.
 
 ```mermaid
 flowchart TB

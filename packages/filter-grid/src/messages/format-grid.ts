@@ -285,9 +285,15 @@ function formatPillValue(
       return op;
     case "between":
       return format("pill-pair", {
-        min: min ?? "",
-        max: max ?? "",
-        ends: min === null ? "max" : max === null ? "min" : "both",
+        opCode,
+        op,
+        min: min ?? format("chip-open-end"),
+        max: max ?? format("chip-open-end"),
+        range: format("pill-range", {
+          min: min ?? "",
+          max: max ?? "",
+          ends: min === null ? "max" : max === null ? "min" : "both",
+        }),
       });
     case "period":
       return chip.preset ? format(`date-presets.${chip.preset}`) : op;
@@ -300,12 +306,13 @@ function formatPillValue(
 export function formatPill(
   format: Format,
   def: BaseGridDef,
-  chip: FieldChip,
+  chips: FieldChip[],
+  label: string,
 ): string {
-  return format("pill", {
-    label: formatSortLabel(format, def, chip.field),
-    value: formatPillValue(format, def, chip),
-  });
+  const value = chips
+    .map((chip) => formatPillValue(format, def, chip))
+    .reduce((first, rest) => format("pill-joined", { first, rest }));
+  return format("pill", { label, value });
 }
 
 export function formatSortEntry(

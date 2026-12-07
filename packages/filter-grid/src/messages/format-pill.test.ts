@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { listFilterChips, type FieldChip } from "../model/chips.ts";
+import { getFieldLabel } from "../model/grid-def.ts";
 import { TEST_DEF, TEST_FORMAT } from "../model/grid-def.fixture.ts";
 import { defaultQuery } from "../model/query-actions.ts";
 import type { Filter } from "../model/query-state.ts";
@@ -16,7 +17,12 @@ function pillOf(filter: Filter): string {
     { ...defaultQuery(TEST_DEF), filters: [filter] },
     TEST_FORMAT,
   );
-  return formatPill(format, TEST_DEF, chip as FieldChip);
+  return formatPill(
+    format,
+    TEST_DEF,
+    [chip as FieldChip],
+    getFieldLabel(TEST_DEF, filter.field),
+  );
 }
 
 describe("a pill's text", () => {
@@ -48,6 +54,31 @@ describe("a pill's text", () => {
     expect(
       pillOf({ field: "number", op: "between", min: null, max: "9" }),
     ).toBe("Number: up to 9");
+    expect(
+      pillOf({ field: "number", op: "not_between", min: "2", max: "9" }),
+    ).toBe("Number: not between 2 – 9");
+    expect(
+      pillOf({ field: "number", op: "not_between", min: null, max: "9" }),
+    ).toBe("Number: not between … – 9");
+  });
+});
+
+describe("a field with two filters", () => {
+  test("its one pill reads both", () => {
+    const chips = listFilterChips(
+      TEST_DEF,
+      {
+        ...defaultQuery(TEST_DEF),
+        filters: [
+          { field: "number", op: "gt", value: "2" },
+          { field: "number", op: "neq", value: "5" },
+        ],
+      },
+      TEST_FORMAT,
+    ).filter((chip): chip is FieldChip => chip.type === "filter");
+    expect(formatPill(format, TEST_DEF, chips, "Number")).toMatch(
+      /^Number: .+ 2, .+ 5$/,
+    );
   });
 });
 

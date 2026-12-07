@@ -25,7 +25,7 @@ export interface ColumnResizer {
     el: HTMLElement,
     event: KeyboardEvent,
     column: ResizedColumn,
-  ) => boolean;
+  ) => void;
   blur: () => void;
   stop: () => void;
 }
@@ -61,16 +61,15 @@ export function createColumnResizer(resize: ColumnResize): ColumnResizer {
       if (event.key === "Escape" && keys) {
         resize(key, cancelResize(keys));
         keys = null;
-        return true;
+        return;
       }
       const next = stepWidth(width, event.key, event.shiftKey, isRTL(el));
       if (next === width) {
-        return false;
+        return;
       }
       event.preventDefault();
       keys ??= beginResize(key, width);
       resize(key, next);
-      return true;
     },
     blur: () => {
       keys = null;

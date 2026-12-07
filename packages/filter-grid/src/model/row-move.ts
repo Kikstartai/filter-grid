@@ -267,9 +267,7 @@ export async function reorderHeldRow(
       source.reorderRow(await planRowMove(def, source, rows.getState(), move)),
     );
   } catch (error) {
-    if (isStaleAfterRefusal(true, error)) {
-      rows.reload();
-    }
+    rows.reload();
     throw error;
   }
   if (isMoveCursorStale(def, rows.getState(), changed, move.id)) {

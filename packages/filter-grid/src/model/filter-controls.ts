@@ -15,16 +15,11 @@ import {
   seedGridFilter,
   type GridFilter,
 } from "./grid-filters.ts";
-import { resolveFilterType } from "./operators.ts";
+import { isListField } from "./operators.ts";
 import type { QueryAction } from "./query-actions.ts";
 import { buildFieldOptionsQuery, selectOptions } from "./query-object.ts";
 import { TEXT_MAX_LENGTH } from "./query-state.ts";
 import { isValidSearchValue } from "./query-validate.ts";
-
-export function isListField(field: BaseFieldDef): boolean {
-  const filterType = resolveFilterType(field);
-  return filterType === "choice" || filterType === "array";
-}
 
 // A combobox searches; a select lists. The def's control picks between them where the field could take either.
 export function isLookupField(
@@ -103,15 +98,17 @@ export interface ShownFilters {
   dropping: string[];
 }
 
-export function listUnparkedFilters(offered: GridFilter[]): string[] {
+function listUnparkedFilters(offered: GridFilter[]): string[] {
   return offered.filter((item) => !item.parked).map((item) => item.field);
+}
+
+function listRequiredFilters(offered: GridFilter[]): string[] {
+  return offered.filter((item) => item.required).map((item) => item.field);
 }
 
 // Shown: the user's pick, or every unparked filter, with each required and each active filter kept in view unless it is on its way out.
 export function listShownFilters(state: ShownFilters): string[] {
-  const required = state.offered
-    .filter((item) => item.required)
-    .map((item) => item.field);
+  const required = listRequiredFilters(state.offered);
   return resolveShownFilters(
     state.offered.map((item) => item.field),
     state.picked ?? listUnparkedFilters(state.offered),
@@ -119,6 +116,20 @@ export function listShownFilters(state: ShownFilters): string[] {
       (key) => !state.dropping.includes(key),
     ),
   );
+}
+
+// A filter on its way out leaves that list once its value has gone, and a filter shown outside the pick, from a URL or a chip, joins the pick so it stays in view after its value goes.
+export function normalizeShownFilters(state: ShownFilters): ShownFilters {
+  const kept = state.dropping.filter((key) => state.active.includes(key));
+  const next =
+    kept.length === state.dropping.length
+      ? state
+      : { ...state, dropping: kept };
+  const shown = listShownFilters(next);
+  const base = next.picked ?? listUnparkedFilters(next.offered);
+  return shown.some((key) => !base.includes(key))
+    ? { ...next, picked: shown }
+    : next;
 }
 
 export interface ShownChange {
@@ -136,9 +147,7 @@ export function planShownChange(
   editing: boolean,
 ): ShownChange {
   const shown = listShownFilters(state);
-  const required = state.offered
-    .filter((item) => item.required)
-    .map((item) => item.field);
+  const required = listRequiredFilters(state.offered);
   const kept = [...next, ...required.filter((key) => !next.includes(key))];
   const removed = editing
     ? []
@@ -167,10 +176,12 @@ export function planShownChange(
 // Options the browser already holds are matched by the rule every source matches by.
 export function listLocalOptions(
   field: BaseFieldDef,
-  options: FieldOption[],
   text: string,
 ): FieldOption[] {
-  return selectOptions(buildFieldOptionsQuery(field, { query: text }), options);
+  return selectOptions(
+    buildFieldOptionsQuery(field, { query: text }),
+    field.options ?? [],
+  );
 }
 
 // What a submitted search box does: an empty one clears the search, a valid one sets it trimmed, and any other is refused until it is corrected.

@@ -64,9 +64,8 @@ export function normalizeQuery(
 
 function resolveHistoryWrite(action: QueryAction): HistoryWrite {
   if (action.type === "batch") {
-    return action.actions.every(
-      (step) => resolveHistoryWrite(step) === "replace",
-    ) && action.actions.length > 0
+    return action.actions.length > 0 &&
+      action.actions.every((step) => resolveHistoryWrite(step) === "replace")
       ? "replace"
       : "push";
   }

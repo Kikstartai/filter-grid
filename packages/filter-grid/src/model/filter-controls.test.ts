@@ -236,12 +236,14 @@ describe("the browser's own inputs", () => {
       { value: "l", label: "Lima" },
     ];
     const field: BaseFieldDef = { ...fieldOf("status"), options };
-    expect(
-      listLocalOptions(field, options, "").map((item) => item.value),
-    ).toEqual(["a", "l", "z"]);
-    expect(
-      listLocalOptions(field, options, "li").map((item) => item.value),
-    ).toEqual(["l"]);
+    expect(listLocalOptions(field, "").map((item) => item.value)).toEqual([
+      "a",
+      "l",
+      "z",
+    ]);
+    expect(listLocalOptions(field, "li").map((item) => item.value)).toEqual([
+      "l",
+    ]);
     const yesNo: BaseFieldDef = {
       key: "paid",
       label: "Paid",
@@ -251,7 +253,7 @@ describe("the browser's own inputs", () => {
         { value: "false", label: "No" },
       ],
     };
-    expect(listLocalOptions(yesNo, yesNo.options!, "ye")).toEqual([
+    expect(listLocalOptions(yesNo, "ye")).toEqual([
       { value: "true", label: "Yes" },
     ]);
   });

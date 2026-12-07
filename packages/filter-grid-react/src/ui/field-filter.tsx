@@ -1033,7 +1033,7 @@ function LookupFieldFilter({ field, def: filterDef }: FieldFilterProps) {
       {...bound}
       loadOptions={(text, signal) =>
         local
-          ? Promise.resolve(listLocalOptions(listed, local, text))
+          ? Promise.resolve(listLocalOptions(listed, text))
           : loadOptions(field.key, text, signal)
       }
       valueLabels={Object.fromEntries(

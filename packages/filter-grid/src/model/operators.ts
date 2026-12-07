@@ -177,6 +177,10 @@ export function isLiteralOp(field: BaseFieldDef, op: FilterOp): boolean {
 
 // A set field takes its value as a one-item list; every other filter type takes equals, the operator its equality index answers.
 export function resolveGroupOp(field: BaseFieldDef): "in" | "eq" {
+  return isListField(field) ? "in" : "eq";
+}
+
+export function isListField(field: BaseFieldDef): boolean {
   const filterType = resolveFilterType(field);
-  return filterType === "choice" || filterType === "array" ? "in" : "eq";
+  return filterType === "choice" || filterType === "array";
 }

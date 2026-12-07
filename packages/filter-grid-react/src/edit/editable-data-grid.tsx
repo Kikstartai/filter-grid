@@ -96,10 +96,12 @@ function preloadEditing(): void {
 }
 
 function useEditAvailability(): EditAvailability {
-  const query = useQueryState();
+  const { query } = useFilterGridState();
   const layout = useGridLayout();
-  const editable = useEditable();
-  return resolveEditAvailability({ query, layout }, editable.length > 0);
+  const editable = useEditable().length > 0;
+  return useStoreValue(query.subscribe, () =>
+    resolveEditAvailability({ query: query.getQuery(), layout }, editable),
+  );
 }
 
 function useOpenSession(

@@ -353,7 +353,6 @@ export {
   buildGroupsQuery,
   buildLaneCountsQuery,
   buildLaneRowsQuery,
-  buildFieldOptionsQuery,
   buildOptionsQuery,
   buildRowsQuery,
   buildTotalsQuery,
@@ -430,7 +429,6 @@ export {
   SEARCH_MAX_LENGTH,
   SEARCH_MIN_LENGTH,
   validateQueryValues,
-  validateFilterCount,
   UUID,
 } from "./model/query-validate.ts";
 export {
@@ -464,7 +462,6 @@ export {
 export {
   createMoveQueue,
   isMoveCursorStale,
-  isStaleAfterRefusal,
   listLaneWrites,
   normalizeMoveId,
   normalizeRowMove,
@@ -576,16 +573,14 @@ export {
 } from "./model/grid-filters.ts";
 export {
   isFilterOffered,
-  isListField,
   isLookupField,
   listLocalOptions,
   listOfferedFilters,
   listShownFilters,
-  listUnparkedFilters,
+  normalizeShownFilters,
   normalizeSearchInput,
   normalizeTextInput,
   planShownChange,
-  resolveShownFilters,
   toggleShownFilter,
   type FilterSource,
   type ShownChange,

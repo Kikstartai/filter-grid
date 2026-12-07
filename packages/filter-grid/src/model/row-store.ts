@@ -79,8 +79,7 @@ export function createRowStore(
   const begin = createAbortable();
   const insertedIds = new Set<string>();
   let following = false;
-  let started = false;
-  let stale = false;
+  let stale = !initialPage;
 
   const set = (patch: Partial<RowsState>) =>
     store.set({ ...store.get(), ...patch });
@@ -174,9 +173,7 @@ export function createRowStore(
   const start = () => {
     following = true;
     const stopFollowing = queryStore.subscribe(follow);
-    const first = !started;
-    started = true;
-    if ((first && !initialPage) || stale) {
+    if (stale) {
       restart();
     } else {
       follow();

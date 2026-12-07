@@ -12,12 +12,14 @@ import {
 import { useState, type FormEvent, type ReactNode } from "react";
 
 import {
+  flipDirection,
   getField,
   getFieldLabel,
   listFilteredFields,
   listShownFilters,
   listSortableFields,
-  listUnparkedFilters,
+  listOfferedFilters,
+  normalizeShownFilters,
   normalizeSearchInput,
   planShownChange,
   resolveSortType,
@@ -49,7 +51,7 @@ import {
 } from "../provider/filter-grid-hooks.ts";
 import { AddFilterMenu } from "./add-filter-menu.tsx";
 import { CombineToggle } from "./combine-toggle.tsx";
-import { FieldFilter, useOfferedFilters } from "./field-filter.tsx";
+import { FieldFilter } from "./field-filter.tsx";
 import { FieldFrame, toReachableState } from "./field-frame.tsx";
 import type { ControlOption, ControlState } from "./fields.ts";
 import { ArrowDownIcon, ArrowUpIcon, XIcon } from "./icons.tsx";
@@ -134,9 +136,7 @@ function ThenBy({
           data-sort-then={sort.field}
           data-direction={sort.direction}
           disabled={disabled}
-          onClick={() =>
-            onSortAdd(sort.field, sort.direction === "desc" ? "asc" : "desc")
-          }
+          onClick={() => onSortAdd(sort.field, flipDirection(sort.direction))}
         >
           <DirectionIcon direction={sort.direction} />
         </Button>
@@ -661,21 +661,24 @@ export function DefaultFilters() {
   const { def, source } = useFilterGridMeta();
   const query = useQueryState();
   const { dispatch } = useFilterGridActions();
-  const filterDefs = Object.values(useOfferedFilters());
+  const filterDefs = listOfferedFilters(def, source);
   const [picked, setPicked] = useState<string[] | null>(null);
   const [dropping, setDropping] = useState<string[]>([]);
   const editing = useEditMode();
-  const active = listFilteredFields(query);
-  if (dropping.some((key) => !active.includes(key))) {
-    setDropping(dropping.filter((key) => active.includes(key)));
+  const state = normalizeShownFilters({
+    offered: filterDefs,
+    picked,
+    active: listFilteredFields(query),
+    dropping,
+  });
+  if (state.dropping !== dropping) {
+    setDropping(state.dropping);
+  }
+  if (state.picked !== picked) {
+    setPicked(state.picked);
   }
   const byName = new Map(filterDefs.map((item) => [item.field, item]));
-  const state = { offered: filterDefs, picked, active, dropping };
   const shown = listShownFilters(state);
-  const base = picked ?? listUnparkedFilters(filterDefs);
-  if (shown.some((key) => !base.includes(key))) {
-    setPicked(shown);
-  }
   const changeShown = (next: string[]) => {
     const change = planShownChange(
       def,

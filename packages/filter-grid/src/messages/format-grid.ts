@@ -13,6 +13,7 @@ import {
 import {
   getFilterValueType,
   isFilterOp,
+  listFixedValues,
   resolveFilterType,
   type FilterOp,
 } from "../model/operators.ts";
@@ -57,10 +58,12 @@ export function withBooleanOptions(
   if (field.type !== "boolean" || field.options) {
     return field;
   }
-  const options: FieldOption[] = ["true", "false"].map((value) => ({
-    value,
-    label: formatBoolean(format, value),
-  }));
+  const options: FieldOption[] = (listFixedValues(field) ?? []).map(
+    (value) => ({
+      value,
+      label: formatBoolean(format, value),
+    }),
+  );
   return { ...field, options };
 }
 

@@ -53,7 +53,6 @@ export {
   type ResizedColumn,
 } from "./ui/column-resize.ts";
 export {
-  CARD_ESTIMATE,
   type CardVirtualizer,
   type CardWindow,
   createCardVirtualizer,

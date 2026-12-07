@@ -61,7 +61,6 @@ export interface BaseFieldDef {
   wrap?: boolean;
   render?: FieldRender;
   tones?: Record<string, FieldTone>;
-  sortable?: boolean;
 }
 
 export const FILTER_CONTROLS = [
@@ -74,7 +73,7 @@ export const FILTER_CONTROLS = [
 
 export type FilterControl = (typeof FILTER_CONTROLS)[number];
 
-export interface FilterEntryDef {
+export interface FilterDef {
   field: string;
   label?: string;
   control?: FilterControl;
@@ -84,9 +83,7 @@ export interface FilterEntryDef {
   initialValues?: string[];
 }
 
-export type FilterEntry = string | FilterEntryDef;
-
-export interface SortState {
+export interface Sort {
   field: string;
   direction: SortDirection;
 }
@@ -94,8 +91,9 @@ export interface SortState {
 export interface BaseGridDef<F extends BaseFieldDef = BaseFieldDef> {
   id: string;
   fields: F[];
-  filters?: FilterEntry[];
-  defaultSort: SortState[];
+  filters?: (string | FilterDef)[];
+  sorts?: string[];
+  defaultSort: Sort[];
   laneField?: string;
   totalFields?: string[];
   searchFields?: string[];
@@ -247,7 +245,7 @@ export function hasFixedValues(field: BaseFieldDef): boolean {
   return field.options !== undefined || field.type === "boolean";
 }
 
-export function isSameSort(a: SortState[], b: SortState[]): boolean {
+export function isSameSort(a: Sort[], b: Sort[]): boolean {
   return (
     a.length === b.length &&
     a.every(
@@ -257,7 +255,7 @@ export function isSameSort(a: SortState[], b: SortState[]): boolean {
   );
 }
 
-export function isDefaultSort(def: BaseGridDef, sort: SortState[]): boolean {
+export function isDefaultSort(def: BaseGridDef, sort: Sort[]): boolean {
   return isSameSort(sort, def.defaultSort);
 }
 

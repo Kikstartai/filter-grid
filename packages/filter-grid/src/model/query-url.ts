@@ -3,7 +3,7 @@ import {
   isDefaultSort,
   type BaseGridDef,
   type SortDirection,
-  type SortState,
+  type Sort,
 } from "./grid-def.ts";
 import { getFilterValueType, isFilterOp, type FilterOp } from "./operators.ts";
 import { type Filter, type QueryState } from "./query-state.ts";
@@ -100,13 +100,13 @@ function decodeGroup(raw: string | null): string[] {
   return raw.split(SORT_SEPARATOR).filter((key) => key.length > 0);
 }
 
-function decodeSortKey(raw: string): SortState {
+function decodeSortKey(raw: string): Sort {
   const at = raw.lastIndexOf(".");
   const direction: SortDirection = raw.slice(at + 1) === "asc" ? "asc" : "desc";
   return { field: at < 0 ? raw : raw.slice(0, at), direction };
 }
 
-function decodeSorts(def: BaseGridDef, raw: string | null): SortState[] {
+function decodeSorts(def: BaseGridDef, raw: string | null): Sort[] {
   const keys = (raw ?? "").split(SORT_SEPARATOR).filter(Boolean);
   return keys.length > 0 ? keys.map(decodeSortKey) : def.defaultSort;
 }

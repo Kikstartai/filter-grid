@@ -16,10 +16,7 @@ import type { BaseGridDef } from "./grid-def.ts";
 
 const MARKED: BaseGridDef = {
   ...TEST_DEF,
-  fields: TEST_DEF.fields.map((field) => ({
-    ...field,
-    sortable: ["total", "created_at", "name"].includes(field.key),
-  })),
+  sorts: ["created_at", "total", "name", "gone", "total"],
   filters: [
     "region",
     "gone",
@@ -86,8 +83,8 @@ describe("the def's filters", () => {
   });
 });
 
-describe("sortable fields", () => {
-  test("are the fields marked sortable, in field order, worded by their type", () => {
+describe("the def's sorts", () => {
+  test("are its fields in its order, once each, worded by their type, and a key naming no field is dropped", () => {
     expect(
       listSortableFields(MARKED).map((field) => [
         field.key,

@@ -2,12 +2,12 @@ import {
   planSortPress,
   type GridFilter,
   type SortDirection,
-  type SortState,
+  type Sort,
 } from "@kikstart/filter-grid";
 
 export interface HeaderControls {
   readOnly?: Record<string, string>;
-  sorts?: SortState[];
+  sorts?: Sort[];
   sortableFields?: string[];
   addableSortFields?: string[];
   sortReasons?: Record<string, string>;
@@ -22,13 +22,13 @@ export interface HeaderControls {
   onReorder: (keys: string[]) => void;
 }
 
-export function listHeaderSorts(controls: HeaderControls): SortState[] {
+export function listHeaderSorts(controls: HeaderControls): Sort[] {
   return controls.sorts ?? [];
 }
 
 export function pressNextSort(
   controls: HeaderControls,
-  sorts: SortState[],
+  sorts: Sort[],
   field: string,
 ): void {
   const action = planSortPress(sorts, field);

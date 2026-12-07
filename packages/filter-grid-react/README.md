@@ -44,7 +44,7 @@ const ORDERS_FUNCTIONS: GridFunctions = {
 ```
 
 - A function may refuse by throwing or returning `{ code, params }`; the user reads its `errors.<code>` message from core's `./messages`, or the provider's `messages`, after the request, and the rows already shown stay.
-- The grid def's `filters` decides what the filter bar, the sidebar, the phone drawer and the header menus filter by; a field's `sortable` makes it a sort choice. A sort that is not a visible column is a hidden `sortable` field.
+- The grid def's `filters` decides what the filter bar, the sidebar, the phone drawer and the header menus filter by; its `sorts` decides what the sort control and the header sort by. A sort that is not a visible column is a hidden field named in `sorts`.
 - Every component reads the grid from its provider; two grids on one page are two providers. For a UI of your own, use core's stores and `./ui` behaviours with this package's hooks.
 - `LayoutSwitch` moves between `table`, `list` and `board` and writes `?layout=`.
 

@@ -125,9 +125,7 @@ describe("validateRead", () => {
   test("a sort on a nullable column reads like any other", () => {
     const def: BaseGridDef = {
       ...CONFORMANCE_DEF,
-      fields: CONFORMANCE_DEF.fields.map((field) =>
-        field.key === "note" ? { ...field, sortable: true } : field,
-      ),
+      sorts: [...(CONFORMANCE_DEF.sorts ?? []), "note"],
     };
     expect(
       validateRead(def, query({ sort: [{ field: "note", direction: "asc" }] })),

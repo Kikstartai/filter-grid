@@ -5,7 +5,7 @@ import {
   type BaseFieldDef,
   type BaseGridDef,
   type FilterControl,
-  type FilterEntry,
+  type FilterDef,
 } from "./grid-def.ts";
 import {
   getFilterValueType,
@@ -39,9 +39,9 @@ export function resolveSortType(field: BaseFieldDef): SortType {
   return isNumberType(field.type) ? "number" : "text";
 }
 
-function normalizeFilterEntry(
+function normalizeFilterDef(
   def: BaseGridDef,
-  entry: FilterEntry,
+  entry: string | FilterDef,
 ): GridFilter | null {
   const own = typeof entry === "string" ? { field: entry } : entry;
   const field = getField(def, own.field);
@@ -69,7 +69,7 @@ export function listGridFilters(def: BaseGridDef): GridFilter[] {
   }
   const seen = new Set<string>();
   const listed = (def.filters ?? []).flatMap((entry) => {
-    const filter = normalizeFilterEntry(def, entry);
+    const filter = normalizeFilterDef(def, entry);
     if (!filter || seen.has(filter.field)) {
       return [];
     }
@@ -91,10 +91,14 @@ export function isFilterField(def: BaseGridDef, key: string): boolean {
   return getGridFilter(def, key) !== null;
 }
 
+// The def's sorts list is the one place a field becomes sortable; its order is the sort control's, and an entry naming no field is dropped.
 export function listSortableFields<F extends BaseFieldDef>(
   def: BaseGridDef<F>,
 ): F[] {
-  return def.fields.filter((field) => field.sortable === true);
+  return [...new Set(def.sorts ?? [])].flatMap((key) => {
+    const field = getField(def, key);
+    return field ? [field] : [];
+  });
 }
 
 export function resolveFilterField(

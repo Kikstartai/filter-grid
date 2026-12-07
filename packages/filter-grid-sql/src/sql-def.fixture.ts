@@ -46,8 +46,8 @@ const PLAIN_DEF: SqlGridDef = {
 
 // A test def offers every field as a filter and a sort, so the handler's own checks are what a test exercises.
 export function offerAll(def: SqlGridDef): SqlGridDef {
-  const fields = def.fields.map((field) => ({ ...field, sortable: true }));
-  return { ...def, fields, filters: fields.map((field) => field.key) };
+  const keys = def.fields.map((field) => field.key);
+  return { ...def, filters: keys, sorts: keys };
 }
 
 export const TEST_DEF = offerAll(PLAIN_DEF);

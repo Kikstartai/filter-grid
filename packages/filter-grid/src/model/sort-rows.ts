@@ -8,7 +8,7 @@ import {
   type BaseFieldDef,
   type BaseGridDef,
   type GridRow,
-  type SortState,
+  type Sort,
 } from "./grid-def.ts";
 import { listOrderTerms, type OrderTerm } from "./paging.ts";
 
@@ -74,7 +74,7 @@ export function orderRows(
 export function sortRows(
   def: BaseGridDef,
   rows: GridRow[],
-  sort: SortState[],
+  sort: Sort[],
 ): GridRow[] {
   const known = sort.filter((item) => getSortField(def, item.field) !== null);
   if (known.length === 0) {

@@ -56,7 +56,6 @@ const ORDER_FIELDS: BaseFieldDef[] = [
   },
   {
     key: "created_at",
-    sortable: true,
     label: "Created",
     type: "datetime",
     width: 170,
@@ -70,7 +69,6 @@ const ORDER_FIELDS: BaseFieldDef[] = [
   },
   {
     key: "total",
-    sortable: true,
     label: "Total",
     type: "money",
     currency: "ZAR",
@@ -92,7 +90,6 @@ const ORDER_FIELDS: BaseFieldDef[] = [
   },
   {
     key: "item_count",
-    sortable: true,
     label: "Items",
     type: "integer",
     width: 80,
@@ -166,6 +163,7 @@ const ORDER_FIELDS: BaseFieldDef[] = [
 export const ORDERS_GRID_DEF = {
   id: "orders",
   fields: ORDER_FIELDS,
+  sorts: ["created_at", "total", "item_count"],
   filters: [
     ORDERS_LANE_FIELD,
     { field: "customer_id", label: "Customer", control: "combobox" },

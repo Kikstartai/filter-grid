@@ -11,8 +11,8 @@ import {
 
 import {
   defaultColumns,
+  listSortableFields,
   patchColumn,
-  type BaseFieldDef,
   type ColumnState,
 } from "@kikstart/filter-grid";
 
@@ -25,24 +25,24 @@ import { useFormat } from "./messages.tsx";
 interface ColumnToggleProps {
   column: ColumnState;
   label: string;
-  field: BaseFieldDef | null;
+  sortable: boolean;
   filterable: boolean;
   onPatch: (key: string, patch: Partial<ColumnState>) => void;
 }
 
 interface ColumnMarksProps {
-  field: BaseFieldDef | null;
+  sortable: boolean;
   filterable: boolean;
 }
 
-export function ColumnMarks({ field, filterable }: ColumnMarksProps) {
+export function ColumnMarks({ sortable, filterable }: ColumnMarksProps) {
   const format = useFormat();
-  if (!field || (!field.sortable && !filterable)) {
+  if (!sortable && !filterable) {
     return null;
   }
   return (
     <span className="qg-column-marks qg-muted">
-      {field.sortable ? (
+      {sortable ? (
         <bdi data-column-mark="sortable">{format("column-sortable")}</bdi>
       ) : null}
       {filterable ? (
@@ -55,7 +55,7 @@ export function ColumnMarks({ field, filterable }: ColumnMarksProps) {
 function ColumnToggle({
   column,
   label,
-  field,
+  sortable,
   filterable,
   onPatch,
 }: ColumnToggleProps) {
@@ -74,7 +74,7 @@ function ColumnToggle({
         </Checkbox>
         {label}
       </label>
-      <ColumnMarks field={field} filterable={filterable} />
+      <ColumnMarks sortable={sortable} filterable={filterable} />
       <Button
         className="qg-pin"
         aria-label={format("pin-column", { label })}
@@ -92,6 +92,7 @@ export function ColumnsMenu() {
   const filterableFields = Object.keys(useOfferedFilters());
   const format = useFormat();
   const { def } = useFilterGridMeta();
+  const sortableFields = listSortableFields(def).map((field) => field.key);
   const { state: columns, store } = useColumns();
   const fields = def.fields;
   const onColumnsChange = store.setColumns;
@@ -115,7 +116,7 @@ export function ColumnsMenu() {
               key={column.key}
               column={column}
               label={fieldOf(column.key)?.label ?? column.key}
-              field={fieldOf(column.key)}
+              sortable={sortableFields.includes(column.key)}
               filterable={filterableFields.includes(column.key)}
               onPatch={(key, patch) =>
                 onColumnsChange(patchColumn(columns, key, patch))

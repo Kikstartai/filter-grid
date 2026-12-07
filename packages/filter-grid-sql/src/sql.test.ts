@@ -8,7 +8,7 @@ import {
   type Filter,
   type GridRow,
   type QueryState,
-  type SortState,
+  type Sort,
 } from "@kikstart/filter-grid";
 
 import { TEST_DEF, offerAll } from "./sql-def.fixture.ts";
@@ -41,7 +41,7 @@ const BASE: QueryState = {
 };
 const ID = "018f4b5e-0000-7000-8000-000000000001";
 
-const BY_TOTAL: SortState[] = [{ field: "total", direction: "asc" }];
+const BY_TOTAL: Sort[] = [{ field: "total", direction: "asc" }];
 
 describe("buildPageSql", () => {
   test("a filter and a sort on any field the def offers become SQL in every statement, with no index list to pass", () => {

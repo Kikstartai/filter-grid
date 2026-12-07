@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import type { BaseGridDef, FilterEntry } from "@kikstart/filter-grid";
+import type { BaseGridDef, FilterDef } from "@kikstart/filter-grid";
 
 import { NO_PERSISTENCE } from "@kikstart/filter-grid";
 import { TEST_GRID_DEF, TEST_ROWS } from "./fields.fixture.ts";
@@ -15,16 +15,13 @@ import { DataGrid } from "./data-grid.tsx";
 import { FilterBar, SortControl } from "./filter-bar.tsx";
 import { FilterSidebar } from "./filter-sidebar.tsx";
 
-function withFilters(filters: FilterEntry[]): BaseGridDef {
+function withFilters(filters: (string | FilterDef)[]): BaseGridDef {
   return { ...TEST_GRID_DEF, filters };
 }
 
 const SORTABLE: BaseGridDef = {
   ...TEST_GRID_DEF,
-  fields: TEST_GRID_DEF.fields.map((field) => ({
-    ...field,
-    sortable: field.key === "total" || field.key === "created_at",
-  })),
+  sorts: ["created_at", "total"],
   filters: ["status"],
 };
 
@@ -125,25 +122,19 @@ describe("the def's filters", () => {
   });
 });
 
-describe("a field's sortable", () => {
-  test("the sort control lists the sortable fields in field order and words the direction by type", () => {
+describe("the def's sorts", () => {
+  test("the sort control lists the def's sorts in their order and words the direction by type", () => {
     const html = render(<SortControl />, SORTABLE);
     expect(html).toContain("Created");
     expect(html).toContain('aria-label="Newest first"');
   });
 
-  test("with no sortable field there is no sort control", () => {
-    const plain = {
-      ...TEST_GRID_DEF,
-      fields: TEST_GRID_DEF.fields.map((field) => ({
-        ...field,
-        sortable: false,
-      })),
-    };
+  test("with no sorts there is no sort control", () => {
+    const plain = { ...TEST_GRID_DEF, sorts: [] };
     expect(render(<SortControl />, plain)).toBe("");
   });
 
-  test("only a sortable field's header sorts", () => {
+  test("only a header the def's sorts name sorts", () => {
     const html = render(<DataGrid />, SORTABLE);
     expect(html).toMatch(/data-header-sort="total"/);
     expect(html).not.toMatch(/data-header-sort="name"/);

@@ -7,7 +7,7 @@ import {
   type BaseGridDef,
   type GridRow,
   type GridValue,
-  type SortState,
+  type Sort,
 } from "./grid-def.ts";
 import { offerAll, TEST_DEF } from "./grid-def.fixture.ts";
 import { createMemoryDataSource } from "./memory-source.fixture.ts";
@@ -192,7 +192,7 @@ function filterIdentity(filter: Filter): string {
     : JSON.stringify(filter);
 }
 
-export const arbitrarySorts: fc.Arbitrary<SortState[]> = fc.uniqueArray(
+export const arbitrarySorts: fc.Arbitrary<Sort[]> = fc.uniqueArray(
   fc.record({
     field: fc.constantFrom(...WIDE_CAPABILITIES.sortFields),
     direction: fc.constantFrom("asc" as const, "desc" as const),

@@ -1,7 +1,7 @@
 import {
   getReorderField,
   isSameSort,
-  type SortState,
+  type Sort,
   type BaseGridDef,
   type GridRow,
   type GridValue,
@@ -62,7 +62,7 @@ export function canReorder(def: BaseGridDef): boolean {
   return getReorderField(def) !== null;
 }
 
-export function listManualOrder(def: BaseGridDef): SortState[] | null {
+export function listManualOrder(def: BaseGridDef): Sort[] | null {
   const field = getReorderField(def)?.key;
   return field === undefined ? null : [{ field, direction: "asc" }];
 }

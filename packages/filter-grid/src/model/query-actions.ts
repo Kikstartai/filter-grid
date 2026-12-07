@@ -4,7 +4,7 @@ import {
   type BaseFieldDef,
   type BaseGridDef,
   type SortDirection,
-  type SortState,
+  type Sort,
 } from "./grid-def.ts";
 import {
   listFieldFilters,
@@ -534,7 +534,7 @@ export function flipDirection(direction: SortDirection | null): SortDirection {
 }
 
 // A further sort column cycles: added the way the first runs, then turned, then removed.
-export function planSortPress(sorts: SortState[], field: string): QueryAction {
+export function planSortPress(sorts: Sort[], field: string): QueryAction {
   const [first, ...thenBy] = sorts;
   const known = thenBy.find((sort) => sort.field === field);
   if (known && first && known.direction !== first.direction) {

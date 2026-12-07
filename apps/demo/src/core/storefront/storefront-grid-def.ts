@@ -14,8 +14,9 @@ const CATEGORIES: FieldOption[] = [
 
 export const STOREFRONT_GRID_DEF: BaseGridDef = {
   id: "storefront",
+  sorts: ["name", "price"],
   fields: [
-    { key: "name", label: "Product", type: "text", sortable: true },
+    { key: "name", label: "Product", type: "text" },
     {
       key: "category",
       label: "Category",
@@ -27,7 +28,6 @@ export const STOREFRONT_GRID_DEF: BaseGridDef = {
       label: "Price",
       type: "money",
       currency: "ZAR",
-      sortable: true,
     },
     { key: "stock", label: "In stock", type: "integer" },
     { key: "added_on", label: "Added", type: "date" },

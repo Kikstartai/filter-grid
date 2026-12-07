@@ -16,10 +16,11 @@ import { sortRows } from "./sort-rows.ts";
 
 const DEF: BaseGridDef = {
   id: "keyset",
+  sorts: ["id", "a", "b"],
   fields: [
-    { key: "id", label: "Id", type: "integer", sortable: true },
-    { key: "a", label: "A", type: "integer", sortable: true },
-    { key: "b", label: "B", type: "integer", sortable: true },
+    { key: "id", label: "Id", type: "integer" },
+    { key: "a", label: "A", type: "integer" },
+    { key: "b", label: "B", type: "integer" },
   ],
   defaultSort: [{ field: "a", direction: "asc" }],
 };

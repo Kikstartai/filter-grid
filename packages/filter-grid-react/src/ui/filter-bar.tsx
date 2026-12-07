@@ -26,7 +26,7 @@ import {
   SEARCH_MAX_LENGTH,
   SEARCH_MIN_LENGTH,
   type SortDirection,
-  type SortState,
+  type Sort,
   type SortType,
 } from "@kikstart/filter-grid";
 import {
@@ -69,7 +69,7 @@ function DirectionIcon({ direction }: { direction: SortDirection }) {
 
 interface ThenByProps {
   thenOptions: ControlOption[];
-  sort: SortState[];
+  sort: Sort[];
   onSortAdd: (field: string, direction: SortDirection) => void;
   onSortRemove: (field: string) => void;
   disabled: boolean;

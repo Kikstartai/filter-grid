@@ -39,7 +39,7 @@ import { DataGrid } from "./data-grid.tsx";
 import { FacetPanel } from "./facet-panel.tsx";
 import { FieldFilter } from "./field-filter.tsx";
 import { ReasonDisplayContext } from "./field-frame.tsx";
-import { TEST_FIELDS, TEST_GRID_DEF, TEST_ROWS } from "./fields.fixture.ts";
+import { TEST_GRID_DEF, TEST_ROWS } from "./fields.fixture.ts";
 import {
   FilterBar,
   FilterChips,
@@ -388,13 +388,7 @@ describe("each component mounts inside the provider", () => {
   });
 
   test("FilterBar, SortControl and SearchFilter", () => {
-    const def: BaseGridDef = {
-      ...TEST_GRID_DEF,
-      fields: TEST_FIELDS.map((field) => ({
-        ...field,
-        sortable: field.key === "total",
-      })),
-    };
+    const def: BaseGridDef = { ...TEST_GRID_DEF, sorts: ["total"] };
     const html = renderGrid(
       <FilterBar>
         <SearchFilter />
@@ -1014,15 +1008,12 @@ describe("messages", () => {
 
 describe("the columns menu marks", () => {
   test("a sortable or filterable column says so beside its name", () => {
-    const field = TEST_FIELDS[0];
-    const both = renderToStaticMarkup(
-      <ColumnMarks field={{ ...field, sortable: true }} filterable />,
-    );
+    const both = renderToStaticMarkup(<ColumnMarks sortable filterable />);
     expect(both).toContain('data-column-mark="sortable"');
     expect(both).toContain('data-column-mark="filterable"');
     expect(both).toContain(">Sorts<");
     expect(
-      renderToStaticMarkup(<ColumnMarks field={field} filterable={false} />),
+      renderToStaticMarkup(<ColumnMarks sortable={false} filterable={false} />),
     ).toBe("");
   });
 });

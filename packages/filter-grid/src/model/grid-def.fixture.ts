@@ -45,8 +45,8 @@ const PLAIN_FIELDS: BaseFieldDef[] = [
 
 // A test def offers every field as a filter and a sort, so a test exercises the contract rather than one def's choices.
 export function offerAll(def: BaseGridDef): BaseGridDef {
-  const fields = def.fields.map((field) => ({ ...field, sortable: true }));
-  return { ...def, fields, filters: fields.map((field) => field.key) };
+  const keys = def.fields.map((field) => field.key);
+  return { ...def, filters: keys, sorts: keys };
 }
 
 export const TEST_FORMAT: ValueFormat = { locale: "en", timeZone: "UTC" };

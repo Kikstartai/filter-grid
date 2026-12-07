@@ -30,15 +30,15 @@ function toOptions(values: string[]): { value: string; label: string }[] {
 
 export const CONFORMANCE_DEF: BaseGridDef = {
   id: "conformance",
+  sorts: ["id", "name", "note", "status", "amount", "at"],
   fields: [
-    { key: "id", label: "Id", type: "integer", sortable: true },
-    { key: "name", label: "Name", type: "text", sortable: true },
+    { key: "id", label: "Id", type: "integer" },
+    { key: "name", label: "Name", type: "text" },
     {
       key: "note",
       label: "Note",
       type: "text",
       nullable: true,
-      sortable: true,
     },
     {
       key: "status",
@@ -46,7 +46,6 @@ export const CONFORMANCE_DEF: BaseGridDef = {
       type: "enum",
       options: toOptions(STATUSES),
       grouping: true,
-      sortable: true,
     },
     {
       key: "tag",
@@ -57,9 +56,9 @@ export const CONFORMANCE_DEF: BaseGridDef = {
       grouping: true,
     },
     { key: "qty", label: "Qty", type: "integer", nullable: true },
-    { key: "amount", label: "Amount", type: "money", sortable: true },
+    { key: "amount", label: "Amount", type: "money" },
     { key: "day", label: "Day", type: "date", nullable: true },
-    { key: "at", label: "At", type: "datetime", sortable: true },
+    { key: "at", label: "At", type: "datetime" },
     {
       key: "labels",
       label: "Labels",
@@ -247,8 +246,9 @@ const SINGLE_SIZES = [9, 10];
 
 export const CONFORMANCE_GROUP_DEF: BaseGridDef = {
   id: "conformance_groups",
+  sorts: ["id"],
   fields: [
-    { key: "id", label: "Id", type: "integer", sortable: true },
+    { key: "id", label: "Id", type: "integer" },
     {
       key: "size",
       label: "Size",

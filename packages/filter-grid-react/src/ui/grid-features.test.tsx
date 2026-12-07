@@ -43,9 +43,7 @@ function refusing(
 describe("several sort columns", () => {
   const def: BaseGridDef = {
     ...TEST_GRID_DEF,
-    fields: TEST_GRID_DEF.fields.map((field) =>
-      field.key === "note" ? { ...field, sortable: false } : field,
-    ),
+    sorts: (TEST_GRID_DEF.sorts ?? []).filter((key) => key !== "note"),
   };
   const source = refusing(
     def,

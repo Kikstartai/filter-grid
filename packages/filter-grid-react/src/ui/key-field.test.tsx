@@ -8,9 +8,10 @@ import { renderLoaded } from "./grid.fixture.tsx";
 const DEF: BaseGridDef = {
   id: "customers",
   key: "customer_no",
+  sorts: ["name"],
   fields: [
     { key: "customer_no", label: "Customer", type: "text" },
-    { key: "name", label: "Name", type: "text", sortable: true },
+    { key: "name", label: "Name", type: "text" },
   ],
   defaultSort: [{ field: "name", direction: "asc" }],
 };

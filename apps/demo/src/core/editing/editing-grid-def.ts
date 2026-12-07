@@ -63,11 +63,24 @@ export const EDITING_GRID_DEF: BaseGridDef = {
     "points",
     "due_on",
   ],
+  sorts: [
+    "number",
+    "title",
+    "note",
+    "owner",
+    "status",
+    "points",
+    "ratio",
+    "budget",
+    "done",
+    "tags",
+    "due_on",
+    "seen_at",
+  ],
   fields: [
     { key: "id", label: "ID", type: "id", hidden: true },
     {
       key: "number",
-      sortable: true,
       label: "Task",
       type: "integer",
       grouping: false,
@@ -76,14 +89,12 @@ export const EDITING_GRID_DEF: BaseGridDef = {
     },
     {
       key: "title",
-      sortable: true,
       label: "Title",
       type: "text",
       width: 220,
     },
     {
       key: "note",
-      sortable: true,
       label: "Note",
       type: "text",
       nullable: true,
@@ -91,14 +102,12 @@ export const EDITING_GRID_DEF: BaseGridDef = {
     },
     {
       key: "owner",
-      sortable: true,
       label: "Owner",
       type: "text",
       width: 150,
     },
     {
       key: "status",
-      sortable: true,
       label: "Status",
       type: "enum",
       options: STATUSES,
@@ -108,14 +117,12 @@ export const EDITING_GRID_DEF: BaseGridDef = {
     },
     {
       key: "points",
-      sortable: true,
       label: "Points",
       type: "integer",
       width: 90,
     },
     {
       key: "ratio",
-      sortable: true,
       label: "Ratio",
       type: "decimal",
       nullable: true,
@@ -123,21 +130,18 @@ export const EDITING_GRID_DEF: BaseGridDef = {
     },
     {
       key: "budget",
-      sortable: true,
       label: "Budget",
       type: "money",
       width: 120,
     },
     {
       key: "done",
-      sortable: true,
       label: "Done",
       type: "boolean",
       width: 80,
     },
     {
       key: "tags",
-      sortable: true,
       label: "Tags",
       type: "array",
       options: TAGS,
@@ -147,7 +151,6 @@ export const EDITING_GRID_DEF: BaseGridDef = {
     },
     {
       key: "due_on",
-      sortable: true,
       label: "Due",
       type: "date",
       nullable: true,
@@ -155,7 +158,6 @@ export const EDITING_GRID_DEF: BaseGridDef = {
     },
     {
       key: "seen_at",
-      sortable: true,
       label: "Seen",
       type: "datetime",
       width: 170,

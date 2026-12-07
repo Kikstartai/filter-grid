@@ -139,7 +139,8 @@ const TIMEOUT_MS = 400;
 const SLEEPY_DEF: SqlGridDef = {
   id: "sleepy",
   relation: "qg_sleepy",
-  fields: [{ key: "id", label: "Id", type: "integer", sortable: true }],
+  sorts: ["id"],
+  fields: [{ key: "id", label: "Id", type: "integer" }],
   defaultSort: [{ field: "id", direction: "asc" }],
 };
 

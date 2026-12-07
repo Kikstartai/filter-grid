@@ -94,10 +94,25 @@ export const TASKS_GRID_DEF: BaseGridDef = {
     "start_on",
     "due_at",
   ],
+  sorts: [
+    "number",
+    "title",
+    "status",
+    "team",
+    "priority",
+    "assignee",
+    "budget",
+    "estimate",
+    "rate",
+    "blocked",
+    "labels",
+    "start_on",
+    "due_at",
+    "id",
+  ],
   fields: [
     {
       key: "number",
-      sortable: true,
       label: "Task",
       type: "integer",
       grouping: false,
@@ -106,14 +121,12 @@ export const TASKS_GRID_DEF: BaseGridDef = {
     },
     {
       key: "title",
-      sortable: true,
       label: "Title",
       type: "text",
       width: 240,
     },
     {
       key: "status",
-      sortable: true,
       label: "Status",
       type: "enum",
       options: TASK_STATUSES,
@@ -121,7 +134,6 @@ export const TASKS_GRID_DEF: BaseGridDef = {
     },
     {
       key: "team",
-      sortable: true,
       label: "Team",
       type: "enum",
       options: TEAMS,
@@ -129,7 +141,6 @@ export const TASKS_GRID_DEF: BaseGridDef = {
     },
     {
       key: "priority",
-      sortable: true,
       label: "Priority",
       type: "enum",
       options: PRIORITIES,
@@ -139,7 +150,6 @@ export const TASKS_GRID_DEF: BaseGridDef = {
     },
     {
       key: "assignee",
-      sortable: true,
       label: "Assignee",
       type: "text",
       lookup: { labelField: "assignee" },
@@ -147,7 +157,6 @@ export const TASKS_GRID_DEF: BaseGridDef = {
     },
     {
       key: "budget",
-      sortable: true,
       label: "Budget",
       type: "money",
       currency: "USD",
@@ -155,28 +164,24 @@ export const TASKS_GRID_DEF: BaseGridDef = {
     },
     {
       key: "estimate",
-      sortable: true,
       label: "Hours",
       type: "integer",
       width: 90,
     },
     {
       key: "rate",
-      sortable: true,
       label: "Rate",
       type: "decimal",
       width: 90,
     },
     {
       key: "blocked",
-      sortable: true,
       label: "Blocked",
       type: "boolean",
       width: 100,
     },
     {
       key: "labels",
-      sortable: true,
       label: "Labels",
       type: "array",
       nullable: true,
@@ -186,7 +191,6 @@ export const TASKS_GRID_DEF: BaseGridDef = {
     },
     {
       key: "start_on",
-      sortable: true,
       label: "Start",
       type: "date",
       nullable: true,
@@ -194,12 +198,11 @@ export const TASKS_GRID_DEF: BaseGridDef = {
     },
     {
       key: "due_at",
-      sortable: true,
       label: "Due",
       type: "datetime",
       width: 180,
     },
-    { key: "id", sortable: true, label: "ID", type: "id", hidden: true },
+    { key: "id", label: "ID", type: "id", hidden: true },
   ],
 };
 

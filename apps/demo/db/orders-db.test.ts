@@ -130,11 +130,9 @@ describe("the board's lane rows", () => {
   test(
     "one statement and one Data API read give every lane the page its own rows query gives, with the same cursor",
     async () => {
-      const fields = ORDERS_GRID_DEF.fields.map((field) =>
-        field.key === "shipped_at" ? { ...field, sortable: true } : field,
-      );
-      const sqlDef: SqlGridDef = { ...OPEN, fields };
-      const apiDef = { ...ORDERS_GRID_DEF, fields };
+      const sorts = [...ORDERS_GRID_DEF.sorts, "shipped_at"];
+      const sqlDef: SqlGridDef = { ...OPEN, sorts };
+      const apiDef = { ...ORDERS_GRID_DEF, sorts };
       const sql = createGridSource(sqlDef, createSqlSource(sqlDef, execute));
       const { token } = await signAnonymousToken();
       const api = createGridSource(

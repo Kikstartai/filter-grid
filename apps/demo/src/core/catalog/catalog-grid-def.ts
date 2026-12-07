@@ -25,15 +25,15 @@ export const CATALOG_GRID_DEF: BaseGridDef = {
   id: "catalog",
   defaultSort: [{ field: "name", direction: "asc" }],
   filters: ["category"],
+  sorts: ["name", "category", "price", "stock"],
   fields: [
-    { key: "name", label: "Name", type: "text", width: 220, sortable: true },
+    { key: "name", label: "Name", type: "text", width: 220 },
     {
       key: "category",
       label: "Category",
       type: "enum",
       options: CATEGORIES,
       width: 140,
-      sortable: true,
     },
     {
       key: "price",
@@ -41,14 +41,12 @@ export const CATALOG_GRID_DEF: BaseGridDef = {
       type: "money",
       currency: "USD",
       width: 120,
-      sortable: true,
     },
     {
       key: "stock",
       label: "Stock",
       type: "integer",
       width: 100,
-      sortable: true,
     },
     { key: "id", label: "ID", type: "id", hidden: true },
   ],

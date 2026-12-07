@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import fc from "fast-check";
 
-import type { BaseFieldDef, GridRow, SortState } from "./grid-def.ts";
+import type { BaseFieldDef, GridRow, Sort } from "./grid-def.ts";
 import {
   arbitraryRows,
   FC_PARAMS,
@@ -18,7 +18,7 @@ import { sortRows } from "./sort-rows.ts";
 
 const SORT_KEYS = WIDE_DEF.fields.map((field) => field.key);
 
-const arbitrarySort: fc.Arbitrary<SortState> = fc.record({
+const arbitrarySort: fc.Arbitrary<Sort> = fc.record({
   field: fc.constantFrom(...SORT_KEYS),
   direction: fc.constantFrom("asc" as const, "desc" as const),
 });
@@ -195,7 +195,7 @@ describe("the value a row sorts by", () => {
       { id: "b", created_at: "junk" },
       { id: "c", created_at: "2026-01-01" },
     ];
-    const sort: SortState[] = [{ field: "created_at", direction: "asc" }];
+    const sort: Sort[] = [{ field: "created_at", direction: "asc" }];
     expect(listIds(sortRows(WIDE_DEF, rows, sort))).toEqual(["c", "a", "b"]);
     expect(listIds(sortRows(WIDE_DEF, [...rows].reverse(), sort))).toEqual([
       "c",

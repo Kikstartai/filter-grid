@@ -6,8 +6,9 @@ import { defaultQuery } from "./query-actions.ts";
 
 const DEF: BaseGridDef = {
   id: "groups",
+  sorts: ["id"],
   fields: [
-    { key: "id", label: "ID", type: "text", sortable: true },
+    { key: "id", label: "ID", type: "text" },
     { key: "note", label: "Note", type: "text", nullable: true },
     {
       key: "status",

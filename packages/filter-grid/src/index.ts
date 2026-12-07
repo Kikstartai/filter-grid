@@ -134,12 +134,11 @@ export {
   type FieldType,
   type BaseGridDef,
   type FilterControl,
-  type FilterEntry,
-  type FilterEntryDef,
+  type FilterDef,
   type GridRow,
   type GridValue,
   type SortDirection,
-  type SortState,
+  type Sort,
 } from "./model/grid-def.ts";
 export {
   FILTER_MAX,

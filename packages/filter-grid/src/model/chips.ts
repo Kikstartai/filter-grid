@@ -5,7 +5,7 @@ import {
   isDateType,
   isDefaultSort,
   type BaseGridDef,
-  type SortState,
+  type Sort,
 } from "./grid-def.ts";
 import { formatValue, labelKey, type ValueFormat } from "./format.ts";
 import { isCombineOr } from "./capabilities.ts";
@@ -44,7 +44,7 @@ export interface SearchChip {
 export interface SortChip {
   id: string;
   type: "sort";
-  sort: SortState[];
+  sort: Sort[];
   clear: QueryAction | null;
 }
 

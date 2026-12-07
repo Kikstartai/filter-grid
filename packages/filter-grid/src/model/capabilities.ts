@@ -75,10 +75,10 @@ function isSortable(field: BaseFieldDef): boolean {
   return !isOverlapField(field);
 }
 
-// A field sorts where the def marks it sortable, where the default order names it, or as manual order.
+// A field sorts where the def's sorts list names it, where the default order names it, or as manual order.
 function isSortChoice(def: BaseGridDef, field: BaseFieldDef): boolean {
   return (
-    field.sortable === true ||
+    (def.sorts ?? []).includes(field.key) ||
     def.reorderField === field.key ||
     def.defaultSort.some((sort) => sort.field === field.key)
   );

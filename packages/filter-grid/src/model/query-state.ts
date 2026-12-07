@@ -1,5 +1,5 @@
 import type { DatePreset } from "./date-presets.ts";
-import type { SortState } from "./grid-def.ts";
+import type { Sort } from "./grid-def.ts";
 import {
   getFilterValueType,
   type BlankOp,
@@ -58,7 +58,7 @@ export interface QueryState {
   filters: Filter[];
   combine: Combinator;
   search: string | null;
-  sort: SortState[];
+  sort: Sort[];
   group: string[];
   cursor: string | null;
 }

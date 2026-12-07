@@ -51,7 +51,7 @@ The library owns no data access. A client grid is given rows and does everything
 
 ## Sorting
 
-- **Header sort.** Click a `sortable` column to sort by it.
+- **Header sort.** Click a column the def's `sorts` names to sort by it.
 - **Up to three columns.** Shift+click adds a column, turns it, then removes it; the header shows the direction and the column's place.
 - **Sort control.** A sort select over the provider's sort defs, with Then by and a direction button per column, plus a sort chip.
 - **Default order.** One to three columns; Reset and every fallback return to it.
@@ -91,7 +91,7 @@ The library owns no data access. A client grid is given rows and does everything
 ## Columns
 
 - **Columns menu.** Show, hide and pin columns.
-- **Header menu.** Each column's menu pins or hides it; a `sortable` field's menu sorts it either way and adds it to or removes it from the sort, and a field in the def's `filters` opens its filter.
+- **Header menu.** Each column's menu pins or hides it; a field in the def's `sorts` has a menu that sorts it either way and adds it to or removes it from the sort, and a field in the def's `filters` opens its filter.
 - **Quiet headers.** A header's controls show on hover or focus, stay visible while the column is sorted or filtered, and always show on touch screens.
 - **Reorder.** Drag a header, or move it by keyboard.
 - **Resize.** Drag a header's edge, or use the arrow keys on it (10 px, 50 px with Shift), between 60 and 600 px.

@@ -44,7 +44,8 @@ export const TEST_ROWS: GridRow[] = Array.from({ length: 6 }, (_, index) => ({
 
 export const TEST_GRID_DEF: BaseGridDef = {
   id: "things",
-  fields: TEST_FIELDS.map((field) => ({ ...field, sortable: true })),
+  fields: TEST_FIELDS,
+  sorts: TEST_FIELDS.map((field) => field.key),
   filters: TEST_FIELDS.map((field) => field.key),
   defaultSort: [{ field: "created_at", direction: "desc" }],
   laneField: "status",

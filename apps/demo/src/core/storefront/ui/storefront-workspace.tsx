@@ -39,8 +39,8 @@ export async function StorefrontWorkspace({
             <SortMenu />
           </div>
           <div className="workspace-body">
-            <FilterPills activeOnly />
             <FilterSidebarLayout>
+              <FilterPills activeOnly />
               <PagedList titleField="name" badgeField="category" />
             </FilterSidebarLayout>
           </div>

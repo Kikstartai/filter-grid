@@ -7,6 +7,9 @@ import {
   FacetPanel,
   FilterBar,
   FilterPills,
+  FilterSidebar,
+  FilterSidebarLayout,
+  FilterSidebarToggle,
   SavedViews,
   LayoutSwitch,
   type LayoutOption,
@@ -18,13 +21,43 @@ import { WorkspaceTotal } from "./workspace-total";
 
 interface WorkspacePartsProps {
   facetFields: string[];
+  filters?: "pills" | "sidebar";
   layouts?: LayoutOption[];
   phoneLayout?: GridLayout | null;
   children: ReactNode;
 }
 
+interface WorkspaceFiltersProps {
+  filters: "pills" | "sidebar";
+  children: ReactNode;
+}
+
+function WorkspaceFilters({ filters, children }: WorkspaceFiltersProps) {
+  if (filters === "sidebar") {
+    return (
+      <FilterSidebar>
+        <FilterBar>
+          <FilterSidebarToggle />
+        </FilterBar>
+        <FilterSidebarLayout>
+          <FilterPills activeOnly />
+          <div className="workspace-main">{children}</div>
+        </FilterSidebarLayout>
+      </FilterSidebar>
+    );
+  }
+  return (
+    <>
+      <FilterBar />
+      <FilterPills />
+      <div className="workspace-main">{children}</div>
+    </>
+  );
+}
+
 export function WorkspaceParts({
   facetFields,
+  filters = "pills",
   layouts = LAYOUTS,
   phoneLayout = "list",
   children,
@@ -45,9 +78,7 @@ export function WorkspaceParts({
         {facetFields.map((field) => (
           <FacetPanel key={field} field={field} />
         ))}
-        <FilterBar />
-        <FilterPills />
-        <div className="workspace-main">{children}</div>
+        <WorkspaceFilters filters={filters}>{children}</WorkspaceFilters>
       </div>
       <WorkspaceTotal />
     </>

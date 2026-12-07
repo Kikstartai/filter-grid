@@ -31,7 +31,10 @@ export function OrdersWorkspace({ title, dir }: OrdersWorkspaceProps) {
         }
       >
         <OrdersQueryProvider>
-          <WorkspaceParts facetFields={ORDER_FACET_FIELDS}>
+          <WorkspaceParts
+            facetFields={ORDER_FACET_FIELDS}
+            filters={dir === "rtl" ? "sidebar" : "pills"}
+          >
             <OrdersLayouts />
           </WorkspaceParts>
         </OrdersQueryProvider>

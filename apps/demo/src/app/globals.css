@@ -275,6 +275,11 @@ pre {
   gap: 6px;
 }
 
+.workspace-body .qg-sidebar-layout {
+  flex: 1;
+  min-height: 0;
+}
+
 .workspace-main {
   display: flex;
   flex: 1;

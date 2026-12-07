@@ -79,6 +79,11 @@
   inline-size: 16rem;
 }
 
+:where(.qg-search-input)::-webkit-search-cancel-button {
+  display: none;
+  appearance: none;
+}
+
 :where(.qg-filter-bar > .qg-field[data-type="search"]) {
   flex: 0 1 17.5rem;
   min-inline-size: 0;
@@ -445,6 +450,15 @@
   font-weight: 600;
   text-align: start;
   text-transform: inherit;
+}
+
+:where(.qg-header-sort) {
+  border-radius: 0;
+}
+
+:where(.qg-header-sort:focus-visible) {
+  outline: 2px solid var(--ui-ring-border);
+  outline-offset: -2px;
 }
 
 :where(.qg-header-sort-unavailable) {

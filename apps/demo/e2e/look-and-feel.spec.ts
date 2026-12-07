@@ -385,3 +385,55 @@ test.describe("the orders toolbar", () => {
     }
   });
 });
+
+test.describe("one clear button and a square header ring", () => {
+  test("the search shows only the library's Clear search, never the native cancel", async ({
+    page,
+  }) => {
+    await openGrid(page, "/orders");
+    const input = page.locator('[data-filter="search"]');
+    await input.fill("gift");
+    const hidden = await input.evaluate((el) =>
+      [...document.styleSheets]
+        .flatMap((sheet) => [...sheet.cssRules])
+        .filter((rule): rule is CSSStyleRule => rule instanceof CSSStyleRule)
+        .some((rule) => {
+          const [base, pseudo] = rule.selectorText.split("::");
+          return (
+            pseudo === "-webkit-search-cancel-button" &&
+            el.matches(base) &&
+            rule.style.display === "none"
+          );
+        }),
+    );
+    expect(hidden).toBe(true);
+    await expect(
+      page.getByRole("button", { name: "Clear search" }),
+    ).toHaveCount(1);
+  });
+
+  test("a header reached by keyboard has a square ring inside its cell", async ({
+    page,
+  }) => {
+    await openGrid(page, "/orders");
+    const total = page.locator('[data-header-sort="total"]');
+    await total.focus();
+    await page.keyboard.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    await expect(total).toBeFocused();
+    const header = total;
+    const ring = await header.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return {
+        offset: parseFloat(style.outlineOffset),
+        width: parseFloat(style.outlineWidth),
+        radius: style.borderTopLeftRadius,
+        outline: style.outlineStyle,
+      };
+    });
+    expect(ring.outline).toBe("solid");
+    expect(ring.width).toBeGreaterThan(0);
+    expect(ring.offset).toBeLessThan(0);
+    expect(ring.radius).toBe("0px");
+  });
+});

@@ -8,6 +8,8 @@ A view-only panel that opens beside the grid for one row, like a reading pane. T
 
 The single record of what is left. Each item is one commit, checked before the next.
 
+**Blocked (2026-12-07):** main holds another session's uncommitted changes in 18 files, untouched since 17:38. They include `index.ts`, `memory-source.ts`, `row-store.ts`, `row-changes.ts` and `filter-grid-provider.tsx`, which item 1 edits, and no live session owns them. The build waits until they are committed or discarded, so that each row panel commit holds only its own work and its checks run on committed code.
+
 1. Core: the `row` grid function, `fetchRow` on `DataSource`, `buildRowQuery`, scope, and the memory source's `row`.
 2. The SQL and PostgREST sources' `row`, and a conformance case for it.
 3. Core: the open row on the query store and `row` in the URL, and the row panel store.

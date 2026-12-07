@@ -11,7 +11,6 @@ import {
   isCombineOr,
   isNumberType,
   listReadFields,
-  resolveKeyField,
   SourceError,
   type BaseFieldDef,
   type BucketKey,
@@ -29,6 +28,7 @@ import {
   type OptionsQuery,
   type OrderTerm,
   type QueryState,
+  type RowQuery,
   type RowsQuery,
   type TextCondition,
   type TotalsQuery,
@@ -400,11 +400,11 @@ export function buildPageSql(
   );
 }
 
-export function buildRowSql(def: SqlGridDef, id: string): SqlQuery {
-  const keyField = requireField(def, resolveKeyField(def));
+export function printRowSql(def: SqlGridDef, row: RowQuery): SqlQuery {
   const params = new Params();
+  const where = printWhere(def, row.where, params);
   return {
-    text: `SELECT ${selectList(def)} FROM ${from(def)} WHERE ${column(keyField.key)} = ${params.add(id, keyField)}`,
+    text: `SELECT ${selectList(def)} FROM ${from(def)}${where} LIMIT 1`,
     values: params.values,
   };
 }

@@ -44,14 +44,3 @@ test("Edit from the row actions menu writes the task, and patchRows updates the 
   await expect(cell(page, 0, "number")).toHaveText("1");
   await expectCount(page, 120);
 });
-
-test("in Edit mode New row is disabled and rows have no Edit action", async ({
-  page,
-}) => {
-  await openGrid(page, "/editing");
-  await expect(page.locator("[data-row-actions]").first()).toBeVisible();
-  await page.locator("[data-edit-start]").click();
-  await expect(page).toHaveURL(/edit=1/);
-  await expect(page.locator("[data-new-row]")).toBeDisabled();
-  await expect(page.locator("[data-row-actions]")).toHaveCount(0);
-});

@@ -78,3 +78,18 @@ describe("a scope on a field the def does not offer as a filter", () => {
     ).toEqual([]);
   });
 });
+
+describe("one row read through a scope", () => {
+  const source = withScope(
+    createMemoryDataSource(CONFORMANCE_DEF, CONFORMANCE_ROWS),
+    { filters: [{ field: "status", op: "in", values: ["paid"] }] },
+  );
+
+  test("finds a row the scope holds", async () => {
+    expect((await source.fetchRow("2", SIGNAL))?.id).toBe(2);
+  });
+
+  test("answers null for a row outside the scope", async () => {
+    expect(await source.fetchRow("1", SIGNAL)).toBeNull();
+  });
+});

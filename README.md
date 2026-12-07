@@ -150,6 +150,7 @@ const ORDERS_FUNCTIONS: GridFunctions = {
 | Function      | Takes                                                            | Answers                                                 | Lights up                                              |
 | ------------- | ---------------------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------ |
 | `rows`        | a `RowsInput` (the query plus `limit`), a signal                 | `{ rows, nextCursor }`                                  | the table, the list, groups' rows, a lane's next pages |
+| `row`         | a row key, a signal                                              | the row, or `null`                                      | the row panel's read of a row that isn't loaded        |
 | `count`       | the query, a signal                                              | a number                                                | the count                                              |
 | `laneCounts`  | a `LaneCountsInput` (the query plus `lanes`), a signal           | one `{ lane, count }` per lane                          | the board's lane counts                                |
 | `laneRows`    | a `LaneRowsInput` (the query plus `lanes` and `limit`), a signal | one `{ lane, rows, nextCursor }` per lane               | the board                                              |
@@ -277,6 +278,7 @@ The provider keeps the query in the URL itself, with no adapter and no router de
 | `queryString`                                                | none            | the request's query string, for the server render                       |
 | `initialPage`                                                | none            | the first page, read on the server, shown before any request            |
 | `columnPersistence`, `viewPersistence`, `sidebarPersistence` | local storage   | where column state, saved views and the sidebar's open state are kept   |
+| `rowPanelPersistence`                                        | local storage   | where the row panel's width and expanded state are kept                 |
 
 ## Components
 
@@ -513,6 +515,27 @@ function ArchiveSelected() {
 
 `rowHref`, `onRowOpen`, `rowActions` (UI SDK `MenuItem`s) and `onRowAction` work the same on all three layouts. Enter opens the focused row, Shift+F10 or the menu key opens its actions, and one UI SDK Menu serves the whole layout.
 
+## Row panel
+
+A view-only panel beside the grid for one row. Placing `RowPanel` turns it on: while it is mounted every layout opens a row there instead of calling `onRowOpen`, and a middle click or Ctrl+click still follows `rowHref`.
+
+```tsx
+<RowPanel
+  titleField="number"
+  cells={ORDERS_CELLS}
+  footer={(row) => <EditButton row={row} />}
+>
+  <RowPanelLayout>
+    <DataGrid cells={ORDERS_CELLS} />
+  </RowPanelLayout>
+</RowPanel>
+```
+
+- The def's `panel` picks and groups the fields: `[{ label?, fields }]`. Without it the panel shows every field, hidden ones included. Values draw through `cells` as the grid draws them.
+- The open row is `row=` in the URL; opening pushes a history entry, so Back closes it, and moving the active cell follows it. In the table the panel shows the active row; Previous and Next step through the loaded rows.
+- A row that isn't loaded (a reload, a link) is read once by key through the `row` grid function. Without `row`, such a link says the row wasn't found.
+- Expand and Collapse switch between 420 and 720 px, the handle resizes it, and both persist per grid. Under 720 px of room the panel covers the grid. F6 moves between the grid and the panel; Escape in the panel closes it.
+
 ## Row reorder
 
 With a `reorderField` (a hidden decimal column) on the def, drag any row by its handle, or press Space, the arrows and Space, to put it in your own order. Manual order is the sort `reorderField` ascending.
@@ -586,11 +609,11 @@ The hooks in `@kikstart/filter-grid-react` are complete without `./ui`.
 
 When the application changes rows outside the grid (its own form, a row delete, an agent writing data), it tells the grid with one of three actions:
 
-- `refresh()` after a create or any other outside change: the first page and the summaries (count, totals, facets, lane counts) are read again, the requests a filter change makes. It does nothing while Edit mode is on, like every query action, so it never reads rows away from under drafts.
+- `refresh()` after a create or any other outside change: the first page and the summaries (count, totals, facets, lane counts) are read again, the requests a filter change makes.
 - `patchRows(rows)` after an edit, with the saved rows the mutation returned: they replace the held rows by key and the summaries are read again, by the rule an Edit mode save follows (a row that no longer matches leaves, a row not held is not added). No page is read.
 - `removeRows(keys)` after a delete: the rows leave the held rows and the summaries are read again. No page is read.
 
-A grouped table and a board hold their own rows, so there each action reads that layout's groups or lanes again instead of patching them. A memory source held by the application (passed as `server`) takes the application's own writes with `writeRows(rows)`, which replaces a row by key or adds it, and `deleteRows(keys)`; a client grid given `rows` is remounted under a key when its rows change. The demo's editing grid shows `refresh` after its New row form and `patchRows` after the same form opened from a row's Edit action; while Edit mode is on, New row is disabled and rows have no Edit action, since a write outside the editing session would move the rows its drafts are based on.
+While Edit mode is on, all three wait and one `refresh` runs when Edit mode ends, so no change reads rows away from under drafts or strands a removed row's drafts. A removed row that was selected clears the selection. A grouped table and a board hold their own rows, so there each action reads that layout's groups or lanes again instead of patching them. A memory source held by the application (passed as `server`) takes the application's own writes with `writeRows(rows)`, which replaces a row by key or adds it, and `deleteRows(keys)`; a client grid given `rows` is remounted under a key when its rows change. The demo's editing grid shows `refresh` after its New row form and `patchRows` after the same form opened from a row's Edit action.
 
 Without React at all, core is the whole model: `createQueryStore`, `createRowStore`, `createCountStore`, `listAvailability` and `applyAction` are plain functions over an emitter.
 

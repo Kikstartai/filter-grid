@@ -8,6 +8,7 @@ import {
   type QueryAction,
 } from "./query-actions.ts";
 import { sameJson } from "./load.ts";
+import { normalizeOpenRowKey } from "./open-row.ts";
 import { createStore } from "./store.ts";
 
 export type GridLayout = "table" | "list" | "board";
@@ -38,6 +39,8 @@ export interface QueryStore {
   getHistoryWrite: () => HistoryWrite;
   getEdit: () => boolean;
   setEdit: (edit: boolean) => void;
+  getOpenRow: () => string | null;
+  setOpenRow: (row: string | null, historyWrite?: HistoryWrite) => void;
   subscribe: (listener: () => void) => () => void;
   dispatch: (action: QueryAction) => void;
   setLayout: (layout: GridLayout, historyWrite?: HistoryWrite) => void;
@@ -47,6 +50,7 @@ export interface QueryStore {
     layout?: GridLayout,
     historyWrite?: HistoryWrite,
     edit?: boolean,
+    row?: string | null,
   ) => void;
 }
 
@@ -77,6 +81,7 @@ export function resolveHistoryWrite(
 
 interface QueryStoreState extends EditModeState {
   historyWrite: HistoryWrite;
+  row: string | null;
 }
 
 export interface EditModeState {
@@ -134,11 +139,14 @@ export function createQueryStore(
   complete: QueryCompletion = keepQuery,
   editable = true,
   defaultLayout: GridLayout = DEFAULT_LAYOUT,
+  initialRow: string | null = null,
 ): QueryStore {
   let lastWrite: LastWrite = "other";
   const endRun = () => {
     lastWrite = "other";
   };
+  const normalizeRow = (row: string | null) =>
+    row === null ? null : normalizeOpenRowKey(def, row);
   const store = createStore<QueryStoreState>(
     normalizeEdit(
       {
@@ -146,6 +154,7 @@ export function createQueryStore(
         layout: initialLayout,
         historyWrite: "replace",
         edit: initialEdit,
+        row: normalizeRow(initialRow),
       },
       editable,
     ),
@@ -160,7 +169,8 @@ export function createQueryStore(
     const same =
       next.query === current.query &&
       next.layout === current.layout &&
-      next.edit === current.edit;
+      next.edit === current.edit &&
+      next.row === current.row;
     if (!same) {
       store.set(next);
     }
@@ -177,6 +187,13 @@ export function createQueryStore(
       if (edit !== store.get().edit) {
         endRun();
         change({ edit, historyWrite: "push" });
+      }
+    },
+    getOpenRow: () => store.get().row,
+    setOpenRow: (key, historyWrite = "push") => {
+      const row = normalizeRow(key);
+      if (row !== store.get().row) {
+        change({ row, historyWrite });
       }
     },
     subscribe: store.subscribe,
@@ -205,6 +222,7 @@ export function createQueryStore(
       layout = store.get().layout,
       historyWrite = "replace",
       edit = store.get().edit,
+      row = store.get().row,
     ) => {
       endRun();
       change({
@@ -215,6 +233,7 @@ export function createQueryStore(
         layout,
         historyWrite,
         edit,
+        row: normalizeRow(row),
       });
     },
   };

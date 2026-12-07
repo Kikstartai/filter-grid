@@ -472,6 +472,21 @@ describe("the application's writes to a memory source", () => {
     expect(await memory.count(BASE, signal)).toBe(3);
   });
 
+  test("writeRows and deleteRows find a row by its key in any spelling, and one new key given twice is added once", async () => {
+    const id = "0193abcd-0000-7000-8000-000000000001";
+    const memory = createMemorySource(TEST_DEF, [{ id, status: "open" }]);
+    await memory.writeRows([{ id: id.toUpperCase(), status: "done" }]);
+    expect(await memory.count(BASE, signal)).toBe(1);
+    const fresh = "0193abcd-0000-7000-8000-000000000002";
+    await memory.writeRows([
+      { id: fresh, status: "open" },
+      { id: fresh, status: "done" },
+    ]);
+    expect(await memory.count(BASE, signal)).toBe(2);
+    await memory.deleteRows([id.toUpperCase()]);
+    expect(await memory.count(BASE, signal)).toBe(1);
+  });
+
   test("deleteRows removes the rows with the given keys", async () => {
     const memory = createMemorySource(RANKED, held());
     await memory.deleteRows(["a"]);

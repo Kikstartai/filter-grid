@@ -7,6 +7,16 @@ export interface QueryScope {
 
 type Merge<T> = (value: T) => T;
 
+// The row test reads only the filters, so one constant query asks whether a row is inside the scope.
+const UNFILTERED: QueryState = {
+  filters: [],
+  combine: "and",
+  search: null,
+  sort: [],
+  group: [],
+  cursor: null,
+};
+
 function remember<T>(merge: Merge<T>): Merge<T> {
   let seen: T | null = null;
   let merged: T | null = null;
@@ -61,6 +71,10 @@ export function withScope(source: DataSource, scope: QueryScope): DataSource {
     query.filters.every((filter) => !scoped.includes(filter.field));
   return {
     ...mapped,
+    fetchRow: async (key, signal) => {
+      const row = await mapped.fetchRow(key, signal);
+      return row && mapped.matchesRow(UNFILTERED, row) ? row : null;
+    },
     capabilities: {
       ...capabilities,
       combineOr: false,

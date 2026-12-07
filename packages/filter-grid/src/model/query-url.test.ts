@@ -160,7 +160,7 @@ describe("layout default", () => {
     return encodeUrlState(
       DEF,
       CAPABILITIES,
-      { query, layout, edit: false },
+      { query, layout, edit: false, row: null },
       defaultLayout,
     );
   }
@@ -219,7 +219,7 @@ describe("query url properties", () => {
             const url = encodeUrlState(
               DEF,
               CAPABILITIES,
-              { query, layout: current, edit: false },
+              { query, layout: current, edit: false, row: null },
               defaultLayout,
             );
             expect(new URLSearchParams(url).has("layout")).toBe(

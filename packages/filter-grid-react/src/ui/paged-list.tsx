@@ -137,6 +137,7 @@ function toNextHref({
       query: { ...state.query, cursor: state.nextCursor },
       layout,
       edit: false,
+      row: null,
     }),
   )}`;
 }

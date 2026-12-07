@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import type { GridRow } from "@kikstart/filter-grid";
-import { useEditMode, useGridLayout } from "@kikstart/filter-grid-react";
+import { useGridLayout } from "@kikstart/filter-grid-react";
 import { EditableDataGrid, EditButton } from "@kikstart/filter-grid-react/edit";
 import { DataGrid } from "@kikstart/filter-grid-react/ui";
 import { Button } from "@ui-sdk/react/button";
@@ -13,7 +13,7 @@ import { DemoCardList } from "@/lib/demo-card-list";
 
 import { TASK_FORM_MESSAGES } from "../editing-messages";
 import { changeFirstTitle, useEditingSource } from "../editing-provider";
-import { TaskForm, type TaskFormTarget } from "./task-form";
+import { TaskForm } from "./task-form";
 
 function ChangeElsewhere() {
   const source = useEditingSource();
@@ -35,30 +35,29 @@ function ChangeElsewhere() {
   );
 }
 
+interface OpenForm {
+  row: GridRow | null;
+}
+
 function TaskRowActions() {
   return <MenuItem value="edit">{TASK_FORM_MESSAGES.editAction}</MenuItem>;
 }
 
 function TaskGrid() {
-  const [target, setTarget] = useState<TaskFormTarget | null>(null);
-  const editing = useEditMode();
+  const [form, setForm] = useState<OpenForm | null>(null);
   return (
     <div className="editing-main">
       <div className="editing-aside">
-        <Button
-          data-new-row
-          disabled={editing}
-          onClick={() => setTarget({ row: null })}
-        >
+        <Button data-new-row onClick={() => setForm({ row: null })}>
           {TASK_FORM_MESSAGES.newRow}
         </Button>
         <ChangeElsewhere />
       </div>
-      <TaskForm target={target} onClose={() => setTarget(null)} />
+      {form && <TaskForm row={form.row} onClose={() => setForm(null)} />}
       <EditableDataGrid
         rowNumbers
-        rowActions={editing ? undefined : TaskRowActions}
-        onRowAction={(_value: string, row: GridRow) => setTarget({ row })}
+        rowActions={TaskRowActions}
+        onRowAction={(_value: string, row: GridRow) => setForm({ row })}
       >
         <DataGrid.Toolbar>
           <DataGrid.Status />

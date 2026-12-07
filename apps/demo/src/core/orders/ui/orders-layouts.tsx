@@ -7,6 +7,8 @@ import {
   FilterSidebar,
   FilterSidebarLayout,
   FilterSidebarToggle,
+  RowPanel,
+  RowPanelLayout,
   StatusBoard,
 } from "@kikstart/filter-grid-react/ui";
 
@@ -15,6 +17,7 @@ import { DemoGrid } from "@/lib/demo-grid";
 
 import { ORDERS_CELLS } from "../orders-cells";
 import { ORDERS_GRID_DEF } from "../orders-grid-def";
+import { OrdersRowFooter } from "./orders-row-footer";
 
 const BOARD_DETAIL_FIELDS = ["customer_name", "total", "created_at"];
 
@@ -52,6 +55,20 @@ export function OrdersGrid() {
 }
 
 export function OrdersLayouts() {
+  return (
+    <RowPanel
+      titleField="order_number"
+      cells={ORDERS_CELLS}
+      footer={(row) => <OrdersRowFooter row={row} />}
+    >
+      <RowPanelLayout>
+        <OrdersLayout />
+      </RowPanelLayout>
+    </RowPanel>
+  );
+}
+
+function OrdersLayout() {
   const layout = useGridLayout();
   if (layout === "list") {
     return <OrdersCardList />;

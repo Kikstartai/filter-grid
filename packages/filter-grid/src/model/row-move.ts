@@ -6,12 +6,7 @@ import {
   type BaseGridDef,
   type GridRow,
 } from "./grid-def.ts";
-import {
-  isMoveKey,
-  MOVE_WRITES_MAX,
-  normalizeRowKey,
-  readMoveRowKey,
-} from "./move-check.ts";
+import { getRowKey, MOVE_WRITES_MAX, readMoveRowKey } from "./move-check.ts";
 import { SourceError } from "./problems.ts";
 import { toWireKey } from "./wire-value.ts";
 import { PAGE_LIMIT_MAX } from "./query-object.ts";
@@ -24,13 +19,9 @@ import {
   type RowMove,
 } from "./reorder.ts";
 
-function readKey(def: BaseGridDef, value: string): string | null {
-  return isMoveKey(def, value) ? normalizeRowKey(def, value) : null;
-}
-
 // A moved row that cannot be a key is not found, and an anchor that cannot be one is gone, so every source refuses them as it refuses missing rows.
 export function normalizeMoveId(def: BaseGridDef, id: string): string {
-  const key = readKey(def, id);
+  const key = getRowKey(def, id);
   if (key === null) {
     throw new SourceError("unknown_row", { id });
   }
@@ -43,7 +34,7 @@ export function normalizeRowMove(def: BaseGridDef, move: RowMove): RowMove {
     throw new SourceError("invalid_value", { field: "id" });
   }
   const id = normalizeMoveId(def, move.id);
-  const anchor = readKey(def, anchorId);
+  const anchor = getRowKey(def, anchorId);
   if (anchor === null) {
     throw new SourceError("move_conflict");
   }

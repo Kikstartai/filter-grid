@@ -32,6 +32,8 @@ import {
   useBoardSlot,
   useFormatGridProblem,
   useQueryState,
+  useIsOpenRow,
+  useRowOpener,
 } from "../provider/filter-grid-hooks.ts";
 import {
   board,
@@ -149,6 +151,7 @@ interface BoardCardProps extends BoardCardBodyProps {
 }
 
 function BoardCard({ id, index, start, row, ...content }: BoardCardProps) {
+  const open = useIsOpenRow(id);
   return usePart(
     board,
     "card",
@@ -169,7 +172,11 @@ function BoardCard({ id, index, start, row, ...content }: BoardCardProps) {
         },
         children: <BoardCardBody id={id} row={row} {...content} />,
       },
-      { "data-card": id, "data-index": index },
+      {
+        "data-card": id,
+        "data-index": index,
+        "data-open-row": open ? "" : undefined,
+      },
     ),
     "div",
   );
@@ -501,7 +508,8 @@ function BoardLanes({
   );
 }
 
-export function StatusBoard(props: StatusBoardProps) {
+export function StatusBoard(given: StatusBoardProps) {
+  const props = { ...given, onRowOpen: useRowOpener(given.onRowOpen) };
   const { def, source } = useFilterGridMeta();
   const format = useFormat();
   const query = useQueryState();

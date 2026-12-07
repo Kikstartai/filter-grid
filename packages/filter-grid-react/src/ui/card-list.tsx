@@ -27,6 +27,7 @@ import {
 import { formatCell } from "@kikstart/filter-grid/messages";
 
 import { useFilterGridMeta } from "../provider/filter-grid-context.tsx";
+import { useIsOpenRow, useRowOpener } from "../provider/filter-grid-hooks.ts";
 import {
   FeedError,
   FeedNotice,
@@ -226,6 +227,7 @@ interface CardProps extends CardChoiceProps {
 }
 
 function Card({ index, id, row, fields, cells, card, features }: CardProps) {
+  const open = useIsOpenRow(id);
   return usePart(
     features.picker,
     "card",
@@ -245,7 +247,11 @@ function Card({ index, id, row, fields, cells, card, features }: CardProps) {
           />
         ),
       },
-      { "data-card": id, "data-index": index },
+      {
+        "data-card": id,
+        "data-index": index,
+        "data-open-row": open ? "" : undefined,
+      },
     ),
     "article",
   );
@@ -325,6 +331,7 @@ export function CardList(host: CardListProps) {
   const { def } = useFilterGridMeta();
   const props = {
     ...host,
+    onRowOpen: useRowOpener(host.onRowOpen),
     ...useRowWindow(),
     ...useGridSelection(),
     keyField: resolveKeyField(def),

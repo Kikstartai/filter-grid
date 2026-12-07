@@ -7,6 +7,7 @@ import {
   buildLaneCountsQuery,
   buildLaneRowsQuery,
   buildOptionsQuery,
+  buildRowQuery,
   buildRowsQuery,
   buildTotalsQuery,
   DEFAULT_EDIT_LIMIT,
@@ -63,6 +64,7 @@ import {
   printLaneCountsRead,
   printLaneRowsRead,
   printOptionsRead,
+  printRowRead,
   printRowsRead,
   printTotalsRead,
   sumAlias,
@@ -302,6 +304,15 @@ export function createPostgrestSource(
     return toPageResult(def, query, asked, response.data ?? []);
   };
 
+  const row = async (
+    key: string,
+    signal: AbortSignal,
+  ): Promise<GridRow | null> => {
+    const asked = buildRowQuery(def, key);
+    const response = await read<GridRow[]>(printRowRead(def, asked), signal);
+    return response.data?.[0] ?? null;
+  };
+
   // A planned estimate can be far from the true count, so the count is exact; the statement timeout bounds it.
   const count = async (
     query: QueryState,
@@ -528,6 +539,7 @@ export function createPostgrestSource(
 
   return {
     rows: ({ limit, ...query }, signal) => rows(query, limit, signal),
+    row,
     options: listOptions,
     count,
     ...(laneField !== undefined ? { laneCounts } : {}),

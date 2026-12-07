@@ -22,6 +22,7 @@ import {
   listGridEditableFields,
   createMoveQueue,
   createRowChangeActions,
+  patchSavedRows,
   reloadSummaries,
   reorderHeldRow,
   withScope,
@@ -43,9 +44,13 @@ import { createMemorySource } from "@kikstart/filter-grid/memory";
 import {
   createColumnStore,
   createLocalStoragePersistence,
+  createOpenRowStore,
   createPanelStore,
+  createRowPanelStore,
   type ColumnPersistence,
   type PanelPersistence,
+  type RowPanelPersistence,
+  type RowPanelSize,
 } from "@kikstart/filter-grid";
 import { FormatProvider } from "../ui/messages.tsx";
 import { createSavedViewStore } from "@kikstart/filter-grid";
@@ -85,6 +90,7 @@ interface GridProviderProps {
   columnPersistence?: ColumnPersistence;
   viewPersistence?: ViewPersistence;
   sidebarPersistence?: PanelPersistence;
+  rowPanelPersistence?: RowPanelPersistence;
   messages?: PartialMessages;
   locale?: string;
   currency?: string;
@@ -144,6 +150,7 @@ function createGridStores(
     completeRequired(props, source),
     editable.length > 0,
     defaultLayout,
+    initial.row,
   );
   const persistence =
     props.columnPersistence ??
@@ -163,6 +170,12 @@ function createGridStores(
   // Only a server grid's summaries wait for the rows: in memory there is nothing to contend for, and waiting would only make them arrive late.
   const after = source.capabilities.holdsAllRows ? undefined : rows.settled;
   const board = createStore<BoardStore | null>(null);
+  const rowPanel = createRowPanelStore(
+    props.rowPanelPersistence ??
+      createLocalStoragePersistence<RowPanelSize>(
+        `filter-grid:${def.id}:row-panel`,
+      ),
+  );
   return {
     board,
     groups: createStore<GroupStore | null>(null),
@@ -181,6 +194,8 @@ function createGridStores(
       props.sidebarPersistence ??
         createLocalStoragePersistence<boolean>(`filter-grid:${def.id}:sidebar`),
     ),
+    rowPanel,
+    openRow: createOpenRowStore(query, rows, source, rowPanel),
   };
 }
 
@@ -204,7 +219,7 @@ function createGridActions(
       source.fetchOptions(field, { query: text }, signal),
     moveRow: async (board, move) => {
       const updated = await board.move(move);
-      rows.patchRow(move.id, updated);
+      patchSavedRows(def, source, rows, [updated]);
       reloadSummaries(state);
       return updated;
     },
@@ -294,12 +309,13 @@ function useGridSession(
 }
 
 function useSavedViewsRestore({ value }: GridSession): void {
-  const { columns, views, query, sidebar } = value.state;
+  const { columns, views, query, sidebar, rowPanel } = value.state;
 
   useEffect(() => {
     restoreSavedViews(query, columns, views).catch(ignoreFailure);
     sidebar.restore().catch(ignoreFailure);
-  }, [query, columns, views, sidebar]);
+    rowPanel.restore().catch(ignoreFailure);
+  }, [query, columns, views, sidebar, rowPanel]);
 }
 
 export function FilterGridProvider(props: FilterGridProviderProps) {

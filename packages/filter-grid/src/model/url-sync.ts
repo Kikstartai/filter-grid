@@ -46,7 +46,13 @@ export function createUrlSync(
       }
       known = target;
       if (target !== encode(toStoreUrlValues(query, prefix))) {
-        query.replace(state.query, state.layout, "replace", state.edit);
+        query.replace(
+          state.query,
+          state.layout,
+          "replace",
+          state.edit,
+          state.row,
+        );
       }
     },
   };

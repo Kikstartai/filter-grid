@@ -8,30 +8,23 @@ A view-only panel that opens beside the grid for one row, like a reading pane. T
 
 The single record of what is left. Each item is one commit, checked before the next.
 
-**Blocked (2026-12-07):** main holds another session's uncommitted changes in 18 files, untouched since 17:38. They include `index.ts`, `memory-source.ts`, `row-store.ts`, `row-changes.ts` and `filter-grid-provider.tsx`, which item 1 edits, and no live session owns them. The build waits until they are committed or discarded, so that each row panel commit holds only its own work and its checks run on committed code.
-
-1. Core: the `row` grid function, `fetchRow` on `DataSource`, `buildRowQuery`, scope, and the memory source's `row`.
-2. The SQL and PostgREST sources' `row`, and a conformance case for it.
-3. Core: the open row on the query store and `row` in the URL, and the row panel store.
-4. Core: `panel` in `BaseGridDef`, validated, and `listPanelSections`.
-5. React: `RowPanel` and `RowPanelLayout`, the grid's row open and following, and the messages.
-6. Demo: the panel on the orders grid, the storefront's `GET /api/storefront/row`, and the browser journeys.
-7. Deliver: every check, `/verify` by hand, lag marks.
-8. Kikstart: the outcome in `C:\dev\kikstart\docs\FILTER-GRID-MIGRATION.md`.
+1. Deliver: every check, `/verify` by hand, lag marks.
+2. Kikstart: the outcome in `C:\dev\kikstart\docs\FILTER-GRID-MIGRATION.md`.
 
 ## Decisions
 
 - **View-only.** The panel shows a row and never edits it. An agent rolling out a new entity writes a def and gets every layout and the panel, with no forms. Changes come through the application's own AI connector, never the library's. Where a form is really needed, the application opens its own from a button in the panel's footer.
 - **No write path of its own.** After an outside change the grid catches up through the provider's `refresh()`, `patchRows(rows)` and `removeRows(keys)`; the panel reads the open row from the row store like any other part, so it catches up with them.
 - **Turned on by placing the component.** A grid has a panel when the application renders `RowPanel` inside its provider; there is no setting. Reason: today a grid with no `onRowOpen` has rows that don't open, and opening a panel by default would change every grid that uses none of this. The library composes: the panel sits beside the grid as the filter sidebar does, and placing it is the switch. Kikstart's wrapper places it once, so every grid gets it from its def alone.
-- **One component each, reading the provider.** `RowPanel` and `RowPanelLayout` exist once under `src/ui` and read the open row, the active row and their persistence from the provider, as `FilterSidebar` and `FilterSidebarLayout` do. The draft's base and bound pair was rejected: AGENTS.md has each component exist once and read its grid from the provider, and a custom panel builds on core's store and the hook instead.
+- **One component each, reading the provider.** `RowPanel` and `RowPanelLayout` exist once under `src/ui` and read the open row, the active row and their persistence from the provider, as `FilterSidebar` and `FilterSidebarLayout` do. The draft's base and bound pair was rejected: AGENTS.md has each component exist once and read its grid from the provider, and a custom panel builds on core's stores and `useRowPanel` instead.
+- **`RowPanel` wraps, `RowPanelLayout` lays out.** `RowPanel` takes the panel's options (`titleField`, `cells`, `footer`) and registers itself; `RowPanelLayout` inside it puts its children and the panel side by side. Reason: the sidebar is composed the same way, and a layout that had to find the panel among its children would inspect their types.
 - **The def picks and groups the fields.** `BaseGridDef.panel` is an optional list of sections, each `{ label?, fields }`, the one place that says what the panel shows, in its order, as `sorts` and `groups` are. Absent, the panel shows every field of the def in one section, hidden fields included. Reason: an agent writes plain data and no code. A key naming no field, or repeated, is refused by `validateGridDef` (`invalid_panel_field`).
 - **Values are drawn by the layout's cells.** A value shows as the field's cell in the `cells` map passed to `RowPanel` draws it, otherwise formatted as the grid formats it. A special value (Kikstart's credentials QR code) is a cell, and its field can be hidden in the table and still show in the panel.
 - **No body function.** Neither of the draft's options (an application body that replaces the default, or sits above it) is built. Reason: every case Kikstart has is the def plus cells, and adding one later breaks nothing. The footer slot stays, for the application's buttons.
 - **One row by key is a grid function of its own.** `row(key, signal)` answers one row or null, optional like every function but `rows`. Reusing `rows` with a filter on the key was rejected: an application checks every query against the def's filters (the demo's storefront route does), so a key filter would be refused unless every def offered the key as a filter, and a separate function tells the application it is reading one row, not listing.
 - **Transports.** A read is never a server action. The PostgREST source reads the row from the browser, one GET to the Data API (the orders grid). The SQL source runs on the server behind the application's GET route (the storefront's `GET /api/storefront/row?key=`).
 - **Scope.** `withScope` reads the row, then tests it against the scope with the source's row match; a row outside the scope answers null.
-- **One read, only when needed.** The panel reads by key only when the open row isn't among the loaded rows (a reload, a link). Following never reads: the active row is loaded. A change of open row aborts the read.
+- **One read, only when needed.** The panel reads by key only when the open row isn't among the loaded rows (a reload, a link). Following never reads: the active row is loaded. A change of open row aborts the read. Without a mounted panel nothing is read. The open-row store follows the row store's own changes (a patch from any save or move, a reload), so a row read by key stays current without each write path telling it; wiring a call into every write path was rejected after Edit mode's save was found to miss it.
 
 ## Behaviour
 
@@ -53,7 +46,7 @@ The single record of what is left. Each item is one commit, checked before the n
 ### Expand, collapse and resize
 
 - **Expand** in the header switches the panel from its normal width (420 px) to a wide one (720 px), and then reads **Collapse**, which switches back.
-- A handle between the grid and the panel resizes it by drag or by the arrow keys, from 320 px to 70% of the container. It is UI SDK's Resizable.
+- A handle between the grid and the panel resizes it by drag or by the arrow keys, from 320 px to 70% of the container. It is UI SDK's Resizable, made flush inline (no panel padding, no group border or minimum height): its own look frames the group and pads each panel by 16 px, which would take 32 px from every width the panel sets and inset the grid. This is layout the panel cannot work without, so it stays inline, as AGENTS.md has such layout do, and `styles.css` still never restyles the component.
 - The width and the expanded state persist per grid through `rowPanelPersistence`, a provider prop the application may supply; the default is local storage keyed by the def's `id`, as the sidebar's is.
 - Under 720 px of container the panel covers the grid, Expand is hidden, and Close returns to the grid at the same row.
 
@@ -92,10 +85,10 @@ The single record of what is left. Each item is one commit, checked before the n
   - The open row on the query store (`getOpenRow`, `setOpenRow(key, historyWrite)`) and `row` in the URL codec; never in `encodeViewState`.
   - `createRowPanelStore(persistence)`: the width and the expanded state, and whether a panel is mounted.
   - `BaseGridDef.panel`, `invalid_panel_field`, and `listPanelSections(def)`.
-- **Sources:** the SQL source's `row` prints `WHERE key = $1 LIMIT 1`; the PostgREST source's `.eq(key, value).limit(1)`. The conformance cases hold all three alike, an uppercase UUID key included.
+- **Sources:** the SQL source's `row` prints `WHERE key = $1 LIMIT 1`; the PostgREST source's `.eq(key, value).limit(1)`. The conformance cases hold all three alike: a key, the same key with a leading zero, a key no row holds and a key that cannot be one. A key that cannot be one matches no row rather than refusing, so a hand-typed link reads as not found.
 - **React:**
-  - `RowPanel` (`titleField?`, `cells?`, `footer?`) and `RowPanelLayout`, under `src/ui`.
-  - The provider takes `rowPanelPersistence`; a `useRowPanel` hook for a custom panel.
+  - `RowPanel` (`titleField?`, `cells?`, `footer?`, children) and `RowPanelLayout` (children), under `src/ui`.
+  - The provider takes `rowPanelPersistence`; `useRowPanel` for a custom panel. Core's `createOpenRowStore` resolves the open row: from the loaded rows when it is among them, otherwise one read by key, asked again only when a row that was loaded leaves them.
   - The table reports its active row as it moves, through a new sheet option.
   - Every sentence in core's `messages/en.json`.
 - **Demo:** the orders grid opens a panel with two sections and a footer button; the storefront gains `GET /api/storefront/row`.

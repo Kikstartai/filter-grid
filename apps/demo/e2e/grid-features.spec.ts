@@ -333,7 +333,10 @@ test.describe("row open and row actions", () => {
       .textContent();
     await expect(note(page)).toHaveText(`open: ${order}`);
     await page.locator("[data-row-open]").nth(3).click();
-    await expect(note(page)).toHaveText(/^Opened \d+$/);
+    await expect(page.locator("[data-part=row-panel]")).toHaveAttribute(
+      "aria-label",
+      /^\d+$/,
+    );
   });
 });
 

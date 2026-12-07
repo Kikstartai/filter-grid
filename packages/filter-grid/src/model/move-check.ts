@@ -116,12 +116,17 @@ export function toMoveProblem(check: MoveCheck, value: string): SourceError {
 
 export type MoveKeyType = "id" | "integer" | "text";
 
-export function resolveMoveKeyType(def: BaseGridDef): MoveKeyType {
+export function getMoveKeyType(def: BaseGridDef): MoveKeyType | null {
   const type = getField(def, resolveKeyField(def))?.type;
-  if (type === "id" || type === "integer" || type === "text") {
-    return type;
+  return type === "id" || type === "integer" || type === "text" ? type : null;
+}
+
+export function resolveMoveKeyType(def: BaseGridDef): MoveKeyType {
+  const type = getMoveKeyType(def);
+  if (type === null) {
+    throw new SourceError("unsupported", { feature: "moves" });
   }
-  throw new SourceError("unsupported", { feature: "moves" });
+  return type;
 }
 
 // A value names a row when it can be the key: a UUID, an integer of at most 15 digits, or any text but the empty one.
@@ -154,7 +159,14 @@ export function normalizeRowKey(def: BaseGridDef, value: string): string {
 
 // A held row is matched to a move by its key in the same form, so a row the application spells another way is still found.
 export function readMoveRowKey(def: BaseGridDef, row: GridRow): string {
-  const key = readRowKey(def, row);
+  return normalizeMoveKey(def, readRowKey(def, row));
+}
+
+export function getRowKey(def: BaseGridDef, value: string): string | null {
+  return isMoveKey(def, value) ? normalizeRowKey(def, value) : null;
+}
+
+export function normalizeMoveKey(def: BaseGridDef, key: string): string {
   return isMoveKey(def, key) ? normalizeRowKey(def, key) : key;
 }
 

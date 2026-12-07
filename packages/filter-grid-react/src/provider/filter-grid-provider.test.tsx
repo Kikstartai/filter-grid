@@ -118,6 +118,7 @@ describe("the URL parsers", () => {
       "cursor",
       "layout",
       "edit",
+      "row",
     ]);
     expect(filterKeys).toContain("f.status.in");
     expect(filterKeys).toContain("f.total.between");
@@ -138,6 +139,7 @@ describe("the URL parsers", () => {
       },
       layout: "list" as const,
       edit: false,
+      row: "7",
     };
     const values = toUrlValues(DEF, CAPABILITIES, state);
     expect(values).toEqual({
@@ -156,6 +158,7 @@ describe("the URL parsers", () => {
       cursor: null,
       layout: "list",
       edit: null,
+      row: "7",
     });
     const queryString = toQueryString(CAPABILITIES, values);
     const core = encodeQuery(DEF, state.query);
@@ -163,7 +166,7 @@ describe("the URL parsers", () => {
       expect(new URLSearchParams(queryString).getAll(name)).toContain(value);
     }
     expect([...new URLSearchParams(queryString)]).toHaveLength(
-      [...core].length + 1,
+      [...core].length + 2,
     );
     expect(readUrlState(DEF, source.capabilities, queryString)).toEqual(state);
   });

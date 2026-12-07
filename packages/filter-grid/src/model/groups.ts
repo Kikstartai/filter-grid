@@ -426,7 +426,6 @@ export function createGroupStore(
       patchGroup(key, { expanded: true, rows, hasNext, status, error });
     },
     loadMore: (key) => rowStores.get(key)?.loadMore(),
-    // The groups are read again from the top, closed, so no open group keeps rows from before the change.
     reload: () => {
       for (const controller of expanding.values()) {
         controller.abort();
@@ -434,10 +433,16 @@ export function createGroupStore(
       expanding.clear();
       stopRowStores.splice(0).forEach((stop) => stop());
       rowStores.clear();
+      const state = store.get();
+      store.set({
+        ...state,
+        loaded: readers > 0 && state.loaded,
+        groups: state.groups.map((group) =>
+          closedGroup(query.group, group.header, []),
+        ),
+      });
       if (readers > 0) {
         void load();
-      } else {
-        store.set({ ...store.get(), loaded: false });
       }
     },
   };

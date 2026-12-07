@@ -1,4 +1,5 @@
 import type { Condition } from "./condition.ts";
+import { buildRowQuery } from "./row-query.ts";
 import { encodeCsv } from "./csv.ts";
 import type { GridFunctions, GroupsResult } from "./data-source.ts";
 import {
@@ -16,7 +17,6 @@ import {
   type BaseGridDef,
   type GridRow,
   type GridValue,
-  readRowKey,
   resolveKeyField,
 } from "./grid-def.ts";
 import { validateGridDef } from "./grid-def-validate.ts";
@@ -55,6 +55,7 @@ import {
 import {
   evaluateMoveChecks,
   isMoveWriteChange,
+  normalizeMoveKey,
   readMoveRowKey,
 } from "./move-check.ts";
 import { numberRows, type MoveWrite } from "./reorder.ts";
@@ -210,7 +211,6 @@ type MemoryGridFunctions = {
   [K in keyof GridFunctions]-?: Settled<NonNullable<GridFunctions[K]>>;
 };
 
-// The application's own writes to the rows it holds: a row replaces the one with its key or joins the rows, and a key removes its row.
 export interface MemoryFunctions extends MemoryGridFunctions {
   writeRows: (rows: GridRow[]) => Promise<GridRow[]>;
   deleteRows: (keys: string[]) => Promise<void>;
@@ -302,6 +302,7 @@ function createRowsFunctions(
       const page = found.slice(start, start + read.limit + 1);
       return toPageResult(def, query, read, page);
     },
+    row: async (key) => keep(buildRowQuery(def, key).where)[0] ?? null,
     count: async (query) =>
       matching(query, buildCountQuery(def, query).where).length,
     laneCounts: async ({ lanes, ...query }) => {
@@ -401,26 +402,25 @@ function createRowsFunctions(
       return { saved: true, rows: [...changed.values()] };
     },
     writeRows: async (given) => {
-      const written = new Map(given.map((row) => [readRowKey(def, row), row]));
-      const kept = rows.map((row) => {
-        const key = readRowKey(def, row);
-        const next = written.get(key);
-        return next ? { ...row, ...next } : row;
-      });
-      const held = new Set(rows.map((row) => readRowKey(def, row)));
+      const written = new Map(
+        given.map((row) => [readMoveRowKey(def, row), row]),
+      );
+      const held = new Set(rows.map((row) => readMoveRowKey(def, row)));
       rows = placeRows([
-        ...kept,
-        ...given.filter((row) => !held.has(readRowKey(def, row))),
+        ...rows.map((row) => {
+          const next = written.get(readMoveRowKey(def, row));
+          return next ? { ...row, ...next } : row;
+        }),
+        ...[...written].flatMap(([key, row]) => (held.has(key) ? [] : [row])),
       ]);
-      const placed = new Map(rows.map((row) => [readRowKey(def, row), row]));
-      return [...written.keys()].flatMap((key): GridRow[] => {
-        const row = placed.get(key);
-        return row ? [row] : [];
-      });
+      const placed = new Map(
+        rows.map((row) => [readMoveRowKey(def, row), row]),
+      );
+      return [...written.keys()].map((key) => placed.get(key) as GridRow);
     },
     deleteRows: async (keys) => {
-      const dropped = new Set(keys);
-      rows = rows.filter((row) => !dropped.has(readRowKey(def, row)));
+      const dropped = new Set(keys.map((key) => normalizeMoveKey(def, key)));
+      rows = rows.filter((row) => !dropped.has(readMoveRowKey(def, row)));
     },
   };
 }
@@ -435,6 +435,7 @@ function createPendingFunctions(
   ready.catch(() => undefined);
   return {
     rows: async (...args) => (await ready).rows(...args),
+    row: async (...args) => (await ready).row(...args),
     count: async (...args) => (await ready).count(...args),
     laneCounts: async (...args) => (await ready).laneCounts(...args),
     laneRows: async (...args) => (await ready).laneRows(...args),

@@ -2,11 +2,8 @@
 
 import { useState, type FormEvent } from "react";
 
-import { getField, toProblem, type GridRow } from "@kikstart/filter-grid";
-import {
-  useFilterGridActions,
-  useFormatGridProblem,
-} from "@kikstart/filter-grid-react";
+import { getFieldLabel, type GridRow } from "@kikstart/filter-grid";
+import { useFilterGridActions } from "@kikstart/filter-grid-react";
 import { Button } from "@ui-sdk/react/button";
 import {
   Dialog,
@@ -39,17 +36,9 @@ import {
   type TaskDraft,
 } from "../editing-provider";
 
-export interface TaskFormTarget {
-  row: GridRow | null;
-}
-
 interface TaskFormProps {
-  target: TaskFormTarget | null;
+  row: GridRow | null;
   onClose: () => void;
-}
-
-function labelOf(key: string): string {
-  return getField(EDITING_GRID_DEF, key)?.label ?? key;
 }
 
 function readDraft(data: FormData): TaskDraft {
@@ -57,39 +46,19 @@ function readDraft(data: FormData): TaskDraft {
     title: String(data.get("title") ?? ""),
     owner: String(data.get("owner") ?? ""),
     status: String(data.get("status") ?? "draft"),
-    points: Number(data.get("points") ?? 1),
+    points: Number(data.get("points")) || 1,
   };
 }
 
-interface TaskFormFailureProps {
-  text: string | null;
-}
-
-function TaskFormFailure({ text }: TaskFormFailureProps) {
-  if (text === null) {
-    return null;
-  }
-  return (
-    <p role="alert" data-task-form-error>
-      <bdi>{text}</bdi>
-    </p>
-  );
-}
-
-export function TaskForm({ target, onClose }: TaskFormProps) {
+export function TaskForm({ row, onClose }: TaskFormProps) {
   const source = useEditingSource();
   const { refresh, patchRows } = useFilterGridActions();
-  const formatGridProblem = useFormatGridProblem();
-  const [shown, setShown] = useState(target);
-  const [failure, setFailure] = useState<string | null>(null);
-  // The closing dialog keeps the task it showed, so its title does not switch to New task on the way out.
-  if (target !== null && target !== shown) {
-    setShown(target);
-    setFailure(null);
-  }
-  const row = shown?.row ?? null;
+  const [pending, setPending] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   const save = async (draft: TaskDraft) => {
+    setPending(true);
+    setFailed(false);
     try {
       const written = await writeTask(source, draft, row);
       if (row) {
@@ -98,21 +67,25 @@ export function TaskForm({ target, onClose }: TaskFormProps) {
         refresh();
       }
       onClose();
-    } catch (error) {
-      setFailure(formatGridProblem(toProblem(error)));
+    } catch {
+      setFailed(true);
+    } finally {
+      setPending(false);
     }
   };
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    void save(readDraft(new FormData(event.currentTarget)));
+    if (!pending) {
+      void save(readDraft(new FormData(event.currentTarget)));
+    }
   };
 
   return (
     <Dialog
-      open={target !== null}
-      onOpenChange={(open) => {
-        if (!open) {
+      open
+      onOpenChange={(next) => {
+        if (!next) {
           onClose();
         }
       }}
@@ -129,7 +102,7 @@ export function TaskForm({ target, onClose }: TaskFormProps) {
         </div>
         <form data-slot="stack" onSubmit={onSubmit}>
           <Field>
-            <FieldLabel>{labelOf("title")}</FieldLabel>
+            <FieldLabel>{getFieldLabel(EDITING_GRID_DEF, "title")}</FieldLabel>
             <Input
               name="title"
               required
@@ -137,7 +110,7 @@ export function TaskForm({ target, onClose }: TaskFormProps) {
             />
           </Field>
           <Field>
-            <FieldLabel>{labelOf("owner")}</FieldLabel>
+            <FieldLabel>{getFieldLabel(EDITING_GRID_DEF, "owner")}</FieldLabel>
             <Input
               name="owner"
               required
@@ -145,7 +118,7 @@ export function TaskForm({ target, onClose }: TaskFormProps) {
             />
           </Field>
           <Field>
-            <FieldLabel>{labelOf("status")}</FieldLabel>
+            <FieldLabel>{getFieldLabel(EDITING_GRID_DEF, "status")}</FieldLabel>
             <Select
               name="status"
               items={EDITING_STATUSES}
@@ -164,9 +137,10 @@ export function TaskForm({ target, onClose }: TaskFormProps) {
             </Select>
           </Field>
           <Field>
-            <FieldLabel>{labelOf("points")}</FieldLabel>
+            <FieldLabel>{getFieldLabel(EDITING_GRID_DEF, "points")}</FieldLabel>
             <NumberInput
               name="points"
+              required
               min={1}
               max={99}
               step={1}
@@ -177,10 +151,17 @@ export function TaskForm({ target, onClose }: TaskFormProps) {
               </NumberInputGroup>
             </NumberInput>
           </Field>
-          <TaskFormFailure text={failure} />
+          <output className="editing-note" data-task-failed>
+            {failed ? TASK_FORM_MESSAGES.saveFailed : ""}
+          </output>
           <div data-slot="row">
             <DialogClose>{TASK_FORM_MESSAGES.cancel}</DialogClose>
-            <Button type="submit" data-variant="solid" data-task-save>
+            <Button
+              type="submit"
+              data-variant="solid"
+              data-task-save
+              disabled={pending}
+            >
               {TASK_FORM_MESSAGES.save}
             </Button>
           </div>

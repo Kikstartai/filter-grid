@@ -65,7 +65,6 @@ async function readNextNumber(source: MemoryFunctions): Promise<number> {
   return Number(page.rows[0]?.number ?? 0) + 1;
 }
 
-// The form writes through the source the grid reads, as the application's own save would, and returns the row as written.
 export async function writeTask(
   source: MemoryFunctions,
   draft: TaskDraft,

@@ -6,6 +6,7 @@ import {
   normalizeQuery,
   SourceError,
   type FacetCount,
+  type GridRow,
   type PageResult,
   type QueryState,
   validateUserQuery,
@@ -78,4 +79,11 @@ export async function listStorefrontFacets(
     params.getAll("facet"),
     signal,
   );
+}
+
+export async function getStorefrontRow(
+  params: URLSearchParams,
+  signal: AbortSignal,
+): Promise<GridRow | null> {
+  return source.fetchRow(params.get("key") ?? "", signal);
 }

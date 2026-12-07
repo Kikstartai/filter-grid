@@ -16,6 +16,7 @@ import {
   type BaseGridDef,
   type BoardStore,
   type GroupStore,
+  type Store,
   type CountState,
   type FacetState,
   type RowsState,
@@ -31,6 +32,11 @@ import {
   type SavedView,
   type TotalState,
   type BaseFieldDef,
+  type GridRow,
+  type OpenRowState,
+  type RowPanelState,
+  normalizeOpenRowKey,
+  readRowKey,
 } from "@kikstart/filter-grid";
 
 import {
@@ -169,30 +175,24 @@ export function useRowsRefused(): boolean {
   return useStoreValue(refusal.subscribe, refusal.get);
 }
 
-// The board hands its store to the provider while mounted, so the summaries read the board's refusal and never start the table's rows.
-export function useBoardSlot(board: BoardStore): void {
-  const { board: slot } = useFilterGridState();
+function useSlot<T>(slot: Store<T | null>, value: T): void {
   useEffect(() => {
-    slot.set(board);
+    slot.set(value);
     return () => {
-      if (slot.get() === board) {
+      if (slot.get() === value) {
         slot.set(null);
       }
     };
-  }, [slot, board]);
+  }, [slot, value]);
 }
 
-// A grouped table hands its store to the provider while mounted, so an outside change reads its groups again.
+// The board hands its store to the provider while mounted, so the summaries read the board's refusal and never start the table's rows.
+export function useBoardSlot(board: BoardStore): void {
+  useSlot(useFilterGridState().board, board);
+}
+
 export function useGroupSlot(groups: GroupStore): void {
-  const { groups: slot } = useFilterGridState();
-  useEffect(() => {
-    slot.set(groups);
-    return () => {
-      if (slot.get() === groups) {
-        slot.set(null);
-      }
-    };
-  }, [slot, groups]);
+  useSlot(useFilterGridState().groups, groups);
 }
 
 export function useCountState(): CountState {
@@ -384,4 +384,69 @@ export function useSidebarState(): SidebarState {
   const { sidebar } = useFilterGridState();
   const open = useStoreValue(sidebar.subscribe, sidebar.getOpen);
   return { open, setOpen: sidebar.setOpen };
+}
+
+export interface RowPanelModel {
+  size: RowPanelState;
+  open: OpenRowState;
+  followRow: (key: string) => void;
+  close: () => void;
+  setWidth: (width: number) => void;
+  setExpanded: (expanded: boolean) => void;
+}
+
+export function useRowPanel(): RowPanelModel {
+  const { rowPanel, openRow, query } = useFilterGridState();
+  const size = useStoreValue(rowPanel.subscribe, rowPanel.get);
+  const open = useStoreValue(openRow.subscribe, openRow.getState);
+  return {
+    size,
+    open,
+    followRow: (key) => query.setOpenRow(key, "replace"),
+    close: () => query.setOpenRow(null, "push"),
+    setWidth: rowPanel.setWidth,
+    setExpanded: rowPanel.setExpanded,
+  };
+}
+
+// While a row panel is mounted it is where every layout opens a row; otherwise the application's own handler is.
+export function useRowOpener(
+  onRowOpen: ((row: GridRow) => void) | undefined,
+): ((row: GridRow) => void) | undefined {
+  const { rowPanel, query } = useFilterGridState();
+  const { def } = useFilterGridMeta();
+  const mounted = useStoreValue(
+    rowPanel.subscribe,
+    () => rowPanel.get().mounted > 0,
+  );
+  if (!mounted) {
+    return onRowOpen;
+  }
+  return (row) => query.setOpenRow(readRowKey(def, row), "push");
+}
+
+// A row key in the URL of a grid without a panel opens nothing.
+export function useShownOpenRowKey(): string | null {
+  const { query, rowPanel } = useFilterGridState();
+  const mounted = useStoreValue(
+    rowPanel.subscribe,
+    () => rowPanel.get().mounted > 0,
+  );
+  const open = useStoreValue(query.subscribe, query.getOpenRow);
+  return mounted ? open : null;
+}
+
+export function useIsOpenRow(key: string): boolean {
+  const { query, rowPanel } = useFilterGridState();
+  const { def } = useFilterGridMeta();
+  const wanted = normalizeOpenRowKey(def, key);
+  const mounted = useStoreValue(
+    rowPanel.subscribe,
+    () => rowPanel.get().mounted > 0,
+  );
+  const open = useStoreValue(
+    query.subscribe,
+    () => query.getOpenRow() === wanted,
+  );
+  return mounted && open;
 }

@@ -99,7 +99,7 @@
   "group-none": "None",
   "group-column": "Group",
   "group-count": "({count, number})",
-  "group-by-column": "Group by this column",
+  "group-by-column": "Group by {column}",
   "clear-filter-item": "Clear filter",
   "column-filtered": "{label} is filtered. Edit the filter",
   "any": "any",

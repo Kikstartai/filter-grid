@@ -112,20 +112,19 @@ export function listHeaderMenuItems(
 }
 
 const MENU_MESSAGES: Record<
-  Exclude<HeaderMenuAction, "sort-asc" | "sort-desc">,
+  Exclude<HeaderMenuAction, "sort-asc" | "sort-desc" | "group">,
   MessageKey
 > = {
   "sort-add": "add-to-sort",
   "sort-remove": "remove-from-sort",
   filter: "filter-menu-item",
   "filter-clear": "clear-filter-item",
-  group: "group-by-column",
   pin: "pin",
   unpin: "unpin",
   hide: "hide-column",
 };
 
-function menuItemLabel(
+export function menuItemLabel(
   format: Format,
   field: BaseFieldDef,
   action: HeaderMenuAction,
@@ -135,6 +134,9 @@ function menuItemLabel(
   }
   if (action === "sort-desc") {
     return formatSortDirection(format, field, "desc");
+  }
+  if (action === "group") {
+    return format("group-by-column", { column: field.label });
   }
   return format(MENU_MESSAGES[action]);
 }

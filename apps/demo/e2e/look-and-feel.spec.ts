@@ -228,16 +228,26 @@ test.describe("the Group button", () => {
     await expect(groupButton(page)).toHaveCount(0);
   });
 
-  test("the header's Group by this column replaces the first level", async ({
+  test("the header's Group by Region replaces the first level", async ({
     page,
   }) => {
     await openGrid(page, "/orders?group=status_code");
     await page.locator('[data-header="region"]').hover();
     await page.locator('[data-header-menu="region"]').click();
     await page
-      .locator('[data-part=header-menu] [data-header-menu-item="group"]')
+      .locator("[data-part=header-menu]")
+      .getByRole("menuitem", { name: "Group by Region" })
       .click();
     await expect(groupButton(page)).toHaveText("Group: Region");
+  });
+
+  test("the Channel header menu offers Group by Channel", async ({ page }) => {
+    await openGrid(page, "/orders");
+    await page.locator('[data-header="channel"]').hover();
+    await page.locator('[data-header-menu="channel"]').click();
+    await expect(
+      page.locator('[data-part=header-menu] [data-header-menu-item="group"]'),
+    ).toHaveText("Group by Channel");
   });
 
   test("a filtered column shows its filter icon, which opens the same filter", async ({

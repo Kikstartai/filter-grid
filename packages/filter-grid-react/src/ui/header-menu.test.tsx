@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import type { GridColumn } from "@kikstart/filter-grid";
+import { formatMessage, type Format } from "@kikstart/filter-grid/messages";
 
 import type { HeaderControls } from "./header-sorts.ts";
 import {
@@ -9,6 +10,7 @@ import {
   HeaderMenu,
   HeaderMenuButton,
   HeaderMenusContext,
+  menuItemLabel,
 } from "./header-menu.tsx";
 
 const noop = () => undefined;
@@ -76,5 +78,19 @@ describe("the header menu", () => {
     );
     expect(html).not.toContain('data-part="header-menu"');
     expect(html).not.toContain('data-part="header-filter"');
+  });
+});
+
+describe("the header menu's group item", () => {
+  test("names its column", () => {
+    const format: Format = (key, params) =>
+      formatMessage(undefined, "en", key, params);
+    expect(
+      menuItemLabel(
+        format,
+        { key: "channel", label: "Channel", type: "text" },
+        "group",
+      ),
+    ).toBe("Group by Channel");
   });
 });

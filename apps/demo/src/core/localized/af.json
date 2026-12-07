@@ -99,7 +99,7 @@
   "group-none": "Geen",
   "group-column": "Groep",
   "group-count": "({count, number})",
-  "group-by-column": "Groepeer volgens hierdie kolom",
+  "group-by-column": "Groepeer volgens {column}",
   "clear-filter-item": "Maak filter skoon",
   "column-filtered": "{label} is gefiltreer. Wysig die filter",
   "any": "enige",

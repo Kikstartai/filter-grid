@@ -48,18 +48,17 @@ import { useState, type FormEvent } from "react";
 import {
   convertFilter,
   DATE_PRESETS,
-  getField,
   getFieldFilter,
-  listAllowedOps,
-  listGridFilters,
-  hasFixedValues,
+  isFilterOffered,
+  isLookupField,
   labelKey,
   listFilterOps,
+  listLocalOptions,
+  listOfferedFilters,
+  normalizeTextInput,
   resolveFilterField,
-  toDefFilter,
-  type GridFeatures,
+  resolveStartingOp,
   type GridFilter,
-  foldCase,
   fromDayBound,
   fromNumberBound,
   getFilterValueType,
@@ -71,18 +70,20 @@ import {
   TEXT_MAX_LENGTH,
   toNumberBound,
   type BaseFieldDef,
-  type FilterType,
   type FieldOption,
   type FilterControl,
   type Filter,
   type FilterOp,
 } from "@kikstart/filter-grid";
+import {
+  formatReason,
+  withBooleanOptions,
+} from "@kikstart/filter-grid/messages";
 
 import {
   useFilterGridActions,
   useFilterGridMeta,
 } from "../provider/filter-grid-context.tsx";
-import { formatReason } from "../provider/filter-grid-format.ts";
 import {
   useAvailability,
   useEditLock,
@@ -98,7 +99,6 @@ import {
   useCurrency,
   useLocale,
   useFormat,
-  type Format,
 } from "./messages.tsx";
 import { SelectOption } from "./select-option.tsx";
 
@@ -147,13 +147,6 @@ interface FilterFrameProps extends ControlState {
 
 const MAX_LABELS = 2;
 const BLANK_CHOICE = "\u0000blank";
-const PREFERRED_OPS: Record<FilterType, FilterOp> = {
-  text: "contains",
-  number: "between",
-  date: "in_period",
-  choice: "in",
-  array: "in",
-};
 
 function toChoices(values: (string | null)[]): string[] {
   return values.map((value) => value ?? BLANK_CHOICE);
@@ -690,12 +683,12 @@ function TextOne(props: EditorProps) {
     setDraft(value);
   }
   const apply = (text: string) => {
-    const next = text.trim().slice(0, TEXT_MAX_LENGTH);
-    if (next.length > 0) {
+    const next = normalizeTextInput(text);
+    if (next !== null) {
       onFilterChange({ field: field.key, op, value: next } as Filter);
       return;
     }
-    if (filter && !next) {
+    if (filter) {
       onFilterChange(null);
     }
   };
@@ -914,24 +907,10 @@ function OpSelect({ field, ops, op, disabled, onOpChange }: OpSelectProps) {
   );
 }
 
-function resolveDefaultOp(
-  field: BaseFieldDef,
-  ops: FilterOpOption[],
-): FilterOp {
-  const open = ops.filter((item) => !item.disabled);
-  const preferred = PREFERRED_OPS[resolveFilterType(field)];
-  const pick =
-    open.find((item) => item.op === preferred) ??
-    open[0] ??
-    ops.find((item) => item.op === preferred) ??
-    ops[0];
-  return pick?.op ?? preferred;
-}
-
 function FilterFrame(props: FilterFrameProps) {
   const { field, ops, filter, disabled, reason, onFilterChange } = props;
   const [picked, setPicked] = useState<FilterOp | null>(null);
-  const op = filter?.op ?? picked ?? resolveDefaultOp(field, ops);
+  const op = filter?.op ?? picked ?? resolveStartingOp(field, ops);
   const listed = ops.some((item) => item.op === op)
     ? ops
     : [...ops, { op, disabled: true }];
@@ -1000,17 +979,6 @@ export function useFilterOps(
     }));
 }
 
-export function toInitialFilter(
-  filterDef: GridFilter,
-  op: FilterOp,
-): Filter | null {
-  const values = filterDef.initialValues;
-  if (values.length === 0) {
-    return null;
-  }
-  return toDefFilter(filterDef.field, op, values);
-}
-
 function useFieldFilter(key: string, filterDef?: GridFilter) {
   const { dispatch } = useFilterGridActions();
   const query = useQueryState();
@@ -1032,67 +1000,11 @@ function useFieldFilter(key: string, filterDef?: GridFilter) {
   };
 }
 
-function withBooleanOptions(field: BaseFieldDef, format: Format): BaseFieldDef {
-  if (field.type !== "boolean" || field.options) {
-    return field;
-  }
-  return {
-    ...field,
-    options: [
-      { value: "true", label: format("boolean-true") },
-      { value: "false", label: format("boolean-false") },
-    ],
-  };
-}
-
-function isListField(field: BaseFieldDef): boolean {
-  const filterType = resolveFilterType(field);
-  return filterType === "choice" || filterType === "array";
-}
-
-// A combobox searches; a select lists. The def's control picks between them where the field could take either.
-function isLookupField(field: BaseFieldDef, control?: FilterControl): boolean {
-  if (!isListField(field)) {
-    return false;
-  }
-  if (control === "combobox") {
-    return true;
-  }
-  return !hasFixedValues(field) && control !== "select";
-}
-
-// A search box with nothing to search has no place: without an options function a field with no values of its own is no filter, in the bar, Add filter or a header.
-export function isFilterOffered(
-  field: BaseFieldDef,
-  features: GridFeatures,
-  filterDef?: GridFilter,
-): boolean {
-  const own = filterDef ? resolveFilterField(field, filterDef) : field;
-  return (
-    !isLookupField(own, filterDef?.control) ||
-    features.options ||
-    hasFixedValues(own)
-  );
-}
-
 export function useOfferedFilters(): Record<string, GridFilter> {
   const { def, source } = useFilterGridMeta();
   return Object.fromEntries(
-    listGridFilters(def).flatMap((filter) => {
-      const field = getField(def, filter.field);
-      const offered =
-        field !== null &&
-        isFilterOffered(field, source.features, filter) &&
-        listFilterOps(listAllowedOps(source.capabilities, field.key), filter)
-          .length > 0;
-      return offered ? [[filter.field, filter]] : [];
-    }),
+    listOfferedFilters(def, source).map((filter) => [filter.field, filter]),
   );
-}
-
-function searchOptions(options: FieldOption[], text: string): FieldOption[] {
-  const needle = foldCase(text.trim());
-  return options.filter((option) => foldCase(option.label).includes(needle));
 }
 
 function ChoiceFieldFilter({ field, def: filterDef }: FieldFilterProps) {
@@ -1110,7 +1022,8 @@ function LookupFieldFilter({ field, def: filterDef }: FieldFilterProps) {
   const format = useFormat();
   const known = useLabelState();
   const bound = useFieldFilter(field.key, filterDef);
-  const local = withBooleanOptions(field, format).options;
+  const listed = withBooleanOptions(field, format);
+  const local = listed.options;
   const values =
     bound.filter && "values" in bound.filter ? bound.filter.values : [];
   return (
@@ -1120,7 +1033,7 @@ function LookupFieldFilter({ field, def: filterDef }: FieldFilterProps) {
       {...bound}
       loadOptions={(text, signal) =>
         local
-          ? Promise.resolve(searchOptions(local, text))
+          ? Promise.resolve(listLocalOptions(listed, local, text))
           : loadOptions(field.key, text, signal)
       }
       valueLabels={Object.fromEntries(

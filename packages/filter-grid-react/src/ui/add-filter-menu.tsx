@@ -8,6 +8,8 @@ import {
   MenuTrigger,
 } from "@ui-sdk/react/menu";
 
+import { toggleShownFilter } from "@kikstart/filter-grid";
+
 import { CheckIcon, PlusIcon } from "./icons.tsx";
 import { useFormat } from "./messages.tsx";
 
@@ -21,27 +23,6 @@ export interface AddFilterMenuProps {
   fields: AddFilterField[];
   shown: string[];
   onShownChange: (shown: string[]) => void;
-}
-
-export function resolveShownFilters(
-  allowed: string[],
-  shown: string[],
-  active: string[],
-): string[] {
-  const kept = shown.filter((key) => allowed.includes(key));
-  const forced = active.filter(
-    (key) => allowed.includes(key) && !kept.includes(key),
-  );
-  return [...kept, ...forced];
-}
-
-export function toggleShownFilter(
-  shown: string[],
-  key: string,
-  checked: boolean,
-): string[] {
-  const rest = shown.filter((item) => item !== key);
-  return checked ? [...rest, key] : rest;
 }
 
 export function AddFilterMenu({

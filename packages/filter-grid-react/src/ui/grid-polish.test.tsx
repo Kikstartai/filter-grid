@@ -1,11 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import {
-  AddFilterMenu,
-  resolveShownFilters,
-  toggleShownFilter,
-} from "./add-filter-menu.tsx";
+import { AddFilterMenu } from "./add-filter-menu.tsx";
 import { isTruncated } from "./cell-tooltip.tsx";
 import { DataGrid } from "./data-grid.tsx";
 import { TEST_FIELDS } from "./fields.fixture.ts";
@@ -100,21 +96,6 @@ describe("the header menu items", () => {
 });
 
 describe("the add filter menu", () => {
-  test("an active filter forces its control, after the chosen ones", () => {
-    expect(
-      resolveShownFilters(["a", "b", "c"], ["b"], ["c", "b", "x"]),
-    ).toEqual(["b", "c"]);
-  });
-
-  test("a field no longer allowed drops out", () => {
-    expect(resolveShownFilters(["a"], ["a", "gone"], [])).toEqual(["a"]);
-  });
-
-  test("checking appends a field and unchecking removes it", () => {
-    expect(toggleShownFilter(["a"], "b", true)).toEqual(["a", "b"]);
-    expect(toggleShownFilter(["a", "b"], "a", false)).toEqual(["b"]);
-  });
-
   test("it renders its trigger only when a field can be filtered", () => {
     expect(
       renderToStaticMarkup(

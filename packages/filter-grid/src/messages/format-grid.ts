@@ -1,21 +1,111 @@
+import { formatCount, formatValue, type ValueFormat } from "../model/format.ts";
+import type { ChipValue, FieldChip, FilterChip } from "../model/chips.ts";
 import {
   getField,
   getFieldLabel,
+  isManualOrderField,
+  type BaseFieldDef,
+  type BaseGridDef,
+  type FieldOption,
+  type GridValue,
+  type SortDirection,
+} from "../model/grid-def.ts";
+import {
   getFilterValueType,
   isFilterOp,
-  isManualOrderField,
   resolveFilterType,
-  type BaseGridDef,
-  type ChipValue,
-  type FieldChip,
-  type FilterChip,
-  type Problem,
-  type SortDirection,
-  type UnavailableReason,
-} from "@kikstart/filter-grid";
+  type FilterOp,
+} from "../model/operators.ts";
+import type { Problem } from "../model/problems.ts";
+import type { UnavailableReason } from "../model/query-actions.ts";
+import type { Format, MessageKey } from "./format-message.ts";
 
-import type { ChipItem } from "../ui/filter-bar.tsx";
-import { formatBoolean, formatOpLabel, type Format } from "../ui/messages.tsx";
+export interface ChipValueItem {
+  id: string;
+  label: string;
+}
+
+export interface ChipItem {
+  id: string;
+  type: string;
+  label: string;
+  values?: ChipValueItem[];
+  removable: boolean;
+}
+
+export function formatOpLabel(
+  format: Format,
+  field: BaseFieldDef,
+  op: FilterOp,
+): string {
+  const key = `ops.${resolveFilterType(field)}.${op}` as MessageKey;
+  const label = format(key);
+  return label === key ? op : label;
+}
+
+export function formatBoolean(format: Format, value: GridValue): string {
+  return format(
+    value === true || value === "true" ? "boolean-true" : "boolean-false",
+  );
+}
+
+// A yes/no field filters on its two fixed values, labelled from the catalogue, unless the def gives options of its own.
+export function withBooleanOptions(
+  field: BaseFieldDef,
+  format: Format,
+): BaseFieldDef {
+  if (field.type !== "boolean" || field.options) {
+    return field;
+  }
+  const options: FieldOption[] = ["true", "false"].map((value) => ({
+    value,
+    label: formatBoolean(format, value),
+  }));
+  return { ...field, options };
+}
+
+export function formatCell(
+  format: Format,
+  field: BaseFieldDef,
+  value: GridValue,
+  view: ValueFormat,
+): string {
+  if (field.type === "boolean" && value !== null) {
+    return formatBoolean(format, value);
+  }
+  return formatValue(field, value, view);
+}
+
+export function formatRows(
+  format: Format,
+  count: number,
+  capped = false,
+): string {
+  return format(capped ? "rows-capped" : "rows", { count });
+}
+
+export function formatCappedCount(
+  format: Format,
+  count: number,
+  locale: string,
+  capped: boolean,
+): string {
+  return capped
+    ? format("count-capped", { count })
+    : formatCount(count, locale);
+}
+
+export function formatLoaded(
+  format: Format,
+  rows: number,
+  pages: number | undefined,
+): string {
+  const text = formatRows(format, rows);
+  if (pages === undefined) {
+    return format("loaded", { rows: text });
+  }
+  return format("loaded-in-pages", { rows: text, pages });
+}
 
 export function formatSortLabel(
   format: Format,

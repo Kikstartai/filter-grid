@@ -1,0 +1,188 @@
+import { listAllowedOps, type DataSourceCapabilities } from "./capabilities.ts";
+import type { GridFeatures } from "./data-source.ts";
+import {
+  getField,
+  hasFixedValues,
+  type BaseFieldDef,
+  type BaseGridDef,
+  type FieldOption,
+  type FilterControl,
+} from "./grid-def.ts";
+import {
+  listFilterOps,
+  listGridFilters,
+  resolveFilterField,
+  seedGridFilter,
+  type GridFilter,
+} from "./grid-filters.ts";
+import { resolveFilterType } from "./operators.ts";
+import type { QueryAction } from "./query-actions.ts";
+import { buildFieldOptionsQuery, selectOptions } from "./query-object.ts";
+import { TEXT_MAX_LENGTH } from "./query-state.ts";
+import { isValidSearchValue } from "./query-validate.ts";
+
+export function isListField(field: BaseFieldDef): boolean {
+  const filterType = resolveFilterType(field);
+  return filterType === "choice" || filterType === "array";
+}
+
+// A combobox searches; a select lists. The def's control picks between them where the field could take either.
+export function isLookupField(
+  field: BaseFieldDef,
+  control?: FilterControl,
+): boolean {
+  if (!isListField(field)) {
+    return false;
+  }
+  if (control === "combobox") {
+    return true;
+  }
+  return !hasFixedValues(field) && control !== "select";
+}
+
+// A search box with nothing to search has no place: without an options function a field with no values of its own is no filter, in the bar, Add filter or a header.
+export function isFilterOffered(
+  field: BaseFieldDef,
+  features: Pick<GridFeatures, "options">,
+  filter?: GridFilter,
+): boolean {
+  const own = filter ? resolveFilterField(field, filter) : field;
+  return (
+    !isLookupField(own, filter?.control) ||
+    features.options ||
+    hasFixedValues(own)
+  );
+}
+
+export interface FilterSource {
+  features: Pick<GridFeatures, "options">;
+  capabilities: DataSourceCapabilities;
+}
+
+// The filters the bar, Add filter and the header menus offer: the def's, in its order, each one the grid can show and allow at least one operator for.
+export function listOfferedFilters(
+  def: BaseGridDef,
+  source: FilterSource,
+): GridFilter[] {
+  return listGridFilters(def).filter((filter) => {
+    const field = getField(def, filter.field);
+    return (
+      field !== null &&
+      isFilterOffered(field, source.features, filter) &&
+      listFilterOps(listAllowedOps(source.capabilities, field.key), filter)
+        .length > 0
+    );
+  });
+}
+
+export function resolveShownFilters(
+  allowed: string[],
+  shown: string[],
+  active: string[],
+): string[] {
+  const kept = shown.filter((key) => allowed.includes(key));
+  const forced = active.filter(
+    (key) => allowed.includes(key) && !kept.includes(key),
+  );
+  return [...kept, ...forced];
+}
+
+export function toggleShownFilter(
+  shown: string[],
+  key: string,
+  checked: boolean,
+): string[] {
+  const rest = shown.filter((item) => item !== key);
+  return checked ? [...rest, key] : rest;
+}
+
+export interface ShownFilters {
+  offered: GridFilter[];
+  picked: string[] | null;
+  active: string[];
+  dropping: string[];
+}
+
+export function listUnparkedFilters(offered: GridFilter[]): string[] {
+  return offered.filter((item) => !item.parked).map((item) => item.field);
+}
+
+// Shown: the user's pick, or every unparked filter, with each required and each active filter kept in view unless it is on its way out.
+export function listShownFilters(state: ShownFilters): string[] {
+  const required = state.offered
+    .filter((item) => item.required)
+    .map((item) => item.field);
+  return resolveShownFilters(
+    state.offered.map((item) => item.field),
+    state.picked ?? listUnparkedFilters(state.offered),
+    [...required, ...state.active].filter(
+      (key) => !state.dropping.includes(key),
+    ),
+  );
+}
+
+export interface ShownChange {
+  kept: string[];
+  removed: string[];
+  action: QueryAction | null;
+}
+
+// A filter taken out of view drops its value and one put in view seeds its initial values, all as one batch; Edit mode keeps every value.
+export function planShownChange(
+  def: BaseGridDef,
+  capabilities: DataSourceCapabilities,
+  state: ShownFilters,
+  next: string[],
+  editing: boolean,
+): ShownChange {
+  const shown = listShownFilters(state);
+  const required = state.offered
+    .filter((item) => item.required)
+    .map((item) => item.field);
+  const kept = [...next, ...required.filter((key) => !next.includes(key))];
+  const removed = editing
+    ? []
+    : shown.filter((key) => !kept.includes(key) && state.active.includes(key));
+  const actions: QueryAction[] = removed.map((field) => ({
+    type: "removeFilter",
+    field,
+  }));
+  for (const key of kept.filter((item) => !shown.includes(item))) {
+    const filter = state.offered.find((item) => item.field === key);
+    const seeded =
+      filter && !state.active.includes(key)
+        ? seedGridFilter(def, filter, capabilities)
+        : null;
+    if (seeded) {
+      actions.push({ type: "setFilter", filter: seeded });
+    }
+  }
+  return {
+    kept,
+    removed,
+    action: actions.length > 0 ? { type: "batch", actions } : null,
+  };
+}
+
+// Options the browser already holds are matched by the rule every source matches by.
+export function listLocalOptions(
+  field: BaseFieldDef,
+  options: FieldOption[],
+  text: string,
+): FieldOption[] {
+  return selectOptions(buildFieldOptionsQuery(field, { query: text }), options);
+}
+
+// What a submitted search box does: an empty one clears the search, a valid one sets it trimmed, and any other is refused until it is corrected.
+export function normalizeSearchInput(text: string): QueryAction | null {
+  const value = text.trim();
+  if (value.length === 0) {
+    return { type: "clearSearch" };
+  }
+  return isValidSearchValue(value) ? { type: "setSearch", value } : null;
+}
+
+export function normalizeTextInput(text: string): string | null {
+  const value = text.trim().slice(0, TEXT_MAX_LENGTH);
+  return value.length > 0 ? value : null;
+}

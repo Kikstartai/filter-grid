@@ -371,10 +371,10 @@ export function buildFilterCondition(
   }
 }
 
-// An option row has two columns: value, one value of the field in its own type, and label, the lookup's text or, with no lookup, the value again.
+// An option row has two columns: value, one value of the field in its own type, and label, the lookup's or a declared option's text or, otherwise, the value again.
 export function listOptionFields(field: BaseFieldDef): BaseFieldDef[] {
   const valueType = field.type === "array" ? "enum" : field.type;
-  const labelType = field.lookup ? "text" : valueType;
+  const labelType = field.lookup || field.options ? "text" : valueType;
   return [
     { ...field, key: "value", type: valueType, nullable: true },
     { key: "label", label: "label", type: labelType, nullable: true },

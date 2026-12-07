@@ -14,24 +14,29 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import {
   getField,
   getFieldLabel,
-  listAllowedOps,
-  listFilterOps,
   listFilteredFields,
+  listShownFilters,
   listSortableFields,
+  listUnparkedFilters,
+  normalizeSearchInput,
+  planShownChange,
   resolveSortType,
   SEARCH_MAX_LENGTH,
   SEARCH_MIN_LENGTH,
-  type QueryAction,
   type SortDirection,
   type SortState,
   type SortType,
 } from "@kikstart/filter-grid";
+import {
+  formatSortLabel,
+  type ChipItem,
+  type ChipValueItem,
+} from "@kikstart/filter-grid/messages";
 
 import {
   useFilterGridActions,
   useFilterGridMeta,
 } from "../provider/filter-grid-context.tsx";
-import { formatSortLabel } from "../provider/filter-grid-format.ts";
 import {
   useAvailability,
   useAvailabilityState,
@@ -42,13 +47,9 @@ import {
   useFilterChips,
   useQueryState,
 } from "../provider/filter-grid-hooks.ts";
-import { AddFilterMenu, resolveShownFilters } from "./add-filter-menu.tsx";
+import { AddFilterMenu } from "./add-filter-menu.tsx";
 import { CombineToggle } from "./combine-toggle.tsx";
-import {
-  FieldFilter,
-  toInitialFilter,
-  useOfferedFilters,
-} from "./field-filter.tsx";
+import { FieldFilter, useOfferedFilters } from "./field-filter.tsx";
 import { FieldFrame, toReachableState } from "./field-frame.tsx";
 import type { ControlOption, ControlState } from "./fields.ts";
 import { ArrowDownIcon, ArrowUpIcon, XIcon } from "./icons.tsx";
@@ -482,22 +483,13 @@ function SearchForm({ fields }: SearchFormProps) {
   const { dispatch } = useFilterGridActions();
   const { available, reason } = useAvailabilityState({ type: "search" });
   const disabled = !available;
-  const minLength = SEARCH_MIN_LENGTH;
-  const maxLength = SEARCH_MAX_LENGTH;
-  const onValueChange = (value: string) =>
-    dispatch(value ? { type: "setSearch", value } : { type: "clearSearch" });
   const [draft, setDraft] = useState(query.search ?? "");
   const [invalid, setInvalid] = useState(false);
   const apply = (text: string) => {
-    const length = text.trim().length;
-    if (length === 0) {
-      onValueChange("");
-      return;
-    }
-    const valid = length >= minLength && length <= maxLength;
-    setInvalid(!valid);
-    if (valid) {
-      onValueChange(text.trim());
+    const action = normalizeSearchInput(text);
+    setInvalid(action === null);
+    if (action) {
+      dispatch(action);
     }
   };
   const submit = (event: FormEvent) => {
@@ -541,7 +533,11 @@ function SearchForm({ fields }: SearchFormProps) {
             <XIcon size={12} />
           </InputClear>
         </InputGroup>
-        <SearchHint show={invalid} min={minLength} max={maxLength} />
+        <SearchHint
+          show={invalid}
+          min={SEARCH_MIN_LENGTH}
+          max={SEARCH_MAX_LENGTH}
+        />
       </form>
     </FieldFrame>
   );
@@ -554,19 +550,6 @@ export function SearchFilter() {
     return null;
   }
   return <SearchForm key={query.search ?? ""} fields={searchFields} />;
-}
-
-export interface ChipValueItem {
-  id: string;
-  label: string;
-}
-
-export interface ChipItem {
-  id: string;
-  type: string;
-  label: string;
-  values?: ChipValueItem[];
-  removable: boolean;
 }
 
 interface ChipRemoveProps {
@@ -687,49 +670,25 @@ export function DefaultFilters() {
     setDropping(dropping.filter((key) => active.includes(key)));
   }
   const byName = new Map(filterDefs.map((item) => [item.field, item]));
-  const names = [...byName.keys()];
-  const required = filterDefs
-    .filter((item) => item.required)
-    .map((item) => item.field);
-  const base =
-    picked ??
-    filterDefs.filter((item) => !item.parked).map((item) => item.field);
-  const shown = resolveShownFilters(
-    names,
-    base,
-    [...required, ...active].filter((key) => !dropping.includes(key)),
-  );
+  const state = { offered: filterDefs, picked, active, dropping };
+  const shown = listShownFilters(state);
+  const base = picked ?? listUnparkedFilters(filterDefs);
   if (shown.some((key) => !base.includes(key))) {
     setPicked(shown);
   }
   const changeShown = (next: string[]) => {
-    const kept = [...next, ...required.filter((key) => !next.includes(key))];
-    const removed = editing
-      ? []
-      : shown.filter((key) => !kept.includes(key) && active.includes(key));
-    const actions: QueryAction[] = removed.map((field) => ({
-      type: "removeFilter",
-      field,
-    }));
-    const added = kept.filter((key) => !shown.includes(key));
-    for (const name of added) {
-      const filterDef = byName.get(name);
-      const op = filterDef
-        ? listFilterOps(listAllowedOps(source.capabilities, name), filterDef)[0]
-        : undefined;
-      const seeded =
-        filterDef && op && !active.includes(name)
-          ? toInitialFilter(filterDef, filterDef.operator ?? op)
-          : null;
-      if (seeded) {
-        actions.push({ type: "setFilter", filter: seeded });
-      }
+    const change = planShownChange(
+      def,
+      source.capabilities,
+      state,
+      next,
+      editing,
+    );
+    if (change.action) {
+      dispatch(change.action);
     }
-    if (actions.length > 0) {
-      dispatch({ type: "batch", actions });
-    }
-    setDropping(removed);
-    setPicked(kept);
+    setDropping(change.removed);
+    setPicked(change.kept);
   };
   return (
     <>

@@ -7,7 +7,12 @@ import {
   type FilterControl,
   type FilterEntry,
 } from "./grid-def.ts";
-import { getFilterValueType, type FilterOp } from "./operators.ts";
+import {
+  getFilterValueType,
+  resolveFilterType,
+  type FilterOp,
+  type FilterType,
+} from "./operators.ts";
 import type { Filter, QueryState } from "./query-state.ts";
 import { listAllowedOps, type DataSourceCapabilities } from "./capabilities.ts";
 
@@ -135,6 +140,56 @@ export function toDefFilter(
   }
 }
 
+const STARTING_OPS: Record<FilterType, FilterOp> = {
+  text: "contains",
+  number: "between",
+  date: "in_period",
+  choice: "in",
+  array: "in",
+};
+
+export interface OpChoice {
+  op: FilterOp;
+  disabled?: boolean;
+}
+
+// A filter control starts on its filter type's usual operator, the first open one when that is closed, so a control and a seeded filter start alike.
+export function resolveStartingOp(
+  field: BaseFieldDef,
+  ops: OpChoice[],
+): FilterOp {
+  const open = ops.filter((item) => !item.disabled);
+  const preferred = STARTING_OPS[resolveFilterType(field)];
+  const pick =
+    open.find((item) => item.op === preferred) ??
+    open[0] ??
+    ops.find((item) => item.op === preferred) ??
+    ops[0];
+  return pick?.op ?? preferred;
+}
+
+// The filter a def's initial values make on its starting operator; nothing when there are no values to seed, unless the operator takes none.
+export function seedGridFilter(
+  def: BaseGridDef,
+  filter: GridFilter,
+  capabilities: DataSourceCapabilities,
+): Filter | null {
+  const field = getField(def, filter.field);
+  const ops = listFilterOps(listAllowedOps(capabilities, filter.field), filter);
+  if (!field || ops.length === 0) {
+    return null;
+  }
+  const op = resolveStartingOp(
+    field,
+    ops.map((item) => ({ op: item })),
+  );
+  const values = filter.initialValues;
+  if (values.length === 0 && getFilterValueType(op) !== "blank") {
+    return null;
+  }
+  return toDefFilter(filter.field, op, values);
+}
+
 // A required filter is always active: a query that lost it, from a URL, a chip, Reset or a clear, gets its initial values back.
 export function withRequiredFilters(
   def: BaseGridDef,
@@ -148,14 +203,7 @@ export function withRequiredFilters(
     ) {
       return [];
     }
-    const [op] = listFilterOps(
-      listAllowedOps(capabilities, filter.field),
-      filter,
-    );
-    const values = filter.initialValues;
-    const empty =
-      values.length === 0 && getFilterValueType(op ?? "blank") !== "blank";
-    const seeded = op && !empty ? toDefFilter(filter.field, op, values) : null;
+    const seeded = seedGridFilter(def, filter, capabilities);
     return seeded ? [seeded] : [];
   });
   return added.length === 0

@@ -22,7 +22,7 @@ export {
   useFilterGridActions,
   type FilterGridActions,
 } from "./provider/filter-grid-context.tsx";
-export { formatChip, formatReason } from "./provider/filter-grid-format.ts";
+export { formatChip, formatReason } from "@kikstart/filter-grid/messages";
 export { useFormatGridProblem } from "./provider/filter-grid-hooks.ts";
 export {
   useColumns,

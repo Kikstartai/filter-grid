@@ -37,7 +37,7 @@ import {
   type ColumnStore,
   type GridColumn,
 } from "@kikstart/filter-grid";
-import type { ChipItem } from "../ui/filter-bar.tsx";
+import type { ChipItem } from "@kikstart/filter-grid/messages";
 import {
   formatRows,
   useValueFormat,
@@ -45,7 +45,11 @@ import {
   useFormatProblem,
 } from "../ui/messages.tsx";
 import { useStoreValue } from "../ui/use-store-value.ts";
-import { formatChip, formatReason, nameProblem } from "./filter-grid-format.ts";
+import {
+  formatChip,
+  formatReason,
+  nameProblem,
+} from "@kikstart/filter-grid/messages";
 import { encodeUrlState } from "@kikstart/filter-grid";
 import {
   useFilterGridMeta,

@@ -348,6 +348,15 @@ export function buildOptionsQuery(
   if (field.type === "array" && !field.options) {
     throw new SourceError("no_option_lookup", { field: key });
   }
+  return buildFieldOptionsQuery(field, search);
+}
+
+// One field's options query, so the browser matches the options it holds by the rule every source matches by.
+export function buildFieldOptionsQuery(
+  field: BaseFieldDef,
+  search: OptionSearch,
+): OptionsQuery {
+  const key = field.key;
   const text = (search.query ?? "").trim().slice(0, OPTION_MAX_LENGTH);
   const values =
     search.values === undefined ? null : [...new Set(search.values)];

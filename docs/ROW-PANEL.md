@@ -8,8 +8,7 @@ A view-only panel that opens beside the grid for one row, like a reading pane. T
 
 The single record of what is left. Each item is one commit, checked before the next.
 
-1. Deliver: every check, `/verify` by hand, lag marks.
-2. Kikstart: the outcome in `C:\dev\kikstart\docs\FILTER-GRID-MIGRATION.md`.
+1. Kikstart: the outcome in `C:\dev\kikstart\docs\FILTER-GRID-MIGRATION.md`.
 
 ## Decisions
 
@@ -48,7 +47,7 @@ The single record of what is left. Each item is one commit, checked before the n
 - **Expand** in the header switches the panel from its normal width (420 px) to a wide one (720 px), and then reads **Collapse**, which switches back.
 - A handle between the grid and the panel resizes it by drag or by the arrow keys, from 320 px to 70% of the container. It is UI SDK's Resizable, made flush inline (no panel padding, no group border or minimum height): its own look frames the group and pads each panel by 16 px, which would take 32 px from every width the panel sets and inset the grid. This is layout the panel cannot work without, so it stays inline, as AGENTS.md has such layout do, and `styles.css` still never restyles the component.
 - The width and the expanded state persist per grid through `rowPanelPersistence`, a provider prop the application may supply; the default is local storage keyed by the def's `id`, as the sidebar's is.
-- Under 720 px of container the panel covers the grid, Expand is hidden, and Close returns to the grid at the same row.
+- Under 720 px of container the panel covers the grid, Expand is hidden, and Close returns to the grid at the same row. The grid's side of the layout is its own stacking context (`isolation: isolate`), so the covering panel sits above the grid's sticky header and pinned columns whatever their `z-index`.
 
 ### The open row
 

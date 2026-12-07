@@ -63,7 +63,7 @@ The costs are handled below: the query is locked while editing, Back says what i
 
 Nothing in the grid can change the query while in Edit mode, so nothing has to be refused after the fact and the URL is never written back:
 
-- The filters, chips, facets, sort, search, Match any, grouping, the view switch and saved views are unavailable with the reason "Leave Edit mode to change this." Save or Cancel ends Edit mode first.
+- The filters, pills, facets, sort, search, Match any, grouping, the view switch and saved views are unavailable with the reason "Leave Edit mode to change this." Save or Cancel ends Edit mode first.
 - Back, Forward, a link to the same page or a pasted URL still move the query. One that leaves Edit mode or changes the query discards the drafts, and the grid says "2 unsaved changes were discarded." until the query moves on or Edit mode starts again.
 - A link to another page asks first. The prompt is UI SDK's Alert Dialog: it says "You have 3 unsaved changes", with **Save**, **Discard** and **Keep editing**. **Save** saves, then follows the link; **Discard** drops the drafts and follows it; **Keep editing** stays. While Save is unavailable (an invalid cell, or over `editLimit`), the prompt's Save is unavailable with the same reason.
 - Back to another page goes at once, and the drafts go with the page.

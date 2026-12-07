@@ -99,7 +99,7 @@ import {
   CountDisplay,
   DataGrid,
   FilterBar,
-  FilterChips,
+  FilterPills,
   LayoutSwitch,
 } from "@kikstart/filter-grid-react/ui";
 
@@ -108,7 +108,7 @@ export function Tasks({ rows }: { rows: GridRow[] }) {
     <FilterGridProvider def={TASKS_GRID_DEF} rows={rows}>
       <CountDisplay />
       <FilterBar />
-      <FilterChips />
+      <FilterPills />
       <LayoutSwitch />
       <DataGrid />
     </FilterGridProvider>
@@ -209,18 +209,19 @@ export const ORDERS_GRID_DEF = {
 
 A filter def is a field key, or an object (`FilterDef`):
 
-| Key             | Does                                                                                                      |
-| --------------- | --------------------------------------------------------------------------------------------------------- |
-| `field`         | the field key the filter is on; the field's type gives its filter type and operators                      |
-| `label`         | the control's label, over the field's own                                                                 |
-| `control`       | the input: `text`, `number`, `date`, `select` or `combobox`; by default it follows the type and the field |
-| `operator`      | fixes the operator, and the operator select is gone; otherwise the operators of the filter type apply     |
-| `parked`        | parks the filter under "+ Add" until the user picks it                                                    |
-| `initialValues` | seed values when the control is first shown                                                               |
-| `required`      | always shown and active; cleared, it falls back to `initialValues`                                        |
+| Key                  | Does                                                                                                                                                                                                                                                                                                                    |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `field`              | the field key the filter is on; the field's type gives its filter type and operators                                                                                                                                                                                                                                    |
+| `label`              | the control's label, over the field's own                                                                                                                                                                                                                                                                               |
+| `control`            | the input: `text`, `number`, `date`, `select`, `combobox`, `slider` (a number field, writing between), `toggle` (fixed options as a toggle group) or `switch` (a boolean field, on means is true); by default it follows the type and the field. A control the field cannot take is refused as `invalid_filter_control` |
+| `min`, `max`, `step` | a slider's bounds and step, in the field's display units                                                                                                                                                                                                                                                                |
+| `operator`           | fixes the operator, and the operator menu is gone; otherwise the operators of the filter type apply                                                                                                                                                                                                                     |
+| `parked`             | parks the filter under "+ Add" until the user picks it                                                                                                                                                                                                                                                                  |
+| `initialValues`      | seed values when the control is first shown                                                                                                                                                                                                                                                                             |
+| `required`           | always shown and active; cleared, it falls back to `initialValues`                                                                                                                                                                                                                                                      |
 
-- **Order is the layout.** The bar and the sidebar show the filters that are not parked, in the def's order, then "+ Add" for the parked ones. A filter with a value, from the URL say, always shows. The list of shown filters is layout state, never persisted. A field the def's `filters` leaves out is no filter, even from the URL.
-- **Sorts come from `sorts`.** The sort control lists the def's sorts the source can sort by, in the def's order, and a field's type words its directions: A to Z, oldest first, lowest first. A column header sorts by its field when `sorts` names it. A sort def is a field key; a key naming no field is dropped.
+- **Order is the layout.** The pill bar and the sidebar show the filters that are not parked, in the def's order, then "+ Add filter" for the parked ones. Clear all (`clearFilters`) clears the filters and Match any and leaves the sort, grouping, search and layout. A filter with a value, from the URL say, always shows. The list of shown filters is layout state, never persisted. A field the def's `filters` leaves out is no filter, even from the URL.
+- **Sorts come from `sorts`.** The Sort button lists the def's sorts the source can sort by, in the def's order, and a field's type words its directions: A to Z, oldest first, lowest first. A column header sorts by its field when `sorts` names it. A sort def is a field key; a key naming no field is dropped.
 - **Offered and applied.** What the def offers is a `FilterDef` (or a key) in `filters` and a key in `sorts`; what the user has applied, in the query, is a `Filter` and a `Sort`.
 - **One store.** There is no separate filters provider: filters, sort, search and grouping are the one query store, in the URL.
 
@@ -271,19 +272,21 @@ import { DataGrid, FacetPanel } from "@kikstart/filter-grid-react/ui";
 </FilterGridProvider>;
 ```
 
-| Component                                                                                                                                 | Takes                                                                                                                                     |
-| ----------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `DataGrid`, or `DataGrid.Root` around its parts                                                                                           | optionally `cells`, `rowLabel`, `onRowOpen`, `rowHref`, `rowActions` with `onRowAction`, and `rowNumbers`                                 |
-| `CardList`                                                                                                                                | `titleField`, `badgeField`, optionally `maxColumns` and `selectionActions`, and the row options of `DataGrid`                             |
-| `PagedList`                                                                                                                               | `titleField`, optionally `badgeField` and `cells`: cards in document flow, and Load more as a `rel="next"` link that works with no script |
-| `StatusBoard`                                                                                                                             | `titleField`, `detailFields`, optionally `transitions`, `selectionActions` and the row options of `DataGrid`                              |
-| `FilterBar`, `FilterSidebar`                                                                                                              | optionally children, which replace the default controls; the bar takes a `label`, the sidebar `side` and `label`                          |
-| `FieldFilter`                                                                                                                             | a `field` and optionally its filter entry `def`                                                                                           |
-| `FacetPanel`                                                                                                                              | a `field` with `options`                                                                                                                  |
-| `LayoutSwitch`                                                                                                                            | `layouts`, each `{ layout, label }`                                                                                                       |
-| `ExportButton`                                                                                                                            | optionally `fileName` and `columns`                                                                                                       |
-| `SearchFilter`, `SortControl`, `GroupControl`, `CombineToggle`, `FilterChips`, `ColumnsMenu`, `CountDisplay`, `TotalFooter`, `SavedViews` | nothing                                                                                                                                   |
-| `BadgeCell`, `ListCell`, `LinkCell`, `FieldCell`, `createLinkCell`                                                                        | a label and a tone, a list of items, an `href`, or a field with its value: cells for a `GridCells` map                                    |
+| Component                                                                                                            | Takes                                                                                                                                                                       |
+| -------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DataGrid`, or `DataGrid.Root` around its parts                                                                      | optionally `cells`, `rowLabel`, `onRowOpen`, `rowHref`, `rowActions` with `onRowAction`, and `rowNumbers`                                                                   |
+| `CardList`                                                                                                           | `titleField`, `badgeField`, optionally `maxColumns` and `selectionActions`, and the row options of `DataGrid`                                                               |
+| `PagedList`                                                                                                          | `titleField`, optionally `badgeField` and `cells`: cards in document flow, and Load more as a `rel="next"` link that works with no script                                   |
+| `StatusBoard`                                                                                                        | `titleField`, `detailFields`, optionally `transitions`, `selectionActions` and the row options of `DataGrid`                                                                |
+| `FilterBar`                                                                                                          | optionally a `label` and children: the search, the Sort and Group buttons, then the children                                                                                |
+| `FilterPills`                                                                                                        | optionally `activeOnly` (only the active filters, as a summary beside a sidebar) and a `label`: a pill per filter, "+ Add filter" (also the F key), Match any and Clear all |
+| `FilterSidebar`, `FilterSidebarToggle`, `FilterSidebarLayout`                                                        | the sidebar takes `defaultOpen` and children; the layout takes the content it pushes over; the toggle nothing. A drawer from the start edge below 48rem                     |
+| `FieldFilter`                                                                                                        | a `field` and optionally its filter entry `def`                                                                                                                             |
+| `FacetPanel`                                                                                                         | a `field` with `options`                                                                                                                                                    |
+| `LayoutSwitch`                                                                                                       | `layouts`, each `{ layout, label }`                                                                                                                                         |
+| `ExportButton`                                                                                                       | optionally `fileName` and `columns`                                                                                                                                         |
+| `SearchFilter`, `SortMenu`, `GroupMenu`, `CombineToggle`, `ColumnsMenu`, `CountDisplay`, `TotalFooter`, `SavedViews` | nothing                                                                                                                                                                     |
+| `BadgeCell`, `ListCell`, `LinkCell`, `FieldCell`, `createLinkCell`                                                   | a label and a tone, a list of items, an `href`, or a field with its value: cells for a `GridCells` map                                                                      |
 
 - **`DataGrid` is a compound.** `<DataGrid />` is the default composition: `DataGrid.Root` holding a `DataGrid.Toolbar` with `DataGrid.Status` and `DataGrid.ColumnsMenu`, then `DataGrid.Selection` and `DataGrid.Body` (with `DataGrid.Totals` when the def has totals). Compose the parts yourself to drop the toolbar, move the status under the grid or put your own controls beside it; a part outside `DataGrid.Root` throws.
 - **Column state** (order, width, visibility, pin) is the provider's, kept by its `columnPersistence`; `DataGrid` and `ColumnsMenu` share it.
@@ -292,7 +295,7 @@ import { DataGrid, FacetPanel } from "@kikstart/filter-grid-react/ui";
 - **`StatusBoard`** moves a card at once and saves the move; a refused move puts the card back and says why. With a reorder field, a card also moves within its lane.
 - **A UI of your own** builds on the same parts the components use: core's stores, core's `./ui` behaviours (grid, board, row picker, row rail, editors) and this package's hooks.
 
-The demo's [`/components`](https://query-grid.vercel.app/components) route places a count, a facet panel, a sort control, the chips and the grid by hand around one client grid of sixty rows.
+The demo's [`/components`](https://query-grid.vercel.app/components) route places a count, a facet panel, the Sort button, the pills and the grid by hand around one client grid of sixty rows.
 
 ## Localization
 
@@ -420,7 +423,7 @@ A scope is a filter the user did not choose and cannot see: the folder a file li
 ```
 
 - **It is ANDed into every read**: the page, the count, the totals, the facets, the groups and the export. `withScope(source, scope)` is the wrapper the provider applies, built on `mapSourceQueries`.
-- **It is never the user's.** The query, the URL, the chips and the active-filter count hold only what the user picked. A scoped field has no control and no URL key.
+- **It is never the user's.** The query, the URL, the pills and the active-filter count hold only what the user picked. A scoped field has no control and no URL key.
 - **It may filter any declared field**, one the def does not offer as a filter included: the user's query is held to `filters` before the scope is added, and a source holds each filter only to its field's filter type.
 - **Match any is withdrawn** while a scope is set. It would OR the scope with the user's filters.
 - **A scope is read once**, like the def. Give the provider a `key`, as above, when it changes.
@@ -432,7 +435,7 @@ A scope is a filter the user did not choose and cannot see: the folder a file li
 
 - **Headers** carry each group's count and every total. Past 200 groups (`GROUP_LIMIT`) the list is cut and says so. Every source keeps the same groups, by core's `GROUP_KEEP_ORDER`: the largest first, ties by value in the field's own sort order (numbers numerically, text by code point); a server source counts, orders and cuts in the database, so grouping by a free-text field never downloads a row per record. The kept groups are then shown in the field's option order, or largest first (`sortGroups`).
 - **Rows** load per group: opening a group starts a row store for the query with that value added.
-- **Two levels, loaded one at a time.** `GroupControl` gets a Then select once a group is chosen; a third level is refused. `groups` answers one level: expanding a parent asks it again with the parent's group filters and the remaining key, so each expand is one bounded request, and a cut child level says so under its parent. Collapsing keeps the children.
+- **Two levels, loaded one at a time.** The Group button's menu gets a Then by section once a group is chosen; a third level is refused. `groups` answers one level: expanding a parent asks it again with the parent's group filters and the remaining key, so each expand is one bounded request, and a cut child level says so under its parent. Collapsing keeps the children.
 - **Averages.** A group header shows each total's sum and its average.
 
 ## Sorting by several columns
@@ -559,7 +562,7 @@ AG Grid is one component that does everything inside itself. filter-grid splits 
 
 - **The browser mechanics come from UI SDK.** Virtual rows, cell focus, ranges, selection, reordering and inline editing are UI SDK behaviours, so the grid writes none of them. A few general behaviours serve every layout: one roving focus runs the header, the row picker and the board.
 - **The data layer stays the application's.** AG Grid ships a server-side row model and a block cache so it can sit on any backend. filter-grid asks for the next page and keeps the rows it has; storing, indexing and caching happen behind the application's functions. Nobody needs a million rows in the browser: a user sees a screen of them, and filters, search and sort find the right ones.
-- **The layouts are small.** Table, list and board are three parts over one query state, not modes of one component, and the filters, chips, facets, count and totals are parts beside them.
+- **The layouts are small.** Table, list and board are three parts over one query state, not modes of one component, and the filters, pills, facets, count and totals are parts beside them.
 
 AG Grid took the data layer on when most applications had none of their own. Today they do, and a grid should leave that work there.
 

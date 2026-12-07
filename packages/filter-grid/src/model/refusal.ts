@@ -19,7 +19,7 @@ function isRefused(
   return rows.getState().status === "error";
 }
 
-// Whether the shown layout's rows were refused, which the summaries read to go blank: the board's from its own store, the table's and the list's from the row store, each only watched, so reading it never loads a page.
+// The row and board stores are watched rather than subscribed, so reading a refusal never loads a page.
 export function createRefusalStore(
   query: QueryStore,
   rows: RowStore,

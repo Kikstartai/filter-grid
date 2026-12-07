@@ -32,7 +32,6 @@ export function canSelectMatching(offer: MatchingOffer): boolean {
   );
 }
 
-// The selection a layout reports: its own rows, and every matching row only while each loaded row stays selected, so unticking one row or a new query ends it.
 export function createSelectionStore(): SelectionStore {
   const store = createStore<SelectionState>({
     ids: [],

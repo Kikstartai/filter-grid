@@ -24,7 +24,6 @@ export interface Store<T> {
   subscribe: (listener: Listener) => () => void;
 }
 
-// A data store works only while something reads it: the first subscriber starts it, and the last one to leave stops it.
 export function subscribeOnDemand(
   subscribe: (listener: Listener) => () => void,
   start: () => () => void,

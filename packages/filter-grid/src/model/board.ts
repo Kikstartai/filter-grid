@@ -397,7 +397,6 @@ export function createBoardStore(
           )
         : await source.changeLane(listLaneWrites(def, row, to));
     } catch (error) {
-      // Both lanes are read again in one request.
       if (isStaleAfterRefusal(ordered, error)) {
         void loadLanes([from, to]);
         recount();

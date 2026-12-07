@@ -98,7 +98,7 @@ function readColumns(
 const ITEMS = (value: string) =>
   `jsonb_array_elements(CASE WHEN jsonb_typeof(${value}) = 'array' THEN ${value} ELSE '[]'::jsonb END)`;
 
-// Core's cell tests printed over a JSON value, each guarding the casts of those after it; a JSON string holds no NUL, so the string test needs no NUL test.
+// Each test guards the casts of those after it, so a cast never meets a value it would raise on.
 function printCellTest(
   field: BaseFieldDef,
   test: CellTest,
@@ -157,7 +157,6 @@ function printFailedCheck(
   return `CASE ${tests.join(" ")} END`;
 }
 
-// Core's resolveCellBlank and validateCellValue printed.
 function printValueCheck(field: BaseFieldDef, value: string): string {
   const blank = [
     `jsonb_typeof(${value}) = 'null'`,
@@ -358,7 +357,7 @@ function printSet(field: BaseFieldDef): string {
   return `${quoteName(field.key)} = CASE WHEN r.vals ? ${literal(field.key)} THEN ${readJsonAs(field, value)} ELSE t.${identifier(field.key)} END`;
 }
 
-// The checks are core's EDIT_CHECKS printed in their order, with each cell's value checked by core's cell checks; every cast waits on the test that makes it safe, so any input is answered with a refusal and never a database error, and rows are locked only once the list itself holds.
+// Rows are locked only once the list itself holds, so a malformed list never takes a lock.
 function printEditStatement(
   columns: EditColumns,
   answer: string,
@@ -445,7 +444,7 @@ SELECT ${refusal.code} AS code, ${refusal.params} AS params, (SELECT f.failures 
 FROM shape s`;
 }
 
-// One statement is one transaction: it checks the list as core does, locks the edited rows in key order, checks every cell, writes all of them only when every one holds, and reads the written rows back as the page reads them.
+// The edited rows are locked in key order, so two saves over the same rows never deadlock.
 export function buildEditSql(
   def: SqlGridDef,
   edits: CellEdit[],
@@ -474,7 +473,7 @@ export function readEditResult(
     : { saved: true, rows: result?.rows ?? [] };
 }
 
-// The same statement as a database function for a source that can only call one, such as PostgREST: it raises a list refusal as its code with the params as JSON in the detail, and answers { saved, failures } or { saved, rows } with the written rows of the relation it returns.
+// A list refusal is raised with its params as JSON in the detail, since a function's caller sees only the error.
 export function printEditFunctionSql(
   def: SqlGridDef,
   options: EditFunctionOptions,

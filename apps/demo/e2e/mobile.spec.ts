@@ -65,6 +65,17 @@ test("a phone with nothing picked still opens the orders in the card list", asyn
   await expect(page).toHaveURL(/layout=list/);
 });
 
+test("a shared link to the Table is not remembered as the user's pick", async ({
+  page,
+}) => {
+  await page.goto("/orders");
+  await page.evaluate(() => window.localStorage.clear());
+  await open(page, "/orders?layout=table");
+  await expect(page.locator("[data-part=grid]")).toBeVisible();
+  await openList(page, "/orders");
+  await expect(page).toHaveURL(/layout=list/);
+});
+
 test("a phone keeps the filters of a shared URL in the card list", async ({
   page,
 }) => {

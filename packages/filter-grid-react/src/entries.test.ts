@@ -9,6 +9,13 @@ const ANY_IMPORT = /(?:from|import)\s*\(?\s*"([^"]+)"/g;
 const TYPE_ONLY = /(?:import|export) type [^;]+;/g;
 const READ_ENTRIES = ["index.ts", "ui/index.ts"];
 const CORE_EDIT = "@kikstart/filter-grid/edit";
+const CORE_ENTRIES = [
+  "@kikstart/filter-grid",
+  "@kikstart/filter-grid/memory",
+  CORE_EDIT,
+  "@kikstart/filter-grid/messages",
+  "@kikstart/filter-grid/ui",
+];
 
 interface Reached {
   files: string[];
@@ -70,11 +77,20 @@ describe("entry points", () => {
     expect(all.packages).toContain(CORE_EDIT);
   });
 
-  test("no entry point re-exports core, so each core symbol has one entry point", () => {
+  test("no entry point re-exports core, so each core symbol has one entry point", async () => {
+    const core = new Set<string>();
+    for (const entry of CORE_ENTRIES) {
+      for (const key of Object.keys(await import(entry))) {
+        core.add(key);
+      }
+    }
     for (const entry of [...READ_ENTRIES, "edit/index.ts"]) {
       expect(readFileSync(join(src, entry), "utf8")).not.toMatch(
         /export[^;]*from\s+"@kikstart\/filter-grid/,
       );
+      const exported = Object.keys(await import(join(src, entry)));
+      expect(exported.length).toBeGreaterThan(0);
+      expect(exported.filter((key) => core.has(key))).toEqual([]);
     }
   });
 

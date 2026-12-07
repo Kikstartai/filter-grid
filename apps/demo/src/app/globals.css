@@ -804,15 +804,17 @@ pre {
   margin-inline-start: auto;
 }
 
-.workspace-body .qg-filter-bar > .qg-field[data-type="search"] {
-  flex: none;
-  width: 13rem;
-}
+@media (min-width: 641px) {
+  .workspace-body .qg-filter-bar > .qg-field[data-type="search"] {
+    flex: none;
+    width: 13rem;
+  }
 
-.workspace-body
-  .qg-filter-bar
-  > .qg-field[data-type="search"]
-  :is(.qg-field-control, .qg-search, .qg-search-group, .qg-search-input) {
-  width: 100%;
-  min-width: 0;
+  .workspace-body
+    .qg-filter-bar
+    > .qg-field[data-type="search"]
+    :is(.qg-field-control, .qg-search, .qg-search-group, .qg-search-input) {
+    width: 100%;
+    min-width: 0;
+  }
 }

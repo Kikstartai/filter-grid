@@ -101,6 +101,7 @@ interface FilterFrameProps extends ControlState, FrameLayout {
 
 interface ListEditorProps extends EditorProps {
   filterDef?: GridFilter;
+  labelled?: boolean;
   ops: FilterOpOption[];
   loadOptions?: LoadOptions;
   valueLabels?: Record<string, string>;
@@ -217,7 +218,7 @@ function OpReason({ item }: { item: FilterOpOption }) {
   );
 }
 
-function OpMenu({ field, ops, op, disabled, onOpChange }: OpMenuProps) {
+function OpMenu({ field, ops, op, disabled, reason, onOpChange }: OpMenuProps) {
   const format = useFormat();
   if (ops.length < 2) {
     return null;
@@ -232,6 +233,8 @@ function OpMenu({ field, ops, op, disabled, onOpChange }: OpMenuProps) {
           op: opLabel,
         })}
         disabled={disabled}
+        focusableWhenDisabled
+        aria-description={reason ?? undefined}
         data-filter={`${field.key}.op`}
         data-op={op}
       >
@@ -272,27 +275,37 @@ function OpMenu({ field, ops, op, disabled, onOpChange }: OpMenuProps) {
 
 interface FilterBodyProps {
   Body: FieldFilterProps["Body"];
-  reason?: string | null;
   children: ReactNode;
 }
 
-function FilterBodyInner({ reason, children }: FilterBodyProps) {
-  return (
-    <div className="qg-filter-body" title={reason ?? undefined}>
-      {children}
-    </div>
-  );
-}
-
-function FilterBody(props: FilterBodyProps) {
-  const { Body } = props;
+function FilterBody({ Body, children }: FilterBodyProps) {
   if (!Body) {
-    return <FilterBodyInner {...props} />;
+    return <div className="qg-filter-body">{children}</div>;
   }
   return (
     <Body>
-      <FilterBodyInner {...props} />
+      <div className="qg-filter-body">{children}</div>
     </Body>
+  );
+}
+
+interface FilterHeadingProps {
+  head: ReactNode;
+  field: BaseFieldDef;
+  filterDef?: GridFilter;
+}
+
+function FilterHeading({ head, field, filterDef }: FilterHeadingProps) {
+  if (head !== undefined) {
+    return head;
+  }
+  if (filterDef?.control === "switch") {
+    return null;
+  }
+  return (
+    <bdi className="qg-filter-label" data-filter-label={field.key}>
+      {field.label}
+    </bdi>
   );
 }
 
@@ -321,19 +334,25 @@ function FilterFrame(props: FilterFrameProps) {
       data-type={resolveFilterType(field)}
       data-control={props.filterDef?.control}
       data-unavailable={disabled ? "" : undefined}
+      title={reason ?? undefined}
     >
       <div className="qg-filter-head" data-filter-head={field.key}>
-        {props.head}
+        <FilterHeading
+          head={props.head}
+          field={field}
+          filterDef={props.filterDef}
+        />
         <OpMenu
           field={field}
           ops={listed}
           op={op}
           disabled={disabled}
+          reason={reason}
           onOpChange={chooseOp}
         />
         {props.actions}
       </div>
-      <FilterBody Body={props.Body} reason={reason}>
+      <FilterBody Body={props.Body}>
         <ValueEditor
           field={field}
           op={op}
@@ -344,6 +363,7 @@ function FilterFrame(props: FilterFrameProps) {
           loadOptions={props.loadOptions}
           valueLabels={props.valueLabels}
           onOptionPick={props.onOptionPick}
+          labelled={props.head !== undefined}
           onFilterChange={onFilterChange}
         />
         <FieldReason reason={reason} />

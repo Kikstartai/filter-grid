@@ -302,6 +302,21 @@ test.describe("a switch section", () => {
       page.getByRole("switch", { name: "In stock only" }),
     ).toHaveCount(1);
   });
+
+  test("clicking its text sets the filter, and it has no collapse trigger", async ({
+    page,
+  }) => {
+    await page.goto("/storefront");
+    const section = page.locator(
+      '[data-part=filter-sidebar]:visible [data-section="in_stock"]',
+    );
+    await expect(section.locator("[data-section-toggle]")).toHaveCount(0);
+    await section.getByText("In stock only", { exact: true }).click();
+    await expect(page).toHaveURL(/f\.in_stock\.in=true/);
+    await expect(
+      page.getByRole("switch", { name: "In stock only" }),
+    ).toBeChecked();
+  });
 });
 
 test.describe("the orders toolbar", () => {

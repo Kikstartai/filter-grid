@@ -148,8 +148,33 @@ function SectionBody({ children }: FilterBodyPartProps) {
   );
 }
 
+function SwitchSection(props: SidebarSectionProps) {
+  const { filter, field, active } = props.shown;
+  return (
+    <div
+      className="qg-sidebar-section"
+      data-section={filter.field}
+      data-active={active ? "" : undefined}
+    >
+      <FieldFilter
+        field={field}
+        def={filter}
+        actions={
+          <ShownFilterRemove
+            {...props}
+            marker={{ "data-section-clear": filter.field }}
+          />
+        }
+      />
+    </div>
+  );
+}
+
 function SidebarSection(props: SidebarSectionProps) {
   const { filter, field, active } = props.shown;
+  if (filter.control === "switch") {
+    return <SwitchSection {...props} />;
+  }
   return (
     <Collapsible
       defaultOpen

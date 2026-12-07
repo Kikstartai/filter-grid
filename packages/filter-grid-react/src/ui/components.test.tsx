@@ -9,6 +9,7 @@ import {
   defaultColumns,
   getLaneQueries,
   getField,
+  listGridFilters,
   SourceError,
   type BaseFieldDef,
   type BaseGridDef,
@@ -407,6 +408,38 @@ describe("each component mounts inside the provider", () => {
       fixture,
     );
     expect(filter).toContain("data-field-reason");
+    expect(filter).toMatch(
+      /aria-description="Leave Edit mode to change this\."[^>]*data-filter="note\.op"/,
+    );
+  });
+
+  test("a switch FieldFilter used alone is named by its own visible label", () => {
+    const inStock = {
+      key: "in_stock",
+      label: "In stock only",
+      type: "boolean",
+    } as const;
+    const def: BaseGridDef = {
+      ...TEST_GRID_DEF,
+      fields: [...TEST_GRID_DEF.fields, inStock],
+      filters: [{ field: "in_stock", control: "switch" }],
+    };
+    const [filter] = listGridFilters(def);
+    const html = renderGrid(<FieldFilter field={inStock} def={filter} />, {
+      def,
+    });
+    expect(html).toMatch(
+      /<label[^>]*class="qg-switch-row"[^>]*><bdi class="qg-switch-label">In stock only<\/bdi><button[^>]*role="switch"/,
+    );
+    expect(html).not.toContain('aria-label="In stock only"');
+    expect(html.match(/In stock only/g)).toHaveLength(1);
+  });
+
+  test("a FieldFilter used alone shows its field's label", () => {
+    const html = renderGrid(
+      <FieldFilter field={fieldOf("note", TEST_GRID_DEF)} />,
+    );
+    expect(html).toContain('data-filter-label="note"');
   });
 
   test("each filter variant", () => {

@@ -13,6 +13,7 @@ import {
   readMoveRowKey,
 } from "./move-check.ts";
 import { SourceError } from "./problems.ts";
+import { toWireKey } from "./wire-value.ts";
 import { PAGE_LIMIT_MAX } from "./query-object.ts";
 import type { QueryState } from "./query-state.ts";
 import type { RowStore } from "./row-store.ts";
@@ -249,8 +250,9 @@ export async function reorderHeldRow(
   source: DataSource,
   rows: RowStore,
   queue: MoveQueue,
-  move: RowMove,
+  asked: RowMove,
 ): Promise<void> {
+  const move = { ...asked, id: toWireKey(def, asked.id) };
   const moved = rows
     .getState()
     .rows.find((row) => readRowKey(def, row) === move.id);

@@ -79,6 +79,65 @@ describe("the parts of a grid def", () => {
     }
   });
 
+  test("a slider, a toggle and a switch are accepted on the fields they draw", () => {
+    const def = {
+      ...TEST_DEF,
+      fields: [
+        ...TEST_DEF.fields,
+        { key: "paid", label: "Paid", type: "boolean" as const },
+      ],
+      filters: [
+        { field: "total", control: "slider" as const, min: 0, max: 500 },
+        {
+          field: "number",
+          control: "slider" as const,
+          min: 1,
+          max: 9,
+          step: 2,
+        },
+        { field: "status", control: "toggle" as const },
+        { field: "paid", control: "toggle" as const },
+        { field: "paid", control: "switch" as const },
+      ],
+    };
+    expect(validateGridDef(def)).toBeNull();
+  });
+
+  test("a control its field cannot take, or a slider without bounds, is refused as invalid_filter_control", () => {
+    const refused = (filter: Record<string, unknown>) =>
+      validateGridDef({
+        ...TEST_DEF,
+        filters: ["status", filter as { field: string }],
+      });
+    const cases: [Record<string, unknown>, string, string][] = [
+      [{ field: "name", control: "slider", min: 0, max: 9 }, "name", "slider"],
+      [{ field: "total", control: "slider" }, "total", "slider"],
+      [{ field: "total", control: "slider", min: 0 }, "total", "slider"],
+      [
+        { field: "total", control: "slider", min: 5, max: 5 },
+        "total",
+        "slider",
+      ],
+      [
+        { field: "total", control: "slider", min: 0, max: 9, step: 0 },
+        "total",
+        "slider",
+      ],
+      [{ field: "name", control: "toggle" }, "name", "toggle"],
+      [{ field: "id", control: "toggle" }, "id", "toggle"],
+      [{ field: "status", control: "switch" }, "status", "switch"],
+      [{ field: "total", control: "switch" }, "total", "switch"],
+      [{ field: "total", control: "text" }, "total", "text"],
+      [{ field: "name", control: "select" }, "name", "select"],
+    ];
+    for (const [filter, field, control] of cases) {
+      expect(refused(filter)).toEqual({
+        code: "invalid_filter_control",
+        params: { grid: "things", field, control },
+      });
+    }
+  });
+
   test("a field key that is not one plain lowercase name a Postgres alias can hold is refused", () => {
     for (const key of [
       "Name",

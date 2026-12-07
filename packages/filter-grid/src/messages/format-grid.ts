@@ -1,4 +1,5 @@
 import { formatValue, type ValueFormat } from "../model/format.ts";
+import { resolveSortType } from "../model/grid-filters.ts";
 import type { ChipValue, FieldChip, FilterChip } from "../model/chips.ts";
 import {
   getField,
@@ -8,6 +9,7 @@ import {
   type BaseGridDef,
   type FieldOption,
   type GridValue,
+  type Sort,
   type SortDirection,
 } from "../model/grid-def.ts";
 import {
@@ -239,6 +241,84 @@ export function formatChip(
         removable,
       };
   }
+}
+
+export const PILL_MAX_VALUES = 2;
+
+function formatPillValues(
+  format: Format,
+  def: BaseGridDef,
+  chip: FieldChip,
+): string {
+  const boolean = getField(def, chip.field)?.type === "boolean";
+  const labels = chip.values.map((value) =>
+    formatChipValue(format, value, boolean),
+  );
+  return format("pill-values", {
+    values: labels.slice(0, PILL_MAX_VALUES).join(", "),
+    more: Math.max(0, labels.length - PILL_MAX_VALUES),
+  });
+}
+
+function formatPillValue(
+  format: Format,
+  def: BaseGridDef,
+  chip: FieldChip,
+): string {
+  const field = getField(def, chip.field);
+  const opCode = chip.op;
+  const op = field ? formatOpLabel(format, field, opCode) : opCode;
+  const text = field !== null && resolveFilterType(field) === "text";
+  const [min = null, max = null] = chip.operands.map((operand) =>
+    operand !== null && text
+      ? format("chip-text", { value: operand })
+      : operand,
+  );
+  switch (getFilterValueType(chip.op)) {
+    case "list":
+      return format("pill-list", {
+        opCode,
+        op,
+        values: formatPillValues(format, def, chip),
+      });
+    case "blank":
+      return op;
+    case "between":
+      return format("pill-pair", {
+        min: min ?? "",
+        max: max ?? "",
+        ends: min === null ? "max" : max === null ? "min" : "both",
+      });
+    case "period":
+      return chip.preset ? format(`date-presets.${chip.preset}`) : op;
+    case "value":
+      return format("pill-one", { opCode, op, value: min ?? "" });
+  }
+}
+
+// An active pill reads its filter's value after the label, "Status: Paid, Shipped", the operator only where it is not the field's plain one.
+export function formatPill(
+  format: Format,
+  def: BaseGridDef,
+  chip: FieldChip,
+): string {
+  return format("pill", {
+    label: formatSortLabel(format, def, chip.field),
+    value: formatPillValue(format, def, chip),
+  });
+}
+
+export function formatSortEntry(
+  format: Format,
+  def: BaseGridDef,
+  sort: Sort,
+): string {
+  const field = getField(def, sort.field);
+  const label = formatSortLabel(format, def, sort.field);
+  const direction = field
+    ? format(`sort-directions.${resolveSortType(field)}.${sort.direction}`)
+    : format(sort.direction === "asc" ? "ascending" : "descending");
+  return format("sort-entry", { label, direction });
 }
 
 // A refusal names its field by key, the one thing a server knows; the user reads the field's label.

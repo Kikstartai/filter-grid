@@ -42,6 +42,7 @@ export type QueryAction =
   | { type: "resetSort" }
   | { type: "setSearch"; value: string }
   | { type: "clearSearch" }
+  | { type: "clearFilters" }
   | { type: "reset" }
   | { type: "batch"; actions: QueryAction[] };
 
@@ -340,6 +341,8 @@ function proposeAction(
       return [{ ...top, search: action.value }];
     case "clearSearch":
       return [{ ...top, search: null }, defaultQuery(def)];
+    case "clearFilters":
+      return [{ ...top, filters: [], combine: "and" }];
     case "reset":
       return [defaultQuery(def)];
     case "batch":
@@ -550,6 +553,31 @@ export function planSortPress(sorts: Sort[], field: string): QueryAction {
   };
 }
 
+// A header label cycles its column ascending, descending, then back to the def's default sort; the default column itself only turns, since the query always holds a sort.
+export function planHeaderSortPress(
+  def: BaseGridDef,
+  sorts: Sort[],
+  field: string,
+): QueryAction {
+  const [lead, ...thenBy] = sorts;
+  const current = lead?.field === field ? lead.direction : null;
+  const [home] = def.defaultSort;
+  const keep = (direction: SortDirection): QueryAction =>
+    thenBy.length > 0 && current !== null
+      ? { type: "addSort", field, direction }
+      : { type: "setSort", field, direction };
+  if (home?.field === field) {
+    return keep(current ? flipDirection(current) : home.direction);
+  }
+  if (current === null) {
+    return { type: "setSort", field, direction: "asc" };
+  }
+  if (current === "asc") {
+    return keep("desc");
+  }
+  return { type: "resetSort" };
+}
+
 // The browser knows only two reasons for certain, the sort limit and Edit mode; anything else the def cannot express is plainly unavailable.
 export function explainUnavailable(
   query: QueryState,
@@ -593,6 +621,9 @@ export function listControlActions(
   capabilities: DataSourceCapabilities,
 ): QueryAction[] {
   const actions: QueryAction[] = [{ type: "reset" }];
+  if (query.filters.length > 0 || query.combine === "or") {
+    actions.push({ type: "clearFilters" });
+  }
   for (const listing of listOpListings(def, query, capabilities)) {
     if (listing.available) {
       actions.push({

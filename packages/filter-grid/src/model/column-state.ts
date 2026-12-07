@@ -1,5 +1,6 @@
 import { createStore } from "./store.ts";
 import type { BaseFieldDef } from "./grid-def.ts";
+import type { PanelPersistence } from "./panel-state.ts";
 import type { ColumnState, ViewPersistence } from "./saved-views.ts";
 
 export type { ColumnState };
@@ -28,7 +29,9 @@ export interface ColumnPersistence {
   save: (columns: ColumnState[]) => void | Promise<void>;
 }
 
-export const NO_PERSISTENCE: ColumnPersistence & ViewPersistence = {
+export const NO_PERSISTENCE: ColumnPersistence &
+  ViewPersistence &
+  PanelPersistence = {
   load: () => null,
   save: () => undefined,
 };

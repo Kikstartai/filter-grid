@@ -1,12 +1,16 @@
 import { isGroupField } from "./capabilities.ts";
 import {
   getField,
+  hasFixedValues,
   isFieldKey,
   listSearchFields,
   type BaseFieldDef,
   type BaseGridDef,
   type FieldType,
+  type FilterControl,
+  type FilterDef,
 } from "./grid-def.ts";
+import { isListField, resolveFilterType } from "./operators.ts";
 import type { Problem } from "./problems.ts";
 
 const SEARCH_TYPES: FieldType[] = [
@@ -45,7 +49,47 @@ function toFieldProblem(
   return { code, params: { grid: def.id, field } };
 }
 
-// Every source checks its def here once, when it is made: each field key against the one rule, then the search fields, whose every word a source matches against one field at a time, by contains on text and by equality on a number, then the group fields.
+function isFiniteNumber(value: number | undefined): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+function isValidSlider(filter: FilterDef): boolean {
+  const { min, max, step } = filter;
+  return (
+    isFiniteNumber(min) &&
+    isFiniteNumber(max) &&
+    min < max &&
+    (step === undefined || (isFiniteNumber(step) && step > 0))
+  );
+}
+
+const CONTROL_FITS: Record<
+  FilterControl,
+  (field: BaseFieldDef, filter: FilterDef) => boolean
+> = {
+  text: (field) => resolveFilterType(field) === "text",
+  number: (field) => resolveFilterType(field) === "number",
+  date: (field) => resolveFilterType(field) === "date",
+  select: isListField,
+  combobox: isListField,
+  slider: (field, filter) =>
+    resolveFilterType(field) === "number" && isValidSlider(filter),
+  toggle: (field) => isListField(field) && hasFixedValues(field),
+  switch: (field) => field.type === "boolean",
+};
+
+// A control draws one filter type's value, so a def that gives it a field of another type, or a slider no bounds, would draw a control that cannot write its filter.
+function findInvalidControl(def: BaseGridDef): FilterDef | undefined {
+  return (def.filters ?? []).find((entry): entry is FilterDef => {
+    if (typeof entry === "string" || entry.control === undefined) {
+      return false;
+    }
+    const field = getField(def, entry.field);
+    return field !== null && !CONTROL_FITS[entry.control](field, entry);
+  });
+}
+
+// Every source checks its def here once, when it is made: each field key against the one rule, then the search fields, whose every word a source matches against one field at a time, by contains on text and by equality on a number, then the group fields, then each filter's control.
 export function validateGridDef(def: BaseGridDef): Problem | null {
   const named = def.fields.find((field) => !isFieldKey(field.key));
   if (named) {
@@ -64,6 +108,17 @@ export function validateGridDef(def: BaseGridDef): Problem | null {
     findInvalidKey(def, groups, isGroupField) ?? findRepeatedKey(groups);
   if (ungroupable !== undefined) {
     return toFieldProblem(def, "invalid_group_field", ungroupable);
+  }
+  const misdrawn = findInvalidControl(def);
+  if (misdrawn !== undefined) {
+    return {
+      code: "invalid_filter_control",
+      params: {
+        grid: def.id,
+        field: misdrawn.field,
+        control: misdrawn.control ?? "",
+      },
+    };
   }
   return null;
 }

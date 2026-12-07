@@ -7,12 +7,17 @@ import {
   listFieldOps,
   listFixedValues,
 } from "./operators.ts";
+import { listGridCapabilities } from "./capabilities.ts";
+import { TEST_DEF } from "./grid-def.fixture.ts";
+import { withRequiredFilters } from "./grid-filters.ts";
 import {
   applyAction,
   createProbeFilter,
+  defaultQuery,
   listControlActions,
 } from "./query-actions.ts";
-import { listFieldFilters } from "./query-state.ts";
+import { createQueryStore } from "./query-store.ts";
+import { listFieldFilters, type QueryState } from "./query-state.ts";
 import {
   arbitraryQuery,
   FC_PARAMS,
@@ -93,4 +98,53 @@ describe("control action properties", () => {
     },
     FC_TIMEOUT,
   );
+});
+
+describe("clearFilters", () => {
+  const def = {
+    ...TEST_DEF,
+    filters: [
+      "name",
+      "region",
+      { field: "status", required: true, initialValues: ["open"] },
+    ],
+  };
+  const capabilities = listGridCapabilities(def);
+  const busy: QueryState = {
+    ...defaultQuery(def),
+    filters: [
+      { field: "name", op: "contains", value: "ab" },
+      { field: "status", op: "in", values: ["done"] },
+    ],
+    combine: "or",
+    search: "abc",
+    sort: [{ field: "total", direction: "asc" }],
+    group: ["region"],
+  };
+
+  test("clears the filters and Match any, and leaves the search, sort and grouping", () => {
+    const next = applyAction(def, busy, { type: "clearFilters" }, capabilities);
+    expect(next.filters).toEqual([]);
+    expect(next.combine).toBe("and");
+    expect(next.search).toBe("abc");
+    expect(next.sort).toEqual(busy.sort);
+    expect(next.group).toEqual(["region"]);
+  });
+
+  test("a store with a required filter gets its initial values back in the same change", () => {
+    const store = createQueryStore(
+      def,
+      capabilities,
+      busy,
+      "table",
+      false,
+      (query) => withRequiredFilters(def, query, capabilities),
+    );
+    store.dispatch({ type: "clearFilters" });
+    expect(store.getQuery().filters).toEqual([
+      { field: "status", op: "in", values: ["open"] },
+    ]);
+    expect(store.getQuery().sort).toEqual(busy.sort);
+    expect(store.getHistoryWrite()).toBe("push");
+  });
 });

@@ -26,6 +26,9 @@ export interface GridFilter {
   parked: boolean;
   required: boolean;
   initialValues: string[];
+  min?: number;
+  max?: number;
+  step?: number;
 }
 
 export const SORT_TYPES = ["text", "number", "date"] as const;
@@ -56,6 +59,9 @@ function normalizeFilterDef(
     parked: own.parked === true,
     required: own.required === true,
     initialValues: own.initialValues ?? [],
+    ...(own.min === undefined ? {} : { min: own.min }),
+    ...(own.max === undefined ? {} : { max: own.max }),
+    ...(own.step === undefined ? {} : { step: own.step }),
   };
 }
 

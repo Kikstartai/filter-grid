@@ -68,6 +68,9 @@ export const FILTER_CONTROLS = [
   "date",
   "select",
   "combobox",
+  "slider",
+  "toggle",
+  "switch",
 ] as const;
 
 export type FilterControl = (typeof FILTER_CONTROLS)[number];
@@ -80,6 +83,9 @@ export interface FilterDef {
   parked?: boolean;
   required?: boolean;
   initialValues?: string[];
+  min?: number;
+  max?: number;
+  step?: number;
 }
 
 export interface Sort {

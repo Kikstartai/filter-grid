@@ -268,6 +268,7 @@ export {
   explainUnavailable,
   flipDirection,
   isTargetAvailable,
+  planHeaderSortPress,
   planSortPress,
   listControlActions,
   listAvailability,
@@ -630,6 +631,11 @@ export {
   resizeWidth,
   stepWidth,
 } from "./model/column-state.ts";
+export {
+  createPanelStore,
+  type PanelPersistence,
+  type PanelStore,
+} from "./model/panel-state.ts";
 export {
   createSavedViewStore,
   type SavedViewsState,

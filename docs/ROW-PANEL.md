@@ -6,9 +6,7 @@ A view-only panel that opens beside the grid for one row, like a reading pane. T
 
 ## Outstanding
 
-The single record of what is left. Each item is one commit, checked before the next.
-
-1. Kikstart: the outcome in `C:\dev\kikstart\docs\FILTER-GRID-MIGRATION.md`.
+The single record of what is left. Nothing is left: Phase 1 is built, delivered and noted in Kikstart's migration doc.
 
 ## Decisions
 

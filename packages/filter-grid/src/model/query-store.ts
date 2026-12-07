@@ -8,7 +8,8 @@ import {
 } from "./query-actions.ts";
 import { toLiteralQuery } from "./literal-filters.ts";
 import { sameJson } from "./load.ts";
-import { validateQueryValues } from "./query-validate.ts";
+import type { Problem } from "./problems.ts";
+import { validateFilterCount, validateQueryValues } from "./query-validate.ts";
 import { createStore } from "./store.ts";
 
 export type GridLayout = "table" | "list" | "board";
@@ -36,15 +37,29 @@ export interface QueryStore {
   ) => void;
 }
 
+// What the user may ask for: the def's filters, at most FILTER_MAX of them, held before a scope adds its own.
+export function validateUserQuery(
+  def: BaseGridDef,
+  capabilities: DataSourceCapabilities,
+  query: QueryState,
+): Problem | null {
+  if (!capabilities.allows(query)) {
+    return { code: "invalid_query", params: {} };
+  }
+  return (
+    validateFilterCount(query) ??
+    validateQueryValues(def, toLiteralQuery(def, query, null))
+  );
+}
+
 export function normalizeQuery(
   def: BaseGridDef,
   capabilities: DataSourceCapabilities,
   query: QueryState,
 ): QueryState {
-  const usable =
-    capabilities.allows(query) &&
-    validateQueryValues(def, toLiteralQuery(def, query, null)) === null;
-  return usable ? query : defaultQuery(def);
+  return validateUserQuery(def, capabilities, query) === null
+    ? query
+    : defaultQuery(def);
 }
 
 function resolveHistoryWrite(action: QueryAction): HistoryWrite {

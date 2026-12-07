@@ -13,7 +13,7 @@ import type { BaseGridDef, FieldOption, GridRow } from "./grid-def.ts";
 import { MOVE_WRITES_MAX } from "./move-check.ts";
 import { SourceError } from "./problems.ts";
 import { BLANK_GROUP } from "./query-object.ts";
-import type { Filter, QueryState } from "./query-state.ts";
+import { FILTER_MAX, type Filter, type QueryState } from "./query-state.ts";
 import type { MoveWrite } from "./reorder.ts";
 
 export const CONFORMANCE_TIME_ZONE = "Africa/Johannesburg";
@@ -931,6 +931,18 @@ export const CONFORMANCE_CASES: ConformanceCase[] = [
   {
     name: "a filter on a field the def does not offer as a filter, as a scope sends it, reads by its field's filter type",
     query: where({ field: "weight", op: "gt", value: "0.15" }),
+    ids: [2, 4, 5, 6, 10],
+  },
+  {
+    name: "a scope's filter past the user's cap of filters reads, since the cap bounds only what the user picks",
+    query: where(
+      { field: "weight", op: "gt", value: "0.15" },
+      ...Array.from({ length: FILTER_MAX }, () => ({
+        field: "amount",
+        op: "gte" as const,
+        value: "0",
+      })),
+    ),
     ids: [2, 4, 5, 6, 10],
   },
   {

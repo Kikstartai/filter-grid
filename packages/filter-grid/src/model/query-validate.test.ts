@@ -13,6 +13,7 @@ import {
   isValidSearchValue,
   SEARCH_MAX_LENGTH,
   SEARCH_MIN_LENGTH,
+  validateFilterCount,
   validateQueryValues,
 } from "./query-validate.ts";
 import {
@@ -272,10 +273,6 @@ describe("query validation properties", () => {
           fc.array(filter, { maxLength: FILTER_MAX + 1 }),
           (filters) => {
             const problem = validateFilterOps(WIDE_DEF, query({ filters }));
-            if (filters.length > FILTER_MAX) {
-              expect(problem?.code).toBe("too_many_filters");
-              return;
-            }
             expect(problem).toEqual(getExpectedOpProblem(WIDE_DEF, filters));
           },
         ),
@@ -293,10 +290,18 @@ describe("the problem a query gets", () => {
 
   test("each part of the query is refused with its own code", () => {
     const status: Filter = { field: "status", op: "in", values: ["open"] };
-    expectCode(
-      { filters: Array.from({ length: FILTER_MAX + 1 }, () => status) },
-      "too_many_filters",
-    );
+    expect(
+      validateFilterCount(
+        query({
+          filters: Array.from({ length: FILTER_MAX + 1 }, () => status),
+        }),
+      )?.code,
+    ).toBe("too_many_filters");
+    expect(
+      validateFilterCount(
+        query({ filters: Array.from({ length: FILTER_MAX }, () => status) }),
+      ),
+    ).toBeNull();
     expectCode(
       { filters: [{ field: "missing", op: "blank" }] },
       "unknown_field",

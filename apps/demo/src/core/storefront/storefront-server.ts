@@ -8,6 +8,7 @@ import {
   type FacetCount,
   type PageResult,
   type QueryState,
+  validateUserQuery,
 } from "@kikstart/filter-grid";
 import { createSqlSource, type SqlGridDef } from "@kikstart/filter-grid-sql";
 
@@ -36,11 +37,16 @@ function decodeStorefrontQuery(params: URLSearchParams): QueryState {
   return decodeQuery(STOREFRONT_GRID_DEF, params);
 }
 
-// A source holds a filter only to its field's filter type, so the route, where the user acts, holds the query to the def's filters.
+// A source holds a filter only to its field's filter type, so the route, where the user acts, holds the query to the def's filters and the filter cap.
 function readUserQuery(params: URLSearchParams): QueryState {
   const query = decodeStorefrontQuery(params);
-  if (!source.capabilities.allows(query)) {
-    throw new SourceError("invalid_query");
+  const problem = validateUserQuery(
+    STOREFRONT_GRID_DEF,
+    source.capabilities,
+    query,
+  );
+  if (problem) {
+    throw new SourceError(problem.code, problem.params);
   }
   return query;
 }

@@ -361,6 +361,27 @@ describe("the source", () => {
     expect(decodeCursor(String(page.nextCursor))).toEqual(["3", "3"]);
   });
 
+  test("more filters than the user's cap read, since a scope adds its filters to the user's", async () => {
+    const { client, calls } = createFakeClient(() => ({
+      data: [],
+      error: null,
+    }));
+    const functions = createPostgrestSource(DEF, client, {
+      relation: "conformance_rows",
+    });
+    const filters = Array.from({ length: 21 }, (_, at) => ({
+      field: "qty",
+      op: "gte" as const,
+      value: String(at),
+    }));
+    const page = (await functions.rows(
+      { ...query({ filters }), limit: 3 },
+      signal,
+    )) as PageResult;
+    expect(page.rows).toEqual([]);
+    expect(calls).toHaveLength(1);
+  });
+
   test("every count is exact, clamped to the cap unless exact is asked for", async () => {
     const { client, calls } = createFakeClient(() => ({
       data: null,

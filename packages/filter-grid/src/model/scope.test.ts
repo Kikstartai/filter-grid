@@ -6,7 +6,8 @@ import {
   toConformanceQuery,
 } from "./conformance.ts";
 import { createMemoryDataSource } from "./memory-source.fixture.ts";
-import { normalizeQuery } from "./query-store.ts";
+import { normalizeQuery, validateUserQuery } from "./query-store.ts";
+import { FILTER_MAX } from "./query-state.ts";
 import { isScopeEmpty, withScope } from "./scope.ts";
 
 const SIGNAL = new AbortController().signal;
@@ -35,6 +36,28 @@ describe("a scope on a field the def does not offer as a filter", () => {
     const count = await source.fetchCount(own, true, SIGNAL);
     expect(page.rows.map((row) => row.id)).toEqual([2, 10]);
     expect(count.count).toBe(2);
+  });
+
+  test("adds its filters past the user's cap, since the cap bounds only what the user picks", async () => {
+    const own = toConformanceQuery(CONFORMANCE_DEF, {
+      filters: Array.from({ length: FILTER_MAX }, () => ({
+        field: "status" as const,
+        op: "in" as const,
+        values: ["paid"],
+      })),
+    });
+    expect(
+      validateUserQuery(CONFORMANCE_DEF, source.capabilities, own),
+    ).toBeNull();
+    const page = await source.fetchPage(own, 20, SIGNAL);
+    expect(page.rows.map((row) => row.id)).toEqual([2, 10]);
+    const over = { ...own, filters: [...own.filters, own.filters[0]] };
+    expect(
+      validateUserQuery(CONFORMANCE_DEF, source.capabilities, over),
+    ).toEqual({ code: "too_many_filters", params: { max: FILTER_MAX } });
+    expect(
+      normalizeQuery(CONFORMANCE_DEF, source.capabilities, over).filters,
+    ).toEqual([]);
   });
 
   test("is never a filter the user may pick", () => {

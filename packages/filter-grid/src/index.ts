@@ -306,6 +306,7 @@ export {
   GRID_LAYOUTS,
   normalizeEdit,
   normalizeQuery,
+  validateUserQuery,
   type EditModeState,
   type GridLayout,
   type HistoryWrite,
@@ -421,6 +422,7 @@ export {
   SEARCH_MAX_LENGTH,
   SEARCH_MIN_LENGTH,
   validateQueryValues,
+  validateFilterCount,
   UUID,
 } from "./model/query-validate.ts";
 export {

@@ -38,6 +38,7 @@ import {
 import { decodeQuery, encodeQuery, listQueryKeys } from "./query-url.ts";
 import { validateFilterOps, validateQueryValues } from "./query-validate.ts";
 import { applyScope, withScope, type QueryScope } from "./scope.ts";
+import { validateUserQuery } from "./query-store.ts";
 
 const DEF: BaseGridDef = offerAll({
   id: "files",
@@ -470,18 +471,24 @@ describe("the values of each operator", () => {
     });
   });
 
-  test("one cap applies to every filter", () => {
+  test("one cap applies to the user's filters, and a source's read counts none", () => {
     const filters = (count: number) =>
       Array.from({ length: count }, () => one("name", "contains", "a"));
-    expect(valid(...filters(20))).toBeNull();
-    expect(valid(...filters(21))).toEqual({
+    const capabilities = listGridCapabilities(DEF);
+    const user = (count: number) =>
+      validateUserQuery(DEF, capabilities, {
+        ...BASE,
+        filters: filters(count),
+      });
+    expect(user(20)).toBeNull();
+    expect(user(21)).toEqual({
       code: "too_many_filters",
       params: { max: 20 },
     });
-    expect(validateFilterOps(DEF, { ...BASE, filters: filters(21) })).toEqual({
-      code: "too_many_filters",
-      params: { max: 20 },
-    });
+    expect(valid(...filters(21))).toBeNull();
+    expect(
+      validateFilterOps(DEF, { ...BASE, filters: filters(21) }),
+    ).toBeNull();
   });
 
   test("the server refuses a period and none of fixed values by name", () => {

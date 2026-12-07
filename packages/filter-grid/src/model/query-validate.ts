@@ -161,9 +161,6 @@ export function validateFilterOps(
   def: BaseGridDef,
   query: QueryState,
 ): Problem | null {
-  if (query.filters.length > FILTER_MAX) {
-    return { code: "too_many_filters", params: { max: FILTER_MAX } };
-  }
   for (const filter of query.filters) {
     const field = getField(def, filter.field);
     if (!field) {
@@ -216,10 +213,14 @@ function validateFilter(def: BaseGridDef, filter: Filter): Problem | null {
   return validateOperands(field, filter);
 }
 
+// The cap bounds what the user picks, so it is held where the user acts, before a scope adds its filters; a source reads the merged query and counts nothing.
+export function validateFilterCount(query: QueryState): Problem | null {
+  return query.filters.length > FILTER_MAX
+    ? { code: "too_many_filters", params: { max: FILTER_MAX } }
+    : null;
+}
+
 function validateFilters(def: BaseGridDef, query: QueryState): Problem | null {
-  if (query.filters.length > FILTER_MAX) {
-    return { code: "too_many_filters", params: { max: FILTER_MAX } };
-  }
   return getFirstProblem(query.filters, (filter) =>
     validateFilter(def, filter),
   );

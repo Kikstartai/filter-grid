@@ -602,16 +602,13 @@ describe("the SQL of each operator", () => {
     });
   });
 
-  test("more filters than the cap are refused with the cap", () => {
+  test("more filters than the user's cap read, since a scope adds its filters to the user's", () => {
     const filters: Filter[] = Array.from({ length: 21 }, (_, at) => ({
       field: "total",
       op: "gte",
       value: String(at),
     }));
-    expect(refusal(...filters)).toMatchObject({
-      code: "too_many_filters",
-      params: { max: 20 },
-    });
+    expect(refusal(...filters)).toBeNull();
   });
 });
 

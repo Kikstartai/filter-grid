@@ -389,7 +389,7 @@ A filter is `{ field, op, … }`, described by two flat tables in core: `FILTER_
 - **A negation keeps a blank cell.** `not_equals`, `not_between`, `not_contains` and `none_of` match a row whose field is blank.
 - **A day.** On a `datetime` field a day means the whole of it.
 - **Text.** `contains`, `starts_with` and `ends_with` ignore case; `equals` and `not_equals` compare the exact text.
-- **Several values per field.** A list takes at most `maxValues` values, 20 unless the field says otherwise; in the URL its key repeats. A query holds up to 20 filters (`FILTER_MAX`).
+- **Several values per field.** A list takes at most `maxValues` values, 20 unless the field says otherwise; in the URL its key repeats. The user's query holds up to 20 filters (`FILTER_MAX`), held where the user acts (`validateUserQuery`: the query store, the URL, a route) before a scope adds its own; a source counts none.
 - **Chips** read as a sentence: `Total greater or equal R 500,00`, `Created between 2026-03-01 and 2026-03-31`, `Status any of:` with a removable chip per value.
 
 ## Field types

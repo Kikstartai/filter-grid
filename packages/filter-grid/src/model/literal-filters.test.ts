@@ -33,7 +33,11 @@ import { toLiteralQuery, withLiteralFilters } from "./literal-filters.ts";
 import { createQueryStore } from "./query-store.ts";
 import { decodeQuery, encodeQuery } from "./query-url.ts";
 import { addDays, getZoneDay, toZoneStart } from "./time-zone.ts";
-import { validateFilterOps, validateQueryValues } from "./query-validate.ts";
+import {
+  validateFilterCount,
+  validateFilterOps,
+  validateQueryValues,
+} from "./query-validate.ts";
 
 const BASE = defaultQuery(TEST_DEF);
 const STATUS = getField(TEST_DEF, "status")!;
@@ -625,7 +629,7 @@ describe("several bound filters", () => {
     expect(both.filters).toEqual([first, second]);
     expect(validateQueryValues(TEST_DEF, both)).toBeNull();
     expect(
-      validateQueryValues(TEST_DEF, {
+      validateFilterCount({
         ...BASE,
         filters: Array.from({ length: 21 }, () => first),
       }),

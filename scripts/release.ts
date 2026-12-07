@@ -59,11 +59,17 @@ function bump(dir: string, version: string): string {
 const args = process.argv.slice(2);
 const dryRun = args.includes("--dry-run");
 const version = args.find((arg) => !arg.startsWith("--"));
-if (!version || !/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(version)) {
+if (!version || !/^\d+\.\d+\.\d+$/.test(version)) {
   fail("usage: bun run release [--dry-run] <version>, for example 0.5.0");
 }
 if (read(["git", "status", "--porcelain"]) !== "") {
   fail("the working tree is not clean; commit or stash first");
+}
+if (read(["git", "branch", "--show-current"]) !== "main") {
+  fail("release from main");
+}
+if (read(["git", "tag", "--list", `v${version}`]) !== "") {
+  fail(`the tag v${version} already exists`);
 }
 if (!dryRun) {
   console.log(`publishing as ${read(["npm", "whoami"])}`);
@@ -90,26 +96,27 @@ try {
     );
     published.push(`${names[index]}@${version}`);
   }
-} catch (error) {
   if (dryRun) {
     run(["git", "checkout", "--", ...BUMPED]);
+  } else {
+    run(["git", "commit", "-m", `Release ${version}`, "--", ...BUMPED]);
+    run(["git", "tag", "-a", `v${version}`, "-m", `Release ${version}`]);
   }
+} catch (error) {
   const remaining = names.slice(published.length);
   console.error(`\nrelease: ${(error as Error).message}`);
   console.error(`published: ${published.join(", ") || "none"}`);
   if (!dryRun && remaining.length > 0) {
+    console.error(`not published: ${remaining.join(", ")}`);
+  }
+  if (dryRun) {
+    run(["git", "checkout", "--", ...BUMPED]);
+  } else {
     console.error(
-      `not published: ${remaining.join(", ")}; the version bump is left uncommitted`,
+      "the version bump, release commit and tag may be unfinished; check git status",
     );
   }
   process.exit(1);
-}
-
-if (dryRun) {
-  run(["git", "checkout", "--", ...BUMPED]);
-} else {
-  run(["git", "commit", "-m", `Release ${version}`, "--", ...BUMPED]);
-  run(["git", "tag", `v${version}`]);
 }
 
 console.log(

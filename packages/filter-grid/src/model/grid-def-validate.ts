@@ -1,5 +1,6 @@
 import { isGroupField } from "./capabilities.ts";
 import {
+  CONTROL_OPS,
   getField,
   hasFixedValues,
   isFieldKey,
@@ -59,8 +60,7 @@ function isValidSlider(filter: FilterDef): boolean {
     isFiniteNumber(min) &&
     isFiniteNumber(max) &&
     min < max &&
-    (step === undefined || (isFiniteNumber(step) && step > 0)) &&
-    (filter.operator === undefined || filter.operator === "between")
+    (step === undefined || (isFiniteNumber(step) && step > 0))
   );
 }
 
@@ -79,14 +79,21 @@ const CONTROL_FITS: Record<
   switch: (field) => field.type === "boolean",
 };
 
-// A control draws one filter type's value, so a def that gives it a field of another type, or a slider no bounds or an operator other than between, would draw a control that cannot write its filter.
+// A control draws one filter type's value, so a def that gives it a field of another type, a slider no bounds, or a fixed-operator control another operator, would draw a control that cannot write its filter.
 function findInvalidControl(def: BaseGridDef): FilterDef | undefined {
   return (def.filters ?? []).find((entry): entry is FilterDef => {
     if (typeof entry === "string" || entry.control === undefined) {
       return false;
     }
     const field = getField(def, entry.field);
-    return field !== null && !CONTROL_FITS[entry.control](field, entry);
+    const fixed = CONTROL_OPS[entry.control];
+    return (
+      field !== null &&
+      (!CONTROL_FITS[entry.control](field, entry) ||
+        (fixed !== undefined &&
+          entry.operator !== undefined &&
+          entry.operator !== fixed))
+    );
   });
 }
 

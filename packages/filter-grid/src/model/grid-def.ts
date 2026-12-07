@@ -75,6 +75,12 @@ export const FILTER_CONTROLS = [
 
 export type FilterControl = (typeof FILTER_CONTROLS)[number];
 
+export const CONTROL_OPS: Partial<Record<FilterControl, FilterOp>> = {
+  slider: "between",
+  switch: "in",
+  toggle: "in",
+};
+
 export interface FilterDef {
   field: string;
   label?: string;

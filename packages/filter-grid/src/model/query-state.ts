@@ -76,6 +76,10 @@ export function getFieldFilter(query: QueryState, key: string): Filter | null {
   return listFieldFilters(query, key)[0] ?? null;
 }
 
+export function hasFilters(query: QueryState): boolean {
+  return query.filters.length > 0 || query.combine === "or";
+}
+
 export function listFilteredFields(query: QueryState): string[] {
   return [...new Set(query.filters.map((filter) => filter.field))];
 }

@@ -128,6 +128,11 @@ describe("the parts of a grid def", () => {
         "total",
         "slider",
       ],
+      [
+        { field: "status", control: "toggle", operator: "not_in" },
+        "status",
+        "toggle",
+      ],
       [{ field: "name", control: "toggle" }, "name", "toggle"],
       [{ field: "id", control: "toggle" }, "id", "toggle"],
       [{ field: "status", control: "switch" }, "status", "switch"],

@@ -35,6 +35,24 @@ function withRequired(initialValues: string[]): BaseGridDef {
   };
 }
 
+describe("a control that writes one operator", () => {
+  test("fixes the filter's operator, so no operator menu is offered", () => {
+    const def: BaseGridDef = {
+      ...TEST_DEF,
+      filters: [
+        { field: "status", control: "toggle" },
+        { field: "total", control: "slider", min: 0, max: 9 },
+        "region",
+      ],
+    };
+    expect(listGridFilters(def).map((filter) => filter.operator)).toEqual([
+      "in",
+      "between",
+      undefined,
+    ]);
+  });
+});
+
 describe("the def's filters", () => {
   test("keep their order, take label and filter type from the field, and drop an entry naming no field or a repeat", () => {
     expect(listGridFilters(MARKED)).toEqual([

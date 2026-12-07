@@ -1,4 +1,5 @@
 import {
+  CONTROL_OPS,
   getField,
   isDateType,
   isNumberType,
@@ -51,11 +52,13 @@ function normalizeFilterDef(
   if (!field) {
     return null;
   }
+  const operator =
+    own.operator ?? (own.control ? CONTROL_OPS[own.control] : undefined);
   return {
     field: own.field,
     label: own.label ?? field.label,
     ...(own.control ? { control: own.control } : {}),
-    ...(own.operator ? { operator: own.operator } : {}),
+    ...(operator ? { operator } : {}),
     parked: own.parked === true,
     required: own.required === true,
     initialValues: own.initialValues ?? [],
@@ -103,6 +106,15 @@ export function listSortableFields<F extends BaseFieldDef>(
     const field = getField(def, key);
     return field ? [field] : [];
   });
+}
+
+export function listOfferedSorts<F extends BaseFieldDef>(
+  def: BaseGridDef<F>,
+  capabilities: DataSourceCapabilities,
+): F[] {
+  return listSortableFields(def).filter((field) =>
+    capabilities.sortFields.includes(field.key),
+  );
 }
 
 export function resolveFilterField(

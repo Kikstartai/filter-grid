@@ -8,6 +8,7 @@ import {
   type Sort,
 } from "./grid-def.ts";
 import {
+  hasFilters,
   listFieldFilters,
   SORT_MAX,
   type Combinator,
@@ -25,7 +26,7 @@ import {
 } from "./operators.ts";
 import { toLiteralQuery } from "./literal-filters.ts";
 import { withRequiredFilters } from "./grid-filters.ts";
-import { encodeQuery } from "./query-url.ts";
+import { sameJson } from "./load.ts";
 import type { Problem } from "./problems.ts";
 import {
   SEARCH_MIN_LENGTH,
@@ -366,20 +367,30 @@ function proposeAction(
   }
 }
 
-// Clear all is offered only where it changes the query once the required filters take their initial values back.
+const clearable = new WeakMap<
+  DataSourceCapabilities,
+  WeakMap<QueryState, boolean>
+>();
+
 export function hasClearableFilters(
   def: BaseGridDef,
   query: QueryState,
   capabilities: DataSourceCapabilities,
 ): boolean {
+  const known = clearable.get(capabilities) ?? new WeakMap();
+  clearable.set(capabilities, known);
+  const held = known.get(query);
+  if (held !== undefined) {
+    return held;
+  }
   const cleared = withRequiredFilters(
     def,
     applyAction(def, query, { type: "clearFilters" }, capabilities),
     capabilities,
   );
-  return (
-    encodeQuery(def, cleared).toString() !== encodeQuery(def, query).toString()
-  );
+  const answer = !sameJson(cleared, query);
+  known.set(query, answer);
+  return answer;
 }
 
 // A change to several parts of the query is one action, so the store emits once: one URL write, one load.
@@ -589,7 +600,6 @@ export function planSortPress(sorts: Sort[], field: string): QueryAction {
   };
 }
 
-// A header label cycles its column ascending, descending, then back to the def's default sort; the default column itself only turns, since the query always holds a sort.
 export function planHeaderSortPress(
   def: BaseGridDef,
   sorts: Sort[],
@@ -657,7 +667,7 @@ export function listControlActions(
   capabilities: DataSourceCapabilities,
 ): QueryAction[] {
   const actions: QueryAction[] = [{ type: "reset" }];
-  if (query.filters.length > 0 || query.combine === "or") {
+  if (hasFilters(query)) {
     actions.push({ type: "clearFilters" });
   }
   for (const listing of listOpListings(def, query, capabilities)) {

@@ -131,21 +131,47 @@ function formatChipValue(
   return boolean ? formatBoolean(format, value.value) : (value.text ?? "");
 }
 
-function formatFieldChip(
+interface ChipOperands {
+  opCode: FilterOp;
+  op: string;
+  first: string | null;
+  second: string | null;
+}
+
+function readChipOperands(
   format: Format,
   def: BaseGridDef,
   chip: FieldChip,
-  label: string,
-): string {
+): ChipOperands {
   const field = getField(def, chip.field);
-  const opCode = chip.op;
-  const op = field ? formatOpLabel(format, field, opCode) : opCode;
   const text = field !== null && resolveFilterType(field) === "text";
   const [first = null, second = null] = chip.operands.map((operand) =>
     operand !== null && text
       ? format("chip-text", { value: operand })
       : operand,
   );
+  return {
+    opCode: chip.op,
+    op: field ? formatOpLabel(format, field, chip.op) : chip.op,
+    first,
+    second,
+  };
+}
+
+function resolveRangeEnds(min: string | null, max: string | null): string {
+  if (min === null) {
+    return "max";
+  }
+  return max === null ? "min" : "both";
+}
+
+function formatFieldChip(
+  format: Format,
+  def: BaseGridDef,
+  chip: FieldChip,
+  label: string,
+): string {
+  const { opCode, op, first, second } = readChipOperands(format, def, chip);
   switch (getFilterValueType(chip.op)) {
     case "list":
       return format("chip-list", { label, op, opCode });
@@ -243,7 +269,7 @@ export function formatChip(
   }
 }
 
-export const PILL_MAX_VALUES = 2;
+const PILL_MAX_VALUES = 2;
 
 function formatPillValues(
   format: Format,
@@ -265,15 +291,12 @@ function formatPillValue(
   def: BaseGridDef,
   chip: FieldChip,
 ): string {
-  const field = getField(def, chip.field);
-  const opCode = chip.op;
-  const op = field ? formatOpLabel(format, field, opCode) : opCode;
-  const text = field !== null && resolveFilterType(field) === "text";
-  const [min = null, max = null] = chip.operands.map((operand) =>
-    operand !== null && text
-      ? format("chip-text", { value: operand })
-      : operand,
-  );
+  const {
+    opCode,
+    op,
+    first: min,
+    second: max,
+  } = readChipOperands(format, def, chip);
   switch (getFilterValueType(chip.op)) {
     case "list":
       return format("pill-list", {
@@ -292,7 +315,7 @@ function formatPillValue(
         range: format("pill-range", {
           min: min ?? "",
           max: max ?? "",
-          ends: min === null ? "max" : max === null ? "min" : "both",
+          ends: resolveRangeEnds(min, max),
         }),
       });
     case "period":
@@ -302,7 +325,6 @@ function formatPillValue(
   }
 }
 
-// An active pill reads its filter's value after the label, "Status: Paid, Shipped", the operator only where it is not the field's plain one.
 export function formatPill(
   format: Format,
   def: BaseGridDef,
@@ -315,6 +337,14 @@ export function formatPill(
   return format("pill", { label, value });
 }
 
+export function formatSortDirection(
+  format: Format,
+  field: BaseFieldDef,
+  direction: SortDirection,
+): string {
+  return format(`sort-directions.${resolveSortType(field)}.${direction}`);
+}
+
 export function formatSortEntry(
   format: Format,
   def: BaseGridDef,
@@ -323,7 +353,7 @@ export function formatSortEntry(
   const field = getField(def, sort.field);
   const label = formatSortLabel(format, def, sort.field);
   const direction = field
-    ? format(`sort-directions.${resolveSortType(field)}.${sort.direction}`)
+    ? formatSortDirection(format, field, sort.direction)
     : format(sort.direction === "asc" ? "ascending" : "descending");
   return format("sort-entry", { label, direction });
 }

@@ -23,6 +23,7 @@
     "README.md",
     "LICENSE"
   ],
+  "types": "./dist/index.d.ts",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",

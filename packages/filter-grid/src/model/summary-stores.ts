@@ -5,7 +5,7 @@ import {
   type ResourceGate,
   type ResourceState,
 } from "./query-resource.ts";
-import { listCountedFacetFields, type BaseFieldDef } from "./grid-def.ts";
+import { listCountedFacetFields } from "./grid-def.ts";
 import type { QueryState } from "./query-state.ts";
 import type { QueryStore } from "./query-store.ts";
 
@@ -64,13 +64,8 @@ export function createTotalStore(
   );
 }
 
-export function sumFacetCounts(
-  field: BaseFieldDef,
-  counts: FacetCount[],
-): number {
-  return counts
-    .filter((item) => item.field === field.key)
-    .reduce((sum, item) => sum + item.count, 0);
+export function sumFacetCounts(counts: FacetCount[]): number {
+  return counts.reduce((sum, item) => sum + item.count, 0);
 }
 
 // Only the fields a mounted panel shows are counted, so a page with no facet panel asks for no facets.
@@ -87,9 +82,7 @@ export function createFacetStore(
   const resource = createQueryResource<FacetCount[]>(
     store,
     async (query, signal) => {
-      const fields = listCountedFacetFields(store.def)
-        .map((field) => field.key)
-        .filter((key) => watched.has(key));
+      const fields = [...countedFields].filter((key) => watched.has(key));
       return supplied && fields.length > 0
         ? source.fetchFacets(query, fields, signal)
         : [];

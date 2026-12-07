@@ -91,9 +91,9 @@ describe("a list field's facet", () => {
     expect(() => listFacetQueryFields(def, ["labels"])).toThrow(
       expect.objectContaining({ code: "unknown_field" }),
     );
-    expect(
-      sumFacetCounts(STATUS, [{ field: "status", value: "open", count: 3 }]),
-    ).toBe(3);
+    expect(sumFacetCounts([{ field: "status", value: "open", count: 3 }])).toBe(
+      3,
+    );
   });
 
   test("shows a value pressed when the list filter keeps a row holding it", () => {

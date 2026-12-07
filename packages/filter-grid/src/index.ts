@@ -101,6 +101,7 @@ export {
   FIELD_TYPES,
   FILTER_CONTROLS,
   getLaneField,
+  isCountedFacetField,
   listCountedFacetFields,
   listFacetFields,
   listSearchFields,

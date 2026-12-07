@@ -4,7 +4,7 @@ import { Button } from "@ui-sdk/react/button";
 
 import {
   formatCount,
-  listCountedFacetFields,
+  isCountedFacetField,
   listFacetFields,
   listFieldFilters,
   listFixedValues,
@@ -67,9 +67,7 @@ export function FacetPanel({ field: key }: FacetPanelProps) {
   const { def } = useFilterGridMeta();
   const format = useFormat();
   const query = useQueryState();
-  const counted =
-    useFeatures().facets &&
-    listCountedFacetFields(def).some((item) => item.key === key);
+  const facetsOn = useFeatures().facets;
   const facets = useFacetState(key);
   const refused = useRowsRefused();
   const { dispatch } = useFilterGridActions();
@@ -78,6 +76,7 @@ export function FacetPanel({ field: key }: FacetPanelProps) {
   if (!field?.options) {
     return null;
   }
+  const counted = facetsOn && isCountedFacetField(field);
   const own = listFieldFilters(query, key);
   const values =
     own.length === 0
@@ -119,9 +118,7 @@ export function FacetPanel({ field: key }: FacetPanelProps) {
           onClick={() => changeValues([])}
         >
           <bdi>{format("all")}</bdi>
-          <FacetCountText
-            count={showCounts ? sumFacetCounts(field, counts) : null}
-          />
+          <FacetCountText count={showCounts ? sumFacetCounts(counts) : null} />
         </Button>
         {field.options.map((option) => (
           <Button

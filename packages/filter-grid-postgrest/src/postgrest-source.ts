@@ -13,7 +13,6 @@ import {
   compareBuckets,
   encodeCsv,
   getField,
-  listCountedFacetFields,
   listFacetQueryFields,
   normalizeCellEdits,
   normalizeMoveWrites,
@@ -539,7 +538,7 @@ export function createPostgrestSource(
         }
       : {}),
     ...((def.totalFields ?? []).length > 0 ? { totals } : {}),
-    ...(listCountedFacetFields(def).length > 0 ? { facets } : {}),
+    facets,
     groups,
     export: ({ columns, ...query }, signal) =>
       exportCsv(query, columns, signal),

@@ -20,6 +20,7 @@ import {
   getField,
   holdsText,
   isManualOrderField,
+  isCountedFacetField,
   listCountedFacetFields,
   listTotalFields,
   type BaseFieldDef,
@@ -299,8 +300,11 @@ export function buildFacetsQuery(
   query: QueryState,
   key: string,
 ): FacetsQuery {
-  const [counted] = listFacetQueryFields(def, [key]);
-  const field = toBucketKey(def, counted);
+  const counted = getField(def, key);
+  if (!counted || !isCountedFacetField(counted)) {
+    throw new SourceError("unknown_field", { field: key });
+  }
+  const field = toBucketKey(def, key);
   return {
     where: readWhere(def, {
       ...query,

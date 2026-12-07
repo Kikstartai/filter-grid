@@ -13,7 +13,6 @@ import {
   getReorderField,
   isCombineOr,
   listAllTransitions,
-  listCountedFacetFields,
   listFacetQueryFields,
   normalizeCellEdits,
   normalizeMoveWrites,
@@ -366,7 +365,6 @@ export function createSqlSource(
   }
   const execute = withTimeoutProblem(given);
   const hasTotals = (def.totalFields ?? []).length > 0;
-  const hasFacets = listCountedFacetFields(def).length > 0;
   return {
     rows: ({ limit, ...query }, signal) =>
       listGridPage(def, execute, query, limit, signal),
@@ -387,12 +385,8 @@ export function createSqlSource(
             listGridTotals(def, execute, query, signal),
         }
       : {}),
-    ...(hasFacets
-      ? {
-          facets: ({ fields, ...query }, signal) =>
-            listFacetCounts(def, execute, query, fields, signal),
-        }
-      : {}),
+    facets: ({ fields, ...query }, signal) =>
+      listFacetCounts(def, execute, query, fields, signal),
     options: (field, search, signal) =>
       listGridOptions(def, execute, field, search, lookups, signal),
     groups: (query, signal) => listGridGroups(def, execute, query, signal),

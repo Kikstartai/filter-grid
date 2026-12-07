@@ -6,6 +6,7 @@ import { CSV_BOM, type ExportRequest } from "./csv.ts";
 import type { CellEdit, SaveEditsResult } from "./edits.ts";
 import {
   getField,
+  listCountedFacetFields,
   validateGridDef,
   type BaseGridDef,
   type FieldOption,
@@ -281,6 +282,7 @@ export function createGridSource(
   const features = Object.fromEntries(
     GRID_FEATURES.map((feature) => [feature, functions[feature] !== undefined]),
   ) as GridFeatures;
+  features.facets &&= listCountedFacetFields(def).length > 0;
   const { count, laneCounts, laneRows, totals, facets, options, groups } =
     functions;
   const { transitions } = functions;

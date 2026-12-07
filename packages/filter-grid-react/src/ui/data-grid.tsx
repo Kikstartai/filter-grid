@@ -323,6 +323,7 @@ function SelectCell({ row, view }: SelectCellProps) {
   return (
     <div
       className="qg-cell qg-select-cell"
+      role="gridcell"
       style={{
         ...LEAD_CELL_STYLE,
         insetInlineStart: 0,

@@ -4,8 +4,6 @@ import type { Page } from "@playwright/test";
 import { bar, expect, open, openGrid, test } from "./fixtures";
 
 const BLOCKING = new Set(["serious", "critical"]);
-const SELECT_CELL_ROLE =
-  "aria-required-children: the table's row select cell (qg-select-cell in data-grid.tsx) has no gridcell role";
 
 async function expectAccessible(page: Page, include?: string) {
   const builder = new AxeBuilder({ page });
@@ -27,7 +25,6 @@ async function expectAccessible(page: Page, include?: string) {
 test("the table layout has no serious accessibility violations", async ({
   page,
 }) => {
-  test.fail(true, SELECT_CELL_ROLE);
   await openGrid(page, "/orders?layout=table");
   await expectAccessible(page);
 });
@@ -67,7 +64,6 @@ test("an open column header menu has no serious accessibility violations", async
 });
 
 test("Edit mode has no serious accessibility violations", async ({ page }) => {
-  test.fail(true, SELECT_CELL_ROLE);
   await openGrid(page, "/editing");
   await page.locator("[data-edit-start]").click();
   await expect(page.locator("[data-part=edit-bar]")).toBeVisible();
@@ -77,7 +73,6 @@ test("Edit mode has no serious accessibility violations", async ({ page }) => {
 test("the right-to-left page has no serious accessibility violations", async ({
   page,
 }) => {
-  test.fail(true, SELECT_CELL_ROLE);
   await openGrid(page, "/rtl");
   await expectAccessible(page);
 });

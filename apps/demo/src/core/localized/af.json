@@ -23,8 +23,6 @@
     "uncounted": "Hierdie rooster tel nie hierdie waardes nie."
   },
   "sort": "Sorteer",
-  "ascending": "Stygend",
-  "descending": "Dalend",
   "sort-directions": {
     "text": {
       "asc": "A tot Z",
@@ -37,6 +35,24 @@
     "date": {
       "asc": "Oudste eerste",
       "desc": "Nuutste eerste"
+    }
+  },
+  "sort-entry-directions": {
+    "text": {
+      "asc": "A tot Z",
+      "desc": "Z tot A"
+    },
+    "number": {
+      "asc": "laagste eerste",
+      "desc": "hoogste eerste"
+    },
+    "date": {
+      "asc": "oudste eerste",
+      "desc": "nuutste eerste"
+    },
+    "other": {
+      "asc": "stygend",
+      "desc": "dalend"
     }
   },
   "then-by": "Dan volgens",

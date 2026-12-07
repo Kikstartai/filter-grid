@@ -63,7 +63,7 @@ test.describe("several sort columns", () => {
       "data-sorted",
       "desc",
     );
-    await expect(sortButton(page)).toContainText("Sort: Items, Highest first");
+    await expect(sortButton(page)).toContainText("Sort: Items, highest first");
     await expect(sortButton(page).locator("[data-sort-more]")).toHaveText("+1");
     await sortButton(page).click();
     await expect(page.locator('[data-sort-remove="item_count"]')).toBeVisible();

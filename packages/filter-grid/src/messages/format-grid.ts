@@ -352,9 +352,10 @@ export function formatSortEntry(
 ): string {
   const field = getField(def, sort.field);
   const label = formatSortLabel(format, def, sort.field);
-  const direction = field
-    ? formatSortDirection(format, field, sort.direction)
-    : format(sort.direction === "asc" ? "ascending" : "descending");
+  const sortType = field ? resolveSortType(field) : "other";
+  const direction = format(
+    `sort-entry-directions.${sortType}.${sort.direction}`,
+  );
   return format("sort-entry", { label, direction });
 }
 

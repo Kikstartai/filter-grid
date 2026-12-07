@@ -40,7 +40,7 @@ test("a pill's filter and the Sort menu", async ({ page }) => {
   await sortButton(page).click();
   await page.locator('[data-sort-entry="total:asc"]').click();
   await expect(page).toHaveURL(/sort=total\.asc/);
-  await expect(sortButton(page)).toHaveText(/Sort: Total, Lowest first/);
+  await expect(sortButton(page)).toHaveText(/Sort: Total, lowest first/);
   await pills(page).locator('[data-pill-remove="status_code"]').click();
   await expect(page).not.toHaveURL(/f\.status_code/);
   await expectCount(page, await apiCount(""));

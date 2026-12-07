@@ -151,7 +151,7 @@ test.describe("the operator select", () => {
     await expect(
       pills(page).locator("[data-pill-field][data-active]"),
     ).toHaveCount(0);
-    await expect(sortButton(page)).toHaveText(/Sort: Created, Newest first/);
+    await expect(sortButton(page)).toHaveText(/Sort: Created, newest first/);
     await expectCount(page, await apiCount(""));
     await expect(page.locator("[data-feed-state=error]")).toHaveCount(0);
     await expect(pill(page, "status_code")).toHaveText("Status");
@@ -564,7 +564,7 @@ test.describe("what the orders grid answers", () => {
     await expect(
       pills(page).locator("[data-pill-field][data-active]"),
     ).toHaveCount(2);
-    await expect(sortButton(page)).toHaveText(/Sort: Created, Newest first/);
+    await expect(sortButton(page)).toHaveText(/Sort: Created, newest first/);
   });
 
   test("match any runs on the orders grid, and the server answers it", async ({

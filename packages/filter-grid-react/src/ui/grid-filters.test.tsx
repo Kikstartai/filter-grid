@@ -150,7 +150,7 @@ describe("the def's filters", () => {
 describe("the def's sorts", () => {
   test("the Sort button reads the current sort in the direction's words for its type", () => {
     const html = render(<SortMenu />, SORTABLE, "sort=created_at.desc");
-    expect(html).toContain("Sort: Created, Newest first");
+    expect(html).toContain("Sort: Created, newest first");
     expect(html).not.toContain("data-sort-more");
   });
 
@@ -161,7 +161,7 @@ describe("the def's sorts", () => {
       "sort=created_at.desc,total.asc",
     );
     expect(one).toContain(
-      'aria-description="Sort: Created, Newest first, and 1 more sort"',
+      'aria-description="Sort: Created, newest first, and 1 more sort"',
     );
     expect(one).toContain(">+1<");
   });

@@ -5,7 +5,11 @@ import { getFieldLabel } from "../model/grid-def.ts";
 import { TEST_DEF, TEST_FORMAT } from "../model/grid-def.fixture.ts";
 import { defaultQuery } from "../model/query-actions.ts";
 import type { Filter } from "../model/query-state.ts";
-import { formatPill, formatSortEntry } from "./format-grid.ts";
+import {
+  formatPill,
+  formatSortDirection,
+  formatSortEntry,
+} from "./format-grid.ts";
 import { formatMessage, type Format } from "./format-message.ts";
 
 const format: Format = (key, params) =>
@@ -105,10 +109,23 @@ describe("the counted words of the toolbar", () => {
         field: "created_at",
         direction: "desc",
       }),
-    ).toBe("Created, Newest first");
+    ).toBe("Created, newest first");
     expect(
       formatSortEntry(format, TEST_DEF, { field: "name", direction: "asc" }),
     ).toBe("Name, A to Z");
+    expect(
+      formatSortEntry(format, TEST_DEF, { field: "total", direction: "asc" }),
+    ).toBe("Total, lowest first");
+    expect(format("sort-button", { entry: "Created, newest first" })).toBe(
+      "Sort: Created, newest first",
+    );
+  });
+
+  test("a direction that starts a label keeps its capital", () => {
+    const total = TEST_DEF.fields.find((field) => field.key === "total");
+    expect(total && formatSortDirection(format, total, "asc")).toBe(
+      "Lowest first",
+    );
   });
 
   test("the group button names one level, then both", () => {

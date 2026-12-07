@@ -150,7 +150,7 @@ test("URL round-trip", async ({ page }) => {
   await expect(
     pills(page).locator("[data-pill-field][data-active]"),
   ).toHaveCount(2);
-  await expect(sortButton(page)).toHaveText(/Sort: Created, Oldest first/);
+  await expect(sortButton(page)).toHaveText(/Sort: Created, oldest first/);
   expect(await urlPath(page)).toBe(
     "/orders?f.status_code.in=shipped&f.region.in=gauteng&sort=created_at.asc&layout=list",
   );

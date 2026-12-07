@@ -23,12 +23,37 @@
     "uncounted": "This grid does not count these values."
   },
   "sort": "Sort",
-  "ascending": "Ascending",
-  "descending": "Descending",
   "sort-directions": {
-    "text": { "asc": "A to Z", "desc": "Z to A" },
-    "number": { "asc": "Lowest first", "desc": "Highest first" },
-    "date": { "asc": "Oldest first", "desc": "Newest first" }
+    "text": {
+      "asc": "A to Z",
+      "desc": "Z to A"
+    },
+    "number": {
+      "asc": "Lowest first",
+      "desc": "Highest first"
+    },
+    "date": {
+      "asc": "Oldest first",
+      "desc": "Newest first"
+    }
+  },
+  "sort-entry-directions": {
+    "text": {
+      "asc": "A to Z",
+      "desc": "Z to A"
+    },
+    "number": {
+      "asc": "lowest first",
+      "desc": "highest first"
+    },
+    "date": {
+      "asc": "oldest first",
+      "desc": "newest first"
+    },
+    "other": {
+      "asc": "ascending",
+      "desc": "descending"
+    }
   },
   "then-by": "Then by",
   "sort-position": "Sort by {label}, sort column {position, number}",

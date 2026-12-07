@@ -136,6 +136,9 @@ export function createQueryStore(
   defaultLayout: GridLayout = DEFAULT_LAYOUT,
 ): QueryStore {
   let lastWrite: LastWrite = "other";
+  const endRun = () => {
+    lastWrite = "other";
+  };
   const store = createStore<QueryStoreState>(
     normalizeEdit(
       {
@@ -172,7 +175,7 @@ export function createQueryStore(
     getEdit: () => store.get().edit,
     setEdit: (edit) => {
       if (edit !== store.get().edit) {
-        lastWrite = "other";
+        endRun();
         change({ edit, historyWrite: "push" });
       }
     },
@@ -192,20 +195,18 @@ export function createQueryStore(
     setLayout: (layout, historyWrite = "push") => {
       const current = store.get();
       if (!current.edit && layout !== current.layout) {
-        lastWrite = "other";
+        endRun();
         change({ layout, historyWrite });
       }
     },
-    endSearchRun: () => {
-      lastWrite = "other";
-    },
+    endSearchRun: endRun,
     replace: (
       next,
       layout = store.get().layout,
       historyWrite = "replace",
       edit = store.get().edit,
     ) => {
-      lastWrite = "other";
+      endRun();
       change({
         query: reuseQuery(
           store.get().query,

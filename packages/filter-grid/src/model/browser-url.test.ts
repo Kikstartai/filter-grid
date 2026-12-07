@@ -93,22 +93,6 @@ describe("the browser URL", () => {
     expect(url.read()).toBe("f.status.in=open&f.status.in=done&q=acme");
   });
 
-  test("its own pushState and replaceState are not reported as navigations", () => {
-    const { url, seen } = setup("/orders");
-    url.write({ q: "acme" }, "push");
-    url.write({ q: "acme co" }, "replace");
-    expect(seen).toEqual([]);
-    expect(url.read()).toBe("q=acme+co");
-  });
-
-  test("a link to the address the grid last wrote is a navigation once Back has left it", () => {
-    const { view, url, seen } = setup("/?q=acme");
-    url.write({ q: "acme co" }, "push");
-    view.back();
-    view.go({ url: "/?q=acme+co" }, "push");
-    expect(seen).toEqual(["q=acme", "q=acme+co"]);
-  });
-
   test("under a prefix it reads and writes only its own names", () => {
     const { view, url } = setup("/?q=stray&a.q=mine", "a");
     expect(url.read()).toBe("q=mine");

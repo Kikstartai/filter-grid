@@ -209,6 +209,30 @@ describe("the board", () => {
     expect(listLaneIds(board)).toEqual({ open: ["b"], done: ["a", "c"] });
   });
 
+  test("moves are saved one after another, the second reading the lanes the first left", async () => {
+    const calls: Calls = { transitions: 0, moves: [] };
+    let open = 0;
+    let most = 0;
+    const plain = createSource(calls);
+    const source: DataSource = {
+      ...plain,
+      changeLane: async (writes) => {
+        open += 1;
+        most = Math.max(most, open);
+        await settle();
+        open -= 1;
+        return plain.changeLane(writes);
+      },
+    };
+    const board = await openBoard(source);
+    await Promise.all([
+      board.move({ id: "a", from: "open", to: "done", index: 0 }),
+      board.move({ id: "b", from: "open", to: "done", index: 0 }),
+    ]);
+    expect(most).toBe(1);
+    expect(listLaneIds(board)).toEqual({ open: [], done: ["b", "a", "c"] });
+  });
+
   test("a refused move leaves the lanes alone", async () => {
     const board = await openBoard(createSource({ transitions: 0, moves: [] }));
     const before = board.getState();

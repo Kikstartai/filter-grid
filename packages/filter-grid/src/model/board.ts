@@ -15,7 +15,13 @@ import { listFixedValues } from "./operators.ts";
 import { createQueryResource, type QueryResource } from "./query-resource.ts";
 import { createQueryStore, type QueryStore } from "./query-store.ts";
 import { isManualOrder, listManualOrder } from "./reorder.ts";
-import { isMoveCursorStale, listLaneWrites, planRowMove } from "./row-move.ts";
+import {
+  createMoveQueue,
+  isMoveCursorStale,
+  isStaleAfterRefusal,
+  listLaneWrites,
+  planRowMove,
+} from "./row-move.ts";
 import { createRowStore, type RowStore } from "./row-store.ts";
 import { SourceError, toProblem, type Problem } from "./problems.ts";
 import { createStore, subscribeOnDemand } from "./store.ts";
@@ -220,6 +226,7 @@ export function createBoardStore(
   const unwatch = new Map<string, () => void>();
   const begin = createAbortable();
   const counts = createLaneCounts(def, source, firstStore, lanes);
+  const queue = createMoveQueue();
   let problem: Problem | null = null;
   let reading: string[] | null = null;
   const readLanes = () => {
@@ -349,78 +356,77 @@ export function createBoardStore(
     canMove: (from, to) =>
       isTransitionAllowed(store.get().transitions ?? [], from, to),
     reorderable,
-    move: async ({
-      id: given,
-      from,
-      to,
-      index,
-      after = null,
-      before = null,
-    }) => {
-      const id = toWireKey(def, given);
-      const ordered = reorderable && (after !== null || before !== null);
-      const row = rowStores
-        .get(from)
-        ?.getState()
-        .rows.find((item) => readRowKey(def, item) === id);
-      const target = rowStores.get(to);
-      if (!row || !target) {
-        throw new SourceError("unknown_row", { id });
-      }
-      let changed: GridRow[];
-      try {
-        changed = ordered
-          ? await source.reorderRow(
-              await planRowMove(
-                def,
-                source,
-                target.getState(),
-                {
-                  id,
-                  index,
-                  after,
-                  before,
-                  lane: from === to ? undefined : to,
-                },
-                [row],
-              ),
-            )
-          : await source.changeLane(listLaneWrites(def, row, to));
-      } catch (error) {
-        // A refused move may mean the ranks or lanes the browser holds are stale, so both lanes are read again, in one request, rather than trusted.
-        if (
-          ordered ||
-          (error instanceof SourceError && error.code === "move_conflict")
-        ) {
-          void loadLanes([from, to]);
-          recount();
-        }
-        throw error;
-      }
-      const updated = changed.find((item) => readRowKey(def, item) === id);
-      if (!updated) {
-        throw new SourceError("unknown_row", { id });
-      }
-      const stale = isMoveCursorStale(def, target.getState(), changed, id);
-      // The window a spread rewrote keeps its new ranks in the browser, or the next move would expect the old ones and be refused.
-      const patches = new Map(
-        changed
-          .filter((item) => item !== updated)
-          .map((item) => [readRowKey(def, item), item]),
-      );
-      // A refused move may have swapped in fresh lane stores meanwhile, so the moved row goes to the stores held now, and a lane read still in flight, which may predate this write, is read again.
-      rowStores.forEach((rowStore) => {
-        rowStore.patchRows(patches);
-        rowStore.removeRow(id);
-      });
-      rowStores.get(to)?.insertRow(index, updated);
-      if (reading || stale) {
-        void loadLanes([...(reading ?? []), from, to]);
-      }
-      if (from !== to) {
+    move: (move) => queue(() => moveNow(move)),
+  };
+
+  async function moveNow({
+    id: given,
+    from,
+    to,
+    index,
+    after = null,
+    before = null,
+  }: BoardMove): Promise<GridRow> {
+    const id = toWireKey(def, given);
+    const ordered = reorderable && (after !== null || before !== null);
+    const row = rowStores
+      .get(from)
+      ?.getState()
+      .rows.find((item) => readRowKey(def, item) === id);
+    const target = rowStores.get(to);
+    if (!row || !target) {
+      throw new SourceError("unknown_row", { id });
+    }
+    let changed: GridRow[];
+    try {
+      changed = ordered
+        ? await source.reorderRow(
+            await planRowMove(
+              def,
+              source,
+              target.getState(),
+              {
+                id,
+                index,
+                after,
+                before,
+                lane: from === to ? undefined : to,
+              },
+              [row],
+            ),
+          )
+        : await source.changeLane(listLaneWrites(def, row, to));
+    } catch (error) {
+      // Both lanes are read again in one request.
+      if (isStaleAfterRefusal(ordered, error)) {
+        void loadLanes([from, to]);
         recount();
       }
-      return updated;
-    },
-  };
+      throw error;
+    }
+    const updated = changed.find((item) => readRowKey(def, item) === id);
+    if (!updated) {
+      throw new SourceError("unknown_row", { id });
+    }
+    const stale = isMoveCursorStale(def, target.getState(), changed, id);
+    // The window a spread rewrote keeps its new ranks in the browser, or the next move would expect the old ones and be refused.
+    const patches = new Map(
+      changed
+        .filter((item) => item !== updated)
+        .map((item) => [readRowKey(def, item), item]),
+    );
+    // A refused move may have swapped in fresh lane stores meanwhile, so the moved row goes to the stores held now, and a lane read still in flight, which may predate this write, is read again.
+    rowStores.forEach((rowStore) => {
+      rowStore.patchRows(patches);
+      rowStore.removeRow(id);
+    });
+    rowStores.get(to)?.insertRow(index, updated);
+    if (reading || stale) {
+      void loadLanes([...(reading ?? []), from, to]);
+    }
+    if (from !== to) {
+      recount();
+    }
+    return updated;
+  }
 }

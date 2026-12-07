@@ -21,9 +21,8 @@ import {
   isScopeEmpty,
   resolveTimeZone,
   listGridEditableFields,
-  isMoveCursorStale,
-  planRowMove,
-  readRowKey,
+  createMoveQueue,
+  reorderHeldRow,
   withScope,
   type BoardStore,
   type DataSource,
@@ -170,8 +169,7 @@ function createGridActions(
 ): FilterGridActions {
   const { query, rows, count, total, facet, label, columns, views, selection } =
     state;
-  // Moves are saved one after another, and a failed one reloads the rows: undoing it by hand could not know what a later move or a new query had already changed.
-  let saving: Promise<unknown> = Promise.resolve();
+  const queue = createMoveQueue();
   return {
     ...createSavedViewActions(query, columns, views),
     dispatch: query.dispatch,
@@ -197,36 +195,7 @@ function createGridActions(
         new AbortController().signal,
       ),
     clearSelection: selection.clear,
-    reorderRow: async (move) => {
-      const moved = rows
-        .getState()
-        .rows.find((row) => readRowKey(def, row) === move.id);
-      if (!moved) {
-        return;
-      }
-      rows.removeRow(move.id);
-      rows.insertRow(move.index, moved);
-      // Each move is planned once the one before it is saved, from the ranks that save patched in.
-      const saved = saving.then(async () =>
-        source.reorderRow(
-          await planRowMove(def, source, rows.getState(), move),
-        ),
-      );
-      saving = saved.catch(ignoreFailure);
-      try {
-        const changed = await saved;
-        if (isMoveCursorStale(def, rows.getState(), changed, move.id)) {
-          rows.reload();
-          return;
-        }
-        rows.patchRows(
-          new Map(changed.map((row) => [readRowKey(def, row), row])),
-        );
-      } catch (error) {
-        rows.reload();
-        throw error;
-      }
-    },
+    reorderRow: (move) => reorderHeldRow(def, source, rows, queue, move),
   };
 }
 

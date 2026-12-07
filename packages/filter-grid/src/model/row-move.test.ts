@@ -5,7 +5,9 @@ import { defaultQuery } from "./query-actions.ts";
 import { SourceError } from "./problems.ts";
 import { isMoveWriteChange, normalizeRowKey } from "./move-check.ts";
 import {
+  createMoveQueue,
   isMoveCursorStale,
+  isStaleAfterRefusal,
   listLaneWrites,
   normalizeMoveId,
   normalizeRowMove,
@@ -120,6 +122,38 @@ describe("the cursor after a move", () => {
         [{ id: C, rank: 2.1 }],
         A,
       ),
+    ).toBe(false);
+  });
+});
+
+describe("the move policy", () => {
+  test("the queue runs one save at a time, and a failed one does not hold up the next", async () => {
+    const queue = createMoveQueue();
+    const order: string[] = [];
+    const step = (name: string, fail = false) =>
+      queue(async () => {
+        order.push(`${name}:start`);
+        await Promise.resolve();
+        order.push(`${name}:end`);
+        if (fail) {
+          throw new Error(name);
+        }
+        return name;
+      });
+    const first = step("one", true);
+    const second = step("two");
+    await expect(first).rejects.toThrow("one");
+    expect(await second).toBe("two");
+    expect(order).toEqual(["one:start", "one:end", "two:start", "two:end"]);
+  });
+
+  test("an ordered refusal, or any conflict, means the held rows are read again", () => {
+    expect(isStaleAfterRefusal(true, new Error("x"))).toBe(true);
+    expect(isStaleAfterRefusal(false, new SourceError("move_conflict"))).toBe(
+      true,
+    );
+    expect(
+      isStaleAfterRefusal(false, new SourceError("invalid_transition")),
     ).toBe(false);
   });
 });

@@ -15,6 +15,7 @@ import {
 import { SourceError } from "./problems.ts";
 import { PAGE_LIMIT_MAX } from "./query-object.ts";
 import type { QueryState } from "./query-state.ts";
+import type { RowStore } from "./row-store.ts";
 import {
   planReorder,
   readRowRank,
@@ -221,4 +222,57 @@ export function isMoveCursorStale(
     }
     return !ranks.has(key) || (readRowRank(row, field) ?? -Infinity) > top;
   });
+}
+
+export type MoveQueue = <T>(task: () => Promise<T>) => Promise<T>;
+
+// Moves are saved one after another, each planned once the one before it is saved, from the ranks that save patched in; a failed one does not hold up the next.
+export function createMoveQueue(): MoveQueue {
+  let last: Promise<unknown> = Promise.resolve();
+  return (task) => {
+    const run = last.then(task);
+    last = run.catch(() => undefined);
+    return run;
+  };
+}
+
+// A refused ordered move, or any move refused as a conflict, may mean the ranks or lanes the browser holds are stale, so they are read again rather than trusted.
+export function isStaleAfterRefusal(ordered: boolean, error: unknown): boolean {
+  return (
+    ordered || (error instanceof SourceError && error.code === "move_conflict")
+  );
+}
+
+// The table's manual order: the row moves on screen at once, its save waits its turn, and the saved ranks are patched in unless the next page's cursor went stale or the save was refused, when the rows are read again.
+export async function reorderHeldRow(
+  def: BaseGridDef,
+  source: DataSource,
+  rows: RowStore,
+  queue: MoveQueue,
+  move: RowMove,
+): Promise<void> {
+  const moved = rows
+    .getState()
+    .rows.find((row) => readRowKey(def, row) === move.id);
+  if (!moved) {
+    return;
+  }
+  rows.removeRow(move.id);
+  rows.insertRow(move.index, moved);
+  let changed: GridRow[];
+  try {
+    changed = await queue(async () =>
+      source.reorderRow(await planRowMove(def, source, rows.getState(), move)),
+    );
+  } catch (error) {
+    if (isStaleAfterRefusal(true, error)) {
+      rows.reload();
+    }
+    throw error;
+  }
+  if (isMoveCursorStale(def, rows.getState(), changed, move.id)) {
+    rows.reload();
+    return;
+  }
+  rows.patchRows(new Map(changed.map((row) => [readRowKey(def, row), row])));
 }

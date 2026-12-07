@@ -459,12 +459,16 @@ export {
   readRowRank,
 } from "./model/reorder.ts";
 export {
+  createMoveQueue,
   isMoveCursorStale,
+  isStaleAfterRefusal,
   listLaneWrites,
   normalizeMoveId,
   normalizeRowMove,
   planRowMove,
+  reorderHeldRow,
   type HeldRows,
+  type MoveQueue,
 } from "./model/row-move.ts";
 export {
   evaluateMoveChecks,

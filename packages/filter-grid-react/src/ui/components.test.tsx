@@ -797,18 +797,8 @@ describe("each component mounts inside the provider", () => {
     expect(live).toContain("2,001");
     expect(live).toContain('data-total="live"');
     expect(live).not.toContain("summed live");
-    expect(live).toContain('data-total-average="61728"');
-    expect(live).toContain("avg 617.28");
-    expect(live).toContain('title="Number average"');
-    expect(live).toContain("avg 1,000.5");
-    const empty = await renderLoaded(<TotalFooter />, {
-      def: TOTALS_DEF,
-      source: withTotals([
-        { field: "total", available: true, sum: 0, rows: 0 },
-        { field: "number", available: true, sum: 0, rows: 0 },
-      ]),
-    });
-    expect(empty).not.toContain("data-total-average");
+    expect(live).not.toContain("avg");
+    expect(live).not.toContain("average");
     const tooMany = { code: "too_many", params: {}, available: false as const };
     const refused = await renderLoaded(<TotalFooter />, {
       def: TOTALS_DEF,

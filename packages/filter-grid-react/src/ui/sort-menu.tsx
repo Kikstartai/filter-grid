@@ -15,6 +15,7 @@ import {
 
 import {
   getFieldLabel,
+  GROUP_MAX,
   isDefaultSort,
   listOfferedSorts,
   type BaseFieldDef,
@@ -287,30 +288,32 @@ function GroupLevel({
 }
 
 interface ThenGroupMenuProps {
-  lead: string | null;
-  second: string | null;
+  level: number;
 }
 
-function ThenGroupMenu({ lead, second }: ThenGroupMenuProps) {
+function ThenGroupMenu({ level }: ThenGroupMenuProps) {
+  const query = useQueryState();
   const capabilities = useCapabilities();
   const availability = useAvailability();
   const { dispatch } = useFilterGridActions();
-  const fields = capabilities.groupFields.filter((key) => key !== lead);
-  if (lead === null || fields.length === 0) {
+  const above = query.group.slice(0, level);
+  const fields = capabilities.groupFields.filter((key) => !above.includes(key));
+  if (above.length < level || level >= GROUP_MAX || fields.length === 0) {
     return null;
   }
   return (
     <>
       <MenuSeparator />
       <GroupLevel
-        prefix={THEN_PREFIX}
+        prefix={`${THEN_PREFIX}${level}:`}
         label="then-by"
-        value={second}
+        value={query.group[level] ?? null}
         fields={fields}
-        available={availability.subgroups}
-        marker="data-subgroup-entry"
-        onPick={(field) => dispatch({ type: "setSubgroup", field })}
+        available={availability.subgroups[level - 1] ?? []}
+        marker={level === 1 ? "data-subgroup-entry" : "data-third-group-entry"}
+        onPick={(field) => dispatch({ type: "setSubgroup", field, level })}
       />
+      <ThenGroupMenu level={level + 1} />
     </>
   );
 }
@@ -323,12 +326,15 @@ function GroupButton() {
   const availability = useAvailability();
   const reason = useEditLock();
   const { dispatch } = useFilterGridActions();
-  const [lead = null, second = null] = query.group;
-  const text = format("group-button", {
-    count: query.group.length,
-    label: lead === null ? "" : getFieldLabel(def, lead),
-    then: second === null ? "" : getFieldLabel(def, second),
-  });
+  const [lead = null] = query.group;
+  const [first = "", ...rest] = query.group.map((key) =>
+    getFieldLabel(def, key),
+  );
+  const path = rest.reduce(
+    (joined, label) => format("group-path", { path: joined, label }),
+    first,
+  );
+  const text = format("group-button", { count: query.group.length, path });
   return (
     <Menu>
       <MenuTrigger
@@ -352,7 +358,7 @@ function GroupButton() {
           marker="data-group-entry"
           onPick={(field) => dispatch({ type: "setGroup", field })}
         />
-        <ThenGroupMenu lead={lead} second={second} />
+        <ThenGroupMenu level={1} />
       </MenuContent>
     </Menu>
   );

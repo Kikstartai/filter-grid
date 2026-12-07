@@ -45,7 +45,7 @@ export type QueryAction =
     }
   | { type: "setCombine"; combine: Combinator }
   | { type: "setGroup"; field: string | null }
-  | { type: "setSubgroup"; field: string | null }
+  | { type: "setSubgroup"; field: string | null; level?: number }
   | { type: "setSort"; field: string; direction: SortDirection }
   | { type: "addSort"; field: string; direction: SortDirection }
   | { type: "removeSort"; field: string }
@@ -76,7 +76,7 @@ export interface Availability {
   thenBy: string[];
   combineOr: boolean;
   groups: string[];
-  subgroups: string[];
+  subgroups: string[][];
   search: boolean;
 }
 
@@ -86,7 +86,7 @@ export type AvailabilityTarget =
   | { type: "thenBy"; field: string }
   | { type: "combine" }
   | { type: "group"; field: string }
-  | { type: "subgroup"; field: string }
+  | { type: "subgroup"; field: string; level?: number }
   | { type: "search" };
 
 const PROBE_VALUES: Record<FieldType, [string, string]> = {
@@ -303,16 +303,21 @@ function proposeGroup(query: QueryState, field: string | null): QueryState[] {
   return [{ ...top, group: [field, ...kept] }];
 }
 
+// A level below the first sets the field at that level and keeps the deeper ones it does not repeat; None drops it and every level under it.
 function proposeSubgroup(
   query: QueryState,
   field: string | null,
+  level: number,
 ): QueryState[] {
-  const [lead] = query.group;
-  if (lead === undefined || lead === field) {
+  const above = query.group.slice(0, level);
+  if (level < 1 || above.length < level || (field && above.includes(field))) {
     return [];
   }
-  const group = field === null ? [lead] : [lead, field];
-  return [{ ...query, cursor: null, group }];
+  if (field === null) {
+    return [{ ...query, cursor: null, group: above }];
+  }
+  const below = query.group.slice(level + 1).filter((key) => key !== field);
+  return [{ ...query, cursor: null, group: [...above, field, ...below] }];
 }
 
 function proposeAction(
@@ -339,7 +344,7 @@ function proposeAction(
     case "setGroup":
       return proposeGroup(query, action.field);
     case "setSubgroup":
-      return proposeSubgroup(query, action.field);
+      return proposeSubgroup(query, action.field, action.level ?? 1);
     case "setSort": {
       const sort = { field: action.field, direction: action.direction };
       return [{ ...top, sort: [sort] }];
@@ -499,11 +504,17 @@ function listCoreAvailability(
     groups: capabilities.groupFields.filter((field) =>
       isAvailable(def, query, { type: "setGroup", field }, capabilities),
     ),
-    subgroups: capabilities.groupFields.filter(
-      (field) =>
-        query.group.length > 0 &&
-        query.group[0] !== field &&
-        isAvailable(def, query, { type: "setSubgroup", field }, capabilities),
+    subgroups: query.group.map((_, at) =>
+      capabilities.groupFields.filter(
+        (field) =>
+          !query.group.slice(0, at + 1).includes(field) &&
+          isAvailable(
+            def,
+            query,
+            { type: "setSubgroup", field, level: at + 1 },
+            capabilities,
+          ),
+      ),
     ),
     search:
       capabilities.searchFields.length > 0 &&
@@ -571,7 +582,9 @@ export function isTargetAvailable(
     case "group":
       return availability.groups.includes(target.field);
     case "subgroup":
-      return availability.subgroups.includes(target.field);
+      return (availability.subgroups[(target.level ?? 1) - 1] ?? []).includes(
+        target.field,
+      );
     case "sort":
       return availability.sorts.includes(target.field);
     case "thenBy":
@@ -710,12 +723,14 @@ export function listControlActions(
   if (query.group.length > 0) {
     actions.push({ type: "setGroup", field: null });
   }
-  for (const field of availability.subgroups) {
-    actions.push({ type: "setSubgroup", field });
-  }
-  if (query.group.length > 1) {
-    actions.push({ type: "setSubgroup", field: null });
-  }
+  availability.subgroups.forEach((fields, at) => {
+    for (const field of fields) {
+      actions.push({ type: "setSubgroup", field, level: at + 1 });
+    }
+    if (query.group.length > at + 1) {
+      actions.push({ type: "setSubgroup", field: null, level: at + 1 });
+    }
+  });
   if (availability.search) {
     actions.push(SEARCH_PROBE);
   }

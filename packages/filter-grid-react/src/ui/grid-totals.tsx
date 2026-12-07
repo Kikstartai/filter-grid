@@ -31,6 +31,7 @@ interface GridTotalsProps {
   totals: TotalCell[];
   columns: GridColumn<BaseFieldDef>[];
   lead: number;
+  groupWidth?: number;
   trail: number;
   totalWidth: number;
 }
@@ -66,7 +67,7 @@ function TotalColumnContent({
   return null;
 }
 
-function TotalColumnCell({
+export function TotalColumnCell({
   column,
   cell,
   lead,
@@ -124,7 +125,20 @@ function LeadCells({ lead }: { lead: number }) {
   );
 }
 
-function TrailCell({ width }: { width: number }) {
+function GroupSpacer({ width }: { width: number }) {
+  if (width === 0) {
+    return null;
+  }
+  return (
+    <div
+      className="qg-cell"
+      role="gridcell"
+      style={{ flexShrink: 0, boxSizing: "border-box", width }}
+    />
+  );
+}
+
+export function TrailCell({ width }: { width: number }) {
   if (width === 0) {
     return null;
   }
@@ -171,6 +185,7 @@ export function GridTotals({
   totals,
   columns,
   lead,
+  groupWidth = 0,
   trail,
   totalWidth,
 }: GridTotalsProps) {
@@ -203,6 +218,7 @@ export function GridTotals({
         style={{ display: "flex", height: TOTAL_ROW_HEIGHT }}
       >
         <LeadCells lead={lead} />
+        <GroupSpacer width={groupWidth} />
         {columns.map((column, index) => (
           <TotalColumnCell
             key={column.field.key}

@@ -1,9 +1,7 @@
 "use client";
 
 import {
-  formatAverage,
   formatSum,
-  getAverage,
   listTotalFields,
   type BaseFieldDef,
   type TotalAvailable,
@@ -116,37 +114,8 @@ export function TotalCellValue({ cell }: TotalCellProps) {
     return <bdi className="qg-muted">{format("totalling")}</bdi>;
   }
   return (
-    <>
-      <bdi className="qg-total-value" data-total-sum={cell.value.sum}>
-        {formatSum(cell.field, cell.value.sum, locale, currency)}
-      </bdi>
-      <TotalAverage cell={cell} value={cell.value} />
-    </>
-  );
-}
-
-interface TotalAverageProps {
-  cell: TotalCell;
-  value: TotalValue;
-}
-
-function TotalAverage({ cell, value }: TotalAverageProps) {
-  const format = useFormat();
-  const locale = useLocale();
-  const currency = useCurrency();
-  const average = getAverage(value.sum, value.rows);
-  if (average === null) {
-    return null;
-  }
-  return (
-    <bdi
-      className="qg-total-average"
-      data-total-average={average}
-      title={format("total-average", { label: cell.field.label })}
-    >
-      {format("average-value", {
-        value: formatAverage(cell.field, average, locale, currency),
-      })}
+    <bdi className="qg-total-value" data-total-sum={cell.value.sum}>
+      {formatSum(cell.field, cell.value.sum, locale, currency)}
     </bdi>
   );
 }

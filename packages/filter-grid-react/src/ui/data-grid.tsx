@@ -25,9 +25,7 @@ import {
   canSelectMatching,
   createGroupStore,
   encodeQuery,
-  formatAverage,
   formatCount,
-  formatSum,
   formatValue,
   getField,
   listFilteredFields,
@@ -40,12 +38,12 @@ import {
   resolveRowMove,
   toGroupLayout,
   toProblem,
-  formatList,
   type BaseGridDef,
   type GroupHeader,
   type GroupLayout,
   type GroupMore,
   type GroupNode,
+  type GroupStoreState,
   type Problem,
   type QueryState,
   type GridRow,
@@ -55,11 +53,7 @@ import {
   type SortDirection,
   type BaseFieldDef,
 } from "@kikstart/filter-grid";
-import {
-  formatCell,
-  formatRows,
-  type Format,
-} from "@kikstart/filter-grid/messages";
+import { formatCell, type Format } from "@kikstart/filter-grid/messages";
 
 import { FieldCell } from "./cells.tsx";
 import {
@@ -115,7 +109,12 @@ import {
 } from "@kikstart/filter-grid/ui";
 import { ChevronDownIcon, ChevronRightIcon, GripIcon } from "./icons.tsx";
 import { useValueFormat, useLocale, useFormat } from "./messages.tsx";
-import { GridTotals, TOTAL_ROW_HEIGHT } from "./grid-totals.tsx";
+import {
+  GridTotals,
+  TotalColumnCell,
+  TOTAL_ROW_HEIGHT,
+  TrailCell,
+} from "./grid-totals.tsx";
 import {
   RowActionsMenu,
   RowActionsTrigger,
@@ -145,6 +144,8 @@ const REORDER_COLUMN_WIDTH = 32;
 const ROW_NUMBER_COLUMN_WIDTH = 48;
 const SWITCH_FOCUS_FRAMES = 30;
 const ACTIONS_COLUMN_WIDTH = 44;
+const GROUP_COLUMN_BASE_WIDTH = 200;
+const GROUP_COLUMN_LEVEL_WIDTH = 40;
 
 interface GroupStatus {
   key: string;
@@ -154,8 +155,8 @@ interface GroupStatus {
 
 interface GridGroup extends GroupStatus {
   label: string;
-  count: string;
-  detail?: string | null;
+  count: number;
+  totals: TotalCell[];
   expanded: boolean;
 }
 
@@ -169,6 +170,7 @@ interface GridModel extends RowWindow, Partial<GridSelectionBinding> {
   fields: BaseFieldDef[];
   cells?: GridCells;
   groups?: GroupedRows;
+  groupLevels?: number;
   onGroupToggle?: (key: string) => void;
   onGroupLoadMore?: (key: string) => void;
   truncated?: boolean;
@@ -210,6 +212,7 @@ interface GridLayout {
   totalWidth: number;
   pinnedWidth: number;
   lead: number;
+  groupWidth: number;
   colspan: number;
   openColumn: number;
   layoutKey: string;
@@ -383,6 +386,28 @@ function RowNumberCell({ index }: RowNumberCellProps) {
   );
 }
 
+const GROUP_COLUMN_STYLE = {
+  display: "flex",
+  alignItems: "center",
+  flexShrink: 0,
+  boxSizing: "border-box" as const,
+};
+
+function GroupLeadCell() {
+  const { layout } = useDataGrid();
+  if (layout.groupWidth === 0) {
+    return null;
+  }
+  return (
+    <div
+      className="qg-cell qg-group-lead-cell"
+      role="gridcell"
+      data-group-cell=""
+      style={{ ...GROUP_COLUMN_STYLE, width: layout.groupWidth }}
+    />
+  );
+}
+
 interface OpenTargetProps extends RowCellProps {
   children: ReactNode;
 }
@@ -527,6 +552,7 @@ function CellList({ view, row, index, columns, edit }: CellListProps) {
       <SelectCell row={row} view={view} />
       <ReorderCell row={row} reachable={reachable} />
       <RowNumberCell index={index} />
+      <GroupLeadCell />
       {columns.map((column, col) => {
         const cell = view.cells[col];
         const cellEdit = edit?.cells[column.field.key] ?? null;
@@ -791,16 +817,28 @@ function GroupChevron({ expanded }: { expanded: boolean }) {
   );
 }
 
-function GroupDetail({ detail }: { detail?: string | null }) {
-  if (!detail) {
+function GroupLeadSpacer({ layout }: { layout: GridLayout }) {
+  const width = layout.lead - SELECT_COLUMN_WIDTH;
+  if (width <= 0) {
     return null;
   }
-  return <bdi className="qg-group-detail">{detail}</bdi>;
+  return (
+    <div
+      className="qg-cell"
+      role="gridcell"
+      style={{
+        ...LEAD_CELL_STYLE,
+        insetInlineStart: SELECT_COLUMN_WIDTH,
+        width,
+      }}
+    />
+  );
 }
 
 function GroupHeaderRow({ handle, item, start, group, layout }: GroupRowProps) {
   const { props } = useDataGrid();
   const format = useFormat();
+  const byKey = new Map(group.totals.map((cell) => [cell.field.key, cell]));
   return (
     <div
       ref={(el) => handle.api.virtual.measure(item, el)}
@@ -812,10 +850,20 @@ function GroupHeaderRow({ handle, item, start, group, layout }: GroupRowProps) {
       style={rowStyle(start, layout)}
     >
       <div
+        className="qg-cell qg-select-cell"
+        role="gridcell"
+        style={{
+          ...LEAD_CELL_STYLE,
+          insetInlineStart: 0,
+          width: SELECT_COLUMN_WIDTH,
+        }}
+      />
+      <GroupLeadSpacer layout={layout} />
+      <div
         className="qg-group-cell"
         role="gridcell"
-        aria-colspan={layout.colspan}
-        style={GROUP_CELL_STYLE}
+        data-group-cell={group.key}
+        style={{ ...GROUP_COLUMN_STYLE, width: layout.groupWidth }}
       >
         <Button
           className="qg-group-toggle"
@@ -828,10 +876,19 @@ function GroupHeaderRow({ handle, item, start, group, layout }: GroupRowProps) {
           <bdi className="qg-group-label">{group.label}</bdi>
         </Button>
         <bdi className="qg-group-count" data-group-count={group.key}>
-          {group.count}
+          {format("group-count", { count: group.count })}
         </bdi>
-        <GroupDetail detail={group.detail} />
       </div>
+      {layout.columns.map((column) => (
+        <TotalColumnCell
+          key={column.field.key}
+          column={column}
+          cell={byKey.get(column.field.key)}
+          lead={layout.lead}
+          labelled={false}
+        />
+      ))}
+      <TrailCell width={props.rowActions ? ACTIONS_COLUMN_WIDTH : 0} />
     </div>
   );
 }
@@ -1210,6 +1267,10 @@ function GridFrame({ children, rail, keepRow, ...props }: GridFrameProps) {
   }
   // Rows are keyed by the mode: a row binds its cells once, and entering or leaving Edit mode draws them through another component.
   const editMode = editing ? "edit" : "read";
+  const groupWidth = props.groups
+    ? GROUP_COLUMN_BASE_WIDTH +
+      GROUP_COLUMN_LEVEL_WIDTH * (props.groupLevels ?? 1)
+    : 0;
   const lead =
     SELECT_COLUMN_WIDTH +
     (rail ? REORDER_COLUMN_WIDTH : 0) +
@@ -1217,10 +1278,12 @@ function GridFrame({ children, rail, keepRow, ...props }: GridFrameProps) {
   const trail = props.rowActions ? ACTIONS_COLUMN_WIDTH : 0;
   const layout: GridLayout = {
     columns,
-    totalWidth: lead + sumWidths(columns) + trail,
+    totalWidth: lead + groupWidth + sumWidths(columns) + trail,
     pinnedWidth: sumWidths(columns.filter((column) => column.pinned)),
     lead,
-    colspan: columns.length + (props.rowNumbers ? 2 : 1),
+    groupWidth,
+    colspan:
+      columns.length + (props.rowNumbers ? 2 : 1) + (groupWidth > 0 ? 1 : 0),
     openColumn: columns.findIndex((column) => !column.cell),
     layoutKey: `${epoch}:${editMode}:${columns.map((column) => column.field.key).join(",")}`,
   };
@@ -1565,6 +1628,24 @@ function RowNumberHeaderCell() {
   );
 }
 
+function GroupHeaderCell() {
+  const { layout } = useDataGrid();
+  const format = useFormat();
+  if (layout.groupWidth === 0) {
+    return null;
+  }
+  return (
+    <div
+      className="qg-header-cell qg-group-header-cell"
+      role="columnheader"
+      data-group-header=""
+      style={{ ...GROUP_COLUMN_STYLE, width: layout.groupWidth }}
+    >
+      <bdi>{format("group-column")}</bdi>
+    </div>
+  );
+}
+
 function ActionsHeaderCell() {
   const { props } = useDataGrid();
   const format = useFormat();
@@ -1592,6 +1673,7 @@ function GridTotalsRow({ totals }: GridTotalsRowProps) {
       totals={totals}
       columns={layout.columns}
       lead={layout.lead}
+      groupWidth={layout.groupWidth}
       trail={props.rowActions ? ACTIONS_COLUMN_WIDTH : 0}
       totalWidth={layout.totalWidth}
     />
@@ -1648,6 +1730,7 @@ function DataGridBody({ children }: DataGridBodyProps) {
                 <>
                   <ReorderHeaderCell />
                   <RowNumberHeaderCell />
+                  <GroupHeaderCell />
                 </>
               }
               trailing={<ActionsHeaderCell />}
@@ -1828,32 +1911,6 @@ function formatGroupLabel(
   return field ? formatCell(format, field, header.value, view) : header.value;
 }
 
-function formatGroupSums(
-  format: Format,
-  totals: BaseFieldDef[],
-  group: GroupNode,
-  view: ValueFormat,
-): string | null {
-  const { sums } = group.header;
-  if (!sums || totals.length === 0) {
-    return null;
-  }
-  return formatList(
-    view.locale,
-    totals.flatMap((field) => {
-      const sum = `${format("total-sum", { label: field.label })} ${formatSum(field, sums[field.key] ?? 0, view.locale, view.currency)}`;
-      const average = group.averages?.[field.key] ?? null;
-      return average === null
-        ? [sum]
-        : [
-            sum,
-            `${format("total-average", { label: field.label })} ${formatAverage(field, average, view.locale, view.currency)}`,
-          ];
-    }),
-    "unit",
-  );
-}
-
 interface GroupFormat {
   format: Format;
   formatGridProblem: (problem: Problem) => string;
@@ -1883,8 +1940,13 @@ function toGridGroup(group: GroupNode, context: GroupFormat): GridGroup {
       group.header,
       view,
     ),
-    count: formatRows(format, group.header.count),
-    detail: formatGroupSums(format, context.totals, group, view),
+    count: group.header.count,
+    totals: context.totals.map((field) => ({
+      field,
+      value: group.header.sums
+        ? { sum: group.header.sums[field.key] ?? 0, rows: group.header.count }
+        : null,
+    })),
     expanded: group.expanded,
   };
 }
@@ -1912,12 +1974,42 @@ function toGroupedRows(layout: GroupLayout, context: GroupFormat): GroupedRows {
 function GroupedRoot({ children, ...host }: DataGridRootProps) {
   const { def, source } = useFilterGridMeta();
   const query = useQueryState();
+  const [groupStore] = useState(() => createGroupStore(def, source, query));
+  const state = useStoreValue(groupStore.subscribe, groupStore.getState);
+  return (
+    <GroupedModel
+      {...host}
+      state={state}
+      resetKey={groupStore}
+      onGroupToggle={groupStore.toggle}
+      onGroupLoadMore={groupStore.loadMore}
+    >
+      {children}
+    </GroupedModel>
+  );
+}
+
+export interface GroupedModelProps extends DataGridRootProps {
+  state: GroupStoreState;
+  resetKey: unknown;
+  onGroupToggle: (key: string) => void;
+  onGroupLoadMore: (key: string) => void;
+}
+
+export function GroupedModel({
+  state,
+  resetKey,
+  onGroupToggle,
+  onGroupLoadMore,
+  children,
+  ...host
+}: GroupedModelProps) {
+  const { def } = useFilterGridMeta();
+  const query = useQueryState();
   const format = useFormat();
   const formatGridProblem = useFormatGridProblem();
   const view = useValueFormat();
   const { onSelectionChange, selectionKey } = useGridSelection();
-  const [groupStore] = useState(() => createGroupStore(def, source, query));
-  const state = useStoreValue(groupStore.subscribe, groupStore.getState);
   const context: GroupFormat = {
     format,
     formatGridProblem,
@@ -1940,10 +2032,11 @@ function GroupedRoot({ children, ...host }: DataGridRootProps) {
       pages={state.loaded ? undefined : 0}
       error={state.error ? formatGridProblem(state.error) : null}
       truncated={state.truncated}
-      resetKey={groupStore}
+      resetKey={resetKey}
       groups={toGroupedRows(layout, context)}
-      onGroupToggle={groupStore.toggle}
-      onGroupLoadMore={groupStore.loadMore}
+      groupLevels={query.group.length}
+      onGroupToggle={onGroupToggle}
+      onGroupLoadMore={onGroupLoadMore}
     >
       {children}
     </GridModelRoot>

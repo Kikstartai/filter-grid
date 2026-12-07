@@ -162,23 +162,17 @@ export function listFilterChips(
       clear: { type: "clearSearch" },
     });
   }
-  const [lead, second] = query.group;
-  if (lead !== undefined) {
+  query.group.forEach((field, level) => {
     chips.push({
-      id: "group",
+      id: level === 0 ? "group" : `subgroup-${level}`,
       type: "group",
-      field: lead,
-      clear: { type: "setGroup", field: null },
+      field,
+      clear:
+        level === 0
+          ? { type: "setGroup", field: null }
+          : { type: "setSubgroup", field: null, level },
     });
-  }
-  if (second !== undefined) {
-    chips.push({
-      id: "subgroup",
-      type: "group",
-      field: second,
-      clear: { type: "setSubgroup", field: null },
-    });
-  }
+  });
   chips.push({
     id: "sort",
     type: "sort",

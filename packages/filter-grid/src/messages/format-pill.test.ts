@@ -128,13 +128,15 @@ describe("the counted words of the toolbar", () => {
     );
   });
 
-  test("the group button names one level, then both", () => {
-    expect(format("group-button", { count: 0 })).toBe("Group");
-    expect(format("group-button", { count: 1, label: "Status" })).toBe(
+  test("the group button names one level, then each level in order", () => {
+    expect(format("group-button", { count: 0, path: "" })).toBe("Group");
+    expect(format("group-button", { count: 1, path: "Status" })).toBe(
       "Group: Status",
     );
-    expect(
-      format("group-button", { count: 2, label: "Status", then: "Region" }),
-    ).toBe("Group: Status › Region");
+    const two = format("group-path", { path: "Status", label: "Channel" });
+    const three = format("group-path", { path: two, label: "Region" });
+    expect(format("group-button", { count: 3, path: three })).toBe(
+      "Group: Status › Channel › Region",
+    );
   });
 });

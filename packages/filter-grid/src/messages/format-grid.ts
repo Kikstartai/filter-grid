@@ -240,9 +240,9 @@ export function formatChip(
         id: chip.id,
         type: chip.type,
         label:
-          chip.id === "subgroup"
-            ? format("chip-then-group", { label })
-            : format("chip-group", { label }),
+          chip.id === "group"
+            ? format("chip-group", { label })
+            : format("chip-then-group", { label }),
         removable,
       };
     case "search":

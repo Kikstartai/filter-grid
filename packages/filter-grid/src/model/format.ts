@@ -16,7 +16,6 @@ export const DECIMAL_DIGITS = 9;
 const integers = new Map<string, Intl.NumberFormat>();
 const ungrouped = new Map<string, Intl.NumberFormat>();
 const moneys = new Map<string, Intl.NumberFormat>();
-const averages = new Map<string, Intl.NumberFormat>();
 export const MONEY_DIGITS = 2;
 const lists = new Map<string, Intl.ListFormat>();
 
@@ -176,22 +175,6 @@ export function formatSum(
   return field.type === "money"
     ? formatMoney(sum, locale, resolveCurrency(field, currency))
     : formatCount(sum, locale);
-}
-
-export function formatAverage(
-  field: BaseFieldDef,
-  average: number,
-  locale = DEFAULT_LOCALE,
-  currency?: string,
-): string {
-  if (field.type === "money") {
-    return formatMoney(average, locale, resolveCurrency(field, currency));
-  }
-  return cached(
-    averages,
-    locale,
-    () => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }),
-  ).format(average);
 }
 
 export function formatValue(

@@ -449,7 +449,7 @@ A scope is a filter the user did not choose and cannot see: the folder a file li
 
 ## Grouping
 
-`?group=status_code` groups the grid by one field; `?group=status_code,channel` nests a second level under it. Only a field the def's `groups` names groups; a URL naming another is dropped, like an unknown sort. A client grid groups in memory; a server grid groups when it also supplies the `groups` function.
+`?group=status_code` groups the grid by one field; `?group=status_code,channel` nests a second level under it, and `?group=status_code,channel,region` a third; a fourth is refused. The Group menu's Then by sections set the levels below the first (`setSubgroup` with its `level`, 1 or 2; None drops that level and the ones under it). Only a field the def's `groups` names groups; a URL naming another is dropped, like an unknown sort. A client grid groups in memory; a server grid groups when it also supplies the `groups` function.
 
 - **Headers** carry each group's count and every total. Past 200 groups (`GROUP_LIMIT`) the list is cut and says so. Every source keeps the same groups, by core's `GROUP_KEEP_ORDER`: the largest first, ties by value in the field's own sort order (numbers numerically, text by code point); a server source counts, orders and cuts in the database, so grouping by a free-text field never downloads a row per record. The kept groups are then shown in the field's option order, or largest first (`sortGroups`).
 - **Rows** load per group: opening a group starts a row store for the query with that value added.

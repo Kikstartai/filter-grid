@@ -53,7 +53,7 @@ new Function("window", "document", "HTMLElement", LAYOUT_SCRIPT);
 const kernel = readFileSync(kernelFile, "utf8");
 const frozen = kernel.replace(
   /export const LAYOUT_SCRIPT = `[^`]*`;/,
-  `export const LAYOUT_SCRIPT = ${JSON.stringify(LAYOUT_SCRIPT)};`,
+  () => `export const LAYOUT_SCRIPT = ${JSON.stringify(LAYOUT_SCRIPT)};`,
 );
 if (frozen === kernel) {
   console.error("the layout script was not frozen");

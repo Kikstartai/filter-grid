@@ -1,10 +1,10 @@
 import type { Page } from "@playwright/test";
 
 import { STOREFRONT_PAGE_SIZE as PAGE } from "../src/core/storefront/storefront-grid-def";
-import { expect, loaded, test } from "./fixtures";
+import { expect, loaded, scrollToEnd, test } from "./fixtures";
 
 const items = "[data-part=paged-items] > li";
-const titles = `${items} .qg-card-title`;
+const titles = `${items} .demo-card-primary`;
 const loadMore = "[data-load-more]";
 
 test.describe("without script", () => {
@@ -76,19 +76,11 @@ function isRowsRead(url: string): boolean {
   return new URL(url).pathname === ROWS_PATH;
 }
 
-async function scrollToEnd(page: import("@playwright/test").Page) {
-  await page.mouse.move(700, 500);
-  for (let step = 0; step < 6; step += 1) {
-    await page.mouse.wheel(0, 2000);
-  }
-}
-
 async function expectStatusAgrees(page: import("@playwright/test").Page) {
   const shown = await page.locator(items).count();
   const pages = Math.ceil(shown / PAGE);
-  await expect(loaded(page)).toHaveText(
-    `${shown} rows loaded in ${pages} keyset ${pages === 1 ? "page" : "pages"}`,
-  );
+  await expect(loaded(page)).toHaveAttribute("data-value", String(shown));
+  await expect(loaded(page)).toHaveAttribute("data-pages", String(pages));
 }
 
 test("with script, scrolling the wheel to the bottom appends the next page from the GET route, with no click, server action or Data API request", async ({
@@ -99,7 +91,8 @@ test("with script, scrolling the wheel to the bottom appends the next page from 
   await page.goto("/storefront");
   await page.waitForLoadState("networkidle");
   await expect(page.locator(items)).toHaveCount(PAGE);
-  await expect(loaded(page)).toHaveText("48 rows loaded in 1 keyset page");
+  await expect(loaded(page)).toHaveAttribute("data-value", "48");
+  await expect(loaded(page)).toHaveAttribute("data-pages", "1");
   expect(requests.filter(isRowsRead)).toEqual([]);
   const reads = page.waitForRequest(
     (request) => request.method() === "GET" && isRowsRead(request.url()),
@@ -152,13 +145,13 @@ test("two categories restart the list at their first page, and scrolling appends
   await option("kitchen").click();
   await expect(option("kitchen")).toHaveAttribute("aria-selected", "true");
   await expect(page).toHaveURL(/f.category.in=/);
-  await expect(loaded(page)).toHaveText(/ 1 keyset page$/);
+  await expect(loaded(page)).toHaveAttribute("data-pages", "1");
   await expect(page.locator(items)).toHaveCount(PAGE);
   await scrollToEnd(page);
   await expect(page.locator(items)).toHaveCount(2 * PAGE);
   await expect(page.locator(loadMore)).toHaveCount(0);
   const badges = await page
-    .locator(`${items} .qg-badge`)
+    .locator(`${items} [data-card-field=category]`)
     .evaluateAll((elements) =>
       elements.map((element) => element.getAttribute("data-value")),
     );
@@ -380,9 +373,9 @@ test.describe("the filter sidebar", () => {
       .locator('[data-filter="category"] [data-option="kitchen"]')
       .click();
     await expect(page).toHaveURL(/f\.category\.in=kitchen/);
-    await expect(page.locator(`${items} .qg-badge`).first()).toHaveText(
-      "Kitchen",
-    );
+    await expect(
+      page.locator(`${items} [data-card-field=category]`).first(),
+    ).toHaveText("Kitchen");
     await addSidebarFilter(page, "price");
     await page.locator('[data-filter="price.max"]').click();
     await page.keyboard.press("PageDown");

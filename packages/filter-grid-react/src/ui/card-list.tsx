@@ -32,7 +32,7 @@ import {
   FeedError,
   FeedNotice,
   isWindowBlank,
-  LoadedText,
+  LoadedStatus,
 } from "./feed-notice.tsx";
 import type { GridCells } from "./fields.ts";
 import { useFormat, useValueFormat } from "./messages.tsx";
@@ -56,7 +56,7 @@ import { useLatest } from "./use-latest.ts";
 import { LayoutFrame } from "./pending-layout.tsx";
 import { useVirtualItems } from "./use-virtual-items.ts";
 
-const NO_CELLS: GridCells = {};
+export const NO_CELLS: GridCells = {};
 
 export interface GridCardProps {
   row: GridRow;
@@ -133,7 +133,7 @@ interface CardTitleProps {
   children: ReactNode;
 }
 
-function CardTitle({ id, row, features, children }: CardTitleProps) {
+export function CardTitle({ id, row, features, children }: CardTitleProps) {
   return (
     <RowOpen
       row={row}
@@ -183,6 +183,35 @@ function CardBody({ id, row, fields, cells, features }: CardContentProps) {
   );
 }
 
+interface CustomCardFrameProps extends CardTitleProps {
+  card: GridCard;
+}
+
+export function CustomCardFrame({
+  id,
+  row,
+  card: AppCard,
+  features,
+  children,
+}: CustomCardFrameProps) {
+  return (
+    <>
+      <div className="qg-card-head">
+        <PickerCheckBox handle={features.picker} id={id} />
+        <CardActions id={id} row={row} features={features} />
+      </div>
+      <AppCard
+        row={row}
+        title={
+          <CardTitle id={id} row={row} features={features}>
+            {children}
+          </CardTitle>
+        }
+      />
+    </>
+  );
+}
+
 interface CustomCardBodyProps extends CardContentProps {
   card: GridCard;
 }
@@ -192,23 +221,14 @@ function CustomCardBody({
   row,
   fields,
   cells,
-  card: AppCard,
+  card,
   features,
 }: CustomCardBodyProps) {
   return (
     <div className="qg-card qg-card-custom">
-      <div className="qg-card-head">
-        <PickerCheckBox handle={features.picker} id={id} />
-        <CardActions id={id} row={row} features={features} />
-      </div>
-      <AppCard
-        row={row}
-        title={
-          <CardTitle id={id} row={row} features={features}>
-            <CardValue field={fields.title} row={row} cells={cells} />
-          </CardTitle>
-        }
-      />
+      <CustomCardFrame id={id} row={row} card={card} features={features}>
+        <CardValue field={fields.title} row={row} cells={cells} />
+      </CustomCardFrame>
     </div>
   );
 }
@@ -272,13 +292,24 @@ interface CardLineProps {
   features: CardFeatures;
 }
 
+function readLineKey(
+  rows: GridRow[],
+  line: number,
+  columns: number,
+  keyField: string | undefined,
+): string {
+  const row = rows[line * columns];
+  return row ? readRowKey({ key: keyField }, row) : String(line);
+}
+
 function CardLine(props: CardLineProps) {
   const { virtual, line, start, columns, keyField } = props;
   const first = line * columns;
   const rows = props.rows.slice(first, first + columns);
   return (
     <div
-      ref={(el) => virtual.measure(line, el)}
+      // The ref reads the column count, so a line kept across a column change is measured again under the virtualizer's new key.
+      ref={(el) => (columns > 0 ? virtual.measure(line, el) : undefined)}
       className="qg-card-line"
       data-line={line}
       style={{
@@ -401,13 +432,13 @@ export function CardList(host: CardListProps) {
     <LayoutFrame className="qg-list" data-part="list">
       <SelectionCell part="list-top">
         <div className="qg-status">
-          <LoadedText
+          <LoadedStatus
             rows={rows}
             loading={props.loading}
             pages={props.pages}
             error={props.error}
           />
-          <FeedError rows={rows} error={props.error} />
+          <FeedError rows={rows} error={props.error} onRetry={props.onRetry} />
         </div>
         <PickerSelectionBar
           picker={picker}
@@ -447,7 +478,7 @@ export function CardList(host: CardListProps) {
         <div style={{ position: "relative", height: size }}>
           {items.map((item) => (
             <CardLine
-              key={item.key}
+              key={readLineKey(rows, item.index, columns, keyField)}
               virtual={virtual}
               line={item.index}
               start={item.start}

@@ -70,7 +70,7 @@ test.describe("a text filter with an index of its own", () => {
       "Customer name: contains “mokoena”",
     );
     await expect(page.locator("[data-feed-state=error]")).toHaveCount(0);
-    await expect(loaded(page)).toBeVisible();
+    await expect(loaded(page)).toBeAttached();
     const names = await cells(page, "customer_name");
     expect(names.length).toBeGreaterThan(0);
     for (const shown of names) {
@@ -100,7 +100,7 @@ test.describe("a text filter with an index of its own", () => {
     await expect(pill(page, "customer_name")).toHaveText(
       "Customer name: starts with “Zan”",
     );
-    await expect(loaded(page)).toBeVisible();
+    await expect(loaded(page)).toBeAttached();
     for (const shown of await cells(page, "customer_name")) {
       expect(shown.toLowerCase().startsWith("zan")).toBe(true);
     }
@@ -109,7 +109,7 @@ test.describe("a text filter with an index of its own", () => {
     await expect(page).toHaveURL(/f\.customer_name\.ends_with=Zan/);
     await fillValue(page, "customer_name", "ena");
     await expect(page).toHaveURL(/f\.customer_name\.ends_with=ena/);
-    await expect(loaded(page)).toBeVisible();
+    await expect(loaded(page)).toBeAttached();
     for (const shown of await cells(page, "customer_name")) {
       expect(shown.toLowerCase().endsWith("ena")).toBe(true);
     }

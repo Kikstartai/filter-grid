@@ -8,7 +8,10 @@ import {
   FilterSidebar,
   FilterSidebarLayout,
   FilterSidebarToggle,
+  GroupMenu,
   SavedViews,
+  SearchFilter,
+  SortMenu,
   LayoutSwitch,
   type LayoutOption,
 } from "@kikstart/filter-grid-react/ui";
@@ -52,6 +55,9 @@ function WorkspaceFilters({
     return (
       <FilterSidebar>
         <FilterBar>
+          <SearchFilter />
+          <SortMenu />
+          <GroupMenu />
           <FilterSidebarToggle />
           <Tools show={gridTools} />
         </FilterBar>
@@ -65,6 +71,9 @@ function WorkspaceFilters({
   return (
     <>
       <FilterBar>
+        <SearchFilter />
+        <SortMenu />
+        <GroupMenu />
         <Tools show={gridTools} />
       </FilterBar>
       <FilterPills />

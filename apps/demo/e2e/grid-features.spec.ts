@@ -212,10 +212,14 @@ test.describe("selection for bulk actions", () => {
       "matching",
     );
     await page.locator("[data-bulk-action]").click();
-    await expect(note(page)).toHaveText(
-      'Bulk action on every row matching "f.region.in=gauteng"',
+    await page.locator("[data-bulk-archive]").click();
+    const demo = page.locator("[data-demo-action]");
+    await expect(demo).toContainText("This is a demo action");
+    await expect(demo).toContainText(
+      'every row matching "f.region.in=gauteng"',
     );
-    await expect(matching).toBeVisible();
+    await demo.getByRole("button", { name: "OK" }).click();
+    await expect(bar).toBeHidden();
     expect(counted).toEqual([]);
   });
 
@@ -264,10 +268,12 @@ test.describe("selection for bulk actions", () => {
     );
     await expect(page.locator("[data-select-matching]")).toHaveCount(0);
     await page.locator("[data-bulk-action]").click();
-    await expect(note(page)).toHaveText("Bulk action on 400 rows by id");
-    await expect(page.locator("[data-selection=rows]")).toHaveText(
-      "400 selected",
-    );
+    await page.locator("[data-bulk-archive]").click();
+    const demo = page.locator("[data-demo-action]");
+    await expect(demo).toContainText("This is a demo action");
+    await expect(demo).toContainText("400 rows by id");
+    await demo.getByRole("button", { name: "OK" }).click();
+    await expect(page.locator("[data-part=grid-selection]")).toBeHidden();
   });
 });
 

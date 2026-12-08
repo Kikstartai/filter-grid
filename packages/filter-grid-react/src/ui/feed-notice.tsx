@@ -1,6 +1,6 @@
 "use client";
 
-import { formatLoaded } from "@kikstart/filter-grid/messages";
+import { Button } from "@ui-sdk/react/button";
 import type { RowWindow } from "./fields.ts";
 import { LoadingDots } from "./loading-dots.tsx";
 import { useFormat } from "./messages.tsx";
@@ -12,16 +12,31 @@ export function isWindowBlank(props: NoticeProps): boolean {
   return props.rows.length === 0;
 }
 
-type FeedErrorProps = Pick<RowWindow, "rows" | "error">;
+type FeedErrorProps = Pick<RowWindow, "rows" | "error" | "onRetry">;
 
-export function FeedError({ rows, error }: FeedErrorProps) {
+export function FeedError({ rows, error, onRetry }: FeedErrorProps) {
   if (!error || rows.length === 0) {
     return null;
   }
   return (
-    <bdi className="qg-notice-error" role="alert" data-feed-state="error">
-      {error}
-    </bdi>
+    <>
+      <bdi className="qg-notice-error" role="alert" data-feed-state="error">
+        {error}
+      </bdi>
+      <FeedRetry onRetry={onRetry} />
+    </>
+  );
+}
+
+function FeedRetry({ onRetry }: Pick<RowWindow, "onRetry">) {
+  const format = useFormat();
+  if (!onRetry) {
+    return null;
+  }
+  return (
+    <Button data-feed-retry onClick={onRetry}>
+      <bdi>{format("load-more")}</bdi>
+    </Button>
   );
 }
 
@@ -29,10 +44,17 @@ function isWindowPending(props: Pick<RowWindow, "loading" | "pages">): boolean {
   return props.loading || props.pages === 0;
 }
 
-type LoadedTextProps = Pick<RowWindow, "rows" | "loading" | "pages" | "error">;
+type LoadedStatusProps = Pick<
+  RowWindow,
+  "rows" | "loading" | "pages" | "error"
+>;
 
-export function LoadedText({ rows, loading, pages, error }: LoadedTextProps) {
-  const format = useFormat();
+export function LoadedStatus({
+  rows,
+  loading,
+  pages,
+  error,
+}: LoadedStatusProps) {
   if (error) {
     return null;
   }
@@ -40,9 +62,12 @@ export function LoadedText({ rows, loading, pages, error }: LoadedTextProps) {
     return null;
   }
   return (
-    <bdi data-status="loaded" data-value={rows.length}>
-      {formatLoaded(format, rows.length, pages)}
-    </bdi>
+    <span
+      data-status="loaded"
+      data-value={rows.length}
+      data-pages={pages}
+      hidden
+    />
   );
 }
 

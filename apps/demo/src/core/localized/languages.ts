@@ -12,7 +12,6 @@ export interface Language {
   locale: string;
   name: string;
   title: string;
-  note: string;
   languagesLabel: string;
   layouts: Record<LayoutOption["layout"], string>;
   fields: Record<string, string>;
@@ -25,7 +24,6 @@ const ENGLISH: Language = {
   locale: "en-ZA",
   name: "English",
   title: "Tasks, localized",
-  note: "The same grid in two languages. Every string the components render comes from one ICU messages file, and every number, date, plural and list is formatted in the page's locale. The field and option labels are the host's, translated in its def. The task titles and names are data, so they stay as they are stored.",
   languagesLabel: "Language",
   layouts: { table: "Table", list: "List", board: "Board" },
   fields: {},
@@ -38,7 +36,6 @@ const AFRIKAANS: Language = {
   locale: "af-ZA",
   name: "Afrikaans",
   title: "Take, gelokaliseer",
-  note: "Dieselfde rooster in twee tale. Elke teks wat die komponente wys, kom uit een ICU-boodskaplêer, en elke getal, datum, meervoud en lys word in die bladsy se lokaal geformateer. Die veld- en opsie-etikette is die gasheer s'n, vertaal in sy definisie. Die taaktitels en name is data en bly soos hulle gestoor is.",
   languagesLabel: "Taal",
   layouts: { table: "Tabel", list: "Lys", board: "Bord" },
   fields: {

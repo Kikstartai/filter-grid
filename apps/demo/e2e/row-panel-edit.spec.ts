@@ -40,6 +40,25 @@ async function retypeTitle(page: Page, text: string) {
 }
 
 test.describe("the editable row panel on /editing", () => {
+  test("journey 4 of the composition: the application's body edits a field under its heading through a RowPanelField, and the grid shows it", async ({
+    page,
+  }) => {
+    await openGrid(page, "/editing");
+    await openFirstRow(page);
+    const notes = panel(page).locator('[data-panel-group="Notes"]');
+    await expect(notes.getByRole("heading", { name: "Notes" })).toBeVisible();
+    await startPanelEdit(page);
+    const note = notes.locator('[data-panel-editor="note"]');
+    await expect(note).toHaveAccessibleName("Note");
+    await note.click();
+    await page.keyboard.press("ControlOrMeta+A");
+    await page.keyboard.type("Composed");
+    await button(page, "save").click();
+    await expect(editor(page, "note")).toHaveCount(0);
+    await expect(panelValue(page, "note")).toHaveText("Composed");
+    await expect(cell(page, 0, "note")).toHaveText("Composed");
+  });
+
   test("journey 1: Edit, retype the title and Ctrl+Enter saves it in one request", async ({
     page,
   }) => {

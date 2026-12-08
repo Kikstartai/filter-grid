@@ -226,7 +226,7 @@ test("parts composed by hand stand alone over a client grid", async ({
     .evaluate((element) => Math.round(element.getBoundingClientRect().width));
   await dragBy(page, page.locator('[data-resize="name"]'), 60);
   await expectWidth(page, "name", start + 60);
-  await expect(loaded(page)).toBeVisible();
+  await expect(loaded(page)).toBeAttached();
   expect(requests()).toBe(0);
   await expect(page.locator("[data-part=query-readout]")).toHaveCount(0);
 });

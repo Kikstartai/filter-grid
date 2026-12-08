@@ -74,11 +74,6 @@
     display: none;
   }
 
-  .workspace-note {
-    margin-top: 8px;
-    font-size: 12px;
-  }
-
   .workspace-body,
   .workspace-main {
     gap: 8px;
@@ -131,10 +126,8 @@
   }
 
   .workspace-total .qg-total:not([data-total="unavailable"]) {
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     min-width: 0;
-    overflow-x: auto;
-    scrollbar-width: none;
     white-space: nowrap;
   }
 

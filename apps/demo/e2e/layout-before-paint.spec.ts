@@ -251,7 +251,7 @@ test("after Reset columns the defaults paint from the first frame", async ({
   await openGrid(page, "/orders");
   await save(page, { "filter-grid:orders:columns": ORDERS_COLUMNS });
   await page.reload();
-  await expect(loaded(page)).toBeVisible();
+  await expect(loaded(page)).toBeAttached();
   await page.locator("[data-part=columns-menu-trigger]").click();
   await page.locator("[data-columns-reset]").click();
   await page.keyboard.press("Escape");

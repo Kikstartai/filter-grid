@@ -41,7 +41,7 @@ const INITIAL: RowPanelState = {
 export function createRowPanelStore(
   persistence: RowPanelPersistence,
 ): RowPanelStore {
-  const loaded = loadImmediate(persistence);
+  const { loaded, load } = loadImmediate(persistence);
   const saved = loaded
     ? PERSISTED_LAYOUT.normalizeRowPanelSize(loaded.value)
     : null;
@@ -83,9 +83,7 @@ export function createRowPanelStore(
       if (loaded) {
         return;
       }
-      const stored = PERSISTED_LAYOUT.normalizeRowPanelSize(
-        await persistence.load(),
-      );
+      const stored = PERSISTED_LAYOUT.normalizeRowPanelSize(await load());
       if (stored && !touched) {
         store.set({ ...store.get(), ...stored });
       }

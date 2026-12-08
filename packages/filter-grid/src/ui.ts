@@ -10,7 +10,6 @@ export {
   type BoardMove,
   type BoardSource,
   CARD_GAP,
-  CARD_HEIGHT,
 } from "./ui/board-primitive.ts";
 export {
   type PickerStatus,

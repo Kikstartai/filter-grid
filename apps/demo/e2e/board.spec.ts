@@ -108,13 +108,12 @@ test("journey 6: a move to another lane and a move within a lane both persist th
   await dragTo(
     page,
     page.locator(`[data-card="${first}"]`),
-    page.locator(`[data-card="${third}"]`),
+    page.locator(`[data-card="${second}"]`),
   );
   await expect
-    .poll(async () => (await laneCards(page, "shipped", 3))[0])
-    .toBe(second);
+    .poll(() => laneCards(page, "shipped", 3))
+    .toEqual([second, first, third]);
   const placed = await laneCards(page, "shipped", 3);
-  expect(placed).toContain(first);
 
   // The move is saved after the card moves on screen, so the reload waits for the save to land.
   await page.waitForLoadState("networkidle");
@@ -195,12 +194,13 @@ test("journey 4: the layout switch opens the board, and a card dragged to anothe
   await expect(page).toHaveURL(/layout=board/);
   await expect(page.locator("[data-column]")).toHaveCount(7);
   const moving = await firstCard(page, "pending");
+  const target = page.locator('[data-column="failed"] [data-card]').first();
+  const start = await center(page.locator(`[data-card="${moving}"]`));
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.wheel(1000, 0);
+  await expect(target).toBeInViewport({ ratio: 1 });
   const saved = savedMove(page);
-  await dragTo(
-    page,
-    page.locator(`[data-card="${moving}"]`),
-    page.locator('[data-column="failed"] [data-card]').first(),
-  );
+  await dragTo(page, page.locator(`[data-card="${moving}"]`), target);
   await expect.poll(() => laneOf(page, moving)).toBe("failed");
   await saved;
   await page.reload();
@@ -296,4 +296,36 @@ test("journey 5: a card dragged by its title moves, and a title clicked without 
     "data-open-row",
     "",
   );
+});
+
+test("journey 1 of the composition: the board draws the order card, a tall card is whole, and a drag lands at the pointed position after a reload", async ({
+  page,
+}) => {
+  await openBoard(page);
+  const card = page.locator('[data-column="pending"] [data-card]').first();
+  await expect(card.locator("[data-order-card]")).toBeVisible();
+  const fit = await card.evaluate((element) => ({
+    height: element.getBoundingClientRect().height,
+    overflow: element.scrollHeight - element.clientHeight,
+  }));
+  expect(fit.height).toBeGreaterThan(90);
+  expect(fit.overflow).toBeLessThanOrEqual(1);
+
+  const moving = await firstCard(page, "pending");
+  const [, second] = await laneCards(page, "paid", 2);
+  const saved = savedMove(page);
+  await dragTo(
+    page,
+    page.locator(`[data-card="${moving}"]`),
+    page.locator(`[data-card="${second}"]`),
+  );
+  await expect
+    .poll(async () => (await laneCards(page, "paid", 2))[1])
+    .toBe(moving);
+  await saved;
+  await page.reload();
+  await expect(page.locator("[data-column]")).toHaveCount(7);
+  await expect
+    .poll(async () => (await laneCards(page, "paid", 2))[1])
+    .toBe(moving);
 });

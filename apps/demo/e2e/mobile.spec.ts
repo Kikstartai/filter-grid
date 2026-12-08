@@ -342,3 +342,28 @@ test("journey 6: by keyboard on a phone, Views opens and Large orders applies wi
   expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(376);
   await expectNoSidewaysScroll(page);
 });
+
+test("journey 6 of the composition: on /storefront, Filters opens the drawer with the sidebar's header and sections", async ({
+  page,
+}) => {
+  await open(page, "/storefront");
+  await page.locator('[data-sidebar-toggle="drawer"]').click();
+  const drawer = page.locator("[data-part=filter-sidebar]");
+  await expect(drawer).toBeVisible();
+  await expect(drawer.locator(".qg-sidebar-head")).toContainText("Filters");
+  await expect(drawer.locator("[data-sidebar-close]")).toBeVisible();
+  await expect(drawer.locator("[data-section]").first()).toBeVisible();
+  const escapes = await drawer.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    return [...element.querySelectorAll("bdi")].filter((inner) => {
+      const rect = inner.getBoundingClientRect();
+      return (
+        rect.width > 0 &&
+        (rect.left < box.left - 1 || rect.right > box.right + 1)
+      );
+    }).length;
+  });
+  expect(escapes).toBe(0);
+  await drawer.locator("[data-sidebar-close]").click();
+  await expect(drawer).toHaveCount(0);
+});

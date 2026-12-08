@@ -42,6 +42,7 @@ import {
   resolveRowMove,
   toGroupLayout,
   toProblem,
+  toWireValue,
   type BaseGridDef,
   type GroupHeader,
   type GroupLayout,
@@ -51,6 +52,7 @@ import {
   type Problem,
   type QueryState,
   type GridRow,
+  type GridValue,
   type ValueFormat,
   type ReorderMode,
   type RowMove,
@@ -96,7 +98,7 @@ import {
   FeedError,
   FeedNotice,
   isWindowBlank,
-  LoadedText,
+  LoadedStatus,
 } from "./feed-notice.tsx";
 import type { CellRenderer, GridCells, RowWindow } from "./fields.ts";
 import {
@@ -175,9 +177,40 @@ interface GroupStatus {
 
 interface GridGroup extends GroupStatus {
   label: string;
+  cell: GroupCell | null;
   count: number;
   totals: TotalCell[];
   expanded: boolean;
+}
+
+interface GroupCell {
+  field: string;
+  value: GridValue;
+}
+
+interface GroupLabelProps {
+  group: GridGroup;
+  render: CellRenderer | undefined;
+}
+
+function GroupText({ group, render }: GroupLabelProps) {
+  if (render) {
+    return null;
+  }
+  return <bdi className="qg-group-label">{group.label}</bdi>;
+}
+
+// The cell sits beside the toggle, never inside it, because an application's cell may hold a link or a button.
+function GroupCellValue({ group, render }: GroupLabelProps) {
+  if (!group.cell || !render) {
+    return null;
+  }
+  const { field, value } = group.cell;
+  return (
+    <bdi className="qg-group-label" data-group-value={group.key}>
+      {render(value, { [field]: value })}
+    </bdi>
+  );
 }
 
 interface GridReorder {
@@ -813,6 +846,7 @@ function GroupHeaderRow({ handle, item, start, group, layout }: GroupRowProps) {
   const { props } = useDataGrid();
   const format = useFormat();
   const byKey = new Map(group.totals.map((cell) => [cell.field.key, cell]));
+  const render = group.cell ? props.cells?.[group.cell.field] : undefined;
   return (
     <div
       ref={(el) => handle.api.virtual.measure(item, el)}
@@ -842,8 +876,9 @@ function GroupHeaderRow({ handle, item, start, group, layout }: GroupRowProps) {
           onClick={() => props.onGroupToggle?.(group.key)}
         >
           <GroupChevron expanded={group.expanded} />
-          <bdi className="qg-group-label">{group.label}</bdi>
+          <GroupText group={group} render={render} />
         </Button>
+        <GroupCellValue group={group} render={render} />
         <bdi className="qg-group-count" data-group-count={group.key}>
           {format("group-count", { count: group.count })}
         </bdi>
@@ -1610,8 +1645,6 @@ function DataGridToolbar({ children }: DataGridToolbarProps) {
 
 function DataGridStatus() {
   const { props, rows, handle } = useDataGrid();
-  const format = useFormat();
-  const none = (value: string) => (value === "none" ? format("none") : value);
   return usePart(
     handle,
     "status",
@@ -1622,27 +1655,27 @@ function DataGridStatus() {
         children: (status: SheetStatus) => (
           <>
             <span className="qg-status-feed">
-              <LoadedText
+              <LoadedStatus
                 rows={rows}
                 loading={props.loading}
                 pages={props.pages}
                 error={props.error}
               />
-              <FeedError rows={rows} error={props.error} />
+              <FeedError
+                rows={rows}
+                error={props.error}
+                onRetry={props.onRetry}
+              />
               <FeedProgress />
               <ReorderError />
             </span>
-            <span className="qg-status-sheet">
-              <bdi data-status="selected" data-value={status.selectedCount}>
-                {format("selected", { count: status.selectedCount })}
-              </bdi>
-              <bdi data-status="active" data-value={status.active}>
-                {format("active-cell", { cell: none(status.active) })}
-              </bdi>
-              <bdi data-status="range" data-value={status.range}>
-                {format("cell-range", { range: none(status.range) })}
-              </bdi>
-            </span>
+            <span
+              data-status="selected"
+              data-value={status.selectedCount}
+              hidden
+            />
+            <span data-status="active" data-value={status.active} hidden />
+            <span data-status="range" data-value={status.range} hidden />
             <pre data-status="copied" hidden>
               {status.copied}
             </pre>
@@ -2023,18 +2056,28 @@ function listGroupTotals(
   }));
 }
 
+function toGroupCell(
+  field: BaseFieldDef | null,
+  header: GroupHeader,
+): GroupCell | null {
+  if (
+    !field ||
+    header.label !== null ||
+    (field.nullable && header.value === BLANK_GROUP)
+  ) {
+    return null;
+  }
+  return { field: field.key, value: toWireValue(field, header.value) };
+}
+
 function toGridGroup(group: GroupNode, context: GroupFormat): GridGroup {
   const { format, view } = context;
   const status = toGroupStatus(group, context);
-  const { depth } = status;
+  const field = context.fields[status.depth] ?? null;
   return {
     ...status,
-    label: formatGroupLabel(
-      format,
-      context.fields[depth] ?? null,
-      group.header,
-      view,
-    ),
+    label: formatGroupLabel(format, field, group.header, view),
+    cell: toGroupCell(field, group.header),
     count: group.header.count,
     totals: listGroupTotals(group.header, context.totals),
     expanded: group.expanded,

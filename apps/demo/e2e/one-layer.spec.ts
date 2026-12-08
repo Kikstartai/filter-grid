@@ -87,7 +87,7 @@ test.describe("the one component layer, driven by hand", () => {
     const first = new URL(page.url()).searchParams.get("sort") ?? "";
     const direction = first.endsWith("asc") ? "asc" : "desc";
     const opposite = direction === "asc" ? "desc" : "asc";
-    await expect(loaded(page)).toBeVisible();
+    await expect(loaded(page)).toBeAttached();
     await expect
       .poll(async () => isSortedBy(await readTotals(page), direction))
       .toBe(true);

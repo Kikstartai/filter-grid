@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { countValue, expect, loaded, openGrid, test } from "./fixtures";
+import { countValue, expect, openGrid, test } from "./fixtures";
 
 const guide = (page: Page) => page.locator("[data-feature-guide]");
 const tab = (page: Page, name: string) =>
@@ -62,7 +62,6 @@ test.describe("localized page", () => {
     await expect(countValue(page)).toContainText("400 rye");
     await expect(header(page, "priority")).toContainText("Prioriteit");
     await expect(page.locator("[data-export]")).toHaveText("Voer CSV uit");
-    await expect(loaded(page)).toContainText("400 rye gelaai");
     await expect(page.locator(".qg-row").first()).toContainText("Nee");
   });
 

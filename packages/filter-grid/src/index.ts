@@ -450,6 +450,7 @@ export {
 } from "./model/query-validate.ts";
 export {
   canLoadMore,
+  canRetry,
   createRowStore,
   DEFAULT_PAGE_SIZE,
   patchSavedRows,

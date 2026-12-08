@@ -27,26 +27,40 @@ import {
   useGridLayout,
   useRowsState,
 } from "../provider/filter-grid-hooks.ts";
-import { CardDetails, CardValue } from "./card-list.tsx";
+import {
+  CardDetails,
+  CardValue,
+  NO_CELLS,
+  type GridCard,
+} from "./card-list.tsx";
 import {
   FeedError,
   FeedNotice,
   isWindowBlank,
-  LoadedText,
+  LoadedStatus,
 } from "./feed-notice.tsx";
 import type { GridCells } from "./fields.ts";
 import { useLoadNearEnd } from "./load-near-end.ts";
 import { useFormat } from "./messages.tsx";
 import { toRowWindow } from "./use-grid-feed.ts";
 
-const NO_CELLS: GridCells = {};
-
-export interface PagedListProps {
+interface PagedListBaseProps {
   cells?: GridCells;
   titleField: string;
-  badgeField?: string;
   maxColumns?: number;
 }
+
+interface DefaultPagedListProps extends PagedListBaseProps {
+  card?: undefined;
+  badgeField: string;
+}
+
+interface CustomPagedListProps extends PagedListBaseProps {
+  card: GridCard;
+  badgeField?: string;
+}
+
+export type PagedListProps = DefaultPagedListProps | CustomPagedListProps;
 
 interface PagedCardProps {
   row: GridRow;
@@ -81,6 +95,25 @@ function PagedCard({ row, title, badge, details, cells }: PagedCardProps) {
         <PagedCardBadge row={row} badge={badge} cells={cells} />
       </div>
       <CardDetails row={row} fields={details} cells={cells} />
+    </article>
+  );
+}
+
+interface PagedCardChoiceProps extends PagedCardProps {
+  card: GridCard | undefined;
+}
+
+function PagedCardChoice({ card: AppCard, ...props }: PagedCardChoiceProps) {
+  if (!AppCard) {
+    return <PagedCard {...props} />;
+  }
+  const { row, title, cells } = props;
+  return (
+    <article className="qg-card qg-card-custom">
+      <AppCard
+        row={row}
+        title={<CardValue field={title} row={row} cells={cells} />}
+      />
     </article>
   );
 }
@@ -168,6 +201,7 @@ export function PagedList({
   badgeField,
   maxColumns,
   cells,
+  card,
 }: PagedListProps) {
   const { def, urlPrefix } = useFilterGridMeta();
   const { loadMore, retryMore } = useFilterGridActions();
@@ -176,7 +210,7 @@ export function PagedList({
   const layout = useGridLayout();
   const { query } = useFilterGridState();
   const nextHref = toNextHref({ query, urlPrefix, state, layout });
-  const feed = toRowWindow(state, loadMore, formatGridProblem);
+  const feed = toRowWindow(state, loadMore, formatGridProblem, retryMore);
   const more = useRef<HTMLDivElement | null>(null);
   useLoadNearEnd(more, canLoadMore(state) ? state.pages : null, loadMore);
   const { rows, hasNext } = feed;
@@ -194,7 +228,7 @@ export function PagedList({
   return (
     <section className="qg-paged-list" data-part="paged-list">
       <div className="qg-status">
-        <LoadedText
+        <LoadedStatus
           rows={rows}
           loading={feed.loading}
           pages={feed.pages}
@@ -209,7 +243,8 @@ export function PagedList({
       >
         {rows.map((row) => (
           <li key={readRowKey({ key: keyField }, row)}>
-            <PagedCard
+            <PagedCardChoice
+              card={card}
               row={row}
               title={title}
               badge={badge}
@@ -223,7 +258,7 @@ export function PagedList({
         hasNext={hasNext}
         loading={feed.loading}
         nextHref={nextHref}
-        onLoadMore={feed.error ? retryMore : loadMore}
+        onLoadMore={feed.onRetry ?? loadMore}
         ref={more}
       />
     </section>

@@ -13,7 +13,6 @@ export {
   formatBoolean,
   formatCell,
   formatChip,
-  formatLoaded,
   formatOpLabel,
   formatPeriod,
   formatPill,

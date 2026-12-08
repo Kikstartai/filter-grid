@@ -1,6 +1,6 @@
 # filter-grid design
 
-filter-grid composes a data grid, its filters and three layouts (table, list, board) around one observable query store. It does not own data access: the application gives it rows, or functions that fetch them. This document is the current design, as short rules. The README says how to use it.
+filter-grid composes a data grid, its filters and three layouts (table, list, board) from UI SDK's behaviours. It does not own data access: the application gives it rows, or functions that fetch them. This document is the current design, as short rules. The README says how to use it.
 
 ## Principles
 

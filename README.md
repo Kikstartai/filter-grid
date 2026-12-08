@@ -1,6 +1,6 @@
 # filter-grid
 
-A composable data grid with filters, in three layouts (table, list and board), built on [UI SDK](https://ui-sdk.dev). The grid, its filters and its layouts are separate parts around one observable query store. The library does not own your data: a client grid is given rows and does everything in memory; a server grid is given your functions and calls them.
+A composable data grid with filters, in three layouts (table, list and board), built on [UI SDK](https://ui-sdk.dev). The library does not own your data: a client grid is given rows and does everything in memory; a server grid is given your functions and calls them.
 
 Live demo: https://query-grid.vercel.app
 

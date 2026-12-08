@@ -110,6 +110,16 @@ export const TASKS_GRID_DEF: BaseGridDef = {
     "id",
   ],
   groups: ["status", "team", "priority", "assignee", "blocked"],
+  views: [
+    {
+      id: "high-open",
+      label: "High-priority tasks still waiting for work or review",
+      filters: [
+        { field: "priority", op: "in", values: ["high"] },
+        { field: "status", op: "in", values: ["todo", "doing", "review"] },
+      ],
+    },
+  ],
   fields: [
     {
       key: "number",

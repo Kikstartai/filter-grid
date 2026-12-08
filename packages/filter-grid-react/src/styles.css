@@ -1148,6 +1148,12 @@
   display: inline-flex;
   align-items: center;
   gap: calc(var(--ui-spacing) * 1.5);
+  max-inline-size: 100%;
+  block-size: auto;
+  min-block-size: calc(var(--ui-spacing) * 8);
+  padding-block: calc(var(--ui-spacing) * 1);
+  text-align: start;
+  white-space: normal;
 }
 
 :where(.qg-saved-views-applied) {
@@ -1182,6 +1188,11 @@
   flex: 1;
   justify-content: flex-start;
   min-inline-size: 0;
+  block-size: auto;
+  min-block-size: calc(var(--ui-spacing) * 8);
+  padding-block: calc(var(--ui-spacing) * 1);
+  text-align: start;
+  white-space: normal;
 }
 
 :where(.qg-saved-view-apply[aria-pressed="true"]) {

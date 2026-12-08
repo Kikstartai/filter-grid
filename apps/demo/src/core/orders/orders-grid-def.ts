@@ -188,6 +188,19 @@ export const ORDERS_GRID_DEF = {
   reorderField: "rank",
   totalFields: ["total", "item_count"],
   searchFields: ["customer_name", "order_number"],
+  views: [
+    {
+      id: "unassigned",
+      label: "Unassigned",
+      filters: [{ field: "assignee", op: "blank" }],
+    },
+    {
+      id: "large",
+      label: "Large orders",
+      filters: [{ field: "total", op: "gte", value: "50000" }],
+      sort: [{ field: "total", direction: "desc" }],
+    },
+  ],
   panel: [
     {
       fields: [

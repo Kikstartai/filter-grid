@@ -1,6 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 
-import { expect, open, openGrid, test, total } from "./fixtures";
+import { expect, open, openGrid, search, test, total } from "./fixtures";
 
 const WIDTHS = [1500, 800, 375];
 
@@ -78,6 +78,46 @@ for (const width of WIDTHS) {
       await expect(sum).toHaveText(/\d/);
       await sum.scrollIntoViewIfNeeded();
       await expectWhole(page, sum, "the total's sum");
+    });
+
+    test("a long preset label, applied and Modified, reads whole in the Views trigger and panel", async ({
+      page,
+    }) => {
+      await openGrid(page, "/memory");
+      const trigger = page.locator("[data-part=saved-views-trigger]");
+      await trigger.click();
+      const label = "High-priority tasks still waiting for work or review";
+      const apply = page.locator(
+        `[data-preset-view="${label}"] [data-preset-apply]`,
+      );
+      await apply.click();
+      await expect(apply).toHaveAttribute("aria-pressed", "true");
+      await expectWhole(page, apply, "a preset's apply button");
+      await page.keyboard.press("Escape");
+      await search(page, "report");
+      const badge = trigger.locator("[data-view-modified]");
+      await expect(badge).toBeVisible();
+      await expect(trigger.locator("[data-view-applied]")).toHaveText(label);
+      await expectWhole(page, trigger, "the Views trigger");
+      const overlap = await trigger.evaluate((element) => {
+        const boxes = [...element.children].map((child) =>
+          child.getBoundingClientRect(),
+        );
+        return boxes.some((a, at) =>
+          boxes
+            .slice(at + 1)
+            .some(
+              (b) =>
+                a.left < b.right - 1 &&
+                b.left < a.right - 1 &&
+                a.top < b.bottom - 1 &&
+                b.top < a.bottom - 1,
+            ),
+        );
+      });
+      expect(overlap).toBe(false);
+      await trigger.click();
+      await expectWhole(page, apply, "a modified preset's apply button");
     });
 
     test("each lane's label and count sit side by side, whole", async ({

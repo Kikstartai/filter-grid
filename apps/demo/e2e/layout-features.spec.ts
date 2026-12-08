@@ -56,7 +56,10 @@ test.describe("row features in the card list", () => {
     await expect(checks.nth(2)).toHaveAttribute("aria-checked", "true");
     await bar.locator("[data-bulk-action]").click();
     await page.locator("[data-bulk-archive]").click();
-    await expect(note(page)).toHaveText("Archived 4 rows by id");
+    const demo = page.locator("[data-demo-action]");
+    await expect(demo).toContainText("This is a demo action");
+    await expect(demo).toContainText("4 rows by id");
+    await demo.getByRole("button", { name: "OK" }).click();
     await expect(bar).toBeHidden();
   });
 
@@ -135,7 +138,10 @@ test.describe("row features in the lanes", () => {
     await expect(bar.locator("[data-selection=rows]")).toHaveText("2 selected");
     await bar.locator("[data-bulk-action]").click();
     await page.locator("[data-bulk-archive]").click();
-    await expect(note(page)).toHaveText("Archived 2 rows by id");
+    const demo = page.locator("[data-demo-action]");
+    await expect(demo).toContainText("This is a demo action");
+    await expect(demo).toContainText("2 rows by id");
+    await demo.getByRole("button", { name: "OK" }).click();
     await laneCards(page, "doing").first().locator("[data-row-open]").click();
     await expect(note(page)).toHaveText(/^Opened /);
     const card = laneCards(page, "review").first();

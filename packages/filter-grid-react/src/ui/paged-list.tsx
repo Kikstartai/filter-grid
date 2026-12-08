@@ -1,7 +1,7 @@
 "use client";
 
 import { Button } from "@ui-sdk/react/button";
-import type { MouseEvent } from "react";
+import { useRef, type MouseEvent, type RefObject } from "react";
 
 import {
   getField,
@@ -34,6 +34,7 @@ import {
   LoadedText,
 } from "./feed-notice.tsx";
 import type { GridCells } from "./fields.ts";
+import { toNearEndKey, useLoadNearEnd } from "./load-near-end.ts";
 import { useFormat } from "./messages.tsx";
 import { toRowWindow } from "./use-grid-feed.ts";
 
@@ -88,15 +89,22 @@ interface LoadMoreProps {
   loading: boolean;
   nextHref: string | null;
   onLoadMore: () => void;
+  ref: RefObject<HTMLDivElement | null>;
 }
 
-function LoadMore({ hasNext, loading, nextHref, onLoadMore }: LoadMoreProps) {
+function LoadMore({
+  hasNext,
+  loading,
+  nextHref,
+  onLoadMore,
+  ref,
+}: LoadMoreProps) {
   const format = useFormat();
   if (!hasNext || nextHref === null) {
     return null;
   }
   return (
-    <div className="qg-paged-more">
+    <div className="qg-paged-more" ref={ref}>
       <Button
         data-load-more
         render={<a href={nextHref} rel="next" />}
@@ -168,6 +176,8 @@ export function PagedList({
   const { query } = useFilterGridState();
   const nextHref = toNextHref({ query, urlPrefix, state, layout });
   const feed = toRowWindow(state, loadMore, formatGridProblem);
+  const more = useRef<HTMLDivElement | null>(null);
+  useLoadNearEnd(more, toNearEndKey(state), loadMore);
   const { rows, hasNext } = feed;
   const keyField = resolveKeyField(def);
   const title = getField(def, titleField);
@@ -213,6 +223,7 @@ export function PagedList({
         loading={feed.loading}
         nextHref={nextHref}
         onLoadMore={loadMore}
+        ref={more}
       />
     </section>
   );

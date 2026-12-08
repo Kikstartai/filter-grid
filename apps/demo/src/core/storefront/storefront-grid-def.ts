@@ -1,7 +1,7 @@
 import type { BaseGridDef, FieldOption } from "@kikstart/filter-grid";
 
 export const STOREFRONT_RELATION = "catalog_products";
-export const STOREFRONT_PAGE_SIZE = 24;
+export const STOREFRONT_PAGE_SIZE = 48;
 
 const CATEGORIES: FieldOption[] = [
   { value: "lighting", label: "Lighting" },

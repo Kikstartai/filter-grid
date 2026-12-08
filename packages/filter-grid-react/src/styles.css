@@ -1479,7 +1479,8 @@
   overflow-y: auto;
 }
 
-:where(.qg-choice-list, .qg-periods) {
+:where(.qg-popover-filter, .qg-sidebar-section)
+  :where(.qg-choice-list, .qg-periods) {
   padding: 0;
   border-style: none;
   background: none;

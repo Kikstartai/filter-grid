@@ -46,7 +46,9 @@ describe("the paged list on the server", () => {
     const link = html.match(/<a[^>]*rel="next"[^>]*>/)?.[0] ?? "";
     expect(link).toContain('href="?shop.f.status.in=open&amp;shop.cursor=abc"');
     expect(html).toContain("Load more");
-    expect(html).toContain("2 rows loaded in 1 keyset page");
+    expect(html).toContain(
+      'data-status="loaded" data-value="2" data-pages="1"',
+    );
   });
 
   test("the last page has no next link", () => {

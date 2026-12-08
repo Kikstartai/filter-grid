@@ -37,7 +37,7 @@ import {
   FeedError,
   FeedNotice,
   isWindowBlank,
-  LoadedText,
+  LoadedStatus,
 } from "./feed-notice.tsx";
 import type { GridCells } from "./fields.ts";
 import { useLoadNearEnd } from "./load-near-end.ts";
@@ -228,7 +228,7 @@ export function PagedList({
   return (
     <section className="qg-paged-list" data-part="paged-list">
       <div className="qg-status">
-        <LoadedText
+        <LoadedStatus
           rows={rows}
           loading={feed.loading}
           pages={feed.pages}

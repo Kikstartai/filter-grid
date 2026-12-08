@@ -48,7 +48,7 @@ What filter-grid does for a user, one sentence per feature, in the order AG Grid
 
 **Output, state and access**
 
-- **Status bar.** The table reports the rows loaded and any load error, and the count of matching rows sits wherever the application places it.
+- **Status bar.** The table, list and paged list report a load error and the next page loading, and nothing else; the count of matching rows sits wherever the application places it.
 - **CSV export.** Export downloads the whole filtered, sorted result in the visible columns as a spreadsheet-safe CSV file, not just the rows loaded.
 - **Grid state and saved views.** Filters, search, sort, grouping, layout and the open row live in the URL, so a link shares the grid as it is and Back undoes the last change, and users can save, rename and reapply named views. A grid def can also list preset views (`views`: a label with filters, sort and search) as plain data, shown read-only above the user's own.
 - **Keyboard navigation and accessibility.** Every cell, menu, move and resize works from the keyboard, a range of cells copies as tab-separated text, and controls are labelled for screen readers, an unavailable one saying why.

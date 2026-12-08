@@ -1,6 +1,5 @@
 "use client";
 
-import { formatLoaded } from "@kikstart/filter-grid/messages";
 import { Button } from "@ui-sdk/react/button";
 import type { RowWindow } from "./fields.ts";
 import { LoadingDots } from "./loading-dots.tsx";
@@ -45,10 +44,17 @@ function isWindowPending(props: Pick<RowWindow, "loading" | "pages">): boolean {
   return props.loading || props.pages === 0;
 }
 
-type LoadedTextProps = Pick<RowWindow, "rows" | "loading" | "pages" | "error">;
+type LoadedStatusProps = Pick<
+  RowWindow,
+  "rows" | "loading" | "pages" | "error"
+>;
 
-export function LoadedText({ rows, loading, pages, error }: LoadedTextProps) {
-  const format = useFormat();
+export function LoadedStatus({
+  rows,
+  loading,
+  pages,
+  error,
+}: LoadedStatusProps) {
   if (error) {
     return null;
   }
@@ -56,9 +62,12 @@ export function LoadedText({ rows, loading, pages, error }: LoadedTextProps) {
     return null;
   }
   return (
-    <bdi data-status="loaded" data-value={rows.length}>
-      {formatLoaded(format, rows.length, pages)}
-    </bdi>
+    <span
+      data-status="loaded"
+      data-value={rows.length}
+      data-pages={pages}
+      hidden
+    />
   );
 }
 

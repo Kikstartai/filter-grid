@@ -2,8 +2,6 @@
   "loading": "Laai…",
   "no-rows": "Geen rye pas nie.",
   "rows": "{count, plural, one {# ry} other {# rye}}",
-  "loaded": "{rows} gelaai",
-  "loaded-in-pages": "{rows} gelaai in {pages, plural, one {# keyset-bladsy} other {# keyset-bladsye}}",
   "layout": "Uitleg",
   "count-unavailable": "Telling nie beskikbaar nie",
   "counting": "Tel…",

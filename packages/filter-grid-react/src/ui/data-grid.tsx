@@ -96,7 +96,7 @@ import {
   FeedError,
   FeedNotice,
   isWindowBlank,
-  LoadedText,
+  LoadedStatus,
 } from "./feed-notice.tsx";
 import type { CellRenderer, GridCells, RowWindow } from "./fields.ts";
 import {
@@ -1640,7 +1640,7 @@ function DataGridStatus() {
         children: (status: SheetStatus) => (
           <>
             <span className="qg-status-feed">
-              <LoadedText
+              <LoadedStatus
                 rows={rows}
                 loading={props.loading}
                 pages={props.pages}

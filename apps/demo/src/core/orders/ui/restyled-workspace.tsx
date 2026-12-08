@@ -66,11 +66,6 @@ export function RestyledWorkspace({ searchParams }: RestyledWorkspaceProps) {
           <h1>Orders, restyled</h1>
         </div>
       </header>
-      <p className="workspace-note">
-        The same parts as the grid route. One short stylesheet repoints UI
-        SDK&apos;s <code>--ui-*</code> tokens and adds three grid rules; nothing
-        in the package changed.
-      </p>
       <Suspense fallback={<RestyledSkeleton />}>
         <RestyledGrid searchParams={searchParams} />
       </Suspense>

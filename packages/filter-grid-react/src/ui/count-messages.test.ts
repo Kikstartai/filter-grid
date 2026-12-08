@@ -3,7 +3,6 @@ import { describe, expect, test } from "bun:test";
 import {
   formatMessage,
   formatProblem,
-  formatLoaded,
   formatRows,
   type Format,
 } from "@kikstart/filter-grid/messages";
@@ -16,12 +15,10 @@ function problem(code: string, params: Record<string, string | number>) {
 }
 
 describe("every sentence that carries a count agrees with it", () => {
-  test("the row count and the loaded rows and pages", () => {
+  test("the row count", () => {
     expect(formatRows(format, 1)).toBe("1 row");
     expect(formatRows(format, 3)).toBe("3 rows");
     expect(formatRows(format, 20_000)).toBe("20,000 rows");
-    expect(formatLoaded(format, 1, 1)).toBe("1 row loaded in 1 keyset page");
-    expect(formatLoaded(format, 3, 3)).toBe("3 rows loaded in 3 keyset pages");
   });
 
   test("the selection", () => {

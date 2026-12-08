@@ -46,7 +46,6 @@ async function LocalizedGrid({
       <WorkspaceHead title={language.title}>
         <LanguageNav language={language} />
       </WorkspaceHead>
-      <p className="workspace-note">{language.note}</p>
       <WorkspaceParts layouts={listLayouts(language)}>
         <LocalizedLayouts def={def} />
       </WorkspaceParts>
@@ -104,7 +103,6 @@ export function LocalizedWorkspace({
               <SkeletonHead title={language.title}>
                 <LanguageNav language={language} />
               </SkeletonHead>
-              <p className="workspace-note">{language.note}</p>
               <WorkspaceSkeleton
                 def={def}
                 capabilities={listGridCapabilities(def, true)}

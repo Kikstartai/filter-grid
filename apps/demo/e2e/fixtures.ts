@@ -101,7 +101,7 @@ export async function open(page: Page, path: string) {
 
 export async function openGrid(page: Page, path: string) {
   await open(page, path);
-  await expect(loaded(page)).toBeVisible();
+  await expect(loaded(page)).toBeAttached();
 }
 
 export const pills = (page: Page) => page.locator("[data-part=filter-pills]");

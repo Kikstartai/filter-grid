@@ -102,7 +102,7 @@ test.describe("the redesign's journeys on /orders", () => {
       await openGrid(page, "/orders");
       await page.waitForLoadState("networkidle");
       await timeOutFilter(page, "note");
-      await expect(page.locator("[data-status=loaded]")).toBeVisible();
+      await expect(page.locator("[data-status=loaded]")).toBeAttached();
       await expect(page.locator("[data-count]")).toBeVisible();
       const panel = await openFilter(page, "note");
       const note = panel.locator('[data-filter="note.value"]');

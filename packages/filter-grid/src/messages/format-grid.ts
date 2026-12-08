@@ -92,18 +92,6 @@ export function formatRows(format: Format, count: number): string {
   return format("rows", { count });
 }
 
-export function formatLoaded(
-  format: Format,
-  rows: number,
-  pages: number | undefined,
-): string {
-  const text = formatRows(format, rows);
-  if (pages === undefined) {
-    return format("loaded", { rows: text });
-  }
-  return format("loaded-in-pages", { rows: text, pages });
-}
-
 export function formatSortLabel(
   format: Format,
   def: BaseGridDef,

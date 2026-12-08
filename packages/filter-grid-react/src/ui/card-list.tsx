@@ -32,7 +32,7 @@ import {
   FeedError,
   FeedNotice,
   isWindowBlank,
-  LoadedText,
+  LoadedStatus,
 } from "./feed-notice.tsx";
 import type { GridCells } from "./fields.ts";
 import { useFormat, useValueFormat } from "./messages.tsx";
@@ -429,7 +429,7 @@ export function CardList(host: CardListProps) {
   return (
     <div className="qg-list" data-part="list" style={FILL_COLUMN_STYLE}>
       <div className="qg-status">
-        <LoadedText
+        <LoadedStatus
           rows={rows}
           loading={props.loading}
           pages={props.pages}

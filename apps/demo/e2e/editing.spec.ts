@@ -656,9 +656,6 @@ async function clipped(page: Page, selector: string): Promise<string[]> {
 }
 
 async function expectStatusWhole(page: Page) {
-  const status = page.locator("[data-part=grid-status]");
-  await expect(status).toContainText("120 rows");
-  await expect(status).toContainText("loaded");
   expect(await clipped(page, "[data-part=grid-status]")).toEqual([]);
   expect(await clipped(page, ".editing-aside")).toEqual([]);
 }

@@ -73,10 +73,6 @@ export function OrdersPart({ part, searchParams }: OrdersPartProps) {
   return (
     <div className="part-page" data-solo-part={part}>
       <SiteBrand />
-      <p className="part-intro">
-        The <code>{part}</code> part mounted alone. It reads and writes the
-        shared query state shown below, and the URL.
-      </p>
       <Suspense fallback={<OrdersPartSkeleton />}>
         <OrdersPartGrid part={part} searchParams={searchParams} />
       </Suspense>

@@ -1822,7 +1822,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: calc(var(--ui-spacing) * 3);
+  gap: var(--ui-spacing) calc(var(--ui-spacing) * 3);
   margin-inline-start: auto;
 }
 

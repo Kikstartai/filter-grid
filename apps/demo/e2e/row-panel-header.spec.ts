@@ -14,7 +14,8 @@ const button = (page: Page, name: string) =>
 interface Look {
   border: number;
   background: string;
-  outline: string;
+  outlineStyle: string;
+  outlineWidth: number;
 }
 
 function look(page: Page, name: string): Promise<Look> {
@@ -27,7 +28,8 @@ function look(page: Page, name: string): Promise<Look> {
         parseFloat(style.borderBottomWidth) +
         parseFloat(style.borderLeftWidth),
       background: style.backgroundColor,
-      outline: `${style.outlineStyle} ${style.outlineWidth}`,
+      outlineStyle: style.outlineStyle,
+      outlineWidth: parseFloat(style.outlineWidth),
     };
   });
 }
@@ -136,7 +138,9 @@ test.describe("the row panel's header on /editing", () => {
     for (const name of ["edit", ...ICONS]) {
       await page.keyboard.press("Tab");
       expect(await focusedHook(page)).toBe(name);
-      expect((await look(page, name)).outline).not.toMatch(/^none|\b0px$/);
+      const ring = await look(page, name);
+      expect(ring.outlineStyle, name).not.toBe("none");
+      expect(ring.outlineWidth, name).toBeGreaterThan(0);
     }
     await page.keyboard.press("Shift+Tab");
     await page.keyboard.press("Shift+Tab");
@@ -170,15 +174,13 @@ test.describe("the row panel's header on /editing", () => {
   }) => {
     await openRow(page, "/editing?layout=table", 1);
     const steps = header(page).locator(".qg-row-panel-steps [data-row-panel]");
-    const window = header(page).locator(
-      ".qg-row-panel-window [data-row-panel]",
-    );
+    const group = header(page).locator(".qg-row-panel-window [data-row-panel]");
     await expect(steps).toHaveCount(2);
     expect(
       await steps.evaluateAll((els) => els.map((el) => el.dataset.rowPanel)),
     ).toEqual(["previous", "next"]);
     expect(
-      await window.evaluateAll((els) => els.map((el) => el.dataset.rowPanel)),
+      await group.evaluateAll((els) => els.map((el) => el.dataset.rowPanel)),
     ).toEqual(["expand", "close"]);
     const box = async (name: string) =>
       (await button(page, name).boundingBox())!;
@@ -207,11 +209,11 @@ test.describe("the row panel's header on /editing", () => {
     await page.setViewportSize({ width: 375, height: 812 });
     await openRow(page, "/editing?layout=table", 0);
     await expect(button(page, "expand")).toBeHidden();
-    const window = header(page).locator(
+    const group = header(page).locator(
       ".qg-row-panel-window [data-row-panel]:not([hidden])",
     );
     expect(
-      await window.evaluateAll((els) => els.map((el) => el.dataset.rowPanel)),
+      await group.evaluateAll((els) => els.map((el) => el.dataset.rowPanel)),
     ).toEqual(["close"]);
     for (const name of ["edit", "previous", "next", "close"]) {
       await expect(button(page, name)).toBeVisible();

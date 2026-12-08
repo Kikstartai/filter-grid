@@ -65,14 +65,12 @@ function BulkAction({ def }: BulkActionProps) {
       >
         <AlertDialogBackdrop />
         <AlertDialogContent data-demo-action>
-          <div data-slot="stack">
-            <AlertDialogTitle>This is a demo action</AlertDialogTitle>
-            <AlertDialogDescription>
-              Nothing was archived. An application would archive {target} here;
-              the demo only clears the selection.
-            </AlertDialogDescription>
-          </div>
-          <div data-slot="row">
+          <AlertDialogTitle>This is a demo action</AlertDialogTitle>
+          <AlertDialogDescription>
+            Nothing was archived. An application would archive {target} here;
+            the demo only clears the selection.
+          </AlertDialogDescription>
+          <div>
             <AlertDialogClose data-variant="solid">OK</AlertDialogClose>
           </div>
         </AlertDialogContent>

@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { center, expect, open, sortButton, test } from "./fixtures";
 
 const BOARD = "/orders?layout=board&f.channel.in=phone";
+const STATIC_BOARD = "/memory?layout=board";
 const LANES = [
   "completed",
   "shipped",
@@ -28,7 +29,7 @@ const listClosed = (page: Page) =>
       elements.map((element) => (element as HTMLElement).dataset.column),
     );
 
-test("journey 2: a hard reload of a board address never paints the table frame", async ({
+test("journey 2: a hard reload of a static page's board address never paints the table frame", async ({
   page,
 }) => {
   await page.addInitScript(() => {
@@ -48,7 +49,7 @@ test("journey 2: a hard reload of a board address never paints the table frame",
         seen.push("table selected");
       }
       const frame = getComputedStyle(document.documentElement)
-        .getPropertyValue("--qg-orders--frame")
+        .getPropertyValue("--qg-tasks--frame")
         .trim();
       if (frame === "none" && !seen.includes("frame variable")) {
         seen.push("frame variable");
@@ -65,9 +66,10 @@ test("journey 2: a hard reload of a board address never paints the table frame",
     };
     requestAnimationFrame(frame);
   });
-  await openBoard(page);
+  await open(page, STATIC_BOARD);
+  await expect(page.locator("[data-column]").first()).toBeVisible();
   await page.reload();
-  await expect(page.locator("[data-column]")).toHaveCount(LANES.length);
+  await expect(page.locator("[data-card]").first()).toBeVisible();
   const seen = await page.evaluate(
     () => (window as unknown as { tableSeen: string[] }).tableSeen,
   );
@@ -75,7 +77,7 @@ test("journey 2: a hard reload of a board address never paints the table frame",
   expect(
     await page.evaluate(() =>
       getComputedStyle(document.documentElement).getPropertyValue(
-        "--qg-orders--frame",
+        "--qg-tasks--frame",
       ),
     ),
   ).toBe("");
@@ -84,15 +86,23 @@ test("journey 2: a hard reload of a board address never paints the table frame",
 test("journey 2: the static HTML of a board address carries the script that reads the layout before the first paint", async ({
   request,
 }) => {
-  const html = await (await request.get(BOARD)).text();
+  const html = await (await request.get(STATIC_BOARD)).text();
   const script = html.indexOf("data-filter-grid=");
   expect(script).toBeGreaterThan(0);
   expect(script).toBeLessThan(html.indexOf('data-part="grid"'));
   expect(html).toContain("&quot;layoutName&quot;:&quot;layout&quot;");
   expect(html).toContain("listPendingVariables");
-  expect(html).toMatch(/data-pending-layout[^>]*--qg-orders--pending, none/);
-  expect(html).toMatch(/data-part="grid"[^>]*--qg-orders--frame, flex/);
-  expect(html).toMatch(/data-part="layout-switch"[^>]*--qg-orders--switch/);
+  expect(html).toMatch(/data-pending-layout[^>]*--qg-tasks--pending, none/);
+  expect(html).toMatch(/data-part="grid"[^>]*--qg-tasks--frame, flex/);
+  expect(html).toMatch(/data-part="layout-switch"[^>]*--qg-tasks--switch/);
+});
+
+test("journey 2: a page that renders from its address serves the board selected, with no table frame", async ({
+  request,
+}) => {
+  const html = await (await request.get(BOARD)).text();
+  expect(html).toMatch(/data-layout="board"[^>]*aria-checked="true"/);
+  expect(html).not.toContain('data-part="grid"');
 });
 
 test("journey 3: the board in its manual order has no Sort button, and the table has it back", async ({

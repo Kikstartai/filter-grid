@@ -3,7 +3,10 @@ import { renderToString } from "react-dom/server";
 
 import type { BaseGridDef } from "@kikstart/filter-grid";
 
-import { StaticFilterGridProvider } from "../provider/filter-grid-provider.tsx";
+import {
+  FilterGridProvider,
+  StaticFilterGridProvider,
+} from "../provider/filter-grid-provider.tsx";
 import { DataGrid } from "./data-grid.tsx";
 import { TEST_GRID_DEF, TEST_ROWS } from "./fields.fixture.ts";
 import { warnMissingNonce } from "./layout-script.tsx";
@@ -45,6 +48,58 @@ describe("the server's grid HTML", () => {
     const script = html.indexOf('<script nonce="abc" data-filter-grid=');
     expect(script).toBeGreaterThan(-1);
     expect(script).toBeLessThan(html.indexOf('data-part="grid-header"'));
+  });
+});
+
+function readPlan(html: string) {
+  const data = /data-filter-grid="([^"]*)"/.exec(html)?.[1] ?? "";
+  return JSON.parse(data.replaceAll("&quot;", '"').replaceAll("&amp;", "&"));
+}
+
+const NO_STORE = {
+  load: () => Promise.resolve(null),
+  save: () => Promise.resolve(),
+};
+
+describe("the layout named in the address", () => {
+  test("the script reads the grid's own layout key, with its prefix and default, even with no saved layout part", () => {
+    const html = renderToString(
+      <FilterGridProvider
+        def={TEST_GRID_DEF}
+        rows={TEST_ROWS}
+        urlPrefix="a"
+        defaultLayout="list"
+        columnPersistence={NO_STORE}
+        sidebarPersistence={NO_STORE}
+        rowPanelPersistence={NO_STORE}
+      >
+        <DataGrid />
+      </FilterGridProvider>,
+    );
+    const plan = readPlan(html);
+    expect(plan.parts).toEqual([]);
+    expect(plan.url).toMatchObject({
+      layoutName: "a.layout",
+      defaultLayout: "list",
+      layouts: ["table", "list", "board"],
+    });
+  });
+
+  test("a static grid's address is the application's, so its script reads none", () => {
+    expect(readPlan(renderGrid()).url).toBeNull();
+  });
+
+  test("the table's frame gives way to a placeholder while the script has seen another layout", () => {
+    const html = renderGrid();
+    expect(html).toMatch(
+      /data-pending-layout[^>]*style="display:var\(--qg-things--pending, none\)"/,
+    );
+    expect(html).toMatch(
+      /data-part="grid"[^>]*style="[^"]*display:var\(--qg-things--frame, flex\)/,
+    );
+    expect(html.indexOf("data-pending-layout")).toBeLessThan(
+      html.indexOf('data-part="grid"'),
+    );
   });
 });
 

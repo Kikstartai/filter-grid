@@ -389,6 +389,26 @@ describe("each component mounts inside the provider", () => {
     expect(html).toContain('data-part="sort-button"');
   });
 
+  test("the Sort button is absent on a board in manual order, and present in the table and the list", () => {
+    const def: BaseGridDef = {
+      ...TEST_GRID_DEF,
+      sorts: ["total"],
+      reorderField: "position",
+    };
+    const sortButton = (layout: string) =>
+      renderGrid(<SortMenu />, { def, queryString: `layout=${layout}` });
+    expect(sortButton("board")).not.toContain('data-part="sort-button"');
+    expect(sortButton("table")).toContain('data-part="sort-button"');
+    expect(sortButton("list")).toContain('data-part="sort-button"');
+    const unordered = { ...def, reorderField: undefined };
+    expect(
+      renderGrid(<SortMenu />, {
+        def: unordered,
+        queryString: "layout=board",
+      }),
+    ).toContain('data-part="sort-button"');
+  });
+
   test("a disabled control carries its reason", () => {
     const fixture = { queryString: "edit=1", editable: ["name"] };
     const html = renderGrid(<SortMenu />, fixture);

@@ -114,12 +114,17 @@ function loadTransitions(source: DataSource, def: BaseGridDef): TransitionLoad {
   return load;
 }
 
+interface LaneQueries {
+  queries: Map<string, QueryState>;
+  manual: boolean;
+}
+
 // A board reads every lane's first rows in one request, so without a laneRows function it is unavailable rather than one request per lane.
-export function getLaneQueries(
+function resolveLaneQueries(
   def: BaseGridDef,
   query: QueryState,
   source: Pick<DataSource, "capabilities" | "features">,
-): Map<string, QueryState> | null {
+): LaneQueries | null {
   const field = getLaneField(def);
   if (!field?.options || !source.features.laneRows) {
     return null;
@@ -151,13 +156,29 @@ export function getLaneQueries(
     ? laneQueries({ ...query, sort: manual, cursor: null })
     : null;
   if (ordered && answerable(ordered)) {
-    return ordered;
+    return { queries: ordered, manual: true };
   }
-  return (
-    [query.sort, def.defaultSort]
-      .map((sort) => laneQueries({ ...query, sort, cursor: null }))
-      .find(answerable) ?? null
-  );
+  const sorted = [query.sort, def.defaultSort]
+    .map((sort) => laneQueries({ ...query, sort, cursor: null }))
+    .find(answerable);
+  return sorted ? { queries: sorted, manual: false } : null;
+}
+
+export function getLaneQueries(
+  def: BaseGridDef,
+  query: QueryState,
+  source: Pick<DataSource, "capabilities" | "features">,
+): Map<string, QueryState> | null {
+  return resolveLaneQueries(def, query, source)?.queries ?? null;
+}
+
+// The board reads its lanes in the def's manual order whenever it can, and then the query's sort has no effect on it.
+export function isBoardOrderFixed(
+  def: BaseGridDef,
+  query: QueryState,
+  source: Pick<DataSource, "capabilities" | "features">,
+): boolean {
+  return resolveLaneQueries(def, query, source)?.manual === true;
 }
 
 function readLaneCount(

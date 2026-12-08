@@ -1,6 +1,7 @@
 export {
   createBoardStore,
   getLaneQueries,
+  isBoardOrderFixed,
   LANE_PAGE_SIZE,
   listAllTransitions,
   type BoardStore,
@@ -623,6 +624,7 @@ export {
   encodeUrlState,
   encodeView,
   encodeViewState,
+  getLayoutUrlName,
   listUrlNames,
   normalizeQueryString,
   readUrlState,
@@ -676,6 +678,7 @@ export {
   type LayoutField,
   type LayoutPart,
   type LayoutPlan,
+  type LayoutUrl,
   type LayoutVariables,
   type ColumnVariable,
   type GridVariable,

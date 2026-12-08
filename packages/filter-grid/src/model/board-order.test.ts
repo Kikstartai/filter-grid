@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test";
 
-import { createBoardStore, getLaneQueries, type BoardStore } from "./board.ts";
+import {
+  createBoardStore,
+  getLaneQueries,
+  isBoardOrderFixed,
+  type BoardStore,
+} from "./board.ts";
 import { ALL_FEATURES, type DataSource } from "./data-source.ts";
 import type { BaseGridDef, GridRow } from "./grid-def.ts";
 import { settle, TEST_DEF } from "./grid-def.fixture.ts";
@@ -70,6 +75,30 @@ describe("manual order in lanes", () => {
       features: ALL_FEATURES,
     });
     expect(queries?.get("open")?.sort).toEqual(TEST_DEF.defaultSort);
+  });
+
+  test("the board's order is fixed exactly when its lanes read in the manual order", () => {
+    const source = {
+      capabilities: listGridCapabilities(DEF),
+      features: ALL_FEATURES,
+    };
+    const sorted = {
+      ...BASE,
+      sort: [{ field: "total", direction: "asc" as const }],
+    };
+    expect(isBoardOrderFixed(DEF, sorted, source)).toBe(true);
+    expect(
+      isBoardOrderFixed(TEST_DEF, BASE, {
+        capabilities: listGridCapabilities(TEST_DEF),
+        features: ALL_FEATURES,
+      }),
+    ).toBe(false);
+    expect(
+      isBoardOrderFixed(DEF, BASE, {
+        ...source,
+        features: { ...ALL_FEATURES, laneRows: false },
+      }),
+    ).toBe(false);
   });
 
   test("a board in manual order is reorderable, one in another order is not", async () => {

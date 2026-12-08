@@ -1,4 +1,5 @@
 import type { BaseFieldDef } from "./grid-def.ts";
+import type { GridLayout } from "./query-store.ts";
 import type { ColumnState } from "./saved-views.ts";
 
 export type LayoutField = Pick<
@@ -21,10 +22,18 @@ export interface RowPanelSize {
 
 export type LayoutPart = "columns" | "sidebar" | "row-panel";
 
+export interface LayoutUrl {
+  layoutName: string;
+  defaultLayout: GridLayout;
+  layouts: readonly GridLayout[];
+  fixedBoardOrder: boolean;
+}
+
 export interface LayoutPlan {
   id: string;
   fields: LayoutField[];
   parts: LayoutPart[];
+  url: LayoutUrl | null;
 }
 
 export interface SavedLayout {
@@ -35,7 +44,15 @@ export interface SavedLayout {
 
 export type LayoutVariables = Record<string, string>;
 
-export type GridVariable = "cols" | "pinned" | "sidebar" | "row-panel";
+export type GridVariable =
+  | "cols"
+  | "pinned"
+  | "sidebar"
+  | "row-panel"
+  | "frame"
+  | "pending"
+  | "switch"
+  | "sort";
 
 export type ColumnVariable = "w" | "o" | "s" | "pin" | "p" | "d" | "b" | "h";
 
@@ -278,6 +295,49 @@ export function createPersistedLayout() {
     return variables;
   }
 
+  const PENDING_VARIABLES: GridVariable[] = [
+    "frame",
+    "pending",
+    "switch",
+    "sort",
+  ];
+
+  function resolvePendingLayout(
+    url: LayoutUrl,
+    search: string,
+  ): GridLayout | null {
+    const value = new URLSearchParams(search).get(url.layoutName);
+    const layout = url.layouts.find((item) => item === value);
+    return layout === undefined || layout === url.defaultLayout ? null : layout;
+  }
+
+  function listPendingVariables(
+    plan: Pick<LayoutPlan, "id" | "url">,
+    search: string,
+  ): LayoutVariables {
+    const layout = plan.url ? resolvePendingLayout(plan.url, search) : null;
+    if (!plan.url || layout === null) {
+      return {};
+    }
+    const prefix = toLayoutPrefix(plan.id);
+    const variables: LayoutVariables = {
+      [gridVariable(prefix, "frame")]: "none",
+      [gridVariable(prefix, "pending")]: "flex",
+      [gridVariable(prefix, "switch")]: "hidden",
+    };
+    if (layout === "board" && plan.url.fixedBoardOrder) {
+      variables[gridVariable(prefix, "sort")] = "none";
+    }
+    return variables;
+  }
+
+  function clearPendingLayout(id: string): void {
+    const prefix = toLayoutPrefix(id);
+    for (const name of PENDING_VARIABLES) {
+      document.documentElement.style.removeProperty(gridVariable(prefix, name));
+    }
+  }
+
   function readSavedLayout(plan: LayoutPlan): SavedLayout {
     const stored = (part: LayoutPart) =>
       plan.parts.includes(part)
@@ -299,7 +359,10 @@ export function createPersistedLayout() {
       return;
     }
     const plan = JSON.parse(data) as LayoutPlan;
-    const variables = listLayoutVariables(plan, readSavedLayout(plan));
+    const variables = {
+      ...listLayoutVariables(plan, readSavedLayout(plan)),
+      ...listPendingVariables(plan, window.location.search),
+    };
     const { style } = document.documentElement;
     for (const [name, value] of Object.entries(variables)) {
       style.setProperty(name, value);
@@ -328,6 +391,9 @@ export function createPersistedLayout() {
     gridVariable,
     sidebarDisplay,
     listLayoutVariables,
+    resolvePendingLayout,
+    listPendingVariables,
+    clearPendingLayout,
     applySavedLayout,
   };
 }

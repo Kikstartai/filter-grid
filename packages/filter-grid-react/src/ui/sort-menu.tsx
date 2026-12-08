@@ -15,6 +15,7 @@ import {
 
 import {
   getFieldLabel,
+  isBoardOrderFixed,
   isDefaultSort,
   listGroupLevelFields,
   listOfferedSorts,
@@ -39,6 +40,7 @@ import {
   useQueryState,
 } from "../provider/filter-grid-hooks.ts";
 import { ChevronDownIcon, XIcon } from "./icons.tsx";
+import { readGridVariable } from "./layout-paint.ts";
 import { useFormat } from "./messages.tsx";
 
 const DIRECTIONS: SortDirection[] = ["asc", "desc"];
@@ -175,7 +177,7 @@ export function DefaultSortItem() {
   );
 }
 
-export function SortMenu() {
+function SortButton() {
   const format = useFormat();
   const { def } = useFilterGridMeta();
   const query = useQueryState();
@@ -214,6 +216,7 @@ export function SortMenu() {
             : undefined)
         }
         data-part="sort-button"
+        style={{ display: readGridVariable(def.id, "sort", "inline-flex") }}
       >
         <bdi className="qg-toolbar-button-text">
           {format("sort-button", { entry })}
@@ -376,6 +379,16 @@ function GroupButton() {
       </MenuContent>
     </Menu>
   );
+}
+
+export function SortMenu() {
+  const { def, source } = useFilterGridMeta();
+  const query = useQueryState();
+  const layout = useGridLayout();
+  if (layout === "board" && isBoardOrderFixed(def, query, source)) {
+    return null;
+  }
+  return <SortButton />;
 }
 
 export function GroupMenu() {

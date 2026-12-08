@@ -39,6 +39,10 @@ function urlName(key: QueryKey, prefix: string): string {
   return prefix ? `${prefix}.${key.name}` : key.name;
 }
 
+export function getLayoutUrlName(prefix: string): string {
+  return urlName(LAYOUT_KEY, prefix);
+}
+
 export function listUrlNames(
   capabilities: DataSourceCapabilities,
   prefix = "",

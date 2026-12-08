@@ -43,7 +43,11 @@ afterEach(() => {
   delete (globalThis as { window?: unknown }).window;
 });
 
-function runScript(plan: LayoutPlan, stored: Stored): LayoutVariables {
+function runScript(
+  plan: LayoutPlan,
+  stored: Stored,
+  search = "",
+): LayoutVariables {
   const localStorage = installStorage(stored);
   const variables: LayoutVariables = {};
   const document = {
@@ -57,7 +61,7 @@ function runScript(plan: LayoutPlan, stored: Stored): LayoutVariables {
     },
   };
   new Function("window", "document", "HTMLElement", PERSISTED_LAYOUT_SCRIPT)(
-    { localStorage },
+    { localStorage, location: { search } },
     document,
     FakeElement,
   );
@@ -174,7 +178,12 @@ describe("the inline layout script", () => {
           arbitraryRaw(loose),
           arbitraryRaw(arbitraryRowPanel),
           (fields, columns, sidebar, rowPanel) => {
-            const plan: LayoutPlan = { id: "tasks.v2", fields, parts: PARTS };
+            const plan: LayoutPlan = {
+              id: "tasks.v2",
+              fields,
+              parts: PARTS,
+              url: null,
+            };
             const { layoutStorageKey } = PERSISTED_LAYOUT;
             const stored: Stored = {
               [layoutStorageKey(plan.id, "columns")]: columns,
@@ -201,9 +210,11 @@ describe("the inline layout script", () => {
       "filter-grid:tasks:sidebar": "false",
       "filter-grid:tasks:row-panel": '{"width":500,"expanded":false}',
     };
-    expect(runScript({ id: "tasks", fields, parts: [] }, stored)).toEqual({});
     expect(
-      runScript({ id: "tasks", fields, parts: ["sidebar"] }, stored),
+      runScript({ id: "tasks", fields, parts: [], url: null }, stored),
+    ).toEqual({});
+    expect(
+      runScript({ id: "tasks", fields, parts: ["sidebar"], url: null }, stored),
     ).toEqual({ "--qg-tasks--sidebar": "none" });
   });
 
@@ -221,7 +232,7 @@ describe("the inline layout script", () => {
       { key: "team", label: "Team" },
     ];
     const variables = runScript(
-      { id: "tasks", fields, parts: ["columns"] },
+      { id: "tasks", fields, parts: ["columns"], url: null },
       {
         "filter-grid:tasks:columns": JSON.stringify([
           { key: "title", width: 390, pinned: true },
@@ -253,5 +264,66 @@ describe("the inline layout script", () => {
     expect(columns.getColumns()[0].width).not.toBe(300);
     await columns.restore();
     expect(columns.getColumns()[0].width).toBe(300);
+  });
+});
+
+describe("the layout named in the address, before the first paint", () => {
+  const fields: LayoutField[] = [{ key: "title", label: "Title" }];
+  const { gridVariable, toLayoutPrefix } = PERSISTED_LAYOUT;
+  const name = (variable: "frame" | "pending" | "switch" | "sort") =>
+    gridVariable(toLayoutPrefix("orders"), variable);
+  const planFor = (
+    url: Partial<NonNullable<LayoutPlan["url"]>> = {},
+  ): LayoutPlan => ({
+    id: "orders",
+    fields,
+    parts: [],
+    url: {
+      layoutName: "layout",
+      defaultLayout: "table",
+      layouts: ["table", "list", "board"],
+      fixedBoardOrder: true,
+      ...url,
+    },
+  });
+  const pending = {
+    [name("frame")]: "none",
+    [name("pending")]: "flex",
+    [name("switch")]: "hidden",
+  };
+
+  test("a layout other than the default hides the frame and the switch and shows the placeholder", () => {
+    expect(runScript(planFor(), {}, "?layout=list")).toEqual(pending);
+  });
+
+  test("the board in a fixed order also hides the Sort button", () => {
+    expect(runScript(planFor(), {}, "?layout=board")).toEqual({
+      ...pending,
+      [name("sort")]: "none",
+    });
+    expect(
+      runScript(planFor({ fixedBoardOrder: false }), {}, "?layout=board"),
+    ).toEqual(pending);
+  });
+
+  test("the default layout, no layout and an unknown layout change nothing", () => {
+    expect(runScript(planFor(), {}, "?layout=table")).toEqual({});
+    expect(runScript(planFor(), {}, "")).toEqual({});
+    expect(runScript(planFor(), {}, "?layout=gallery")).toEqual({});
+    expect(
+      runScript(planFor({ defaultLayout: "board" }), {}, "?layout=board"),
+    ).toEqual({});
+  });
+
+  test("a prefixed grid reads only its own key", () => {
+    const plan = planFor({ layoutName: "a.layout" });
+    expect(runScript(plan, {}, "?layout=list")).toEqual({});
+    expect(runScript(plan, {}, "?layout=table&a.layout=list")).toEqual(pending);
+  });
+
+  test("a grid whose address is not its own reads none", () => {
+    expect(runScript({ ...planFor(), url: null }, {}, "?layout=board")).toEqual(
+      {},
+    );
   });
 });

@@ -38,6 +38,10 @@ import {
   type BaseGridDef,
   type GridLayout,
   type LayoutPart,
+  type LayoutUrl,
+  getLayoutUrlName,
+  GRID_LAYOUTS,
+  isBoardOrderFixed,
   PERSISTED_LAYOUT,
 } from "@kikstart/filter-grid";
 import type { PartialMessages } from "@kikstart/filter-grid/messages";
@@ -333,6 +337,24 @@ function useSavedViewsRestore({ value }: GridSession): void {
   }, [query, columns, views, sidebar, rowPanel]);
 }
 
+// The board's order is judged on the server's query, so the script's guess at whether the board shows Sort only matters until hydration decides on the real one.
+function createLayoutUrl(
+  props: FilterGridProviderProps,
+  { value }: GridSession,
+): LayoutUrl {
+  const { def, source } = value.meta;
+  return {
+    layoutName: getLayoutUrlName(props.urlPrefix ?? ""),
+    defaultLayout: normalizeLayout(props.defaultLayout),
+    layouts: GRID_LAYOUTS,
+    fixedBoardOrder: isBoardOrderFixed(
+      def,
+      value.state.query.getQuery(),
+      source,
+    ),
+  };
+}
+
 function listLayoutParts(props: FilterGridProviderProps): LayoutPart[] {
   const local: [LayoutPart, unknown][] = [
     ["columns", props.columnPersistence],
@@ -357,13 +379,14 @@ export function FilterGridProvider(props: FilterGridProviderProps) {
   useLayoutEffect(() => {
     const { sync } = session;
     sync.navigate(url.read());
+    PERSISTED_LAYOUT.clearPendingLayout(props.def.id);
     const stopSync = sync.start();
     const stopUrl = url.subscribe(() => navigateSession(session, url.read()));
     return () => {
       stopUrl();
       stopSync();
     };
-  }, [session, url]);
+  }, [session, url, props.def.id]);
   useSavedViewsRestore(session);
 
   return (
@@ -376,7 +399,11 @@ export function FilterGridProvider(props: FilterGridProviderProps) {
       >
         <GridLinkProvider link={props.link}>
           <LayoutScript
-            plan={createLayoutPlan(props.def, listLayoutParts(props))}
+            plan={createLayoutPlan(
+              props.def,
+              listLayoutParts(props),
+              createLayoutUrl(props, session),
+            )}
             nonce={props.nonce}
           />
           {props.children}
@@ -410,7 +437,7 @@ export function StaticFilterGridProvider(props: StaticFilterGridProviderProps) {
       >
         <GridLinkProvider link={props.link}>
           <LayoutScript
-            plan={createLayoutPlan(props.def, listLayoutParts(props))}
+            plan={createLayoutPlan(props.def, listLayoutParts(props), null)}
             nonce={props.nonce}
           />
           {props.children}

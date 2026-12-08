@@ -8,6 +8,7 @@ import {
   type LayoutField,
   type LayoutPart,
   type LayoutPlan,
+  type LayoutUrl,
 } from "@kikstart/filter-grid";
 
 import { useMounted } from "./use-mounted.ts";
@@ -27,8 +28,9 @@ function toLayoutField({
 export function createLayoutPlan(
   def: BaseGridDef,
   parts: LayoutPart[],
+  url: LayoutUrl | null,
 ): LayoutPlan {
-  return { id: def.id, fields: def.fields.map(toLayoutField), parts };
+  return { id: def.id, fields: def.fields.map(toLayoutField), parts, url };
 }
 
 function hasNoncedScript(): boolean {
@@ -58,7 +60,7 @@ export function LayoutScript({ plan, nonce }: LayoutScriptProps) {
   useEffect(() => {
     warnMissingNonce(nonce);
   }, [nonce]);
-  if (!server || plan.parts.length === 0) {
+  if (!server || (plan.parts.length === 0 && plan.url === null)) {
     return null;
   }
   return (

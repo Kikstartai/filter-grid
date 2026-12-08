@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import fc from "fast-check";
 
 import { isPointBounds, toFilterBounds } from "./condition.ts";
+import { compareDecimal, decimalOf, toDecimal } from "./decimal.ts";
 import {
   canExpandNoneOf,
   convertFilter,
@@ -367,13 +368,27 @@ const NEGATIONS: [FilterOp, FilterOp][] = [
   ["blank", "not_blank"],
 ];
 
-const COMPARISONS: [FilterOp, (cell: number, value: number) => boolean][] = [
-  ["eq", (cell, value) => cell === value],
-  ["gt", (cell, value) => cell > value],
-  ["gte", (cell, value) => cell >= value],
-  ["lt", (cell, value) => cell < value],
-  ["lte", (cell, value) => cell <= value],
+const COMPARISONS: [FilterOp, (order: number) => boolean][] = [
+  ["eq", (order) => order === 0],
+  ["gt", (order) => order > 0],
+  ["gte", (order) => order >= 0],
+  ["lt", (order) => order < 0],
+  ["lte", (order) => order <= 0],
 ];
+
+function compareToBound(
+  field: BaseFieldDef,
+  cell: number,
+  bound: string,
+): number {
+  if (field.type === "decimal") {
+    return compareDecimal(
+      toDecimal(cell) ?? decimalOf(0),
+      toDecimal(bound) ?? decimalOf(0),
+    );
+  }
+  return Math.sign(cell - Number(bound));
+}
 
 const TEXT_OPS: FilterOp[] = [
   "eq",
@@ -469,7 +484,7 @@ describe("filter values properties", () => {
           for (const [op, compare] of COMPARISONS) {
             const filter = { field: field.key, op, value } as Filter;
             expect(matchesFilter(field, filter, cell)).toBe(
-              compare(cell, Number(value)),
+              compare(compareToBound(field, cell, value)),
             );
           }
           const between: Filter = {
@@ -479,7 +494,8 @@ describe("filter values properties", () => {
             max,
           };
           expect(matchesFilter(field, between, cell)).toBe(
-            cell >= Number(value) && cell <= Number(max),
+            compareToBound(field, cell, value) >= 0 &&
+              compareToBound(field, cell, max) <= 0,
           );
         }),
         FC_PARAMS,

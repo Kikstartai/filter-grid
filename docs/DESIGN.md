@@ -176,6 +176,7 @@ Kikstart's grid and filter code is replaced by this repo, so its UI is the bar: 
 
 - **Choices made while building.** Each one with its reason, so later sessions don't reopen it.
   - A choice list is a UI SDK `Listbox` with `multiple`, not a checkbox group: arrow keys move through the values and Space ticks one, as the keyboard journey expects.
+  - A new operator on a filter keeps what of its value it can hold: between 5 and 9 turned into greater than keeps greater than 5.
   - A boolean field with no `control` stays a two-value list; `switch` is opt-in, since a list also holds "is blank".
   - A typed number or text value applies 400 ms after typing stops, or on Enter, so each keystroke is not a request.
   - The search applies as you type, on the same commit timer (`useCommitTimer`): 400 ms after the last keystroke, at once on Enter, and at once when the box is emptied or its ✕ pressed; `normalizeSearchInput` still decides, so a search too short or too long shows the hint and sends nothing. Nothing is written while keys are coming, and a typing run is one history entry (the typing-run rule under URL sync). Reason: search-as-you-type is the standard in data grids (AG Grid's quick filter, Kikstart's debounced text input, the Codehaven Table), and the 400 ms pause keeps one request per pause, never one per keystroke.
@@ -227,6 +228,8 @@ Editing is secondary to querying and lives behind `./edit` entry points; `EDITIN
 ## Deferred
 
 - **Out of scope by choice:** an ORM integration, auth in the sources, page numbers, Excel and PDF export, row forms and dialogs (`onRowOpen` and `rowActions` are the seam), permissions (the application's functions enforce them), and translations beyond English.
+- **Pinned rows:** not planned. Reason: the summary rows they are used for are already the table's fixed totals row and its group rows (decided 2026-12-08).
+- **Master/detail:** not planned. Reason: the row panel shows one row's details beside the grid, read from the def, with no nested grid to page.
 - **Grouping and reorder:** four or more group levels, reorder inside a group, and select-everything in a grouped grid.
 - **Export:** the selected ids alone, groups as groups, and a background export job.
 - **Editing:** the editors beyond text, copy in Edit mode, cut and paste, range edits, adding or deleting rows, and editing in the list or lanes (see `EDITING.md`).

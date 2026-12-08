@@ -571,7 +571,7 @@ import { EditableDataGrid, EditButton } from "@kikstart/filter-grid-react/edit";
 
 A saved view is a name, the grid's query string (filters, Match, group, search, sort and the `layout` key) and its column state. `SavedViews` saves the current state under a name, lists the grid's views, applies, renames and deletes them, and marks the applied one **Modified** once it differs.
 
-- Views are kept per `def.id` through a `ViewPersistence`; the default is `localStorage`.
+- Views are kept per `def.id` through a `ViewPersistence`; the default is `localStorage`. A view's name is unique per grid, ignoring case.
 - Applying a view replaces the query with a push, so Back returns to the state before it.
 
 ## Row numbers
@@ -580,7 +580,7 @@ A saved view is a name, the grid's query string (filters, Match, group, search, 
 
 ## Cells
 
-A field renders through the layout's cell for it when there is one. Cells live apart from the def, in a browser-only `GridCells` map, and go to `DataGrid`, `CardList` and `EditableDataGrid` as `cells`. Keep the map a module constant. Without one, `render` on the field picks a ready-made cell: the formatted value, `"badge"` (toned by `tones[value]`) or `"list"`.
+A field renders through the layout's cell for it when there is one. Cells live apart from the def, in a browser-only `GridCells` map, and go to `DataGrid`, `CardList` and `EditableDataGrid` as `cells`. Keep the map a module constant. Without one, `render` on the field picks a ready-made cell: the formatted value, `"badge"` (toned by `tones[value]`) or `"list"` (the first three items and "+N" for the rest). `LinkCell` links only a web, mail, phone or same-site address and shows anything else as text.
 
 ## Styling
 

@@ -37,8 +37,8 @@ export function DemoGrid({
         <output className="grid-note" data-grid-note>
           {note}
         </output>
+        <DataGrid.Selection>{selectionActions}</DataGrid.Selection>
       </DataGrid.Toolbar>
-      <DataGrid.Selection>{selectionActions}</DataGrid.Selection>
       <DataGrid.Body />
     </DataGrid.Root>
   );

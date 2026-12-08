@@ -12,7 +12,6 @@ const LANES = [
   "refunded",
   "failed",
 ];
-const WIDTHS = [1500, 800, 375];
 
 async function openBoard(page: Page) {
   await open(page, BOARD);
@@ -22,84 +21,12 @@ async function openBoard(page: Page) {
   ).toBeVisible();
 }
 
-const laneTops = (page: Page) =>
-  page
-    .locator("[data-column]")
-    .evaluateAll((elements) =>
-      elements.map((element) => element.getBoundingClientRect().top),
-    );
-
 const listClosed = (page: Page) =>
   page
     .locator("[data-column][data-closed]")
     .evaluateAll((elements) =>
       elements.map((element) => (element as HTMLElement).dataset.column),
     );
-
-// Whether anything in the board's top row is cut off or lies over a neighbour.
-function readTopRow() {
-  const top = document.querySelector<HTMLElement>("[data-part=board-top]");
-  if (!top) {
-    return "no top row";
-  }
-  const box = top.getBoundingClientRect();
-  const problems: string[] = [];
-  const shown = [...top.querySelectorAll<HTMLElement>("*")].filter(
-    (element) =>
-      getComputedStyle(element).visibility === "visible" &&
-      element.getBoundingClientRect().width > 0,
-  );
-  for (const element of shown) {
-    const rect = element.getBoundingClientRect();
-    if (rect.left < box.left - 1 || rect.right > box.right + 1) {
-      problems.push(`outside: ${element.className || element.tagName}`);
-    }
-    if (rect.bottom > box.bottom + 1 || rect.top < box.top - 1) {
-      problems.push(`below: ${element.className || element.tagName}`);
-    }
-    if (element.scrollWidth > element.clientWidth + 1 && element.clientWidth) {
-      const text = getComputedStyle(element).textOverflow;
-      if (text !== "ellipsis") {
-        problems.push(`clipped: ${element.className || element.tagName}`);
-      }
-    }
-  }
-  const columns = document
-    .querySelector(".qg-board-columns")
-    ?.getBoundingClientRect();
-  if (columns && columns.top < box.bottom - 1) {
-    problems.push("the lanes overlap the top row");
-  }
-  return problems.join(", ");
-}
-
-for (const width of WIDTHS) {
-  test(`journey 1 at ${width}px: selecting and clearing a card moves no lane, and the top row is never clipped`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width, height: 900 });
-    await openBoard(page);
-    const help = page.locator("[data-board-message]");
-    await expect(help).toBeVisible();
-    const before = await laneTops(page);
-    expect(await page.evaluate(readTopRow)).toBe("");
-
-    const card = page.locator("[data-column] [data-card]").first();
-    await card.getByRole("checkbox", { name: "Select row" }).click();
-    const bar = page.locator("[data-part=board-selection]");
-    await expect(bar.getByRole("status")).toHaveText("1 selected");
-    await expect(help).toBeHidden();
-    expect(await laneTops(page)).toEqual(before);
-    expect(await page.evaluate(readTopRow)).toBe("");
-
-    await bar.getByRole("button", { name: "Clear selection" }).click();
-    await expect(help).toBeVisible();
-    await expect(
-      bar.getByRole("button", { name: "Clear selection" }),
-    ).toBeHidden();
-    expect(await laneTops(page)).toEqual(before);
-  });
-}
 
 test("journey 2: a hard reload of a board address never paints the table frame", async ({
   page,

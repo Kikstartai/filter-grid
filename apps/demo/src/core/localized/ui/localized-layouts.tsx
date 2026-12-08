@@ -15,8 +15,8 @@ export function LocalizedLayouts({ def }: LocalizedLayoutsProps) {
       <DataGrid.Root>
         <DataGrid.Toolbar>
           <DataGrid.Status />
+          <DataGrid.Selection />
         </DataGrid.Toolbar>
-        <DataGrid.Selection />
         <DataGrid.Body />
       </DataGrid.Root>
     </TaskLayouts>

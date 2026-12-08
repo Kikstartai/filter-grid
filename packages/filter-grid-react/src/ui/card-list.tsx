@@ -42,6 +42,7 @@ import {
   createCardFeatures,
   PickerCheckBox,
   PickerSelectionBar,
+  SelectionCell,
   RowActionsMenu,
   RowOpen,
   runCardCommand,
@@ -404,23 +405,25 @@ export function CardList(host: CardListProps) {
         data-part="list"
         style={framedLayoutStyle(def.id)}
       >
-        <div className="qg-status">
-          <LoadedText
-            rows={rows}
-            loading={props.loading}
-            pages={props.pages}
-            error={props.error}
-          />
-          <FeedError rows={rows} error={props.error} />
-        </div>
-        <PickerSelectionBar
-          picker={picker}
-          matchingCount={props.matchingCount}
-          hasNext={props.hasNext}
-          part="list-selection"
-        >
-          {props.selectionActions}
-        </PickerSelectionBar>
+        <SelectionCell part="list-top">
+          <div className="qg-status">
+            <LoadedText
+              rows={rows}
+              loading={props.loading}
+              pages={props.pages}
+              error={props.error}
+            />
+            <FeedError rows={rows} error={props.error} />
+          </div>
+          <PickerSelectionBar
+            picker={picker}
+            matchingCount={props.matchingCount}
+            hasNext={props.hasNext}
+            part="list-selection"
+          >
+            {props.selectionActions}
+          </PickerSelectionBar>
+        </SelectionCell>
         <div
           className="qg-list-scroller"
           data-part="list-scroller"

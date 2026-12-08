@@ -10,7 +10,9 @@ import {
   type PrimitiveHandle,
 } from "@ui-sdk/react/primitive";
 import {
+  Children,
   createContext,
+  isValidElement,
   use,
   useDeferredValue,
   useEffect,
@@ -128,6 +130,7 @@ import {
   RowOpen,
   SelectionBarContent,
   selectionBarClass,
+  SelectionCell,
 } from "./row-features.tsx";
 import { withData } from "./part-props.ts";
 import { rowRail, type RailView } from "@kikstart/filter-grid/ui";
@@ -1594,8 +1597,20 @@ function GridModelRoot(props: GridModelProps) {
   return <GridFrame {...props} rail={null} keepRow={null} />;
 }
 
+function isSelectionBar(child: ReactNode): boolean {
+  return isValidElement(child) && child.type === DataGridSelection;
+}
+
 function DataGridToolbar({ children }: DataGridToolbarProps) {
-  return <div className="qg-grid-toolbar">{children}</div>;
+  const parts = Children.toArray(children);
+  return (
+    <SelectionCell part="grid-top">
+      <div className="qg-grid-toolbar">
+        {parts.filter((child) => !isSelectionBar(child))}
+      </div>
+      {parts.filter(isSelectionBar)}
+    </SelectionCell>
+  );
 }
 
 function DataGridStatus() {
@@ -1824,8 +1839,8 @@ function DefaultPartsFrame({ children }: DataGridBodyProps) {
       <DataGridToolbar>
         <DataGridStatus />
         <ColumnsMenu />
+        <DataGridSelection />
       </DataGridToolbar>
-      <DataGridSelection />
       <DataGridBody>{children}</DataGridBody>
     </>
   );

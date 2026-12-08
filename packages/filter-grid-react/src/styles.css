@@ -875,21 +875,6 @@
   color: var(--ui-foreground);
 }
 
-:where(.qg-board-top) {
-  display: grid;
-  align-items: center;
-}
-
-:where(.qg-board-top) > :where(*) {
-  grid-area: 1 / 1;
-  min-inline-size: 0;
-}
-
-:where(.qg-board-top:has(> .qg-selection:not(.qg-selection-empty)))
-  > :where(.qg-board-message) {
-  visibility: hidden;
-}
-
 :where(.qg-board-message) {
   margin: 0;
   color: var(--ui-muted-foreground);
@@ -1106,8 +1091,23 @@
   display: none;
 }
 
-:where(.qg-board-top) > :where(.qg-selection-empty) {
+:where(.qg-selection-cell) {
+  display: grid;
+  align-items: center;
+}
+
+:where(.qg-selection-cell) > :where(*) {
+  grid-area: 1 / 1;
+  min-inline-size: 0;
+}
+
+:where(.qg-selection-cell) > :where(.qg-selection-empty) {
   display: flex;
+  visibility: hidden;
+}
+
+:where(.qg-selection-cell:has(> .qg-selection:not(.qg-selection-empty)))
+  > :where(:not(.qg-selection)) {
   visibility: hidden;
 }
 

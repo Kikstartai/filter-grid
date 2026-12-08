@@ -74,8 +74,8 @@ function TaskGrid() {
           <DataGrid.Status />
           <EditButton />
           <DataGrid.ColumnsMenu />
+          <DataGrid.Selection />
         </DataGrid.Toolbar>
-        <DataGrid.Selection />
         <DataGrid.Body />
       </EditableDataGrid>
     </div>

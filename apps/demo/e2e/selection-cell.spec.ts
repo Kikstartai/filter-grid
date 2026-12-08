@@ -1,0 +1,112 @@
+import type { Page } from "@playwright/test";
+
+import { expect, open, test } from "./fixtures";
+
+interface Case {
+  path: string;
+  layouts: string[];
+}
+
+const PAGES: Case[] = [
+  { path: "/orders?f.channel.in=phone", layouts: ["table", "list", "board"] },
+  { path: "/rtl?f.channel.in=phone", layouts: ["table", "list", "board"] },
+  { path: "/restyled", layouts: ["table"] },
+  { path: "/memory", layouts: ["table", "list", "board"] },
+  { path: "/localized/en", layouts: ["table", "list", "board"] },
+  { path: "/editing", layouts: ["table", "list"] },
+  { path: "/features", layouts: ["table"] },
+  { path: "/components", layouts: ["table", "list"] },
+];
+
+const WIDTHS = [1500, 800, 375];
+
+function withLayout(path: string, layout: string): string {
+  return `${path}${path.includes("?") ? "&" : "?"}layout=${layout}`;
+}
+
+const firstCheck = (page: Page) => page.locator("[data-select-row]").first();
+
+const boxOf = async (page: Page) => {
+  const box = await firstCheck(page).boundingBox();
+  return box && { x: Math.round(box.x), y: Math.round(box.y) };
+};
+
+// Whether anything in the stacked top row is cut off, or lies over the rows below it.
+function readTopRow() {
+  const cell = document.querySelector<HTMLElement>(".qg-selection-cell");
+  if (!cell) {
+    return "no selection cell";
+  }
+  const box = cell.getBoundingClientRect();
+  const problems: string[] = [];
+  const shown = [...cell.querySelectorAll<HTMLElement>("*")].filter(
+    (element) =>
+      getComputedStyle(element).visibility === "visible" &&
+      element.getBoundingClientRect().width > 0,
+  );
+  for (const element of shown) {
+    const rect = element.getBoundingClientRect();
+    const name = String(element.className || element.tagName);
+    if (rect.left < box.left - 1 || rect.right > box.right + 1) {
+      problems.push(`outside: ${name}`);
+    }
+    if (rect.bottom > box.bottom + 1 || rect.top < box.top - 1) {
+      problems.push(`below: ${name}`);
+    }
+    const clipped =
+      element.clientWidth > 0 &&
+      element.scrollWidth > element.clientWidth + 1 &&
+      getComputedStyle(element).textOverflow !== "ellipsis";
+    if (clipped) {
+      problems.push(`clipped: ${name}`);
+    }
+  }
+  const next = cell.nextElementSibling?.getBoundingClientRect();
+  if (next && next.height > 0 && next.top < box.bottom - 1) {
+    problems.push("the rows overlap the top row");
+  }
+  return problems.join(", ");
+}
+
+async function selectAndClear(page: Page, url: string) {
+  await open(page, url);
+  await expect(firstCheck(page)).toBeVisible();
+  const before = await boxOf(page);
+  expect(await page.evaluate(readTopRow)).toBe("");
+
+  await firstCheck(page).click();
+  const bar = page.locator(".qg-selection:not(.qg-selection-empty)");
+  await expect(bar.getByRole("status")).toHaveText("1 selected");
+  expect(await boxOf(page)).toEqual(before);
+  expect(await page.evaluate(readTopRow)).toBe("");
+
+  await bar.getByRole("button", { name: "Clear selection" }).click();
+  await expect(
+    page.locator(".qg-selection:not(.qg-selection-empty)"),
+  ).toHaveCount(0);
+  expect(await boxOf(page)).toEqual(before);
+}
+
+for (const { path, layouts } of PAGES) {
+  for (const layout of layouts) {
+    test(`journey 1 on ${path} in the ${layout}: selecting and clearing a row moves nothing`, async ({
+      page,
+    }) => {
+      await selectAndClear(page, withLayout(path, layout));
+    });
+  }
+}
+
+for (const width of WIDTHS) {
+  for (const layout of ["table", "list", "board"]) {
+    test(`journey 1 at ${width}px in the ${layout}: the top row is never clipped, with or without a selection`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await selectAndClear(
+        page,
+        withLayout("/orders?f.channel.in=phone", layout),
+      );
+    });
+  }
+}

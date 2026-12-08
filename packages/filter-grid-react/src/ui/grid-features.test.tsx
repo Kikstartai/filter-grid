@@ -133,6 +133,22 @@ describe("selection for bulk actions", () => {
     expect(html).not.toContain("data-select-matching");
   });
 
+  test("the toolbar stacks its line and the selection bar in one cell", async () => {
+    const html = await renderLoaded(
+      <DataGrid.Root>
+        <DataGrid.Toolbar>
+          <DataGrid.Status />
+          <DataGrid.Selection />
+        </DataGrid.Toolbar>
+        <DataGrid.Body />
+      </DataGrid.Root>,
+    );
+    expect(html).toMatch(
+      /<div class="qg-selection-cell" data-part="grid-top"><div class="qg-grid-toolbar">.*?<\/div><div [^>]*data-part="grid-selection"/,
+    );
+    expect(html.match(/data-part="grid-selection"/g)).toHaveLength(1);
+  });
+
   test("a host puts its bulk actions in the bar", async () => {
     const html = await renderLoaded(
       <DataGrid.Root>

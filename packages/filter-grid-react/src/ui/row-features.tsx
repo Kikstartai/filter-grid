@@ -244,6 +244,19 @@ export function SelectionBarContent(props: SelectionBarProps) {
   );
 }
 
+interface SelectionCellProps {
+  part: string;
+  children: ReactNode;
+}
+
+export function SelectionCell({ part, children }: SelectionCellProps) {
+  return (
+    <div className="qg-selection-cell" data-part={part}>
+      {children}
+    </div>
+  );
+}
+
 export function selectionBarClass(count: number): string {
   return count > 0 ? "qg-selection" : "qg-selection qg-selection-empty";
 }

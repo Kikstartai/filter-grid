@@ -242,4 +242,16 @@ describe("the inline layout script", () => {
       "--qg-tasks--pinned": "390px",
     });
   });
+
+  test("an immediate persistence whose load is async restores like any other", async () => {
+    const fields = [{ key: "title", label: "Title", type: "text" as const }];
+    const columns = createColumnStore(fields, {
+      immediate: true,
+      load: async () => [{ key: "title", width: 300 }],
+      save: () => undefined,
+    });
+    expect(columns.getColumns()[0].width).not.toBe(300);
+    await columns.restore();
+    expect(columns.getColumns()[0].width).toBe(300);
+  });
 });

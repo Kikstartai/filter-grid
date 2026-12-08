@@ -675,6 +675,7 @@ export {
   type LayoutPart,
   type LayoutPlan,
   type LayoutVariables,
+  type ColumnVariable,
   type SavedLayout,
 } from "./model/layout-kernel.ts";
 export {

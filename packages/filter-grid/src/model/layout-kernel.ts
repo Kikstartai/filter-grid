@@ -35,7 +35,7 @@ export interface SavedLayout {
 
 export type LayoutVariables = Record<string, string>;
 
-export type ColumnVariable = "w" | "o" | "s" | "pin" | "p" | "d" | "b";
+export type ColumnVariable = "w" | "o" | "s" | "pin" | "p" | "d" | "b" | "h";
 
 // The inline layout script is this function's own text, so it reaches nothing outside its body: no import, no module constant.
 export function createLayoutKernel() {
@@ -247,6 +247,7 @@ export function createLayoutKernel() {
       set("p", pinned ? "sticky" : "relative");
       set("d", column ? "flex" : "none");
       set("b", column ? "block" : "none");
+      set("h", column ? "none" : "flex");
       total += column?.width ?? 0;
       pinnedWidth += column?.pinned ? column.width : 0;
     }

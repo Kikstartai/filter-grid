@@ -1,3 +1,4 @@
+import { loadImmediate } from "./column-state.ts";
 import { LAYOUT_KERNEL } from "./layout-kernel.ts";
 import { createStore } from "./store.ts";
 
@@ -15,10 +16,9 @@ export interface PanelStore {
 }
 
 export function createPanelStore(persistence: PanelPersistence): PanelStore {
+  const loaded = loadImmediate(persistence);
   const store = createStore<boolean | null>(
-    persistence.immediate
-      ? LAYOUT_KERNEL.normalizeSidebarOpen(persistence.load())
-      : null,
+    loaded ? LAYOUT_KERNEL.normalizeSidebarOpen(loaded.value) : null,
   );
   return {
     getOpen: store.get,
@@ -28,7 +28,7 @@ export function createPanelStore(persistence: PanelPersistence): PanelStore {
       void persistence.save(open);
     },
     restore: async () => {
-      if (persistence.immediate) {
+      if (loaded) {
         return;
       }
       const stored = LAYOUT_KERNEL.normalizeSidebarOpen(

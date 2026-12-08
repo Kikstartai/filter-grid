@@ -1,4 +1,10 @@
-import { existsSync, readdirSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join, resolve } from "node:path";
 
 const root = join(import.meta.dir, "..");
@@ -38,4 +44,20 @@ for (const file of listFiles(dist)) {
     rmSync(file);
   }
 }
+// The inline script is frozen to a string here, so an application that transpiles this package cannot inject helpers into the kernel's text.
+const kernelFile = join(dist, "model", "layout-kernel.js");
+const { LAYOUT_SCRIPT } = (await import(kernelFile)) as {
+  LAYOUT_SCRIPT: string;
+};
+new Function("window", "document", "HTMLElement", LAYOUT_SCRIPT);
+const kernel = readFileSync(kernelFile, "utf8");
+const frozen = kernel.replace(
+  /export const LAYOUT_SCRIPT = `[^`]*`;/,
+  `export const LAYOUT_SCRIPT = ${JSON.stringify(LAYOUT_SCRIPT)};`,
+);
+if (frozen === kernel) {
+  console.error("the layout script was not frozen");
+  process.exit(1);
+}
+writeFileSync(kernelFile, frozen);
 console.log("built dist");

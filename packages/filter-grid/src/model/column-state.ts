@@ -105,6 +105,22 @@ export interface LocalStoragePersistence<T> {
   immediate: true;
 }
 
+export interface ImmediateLoad {
+  value: unknown;
+}
+
+// A promise from an `immediate` load is the application's async persistence, so the store restores it like any other.
+export function loadImmediate(persistence: {
+  immediate?: boolean;
+  load: () => unknown;
+}): ImmediateLoad | null {
+  if (!persistence.immediate) {
+    return null;
+  }
+  const value = persistence.load();
+  return value instanceof Promise ? null : { value };
+}
+
 export function createLocalStoragePersistence<T = ColumnState[]>(
   storageKey: string,
 ): LocalStoragePersistence<T> {
@@ -132,14 +148,14 @@ export function createColumnStore(
   fields: BaseFieldDef[],
   persistence: ColumnPersistence,
 ): ColumnStore {
-  const { immediate } = persistence;
+  const loaded = loadImmediate(persistence);
   const store = createStore(
-    immediate
-      ? LAYOUT_KERNEL.resolveSavedColumns(fields, persistence.load())
+    loaded
+      ? LAYOUT_KERNEL.resolveSavedColumns(fields, loaded.value)
       : defaultColumns(fields),
   );
-  let restored = immediate === true;
-  let restoring: Promise<void> | null = immediate ? Promise.resolve() : null;
+  let restored = loaded !== null;
+  let restoring: Promise<void> | null = loaded ? Promise.resolve() : null;
   let timer: ReturnType<typeof setTimeout> | null = null;
   const set = (next: ColumnState[]) => {
     store.set(next);

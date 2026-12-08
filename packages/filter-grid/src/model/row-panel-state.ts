@@ -1,3 +1,4 @@
+import { loadImmediate } from "./column-state.ts";
 import { LAYOUT_KERNEL, type RowPanelSize } from "./layout-kernel.ts";
 import { createStore } from "./store.ts";
 
@@ -41,8 +42,9 @@ const INITIAL: RowPanelState = {
 export function createRowPanelStore(
   persistence: RowPanelPersistence,
 ): RowPanelStore {
-  const saved = persistence.immediate
-    ? LAYOUT_KERNEL.normalizeRowPanelSize(persistence.load())
+  const loaded = loadImmediate(persistence);
+  const saved = loaded
+    ? LAYOUT_KERNEL.normalizeRowPanelSize(loaded.value)
     : null;
   const store = createStore<RowPanelState>({ ...INITIAL, ...saved });
   let touched = false;
@@ -79,7 +81,7 @@ export function createRowPanelStore(
       }
     },
     restore: async () => {
-      if (persistence.immediate) {
+      if (loaded) {
         return;
       }
       const stored = LAYOUT_KERNEL.normalizeRowPanelSize(

@@ -87,6 +87,13 @@ export const loaded = (page: Page) => page.locator("[data-status=loaded]");
 export const scroller = (page: Page) =>
   page.locator("[data-part=grid-scroller]");
 
+export async function scrollToEnd(page: Page) {
+  await page.mouse.move(700, 500);
+  for (let step = 0; step < 6; step += 1) {
+    await page.mouse.wheel(0, 2000);
+  }
+}
+
 export async function open(page: Page, path: string) {
   await page.goto(path);
   await expect(page.locator("[data-skeleton]")).toHaveCount(0);

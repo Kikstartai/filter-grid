@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import { readRowCommand } from "@kikstart/filter-grid/ui";
 
-import type { GridRow } from "@kikstart/filter-grid";
+import type { GridRow, GridValue } from "@kikstart/filter-grid";
 
 import {
   CardList,
@@ -10,7 +10,13 @@ import {
   type GridCardProps,
 } from "./card-list.tsx";
 import { renderGrid, renderLoaded } from "./grid.fixture.tsx";
-import { StatusBoard, type StatusBoardProps } from "./status-board.tsx";
+import { TEST_FIELDS, TEST_ROWS } from "./fields.fixture.ts";
+import {
+  BoardColumns,
+  StatusBoard,
+  type BoardColumnsProps,
+  type StatusBoardProps,
+} from "./status-board.tsx";
 
 const noop = () => undefined;
 
@@ -177,6 +183,95 @@ describe("the lanes", () => {
     expect(html).toContain('data-part="board-selection"');
     expect(html).toContain('class="qg-selection qg-selection-empty"');
     expect(html).toContain('<span data-bulk="true">Archive</span>');
+  });
+});
+
+function renderColumns(props: Partial<BoardColumnsProps> = {}): string {
+  const lanes = ["open", "done"].map((status) => ({
+    id: status,
+    label: status,
+    count: null,
+    rows: TEST_ROWS.filter((row) => row.status === status),
+    hasNext: false,
+    onEndReached: noop,
+  }));
+  return renderGrid(
+    <BoardColumns
+      lanes={lanes}
+      fields={TEST_FIELDS}
+      keyField="id"
+      titleField="number"
+      detailFields={["name"]}
+      onMove={noop}
+      canMove={() => true}
+      {...props}
+    />,
+  );
+}
+
+describe("the board's cards", () => {
+  test("each lane draws its loaded rows as cards in the first render", () => {
+    const html = renderColumns();
+    expect(countCards(html)).toBe(TEST_ROWS.length);
+    expect(html).toContain('data-column="open"');
+  });
+
+  test("without a card the default draws the title and one line per detail field", () => {
+    const html = renderColumns({ onRowOpen: noop });
+    expect(html).not.toContain("qg-card-custom");
+    expect(html).toContain(
+      '<div class="qg-board-card-head"><span class="qg-row-check"',
+    );
+    expect(html).toContain('<div class="qg-board-card-title">');
+    expect(html).toContain("<bdi>Number</bdi> <bdi>1,000</bdi>");
+    expect(html).toContain(
+      '<div class="qg-board-card-detail"><bdi>Name 0</bdi>',
+    );
+  });
+
+  test("an application's card draws below the check and actions, with the title as the open element", () => {
+    const html = renderColumns({
+      card: ProductCard,
+      rowLabel: (row: GridRow) => String(row.name),
+      rowActions: () => <span>Rename</span>,
+      rowHref: (row: GridRow) => `/things/${row.id}`,
+    });
+    const cards = countCards(html);
+    expect(cards).toBe(TEST_ROWS.length);
+    expect(html.match(/data-product=/g)).toHaveLength(cards);
+    expect(html.match(/data-select-row=/g)).toHaveLength(cards);
+    expect(html.match(/data-row-actions=/g)).toHaveLength(cards);
+    expect(html).toContain('class="qg-board-card qg-card-custom"');
+    expect(html).toContain('aria-label="Name 0"');
+    expect(html).toContain(
+      '<section data-product="row-0"><h4><a class="qg-row-open" href="/things/row-0" tabindex="-1" data-row-open="row-0"><bdi>1,000</bdi></a></h4>',
+    );
+    expect(html).not.toContain("qg-board-card-detail");
+    expect(
+      html.match(
+        /role="listitem"[^>]*tabindex="0"|tabindex="0"[^>]*role="listitem"/g,
+      ),
+    ).toHaveLength(1);
+  });
+
+  test("the application's cells draw the title and details, as in the list", () => {
+    const cells = {
+      number: (value: GridValue) => <em data-number>{String(value)}</em>,
+      name: (value: GridValue) => <em data-name>{String(value)}</em>,
+    };
+    expect(renderColumns({ cells })).toContain(
+      '<em data-name="true">Name 0</em>',
+    );
+    expect(renderColumns({ card: ProductCard, cells })).toContain(
+      '<h4><em data-number="true">1000</em></h4>',
+    );
+  });
+
+  test("each card sits in a measured slot that carries the gap, with no fixed height", () => {
+    const html = renderColumns({ card: ProductCard });
+    expect(html).toContain('class="qg-board-slot"');
+    expect(html).not.toMatch(/qg-board-card[^>]*height:/);
+    expect(html).not.toContain("overflow:hidden");
   });
 });
 

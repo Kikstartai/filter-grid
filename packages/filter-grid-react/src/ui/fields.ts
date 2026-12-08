@@ -22,6 +22,7 @@ export interface RowWindow {
   rows: GridRow[];
   hasNext: boolean;
   onEndReached: () => void;
+  onRetry?: () => void;
   loading: boolean;
   error?: string | null;
   pages?: number;

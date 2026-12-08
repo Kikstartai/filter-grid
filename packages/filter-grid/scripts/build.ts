@@ -53,7 +53,8 @@ new Function("window", "document", "HTMLElement", PERSISTED_LAYOUT_SCRIPT);
 const source = readFileSync(layoutFile, "utf8");
 const frozen = source.replace(
   /export const PERSISTED_LAYOUT_SCRIPT = `[^`]*`;/,
-  `export const PERSISTED_LAYOUT_SCRIPT = ${JSON.stringify(PERSISTED_LAYOUT_SCRIPT)};`,
+  () =>
+    `export const PERSISTED_LAYOUT_SCRIPT = ${JSON.stringify(PERSISTED_LAYOUT_SCRIPT)};`,
 );
 if (frozen === source) {
   console.error("the layout script was not frozen");

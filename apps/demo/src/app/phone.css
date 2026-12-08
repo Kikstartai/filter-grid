@@ -131,10 +131,8 @@
   }
 
   .workspace-total .qg-total:not([data-total="unavailable"]) {
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     min-width: 0;
-    overflow-x: auto;
-    scrollbar-width: none;
     white-space: nowrap;
   }
 

@@ -1,10 +1,10 @@
 import type { Page } from "@playwright/test";
 
 import { STOREFRONT_PAGE_SIZE as PAGE } from "../src/core/storefront/storefront-grid-def";
-import { expect, loaded, test } from "./fixtures";
+import { expect, loaded, scrollToEnd, test } from "./fixtures";
 
 const items = "[data-part=paged-items] > li";
-const titles = `${items} .qg-card-title`;
+const titles = `${items} .demo-card-primary`;
 const loadMore = "[data-load-more]";
 
 test.describe("without script", () => {
@@ -74,13 +74,6 @@ const ROWS_PATH = "/api/storefront/rows";
 
 function isRowsRead(url: string): boolean {
   return new URL(url).pathname === ROWS_PATH;
-}
-
-async function scrollToEnd(page: import("@playwright/test").Page) {
-  await page.mouse.move(700, 500);
-  for (let step = 0; step < 6; step += 1) {
-    await page.mouse.wheel(0, 2000);
-  }
 }
 
 async function expectStatusAgrees(page: import("@playwright/test").Page) {
@@ -158,7 +151,7 @@ test("two categories restart the list at their first page, and scrolling appends
   await expect(page.locator(items)).toHaveCount(2 * PAGE);
   await expect(page.locator(loadMore)).toHaveCount(0);
   const badges = await page
-    .locator(`${items} .qg-badge`)
+    .locator(`${items} [data-card-field=category]`)
     .evaluateAll((elements) =>
       elements.map((element) => element.getAttribute("data-value")),
     );
@@ -380,9 +373,9 @@ test.describe("the filter sidebar", () => {
       .locator('[data-filter="category"] [data-option="kitchen"]')
       .click();
     await expect(page).toHaveURL(/f\.category\.in=kitchen/);
-    await expect(page.locator(`${items} .qg-badge`).first()).toHaveText(
-      "Kitchen",
-    );
+    await expect(
+      page.locator(`${items} [data-card-field=category]`).first(),
+    ).toHaveText("Kitchen");
     await addSidebarFilter(page, "price");
     await page.locator('[data-filter="price.max"]').click();
     await page.keyboard.press("PageDown");

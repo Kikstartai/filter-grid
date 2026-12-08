@@ -69,17 +69,28 @@ export function createStore<T>(initial: T): Store<T> {
 }
 
 interface ImmediateLoad {
-  value: unknown;
+  loaded: { value: unknown } | null;
+  load: () => unknown;
 }
 
-// A promise from an `immediate` load is the application's async persistence, so the store restores it like any other.
+// A promise from an `immediate` load is the application's async persistence, so the store restores it like any other, from that same promise.
 export function loadImmediate(persistence: {
   immediate?: boolean;
   load: () => unknown;
-}): ImmediateLoad | null {
-  if (!persistence.immediate) {
-    return null;
+}): ImmediateLoad {
+  const value = persistence.immediate ? persistence.load() : undefined;
+  if (!(value instanceof Promise)) {
+    const loaded = persistence.immediate ? { value } : null;
+    return { loaded, load: persistence.load };
   }
-  const value = persistence.load();
-  return value instanceof Promise ? null : { value };
+  value.catch(() => undefined);
+  let pending: Promise<unknown> | null = value;
+  return {
+    loaded: null,
+    load: () => {
+      const first = pending;
+      pending = null;
+      return first ?? persistence.load();
+    },
+  };
 }

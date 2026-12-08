@@ -23,6 +23,7 @@ import {
   useSaveCount,
 } from "../editing-provider";
 import { EditingCard } from "./editing-card";
+import { EditingPanelBody } from "./editing-panel-body";
 import { TaskForm } from "./task-form";
 
 function ChangeElsewhere() {
@@ -84,7 +85,7 @@ function TaskGrid() {
 
 export function EditingLayouts() {
   return (
-    <EditableRowPanel titleField="title">
+    <EditableRowPanel titleField="title" body={EditingPanelBody}>
       <RowPanelLayout>
         <EditingLayout />
       </RowPanelLayout>

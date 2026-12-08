@@ -1,6 +1,7 @@
 "use client";
 
 import { formatLoaded } from "@kikstart/filter-grid/messages";
+import { Button } from "@ui-sdk/react/button";
 import type { RowWindow } from "./fields.ts";
 import { LoadingDots } from "./loading-dots.tsx";
 import { useFormat } from "./messages.tsx";
@@ -12,16 +13,31 @@ export function isWindowBlank(props: NoticeProps): boolean {
   return props.rows.length === 0;
 }
 
-type FeedErrorProps = Pick<RowWindow, "rows" | "error">;
+type FeedErrorProps = Pick<RowWindow, "rows" | "error" | "onRetry">;
 
-export function FeedError({ rows, error }: FeedErrorProps) {
+export function FeedError({ rows, error, onRetry }: FeedErrorProps) {
   if (!error || rows.length === 0) {
     return null;
   }
   return (
-    <bdi className="qg-notice-error" role="alert" data-feed-state="error">
-      {error}
-    </bdi>
+    <>
+      <bdi className="qg-notice-error" role="alert" data-feed-state="error">
+        {error}
+      </bdi>
+      <FeedRetry onRetry={onRetry} />
+    </>
+  );
+}
+
+function FeedRetry({ onRetry }: Pick<RowWindow, "onRetry">) {
+  const format = useFormat();
+  if (!onRetry) {
+    return null;
+  }
+  return (
+    <Button data-feed-retry onClick={onRetry}>
+      <bdi>{format("load-more")}</bdi>
+    </Button>
   );
 }
 

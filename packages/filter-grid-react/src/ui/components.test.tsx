@@ -1103,6 +1103,37 @@ describe("a refusal after rows were shown", () => {
     expect(html).not.toContain("qg-notice qg-notice-error");
   });
 
+  test("a later page that fails offers Load more again, and a refused first page does not", async () => {
+    const memory = createMemoryDataSource(TEST_GRID_DEF, TEST_ROWS);
+    const value = createFixtureValue({
+      source: {
+        ...memory,
+        fetchPage: async (query, _limit, signal) => {
+          if (query.cursor) {
+            throw new SourceError("no_note");
+          }
+          return memory.fetchPage(query, 2, signal);
+        },
+      },
+    });
+    await loadValue(value);
+    value.actions.loadMore();
+    await loadValue(value);
+    const html = renderValue(value, <DataGrid />, { messages: NOTE_REFUSED });
+    expect(html).toContain("This grid cannot filter by Note.");
+    expect(html).toContain("data-feed-retry");
+    const refused = createFixtureValue({ source: refusingNote() });
+    await loadValue(refused);
+    refused.actions.dispatch({
+      type: "setFilter",
+      filter: { field: "note", op: "contains", value: "x" },
+    });
+    await loadValue(refused);
+    expect(
+      renderValue(refused, <DataGrid />, { messages: NOTE_REFUSED }),
+    ).not.toContain("data-feed-retry");
+  });
+
   test("on the board the count reads the board's refusal and never the table's rows", async () => {
     let pages = 0;
     const memory = createMemoryDataSource(TEST_GRID_DEF, TEST_ROWS);

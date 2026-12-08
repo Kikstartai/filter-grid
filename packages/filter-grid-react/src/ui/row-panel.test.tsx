@@ -3,7 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { DataGrid } from "./data-grid.tsx";
 import { TEST_GRID_DEF } from "./fields.fixture.ts";
 import { renderLoaded } from "./grid.fixture.tsx";
-import { RowPanel, RowPanelLayout } from "./row-panel.tsx";
+import { RowPanel, RowPanelField, RowPanelLayout } from "./row-panel.tsx";
 
 describe("the row panel", () => {
   test("a grid without one renders no panel and marks no row", async () => {
@@ -52,6 +52,42 @@ describe("the row panel", () => {
     expect(html.match(/data-panel-field=/g)).toHaveLength(2);
     expect(html).toContain("<bdi>Money</bdi>");
     expect(html).toContain('<span data-edit="true">row-1</span>');
+  });
+
+  test("an application's body takes the place of the sections, inside the unchanged header and footer", async () => {
+    const html = await renderLoaded(
+      <RowPanel
+        titleField="number"
+        cells={{ status: (value) => <mark data-cell>{String(value)}</mark> }}
+        footer={(row) => <span data-foot>{String(row.id)}</span>}
+        body={({ row }) => (
+          <div data-summary={String(row.id)}>
+            <h3>Summary</h3>
+            <RowPanelField field="name" />
+            <RowPanelField field="status" />
+            <RowPanelField field="nope" />
+          </div>
+        )}
+      >
+        <RowPanelLayout>
+          <DataGrid />
+        </RowPanelLayout>
+      </RowPanel>,
+      {
+        def: { ...TEST_GRID_DEF, panel: [{ fields: ["number", "total"] }] },
+        queryString: "row=row-1",
+      },
+    );
+    expect(html).toContain('data-part="row-panel-header"');
+    expect(html).toContain('data-row-panel="close"');
+    expect(html).toContain('<div data-summary="row-1"><h3>Summary</h3>');
+    expect(html).not.toContain('data-part="row-panel-section"');
+    expect(html.match(/data-panel-field=/g)).toHaveLength(2);
+    expect(html).toContain(
+      '<dl class="qg-row-panel-fields"><div class="qg-row-panel-field" data-panel-field="name"><dt><bdi>Name</bdi></dt><dd>',
+    );
+    expect(html).toContain('<mark data-cell="true">done</mark>');
+    expect(html).toContain('<span data-foot="true">row-1</span>');
   });
 
   test("with no row open the panel is closed and says so to a screen reader only on change", async () => {

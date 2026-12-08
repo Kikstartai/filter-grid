@@ -34,7 +34,9 @@ export { FilterBar, SearchFilter, type FilterBarProps } from "./filter-bar.tsx";
 export { FilterPills, type FilterPillsProps } from "./filter-pills.tsx";
 export {
   FilterSidebar,
+  FilterSidebarHeader,
   FilterSidebarLayout,
+  FilterSidebarSections,
   FilterSidebarToggle,
   type FilterSidebarLayoutProps,
   type FilterSidebarProps,
@@ -48,7 +50,10 @@ export {
 export { PagedList, type PagedListProps } from "./paged-list.tsx";
 export {
   RowPanel,
+  RowPanelField,
   RowPanelLayout,
+  type RowPanelBodyProps,
+  type RowPanelFieldProps,
   type RowPanelLayoutProps,
   type RowPanelProps,
 } from "./row-panel.tsx";

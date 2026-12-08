@@ -54,7 +54,7 @@ import { useGridSelection, useRowWindow } from "./use-grid-feed.ts";
 import { useLatest } from "./use-latest.ts";
 import { useVirtualItems } from "./use-virtual-items.ts";
 
-const NO_CELLS: GridCells = {};
+export const NO_CELLS: GridCells = {};
 
 export interface GridCardProps {
   row: GridRow;
@@ -131,7 +131,7 @@ interface CardTitleProps {
   children: ReactNode;
 }
 
-function CardTitle({ id, row, features, children }: CardTitleProps) {
+export function CardTitle({ id, row, features, children }: CardTitleProps) {
   return (
     <RowOpen
       row={row}
@@ -181,6 +181,35 @@ function CardBody({ id, row, fields, cells, features }: CardContentProps) {
   );
 }
 
+interface CustomCardFrameProps extends CardTitleProps {
+  card: GridCard;
+}
+
+export function CustomCardFrame({
+  id,
+  row,
+  card: AppCard,
+  features,
+  children,
+}: CustomCardFrameProps) {
+  return (
+    <>
+      <div className="qg-card-head">
+        <PickerCheckBox handle={features.picker} id={id} />
+        <CardActions id={id} row={row} features={features} />
+      </div>
+      <AppCard
+        row={row}
+        title={
+          <CardTitle id={id} row={row} features={features}>
+            {children}
+          </CardTitle>
+        }
+      />
+    </>
+  );
+}
+
 interface CustomCardBodyProps extends CardContentProps {
   card: GridCard;
 }
@@ -190,23 +219,14 @@ function CustomCardBody({
   row,
   fields,
   cells,
-  card: AppCard,
+  card,
   features,
 }: CustomCardBodyProps) {
   return (
     <div className="qg-card qg-card-custom">
-      <div className="qg-card-head">
-        <PickerCheckBox handle={features.picker} id={id} />
-        <CardActions id={id} row={row} features={features} />
-      </div>
-      <AppCard
-        row={row}
-        title={
-          <CardTitle id={id} row={row} features={features}>
-            <CardValue field={fields.title} row={row} cells={cells} />
-          </CardTitle>
-        }
-      />
+      <CustomCardFrame id={id} row={row} card={card} features={features}>
+        <CardValue field={fields.title} row={row} cells={cells} />
+      </CustomCardFrame>
     </div>
   );
 }
@@ -404,7 +424,7 @@ export function CardList(host: CardListProps) {
           pages={props.pages}
           error={props.error}
         />
-        <FeedError rows={rows} error={props.error} />
+        <FeedError rows={rows} error={props.error} onRetry={props.onRetry} />
       </div>
       <PickerSelectionBar
         picker={picker}

@@ -243,15 +243,34 @@ describe("the inline layout script", () => {
     });
   });
 
-  test("an immediate persistence whose load is async restores like any other", async () => {
+  test("an immediate persistence whose load is async restores like any other, from its one load", async () => {
     const fields = [{ key: "title", label: "Title", type: "text" as const }];
+    let loads = 0;
     const columns = createColumnStore(fields, {
       immediate: true,
-      load: async () => [{ key: "title", width: 300 }],
+      load: async () => {
+        loads += 1;
+        return [{ key: "title", width: 300 }];
+      },
       save: () => undefined,
     });
     expect(columns.getColumns()[0].width).not.toBe(300);
     await columns.restore();
     expect(columns.getColumns()[0].width).toBe(300);
+    expect(loads).toBe(1);
+  });
+
+  test("an immediate async load that fails is the restore's failure, read once", async () => {
+    let loads = 0;
+    const panel = createPanelStore({
+      immediate: true,
+      load: () => {
+        loads += 1;
+        return Promise.reject(new Error("unavailable"));
+      },
+      save: () => undefined,
+    });
+    await expect(panel.restore()).rejects.toThrow("unavailable");
+    expect(loads).toBe(1);
   });
 });

@@ -6,6 +6,10 @@ const WIDTHS = [1500, 800, 375];
 
 async function expectWhole(page: Page, locator: Locator, name: string) {
   const viewport = page.viewportSize()?.width ?? 0;
+  await expect(
+    locator.filter({ visible: true }).first(),
+    `${name} shows`,
+  ).toBeVisible();
   const boxes = await locator.evaluateAll((elements) =>
     elements
       .filter((element) => (element as HTMLElement).offsetParent !== null)
@@ -72,6 +76,20 @@ for (const width of WIDTHS) {
       await expect(sum).toHaveText(/\d/);
       await sum.scrollIntoViewIfNeeded();
       await expectWhole(page, sum, "the total's sum");
+    });
+
+    test("the board's totals strip shows every sum without scrolling", async ({
+      page,
+    }) => {
+      await open(page, "/orders?f.channel.in=phone&layout=board");
+      const sums = total(page).locator("[data-total-sum]");
+      await expect(sums).toHaveCount(2);
+      await expectWhole(page, sums, "a board total's sum");
+      expect(
+        await total(page).evaluate(
+          (strip) => strip.scrollWidth <= strip.clientWidth + 1,
+        ),
+      ).toBe(true);
     });
 
     test("a long preset label, applied and Modified, reads whole in the Views trigger and panel", async ({

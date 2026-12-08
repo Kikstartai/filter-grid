@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { expect, openGrid, test } from "../e2e/fixtures";
+import { expect, openGrid, pressTimes, test } from "../e2e/fixtures";
 
 const MOVES = 10;
 const DOWN_MOVES = 8;
@@ -55,9 +55,7 @@ test.describe("next dev, moving through rows from the row panel on /orders", () 
     const ninth = await orderNumber(page, DOWN_MOVES);
     await page.locator("[data-row-open]").first().click();
     await page.locator('[data-row="0"] [data-field="customer_name"]').click();
-    for (let move = 0; move < DOWN_MOVES; move += 1) {
-      await page.keyboard.press("ArrowDown");
-    }
+    await pressTimes(page, "ArrowDown", DOWN_MOVES);
     await expect(panel(page)).toHaveAttribute("aria-label", ninth);
     await expect(page).toHaveURL(/[?&]row=[0-9a-f-]{36}/);
 

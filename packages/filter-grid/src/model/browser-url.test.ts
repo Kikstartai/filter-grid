@@ -3,6 +3,7 @@ import { describe, expect, test } from "bun:test";
 import { createMemoryDataSource } from "./memory-source.fixture.ts";
 
 import { TEST_GRID_DEF } from "./fields.fixture.ts";
+import { settle } from "./grid-def.fixture.ts";
 import {
   createBrowserUrl,
   REPLACE_THROTTLE_MS,
@@ -87,10 +88,6 @@ class FakeWindow implements UrlWindow {
 
 function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-function settle(): Promise<void> {
-  return new Promise((resolve) => queueMicrotask(resolve));
 }
 
 function setup(start: string, prefix = "") {

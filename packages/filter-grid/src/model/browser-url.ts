@@ -55,11 +55,11 @@ export function createBrowserUrl(
     const url = `${pathname}${next ? `?${next}` : ""}${hash}`;
     committing = true;
     try {
-      if (history === "push") {
-        view.history.pushState(null, "", url);
-      } else {
-        view.history.replaceState(null, "", url);
-      }
+      view.history[history === "push" ? "pushState" : "replaceState"](
+        null,
+        "",
+        url,
+      );
     } finally {
       committing = false;
     }
@@ -92,16 +92,13 @@ export function createBrowserUrl(
       const pathname = view.location.pathname;
       // A router may write the address of a client navigation only after the page's first render, so the address is read again once the grid listens.
       snapshot = readOwn();
-      let queued = false;
-      let landedByTraverse = false;
-      let stopped = false;
+      let burst: "keep" | "drop" | null = null;
       const handle = () => {
-        queued = false;
-        const dropPending = landedByTraverse;
-        landedByTraverse = false;
-        if (stopped) {
+        const dropPending = burst === "drop";
+        if (burst === null) {
           return;
         }
+        burst = null;
         if (view.location.pathname !== pathname) {
           pending = null;
           return;
@@ -121,19 +118,18 @@ export function createBrowserUrl(
         if (committing) {
           return;
         }
-        if (!event || event.navigationType === "traverse") {
-          landedByTraverse = true;
-        } else if (event.navigationType === "push") {
-          landedByTraverse = false;
-        }
-        if (!queued) {
-          queued = true;
+        if (burst === null) {
           queueMicrotask(handle);
+        }
+        if (!event || event.navigationType === "traverse") {
+          burst = "drop";
+        } else if (event.navigationType === "push" || burst === null) {
+          burst = "keep";
         }
       };
       const onPop = () => listener();
       const stop = () => {
-        stopped = true;
+        burst = null;
         pending = null;
         if (timer) {
           clearTimeout(timer);

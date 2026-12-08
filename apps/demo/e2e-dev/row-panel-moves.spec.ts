@@ -1,12 +1,13 @@
 import type { Page } from "@playwright/test";
 
+import { REPLACE_THROTTLE_MS } from "@kikstart/filter-grid";
+
 import { expect, openGrid, pressTimes, test } from "../e2e/fixtures";
 
 const MOVES = 10;
 const DOWN_MOVES = 8;
 const PAIR_GAP_MS = 100;
 const THROTTLED_MOVES = 20;
-const REPLACE_THROTTLE_MS = 250;
 const TIMER_SLACK_MS = 20;
 
 interface GridWrites {
@@ -34,20 +35,18 @@ async function clickFast(page: Page, name: string, times: number) {
   }
 }
 
-// Next has patched history by now, so the wrapper sits outside Next's version and sees the grid's own calls before Next marks their state.
+// Next has patched history by now, so the wrapper sits outside Next's version and sees the grid's own replaces before Next marks their state.
 async function recordGridWrites(page: Page) {
   await page.evaluate(() => {
     const writes: GridWrites = { times: [] };
     Object.assign(window, { gridWrites: writes });
-    for (const method of ["pushState", "replaceState"] as const) {
-      const next = history[method];
-      history[method] = function (data, unused, url) {
-        if (!(data as { __NA?: boolean } | null)?.__NA) {
-          writes.times.push(performance.now());
-        }
-        next.call(history, data, unused, url);
-      };
-    }
+    const next = history.replaceState;
+    history.replaceState = function (data, unused, url) {
+      if (!(data as { __NA?: boolean } | null)?.__NA) {
+        writes.times.push(performance.now());
+      }
+      next.call(history, data, unused, url);
+    };
   });
 }
 

@@ -103,15 +103,22 @@ export function createBrowserUrl(
           pending = null;
           return;
         }
-        // Another writer's replace keeps the entry, so a waiting replace stays on its tick and the address, which lacks it, is not the grid's state.
-        if (landing === "wait" && pending) {
-          return;
+        // A router's echo of the grid's last write leaves a waiting replace on its tick; any other replace is that writer's state, which supersedes it.
+        if (landing === "wait") {
+          if (readOwn() === snapshot) {
+            return;
+          }
+          pending = null;
         }
-        // Back and Forward leave the entry a throttled search was meant for; a new entry carries it at once.
+        // Back and Forward leave the entry a throttled search was meant for; a new entry carries it at once and starts a fresh interval.
         if (landing === "drop") {
           pending = null;
-        } else {
+        } else if (landing === "carry" && pending) {
           flush();
+          if (timer) {
+            clearTimeout(timer);
+          }
+          timer = setTimeout(tick, REPLACE_THROTTLE_MS);
         }
         snapshot = readOwn();
         onChange();

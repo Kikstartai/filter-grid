@@ -219,6 +219,38 @@ describe("the browser URL", () => {
     ]);
   });
 
+  test("another writer's replace of the grid's keys supersedes a waiting replace", async () => {
+    const { view, url, seen } = setup("/orders");
+    url.write({ q: "a" }, "replace");
+    url.write({ q: "ab" }, "replace");
+    view.history.replaceState(null, "", "/orders?q=x");
+    await settle();
+    expect(seen).toEqual(["q=x"]);
+    await wait(REPLACE_THROTTLE_MS + 50);
+    expect(view.location.search).toBe("?q=x");
+  });
+
+  test("another writer's replace with nothing waiting is read back", async () => {
+    const { view, seen } = setup("/orders?q=a");
+    view.history.replaceState(null, "", "/orders?q=x");
+    await settle();
+    expect(seen).toEqual(["q=x"]);
+  });
+
+  test("a push that carries a waiting replace starts a fresh interval", async () => {
+    const { view, url } = setup("/");
+    url.write({ q: "a" }, "replace");
+    await wait(REPLACE_THROTTLE_MS - 50);
+    url.write({ q: "ab" }, "replace");
+    view.history.pushState(null, "", "/?q=a&panel=help");
+    await settle();
+    url.write({ q: "abc" }, "replace");
+    await wait(100);
+    expect(view.location.search).toBe("?panel=help&q=ab");
+    await wait(REPLACE_THROTTLE_MS);
+    expect(view.location.search).toBe("?panel=help&q=abc");
+  });
+
   test("two replaces in one task stay throttled while the grid listens", async () => {
     const { view, url, seen } = setup("/");
     url.write({ q: "a" }, "replace");

@@ -212,7 +212,7 @@ function RowLink(props: GridLinkProps) {
 }
 
 <FilterGridProvider def={TASKS_GRID_DEF} rows={rows} link={RowLink}>
-  <DataGrid rowHref={(row) => `/tasks/${row.id}`} />
+  <DataGrid rowHref={(row) => `/tasks/${encodeURIComponent(String(row.id))}`} />
 </FilterGridProvider>;
 ```
 

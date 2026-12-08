@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import {
   expect,
   test as base,
@@ -266,4 +267,38 @@ export async function watchUrl(page: Page, rowsPath: string) {
         ),
       ),
   };
+}
+
+const BLOCKING_IMPACTS = new Set(["serious", "critical"]);
+
+export async function expectAccessible(page: Page, include?: string) {
+  const builder = new AxeBuilder({ page });
+  if (include) {
+    builder.include(include);
+  }
+  const { violations } = await builder.analyze();
+  const blocking = violations
+    .filter((violation) => BLOCKING_IMPACTS.has(violation.impact ?? ""))
+    .map((violation) => ({
+      id: violation.id,
+      impact: violation.impact,
+      help: violation.help,
+      targets: violation.nodes.map((node) => node.target.join(" ")),
+    }));
+  expect(blocking, JSON.stringify(blocking, null, 2)).toEqual([]);
+}
+
+export async function expectNoSidewaysScroll(page: Page) {
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+}
+
+export async function markSamePage(page: Page) {
+  await page.evaluate(() => Object.assign(window, { qgSamePage: true }));
+}
+
+export async function isSamePage(page: Page): Promise<boolean> {
+  return page.evaluate(() => "qgSamePage" in window);
 }

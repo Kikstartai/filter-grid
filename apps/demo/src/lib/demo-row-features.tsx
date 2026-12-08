@@ -56,19 +56,33 @@ function RowMenuItems() {
   );
 }
 
+interface DemoRowLinks {
+  rowHref: (row: GridRow) => string;
+  navigate: (href: string) => void;
+}
+
 export function createDemoRowFeatures(
   def: BaseGridDef,
   labelField: string,
   setNote: (note: string) => void,
+  links?: DemoRowLinks,
 ) {
   const labelOf = (row: GridRow) =>
     String(row[labelField] ?? readRowKey(def, row));
   return {
     rowLabel: labelOf,
-    onRowOpen: (row: GridRow) => setNote(`Opened ${labelOf(row)}`),
+    rowHref: links?.rowHref,
+    onRowOpen: links
+      ? undefined
+      : (row: GridRow) => setNote(`Opened ${labelOf(row)}`),
     rowActions: RowMenuItems,
-    onRowAction: (value: string, row: GridRow) =>
-      setNote(`${value}: ${labelOf(row)}`),
+    onRowAction: (value: string, row: GridRow) => {
+      if (links && value === "open") {
+        links.navigate(links.rowHref(row));
+        return;
+      }
+      setNote(`${value}: ${labelOf(row)}`);
+    },
     selectionActions: <BulkAction def={def} onDone={setNote} />,
   };
 }

@@ -1,9 +1,20 @@
-import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page } from "@playwright/test";
 
-import { listCatalogRows } from "../src/core/catalog/catalog-grid-def";
+import {
+  listCatalogRows,
+  toCatalogHref,
+} from "../src/core/catalog/catalog-grid-def";
 
-import { expect, open, openGrid, test } from "./fixtures";
+import {
+  expect,
+  expectAccessible,
+  expectNoSidewaysScroll,
+  isSamePage,
+  markSamePage,
+  open,
+  openGrid,
+  test,
+} from "./fixtures";
 
 const ITEM_PATH = /\/components\/[\w-]+$/;
 const WIDTHS = [1500, 800, 375];
@@ -12,24 +23,13 @@ function rowLink(page: Page, row: number): Locator {
   return page.locator(`[data-row="${row}"]`).getByRole("link");
 }
 
-async function markDocument(page: Page) {
-  await page.evaluate(() => Object.assign(window, { qgSameDocument: true }));
-}
-
-async function expectSameDocument(page: Page) {
-  expect(await page.evaluate(() => "qgSameDocument" in window)).toBe(true);
-}
-
 async function expectItemPage(page: Page, name: string) {
   await expect(page).toHaveURL(ITEM_PATH);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(name);
 }
 
 async function expectNothingClipped(page: Page) {
-  const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - window.innerWidth,
-  );
-  expect(overflow).toBeLessThanOrEqual(0);
+  await expectNoSidewaysScroll(page);
   const clipped = await page
     .locator("h1, .catalog-item-fields dt, .catalog-item-fields dd, a")
     .evaluateAll((els) =>
@@ -48,16 +48,16 @@ test.describe("row links on /components", () => {
     await openGrid(page, "/components");
     const link = rowLink(page, 0);
     const name = (await link.textContent()) ?? "";
-    await markDocument(page);
+    await markSamePage(page);
     await link.click();
     await expectItemPage(page, name);
-    await expectSameDocument(page);
+    expect(await isSamePage(page)).toBe(true);
     await expect(page.locator("[data-catalog-field=category]")).not.toBeEmpty();
     await expect(page.locator("[data-catalog-field=price]")).toHaveText(/^\$/);
     await page.getByRole("link", { name: "Back to the catalog" }).click();
     await expect(page).toHaveURL(/\/components$/);
     await expect(rowLink(page, 0)).toBeVisible();
-    await expectSameDocument(page);
+    expect(await isSamePage(page)).toBe(true);
   });
 
   test("journey 2: in the list, a click on the first card's title opens its page in the same document", async ({
@@ -71,10 +71,10 @@ test.describe("row links on /components", () => {
     const first = page.locator("[data-part=list] [data-card]").first();
     const link = first.getByRole("link");
     const name = (await first.getAttribute("aria-label")) ?? "";
-    await markDocument(page);
+    await markSamePage(page);
     await link.click();
     await expectItemPage(page, name);
-    await expectSameDocument(page);
+    expect(await isSamePage(page)).toBe(true);
   });
 
   test("journey 3: Tab to the table, ArrowDown, Enter opens the second row's page", async ({
@@ -82,7 +82,7 @@ test.describe("row links on /components", () => {
   }) => {
     await openGrid(page, "/components");
     const name = (await rowLink(page, 1).textContent()) ?? "";
-    await markDocument(page);
+    await markSamePage(page);
     for (let tab = 0; tab < 30; tab += 1) {
       await page.keyboard.press("Tab");
       const inGrid = await page.evaluate(
@@ -95,7 +95,7 @@ test.describe("row links on /components", () => {
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Enter");
     await expectItemPage(page, name);
-    await expectSameDocument(page);
+    expect(await isSamePage(page)).toBe(true);
   });
 
   for (const how of ["Control", "middle"] as const) {
@@ -130,12 +130,8 @@ test.describe("the catalog item page", () => {
   });
 
   test("it has no serious accessibility violations", async ({ page }) => {
-    await open(page, `/components/${String(first.id)}`);
-    const { violations } = await new AxeBuilder({ page }).analyze();
-    const blocking = violations.filter((violation) =>
-      ["serious", "critical"].includes(violation.impact ?? ""),
-    );
-    expect(blocking.map((violation) => violation.id)).toEqual([]);
+    await open(page, toCatalogHref(first));
+    await expectAccessible(page);
   });
 
   for (const width of WIDTHS) {
@@ -145,12 +141,8 @@ test.describe("the catalog item page", () => {
       await page.setViewportSize({ width, height: 812 });
       await openGrid(page, "/components");
       await expect(page.locator("[data-row-open]").first()).toBeVisible();
-      expect(
-        await page.evaluate(
-          () => document.documentElement.scrollWidth - window.innerWidth,
-        ),
-      ).toBeLessThanOrEqual(0);
-      await open(page, `/components/${String(first.id)}`);
+      await expectNoSidewaysScroll(page);
+      await open(page, toCatalogHref(first));
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(
         String(first.name),
       );
@@ -166,20 +158,20 @@ test.describe("the catalog's row menu", () => {
     await openGrid(page, "/components?layout=list");
     const first = page.locator("[data-part=list] [data-card]").first();
     const name = (await first.getAttribute("aria-label")) ?? "";
-    await markDocument(page);
+    await markSamePage(page);
     await first.locator("[data-row-actions]").click();
     await page
       .locator("[data-part=row-actions-menu]")
       .getByText("Open", { exact: true })
       .click();
     await expectItemPage(page, name);
-    await expectSameDocument(page);
+    expect(await isSamePage(page)).toBe(true);
   });
 
   test("the rows on screen send no prefetch request", async ({ page }) => {
     const items: string[] = [];
     page.on("request", (request) => {
-      if (/\/components\/[\w-]+/.test(new URL(request.url()).pathname)) {
+      if (ITEM_PATH.test(new URL(request.url()).pathname)) {
         items.push(request.url());
       }
     });

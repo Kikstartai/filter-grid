@@ -60,6 +60,7 @@ export function RowOpen({
   const link = useGridLink();
   const href = rowHref?.(row);
   if (isSafeHref(href)) {
+    // The React Compiler's lint rejects JSX on a component read from context as one created in render.
     return createElement(link, {
       className: "qg-row-open",
       href,

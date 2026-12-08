@@ -1,4 +1,7 @@
-import { listCatalogRows } from "../src/core/catalog/catalog-grid-def";
+import {
+  listCatalogRows,
+  toCatalogHref,
+} from "../src/core/catalog/catalog-grid-def";
 import { LANGUAGE_CODES } from "../src/core/localized/languages";
 import { DEMO_LINKS, PART_NAMES } from "../src/lib/site";
 
@@ -11,7 +14,7 @@ const PATHS = [
   ...DEMO_LINKS.map((link) => link.href),
   ...LANGUAGE_CODES.map((code) => `/localized/${code}`),
   ...PART_NAMES.map((part) => `/parts/${part}`),
-  `/components/${String(listCatalogRows()[0].id)}`,
+  toCatalogHref(listCatalogRows()[0]),
 ];
 
 for (const path of new Set(PATHS)) {

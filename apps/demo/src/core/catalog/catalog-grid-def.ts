@@ -21,6 +21,12 @@ const NAMES = [
   "Lime",
 ];
 
+export const CATALOG_FORMAT = {
+  locale: "en-US",
+  currency: "USD",
+  timeZone: "UTC",
+};
+
 export const CATALOG_GRID_DEF: BaseGridDef = {
   id: "catalog",
   defaultSort: [{ field: "name", direction: "asc" }],
@@ -64,4 +70,8 @@ export function listCatalogRows(): GridRow[] {
 
 export function getCatalogRow(id: string): GridRow | null {
   return listCatalogRows().find((row) => row.id === id) ?? null;
+}
+
+export function toCatalogHref(row: GridRow): string {
+  return `/components/${encodeURIComponent(String(row.id))}`;
 }

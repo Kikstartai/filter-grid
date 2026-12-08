@@ -4,10 +4,13 @@ import { notFound } from "next/navigation";
 
 import { SiteBrand } from "@/lib/site-brand";
 
-import { CATALOG_GRID_DEF, getCatalogRow } from "../catalog-grid-def";
+import {
+  CATALOG_FORMAT,
+  CATALOG_GRID_DEF,
+  getCatalogRow,
+} from "../catalog-grid-def";
 
 const DETAIL_FIELDS = ["category", "price", "stock"];
-const VIEW = { locale: "en-US", currency: "USD", timeZone: "UTC" };
 
 interface CatalogItemProps {
   id: string;
@@ -22,17 +25,17 @@ export function CatalogItem({ id }: CatalogItemProps) {
     (key) => getField(CATALOG_GRID_DEF, key) ?? [],
   );
   return (
-    <main className="catalog-item" data-catalog-item={id}>
-      <header className="workspace-head">
-        <SiteBrand />
-        <h1>{String(row.name)}</h1>
-      </header>
+    <main className="page-message" data-catalog-item={id}>
+      <SiteBrand />
+      <h1>{String(row.name)}</h1>
       <dl className="catalog-item-fields">
         {fields.map((field) => (
           <div key={field.key}>
             <dt>{field.label}</dt>
             <dd data-catalog-field={field.key}>
-              <bdi>{formatValue(field, row[field.key] ?? null, VIEW)}</bdi>
+              <bdi>
+                {formatValue(field, row[field.key] ?? null, CATALOG_FORMAT)}
+              </bdi>
             </dd>
           </div>
         ))}
@@ -46,10 +49,8 @@ export function CatalogItem({ id }: CatalogItemProps) {
 
 export function CatalogItemSkeleton() {
   return (
-    <main className="catalog-item">
-      <header className="workspace-head">
-        <SiteBrand />
-      </header>
+    <main className="page-message">
+      <SiteBrand />
     </main>
   );
 }

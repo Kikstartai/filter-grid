@@ -146,6 +146,13 @@ import {
 import { useLatest } from "./use-latest.ts";
 import { useStoreValue } from "./use-store-value.ts";
 import { useVirtualItems } from "./use-virtual-items.ts";
+import {
+  columnStyle,
+  resolvePinnedEnd,
+  resolveRowWidth,
+  TRAIL_ORDER,
+  type LayoutPaint,
+} from "./layout-paint.ts";
 
 type SheetHandle = PrimitiveHandle<typeof sheet>;
 type RailHandle = PrimitiveHandle<typeof rowRail>;
@@ -253,8 +260,9 @@ interface GridTotalsRowProps {
 
 interface GridLayout {
   columns: Column[];
-  totalWidth: number;
-  pinnedWidth: number;
+  totalWidth: number | string;
+  pinEnd: number | string;
+  paint: LayoutPaint | null;
   lead: number;
   groupWidth: number;
   pinStart: number;
@@ -304,10 +312,6 @@ function useDataGrid(): DataGridContextValue {
     throw new Error("A DataGrid part needs a DataGrid.Root above it");
   }
   return value;
-}
-
-function sumWidths(columns: Column[]): number {
-  return columns.reduce((sum, column) => sum + column.width, 0);
 }
 
 interface RowCellProps {
@@ -462,6 +466,7 @@ function ActionsCell({ row, reachable }: ReachableProps) {
         ...STICKY_CELL_STYLE,
         insetInlineEnd: 0,
         width: ACTIONS_COLUMN_WIDTH,
+        order: TRAIL_ORDER,
       }}
     >
       <RowActionsTrigger
@@ -604,12 +609,11 @@ function CellList({ view, row, index, columns, edit }: CellListProps) {
             style={{
               flexShrink: 0,
               boxSizing: "border-box",
-              width: column.width,
-              position: column.pinned ? "sticky" : undefined,
-              zIndex: column.pinned ? 1 : undefined,
-              insetInlineStart: column.pinned
-                ? layout.pinStart + column.start
-                : undefined,
+              ...columnStyle(
+                column,
+                { pinStart: layout.pinStart, zIndex: 1, display: "block" },
+                layout.paint,
+              ),
             }}
           >
             <CellBody
@@ -893,6 +897,8 @@ function GroupHeaderRow({ handle, item, start, group, layout }: GroupRowProps) {
           cell={byKey.get(column.field.key)}
           pinStart={layout.pinStart}
           labelled={false}
+          display="block"
+          paint={layout.paint}
         />
       ))}
       <TrailCell width={props.rowActions ? ACTIONS_COLUMN_WIDTH : 0} />
@@ -1251,7 +1257,7 @@ function GridFrame({ children, rail, keepRow, ...given }: GridFrameProps) {
   const rows = props.groups?.rows ?? props.rows;
   const view = useValueFormat();
   const editing = use(GridEditContext);
-  const { layout: columnLayout, store } = useColumns();
+  const { layout: columnLayout, store, paint } = useColumns();
   const { floors } = useFilterGridState();
   const update = (change: ColumnUpdate) =>
     store.setColumns(change(store.getColumns()));
@@ -1297,8 +1303,9 @@ function GridFrame({ children, rail, keepRow, ...given }: GridFrameProps) {
   const trail = props.rowActions ? ACTIONS_COLUMN_WIDTH : 0;
   const layout: GridLayout = {
     columns,
-    totalWidth: lead + groupWidth + sumWidths(columns) + trail,
-    pinnedWidth: sumWidths(columns.filter((column) => column.pinned)),
+    totalWidth: resolveRowWidth(lead + groupWidth + trail, columns, paint),
+    pinEnd: resolvePinnedEnd(lead + groupWidth, columns, paint),
+    paint,
     lead,
     groupWidth,
     pinStart: lead + groupWidth,
@@ -1752,6 +1759,7 @@ function ActionsHeaderCell() {
         ...HEADER_CELL_STYLE,
         insetInlineEnd: 0,
         width: ACTIONS_COLUMN_WIDTH,
+        order: TRAIL_ORDER,
       }}
     />
   );
@@ -1767,6 +1775,7 @@ function GridTotalsRow({ totals }: GridTotalsRowProps) {
       groupWidth={layout.groupWidth}
       trail={props.rowActions ? ACTIONS_COLUMN_WIDTH : 0}
       totalWidth={layout.totalWidth}
+      paint={layout.paint}
     />
   );
 }
@@ -1811,7 +1820,7 @@ function DataGridBody({ children }: DataGridBodyProps) {
           minHeight: 0,
           flex: "1 1 0%",
           scrollPaddingTop: HEADER_HEIGHT,
-          scrollPaddingInlineStart: layout.pinStart + layout.pinnedWidth,
+          scrollPaddingInlineStart: layout.pinEnd,
           scrollPaddingBottom: children ? TOTAL_ROW_HEIGHT : undefined,
         },
         children: (
@@ -1821,6 +1830,7 @@ function DataGridBody({ children }: DataGridBodyProps) {
               controls={controls}
               totalWidth={layout.totalWidth}
               lead={layout.pinStart}
+              paint={layout.paint}
               selectAll={<SelectAll />}
               leading={
                 <>

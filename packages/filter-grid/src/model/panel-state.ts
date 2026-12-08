@@ -1,8 +1,10 @@
-import { createStore } from "./store.ts";
+import { LAYOUT_KERNEL } from "./layout-kernel.ts";
+import { createStore, loadImmediate } from "./store.ts";
 
 export interface PanelPersistence {
   load: () => unknown | Promise<unknown>;
   save: (open: boolean) => void | Promise<void>;
+  immediate?: boolean;
 }
 
 export interface PanelStore {
@@ -12,9 +14,11 @@ export interface PanelStore {
   restore: () => Promise<void>;
 }
 
-// Null until the user or the stored value says, so the server and the first browser render agree on the presentation's own default.
 export function createPanelStore(persistence: PanelPersistence): PanelStore {
-  const store = createStore<boolean | null>(null);
+  const loaded = loadImmediate(persistence);
+  const store = createStore<boolean | null>(
+    loaded ? LAYOUT_KERNEL.normalizeSidebarOpen(loaded.value) : null,
+  );
   return {
     getOpen: store.get,
     subscribe: store.subscribe,
@@ -23,8 +27,13 @@ export function createPanelStore(persistence: PanelPersistence): PanelStore {
       void persistence.save(open);
     },
     restore: async () => {
-      const stored = await persistence.load();
-      if (typeof stored === "boolean" && store.get() === null) {
+      if (loaded) {
+        return;
+      }
+      const stored = LAYOUT_KERNEL.normalizeSidebarOpen(
+        await persistence.load(),
+      );
+      if (stored !== null && store.get() === null) {
         store.set(stored);
       }
     },

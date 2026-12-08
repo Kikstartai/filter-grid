@@ -315,4 +315,45 @@ describe("a row store given the server's first page", () => {
       pages: 2,
     });
   });
+
+  test("loading more after a refused later page asks for nothing, and a retry asks for the same page once", async () => {
+    const calls: Calls = { pages: [], counts: [] };
+    let refuse = true;
+    const query = createQueryStore(TEST_DEF, SERVER, defaultQuery(TEST_DEF));
+    const source = createTestSource(SERVER, {
+      fetchPage: async (state) => {
+        calls.pages.push(state);
+        if (refuse) {
+          throw new SourceError("query_timeout", {});
+        }
+        return { rows: ROWS, nextCursor: null };
+      },
+    });
+    const rows = createRowStore(query, source, 2, {
+      rows: ROWS.slice(0, 2),
+      nextCursor: "next",
+    });
+    rows.subscribe(() => undefined);
+    rows.loadMore();
+    await settle();
+    expect(rows.getState()).toMatchObject({
+      status: "error",
+      hasNext: true,
+      pages: 1,
+    });
+    refuse = false;
+    rows.loadMore();
+    await settle();
+    expect(calls.pages).toHaveLength(1);
+    rows.retry();
+    rows.retry();
+    await settle();
+    expect(calls.pages.map((page) => page.cursor)).toEqual(["next", "next"]);
+    expect(rows.getState()).toMatchObject({
+      status: "idle",
+      error: null,
+      hasNext: false,
+      pages: 2,
+    });
+  });
 });

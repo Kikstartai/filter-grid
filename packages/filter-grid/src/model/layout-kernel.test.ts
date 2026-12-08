@@ -1,0 +1,257 @@
+import { afterEach, describe, expect, test } from "bun:test";
+import fc from "fast-check";
+
+import {
+  createColumnStore,
+  createLocalStoragePersistence,
+} from "./column-state.ts";
+import {
+  LAYOUT_KERNEL,
+  LAYOUT_SCRIPT,
+  type LayoutField,
+  type LayoutPart,
+  type LayoutPlan,
+  type LayoutVariables,
+} from "./layout-kernel.ts";
+import { createPanelStore } from "./panel-state.ts";
+import { FC_PARAMS, FC_TIMEOUT } from "./query.fixture.ts";
+import { createRowPanelStore, type RowPanelSize } from "./row-panel-state.ts";
+
+const PARTS: LayoutPart[] = ["columns", "sidebar", "row-panel"];
+const KEYS = ["number", "title", "status", "team", "due_at"];
+const DEFAULT_SIZE: RowPanelSize = { width: null, expanded: false };
+
+class FakeElement {
+  dataset: Record<string, string>;
+  constructor(data: string) {
+    this.dataset = { filterGrid: data };
+  }
+}
+
+type Stored = Record<string, string | null>;
+
+function installStorage(stored: Stored) {
+  const localStorage = {
+    getItem: (key: string) => stored[key] ?? null,
+    setItem: () => undefined,
+  };
+  (globalThis as { window?: unknown }).window = { localStorage };
+  return localStorage;
+}
+
+afterEach(() => {
+  delete (globalThis as { window?: unknown }).window;
+});
+
+function runScript(plan: LayoutPlan, stored: Stored): LayoutVariables {
+  const localStorage = installStorage(stored);
+  const variables: LayoutVariables = {};
+  const document = {
+    currentScript: new FakeElement(JSON.stringify(plan)),
+    documentElement: {
+      style: {
+        setProperty: (name: string, value: string) => {
+          variables[name] = value;
+        },
+      },
+    },
+  };
+  new Function("window", "document", "HTMLElement", LAYOUT_SCRIPT)(
+    { localStorage },
+    document,
+    FakeElement,
+  );
+  return variables;
+}
+
+function readStores(plan: LayoutPlan, stored: Stored): LayoutVariables {
+  installStorage(stored);
+  const { layoutStorageKey, listLayoutVariables, resolveRowPanelWidth } =
+    LAYOUT_KERNEL;
+  const key = (part: LayoutPart) => layoutStorageKey(plan.id, part);
+  const columns = createColumnStore(
+    plan.fields.map((field) => ({ ...field, type: "text" as const })),
+    createLocalStoragePersistence(key("columns")),
+  );
+  const sidebar = createPanelStore(
+    createLocalStoragePersistence<boolean>(key("sidebar")),
+  );
+  const rowPanel = createRowPanelStore(
+    createLocalStoragePersistence<RowPanelSize>(key("row-panel")),
+  );
+  const variables = listLayoutVariables(plan, {
+    columns: columns.getColumns(),
+    sidebar: sidebar.getOpen(),
+    rowPanel: rowPanel.get(),
+  });
+  const width = resolveRowPanelWidth(rowPanel.get());
+  return { ...variables, [rowPanelName(plan)]: `${width}px` };
+}
+
+function rowPanelName(plan: LayoutPlan): string {
+  const { gridVariable, toLayoutPrefix } = LAYOUT_KERNEL;
+  return gridVariable(toLayoutPrefix(plan.id), "row-panel");
+}
+
+function withDefaultPanel(
+  plan: LayoutPlan,
+  variables: LayoutVariables,
+): LayoutVariables {
+  const fallback = `${LAYOUT_KERNEL.resolveRowPanelWidth(DEFAULT_SIZE)}px`;
+  return { [rowPanelName(plan)]: fallback, ...variables };
+}
+
+const arbitraryField: fc.Arbitrary<LayoutField> = fc.record(
+  {
+    key: fc.constantFrom(...KEYS),
+    label: fc.string({ maxLength: 30 }),
+    width: fc.integer({ min: -100, max: 900 }),
+    hidden: fc.boolean(),
+    pinned: fc.boolean(),
+  },
+  { requiredKeys: ["key", "label"] },
+);
+
+const arbitraryFields = fc.uniqueArray(arbitraryField, {
+  selector: (field) => field.key,
+  minLength: 1,
+  maxLength: KEYS.length,
+});
+
+const loose = fc.oneof(
+  fc.boolean(),
+  fc.double(),
+  fc.string({ maxLength: 4 }),
+  fc.constant(null),
+);
+
+const arbitraryColumns = fc.oneof(
+  fc.array(
+    fc.record(
+      {
+        key: fc.oneof(fc.constantFrom(...KEYS), fc.string({ maxLength: 4 })),
+        width: fc.oneof(fc.integer({ min: -100, max: 900 }), loose),
+        visible: loose,
+        pinned: loose,
+      },
+      { requiredKeys: [] },
+    ),
+    { maxLength: 8 },
+  ),
+  fc.array(loose, { maxLength: 3 }),
+  loose,
+);
+
+const arbitraryRowPanel = fc.oneof(
+  fc.record(
+    {
+      width: fc.oneof(fc.integer({ min: 0, max: 2000 }), loose),
+      expanded: loose,
+    },
+    { requiredKeys: [] },
+  ),
+  loose,
+);
+
+function arbitraryRaw(
+  value: fc.Arbitrary<unknown>,
+): fc.Arbitrary<string | null> {
+  return fc.oneof(
+    value.map((item) => JSON.stringify(item) ?? null),
+    fc.string({ maxLength: 8 }),
+    fc.constant(null),
+  );
+}
+
+describe("the inline layout script", () => {
+  test(
+    "derives the same layout as the stores from any stored value, malformed included",
+    () => {
+      fc.assert(
+        fc.property(
+          arbitraryFields,
+          arbitraryRaw(arbitraryColumns),
+          arbitraryRaw(loose),
+          arbitraryRaw(arbitraryRowPanel),
+          (fields, columns, sidebar, rowPanel) => {
+            const plan: LayoutPlan = { id: "tasks.v2", fields, parts: PARTS };
+            const { layoutStorageKey } = LAYOUT_KERNEL;
+            const stored: Stored = {
+              [layoutStorageKey(plan.id, "columns")]: columns,
+              [layoutStorageKey(plan.id, "sidebar")]: sidebar,
+              [layoutStorageKey(plan.id, "row-panel")]: rowPanel,
+            };
+            expect(withDefaultPanel(plan, runScript(plan, stored))).toEqual(
+              readStores(plan, stored),
+            );
+          },
+        ),
+        FC_PARAMS,
+      );
+    },
+    FC_TIMEOUT,
+  );
+
+  test("sets nothing for a part the application persists itself", () => {
+    const fields: LayoutField[] = [{ key: "title", label: "Title" }];
+    const stored: Stored = {
+      "filter-grid:tasks:columns": JSON.stringify([
+        { key: "title", width: 300 },
+      ]),
+      "filter-grid:tasks:sidebar": "false",
+      "filter-grid:tasks:row-panel": '{"width":500,"expanded":false}',
+    };
+    expect(runScript({ id: "tasks", fields, parts: [] }, stored)).toEqual({});
+    expect(
+      runScript({ id: "tasks", fields, parts: ["sidebar"] }, stored),
+    ).toEqual({ "--qg-tasks--sidebar": "none" });
+  });
+
+  test("names a grid's variables apart from another grid's, whatever its id", () => {
+    const { toLayoutPrefix } = LAYOUT_KERNEL;
+    expect(toLayoutPrefix("tasks")).toBe("--qg-tasks");
+    expect(toLayoutPrefix("a.b")).not.toBe(toLayoutPrefix("a_b"));
+    expect(toLayoutPrefix("a b")).toMatch(/^--qg-[a-zA-Z0-9_-]+$/);
+  });
+
+  test("places a pinned, a hidden and a widened column", () => {
+    const fields: LayoutField[] = [
+      { key: "number", label: "#", width: 100 },
+      { key: "title", label: "Title", width: 240 },
+      { key: "team", label: "Team" },
+    ];
+    const variables = runScript(
+      { id: "tasks", fields, parts: ["columns"] },
+      {
+        "filter-grid:tasks:columns": JSON.stringify([
+          { key: "title", width: 390, pinned: true },
+          { key: "team", visible: false },
+        ]),
+      },
+    );
+    expect(variables).toMatchObject({
+      "--qg-tasks-title-w": "390px",
+      "--qg-tasks-title-o": "1",
+      "--qg-tasks-title-p": "sticky",
+      "--qg-tasks-title-pin": "1",
+      "--qg-tasks-number-o": "2",
+      "--qg-tasks-number-p": "relative",
+      "--qg-tasks-team-d": "none",
+      "--qg-tasks-team-b": "none",
+      "--qg-tasks--cols": "490px",
+      "--qg-tasks--pinned": "390px",
+    });
+  });
+
+  test("an immediate persistence whose load is async restores like any other", async () => {
+    const fields = [{ key: "title", label: "Title", type: "text" as const }];
+    const columns = createColumnStore(fields, {
+      immediate: true,
+      load: async () => [{ key: "title", width: 300 }],
+      save: () => undefined,
+    });
+    expect(columns.getColumns()[0].width).not.toBe(300);
+    await columns.restore();
+    expect(columns.getColumns()[0].width).toBe(300);
+  });
+});

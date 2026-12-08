@@ -43,6 +43,8 @@ function render(element: ReactElement, def: BaseGridDef, query = ""): string {
       rows={TEST_ROWS}
       queryString={query}
       columnPersistence={NO_PERSISTENCE}
+      sidebarPersistence={NO_PERSISTENCE}
+      rowPanelPersistence={NO_PERSISTENCE}
     >
       {element}
     </StaticFilterGridProvider>,

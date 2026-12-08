@@ -23,6 +23,7 @@ import {
   useState,
   useSyncExternalStore,
   type ComponentType,
+  type CSSProperties,
   type ReactNode,
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
@@ -42,6 +43,7 @@ import {
   type OpenRowState,
 } from "@kikstart/filter-grid";
 
+import { readGridVariable } from "./layout-paint.ts";
 import {
   useFilterGridMeta,
   useFilterGridState,
@@ -548,8 +550,21 @@ export interface RowPanelLayoutProps {
   children: ReactNode;
 }
 
+// While the page hydrates, the layout script's saved width reaches the side panel through the stylesheet, clamped as the resizable group clamps it.
+function layoutStyle(id: string, hydrating: boolean): CSSProperties {
+  if (!hydrating) {
+    return FILL_COLUMN_STYLE;
+  }
+  const saved = readGridVariable(id, "row-panel");
+  return {
+    ...FILL_COLUMN_STYLE,
+    "--qg-row-panel-width": `clamp(${ROW_PANEL_MIN_WIDTH}px, ${saved}, ${ROW_PANEL_MAX_SHARE * 100}%)`,
+  } as CSSProperties;
+}
+
 export function RowPanelLayout({ children }: RowPanelLayoutProps) {
   const panel = useRowPanel();
+  const { def } = useFilterGridMeta();
   const [layout, setLayout] = useState<HTMLElement | null>(null);
   const [controller] = useState(() => createResizableController());
   const inline = useInlineSize(layout);
@@ -567,7 +582,7 @@ export function RowPanelLayout({ children }: RowPanelLayoutProps) {
       className="qg-row-panel-layout"
       data-part="row-panel-layout"
       data-cover={cover ? "" : undefined}
-      style={FILL_COLUMN_STYLE}
+      style={layoutStyle(def.id, panel.hydrating)}
       onKeyDown={moveRegion}
     >
       <Resizable

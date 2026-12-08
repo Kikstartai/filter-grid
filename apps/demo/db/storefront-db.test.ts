@@ -6,6 +6,7 @@ import type { FacetCount, PageResult, Problem } from "@kikstart/filter-grid";
 import { GET as getFacets } from "../src/app/api/storefront/facets/route";
 import { GET as getRow } from "../src/app/api/storefront/row/route";
 import { GET as getRows } from "../src/app/api/storefront/rows/route";
+import { STOREFRONT_PAGE_SIZE } from "../src/core/storefront/storefront-grid-def";
 
 const ROUTES = { rows: getRows, facets: getFacets, row: getRow };
 
@@ -24,7 +25,7 @@ describe("GET /api/storefront", () => {
     const first = await getStorefront("rows", "");
     expect(first.status).toBe(200);
     const page = first.body as PageResult;
-    expect(page.rows).toHaveLength(24);
+    expect(page.rows).toHaveLength(STOREFRONT_PAGE_SIZE);
     expect(page.nextCursor).not.toBeNull();
     const next = await getStorefront(
       "rows",

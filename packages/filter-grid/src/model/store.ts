@@ -67,3 +67,19 @@ export function createStore<T>(initial: T): Store<T> {
     subscribe: emitter.add,
   };
 }
+
+interface ImmediateLoad {
+  value: unknown;
+}
+
+// A promise from an `immediate` load is the application's async persistence, so the store restores it like any other.
+export function loadImmediate(persistence: {
+  immediate?: boolean;
+  load: () => unknown;
+}): ImmediateLoad | null {
+  if (!persistence.immediate) {
+    return null;
+  }
+  const value = persistence.load();
+  return value instanceof Promise ? null : { value };
+}

@@ -172,8 +172,8 @@ describe("row open and row actions", () => {
         rowHref={(row) => `/things/${row.id}`}
       />,
     );
-    expect(html).toContain(
-      'data-col="1" data-field="number" data-type="integer" aria-selected="false" tabindex="-1" style="flex-shrink:0;box-sizing:border-box;width:150px"><a class="qg-row-open"',
+    expect(html).toMatch(
+      /data-col="1" data-field="number" data-type="integer"[^>]*><a class="qg-row-open"/,
     );
     expect(html).not.toMatch(/<a [^>]*><a /);
   });

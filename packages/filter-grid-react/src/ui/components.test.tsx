@@ -6,7 +6,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import {
   createBoardStore,
   DEFAULT_PAGE_SIZE,
-  defaultColumns,
   getLaneQueries,
   getField,
   listGridFilters,
@@ -155,14 +154,6 @@ function renderFiltered(
   return renderValue(filtered(filter, fixture), element, fixture);
 }
 
-function hideColumn(value: FilterGridContextValue, key: string) {
-  value.state.columns.setColumns(
-    defaultColumns(value.meta.def.fields).map((column) =>
-      column.key === key ? { ...column, visible: false } : column,
-    ),
-  );
-}
-
 interface HookDispatcher {
   useState: (initial: unknown) => [unknown, () => void];
   use: (context: { _currentValue: unknown }) => unknown;
@@ -283,7 +274,7 @@ describe("each component mounts inside the provider", () => {
   });
 
   test("DataGrid with a sort, a header filter and hidden columns", async () => {
-    const value = createFixtureValue();
+    const value = createFixtureValue({ def: hideField(TEST_GRID_DEF, "note") });
     value.actions.dispatch({
       type: "setSort",
       field: "total",
@@ -293,7 +284,6 @@ describe("each component mounts inside the provider", () => {
       type: "setFilter",
       filter: { field: "status", op: "in", values: ["open"] },
     });
-    hideColumn(value, "note");
     await loadValue(value);
     const html = renderValue(value, <DataGrid />);
     expect(html).toContain('data-header-sort="total"');
@@ -302,7 +292,9 @@ describe("each component mounts inside the provider", () => {
     expect(html).toMatch(
       /<button(?=[^>]*data-header-menu="status")(?=[^>]*data-active="")/,
     );
-    expect(html).not.toContain('data-header="note"');
+    expect(html).toMatch(
+      /data-header="note"[^>]*style="[^"]*display:var\(--qg-[\w-]+-note-d, none\)/,
+    );
   });
 
   test("DataGrid states", async () => {
@@ -827,7 +819,9 @@ describe("each component mounts inside the provider", () => {
       'data-type="money" data-total-field="total" data-total="live"',
     );
     expect(html).toContain("1,234.56");
-    expect(html).not.toContain('data-part="grid-total-caption"');
+    expect(html).toMatch(
+      /data-part="grid-total-caption".*display:var\(--qg-things-total-h, none\).*Total sum/,
+    );
     expect(html).toContain('class="qg-total-label">Total<');
     const refused = await renderLoaded(<DataGrid />, {
       def,
@@ -838,21 +832,33 @@ describe("each component mounts inside the provider", () => {
       messages: TOO_MANY,
     });
     expect(refused).toContain("No total for this filter.");
-    expect(refused.match(/>Too many<\/bdi>/g)).toHaveLength(1);
+    expect(refused).toMatch(
+      /display:var\(--qg-things-total-h, none\).*?data-total-reason="true">Too many<.*No total for this filter\.<\/bdi><bdi class="qg-muted" data-total-reason="true">Too many</,
+    );
     expect(refused).toContain('aria-description="Too many"');
     const pending = renderGrid(<DataGrid />, { def });
     expect(pending).toContain('data-total="loading"');
-    const hiddenValue = createFixtureValue({ def, source: live });
-    hideColumn(hiddenValue, "total");
+    const hiddenValue = createFixtureValue({
+      def: hideField(def, "total"),
+      source: live,
+    });
     await loadValue(hiddenValue);
     const hidden = renderValue(hiddenValue, <DataGrid />);
     expect(hidden).toMatch(
-      /data-part="grid-total-caption".*Total sum.*1,234\.56/,
+      /data-part="grid-total-caption".*display:var\(--qg-things-total-h, flex\).*Total sum.*1,234\.56/,
     );
-    expect(pending).not.toContain('data-part="grid-total-caption"');
     expect(await renderLoaded(<DataGrid />)).not.toContain("grid-totals");
   });
 });
+
+function hideField(def: BaseGridDef, key: string): BaseGridDef {
+  return {
+    ...def,
+    fields: def.fields.map((field) =>
+      field.key === key ? { ...field, hidden: true } : field,
+    ),
+  };
+}
 
 describe("messages", () => {
   test("plurals follow the locale's rules, not an English ternary", () => {

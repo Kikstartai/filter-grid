@@ -11,11 +11,13 @@ import { DemoGrid } from "@/lib/demo-grid";
 import { createDemoRowFeatures } from "@/lib/demo-row-features";
 
 import { TASK_TRANSITIONS, TASKS_GRID_DEF } from "../tasks-grid-def";
+import { TaskCard } from "./task-card";
 
 const BOARD_DETAIL_FIELDS = ["title", "assignee", "budget"];
 
 interface TaskLayoutsProps {
   children: ReactNode;
+  def?: BaseGridDef;
   cells?: GridCells;
 }
 
@@ -25,19 +27,21 @@ interface TasksLayoutsProps {
 }
 
 interface TaskCardsProps {
+  def: BaseGridDef;
   layout: string;
   onNote: (note: string) => void;
   cells?: GridCells;
 }
 
-function TaskCards({ layout, onNote, cells }: TaskCardsProps) {
+function TaskCards({ def, layout, onNote, cells }: TaskCardsProps) {
   const features = createDemoRowFeatures(TASKS_GRID_DEF, "title", onNote);
   if (layout === "list") {
     return (
       <DemoCardList
         {...features}
-        titleField="number"
-        badgeField="status"
+        def={def}
+        titleField="title"
+        card={TaskCard}
         maxColumns={2}
         cells={cells}
       />
@@ -54,26 +58,31 @@ function TaskCards({ layout, onNote, cells }: TaskCardsProps) {
 }
 
 interface TaskLayoutProps {
+  def: BaseGridDef;
   layout: string;
   cells?: GridCells;
 }
 
-function TaskLayout({ layout, cells }: TaskLayoutProps) {
+function TaskLayout({ def, layout, cells }: TaskLayoutProps) {
   const [note, setNote] = useState("");
   return (
     <div className="demo-layout">
       <output className="grid-note" data-grid-note>
         {note}
       </output>
-      <TaskCards layout={layout} onNote={setNote} cells={cells} />
+      <TaskCards def={def} layout={layout} onNote={setNote} cells={cells} />
     </div>
   );
 }
 
-export function TaskLayouts({ children, cells }: TaskLayoutsProps) {
+export function TaskLayouts({
+  children,
+  def = TASKS_GRID_DEF,
+  cells,
+}: TaskLayoutsProps) {
   const layout = useGridLayout();
   if (layout === "list" || layout === "board") {
-    return <TaskLayout key={layout} layout={layout} cells={cells} />;
+    return <TaskLayout key={layout} def={def} layout={layout} cells={cells} />;
   }
   return children;
 }
@@ -83,7 +92,7 @@ export function TasksLayouts({
   cells,
 }: TasksLayoutsProps) {
   return (
-    <TaskLayouts cells={cells}>
+    <TaskLayouts def={def} cells={cells}>
       <DemoGrid def={def} labelField="title" rowNumbers cells={cells} />
     </TaskLayouts>
   );

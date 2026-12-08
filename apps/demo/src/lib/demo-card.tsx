@@ -1,0 +1,175 @@
+"use client";
+
+import { createContext, use, type ReactNode } from "react";
+
+import {
+  getField,
+  type BaseFieldDef,
+  type BaseGridDef,
+  type GridRow,
+} from "@kikstart/filter-grid";
+import { formatCell } from "@kikstart/filter-grid/messages";
+import { useFormat, useValueFormat } from "@kikstart/filter-grid-react";
+
+const CardDefContext = createContext<BaseGridDef | null>(null);
+
+interface CardDefProviderProps {
+  def: BaseGridDef;
+  children: ReactNode;
+}
+
+export function CardDefProvider({ def, children }: CardDefProviderProps) {
+  return <CardDefContext value={def}>{children}</CardDefContext>;
+}
+
+function useCardField(key: string): BaseFieldDef {
+  const def = use(CardDefContext);
+  const field = def ? getField(def, key) : undefined;
+  if (!field) {
+    throw new Error(`The card's grid has no ${key} field`);
+  }
+  return field;
+}
+
+function useCardText(key: string, row: GridRow): string {
+  const field = useCardField(key);
+  const format = useFormat();
+  const view = useValueFormat();
+  return formatCell(format, field, row[key] ?? null, view);
+}
+
+export function useCardLabel(key: string): string {
+  return useCardField(key).label;
+}
+
+interface CardFieldProps {
+  field: string;
+  row: GridRow;
+}
+
+export function CardText({ field, row }: CardFieldProps) {
+  return <bdi>{useCardText(field, row)}</bdi>;
+}
+
+export function CardPair({ field, row }: CardFieldProps) {
+  const label = useCardLabel(field);
+  const text = useCardText(field, row);
+  if (!text) {
+    return null;
+  }
+  return (
+    <span className="demo-card-pair" data-card-field={field}>
+      <bdi className="demo-card-label">{label}</bdi> <bdi>{text}</bdi>
+    </span>
+  );
+}
+
+export function CardPill({ field, row }: CardFieldProps) {
+  return (
+    <span
+      className="demo-card-pill"
+      data-card-field={field}
+      data-value={String(row[field] ?? "")}
+    >
+      <CardText field={field} row={row} />
+    </span>
+  );
+}
+
+interface CardFlagProps {
+  field: string;
+  row: GridRow;
+  when: unknown;
+}
+
+export function CardFlag({ field, row, when }: CardFlagProps) {
+  const text = useCardText(field, row);
+  if (!text || row[field] !== when) {
+    return null;
+  }
+  return (
+    <span
+      className="demo-card-flag"
+      data-card-field={field}
+      data-value={String(row[field])}
+    >
+      <bdi>{text}</bdi>
+    </span>
+  );
+}
+
+interface CardTagProps extends CardFieldProps {
+  alert?: boolean;
+}
+
+export function CardTag({ field, row, alert = false }: CardTagProps) {
+  const label = useCardLabel(field);
+  if (row[field] !== true) {
+    return null;
+  }
+  return (
+    <span
+      className={alert ? "demo-card-flag" : "demo-card-tag"}
+      data-card-field={field}
+    >
+      <bdi>{label}</bdi>
+    </span>
+  );
+}
+
+export function CardTags({ field, row }: CardFieldProps) {
+  const options = useCardField(field).options ?? [];
+  const values = row[field];
+  if (!Array.isArray(values) || values.length === 0) {
+    return null;
+  }
+  return (
+    <ul className="demo-card-tags" data-card-field={field}>
+      {values.map((value) => (
+        <li key={String(value)}>
+          <bdi>
+            {options.find((option) => option.value === value)?.label ??
+              String(value)}
+          </bdi>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function initialsOf(name: string): string {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part.slice(0, 1).toUpperCase())
+    .join("");
+}
+
+export function CardPerson({ field, row }: CardFieldProps) {
+  const label = useCardLabel(field);
+  const name = useCardText(field, row);
+  if (!name) {
+    return null;
+  }
+  return (
+    <span className="demo-card-person" data-card-field={field} title={label}>
+      <span className="demo-card-avatar" aria-hidden>
+        {initialsOf(name)}
+      </span>
+      <bdi>{name}</bdi>
+    </span>
+  );
+}
+
+export function CardNote({ field, row }: CardFieldProps) {
+  const text = useCardText(field, row);
+  if (!text) {
+    return null;
+  }
+  return (
+    <p className="demo-card-note" data-card-field={field}>
+      <bdi>{text}</bdi>
+    </p>
+  );
+}

@@ -177,6 +177,10 @@ test("the card list fills the width and follows its most cards per row", async (
     await scroller.evaluate((element) => element.clientWidth),
   ).toBeGreaterThan(mainWidth - 40);
   await expect(scroller).toHaveAttribute("data-columns", "4");
+  const card = scroller.locator("[data-card]").first();
+  await expect(card.locator("[data-order-card]")).toBeVisible();
+  await expect(card.locator("[data-card-figure]")).toHaveText(/^R\s/);
+  await expect(card.locator(".order-status")).toBeVisible();
   await page.locator('[data-columns-choice="2"]').click();
   await expect(scroller).toHaveAttribute("data-columns", "2");
   await expect(scroller.locator("[data-line='0'] [data-card]")).toHaveCount(2);

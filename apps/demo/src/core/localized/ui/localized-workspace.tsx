@@ -84,7 +84,7 @@ export function LocalizedWorkspace({ language }: LocalizedWorkspaceProps) {
               facetFields={TASK_FACET_FIELDS}
               layouts={listLayouts(language)}
             >
-              <LocalizedLayouts />
+              <LocalizedLayouts def={def} />
             </WorkspaceParts>
           </LocalizedQueryProvider>
         </Suspense>

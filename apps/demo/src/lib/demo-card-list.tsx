@@ -2,17 +2,25 @@
 
 import { useId, useState } from "react";
 
+import type { BaseGridDef } from "@kikstart/filter-grid";
 import { CardList, type CardListProps } from "@kikstart/filter-grid-react/ui";
 import {
   SegmentedControl,
   SegmentedControlItem,
 } from "@ui-sdk/react/segmented-control";
 
+import { CardDefProvider } from "./demo-card";
 import { SegmentedIndicator } from "./segmented-indicator";
 
 const COLUMN_CHOICES = [1, 2, 3, 4];
 
-export function DemoCardList({ maxColumns = 4, ...props }: CardListProps) {
+type DemoCardListProps = CardListProps & { def: BaseGridDef };
+
+export function DemoCardList({
+  def,
+  maxColumns = 4,
+  ...props
+}: DemoCardListProps) {
   const [columns, setColumns] = useState(maxColumns);
   const labelId = useId();
   return (
@@ -42,7 +50,9 @@ export function DemoCardList({ maxColumns = 4, ...props }: CardListProps) {
           ))}
         </SegmentedControl>
       </div>
-      <CardList {...props} maxColumns={columns} />
+      <CardDefProvider def={def}>
+        <CardList {...props} maxColumns={columns} />
+      </CardDefProvider>
     </div>
   );
 }

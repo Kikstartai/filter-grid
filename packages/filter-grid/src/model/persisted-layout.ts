@@ -208,12 +208,15 @@ export function createPersistedLayout() {
     }
   }
 
-  function toLayoutPrefix(id: string): string {
-    const safe = id.replace(
+  function toVariableName(text: string): string {
+    return text.replace(
       /[^a-zA-Z0-9-]/g,
       (char) => `_${char.charCodeAt(0).toString(16)}_`,
     );
-    return `--qg-${safe}`;
+  }
+
+  function toLayoutPrefix(id: string): string {
+    return `--qg-${toVariableName(id)}`;
   }
 
   function columnVariable(
@@ -221,7 +224,7 @@ export function createPersistedLayout() {
     key: string,
     name: ColumnVariable,
   ): string {
-    return `${prefix}-${key}-${name}`;
+    return `${prefix}-${toVariableName(key)}-${name}`;
   }
 
   function gridVariable(prefix: string, name: GridVariable): string {

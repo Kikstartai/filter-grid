@@ -1,6 +1,5 @@
-import { loadImmediate } from "./column-state.ts";
 import { LAYOUT_KERNEL } from "./layout-kernel.ts";
-import { createStore } from "./store.ts";
+import { createStore, loadImmediate } from "./store.ts";
 
 export interface PanelPersistence {
   load: () => unknown | Promise<unknown>;

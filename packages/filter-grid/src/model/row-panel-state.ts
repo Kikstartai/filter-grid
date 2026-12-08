@@ -1,6 +1,5 @@
-import { loadImmediate } from "./column-state.ts";
 import { LAYOUT_KERNEL, type RowPanelSize } from "./layout-kernel.ts";
-import { createStore } from "./store.ts";
+import { createStore, loadImmediate } from "./store.ts";
 
 export type { RowPanelSize };
 export const { ROW_PANEL_WIDTH, ROW_PANEL_WIDE_WIDTH, resolveRowPanelWidth } =

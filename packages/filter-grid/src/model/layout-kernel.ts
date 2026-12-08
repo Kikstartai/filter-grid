@@ -186,6 +186,9 @@ export function createLayoutKernel() {
   }
 
   function readStoredValue(key: string): unknown {
+    if (typeof window === "undefined") {
+      return null;
+    }
     try {
       const raw = window.localStorage.getItem(key);
       return raw ? (JSON.parse(raw) as unknown) : null;
@@ -249,7 +252,7 @@ export function createLayoutKernel() {
       set("b", column ? "block" : "none");
       set("h", column ? "none" : "flex");
       total += column?.width ?? 0;
-      pinnedWidth += column?.pinned ? column.width : 0;
+      pinnedWidth += pinned ? column.width : 0;
     }
     variables[gridVariable(prefix, "cols")] = `${total}px`;
     variables[gridVariable(prefix, "pinned")] = `${pinnedWidth}px`;
@@ -276,12 +279,11 @@ export function createLayoutKernel() {
     return variables;
   }
 
-  function readSavedLayout(
-    plan: LayoutPlan,
-    read: (key: string) => unknown,
-  ): SavedLayout {
+  function readSavedLayout(plan: LayoutPlan): SavedLayout {
     const stored = (part: LayoutPart) =>
-      plan.parts.includes(part) ? read(layoutStorageKey(plan.id, part)) : null;
+      plan.parts.includes(part)
+        ? readStoredValue(layoutStorageKey(plan.id, part))
+        : null;
     return {
       columns: plan.parts.includes("columns")
         ? resolveSavedColumns(plan.fields, stored("columns"))
@@ -298,10 +300,7 @@ export function createLayoutKernel() {
       return;
     }
     const plan = JSON.parse(data) as LayoutPlan;
-    const variables = listLayoutVariables(
-      plan,
-      readSavedLayout(plan, readStoredValue),
-    );
+    const variables = listLayoutVariables(plan, readSavedLayout(plan));
     const { style } = document.documentElement;
     for (const [name, value] of Object.entries(variables)) {
       style.setProperty(name, value);
@@ -330,7 +329,6 @@ export function createLayoutKernel() {
     gridVariable,
     sidebarDisplay,
     listLayoutVariables,
-    readSavedLayout,
     applySavedLayout,
   };
 }

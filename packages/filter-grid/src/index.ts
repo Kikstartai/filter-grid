@@ -676,7 +676,6 @@ export {
   type LayoutPlan,
   type LayoutVariables,
   type ColumnVariable,
-  type SavedLayout,
 } from "./model/layout-kernel.ts";
 export {
   createPanelStore,

@@ -1,4 +1,4 @@
-import { createStore } from "./store.ts";
+import { createStore, loadImmediate } from "./store.ts";
 import type { BaseFieldDef } from "./grid-def.ts";
 import type { PanelPersistence } from "./panel-state.ts";
 import type { RowPanelPersistence } from "./row-panel-state.ts";
@@ -16,6 +16,7 @@ export const {
   clampWidth,
   defaultColumns,
   normalizeColumns,
+  resolveSavedColumns,
   layoutColumns,
 } = LAYOUT_KERNEL;
 export const RESIZE_STEP = 10;
@@ -105,22 +106,6 @@ export interface LocalStoragePersistence<T> {
   immediate: true;
 }
 
-export interface ImmediateLoad {
-  value: unknown;
-}
-
-// A promise from an `immediate` load is the application's async persistence, so the store restores it like any other.
-export function loadImmediate(persistence: {
-  immediate?: boolean;
-  load: () => unknown;
-}): ImmediateLoad | null {
-  if (!persistence.immediate) {
-    return null;
-  }
-  const value = persistence.load();
-  return value instanceof Promise ? null : { value };
-}
-
 export function createLocalStoragePersistence<T = ColumnState[]>(
   storageKey: string,
 ): LocalStoragePersistence<T> {
@@ -150,9 +135,7 @@ export function createColumnStore(
 ): ColumnStore {
   const loaded = loadImmediate(persistence);
   const store = createStore(
-    loaded
-      ? LAYOUT_KERNEL.resolveSavedColumns(fields, loaded.value)
-      : defaultColumns(fields),
+    loaded ? resolveSavedColumns(fields, loaded.value) : defaultColumns(fields),
   );
   let restored = loaded !== null;
   let restoring: Promise<void> | null = loaded ? Promise.resolve() : null;

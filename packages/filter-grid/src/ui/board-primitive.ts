@@ -38,13 +38,11 @@ export function resolveDropIndex(
   count: number,
   moving: number | null = null,
   lead = 0,
-  estimate = 0,
 ): number {
   if (count === 0) {
     return 0;
   }
-  const held = items.find((item) => item.index === moving);
-  const lifted = held?.size ?? (moving === null ? 0 : estimate);
+  const lifted = items.find((item) => item.index === moving)?.size ?? 0;
   const clamp = (index: number) => Math.max(0, Math.min(count - 1, index));
   let after = -1;
   for (const item of items) {
@@ -218,7 +216,6 @@ export const board = definePrimitive({
         idsOf(list).length,
         moving < 0 ? null : moving,
         CARD_GAP,
-        CARD_ESTIMATE,
       );
     };
 

@@ -858,3 +858,35 @@ pre {
     flex-basis: 13rem;
   }
 }
+
+.catalog-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 24px 16px;
+}
+
+.catalog-item h1 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.catalog-item-fields {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 8px 24px;
+  margin: 0;
+}
+
+.catalog-item-fields > div {
+  display: contents;
+}
+
+.catalog-item-fields dt {
+  color: var(--muted-foreground);
+}
+
+.catalog-item-fields dd {
+  margin: 0;
+}

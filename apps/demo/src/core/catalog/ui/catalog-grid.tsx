@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 
 import { FilterGridProvider } from "@kikstart/filter-grid-react";
@@ -28,6 +29,7 @@ export function CatalogGrid() {
       currency="USD"
       def={CATALOG_GRID_DEF}
       rows={rows}
+      link={Link}
     >
       <div className="workspace-tools">
         <CountDisplay />

@@ -3,6 +3,7 @@
 import { useState } from "react";
 
 import { useGridLayout } from "@kikstart/filter-grid-react";
+import type { GridRow } from "@kikstart/filter-grid";
 import { CardList, DataGrid } from "@kikstart/filter-grid-react/ui";
 
 import { createDemoRowFeatures } from "@/lib/demo-row-features";
@@ -10,16 +11,25 @@ import { createDemoRowFeatures } from "@/lib/demo-row-features";
 import { CATALOG_GRID_DEF } from "../catalog-grid-def";
 import { CatalogCard } from "./catalog-card";
 
+function toCatalogHref(row: GridRow): string {
+  return `/components/${String(row.id)}`;
+}
+
 function CatalogCards() {
   const [note, setNote] = useState("");
-  const features = createDemoRowFeatures(CATALOG_GRID_DEF, "name", setNote);
+  const { rowLabel, rowActions, onRowAction, selectionActions } =
+    createDemoRowFeatures(CATALOG_GRID_DEF, "name", setNote);
   return (
     <div className="demo-layout">
       <output className="grid-note" data-grid-note>
         {note}
       </output>
       <CardList
-        {...features}
+        rowLabel={rowLabel}
+        rowHref={toCatalogHref}
+        rowActions={rowActions}
+        onRowAction={onRowAction}
+        selectionActions={selectionActions}
         titleField="name"
         card={CatalogCard}
         maxColumns={3}
@@ -33,5 +43,5 @@ export function CatalogLayouts() {
   if (layout === "list") {
     return <CatalogCards />;
   }
-  return <DataGrid />;
+  return <DataGrid rowHref={toCatalogHref} />;
 }

@@ -61,3 +61,7 @@ export function listCatalogRows(): GridRow[] {
     stock: (index * 29) % 180,
   }));
 }
+
+export function getCatalogRow(id: string): GridRow | null {
+  return listCatalogRows().find((row) => row.id === id) ?? null;
+}

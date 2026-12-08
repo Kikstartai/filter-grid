@@ -670,14 +670,14 @@ export {
   stepWidth,
 } from "./model/column-state.ts";
 export {
-  LAYOUT_KERNEL,
-  LAYOUT_SCRIPT,
+  PERSISTED_LAYOUT,
+  PERSISTED_LAYOUT_SCRIPT,
   type LayoutField,
   type LayoutPart,
   type LayoutPlan,
   type LayoutVariables,
   type ColumnVariable,
-} from "./model/layout-kernel.ts";
+} from "./model/persisted-layout.ts";
 export {
   createPanelStore,
   type PanelPersistence,

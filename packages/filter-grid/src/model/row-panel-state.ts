@@ -1,9 +1,9 @@
-import { LAYOUT_KERNEL, type RowPanelSize } from "./layout-kernel.ts";
+import { PERSISTED_LAYOUT, type RowPanelSize } from "./persisted-layout.ts";
 import { createStore, loadImmediate } from "./store.ts";
 
 export type { RowPanelSize };
 export const { ROW_PANEL_WIDTH, ROW_PANEL_WIDE_WIDTH, resolveRowPanelWidth } =
-  LAYOUT_KERNEL;
+  PERSISTED_LAYOUT;
 export const ROW_PANEL_MIN_WIDTH = 320;
 export const ROW_PANEL_MAX_SHARE = 0.7;
 
@@ -43,7 +43,7 @@ export function createRowPanelStore(
 ): RowPanelStore {
   const loaded = loadImmediate(persistence);
   const saved = loaded
-    ? LAYOUT_KERNEL.normalizeRowPanelSize(loaded.value)
+    ? PERSISTED_LAYOUT.normalizeRowPanelSize(loaded.value)
     : null;
   const store = createStore<RowPanelState>({ ...INITIAL, ...saved });
   let touched = false;
@@ -83,7 +83,7 @@ export function createRowPanelStore(
       if (loaded) {
         return;
       }
-      const stored = LAYOUT_KERNEL.normalizeRowPanelSize(
+      const stored = PERSISTED_LAYOUT.normalizeRowPanelSize(
         await persistence.load(),
       );
       if (stored && !touched) {

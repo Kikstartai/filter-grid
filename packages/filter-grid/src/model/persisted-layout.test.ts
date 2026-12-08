@@ -6,13 +6,13 @@ import {
   createLocalStoragePersistence,
 } from "./column-state.ts";
 import {
-  LAYOUT_KERNEL,
-  LAYOUT_SCRIPT,
+  PERSISTED_LAYOUT,
+  PERSISTED_LAYOUT_SCRIPT,
   type LayoutField,
   type LayoutPart,
   type LayoutPlan,
   type LayoutVariables,
-} from "./layout-kernel.ts";
+} from "./persisted-layout.ts";
 import { createPanelStore } from "./panel-state.ts";
 import { FC_PARAMS, FC_TIMEOUT } from "./query.fixture.ts";
 import { createRowPanelStore, type RowPanelSize } from "./row-panel-state.ts";
@@ -56,7 +56,7 @@ function runScript(plan: LayoutPlan, stored: Stored): LayoutVariables {
       },
     },
   };
-  new Function("window", "document", "HTMLElement", LAYOUT_SCRIPT)(
+  new Function("window", "document", "HTMLElement", PERSISTED_LAYOUT_SCRIPT)(
     { localStorage },
     document,
     FakeElement,
@@ -67,7 +67,7 @@ function runScript(plan: LayoutPlan, stored: Stored): LayoutVariables {
 function readStores(plan: LayoutPlan, stored: Stored): LayoutVariables {
   installStorage(stored);
   const { layoutStorageKey, listLayoutVariables, resolveRowPanelWidth } =
-    LAYOUT_KERNEL;
+    PERSISTED_LAYOUT;
   const key = (part: LayoutPart) => layoutStorageKey(plan.id, part);
   const columns = createColumnStore(
     plan.fields.map((field) => ({ ...field, type: "text" as const })),
@@ -89,7 +89,7 @@ function readStores(plan: LayoutPlan, stored: Stored): LayoutVariables {
 }
 
 function rowPanelName(plan: LayoutPlan): string {
-  const { gridVariable, toLayoutPrefix } = LAYOUT_KERNEL;
+  const { gridVariable, toLayoutPrefix } = PERSISTED_LAYOUT;
   return gridVariable(toLayoutPrefix(plan.id), "row-panel");
 }
 
@@ -97,7 +97,7 @@ function withDefaultPanel(
   plan: LayoutPlan,
   variables: LayoutVariables,
 ): LayoutVariables {
-  const fallback = `${LAYOUT_KERNEL.resolveRowPanelWidth(DEFAULT_SIZE)}px`;
+  const fallback = `${PERSISTED_LAYOUT.resolveRowPanelWidth(DEFAULT_SIZE)}px`;
   return { [rowPanelName(plan)]: fallback, ...variables };
 }
 
@@ -175,7 +175,7 @@ describe("the inline layout script", () => {
           arbitraryRaw(arbitraryRowPanel),
           (fields, columns, sidebar, rowPanel) => {
             const plan: LayoutPlan = { id: "tasks.v2", fields, parts: PARTS };
-            const { layoutStorageKey } = LAYOUT_KERNEL;
+            const { layoutStorageKey } = PERSISTED_LAYOUT;
             const stored: Stored = {
               [layoutStorageKey(plan.id, "columns")]: columns,
               [layoutStorageKey(plan.id, "sidebar")]: sidebar,
@@ -208,7 +208,7 @@ describe("the inline layout script", () => {
   });
 
   test("names a grid's variables apart from another grid's, whatever its id", () => {
-    const { toLayoutPrefix } = LAYOUT_KERNEL;
+    const { toLayoutPrefix } = PERSISTED_LAYOUT;
     expect(toLayoutPrefix("tasks")).toBe("--qg-tasks");
     expect(toLayoutPrefix("a.b")).not.toBe(toLayoutPrefix("a_b"));
     expect(toLayoutPrefix("a b")).toMatch(/^--qg-[a-zA-Z0-9_-]+$/);

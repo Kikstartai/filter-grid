@@ -44,20 +44,20 @@ for (const file of listFiles(dist)) {
     rmSync(file);
   }
 }
-// The inline script is frozen to a string here, so an application that transpiles this package cannot inject helpers into the kernel's text.
-const kernelFile = join(dist, "model", "layout-kernel.js");
-const { LAYOUT_SCRIPT } = (await import(kernelFile)) as {
-  LAYOUT_SCRIPT: string;
+// The inline script is frozen to a string here, so an application that transpiles this package cannot inject helpers into the script's text.
+const layoutFile = join(dist, "model", "persisted-layout.js");
+const { PERSISTED_LAYOUT_SCRIPT } = (await import(layoutFile)) as {
+  PERSISTED_LAYOUT_SCRIPT: string;
 };
-new Function("window", "document", "HTMLElement", LAYOUT_SCRIPT);
-const kernel = readFileSync(kernelFile, "utf8");
-const frozen = kernel.replace(
-  /export const LAYOUT_SCRIPT = `[^`]*`;/,
-  `export const LAYOUT_SCRIPT = ${JSON.stringify(LAYOUT_SCRIPT)};`,
+new Function("window", "document", "HTMLElement", PERSISTED_LAYOUT_SCRIPT);
+const source = readFileSync(layoutFile, "utf8");
+const frozen = source.replace(
+  /export const PERSISTED_LAYOUT_SCRIPT = `[^`]*`;/,
+  `export const PERSISTED_LAYOUT_SCRIPT = ${JSON.stringify(PERSISTED_LAYOUT_SCRIPT)};`,
 );
-if (frozen === kernel) {
+if (frozen === source) {
   console.error("the layout script was not frozen");
   process.exit(1);
 }
-writeFileSync(kernelFile, frozen);
+writeFileSync(layoutFile, frozen);
 console.log("built dist");

@@ -220,7 +220,7 @@ export function createRowStore(
     watch: store.subscribe,
     loadMore: () => {
       const state = store.get();
-      if (state.status === "idle" && state.hasNext) {
+      if (state.status !== "loading" && state.hasNext) {
         void load(state);
       }
     },

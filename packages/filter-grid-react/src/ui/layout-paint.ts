@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 
 import {
-  LAYOUT_KERNEL,
+  PERSISTED_LAYOUT,
   type BaseFieldDef,
   type BaseGridDef,
   type ColumnVariable,
@@ -27,7 +27,7 @@ export function createLayoutPaint(
   def: BaseGridDef,
   columns: ColumnState[],
 ): LayoutPaint {
-  const { listLayoutVariables, toLayoutPrefix } = LAYOUT_KERNEL;
+  const { listLayoutVariables, toLayoutPrefix } = PERSISTED_LAYOUT;
   return {
     prefix: toLayoutPrefix(def.id),
     fallback: listLayoutVariables(def, {
@@ -48,7 +48,7 @@ export function listPaintColumns(
   columns: ColumnState[],
   floors: Record<string, number>,
 ): GridColumn[] {
-  const { layoutColumns, COLUMN_MIN_WIDTH } = LAYOUT_KERNEL;
+  const { layoutColumns, COLUMN_MIN_WIDTH } = PERSISTED_LAYOUT;
   const shown = layoutColumns(fields, columns, floors);
   const rest = columns.flatMap((column) => {
     const field = fields.find((item) => item.key === column.key);
@@ -86,7 +86,7 @@ export function columnStyle(
   const read = (name: ColumnVariable) =>
     readVariable(
       paint,
-      LAYOUT_KERNEL.columnVariable(paint.prefix, column.field.key, name),
+      PERSISTED_LAYOUT.columnVariable(paint.prefix, column.field.key, name),
     );
   return {
     width: read("w"),
@@ -99,14 +99,14 @@ export function columnStyle(
   };
 }
 
-type GridVariable = Parameters<typeof LAYOUT_KERNEL.gridVariable>[1];
+type GridVariable = Parameters<typeof PERSISTED_LAYOUT.gridVariable>[1];
 
 export function readGridVariable(
   id: string,
   name: GridVariable,
   fallback?: string,
 ): string {
-  const { gridVariable, toLayoutPrefix } = LAYOUT_KERNEL;
+  const { gridVariable, toLayoutPrefix } = PERSISTED_LAYOUT;
   const variable = gridVariable(toLayoutPrefix(id), name);
   return fallback === undefined
     ? `var(${variable})`
@@ -122,7 +122,7 @@ export function hiddenTotalDisplay(
   }
   return readVariable(
     paint,
-    LAYOUT_KERNEL.columnVariable(paint.prefix, key, "h"),
+    PERSISTED_LAYOUT.columnVariable(paint.prefix, key, "h"),
   );
 }
 
@@ -138,7 +138,7 @@ export function resolveRowWidth(
   if (!paint) {
     return fixed + sumWidths(columns);
   }
-  const name = LAYOUT_KERNEL.gridVariable(paint.prefix, "cols");
+  const name = PERSISTED_LAYOUT.gridVariable(paint.prefix, "cols");
   return `calc(${fixed}px + ${readVariable(paint, name)})`;
 }
 
@@ -150,6 +150,6 @@ export function resolvePinnedEnd(
   if (!paint) {
     return pinStart + sumWidths(columns.filter((column) => column.pinned));
   }
-  const name = LAYOUT_KERNEL.gridVariable(paint.prefix, "pinned");
+  const name = PERSISTED_LAYOUT.gridVariable(paint.prefix, "pinned");
   return `calc(${pinStart}px + ${readVariable(paint, name)})`;
 }

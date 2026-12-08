@@ -43,6 +43,7 @@ export function createBrowserUrl(
   let snapshot: string | null = null;
   let pending: UrlValues | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
+  let committing = false;
 
   const readOwn = () =>
     normalizeQueryString(capabilities, getWindow().location.search, prefix);
@@ -52,10 +53,15 @@ export function createBrowserUrl(
     const { pathname, search, hash } = view.location;
     const next = replaceUrlValues(search, capabilities, prefix, values);
     const url = `${pathname}${next ? `?${next}` : ""}${hash}`;
-    if (history === "push") {
-      view.history.pushState(null, "", url);
-    } else {
-      view.history.replaceState(null, "", url);
+    committing = true;
+    try {
+      view.history[history === "push" ? "pushState" : "replaceState"](
+        null,
+        "",
+        url,
+      );
+    } finally {
+      committing = false;
     }
     snapshot = readOwn();
   };
@@ -86,22 +92,53 @@ export function createBrowserUrl(
       const pathname = view.location.pathname;
       // A router may write the address of a client navigation only after the page's first render, so the address is read again once the grid listens.
       snapshot = readOwn();
-      const listener = (event?: EntryChange) => {
+      let burst: "carry" | "drop" | "wait" | null = null;
+      const handle = () => {
+        const landing = burst;
+        if (landing === null) {
+          return;
+        }
+        burst = null;
         if (view.location.pathname !== pathname) {
           pending = null;
           return;
         }
-        // Back and Forward leave the entry a throttled search was meant for; any other navigation is a new entry that should carry it.
-        if (!event || event.navigationType === "traverse") {
+        // A router's echo of the grid's last write leaves a waiting replace on its tick; any other replace is that writer's state and supersedes it, Back and Forward leave the entry it was meant for, and a new entry carries it at once with a fresh interval.
+        if (landing === "wait" && readOwn() === snapshot) {
+          return;
+        }
+        if (landing !== "carry") {
           pending = null;
-        } else {
+        } else if (pending) {
           flush();
+          if (timer) {
+            clearTimeout(timer);
+          }
+          timer = setTimeout(tick, REPLACE_THROTTLE_MS);
         }
         snapshot = readOwn();
         onChange();
       };
+      // The entry changes inside another writer's history call (Next's router writes from an insertion effect), so the grid answers only after that call returns.
+      const listener = (event?: EntryChange) => {
+        // The grid's own write already holds its state, and answering it would flush a throttled replace early.
+        if (committing) {
+          return;
+        }
+        if (burst === null) {
+          queueMicrotask(handle);
+        }
+        if (!event || event.navigationType === "traverse") {
+          burst = "drop";
+        } else if (event.navigationType === "push") {
+          burst = "carry";
+        } else if (burst === null) {
+          burst = "wait";
+        }
+      };
       const onPop = () => listener();
       const stop = () => {
+        burst = null;
         pending = null;
         if (timer) {
           clearTimeout(timer);

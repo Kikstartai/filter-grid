@@ -632,6 +632,7 @@ export {
 export {
   type BrowserUrl,
   createBrowserUrl,
+  REPLACE_THROTTLE_MS,
   type UrlWindow,
 } from "./model/browser-url.ts";
 export { saveTextFile } from "./model/download.ts";
@@ -661,14 +662,14 @@ export {
   stepWidth,
 } from "./model/column-state.ts";
 export {
-  LAYOUT_KERNEL,
-  LAYOUT_SCRIPT,
+  PERSISTED_LAYOUT,
+  PERSISTED_LAYOUT_SCRIPT,
   type LayoutField,
   type LayoutPart,
   type LayoutPlan,
   type LayoutVariables,
   type ColumnVariable,
-} from "./model/layout-kernel.ts";
+} from "./model/persisted-layout.ts";
 export {
   createPanelStore,
   type PanelPersistence,

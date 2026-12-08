@@ -276,8 +276,7 @@ export function useColumns(): ColumnsModel {
   const measured = useStoreValue(floors.subscribe, floors.get);
   const resolved = resolveColumnFloors(def.fields, measured);
   if (hydrating) {
-    const drawn =
-      typeof window === "undefined" ? state : defaultColumns(def.fields);
+    const drawn = defaultColumns(def.fields);
     return {
       state: drawn,
       layout: listPaintColumns(def.fields, drawn, resolved),

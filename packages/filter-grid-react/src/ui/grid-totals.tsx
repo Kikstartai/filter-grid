@@ -17,7 +17,7 @@ import { SELECT_COLUMN_WIDTH } from "./grid-header.tsx";
 import { useFormat } from "./messages.tsx";
 import {
   columnStyle,
-  isPaintedShown,
+  hiddenTotalDisplay,
   TRAIL_ORDER,
   type CellPlacement,
   type LayoutPaint,
@@ -178,10 +178,13 @@ export function TrailCell({ width }: { width: number }) {
 interface GridTotalCaptionProps {
   totals: TotalCell[];
   hidden: TotalCell[];
+  paint: LayoutPaint | null;
 }
 
-function GridTotalCaption({ totals, hidden }: GridTotalCaptionProps) {
-  if (hidden.length === 0 && listTotalReasons(totals).length === 0) {
+// Each hidden total holds the caption's height itself, so before hydration a total the saved layout shows collapses the caption with no shift.
+function GridTotalCaption({ totals, hidden, paint }: GridTotalCaptionProps) {
+  const reasons = listTotalReasons(totals).length > 0;
+  if (hidden.length === 0 && !reasons) {
     return null;
   }
   return (
@@ -194,11 +197,20 @@ function GridTotalCaption({ totals, hidden }: GridTotalCaptionProps) {
         display: "flex",
         alignItems: "center",
         width: "fit-content",
-        height: TOTAL_CAPTION_HEIGHT,
+        height: reasons ? TOTAL_CAPTION_HEIGHT : undefined,
       }}
     >
       {hidden.map((cell) => (
-        <TotalCellView key={cell.field.key} cell={cell} />
+        <span
+          key={cell.field.key}
+          style={{
+            display: hiddenTotalDisplay(cell.field.key, paint),
+            alignItems: "center",
+            height: TOTAL_CAPTION_HEIGHT,
+          }}
+        >
+          <TotalCellView cell={cell} />
+        </span>
       ))}
       <TotalCaption totals={totals} />
     </div>
@@ -219,12 +231,10 @@ export function GridTotals({
     return null;
   }
   const byKey = new Map(totals.map((cell) => [cell.field.key, cell]));
-  const shown = new Set(
-    columns
-      .filter((column) => isPaintedShown(column, paint))
-      .map((column) => column.field.key),
-  );
-  const hidden = totals.filter((cell) => !shown.has(cell.field.key));
+  const shown = new Set(columns.map((column) => column.field.key));
+  const hidden = paint
+    ? totals
+    : totals.filter((cell) => !shown.has(cell.field.key));
   return (
     <div
       className="qg-totals"
@@ -261,7 +271,7 @@ export function GridTotals({
         ))}
         <TrailCell width={trail} />
       </div>
-      <GridTotalCaption totals={totals} hidden={hidden} />
+      <GridTotalCaption totals={totals} hidden={hidden} paint={paint} />
     </div>
   );
 }

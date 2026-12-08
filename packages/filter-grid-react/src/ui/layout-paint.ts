@@ -4,6 +4,7 @@ import {
   LAYOUT_KERNEL,
   type BaseFieldDef,
   type BaseGridDef,
+  type ColumnVariable,
   type ColumnState,
   type GridColumn,
   type LayoutVariables,
@@ -87,7 +88,7 @@ export function columnStyle(
         : undefined,
     };
   }
-  const read = (name: "w" | "o" | "s" | "pin" | "p" | "d" | "b") =>
+  const read = (name: ColumnVariable) =>
     readVariable(
       paint,
       LAYOUT_KERNEL.columnVariable(paint.prefix, column.field.key, name),
@@ -97,24 +98,23 @@ export function columnStyle(
     order: read("o"),
     display: read(place.display === "flex" ? "d" : "b"),
     position: read("p") as CSSProperties["position"],
+    background: "inherit",
     zIndex: `calc(${read("pin")} * ${place.zIndex})`,
     insetInlineStart: `calc(${read("pin")} * (${place.pinStart}px + ${read("s")}))`,
   };
 }
 
-export function isPaintedShown(
-  column: GridColumn,
+export function hiddenTotalDisplay(
+  key: string,
   paint: LayoutPaint | null,
-): boolean {
+): string {
   if (!paint) {
-    return true;
+    return "flex";
   }
-  const name = LAYOUT_KERNEL.columnVariable(
-    paint.prefix,
-    column.field.key,
-    "d",
+  return readVariable(
+    paint,
+    LAYOUT_KERNEL.columnVariable(paint.prefix, key, "h"),
   );
-  return paint.fallback[name] !== "none";
 }
 
 function sumWidths(columns: GridColumn[]): number {

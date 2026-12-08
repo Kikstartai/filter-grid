@@ -2,7 +2,6 @@ export {
   formatMessage,
   formatProblem,
   type ErrorKey,
-  type PeriodKey,
   type Format,
   type MessageKey,
   type MessageParams,

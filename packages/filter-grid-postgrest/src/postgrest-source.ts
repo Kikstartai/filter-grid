@@ -155,9 +155,9 @@ function parseDetails(details: string | null | undefined): unknown {
 
 // A function that refuses raises its code as the message and its params as JSON in the detail.
 function toSourceError(error: PostgrestError): SourceError {
-  const timedOut = toDatabaseProblem(error, false);
-  if (timedOut) {
-    return timedOut;
+  const problem = toDatabaseProblem(error, false);
+  if (problem) {
+    return problem;
   }
   if (error.code === RAISED && CODE.test(error.message)) {
     const problem = toProblem({

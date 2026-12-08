@@ -106,12 +106,6 @@ function findInvalidControl(def: BaseGridDef): FilterDef | undefined {
   });
 }
 
-function listFilterDefs(def: BaseGridDef): FilterDef[] {
-  return (def.filters ?? []).flatMap((entry) =>
-    typeof entry === "string" ? [] : [entry],
-  );
-}
-
 function toFilterProblem(
   def: BaseGridDef,
   code: string,
@@ -215,7 +209,10 @@ function validateFilterPeriods(
 }
 
 function validateFilterDefs(def: BaseGridDef): Problem | null {
-  for (const filter of listFilterDefs(def)) {
+  for (const filter of def.filters ?? []) {
+    if (typeof filter === "string") {
+      continue;
+    }
     const field = getField(def, filter.field);
     const problem = field
       ? (validateFilterOperators(def, filter, field) ??
@@ -226,13 +223,6 @@ function validateFilterDefs(def: BaseGridDef): Problem | null {
     }
   }
   return null;
-}
-
-function isValidYearStart(value: number | undefined): boolean {
-  return (
-    value === undefined ||
-    (Number.isInteger(value) && value >= 1 && value <= 12)
-  );
 }
 
 // Every source checks its def here once, when it is made: each field key against the one rule, then the search fields, whose every word a source matches against one field at a time, by contains on text and by equality on a number, then the group fields, then the panel's fields, then each filter's control, operators and periods, then the year's start, then the preset views.
@@ -276,7 +266,8 @@ export function validateGridDef(def: BaseGridDef): Problem | null {
   if (filtered) {
     return filtered;
   }
-  if (!isValidYearStart(def.yearStart)) {
+  const { yearStart = 1 } = def;
+  if (!Number.isInteger(yearStart) || yearStart < 1 || yearStart > 12) {
     return { code: "invalid_year_start", params: { grid: def.id } };
   }
   return validatePresetViews(def);

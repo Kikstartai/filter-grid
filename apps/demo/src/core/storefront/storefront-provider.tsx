@@ -8,7 +8,6 @@ import {
   type GridFunctions,
   type PageResult,
   type Problem,
-  type QueryState,
 } from "@kikstart/filter-grid";
 import { FilterGridProvider } from "@kikstart/filter-grid-react";
 
@@ -31,19 +30,13 @@ async function readStorefront<T>(
   return (await response.json()) as T | Problem;
 }
 
-function fetchStorefrontRows(
-  query: QueryState,
-  signal: AbortSignal,
-): Promise<PageResult | Problem> {
-  return readStorefront<PageResult>(
-    "rows",
-    encodeQuery(STOREFRONT_GRID_DEF, query),
-    signal,
-  );
-}
-
 const STOREFRONT_FUNCTIONS: GridFunctions = {
-  rows: (query, signal) => fetchStorefrontRows(query, signal),
+  rows: (query, signal) =>
+    readStorefront<PageResult>(
+      "rows",
+      encodeQuery(STOREFRONT_GRID_DEF, query),
+      signal,
+    ),
   row: (key, signal) =>
     readStorefront<GridRow | null>("row", new URLSearchParams({ key }), signal),
 };

@@ -47,8 +47,6 @@ export interface DayRange {
   last: string;
 }
 
-export const DEFAULT_YEAR_START = 1;
-
 const BUILT_IN_SHAPES: Record<BuiltInPeriod, Omit<RelativePeriod, "key">> = {
   today: { unit: "day", from: 0, to: 0 },
   yesterday: { unit: "day", from: -1, to: -1 },
@@ -60,7 +58,7 @@ const BUILT_IN_SHAPES: Record<BuiltInPeriod, Omit<RelativePeriod, "key">> = {
 };
 
 // A period key is a URL value and a message key, so it is lowercase words joined by hyphens.
-export const PERIOD_KEY = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const PERIOD_KEY = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 export function isPeriodKey(value: string): boolean {
   return value.length <= 60 && PERIOD_KEY.test(value);
@@ -74,27 +72,19 @@ export function isPeriodUnit(value: unknown): value is PeriodUnit {
   return PERIOD_UNITS.some((unit) => unit === value);
 }
 
-export function isFixedPeriod(period: Period): period is FixedPeriod {
-  return "first" in period;
-}
-
 export function getPeriodKey(entry: PeriodDef): string {
   return typeof entry === "string" ? entry : entry.key;
 }
 
-export function toPeriod(entry: PeriodDef): Period | null {
-  if (typeof entry !== "string") {
-    return entry;
-  }
-  return isBuiltInPeriod(entry)
-    ? { key: entry, ...BUILT_IN_SHAPES[entry] }
-    : null;
-}
-
 export function listPeriods(entries?: PeriodDef[]): Period[] {
-  return (entries ?? BUILT_IN_PERIODS).flatMap(
-    (entry) => toPeriod(entry) ?? [],
-  );
+  return (entries ?? BUILT_IN_PERIODS).flatMap((entry) => {
+    if (typeof entry !== "string") {
+      return entry;
+    }
+    return isBuiltInPeriod(entry)
+      ? { key: entry, ...BUILT_IN_SHAPES[entry] }
+      : [];
+  });
 }
 
 function monthStart(day: string): string {
@@ -144,9 +134,9 @@ function shiftUnits(start: string, unit: PeriodUnit, count: number): string {
 export function resolvePeriodDays(
   period: Period,
   today: string,
-  yearStart = DEFAULT_YEAR_START,
+  yearStart = 1,
 ): DayRange {
-  if (isFixedPeriod(period)) {
+  if ("first" in period) {
     return { first: period.first, last: period.last };
   }
   const start = unitStart(today, period.unit, yearStart);

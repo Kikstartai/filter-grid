@@ -395,7 +395,7 @@ function PeriodList({
   );
 }
 
-interface BetweenDatesProps extends PeriodListProps {
+interface BetweenDatesProps extends EditorProps {
   op: FilterOp;
 }
 

@@ -126,9 +126,9 @@ function listProbeValues(def: BaseGridDef, key: string): [string, string] {
 
 // A probe stands for any valid value the control could send: a list one the fixed values keep a remainder of.
 export function createProbeFilter(
+  def: BaseGridDef,
   field: BaseFieldDef,
   op: FilterOp,
-  period = "today",
 ): Filter {
   const { key } = field;
   const [low, high] = PROBE_VALUES[field.type];
@@ -142,7 +142,11 @@ export function createProbeFilter(
       return { field: key, op, values: [first] } as Filter;
     }
     case "period":
-      return { field: key, op: "in_period", period };
+      return {
+        field: key,
+        op: "in_period",
+        period: getGridFilter(def, key)?.periods[0]?.key ?? "today",
+      };
     case "blank":
       return { field: key, op } as Filter;
   }
@@ -471,13 +475,6 @@ interface OpListing {
   available: boolean;
 }
 
-function resolveProbePeriod(
-  def: BaseGridDef,
-  field: BaseFieldDef,
-): string | undefined {
-  return getGridFilter(def, field.key)?.periods[0]?.key;
-}
-
 function listOpListings(
   def: BaseGridDef,
   query: QueryState,
@@ -492,7 +489,7 @@ function listOpListings(
         query,
         {
           type: "setFilter",
-          filter: createProbeFilter(field, op, resolveProbePeriod(def, field)),
+          filter: createProbeFilter(def, field, op),
         },
         capabilities,
       ),
@@ -722,11 +719,7 @@ export function listControlActions(
     if (listing.available) {
       actions.push({
         type: "setFilter",
-        filter: createProbeFilter(
-          listing.field,
-          listing.op,
-          resolveProbePeriod(def, listing.field),
-        ),
+        filter: createProbeFilter(def, listing.field, listing.op),
       });
     }
   }

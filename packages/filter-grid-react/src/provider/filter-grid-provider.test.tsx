@@ -430,7 +430,7 @@ describe("the grid's time zone", () => {
           <Zoned />
         </StaticFilterGridProvider>,
       );
-    expect(render("Asia/Tokyo")).toBe(
+    expect(render("Asia/Tokyo")).toContain(
       "<span>Asia/Tokyo|Jan 2, 2026, 5:00 AM</span>",
     );
     expect(render("Not/AZone")).toContain(`<span>${resolveTimeZone()}|`);

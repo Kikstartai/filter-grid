@@ -1639,6 +1639,7 @@
 }
 
 :where(.qg-sidebar-layout) > :where(aside.qg-sidebar) {
+  display: var(--qg-sidebar-display, block);
   flex: none;
   inline-size: 16rem;
   padding-inline-end: calc(var(--ui-spacing) * 4);
@@ -1720,6 +1721,10 @@
 :where(.qg-row-panel-group) {
   flex: 1;
   min-block-size: 0;
+}
+
+:where(.qg-row-panel-slot) {
+  --resizable-panel-size: var(--qg-row-panel-width);
 }
 
 :where(.qg-row-panel-content) {

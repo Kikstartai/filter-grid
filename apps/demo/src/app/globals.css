@@ -690,7 +690,8 @@ pre {
   background: var(--brand);
 }
 
-.qg-card-custom:has(.demo-card) {
+.qg-card-custom:has(.demo-card),
+.qg-board-card-custom:has(.demo-card) {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: start;
@@ -698,14 +699,16 @@ pre {
   padding: 14px 16px;
 }
 
-.qg-card-custom:has(.demo-card) > .qg-card-head {
+.qg-card-custom:has(.demo-card) > .qg-card-head,
+.qg-board-card-custom:has(.demo-card) > .qg-card-head {
   flex-direction: column;
   justify-content: start;
   gap: 8px;
   padding-block-start: 1px;
 }
 
-.qg-card-custom:has(.demo-card) > .qg-card-head:empty {
+.qg-card-custom:has(.demo-card) > .qg-card-head:empty,
+.qg-board-card-custom:has(.demo-card) > .qg-card-head:empty {
   display: none;
 }
 
@@ -721,8 +724,9 @@ pre {
 .demo-card-sub,
 .demo-card-foot {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px 8px;
   min-inline-size: 0;
 }
 
@@ -735,12 +739,10 @@ pre {
 .demo-card-eyebrow {
   flex: 1 1 auto;
   min-inline-size: 0;
-  overflow: hidden;
   color: var(--ui-muted-foreground);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: break-word;
 }
 
 .demo-card-eyebrow .qg-row-open {
@@ -789,12 +791,12 @@ pre {
 }
 
 .demo-card-primary {
+  flex: 1 1 auto;
   min-inline-size: 0;
-  overflow: hidden;
+  margin: 0;
   font-size: 15px;
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: break-word;
 }
 
 .demo-card-figure {
@@ -885,6 +887,45 @@ pre {
   color: var(--ui-muted-foreground);
   font-size: 10px;
   font-weight: 600;
+}
+
+.demo-panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 12px;
+}
+
+.demo-panel-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding-block-end: 12px;
+  border-block-end: 1px solid var(--ui-border);
+}
+
+.demo-panel-primary {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  font-size: 16px;
+  font-weight: 600;
+  overflow-wrap: break-word;
+}
+
+.demo-panel-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.demo-panel-group > h3 {
+  margin: 0;
+  color: var(--ui-muted-foreground);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .grid-note {

@@ -141,7 +141,7 @@ import {
 } from "./use-grid-feed.ts";
 import { useLatest } from "./use-latest.ts";
 import { LoadingDots } from "./loading-dots.tsx";
-import { framedLayoutStyle, PendingLayout } from "./pending-layout.tsx";
+import { LayoutFrame } from "./pending-layout.tsx";
 import { useStoreValue } from "./use-store-value.ts";
 import { useVirtualItems } from "./use-virtual-items.ts";
 import {
@@ -1217,7 +1217,6 @@ interface GridFrameProps extends GridModelProps {
 }
 
 function GridFrame({ children, rail, keepRow, ...given }: GridFrameProps) {
-  const { def } = useFilterGridMeta();
   const props = { ...given, onRowOpen: useRowOpener(given.onRowOpen) };
   const { resetKey, selectionKey, onSelectionChange } = props;
   const keyOf = (row: GridRow) => readRowKey({ key: props.keyField }, row);
@@ -1379,43 +1378,39 @@ function GridFrame({ children, rail, keepRow, ...given }: GridFrameProps) {
   });
 
   return (
-    <>
-      <PendingLayout />
-      <div
-        className="qg-grid"
-        data-part="grid"
-        data-editing={editing ? "" : undefined}
-        style={framedLayoutStyle(def.id)}
+    <LayoutFrame
+      className="qg-grid"
+      data-part="grid"
+      data-editing={editing ? "" : undefined}
+    >
+      <DataGridContext
+        value={{
+          props,
+          rows,
+          entries: props.groups?.entries ?? null,
+          handle,
+          rail,
+          menu,
+          selection: {
+            allMatching,
+            selectMatching: () => props.onSelectMatching?.(rows.map(keyOf)),
+          },
+          labelOf,
+          keyOf,
+          openRowId,
+          switchOrder: (row: GridRow) => {
+            switching.current = { key: keyOf(row), from: resetKey };
+            props.onReorderSwitch?.(row);
+          },
+          update,
+          layout,
+          setScroller,
+        }}
       >
-        <DataGridContext
-          value={{
-            props,
-            rows,
-            entries: props.groups?.entries ?? null,
-            handle,
-            rail,
-            menu,
-            selection: {
-              allMatching,
-              selectMatching: () => props.onSelectMatching?.(rows.map(keyOf)),
-            },
-            labelOf,
-            keyOf,
-            openRowId,
-            switchOrder: (row: GridRow) => {
-              switching.current = { key: keyOf(row), from: resetKey };
-              props.onReorderSwitch?.(row);
-            },
-            update,
-            layout,
-            setScroller,
-          }}
-        >
-          {children}
-          <GridActionsMenu />
-        </DataGridContext>
-      </div>
-    </>
+        {children}
+        <GridActionsMenu />
+      </DataGridContext>
+    </LayoutFrame>
   );
 }
 

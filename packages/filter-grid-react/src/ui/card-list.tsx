@@ -53,7 +53,7 @@ import {
 } from "./row-features.tsx";
 import { useGridSelection, useRowWindow } from "./use-grid-feed.ts";
 import { useLatest } from "./use-latest.ts";
-import { framedLayoutStyle, PendingLayout } from "./pending-layout.tsx";
+import { LayoutFrame } from "./pending-layout.tsx";
 import { useVirtualItems } from "./use-virtual-items.ts";
 
 const NO_CELLS: GridCells = {};
@@ -398,82 +398,75 @@ export function CardList(host: CardListProps) {
   };
   const features = createCardFeatures(props, title, picker.handle, menu, view);
   return (
-    <>
-      <PendingLayout />
-      <div
-        className="qg-list"
-        data-part="list"
-        style={framedLayoutStyle(def.id)}
-      >
-        <SelectionCell part="list-top">
-          <div className="qg-status">
-            <LoadedText
-              rows={rows}
-              loading={props.loading}
-              pages={props.pages}
-              error={props.error}
-            />
-            <FeedError rows={rows} error={props.error} />
-          </div>
-          <PickerSelectionBar
-            picker={picker}
-            matchingCount={props.matchingCount}
-            hasNext={props.hasNext}
-            part="list-selection"
-          >
-            {props.selectionActions}
-          </PickerSelectionBar>
-        </SelectionCell>
-        <div
-          className="qg-list-scroller"
-          data-part="list-scroller"
-          data-stale={props.error ? "" : undefined}
-          data-mounted={items.length}
-          data-columns={columns}
-          style={{ minHeight: 0, flex: "1 1 0%", overflow: "auto" }}
-          ref={(el) => {
-            if (!el) {
-              return undefined;
-            }
-            scroller.current = el;
-            setFit(fitCardColumns(el.offsetWidth));
-            const disconnect = virtual.connect(el);
-            // The border box, so a scrollbar that a new column count adds or removes cannot flip the count back.
-            const observer = new ResizeObserver(([entry]) => {
-              setFit(fitCardColumns(entry?.borderBoxSize[0]?.inlineSize ?? 0));
-            });
-            observer.observe(el);
-            return () => {
-              observer.disconnect();
-              disconnect();
-              scroller.current = null;
-            };
-          }}
-        >
-          <div style={{ position: "relative", height: size }}>
-            {items.map((item) => (
-              <CardLine
-                key={item.key}
-                virtual={virtual}
-                line={item.index}
-                start={item.start}
-                columns={columns}
-                rows={rows}
-                keyField={keyField}
-                fields={fields}
-                cells={props.cells ?? NO_CELLS}
-                card={props.card}
-                features={features}
-              />
-            ))}
-          </div>
+    <LayoutFrame className="qg-list" data-part="list">
+      <SelectionCell part="list-top">
+        <div className="qg-status">
+          <LoadedText
+            rows={rows}
+            loading={props.loading}
+            pages={props.pages}
+            error={props.error}
+          />
+          <FeedError rows={rows} error={props.error} />
         </div>
-        <RowActionsMenu
-          controller={menu}
-          rowActions={props.rowActions}
-          onRowAction={props.onRowAction}
-        />
+        <PickerSelectionBar
+          picker={picker}
+          matchingCount={props.matchingCount}
+          hasNext={props.hasNext}
+          part="list-selection"
+        >
+          {props.selectionActions}
+        </PickerSelectionBar>
+      </SelectionCell>
+      <div
+        className="qg-list-scroller"
+        data-part="list-scroller"
+        data-stale={props.error ? "" : undefined}
+        data-mounted={items.length}
+        data-columns={columns}
+        style={{ minHeight: 0, flex: "1 1 0%", overflow: "auto" }}
+        ref={(el) => {
+          if (!el) {
+            return undefined;
+          }
+          scroller.current = el;
+          setFit(fitCardColumns(el.offsetWidth));
+          const disconnect = virtual.connect(el);
+          // The border box, so a scrollbar that a new column count adds or removes cannot flip the count back.
+          const observer = new ResizeObserver(([entry]) => {
+            setFit(fitCardColumns(entry?.borderBoxSize[0]?.inlineSize ?? 0));
+          });
+          observer.observe(el);
+          return () => {
+            observer.disconnect();
+            disconnect();
+            scroller.current = null;
+          };
+        }}
+      >
+        <div style={{ position: "relative", height: size }}>
+          {items.map((item) => (
+            <CardLine
+              key={item.key}
+              virtual={virtual}
+              line={item.index}
+              start={item.start}
+              columns={columns}
+              rows={rows}
+              keyField={keyField}
+              fields={fields}
+              cells={props.cells ?? NO_CELLS}
+              card={props.card}
+              features={features}
+            />
+          ))}
+        </div>
       </div>
-    </>
+      <RowActionsMenu
+        controller={menu}
+        rowActions={props.rowActions}
+        onRowAction={props.onRowAction}
+      />
+    </LayoutFrame>
   );
 }

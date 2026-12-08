@@ -337,21 +337,15 @@ function useSavedViewsRestore({ value }: GridSession): void {
   }, [query, columns, views, sidebar, rowPanel]);
 }
 
-function createLayoutUrl(
-  props: FilterGridProviderProps,
-  { value }: GridSession,
-): LayoutUrl {
-  const { def, source } = value.meta;
+function createLayoutUrl({ value }: GridSession): LayoutUrl {
+  const { def, source, urlPrefix } = value.meta;
+  const { query } = value.state;
   return {
-    layoutName: getLayoutUrlName(props.urlPrefix ?? ""),
-    defaultLayout: normalizeLayout(props.defaultLayout),
-    renderedLayout: value.state.query.getLayout(),
+    layoutName: getLayoutUrlName(urlPrefix),
+    defaultLayout: query.defaultLayout,
+    renderedLayout: query.getLayout(),
     layouts: GRID_LAYOUTS,
-    fixedBoardOrder: isBoardOrderFixed(
-      def,
-      value.state.query.getQuery(),
-      source,
-    ),
+    fixedBoardOrder: isBoardOrderFixed(def, query.getQuery(), source),
   };
 }
 
@@ -402,7 +396,7 @@ export function FilterGridProvider(props: FilterGridProviderProps) {
             plan={createLayoutPlan(
               props.def,
               listLayoutParts(props),
-              createLayoutUrl(props, session),
+              createLayoutUrl(session),
             )}
             nonce={props.nonce}
           />

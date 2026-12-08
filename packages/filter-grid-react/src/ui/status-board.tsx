@@ -62,7 +62,7 @@ import type { RowCommand } from "@kikstart/filter-grid/ui";
 import { useGridSelection } from "./use-grid-feed.ts";
 import { useLatest } from "./use-latest.ts";
 import { LoadingDots } from "./loading-dots.tsx";
-import { framedLayoutStyle, PendingLayout } from "./pending-layout.tsx";
+import { LayoutFrame } from "./pending-layout.tsx";
 import { useStoreValue } from "./use-store-value.ts";
 import { useVirtualItems } from "./use-virtual-items.ts";
 
@@ -536,13 +536,9 @@ function StatusBoardContent(given: StatusBoardProps) {
 }
 
 export function StatusBoard(props: StatusBoardProps) {
-  const { def } = useFilterGridMeta();
   return (
-    <>
-      <PendingLayout />
-      <div style={framedLayoutStyle(def.id)}>
-        <StatusBoardContent {...props} />
-      </div>
-    </>
+    <LayoutFrame>
+      <StatusBoardContent {...props} />
+    </LayoutFrame>
   );
 }

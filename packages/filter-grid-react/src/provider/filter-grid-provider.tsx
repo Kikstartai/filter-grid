@@ -53,6 +53,7 @@ import {
   type RowPanelSize,
 } from "@kikstart/filter-grid";
 import { FormatProvider } from "../ui/messages.tsx";
+import { GridLinkProvider, type GridLink } from "../ui/grid-link.tsx";
 import { createSavedViewStore } from "@kikstart/filter-grid";
 import { createBrowserUrl } from "@kikstart/filter-grid";
 import {
@@ -92,6 +93,7 @@ interface GridProviderProps {
   sidebarPersistence?: PanelPersistence;
   rowPanelPersistence?: RowPanelPersistence;
   messages?: PartialMessages;
+  link?: GridLink;
   locale?: string;
   currency?: string;
   children: ReactNode;
@@ -350,7 +352,7 @@ export function FilterGridProvider(props: FilterGridProviderProps) {
         currency={props.currency}
         timeZone={timeZone}
       >
-        {props.children}
+        <GridLinkProvider link={props.link}>{props.children}</GridLinkProvider>
       </FormatProvider>
     </FilterGridContext>
   );
@@ -378,7 +380,7 @@ export function StaticFilterGridProvider(props: StaticFilterGridProviderProps) {
         currency={props.currency}
         timeZone={timeZone}
       >
-        {props.children}
+        <GridLinkProvider link={props.link}>{props.children}</GridLinkProvider>
       </FormatProvider>
     </FilterGridContext>
   );

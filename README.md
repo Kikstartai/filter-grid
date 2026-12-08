@@ -1,6 +1,6 @@
 # filter-grid
 
-A composable data grid with filters, in three layouts (table, list and board), built on [UI SDK](https://ui-sdk.dev). The grid, its filters and its layouts are separate parts around one observable query store. The library does not own your data: a client grid is given rows and does everything in memory; a server grid is given your functions and calls them.
+A composable data grid with filters, in three layouts (table, list and board), built on [UI SDK](https://ui-sdk.dev). The library does not own your data: a client grid is given rows and does everything in memory; a server grid is given your functions and calls them.
 
 Live demo: https://query-grid.vercel.app
 
@@ -8,9 +8,8 @@ The demo's [`/features`](https://query-grid.vercel.app/features) route walks thr
 
 ## Principles
 
-1. **Composition, not a monolith.** The grid, its filters and its layouts are separate parts around one query state.
+1. **Composition from the ground up.** Instead of a data grid library beside a list library, the table, list and board are three compositions of the same parts, and filtering, search, sorting, grouping, selection and the row panel compose into each of them. UI SDK makes this possible: every layout is composed from its behaviours (virtualisation, focus, selection, drag), not built as a monolith.
 2. **Agent-friendly by design.** Field, filter and sort defs are plain data; a refusal from the application reaches the user as a code with a message.
-3. **The application owns its data.** It passes rows for a client grid, or functions for a server grid; what runs, and how fast, is its concern.
 
 ## Features
 
@@ -198,6 +197,23 @@ export function Orders() {
 ```
 
 Each route decodes the query with `decodeQuery`, holds it to the def with `validateUserQuery`, and answers from a source such as `createSqlSource`: a page and the cursor of the next, or a problem `{ code, params }`. The demo's `/storefront` (`apps/demo/src/core/storefront`) is the worked example. Keep the functions object a module constant: functions cannot cross from a server component to a client one.
+
+### Row links
+
+Give a layout `rowHref` and each row opens its own page. Pass the router's link component once, on the provider, so the click changes page inside the application; without `link` the row is a plain link. Turn off its viewport prefetch, or every row on screen sends a request.
+
+```tsx
+import type { GridLinkProps } from "@kikstart/filter-grid-react";
+import Link from "next/link";
+
+function RowLink(props: GridLinkProps) {
+  return <Link {...props} prefetch={false} />;
+}
+
+<FilterGridProvider def={TASKS_GRID_DEF} rows={rows} link={RowLink}>
+  <DataGrid rowHref={(row) => `/tasks/${encodeURIComponent(String(row.id))}`} />
+</FilterGridProvider>;
+```
 
 ## Concepts
 

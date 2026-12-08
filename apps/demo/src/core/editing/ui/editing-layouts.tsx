@@ -15,12 +15,14 @@ import { MenuItem } from "@ui-sdk/react/menu";
 
 import { DemoCardList } from "@/lib/demo-card-list";
 
+import { EDITING_GRID_DEF } from "../editing-grid-def";
 import { TASK_FORM_MESSAGES } from "../editing-messages";
 import {
   changeFirstTitle,
   useEditingSource,
   useSaveCount,
 } from "../editing-provider";
+import { EditingCard } from "./editing-card";
 import { TaskForm } from "./task-form";
 
 function ChangeElsewhere() {
@@ -94,7 +96,12 @@ function EditingLayout() {
   const layout = useGridLayout();
   if (layout === "list") {
     return (
-      <DemoCardList titleField="title" badgeField="status" maxColumns={2} />
+      <DemoCardList
+        def={EDITING_GRID_DEF}
+        titleField="title"
+        card={EditingCard}
+        maxColumns={2}
+      />
     );
   }
   return <TaskGrid />;

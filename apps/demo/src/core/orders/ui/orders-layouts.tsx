@@ -17,6 +17,7 @@ import { DemoGrid } from "@/lib/demo-grid";
 
 import { ORDERS_CELLS } from "../orders-cells";
 import { ORDERS_GRID_DEF } from "../orders-grid-def";
+import { OrderCard } from "./order-card";
 import { OrdersRowFooter } from "./orders-row-footer";
 
 const BOARD_DETAIL_FIELDS = ["customer_name", "total", "created_at"];
@@ -37,9 +38,9 @@ export function OrdersFilterSidebar() {
 export function OrdersCardList() {
   return (
     <DemoCardList
+      def={ORDERS_GRID_DEF}
       titleField="order_number"
-      badgeField="status_code"
-      cells={ORDERS_CELLS}
+      card={OrderCard}
     />
   );
 }

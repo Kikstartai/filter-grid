@@ -3,6 +3,7 @@ import {
   closeFilter,
   expect,
   expectCount,
+  expectNoSidewaysScroll,
   apiCount,
   filterPanel,
   open,
@@ -27,13 +28,6 @@ async function box(page: Page, selector: string) {
     throw new Error(`${selector} has no box`);
   }
   return found;
-}
-
-async function expectNoSidewaysScroll(page: Page) {
-  const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - window.innerWidth,
-  );
-  expect(overflow).toBeLessThanOrEqual(0);
 }
 
 test("a phone opens the orders in the card list", async ({ page }) => {

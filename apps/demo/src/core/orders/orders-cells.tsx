@@ -8,7 +8,7 @@ interface OrderStatusProps {
   value: GridValue;
 }
 
-function OrderStatus({ value }: OrderStatusProps) {
+export function OrderStatus({ value }: OrderStatusProps) {
   const view = useValueFormat();
   return (
     <span className="order-status" data-value={value ?? ""}>

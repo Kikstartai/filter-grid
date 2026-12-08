@@ -40,6 +40,7 @@ export {
   type RowSelection,
   type SavedViewsModel,
 } from "./provider/filter-grid-hooks.ts";
+export type { GridLink, GridLinkProps } from "./ui/grid-link.tsx";
 export {
   FilterGridProvider,
   StaticFilterGridProvider,

@@ -12,7 +12,13 @@ import {
   type LayoutOption,
 } from "@kikstart/filter-grid-react/ui";
 
-import { CATALOG_GRID_DEF, listCatalogRows } from "../catalog-grid-def";
+import { RowLink } from "@/lib/row-link";
+
+import {
+  CATALOG_FORMAT,
+  CATALOG_GRID_DEF,
+  listCatalogRows,
+} from "../catalog-grid-def";
 import { CatalogLayouts } from "./catalog-layouts";
 
 const CATALOG_LAYOUTS: LayoutOption[] = [
@@ -24,10 +30,11 @@ export function CatalogGrid() {
   const [rows] = useState(listCatalogRows);
   return (
     <FilterGridProvider
-      locale="en-US"
-      currency="USD"
+      locale={CATALOG_FORMAT.locale}
+      currency={CATALOG_FORMAT.currency}
       def={CATALOG_GRID_DEF}
       rows={rows}
+      link={RowLink}
     >
       <div className="workspace-tools">
         <CountDisplay />

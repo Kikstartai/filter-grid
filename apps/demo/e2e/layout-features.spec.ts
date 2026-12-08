@@ -90,7 +90,7 @@ test.describe("row features in the card list", () => {
 });
 
 test.describe("an application's card in the card list", () => {
-  test("the catalog's own card shows each row, its title opens the row, and selection and actions still work", async ({
+  test("the catalog's own card shows each row, its title links to the row's page, and selection and actions still work", async ({
     page,
   }) => {
     await open(page, "/components");
@@ -102,8 +102,6 @@ test.describe("an application's card in the card list", () => {
     await expect(first.locator("[data-catalog-price]")).toHaveText(/^\$/);
     await expect(first.locator(".qg-badge")).toHaveCount(0);
     const label = await first.getAttribute("aria-label");
-    await first.locator(".catalog-card-name [data-row-open]").click();
-    await expect(note(page)).toHaveText(`Opened ${label}`);
     await first.locator("[data-select-row]").click();
     await expect(
       page.locator("[data-part=list-selection] [data-selection=rows]"),
@@ -114,6 +112,11 @@ test.describe("an application's card in the card list", () => {
       .getByText("Duplicate")
       .click();
     await expect(note(page)).toHaveText(`duplicate: ${label}`);
+    await first.locator(".catalog-card-name [data-row-open]").click();
+    await expect(page).toHaveURL(/\/components\/[\w-]+$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      label ?? "",
+    );
   });
 });
 

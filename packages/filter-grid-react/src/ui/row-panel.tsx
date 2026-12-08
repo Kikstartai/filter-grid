@@ -61,6 +61,7 @@ import {
   XIcon,
 } from "./icons.tsx";
 import { useFormat, useFormatProblem, useValueFormat } from "./messages.tsx";
+import { FILL_COLUMN_STYLE } from "./part-props.ts";
 import { RowPanelEditContext } from "./row-panel-edit.ts";
 
 const PANEL_ID = "qg-row-panel";
@@ -529,6 +530,7 @@ export function RowPanelLayout({ children }: RowPanelLayoutProps) {
       className="qg-row-panel-layout"
       data-part="row-panel-layout"
       data-cover={cover ? "" : undefined}
+      style={FILL_COLUMN_STYLE}
       onKeyDown={moveRegion}
     >
       <Resizable

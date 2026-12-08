@@ -1,12 +1,11 @@
 # filter-grid design
 
-filter-grid composes a data grid, its filters and three layouts (table, list, board) around one observable query store. It does not own data access: the application gives it rows, or functions that fetch them. This document is the current design, as short rules. The README says how to use it.
+filter-grid composes a data grid, its filters and three layouts (table, list, board) from UI SDK's behaviours. It does not own data access: the application gives it rows, or functions that fetch them. This document is the current design, as short rules. The README says how to use it.
 
 ## Principles
 
-1. **Composition, not a monolith.** The toolbar, pill bar, sidebar, facets, count, totals and the three layouts (`DataGrid`, `CardList`, `StatusBoard`) are separate parts around one query state that none owns.
+1. **Composition from the ground up.** Instead of a data grid library beside a list library, the table, list and board are three compositions of the same parts, and filtering, search, sorting, grouping, selection and the row panel compose into each of them. UI SDK makes this possible: every layout is composed from its behaviours (virtualisation, focus, selection, drag), not built as a monolith.
 2. **Agent-friendly by design.** Field, filter and sort defs are plain data an agent can generate; a refusal is a code with params, read as a sentence from core's `./messages`.
-3. **The application owns its data.** It passes rows for a client grid, or functions for a server grid; the library never predicts or refuses a query on its behalf.
 
 ## Rules
 
@@ -80,7 +79,7 @@ filter-grid composes a data grid, its filters and three layouts (table, list, bo
 
 ### Provider
 
-- `FilterGridProvider` takes the def, `rows` or `server`, and optional `scope`, `pageSize`, `defaultLayout`, `editLimit`, `editable`, `urlPrefix`, `queryString`, `initialPage`, `columnPersistence`, `viewPersistence`, `messages`, `locale`, `currency` and `timeZone`. It builds the stores once; `DataGrid` builds its `GroupStore` and `StatusBoard` its `BoardStore` while mounted. `StaticFilterGridProvider` leaves the URL alone and follows its `queryString`.
+- `FilterGridProvider` takes the def, `rows` or `server`, and optional `scope`, `pageSize`, `defaultLayout`, `editLimit`, `editable`, `urlPrefix`, `queryString`, `initialPage`, `columnPersistence`, `viewPersistence`, `messages`, `link`, `locale`, `currency` and `timeZone`. It builds the stores once; `DataGrid` builds its `GroupStore` and `StatusBoard` its `BoardStore` while mounted. `StaticFilterGridProvider` leaves the URL alone and follows its `queryString`.
 - **Layout default.** `?layout=` wins; else `defaultLayout` (default `table`), which the URL omits. A saved view is written against `table`. An `edit=1` link opens the table, the one layout Edit mode runs on.
 - **Outside changes.** `refresh()`, `patchRows(rows)` and `removeRows(keys)` tell the grid about rows changed elsewhere; a grouped table or a board reloads instead of patching. In Edit mode they wait and one refresh runs when it ends, because refusing would lose the change and applying it would move rows under drafts.
 - A dropped row that was selected clears the selection. A held memory source takes its own writes through `writeRows` and `deleteRows`.
@@ -159,6 +158,7 @@ Kikstart's grid UI is the bar this UI is measured against.
 - Drafts are saved with one `saveEdits` through `saveDrafts`; Ctrl+Enter saves. Escape drops a field's typing, then cancels, asking first when there are drafts. Conflicts and refusals show on the field, with Keep mine and Take theirs.
 - **Never alongside Edit mode.** The grid's Edit mode hides the panel and keeps its row; while the panel holds drafts the grid's Edit button is unavailable. One editor at a time, because two draft sets could save over each other.
 - While the panel holds drafts it keeps its row: Previous, Next, Close and a row open ask first (Keep editing, Discard, Save), and the active cell moving in the grid does not move it. A navigation that changes the open row or turns on Edit mode discards the drafts and says how many. Panel editing is not in the URL.
+- **Row links.** A layout's `rowHref` makes each row's open target a link, drawn with the provider's `link` component: the application's router link (`next/link`'s `Link`), default a plain `<a>`, so the library imports no router. It is read from the current props, like `messages`. The application's link prefetches on intent or not at all, never on entering the viewport, so a page of rows sends no request per row. A mounted `RowPanel` takes the plain click; a modified click follows the link.
 
 ## Sources
 

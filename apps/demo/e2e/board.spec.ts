@@ -193,12 +193,13 @@ test("journey 4: the layout switch opens the board, and a card dragged to anothe
   await expect(page).toHaveURL(/layout=board/);
   await expect(page.locator("[data-column]")).toHaveCount(7);
   const moving = await firstCard(page, "pending");
+  const target = page.locator('[data-column="failed"] [data-card]').first();
+  const start = await center(page.locator(`[data-card="${moving}"]`));
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.wheel(1000, 0);
+  await expect(target).toBeInViewport({ ratio: 1 });
   const saved = savedMove(page);
-  await dragTo(
-    page,
-    page.locator(`[data-card="${moving}"]`),
-    page.locator('[data-column="failed"] [data-card]').first(),
-  );
+  await dragTo(page, page.locator(`[data-card="${moving}"]`), target);
   await expect.poll(() => laneOf(page, moving)).toBe("failed");
   await saved;
   await page.reload();

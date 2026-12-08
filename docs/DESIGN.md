@@ -95,15 +95,16 @@ filter-grid composes a data grid, its filters and three layouts (table, list, bo
 ### Components
 
 - Each component exists once and reads its grid from the provider; its props are presentation and the application's callbacks. Built entirely on UI SDK, with no native `<select>` or date input and no table library.
+- **A component owns its behaviour and its frame.** What it draws for a row or inside a container is the application's: it takes a component (`card`, `body`) or children, and draws a default built from the def when given none. Its props carry only state, callbacks and small options. `FilterBar` with children draws only them; `FilterSidebarLayout`'s `panel` fills the sidebar and its phone drawer, built from `FilterSidebarHeader` and `FilterSidebarSections`, while the frame keeps the open state, the drawer and the edit lock, and holds which filters show for its parts.
 - **Unavailable controls** stay focusable as read-only and carry their reason as a description.
 - **Refusals** show where the result would be. A refused rows request is one alert in the grid's status; the previous rows stay dimmed, and the count, totals and facet counts go blank.
 - **Filters.** `FieldFilter` is one control per filter def: a head row (label, operator menu, actions) then the value editor. Which filters are offered, shown and seeded, and how inputs normalize, is core's (`listOfferedFilters`, `listShownFilters`, `seedGridFilter`, …); React only renders it.
 - **Seeds.** A seed uses the def's operator, else the first allowed one whose value holds the initial values whole, not the control's usual operator, because initial values are written for an equality. No initial values seed nothing, so Add filter never starts on "is blank".
 - **Lookups load on open.** A lookup filter asks `options` when its list first opens, then as the user types, because options never opened are requests no one reads.
-- **The table.** `DataGrid` is a compound (`Root`, `Toolbar`, `Status`, `ColumnsMenu`, `Selection`, `Body`, `Totals`) over one virtual list. Cells render as plain elements under a row part; an application's cell comes from `cells`, never the def.
+- **The table.** `DataGrid` is a compound (`Root`, `Toolbar`, `Status`, `ColumnsMenu`, `Selection`, `Body`, `Totals`) over one virtual list. Cells render as plain elements under a row part; an application's cell comes from `cells`, never the def. A group header draws its value with the grouped field's cell, as AG Grid does, and its toggle keeps the text label as its name.
 - **Manual-order handle.** Pressed under another sort, it switches to manual order and loads one first page; it never pages on to find the row.
 - **Selection** is core's `SelectionStore` for every layout. Everything matching is selected as the query, never as ids.
-- **List and board.** `CardList` fits one to four cards per row, and the server-rendered `PagedList` fills its row with cards of at least 16rem; `maxColumns` caps the cards per row in both; its `card` replaces the card body and must render `title`, the row's open element. `StatusBoard` holds lanes with drag and keyboard moves and a count per lane.
+- **List and board.** `CardList` fits one to four cards per row, and the server-rendered `PagedList` fills its row with cards of at least 16rem; `maxColumns` caps the cards per row in both; `CardList`, `StatusBoard` and `PagedList` take a `card` that replaces the card body and renders `title`: the row's open element, or in the paged list, which opens no row, the title value as the heading. The library keeps the card's frame, check, actions, focus and moves. `StatusBoard` holds lanes with drag and keyboard moves and a count per lane; each lane's virtualizer measures its cards, so a card is as tall as its content, and a drag drops before the first card whose middle is below the pointer.
 - **Layout switch.** `LayoutSwitch`'s `onLayoutChange` reports only a layout the user picks there, so Back, a shared link or a saved view never overwrites a remembered layout.
 - **Row open and actions** work alike on all three layouts: Enter opens, Shift+F10 or the menu key opens actions, one Menu per layout.
 
@@ -154,7 +155,7 @@ Kikstart's grid UI is the bar this UI is measured against.
 
 - `RowPanel` and `RowPanelLayout` show one row beside any layout, view-only. The open row is `row=` in the URL, never part of a saved view; in the table the panel follows the active row. Placing `RowPanel` is the switch; while mounted it takes over row open.
 - **`RowPanel` stays view-only** for a grid whose changes come through the application's own form, opened from the panel's footer; `EditableRowPanel` is the opt-in.
-- The def's `panel` sections pick the fields (`invalid_panel_field`); values draw through `cells`.
+- The def's `panel` sections pick the fields of the default body (`invalid_panel_field`); values draw through `cells`. An application's `body` replaces the sections, built from `RowPanelField`s, each the field's label and value, or its editor in an editable panel; the header, notes and footer stay the library's.
 - The panel takes the row from the loaded rows, and only when it isn't loaded reads it once through `row(key, signal)`. `row` is its own function, because a key filter on `rows` would need every def to offer the key as a filter.
 - A row the query no longer matches stays, marked as not in these results; a missing one reads as not found.
 - F6 moves between the grid and the panel; Escape closes it. Under 720px of container the panel covers the grid.

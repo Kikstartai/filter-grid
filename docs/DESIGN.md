@@ -213,46 +213,28 @@ Editing is secondary to querying: it changes nothing the query can express, pagi
 
 **Decisions**
 
-- Drafts until Save, not a save per cell: typing never waits on the network, Cancel is a clean way out, conflicts are checked once, and saving each cell felt sluggish with no Save or Cancel.
-- Editors are built for cells from UI SDK's core behaviours, with one set of keys for all: full form components in cells gave each editor its own keys and focus.
-- Lag is measured and graded (typing, starting an edit, moving on): work with lag doesn't reach the user.
-- Read-only cells look read-only and say why when edited: cells that could not be edited looked as if they could.
-- Only `text` has an editor (`EDITOR_TYPES`), and a declared field of another type is read-only, saying so: the other editors are built one at a time, below.
-- A cell edit is `{ id, field, value, expected }` and a conflict answers `current`: `expected` stays true after Keep mine, which re-bases it, where a name like `seen` would not.
-- A conflict shows the value the cell now holds, with Keep mine and Take theirs in its popover and in the edit bar, for one cell or all.
-- `resolveEditAvailability` is the one rule the store and the Edit button read: `?edit` on a grid with nothing to edit would lock every query control with no bar to leave by.
-- Leaving: the store refuses query and layout changes, so only a navigation (a `replace`, never refused) moves the query; one that leaves Edit mode or moves the query discards the drafts and says how many, a link to another page asks first, closing the tab gets the browser's warning, and no history entry is written.
-- A grouped URL turns Edit mode off and discards the drafts like any other leaving.
+- Drafts until Save, not a save per cell: typing never waits on the network, Cancel is a clean way out, conflicts are checked once, and saving each cell felt sluggish with no Save or Cancel. `saveEdits` answers the rows it wrote, so the grid patches them in place instead of fetching every loaded page again.
+- Editors are built for cells from UI SDK's core behaviours, with one set of keys for all: full form components in cells gave each editor its own keys and focus. Only `text` has an editor (`EDITOR_TYPES`); a declared field of another type is read-only, and read-only cells look read-only and say why when edited, since cells that could not be edited looked as if they could.
+- A cell edit is `{ id, field, value, expected }` and a conflict answers `current`: `expected` stays true after Keep mine, which re-bases it, where a name like `seen` would not. A conflict shows the value the cell now holds, with Keep mine and Take theirs in its popover and in the edit bar, for one cell or all.
+- One rule and one state: `resolveEditAvailability` is what the store and the Edit button read, since `?edit` on a grid with nothing to edit would lock every query control with no bar to leave by; one mode state (unavailable, grouped, read, opening, failed, open) feeds the button, the bar and the grid, so they never disagree.
+- Leaving: the store refuses query and layout changes, so only a navigation (a `replace`, never refused) moves the query; one that leaves Edit mode, moves the query or is grouped discards the drafts and says how many, a link to another page asks first, closing the tab gets the browser's warning, and no history entry is written.
 - The save contract and the checks every source runs (`EDIT_CHECKS`, `validateCellValue`, row matching) sit in core's model, since every source checks what it writes; the draft store, text parser and React-free session are in `./edit`.
-- The owner creates the session in the render that turns Edit mode on, and the bar, grid and cells get it in that commit: no `onReady`, no state lifted from a child.
-- One mode state (unavailable, grouped, read, opening, failed, open) feeds the button, the bar and the grid, so they never disagree; the settings reach the session on every render, so a re-wrapped source receives the Save.
-- The edit chunk loads through a core store, never `use()` in render, preloads on hover and focus and waits inside `startTransition`, so the read grid stays on screen; a failed fetch is not cached.
-- `saveEdits` answers the rows it wrote, so the grid patches them in place instead of fetching every loaded page again.
-- A failed cell reports its first failing check in `EDIT_CHECKS` order; a malformed list, a bad id, a repeated cell, a wrong-shaped expected value or more than `editLimit` cells refuses the whole save (`normalizeCellEdits`), in every source.
-- Dates are ISO dates and local date-times to the minute, with `parseCellText` taking UI SDK's `parseDate`.
-- Numbers use the locale's decimal mark and no group marks, and a group mark is accepted only before a full group, so `1,5` in English is refused, never read as 15.
-- A text cell holds at most 2,000 characters (`CELL_TEXT_MAX_LENGTH`).
-- Delete on a range clears the active cell, and Ctrl+Enter does nothing: both belong to range edits.
+- Wiring: the owner creates the session in the render that turns Edit mode on, with no `onReady` or state lifted from a child, and the settings reach it on every render so a re-wrapped source receives the Save; the edit chunk loads through a core store, never `use()` in render, preloads on hover and focus and waits inside `startTransition` so the read grid stays on screen, and a failed fetch is not cached.
+- Refusals: a failed cell reports its first failing check in `EDIT_CHECKS` order; a malformed list, a bad id, a repeated cell, a wrong-shaped expected value or more than `editLimit` cells refuses the whole save (`normalizeCellEdits`), in every source.
+- Typed values: dates are ISO dates and local date-times to the minute through UI SDK's `parseDate`; numbers use the locale's decimal mark and accept a group mark only before a full group, so `1,5` in English is refused, never read as 15.
+- Keys: Delete on a range clears the active cell and Ctrl+Enter does nothing, both belonging to range edits; while a save is in flight the cells take no keys and Cancel waits, so no draft is made that the save would drop. The one deviation from standard: ranges, Ctrl+A and paste stop at the last loaded row and paste never adds rows, since rows past the loaded ones aren't in the browser.
 - The lane field is editable where the application lists it, under the board's lane step check (`isLaneStepAllowed`) and the SQL source's one `edit.authorize` hook: one rule for one column.
-- While a save is in flight the cells take no keys and Cancel waits, so no draft is made that the save would drop.
-- Lag fixes: a row is measured once, the edit bar renders after the cells, an overscan row mounts after the paint, and only drafted cells redraw, so an edit redraws one or two cells, not the row.
-- The one deviation from standard: ranges, Ctrl+A and paste stop at the last loaded row and paste never adds rows, since rows past the loaded ones aren't in the browser.
-- Browser journeys use only real input, never double-click shortcuts or focus set from code: tests that did passed while a person could not edit.
-- The editors are built one item at a time, each measured and approved by the user in the running demo before the next: polishing the interaction unattended failed twice.
+- Lag is measured and graded (typing, starting an edit, moving on), so work with lag doesn't reach the user: a row is measured once, the edit bar renders after the cells, an overscan row mounts after the paint, and only drafted cells redraw.
+- Browser journeys use only real input, never double-click shortcuts or focus set from code: tests that did passed while a person could not edit. The editors are built one item at a time, each measured and approved by the user in the running demo before the next: polishing the interaction unattended failed twice.
 
 **Still to build**, in order:
 
 1. The edit bar, Save, Cancel and the unsaved-changes prompt, refined.
 2. The look of read-only cells.
 3. Keys and text editing, refined, with long text.
-4. Number and money.
-5. Yes/No.
-6. Single option.
-7. Several options.
-8. Lookup.
-9. Date and date-time: typed text through `parseDate`, a format hint and the Calendar.
-10. Copy, cut and paste.
-11. Range edits: fill down and right, Ctrl+Enter, Delete.
+4. The other editors, one at a time: number and money, Yes/No, single option, several options, lookup, then date and date-time (typed text through `parseDate`, a format hint and the Calendar).
+5. Copy, cut and paste.
+6. Range edits: fill down and right, Ctrl+Enter, Delete.
 
 **Out of scope:** forms and dialogs (`onRowOpen` and row actions are the seam); formulas; user-defined columns; adding or deleting rows; several separate ranges or deselecting part of one; selecting a column by its header; a fill handle; editing every matching row at once; editing in the list or the lanes.
 
@@ -262,23 +244,13 @@ Editing is secondary to querying: it changes nothing the query can express, pagi
 
 **Decisions**
 
-- View-only: an agent writing a def gets every layout and the panel with no forms; changes come through the application's own connector, and a form opens from the panel's footer.
-- No write path of its own: the panel reads the row store, so it catches up with `refresh`, `patchRows` and `removeRows` like every other part.
+- View-only, with no write path of its own: an agent writing a def gets every layout and the panel with no forms, changes come through the application's own connector, and a form opens from the panel's footer. The panel reads the row store, so it catches up with `refresh`, `patchRows` and `removeRows` like every other part, and in Edit mode shows the row as saved.
 - Placing `RowPanel` is the switch, with no setting: opening a panel by default would change every grid that uses none of this. While one is mounted it takes over row open; otherwise `onRowOpen` runs.
-- One component each, reading the provider, as the sidebar does: the draft's base-and-bound pair broke the one-component rule, and a custom panel builds on core's stores and `useRowPanel`.
-- `RowPanel` wraps and `RowPanelLayout` lays out, as the sidebar is composed: a layout that found the panel among its children would inspect their types.
-- The def's `panel` (`{ label?, fields }[]`, every field in one section when absent) is the one place that picks the fields, refused as `invalid_panel_field`: an agent writes data, not code.
-- Values draw through the `cells` map, else formatted as the grid formats them: a special value is a cell, and shows in the panel even when hidden in the table.
-- No body function: every Kikstart case is the def plus cells, and adding one later breaks nothing; the footer slot stays for the application's buttons.
-- `row(key, signal)` is its own grid function: `rows` with a key filter would be refused unless every def offered the key as a filter, and a separate function tells the application it reads one row.
-- Transports: never a server action; the PostgREST source is one GET to the Data API from the browser, the SQL source runs behind the application's GET route.
-- Under `withScope` the row is read, then tested against the scope; a row outside it answers null.
+- One component each, reading the provider, as the sidebar does: the draft's base-and-bound pair broke the one-component rule, and a custom panel builds on core's stores and `useRowPanel`. `RowPanel` wraps and `RowPanelLayout` lays out, since a layout that found the panel among its children would inspect their types.
+- The def's `panel` (`{ label?, fields }[]`, every field in one section when absent) is the one place that picks the fields, refused as `invalid_panel_field`: an agent writes data, not code. Values draw through the `cells` map, else formatted as the grid formats them, so a special value shows in the panel even when hidden in the table. No body function: every Kikstart case is the def plus cells, and adding one later breaks nothing.
+- `row(key, signal)` is its own grid function: `rows` with a key filter would be refused unless every def offered the key as a filter, and a separate function tells the application it reads one row. Never a server action: the PostgREST source is one GET to the Data API from the browser, the SQL source runs behind the application's GET route. Under `withScope` a row outside the scope answers null, and a key that cannot be one matches no row, so a hand-typed link reads as not found.
 - One read, only when needed: following never reads, a change of row aborts the read, nothing is read without a mounted panel, and the open-row store follows the row store's own changes, since wiring each write path missed Edit mode's save.
-- A key that cannot be one matches no row rather than refusing, so a hand-typed link reads as not found.
-- In Edit mode the panel shows the row as saved: it reads the row store, which a draft doesn't touch.
-- The resize handle is UI SDK's Resizable made flush inline: its own padding would take 32px from every width and inset the grid, and this is layout, so `styles.css` still never restyles it.
-- The grid's side is its own stacking context (`isolation: isolate`), so a covering panel sits above the grid's sticky header and pinned columns whatever their `z-index`.
-- No Drawer: it is modal and drags from a screen edge, and the panel is neither.
+- Layout: the resize handle is UI SDK's Resizable made flush inline, since its own padding would take 32px from every width (layout, so `styles.css` still never restyles it); the grid's side is its own stacking context (`isolation: isolate`) so a covering panel sits above the sticky header and pinned columns; no Drawer, which is modal and drags from a screen edge.
 - Lag is graded as the panel's cost over the same key with no panel: absolute marks graded the grid, whose arrow key alone took 17ms.
 
 **Out of scope:** editing in the panel, and forms of any sort; an application body, or tabs and sections beyond the def's; following by keys in the list and the board; a panel for one cell; named sorts, preset views, header slots, filled counts, row actions that know their target, the empty state, the columns count and touch row height (later phases of the earlier draft).
@@ -304,52 +276,19 @@ Every source gives the same answer and offers the same features, because core de
 
 **Decisions**
 
-- No source takes its own page, count or export limit or a timeout option: a second copy could only drift. A source may lower the export ceiling, never raise it; a timeout refusal carries no params.
-- A list field sorts in no source: a row holds many values, so it has no single place in an order.
-- `NULLS LAST`/`FIRST` is printed only on a nullable column: elsewhere Postgres's default is the same placement and the shorter text keeps the plans.
-- The keyset is null-aware, and a row comparison is used only when every key is non-nullable and runs one way.
-- The key is a declared field in every def, since every source pages after it.
-- One time zone per grid, resolved once (`resolveTimeZone`) and passed to literal filters, formatting and edit text, none reading the runtime's zone: a cell must not show in one zone and filter in another. The sources never see a zone.
-- A filter's wall time takes the zone's offset at that time, read twice to see a change that day; a skipped time takes the offset after the change. A memory instant with no offset is UTC, a sub-microsecond fraction rounding half to even, as `timestamptz` does.
-- A page carries one wire form per value type, converted in core: SQL, the Data API and memory each gave instants differently. The SQL source's `to_char` and `float8` are a node-postgres limit, not a rule.
-- Buckets are ranked, cut, and only then is a value that cannot head a group dropped, as the database does; a bucket's label is its smallest label in text order.
-- A tie on count breaks in the field's own sort order, blank last: text order on a number field was a cut PostgREST could not print.
-- PostgREST groups null and empty text apart, so facets merge them in the source and groups read the blank rows in a second aggregate, keeping the cut exact.
-- PostgREST cannot print `COLLATE`, so the application declares sortable text columns `COLLATE pg_c_utf8`.
-- A `*` in a PostgREST text match is refused as `unsupported_character`: PostgREST has no escape for it. Elsewhere core's `escapeLike` escapes the value.
-- Core describes a text match, the blank bucket's place and an option row whole, so no source keeps its own wildcard table or option shape.
-- Options read the rows whose label matches, then each value's smallest label; a blank value or label is no option, and an array field with no declared options is `no_option_lookup`.
-- PostgREST cannot order by a `min()` label, so a field labelled by another column reads a lookup relation, or is refused as `no_option_lookup`.
-- The SQL source's options read the grid relation when no lookup is named, so it supplies `options` like the others.
-- Options the browser holds match by the sources' rule (`listLocalOptions`): a difference between browser and source is a bug.
-- Option labels resolve in one lookup per field (`{ values }`), gathered by the label store over one microtask as DataLoader batches a tick: a timer adds latency and gathers nothing more. A values lookup ignores typed text and drops repeats.
-- Under Match any the SQL source reads behind `OFFSET 0`: a planner hint the source picks, not a rule.
-- PostgREST's count is exact (`Prefer: count=exact`): on the demo an estimate read 3,452 for 15,494 rows, and the one-read export would have cut silently.
-- An export is one count bounded past `EXPORT_CEILING` and one read, refused as `export_too_large`: paging it broke the fixed request count.
-- Groups load one level per request: two levels on PostgREST made one request per kept parent.
-- A facet request names its fields, from the mounted panels, one aggregate each: aggregating every option field read five aggregates for one panel. Panels mounting in one commit start one request.
-- Lane counts are their own function, one grouped aggregate for all lanes: `groups` carries sums and is cut at `GROUP_LIMIT`, and a count per lane sent seven counts per filter change.
-- The board reads every lane's first page in one `laneRows` request, and without it there is no board, never a request per lane; a database function was rejected because PostgREST filters a function's result after it returns.
-- Sources hold each filter to its field's filter type, never to `def.filters`; the user's query is held to `def.filters` and `FILTER_MAX` before the scope joins it: a source sees one merged query and cannot tell the scope from the user's filters.
-- A def's field keys are checked once (`FIELD_KEY`, at most 59 characters so `<key>_sum` fits 63); any other name the SQL source quotes.
-- Core alone computes ranks; a source writes a `MoveWrite[]`, the moved row first, under an expected-rank check (the optimistic offline lock): the rank rule lived in three places.
-- A move's and an edit's checks are written once in core and printed into SQL, and every cast waits on a test, so malformed input is a refusal, never a database error: hand-written copies disagreed.
-- The demo's write functions are generated from the def, and a test fails when a committed file differs: a hand copy drifts.
-- A move list is one planned move (`isPlannedMove`): checks that bounded only the count let one call rewrite 1,000 arbitrary ranks.
-- A rank must print back exactly from a double (15 significant digits): a rank the database rounds is a different rank.
-- A move checks its anchor and neighbour but writes only rows that change: a concurrent move into the gap is refused, and `updated_at` stays on the rows that moved.
-- A lane change keeps the rank it read, so it is refused if the row moved meanwhile.
-- A move reads at most one more page, else `move_window_too_large`: one action, a bounded number of requests.
-- The window is the rows of the move's own query, and the board patches the new ranks in and reloads both lanes on a refusal: a stale rank fails the next move.
-- The spread window is `[floor, floor + 2)`: a rank at the floor would otherwise be left out and break ties.
-- Every source locks a write's rows in key order, so two writes cannot deadlock.
-- A lane step is allowed when the transitions hold it, staying is no step, and with no transitions any option may step to another.
-- The SQL source's moves light up with `edit`: `changeLane` and `transitions` with a `laneField`, `reorderRow` with a `reorderField`.
-- The PostgREST source moves only through the application's function: a plain update cannot check the transitions in the same statement.
-- One `edit.authorize` hook sees every SQL write: a lane edit and a move change the same column, so they pass the same check.
-- PostgREST write conformance runs the generated functions over pg, never the Data API: granting the anonymous role a write on the conformance table would widen it.
-- A NUL or lone surrogate refuses a save or move whole, since jsonb holds neither; date checks are strict so memory and Postgres agree on `T24:00`, a leap second and `+16:00`.
-- Each small rule has one home: `sortGroups` orders by `GROUP_KEEP_ORDER`, `sortRows` by the keyset's terms, and a save's cap is `DEFAULT_EDIT_LIMIT`.
+- No source takes its own page, count or export limit or a timeout option, since a second copy could only drift; a source may lower the export ceiling, never raise it.
+- Order and paging: a list field sorts in no source, having no single place in an order; `NULLS LAST`/`FIRST` is printed only on a nullable column, so the shorter text keeps the plans; the keyset is null-aware and uses a row comparison only when every key is non-nullable and runs one way; the key is a declared field in every def.
+- Time: one zone per grid, resolved once (`resolveTimeZone`) and passed to literal filters, formatting and edit text, none reading the runtime's zone, so a cell never shows in one zone and filters in another; the sources never see a zone. A wall time takes the zone's offset at that time, read twice to see a change that day, a skipped time the offset after; a memory instant with no offset is UTC, a sub-microsecond fraction rounding half to even, as `timestamptz` does. One wire form per value type, converted in core, since SQL, the Data API and memory each gave instants differently. The SQL source's `to_char` and `float8` are a node-postgres limit, not a rule.
+- Buckets are ranked, cut, and only then is a value that cannot head a group dropped, as the database does; a bucket's label is its smallest label in text order; a tie on count breaks in the field's own sort order, blank last, since text order on a number field was a cut PostgREST could not print.
+- PostgREST's limits, met in the source or the schema: it groups null and empty text apart, so facets merge them and groups read the blank rows in a second aggregate; it cannot print `COLLATE`, so sortable text columns are declared `COLLATE pg_c_utf8`; it has no escape for `*`, so a `*` in a text match is refused as `unsupported_character` (elsewhere `escapeLike` escapes); it cannot order by a `min()` label, so a field labelled by another column reads a lookup relation or is refused as `no_option_lookup`; its count is exact (`Prefer: count=exact`), since on the demo an estimate read 3,452 for 15,494 rows, and the one-read export would have cut silently.
+- Options: core describes a text match, the blank bucket's place and an option row whole, so no source keeps its own wildcard table or option shape; options read the rows whose label matches, then each value's smallest label, from the grid relation when no lookup is named, a blank value or label being no option and an array field with no declared options `no_option_lookup`; options the browser holds match by the same rule (`listLocalOptions`); labels resolve in one lookup per field, gathered over one microtask as DataLoader does, since a timer adds latency and gathers nothing more, ignoring typed text and dropping repeats.
+- A fixed request count per action: an export is one bounded count and one read, refused as `export_too_large`, since paging it broke the count; groups load one level per request, since two levels on PostgREST made one request per kept parent; a facet request names the mounted panels' fields, one aggregate each, since aggregating every option field read five aggregates for one panel, and panels mounting in one commit start one request.
+- Lanes: lane counts are their own function, one grouped aggregate for all lanes, since `groups` carries sums and is cut at `GROUP_LIMIT` and a count per lane sent seven counts per filter change; the board reads every lane's first page in one `laneRows` request and without it there is no board, a database function rejected because PostgREST filters a function's result after it returns.
+- Sources hold each filter to its field's filter type, never to `def.filters`; the user's query is held to `def.filters` and `FILTER_MAX` before the scope joins it, since a source sees one merged query. A def's field keys are checked once (`FIELD_KEY`, at most 59 characters so `<key>_sum` fits 63); any other name the SQL source quotes.
+- Write checks once: core alone computes ranks and a source writes a `MoveWrite[]`, the moved row first, under an expected-rank check, since the rank rule lived in three places; a move's and an edit's checks are written once in core and printed into SQL, every cast waiting on a test so malformed input is a refusal, since hand copies disagreed; the demo's write functions are generated from the def, with a test failing on drift; a NUL or lone surrogate refuses a save or move whole, since jsonb holds neither, and date checks are strict so memory and Postgres agree on `T24:00`, a leap second and `+16:00`.
+- Move bounds: a move list is one planned move (`isPlannedMove`), since bounding only the count let one call rewrite 1,000 ranks; a rank must print back exactly from a double (15 significant digits); a move reads at most one more page, else `move_window_too_large`; the spread window is `[floor, floor + 2)`, so a rank at the floor is not left out.
+- Move concurrency: a move checks its anchor and neighbour but writes only rows that change, so a concurrent move into the gap is refused and `updated_at` stays on the rows that moved; a lane change keeps the rank it read; the window is the move's own query, and the board patches the new ranks in and reloads both lanes on a refusal, since a stale rank fails the next move; every source locks a write's rows in key order, so two writes cannot deadlock.
+- Write permissions: a lane step is allowed when the transitions hold it, staying is no step, and with no transitions any option may step to another; the PostgREST source moves only through the application's function, since a plain update cannot check the transitions in the same statement; one `edit.authorize` hook sees every SQL write, since a lane edit and a move change the same column; PostgREST write conformance runs the generated functions over pg, never the Data API, since granting the anonymous role a write on the conformance table would widen it.
 
 ## Cross-cutting
 

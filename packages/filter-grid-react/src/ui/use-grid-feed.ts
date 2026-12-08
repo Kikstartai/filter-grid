@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 
-import type { Problem, RowsState } from "@kikstart/filter-grid";
+import { canRetry, type Problem, type RowsState } from "@kikstart/filter-grid";
 
 import {
   useFilterGridActions,
@@ -24,13 +24,13 @@ export function toRowWindow(
   state: RowsState,
   loadMore: () => void,
   formatGridProblem: (problem: Problem) => string,
-  retry?: () => void,
+  retry: () => void,
 ): FeedWindow {
   return {
     rows: state.rows,
     hasNext: state.hasNext,
     onEndReached: loadMore,
-    onRetry: state.hasNext ? retry : undefined,
+    onRetry: canRetry(state) ? retry : undefined,
     loading: state.status === "loading",
     error: state.error ? formatGridProblem(state.error) : null,
     pages: state.pages,

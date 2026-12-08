@@ -210,7 +210,7 @@ export function PagedList({
   const layout = useGridLayout();
   const { query } = useFilterGridState();
   const nextHref = toNextHref({ query, urlPrefix, state, layout });
-  const feed = toRowWindow(state, loadMore, formatGridProblem);
+  const feed = toRowWindow(state, loadMore, formatGridProblem, retryMore);
   const more = useRef<HTMLDivElement | null>(null);
   useLoadNearEnd(more, canLoadMore(state) ? state.pages : null, loadMore);
   const { rows, hasNext } = feed;
@@ -258,7 +258,7 @@ export function PagedList({
         hasNext={hasNext}
         loading={feed.loading}
         nextHref={nextHref}
-        onLoadMore={feed.error ? retryMore : loadMore}
+        onLoadMore={feed.onRetry ?? loadMore}
         ref={more}
       />
     </section>

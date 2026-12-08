@@ -51,6 +51,10 @@ export function canLoadMore(state: RowsState): boolean {
   return state.status === "idle" && state.hasNext;
 }
 
+export function canRetry(state: RowsState): boolean {
+  return state.status === "error" && state.hasNext;
+}
+
 function initialRowsState(query: QueryState): RowsState {
   return {
     query,
@@ -231,7 +235,7 @@ export function createRowStore(
     },
     retry: () => {
       const state = store.get();
-      if (state.status === "error" && state.hasNext) {
+      if (canRetry(state)) {
         void load(state);
       }
     },

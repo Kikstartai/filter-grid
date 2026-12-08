@@ -402,51 +402,53 @@ export function useRowPanel(): RowPanelModel {
   return {
     size,
     open,
-    followRow: (key) => query.setOpenRow(key, "replace"),
-    close: () => query.setOpenRow(null, "push"),
+    followRow: (key) => rowPanel.leave(() => query.setOpenRow(key, "replace")),
+    close: () => rowPanel.leave(() => query.setOpenRow(null, "push")),
     setWidth: rowPanel.setWidth,
     setExpanded: rowPanel.setExpanded,
   };
 }
 
-// While a row panel is mounted it is where every layout opens a row; otherwise the application's own handler is.
+function useRowPanelMounted(): boolean {
+  const { rowPanel } = useFilterGridState();
+  return useStoreValue(rowPanel.subscribe, () => rowPanel.get().mounted > 0);
+}
+
 export function useRowOpener(
   onRowOpen: ((row: GridRow) => void) | undefined,
 ): ((row: GridRow) => void) | undefined {
   const { rowPanel, query } = useFilterGridState();
   const { def } = useFilterGridMeta();
-  const mounted = useStoreValue(
-    rowPanel.subscribe,
-    () => rowPanel.get().mounted > 0,
-  );
+  const mounted = useRowPanelMounted();
+  const editing = useStoreValue(query.subscribe, query.getEdit);
   if (!mounted) {
     return onRowOpen;
   }
-  return (row) => query.setOpenRow(readRowKey(def, row), "push");
+  if (editing) {
+    return undefined;
+  }
+  return (row) =>
+    rowPanel.leave(() => query.setOpenRow(readRowKey(def, row), "push"));
 }
 
-// A row key in the URL of a grid without a panel opens nothing.
+// A row key in the URL of a grid without a shown panel opens nothing, and the grid's Edit mode hides the panel.
 export function useShownOpenRowKey(): string | null {
-  const { query, rowPanel } = useFilterGridState();
-  const mounted = useStoreValue(
-    rowPanel.subscribe,
-    () => rowPanel.get().mounted > 0,
+  const { query } = useFilterGridState();
+  const mounted = useRowPanelMounted();
+  const open = useStoreValue(query.subscribe, () =>
+    query.getEdit() ? null : query.getOpenRow(),
   );
-  const open = useStoreValue(query.subscribe, query.getOpenRow);
   return mounted ? open : null;
 }
 
 export function useIsOpenRow(key: string): boolean {
-  const { query, rowPanel } = useFilterGridState();
+  const { query } = useFilterGridState();
   const { def } = useFilterGridMeta();
   const wanted = normalizeOpenRowKey(def, key);
-  const mounted = useStoreValue(
-    rowPanel.subscribe,
-    () => rowPanel.get().mounted > 0,
-  );
+  const mounted = useRowPanelMounted();
   const open = useStoreValue(
     query.subscribe,
-    () => query.getOpenRow() === wanted,
+    () => !query.getEdit() && query.getOpenRow() === wanted,
   );
   return mounted && open;
 }

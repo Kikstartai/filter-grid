@@ -4,8 +4,12 @@ import { useState } from "react";
 
 import type { GridRow } from "@kikstart/filter-grid";
 import { useGridLayout } from "@kikstart/filter-grid-react";
-import { EditableDataGrid, EditButton } from "@kikstart/filter-grid-react/edit";
-import { DataGrid } from "@kikstart/filter-grid-react/ui";
+import {
+  EditableDataGrid,
+  EditableRowPanel,
+  EditButton,
+} from "@kikstart/filter-grid-react/edit";
+import { DataGrid, RowPanelLayout } from "@kikstart/filter-grid-react/ui";
 import { Button } from "@ui-sdk/react/button";
 import { MenuItem } from "@ui-sdk/react/menu";
 
@@ -13,7 +17,11 @@ import { DemoCardList } from "@/lib/demo-card-list";
 
 import { EDITING_GRID_DEF } from "../editing-grid-def";
 import { TASK_FORM_MESSAGES } from "../editing-messages";
-import { changeFirstTitle, useEditingSource } from "../editing-provider";
+import {
+  changeFirstTitle,
+  useEditingSource,
+  useSaveCount,
+} from "../editing-provider";
 import { EditingCard } from "./editing-card";
 import { TaskForm } from "./task-form";
 
@@ -47,8 +55,9 @@ function TaskRowActions() {
 
 function TaskGrid() {
   const [form, setForm] = useState<OpenForm | null>(null);
+  const saveCount = useSaveCount();
   return (
-    <div className="editing-main">
+    <div className="editing-main" data-save-count={saveCount}>
       <div className="editing-aside">
         <Button data-new-row onClick={() => setForm({ row: null })}>
           {TASK_FORM_MESSAGES.newRow}
@@ -74,6 +83,16 @@ function TaskGrid() {
 }
 
 export function EditingLayouts() {
+  return (
+    <EditableRowPanel titleField="title">
+      <RowPanelLayout>
+        <EditingLayout />
+      </RowPanelLayout>
+    </EditableRowPanel>
+  );
+}
+
+function EditingLayout() {
   const layout = useGridLayout();
   if (layout === "list") {
     return (

@@ -125,6 +125,7 @@ Kikstart's grid UI is the bar this UI is measured against.
 
 - Editing changes nothing the query can express; it loads only in Edit mode, behind `./edit`, and a read entry point never reaches an edit module.
 - Edit mode (`edit=1`) runs only on the table, never grouped, and only with `editable` fields and `saveEdits`; every query control is then unavailable (`edit_mode`) and only a navigation moves the query.
+- **One save step.** Core's `saveDrafts` sends the drafts, marks refusals and conflicts, patches the saved rows and reloads the summaries for both the grid's Edit mode and the row panel, so the two never disagree on a save.
 - **Drafts until Save,** not a save per cell, because typing never waits on the network, Cancel is clean and conflicts are checked once. Save sends every draft in one `saveEdits` call, all or nothing, and patches the answered rows in.
 - A cell edit is `{ id, field, value, expected }`; a conflict answers `current` and offers Keep mine and Take theirs, for one cell or all.
 - `validateCellValue`, `EDIT_CHECKS` and `normalizeCellEdits` sit in core and run in the browser and in every source; a malformed save or more than `editLimit` cells refuses the whole save.
@@ -147,11 +148,16 @@ Kikstart's grid UI is the bar this UI is measured against.
 ## Row panel
 
 - `RowPanel` and `RowPanelLayout` show one row beside any layout, view-only. The open row is `row=` in the URL, never part of a saved view; in the table the panel follows the active row. Placing `RowPanel` is the switch; while mounted it takes over row open.
-- **View-only,** because changes come through the application's own connector and a form opens from the panel's footer.
+- **`RowPanel` stays view-only** for a grid whose changes come through the application's own form, opened from the panel's footer; `EditableRowPanel` is the opt-in.
 - The def's `panel` sections pick the fields (`invalid_panel_field`); values draw through `cells`.
 - The panel takes the row from the loaded rows, and only when it isn't loaded reads it once through `row(key, signal)`. `row` is its own function, because a key filter on `rows` would need every def to offer the key as a filter.
 - A row the query no longer matches stays, marked as not in these results; a missing one reads as not found.
 - F6 moves between the grid and the panel; Escape closes it. Under 720px of container the panel covers the grid.
+- **Editing one row.** Placing `EditableRowPanel` (`./edit`, the same props) instead of `RowPanel` is the switch, so the def stays plain data. Its Edit button shows when a panel field is editable by the grid's rules (`isFieldEditable`), in every layout and while grouped; core's `createRowEdit` runs it, loaded as the `edit/panel/` chunk on the first press.
+- Editors are UI SDK form components (`Field`, `Input`), not the grid's cell editors, because a panel field is a labelled form field. Read-only fields show a lock with their reason.
+- Drafts are saved with one `saveEdits` through `saveDrafts`; Ctrl+Enter saves. Escape drops a field's typing, then cancels, asking first when there are drafts. Conflicts and refusals show on the field, with Keep mine and Take theirs.
+- **Never alongside Edit mode.** The grid's Edit mode hides the panel and keeps its row; while the panel holds drafts the grid's Edit button is unavailable. One editor at a time, because two draft sets could save over each other.
+- While the panel holds drafts it keeps its row: Previous, Next, Close and a row open ask first (Keep editing, Discard, Save), and the active cell moving in the grid does not move it. A navigation that changes the open row or turns on Edit mode discards the drafts and says how many. Panel editing is not in the URL.
 - **Row links.** A layout's `rowHref` makes each row's open target a link, drawn with the provider's `link` component: the application's router link (`next/link`'s `Link`), default a plain `<a>`, so the library imports no router. It is read from the current props, like `messages`. The application's link prefetches on intent or not at all, never on entering the viewport, so a page of rows sends no request per row. A mounted `RowPanel` takes the plain click; a modified click follows the link.
 
 ## Sources

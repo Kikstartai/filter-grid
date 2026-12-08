@@ -46,6 +46,7 @@ import {
   useFilterGridState,
 } from "../provider/filter-grid-context.tsx";
 import {
+  useEditMode,
   useRowPanel,
   useRowsState,
   type RowPanelModel,
@@ -61,6 +62,7 @@ import {
 } from "./icons.tsx";
 import { useFormat, useFormatProblem, useValueFormat } from "./messages.tsx";
 import { FILL_COLUMN_STYLE } from "./part-props.ts";
+import { RowPanelEditContext } from "./row-panel-edit.ts";
 
 const PANEL_ID = "qg-row-panel";
 // Resizable's own look pads its panels and frames the group, which would take the panel's width from what the def and the user set.
@@ -155,6 +157,19 @@ interface PanelHeaderProps {
   cover: boolean;
 }
 
+interface EditActionsProps {
+  open: OpenRowState;
+}
+
+function EditActions({ open }: EditActionsProps) {
+  const editing = use(RowPanelEditContext);
+  if (!editing) {
+    return null;
+  }
+  const { Actions } = editing;
+  return <Actions open={open} />;
+}
+
 function PanelHeader({ panel, title, cover }: PanelHeaderProps) {
   const format = useFormat();
   const steps = useStepTargets(panel.open);
@@ -164,43 +179,46 @@ function PanelHeader({ panel, title, cover }: PanelHeaderProps) {
       <h2 className="qg-row-panel-title">
         <bdi>{title}</bdi>
       </h2>
-      <Button
-        className="qg-toolbar-button"
-        aria-label={format("row-panel-previous")}
-        disabled={steps.previous === null}
-        data-row-panel="previous"
-        onClick={() => steps.previous && panel.followRow(steps.previous)}
-      >
-        <ChevronUpIcon />
-      </Button>
-      <Button
-        className="qg-toolbar-button"
-        aria-label={format("row-panel-next")}
-        disabled={steps.next === null}
-        data-row-panel="next"
-        onClick={() => steps.next && panel.followRow(steps.next)}
-      >
-        <ChevronDownIcon />
-      </Button>
-      <Button
-        className="qg-toolbar-button"
-        hidden={cover}
-        aria-label={format(
-          expanded ? "row-panel-collapse" : "row-panel-expand",
-        )}
-        data-row-panel={expanded ? "collapse" : "expand"}
-        onClick={() => panel.setExpanded(!expanded)}
-      >
-        {expanded ? <CollapseIcon /> : <ExpandIcon />}
-      </Button>
-      <Button
-        className="qg-toolbar-button"
-        aria-label={format("row-panel-close")}
-        data-row-panel="close"
-        onClick={panel.close}
-      >
-        <XIcon />
-      </Button>
+      <div className="qg-row-panel-actions">
+        <EditActions open={panel.open} />
+        <Button
+          className="qg-toolbar-button"
+          aria-label={format("row-panel-previous")}
+          disabled={steps.previous === null}
+          data-row-panel="previous"
+          onClick={() => steps.previous && panel.followRow(steps.previous)}
+        >
+          <ChevronUpIcon />
+        </Button>
+        <Button
+          className="qg-toolbar-button"
+          aria-label={format("row-panel-next")}
+          disabled={steps.next === null}
+          data-row-panel="next"
+          onClick={() => steps.next && panel.followRow(steps.next)}
+        >
+          <ChevronDownIcon />
+        </Button>
+        <Button
+          className="qg-toolbar-button"
+          hidden={cover}
+          aria-label={format(
+            expanded ? "row-panel-collapse" : "row-panel-expand",
+          )}
+          data-row-panel={expanded ? "collapse" : "expand"}
+          onClick={() => panel.setExpanded(!expanded)}
+        >
+          {expanded ? <CollapseIcon /> : <ExpandIcon />}
+        </Button>
+        <Button
+          className="qg-toolbar-button"
+          aria-label={format("row-panel-close")}
+          data-row-panel="close"
+          onClick={panel.close}
+        >
+          <XIcon />
+        </Button>
+      </div>
     </div>
   );
 }
@@ -225,31 +243,65 @@ function PanelSections({ row }: PanelSectionsProps) {
       ) : null}
       <dl className="qg-row-panel-fields">
         {section.fields.map((field) => (
-          <div
+          <PanelField
             key={field.key}
-            className="qg-row-panel-field"
-            data-panel-field={field.key}
-          >
-            <dt>
-              <bdi>{field.label}</bdi>
-            </dt>
-            <dd>
-              <FieldCell
-                field={field}
-                value={row[field.key] ?? null}
-                row={row}
-                cell={cells[field.key]}
-              />
-            </dd>
-          </div>
+            row={row}
+            field={field}
+            cell={cells[field.key]}
+          />
         ))}
       </dl>
     </section>
   ));
 }
 
+interface PanelFieldProps {
+  row: GridRow;
+  field: BaseFieldDef;
+  cell: GridCells[string] | undefined;
+}
+
+function PanelField({ row, field, cell }: PanelFieldProps) {
+  const FieldRow = use(RowPanelEditContext)?.FieldRow ?? null;
+  if (FieldRow) {
+    return (
+      <FieldRow row={row} field={field}>
+        <FieldCell
+          field={field}
+          value={row[field.key] ?? null}
+          row={row}
+          cell={cell}
+        />
+      </FieldRow>
+    );
+  }
+  return (
+    <div className="qg-row-panel-field" data-panel-field={field.key}>
+      <dt>
+        <bdi>{field.label}</bdi>
+      </dt>
+      <dd>
+        <FieldCell
+          field={field}
+          value={row[field.key] ?? null}
+          row={row}
+          cell={cell}
+        />
+      </dd>
+    </div>
+  );
+}
+
 interface PanelBodyProps {
   open: OpenRowState;
+}
+
+function EditNotes({ open }: PanelBodyProps) {
+  const Notes = use(RowPanelEditContext)?.Notes ?? null;
+  if (!Notes) {
+    return null;
+  }
+  return <Notes open={open} />;
 }
 
 function PanelBody({ open }: PanelBodyProps) {
@@ -282,6 +334,7 @@ function PanelBody({ open }: PanelBodyProps) {
   }
   return (
     <>
+      <EditNotes open={open} />
       <NotMatching open={open} />
       <PanelSections row={open.row} />
     </>
@@ -330,7 +383,9 @@ function focusOpenRow(layout: HTMLElement | null) {
 
 function PanelAside({ panel, cover }: PanelAsideProps) {
   const title = usePanelTitle(panel.open.row);
+  const onEditKey = use(RowPanelEditContext)?.onKeyDown ?? null;
   const closeFromPanel = (event: ReactKeyboardEvent<HTMLElement>) => {
+    onEditKey?.(event);
     const inPopup = (event.target as Element).closest(
       "[role=dialog], [role=menu], [role=listbox], input, textarea",
     );
@@ -416,11 +471,17 @@ function CoverPanel({ panel }: CoverPanelProps) {
   return <PanelAside panel={panel} cover />;
 }
 
-function PanelStatus({ open }: PanelBodyProps) {
+interface PanelStatusProps {
+  open: OpenRowState;
+  hidden: boolean;
+}
+
+function PanelStatus({ open, hidden }: PanelStatusProps) {
   const format = useFormat();
+  const closed = hidden || open.status === "closed";
   return (
     <bdi className="qg-row-panel-status" role="status">
-      {format(open.status === "closed" ? "row-panel-closed" : "row-panel-open")}
+      {format(closed ? "row-panel-closed" : "row-panel-open")}
     </bdi>
   );
 }
@@ -456,6 +517,7 @@ export function RowPanelLayout({ children }: RowPanelLayoutProps) {
   const [controller] = useState(() => createResizableController());
   const inline = useInlineSize(layout);
   const cover = inline !== null && inline < ROW_PANEL_WIDE_WIDTH;
+  const hidden = useEditMode();
   const commit = (sizes: number[]) => {
     const share = sizes[1];
     if (share !== undefined && layout) {
@@ -487,10 +549,12 @@ export function RowPanelLayout({ children }: RowPanelLayoutProps) {
         <ResizablePanel className="qg-row-panel-content" style={FLUSH_PANEL}>
           {children}
         </ResizablePanel>
-        {cover ? null : <SidePanel panel={panel} controller={controller} />}
+        {cover || hidden ? null : (
+          <SidePanel panel={panel} controller={controller} />
+        )}
       </Resizable>
-      {cover ? <CoverPanel panel={panel} /> : null}
-      <PanelStatus open={panel.open} />
+      {cover && !hidden ? <CoverPanel panel={panel} /> : null}
+      <PanelStatus open={panel.open} hidden={hidden} />
     </div>
   );
 }

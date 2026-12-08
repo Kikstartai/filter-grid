@@ -2,7 +2,7 @@ import { formatCell } from "@kikstart/filter-grid/messages";
 import { useFormat, useValueFormat } from "../ui/messages.tsx";
 import { useFilterGridMeta } from "../provider/filter-grid-context.tsx";
 import { useFormatGridProblem } from "../provider/filter-grid-hooks.ts";
-import type { EditText } from "@kikstart/filter-grid/edit";
+import type { EditSettings, EditText } from "@kikstart/filter-grid/edit";
 
 export type NoteType = "cell" | "locked" | "changed";
 
@@ -44,4 +44,9 @@ export function useEditable(): string[] {
 
 export function useEditLimit(): number {
   return useFilterGridMeta().editLimit;
+}
+
+export function useEditSettings(): EditSettings {
+  const { source, editable, editLimit } = useFilterGridMeta();
+  return { source, text: useEditText(), editable, editLimit };
 }

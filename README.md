@@ -39,7 +39,7 @@ What filter-grid does for a user, one sentence per feature, in the order AG Grid
 - **Row dragging.** Drag a row or card, or move it by keyboard, to keep your own order or to move a card to a lane the application allows, and a refused move goes back with its reason.
 - **Row selection.** Select rows or cards with checkboxes and Shift, or everything matching the query, and act on them with the application's bulk actions in the selection bar.
 - **Row actions and context menu.** A row opens through a link or the application's callback, and its actions menu opens from its button, a right click or the menu key.
-- **Row panel.** Opening a row shows its fields in a view-only panel beside the grid that follows the arrow keys in the table, steps with Previous and Next, expands or resizes, keeps the row in the URL, and covers the grid on a phone.
+- **Row panel.** Opening a row shows its fields in a panel beside the grid that follows the arrow keys in the table, steps with Previous and Next, expands or resizes, keeps the row in the URL, and covers the grid on a phone. Placed as `EditableRowPanel`, its Edit button edits that one row in any layout, saved in one request.
 
 **Cells**
 

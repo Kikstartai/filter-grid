@@ -4,7 +4,7 @@ import { createEmitter } from "../model/store.ts";
 import { fromEditKey, toEditKey } from "../model/edits.ts";
 import { getField, type GridRow, type GridValue } from "../model/grid-def.ts";
 import type { CellRef } from "../edit/draft-store.ts";
-import { formatCellText, parseCellText } from "../edit/cell-text.ts";
+import { commitDraftText, readDraftText } from "../edit/draft-text.ts";
 
 import type { SessionCore } from "../edit/session/session-core.ts";
 import type { FieldRef, SheetLink } from "./sheet-link.ts";
@@ -89,13 +89,11 @@ export function createTextEditing(
     if (!field) {
       return "";
     }
-    const draft = drafts.getDraft(ref.id, ref.field);
-    if (draft?.text !== null && draft?.text !== undefined) {
-      return draft.text;
-    }
-    return formatCellText(
+    return readDraftText(
+      drafts,
       field,
-      draft ? draft.value : baseValue(ref, editingRow),
+      ref,
+      baseValue(ref, editingRow),
       textOptions(),
     );
   };
@@ -105,17 +103,13 @@ export function createTextEditing(
     if (!field) {
       return;
     }
-    const parsed = parseCellText(field, text, textOptions());
-    const expected = baseValue(ref, row);
-    if (parsed.ok) {
-      drafts.setValue(ref, parsed.value, expected);
-      return;
-    }
-    drafts.setInvalid(
+    commitDraftText(
+      drafts,
+      field,
       ref,
       text,
-      { code: parsed.code, params: parsed.params },
-      expected,
+      baseValue(ref, row),
+      textOptions(),
     );
   };
 

@@ -4,6 +4,7 @@ import {
   resolveKeyField,
   type BaseFieldDef,
   type BaseGridDef,
+  type FieldType,
   type GridRow,
   type GridValue,
 } from "./grid-def.ts";
@@ -114,6 +115,27 @@ export function listGridEditableFields(
   features: Pick<GridFeatures, "saveEdits">,
 ): string[] {
   return features.saveEdits ? listEditableFields(def, keys) : [];
+}
+
+export const EDITOR_TYPES: FieldType[] = ["text"];
+
+export type ReadOnlyCode = "edit-read-only" | "edit-no-editor";
+
+export function resolveReadOnlyCode(
+  field: BaseFieldDef,
+  editable: string[],
+): ReadOnlyCode | null {
+  if (!editable.includes(field.key)) {
+    return "edit-read-only";
+  }
+  return EDITOR_TYPES.includes(field.type) ? null : "edit-no-editor";
+}
+
+export function isFieldEditable(
+  field: BaseFieldDef,
+  editable: string[],
+): boolean {
+  return resolveReadOnlyCode(field, editable) === null;
 }
 
 export function isLaneEdit(def: BaseGridDef, key: string): boolean {

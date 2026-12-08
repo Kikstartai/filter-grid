@@ -43,5 +43,12 @@ export {
   type EditText,
   listReadOnlyReasons,
   resolveReadOnlyReason,
+  resolveRowUnavailableReason,
   resolveUnavailableReason,
 } from "./edit/session/edit-text.ts";
+export {
+  createRowEdit,
+  type RowDiscard,
+  type RowEdit,
+  type RowEditStatus,
+} from "./edit/row-edit.ts";

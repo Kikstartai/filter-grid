@@ -53,13 +53,14 @@ describe("entry points", () => {
     }
   });
 
-  test("the edit entry loads the session, the editors and core's edit entry only by a dynamic import", () => {
+  test("the edit entry loads the session, the panel's editors and core's edit entry only by a dynamic import", () => {
     const eager = listReached("edit/index.ts", STATIC_IMPORT);
     expect(eager.files).toContain("edit/editable-data-grid.tsx");
     expect(
       eager.files.filter(
         (file) =>
           file.startsWith("edit/session/") ||
+          file.startsWith("edit/panel/") ||
           file.startsWith("edit/components/"),
       ),
     ).toEqual([]);
@@ -67,6 +68,9 @@ describe("entry points", () => {
     const all = listReached("edit/index.ts", ANY_IMPORT);
     expect(all.files).toContain("edit/session/index.ts");
     expect(all.files).toContain("edit/session/edit-chrome.tsx");
+    expect(eager.files).toContain("edit/editable-row-panel.tsx");
+    expect(all.files).toContain("edit/panel/index.ts");
+    expect(all.files).toContain("edit/panel/panel-field.tsx");
     expect(all.packages).toContain(CORE_EDIT);
   });
 

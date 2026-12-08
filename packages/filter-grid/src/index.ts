@@ -538,6 +538,7 @@ export {
 export {
   DEFAULT_EDIT_LIMIT,
   fromEditKey,
+  isFieldEditable,
   isLaneEdit,
   listEditableFields,
   listGridEditableFields,

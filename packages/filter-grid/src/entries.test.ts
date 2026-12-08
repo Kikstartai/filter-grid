@@ -43,6 +43,8 @@ describe("entry points", () => {
     expect(reached).toContain("edit/draft-store.ts");
     expect(reached).toContain("edit/cell-text.ts");
     expect(reached).toContain("model/cell-validate.ts");
+    expect(reached).toContain("edit/save-drafts.ts");
+    expect(reached).toContain("edit/row-edit.ts");
   });
 
   test("the package exports the edit, conformance, messages and ui entries", () => {

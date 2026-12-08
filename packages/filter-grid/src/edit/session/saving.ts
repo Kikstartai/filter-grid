@@ -1,7 +1,7 @@
-import type { GridRow } from "../../model/grid-def.ts";
-import { patchSavedRows } from "../../model/row-store.ts";
-import { toProblem } from "../../model/problems.ts";
 import type { EditFailure } from "../../model/edits.ts";
+import type { Problem } from "../../model/problems.ts";
+import { saveDrafts } from "../save-drafts.ts";
+import { describeSaveFailure, describeSaveRefusal } from "./edit-text.ts";
 
 import type { Problems } from "./problems.ts";
 import type { SessionCore } from "./session-core.ts";
@@ -25,41 +25,19 @@ export function createSaving(
   const { def, drafts, rows, query } = core;
 
   const refuseSave = (failures: EditFailure[]) => {
-    const { format, formatProblem } = core.settings().text;
-    const unmatched = failures.find(
-      (failure) => drafts.getDraft(failure.id, failure.field) === null,
+    const { failure, announcement } = describeSaveRefusal(
+      failures,
+      drafts,
+      core.settings().text,
+      "edit-save-refused",
     );
-    drafts.markFailures(failures);
-    const theirs = new Map<string, Partial<GridRow>>();
-    for (const failure of failures) {
-      if (failure.code === "conflict") {
-        theirs.set(failure.id, {
-          ...theirs.get(failure.id),
-          [failure.field]: failure.current ?? null,
-        });
-      }
-    }
-    rows.patchRows(theirs);
-    const failure = unmatched
-      ? format("edit-save-failed", {
-          reason: formatProblem(unmatched),
-        })
-      : null;
     core.patch({ saving: false, failure });
-    core.announce(
-      failure ??
-        format("edit-save-refused", {
-          count: drafts.getSummary().problems,
-        }),
-    );
+    core.announce(announcement);
     problems.goToFirstProblem();
   };
 
-  const failRequest = (error: unknown) => {
-    const { format, formatProblem } = core.settings().text;
-    const failure = format("edit-save-failed", {
-      reason: formatProblem(toProblem(error)),
-    });
+  const failRequest = (problem: Problem) => {
+    const failure = describeSaveFailure(problem, core.settings().text);
     core.patch({ saving: false, failure });
     core.announce(failure);
   };
@@ -86,27 +64,27 @@ export function createSaving(
         problems.goToFirstProblem();
         return false;
       }
-      const edits = drafts.listEdits();
       const { source } = core.settings();
       core.patch({ saving: true, failure: null, notice: null });
-      let written: GridRow[];
-      try {
-        const result = await source.saveEdits(edits);
-        if (!result.saved) {
-          refuseSave(result.failures);
-          return false;
-        }
-        written = result.rows;
-      } catch (error) {
-        failRequest(error);
+      const outcome = await saveDrafts({
+        def,
+        source,
+        rows,
+        drafts,
+        reloadSummaries: core.reloadSummaries,
+      });
+      if (outcome.type === "refused") {
+        refuseSave(outcome.failures);
         return false;
       }
-      const { format } = core.settings().text;
-      drafts.reset();
+      if (outcome.type === "failed") {
+        failRequest(outcome.problem);
+        return false;
+      }
       core.patch({ saving: false });
-      patchSavedRows(def, source, rows, written);
-      core.reloadSummaries();
-      core.announce(format("edit-saved", { count: edits.length }));
+      core.announce(
+        core.settings().text.format("edit-saved", { count: outcome.count }),
+      );
       if (!stay) {
         query.setEdit(false);
       }

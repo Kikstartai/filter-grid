@@ -17,7 +17,10 @@ export interface RowPanelPersistence {
 
 export interface RowPanelState extends RowPanelSize {
   mounted: number;
+  holding: boolean;
 }
+
+export type RowPanelGuard = (leave: () => void) => boolean;
 
 export interface RowPanelStore {
   get: () => RowPanelState;
@@ -25,10 +28,17 @@ export interface RowPanelStore {
   setWidth: (width: number) => void;
   setExpanded: (expanded: boolean) => void;
   attach: () => () => void;
+  hold: (guard: RowPanelGuard) => () => void;
+  leave: (go: () => void) => void;
   restore: () => Promise<void>;
 }
 
-const INITIAL: RowPanelState = { width: null, expanded: false, mounted: 0 };
+const INITIAL: RowPanelState = {
+  width: null,
+  expanded: false,
+  mounted: 0,
+  holding: false,
+};
 
 function normalizeRowPanelSize(value: unknown): RowPanelSize | null {
   if (typeof value !== "object" || value === null) {
@@ -55,6 +65,7 @@ export function createRowPanelStore(
 ): RowPanelStore {
   const store = createStore<RowPanelState>(INITIAL);
   let touched = false;
+  let guard: RowPanelGuard | null = null;
   const resize = (size: RowPanelSize) => {
     touched = true;
     store.set({ ...store.get(), ...size });
@@ -70,6 +81,21 @@ export function createRowPanelStore(
       return () => {
         store.set({ ...store.get(), mounted: store.get().mounted - 1 });
       };
+    },
+    hold: (next) => {
+      guard = next;
+      store.set({ ...store.get(), holding: true });
+      return () => {
+        if (guard === next) {
+          guard = null;
+          store.set({ ...store.get(), holding: false });
+        }
+      };
+    },
+    leave: (go) => {
+      if (!guard?.(go)) {
+        go();
+      }
     },
     restore: async () => {
       const stored = normalizeRowPanelSize(await persistence.load());

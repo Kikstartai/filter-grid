@@ -60,6 +60,7 @@ import {
   XIcon,
 } from "./icons.tsx";
 import { useFormat, useFormatProblem, useValueFormat } from "./messages.tsx";
+import { FILL_COLUMN_STYLE } from "./part-props.ts";
 
 const PANEL_ID = "qg-row-panel";
 // Resizable's own look pads its panels and frames the group, which would take the panel's width from what the def and the user set.
@@ -467,6 +468,7 @@ export function RowPanelLayout({ children }: RowPanelLayoutProps) {
       className="qg-row-panel-layout"
       data-part="row-panel-layout"
       data-cover={cover ? "" : undefined}
+      style={FILL_COLUMN_STYLE}
       onKeyDown={moveRegion}
     >
       <Resizable

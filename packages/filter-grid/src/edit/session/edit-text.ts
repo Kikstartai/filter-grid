@@ -1,8 +1,5 @@
-import type {
-  BaseFieldDef,
-  FieldType,
-  GridValue,
-} from "../../model/grid-def.ts";
+import type { BaseFieldDef, GridValue } from "../../model/grid-def.ts";
+import { EDITOR_TYPES } from "../../model/edits.ts";
 import type { ValueFormat } from "../../model/format.ts";
 import type { Problem } from "../../model/problems.ts";
 import type { Draft, DraftSummary } from "../draft-store.ts";
@@ -13,8 +10,6 @@ export interface EditText extends ValueFormat {
   formatProblem: (problem: Problem) => string;
   formatCell: (field: BaseFieldDef, value: GridValue) => string;
 }
-
-export const EDITOR_TYPES: FieldType[] = ["text"];
 
 // Pure, so a component that renders a reason passes in everything it depends on and the compiler never caches a stale one.
 export function resolveReadOnlyReason(

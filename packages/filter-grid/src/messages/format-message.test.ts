@@ -15,6 +15,33 @@ describe("formatMessage", () => {
     ).toBe("No changes");
   });
 
+  test("the row panel's counted sentences agree with one and with many", () => {
+    const say = (
+      key:
+        | "row-panel-unavailable-problems"
+        | "row-panel-save-refused"
+        | "edit-saved",
+      count: number,
+    ) => formatMessage(undefined, "en-US", key, { count });
+    expect(say("row-panel-unavailable-problems", 1)).toBe(
+      "Fix the marked field before saving.",
+    );
+    expect(say("row-panel-unavailable-problems", 3)).toBe(
+      "Fix the marked fields before saving.",
+    );
+    expect(say("row-panel-save-refused", 1)).toBe(
+      "Nothing was saved. 1 field needs attention.",
+    );
+    expect(say("row-panel-save-refused", 2)).toBe(
+      "Nothing was saved. 2 fields need attention.",
+    );
+    expect(say("edit-saved", 1)).toBe("Saved 1 change.");
+    expect(say("edit-saved", 4)).toBe("Saved 4 changes.");
+    expect(
+      formatMessage(undefined, "en-US", "edit-unavailable-row-panel"),
+    ).toBe("Save or cancel the row panel's changes first.");
+  });
+
   test("an override wins, and a key it lacks falls back to English", () => {
     const messages = { loading: "Chargement…" };
     expect(formatMessage(messages, "fr", "loading")).toBe("Chargement…");

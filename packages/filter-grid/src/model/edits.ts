@@ -4,6 +4,7 @@ import {
   resolveKeyField,
   type BaseFieldDef,
   type BaseGridDef,
+  type FieldType,
   type GridRow,
   type GridValue,
 } from "./grid-def.ts";
@@ -114,6 +115,16 @@ export function listGridEditableFields(
   features: Pick<GridFeatures, "saveEdits">,
 ): string[] {
   return features.saveEdits ? listEditableFields(def, keys) : [];
+}
+
+// The types that have an editor; a field the application lists of any other type stays read-only, in the grid and the row panel alike.
+export const EDITOR_TYPES: FieldType[] = ["text"];
+
+export function isFieldEditable(
+  field: BaseFieldDef,
+  editable: string[],
+): boolean {
+  return editable.includes(field.key) && EDITOR_TYPES.includes(field.type);
 }
 
 export function isLaneEdit(def: BaseGridDef, key: string): boolean {

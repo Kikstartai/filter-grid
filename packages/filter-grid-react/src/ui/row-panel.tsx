@@ -64,6 +64,7 @@ import {
 } from "./icons.tsx";
 import { useFormat, useFormatProblem, useValueFormat } from "./messages.tsx";
 import { FILL_COLUMN_STYLE } from "./part-props.ts";
+import { LoadingDots } from "./loading-dots.tsx";
 import { RowPanelEditContext } from "./row-panel-edit.ts";
 
 const PANEL_ID = "qg-row-panel";
@@ -315,9 +316,9 @@ function PanelBody({ open }: PanelBodyProps) {
   const formatProblem = useFormatProblem();
   if (open.status === "loading") {
     return (
-      <p className="qg-row-panel-note" data-row-panel-state="loading">
-        <bdi>{format("row-panel-loading")}</bdi>
-      </p>
+      <div className="qg-notice-loading" data-row-panel-state="loading">
+        <LoadingDots label={format("row-panel-loading")} />
+      </div>
     );
   }
   if (open.problem) {

@@ -253,7 +253,6 @@
   "save-over-view": "Stoor oor {name}",
   "rename-view": "Hernoem {name}",
   "delete-view": "Skrap {name}",
-  "feed-loading": "laai…",
   "feed-truncated": "net die grootste groepe, verfyn die filter vir die res",
   "feed-end": "einde van resultate",
   "selected": "{count, plural, other {# gekies}}",

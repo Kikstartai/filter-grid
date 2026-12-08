@@ -31,18 +31,19 @@ export interface BoardSource {
   loadMore: (list: string) => void;
 }
 
-// The drop is the slot that would put the moving card's middle nearest the pointer, with the other cards read as if it were lifted out, so pointing at a neighbour's middle takes its place by half a card's margin.
+// The other cards are read as if the moving card were lifted out, so the answer does not depend on where it sits now.
 export function resolveDropIndex(
   items: readonly Pick<VirtualItem, "index" | "start" | "size">[],
   offset: number,
   count: number,
   moving: number | null = null,
   lead = 0,
+  size: number | null = null,
 ): number {
   if (count === 0) {
     return 0;
   }
-  const lifted = items.find((item) => item.index === moving)?.size ?? 0;
+  const lifted = size ?? items.find((item) => item.index === moving)?.size ?? 0;
   const clamp = (index: number) => Math.max(0, Math.min(count - 1, index));
   let after = -1;
   for (const item of items) {
@@ -77,6 +78,8 @@ interface KeptIndexes {
 interface DragWatch {
   key: string;
   y: number;
+  grab: number;
+  size: number;
   started: boolean;
   dispose: () => void;
 }
@@ -204,7 +207,7 @@ export const board = definePrimitive({
     };
     const listOf = (lists: TransferLists, key: string) =>
       Object.keys(lists).find((list) => lists[list].includes(key)) ?? null;
-    const indexAt = (list: string, y: number, moving: number) => {
+    const indexAt = (list: string, y: number, moving: number, size: number) => {
       const el = columns.get(list);
       if (!el) {
         return 0;
@@ -216,6 +219,7 @@ export const board = definePrimitive({
         idsOf(list).length,
         moving < 0 ? null : moving,
         CARD_GAP,
+        size,
       );
     };
 
@@ -244,12 +248,12 @@ export const board = definePrimitive({
         return;
       }
       const at = moving.lists[list].indexOf(moving.key);
-      const index = indexAt(list, watch.y, at);
+      const index = indexAt(list, watch.y - watch.grab, at, watch.size);
       if (at !== index) {
         transfer.moveTo(list, index);
       }
     };
-    const watchDrag = (event: PointerEvent, key: string) => {
+    const watchDrag = (event: PointerEvent, key: string, card: Element) => {
       watch?.dispose();
       if (
         event.button !== 0 ||
@@ -289,7 +293,15 @@ export const board = definePrimitive({
       window.addEventListener("pointermove", move, true);
       window.addEventListener("pointerup", release, true);
       window.addEventListener("pointercancel", release, true);
-      watch = { key, y: event.clientY, started: false, dispose };
+      const box = card.getBoundingClientRect();
+      watch = {
+        key,
+        y: event.clientY,
+        grab: event.clientY - (box.top + box.height / 2),
+        size: box.height + CARD_GAP,
+        started: false,
+        dispose,
+      };
     };
 
     context.onDestroy(
@@ -364,14 +376,16 @@ export const board = definePrimitive({
             api.roving.keydown(event, el);
           }
         },
-        pointerdown: (event, { api, key }) => {
+        pointerdown: (event, { el, api, key }) => {
           if (
             event.target instanceof Element &&
             event.target.closest(CARD_CONTROL)
           ) {
             return;
           }
-          api.watchDrag(event, key);
+          if (el) {
+            api.watchDrag(event, key, el);
+          }
           api.transfer.pointerdown(event, key);
         },
       },

@@ -45,6 +45,25 @@ describe("the board's drop index", () => {
     expect(resolveDropIndex(MIXED, 400, 4, 1)).toBe(3);
   });
 
+  test("a held card's own middle keeps it in its slot, over mixed heights", () => {
+    for (const item of MIXED) {
+      const middle = item.start + (item.size + 8) / 2;
+      expect(resolveDropIndex(MIXED, middle, 4, item.index, 8)).toBe(
+        item.index,
+      );
+    }
+  });
+
+  test("takes the moving card's height as given over its estimate in a lane it has just entered", () => {
+    const entered = [
+      { index: 0, start: 0, size: 100 },
+      { index: 1, start: 100, size: 98 },
+      { index: 2, start: 198, size: 100 },
+    ];
+    expect(resolveDropIndex(entered, 150, 3, 1, 8, 300)).toBe(0);
+    expect(resolveDropIndex(entered, 150, 3, 1, 8)).toBe(1);
+  });
+
   test("a card dropped on an equal neighbour's middle takes its place, down or up, by half a card", () => {
     const EQUAL = [0, 1, 2, 3].map((index) => ({
       index,

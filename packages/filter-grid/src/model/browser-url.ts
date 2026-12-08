@@ -103,17 +103,13 @@ export function createBrowserUrl(
           pending = null;
           return;
         }
-        // A router's echo of the grid's last write leaves a waiting replace on its tick; any other replace is that writer's state, which supersedes it.
-        if (landing === "wait") {
-          if (readOwn() === snapshot) {
-            return;
-          }
-          pending = null;
+        // A router's echo of the grid's last write leaves a waiting replace on its tick; any other replace is that writer's state and supersedes it, Back and Forward leave the entry it was meant for, and a new entry carries it at once with a fresh interval.
+        if (landing === "wait" && readOwn() === snapshot) {
+          return;
         }
-        // Back and Forward leave the entry a throttled search was meant for; a new entry carries it at once and starts a fresh interval.
-        if (landing === "drop") {
+        if (landing !== "carry") {
           pending = null;
-        } else if (landing === "carry" && pending) {
+        } else if (pending) {
           flush();
           if (timer) {
             clearTimeout(timer);

@@ -2,17 +2,13 @@ import type { Page } from "@playwright/test";
 
 import { REPLACE_THROTTLE_MS } from "@kikstart/filter-grid";
 
-import { expect, openGrid, pressTimes, test } from "../e2e/fixtures";
+import { expect, openGrid, pressTimes, test, watchUrl } from "../e2e/fixtures";
 
 const MOVES = 10;
 const DOWN_MOVES = 8;
 const PAIR_GAP_MS = 100;
 const THROTTLED_MOVES = 20;
 const TIMER_SLACK_MS = 20;
-
-interface GridWrites {
-  times: number[];
-}
 
 const panel = (page: Page) => page.locator("[data-part=row-panel]");
 const orderCell = (page: Page, row: number) =>
@@ -33,28 +29,6 @@ async function clickFast(page: Page, name: string, times: number) {
     }, `[data-row-panel="${name}"]`);
     await page.waitForTimeout(PAIR_GAP_MS);
   }
-}
-
-// Next has patched history by now, so the wrapper sits outside Next's version and sees the grid's own replaces before Next marks their state.
-async function recordGridWrites(page: Page) {
-  await page.evaluate(() => {
-    const writes: GridWrites = { times: [] };
-    Object.assign(window, { gridWrites: writes });
-    const next = history.replaceState;
-    history.replaceState = function (data, unused, url) {
-      if (!(data as { __NA?: boolean } | null)?.__NA) {
-        writes.times.push(performance.now());
-      }
-      next.call(history, data, unused, url);
-    };
-  });
-}
-
-async function listWriteGaps(page: Page): Promise<number[]> {
-  const times = await page.evaluate(
-    () => (window as unknown as { gridWrites: GridWrites }).gridWrites.times,
-  );
-  return times.slice(1).map((time, index) => time - times[index]);
 }
 
 test.describe("next dev, moving through rows from the row panel on /orders", () => {
@@ -103,14 +77,17 @@ test.describe("next dev, moving through rows from the row panel on /orders", () 
       "aria-label",
       await orderNumber(page, 0),
     );
-    await recordGridWrites(page);
+    const url = await watchUrl(page, "/orders");
     await clickFast(page, "next", THROTTLED_MOVES);
     await expect(page.locator("[data-open-row]")).toHaveAttribute(
       "data-row",
       String(THROTTLED_MOVES),
     );
     await page.waitForTimeout(REPLACE_THROTTLE_MS * 2);
-    const gaps = await listWriteGaps(page);
+    const times = (await url.changes())
+      .filter((write) => write.method === "replaceState")
+      .map((write) => write.at);
+    const gaps = times.slice(1).map((time, index) => time - times[index]);
     expect(gaps.length).toBeGreaterThan(0);
     expect(Math.min(...gaps)).toBeGreaterThanOrEqual(
       REPLACE_THROTTLE_MS - TIMER_SLACK_MS,

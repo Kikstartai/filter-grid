@@ -55,7 +55,8 @@ test.describe("row features in the card list", () => {
     await expect(bar.locator("[data-selection=rows]")).toHaveText("4 selected");
     await expect(checks.nth(2)).toHaveAttribute("aria-checked", "true");
     await bar.locator("[data-bulk-action]").click();
-    await expect(note(page)).toHaveText("Bulk action on 4 rows by id");
+    await page.locator("[data-bulk-archive]").click();
+    await expect(note(page)).toHaveText("Archived 4 rows by id");
     await expect(bar).toBeHidden();
   });
 
@@ -133,7 +134,8 @@ test.describe("row features in the lanes", () => {
     const bar = page.locator("[data-part=board-selection]");
     await expect(bar.locator("[data-selection=rows]")).toHaveText("2 selected");
     await bar.locator("[data-bulk-action]").click();
-    await expect(note(page)).toHaveText("Bulk action on 2 rows by id");
+    await page.locator("[data-bulk-archive]").click();
+    await expect(note(page)).toHaveText("Archived 2 rows by id");
     await laneCards(page, "doing").first().locator("[data-row-open]").click();
     await expect(note(page)).toHaveText(/^Opened /);
     const card = laneCards(page, "review").first();
@@ -176,10 +178,7 @@ test.describe("row features in the lanes", () => {
     if (!start || !end) {
       throw new Error("the cards have no box");
     }
-    await page.mouse.move(
-      start.x + start.width / 2,
-      start.y + start.height - 10,
-    );
+    await page.mouse.move(start.x + start.width / 2, start.y + 6);
     await page.mouse.down();
     await page.mouse.move(end.x + end.width / 2, end.y + 10, { steps: 8 });
     await page.mouse.up();

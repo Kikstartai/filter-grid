@@ -15,7 +15,6 @@ import {
   FilterSidebarLayout,
   FilterSidebarToggle,
 } from "./filter-sidebar.tsx";
-import { FacetPanel } from "./facet-panel.tsx";
 import { LayoutSwitch } from "./layout-switch.tsx";
 
 const DEF = TEST_GRID_DEF;
@@ -27,7 +26,10 @@ function render(
 ): string {
   return renderToStaticMarkup(
     <StaticFilterGridProvider
-      def={{ ...DEF, filters }}
+      def={{
+        ...DEF,
+        filters: filters.map((field) => ({ field, shown: true })),
+      }}
       rows={TEST_ROWS}
       editable={["name"]}
       queryString={queryString}
@@ -60,14 +62,6 @@ describe("the bound DataGrid", () => {
   });
 });
 
-describe("the bound FacetPanel", () => {
-  test("it shows no count before the facet counts have loaded", () => {
-    const html = render(<FacetPanel field="status" />);
-    expect(html).toContain('data-facet="open"');
-    expect(html.match(/data-facet-count="true"><\/bdi>/g)).toHaveLength(3);
-  });
-});
-
 const SIDEBAR = (
   <FilterSidebar>
     <FilterSidebarLayout>{null}</FilterSidebarLayout>
@@ -79,17 +73,19 @@ function listShown(html: string): string[] {
 }
 
 describe("the bound filter containers", () => {
-  test("FilterBar holds the search, the Sort and Group buttons, then its children", () => {
-    const html = render(
+  test("FilterBar holds the search, the Sort and Group buttons, or only its children when given any", () => {
+    const html = render(<FilterBar />);
+    expect(html).toContain('data-field="search"');
+    expect(html).toContain('data-part="sort-button"');
+    expect(html).toContain('data-part="group-button"');
+    expect(html).not.toContain('data-field="status"');
+    const given = render(
       <FilterBar>
         <span data-extra />
       </FilterBar>,
     );
-    expect(html).toContain('data-field="search"');
-    expect(html).toContain('data-part="sort-button"');
-    expect(html).toContain('data-part="group-button"');
-    expect(html).toContain("data-extra");
-    expect(html).not.toContain('data-field="status"');
+    expect(given).toContain("data-extra");
+    expect(given).not.toContain('data-field="search"');
   });
 
   test("the def's filters pick what the sidebar shows, in that order", () => {
@@ -140,18 +136,18 @@ describe("the bound filter containers", () => {
   });
 });
 
-describe("an exclusion and a preset, bound", () => {
-  const QUERY = "f.status.none_of=open&f.created_at.in_period=last-7-days";
+describe("a period, bound", () => {
+  const QUERY = "f.status.in=open&f.created_at.in_period=last-7-days";
 
   test("the pills word the intent the URL holds", () => {
     const html = render(<FilterPills activeOnly />, QUERY);
-    expect(html).toContain("Status: none of Open");
+    expect(html).toContain("Status: Open");
     expect(html).toContain("Created: Last 7 days");
   });
 
-  test("the operator menu shows none of, and the period its preset", () => {
+  test("a choice has no operator menu, and the period's menu shows its period", () => {
     const html = render(SIDEBAR, QUERY, ["status", "created_at"]);
-    expect(html).toMatch(/data-filter="status\.op"[^>]*>.*?none of/s);
+    expect(html).not.toContain('data-filter="status.op"');
     expect(html).toMatch(/data-filter="created_at\.op"[^>]*>.*?in period/s);
     expect(html).toContain("Last 7 days");
     expect(html).toMatch(/data-option="last-7-days"[^>]*aria-selected="true"/);
@@ -160,12 +156,6 @@ describe("an exclusion and a preset, bound", () => {
   test("a blank filter's pill reads the operator alone", () => {
     const html = render(<FilterPills activeOnly />, "f.note.blank=");
     expect(html).toContain("Note: blank");
-  });
-
-  test("the facet panel presses the values that remain", () => {
-    const html = render(<FacetPanel field="status" />, "f.status.none_of=open");
-    expect(html).toMatch(/data-facet="done"[^>]*aria-pressed="true"/);
-    expect(html).toMatch(/data-facet="open"[^>]*aria-pressed="false"/);
   });
 });
 

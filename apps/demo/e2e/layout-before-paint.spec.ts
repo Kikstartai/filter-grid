@@ -294,10 +294,11 @@ test("the pages stay prerendered and the script runs before the grid", async ({
   page,
   request,
 }) => {
-  for (const path of ["/memory", "/orders"]) {
+  const memory = await request.get("/memory");
+  expect(memory.headers()["x-nextjs-cache"]).toBe("HIT");
+  for (const path of ["/memory", "/orders", "/orders?f.status_code.in=paid"]) {
     const response = await request.get(path);
     expect(response.headers()["x-nextjs-prerender"]).toBeTruthy();
-    expect(response.headers()["x-nextjs-cache"]).toBe("HIT");
     const html = await response.text();
     const script = html.indexOf("data-filter-grid=");
     expect(script).toBeGreaterThan(0);

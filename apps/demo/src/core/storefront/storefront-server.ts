@@ -5,7 +5,6 @@ import {
   decodeQuery,
   normalizeQuery,
   SourceError,
-  type FacetCount,
   type GridRow,
   type PageResult,
   type QueryState,
@@ -68,17 +67,6 @@ export async function readStorefrontPage(
   signal: AbortSignal,
 ): Promise<PageResult> {
   return source.fetchPage(readUserQuery(params), STOREFRONT_PAGE_SIZE, signal);
-}
-
-export async function listStorefrontFacets(
-  params: URLSearchParams,
-  signal: AbortSignal,
-): Promise<FacetCount[]> {
-  return source.fetchFacets(
-    readUserQuery(params),
-    params.getAll("facet"),
-    signal,
-  );
 }
 
 export async function getStorefrontRow(

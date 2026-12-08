@@ -143,7 +143,10 @@ test("at 320px the toolbar search shrinks to the bar, never the desktop's 13rem"
 });
 
 test("the pills keep every filter on one scrolling row", async ({ page }) => {
-  await open(page, "/restyled");
+  await open(
+    page,
+    "/restyled?f.status_code.in=paid&f.region.in=gauteng&f.channel.in=web&f.created_at.in_period=last-7-days&f.total.gte=20000",
+  );
   await expect(pills(page).locator('[data-pill="status_code"]')).toBeVisible();
   expect((await box(page, "[data-part=filter-pills]")).height).toBeLessThan(48);
   expect(
@@ -154,25 +157,27 @@ test("the pills keep every filter on one scrolling row", async ({ page }) => {
   await expectNoSidewaysScroll(page);
 });
 
-test("the facets and the pills each stay on one row", async ({ page }) => {
+test("the pills stay on one row", async ({ page }) => {
   await openList(page, "/orders?f.region.in=gauteng&f.channel.in=web");
-  const facets = await box(page, "[data-part=facet-panel] > .qg-facet-list");
   const row = await box(page, "[data-part=filter-pills]");
-  expect(facets.height).toBeLessThan(48);
   expect(row.height).toBeLessThan(48);
-  await page.locator('[data-facet="paid"]').click();
-  await expect(page).toHaveURL(/f\.status_code\.in=paid/);
   await expectNoSidewaysScroll(page);
 });
 
 for (const path of ["/orders", "/localized/af"]) {
-  test(`each pill's operator reads whole beside its inputs on ${path}`, async ({
+  test(`each filter's operator reads whole beside its inputs on ${path}`, async ({
     page,
   }) => {
     await open(page, path);
     const viewport = page.viewportSize()?.width ?? 0;
-    const fields = await attrs(pills(page).locator("[data-pill]"), "data-pill");
+    await pills(page).locator("[data-part=add-filter-trigger]").click();
+    const fields = await attrs(
+      page.locator("[data-part=add-filter-menu] [data-add-filter]"),
+      "data-add-filter",
+    );
+    await page.keyboard.press("Escape");
     expect(fields.length).toBeGreaterThan(0);
+
     for (const field of fields) {
       const panel = await openFilter(page, field);
       const cut = await panel
@@ -349,4 +354,29 @@ test("a phone's table shows the handle on every row, beside the first value, unc
   expect(rows).toBeGreaterThan(1);
   await expect.poll(async () => (await visibleHandles(page)).length).toBe(rows);
   await expectFirstCellsFit(page);
+});
+
+test("journey 6 of the composition: on /storefront, Filters opens the drawer with the sidebar's header and sections", async ({
+  page,
+}) => {
+  await open(page, "/storefront");
+  await page.locator('[data-sidebar-toggle="drawer"]').click();
+  const drawer = page.locator("[data-part=filter-sidebar]");
+  await expect(drawer).toBeVisible();
+  await expect(drawer.locator(".qg-sidebar-head")).toContainText("Filters");
+  await expect(drawer.locator("[data-sidebar-close]")).toBeVisible();
+  await expect(drawer.locator("[data-section]").first()).toBeVisible();
+  const escapes = await drawer.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    return [...element.querySelectorAll("bdi")].filter((inner) => {
+      const rect = inner.getBoundingClientRect();
+      return (
+        rect.width > 0 &&
+        (rect.left < box.left - 1 || rect.right > box.right + 1)
+      );
+    }).length;
+  });
+  expect(escapes).toBe(0);
+  await drawer.locator("[data-sidebar-close]").click();
+  await expect(drawer).toHaveCount(0);
 });

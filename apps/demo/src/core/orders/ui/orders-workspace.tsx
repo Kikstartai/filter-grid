@@ -2,42 +2,52 @@ import { Suspense } from "react";
 
 import { listGridCapabilities } from "@kikstart/filter-grid";
 
-import { ByKikstart, SiteBrand } from "@/lib/site-brand";
+import { toQueryString, type SearchParams } from "@/lib/query-string";
+import { ByKikstart } from "@/lib/site-brand";
+import { SkeletonHead, WorkspaceHead } from "@/lib/workspace-head";
 import { WorkspaceParts } from "@/lib/workspace-parts";
 import { WorkspaceSkeleton } from "@/lib/workspace-skeleton";
 
-import { ORDER_FACET_FIELDS, ORDERS_GRID_DEF } from "../orders-grid-def";
+import { ORDERS_GRID_DEF } from "../orders-grid-def";
 import { OrdersQueryProvider } from "../orders-provider";
 import { OrdersLayouts } from "./orders-layouts";
 
 interface OrdersWorkspaceProps {
   title: string;
+  searchParams: Promise<SearchParams>;
   dir?: "rtl";
 }
 
-export function OrdersWorkspace({ title, dir }: OrdersWorkspaceProps) {
+async function OrdersGrid({ title, searchParams, dir }: OrdersWorkspaceProps) {
+  return (
+    <OrdersQueryProvider queryString={toQueryString(await searchParams)}>
+      <WorkspaceHead title={title} />
+      <WorkspaceParts filters={dir === "rtl" ? "sidebar" : "pills"}>
+        <OrdersLayouts />
+      </WorkspaceParts>
+    </OrdersQueryProvider>
+  );
+}
+
+export function OrdersWorkspace({
+  title,
+  searchParams,
+  dir,
+}: OrdersWorkspaceProps) {
   return (
     <div className="workspace" dir={dir} data-dir={dir}>
-      <header className="workspace-head">
-        <SiteBrand />
-        <h1>{title}</h1>
-      </header>
       <Suspense
         fallback={
-          <WorkspaceSkeleton
-            def={ORDERS_GRID_DEF}
-            capabilities={listGridCapabilities(ORDERS_GRID_DEF)}
-          />
+          <>
+            <SkeletonHead title={title} />
+            <WorkspaceSkeleton
+              def={ORDERS_GRID_DEF}
+              capabilities={listGridCapabilities(ORDERS_GRID_DEF)}
+            />
+          </>
         }
       >
-        <OrdersQueryProvider>
-          <WorkspaceParts
-            facetFields={ORDER_FACET_FIELDS}
-            filters={dir === "rtl" ? "sidebar" : "pills"}
-          >
-            <OrdersLayouts />
-          </WorkspaceParts>
-        </OrdersQueryProvider>
+        <OrdersGrid title={title} searchParams={searchParams} dir={dir} />
       </Suspense>
       <footer className="workspace-foot">
         <ByKikstart />

@@ -35,8 +35,7 @@ test.describe("the redesign's journeys on /orders", () => {
     await openGrid(page, "/orders");
     await page.waitForLoadState("networkidle");
     const watched = await watchUrl(page, ORDERS_ROWS_PATH);
-    await pill(page, "status_code").click();
-    await expect(filterPanel(page)).toBeVisible();
+    await openFilter(page, "status_code");
     await filterPanel(page).locator('[data-option="paid"]').click();
     await page.keyboard.press("Escape");
     await expect(filterPanel(page)).toHaveCount(0);
@@ -105,8 +104,6 @@ test.describe("the redesign's journeys on /orders", () => {
       await timeOutFilter(page, "note");
       await expect(page.locator("[data-status=loaded]")).toBeVisible();
       await expect(page.locator("[data-count]")).toBeVisible();
-      await expect(page.locator("[data-facet-count]").first()).toBeVisible();
-      await expect(page.locator(".qg-facet-note")).toBeVisible();
       const panel = await openFilter(page, "note");
       const note = panel.locator('[data-filter="note.value"]');
       await note.fill("gift");
@@ -126,14 +123,6 @@ test.describe("the redesign's journeys on /orders", () => {
       await expect(page.getByText("end of results")).toHaveCount(0);
       await expect(page.locator("[data-part=count]")).toHaveCount(0);
       await expect(page.locator("[data-part=total]")).toHaveCount(0);
-      await expect
-        .poll(async () => [
-          ...new Set(
-            await page.locator("[data-facet-count]").allTextContents(),
-          ),
-        ])
-        .toEqual([""]);
-      await expect(page.locator(".qg-facet-note")).toHaveCount(0);
       await expect(page.locator("[data-part=grid-rows]")).toHaveAttribute(
         "data-stale",
         "",
@@ -145,32 +134,35 @@ test.describe("the redesign's journeys on /orders", () => {
     });
   });
 
-  test("journey 4: Add filter brings back a parked filter, and its value filters the grid with an active pill", async ({
+  test("journey 4: Add filter brings back a hidden filter, and its value filters the grid with an active pill", async ({
     page,
   }) => {
     await openGrid(page, "/orders");
-    await expect(pill(page, "item_count")).toHaveCount(0);
+    await expect(pill(page, "total")).toHaveCount(0);
     await pills(page).locator("[data-part=add-filter-trigger]").click();
-    await page.locator('[data-add-filter="item_count"]').click();
-    const field = filterPanel(page).locator('[data-field="item_count"]');
+    await page.locator('[data-add-filter="total"]').click();
+    const field = filterPanel(page).locator('[data-field="total"]');
     await expect(field).toBeVisible();
-    await expect(pill(page, "item_count")).toContainText("Items");
-    const min = field.locator('[data-filter="item_count.min"]');
-    const max = field.locator('[data-filter="item_count.max"]');
-    await min.fill("5");
+    await expect(pill(page, "total")).toContainText("Total");
+    const min = field.locator('[data-filter="total.min"]');
+    const max = field.locator('[data-filter="total.max"]');
+    await min.fill("100");
     await min.press("Enter");
-    await max.fill("9");
+    await max.fill("900");
     await max.press("Enter");
-    await expect(page).toHaveURL(/f.item_count.between=5..9/);
+    await expect(page).toHaveURL(/f\.total\.between=10000\.\.90000/);
     await expect(
-      pills(page).locator('[data-pill-field="item_count"][data-active]'),
+      pills(page).locator('[data-pill-field="total"][data-active]'),
     ).toBeVisible();
-    await expect(pill(page, "item_count")).toHaveText("Items: 5 – 9");
+    await expect(pill(page, "total")).toHaveText(
+      /^Total: R\s100,00 – R\s900,00$/,
+    );
     await expect
       .poll(async () =>
-        (await listCells(page, "item_count")).every(
-          (text) => Number(text) >= 5 && Number(text) <= 9,
-        ),
+        (await listCells(page, "total")).every((text) => {
+          const cents = Number(text.replace(/\D/g, ""));
+          return cents >= 10000 && cents <= 90000;
+        }),
       )
       .toBe(true);
   });

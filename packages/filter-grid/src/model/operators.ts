@@ -80,20 +80,8 @@ export const OPERATORS = {
     "blank",
     "not_blank",
   ],
-  date: [
-    "eq",
-    "neq",
-    "gt",
-    "gte",
-    "lt",
-    "lte",
-    "between",
-    "not_between",
-    "in_period",
-    "blank",
-    "not_blank",
-  ],
-  choice: ["in", "none_of", "blank", "not_blank"],
+  date: ["in_period", "between", "gte", "lte", "blank", "not_blank"],
+  choice: ["in"],
   array: ["in", "none_of", "all_of", "blank"],
 } as const satisfies Record<FilterType, readonly FilterOp[]>;
 
@@ -165,14 +153,9 @@ export function listFixedValues(field: BaseFieldDef): string[] | null {
   return field.type === "boolean" ? ["true", "false"] : null;
 }
 
-// Only the browser knows the viewer's calendar, and an exclusion over fixed values is answered as the values it keeps, so both are rewritten before a server sees them.
+// Only the browser knows the viewer's calendar, so a period is rewritten before a server sees it.
 export function isLiteralOp(field: BaseFieldDef, op: FilterOp): boolean {
-  return (
-    (op === "in_period" && isDateType(field.type)) ||
-    (op === "none_of" &&
-      field.type !== "array" &&
-      listFixedValues(field) !== null)
-  );
+  return op === "in_period" && isDateType(field.type);
 }
 
 // A set field takes its value as a one-item list; every other filter type takes equals, the operator its equality index answers.

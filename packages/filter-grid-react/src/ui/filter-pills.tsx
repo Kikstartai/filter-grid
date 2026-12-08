@@ -195,7 +195,7 @@ export function FilterPills({ activeOnly = false, label }: FilterPillsProps) {
         />
       ))}
       <AddFilterMenu
-        parked={activeOnly ? [] : shownFilters.parked}
+        hidden={activeOnly ? [] : shownFilters.hidden}
         reason={reason}
         onAdd={add}
         part="add-filter-trigger"

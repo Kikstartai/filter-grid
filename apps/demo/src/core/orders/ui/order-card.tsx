@@ -42,7 +42,7 @@ export function OrderCard({ row, title }: GridCardProps) {
       </div>
       <div className="demo-card-foot">
         <CardPair field="created_at" row={row} />
-        <CardPerson field="assignee" row={row} />
+        <CardPerson field="assignee_name" row={row} />
       </div>
     </div>
   );

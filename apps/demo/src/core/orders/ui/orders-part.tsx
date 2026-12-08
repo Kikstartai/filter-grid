@@ -3,15 +3,14 @@ import { Suspense, type ComponentType } from "react";
 import {
   CountDisplay,
   DataGrid,
-  FacetPanel,
   FilterPills,
   TotalFooter,
 } from "@kikstart/filter-grid-react/ui";
 
+import { toQueryString, type SearchParams } from "@/lib/query-string";
 import type { PartName } from "@/lib/site";
 import { SiteBrand } from "@/lib/site-brand";
 
-import { ORDERS_LANE_FIELD } from "../orders-grid-def";
 import { OrdersQueryProvider } from "../orders-provider";
 import {
   OrdersBoard,
@@ -21,15 +20,10 @@ import {
 } from "./orders-layouts";
 import { QueryReadout } from "./query-readout";
 
-function OrdersFacetPanel() {
-  return <FacetPanel field={ORDERS_LANE_FIELD} />;
-}
-
 const PARTS: Record<PartName, ComponentType> = {
   "filter-bar": OrdersFilterBar,
   pills: FilterPills,
   sidebar: OrdersFilterSidebar,
-  facets: OrdersFacetPanel,
   count: CountDisplay,
   total: TotalFooter,
   grid: DataGrid,
@@ -39,6 +33,17 @@ const PARTS: Record<PartName, ComponentType> = {
 
 interface OrdersPartProps {
   part: PartName;
+  searchParams: Promise<SearchParams>;
+}
+
+async function OrdersPartGrid({ part, searchParams }: OrdersPartProps) {
+  const Part = PARTS[part];
+  return (
+    <OrdersQueryProvider queryString={toQueryString(await searchParams)}>
+      <QueryReadout />
+      <Part />
+    </OrdersQueryProvider>
+  );
 }
 
 function OrdersPartSkeleton() {
@@ -64,8 +69,7 @@ export function OrdersPartPageSkeleton() {
   );
 }
 
-export function OrdersPart({ part }: OrdersPartProps) {
-  const Part = PARTS[part];
+export function OrdersPart({ part, searchParams }: OrdersPartProps) {
   return (
     <div className="part-page" data-solo-part={part}>
       <SiteBrand />
@@ -74,10 +78,7 @@ export function OrdersPart({ part }: OrdersPartProps) {
         shared query state shown below, and the URL.
       </p>
       <Suspense fallback={<OrdersPartSkeleton />}>
-        <OrdersQueryProvider>
-          <QueryReadout />
-          <Part />
-        </OrdersQueryProvider>
+        <OrdersPartGrid part={part} searchParams={searchParams} />
       </Suspense>
     </div>
   );

@@ -4,7 +4,7 @@ import fc from "fast-check";
 import {
   buildCountQuery,
   buildRowsQuery,
-  DATE_PRESETS,
+  BUILT_IN_PERIODS,
   escapeLike,
   FILTER_MAX,
   getField,
@@ -127,8 +127,8 @@ function arbitraryFilterOf(
       );
     case "period":
       return fc
-        .constantFrom(...DATE_PRESETS)
-        .map((preset) => ({ field: key, op: "in_period", preset }) as Filter);
+        .constantFrom(...BUILT_IN_PERIODS)
+        .map((period) => ({ field: key, op: "in_period", period }) as Filter);
     case "blank":
       return fc.constant({ field: key, op } as Filter);
   }

@@ -1,3 +1,4 @@
+import type { GridCells } from "./fields.ts";
 import { describe, expect, test } from "bun:test";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -481,5 +482,40 @@ describe("group rows are rows of cells", () => {
     expect(tag).toContain('class="qg-group-toggle"');
     expect(tag).toContain('aria-expanded="true"');
     expect(tag).not.toContain("data-variant");
+  });
+
+  test("the group's value is drawn with the application's cell for the grouped field, and the toggle keeps the text as its name", async () => {
+    const render = (cells?: GridCells) =>
+      renderLoaded(
+        <GroupedModel
+          state={state}
+          resetKey={state}
+          cells={cells}
+          onGroupToggle={() => undefined}
+          onGroupLoadMore={() => undefined}
+        >
+          <DataGrid.Body />
+        </GroupedModel>,
+        { def, queryString: "group=status" },
+      );
+    const pill = await render({
+      status: (value, row) => (
+        <mark data-pill={String(value)} data-row={String(row.status)}>
+          Pill
+        </mark>
+      ),
+    });
+    expect(pill).toContain('aria-label="Open group"');
+    expect(pill).toContain(
+      '<bdi class="qg-group-label" data-group-value="open"><mark data-pill="open" data-row="open">Pill</mark></bdi>',
+    );
+    const toggle = pill.slice(
+      pill.indexOf("<button", pill.indexOf('data-group-cell="open"')),
+      pill.indexOf("</button>", pill.indexOf('data-group-cell="open"')),
+    );
+    expect(toggle).not.toContain("data-pill");
+    expect(pill).toContain('data-group-count="open">(3)</bdi>');
+    const text = await render({ region: () => <mark>Region</mark> });
+    expect(text).toContain('<bdi class="qg-group-label">Open</bdi>');
   });
 });

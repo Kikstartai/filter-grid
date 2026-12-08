@@ -7,6 +7,8 @@ import {
   markSamePage,
   open,
   openGrid,
+  pick,
+  pills,
   test,
   total,
   watchUrl,
@@ -142,7 +144,8 @@ test("journey 4: in Edit mode the query controls are unavailable, and Back disca
   await arriveByLink(page);
   await draftFirstTitle(page, "Dropped");
   const reason = "Leave Edit mode to change this.";
-  await expect(page.locator('[data-facet="active"]')).toBeDisabled();
+  const addFilter = pills(page).locator("[data-part=add-filter-trigger]");
+  await expect(addFilter).toBeDisabled();
   await expect(page.locator("[data-layout=list]")).toBeDisabled();
   await expect(
     page.locator(`[aria-description="${reason}"]`).first(),
@@ -155,11 +158,10 @@ test("journey 4: in Edit mode the query controls are unavailable, and Back disca
   await expect(discarded(page)).toHaveText("1 unsaved change was discarded.");
   await expect(cell(page, 0, "title")).toHaveText(FIRST_TITLE);
   await expect(page.getByText("Dropped")).toHaveCount(0);
-  await expect(page.locator('[data-facet="active"]')).toBeEnabled();
+  await expect(addFilter).toBeEnabled();
   expect(await watched.changes()).toEqual([]);
 
-  await page.locator('[data-facet="active"]').click();
-  await expect(page).toHaveURL(/f\.status\.in=active/);
+  await pick(page, "status", "active");
   await expect(discarded(page)).toHaveCount(0);
 });
 

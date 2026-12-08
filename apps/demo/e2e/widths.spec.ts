@@ -6,6 +6,10 @@ const WIDTHS = [1500, 800, 375];
 
 async function expectWhole(page: Page, locator: Locator, name: string) {
   const viewport = page.viewportSize()?.width ?? 0;
+  await expect(
+    locator.filter({ visible: true }).first(),
+    `${name} shows`,
+  ).toBeVisible();
   const boxes = await locator.evaluateAll((elements) =>
     elements
       .filter((element) => (element as HTMLElement).offsetParent !== null)
@@ -43,8 +47,9 @@ for (const width of WIDTHS) {
       await openGrid(page, "/orders");
       await expect(page.locator("[data-count]")).toBeVisible();
       await expectWhole(page, page.locator("[data-count]"), "the count");
-      await openGrid(page, "/editing");
+      await openGrid(page, "/editing?f.status.in=active");
       await page.locator("[data-edit-start]").click();
+
       await expect(page).toHaveURL(/edit=1/);
       await page
         .locator('[data-part=filter-pills] [data-pill="status"]')
@@ -63,21 +68,28 @@ for (const width of WIDTHS) {
       );
     });
 
-    test("the facet note, the facet counts and the live totals read whole, on screen", async ({
-      page,
-    }) => {
+    test("the live totals read whole, on screen", async ({ page }) => {
       await openGrid(page, "/orders?f.status_code.in=paid");
-      await expectWhole(page, page.locator(".qg-facet-note"), "the facet note");
-      const paid = page.locator('[data-facet="paid"] [data-facet-count]');
-      await expect(paid).toHaveText(/\d/);
-      await paid.scrollIntoViewIfNeeded();
-      await expectWhole(page, paid, "a facet count");
       const sum = total(page).locator(
         "[data-total-field=total] [data-total-sum]",
       );
       await expect(sum).toHaveText(/\d/);
       await sum.scrollIntoViewIfNeeded();
       await expectWhole(page, sum, "the total's sum");
+    });
+
+    test("the board's totals strip shows every sum without scrolling", async ({
+      page,
+    }) => {
+      await open(page, "/orders?f.channel.in=phone&layout=board");
+      const sums = total(page).locator("[data-total-sum]");
+      await expect(sums).toHaveCount(2);
+      await expectWhole(page, sums, "a board total's sum");
+      expect(
+        await total(page).evaluate(
+          (strip) => strip.scrollWidth <= strip.clientWidth + 1,
+        ),
+      ).toBe(true);
     });
 
     test("a long preset label, applied and Modified, reads whole in the Views trigger and panel", async ({

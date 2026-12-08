@@ -14,6 +14,6 @@ description: How to verify a filter-grid change in the running demo — how to s
 ## Pages worth driving
 
 - The orders grid: filters, sort, Match any, and refused filters, held with their reason.
-- The facet panel.
+- The storefront and the catalog (`/components`), whose filters come through Add filter.
 - Phone width and right-to-left.
 - The board, last: its moves write real data to the database.

@@ -1,7 +1,6 @@
 import type { BaseGridDef, FieldOption, GridRow } from "@kikstart/filter-grid";
 
 export const EDITING_ROW_COUNT = 120;
-export const EDITING_FACET_FIELDS = ["status"];
 // Everything but the task number and the owner is declared editable; a type with no editor yet stays read-only in the grid, with its reason.
 export const EDITING_EDITABLE_FIELDS = [
   "title",

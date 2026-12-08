@@ -207,7 +207,7 @@ test("journey 2b: a column change never marks a preset Modified", async ({
   await openGrid(page, "/orders");
   await openPanel(page);
   await preset(page, "Unassigned").click();
-  await expect(page).toHaveURL(/f\.assignee\.blank/);
+  await expect(page).toHaveURL(/f\.assignee\.in=_empty/);
   await closePanel(page);
   await page.locator("[data-part=columns-menu-trigger]").click();
   await page.locator('[data-column-toggle="customer_name"]').click();
@@ -224,7 +224,7 @@ test("journey 3: Back after a preset returns to the state before it, with no pre
   const before = page.url();
   await openPanel(page);
   await preset(page, "Unassigned").click();
-  await expect(page).toHaveURL(/f\.assignee\.blank/);
+  await expect(page).toHaveURL(/f\.assignee\.in=_empty/);
   await closePanel(page);
   await page.goBack();
   await expect(page).toHaveURL(before);
@@ -274,7 +274,7 @@ test("journey 5: a hard load of a URL equal to a preset's query opens with that 
   freshContext,
 }) => {
   const page = await freshContext.newPage();
-  await openGrid(page, "/orders?f.assignee.blank=");
+  await openGrid(page, "/orders?f.assignee.in=_empty");
   await expect(applied(page)).toHaveText("Unassigned");
   await expect(modified(page)).toHaveCount(0);
 });
@@ -283,7 +283,7 @@ test("journey 5b: a hard load of a URL equal to a saved view opens with that vie
   page,
   freshContext,
 }) => {
-  await openGrid(page, "/orders?f.assignee.blank=&sort=total.desc");
+  await openGrid(page, "/orders?f.assignee.in=_empty&sort=total.desc");
   await saveAs(page, "No owner, biggest");
   await expect(applied(page)).toHaveText("No owner, biggest");
   const url = page.url();

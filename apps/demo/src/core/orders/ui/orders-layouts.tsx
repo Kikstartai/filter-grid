@@ -12,15 +12,15 @@ import {
   StatusBoard,
 } from "@kikstart/filter-grid-react/ui";
 
+import { CardDefProvider } from "@/lib/demo-card";
 import { DemoCardList } from "@/lib/demo-card-list";
 import { DemoGrid } from "@/lib/demo-grid";
 
 import { ORDERS_CELLS } from "../orders-cells";
 import { ORDERS_GRID_DEF } from "../orders-grid-def";
 import { OrderCard } from "./order-card";
+import { OrderPanelBody } from "./order-panel-body";
 import { OrdersRowFooter } from "./orders-row-footer";
-
-const BOARD_DETAIL_FIELDS = ["customer_name", "total", "created_at"];
 
 export function OrdersFilterBar() {
   return <FilterBar />;
@@ -47,7 +47,9 @@ export function OrdersCardList() {
 
 export function OrdersBoard() {
   return (
-    <StatusBoard titleField="order_number" detailFields={BOARD_DETAIL_FIELDS} />
+    <CardDefProvider def={ORDERS_GRID_DEF}>
+      <StatusBoard titleField="order_number" card={OrderCard} />
+    </CardDefProvider>
   );
 }
 
@@ -60,6 +62,7 @@ export function OrdersLayouts() {
     <RowPanel
       titleField="order_number"
       cells={ORDERS_CELLS}
+      body={OrderPanelBody}
       footer={(row) => <OrdersRowFooter row={row} />}
     >
       <RowPanelLayout>

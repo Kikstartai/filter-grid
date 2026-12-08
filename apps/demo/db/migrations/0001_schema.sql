@@ -38,9 +38,11 @@ CREATE TABLE IF NOT EXISTS orders (
   paid_at timestamptz,
   shipped_at timestamptz,
   note text,
-  assignee text
+  assignee text,
+  assignee_name text COLLATE pg_c_utf8
 );
 
 ALTER TABLE orders ADD COLUMN IF NOT EXISTS assignee text;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS assignee_name text COLLATE pg_c_utf8;
 
 CREATE INDEX IF NOT EXISTS customers_name_trgm ON customers USING gin (name gin_trgm_ops);

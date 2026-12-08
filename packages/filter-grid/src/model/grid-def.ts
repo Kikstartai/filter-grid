@@ -1,5 +1,6 @@
 import type { PresetViewDef } from "./preset-views.ts";
 import type { FilterOp } from "./operators.ts";
+import type { PeriodDef } from "./periods.ts";
 
 export const FIELD_TYPES = [
   "id",
@@ -87,7 +88,9 @@ export interface FilterDef {
   label?: string;
   control?: FilterControl;
   operator?: FilterOp;
-  parked?: boolean;
+  operators?: FilterOp[];
+  periods?: PeriodDef[];
+  shown?: boolean;
   required?: boolean;
   initialValues?: string[];
   min?: number;
@@ -124,6 +127,7 @@ export interface BaseGridDef<F extends BaseFieldDef = BaseFieldDef> {
   reorderField?: string;
   key?: string;
   views?: PresetViewDef[];
+  yearStart?: number;
 }
 
 export function listPanelSections<F extends BaseFieldDef>(
@@ -205,23 +209,6 @@ export const FIELD_KEY = /^[a-z_][a-z0-9_]{0,58}$/;
 
 export function isFieldKey(name: string): boolean {
   return FIELD_KEY.test(name);
-}
-
-export function listFacetFields<F extends BaseFieldDef>(
-  def: BaseGridDef<F>,
-): F[] {
-  return def.fields.filter((field) => field.options !== undefined);
-}
-
-// A list field's facet filters but is never counted: a row holding several values sits in several buckets, and no source counts that in one plain grouped read.
-export function isCountedFacetField(field: BaseFieldDef): boolean {
-  return field.options !== undefined && field.type !== "array";
-}
-
-export function listCountedFacetFields<F extends BaseFieldDef>(
-  def: BaseGridDef<F>,
-): F[] {
-  return def.fields.filter(isCountedFacetField);
 }
 
 export function listTotalFields<F extends BaseFieldDef>(

@@ -12,7 +12,7 @@ From request start to the response's end, 15 loads each, by `apps/demo/lag/order
 | A filter change (Status = Paid)   | 736.9 ms        | 503.3 ms       |
 | A sort change (Total, descending) | 740.2 ms        | 534.8 ms       |
 
-The orders grid now runs its count, totals and facets live, where before the index rules refused them without SQL. Asked beside the first page, those full-table reads slowed the page to about 920 ms; the count, total and facet stores now wait for the row store's page before they ask (`RowStore.settled`), so the rows the user waits for go first.
+The orders grid now runs its count and totals live, where before the index rules refused them without SQL. Asked beside the first page, those full-table reads slowed the page to about 920 ms; the count and total stores now wait for the row store's page before they ask (`RowStore.settled`), so the rows the user waits for go first.
 
 ## The editing lag grades
 

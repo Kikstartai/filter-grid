@@ -36,7 +36,6 @@ describe("mapping a source's queries", () => {
       fetchPage: fetched("fetchPage"),
       fetchCount: fetched("fetchCount"),
       fetchTotals: fetched("fetchTotals"),
-      fetchFacets: fetched("fetchFacets"),
       fetchGroups: fetched("fetchGroups"),
       fetchExport: fetched("fetchExport"),
     });
@@ -48,7 +47,6 @@ describe("mapping a source's queries", () => {
     await mapped.fetchPage(BASE, 10, signal);
     await mapped.fetchCount(BASE, signal);
     await mapped.fetchTotals(BASE, signal);
-    await mapped.fetchFacets(BASE, ["status"], signal);
     await mapped.fetchGroups(BASE, signal);
     await mapped.fetchExport(BASE, {}, signal);
     expect(seen).toEqual([
@@ -56,7 +54,6 @@ describe("mapping a source's queries", () => {
       "fetchPage:fetch",
       "fetchCount:fetch",
       "fetchTotals:fetch",
-      "fetchFacets:fetch",
       "fetchGroups:fetch",
       "fetchExport:fetch",
     ]);
@@ -126,14 +123,12 @@ describe("a server grid's functions", () => {
         return "a,b\r\n";
       },
     });
-    const withNoneOf: QueryState = {
+    const withPeriod: QueryState = {
       ...BASE,
-      filters: [{ field: "status", op: "none_of", values: ["open"] }],
+      filters: [{ field: "created_at", op: "in_period", period: "today" }],
     };
-    await source.fetchPage(withNoneOf, 10, signal);
-    expect(queries[0].filters).toEqual([
-      { field: "status", op: "in", values: ["done"] },
-    ]);
+    await source.fetchPage(withPeriod, 10, signal);
+    expect(queries[0].filters.map((filter) => filter.op)).toEqual(["between"]);
     expect(await source.fetchCount(BASE, signal)).toBe(1);
     const csv = await source.fetchExport(BASE, { columns: ["total"] }, signal);
     expect(csv.startsWith("﻿")).toBe(true);

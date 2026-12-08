@@ -1,6 +1,5 @@
 import {
   buildCountQuery,
-  buildFacetsQuery,
   buildGroupsQuery,
   buildRowsQuery,
   buildTotalsQuery,
@@ -19,7 +18,6 @@ import {
   type Condition,
   type CountQuery,
   type ExportQuery,
-  type FacetsQuery,
   type FieldType,
   type GridRow,
   type GroupsQuery,
@@ -540,23 +538,6 @@ function printBucketOrder(
       return `${value} ${direction} NULLS ${nulls}`;
     })
     .join(", ");
-}
-
-export function printFacetSql(def: SqlGridDef, facets: FacetsQuery): SqlQuery {
-  const params = new Params();
-  const bucket = bucketOf(def, facets.field);
-  return {
-    text: `SELECT ${bucket}::text AS value, count(*)::float8 AS count${sumList(def, facets.sums)} FROM ${from(def)}${printWhere(def, facets.where, params)} GROUP BY ${bucket} ORDER BY ${printBucketOrder(def, facets.field, facets.order)}`,
-    values: params.values,
-  };
-}
-
-export function buildFacetSql(
-  def: SqlGridDef,
-  query: QueryState,
-  key: string,
-): SqlQuery {
-  return printFacetSql(def, buildFacetsQuery(def, query, key));
 }
 
 function labelOf(def: SqlGridDef, key: BucketKey): string | null {

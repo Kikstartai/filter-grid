@@ -3,14 +3,15 @@ import type { ReactNode } from "react";
 import type { GridLayout } from "@kikstart/filter-grid";
 
 import {
-  CountDisplay,
-  FacetPanel,
   FilterBar,
   FilterPills,
   FilterSidebar,
   FilterSidebarLayout,
   FilterSidebarToggle,
+  GroupMenu,
   SavedViews,
+  SearchFilter,
+  SortMenu,
   LayoutSwitch,
   type LayoutOption,
 } from "@kikstart/filter-grid-react/ui";
@@ -21,7 +22,6 @@ import { LAYOUTS } from "./site";
 import { WorkspaceTotal } from "./workspace-total";
 
 interface WorkspacePartsProps {
-  facetFields: string[];
   filters?: "pills" | "sidebar";
   layouts?: LayoutOption[];
   phoneLayout?: GridLayout | null;
@@ -55,6 +55,9 @@ function WorkspaceFilters({
     return (
       <FilterSidebar>
         <FilterBar>
+          <SearchFilter />
+          <SortMenu />
+          <GroupMenu />
           <FilterSidebarToggle />
           <Tools show={gridTools} />
         </FilterBar>
@@ -68,6 +71,9 @@ function WorkspaceFilters({
   return (
     <>
       <FilterBar>
+        <SearchFilter />
+        <SortMenu />
+        <GroupMenu />
         <Tools show={gridTools} />
       </FilterBar>
       <FilterPills />
@@ -77,7 +83,6 @@ function WorkspaceFilters({
 }
 
 export function WorkspaceParts({
-  facetFields,
   filters = "pills",
   layouts = LAYOUTS,
   phoneLayout = "list",
@@ -91,7 +96,6 @@ export function WorkspaceParts({
     <>
       {phoneDefault ? <PhoneDefaultLayout layout={phoneDefault} /> : null}
       <div className="workspace-tools">
-        <CountDisplay />
         <span className="workspace-spacer" />
         <SavedViews />
         <LayoutSwitch
@@ -100,9 +104,6 @@ export function WorkspaceParts({
         />
       </div>
       <div className="workspace-body">
-        {facetFields.map((field) => (
-          <FacetPanel key={field} field={field} />
-        ))}
         <WorkspaceFilters filters={filters} gridTools={gridTools}>
           {children}
         </WorkspaceFilters>

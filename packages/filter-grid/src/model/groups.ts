@@ -88,10 +88,13 @@ export function getGroupQuery(
 
 export function toGroupFilter(field: BaseFieldDef, value: string): Filter {
   const { key } = field;
+  const listed = resolveGroupOp(field) === "in";
   if (value === BLANK_GROUP) {
-    return { field: key, op: "blank" };
+    return listed
+      ? { field: key, op: "in", values: [null] }
+      : { field: key, op: "blank" };
   }
-  return resolveGroupOp(field) === "in"
+  return listed
     ? { field: key, op: "in", values: [value] }
     : { field: key, op: "eq", value };
 }

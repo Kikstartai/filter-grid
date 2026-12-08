@@ -14,7 +14,6 @@ import {
   type Condition,
   type CountQuery,
   type ExportQuery,
-  type FacetsQuery,
   type GroupsQuery,
   type LaneCountsQuery,
   type LaneRowsQuery,
@@ -313,23 +312,6 @@ export function printLaneCountsRead(
   return {
     select: `lane:${column(counts.lane)},count()`,
     where: printWhere(def, counts.where),
-    order: [],
-    limit: null,
-  };
-}
-
-// PostgREST groups by the column as it is, so a facet's null and empty buckets arrive apart and the source merges them.
-export function printFacetRead(
-  def: BaseGridDef,
-  facets: FacetsQuery,
-): PostgrestRead {
-  return {
-    select: [
-      `value:${column(facets.field.field)}`,
-      "count()",
-      ...sumList(facets.sums),
-    ].join(","),
-    where: printWhere(def, facets.where),
     order: [],
     limit: null,
   };

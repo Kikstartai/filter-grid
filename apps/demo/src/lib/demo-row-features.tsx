@@ -11,8 +11,7 @@ import {
   useRowSelection,
   type RowSelection,
 } from "@kikstart/filter-grid-react";
-import { Button } from "@ui-sdk/react/button";
-import { MenuItem } from "@ui-sdk/react/menu";
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "@ui-sdk/react/menu";
 
 interface BulkActionProps {
   def: BaseGridDef;
@@ -21,11 +20,12 @@ interface BulkActionProps {
 
 function describeSelection(def: BaseGridDef, selection: RowSelection): string {
   if (selection.type === "rows") {
-    return `Bulk action on ${selection.ids.length} rows by id`;
+    const count = selection.ids.length;
+    return `Archived ${count} ${count === 1 ? "row" : "rows"} by id`;
   }
   if (selection.type === "matching") {
     const filters = encodeQuery(def, selection.query).toString();
-    return `Bulk action on every row matching "${filters}"`;
+    return `Archived every row matching "${filters}"`;
   }
   return "Nothing selected";
 }
@@ -34,16 +34,21 @@ function BulkAction({ def, onDone }: BulkActionProps) {
   const selection = useRowSelection();
   const { clearSelection } = useFilterGridActions();
   return (
-    <Button
-      data-bulk-action
-      data-selection-type={selection.type}
-      onClick={() => {
+    <Menu
+      onAction={() => {
         onDone(describeSelection(def, selection));
         clearSelection();
       }}
     >
-      Bulk action
-    </Button>
+      <MenuTrigger data-bulk-action data-selection-type={selection.type}>
+        Bulk actions
+      </MenuTrigger>
+      <MenuContent align="start">
+        <MenuItem value="archive" data-bulk-archive>
+          Archive
+        </MenuItem>
+      </MenuContent>
+    </Menu>
   );
 }
 

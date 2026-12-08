@@ -6,14 +6,13 @@ import { useState, type ReactNode } from "react";
 import { useGridLayout } from "@kikstart/filter-grid-react";
 import { StatusBoard, type GridCells } from "@kikstart/filter-grid-react/ui";
 
+import { CardDefProvider } from "@/lib/demo-card";
 import { DemoCardList } from "@/lib/demo-card-list";
 import { DemoGrid } from "@/lib/demo-grid";
 import { createDemoRowFeatures } from "@/lib/demo-row-features";
 
 import { TASK_TRANSITIONS, TASKS_GRID_DEF } from "../tasks-grid-def";
 import { TaskCard } from "./task-card";
-
-const BOARD_DETAIL_FIELDS = ["title", "assignee", "budget"];
 
 interface TaskLayoutsProps {
   children: ReactNode;
@@ -48,12 +47,14 @@ function TaskCards({ def, layout, onNote, cells }: TaskCardsProps) {
     );
   }
   return (
-    <StatusBoard
-      {...features}
-      titleField="number"
-      detailFields={BOARD_DETAIL_FIELDS}
-      transitions={TASK_TRANSITIONS}
-    />
+    <CardDefProvider def={def}>
+      <StatusBoard
+        {...features}
+        titleField="title"
+        card={TaskCard}
+        transitions={TASK_TRANSITIONS}
+      />
+    </CardDefProvider>
   );
 }
 

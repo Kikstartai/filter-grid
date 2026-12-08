@@ -57,7 +57,11 @@ for (const width of WIDTHS) {
     test("the pill labels from the defs and the Add filter menu read whole", async ({
       page,
     }) => {
-      await openGrid(page, "/orders");
+      await openGrid(
+        page,
+        "/orders?f.status_code.in=paid&f.channel.in=phone&f.created_at.in_period=last-7-days",
+      );
+
       await expectWhole(page, pills(page).locator("[data-pill]"), "pill", {
         scrolls: true,
       });

@@ -1,8 +1,6 @@
 import {
-  addDecimal,
   buildCountQuery,
   buildExportQuery,
-  buildFacetsQuery,
   buildGroupsQuery,
   buildLaneCountsQuery,
   buildLaneRowsQuery,
@@ -11,10 +9,8 @@ import {
   buildRowsQuery,
   buildTotalsQuery,
   DEFAULT_EDIT_LIMIT,
-  compareBuckets,
   encodeCsv,
   getField,
-  listFacetQueryFields,
   normalizeCellEdits,
   normalizeMoveWrites,
   selectOptions,
@@ -27,15 +23,13 @@ import {
   toLanePages,
   toPageResult,
   toProblem,
-  toTimeoutProblem,
+  toDatabaseProblem,
   toTotalResults,
   validateExportCount,
   ZERO,
   type BaseGridDef,
   type CellEdit,
   type DecimalSums,
-  type FacetCount,
-  type FacetsInput,
   type FieldOption,
   type GridFunctions,
   type GridRow,
@@ -59,7 +53,6 @@ import {
   printBlankGroupRead,
   printCountRead,
   printExportRead,
-  printFacetRead,
   printGroupRead,
   printLaneCountsRead,
   printLaneRowsRead,
@@ -162,9 +155,9 @@ function parseDetails(details: string | null | undefined): unknown {
 
 // A function that refuses raises its code as the message and its params as JSON in the detail.
 function toSourceError(error: PostgrestError): SourceError {
-  const timedOut = toTimeoutProblem(error, false);
-  if (timedOut) {
-    return timedOut;
+  const problem = toDatabaseProblem(error, false);
+  if (problem) {
+    return problem;
   }
   if (error.code === RAISED && CODE.test(error.message)) {
     const problem = toProblem({
@@ -247,15 +240,6 @@ interface LaneRowsRow {
 function readSums(sums: string[], row: AggregateRow): DecimalSums {
   return Object.fromEntries(
     sums.map((field) => [field, toDecimal(row[sumAlias(field)]) ?? ZERO]),
-  );
-}
-
-function addSums(a: DecimalSums, b: DecimalSums): DecimalSums {
-  return Object.fromEntries(
-    Object.entries(a).map(([field, sum]) => [
-      field,
-      addDecimal(sum, b[field] ?? ZERO),
-    ]),
   );
 }
 
@@ -378,47 +362,6 @@ export function createPostgrestSource(
       toSumNumbers(readSums(totalled.sums, row)),
       Number(row.count),
     );
-  };
-
-  const facets = async (
-    { fields, ...query }: FacetsInput,
-    signal: AbortSignal,
-  ): Promise<FacetCount[]> => {
-    const perField = await Promise.all(
-      listFacetQueryFields(def, fields).map(async (key) => {
-        const faceted = buildFacetsQuery(def, query, key);
-        const response = await read<AggregateRow[]>(
-          printFacetRead(def, faceted),
-          signal,
-        );
-        const merged = new Map<string, Bucket>();
-        // PostgREST groups null and empty text apart, so both are added into the one blank bucket.
-        for (const row of response.data ?? []) {
-          const bucket = toBucket(faceted.field, faceted.sums, row);
-          const known = merged.get(bucket.value);
-          merged.set(
-            bucket.value,
-            known
-              ? {
-                  ...known,
-                  count: known.count + bucket.count,
-                  sums: addSums(known.sums, bucket.sums),
-                }
-              : bucket,
-          );
-        }
-        const ranked = compareBuckets(faceted.order, getField(def, key));
-        return [...merged.values()].sort(ranked).map(
-          (bucket): FacetCount => ({
-            field: key,
-            value: bucket.value,
-            count: bucket.count,
-            sums: toSumNumbers(bucket.sums),
-          }),
-        );
-      }),
-    );
-    return perField.flat();
   };
 
   const groups = async (
@@ -550,7 +493,6 @@ export function createPostgrestSource(
         }
       : {}),
     ...((def.totalFields ?? []).length > 0 ? { totals } : {}),
-    facets,
     groups,
     export: ({ columns, ...query }, signal) =>
       exportCsv(query, columns, signal),

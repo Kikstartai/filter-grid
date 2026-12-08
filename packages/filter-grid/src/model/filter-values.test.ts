@@ -2,10 +2,9 @@ import { describe, expect, test } from "bun:test";
 import fc from "fast-check";
 
 import { isPointBounds, toFilterBounds } from "./condition.ts";
+import { compareDecimal, decimalOf, toDecimal } from "./decimal.ts";
 import {
-  canExpandNoneOf,
   convertFilter,
-  expandNoneOf,
   fromDayBound,
   fromNumberBound,
   toNumberBound,
@@ -121,7 +120,7 @@ describe("the bounds of a compared filter", () => {
     expect(toFilterBounds({ field: "size", op: "blank" })).toBeNull();
     expect(toFilterBounds(list(STATUS, "in", ["open"]))).toBeNull();
     expect(
-      toFilterBounds({ field: "due", op: "in_period", preset: "today" }),
+      toFilterBounds({ field: "due", op: "in_period", period: "today" }),
     ).toBeNull();
     expect(
       toFilterBounds({ field: "name", op: "contains", value: "a" }),
@@ -218,52 +217,10 @@ describe("a filter turned into another operator", () => {
     expect(convertFilter(between, "in_period")).toBeNull();
     expect(
       convertFilter(
-        { field: "due", op: "in_period", preset: "today" },
+        { field: "due", op: "in_period", period: "today" },
         "between",
       ),
     ).toBeNull();
-  });
-});
-
-describe("none of a field's fixed values", () => {
-  test("is any of the values it keeps, or blank when the field may be", () => {
-    expect(expandNoneOf(STATUS, list(STATUS, "none_of", ["open"]))).toEqual(
-      list(STATUS, "in", ["done", "closed", null]),
-    );
-    expect(
-      expandNoneOf(STATUS, list(STATUS, "none_of", ["open", null])),
-    ).toEqual(list(STATUS, "in", ["done", "closed"]));
-    expect(expandNoneOf(STARRED, list(STARRED, "none_of", ["true"]))).toEqual(
-      list(STARRED, "in", ["false"]),
-    );
-  });
-
-  test("can expand only to between one value and the field's cap", () => {
-    expect(canExpandNoneOf(STATUS, list(STATUS, "none_of", ["open"]))).toBe(
-      true,
-    );
-    expect(
-      canExpandNoneOf(STARRED, list(STARRED, "none_of", ["true", "false"])),
-    ).toBe(false);
-    expect(
-      canExpandNoneOf(
-        STATUS,
-        list(STATUS, "none_of", ["open", "done", "closed"]),
-      ),
-    ).toBe(true);
-    expect(
-      canExpandNoneOf(
-        STATUS,
-        list(STATUS, "none_of", ["open", "done", "closed", null]),
-      ),
-    ).toBe(false);
-    const capped = { ...STATUS, maxValues: 2 };
-    expect(canExpandNoneOf(capped, list(STATUS, "none_of", ["open"]))).toBe(
-      false,
-    );
-    expect(
-      canExpandNoneOf(capped, list(STATUS, "none_of", ["open", "done"])),
-    ).toBe(true);
   });
 });
 
@@ -351,6 +308,30 @@ describe("whether a cell matches a filter", () => {
   });
 });
 
+describe("the values a list field's filter keeps", () => {
+  const LABELS: BaseFieldDef = {
+    key: "labels",
+    label: "Labels",
+    type: "array",
+    options: [
+      { value: "x", label: "X" },
+      { value: "y", label: "Y" },
+    ],
+  };
+
+  test("a value is kept when the list filter keeps a row holding it", () => {
+    const filters: Filter[] = [{ field: "labels", op: "in", values: ["y"] }];
+    expect(listKeptValues(LABELS, filters, ["x", "y"])).toEqual(["y"]);
+    expect(
+      listKeptValues(
+        LABELS,
+        [{ field: "labels", op: "none_of", values: ["y"] }],
+        ["x", "y"],
+      ),
+    ).toEqual(["x"]);
+  });
+});
+
 describe("a filter test", () => {
   test("an operator the field's filter type does not take matches nothing", () => {
     const filter: Filter = { field: NAME.key, op: "gt", value: "a" };
@@ -367,13 +348,27 @@ const NEGATIONS: [FilterOp, FilterOp][] = [
   ["blank", "not_blank"],
 ];
 
-const COMPARISONS: [FilterOp, (cell: number, value: number) => boolean][] = [
-  ["eq", (cell, value) => cell === value],
-  ["gt", (cell, value) => cell > value],
-  ["gte", (cell, value) => cell >= value],
-  ["lt", (cell, value) => cell < value],
-  ["lte", (cell, value) => cell <= value],
+const COMPARISONS: [FilterOp, (order: number) => boolean][] = [
+  ["eq", (order) => order === 0],
+  ["gt", (order) => order > 0],
+  ["gte", (order) => order >= 0],
+  ["lt", (order) => order < 0],
+  ["lte", (order) => order <= 0],
 ];
+
+function compareToBound(
+  field: BaseFieldDef,
+  cell: number,
+  bound: string,
+): number {
+  if (field.type === "decimal") {
+    return compareDecimal(
+      toDecimal(cell) ?? decimalOf(0),
+      toDecimal(bound) ?? decimalOf(0),
+    );
+  }
+  return Math.sign(cell - Number(bound));
+}
 
 const TEXT_OPS: FilterOp[] = [
   "eq",
@@ -387,7 +382,7 @@ const TEXT_OPS: FilterOp[] = [
 const VALUE_KEYS: Record<FilterValueType, string[]> = {
   value: ["value"],
   between: ["max", "min"],
-  period: ["preset"],
+  period: ["period"],
   list: ["values"],
   blank: [],
 };
@@ -408,11 +403,6 @@ function listFieldOpPairs(
       .filter((op) => isFieldOp(field, op))
       .map((op): [BaseFieldDef, FilterOp] => [field, op]),
   );
-}
-
-function arbitraryFixedCell(field: BaseFieldDef): fc.Arbitrary<string | null> {
-  const values = fc.constantFrom(...(listFixedValues(field) ?? []));
-  return field.nullable ? fc.option(values) : values;
 }
 
 describe("filter values properties", () => {
@@ -469,7 +459,7 @@ describe("filter values properties", () => {
           for (const [op, compare] of COMPARISONS) {
             const filter = { field: field.key, op, value } as Filter;
             expect(matchesFilter(field, filter, cell)).toBe(
-              compare(cell, Number(value)),
+              compare(compareToBound(field, cell, value)),
             );
           }
           const between: Filter = {
@@ -479,7 +469,8 @@ describe("filter values properties", () => {
             max,
           };
           expect(matchesFilter(field, between, cell)).toBe(
-            cell >= Number(value) && cell <= Number(max),
+            compareToBound(field, cell, value) >= 0 &&
+              compareToBound(field, cell, max) <= 0,
           );
         }),
         FC_PARAMS,
@@ -538,29 +529,6 @@ describe("filter values properties", () => {
           );
           const narrower = listKeptValues(field, [...filters, extra], values);
           expect(narrower.every((value) => kept.includes(value))).toBe(true);
-        }),
-        FC_PARAMS,
-      );
-    },
-    FC_TIMEOUT,
-  );
-
-  test(
-    "none of some fixed values matches the same cells as the any of it expands to",
-    () => {
-      const arbitrary = fc.constantFrom(...FIXED_FIELDS).chain((field) =>
-        fc.record({
-          field: fc.constant(field),
-          filter: arbitraryFilterOf(field, "none_of"),
-          cell: arbitraryFixedCell(field),
-        }),
-      );
-      fc.assert(
-        fc.property(arbitrary, ({ field, filter, cell }) => {
-          const expanded = expandNoneOf(field, filter as ListFilter);
-          expect(matchesFilter(field, expanded, cell)).toBe(
-            matchesFilter(field, filter, cell),
-          );
         }),
         FC_PARAMS,
       );

@@ -31,10 +31,13 @@
     display: none;
   }
 
-  .workspace-head h1 {
-    flex: 1 0 auto;
+  .workspace-head .workspace-title {
+    flex: 1 1 auto;
     order: 1;
     padding-inline-start: 10px;
+  }
+
+  .workspace-head h1 {
     font-size: 16px;
     white-space: nowrap;
   }
@@ -65,18 +68,6 @@
   .workspace-tools {
     flex-wrap: wrap;
     gap: 6px 10px;
-  }
-
-  .workspace-tools > .qg-count {
-    flex: 1 1 100%;
-    gap: 4px 8px;
-    min-width: 0;
-    line-height: 1.2;
-  }
-
-  .workspace-tools > .qg-count > * {
-    max-width: 100%;
-    white-space: nowrap;
   }
 
   .workspace-tools > .workspace-spacer {
@@ -140,10 +131,8 @@
   }
 
   .workspace-total .qg-total:not([data-total="unavailable"]) {
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     min-width: 0;
-    overflow-x: auto;
-    scrollbar-width: none;
     white-space: nowrap;
   }
 

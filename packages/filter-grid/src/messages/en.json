@@ -15,11 +15,6 @@
   "close-filters": "Close filters",
   "reset": "Reset",
   "done": "Done",
-  "all": "All",
-  "facet-notes": {
-    "following": "Counts follow the other filters.",
-    "uncounted": "This grid does not count these values."
-  },
   "sort": "Sort",
   "sort-directions": {
     "text": {
@@ -101,6 +96,7 @@
   "group-count": "({count, number})",
   "group-by-column": "Group by {column}",
   "clear-filter-item": "Clear filter",
+  "choices-clear": "Clear",
   "column-filtered": "{label} is filtered. Edit the filter",
   "any": "any",
   "blank-value": "(blank)",
@@ -128,23 +124,15 @@
       "not_blank": "not blank"
     },
     "date": {
-      "eq": "on",
-      "neq": "not on",
-      "gt": "after",
       "gte": "on or after",
-      "lt": "before",
       "lte": "on or before",
       "between": "between",
-      "not_between": "not between",
       "in_period": "in period",
       "blank": "blank",
       "not_blank": "not blank"
     },
     "choice": {
-      "in": "any of",
-      "none_of": "none of",
-      "blank": "blank",
-      "not_blank": "not blank"
+      "in": "any of"
     },
     "array": {
       "in": "any of",
@@ -153,7 +141,7 @@
       "blank": "blank"
     }
   },
-  "date-presets": {
+  "periods": {
     "today": "Today",
     "yesterday": "Yesterday",
     "last-7-days": "Last 7 days",
@@ -162,7 +150,7 @@
     "last-month": "Last month",
     "this-year": "This year"
   },
-  "preset-field": "{label} period",
+  "period-field": "{label} period",
   "range-value": "{label} value",
   "pick-date": "Pick a {label} date",
   "value": "value",
@@ -239,7 +227,7 @@
   "pin": "Pin",
   "unpin": "Unpin",
   "hide-column": "Hide column",
-  "filter-menu-item": "Filter…",
+  "filter-menu-item": "Filter",
   "add-filter": "Add filter",
   "saved-views": "Views",
   "no-saved-views": "No saved views yet.",
@@ -254,10 +242,6 @@
   "delete-view": "Delete {name}",
   "feed-truncated": "the largest groups only, refine the filter for the rest",
   "feed-end": "end of results",
-  "selected": "{count, plural, other {# selected}}",
-  "active-cell": "cell {cell}",
-  "cell-range": "range {range}",
-  "none": "none",
   "sort-by-field": "Sort by {label}",
   "filter-field": "Filter {label}",
   "resize-column": "Resize {label}",
@@ -334,6 +318,19 @@
     "literal_required": "{label} {opLabel} is resolved in the browser before it is sent.",
     "invalid_query": "This grid cannot answer that query.",
     "invalid_filter_control": "The {label} filter cannot use the {control} control.",
+    "invalid_filter_operators": "The {label} filter cannot offer {op}.",
+    "invalid_filter_operator": "The {label} filter starts on {op}, which it does not offer.",
+    "invalid_period_field": "{label} is not a date, so its filter takes no periods.",
+    "unknown_period": "The {label} filter names {period}, which is not a built-in period.",
+    "invalid_period_key": "The {label} filter has a period key {period} that is not lowercase words joined by hyphens.",
+    "invalid_period_unit": "The {label} filter's {period} period has no day, week, month, quarter or year unit.",
+    "invalid_period_bounds": "The {label} filter's {period} period has no whole units from its start to its end.",
+    "invalid_period_date": "The {label} filter's {period} period has a date that is not a calendar day.",
+    "invalid_period_order": "The {label} filter's {period} period ends before it starts.",
+    "repeated_period": "The {label} filter lists the {period} period twice.",
+    "built_in_period_key": "The {label} filter's own {period} period takes the key of a built-in period.",
+    "no_periods": "The {label} filter offers in period with no periods to pick.",
+    "invalid_year_start": "The year starts in a month from 1 to 12.",
     "invalid_view": "The {view} view is not a query this grid can answer.",
     "query_timeout": "The query took too long. Narrow the filters and try again.",
     "unsupported": "This grid does not answer that request.",

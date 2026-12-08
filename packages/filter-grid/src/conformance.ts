@@ -17,7 +17,6 @@ export {
   toConformanceQuery,
   toConformanceRef,
   type ConformanceCase,
-  type ConformanceFacet,
   type ConformanceGroup,
   type ConformanceHeld,
   type ConformanceProblem,

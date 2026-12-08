@@ -253,7 +253,7 @@ describe("the query of one group", () => {
     ).toEqual([{ field: "region", op: "in", values: ["south"] }]);
     expect(getGroupQuery(TEST_DEF, query, [BLANK_GROUP]).filters).toEqual([
       { field: "status", op: "in", values: ["open"] },
-      { field: "region", op: "blank" },
+      { field: "region", op: "in", values: [null] },
     ]);
   });
 

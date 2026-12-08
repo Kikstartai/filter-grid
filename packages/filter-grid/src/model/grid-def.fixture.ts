@@ -83,7 +83,6 @@ export function createTestSource(
     fetchLaneRows: async (_query, lanes) =>
       lanes.map((lane) => ({ lane, rows: [], nextCursor: null })),
     fetchTotals: none,
-    fetchFacets: none,
     fetchOptions: none,
     fetchGroups: async () => ({ groups: [], truncated: false }),
     fetchExport: async () => "",

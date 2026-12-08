@@ -11,6 +11,7 @@ import {
   listGridFilters,
   SourceError,
   type BaseFieldDef,
+  getGridFilter,
   type BaseGridDef,
   type DataSource,
   type DataSourceCapabilities,
@@ -37,7 +38,6 @@ import { ColumnMarks, ColumnsMenu } from "./columns-menu.tsx";
 import { CombineToggle } from "./combine-toggle.tsx";
 import { CountDisplay, TotalFooter } from "./count-display.tsx";
 import { DataGrid } from "./data-grid.tsx";
-import { FacetPanel } from "./facet-panel.tsx";
 import { FieldFilter } from "./field-filter.tsx";
 import { ReasonDisplayContext } from "./field-frame.tsx";
 import { TEST_GRID_DEF, TEST_ROWS } from "./fields.fixture.ts";
@@ -485,13 +485,72 @@ describe("each component mounts inside the provider", () => {
     const preset = renderFiltered(<FieldFilter field={created} />, {
       field: "created_at",
       op: "in_period",
-      preset: "last-7-days",
+      period: "last-7-days",
     });
     expect(preset).toContain("Last 7 days");
-    expect(preset).toContain('data-filter="created_at.preset"');
+    expect(preset).toContain('data-filter="created_at.period"');
     expect(preset).toMatch(
       /data-option="last-7-days"[^>]*aria-selected="true"/,
     );
+  });
+
+  test("a date filter offers its def's periods in order, each under its message or its key", () => {
+    const def: BaseGridDef = {
+      ...FILTER_DEF,
+      filters: [
+        {
+          field: "created_at",
+          periods: [
+            {
+              key: "fy-to-date",
+              unit: "year",
+              from: 0,
+              to: 0,
+              untilToday: true,
+            },
+            "last-month",
+            { key: "launch", first: "2026-04-01", last: "2026-06-30" },
+          ],
+        },
+      ],
+    };
+    const html = renderGrid(
+      <FieldFilter
+        field={fieldOf("created_at")}
+        def={getGridFilter(def, "created_at") ?? undefined}
+      />,
+      {
+        def,
+        messages: { periods: { "fy-to-date": "Financial year to date" } },
+      },
+    );
+    expect(
+      [...html.matchAll(/class="qg-period" data-option="([a-z-]+)"/g)].map(
+        (match) => match[1],
+      ),
+    ).toEqual(["fy-to-date", "last-month", "launch"]);
+    expect(html).toContain("<bdi>Financial year to date</bdi>");
+    expect(html).toContain("<bdi>Last month</bdi>");
+    expect(html).toContain("<bdi>launch</bdi>");
+    expect(html).toMatch(/role="option"[^>]*tabindex="0"/);
+  });
+
+  test("a choice checklist offers Clear only while a value is ticked, named for its filter", () => {
+    const status = fieldOf("status");
+    const idle = renderGrid(<FieldFilter field={status} />, {
+      def: FILTER_DEF,
+    });
+    expect(idle).not.toContain('data-filter="status.clear"');
+    expect(idle).not.toContain('data-filter="status.op"');
+    const ticked = renderFiltered(<FieldFilter field={status} />, {
+      field: "status",
+      op: "in",
+      values: ["open"],
+    });
+    expect(ticked).toMatch(
+      /<button[^>]*aria-label="Clear the Status filter"[^>]*data-filter="status.clear"/,
+    );
+    expect(ticked).toContain("<bdi>Clear</bdi>");
   });
 
   test("a nullable field words its blank value through the messages", () => {
@@ -616,9 +675,6 @@ describe("each component mounts inside the provider", () => {
       isBlankAvailable({ field: "owner", op: "in", values: ["ann"] }),
     ).toBe(true);
     expect(
-      isBlankAvailable({ field: "owner", op: "none_of", values: ["ann"] }),
-    ).toBe(false);
-    expect(
       isBlankAvailable({ field: "status", op: "in", values: ["open"] }),
     ).toBe(false);
     expect(
@@ -703,51 +759,6 @@ describe("each component mounts inside the provider", () => {
     );
     expect(html).toContain('data-part="filter-sidebar-trigger"');
     expect(html).toContain('data-sidebar-active="2"');
-  });
-
-  test("FacetPanel", async () => {
-    const html = await renderLoaded(<FacetPanel field="status" />, {
-      queryString: "f.status.in=open",
-    });
-    expect(html).toContain('data-facet="open"');
-    expect(html).toContain('aria-pressed="true"');
-    expect(html).toContain(">6<");
-    expect(html).toContain("Counts follow the other filters.");
-  });
-
-  test("FacetPanel on a list field filters by each value, presses the filtered one and counts none", async () => {
-    const tags: BaseFieldDef = {
-      key: "tags",
-      label: "Tags",
-      type: "array",
-      nullable: true,
-      options: [
-        { value: "a", label: "Tag A" },
-        { value: "b", label: "Tag B" },
-      ],
-    };
-    const def: BaseGridDef = {
-      ...TEST_GRID_DEF,
-      fields: [...TEST_GRID_DEF.fields, tags],
-      filters: [...(TEST_GRID_DEF.filters ?? []), "tags"],
-    };
-    const rows = TEST_ROWS.map((row, index) => ({
-      ...row,
-      tags: [["a"], ["a", "b"], null][index % 3],
-    }));
-    const html = await renderLoaded(<FacetPanel field="tags" />, {
-      def,
-      rows,
-      queryString: "f.tags.in=b",
-    });
-    expect(html).toContain('data-facet="b" aria-pressed="true"');
-    expect(html).toContain('data-facet="a" aria-pressed="false"');
-    for (const label of ["Tag A", "Tag B", "All"]) {
-      expect(html).toContain(
-        `${label}</bdi><bdi class="qg-facet-count" data-facet-count="true"></bdi>`,
-      );
-    }
-    expect(html).toContain("This grid does not count these values.");
   });
 
   test("LayoutSwitch", () => {
@@ -948,7 +959,6 @@ describe("messages", () => {
           rows: "{count, plural, one {# ry} other {# rye}}",
           "select-all": "Kies alles",
           "clear-filters": "Herstel",
-          "facet-notes": { following: "Tellings volg die filters." },
         },
       },
     );
@@ -1091,6 +1101,37 @@ describe("a refusal after rows were shown", () => {
     expect(html).toContain("This grid cannot filter by Note.");
     expect(html).toContain('data-part="grid-scroller"');
     expect(html).not.toContain("qg-notice qg-notice-error");
+  });
+
+  test("a later page that fails offers Load more again, and a refused first page does not", async () => {
+    const memory = createMemoryDataSource(TEST_GRID_DEF, TEST_ROWS);
+    const value = createFixtureValue({
+      source: {
+        ...memory,
+        fetchPage: async (query, _limit, signal) => {
+          if (query.cursor) {
+            throw new SourceError("no_note");
+          }
+          return memory.fetchPage(query, 2, signal);
+        },
+      },
+    });
+    await loadValue(value);
+    value.actions.loadMore();
+    await loadValue(value);
+    const html = renderValue(value, <DataGrid />, { messages: NOTE_REFUSED });
+    expect(html).toContain("This grid cannot filter by Note.");
+    expect(html).toContain("data-feed-retry");
+    const refused = createFixtureValue({ source: refusingNote() });
+    await loadValue(refused);
+    refused.actions.dispatch({
+      type: "setFilter",
+      filter: { field: "note", op: "contains", value: "x" },
+    });
+    await loadValue(refused);
+    expect(
+      renderValue(refused, <DataGrid />, { messages: NOTE_REFUSED }),
+    ).not.toContain("data-feed-retry");
   });
 
   test("on the board the count reads the board's refusal and never the table's rows", async () => {

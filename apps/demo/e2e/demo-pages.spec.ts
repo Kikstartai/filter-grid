@@ -85,9 +85,14 @@ test.describe("localized page", () => {
   }) => {
     await page.goto("/localized");
     await expect(page).toHaveURL(/\/localized\/af$/);
-    const missing = await page.request.get("/localized/xx");
+    const missing = await page.request.get(`/localized/x${Date.now()}`);
     expect(missing.status()).toBe(404);
   });
+});
+
+test("an unknown part answers 404 on its first request", async ({ page }) => {
+  const missing = await page.request.get(`/parts/missing-${Date.now()}`);
+  expect(missing.status()).toBe(404);
 });
 
 test.describe("back link", () => {

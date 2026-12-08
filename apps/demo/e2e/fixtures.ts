@@ -87,6 +87,13 @@ export const loaded = (page: Page) => page.locator("[data-status=loaded]");
 export const scroller = (page: Page) =>
   page.locator("[data-part=grid-scroller]");
 
+export async function scrollToEnd(page: Page) {
+  await page.mouse.move(700, 500);
+  for (let step = 0; step < 6; step += 1) {
+    await page.mouse.wheel(0, 2000);
+  }
+}
+
 export async function open(page: Page, path: string) {
   await page.goto(path);
   await expect(page.locator("[data-skeleton]")).toHaveCount(0);
@@ -105,7 +112,7 @@ export const sortButton = (page: Page) =>
 export const groupButton = (page: Page) =>
   page.locator("[data-part=group-button]");
 
-// A pinned filter opens from its pill, and a parked one is added from "+ Add filter", which opens its pill.
+// A pinned filter opens from its pill, and a hidden one is added from "+ Add filter", which opens its pill.
 export async function openFilter(page: Page, field: string): Promise<Locator> {
   const pill = pills(page).locator(`[data-pill="${field}"]`);
   if ((await pill.count()) > 0) {
@@ -253,7 +260,7 @@ interface UrlWrite {
   at: number;
 }
 
-// A Data API count is a HEAD and a total, facet or group selects an aggregate, so only a GET of plain columns counts as a rows read.
+// A Data API count is a HEAD and a total or group selects an aggregate, so only a GET of plain columns counts as a rows read.
 // Next may replace an entry with the same URL, so only a push or a replace that moves the URL counts as a write.
 export async function watchUrl(page: Page, rowsPath: string) {
   const rows: string[] = [];

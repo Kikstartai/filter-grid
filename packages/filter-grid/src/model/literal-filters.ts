@@ -1,22 +1,13 @@
 import {
+  listFieldGroupOps,
   listGridCapabilities,
   type DataSourceCapabilities,
 } from "./capabilities.ts";
-import { resolvePresetDays } from "./date-presets.ts";
-import { expandNoneOf } from "./filter-values.ts";
+import { getPeriod, listFieldFilterOps } from "./grid-filters.ts";
+import { resolvePeriodDays } from "./periods.ts";
 import { getField, type BaseFieldDef, type BaseGridDef } from "./grid-def.ts";
-import {
-  FILTER_OPS,
-  isLiteralOp,
-  listFieldOps,
-  type FilterOp,
-} from "./operators.ts";
-import type {
-  BetweenFilter,
-  Filter,
-  PeriodFilter,
-  QueryState,
-} from "./query-state.ts";
+import { isLiteralOp, type FilterOp } from "./operators.ts";
+import type { Filter, PeriodFilter, QueryState } from "./query-state.ts";
 import {
   addDays,
   getZoneDay,
@@ -67,23 +58,16 @@ function resolveDayFilter(filter: Filter, edges: DayEdges): Filter {
   if ("value" in filter && isDay(filter.value)) {
     const { value } = filter;
     switch (filter.op) {
-      case "eq":
-      case "neq":
+      case "gte":
+        return { field, op: "gte", value: edges.start(value) };
+      case "lte":
         return {
           field,
-          op: filter.op === "eq" ? "between" : "not_between",
-          min: edges.start(value),
+          op: "between",
+          min: null,
           max: edges.next(value),
           maxOpen: true,
         };
-      case "gt":
-        return { field, op: "gte", value: edges.next(value) };
-      case "gte":
-        return { field, op: "gte", value: edges.start(value) };
-      case "lt":
-        return { field, op: "lt", value: edges.start(value) };
-      case "lte":
-        return { field, op: "lt", value: edges.next(value) };
       default:
         return filter;
     }
@@ -102,13 +86,19 @@ function resolveDayFilter(filter: Filter, edges: DayEdges): Filter {
   };
 }
 
+// A period its filter does not offer stays as it is, and the source refuses it.
 function resolvePeriodFilter(
+  def: BaseGridDef,
   field: BaseFieldDef,
   filter: PeriodFilter,
   today: string,
   edges: DayEdges,
-): BetweenFilter {
-  const { first, last } = resolvePresetDays(filter.preset, today);
+): Filter {
+  const period = getPeriod(def, field.key, filter.period);
+  if (!period) {
+    return filter;
+  }
+  const { first, last } = resolvePeriodDays(period, today, def.yearStart);
   if (field.type === "date") {
     return { field: filter.field, op: "between", min: first, max: last };
   }
@@ -140,16 +130,14 @@ function needsRewrite(field: BaseFieldDef, filter: Filter): boolean {
 }
 
 function resolveFilter(
+  def: BaseGridDef,
   field: BaseFieldDef,
   filter: Filter,
   today: string,
   edges: DayEdges,
 ): Filter {
-  if (filter.op === "none_of") {
-    return expandNoneOf(field, filter);
-  }
   if (filter.op === "in_period") {
-    return resolvePeriodFilter(field, filter, today, edges);
+    return resolvePeriodFilter(def, field, filter, today, edges);
   }
   return resolveDayFilter(resolveWallTimes(filter, edges), edges);
 }
@@ -174,7 +162,7 @@ export function rewriteFilters(
     filters: query.filters.map((filter) => {
       const field = getField(def, filter.field);
       return field && needsRewrite(field, filter)
-        ? resolveFilter(field, filter, today, edges)
+        ? resolveFilter(def, field, filter, today, edges)
         : filter;
     }),
   };
@@ -204,6 +192,7 @@ export function toLiteralQuery(
     : resolveFilters(def, query, now, timeZone);
 }
 
+// A filter offers its def's operators in the def's order, each one the source answers, a period answered as between.
 function listLiteralOps(
   def: BaseGridDef,
   key: string,
@@ -213,13 +202,19 @@ function listLiteralOps(
   if (!field) {
     return ops;
   }
-  const added = listFieldOps(field).filter((op) => {
-    if (!isLiteralOp(field, op)) {
-      return false;
-    }
-    return ops.includes(op === "in_period" ? "between" : "in");
-  });
-  return FILTER_OPS.filter((op) => ops.includes(op) || added.includes(op));
+  return listFieldFilterOps(def, key).filter((op) =>
+    ops.includes(isLiteralOp(field, op) ? "between" : op),
+  );
+}
+
+// A user's filter takes an operator its filter offers, or the one a group of its field opens with.
+function isUserFilter(def: BaseGridDef, filter: Filter): boolean {
+  const field = getField(def, filter.field);
+  return (
+    field === null ||
+    listFieldFilterOps(def, filter.field).includes(filter.op) ||
+    listFieldGroupOps(def, filter.field).includes(filter.op)
+  );
 }
 
 function withLiteralOps(
@@ -244,7 +239,9 @@ export function withLiteralCapabilities(
 ): DataSourceCapabilities {
   return withLiteralOps(def, {
     ...capabilities,
-    allows: (query) => capabilities.allows(toLiteralQuery(def, query, null)),
+    allows: (query) =>
+      query.filters.every((filter) => isUserFilter(def, filter)) &&
+      capabilities.allows(toLiteralQuery(def, query, null)),
   });
 }
 

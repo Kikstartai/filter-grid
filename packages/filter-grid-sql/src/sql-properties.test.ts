@@ -2,11 +2,10 @@ import { describe, expect, test } from "bun:test";
 import fc from "fast-check";
 
 import {
-  DATE_PRESETS,
+  BUILT_IN_PERIODS,
   FILTER_MAX,
   getField,
   getFilterValueType,
-  listCountedFacetFields,
   listFixedValues,
   listGridCapabilities,
   normalizeQuery,
@@ -28,7 +27,6 @@ import {
 import { TEST_DEF } from "./sql-def.fixture.ts";
 import {
   buildCountSql,
-  buildFacetSql,
   buildGroupSql,
   buildPageSql,
   buildTotalSql,
@@ -139,8 +137,8 @@ function arbitraryFilterOf(
       );
     case "period":
       return fc
-        .constantFrom(...DATE_PRESETS)
-        .map((preset) => ({ field: key, op: "in_period", preset }) as Filter);
+        .constantFrom(...BUILT_IN_PERIODS)
+        .map((period) => ({ field: key, op: "in_period", period }) as Filter);
     case "blank":
       return fc.constant({ field: key, op } as Filter);
   }
@@ -218,18 +216,14 @@ const arbitraryRow = fc.record(
 interface Paged {
   query: QueryState;
   row: GridRow;
-  facet: string;
 }
 
 const arbitraryPaged: fc.Arbitrary<Paged> = fc.record({
   query: arbitraryQuery,
   row: arbitraryRow,
-  facet: fc.constantFrom(
-    ...listCountedFacetFields(TEST_DEF).map((field) => field.key),
-  ),
 });
 
-function listStatements({ query, row, facet }: Paged): SqlQuery[] {
+function listStatements({ query, row }: Paged): SqlQuery[] {
   const literal = toLiteralQuery(TEST_DEF, query, null);
   const next = { ...literal, cursor: toNextCursor(TEST_DEF, literal, row) };
   return [
@@ -237,7 +231,6 @@ function listStatements({ query, row, facet }: Paged): SqlQuery[] {
     buildPageSql(TEST_DEF, next, 10),
     buildCountSql(TEST_DEF, literal),
     buildTotalSql(TEST_DEF, literal),
-    buildFacetSql(TEST_DEF, literal, facet),
     ...(literal.group.length > 0 ? [buildGroupSql(TEST_DEF, literal)] : []),
   ];
 }

@@ -12,6 +12,10 @@ import {
 } from "@kikstart/filter-grid-react/ui";
 
 import { CardColumnsControl } from "@/lib/card-columns-control";
+import { CardDefProvider } from "@/lib/demo-card";
+
+import { STOREFRONT_GRID_DEF } from "../storefront-grid-def";
+import { ProductCard } from "./product-card";
 
 export function StorefrontList() {
   const [columns, setColumns] = useState(4);
@@ -26,11 +30,13 @@ export function StorefrontList() {
       <div className="workspace-body">
         <FilterSidebarLayout>
           <FilterPills activeOnly />
-          <PagedList
-            titleField="name"
-            badgeField="category"
-            maxColumns={columns}
-          />
+          <CardDefProvider def={STOREFRONT_GRID_DEF}>
+            <PagedList
+              titleField="name"
+              card={ProductCard}
+              maxColumns={columns}
+            />
+          </CardDefProvider>
         </FilterSidebarLayout>
       </div>
     </FilterSidebar>

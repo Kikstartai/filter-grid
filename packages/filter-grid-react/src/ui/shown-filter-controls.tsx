@@ -45,7 +45,7 @@ export function ShownFilterRemove({
 }
 
 interface AddFilterMenuProps {
-  parked: GridFilter[];
+  hidden: GridFilter[];
   reason: string | null;
   onAdd: (key: string) => void;
   part: string;
@@ -54,7 +54,7 @@ interface AddFilterMenuProps {
 }
 
 export function AddFilterMenu({
-  parked,
+  hidden,
   reason,
   onAdd,
   part,
@@ -62,7 +62,7 @@ export function AddFilterMenu({
   shortcut,
 }: AddFilterMenuProps) {
   const format = useFormat();
-  if (parked.length === 0) {
+  if (hidden.length === 0) {
     return null;
   }
   return (
@@ -79,7 +79,7 @@ export function AddFilterMenu({
         <bdi>{format("add-filter")}</bdi>
       </MenuTrigger>
       <MenuContent align="start" data-part={menuPart}>
-        {parked.map((filter) => (
+        {hidden.map((filter) => (
           <MenuItem
             key={filter.field}
             value={filter.field}

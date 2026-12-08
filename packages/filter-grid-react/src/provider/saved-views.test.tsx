@@ -21,11 +21,7 @@ import {
   type FilterGridState,
 } from "./filter-grid-context.tsx";
 import { StaticFilterGridProvider } from "./filter-grid-provider.tsx";
-import {
-  matchAppliedView,
-  navigateToUrl,
-  readViewSnapshot,
-} from "./saved-view-actions.ts";
+import { matchAppliedView, readViewSnapshot } from "./saved-view-actions.ts";
 import { encodeStore, readUrlState } from "@kikstart/filter-grid";
 import { createUrlSync } from "@kikstart/filter-grid";
 
@@ -416,7 +412,8 @@ describe("preset views", () => {
       await matchAppliedView(state.query, state.columns, state.views);
       expect(state.views.getState().applied).toBeNull();
       const sync = createUrlSync(state.query, () => undefined);
-      await navigateToUrl(sync, state.query, state.columns, state.views, url);
+      expect(sync.navigate(url)).toBe(true);
+      await matchAppliedView(state.query, state.columns, state.views);
       expect(state.views.getState().applied).toEqual(expected);
     }
   });

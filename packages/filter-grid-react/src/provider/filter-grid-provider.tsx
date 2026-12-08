@@ -64,7 +64,6 @@ import {
 import {
   createSavedViewActions,
   matchAppliedView,
-  navigateToUrl,
 } from "./saved-view-actions.ts";
 import { ignoreFailure } from "../ui/ignore-failure.ts";
 import {
@@ -306,9 +305,12 @@ function useGridSession(
   return { value, sync };
 }
 
+// A navigation that moves the query lands on another entry, so the applied view follows it.
 function navigateSession({ sync, value }: GridSession, queryString: string) {
-  const { query, columns, views } = value.state;
-  navigateToUrl(sync, query, columns, views, queryString).catch(ignoreFailure);
+  if (sync.navigate(queryString)) {
+    const { query, columns, views } = value.state;
+    matchAppliedView(query, columns, views).catch(ignoreFailure);
+  }
 }
 
 function useSavedViewsRestore({ value }: GridSession): void {
@@ -334,8 +336,9 @@ export function FilterGridProvider(props: FilterGridProviderProps) {
 
   // A layout effect runs before any child's effect, so a child that acts on mount finds the real address in the store, not the server's.
   useLayoutEffect(() => {
-    navigateSession(session, url.read());
-    const stopSync = session.sync.start();
+    const { sync } = session;
+    sync.navigate(url.read());
+    const stopSync = sync.start();
     const stopUrl = url.subscribe(() => navigateSession(session, url.read()));
     return () => {
       stopUrl();

@@ -14,7 +14,6 @@ import {
   validateViewName,
   type AppliedView,
   type QueryStore,
-  type UrlSync,
   type ViewNameProblem,
   type ViewSnapshot,
 } from "@kikstart/filter-grid";
@@ -81,19 +80,6 @@ export async function matchAppliedView(
   await restoreStores(columns, views);
   if (preset === null && views.getState().applied === null) {
     views.setApplied(getMatchingSavedView(query, columns, views));
-  }
-}
-
-// The URL may reach the store before or after the saved views are restored, so every arrival that moves the query matches the applied view again.
-export async function navigateToUrl(
-  sync: UrlSync,
-  query: QueryStore,
-  columns: ColumnStore,
-  views: SavedViewStore,
-  queryString: string,
-): Promise<void> {
-  if (sync.navigate(queryString)) {
-    await matchAppliedView(query, columns, views);
   }
 }
 

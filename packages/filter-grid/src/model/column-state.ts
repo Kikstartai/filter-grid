@@ -233,6 +233,7 @@ export function createColumnStore(
 ): ColumnStore {
   const store = createStore(defaultColumns(fields));
   let restored = false;
+  let restoring: Promise<void> | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
   const set = (next: ColumnState[]) => {
     store.set(next);
@@ -251,15 +252,23 @@ export function createColumnStore(
     getColumns: store.get,
     subscribe: store.subscribe,
     setColumns: set,
-    restore: async () => {
-      if (restored) {
-        return;
-      }
-      const stored = normalizeColumns(fields, await persistence.load());
-      restored = true;
-      if (stored) {
-        set(stored);
-      }
+    restore: () => {
+      restoring ??= Promise.resolve()
+        .then(persistence.load)
+        .then(
+          (loaded) => {
+            restored = true;
+            const stored = normalizeColumns(fields, loaded);
+            if (stored) {
+              set(stored);
+            }
+          },
+          (error: unknown) => {
+            restoring = null;
+            throw error;
+          },
+        );
+      return restoring;
     },
   };
 }

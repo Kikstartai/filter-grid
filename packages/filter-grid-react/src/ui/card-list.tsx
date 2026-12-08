@@ -290,13 +290,24 @@ interface CardLineProps {
   features: CardFeatures;
 }
 
+function readLineKey(
+  rows: GridRow[],
+  line: number,
+  columns: number,
+  keyField: string | undefined,
+): string {
+  const row = rows[line * columns];
+  return row ? readRowKey({ key: keyField }, row) : String(line);
+}
+
 function CardLine(props: CardLineProps) {
   const { virtual, line, start, columns, keyField } = props;
   const first = line * columns;
   const rows = props.rows.slice(first, first + columns);
   return (
     <div
-      ref={(el) => virtual.measure(line, el)}
+      // The ref reads the column count, so a line kept across a column change is measured again under the virtualizer's new key.
+      ref={(el) => (columns > 0 ? virtual.measure(line, el) : undefined)}
       className="qg-card-line"
       data-line={line}
       style={{
@@ -463,7 +474,7 @@ export function CardList(host: CardListProps) {
         <div style={{ position: "relative", height: size }}>
           {items.map((item) => (
             <CardLine
-              key={item.key}
+              key={readLineKey(rows, item.index, columns, keyField)}
               virtual={virtual}
               line={item.index}
               start={item.start}

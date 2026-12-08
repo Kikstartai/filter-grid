@@ -1479,7 +1479,7 @@
   overflow-y: auto;
 }
 
-:where(.qg-popover-filter) :where(.qg-choice-list) {
+:where(.qg-choice-list, .qg-periods) {
   padding: 0;
   border-style: none;
   background: none;

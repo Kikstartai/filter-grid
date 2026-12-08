@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import { STOREFRONT_PAGE_SIZE as PAGE } from "../src/core/storefront/storefront-grid-def";
 
@@ -18,6 +18,33 @@ const addFilter = (page: Page) =>
   pills(page).locator("[data-part=add-filter-trigger]");
 const inPanel = (page: Page, selector: string) =>
   filterPanel(page).locator(selector);
+
+// Every box drawn with a border of its own inside the container's border: a filter control already sits in one.
+function listInnerBorders(container: Locator): Promise<string[]> {
+  return container.evaluate((root) => {
+    const outer = root.getBoundingClientRect();
+    return [...root.querySelectorAll("*")]
+      .filter((element) => {
+        const box = element.getBoundingClientRect();
+        const style = getComputedStyle(element);
+        const bordered = ["Top", "Right", "Bottom", "Left"].some(
+          (side) =>
+            style.getPropertyValue(`border-${side.toLowerCase()}-style`) !==
+              "none" &&
+            parseFloat(
+              style.getPropertyValue(`border-${side.toLowerCase()}-width`),
+            ) > 0,
+        );
+        return (
+          bordered &&
+          box.height > 40 &&
+          box.top >= outer.top &&
+          box.bottom <= outer.bottom
+        );
+      })
+      .map((element) => element.className || element.tagName);
+  });
+}
 
 function isAssigneeRead(url: string): boolean {
   return new URL(url).pathname.endsWith("/order_assignees");
@@ -159,9 +186,38 @@ test.describe("the filter overhaul's journeys on /orders", () => {
       .first();
     await expect(first).toHaveText("Filter");
     await first.click();
-    const list = page.locator(".qg-popover-filter .qg-choice-list");
-    await expect(list).toBeVisible();
-    await expect(list).toHaveCSS("border-top-style", "none");
+    const popover = page.locator(".qg-popover-filter");
+    await expect(popover.locator(".qg-choice-list")).toBeVisible();
+    expect(await listInnerBorders(popover)).toEqual([]);
+    await page.keyboard.press("Escape");
+    await page.locator('[data-header-menu="created_at"]').click();
+    await page
+      .locator('[data-part=header-menu] [data-header-menu-item="filter"]')
+      .click();
+    await expect(popover.locator(".qg-periods")).toBeVisible();
+    expect(await listInnerBorders(popover)).toEqual([]);
+  });
+
+  test("no filter popover draws a bordered list inside its own border: choice, period or lookup", async ({
+    page,
+  }) => {
+    await openGrid(page, "/orders");
+    for (const field of ["status_code", "created_at", "assignee"]) {
+      await addFilter(page).click();
+      await page.locator(`[data-add-filter=${field}]`).click();
+      await expect(filterPanel(page)).toBeVisible();
+      if (field === "assignee") {
+        await inPanel(page, '[data-filter="assignee"]').click();
+        await expect(page.locator('[role="option"]').first()).toBeVisible();
+      }
+      expect({
+        field,
+        boxes: await listInnerBorders(page.locator(".qg-popover-filter")),
+      }).toEqual({ field, boxes: [] });
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("Escape");
+      await expect(filterPanel(page)).toHaveCount(0);
+    }
   });
 });
 
@@ -179,4 +235,35 @@ test("journey 6: /storefront has no facet strip, reaches categories through Add 
   await expect(items).toHaveCount(PAGE);
   await page.getByRole("link", { name: "Load more" }).click();
   await expect(items).toHaveCount(2 * PAGE);
+});
+
+test("the storefront sidebar's Category list draws no border inside its section", async ({
+  page,
+}) => {
+  await open(page, "/storefront");
+  await page.locator("[data-part=sidebar-add]:visible").click();
+  await page.locator("[data-add-filter=category]").click();
+  const section = page.locator(
+    "[data-part=filter-sidebar] [data-section=category]",
+  );
+  await expect(section.locator(".qg-choice-list")).toBeVisible();
+  expect(await listInnerBorders(section)).toEqual([]);
+});
+
+test.describe("at phone width", () => {
+  test.use({ viewport: { width: 375, height: 760 } });
+
+  test("the storefront drawer's Category list draws no border inside its section", async ({
+    page,
+  }) => {
+    await open(page, "/storefront");
+    await page.locator("[data-part=filter-sidebar-trigger]:visible").click();
+    await page.locator("[data-part=sidebar-add]:visible").click();
+    await page.locator("[data-add-filter=category]").click();
+    const section = page.locator(
+      "[data-part=filter-sidebar] [data-section=category]",
+    );
+    await expect(section.locator(".qg-choice-list")).toBeVisible();
+    expect(await listInnerBorders(section)).toEqual([]);
+  });
 });

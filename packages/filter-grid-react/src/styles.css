@@ -439,7 +439,10 @@
   justify-content: flex-start;
   min-inline-size: 0;
   block-size: auto;
-  padding: 0;
+  margin-block: -2px;
+  margin-inline-start: calc(var(--ui-spacing) * -1);
+  padding-block: 2px;
+  padding-inline: var(--ui-spacing);
   border: 0;
   background: transparent;
   color: inherit;

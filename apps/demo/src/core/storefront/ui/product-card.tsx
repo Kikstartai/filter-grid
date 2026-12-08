@@ -2,15 +2,13 @@
 
 import type { GridCardProps } from "@kikstart/filter-grid-react/ui";
 
-import { CardPair, CardTag, CardText } from "@/lib/demo-card";
+import { CardPair, CardPill, CardTag, CardText } from "@/lib/demo-card";
 
 export function ProductCard({ row, title }: GridCardProps) {
   return (
     <div className="demo-card" data-product-card={String(row.id)}>
       <div className="demo-card-head">
-        <span className="demo-card-eyebrow">
-          <CardText field="category" row={row} />
-        </span>
+        <CardPill field="category" row={row} />
         <CardTag field="in_stock" row={row} />
       </div>
       <div className="demo-card-main">

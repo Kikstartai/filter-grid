@@ -1,7 +1,7 @@
 import { expect, test } from "./fixtures";
 
 const items = "[data-part=paged-items] > li";
-const titles = `${items} .qg-card-title`;
+const titles = `${items} .demo-card-primary`;
 const loadMore = "[data-load-more]";
 
 test.describe("without script", () => {
@@ -99,15 +99,14 @@ test("a category keeps every page filtered through the GET route, with no server
   await lighting.click();
   await expect(lighting).toHaveAttribute("aria-selected", "true");
   await expect(page).toHaveURL(/f\.category\.in=lighting/);
-  await expect(page.locator(`${items} .qg-badge`).first()).toHaveAttribute(
-    "data-value",
-    "lighting",
-  );
+  await expect(
+    page.locator(`${items} [data-card-field=category]`).first(),
+  ).toHaveAttribute("data-value", "lighting");
   await expect(page.locator(items)).toHaveCount(24);
   await page.getByRole("link", { name: "Load more" }).click();
   await expect(page.locator(items)).toHaveCount(48);
   const badges = await page
-    .locator(`${items} .qg-badge`)
+    .locator(`${items} [data-card-field=category]`)
     .evaluateAll((elements) =>
       elements.map((element) => element.getAttribute("data-value")),
     );
@@ -258,9 +257,9 @@ test.describe("the filter sidebar", () => {
       .locator('[data-filter="category"] [data-option="kitchen"]')
       .click();
     await expect(page).toHaveURL(/f\.category\.in=kitchen/);
-    await expect(page.locator(`${items} .qg-badge`).first()).toHaveText(
-      "Kitchen",
-    );
+    await expect(
+      page.locator(`${items} [data-card-field=category]`).first(),
+    ).toHaveText("Kitchen");
     await page.locator('[data-filter="price.max"]').click();
     await page.keyboard.press("PageDown");
     await page.keyboard.press("PageDown");

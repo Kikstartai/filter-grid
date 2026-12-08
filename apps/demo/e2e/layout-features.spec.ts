@@ -176,10 +176,7 @@ test.describe("row features in the lanes", () => {
     if (!start || !end) {
       throw new Error("the cards have no box");
     }
-    await page.mouse.move(
-      start.x + start.width / 2,
-      start.y + start.height - 10,
-    );
+    await page.mouse.move(start.x + start.width / 2, start.y + 6);
     await page.mouse.down();
     await page.mouse.move(end.x + end.width / 2, end.y + 10, { steps: 8 });
     await page.mouse.up();

@@ -18,7 +18,9 @@ import {
   listTotalFields,
   resolveMaxValues,
   type BaseFieldDef,
+  type BaseGridDef,
 } from "./grid-def.ts";
+import type { PresetViewDef } from "./preset-views.ts";
 import { validateGridDef } from "./grid-def-validate.ts";
 import { getWideField } from "./query.fixture.ts";
 
@@ -242,6 +244,89 @@ describe("the row panel's sections", () => {
       expect(problem).toEqual({
         code: "invalid_panel_field",
         params: { grid: "things", field },
+      });
+    }
+  });
+
+  test("a preset view whose query the def offers is accepted", () => {
+    const views: PresetViewDef[] = [
+      {
+        id: "open",
+        label: "Open",
+        filters: [{ field: "status", op: "in", values: ["open"] }],
+      },
+      {
+        id: "big",
+        label: "Big",
+        filters: [{ field: "total", op: "gte", value: "100" }],
+        sort: [{ field: "total", direction: "desc" }],
+        search: "abc",
+      },
+    ];
+    expect(validateGridDef({ ...TEST_DEF, views })).toBeNull();
+  });
+
+  test("a preset view with a blank or repeated id, a blank label, or a query the def does not offer is refused as invalid_view", () => {
+    const open: PresetViewDef = { id: "open", label: "Open" };
+    const narrow: BaseGridDef = {
+      ...TEST_DEF,
+      filters: ["status"],
+      sorts: ["created_at"],
+      groups: [],
+    };
+    const cases: [BaseGridDef, PresetViewDef[], string][] = [
+      [TEST_DEF, [{ id: " ", label: "Blank" }], "Blank"],
+      [TEST_DEF, [open, { id: "open", label: "Again" }], "Again"],
+      [TEST_DEF, [{ id: "x", label: "" }], "x"],
+      [
+        narrow,
+        [
+          {
+            id: "region",
+            label: "Region",
+            filters: [{ field: "region", op: "in", values: ["north"] }],
+          },
+        ],
+        "Region",
+      ],
+      [
+        narrow,
+        [
+          {
+            id: "sort",
+            label: "By total",
+            sort: [{ field: "total", direction: "asc" }],
+          },
+        ],
+        "By total",
+      ],
+      [
+        TEST_DEF,
+        [
+          {
+            id: "bad",
+            label: "Bad",
+            filters: [{ field: "total", op: "gte", value: "lots" }],
+          },
+        ],
+        "Bad",
+      ],
+      [
+        TEST_DEF,
+        [
+          {
+            id: "missing",
+            label: "Missing",
+            filters: [{ field: "missing", op: "eq", value: "1" }],
+          },
+        ],
+        "Missing",
+      ],
+    ];
+    for (const [def, views, view] of cases) {
+      expect(validateGridDef({ ...def, views })).toEqual({
+        code: "invalid_view",
+        params: { grid: "things", view },
       });
     }
   });

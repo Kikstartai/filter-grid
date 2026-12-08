@@ -1153,6 +1153,15 @@
   display: inline-flex;
   align-items: center;
   gap: calc(var(--ui-spacing) * 1.5);
+  max-inline-size: 100%;
+}
+
+:where(.qg-saved-views-trigger, .qg-saved-view-apply) {
+  block-size: auto;
+  min-block-size: calc(var(--ui-spacing) * 8);
+  padding-block: calc(var(--ui-spacing) * 1);
+  text-align: start;
+  white-space: normal;
 }
 
 :where(.qg-saved-views-applied) {

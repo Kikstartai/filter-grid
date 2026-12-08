@@ -296,3 +296,44 @@ for (const path of [
       .toBeLessThanOrEqual(0);
   });
 }
+
+async function tabTo(page: Page, selector: string) {
+  for (let presses = 0; presses < 80; presses += 1) {
+    const there = await page.evaluate(
+      (wanted) => document.activeElement?.matches(wanted) ?? false,
+      selector,
+    );
+    if (there) {
+      return;
+    }
+    await page.keyboard.press("Tab");
+  }
+  throw new Error(`Tab never reached ${selector}`);
+}
+
+test("journey 6: by keyboard on a phone, Views opens and Large orders applies with its label whole", async ({
+  page,
+}) => {
+  await openList(page, "/orders");
+  const trigger = page.locator("[data-part=saved-views-trigger]");
+  await tabTo(page, "[data-part=saved-views-trigger]");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("[data-part=saved-views]")).toBeVisible();
+  const large = '[data-preset-view="Large orders"] [data-preset-apply]';
+  await tabTo(page, large);
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/f\.total\.gte=50000/);
+  await expect(page.locator(large)).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(large)).toBeFocused();
+  await expect(trigger.locator("[data-view-applied]")).toHaveText(
+    "Large orders",
+  );
+  const clipped = await trigger.evaluate(
+    (element) => element.scrollWidth > element.clientWidth + 1,
+  );
+  expect(clipped).toBe(false);
+  const box = await trigger.boundingBox();
+  expect(box?.x ?? -1).toBeGreaterThanOrEqual(0);
+  expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(376);
+  await expectNoSidewaysScroll(page);
+});

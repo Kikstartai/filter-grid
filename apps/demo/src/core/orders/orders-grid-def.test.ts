@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { listGridFilters } from "@kikstart/filter-grid";
+import { listGridFilters, validateGridDef } from "@kikstart/filter-grid";
 
 import { ORDERS_GRID_DEF } from "./orders-grid-def";
 
@@ -21,5 +21,13 @@ describe("orders grid def", () => {
     for (const filter of listGridFilters(ORDERS_GRID_DEF)) {
       expect(keys.has(filter.field)).toBe(true);
     }
+  });
+
+  test("the def, its preset views included, passes validation", () => {
+    expect(ORDERS_GRID_DEF.views.map((view) => view.label)).toEqual([
+      "Unassigned",
+      "Large orders",
+    ]);
+    expect(validateGridDef(ORDERS_GRID_DEF)).toBeNull();
   });
 });

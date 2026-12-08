@@ -50,7 +50,7 @@ What filter-grid does for a user, one sentence per feature, in the order AG Grid
 
 - **Status bar.** The table reports the rows loaded and any load error, and the count of matching rows sits wherever the application places it.
 - **CSV export.** Export downloads the whole filtered, sorted result in the visible columns as a spreadsheet-safe CSV file, not just the rows loaded.
-- **Grid state and saved views.** Filters, search, sort, grouping, layout and the open row live in the URL, so a link shares the grid as it is and Back undoes the last change, and users can save, rename and reapply named views.
+- **Grid state and saved views.** Filters, search, sort, grouping, layout and the open row live in the URL, so a link shares the grid as it is and Back undoes the last change, and users can save, rename and reapply named views. A grid def can also list preset views (`views`: a label with filters, sort and search) as plain data, shown read-only above the user's own.
 - **Keyboard navigation and accessibility.** Every cell, menu, move and resize works from the keyboard, a range of cells copies as tab-separated text, and controls are labelled for screen readers, an unavailable one saying why.
 - **Localisation and RTL.** Every sentence comes from one replaceable message catalogue with English built in, numbers, money and dates follow the application's locale and currency, and the grid mirrors on a right-to-left page.
 - **Theming.** The grid takes its look from UI SDK's design tokens, so dark mode and a restyle come from repointing them, with stable `qg-` classes for anything more.

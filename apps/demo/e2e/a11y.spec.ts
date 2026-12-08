@@ -62,6 +62,25 @@ test("an open column header menu has no serious accessibility violations", async
   await expectAccessible(page, "[data-part=header-menu]");
 });
 
+test("the open Views panel with an applied preset has no serious accessibility violations", async ({
+  page,
+}) => {
+  await openGrid(page, "/orders");
+  await page.locator("[data-part=saved-views-trigger]").click();
+  const apply = page.locator(
+    '[data-preset-view="Large orders"] [data-preset-apply]',
+  );
+  await apply.click();
+  await expect(apply).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    page.getByRole("list", { name: "Preset views" }).getByRole("button", {
+      name: "Large orders",
+      pressed: true,
+    }),
+  ).toBeVisible();
+  await expectAccessible(page, "[data-part=saved-views]");
+});
+
 test("Edit mode has no serious accessibility violations", async ({ page }) => {
   await openGrid(page, "/editing");
   await page.locator("[data-edit-start]").click();

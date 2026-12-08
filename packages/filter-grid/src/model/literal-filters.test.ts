@@ -29,7 +29,8 @@ import {
   defaultQuery,
   listAvailability,
 } from "./query-actions.ts";
-import { toLiteralQuery, withLiteralFilters } from "./literal-filters.ts";
+import { toLiteralQuery } from "./literal-filters.ts";
+import { withLiteralFilters } from "./literal-source.ts";
 import { createQueryStore } from "./query-store.ts";
 import { decodeQuery, encodeQuery } from "./query-url.ts";
 import { addDays, getZoneDay, toZoneStart } from "./time-zone.ts";

@@ -17,6 +17,7 @@ export interface Language {
   layouts: Record<LayoutOption["layout"], string>;
   fields: Record<string, string>;
   options: Record<string, Record<string, string>>;
+  views: Record<string, string>;
 }
 
 const ENGLISH: Language = {
@@ -29,6 +30,7 @@ const ENGLISH: Language = {
   layouts: { table: "Table", list: "List", board: "Board" },
   fields: {},
   options: {},
+  views: {},
 };
 
 const AFRIKAANS: Language = {
@@ -78,6 +80,9 @@ const AFRIKAANS: Language = {
       urgent: "Dringend",
     },
   },
+  views: {
+    "high-open": "Hoëprioriteit-take wat nog op werk of hersiening wag",
+  },
 };
 
 export const LANGUAGES: Language[] = [ENGLISH, AFRIKAANS];
@@ -105,6 +110,10 @@ export function localizeTasksDef(language: Language): BaseGridDef {
         ...option,
         label: language.options[field.key]?.[option.value] ?? option.label,
       })),
+    })),
+    views: TASKS_GRID_DEF.views?.map((view) => ({
+      ...view,
+      label: language.views[view.id] ?? view.label,
     })),
   };
 }

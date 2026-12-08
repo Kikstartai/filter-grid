@@ -28,7 +28,7 @@ export function normalizeViewName(name: string): string {
   return name.trim().replace(/\s+/g, " ");
 }
 
-function sameName(a: string, b: string): boolean {
+export function isSameViewName(a: string, b: string): boolean {
   return (
     normalizeViewName(a).toLowerCase() === normalizeViewName(b).toLowerCase()
   );
@@ -42,7 +42,11 @@ export function validateViewName(
   if (normalizeViewName(name) === "") {
     return "view_name_blank";
   }
-  if (views.some((view) => view.id !== exceptId && sameName(view.name, name))) {
+  if (
+    views.some(
+      (view) => view.id !== exceptId && isSameViewName(view.name, name),
+    )
+  ) {
     return "view_name_taken";
   }
   return null;

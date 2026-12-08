@@ -6,8 +6,11 @@ import {
   explainUnavailable,
   isTargetAvailable,
   getReorderField,
+  getPresetView,
   getSavedView,
+  isPresetModified,
   isViewModified,
+  listPresetViews,
   listFilterChips,
   listAvailability,
   lockAvailability,
@@ -29,7 +32,10 @@ import {
   type QueryScope,
   type QueryState,
   type ReorderMode,
+  type AppliedView,
+  type PresetViewDef,
   type SavedView,
+  type ViewSnapshot,
   type TotalState,
   type BaseFieldDef,
   type GridRow,
@@ -71,9 +77,14 @@ export interface ColumnsModel {
   store: ColumnStore;
 }
 
+export interface AppliedViewItem extends AppliedView {
+  name: string;
+}
+
 export interface SavedViewsModel {
+  presets: PresetViewDef[];
   views: SavedView[];
-  applied: SavedView | null;
+  applied: AppliedViewItem | null;
   modified: boolean;
 }
 
@@ -262,6 +273,48 @@ export function useColumns(): ColumnsModel {
   return { state, layout, store: columns };
 }
 
+type AppliedViewState = Pick<SavedViewsModel, "applied" | "modified">;
+
+const NONE_APPLIED: AppliedViewState = { applied: null, modified: false };
+
+interface ViewChoices {
+  presets: PresetViewDef[];
+  views: SavedView[];
+  applied: AppliedView | null;
+}
+
+function readAppliedView(
+  def: BaseGridDef,
+  capabilities: DataSourceCapabilities,
+  { presets, views, applied }: ViewChoices,
+  snapshot: ViewSnapshot,
+  layout: GridLayout,
+): AppliedViewState {
+  const preset =
+    applied?.type === "preset" ? getPresetView(presets, applied.id) : null;
+  if (preset) {
+    return {
+      applied: { type: "preset", id: preset.id, name: preset.label },
+      modified: isPresetModified(
+        def,
+        capabilities,
+        preset,
+        snapshot.query,
+        layout,
+      ),
+    };
+  }
+  const view =
+    applied?.type === "saved" ? getSavedView(views, applied.id) : null;
+  if (view) {
+    return {
+      applied: { type: "saved", id: view.id, name: view.name },
+      modified: isViewModified(view, snapshot),
+    };
+  }
+  return NONE_APPLIED;
+}
+
 export function useSavedViews(): SavedViewsModel {
   const { def, source } = useFilterGridMeta();
   const { views, columns } = useFilterGridState();
@@ -269,15 +322,22 @@ export function useSavedViews(): SavedViewsModel {
   const columnState = useStoreValue(columns.subscribe, columns.getColumns);
   const query = useQueryState();
   const layout = useGridLayout();
-  const applied = getSavedView(state.views, state.appliedId);
+  const { capabilities } = source;
+  const presets = listPresetViews(def, capabilities);
   const snapshot = {
-    query: encodeViewState(def, source.capabilities, query, layout),
+    query: encodeViewState(def, capabilities, query, layout),
     columns: columnState,
   };
   return {
+    presets,
     views: state.views,
-    applied,
-    modified: applied !== null && isViewModified(applied, snapshot),
+    ...readAppliedView(
+      def,
+      capabilities,
+      { presets, views: state.views, applied: state.applied },
+      snapshot,
+      layout,
+    ),
   };
 }
 

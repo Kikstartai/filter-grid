@@ -70,6 +70,7 @@ export interface FilterGridActions {
   reorderRow: (move: RowMove) => Promise<void>;
   saveView: (name: string) => Promise<ViewNameProblem | null>;
   applyView: (id: string) => Promise<void>;
+  applyPresetView: (id: string) => Promise<void>;
   renameView: (id: string, name: string) => Promise<ViewNameProblem | null>;
   deleteView: (id: string) => Promise<void>;
   saveOverView: (id: string) => Promise<void>;

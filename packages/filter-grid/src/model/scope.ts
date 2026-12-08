@@ -1,4 +1,5 @@
-import { mapSourceQueries, type DataSource } from "./data-source.ts";
+import type { DataSource } from "./data-source.ts";
+import { mapSourceQueries } from "./source-queries.ts";
 import type { Filter, QueryState } from "./query-state.ts";
 
 export interface QueryScope {

@@ -5,19 +5,20 @@ import {
   type ViewPersistence,
 } from "./saved-views.ts";
 import type { BaseFieldDef } from "./grid-def.ts";
+import { isSameAppliedView, type AppliedView } from "./preset-views.ts";
 
 import { defaultColumns, normalizeColumns } from "./column-state.ts";
 
 export interface SavedViewsState {
   views: SavedView[];
-  appliedId: string | null;
+  applied: AppliedView | null;
 }
 
 export interface SavedViewStore {
   getState: () => SavedViewsState;
   subscribe: (listener: () => void) => () => void;
-  setViews: (views: SavedView[], appliedId: string | null) => void;
-  setApplied: (appliedId: string | null) => void;
+  setViews: (views: SavedView[], applied: AppliedView | null) => void;
+  setApplied: (applied: AppliedView | null) => void;
   restore: () => Promise<void>;
 }
 
@@ -39,18 +40,18 @@ export function createSavedViewStore(
   fields: BaseFieldDef[],
   persistence: ViewPersistence,
 ): SavedViewStore {
-  const store = createStore<SavedViewsState>({ views: [], appliedId: null });
+  const store = createStore<SavedViewsState>({ views: [], applied: null });
   let restoring: Promise<void> | null = null;
   return {
     getState: store.get,
     subscribe: store.subscribe,
-    setViews: (views, appliedId) => {
-      store.set({ views, appliedId });
+    setViews: (views, applied) => {
+      store.set({ views, applied });
       void Promise.resolve(persistence.save(views)).catch(ignoreFailure);
     },
-    setApplied: (appliedId) => {
-      if (appliedId !== store.get().appliedId) {
-        store.set({ ...store.get(), appliedId });
+    setApplied: (applied) => {
+      if (!isSameAppliedView(applied, store.get().applied)) {
+        store.set({ ...store.get(), applied });
       }
     },
     restore: () => {

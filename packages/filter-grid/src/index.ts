@@ -35,8 +35,8 @@ export {
   ALL_FEATURES,
   createGridSource,
   GRID_FEATURES,
-  mapSourceQueries,
 } from "./model/data-source.ts";
+export { mapSourceQueries, type QueryMapping } from "./model/source-queries.ts";
 export type {
   DataSource,
   ExportInput,
@@ -55,7 +55,6 @@ export type {
   OptionSearch,
   RowsInput,
   PageResult,
-  QueryMapping,
   TotalAvailable,
   TotalResult,
   TotalUnavailable,
@@ -291,7 +290,8 @@ export {
   type UnavailableReason,
   validateUserQuery,
 } from "./model/query-actions.ts";
-export { toLiteralQuery, withLiteralFilters } from "./model/literal-filters.ts";
+export { toLiteralQuery } from "./model/literal-filters.ts";
+export { withLiteralFilters } from "./model/literal-source.ts";
 export {
   applyScope,
   isScopeEmpty,
@@ -316,6 +316,20 @@ export {
   type ViewPersistence,
   type ViewSnapshot,
 } from "./model/saved-views.ts";
+export {
+  encodePresetView,
+  getMatchingPreset,
+  getPresetView,
+  isPresetModified,
+  isSameAppliedView,
+  listPresetViews,
+  toPresetQuery,
+  validatePresetName,
+  validatePresetViews,
+  type AppliedView,
+  type AppliedViewType,
+  type PresetViewDef,
+} from "./model/preset-views.ts";
 export {
   createQueryStore,
   GRID_LAYOUTS,

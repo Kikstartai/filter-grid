@@ -11,11 +11,16 @@ import {
   PopoverTrigger,
 } from "@ui-sdk/react/popover";
 
-import type { ViewNameProblem } from "@kikstart/filter-grid";
+import type { PresetViewDef, ViewNameProblem } from "@kikstart/filter-grid";
 
 import { useFilterGridActions } from "../provider/filter-grid-context.tsx";
-import { useEditLock, useSavedViews } from "../provider/filter-grid-hooks.ts";
+import {
+  useEditLock,
+  useSavedViews,
+  type AppliedViewItem,
+} from "../provider/filter-grid-hooks.ts";
 import { BookmarkIcon, PencilIcon, TrashIcon } from "./icons.tsx";
+import { ignoreFailure } from "./ignore-failure.ts";
 import { useFormat, useFormatProblem } from "./messages.tsx";
 
 interface SavedViewItem {
@@ -111,6 +116,37 @@ function NameForm({
   );
 }
 
+interface ViewApplyButtonProps {
+  name: string;
+  applied: boolean;
+  applyReason: string | null;
+  onApply: () => void;
+  "data-view-apply"?: boolean;
+  "data-preset-apply"?: boolean;
+}
+
+function ViewApplyButton({
+  name,
+  applied,
+  applyReason,
+  onApply,
+  ...data
+}: ViewApplyButtonProps) {
+  return (
+    <Button
+      className="qg-saved-view-apply"
+      aria-pressed={applied}
+      aria-description={applyReason ?? undefined}
+      disabled={applyReason !== null}
+      focusableWhenDisabled
+      onClick={onApply}
+      {...data}
+    >
+      <bdi>{name}</bdi>
+    </Button>
+  );
+}
+
 interface ViewRowProps {
   view: SavedViewItem;
   applied: boolean;
@@ -152,17 +188,13 @@ function ViewRow({
   }
   return (
     <li className="qg-saved-view" data-saved-view={view.name}>
-      <Button
-        className="qg-saved-view-apply"
-        aria-pressed={applied}
-        aria-description={applyReason ?? undefined}
+      <ViewApplyButton
+        name={view.name}
+        applied={applied}
+        applyReason={applyReason}
+        onApply={() => onApply(view.id)}
         data-view-apply
-        disabled={applyReason !== null}
-        focusableWhenDisabled
-        onClick={() => onApply(view.id)}
-      >
-        <bdi>{view.name}</bdi>
-      </Button>
+      />
       <Button
         className="qg-pin"
         aria-label={format("rename-view", { name: view.name })}
@@ -183,8 +215,65 @@ function ViewRow({
   );
 }
 
+interface PresetRowProps {
+  preset: PresetViewDef;
+  applied: boolean;
+  applyReason: string | null;
+  onApply: (id: string) => void;
+}
+
+function PresetRow({ preset, applied, applyReason, onApply }: PresetRowProps) {
+  return (
+    <li className="qg-saved-view" data-preset-view={preset.label}>
+      <ViewApplyButton
+        name={preset.label}
+        applied={applied}
+        applyReason={applyReason}
+        onApply={() => onApply(preset.id)}
+        data-preset-apply
+      />
+    </li>
+  );
+}
+
+interface PresetListProps {
+  presets: PresetViewDef[];
+  appliedId: string | null;
+  applyReason: string | null;
+  onApply: (id: string) => void;
+}
+
+function PresetList({
+  presets,
+  appliedId,
+  applyReason,
+  onApply,
+}: PresetListProps) {
+  const format = useFormat();
+  if (presets.length === 0) {
+    return null;
+  }
+  return (
+    <ul
+      className="qg-saved-views-list qg-preset-views"
+      aria-label={format("preset-views")}
+    >
+      {presets.map((preset) => (
+        <PresetRow
+          key={preset.id}
+          preset={preset}
+          applied={preset.id === appliedId}
+          applyReason={applyReason}
+          onApply={onApply}
+        />
+      ))}
+    </ul>
+  );
+}
+
 interface ViewListProps {
   views: SavedViewItem[];
+  hasPresets: boolean;
   appliedId: string | null;
   applyReason: string | null;
   onApply: (id: string) => void;
@@ -194,6 +283,7 @@ interface ViewListProps {
 
 function ViewList({
   views,
+  hasPresets,
   appliedId,
   applyReason,
   onApply,
@@ -201,6 +291,9 @@ function ViewList({
   onDelete,
 }: ViewListProps) {
   const format = useFormat();
+  if (views.length === 0 && hasPresets) {
+    return null;
+  }
   if (views.length === 0) {
     return (
       <p className="qg-saved-views-empty">
@@ -209,7 +302,7 @@ function ViewList({
     );
   }
   return (
-    <ul className="qg-saved-views-list">
+    <ul className="qg-saved-views-list" aria-label={format("saved-view-list")}>
       {views.map((view) => (
         <ViewRow
           key={view.id}
@@ -226,14 +319,14 @@ function ViewList({
 }
 
 interface SaveOverProps {
-  applied: SavedViewItem | null;
+  applied: AppliedViewItem | null;
   modified: boolean;
   onSaveOver: (id: string) => void;
 }
 
 function SaveOverButton({ applied, modified, onSaveOver }: SaveOverProps) {
   const format = useFormat();
-  if (!applied || !modified) {
+  if (applied?.type !== "saved" || !modified) {
     return null;
   }
   return (
@@ -244,7 +337,7 @@ function SaveOverButton({ applied, modified, onSaveOver }: SaveOverProps) {
 }
 
 interface TriggerLabelProps {
-  applied: SavedViewItem | null;
+  applied: AppliedViewItem | null;
   modified: boolean;
 }
 
@@ -280,14 +373,63 @@ function TriggerLabel({ applied, modified }: TriggerLabelProps) {
   );
 }
 
-export function SavedViews() {
+function getAppliedId(
+  applied: AppliedViewItem | null,
+  type: AppliedViewItem["type"],
+): string | null {
+  return applied?.type === type ? applied.id : null;
+}
+
+export function SavedViewsPanel() {
   const format = useFormat();
-  const { saveView, applyView, renameView, deleteView, saveOverView } =
-    useFilterGridActions();
-  const { views, applied: appliedView, modified } = useSavedViews();
+  const {
+    saveView,
+    applyView,
+    applyPresetView,
+    renameView,
+    deleteView,
+    saveOverView,
+  } = useFilterGridActions();
+  const { presets, views, applied, modified } = useSavedViews();
   const applyReason = useEditLock();
-  const appliedId = appliedView?.id ?? null;
-  const applied = views.find((view) => view.id === appliedId) ?? null;
+  return (
+    <>
+      <PopoverTitle>
+        <bdi>{format("saved-views")}</bdi>
+      </PopoverTitle>
+      <PresetList
+        presets={presets}
+        appliedId={getAppliedId(applied, "preset")}
+        applyReason={applyReason}
+        onApply={(id) => void applyPresetView(id).catch(ignoreFailure)}
+      />
+      <ViewList
+        views={views}
+        hasPresets={presets.length > 0}
+        appliedId={getAppliedId(applied, "saved")}
+        applyReason={applyReason}
+        onApply={(id) => void applyView(id).catch(ignoreFailure)}
+        onRename={renameView}
+        onDelete={(id) => void deleteView(id).catch(ignoreFailure)}
+      />
+      <SaveOverButton
+        applied={applied}
+        modified={modified}
+        onSaveOver={(id) => void saveOverView(id).catch(ignoreFailure)}
+      />
+      <NameForm
+        className="qg-saved-views-save"
+        label={format("save-view-as")}
+        initial=""
+        submitLabel={format("save-view")}
+        onSubmit={saveView}
+      />
+    </>
+  );
+}
+
+export function SavedViews() {
+  const { applied, modified } = useSavedViews();
   return (
     <Popover>
       <PopoverTrigger
@@ -302,29 +444,7 @@ export function SavedViews() {
         align="end"
         data-part="saved-views"
       >
-        <PopoverTitle>
-          <bdi>{format("saved-views")}</bdi>
-        </PopoverTitle>
-        <ViewList
-          views={views}
-          appliedId={appliedId}
-          applyReason={applyReason}
-          onApply={(id) => void applyView(id)}
-          onRename={renameView}
-          onDelete={(id) => void deleteView(id)}
-        />
-        <SaveOverButton
-          applied={applied}
-          modified={modified}
-          onSaveOver={(id) => void saveOverView(id)}
-        />
-        <NameForm
-          className="qg-saved-views-save"
-          label={format("save-view-as")}
-          initial=""
-          submitLabel={format("save-view")}
-          onSubmit={saveView}
-        />
+        <SavedViewsPanel />
       </PopoverContent>
     </Popover>
   );

@@ -184,4 +184,25 @@ describe("column state", () => {
       false,
     );
   });
+
+  test("restores asked for together load once, and a failed load is tried again", async () => {
+    let loads = 0;
+    const store = createColumnStore(TEST_FIELDS, {
+      load: async () => {
+        loads += 1;
+        if (loads === 1) {
+          throw new Error("offline");
+        }
+        return [{ key: "name", width: 222 }];
+      },
+      save: () => undefined,
+    });
+    await expect(
+      Promise.all([store.restore(), store.restore()]),
+    ).rejects.toThrow("offline");
+    expect(loads).toBe(1);
+    await Promise.all([store.restore(), store.restore()]);
+    expect(loads).toBe(2);
+    expect(store.getColumns()[0]).toMatchObject({ key: "name", width: 222 });
+  });
 });

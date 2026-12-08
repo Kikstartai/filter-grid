@@ -64,8 +64,9 @@ import {
 } from "./filter-grid-context.tsx";
 import {
   createSavedViewActions,
-  restoreSavedViews,
+  matchAppliedView,
 } from "./saved-view-actions.ts";
+import { ignoreFailure } from "../ui/ignore-failure.ts";
 import {
   normalizeLayout,
   normalizeQueryString,
@@ -114,10 +115,6 @@ export type FilterGridProviderProps = ClientGridProps | ServerGridProps;
 export type StaticFilterGridProviderProps = FilterGridProviderProps & {
   queryString: string;
 };
-
-function ignoreFailure(): void {
-  return;
-}
 
 function completeRequired(
   props: FilterGridProviderProps,
@@ -310,11 +307,19 @@ function useGridSession(
   return { value, sync };
 }
 
+// A navigation that moves the query lands on another entry, so the applied view follows it.
+function navigateSession({ sync, value }: GridSession, queryString: string) {
+  if (sync.navigate(queryString)) {
+    const { query, columns, views } = value.state;
+    matchAppliedView(query, columns, views).catch(ignoreFailure);
+  }
+}
+
 function useSavedViewsRestore({ value }: GridSession): void {
   const { columns, views, query, sidebar, rowPanel } = value.state;
 
   useEffect(() => {
-    restoreSavedViews(query, columns, views).catch(ignoreFailure);
+    matchAppliedView(query, columns, views).catch(ignoreFailure);
     sidebar.restore().catch(ignoreFailure);
     rowPanel.restore().catch(ignoreFailure);
   }, [query, columns, views, sidebar, rowPanel]);
@@ -336,7 +341,7 @@ export function FilterGridProvider(props: FilterGridProviderProps) {
     const { sync } = session;
     sync.navigate(url.read());
     const stopSync = sync.start();
-    const stopUrl = url.subscribe(() => sync.navigate(url.read()));
+    const stopUrl = url.subscribe(() => navigateSession(session, url.read()));
     return () => {
       stopUrl();
       stopSync();
@@ -368,8 +373,8 @@ export function StaticFilterGridProvider(props: StaticFilterGridProviderProps) {
   );
   const session = useGridSession(props, source, queryString, ignoreFailure);
   useEffect(() => {
-    session.sync.navigate(queryString);
-  }, [session.sync, queryString]);
+    navigateSession(session, queryString);
+  }, [session, queryString]);
   useSavedViewsRestore(session);
 
   return (

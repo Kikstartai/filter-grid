@@ -38,6 +38,7 @@ export {
   type AvailabilityState,
   type ReorderAvailability,
   type RowSelection,
+  type AppliedViewItem,
   type SavedViewsModel,
 } from "./provider/filter-grid-hooks.ts";
 export type { GridLink, GridLinkProps } from "./ui/grid-link.tsx";

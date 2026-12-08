@@ -74,6 +74,10 @@ filter-grid composes a data grid, its filters and three layouts (table, list, bo
 - **Groups.** `GroupStore` loads the first level's headers, then one level per expanded parent, and a row store per open leaf; `toGroupLayout` and `resolveGroupMore` decide what an open group shows, in core. `BoardStore` reads every lane's first page in one `laneRows` request and every lane's count in one `laneCounts` request; each lane then pages alone.
 - **Summaries.** Count, totals and facets are one resource type; the facet store counts only the fields of mounted panels. `LabelStore` gathers unknown lookup values over one microtask and asks `options` once per field.
 - **Saved views** are a name, a query string and column state; applying one is a push. Names are unique per grid ignoring case, and the applied view reads Modified once the grid differs.
+- **Preset views** are the def's `views`: an id, a label and the query's own filters, Match any, sort (else `defaultSort`) and search, because an agent writes a grid's offering as data, and views injected through `ViewPersistence` would be per-user, renamable and deletable. `validateGridDef` refuses one as `invalid_view` by the URL reader's rule against what the def offers; a preset the source cannot answer is left out of the list.
+- **A preset is read-only.** It is never saved, renamed, deleted or saved over; "Save current view as" from one makes a saved view. Applying one is a push in the current layout and leaves the columns alone, and it reads Modified only when the query differs, because layout and column state belong to each user.
+- **The applied view** is `{ type: "preset" | "saved", id }`, so a preset never matches a saved `view-N`. On load and after Back or Forward it is the first preset, then saved view, the query matches, or none.
+- **No preset counts.** Presets show no row counts and none is hidden when empty, because that is one count request per preset (N+1); a preset adds no request.
 
 ## 4. React
 
@@ -119,6 +123,7 @@ Kikstart's grid UI is the bar this UI is measured against.
 - **Group rows are rows of cells.** A leading Group column holds the chevron, label and count, indented per level, sticky while scrolling sideways; each total's sum (only the sum) sits in its own column, as in the totals footer. The toggle is a plain `qg-group-toggle` button, stripped as the pill's are.
 - **Column floors.** A column is never narrower than its header label or a shown sum: core estimates a floor the server can draw, the grid measures a larger one after load, and resizing stops at it. The estimate stays a floor after measuring, because a column narrowing after hydration shifts the page.
 - **The column header.** A click cycles ascending, descending, default; Shift-click adds a sort. A filter icon shows only while filtered. The ⋮ menu holds the sort, filter, group, pin and hide items the def allows.
+- **View names wrap.** The Views trigger and each view's apply button (`qg-saved-views-trigger`, `qg-saved-view-apply`) drop UI SDK's fixed height and `nowrap` so a long view name wraps at its spaces, because UI SDK has no wrapping button variant and a clipped name cannot be read.
 - **Toolbar triggers.** The toolbar renders both the sidebar's panel and drawer triggers and CSS shows one, so hydration never swaps the button under focus. `ColumnsMenu` renders only in the table layout.
 
 ## Editing

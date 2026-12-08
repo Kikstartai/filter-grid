@@ -1822,8 +1822,24 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: var(--ui-spacing);
+  gap: calc(var(--ui-spacing) * 3);
   margin-inline-start: auto;
+}
+
+:where(.qg-row-panel-steps, .qg-row-panel-window) {
+  display: flex;
+  align-items: center;
+}
+
+:where(.qg-row-panel-icon) {
+  border: 0;
+  background: transparent;
+  color: var(--ui-muted-foreground);
+}
+
+:where(.qg-row-panel-icon:hover:not([data-disabled])) {
+  background: var(--ui-muted);
+  color: var(--ui-foreground);
 }
 
 :where(.qg-row-panel-edit-actions) {

@@ -1,7 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import fc from "fast-check";
 
-import { describeProblem, SourceError, toProblem } from "./problems.ts";
+import {
+  describeProblem,
+  SourceError,
+  toDatabaseProblem,
+  toProblem,
+} from "./problems.ts";
 import { FC_PARAMS, FC_TIMEOUT } from "./query.fixture.ts";
 
 const arbitraryWord = fc.stringMatching(/^[a-z_]{1,10}$/);
@@ -47,5 +52,19 @@ describe("a problem", () => {
       "too_many_values field=tags max=3",
     );
     expect(describeProblem("request_failed", {})).toBe("request_failed");
+  });
+});
+
+describe("a Postgres code as a problem", () => {
+  test("a statement timeout is query_timeout unless the request was dropped, a missing reference is not_an_option, and anything else is no problem", () => {
+    expect(toDatabaseProblem({ code: "57014" }, false)?.code).toBe(
+      "query_timeout",
+    );
+    expect(toDatabaseProblem({ code: "57014" }, true)).toBeNull();
+    expect(toDatabaseProblem({ code: "23503" }, false)?.code).toBe(
+      "not_an_option",
+    );
+    expect(toDatabaseProblem({ code: "23505" }, false)).toBeNull();
+    expect(toDatabaseProblem(null, false)).toBeNull();
   });
 });

@@ -57,6 +57,7 @@ export function toProblem(error: unknown): Problem {
 }
 
 export const QUERY_CANCELED = "57014";
+export const FOREIGN_KEY_VIOLATION = "23503";
 
 // Postgres cancels with one code whether the request was dropped or the statement timeout fired; only a dropped request has an aborted signal.
 export function toDatabaseProblem(
@@ -64,7 +65,10 @@ export function toDatabaseProblem(
   aborted: boolean,
 ): SourceError | null {
   const code = (error as { code?: unknown } | null)?.code;
-  return code === QUERY_CANCELED && !aborted
-    ? new SourceError("query_timeout")
+  if (code === QUERY_CANCELED && !aborted) {
+    return new SourceError("query_timeout");
+  }
+  return code === FOREIGN_KEY_VIOLATION
+    ? new SourceError("not_an_option")
     : null;
 }

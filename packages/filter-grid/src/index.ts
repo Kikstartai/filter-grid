@@ -263,6 +263,7 @@ export { sameJson } from "./model/load.ts";
 export {
   describeProblem,
   isProblem,
+  FOREIGN_KEY_VIOLATION,
   QUERY_CANCELED,
   SourceError,
   toProblem,

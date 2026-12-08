@@ -16,7 +16,7 @@ DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'orders_assignee_fkey') THEN
     ALTER TABLE orders ADD CONSTRAINT orders_assignee_fkey
-      FOREIGN KEY (assignee) REFERENCES assignees (id);
+      FOREIGN KEY (assignee) REFERENCES assignees (id) NOT VALID;
   END IF;
 END $$;
 

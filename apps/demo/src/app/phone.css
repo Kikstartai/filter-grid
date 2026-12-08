@@ -5,8 +5,7 @@
       "note note" auto
       "tools tools" auto
       "body body" minmax(0, 1fr)
-      "total total" auto
-      "foot foot" auto
+      "total foot" auto
       / minmax(0, 1fr) auto;
     padding: 10px 12px;
   }
@@ -141,10 +140,8 @@
   }
 
   .workspace-total .qg-total:not([data-total="unavailable"]) {
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     min-width: 0;
-    overflow-x: auto;
-    scrollbar-width: none;
     white-space: nowrap;
   }
 

@@ -43,6 +43,7 @@ export interface PagedListProps {
   cells?: GridCells;
   titleField: string;
   badgeField?: string;
+  maxColumns?: number;
 }
 
 interface PagedCardProps {
@@ -142,7 +143,23 @@ function toNextHref({
   )}`;
 }
 
-export function PagedList({ titleField, badgeField, cells }: PagedListProps) {
+function toItemsStyle(maxColumns: number | undefined) {
+  if (maxColumns === undefined || !Number.isFinite(maxColumns)) {
+    return undefined;
+  }
+  const columns = Math.max(1, Math.floor(maxColumns));
+  const track = `calc((100% - ${columns - 1} * var(--ui-spacing) * 2) / ${columns})`;
+  return {
+    gridTemplateColumns: `repeat(auto-fill, minmax(min(100%, max(16rem, ${track})), 1fr))`,
+  };
+}
+
+export function PagedList({
+  titleField,
+  badgeField,
+  maxColumns,
+  cells,
+}: PagedListProps) {
   const { def, urlPrefix } = useFilterGridMeta();
   const { loadMore } = useFilterGridActions();
   const formatGridProblem = useFormatGridProblem();
@@ -174,7 +191,11 @@ export function PagedList({ titleField, badgeField, cells }: PagedListProps) {
         />
         <FeedError rows={rows} error={feed.error} />
       </div>
-      <ul className="qg-paged-items" data-part="paged-items">
+      <ul
+        className="qg-paged-items"
+        data-part="paged-items"
+        style={toItemsStyle(maxColumns)}
+      >
         {rows.map((row) => (
           <li key={readRowKey({ key: keyField }, row)}>
             <PagedCard

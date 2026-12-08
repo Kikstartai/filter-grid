@@ -99,7 +99,7 @@ filter-grid composes a data grid, its filters and three layouts (table, list, bo
 - **The table.** `DataGrid` is a compound (`Root`, `Toolbar`, `Status`, `ColumnsMenu`, `Selection`, `Body`, `Totals`) over one virtual list. Cells render as plain elements under a row part; an application's cell comes from `cells`, never the def.
 - **Manual-order handle.** Pressed under another sort, it switches to manual order and loads one first page; it never pages on to find the row.
 - **Selection** is core's `SelectionStore` for every layout. Everything matching is selected as the query, never as ids.
-- **List and board.** `CardList` fits one to four cards per row; its `card` replaces the card body and must render `title`, the row's open element. `StatusBoard` holds lanes with drag and keyboard moves and a count per lane.
+- **List and board.** `CardList` fits one to four cards per row, and the server-rendered `PagedList` fills its row with cards of at least 16rem; `maxColumns` caps the cards per row in both; its `card` replaces the card body and must render `title`, the row's open element. `StatusBoard` holds lanes with drag and keyboard moves and a count per lane.
 - **Layout switch.** `LayoutSwitch`'s `onLayoutChange` reports only a layout the user picks there, so Back, a shared link or a saved view never overwrites a remembered layout.
 - **Row open and actions** work alike on all three layouts: Enter opens, Shift+F10 or the menu key opens actions, one Menu per layout.
 

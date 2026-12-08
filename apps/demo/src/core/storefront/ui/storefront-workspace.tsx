@@ -1,16 +1,8 @@
-import {
-  FilterPills,
-  FilterSidebar,
-  FilterSidebarLayout,
-  FilterSidebarToggle,
-  PagedList,
-  SortMenu,
-} from "@kikstart/filter-grid-react/ui";
-
 import { ByKikstart, SiteBrand } from "@/lib/site-brand";
 
 import { StorefrontProvider } from "../storefront-provider";
 import { readFirstStorefrontPage } from "../storefront-server";
+import { StorefrontList } from "./storefront-list";
 
 interface StorefrontWorkspaceProps {
   queryString: string;
@@ -33,18 +25,7 @@ export async function StorefrontWorkspace({
         route.
       </p>
       <StorefrontProvider queryString={queryString} initialPage={page}>
-        <FilterSidebar>
-          <div className="workspace-tools">
-            <FilterSidebarToggle />
-            <SortMenu />
-          </div>
-          <div className="workspace-body">
-            <FilterSidebarLayout>
-              <FilterPills activeOnly />
-              <PagedList titleField="name" badgeField="category" />
-            </FilterSidebarLayout>
-          </div>
-        </FilterSidebar>
+        <StorefrontList />
       </StorefrontProvider>
       <footer className="workspace-foot">
         <ByKikstart />

@@ -175,11 +175,12 @@ pre {
 .workspace {
   display: grid;
   grid-template:
-    "head tools tools" auto
-    "note note note" auto
-    "body body body" minmax(0, 1fr)
-    "total total foot" auto
-    / auto minmax(0, 1fr) auto;
+    "head head" auto
+    "note note" auto
+    "tools tools" auto
+    "body body" minmax(0, 1fr)
+    "total foot" auto
+    / minmax(0, 1fr) auto;
   box-sizing: border-box;
   height: 100dvh;
   padding: 14px 16px;
@@ -211,7 +212,7 @@ pre {
 
 .workspace-tools {
   grid-area: tools;
-  padding-inline-start: 16px;
+  margin-top: 10px;
 }
 
 .workspace-head h1 {
@@ -316,8 +317,8 @@ pre {
   .workspace {
     grid-template:
       "head" auto
-      "tools" auto
       "note" auto
+      "tools" auto
       "body" minmax(0, 1fr)
       "total" auto
       "foot" auto
@@ -327,11 +328,6 @@ pre {
   .workspace-head,
   .workspace-tools {
     flex-wrap: wrap;
-  }
-
-  .workspace-tools {
-    margin-top: 10px;
-    padding-inline-start: 0;
   }
 
   .workspace-foot {

@@ -10,7 +10,11 @@ import { PagedList } from "./paged-list.tsx";
 
 const server = createMemorySource(TEST_GRID_DEF, TEST_ROWS);
 
-function renderPage(queryString: string, nextCursor: string | null) {
+function renderPage(
+  queryString: string,
+  nextCursor: string | null,
+  maxColumns?: number,
+) {
   return renderToStaticMarkup(
     <FilterGridProvider
       def={TEST_GRID_DEF}
@@ -21,7 +25,11 @@ function renderPage(queryString: string, nextCursor: string | null) {
       urlPrefix="shop"
       columnPersistence={NO_PERSISTENCE}
     >
-      <PagedList titleField="name" badgeField="status" />
+      <PagedList
+        titleField="name"
+        badgeField="status"
+        maxColumns={maxColumns}
+      />
     </FilterGridProvider>,
   );
 }
@@ -40,5 +48,12 @@ describe("the paged list on the server", () => {
 
   test("the last page has no next link", () => {
     expect(renderPage("", null)).not.toContain('rel="next"');
+  });
+
+  test("maxColumns caps the cards in a row, and without it the cards fill the row", () => {
+    expect(renderPage("", null, 3)).toContain(
+      "calc((100% - 2 * var(--ui-spacing) * 2) / 3)",
+    );
+    expect(renderPage("", null)).not.toContain("grid-template-columns");
   });
 });

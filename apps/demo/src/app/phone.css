@@ -2,8 +2,8 @@
   .workspace {
     grid-template:
       "head head" auto
-      "tools tools" auto
       "note note" auto
+      "tools tools" auto
       "body body" minmax(0, 1fr)
       "total foot" auto
       / minmax(0, 1fr) auto;

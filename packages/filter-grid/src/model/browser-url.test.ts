@@ -19,6 +19,8 @@ class FakeWindow implements UrlWindow {
   entries: Entry[];
   at = 0;
   writes: string[] = [];
+  depth = 0;
+  writeDepths: number[] = [];
   navigation: EventTarget | undefined = new EventTarget();
   private popTarget = new EventTarget();
 
@@ -34,14 +36,26 @@ class FakeWindow implements UrlWindow {
   history = {
     pushState: (_data: unknown, _unused: string, url: string) => {
       this.writes.push(`push ${url}`);
-      this.go({ url }, "push");
+      this.inCall(() => this.go({ url }, "push"));
     },
     replaceState: (_data: unknown, _unused: string, url: string) => {
       this.writes.push(`replace ${url}`);
-      this.entries[this.at] = { url };
-      this.emit("replace");
+      this.inCall(() => {
+        this.entries[this.at] = { url };
+        this.emit("replace");
+      });
     },
   };
+
+  inCall(run: () => void) {
+    this.writeDepths.push(this.depth);
+    this.depth += 1;
+    try {
+      run();
+    } finally {
+      this.depth -= 1;
+    }
+  }
 
   go(entry: Entry, navigationType: "push") {
     this.entries = [...this.entries.slice(0, this.at + 1), entry];
@@ -75,12 +89,20 @@ function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function settle(): Promise<void> {
+  return new Promise((resolve) => queueMicrotask(resolve));
+}
+
 function setup(start: string, prefix = "") {
   const view = new FakeWindow(start);
   const url = createBrowserUrl(CAPABILITIES, prefix, () => view);
   const seen: string[] = [];
-  const stop = url.subscribe(() => seen.push(url.read()));
-  return { view, url, seen, stop };
+  const changeDepths: number[] = [];
+  const stop = url.subscribe(() => {
+    seen.push(url.read());
+    changeDepths.push(view.depth);
+  });
+  return { view, url, seen, changeDepths, stop };
 }
 
 describe("the browser URL", () => {
@@ -133,22 +155,24 @@ describe("the browser URL", () => {
     expect(seen.at(-1)).toBe("");
   });
 
-  test("another script's pushState keeps the grid's keys, and a waiting replace lands on the new entry", () => {
+  test("another script's pushState keeps the grid's keys, and a waiting replace lands on the new entry", async () => {
     const { view, url, seen } = setup("/orders?f.status.in=open");
     url.write({ "f.status.in": ["open"], q: "a" }, "replace");
     url.write({ "f.status.in": ["open"], q: "ab" }, "replace");
     view.go({ url: "/orders?f.status.in=open&q=a&panel=help" }, "push");
+    await settle();
     expect(view.location.search).toBe("?panel=help&f.status.in=open&q=ab");
     expect(seen.at(-1)).toBe("f.status.in=open&q=ab");
   });
 
-  test("a change of pathname is not the grid's navigation", () => {
+  test("a change of pathname is not the grid's navigation", async () => {
     const { view, seen } = setup("/orders?q=a");
     view.go({ url: "/tasks?q=b" }, "push");
+    await settle();
     expect(seen).toEqual([]);
   });
 
-  test("without the Navigation API it follows popstate", () => {
+  test("without the Navigation API it follows popstate", async () => {
     const view = new FakeWindow("/?q=a");
     view.navigation = undefined;
     const url = createBrowserUrl(CAPABILITIES, "", () => view);
@@ -157,7 +181,72 @@ describe("the browser URL", () => {
     url.write({ q: "b" }, "push");
     expect(url.read()).toBe("q=b");
     view.back();
+    await settle();
     expect(seen).toEqual(["q=a"]);
+  });
+
+  test("another writer's history call gets no write and no change from the grid until it returns", async () => {
+    const { view, url, seen, changeDepths } = setup("/orders");
+    url.write({ q: "a" }, "replace");
+    url.write({ q: "ab" }, "replace");
+    view.writes = [];
+    view.writeDepths = [];
+    view.history.replaceState(null, "", "/orders?q=a&router=1");
+    expect(view.writes).toEqual(["replace /orders?q=a&router=1"]);
+    expect(seen).toEqual([]);
+    await settle();
+    expect(view.writes).toEqual([
+      "replace /orders?q=a&router=1",
+      "replace /orders?router=1&q=ab",
+    ]);
+    expect(view.writeDepths).toEqual([0, 0]);
+    expect(changeDepths.every((depth) => depth === 0)).toBe(true);
+    expect(seen.at(-1)).toBe("q=ab");
+  });
+
+  test("a burst of entry changes is answered once", async () => {
+    const { view, url, seen } = setup("/");
+    url.write({ q: "a" }, "push");
+    await settle();
+    seen.length = 0;
+    view.back();
+    view.go({ url: "/?panel=help" }, "push");
+    view.history.replaceState(null, "", "/?panel=help&router=1");
+    await settle();
+    expect(seen).toEqual([""]);
+  });
+
+  test("a push after Back in the same burst carries a waiting replace", async () => {
+    const { view, url, seen } = setup("/");
+    url.write({ q: "a" }, "push");
+    url.write({ q: "ab" }, "replace");
+    url.write({ q: "abc" }, "replace");
+    view.back();
+    view.go({ url: "/?panel=help" }, "push");
+    await settle();
+    expect(view.location.search).toBe("?panel=help&q=abc");
+    expect(seen.at(-1)).toBe("q=abc");
+  });
+
+  test("a replace after Back in the same burst does not bring a waiting replace back", async () => {
+    const { view, url, seen } = setup("/");
+    url.write({ q: "a" }, "push");
+    url.write({ q: "ab" }, "replace");
+    url.write({ q: "abc" }, "replace");
+    view.back();
+    view.history.replaceState(null, "", "/?router=1");
+    await settle();
+    await wait(REPLACE_THROTTLE_MS + 50);
+    expect(view.location.search).toBe("?router=1");
+    expect(seen.at(-1)).toBe("");
+  });
+
+  test("unsubscribing with an entry change queued answers nothing afterwards", async () => {
+    const { view, seen, stop } = setup("/?q=a");
+    view.go({ url: "/?q=b" }, "push");
+    stop();
+    await settle();
+    expect(seen).toEqual([]);
   });
 
   test("a pending replace dies with the subscription", async () => {

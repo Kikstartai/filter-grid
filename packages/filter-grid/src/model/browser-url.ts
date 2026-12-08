@@ -86,13 +86,22 @@ export function createBrowserUrl(
       const pathname = view.location.pathname;
       // A router may write the address of a client navigation only after the page's first render, so the address is read again once the grid listens.
       snapshot = readOwn();
-      const listener = (event?: EntryChange) => {
+      let queued = false;
+      let landedByTraverse = false;
+      let stopped = false;
+      const handle = () => {
+        queued = false;
+        const dropPending = landedByTraverse;
+        landedByTraverse = false;
+        if (stopped) {
+          return;
+        }
         if (view.location.pathname !== pathname) {
           pending = null;
           return;
         }
-        // Back and Forward leave the entry a throttled search was meant for; any other navigation is a new entry that should carry it.
-        if (!event || event.navigationType === "traverse") {
+        // Back and Forward leave the entry a throttled search was meant for, unless a later push in the burst made a new entry that should carry it.
+        if (dropPending) {
           pending = null;
         } else {
           flush();
@@ -100,8 +109,21 @@ export function createBrowserUrl(
         snapshot = readOwn();
         onChange();
       };
+      // The entry changes inside another writer's history call (Next's router writes from an insertion effect), so the grid answers only after that call returns.
+      const listener = (event?: EntryChange) => {
+        if (!event || event.navigationType === "traverse") {
+          landedByTraverse = true;
+        } else if (event.navigationType === "push") {
+          landedByTraverse = false;
+        }
+        if (!queued) {
+          queued = true;
+          queueMicrotask(handle);
+        }
+      };
       const onPop = () => listener();
       const stop = () => {
+        stopped = true;
         pending = null;
         if (timer) {
           clearTimeout(timer);

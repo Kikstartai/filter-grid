@@ -1,6 +1,6 @@
 # filter-grid
 
-A bun workspace of four published packages and one demo. The README holds the usage and the decisions; `docs/DESIGN.md` holds the current design.
+A bun workspace of four published packages and one demo. The README holds the usage; `docs/DESIGN.md` holds the current design and its decisions.
 
 One framework-free core, one package per UI framework (`filter-grid-react`), one source package per backend (`filter-grid-sql`, `filter-grid-postgrest`). A new framework or backend is a new package, never code in core or in another package.
 

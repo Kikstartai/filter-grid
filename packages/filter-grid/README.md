@@ -45,6 +45,6 @@ const page = await source.fetchPage(
 - **Stores.** `createQueryStore` holds the query, the layout (`table`, `list`, `board`) and history; `createRowStore`, the count, total, facet and label stores, `createGroupStore` and `createBoardStore` follow it and call the source. A refused first page keeps the rows already shown.
 - **Codes, never sentences.** Problems and reasons are codes with params; the words are the UI's, in [`@kikstart/filter-grid-react`](https://www.npmjs.com/package/@kikstart/filter-grid-react).
 
-The full documentation and the design are in the [repository README](https://github.com/Kikstartai/query-grid#readme). The four packages are released together at the same version.
+The usage is in the [repository README](https://github.com/Kikstartai/query-grid#readme) and the design in [`docs/DESIGN.md`](https://github.com/Kikstartai/query-grid/blob/main/docs/DESIGN.md). The four packages are released together at the same version.
 
 MIT licensed.

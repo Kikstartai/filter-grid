@@ -144,8 +144,8 @@ import { useStoreValue } from "./use-store-value.ts";
 import { useVirtualItems } from "./use-virtual-items.ts";
 import {
   columnStyle,
-  handleDisplay,
   HEADER_CELL_STYLE,
+  readColumnVariable,
   resolveColumnsEnd,
   SELECT_COLUMN_WIDTH,
   STICKY_CELL_STYLE,
@@ -401,7 +401,7 @@ function CellHandle({ rail, column, col, row, reachable }: CellHandleProps) {
   if (!layout.paint) {
     return <ReorderHandle rail={rail} row={row} reachable={reachable} />;
   }
-  const display = handleDisplay(column.field.key, layout.paint);
+  const display = readColumnVariable(layout.paint, column.field.key, "g");
   if (col !== 0) {
     return (
       <span className="qg-reorder-handle" aria-hidden style={{ display }} />
@@ -542,12 +542,11 @@ function CellBody({ edit, column, row, opens, index }: CellBodyProps) {
 interface CellValueProps extends CellBodyProps {
   col: number;
   reachable: boolean;
-  handled: boolean;
+  rail: RailHandle | null;
 }
 
-function CellValue({ col, reachable, handled, ...body }: CellValueProps) {
-  const { rail } = useDataGrid();
-  if (!rail || !handled) {
+function CellValue({ col, reachable, rail, ...body }: CellValueProps) {
+  if (!rail) {
     return <CellBody {...body} />;
   }
   return (
@@ -650,7 +649,7 @@ function CellList({ view, row, index, columns, edit }: CellListProps) {
             <CellValue
               col={col}
               reachable={reachable}
-              handled={handled}
+              rail={handled ? rail : null}
               edit={cellEdit}
               column={column}
               row={resolveCellRow(column, row, edit, cellEdit)}

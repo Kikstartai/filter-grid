@@ -112,10 +112,7 @@ export function columnStyle(
     };
   }
   const read = (name: ColumnVariable) =>
-    readVariable(
-      paint,
-      PERSISTED_LAYOUT.columnVariable(paint.prefix, column.field.key, name),
-    );
+    readColumnVariable(paint, column.field.key, name);
   return {
     flexShrink: 0,
     boxSizing: "border-box",
@@ -145,16 +142,17 @@ export function hiddenTotalDisplay(
   if (!paint) {
     return "flex";
   }
-  return readVariable(
-    paint,
-    PERSISTED_LAYOUT.columnVariable(paint.prefix, key, "h"),
-  );
+  return readColumnVariable(paint, key, "h");
 }
 
-export function handleDisplay(key: string, paint: LayoutPaint): string {
+export function readColumnVariable(
+  paint: LayoutPaint,
+  key: string,
+  name: ColumnVariable,
+): string {
   return readVariable(
     paint,
-    PERSISTED_LAYOUT.columnVariable(paint.prefix, key, "g"),
+    PERSISTED_LAYOUT.columnVariable(paint.prefix, key, name),
   );
 }
 

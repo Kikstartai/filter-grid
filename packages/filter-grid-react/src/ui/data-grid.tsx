@@ -1646,7 +1646,11 @@ function DataGridStatus() {
                 pages={props.pages}
                 error={props.error}
               />
-              <FeedError rows={rows} error={props.error} />
+              <FeedError
+                rows={rows}
+                error={props.error}
+                onRetry={props.onRetry}
+              />
               <FeedProgress />
               <ReorderError />
             </span>

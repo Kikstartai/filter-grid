@@ -424,7 +424,7 @@ export function CardList(host: CardListProps) {
           pages={props.pages}
           error={props.error}
         />
-        <FeedError rows={rows} error={props.error} />
+        <FeedError rows={rows} error={props.error} onRetry={props.onRetry} />
       </div>
       <PickerSelectionBar
         picker={picker}

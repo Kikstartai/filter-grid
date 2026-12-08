@@ -43,8 +43,9 @@ export function resolveDropIndex(
   if (count === 0) {
     return 0;
   }
-  const lifted = items.find((item) => item.index === moving)?.size ?? 0;
-  const held = size ?? lifted;
+  const slot = items.find((item) => item.index === moving)?.size;
+  const held = size ?? slot ?? 0;
+  const lifted = slot ?? held;
   const clamp = (index: number) => Math.max(0, Math.min(count - 1, index));
   let after = -1;
   for (const item of items) {
@@ -379,14 +380,13 @@ export const board = definePrimitive({
         },
         pointerdown: (event, { el, api, key }) => {
           if (
-            event.target instanceof Element &&
-            event.target.closest(CARD_CONTROL)
+            (event.target instanceof Element &&
+              event.target.closest(CARD_CONTROL)) ||
+            !el
           ) {
             return;
           }
-          if (el) {
-            api.watchDrag(event, key, el);
-          }
+          api.watchDrag(event, key, el);
           api.transfer.pointerdown(event, key);
         },
       },

@@ -82,6 +82,20 @@ describe("the board's drop index", () => {
     }
   });
 
+  test("reads a moving card scrolled out above the window as lifted out by its own height", () => {
+    const below = MIXED.map((item) => ({
+      ...item,
+      index: item.index + 6,
+      start: item.start + 500,
+    }));
+    const moving = { index: 5, start: 400, size: 100 };
+    for (const offset of [420, 530, 600, 700, 900]) {
+      expect(resolveDropIndex(below, offset, 20, 5, 8, 100)).toBe(
+        resolveDropIndex([moving, ...below], offset, 20, 5, 8, 100),
+      );
+    }
+  });
+
   test("a card dropped on an equal neighbour's middle takes its place, down or up, by half a card", () => {
     const EQUAL = [0, 1, 2, 3].map((index) => ({
       index,

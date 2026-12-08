@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { mapSourceQueries } from "./data-source.ts";
+import { mapSourceQueries } from "./source-queries.ts";
 import {
   listGridEditableFields,
   sameCellValue,

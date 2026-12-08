@@ -11,7 +11,8 @@ import type {
 import type { Filter, QueryState } from "./query-state.ts";
 import { createTestSource } from "./grid-def.fixture.ts";
 import { listGridCapabilities } from "./capabilities.ts";
-import { toLiteralQuery, withLiteralFilters } from "./literal-filters.ts";
+import { toLiteralQuery } from "./literal-filters.ts";
+import { withLiteralFilters } from "./literal-source.ts";
 import { createMemoryDataSource } from "./memory-source.fixture.ts";
 import {
   BETWEEN_OPS,

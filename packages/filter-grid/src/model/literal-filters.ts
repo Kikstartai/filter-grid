@@ -2,7 +2,6 @@ import {
   listGridCapabilities,
   type DataSourceCapabilities,
 } from "./capabilities.ts";
-import { mapSourceQueries, type DataSource } from "./data-source.ts";
 import { resolvePresetDays } from "./date-presets.ts";
 import { expandNoneOf } from "./filter-values.ts";
 import { getField, type BaseFieldDef, type BaseGridDef } from "./grid-def.ts";
@@ -22,7 +21,6 @@ import {
   addDays,
   getZoneDay,
   isDay,
-  resolveTimeZone,
   toZoneStart,
   toZoneTime,
 } from "./time-zone.ts";
@@ -156,14 +154,14 @@ function resolveFilter(
   return resolveDayFilter(resolveWallTimes(filter, edges), edges);
 }
 
-function hasLiteralFilter(def: BaseGridDef, query: QueryState): boolean {
+export function hasLiteralFilter(def: BaseGridDef, query: QueryState): boolean {
   return query.filters.some((filter) => {
     const field = getField(def, filter.field);
     return field !== null && needsRewrite(field, filter);
   });
 }
 
-function rewriteFilters(
+export function rewriteFilters(
   def: BaseGridDef,
   query: QueryState,
   now: Date,
@@ -206,36 +204,6 @@ export function toLiteralQuery(
     : resolveFilters(def, query, now, timeZone);
 }
 
-interface Resolved {
-  filters: Filter[];
-  day: string;
-  query: QueryState;
-}
-
-function createResolver(
-  def: BaseGridDef,
-  timeZone: string,
-): (query: QueryState) => QueryState {
-  let last: Resolved | null = null;
-  return (query) => {
-    const seen = last !== null && last.filters === query.filters;
-    if (!seen && !hasLiteralFilter(def, query)) {
-      return query;
-    }
-    const at = new Date();
-    const day = getZoneDay(at, timeZone);
-    if (last === null || !seen || last.day !== day) {
-      last = {
-        filters: query.filters,
-        day,
-        query: rewriteFilters(def, query, at, timeZone),
-      };
-    }
-    const { filters } = last.query;
-    return filters === query.filters ? query : { ...query, filters };
-  };
-}
-
 function listLiteralOps(
   def: BaseGridDef,
   key: string,
@@ -254,7 +222,7 @@ function listLiteralOps(
   return FILTER_OPS.filter((op) => ops.includes(op) || added.includes(op));
 }
 
-function withLiteralOps(
+export function withLiteralOps(
   def: BaseGridDef,
   capabilities: DataSourceCapabilities,
 ): DataSourceCapabilities {
@@ -276,16 +244,4 @@ export function listUserCapabilities(def: BaseGridDef): DataSourceCapabilities {
     ...capabilities,
     allows: (query) => capabilities.allows(toLiteralQuery(def, query, null)),
   });
-}
-
-export function withLiteralFilters(
-  def: BaseGridDef,
-  source: DataSource,
-  timeZone?: string,
-): DataSource {
-  const mapped = mapSourceQueries(source, {
-    fetch: createResolver(def, resolveTimeZone(timeZone)),
-    check: (query) => toLiteralQuery(def, query, null),
-  });
-  return { ...mapped, capabilities: withLiteralOps(def, mapped.capabilities) };
 }

@@ -1,10 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
-import {
-  createGridSource,
-  mapSourceQueries,
-  type DataSource,
-} from "./data-source.ts";
+import { createGridSource, type DataSource } from "./data-source.ts";
+import { mapSourceQueries } from "./source-queries.ts";
 import { isProblem, toProblem } from "./problems.ts";
 import { createTestSource, TEST_DEF } from "./grid-def.fixture.ts";
 import { createMemoryDataSource } from "./memory-source.fixture.ts";

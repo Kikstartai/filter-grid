@@ -92,7 +92,7 @@ test("resize by keyboard, and it persists", async ({ page }) => {
     )
     .toBe(340);
   await page.reload();
-  await expect(loaded(page)).toBeVisible();
+  await expect(loaded(page)).toBeAttached();
   await expectWidth(page, "customer_name", 340);
   expect(await width(page, ".qg-cell[data-field=customer_name]")).toBe(340);
 });
@@ -133,9 +133,8 @@ test("virtualised scroll and keyset paging", async ({ page }) => {
       String(page_ * 500),
     );
   }
-  await expect(loaded(page)).toHaveText(
-    /^6\s500 rows loaded in 13 keyset pages$/,
-  );
+  await expect(loaded(page)).toHaveAttribute("data-value", "6500");
+  await expect(loaded(page)).toHaveAttribute("data-pages", "13");
   const mounted = Number(
     await page.locator("[data-part=grid-rows]").getAttribute("data-mounted"),
   );
@@ -301,7 +300,7 @@ test("pin and visibility survive a reload, and Reset restores the def", async ({
     )
     .toMatch(/"key":"customer_name"[^}]*"pinned":true/);
   await page.reload();
-  await expect(loaded(page)).toBeVisible();
+  await expect(loaded(page)).toBeAttached();
   await expectPinned();
   await page.locator("[data-part=columns-menu-trigger]").click();
   await page.locator("[data-columns-reset]").click();

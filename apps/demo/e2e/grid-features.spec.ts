@@ -215,9 +215,12 @@ test.describe("selection for bulk actions", () => {
     );
     await page.locator("[data-bulk-action]").click();
     await page.locator("[data-bulk-archive]").click();
-    await expect(note(page)).toHaveText(
-      'Archived every row matching "f.region.in=gauteng"',
+    const demo = page.locator("[data-demo-action]");
+    await expect(demo).toContainText("This is a demo action");
+    await expect(demo).toContainText(
+      'every row matching "f.region.in=gauteng"',
     );
+    await demo.getByRole("button", { name: "OK" }).click();
     await expect(bar).toBeHidden();
     expect(counted).toEqual([]);
   });
@@ -268,7 +271,10 @@ test.describe("selection for bulk actions", () => {
     await expect(page.locator("[data-select-matching]")).toHaveCount(0);
     await page.locator("[data-bulk-action]").click();
     await page.locator("[data-bulk-archive]").click();
-    await expect(note(page)).toHaveText("Archived 400 rows by id");
+    const demo = page.locator("[data-demo-action]");
+    await expect(demo).toContainText("This is a demo action");
+    await expect(demo).toContainText("400 rows by id");
+    await demo.getByRole("button", { name: "OK" }).click();
     await expect(page.locator("[data-part=grid-selection]")).toBeHidden();
   });
 });

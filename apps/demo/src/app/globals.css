@@ -238,13 +238,6 @@ pre {
   flex: 1;
 }
 
-.workspace-note {
-  grid-area: note;
-  margin: 10px 0 0;
-  color: var(--ui-muted-foreground);
-  font-size: 13px;
-}
-
 .workspace-body {
   display: flex;
   flex-direction: column;
@@ -471,11 +464,6 @@ pre {
   box-sizing: border-box;
   height: 100dvh;
   padding: 16px;
-}
-
-.part-intro {
-  margin: 0;
-  color: var(--muted-foreground);
 }
 
 .part-readout {

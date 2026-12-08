@@ -23,7 +23,6 @@ import {
 } from "@kikstart/filter-grid";
 import {
   formatMessage,
-  formatLoaded,
   formatRows,
   type Format,
   type PartialMessages,
@@ -250,7 +249,7 @@ describe("each component mounts inside the provider", () => {
     expect(html).toContain('data-part="grid"');
     expect(html).toContain('role="grid"');
     expect(html).toContain('data-header="status"');
-    expect(html).toContain("6 rows loaded");
+    expect(html).toContain('data-status="loaded" data-value="6"');
     expect(html).toContain("end of results");
     expect(html).toContain('aria-label="Select all loaded rows"');
   });
@@ -265,7 +264,7 @@ describe("each component mounts inside the provider", () => {
       </DataGrid.Root>,
     );
     expect(html).toContain('role="grid"');
-    expect(html).toContain("6 rows loaded");
+    expect(html).toContain('data-status="loaded" data-value="6"');
     expect(html).not.toContain("columns-menu-trigger");
     expect(html.indexOf('data-part="grid-scroller"')).toBeLessThan(
       html.indexOf('data-part="grid-status"'),
@@ -338,7 +337,7 @@ describe("each component mounts inside the provider", () => {
       <CardList titleField="number" badgeField="status" />,
     );
     expect(html).toContain('data-part="list"');
-    expect(html).toContain("6 rows loaded");
+    expect(html).toContain('data-status="loaded" data-value="6"');
   });
 
   test("CardList renders a field through its cell in the title, the badge and the body", async () => {
@@ -879,12 +878,6 @@ describe("messages", () => {
     expect(formatRows(formatIn("en"), 1)).toBe("1 row");
     expect(formatRows(formatIn("en"), 0)).toBe("0 rows");
     expect(formatRows(formatIn("de-DE"), 620000)).toBe("620.000 rows");
-    expect(formatLoaded(formatIn("en"), 500, 1)).toBe(
-      "500 rows loaded in 1 keyset page",
-    );
-    expect(formatLoaded(formatIn("de-DE"), 2000, 1200)).toBe(
-      "2.000 rows loaded in 1.200 keyset pages",
-    );
     const welsh = formatIn("cy", {
       rows: "{count, plural, two {two} few {few} other {other}}",
     });

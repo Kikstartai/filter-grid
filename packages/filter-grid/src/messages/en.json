@@ -2,8 +2,6 @@
   "loading": "Loading…",
   "no-rows": "No rows match.",
   "rows": "{count, plural, one {# row} other {# rows}}",
-  "loaded": "{rows} loaded",
-  "loaded-in-pages": "{rows} loaded in {pages, plural, one {# keyset page} other {# keyset pages}}",
   "layout": "Layout",
   "count-unavailable": "Count unavailable",
   "counting": "Counting…",

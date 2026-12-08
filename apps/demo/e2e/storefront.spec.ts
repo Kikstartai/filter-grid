@@ -79,9 +79,8 @@ function isRowsRead(url: string): boolean {
 async function expectStatusAgrees(page: import("@playwright/test").Page) {
   const shown = await page.locator(items).count();
   const pages = Math.ceil(shown / PAGE);
-  await expect(loaded(page)).toHaveText(
-    `${shown} rows loaded in ${pages} keyset ${pages === 1 ? "page" : "pages"}`,
-  );
+  await expect(loaded(page)).toHaveAttribute("data-value", String(shown));
+  await expect(loaded(page)).toHaveAttribute("data-pages", String(pages));
 }
 
 test("with script, scrolling the wheel to the bottom appends the next page from the GET route, with no click, server action or Data API request", async ({
@@ -92,7 +91,8 @@ test("with script, scrolling the wheel to the bottom appends the next page from 
   await page.goto("/storefront");
   await page.waitForLoadState("networkidle");
   await expect(page.locator(items)).toHaveCount(PAGE);
-  await expect(loaded(page)).toHaveText("48 rows loaded in 1 keyset page");
+  await expect(loaded(page)).toHaveAttribute("data-value", "48");
+  await expect(loaded(page)).toHaveAttribute("data-pages", "1");
   expect(requests.filter(isRowsRead)).toEqual([]);
   const reads = page.waitForRequest(
     (request) => request.method() === "GET" && isRowsRead(request.url()),
@@ -145,7 +145,7 @@ test("two categories restart the list at their first page, and scrolling appends
   await option("kitchen").click();
   await expect(option("kitchen")).toHaveAttribute("aria-selected", "true");
   await expect(page).toHaveURL(/f.category.in=/);
-  await expect(loaded(page)).toHaveText(/ 1 keyset page$/);
+  await expect(loaded(page)).toHaveAttribute("data-pages", "1");
   await expect(page.locator(items)).toHaveCount(PAGE);
   await scrollToEnd(page);
   await expect(page.locator(items)).toHaveCount(2 * PAGE);

@@ -1,3 +1,4 @@
+import type { PresetViewDef } from "./preset-views.ts";
 import type { FilterOp } from "./operators.ts";
 
 export const FIELD_TYPES = [
@@ -122,6 +123,7 @@ export interface BaseGridDef<F extends BaseFieldDef = BaseFieldDef> {
   searchFields?: string[];
   reorderField?: string;
   key?: string;
+  views?: PresetViewDef[];
 }
 
 export function listPanelSections<F extends BaseFieldDef>(

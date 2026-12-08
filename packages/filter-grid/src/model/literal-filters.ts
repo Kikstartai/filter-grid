@@ -1,4 +1,7 @@
-import type { DataSourceCapabilities } from "./capabilities.ts";
+import {
+  listGridCapabilities,
+  type DataSourceCapabilities,
+} from "./capabilities.ts";
 import { mapSourceQueries, type DataSource } from "./data-source.ts";
 import { resolvePresetDays } from "./date-presets.ts";
 import { expandNoneOf } from "./filter-values.ts";
@@ -264,6 +267,15 @@ function withLiteralOps(
       ]),
     ),
   };
+}
+
+// What a user may ask of the grid the def alone describes: its own capabilities, with the operators the browser resolves before a source sees them.
+export function listUserCapabilities(def: BaseGridDef): DataSourceCapabilities {
+  const capabilities = listGridCapabilities(def);
+  return withLiteralOps(def, {
+    ...capabilities,
+    allows: (query) => capabilities.allows(toLiteralQuery(def, query, null)),
+  });
 }
 
 export function withLiteralFilters(

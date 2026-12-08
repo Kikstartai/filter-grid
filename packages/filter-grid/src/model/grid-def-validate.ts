@@ -12,6 +12,7 @@ import {
   type FilterDef,
 } from "./grid-def.ts";
 import { isListField, resolveFilterType } from "./operators.ts";
+import { validatePresetViews } from "./preset-views.ts";
 import type { Problem } from "./problems.ts";
 
 const SEARCH_TYPES: FieldType[] = [
@@ -97,7 +98,7 @@ function findInvalidControl(def: BaseGridDef): FilterDef | undefined {
   });
 }
 
-// Every source checks its def here once, when it is made: each field key against the one rule, then the search fields, whose every word a source matches against one field at a time, by contains on text and by equality on a number, then the group fields, then the panel's fields, then each filter's control.
+// Every source checks its def here once, when it is made: each field key against the one rule, then the search fields, whose every word a source matches against one field at a time, by contains on text and by equality on a number, then the group fields, then the panel's fields, then each filter's control, then the preset views.
 export function validateGridDef(def: BaseGridDef): Problem | null {
   const named = def.fields.find((field) => !isFieldKey(field.key));
   if (named) {
@@ -134,5 +135,5 @@ export function validateGridDef(def: BaseGridDef): Problem | null {
       },
     };
   }
-  return null;
+  return validatePresetViews(def);
 }

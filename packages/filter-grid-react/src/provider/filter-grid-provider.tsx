@@ -63,6 +63,7 @@ import {
 } from "./filter-grid-context.tsx";
 import {
   createSavedViewActions,
+  matchAppliedView,
   restoreSavedViews,
 } from "./saved-view-actions.ts";
 import {
@@ -331,10 +332,15 @@ export function FilterGridProvider(props: FilterGridProviderProps) {
 
   // A layout effect runs before any child's effect, so a child that acts on mount finds the real address in the store, not the server's.
   useLayoutEffect(() => {
-    const { sync } = session;
+    const { sync, value } = session;
+    const { query, columns, views } = value.state;
     sync.navigate(url.read());
     const stopSync = sync.start();
-    const stopUrl = url.subscribe(() => sync.navigate(url.read()));
+    const stopUrl = url.subscribe(() => {
+      if (sync.navigate(url.read())) {
+        matchAppliedView(query, columns, views).catch(ignoreFailure);
+      }
+    });
     return () => {
       stopUrl();
       stopSync();

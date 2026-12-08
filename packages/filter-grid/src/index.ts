@@ -317,6 +317,19 @@ export {
   type ViewSnapshot,
 } from "./model/saved-views.ts";
 export {
+  encodePresetView,
+  getMatchingPreset,
+  getPresetView,
+  isPresetModified,
+  isSameAppliedView,
+  listPresetViews,
+  toPresetQuery,
+  validatePresetViews,
+  type AppliedView,
+  type AppliedViewType,
+  type PresetViewDef,
+} from "./model/preset-views.ts";
+export {
   createQueryStore,
   GRID_LAYOUTS,
   normalizeEdit,

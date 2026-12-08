@@ -12,7 +12,7 @@ export type UrlWriter = (values: UrlValues, history: HistoryWrite) => void;
 
 export interface UrlSync {
   start: () => () => void;
-  navigate: (queryString: string) => void;
+  navigate: (queryString: string) => boolean;
 }
 
 export function createUrlSync(
@@ -42,18 +42,20 @@ export function createUrlSync(
       const state = readUrlState(def, capabilities, next, defaultLayout);
       const target = encodeUrlState(def, capabilities, state, defaultLayout);
       if (target === known) {
-        return;
+        return false;
       }
       known = target;
-      if (target !== encode(toStoreUrlValues(query, prefix))) {
-        query.replace(
-          state.query,
-          state.layout,
-          "replace",
-          state.edit,
-          state.row,
-        );
+      if (target === encode(toStoreUrlValues(query, prefix))) {
+        return false;
       }
+      query.replace(
+        state.query,
+        state.layout,
+        "replace",
+        state.edit,
+        state.row,
+      );
+      return true;
     },
   };
 }

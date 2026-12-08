@@ -1417,7 +1417,7 @@ function useFollowOpenRow(
   rows: GridRow[],
   keyOf: (row: GridRow) => string,
 ): string | null {
-  const { query } = useFilterGridState();
+  const { query, rowPanel } = useFilterGridState();
   const { def } = useFilterGridMeta();
   const openKey = useShownOpenRowKey();
   useEffect(() => {
@@ -1431,13 +1431,17 @@ function useFollowOpenRow(
       if (!active || active.row === from) {
         return;
       }
+      // A panel holding unsaved changes keeps its row while the grid's active row moves on.
+      if (rowPanel.get().holding) {
+        return;
+      }
       from = active.row;
       const row = rows[active.row];
       if (row && !isOpenKey(def, keyOf, row, query.getOpenRow())) {
         query.setOpenRow(keyOf(row), "replace");
       }
     });
-  }, [handle, query, rows, keyOf, openKey, def]);
+  }, [handle, query, rowPanel, rows, keyOf, openKey, def]);
   useEffect(() => {
     if (openKey === null) {
       return;

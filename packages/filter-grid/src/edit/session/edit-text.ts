@@ -54,6 +54,18 @@ export function resolveUnavailableReason(
     : null;
 }
 
+export function resolveRowUnavailableReason(
+  summary: DraftSummary,
+  format: Format,
+): string | null {
+  if (summary.changes === 0) {
+    return format("edit-unavailable-nothing");
+  }
+  return summary.problems > 0
+    ? format("row-panel-unavailable-problems", { count: summary.problems })
+    : null;
+}
+
 export function describeDraft(
   text: EditText,
   field: BaseFieldDef,

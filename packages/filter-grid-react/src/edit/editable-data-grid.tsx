@@ -13,7 +13,6 @@ import {
 } from "react";
 
 import {
-  createStore,
   reloadSummaries,
   resolveEditAvailability,
   type EditAvailability,
@@ -37,6 +36,7 @@ import {
   useQueryState,
 } from "../provider/filter-grid-hooks.ts";
 import { DataGrid, type DataGridProps } from "../ui/data-grid.tsx";
+import { createLazyModule } from "./lazy-module.ts";
 import { useEditable, useEditLimit, useEditText } from "./use-edit-settings.ts";
 
 type EditingModule = typeof import("./session/index.ts");
@@ -47,14 +47,10 @@ interface OpenSession {
   parts: ReturnType<EditingModule["createGridEditParts"]>;
 }
 
-interface ModuleLoad {
-  module: EditingModule | null;
-  failed: boolean;
-}
-
 type EditModeState =
   | "unavailable"
   | "grouped"
+  | "held"
   | "read"
   | "opening"
   | "failed"
@@ -67,35 +63,9 @@ interface EditModeValue {
 
 const EditModeContext = createContext<EditModeValue | null>(null);
 
-const moduleLoad = createStore<ModuleLoad>({ module: null, failed: false });
-let loadingModule: Promise<EditingModule | null> | null = null;
-
-// A failed fetch is not kept: the next Edit press fetches again, but nothing retries on its own.
-function loadEditing(): Promise<EditingModule | null> {
-  const { module } = moduleLoad.get();
-  if (module !== null) {
-    return Promise.resolve(module);
-  }
-  loadingModule ??= import("./session/index.ts").then(
-    (loaded) => {
-      loadingModule = null;
-      moduleLoad.set({ module: loaded, failed: false });
-      return loaded;
-    },
-    () => {
-      loadingModule = null;
-      moduleLoad.set({ module: null, failed: true });
-      return null;
-    },
-  );
-  return loadingModule;
-}
-
-function preloadEditing(): void {
-  if (!moduleLoad.get().failed) {
-    void loadEditing();
-  }
-}
+const editing = createLazyModule<EditingModule>(
+  () => import("./session/index.ts"),
+);
 
 function useEditAvailability(): EditAvailability {
   const { query } = useFilterGridState();
@@ -161,6 +131,7 @@ function useGridEditing(open: OpenSession | null): GridEditing | null {
 
 interface ModeInput {
   availability: EditAvailability;
+  held: boolean;
   editing: boolean;
   open: boolean;
   failed: boolean;
@@ -174,6 +145,9 @@ function resolveModeState(input: ModeInput): EditModeState {
   if (input.open) {
     return "open";
   }
+  if (input.held) {
+    return "held";
+  }
   if (input.failed && !input.pressed) {
     return "failed";
   }
@@ -186,6 +160,9 @@ function resolveButtonTitle(
 ): string | undefined {
   if (state === "grouped") {
     return format("edit-unavailable-grouped");
+  }
+  if (state === "held") {
+    return format("edit-unavailable-row-panel");
   }
   return state === "failed" ? format("edit-load-failed") : undefined;
 }
@@ -201,12 +178,12 @@ export function EditButton() {
     <Button
       className="qg-edit-start"
       data-edit-start
-      disabled={state === "grouped" || state === "opening"}
+      disabled={state === "grouped" || state === "held" || state === "opening"}
       focusableWhenDisabled
       aria-busy={state === "opening" || undefined}
       title={resolveButtonTitle(state, format)}
-      onPointerEnter={preloadEditing}
-      onFocus={preloadEditing}
+      onPointerEnter={editing.preload}
+      onFocus={editing.preload}
       onClick={mode.start}
     >
       <PencilIcon />
@@ -266,36 +243,38 @@ export function EditableDataGrid({
   const format = useFormat();
   const { setEdit } = useFilterGridActions();
   const availability = useEditAvailability();
-  const editing = useEditMode();
+  const editMode = useEditMode();
   const { module, failed } = useStoreValue(
-    moduleLoad.subscribe,
-    moduleLoad.get,
+    editing.state.subscribe,
+    editing.state.get,
   );
   const [pressed, startTransition] = useTransition();
-  const { query } = useFilterGridState();
+  const { query, rowPanel } = useFilterGridState();
   const [discarded, setDiscarded] = useState<Discarded | null>(null);
-  const [wasEditing, setWasEditing] = useState(editing);
-  if (editing !== wasEditing) {
-    setWasEditing(editing);
-    if (editing) {
+  const [wasEditing, setWasEditing] = useState(editMode);
+  if (editMode !== wasEditing) {
+    setWasEditing(editMode);
+    if (editMode) {
       setDiscarded(null);
     }
   }
-  const open = useOpenSession(editing ? module : null, (changes) =>
+  const held = useStoreValue(rowPanel.subscribe, () => rowPanel.get().holding);
+  const open = useOpenSession(editMode ? module : null, (changes) =>
     setDiscarded({ changes, query: query.getQuery() }),
   );
   const grid = useGridEditing(open);
   const mode: EditModeValue = {
     state: resolveModeState({
       availability,
-      editing,
+      held,
+      editing: editMode,
       open: open !== null,
       failed,
       pressed,
     }),
     start: () =>
       startTransition(async () => {
-        if ((await loadEditing()) === null) {
+        if ((await editing.load()) === null) {
           announce(format("edit-load-failed"));
           return;
         }
@@ -303,10 +282,10 @@ export function EditableDataGrid({
       }),
   };
   useEffect(() => {
-    if (editing && module === null && !failed) {
-      void loadEditing();
+    if (editMode && module === null && !failed) {
+      void editing.load();
     }
-  }, [editing, module, failed]);
+  }, [editMode, module, failed]);
   return (
     <EditModeContext value={mode}>
       <div

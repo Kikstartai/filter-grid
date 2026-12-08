@@ -21,6 +21,12 @@ interface EditingQueryProviderProps {
 }
 
 const EditingSourceContext = createContext<MemoryFunctions | null>(null);
+const SaveCountContext = createContext(0);
+
+// How many saves the grid and the row panel have sent, so the page can show that a Save is one request.
+export function useSaveCount(): number {
+  return use(SaveCountContext);
+}
 
 export function useEditingSource(): MemoryFunctions {
   const source = use(EditingSourceContext);
@@ -98,17 +104,27 @@ export function EditingQueryProvider({ children }: EditingQueryProviderProps) {
       editable: EDITING_EDITABLE_FIELDS,
     }),
   );
+  const [saveCount, setSaveCount] = useState(0);
+  const [server] = useState<MemoryFunctions>(() => ({
+    ...source,
+    saveEdits: (edits) => {
+      setSaveCount((count) => count + 1);
+      return source.saveEdits(edits);
+    },
+  }));
   return (
     <EditingSourceContext value={source}>
-      <FilterGridProvider
-        locale="en-US"
-        currency="USD"
-        def={EDITING_GRID_DEF}
-        server={source}
-        editable={EDITING_EDITABLE_FIELDS}
-      >
-        {children}
-      </FilterGridProvider>
+      <SaveCountContext value={saveCount}>
+        <FilterGridProvider
+          locale="en-US"
+          currency="USD"
+          def={EDITING_GRID_DEF}
+          server={server}
+          editable={EDITING_EDITABLE_FIELDS}
+        >
+          {children}
+        </FilterGridProvider>
+      </SaveCountContext>
     </EditingSourceContext>
   );
 }

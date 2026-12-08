@@ -30,8 +30,10 @@ export function EditingWorkspace() {
       <p className="workspace-note">
         {EDITING_ROW_COUNT} rows held in the browser. Press Edit, change cells
         like a spreadsheet, then Save or Cancel: edits are drafts until Save
-        sends them all at once. Text cells edit today; the other types are
-        declared editable and stay read-only until their editors arrive.
+        sends them all at once. Click a task&apos;s title to open it in the row
+        panel, where Edit changes that one row, in the table or the list. Text
+        fields edit today; the other types are declared editable and stay
+        read-only until their editors arrive.
       </p>
       <Suspense
         fallback={

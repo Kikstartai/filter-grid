@@ -4,15 +4,23 @@ import { useState } from "react";
 
 import type { GridRow } from "@kikstart/filter-grid";
 import { useGridLayout } from "@kikstart/filter-grid-react";
-import { EditableDataGrid, EditButton } from "@kikstart/filter-grid-react/edit";
-import { DataGrid } from "@kikstart/filter-grid-react/ui";
+import {
+  EditableDataGrid,
+  EditableRowPanel,
+  EditButton,
+} from "@kikstart/filter-grid-react/edit";
+import { DataGrid, RowPanelLayout } from "@kikstart/filter-grid-react/ui";
 import { Button } from "@ui-sdk/react/button";
 import { MenuItem } from "@ui-sdk/react/menu";
 
 import { DemoCardList } from "@/lib/demo-card-list";
 
 import { TASK_FORM_MESSAGES } from "../editing-messages";
-import { changeFirstTitle, useEditingSource } from "../editing-provider";
+import {
+  changeFirstTitle,
+  useEditingSource,
+  useSaveCount,
+} from "../editing-provider";
 import { TaskForm } from "./task-form";
 
 function ChangeElsewhere() {
@@ -35,6 +43,15 @@ function ChangeElsewhere() {
   );
 }
 
+function SaveCount() {
+  const count = useSaveCount();
+  return (
+    <output className="editing-note" data-save-count={count}>
+      {count === 1 ? "1 save sent" : `${count} saves sent`}
+    </output>
+  );
+}
+
 interface OpenForm {
   row: GridRow | null;
 }
@@ -52,6 +69,7 @@ function TaskGrid() {
           {TASK_FORM_MESSAGES.newRow}
         </Button>
         <ChangeElsewhere />
+        <SaveCount />
       </div>
       {form && <TaskForm row={form.row} onClose={() => setForm(null)} />}
       <EditableDataGrid
@@ -72,6 +90,16 @@ function TaskGrid() {
 }
 
 export function EditingLayouts() {
+  return (
+    <EditableRowPanel titleField="title">
+      <RowPanelLayout>
+        <EditingLayout />
+      </RowPanelLayout>
+    </EditableRowPanel>
+  );
+}
+
+function EditingLayout() {
   const layout = useGridLayout();
   if (layout === "list") {
     return (

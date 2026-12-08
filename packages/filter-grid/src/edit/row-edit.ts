@@ -20,7 +20,11 @@ import { commitDraftText, readDraftText } from "./draft-text.ts";
 import { saveDrafts } from "./save-drafts.ts";
 import type { PromptAnswer } from "./session/leaving.ts";
 import type { HeldLeave } from "./session/session-core.ts";
-import { resolveReadOnlyReason, type EditText } from "./session/edit-text.ts";
+import {
+  resolveReadOnlyReason,
+  resolveRowUnavailableReason,
+  type EditText,
+} from "./session/edit-text.ts";
 
 export interface RowEditSettings {
   source: DataSource;
@@ -144,16 +148,8 @@ export function createRowEdit(deps: RowEditDeps): RowEdit {
     }
   };
 
-  const getUnavailableReason = () => {
-    const { format } = settings.text;
-    const summary = drafts.getSummary();
-    if (summary.changes === 0) {
-      return format("edit-unavailable-nothing");
-    }
-    return summary.problems > 0
-      ? format("row-panel-unavailable-problems", { count: summary.problems })
-      : null;
-  };
+  const getUnavailableReason = () =>
+    resolveRowUnavailableReason(drafts.getSummary(), settings.text.format);
 
   const refuse = (failures: EditFailure[]) => {
     const { format, formatProblem } = settings.text;

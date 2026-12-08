@@ -1803,6 +1803,31 @@
   overflow-wrap: anywhere;
 }
 
+:where(.qg-row-panel-edit-actions) {
+  display: flex;
+  gap: var(--ui-spacing);
+}
+
+:where(.qg-row-panel-input) {
+  inline-size: 100%;
+}
+
+:where(.qg-row-panel-field[data-read-only]) > :where(dd),
+:where(.qg-row-panel-field[data-read-only]) > :where(dt) {
+  color: var(--ui-muted-foreground);
+}
+
+:where(.qg-row-panel-field[data-edit-mark]) > :where(dd) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-spacing);
+}
+
+:where(.qg-row-panel-changed) {
+  color: var(--ui-muted-foreground);
+  font-size: calc(var(--ui-font-size) - 0.125rem);
+}
+
 :where(.qg-row-panel-note) {
   margin: 0;
   padding: calc(var(--ui-spacing) * 3);

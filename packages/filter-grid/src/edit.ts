@@ -43,6 +43,7 @@ export {
   type EditText,
   listReadOnlyReasons,
   resolveReadOnlyReason,
+  resolveRowUnavailableReason,
   resolveUnavailableReason,
 } from "./edit/session/edit-text.ts";
 export {

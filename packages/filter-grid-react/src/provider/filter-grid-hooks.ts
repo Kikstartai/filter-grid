@@ -402,14 +402,25 @@ export function useRowPanel(): RowPanelModel {
   return {
     size,
     open,
-    followRow: (key) => query.setOpenRow(key, "replace"),
-    close: () => query.setOpenRow(null, "push"),
+    followRow: (key) => rowPanel.leave(() => query.setOpenRow(key, "replace")),
+    close: () => rowPanel.leave(() => query.setOpenRow(null, "push")),
     setWidth: rowPanel.setWidth,
     setExpanded: rowPanel.setExpanded,
   };
 }
 
-// While a row panel is mounted it is where every layout opens a row; otherwise the application's own handler is.
+// The grid's Edit mode hides a mounted panel and keeps its row in the URL, so the two kinds of editing never run at once.
+export function useRowPanelShown(): boolean {
+  const { rowPanel, query } = useFilterGridState();
+  const mounted = useStoreValue(
+    rowPanel.subscribe,
+    () => rowPanel.get().mounted > 0,
+  );
+  const editing = useStoreValue(query.subscribe, query.getEdit);
+  return mounted && !editing;
+}
+
+// While a row panel is shown it is where every layout opens a row; otherwise the application's own handler is.
 export function useRowOpener(
   onRowOpen: ((row: GridRow) => void) | undefined,
 ): ((row: GridRow) => void) | undefined {
@@ -419,34 +430,33 @@ export function useRowOpener(
     rowPanel.subscribe,
     () => rowPanel.get().mounted > 0,
   );
+  const shown = useRowPanelShown();
   if (!mounted) {
     return onRowOpen;
   }
-  return (row) => query.setOpenRow(readRowKey(def, row), "push");
+  if (!shown) {
+    return undefined;
+  }
+  return (row) =>
+    rowPanel.leave(() => query.setOpenRow(readRowKey(def, row), "push"));
 }
 
-// A row key in the URL of a grid without a panel opens nothing.
+// A row key in the URL of a grid without a shown panel opens nothing.
 export function useShownOpenRowKey(): string | null {
-  const { query, rowPanel } = useFilterGridState();
-  const mounted = useStoreValue(
-    rowPanel.subscribe,
-    () => rowPanel.get().mounted > 0,
-  );
+  const { query } = useFilterGridState();
+  const shown = useRowPanelShown();
   const open = useStoreValue(query.subscribe, query.getOpenRow);
-  return mounted ? open : null;
+  return shown ? open : null;
 }
 
 export function useIsOpenRow(key: string): boolean {
-  const { query, rowPanel } = useFilterGridState();
+  const { query } = useFilterGridState();
   const { def } = useFilterGridMeta();
   const wanted = normalizeOpenRowKey(def, key);
-  const mounted = useStoreValue(
-    rowPanel.subscribe,
-    () => rowPanel.get().mounted > 0,
-  );
+  const shown = useRowPanelShown();
   const open = useStoreValue(
     query.subscribe,
     () => query.getOpenRow() === wanted,
   );
-  return mounted && open;
+  return shown && open;
 }

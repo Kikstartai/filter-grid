@@ -1,5 +1,5 @@
 import { STOREFRONT_PAGE_SIZE as PAGE } from "../src/core/storefront/storefront-grid-def";
-import { expect, loaded, test } from "./fixtures";
+import { expect, loaded, scrollToEnd, test } from "./fixtures";
 
 const items = "[data-part=paged-items] > li";
 const titles = `${items} .demo-card-primary`;
@@ -67,13 +67,6 @@ const ROWS_PATH = "/api/storefront/rows";
 
 function isRowsRead(url: string): boolean {
   return new URL(url).pathname === ROWS_PATH;
-}
-
-async function scrollToEnd(page: import("@playwright/test").Page) {
-  await page.mouse.move(700, 500);
-  for (let step = 0; step < 6; step += 1) {
-    await page.mouse.wheel(0, 2000);
-  }
 }
 
 async function expectStatusAgrees(page: import("@playwright/test").Page) {

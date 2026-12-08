@@ -1,7 +1,14 @@
 import type { Page } from "@playwright/test";
 
 import { STOREFRONT_PAGE_SIZE as PAGE } from "../src/core/storefront/storefront-grid-def";
-import { expect, groupButton, open, openGrid, test } from "./fixtures";
+import {
+  expect,
+  groupButton,
+  open,
+  openGrid,
+  scrollToEnd,
+  test,
+} from "./fixtures";
 
 const WIDTHS = [1500, 800, 375];
 
@@ -54,10 +61,7 @@ test.describe("the application's content in the library's frames", () => {
     const cards = page.locator("[data-part=paged-items] [data-product-card]");
     await expect(cards).toHaveCount(PAGE);
     await expect(cards.first().locator("h3")).not.toBeEmpty();
-    await page.mouse.move(700, 500);
-    for (let step = 0; step < 6; step += 1) {
-      await page.mouse.wheel(0, 2000);
-    }
+    await scrollToEnd(page);
     await expect(cards.nth(PAGE).locator("h3")).not.toBeEmpty();
   });
 

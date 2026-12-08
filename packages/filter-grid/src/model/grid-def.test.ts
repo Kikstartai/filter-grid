@@ -275,8 +275,8 @@ describe("the row panel's sections", () => {
       groups: [],
     };
     const cases: [BaseGridDef, PresetViewDef[], string][] = [
-      [TEST_DEF, [{ id: " ", label: "Blank" }], " "],
-      [TEST_DEF, [open, { id: "open", label: "Again" }], "open"],
+      [TEST_DEF, [{ id: " ", label: "Blank" }], "Blank"],
+      [TEST_DEF, [open, { id: "open", label: "Again" }], "Again"],
       [TEST_DEF, [{ id: "x", label: "" }], "x"],
       [
         narrow,
@@ -287,7 +287,7 @@ describe("the row panel's sections", () => {
             filters: [{ field: "region", op: "in", values: ["north"] }],
           },
         ],
-        "region",
+        "Region",
       ],
       [
         narrow,
@@ -298,7 +298,7 @@ describe("the row panel's sections", () => {
             sort: [{ field: "total", direction: "asc" }],
           },
         ],
-        "sort",
+        "By total",
       ],
       [
         TEST_DEF,
@@ -309,7 +309,7 @@ describe("the row panel's sections", () => {
             filters: [{ field: "total", op: "gte", value: "lots" }],
           },
         ],
-        "bad",
+        "Bad",
       ],
       [
         TEST_DEF,
@@ -320,9 +320,20 @@ describe("the row panel's sections", () => {
             filters: [{ field: "missing", op: "eq", value: "1" }],
           },
         ],
-        "missing",
+        "Missing",
       ],
     ];
+    cases.push([
+      TEST_DEF,
+      [
+        {
+          id: "twice",
+          label: "Twice",
+          filters: [{ field: "status", op: "in", values: ["open", "open"] }],
+        },
+      ],
+      "Twice",
+    ]);
     for (const [def, views, view] of cases) {
       expect(validateGridDef({ ...def, views })).toEqual({
         code: "invalid_view",

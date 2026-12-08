@@ -10,6 +10,7 @@ import {
   overwriteSavedView,
   removeSavedView,
   renameSavedView,
+  validatePresetName,
   validateViewName,
   type AppliedView,
   type QueryStore,
@@ -39,20 +40,21 @@ export function readViewSnapshot(
   return { query: encodeView(query), columns: columns.getColumns() };
 }
 
-function getMatchingAppliedView(
-  query: QueryStore,
-  columns: ColumnStore,
-  views: SavedViewStore,
-): AppliedView | null {
+function getMatchingPresetView(query: QueryStore): AppliedView | null {
   const preset = getMatchingPreset(
     query.def,
     query.capabilities,
     query.getQuery(),
     query.getLayout(),
   );
-  if (preset) {
-    return { type: "preset", id: preset.id };
-  }
+  return preset ? { type: "preset", id: preset.id } : null;
+}
+
+function getMatchingSavedView(
+  query: QueryStore,
+  columns: ColumnStore,
+  views: SavedViewStore,
+): AppliedView | null {
   const saved = getMatchingView(
     views.getState().views,
     readViewSnapshot(query, columns),
@@ -67,14 +69,33 @@ function restoreStores(
   return Promise.all([columns.restore(), views.restore()]);
 }
 
+// Presets are the def's, so they match without waiting on the application's persistence; only a saved view waits for it.
+async function resolveAppliedView(
+  query: QueryStore,
+  columns: ColumnStore,
+  views: SavedViewStore,
+): Promise<AppliedView | null> {
+  const preset = getMatchingPresetView(query);
+  if (preset) {
+    return preset;
+  }
+  await restoreStores(columns, views);
+  return getMatchingSavedView(query, columns, views);
+}
+
 // Back and Forward land on another entry, so the view applied is whichever one that entry's query is, or none.
 export async function matchAppliedView(
   query: QueryStore,
   columns: ColumnStore,
   views: SavedViewStore,
 ): Promise<void> {
+  const preset = getMatchingPresetView(query);
+  views.setApplied(preset);
+  if (preset) {
+    return;
+  }
   await restoreStores(columns, views);
-  views.setApplied(getMatchingAppliedView(query, columns, views));
+  views.setApplied(getMatchingSavedView(query, columns, views));
 }
 
 export async function restoreSavedViews(
@@ -82,10 +103,25 @@ export async function restoreSavedViews(
   columns: ColumnStore,
   views: SavedViewStore,
 ): Promise<void> {
-  await restoreStores(columns, views);
-  if (views.getState().applied === null) {
-    views.setApplied(getMatchingAppliedView(query, columns, views));
+  if (views.getState().applied !== null) {
+    return;
   }
+  const applied = await resolveAppliedView(query, columns, views);
+  if (views.getState().applied === null) {
+    views.setApplied(applied);
+  }
+}
+
+function validateName(
+  query: QueryStore,
+  views: SavedViewStore,
+  name: string,
+  exceptId: string | null = null,
+): ViewNameProblem | null {
+  return (
+    validateViewName(views.getState().views, name, exceptId) ??
+    validatePresetName(listPresetViews(query.def, query.capabilities), name)
+  );
 }
 
 function applyQueryString(query: QueryStore, queryString: string): void {
@@ -115,11 +151,11 @@ export function createSavedViewActions(
   return {
     saveView: async (name): Promise<ViewNameProblem | null> => {
       await ready();
-      const state = views.getState();
-      const problem = validateViewName(state.views, name);
+      const problem = validateName(query, views, name);
       if (problem) {
         return problem;
       }
+      const state = views.getState();
       const next = addSavedView(
         state.views,
         name,
@@ -139,7 +175,6 @@ export function createSavedViewActions(
       views.setApplied({ type: "saved", id });
     },
     applyPresetView: async (id) => {
-      await ready();
       const preset = getPresetView(
         listPresetViews(query.def, query.capabilities),
         id,
@@ -160,11 +195,11 @@ export function createSavedViewActions(
     },
     renameView: async (id, name): Promise<ViewNameProblem | null> => {
       await ready();
-      const state = views.getState();
-      const problem = validateViewName(state.views, name, id);
+      const problem = validateName(query, views, name, id);
       if (problem) {
         return problem;
       }
+      const state = views.getState();
       views.setViews(renameSavedView(state.views, id, name), state.applied);
       return null;
     },

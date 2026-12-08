@@ -124,6 +124,7 @@ Kikstart's grid UI is the bar this UI is measured against.
 - **Group rows are rows of cells.** A leading Group column holds the chevron, label and count, indented per level, sticky while scrolling sideways; each total's sum (only the sum) sits in its own column, as in the totals footer. The toggle is a plain `qg-group-toggle` button, stripped as the pill's are.
 - **Column floors.** A column is never narrower than its header label or a shown sum: core estimates a floor the server can draw, the grid measures a larger one after load, and resizing stops at it. The estimate stays a floor after measuring, because a column narrowing after hydration shifts the page.
 - **The column header.** A click cycles ascending, descending, default; Shift-click adds a sort. A filter icon shows only while filtered. The ⋮ menu holds the sort, filter, group, pin and hide items the def allows.
+- **View names wrap.** The Views trigger and each view's apply button (`qg-saved-views-trigger`, `qg-saved-view-apply`) drop UI SDK's fixed height and `nowrap` so a long view name wraps at its spaces, because UI SDK has no wrapping button variant and a clipped name cannot be read.
 - **Toolbar triggers.** The toolbar renders both the sidebar's panel and drawer triggers and CSS shows one, so hydration never swaps the button under focus. `ColumnsMenu` renders only in the table layout.
 
 ## Editing

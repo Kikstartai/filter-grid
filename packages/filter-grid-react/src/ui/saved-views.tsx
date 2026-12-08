@@ -22,6 +22,11 @@ import {
 import { BookmarkIcon, PencilIcon, TrashIcon } from "./icons.tsx";
 import { useFormat, useFormatProblem } from "./messages.tsx";
 
+// A store that cannot load keeps what it shows, and the next action loads it again.
+function ignoreFailure(): void {
+  return;
+}
+
 interface SavedViewItem {
   id: string;
   name: string;
@@ -377,21 +382,21 @@ export function SavedViewsPanel() {
         presets={presets}
         appliedId={getAppliedId(applied, "preset")}
         applyReason={applyReason}
-        onApply={(id) => void applyPresetView(id)}
+        onApply={(id) => void applyPresetView(id).catch(ignoreFailure)}
       />
       <ViewList
         views={views}
         hasPresets={presets.length > 0}
         appliedId={getAppliedId(applied, "saved")}
         applyReason={applyReason}
-        onApply={(id) => void applyView(id)}
+        onApply={(id) => void applyView(id).catch(ignoreFailure)}
         onRename={renameView}
-        onDelete={(id) => void deleteView(id)}
+        onDelete={(id) => void deleteView(id).catch(ignoreFailure)}
       />
       <SaveOverButton
         applied={applied}
         modified={modified}
-        onSaveOver={(id) => void saveOverView(id)}
+        onSaveOver={(id) => void saveOverView(id).catch(ignoreFailure)}
       />
       <NameForm
         className="qg-saved-views-save"

@@ -372,8 +372,11 @@ export function StaticFilterGridProvider(props: StaticFilterGridProviderProps) {
   );
   const session = useGridSession(props, source, queryString, ignoreFailure);
   useEffect(() => {
-    session.sync.navigate(queryString);
-  }, [session.sync, queryString]);
+    if (session.sync.navigate(queryString)) {
+      const { query, columns, views } = session.value.state;
+      matchAppliedView(query, columns, views).catch(ignoreFailure);
+    }
+  }, [session, queryString]);
   useSavedViewsRestore(session);
 
   return (

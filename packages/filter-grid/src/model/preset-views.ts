@@ -6,7 +6,8 @@ import type { Problem } from "./problems.ts";
 import { validateUserQuery } from "./query-actions.ts";
 import type { Combinator, Filter, QueryState } from "./query-state.ts";
 import type { GridLayout } from "./query-store.ts";
-import { encodeViewState } from "./url-state.ts";
+import { normalizeViewName, type ViewNameProblem } from "./saved-views.ts";
+import { encodeViewState, readUrlState } from "./url-state.ts";
 
 export interface PresetViewDef {
   id: string;
@@ -126,18 +127,35 @@ function isBlank(value: unknown): boolean {
   return typeof value !== "string" || value.trim() === "";
 }
 
+// A preset the URL would write in another form, such as a value listed twice, would read Modified the moment it is applied and never match on load.
+function isCanonicalPreset(
+  def: BaseGridDef,
+  capabilities: DataSourceCapabilities,
+  preset: PresetViewDef,
+): boolean {
+  const encoded = encodePresetView(def, capabilities, preset, "table");
+  const read = readUrlState(def, capabilities, encoded);
+  return encodeViewState(def, capabilities, read.query, "table") === encoded;
+}
+
 function isInvalidPreset(
   def: BaseGridDef,
   preset: PresetViewDef,
   at: number,
   presets: PresetViewDef[],
 ): boolean {
+  const capabilities = listUserCapabilities(def);
   return (
     isBlank(preset.id) ||
     isBlank(preset.label) ||
     presets.findIndex((other) => other.id === preset.id) !== at ||
-    !isPresetAllowed(def, listUserCapabilities(def), preset)
+    !isPresetAllowed(def, capabilities, preset) ||
+    !isCanonicalPreset(def, capabilities, preset)
   );
+}
+
+function namePreset(preset: PresetViewDef): string {
+  return isBlank(preset.label) ? String(preset.id) : preset.label;
 }
 
 // A preset is held to the same rule as a query read from the URL, against everything the def offers.
@@ -151,6 +169,18 @@ export function validatePresetViews(def: BaseGridDef): Problem | null {
   }
   return {
     code: "invalid_view",
-    params: { grid: def.id, view: String(invalid.id) },
+    params: { grid: def.id, view: namePreset(invalid) },
   };
+}
+
+export function validatePresetName(
+  presets: PresetViewDef[],
+  name: string,
+): ViewNameProblem | null {
+  const wanted = normalizeViewName(name).toLowerCase();
+  return presets.some(
+    (preset) => normalizeViewName(preset.label).toLowerCase() === wanted,
+  )
+    ? "view_name_taken"
+    : null;
 }

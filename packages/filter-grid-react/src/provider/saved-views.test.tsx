@@ -380,4 +380,29 @@ describe("preset views", () => {
       id: BIG.id,
     });
   });
+
+  test("presets apply and match while the saved views cannot load", async () => {
+    const offline: ViewPersistence = {
+      load: () => Promise.reject(new Error("offline")),
+      save: () => undefined,
+    };
+    const { actions, state } = mount(BIG_QUERY, offline, PRESET_DEF);
+    await restoreSavedViews(state.query, state.columns, state.views);
+    expect(state.views.getState().applied).toEqual({
+      type: "preset",
+      id: BIG.id,
+    });
+    await actions.applyPresetView(UNNAMED.id);
+    expect(state.views.getState().applied).toEqual({
+      type: "preset",
+      id: UNNAMED.id,
+    });
+    expect(encodeStore(state.query)).toContain("f.note.blank");
+  });
+
+  test("a saved view may not take a preset's name", async () => {
+    const { actions } = mountPresets();
+    expect(await actions.saveView(" big ")).toBe("view_name_taken");
+    expect(await actions.saveView("Mine")).toBeNull();
+  });
 });

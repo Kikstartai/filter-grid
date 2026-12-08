@@ -227,18 +227,12 @@ Each script builds the packages first, core then the others. The demo serves on 
 
 ## Releasing
 
-The four packages are released together at one version by `bun run release <version>` (`scripts/release.ts`). It refuses a dirty working tree, a branch other than `main`, a version that is not plain `x.y.z` or one already tagged, runs `typecheck`, `lint` and `test`, sets the version in all four `package.json` files and core's exact pin in the other three, and publishes with `npm publish --access public` in dependency order: core, then `-react`, `-sql` and `-postgrest`. Each package's `prepack` builds its `dist` and copies the root LICENSE beside it. A real run then commits `Release <version>` and tags `v<version>` (push them yourself); `--dry-run` runs every step except the upload and puts the bumped files back. If a step fails after the bump, it names what was published and what was not. `bun.lock` is not touched: Bun (1.3.4) does not record a workspace package's version change in it.
+The four packages are released together at one version by `bun run release <version>` (`scripts/release.ts`). It refuses a dirty tree, a branch other than `main`, a version that is not plain `x.y.z` or one already tagged; runs `typecheck`, `lint` and `test`; sets the version in all four packages and core's exact pin in the other three; and publishes with `npm publish --access public` in dependency order: core, then `-react`, `-sql` and `-postgrest`. A real run then commits `Release <version>` and tags `v<version>` (push them yourself); `--dry-run` runs every step except the upload and puts the bumped files back. If a step fails after the bump, it names what was published and what was not.
 
 1. Run the slower checks: `bun run --filter demo test:db`, `bun run build` and `bun run --filter demo e2e`.
 2. Log in with `npm login`, and check `npm whoami` and that the `@kikstart` scope belongs to that account.
 3. Run `bun run release --dry-run <version>` and read each package's file list.
 4. Run `bun run release <version>`.
-
-Reasons for the tooling:
-
-- A script, not Changesets. Changesets is the standard for versioning monorepo packages, but what it adds is a changeset file per change, changelogs and independent bumps. These four packages always share one version with exact internal pins, so it would be configured as one `fixed` group to do what the script does in a few lines.
-- `npm publish`, not `bun publish`. `bun publish` rewrites `workspace:` ranges, and the packages have none: core is pinned by exact version. Bun-specific (1.3.4): `bun publish --dry-run` refuses without a login, while `npm publish --dry-run` packs and reports without one.
-- The first public version is 0.5.0: nothing was published at 0.4.0, and the API has changed incompatibly since it was set.
 
 ## Licence
 

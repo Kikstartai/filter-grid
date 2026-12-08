@@ -1,5 +1,7 @@
 import type { Page } from "@playwright/test";
 
+import { STOREFRONT_PAGE_SIZE as PAGE } from "../src/core/storefront/storefront-grid-def";
+
 import {
   countValue,
   expect,
@@ -158,7 +160,7 @@ test("journey 6: /storefront has no facet strip, reaches categories through Add 
   await page.locator("[data-add-filter=category]").click();
   await expect(page.locator('[data-filter="category"]').first()).toBeVisible();
   const items = page.locator("[data-part=paged-items] > li");
-  await expect(items).toHaveCount(24);
+  await expect(items).toHaveCount(PAGE);
   await page.getByRole("link", { name: "Load more" }).click();
-  await expect(items).toHaveCount(48);
+  await expect(items).toHaveCount(2 * PAGE);
 });

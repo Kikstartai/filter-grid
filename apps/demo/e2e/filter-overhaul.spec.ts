@@ -11,6 +11,7 @@ import {
   pills,
   test,
 } from "./fixtures";
+import { cumulativeLayoutShift } from "./theme";
 
 const pill = (page: Page, field: string) =>
   pills(page).locator(`[data-pill="${field}"]`);
@@ -19,7 +20,6 @@ const addFilter = (page: Page) =>
 const inPanel = (page: Page, selector: string) =>
   filterPanel(page).locator(selector);
 
-// Every box drawn with a border of its own inside the container's border: a filter control already sits in one.
 function listInnerBorders(container: Locator): Promise<string[]> {
   return container.evaluate((root) => {
     const outer = root.getBoundingClientRect();
@@ -38,8 +38,9 @@ function listInnerBorders(container: Locator): Promise<string[]> {
         return (
           bordered &&
           box.height > 40 &&
-          box.top >= outer.top &&
-          box.bottom <= outer.bottom
+          box.top < outer.bottom &&
+          box.bottom > outer.top &&
+          element.closest("[popover]") === root.closest("[popover]")
         );
       })
       .map((element) => element.className || element.tagName);
@@ -49,6 +50,19 @@ function listInnerBorders(container: Locator): Promise<string[]> {
 function isAssigneeRead(url: string): boolean {
   return new URL(url).pathname.endsWith("/order_assignees");
 }
+
+test("a link with a filter paints the Status pill and the narrowed count with no layout shift", async ({
+  page,
+}) => {
+  await page.goto("/orders?f.status_code.in=shipped");
+  await page.evaluate(() => document.fonts.ready);
+  await page.reload();
+  await expect(pill(page, "status_code")).toHaveText("Status: Shipped");
+  await expect(countValue(page)).not.toHaveAttribute("data-count", "620000");
+  await expect(countValue(page)).toHaveAttribute("data-count", /^\d+$/);
+  await page.waitForLoadState("networkidle");
+  expect(await cumulativeLayoutShift(page)).toBe(0);
+});
 
 test.describe("the filter overhaul's journeys on /orders", () => {
   test("journey 1: the header reads Orders with its count, no pill shows, and F opens Add filter", async ({

@@ -9,13 +9,15 @@ const PATHS = [
   "/memory",
   "/memory?layout=board",
   "/restyled",
+  "/restyled?f.status_code.in=paid",
   "/rtl",
   "/rtl?layout=list",
+  "/rtl?f.status_code.in=paid",
   "/parts/grid",
+  "/parts/pills?f.status_code.in=paid",
+  "/localized/en?q=a",
   "/components",
 ];
-
-const STATIC_URL_PAGES = ["/orders?", "/rtl?"];
 
 const SIZES = [
   { width: 1500, height: 900 },
@@ -29,10 +31,6 @@ for (const scheme of SCHEMES) {
 
       for (const path of PATHS) {
         test(`${path} has no layout shift`, async ({ page }) => {
-          test.fixme(
-            STATIC_URL_PAGES.some((prefix) => path.startsWith(prefix)),
-            "The orders pages prerender the default query, and a URL that differs from it is applied at hydration, after the first paint.",
-          );
           // A cold load measures the web font's late swap, not the page, so the font is cached first.
           await page.goto(path);
           await page.evaluate(() => document.fonts.ready);

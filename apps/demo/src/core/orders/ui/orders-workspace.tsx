@@ -13,10 +13,26 @@ import { OrdersLayouts } from "./orders-layouts";
 
 interface OrdersWorkspaceProps {
   title: string;
+  queryString: Promise<string>;
   dir?: "rtl";
 }
 
-export function OrdersWorkspace({ title, dir }: OrdersWorkspaceProps) {
+async function OrdersGrid({ title, queryString, dir }: OrdersWorkspaceProps) {
+  return (
+    <OrdersQueryProvider queryString={await queryString}>
+      <WorkspaceHead title={title} />
+      <WorkspaceParts filters={dir === "rtl" ? "sidebar" : "pills"}>
+        <OrdersLayouts />
+      </WorkspaceParts>
+    </OrdersQueryProvider>
+  );
+}
+
+export function OrdersWorkspace({
+  title,
+  queryString,
+  dir,
+}: OrdersWorkspaceProps) {
   return (
     <div className="workspace" dir={dir} data-dir={dir}>
       <Suspense
@@ -30,12 +46,7 @@ export function OrdersWorkspace({ title, dir }: OrdersWorkspaceProps) {
           </>
         }
       >
-        <OrdersQueryProvider>
-          <WorkspaceHead title={title} />
-          <WorkspaceParts filters={dir === "rtl" ? "sidebar" : "pills"}>
-            <OrdersLayouts />
-          </WorkspaceParts>
-        </OrdersQueryProvider>
+        <OrdersGrid title={title} queryString={queryString} dir={dir} />
       </Suspense>
       <footer className="workspace-foot">
         <ByKikstart />

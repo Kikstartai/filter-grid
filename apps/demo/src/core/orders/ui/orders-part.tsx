@@ -32,6 +32,17 @@ const PARTS: Record<PartName, ComponentType> = {
 
 interface OrdersPartProps {
   part: PartName;
+  queryString: Promise<string>;
+}
+
+async function OrdersPartGrid({ part, queryString }: OrdersPartProps) {
+  const Part = PARTS[part];
+  return (
+    <OrdersQueryProvider queryString={await queryString}>
+      <QueryReadout />
+      <Part />
+    </OrdersQueryProvider>
+  );
 }
 
 function OrdersPartSkeleton() {
@@ -57,8 +68,7 @@ export function OrdersPartPageSkeleton() {
   );
 }
 
-export function OrdersPart({ part }: OrdersPartProps) {
-  const Part = PARTS[part];
+export function OrdersPart({ part, queryString }: OrdersPartProps) {
   return (
     <div className="part-page" data-solo-part={part}>
       <SiteBrand />
@@ -67,10 +77,7 @@ export function OrdersPart({ part }: OrdersPartProps) {
         shared query state shown below, and the URL.
       </p>
       <Suspense fallback={<OrdersPartSkeleton />}>
-        <OrdersQueryProvider>
-          <QueryReadout />
-          <Part />
-        </OrdersQueryProvider>
+        <OrdersPartGrid part={part} queryString={queryString} />
       </Suspense>
     </div>
   );

@@ -37,9 +37,13 @@ function RestyledSkeleton() {
   );
 }
 
-function RestyledGrid() {
+interface RestyledWorkspaceProps {
+  queryString: Promise<string>;
+}
+
+async function RestyledGrid({ queryString }: RestyledWorkspaceProps) {
   return (
-    <OrdersQueryProvider>
+    <OrdersQueryProvider queryString={await queryString}>
       <div className="workspace-tools">
         <CountDisplay />
       </div>
@@ -52,7 +56,7 @@ function RestyledGrid() {
   );
 }
 
-export function RestyledWorkspace() {
+export function RestyledWorkspace({ queryString }: RestyledWorkspaceProps) {
   return (
     <div className="restyled workspace">
       <header className="workspace-head">
@@ -67,7 +71,7 @@ export function RestyledWorkspace() {
         in the package changed.
       </p>
       <Suspense fallback={<RestyledSkeleton />}>
-        <RestyledGrid />
+        <RestyledGrid queryString={queryString} />
       </Suspense>
     </div>
   );

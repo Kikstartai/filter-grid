@@ -23,6 +23,10 @@ interface LocalizedProps {
   children: ReactNode;
 }
 
+interface LocalizedQueryProviderProps extends LocalizedProps {
+  queryString: string;
+}
+
 // Menus, drawers and date pickers are portalled to the body, outside the workspace that carries lang.
 export function LocalizedDocument({ language, children }: LocalizedProps) {
   useEffect(() => {
@@ -36,7 +40,11 @@ export function LocalizedDocument({ language, children }: LocalizedProps) {
   return children;
 }
 
-export function LocalizedQueryProvider({ language, children }: LocalizedProps) {
+export function LocalizedQueryProvider({
+  language,
+  queryString,
+  children,
+}: LocalizedQueryProviderProps) {
   const [def] = useState(() => localizeTasksDef(language));
   const [rows] = useState(listTaskRows);
   return (
@@ -46,6 +54,7 @@ export function LocalizedQueryProvider({ language, children }: LocalizedProps) {
       locale={language.locale}
       currency="USD"
       messages={MESSAGES[language.code]}
+      queryString={queryString}
     >
       {children}
     </FilterGridProvider>

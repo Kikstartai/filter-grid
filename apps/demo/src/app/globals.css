@@ -964,6 +964,10 @@ pre {
   font-size: 13px;
 }
 
+.workspace-head > .language-nav {
+  margin-inline-start: auto;
+}
+
 .language-nav a {
   padding: 3px 10px;
   border: 1px solid var(--border);

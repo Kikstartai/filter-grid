@@ -23,9 +23,31 @@ import { LocalizedLayouts } from "./localized-layouts";
 
 interface LocalizedWorkspaceProps {
   language: Language;
+  queryString: Promise<string>;
 }
 
-function LanguageNav({ language }: LocalizedWorkspaceProps) {
+async function LocalizedGrid({
+  language,
+  queryString,
+}: LocalizedWorkspaceProps) {
+  return (
+    <LocalizedQueryProvider
+      key={language.code}
+      language={language}
+      queryString={await queryString}
+    >
+      <WorkspaceHead title={language.title}>
+        <LanguageNav language={language} />
+      </WorkspaceHead>
+      <p className="workspace-note">{language.note}</p>
+      <WorkspaceParts layouts={listLayouts(language)}>
+        <LocalizedLayouts def={localizeTasksDef(language)} />
+      </WorkspaceParts>
+    </LocalizedQueryProvider>
+  );
+}
+
+function LanguageNav({ language }: { language: Language }) {
   return (
     <nav className="language-nav" aria-label={language.languagesLabel}>
       {LANGUAGES.map((item) => (
@@ -56,7 +78,10 @@ export function LocalizedSkeleton() {
   );
 }
 
-export function LocalizedWorkspace({ language }: LocalizedWorkspaceProps) {
+export function LocalizedWorkspace({
+  language,
+  queryString,
+}: LocalizedWorkspaceProps) {
   const def = localizeTasksDef(language);
   return (
     <div
@@ -80,15 +105,7 @@ export function LocalizedWorkspace({ language }: LocalizedWorkspaceProps) {
             </>
           }
         >
-          <LocalizedQueryProvider key={language.code} language={language}>
-            <WorkspaceHead title={language.title}>
-              <LanguageNav language={language} />
-            </WorkspaceHead>
-            <p className="workspace-note">{language.note}</p>
-            <WorkspaceParts layouts={listLayouts(language)}>
-              <LocalizedLayouts def={def} />
-            </WorkspaceParts>
-          </LocalizedQueryProvider>
+          <LocalizedGrid language={language} queryString={queryString} />
         </Suspense>
       </LocalizedDocument>
       <footer className="workspace-foot">

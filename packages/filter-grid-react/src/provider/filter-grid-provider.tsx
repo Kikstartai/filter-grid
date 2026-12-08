@@ -337,7 +337,6 @@ function useSavedViewsRestore({ value }: GridSession): void {
   }, [query, columns, views, sidebar, rowPanel]);
 }
 
-// The board's order is judged on the server's query, so the script's guess at whether the board shows Sort only matters until hydration decides on the real one.
 function createLayoutUrl(
   props: FilterGridProviderProps,
   { value }: GridSession,

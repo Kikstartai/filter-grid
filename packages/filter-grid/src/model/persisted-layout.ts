@@ -296,38 +296,26 @@ export function createPersistedLayout() {
     return variables;
   }
 
-  const PENDING_VARIABLES: GridVariable[] = [
-    "frame",
-    "pending",
-    "switch",
-    "sort",
-  ];
-
-  function resolvePendingLayout(
-    url: LayoutUrl,
+  function listPendingVariables(
+    { id, url }: Pick<LayoutPlan, "id" | "url">,
     search: string,
-  ): GridLayout | null {
+  ): LayoutVariables {
+    if (!url) {
+      return {};
+    }
     const value = new URLSearchParams(search).get(url.layoutName);
     const layout =
       url.layouts.find((item) => item === value) ?? url.defaultLayout;
-    return layout === url.renderedLayout ? null : layout;
-  }
-
-  function listPendingVariables(
-    plan: Pick<LayoutPlan, "id" | "url">,
-    search: string,
-  ): LayoutVariables {
-    const layout = plan.url ? resolvePendingLayout(plan.url, search) : null;
-    if (!plan.url || layout === null) {
+    if (layout === url.renderedLayout) {
       return {};
     }
-    const prefix = toLayoutPrefix(plan.id);
+    const prefix = toLayoutPrefix(id);
     const variables: LayoutVariables = {
       [gridVariable(prefix, "frame")]: "none",
       [gridVariable(prefix, "pending")]: "flex",
       [gridVariable(prefix, "switch")]: "hidden",
     };
-    if (layout === "board" && plan.url.fixedBoardOrder) {
+    if (layout === "board" && url.fixedBoardOrder) {
       variables[gridVariable(prefix, "sort")] = "none";
     }
     return variables;
@@ -335,7 +323,7 @@ export function createPersistedLayout() {
 
   function clearPendingLayout(id: string): void {
     const prefix = toLayoutPrefix(id);
-    for (const name of PENDING_VARIABLES) {
+    for (const name of ["frame", "pending", "switch", "sort"] as const) {
       document.documentElement.style.removeProperty(gridVariable(prefix, name));
     }
   }
@@ -393,8 +381,6 @@ export function createPersistedLayout() {
     gridVariable,
     sidebarDisplay,
     listLayoutVariables,
-    resolvePendingLayout,
-    listPendingVariables,
     clearPendingLayout,
     applySavedLayout,
   };

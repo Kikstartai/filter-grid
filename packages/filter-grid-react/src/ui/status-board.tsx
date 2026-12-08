@@ -540,7 +540,7 @@ export function StatusBoard(props: StatusBoardProps) {
   return (
     <>
       <PendingLayout />
-      <div className="qg-board-frame" style={framedLayoutStyle(def.id)}>
+      <div style={framedLayoutStyle(def.id)}>
         <StatusBoardContent {...props} />
       </div>
     </>

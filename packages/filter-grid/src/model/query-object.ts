@@ -20,8 +20,6 @@ import {
   getField,
   holdsText,
   isManualOrderField,
-  isCountedFacetField,
-  listCountedFacetFields,
   listTotalFields,
   type BaseFieldDef,
   type BaseGridDef,
@@ -63,7 +61,7 @@ export interface ValueOrder {
 
 export type BucketOrder = CountOrder | ValueOrder;
 
-// Groups and facets rank the largest first, ties by value in the field's own sort order, the blank bucket after every value.
+// Groups rank the largest first, ties by value in the field's own sort order, the blank bucket after every value.
 export const GROUP_KEEP_ORDER: BucketOrder[] = [
   { by: "count", direction: "desc" },
   { by: "value", direction: "asc", nulls: "last" },
@@ -103,13 +101,6 @@ export interface LaneRowsQuery {
 export interface TotalsQuery {
   where: Condition;
   sums: string[];
-}
-
-export interface FacetsQuery {
-  where: Condition;
-  field: BucketKey;
-  sums: string[];
-  order: BucketOrder[];
 }
 
 export interface GroupsQuery {
@@ -280,40 +271,6 @@ export function buildTotalsQuery(
   query: QueryState,
 ): TotalsQuery {
   return { where: readWhere(def, query), sums: listSums(def) };
-}
-
-export function listFacetQueryFields(
-  def: BaseGridDef,
-  fields: string[],
-): string[] {
-  const facetable = listCountedFacetFields(def).map((field) => field.key);
-  const stray = fields.find((key) => !facetable.includes(key));
-  if (stray !== undefined) {
-    throw new SourceError("unknown_field", { field: stray });
-  }
-  return facetable.filter((key) => fields.includes(key));
-}
-
-// Each field is counted under the other filters and never its own, so a facet shows what picking another of its values would give.
-export function buildFacetsQuery(
-  def: BaseGridDef,
-  query: QueryState,
-  key: string,
-): FacetsQuery {
-  const counted = getField(def, key);
-  if (!counted || !isCountedFacetField(counted)) {
-    throw new SourceError("unknown_field", { field: key });
-  }
-  const field = toBucketKey(def, key);
-  return {
-    where: readWhere(def, {
-      ...query,
-      filters: query.filters.filter((filter) => filter.field !== key),
-    }),
-    field,
-    sums: listSums(def),
-    order: GROUP_KEEP_ORDER,
-  };
 }
 
 export function buildGroupsQuery(

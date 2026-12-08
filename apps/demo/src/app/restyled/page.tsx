@@ -1,5 +1,7 @@
 import { RestyledWorkspace } from "@/core/orders/ui/restyled-workspace";
 
-export default function RestyledPage() {
-  return <RestyledWorkspace />;
+export const ensureStatic = "shell";
+
+export default function RestyledPage({ searchParams }: PageProps<"/restyled">) {
+  return <RestyledWorkspace searchParams={searchParams} />;
 }

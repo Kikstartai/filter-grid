@@ -98,20 +98,20 @@ export interface ShownFilters {
   dropping: string[];
 }
 
-function listUnparkedFilters(offered: GridFilter[]): string[] {
-  return offered.filter((item) => !item.parked).map((item) => item.field);
+function listDefShownFilters(offered: GridFilter[]): string[] {
+  return offered.filter((item) => item.shown).map((item) => item.field);
 }
 
 function listRequiredFilters(offered: GridFilter[]): string[] {
   return offered.filter((item) => item.required).map((item) => item.field);
 }
 
-// Shown: the user's pick, or every unparked filter, with each required and each active filter kept in view unless it is on its way out.
+// Shown: the user's pick, or every filter the def marks shown, with each required and each active filter kept in view unless it is on its way out.
 export function listShownFilters(state: ShownFilters): string[] {
   const required = listRequiredFilters(state.offered);
   return resolveShownFilters(
     state.offered.map((item) => item.field),
-    state.picked ?? listUnparkedFilters(state.offered),
+    state.picked ?? listDefShownFilters(state.offered),
     [...required, ...state.active].filter(
       (key) => !state.dropping.includes(key),
     ),
@@ -126,7 +126,7 @@ export function normalizeShownFilters(state: ShownFilters): ShownFilters {
       ? state
       : { ...state, dropping: kept };
   const shown = listShownFilters(next);
-  const base = next.picked ?? listUnparkedFilters(next.offered);
+  const base = next.picked ?? listDefShownFilters(next.offered);
   return shown.some((key) => !base.includes(key))
     ? { ...next, picked: shown }
     : next;

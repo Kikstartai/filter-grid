@@ -21,7 +21,7 @@ export const DEMO_LINKS: DemoLink[] = [
   {
     href: "/orders",
     label: "Grid",
-    note: "620,000 orders on Postgres: filters, facets, counts, totals and keyset paging",
+    note: "620,000 orders on Postgres: filters, counts, totals and keyset paging",
   },
   {
     href: "/orders?layout=list",
@@ -74,9 +74,9 @@ export const DEMO_LINKS: DemoLink[] = [
     note: "the parts placed one by one around a client grid of sixty rows: no server, no requests",
   },
   {
-    href: "/parts/facets",
+    href: "/parts/pills",
     label: "One part alone",
-    note: "the facet panel mounted by itself over the query state",
+    note: "the filter pills mounted by themselves over the query state",
   },
 ];
 
@@ -84,7 +84,6 @@ export const PART_NAMES = [
   "filter-bar",
   "pills",
   "sidebar",
-  "facets",
   "count",
   "total",
   "grid",

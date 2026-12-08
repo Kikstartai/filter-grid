@@ -177,7 +177,6 @@ describe("a server grid", () => {
     expect(rowsOnly.features).toMatchObject({
       count: false,
       totals: false,
-      facets: false,
       groups: false,
       export: false,
     });

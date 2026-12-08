@@ -85,11 +85,6 @@ test("several values per field", async ({ page }) => {
     total(page).locator("[data-total-field=total] [data-total-sum]"),
   ).toHaveText(/\d/);
   await expect
-    .poll(() =>
-      attrs(page.locator('[data-facet][aria-pressed="true"]'), "data-facet"),
-    )
-    .toEqual(["shipped", "paid"]);
-  await expect
     .poll(async () =>
       [
         ...new Set(
@@ -107,12 +102,11 @@ test("several values per field", async ({ page }) => {
   await closeFilter(page);
   expect(await urlPath(page)).toBe("/orders?f.status_code.in=shipped");
   await expectCount(page, shipped);
-  await page.locator('[data-facet="refunded"]').click();
-  await expect(page).toHaveURL(/refunded/);
-  await page.locator('[data-facet="failed"]').click();
-  await expect(page).toHaveURL(/failed/);
+  await pick(page, "status_code", "refunded", "failed");
   await expectCount(page, shipped + refunded + failed);
-  await page.locator('[data-facet=""]').click();
+  const cleared = await openFilter(page, "status_code");
+  await cleared.locator('[data-filter="status_code.clear"]').click();
+  await closeFilter(page);
   await expect(page).not.toHaveURL(/f\.status_code/);
   await expectCount(page, await apiCount(""));
 });

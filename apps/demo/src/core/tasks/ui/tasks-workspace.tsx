@@ -2,40 +2,46 @@ import { Suspense } from "react";
 
 import { listGridCapabilities } from "@kikstart/filter-grid";
 
-import { ByKikstart, SiteBrand } from "@/lib/site-brand";
+import { ByKikstart } from "@/lib/site-brand";
+import { SkeletonHead, WorkspaceHead } from "@/lib/workspace-head";
 import { WorkspaceParts } from "@/lib/workspace-parts";
 import { WorkspaceSkeleton } from "@/lib/workspace-skeleton";
 
-import {
-  TASK_COUNT,
-  MEMORY_FACET_FIELDS,
-  TASKS_GRID_DEF,
-} from "../tasks-grid-def";
+import { TASK_COUNT, TASKS_GRID_DEF } from "../tasks-grid-def";
 import { TasksQueryProvider } from "../tasks-provider";
 import { TasksLayouts } from "./tasks-layouts";
+
+const TASKS_TITLE = "Tasks, in memory";
+
+function TasksNote() {
+  return (
+    <p className="workspace-note">
+      {TASK_COUNT} rows held in the browser. A client grid is given its rows, so
+      every filter and sort runs in any combination, and filtering, sorting,
+      counting and totalling run in JavaScript.
+    </p>
+  );
+}
 
 export function TasksWorkspace() {
   return (
     <div className="workspace" data-source="memory">
-      <header className="workspace-head">
-        <SiteBrand />
-        <h1>Tasks, in memory</h1>
-      </header>
-      <p className="workspace-note">
-        {TASK_COUNT} rows held in the browser. A client grid is given its rows,
-        so every filter and sort runs in any combination, and filtering,
-        sorting, counting and totalling run in JavaScript.
-      </p>
       <Suspense
         fallback={
-          <WorkspaceSkeleton
-            def={TASKS_GRID_DEF}
-            capabilities={listGridCapabilities(TASKS_GRID_DEF, true)}
-          />
+          <>
+            <SkeletonHead title={TASKS_TITLE} />
+            <TasksNote />
+            <WorkspaceSkeleton
+              def={TASKS_GRID_DEF}
+              capabilities={listGridCapabilities(TASKS_GRID_DEF, true)}
+            />
+          </>
         }
       >
         <TasksQueryProvider>
-          <WorkspaceParts facetFields={MEMORY_FACET_FIELDS}>
+          <WorkspaceHead title={TASKS_TITLE} />
+          <TasksNote />
+          <WorkspaceParts>
             <TasksLayouts />
           </WorkspaceParts>
         </TasksQueryProvider>

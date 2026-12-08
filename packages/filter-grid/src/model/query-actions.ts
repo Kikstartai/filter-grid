@@ -17,16 +17,14 @@ import {
   type QueryState,
 } from "./query-state.ts";
 import { listAllowedOps, type DataSourceCapabilities } from "./capabilities.ts";
-import { canExpandNoneOf } from "./filter-values.ts";
 import {
   getFilterValueType,
-  isLiteralOp,
   listFixedValues,
   resolveFilterType,
   type FilterOp,
 } from "./operators.ts";
 import { toLiteralQuery } from "./literal-filters.ts";
-import { withRequiredFilters } from "./grid-filters.ts";
+import { getGridFilter, withRequiredFilters } from "./grid-filters.ts";
 import { sameJson } from "./load.ts";
 import type { Problem } from "./problems.ts";
 import {
@@ -127,7 +125,11 @@ function listProbeValues(def: BaseGridDef, key: string): [string, string] {
 }
 
 // A probe stands for any valid value the control could send: a list one the fixed values keep a remainder of.
-export function createProbeFilter(field: BaseFieldDef, op: FilterOp): Filter {
+export function createProbeFilter(
+  def: BaseGridDef,
+  field: BaseFieldDef,
+  op: FilterOp,
+): Filter {
   const { key } = field;
   const [low, high] = PROBE_VALUES[field.type];
   switch (getFilterValueType(op)) {
@@ -140,7 +142,11 @@ export function createProbeFilter(field: BaseFieldDef, op: FilterOp): Filter {
       return { field: key, op, values: [first] } as Filter;
     }
     case "period":
-      return { field: key, op: "in_period", preset: "today" };
+      return {
+        field: key,
+        op: "in_period",
+        period: getGridFilter(def, key)?.periods[0]?.key ?? "today",
+      };
     case "blank":
       return { field: key, op } as Filter;
   }
@@ -227,14 +233,12 @@ function proposeSetFilter(
   if (twin) {
     return [];
   }
-  if (field && "values" in filter) {
-    const literal = isLiteralOp(field, filter.op);
-    const fits = literal
-      ? canExpandNoneOf(field, filter)
-      : filter.values.length <= resolveMaxValues(field);
-    if (!fits) {
-      return [];
-    }
+  if (
+    field &&
+    "values" in filter &&
+    filter.values.length > resolveMaxValues(field)
+  ) {
+    return [];
   }
   return [
     { ...query, cursor: null, filters: replaceFilter(query, filter, at) },
@@ -483,7 +487,10 @@ function listOpListings(
       available: isAvailable(
         def,
         query,
-        { type: "setFilter", filter: createProbeFilter(field, op) },
+        {
+          type: "setFilter",
+          filter: createProbeFilter(def, field, op),
+        },
         capabilities,
       ),
     })),
@@ -712,7 +719,7 @@ export function listControlActions(
     if (listing.available) {
       actions.push({
         type: "setFilter",
-        filter: createProbeFilter(listing.field, listing.op),
+        filter: createProbeFilter(def, listing.field, listing.op),
       });
     }
   }

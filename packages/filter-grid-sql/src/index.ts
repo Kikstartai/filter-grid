@@ -2,7 +2,6 @@ export {
   createSqlSource,
   getGridCount,
   getGridRow,
-  listFacetCounts,
   listGridGroups,
   listGridOptions,
   listGridPage,

@@ -1,6 +1,6 @@
 import fc from "fast-check";
 
-import { DATE_PRESETS } from "./date-presets.ts";
+import { BUILT_IN_PERIODS } from "./periods.ts";
 import {
   getField,
   type BaseFieldDef,
@@ -171,8 +171,8 @@ export function arbitraryFilterOf(
       );
     case "period":
       return fc
-        .constantFrom(...DATE_PRESETS)
-        .map((preset) => ({ field: key, op: "in_period", preset }) as Filter);
+        .constantFrom(...BUILT_IN_PERIODS)
+        .map((period) => ({ field: key, op: "in_period", period }) as Filter);
     case "blank":
       return fc.constant({ field: key, op } as Filter);
   }

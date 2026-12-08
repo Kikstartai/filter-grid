@@ -128,11 +128,21 @@ describe("the operator table", () => {
     expect(FILTER_OPS.filter((op) => !offered.has(op))).toEqual([]);
   });
 
-  test("lists each filter type's ops in the global order", () => {
-    for (const ops of Object.values(OPERATORS)) {
+  test("lists each filter type's ops in the global order, a date's period first", () => {
+    const { date, ...rest } = OPERATORS;
+    for (const ops of Object.values(rest)) {
       const ordered: readonly FilterOp[] = ops;
       expect(ordered).toEqual(FILTER_OPS.filter((op) => ordered.includes(op)));
     }
+    expect(date).toEqual([
+      "in_period",
+      "between",
+      "gte",
+      "lte",
+      "blank",
+      "not_blank",
+    ]);
+    expect(OPERATORS.choice).toEqual(["in"]);
   });
 
   test("gives each op list one value type", () => {
@@ -212,21 +222,17 @@ describe("the operators a field can take", () => {
     expect(ops("note")).toEqual([...text, "blank", "not_blank"]);
   });
 
-  test("a number compares, and a date adds a period", () => {
+  test("a number compares, and a date is a period, a range or one end of one", () => {
+    const dated: FilterOp[] = ["in_period", "between", "gte", "lte"];
     expect(ops("size")).toEqual(compared);
     expect(ops("rate")).toEqual([...compared, "blank", "not_blank"]);
-    expect(ops("created_at")).toEqual([...compared, "in_period"]);
-    expect(ops("due")).toEqual([
-      ...compared,
-      "in_period",
-      "blank",
-      "not_blank",
-    ]);
+    expect(ops("created_at")).toEqual(dated);
+    expect(ops("due")).toEqual([...dated, "blank", "not_blank"]);
   });
 
-  test("a choice is any or none of its values", () => {
-    expect(ops("starred")).toEqual(["in", "none_of"]);
-    expect(ops("folder_id")).toEqual(["in", "none_of", "blank", "not_blank"]);
+  test("a choice is any of its values, a blank one among them", () => {
+    expect(ops("starred")).toEqual(["in"]);
+    expect(ops("folder_id")).toEqual(["in"]);
   });
 
   test("an array holds any, all or none, and is blank but never not blank", () => {
@@ -245,11 +251,11 @@ describe("the operators a field can take", () => {
     expect(isFieldOp(getDefField("tags"), "not_blank")).toBe(false);
   });
 
-  test("a period, and none of a field's fixed values, are the browser's to resolve", () => {
+  test("only a period is the browser's to resolve", () => {
     expect(listFixedValues(getDefField("starred"))).toEqual(["true", "false"]);
     expect(listFixedValues(getDefField("folder_id"))).toBeNull();
     expect(isLiteralOp(getDefField("due"), "in_period")).toBe(true);
-    expect(isLiteralOp(getDefField("starred"), "none_of")).toBe(true);
+    expect(isLiteralOp(getDefField("starred"), "none_of")).toBe(false);
     expect(isLiteralOp(getDefField("starred"), "in")).toBe(false);
     expect(isLiteralOp(getDefField("folder_id"), "none_of")).toBe(false);
     const options = [{ value: "a", label: "A" }];
@@ -273,9 +279,9 @@ describe("the URL of every operator", () => {
     one("size", "lte", "19"),
     pair("rate", "between", "1.5", "2.5"),
     pair("size", "not_between", "10", "12"),
-    { field: "due", op: "in_period", preset: "last-7-days" },
+    { field: "due", op: "in_period", period: "last-7-days" },
     list("folder_id", "in", [FOLDER, null]),
-    list("starred", "none_of", ["true"]),
+    list("tags", "none_of", ["green"]),
     list("tags", "all_of", ["red", "blue"]),
     none("note", "blank"),
     none("rate", "not_blank"),
@@ -298,7 +304,7 @@ describe("the URL of every operator", () => {
     expect(params.get("f.size.not_between")).toBe("10..12");
     expect(params.get("f.due.in_period")).toBe("last-7-days");
     expect(params.getAll("f.folder_id.in")).toEqual([FOLDER, "_empty"]);
-    expect(params.get("f.starred.none_of")).toBe("true");
+    expect(params.get("f.tags.none_of")).toBe("green");
     expect(params.getAll("f.tags.all_of")).toEqual(["red", "blue"]);
     expect(params.get("f.note.blank")).toBe("");
     expect(params.get("f.rate.not_blank")).toBe("");
@@ -320,7 +326,7 @@ describe("the URL of every operator", () => {
     expect(decodeQuery(DEF, params)).toEqual(several);
   });
 
-  test("a repeat is read once, a pair may leave one end open, and a value the operator cannot hold is dropped", () => {
+  test("a repeat is read once, a pair may leave one end open, a value the operator cannot hold is dropped, and a period key is kept for validation", () => {
     const decoded = decodeQuery(
       DEF,
       new URLSearchParams(
@@ -345,6 +351,7 @@ describe("the URL of every operator", () => {
       none("note", "blank"),
       { field: "size", op: "between", min: "5", max: null },
       { field: "size", op: "between", min: null, max: "9" },
+      { field: "due", op: "in_period", period: "someday" },
     ]);
   });
 
@@ -414,9 +421,9 @@ describe("the values of each operator", () => {
   });
 
   test("a datetime takes a day or an instant", () => {
-    expect(valid(one("created_at", "eq", "2026-03-03"))).toBeNull();
-    expect(valid(one("created_at", "lt", "2026-03-03T10:00:00Z"))).toBeNull();
-    expect(valid(one("created_at", "lt", "soon"))?.code).toBe("invalid_value");
+    expect(valid(one("created_at", "gte", "2026-03-03"))).toBeNull();
+    expect(valid(one("created_at", "lte", "2026-03-03T10:00:00Z"))).toBeNull();
+    expect(valid(one("created_at", "lte", "soon"))?.code).toBe("invalid_value");
   });
 
   test("both sides of a pair are checked", () => {
@@ -440,7 +447,7 @@ describe("the values of each operator", () => {
     ).toBe("too_many_values");
     expect(valid(list("folder_id", "in", [FOLDER, null]))).toBeNull();
     expect(valid(list("starred", "in", [null]))?.code).toBe("invalid_value");
-    expect(valid(list("folder_id", "none_of", ["not-a-uuid"]))?.code).toBe(
+    expect(valid(list("folder_id", "in", ["not-a-uuid"]))?.code).toBe(
       "invalid_value",
     );
   });
@@ -462,6 +469,11 @@ describe("the values of each operator", () => {
     expect(valid(list("starred", "all_of", ["true"]))?.code).toBe("invalid_op");
     expect(valid(none("name", "blank"))?.code).toBe("invalid_op");
     expect(valid(none("tags", "not_blank"))?.code).toBe("invalid_op");
+    expect(valid(none("folder_id", "blank"))?.code).toBe("invalid_op");
+    expect(valid(list("starred", "none_of", ["true"]))?.code).toBe(
+      "invalid_op",
+    );
+    expect(valid(one("due", "eq", "2026-03-01"))?.code).toBe("invalid_op");
     expect(valid(one("name", "like" as FilterOp, "a"))).toEqual({
       code: "invalid_op",
       params: { field: "name", op: "like" },
@@ -492,18 +504,13 @@ describe("the values of each operator", () => {
     ).toBeNull();
   });
 
-  test("the server refuses a period and none of fixed values by name", () => {
+  test("the server refuses a period by name", () => {
     const check = (...filters: Filter[]) =>
       validateFilterOps(DEF, { ...BASE, filters });
-    expect(check({ field: "due", op: "in_period", preset: "today" })).toEqual({
+    expect(check({ field: "due", op: "in_period", period: "today" })).toEqual({
       code: "literal_required",
       params: { field: "due", op: "in_period" },
     });
-    expect(check(list("starred", "none_of", ["true"]))).toEqual({
-      code: "literal_required",
-      params: { field: "starred", op: "none_of" },
-    });
-    expect(check(list("folder_id", "none_of", [FOLDER]))).toBeNull();
     expect(check(list("tags", "none_of", ["red"]))).toBeNull();
     expect(check(one("size", "contains", "1"))).toEqual({
       code: "invalid_op",
@@ -598,13 +605,12 @@ describe("the memory source runs every operator", () => {
     expect(await ids(one("rate", "neq", "1.5"))).toEqual(["b", "c"]);
   });
 
-  test("blank and not blank on a number, a text and a lookup", async () => {
+  test("blank and not blank on a number and a text, and a blank lookup as a listed blank", async () => {
     expect(await ids(none("rate", "blank"))).toEqual(["c"]);
     expect(await ids(none("rate", "not_blank"))).toEqual(["a", "b"]);
     expect(await ids(none("note", "blank"))).toEqual(["b"]);
     expect(await ids(none("note", "not_blank"))).toEqual(["a", "c"]);
-    expect(await ids(none("folder_id", "blank"))).toEqual(["c"]);
-    expect(await ids(none("folder_id", "not_blank"))).toEqual(["a", "b"]);
+    expect(await ids(list("folder_id", "in", [null]))).toEqual(["c"]);
   });
 
   test("two filters on one field both apply", async () => {
@@ -620,19 +626,18 @@ describe("the memory source runs every operator", () => {
   });
 
   test("a date field compares calendar days", async () => {
-    expect(await ids(one("due", "eq", "2026-03-01"))).toEqual(["a"]);
-    expect(await ids(one("due", "neq", "2026-03-01"))).toEqual(["b", "c"]);
-    expect(await ids(one("due", "gt", "2026-03-01"))).toEqual(["b"]);
-    expect(await ids(one("due", "lt", "2026-04-15"))).toEqual(["a"]);
+    expect(await ids(one("due", "gte", "2026-03-02"))).toEqual(["b"]);
+    expect(await ids(one("due", "lte", "2026-04-14"))).toEqual(["a"]);
+    expect(
+      await ids(pair("due", "between", "2026-03-01", "2026-03-01")),
+    ).toEqual(["a"]);
   });
 
   test("a day on a datetime is the whole day", async () => {
-    expect(await ids(one("created_at", "eq", "2026-03-01"))).toEqual(["a"]);
-    expect(await ids(one("created_at", "neq", "2026-03-01"))).toEqual([
-      "b",
-      "c",
-    ]);
-    expect(await ids(one("created_at", "gt", "2026-03-01"))).toEqual([
+    expect(
+      await ids(pair("created_at", "between", "2026-03-01", "2026-03-01")),
+    ).toEqual(["a"]);
+    expect(await ids(one("created_at", "gte", "2026-03-02"))).toEqual([
       "b",
       "c",
     ]);
@@ -655,17 +660,15 @@ describe("the memory source runs every operator", () => {
     expect(await ids(one("name", "eq", "Receipt"))).toEqual(["c"]);
   });
 
-  test("a choice is any or none of its values, a blank one included when asked", async () => {
+  test("a choice is any of its values, a blank one included when asked", async () => {
     expect(await ids(list("starred", "in", ["true"]))).toEqual(["a"]);
     expect(await ids(list("starred", "in", ["false"]))).toEqual(["b", "c"]);
-    expect(await ids(list("starred", "none_of", ["true"]))).toEqual(["b", "c"]);
     expect(await ids(list("folder_id", "in", [null]))).toEqual(["c"]);
     expect(await ids(list("folder_id", "in", [FOLDER, null]))).toEqual([
       "a",
       "b",
       "c",
     ]);
-    expect(await ids(list("folder_id", "none_of", [FOLDER]))).toEqual(["c"]);
   });
 
   test("an array holds any, all or none of the values, and an empty list is blank", async () => {
@@ -699,7 +702,7 @@ describe("the memory source runs every operator", () => {
     }
     const literal = source.capabilities.filterOps;
     expect(literal.due).toEqual(listFieldOps(getDefField("due")));
-    expect(literal.starred).toEqual(["in", "none_of"]);
+    expect(literal.starred).toEqual(["in"]);
     const availability = listAvailability(DEF, BASE, source.capabilities);
     for (const field of DEF.fields) {
       expect(availability.filters[field.key].map((entry) => entry.op)).toEqual(
@@ -807,31 +810,6 @@ describe("the actions of a filter", () => {
     ).toEqual([]);
   });
 
-  test("none of every fixed value is refused, since nothing would be left", () => {
-    const capabilities = withLiteralFilters(
-      DEF,
-      createMemoryDataSource(DEF, ROWS),
-    ).capabilities;
-    const context = capabilities;
-    const kept = applyAction(
-      DEF,
-      BASE,
-      { type: "setFilter", filter: list("starred", "none_of", ["true"]) },
-      context,
-    );
-    expect(kept.filters).toEqual([list("starred", "none_of", ["true"])]);
-    const all = applyAction(
-      DEF,
-      BASE,
-      {
-        type: "setFilter",
-        filter: list("starred", "none_of", ["true", "false"]),
-      },
-      context,
-    );
-    expect(all).toBe(BASE);
-  });
-
   test("each filter has a chip that clears just itself", () => {
     const query: QueryState = {
       ...BASE,
@@ -900,7 +878,7 @@ describe("a date period", () => {
       DEF,
       {
         ...BASE,
-        filters: [{ field: "due", op: "in_period", preset: "this-month" }],
+        filters: [{ field: "due", op: "in_period", period: "this-month" }],
       },
       now,
     );

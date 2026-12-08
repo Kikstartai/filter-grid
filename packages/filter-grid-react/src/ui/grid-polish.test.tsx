@@ -76,7 +76,8 @@ describe("the header menu items", () => {
           status: {
             field: "status",
             label: "Status",
-            parked: false,
+            shown: false,
+            periods: [],
             required: false,
             initialValues: [],
           },
@@ -110,7 +111,8 @@ describe("the header menu order", () => {
           status: {
             field: "status",
             label: "Status",
-            parked: false,
+            shown: false,
+            periods: [],
             required: false,
             initialValues: [],
           },
@@ -171,19 +173,24 @@ describe("the header menu order", () => {
 });
 
 describe("the add filter menu", () => {
-  test("its trigger shows only while a filter is parked", () => {
-    const parked = {
+  test("its trigger shows only while a filter is hidden", () => {
+    const hidden = {
       ...TEST_GRID_DEF,
-      filters: ["status", { field: "region", parked: true }],
+      filters: [{ field: "status", shown: true }, "region"],
     };
-    expect(renderGrid(<FilterPills />, { def: parked })).toContain(
+    expect(renderGrid(<FilterPills />, { def: hidden })).toContain(
       'data-part="add-filter-trigger"',
     );
     expect(
       renderGrid(<FilterPills />, {
-        def: { ...TEST_GRID_DEF, filters: ["status"] },
+        def: { ...TEST_GRID_DEF, filters: [{ field: "status", shown: true }] },
       }),
     ).not.toContain('data-part="add-filter-trigger"');
+    const quiet = renderGrid(<FilterPills />, {
+      def: { ...TEST_GRID_DEF, filters: ["status", "region"] },
+    });
+    expect(quiet).toContain('data-part="add-filter-trigger"');
+    expect(quiet).not.toContain("data-pill-field=");
   });
 
   test("the active-only pill bar shows only active filters, and nothing while none is", () => {

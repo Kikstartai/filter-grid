@@ -39,7 +39,7 @@ describe("a probe filter", () => {
   test("for every field and operator it takes, a probe is that operator on that field in its shape", () => {
     for (const field of WIDE_DEF.fields) {
       for (const op of listFieldOps(field)) {
-        const probe = createProbeFilter(field, op);
+        const probe = createProbeFilter(WIDE_DEF, field, op);
         expect(probe.field).toBe(field.key);
         expect(probe.op).toBe(op);
         const shape = getFilterValueType(op);

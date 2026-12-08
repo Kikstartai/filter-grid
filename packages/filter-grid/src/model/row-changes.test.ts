@@ -12,11 +12,7 @@ import { createRowChangeActions } from "./row-changes.ts";
 import { createRowStore } from "./row-store.ts";
 import { createSelectionStore } from "./selection.ts";
 import { createStore } from "./store.ts";
-import {
-  createCountStore,
-  createFacetStore,
-  createTotalStore,
-} from "./summary-stores.ts";
+import { createCountStore, createTotalStore } from "./summary-stores.ts";
 
 const DEF: BaseGridDef = {
   id: "changes",
@@ -60,7 +56,6 @@ type Recorded =
   | "rows"
   | "count"
   | "totals"
-  | "facets"
   | "groups"
   | "laneRows"
   | "laneCounts";
@@ -72,7 +67,6 @@ function listNoCalls(): Calls {
     rows: 0,
     count: 0,
     totals: 0,
-    facets: 0,
     groups: 0,
     laneRows: 0,
     laneCounts: 0,
@@ -93,10 +87,6 @@ function record(memory: MemoryFunctions, calls: Calls): GridFunctions {
     totals: async (...args) => {
       calls.totals += 1;
       return memory.totals(...args);
-    },
-    facets: async (...args) => {
-      calls.facets += 1;
-      return memory.facets(...args);
     },
     groups: async (...args) => {
       calls.groups += 1;
@@ -144,7 +134,6 @@ async function mount(holdsAllRows: boolean, reader: Reader = "rows") {
     rows,
     count: createCountStore(query, source, after),
     total: createTotalStore(query, source, after),
-    facet: createFacetStore(query, source, after),
     selection: createSelectionStore(),
     board: createStore<BoardStore | null>(null),
     groups: createStore<GroupStore | null>(null),
@@ -168,8 +157,6 @@ async function mount(holdsAllRows: boolean, reader: Reader = "rows") {
   }
   stores.count.subscribe(never);
   stores.total.subscribe(never);
-  stores.facet.subscribe(never);
-  stores.facet.watch("status");
   await flush();
   Object.assign(calls, listNoCalls());
   const actions = createRowChangeActions(DEF, source, stores);
@@ -182,7 +169,6 @@ const SUMMARIES_ONLY: Calls = {
   ...listNoCalls(),
   count: 1,
   totals: 1,
-  facets: 1,
 };
 
 for (const [path, holdsAllRows] of [

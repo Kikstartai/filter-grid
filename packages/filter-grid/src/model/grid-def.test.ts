@@ -1,11 +1,11 @@
 import { describe, expect, test } from "bun:test";
 
 import { TEST_DEF } from "./grid-def.fixture.ts";
+import EN from "../messages/en.json" with { type: "json" };
 import {
   DEFAULT_MAX_VALUES,
   FIELD_TYPES,
   getLaneField,
-  listFacetFields,
   getFieldLabel,
   hasFixedValues,
   isDateType,
@@ -41,15 +41,11 @@ describe("the parts of a grid def", () => {
     expect(isRangeType("text")).toBe(false);
   });
 
-  test("a label falls back to the key, and the facet fields are the ones with options", () => {
+  test("a label falls back to the key", () => {
     expect(getFieldLabel(TEST_DEF, "status")).toBe("Status");
     expect(getFieldLabel(TEST_DEF, "missing")).toBe("missing");
     expect(getLaneField(TEST_DEF)?.key).toBe("status");
     expect(getLaneField({ ...TEST_DEF, laneField: undefined })).toBeNull();
-    expect(listFacetFields(TEST_DEF).map((field) => field.key)).toEqual([
-      "status",
-      "region",
-    ]);
   });
 
   test("a search field that is not a text, choice or number field of the grid is refused", () => {
@@ -148,6 +144,167 @@ describe("the parts of a grid def", () => {
         code: "invalid_filter_control",
         params: { grid: "things", field, control },
       });
+    }
+  });
+
+  test("a filter's operators are its field's, each once, and its starting operator is one of them", () => {
+    const refused = (filter: Record<string, unknown>) =>
+      validateGridDef({
+        ...TEST_DEF,
+        filters: [filter as { field: string }],
+      });
+    expect(
+      refused({ field: "created_at", operators: ["between", "in_period"] }),
+    ).toBeNull();
+    expect(refused({ field: "status", operators: ["none_of"] })).toEqual({
+      code: "invalid_filter_operators",
+      params: { grid: "things", field: "status", op: "none_of" },
+    });
+    expect(refused({ field: "total", operators: ["gt", "gt"] })).toEqual({
+      code: "invalid_filter_operators",
+      params: { grid: "things", field: "total", op: "gt" },
+    });
+    expect(refused({ field: "total", operators: [] })).toEqual({
+      code: "invalid_filter_operators",
+      params: { grid: "things", field: "total", op: "" },
+    });
+    expect(
+      refused({ field: "total", operators: ["gt", "lt"], operator: "eq" }),
+    ).toEqual({
+      code: "invalid_filter_operator",
+      params: { grid: "things", field: "total", op: "eq" },
+    });
+    expect(
+      refused({
+        field: "total",
+        control: "slider",
+        min: 0,
+        max: 100,
+        operators: ["gte", "lte"],
+      }),
+    ).toEqual({
+      code: "invalid_filter_operators",
+      params: { grid: "things", field: "total", op: "between" },
+    });
+  });
+
+  test("each bad period is refused with its own code", () => {
+    const refused = (field: string, periods: unknown[]) =>
+      validateGridDef({
+        ...TEST_DEF,
+        filters: [{ field, periods } as { field: string }],
+      });
+    const valid = [
+      "today",
+      { key: "fy-to-date", unit: "year", from: 0, to: 0, untilToday: true },
+      { key: "launch", first: "2026-04-01", last: "2026-06-30" },
+    ];
+    expect(refused("created_at", valid)).toBeNull();
+    expect(refused("name", ["today"])).toEqual({
+      code: "invalid_period_field",
+      params: { grid: "things", field: "name" },
+    });
+    const cases: [string, unknown, string, string][] = [
+      ["created_at", "tomorrow", "unknown_period", "tomorrow"],
+      [
+        "created_at",
+        { key: "Bad Key", unit: "day", from: 0, to: 0 },
+        "invalid_period_key",
+        "Bad Key",
+      ],
+      [
+        "created_at",
+        { key: "fortnight", unit: "fortnight", from: 0, to: 0 },
+        "invalid_period_unit",
+        "fortnight",
+      ],
+      [
+        "created_at",
+        { key: "back", unit: "day", from: 2, to: 1 },
+        "invalid_period_bounds",
+        "back",
+      ],
+      [
+        "created_at",
+        { key: "half", unit: "day", from: 0.5, to: 1 },
+        "invalid_period_bounds",
+        "half",
+      ],
+      [
+        "created_at",
+        { key: "ahead", unit: "day", from: 1, to: 2, untilToday: true },
+        "invalid_period_bounds",
+        "ahead",
+      ],
+      [
+        "created_at",
+        { key: "odd", first: "2026-02-30", last: "2026-03-01" },
+        "invalid_period_date",
+        "odd",
+      ],
+      [
+        "created_at",
+        { key: "flip", first: "2026-03-02", last: "2026-03-01" },
+        "invalid_period_order",
+        "flip",
+      ],
+    ];
+    for (const [field, period, code, key] of cases) {
+      expect(refused(field, [period])).toEqual({
+        code,
+        params: { grid: "things", field, period: key },
+      });
+    }
+    expect(
+      refused("created_at", [
+        { key: "launch", first: "2026-04-01", last: "2026-06-30" },
+        { key: "launch", unit: "day", from: 0, to: 0 },
+      ]),
+    ).toEqual({
+      code: "repeated_period",
+      params: { grid: "things", field: "created_at", period: "launch" },
+    });
+    expect(
+      refused("created_at", [
+        { key: "this-month", unit: "quarter", from: 0, to: 0 },
+      ]),
+    ).toEqual({
+      code: "built_in_period_key",
+      params: { grid: "things", field: "created_at", period: "this-month" },
+    });
+    expect(refused("created_at", [])).toEqual({
+      code: "no_periods",
+      params: { grid: "things", field: "created_at" },
+    });
+  });
+
+  test("the year starts in a whole month from 1 to 12", () => {
+    expect(validateGridDef({ ...TEST_DEF, yearStart: 3 })).toBeNull();
+    for (const yearStart of [0, 13, 2.5]) {
+      expect(validateGridDef({ ...TEST_DEF, yearStart })).toEqual({
+        code: "invalid_year_start",
+        params: { grid: "things" },
+      });
+    }
+  });
+
+  test("every code the def check refuses with has a message", () => {
+    for (const code of [
+      "invalid_filter_operators",
+      "invalid_filter_operator",
+      "invalid_period_field",
+      "unknown_period",
+      "invalid_period_key",
+      "invalid_period_unit",
+      "invalid_period_bounds",
+      "invalid_period_date",
+      "invalid_period_order",
+      "repeated_period",
+      "built_in_period_key",
+      "no_periods",
+      "invalid_year_start",
+    ]) {
+      expect(Object.keys(EN.errors)).toContain(code);
     }
   });
 

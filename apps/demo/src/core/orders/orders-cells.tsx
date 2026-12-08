@@ -19,4 +19,7 @@ export function OrderStatus({ value }: OrderStatusProps) {
 
 export const ORDERS_CELLS: GridCells = {
   [ORDERS_LANE_FIELD]: (value) => <OrderStatus value={value} />,
+  assignee: (value, row) => (
+    <bdi>{String(row.assignee_name ?? value ?? "")}</bdi>
+  ),
 };

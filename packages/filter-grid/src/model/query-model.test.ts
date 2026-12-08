@@ -102,9 +102,9 @@ describe("filter operators", () => {
       "ends_with",
     ];
     expect(opsOf(listGridCapabilities(TEST_DEF, true))).toEqual({
-      id: ["in", "none_of"],
+      id: ["in"],
       number: BOUND_OPS,
-      created_at: BOUND_OPS,
+      created_at: ["between", "gte", "lte"],
       total: BOUND_OPS,
       status: ["in"],
       region: ["in"],
@@ -689,7 +689,7 @@ describe("chips", () => {
         field: "status",
         op: "in",
         operands: [],
-        preset: null,
+        period: null,
         values: [
           {
             value: "open",
@@ -720,7 +720,7 @@ describe("chips", () => {
         field: "total",
         op: "gte",
         operands: ["10.00"],
-        preset: null,
+        period: null,
         values: [],
         clear: { type: "removeFilter", field: "total", at: 0 },
       },

@@ -28,8 +28,6 @@ export function mapSourceQueries(
     fetchLaneRows: (query, lanes, limit, signal) =>
       source.fetchLaneRows(fetch(query), lanes, limit, signal),
     fetchTotals: (query, signal) => source.fetchTotals(fetch(query), signal),
-    fetchFacets: (query, fields, signal) =>
-      source.fetchFacets(fetch(query), fields, signal),
     fetchGroups: (query, signal) => source.fetchGroups(fetch(query), signal),
     fetchExport: (query, request, signal) =>
       source.fetchExport(fetch(query), request, signal),

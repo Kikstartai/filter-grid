@@ -26,7 +26,7 @@ What filter-grid does for a user, one sentence per feature, in the order AG Grid
 
 - **Row sorting.** Click a header or use the Sort button to sort by up to three columns, and Default sort returns to the def's order.
 - **Filtering.** Each field filters with the operators that fit its type (contains, between, any of, blank, date periods such as Last 7 days), several filters combine with Match all or Match any, and the application can add a hidden scope, such as a folder or the Bin, to every read.
-- **Filter UI.** Filters show as a pill bar above the grid or a sidebar beside it (a drawer on phones), with a control fitted to each type, "+ Add filter" for the extra ones, a facet panel listing values with their counts, and lookups that load their options as you type.
+- **Filter UI.** Filters show as a pill bar above the grid or a sidebar beside it (a drawer on phones), with a control fitted to each type, "+ Add filter" for the extra ones, checklists for choices, date periods of your own, and lookups that load their options as you type.
 - **Quick filter (search).** One search box finds the rows whose chosen fields match every word typed, together with any filter and sort.
 
 **Grouping and layouts**
@@ -229,7 +229,7 @@ The grid renders a small inline script that applies a saved layout before the fi
 
 **The provider.** `FilterGridProvider` holds one grid: it builds the query store and the stores that follow it, and gives them to every component below. It takes the def, then either `rows` (a client grid) or `server` (a server grid's functions), plus presentation and browser bounds with defaults. Two grids on one page are two providers.
 
-**The components.** `@kikstart/filter-grid-react/ui` holds the grid's parts: the table, list and board layouts, the filter bar, pills and sidebar, the count, totals, facets, export and saved views. Each reads its grid from the provider, so you place only the ones you want, where you want them. For a UI of your own, use the hooks with core's stores and `./ui` behaviours.
+**The components.** `@kikstart/filter-grid-react/ui` holds the grid's parts: the table, list and board layouts, the filter bar, pills and sidebar, the count, totals, export and saved views. Each reads its grid from the provider, so you place only the ones you want, where you want them. For a UI of your own, use the hooks with core's stores and `./ui` behaviours.
 
 **Sources.** A source is `GridFunctions`. The memory source (`/memory`) is what the provider runs over `rows`. `createSqlSource` writes parameterised SQL over one view for your executor to run, on the server. `createPostgrestSource` reads the same view through PostgREST, from the browser or the server. Or write your own, calling whatever backend you have. Every source gives the same answer, held by core's conformance cases.
 

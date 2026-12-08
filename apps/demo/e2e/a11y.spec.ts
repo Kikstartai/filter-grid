@@ -1,4 +1,11 @@
-import { expect, expectAccessible, open, openGrid, test } from "./fixtures";
+import {
+  expect,
+  expectAccessible,
+  open,
+  openFilter,
+  openGrid,
+  test,
+} from "./fixtures";
 
 test("the table layout has no serious accessibility violations", async ({
   page,
@@ -26,7 +33,7 @@ test("an open field filter menu has no serious accessibility violations", async 
   page,
 }) => {
   await openGrid(page, "/orders?layout=list");
-  await page.locator('[data-pill="status_code"]').click();
+  await openFilter(page, "status_code");
   await expect(page.locator("[data-option=paid]")).toBeVisible();
   await expectAccessible(page);
 });

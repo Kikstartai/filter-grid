@@ -28,7 +28,7 @@ export interface ShownFilter {
 
 export interface ShownFilters {
   shown: ShownFilter[];
-  parked: GridFilter[];
+  hidden: GridFilter[];
   active: string[];
   show: (key: string) => void;
   hide: (key: string) => void;
@@ -78,7 +78,7 @@ export function useShownFilters(): ShownFilters {
         filter,
         field,
         active: filtered,
-        removable: !filter.required && (filtered || filter.parked),
+        removable: !filter.required && (filtered || !filter.shown),
       },
     ];
   });
@@ -86,12 +86,12 @@ export function useShownFilters(): ShownFilters {
     changeShown(keys.filter((item) => item !== key));
   return {
     shown,
-    parked: offered.filter((item) => !keys.includes(item.field)),
+    hidden: offered.filter((item) => !keys.includes(item.field)),
     active,
     show: (key) => changeShown([...keys, key]),
     hide,
     remove: ({ filter }) => {
-      if (filter.parked) {
+      if (!filter.shown) {
         hide(filter.field);
         return;
       }

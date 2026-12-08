@@ -1,19 +1,8 @@
 import { StorefrontWorkspace } from "@/core/storefront/ui/storefront-workspace";
+import { toQueryString } from "@/lib/query-string";
 
 // The route blocks until the request's first page is read, so the HTML holds it and works without script.
 export const instant = false;
-
-type SearchParams = Record<string, string | string[] | undefined>;
-
-function toQueryString(params: SearchParams): string {
-  const search = new URLSearchParams();
-  for (const [name, value] of Object.entries(params)) {
-    for (const item of [value ?? []].flat()) {
-      search.append(name, item);
-    }
-  }
-  return search.toString();
-}
 
 export default async function StorefrontPage({
   searchParams,

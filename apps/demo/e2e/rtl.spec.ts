@@ -111,7 +111,10 @@ test("right to left puts the sidebar at the start edge and mirrors the pills", a
   });
   expect(sides).toEqual({ asideRightOfContent: true });
 
+  await sidebar.locator("[data-part=sidebar-add]").click();
+  await page.locator('[data-add-filter="status_code"]').click();
   const list = sidebar.locator("[data-filter=status_code]");
+
   await list.locator("[data-option=paid]").click();
   await list.locator("[data-option=shipped]").click();
   await expect(page).toHaveURL(/f\.status_code\.in=shipped/);

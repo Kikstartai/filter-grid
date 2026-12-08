@@ -2,16 +2,13 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 
+import type { BaseGridDef } from "@kikstart/filter-grid";
 import type { PartialMessages } from "@kikstart/filter-grid/messages";
 import { FilterGridProvider } from "@kikstart/filter-grid-react";
 
 import { listTaskRows } from "../tasks/tasks-grid-def";
 import AF from "./af.json";
-import {
-  localizeTasksDef,
-  type Language,
-  type LanguageCode,
-} from "./languages";
+import type { Language, LanguageCode } from "./languages";
 
 const MESSAGES: Record<LanguageCode, PartialMessages | undefined> = {
   en: undefined,
@@ -21,6 +18,11 @@ const MESSAGES: Record<LanguageCode, PartialMessages | undefined> = {
 interface LocalizedProps {
   language: Language;
   children: ReactNode;
+}
+
+interface LocalizedQueryProviderProps extends LocalizedProps {
+  def: BaseGridDef;
+  queryString: string;
 }
 
 // Menus, drawers and date pickers are portalled to the body, outside the workspace that carries lang.
@@ -36,8 +38,12 @@ export function LocalizedDocument({ language, children }: LocalizedProps) {
   return children;
 }
 
-export function LocalizedQueryProvider({ language, children }: LocalizedProps) {
-  const [def] = useState(() => localizeTasksDef(language));
+export function LocalizedQueryProvider({
+  language,
+  def,
+  queryString,
+  children,
+}: LocalizedQueryProviderProps) {
   const [rows] = useState(listTaskRows);
   return (
     <FilterGridProvider
@@ -46,6 +52,7 @@ export function LocalizedQueryProvider({ language, children }: LocalizedProps) {
       locale={language.locale}
       currency="USD"
       messages={MESSAGES[language.code]}
+      queryString={queryString}
     >
       {children}
     </FilterGridProvider>

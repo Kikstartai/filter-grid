@@ -1,14 +1,12 @@
 import {
   getField,
   listAllowedOps,
-  listFacetFields,
   listGridFilters,
   type BaseGridDef,
   type DataSourceCapabilities,
 } from "@kikstart/filter-grid";
 
 const GRID_ROWS = Array.from({ length: 14 }, (_, index) => index);
-const FACET_ROWS = Array.from({ length: 8 }, (_, index) => index);
 
 interface SkeletonProps {
   def: BaseGridDef;
@@ -21,7 +19,6 @@ interface SkeletonFiltersProps extends SkeletonProps {
 export function SkeletonTools() {
   return (
     <div className="workspace-tools" aria-hidden="true">
-      <span className="skeleton skeleton-count" />
       <span className="workspace-spacer" />
       <span className="skeleton skeleton-switch" />
     </div>
@@ -54,7 +51,7 @@ export function SkeletonPills({ def, capabilities }: SkeletonFiltersProps) {
   const shown = listGridFilters(def).filter(
     (filter) =>
       getField(def, filter.field) !== null &&
-      !filter.parked &&
+      filter.shown &&
       listAllowedOps(capabilities, filter.field).length > 0,
   );
   return (
@@ -65,19 +62,6 @@ export function SkeletonPills({ def, capabilities }: SkeletonFiltersProps) {
           className="skeleton skeleton-control"
           data-type="pill"
         />
-      ))}
-    </div>
-  );
-}
-
-function SkeletonFacets({ def }: SkeletonProps) {
-  if (listFacetFields(def).length === 0) {
-    return null;
-  }
-  return (
-    <div className="skeleton-facets" aria-hidden="true">
-      {FACET_ROWS.map((row) => (
-        <span key={row} className="skeleton skeleton-line" />
       ))}
     </div>
   );
@@ -118,7 +102,6 @@ export function WorkspaceSkeleton({ def, capabilities }: SkeletonFiltersProps) {
         role="status"
         aria-label="The grid is on its way"
       >
-        <SkeletonFacets def={def} />
         <SkeletonFilters def={def} />
         <SkeletonPills def={def} capabilities={capabilities} />
         <div className="workspace-main">

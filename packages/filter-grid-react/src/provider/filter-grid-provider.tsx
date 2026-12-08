@@ -4,7 +4,6 @@ import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 
 import {
   createCountStore,
-  createFacetStore,
   createRowStore,
   createLabelStore,
   createRefusalStore,
@@ -188,7 +187,6 @@ function createGridStores(
     rows,
     count: createCountStore(query, source, after),
     total: createTotalStore(query, source, after),
-    facet: createFacetStore(query, source, after),
     label: createLabelStore(query, source),
     columns,
     floors: createStore<Record<string, number>>({}),

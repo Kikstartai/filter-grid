@@ -1,3 +1,5 @@
+import type { Page } from "@playwright/test";
+
 import { STOREFRONT_PAGE_SIZE as PAGE } from "../src/core/storefront/storefront-grid-def";
 import { expect, loaded, test } from "./fixtures";
 
@@ -26,6 +28,11 @@ test.describe("without script", () => {
     expect(first).not.toBe(last);
   });
 });
+
+async function addSidebarFilter(page: Page, field: string) {
+  await page.locator("[data-part=sidebar-add]:visible").click();
+  await page.locator(`[data-add-filter="${field}"]`).click();
+}
 
 function recordRequests(page: import("@playwright/test").Page): string[] {
   const requests: string[] = [];
@@ -135,6 +142,7 @@ test("two categories restart the list at their first page, and scrolling appends
   const actions = recordServerActions(page);
   await page.goto("/storefront");
   await expect(page.locator(items)).toHaveCount(PAGE);
+  await addSidebarFilter(page, "category");
   const option = (value: string) =>
     page.locator(
       `[data-part=filter-sidebar] [data-filter="category"] [data-option="${value}"]`,
@@ -143,7 +151,7 @@ test("two categories restart the list at their first page, and scrolling appends
   await expect(option("lighting")).toHaveAttribute("aria-selected", "true");
   await option("kitchen").click();
   await expect(option("kitchen")).toHaveAttribute("aria-selected", "true");
-  await expect(page).toHaveURL(/f\.category\.in=/);
+  await expect(page).toHaveURL(/f.category.in=/);
   await expect(loaded(page)).toHaveText(/ 1 keyset page$/);
   await expect(page.locator(items)).toHaveCount(PAGE);
   await scrollToEnd(page);
@@ -157,7 +165,7 @@ test("two categories restart the list at their first page, and scrolling appends
   expect(new Set(badges)).toEqual(new Set(["lighting", "kitchen"]));
   await expectStatusAgrees(page);
   expect(new Set(listStorefrontReads(requests))).toEqual(
-    new Set(["/api/storefront/rows", "/api/storefront/facets"]),
+    new Set(["/api/storefront/rows"]),
   );
   expect(actions).toEqual([]);
   expect(listDataApiRequests(page, requests)).toEqual([]);
@@ -315,6 +323,7 @@ for (const size of [
         const [list] = await listBoxes(page, "[data-part=paged-items]");
         expect(aside.x + aside.width).toBeLessThanOrEqual(list.x + 0.5);
       }
+      await addSidebarFilter(page, "category");
       const [panel] = await listBoxes(page, "[data-part=filter-sidebar]");
       const options = sidebar.locator('[data-filter="category"] [data-option]');
       await expect(options.first()).toBeVisible();
@@ -366,6 +375,7 @@ test.describe("the filter sidebar", () => {
     const aside = await page.locator(sidebar).boundingBox();
     const content = await page.locator(".qg-sidebar-content").boundingBox();
     expect(content!.x).toBeGreaterThanOrEqual(aside!.x + aside!.width);
+    await addSidebarFilter(page, "category");
     await page
       .locator('[data-filter="category"] [data-option="kitchen"]')
       .click();
@@ -373,6 +383,7 @@ test.describe("the filter sidebar", () => {
     await expect(page.locator(`${items} .qg-badge`).first()).toHaveText(
       "Kitchen",
     );
+    await addSidebarFilter(page, "price");
     await page.locator('[data-filter="price.max"]').click();
     await page.keyboard.press("PageDown");
     await page.keyboard.press("PageDown");
@@ -409,6 +420,7 @@ test.describe("the filter sidebar", () => {
     page,
   }) => {
     await page.goto("/storefront");
+    await addSidebarFilter(page, "in_stock");
     await page.locator('[data-filter="in_stock"]').click();
     await expect(page).toHaveURL(/f\.in_stock\.in=true/);
     await expect(
@@ -435,18 +447,15 @@ test.describe("the filter sidebar", () => {
       await expect(drawer).toBeHidden();
     });
 
-    test("the drawer's Category list counts every value and fills its section", async ({
+    test("the drawer's Category list shows every value and fills its section", async ({
       page,
     }) => {
       await page.goto("/storefront");
       await page.locator(trigger).click();
+      await addSidebarFilter(page, "category");
       const section = page.locator(`${sidebar} [data-section="category"]`);
       const values = section.locator('[role="option"]');
       await expect(values).toHaveCount(5);
-      await expect(section.locator("[data-facet-count]")).toHaveCount(5);
-      await expect(section.locator("[data-facet-count]").first()).toHaveText(
-        /\d/,
-      );
       const list = await section.locator('[role="listbox"]').boundingBox();
       const body = await section
         .locator(".qg-sidebar-section-panel")
@@ -459,7 +468,9 @@ test.describe("the filter sidebar", () => {
 test.describe("the sidebar without script", () => {
   test.use({ javaScriptEnabled: false });
 
-  test("the first page renders beside an open sidebar", async ({ page }) => {
+  test("the first page renders beside an open sidebar, which shows an active filter's section", async ({
+    page,
+  }) => {
     await page.goto("/storefront");
     await expect(
       page.locator("[data-part=filter-sidebar-trigger]:visible"),
@@ -468,8 +479,11 @@ test.describe("the sidebar without script", () => {
       /Sort: Product, A to Z/,
     );
     await expect(page.locator("[data-part=filter-sidebar]")).toBeVisible();
-    await expect(page.locator('[data-filter="category"]')).toBeVisible();
+    await expect(page.locator("[data-part=sidebar-add]")).toBeVisible();
+    await expect(page.locator('[data-filter="category"]')).toHaveCount(0);
     await expect(page.locator(items)).toHaveCount(PAGE);
+    await page.goto("/storefront?f.category.in=kitchen");
+    await expect(page.locator('[data-filter="category"]')).toBeVisible();
   });
 });
 

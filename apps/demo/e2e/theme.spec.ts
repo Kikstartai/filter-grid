@@ -132,7 +132,7 @@ for (const scheme of SCHEMES) {
       const created = await openFilter(page, "created_at");
       await expect(
         created.locator(
-          '[data-filter="created_at.preset"] [data-option="last-7-days"]',
+          '[data-filter="created_at.period"] [data-option="last-7-days"]',
         ),
       ).toBeVisible();
       await expectAA(page);

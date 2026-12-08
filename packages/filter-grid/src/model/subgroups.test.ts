@@ -24,7 +24,7 @@ const NESTED = listGridCapabilities(NESTED_DEF);
 const BASE = defaultQuery(NESTED_DEF);
 const LATER = {
   field: "created_at",
-  op: "gt",
+  op: "gte",
   value: "2026-01-03T00:00:00.000Z",
 } as const;
 

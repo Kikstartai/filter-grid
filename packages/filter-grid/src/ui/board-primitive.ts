@@ -43,7 +43,8 @@ export function resolveDropIndex(
   if (count === 0) {
     return 0;
   }
-  const lifted = size ?? items.find((item) => item.index === moving)?.size ?? 0;
+  const lifted = items.find((item) => item.index === moving)?.size ?? 0;
+  const held = size ?? lifted;
   const clamp = (index: number) => Math.max(0, Math.min(count - 1, index));
   let after = -1;
   for (const item of items) {
@@ -53,7 +54,7 @@ export function resolveDropIndex(
     const below = moving !== null && item.index > moving;
     const position = below ? item.index - 1 : item.index;
     const start = below ? item.start - lifted : item.start;
-    if (start + (item.size + lifted + lead) / 2 >= offset) {
+    if (start + (item.size + held + lead) / 2 >= offset) {
       return clamp(position);
     }
     after = position + 1;

@@ -64,6 +64,24 @@ describe("the board's drop index", () => {
     expect(resolveDropIndex(entered, 150, 3, 1, 8)).toBe(1);
   });
 
+  test("gives the same answer wherever an entering card sits, while its slot still holds the estimate", () => {
+    const sizes = [100, 60, 140];
+    for (const offset of [20, 90, 150, 230, 320]) {
+      const answers = [0, 1, 2, 3].map((at) => {
+        const slots = [...sizes];
+        slots.splice(at, 0, 98);
+        let start = 0;
+        const items = slots.map((slot, index) => {
+          const item = { index, start, size: slot };
+          start += slot;
+          return item;
+        });
+        return resolveDropIndex(items, offset, 4, at, 8, 300);
+      });
+      expect(new Set(answers).size).toBe(1);
+    }
+  });
+
   test("a card dropped on an equal neighbour's middle takes its place, down or up, by half a card", () => {
     const EQUAL = [0, 1, 2, 3].map((index) => ({
       index,

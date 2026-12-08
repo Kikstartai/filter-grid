@@ -25,6 +25,7 @@ export type LayoutPart = "columns" | "sidebar" | "row-panel";
 export interface LayoutUrl {
   layoutName: string;
   defaultLayout: GridLayout;
+  renderedLayout: GridLayout;
   layouts: readonly GridLayout[];
   fixedBoardOrder: boolean;
 }
@@ -307,8 +308,9 @@ export function createPersistedLayout() {
     search: string,
   ): GridLayout | null {
     const value = new URLSearchParams(search).get(url.layoutName);
-    const layout = url.layouts.find((item) => item === value);
-    return layout === undefined || layout === url.defaultLayout ? null : layout;
+    const layout =
+      url.layouts.find((item) => item === value) ?? url.defaultLayout;
+    return layout === url.renderedLayout ? null : layout;
   }
 
   function listPendingVariables(

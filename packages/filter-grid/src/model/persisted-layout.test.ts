@@ -281,6 +281,7 @@ describe("the layout named in the address, before the first paint", () => {
     url: {
       layoutName: "layout",
       defaultLayout: "table",
+      renderedLayout: "table",
       layouts: ["table", "list", "board"],
       fixedBoardOrder: true,
       ...url,
@@ -311,8 +312,18 @@ describe("the layout named in the address, before the first paint", () => {
     expect(runScript(planFor(), {}, "")).toEqual({});
     expect(runScript(planFor(), {}, "?layout=gallery")).toEqual({});
     expect(
-      runScript(planFor({ defaultLayout: "board" }), {}, "?layout=board"),
+      runScript(
+        planFor({ defaultLayout: "board", renderedLayout: "board" }),
+        {},
+        "?layout=board",
+      ),
     ).toEqual({});
+  });
+
+  test("a server that rendered another layout than the address names hides it, a missing key naming the default", () => {
+    const rendered = planFor({ renderedLayout: "list" });
+    expect(runScript(rendered, {}, "")).toEqual(pending);
+    expect(runScript(rendered, {}, "?layout=list")).toEqual({});
   });
 
   test("a prefixed grid reads only its own key", () => {

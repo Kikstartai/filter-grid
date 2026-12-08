@@ -95,7 +95,10 @@ describe("the layout named in the address", () => {
         <DataGrid />
       </FilterGridProvider>,
     );
-    expect(readPlan(html).url.defaultLayout).toBe("list");
+    expect(readPlan(html).url).toMatchObject({
+      defaultLayout: "table",
+      renderedLayout: "list",
+    });
   });
 
   test("a static grid's address is the application's, so its script reads none", () => {

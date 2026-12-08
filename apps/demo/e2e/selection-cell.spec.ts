@@ -33,7 +33,10 @@ const boxOf = async (page: Page) => {
 
 // Whether anything in the stacked top row is cut off, or lies over the rows below it.
 function readTopRow() {
-  const cell = document.querySelector<HTMLElement>(".qg-selection-cell");
+  const cell = document
+    .querySelector("[data-select-row]")
+    ?.closest(".qg-grid, .qg-list, .qg-board")
+    ?.querySelector<HTMLElement>(".qg-selection-cell");
   if (!cell) {
     return "no selection cell";
   }
@@ -71,19 +74,26 @@ function readTopRow() {
 async function selectAndClear(page: Page, url: string) {
   await open(page, url);
   await expect(firstCheck(page)).toBeVisible();
+  const grid = page
+    .locator(".qg-grid, .qg-list, .qg-board")
+    .filter({ has: firstCheck(page) });
+  const cell = grid.locator(".qg-selection-cell");
+  const line = cell.locator(":scope > :not(.qg-selection)");
+  const bar = cell.locator(":scope > .qg-selection");
   const before = await boxOf(page);
   expect(await page.evaluate(readTopRow)).toBe("");
+  await expect(line).toBeVisible();
+  await expect(bar).toBeHidden();
 
   await firstCheck(page).click();
-  const bar = page.locator(".qg-selection:not(.qg-selection-empty)");
   await expect(bar.getByRole("status")).toHaveText("1 selected");
+  await expect(line).toBeHidden();
   expect(await boxOf(page)).toEqual(before);
   expect(await page.evaluate(readTopRow)).toBe("");
 
   await bar.getByRole("button", { name: "Clear selection" }).click();
-  await expect(
-    page.locator(".qg-selection:not(.qg-selection-empty)"),
-  ).toHaveCount(0);
+  await expect(bar).toBeHidden();
+  await expect(line).toBeVisible();
   expect(await boxOf(page)).toEqual(before);
 }
 

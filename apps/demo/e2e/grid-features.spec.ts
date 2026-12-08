@@ -16,6 +16,8 @@ import {
   test,
   texts,
   digits,
+  expectFirstCellsFit,
+  visibleHandles,
 } from "./fixtures";
 
 const NARROW = "f.status_code.in=failed&f.channel.in=phone";
@@ -501,6 +503,82 @@ test.describe("row reorder", () => {
     expect(await numbers(page, 4)).toEqual(["1", "2", "3", "4"]);
   });
 
+  test("the handle sits at the start of the first cell, and with focus in one row and the pointer over another only the hovered row's shows", async ({
+    page,
+  }) => {
+    await openGrid(page, "/memory?sort=rank.asc");
+    await expect(page.locator(".qg-reorder-cell")).toHaveCount(0);
+    await expect(page.locator("[data-reorder-header]")).toHaveCount(0);
+    const firstCell = page
+      .locator(".qg-row")
+      .first()
+      .locator(".qg-cell[data-col='0']");
+    await expect(firstCell.locator("[data-reorder-handle]")).toHaveCount(1);
+    await page.locator(".qg-row[data-row='1'] .qg-cell[data-col='2']").click();
+    const hovered = await center(
+      page.locator(".qg-row[data-row='3'] .qg-cell[data-col='3']"),
+    );
+    await page.mouse.move(hovered.x, hovered.y);
+    await expect
+      .poll(() => visibleHandles(page))
+      .toEqual([{ row: "3", col: "0", moving: false }]);
+  });
+
+  test("while a row is dragged only its handle shows, and Escape puts it back", async ({
+    page,
+  }) => {
+    await openGrid(page, "/memory?sort=rank.asc");
+    const before = await column(page, "number", 4);
+    const start = await center(handles(page).nth(0));
+    const end = await center(handles(page).nth(3));
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(start.x, start.y + 8, { steps: 2 });
+    await page.mouse.move(end.x, end.y, { steps: 12 });
+    await expect
+      .poll(async () => (await visibleHandles(page)).map((seen) => seen.moving))
+      .toEqual([true]);
+    await expect(
+      page.locator("[data-reorder-handle][data-moving]"),
+    ).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
+    await expect(
+      page.locator("[data-reorder-handle][data-moving]"),
+    ).toHaveCount(0);
+    expect(await column(page, "number", 4)).toEqual(before);
+  });
+
+  test("pressing the handle is only a drag: no range and no cell focus", async ({
+    page,
+  }) => {
+    await openGrid(page, "/memory?sort=rank.asc");
+    const range = page.locator("[data-status=range]");
+    const active = page.locator("[data-status=active]");
+    const grip = await center(handles(page).nth(1));
+    await page.mouse.move(grip.x, grip.y);
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect(range).toHaveAttribute("data-value", "none");
+    await expect(active).toHaveAttribute("data-value", "none");
+    const before = await column(page, "number", 4);
+    await drag(page, 0, 2);
+    await expect
+      .poll(() => column(page, "number", 4))
+      .toEqual([before[1], before[2], before[0], before[3]]);
+    await expect(range).toHaveAttribute("data-value", "none");
+  });
+
+  for (const width of [1500, 800]) {
+    test(`at ${width} px the first cell holds its handle and its value without clipping`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await openGrid(page, "/memory?sort=rank.asc");
+      await expectFirstCellsFit(page);
+    });
+  }
+
   test("a grouped list has no handles", async ({ page }) => {
     await openGrid(page, "/memory?sort=rank.asc&group=team");
     await expect(handles(page)).toHaveCount(0);
@@ -513,7 +591,9 @@ test.describe("row reorder", () => {
     await openGrid(page, "/memory?sort=rank.asc");
     const before = await column(page, "number", 4);
     await expect(handles(page).first()).not.toHaveAttribute("aria-disabled");
-    await handles(page).first().focus();
+    await page.locator(".qg-row[data-row='0'] .qg-cell[data-col='2']").click();
+    await page.keyboard.press("Shift+Tab");
+    await expect(handles(page).first()).toBeFocused();
     await page.keyboard.press("Space");
     await expect(handles(page).nth(0)).toHaveAttribute("data-moving", "");
     await page.keyboard.press("ArrowDown");
@@ -524,11 +604,11 @@ test.describe("row reorder", () => {
       .toEqual([before[1], before[2], before[0], before[3]]);
     expect(await numbers(page, 4)).toEqual(["1", "2", "3", "4"]);
     await expect(handles(page).nth(2)).toBeFocused();
+    const active = page.locator("[data-status=active]");
+    const was = await active.getAttribute("data-value");
     await page.keyboard.press("ArrowDown");
-    await expect(page.locator("[data-status=active]")).toHaveAttribute(
-      "data-value",
-      "none",
-    );
+    await expect(handles(page).nth(2)).toBeFocused();
+    await expect(active).toHaveAttribute("data-value", was ?? "none");
     await page.keyboard.press("Space");
     await page.keyboard.press("ArrowUp");
     await page.keyboard.press("Escape");

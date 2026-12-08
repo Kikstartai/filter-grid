@@ -37,7 +37,16 @@ export type LayoutVariables = Record<string, string>;
 
 export type GridVariable = "cols" | "pinned" | "sidebar" | "row-panel";
 
-export type ColumnVariable = "w" | "o" | "s" | "pin" | "p" | "d" | "b" | "h";
+export type ColumnVariable =
+  | "w"
+  | "o"
+  | "s"
+  | "pin"
+  | "p"
+  | "d"
+  | "b"
+  | "h"
+  | "g";
 
 // The inline layout script is this function's own text, so it reaches nothing outside its body: no import, no module constant.
 export function createPersistedLayout() {
@@ -250,6 +259,7 @@ export function createPersistedLayout() {
       set("d", column ? "flex" : "none");
       set("b", column ? "block" : "none");
       set("h", column ? "none" : "flex");
+      set("g", index === 0 ? "inline-flex" : "none");
       total += column?.width ?? 0;
       pinnedWidth += pinned ? column.width : 0;
     }

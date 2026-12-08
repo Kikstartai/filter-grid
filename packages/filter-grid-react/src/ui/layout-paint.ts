@@ -151,6 +151,13 @@ export function hiddenTotalDisplay(
   );
 }
 
+export function handleDisplay(key: string, paint: LayoutPaint): string {
+  return readVariable(
+    paint,
+    PERSISTED_LAYOUT.columnVariable(paint.prefix, key, "g"),
+  );
+}
+
 export function resolveColumnsEnd(
   start: number,
   columns: GridColumn[],

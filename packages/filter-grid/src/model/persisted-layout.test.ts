@@ -238,6 +238,9 @@ describe("the inline layout script", () => {
       "--qg-tasks-number-p": "relative",
       "--qg-tasks-team-d": "none",
       "--qg-tasks-team-b": "none",
+      "--qg-tasks-title-g": "inline-flex",
+      "--qg-tasks-number-g": "none",
+      "--qg-tasks-team-g": "none",
       "--qg-tasks--cols": "490px",
       "--qg-tasks--pinned": "390px",
     });

@@ -215,7 +215,6 @@
   "row-panel-save-refused": "Nothing was saved. {count, plural, one {# field needs} other {# fields need}} attention.",
   "row-actions-column": "Actions",
   "reorder-row": "Reorder {label}",
-  "reorder-column": "Order",
   "reorder-help": "Drag a row by its handle, or press Space on the handle and use the arrow keys, to move it. Space drops it and Escape puts it back.",
   "reorder-failed": "The new order was not saved: {reason}",
   "reorder-steps": {

@@ -3,7 +3,9 @@ import {
   closeFilter,
   expect,
   expectCount,
+  expectFirstCellsFit,
   expectNoSidewaysScroll,
+  visibleHandles,
   apiCount,
   filterPanel,
   open,
@@ -336,4 +338,15 @@ test("journey 6: by keyboard on a phone, Views opens and Large orders applies wi
   expect(box?.x ?? -1).toBeGreaterThanOrEqual(0);
   expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(376);
   await expectNoSidewaysScroll(page);
+});
+
+test("a phone's table shows the handle on every row, beside the first value, unclipped", async ({
+  page,
+}) => {
+  await open(page, "/orders?sort=rank.asc&layout=table");
+  await expect(page.locator("[data-status=loaded]")).toBeVisible();
+  const rows = await page.locator(".qg-row").count();
+  expect(rows).toBeGreaterThan(1);
+  await expect.poll(async () => (await visibleHandles(page)).length).toBe(rows);
+  await expectFirstCellsFit(page);
 });

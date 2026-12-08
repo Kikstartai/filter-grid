@@ -91,7 +91,7 @@ test.describe("the application's content in the library's frames", () => {
     await page.keyboard.press("Escape");
     const toggle = page.locator("[data-group-toggle]").first();
     await expect(toggle).toBeVisible();
-    const pill = toggle.locator(".qg-group-label .order-status");
+    const pill = page.locator("[data-group-value] .order-status").first();
     await expect(pill).toBeVisible();
     const text = (await pill.textContent()) ?? "";
     expect(text).not.toBe("");

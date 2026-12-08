@@ -1,4 +1,5 @@
-import { expect, test } from "./fixtures";
+import { STOREFRONT_PAGE_SIZE as PAGE } from "../src/core/storefront/storefront-grid-def";
+import { expect, loaded, test } from "./fixtures";
 
 const items = "[data-part=paged-items] > li";
 const titles = `${items} .qg-card-title`;
@@ -11,13 +12,13 @@ test.describe("without script", () => {
     page,
   }) => {
     await page.goto("/storefront");
-    await expect(page.locator(items)).toHaveCount(48);
+    await expect(page.locator(items)).toHaveCount(PAGE);
     const last = await page.locator(titles).last().textContent();
     const next = page.locator(`a${loadMore}[rel=next]`);
     await expect(next).toHaveText("Load more");
     await next.click();
     await expect(page).toHaveURL(/\/storefront\?cursor=/);
-    await expect(page.locator(items)).toHaveCount(48);
+    await expect(page.locator(items)).toHaveCount(PAGE);
     const first = await page.locator(titles).first().textContent();
     expect(
       [last, first].sort((a, b) => String(a).localeCompare(String(b))),
@@ -62,23 +63,23 @@ function listDataApiRequests(
   });
 }
 
-const PAGE = 48;
+const ROWS_PATH = "/api/storefront/rows";
 
 function isRowsRead(url: string): boolean {
-  return new URL(url).pathname === "/api/storefront/rows";
+  return new URL(url).pathname === ROWS_PATH;
 }
 
 async function scrollToEnd(page: import("@playwright/test").Page) {
   await page.mouse.move(700, 500);
-  for (let step = 0; step < 20; step += 1) {
+  for (let step = 0; step < 6; step += 1) {
     await page.mouse.wheel(0, 2000);
   }
 }
 
 async function expectStatusAgrees(page: import("@playwright/test").Page) {
   const shown = await page.locator(items).count();
-  const pages = shown / PAGE;
-  await expect(page.locator("[data-status=loaded]")).toHaveText(
+  const pages = Math.ceil(shown / PAGE);
+  await expect(loaded(page)).toHaveText(
     `${shown} rows loaded in ${pages} keyset ${pages === 1 ? "page" : "pages"}`,
   );
 }
@@ -91,9 +92,7 @@ test("with script, scrolling the wheel to the bottom appends the next page from 
   await page.goto("/storefront");
   await page.waitForLoadState("networkidle");
   await expect(page.locator(items)).toHaveCount(PAGE);
-  await expect(page.locator("[data-status=loaded]")).toHaveText(
-    "48 rows loaded in 1 keyset page",
-  );
+  await expect(loaded(page)).toHaveText("48 rows loaded in 1 keyset page");
   expect(requests.filter(isRowsRead)).toEqual([]);
   const reads = page.waitForRequest(
     (request) => request.method() === "GET" && isRowsRead(request.url()),
@@ -125,10 +124,8 @@ test("pressing End again and again appends every page until the Load more link g
       { timeout: 30_000 },
     )
     .toBe(0);
-  await expect(page.locator(items)).toHaveCount(240);
-  await expect(page.locator("[data-status=loaded]")).toHaveText(
-    "240 rows loaded in 5 keyset pages",
-  );
+  await expect(page.locator(items)).toHaveCount(5 * PAGE);
+  await expectStatusAgrees(page);
 });
 
 test("two categories restart the list at their first page, and scrolling appends their pages only, through the GET route", async ({
@@ -147,10 +144,8 @@ test("two categories restart the list at their first page, and scrolling appends
   await option("kitchen").click();
   await expect(option("kitchen")).toHaveAttribute("aria-selected", "true");
   await expect(page).toHaveURL(/f\.category\.in=/);
-  await page.waitForLoadState("networkidle");
-  await expect(page.locator("[data-status=loaded]")).toHaveText(
-    "48 rows loaded in 1 keyset page",
-  );
+  await expect(loaded(page)).toHaveText(/ 1 keyset page$/);
+  await expect(page.locator(items)).toHaveCount(PAGE);
   await scrollToEnd(page);
   await expect(page.locator(items)).toHaveCount(2 * PAGE);
   await expect(page.locator(loadMore)).toHaveCount(0);
@@ -173,7 +168,7 @@ test("a failed page loads nothing more on its own, and clicking Load more asks f
 }) => {
   let fail = true;
   const reads: string[] = [];
-  await page.route("**/api/storefront/rows**", async (route) => {
+  await page.route(`**${ROWS_PATH}**`, async (route) => {
     reads.push(route.request().url());
     if (fail) {
       await route.fulfill({ status: 500, body: "{}" });
@@ -188,7 +183,7 @@ test("a failed page loads nothing more on its own, and clicking Load more asks f
   expect(reads).toHaveLength(1);
   await page.mouse.wheel(0, -1500);
   await scrollToEnd(page);
-  await page.waitForTimeout(500);
+  await page.waitForLoadState("networkidle");
   expect(reads).toHaveLength(1);
   fail = false;
   const more = page.getByRole("link", { name: "Load more" });
@@ -221,21 +216,17 @@ test.describe("at 1600 by 2400", () => {
   test("pages load one at a time until the cards pass the bottom of the screen, then stop", async ({
     page,
   }) => {
-    const reads: string[] = [];
-    page.on("request", (request) => {
-      if (isRowsRead(request.url())) {
-        reads.push(request.url());
-      }
-    });
+    const requests = recordRequests(page);
+    const reads = () => requests.filter(isRowsRead);
     await page.goto("/storefront");
-    await expect.poll(() => reads.length).toBeGreaterThanOrEqual(1);
+    await expect.poll(() => reads().length).toBeGreaterThanOrEqual(1);
     await page.waitForLoadState("networkidle");
-    await page.waitForTimeout(500);
     const shown = await page.locator(items).count();
-    expect(shown).toBe(PAGE * (1 + reads.length));
+    expect(shown).toBe(PAGE * (1 + reads().length));
     expect(
-      new Set(reads.map((url) => new URL(url).searchParams.get("cursor"))).size,
-    ).toBe(reads.length);
+      new Set(reads().map((url) => new URL(url).searchParams.get("cursor")))
+        .size,
+    ).toBe(reads().length);
     const [last] = (await listBoxes(page, items)).slice(-1);
     expect(last.y + last.height).toBeGreaterThan(2400);
     await expectStatusAgrees(page);
@@ -308,7 +299,7 @@ for (const size of [
       page,
     }) => {
       await page.goto("/storefront");
-      await expect(page.locator(items)).toHaveCount(48);
+      await expect(page.locator(items)).toHaveCount(PAGE);
       const viewport = page.viewportSize() ?? size;
       const sidebar = page.locator("[data-part=filter-sidebar]");
       if (viewport.width < 768) {
@@ -478,7 +469,7 @@ test.describe("the sidebar without script", () => {
     );
     await expect(page.locator("[data-part=filter-sidebar]")).toBeVisible();
     await expect(page.locator('[data-filter="category"]')).toBeVisible();
-    await expect(page.locator(items)).toHaveCount(48);
+    await expect(page.locator(items)).toHaveCount(PAGE);
   });
 });
 
@@ -494,7 +485,7 @@ test.describe("the sidebar without script at phone width", () => {
     ).toHaveText(/^Filters\s*1$/);
     await expect(page.locator("[data-part=sort-button]")).toBeVisible();
     await expect(page.locator("[data-part=filter-sidebar]")).toBeHidden();
-    await expect(page.locator(items)).toHaveCount(48);
+    await expect(page.locator(items)).toHaveCount(PAGE);
   });
 });
 
@@ -524,7 +515,7 @@ for (const size of [
         });
       });
       await page.goto("/storefront?f.category.in=kitchen");
-      await expect(page.locator(items)).toHaveCount(48);
+      await expect(page.locator(items)).toHaveCount(PAGE);
       await page.waitForLoadState("networkidle");
       const after = await page.evaluate(() =>
         (

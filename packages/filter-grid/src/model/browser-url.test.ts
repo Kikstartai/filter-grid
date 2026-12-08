@@ -204,6 +204,17 @@ describe("the browser URL", () => {
     expect(seen.at(-1)).toBe("q=ab");
   });
 
+  test("two replaces in one task stay throttled while the grid listens", async () => {
+    const { view, url, seen } = setup("/");
+    url.write({ q: "a" }, "replace");
+    url.write({ q: "ab" }, "replace");
+    await settle();
+    expect(view.writes).toEqual(["replace /?q=a"]);
+    expect(seen).toEqual([]);
+    await wait(REPLACE_THROTTLE_MS + 50);
+    expect(view.writes).toEqual(["replace /?q=a", "replace /?q=ab"]);
+  });
+
   test("a burst of entry changes is answered once", async () => {
     const { view, url, seen } = setup("/");
     url.write({ q: "a" }, "push");

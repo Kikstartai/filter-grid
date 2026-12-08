@@ -43,6 +43,7 @@ export function createBrowserUrl(
   let snapshot: string | null = null;
   let pending: UrlValues | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
+  let committing = false;
 
   const readOwn = () =>
     normalizeQueryString(capabilities, getWindow().location.search, prefix);
@@ -52,10 +53,15 @@ export function createBrowserUrl(
     const { pathname, search, hash } = view.location;
     const next = replaceUrlValues(search, capabilities, prefix, values);
     const url = `${pathname}${next ? `?${next}` : ""}${hash}`;
-    if (history === "push") {
-      view.history.pushState(null, "", url);
-    } else {
-      view.history.replaceState(null, "", url);
+    committing = true;
+    try {
+      if (history === "push") {
+        view.history.pushState(null, "", url);
+      } else {
+        view.history.replaceState(null, "", url);
+      }
+    } finally {
+      committing = false;
     }
     snapshot = readOwn();
   };
@@ -111,6 +117,10 @@ export function createBrowserUrl(
       };
       // The entry changes inside another writer's history call (Next's router writes from an insertion effect), so the grid answers only after that call returns.
       const listener = (event?: EntryChange) => {
+        // The grid's own write already holds its state, and answering it would flush a throttled replace early.
+        if (committing) {
+          return;
+        }
         if (!event || event.navigationType === "traverse") {
           landedByTraverse = true;
         } else if (event.navigationType === "push") {

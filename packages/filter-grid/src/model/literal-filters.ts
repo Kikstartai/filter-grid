@@ -222,7 +222,7 @@ function listLiteralOps(
   return FILTER_OPS.filter((op) => ops.includes(op) || added.includes(op));
 }
 
-export function withLiteralOps(
+function withLiteralOps(
   def: BaseGridDef,
   capabilities: DataSourceCapabilities,
 ): DataSourceCapabilities {
@@ -237,11 +237,17 @@ export function withLiteralOps(
   };
 }
 
-// What a user may ask of the grid the def alone describes: its own capabilities, with the operators the browser resolves before a source sees them.
-export function listUserCapabilities(def: BaseGridDef): DataSourceCapabilities {
-  const capabilities = listGridCapabilities(def);
+// What a user may ask of a source: its operators plus the ones the browser resolves, each query checked as the source will see it once resolved.
+export function withLiteralCapabilities(
+  def: BaseGridDef,
+  capabilities: DataSourceCapabilities,
+): DataSourceCapabilities {
   return withLiteralOps(def, {
     ...capabilities,
     allows: (query) => capabilities.allows(toLiteralQuery(def, query, null)),
   });
+}
+
+export function listUserCapabilities(def: BaseGridDef): DataSourceCapabilities {
+  return withLiteralCapabilities(def, listGridCapabilities(def));
 }

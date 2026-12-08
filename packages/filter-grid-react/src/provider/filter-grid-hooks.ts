@@ -277,55 +277,42 @@ type AppliedViewState = Pick<SavedViewsModel, "applied" | "modified">;
 
 const NONE_APPLIED: AppliedViewState = { applied: null, modified: false };
 
-interface ViewContext {
-  def: BaseGridDef;
-  capabilities: DataSourceCapabilities;
+interface ViewChoices {
   presets: PresetViewDef[];
   views: SavedView[];
-  query: QueryState;
-  layout: GridLayout;
-  snapshot: ViewSnapshot;
-}
-
-function readAppliedPreset(context: ViewContext, id: string): AppliedViewState {
-  const preset = getPresetView(context.presets, id);
-  if (!preset) {
-    return NONE_APPLIED;
-  }
-  return {
-    applied: { type: "preset", id, name: preset.label },
-    modified: isPresetModified(
-      context.def,
-      context.capabilities,
-      preset,
-      context.query,
-      context.layout,
-    ),
-  };
-}
-
-function readAppliedSaved(context: ViewContext, id: string): AppliedViewState {
-  const view = getSavedView(context.views, id);
-  if (!view) {
-    return NONE_APPLIED;
-  }
-  return {
-    applied: { type: "saved", id, name: view.name },
-    modified: isViewModified(view, context.snapshot),
-  };
+  applied: AppliedView | null;
 }
 
 function readAppliedView(
-  context: ViewContext,
-  applied: AppliedView | null,
+  def: BaseGridDef,
+  capabilities: DataSourceCapabilities,
+  { presets, views, applied }: ViewChoices,
+  snapshot: ViewSnapshot,
+  layout: GridLayout,
 ): AppliedViewState {
-  if (!applied) {
-    return NONE_APPLIED;
+  const preset =
+    applied?.type === "preset" ? getPresetView(presets, applied.id) : null;
+  if (preset) {
+    return {
+      applied: { type: "preset", id: preset.id, name: preset.label },
+      modified: isPresetModified(
+        def,
+        capabilities,
+        preset,
+        snapshot.query,
+        layout,
+      ),
+    };
   }
-  if (applied.type === "preset") {
-    return readAppliedPreset(context, applied.id);
+  const view =
+    applied?.type === "saved" ? getSavedView(views, applied.id) : null;
+  if (view) {
+    return {
+      applied: { type: "saved", id: view.id, name: view.name },
+      modified: isViewModified(view, snapshot),
+    };
   }
-  return readAppliedSaved(context, applied.id);
+  return NONE_APPLIED;
 }
 
 export function useSavedViews(): SavedViewsModel {
@@ -337,22 +324,20 @@ export function useSavedViews(): SavedViewsModel {
   const layout = useGridLayout();
   const { capabilities } = source;
   const presets = listPresetViews(def, capabilities);
-  const context: ViewContext = {
-    def,
-    capabilities,
-    presets,
-    views: state.views,
-    query,
-    layout,
-    snapshot: {
-      query: encodeViewState(def, capabilities, query, layout),
-      columns: columnState,
-    },
+  const snapshot = {
+    query: encodeViewState(def, capabilities, query, layout),
+    columns: columnState,
   };
   return {
     presets,
     views: state.views,
-    ...readAppliedView(context, state.applied),
+    ...readAppliedView(
+      def,
+      capabilities,
+      { presets, views: state.views, applied: state.applied },
+      snapshot,
+      layout,
+    ),
   };
 }
 

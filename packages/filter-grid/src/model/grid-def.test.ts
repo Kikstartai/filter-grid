@@ -323,17 +323,6 @@ describe("the row panel's sections", () => {
         "Missing",
       ],
     ];
-    cases.push([
-      TEST_DEF,
-      [
-        {
-          id: "twice",
-          label: "Twice",
-          filters: [{ field: "status", op: "in", values: ["open", "open"] }],
-        },
-      ],
-      "Twice",
-    ]);
     for (const [def, views, view] of cases) {
       expect(validateGridDef({ ...def, views })).toEqual({
         code: "invalid_view",

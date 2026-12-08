@@ -11,6 +11,7 @@ import {
   isSameAppliedView,
   listPresetViews,
   toPresetQuery,
+  validatePresetName,
   validatePresetViews,
   type PresetViewDef,
 } from "./preset-views.ts";
@@ -51,17 +52,42 @@ describe("preset views", () => {
 
   test("a preset is modified by a query change and never by a layout change", () => {
     const query = toPresetQuery(DEF, CAPABILITIES, BIG);
+    const encode = (state: QueryState, layout: GridLayout) =>
+      encodeViewState(DEF, CAPABILITIES, state, layout);
     for (const layout of GRID_LAYOUTS) {
-      expect(isPresetModified(DEF, CAPABILITIES, BIG, query, layout)).toBe(
-        false,
-      );
+      expect(
+        isPresetModified(DEF, CAPABILITIES, BIG, encode(query, layout), layout),
+      ).toBe(false);
     }
-    const changed = { ...query, filters: [] };
-    expect(isPresetModified(DEF, CAPABILITIES, BIG, changed, "table")).toBe(
+    const changed = encode({ ...query, filters: [] }, "list");
+    expect(isPresetModified(DEF, CAPABILITIES, BIG, changed, "list")).toBe(
       true,
     );
-    expect(getMatchingPreset(DEF, CAPABILITIES, query, "list")).toBe(BIG);
+    expect(
+      getMatchingPreset(DEF, CAPABILITIES, encode(query, "list"), "list"),
+    ).toBe(BIG);
     expect(getMatchingPreset(DEF, CAPABILITIES, changed, "list")).toBeNull();
+  });
+
+  test("a preset listing a value twice is valid and matches the query it applies", () => {
+    const twice: PresetViewDef = {
+      id: "twice",
+      label: "Twice",
+      filters: [{ field: "status", op: "in", values: ["open", "open"] }],
+    };
+    const def = { ...DEF, views: [twice] };
+    expect(validatePresetViews(def)).toBeNull();
+    const encoded = encodePresetView(def, CAPABILITIES, twice, "table");
+    const read = readUrlState(def, CAPABILITIES, encoded);
+    expect(read.query.filters).toEqual([
+      { field: "status", op: "in", values: ["open"] },
+    ]);
+    expect(getMatchingPreset(def, CAPABILITIES, encoded, "table")).toBe(twice);
+  });
+
+  test("a saved name may not repeat a preset's label, ignoring case and spaces", () => {
+    expect(validatePresetName([BIG], "  big ")).toBe("view_name_taken");
+    expect(validatePresetName([BIG], "Bigger")).toBeNull();
   });
 
   test("a preset the source's capabilities cannot answer is left out of the list", () => {
@@ -118,12 +144,12 @@ describe("preset views", () => {
             encodePresetView(def, WIDE_CAPABILITIES, preset, layout),
           );
           expect(read.layout).toBe(layout);
-          const expected = toPresetQuery(def, WIDE_CAPABILITIES, preset);
-          expect({ ...read.query, filters: [] }).toEqual({
-            ...expected,
-            filters: [],
-          });
-          expect(listFilterKeys(read.query)).toEqual(listFilterKeys(expected));
+          expect(read.query).toEqual(
+            toPresetQuery(def, WIDE_CAPABILITIES, preset),
+          );
+          expect(listFilterKeys(read.query)).toEqual(
+            listFilterKeys({ ...read.query, filters: preset.filters ?? [] }),
+          );
           expect(read.query.sort).toEqual(preset.sort ?? def.defaultSort);
           expect(
             encodeViewState(def, WIDE_CAPABILITIES, read.query, layout),

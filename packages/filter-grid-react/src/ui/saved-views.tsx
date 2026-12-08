@@ -20,12 +20,8 @@ import {
   type AppliedViewItem,
 } from "../provider/filter-grid-hooks.ts";
 import { BookmarkIcon, PencilIcon, TrashIcon } from "./icons.tsx";
+import { ignoreFailure } from "./ignore-failure.ts";
 import { useFormat, useFormatProblem } from "./messages.tsx";
-
-// A store that cannot load keeps what it shows, and the next action loads it again.
-function ignoreFailure(): void {
-  return;
-}
 
 interface SavedViewItem {
   id: string;
@@ -120,6 +116,37 @@ function NameForm({
   );
 }
 
+interface ViewApplyButtonProps {
+  name: string;
+  applied: boolean;
+  applyReason: string | null;
+  onApply: () => void;
+  "data-view-apply"?: boolean;
+  "data-preset-apply"?: boolean;
+}
+
+function ViewApplyButton({
+  name,
+  applied,
+  applyReason,
+  onApply,
+  ...data
+}: ViewApplyButtonProps) {
+  return (
+    <Button
+      className="qg-saved-view-apply"
+      aria-pressed={applied}
+      aria-description={applyReason ?? undefined}
+      disabled={applyReason !== null}
+      focusableWhenDisabled
+      onClick={onApply}
+      {...data}
+    >
+      <bdi>{name}</bdi>
+    </Button>
+  );
+}
+
 interface ViewRowProps {
   view: SavedViewItem;
   applied: boolean;
@@ -161,17 +188,13 @@ function ViewRow({
   }
   return (
     <li className="qg-saved-view" data-saved-view={view.name}>
-      <Button
-        className="qg-saved-view-apply"
-        aria-pressed={applied}
-        aria-description={applyReason ?? undefined}
+      <ViewApplyButton
+        name={view.name}
+        applied={applied}
+        applyReason={applyReason}
+        onApply={() => onApply(view.id)}
         data-view-apply
-        disabled={applyReason !== null}
-        focusableWhenDisabled
-        onClick={() => onApply(view.id)}
-      >
-        <bdi>{view.name}</bdi>
-      </Button>
+      />
       <Button
         className="qg-pin"
         aria-label={format("rename-view", { name: view.name })}
@@ -202,17 +225,13 @@ interface PresetRowProps {
 function PresetRow({ preset, applied, applyReason, onApply }: PresetRowProps) {
   return (
     <li className="qg-saved-view" data-preset-view={preset.label}>
-      <Button
-        className="qg-saved-view-apply"
-        aria-pressed={applied}
-        aria-description={applyReason ?? undefined}
+      <ViewApplyButton
+        name={preset.label}
+        applied={applied}
+        applyReason={applyReason}
+        onApply={() => onApply(preset.id)}
         data-preset-apply
-        disabled={applyReason !== null}
-        focusableWhenDisabled
-        onClick={() => onApply(preset.id)}
-      >
-        <bdi>{preset.label}</bdi>
-      </Button>
+      />
     </li>
   );
 }

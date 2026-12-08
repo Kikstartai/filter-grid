@@ -4,8 +4,7 @@ import type { BaseGridDef } from "./grid-def.ts";
 import {
   hasLiteralFilter,
   rewriteFilters,
-  toLiteralQuery,
-  withLiteralOps,
+  withLiteralCapabilities,
 } from "./literal-filters.ts";
 import type { Filter, QueryState } from "./query-state.ts";
 import { getZoneDay, resolveTimeZone } from "./time-zone.ts";
@@ -40,6 +39,10 @@ function createResolver(
   };
 }
 
+function keepQuery(query: QueryState): QueryState {
+  return query;
+}
+
 export function withLiteralFilters(
   def: BaseGridDef,
   source: DataSource,
@@ -47,7 +50,10 @@ export function withLiteralFilters(
 ): DataSource {
   const mapped = mapSourceQueries(source, {
     fetch: createResolver(def, resolveTimeZone(timeZone)),
-    check: (query) => toLiteralQuery(def, query, null),
+    check: keepQuery,
   });
-  return { ...mapped, capabilities: withLiteralOps(def, mapped.capabilities) };
+  return {
+    ...mapped,
+    capabilities: withLiteralCapabilities(def, source.capabilities),
+  };
 }

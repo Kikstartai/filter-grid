@@ -3,10 +3,10 @@ import type { BaseGridDef, Sort } from "./grid-def.ts";
 import { withRequiredFilters } from "./grid-filters.ts";
 import { listUserCapabilities } from "./literal-filters.ts";
 import type { Problem } from "./problems.ts";
-import { validateUserQuery } from "./query-actions.ts";
+import { defaultQuery, validateUserQuery } from "./query-actions.ts";
 import type { Combinator, Filter, QueryState } from "./query-state.ts";
-import type { GridLayout } from "./query-store.ts";
-import { normalizeViewName, type ViewNameProblem } from "./saved-views.ts";
+import { DEFAULT_LAYOUT, type GridLayout } from "./query-store.ts";
+import { isSameViewName, type ViewNameProblem } from "./saved-views.ts";
 import { encodeViewState, readUrlState } from "./url-state.ts";
 
 export interface PresetViewDef {
@@ -32,8 +32,7 @@ export function isSameAppliedView(
   return a?.type === b?.type && a?.id === b?.id;
 }
 
-// The store completes every query with the required filters, so a preset is held to the query the store would hold after applying it.
-export function toPresetQuery(
+function toRawPresetQuery(
   def: BaseGridDef,
   capabilities: DataSourceCapabilities,
   preset: PresetViewDef,
@@ -41,12 +40,11 @@ export function toPresetQuery(
   return withRequiredFilters(
     def,
     {
+      ...defaultQuery(def),
       filters: preset.filters ?? [],
       combine: preset.combine ?? "and",
       search: preset.search ?? null,
       sort: preset.sort ?? def.defaultSort,
-      group: [],
-      cursor: null,
     },
     capabilities,
   );
@@ -61,18 +59,58 @@ function isPresetAllowed(
     validateUserQuery(
       def,
       capabilities,
-      toPresetQuery(def, capabilities, preset),
+      toRawPresetQuery(def, capabilities, preset),
     ) === null
   );
 }
+
+const presetQueries = new WeakMap<
+  PresetViewDef,
+  WeakMap<DataSourceCapabilities, QueryState>
+>();
+
+// A preset is the query the store holds after applying it: completed with the required filters, then read back through the URL, so a value listed twice still matches its preset.
+export function toPresetQuery(
+  def: BaseGridDef,
+  capabilities: DataSourceCapabilities,
+  preset: PresetViewDef,
+): QueryState {
+  const known = presetQueries.get(preset) ?? new WeakMap();
+  presetQueries.set(preset, known);
+  const held = known.get(capabilities);
+  if (held) {
+    return held;
+  }
+  const raw = toRawPresetQuery(def, capabilities, preset);
+  const { query } = readUrlState(
+    def,
+    capabilities,
+    encodeViewState(def, capabilities, raw, DEFAULT_LAYOUT),
+  );
+  known.set(capabilities, query);
+  return query;
+}
+
+const offered = new WeakMap<
+  DataSourceCapabilities,
+  WeakMap<BaseGridDef, PresetViewDef[]>
+>();
 
 export function listPresetViews(
   def: BaseGridDef,
   capabilities: DataSourceCapabilities,
 ): PresetViewDef[] {
-  return (def.views ?? []).filter((preset) =>
+  const known = offered.get(capabilities) ?? new WeakMap();
+  offered.set(capabilities, known);
+  const held = known.get(def);
+  if (held) {
+    return held;
+  }
+  const presets = (def.views ?? []).filter((preset) =>
     isPresetAllowed(def, capabilities, preset),
   );
+  known.set(def, presets);
+  return presets;
 }
 
 export function getPresetView(
@@ -101,24 +139,21 @@ export function isPresetModified(
   def: BaseGridDef,
   capabilities: DataSourceCapabilities,
   preset: PresetViewDef,
-  query: QueryState,
+  current: string,
   layout: GridLayout,
 ): boolean {
-  return (
-    encodeViewState(def, capabilities, query, layout) !==
-    encodePresetView(def, capabilities, preset, layout)
-  );
+  return encodePresetView(def, capabilities, preset, layout) !== current;
 }
 
 export function getMatchingPreset(
   def: BaseGridDef,
   capabilities: DataSourceCapabilities,
-  query: QueryState,
+  current: string,
   layout: GridLayout,
 ): PresetViewDef | null {
   return (
     listPresetViews(def, capabilities).find(
-      (preset) => !isPresetModified(def, capabilities, preset, query, layout),
+      (preset) => !isPresetModified(def, capabilities, preset, current, layout),
     ) ?? null
   );
 }
@@ -127,30 +162,18 @@ function isBlank(value: unknown): boolean {
   return typeof value !== "string" || value.trim() === "";
 }
 
-// A preset the URL would write in another form, such as a value listed twice, would read Modified the moment it is applied and never match on load.
-function isCanonicalPreset(
-  def: BaseGridDef,
-  capabilities: DataSourceCapabilities,
-  preset: PresetViewDef,
-): boolean {
-  const encoded = encodePresetView(def, capabilities, preset, "table");
-  const read = readUrlState(def, capabilities, encoded);
-  return encodeViewState(def, capabilities, read.query, "table") === encoded;
-}
-
 function isInvalidPreset(
   def: BaseGridDef,
+  capabilities: DataSourceCapabilities,
   preset: PresetViewDef,
   at: number,
   presets: PresetViewDef[],
 ): boolean {
-  const capabilities = listUserCapabilities(def);
   return (
     isBlank(preset.id) ||
     isBlank(preset.label) ||
     presets.findIndex((other) => other.id === preset.id) !== at ||
-    !isPresetAllowed(def, capabilities, preset) ||
-    !isCanonicalPreset(def, capabilities, preset)
+    !isPresetAllowed(def, capabilities, preset)
   );
 }
 
@@ -161,8 +184,9 @@ function namePreset(preset: PresetViewDef): string {
 // A preset is held to the same rule as a query read from the URL, against everything the def offers.
 export function validatePresetViews(def: BaseGridDef): Problem | null {
   const presets = def.views ?? [];
+  const capabilities = listUserCapabilities(def);
   const invalid = presets.find((preset, at) =>
-    isInvalidPreset(def, preset, at, presets),
+    isInvalidPreset(def, capabilities, preset, at, presets),
   );
   if (invalid === undefined) {
     return null;
@@ -177,10 +201,7 @@ export function validatePresetName(
   presets: PresetViewDef[],
   name: string,
 ): ViewNameProblem | null {
-  const wanted = normalizeViewName(name).toLowerCase();
-  return presets.some(
-    (preset) => normalizeViewName(preset.label).toLowerCase() === wanted,
-  )
+  return presets.some((preset) => isSameViewName(preset.label, name))
     ? "view_name_taken"
     : null;
 }

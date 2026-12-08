@@ -66,6 +66,7 @@ import {
   matchAppliedView,
   restoreSavedViews,
 } from "./saved-view-actions.ts";
+import { ignoreFailure } from "../ui/ignore-failure.ts";
 import {
   normalizeLayout,
   normalizeQueryString,
@@ -113,10 +114,6 @@ export type FilterGridProviderProps = ClientGridProps | ServerGridProps;
 export type StaticFilterGridProviderProps = FilterGridProviderProps & {
   queryString: string;
 };
-
-function ignoreFailure(): void {
-  return;
-}
 
 function completeRequired(
   props: FilterGridProviderProps,
@@ -309,6 +306,14 @@ function useGridSession(
   return { value, sync };
 }
 
+// A navigation that moves the query lands on another entry, so the applied view follows it.
+function navigateSession({ sync, value }: GridSession, queryString: string) {
+  if (sync.navigate(queryString)) {
+    const { query, columns, views } = value.state;
+    matchAppliedView(query, columns, views).catch(ignoreFailure);
+  }
+}
+
 function useSavedViewsRestore({ value }: GridSession): void {
   const { columns, views, query, sidebar, rowPanel } = value.state;
 
@@ -332,15 +337,10 @@ export function FilterGridProvider(props: FilterGridProviderProps) {
 
   // A layout effect runs before any child's effect, so a child that acts on mount finds the real address in the store, not the server's.
   useLayoutEffect(() => {
-    const { sync, value } = session;
-    const { query, columns, views } = value.state;
+    const { sync } = session;
     sync.navigate(url.read());
     const stopSync = sync.start();
-    const stopUrl = url.subscribe(() => {
-      if (sync.navigate(url.read())) {
-        matchAppliedView(query, columns, views).catch(ignoreFailure);
-      }
-    });
+    const stopUrl = url.subscribe(() => navigateSession(session, url.read()));
     return () => {
       stopUrl();
       stopSync();
@@ -372,10 +372,7 @@ export function StaticFilterGridProvider(props: StaticFilterGridProviderProps) {
   );
   const session = useGridSession(props, source, queryString, ignoreFailure);
   useEffect(() => {
-    if (session.sync.navigate(queryString)) {
-      const { query, columns, views } = session.value.state;
-      matchAppliedView(query, columns, views).catch(ignoreFailure);
-    }
+    navigateSession(session, queryString);
   }, [session, queryString]);
   useSavedViewsRestore(session);
 

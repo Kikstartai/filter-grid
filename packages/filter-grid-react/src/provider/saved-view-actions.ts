@@ -44,7 +44,7 @@ function getMatchingPresetView(query: QueryStore): AppliedView | null {
   const preset = getMatchingPreset(
     query.def,
     query.capabilities,
-    query.getQuery(),
+    encodeView(query),
     query.getLayout(),
   );
   return preset ? { type: "preset", id: preset.id } : null;
@@ -89,13 +89,8 @@ export async function matchAppliedView(
   columns: ColumnStore,
   views: SavedViewStore,
 ): Promise<void> {
-  const preset = getMatchingPresetView(query);
-  views.setApplied(preset);
-  if (preset) {
-    return;
-  }
-  await restoreStores(columns, views);
-  views.setApplied(getMatchingSavedView(query, columns, views));
+  views.setApplied(getMatchingPresetView(query));
+  views.setApplied(await resolveAppliedView(query, columns, views));
 }
 
 export async function restoreSavedViews(

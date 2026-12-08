@@ -31,21 +31,32 @@ export interface BoardSource {
   loadMore: (list: string) => void;
 }
 
+// The other cards' middles are read as if the moving card were lifted out, so the answer does not depend on where the moving card sits now.
 export function resolveDropIndex(
   items: readonly Pick<VirtualItem, "index" | "start" | "size">[],
   offset: number,
   count: number,
+  moving: number | null = null,
   lead = 0,
 ): number {
   if (count === 0) {
     return 0;
   }
-  const below = items.find(
-    (item) => item.start + (item.size + lead) / 2 >= offset,
-  );
-  const last = items.at(-1);
-  const index = below ? below.index : (last?.index ?? count - 1);
-  return Math.max(0, Math.min(count - 1, index));
+  const lifted = items.find((item) => item.index === moving)?.size ?? 0;
+  for (const item of items) {
+    if (item.index === moving) {
+      continue;
+    }
+    const below = moving !== null && item.index > moving;
+    const start = below ? item.start - lifted : item.start;
+    if (start + (item.size + lead) / 2 >= offset) {
+      return Math.max(
+        0,
+        Math.min(count - 1, below ? item.index - 1 : item.index),
+      );
+    }
+  }
+  return count - 1;
 }
 
 interface BoardOptions {
@@ -192,7 +203,7 @@ export const board = definePrimitive({
     };
     const listOf = (lists: TransferLists, key: string) =>
       Object.keys(lists).find((list) => lists[list].includes(key)) ?? null;
-    const indexAt = (list: string, y: number) => {
+    const indexAt = (list: string, y: number, moving: number) => {
       const el = columns.get(list);
       if (!el) {
         return 0;
@@ -202,6 +213,7 @@ export const board = definePrimitive({
         virtualFor(list).items(),
         offset,
         idsOf(list).length,
+        moving < 0 ? null : moving,
         CARD_GAP,
       );
     };
@@ -230,8 +242,9 @@ export const board = definePrimitive({
       if (list === null) {
         return;
       }
-      const index = indexAt(list, watch.y);
-      if (moving.lists[list].indexOf(moving.key) !== index) {
+      const at = moving.lists[list].indexOf(moving.key);
+      const index = indexAt(list, watch.y, at);
+      if (at !== index) {
         transfer.moveTo(list, index);
       }
     };
@@ -280,11 +293,12 @@ export const board = definePrimitive({
 
     context.onDestroy(
       context.store.subscribe(() => {
+        // The lanes refresh first, so a drag reads the measured positions of the order it is placed in.
+        refreshChanged();
         placeDragged();
         if (watch?.started && !context.store.get().moving) {
           watch.dispose();
         }
-        refreshChanged();
         revealMoving();
       }),
     );

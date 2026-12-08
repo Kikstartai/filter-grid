@@ -30,10 +30,43 @@ describe("the board's drop index", () => {
   });
 
   test("measures the middle below a lead gap at the top of each card's slot", () => {
-    expect(resolveDropIndex(MIXED, 33, 4, 8)).toBe(0);
-    expect(resolveDropIndex(MIXED, 35, 4, 8)).toBe(1);
-    expect(resolveDropIndex(MIXED, 164, 4, 8)).toBe(1);
-    expect(resolveDropIndex(MIXED, 165, 4, 8)).toBe(2);
+    expect(resolveDropIndex(MIXED, 33, 4, null, 8)).toBe(0);
+    expect(resolveDropIndex(MIXED, 35, 4, null, 8)).toBe(1);
+    expect(resolveDropIndex(MIXED, 164, 4, null, 8)).toBe(1);
+    expect(resolveDropIndex(MIXED, 165, 4, null, 8)).toBe(2);
+  });
+
+  test("reads the other cards as if the moving one were lifted out, so a drop over a card's middle settles there", () => {
+    // The 200px card at index 1 is moving: the cards below it close up by 200px.
+    expect(resolveDropIndex(MIXED, 29, 4, 1)).toBe(0);
+    expect(resolveDropIndex(MIXED, 31, 4, 1)).toBe(1);
+    expect(resolveDropIndex(MIXED, 80, 4, 1)).toBe(1);
+    expect(resolveDropIndex(MIXED, 81, 4, 1)).toBe(2);
+    expect(resolveDropIndex(MIXED, 400, 4, 1)).toBe(3);
+  });
+
+  test("gives the same answer wherever the moving card sits now", () => {
+    const placed = (moving: number, at: number) => {
+      const sizes = [60, 200, 40, 120];
+      const order = sizes.map((_, index) => index).filter((i) => i !== moving);
+      order.splice(at, 0, moving);
+      let start = 0;
+      return {
+        items: order.map((card, index) => {
+          const item = { index, start, size: sizes[card] };
+          start += sizes[card];
+          return item;
+        }),
+        at,
+      };
+    };
+    for (const offset of [10, 50, 90, 130, 200]) {
+      const answers = [0, 1, 2, 3].map((at) => {
+        const { items } = placed(2, at);
+        return resolveDropIndex(items, offset, 4, at);
+      });
+      expect(new Set(answers).size).toBe(1);
+    }
   });
 
   test("stays inside the lane", () => {

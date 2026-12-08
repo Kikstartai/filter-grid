@@ -526,7 +526,12 @@
   cursor: col-resize;
 }
 
-:where(.qg-resize-handle:hover, .qg-resize-handle:focus-visible) {
+:where(.qg-resize-handle:hover, .qg-resize-handle:focus-visible)::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  inline-size: 2px;
   background: var(--ui-primary);
 }
 

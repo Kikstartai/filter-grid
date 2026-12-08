@@ -142,6 +142,15 @@ async function save(page: Page, entries: Record<string, unknown>) {
   }, entries);
 }
 
+async function pickTable(page: Page) {
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      "filter-grid-demo:/memory:layout",
+      JSON.stringify("table"),
+    ),
+  );
+}
+
 const MEMORY_COLUMNS = [
   { key: "number" },
   { key: "title", width: 390, pinned: true },
@@ -178,6 +187,7 @@ for (const viewport of SIZES) {
       page,
     }) => {
       await page.addInitScript(watchLayout);
+      await pickTable(page);
       await openGrid(page, "/memory");
       await save(page, { "filter-grid:tasks:columns": MEMORY_COLUMNS });
       await page.reload();
@@ -194,6 +204,7 @@ for (const viewport of SIZES) {
       page,
     }) => {
       await page.addInitScript(watchLayout);
+      await pickTable(page);
       // On a phone the orders page switches to its card list once it knows the width, which this check does not cover.
       const paths = viewport.width < 768 ? ["/memory"] : ["/memory", "/orders"];
       for (const path of paths) {

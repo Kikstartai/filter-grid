@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { listGridCapabilities } from "@kikstart/filter-grid";
+import { listGridCapabilities, type BaseGridDef } from "@kikstart/filter-grid";
 
 import { toQueryString, type SearchParams } from "@/lib/query-string";
 import { ByKikstart, SiteBrand } from "@/lib/site-brand";
@@ -28,7 +28,7 @@ interface LocalizedWorkspaceProps {
 }
 
 interface LocalizedGridProps extends LocalizedWorkspaceProps {
-  def: ReturnType<typeof localizeTasksDef>;
+  def: BaseGridDef;
 }
 
 async function LocalizedGrid({
@@ -40,6 +40,7 @@ async function LocalizedGrid({
     <LocalizedQueryProvider
       key={language.code}
       language={language}
+      def={def}
       queryString={toQueryString(await searchParams)}
     >
       <WorkspaceHead title={language.title}>

@@ -2,16 +2,13 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 
+import type { BaseGridDef } from "@kikstart/filter-grid";
 import type { PartialMessages } from "@kikstart/filter-grid/messages";
 import { FilterGridProvider } from "@kikstart/filter-grid-react";
 
 import { listTaskRows } from "../tasks/tasks-grid-def";
 import AF from "./af.json";
-import {
-  localizeTasksDef,
-  type Language,
-  type LanguageCode,
-} from "./languages";
+import type { Language, LanguageCode } from "./languages";
 
 const MESSAGES: Record<LanguageCode, PartialMessages | undefined> = {
   en: undefined,
@@ -24,6 +21,7 @@ interface LocalizedProps {
 }
 
 interface LocalizedQueryProviderProps extends LocalizedProps {
+  def: BaseGridDef;
   queryString: string;
 }
 
@@ -42,10 +40,10 @@ export function LocalizedDocument({ language, children }: LocalizedProps) {
 
 export function LocalizedQueryProvider({
   language,
+  def,
   queryString,
   children,
 }: LocalizedQueryProviderProps) {
-  const [def] = useState(() => localizeTasksDef(language));
   const [rows] = useState(listTaskRows);
   return (
     <FilterGridProvider

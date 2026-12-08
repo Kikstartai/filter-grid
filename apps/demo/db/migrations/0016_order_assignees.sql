@@ -40,11 +40,11 @@ WHERE a.id = o.assignee AND o.assignee_name IS DISTINCT FROM a.name;
 ALTER TABLE orders ENABLE TRIGGER orders_touch;
 
 CREATE OR REPLACE FUNCTION assignees_rename_orders() RETURNS trigger
-LANGUAGE plpgsql AS $
+LANGUAGE plpgsql AS $$
 BEGIN
   UPDATE orders SET assignee_name = NEW.name WHERE assignee = NEW.id;
   RETURN NEW;
-END $;
+END $$;
 
 DROP TRIGGER IF EXISTS assignees_rename_orders ON assignees;
 CREATE TRIGGER assignees_rename_orders AFTER UPDATE OF name ON assignees

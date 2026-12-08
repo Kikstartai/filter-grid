@@ -115,17 +115,6 @@ export function toGroupValue(
   return text;
 }
 
-export function readGroupValue(field: BaseFieldDef, value: string): GridValue {
-  if (field.type === "boolean") {
-    return value === "true";
-  }
-  if (resolveFilterType(field) === "number") {
-    const number = Number(value);
-    return Number.isFinite(number) ? number : value;
-  }
-  return value;
-}
-
 export interface GroupBucket {
   value: string;
   raw: GridValue | undefined;

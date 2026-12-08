@@ -48,7 +48,7 @@ test.describe("the row panel on /orders", () => {
     await expect(panel(page).locator("[data-panel-field]")).toHaveCount(9);
     await expect(panel(page).locator("[data-order-summary]")).toBeVisible();
     await expect(
-      panel(page).locator("[data-order-summary] .demo-panel-primary"),
+      panel(page).locator("[data-order-summary] .demo-card-primary"),
     ).not.toBeEmpty();
     await expect(page.locator("[data-customer-orders]")).toBeVisible();
   });

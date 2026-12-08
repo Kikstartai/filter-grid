@@ -23,7 +23,6 @@ import {
   toGroupKey,
   toGroupLayout,
   toGroupsResult,
-  readGroupValue,
   toGroupValue,
   type GroupBucket,
   type GroupNode,
@@ -733,18 +732,5 @@ describe("the grouped row list", () => {
     expect(open({ hasNext: true })).toBe("next");
     expect(open({})).toBeNull();
     expect(resolveGroupMore(node(["a"], { hasNext: true }))).toBeNull();
-  });
-});
-
-describe("a group's value read back as the field's value", () => {
-  test("a boolean, a number and a text come back typed, and a number that is not one stays text", () => {
-    const flag: BaseFieldDef = { key: "f", label: "F", type: "boolean" };
-    const count: BaseFieldDef = { key: "n", label: "N", type: "integer" };
-    const name: BaseFieldDef = { key: "s", label: "S", type: "text" };
-    expect(readGroupValue(flag, "false")).toBe(false);
-    expect(readGroupValue(flag, "true")).toBe(true);
-    expect(readGroupValue(count, "12")).toBe(12);
-    expect(readGroupValue(count, "x")).toBe("x");
-    expect(readGroupValue(name, "12")).toBe("12");
   });
 });

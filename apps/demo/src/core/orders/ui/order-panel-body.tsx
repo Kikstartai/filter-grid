@@ -16,7 +16,7 @@ export function OrderPanelBody({ row }: RowPanelBodyProps) {
     <CardDefProvider def={ORDERS_GRID_DEF}>
       <div className="demo-panel-body">
         <div className="demo-panel-summary" data-order-summary>
-          <span className="demo-panel-primary">
+          <span className="demo-card-primary">
             <CardText field="customer_name" row={row} />
           </span>
           <span className="demo-card-pill">

@@ -218,7 +218,7 @@ describe("the board's cards", () => {
 
   test("without a card the default draws the title and one line per detail field", () => {
     const html = renderColumns({ onRowOpen: noop });
-    expect(html).not.toContain("qg-board-card-custom");
+    expect(html).not.toContain("qg-card-custom");
     expect(html).toContain(
       '<div class="qg-board-card-head"><span class="qg-row-check"',
     );
@@ -241,7 +241,7 @@ describe("the board's cards", () => {
     expect(html.match(/data-product=/g)).toHaveLength(cards);
     expect(html.match(/data-select-row=/g)).toHaveLength(cards);
     expect(html.match(/data-row-actions=/g)).toHaveLength(cards);
-    expect(html).toContain('class="qg-board-card qg-board-card-custom"');
+    expect(html).toContain('class="qg-board-card qg-card-custom"');
     expect(html).toContain('aria-label="Name 0"');
     expect(html).toContain(
       '<section data-product="row-0"><h4><a class="qg-row-open" href="/things/row-0" tabindex="-1" data-row-open="row-0"><bdi>1,000</bdi></a></h4>',

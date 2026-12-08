@@ -7,7 +7,7 @@ import {
   usePrimitive,
   type PrimitiveHandle,
 } from "@ui-sdk/react/primitive";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   createBoardStore,
@@ -41,7 +41,7 @@ import {
   type BoardMove,
   type BoardSource,
 } from "@kikstart/filter-grid/ui";
-import type { GridCard } from "./card-list.tsx";
+import { CardTitle, CustomCardFrame, type GridCard } from "./card-list.tsx";
 import { useValueFormat, useLocale, useFormat } from "./messages.tsx";
 import { FILL_COLUMN_STYLE, withData } from "./part-props.ts";
 import {
@@ -50,7 +50,6 @@ import {
   PickerCheckBox,
   PickerSelectionBar,
   RowActionsMenu,
-  RowOpen,
   runCardCommand,
   useRowPicker,
   type CardFeatures,
@@ -113,26 +112,6 @@ interface BoardCardBodyProps {
   features: CardFeatures;
 }
 
-interface BoardCardTitleProps {
-  id: string;
-  row: GridRow;
-  features: CardFeatures;
-  children: ReactNode;
-}
-
-function BoardCardTitle({ id, row, features, children }: BoardCardTitleProps) {
-  return (
-    <RowOpen
-      row={row}
-      id={id}
-      onRowOpen={features.onRowOpen}
-      rowHref={features.rowHref}
-    >
-      {children}
-    </RowOpen>
-  );
-}
-
 function DefaultBoardCardBody({
   id,
   row,
@@ -147,12 +126,12 @@ function DefaultBoardCardBody({
       <div className="qg-board-card-head">
         <PickerCheckBox handle={features.picker} id={id} />
         <div className="qg-board-card-title">
-          <BoardCardTitle id={id} row={row} features={features}>
+          <CardTitle id={id} row={row} features={features}>
             <bdi>
               {title.label}{" "}
               {formatCell(format, title, row[title.key] ?? null, view)}
             </bdi>
-          </BoardCardTitle>
+          </CardTitle>
         </div>
         <CardActions id={id} row={row} features={features} />
       </div>
@@ -173,26 +152,15 @@ function CustomBoardCardBody({
   id,
   row,
   title,
-  card: AppCard,
+  card,
   features,
 }: CustomBoardCardBodyProps) {
   const format = useFormat();
   const view = useValueFormat();
   return (
-    <>
-      <div className="qg-card-head">
-        <PickerCheckBox handle={features.picker} id={id} />
-        <CardActions id={id} row={row} features={features} />
-      </div>
-      <AppCard
-        row={row}
-        title={
-          <BoardCardTitle id={id} row={row} features={features}>
-            <bdi>{formatCell(format, title, row[title.key] ?? null, view)}</bdi>
-          </BoardCardTitle>
-        }
-      />
-    </>
+    <CustomCardFrame id={id} row={row} card={card} features={features}>
+      <bdi>{formatCell(format, title, row[title.key] ?? null, view)}</bdi>
+    </CustomCardFrame>
   );
 }
 
@@ -258,7 +226,7 @@ function BoardCardPart({ id, index, row, ...content }: BoardCardPartProps) {
       {
         role: "listitem",
         className: content.card
-          ? "qg-board-card qg-board-card-custom"
+          ? "qg-board-card qg-card-custom"
           : "qg-board-card",
         "aria-label": row ? content.features.labelOf(row) : undefined,
         children: <BoardCardBody id={id} row={row} {...content} />,
@@ -339,10 +307,7 @@ function BoardLaneColumn({
   const laneRows = lane.rows;
 
   useEffect(() => {
-    handle.api.setList(
-      lane.id,
-      laneRows.map((row) => readRowKey({ key: keyField }, row)),
-    );
+    handle.api.setList(lane.id, listLaneKeys(laneRows, keyField));
   }, [handle, keyField, lane.id, laneRows, syncVersion]);
 
   const list = usePart(
@@ -387,8 +352,11 @@ function listLaneKeys(
   rows: BoardLane["rows"],
   keyField: string | undefined,
 ): string[] {
-  const keys =
-    laneKeys.get(rows) ?? rows.map((row) => readRowKey({ key: keyField }, row));
+  const cached = laneKeys.get(rows);
+  if (cached) {
+    return cached;
+  }
+  const keys = rows.map((row) => readRowKey({ key: keyField }, row));
   laneKeys.set(rows, keys);
   return keys;
 }

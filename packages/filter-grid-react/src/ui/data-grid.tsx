@@ -24,7 +24,6 @@ import {
 import {
   normalizeOpenRowKey,
   BLANK_GROUP,
-  readGroupValue,
   canSelectMatching,
   createGroupStore,
   encodeQuery,
@@ -41,6 +40,7 @@ import {
   resolveRowMove,
   toGroupLayout,
   toProblem,
+  toWireValue,
   type BaseGridDef,
   type GroupHeader,
   type GroupLayout,
@@ -2049,7 +2049,7 @@ function toGroupCell(
   ) {
     return null;
   }
-  return { field: field.key, value: readGroupValue(field, header.value) };
+  return { field: field.key, value: toWireValue(field, header.value) };
 }
 
 function toGridGroup(group: GroupNode, context: GroupFormat): GridGroup {

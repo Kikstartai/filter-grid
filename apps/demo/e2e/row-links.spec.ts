@@ -158,3 +158,35 @@ test.describe("the catalog item page", () => {
     });
   }
 });
+
+test.describe("the catalog's row menu", () => {
+  test("Open in a card's menu goes to the same page as its title", async ({
+    page,
+  }) => {
+    await openGrid(page, "/components?layout=list");
+    const first = page.locator("[data-part=list] [data-card]").first();
+    const name = (await first.getAttribute("aria-label")) ?? "";
+    await markDocument(page);
+    await first.locator("[data-row-actions]").click();
+    await page
+      .locator("[data-part=row-actions-menu]")
+      .getByText("Open", { exact: true })
+      .click();
+    await expectItemPage(page, name);
+    await expectSameDocument(page);
+  });
+
+  test("the rows on screen send no prefetch request", async ({ page }) => {
+    const items: string[] = [];
+    page.on("request", (request) => {
+      if (/\/components\/[\w-]+/.test(new URL(request.url()).pathname)) {
+        items.push(request.url());
+      }
+    });
+    await openGrid(page, "/components");
+    await expect(rowLink(page, 5)).toBeVisible();
+    await page.mouse.wheel(0, 600);
+    await page.waitForLoadState("networkidle");
+    expect(items).toEqual([]);
+  });
+});

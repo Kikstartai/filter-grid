@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 
 import { FilterGridProvider } from "@kikstart/filter-grid-react";
@@ -12,6 +11,8 @@ import {
   SortMenu,
   type LayoutOption,
 } from "@kikstart/filter-grid-react/ui";
+
+import { RowLink } from "@/lib/row-link";
 
 import { CATALOG_GRID_DEF, listCatalogRows } from "../catalog-grid-def";
 import { CatalogLayouts } from "./catalog-layouts";
@@ -29,7 +30,7 @@ export function CatalogGrid() {
       currency="USD"
       def={CATALOG_GRID_DEF}
       rows={rows}
-      link={Link}
+      link={RowLink}
     >
       <div className="workspace-tools">
         <CountDisplay />

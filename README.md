@@ -201,12 +201,17 @@ Each route decodes the query with `decodeQuery`, holds it to the def with `valid
 
 ### Row links
 
-Give a layout `rowHref` and each row opens its own page. Pass the router's link component once, on the provider, so the click changes page inside the application; without `link` the row is a plain link.
+Give a layout `rowHref` and each row opens its own page. Pass the router's link component once, on the provider, so the click changes page inside the application; without `link` the row is a plain link. Turn off its viewport prefetch, or every row on screen sends a request.
 
 ```tsx
+import type { GridLinkProps } from "@kikstart/filter-grid-react";
 import Link from "next/link";
 
-<FilterGridProvider def={TASKS_GRID_DEF} rows={rows} link={Link}>
+function RowLink(props: GridLinkProps) {
+  return <Link {...props} prefetch={false} />;
+}
+
+<FilterGridProvider def={TASKS_GRID_DEF} rows={rows} link={RowLink}>
   <DataGrid rowHref={(row) => `/tasks/${row.id}`} />
 </FilterGridProvider>;
 ```

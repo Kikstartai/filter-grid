@@ -24,7 +24,7 @@ import {
 } from "../provider/filter-grid-context.tsx";
 import { createGridValue } from "../provider/filter-grid-provider.tsx";
 import { TEST_GRID_DEF, TEST_ROWS } from "./fields.fixture.ts";
-import type { GridLink } from "./grid-link.tsx";
+import { GridLinkProvider, type GridLink } from "./grid-link.tsx";
 import { FormatProvider } from "./messages.tsx";
 
 export interface GridFixture {
@@ -85,7 +85,6 @@ export function createFixtureValue(
       editable: fixture.editable,
       columnPersistence: NO_PERSISTENCE,
       viewPersistence: fixture.viewPersistence ?? NO_PERSISTENCE,
-      link: fixture.link,
       children: null,
     },
     source,
@@ -105,7 +104,7 @@ export function renderValue(
         locale={fixture.locale}
         currency={fixture.currency}
       >
-        {element}
+        <GridLinkProvider link={fixture.link}>{element}</GridLinkProvider>
       </FormatProvider>
     </FilterGridContext>,
   );

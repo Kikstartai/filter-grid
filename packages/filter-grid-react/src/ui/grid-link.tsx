@@ -1,4 +1,12 @@
-import type { ComponentType, MouseEvent, ReactNode } from "react";
+"use client";
+
+import {
+  createContext,
+  use,
+  type ComponentType,
+  type MouseEvent,
+  type ReactNode,
+} from "react";
 
 export interface GridLinkProps {
   href: string;
@@ -11,6 +19,23 @@ export interface GridLinkProps {
 
 export type GridLink = ComponentType<GridLinkProps>;
 
-export function PlainLink(props: GridLinkProps) {
+function PlainLink(props: GridLinkProps) {
   return <a {...props} />;
+}
+
+const GridLinkContext = createContext<GridLink>(PlainLink);
+
+interface GridLinkProviderProps {
+  link?: GridLink;
+  children: ReactNode;
+}
+
+export function GridLinkProvider({ link, children }: GridLinkProviderProps) {
+  return (
+    <GridLinkContext value={link ?? PlainLink}>{children}</GridLinkContext>
+  );
+}
+
+export function useGridLink(): GridLink {
+  return use(GridLinkContext);
 }

@@ -12,7 +12,7 @@ import {
   usePrimitive,
   type PrimitiveHandle,
 } from "@ui-sdk/react/primitive";
-import { useEffect, type ReactNode } from "react";
+import { createElement, useEffect, type ReactNode } from "react";
 
 import {
   canSelectMatching,
@@ -22,7 +22,7 @@ import {
   type ValueFormat,
 } from "@kikstart/filter-grid";
 
-import { useFilterGridMeta } from "../provider/filter-grid-context.tsx";
+import { useGridLink } from "./grid-link.tsx";
 import { isSafeHref } from "./cells.tsx";
 import { isPlainClick } from "@kikstart/filter-grid/ui";
 import { CheckIcon, MoreIcon } from "./icons.tsx";
@@ -57,25 +57,22 @@ export function RowOpen({
   rowHref,
   children,
 }: RowOpenProps) {
-  const { link: Link } = useFilterGridMeta();
+  const link = useGridLink();
   const href = rowHref?.(row);
   if (isSafeHref(href)) {
-    return (
-      <Link
-        className="qg-row-open"
-        href={href}
-        tabIndex={-1}
-        data-row-open={id}
-        onClick={(event) => {
-          if (onRowOpen && isPlainClick(event)) {
-            event.preventDefault();
-            onRowOpen(row);
-          }
-        }}
-      >
-        {children}
-      </Link>
-    );
+    return createElement(link, {
+      className: "qg-row-open",
+      href,
+      tabIndex: -1,
+      "data-row-open": id,
+      onClick: (event) => {
+        if (onRowOpen && isPlainClick(event)) {
+          event.preventDefault();
+          onRowOpen(row);
+        }
+      },
+      children,
+    });
   }
   if (!onRowOpen) {
     return children;

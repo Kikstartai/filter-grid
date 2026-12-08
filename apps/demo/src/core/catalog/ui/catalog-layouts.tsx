@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { useGridLayout } from "@kikstart/filter-grid-react";
@@ -16,6 +17,7 @@ function toCatalogHref(row: GridRow): string {
 }
 
 function CatalogCards() {
+  const router = useRouter();
   const [note, setNote] = useState("");
   const { rowLabel, rowActions, onRowAction, selectionActions } =
     createDemoRowFeatures(CATALOG_GRID_DEF, "name", setNote);
@@ -28,7 +30,11 @@ function CatalogCards() {
         rowLabel={rowLabel}
         rowHref={toCatalogHref}
         rowActions={rowActions}
-        onRowAction={onRowAction}
+        onRowAction={(value: string, row: GridRow) =>
+          value === "open"
+            ? router.push(toCatalogHref(row))
+            : onRowAction(value, row)
+        }
         selectionActions={selectionActions}
         titleField="name"
         card={CatalogCard}

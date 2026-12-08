@@ -153,7 +153,7 @@ Kikstart's grid UI is the bar this UI is measured against.
 - The panel takes the row from the loaded rows, and only when it isn't loaded reads it once through `row(key, signal)`. `row` is its own function, because a key filter on `rows` would need every def to offer the key as a filter.
 - A row the query no longer matches stays, marked as not in these results; a missing one reads as not found.
 - F6 moves between the grid and the panel; Escape closes it. Under 720px of container the panel covers the grid.
-- **Row links.** A layout's `rowHref` makes each row's open target a link, drawn with the provider's `link` component: the application's router link (`next/link`'s `Link`), default a plain `<a>`, so the library imports no router. A mounted `RowPanel` takes the plain click; a modified click follows the link.
+- **Row links.** A layout's `rowHref` makes each row's open target a link, drawn with the provider's `link` component: the application's router link (`next/link`'s `Link`), default a plain `<a>`, so the library imports no router. It is read from the current props, like `messages`. The application's link prefetches on intent or not at all, never on entering the viewport, so a page of rows sends no request per row. A mounted `RowPanel` takes the plain click; a modified click follows the link.
 
 ## Sources
 

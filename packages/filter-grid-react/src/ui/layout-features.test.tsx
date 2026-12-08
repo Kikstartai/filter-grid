@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import { readRowCommand } from "@kikstart/filter-grid/ui";
 
-import type { GridRow } from "@kikstart/filter-grid";
+import type { GridRow, GridValue } from "@kikstart/filter-grid";
 
 import {
   CardList,
@@ -223,7 +223,7 @@ describe("the board's cards", () => {
       '<div class="qg-board-card-head"><span class="qg-row-check"',
     );
     expect(html).toContain('<div class="qg-board-card-title">');
-    expect(html).toContain("<bdi>Number 1,000</bdi>");
+    expect(html).toContain("<bdi>Number</bdi> <bdi>1,000</bdi>");
     expect(html).toContain(
       '<div class="qg-board-card-detail"><bdi>Name 0</bdi>',
     );
@@ -252,6 +252,19 @@ describe("the board's cards", () => {
         /role="listitem"[^>]*tabindex="0"|tabindex="0"[^>]*role="listitem"/g,
       ),
     ).toHaveLength(1);
+  });
+
+  test("the application's cells draw the title and details, as in the list", () => {
+    const cells = {
+      number: (value: GridValue) => <em data-number>{String(value)}</em>,
+      name: (value: GridValue) => <em data-name>{String(value)}</em>,
+    };
+    expect(renderColumns({ cells })).toContain(
+      '<em data-name="true">Name 0</em>',
+    );
+    expect(renderColumns({ card: ProductCard, cells })).toContain(
+      '<h4><em data-number="true">1000</em></h4>',
+    );
   });
 
   test("each card sits in a measured slot that carries the gap, with no fixed height", () => {

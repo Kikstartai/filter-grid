@@ -22,7 +22,6 @@ import {
   type GridRow,
   type QueryState,
 } from "@kikstart/filter-grid";
-import { formatCell } from "@kikstart/filter-grid/messages";
 
 import {
   useFilterGridActions,
@@ -41,7 +40,14 @@ import {
   type BoardMove,
   type BoardSource,
 } from "@kikstart/filter-grid/ui";
-import { CardTitle, CustomCardFrame, type GridCard } from "./card-list.tsx";
+import {
+  CardTitle,
+  CardValue,
+  CustomCardFrame,
+  NO_CELLS,
+  type GridCard,
+} from "./card-list.tsx";
+import type { GridCells } from "./fields.ts";
 import { useValueFormat, useLocale, useFormat } from "./messages.tsx";
 import { FILL_COLUMN_STYLE, withData } from "./part-props.ts";
 import {
@@ -86,6 +92,7 @@ export interface BoardColumnsProps extends RowFeatureProps, RowSelectionProps {
   titleField: string;
   detailFields: string[];
   card?: GridCard;
+  cells?: GridCells;
   onMove: (
     id: string,
     to: string,
@@ -101,6 +108,7 @@ interface BoardCardContent {
   title: BaseFieldDef;
   details: BaseFieldDef[];
   card: GridCard | undefined;
+  cells: GridCells;
   features: CardFeatures;
 }
 
@@ -109,6 +117,7 @@ interface BoardCardBodyProps {
   row: GridRow;
   title: BaseFieldDef;
   details: BaseFieldDef[];
+  cells: GridCells;
   features: CardFeatures;
 }
 
@@ -117,27 +126,24 @@ function DefaultBoardCardBody({
   row,
   title,
   details,
+  cells,
   features,
 }: BoardCardBodyProps) {
-  const format = useFormat();
-  const view = useValueFormat();
   return (
     <>
       <div className="qg-board-card-head">
         <PickerCheckBox handle={features.picker} id={id} />
         <div className="qg-board-card-title">
           <CardTitle id={id} row={row} features={features}>
-            <bdi>
-              {title.label}{" "}
-              {formatCell(format, title, row[title.key] ?? null, view)}
-            </bdi>
+            <bdi>{title.label}</bdi>{" "}
+            <CardValue field={title} row={row} cells={cells} />
           </CardTitle>
         </div>
         <CardActions id={id} row={row} features={features} />
       </div>
       {details.map((field) => (
         <div key={field.key} className="qg-board-card-detail">
-          <bdi>{formatCell(format, field, row[field.key] ?? null, view)}</bdi>
+          <CardValue field={field} row={row} cells={cells} />
         </div>
       ))}
     </>
@@ -152,14 +158,13 @@ function CustomBoardCardBody({
   id,
   row,
   title,
+  cells,
   card,
   features,
 }: CustomBoardCardBodyProps) {
-  const format = useFormat();
-  const view = useValueFormat();
   return (
     <CustomCardFrame id={id} row={row} card={card} features={features}>
-      <bdi>{formatCell(format, title, row[title.key] ?? null, view)}</bdi>
+      <CardValue field={title} row={row} cells={cells} />
     </CustomCardFrame>
   );
 }
@@ -484,6 +489,7 @@ export function BoardColumns(props: BoardColumnsProps) {
             title={title}
             details={details}
             card={props.card}
+            cells={props.cells ?? NO_CELLS}
             features={features}
             syncVersion={syncVersion}
           />
@@ -500,6 +506,7 @@ export function BoardColumns(props: BoardColumnsProps) {
 
 interface StatusBoardBaseProps extends RowFeatureProps {
   titleField: string;
+  cells?: GridCells;
   transitions?: [string, string][];
   selectionActions?: RowSelectionProps["selectionActions"];
 }

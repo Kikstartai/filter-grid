@@ -54,7 +54,7 @@ import { useGridSelection, useRowWindow } from "./use-grid-feed.ts";
 import { useLatest } from "./use-latest.ts";
 import { useVirtualItems } from "./use-virtual-items.ts";
 
-const NO_CELLS: GridCells = {};
+export const NO_CELLS: GridCells = {};
 
 export interface GridCardProps {
   row: GridRow;

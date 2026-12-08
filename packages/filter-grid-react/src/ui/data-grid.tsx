@@ -1595,8 +1595,6 @@ function DataGridToolbar({ children }: DataGridToolbarProps) {
 
 function DataGridStatus() {
   const { props, rows, handle } = useDataGrid();
-  const format = useFormat();
-  const none = (value: string) => (value === "none" ? format("none") : value);
   return usePart(
     handle,
     "status",
@@ -1617,17 +1615,13 @@ function DataGridStatus() {
               <FeedProgress />
               <ReorderError />
             </span>
-            <span className="qg-status-sheet">
-              <bdi data-status="selected" data-value={status.selectedCount}>
-                {format("selected", { count: status.selectedCount })}
-              </bdi>
-              <bdi data-status="active" data-value={status.active}>
-                {format("active-cell", { cell: none(status.active) })}
-              </bdi>
-              <bdi data-status="range" data-value={status.range}>
-                {format("cell-range", { range: none(status.range) })}
-              </bdi>
-            </span>
+            <span
+              data-status="selected"
+              data-value={status.selectedCount}
+              hidden
+            />
+            <span data-status="active" data-value={status.active} hidden />
+            <span data-status="range" data-value={status.range} hidden />
             <pre data-status="copied" hidden>
               {status.copied}
             </pre>

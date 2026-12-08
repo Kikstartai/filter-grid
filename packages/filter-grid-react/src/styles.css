@@ -356,21 +356,14 @@
   min-inline-size: min-content;
 }
 
-:where(.qg-status-feed, .qg-status-sheet) {
+:where(.qg-status-feed) {
   display: flex;
   align-items: center;
   gap: calc(var(--ui-spacing) * 4);
   min-block-size: 1lh;
-}
-
-:where(.qg-status-feed) {
   flex: 1 1 auto;
   min-inline-size: 0;
   overflow: hidden;
-}
-
-:where(.qg-status-sheet) {
-  flex: none;
 }
 
 @container qg-grid-toolbar (max-inline-size: 44rem) {
@@ -381,10 +374,6 @@
 
   :where(.qg-grid-toolbar) > :where(.qg-status) > :where(.qg-status-feed) {
     flex: none;
-  }
-
-  :where(.qg-grid-toolbar) > :where(.qg-status) > :where(.qg-status-sheet) {
-    overflow: hidden;
   }
 }
 
@@ -1075,7 +1064,6 @@
   display: inline-flex;
   align-items: center;
   gap: calc(var(--ui-spacing) * 2);
-  margin-inline-start: auto;
 }
 
 :where(.qg-badge) {

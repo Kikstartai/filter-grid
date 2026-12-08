@@ -31,7 +31,7 @@ export interface BoardSource {
   loadMore: (list: string) => void;
 }
 
-// The other cards' middles are read as if the moving card were lifted out, so the answer does not depend on where the moving card sits now.
+// The drop is the slot that would put the moving card's middle nearest the pointer, with the other cards read as if it were lifted out, so pointing at a neighbour's middle takes its place by half a card's margin.
 export function resolveDropIndex(
   items: readonly Pick<VirtualItem, "index" | "start" | "size">[],
   offset: number,
@@ -52,7 +52,7 @@ export function resolveDropIndex(
     const below = moving !== null && item.index > moving;
     const position = below ? item.index - 1 : item.index;
     const start = below ? item.start - lifted : item.start;
-    if (start + (item.size + lead) / 2 >= offset) {
+    if (start + (item.size + lifted + lead) / 2 >= offset) {
       return clamp(position);
     }
     after = position + 1;

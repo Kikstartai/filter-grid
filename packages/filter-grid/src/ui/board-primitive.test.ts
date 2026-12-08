@@ -36,13 +36,25 @@ describe("the board's drop index", () => {
     expect(resolveDropIndex(MIXED, 165, 4, null, 8)).toBe(2);
   });
 
-  test("reads the other cards as if the moving one were lifted out, so a drop over a card's middle settles there", () => {
+  test("puts the moving card where its middle lands nearest the pointer, with the others read as if it were lifted out", () => {
     // The 200px card at index 1 is moving: the cards below it close up by 200px.
-    expect(resolveDropIndex(MIXED, 29, 4, 1)).toBe(0);
-    expect(resolveDropIndex(MIXED, 31, 4, 1)).toBe(1);
-    expect(resolveDropIndex(MIXED, 80, 4, 1)).toBe(1);
-    expect(resolveDropIndex(MIXED, 81, 4, 1)).toBe(2);
+    expect(resolveDropIndex(MIXED, 130, 4, 1)).toBe(0);
+    expect(resolveDropIndex(MIXED, 131, 4, 1)).toBe(1);
+    expect(resolveDropIndex(MIXED, 180, 4, 1)).toBe(1);
+    expect(resolveDropIndex(MIXED, 181, 4, 1)).toBe(2);
     expect(resolveDropIndex(MIXED, 400, 4, 1)).toBe(3);
+  });
+
+  test("a card dropped on an equal neighbour's middle takes its place, down or up, by half a card", () => {
+    const EQUAL = [0, 1, 2, 3].map((index) => ({
+      index,
+      start: index * 100,
+      size: 100,
+    }));
+    for (const nudge of [-49, 0, 49]) {
+      expect(resolveDropIndex(EQUAL, 154 + nudge, 4, 0, 8)).toBe(1);
+      expect(resolveDropIndex(EQUAL, 154 + nudge, 4, 2, 8)).toBe(1);
+    }
   });
 
   test("gives the same answer wherever the moving card sits now", () => {

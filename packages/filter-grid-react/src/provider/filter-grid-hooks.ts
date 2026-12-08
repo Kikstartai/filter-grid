@@ -409,7 +409,6 @@ export function useRowPanel(): RowPanelModel {
   };
 }
 
-// The grid's Edit mode hides a mounted panel and keeps its row in the URL, so the two kinds of editing never run at once.
 export function useRowPanelShown(): boolean {
   const { rowPanel, query } = useFilterGridState();
   const mounted = useStoreValue(
@@ -420,7 +419,6 @@ export function useRowPanelShown(): boolean {
   return mounted && !editing;
 }
 
-// While a row panel is shown it is where every layout opens a row; otherwise the application's own handler is.
 export function useRowOpener(
   onRowOpen: ((row: GridRow) => void) | undefined,
 ): ((row: GridRow) => void) | undefined {

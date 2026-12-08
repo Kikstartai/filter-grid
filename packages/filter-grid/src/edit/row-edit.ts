@@ -6,6 +6,7 @@ import {
   type BaseFieldDef,
   type BaseGridDef,
   type GridRow,
+  type GridValue,
 } from "../model/grid-def.ts";
 import type { QueryStore } from "../model/query-store.ts";
 import type { RowPanelStore } from "../model/row-panel-state.ts";
@@ -30,6 +31,7 @@ export interface RowEditSettings {
   source: DataSource;
   text: EditText;
   editable: string[];
+  editLimit: number;
 }
 
 export interface RowEditDeps {
@@ -63,7 +65,12 @@ export interface RowEdit {
   getReadOnlyReason: (field: BaseFieldDef) => string | null;
   start: (key: string) => void;
   readText: (row: GridRow, field: string) => string;
-  type: (row: GridRow, field: string, text: string) => void;
+  type: (
+    row: GridRow,
+    field: string,
+    text: string,
+    expected: GridValue,
+  ) => void;
   commitTyping: () => void;
   cancelField: (field: string) => boolean;
   getUnavailableReason: () => string | null;
@@ -82,6 +89,7 @@ interface Typing {
   row: GridRow;
   field: string;
   text: string;
+  expected: GridValue;
 }
 
 const IDLE: RowEditStatus = {
@@ -93,7 +101,6 @@ const IDLE: RowEditStatus = {
   discarded: null,
 };
 
-// One row's edit in the row panel: its own drafts, saved by the same step as the grid's, never in the URL.
 export function createRowEdit(deps: RowEditDeps): RowEdit {
   const { def, query, rows, panel } = deps;
   const drafts = createDraftStore((key) => getField(def, key));
@@ -125,7 +132,7 @@ export function createRowEdit(deps: RowEditDeps): RowEdit {
         field,
         refOf(held.row, held.field),
         held.text,
-        held.row[held.field] ?? null,
+        held.expected,
         textOptions(),
       );
     }
@@ -149,7 +156,11 @@ export function createRowEdit(deps: RowEditDeps): RowEdit {
   };
 
   const getUnavailableReason = () =>
-    resolveRowUnavailableReason(drafts.getSummary(), settings.text.format);
+    resolveRowUnavailableReason(
+      drafts.getSummary(),
+      settings.editLimit,
+      settings.text.format,
+    );
 
   const refuse = (failures: EditFailure[]) => {
     const { format, formatProblem } = settings.text;
@@ -189,6 +200,7 @@ export function createRowEdit(deps: RowEditDeps): RowEdit {
     const { format, formatProblem } = settings.text;
     if (outcome.type === "refused") {
       refuse(outcome.failures);
+      followQuery();
       return false;
     }
     if (outcome.type === "failed") {
@@ -197,6 +209,7 @@ export function createRowEdit(deps: RowEditDeps): RowEdit {
       });
       patch({ saving: false, failure });
       deps.announce(failure);
+      followQuery();
       return false;
     }
     patch({ saving: false, key: null });
@@ -206,6 +219,9 @@ export function createRowEdit(deps: RowEditDeps): RowEdit {
 
   const holdLeave = (leave: () => void) => {
     commitTyping();
+    if (status.get().saving) {
+      return true;
+    }
     if (!hasDrafts()) {
       return false;
     }
@@ -213,31 +229,30 @@ export function createRowEdit(deps: RowEditDeps): RowEdit {
     return true;
   };
 
-  // A navigation that moves the open row or turns the grid's Edit mode on takes the drafts with it, and says how many.
-  const watchQuery = () =>
-    query.subscribe(() => {
-      const { key } = status.get();
-      if (key === null) {
-        return;
-      }
-      if (query.getOpenRow() === key && !query.getEdit()) {
-        return;
-      }
-      commitTyping();
-      const changes = drafts.getSummary().changes;
-      if (!dropDrafts()) {
-        return;
-      }
-      patch({
-        key: null,
-        discarded: changes > 0 ? { changes, key: query.getOpenRow() } : null,
-      });
-      if (changes > 0) {
-        deps.announce(
-          settings.text.format("edit-discarded", { count: changes }),
-        );
-      }
+  function followQuery() {
+    const { key } = status.get();
+    if (key === null) {
+      return;
+    }
+    if (query.getOpenRow() === key && !query.getEdit()) {
+      return;
+    }
+    commitTyping();
+    const changes = drafts.getSummary().changes;
+    // A navigation during a save is followed once the save settles, so the panel never holds drafts for a row it no longer shows.
+    if (!dropDrafts()) {
+      return;
+    }
+    patch({
+      key: null,
+      discarded: changes > 0 ? { changes, key: query.getOpenRow() } : null,
     });
+    if (changes > 0) {
+      deps.announce(settings.text.format("edit-discarded", { count: changes }));
+    }
+  }
+
+  const watchQuery = () => query.subscribe(followQuery);
 
   const watchHolding = () => {
     let release: (() => void) | null = null;
@@ -291,6 +306,12 @@ export function createRowEdit(deps: RowEditDeps): RowEdit {
       if (!fieldDef) {
         return "";
       }
+      if (
+        typing?.field === field &&
+        readRowKey(def, typing.row) === readRowKey(def, row)
+      ) {
+        return typing.text;
+      }
       return readDraftText(
         drafts,
         fieldDef,
@@ -299,11 +320,16 @@ export function createRowEdit(deps: RowEditDeps): RowEdit {
         textOptions(),
       );
     },
-    type: (row, field, text) => {
+    type: (row, field, text, expected) => {
       if (typing && typing.field !== field) {
         commitTyping();
       }
-      typing = { row, field, text };
+      typing = {
+        row,
+        field,
+        text,
+        expected: typing ? typing.expected : expected,
+      };
       if (status.get().typing !== field) {
         patch({ typing: field });
       }
@@ -336,8 +362,9 @@ export function createRowEdit(deps: RowEditDeps): RowEdit {
         return;
       }
       if (answer === "discard") {
-        dropDrafts();
-        held.leave();
+        if (dropDrafts()) {
+          held.leave();
+        }
         return;
       }
       if (await save()) {

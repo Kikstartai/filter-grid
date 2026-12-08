@@ -14,7 +14,10 @@ function settle(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
-async function setup(save?: (edits: CellEdit[]) => Promise<SaveEditsResult>) {
+async function setup(
+  save?: (edits: CellEdit[]) => Promise<SaveEditsResult>,
+  editLimit = 500,
+) {
   const memory = createMemoryDataSource(DEF, ROWS, {
     editable: ["title", "note", "points"],
   });
@@ -47,7 +50,12 @@ async function setup(save?: (edits: CellEdit[]) => Promise<SaveEditsResult>) {
     panel,
     reloadSummaries: () => undefined,
     announce: (text) => announced.push(text),
-    settings: { source, text: TEXT, editable: ["title", "note", "points"] },
+    settings: {
+      source,
+      text: TEXT,
+      editable: ["title", "note", "points"],
+      editLimit,
+    },
   });
   const stop = edit.watch();
   const rowOf = (id: string): GridRow =>
@@ -73,11 +81,11 @@ describe("the row panel's edit", () => {
 
   test("typing makes no draft until it is committed, and Save sends one request with expected on each edit", async () => {
     const { edit, calls, announced, rowOf, panel } = await setup();
-    edit.type(rowOf("a"), "title", "Hello");
+    edit.type(rowOf("a"), "title", "Hello", rowOf("a").title ?? null);
     expect(edit.drafts.getSummary().changes).toBe(0);
     expect(edit.status.get().typing).toBe("title");
     expect(panel.get().holding).toBe(true);
-    edit.type(rowOf("a"), "note", "A note");
+    edit.type(rowOf("a"), "note", "A note", rowOf("a").note ?? null);
     expect(edit.drafts.getSummary().changes).toBe(1);
     expect(await edit.save()).toBe(true);
     expect(calls).toEqual([
@@ -94,7 +102,7 @@ describe("the row panel's edit", () => {
 
   test("one saved field is counted in the singular", async () => {
     const { edit, announced, rowOf } = await setup();
-    edit.type(rowOf("a"), "title", "One");
+    edit.type(rowOf("a"), "title", "One", rowOf("a").title ?? null);
     await edit.save();
     expect(announced.at(-1)).toBe("Saved 1 change.");
   });
@@ -103,7 +111,7 @@ describe("the row panel's edit", () => {
     const { edit, calls, announced, rowOf } = await setup();
     expect(await edit.save()).toBe(false);
     expect(announced.at(-1)).toBe("Nothing has changed.");
-    edit.type(rowOf("a"), "title", "");
+    edit.type(rowOf("a"), "title", "", rowOf("a").title ?? null);
     edit.commitTyping();
     expect(edit.drafts.getDraft("a", "title")?.type).toBe("invalid");
     expect(await edit.save()).toBe(false);
@@ -113,7 +121,7 @@ describe("the row panel's edit", () => {
 
   test("Escape in a field drops only that field's typing", async () => {
     const { edit, rowOf } = await setup();
-    edit.type(rowOf("a"), "title", "Typed");
+    edit.type(rowOf("a"), "title", "Typed", rowOf("a").title ?? null);
     expect(edit.cancelField("note")).toBe(false);
     expect(edit.cancelField("title")).toBe(true);
     expect(edit.readText(rowOf("a"), "title")).toBe("Title a");
@@ -140,7 +148,7 @@ describe("the row panel's edit", () => {
       }
       return { saved: true, rows: [{ ...ROWS[0], title: edits[0].value }] };
     });
-    edit.type(rowOf("a"), "title", "Mine");
+    edit.type(rowOf("a"), "title", "Mine", rowOf("a").title ?? null);
     expect(await edit.save()).toBe(false);
     expect(edit.drafts.getDraft("a", "title")?.type).toBe("conflict");
     expect(rowOf("a").title).toBe("Theirs");
@@ -159,7 +167,7 @@ describe("the row panel's edit", () => {
         { id: "a", field: "title", code: "conflict", params: {}, current: "T" },
       ],
     }));
-    edit.type(rowOf("a"), "title", "Mine");
+    edit.type(rowOf("a"), "title", "Mine", rowOf("a").title ?? null);
     await edit.save();
     edit.takeTheirs(rowOf("a"), "title");
     expect(edit.drafts.getSummary().changes).toBe(0);
@@ -170,7 +178,7 @@ describe("the row panel's edit", () => {
       saved: false,
       failures: [{ id: "a", field: "title", code: "edit_refused", params: {} }],
     }));
-    edit.type(rowOf("a"), "title", "Nope");
+    edit.type(rowOf("a"), "title", "Nope", rowOf("a").title ?? null);
     await edit.save();
     expect(edit.drafts.getDraft("a", "title")?.type).toBe("refused");
     expect(announced.at(-1)).toBe(
@@ -182,7 +190,7 @@ describe("the row panel's edit", () => {
     const { edit, rowOf } = await setup(async () => {
       throw new Error("offline");
     });
-    edit.type(rowOf("a"), "title", "Kept");
+    edit.type(rowOf("a"), "title", "Kept", rowOf("a").title ?? null);
     expect(await edit.save()).toBe(false);
     expect(edit.status.get().failure).toMatch(/^Nothing was saved\./);
     expect(edit.drafts.getDraft("a", "title")?.value).toBe("Kept");
@@ -190,7 +198,7 @@ describe("the row panel's edit", () => {
 
   test("leaving the row with drafts asks first; Keep editing stays and Discard goes", async () => {
     const { edit, panel, query, rowOf } = await setup();
-    edit.type(rowOf("a"), "title", "Draft");
+    edit.type(rowOf("a"), "title", "Draft", rowOf("a").title ?? null);
     let left = 0;
     panel.leave(() => {
       left += 1;
@@ -220,7 +228,7 @@ describe("the row panel's edit", () => {
     edit.requestCancel();
     expect(edit.status.get().key).toBeNull();
     edit.start("a");
-    edit.type(rowOf("a"), "title", "Draft");
+    edit.type(rowOf("a"), "title", "Draft", rowOf("a").title ?? null);
     edit.requestCancel();
     expect(edit.status.get().prompt).not.toBeNull();
     expect(edit.status.get().key).toBe("a");
@@ -230,7 +238,7 @@ describe("the row panel's edit", () => {
 
   test("a navigation that moves the open row discards the drafts with a notice", async () => {
     const { edit, query, rowOf, announced } = await setup();
-    edit.type(rowOf("a"), "title", "Draft");
+    edit.type(rowOf("a"), "title", "Draft", rowOf("a").title ?? null);
     edit.commitTyping();
     query.setOpenRow("c", "push");
     expect(edit.drafts.getSummary().changes).toBe(0);
@@ -243,8 +251,8 @@ describe("the row panel's edit", () => {
 
   test("the grid's Edit mode turning on discards the panel's drafts", async () => {
     const { edit, query, rowOf, announced } = await setup();
-    edit.type(rowOf("a"), "title", "One");
-    edit.type(rowOf("a"), "note", "Two");
+    edit.type(rowOf("a"), "title", "One", rowOf("a").title ?? null);
+    edit.type(rowOf("a"), "note", "Two", rowOf("a").note ?? null);
     query.setEdit(true);
     expect(edit.status.get().key).toBeNull();
     expect(announced.at(-1)).toBe("2 unsaved changes were discarded.");
@@ -252,11 +260,61 @@ describe("the row panel's edit", () => {
 
   test("a filter that stops matching the row keeps the drafts", async () => {
     const { edit, query, rowOf } = await setup();
-    edit.type(rowOf("a"), "title", "Draft");
+    edit.type(rowOf("a"), "title", "Draft", rowOf("a").title ?? null);
     edit.commitTyping();
     query.dispatch({ type: "setSearch", value: "zzz" });
     expect(query.getQuery().search).toBe("zzz");
     expect(edit.drafts.getSummary().changes).toBe(1);
     expect(edit.status.get().key).toBe("a");
+  });
+  test("while a save is in flight a leave is held without a prompt, and a navigation is followed once the save settles", async () => {
+    let answer: (result: SaveEditsResult) => void = () => undefined;
+    const { edit, panel, query, rowOf, announced } = await setup(
+      () => new Promise((resolve) => (answer = resolve)),
+    );
+    edit.type(rowOf("a"), "title", "Mine", rowOf("a").title ?? null);
+    const saving = edit.save();
+    let left = 0;
+    panel.leave(() => (left += 1));
+    expect(left).toBe(0);
+    expect(edit.status.get().prompt).toBeNull();
+    query.setOpenRow("b", "push");
+    expect(edit.status.get().key).toBe("a");
+    answer({
+      saved: false,
+      failures: [{ id: "a", field: "title", code: "edit_refused", params: {} }],
+    });
+    expect(await saving).toBe(false);
+    expect(edit.status.get()).toMatchObject({
+      key: null,
+      discarded: { changes: 1, key: "b" },
+    });
+    expect(edit.drafts.getSummary().changes).toBe(0);
+    expect(announced.at(-1)).toBe("1 unsaved change was discarded.");
+  });
+
+  test("text typed but not committed reads back as typed", async () => {
+    const { edit, rowOf } = await setup();
+    edit.type(rowOf("a"), "title", "Hello", rowOf("a").title ?? null);
+    expect(edit.readText(rowOf("a"), "title")).toBe("Hello");
+    expect(edit.readText(rowOf("b"), "title")).toBe("Title b");
+  });
+
+  test("an edit expects the value the field showed when typing began", async () => {
+    const { edit, calls, rowOf } = await setup();
+    edit.type(rowOf("a"), "title", "H", "Shown");
+    edit.type(rowOf("a"), "title", "Hi", "Later");
+    await edit.save();
+    expect(calls[0]?.[0]).toMatchObject({ value: "Hi", expected: "Shown" });
+  });
+
+  test("Save says why when the changes pass the edit limit", async () => {
+    const { edit, rowOf, calls } = await setup(undefined, 1);
+    edit.type(rowOf("a"), "title", "One", rowOf("a").title ?? null);
+    edit.type(rowOf("a"), "note", "Two", rowOf("a").note ?? null);
+    edit.commitTyping();
+    expect(edit.getUnavailableReason()).toMatch(/1/);
+    expect(await edit.save()).toBe(false);
+    expect(calls).toHaveLength(0);
   });
 });

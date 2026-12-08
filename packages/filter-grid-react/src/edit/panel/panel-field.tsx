@@ -7,7 +7,13 @@ import {
   FieldLabel,
 } from "@ui-sdk/react/field";
 import { createInputController, Input } from "@ui-sdk/react/input";
-import { use, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import {
+  use,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from "react";
 
 import {
   readRowKey,
@@ -110,7 +116,6 @@ interface TextFieldRowProps {
   field: BaseFieldDef;
 }
 
-// A form control, not a cell editor: in a form the input's own keys and focus are the right ones.
 function TextFieldRow({ session, row, field }: TextFieldRowProps) {
   const { def } = useFilterGridMeta();
   const id = readRowKey(def, row);
@@ -119,6 +124,19 @@ function TextFieldRow({ session, row, field }: TextFieldRowProps) {
   );
   const [controller] = useState(createInputController);
   const [initial] = useState(() => session.readText(row, field.key));
+  const saved = row[field.key] ?? null;
+  const shown = useRef(saved);
+  useEffect(() => {
+    if (
+      shown.current === saved ||
+      session.drafts.getDraft(id, field.key) !== null ||
+      session.status.get().typing === field.key
+    ) {
+      return;
+    }
+    shown.current = saved;
+    controller.setValue(session.readText(row, field.key));
+  });
   const problem = draft !== null && draft.type !== "changed";
   const cancelOwnEdit = (event: ReactKeyboardEvent<HTMLInputElement>) => {
     if (event.key !== "Escape" || !session.cancelField(field.key)) {
@@ -148,7 +166,7 @@ function TextFieldRow({ session, row, field }: TextFieldRowProps) {
           autoComplete="off"
           onValueChange={(value, details) => {
             if (details.reason === "input-change") {
-              session.type(row, field.key, value);
+              session.type(row, field.key, value, shown.current);
             }
           }}
           onBlur={session.commitTyping}
@@ -160,6 +178,7 @@ function TextFieldRow({ session, row, field }: TextFieldRowProps) {
           onKeepMine={() => session.keepMine(row, field.key)}
           onTakeTheirs={() => {
             session.takeTheirs(row, field.key);
+            shown.current = saved;
             controller.setValue(session.readText(row, field.key));
           }}
         />

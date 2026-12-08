@@ -23,7 +23,6 @@ interface EditingQueryProviderProps {
 const EditingSourceContext = createContext<MemoryFunctions | null>(null);
 const SaveCountContext = createContext(0);
 
-// How many saves the grid and the row panel have sent, so the page can show that a Save is one request.
 export function useSaveCount(): number {
   return use(SaveCountContext);
 }

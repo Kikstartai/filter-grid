@@ -6,7 +6,6 @@ import {
 } from "./cell-text.ts";
 import type { CellRef, DraftStore } from "./draft-store.ts";
 
-// The text an editor starts from: an invalid draft's own text, else the draft's value or the saved one, as editing text.
 export function readDraftText(
   drafts: DraftStore,
   field: BaseFieldDef,

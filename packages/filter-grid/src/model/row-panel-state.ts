@@ -20,7 +20,6 @@ export interface RowPanelState extends RowPanelSize {
   holding: boolean;
 }
 
-// Asked before the panel leaves its row; true when it holds the leave, to run it later or never.
 export type RowPanelGuard = (leave: () => void) => boolean;
 
 export interface RowPanelStore {

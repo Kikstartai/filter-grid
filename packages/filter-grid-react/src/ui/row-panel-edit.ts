@@ -20,7 +20,6 @@ export interface PanelFieldRowProps {
   children: ReactNode;
 }
 
-// What the read panel draws when an editable panel is placed above it: the header's edit actions, the notes, and each field while its row is edited.
 export interface RowPanelEditing {
   Actions: (props: PanelEditActionsProps) => ReactNode;
   Notes: ((props: PanelEditActionsProps) => ReactNode) | null;

@@ -26,7 +26,6 @@ function FailureNote({ session, openKey }: NoteProps) {
   );
 }
 
-// The notice stays while the panel shows the row the navigation went to, so it describes that move.
 function DiscardNote({ session, openKey }: NoteProps) {
   const format = useFormat();
   const status = useStoreValue(session.status.subscribe, session.status.get);

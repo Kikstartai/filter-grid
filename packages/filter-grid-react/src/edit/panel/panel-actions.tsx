@@ -13,6 +13,7 @@ import type { PanelEditActionsProps } from "../../ui/row-panel-edit.ts";
 import { useStoreValue } from "../../ui/use-store-value.ts";
 import { UnsavedPrompt } from "../components/unsaved-prompt.tsx";
 import { PanelEditStateContext } from "../panel-edit-state.ts";
+import { useEditLimit } from "../use-edit-settings.ts";
 
 interface EditingActionsProps {
   session: RowEdit;
@@ -43,16 +44,15 @@ function usePanelFocus() {
 
 function EditingActions({ session }: EditingActionsProps) {
   const format = useFormat();
+  const editLimit = useEditLimit();
   const status = useStoreValue(session.status.subscribe, session.status.get);
   const summary = useStoreValue(
     session.drafts.subscribe,
     session.drafts.getSummary,
   );
   const ref = usePanelFocus();
-  const reason =
-    status.typing === null
-      ? resolveRowUnavailableReason(summary, format)
-      : null;
+  const unavailable = resolveRowUnavailableReason(summary, editLimit, format);
+  const reason = status.typing === null ? unavailable : null;
   return (
     <div
       ref={ref}
@@ -80,7 +80,7 @@ function EditingActions({ session }: EditingActionsProps) {
       <UnsavedPrompt
         open={status.prompt !== null}
         changes={summary.changes}
-        unavailableReason={resolveRowUnavailableReason(summary, format)}
+        unavailableReason={unavailable}
         onAnswer={(answer) => void session.answerPrompt(answer)}
       />
     </div>

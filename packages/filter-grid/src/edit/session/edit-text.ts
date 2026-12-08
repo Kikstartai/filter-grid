@@ -1,5 +1,5 @@
 import type { BaseFieldDef, GridValue } from "../../model/grid-def.ts";
-import { EDITOR_TYPES } from "../../model/edits.ts";
+import { resolveReadOnlyCode } from "../../model/edits.ts";
 import type { ValueFormat } from "../../model/format.ts";
 import type { Problem } from "../../model/problems.ts";
 import type { Draft, DraftSummary } from "../draft-store.ts";
@@ -17,12 +17,8 @@ export function resolveReadOnlyReason(
   editable: string[],
   format: Format,
 ): string | null {
-  if (!editable.includes(field.key)) {
-    return format("edit-read-only", { label: field.label });
-  }
-  return EDITOR_TYPES.includes(field.type)
-    ? null
-    : format("edit-no-editor", { label: field.label });
+  const code = resolveReadOnlyCode(field, editable);
+  return code === null ? null : format(code, { label: field.label });
 }
 
 export function listReadOnlyReasons(
@@ -56,13 +52,19 @@ export function resolveUnavailableReason(
 
 export function resolveRowUnavailableReason(
   summary: DraftSummary,
+  editLimit: number,
   format: Format,
 ): string | null {
   if (summary.changes === 0) {
     return format("edit-unavailable-nothing");
   }
-  return summary.problems > 0
-    ? format("row-panel-unavailable-problems", { count: summary.problems })
+  if (summary.problems > 0) {
+    return format("row-panel-unavailable-problems", {
+      count: summary.problems,
+    });
+  }
+  return summary.changes > editLimit
+    ? format("edit-unavailable-limit", { count: editLimit })
     : null;
 }
 

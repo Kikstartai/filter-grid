@@ -1431,11 +1431,11 @@ function useFollowOpenRow(
       if (!active || active.row === from) {
         return;
       }
+      from = active.row;
       // A panel holding unsaved changes keeps its row while the grid's active row moves on.
       if (rowPanel.get().holding) {
         return;
       }
-      from = active.row;
       const row = rows[active.row];
       if (row && !isOpenKey(def, keyOf, row, query.getOpenRow())) {
         query.setOpenRow(keyOf(row), "replace");

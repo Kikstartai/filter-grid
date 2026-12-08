@@ -43,7 +43,6 @@ function patchConflicts(rows: RowStore, failures: EditFailure[]): void {
   rows.patchRows(theirs);
 }
 
-// The one save every editor makes: one request for all the drafts, then the saved rows patched in or each failure marked on its draft.
 export async function saveDrafts({
   def,
   source,

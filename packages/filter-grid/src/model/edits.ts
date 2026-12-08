@@ -117,14 +117,25 @@ export function listGridEditableFields(
   return features.saveEdits ? listEditableFields(def, keys) : [];
 }
 
-// The types that have an editor; a field the application lists of any other type stays read-only, in the grid and the row panel alike.
 export const EDITOR_TYPES: FieldType[] = ["text"];
+
+export type ReadOnlyCode = "edit-read-only" | "edit-no-editor";
+
+export function resolveReadOnlyCode(
+  field: BaseFieldDef,
+  editable: string[],
+): ReadOnlyCode | null {
+  if (!editable.includes(field.key)) {
+    return "edit-read-only";
+  }
+  return EDITOR_TYPES.includes(field.type) ? null : "edit-no-editor";
+}
 
 export function isFieldEditable(
   field: BaseFieldDef,
   editable: string[],
 ): boolean {
-  return editable.includes(field.key) && EDITOR_TYPES.includes(field.type);
+  return resolveReadOnlyCode(field, editable) === null;
 }
 
 export function isLaneEdit(def: BaseGridDef, key: string): boolean {

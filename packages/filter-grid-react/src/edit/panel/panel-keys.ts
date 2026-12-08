@@ -2,7 +2,6 @@ import type { KeyboardEvent as ReactKeyboardEvent } from "react";
 
 import type { RowEdit } from "@kikstart/filter-grid/edit";
 
-// Ctrl+Enter saves; Escape that no field took asks before discarding, so the panel never closes from under its drafts.
 export function onPanelKeyDown(
   session: RowEdit,
   event: ReactKeyboardEvent<HTMLElement>,

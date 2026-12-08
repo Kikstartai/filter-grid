@@ -37,7 +37,7 @@ import {
   type PanelEditMode,
   type PanelEditState,
 } from "./panel-edit-state.ts";
-import { useEditable, useEditText } from "./use-edit-settings.ts";
+import { useEditable, useEditLimit, useEditText } from "./use-edit-settings.ts";
 
 type PanelModule = typeof import("./panel/index.ts");
 
@@ -113,7 +113,8 @@ function useRowEditSession() {
   const editable = useEditable();
   const [session, setSession] = useState<RowEdit | null>(null);
   const [pressed, startTransition] = useTransition();
-  const settings = { source, text, editable };
+  const editLimit = useEditLimit();
+  const settings = { source, text, editable, editLimit };
   useLayoutEffect(() => {
     session?.configure(settings);
   });
@@ -193,7 +194,6 @@ function usePanelEditing(): [PanelEditState, RowPanelEditing | null] {
   ];
 }
 
-// The row panel with its fields editable for one row at a time; the switch is placing it instead of RowPanel.
 export function EditableRowPanel({ children, ...options }: RowPanelProps) {
   const [state, editing] = usePanelEditing();
   return (

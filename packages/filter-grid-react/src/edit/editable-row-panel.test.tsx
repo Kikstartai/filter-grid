@@ -59,7 +59,12 @@ async function editRow(editable: string[]) {
     panel: state.rowPanel,
     reloadSummaries: () => reloadSummaries(state),
     announce: () => undefined,
-    settings: { source: meta.source, text: TEXT, editable: meta.editable },
+    settings: {
+      source: meta.source,
+      text: TEXT,
+      editable: meta.editable,
+      editLimit: meta.editLimit,
+    },
   });
   session.start("row-1");
   const row = state.rows.getState().rows.find((item) => item.id === "row-1")!;
@@ -202,7 +207,7 @@ describe("a row edited in the panel", () => {
     expect(before).toContain('title="Nothing has changed."');
     expect(before).toContain('data-row-panel="cancel"');
     expect(before).not.toContain(EDIT_BUTTON);
-    session.type(row, "name", "Changed");
+    session.type(row, "name", "Changed", row.name ?? null);
     session.commitTyping();
     const after = renderEditing(value, session);
     expect(after).not.toContain('title="Nothing has changed."');
@@ -213,7 +218,7 @@ describe("a row edited in the panel", () => {
 
   test("an invalid field is marked in place with its reason", async () => {
     const { value, session, row } = await editRow(["name"]);
-    session.type(row, "name", "");
+    session.type(row, "name", "", row.name ?? null);
     session.commitTyping();
     const name = fieldOf(renderEditing(value, session), "name");
     expect(name).toContain('aria-invalid="true"');

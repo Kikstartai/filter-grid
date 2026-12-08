@@ -52,10 +52,6 @@ export function isCalendarDay(value: string): boolean {
   );
 }
 
-export function isValidDay(value: string): boolean {
-  return DAY.test(value) && isCalendarDay(value);
-}
-
 function isInstant(value: string): boolean {
   return (
     INSTANT.test(value) &&
@@ -78,7 +74,7 @@ function isValidValue(field: BaseFieldDef, value: string): boolean {
     case "boolean":
       return value === "true" || value === "false";
     case "date":
-      return isValidDay(value);
+      return DAY.test(value) && isCalendarDay(value);
     case "datetime":
       return isInstant(value);
     case "text":
@@ -184,7 +180,7 @@ export function validateFilterOps(
   return null;
 }
 
-function getFirstProblem<T>(
+export function getFirstProblem<T>(
   items: T[],
   check: (item: T) => Problem | null,
 ): Problem | null {

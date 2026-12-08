@@ -365,8 +365,8 @@ function PeriodList({
   return (
     <Listbox
       deselectable
-      className="qg-presets"
-      aria-label={format("preset-field", { label: field.label })}
+      className="qg-periods"
+      aria-label={format("period-field", { label: field.label })}
       value={current}
       disabled={disabled}
       data-filter={`${field.key}.period`}
@@ -382,7 +382,7 @@ function PeriodList({
         <ListboxItem
           key={period.key}
           value={period.key}
-          className="qg-preset"
+          className="qg-period"
           data-option={period.key}
         >
           <bdi>{formatPeriod(format, period.key)}</bdi>

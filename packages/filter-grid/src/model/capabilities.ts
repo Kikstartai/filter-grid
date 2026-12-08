@@ -116,19 +116,13 @@ function listSourceOps(field: BaseFieldDef, ops: FilterOp[]): FilterOp[] {
 
 function listGridFilterOps(def: BaseGridDef): Record<string, FilterOp[]> {
   return Object.fromEntries(
-    listGridFilters(def)
-      .flatMap((filter) => {
-        const field = getField(def, filter.field);
-        return field
-          ? [
-              [
-                field.key,
-                listSourceOps(field, listFilterDefOps(field, filter)),
-              ] as const,
-            ]
-          : [];
-      })
-      .filter(([, ops]) => ops.length > 0),
+    listGridFilters(def).flatMap((filter) => {
+      const field = getField(def, filter.field);
+      const ops = field
+        ? listSourceOps(field, listFilterDefOps(field, filter))
+        : [];
+      return ops.length > 0 ? [[filter.field, ops] as const] : [];
+    }),
   );
 }
 

@@ -522,7 +522,7 @@ describe("each component mounts inside the provider", () => {
       },
     );
     expect(
-      [...html.matchAll(/class="qg-preset" data-option="([a-z-]+)"/g)].map(
+      [...html.matchAll(/class="qg-period" data-option="([a-z-]+)"/g)].map(
         (match) => match[1],
       ),
     ).toEqual(["fy-to-date", "last-month", "launch"]);

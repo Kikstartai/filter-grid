@@ -124,23 +124,15 @@
       "not_blank": "nie leeg nie"
     },
     "date": {
-      "eq": "op",
-      "neq": "nie op nie",
-      "gt": "ná",
       "gte": "op of ná",
-      "lt": "voor",
       "lte": "op of voor",
       "between": "tussen",
-      "not_between": "nie tussen nie",
       "in_period": "in tydperk",
       "blank": "leeg",
       "not_blank": "nie leeg nie"
     },
     "choice": {
-      "in": "enige van",
-      "none_of": "geen van",
-      "blank": "leeg",
-      "not_blank": "nie leeg nie"
+      "in": "enige van"
     },
     "array": {
       "in": "enige van",
@@ -158,7 +150,7 @@
     "last-month": "Verlede maand",
     "this-year": "Hierdie jaar"
   },
-  "preset-field": "{label}-tydperk",
+  "period-field": "{label}-tydperk",
   "range-value": "{label}-waarde",
   "pick-date": "Kies ’n {label}-datum",
   "value": "waarde",

@@ -145,11 +145,7 @@ export function listFilterDefOps(
   field: BaseFieldDef,
   filter: GridFilter | null,
 ): FilterOp[] {
-  const own = listFieldOps(field);
-  if (!filter?.operators) {
-    return own;
-  }
-  return filter.operators.filter((op) => own.includes(op));
+  return filter?.operators ?? listFieldOps(field);
 }
 
 export function listFieldFilterOps(def: BaseGridDef, key: string): FilterOp[] {

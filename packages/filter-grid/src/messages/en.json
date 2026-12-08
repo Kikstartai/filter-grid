@@ -124,23 +124,15 @@
       "not_blank": "not blank"
     },
     "date": {
-      "eq": "on",
-      "neq": "not on",
-      "gt": "after",
       "gte": "on or after",
-      "lt": "before",
       "lte": "on or before",
       "between": "between",
-      "not_between": "not between",
       "in_period": "in period",
       "blank": "blank",
       "not_blank": "not blank"
     },
     "choice": {
-      "in": "any of",
-      "none_of": "none of",
-      "blank": "blank",
-      "not_blank": "not blank"
+      "in": "any of"
     },
     "array": {
       "in": "any of",
@@ -158,7 +150,7 @@
     "last-month": "Last month",
     "this-year": "This year"
   },
-  "preset-field": "{label} period",
+  "period-field": "{label} period",
   "range-value": "{label} value",
   "pick-date": "Pick a {label} date",
   "value": "value",

@@ -19,7 +19,8 @@ import {
   isPeriodUnit,
   type PeriodDef,
 } from "./periods.ts";
-import { isValidDay } from "./query-validate.ts";
+import { isIsoDay } from "./cell-validate.ts";
+import { getFirstProblem } from "./query-validate.ts";
 import { validatePresetViews } from "./preset-views.ts";
 import type { Problem } from "./problems.ts";
 
@@ -55,8 +56,9 @@ function toFieldProblem(
   def: BaseGridDef,
   code: string,
   field: string,
+  params: Record<string, string> = {},
 ): Problem {
-  return { code, params: { grid: def.id, field } };
+  return { code, params: { grid: def.id, field, ...params } };
 }
 
 function isFiniteNumber(value: number | undefined): value is number {
@@ -106,15 +108,6 @@ function findInvalidControl(def: BaseGridDef): FilterDef | undefined {
   });
 }
 
-function toFilterProblem(
-  def: BaseGridDef,
-  code: string,
-  filter: FilterDef,
-  params: Record<string, string> = {},
-): Problem {
-  return { code, params: { grid: def.id, field: filter.field, ...params } };
-}
-
 // A filter offers only operators its field's filter type takes, each once, and starts on one of them.
 function validateFilterOperators(
   def: BaseGridDef,
@@ -129,18 +122,18 @@ function validateFilterOperators(
   const stray =
     operators.find((op) => !own.includes(op)) ?? findRepeatedKey(operators);
   if (stray !== undefined || operators.length === 0) {
-    return toFilterProblem(def, "invalid_filter_operators", filter, {
+    return toFieldProblem(def, "invalid_filter_operators", filter.field, {
       op: stray ?? "",
     });
   }
   const control = filter.control ? CONTROL_OPS[filter.control] : undefined;
   if (control !== undefined && !operators.includes(control)) {
-    return toFilterProblem(def, "invalid_filter_operators", filter, {
+    return toFieldProblem(def, "invalid_filter_operators", filter.field, {
       op: control,
     });
   }
   if (operator !== undefined && !operators.includes(operator)) {
-    return toFilterProblem(def, "invalid_filter_operator", filter, {
+    return toFieldProblem(def, "invalid_filter_operator", filter.field, {
       op: operator,
     });
   }
@@ -148,7 +141,7 @@ function validateFilterOperators(
 }
 
 function isDayText(value: unknown): value is string {
-  return typeof value === "string" && isValidDay(value);
+  return typeof value === "string" && isIsoDay(value);
 }
 
 function validatePeriod(entry: PeriodDef): string | null {
@@ -189,40 +182,39 @@ function validateFilterPeriods(
     return null;
   }
   if (resolveFilterType(field) !== "date") {
-    return toFilterProblem(def, "invalid_period_field", filter);
+    return toFieldProblem(def, "invalid_period_field", filter.field);
   }
   if (periods.length === 0) {
-    return toFilterProblem(def, "no_periods", filter);
+    return toFieldProblem(def, "no_periods", filter.field);
   }
-  for (const entry of periods) {
+  const invalid = getFirstProblem(periods, (entry) => {
     const code = validatePeriod(entry);
-    if (code) {
-      return toFilterProblem(def, code, filter, {
-        period: getPeriodKey(entry),
-      });
-    }
+    return code
+      ? toFieldProblem(def, code, filter.field, { period: getPeriodKey(entry) })
+      : null;
+  });
+  if (invalid) {
+    return invalid;
   }
   const repeated = findRepeatedKey(periods.map(getPeriodKey));
   return repeated === undefined
     ? null
-    : toFilterProblem(def, "repeated_period", filter, { period: repeated });
+    : toFieldProblem(def, "repeated_period", filter.field, {
+        period: repeated,
+      });
 }
 
 function validateFilterDefs(def: BaseGridDef): Problem | null {
-  for (const filter of def.filters ?? []) {
+  return getFirstProblem(def.filters ?? [], (filter) => {
     if (typeof filter === "string") {
-      continue;
+      return null;
     }
     const field = getField(def, filter.field);
-    const problem = field
+    return field
       ? (validateFilterOperators(def, filter, field) ??
-        validateFilterPeriods(def, filter, field))
+          validateFilterPeriods(def, filter, field))
       : null;
-    if (problem) {
-      return problem;
-    }
-  }
-  return null;
+  });
 }
 
 // Every source checks its def here once, when it is made: each field key against the one rule, then the search fields, whose every word a source matches against one field at a time, by contains on text and by equality on a number, then the group fields, then the panel's fields, then each filter's control, operators and periods, then the year's start, then the preset views.

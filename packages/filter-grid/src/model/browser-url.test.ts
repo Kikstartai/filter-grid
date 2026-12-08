@@ -182,23 +182,41 @@ describe("the browser URL", () => {
     expect(seen).toEqual(["q=a"]);
   });
 
-  test("another writer's history call gets no write and no change from the grid until it returns", async () => {
+  test("another writer's push gets no write and no change from the grid until it returns, then carries a waiting replace", async () => {
     const { view, url, seen, changeDepths } = setup("/orders");
     url.write({ q: "a" }, "replace");
     url.write({ q: "ab" }, "replace");
     view.writes = [];
     view.writeDepths = [];
-    view.history.replaceState(null, "", "/orders?q=a&router=1");
-    expect(view.writes).toEqual(["replace /orders?q=a&router=1"]);
+    view.history.pushState(null, "", "/orders?q=a&router=1");
+    expect(view.writes).toEqual(["push /orders?q=a&router=1"]);
     expect(seen).toEqual([]);
     await settle();
     expect(view.writes).toEqual([
-      "replace /orders?q=a&router=1",
+      "push /orders?q=a&router=1",
       "replace /orders?router=1&q=ab",
     ]);
     expect(view.writeDepths).toEqual([0, 0]);
     expect(changeDepths.every((depth) => depth === 0)).toBe(true);
     expect(seen.at(-1)).toBe("q=ab");
+  });
+
+  test("another writer's replace leaves a waiting replace on its tick and reports no stale state", async () => {
+    const { view, url, seen, changeDepths } = setup("/orders");
+    url.write({ q: "a" }, "replace");
+    url.write({ q: "ab" }, "replace");
+    view.writes = [];
+    view.history.replaceState(null, "", "/orders?q=a&router=1");
+    expect(seen).toEqual([]);
+    await settle();
+    expect(view.writes).toEqual(["replace /orders?q=a&router=1"]);
+    expect(changeDepths).toEqual([]);
+    expect(seen).toEqual([]);
+    await wait(REPLACE_THROTTLE_MS + 50);
+    expect(view.writes).toEqual([
+      "replace /orders?q=a&router=1",
+      "replace /orders?router=1&q=ab",
+    ]);
   });
 
   test("two replaces in one task stay throttled while the grid listens", async () => {

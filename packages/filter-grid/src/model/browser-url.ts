@@ -92,10 +92,10 @@ export function createBrowserUrl(
       const pathname = view.location.pathname;
       // A router may write the address of a client navigation only after the page's first render, so the address is read again once the grid listens.
       snapshot = readOwn();
-      let burst: "keep" | "drop" | null = null;
+      let burst: "carry" | "drop" | "wait" | null = null;
       const handle = () => {
-        const dropPending = burst === "drop";
-        if (burst === null) {
+        const landing = burst;
+        if (landing === null) {
           return;
         }
         burst = null;
@@ -103,8 +103,12 @@ export function createBrowserUrl(
           pending = null;
           return;
         }
-        // Back and Forward leave the entry a throttled search was meant for, unless a later push in the burst made a new entry that should carry it.
-        if (dropPending) {
+        // Another writer's replace keeps the entry, so a waiting replace stays on its tick and the address, which lacks it, is not the grid's state.
+        if (landing === "wait" && pending) {
+          return;
+        }
+        // Back and Forward leave the entry a throttled search was meant for; a new entry carries it at once.
+        if (landing === "drop") {
           pending = null;
         } else {
           flush();
@@ -123,8 +127,10 @@ export function createBrowserUrl(
         }
         if (!event || event.navigationType === "traverse") {
           burst = "drop";
-        } else if (event.navigationType === "push" || burst === null) {
-          burst = "keep";
+        } else if (event.navigationType === "push") {
+          burst = "carry";
+        } else if (burst === null) {
+          burst = "wait";
         }
       };
       const onPop = () => listener();

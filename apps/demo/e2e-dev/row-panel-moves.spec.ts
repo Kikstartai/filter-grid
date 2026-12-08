@@ -5,6 +5,13 @@ import { expect, openGrid, pressTimes, test } from "../e2e/fixtures";
 const MOVES = 10;
 const DOWN_MOVES = 8;
 const PAIR_GAP_MS = 100;
+const THROTTLED_MOVES = 20;
+const REPLACE_THROTTLE_MS = 250;
+const TIMER_SLACK_MS = 20;
+
+interface GridWrites {
+  times: number[];
+}
 
 const panel = (page: Page) => page.locator("[data-part=row-panel]");
 const orderCell = (page: Page, row: number) =>
@@ -25,6 +32,30 @@ async function clickFast(page: Page, name: string, times: number) {
     }, `[data-row-panel="${name}"]`);
     await page.waitForTimeout(PAIR_GAP_MS);
   }
+}
+
+// Next has patched history by now, so the wrapper sits outside Next's version and sees the grid's own calls before Next marks their state.
+async function recordGridWrites(page: Page) {
+  await page.evaluate(() => {
+    const writes: GridWrites = { times: [] };
+    Object.assign(window, { gridWrites: writes });
+    for (const method of ["pushState", "replaceState"] as const) {
+      const next = history[method];
+      history[method] = function (data, unused, url) {
+        if (!(data as { __NA?: boolean } | null)?.__NA) {
+          writes.times.push(performance.now());
+        }
+        next.call(history, data, unused, url);
+      };
+    }
+  });
+}
+
+async function listWriteGaps(page: Page): Promise<number[]> {
+  const times = await page.evaluate(
+    () => (window as unknown as { gridWrites: GridWrites }).gridWrites.times,
+  );
+  return times.slice(1).map((time, index) => time - times[index]);
 }
 
 test.describe("next dev, moving through rows from the row panel on /orders", () => {
@@ -62,5 +93,28 @@ test.describe("next dev, moving through rows from the row panel on /orders", () 
     await page.goBack();
     await expect(page).not.toHaveURL(/[?&]row=/);
     await expect(panel(page)).toHaveCount(0);
+  });
+
+  test("Next row clicked fast writes history at most once per throttle interval", async ({
+    page,
+  }) => {
+    await openGrid(page, "/orders");
+    await page.locator("[data-row-open]").first().click();
+    await expect(panel(page)).toHaveAttribute(
+      "aria-label",
+      await orderNumber(page, 0),
+    );
+    await recordGridWrites(page);
+    await clickFast(page, "next", THROTTLED_MOVES);
+    await expect(page.locator("[data-open-row]")).toHaveAttribute(
+      "data-row",
+      String(THROTTLED_MOVES),
+    );
+    await page.waitForTimeout(REPLACE_THROTTLE_MS * 2);
+    const gaps = await listWriteGaps(page);
+    expect(gaps.length).toBeGreaterThan(0);
+    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(
+      REPLACE_THROTTLE_MS - TIMER_SLACK_MS,
+    );
   });
 });

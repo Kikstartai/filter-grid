@@ -6,6 +6,7 @@ const WIDTHS = [1500, 800, 375];
 
 async function expectWhole(page: Page, locator: Locator, name: string) {
   const viewport = page.viewportSize()?.width ?? 0;
+  await expect(locator.first(), `${name} shows`).toBeVisible();
   const boxes = await locator.evaluateAll((elements) =>
     elements
       .filter((element) => (element as HTMLElement).offsetParent !== null)

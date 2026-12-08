@@ -290,8 +290,11 @@ test("journey 5b: a hard load of a URL equal to a saved view opens with that vie
   const stored = await page.evaluate(() =>
     localStorage.getItem("filter-grid:orders:views"),
   );
+  // The script also runs on the new page's about:blank, which has no storage.
   await freshContext.addInitScript((views) => {
-    localStorage.setItem("filter-grid:orders:views", views ?? "[]");
+    if (location.protocol.startsWith("http")) {
+      localStorage.setItem("filter-grid:orders:views", views ?? "[]");
+    }
   }, stored);
   const second = await freshContext.newPage();
   await openGrid(second, url);

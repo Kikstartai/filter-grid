@@ -39,6 +39,22 @@ test.describe("the filter overhaul's journeys on /orders", () => {
     await expect(page.locator("[data-add-filter=status_code]")).toBeVisible();
   });
 
+  test.describe("at 375 px", () => {
+    test.use({ viewport: { width: 375, height: 812 } });
+
+    test("journey 1: the count reads after the title", async ({ page }) => {
+      await openGrid(page, "/orders");
+      const head = page.locator(".workspace-title");
+      const title = await head.locator("h1").boundingBox();
+      const count = await head.locator("[data-count]").boundingBox();
+      expect(title).not.toBeNull();
+      expect(count).not.toBeNull();
+      expect(
+        count!.y > title!.y + title!.height / 2 || count!.x > title!.x,
+      ).toBe(true);
+    });
+  });
+
   test("journey 2: Status ticks Shipped and Pending with no operator menu or counts, and Clear removes the filter", async ({
     page,
   }) => {

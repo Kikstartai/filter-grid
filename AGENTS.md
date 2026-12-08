@@ -97,7 +97,7 @@ Before using ui-sdk, follow the ui-sdk skill if it's installed (`.agents/skills/
 - What the browser needs to bound itself (`pageSize`, `editLimit`, the `editable` fields) is a plain provider prop with a default. Every other limit is the application's, inside its functions.
 - One def per grid. Core's `BaseGridDef` and `BaseFieldDef` are the def; it is plain data in a `.ts` file, and a cell renderer lives in a browser-only `GridCells` map passed as `cells` to the layout. A grid def constant ends in `_GRID_DEF`.
 - There is one query contract, in core. The React package imports it and never copies it.
-- Every source gives the same answer and offers the same features. Core decides every rule (order, blanks, case, time, paging, counts, limits) and each source only carries it out; a difference between sources is a bug, never a documented choice. See `docs/SOURCES.md`.
+- Every source gives the same answer and offers the same features. Core decides every rule (order, blanks, case, time, paging, counts, limits) and each source only carries it out; a difference between sources is a bug, never a documented choice. See `docs/DESIGN.md`'s Sources section.
 - Core, the SQL source and the PostgREST source import no React and no `pg` (each package's `purity.test.ts`).
 - Core's `./ui` holds the behaviour built on `@ui-sdk/core` (an optional peer of core), and `./messages` the ICU catalogue and formatter.
 - The query store is the one writer of the URL, and a navigation enters it as one guarded `replace`, never a `QueryAction`; the provider wires core's `createBrowserUrl` and `createUrlSync` to it, and nothing else does. The data stores follow the query store and call the application's functions.

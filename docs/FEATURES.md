@@ -93,7 +93,7 @@ The grid takes its look from UI SDK's design tokens, so dark mode and a restyle 
 ## Planned
 
 - **Live updates**, deferred: an optional change feed, by polling or server-sent events, that patches the loaded rows and refreshes the counts.
-- **The other editors**: number, money, Yes/No, options, lookup, date and long text, with copy, cut, paste and range edits (see `docs/EDITING.md`).
+- **The other editors**: number, money, Yes/No, options, lookup, date and long text, with copy, cut, paste and range edits (see [Editing in `DESIGN.md`](DESIGN.md#editing)).
 
 ## Not planned
 

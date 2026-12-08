@@ -18,10 +18,8 @@ export interface PresetViewDef {
   search?: string;
 }
 
-export type AppliedViewType = "preset" | "saved";
-
 export interface AppliedView {
-  type: AppliedViewType;
+  type: "preset" | "saved";
   id: string;
 }
 
@@ -64,53 +62,27 @@ function isPresetAllowed(
   );
 }
 
-const presetQueries = new WeakMap<
-  PresetViewDef,
-  WeakMap<DataSourceCapabilities, QueryState>
->();
-
 // A preset is the query the store holds after applying it: completed with the required filters, then read back through the URL, so a value listed twice still matches its preset.
 export function toPresetQuery(
   def: BaseGridDef,
   capabilities: DataSourceCapabilities,
   preset: PresetViewDef,
 ): QueryState {
-  const known = presetQueries.get(preset) ?? new WeakMap();
-  presetQueries.set(preset, known);
-  const held = known.get(capabilities);
-  if (held) {
-    return held;
-  }
   const raw = toRawPresetQuery(def, capabilities, preset);
-  const { query } = readUrlState(
+  return readUrlState(
     def,
     capabilities,
     encodeViewState(def, capabilities, raw, DEFAULT_LAYOUT),
-  );
-  known.set(capabilities, query);
-  return query;
+  ).query;
 }
-
-const offered = new WeakMap<
-  DataSourceCapabilities,
-  WeakMap<BaseGridDef, PresetViewDef[]>
->();
 
 export function listPresetViews(
   def: BaseGridDef,
   capabilities: DataSourceCapabilities,
 ): PresetViewDef[] {
-  const known = offered.get(capabilities) ?? new WeakMap();
-  offered.set(capabilities, known);
-  const held = known.get(def);
-  if (held) {
-    return held;
-  }
-  const presets = (def.views ?? []).filter((preset) =>
+  return (def.views ?? []).filter((preset) =>
     isPresetAllowed(def, capabilities, preset),
   );
-  known.set(def, presets);
-  return presets;
 }
 
 export function getPresetView(

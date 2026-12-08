@@ -272,22 +272,18 @@ export function FilterSidebarSections() {
   ));
 }
 
-function DefaultSidebarPanel() {
-  return (
-    <>
-      <FilterSidebarHeader />
-      <FilterSidebarSections />
-    </>
-  );
-}
-
 interface SidebarBodyProps {
   panel: ReactNode;
 }
 
 function SidebarPanelContent({ panel }: SidebarBodyProps) {
   if (Children.toArray(panel).length === 0) {
-    return <DefaultSidebarPanel />;
+    return (
+      <>
+        <FilterSidebarHeader />
+        <FilterSidebarSections />
+      </>
+    );
   }
   return panel;
 }

@@ -39,7 +39,6 @@ export function OrderPanelBody({ row }: RowPanelBodyProps) {
           <RowPanelField field="note" />
         </DemoPanelGroup>
         <DemoPanelGroup label="Customer">
-          <RowPanelField field="customer_name" />
           <RowPanelField field="region" />
         </DemoPanelGroup>
       </div>

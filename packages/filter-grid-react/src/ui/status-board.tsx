@@ -105,9 +105,12 @@ interface BoardCardContent {
   features: CardFeatures;
 }
 
-interface BoardCardBodyProps extends BoardCardContent {
+interface BoardCardBodyProps {
   id: string;
   row: GridRow;
+  title: BaseFieldDef;
+  details: BaseFieldDef[];
+  features: CardFeatures;
 }
 
 interface BoardCardTitleProps {
@@ -205,7 +208,7 @@ function BoardCardBody({ row, card, ...props }: BoardCardChoiceProps) {
   if (card) {
     return <CustomBoardCardBody {...props} row={row} card={card} />;
   }
-  return <DefaultBoardCardBody {...props} row={row} card={card} />;
+  return <DefaultBoardCardBody {...props} row={row} />;
 }
 
 interface BoardCardProps extends BoardCardChoiceProps {

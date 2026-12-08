@@ -148,16 +148,6 @@ export interface FilterBarProps {
   children?: ReactNode;
 }
 
-function DefaultFilterBarParts() {
-  return (
-    <>
-      <SearchFilter />
-      <SortMenu />
-      <GroupMenu />
-    </>
-  );
-}
-
 interface FilterBarPartsProps {
   children?: ReactNode;
 }
@@ -165,7 +155,13 @@ interface FilterBarPartsProps {
 // Children that render nothing (false, null, an empty list) count as none, so a conditional part never removes the defaults.
 function FilterBarParts({ children }: FilterBarPartsProps) {
   if (Children.toArray(children).length === 0) {
-    return <DefaultFilterBarParts />;
+    return (
+      <>
+        <SearchFilter />
+        <SortMenu />
+        <GroupMenu />
+      </>
+    );
   }
   return children;
 }

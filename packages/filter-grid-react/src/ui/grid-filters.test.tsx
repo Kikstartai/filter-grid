@@ -254,6 +254,25 @@ describe("the filter bar's parts", () => {
     expect(html).toContain('data-part="group-button"');
   });
 
+  test("children that render nothing leave the defaults in place", () => {
+    const html = render(
+      <FilterBar>
+        {false}
+        {null}
+      </FilterBar>,
+      SORTABLE,
+    );
+    expect(html).toContain('data-filter="search"');
+    expect(html).toContain('data-part="sort-button"');
+    const sidebar = render(
+      <FilterSidebar>
+        <FilterSidebarLayout panel={false}>{null}</FilterSidebarLayout>
+      </FilterSidebar>,
+      withFilters(["status"]),
+    );
+    expect(sidebar).toContain('data-section="status"');
+  });
+
   test("with children it draws only them, in their order, in the same labelled group", () => {
     const html = render(
       <FilterBar>

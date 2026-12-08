@@ -14,6 +14,7 @@ import {
   DrawerTrigger,
 } from "@ui-sdk/react/drawer";
 import {
+  Children,
   createContext,
   use,
   useSyncExternalStore,
@@ -284,12 +285,19 @@ interface SidebarBodyProps {
   panel: ReactNode;
 }
 
+function SidebarPanelContent({ panel }: SidebarBodyProps) {
+  if (Children.toArray(panel).length === 0) {
+    return <DefaultSidebarPanel />;
+  }
+  return panel;
+}
+
 function SidebarBody({ panel }: SidebarBodyProps) {
   const shownFilters = useShownFilters();
   return (
     <ShownFiltersContext value={shownFilters}>
       <ReasonDisplayContext value={true}>
-        {panel ?? <DefaultSidebarPanel />}
+        <SidebarPanelContent panel={panel} />
       </ReasonDisplayContext>
     </ShownFiltersContext>
   );

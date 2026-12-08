@@ -69,6 +69,19 @@ describe("the board's drop index", () => {
     }
   });
 
+  test("past the last shown card it takes the place after it, not the lane's end", () => {
+    const shown = MIXED.map((item) => ({ ...item, index: item.index + 10 }));
+    expect(resolveDropIndex(shown, 5000, 40)).toBe(14);
+    expect(resolveDropIndex(shown, 5000, 40, 12)).toBe(13);
+  });
+
+  test("lifts an estimated height when the moving card is not shown", () => {
+    const shown = MIXED.map((item) => ({ ...item, index: item.index + 10 }));
+    // The moving card at index 2 sits above the window, so every shown card closes up by the estimate.
+    expect(resolveDropIndex(shown, -80, 40, 2, 0, 100)).toBe(9);
+    expect(resolveDropIndex(shown, 0, 40, 2, 0, 100)).toBe(10);
+  });
+
   test("stays inside the lane", () => {
     expect(resolveDropIndex([], 100, 0)).toBe(0);
     expect(resolveDropIndex(MIXED, 5000, 2)).toBe(1);

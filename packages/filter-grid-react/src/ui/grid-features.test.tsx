@@ -496,8 +496,13 @@ describe("group rows are rows of cells", () => {
     });
     expect(pill).toContain('aria-label="Open group"');
     expect(pill).toContain(
-      '<span class="qg-group-label"><mark data-pill="open" data-row="open">Pill</mark></span>',
+      '<bdi class="qg-group-label" data-group-value="open"><mark data-pill="open" data-row="open">Pill</mark></bdi>',
     );
+    const toggle = pill.slice(
+      pill.indexOf("<button", pill.indexOf('data-group-cell="open"')),
+      pill.indexOf("</button>", pill.indexOf('data-group-cell="open"')),
+    );
+    expect(toggle).not.toContain("data-pill");
     expect(pill).toContain('data-group-count="open">(3)</bdi>');
     const text = await render({ region: () => <mark>Region</mark> });
     expect(text).toContain('<bdi class="qg-group-label">Open</bdi>');

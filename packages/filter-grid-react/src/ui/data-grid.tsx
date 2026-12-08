@@ -24,6 +24,7 @@ import {
 import {
   normalizeOpenRowKey,
   BLANK_GROUP,
+  readGroupValue,
   canSelectMatching,
   createGroupStore,
   encodeQuery,
@@ -49,6 +50,7 @@ import {
   type Problem,
   type QueryState,
   type GridRow,
+  type GridValue,
   type ValueFormat,
   type ReorderMode,
   type RowMove,
@@ -174,22 +176,31 @@ interface GridGroup extends GroupStatus {
 
 interface GroupCell {
   field: string;
-  value: string;
+  value: GridValue;
 }
 
 interface GroupLabelProps {
   group: GridGroup;
+  render: CellRenderer | undefined;
 }
 
-function GroupLabel({ group }: GroupLabelProps) {
-  const { props } = useDataGrid();
-  const render = group.cell ? props.cells?.[group.cell.field] : undefined;
+function GroupText({ group, render }: GroupLabelProps) {
+  if (render) {
+    return null;
+  }
+  return <bdi className="qg-group-label">{group.label}</bdi>;
+}
+
+// The cell sits beside the toggle, never inside it, because an application's cell may hold a link or a button.
+function GroupCellValue({ group, render }: GroupLabelProps) {
   if (!group.cell || !render) {
-    return <bdi className="qg-group-label">{group.label}</bdi>;
+    return null;
   }
   const { field, value } = group.cell;
   return (
-    <span className="qg-group-label">{render(value, { [field]: value })}</span>
+    <bdi className="qg-group-label" data-group-value={group.key}>
+      {render(value, { [field]: value })}
+    </bdi>
   );
 }
 
@@ -838,6 +849,7 @@ function GroupHeaderRow({ handle, item, start, group, layout }: GroupRowProps) {
   const { props } = useDataGrid();
   const format = useFormat();
   const byKey = new Map(group.totals.map((cell) => [cell.field.key, cell]));
+  const render = group.cell ? props.cells?.[group.cell.field] : undefined;
   return (
     <div
       ref={(el) => handle.api.virtual.measure(item, el)}
@@ -867,8 +879,9 @@ function GroupHeaderRow({ handle, item, start, group, layout }: GroupRowProps) {
           onClick={() => props.onGroupToggle?.(group.key)}
         >
           <GroupChevron expanded={group.expanded} />
-          <GroupLabel group={group} />
+          <GroupText group={group} render={render} />
         </Button>
+        <GroupCellValue group={group} render={render} />
         <bdi className="qg-group-count" data-group-count={group.key}>
           {format("group-count", { count: group.count })}
         </bdi>
@@ -2029,10 +2042,14 @@ function toGroupCell(
   field: BaseFieldDef | null,
   header: GroupHeader,
 ): GroupCell | null {
-  if (!field || (field.nullable && header.value === BLANK_GROUP)) {
+  if (
+    !field ||
+    header.label !== null ||
+    (field.nullable && header.value === BLANK_GROUP)
+  ) {
     return null;
   }
-  return { field: field.key, value: header.value };
+  return { field: field.key, value: readGroupValue(field, header.value) };
 }
 
 function toGridGroup(group: GroupNode, context: GroupFormat): GridGroup {

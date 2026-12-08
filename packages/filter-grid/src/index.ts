@@ -74,6 +74,7 @@ export {
   sortGroups,
   toGroupsResult,
   toGroupValue,
+  readGroupValue,
   type GroupBucket,
   type GroupEntry,
   type GroupLayout,

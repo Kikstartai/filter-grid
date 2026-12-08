@@ -1,7 +1,7 @@
 "use client";
 
 import { Input, InputClear, InputGroup } from "@ui-sdk/react/input";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { Children, useState, type FormEvent, type ReactNode } from "react";
 
 import {
   getFieldLabel,
@@ -158,6 +158,18 @@ function DefaultFilterBarParts() {
   );
 }
 
+interface FilterBarPartsProps {
+  children?: ReactNode;
+}
+
+// Children that render nothing (false, null, an empty list) count as none, so a conditional part never removes the defaults.
+function FilterBarParts({ children }: FilterBarPartsProps) {
+  if (Children.toArray(children).length === 0) {
+    return <DefaultFilterBarParts />;
+  }
+  return children;
+}
+
 export function FilterBar({ label, children }: FilterBarProps) {
   const format = useFormat();
   return (
@@ -167,7 +179,7 @@ export function FilterBar({ label, children }: FilterBarProps) {
       aria-label={label ?? format("filters")}
       data-part="filter-bar"
     >
-      {children ?? <DefaultFilterBarParts />}
+      <FilterBarParts>{children}</FilterBarParts>
     </div>
   );
 }

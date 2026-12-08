@@ -875,6 +875,21 @@
   color: var(--ui-foreground);
 }
 
+:where(.qg-board-top) {
+  display: grid;
+  align-items: center;
+}
+
+:where(.qg-board-top) > :where(*) {
+  grid-area: 1 / 1;
+  min-inline-size: 0;
+}
+
+:where(.qg-board-top:has(> .qg-selection:not(.qg-selection-empty)))
+  > :where(.qg-board-message) {
+  visibility: hidden;
+}
+
 :where(.qg-board-message) {
   margin: 0;
   color: var(--ui-muted-foreground);
@@ -896,6 +911,11 @@
   background: color-mix(in oklab, var(--ui-muted) 50%, var(--ui-background));
 }
 
+:where(.qg-board-column:has(> .qg-board-list[data-closed])) {
+  background: var(--ui-muted);
+  opacity: 0.5;
+}
+
 :where(.qg-board-column-head) {
   display: flex;
   align-items: center;
@@ -915,6 +935,7 @@
   padding: calc(var(--ui-spacing) * 2);
   font-size: calc(var(--ui-font-size) - 0.125rem);
   cursor: grab;
+  user-select: none;
 }
 
 :where(.qg-board-card[data-moving]) {
@@ -1083,6 +1104,11 @@
 
 :where(.qg-selection-empty) {
   display: none;
+}
+
+:where(.qg-board-top) > :where(.qg-selection-empty) {
+  display: flex;
+  visibility: hidden;
 }
 
 :where(.qg-selection-actions) {

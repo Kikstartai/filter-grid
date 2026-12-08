@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 
+import { executeSql } from "../src/lib/pg-executor";
 import { center, dragTo, expect, open, test } from "./fixtures";
 
 const BOARD = "/orders?layout=board&f.channel.in=phone";
@@ -211,4 +212,88 @@ test("journey 4: the layout switch opens the board, and a card dragged to anothe
   await moveByKeyboard(page, moving, "ArrowLeft");
   await expect.poll(() => laneOf(page, moving)).toBe("pending");
   await restored;
+});
+
+async function restoreStatus(id: string, status: string) {
+  await executeSql({
+    text: "UPDATE orders SET status_code = $2 WHERE id = $1",
+    values: [id, status],
+  });
+}
+
+async function dragFrom(
+  page: Page,
+  from: { x: number; y: number },
+  lane: string,
+) {
+  const to = await center(page.locator(`[data-column="${lane}"]`));
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, from.y, { steps: 20 });
+  await page.mouse.move(to.x, to.y, { steps: 5 });
+  await page.mouse.up();
+}
+
+const hasSelectedText = (page: Page) =>
+  page.evaluate(() => (window.getSelection()?.toString() ?? "") !== "");
+
+test("journey 4: a Paid card dragged by its body to Shipped moves, saves, and selects no text", async ({
+  page,
+}) => {
+  await openBoard(page);
+  const before = await laneCounts(page);
+  const moving = await firstCard(page, "paid");
+  const card = page.locator(`[data-card="${moving}"]`);
+  const box = await card.boundingBox();
+  if (!box) {
+    throw new Error("no card box");
+  }
+  const saved = savedMove(page);
+  try {
+    await dragFrom(
+      page,
+      { x: box.x + box.width / 2, y: box.y + box.height - 12 },
+      "shipped",
+    );
+    await expect.poll(() => laneOf(page, moving)).toBe("shipped");
+    await expect
+      .poll(async () => (await laneCounts(page)).shipped)
+      .toBe(before.shipped + 1);
+    await expect
+      .poll(async () => (await laneCounts(page)).paid)
+      .toBe(before.paid - 1);
+    expect(await hasSelectedText(page)).toBe(false);
+    await saved;
+    await page.reload();
+    await expect(page.locator("[data-column]")).toHaveCount(7);
+    await expect.poll(() => laneOf(page, moving)).toBe("shipped");
+  } finally {
+    await restoreStatus(moving, "paid");
+  }
+});
+
+test("journey 5: a card dragged by its title moves, and a title clicked without moving opens its row", async ({
+  page,
+}) => {
+  await openBoard(page);
+  const moving = await firstCard(page, "pending");
+  const title = page.locator(`[data-card="${moving}"] .qg-row-open`);
+  const from = await center(title);
+  const saved = savedMove(page);
+  try {
+    await dragFrom(page, from, "paid");
+    await expect.poll(() => laneOf(page, moving)).toBe("paid");
+    expect(await hasSelectedText(page)).toBe(false);
+    await expect(page.locator("[data-part=row-panel]")).toHaveCount(0);
+    await saved;
+  } finally {
+    await restoreStatus(moving, "pending");
+  }
+
+  const other = await firstCard(page, "shipped");
+  await page.locator(`[data-card="${other}"] .qg-row-open`).click();
+  await expect(page.locator(`[data-card="${other}"]`)).toHaveAttribute(
+    "data-open-row",
+    "",
+  );
 });

@@ -380,21 +380,23 @@ function BoardColumns(props: BoardColumnsProps) {
   const features = createCardFeatures(props, title, picker.handle, menu, view);
   return (
     <div className="qg-board" data-part="board" style={FILL_COLUMN_STYLE}>
-      <p
-        className="qg-board-message"
-        data-board-message
-        data-error={message ? "" : undefined}
-      >
-        <bdi>{message ?? help}</bdi>
-      </p>
-      <PickerSelectionBar
-        picker={picker}
-        matchingCount={props.matchingCount}
-        hasNext={lanes.some((lane) => lane.hasNext)}
-        part="board-selection"
-      >
-        {props.selectionActions}
-      </PickerSelectionBar>
+      <div className="qg-board-top" data-part="board-top">
+        <p
+          className="qg-board-message"
+          data-board-message
+          data-error={message ? "" : undefined}
+        >
+          <bdi>{message ?? help}</bdi>
+        </p>
+        <PickerSelectionBar
+          picker={picker}
+          matchingCount={props.matchingCount}
+          hasNext={lanes.some((lane) => lane.hasNext)}
+          part="board-selection"
+        >
+          {props.selectionActions}
+        </PickerSelectionBar>
+      </div>
       <div
         ref={columns}
         className="qg-board-columns"

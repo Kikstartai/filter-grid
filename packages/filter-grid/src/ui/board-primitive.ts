@@ -14,6 +14,7 @@ export const CARD_HEIGHT = 90;
 export const CARD_GAP = 8;
 const CARD_EXTENT = CARD_HEIGHT + CARD_GAP;
 const CARD_CONTROL = "a[href], button, [role=checkbox]";
+const CARD_HANDLE = "[data-row-open]";
 
 export interface BoardMove {
   id: string;
@@ -77,6 +78,8 @@ export const board = definePrimitive({
       const from = source.statusOf(key);
       return from !== null && (from === list || source.allows(from, list));
     };
+    const closed = (state: BoardState, list: string) =>
+      state.moving !== null && !accepts(state.moving.key, list);
     const transfer = createTransfer(context, {
       key: "lists",
       draft: "moving",
@@ -294,6 +297,7 @@ export const board = definePrimitive({
     return {
       roving,
       transfer,
+      closed,
       command,
       virtualFor,
       bindColumn,
@@ -306,6 +310,9 @@ export const board = definePrimitive({
       props: { value: "string" },
       state: (state, { key, api }) => ({
         ids: api.transfer.lists(state)[key] ?? [],
+      }),
+      attrs: (state, { key, api }) => ({
+        "data-closed": api.closed(state, key) ? "" : undefined,
       }),
       bind: (el, { api, key }) => api.bindColumn(el, key),
     }),
@@ -325,11 +332,13 @@ export const board = definePrimitive({
             api.roving.keydown(event, el);
           }
         },
+        dragstart: (event) => event.preventDefault(),
         pointerdown: (event, { api, key }) => {
-          if (
-            event.target instanceof Element &&
-            event.target.closest(CARD_CONTROL)
-          ) {
+          const control =
+            event.target instanceof Element
+              ? event.target.closest(CARD_CONTROL)
+              : null;
+          if (control && !control.matches(CARD_HANDLE)) {
             return;
           }
           api.watchDrag(event, key);

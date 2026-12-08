@@ -19,7 +19,6 @@ import {
   useState,
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
-  type SyntheticEvent,
 } from "react";
 
 import {
@@ -365,8 +364,6 @@ function useHandleProps({ row, reachable }: ReachableProps) {
         : (props.reorder?.reason ?? format("reorder-help")),
       style: { touchAction: "none" as const },
       onClick: switches ? () => switchOrder(row) : undefined,
-      onKeyDown: stopAtHandle,
-      onDoubleClick: stopAtHandle,
       children: <GripIcon />,
     },
     { "data-reorder-handle": keyOf(row), "data-reorder-mode": mode },
@@ -383,27 +380,22 @@ function ReorderHandle({ rail, row, reachable }: ReorderHandleProps) {
   return usePart(rail, "handle", { value: keyOf(row) }, handle, "button");
 }
 
-// The handle sits inside a cell, so its keys and double clicks stop here instead of reaching the sheet's cell handlers.
-function stopAtHandle(event: SyntheticEvent): void {
-  event.stopPropagation();
-}
-
 interface PaintHandleProps extends ReachableProps {
   column: Column;
   paint: LayoutPaint;
+  col: number;
 }
 
-function PaintHandle({ column, paint, row, reachable }: PaintHandleProps) {
+// Only the default first column draws the whole handle; any other column a saved layout may put first keeps an empty box of the same size, so the static HTML stays small and nothing shifts.
+function PaintHandle({ column, paint, col, row, reachable }: PaintHandleProps) {
   const handle = useHandleProps({ row, reachable });
-  return (
-    <button
-      {...handle}
-      style={{
-        ...handle.style,
-        display: handleDisplay(column.field.key, paint),
-      }}
-    />
-  );
+  const display = handleDisplay(column.field.key, paint);
+  if (col !== 0) {
+    return (
+      <span className="qg-reorder-handle" aria-hidden style={{ display }} />
+    );
+  }
+  return <button {...handle} style={{ ...handle.style, display }} />;
 }
 
 interface RowNumberCellProps {
@@ -544,7 +536,6 @@ function hasHandle(rail: RailHandle | null, layout: GridLayout, col: number) {
   return rail !== null && (layout.paint !== null || col === 0);
 }
 
-// Before hydration every cell carries the handle's markup and the layout script shows it only in the saved first column; after it, the first column's cell holds the live handle.
 function CellValue({ col, reachable, ...body }: CellValueProps) {
   const { rail, layout } = useDataGrid();
   if (!rail || !hasHandle(rail, layout, col)) {
@@ -556,6 +547,7 @@ function CellValue({ col, reachable, ...body }: CellValueProps) {
         <PaintHandle
           column={body.column}
           paint={layout.paint}
+          col={col}
           row={body.row}
           reachable={reachable}
         />

@@ -124,9 +124,10 @@ const byRowRange = {
 
 const CELL_CONTROL = "a[href], button, [data-cell-editor]";
 
+// A reorder handle sits in the first cell but its keys and double clicks are the rail's, never the cell's.
 function cellAt(target: EventTarget | null, row: number): GridCell | null {
   const el =
-    target instanceof Element
+    target instanceof Element && !target.closest("[data-reorder-handle]")
       ? target.closest<HTMLElement>("[data-col]")
       : null;
   return el ? { row, col: Number(el.dataset.col) } : null;

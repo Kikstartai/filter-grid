@@ -967,8 +967,12 @@
 
 :where(.qg-cell[data-handle]) {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--ui-spacing);
+}
+
+:where(.qg-cell[data-handle]) > :where(.qg-reorder-handle) {
+  margin-block: calc((1lh - 1.5rem) / 2);
 }
 
 :where(.qg-cell-value) {

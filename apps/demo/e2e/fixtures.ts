@@ -350,7 +350,6 @@ export const visibleHandles = (page: Page) =>
     ),
   );
 
-// Every rendered first cell holds its handle and then its value side by side, inside the cell, the value cut only by its ellipsis.
 export async function expectFirstCellsFit(page: Page) {
   const problems = await page.evaluate(() =>
     Array.from(

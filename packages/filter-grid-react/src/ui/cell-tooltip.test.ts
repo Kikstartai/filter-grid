@@ -25,11 +25,14 @@ class FakeElement {
     return this.text;
   }
 
-  closest<E>(): E | null {
-    if (this.attributes.has("data-field")) {
+  closest<E>(selector: string): E | null {
+    const name = selector.includes("data-reorder-handle")
+      ? "data-reorder-handle"
+      : "data-field";
+    if (this.attributes.has(name)) {
       return this as unknown as E;
     }
-    return this.parent?.closest<E>() ?? null;
+    return this.parent?.closest<E>(selector) ?? null;
   }
 
   hasAttribute(name: string): boolean {
@@ -118,6 +121,17 @@ describe("the cell tooltip on hover", () => {
     const cell = fakeCell("Long", FITS, CUT);
     hover(tooltip, cell);
     expect(cell.shown).toBe(1);
+  });
+
+  test("the reorder handle inside a cut-off cell shows nothing", () => {
+    const tooltip = createCellTooltip();
+    const cell = fakeCell("A very long name", CUT);
+    const handle = new FakeElement();
+    handle.attributes.add("data-reorder-handle");
+    handle.parent = cell;
+    tooltip.onPointerOver(pointer(handle));
+    jest.advanceTimersByTime(500);
+    expect(cell.shown).toBe(0);
   });
 
   test("a cell that fits, a wrapped cell and a cell gone from the page show nothing", () => {

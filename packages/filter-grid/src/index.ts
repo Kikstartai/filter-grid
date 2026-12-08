@@ -641,6 +641,7 @@ export {
 export {
   type BrowserUrl,
   createBrowserUrl,
+  REPLACE_THROTTLE_MS,
   type UrlWindow,
 } from "./model/browser-url.ts";
 export { saveTextFile } from "./model/download.ts";

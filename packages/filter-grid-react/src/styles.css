@@ -1541,6 +1541,16 @@
   overflow-y: auto;
 }
 
+:where(.qg-popover-filter) :where(.qg-choice-list) {
+  padding: 0;
+  border-style: none;
+  background: none;
+}
+
+:where(.qg-choices-clear) {
+  align-self: flex-end;
+}
+
 :where(.qg-choice) {
   display: flex;
   align-items: center;

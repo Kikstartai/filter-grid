@@ -27,7 +27,10 @@ function render(
 ): string {
   return renderToStaticMarkup(
     <StaticFilterGridProvider
-      def={{ ...DEF, filters }}
+      def={{
+        ...DEF,
+        filters: filters.map((field) => ({ field, shown: true })),
+      }}
       rows={TEST_ROWS}
       editable={["name"]}
       queryString={queryString}
@@ -140,18 +143,18 @@ describe("the bound filter containers", () => {
   });
 });
 
-describe("an exclusion and a preset, bound", () => {
-  const QUERY = "f.status.none_of=open&f.created_at.in_period=last-7-days";
+describe("a period, bound", () => {
+  const QUERY = "f.status.in=open&f.created_at.in_period=last-7-days";
 
   test("the pills word the intent the URL holds", () => {
     const html = render(<FilterPills activeOnly />, QUERY);
-    expect(html).toContain("Status: none of Open");
+    expect(html).toContain("Status: Open");
     expect(html).toContain("Created: Last 7 days");
   });
 
-  test("the operator menu shows none of, and the period its preset", () => {
+  test("a choice has no operator menu, and the period's menu shows its period", () => {
     const html = render(SIDEBAR, QUERY, ["status", "created_at"]);
-    expect(html).toMatch(/data-filter="status\.op"[^>]*>.*?none of/s);
+    expect(html).not.toContain('data-filter="status.op"');
     expect(html).toMatch(/data-filter="created_at\.op"[^>]*>.*?in period/s);
     expect(html).toContain("Last 7 days");
     expect(html).toMatch(/data-option="last-7-days"[^>]*aria-selected="true"/);
@@ -160,12 +163,6 @@ describe("an exclusion and a preset, bound", () => {
   test("a blank filter's pill reads the operator alone", () => {
     const html = render(<FilterPills activeOnly />, "f.note.blank=");
     expect(html).toContain("Note: blank");
-  });
-
-  test("the facet panel presses the values that remain", () => {
-    const html = render(<FacetPanel field="status" />, "f.status.none_of=open");
-    expect(html).toMatch(/data-facet="done"[^>]*aria-pressed="true"/);
-    expect(html).toMatch(/data-facet="open"[^>]*aria-pressed="false"/);
   });
 });
 

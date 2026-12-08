@@ -445,7 +445,6 @@ describe("blank values", () => {
 });
 
 describe("the SQL of each operator", () => {
-  const OWNER = "018f4b5e-0000-7000-8000-0000000000aa";
   const def: SqlGridDef = offerAll({
     ...TEST_DEF,
     fields: [
@@ -507,16 +506,6 @@ describe("the SQL of each operator", () => {
     });
   });
 
-  test("none of on a lookup is one <> ALL that keeps a blank cell unless blank is excluded too", () => {
-    expect(where({ field: "owner", op: "none_of", values: [OWNER] })).toEqual({
-      text: "(t.owner <> ALL($1::uuid[]) OR t.owner IS NULL)",
-      values: [[OWNER]],
-    });
-    expect(
-      where({ field: "owner", op: "none_of", values: [OWNER, null] }),
-    ).toEqual({ text: "t.owner <> ALL($1::uuid[])", values: [[OWNER]] });
-  });
-
   test("text equals is one plain comparison of the trimmed value", () => {
     expect(where({ field: "name", op: "eq", value: " Ann " })).toEqual({
       text: "t.name = $1::text",
@@ -540,14 +529,10 @@ describe("the SQL of each operator", () => {
     );
   });
 
-  test("number and date equals are one = comparison", () => {
+  test("number equals is one = comparison", () => {
     expect(where({ field: "total", op: "eq", value: "500" })).toEqual({
       text: "t.total = $1::bigint",
       values: ["500"],
-    });
-    expect(where({ field: "due", op: "eq", value: "2026-03-03" })).toEqual({
-      text: "t.due = $1::date",
-      values: ["2026-03-03"],
     });
   });
 
@@ -560,9 +545,9 @@ describe("the SQL of each operator", () => {
     });
   });
 
-  test("a period and an exclusion over fixed values must be literal by the time they reach the server", () => {
+  test("a period must be literal by the time it reaches the server", () => {
     expect(
-      refusal({ field: "created_at", op: "in_period", preset: "last-7-days" }),
+      refusal({ field: "created_at", op: "in_period", period: "last-7-days" }),
     ).toMatchObject({
       code: "literal_required",
       params: { field: "created_at", op: "in_period" },
@@ -570,7 +555,7 @@ describe("the SQL of each operator", () => {
     expect(
       refusal({ field: "status", op: "none_of", values: ["open"] }),
     ).toMatchObject({
-      code: "literal_required",
+      code: "invalid_op",
       params: { field: "status", op: "none_of" },
     });
   });

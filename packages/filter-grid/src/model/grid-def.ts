@@ -1,5 +1,6 @@
 import type { PresetViewDef } from "./preset-views.ts";
 import type { FilterOp } from "./operators.ts";
+import type { PeriodDef } from "./periods.ts";
 
 export const FIELD_TYPES = [
   "id",
@@ -87,7 +88,9 @@ export interface FilterDef {
   label?: string;
   control?: FilterControl;
   operator?: FilterOp;
-  parked?: boolean;
+  operators?: FilterOp[];
+  periods?: PeriodDef[];
+  shown?: boolean;
   required?: boolean;
   initialValues?: string[];
   min?: number;
@@ -124,6 +127,7 @@ export interface BaseGridDef<F extends BaseFieldDef = BaseFieldDef> {
   reorderField?: string;
   key?: string;
   views?: PresetViewDef[];
+  yearStart?: number;
 }
 
 export function listPanelSections<F extends BaseFieldDef>(

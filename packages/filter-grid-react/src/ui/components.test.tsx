@@ -12,6 +12,7 @@ import {
   listGridFilters,
   SourceError,
   type BaseFieldDef,
+  getGridFilter,
   type BaseGridDef,
   type DataSource,
   type DataSourceCapabilities,
@@ -490,13 +491,72 @@ describe("each component mounts inside the provider", () => {
     const preset = renderFiltered(<FieldFilter field={created} />, {
       field: "created_at",
       op: "in_period",
-      preset: "last-7-days",
+      period: "last-7-days",
     });
     expect(preset).toContain("Last 7 days");
     expect(preset).toContain('data-filter="created_at.preset"');
     expect(preset).toMatch(
       /data-option="last-7-days"[^>]*aria-selected="true"/,
     );
+  });
+
+  test("a date filter offers its def's periods in order, each under its message or its key", () => {
+    const def: BaseGridDef = {
+      ...FILTER_DEF,
+      filters: [
+        {
+          field: "created_at",
+          periods: [
+            {
+              key: "fy-to-date",
+              unit: "year",
+              from: 0,
+              to: 0,
+              untilToday: true,
+            },
+            "last-month",
+            { key: "launch", first: "2026-04-01", last: "2026-06-30" },
+          ],
+        },
+      ],
+    };
+    const html = renderGrid(
+      <FieldFilter
+        field={fieldOf("created_at")}
+        def={getGridFilter(def, "created_at") ?? undefined}
+      />,
+      {
+        def,
+        messages: { periods: { "fy-to-date": "Financial year to date" } },
+      },
+    );
+    expect(
+      [...html.matchAll(/class="qg-preset" data-option="([a-z-]+)"/g)].map(
+        (match) => match[1],
+      ),
+    ).toEqual(["fy-to-date", "last-month", "launch"]);
+    expect(html).toContain("<bdi>Financial year to date</bdi>");
+    expect(html).toContain("<bdi>Last month</bdi>");
+    expect(html).toContain("<bdi>launch</bdi>");
+    expect(html).toMatch(/role="option"[^>]*tabindex="0"/);
+  });
+
+  test("a choice checklist offers Clear only while a value is ticked, named for its filter", () => {
+    const status = fieldOf("status");
+    const idle = renderGrid(<FieldFilter field={status} />, {
+      def: FILTER_DEF,
+    });
+    expect(idle).not.toContain('data-filter="status.clear"');
+    expect(idle).not.toContain('data-filter="status.op"');
+    const ticked = renderFiltered(<FieldFilter field={status} />, {
+      field: "status",
+      op: "in",
+      values: ["open"],
+    });
+    expect(ticked).toMatch(
+      /<button[^>]*aria-label="Clear the Status filter"[^>]*data-filter="status.clear"/,
+    );
+    expect(ticked).toContain("<bdi>Clear</bdi>");
   });
 
   test("a nullable field words its blank value through the messages", () => {
@@ -620,9 +680,6 @@ describe("each component mounts inside the provider", () => {
     expect(
       isBlankAvailable({ field: "owner", op: "in", values: ["ann"] }),
     ).toBe(true);
-    expect(
-      isBlankAvailable({ field: "owner", op: "none_of", values: ["ann"] }),
-    ).toBe(false);
     expect(
       isBlankAvailable({ field: "status", op: "in", values: ["open"] }),
     ).toBe(false);

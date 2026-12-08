@@ -1,10 +1,6 @@
-import { resolveMaxValues, type BaseFieldDef } from "./grid-def.ts";
-import {
-  getFilterValueType,
-  listFixedValues,
-  type FilterOp,
-} from "./operators.ts";
-import type { Filter, ListFilter } from "./query-state.ts";
+import type { BaseFieldDef } from "./grid-def.ts";
+import { getFilterValueType, type FilterOp } from "./operators.ts";
+import type { Filter } from "./query-state.ts";
 
 const DAY_LENGTH = 10;
 
@@ -33,30 +29,6 @@ export function fromNumberBound(
     return null;
   }
   return field.type === "money" ? Number(bound) / 100 : Number(bound);
-}
-
-export function expandNoneOf(
-  field: BaseFieldDef,
-  filter: ListFilter,
-): ListFilter {
-  const excluded = filter.values;
-  const kept: (string | null)[] = (listFixedValues(field) ?? []).filter(
-    (value) => !excluded.includes(value),
-  );
-  const blank = field.nullable === true && !excluded.includes(null);
-  return {
-    field: filter.field,
-    op: "in",
-    values: blank ? [...kept, null] : kept,
-  };
-}
-
-export function canExpandNoneOf(
-  field: BaseFieldDef,
-  filter: ListFilter,
-): boolean {
-  const size = expandNoneOf(field, filter).values.length;
-  return size > 0 && size <= resolveMaxValues(field);
 }
 
 function firstValue(filter: Filter): string | null {

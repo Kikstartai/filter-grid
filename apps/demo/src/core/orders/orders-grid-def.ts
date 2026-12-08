@@ -181,7 +181,6 @@ export const ORDERS_GRID_DEF = {
     "total",
     { field: "customer_name", label: "Customer name" },
     "note",
-    { field: "item_count", parked: true },
   ],
   defaultSort: [{ field: "created_at", direction: "desc" }],
   laneField: ORDERS_LANE_FIELD,
@@ -192,7 +191,7 @@ export const ORDERS_GRID_DEF = {
     {
       id: "unassigned",
       label: "Unassigned",
-      filters: [{ field: "assignee", op: "blank" }],
+      filters: [{ field: "assignee", op: "in", values: [null] }],
     },
     {
       id: "large",

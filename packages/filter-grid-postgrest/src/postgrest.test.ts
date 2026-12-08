@@ -774,7 +774,11 @@ describe("the source", () => {
       { timeZone: "Africa/Johannesburg" },
     );
     await source.fetchPage(
-      query({ filters: [{ field: "at", op: "eq", value: "2026-03-03" }] }),
+      query({
+        filters: [
+          { field: "at", op: "between", min: "2026-03-03", max: "2026-03-03" },
+        ],
+      }),
       3,
       signal,
     );

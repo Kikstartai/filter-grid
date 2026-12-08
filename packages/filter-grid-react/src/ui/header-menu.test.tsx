@@ -95,3 +95,11 @@ describe("the header menu's group item", () => {
     ).toBe("Group by Channel");
   });
 });
+
+describe("the header menu's filter item", () => {
+  test("reads Filter, with no ellipsis", () => {
+    const format: Format = (key, params) =>
+      formatMessage(undefined, "en", key, params);
+    expect(menuItemLabel(format, NAME.field, "filter")).toBe("Filter");
+  });
+});

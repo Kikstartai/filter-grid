@@ -397,11 +397,12 @@ describe("the memory grid functions", () => {
       },
     });
     const filters: Filter[] = [
-      { field: "status", op: "none_of", values: ["open"] },
+      { field: "created_at", op: "in_period", period: "today" },
     ];
-    const page = await grid.fetchPage({ ...BASE, filters }, 50, signal);
-    expect(seen).toEqual([[{ field: "status", op: "in", values: ["done"] }]]);
-    expect(page.rows.every((row) => row.status === "done")).toBe(true);
+    await grid.fetchPage({ ...BASE, filters }, 50, signal);
+    expect(seen.map((list) => list.map((filter) => filter.op))).toEqual([
+      ["between"],
+    ]);
   });
 
   test("an export past the ceiling is refused with it, and one at the ceiling is sent", async () => {

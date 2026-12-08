@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import fc from "fast-check";
 
-import { DATE_PRESETS } from "./date-presets.ts";
+import { BUILT_IN_PERIODS } from "./periods.ts";
 import { isDefaultSort } from "./grid-def.ts";
 import { toLiteralQuery } from "./literal-filters.ts";
 import { FILTER_OPS } from "./operators.ts";
@@ -73,7 +73,7 @@ const arbitraryValue = fc.oneof(
     "name.asc,name.desc",
     ",,",
     ".asc",
-    ...DATE_PRESETS,
+    ...BUILT_IN_PERIODS,
   ),
   fc
     .array(fc.oneof(fc.constantFrom(...SEPARATORS), fc.integer().map(String)), {

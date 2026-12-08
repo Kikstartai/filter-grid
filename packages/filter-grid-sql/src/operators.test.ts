@@ -56,14 +56,27 @@ describe("the SQL of a range", () => {
   test("an open bound is a strict comparison", () => {
     expect(
       where({
+        filters: [text("size", "gt", "1"), text("size", "lt", "9")],
+      }),
+    ).toEqual({
+      text: "t.size > $1::bigint AND t.size < $2::bigint",
+      values: ["1", "9"],
+    });
+    expect(
+      where({
         filters: [
-          text("created_at", "gt", "2026-01-01T00:00:00Z"),
-          text("created_at", "lt", "2026-02-01T00:00:00Z"),
+          {
+            field: "created_at",
+            op: "between",
+            min: null,
+            max: "2026-02-01T00:00:00Z",
+            maxOpen: true,
+          },
         ],
       }),
     ).toEqual({
-      text: "t.created_at > $1::timestamptz AND t.created_at < $2::timestamptz",
-      values: ["2026-01-01T00:00:00Z", "2026-02-01T00:00:00Z"],
+      text: "t.created_at < $1::timestamptz",
+      values: ["2026-02-01T00:00:00Z"],
     });
   });
 
@@ -83,10 +96,10 @@ describe("the SQL of a range", () => {
     ).toBe("t.size <= $1::bigint");
     expect(
       where({
-        filters: [text("due", "neq", "2026-03-01")],
+        filters: [text("due", "lte", "2026-03-01")],
       }),
     ).toEqual({
-      text: "(t.due <> $1::date OR t.due IS NULL)",
+      text: "t.due <= $1::date",
       values: ["2026-03-01"],
     });
   });
@@ -187,7 +200,7 @@ describe("the SQL of the new field types", () => {
       filters: [
         { field: "starred", op: "in", values: ["false"] },
         { field: "size", op: "not_between", min: "1", max: "9" },
-        text("due", "gt", "2026-01-01"),
+        text("due", "gte", "2026-01-01"),
         text("note", "ends_with", ".pdf"),
         { field: "labels", op: "in", values: ["a"] },
       ],
@@ -230,7 +243,7 @@ describe("every field the def offers", () => {
       { field: "tags", op: "none_of", values: ["a"] },
       {
         field: "created_at",
-        op: "not_between",
+        op: "between",
         min: "2026-01-01",
         max: "2026-02-01",
       },

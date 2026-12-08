@@ -54,7 +54,7 @@ export function SkeletonPills({ def, capabilities }: SkeletonFiltersProps) {
   const shown = listGridFilters(def).filter(
     (filter) =>
       getField(def, filter.field) !== null &&
-      !filter.parked &&
+      filter.shown &&
       listAllowedOps(capabilities, filter.field).length > 0,
   );
   return (

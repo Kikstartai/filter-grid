@@ -17,12 +17,17 @@ import { TEST_DEF } from "./grid-def.fixture.ts";
 import type { BaseFieldDef, BaseGridDef } from "./grid-def.ts";
 import {
   getGridFilter,
+  listFieldFilterOps,
   listGridFilters,
   resolveSeedOp,
   resolveStartingOp,
   seedGridFilter,
 } from "./grid-filters.ts";
+import { listUserCapabilities, toLiteralQuery } from "./literal-filters.ts";
 import { OPERATORS } from "./operators.ts";
+import { defaultQuery, listAvailability } from "./query-actions.ts";
+import { normalizeQuery } from "./query-store.ts";
+import { decodeQuery } from "./query-url.ts";
 import { SEARCH_MAX_LENGTH } from "./query-validate.ts";
 import { TEXT_MAX_LENGTH } from "./query-state.ts";
 
@@ -37,13 +42,13 @@ const DEF: BaseGridDef = {
   ...TEST_DEF,
   fields: [...TEST_DEF.fields, CUSTOMER],
   filters: [
-    "status",
-    { field: "region", parked: true },
-    { field: "name", initialValues: ["acme"] },
-    { field: "total", initialValues: ["1", "9"] },
-    { field: "note", operator: "blank", parked: true },
+    { field: "status", shown: true },
+    "region",
+    { field: "name", shown: true, initialValues: ["acme"] },
+    { field: "total", shown: true, initialValues: ["1", "9"] },
+    { field: "note", operator: "blank" },
     { field: "number", required: true, initialValues: ["5"] },
-    "customer",
+    { field: "customer", shown: true },
   ],
 };
 
@@ -93,7 +98,7 @@ describe("the starting operator", () => {
     const def: BaseGridDef = {
       ...TEST_DEF,
       filters: [
-        { field: "note", parked: true },
+        "note",
         { field: "total", operator: "between", initialValues: ["10"] },
         { field: "status", operator: "in" },
       ],
@@ -111,9 +116,9 @@ describe("the starting operator", () => {
     expect(seed("status")).toBeNull();
   });
 
-  test("one seed value on a number or a date is an equality, never a half range or a period", () => {
+  test("one seed value on a number is an equality and on a date on or after, never a period", () => {
     expect(resolveSeedOp([...OPERATORS.number], ["5"])).toBe("eq");
-    expect(resolveSeedOp([...OPERATORS.date], ["2024-01-01"])).toBe("eq");
+    expect(resolveSeedOp([...OPERATORS.date], ["2024-01-01"])).toBe("gte");
     expect(resolveSeedOp([...OPERATORS.text], ["open"])).toBe("eq");
     expect(resolveSeedOp([...OPERATORS.choice], ["a", "b"])).toBe("in");
     expect(resolveSeedOp(["in_period"], ["last-7-days"])).toBe("in_period");
@@ -159,7 +164,7 @@ describe("the shown filters", () => {
     expect(toggleShownFilter(["a", "b"], "a", false)).toEqual(["b"]);
   });
 
-  test("are every unparked filter, plus the required and the active ones", () => {
+  test("are every filter the def marks shown, plus the required and the active ones", () => {
     expect(
       listShownFilters({
         offered,
@@ -167,7 +172,7 @@ describe("the shown filters", () => {
         active: ["region"],
         dropping: [],
       }),
-    ).toEqual(["status", "name", "total", "number", "customer", "region"]);
+    ).toEqual(["status", "name", "total", "customer", "number", "region"]);
     expect(
       listShownFilters({
         offered,
@@ -176,6 +181,21 @@ describe("the shown filters", () => {
         dropping: [],
       }),
     ).toEqual(["status", "number"]);
+  });
+
+  test("a def with no filter marked shown shows only its required and active ones", () => {
+    const quiet: BaseGridDef = {
+      ...DEF,
+      filters: ["status", "region", { field: "number", required: true }],
+    };
+    expect(
+      listShownFilters({
+        offered: listGridFilters(quiet),
+        picked: null,
+        active: ["region"],
+        dropping: [],
+      }),
+    ).toEqual(["number", "region"]);
   });
 
   test("a change is one batch: a filter taken out drops its value and one put in seeds its initial values", () => {
@@ -255,6 +275,107 @@ describe("the browser's own inputs", () => {
     };
     expect(listLocalOptions(yesNo, "ye")).toEqual([
       { value: "true", label: "Yes" },
+    ]);
+  });
+});
+
+describe("a filter's narrowed operators", () => {
+  const NARROW: BaseGridDef = {
+    ...TEST_DEF,
+    filters: [
+      { field: "created_at", operators: ["between", "in_period"] },
+      { field: "total", operators: ["gte"] },
+      "status",
+    ],
+  };
+  const user = listUserCapabilities(NARROW);
+  const query = (search: string) =>
+    normalizeQuery(
+      NARROW,
+      user,
+      decodeQuery(NARROW, new URLSearchParams(search)),
+    );
+
+  test("are what the capabilities, the availability and the menu offer, in the def's order", () => {
+    expect(listFieldFilterOps(NARROW, "created_at")).toEqual([
+      "between",
+      "in_period",
+    ]);
+    expect(user.filterOps.created_at).toEqual(["between", "in_period"]);
+    expect(user.filterOps.total).toEqual(["gte"]);
+    expect(listGridCapabilities(NARROW).filterOps.total).toEqual(["gte"]);
+    expect(
+      listAvailability(NARROW, defaultQuery(NARROW), user).filters.total.map(
+        (entry) => entry.op,
+      ),
+    ).toEqual(["gte"]);
+  });
+
+  test("a period alone is answered as between by the source but offered as a period only", () => {
+    const def: BaseGridDef = {
+      ...TEST_DEF,
+      filters: [{ field: "created_at", operators: ["in_period"] }],
+    };
+    expect(listGridCapabilities(def).filterOps.created_at).toEqual(["between"]);
+    expect(listUserCapabilities(def).filterOps.created_at).toEqual([
+      "in_period",
+    ]);
+    const between = decodeQuery(
+      def,
+      new URLSearchParams("f.created_at.between=2026-01-01..2026-01-31"),
+    );
+    expect(
+      normalizeQuery(def, listUserCapabilities(def), between).filters,
+    ).toEqual([]);
+  });
+
+  test("a URL with an operator the filter does not offer, or one no longer offered, falls back to the default query", () => {
+    expect(query("f.total.gte=5").filters).toEqual([
+      { field: "total", op: "gte", value: "5" },
+    ]);
+    expect(query("f.total.lte=5")).toEqual(defaultQuery(NARROW));
+    expect(query("f.status.none_of=open")).toEqual(defaultQuery(NARROW));
+    expect(query("f.created_at.eq=2026-01-01")).toEqual(defaultQuery(NARROW));
+  });
+
+  test("a URL period the filter does not offer falls back, and one it offers is kept", () => {
+    const def: BaseGridDef = {
+      ...TEST_DEF,
+      yearStart: 3,
+      filters: [
+        {
+          field: "created_at",
+          periods: ["today", { key: "fy", unit: "year", from: 0, to: 0 }],
+        },
+      ],
+    };
+    const capabilities = listUserCapabilities(def);
+    const read = (search: string) =>
+      normalizeQuery(
+        def,
+        capabilities,
+        decodeQuery(def, new URLSearchParams(search)),
+      );
+    expect(read("f.created_at.in_period=fy").filters).toEqual([
+      { field: "created_at", op: "in_period", period: "fy" },
+    ]);
+    expect(read("f.created_at.in_period=last-month")).toEqual(
+      defaultQuery(def),
+    );
+    const resolved = toLiteralQuery(
+      def,
+      read("f.created_at.in_period=fy"),
+      new Date("2026-12-08T12:00:00Z"),
+      "UTC",
+    );
+    expect(resolved.filters).toEqual([
+      {
+        field: "created_at",
+        op: "between",
+        min: "2026-03-01T00:00:00+00:00",
+        max: "2027-03-01T00:00:00+00:00",
+        maxOpen: true,
+      },
     ]);
   });
 });

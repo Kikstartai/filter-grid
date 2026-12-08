@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@ui-sdk/react/button";
 import { Input } from "@ui-sdk/react/input";
 import {
   Listbox,
@@ -19,11 +20,9 @@ import { Toggle, ToggleGroup } from "@ui-sdk/react/toggle";
 import { useState } from "react";
 
 import {
-  DATE_PRESETS,
   formatCount,
   fromNumberBound,
   isCountedFacetField,
-  isDatePreset,
   listLocalOptions,
   numberEntryOptions,
   resolveCurrency,
@@ -33,7 +32,9 @@ import {
   type Filter,
   type FilterOp,
   type GridFilter,
+  type Period,
 } from "@kikstart/filter-grid";
+import { formatPeriod } from "@kikstart/filter-grid/messages";
 
 import {
   useFacetState,
@@ -168,6 +169,24 @@ function listMatched(
   );
 }
 
+function ChoiceClear({ field, values, disabled, onValuesChange }: ListProps) {
+  const format = useFormat();
+  if (values.length === 0) {
+    return null;
+  }
+  return (
+    <Button
+      className="qg-choices-clear"
+      aria-label={format("clear-filter", { label: field.label })}
+      disabled={disabled}
+      data-filter={`${field.key}.clear`}
+      onClick={() => onValuesChange([])}
+    >
+      <bdi>{format("choices-clear")}</bdi>
+    </Button>
+  );
+}
+
 function ChoiceList(props: ChoiceListProps) {
   const { field, blank = false } = props;
   const format = useFormat();
@@ -178,6 +197,7 @@ function ChoiceList(props: ChoiceListProps) {
     <div className="qg-choices">
       <ChoiceSearch field={field} text={text} onTextChange={setText} />
       <ChoiceItems {...props} items={items} />
+      <ChoiceClear {...props} />
     </div>
   );
 }
@@ -376,13 +396,23 @@ export function SliderEditor({
   );
 }
 
-interface DatePresetsProps extends EditorProps {
+interface PeriodListProps extends EditorProps {
+  periods: Period[];
+}
+
+interface DatePeriodsProps extends PeriodListProps {
   between: FilterOp | null;
 }
 
-function PresetList({ field, filter, disabled, onFilterChange }: EditorProps) {
+function PeriodList({
+  field,
+  filter,
+  periods,
+  disabled,
+  onFilterChange,
+}: PeriodListProps) {
   const format = useFormat();
-  const current = filter && "preset" in filter ? filter.preset : null;
+  const current = filter && "period" in filter ? filter.period : null;
   return (
     <Listbox
       deselectable
@@ -391,22 +421,22 @@ function PresetList({ field, filter, disabled, onFilterChange }: EditorProps) {
       value={current}
       disabled={disabled}
       data-filter={`${field.key}.preset`}
-      onValueChange={(next: string | null) =>
+      onValueChange={(next: unknown) =>
         onFilterChange(
-          next !== null && isDatePreset(next)
-            ? { field: field.key, op: "in_period", preset: next }
+          typeof next === "string"
+            ? { field: field.key, op: "in_period", period: next }
             : null,
         )
       }
     >
-      {DATE_PRESETS.map((preset) => (
+      {periods.map((period) => (
         <ListboxItem
-          key={preset}
-          value={preset}
+          key={period.key}
+          value={period.key}
           className="qg-preset"
-          data-option={preset}
+          data-option={period.key}
         >
-          <bdi>{format(`date-presets.${preset}`)}</bdi>
+          <bdi>{formatPeriod(format, period.key)}</bdi>
           <ListboxItemIndicator>
             <CheckIcon size={12} />
           </ListboxItemIndicator>
@@ -416,7 +446,7 @@ function PresetList({ field, filter, disabled, onFilterChange }: EditorProps) {
   );
 }
 
-interface BetweenDatesProps extends EditorProps {
+interface BetweenDatesProps extends PeriodListProps {
   op: FilterOp;
 }
 
@@ -431,13 +461,13 @@ function BetweenDates(props: BetweenDatesProps) {
   );
 }
 
-export function DatePresets({ between, ...props }: DatePresetsProps) {
+export function DatePeriods({ between, ...props }: DatePeriodsProps) {
   if (between === null) {
-    return <PresetList {...props} />;
+    return <PeriodList {...props} />;
   }
   return (
     <div className="qg-date-filter">
-      <PresetList {...props} />
+      <PeriodList {...props} />
       <BetweenDates {...props} op={between} />
     </div>
   );

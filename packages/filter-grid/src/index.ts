@@ -83,12 +83,22 @@ export {
   type GroupNode,
 } from "./model/groups.ts";
 export {
-  DATE_PRESETS,
-  isDatePreset,
-  resolvePresetDays,
-  type DatePreset,
+  BUILT_IN_PERIODS,
+  DEFAULT_YEAR_START,
+  PERIOD_UNITS,
+  getPeriodKey,
+  isBuiltInPeriod,
+  isPeriodKey,
+  listPeriods,
+  resolvePeriodDays,
+  type BuiltInPeriod,
   type DayRange,
-} from "./model/date-presets.ts";
+  type FixedPeriod,
+  type Period,
+  type PeriodDef,
+  type PeriodUnit,
+  type RelativePeriod,
+} from "./model/periods.ts";
 export {
   addDays,
   getZoneDay,
@@ -202,9 +212,7 @@ export {
   type DataSourceCapabilities,
 } from "./model/capabilities.ts";
 export {
-  canExpandNoneOf,
   convertFilter,
-  expandNoneOf,
   fromDayBound,
   fromNumberBound,
   toNumberBound,
@@ -588,6 +596,9 @@ export {
   hasRequiredFilters,
   isFilterField,
   listFilterOps,
+  listFilterDefOps,
+  listFieldFilterOps,
+  getPeriod,
   listGridFilters,
   listOfferedSorts,
   listSortableFields,

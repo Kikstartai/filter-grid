@@ -10,12 +10,13 @@ import {
 } from "./grid-def.ts";
 import {
   getFilterValueType,
+  listFieldOps,
   resolveFilterType,
   type FilterOp,
   type FilterType,
   type FilterValueType,
 } from "./operators.ts";
-import { isDatePreset } from "./date-presets.ts";
+import { listPeriods, type Period } from "./periods.ts";
 import type { Filter, QueryState } from "./query-state.ts";
 import { listAllowedOps, type DataSourceCapabilities } from "./capabilities.ts";
 
@@ -24,7 +25,9 @@ export interface GridFilter {
   label: string;
   control?: FilterControl;
   operator?: FilterOp;
-  parked: boolean;
+  operators?: FilterOp[];
+  periods: Period[];
+  shown: boolean;
   required: boolean;
   initialValues: string[];
   min?: number;
@@ -59,7 +62,9 @@ function normalizeFilterDef(
     label: own.label ?? field.label,
     ...(own.control ? { control: own.control } : {}),
     ...(operator ? { operator } : {}),
-    parked: own.parked === true,
+    ...(own.operators ? { operators: own.operators } : {}),
+    periods: isDateType(field.type) ? listPeriods(own.periods) : [],
+    shown: own.shown === true,
     required: own.required === true,
     initialValues: own.initialValues ?? [],
     ...(own.min === undefined ? {} : { min: own.min }),
@@ -135,7 +140,33 @@ export function listFilterOps(
   return allowed.includes(filter.operator) ? [filter.operator] : [];
 }
 
-// Seed values travel as strings, like the URL's: a list takes them all, a pair its first two, a preset or one value its first.
+// The operators a filter offers: the def's narrowed list, in its order, or every one its field's filter type takes.
+export function listFilterDefOps(
+  field: BaseFieldDef,
+  filter: GridFilter | null,
+): FilterOp[] {
+  const own = listFieldOps(field);
+  if (!filter?.operators) {
+    return own;
+  }
+  return filter.operators.filter((op) => own.includes(op));
+}
+
+export function listFieldFilterOps(def: BaseGridDef, key: string): FilterOp[] {
+  const field = getField(def, key);
+  return field ? listFilterDefOps(field, getGridFilter(def, key)) : [];
+}
+
+export function getPeriod(
+  def: BaseGridDef,
+  key: string,
+  period: string,
+): Period | null {
+  const periods = getGridFilter(def, key)?.periods ?? listPeriods();
+  return periods.find((item) => item.key === period) ?? null;
+}
+
+// Seed values travel as strings, like the URL's: a list takes them all, a pair its first two, a period or one value its first.
 export function toDefFilter(
   name: string,
   op: FilterOp,
@@ -154,7 +185,7 @@ export function toDefFilter(
     case "period":
       return first === null
         ? null
-        : ({ field: name, op, preset: first } as Filter);
+        : ({ field: name, op, period: first } as Filter);
     case "value":
       return first === null
         ? null
@@ -191,20 +222,26 @@ export function resolveStartingOp(
   return pick?.op ?? preferred;
 }
 
-const SEED_FITS: Record<FilterValueType, (values: string[]) => boolean> = {
+const SEED_FITS: Record<
+  FilterValueType,
+  (values: string[], periods: Period[]) => boolean
+> = {
   list: (values) => values.length > 0,
   value: (values) => values.length === 1,
-  period: (values) => values.length === 1 && isDatePreset(values[0] ?? ""),
+  period: (values, periods) =>
+    values.length === 1 && periods.some((period) => period.key === values[0]),
   between: (values) => values.length === 2,
   blank: () => false,
 };
 
-// The operator that holds the def's initial values: a period for one preset, else the first allowed one whose value takes exactly that many, so no value is dropped or read as the wrong kind.
+// The operator that holds the def's initial values: a period for one period key, else the first allowed one whose value takes exactly that many, so no value is dropped or read as the wrong kind.
 export function resolveSeedOp(
   ops: FilterOp[],
   values: string[],
+  periods: Period[] = listPeriods(),
 ): FilterOp | null {
-  const fits = (op: FilterOp) => SEED_FITS[getFilterValueType(op)](values);
+  const fits = (op: FilterOp) =>
+    SEED_FITS[getFilterValueType(op)](values, periods);
   return (
     ops.find((op) => getFilterValueType(op) === "period" && fits(op)) ??
     ops.find(fits) ??
@@ -223,7 +260,7 @@ export function seedGridFilter(
   const ops = listFilterOps(listAllowedOps(capabilities, filter.field), filter);
   const op =
     filter.operator === undefined
-      ? resolveSeedOp(ops, filter.initialValues)
+      ? resolveSeedOp(ops, filter.initialValues, filter.periods)
       : (ops[0] ?? null);
   return op ? toDefFilter(filter.field, op, filter.initialValues) : null;
 }

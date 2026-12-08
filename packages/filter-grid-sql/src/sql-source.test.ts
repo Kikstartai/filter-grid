@@ -189,19 +189,21 @@ describe("refusals", () => {
     const { rows } = createSqlSource(TEST_DEF, execute);
     const plain = {
       ...query(TEST_DEF),
-      filters: [{ field: "status", op: "none_of" as const, values: ["open"] }],
+      filters: [
+        { field: "created_at", op: "in_period" as const, period: "today" },
+      ],
       limit: 10,
     };
     await expect(rows(plain, signal)).rejects.toMatchObject({
       code: "literal_required",
-      params: { field: "status", op: "none_of" },
+      params: { field: "created_at", op: "in_period" },
     });
     expect(sent).toEqual([]);
   });
 });
 
 describe("through createGridSource", () => {
-  test("the source sends the remaining values and the grid zone's day", async () => {
+  test("the source sends the grid zone's period and day", async () => {
     const { execute, sent } = recordingExecutor([]);
     setSystemTime(new Date("2026-11-15T12:00:00Z"));
     try {
@@ -214,16 +216,26 @@ describe("through createGridSource", () => {
       await source.fetchPage(
         {
           ...base,
-          filters: [{ field: "status", op: "none_of", values: ["open"] }],
+          filters: [{ field: "created_at", op: "in_period", period: "today" }],
         },
         10,
         signal,
       );
-      expect(sent[0].values).toEqual(["done"]);
+      expect(sent[0].values).toEqual([
+        toZoneStart("2026-11-15", "Africa/Johannesburg"),
+        toZoneStart("2026-11-16", "Africa/Johannesburg"),
+      ]);
       await source.fetchPage(
         {
           ...base,
-          filters: [{ field: "created_at", op: "eq", value: "2026-11-15" }],
+          filters: [
+            {
+              field: "created_at",
+              op: "between",
+              min: "2026-11-15",
+              max: "2026-11-15",
+            },
+          ],
         },
         10,
         signal,

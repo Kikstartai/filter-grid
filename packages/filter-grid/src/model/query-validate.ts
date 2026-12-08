@@ -4,7 +4,7 @@ import {
   type BaseFieldDef,
   type BaseGridDef,
 } from "./grid-def.ts";
-import { isDatePreset } from "./date-presets.ts";
+import { getPeriod } from "./grid-filters.ts";
 import {
   isFieldOp,
   isFilterOp,
@@ -52,6 +52,10 @@ export function isCalendarDay(value: string): boolean {
   );
 }
 
+export function isValidDay(value: string): boolean {
+  return DAY.test(value) && isCalendarDay(value);
+}
+
 function isInstant(value: string): boolean {
   return (
     INSTANT.test(value) &&
@@ -74,7 +78,7 @@ function isValidValue(field: BaseFieldDef, value: string): boolean {
     case "boolean":
       return value === "true" || value === "false";
     case "date":
-      return DAY.test(value) && isCalendarDay(value);
+      return isValidDay(value);
     case "datetime":
       return isInstant(value);
     case "text":
@@ -131,7 +135,11 @@ function validateList(
   return valid ? null : invalid(field.key);
 }
 
-function validateOperands(field: BaseFieldDef, filter: Filter): Problem | null {
+function validateOperands(
+  def: BaseGridDef,
+  field: BaseFieldDef,
+  filter: Filter,
+): Problem | null {
   if ("values" in filter) {
     return validateList(field, filter.values);
   }
@@ -146,8 +154,8 @@ function validateOperands(field: BaseFieldDef, filter: Filter): Problem | null {
       (filter.maxOpen === undefined || filter.maxOpen === true);
     return valid ? null : invalid(field.key);
   }
-  if ("preset" in filter) {
-    return isDatePreset(filter.preset) ? null : invalid(field.key);
+  if ("period" in filter) {
+    return getPeriod(def, field.key, filter.period) ? null : invalid(field.key);
   }
   return null;
 }
@@ -210,7 +218,7 @@ function validateFilter(def: BaseGridDef, filter: Filter): Problem | null {
   if (!isFilterOp(filter.op) || !isFieldOp(field, filter.op)) {
     return opProblem("invalid_op", filter);
   }
-  return validateOperands(field, filter);
+  return validateOperands(def, field, filter);
 }
 
 // The cap bounds what the user picks, so it is held where the user acts, before a scope adds its filters; a source reads the merged query and counts nothing.

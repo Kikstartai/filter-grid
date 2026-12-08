@@ -3,9 +3,7 @@ import fc from "fast-check";
 
 import { isPointBounds, toFilterBounds } from "./condition.ts";
 import {
-  canExpandNoneOf,
   convertFilter,
-  expandNoneOf,
   fromDayBound,
   fromNumberBound,
   toNumberBound,
@@ -121,7 +119,7 @@ describe("the bounds of a compared filter", () => {
     expect(toFilterBounds({ field: "size", op: "blank" })).toBeNull();
     expect(toFilterBounds(list(STATUS, "in", ["open"]))).toBeNull();
     expect(
-      toFilterBounds({ field: "due", op: "in_period", preset: "today" }),
+      toFilterBounds({ field: "due", op: "in_period", period: "today" }),
     ).toBeNull();
     expect(
       toFilterBounds({ field: "name", op: "contains", value: "a" }),
@@ -218,52 +216,10 @@ describe("a filter turned into another operator", () => {
     expect(convertFilter(between, "in_period")).toBeNull();
     expect(
       convertFilter(
-        { field: "due", op: "in_period", preset: "today" },
+        { field: "due", op: "in_period", period: "today" },
         "between",
       ),
     ).toBeNull();
-  });
-});
-
-describe("none of a field's fixed values", () => {
-  test("is any of the values it keeps, or blank when the field may be", () => {
-    expect(expandNoneOf(STATUS, list(STATUS, "none_of", ["open"]))).toEqual(
-      list(STATUS, "in", ["done", "closed", null]),
-    );
-    expect(
-      expandNoneOf(STATUS, list(STATUS, "none_of", ["open", null])),
-    ).toEqual(list(STATUS, "in", ["done", "closed"]));
-    expect(expandNoneOf(STARRED, list(STARRED, "none_of", ["true"]))).toEqual(
-      list(STARRED, "in", ["false"]),
-    );
-  });
-
-  test("can expand only to between one value and the field's cap", () => {
-    expect(canExpandNoneOf(STATUS, list(STATUS, "none_of", ["open"]))).toBe(
-      true,
-    );
-    expect(
-      canExpandNoneOf(STARRED, list(STARRED, "none_of", ["true", "false"])),
-    ).toBe(false);
-    expect(
-      canExpandNoneOf(
-        STATUS,
-        list(STATUS, "none_of", ["open", "done", "closed"]),
-      ),
-    ).toBe(true);
-    expect(
-      canExpandNoneOf(
-        STATUS,
-        list(STATUS, "none_of", ["open", "done", "closed", null]),
-      ),
-    ).toBe(false);
-    const capped = { ...STATUS, maxValues: 2 };
-    expect(canExpandNoneOf(capped, list(STATUS, "none_of", ["open"]))).toBe(
-      false,
-    );
-    expect(
-      canExpandNoneOf(capped, list(STATUS, "none_of", ["open", "done"])),
-    ).toBe(true);
   });
 });
 
@@ -387,7 +343,7 @@ const TEXT_OPS: FilterOp[] = [
 const VALUE_KEYS: Record<FilterValueType, string[]> = {
   value: ["value"],
   between: ["max", "min"],
-  period: ["preset"],
+  period: ["period"],
   list: ["values"],
   blank: [],
 };
@@ -408,11 +364,6 @@ function listFieldOpPairs(
       .filter((op) => isFieldOp(field, op))
       .map((op): [BaseFieldDef, FilterOp] => [field, op]),
   );
-}
-
-function arbitraryFixedCell(field: BaseFieldDef): fc.Arbitrary<string | null> {
-  const values = fc.constantFrom(...(listFixedValues(field) ?? []));
-  return field.nullable ? fc.option(values) : values;
 }
 
 describe("filter values properties", () => {
@@ -538,29 +489,6 @@ describe("filter values properties", () => {
           );
           const narrower = listKeptValues(field, [...filters, extra], values);
           expect(narrower.every((value) => kept.includes(value))).toBe(true);
-        }),
-        FC_PARAMS,
-      );
-    },
-    FC_TIMEOUT,
-  );
-
-  test(
-    "none of some fixed values matches the same cells as the any of it expands to",
-    () => {
-      const arbitrary = fc.constantFrom(...FIXED_FIELDS).chain((field) =>
-        fc.record({
-          field: fc.constant(field),
-          filter: arbitraryFilterOf(field, "none_of"),
-          cell: arbitraryFixedCell(field),
-        }),
-      );
-      fc.assert(
-        fc.property(arbitrary, ({ field, filter, cell }) => {
-          const expanded = expandNoneOf(field, filter as ListFilter);
-          expect(matchesFilter(field, expanded, cell)).toBe(
-            matchesFilter(field, filter, cell),
-          );
         }),
         FC_PARAMS,
       );

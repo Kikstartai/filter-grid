@@ -236,7 +236,7 @@ function SidebarBody() {
       <header className="qg-sidebar-head">
         <SidebarTitle />
         <AddFilterMenu
-          parked={shownFilters.parked}
+          hidden={shownFilters.hidden}
           reason={reason}
           onAdd={shownFilters.show}
           part="sidebar-add"

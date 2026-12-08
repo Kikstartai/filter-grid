@@ -21,6 +21,7 @@ import {
   listFilterOps,
   listLocalOptions,
   listOfferedFilters,
+  listPeriods,
   resolveFilterField,
   resolveFilterType,
   resolveStartingOp,
@@ -50,7 +51,7 @@ import {
 import { FieldReason } from "./field-frame.tsx";
 import {
   ChoiceEditor,
-  DatePresets,
+  DatePeriods,
   SliderEditor,
   SwitchEditor,
   ToggleEditor,
@@ -152,10 +153,16 @@ function findOpenOp(ops: FilterOpOption[], op: FilterOp): FilterOp | null {
 }
 
 function DateRangeEditor(props: ListEditorProps) {
-  return <DatePresets {...props} between={findOpenOp(props.ops, "between")} />;
+  return (
+    <DatePeriods
+      {...props}
+      periods={props.filterDef?.periods ?? listPeriods()}
+      between={findOpenOp(props.ops, "between")}
+    />
+  );
 }
 
-// The presets sit beside between only: a preset is in_period, which not between cannot hold.
+// The periods sit beside between only: a period is in_period, which not between cannot hold.
 function PairEditor(props: ListEditorProps) {
   if (
     isDateType(props.field.type) &&

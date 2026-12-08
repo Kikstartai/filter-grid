@@ -101,6 +101,7 @@
   "group-count": "({count, number})",
   "group-by-column": "Groepeer volgens {column}",
   "clear-filter-item": "Maak filter skoon",
+  "choices-clear": "Maak skoon",
   "column-filtered": "{label} is gefiltreer. Wysig die filter",
   "any": "enige",
   "blank-value": "(leeg)",
@@ -153,7 +154,7 @@
       "blank": "leeg"
     }
   },
-  "date-presets": {
+  "periods": {
     "today": "Vandag",
     "yesterday": "Gister",
     "last-7-days": "Laaste 7 dae",
@@ -240,7 +241,7 @@
   "pin": "Speld vas",
   "unpin": "Maak los",
   "hide-column": "Versteek kolom",
-  "filter-menu-item": "Filtreer…",
+  "filter-menu-item": "Filtreer",
   "add-filter": "Voeg filter by",
   "saved-views": "Aansigte",
   "no-saved-views": "Nog geen gestoorde aansigte nie.",
@@ -336,6 +337,17 @@
     "literal_required": "{label} {opLabel} word in die blaaier opgelos voordat dit gestuur word.",
     "invalid_query": "Hierdie rooster kan nie daardie navraag beantwoord nie.",
     "invalid_filter_control": "Die {label}-filter kan nie die {control}-kontrole gebruik nie.",
+    "invalid_filter_operators": "Die {label}-filter kan nie {op} aanbied nie.",
+    "invalid_filter_operator": "Die {label}-filter begin op {op}, wat hy nie aanbied nie.",
+    "invalid_period_field": "{label} is nie 'n datum nie, dus neem sy filter geen tydperke nie.",
+    "unknown_period": "Die {label}-filter noem {period}, wat nie 'n ingeboude tydperk is nie.",
+    "invalid_period_key": "Die {label}-filter het 'n tydperksleutel {period} wat nie kleinletterwoorde met koppeltekens is nie.",
+    "invalid_period_unit": "Die {label}-filter se {period}-tydperk het geen dag-, week-, maand-, kwartaal- of jaareenheid nie.",
+    "invalid_period_bounds": "Die {label}-filter se {period}-tydperk het geen heel eenhede van sy begin tot sy einde nie.",
+    "invalid_period_date": "Die {label}-filter se {period}-tydperk het 'n datum wat nie 'n kalenderdag is nie.",
+    "invalid_period_order": "Die {label}-filter se {period}-tydperk eindig voor dit begin.",
+    "repeated_period": "Die {label}-filter noem die {period}-tydperk twee keer.",
+    "invalid_year_start": "Die jaar begin in 'n maand van 1 tot 12.",
     "invalid_view": "Die {view}-aansig is nie 'n navraag wat hierdie rooster kan beantwoord nie.",
     "query_timeout": "Die navraag het te lank geneem. Vernou die filters en probeer weer.",
     "unsupported": "Hierdie rooster beantwoord nie daardie versoek nie.",

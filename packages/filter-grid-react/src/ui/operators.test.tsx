@@ -68,7 +68,10 @@ function render(
 ): string {
   return renderToStaticMarkup(
     <StaticFilterGridProvider
-      def={{ ...DEF, filters }}
+      def={{
+        ...DEF,
+        filters: filters.map((field) => ({ field, shown: true })),
+      }}
       rows={ROWS}
       scope={scope}
       queryString={queryString}
@@ -129,13 +132,7 @@ describe("an operator and its value editor", () => {
 
   const sizeOps = { size: ["between", "gt", "not_between"] as FilterOp[] };
   const createdOps = {
-    created_at: [
-      "eq",
-      "gt",
-      "between",
-      "not_between",
-      "in_period",
-    ] as FilterOp[],
+    created_at: ["in_period", "between", "gte", "lte"] as FilterOp[],
   };
 
   function renderFilter(
@@ -182,20 +179,20 @@ describe("an operator and its value editor", () => {
 
   test("a date filter names its operator in the dates' words and picks one date or two", () => {
     const source = createOpsSource(createdOps);
-    const on = renderFilter(created, "f.created_at.eq=2026-03-03", source);
-    expect(on).toContain(">on<");
+    const on = renderFilter(created, "f.created_at.gte=2026-03-03", source);
+    expect(on).toContain(">on or after<");
     expect(on).toContain('data-filter="created_at.value"');
     expect(on).toContain('aria-label="Pick a Created date"');
     expect(on).not.toContain('aria-label="Pick Created dates"');
-    const after = renderFilter(created, "f.created_at.gt=2026-03-03", source);
-    expect(after).toContain(">after<");
-    const not = renderFilter(
+    const before = renderFilter(created, "f.created_at.lte=2026-03-03", source);
+    expect(before).toContain(">on or before<");
+    const range = renderFilter(
       created,
-      "f.created_at.not_between=2026-03-03..2026-03-09",
+      "f.created_at.between=2026-03-03..2026-03-09",
       source,
     );
-    expect(not).toContain(">not between<");
-    expect(not).toContain('aria-label="Pick Created dates"');
+    expect(range).toContain(">between<");
+    expect(range).toContain('aria-label="Pick Created dates"');
     const idle = renderFilter(created, "", source);
     expect(idle).toContain(">in period<");
     expect(idle).toContain('data-filter="created_at.preset"');
@@ -238,8 +235,8 @@ describe("the pills of the new filters", () => {
         "f.size.neq=9",
         "f.rate.between=1.5..2.5",
         "f.rate.blank=",
-        "f.due.lt=2026-03-01",
-        "f.created_at.not_between=2026-03-03..2026-03-09",
+        "f.due.lte=2026-03-01",
+        "f.created_at.between=2026-03-03..2026-03-09",
         "f.name.starts_with=inv",
         "f.name.not_contains=draft",
         "f.folder.neq=inbox",
@@ -252,8 +249,8 @@ describe("the pills of the new filters", () => {
       "Size: not equals 9, greater than 5",
       "Rate: 1.5 – 2.5, blank",
       "Starred: No",
-      "Due: before 2026-03-01",
-      "Created: not between 2026-03-03 – 2026-03-09",
+      "Due: on or before 2026-03-01",
+      "Created: 2026-03-03 – 2026-03-09",
       "Folder: not equals “inbox”",
       "Tags: all of Red",
     ]);

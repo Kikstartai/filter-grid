@@ -669,6 +669,7 @@ export {
   type LayoutPlan,
   type LayoutVariables,
   type ColumnVariable,
+  type GridVariable,
 } from "./model/persisted-layout.ts";
 export {
   createPanelStore,

@@ -1,8 +1,6 @@
 "use client";
 
 import type { BaseFieldDef } from "@kikstart/filter-grid";
-import type { CSSProperties } from "react";
-
 import type { GridColumn } from "@kikstart/filter-grid";
 import {
   resolveCellState,
@@ -13,26 +11,19 @@ import {
   TotalCellView,
   type TotalCell,
 } from "./count-display.tsx";
-import { SELECT_COLUMN_WIDTH } from "./grid-header.tsx";
 import { useFormat } from "./messages.tsx";
 import {
   columnStyle,
   hiddenTotalDisplay,
-  TRAIL_ORDER,
+  SELECT_COLUMN_WIDTH,
+  STICKY_CELL_STYLE,
+  trailCellStyle,
   type CellPlacement,
   type LayoutPaint,
 } from "./layout-paint.ts";
 
 export const TOTAL_ROW_HEIGHT = 36;
 const TOTAL_CAPTION_HEIGHT = 24;
-
-export const STICKY_CELL_STYLE: CSSProperties = {
-  position: "sticky",
-  zIndex: 1,
-  display: "flex",
-  flexShrink: 0,
-  boxSizing: "border-box",
-};
 
 interface GridTotalsProps {
   totals: TotalCell[];
@@ -95,11 +86,7 @@ export function TotalColumnCell({
       data-total={cell ? resolveCellState(cell) : undefined}
       title={cell?.reason ?? undefined}
       aria-description={cell?.reason ?? undefined}
-      style={{
-        flexShrink: 0,
-        boxSizing: "border-box",
-        ...columnStyle(column, { pinStart, zIndex: 1, display }, paint),
-      }}
+      style={columnStyle(column, { pinStart, zIndex: 1, display }, paint)}
     >
       <TotalColumnContent cell={cell} labelled={labelled} />
     </div>
@@ -165,12 +152,7 @@ export function TrailCell({ width }: { width: number }) {
     <div
       className="qg-cell qg-actions-cell"
       role="gridcell"
-      style={{
-        ...STICKY_CELL_STYLE,
-        insetInlineEnd: 0,
-        width,
-        order: TRAIL_ORDER,
-      }}
+      style={trailCellStyle(width)}
     />
   );
 }

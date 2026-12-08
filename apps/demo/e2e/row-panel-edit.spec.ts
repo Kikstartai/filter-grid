@@ -274,6 +274,11 @@ for (const width of [1280, 800, 375]) {
           }
         });
       });
+      const title = aside.querySelector(".qg-row-panel-title");
+      const room = Math.min(title?.scrollWidth ?? 0, 160);
+      if (title && title.clientWidth + 1 < room) {
+        found.push(`the title shows ${title.clientWidth}px of ${room}px`);
+      }
       const texts = aside.querySelectorAll(
         "[data-row-panel] bdi, [data-panel-field] dt, [data-panel-problem], .qg-row-panel-changed",
       );

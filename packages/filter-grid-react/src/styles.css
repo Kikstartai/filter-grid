@@ -1741,6 +1741,7 @@
 
 :where(.qg-row-panel-header) {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--ui-spacing);
   padding: calc(var(--ui-spacing) * 2) calc(var(--ui-spacing) * 3);
@@ -1748,7 +1749,7 @@
 }
 
 :where(.qg-row-panel-title) {
-  flex: 1;
+  flex: 1 1 10rem;
   min-inline-size: 0;
   margin: 0;
   overflow: hidden;
@@ -1801,6 +1802,12 @@
   min-inline-size: 0;
   margin: 0;
   overflow-wrap: anywhere;
+}
+
+:where(.qg-row-panel-actions) {
+  display: flex;
+  gap: var(--ui-spacing);
+  margin-inline-start: auto;
 }
 
 :where(.qg-row-panel-edit-actions) {

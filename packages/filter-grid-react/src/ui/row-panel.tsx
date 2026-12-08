@@ -178,44 +178,46 @@ function PanelHeader({ panel, title, cover }: PanelHeaderProps) {
       <h2 className="qg-row-panel-title">
         <bdi>{title}</bdi>
       </h2>
-      <EditActions open={panel.open} />
-      <Button
-        className="qg-toolbar-button"
-        aria-label={format("row-panel-previous")}
-        disabled={steps.previous === null}
-        data-row-panel="previous"
-        onClick={() => steps.previous && panel.followRow(steps.previous)}
-      >
-        <ChevronUpIcon />
-      </Button>
-      <Button
-        className="qg-toolbar-button"
-        aria-label={format("row-panel-next")}
-        disabled={steps.next === null}
-        data-row-panel="next"
-        onClick={() => steps.next && panel.followRow(steps.next)}
-      >
-        <ChevronDownIcon />
-      </Button>
-      <Button
-        className="qg-toolbar-button"
-        hidden={cover}
-        aria-label={format(
-          expanded ? "row-panel-collapse" : "row-panel-expand",
-        )}
-        data-row-panel={expanded ? "collapse" : "expand"}
-        onClick={() => panel.setExpanded(!expanded)}
-      >
-        {expanded ? <CollapseIcon /> : <ExpandIcon />}
-      </Button>
-      <Button
-        className="qg-toolbar-button"
-        aria-label={format("row-panel-close")}
-        data-row-panel="close"
-        onClick={panel.close}
-      >
-        <XIcon />
-      </Button>
+      <div className="qg-row-panel-actions">
+        <EditActions open={panel.open} />
+        <Button
+          className="qg-toolbar-button"
+          aria-label={format("row-panel-previous")}
+          disabled={steps.previous === null}
+          data-row-panel="previous"
+          onClick={() => steps.previous && panel.followRow(steps.previous)}
+        >
+          <ChevronUpIcon />
+        </Button>
+        <Button
+          className="qg-toolbar-button"
+          aria-label={format("row-panel-next")}
+          disabled={steps.next === null}
+          data-row-panel="next"
+          onClick={() => steps.next && panel.followRow(steps.next)}
+        >
+          <ChevronDownIcon />
+        </Button>
+        <Button
+          className="qg-toolbar-button"
+          hidden={cover}
+          aria-label={format(
+            expanded ? "row-panel-collapse" : "row-panel-expand",
+          )}
+          data-row-panel={expanded ? "collapse" : "expand"}
+          onClick={() => panel.setExpanded(!expanded)}
+        >
+          {expanded ? <CollapseIcon /> : <ExpandIcon />}
+        </Button>
+        <Button
+          className="qg-toolbar-button"
+          aria-label={format("row-panel-close")}
+          data-row-panel="close"
+          onClick={panel.close}
+        >
+          <XIcon />
+        </Button>
+      </div>
     </div>
   );
 }

@@ -517,7 +517,7 @@ function ArchiveSelected() {
 
 ## Row panel
 
-A view-only panel beside the grid for one row. Placing `RowPanel` turns it on: while it is mounted every layout opens a row there instead of calling `onRowOpen`, and a middle click or Ctrl+click still follows `rowHref`.
+A panel beside the grid for one row, view-only as `RowPanel` and editable as `EditableRowPanel` (from `./edit`, same props). Placing either turns it on: while it is mounted every layout opens a row there instead of calling `onRowOpen`, and a middle click or Ctrl+click still follows `rowHref`.
 
 ```tsx
 <RowPanel
@@ -535,6 +535,7 @@ A view-only panel beside the grid for one row. Placing `RowPanel` turns it on: w
 - The open row is `row=` in the URL; opening pushes a history entry, so Back closes it, and moving the active cell follows it. In the table the panel shows the active row; Previous and Next step through the loaded rows.
 - A row that isn't loaded (a reload, a link) is read once by key through the `row` grid function. Without `row`, such a link says the row wasn't found.
 - Expand and Collapse switch between 420 and 720 px, the handle resizes it, and both persist per grid. Under 720 px of room the panel covers the grid. F6 moves between the grid and the panel; Escape in the panel closes it.
+- **Editing one row.** `EditableRowPanel` adds Edit to the header when one of the panel's fields edits under the grid's own rule (the provider's `editable`, a source with `saveEdits`, a type with an editor). Edit turns those fields into inputs, in every layout and while grouped; Save sends the row's changes in one `saveEdits` call, and conflicts and refusals show on their fields. It never runs alongside the grid's Edit mode, and its drafts are not in the URL. The rules and their reasons are in [`docs/ROW-PANEL.md`](docs/ROW-PANEL.md#editing-one-row).
 
 ## Row reorder
 
@@ -659,6 +660,7 @@ What AG Grid has that filter-grid does not: pivoting, tree data, Excel export, a
 | URL state is the provider's own, on the History and Navigation APIs                                             | Back, Forward, a router's navigations and throttled writes need no adapter, and a page renders the same on the server                                                                                                                                                                                                           |
 | UI SDK components keep UI SDK's own stylesheet                                                                  | A consumer restyles by repointing one set of tokens                                                                                                                                                                                                                                                                             |
 | The package is compiled with the React Compiler and ships no `useMemo`                                          | A consumer's compiler does not reach into `node_modules`                                                                                                                                                                                                                                                                        |
+| The row panel edits one row through the grid's own save step, placed as `EditableRowPanel`                      | One save step in core decides checks, conflicts and patching for both editors; placing the component is the switch, as for the panel and the grid, so the def stays plain data and read mode runs no editing code                                                                                                               |
 | React unit tests render statically; what sits behind a popup, a click or focus is tested in Playwright          | UI SDK tests its own components and its testing guide puts popups and focus in a real browser; the e2e suite already drives saved views, export, the column and header menus and Edit mode, so a jsdom setup would test the same wiring twice                                                                                   |
 
 ## Develop

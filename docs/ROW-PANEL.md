@@ -1,17 +1,17 @@
 # The row panel
 
-A view-only panel that opens beside the grid for one row, like a reading pane. The idea comes from the Signalt table (`github.com/Codehagen/Table`): a row click opens a sheet on the right with the row's values. Its feature is taken; its architecture is not, because it holds an in-memory array.
+A panel that opens beside the grid for one row, like a reading pane: view-only as `RowPanel`, and editable for that one row as `EditableRowPanel`. The idea comes from the Signalt table (`github.com/Codehagen/Table`): a row click opens a sheet on the right with the row's values. Its feature is taken; its architecture is not, because it holds an in-memory array.
 
-**Settled, not built.** This is Phase 1 of the earlier draft, cut to the panel. Named sorts, preset views, header slots, filled counts, the wider row actions and the empty state are out of scope here; they come back as their own designs.
+This is Phase 1 of the earlier draft, cut to the panel, plus editing one row (Phase 1b). Named sorts, preset views, header slots, filled counts, the wider row actions and the empty state are out of scope here; they come back as their own designs.
 
 ## Outstanding
 
-The single record of what is left. Nothing is left: Phase 1 is built, delivered and noted in Kikstart's migration doc.
+The single record of what is left. Nothing is left: Phase 1 is built, delivered and noted in Kikstart's migration doc, and editing one row is built.
 
 ## Decisions
 
-- **View-only.** The panel shows a row and never edits it. An agent rolling out a new entity writes a def and gets every layout and the panel, with no forms. Changes come through the application's own AI connector, never the library's. Where a form is really needed, the application opens its own from a button in the panel's footer.
-- **No write path of its own.** After an outside change the grid catches up through the provider's `refresh()`, `patchRows(rows)` and `removeRows(keys)`; the panel reads the open row from the row store like any other part, so it catches up with them.
+- **View-only by default, editable by placement.** `RowPanel` shows a row and never edits it; `EditableRowPanel` (React `./edit`, the same props) adds Edit for that one row. There is no `editable` flag on the panel or the def. Reason: placing the component already turns the panel on, `EditableDataGrid` turns the grid's editing on the same way, and read mode must run no editing code. Which fields edit is the provider's `editable` list, plain data, so an agent still writes only the def. The first design kept the panel view-only, with changes through the application's AI connector or its own form from the footer; it was reopened because in the list and the board the panel is the only place a row can edit, and a hand-built form would decide checks and conflicts a second time.
+- **No write path of its own.** After an outside change the grid catches up through the provider's `refresh()`, `patchRows(rows)` and `removeRows(keys)`; the panel reads the open row from the row store like any other part, so it catches up with them. The editable panel saves through core's one save step (`saveDrafts`, `edit/save-drafts.ts`), the same step the grid's Save calls, so a saved row is patched into the row store and the panel follows it.
 - **Turned on by placing the component.** A grid has a panel when the application renders `RowPanel` inside its provider; there is no setting. Reason: today a grid with no `onRowOpen` has rows that don't open, and opening a panel by default would change every grid that uses none of this. The library composes: the panel sits beside the grid as the filter sidebar does, and placing it is the switch. Kikstart's wrapper places it once, so every grid gets it from its def alone.
 - **One component each, reading the provider.** `RowPanel` and `RowPanelLayout` exist once under `src/ui` and read the open row, the active row and their persistence from the provider, as `FilterSidebar` and `FilterSidebarLayout` do. The draft's base and bound pair was rejected: AGENTS.md has each component exist once and read its grid from the provider, and a custom panel builds on core's stores and `useRowPanel` instead.
 - **`RowPanel` wraps, `RowPanelLayout` lays out.** `RowPanel` takes the panel's options (`titleField`, `cells`, `footer`) and registers itself; `RowPanelLayout` inside it puts its children and the panel side by side. Reason: the sidebar is composed the same way, and a layout that had to find the panel among its children would inspect their types.
@@ -68,10 +68,26 @@ The single record of what is left. Nothing is left: Phase 1 is built, delivered 
 - Closing from the panel returns focus to the open row's cell.
 - The panel is an `aside` named by its title. Opening and closing are announced politely; following isn't, since the grid announces the active cell.
 
-### In Edit mode
+### In the grid's Edit mode
 
-- Enter edits, so the panel opens by the row's title.
-- The panel shows the row as saved; drafts stay in the grid. Reason: the panel is view-only and reads the row store, which a draft doesn't touch until it saves.
+- The panel is not shown and a row's title does not open it. The open row stays in the URL, and the panel comes back on the same row when Edit mode ends. Reason: the grid's Edit mode locks the query, and nothing should write the URL while it does; the two kinds of editing never run at once.
+
+## Editing one row
+
+`EditableRowPanel` in place of `RowPanel`. The numbers below are the design's rules; the decisions above and EDITING.md's Decisions point to them.
+
+1. **One save step in core.** `saveDrafts` takes the drafts, the source, the row store, the def and `reloadSummaries`, calls `saveEdits` once, then patches the saved rows and reloads the summaries, or marks each failure and patches each conflict's `current` into the rows. It answers saved with a count, refused with the failures, or failed with a problem. The grid's `saving.ts` keeps only its own concerns (ending the text edit, the unavailable reason, the announcements, the first problem, leaving Edit mode). Reason: AGENTS.md has each rule decided once in core; a copy of the grid's refusal handling would be a second decision.
+2. **The switch is placement.** `EditableRowPanel` wraps `RowPanel` and hands it the editing through `RowPanelEditContext` (`ui/row-panel-edit.ts`), null outside editing, as `GridEditContext` does for the grid. `RowPanel` imports no edit code.
+3. **Which fields edit:** the grid's rule, through the same functions: the provider's `editable` (the application's fields, only where the source has `saveEdits`, never the key or the manual-order field) and a type in `EDITOR_TYPES` (`isFieldEditable`, `resolveReadOnlyReason`). Every other panel field shows read-only, with a lock whose tip is `resolveReadOnlyReason`'s reason, as the grid's column header shows it. The lane field is never a `text` field, so it has no editor here or in the grid; when it gets one, its options are the lanes `isLaneStepAllowed` allows.
+4. **When Edit is offered:** when at least one of the panel's fields edits under rule 3, in every layout (table, list, board) and while grouped. The grid's table-only, ungrouped rule does not apply: in the list and the board the panel is the only place a row edits, and one row needs no locked query.
+5. **Never at once.** While the grid's Edit mode is on the panel is hidden (see above); a navigation that turns it on discards the panel's drafts with a notice. While the panel holds drafts, the grid's Edit button is unavailable with "Save or cancel the row panel's changes first."
+6. **Drafts, Save and Cancel.** Edit turns the editable fields into inputs. Changes are drafts in a draft store of the panel's own (`createRowEdit`, `edit/row-edit.ts`), for that one row; nothing reaches the network until Save. Save sends one `saveEdits` with every changed field, each carrying `expected`, and on success leaves editing and announces the grid's `edit-saved` count. Cancel drops the drafts and leaves editing. Ctrl+Enter saves. Escape in a field drops that field's typing; with nothing typed, Escape asks before discarding drafts (and leaves at once with none), and never closes the panel. Saving each field as you go was rejected: it contradicts EDITING.md's drafts decision and would give the grid and the panel two save models.
+7. **Failures and conflicts.** A refused or invalid field is marked in place with its reason, in the grid's words (`describeDraft`). A conflict shows the value the row now holds, with Keep mine and Take theirs (`ConflictActions`, beside the grid's conflict popover, the same messages). If any field fails nothing is written, as the contract guarantees.
+8. **Leaving with drafts.** While the panel holds drafts it stops following the grid's active row, through `RowPanelStore.hold`: Previous, Next, Close and a row's title ask first through `rowPanel.leave`, in UI SDK's Alert Dialog (`UnsavedPrompt`, with Save, Discard and Keep editing). Back and any other navigation that moves the open row discard the drafts with a notice, as EDITING.md's Leaving rule does. Closing the tab gets the browser's warning. Filters may still change: a row that stops matching keeps its drafts and says "Not in these results".
+9. **Not in the URL.** Panel editing and its drafts are not in the URL, unlike the grid's `edit=1`. Reason: the grid's Edit mode is a mode of the whole grid that locks the query, while panel editing is transient work on one row. A reload with drafts gets the browser's warning.
+10. **Editors.** UI SDK's Field, Field Label, Input and Field Error, sharing `parseCellText` (through `commitDraftText`), `validateCellValue` and `EDITOR_TYPES` with the grid. Only `text` edits, as in the grid. Each input is labelled by its field, and a failure is its description.
+11. **Lazy.** The editors, the drafts and the prompt are a lazy chunk of the React `./edit` entry (`edit/panel/`). Edit preloads it on hover and focus and awaits it inside `startTransition`, marked `aria-busy`; a failed fetch is not cached (`createLazyModule`).
+12. **Transports and request count.** No new reads: the open row is read as before, from the loaded rows or by `row(key)` (a Data API GET or the application's GET route). The write is the application's `saveEdits`, one request per Save whatever the number of changed fields, then the existing summary reloads. At the 10,000-tenant target this adds no reads and one write per Save, the cost of a grid Save of one row.
 
 ## Layers
 
@@ -88,7 +104,8 @@ The single record of what is left. Nothing is left: Phase 1 is built, delivered 
   - The provider takes `rowPanelPersistence`; `useRowPanel` for a custom panel. Core's `createOpenRowStore` resolves the open row: from the loaded rows when it is among them, otherwise one read by key, asked again only when a row that was loaded leaves them.
   - The table reports its active row as it moves, through a new sheet option.
   - Every sentence in core's `messages/en.json`.
-- **Demo:** the orders grid opens a panel with two sections and a footer button; the storefront gains `GET /api/storefront/row`.
+- **Editing (`./edit`):** core's `saveDrafts`, `createRowEdit` and `RowPanelStore.hold` / `leave`; React's `EditableRowPanel`, `RowPanelEditContext` and the lazy `edit/panel/` chunk.
+- **Demo:** the orders grid opens a read-only panel with two sections and a footer button; the storefront gains `GET /api/storefront/row`; `/editing` places `EditableRowPanel`.
 
 Built on UI SDK: Resizable, Scroll Area, Button and Tooltip. No Drawer: it is modal and drags from a screen edge, and the panel is neither.
 
@@ -97,6 +114,7 @@ Built on UI SDK: Resizable, Scroll Area, Button and Tooltip. No Drawer: it is mo
 - **Unit:** `fetchRow` on the memory source and under `withScope`; the open row in the URL codec and the query store's history writes; `invalid_panel_field`; `listPanelSections`; the panel's states in React.
 - **Database:** `row` through the SQL and PostgREST sources in `test:db`, by the conformance cases, and the storefront's row route.
 - **Unchanged:** a grid with no panel passes every existing test untouched.
+- **Lag of editing:** following with `EditableRowPanel` mounted but not editing at most 5 ms over the arrow key with no panel; Edit to editors shown at most 50 ms once the chunk is loaded; typing in a panel field within EDITING.md's typing mark; no frame over 50 ms.
 - **Lag,** on the production build by the lag script (`lag/row-panel-lag.spec.ts`), at the 95th percentile and normal CPU: following (an arrow key to the panel showing the row) at most 5 ms over the same arrow key with no panel; opening at most 50 ms; no frame over 50 ms while opening, following, expanding or resizing. The 4x figures are reported, not graded. Reason: the first marks were absolute (16 ms following, 50 ms at 4x), but on the orders grid the arrow key alone measured 17 ms at normal CPU and about 90 ms at 4x, so they graded the grid, not the panel; the panel's own cost is the difference.
 
 ### Journeys
@@ -113,9 +131,19 @@ Each is a Playwright test with real input, and is driven by hand in the demo fol
 8. Open the page with a `row` key that doesn't exist. The panel says the row wasn't found.
 9. At phone width, open a row. The panel covers the grid, and Close returns to the same row.
 
+Editing one row, on `/editing` (`e2e/row-panel-edit.spec.ts`):
+
+1. Open row 1, press Edit, retype the Title as "Hello", Ctrl+Enter: the panel leaves editing showing "Hello", the grid's row shows it, and one save was sent.
+2. Edit the Title and press Next: the prompt asks; Keep editing stays with the draft, Discard moves to row 2. With a draft, Down in the grid leaves the panel on its row.
+3. With the row changed elsewhere, edit and Save: the field shows the conflict; Keep mine then Save saves.
+4. In the list, a card's panel edits and saves; grouped, Edit is still offered.
+5. The grid's Edit mode hides the panel and keeps its row, and the panel comes back on Cancel; panel drafts make the grid's Edit unavailable with its reason.
+6. At phone width, Close with a draft asks first; Discard returns to the grid on the same row.
+
 ## Out of scope
 
-- Editing in the panel, and forms of any sort.
+- Forms of any sort beyond the panel's own fields, and editors for types other than `text` (EDITING.md's Still to build, item by item).
+- Adding or deleting rows from the panel.
 - An application body in the panel; tabs and sections as library components beyond the def's sections.
 - Following by keys in the list and the board.
 - A panel for one cell.

@@ -323,11 +323,9 @@ export {
   isPresetModified,
   isSameAppliedView,
   listPresetViews,
-  toPresetQuery,
   validatePresetName,
   validatePresetViews,
   type AppliedView,
-  type AppliedViewType,
   type PresetViewDef,
 } from "./model/preset-views.ts";
 export {

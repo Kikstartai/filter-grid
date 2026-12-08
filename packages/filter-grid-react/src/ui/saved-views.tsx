@@ -215,27 +215,6 @@ function ViewRow({
   );
 }
 
-interface PresetRowProps {
-  preset: PresetViewDef;
-  applied: boolean;
-  applyReason: string | null;
-  onApply: (id: string) => void;
-}
-
-function PresetRow({ preset, applied, applyReason, onApply }: PresetRowProps) {
-  return (
-    <li className="qg-saved-view" data-preset-view={preset.label}>
-      <ViewApplyButton
-        name={preset.label}
-        applied={applied}
-        applyReason={applyReason}
-        onApply={() => onApply(preset.id)}
-        data-preset-apply
-      />
-    </li>
-  );
-}
-
 interface PresetListProps {
   presets: PresetViewDef[];
   appliedId: string | null;
@@ -259,13 +238,19 @@ function PresetList({
       aria-label={format("preset-views")}
     >
       {presets.map((preset) => (
-        <PresetRow
+        <li
           key={preset.id}
-          preset={preset}
-          applied={preset.id === appliedId}
-          applyReason={applyReason}
-          onApply={onApply}
-        />
+          className="qg-saved-view"
+          data-preset-view={preset.label}
+        >
+          <ViewApplyButton
+            name={preset.label}
+            applied={preset.id === appliedId}
+            applyReason={applyReason}
+            onApply={() => onApply(preset.id)}
+            data-preset-apply
+          />
+        </li>
       ))}
     </ul>
   );

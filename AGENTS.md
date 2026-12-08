@@ -1,6 +1,6 @@
 # filter-grid
 
-A bun workspace of four published packages and one demo. The README holds the usage and the decisions; `docs/DESIGN.md` holds the current design.
+A bun workspace of four published packages and one demo. The README holds the usage; `docs/DESIGN.md` holds the current design.
 
 One framework-free core, one package per UI framework (`filter-grid-react`), one source package per backend (`filter-grid-sql`, `filter-grid-postgrest`). A new framework or backend is a new package, never code in core or in another package.
 
@@ -75,7 +75,7 @@ Before using ui-sdk, follow the ui-sdk skill if it's installed (`.agents/skills/
 
 - Standard first: before building anything, name the documented standard approach for it (the framework's or vendor's own guidance, a standard library) and use it. A custom solution needs a written reason in this repo's docs.
 - Name each read's transport: every read is a server render or a GET route, never a server action. A brief or design states the transport of every read.
-- Record decisions with their reason: when a design is decided or rejected, write the reason into the README or design doc in the same change, so later sessions don't reopen it.
+- State the current design: `docs/DESIGN.md` says how things are now, as short rules, in the same change that alters them. Give a reason only where a later session would be tempted by the alternative. No decision history, dates or test evidence.
 - Settle the design before building: one agreed design, with every open point tested, before code. Never work a design out by building it.
 - Check claims against the code before agreeing: a summary from another session, a doc or a report is a lead, not a fact.
 - Fixed request count: one user action makes a fixed, small number of requests, never one per row, group or item (the N+1 query problem). If a backend cannot answer in one request, change the design (load on demand, a database function); never loop.
@@ -97,7 +97,7 @@ Before using ui-sdk, follow the ui-sdk skill if it's installed (`.agents/skills/
 - What the browser needs to bound itself (`pageSize`, `editLimit`, the `editable` fields) is a plain provider prop with a default. Every other limit is the application's, inside its functions.
 - One def per grid. Core's `BaseGridDef` and `BaseFieldDef` are the def; it is plain data in a `.ts` file, and a cell renderer lives in a browser-only `GridCells` map passed as `cells` to the layout. A grid def constant ends in `_GRID_DEF`.
 - There is one query contract, in core. The React package imports it and never copies it.
-- Every source gives the same answer and offers the same features. Core decides every rule (order, blanks, case, time, paging, counts, limits) and each source only carries it out; a difference between sources is a bug, never a documented choice. See `docs/SOURCES.md`.
+- Every source gives the same answer and offers the same features. Core decides every rule (order, blanks, case, time, paging, counts, limits) and each source only carries it out; a difference between sources is a bug, never a documented choice. See `docs/DESIGN.md`'s Sources section.
 - Core, the SQL source and the PostgREST source import no React and no `pg` (each package's `purity.test.ts`).
 - Core's `./ui` holds the behaviour built on `@ui-sdk/core` (an optional peer of core), and `./messages` the ICU catalogue and formatter.
 - The query store is the one writer of the URL, and a navigation enters it as one guarded `replace`, never a `QueryAction`; the provider wires core's `createBrowserUrl` and `createUrlSync` to it, and nothing else does. The data stores follow the query store and call the application's functions.

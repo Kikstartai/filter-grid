@@ -56,7 +56,7 @@ test.describe("row features in the card list", () => {
     await expect(checks.nth(2)).toHaveAttribute("aria-checked", "true");
     await bar.locator("[data-bulk-action]").click();
     await expect(note(page)).toHaveText("Bulk action on 4 rows by id");
-    await expect(bar).toBeHidden();
+    await expect(bar.locator("[data-selection=rows]")).toHaveText("4 selected");
   });
 
   test("a click on the title, Enter on a card and its actions menu open and act on that row", async ({

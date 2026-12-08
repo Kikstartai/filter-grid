@@ -215,11 +215,7 @@ test.describe("selection for bulk actions", () => {
     await expect(note(page)).toHaveText(
       'Bulk action on every row matching "f.region.in=gauteng"',
     );
-    await expect(bar).toBeHidden();
-    await expect(page.locator("[data-status=selected]")).toHaveAttribute(
-      "data-value",
-      "0",
-    );
+    await expect(matching).toBeVisible();
     expect(counted).toEqual([]);
   });
 
@@ -269,6 +265,9 @@ test.describe("selection for bulk actions", () => {
     await expect(page.locator("[data-select-matching]")).toHaveCount(0);
     await page.locator("[data-bulk-action]").click();
     await expect(note(page)).toHaveText("Bulk action on 400 rows by id");
+    await expect(page.locator("[data-selection=rows]")).toHaveText(
+      "400 selected",
+    );
   });
 });
 

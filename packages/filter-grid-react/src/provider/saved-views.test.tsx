@@ -22,6 +22,7 @@ import {
 import { StaticFilterGridProvider } from "./filter-grid-provider.tsx";
 import {
   matchAppliedView,
+  navigateToUrl,
   readViewSnapshot,
   restoreSavedViews,
 } from "./saved-view-actions.ts";
@@ -398,6 +399,42 @@ describe("preset views", () => {
       id: UNNAMED.id,
     });
     expect(encodeStore(state.query)).toContain("f.note.blank");
+  });
+
+  test("restored while the store still holds the page's query, the view the URL then brings in is applied", async () => {
+    const first = mountPresets(OPEN);
+    await first.actions.saveView("Open");
+    const views = first.state.views.getState().views;
+    for (const [url, expected] of [
+      [BIG_QUERY, { type: "preset", id: BIG.id }],
+      [OPEN, { type: "saved", id: views[0].id }],
+    ] as const) {
+      const { state } = mountPresets("", memoryPersistence(views));
+      await restoreSavedViews(state.query, state.columns, state.views);
+      expect(state.views.getState().applied).toBeNull();
+      const sync = createUrlSync(state.query, () => undefined);
+      await navigateToUrl(sync, state.query, state.columns, state.views, url);
+      expect(state.views.getState().applied).toEqual(expected);
+    }
+  });
+
+  test("the URL arriving while the restore is still loading leaves the URL's view applied", async () => {
+    const first = mountPresets(OPEN);
+    await first.actions.saveView("Open");
+    const views = first.state.views.getState().views;
+    const { state } = mountPresets("", memoryPersistence(views));
+    const restoring = restoreSavedViews(
+      state.query,
+      state.columns,
+      state.views,
+    );
+    const sync = createUrlSync(state.query, () => undefined);
+    await navigateToUrl(sync, state.query, state.columns, state.views, OPEN);
+    await restoring;
+    expect(state.views.getState().applied).toEqual({
+      type: "saved",
+      id: views[0].id,
+    });
   });
 
   test("a saved view may not take a preset's name", async () => {

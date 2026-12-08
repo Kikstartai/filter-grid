@@ -3,6 +3,7 @@
 import { formatLoaded } from "@kikstart/filter-grid/messages";
 import { Button } from "@ui-sdk/react/button";
 import type { RowWindow } from "./fields.ts";
+import { LoadingDots } from "./loading-dots.tsx";
 import { useFormat } from "./messages.tsx";
 
 type NoticeProps = Pick<RowWindow, "rows" | "loading" | "error" | "pages">;
@@ -76,9 +77,9 @@ export function FeedNotice({ loading, error, pages }: NoticeProps) {
   }
   if (isWindowPending({ loading, pages })) {
     return (
-      <p className="qg-notice" data-feed-state="loading">
-        <bdi>{format("loading")}</bdi>
-      </p>
+      <div className="qg-notice-loading" data-feed-state="loading">
+        <LoadingDots label={format("loading")} />
+      </div>
     );
   }
   return (

@@ -299,6 +299,65 @@
   font-size: var(--ui-font-size);
 }
 
+:where(.qg-notice-loading) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(var(--ui-spacing) * 12);
+}
+
+:where(.qg-loading) {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--ui-spacing) * 1.5);
+  vertical-align: middle;
+}
+
+:where(.qg-loading[data-size="small"]) {
+  gap: var(--ui-spacing);
+}
+
+:where(.qg-loading-dot) {
+  inline-size: calc(var(--ui-spacing) * 1.75);
+  block-size: calc(var(--ui-spacing) * 1.75);
+  border-radius: 50%;
+  background: var(--ui-muted-foreground);
+  animation: qg-loading-pulse 1.2s ease-in-out infinite;
+}
+
+:where(.qg-loading[data-size="small"] .qg-loading-dot) {
+  inline-size: var(--ui-spacing);
+  block-size: var(--ui-spacing);
+}
+
+:where(.qg-loading-dot:nth-child(2)) {
+  animation-delay: 0.15s;
+}
+
+:where(.qg-loading-dot:nth-child(3)) {
+  animation-delay: 0.3s;
+}
+
+@keyframes qg-loading-pulse {
+  0%,
+  80%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.8);
+  }
+  40% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where(.qg-loading-dot) {
+    animation: none;
+    opacity: 0.5;
+  }
+}
+
 :where(.qg-notice-error) {
   color: var(--ui-destructive);
 }
@@ -439,7 +498,10 @@
   justify-content: flex-start;
   min-inline-size: 0;
   block-size: auto;
-  padding: 0;
+  margin-block: -2px;
+  margin-inline-start: calc(var(--ui-spacing) * -1);
+  padding-block: 2px;
+  padding-inline: var(--ui-spacing);
   border: 0;
   background: transparent;
   color: inherit;
@@ -1820,8 +1882,24 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: var(--ui-spacing);
+  gap: var(--ui-spacing) calc(var(--ui-spacing) * 3);
   margin-inline-start: auto;
+}
+
+:where(.qg-row-panel-steps, .qg-row-panel-window) {
+  display: flex;
+  align-items: center;
+}
+
+:where(.qg-row-panel-icon) {
+  border: 0;
+  background: transparent;
+  color: var(--ui-muted-foreground);
+}
+
+:where(.qg-row-panel-icon:hover:not([data-disabled])) {
+  background: var(--ui-muted);
+  color: var(--ui-foreground);
 }
 
 :where(.qg-row-panel-edit-actions) {

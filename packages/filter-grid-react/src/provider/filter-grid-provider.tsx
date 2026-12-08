@@ -38,7 +38,7 @@ import {
   type BaseGridDef,
   type GridLayout,
   type LayoutPart,
-  LAYOUT_KERNEL,
+  PERSISTED_LAYOUT,
 } from "@kikstart/filter-grid";
 import type { PartialMessages } from "@kikstart/filter-grid/messages";
 import { createMemorySource } from "@kikstart/filter-grid/memory";
@@ -155,7 +155,7 @@ function createGridStores(
     defaultLayout,
     initial.row,
   );
-  const { layoutStorageKey } = LAYOUT_KERNEL;
+  const { layoutStorageKey } = PERSISTED_LAYOUT;
   const persistence =
     props.columnPersistence ??
     createLocalStoragePersistence(layoutStorageKey(def.id, "columns"));

@@ -22,7 +22,7 @@ import {
   type ReactNode,
 } from "react";
 
-import { LAYOUT_KERNEL } from "@kikstart/filter-grid";
+import { PERSISTED_LAYOUT } from "@kikstart/filter-grid";
 import { readGridVariable } from "./layout-paint.ts";
 
 import { useFilterGridMeta } from "../provider/filter-grid-context.tsx";
@@ -82,7 +82,7 @@ function sidebarStyle(
   hydrating: boolean,
   open: boolean,
 ): CSSProperties {
-  const display = LAYOUT_KERNEL.sidebarDisplay(open);
+  const display = PERSISTED_LAYOUT.sidebarDisplay(open);
   return {
     "--qg-sidebar-display": hydrating
       ? readGridVariable(id, "sidebar", display)

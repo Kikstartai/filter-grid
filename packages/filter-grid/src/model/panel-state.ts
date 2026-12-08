@@ -1,4 +1,4 @@
-import { LAYOUT_KERNEL } from "./layout-kernel.ts";
+import { PERSISTED_LAYOUT } from "./persisted-layout.ts";
 import { createStore, loadImmediate } from "./store.ts";
 
 export interface PanelPersistence {
@@ -17,7 +17,7 @@ export interface PanelStore {
 export function createPanelStore(persistence: PanelPersistence): PanelStore {
   const { loaded, load } = loadImmediate(persistence);
   const store = createStore<boolean | null>(
-    loaded ? LAYOUT_KERNEL.normalizeSidebarOpen(loaded.value) : null,
+    loaded ? PERSISTED_LAYOUT.normalizeSidebarOpen(loaded.value) : null,
   );
   return {
     getOpen: store.get,
@@ -30,7 +30,7 @@ export function createPanelStore(persistence: PanelPersistence): PanelStore {
       if (loaded) {
         return;
       }
-      const stored = LAYOUT_KERNEL.normalizeSidebarOpen(await load());
+      const stored = PERSISTED_LAYOUT.normalizeSidebarOpen(await load());
       if (stored !== null && store.get() === null) {
         store.set(stored);
       }

@@ -35,10 +35,12 @@ export interface SavedLayout {
 
 export type LayoutVariables = Record<string, string>;
 
+export type GridVariable = "cols" | "pinned" | "sidebar" | "row-panel";
+
 export type ColumnVariable = "w" | "o" | "s" | "pin" | "p" | "d" | "b" | "h";
 
 // The inline layout script is this function's own text, so it reaches nothing outside its body: no import, no module constant.
-export function createLayoutKernel() {
+export function createPersistedLayout() {
   const COLUMN_MIN_WIDTH = 60;
   const COLUMN_MAX_WIDTH = 600;
   const COLUMN_DEFAULT_WIDTH = 150;
@@ -213,10 +215,7 @@ export function createLayoutKernel() {
     return `${prefix}-${key}-${name}`;
   }
 
-  function gridVariable(
-    prefix: string,
-    name: "cols" | "pinned" | "sidebar" | "row-panel",
-  ): string {
+  function gridVariable(prefix: string, name: GridVariable): string {
     return `${prefix}--${name}`;
   }
 
@@ -333,6 +332,6 @@ export function createLayoutKernel() {
   };
 }
 
-export const LAYOUT_KERNEL = createLayoutKernel();
+export const PERSISTED_LAYOUT = createPersistedLayout();
 
-export const LAYOUT_SCRIPT = `(${createLayoutKernel.toString()})().applySavedLayout(document.currentScript)`;
+export const PERSISTED_LAYOUT_SCRIPT = `(${createPersistedLayout.toString()})().applySavedLayout(document.currentScript)`;

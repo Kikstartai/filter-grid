@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 
 import {
-  LAYOUT_SCRIPT,
+  PERSISTED_LAYOUT_SCRIPT,
   type BaseGridDef,
   type LayoutField,
   type LayoutPart,
@@ -66,7 +66,7 @@ export function LayoutScript({ plan, nonce }: LayoutScriptProps) {
       nonce={nonce}
       data-filter-grid={JSON.stringify(plan)}
       suppressHydrationWarning
-      dangerouslySetInnerHTML={{ __html: LAYOUT_SCRIPT }}
+      dangerouslySetInnerHTML={{ __html: PERSISTED_LAYOUT_SCRIPT }}
     />
   );
 }

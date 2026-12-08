@@ -257,6 +257,7 @@ interface UrlWrite {
   method: string;
   from: string;
   to: string;
+  at: number;
 }
 
 // A Data API count is a HEAD and a total, facet or group selects an aggregate, so only a GET of plain columns counts as a rows read.
@@ -277,7 +278,12 @@ export async function watchUrl(page: Page, rowsPath: string) {
       history[method] = (...args: Parameters<History["pushState"]>) => {
         const from = location.search;
         original(...args);
-        writes.push({ method, from, to: location.search });
+        writes.push({
+          method,
+          from,
+          to: location.search,
+          at: performance.now(),
+        });
       };
     }
     Object.assign(window, { qgWrites: writes });

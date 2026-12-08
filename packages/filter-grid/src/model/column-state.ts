@@ -3,10 +3,10 @@ import type { BaseFieldDef } from "./grid-def.ts";
 import type { PanelPersistence } from "./panel-state.ts";
 import type { RowPanelPersistence } from "./row-panel-state.ts";
 import type { ColumnState, ViewPersistence } from "./saved-views.ts";
-import { LAYOUT_KERNEL } from "./layout-kernel.ts";
+import { PERSISTED_LAYOUT } from "./persisted-layout.ts";
 
 export type { ColumnState };
-export type { GridColumn } from "./layout-kernel.ts";
+export type { GridColumn } from "./persisted-layout.ts";
 
 export const {
   COLUMN_MIN_WIDTH,
@@ -18,7 +18,7 @@ export const {
   normalizeColumns,
   resolveSavedColumns,
   layoutColumns,
-} = LAYOUT_KERNEL;
+} = PERSISTED_LAYOUT;
 export const RESIZE_STEP = 10;
 export const RESIZE_LARGE_STEP = 50;
 const COLUMN_SAVE_DELAY_MS = 200;
@@ -111,7 +111,7 @@ export function createLocalStoragePersistence<T = ColumnState[]>(
 ): LocalStoragePersistence<T> {
   return {
     immediate: true,
-    load: () => LAYOUT_KERNEL.readStoredValue(storageKey),
+    load: () => PERSISTED_LAYOUT.readStoredValue(storageKey),
     save: (value) => {
       try {
         window.localStorage.setItem(storageKey, JSON.stringify(value));

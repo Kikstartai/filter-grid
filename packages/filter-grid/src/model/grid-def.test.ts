@@ -174,6 +174,18 @@ describe("the parts of a grid def", () => {
       code: "invalid_filter_operator",
       params: { grid: "things", field: "total", op: "eq" },
     });
+    expect(
+      refused({
+        field: "total",
+        control: "slider",
+        min: 0,
+        max: 100,
+        operators: ["gte", "lte"],
+      }),
+    ).toEqual({
+      code: "invalid_filter_operators",
+      params: { grid: "things", field: "total", op: "between" },
+    });
   });
 
   test("each bad period is refused with its own code", () => {
@@ -245,12 +257,24 @@ describe("the parts of a grid def", () => {
     }
     expect(
       refused("created_at", [
-        "today",
-        { key: "today", unit: "day", from: 0, to: 0 },
+        { key: "launch", first: "2026-04-01", last: "2026-06-30" },
+        { key: "launch", unit: "day", from: 0, to: 0 },
       ]),
     ).toEqual({
       code: "repeated_period",
-      params: { grid: "things", field: "created_at", period: "today" },
+      params: { grid: "things", field: "created_at", period: "launch" },
+    });
+    expect(
+      refused("created_at", [
+        { key: "this-month", unit: "quarter", from: 0, to: 0 },
+      ]),
+    ).toEqual({
+      code: "built_in_period_key",
+      params: { grid: "things", field: "created_at", period: "this-month" },
+    });
+    expect(refused("created_at", [])).toEqual({
+      code: "no_periods",
+      params: { grid: "things", field: "created_at" },
     });
   });
 
@@ -276,6 +300,8 @@ describe("the parts of a grid def", () => {
       "invalid_period_date",
       "invalid_period_order",
       "repeated_period",
+      "built_in_period_key",
+      "no_periods",
       "invalid_year_start",
     ]) {
       expect(Object.keys(EN.errors)).toContain(code);

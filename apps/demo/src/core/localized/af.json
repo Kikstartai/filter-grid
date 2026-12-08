@@ -342,6 +342,8 @@
     "invalid_period_date": "Die {label}-filter se {period}-tydperk het 'n datum wat nie 'n kalenderdag is nie.",
     "invalid_period_order": "Die {label}-filter se {period}-tydperk eindig voor dit begin.",
     "repeated_period": "Die {label}-filter noem die {period}-tydperk twee keer.",
+    "built_in_period_key": "Die {label}-filter se eie {period}-tydperk neem die sleutel van 'n ingeboude tydperk.",
+    "no_periods": "Die {label}-filter bied in tydperk aan sonder tydperke om te kies.",
     "invalid_year_start": "Die jaar begin in 'n maand van 1 tot 12.",
     "invalid_view": "Die {view}-aansig is nie 'n navraag wat hierdie rooster kan beantwoord nie.",
     "query_timeout": "Die navraag het te lank geneem. Vernou die filters en probeer weer.",

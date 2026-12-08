@@ -311,6 +311,25 @@ describe("a filter's narrowed operators", () => {
     ).toEqual(["gte"]);
   });
 
+  test("on or before a day of a datetime alone reaches the source as a between, and is allowed", () => {
+    const def: BaseGridDef = {
+      ...TEST_DEF,
+      filters: [{ field: "created_at", operators: ["gte", "lte"] }],
+    };
+    expect(listGridCapabilities(def).filterOps.created_at).toEqual([
+      "gte",
+      "lte",
+      "between",
+    ]);
+    const before = decodeQuery(
+      def,
+      new URLSearchParams("f.created_at.lte=2026-01-31"),
+    );
+    expect(
+      normalizeQuery(def, listUserCapabilities(def), before).filters,
+    ).toEqual([{ field: "created_at", op: "lte", value: "2026-01-31" }]);
+  });
+
   test("a period alone is answered as between by the source but offered as a period only", () => {
     const def: BaseGridDef = {
       ...TEST_DEF,

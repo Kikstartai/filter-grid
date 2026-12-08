@@ -342,6 +342,8 @@
     "invalid_period_date": "The {label} filter's {period} period has a date that is not a calendar day.",
     "invalid_period_order": "The {label} filter's {period} period ends before it starts.",
     "repeated_period": "The {label} filter lists the {period} period twice.",
+    "built_in_period_key": "The {label} filter's own {period} period takes the key of a built-in period.",
+    "no_periods": "The {label} filter offers in period with no periods to pick.",
     "invalid_year_start": "The year starts in a month from 1 to 12.",
     "invalid_view": "The {view} view is not a query this grid can answer.",
     "query_timeout": "The query took too long. Narrow the filters and try again.",

@@ -105,10 +105,13 @@ function listThenByFields(def: BaseGridDef): string[] {
 }
 
 // A source answers a period as the between the browser resolves it to.
+// A period, and on or before a day of a datetime, reach a source as a between.
 function listSourceOps(field: BaseFieldDef, ops: FilterOp[]): FilterOp[] {
   const own = ops.filter((op) => !isLiteralOp(field, op));
-  const period = ops.some((op) => isLiteralOp(field, op));
-  return period && !own.includes("between") ? [...own, "between"] : own;
+  const rewritten =
+    ops.some((op) => isLiteralOp(field, op)) ||
+    (field.type === "datetime" && own.includes("lte"));
+  return rewritten && !own.includes("between") ? [...own, "between"] : own;
 }
 
 function listGridFilterOps(def: BaseGridDef): Record<string, FilterOp[]> {

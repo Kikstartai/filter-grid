@@ -139,6 +139,12 @@ function validateFilterOperators(
       op: stray ?? "",
     });
   }
+  const control = filter.control ? CONTROL_OPS[filter.control] : undefined;
+  if (control !== undefined && !operators.includes(control)) {
+    return toFilterProblem(def, "invalid_filter_operators", filter, {
+      op: control,
+    });
+  }
   if (operator !== undefined && !operators.includes(operator)) {
     return toFilterProblem(def, "invalid_filter_operator", filter, {
       op: operator,
@@ -157,6 +163,9 @@ function validatePeriod(entry: PeriodDef): string | null {
   }
   if (!isPeriodKey(entry.key)) {
     return "invalid_period_key";
+  }
+  if (isBuiltInPeriod(entry.key)) {
+    return "built_in_period_key";
   }
   if ("first" in entry) {
     if (!isDayText(entry.first) || !isDayText(entry.last)) {
@@ -187,6 +196,9 @@ function validateFilterPeriods(
   }
   if (resolveFilterType(field) !== "date") {
     return toFilterProblem(def, "invalid_period_field", filter);
+  }
+  if (periods.length === 0) {
+    return toFilterProblem(def, "no_periods", filter);
   }
   for (const entry of periods) {
     const code = validatePeriod(entry);

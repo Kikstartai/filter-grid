@@ -36,16 +36,14 @@ export function resolveDropIndex(
   items: readonly Pick<VirtualItem, "index" | "start" | "size">[],
   offset: number,
   count: number,
-  moving: number | null = null,
-  lead = 0,
-  size: number | null = null,
+  moving: number | null,
+  lead: number,
+  size: number,
 ): number {
   if (count === 0) {
     return 0;
   }
-  const slot = items.find((item) => item.index === moving)?.size;
-  const held = size ?? slot ?? 0;
-  const lifted = slot ?? held;
+  const lifted = items.find((item) => item.index === moving)?.size ?? size;
   const clamp = (index: number) => Math.max(0, Math.min(count - 1, index));
   let after = -1;
   for (const item of items) {
@@ -55,7 +53,7 @@ export function resolveDropIndex(
     const below = moving !== null && item.index > moving;
     const position = below ? item.index - 1 : item.index;
     const start = below ? item.start - lifted : item.start;
-    if (start + (item.size + held + lead) / 2 >= offset) {
+    if (start + (item.size + size + lead) / 2 >= offset) {
       return clamp(position);
     }
     after = position + 1;
@@ -79,8 +77,7 @@ interface KeptIndexes {
 
 interface DragWatch {
   key: string;
-  y: number;
-  grab: number;
+  middle: number;
   size: number;
   started: boolean;
   dispose: () => void;
@@ -250,7 +247,7 @@ export const board = definePrimitive({
         return;
       }
       const at = moving.lists[list].indexOf(moving.key);
-      const index = indexAt(list, watch.y - watch.grab, at, watch.size);
+      const index = indexAt(list, watch.middle, at, watch.size);
       if (at !== index) {
         transfer.moveTo(list, index);
       }
@@ -265,6 +262,8 @@ export const board = definePrimitive({
         return;
       }
       const pointerId = event.pointerId;
+      const box = card.getBoundingClientRect();
+      const grab = event.clientY - (box.top + box.height / 2);
       const dispose = () => {
         window.removeEventListener("pointermove", move, true);
         window.removeEventListener("pointerup", release, true);
@@ -273,7 +272,7 @@ export const board = definePrimitive({
       };
       const move = (moved: PointerEvent) => {
         if (watch && moved.pointerId === pointerId) {
-          watch.y = moved.clientY;
+          watch.middle = moved.clientY - grab;
         }
       };
       const release = (released: PointerEvent) => {
@@ -295,11 +294,9 @@ export const board = definePrimitive({
       window.addEventListener("pointermove", move, true);
       window.addEventListener("pointerup", release, true);
       window.addEventListener("pointercancel", release, true);
-      const box = card.getBoundingClientRect();
       watch = {
         key,
-        y: event.clientY,
-        grab: event.clientY - (box.top + box.height / 2),
+        middle: event.clientY - grab,
         size: box.height + CARD_GAP,
         started: false,
         dispose,

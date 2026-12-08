@@ -79,7 +79,7 @@ filter-grid composes a data grid, its filters and three layouts (table, list, bo
 
 ### Provider
 
-- `FilterGridProvider` takes the def, `rows` or `server`, and optional `scope`, `pageSize`, `defaultLayout`, `editLimit`, `editable`, `urlPrefix`, `queryString`, `initialPage`, `columnPersistence`, `viewPersistence`, `messages`, `locale`, `currency` and `timeZone`. It builds the stores once; `DataGrid` builds its `GroupStore` and `StatusBoard` its `BoardStore` while mounted. `StaticFilterGridProvider` leaves the URL alone and follows its `queryString`.
+- `FilterGridProvider` takes the def, `rows` or `server`, and optional `scope`, `pageSize`, `defaultLayout`, `editLimit`, `editable`, `urlPrefix`, `queryString`, `initialPage`, `columnPersistence`, `viewPersistence`, `messages`, `link`, `locale`, `currency` and `timeZone`. It builds the stores once; `DataGrid` builds its `GroupStore` and `StatusBoard` its `BoardStore` while mounted. `StaticFilterGridProvider` leaves the URL alone and follows its `queryString`.
 - **Layout default.** `?layout=` wins; else `defaultLayout` (default `table`), which the URL omits. A saved view is written against `table`. An `edit=1` link opens the table, the one layout Edit mode runs on.
 - **Outside changes.** `refresh()`, `patchRows(rows)` and `removeRows(keys)` tell the grid about rows changed elsewhere; a grouped table or a board reloads instead of patching. In Edit mode they wait and one refresh runs when it ends, because refusing would lose the change and applying it would move rows under drafts.
 - A dropped row that was selected clears the selection. A held memory source takes its own writes through `writeRows` and `deleteRows`.
@@ -152,6 +152,7 @@ Kikstart's grid UI is the bar this UI is measured against.
 - The panel takes the row from the loaded rows, and only when it isn't loaded reads it once through `row(key, signal)`. `row` is its own function, because a key filter on `rows` would need every def to offer the key as a filter.
 - A row the query no longer matches stays, marked as not in these results; a missing one reads as not found.
 - F6 moves between the grid and the panel; Escape closes it. Under 720px of container the panel covers the grid.
+- **Row links.** A layout's `rowHref` makes each row's open target a link, drawn with the provider's `link` component: the application's router link (`next/link`'s `Link`), default a plain `<a>`, so the library imports no router. It is read from the current props, like `messages`. The application's link prefetches on intent or not at all, never on entering the viewport, so a page of rows sends no request per row. A mounted `RowPanel` takes the plain click; a modified click follows the link.
 
 ## Sources
 

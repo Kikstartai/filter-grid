@@ -3,6 +3,8 @@ import type { Locator, Page } from "@playwright/test";
 import {
   countValue,
   expect,
+  isSamePage,
+  markSamePage,
   open,
   openGrid,
   test,
@@ -474,11 +476,11 @@ test.describe("keys, mouse and marks in Edit mode", () => {
     await expect(prompt(page)).toHaveCount(0);
     await expect(page).toHaveURL(/\/editing/);
     await expectChanges(page, 1);
-    await page.evaluate(() => Object.assign(window, { qgSamePage: true }));
+    await markSamePage(page);
     await page.getByRole("link", { name: "Back" }).click();
     await page.locator("[data-edit-prompt=discard]").click();
     await expect(page).not.toHaveURL(/\/editing/);
-    expect(await page.evaluate(() => "qgSamePage" in window)).toBe(true);
+    expect(await isSamePage(page)).toBe(true);
   });
 
   test("closing the tab with drafts gets the browser's own warning", async ({

@@ -198,6 +198,23 @@ export function Orders() {
 
 Each route decodes the query with `decodeQuery`, holds it to the def with `validateUserQuery`, and answers from a source such as `createSqlSource`: a page and the cursor of the next, or a problem `{ code, params }`. The demo's `/storefront` (`apps/demo/src/core/storefront`) is the worked example. Keep the functions object a module constant: functions cannot cross from a server component to a client one.
 
+### Row links
+
+Give a layout `rowHref` and each row opens its own page. Pass the router's link component once, on the provider, so the click changes page inside the application; without `link` the row is a plain link. Turn off its viewport prefetch, or every row on screen sends a request.
+
+```tsx
+import type { GridLinkProps } from "@kikstart/filter-grid-react";
+import Link from "next/link";
+
+function RowLink(props: GridLinkProps) {
+  return <Link {...props} prefetch={false} />;
+}
+
+<FilterGridProvider def={TASKS_GRID_DEF} rows={rows} link={RowLink}>
+  <DataGrid rowHref={(row) => `/tasks/${encodeURIComponent(String(row.id))}`} />
+</FilterGridProvider>;
+```
+
 ## Concepts
 
 **The def.** One plain-data def per grid, a `BaseGridDef` constant ending in `_GRID_DEF`: its fields and their types, the row key, the default sort, and the grid-wide choices. Its `filters`, `sorts` and `groups` are the one place a field becomes filterable, sortable or groupable, in the order the controls show them; a field's type decides which operators its filter offers. Sources refuse a def they cannot serve when they are made.

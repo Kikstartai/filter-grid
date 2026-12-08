@@ -105,8 +105,10 @@ pre {
 
 .site-brand {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 12px;
+  max-inline-size: 100%;
 }
 
 .site-brand-home {
@@ -1054,4 +1056,23 @@ pre {
   .workspace-body .qg-filter-bar > .qg-field[data-type="search"] {
     flex-basis: 13rem;
   }
+}
+
+.catalog-item-fields {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 8px 24px;
+  margin: 0;
+}
+
+.catalog-item-fields > div {
+  display: contents;
+}
+
+.catalog-item-fields dt {
+  color: var(--muted-foreground);
+}
+
+.catalog-item-fields dd {
+  margin: 0;
 }

@@ -1,26 +1,4 @@
-import AxeBuilder from "@axe-core/playwright";
-import type { Page } from "@playwright/test";
-
-import { expect, open, openGrid, test } from "./fixtures";
-
-const BLOCKING = new Set(["serious", "critical"]);
-
-async function expectAccessible(page: Page, include?: string) {
-  const builder = new AxeBuilder({ page });
-  if (include) {
-    builder.include(include);
-  }
-  const { violations } = await builder.analyze();
-  const blocking = violations
-    .filter((violation) => BLOCKING.has(violation.impact ?? ""))
-    .map((violation) => ({
-      id: violation.id,
-      impact: violation.impact,
-      help: violation.help,
-      targets: violation.nodes.map((node) => node.target.join(" ")),
-    }));
-  expect(blocking, JSON.stringify(blocking, null, 2)).toEqual([]);
-}
+import { expect, expectAccessible, open, openGrid, test } from "./fixtures";
 
 test("the table layout has no serious accessibility violations", async ({
   page,

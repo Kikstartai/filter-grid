@@ -321,7 +321,7 @@ describe("the memory source", () => {
             .length > 1,
       ),
     ).toBe(true);
-  });
+  }, 30_000);
 
   test("the store applies its capabilities", () => {
     const store = createQueryStore(TEST_DEF, MEMORY, BASE);

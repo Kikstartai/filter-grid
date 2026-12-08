@@ -15,7 +15,7 @@ export interface PanelStore {
 }
 
 export function createPanelStore(persistence: PanelPersistence): PanelStore {
-  const loaded = loadImmediate(persistence);
+  const { loaded, load } = loadImmediate(persistence);
   const store = createStore<boolean | null>(
     loaded ? LAYOUT_KERNEL.normalizeSidebarOpen(loaded.value) : null,
   );
@@ -30,9 +30,7 @@ export function createPanelStore(persistence: PanelPersistence): PanelStore {
       if (loaded) {
         return;
       }
-      const stored = LAYOUT_KERNEL.normalizeSidebarOpen(
-        await persistence.load(),
-      );
+      const stored = LAYOUT_KERNEL.normalizeSidebarOpen(await load());
       if (stored !== null && store.get() === null) {
         store.set(stored);
       }

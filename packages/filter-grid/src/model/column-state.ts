@@ -133,7 +133,7 @@ export function createColumnStore(
   fields: BaseFieldDef[],
   persistence: ColumnPersistence,
 ): ColumnStore {
-  const loaded = loadImmediate(persistence);
+  const { loaded, load } = loadImmediate(persistence);
   const store = createStore(
     loaded ? resolveSavedColumns(fields, loaded.value) : defaultColumns(fields),
   );
@@ -159,7 +159,7 @@ export function createColumnStore(
     setColumns: set,
     restore: () => {
       restoring ??= Promise.resolve()
-        .then(persistence.load)
+        .then(load)
         .then(
           (loaded) => {
             restored = true;

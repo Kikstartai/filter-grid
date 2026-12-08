@@ -1,18 +1,16 @@
+import { LAYOUT_KERNEL, type RowPanelSize } from "./layout-kernel.ts";
 import { createStore } from "./store.ts";
 
-export const ROW_PANEL_WIDTH = 420;
-export const ROW_PANEL_WIDE_WIDTH = 720;
+export type { RowPanelSize };
+export const { ROW_PANEL_WIDTH, ROW_PANEL_WIDE_WIDTH, resolveRowPanelWidth } =
+  LAYOUT_KERNEL;
 export const ROW_PANEL_MIN_WIDTH = 320;
 export const ROW_PANEL_MAX_SHARE = 0.7;
-
-export interface RowPanelSize {
-  width: number | null;
-  expanded: boolean;
-}
 
 export interface RowPanelPersistence {
   load: () => unknown | Promise<unknown>;
   save: (size: RowPanelSize) => void | Promise<void>;
+  immediate?: boolean;
 }
 
 export interface RowPanelState extends RowPanelSize {
@@ -40,30 +38,13 @@ const INITIAL: RowPanelState = {
   holding: false,
 };
 
-function normalizeRowPanelSize(value: unknown): RowPanelSize | null {
-  if (typeof value !== "object" || value === null) {
-    return null;
-  }
-  const { width, expanded } = value as Record<string, unknown>;
-  const sized =
-    width === null || (typeof width === "number" && Number.isFinite(width));
-  if (!sized || typeof expanded !== "boolean") {
-    return null;
-  }
-  return { width: width as number | null, expanded };
-}
-
-export function resolveRowPanelWidth(size: RowPanelSize): number {
-  if (size.width !== null) {
-    return size.width;
-  }
-  return size.expanded ? ROW_PANEL_WIDE_WIDTH : ROW_PANEL_WIDTH;
-}
-
 export function createRowPanelStore(
   persistence: RowPanelPersistence,
 ): RowPanelStore {
-  const store = createStore<RowPanelState>(INITIAL);
+  const saved = persistence.immediate
+    ? LAYOUT_KERNEL.normalizeRowPanelSize(persistence.load())
+    : null;
+  const store = createStore<RowPanelState>({ ...INITIAL, ...saved });
   let touched = false;
   let guard: RowPanelGuard | null = null;
   const resize = (size: RowPanelSize) => {
@@ -98,7 +79,12 @@ export function createRowPanelStore(
       }
     },
     restore: async () => {
-      const stored = normalizeRowPanelSize(await persistence.load());
+      if (persistence.immediate) {
+        return;
+      }
+      const stored = LAYOUT_KERNEL.normalizeRowPanelSize(
+        await persistence.load(),
+      );
       if (stored && !touched) {
         store.set({ ...store.get(), ...stored });
       }

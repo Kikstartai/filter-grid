@@ -671,6 +671,15 @@ export {
   stepWidth,
 } from "./model/column-state.ts";
 export {
+  LAYOUT_KERNEL,
+  LAYOUT_SCRIPT,
+  type LayoutField,
+  type LayoutPart,
+  type LayoutPlan,
+  type LayoutVariables,
+  type SavedLayout,
+} from "./model/layout-kernel.ts";
+export {
   createPanelStore,
   type PanelPersistence,
   type PanelStore,

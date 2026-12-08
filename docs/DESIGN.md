@@ -4,9 +4,8 @@ filter-grid composes a data grid, its filters and three layouts (table, list, bo
 
 ## Principles
 
-1. **Composition, not a monolith.** The toolbar, pill bar, sidebar, facets, count, totals and the three layouts (`DataGrid`, `CardList`, `StatusBoard`) are separate parts around one query state that none owns.
+1. **Composition from the ground up.** Instead of a data grid library beside a list library, the table, list and board are three compositions of the same parts, and filtering, search, sorting, grouping, selection and the row panel compose into each of them. UI SDK makes this possible: every layout is composed from its behaviours (virtualisation, focus, selection, drag), not built as a monolith.
 2. **Agent-friendly by design.** Field, filter and sort defs are plain data an agent can generate; a refusal is a code with params, read as a sentence from core's `./messages`.
-3. **The application owns its data.** It passes rows for a client grid, or functions for a server grid; the library never predicts or refuses a query on its behalf.
 
 ## Rules
 

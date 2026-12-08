@@ -26,7 +26,12 @@ import {
   useGridLayout,
   useRowsState,
 } from "../provider/filter-grid-hooks.ts";
-import { CardDetails, CardValue, type GridCard } from "./card-list.tsx";
+import {
+  CardDetails,
+  CardValue,
+  NO_CELLS,
+  type GridCard,
+} from "./card-list.tsx";
 import {
   FeedError,
   FeedNotice,
@@ -36,8 +41,6 @@ import {
 import type { GridCells } from "./fields.ts";
 import { useFormat } from "./messages.tsx";
 import { toRowWindow } from "./use-grid-feed.ts";
-
-const NO_CELLS: GridCells = {};
 
 interface PagedListBaseProps {
   cells?: GridCells;

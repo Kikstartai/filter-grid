@@ -150,25 +150,6 @@ function DefaultBoardCardBody({
   );
 }
 
-interface CustomBoardCardBodyProps extends BoardCardBodyProps {
-  card: GridCard;
-}
-
-function CustomBoardCardBody({
-  id,
-  row,
-  title,
-  cells,
-  card,
-  features,
-}: CustomBoardCardBodyProps) {
-  return (
-    <CustomCardFrame id={id} row={row} card={card} features={features}>
-      <CardValue field={title} row={row} cells={cells} />
-    </CustomCardFrame>
-  );
-}
-
 interface BoardCardChoiceProps extends BoardCardContent {
   id: string;
   row: GridRow | undefined;
@@ -179,7 +160,16 @@ function BoardCardBody({ row, card, ...props }: BoardCardChoiceProps) {
     return null;
   }
   if (card) {
-    return <CustomBoardCardBody {...props} row={row} card={card} />;
+    return (
+      <CustomCardFrame
+        id={props.id}
+        row={row}
+        card={card}
+        features={props.features}
+      >
+        <CardValue field={props.title} row={row} cells={props.cells} />
+      </CustomCardFrame>
+    );
   }
   return <DefaultBoardCardBody {...props} row={row} />;
 }

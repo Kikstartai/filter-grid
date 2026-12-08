@@ -54,7 +54,6 @@ import {
 } from "../provider/filter-grid-hooks.ts";
 import { FieldCell } from "./cells.tsx";
 import type { GridCells } from "./fields.ts";
-import { useStoreValue } from "./use-store-value.ts";
 import {
   ChevronDownIcon,
   ChevronUpIcon,
@@ -306,8 +305,7 @@ export interface RowPanelFieldProps {
 export function RowPanelField({ field: key }: RowPanelFieldProps) {
   const { def } = useFilterGridMeta();
   const { cells = {} } = use(RowPanelContext);
-  const { openRow } = useFilterGridState();
-  const row = useStoreValue(openRow.subscribe, () => openRow.getState().row);
+  const { row } = useRowPanel().open;
   const field = getField(def, key);
   if (!row || !field) {
     return null;

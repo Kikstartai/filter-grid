@@ -819,11 +819,8 @@ pre {
   margin-inline-end: 6px;
 }
 
-.demo-card-pair {
-  white-space: nowrap;
-}
-
 .demo-card-pair > :not(.demo-card-label) {
+  white-space: nowrap;
   color: var(--ui-foreground);
   font-variant-numeric: tabular-nums;
 }

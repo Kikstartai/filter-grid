@@ -373,18 +373,16 @@ describe("summaries run live", () => {
         combine: "or",
         filters: [
           anyOf("channel", "phone"),
-          { field: "assignee", op: "not_blank" },
+          { field: "note", op: "not_blank" },
         ],
       };
       const count = await getGridCount(OPEN, execute, query);
       expect(count).toBe(
-        await countSql("channel = 'phone' OR assignee IS NOT NULL"),
+        await countSql("channel = 'phone' OR note IS NOT NULL"),
       );
       const page = await listGridPage(OPEN, execute, query, 30);
       expect(
-        page.rows.every(
-          (row) => row.channel === "phone" || row.assignee !== null,
-        ),
+        page.rows.every((row) => row.channel === "phone" || row.note !== null),
       ).toBe(true);
       const searched: QueryState = {
         ...BASE,

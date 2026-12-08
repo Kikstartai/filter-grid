@@ -108,6 +108,7 @@ describe("the grid_reader role", () => {
       expect(catalog.rows[0].n).toBeGreaterThan(0);
       for (const relation of [
         "orders_grid",
+        "order_assignees",
         "order_customers",
         "order_status_transitions",
         "conformance_rows",

@@ -32,9 +32,24 @@ DROP TRIGGER IF EXISTS orders_name_assignee ON orders;
 CREATE TRIGGER orders_name_assignee BEFORE INSERT OR UPDATE OF assignee ON orders
   FOR EACH ROW EXECUTE FUNCTION orders_name_assignee();
 
+-- Copying the names onto the orders is not an edit of them, so it leaves updated_at alone.
+ALTER TABLE orders DISABLE TRIGGER orders_touch;
 UPDATE orders o SET assignee_name = a.name
 FROM assignees a
 WHERE a.id = o.assignee AND o.assignee_name IS DISTINCT FROM a.name;
+ALTER TABLE orders ENABLE TRIGGER orders_touch;
+
+CREATE OR REPLACE FUNCTION assignees_rename_orders() RETURNS trigger
+LANGUAGE plpgsql AS $
+BEGIN
+  UPDATE orders SET assignee_name = NEW.name WHERE assignee = NEW.id;
+  RETURN NEW;
+END $;
+
+DROP TRIGGER IF EXISTS assignees_rename_orders ON assignees;
+CREATE TRIGGER assignees_rename_orders AFTER UPDATE OF name ON assignees
+  FOR EACH ROW WHEN (OLD.name IS DISTINCT FROM NEW.name)
+  EXECUTE FUNCTION assignees_rename_orders();
 
 CREATE OR REPLACE VIEW order_assignees AS
 SELECT id AS value, name AS label

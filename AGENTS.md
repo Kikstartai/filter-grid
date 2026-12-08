@@ -1,6 +1,6 @@
 # filter-grid
 
-A bun workspace of four published packages and one demo. The README holds the usage; `docs/DESIGN.md` holds the current design and its decisions.
+A bun workspace of four published packages and one demo. The README holds the usage; `docs/DESIGN.md` holds the current design.
 
 One framework-free core, one package per UI framework (`filter-grid-react`), one source package per backend (`filter-grid-sql`, `filter-grid-postgrest`). A new framework or backend is a new package, never code in core or in another package.
 
@@ -75,7 +75,7 @@ Before using ui-sdk, follow the ui-sdk skill if it's installed (`.agents/skills/
 
 - Standard first: before building anything, name the documented standard approach for it (the framework's or vendor's own guidance, a standard library) and use it. A custom solution needs a written reason in this repo's docs.
 - Name each read's transport: every read is a server render or a GET route, never a server action. A brief or design states the transport of every read.
-- Record decisions with their reason: when a design is decided or rejected, write the reason into the README or design doc in the same change, so later sessions don't reopen it.
+- State the current design: `docs/DESIGN.md` says how things are now, as short rules, in the same change that alters them. Give a reason only where a later session would be tempted by the alternative. No decision history, dates or test evidence.
 - Settle the design before building: one agreed design, with every open point tested, before code. Never work a design out by building it.
 - Check claims against the code before agreeing: a summary from another session, a doc or a report is a lead, not a fact.
 - Fixed request count: one user action makes a fixed, small number of requests, never one per row, group or item (the N+1 query problem). If a backend cannot answer in one request, change the design (load on demand, a database function); never loop.

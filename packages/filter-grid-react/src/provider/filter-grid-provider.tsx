@@ -53,6 +53,7 @@ import {
   type RowPanelSize,
 } from "@kikstart/filter-grid";
 import { FormatProvider } from "../ui/messages.tsx";
+import { PlainLink, type GridLink } from "../ui/grid-link.tsx";
 import { createSavedViewStore } from "@kikstart/filter-grid";
 import { createBrowserUrl } from "@kikstart/filter-grid";
 import {
@@ -92,6 +93,7 @@ interface GridProviderProps {
   sidebarPersistence?: PanelPersistence;
   rowPanelPersistence?: RowPanelPersistence;
   messages?: PartialMessages;
+  link?: GridLink;
   locale?: string;
   currency?: string;
   children: ReactNode;
@@ -256,6 +258,7 @@ export function createGridValue(
       editable,
       editLimit: props.editLimit ?? DEFAULT_EDIT_LIMIT,
       urlPrefix: props.urlPrefix ?? "",
+      link: props.link ?? PlainLink,
     },
   };
 }

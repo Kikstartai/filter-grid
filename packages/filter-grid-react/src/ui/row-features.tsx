@@ -22,6 +22,7 @@ import {
   type ValueFormat,
 } from "@kikstart/filter-grid";
 
+import { useFilterGridMeta } from "../provider/filter-grid-context.tsx";
 import { isSafeHref } from "./cells.tsx";
 import { isPlainClick } from "@kikstart/filter-grid/ui";
 import { CheckIcon, MoreIcon } from "./icons.tsx";
@@ -56,10 +57,11 @@ export function RowOpen({
   rowHref,
   children,
 }: RowOpenProps) {
+  const { link: Link } = useFilterGridMeta();
   const href = rowHref?.(row);
   if (isSafeHref(href)) {
     return (
-      <a
+      <Link
         className="qg-row-open"
         href={href}
         tabIndex={-1}
@@ -72,7 +74,7 @@ export function RowOpen({
         }}
       >
         {children}
-      </a>
+      </Link>
     );
   }
   if (!onRowOpen) {

@@ -31,6 +31,7 @@ import type {
 } from "@kikstart/filter-grid";
 
 import type { ColumnStore } from "@kikstart/filter-grid";
+import type { GridLink } from "../ui/grid-link.tsx";
 import type { SavedViewStore } from "@kikstart/filter-grid";
 
 export interface FilterGridState {
@@ -86,6 +87,7 @@ export interface FilterGridMeta {
   editable: string[];
   editLimit: number;
   urlPrefix: string;
+  link: GridLink;
 }
 
 export interface FilterGridContextValue {

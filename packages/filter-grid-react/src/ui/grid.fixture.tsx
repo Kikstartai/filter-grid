@@ -24,6 +24,7 @@ import {
 } from "../provider/filter-grid-context.tsx";
 import { createGridValue } from "../provider/filter-grid-provider.tsx";
 import { TEST_GRID_DEF, TEST_ROWS } from "./fields.fixture.ts";
+import type { GridLink } from "./grid-link.tsx";
 import { FormatProvider } from "./messages.tsx";
 
 export interface GridFixture {
@@ -36,6 +37,7 @@ export interface GridFixture {
   locale?: string;
   currency?: string;
   messages?: PartialMessages;
+  link?: GridLink;
 }
 
 export function createMemoryDataSource(
@@ -83,6 +85,7 @@ export function createFixtureValue(
       editable: fixture.editable,
       columnPersistence: NO_PERSISTENCE,
       viewPersistence: fixture.viewPersistence ?? NO_PERSISTENCE,
+      link: fixture.link,
       children: null,
     },
     source,

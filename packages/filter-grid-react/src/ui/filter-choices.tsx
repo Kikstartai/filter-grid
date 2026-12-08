@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@ui-sdk/react/button";
 import { Input } from "@ui-sdk/react/input";
 import {
   Listbox,
@@ -19,11 +20,7 @@ import { Toggle, ToggleGroup } from "@ui-sdk/react/toggle";
 import { useState } from "react";
 
 import {
-  DATE_PRESETS,
-  formatCount,
   fromNumberBound,
-  isCountedFacetField,
-  isDatePreset,
   listLocalOptions,
   numberEntryOptions,
   resolveCurrency,
@@ -33,13 +30,10 @@ import {
   type Filter,
   type FilterOp,
   type GridFilter,
+  type Period,
 } from "@kikstart/filter-grid";
+import { formatPeriod } from "@kikstart/filter-grid/messages";
 
-import {
-  useFacetState,
-  useFeatures,
-  useRowsRefused,
-} from "../provider/filter-grid-hooks.ts";
 import {
   BLANK_CHOICE,
   DatePair,
@@ -63,32 +57,14 @@ function listChoiceItems(
   return blank ? [...options, { value: BLANK_CHOICE, label }] : options;
 }
 
-interface ChoiceCountProps {
-  count: number | null;
-}
-
-function ChoiceCount({ count }: ChoiceCountProps) {
-  const locale = useLocale();
-  if (count === null) {
-    return null;
-  }
-  return (
-    <bdi className="qg-choice-count" data-facet-count>
-      {formatCount(count, locale)}
-    </bdi>
-  );
-}
-
 interface ChoiceItemsProps extends ListProps {
   items: FieldOption[];
-  counts: Record<string, number> | null;
 }
 
 function ChoiceItems({
   field,
   items,
   values,
-  counts,
   disabled,
   onValuesChange,
 }: ChoiceItemsProps) {
@@ -117,7 +93,6 @@ function ChoiceItems({
             </ListboxItemIndicator>
           </span>
           <bdi className="qg-choice-label">{option.label}</bdi>
-          <ChoiceCount count={counts ? (counts[option.value] ?? 0) : null} />
         </ListboxItem>
       ))}
     </Listbox>
@@ -148,10 +123,6 @@ function ChoiceSearch({ field, text, onTextChange }: ChoiceSearchProps) {
   );
 }
 
-interface ChoiceListProps extends ListProps {
-  counts: Record<string, number> | null;
-}
-
 function listMatched(
   { field, values }: ListProps,
   all: FieldOption[],
@@ -168,7 +139,25 @@ function listMatched(
   );
 }
 
-function ChoiceList(props: ChoiceListProps) {
+function ChoiceClear({ field, values, disabled, onValuesChange }: ListProps) {
+  const format = useFormat();
+  if (values.length === 0) {
+    return null;
+  }
+  return (
+    <Button
+      className="qg-choices-clear"
+      aria-label={format("clear-filter", { label: field.label })}
+      disabled={disabled}
+      data-filter={`${field.key}.clear`}
+      onClick={() => onValuesChange([])}
+    >
+      <bdi>{format("choices-clear")}</bdi>
+    </Button>
+  );
+}
+
+export function ChoiceEditor(props: ListProps) {
   const { field, blank = false } = props;
   const format = useFormat();
   const [text, setText] = useState("");
@@ -178,29 +167,9 @@ function ChoiceList(props: ChoiceListProps) {
     <div className="qg-choices">
       <ChoiceSearch field={field} text={text} onTextChange={setText} />
       <ChoiceItems {...props} items={items} />
+      <ChoiceClear {...props} />
     </div>
   );
-}
-
-function CountedChoiceList(props: ListProps) {
-  const facets = useFacetState(props.field.key);
-  const refused = useRowsRefused();
-  const shown = facets.loaded && !refused;
-  const counts = Object.fromEntries(
-    facets.result
-      .filter((item) => item.field === props.field.key)
-      .map((item) => [item.value ?? BLANK_CHOICE, item.count]),
-  );
-  return <ChoiceList {...props} counts={shown ? counts : null} />;
-}
-
-// A list field's values are never counted, so only a field the facet function can count asks for its counts.
-export function ChoiceEditor(props: ListProps) {
-  const { facets } = useFeatures();
-  if (facets && isCountedFacetField(props.field)) {
-    return <CountedChoiceList {...props} />;
-  }
-  return <ChoiceList {...props} counts={null} />;
 }
 
 export function ToggleEditor({
@@ -376,37 +345,47 @@ export function SliderEditor({
   );
 }
 
-interface DatePresetsProps extends EditorProps {
+interface PeriodListProps extends EditorProps {
+  periods: Period[];
+}
+
+interface DatePeriodsProps extends PeriodListProps {
   between: FilterOp | null;
 }
 
-function PresetList({ field, filter, disabled, onFilterChange }: EditorProps) {
+function PeriodList({
+  field,
+  filter,
+  periods,
+  disabled,
+  onFilterChange,
+}: PeriodListProps) {
   const format = useFormat();
-  const current = filter && "preset" in filter ? filter.preset : null;
+  const current = filter && "period" in filter ? filter.period : null;
   return (
     <Listbox
       deselectable
-      className="qg-presets"
-      aria-label={format("preset-field", { label: field.label })}
+      className="qg-periods"
+      aria-label={format("period-field", { label: field.label })}
       value={current}
       disabled={disabled}
-      data-filter={`${field.key}.preset`}
-      onValueChange={(next: string | null) =>
+      data-filter={`${field.key}.period`}
+      onValueChange={(next: unknown) =>
         onFilterChange(
-          next !== null && isDatePreset(next)
-            ? { field: field.key, op: "in_period", preset: next }
+          typeof next === "string"
+            ? { field: field.key, op: "in_period", period: next }
             : null,
         )
       }
     >
-      {DATE_PRESETS.map((preset) => (
+      {periods.map((period) => (
         <ListboxItem
-          key={preset}
-          value={preset}
-          className="qg-preset"
-          data-option={preset}
+          key={period.key}
+          value={period.key}
+          className="qg-period"
+          data-option={period.key}
         >
-          <bdi>{format(`date-presets.${preset}`)}</bdi>
+          <bdi>{formatPeriod(format, period.key)}</bdi>
           <ListboxItemIndicator>
             <CheckIcon size={12} />
           </ListboxItemIndicator>
@@ -431,13 +410,13 @@ function BetweenDates(props: BetweenDatesProps) {
   );
 }
 
-export function DatePresets({ between, ...props }: DatePresetsProps) {
+export function DatePeriods({ between, ...props }: DatePeriodsProps) {
   if (between === null) {
-    return <PresetList {...props} />;
+    return <PeriodList {...props} />;
   }
   return (
     <div className="qg-date-filter">
-      <PresetList {...props} />
+      <PeriodList {...props} />
       <BetweenDates {...props} op={between} />
     </div>
   );

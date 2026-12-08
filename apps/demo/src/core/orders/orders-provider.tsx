@@ -31,15 +31,24 @@ function createOrdersFunctions() {
         value: "value",
         label: "label",
       },
+      assignee: {
+        relation: "order_assignees",
+        value: "value",
+        label: "label",
+      },
     },
   });
 }
 
 interface OrdersQueryProviderProps {
+  queryString: string;
   children: ReactNode;
 }
 
-export function OrdersQueryProvider({ children }: OrdersQueryProviderProps) {
+export function OrdersQueryProvider({
+  queryString,
+  children,
+}: OrdersQueryProviderProps) {
   const [server] = useState(createOrdersFunctions);
   return (
     <FilterGridProvider
@@ -48,6 +57,7 @@ export function OrdersQueryProvider({ children }: OrdersQueryProviderProps) {
       messages={ORDER_MESSAGES}
       def={ORDERS_GRID_DEF}
       server={server}
+      queryString={queryString}
     >
       {children}
     </FilterGridProvider>

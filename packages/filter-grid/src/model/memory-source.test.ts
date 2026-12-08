@@ -137,36 +137,6 @@ describe("the in-memory source", () => {
     ]);
   });
 
-  test("facet counts follow the other filters, not the facet itself, and count only the named fields", async () => {
-    const facets = await source.fetchFacets(
-      {
-        ...BASE,
-        filters: [
-          { field: "status", op: "in", values: ["done"] },
-          { field: "region", op: "in", values: ["north"] },
-        ],
-      },
-      ["status"],
-      signal,
-    );
-    expect(facets.every((facet) => facet.field === "status")).toBe(true);
-    expect(
-      Object.fromEntries(
-        facets
-          .filter((facet) => facet.field === "status")
-          .map((facet) => [facet.value, facet.count]),
-      ),
-    ).toEqual({ done: 10, open: 10 });
-    const done = facets.find((facet) => facet.value === "done");
-    const rows = ROWS.filter(
-      (row) => row.status === "done" && row.region === "north",
-    );
-    expect(done?.sums).toEqual({
-      total: rows.reduce((sum, row) => sum + Number(row.total), 0),
-      number: rows.reduce((sum, row) => sum + Number(row.number), 0),
-    });
-  });
-
   test("several values of one field match any of them", async () => {
     const either = await source.fetchCount(
       {
@@ -179,60 +149,6 @@ describe("the in-memory source", () => {
       signal,
     );
     expect(either).toBe(20);
-    const facets = await source.fetchFacets(
-      {
-        ...BASE,
-        filters: [{ field: "status", op: "in", values: ["open", "done"] }],
-      },
-      ["status"],
-      signal,
-    );
-    expect(
-      facets
-        .filter((facet) => facet.field === "status")
-        .reduce((sum, facet) => sum + facet.count, 0),
-    ).toBe(40);
-  });
-
-  test("each field with options gets its own counts, following the others' filters", async () => {
-    const both = createMemoryDataSource(TEST_DEF, ROWS);
-    const facets = await both.fetchFacets(
-      {
-        ...BASE,
-        filters: [
-          { field: "status", op: "in", values: ["done"] },
-          { field: "region", op: "in", values: ["north"] },
-        ],
-      },
-      ["region", "status"],
-      signal,
-    );
-    const countOf = (field: string, value: string) =>
-      ROWS.filter(
-        (row) =>
-          row[field] === value &&
-          (field === "status" ? row.region === "north" : row.status === "done"),
-      ).length;
-    expect(
-      facets.map((facet) => [facet.field, facet.value, facet.count]).sort(),
-    ).toEqual(
-      [
-        ["region", "north", countOf("region", "north")],
-        ["region", "south", countOf("region", "south")],
-        ["status", "done", countOf("status", "done")],
-        ["status", "open", countOf("status", "open")],
-      ].filter(([, , count]) => count !== 0),
-    );
-    expect(
-      await createMemoryDataSource(
-        {
-          ...TEST_DEF,
-          fields: TEST_DEF.fields.filter((field) => !field.options),
-          groups: [],
-        },
-        ROWS,
-      ).fetchFacets(BASE, [], signal),
-    ).toEqual([]);
   });
 
   test("a grid without totals answers none", async () => {
@@ -397,11 +313,12 @@ describe("the memory grid functions", () => {
       },
     });
     const filters: Filter[] = [
-      { field: "status", op: "none_of", values: ["open"] },
+      { field: "created_at", op: "in_period", period: "today" },
     ];
-    const page = await grid.fetchPage({ ...BASE, filters }, 50, signal);
-    expect(seen).toEqual([[{ field: "status", op: "in", values: ["done"] }]]);
-    expect(page.rows.every((row) => row.status === "done")).toBe(true);
+    await grid.fetchPage({ ...BASE, filters }, 50, signal);
+    expect(seen.map((list) => list.map((filter) => filter.op))).toEqual([
+      ["between"],
+    ]);
   });
 
   test("an export past the ceiling is refused with it, and one at the ceiling is sent", async () => {

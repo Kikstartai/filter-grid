@@ -7,10 +7,13 @@ import {
   type BaseFieldDef,
   type BaseGridDef,
 } from "./grid-def.ts";
-import { listGridFilters, listSortableFields } from "./grid-filters.ts";
+import {
+  listFilterDefOps,
+  listGridFilters,
+  listSortableFields,
+} from "./grid-filters.ts";
 import {
   isLiteralOp,
-  listFieldOps,
   resolveFilterType,
   resolveGroupOp,
   type FilterOp,
@@ -101,18 +104,25 @@ function listThenByFields(def: BaseGridDef): string[] {
   return listSortFields(def).filter((field) => field !== reorder);
 }
 
+// A source answers a period as the between the browser resolves it to.
+// A period, and on or before a day of a datetime, reach a source as a between.
+function listSourceOps(field: BaseFieldDef, ops: FilterOp[]): FilterOp[] {
+  const own = ops.filter((op) => !isLiteralOp(field, op));
+  const rewritten =
+    ops.some((op) => isLiteralOp(field, op)) ||
+    (field.type === "datetime" && own.includes("lte"));
+  return rewritten && !own.includes("between") ? [...own, "between"] : own;
+}
+
 function listGridFilterOps(def: BaseGridDef): Record<string, FilterOp[]> {
   return Object.fromEntries(
-    listGridFilters(def)
-      .flatMap((filter) => getField(def, filter.field) ?? [])
-      .map(
-        (field) =>
-          [
-            field.key,
-            listFieldOps(field).filter((op) => !isLiteralOp(field, op)),
-          ] as const,
-      )
-      .filter(([, ops]) => ops.length > 0),
+    listGridFilters(def).flatMap((filter) => {
+      const field = getField(def, filter.field);
+      const ops = field
+        ? listSourceOps(field, listFilterDefOps(field, filter))
+        : [];
+      return ops.length > 0 ? [[filter.field, ops] as const] : [];
+    }),
   );
 }
 
@@ -133,10 +143,15 @@ function listGroupableFields<F extends BaseFieldDef>(def: BaseGridDef<F>): F[] {
   });
 }
 
+// A list field's blank group is the list holding blank; any other field's is the blank operator.
 function listGroupOps(field: BaseFieldDef): FilterOp[] {
-  return field.nullable
-    ? [resolveGroupOp(field), "blank"]
-    : [resolveGroupOp(field)];
+  const op = resolveGroupOp(field);
+  return field.nullable && op !== "in" ? [op, "blank"] : [op];
+}
+
+export function listFieldGroupOps(def: BaseGridDef, key: string): FilterOp[] {
+  const field = listGroupableFields(def).find((item) => item.key === key);
+  return field ? listGroupOps(field) : [];
 }
 
 function hasFilterOps(

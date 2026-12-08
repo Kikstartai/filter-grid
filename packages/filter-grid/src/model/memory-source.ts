@@ -31,15 +31,12 @@ import { SourceError, type Problem } from "./problems.ts";
 import {
   buildCountQuery,
   buildExportQuery,
-  buildFacetsQuery,
   buildGroupsQuery,
   buildLaneCountsQuery,
   buildLaneRowsQuery,
   buildOptionsQuery,
   buildRowsQuery,
   buildTotalsQuery,
-  compareBuckets,
-  listFacetQueryFields,
   selectOptions,
   createOptionTest,
   toBucketValue,
@@ -112,13 +109,6 @@ function sumRows(fields: string[], rows: GridRow[]): DecimalSums {
     addToSums(sums, fields, row);
   }
   return sums;
-}
-
-interface FacetTally {
-  field: string;
-  value: string;
-  count: number;
-  sums: DecimalSums;
 }
 
 function readGroupCell(key: BucketKey, row: GridRow) {
@@ -336,26 +326,6 @@ function createRowsFunctions(
         found.length,
       );
     },
-    facets: async ({ fields, ...query }) =>
-      listFacetQueryFields(def, fields).flatMap((key) => {
-        const faceted = buildFacetsQuery(def, query, key);
-        const tallies = new Map<string, FacetTally>();
-        for (const row of keep(faceted.where)) {
-          const value = toBucketValue(faceted.field, row[key]);
-          const tally = tallies.get(value) ?? {
-            field: key,
-            value,
-            count: 0,
-            sums: emptySums(faceted.sums),
-          };
-          tally.count += 1;
-          addToSums(tally.sums, faceted.sums, row);
-          tallies.set(value, tally);
-        }
-        return [...tallies.values()]
-          .sort(compareBuckets(faceted.order, getField(def, key)))
-          .map((tally) => ({ ...tally, sums: toSumNumbers(tally.sums) }));
-      }),
     options: async (key, search) => {
       const asked = buildOptionsQuery(def, key, search);
       return selectOptions(asked, asked.fixed ?? listRowOptions(asked, rows));
@@ -440,7 +410,6 @@ function createPendingFunctions(
     laneCounts: async (...args) => (await ready).laneCounts(...args),
     laneRows: async (...args) => (await ready).laneRows(...args),
     totals: async (...args) => (await ready).totals(...args),
-    facets: async (...args) => (await ready).facets(...args),
     options: async (...args) => (await ready).options(...args),
     groups: async (...args) => (await ready).groups(...args),
     export: async (...args) => (await ready).export(...args),

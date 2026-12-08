@@ -1,4 +1,3 @@
-import type { DatePreset } from "./date-presets.ts";
 import { fromDayBound } from "./filter-values.ts";
 import {
   getField,
@@ -29,7 +28,7 @@ export interface FieldChip {
   field: string;
   op: FilterOp;
   operands: (string | null)[];
-  preset: DatePreset | null;
+  period: string | null;
   values: ChipValue[];
   clear: QueryAction;
 }
@@ -124,7 +123,7 @@ function fieldChip(
     operands: listOperands(filter).map((operand) =>
       operand === null ? null : formatOperand(format, field, operand),
     ),
-    preset: "preset" in filter ? filter.preset : null,
+    period: "period" in filter ? filter.period : null,
     values:
       "values" in filter
         ? filter.values.map((value) => ({

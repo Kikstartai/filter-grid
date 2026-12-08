@@ -215,11 +215,7 @@ test.describe("selection for bulk actions", () => {
     await expect(note(page)).toHaveText(
       'Bulk action on every row matching "f.region.in=gauteng"',
     );
-    await expect(bar).toBeHidden();
-    await expect(page.locator("[data-status=selected]")).toHaveAttribute(
-      "data-value",
-      "0",
-    );
+    await expect(matching).toBeVisible();
     expect(counted).toEqual([]);
   });
 
@@ -269,6 +265,9 @@ test.describe("selection for bulk actions", () => {
     await expect(page.locator("[data-select-matching]")).toHaveCount(0);
     await page.locator("[data-bulk-action]").click();
     await expect(note(page)).toHaveText("Bulk action on 400 rows by id");
+    await expect(page.locator("[data-selection=rows]")).toHaveText(
+      "400 selected",
+    );
   });
 });
 
@@ -432,7 +431,7 @@ test.describe("header menu, row context menu, cell tooltips and add filter", () 
     await expect(tooltip).toHaveText(full);
   });
 
-  test("Add filter shows a parked filter, and its ✕ hides it and clears its filter", async ({
+  test("Add filter shows a hidden filter, and its ✕ hides it and clears its filter", async ({
     page,
   }) => {
     await openGrid(page, "/orders?f.status_code.in=paid");
@@ -440,21 +439,21 @@ test.describe("header menu, row context menu, cell tooltips and add filter", () 
     const pill = (field: string) =>
       pills(page).locator(`[data-pill="${field}"]`);
     await expect(pill("status_code")).toBeVisible();
-    await expect(pill("item_count")).toHaveCount(0);
+    await expect(pill("total")).toHaveCount(0);
     await trigger.click();
-    await page.locator('[data-add-filter="item_count"]').click();
-    await expect(pill("item_count")).toBeVisible();
+    await page.locator('[data-add-filter="total"]').click();
+    await expect(pill("total")).toBeVisible();
     await expect(page.locator("[data-part=add-filter-menu]")).toBeHidden();
-    await filterPanel(page).locator('[data-filter="item_count.min"]').click();
+    await filterPanel(page).locator('[data-filter="total.min"]').click();
     await page.keyboard.type("5");
-    await expect(page).toHaveURL(/f\.item_count\.between=5\.\./);
+    await expect(page).toHaveURL(/f\.total\.between=500\.\./);
     await closeFilter(page);
-    await pills(page).locator('[data-pill-remove="item_count"]').click();
-    await expect(page).not.toHaveURL(/f\.item_count/);
-    await expect(pill("item_count")).toHaveCount(0);
+    await pills(page).locator('[data-pill-remove="total"]').click();
+    await expect(page).not.toHaveURL(/f\.total/);
+    await expect(pill("total")).toHaveCount(0);
     await pills(page).locator('[data-pill-remove="status_code"]').click();
     await expect(page).not.toHaveURL(/f\.status_code/);
-    await expect(pill("status_code")).toHaveText("Status");
+    await expect(pill("status_code")).toHaveCount(0);
   });
 });
 
@@ -587,23 +586,6 @@ test.describe("ready-made cells", () => {
 });
 
 test.describe("the memory grid", () => {
-  test("the labels facet filters by a label and counts none", async ({
-    page,
-  }) => {
-    await openGrid(page, "/memory");
-    const labels = page.locator('[data-part=facet-panel][aria-label="Labels"]');
-    await expect(labels.locator("[data-facet-count]").first()).toHaveText("");
-    await expect(labels).toContainText(
-      "This grid does not count these values.",
-    );
-    await labels.locator('[data-facet="bug"]').click();
-    await expect(page).toHaveURL(/f\.labels\.in=bug/);
-    await expect(labels.locator('[data-facet="bug"]')).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-  });
-
   test("?edit on a grid with no editable fields opens no Edit mode", async ({
     page,
   }) => {

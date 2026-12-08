@@ -1,13 +1,15 @@
 import Link from "next/link";
 import { Suspense } from "react";
 
-import { listGridCapabilities } from "@kikstart/filter-grid";
+import { listGridCapabilities, type BaseGridDef } from "@kikstart/filter-grid";
 
+import { toQueryString, type SearchParams } from "@/lib/query-string";
 import { ByKikstart, SiteBrand } from "@/lib/site-brand";
+import { SkeletonHead, WorkspaceHead } from "@/lib/workspace-head";
 import { WorkspaceParts } from "@/lib/workspace-parts";
 import { WorkspaceSkeleton } from "@/lib/workspace-skeleton";
 
-import { TASK_FACET_FIELDS, TASKS_GRID_DEF } from "../../tasks/tasks-grid-def";
+import { TASKS_GRID_DEF } from "../../tasks/tasks-grid-def";
 import {
   LANGUAGES,
   listLayouts,
@@ -22,9 +24,37 @@ import { LocalizedLayouts } from "./localized-layouts";
 
 interface LocalizedWorkspaceProps {
   language: Language;
+  searchParams: Promise<SearchParams>;
 }
 
-function LanguageNav({ language }: LocalizedWorkspaceProps) {
+interface LocalizedGridProps extends LocalizedWorkspaceProps {
+  def: BaseGridDef;
+}
+
+async function LocalizedGrid({
+  language,
+  searchParams,
+  def,
+}: LocalizedGridProps) {
+  return (
+    <LocalizedQueryProvider
+      key={language.code}
+      language={language}
+      def={def}
+      queryString={toQueryString(await searchParams)}
+    >
+      <WorkspaceHead title={language.title}>
+        <LanguageNav language={language} />
+      </WorkspaceHead>
+      <p className="workspace-note">{language.note}</p>
+      <WorkspaceParts layouts={listLayouts(language)}>
+        <LocalizedLayouts def={def} />
+      </WorkspaceParts>
+    </LocalizedQueryProvider>
+  );
+}
+
+function LanguageNav({ language }: { language: Language }) {
   return (
     <nav className="language-nav" aria-label={language.languagesLabel}>
       {LANGUAGES.map((item) => (
@@ -55,7 +85,10 @@ export function LocalizedSkeleton() {
   );
 }
 
-export function LocalizedWorkspace({ language }: LocalizedWorkspaceProps) {
+export function LocalizedWorkspace({
+  language,
+  searchParams,
+}: LocalizedWorkspaceProps) {
   const def = localizeTasksDef(language);
   return (
     <div
@@ -64,29 +97,26 @@ export function LocalizedWorkspace({ language }: LocalizedWorkspaceProps) {
       data-source="memory"
       data-language={language.code}
     >
-      <header className="workspace-head">
-        <SiteBrand />
-        <h1>{language.title}</h1>
-        <LanguageNav language={language} />
-      </header>
-      <p className="workspace-note">{language.note}</p>
       <LocalizedDocument language={language}>
         <Suspense
           fallback={
-            <WorkspaceSkeleton
-              def={def}
-              capabilities={listGridCapabilities(def, true)}
-            />
+            <>
+              <SkeletonHead title={language.title}>
+                <LanguageNav language={language} />
+              </SkeletonHead>
+              <p className="workspace-note">{language.note}</p>
+              <WorkspaceSkeleton
+                def={def}
+                capabilities={listGridCapabilities(def, true)}
+              />
+            </>
           }
         >
-          <LocalizedQueryProvider key={language.code} language={language}>
-            <WorkspaceParts
-              facetFields={TASK_FACET_FIELDS}
-              layouts={listLayouts(language)}
-            >
-              <LocalizedLayouts def={def} />
-            </WorkspaceParts>
-          </LocalizedQueryProvider>
+          <LocalizedGrid
+            language={language}
+            searchParams={searchParams}
+            def={def}
+          />
         </Suspense>
       </LocalizedDocument>
       <footer className="workspace-foot">

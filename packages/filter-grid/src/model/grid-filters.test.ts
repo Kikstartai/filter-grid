@@ -20,7 +20,7 @@ const MARKED: BaseGridDef = {
   filters: [
     "region",
     "gone",
-    { field: "status", label: "State", parked: true },
+    { field: "status", label: "State", shown: true },
     "region",
   ],
 };
@@ -59,14 +59,16 @@ describe("the def's filters", () => {
       {
         field: "region",
         label: "Region",
-        parked: false,
+        shown: false,
+        periods: [],
         required: false,
         initialValues: [],
       },
       {
         field: "status",
         label: "State",
-        parked: true,
+        shown: true,
+        periods: [],
         required: false,
         initialValues: [],
       },

@@ -1,14 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { Client } from "pg";
 
-import type { FacetCount, PageResult, Problem } from "@kikstart/filter-grid";
+import type { PageResult, Problem } from "@kikstart/filter-grid";
 
-import { GET as getFacets } from "../src/app/api/storefront/facets/route";
 import { GET as getRow } from "../src/app/api/storefront/row/route";
 import { GET as getRows } from "../src/app/api/storefront/rows/route";
 import { STOREFRONT_PAGE_SIZE } from "../src/core/storefront/storefront-grid-def";
 
-const ROUTES = { rows: getRows, facets: getFacets, row: getRow };
+const ROUTES = { rows: getRows, row: getRow };
 
 async function getStorefront(
   read: keyof typeof ROUTES,
@@ -48,19 +47,6 @@ describe("GET /api/storefront", () => {
       (body as PageResult).rows.map((row) => row.category),
     );
     expect(categories).toEqual(new Set(["lighting"]));
-  });
-
-  test("facets answers a count for each category", async () => {
-    const { status, body } = await getStorefront("facets", "facet=category");
-    expect(status).toBe(200);
-    const values = (body as FacetCount[]).map((facet) => facet.value).sort();
-    expect(values).toEqual([
-      "decor",
-      "furniture",
-      "kitchen",
-      "lighting",
-      "textiles",
-    ]);
   });
 
   test("a query the storefront cannot run answers 400 with a problem", async () => {
@@ -122,6 +108,7 @@ describe("the grid_reader role", () => {
       expect(catalog.rows[0].n).toBeGreaterThan(0);
       for (const relation of [
         "orders_grid",
+        "order_assignees",
         "order_customers",
         "order_status_transitions",
         "conformance_rows",
@@ -153,6 +140,7 @@ describe("the anonymous role", () => {
       expect(readable.rows.map((row) => row.relname)).toEqual([
         "conformance_group_rows",
         "conformance_rows",
+        "order_assignees",
         "order_customers",
         "order_status_transitions",
         "order_statuses",

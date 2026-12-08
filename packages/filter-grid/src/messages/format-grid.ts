@@ -46,6 +46,13 @@ export function formatOpLabel(
   return label === key ? op : label;
 }
 
+// A period the messages do not name reads as its key.
+export function formatPeriod(format: Format, period: string): string {
+  const key = `periods.${period}` as const;
+  const label = format(key);
+  return label === key ? period : label;
+}
+
 export function formatBoolean(format: Format, value: GridValue): string {
   return format(
     value === true || value === "true" ? "boolean-true" : "boolean-false",
@@ -190,7 +197,7 @@ function formatFieldChip(
         label,
         op,
         opCode,
-        value: chip.preset ? format(`date-presets.${chip.preset}`) : "",
+        value: chip.period ? formatPeriod(format, chip.period) : "",
       });
     case "value":
       return format("chip-one", { label, op, opCode, value: first ?? "" });
@@ -319,7 +326,7 @@ function formatPillValue(
         }),
       });
     case "period":
-      return chip.preset ? format(`date-presets.${chip.preset}`) : op;
+      return chip.period ? formatPeriod(format, chip.period) : op;
     case "value":
       return format("pill-one", { opCode, op, value: min ?? "" });
   }

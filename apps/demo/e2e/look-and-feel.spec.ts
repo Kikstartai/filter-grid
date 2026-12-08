@@ -5,6 +5,7 @@ import {
   expectCount,
   filterPanel,
   groupButton,
+  openFilter,
   openGrid,
   ORDERS_ROWS_PATH,
   pills,
@@ -24,10 +25,8 @@ test.describe("the pill bar", () => {
     page,
   }) => {
     await openGrid(page, "/orders");
-    await expect(pill(page, "status_code")).toHaveText("Status");
-    await pill(page, "status_code").click();
-    const panel = filterPanel(page);
-    await expect(panel).toBeVisible();
+    await expect(pill(page, "status_code")).toHaveCount(0);
+    const panel = await openFilter(page, "status_code");
     await panel.locator('[data-option="paid"]').click();
     await panel.locator('[data-option="shipped"]').click();
     await expect(page).toHaveURL(
@@ -42,21 +41,21 @@ test.describe("the pill bar", () => {
     ).toHaveAttribute("data-active", "");
   });
 
-  test("journey 2: F adds a parked filter, a typed value makes it active, and Clear all leaves the sort as it was", async ({
+  test("journey 2: F adds a hidden filter, a typed value makes it active, and Clear all leaves the sort as it was", async ({
     page,
   }) => {
     await openGrid(page, "/orders?f.status_code.in=paid");
     const sortText = await sortButton(page).textContent();
     await page.getByRole("heading", { name: "Orders" }).click();
     await page.keyboard.press("f");
-    await page.locator('[data-add-filter="item_count"]').click();
+    await page.locator('[data-add-filter="total"]').click();
     const panel = filterPanel(page);
     await expect(panel).toBeVisible();
-    await panel.locator('[data-filter="item_count.min"]').click();
+    await panel.locator('[data-filter="total.min"]').click();
     await page.keyboard.type("5");
-    await expect(page).toHaveURL(/f\.item_count\.between=5\.\./);
+    await expect(page).toHaveURL(/f\.total\.between=500\.\./);
     await page.keyboard.press("Escape");
-    await expect(pill(page, "item_count")).toHaveText("Items: from 5");
+    await expect(pill(page, "total")).toHaveText(/^Total: from R\s5,00$/);
     await pills(page).locator("[data-pills-clear]").click();
     await expect(page).not.toHaveURL(/f\./);
     await expect(sortButton(page)).toHaveText(sortText ?? "");
@@ -82,30 +81,32 @@ test.describe("the pill bar", () => {
     await expect(filterPanel(page)).toHaveCount(0);
     await pills(page).locator('[data-pill-remove="region"]').click();
     await expect(page).not.toHaveURL(/f\.region/);
-    await expect(pill(page, "region")).toHaveText("Region");
+    await expect(pill(page, "region")).toHaveCount(0);
   });
 
-  test("journey 6: keyboard only, Tab to a pill, Enter, arrow through the list, Space, Escape", async ({
+  test("journey 6: keyboard only, Tab to Add filter, Enter on Status lands in the list, arrow, Space, Escape", async ({
     page,
   }) => {
     await openGrid(page, "/orders");
+    const trigger = pills(page).locator("[data-part=add-filter-trigger]");
     await page.locator("[data-part=filter-bar] [data-filter=search]").click();
     for (let step = 0; step < 6; step++) {
       if (
-        await pill(page, "status_code").evaluate(
-          (element) => element === document.activeElement,
-        )
+        await trigger.evaluate((element) => element === document.activeElement)
       ) {
         break;
       }
       await page.keyboard.press("Tab");
     }
-    await expect(pill(page, "status_code")).toBeFocused();
+    await expect(trigger).toBeFocused();
     await page.keyboard.press("Enter");
+    await expect(page.locator('[data-add-filter="status_code"]')).toBeFocused();
+    await page.keyboard.press("Enter");
+
     const list = filterPanel(page).locator('[data-filter="status_code"]');
     await expect(list).toBeVisible();
-    await page.keyboard.press("Tab");
     await expect(list.locator('[data-option="completed"]')).toBeFocused();
+
     await page.keyboard.press("ArrowDown");
     await expect(list.locator('[data-option="shipped"]')).toBeFocused();
     await page.keyboard.press("Space");
@@ -321,8 +322,7 @@ test.describe("the operator sits in the header corner", () => {
     page,
   }) => {
     await openGrid(page, "/orders");
-    await pill(page, "status_code").click();
-    const panel = filterPanel(page);
+    const panel = await openFilter(page, "created_at");
     const head = panel.locator("[data-filter-head]");
     await expect(head.locator(".qg-popover-title")).toBeVisible();
     await expect(head.locator(".qg-op")).toBeVisible();
@@ -335,27 +335,33 @@ test.describe("the operator sits in the header corner", () => {
     ).toBeLessThan(4);
     await expect(
       panel.locator(".qg-filter-body").locator(firstFocusable).first(),
-    ).toHaveAttribute("data-option", "completed");
+    ).toHaveAttribute("data-option", "today");
   });
 
   test("a sidebar section puts the operator beside its label, and its body starts with the values", async ({
     page,
   }) => {
-    await page.goto("/storefront");
-    const section = page.locator('[data-section="category"]');
+    await openGrid(page, "/rtl");
+    await page
+      .locator("[data-part=filter-sidebar]:visible [data-part=sidebar-add]")
+      .click();
+    await page.locator('[data-add-filter="created_at"]').click();
+    const section = page.locator(
+      '[data-part=filter-sidebar]:visible [data-section="created_at"]',
+    );
     const head = section.locator("[data-filter-head]");
     await expect(head.locator("[data-section-toggle]")).toBeVisible();
     await expect(head.locator(".qg-op")).toBeVisible();
     expect(
       await sameRow(
         page,
-        '[data-section="category"] [data-section-toggle]',
-        '[data-section="category"] .qg-op',
+        '[data-part=filter-sidebar]:visible [data-section="created_at"] [data-section-toggle]',
+        '[data-part=filter-sidebar]:visible [data-section="created_at"] .qg-op',
       ),
     ).toBeLessThan(4);
     await expect(
       section.locator(".qg-filter-body").locator(firstFocusable).first(),
-    ).toHaveAttribute("data-option", "lighting");
+    ).toHaveAttribute("data-option", "today");
   });
 });
 
@@ -364,6 +370,8 @@ test.describe("a switch section", () => {
     page,
   }) => {
     await page.goto("/storefront");
+    await page.locator("[data-part=sidebar-add]:visible").click();
+    await page.locator('[data-add-filter="in_stock"]').click();
     const section = page.locator('[data-section="in_stock"]');
     await expect(
       section.getByText("In stock only", { exact: true }),
@@ -377,9 +385,12 @@ test.describe("a switch section", () => {
     page,
   }) => {
     await page.goto("/storefront");
+    await page.locator("[data-part=sidebar-add]:visible").click();
+    await page.locator('[data-add-filter="in_stock"]').click();
     const section = page.locator(
       '[data-part=filter-sidebar]:visible [data-section="in_stock"]',
     );
+
     await expect(section.locator("[data-section-toggle]")).toHaveCount(0);
     await section.getByText("In stock only", { exact: true }).click();
     await expect(page).toHaveURL(/f\.in_stock\.in=true/);

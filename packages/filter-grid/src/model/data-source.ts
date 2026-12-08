@@ -6,7 +6,6 @@ import { CSV_BOM, type ExportRequest } from "./csv.ts";
 import type { CellEdit, SaveEditsResult } from "./edits.ts";
 import {
   getField,
-  listCountedFacetFields,
   type BaseGridDef,
   type FieldOption,
   type GridRow,
@@ -31,13 +30,6 @@ export interface LaneCount {
 
 export interface LanePage extends PageResult {
   lane: string;
-}
-
-export interface FacetCount {
-  field: string;
-  value: string;
-  count: number;
-  sums?: Record<string, number>;
 }
 
 export interface TotalAvailable {
@@ -84,10 +76,6 @@ export interface LaneRowsInput extends QueryState {
   limit: number;
 }
 
-export interface FacetsInput extends QueryState {
-  fields: string[];
-}
-
 export interface ExportInput extends QueryState {
   columns: string[] | null;
 }
@@ -104,7 +92,6 @@ export interface GridFunctions {
   ) => Answer<LaneCount[]>;
   laneRows?: (query: LaneRowsInput, signal: AbortSignal) => Answer<LanePage[]>;
   totals?: (query: QueryState, signal: AbortSignal) => Answer<TotalResult[]>;
-  facets?: (query: FacetsInput, signal: AbortSignal) => Answer<FacetCount[]>;
   options?: (
     field: string,
     search: OptionSearch,
@@ -128,7 +115,6 @@ export const GRID_FEATURES: readonly GridFeature[] = [
   "laneCounts",
   "laneRows",
   "totals",
-  "facets",
   "options",
   "groups",
   "export",
@@ -167,11 +153,6 @@ export interface DataSource {
     query: QueryState,
     signal: AbortSignal,
   ) => Promise<TotalResult[]>;
-  fetchFacets: (
-    query: QueryState,
-    fields: string[],
-    signal: AbortSignal,
-  ) => Promise<FacetCount[]>;
   fetchOptions: (
     field: string,
     search: OptionSearch,
@@ -245,8 +226,7 @@ export function createGridSource(
   const features = Object.fromEntries(
     GRID_FEATURES.map((feature) => [feature, functions[feature] !== undefined]),
   ) as GridFeatures;
-  features.facets &&= listCountedFacetFields(def).length > 0;
-  const { row, count, laneCounts, laneRows, totals, facets, options, groups } =
+  const { row, count, laneCounts, laneRows, totals, options, groups } =
     functions;
   const { transitions } = functions;
   const { saveEdits, changeLane, reorderRow } = functions;
@@ -291,10 +271,6 @@ export function createGridSource(
           : missing("laneRows"),
       fetchTotals: (query, signal) =>
         totals ? answer(totals(query, signal)) : missing("totals"),
-      fetchFacets: (query, fields, signal) =>
-        facets
-          ? answer(facets({ ...query, fields }, signal))
-          : missing("facets"),
       fetchOptions: (field, search, signal) =>
         options ? answer(options(field, search, signal)) : missing("options"),
       fetchGroups: (query, signal) =>

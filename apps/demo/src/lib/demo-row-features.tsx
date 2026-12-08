@@ -7,7 +7,6 @@ import {
   type BaseGridDef,
 } from "@kikstart/filter-grid";
 import {
-  useFilterGridActions,
   useRowSelection,
   type RowSelection,
 } from "@kikstart/filter-grid-react";
@@ -21,7 +20,8 @@ interface BulkActionProps {
 
 function describeSelection(def: BaseGridDef, selection: RowSelection): string {
   if (selection.type === "rows") {
-    return `Bulk action on ${selection.ids.length} rows by id`;
+    const count = selection.ids.length;
+    return `Bulk action on ${count} ${count === 1 ? "row" : "rows"} by id`;
   }
   if (selection.type === "matching") {
     const filters = encodeQuery(def, selection.query).toString();
@@ -32,15 +32,11 @@ function describeSelection(def: BaseGridDef, selection: RowSelection): string {
 
 function BulkAction({ def, onDone }: BulkActionProps) {
   const selection = useRowSelection();
-  const { clearSelection } = useFilterGridActions();
   return (
     <Button
       data-bulk-action
       data-selection-type={selection.type}
-      onClick={() => {
-        onDone(describeSelection(def, selection));
-        clearSelection();
-      }}
+      onClick={() => onDone(describeSelection(def, selection))}
     >
       Bulk action
     </Button>

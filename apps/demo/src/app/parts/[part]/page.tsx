@@ -7,17 +7,24 @@ import {
 } from "@/core/orders/ui/orders-part";
 import { isPartName, PART_NAMES } from "@/lib/site";
 
-export const ensureStatic = "navigation";
+export const ensureStatic = "shell";
 
 export function generateStaticParams() {
   return PART_NAMES.map((part) => ({ part }));
 }
 
-export default function OrdersPartPage({ params }: PageProps<"/parts/[part]">) {
+export default function OrdersPartPage({
+  params,
+  searchParams,
+}: PageProps<"/parts/[part]">) {
   return (
     <Suspense fallback={<OrdersPartPageSkeleton />}>
       {params.then(({ part }) =>
-        isPartName(part) ? <OrdersPart part={part} /> : notFound(),
+        isPartName(part) ? (
+          <OrdersPart part={part} searchParams={searchParams} />
+        ) : (
+          notFound()
+        ),
       )}
     </Suspense>
   );

@@ -2,17 +2,21 @@ import { Suspense } from "react";
 
 import { listGridCapabilities } from "@kikstart/filter-grid";
 
-import { ByKikstart, SiteBrand } from "@/lib/site-brand";
+import { ByKikstart } from "@/lib/site-brand";
+import { SkeletonHead, WorkspaceHead } from "@/lib/workspace-head";
 import { WorkspaceParts } from "@/lib/workspace-parts";
 import { WorkspaceSkeleton } from "@/lib/workspace-skeleton";
 
-import { TASK_FACET_FIELDS, TASKS_GRID_DEF } from "../../tasks/tasks-grid-def";
+import { TASKS_GRID_DEF } from "../../tasks/tasks-grid-def";
 import { FeaturesQueryProvider, FeaturesView } from "../features-provider";
 import { FeatureGuide } from "./feature-guide";
+
+const FEATURES_TITLE = "Grid features";
 
 function FeaturesFallback() {
   return (
     <>
+      <SkeletonHead title={FEATURES_TITLE} />
       <div className="feature-guide" aria-hidden="true" />
       <WorkspaceSkeleton
         def={TASKS_GRID_DEF}
@@ -25,14 +29,11 @@ function FeaturesFallback() {
 export function FeaturesWorkspace() {
   return (
     <div className="workspace" data-source="memory">
-      <header className="workspace-head">
-        <SiteBrand />
-        <h1>Grid features</h1>
-      </header>
       <Suspense fallback={<FeaturesFallback />}>
         <FeaturesQueryProvider>
+          <WorkspaceHead title={FEATURES_TITLE} />
           <FeatureGuide />
-          <WorkspaceParts facetFields={TASK_FACET_FIELDS} phoneLayout={null}>
+          <WorkspaceParts phoneLayout={null}>
             <FeaturesView />
           </WorkspaceParts>
         </FeaturesQueryProvider>

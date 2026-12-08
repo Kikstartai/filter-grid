@@ -1,6 +1,5 @@
 import {
   buildExportQuery,
-  buildFacetsQuery,
   buildGroupsQuery,
   buildLaneCountsQuery,
   buildLaneRowsQuery,
@@ -14,7 +13,6 @@ import {
   getReorderField,
   isCombineOr,
   listAllTransitions,
-  listFacetQueryFields,
   normalizeCellEdits,
   normalizeMoveWrites,
   selectOptions,
@@ -24,11 +22,10 @@ import {
   toLaneCounts,
   toLanePages,
   toPageResult,
-  toTimeoutProblem,
+  toDatabaseProblem,
   toTotalResults,
   validateExportCount,
   type CellEdit,
-  type FacetCount,
   type FieldOption,
   type GridFunctions,
   type GridRow,
@@ -50,7 +47,6 @@ import {
   buildCountSql,
   printExportCountSql,
   printExportSql,
-  printFacetSql,
   printGroupSql,
   groupLaneRows,
   printLaneCountsSql,
@@ -182,33 +178,6 @@ export async function listGridTotals(
   );
 }
 
-export async function listFacetCounts(
-  def: SqlGridDef,
-  execute: SqlExecutor,
-  query: QueryState,
-  fields: string[],
-  signal?: AbortSignal,
-): Promise<FacetCount[]> {
-  const perField = await Promise.all(
-    listFacetQueryFields(def, fields).map(async (key) => {
-      const faceted = buildFacetsQuery(def, query, key);
-      const rows = await execute<SummedRow>(
-        printFacetSql(def, faceted),
-        signal,
-      );
-      return rows.map(
-        (row): FacetCount => ({
-          field: key,
-          value: toBucketValue(faceted.field, row.value),
-          count: Number(row.count),
-          sums: readSums(faceted.sums, row),
-        }),
-      );
-    }),
-  );
-  return perField.flat();
-}
-
 interface GroupRow extends SummedRow {
   value: string | null;
   count: number;
@@ -271,12 +240,12 @@ export interface SqlSourceOptions {
   exportCeiling?: number;
 }
 
-function withTimeoutProblem(execute: SqlExecutor): SqlExecutor {
+function withDatabaseProblem(execute: SqlExecutor): SqlExecutor {
   return async <T extends object>(sql: SqlQuery, signal?: AbortSignal) => {
     try {
       return await execute<T>(sql, signal);
     } catch (error) {
-      throw toTimeoutProblem(error, signal?.aborted ?? false) ?? error;
+      throw toDatabaseProblem(error, signal?.aborted ?? false) ?? error;
     }
   };
 }
@@ -378,7 +347,7 @@ export function createSqlSource(
   if (problem) {
     throw new SourceError(problem.code, problem.params);
   }
-  const execute = withTimeoutProblem(given);
+  const execute = withDatabaseProblem(given);
   const hasTotals = (def.totalFields ?? []).length > 0;
   return {
     rows: ({ limit, ...query }, signal) =>
@@ -401,8 +370,6 @@ export function createSqlSource(
             listGridTotals(def, execute, query, signal),
         }
       : {}),
-    facets: ({ fields, ...query }, signal) =>
-      listFacetCounts(def, execute, query, fields, signal),
     options: (field, search, signal) =>
       listGridOptions(def, execute, field, search, lookups, signal),
     groups: (query, signal) => listGridGroups(def, execute, query, signal),

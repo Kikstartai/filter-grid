@@ -1,4 +1,3 @@
-import type { DatePreset } from "./date-presets.ts";
 import type { Sort } from "./grid-def.ts";
 import {
   getFilterValueType,
@@ -25,11 +24,11 @@ export interface BetweenFilter {
   maxOpen?: true;
 }
 
-// A named date period, resolved in the browser.
+// A date period named by its key, resolved in the browser.
 export interface PeriodFilter {
   field: string;
   op: PeriodOp;
-  preset: DatePreset;
+  period: string;
 }
 
 // A set of values; null stands for blank.

@@ -4,6 +4,7 @@ import { listGridCapabilities } from "@kikstart/filter-grid";
 
 import { CountDisplay, FilterPills } from "@kikstart/filter-grid-react/ui";
 
+import { toQueryString, type SearchParams } from "@/lib/query-string";
 import { SiteBrand } from "@/lib/site-brand";
 import {
   SkeletonFilters,
@@ -37,9 +38,13 @@ function RestyledSkeleton() {
   );
 }
 
-function RestyledGrid() {
+interface RestyledWorkspaceProps {
+  searchParams: Promise<SearchParams>;
+}
+
+async function RestyledGrid({ searchParams }: RestyledWorkspaceProps) {
   return (
-    <OrdersQueryProvider>
+    <OrdersQueryProvider queryString={toQueryString(await searchParams)}>
       <div className="workspace-tools">
         <CountDisplay />
       </div>
@@ -52,12 +57,14 @@ function RestyledGrid() {
   );
 }
 
-export function RestyledWorkspace() {
+export function RestyledWorkspace({ searchParams }: RestyledWorkspaceProps) {
   return (
     <div className="restyled workspace">
       <header className="workspace-head">
         <SiteBrand />
-        <h1>Orders, restyled</h1>
+        <div className="workspace-title">
+          <h1>Orders, restyled</h1>
+        </div>
       </header>
       <p className="workspace-note">
         The same parts as the grid route. One short stylesheet repoints UI
@@ -65,7 +72,7 @@ export function RestyledWorkspace() {
         in the package changed.
       </p>
       <Suspense fallback={<RestyledSkeleton />}>
-        <RestyledGrid />
+        <RestyledGrid searchParams={searchParams} />
       </Suspense>
     </div>
   );

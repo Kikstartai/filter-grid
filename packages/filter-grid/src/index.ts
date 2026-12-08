@@ -41,8 +41,6 @@ export { mapSourceQueries, type QueryMapping } from "./model/source-queries.ts";
 export type {
   DataSource,
   ExportInput,
-  FacetCount,
-  FacetsInput,
   GridFeature,
   LaneCount,
   LaneCountsInput,
@@ -84,12 +82,16 @@ export {
   type GroupNode,
 } from "./model/groups.ts";
 export {
-  DATE_PRESETS,
-  isDatePreset,
-  resolvePresetDays,
-  type DatePreset,
-  type DayRange,
-} from "./model/date-presets.ts";
+  BUILT_IN_PERIODS,
+  listPeriods,
+  resolvePeriodDays,
+  type BuiltInPeriod,
+  type FixedPeriod,
+  type Period,
+  type PeriodDef,
+  type PeriodUnit,
+  type RelativePeriod,
+} from "./model/periods.ts";
 export {
   addDays,
   getZoneDay,
@@ -106,9 +108,6 @@ export {
   CONTROL_OPS,
   FILTER_CONTROLS,
   getLaneField,
-  isCountedFacetField,
-  listCountedFacetFields,
-  listFacetFields,
   listSearchFields,
   FIELD_KEY,
   isFieldKey,
@@ -203,9 +202,7 @@ export {
   type DataSourceCapabilities,
 } from "./model/capabilities.ts";
 export {
-  canExpandNoneOf,
   convertFilter,
-  expandNoneOf,
   fromDayBound,
   fromNumberBound,
   toNumberBound,
@@ -261,10 +258,11 @@ export { sameJson } from "./model/load.ts";
 export {
   describeProblem,
   isProblem,
+  FOREIGN_KEY_VIOLATION,
   QUERY_CANCELED,
   SourceError,
   toProblem,
-  toTimeoutProblem,
+  toDatabaseProblem,
   type Problem,
   type ProblemParams,
 } from "./model/problems.ts";
@@ -372,8 +370,6 @@ export {
 export {
   buildCountQuery,
   buildExportQuery,
-  buildFacetsQuery,
-  listFacetQueryFields,
   buildGroupsQuery,
   buildLaneCountsQuery,
   buildLaneRowsQuery,
@@ -403,7 +399,6 @@ export {
   type ValueOrder,
   type CountQuery,
   type ExportQuery,
-  type FacetsQuery,
   type GroupsQuery,
   type LaneCountsQuery,
   type LaneRowsQuery,
@@ -537,15 +532,11 @@ export {
 export { createLabelStore, type LabelStore } from "./model/label-store.ts";
 export {
   createCountStore,
-  createFacetStore,
-  sumFacetCounts,
   createTotalStore,
   reloadSummaries,
   type SummaryStores,
   type CountState,
   type CountStore,
-  type FacetState,
-  type FacetStore,
   type TotalState,
   type TotalStore,
 } from "./model/summary-stores.ts";

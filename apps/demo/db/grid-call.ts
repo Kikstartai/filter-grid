@@ -33,8 +33,6 @@ export async function callGrid(
         signal,
       ),
     "/count": () => functions.count?.(query, signal),
-    "/facets": () =>
-      functions.facets?.({ ...query, fields: params.getAll("facet") }, signal),
     "/groups": () => functions.groups?.(query, signal),
     "/export": () =>
       functions.export?.(

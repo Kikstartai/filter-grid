@@ -24,7 +24,6 @@ export {
   type DataGridRootProps,
 } from "./data-grid.tsx";
 export { ExportButton, type ExportButtonProps } from "./export-button.tsx";
-export { FacetPanel, type FacetPanelProps } from "./facet-panel.tsx";
 export {
   FieldFilter,
   type FieldFilterProps,

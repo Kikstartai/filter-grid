@@ -15,6 +15,7 @@ export {
   formatChip,
   formatLoaded,
   formatOpLabel,
+  formatPeriod,
   formatPill,
   formatReason,
   formatRows,

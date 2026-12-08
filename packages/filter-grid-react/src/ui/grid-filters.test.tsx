@@ -62,12 +62,12 @@ const SIDEBAR = (
 
 describe("the def's filters", () => {
   const DEF = withFilters([
-    { field: "status", label: "State" },
-    { field: "region", label: "Area", parked: true },
-    { field: "total", label: "Amount", operator: "between" },
+    { field: "status", label: "State", shown: true },
+    { field: "region", label: "Area" },
+    { field: "total", label: "Amount", operator: "between", shown: true },
   ]);
 
-  test("the pill bar shows the filters that are not parked, in order, under their own labels", () => {
+  test("the pill bar shows the filters the def marks shown, in order, under their own labels", () => {
     const html = render(<FilterPills />, DEF);
     expect(listPills(html)).toEqual(["status", "total"]);
     expect(html).toContain(">State<");
@@ -92,7 +92,7 @@ describe("the def's filters", () => {
     expect(html).toContain('data-part="sidebar-add"');
   });
 
-  test("a parked filter with a value shows its pill and its section", () => {
+  test("a hidden filter with a value shows its pill and its section", () => {
     const html = render(<FilterPills />, DEF, "f.region.in=north");
     expect(listPills(html)).toContain("region");
     expect(html).toContain("Area: North");
@@ -102,7 +102,10 @@ describe("the def's filters", () => {
   });
 
   test("a bare key takes the field's label", () => {
-    const html = render(<FilterPills />, withFilters(["region"]));
+    const html = render(
+      <FilterPills />,
+      withFilters([{ field: "region", shown: true }]),
+    );
     expect(html).toContain(">Region<");
   });
 
@@ -114,33 +117,35 @@ describe("the def's filters", () => {
     ).not.toContain("name");
   });
 
-  test("a fixed operator drops the operator menu and keeps the value editor", () => {
+  test("a fixed operator, or a choice's one, drops the operator menu and keeps the value editor", () => {
     const html = render(SIDEBAR, DEF);
     expect(html).not.toContain('data-filter="total.op"');
     expect(html).toContain('data-filter="total.min"');
-    expect(html).toContain('data-filter="status.op"');
+    expect(html).not.toContain('data-filter="status.op"');
   });
 
   test("a combobox control searches a field with options, and otherwise a checkbox list shows them", () => {
     const combobox = render(
       SIDEBAR,
-      withFilters([{ field: "status", control: "combobox" }]),
+      withFilters([{ field: "status", control: "combobox", shown: true }]),
     );
     expect(combobox).toMatch(
       /data-filter="status"[^>]*data-slot="combobox-input"/,
     );
-    const list = render(SIDEBAR, withFilters(["status"]));
+    const list = render(
+      SIDEBAR,
+      withFilters([{ field: "status", shown: true }]),
+    );
     expect(list).toMatch(/class="qg-choice-list"[^>]*data-filter="status"/);
     expect(list).toContain('data-option="open"');
   });
 
-  test("a required filter always shows, even parked", () => {
+  test("a required filter always shows, even when the def does not mark it shown", () => {
     const html = render(
       <FilterPills />,
       withFilters([
         {
           field: "region",
-          parked: true,
           required: true,
           initialValues: ["north"],
         },

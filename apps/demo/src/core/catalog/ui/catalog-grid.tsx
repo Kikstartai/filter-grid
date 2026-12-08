@@ -5,7 +5,6 @@ import { useState } from "react";
 import { FilterGridProvider } from "@kikstart/filter-grid-react";
 import {
   CountDisplay,
-  FacetPanel,
   FilterPills,
   LayoutSwitch,
   SortMenu,
@@ -42,9 +41,8 @@ export function CatalogGrid() {
         <LayoutSwitch layouts={CATALOG_LAYOUTS} />
       </div>
       <div className="workspace-body">
-        <FacetPanel field="category" />
         <SortMenu />
-        <FilterPills activeOnly />
+        <FilterPills />
         <div className="workspace-main">
           <CatalogLayouts />
         </div>

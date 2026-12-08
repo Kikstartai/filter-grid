@@ -13,12 +13,17 @@ export type MessageKey = LeafPaths<Messages>;
 
 export type ErrorKey = `errors.${string}`;
 
+export type PeriodKey = `periods.${string}`;
+
 type DeepPartial<T> = {
   [K in keyof T]?: T[K] extends string ? string : DeepPartial<T[K]>;
 };
 
-export type PartialMessages = DeepPartial<Omit<Messages, "errors">> & {
+export type PartialMessages = DeepPartial<
+  Omit<Messages, "errors" | "periods">
+> & {
   errors?: Record<string, string>;
+  periods?: Record<string, string>;
 };
 
 export type MessageParams = Record<string, string | number>;
@@ -29,7 +34,7 @@ export type MessageSource =
   | undefined;
 
 export type Format = (
-  key: MessageKey | ErrorKey,
+  key: MessageKey | ErrorKey | PeriodKey,
   params?: MessageParams,
 ) => string;
 
@@ -120,7 +125,7 @@ function formatFound(
 export function formatMessage(
   messages: MessageSource,
   locale: string,
-  key: MessageKey | ErrorKey,
+  key: MessageKey | ErrorKey | PeriodKey,
   params: MessageParams = {},
 ): string {
   return formatFound(messages, locale, key, params) ?? key;

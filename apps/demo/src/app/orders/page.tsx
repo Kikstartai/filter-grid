@@ -1,5 +1,7 @@
 import { OrdersWorkspace } from "@/core/orders/ui/orders-workspace";
 
-export default function OrdersPage() {
-  return <OrdersWorkspace title="Orders" />;
+export const ensureStatic = "shell";
+
+export default function OrdersPage({ searchParams }: PageProps<"/orders">) {
+  return <OrdersWorkspace title="Orders" searchParams={searchParams} />;
 }

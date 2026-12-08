@@ -1,4 +1,4 @@
-import { isDatePreset } from "./date-presets.ts";
+import { isPeriodKey } from "./periods.ts";
 import {
   isDefaultSort,
   type BaseGridDef,
@@ -54,8 +54,8 @@ function listEncodedValues(filter: Filter): string[] {
   if ("min" in filter) {
     return [`${filter.min ?? ""}${PAIR_SEPARATOR}${filter.max ?? ""}`];
   }
-  if ("preset" in filter) {
-    return [filter.preset];
+  if ("period" in filter) {
+    return [filter.period];
   }
   return [""];
 }
@@ -151,7 +151,7 @@ function decodeFilter({ field, op }: FilterKey, raw: string): Filter | null {
         : null;
     }
     case "period":
-      return isDatePreset(raw) ? { field, op: "in_period", preset: raw } : null;
+      return isPeriodKey(raw) ? { field, op: "in_period", period: raw } : null;
     case "blank":
       return { field, op } as Filter;
     case "list":

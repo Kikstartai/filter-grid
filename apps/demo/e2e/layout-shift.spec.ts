@@ -9,14 +9,15 @@ const PATHS = [
   "/memory",
   "/memory?layout=board",
   "/restyled",
+  "/restyled?f.status_code.in=paid",
   "/rtl",
   "/rtl?layout=list",
+  "/rtl?f.status_code.in=paid",
   "/parts/grid",
-  "/parts/facets",
+  "/parts/pills?f.status_code.in=paid",
+  "/localized/en?q=a",
   "/components",
 ];
-
-const FACET_PAGES = ["/orders", "/rtl", "/parts/facets"];
 
 const SIZES = [
   { width: 1500, height: 900 },
@@ -30,10 +31,6 @@ for (const scheme of SCHEMES) {
 
       for (const path of PATHS) {
         test(`${path} has no layout shift`, async ({ page }) => {
-          test.fixme(
-            FACET_PAGES.some((prefix) => path.startsWith(prefix)),
-            "The facet buttons widen when their counts load and the row rewraps, shifting the filter bar and the grid.",
-          );
           // A cold load measures the web font's late swap, not the page, so the font is cached first.
           await page.goto(path);
           await page.evaluate(() => document.fonts.ready);

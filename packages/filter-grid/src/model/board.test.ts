@@ -76,7 +76,7 @@ async function openBoard(source: DataSource): Promise<BoardStore> {
 }
 
 describe("lane queries", () => {
-  test("each facet value keeps the query's sort with that value alone", () => {
+  test("each lane keeps the query's sort with that value alone", () => {
     const sorted: QueryState = {
       ...BASE,
       sort: [{ field: "total", direction: "asc" }],
@@ -88,7 +88,7 @@ describe("lane queries", () => {
     });
   });
 
-  test("a selected facet value narrows the lanes", () => {
+  test("a selected lane value narrows the lanes", () => {
     expect(
       listLanes({
         ...BASE,

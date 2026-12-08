@@ -17,7 +17,7 @@ GRANT USAGE ON SCHEMA public TO anonymous, grid_reader;
 CREATE OR REPLACE VIEW orders_grid AS
 SELECT id, order_number, created_at, updated_at, status_code, customer_id,
   customer_name, region, channel, priority, currency, total, item_count,
-  paid_at, shipped_at, note, assignee, rank
+  paid_at, shipped_at, note, assignee, rank, assignee_name
 FROM orders;
 
 CREATE OR REPLACE VIEW order_customers AS

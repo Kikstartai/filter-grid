@@ -21,7 +21,6 @@ import {
   type GroupStore,
   type Store,
   type CountState,
-  type FacetState,
   type RowsState,
   type FilterChip,
   type GridFeatures,
@@ -214,13 +213,6 @@ export function useCountState(): CountState {
 export function useTotalState(): TotalState {
   const { total } = useFilterGridState();
   return useStoreValue(total.subscribe, total.getState);
-}
-
-// A panel names its field while mounted, so the facet request counts only the fields on screen.
-export function useFacetState(field: string): FacetState {
-  const { facet } = useFilterGridState();
-  useEffect(() => facet.watch(field), [facet, field]);
-  return useStoreValue(facet.subscribe, facet.getState);
 }
 
 export function useLabelState(): Record<string, string> {

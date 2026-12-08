@@ -4,7 +4,6 @@ import type { GridLayout } from "@kikstart/filter-grid";
 
 import {
   CountDisplay,
-  FacetPanel,
   FilterBar,
   FilterPills,
   FilterSidebar,
@@ -21,7 +20,6 @@ import { LAYOUTS } from "./site";
 import { WorkspaceTotal } from "./workspace-total";
 
 interface WorkspacePartsProps {
-  facetFields: string[];
   filters?: "pills" | "sidebar";
   layouts?: LayoutOption[];
   phoneLayout?: GridLayout | null;
@@ -77,7 +75,6 @@ function WorkspaceFilters({
 }
 
 export function WorkspaceParts({
-  facetFields,
   filters = "pills",
   layouts = LAYOUTS,
   phoneLayout = "list",
@@ -100,9 +97,6 @@ export function WorkspaceParts({
         />
       </div>
       <div className="workspace-body">
-        {facetFields.map((field) => (
-          <FacetPanel key={field} field={field} />
-        ))}
         <WorkspaceFilters filters={filters} gridTools={gridTools}>
           {children}
         </WorkspaceFilters>

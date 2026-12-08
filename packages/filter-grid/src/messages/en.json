@@ -15,11 +15,6 @@
   "close-filters": "Close filters",
   "reset": "Reset",
   "done": "Done",
-  "all": "All",
-  "facet-notes": {
-    "following": "Counts follow the other filters.",
-    "uncounted": "This grid does not count these values."
-  },
   "sort": "Sort",
   "sort-directions": {
     "text": {

@@ -36,7 +36,6 @@ describe("mapping a source's queries", () => {
       fetchPage: fetched("fetchPage"),
       fetchCount: fetched("fetchCount"),
       fetchTotals: fetched("fetchTotals"),
-      fetchFacets: fetched("fetchFacets"),
       fetchGroups: fetched("fetchGroups"),
       fetchExport: fetched("fetchExport"),
     });
@@ -48,7 +47,6 @@ describe("mapping a source's queries", () => {
     await mapped.fetchPage(BASE, 10, signal);
     await mapped.fetchCount(BASE, signal);
     await mapped.fetchTotals(BASE, signal);
-    await mapped.fetchFacets(BASE, ["status"], signal);
     await mapped.fetchGroups(BASE, signal);
     await mapped.fetchExport(BASE, {}, signal);
     expect(seen).toEqual([
@@ -56,7 +54,6 @@ describe("mapping a source's queries", () => {
       "fetchPage:fetch",
       "fetchCount:fetch",
       "fetchTotals:fetch",
-      "fetchFacets:fetch",
       "fetchGroups:fetch",
       "fetchExport:fetch",
     ]);

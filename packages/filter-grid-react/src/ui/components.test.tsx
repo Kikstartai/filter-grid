@@ -39,7 +39,6 @@ import { ColumnMarks, ColumnsMenu } from "./columns-menu.tsx";
 import { CombineToggle } from "./combine-toggle.tsx";
 import { CountDisplay, TotalFooter } from "./count-display.tsx";
 import { DataGrid } from "./data-grid.tsx";
-import { FacetPanel } from "./facet-panel.tsx";
 import { FieldFilter } from "./field-filter.tsx";
 import { ReasonDisplayContext } from "./field-frame.tsx";
 import { TEST_GRID_DEF, TEST_ROWS } from "./fields.fixture.ts";
@@ -767,51 +766,6 @@ describe("each component mounts inside the provider", () => {
     expect(html).toContain('data-sidebar-active="2"');
   });
 
-  test("FacetPanel", async () => {
-    const html = await renderLoaded(<FacetPanel field="status" />, {
-      queryString: "f.status.in=open",
-    });
-    expect(html).toContain('data-facet="open"');
-    expect(html).toContain('aria-pressed="true"');
-    expect(html).toContain(">6<");
-    expect(html).toContain("Counts follow the other filters.");
-  });
-
-  test("FacetPanel on a list field filters by each value, presses the filtered one and counts none", async () => {
-    const tags: BaseFieldDef = {
-      key: "tags",
-      label: "Tags",
-      type: "array",
-      nullable: true,
-      options: [
-        { value: "a", label: "Tag A" },
-        { value: "b", label: "Tag B" },
-      ],
-    };
-    const def: BaseGridDef = {
-      ...TEST_GRID_DEF,
-      fields: [...TEST_GRID_DEF.fields, tags],
-      filters: [...(TEST_GRID_DEF.filters ?? []), "tags"],
-    };
-    const rows = TEST_ROWS.map((row, index) => ({
-      ...row,
-      tags: [["a"], ["a", "b"], null][index % 3],
-    }));
-    const html = await renderLoaded(<FacetPanel field="tags" />, {
-      def,
-      rows,
-      queryString: "f.tags.in=b",
-    });
-    expect(html).toContain('data-facet="b" aria-pressed="true"');
-    expect(html).toContain('data-facet="a" aria-pressed="false"');
-    for (const label of ["Tag A", "Tag B", "All"]) {
-      expect(html).toContain(
-        `${label}</bdi><bdi class="qg-facet-count" data-facet-count="true"></bdi>`,
-      );
-    }
-    expect(html).toContain("This grid does not count these values.");
-  });
-
   test("LayoutSwitch", () => {
     const html = renderGrid(
       <LayoutSwitch
@@ -996,7 +950,6 @@ describe("messages", () => {
           rows: "{count, plural, one {# ry} other {# rye}}",
           "select-all": "Kies alles",
           "clear-filters": "Herstel",
-          "facet-notes": { following: "Tellings volg die filters." },
         },
       },
     );

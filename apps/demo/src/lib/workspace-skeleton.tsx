@@ -1,14 +1,12 @@
 import {
   getField,
   listAllowedOps,
-  listFacetFields,
   listGridFilters,
   type BaseGridDef,
   type DataSourceCapabilities,
 } from "@kikstart/filter-grid";
 
 const GRID_ROWS = Array.from({ length: 14 }, (_, index) => index);
-const FACET_ROWS = Array.from({ length: 8 }, (_, index) => index);
 
 interface SkeletonProps {
   def: BaseGridDef;
@@ -70,19 +68,6 @@ export function SkeletonPills({ def, capabilities }: SkeletonFiltersProps) {
   );
 }
 
-function SkeletonFacets({ def }: SkeletonProps) {
-  if (listFacetFields(def).length === 0) {
-    return null;
-  }
-  return (
-    <div className="skeleton-facets" aria-hidden="true">
-      {FACET_ROWS.map((row) => (
-        <span key={row} className="skeleton skeleton-line" />
-      ))}
-    </div>
-  );
-}
-
 export function SkeletonGrid() {
   return (
     <div className="skeleton-grid" aria-hidden="true">
@@ -118,7 +103,6 @@ export function WorkspaceSkeleton({ def, capabilities }: SkeletonFiltersProps) {
         role="status"
         aria-label="The grid is on its way"
       >
-        <SkeletonFacets def={def} />
         <SkeletonFilters def={def} />
         <SkeletonPills def={def} capabilities={capabilities} />
         <div className="workspace-main">

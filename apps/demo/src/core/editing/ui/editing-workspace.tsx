@@ -7,11 +7,7 @@ import { ByKikstart, SiteBrand } from "@/lib/site-brand";
 import { WorkspaceParts } from "@/lib/workspace-parts";
 import { WorkspaceSkeleton } from "@/lib/workspace-skeleton";
 
-import {
-  EDITING_FACET_FIELDS,
-  EDITING_GRID_DEF,
-  EDITING_ROW_COUNT,
-} from "../editing-grid-def";
+import { EDITING_GRID_DEF, EDITING_ROW_COUNT } from "../editing-grid-def";
 import { EditingQueryProvider } from "../editing-provider";
 import { EditingLayouts } from "./editing-layouts";
 
@@ -46,7 +42,6 @@ export function EditingWorkspace() {
         <EditingQueryProvider>
           <WorkspaceParts
             gridTools={false}
-            facetFields={EDITING_FACET_FIELDS}
             layouts={EDITING_LAYOUTS}
             phoneLayout={null}
           >

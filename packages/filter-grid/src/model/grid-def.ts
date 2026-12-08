@@ -211,23 +211,6 @@ export function isFieldKey(name: string): boolean {
   return FIELD_KEY.test(name);
 }
 
-export function listFacetFields<F extends BaseFieldDef>(
-  def: BaseGridDef<F>,
-): F[] {
-  return def.fields.filter((field) => field.options !== undefined);
-}
-
-// A list field's facet filters but is never counted: a row holding several values sits in several buckets, and no source counts that in one plain grouped read.
-export function isCountedFacetField(field: BaseFieldDef): boolean {
-  return field.options !== undefined && field.type !== "array";
-}
-
-export function listCountedFacetFields<F extends BaseFieldDef>(
-  def: BaseGridDef<F>,
-): F[] {
-  return def.fields.filter(isCountedFacetField);
-}
-
 export function listTotalFields<F extends BaseFieldDef>(
   def: BaseGridDef<F>,
 ): F[] {

@@ -7,7 +7,7 @@ import { ByKikstart, SiteBrand } from "@/lib/site-brand";
 import { WorkspaceParts } from "@/lib/workspace-parts";
 import { WorkspaceSkeleton } from "@/lib/workspace-skeleton";
 
-import { TASK_FACET_FIELDS, TASKS_GRID_DEF } from "../../tasks/tasks-grid-def";
+import { TASKS_GRID_DEF } from "../../tasks/tasks-grid-def";
 import {
   LANGUAGES,
   listLayouts,
@@ -80,10 +80,7 @@ export function LocalizedWorkspace({ language }: LocalizedWorkspaceProps) {
           }
         >
           <LocalizedQueryProvider key={language.code} language={language}>
-            <WorkspaceParts
-              facetFields={TASK_FACET_FIELDS}
-              layouts={listLayouts(language)}
-            >
+            <WorkspaceParts layouts={listLayouts(language)}>
               <LocalizedLayouts def={def} />
             </WorkspaceParts>
           </LocalizedQueryProvider>

@@ -105,8 +105,6 @@ test.describe("the redesign's journeys on /orders", () => {
       await timeOutFilter(page, "note");
       await expect(page.locator("[data-status=loaded]")).toBeVisible();
       await expect(page.locator("[data-count]")).toBeVisible();
-      await expect(page.locator("[data-facet-count]").first()).toBeVisible();
-      await expect(page.locator(".qg-facet-note")).toBeVisible();
       const panel = await openFilter(page, "note");
       const note = panel.locator('[data-filter="note.value"]');
       await note.fill("gift");
@@ -126,14 +124,6 @@ test.describe("the redesign's journeys on /orders", () => {
       await expect(page.getByText("end of results")).toHaveCount(0);
       await expect(page.locator("[data-part=count]")).toHaveCount(0);
       await expect(page.locator("[data-part=total]")).toHaveCount(0);
-      await expect
-        .poll(async () => [
-          ...new Set(
-            await page.locator("[data-facet-count]").allTextContents(),
-          ),
-        ])
-        .toEqual([""]);
-      await expect(page.locator(".qg-facet-note")).toHaveCount(0);
       await expect(page.locator("[data-part=grid-rows]")).toHaveAttribute(
         "data-stale",
         "",

@@ -1,8 +1,6 @@
 import {
-  addDecimal,
   buildCountQuery,
   buildExportQuery,
-  buildFacetsQuery,
   buildGroupsQuery,
   buildLaneCountsQuery,
   buildLaneRowsQuery,
@@ -11,10 +9,8 @@ import {
   buildRowsQuery,
   buildTotalsQuery,
   DEFAULT_EDIT_LIMIT,
-  compareBuckets,
   encodeCsv,
   getField,
-  listFacetQueryFields,
   normalizeCellEdits,
   normalizeMoveWrites,
   selectOptions,
@@ -34,8 +30,6 @@ import {
   type BaseGridDef,
   type CellEdit,
   type DecimalSums,
-  type FacetCount,
-  type FacetsInput,
   type FieldOption,
   type GridFunctions,
   type GridRow,
@@ -59,7 +53,6 @@ import {
   printBlankGroupRead,
   printCountRead,
   printExportRead,
-  printFacetRead,
   printGroupRead,
   printLaneCountsRead,
   printLaneRowsRead,
@@ -250,15 +243,6 @@ function readSums(sums: string[], row: AggregateRow): DecimalSums {
   );
 }
 
-function addSums(a: DecimalSums, b: DecimalSums): DecimalSums {
-  return Object.fromEntries(
-    Object.entries(a).map(([field, sum]) => [
-      field,
-      addDecimal(sum, b[field] ?? ZERO),
-    ]),
-  );
-}
-
 function readLabel(value: unknown): string | null {
   return value === undefined || value === null ? null : String(value);
 }
@@ -378,47 +362,6 @@ export function createPostgrestSource(
       toSumNumbers(readSums(totalled.sums, row)),
       Number(row.count),
     );
-  };
-
-  const facets = async (
-    { fields, ...query }: FacetsInput,
-    signal: AbortSignal,
-  ): Promise<FacetCount[]> => {
-    const perField = await Promise.all(
-      listFacetQueryFields(def, fields).map(async (key) => {
-        const faceted = buildFacetsQuery(def, query, key);
-        const response = await read<AggregateRow[]>(
-          printFacetRead(def, faceted),
-          signal,
-        );
-        const merged = new Map<string, Bucket>();
-        // PostgREST groups null and empty text apart, so both are added into the one blank bucket.
-        for (const row of response.data ?? []) {
-          const bucket = toBucket(faceted.field, faceted.sums, row);
-          const known = merged.get(bucket.value);
-          merged.set(
-            bucket.value,
-            known
-              ? {
-                  ...known,
-                  count: known.count + bucket.count,
-                  sums: addSums(known.sums, bucket.sums),
-                }
-              : bucket,
-          );
-        }
-        const ranked = compareBuckets(faceted.order, getField(def, key));
-        return [...merged.values()].sort(ranked).map(
-          (bucket): FacetCount => ({
-            field: key,
-            value: bucket.value,
-            count: bucket.count,
-            sums: toSumNumbers(bucket.sums),
-          }),
-        );
-      }),
-    );
-    return perField.flat();
   };
 
   const groups = async (
@@ -550,7 +493,6 @@ export function createPostgrestSource(
         }
       : {}),
     ...((def.totalFields ?? []).length > 0 ? { totals } : {}),
-    facets,
     groups,
     export: ({ columns, ...query }, signal) =>
       exportCsv(query, columns, signal),

@@ -20,9 +20,7 @@ import { Toggle, ToggleGroup } from "@ui-sdk/react/toggle";
 import { useState } from "react";
 
 import {
-  formatCount,
   fromNumberBound,
-  isCountedFacetField,
   listLocalOptions,
   numberEntryOptions,
   resolveCurrency,
@@ -36,11 +34,6 @@ import {
 } from "@kikstart/filter-grid";
 import { formatPeriod } from "@kikstart/filter-grid/messages";
 
-import {
-  useFacetState,
-  useFeatures,
-  useRowsRefused,
-} from "../provider/filter-grid-hooks.ts";
 import {
   BLANK_CHOICE,
   DatePair,
@@ -64,32 +57,14 @@ function listChoiceItems(
   return blank ? [...options, { value: BLANK_CHOICE, label }] : options;
 }
 
-interface ChoiceCountProps {
-  count: number | null;
-}
-
-function ChoiceCount({ count }: ChoiceCountProps) {
-  const locale = useLocale();
-  if (count === null) {
-    return null;
-  }
-  return (
-    <bdi className="qg-choice-count" data-facet-count>
-      {formatCount(count, locale)}
-    </bdi>
-  );
-}
-
 interface ChoiceItemsProps extends ListProps {
   items: FieldOption[];
-  counts: Record<string, number> | null;
 }
 
 function ChoiceItems({
   field,
   items,
   values,
-  counts,
   disabled,
   onValuesChange,
 }: ChoiceItemsProps) {
@@ -118,7 +93,6 @@ function ChoiceItems({
             </ListboxItemIndicator>
           </span>
           <bdi className="qg-choice-label">{option.label}</bdi>
-          <ChoiceCount count={counts ? (counts[option.value] ?? 0) : null} />
         </ListboxItem>
       ))}
     </Listbox>
@@ -147,10 +121,6 @@ function ChoiceSearch({ field, text, onTextChange }: ChoiceSearchProps) {
       onChange={(event) => onTextChange(event.target.value)}
     />
   );
-}
-
-interface ChoiceListProps extends ListProps {
-  counts: Record<string, number> | null;
 }
 
 function listMatched(
@@ -187,7 +157,7 @@ function ChoiceClear({ field, values, disabled, onValuesChange }: ListProps) {
   );
 }
 
-function ChoiceList(props: ChoiceListProps) {
+export function ChoiceEditor(props: ListProps) {
   const { field, blank = false } = props;
   const format = useFormat();
   const [text, setText] = useState("");
@@ -200,27 +170,6 @@ function ChoiceList(props: ChoiceListProps) {
       <ChoiceClear {...props} />
     </div>
   );
-}
-
-function CountedChoiceList(props: ListProps) {
-  const facets = useFacetState(props.field.key);
-  const refused = useRowsRefused();
-  const shown = facets.loaded && !refused;
-  const counts = Object.fromEntries(
-    facets.result
-      .filter((item) => item.field === props.field.key)
-      .map((item) => [item.value ?? BLANK_CHOICE, item.count]),
-  );
-  return <ChoiceList {...props} counts={shown ? counts : null} />;
-}
-
-// A list field's values are never counted, so only a field the facet function can count asks for its counts.
-export function ChoiceEditor(props: ListProps) {
-  const { facets } = useFeatures();
-  if (facets && isCountedFacetField(props.field)) {
-    return <CountedChoiceList {...props} />;
-  }
-  return <ChoiceList {...props} counts={null} />;
 }
 
 export function ToggleEditor({

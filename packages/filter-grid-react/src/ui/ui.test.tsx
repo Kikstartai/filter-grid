@@ -15,7 +15,6 @@ import {
   FilterSidebarLayout,
   FilterSidebarToggle,
 } from "./filter-sidebar.tsx";
-import { FacetPanel } from "./facet-panel.tsx";
 import { LayoutSwitch } from "./layout-switch.tsx";
 
 const DEF = TEST_GRID_DEF;
@@ -60,14 +59,6 @@ describe("the bound DataGrid", () => {
     expect(html).not.toContain("qg-grid-toolbar");
     expect(html).toContain('data-part="grid-scroller"');
     expect(html.match(/columns-menu-trigger/g)).toHaveLength(1);
-  });
-});
-
-describe("the bound FacetPanel", () => {
-  test("it shows no count before the facet counts have loaded", () => {
-    const html = render(<FacetPanel field="status" />);
-    expect(html).toContain('data-facet="open"');
-    expect(html.match(/data-facet-count="true"><\/bdi>/g)).toHaveLength(3);
   });
 });
 

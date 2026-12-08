@@ -361,23 +361,6 @@ describe("the source", () => {
     expect(decodeCursor(String(page.nextCursor))).toEqual(["3", "3"]);
   });
 
-  test("a list field's facet is never counted: asking for one is refused before any read", async () => {
-    const { client, calls } = createFakeClient(() => ({
-      data: [],
-      error: null,
-    }));
-    const { facets } = createPostgrestSource(DEF, client, {
-      relation: "conformance_rows",
-    });
-    await expect(
-      facets?.({ ...query({}), fields: ["labels"] }, signal),
-    ).rejects.toMatchObject({
-      code: "unknown_field",
-      params: { field: "labels" },
-    });
-    expect(calls).toHaveLength(0);
-  });
-
   test("more filters than the user's cap read, since a scope adds its filters to the user's", async () => {
     const { client, calls } = createFakeClient(() => ({
       data: [],
@@ -591,32 +574,6 @@ describe("the source", () => {
         limit: 2,
       },
     });
-  });
-
-  test("a facet reads only the named field and merges the null and empty-text buckets into one blank bucket", async () => {
-    const { client, calls } = createFakeClient(() => ({
-      data: [
-        { value: null, count: 1, amount_sum: 1 },
-        { value: "red", count: 2, amount_sum: 2 },
-        { value: "", count: 2, amount_sum: 3 },
-      ],
-      error: null,
-    }));
-    const { facets } = createPostgrestSource(DEF, client, {
-      relation: "conformance_rows",
-    });
-    const counts = await facets?.({ ...query({}), fields: ["tag"] }, signal);
-    expect(
-      (Array.isArray(counts) ? counts : [])
-        .filter((item) => item.field === "tag")
-        .map((item) => [item.value, item.count, item.sums]),
-    ).toEqual([
-      ["_empty", 3, { amount: 4 }],
-      ["red", 2, { amount: 2 }],
-    ]);
-    expect(calls.map((call) => call.select)).toEqual([
-      "value:tag,count(),amount_sum:amount.sum()",
-    ]);
   });
 
   test("a statement timeout and a raised code reach the grid as problems", async () => {

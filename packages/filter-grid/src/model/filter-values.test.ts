@@ -307,6 +307,30 @@ describe("whether a cell matches a filter", () => {
   });
 });
 
+describe("the values a list field's filter keeps", () => {
+  const LABELS: BaseFieldDef = {
+    key: "labels",
+    label: "Labels",
+    type: "array",
+    options: [
+      { value: "x", label: "X" },
+      { value: "y", label: "Y" },
+    ],
+  };
+
+  test("a value is kept when the list filter keeps a row holding it", () => {
+    const filters: Filter[] = [{ field: "labels", op: "in", values: ["y"] }];
+    expect(listKeptValues(LABELS, filters, ["x", "y"])).toEqual(["y"]);
+    expect(
+      listKeptValues(
+        LABELS,
+        [{ field: "labels", op: "none_of", values: ["y"] }],
+        ["x", "y"],
+      ),
+    ).toEqual(["x"]);
+  });
+});
+
 describe("a filter test", () => {
   test("an operator the field's filter type does not take matches nothing", () => {
     const filter: Filter = { field: NAME.key, op: "gt", value: "a" };

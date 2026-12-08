@@ -16,7 +16,6 @@ export { useFormatGridProblem } from "./provider/filter-grid-hooks.ts";
 export {
   useColumns,
   useCountState,
-  useFacetState,
   useRowsState,
   useLabelState,
   useFilterChips,

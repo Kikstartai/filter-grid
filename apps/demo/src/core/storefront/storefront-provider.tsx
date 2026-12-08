@@ -4,7 +4,6 @@ import type { ReactNode } from "react";
 
 import {
   encodeQuery,
-  type FacetCount,
   type GridRow,
   type GridFunctions,
   type PageResult,
@@ -19,7 +18,7 @@ import {
 } from "./storefront-grid-def";
 
 async function readStorefront<T>(
-  read: "rows" | "facets" | "row",
+  read: "rows" | "row",
   params: URLSearchParams,
   signal: AbortSignal,
 ): Promise<T | Problem> {
@@ -32,23 +31,19 @@ async function readStorefront<T>(
   return (await response.json()) as T | Problem;
 }
 
-function fetchStorefront<T>(
-  read: "rows" | "facets",
+function fetchStorefrontRows(
   query: QueryState,
   signal: AbortSignal,
-  facets: string[] = [],
-): Promise<T | Problem> {
-  const params = encodeQuery(STOREFRONT_GRID_DEF, query);
-  for (const field of facets) {
-    params.append("facet", field);
-  }
-  return readStorefront<T>(read, params, signal);
+): Promise<PageResult | Problem> {
+  return readStorefront<PageResult>(
+    "rows",
+    encodeQuery(STOREFRONT_GRID_DEF, query),
+    signal,
+  );
 }
 
 const STOREFRONT_FUNCTIONS: GridFunctions = {
-  rows: (query, signal) => fetchStorefront<PageResult>("rows", query, signal),
-  facets: ({ fields, ...query }, signal) =>
-    fetchStorefront<FacetCount[]>("facets", query, signal, fields),
+  rows: (query, signal) => fetchStorefrontRows(query, signal),
   row: (key, signal) =>
     readStorefront<GridRow | null>("row", new URLSearchParams({ key }), signal),
 };

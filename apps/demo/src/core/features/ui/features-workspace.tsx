@@ -6,7 +6,7 @@ import { ByKikstart, SiteBrand } from "@/lib/site-brand";
 import { WorkspaceParts } from "@/lib/workspace-parts";
 import { WorkspaceSkeleton } from "@/lib/workspace-skeleton";
 
-import { TASK_FACET_FIELDS, TASKS_GRID_DEF } from "../../tasks/tasks-grid-def";
+import { TASKS_GRID_DEF } from "../../tasks/tasks-grid-def";
 import { FeaturesQueryProvider, FeaturesView } from "../features-provider";
 import { FeatureGuide } from "./feature-guide";
 
@@ -32,7 +32,7 @@ export function FeaturesWorkspace() {
       <Suspense fallback={<FeaturesFallback />}>
         <FeaturesQueryProvider>
           <FeatureGuide />
-          <WorkspaceParts facetFields={TASK_FACET_FIELDS} phoneLayout={null}>
+          <WorkspaceParts phoneLayout={null}>
             <FeaturesView />
           </WorkspaceParts>
         </FeaturesQueryProvider>

@@ -28,7 +28,6 @@ const PART_ROOTS: Record<string, string> = {
   "filter-bar": "filter-bar",
   pills: "filter-pills",
   sidebar: "filter-sidebar-trigger",
-  facets: "facet-panel",
   count: "count",
   total: "total",
   grid: "grid",
@@ -59,8 +58,6 @@ test("the in-memory route filters, sorts and totals with no request", async ({
   await pick(page, "team", "growth");
   await pick(page, "priority", "high");
   await expect(countValue(page)).toHaveAttribute("data-count", "41");
-  const facets = await texts(page.locator("[data-facet]"));
-  expect(facets.some((facet) => /\d/.test(facet))).toBe(true);
   await search(page, "fix");
   await page.locator('[data-header-sort="budget"]').click();
   await expect(page).toHaveURL(/sort=budget/);
@@ -99,19 +96,6 @@ test.describe("parts mount alone", () => {
       expect(others.filter((other) => present.has(other))).toEqual([]);
     });
   }
-
-  test("a facet click on the facets part reaches the query and the URL", async ({
-    page,
-  }) => {
-    await open(page, "/parts/facets?f.status_code.in=refunded");
-    await page.locator('[data-facet="paid"]').click();
-    await expect(page).toHaveURL(
-      /f\.status_code\.in=refunded&f\.status_code\.in=paid|f\.status_code\.in=paid/,
-    );
-    await expect(page.locator("[data-part=query-readout]")).toContainText(
-      '"paid"',
-    );
-  });
 });
 
 test("table, list and board keep the query", async ({ page }) => {
@@ -210,8 +194,7 @@ test("parts composed by hand stand alone over a client grid", async ({
   await openGrid(page, "/components");
   await expect(countValue(page)).toHaveAttribute("data-count", "60");
   await expect(page.locator("[data-row]").first()).toBeVisible();
-  await page.locator('[data-facet="fruit"]').click();
-  await page.locator('[data-facet="grain"]').click();
+  await pick(page, "category", "fruit", "grain");
   await expect(countValue(page)).toHaveAttribute("data-count", "40");
   const categories = new Set(
     await texts(page.locator(".qg-cell[data-field=category]")),

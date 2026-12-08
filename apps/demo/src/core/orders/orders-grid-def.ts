@@ -30,7 +30,6 @@ export const ORDERS_TRANSITIONS = {
   from: "from_code",
   to: "to_code",
 };
-export const ORDER_FACET_FIELDS = [ORDERS_LANE_FIELD];
 
 function toOptions(options: WeightedOption[]): FieldOption[] {
   return options.map(({ value, label }) => ({ value, label }));

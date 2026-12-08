@@ -14,14 +14,12 @@ import {
 import { TEST_DEF, offerAll, recordingExecutor } from "./sql-def.fixture.ts";
 import {
   getGridCount,
-  listFacetCounts,
   listGridGroups,
   listGridPage,
   listGridTotals,
 } from "./sql-source.ts";
 import {
   buildCountSql,
-  buildFacetSql,
   buildGroupSql,
   buildPageSql,
   buildTotalSql,
@@ -261,21 +259,7 @@ describe("counts and totals", () => {
     ).toThrow("no totals");
   });
 
-  test("a facet counts its field under the other filters, never its own", () => {
-    const query: QueryState = {
-      ...BASE,
-      filters: [
-        { field: "status", op: "in", values: ["open"] },
-        { field: "region", op: "in", values: ["north"] },
-      ],
-    };
-    expect(buildFacetSql(TEST_DEF, query, "status")).toEqual({
-      text: "SELECT NULLIF(t.status, '')::text AS value, count(*)::float8 AS count, coalesce(sum(t.total), 0)::float8 AS total_sum, coalesce(sum(t.number), 0)::float8 AS number_sum FROM \"things\" t WHERE t.region = $1::text GROUP BY NULLIF(t.status, '') ORDER BY count(*) DESC, NULLIF(t.status, '') COLLATE pg_c_utf8 ASC NULLS LAST",
-      values: ["north"],
-    });
-  });
-
-  test("with every operation allowed the count, totals and facets are live and exact", async () => {
+  test("with every operation allowed the count and totals are live and exact", async () => {
     const counted = recordingExecutor([{ count: 12_345 }]);
     expect(await getGridCount(TEST_DEF, counted.execute, BASE)).toBe(12_345);
     expect(counted.sent[0].text).toBe(
@@ -293,31 +277,9 @@ describe("counts and totals", () => {
         rows: 40,
       },
     ]);
-    const faceted = recordingExecutor([
-      { value: "open", count: 3, total_sum: 30, number_sum: 3 },
-    ]);
-    const facets = await listFacetCounts(TEST_DEF, faceted.execute, BASE, [
-      "status",
-      "region",
-    ]);
-    expect(faceted.sent).toHaveLength(2);
-    expect(facets).toEqual([
-      {
-        field: "status",
-        value: "open",
-        count: 3,
-        sums: { total: 30, number: 3 },
-      },
-      {
-        field: "region",
-        value: "open",
-        count: 3,
-        sums: { total: 30, number: 3 },
-      },
-    ]);
   });
 
-  test("on a def with no index beyond its filters and sorts, the count, totals, facets and groups all run live", async () => {
+  test("on a def with no index beyond its filters and sorts, the count, totals and groups all run live", async () => {
     const { execute, sent } = recordingExecutor([
       { count: 7, value: "open", total_sum: 1, number_sum: 2 },
     ]);
@@ -327,13 +289,10 @@ describe("counts and totals", () => {
       { field: "number", available: true, sum: 2, rows: 7 },
     ]);
     expect(
-      await listFacetCounts(TEST_DEF, execute, BASE, ["status", "region"]),
-    ).toHaveLength(2);
-    expect(
       (await listGridGroups(TEST_DEF, execute, { ...BASE, group: ["status"] }))
         .groups,
     ).toHaveLength(1);
-    expect(sent).toHaveLength(5);
+    expect(sent).toHaveLength(3);
   });
 
   test("a grid without totals answers none and reads nothing", async () => {

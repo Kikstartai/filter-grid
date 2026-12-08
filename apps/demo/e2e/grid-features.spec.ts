@@ -587,23 +587,6 @@ test.describe("ready-made cells", () => {
 });
 
 test.describe("the memory grid", () => {
-  test("the labels facet filters by a label and counts none", async ({
-    page,
-  }) => {
-    await openGrid(page, "/memory");
-    const labels = page.locator('[data-part=facet-panel][aria-label="Labels"]');
-    await expect(labels.locator("[data-facet-count]").first()).toHaveText("");
-    await expect(labels).toContainText(
-      "This grid does not count these values.",
-    );
-    await labels.locator('[data-facet="bug"]').click();
-    await expect(page).toHaveURL(/f\.labels\.in=bug/);
-    await expect(labels.locator('[data-facet="bug"]')).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-  });
-
   test("?edit on a grid with no editable fields opens no Edit mode", async ({
     page,
   }) => {

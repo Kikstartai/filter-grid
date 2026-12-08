@@ -1,13 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { Client } from "pg";
 
-import type { FacetCount, PageResult, Problem } from "@kikstart/filter-grid";
+import type { PageResult, Problem } from "@kikstart/filter-grid";
 
-import { GET as getFacets } from "../src/app/api/storefront/facets/route";
 import { GET as getRow } from "../src/app/api/storefront/row/route";
 import { GET as getRows } from "../src/app/api/storefront/rows/route";
 
-const ROUTES = { rows: getRows, facets: getFacets, row: getRow };
+const ROUTES = { rows: getRows, row: getRow };
 
 async function getStorefront(
   read: keyof typeof ROUTES,
@@ -47,19 +46,6 @@ describe("GET /api/storefront", () => {
       (body as PageResult).rows.map((row) => row.category),
     );
     expect(categories).toEqual(new Set(["lighting"]));
-  });
-
-  test("facets answers a count for each category", async () => {
-    const { status, body } = await getStorefront("facets", "facet=category");
-    expect(status).toBe(200);
-    const values = (body as FacetCount[]).map((facet) => facet.value).sort();
-    expect(values).toEqual([
-      "decor",
-      "furniture",
-      "kitchen",
-      "lighting",
-      "textiles",
-    ]);
   });
 
   test("a query the storefront cannot run answers 400 with a problem", async () => {

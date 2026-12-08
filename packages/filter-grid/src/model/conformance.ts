@@ -12,7 +12,6 @@ import {
 import type { BaseGridDef, FieldOption, GridRow } from "./grid-def.ts";
 import { MOVE_WRITES_MAX } from "./move-check.ts";
 import { SourceError } from "./problems.ts";
-import { BLANK_GROUP } from "./query-object.ts";
 import { FILTER_MAX, type Filter, type QueryState } from "./query-state.ts";
 import type { MoveWrite } from "./reorder.ts";
 
@@ -279,11 +278,6 @@ export interface ConformanceGroup {
   amount: number;
 }
 
-export interface ConformanceFacet {
-  value: string;
-  count: number;
-}
-
 export interface ConformanceProblem {
   code: string;
   params: Record<string, unknown>;
@@ -294,7 +288,6 @@ export interface ConformanceCase {
   query: Partial<QueryState>;
   ids?: number[];
   groups?: ConformanceGroup[];
-  facets?: { field: string; buckets: ConformanceFacet[] };
   options?: { field: string; search: OptionSearch; found: FieldOption[] };
   row?: GridRow;
   key?: string;
@@ -316,7 +309,6 @@ export interface ConformanceResult {
   amount?: number;
   weight?: number;
   groups?: ConformanceGroup[];
-  facets?: ConformanceFacet[];
   options?: FieldOption[];
   row?: GridRow;
   laneCounts?: LaneCount[];
@@ -852,18 +844,6 @@ export const CONFORMANCE_CASES: ConformanceCase[] = [
     weight: 0.3,
   },
   {
-    name: "a facet holds null and empty text in one blank bucket, after a value of the same count",
-    query: {},
-    facets: {
-      field: "tag",
-      buckets: [
-        { value: "red", count: 4 },
-        { value: BLANK_GROUP, count: 4 },
-        { value: "blue", count: 3 },
-      ],
-    },
-  },
-  {
     name: "one grouped count answers every lane under the other filters, the lane filter giving way to the lanes asked for",
     query: where(
       { field: "status", op: "in", values: ["open"] },
@@ -1240,9 +1220,6 @@ export function resolveConformanceResult(
   if (item.problem) {
     return { problem: item.problem };
   }
-  if (item.facets) {
-    return { facets: item.facets.buckets };
-  }
   if (item.options) {
     return { options: item.options.found };
   }
@@ -1401,15 +1378,6 @@ async function runRead(
   if (item.key !== undefined) {
     const found = await source.fetchRow(item.key, signal);
     return { ids: found ? [Number(found.id)] : [] };
-  }
-  if (item.facets) {
-    const field = item.facets.field;
-    const facets = await source.fetchFacets(query, [field], signal);
-    return {
-      facets: facets
-        .filter((facet) => facet.field === field)
-        .map(({ value, count }) => ({ value, count })),
-    };
   }
   if (item.laneCounts) {
     return {

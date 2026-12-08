@@ -6,33 +6,16 @@ import {
   openGrid,
   pick,
   test,
-  texts,
   total,
   urlPath,
-  digits,
 } from "./fixtures";
 
-test("the default and Paid counts are exact, and facet counts and totals run live", async ({
+test("the default and Paid counts are exact, and totals run live", async ({
   page,
 }) => {
   await openGrid(page, "/orders");
   await expectCount(page, await apiCount(""));
-  const facets = await texts(page.locator("[data-facet] bdi:first-child"));
-  expect(facets[0]).toBe("All");
-  expect(facets).toHaveLength(8);
-  await expect(page.locator(".qg-facet-note")).toHaveText(
-    "Counts follow the other filters.",
-  );
   const paid = await apiCount("f.status_code.in=paid");
-  await expect
-    .poll(async () =>
-      digits(
-        (await page
-          .locator('[data-facet="paid"] [data-facet-count]')
-          .textContent()) ?? "",
-      ),
-    )
-    .toBe(paid);
   await pick(page, "status_code", "paid");
   await expectCount(page, paid);
   expect(await urlPath(page)).toBe("/orders?f.status_code.in=paid");
@@ -43,26 +26,6 @@ test("the default and Paid counts are exact, and facet counts and totals run liv
   await expect(
     total(page).locator("[data-total-field=item_count] [data-total-sum]"),
   ).toHaveText(/\d/);
-});
-
-test("facet counts follow the other filters", async ({ page }) => {
-  await openGrid(page, "/orders?f.region.in=gauteng");
-  const paid = await apiCount("f.region.in=gauteng&f.status_code.in=paid");
-  await expect
-    .poll(async () =>
-      digits(
-        (await page
-          .locator('[data-facet="paid"] [data-facet-count]')
-          .textContent()) ?? "",
-      ),
-    )
-    .toBe(paid);
-  for (const count of await texts(page.locator("[data-facet-count]"))) {
-    expect(count).not.toBe("");
-  }
-  await expect(page.locator(".qg-facet-note")).toHaveText(
-    "Counts follow the other filters.",
-  );
 });
 
 test("Paid in a week counts the rows the server counts", async ({ page }) => {

@@ -345,15 +345,11 @@ describe("two grids on one page", () => {
 });
 
 describe("the actions", () => {
-  test("moveRow moves through the board, then reloads the count and the total while they are read, and the facets ask nothing with no panel mounted", async () => {
+  test("moveRow moves through the board, then reloads the count and the total while they are read", async () => {
     const calls: string[] = [];
     const memory = createMemorySource(DEF, TEST_ROWS);
     const counting: GridFunctions = {
       ...memory,
-      facets: (query, signal) => {
-        calls.push("facets");
-        return memory.facets(query, signal);
-      },
       count: (query, signal) => {
         calls.push("count");
         return memory.count(query, signal);

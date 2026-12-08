@@ -252,7 +252,7 @@ interface UrlWrite {
   to: string;
 }
 
-// A Data API count is a HEAD and a total, facet or group selects an aggregate, so only a GET of plain columns counts as a rows read.
+// A Data API count is a HEAD and a total or group selects an aggregate, so only a GET of plain columns counts as a rows read.
 // Next may replace an entry with the same URL, so only a push or a replace that moves the URL counts as a write.
 export async function watchUrl(page: Page, rowsPath: string) {
   const rows: string[] = [];

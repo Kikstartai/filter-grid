@@ -8,7 +8,6 @@ import {
   encodeQuery,
   EXPORT_CEILING,
   getGroupQuery,
-  listCountedFacetFields,
   type Combinator,
   type Filter,
   type GridRow,
@@ -23,7 +22,6 @@ import { type SqlGridDef } from "@kikstart/filter-grid-sql";
 import { callGrid } from "./grid-call";
 import {
   getGridCount,
-  listFacetCounts,
   listGridGroups,
   listGridPage,
   listGridTotals,
@@ -80,8 +78,6 @@ const DEF: SqlGridDef = offerAll({
     { key: "labels", label: "Labels", type: "array", nullable: true },
   ],
 });
-
-const FACET_FIELDS = listCountedFacetFields(DEF).map((field) => field.key);
 
 function createRandom(seed: number): () => number {
   let state = seed;
@@ -489,20 +485,6 @@ describe("the rest answers as the memory source does", () => {
       sort: [{ field: "size", direction: "asc" }],
     });
   }, 120_000);
-
-  test("the facet counts follow the other filters, exactly", async () => {
-    const query: QueryState = {
-      ...BASE,
-      filters: [anyOf("category", "doc"), one("size", "gt", "100")],
-    };
-    const [fromPostgres, fromMemory] = await Promise.all([
-      listFacetCounts(DEF, execute, query, FACET_FIELDS),
-      memory.fetchFacets(query, FACET_FIELDS, signal),
-    ]);
-    const shape = (facets: { value: string; count: number }[]) =>
-      facets.map((facet) => [facet.value, facet.count]).sort();
-    expect(shape(fromPostgres)).toEqual(shape(fromMemory));
-  }, 60_000);
 
   test("one and two group levels count every row, exactly", async () => {
     const query: QueryState = {

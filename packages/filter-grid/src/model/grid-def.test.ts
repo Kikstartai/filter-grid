@@ -6,7 +6,6 @@ import {
   DEFAULT_MAX_VALUES,
   FIELD_TYPES,
   getLaneField,
-  listFacetFields,
   getFieldLabel,
   hasFixedValues,
   isDateType,
@@ -42,15 +41,11 @@ describe("the parts of a grid def", () => {
     expect(isRangeType("text")).toBe(false);
   });
 
-  test("a label falls back to the key, and the facet fields are the ones with options", () => {
+  test("a label falls back to the key", () => {
     expect(getFieldLabel(TEST_DEF, "status")).toBe("Status");
     expect(getFieldLabel(TEST_DEF, "missing")).toBe("missing");
     expect(getLaneField(TEST_DEF)?.key).toBe("status");
     expect(getLaneField({ ...TEST_DEF, laneField: undefined })).toBeNull();
-    expect(listFacetFields(TEST_DEF).map((field) => field.key)).toEqual([
-      "status",
-      "region",
-    ]);
   });
 
   test("a search field that is not a text, choice or number field of the grid is refused", () => {

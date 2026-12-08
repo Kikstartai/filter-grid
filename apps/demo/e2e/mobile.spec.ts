@@ -152,14 +152,10 @@ test("the pills keep every filter on one scrolling row", async ({ page }) => {
   await expectNoSidewaysScroll(page);
 });
 
-test("the facets and the pills each stay on one row", async ({ page }) => {
+test("the pills stay on one row", async ({ page }) => {
   await openList(page, "/orders?f.region.in=gauteng&f.channel.in=web");
-  const facets = await box(page, "[data-part=facet-panel] > .qg-facet-list");
   const row = await box(page, "[data-part=filter-pills]");
-  expect(facets.height).toBeLessThan(48);
   expect(row.height).toBeLessThan(48);
-  await page.locator('[data-facet="paid"]').click();
-  await expect(page).toHaveURL(/f\.status_code\.in=paid/);
   await expectNoSidewaysScroll(page);
 });
 

@@ -15,11 +15,6 @@
   "close-filters": "Maak filters toe",
   "reset": "Stel terug",
   "done": "Klaar",
-  "all": "Alles",
-  "facet-notes": {
-    "following": "Tellings volg die ander filters.",
-    "uncounted": "Hierdie rooster tel nie hierdie waardes nie."
-  },
   "sort": "Sorteer",
   "sort-directions": {
     "text": {

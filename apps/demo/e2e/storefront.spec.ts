@@ -114,7 +114,7 @@ test("a category keeps every page filtered through the GET route, with no server
   expect(new Set(badges)).toEqual(new Set(["lighting"]));
   await expect(page.locator(loadMore)).toHaveCount(0);
   expect(new Set(listStorefrontReads(requests))).toEqual(
-    new Set(["/api/storefront/rows", "/api/storefront/facets"]),
+    new Set(["/api/storefront/rows"]),
   );
   expect(actions).toEqual([]);
   expect(listDataApiRequests(page, requests)).toEqual([]);
@@ -323,7 +323,7 @@ test.describe("the filter sidebar", () => {
       await expect(drawer).toBeHidden();
     });
 
-    test("the drawer's Category list counts every value and fills its section", async ({
+    test("the drawer's Category list shows every value and fills its section", async ({
       page,
     }) => {
       await page.goto("/storefront");
@@ -331,10 +331,6 @@ test.describe("the filter sidebar", () => {
       const section = page.locator(`${sidebar} [data-section="category"]`);
       const values = section.locator('[role="option"]');
       await expect(values).toHaveCount(5);
-      await expect(section.locator("[data-facet-count]")).toHaveCount(5);
-      await expect(section.locator("[data-facet-count]").first()).toHaveText(
-        /\d/,
-      );
       const list = await section.locator('[role="listbox"]').boundingBox();
       const body = await section
         .locator(".qg-sidebar-section-panel")

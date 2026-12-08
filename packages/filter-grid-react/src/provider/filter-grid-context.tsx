@@ -7,7 +7,6 @@ import type {
   BoardMove,
   CountStore,
   DataSource,
-  FacetStore,
   RowStore,
   FieldOption,
   GridRow,
@@ -38,7 +37,6 @@ export interface FilterGridState {
   rows: RowStore;
   count: CountStore;
   total: TotalStore;
-  facet: FacetStore;
   label: LabelStore;
   columns: ColumnStore;
   floors: Store<Record<string, number>>;

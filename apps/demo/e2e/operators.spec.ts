@@ -326,14 +326,6 @@ test.describe("none of", () => {
     await closeFilter(page);
     await expect(page).not.toHaveURL(/failed/);
     await expect(page).toHaveURL(/f\.status_code\.none_of=cancelled/);
-    await expect(page.locator('[data-facet="cancelled"]')).toHaveAttribute(
-      "aria-pressed",
-      "false",
-    );
-    await expect(page.locator('[data-facet="failed"]')).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
   });
 });
 

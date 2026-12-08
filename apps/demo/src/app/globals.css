@@ -192,12 +192,6 @@ pre {
   min-height: 100dvh;
 }
 
-/* The library scrolls a narrow facet strip sideways; a shop's few categories wrap instead, so each one shows and takes a tap. */
-.workspace.storefront .qg-facet-list {
-  flex-wrap: wrap;
-  overflow-x: visible;
-}
-
 .workspace-head,
 .workspace-tools {
   display: flex;
@@ -405,26 +399,9 @@ pre {
   width: 12rem;
 }
 
-.skeleton-line {
-  width: 100%;
-  height: 1rem;
-}
-
 .skeleton-total {
   width: 15rem;
   height: 1rem;
-}
-
-.skeleton-facets {
-  display: flex;
-  gap: 8px;
-  overflow: hidden;
-}
-
-.skeleton-facets > .skeleton-line {
-  flex-shrink: 0;
-  width: 6rem;
-  height: 2rem;
 }
 
 .skeleton-grid {

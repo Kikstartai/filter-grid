@@ -6,11 +6,7 @@ import { ByKikstart, SiteBrand } from "@/lib/site-brand";
 import { WorkspaceParts } from "@/lib/workspace-parts";
 import { WorkspaceSkeleton } from "@/lib/workspace-skeleton";
 
-import {
-  TASK_COUNT,
-  MEMORY_FACET_FIELDS,
-  TASKS_GRID_DEF,
-} from "../tasks-grid-def";
+import { TASK_COUNT, TASKS_GRID_DEF } from "../tasks-grid-def";
 import { TasksQueryProvider } from "../tasks-provider";
 import { TasksLayouts } from "./tasks-layouts";
 
@@ -35,7 +31,7 @@ export function TasksWorkspace() {
         }
       >
         <TasksQueryProvider>
-          <WorkspaceParts facetFields={MEMORY_FACET_FIELDS}>
+          <WorkspaceParts>
             <TasksLayouts />
           </WorkspaceParts>
         </TasksQueryProvider>

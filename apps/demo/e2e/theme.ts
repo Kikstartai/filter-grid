@@ -24,7 +24,6 @@ export const THEME_PAGES = [
   "/parts/filter-bar",
   "/parts/pills",
   "/parts/sidebar",
-  "/parts/facets",
   "/parts/count",
   "/parts/total",
   "/parts/grid",

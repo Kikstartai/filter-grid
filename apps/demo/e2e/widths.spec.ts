@@ -63,15 +63,8 @@ for (const width of WIDTHS) {
       );
     });
 
-    test("the facet note, the facet counts and the live totals read whole, on screen", async ({
-      page,
-    }) => {
+    test("the live totals read whole, on screen", async ({ page }) => {
       await openGrid(page, "/orders?f.status_code.in=paid");
-      await expectWhole(page, page.locator(".qg-facet-note"), "the facet note");
-      const paid = page.locator('[data-facet="paid"] [data-facet-count]');
-      await expect(paid).toHaveText(/\d/);
-      await paid.scrollIntoViewIfNeeded();
-      await expectWhole(page, paid, "a facet count");
       const sum = total(page).locator(
         "[data-total-field=total] [data-total-sum]",
       );

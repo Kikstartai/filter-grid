@@ -6,7 +6,7 @@ interface Principle {
 export const PRINCIPLES: Principle[] = [
   {
     title: "Composition, not a monolith",
-    body: "The filter bar, sidebar, chips, facets, count, total, table, list and board are separate parts around one query state. None owns it.",
+    body: "The filter bar, sidebar, chips, count, total, table, list and board are separate parts around one query state. None owns it.",
   },
   {
     title: "Agent-friendly by design",

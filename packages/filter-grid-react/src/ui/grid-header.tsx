@@ -37,6 +37,7 @@ import {
   LockIcon,
 } from "./icons.tsx";
 import { useFormat } from "./messages.tsx";
+import { columnStyle, type LayoutPaint } from "./layout-paint.ts";
 import { withData } from "./part-props.ts";
 import { useLatest } from "./use-latest.ts";
 
@@ -226,33 +227,41 @@ function HeaderCellContent({ column, controls }: HeaderCellProps) {
   );
 }
 
-function cellStyle(column: GridColumn): CSSProperties {
+function cellStyle(
+  column: GridColumn,
+  lead: number,
+  paint: LayoutPaint | null,
+): CSSProperties {
   return {
-    position: "relative",
     display: "flex",
     flexShrink: 0,
     boxSizing: "border-box",
-    width: column.width,
+    ...columnStyle(
+      column,
+      { pinStart: lead, zIndex: 3, display: "flex", header: true },
+      paint,
+    ),
   };
 }
 
-interface PinnedHeaderCellProps extends HeaderCellProps {
+interface PlainHeaderCellProps extends HeaderCellProps {
   lead: number;
+  paint: LayoutPaint | null;
 }
 
-function PinnedHeaderCell({ column, controls, lead }: PinnedHeaderCellProps) {
+function PlainHeaderCell({
+  column,
+  controls,
+  lead,
+  paint,
+}: PlainHeaderCellProps) {
   return (
     <div
       className="qg-header-cell"
       role="columnheader"
       data-header={column.field.key}
-      data-pinned=""
-      style={{
-        ...cellStyle(column),
-        position: "sticky",
-        zIndex: 3,
-        insetInlineStart: lead + column.start,
-      }}
+      data-pinned={column.pinned ? "" : undefined}
+      style={cellStyle(column, lead, paint)}
     >
       <HeaderCellContent column={column} controls={controls} />
     </div>
@@ -268,7 +277,7 @@ function ReorderHeaderCell({ column, controls }: HeaderCellProps) {
       {
         className: "qg-header-cell qg-header-cell-movable",
         style: {
-          ...cellStyle(column),
+          ...cellStyle(column, 0, null),
           transform: "translateX(var(--drag-x, 0px))",
         },
         children: <HeaderCellContent column={column} controls={controls} />,
@@ -316,11 +325,51 @@ function ReorderHeaders({ columns, controls }: ReorderHeadersProps) {
   );
 }
 
+interface HeaderColumnsProps extends ReorderHeadersProps {
+  lead: number;
+  paint: LayoutPaint | null;
+}
+
+// While the page hydrates every column is one plain cell in the header row, placed by the layout script's variables; the pinned cells and the reorder row follow.
+function HeaderColumns({ columns, controls, lead, paint }: HeaderColumnsProps) {
+  if (paint) {
+    return columns.map((column) => (
+      <PlainHeaderCell
+        key={column.field.key}
+        column={column}
+        controls={controls}
+        lead={lead}
+        paint={paint}
+      />
+    ));
+  }
+  return (
+    <>
+      {columns
+        .filter((column) => column.pinned)
+        .map((column) => (
+          <PlainHeaderCell
+            key={column.field.key}
+            column={column}
+            controls={controls}
+            lead={lead}
+            paint={null}
+          />
+        ))}
+      <ReorderHeaders
+        columns={columns.filter((column) => !column.pinned)}
+        controls={controls}
+      />
+    </>
+  );
+}
+
 interface GridHeaderProps {
   columns: GridColumn[];
   controls: HeaderControls;
-  totalWidth: number;
+  totalWidth: number | string;
   lead: number;
+  paint: LayoutPaint | null;
   selectAll: ReactNode;
   leading?: ReactNode;
   trailing?: ReactNode;
@@ -331,14 +380,13 @@ export function GridHeader({
   controls,
   totalWidth,
   lead,
+  paint,
   selectAll,
   leading,
   trailing,
 }: GridHeaderProps) {
   const [menus] = useState(createHeaderMenus);
   const row = useRef<HTMLDivElement>(null);
-  const pinned = columns.filter((column) => column.pinned);
-  const center = columns.filter((column) => !column.pinned);
   return (
     <HeaderMenusContext value={menus}>
       <div
@@ -372,15 +420,12 @@ export function GridHeader({
           {selectAll}
         </div>
         {leading}
-        {pinned.map((column) => (
-          <PinnedHeaderCell
-            key={column.field.key}
-            column={column}
-            controls={controls}
-            lead={lead}
-          />
-        ))}
-        <ReorderHeaders columns={center} controls={controls} />
+        <HeaderColumns
+          columns={columns}
+          controls={controls}
+          lead={lead}
+          paint={paint}
+        />
         {trailing}
       </div>
       <HeaderMenu

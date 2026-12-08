@@ -46,6 +46,7 @@ import {
 } from "@kikstart/filter-grid";
 
 import {
+  defaultColumns,
   layoutColumns,
   type ColumnState,
   type ColumnStore,
@@ -65,6 +66,12 @@ import {
 } from "../ui/messages.tsx";
 import { resolveColumnFloors } from "../ui/column-floors.ts";
 import { useStoreValue } from "../ui/use-store-value.ts";
+import { useHydrating } from "../ui/use-hydrating.ts";
+import {
+  createLayoutPaint,
+  listPaintColumns,
+  type LayoutPaint,
+} from "../ui/layout-paint.ts";
 import { encodeViewState } from "@kikstart/filter-grid";
 import {
   useFilterGridMeta,
@@ -75,6 +82,7 @@ export interface ColumnsModel {
   state: ColumnState[];
   layout: GridColumn<BaseFieldDef>[];
   store: ColumnStore;
+  paint: LayoutPaint | null;
 }
 
 export interface AppliedViewItem extends AppliedView {
@@ -263,14 +271,26 @@ export function useFilterChips(): LabelledChip[] {
 export function useColumns(): ColumnsModel {
   const { def } = useFilterGridMeta();
   const { columns, floors } = useFilterGridState();
+  const hydrating = useHydrating();
   const state = useStoreValue(columns.subscribe, columns.getColumns);
   const measured = useStoreValue(floors.subscribe, floors.get);
-  const layout = layoutColumns(
-    def.fields,
+  const resolved = resolveColumnFloors(def.fields, measured);
+  if (hydrating) {
+    const drawn =
+      typeof window === "undefined" ? state : defaultColumns(def.fields);
+    return {
+      state: drawn,
+      layout: listPaintColumns(def.fields, drawn, resolved),
+      store: columns,
+      paint: createLayoutPaint(def, drawn),
+    };
+  }
+  return {
     state,
-    resolveColumnFloors(def.fields, measured),
-  );
-  return { state, layout, store: columns };
+    layout: layoutColumns(def.fields, state, resolved),
+    store: columns,
+    paint: null,
+  };
 }
 
 type AppliedViewState = Pick<SavedViewsModel, "applied" | "modified">;
@@ -437,17 +457,20 @@ export function useReorderAvailability(): ReorderAvailability | null {
 
 export interface SidebarState {
   open: boolean | null;
+  hydrating: boolean;
   setOpen: (open: boolean) => void;
 }
 
 export function useSidebarState(): SidebarState {
   const { sidebar } = useFilterGridState();
+  const hydrating = useHydrating();
   const open = useStoreValue(sidebar.subscribe, sidebar.getOpen);
-  return { open, setOpen: sidebar.setOpen };
+  return { open, hydrating, setOpen: sidebar.setOpen };
 }
 
 export interface RowPanelModel {
   size: RowPanelState;
+  hydrating: boolean;
   open: OpenRowState;
   followRow: (key: string) => void;
   close: () => void;
@@ -457,10 +480,12 @@ export interface RowPanelModel {
 
 export function useRowPanel(): RowPanelModel {
   const { rowPanel, openRow, query } = useFilterGridState();
+  const hydrating = useHydrating();
   const size = useStoreValue(rowPanel.subscribe, rowPanel.get);
   const open = useStoreValue(openRow.subscribe, openRow.getState);
   return {
-    size,
+    size: hydrating ? { ...size, width: null, expanded: false } : size,
+    hydrating,
     open,
     followRow: (key) => rowPanel.leave(() => query.setOpenRow(key, "replace")),
     close: () => rowPanel.leave(() => query.setOpenRow(null, "push")),

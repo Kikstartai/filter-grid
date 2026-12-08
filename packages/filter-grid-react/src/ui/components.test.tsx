@@ -302,7 +302,9 @@ describe("each component mounts inside the provider", () => {
     expect(html).toMatch(
       /<button(?=[^>]*data-header-menu="status")(?=[^>]*data-active="")/,
     );
-    expect(html).not.toContain('data-header="note"');
+    expect(html).toMatch(
+      /data-header="note"[^>]*style="[^"]*display:var\(--qg-[\w-]+-note-d, none\)/,
+    );
   });
 
   test("DataGrid states", async () => {

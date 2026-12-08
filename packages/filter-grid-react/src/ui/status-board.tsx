@@ -60,6 +60,7 @@ import {
 import type { RowCommand } from "@kikstart/filter-grid/ui";
 import { useGridSelection } from "./use-grid-feed.ts";
 import { useLatest } from "./use-latest.ts";
+import { LoadingDots } from "./loading-dots.tsx";
 import { useStoreValue } from "./use-store-value.ts";
 import { useVirtualItems } from "./use-virtual-items.ts";
 
@@ -461,9 +462,9 @@ function BoardLanes({
 
   if (!state.transitions) {
     return (
-      <p className="qg-notice" data-board-state="loading">
-        {format("loading")}
-      </p>
+      <div className="qg-notice-loading" data-board-state="loading">
+        <LoadingDots label={format("loading")} />
+      </div>
     );
   }
 

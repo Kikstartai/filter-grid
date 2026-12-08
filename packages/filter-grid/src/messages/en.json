@@ -241,7 +241,6 @@
   "save-over-view": "Save over {name}",
   "rename-view": "Rename {name}",
   "delete-view": "Delete {name}",
-  "feed-loading": "loading…",
   "feed-truncated": "the largest groups only, refine the filter for the rest",
   "feed-end": "end of results",
   "selected": "{count, plural, other {# selected}}",

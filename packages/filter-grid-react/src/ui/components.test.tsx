@@ -303,7 +303,10 @@ describe("each component mounts inside the provider", () => {
     );
     const pending = withSource({ fetchPage: () => new Promise(noop) });
     const loading = await renderLoaded(<DataGrid />, { source: pending });
-    expect(loading).toContain("Loading…");
+    expect(loading).toContain(
+      'class="qg-loading" role="status" aria-label="Loading…"',
+    );
+    expect(loading).not.toContain(">Loading…<");
     expect(loading).not.toContain('data-status="loaded"');
     expect(renderGrid(<DataGrid />, { rows: [] })).not.toContain(
       'data-status="loaded"',

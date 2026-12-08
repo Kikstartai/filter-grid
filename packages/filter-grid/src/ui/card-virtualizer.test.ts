@@ -15,7 +15,7 @@ describe("the card list", () => {
     expect(resolveCardColumns(4, Number.NaN)).toBe(4);
   });
 
-  test("virtualizes lines of cards, each keyed by its first card", () => {
+  test("virtualizes lines of cards, each keyed by its column count and first card", () => {
     const rows = ["a", "b", "c", "d", "e"].map((id) => ({ id }));
     const virtual = createCardVirtualizer(() => ({
       rows,
@@ -24,6 +24,10 @@ describe("the card list", () => {
     }));
     virtual.refresh();
     expect(virtual.size()).toBeGreaterThan(0);
-    expect(virtual.items().map((item) => item.key)).toEqual(["a", "c", "e"]);
+    expect(virtual.items().map((item) => item.key)).toEqual([
+      "2:a",
+      "2:c",
+      "2:e",
+    ]);
   });
 });

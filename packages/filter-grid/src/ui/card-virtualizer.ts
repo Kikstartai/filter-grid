@@ -31,7 +31,8 @@ export function createCardVirtualizer(read: () => CardWindow) {
     key: (line) => {
       const { rows, columns, keyField } = read();
       const row = rows[line * columns];
-      return row ? readRowKey({ key: keyField }, row) : String(line);
+      // The column count is part of the key, so a line whose first card stays put is still measured again after a column change.
+      return `${columns}:${row ? readRowKey({ key: keyField }, row) : line}`;
     },
     overscan: 4,
     endThreshold: 20,

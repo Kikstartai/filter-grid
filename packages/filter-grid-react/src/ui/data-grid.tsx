@@ -137,6 +137,7 @@ import {
   type GridSelectionBinding,
 } from "./use-grid-feed.ts";
 import { useLatest } from "./use-latest.ts";
+import { LoadingDots } from "./loading-dots.tsx";
 import { useStoreValue } from "./use-store-value.ts";
 import { useVirtualItems } from "./use-virtual-items.ts";
 import {
@@ -875,7 +876,11 @@ function GroupMoreContent({ group, more }: GroupMoreContentProps) {
     );
   }
   if (more === "loading") {
-    return <bdi data-group-loading={group.key}>{format("feed-loading")}</bdi>;
+    return (
+      <span data-group-loading={group.key}>
+        <LoadingDots label={format("loading")} size="small" />
+      </span>
+    );
   }
   if (more === "truncated") {
     return (
@@ -1102,7 +1107,11 @@ function FeedProgress() {
     return <span data-status="feed" />;
   }
   if (props.loading) {
-    return <bdi data-status="feed">{format("feed-loading")}</bdi>;
+    return (
+      <span data-status="feed">
+        <LoadingDots label={format("loading")} size="small" />
+      </span>
+    );
   }
   if (props.truncated) {
     return <bdi data-status="feed">{format("feed-truncated")}</bdi>;

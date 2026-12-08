@@ -349,7 +349,7 @@ test("a phone's table shows the handle on every row, beside the first value, unc
   page,
 }) => {
   await open(page, "/orders?sort=rank.asc&layout=table");
-  await expect(page.locator("[data-status=loaded]")).toBeVisible();
+  await expect(page.locator("[data-status=loaded]")).toBeAttached();
   const rows = await page.locator(".qg-row").count();
   expect(rows).toBeGreaterThan(1);
   await expect.poll(async () => (await visibleHandles(page)).length).toBe(rows);

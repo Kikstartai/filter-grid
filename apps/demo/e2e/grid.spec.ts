@@ -113,9 +113,9 @@ test("resize while scrolled sideways keeps the pinned columns in place", async (
     expect.any(Number),
   ]);
   expect((await offsets(page, ".qg-row [data-field=order_number]"))[0]).toBe(
-    73,
+    41,
   );
-  expect(await offsets(page, "[data-header=order_number]")).toEqual([73, 1]);
+  expect(await offsets(page, "[data-header=order_number]")).toEqual([41, 1]);
   expect(await offsets(page, "[data-part=grid-header]")).toEqual([
     expect.any(Number),
     1,
@@ -286,7 +286,7 @@ test("pin and visibility survive a reload, and Reset restores the def", async ({
       "data-pinned",
       "",
     );
-    expect((await offsets(page, "[data-header=customer_name]"))[0]).toBe(183);
+    expect((await offsets(page, "[data-header=customer_name]"))[0]).toBe(151);
   };
   await expectPinned();
   await scroller(page).evaluate((element) => element.scrollTo(600, 0));

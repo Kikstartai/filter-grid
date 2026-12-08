@@ -223,18 +223,25 @@ describe("row open and row actions", () => {
 describe("row reorder", () => {
   const def: BaseGridDef = { ...TEST_GRID_DEF, reorderField: "position" };
   const rows = TEST_ROWS.map((row, at) => ({ ...row, position: at + 1 }));
+  const firstCellHandles = (html: string, attribute = "") =>
+    html.match(
+      new RegExp(`data-col="0"[^>]*><button[^>]*${attribute}[^>]*>`, "g"),
+    ) ?? [];
 
-  test("a handle a row, named for the row, and a header that says how", async () => {
+  test("a handle a row, named for the row, that says how, at the start of the first cell", async () => {
     const html = await renderLoaded(
       <DataGrid rowLabel={(row) => String(row.name)} />,
       { def, rows, queryString: "sort=position.asc" },
     );
-    expect(html.match(/data-reorder-handle=/g)).toHaveLength(rows.length);
+    expect(firstCellHandles(html, "data-reorder-handle=")).toHaveLength(
+      rows.length,
+    );
+    expect(html).not.toContain("qg-reorder-cell");
+    expect(html).not.toContain('role="columnheader" aria-label="Order"');
     expect(html).toContain('aria-label="Reorder Name 0"');
-    expect(html).toContain("data-reorder-header");
-    expect(html).toContain("Drag a row by its handle");
+    expect(html).toContain('title="Drag a row by its handle');
     expect(html).not.toContain('aria-disabled="true"');
-    expect(html.match(/qg-reorder-handle[^>]*tabindex="0"/g)).toHaveLength(1);
+    expect(firstCellHandles(html, 'tabindex="0"')).toHaveLength(1);
   });
 
   test("unavailable, every handle is disabled with the reason", async () => {
@@ -251,7 +258,9 @@ describe("row reorder", () => {
       },
     };
     const html = await renderLoaded(<DataGrid />, { def, source });
-    expect(html.match(/aria-disabled="true"/g)).toHaveLength(rows.length);
+    expect(firstCellHandles(html, 'aria-disabled="true"')).toHaveLength(
+      rows.length,
+    );
     expect(html).toContain('title="This list cannot be put in manual order."');
   });
 
@@ -259,9 +268,11 @@ describe("row reorder", () => {
     const html = await renderLoaded(<DataGrid />, { def, rows });
     expect(html).not.toContain('aria-disabled="true"');
     expect(
-      html.match(/aria-label="Switch to manual order"/g) ?? [],
+      firstCellHandles(html, 'aria-label="Switch to manual order"'),
     ).toHaveLength(rows.length);
-    expect(html.match(/data-reorder-mode="switch"/g)).toHaveLength(rows.length);
+    expect(firstCellHandles(html, 'data-reorder-mode="switch"')).toHaveLength(
+      rows.length,
+    );
     expect(html).not.toContain("data-unavailable");
   });
 

@@ -332,3 +332,54 @@ export async function markSamePage(page: Page) {
 export async function isSamePage(page: Page): Promise<boolean> {
   return page.evaluate(() => "qgSamePage" in window);
 }
+
+export const visibleHandles = (page: Page) =>
+  page.evaluate(() =>
+    Array.from(
+      document.querySelectorAll<HTMLElement>("[data-reorder-handle]"),
+    ).flatMap((handle) =>
+      getComputedStyle(handle).opacity === "0"
+        ? []
+        : [
+            {
+              row: handle.closest<HTMLElement>("[data-row]")?.dataset.row,
+              col: handle.closest<HTMLElement>("[data-col]")?.dataset.col,
+              moving: handle.hasAttribute("data-moving"),
+            },
+          ],
+    ),
+  );
+
+export async function expectFirstCellsFit(page: Page) {
+  const problems = await page.evaluate(() =>
+    Array.from(
+      document.querySelectorAll<HTMLElement>(".qg-row .qg-cell[data-col='0']"),
+    ).flatMap((cell) => {
+      const handle = cell.querySelector<HTMLElement>("[data-reorder-handle]");
+      const value = cell.querySelector<HTMLElement>(".qg-cell-value");
+      if (!handle || !value) {
+        return [
+          `row ${cell.closest<HTMLElement>("[data-row]")?.dataset.row}: no handle or value`,
+        ];
+      }
+      const c = cell.getBoundingClientRect();
+      const h = handle.getBoundingClientRect();
+      const v = value.getBoundingClientRect();
+      const inside = (r: DOMRect) =>
+        r.left >= c.left - 0.5 &&
+        r.right <= c.right + 0.5 &&
+        r.top >= c.top - 0.5 &&
+        r.bottom <= c.bottom + 0.5;
+      const cut =
+        value.scrollWidth > value.clientWidth + 1 &&
+        getComputedStyle(value).textOverflow !== "ellipsis";
+      return [
+        inside(h) ? null : "handle outside its cell",
+        inside(v) ? null : "value outside its cell",
+        v.left >= h.right - 0.5 ? null : "value overlaps the handle",
+        cut ? "value cut without an ellipsis" : null,
+      ].flatMap((problem) => (problem ? [problem] : []));
+    }),
+  );
+  expect(problems).toEqual([]);
+}

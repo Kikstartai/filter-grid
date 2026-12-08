@@ -29,7 +29,10 @@ export function isTruncated(el: Element): boolean {
 const CELL = '[role="gridcell"][data-field]';
 
 function cellOf(target: EventTarget | null): HTMLElement | null {
-  return target instanceof Element ? target.closest<HTMLElement>(CELL) : null;
+  if (!(target instanceof Element) || target.closest("[data-reorder-handle]")) {
+    return null;
+  }
+  return target.closest<HTMLElement>(CELL);
 }
 
 function isCellCut(cell: HTMLElement): boolean {

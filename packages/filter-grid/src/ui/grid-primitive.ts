@@ -122,14 +122,18 @@ const byRowRange = {
   },
 };
 
-const CELL_CONTROL = "a[href], button, [data-cell-editor]";
+const CELL_BUTTON = "a[href], button";
+const CELL_CONTROL = `${CELL_BUTTON}, [data-cell-editor]`;
 
+// A link or button inside a cell, such as the reorder handle, keeps its own keys and double clicks; the cell editor's still reach the edit session.
 function cellAt(target: EventTarget | null, row: number): GridCell | null {
   const el =
     target instanceof Element
-      ? target.closest<HTMLElement>("[data-col]")
+      ? target.closest<HTMLElement>(`${CELL_BUTTON}, [data-col]`)
       : null;
-  return el ? { row, col: Number(el.dataset.col) } : null;
+  return el?.dataset.col === undefined
+    ? null
+    : { row, col: Number(el.dataset.col) };
 }
 
 // A press on a link or a button inside a cell is that control's: starting a range there would take the pointer and the click with it.

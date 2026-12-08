@@ -149,6 +149,7 @@ import { useVirtualItems } from "./use-virtual-items.ts";
 import {
   columnStyle,
   HEADER_CELL_STYLE,
+  readColumnVariable,
   resolveColumnsEnd,
   SELECT_COLUMN_WIDTH,
   STICKY_CELL_STYLE,
@@ -162,7 +163,6 @@ interface Column extends GridColumn<BaseFieldDef> {
   cell: CellRenderer | null;
 }
 
-const REORDER_COLUMN_WIDTH = 32;
 const ROW_NUMBER_COLUMN_WIDTH = 48;
 const SWITCH_FOCUS_FRAMES = 30;
 const ACTIONS_COLUMN_WIDTH = 44;
@@ -349,59 +349,69 @@ interface ReachableProps extends RowCellProps {
   reachable: boolean;
 }
 
+function useHandleProps({ row, reachable }: ReachableProps) {
+  const { props, labelOf, keyOf, switchOrder } = useDataGrid();
+  const format = useFormat();
+  const mode = props.reorder?.mode ?? "ready";
+  const switches = mode === "switch";
+  return withData(
+    {
+      type: "button" as const,
+      className: "qg-reorder-handle",
+      "aria-label": switches
+        ? format("reorder-switch")
+        : format("reorder-row", { label: labelOf(row) }),
+      "aria-disabled": mode === "unavailable" ? true : undefined,
+      tabIndex: reachable ? 0 : -1,
+      title: switches
+        ? format("reorder-switch")
+        : (props.reorder?.reason ?? format("reorder-help")),
+      style: { touchAction: "none" as const },
+      onClick: switches ? () => switchOrder(row) : undefined,
+      children: <GripIcon />,
+    },
+    { "data-reorder-handle": keyOf(row), "data-reorder-mode": mode },
+  );
+}
+
 interface ReorderHandleProps extends ReachableProps {
   rail: RailHandle;
 }
 
 function ReorderHandle({ rail, row, reachable }: ReorderHandleProps) {
-  const { props, labelOf, keyOf, switchOrder } = useDataGrid();
-  const format = useFormat();
-  const mode = props.reorder?.mode ?? "ready";
-  const switches = mode === "switch";
-  return usePart(
-    rail,
-    "handle",
-    { value: keyOf(row) },
-    withData(
-      {
-        type: "button" as const,
-        className: "qg-reorder-handle",
-        "aria-label": switches
-          ? format("reorder-switch")
-          : format("reorder-row", { label: labelOf(row) }),
-        "aria-disabled": mode === "unavailable" ? true : undefined,
-        tabIndex: reachable ? 0 : -1,
-        title: switches
-          ? format("reorder-switch")
-          : (props.reorder?.reason ?? undefined),
-        style: { touchAction: "none" as const },
-        onClick: switches ? () => switchOrder(row) : undefined,
-        children: <GripIcon />,
-      },
-      { "data-reorder-handle": keyOf(row), "data-reorder-mode": mode },
-    ),
-    "button",
-  );
+  const { keyOf } = useDataGrid();
+  const handle = useHandleProps({ row, reachable });
+  return usePart(rail, "handle", { value: keyOf(row) }, handle, "button");
 }
 
-function ReorderCell({ row, reachable }: ReachableProps) {
-  const { rail } = useDataGrid();
-  if (!rail) {
-    return null;
+interface PaintHandleProps extends ReachableProps {
+  display: string;
+}
+
+function PaintHandle({ display, row, reachable }: PaintHandleProps) {
+  const handle = useHandleProps({ row, reachable });
+  return <button {...handle} style={{ ...handle.style, display }} />;
+}
+
+interface CellHandleProps extends ReachableProps {
+  rail: RailHandle;
+  column: Column;
+  col: number;
+}
+
+// Before hydration only the default first column draws the whole handle; any other column a saved layout may put first keeps an empty box of its size, so the static HTML stays small and nothing shifts.
+function CellHandle({ rail, column, col, row, reachable }: CellHandleProps) {
+  const { layout } = useDataGrid();
+  if (!layout.paint) {
+    return <ReorderHandle rail={rail} row={row} reachable={reachable} />;
   }
-  return (
-    <div
-      className="qg-cell qg-reorder-cell"
-      role="gridcell"
-      style={{
-        ...STICKY_CELL_STYLE,
-        insetInlineStart: SELECT_COLUMN_WIDTH,
-        width: REORDER_COLUMN_WIDTH,
-      }}
-    >
-      <ReorderHandle rail={rail} row={row} reachable={reachable} />
-    </div>
-  );
+  const display = readColumnVariable(layout.paint, column.field.key, "g");
+  if (col !== 0) {
+    return (
+      <span className="qg-reorder-handle" aria-hidden style={{ display }} />
+    );
+  }
+  return <PaintHandle display={display} row={row} reachable={reachable} />;
 }
 
 interface RowNumberCellProps {
@@ -533,6 +543,32 @@ function CellBody({ edit, column, row, opens, index }: CellBodyProps) {
   return <CellContent column={column} row={row} opens={opens && !edit} />;
 }
 
+interface CellValueProps extends CellBodyProps {
+  col: number;
+  reachable: boolean;
+  rail: RailHandle | null;
+}
+
+function CellValue({ col, reachable, rail, ...body }: CellValueProps) {
+  if (!rail) {
+    return <CellBody {...body} />;
+  }
+  return (
+    <>
+      <CellHandle
+        rail={rail}
+        column={body.column}
+        col={col}
+        row={body.row}
+        reachable={reachable}
+      />
+      <div className="qg-cell-value">
+        <CellBody {...body} />
+      </div>
+    </>
+  );
+}
+
 interface RowCellsProps {
   view: RowView;
   row: GridRow;
@@ -570,17 +606,17 @@ interface CellListProps extends RowCellsProps {
 }
 
 function CellList({ view, row, index, columns, edit }: CellListProps) {
-  const { layout } = useDataGrid();
+  const { layout, rail } = useDataGrid();
   const reachable = view.cells.some((cell) => cell.tabIndex === 0);
   return (
     <>
       <SelectCell row={row} view={view} />
-      <ReorderCell row={row} reachable={reachable} />
       <RowNumberCell index={index} />
       <GroupLeadCell />
       {columns.map((column, col) => {
         const cell = view.cells[col];
         const cellEdit = edit?.cells[column.field.key] ?? null;
+        const handled = rail !== null && (layout.paint !== null || col === 0);
         return (
           <div
             key={column.field.key}
@@ -590,6 +626,7 @@ function CellList({ view, row, index, columns, edit }: CellListProps) {
             data-field={column.field.key}
             data-type={column.field.type}
             data-wrap={column.field.wrap ? "" : undefined}
+            data-handle={handled ? "" : undefined}
             data-active={cell?.active ? "" : undefined}
             data-selected={cell?.selected ? "" : undefined}
             data-pinned={column.pinned ? "" : undefined}
@@ -605,11 +642,18 @@ function CellList({ view, row, index, columns, edit }: CellListProps) {
             tabIndex={cell?.tabIndex ?? -1}
             style={columnStyle(
               column,
-              { pinStart: layout.pinStart, zIndex: 1, display: "block" },
+              {
+                pinStart: layout.pinStart,
+                zIndex: 1,
+                display: handled ? "flex" : "block",
+              },
               layout.paint,
             )}
           >
-            <CellBody
+            <CellValue
+              col={col}
+              reachable={reachable}
+              rail={handled ? rail : null}
               edit={cellEdit}
               column={column}
               row={resolveCellRow(column, row, edit, cellEdit)}
@@ -1298,9 +1342,7 @@ function GridFrame({ children, rail, keepRow, ...given }: GridFrameProps) {
       GROUP_COLUMN_LEVEL_WIDTH * (props.groupLevels ?? 1)
     : 0;
   const lead =
-    SELECT_COLUMN_WIDTH +
-    (rail ? REORDER_COLUMN_WIDTH : 0) +
-    (props.rowNumbers ? ROW_NUMBER_COLUMN_WIDTH : 0);
+    SELECT_COLUMN_WIDTH + (props.rowNumbers ? ROW_NUMBER_COLUMN_WIDTH : 0);
   const trail = props.rowActions ? ACTIONS_COLUMN_WIDTH : 0;
   const layout: GridLayout = {
     columns,
@@ -1688,29 +1730,6 @@ function DataGridStatus() {
   );
 }
 
-function ReorderHeaderCell() {
-  const { props, rail } = useDataGrid();
-  const format = useFormat();
-  if (!rail) {
-    return null;
-  }
-  return (
-    <div
-      className="qg-header-cell qg-reorder-cell"
-      role="columnheader"
-      aria-label={format("reorder-column")}
-      title={props.reorder?.reason ?? format("reorder-help")}
-      data-reorder-header
-      data-unavailable={props.reorder?.mode === "unavailable" ? "" : undefined}
-      style={{
-        ...HEADER_CELL_STYLE,
-        insetInlineStart: SELECT_COLUMN_WIDTH,
-        width: REORDER_COLUMN_WIDTH,
-      }}
-    />
-  );
-}
-
 function RowNumberHeaderCell() {
   const { props, layout } = useDataGrid();
   const format = useFormat();
@@ -1842,7 +1861,6 @@ function DataGridBody({ children }: DataGridBodyProps) {
               selectAll={<SelectAll />}
               leading={
                 <>
-                  <ReorderHeaderCell />
                   <RowNumberHeaderCell />
                   <GroupHeaderCell />
                 </>

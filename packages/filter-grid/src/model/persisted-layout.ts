@@ -55,7 +55,16 @@ export type GridVariable =
   | "switch"
   | "sort";
 
-export type ColumnVariable = "w" | "o" | "s" | "pin" | "p" | "d" | "b" | "h";
+export type ColumnVariable =
+  | "w"
+  | "o"
+  | "s"
+  | "pin"
+  | "p"
+  | "d"
+  | "b"
+  | "h"
+  | "g";
 
 // The inline layout script is this function's own text, so it reaches nothing outside its body: no import, no module constant.
 export function createPersistedLayout() {
@@ -217,12 +226,15 @@ export function createPersistedLayout() {
     }
   }
 
-  function toLayoutPrefix(id: string): string {
-    const safe = id.replace(
+  function toVariableName(text: string): string {
+    return text.replace(
       /[^a-zA-Z0-9-]/g,
       (char) => `_${char.charCodeAt(0).toString(16)}_`,
     );
-    return `--qg-${safe}`;
+  }
+
+  function toLayoutPrefix(id: string): string {
+    return `--qg-${toVariableName(id)}`;
   }
 
   function columnVariable(
@@ -230,7 +242,7 @@ export function createPersistedLayout() {
     key: string,
     name: ColumnVariable,
   ): string {
-    return `${prefix}-${key}-${name}`;
+    return `${prefix}-${toVariableName(key)}-${name}`;
   }
 
   function gridVariable(prefix: string, name: GridVariable): string {
@@ -268,6 +280,7 @@ export function createPersistedLayout() {
       set("d", column ? "flex" : "none");
       set("b", column ? "block" : "none");
       set("h", column ? "none" : "flex");
+      set("g", index === 0 ? "inline-flex" : "none");
       total += column?.width ?? 0;
       pinnedWidth += pinned ? column.width : 0;
     }

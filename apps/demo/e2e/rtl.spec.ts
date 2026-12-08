@@ -33,7 +33,7 @@ async function expectPinnedLayout(page: Page) {
     1, 41,
   ]);
   expect(await fromRight(page, "[data-header=order_number]")).toEqual([
-    73, 183,
+    41, 151,
   ]);
 }
 
@@ -91,7 +91,7 @@ test("right to left mirrors the grid", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect
     .poll(async () => (await fromRight(page, "[data-header=customer_name]"))[0])
-    .toBe(183);
+    .toBe(151);
 });
 
 test("right to left puts the sidebar at the start edge and mirrors the pills", async ({

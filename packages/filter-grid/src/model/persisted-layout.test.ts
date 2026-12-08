@@ -225,6 +225,17 @@ describe("the inline layout script", () => {
     expect(toLayoutPrefix("a b")).toMatch(/^--qg-[a-zA-Z0-9_-]+$/);
   });
 
+  test("names a column's variables safely, whatever its key", () => {
+    const { columnVariable } = PERSISTED_LAYOUT;
+    expect(columnVariable("--qg-t", "title", "w")).toBe("--qg-t-title-w");
+    expect(columnVariable("--qg-t", "customer.name", "w")).toMatch(
+      /^--qg-t-[a-zA-Z0-9_-]+-w$/,
+    );
+    expect(columnVariable("--qg-t", "a.b", "w")).not.toBe(
+      columnVariable("--qg-t", "a_b", "w"),
+    );
+  });
+
   test("places a pinned, a hidden and a widened column", () => {
     const fields: LayoutField[] = [
       { key: "number", label: "#", width: 100 },
@@ -249,6 +260,9 @@ describe("the inline layout script", () => {
       "--qg-tasks-number-p": "relative",
       "--qg-tasks-team-d": "none",
       "--qg-tasks-team-b": "none",
+      "--qg-tasks-title-g": "inline-flex",
+      "--qg-tasks-number-g": "none",
+      "--qg-tasks-team-g": "none",
       "--qg-tasks--cols": "490px",
       "--qg-tasks--pinned": "390px",
     });

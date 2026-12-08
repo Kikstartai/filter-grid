@@ -893,14 +893,13 @@
   font-size: calc(var(--ui-font-size) - 0.125rem);
 }
 
-:where(.qg-cell.qg-reorder-cell, .qg-cell.qg-actions-cell),
-:where(.qg-header-cell.qg-reorder-cell, .qg-header-cell.qg-actions-cell) {
+:where(.qg-cell.qg-actions-cell, .qg-header-cell.qg-actions-cell) {
   align-items: center;
   justify-content: center;
   padding: 0;
 }
 
-:where(.qg-cell.qg-reorder-cell, .qg-cell.qg-actions-cell) {
+:where(.qg-cell.qg-actions-cell) {
   background: inherit;
 }
 
@@ -967,11 +966,31 @@
   background: transparent;
   color: var(--ui-muted-foreground);
   cursor: grab;
+  flex: none;
   opacity: 0;
   transition: opacity 120ms;
 }
 
-:where(.qg-row:hover) :where(.qg-reorder-handle),
+:where(.qg-cell[data-handle]) {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ui-spacing);
+}
+
+:where(.qg-cell[data-handle]) > :where(.qg-reorder-handle) {
+  margin-block: calc((1lh - 1.5rem) / 2);
+}
+
+:where(.qg-cell-value) {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: inherit;
+}
+
+:where(.qg-grid:not(:has(.qg-reorder-handle[data-moving])))
+  :where(.qg-row:hover)
+  :where(.qg-reorder-handle),
 :where(.qg-reorder-handle:focus-visible),
 :where(.qg-reorder-handle[data-moving]) {
   opacity: 1;

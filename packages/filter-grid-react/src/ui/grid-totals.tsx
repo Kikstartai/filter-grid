@@ -98,7 +98,7 @@ interface LeadCellsProps {
 }
 
 export function LeadCells({ lead }: LeadCellsProps) {
-  const rail = lead - SELECT_COLUMN_WIDTH;
+  const rowNumbers = lead - SELECT_COLUMN_WIDTH;
   return (
     <>
       <div
@@ -110,14 +110,14 @@ export function LeadCells({ lead }: LeadCellsProps) {
           width: SELECT_COLUMN_WIDTH,
         }}
       />
-      {rail > 0 ? (
+      {rowNumbers > 0 ? (
         <div
-          className="qg-cell qg-reorder-cell"
+          className="qg-cell qg-row-number-cell"
           role="gridcell"
           style={{
             ...STICKY_CELL_STYLE,
             insetInlineStart: SELECT_COLUMN_WIDTH,
-            width: rail,
+            width: rowNumbers,
           }}
         />
       ) : null}

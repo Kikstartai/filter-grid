@@ -201,7 +201,6 @@
   "row-panel-save-refused": "Niks is gestoor nie. {count, plural, one {# veld het} other {# velde het}} aandag nodig.",
   "row-actions-column": "Aksies",
   "reorder-row": "Herrangskik {label}",
-  "reorder-column": "Volgorde",
   "reorder-help": "Sleep ’n ry aan sy handvatsel, of druk Spasie op die handvatsel en gebruik die pyltjiesleutels, om dit te skuif. Spasie laat dit val en Escape sit dit terug.",
   "reorder-failed": "Die nuwe volgorde is nie gestoor nie: {reason}",
   "reorder-steps": {

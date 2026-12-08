@@ -70,28 +70,18 @@ function restoreStores(
   return Promise.all([columns.restore(), views.restore()]);
 }
 
-// Presets are the def's, so they match without waiting on the application's persistence; only a saved view waits for it.
-async function resolveAppliedView(
-  query: QueryStore,
-  columns: ColumnStore,
-  views: SavedViewStore,
-): Promise<AppliedView | null> {
-  const preset = getMatchingPresetView(query);
-  if (preset) {
-    return preset;
-  }
-  await restoreStores(columns, views);
-  return getMatchingSavedView(query, columns, views);
-}
-
-// Back and Forward land on another entry, so the view applied is whichever one that entry's query is, or none.
+// Presets are the def's, so one matches at once; the columns and saved views are always restored, and a saved view is matched after that only if no view was applied meanwhile.
 export async function matchAppliedView(
   query: QueryStore,
   columns: ColumnStore,
   views: SavedViewStore,
 ): Promise<void> {
-  views.setApplied(getMatchingPresetView(query));
-  views.setApplied(await resolveAppliedView(query, columns, views));
+  const preset = getMatchingPresetView(query);
+  views.setApplied(preset);
+  await restoreStores(columns, views);
+  if (preset === null && views.getState().applied === null) {
+    views.setApplied(getMatchingSavedView(query, columns, views));
+  }
 }
 
 // The URL may reach the store before or after the saved views are restored, so every arrival that moves the query matches the applied view again.
@@ -104,20 +94,6 @@ export async function navigateToUrl(
 ): Promise<void> {
   if (sync.navigate(queryString)) {
     await matchAppliedView(query, columns, views);
-  }
-}
-
-export async function restoreSavedViews(
-  query: QueryStore,
-  columns: ColumnStore,
-  views: SavedViewStore,
-): Promise<void> {
-  if (views.getState().applied !== null) {
-    return;
-  }
-  const applied = await resolveAppliedView(query, columns, views);
-  if (views.getState().applied === null) {
-    views.setApplied(applied);
   }
 }
 

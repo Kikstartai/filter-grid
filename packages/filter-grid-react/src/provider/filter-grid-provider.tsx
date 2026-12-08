@@ -63,8 +63,8 @@ import {
 } from "./filter-grid-context.tsx";
 import {
   createSavedViewActions,
+  matchAppliedView,
   navigateToUrl,
-  restoreSavedViews,
 } from "./saved-view-actions.ts";
 import { ignoreFailure } from "../ui/ignore-failure.ts";
 import {
@@ -315,7 +315,7 @@ function useSavedViewsRestore({ value }: GridSession): void {
   const { columns, views, query, sidebar, rowPanel } = value.state;
 
   useEffect(() => {
-    restoreSavedViews(query, columns, views).catch(ignoreFailure);
+    matchAppliedView(query, columns, views).catch(ignoreFailure);
     sidebar.restore().catch(ignoreFailure);
     rowPanel.restore().catch(ignoreFailure);
   }, [query, columns, views, sidebar, rowPanel]);

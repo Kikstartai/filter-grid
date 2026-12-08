@@ -1,6 +1,7 @@
 import {
   expect,
   test as base,
+  type BrowserContext,
   type Locator,
   type Page,
 } from "@playwright/test";
@@ -9,26 +10,42 @@ import { isOrdersRead } from "./grid-oracle";
 
 interface Fixtures {
   pageErrors: string[];
+  freshContext: BrowserContext;
+}
+
+function watchErrors(page: Page, errors: string[]): void {
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    // A refused request is the server doing its job; the browser still logs the status.
+    if (
+      message.type() === "error" &&
+      !message.text().startsWith("Failed to load resource")
+    ) {
+      errors.push(message.text());
+    }
+  });
 }
 
 export const test = base.extend<Fixtures>({
   pageErrors: [
     async ({ page }, use) => {
       const errors: string[] = [];
-      page.on("pageerror", (error) => errors.push(error.message));
-      page.on("console", (message) => {
-        // A refused request is the server doing its job; the browser still logs the status.
-        if (
-          message.type() === "error" &&
-          !message.text().startsWith("Failed to load resource")
-        ) {
-          errors.push(message.text());
-        }
-      });
+      watchErrors(page, errors);
       await use(errors);
       expect(errors, "browser errors").toEqual([]);
     },
     { auto: true },
+  ],
+  freshContext: [
+    async ({ browser }, use) => {
+      const context = await browser.newContext();
+      const errors: string[] = [];
+      context.on("page", (page) => watchErrors(page, errors));
+      await use(context);
+      await context.close();
+      expect(errors, "browser errors").toEqual([]);
+    },
+    { scope: "test" },
   ],
 });
 

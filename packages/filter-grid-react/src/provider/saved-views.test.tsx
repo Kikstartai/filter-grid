@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import {
   isViewModified,
   type BaseGridDef,
+  type ColumnPersistence,
   type HistoryWrite,
   type PresetViewDef,
   type SavedView,
@@ -24,7 +25,6 @@ import {
   matchAppliedView,
   navigateToUrl,
   readViewSnapshot,
-  restoreSavedViews,
 } from "./saved-view-actions.ts";
 import { encodeStore, readUrlState } from "@kikstart/filter-grid";
 import { createUrlSync } from "@kikstart/filter-grid";
@@ -40,6 +40,7 @@ function mount(
   queryString: string,
   viewPersistence?: ViewPersistence,
   def: BaseGridDef = DEF,
+  columnPersistence: ColumnPersistence = NO_PERSISTENCE,
 ): Mounted {
   const captured: Mounted[] = [];
   function Capture() {
@@ -55,7 +56,7 @@ function mount(
       rows={TEST_ROWS}
       editable={["name"]}
       queryString={queryString}
-      columnPersistence={NO_PERSISTENCE}
+      columnPersistence={columnPersistence}
       viewPersistence={viewPersistence}
     >
       <Capture />
@@ -123,7 +124,7 @@ describe("saved view persistence", () => {
     await first.actions.saveView("Open");
     const views = first.state.views.getState().views;
     const second = mount(OPEN, memoryPersistence(views).persistence);
-    await restoreSavedViews(
+    await matchAppliedView(
       second.state.query,
       second.state.columns,
       second.state.views,
@@ -327,7 +328,7 @@ describe("preset views", () => {
     await first.actions.saveView("Mine");
     const views = first.state.views.getState().views;
     const second = mountPresets(BIG_QUERY, memoryPersistence(views));
-    await restoreSavedViews(
+    await matchAppliedView(
       second.state.query,
       second.state.columns,
       second.state.views,
@@ -388,7 +389,9 @@ describe("preset views", () => {
       save: () => undefined,
     };
     const { actions, state } = mount(BIG_QUERY, offline, PRESET_DEF);
-    await restoreSavedViews(state.query, state.columns, state.views);
+    await expect(
+      matchAppliedView(state.query, state.columns, state.views),
+    ).rejects.toThrow("offline");
     expect(state.views.getState().applied).toEqual({
       type: "preset",
       id: BIG.id,
@@ -410,7 +413,7 @@ describe("preset views", () => {
       [OPEN, { type: "saved", id: views[0].id }],
     ] as const) {
       const { state } = mountPresets("", memoryPersistence(views));
-      await restoreSavedViews(state.query, state.columns, state.views);
+      await matchAppliedView(state.query, state.columns, state.views);
       expect(state.views.getState().applied).toBeNull();
       const sync = createUrlSync(state.query, () => undefined);
       await navigateToUrl(sync, state.query, state.columns, state.views, url);
@@ -418,23 +421,50 @@ describe("preset views", () => {
     }
   });
 
-  test("the URL arriving while the restore is still loading leaves the URL's view applied", async () => {
+  test("a preset applied while the saved views are still loading stays applied", async () => {
+    let finish: (views: unknown) => void = () => undefined;
+    const slow: ViewPersistence = {
+      load: () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+      save: () => undefined,
+    };
+    const { actions, state } = mount(OPEN, slow, PRESET_DEF);
+    const matching = matchAppliedView(state.query, state.columns, state.views);
+    await actions.applyPresetView(UNNAMED.id);
+    finish([]);
+    await matching;
+    expect(state.views.getState().applied).toEqual({
+      type: "preset",
+      id: UNNAMED.id,
+    });
+  });
+
+  test("a URL equal to a preset still restores the stored columns and saved views", async () => {
     const first = mountPresets(OPEN);
     await first.actions.saveView("Open");
     const views = first.state.views.getState().views;
-    const { state } = mountPresets("", memoryPersistence(views));
-    const restoring = restoreSavedViews(
-      state.query,
-      state.columns,
-      state.views,
-    );
-    const sync = createUrlSync(state.query, () => undefined);
-    await navigateToUrl(sync, state.query, state.columns, state.views, OPEN);
-    await restoring;
-    expect(state.views.getState().applied).toEqual({
-      type: "saved",
-      id: views[0].id,
+    const columns = patchColumn(first.state.columns.getColumns(), "total", {
+      width: 240,
     });
+    const stored: ColumnPersistence = {
+      load: () => columns,
+      save: () => undefined,
+    };
+    const { state } = mount(
+      BIG_QUERY,
+      memoryPersistence(views).persistence,
+      PRESET_DEF,
+      stored,
+    );
+    await matchAppliedView(state.query, state.columns, state.views);
+    expect(state.views.getState().applied).toEqual({
+      type: "preset",
+      id: BIG.id,
+    });
+    expect(state.columns.getColumns()).toEqual(columns);
+    expect(state.views.getState().views).toHaveLength(1);
   });
 
   test("a saved view may not take a preset's name", async () => {

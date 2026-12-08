@@ -271,19 +271,17 @@ test("journey 4: saving the current view from a modified preset makes an ordinar
 });
 
 test("journey 5: a hard load of a URL equal to a preset's query opens with that preset applied", async ({
-  browser,
+  freshContext,
 }) => {
-  const fresh = await browser.newContext();
-  const page = await fresh.newPage();
-  await page.goto("/orders?f.assignee.blank=");
+  const page = await freshContext.newPage();
+  await openGrid(page, "/orders?f.assignee.blank=");
   await expect(applied(page)).toHaveText("Unassigned");
   await expect(modified(page)).toHaveCount(0);
-  await fresh.close();
 });
 
 test("journey 5b: a hard load of a URL equal to a saved view opens with that view applied", async ({
   page,
-  browser,
+  freshContext,
 }) => {
   await openGrid(page, "/orders?f.assignee.blank=&sort=total.desc");
   await saveAs(page, "No owner, biggest");
@@ -292,13 +290,11 @@ test("journey 5b: a hard load of a URL equal to a saved view opens with that vie
   const stored = await page.evaluate(() =>
     localStorage.getItem("filter-grid:orders:views"),
   );
-  const fresh = await browser.newContext();
-  await fresh.addInitScript((views) => {
+  await freshContext.addInitScript((views) => {
     localStorage.setItem("filter-grid:orders:views", views ?? "[]");
   }, stored);
-  const second = await fresh.newPage();
-  await second.goto(url);
+  const second = await freshContext.newPage();
+  await openGrid(second, url);
   await expect(applied(second)).toHaveText("No owner, biggest");
   await expect(modified(second)).toHaveCount(0);
-  await fresh.close();
 });

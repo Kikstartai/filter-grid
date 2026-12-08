@@ -30,7 +30,6 @@ import {
 import {
   formatValue,
   getField,
-  LAYOUT_KERNEL,
   listPanelSections,
   readRowKey,
   resolveRowPanelWidth,
@@ -43,6 +42,7 @@ import {
   type OpenRowState,
 } from "@kikstart/filter-grid";
 
+import { readGridVariable } from "./layout-paint.ts";
 import {
   useFilterGridMeta,
   useFilterGridState,
@@ -518,11 +518,10 @@ function layoutStyle(id: string, hydrating: boolean): CSSProperties {
   if (!hydrating) {
     return FILL_COLUMN_STYLE;
   }
-  const { gridVariable, toLayoutPrefix } = LAYOUT_KERNEL;
-  const saved = gridVariable(toLayoutPrefix(id), "row-panel");
+  const saved = readGridVariable(id, "row-panel");
   return {
     ...FILL_COLUMN_STYLE,
-    "--qg-row-panel-width": `clamp(${ROW_PANEL_MIN_WIDTH}px, var(${saved}), ${ROW_PANEL_MAX_SHARE * 100}%)`,
+    "--qg-row-panel-width": `clamp(${ROW_PANEL_MIN_WIDTH}px, ${saved}, ${ROW_PANEL_MAX_SHARE * 100}%)`,
   } as CSSProperties;
 }
 

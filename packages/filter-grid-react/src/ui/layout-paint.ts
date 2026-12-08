@@ -19,7 +19,6 @@ export interface CellPlacement {
   pinStart: number;
   zIndex: number;
   display: "flex" | "block";
-  header?: boolean;
 }
 
 export const TRAIL_ORDER = 1_000_000;
@@ -77,11 +76,7 @@ export function columnStyle(
   if (!paint) {
     return {
       width: column.width,
-      position: column.pinned
-        ? "sticky"
-        : place.header
-          ? "relative"
-          : undefined,
+      position: column.pinned ? "sticky" : undefined,
       zIndex: column.pinned ? place.zIndex : undefined,
       insetInlineStart: column.pinned
         ? place.pinStart + column.start
@@ -102,6 +97,20 @@ export function columnStyle(
     zIndex: `calc(${read("pin")} * ${place.zIndex})`,
     insetInlineStart: `calc(${read("pin")} * (${place.pinStart}px + ${read("s")}))`,
   };
+}
+
+type GridVariable = Parameters<typeof LAYOUT_KERNEL.gridVariable>[1];
+
+export function readGridVariable(
+  id: string,
+  name: GridVariable,
+  fallback?: string,
+): string {
+  const { gridVariable, toLayoutPrefix } = LAYOUT_KERNEL;
+  const variable = gridVariable(toLayoutPrefix(id), name);
+  return fallback === undefined
+    ? `var(${variable})`
+    : `var(${variable}, ${fallback})`;
 }
 
 export function hiddenTotalDisplay(

@@ -1277,7 +1277,7 @@ function GridFrame({ children, rail, keepRow, ...given }: GridFrameProps) {
     colspan:
       columns.length + (props.rowNumbers ? 2 : 1) + (groupWidth > 0 ? 1 : 0),
     openColumn: columns.findIndex((column) => !column.cell),
-    layoutKey: `${epoch}:${editMode}:${paint ? "paint" : "live"}:${columns.map((column) => column.field.key).join(",")}`,
+    layoutKey: `${epoch}:${editMode}:${columns.map((column) => column.field.key).join(",")}`,
   };
   const press = (row: number, target: string) =>
     scroller

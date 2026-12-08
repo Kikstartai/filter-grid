@@ -464,7 +464,7 @@ export function useSidebarState(): SidebarState {
   const { sidebar } = useFilterGridState();
   const hydrating = useHydrating();
   const open = useStoreValue(sidebar.subscribe, sidebar.getOpen);
-  return { open, hydrating, setOpen: sidebar.setOpen };
+  return { open: hydrating ? null : open, hydrating, setOpen: sidebar.setOpen };
 }
 
 export interface RowPanelModel {

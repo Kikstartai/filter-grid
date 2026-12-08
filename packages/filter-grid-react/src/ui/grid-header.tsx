@@ -232,15 +232,17 @@ function cellStyle(
   lead: number,
   paint: LayoutPaint | null,
 ): CSSProperties {
+  const placed = columnStyle(
+    column,
+    { pinStart: lead, zIndex: 3, display: "flex" },
+    paint,
+  );
   return {
     display: "flex",
     flexShrink: 0,
     boxSizing: "border-box",
-    ...columnStyle(
-      column,
-      { pinStart: lead, zIndex: 3, display: "flex", header: true },
-      paint,
-    ),
+    ...placed,
+    position: placed.position ?? "relative",
   };
 }
 
@@ -332,35 +334,42 @@ interface HeaderColumnsProps extends ReorderHeadersProps {
 
 // While the page hydrates every column is one plain cell in the header row, placed by the layout script's variables; the pinned cells and the reorder row follow.
 function HeaderColumns({ columns, controls, lead, paint }: HeaderColumnsProps) {
-  if (paint) {
-    return columns.map((column) => (
-      <PlainHeaderCell
-        key={column.field.key}
-        column={column}
-        controls={controls}
-        lead={lead}
-        paint={paint}
-      />
-    ));
-  }
+  const plain = paint ? columns : columns.filter((column) => column.pinned);
   return (
     <>
-      {columns
-        .filter((column) => column.pinned)
-        .map((column) => (
-          <PlainHeaderCell
-            key={column.field.key}
-            column={column}
-            controls={controls}
-            lead={lead}
-            paint={null}
-          />
-        ))}
-      <ReorderHeaders
-        columns={columns.filter((column) => !column.pinned)}
-        controls={controls}
-      />
+      {plain.map((column) => (
+        <PlainHeaderCell
+          key={column.field.key}
+          column={column}
+          controls={controls}
+          lead={lead}
+          paint={paint}
+        />
+      ))}
+      <LiveReorderHeaders columns={columns} controls={controls} paint={paint} />
     </>
+  );
+}
+
+interface LiveReorderHeadersProps {
+  columns: GridColumn[];
+  controls: HeaderControls;
+  paint: LayoutPaint | null;
+}
+
+function LiveReorderHeaders({
+  columns,
+  controls,
+  paint,
+}: LiveReorderHeadersProps) {
+  if (paint) {
+    return null;
+  }
+  return (
+    <ReorderHeaders
+      columns={columns.filter((column) => !column.pinned)}
+      controls={controls}
+    />
   );
 }
 

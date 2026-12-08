@@ -10,7 +10,7 @@ import {
   type LayoutPlan,
 } from "@kikstart/filter-grid";
 
-import { useServerSnapshot } from "./use-hydrating.ts";
+import { useMounted } from "./use-mounted.ts";
 
 let nonceWarned = false;
 
@@ -54,7 +54,7 @@ export interface LayoutScriptProps {
 
 // React warns about a script it renders on the client, so the script is in the server's HTML and hydration only.
 export function LayoutScript({ plan, nonce }: LayoutScriptProps) {
-  const server = useServerSnapshot();
+  const server = !useMounted();
   useEffect(() => {
     warnMissingNonce(nonce);
   }, [nonce]);

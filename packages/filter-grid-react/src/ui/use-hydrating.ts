@@ -1,19 +1,11 @@
 "use client";
 
-import { useLayoutEffect, useState, useSyncExternalStore } from "react";
+import { useLayoutEffect, useState } from "react";
 
-const subscribeNothing = () => () => undefined;
-
-export function useServerSnapshot(): boolean {
-  return useSyncExternalStore(
-    subscribeNothing,
-    () => false,
-    () => true,
-  );
-}
+import { useMounted } from "./use-mounted.ts";
 
 export function useHydrating(): boolean {
-  const server = useServerSnapshot();
+  const server = !useMounted();
   const [hydrated, setHydrated] = useState(false);
   useLayoutEffect(() => {
     if (server) {

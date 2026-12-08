@@ -22,6 +22,7 @@ import {
 } from "react";
 
 import { LAYOUT_KERNEL } from "@kikstart/filter-grid";
+import { readGridVariable } from "./layout-paint.ts";
 
 import { useFilterGridMeta } from "../provider/filter-grid-context.tsx";
 import {
@@ -75,13 +76,13 @@ function sidebarStyle(
   id: string,
   hydrating: boolean,
   open: boolean,
-  defaultOpen: boolean,
 ): CSSProperties {
-  const { gridVariable, sidebarDisplay, toLayoutPrefix } = LAYOUT_KERNEL;
-  const display = hydrating
-    ? `var(${gridVariable(toLayoutPrefix(id), "sidebar")}, ${sidebarDisplay(defaultOpen)})`
-    : sidebarDisplay(open);
-  return { "--qg-sidebar-display": display } as CSSProperties;
+  const display = LAYOUT_KERNEL.sidebarDisplay(open);
+  return {
+    "--qg-sidebar-display": hydrating
+      ? readGridVariable(id, "sidebar", display)
+      : display,
+  } as CSSProperties;
 }
 
 export function FilterSidebar({
@@ -91,14 +92,14 @@ export function FilterSidebar({
   const mode = useSidebarMode();
   const sidebar = useSidebarState();
   const { def } = useFilterGridMeta();
-  const open = sidebar.hydrating || (sidebar.open ?? defaultOpen);
+  const open = sidebar.open ?? defaultOpen;
   return (
     <SidebarModeContext value={mode}>
       <Drawer side="start">
         <Collapsible
           className="qg-sidebar-root"
-          style={sidebarStyle(def.id, sidebar.hydrating, open, defaultOpen)}
-          open={open}
+          style={sidebarStyle(def.id, sidebar.hydrating, open)}
+          open={sidebar.hydrating || open}
           onOpenChange={(open: boolean) => sidebar.setOpen(open)}
         >
           {children}

@@ -182,3 +182,11 @@ test.describe("the catalog's row menu", () => {
     expect(items).toEqual([]);
   });
 });
+
+test("the not-found page has no sideways scroll at phone width", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/components/does-not-exist");
+  await expectNoSidewaysScroll(page);
+});

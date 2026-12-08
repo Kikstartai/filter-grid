@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 
+import { STOREFRONT_PAGE_SIZE as PAGE } from "../src/core/storefront/storefront-grid-def";
 import { expect, groupButton, open, openGrid, test } from "./fixtures";
 
 const WIDTHS = [1500, 800, 375];
@@ -41,20 +42,23 @@ async function expectWhole(page: Page, selector: string) {
 }
 
 test.describe("the application's content in the library's frames", () => {
-  test("journey 3: the storefront's first page is product cards in the server's HTML, and Load more appends more", async ({
+  test("journey 3: the storefront's first page is product cards in the server's HTML, and scrolling to its end appends the next page of cards", async ({
     page,
     request,
   }) => {
     const html = await (await request.get("/storefront")).text();
-    expect(html.match(/data-product-card=/g)?.length).toBe(24);
+    expect(html.match(/data-product-card=/g)?.length).toBe(PAGE);
     expect(html).toContain('class="qg-card qg-card-custom"');
 
     await open(page, "/storefront");
     const cards = page.locator("[data-part=paged-items] [data-product-card]");
-    await expect(cards).toHaveCount(24);
+    await expect(cards).toHaveCount(PAGE);
     await expect(cards.first().locator("h3")).not.toBeEmpty();
-    await page.locator("[data-load-more]").click();
-    await expect(cards).toHaveCount(48);
+    await page.mouse.move(700, 500);
+    for (let step = 0; step < 6; step += 1) {
+      await page.mouse.wheel(0, 2000);
+    }
+    await expect(cards.nth(PAGE).locator("h3")).not.toBeEmpty();
   });
 
   test("journey 4: an order number opens the panel with the summary and the fields grouped under headings", async ({

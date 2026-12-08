@@ -165,6 +165,23 @@ test("URL round-trip", async ({ page }) => {
   expect(await urlPath(page)).toBe("/orders?f.total.neq=100000");
 });
 
+test("the card list fills the width and follows its most cards per row", async ({
+  page,
+}) => {
+  await open(page, "/orders?layout=list");
+  const scroller = page.locator("[data-part=list-scroller]");
+  const main = page.locator(".workspace-main");
+  await expect(scroller.locator("[data-card]").first()).toBeVisible();
+  const mainWidth = await main.evaluate((element) => element.clientWidth);
+  expect(
+    await scroller.evaluate((element) => element.clientWidth),
+  ).toBeGreaterThan(mainWidth - 40);
+  await expect(scroller).toHaveAttribute("data-columns", "4");
+  await page.locator('[data-columns-choice="2"]').click();
+  await expect(scroller).toHaveAttribute("data-columns", "2");
+  await expect(scroller.locator("[data-line='0'] [data-card]")).toHaveCount(2);
+});
+
 test("virtualised board columns page by 50", async ({ page }) => {
   await open(page, "/orders?layout=board");
   const completed = page.locator("[data-column=completed]");

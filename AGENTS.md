@@ -67,9 +67,8 @@ Before using ui-sdk, follow the ui-sdk skill if it's installed (`.agents/skills/
 
 ## Principles
 
-1. Composition, not a monolith. The grid, its filters and its layouts (table, list, board) are separate parts around one query state.
+1. Composition from the ground up. Instead of a data grid library beside a list library, the table, list and board are three compositions of the same parts, and filtering, search, sorting, grouping, selection and the row panel compose into each of them. UI SDK makes this possible: every layout is composed from its behaviours (virtualisation, focus, selection, drag), not built as a monolith.
 2. Agent-friendly by design. Field, filter and sort defs are plain data; a refusal from the application reaches the user as a code with a message from core's `./messages`.
-3. The application owns its data. It passes rows for a client grid, or functions for a server grid; what runs, and how fast, is its concern.
 
 ## Working rules
 

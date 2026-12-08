@@ -35,6 +35,8 @@ export interface SavedLayout {
 
 export type LayoutVariables = Record<string, string>;
 
+export type GridVariable = "cols" | "pinned" | "sidebar" | "row-panel";
+
 export type ColumnVariable = "w" | "o" | "s" | "pin" | "p" | "d" | "b" | "h";
 
 // The inline layout script is this function's own text, so it reaches nothing outside its body: no import, no module constant.
@@ -213,10 +215,7 @@ export function createPersistedLayout() {
     return `${prefix}-${key}-${name}`;
   }
 
-  function gridVariable(
-    prefix: string,
-    name: "cols" | "pinned" | "sidebar" | "row-panel",
-  ): string {
+  function gridVariable(prefix: string, name: GridVariable): string {
     return `${prefix}--${name}`;
   }
 

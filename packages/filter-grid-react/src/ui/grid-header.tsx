@@ -37,13 +37,16 @@ import {
   LockIcon,
 } from "./icons.tsx";
 import { useFormat } from "./messages.tsx";
-import { columnStyle, type LayoutPaint } from "./layout-paint.ts";
+import {
+  columnStyle,
+  HEADER_CELL_STYLE,
+  SELECT_COLUMN_WIDTH,
+  type LayoutPaint,
+} from "./layout-paint.ts";
 import { withData } from "./part-props.ts";
 import { useLatest } from "./use-latest.ts";
 
 export type { HeaderControls } from "./header-sorts.ts";
-
-export const SELECT_COLUMN_WIDTH = 40;
 
 function SortIcon({ direction }: { direction: SortDirection | null }) {
   if (direction === "asc") {
@@ -65,6 +68,10 @@ interface SortPositionProps {
   count: number;
 }
 
+interface HeaderSortState extends SortPositionProps {
+  direction: SortDirection | null;
+}
+
 function SortPosition({ position, count }: SortPositionProps) {
   if (position < 0 || count < 2) {
     return null;
@@ -77,11 +84,14 @@ function SortPosition({ position, count }: SortPositionProps) {
 }
 
 // An unavailable sort disables only its arrow, so the label keeps its look and the column still reads as one that can be dragged.
-function UnavailableSort({ field, controls }: HeaderPartProps) {
+function UnavailableSort({
+  field,
+  controls,
+  position,
+  direction,
+  count,
+}: HeaderPartProps & HeaderSortState) {
   const format = useFormat();
-  const sorts = listHeaderSorts(controls);
-  const position = sorts.findIndex((sort) => sort.field === field.key);
-  const direction = sorts[position]?.direction ?? null;
   return (
     <>
       <span className="qg-header-label">{field.label}</span>
@@ -96,7 +106,7 @@ function UnavailableSort({ field, controls }: HeaderPartProps) {
         focusableWhenDisabled
       >
         <SortIcon direction={direction} />
-        <SortPosition position={position} count={sorts.length} />
+        <SortPosition position={position} count={count} />
       </Button>
     </>
   );
@@ -117,10 +127,18 @@ function HeaderLabel({ field, controls }: HeaderPartProps) {
   if (!onSortPress || (!enabled && reason === undefined)) {
     return <span className="qg-header-label">{field.label}</span>;
   }
-  const label = { label: field.label };
   if (!enabled) {
-    return <UnavailableSort field={field} controls={controls} />;
+    return (
+      <UnavailableSort
+        field={field}
+        controls={controls}
+        position={position}
+        direction={direction}
+        count={sorts.length}
+      />
+    );
   }
+  const label = { label: field.label };
   return (
     <Button
       className="qg-header-sort"
@@ -229,32 +247,30 @@ function HeaderCellContent({ column, controls }: HeaderCellProps) {
 
 function cellStyle(
   column: GridColumn,
-  lead: number,
+  pinStart: number,
   paint: LayoutPaint | null,
 ): CSSProperties {
   const placed = columnStyle(
     column,
-    { pinStart: lead, zIndex: 3, display: "flex" },
+    { pinStart, zIndex: 3, display: "flex" },
     paint,
   );
   return {
     display: "flex",
-    flexShrink: 0,
-    boxSizing: "border-box",
     ...placed,
     position: placed.position ?? "relative",
   };
 }
 
 interface PlainHeaderCellProps extends HeaderCellProps {
-  lead: number;
+  pinStart: number;
   paint: LayoutPaint | null;
 }
 
 function PlainHeaderCell({
   column,
   controls,
-  lead,
+  pinStart,
   paint,
 }: PlainHeaderCellProps) {
   return (
@@ -263,7 +279,7 @@ function PlainHeaderCell({
       role="columnheader"
       data-header={column.field.key}
       data-pinned={column.pinned ? "" : undefined}
-      style={cellStyle(column, lead, paint)}
+      style={cellStyle(column, pinStart, paint)}
     >
       <HeaderCellContent column={column} controls={controls} />
     </div>
@@ -327,49 +343,45 @@ function ReorderHeaders({ columns, controls }: ReorderHeadersProps) {
   );
 }
 
-interface HeaderColumnsProps extends ReorderHeadersProps {
-  lead: number;
+interface PlainHeaderCellsProps extends ReorderHeadersProps {
+  pinStart: number;
   paint: LayoutPaint | null;
 }
 
-// While the page hydrates every column is one plain cell in the header row, placed by the layout script's variables; the pinned cells and the reorder row follow.
-function HeaderColumns({ columns, controls, lead, paint }: HeaderColumnsProps) {
-  const plain = paint ? columns : columns.filter((column) => column.pinned);
-  return (
-    <>
-      {plain.map((column) => (
-        <PlainHeaderCell
-          key={column.field.key}
-          column={column}
-          controls={controls}
-          lead={lead}
-          paint={paint}
-        />
-      ))}
-      <LiveReorderHeaders columns={columns} controls={controls} paint={paint} />
-    </>
-  );
-}
-
-interface LiveReorderHeadersProps {
-  columns: GridColumn[];
-  controls: HeaderControls;
-  paint: LayoutPaint | null;
-}
-
-function LiveReorderHeaders({
+function PlainHeaderCells({
   columns,
   controls,
+  pinStart,
   paint,
-}: LiveReorderHeadersProps) {
+}: PlainHeaderCellsProps) {
+  return columns.map((column) => (
+    <PlainHeaderCell
+      key={column.field.key}
+      column={column}
+      controls={controls}
+      pinStart={pinStart}
+      paint={paint}
+    />
+  ));
+}
+
+// While the page hydrates every column is one plain cell in the header row, placed by the layout script's variables; after it, the pinned cells and the reorder row.
+function HeaderColumns(props: PlainHeaderCellsProps) {
+  const { columns, controls, paint } = props;
   if (paint) {
-    return null;
+    return <PlainHeaderCells {...props} />;
   }
   return (
-    <ReorderHeaders
-      columns={columns.filter((column) => !column.pinned)}
-      controls={controls}
-    />
+    <>
+      <PlainHeaderCells
+        {...props}
+        columns={columns.filter((column) => column.pinned)}
+      />
+      <ReorderHeaders
+        columns={columns.filter((column) => !column.pinned)}
+        controls={controls}
+      />
+    </>
   );
 }
 
@@ -377,7 +389,7 @@ interface GridHeaderProps {
   columns: GridColumn[];
   controls: HeaderControls;
   totalWidth: number | string;
-  lead: number;
+  pinStart: number;
   paint: LayoutPaint | null;
   selectAll: ReactNode;
   leading?: ReactNode;
@@ -388,7 +400,7 @@ export function GridHeader({
   columns,
   controls,
   totalWidth,
-  lead,
+  pinStart,
   paint,
   selectAll,
   leading,
@@ -417,12 +429,8 @@ export function GridHeader({
           className="qg-header-cell qg-select-cell"
           role="columnheader"
           style={{
-            position: "sticky",
+            ...HEADER_CELL_STYLE,
             insetInlineStart: 0,
-            zIndex: 3,
-            display: "flex",
-            flexShrink: 0,
-            boxSizing: "border-box",
             width: SELECT_COLUMN_WIDTH,
           }}
         >
@@ -432,7 +440,7 @@ export function GridHeader({
         <HeaderColumns
           columns={columns}
           controls={controls}
-          lead={lead}
+          pinStart={pinStart}
           paint={paint}
         />
         {trailing}

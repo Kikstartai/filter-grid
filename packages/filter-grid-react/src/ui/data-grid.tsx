@@ -103,11 +103,7 @@ import {
   type EditRowView,
   type GridEditing,
 } from "./grid-edit.ts";
-import {
-  GridHeader,
-  SELECT_COLUMN_WIDTH,
-  type HeaderControls,
-} from "./grid-header.tsx";
+import { GridHeader, type HeaderControls } from "./grid-header.tsx";
 import {
   HEADER_HEIGHT,
   sheet,
@@ -121,7 +117,6 @@ import {
   GridTotals,
   GroupSpacer,
   LeadCells,
-  STICKY_CELL_STYLE,
   TotalColumnCell,
   TOTAL_ROW_HEIGHT,
   TrailCell,
@@ -146,9 +141,11 @@ import { useStoreValue } from "./use-store-value.ts";
 import { useVirtualItems } from "./use-virtual-items.ts";
 import {
   columnStyle,
-  resolvePinnedEnd,
-  resolveRowWidth,
-  TRAIL_ORDER,
+  HEADER_CELL_STYLE,
+  resolveColumnsEnd,
+  SELECT_COLUMN_WIDTH,
+  STICKY_CELL_STYLE,
+  trailCellStyle,
   type LayoutPaint,
 } from "./layout-paint.ts";
 
@@ -429,12 +426,7 @@ function ActionsCell({ row, reachable }: ReachableProps) {
     <div
       className="qg-cell qg-actions-cell"
       role="gridcell"
-      style={{
-        ...STICKY_CELL_STYLE,
-        insetInlineEnd: 0,
-        width: ACTIONS_COLUMN_WIDTH,
-        order: TRAIL_ORDER,
-      }}
+      style={trailCellStyle(ACTIONS_COLUMN_WIDTH)}
     >
       <RowActionsTrigger
         controller={menu}
@@ -573,15 +565,11 @@ function CellList({ view, row, index, columns, edit }: CellListProps) {
             aria-invalid={cellEdit?.mark === "invalid" ? true : undefined}
             aria-describedby={cellEdit?.describedBy ?? undefined}
             tabIndex={cell?.tabIndex ?? -1}
-            style={{
-              flexShrink: 0,
-              boxSizing: "border-box",
-              ...columnStyle(
-                column,
-                { pinStart: layout.pinStart, zIndex: 1, display: "block" },
-                layout.paint,
-              ),
-            }}
+            style={columnStyle(
+              column,
+              { pinStart: layout.pinStart, zIndex: 1, display: "block" },
+              layout.paint,
+            )}
           >
             <CellBody
               edit={cellEdit}
@@ -1268,8 +1256,13 @@ function GridFrame({ children, rail, keepRow, ...given }: GridFrameProps) {
   const trail = props.rowActions ? ACTIONS_COLUMN_WIDTH : 0;
   const layout: GridLayout = {
     columns,
-    totalWidth: resolveRowWidth(lead + groupWidth + trail, columns, paint),
-    pinEnd: resolvePinnedEnd(lead + groupWidth, columns, paint),
+    totalWidth: resolveColumnsEnd(
+      lead + groupWidth + trail,
+      columns,
+      "cols",
+      paint,
+    ),
+    pinEnd: resolveColumnsEnd(lead + groupWidth, columns, "pinned", paint),
     paint,
     lead,
     groupWidth,
@@ -1638,8 +1631,6 @@ function DataGridStatus() {
   );
 }
 
-const HEADER_CELL_STYLE = { ...STICKY_CELL_STYLE, zIndex: 3 };
-
 function ReorderHeaderCell() {
   const { props, rail } = useDataGrid();
   const format = useFormat();
@@ -1720,12 +1711,7 @@ function ActionsHeaderCell() {
       className="qg-header-cell qg-actions-cell"
       role="columnheader"
       aria-label={format("row-actions-column")}
-      style={{
-        ...HEADER_CELL_STYLE,
-        insetInlineEnd: 0,
-        width: ACTIONS_COLUMN_WIDTH,
-        order: TRAIL_ORDER,
-      }}
+      style={trailCellStyle(ACTIONS_COLUMN_WIDTH, HEADER_CELL_STYLE)}
     />
   );
 }
@@ -1794,7 +1780,7 @@ function DataGridBody({ children }: DataGridBodyProps) {
               columns={layout.columns}
               controls={controls}
               totalWidth={layout.totalWidth}
-              lead={layout.pinStart}
+              pinStart={layout.pinStart}
               paint={layout.paint}
               selectAll={<SelectAll />}
               leading={

@@ -10,7 +10,7 @@ const MIXED = [
 ];
 
 describe("the board's drop index", () => {
-  test("is the first card whose middle lies below the pointer, over mixed heights", () => {
+  test("is the first card whose middle lies at or below the pointer, over mixed heights", () => {
     expect(resolveDropIndex(MIXED, 0, 4)).toBe(0);
     expect(resolveDropIndex(MIXED, 29, 4)).toBe(0);
     expect(resolveDropIndex(MIXED, 31, 4)).toBe(1);
@@ -27,6 +27,13 @@ describe("the board's drop index", () => {
   test("follows the shown window when the first cards are scrolled away", () => {
     const shown = MIXED.map((item) => ({ ...item, index: item.index + 10 }));
     expect(resolveDropIndex(shown, 161, 20)).toBe(12);
+  });
+
+  test("measures the middle below a lead gap at the top of each card's slot", () => {
+    expect(resolveDropIndex(MIXED, 33, 4, 8)).toBe(0);
+    expect(resolveDropIndex(MIXED, 35, 4, 8)).toBe(1);
+    expect(resolveDropIndex(MIXED, 164, 4, 8)).toBe(1);
+    expect(resolveDropIndex(MIXED, 165, 4, 8)).toBe(2);
   });
 
   test("stays inside the lane", () => {

@@ -35,11 +35,14 @@ export function resolveDropIndex(
   items: readonly Pick<VirtualItem, "index" | "start" | "size">[],
   offset: number,
   count: number,
+  lead = 0,
 ): number {
   if (count === 0) {
     return 0;
   }
-  const below = items.find((item) => item.start + item.size / 2 > offset);
+  const below = items.find(
+    (item) => item.start + (item.size + lead) / 2 >= offset,
+  );
   const last = items.at(-1);
   const index = below ? below.index : (last?.index ?? count - 1);
   return Math.max(0, Math.min(count - 1, index));
@@ -199,6 +202,7 @@ export const board = definePrimitive({
         virtualFor(list).items(),
         offset,
         idsOf(list).length,
+        CARD_GAP,
       );
     };
 

@@ -19,7 +19,7 @@ What filter-grid does for a user, one sentence per feature, in the order AG Grid
 
 - **Row data: client and server.** A client grid is handed its rows and does everything in the browser; a server grid calls the application's functions a page at a time, offers a feature only when its function is supplied, and shows a refusal as a message where the result would have been.
 - **Column definitions.** One plain-data def per grid names the fields and their types (text, choices, numbers, money, dates, lists), the row key, and which fields filter, sort, group, total and search.
-- **Column sizing, moving and pinning.** Users resize, reorder, hide and pin columns with the mouse or the keyboard, pinned columns stay in view as the grid scrolls sideways, and the arrangement is remembered per grid.
+- **Column sizing, moving and pinning.** Users resize, reorder, hide and pin columns with the mouse or the keyboard, pinned columns stay in view as the grid scrolls sideways, and the arrangement is remembered per grid and shown from the first paint, with no flash after a reload.
 - **Column menu.** Each column header has a menu to sort, filter, group by, pin or hide its column, and the Columns menu shows, hides and pins every column in one place.
 
 **Sorting, filtering and search**
@@ -213,6 +213,14 @@ function RowLink(props: GridLinkProps) {
 <FilterGridProvider def={TASKS_GRID_DEF} rows={rows} link={RowLink}>
   <DataGrid rowHref={(row) => `/tasks/${encodeURIComponent(String(row.id))}`} />
 </FilterGridProvider>;
+```
+
+### Content security policy
+
+The grid renders a small inline script that applies a saved layout before the first paint. If your policy allows scripts by nonce, pass the request's nonce to the provider:
+
+```tsx
+<FilterGridProvider def={TASKS_GRID_DEF} rows={rows} nonce={nonce}>
 ```
 
 ## Concepts

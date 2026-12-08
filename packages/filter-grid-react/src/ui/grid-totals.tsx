@@ -15,6 +15,13 @@ import {
 } from "./count-display.tsx";
 import { SELECT_COLUMN_WIDTH } from "./grid-header.tsx";
 import { useFormat } from "./messages.tsx";
+import {
+  columnStyle,
+  hiddenTotalDisplay,
+  TRAIL_ORDER,
+  type CellPlacement,
+  type LayoutPaint,
+} from "./layout-paint.ts";
 
 export const TOTAL_ROW_HEIGHT = 36;
 const TOTAL_CAPTION_HEIGHT = 24;
@@ -33,7 +40,8 @@ interface GridTotalsProps {
   lead: number;
   groupWidth?: number;
   trail: number;
-  totalWidth: number;
+  totalWidth: number | string;
+  paint: LayoutPaint | null;
 }
 
 interface TotalColumnCellProps {
@@ -41,6 +49,8 @@ interface TotalColumnCellProps {
   cell: TotalCell | undefined;
   pinStart: number;
   labelled: boolean;
+  display: CellPlacement["display"];
+  paint: LayoutPaint | null;
 }
 
 function TotalColumnContent({
@@ -72,6 +82,8 @@ export function TotalColumnCell({
   cell,
   pinStart,
   labelled,
+  display,
+  paint,
 }: TotalColumnCellProps) {
   return (
     <div
@@ -86,10 +98,7 @@ export function TotalColumnCell({
       style={{
         flexShrink: 0,
         boxSizing: "border-box",
-        width: column.width,
-        position: column.pinned ? "sticky" : undefined,
-        zIndex: column.pinned ? 1 : undefined,
-        insetInlineStart: column.pinned ? pinStart + column.start : undefined,
+        ...columnStyle(column, { pinStart, zIndex: 1, display }, paint),
       }}
     >
       <TotalColumnContent cell={cell} labelled={labelled} />
@@ -156,7 +165,12 @@ export function TrailCell({ width }: { width: number }) {
     <div
       className="qg-cell qg-actions-cell"
       role="gridcell"
-      style={{ ...STICKY_CELL_STYLE, insetInlineEnd: 0, width }}
+      style={{
+        ...STICKY_CELL_STYLE,
+        insetInlineEnd: 0,
+        width,
+        order: TRAIL_ORDER,
+      }}
     />
   );
 }
@@ -164,10 +178,13 @@ export function TrailCell({ width }: { width: number }) {
 interface GridTotalCaptionProps {
   totals: TotalCell[];
   hidden: TotalCell[];
+  paint: LayoutPaint | null;
 }
 
-function GridTotalCaption({ totals, hidden }: GridTotalCaptionProps) {
-  if (hidden.length === 0 && listTotalReasons(totals).length === 0) {
+// Each hidden total holds the caption's height itself, so before hydration a total the saved layout shows collapses the caption with no shift.
+function GridTotalCaption({ totals, hidden, paint }: GridTotalCaptionProps) {
+  const reasons = listTotalReasons(totals).length > 0;
+  if (hidden.length === 0 && !reasons) {
     return null;
   }
   return (
@@ -180,11 +197,20 @@ function GridTotalCaption({ totals, hidden }: GridTotalCaptionProps) {
         display: "flex",
         alignItems: "center",
         width: "fit-content",
-        height: TOTAL_CAPTION_HEIGHT,
+        height: reasons ? TOTAL_CAPTION_HEIGHT : undefined,
       }}
     >
       {hidden.map((cell) => (
-        <TotalCellView key={cell.field.key} cell={cell} />
+        <span
+          key={cell.field.key}
+          style={{
+            display: hiddenTotalDisplay(cell.field.key, paint),
+            alignItems: "center",
+            height: TOTAL_CAPTION_HEIGHT,
+          }}
+        >
+          <TotalCellView cell={cell} />
+        </span>
       ))}
       <TotalCaption totals={totals} />
     </div>
@@ -198,6 +224,7 @@ export function GridTotals({
   groupWidth = 0,
   trail,
   totalWidth,
+  paint,
 }: GridTotalsProps) {
   const format = useFormat();
   if (totals.length === 0) {
@@ -205,7 +232,9 @@ export function GridTotals({
   }
   const byKey = new Map(totals.map((cell) => [cell.field.key, cell]));
   const shown = new Set(columns.map((column) => column.field.key));
-  const hidden = totals.filter((cell) => !shown.has(cell.field.key));
+  const hidden = paint
+    ? totals
+    : totals.filter((cell) => !shown.has(cell.field.key));
   return (
     <div
       className="qg-totals"
@@ -236,11 +265,13 @@ export function GridTotals({
             cell={byKey.get(column.field.key)}
             pinStart={lead + groupWidth}
             labelled={index === 0 && !byKey.has(column.field.key)}
+            display="flex"
+            paint={paint}
           />
         ))}
         <TrailCell width={trail} />
       </div>
-      <GridTotalCaption totals={totals} hidden={hidden} />
+      <GridTotalCaption totals={totals} hidden={hidden} paint={paint} />
     </div>
   );
 }

@@ -17,9 +17,14 @@ import {
   createContext,
   use,
   useSyncExternalStore,
+  type CSSProperties,
   type ReactNode,
 } from "react";
 
+import { LAYOUT_KERNEL } from "@kikstart/filter-grid";
+import { readGridVariable } from "./layout-paint.ts";
+
+import { useFilterGridMeta } from "../provider/filter-grid-context.tsx";
 import {
   useEditLock,
   useQueryState,
@@ -66,18 +71,35 @@ export interface FilterSidebarProps {
   children: ReactNode;
 }
 
+// While the page hydrates the panel is drawn open and the layout script's variable shows or hides it, so a sidebar saved either way paints as saved.
+function sidebarStyle(
+  id: string,
+  hydrating: boolean,
+  open: boolean,
+): CSSProperties {
+  const display = LAYOUT_KERNEL.sidebarDisplay(open);
+  return {
+    "--qg-sidebar-display": hydrating
+      ? readGridVariable(id, "sidebar", display)
+      : display,
+  } as CSSProperties;
+}
+
 export function FilterSidebar({
   defaultOpen = true,
   children,
 }: FilterSidebarProps) {
   const mode = useSidebarMode();
   const sidebar = useSidebarState();
+  const { def } = useFilterGridMeta();
+  const open = sidebar.open ?? defaultOpen;
   return (
     <SidebarModeContext value={mode}>
       <Drawer side="start">
         <Collapsible
           className="qg-sidebar-root"
-          open={sidebar.open ?? defaultOpen}
+          style={sidebarStyle(def.id, sidebar.hydrating, open)}
+          open={sidebar.hydrating || open}
           onOpenChange={(open: boolean) => sidebar.setOpen(open)}
         >
           {children}

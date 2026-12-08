@@ -453,6 +453,7 @@ export {
   UUID,
 } from "./model/query-validate.ts";
 export {
+  canLoadMore,
   createRowStore,
   DEFAULT_PAGE_SIZE,
   patchSavedRows,
@@ -667,6 +668,15 @@ export {
   resizeWidth,
   stepWidth,
 } from "./model/column-state.ts";
+export {
+  LAYOUT_KERNEL,
+  LAYOUT_SCRIPT,
+  type LayoutField,
+  type LayoutPart,
+  type LayoutPlan,
+  type LayoutVariables,
+  type ColumnVariable,
+} from "./model/layout-kernel.ts";
 export {
   createPanelStore,
   type PanelPersistence,

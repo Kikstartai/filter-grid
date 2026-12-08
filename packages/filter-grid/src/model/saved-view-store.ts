@@ -7,7 +7,7 @@ import {
 import type { BaseFieldDef } from "./grid-def.ts";
 import { isSameAppliedView, type AppliedView } from "./preset-views.ts";
 
-import { defaultColumns, normalizeColumns } from "./column-state.ts";
+import { resolveSavedColumns } from "./column-state.ts";
 
 export interface SavedViewsState {
   views: SavedView[];
@@ -28,7 +28,7 @@ function normalizeViewColumns(
 ): SavedView[] {
   return views.map((view) => ({
     ...view,
-    columns: normalizeColumns(fields, view.columns) ?? defaultColumns(fields),
+    columns: resolveSavedColumns(fields, view.columns),
   }));
 }
 

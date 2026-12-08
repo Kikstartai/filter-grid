@@ -36,6 +36,8 @@ import {
   type ViewPersistence,
   type BaseGridDef,
   type GridLayout,
+  type LayoutPart,
+  LAYOUT_KERNEL,
 } from "@kikstart/filter-grid";
 import type { PartialMessages } from "@kikstart/filter-grid/messages";
 import { createMemorySource } from "@kikstart/filter-grid/memory";
@@ -53,6 +55,7 @@ import {
 } from "@kikstart/filter-grid";
 import { FormatProvider } from "../ui/messages.tsx";
 import { GridLinkProvider, type GridLink } from "../ui/grid-link.tsx";
+import { createLayoutPlan, LayoutScript } from "../ui/layout-script.tsx";
 import { createSavedViewStore } from "@kikstart/filter-grid";
 import { createBrowserUrl } from "@kikstart/filter-grid";
 import {
@@ -96,6 +99,7 @@ interface GridProviderProps {
   link?: GridLink;
   locale?: string;
   currency?: string;
+  nonce?: string;
   children: ReactNode;
 }
 
@@ -150,9 +154,10 @@ function createGridStores(
     defaultLayout,
     initial.row,
   );
+  const { layoutStorageKey } = LAYOUT_KERNEL;
   const persistence =
     props.columnPersistence ??
-    createLocalStoragePersistence(`filter-grid:${def.id}:columns`);
+    createLocalStoragePersistence(layoutStorageKey(def.id, "columns"));
   const columns = createColumnStore(def.fields, persistence);
   const views = createSavedViewStore(
     def.fields,
@@ -171,7 +176,7 @@ function createGridStores(
   const rowPanel = createRowPanelStore(
     props.rowPanelPersistence ??
       createLocalStoragePersistence<RowPanelSize>(
-        `filter-grid:${def.id}:row-panel`,
+        layoutStorageKey(def.id, "row-panel"),
       ),
   );
   return {
@@ -189,7 +194,9 @@ function createGridStores(
     selection: createSelectionStore(),
     sidebar: createPanelStore(
       props.sidebarPersistence ??
-        createLocalStoragePersistence<boolean>(`filter-grid:${def.id}:sidebar`),
+        createLocalStoragePersistence<boolean>(
+          layoutStorageKey(def.id, "sidebar"),
+        ),
     ),
     rowPanel,
     openRow: createOpenRowStore(query, rows, source, rowPanel),
@@ -208,6 +215,7 @@ function createGridActions(
     ...createRowChangeActions(def, source, state),
     dispatch: query.dispatch,
     loadMore: rows.loadMore,
+    retryMore: rows.retry,
     setLayout: query.setLayout,
     endSearchRun: query.endSearchRun,
     setEdit: query.setEdit,
@@ -323,6 +331,15 @@ function useSavedViewsRestore({ value }: GridSession): void {
   }, [query, columns, views, sidebar, rowPanel]);
 }
 
+function listLayoutParts(props: FilterGridProviderProps): LayoutPart[] {
+  const local: [LayoutPart, unknown][] = [
+    ["columns", props.columnPersistence],
+    ["sidebar", props.sidebarPersistence],
+    ["row-panel", props.rowPanelPersistence],
+  ];
+  return local.flatMap(([part, given]) => (given ? [] : [part]));
+}
+
 export function FilterGridProvider(props: FilterGridProviderProps) {
   const prefix = props.urlPrefix ?? "";
   const [timeZone] = useState(() => resolveTimeZone(props.timeZone));
@@ -355,7 +372,13 @@ export function FilterGridProvider(props: FilterGridProviderProps) {
         currency={props.currency}
         timeZone={timeZone}
       >
-        <GridLinkProvider link={props.link}>{props.children}</GridLinkProvider>
+        <GridLinkProvider link={props.link}>
+          <LayoutScript
+            plan={createLayoutPlan(props.def, listLayoutParts(props))}
+            nonce={props.nonce}
+          />
+          {props.children}
+        </GridLinkProvider>
       </FormatProvider>
     </FilterGridContext>
   );
@@ -383,7 +406,13 @@ export function StaticFilterGridProvider(props: StaticFilterGridProviderProps) {
         currency={props.currency}
         timeZone={timeZone}
       >
-        <GridLinkProvider link={props.link}>{props.children}</GridLinkProvider>
+        <GridLinkProvider link={props.link}>
+          <LayoutScript
+            plan={createLayoutPlan(props.def, listLayoutParts(props))}
+            nonce={props.nonce}
+          />
+          {props.children}
+        </GridLinkProvider>
       </FormatProvider>
     </FilterGridContext>
   );

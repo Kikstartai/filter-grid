@@ -33,6 +33,7 @@ export interface RowStore {
   subscribe: (listener: Listener) => () => void;
   watch: (listener: Listener) => () => void;
   loadMore: () => void;
+  retry: () => void;
   patchRow: (id: string, patch: Partial<GridRow>) => void;
   patchRows: (
     patches: Map<string, Partial<GridRow>>,
@@ -44,6 +45,10 @@ export interface RowStore {
   reload: () => void;
   settled: () => Promise<boolean>;
   watchChanges: (listener: (change: RowChange) => void) => () => void;
+}
+
+export function canLoadMore(state: RowsState): boolean {
+  return state.status === "idle" && state.hasNext;
 }
 
 function initialRowsState(query: QueryState): RowsState {
@@ -220,7 +225,13 @@ export function createRowStore(
     watch: store.subscribe,
     loadMore: () => {
       const state = store.get();
-      if (state.status === "idle" && state.hasNext) {
+      if (canLoadMore(state)) {
+        void load(state);
+      }
+    },
+    retry: () => {
+      const state = store.get();
+      if (state.status === "error" && state.hasNext) {
         void load(state);
       }
     },

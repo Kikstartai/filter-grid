@@ -53,6 +53,7 @@ export interface FilterGridState {
 export interface FilterGridActions {
   dispatch: (action: QueryAction) => void;
   loadMore: () => void;
+  retryMore: () => void;
   setLayout: (layout: GridLayout, historyWrite?: HistoryWrite) => void;
   endSearchRun: () => void;
   setEdit: (edit: boolean) => void;

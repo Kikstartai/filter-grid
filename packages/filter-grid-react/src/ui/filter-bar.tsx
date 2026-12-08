@@ -148,6 +148,16 @@ export interface FilterBarProps {
   children?: ReactNode;
 }
 
+function DefaultFilterBarParts() {
+  return (
+    <>
+      <SearchFilter />
+      <SortMenu />
+      <GroupMenu />
+    </>
+  );
+}
+
 export function FilterBar({ label, children }: FilterBarProps) {
   const format = useFormat();
   return (
@@ -157,10 +167,7 @@ export function FilterBar({ label, children }: FilterBarProps) {
       aria-label={label ?? format("filters")}
       data-part="filter-bar"
     >
-      <SearchFilter />
-      <SortMenu />
-      <GroupMenu />
-      {children}
+      {children ?? <DefaultFilterBarParts />}
     </div>
   );
 }

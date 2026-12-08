@@ -166,9 +166,31 @@ interface GroupStatus {
 
 interface GridGroup extends GroupStatus {
   label: string;
+  cell: GroupCell | null;
   count: number;
   totals: TotalCell[];
   expanded: boolean;
+}
+
+interface GroupCell {
+  field: string;
+  value: string;
+}
+
+interface GroupLabelProps {
+  group: GridGroup;
+}
+
+function GroupLabel({ group }: GroupLabelProps) {
+  const { props } = useDataGrid();
+  const render = group.cell ? props.cells?.[group.cell.field] : undefined;
+  if (!group.cell || !render) {
+    return <bdi className="qg-group-label">{group.label}</bdi>;
+  }
+  const { field, value } = group.cell;
+  return (
+    <span className="qg-group-label">{render(value, { [field]: value })}</span>
+  );
 }
 
 interface GridReorder {
@@ -845,7 +867,7 @@ function GroupHeaderRow({ handle, item, start, group, layout }: GroupRowProps) {
           onClick={() => props.onGroupToggle?.(group.key)}
         >
           <GroupChevron expanded={group.expanded} />
-          <bdi className="qg-group-label">{group.label}</bdi>
+          <GroupLabel group={group} />
         </Button>
         <bdi className="qg-group-count" data-group-count={group.key}>
           {format("group-count", { count: group.count })}
@@ -2003,18 +2025,24 @@ function listGroupTotals(
   }));
 }
 
+function toGroupCell(
+  field: BaseFieldDef | null,
+  header: GroupHeader,
+): GroupCell | null {
+  if (!field || (field.nullable && header.value === BLANK_GROUP)) {
+    return null;
+  }
+  return { field: field.key, value: header.value };
+}
+
 function toGridGroup(group: GroupNode, context: GroupFormat): GridGroup {
   const { format, view } = context;
   const status = toGroupStatus(group, context);
-  const { depth } = status;
+  const field = context.fields[status.depth] ?? null;
   return {
     ...status,
-    label: formatGroupLabel(
-      format,
-      context.fields[depth] ?? null,
-      group.header,
-      view,
-    ),
+    label: formatGroupLabel(format, field, group.header, view),
+    cell: toGroupCell(field, group.header),
     count: group.header.count,
     totals: listGroupTotals(group.header, context.totals),
     expanded: group.expanded,

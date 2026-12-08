@@ -17,7 +17,14 @@ import { FilterPills } from "./filter-pills.tsx";
 import { Menu, MenuContent } from "@ui-sdk/react/menu";
 
 import { DefaultSortItem, SortMenu } from "./sort-menu.tsx";
-import { FilterSidebar, FilterSidebarLayout } from "./filter-sidebar.tsx";
+import {
+  FilterSidebar,
+  FilterSidebarHeader,
+  FilterSidebarLayout,
+  FilterSidebarSections,
+} from "./filter-sidebar.tsx";
+import { renderGrid } from "./grid.fixture.tsx";
+import { GroupMenu } from "./sort-menu.tsx";
 
 function withFilters(filters: (string | FilterDef)[]): BaseGridDef {
   return { ...TEST_GRID_DEF, filters };
@@ -235,6 +242,108 @@ describe("a required filter in the def", () => {
     expect(render(<FilterPills />, def)).not.toContain("data-pills-clear");
     expect(render(<FilterPills />, def, "f.region.in=south")).toContain(
       "data-pills-clear",
+    );
+  });
+});
+
+describe("the filter bar's parts", () => {
+  test("with no children it draws the search, Sort and Group", () => {
+    const html = render(<FilterBar />, SORTABLE);
+    expect(html).toContain('data-filter="search"');
+    expect(html).toContain('data-part="sort-button"');
+    expect(html).toContain('data-part="group-button"');
+  });
+
+  test("with children it draws only them, in their order, in the same labelled group", () => {
+    const html = render(
+      <FilterBar>
+        <GroupMenu />
+        <span data-tool>Tool</span>
+      </FilterBar>,
+      SORTABLE,
+    );
+    expect(html).toContain('role="group" aria-label="Filters"');
+    expect(html).not.toContain('data-filter="search"');
+    expect(html).not.toContain('data-part="sort-button"');
+    expect(html.indexOf('data-part="group-button"')).toBeLessThan(
+      html.indexOf("data-tool"),
+    );
+  });
+});
+
+describe("the filter sidebar's panel", () => {
+  const listSections = (html: string) =>
+    [...html.matchAll(/data-section="([a-z_]+)"/g)].map((m) => m[1]);
+
+  test("an application's panel fills the sidebar, composed from the exported header and sections", () => {
+    const html = render(
+      <FilterSidebar>
+        <FilterSidebarLayout
+          panel={
+            <>
+              <p data-panel-intro>Narrow the list</p>
+              <FilterSidebarSections />
+              <FilterSidebarHeader />
+            </>
+          }
+        >
+          {null}
+        </FilterSidebarLayout>
+      </FilterSidebar>,
+      withFilters(["status", "total"]),
+    );
+    expect(html).toContain('data-part="filter-sidebar"');
+    expect(html).toContain("data-panel-intro");
+    expect(listSections(html)).toEqual(["status", "total"]);
+    expect(html.indexOf('data-section="total"')).toBeLessThan(
+      html.indexOf('class="qg-sidebar-head"'),
+    );
+  });
+
+  test("a panel without the parts draws only what it holds", () => {
+    const html = render(
+      <FilterSidebar>
+        <FilterSidebarLayout panel={<p data-panel-only>Only</p>}>
+          {null}
+        </FilterSidebarLayout>
+      </FilterSidebar>,
+      withFilters(["status"]),
+    );
+    expect(html).toContain("data-panel-only");
+    expect(listSections(html)).toEqual([]);
+    expect(html).not.toContain("qg-sidebar-head");
+  });
+
+  test("the parts draw nothing outside the sidebar", () => {
+    const html = render(
+      <>
+        <FilterSidebarHeader />
+        <FilterSidebarSections />
+      </>,
+      withFilters(["status"]),
+    );
+    expect(html).toBe("");
+  });
+
+  test("the edit lock reaches the parts inside an application's panel", () => {
+    const html = renderGrid(
+      <FilterSidebar>
+        <FilterSidebarLayout
+          panel={
+            <>
+              <FilterSidebarHeader />
+              <FilterSidebarSections />
+            </>
+          }
+        >
+          {null}
+        </FilterSidebarLayout>
+      </FilterSidebar>,
+      { queryString: "edit=1", editable: ["name"] },
+    );
+    expect(html).toContain("data-field-reason");
+    expect(html).toContain(
+      'aria-description="Leave Edit mode to change this."',
     );
   });
 });

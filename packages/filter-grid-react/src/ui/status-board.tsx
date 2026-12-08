@@ -7,7 +7,7 @@ import {
   usePrimitive,
   type PrimitiveHandle,
 } from "@ui-sdk/react/primitive";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import {
   createBoardStore,
@@ -38,10 +38,10 @@ import {
 import {
   board,
   CARD_GAP,
-  CARD_HEIGHT,
   type BoardMove,
   type BoardSource,
 } from "@kikstart/filter-grid/ui";
+import type { GridCard } from "./card-list.tsx";
 import { useValueFormat, useLocale, useFormat } from "./messages.tsx";
 import { FILL_COLUMN_STYLE, withData } from "./part-props.ts";
 import {
@@ -81,11 +81,12 @@ interface BoardMoveDetails {
   before: string | null;
 }
 
-interface BoardColumnsProps extends RowFeatureProps, RowSelectionProps {
+export interface BoardColumnsProps extends RowFeatureProps, RowSelectionProps {
   lanes: BoardLane[];
   fields: BaseFieldDef[];
   titleField: string;
   detailFields: string[];
+  card?: GridCard;
   onMove: (
     id: string,
     to: string,
@@ -97,15 +98,39 @@ interface BoardColumnsProps extends RowFeatureProps, RowSelectionProps {
   keyField?: string;
 }
 
-interface BoardCardBodyProps {
-  id: string;
-  row: GridRow | undefined;
+interface BoardCardContent {
   title: BaseFieldDef;
   details: BaseFieldDef[];
+  card: GridCard | undefined;
   features: CardFeatures;
 }
 
-function BoardCardBody({
+interface BoardCardBodyProps extends BoardCardContent {
+  id: string;
+  row: GridRow;
+}
+
+interface BoardCardTitleProps {
+  id: string;
+  row: GridRow;
+  features: CardFeatures;
+  children: ReactNode;
+}
+
+function BoardCardTitle({ id, row, features, children }: BoardCardTitleProps) {
+  return (
+    <RowOpen
+      row={row}
+      id={id}
+      onRowOpen={features.onRowOpen}
+      rowHref={features.rowHref}
+    >
+      {children}
+    </RowOpen>
+  );
+}
+
+function DefaultBoardCardBody({
   id,
   row,
   title,
@@ -114,25 +139,17 @@ function BoardCardBody({
 }: BoardCardBodyProps) {
   const format = useFormat();
   const view = useValueFormat();
-  if (!row) {
-    return null;
-  }
   return (
     <>
       <div className="qg-board-card-head">
         <PickerCheckBox handle={features.picker} id={id} />
         <div className="qg-board-card-title">
-          <RowOpen
-            row={row}
-            id={id}
-            onRowOpen={features.onRowOpen}
-            rowHref={features.rowHref}
-          >
+          <BoardCardTitle id={id} row={row} features={features}>
             <bdi>
               {title.label}{" "}
               {formatCell(format, title, row[title.key] ?? null, view)}
             </bdi>
-          </RowOpen>
+          </BoardCardTitle>
         </div>
         <CardActions id={id} row={row} features={features} />
       </div>
@@ -145,12 +162,90 @@ function BoardCardBody({
   );
 }
 
-interface BoardCardProps extends BoardCardBodyProps {
-  index: number;
-  start: number;
+interface CustomBoardCardBodyProps extends BoardCardBodyProps {
+  card: GridCard;
 }
 
-function BoardCard({ id, index, start, row, ...content }: BoardCardProps) {
+function CustomBoardCardBody({
+  id,
+  row,
+  title,
+  card: AppCard,
+  features,
+}: CustomBoardCardBodyProps) {
+  const format = useFormat();
+  const view = useValueFormat();
+  return (
+    <>
+      <div className="qg-card-head">
+        <PickerCheckBox handle={features.picker} id={id} />
+        <CardActions id={id} row={row} features={features} />
+      </div>
+      <AppCard
+        row={row}
+        title={
+          <BoardCardTitle id={id} row={row} features={features}>
+            <bdi>{formatCell(format, title, row[title.key] ?? null, view)}</bdi>
+          </BoardCardTitle>
+        }
+      />
+    </>
+  );
+}
+
+interface BoardCardChoiceProps extends BoardCardContent {
+  id: string;
+  row: GridRow | undefined;
+}
+
+function BoardCardBody({ row, card, ...props }: BoardCardChoiceProps) {
+  if (!row) {
+    return null;
+  }
+  if (card) {
+    return <CustomBoardCardBody {...props} row={row} card={card} />;
+  }
+  return <DefaultBoardCardBody {...props} row={row} card={card} />;
+}
+
+interface BoardCardProps extends BoardCardChoiceProps {
+  index: number;
+  start: number;
+  virtual: Virtualizer;
+}
+
+function BoardCard({
+  id,
+  index,
+  start,
+  row,
+  virtual,
+  ...content
+}: BoardCardProps) {
+  return (
+    <div
+      ref={(el) => virtual.measure(index, el)}
+      className="qg-board-slot"
+      style={{
+        position: "absolute",
+        top: 0,
+        insetInline: 0,
+        boxSizing: "border-box",
+        paddingBlockStart: CARD_GAP,
+        paddingInline: CARD_GAP,
+        transform: `translateY(${start}px)`,
+      }}
+    >
+      <BoardCardPart id={id} index={index} row={row} {...content} />
+    </div>
+  );
+}
+
+interface BoardCardPartProps extends BoardCardChoiceProps {
+  index: number;
+}
+
+function BoardCardPart({ id, index, row, ...content }: BoardCardPartProps) {
   const open = useIsOpenRow(id);
   return usePart(
     board,
@@ -159,17 +254,10 @@ function BoardCard({ id, index, start, row, ...content }: BoardCardProps) {
     withData(
       {
         role: "listitem",
-        className: "qg-board-card",
+        className: content.card
+          ? "qg-board-card qg-board-card-custom"
+          : "qg-board-card",
         "aria-label": row ? content.features.labelOf(row) : undefined,
-        style: {
-          position: "absolute" as const,
-          top: 0,
-          insetInline: CARD_GAP,
-          boxSizing: "border-box" as const,
-          overflow: "hidden",
-          height: CARD_HEIGHT,
-          transform: `translateY(${start + CARD_GAP}px)`,
-        },
         children: <BoardCardBody id={id} row={row} {...content} />,
       },
       {
@@ -182,11 +270,8 @@ function BoardCard({ id, index, start, row, ...content }: BoardCardProps) {
   );
 }
 
-interface LaneContent {
+interface LaneContent extends BoardCardContent {
   rows: Map<string, GridRow>;
-  title: BaseFieldDef;
-  details: BaseFieldDef[];
-  features: CardFeatures;
 }
 
 interface LaneCardsProps extends LaneContent {
@@ -223,6 +308,7 @@ function LaneCards({ ids, virtual, rows, ...content }: LaneCardsProps) {
                 index={item.index}
                 start={item.start}
                 row={rows.get(id)}
+                virtual={virtual}
                 {...content}
               />,
             ]
@@ -291,15 +377,24 @@ function BoardLaneColumn({
   );
 }
 
+const laneKeys = new WeakMap<BoardLane["rows"], string[]>();
 const laneIds = new WeakMap<BoardLane["rows"], Set<string>>();
+
+function listLaneKeys(
+  rows: BoardLane["rows"],
+  keyField: string | undefined,
+): string[] {
+  const keys =
+    laneKeys.get(rows) ?? rows.map((row) => readRowKey({ key: keyField }, row));
+  laneKeys.set(rows, keys);
+  return keys;
+}
 
 function listLaneIds(
   rows: BoardLane["rows"],
   keyField: string | undefined,
 ): Set<string> {
-  const ids =
-    laneIds.get(rows) ??
-    new Set(rows.map((row) => readRowKey({ key: keyField }, row)));
+  const ids = laneIds.get(rows) ?? new Set(listLaneKeys(rows, keyField));
   laneIds.set(rows, ids);
   return ids;
 }
@@ -312,7 +407,7 @@ function laneOf(
   return lanes.find((lane) => listLaneIds(lane.rows, keyField).has(id)) ?? null;
 }
 
-function BoardColumns(props: BoardColumnsProps) {
+export function BoardColumns(props: BoardColumnsProps) {
   const { lanes, fields, titleField, detailFields, message, keyField } = props;
   const format = useFormat();
   const view = useValueFormat();
@@ -349,6 +444,10 @@ function BoardColumns(props: BoardColumnsProps) {
   const [source] = useState<BoardSource>(() => ({
     statusOf: (id) =>
       laneOf(latest.current.lanes, id, latest.current.keyField)?.id ?? null,
+    idsOf: (list) => {
+      const lane = latest.current.lanes.find((item) => item.id === list);
+      return lane ? listLaneKeys(lane.rows, latest.current.keyField) : [];
+    },
     allows: (from, to) => latest.current.canMove(from, to),
     loadMore: (list) =>
       latest.current.lanes.find((lane) => lane.id === list)?.onEndReached(),
@@ -413,6 +512,7 @@ function BoardColumns(props: BoardColumnsProps) {
             rows={rows}
             title={title}
             details={details}
+            card={props.card}
             features={features}
             syncVersion={syncVersion}
           />
@@ -427,16 +527,27 @@ function BoardColumns(props: BoardColumnsProps) {
   );
 }
 
-export interface StatusBoardProps extends RowFeatureProps {
+interface StatusBoardBaseProps extends RowFeatureProps {
   titleField: string;
-  detailFields: string[];
   transitions?: [string, string][];
   selectionActions?: RowSelectionProps["selectionActions"];
 }
 
-interface BoardLanesProps extends StatusBoardProps {
-  queries: Map<string, QueryState>;
+interface DefaultStatusBoardProps extends StatusBoardBaseProps {
+  card?: undefined;
+  detailFields: string[];
 }
+
+interface CustomStatusBoardProps extends StatusBoardBaseProps {
+  card: GridCard;
+  detailFields?: string[];
+}
+
+export type StatusBoardProps = DefaultStatusBoardProps | CustomStatusBoardProps;
+
+type BoardLanesProps = StatusBoardProps & {
+  queries: Map<string, QueryState>;
+};
 
 function BoardLanes({
   queries,
@@ -500,7 +611,7 @@ function BoardLanes({
       fields={def.fields}
       keyField={resolveKeyField(def)}
       titleField={titleField}
-      detailFields={detailFields}
+      detailFields={detailFields ?? []}
       onMove={onMove}
       canMove={boardStore.canMove}
       message={error ?? (state.problem && formatGridProblem(state.problem))}

@@ -6,13 +6,13 @@ import {
   type TransferDraft,
   type TransferLists,
   type Virtualizer,
+  type VirtualItem,
 } from "@ui-sdk/core";
 
 import { runCardKey, type RowCommandRunner } from "./row-picker.ts";
 
-export const CARD_HEIGHT = 90;
 export const CARD_GAP = 8;
-const CARD_EXTENT = CARD_HEIGHT + CARD_GAP;
+const CARD_ESTIMATE = 98;
 const CARD_CONTROL = "a[href], button, [role=checkbox]";
 
 export interface BoardMove {
@@ -26,8 +26,23 @@ export interface BoardMove {
 
 export interface BoardSource {
   statusOf: (id: string) => string | null;
+  idsOf: (list: string) => string[];
   allows: (from: string, to: string) => boolean;
   loadMore: (list: string) => void;
+}
+
+export function resolveDropIndex(
+  items: readonly Pick<VirtualItem, "index" | "start" | "size">[],
+  offset: number,
+  count: number,
+): number {
+  if (count === 0) {
+    return 0;
+  }
+  const below = items.find((item) => item.start + item.size / 2 > offset);
+  const last = items.at(-1);
+  const index = below ? below.index : (last?.index ?? count - 1);
+  return Math.max(0, Math.min(count - 1, index));
 }
 
 interface BoardOptions {
@@ -105,8 +120,10 @@ export const board = definePrimitive({
       },
       accepts,
     });
-    const idsOf = (list: string) =>
-      transfer.lists(context.store.get())[list] ?? [];
+    // A lane whose list is not set yet draws its loaded rows, so its cards are in the first render.
+    const listIds = (state: BoardState, list: string) =>
+      transfer.lists(state)[list] ?? context.options().source.idsOf(list);
+    const idsOf = (list: string) => listIds(context.store.get(), list);
     const virtuals = new Map<string, Virtualizer>();
     const virtualFor = (list: string): Virtualizer => {
       const existing = virtuals.get(list);
@@ -121,7 +138,7 @@ export const board = definePrimitive({
       };
       const virtual = createVirtualizer({
         count: () => idsOf(list).length,
-        estimate: () => CARD_EXTENT,
+        estimate: () => CARD_ESTIMATE,
         key: (index) => idsOf(list)[index] ?? String(index),
         overscan: 4,
         endThreshold: 15,
@@ -177,10 +194,12 @@ export const board = definePrimitive({
       if (!el) {
         return 0;
       }
-      const middle = CARD_GAP + CARD_HEIGHT / 2;
-      const offset = y - el.getBoundingClientRect().top + el.scrollTop - middle;
-      const index = Math.ceil(offset / CARD_EXTENT);
-      return Math.max(0, Math.min(idsOf(list).length - 1, index));
+      const offset = y - el.getBoundingClientRect().top + el.scrollTop;
+      return resolveDropIndex(
+        virtualFor(list).items(),
+        offset,
+        idsOf(list).length,
+      );
     };
 
     let refreshed: Partial<BoardState> = {};
@@ -294,6 +313,7 @@ export const board = definePrimitive({
     return {
       roving,
       transfer,
+      listIds,
       command,
       virtualFor,
       bindColumn,
@@ -305,7 +325,7 @@ export const board = definePrimitive({
     column: slot<{ value: string }, { ids: string[] }>({
       props: { value: "string" },
       state: (state, { key, api }) => ({
-        ids: api.transfer.lists(state)[key] ?? [],
+        ids: api.listIds(state, key),
       }),
       bind: (el, { api, key }) => api.bindColumn(el, key),
     }),

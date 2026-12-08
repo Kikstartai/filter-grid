@@ -15,7 +15,12 @@ import {
   type GridFixture,
 } from "../ui/grid.fixture.tsx";
 import { TEST_GRID_DEF } from "../ui/fields.fixture.ts";
-import { RowPanel, RowPanelLayout } from "../ui/row-panel.tsx";
+import {
+  RowPanel,
+  RowPanelField,
+  RowPanelLayout,
+  type RowPanelProps,
+} from "../ui/row-panel.tsx";
 import { RowPanelEditContext } from "../ui/row-panel-edit.ts";
 import { EditableDataGrid, EditButton } from "./editable-data-grid.tsx";
 import { EditableRowPanel } from "./editable-row-panel.tsx";
@@ -71,7 +76,11 @@ async function editRow(editable: string[]) {
   return { value, session, row };
 }
 
-function renderEditing(value: FilterGridContextValue, session: RowEdit) {
+function renderEditing(
+  value: FilterGridContextValue,
+  session: RowEdit,
+  body?: RowPanelProps["body"],
+) {
   return renderValue(
     value,
     <PanelEditStateContext
@@ -90,7 +99,7 @@ function renderEditing(value: FilterGridContextValue, session: RowEdit) {
           onKeyDown: null,
         }}
       >
-        <RowPanel titleField="number">
+        <RowPanel titleField="number" body={body}>
           <RowPanelLayout>
             <span />
           </RowPanelLayout>
@@ -214,6 +223,24 @@ describe("a row edited in the panel", () => {
     expect(fieldOf(after, "name")).toContain(
       "<bdi>Changed, not saved yet.</bdi>",
     );
+  });
+
+  test("an application's body edits through its RowPanelFields, as the default body does", async () => {
+    const { value, session } = await editRow(["name"]);
+    const html = renderEditing(value, session, ({ row }) => (
+      <div data-summary={String(row.id)}>
+        <RowPanelField field="name" />
+        <RowPanelField field="number" />
+      </div>
+    ));
+    expect(html).toContain('data-summary="row-1"');
+    expect(html).toContain('data-row-panel="save"');
+    expect(html.match(/data-panel-field=/g)).toHaveLength(2);
+    const name = fieldOf(html, "name");
+    expect(name).toContain('data-panel-editor="name"');
+    expect(name).toContain('value="Name 1"');
+    expect(name).toMatch(/<label[^>]*for="([^"]+)"[^>]*><bdi>Name<\/bdi>/);
+    expect(fieldOf(html, "number")).toContain("data-read-only");
   });
 
   test("an invalid field is marked in place with its reason", async () => {

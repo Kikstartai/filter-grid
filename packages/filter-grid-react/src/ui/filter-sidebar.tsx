@@ -30,7 +30,11 @@ import { ReasonDisplayContext } from "./field-frame.tsx";
 import { SlidersIcon, XIcon } from "./icons.tsx";
 import { useFormat } from "./messages.tsx";
 import { AddFilterMenu, ShownFilterRemove } from "./shown-filter-controls.tsx";
-import { useShownFilters, type ShownFilter } from "./use-shown-filters.ts";
+import {
+  useShownFilters,
+  type ShownFilter,
+  type ShownFilters,
+} from "./use-shown-filters.ts";
 
 const SIDEBAR_WIDE_QUERY = "(min-width: 48rem)";
 
@@ -228,39 +232,75 @@ function SidebarClose() {
   );
 }
 
-function SidebarBody() {
+const ShownFiltersContext = createContext<ShownFilters | null>(null);
+
+export function FilterSidebarHeader() {
   const reason = useEditLock();
+  const shownFilters = use(ShownFiltersContext);
+  if (!shownFilters) {
+    return null;
+  }
+  return (
+    <header className="qg-sidebar-head">
+      <SidebarTitle />
+      <AddFilterMenu
+        parked={shownFilters.parked}
+        reason={reason}
+        onAdd={shownFilters.show}
+        part="sidebar-add"
+        menuPart="sidebar-add-menu"
+      />
+      <SidebarClose />
+    </header>
+  );
+}
+
+export function FilterSidebarSections() {
+  const reason = useEditLock();
+  const shownFilters = use(ShownFiltersContext);
+  if (!shownFilters) {
+    return null;
+  }
+  return shownFilters.shown.map((shown) => (
+    <SidebarSection
+      key={shown.filter.field}
+      shown={shown}
+      onRemove={shownFilters.remove}
+      reason={reason}
+    />
+  ));
+}
+
+function DefaultSidebarPanel() {
+  return (
+    <>
+      <FilterSidebarHeader />
+      <FilterSidebarSections />
+    </>
+  );
+}
+
+interface SidebarBodyProps {
+  panel: ReactNode;
+}
+
+function SidebarBody({ panel }: SidebarBodyProps) {
   const shownFilters = useShownFilters();
   return (
-    <ReasonDisplayContext value={true}>
-      <header className="qg-sidebar-head">
-        <SidebarTitle />
-        <AddFilterMenu
-          parked={shownFilters.parked}
-          reason={reason}
-          onAdd={shownFilters.show}
-          part="sidebar-add"
-          menuPart="sidebar-add-menu"
-        />
-        <SidebarClose />
-      </header>
-      {shownFilters.shown.map((shown) => (
-        <SidebarSection
-          key={shown.filter.field}
-          shown={shown}
-          onRemove={shownFilters.remove}
-          reason={reason}
-        />
-      ))}
-    </ReasonDisplayContext>
+    <ShownFiltersContext value={shownFilters}>
+      <ReasonDisplayContext value={true}>
+        {panel ?? <DefaultSidebarPanel />}
+      </ReasonDisplayContext>
+    </ShownFiltersContext>
   );
 }
 
 export interface FilterSidebarLayoutProps {
+  panel?: ReactNode;
   children: ReactNode;
 }
 
-function SidebarPanel() {
+function SidebarPanel({ panel }: SidebarBodyProps) {
   const format = useFormat();
   const mode = use(SidebarModeContext);
   if (mode === "drawer") {
@@ -271,7 +311,7 @@ function SidebarPanel() {
           className="qg-drawer qg-sidebar"
           data-part="filter-sidebar"
         >
-          <SidebarBody />
+          <SidebarBody panel={panel} />
         </DrawerContent>
       </>
     );
@@ -283,15 +323,18 @@ function SidebarPanel() {
       aria-label={format("filters")}
       data-part="filter-sidebar"
     >
-      <SidebarBody />
+      <SidebarBody panel={panel} />
     </CollapsiblePanel>
   );
 }
 
-export function FilterSidebarLayout({ children }: FilterSidebarLayoutProps) {
+export function FilterSidebarLayout({
+  panel,
+  children,
+}: FilterSidebarLayoutProps) {
   return (
     <div className="qg-sidebar-layout">
-      <SidebarPanel />
+      <SidebarPanel panel={panel} />
       <div className="qg-sidebar-content">{children}</div>
     </div>
   );

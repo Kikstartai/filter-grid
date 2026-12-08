@@ -22,6 +22,7 @@ import {
   useEffect,
   useState,
   useSyncExternalStore,
+  type ComponentType,
   type ReactNode,
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
@@ -69,9 +70,14 @@ const PANEL_ID = "qg-row-panel";
 const FLUSH_GROUP = { borderWidth: 0, borderRadius: 0, minBlockSize: 0 };
 const FLUSH_PANEL = { padding: 0 };
 
+export interface RowPanelBodyProps {
+  row: GridRow;
+}
+
 interface RowPanelOptions {
   titleField?: string;
   cells?: GridCells;
+  body?: ComponentType<RowPanelBodyProps>;
   footer?: (row: GridRow) => ReactNode;
 }
 
@@ -292,6 +298,37 @@ function PanelField({ row, field, cell }: PanelFieldProps) {
   );
 }
 
+export interface RowPanelFieldProps {
+  field: string;
+}
+
+export function RowPanelField({ field: key }: RowPanelFieldProps) {
+  const { def } = useFilterGridMeta();
+  const { cells = {} } = use(RowPanelContext);
+  const { row } = useRowPanel().open;
+  const field = getField(def, key);
+  if (!row || !field) {
+    return null;
+  }
+  return (
+    <dl className="qg-row-panel-fields">
+      <PanelField row={row} field={field} cell={cells[field.key]} />
+    </dl>
+  );
+}
+
+interface PanelContentProps {
+  row: GridRow;
+}
+
+function PanelContent({ row }: PanelContentProps) {
+  const { body: Body } = use(RowPanelContext);
+  if (Body) {
+    return <Body row={row} />;
+  }
+  return <PanelSections row={row} />;
+}
+
 interface PanelBodyProps {
   open: OpenRowState;
 }
@@ -336,7 +373,7 @@ function PanelBody({ open }: PanelBodyProps) {
     <>
       <EditNotes open={open} />
       <NotMatching open={open} />
-      <PanelSections row={open.row} />
+      <PanelContent row={open.row} />
     </>
   );
 }

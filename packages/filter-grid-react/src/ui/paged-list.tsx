@@ -26,7 +26,7 @@ import {
   useGridLayout,
   useRowsState,
 } from "../provider/filter-grid-hooks.ts";
-import { CardDetails, CardValue } from "./card-list.tsx";
+import { CardDetails, CardValue, type GridCard } from "./card-list.tsx";
 import {
   FeedError,
   FeedNotice,
@@ -39,12 +39,23 @@ import { toRowWindow } from "./use-grid-feed.ts";
 
 const NO_CELLS: GridCells = {};
 
-export interface PagedListProps {
+interface PagedListBaseProps {
   cells?: GridCells;
   titleField: string;
-  badgeField?: string;
   maxColumns?: number;
 }
+
+interface DefaultPagedListProps extends PagedListBaseProps {
+  card?: undefined;
+  badgeField: string;
+}
+
+interface CustomPagedListProps extends PagedListBaseProps {
+  card: GridCard;
+  badgeField?: string;
+}
+
+export type PagedListProps = DefaultPagedListProps | CustomPagedListProps;
 
 interface PagedCardProps {
   row: GridRow;
@@ -79,6 +90,25 @@ function PagedCard({ row, title, badge, details, cells }: PagedCardProps) {
         <PagedCardBadge row={row} badge={badge} cells={cells} />
       </div>
       <CardDetails row={row} fields={details} cells={cells} />
+    </article>
+  );
+}
+
+interface PagedCardChoiceProps extends PagedCardProps {
+  card: GridCard | undefined;
+}
+
+function PagedCardChoice({ card: AppCard, ...props }: PagedCardChoiceProps) {
+  if (!AppCard) {
+    return <PagedCard {...props} />;
+  }
+  const { row, title, cells } = props;
+  return (
+    <article className="qg-card qg-card-custom">
+      <AppCard
+        row={row}
+        title={<CardValue field={title} row={row} cells={cells} />}
+      />
     </article>
   );
 }
@@ -159,6 +189,7 @@ export function PagedList({
   badgeField,
   maxColumns,
   cells,
+  card,
 }: PagedListProps) {
   const { def, urlPrefix } = useFilterGridMeta();
   const { loadMore } = useFilterGridActions();
@@ -198,7 +229,8 @@ export function PagedList({
       >
         {rows.map((row) => (
           <li key={readRowKey({ key: keyField }, row)}>
-            <PagedCard
+            <PagedCardChoice
+              card={card}
               row={row}
               title={title}
               badge={badge}

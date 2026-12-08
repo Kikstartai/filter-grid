@@ -79,17 +79,19 @@ function listShown(html: string): string[] {
 }
 
 describe("the bound filter containers", () => {
-  test("FilterBar holds the search, the Sort and Group buttons, then its children", () => {
-    const html = render(
+  test("FilterBar holds the search, the Sort and Group buttons, or only its children when given any", () => {
+    const html = render(<FilterBar />);
+    expect(html).toContain('data-field="search"');
+    expect(html).toContain('data-part="sort-button"');
+    expect(html).toContain('data-part="group-button"');
+    expect(html).not.toContain('data-field="status"');
+    const given = render(
       <FilterBar>
         <span data-extra />
       </FilterBar>,
     );
-    expect(html).toContain('data-field="search"');
-    expect(html).toContain('data-part="sort-button"');
-    expect(html).toContain('data-part="group-button"');
-    expect(html).toContain("data-extra");
-    expect(html).not.toContain('data-field="status"');
+    expect(given).toContain("data-extra");
+    expect(given).not.toContain('data-field="search"');
   });
 
   test("the def's filters pick what the sidebar shows, in that order", () => {

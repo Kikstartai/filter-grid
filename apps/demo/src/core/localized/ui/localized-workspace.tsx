@@ -3,6 +3,7 @@ import { Suspense } from "react";
 
 import { listGridCapabilities } from "@kikstart/filter-grid";
 
+import { toQueryString, type SearchParams } from "@/lib/query-string";
 import { ByKikstart, SiteBrand } from "@/lib/site-brand";
 import { SkeletonHead, WorkspaceHead } from "@/lib/workspace-head";
 import { WorkspaceParts } from "@/lib/workspace-parts";
@@ -23,25 +24,30 @@ import { LocalizedLayouts } from "./localized-layouts";
 
 interface LocalizedWorkspaceProps {
   language: Language;
-  queryString: Promise<string>;
+  searchParams: Promise<SearchParams>;
+}
+
+interface LocalizedGridProps extends LocalizedWorkspaceProps {
+  def: ReturnType<typeof localizeTasksDef>;
 }
 
 async function LocalizedGrid({
   language,
-  queryString,
-}: LocalizedWorkspaceProps) {
+  searchParams,
+  def,
+}: LocalizedGridProps) {
   return (
     <LocalizedQueryProvider
       key={language.code}
       language={language}
-      queryString={await queryString}
+      queryString={toQueryString(await searchParams)}
     >
       <WorkspaceHead title={language.title}>
         <LanguageNav language={language} />
       </WorkspaceHead>
       <p className="workspace-note">{language.note}</p>
       <WorkspaceParts layouts={listLayouts(language)}>
-        <LocalizedLayouts def={localizeTasksDef(language)} />
+        <LocalizedLayouts def={def} />
       </WorkspaceParts>
     </LocalizedQueryProvider>
   );
@@ -80,7 +86,7 @@ export function LocalizedSkeleton() {
 
 export function LocalizedWorkspace({
   language,
-  queryString,
+  searchParams,
 }: LocalizedWorkspaceProps) {
   const def = localizeTasksDef(language);
   return (
@@ -105,7 +111,11 @@ export function LocalizedWorkspace({
             </>
           }
         >
-          <LocalizedGrid language={language} queryString={queryString} />
+          <LocalizedGrid
+            language={language}
+            searchParams={searchParams}
+            def={def}
+          />
         </Suspense>
       </LocalizedDocument>
       <footer className="workspace-foot">

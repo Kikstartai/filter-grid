@@ -54,12 +54,16 @@ function isAssigneeRead(url: string): boolean {
 test("a link with a filter paints the Status pill and the narrowed count with no layout shift", async ({
   page,
 }) => {
+  await openGrid(page, "/orders");
+  await expect(countValue(page)).toHaveAttribute("data-count", /^\d+$/);
+  const all = Number(await countValue(page).getAttribute("data-count"));
   await page.goto("/orders?f.status_code.in=shipped");
   await page.evaluate(() => document.fonts.ready);
   await page.reload();
   await expect(pill(page, "status_code")).toHaveText("Status: Shipped");
-  await expect(countValue(page)).not.toHaveAttribute("data-count", "620000");
-  await expect(countValue(page)).toHaveAttribute("data-count", /^\d+$/);
+  await expect
+    .poll(async () => Number(await countValue(page).getAttribute("data-count")))
+    .toBeLessThan(all);
   await page.waitForLoadState("networkidle");
   expect(await cumulativeLayoutShift(page)).toBe(0);
 });

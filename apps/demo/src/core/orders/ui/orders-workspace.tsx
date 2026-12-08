@@ -2,6 +2,7 @@ import { Suspense } from "react";
 
 import { listGridCapabilities } from "@kikstart/filter-grid";
 
+import { toQueryString, type SearchParams } from "@/lib/query-string";
 import { ByKikstart } from "@/lib/site-brand";
 import { SkeletonHead, WorkspaceHead } from "@/lib/workspace-head";
 import { WorkspaceParts } from "@/lib/workspace-parts";
@@ -13,13 +14,13 @@ import { OrdersLayouts } from "./orders-layouts";
 
 interface OrdersWorkspaceProps {
   title: string;
-  queryString: Promise<string>;
+  searchParams: Promise<SearchParams>;
   dir?: "rtl";
 }
 
-async function OrdersGrid({ title, queryString, dir }: OrdersWorkspaceProps) {
+async function OrdersGrid({ title, searchParams, dir }: OrdersWorkspaceProps) {
   return (
-    <OrdersQueryProvider queryString={await queryString}>
+    <OrdersQueryProvider queryString={toQueryString(await searchParams)}>
       <WorkspaceHead title={title} />
       <WorkspaceParts filters={dir === "rtl" ? "sidebar" : "pills"}>
         <OrdersLayouts />
@@ -30,7 +31,7 @@ async function OrdersGrid({ title, queryString, dir }: OrdersWorkspaceProps) {
 
 export function OrdersWorkspace({
   title,
-  queryString,
+  searchParams,
   dir,
 }: OrdersWorkspaceProps) {
   return (
@@ -46,7 +47,7 @@ export function OrdersWorkspace({
           </>
         }
       >
-        <OrdersGrid title={title} queryString={queryString} dir={dir} />
+        <OrdersGrid title={title} searchParams={searchParams} dir={dir} />
       </Suspense>
       <footer className="workspace-foot">
         <ByKikstart />

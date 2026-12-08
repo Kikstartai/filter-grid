@@ -4,6 +4,7 @@ import { listGridCapabilities } from "@kikstart/filter-grid";
 
 import { CountDisplay, FilterPills } from "@kikstart/filter-grid-react/ui";
 
+import { toQueryString, type SearchParams } from "@/lib/query-string";
 import { SiteBrand } from "@/lib/site-brand";
 import {
   SkeletonFilters,
@@ -38,12 +39,12 @@ function RestyledSkeleton() {
 }
 
 interface RestyledWorkspaceProps {
-  queryString: Promise<string>;
+  searchParams: Promise<SearchParams>;
 }
 
-async function RestyledGrid({ queryString }: RestyledWorkspaceProps) {
+async function RestyledGrid({ searchParams }: RestyledWorkspaceProps) {
   return (
-    <OrdersQueryProvider queryString={await queryString}>
+    <OrdersQueryProvider queryString={toQueryString(await searchParams)}>
       <div className="workspace-tools">
         <CountDisplay />
       </div>
@@ -56,7 +57,7 @@ async function RestyledGrid({ queryString }: RestyledWorkspaceProps) {
   );
 }
 
-export function RestyledWorkspace({ queryString }: RestyledWorkspaceProps) {
+export function RestyledWorkspace({ searchParams }: RestyledWorkspaceProps) {
   return (
     <div className="restyled workspace">
       <header className="workspace-head">
@@ -71,7 +72,7 @@ export function RestyledWorkspace({ queryString }: RestyledWorkspaceProps) {
         in the package changed.
       </p>
       <Suspense fallback={<RestyledSkeleton />}>
-        <RestyledGrid queryString={queryString} />
+        <RestyledGrid searchParams={searchParams} />
       </Suspense>
     </div>
   );

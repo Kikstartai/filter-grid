@@ -5,7 +5,6 @@ import {
   OrdersPart,
   OrdersPartPageSkeleton,
 } from "@/core/orders/ui/orders-part";
-import { toQueryString } from "@/lib/query-string";
 import { isPartName, PART_NAMES } from "@/lib/site";
 
 export const ensureStatic = "shell";
@@ -22,10 +21,7 @@ export default function OrdersPartPage({
     <Suspense fallback={<OrdersPartPageSkeleton />}>
       {params.then(({ part }) =>
         isPartName(part) ? (
-          <OrdersPart
-            part={part}
-            queryString={searchParams.then(toQueryString)}
-          />
+          <OrdersPart part={part} searchParams={searchParams} />
         ) : (
           notFound()
         ),

@@ -41,7 +41,7 @@ function createOrdersFunctions() {
 }
 
 interface OrdersQueryProviderProps {
-  queryString?: string;
+  queryString: string;
   children: ReactNode;
 }
 

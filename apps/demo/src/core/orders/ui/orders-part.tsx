@@ -7,6 +7,7 @@ import {
   TotalFooter,
 } from "@kikstart/filter-grid-react/ui";
 
+import { toQueryString, type SearchParams } from "@/lib/query-string";
 import type { PartName } from "@/lib/site";
 import { SiteBrand } from "@/lib/site-brand";
 
@@ -32,13 +33,13 @@ const PARTS: Record<PartName, ComponentType> = {
 
 interface OrdersPartProps {
   part: PartName;
-  queryString: Promise<string>;
+  searchParams: Promise<SearchParams>;
 }
 
-async function OrdersPartGrid({ part, queryString }: OrdersPartProps) {
+async function OrdersPartGrid({ part, searchParams }: OrdersPartProps) {
   const Part = PARTS[part];
   return (
-    <OrdersQueryProvider queryString={await queryString}>
+    <OrdersQueryProvider queryString={toQueryString(await searchParams)}>
       <QueryReadout />
       <Part />
     </OrdersQueryProvider>
@@ -68,7 +69,7 @@ export function OrdersPartPageSkeleton() {
   );
 }
 
-export function OrdersPart({ part, queryString }: OrdersPartProps) {
+export function OrdersPart({ part, searchParams }: OrdersPartProps) {
   return (
     <div className="part-page" data-solo-part={part}>
       <SiteBrand />
@@ -77,7 +78,7 @@ export function OrdersPart({ part, queryString }: OrdersPartProps) {
         shared query state shown below, and the URL.
       </p>
       <Suspense fallback={<OrdersPartSkeleton />}>
-        <OrdersPartGrid part={part} queryString={queryString} />
+        <OrdersPartGrid part={part} searchParams={searchParams} />
       </Suspense>
     </div>
   );

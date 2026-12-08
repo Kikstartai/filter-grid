@@ -80,20 +80,22 @@ async function selectAndClear(page: Page, url: string) {
   const cell = grid.locator(".qg-selection-cell");
   const line = cell.locator(":scope > :not(.qg-selection)");
   const bar = cell.locator(":scope > .qg-selection");
+  const lineShown = () =>
+    line.evaluate((element) => getComputedStyle(element).visibility);
   const before = await boxOf(page);
   expect(await page.evaluate(readTopRow)).toBe("");
-  await expect(line).toBeVisible();
+  await expect.poll(lineShown).toBe("visible");
   await expect(bar).toBeHidden();
 
   await firstCheck(page).click();
   await expect(bar.getByRole("status")).toHaveText("1 selected");
-  await expect(line).toBeHidden();
+  await expect.poll(lineShown).toBe("hidden");
   expect(await boxOf(page)).toEqual(before);
   expect(await page.evaluate(readTopRow)).toBe("");
 
   await bar.getByRole("button", { name: "Clear selection" }).click();
   await expect(bar).toBeHidden();
-  await expect(line).toBeVisible();
+  await expect.poll(lineShown).toBe("visible");
   expect(await boxOf(page)).toEqual(before);
 }
 

@@ -237,3 +237,57 @@ test.describe("the editable row panel on /editing", () => {
     );
   });
 });
+
+for (const width of [1280, 800, 375]) {
+  test(`at ${width} px the editing panel's header, fields and notes are neither clipped nor overlapping`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await openGrid(page, "/editing?layout=table");
+    await openFirstRow(page);
+    await startPanelEdit(page);
+    await retypeTitle(page, "");
+    await page.keyboard.press("Delete");
+    await page.keyboard.press("Tab");
+    await expect(
+      panel(page).locator('[data-panel-problem="invalid"]'),
+    ).toBeVisible();
+    const problems = await panel(page).evaluate((aside) => {
+      const found: string[] = [];
+      const inside = aside.getBoundingClientRect();
+      const header = aside.querySelector("[data-part=row-panel-header]");
+      const controls = [
+        ...(header?.querySelectorAll("button:not([hidden])") ?? []),
+      ].map((el) => el.getBoundingClientRect());
+      controls.forEach((box, at) => {
+        if (box.left < inside.left - 1 || box.right > inside.right + 1) {
+          found.push(`header control ${at} leaves the panel`);
+        }
+        controls.slice(at + 1).forEach((other, next) => {
+          const overlaps =
+            box.left < other.right - 1 &&
+            other.left < box.right - 1 &&
+            box.top < other.bottom - 1 &&
+            other.top < box.bottom - 1;
+          if (overlaps) {
+            found.push(`header controls ${at} and ${at + next + 1} overlap`);
+          }
+        });
+      });
+      const texts = aside.querySelectorAll(
+        "[data-row-panel] bdi, [data-panel-field] dt, [data-panel-problem], .qg-row-panel-changed",
+      );
+      for (const el of texts) {
+        if (el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0) {
+          found.push(`"${el.textContent}" is cut`);
+        }
+        const box = el.getBoundingClientRect();
+        if (box.width > 0 && box.right > inside.right + 1) {
+          found.push(`"${el.textContent}" leaves the panel`);
+        }
+      }
+      return found;
+    });
+    expect(problems).toEqual([]);
+  });
+}

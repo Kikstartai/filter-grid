@@ -43,15 +43,6 @@ function ChangeElsewhere() {
   );
 }
 
-function SaveCount() {
-  const count = useSaveCount();
-  return (
-    <output className="editing-note" data-save-count={count}>
-      {count === 1 ? "1 save sent" : `${count} saves sent`}
-    </output>
-  );
-}
-
 interface OpenForm {
   row: GridRow | null;
 }
@@ -62,14 +53,14 @@ function TaskRowActions() {
 
 function TaskGrid() {
   const [form, setForm] = useState<OpenForm | null>(null);
+  const saveCount = useSaveCount();
   return (
-    <div className="editing-main">
+    <div className="editing-main" data-save-count={saveCount}>
       <div className="editing-aside">
         <Button data-new-row onClick={() => setForm({ row: null })}>
           {TASK_FORM_MESSAGES.newRow}
         </Button>
         <ChangeElsewhere />
-        <SaveCount />
       </div>
       {form && <TaskForm row={form.row} onClose={() => setForm(null)} />}
       <EditableDataGrid

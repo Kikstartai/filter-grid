@@ -78,13 +78,12 @@ export function loadImmediate(persistence: {
   immediate?: boolean;
   load: () => unknown;
 }): ImmediateLoad {
-  if (!persistence.immediate) {
-    return { loaded: null, load: persistence.load };
-  }
-  const value = persistence.load();
+  const value = persistence.immediate ? persistence.load() : undefined;
   if (!(value instanceof Promise)) {
-    return { loaded: { value }, load: persistence.load };
+    const loaded = persistence.immediate ? { value } : null;
+    return { loaded, load: persistence.load };
   }
+  value.catch(() => undefined);
   let pending: Promise<unknown> | null = value;
   return {
     loaded: null,

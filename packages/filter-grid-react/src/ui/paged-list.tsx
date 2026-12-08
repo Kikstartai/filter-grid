@@ -4,6 +4,7 @@ import { Button } from "@ui-sdk/react/button";
 import { useRef, type MouseEvent, type RefObject } from "react";
 
 import {
+  canLoadMore,
   getField,
   readRowKey,
   replaceUrlValues,
@@ -34,7 +35,7 @@ import {
   LoadedText,
 } from "./feed-notice.tsx";
 import type { GridCells } from "./fields.ts";
-import { toNearEndKey, useLoadNearEnd } from "./load-near-end.ts";
+import { useLoadNearEnd } from "./load-near-end.ts";
 import { useFormat } from "./messages.tsx";
 import { toRowWindow } from "./use-grid-feed.ts";
 
@@ -169,7 +170,7 @@ export function PagedList({
   cells,
 }: PagedListProps) {
   const { def, urlPrefix } = useFilterGridMeta();
-  const { loadMore } = useFilterGridActions();
+  const { loadMore, retryMore } = useFilterGridActions();
   const formatGridProblem = useFormatGridProblem();
   const state = useRowsState();
   const layout = useGridLayout();
@@ -177,7 +178,7 @@ export function PagedList({
   const nextHref = toNextHref({ query, urlPrefix, state, layout });
   const feed = toRowWindow(state, loadMore, formatGridProblem);
   const more = useRef<HTMLDivElement | null>(null);
-  useLoadNearEnd(more, toNearEndKey(state), loadMore);
+  useLoadNearEnd(more, canLoadMore(state) ? state.pages : null, loadMore);
   const { rows, hasNext } = feed;
   const keyField = resolveKeyField(def);
   const title = getField(def, titleField);
@@ -222,7 +223,7 @@ export function PagedList({
         hasNext={hasNext}
         loading={feed.loading}
         nextHref={nextHref}
-        onLoadMore={loadMore}
+        onLoadMore={feed.error ? retryMore : loadMore}
         ref={more}
       />
     </section>

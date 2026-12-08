@@ -316,7 +316,7 @@ describe("a row store given the server's first page", () => {
     });
   });
 
-  test("loading more after a refused later page asks for the same page again, and a page in flight is asked for once", async () => {
+  test("loading more after a refused later page asks for nothing, and a retry asks for the same page once", async () => {
     const calls: Calls = { pages: [], counts: [] };
     let refuse = true;
     const query = createQueryStore(TEST_DEF, SERVER, defaultQuery(TEST_DEF));
@@ -343,7 +343,10 @@ describe("a row store given the server's first page", () => {
     });
     refuse = false;
     rows.loadMore();
-    rows.loadMore();
+    await settle();
+    expect(calls.pages).toHaveLength(1);
+    rows.retry();
+    rows.retry();
     await settle();
     expect(calls.pages.map((page) => page.cursor)).toEqual(["next", "next"]);
     expect(rows.getState()).toMatchObject({

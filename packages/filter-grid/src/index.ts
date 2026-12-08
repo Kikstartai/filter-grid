@@ -453,6 +453,7 @@ export {
   UUID,
 } from "./model/query-validate.ts";
 export {
+  canLoadMore,
   createRowStore,
   DEFAULT_PAGE_SIZE,
   patchSavedRows,

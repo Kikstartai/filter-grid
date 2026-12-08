@@ -210,6 +210,7 @@ function createGridActions(
     ...createRowChangeActions(def, source, state),
     dispatch: query.dispatch,
     loadMore: rows.loadMore,
+    retryMore: rows.retry,
     setLayout: query.setLayout,
     endSearchRun: query.endSearchRun,
     setEdit: query.setEdit,

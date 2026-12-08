@@ -1,54 +1,71 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 
 import {
+  canLoadMore,
   createGridSource,
   createQueryStore,
   createRowStore,
   defaultQuery,
   type DataSource,
   type GridRow,
+  type RowsState,
 } from "@kikstart/filter-grid";
 import { createMemorySource } from "@kikstart/filter-grid/memory";
 
 import { TEST_GRID_DEF, TEST_ROWS } from "./fields.fixture.ts";
-import {
-  NEAR_END_OPTIONS,
-  toNearEndKey,
-  watchNearEnd,
-  type NearEndObserverFactory,
-} from "./load-near-end.ts";
+import { watchNearEnd } from "./load-near-end.ts";
 
 interface FakeObserver {
   report: (isIntersecting: boolean) => void;
   observed: Element[];
-  options: IntersectionObserverInit | null;
+  options: IntersectionObserverInit | undefined;
   disconnected: boolean;
 }
 
-function createFake(): { fake: FakeObserver; create: NearEndObserverFactory } {
-  const fake: FakeObserver = {
-    report: () => undefined,
-    observed: [],
-    options: null,
-    disconnected: false,
-  };
-  const create: NearEndObserverFactory = (callback, options) => {
+const fake: FakeObserver = {
+  report: () => undefined,
+  observed: [],
+  options: undefined,
+  disconnected: false,
+};
+
+class FakeIntersectionObserver {
+  constructor(
+    callback: IntersectionObserverCallback,
+    options?: IntersectionObserverInit,
+  ) {
     fake.options = options;
+    fake.observed = [];
+    fake.disconnected = false;
     fake.report = (isIntersecting) =>
       callback(
         [{ isIntersecting } as IntersectionObserverEntry],
-        {} as IntersectionObserver,
+        this as unknown as IntersectionObserver,
       );
-    return {
-      observe: (target) => {
-        fake.observed.push(target);
-      },
-      disconnect: () => {
-        fake.disconnected = true;
-      },
-    };
-  };
-  return { fake, create };
+  }
+
+  observe(target: Element) {
+    fake.observed.push(target);
+  }
+
+  disconnect() {
+    fake.disconnected = true;
+  }
+}
+
+const original = globalThis.IntersectionObserver;
+
+beforeAll(() => {
+  globalThis.IntersectionObserver =
+    FakeIntersectionObserver as unknown as typeof IntersectionObserver;
+});
+
+afterAll(() => {
+  globalThis.IntersectionObserver = original;
+});
+
+function toNearEndKey(state: RowsState): number | null {
+  return canLoadMore(state) ? state.pages : null;
 }
 
 function settle(): Promise<void> {
@@ -57,12 +74,10 @@ function settle(): Promise<void> {
 
 describe("watching the Load more link near the screen's end", () => {
   test("it watches the link half a screen below the viewport, loads only on an intersecting entry and stops on disconnect", () => {
-    const { fake, create } = createFake();
     const link = {} as Element;
     let loads = 0;
-    const stop = watchNearEnd(link, () => (loads += 1), create);
-    expect(fake.options).toEqual(NEAR_END_OPTIONS);
-    expect(NEAR_END_OPTIONS.rootMargin).toBe("0px 0px 50% 0px");
+    const stop = watchNearEnd(link, () => (loads += 1));
+    expect(fake.options).toEqual({ rootMargin: "0px 0px 50% 0px" });
     expect(fake.observed).toEqual([link]);
     fake.report(false);
     expect(loads).toBe(0);
@@ -103,13 +118,12 @@ describe("the key the watch restarts on", () => {
       };
     });
     const keys: (number | null)[] = [toNearEndKey(rows.getState())];
-    const { fake, create } = createFake();
     for (let step = 0; step < 4; step += 1) {
       const key = toNearEndKey(rows.getState());
       if (key === null) {
         break;
       }
-      const stop = watchNearEnd({} as Element, rows.loadMore, create);
+      const stop = watchNearEnd({} as Element, rows.loadMore);
       fake.report(true);
       fake.report(true);
       keys.push(toNearEndKey(rows.getState()));
@@ -122,7 +136,7 @@ describe("the key the watch restarts on", () => {
     expect(rows.getState().pages).toBe(3);
   });
 
-  test("a refused page gives no key, so nothing loads on its own, and Load more asks again", async () => {
+  test("a refused page gives no key and loading more does nothing, so nothing loads on its own, and a retry asks again", async () => {
     let refuse = true;
     const rows = createStores(async () => {
       if (refuse) {
@@ -136,6 +150,9 @@ describe("the key the watch restarts on", () => {
     expect(toNearEndKey(rows.getState())).toBeNull();
     refuse = false;
     rows.loadMore();
+    await settle();
+    expect(rows.getState().status).toBe("error");
+    rows.retry();
     await settle();
     expect(rows.getState()).toMatchObject({ status: "idle", error: null });
     expect(toNearEndKey(rows.getState())).toBe(2);

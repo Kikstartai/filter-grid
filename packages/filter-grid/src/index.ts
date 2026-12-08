@@ -266,7 +266,7 @@ export {
   QUERY_CANCELED,
   SourceError,
   toProblem,
-  toTimeoutProblem,
+  toDatabaseProblem,
   type Problem,
   type ProblemParams,
 } from "./model/problems.ts";

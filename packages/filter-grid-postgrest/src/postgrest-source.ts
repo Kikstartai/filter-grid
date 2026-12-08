@@ -23,7 +23,7 @@ import {
   toLanePages,
   toPageResult,
   toProblem,
-  toTimeoutProblem,
+  toDatabaseProblem,
   toTotalResults,
   validateExportCount,
   ZERO,
@@ -155,7 +155,7 @@ function parseDetails(details: string | null | undefined): unknown {
 
 // A function that refuses raises its code as the message and its params as JSON in the detail.
 function toSourceError(error: PostgrestError): SourceError {
-  const timedOut = toTimeoutProblem(error, false);
+  const timedOut = toDatabaseProblem(error, false);
   if (timedOut) {
     return timedOut;
   }

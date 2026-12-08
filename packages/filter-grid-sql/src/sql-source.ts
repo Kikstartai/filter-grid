@@ -22,7 +22,7 @@ import {
   toLaneCounts,
   toLanePages,
   toPageResult,
-  toTimeoutProblem,
+  toDatabaseProblem,
   toTotalResults,
   validateExportCount,
   type CellEdit,
@@ -240,12 +240,12 @@ export interface SqlSourceOptions {
   exportCeiling?: number;
 }
 
-function withTimeoutProblem(execute: SqlExecutor): SqlExecutor {
+function withDatabaseProblem(execute: SqlExecutor): SqlExecutor {
   return async <T extends object>(sql: SqlQuery, signal?: AbortSignal) => {
     try {
       return await execute<T>(sql, signal);
     } catch (error) {
-      throw toTimeoutProblem(error, signal?.aborted ?? false) ?? error;
+      throw toDatabaseProblem(error, signal?.aborted ?? false) ?? error;
     }
   };
 }
@@ -347,7 +347,7 @@ export function createSqlSource(
   if (problem) {
     throw new SourceError(problem.code, problem.params);
   }
-  const execute = withTimeoutProblem(given);
+  const execute = withDatabaseProblem(given);
   const hasTotals = (def.totalFields ?? []).length > 0;
   return {
     rows: ({ limit, ...query }, signal) =>

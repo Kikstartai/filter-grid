@@ -59,7 +59,7 @@ export function toProblem(error: unknown): Problem {
 export const QUERY_CANCELED = "57014";
 
 // Postgres cancels with one code whether the request was dropped or the statement timeout fired; only a dropped request has an aborted signal.
-export function toTimeoutProblem(
+export function toDatabaseProblem(
   error: unknown,
   aborted: boolean,
 ): SourceError | null {

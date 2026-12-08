@@ -185,23 +185,33 @@ function ResizeHandle({ column, controls }: HeaderCellProps) {
   );
 }
 
-function HeaderLock({ field, controls }: HeaderPartProps) {
+export interface LockMarkProps {
+  reason: string;
+  "data-header-lock"?: string;
+  "data-panel-lock"?: string;
+}
+
+export function LockMark({ reason, ...data }: LockMarkProps) {
   const format = useFormat();
-  const reason = controls.readOnly?.[field.key];
-  if (reason === undefined) {
-    return null;
-  }
   return (
     <span
       className="qg-header-lock"
       role="img"
       aria-label={format("edit-locked")}
       title={reason}
-      data-header-lock={field.key}
+      {...data}
     >
       <LockIcon />
     </span>
   );
+}
+
+function HeaderLock({ field, controls }: HeaderPartProps) {
+  const reason = controls.readOnly?.[field.key];
+  if (reason === undefined) {
+    return null;
+  }
+  return <LockMark reason={reason} data-header-lock={field.key} />;
 }
 
 function HeaderCellContent({ column, controls }: HeaderCellProps) {

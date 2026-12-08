@@ -47,19 +47,8 @@ export {
   resolveUnavailableReason,
 } from "./edit/session/edit-text.ts";
 export {
-  saveDrafts,
-  type DraftsFailed,
-  type DraftsRefused,
-  type DraftsSaved,
-  type SaveDraftsDeps,
-  type SaveOutcome,
-} from "./edit/save-drafts.ts";
-export { commitDraftText, readDraftText } from "./edit/draft-text.ts";
-export {
   createRowEdit,
   type RowDiscard,
   type RowEdit,
-  type RowEditDeps,
-  type RowEditSettings,
   type RowEditStatus,
 } from "./edit/row-edit.ts";

@@ -1,4 +1,4 @@
-import { createContext } from "react";
+import { createContext, use } from "react";
 
 import type { RowEdit } from "@kikstart/filter-grid/edit";
 
@@ -12,3 +12,13 @@ export interface PanelEditState {
 }
 
 export const PanelEditStateContext = createContext<PanelEditState | null>(null);
+
+export function useRowEditSession(): RowEdit {
+  const session = use(PanelEditStateContext)?.session ?? null;
+  if (session === null) {
+    throw new Error(
+      "The panel's editing parts render only inside an EditableRowPanel with a session.",
+    );
+  }
+  return session;
+}

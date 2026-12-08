@@ -8,7 +8,6 @@ import {
 } from "@ui-sdk/react/field";
 import { createInputController, Input } from "@ui-sdk/react/input";
 import {
-  use,
   useEffect,
   useRef,
   useState,
@@ -28,12 +27,12 @@ import {
 } from "@kikstart/filter-grid/edit";
 
 import { useFilterGridMeta } from "../../provider/filter-grid-context.tsx";
-import { LockIcon } from "../../ui/icons.tsx";
+import { LockMark } from "../../ui/grid-header.tsx";
 import { useFormat } from "../../ui/messages.tsx";
 import type { PanelFieldRowProps } from "../../ui/row-panel-edit.ts";
 import { useStoreValue } from "../../ui/use-store-value.ts";
 import { ConflictActions } from "../components/conflict-choice.tsx";
-import { PanelEditStateContext } from "../panel-edit-state.ts";
+import { useRowEditSession } from "../panel-edit-state.ts";
 import { useEditable, useEditText } from "../use-edit-settings.ts";
 
 interface LockedFieldProps {
@@ -43,7 +42,6 @@ interface LockedFieldProps {
 }
 
 function LockedField({ field, reason, children }: LockedFieldProps) {
-  const format = useFormat();
   return (
     <div
       className="qg-row-panel-field"
@@ -52,15 +50,7 @@ function LockedField({ field, reason, children }: LockedFieldProps) {
     >
       <dt>
         <bdi>{field.label}</bdi>
-        <span
-          className="qg-header-lock"
-          role="img"
-          aria-label={format("edit-locked")}
-          title={reason}
-          data-panel-lock={field.key}
-        >
-          <LockIcon />
-        </span>
+        <LockMark reason={reason} data-panel-lock={field.key} />
       </dt>
       <dd>{children}</dd>
     </div>
@@ -79,7 +69,7 @@ function FieldNote({ field, draft }: FieldNoteProps) {
   }
   if (draft.type === "changed") {
     return (
-      <FieldDescription className="qg-row-panel-changed">
+      <FieldDescription className="qg-muted">
         <bdi>{describeDraft(text, field, draft)}</bdi>
       </FieldDescription>
     );
@@ -188,13 +178,13 @@ function TextFieldRow({ session, row, field }: TextFieldRowProps) {
 }
 
 export function PanelFieldRow({ row, field, children }: PanelFieldRowProps) {
-  const session = use(PanelEditStateContext)?.session ?? null;
+  const session = useRowEditSession();
   const editable = useEditable();
   const format = useFormat();
   const reason = resolveReadOnlyReason(field, editable, format);
-  if (session === null || reason !== null) {
+  if (reason !== null) {
     return (
-      <LockedField field={field} reason={reason ?? ""}>
+      <LockedField field={field} reason={reason}>
         {children}
       </LockedField>
     );

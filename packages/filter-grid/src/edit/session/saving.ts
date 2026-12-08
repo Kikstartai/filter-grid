@@ -1,6 +1,7 @@
 import type { EditFailure } from "../../model/edits.ts";
 import type { Problem } from "../../model/problems.ts";
 import { saveDrafts } from "../save-drafts.ts";
+import { describeSaveFailure, describeSaveRefusal } from "./edit-text.ts";
 
 import type { Problems } from "./problems.ts";
 import type { SessionCore } from "./session-core.ts";
@@ -24,30 +25,19 @@ export function createSaving(
   const { def, drafts, rows, query } = core;
 
   const refuseSave = (failures: EditFailure[]) => {
-    const { format, formatProblem } = core.settings().text;
-    const unmatched = failures.find(
-      (failure) => drafts.getDraft(failure.id, failure.field) === null,
+    const { failure, announcement } = describeSaveRefusal(
+      failures,
+      drafts,
+      core.settings().text,
+      "edit-save-refused",
     );
-    const failure = unmatched
-      ? format("edit-save-failed", {
-          reason: formatProblem(unmatched),
-        })
-      : null;
     core.patch({ saving: false, failure });
-    core.announce(
-      failure ??
-        format("edit-save-refused", {
-          count: drafts.getSummary().problems,
-        }),
-    );
+    core.announce(announcement);
     problems.goToFirstProblem();
   };
 
   const failRequest = (problem: Problem) => {
-    const { format, formatProblem } = core.settings().text;
-    const failure = format("edit-save-failed", {
-      reason: formatProblem(problem),
-    });
+    const failure = describeSaveFailure(problem, core.settings().text);
     core.patch({ saving: false, failure });
     core.announce(failure);
   };

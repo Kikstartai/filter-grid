@@ -1,7 +1,7 @@
 "use client";
 
 import { Button } from "@ui-sdk/react/button";
-import { use, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 
 import {
   resolveRowUnavailableReason,
@@ -12,7 +12,7 @@ import { useFormat } from "../../ui/messages.tsx";
 import type { PanelEditActionsProps } from "../../ui/row-panel-edit.ts";
 import { useStoreValue } from "../../ui/use-store-value.ts";
 import { UnsavedPrompt } from "../components/unsaved-prompt.tsx";
-import { PanelEditStateContext } from "../panel-edit-state.ts";
+import { useRowEditSession } from "../panel-edit-state.ts";
 import { useEditLimit } from "../use-edit-settings.ts";
 
 interface EditingActionsProps {
@@ -88,9 +88,5 @@ function EditingActions({ session }: EditingActionsProps) {
 }
 
 export function PanelEditActions(_props: PanelEditActionsProps) {
-  const session = use(PanelEditStateContext)?.session ?? null;
-  if (session === null) {
-    return null;
-  }
-  return <EditingActions session={session} />;
+  return <EditingActions session={useRowEditSession()} />;
 }

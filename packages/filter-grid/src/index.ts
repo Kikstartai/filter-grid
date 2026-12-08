@@ -537,7 +537,6 @@ export {
 } from "./model/summary-stores.ts";
 export {
   DEFAULT_EDIT_LIMIT,
-  EDITOR_TYPES,
   fromEditKey,
   isFieldEditable,
   isLaneEdit,
@@ -669,7 +668,6 @@ export {
   ROW_PANEL_MIN_WIDTH,
   ROW_PANEL_WIDE_WIDTH,
   ROW_PANEL_WIDTH,
-  type RowPanelGuard,
   type RowPanelPersistence,
   type RowPanelSize,
   type RowPanelState,

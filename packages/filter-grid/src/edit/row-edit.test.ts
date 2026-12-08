@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import type { CellEdit, SaveEditsResult } from "../model/edits.ts";
-import { getField, type GridRow } from "../model/grid-def.ts";
+import type { GridRow } from "../model/grid-def.ts";
 import { createMemoryDataSource } from "../model/memory-source.fixture.ts";
 import { defaultQuery } from "../model/query-actions.ts";
 import { createQueryStore } from "../model/query-store.ts";
@@ -66,19 +66,6 @@ async function setup(
 }
 
 describe("the row panel's edit", () => {
-  test("which fields edit follows the grid's rule", async () => {
-    const { edit } = await setup();
-    const field = (key: string) => getField(DEF, key)!;
-    expect(edit.getReadOnlyReason(field("title"))).toBeNull();
-    expect(edit.getReadOnlyReason(field("owner"))).toBe(
-      "Owner can't be edited.",
-    );
-    expect(edit.getReadOnlyReason(field("id"))).toBe("ID can't be edited.");
-    expect(edit.getReadOnlyReason(field("points"))).toBe(
-      "Points can't be edited here yet.",
-    );
-  });
-
   test("typing makes no draft until it is committed, and Save sends one request with expected on each edit", async () => {
     const { edit, calls, announced, rowOf, panel } = await setup();
     edit.type(rowOf("a"), "title", "Hello", rowOf("a").title ?? null);

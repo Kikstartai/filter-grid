@@ -1,9 +1,7 @@
-import type { DataSource } from "../model/data-source.ts";
 import type { EditFailure } from "../model/edits.ts";
 import {
   getField,
   readRowKey,
-  type BaseFieldDef,
   type BaseGridDef,
   type GridRow,
   type GridValue,
@@ -19,20 +17,19 @@ import {
 } from "./draft-store.ts";
 import { commitDraftText, readDraftText } from "./draft-text.ts";
 import { saveDrafts } from "./save-drafts.ts";
-import type { PromptAnswer } from "./session/leaving.ts";
-import type { HeldLeave } from "./session/session-core.ts";
 import {
-  resolveReadOnlyReason,
+  answerLeavePrompt,
+  listenPageLeave,
+  type PromptAnswer,
+} from "./session/leaving.ts";
+import type { EditSettings, HeldLeave } from "./session/session-core.ts";
+import {
+  describeSaveFailure,
+  describeSaveRefusal,
   resolveRowUnavailableReason,
-  type EditText,
 } from "./session/edit-text.ts";
 
-export interface RowEditSettings {
-  source: DataSource;
-  text: EditText;
-  editable: string[];
-  editLimit: number;
-}
+export type RowEditSettings = EditSettings;
 
 export interface RowEditDeps {
   def: BaseGridDef;
@@ -62,7 +59,6 @@ export interface RowEdit {
   drafts: DraftStore;
   status: Store<RowEditStatus>;
   configure: (settings: RowEditSettings) => void;
-  getReadOnlyReason: (field: BaseFieldDef) => string | null;
   start: (key: string) => void;
   readText: (row: GridRow, field: string) => string;
   type: (
@@ -77,7 +73,6 @@ export interface RowEdit {
   save: () => Promise<boolean>;
   cancel: () => void;
   requestCancel: () => void;
-  holdLeave: (leave: () => void) => boolean;
   answerPrompt: (answer: PromptAnswer) => Promise<void>;
   keepMine: (row: GridRow, field: string) => void;
   takeTheirs: (row: GridRow, field: string) => void;
@@ -92,7 +87,7 @@ interface Typing {
   expected: GridValue;
 }
 
-const IDLE: RowEditStatus = {
+const IDLE_ROW_EDIT: RowEditStatus = {
   key: null,
   typing: null,
   saving: false,
@@ -104,20 +99,17 @@ const IDLE: RowEditStatus = {
 export function createRowEdit(deps: RowEditDeps): RowEdit {
   const { def, query, rows, panel } = deps;
   const drafts = createDraftStore((key) => getField(def, key));
-  const status = createStore<RowEditStatus>(IDLE);
+  const status = createStore<RowEditStatus>(IDLE_ROW_EDIT);
   let settings = deps.settings;
   let typing: Typing | null = null;
   const patch = (change: Partial<RowEditStatus>) =>
     status.set({ ...status.get(), ...change });
-  const textOptions = () => {
-    const { locale, currency, timeZone } = settings.text;
-    return { locale, currency, timeZone };
-  };
   const refOf = (row: GridRow, field: string): CellRef => ({
     id: readRowKey(def, row),
     field,
   });
   const hasDrafts = () => drafts.getSummary().changes > 0;
+  const isDirty = () => hasDrafts() || typing !== null;
 
   const commitTyping = () => {
     const held = typing;
@@ -133,7 +125,7 @@ export function createRowEdit(deps: RowEditDeps): RowEdit {
         refOf(held.row, held.field),
         held.text,
         held.expected,
-        textOptions(),
+        settings.text,
       );
     }
     patch({ typing: null });
@@ -163,20 +155,14 @@ export function createRowEdit(deps: RowEditDeps): RowEdit {
     );
 
   const refuse = (failures: EditFailure[]) => {
-    const { format, formatProblem } = settings.text;
-    const unmatched = failures.find(
-      (failure) => drafts.getDraft(failure.id, failure.field) === null,
+    const { failure, announcement } = describeSaveRefusal(
+      failures,
+      drafts,
+      settings.text,
+      "row-panel-save-refused",
     );
-    const failure = unmatched
-      ? format("edit-save-failed", { reason: formatProblem(unmatched) })
-      : null;
     patch({ saving: false, failure });
-    deps.announce(
-      failure ??
-        format("row-panel-save-refused", {
-          count: drafts.getSummary().problems,
-        }),
-    );
+    deps.announce(announcement);
   };
 
   const save = async () => {
@@ -197,23 +183,20 @@ export function createRowEdit(deps: RowEditDeps): RowEdit {
       drafts,
       reloadSummaries: deps.reloadSummaries,
     });
-    const { format, formatProblem } = settings.text;
     if (outcome.type === "refused") {
       refuse(outcome.failures);
       followQuery();
       return false;
     }
     if (outcome.type === "failed") {
-      const failure = format("edit-save-failed", {
-        reason: formatProblem(outcome.problem),
-      });
+      const failure = describeSaveFailure(outcome.problem, settings.text);
       patch({ saving: false, failure });
       deps.announce(failure);
       followQuery();
       return false;
     }
     patch({ saving: false, key: null });
-    deps.announce(format("edit-saved", { count: outcome.count }));
+    deps.announce(settings.text.format("edit-saved", { count: outcome.count }));
     return true;
   };
 
@@ -257,8 +240,7 @@ export function createRowEdit(deps: RowEditDeps): RowEdit {
   const watchHolding = () => {
     let release: (() => void) | null = null;
     const update = () => {
-      const holding =
-        status.get().key !== null && (hasDrafts() || typing !== null);
+      const holding = status.get().key !== null && isDirty();
       if (holding && release === null) {
         release = panel.hold(holdLeave);
       }
@@ -292,8 +274,6 @@ export function createRowEdit(deps: RowEditDeps): RowEdit {
     configure: (next) => {
       settings = next;
     },
-    getReadOnlyReason: (field) =>
-      resolveReadOnlyReason(field, settings.editable, settings.text.format),
     start: (key) => {
       if (status.get().key === key) {
         return;
@@ -317,7 +297,7 @@ export function createRowEdit(deps: RowEditDeps): RowEdit {
         fieldDef,
         refOf(row, field),
         row[field] ?? null,
-        textOptions(),
+        settings.text,
       );
     },
     type: (row, field, text, expected) => {
@@ -351,40 +331,23 @@ export function createRowEdit(deps: RowEditDeps): RowEdit {
         leaveEdit();
       }
     },
-    holdLeave,
     answerPrompt: async (answer) => {
       const held = status.get().prompt;
       if (!held) {
         return;
       }
       patch({ prompt: null });
-      if (answer === "keep") {
-        return;
-      }
-      if (answer === "discard") {
-        if (dropDrafts()) {
-          held.leave();
-        }
-        return;
-      }
-      if (await save()) {
-        held.leave();
-      }
+      await answerLeavePrompt(answer, held, { hasDrafts, dropDrafts, save });
     },
     keepMine: (row, field) => drafts.keepMine([refOf(row, field)]),
     takeTheirs: (row, field) => drafts.takeTheirs([refOf(row, field)]),
     watch,
     listen: () => {
       const stopWatch = watch();
-      const warn = (event: BeforeUnloadEvent) => {
-        if (hasDrafts() || typing !== null) {
-          event.preventDefault();
-        }
-      };
-      window.addEventListener("beforeunload", warn);
+      const stopPage = listenPageLeave({ isDirty, holdLeave });
       return () => {
         stopWatch();
-        window.removeEventListener("beforeunload", warn);
+        stopPage();
       };
     },
   };

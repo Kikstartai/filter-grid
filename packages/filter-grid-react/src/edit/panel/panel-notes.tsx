@@ -1,35 +1,34 @@
 "use client";
 
-import { use } from "react";
-
-import type { RowEdit } from "@kikstart/filter-grid/edit";
+import type { RowDiscard } from "@kikstart/filter-grid/edit";
 
 import { useFormat } from "../../ui/messages.tsx";
 import type { PanelEditActionsProps } from "../../ui/row-panel-edit.ts";
 import { useStoreValue } from "../../ui/use-store-value.ts";
-import { PanelEditStateContext } from "../panel-edit-state.ts";
+import { useRowEditSession } from "../panel-edit-state.ts";
 
-interface NoteProps {
-  session: RowEdit;
-  openKey: string | null;
+interface FailureNoteProps {
+  failure: string | null;
 }
 
-function FailureNote({ session, openKey }: NoteProps) {
-  const status = useStoreValue(session.status.subscribe, session.status.get);
-  if (status.failure === null || status.key !== openKey) {
+function FailureNote({ failure }: FailureNoteProps) {
+  if (failure === null) {
     return null;
   }
   return (
     <p className="qg-row-panel-note" role="alert" data-row-panel-failure="">
-      <bdi>{status.failure}</bdi>
+      <bdi>{failure}</bdi>
     </p>
   );
 }
 
-function DiscardNote({ session, openKey }: NoteProps) {
+interface DiscardNoteProps {
+  discarded: RowDiscard | null;
+  openKey: string | null;
+}
+
+function DiscardNote({ discarded, openKey }: DiscardNoteProps) {
   const format = useFormat();
-  const status = useStoreValue(session.status.subscribe, session.status.get);
-  const { discarded } = status;
   if (discarded === null || discarded.key !== openKey) {
     return null;
   }
@@ -41,14 +40,12 @@ function DiscardNote({ session, openKey }: NoteProps) {
 }
 
 export function PanelNotes({ open }: PanelEditActionsProps) {
-  const session = use(PanelEditStateContext)?.session ?? null;
-  if (session === null) {
-    return null;
-  }
+  const session = useRowEditSession();
+  const status = useStoreValue(session.status.subscribe, session.status.get);
   return (
     <>
-      <FailureNote session={session} openKey={open.key} />
-      <DiscardNote session={session} openKey={open.key} />
+      <FailureNote failure={status.key === open.key ? status.failure : null} />
+      <DiscardNote discarded={status.discarded} openKey={open.key} />
     </>
   );
 }

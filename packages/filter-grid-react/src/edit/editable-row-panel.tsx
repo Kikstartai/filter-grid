@@ -11,12 +11,11 @@ import {
 } from "react";
 
 import {
-  createStore,
   isFieldEditable,
   listPanelSections,
   reloadSummaries,
 } from "@kikstart/filter-grid";
-import type { RowEdit, RowEditStatus } from "@kikstart/filter-grid/edit";
+import type { RowEdit } from "@kikstart/filter-grid/edit";
 
 import {
   useFilterGridMeta,
@@ -37,7 +36,7 @@ import {
   type PanelEditMode,
   type PanelEditState,
 } from "./panel-edit-state.ts";
-import { useEditable, useEditLimit, useEditText } from "./use-edit-settings.ts";
+import { useEditable, useEditSettings } from "./use-edit-settings.ts";
 
 type PanelModule = typeof import("./panel/index.ts");
 
@@ -45,14 +44,7 @@ const panelEditing = createLazyModule<PanelModule>(
   () => import("./panel/index.ts"),
 );
 
-const IDLE = createStore<RowEditStatus>({
-  key: null,
-  typing: null,
-  saving: false,
-  failure: null,
-  prompt: null,
-  discarded: null,
-});
+const NO_SESSION = () => () => undefined;
 
 function useCanEditPanel(): boolean {
   const { def } = useFilterGridMeta();
@@ -105,16 +97,13 @@ function resolvePanelMode(pressed: boolean, failed: boolean): PanelEditMode {
   return failed ? "failed" : "read";
 }
 
-function useRowEditSession() {
-  const { def, source } = useFilterGridMeta();
+function useRowEditStarter() {
+  const { def } = useFilterGridMeta();
   const grid = useFilterGridState();
   const format = useFormat();
-  const text = useEditText();
-  const editable = useEditable();
+  const settings = useEditSettings();
   const [session, setSession] = useState<RowEdit | null>(null);
   const [pressed, startTransition] = useTransition();
-  const editLimit = useEditLimit();
-  const settings = { source, text, editable, editLimit };
   useLayoutEffect(() => {
     session?.configure(settings);
   });
@@ -151,10 +140,10 @@ function usePanelEditing(): [PanelEditState, RowPanelEditing | null] {
     panelEditing.state.subscribe,
     panelEditing.state.get,
   );
-  const { session, pressed, start } = useRowEditSession();
-  const status = useStoreValue(
-    session?.status.subscribe ?? IDLE.subscribe,
-    session?.status.get ?? IDLE.get,
+  const { session, pressed, start } = useRowEditStarter();
+  const editingKey = useStoreValue(
+    session?.status.subscribe ?? NO_SESSION,
+    () => session?.status.get().key ?? null,
   );
   const openKey = useStoreValue(query.subscribe, query.getOpenRow);
   const state: PanelEditState = {
@@ -166,30 +155,17 @@ function usePanelEditing(): [PanelEditState, RowPanelEditing | null] {
   if (!canEdit) {
     return [state, null];
   }
-  if (module === null || session === null) {
-    return [
-      state,
-      { Actions: PanelActions, Notes: null, FieldRow: null, onKeyDown: null },
-    ];
-  }
-  if (status.key === null || status.key !== openKey) {
-    return [
-      state,
-      {
-        Actions: PanelActions,
-        Notes: module.PanelNotes,
-        FieldRow: null,
-        onKeyDown: null,
-      },
-    ];
-  }
+  const ready = module !== null && session !== null;
+  const editing = ready && editingKey !== null && editingKey === openKey;
   return [
     state,
     {
-      Actions: module.PanelEditActions,
-      Notes: module.PanelNotes,
-      FieldRow: module.PanelFieldRow,
-      onKeyDown: (event) => module.onPanelKeyDown(session, event),
+      Actions: editing ? module.PanelEditActions : PanelActions,
+      Notes: ready ? module.PanelNotes : null,
+      FieldRow: editing ? module.PanelFieldRow : null,
+      onKeyDown: editing
+        ? (event) => module.onPanelKeyDown(session, event)
+        : null,
     },
   ];
 }

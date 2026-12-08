@@ -37,7 +37,7 @@ import {
 } from "../provider/filter-grid-hooks.ts";
 import { DataGrid, type DataGridProps } from "../ui/data-grid.tsx";
 import { createLazyModule } from "./lazy-module.ts";
-import { useEditable, useEditLimit, useEditText } from "./use-edit-settings.ts";
+import { useEditable, useEditSettings } from "./use-edit-settings.ts";
 
 type EditingModule = typeof import("./session/index.ts");
 
@@ -80,14 +80,11 @@ function useOpenSession(
   module: EditingModule | null,
   onDiscard: (changes: number) => void,
 ): OpenSession | null {
-  const { def, source } = useFilterGridMeta();
+  const { def } = useFilterGridMeta();
   const state = useFilterGridState();
   const { query, rows } = state;
-  const text = useEditText();
-  const editable = useEditable();
-  const editLimit = useEditLimit();
+  const settings = useEditSettings();
   const [open, setOpen] = useState<OpenSession | null>(null);
-  const settings = { source, text, editable, editLimit };
   useLayoutEffect(() => {
     open?.session.configure(settings);
   });

@@ -1823,11 +1823,6 @@
   gap: var(--ui-spacing);
 }
 
-:where(.qg-row-panel-changed) {
-  color: var(--ui-muted-foreground);
-  font-size: calc(var(--ui-font-size) - 0.125rem);
-}
-
 :where(.qg-row-panel-note) {
   margin: 0;
   padding: calc(var(--ui-spacing) * 3);

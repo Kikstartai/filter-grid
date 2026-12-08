@@ -37,6 +37,66 @@ function getLeavingLink(event: MouseEvent): HTMLAnchorElement | null {
   return stays ? null : link;
 }
 
+export interface LeavePrompt {
+  leave: () => void;
+}
+
+export interface LeaveAnswerDeps {
+  hasDrafts: () => boolean;
+  dropDrafts: () => boolean;
+  save: () => Promise<boolean>;
+}
+
+export async function answerLeavePrompt(
+  answer: PromptAnswer,
+  held: LeavePrompt,
+  { hasDrafts, dropDrafts, save }: LeaveAnswerDeps,
+): Promise<void> {
+  if (answer === "keep") {
+    return;
+  }
+  if (answer === "discard") {
+    if (dropDrafts()) {
+      held.leave();
+    }
+    return;
+  }
+  if (!hasDrafts() || (await save())) {
+    held.leave();
+  }
+}
+
+export interface PageLeaveDeps {
+  isDirty: () => boolean;
+  holdLeave: (leave: () => void) => boolean;
+}
+
+export function listenPageLeave({
+  isDirty,
+  holdLeave,
+}: PageLeaveDeps): () => void {
+  const warn = (event: BeforeUnloadEvent) => {
+    if (isDirty()) {
+      event.preventDefault();
+    }
+  };
+  const hold = (event: MouseEvent) => {
+    const link = getLeavingLink(event);
+    // Once the drafts are saved or discarded the same click runs again and nothing holds it, so a router link stays a client navigation.
+    const held = link !== null && holdLeave(() => link.click());
+    if (held) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  };
+  window.addEventListener("beforeunload", warn);
+  document.addEventListener("click", hold, true);
+  return () => {
+    window.removeEventListener("beforeunload", warn);
+    document.removeEventListener("click", hold, true);
+  };
+}
+
 export function createLeaving(
   core: SessionCore,
   { text, saving }: LeavingDeps,
@@ -84,41 +144,18 @@ export function createLeaving(
         return;
       }
       core.patch({ prompt: null });
-      if (answer === "keep") {
-        return;
-      }
-      if (answer === "discard") {
-        saving.dropDrafts();
-        held.leave();
-        return;
-      }
-      const saved = !hasDrafts() || (await saving.save(true));
-      if (saved) {
-        held.leave();
-      }
+      await answerLeavePrompt(answer, held, {
+        hasDrafts,
+        dropDrafts: saving.dropDrafts,
+        save: () => saving.save(true),
+      });
     },
     listen: () => {
       const stopQuery = watchQuery();
-      const warn = (event: BeforeUnloadEvent) => {
-        if (hasDrafts()) {
-          event.preventDefault();
-        }
-      };
-      const hold = (event: MouseEvent) => {
-        const link = getLeavingLink(event);
-        // Once the drafts are saved or discarded the same click runs again and nothing holds it, so a router link stays a client navigation.
-        const held = link !== null && holdLeave(() => link.click());
-        if (held) {
-          event.preventDefault();
-          event.stopPropagation();
-        }
-      };
-      window.addEventListener("beforeunload", warn);
-      document.addEventListener("click", hold, true);
+      const stopPage = listenPageLeave({ isDirty: hasDrafts, holdLeave });
       return () => {
         stopQuery();
-        window.removeEventListener("beforeunload", warn);
-        document.removeEventListener("click", hold, true);
+        stopPage();
       };
     },
   };

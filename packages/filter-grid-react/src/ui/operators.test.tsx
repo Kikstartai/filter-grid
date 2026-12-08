@@ -195,7 +195,7 @@ describe("an operator and its value editor", () => {
     expect(range).toContain('aria-label="Pick Created dates"');
     const idle = renderFilter(created, "", source);
     expect(idle).toContain(">in period<");
-    expect(idle).toContain('data-filter="created_at.preset"');
+    expect(idle).toContain('data-filter="created_at.period"');
   });
 
   test("an operator the data cannot answer keeps the filter it already holds", () => {

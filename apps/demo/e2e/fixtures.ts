@@ -105,7 +105,7 @@ export const sortButton = (page: Page) =>
 export const groupButton = (page: Page) =>
   page.locator("[data-part=group-button]");
 
-// A pinned filter opens from its pill, and a parked one is added from "+ Add filter", which opens its pill.
+// A pinned filter opens from its pill, and a hidden one is added from "+ Add filter", which opens its pill.
 export async function openFilter(page: Page, field: string): Promise<Locator> {
   const pill = pills(page).locator(`[data-pill="${field}"]`);
   if ((await pill.count()) > 0) {

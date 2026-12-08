@@ -493,7 +493,7 @@ describe("each component mounts inside the provider", () => {
       period: "last-7-days",
     });
     expect(preset).toContain("Last 7 days");
-    expect(preset).toContain('data-filter="created_at.preset"');
+    expect(preset).toContain('data-filter="created_at.period"');
     expect(preset).toMatch(
       /data-option="last-7-days"[^>]*aria-selected="true"/,
     );

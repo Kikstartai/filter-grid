@@ -43,8 +43,9 @@ for (const width of WIDTHS) {
       await openGrid(page, "/orders");
       await expect(page.locator("[data-count]")).toBeVisible();
       await expectWhole(page, page.locator("[data-count]"), "the count");
-      await openGrid(page, "/editing");
+      await openGrid(page, "/editing?f.status.in=active");
       await page.locator("[data-edit-start]").click();
+
       await expect(page).toHaveURL(/edit=1/);
       await page
         .locator('[data-part=filter-pills] [data-pill="status"]')

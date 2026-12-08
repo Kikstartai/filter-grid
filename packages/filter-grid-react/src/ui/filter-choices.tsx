@@ -369,7 +369,7 @@ function PeriodList({
       aria-label={format("preset-field", { label: field.label })}
       value={current}
       disabled={disabled}
-      data-filter={`${field.key}.preset`}
+      data-filter={`${field.key}.period`}
       onValueChange={(next: unknown) =>
         onFilterChange(
           typeof next === "string"

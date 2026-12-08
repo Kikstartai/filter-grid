@@ -227,26 +227,25 @@ test.describe("comparisons and ranges, on the server", () => {
     }
   });
 
-  test("a date takes on with one day, and the index answers it on the sort", async ({
+  test("a date takes one day as a between of that day, and the index answers it on the sort", async ({
     page,
   }) => {
     await openGrid(page, "/orders");
     await openFilter(page, "created_at");
-    await chooseOp(page, "created_at", "eq");
-    await expect(
-      inPanel(page, '[data-filter="created_at.value"]'),
-    ).toBeVisible();
-    await expect(
-      inPanel(page, '[data-filter="created_at.preset"]'),
-    ).toHaveCount(0);
-    await openGrid(page, "/orders?f.created_at.eq=2026-01-10");
-    await expect(pill(page, "created_at")).toHaveText("Created: on 2026-01-10");
+    await chooseOp(page, "created_at", "between");
+    await expect(inPanel(page, '[data-filter="created_at.min"]')).toBeVisible();
+    await expect(inPanel(page, '[data-filter="created_at.max"]')).toBeVisible();
+    const day = "f.created_at.between=2026-01-10..2026-01-10";
+    await openGrid(page, `/orders?${day}`);
+    await expect(pill(page, "created_at")).toHaveText(
+      "Created: 2026-01-10 – 2026-01-10",
+    );
     await openFilter(page, "created_at");
     await expect(inPanel(page, '[data-filter="created_at.op"]')).toContainText(
-      "on",
+      "between",
     );
     await closeFilter(page);
-    await expectApiCount(page, "f.created_at.eq=2026-01-10");
+    await expectApiCount(page, day);
   });
 });
 
@@ -342,37 +341,42 @@ test.describe("the filter types, in memory", () => {
       .toBe(true);
   });
 
-  test("a date field reads on, not on, blank and not blank from the URL", async ({
+  test("a date field reads one day, on or after, on or before, blank and not blank from the URL", async ({
     page,
   }) => {
     await openGrid(page, "/memory");
     const all = await count(page);
-    await openGrid(page, "/memory?f.start_on.eq=2026-11-20");
-    await expect(pill(page, "start_on")).toHaveText("Start: on 2026-11-20");
+    await openGrid(page, "/memory?f.start_on.between=2026-11-20..2026-11-20");
+    await expect(pill(page, "start_on")).toHaveText(
+      "Start: 2026-11-20 – 2026-11-20",
+    );
     await openFilter(page, "start_on");
     await expect(inPanel(page, '[data-filter="start_on.op"]')).toContainText(
-      "on",
+      "between",
     );
-    await expect(inPanel(page, '[data-filter="start_on.value"]')).toBeVisible();
+    await expect(inPanel(page, '[data-filter="start_on.min"]')).toBeVisible();
     await closeFilter(page);
     const on = await count(page);
     expect(on).toBeGreaterThan(0);
     for (const start of await cells(page, "start_on")) {
       expect(start).toBe("Nov 20, 2026");
     }
-    await openGrid(page, "/memory?f.start_on.neq=2026-11-20");
-    await expect(pill(page, "start_on")).toHaveText("Start: not on 2026-11-20");
-    await openFilter(page, "start_on");
-    await expect(inPanel(page, '[data-filter="start_on.op"]')).toContainText(
-      "not on",
+    await openGrid(page, "/memory?f.start_on.gte=2026-11-21");
+    await expect(pill(page, "start_on")).toHaveText(
+      "Start: on or after 2026-11-21",
     );
-    await closeFilter(page);
-    expect(on + (await count(page))).toBe(all);
+    const after = await count(page);
+    await openGrid(page, "/memory?f.start_on.lte=2026-11-19");
+    await expect(pill(page, "start_on")).toHaveText(
+      "Start: on or before 2026-11-19",
+    );
+    const before = await count(page);
 
     await openGrid(page, "/memory?f.start_on.blank=");
     await expect(pill(page, "start_on")).toHaveText("Start: blank");
     const blank = await count(page);
     expect(blank).toBeGreaterThan(0);
+    expect(on + after + before + blank).toBe(all);
     await openGrid(page, "/memory?f.start_on.not_blank=");
     expect(blank + (await count(page))).toBe(all);
   });

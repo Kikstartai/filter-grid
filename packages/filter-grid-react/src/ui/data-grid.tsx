@@ -381,21 +381,33 @@ function ReorderHandle({ rail, row, reachable }: ReorderHandleProps) {
 }
 
 interface PaintHandleProps extends ReachableProps {
+  display: string;
+}
+
+function PaintHandle({ display, row, reachable }: PaintHandleProps) {
+  const handle = useHandleProps({ row, reachable });
+  return <button {...handle} style={{ ...handle.style, display }} />;
+}
+
+interface CellHandleProps extends ReachableProps {
+  rail: RailHandle;
   column: Column;
-  paint: LayoutPaint;
   col: number;
 }
 
-// Only the default first column draws the whole handle; any other column a saved layout may put first keeps an empty box of the same size, so the static HTML stays small and nothing shifts.
-function PaintHandle({ column, paint, col, row, reachable }: PaintHandleProps) {
-  const handle = useHandleProps({ row, reachable });
-  const display = handleDisplay(column.field.key, paint);
+// Before hydration only the default first column draws the whole handle; any other column a saved layout may put first keeps an empty box of its size, so the static HTML stays small and nothing shifts.
+function CellHandle({ rail, column, col, row, reachable }: CellHandleProps) {
+  const { layout } = useDataGrid();
+  if (!layout.paint) {
+    return <ReorderHandle rail={rail} row={row} reachable={reachable} />;
+  }
+  const display = handleDisplay(column.field.key, layout.paint);
   if (col !== 0) {
     return (
       <span className="qg-reorder-handle" aria-hidden style={{ display }} />
     );
   }
-  return <button {...handle} style={{ ...handle.style, display }} />;
+  return <PaintHandle display={display} row={row} reachable={reachable} />;
 }
 
 interface RowNumberCellProps {
@@ -530,36 +542,23 @@ function CellBody({ edit, column, row, opens, index }: CellBodyProps) {
 interface CellValueProps extends CellBodyProps {
   col: number;
   reachable: boolean;
+  handled: boolean;
 }
 
-function hasHandle(rail: RailHandle | null, layout: GridLayout, col: number) {
-  return rail !== null && (layout.paint !== null || col === 0);
-}
-
-function CellValue({ col, reachable, ...body }: CellValueProps) {
-  const { rail, layout } = useDataGrid();
-  if (!rail || !hasHandle(rail, layout, col)) {
+function CellValue({ col, reachable, handled, ...body }: CellValueProps) {
+  const { rail } = useDataGrid();
+  if (!rail || !handled) {
     return <CellBody {...body} />;
-  }
-  if (layout.paint) {
-    return (
-      <>
-        <PaintHandle
-          column={body.column}
-          paint={layout.paint}
-          col={col}
-          row={body.row}
-          reachable={reachable}
-        />
-        <div className="qg-cell-value">
-          <CellBody {...body} />
-        </div>
-      </>
-    );
   }
   return (
     <>
-      <ReorderHandle rail={rail} row={body.row} reachable={reachable} />
+      <CellHandle
+        rail={rail}
+        column={body.column}
+        col={col}
+        row={body.row}
+        reachable={reachable}
+      />
       <div className="qg-cell-value">
         <CellBody {...body} />
       </div>
@@ -614,7 +613,7 @@ function CellList({ view, row, index, columns, edit }: CellListProps) {
       {columns.map((column, col) => {
         const cell = view.cells[col];
         const cellEdit = edit?.cells[column.field.key] ?? null;
-        const handled = hasHandle(rail, layout, col);
+        const handled = rail !== null && (layout.paint !== null || col === 0);
         return (
           <div
             key={column.field.key}
@@ -651,6 +650,7 @@ function CellList({ view, row, index, columns, edit }: CellListProps) {
             <CellValue
               col={col}
               reachable={reachable}
+              handled={handled}
               edit={cellEdit}
               column={column}
               row={resolveCellRow(column, row, edit, cellEdit)}

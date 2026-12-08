@@ -52,6 +52,7 @@ import {
   RowActionsMenu,
   RowOpen,
   runCardCommand,
+  SelectionCell,
   useRowPicker,
   type CardFeatures,
   type RowFeatureProps,
@@ -61,6 +62,7 @@ import type { RowCommand } from "@kikstart/filter-grid/ui";
 import { useGridSelection } from "./use-grid-feed.ts";
 import { useLatest } from "./use-latest.ts";
 import { LoadingDots } from "./loading-dots.tsx";
+import { framedLayoutStyle, PendingLayout } from "./pending-layout.tsx";
 import { useStoreValue } from "./use-store-value.ts";
 import { useVirtualItems } from "./use-virtual-items.ts";
 
@@ -380,7 +382,7 @@ function BoardColumns(props: BoardColumnsProps) {
   const features = createCardFeatures(props, title, picker.handle, menu, view);
   return (
     <div className="qg-board" data-part="board" style={FILL_COLUMN_STYLE}>
-      <div className="qg-board-top" data-part="board-top">
+      <SelectionCell part="board-top">
         <p
           className="qg-board-message"
           data-board-message
@@ -396,7 +398,7 @@ function BoardColumns(props: BoardColumnsProps) {
         >
           {props.selectionActions}
         </PickerSelectionBar>
-      </div>
+      </SelectionCell>
       <div
         ref={columns}
         className="qg-board-columns"
@@ -511,7 +513,7 @@ function BoardLanes({
   );
 }
 
-export function StatusBoard(given: StatusBoardProps) {
+function StatusBoardContent(given: StatusBoardProps) {
   const props = { ...given, onRowOpen: useRowOpener(given.onRowOpen) };
   const { def, source } = useFilterGridMeta();
   const format = useFormat();
@@ -530,5 +532,17 @@ export function StatusBoard(given: StatusBoardProps) {
       queries={queries}
       {...props}
     />
+  );
+}
+
+export function StatusBoard(props: StatusBoardProps) {
+  const { def } = useFilterGridMeta();
+  return (
+    <>
+      <PendingLayout />
+      <div className="qg-board-frame" style={framedLayoutStyle(def.id)}>
+        <StatusBoardContent {...props} />
+      </div>
+    </>
   );
 }

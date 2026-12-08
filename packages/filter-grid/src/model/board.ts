@@ -172,7 +172,6 @@ export function getLaneQueries(
   return resolveLaneQueries(def, query, source)?.queries ?? null;
 }
 
-// The board reads its lanes in the def's manual order whenever it can, and then the query's sort has no effect on it.
 export function isBoardOrderFixed(
   def: BaseGridDef,
   query: QueryState,

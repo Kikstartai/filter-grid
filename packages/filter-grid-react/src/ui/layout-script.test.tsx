@@ -85,6 +85,19 @@ describe("the layout named in the address", () => {
     });
   });
 
+  test("the layout the server rendered is the one the address is compared with", () => {
+    const html = renderToString(
+      <FilterGridProvider
+        def={TEST_GRID_DEF}
+        rows={TEST_ROWS}
+        queryString="layout=list"
+      >
+        <DataGrid />
+      </FilterGridProvider>,
+    );
+    expect(readPlan(html).url.defaultLayout).toBe("list");
+  });
+
   test("a static grid's address is the application's, so its script reads none", () => {
     expect(readPlan(renderGrid()).url).toBeNull();
   });

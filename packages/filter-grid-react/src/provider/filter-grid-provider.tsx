@@ -345,7 +345,7 @@ function createLayoutUrl(
   const { def, source } = value.meta;
   return {
     layoutName: getLayoutUrlName(props.urlPrefix ?? ""),
-    defaultLayout: normalizeLayout(props.defaultLayout),
+    defaultLayout: value.state.query.getLayout(),
     layouts: GRID_LAYOUTS,
     fixedBoardOrder: isBoardOrderFixed(
       def,

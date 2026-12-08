@@ -15,7 +15,6 @@ export function framedLayoutStyle(id: string): CSSProperties {
   };
 }
 
-// While the layout script has seen another layout in the address, the static frame gives way to this until hydration renders that layout.
 export function PendingLayout() {
   const { def } = useFilterGridMeta();
   const format = useFormat();

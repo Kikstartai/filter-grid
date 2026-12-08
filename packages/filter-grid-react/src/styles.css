@@ -1759,13 +1759,10 @@
 
 :where(.qg-row-panel-title) {
   flex: 1 1 10rem;
-  min-inline-size: 0;
   margin: 0;
-  overflow: hidden;
   font-size: var(--ui-font-size);
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 :where(.qg-row-panel-body) {
@@ -1815,6 +1812,9 @@
 
 :where(.qg-row-panel-actions) {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
   gap: var(--ui-spacing);
   margin-inline-start: auto;
 }

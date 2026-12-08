@@ -3,7 +3,6 @@ import type { ReactNode } from "react";
 import type { GridLayout } from "@kikstart/filter-grid";
 
 import {
-  CountDisplay,
   FilterBar,
   FilterPills,
   FilterSidebar,
@@ -88,7 +87,6 @@ export function WorkspaceParts({
     <>
       {phoneDefault ? <PhoneDefaultLayout layout={phoneDefault} /> : null}
       <div className="workspace-tools">
-        <CountDisplay />
         <span className="workspace-spacer" />
         <SavedViews />
         <LayoutSwitch

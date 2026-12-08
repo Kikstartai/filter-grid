@@ -16,7 +16,9 @@ export async function StorefrontWorkspace({
     <div className="workspace storefront" data-source="storefront">
       <header className="workspace-head">
         <SiteBrand />
-        <h1>Storefront</h1>
+        <div className="workspace-title">
+          <h1>Storefront</h1>
+        </div>
       </header>
       <p className="workspace-note">
         A product list read on the server: Postgres answers the first page in

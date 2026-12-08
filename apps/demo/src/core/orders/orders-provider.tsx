@@ -31,6 +31,11 @@ function createOrdersFunctions() {
         value: "value",
         label: "label",
       },
+      assignee: {
+        relation: "order_assignees",
+        value: "value",
+        label: "label",
+      },
     },
   });
 }

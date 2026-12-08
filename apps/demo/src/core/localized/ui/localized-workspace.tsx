@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { listGridCapabilities } from "@kikstart/filter-grid";
 
 import { ByKikstart, SiteBrand } from "@/lib/site-brand";
+import { SkeletonHead, WorkspaceHead } from "@/lib/workspace-head";
 import { WorkspaceParts } from "@/lib/workspace-parts";
 import { WorkspaceSkeleton } from "@/lib/workspace-skeleton";
 
@@ -64,22 +65,26 @@ export function LocalizedWorkspace({ language }: LocalizedWorkspaceProps) {
       data-source="memory"
       data-language={language.code}
     >
-      <header className="workspace-head">
-        <SiteBrand />
-        <h1>{language.title}</h1>
-        <LanguageNav language={language} />
-      </header>
-      <p className="workspace-note">{language.note}</p>
       <LocalizedDocument language={language}>
         <Suspense
           fallback={
-            <WorkspaceSkeleton
-              def={def}
-              capabilities={listGridCapabilities(def, true)}
-            />
+            <>
+              <SkeletonHead title={language.title}>
+                <LanguageNav language={language} />
+              </SkeletonHead>
+              <p className="workspace-note">{language.note}</p>
+              <WorkspaceSkeleton
+                def={def}
+                capabilities={listGridCapabilities(def, true)}
+              />
+            </>
           }
         >
           <LocalizedQueryProvider key={language.code} language={language}>
+            <WorkspaceHead title={language.title}>
+              <LanguageNav language={language} />
+            </WorkspaceHead>
+            <p className="workspace-note">{language.note}</p>
             <WorkspaceParts layouts={listLayouts(language)}>
               <LocalizedLayouts def={def} />
             </WorkspaceParts>

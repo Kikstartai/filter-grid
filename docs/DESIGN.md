@@ -27,17 +27,20 @@ filter-grid composes a data grid, its filters and three layouts (table, list, bo
 
 ## 1. Define
 
-- **The def.** `BaseGridDef` holds `id`, `key` (default `id`), `fields`, `defaultSort`, `laneField`, `totalFields`, `searchFields`, `filters`, `sorts`, `groups`, `reorderField` and `panel`. `validateGridDef` refuses a def a source cannot serve when the source is made.
+- **The def.** `BaseGridDef` holds `id`, `key` (default `id`), `fields`, `defaultSort`, `laneField`, `totalFields`, `searchFields`, `filters`, `sorts`, `groups`, `reorderField`, `panel` and `yearStart`. `validateGridDef` refuses a def a source cannot serve when the source is made.
 - **One list per kind.** The def's `filters` is the one place a field becomes filterable, `sorts` sortable and `groups` groupable, in the order the controls show them; a column is not a filter or a sort.
 - **Groups are listed, not derived.** `groups` names only fields `isGroupField` accepts (choice or text, a lookup `id`, never an `array`), else `invalid_group_field`; absent, nothing groups. Because the def's author knows which columns group cheaply, and the statement timeout alone would guard an expensive GROUP BY.
 - **Field keys.** One lowercase name of at most 59 characters (`FIELD_KEY`), so `<key>_sum` fits Postgres's 63; else `invalid_field_key`.
 - **Operators.** `FILTER_VALUE_TYPES` gives each op its value shape (`value`, `between`, `period`, `list`, `blank`), `OPERATORS` each filter type its ops; a field's filter type follows from its def. `blank` and `not_blank` need `nullable`.
+- **Default operators.** A date offers in period, between, on or after, on or before and the blanks; a choice offers only `in`, with blank as a "(blank)" item in the list when the field is nullable; a list field keeps `in`, `none_of`, `all_of` and `blank`. A filter def's `operators` narrows its field's list to an ordered subset, and that list alone drives the capabilities, the operator menu and the URL check; the operator menu shows only with two or more.
+- **Filter defs.** A filter is hidden until added unless its def says `shown: true`; a required or active filter always shows.
+- **Periods.** A date filter's `periods` lists built-in keys (one table in core), relative periods (`{ key, unit, from, to, untilToday? }` in whole days, weeks, months, quarters or years) and fixed periods (`{ key, first, last }`); absent, it offers the built-ins. Weeks start on Monday and the def's `yearStart` (month 1–12, default 1) starts quarters and years. The URL holds only the key, labels come from `periods.<key>` in the messages, and `validateGridDef` refuses a bad entry with its own code.
 - **The query.** `QueryState` is `filters`, `combine` (`and`, `or` for Match any), `search`, `sort` (1 to 3), `group` (0 to 3) and `cursor`. Values travel as strings; `null` in a list means blank; a list holds at most the field's `maxValues` (default 20).
 - **Blanks and text.** Not equals, not between, not contains and none of keep a blank cell unless blank is listed. `contains`, `starts_with` and `ends_with` ignore case; `eq` and `neq` compare exactly. On a `datetime` field a day means the whole day.
-- **Literal filters.** `in_period` becomes a `between` on the grid's calendar and `none_of` over fixed values becomes `in` the rest, before a grid function sees them, so an option added later is included.
+- **Literal filters.** `in_period` becomes a `between` on the grid's calendar before a grid function sees it, so a period moves with today.
 - **One condition.** `buildQueryCondition` (filters, Match any, search) and `buildKeysetCondition` (where the next page starts) build a `Condition` tree; each source only executes it, with an exhaustive switch over the node types. A source never decides what a filter means, because that is how sources drift apart.
 - **Conditions read as SQL.** A test of a missing value is unknown, and a row is kept only when its condition is true.
-- **Validation.** `validateFilterOps` and `validateQueryValues` return a `Problem` (`{ code, params }`), never English; an abort is never a problem. The browser falls back to the default query on a URL that fails them.
+- **Validation.** `validateFilterOps` and `validateQueryValues` return a `Problem` (`{ code, params }`), never English; an abort is never a problem. The browser falls back to the default query on a URL that fails them, including an operator or period key the filter does not offer.
 - **The URL codec.** `encodeQuery` and `decodeQuery`: `f.<field>.<op>=<value>` (repeated per list value, `_empty` for blank, `min..max` for a pair), then `match=any`, `q`, `sort`, `group`, `cursor`; defaults are left out. Decoding is forgiving and validation decides. The URL state (`url-state`) adds `layout`, `edit` and `row` beside them.
 
 ## 2. Act
@@ -53,12 +56,11 @@ filter-grid composes a data grid, its filters and three layouts (table, list, bo
 ### Data source
 
 - **A client grid** is given `rows`, an array or a promise of one; `createMemorySource` runs the whole contract over it in the browser and supplies every function.
-- **A server grid** is given `GridFunctions`. `rows` is required; `row`, `count`, `laneCounts`, `laneRows`, `totals`, `facets`, `options`, `groups`, `export`, `saveEdits`, `changeLane`, `reorderRow` and `transitions` each light up their feature only when supplied. Without `laneRows` there is no board.
+- **A server grid** is given `GridFunctions`. `rows` is required; `row`, `count`, `laneCounts`, `laneRows`, `totals`, `options`, `groups`, `export`, `saveEdits`, `changeLane`, `reorderRow` and `transitions` each light up their feature only when supplied. Without `laneRows` there is no board.
 - **Ready-made functions.** `createSqlSource` writes parameterised SQL over one view and leaves running it to the application's executor; `createPostgrestSource` reads the same view through PostgREST, writing only through functions the application names.
 - **Search.** At most eight words; a row matches when every word matches some search field. Text and choice fields match by containment ignoring case (a choice by its stored value); a number field matches a word that parses as that number, by equality. It is part of the condition, printed one OR group per word, so each field's own index serves it.
 - **Refusals.** Any function may refuse by throwing or returning `{ code, params }`. The store keeps what it had and holds the problem, shown after the request, never predicted, because only the application knows what it will refuse.
 - **Groups are cut in the database.** Past `GROUP_LIMIT` every source keeps the groups `GROUP_KEEP_ORDER` picks (largest first, ties in the field's own sort order, blank after an equal count), because grouping a free-text field in the browser downloads every row. `sortGroups` only orders the kept ones for display.
-- **A list field's facet is never counted.** Its panel lists the values with no numbers, because a row holding several values sits in several buckets.
 - **The count has no policy.** The library shows the number `count` answers: no cap, no estimate. A count too slow is the statement timeout's `query_timeout`, shown as "Count unavailable"; the statement timeout is the one rule for what is too expensive.
 - **Browser bounds.** `pageSize` (default 500), `editLimit` (default 500) and `editable` are provider props; every other limit is a core constant or the application's.
 
@@ -72,7 +74,7 @@ filter-grid composes a data grid, its filters and three layouts (table, list, bo
 - **Followers load on demand.** Each follower calls the application only while something reads it (`subscribeOnDemand`), aborts the request it replaces, and stops a microtask after its last reader leaves, so a layout switch does not abort and re-ask a page.
 - **Rows.** `RowStore` loads cursor pages; a refused page keeps the rows it had. A server grid's summaries wait for its first page (`settled`).
 - **Groups.** `GroupStore` loads the first level's headers, then one level per expanded parent, and a row store per open leaf; `toGroupLayout` and `resolveGroupMore` decide what an open group shows, in core. `BoardStore` reads every lane's first page in one `laneRows` request and every lane's count in one `laneCounts` request; each lane then pages alone.
-- **Summaries.** Count, totals and facets are one resource type; the facet store counts only the fields of mounted panels. `LabelStore` gathers unknown lookup values over one microtask and asks `options` once per field.
+- **Summaries.** Count and totals are one resource type. `LabelStore` gathers unknown lookup values over one microtask and asks `options` once per field.
 - **Saved views** are a name, a query string and column state; applying one is a push. Names are unique per grid ignoring case, and the applied view reads Modified once the grid differs.
 - **Preset views** are the def's `views`: an id, a label and the query's own filters, Match any, sort (else `defaultSort`) and search, because an agent writes a grid's offering as data, and views injected through `ViewPersistence` would be per-user, renamable and deletable. `validateGridDef` refuses one as `invalid_view` by the URL reader's rule against what the def offers; a preset the source cannot answer is left out of the list.
 - **A preset is read-only.** It is never saved, renamed, deleted or saved over; "Save current view as" from one makes a saved view. Applying one is a push in the current layout and leaves the columns alone, and it reads Modified only when the query differs, because layout and column state belong to each user.
@@ -96,9 +98,10 @@ filter-grid composes a data grid, its filters and three layouts (table, list, bo
 
 - Each component exists once and reads its grid from the provider; its props are presentation and the application's callbacks. Built entirely on UI SDK, with no native `<select>` or date input and no table library.
 - **Unavailable controls** stay focusable as read-only and carry their reason as a description.
-- **Refusals** show where the result would be. A refused rows request is one alert in the grid's status; the previous rows stay dimmed, and the count, totals and facet counts go blank.
+- **Refusals** show where the result would be. A refused rows request is one alert in the grid's status; the previous rows stay dimmed, and the count and totals go blank.
 - **Filters.** `FieldFilter` is one control per filter def: a head row (label, operator menu, actions) then the value editor. Which filters are offered, shown and seeded, and how inputs normalize, is core's (`listOfferedFilters`, `listShownFilters`, `seedGridFilter`, …); React only renders it.
 - **Seeds.** A seed uses the def's operator, else the first allowed one whose value holds the initial values whole, not the control's usual operator, because initial values are written for an equality. No initial values seed nothing, so Add filter never starts on "is blank".
+- **Choice lists.** A choice filter is a checklist without counts, searchable past `CHOICE_SEARCH_FROM` options, with a Clear action that removes the filter while values are ticked. Inside a filter popover the list drops UI SDK's listbox border, padding and background (`qg-choice-list`), because the popover already draws one and UI SDK has no borderless listbox variant.
 - **Lookups load on open.** A lookup filter asks `options` when its list first opens, then as the user types, because options never opened are requests no one reads.
 - **The table.** `DataGrid` is a compound (`Root`, `Toolbar`, `Status`, `ColumnsMenu`, `Selection`, `Body`, `Totals`) over one virtual list. Cells render as plain elements under a row part; an application's cell comes from `cells`, never the def.
 - **Manual-order handle.** Pressed under another sort, it switches to manual order and loads one first page; it never pages on to find the row.
@@ -112,7 +115,7 @@ filter-grid composes a data grid, its filters and three layouts (table, list, bo
 Kikstart's grid UI is the bar this UI is measured against.
 
 - **Two filter views, one control per type.** A pill bar (data grids) and a sidebar (browsing) show the same filters with the same control per type; the header's filter popover uses them too.
-- **Pill bar.** Each pinned filter is a pill, muted while empty; a pill opens a popover with the control and its operator menu, applying at once. "+ Add filter" (F) lists the parked filters. Beside a sidebar it shows only the active filters.
+- **Pill bar.** Each pinned filter is a pill, muted while empty; a pill opens a popover with the control and its operator menu, applying at once. "+ Add filter" (F) lists the hidden filters. Beside a sidebar it shows only the active filters.
 - **Pill look.** A pill is one rounded `qg-pill` holding two UI SDK buttons stripped of border and background, because UI SDK has no borderless button variant; colours come from `--ui-*` tokens. A pill names its operator only where it is not the field's plain one.
 - **Sidebar.** About 16rem at the start edge, pushing the content over; a drawer below 48rem. Its open state is remembered on desktop only; the drawer starts closed. Drawer and panel stay mounted together, so crossing the breakpoint never remounts the content.
 - **Controls.** `slider`, `toggle` and `switch` each write one operator (`CONTROL_OPS`); `validateGridDef` refuses a control its field cannot take. Slider bounds come from the def in display units, not from the data, so no source needs a range function.
@@ -175,7 +178,7 @@ Core decides each rule below and every source carries it out; the conformance ca
 - **Time:** one zone per grid (`resolveTimeZone`), passed to literal filters, formatting and edit text; the sources never see a zone. Instants compare to the microsecond; export writes UTC.
 - **Wire form:** one per value type, converted in core (`toWireRow`); ids are lowercase UUIDs.
 - **Paging:** keyset after the last row's sort tuple, the key last, in every source with one cursor form.
-- **Facets and totals:** one blank bucket (null or empty text), a facet request naming only the mounted panels' fields; a total is the exact decimal sum.
+- **Groups and totals:** one blank bucket (null or empty text); a total is the exact decimal sum.
 - **Lanes:** one grouped `laneCounts` aggregate for all lanes and one `laneRows` read for every lane's first page.
 - **Options:** ordered by label then value, matched by `foldCase`; known values resolve in one lookup per field.
 - **Export:** the whole filtered result in the visible columns, one bounded count and one read; over `EXPORT_CEILING` is `export_too_large`. UTF-8 with a BOM, CRLF, every text cell quoted, and a cell that starts like a formula led by an apostrophe.

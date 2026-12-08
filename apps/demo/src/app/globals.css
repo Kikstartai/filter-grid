@@ -211,11 +211,27 @@ pre {
 
 .workspace-head h1 {
   margin: 0;
-  padding-inline-start: 16px;
-  border-inline-start: 1px solid var(--border);
   font-size: 18px;
   font-weight: 600;
   letter-spacing: -0.01em;
+}
+
+.workspace-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  min-width: 0;
+  padding-inline-start: 16px;
+  border-inline-start: 1px solid var(--border);
+}
+
+.workspace-title .skeleton-count {
+  align-self: center;
+}
+
+.workspace-title > .qg-count::before {
+  content: "· ";
 }
 
 .workspace-spacer {

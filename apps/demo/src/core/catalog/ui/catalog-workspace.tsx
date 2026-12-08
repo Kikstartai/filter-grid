@@ -7,7 +7,9 @@ export function CatalogWorkspace() {
     <div className="workspace" data-source="memory">
       <header className="workspace-head">
         <SiteBrand />
-        <h1>Composed by hand</h1>
+        <div className="workspace-title">
+          <h1>Composed by hand</h1>
+        </div>
       </header>
       <p className="workspace-note">
         A count, a sort control, the filter pills and the grid, or a list of the

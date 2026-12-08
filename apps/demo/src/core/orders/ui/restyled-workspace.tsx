@@ -57,7 +57,9 @@ export function RestyledWorkspace() {
     <div className="restyled workspace">
       <header className="workspace-head">
         <SiteBrand />
-        <h1>Orders, restyled</h1>
+        <div className="workspace-title">
+          <h1>Orders, restyled</h1>
+        </div>
       </header>
       <p className="workspace-note">
         The same parts as the grid route. One short stylesheet repoints UI

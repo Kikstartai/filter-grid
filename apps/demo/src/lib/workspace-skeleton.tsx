@@ -19,7 +19,6 @@ interface SkeletonFiltersProps extends SkeletonProps {
 export function SkeletonTools() {
   return (
     <div className="workspace-tools" aria-hidden="true">
-      <span className="skeleton skeleton-count" />
       <span className="workspace-spacer" />
       <span className="skeleton skeleton-switch" />
     </div>

@@ -5,7 +5,6 @@ import type {
 } from "@kikstart/filter-grid";
 
 import {
-  ORDER_ASSIGNEES,
   ORDER_CHANNELS,
   ORDER_PRIORITIES,
   ORDER_REGIONS,
@@ -109,9 +108,9 @@ const ORDER_FIELDS: BaseFieldDef[] = [
   {
     key: "assignee",
     label: "Assignee",
-    type: "enum",
+    type: "text",
     nullable: true,
-    options: toOptions(ORDER_ASSIGNEES),
+    lookup: { labelField: "assignee_name" },
     width: 150,
   },
   {
@@ -150,6 +149,14 @@ const ORDER_FIELDS: BaseFieldDef[] = [
     hidden: true,
   },
   {
+    key: "assignee_name",
+    label: "Assignee name",
+    type: "text",
+    nullable: true,
+    width: 150,
+    hidden: true,
+  },
+  {
     key: "id",
     label: "ID",
     type: "id",
@@ -175,13 +182,27 @@ export const ORDERS_GRID_DEF = {
     { field: "customer_id", label: "Customer", control: "combobox" },
     "region",
     "channel",
-    "assignee",
-    "created_at",
+    { field: "assignee", control: "combobox" },
+    {
+      field: "created_at",
+      operators: ["in_period", "between", "gte", "lte"],
+      periods: [
+        "today",
+        "last-7-days",
+        "last-30-days",
+        "this-month",
+        "last-month",
+        "this-year",
+        { key: "last-financial-year", unit: "year", from: -1, to: -1 },
+        { key: "spring-sale-2026", first: "2026-09-01", last: "2026-11-30" },
+      ],
+    },
     "total",
     { field: "customer_name", label: "Customer name" },
     "note",
   ],
   defaultSort: [{ field: "created_at", direction: "desc" }],
+  yearStart: 3,
   laneField: ORDERS_LANE_FIELD,
   reorderField: "rank",
   totalFields: ["total", "item_count"],
@@ -208,7 +229,7 @@ export const ORDERS_GRID_DEF = {
         "item_count",
         "channel",
         "priority",
-        "assignee",
+        "assignee_name",
         "paid_at",
         "shipped_at",
         "note",

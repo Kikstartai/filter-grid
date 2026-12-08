@@ -67,18 +67,6 @@
     gap: 6px 10px;
   }
 
-  .workspace-tools > .qg-count {
-    flex: 1 1 100%;
-    gap: 4px 8px;
-    min-width: 0;
-    line-height: 1.2;
-  }
-
-  .workspace-tools > .qg-count > * {
-    max-width: 100%;
-    white-space: nowrap;
-  }
-
   .workspace-tools > .workspace-spacer {
     display: none;
   }

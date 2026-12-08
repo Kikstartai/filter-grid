@@ -2,7 +2,8 @@ import { Suspense } from "react";
 
 import { listGridCapabilities } from "@kikstart/filter-grid";
 
-import { ByKikstart, SiteBrand } from "@/lib/site-brand";
+import { ByKikstart } from "@/lib/site-brand";
+import { SkeletonHead, WorkspaceHead } from "@/lib/workspace-head";
 import { WorkspaceParts } from "@/lib/workspace-parts";
 import { WorkspaceSkeleton } from "@/lib/workspace-skeleton";
 
@@ -18,19 +19,19 @@ interface OrdersWorkspaceProps {
 export function OrdersWorkspace({ title, dir }: OrdersWorkspaceProps) {
   return (
     <div className="workspace" dir={dir} data-dir={dir}>
-      <header className="workspace-head">
-        <SiteBrand />
-        <h1>{title}</h1>
-      </header>
       <Suspense
         fallback={
-          <WorkspaceSkeleton
-            def={ORDERS_GRID_DEF}
-            capabilities={listGridCapabilities(ORDERS_GRID_DEF)}
-          />
+          <>
+            <SkeletonHead title={title} />
+            <WorkspaceSkeleton
+              def={ORDERS_GRID_DEF}
+              capabilities={listGridCapabilities(ORDERS_GRID_DEF)}
+            />
+          </>
         }
       >
         <OrdersQueryProvider>
+          <WorkspaceHead title={title} />
           <WorkspaceParts filters={dir === "rtl" ? "sidebar" : "pills"}>
             <OrdersLayouts />
           </WorkspaceParts>

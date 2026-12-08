@@ -1,0 +1,43 @@
+CREATE TABLE IF NOT EXISTS assignees (
+  id text PRIMARY KEY,
+  name text COLLATE pg_c_utf8 NOT NULL
+);
+
+INSERT INTO assignees (id, name) VALUES
+  ('glen', 'Glen Kitchen'),
+  ('lerato', 'Lerato Mokoena'),
+  ('pieter', 'Pieter Botha'),
+  ('priya', 'Priya Naidoo'),
+  ('kwame', 'Kwame Mensah'),
+  ('wanjiru', 'Wanjiru Otieno')
+ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'orders_assignee_fkey') THEN
+    ALTER TABLE orders ADD CONSTRAINT orders_assignee_fkey
+      FOREIGN KEY (assignee) REFERENCES assignees (id);
+  END IF;
+END $$;
+
+-- The name is copied onto the order, like customer_name, so the grid reads it without a join and an edit of the assignee carries its name.
+CREATE OR REPLACE FUNCTION orders_name_assignee() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  NEW.assignee_name := (SELECT a.name FROM assignees a WHERE a.id = NEW.assignee);
+  RETURN NEW;
+END $$;
+
+DROP TRIGGER IF EXISTS orders_name_assignee ON orders;
+CREATE TRIGGER orders_name_assignee BEFORE INSERT OR UPDATE OF assignee ON orders
+  FOR EACH ROW EXECUTE FUNCTION orders_name_assignee();
+
+UPDATE orders o SET assignee_name = a.name
+FROM assignees a
+WHERE a.id = o.assignee AND o.assignee_name IS DISTINCT FROM a.name;
+
+CREATE OR REPLACE VIEW order_assignees AS
+SELECT id AS value, name AS label
+FROM assignees;
+
+GRANT SELECT ON order_assignees TO anonymous;

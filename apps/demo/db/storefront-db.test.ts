@@ -140,6 +140,7 @@ describe("the anonymous role", () => {
       expect(readable.rows.map((row) => row.relname)).toEqual([
         "conformance_group_rows",
         "conformance_rows",
+        "order_assignees",
         "order_customers",
         "order_status_transitions",
         "order_statuses",

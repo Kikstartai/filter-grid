@@ -32,7 +32,7 @@ bun run test
 bun run dev
 ```
 
-The demo needs `apps/demo/.env.local` with `FILTER_GRID_DATABASE_URL`, `NEXT_PUBLIC_FILTER_GRID_DATA_API_URL` and `FILTER_GRID_JWT_PRIVATE_KEY` (see `.env.example`). `bun run --filter demo test:db` runs against that database. The demo's schema and indexes are plain SQL in `apps/demo/db/migrations`, applied by `db:setup` or `db:migrate`.
+The demo needs `apps/demo/.env.local` with `FILTER_GRID_DATABASE_URL`, `NEXT_PUBLIC_FILTER_GRID_DATA_API_URL` and `FILTER_GRID_JWT_PRIVATE_KEY` (see `apps/demo/.env.example`). `bun run --filter demo test:db` runs against that database. The demo's schema and indexes are plain SQL in `apps/demo/db/migrations`, applied by `db:setup` or `db:migrate`.
 
 The browser suite is Playwright in `apps/demo/e2e`. It needs `bun run build` first and starts `next start` on port 3040 (`E2E_PORT` picks another) unless a server already listens there. Board moves write to the database, so they run after the read-only tests.
 
@@ -63,7 +63,7 @@ Property tests (fast-check) run 100 cases by default; `FC_RUNS=10000` runs a dee
 
 ## UI SDK
 
-Before using ui-sdk, follow the ui-sdk skill if it's installed (`.agents/skills/ui-sdk`), and read `packages/filter-grid-react/node_modules/@ui-sdk/react/docs/llms.txt`. To build a new component, also search `core.md` in the same folder by heading and read `rendering.md` next to it.
+Before using ui-sdk, follow the ui-sdk skill (`.agents/skills/ui-sdk`), and read `packages/filter-grid-react/node_modules/@ui-sdk/react/docs/llms.txt`. To build a new component, also search `core.md` in the same folder by heading and read `rendering.md` next to it.
 
 ## Principles
 

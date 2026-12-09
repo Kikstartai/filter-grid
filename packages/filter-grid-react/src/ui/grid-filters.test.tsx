@@ -13,8 +13,6 @@ import {
 import { StaticFilterGridProvider } from "../provider/filter-grid-provider.tsx";
 import { FilterBar } from "./filter-bar.tsx";
 import { FilterPills } from "./filter-pills.tsx";
-
-import { SortMenu } from "./sort-menu.tsx";
 import {
   FilterSidebar,
   FilterSidebarHeader,
@@ -22,7 +20,7 @@ import {
   FilterSidebarSections,
 } from "./filter-sidebar.tsx";
 import { renderGrid } from "./grid.fixture.tsx";
-import { GroupMenu } from "./sort-menu.tsx";
+import { GroupMenu, SortMenu } from "./sort-menu.tsx";
 
 function withFilters(filters: (string | FilterDef)[]): BaseGridDef {
   return { ...TEST_GRID_DEF, filters };

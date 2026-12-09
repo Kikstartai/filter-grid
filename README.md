@@ -16,20 +16,22 @@ The demo's [`/features`](https://query-grid.vercel.app/features) route walks thr
 **Grid**
 
 - **Row data: client and server.** A client grid works in the browser; a server grid calls your functions one page at a time.
-- **Layouts (table, list, board).** The same query shows as a table, a list or a board.
 - **Grid state and saved views.** The grid's state lives in the URL, and views can be saved or preset in the def.
+- **CSV export.** Downloads the whole filtered result as a CSV file.
+- **Localisation and RTL.** All text comes from one replaceable catalogue, and the grid mirrors on right-to-left pages.
+- **Theming.** Styled by UI SDK design tokens, with stable `qg-` classes for anything more.
 
 **Rows**
 
 - **Row dragging.** Drag rows or cards to reorder them or move them between lanes.
 - **Row selection.** Select rows, or everything that matches, and run bulk actions on them.
-- **Row actions and context menu.** Open a row from a link or a callback, and its actions from a button, a right click or the menu key.
-- **Row panel.** A side panel shows the open row, steps through rows and can edit one.
+- **Row actions.** Open a row from a link or a callback, and its actions from a button.
+- **Row panel.** A side panel shows the open row and steps through rows.
 
 **Columns**
 
 - **Column definitions.** One plain-data def sets the fields, their types and what each field can do.
-- **Column sizing, moving and pinning.** Users resize, reorder, hide and pin columns, and the grid remembers the layout with no flash on reload.
+- **Column sizing, moving and pinning.** Users resize, reorder, hide and pin columns; the layout is saved in the browser and applied by an inline script before the first paint.
 - **Column menu.** Each header has a menu to sort, filter, group, pin or hide that column.
 - **Cell rendering and tooltips.** Values are formatted for the user's locale, can use custom renderers, and show in full in a tooltip when cut off.
 
@@ -43,18 +45,14 @@ The demo's [`/features`](https://query-grid.vercel.app/features) route walks thr
 **Editing**
 
 - **Cell editing.** Edit text cells like a spreadsheet, then save every change at once.
+- **Row editing.** Edit the open row's fields in the row panel.
 
 **Components**
 
+- **Layouts (table, list, board).** The same query shows as a table, a list or a board.
+- **Header components.** TODO
 - **Filter UI.** Filters show as a pill bar or a sidebar, with a control suited to each type.
-- **Status bar.** Shows only load errors and when the next page is loading.
-- **CSV export.** Downloads the whole filtered result as a CSV file.
-
-**Misc**
-
-- **Keyboard navigation and accessibility.** Everything works from the keyboard and is labelled for screen readers.
-- **Localisation and RTL.** All text comes from one replaceable catalogue, and the grid mirrors on right-to-left pages.
-- **Theming.** Styled by UI SDK design tokens, with stable `qg-` classes for anything more.
+- **Context menu.** A row's actions open from a right click or the menu key.
 
 ## Planned
 

@@ -232,10 +232,10 @@ function createGridActions(
       reloadSummaries(state);
       return updated;
     },
-    fetchExport: (fields) =>
+    fetchExport: (columns, fileName) =>
       source.fetchExport(
         query.getQuery(),
-        { columns: fields },
+        { columns, fileName },
         new AbortController().signal,
       ),
     clearSelection: selection.clear,

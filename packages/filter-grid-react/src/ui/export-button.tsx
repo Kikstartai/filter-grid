@@ -4,12 +4,7 @@ import { useState } from "react";
 
 import { Button } from "@ui-sdk/react/button";
 
-import {
-  CSV_TYPE,
-  saveTextFile,
-  toProblem,
-  type Problem,
-} from "@kikstart/filter-grid";
+import { toProblem, type Problem } from "@kikstart/filter-grid";
 
 import {
   useFilterGridActions,
@@ -63,10 +58,10 @@ function ExportControl({ fileName, columns }: ExportButtonProps) {
   const run = async () => {
     setState({ exporting: true, problem: null });
     try {
-      const text = await fetchExport(
+      await fetchExport(
         columns ?? layout.map((column) => column.field.key),
+        fileName ?? `${def.id}.csv`,
       );
-      saveTextFile(fileName ?? `${def.id}.csv`, CSV_TYPE, text);
       setState(IDLE);
     } catch (error) {
       setState({ exporting: false, problem: toProblem(error) });

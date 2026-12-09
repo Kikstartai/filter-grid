@@ -3,9 +3,9 @@ import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import {
-  CSV_BOM,
   SourceError,
   type BaseGridDef,
+  type ExportInput,
   type GridFunctions,
   type GridRow,
 } from "@kikstart/filter-grid";
@@ -242,14 +242,41 @@ describe("the selection a host reads", () => {
 });
 
 describe("fetchExport", () => {
-  test("is the current query, in the columns asked for, never the reorder column", async () => {
+  test("hands the application's export the current query, the columns and the file name", async () => {
+    const inputs: ExportInput[] = [];
     const { actions } = mount(
-      createMemorySource(DEF, listRows()),
+      {
+        ...createMemorySource(DEF, listRows()),
+        export: async (input) => {
+          inputs.push(input);
+        },
+      },
       "f.category.in=a&sort=position.desc",
     );
-    expect(await actions.fetchExport(["name", "position"])).toBe(
-      `${CSV_BOM}"Name"\r\n"three"\r\n"one"\r\n`,
-    );
+    await actions.fetchExport(["name"], "rows.csv");
+    expect(inputs).toHaveLength(1);
+    expect(inputs[0]).toMatchObject({
+      columns: ["name"],
+      fileName: "rows.csv",
+      filters: [{ field: "category", op: "in", values: ["a"] }],
+      sort: [{ field: "position", direction: "desc" }],
+    });
+  });
+
+  test("rejects with the application's refusal", async () => {
+    const { actions } = mount({
+      ...createMemorySource(DEF, listRows()),
+      export: async () => ({
+        code: "export_too_large",
+        params: { limit: 5 },
+      }),
+    });
+    await expect(
+      actions.fetchExport(["name"], "rows.csv"),
+    ).rejects.toMatchObject({
+      code: "export_too_large",
+      params: { limit: 5 },
+    });
   });
 });
 

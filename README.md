@@ -13,60 +13,60 @@ The demo's [`/features`](https://query-grid.vercel.app/features) route walks thr
 
 ## Features
 
-What filter-grid does for a user, one sentence per feature, in the order AG Grid's documentation lists its features.
+One line per feature, in the order AG Grid's documentation lists its features.
 
 **Data and columns**
 
-- **Row data: client and server.** A client grid is handed its rows and does everything in the browser; a server grid calls the application's functions a page at a time, offers a feature only when its function is supplied, and shows a refusal as a message where the result would have been.
-- **Column definitions.** One plain-data def per grid names the fields and their types (text, choices, numbers, money, dates, lists), the row key, and which fields filter, sort, group, total and search.
-- **Column sizing, moving and pinning.** Users resize, reorder, hide and pin columns with the mouse or the keyboard, pinned columns stay in view as the grid scrolls sideways, and the arrangement is remembered per grid and shown from the first paint, with no flash after a reload.
-- **Column menu.** Each column header has a menu to sort, filter, group by, pin or hide its column, and the Columns menu shows, hides and pins every column in one place.
+- **Row data: client and server.** A client grid works in the browser; a server grid calls your functions one page at a time.
+- **Column definitions.** One plain-data def sets the fields, their types and what each field can do.
+- **Column sizing, moving and pinning.** Users resize, reorder, hide and pin columns, and the grid remembers the layout with no flash on reload.
+- **Column menu.** Each header has a menu to sort, filter, group, pin or hide that column.
 
 **Sorting, filtering and search**
 
-- **Row sorting.** Click a header or use the Sort button to sort by up to three columns, and Default sort returns to the def's order.
-- **Filtering.** Each field filters with the operators that fit its type (contains, between, any of, blank, date periods such as Last 7 days), several filters combine with Match all or Match any, and the application can add a hidden scope, such as a folder or the Bin, to every read.
-- **Filter UI.** Filters show as a pill bar above the grid or a sidebar beside it (a drawer on phones), with a control fitted to each type, "+ Add filter" for the extra ones, checklists for choices, date periods of your own, and lookups that load their options as you type.
-- **Quick filter (search).** One search box finds the rows whose chosen fields match every word typed, together with any filter and sort.
+- **Row sorting.** Sort by up to three columns.
+- **Filtering.** Each type gets its own operators, and filters combine with Match all or Match any.
+- **Filter UI.** Filters show as a pill bar or a sidebar, with a control suited to each type.
+- **Quick filter (search).** One search box matches every typed word against the chosen fields.
 
 **Grouping and layouts**
 
-- **Row grouping and aggregation.** Group the table by up to three fields, each group row showing its count and sums, with a totals row of live sums at the foot of the grid.
-- **Layouts (table, list, board).** The same query shows as a table, a list of cards that fits its width, or a board with a lane per value, picked from one switch and kept in the URL.
+- **Row grouping and aggregation.** Group by up to three fields, with counts, sums and a totals row.
+- **Layouts (table, list, board).** The same query shows as a table, a list or a board.
 
 **Rows**
 
-- **Row dragging.** Drag a row or card, or move it by keyboard, to keep your own order or to move a card to a lane the application allows, and a refused move goes back with its reason.
-- **Row selection.** Select rows or cards with checkboxes and Shift, or everything matching the query, and act on them with the application's bulk actions in the selection bar.
-- **Row actions and context menu.** A row opens through a link or the application's callback, and its actions menu opens from its button, a right click or the menu key.
-- **Row panel.** Opening a row shows its fields in a panel beside the grid that follows the arrow keys in the table, steps with Previous and Next, expands or resizes, keeps the row in the URL, and covers the grid on a phone. Placed as `EditableRowPanel`, its Edit button edits that one row in any layout, saved in one request.
+- **Row dragging.** Drag rows or cards to reorder them or move them between lanes.
+- **Row selection.** Select rows, or everything that matches, and run bulk actions on them.
+- **Row actions and context menu.** Open a row from a link or a callback, and its actions from a button, a right click or the menu key.
+- **Row panel.** A side panel shows the open row, steps through rows and can edit one.
 
 **Cells**
 
-- **Cell editing.** Edit mode lets users change text cells like a spreadsheet, holding drafts in the browser until one Save writes them all, with undo, a check on each value and a warning when someone else changed the cell.
-- **Cell rendering and tooltips.** Values are formatted by type in the user's locale, choices can show as coloured badges, the application can draw any field its own way, and a cut-off cell shows its whole value in a tooltip.
+- **Cell editing.** Edit text cells like a spreadsheet, then save every change at once.
+- **Cell rendering and tooltips.** Values are formatted for the user's locale, can use custom renderers, and show in full in a tooltip when cut off.
 
 **Output, state and access**
 
-- **Status bar.** The table, list and paged list report a load error and the next page loading, and nothing else; the count of matching rows sits wherever the application places it.
-- **CSV export.** Export downloads the whole filtered, sorted result in the visible columns as a spreadsheet-safe CSV file, not just the rows loaded.
-- **Grid state and saved views.** Filters, search, sort, grouping, layout and the open row live in the URL, so a link shares the grid as it is and Back undoes the last change, and users can save, rename and reapply named views. A grid def can also list preset views (`views`: a label with filters, sort and search) as plain data, shown read-only above the user's own.
-- **Keyboard navigation and accessibility.** Every cell, menu, move and resize works from the keyboard, a range of cells copies as tab-separated text, and controls are labelled for screen readers, an unavailable one saying why.
-- **Localisation and RTL.** Every sentence comes from one replaceable message catalogue with English built in, numbers, money and dates follow the application's locale and currency, and the grid mirrors on a right-to-left page.
-- **Theming.** The grid takes its look from UI SDK's design tokens, so dark mode and a restyle come from repointing them, with stable `qg-` classes for anything more.
+- **Status bar.** Shows only load errors and when the next page is loading.
+- **CSV export.** Downloads the whole filtered result as a CSV file.
+- **Grid state and saved views.** The grid's state lives in the URL, and views can be saved or preset in the def.
+- **Keyboard navigation and accessibility.** Everything works from the keyboard and is labelled for screen readers.
+- **Localisation and RTL.** All text comes from one replaceable catalogue, and the grid mirrors on right-to-left pages.
+- **Theming.** Styled by UI SDK design tokens, with stable `qg-` classes for anything more.
 
 **Planned**
 
-- **Live updates**, deferred: an optional change feed, by polling or server-sent events, that patches the loaded rows and refreshes the counts.
-- **The other editors**: number, money, Yes/No, options, lookup, date and long text, with copy, cut, paste and range edits (see Editing in `docs/DESIGN.md`).
+- **Live updates.** A change feed that patches the loaded rows.
+- **The other editors.** Number, date, lookup and other editors, plus copy and paste.
 
 **Not planned**
 
-- **Pinned rows**: the table's fixed totals row and the group rows already give the summary rows they are used for.
-- **Pivoting and tree data**: neither fits a grid whose job is finding rows.
-- **Excel export**: the CSV opens in every spreadsheet.
-- **Master/detail**: the row panel shows a row's details beside the grid.
-- **Pagination controls**: the grid scrolls endlessly, loading the next page as you go.
+- **Pinned rows.** The totals row and group rows already cover this.
+- **Pivoting and tree data.** They don't fit a grid built for finding rows.
+- **Excel export.** The CSV opens in every spreadsheet.
+- **Master/detail.** The row panel covers this.
+- **Pagination controls.** The grid scrolls endlessly instead.
 
 ## Packages
 

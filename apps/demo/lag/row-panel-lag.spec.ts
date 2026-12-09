@@ -247,7 +247,7 @@ async function measureResize(page: Page) {
 async function run(page: Page, client: CDPSession, rate: number) {
   await page.addInitScript(installCollector);
   await page.goto("/orders");
-  await page.locator("[data-status=loaded]").waitFor();
+  await page.locator("[data-status=loaded]").waitFor({ state: "attached" });
   await page.locator('[data-row="0"] [data-row-open]').waitFor();
   await client.send("Emulation.setCPUThrottlingRate", { rate });
   await watch(page, true);
@@ -303,7 +303,7 @@ async function runEditing(
 ): Promise<EditRunResult> {
   await page.addInitScript(installCollector);
   await page.goto("/editing");
-  await page.locator("[data-status=loaded]").waitFor();
+  await page.locator("[data-status=loaded]").waitFor({ state: "attached" });
   await page.locator('[data-row="0"] [data-row-open]').waitFor();
   await client.send("Emulation.setCPUThrottlingRate", { rate });
   await watch(page, true);

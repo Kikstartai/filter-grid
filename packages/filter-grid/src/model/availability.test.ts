@@ -117,7 +117,7 @@ describe("a server grid", () => {
     ).toEqual(["status", "code"]);
   });
 
-  test("every column but a list sorts, blank or not, the key is a then-by too, and the sort limit holds", () => {
+  test("every column but a list sorts, blank or not, and the key is a then-by too", () => {
     expect(availability.sorts).toEqual([
       "id",
       "title",

@@ -8,6 +8,14 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
+
 ## Demo
 
 - The orders grid is the reference server grid, on `createPostgrestSource` over the `orders_grid` view of the Neon Data API. The browser asks `/api/data-token` for a short token signed with `role: anonymous`, and the Data API checks it against `/.well-known/jwks.json`; the public key is committed and the private key lives only in `.env.local`. The anonymous role may read the grid's views, the order statuses (the board embeds the orders under them) and the two conformance tables `test:db` reads through the Data API, and call the security-definer `move_orders`, which writes the ranks core planned under an expected-rank check, and nothing else; all of it is in `apps/demo/db/migrations`, and `move_orders` is generated there by `printMoveFunctionSql` (`db:write-functions`), never edited by hand. `edit_orders`, generated beside it by `printEditFunctionSql`, is granted to no API role. Neon owns the role and its `statement_timeout`; the value it should hold and the Data API's row cap are under Data API settings below.

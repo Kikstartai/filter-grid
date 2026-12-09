@@ -7,7 +7,6 @@ const nextConfig: NextConfig = {
   reactCompiler: true,
   typedRoutes: false,
   serverExternalPackages: ["pg"],
-  experimental: { agentUpgrade: false },
 };
 
 export default nextConfig;

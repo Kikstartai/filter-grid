@@ -127,9 +127,7 @@ describe("what may be grouped", () => {
         .group,
     ).toEqual([]);
   });
-});
 
-describe("review fixes", () => {
   test("a client grid groups under match any", () => {
     const memory = createMemoryDataSource(TEST_DEF, []).capabilities;
     const either: QueryState = {
@@ -145,84 +143,6 @@ describe("review fixes", () => {
     expect(memory.allows({ ...BASE, combine: "or", group: ["status"] })).toBe(
       true,
     );
-  });
-
-  test("a missing value is a group only on a nullable field", async () => {
-    const rows: GridRow[] = [
-      { id: "a", status: "open", name: null, note: null },
-      { id: "b", status: "open", name: "B", note: "x" },
-    ];
-    const source = createMemoryDataSource(TEST_DEF, rows);
-    const byName = await source.fetchGroups(
-      { ...BASE, group: ["name"] },
-      signal,
-    );
-    expect(byName.groups.map((group) => group.value)).toEqual(["B"]);
-    const byNote = await source.fetchGroups(
-      { ...BASE, group: ["note"] },
-      signal,
-    );
-    expect(byNote.groups.map((group) => group.value).sort()).toEqual([
-      BLANK_GROUP,
-      "x",
-    ]);
-  });
-
-  test("an empty text is counted in the blank group, which opens on it", async () => {
-    const rows: GridRow[] = [
-      { id: "a", status: "open", note: "" },
-      { id: "b", status: "open", note: null },
-      { id: "c", status: "open", note: "x" },
-    ];
-    const source = createMemoryDataSource(TEST_DEF, rows);
-    const query: QueryState = { ...BASE, group: ["note"] };
-    const { groups } = await source.fetchGroups(query, signal);
-    const blank = groups.find((group) => group.value === BLANK_GROUP);
-    expect(groups.map((group) => group.value).sort()).toEqual([
-      BLANK_GROUP,
-      "x",
-    ]);
-    expect(blank?.count).toBe(2);
-    const page = await source.fetchPage(
-      getGroupQuery(TEST_DEF, query, [BLANK_GROUP]),
-      10,
-      signal,
-    );
-    expect(page.rows.map((row) => row.id).sort()).toEqual(["a", "b"]);
-  });
-
-  test("the header load stops with its last reader and starts again for the next", async () => {
-    const signals: AbortSignal[] = [];
-    const source = createTestSource(CAPABILITIES, {
-      fetchGroups: (_query, given) => {
-        signals.push(given);
-        return new Promise((resolve) =>
-          setTimeout(
-            () =>
-              resolve({
-                groups: [header("open", 1)],
-                truncated: false,
-              }),
-            5,
-          ),
-        );
-      },
-    });
-    const groupStore = createGroupStore(DEF, source, {
-      ...BASE,
-      group: ["status"],
-    });
-    const stop = groupStore.subscribe(() => undefined);
-    stop();
-    expect(signals[0].aborted).toBe(true);
-    groupStore.subscribe(() => undefined);
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(signals).toHaveLength(2);
-    expect(groupStore.getState()).toMatchObject({
-      loaded: true,
-      status: "idle",
-    });
-    expect(groupStore.getState().groups).toHaveLength(1);
   });
 });
 
@@ -445,28 +365,90 @@ describe("the group store", () => {
     });
     expect(pages).toBe(0);
   });
+
+  test("the header load stops with its last reader and starts again for the next", async () => {
+    const signals: AbortSignal[] = [];
+    const source = createTestSource(CAPABILITIES, {
+      fetchGroups: (_query, given) => {
+        signals.push(given);
+        return new Promise((resolve) =>
+          setTimeout(
+            () =>
+              resolve({
+                groups: [header("open", 1)],
+                truncated: false,
+              }),
+            5,
+          ),
+        );
+      },
+    });
+    const groupStore = createGroupStore(DEF, source, {
+      ...BASE,
+      group: ["status"],
+    });
+    const stop = groupStore.subscribe(() => undefined);
+    stop();
+    expect(signals[0].aborted).toBe(true);
+    groupStore.subscribe(() => undefined);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(signals).toHaveLength(2);
+    expect(groupStore.getState()).toMatchObject({
+      loaded: true,
+      status: "idle",
+    });
+    expect(groupStore.getState().groups).toHaveLength(1);
+  });
+});
+
+describe("the blank group", () => {
+  test("a missing value is a group only on a nullable field", async () => {
+    const rows: GridRow[] = [
+      { id: "a", status: "open", name: null, note: null },
+      { id: "b", status: "open", name: "B", note: "x" },
+    ];
+    const source = createMemoryDataSource(TEST_DEF, rows);
+    const byName = await source.fetchGroups(
+      { ...BASE, group: ["name"] },
+      signal,
+    );
+    expect(byName.groups.map((group) => group.value)).toEqual(["B"]);
+    const byNote = await source.fetchGroups(
+      { ...BASE, group: ["note"] },
+      signal,
+    );
+    expect(byNote.groups.map((group) => group.value).sort()).toEqual([
+      BLANK_GROUP,
+      "x",
+    ]);
+  });
+
+  test("an empty text is counted in the blank group, which opens on it", async () => {
+    const rows: GridRow[] = [
+      { id: "a", status: "open", note: "" },
+      { id: "b", status: "open", note: null },
+      { id: "c", status: "open", note: "x" },
+    ];
+    const source = createMemoryDataSource(TEST_DEF, rows);
+    const query: QueryState = { ...BASE, group: ["note"] };
+    const { groups } = await source.fetchGroups(query, signal);
+    const blank = groups.find((group) => group.value === BLANK_GROUP);
+    expect(groups.map((group) => group.value).sort()).toEqual([
+      BLANK_GROUP,
+      "x",
+    ]);
+    expect(blank?.count).toBe(2);
+    const page = await source.fetchPage(
+      getGroupQuery(TEST_DEF, query, [BLANK_GROUP]),
+      10,
+      signal,
+    );
+    expect(page.rows.map((row) => row.id).sort()).toEqual(["a", "b"]);
+  });
 });
 
 describe("the in-memory source groups", () => {
   const source = createMemoryDataSource(TEST_DEF, ROWS);
-
-  test("an empty value is its own group, and its rows are the rows with no value", async () => {
-    const result = await source.fetchGroups(
-      { ...BASE, group: ["note"] },
-      signal,
-    );
-    expect(result.groups.map((group) => [group.value, group.count])).toEqual([
-      ["gift", 9],
-      [BLANK_GROUP, 3],
-    ]);
-    const page = await source.fetchPage(
-      getGroupQuery(TEST_DEF, { ...BASE, group: ["note"] }, [BLANK_GROUP]),
-      20,
-      signal,
-    );
-    expect(page.rows).toHaveLength(3);
-    expect(page.rows.every((row) => row.note === null)).toBe(true);
-  });
 
   test("a group store over it pages each group on its own", async () => {
     const groupStore = createGroupStore(

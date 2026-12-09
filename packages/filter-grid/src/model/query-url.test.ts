@@ -135,7 +135,7 @@ describe("query url examples", () => {
     expect(fromUrl(toUrl(query))).toEqual(query);
   });
 
-  test("the keys of the old bucket model are ignored", () => {
+  test("the keys of the old bucket model, the old operator names and unknown operators are ignored", () => {
     const old = [
       "f.status=open",
       "f.status=!open",
@@ -148,6 +148,13 @@ describe("query url examples", () => {
       "ew.name=me",
       "ne.name=acme",
       "o.tags=a",
+      "f.total.like=5",
+      "f..eq=5",
+      "f.total.greater_than=5",
+      "f.total.less_or_equal=9",
+      "f.name.equals=x",
+      "f.name.not_equals=x",
+      "f.tags.any_of=a",
     ].join("&");
     expect(fromUrl(old)).toEqual(defaultQuery(DEF));
   });

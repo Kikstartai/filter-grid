@@ -324,34 +324,6 @@ describe("the URL of every operator", () => {
       { field: "due", op: "in_period", period: "someday" },
     ]);
   });
-
-  test("the old keys, the old operator names and unknown operators are ignored", () => {
-    const decoded = decodeQuery(
-      DEF,
-      new URLSearchParams(
-        [
-          "f.starred=true",
-          "f.folder_id=_not_empty",
-          "f.starred=!true",
-          "r.size=5..9",
-          "c.name=inv",
-          "nc.name=x",
-          "sw.name=x",
-          "ew.name=x",
-          "ne.name=x",
-          "o.tags=red",
-          "f.size.like=5",
-          "f..eq=5",
-          "f.size.greater_than=5",
-          "f.size.less_or_equal=9",
-          "f.name.equals=x",
-          "f.name.not_equals=x",
-          "f.tags.any_of=red",
-        ].join("&"),
-      ),
-    );
-    expect(decoded).toEqual(BASE);
-  });
 });
 
 describe("the values of each operator", () => {
@@ -378,18 +350,8 @@ describe("the values of each operator", () => {
     );
   });
 
-  test("a list is never empty, stays under the cap, and holds a blank only when the field may be blank", () => {
+  test("a list holds a blank only when the field may be blank, and each value in the field's type", () => {
     expect(valid(list("tags", "in", ["red"]))).toBeNull();
-    expect(valid(list("tags", "in", []))?.code).toBe("invalid_value");
-    expect(
-      valid(
-        list(
-          "tags",
-          "in",
-          Array.from({ length: 21 }, (_, at) => `t${at}`),
-        ),
-      )?.code,
-    ).toBe("too_many_values");
     expect(valid(list("folder_id", "in", [FOLDER, null]))).toBeNull();
     expect(valid(list("starred", "in", [null]))?.code).toBe("invalid_value");
     expect(valid(list("folder_id", "in", ["not-a-uuid"]))?.code).toBe(

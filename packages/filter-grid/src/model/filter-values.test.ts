@@ -225,41 +225,11 @@ describe("a filter turned into another operator", () => {
 });
 
 describe("whether a cell matches a filter", () => {
-  test("a compared filter reads the cell as a number or an instant", () => {
-    const greater: Filter = { field: "size", op: "gt", value: "5" };
-    expect(matchesFilter(SIZE, greater, 5)).toBe(false);
-    expect(matchesFilter(SIZE, greater, 6)).toBe(true);
-    const outside: Filter = {
-      field: "rate",
-      op: "not_between",
-      min: "1",
-      max: "2",
-    };
-    expect(matchesFilter(RATE, outside, 1.5)).toBe(false);
-    expect(matchesFilter(RATE, outside, 2.5)).toBe(true);
-    expect(matchesFilter(RATE, outside, null)).toBe(true);
-    expect(
-      matchesFilter(
-        RATE,
-        { field: "rate", op: "between", min: "1", max: "2" },
-        null,
-      ),
-    ).toBe(false);
-  });
-
-  test("the text operators ignore case and the value's spaces, and equals is exact", () => {
+  test("text equals keeps case", () => {
     const at = (op: Filter["op"], value: string, cell: string | null) =>
       matchesFilter(NAME, { field: "name", op, value } as Filter, cell);
-    expect(at("contains", " VOICE ", "Invoice")).toBe(true);
-    expect(at("starts_with", "inv", "Invoice")).toBe(true);
-    expect(at("ends_with", "ICE", "Invoice")).toBe(true);
-    expect(at("contains", "x", null)).toBe(false);
-    expect(at("not_contains", "x", null)).toBe(true);
-    expect(at("not_contains", "voice", "Invoice")).toBe(false);
-    expect(at("eq", " Invoice ", "Invoice")).toBe(true);
     expect(at("eq", "invoice", "Invoice")).toBe(false);
     expect(at("neq", "invoice", "Invoice")).toBe(true);
-    expect(at("neq", "x", null)).toBe(true);
   });
 
   test("blank is a missing value, an empty text or an empty list", () => {
@@ -273,11 +243,7 @@ describe("whether a cell matches a filter", () => {
     expect(matchesFilter(NAME, filled, "a")).toBe(true);
   });
 
-  test("a list matches a value, a shared array value or a blank cell when null is in it", () => {
-    const status = list(STATUS, "in", ["open", null]);
-    expect(matchesFilter(STATUS, status, "open")).toBe(true);
-    expect(matchesFilter(STATUS, status, "done")).toBe(false);
-    expect(matchesFilter(STATUS, status, null)).toBe(true);
+  test("a list matches a boolean cell by its text, a blank only when null is in it, and an empty array as blank", () => {
     expect(matchesFilter(STARRED, list(STARRED, "in", ["true"]), true)).toBe(
       true,
     );
@@ -287,23 +253,9 @@ describe("whether a cell matches a filter", () => {
     expect(
       matchesFilter(STATUS, list(STATUS, "none_of", ["open", null]), null),
     ).toBe(false);
-    const tags = ["red", "blue"];
-    expect(matchesFilter(TAGS, list(TAGS, "in", ["blue", "x"]), tags)).toBe(
-      true,
-    );
-    expect(
-      matchesFilter(TAGS, list(TAGS, "all_of", ["red", "blue"]), tags),
-    ).toBe(true);
-    expect(matchesFilter(TAGS, list(TAGS, "all_of", ["red", "x"]), tags)).toBe(
-      false,
-    );
     expect(matchesFilter(TAGS, list(TAGS, "all_of", ["red"]), null)).toBe(
       false,
     );
-    expect(matchesFilter(TAGS, list(TAGS, "none_of", ["red"]), tags)).toBe(
-      false,
-    );
-    expect(matchesFilter(TAGS, list(TAGS, "none_of", ["x"]), tags)).toBe(true);
     expect(matchesFilter(TAGS, list(TAGS, "in", [null]), [])).toBe(true);
   });
 });

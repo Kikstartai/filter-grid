@@ -53,7 +53,14 @@ The demo's [`/features`](https://query-grid.vercel.app/features) route walks thr
 - **Filter UI.** Filters show as a pill bar or a sidebar, with a control suited to each type.
   - **Pill bar.** Each filter is a pill that opens its control in a popover; Add filter lists the rest.
   - **Sidebar.** The filters stay open in a side panel for browsing, a drawer on a phone.
-  - **Column header.** A column's menu opens the same control for its field.
+  - **Controls.** Each filter uses one of eight controls, picked by its type or set in the def:
+    - **Text** and **number**: a typed value.
+    - **Date**: a date, a range or a period such as This month.
+    - **Select**: a checklist of the field's options.
+    - **Combobox**: a searchable lookup for fields with many values.
+    - **Slider**: a range between bounds set in the def.
+    - **Toggle**: a row of buttons, one per option.
+    - **Switch**: one on/off switch.
 - **Header components.** TODO
 - **Context menu.** A row's actions open from a right click or the menu key.
 - **Custom renderers.** A cell, a card or the row panel's body can be the application's own component.

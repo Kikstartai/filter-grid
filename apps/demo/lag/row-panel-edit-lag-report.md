@@ -10,11 +10,11 @@ Measured on the production build of the demo's `/editing` page, a memory grid wi
 
 | Measure                                                                              | p95     | Mark                     |
 | ------------------------------------------------------------------------------------ | ------- | ------------------------ |
-| Moving without a panel: Down to the next frame (30 presses)                          | 39.3 ms | the grid's own cost      |
-| Following with `EditableRowPanel` mounted, not editing (30 presses)                  | 44.2 ms | at most 5 ms over moving |
-| Edit to the editors shown, the chunk loaded (11 presses)                             | 37.7 ms | at most 50 ms            |
-| Typing in a panel field: the key's work, to React's render done (18 letters)         | 3.6 ms  | at most 16 ms, one frame |
-| Typing in a panel field: to the next frame, which waits for the display (18 letters) | 24.8 ms | reported, not graded     |
+| Moving without a panel: Down to the next frame (30 presses)                          | 17.5 ms | the grid's own cost      |
+| Following with `EditableRowPanel` mounted, not editing (30 presses)                  | 18.0 ms | at most 5 ms over moving |
+| Edit to the editors shown, the chunk loaded (11 presses)                             | 35.4 ms | at most 50 ms            |
+| Typing in a panel field: the key's work, to React's render done (18 letters)         | 2.8 ms  | at most 16 ms, one frame |
+| Typing in a panel field: to the next frame, which waits for the display (18 letters) | 18.6 ms | reported, not graded     |
 
 - Frames blocking the page for over 50 ms while following, editing and typing: 0 (mark: none).
 
@@ -22,10 +22,10 @@ Measured on the production build of the demo's `/editing` page, a memory grid wi
 
 | Measure                                                                              | p95      | Mark                 |
 | ------------------------------------------------------------------------------------ | -------- | -------------------- |
-| Moving without a panel: Down to the next frame (30 presses)                          | 132.8 ms | the grid's own cost  |
-| Following with `EditableRowPanel` mounted, not editing (30 presses)                  | 311.4 ms | reported, not graded |
-| Edit to the editors shown, the chunk loaded (11 presses)                             | 171.5 ms | reported, not graded |
-| Typing in a panel field: the key's work, to React's render done (18 letters)         | 18.3 ms  | reported, not graded |
-| Typing in a panel field: to the next frame, which waits for the display (18 letters) | 44.8 ms  | reported, not graded |
+| Moving without a panel: Down to the next frame (30 presses)                          | 79.1 ms  | the grid's own cost  |
+| Following with `EditableRowPanel` mounted, not editing (30 presses)                  | 109.4 ms | reported, not graded |
+| Edit to the editors shown, the chunk loaded (11 presses)                             | 94.9 ms  | reported, not graded |
+| Typing in a panel field: the key's work, to React's render done (18 letters)         | 11.4 ms  | reported, not graded |
+| Typing in a panel field: to the next frame, which waits for the display (18 letters) | 26.1 ms  | reported, not graded |
 
-- Frames blocking the page for over 50 ms while following, editing and typing: 60, the longest 455 ms.
+- Frames blocking the page for over 50 ms while following, editing and typing: 27, the longest 112 ms.

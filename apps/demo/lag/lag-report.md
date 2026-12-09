@@ -14,10 +14,10 @@ Needed: A at the 95th percentile.
 
 | Number                         | Presses  | p50    | p95     | Max     | Event Timing          | Grade      |
 | ------------------------------ | -------- | ------ | ------- | ------- | --------------------- | ---------- |
-| 1. Typing in an editor         | 300      | 2.7 ms | 3.4 ms  | 4.7 ms  | none of 16 ms or over | **A**      |
-| 2. Starting an edit by typing  | 30       | 5.3 ms | 12.6 ms | 16.4 ms | p95 16 ms, max 16 ms  | **A**      |
-| 3. Moving on with Tab or Enter | 30       | 4.8 ms | 11.8 ms | 12.9 ms | none of 16 ms or over | **A**      |
-| 4. Saving the drafts           | 50 cells |        |         | 43.3 ms |                       | not graded |
+| 1. Typing in an editor         | 300      | 2.6 ms | 3.4 ms  | 4.2 ms  | none of 16 ms or over | **A**      |
+| 2. Starting an edit by typing  | 30       | 4.7 ms | 12.2 ms | 12.8 ms | p95 16 ms, max 16 ms  | **A**      |
+| 3. Moving on with Tab or Enter | 30       | 4.6 ms | 10.9 ms | 12.0 ms | none of 16 ms or over | **A**      |
+| 4. Saving the drafts           | 50 cells |        |         | 50.9 ms |                       | not graded |
 
 - Frames blocking the page for over 50 ms: 0.
 - A fast burst of typing and Tab over 20 cells lost 0 of them.
@@ -29,10 +29,10 @@ Needed: B at the 95th percentile.
 
 | Number                         | Presses  | p50     | p95     | Max      | Event Timing         | Grade      |
 | ------------------------------ | -------- | ------- | ------- | -------- | -------------------- | ---------- |
-| 1. Typing in an editor         | 300      | 12.9 ms | 17.7 ms | 43.8 ms  | p95 16 ms, max 48 ms | **B**      |
-| 2. Starting an edit by typing  | 30       | 17.7 ms | 29.2 ms | 42.7 ms  | p95 24 ms, max 40 ms | **B**      |
-| 3. Moving on with Tab or Enter | 30       | 24.9 ms | 31.7 ms | 34.6 ms  | p95 32 ms, max 32 ms | **B**      |
-| 4. Saving the drafts           | 50 cells |         |         | 251.1 ms |                      | not graded |
+| 1. Typing in an editor         | 300      | 11.7 ms | 15.1 ms | 24.7 ms  | p95 16 ms, max 24 ms | **A**      |
+| 2. Starting an edit by typing  | 30       | 17.6 ms | 23.6 ms | 24.1 ms  | p95 24 ms, max 24 ms | **B**      |
+| 3. Moving on with Tab or Enter | 30       | 22.7 ms | 29.2 ms | 34.5 ms  | p95 24 ms, max 32 ms | **B**      |
+| 4. Saving the drafts           | 50 cells |         |         | 301.4 ms |                      | not graded |
 
 - Frames blocking the page for over 50 ms: 0.
 - A fast burst of typing and Tab over 20 cells lost 0 of them.

@@ -10,9 +10,9 @@ Measured on the production build of the demo's `/orders` page in Chromium 159.0.
 
 | Measure                                                     | p95     | Mark                     |
 | ----------------------------------------------------------- | ------- | ------------------------ |
-| Moving without a panel: Down to the next frame (30 presses) | 15.2 ms | the grid's own cost      |
-| Following: Down to the panel showing the row (30 presses)   | 17.5 ms | at most 5 ms over moving |
-| Opening: a row's title to the panel showing it (11 clicks)  | 44.1 ms | at most 50 ms            |
+| Moving without a panel: Down to the next frame (30 presses) | 35.0 ms | the grid's own cost      |
+| Following: Down to the panel showing the row (30 presses)   | 34.5 ms | at most 5 ms over moving |
+| Opening: a row's title to the panel showing it (11 clicks)  | 43.3 ms | at most 50 ms            |
 
 - Frames blocking the page for over 50 ms while opening, following, expanding and resizing: 0 (mark: none).
 
@@ -20,8 +20,8 @@ Measured on the production build of the demo's `/orders` page in Chromium 159.0.
 
 | Measure                                                     | p95      | Mark                 |
 | ----------------------------------------------------------- | -------- | -------------------- |
-| Moving without a panel: Down to the next frame (30 presses) | 92.5 ms  | the grid's own cost  |
-| Following: Down to the panel showing the row (30 presses)   | 98.2 ms  | reported, not graded |
-| Opening: a row's title to the panel showing it (11 clicks)  | 251.0 ms | reported, not graded |
+| Moving without a panel: Down to the next frame (30 presses) | 316.7 ms | the grid's own cost  |
+| Following: Down to the panel showing the row (30 presses)   | 323.9 ms | reported, not graded |
+| Opening: a row's title to the panel showing it (11 clicks)  | 253.1 ms | reported, not graded |
 
-- Frames blocking the page for over 50 ms while opening, following, expanding and resizing: 86, the longest 223 ms.
+- Frames blocking the page for over 50 ms while opening, following, expanding and resizing: 100, the longest 234 ms.

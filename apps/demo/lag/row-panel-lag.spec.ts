@@ -31,6 +31,7 @@ interface PanelLag {
   typingFrom: number | null;
   longFrames: number[];
   watching: boolean;
+  watched: [number, number][];
 }
 
 interface LagWindow {
@@ -67,6 +68,7 @@ function installCollector(): void {
     typingFrom: null,
     longFrames: [],
     watching: false,
+    watched: [],
   };
   Object.assign(window, { __panel: state });
   const timeToFrame = (started: number, into: number[]) => {
@@ -175,19 +177,28 @@ function installCollector(): void {
     // React renders a discrete input in a microtask queued earlier in this dispatch, so this one runs after it.
     queueMicrotask(() => state.typingWork.push(performance.now() - started));
   });
+  // The browser delivers a frame's entry late, so a frame counts by when it started, not when it arrives.
   new PerformanceObserver((list) => {
-    if (!state.watching) {
-      return;
-    }
     for (const entry of list.getEntries()) {
-      state.longFrames.push(Math.round(entry.duration));
+      const inWatch = state.watched.some(
+        ([from, to]) => entry.startTime >= from && entry.startTime < to,
+      );
+      if (inWatch) {
+        state.longFrames.push(Math.round(entry.duration));
+      }
     }
   }).observe({ type: "long-animation-frame" });
 }
 
 async function watch(page: Page, watching: boolean) {
   await page.evaluate((next) => {
-    (window as unknown as LagWindow).__panel.watching = next;
+    const state = (window as unknown as LagWindow).__panel;
+    state.watching = next;
+    if (next) {
+      state.watched.push([performance.now(), Infinity]);
+    } else {
+      state.watched[state.watched.length - 1][1] = performance.now();
+    }
   }, watching);
 }
 

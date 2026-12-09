@@ -17,9 +17,9 @@ The demo's [`/features`](https://query-grid.vercel.app/features) route walks thr
 
 - **Row data: client and server.** A client grid works in the browser; a server grid calls your functions one page at a time.
 - **Grid state and saved views.** The grid's state lives in the URL, and views can be saved or preset in the def.
-- **CSV export.** Downloads the whole filtered result as a CSV file.
 - **Localisation and RTL.** All text comes from one replaceable catalogue, and the grid mirrors on right-to-left pages.
 - **Theming.** Styled by UI SDK design tokens, with stable `qg-` classes for anything more.
+- **CSV export.** Downloads the whole filtered result as a CSV file.
 
 **Rows**
 
@@ -33,7 +33,7 @@ The demo's [`/features`](https://query-grid.vercel.app/features) route walks thr
 - **Column definitions.** One plain-data def sets the fields, their types and what each field can do.
 - **Column sizing, moving and pinning.** Users resize, reorder, hide and pin columns; the layout is saved in the browser and applied by an inline script before the first paint.
 - **Column menu.** Each header has a menu to sort, filter, group, pin or hide that column.
-- **Cell rendering and tooltips.** Values are formatted for the user's locale, can use custom renderers, and show in full in a tooltip when cut off.
+- **Cell rendering and tooltips.** Values are formatted for the user's locale and show in full in a tooltip when cut off.
 
 **Query: sorting, filtering, search and grouping**
 
@@ -50,9 +50,10 @@ The demo's [`/features`](https://query-grid.vercel.app/features) route walks thr
 **Components**
 
 - **Layouts (table, list, board).** The same query shows as a table, a list or a board.
-- **Header components.** TODO
 - **Filter UI.** Filters show as a pill bar or a sidebar, with a control suited to each type.
+- **Header components.** TODO
 - **Context menu.** A row's actions open from a right click or the menu key.
+- **Custom renderers.** A cell, a card or the row panel's body can be the application's own component.
 
 ## Planned
 

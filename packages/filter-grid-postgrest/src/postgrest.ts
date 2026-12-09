@@ -13,7 +13,6 @@ import {
   type BucketOrder,
   type Condition,
   type CountQuery,
-  type ExportQuery,
   type GroupsQuery,
   type LaneCountsQuery,
   type LaneRowsQuery,
@@ -228,14 +227,6 @@ export function printRowsRead(
   rows: RowsQuery,
 ): PostgrestRead {
   return printOrderedRead(def, rows, rows.limit + 1);
-}
-
-// An export reads every row in one request, which the Data API's maximum rows of 10,000 allows at the ceiling.
-export function printExportRead(
-  def: BaseGridDef,
-  exported: ExportQuery,
-): PostgrestRead {
-  return printOrderedRead(def, exported.rows, exported.rows.limit);
 }
 
 const LANE_ROWS = "rows";

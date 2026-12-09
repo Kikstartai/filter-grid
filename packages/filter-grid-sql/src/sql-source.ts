@@ -1,5 +1,4 @@
 import {
-  buildExportQuery,
   buildGroupsQuery,
   buildLaneCountsQuery,
   buildLaneRowsQuery,
@@ -8,7 +7,6 @@ import {
   buildRowsQuery,
   buildTotalsQuery,
   DEFAULT_EDIT_LIMIT,
-  encodeCsv,
   getField,
   getReorderField,
   isCombineOr,
@@ -24,7 +22,6 @@ import {
   toPageResult,
   toDatabaseProblem,
   toTotalResults,
-  validateExportCount,
   type CellEdit,
   type FieldOption,
   type GridFunctions,
@@ -45,8 +42,6 @@ import {
 
 import {
   buildCountSql,
-  printExportCountSql,
-  printExportSql,
   printGroupSql,
   groupLaneRows,
   printLaneCountsSql,
@@ -237,7 +232,6 @@ export interface SqlEditOptions {
 export interface SqlSourceOptions {
   edit?: SqlEditOptions;
   lookups?: Record<string, SqlLookup>;
-  exportCeiling?: number;
 }
 
 function withDatabaseProblem(execute: SqlExecutor): SqlExecutor {
@@ -313,35 +307,11 @@ async function saveSqlEdits(
   return readEditResult(result);
 }
 
-async function exportCsv(
-  def: SqlGridDef,
-  execute: SqlExecutor,
-  query: QueryState,
-  columns: string[] | null,
-  signal: AbortSignal,
-  ceiling?: number,
-): Promise<string> {
-  const exported = buildExportQuery(def, query, columns, ceiling);
-  const [counted] = await execute<{ count: number }>(
-    printExportCountSql(def, exported),
-    signal,
-  );
-  const refused = validateExportCount(exported, Number(counted.count));
-  if (refused) {
-    throw refused;
-  }
-  const rows = await execute<GridRow>(
-    printExportSql(def, exported, isCombineOr(query)),
-    signal,
-  );
-  return encodeCsv(exported.fields, rows);
-}
-
 // The application's executor runs each statement; the grid's functions read through it and never write, unless the application passes edit.
 export function createSqlSource(
   def: SqlGridDef,
   given: SqlExecutor,
-  { edit, lookups = {}, exportCeiling }: SqlSourceOptions = {},
+  { edit, lookups = {} }: SqlSourceOptions = {},
 ): GridFunctions {
   const problem = validateGridDef(def);
   if (problem) {
@@ -373,8 +343,6 @@ export function createSqlSource(
     options: (field, search, signal) =>
       listGridOptions(def, execute, field, search, lookups, signal),
     groups: (query, signal) => listGridGroups(def, execute, query, signal),
-    export: ({ columns, ...query }, signal) =>
-      exportCsv(def, execute, query, columns, signal, exportCeiling),
     ...(edit
       ? { saveEdits: (edits) => saveSqlEdits(def, execute, edit, edits) }
       : {}),

@@ -1,6 +1,5 @@
 import {
   buildCountQuery,
-  buildExportQuery,
   buildGroupsQuery,
   buildLaneCountsQuery,
   buildLaneRowsQuery,
@@ -9,7 +8,6 @@ import {
   buildRowsQuery,
   buildTotalsQuery,
   DEFAULT_EDIT_LIMIT,
-  encodeCsv,
   getField,
   normalizeCellEdits,
   normalizeMoveWrites,
@@ -25,7 +23,6 @@ import {
   toProblem,
   toDatabaseProblem,
   toTotalResults,
-  validateExportCount,
   ZERO,
   type BaseGridDef,
   type CellEdit,
@@ -52,7 +49,6 @@ import {
   column,
   printBlankGroupRead,
   printCountRead,
-  printExportRead,
   printGroupRead,
   printLaneCountsRead,
   printLaneRowsRead,
@@ -133,7 +129,6 @@ export interface PostgrestTransitions {
 
 export interface PostgrestSourceOptions {
   relation: string;
-  exportCeiling?: number;
   changeLane?: { rpc: string };
   reorderRow?: { rpc: string };
   saveEdits?: { rpc: string; editLimit?: number };
@@ -392,33 +387,6 @@ export function createPostgrestSource(
     );
   };
 
-  const exportCsv = async (
-    query: QueryState,
-    columns: string[] | null,
-    signal: AbortSignal,
-  ): Promise<string> => {
-    const exported = buildExportQuery(
-      def,
-      query,
-      columns,
-      options.exportCeiling,
-    );
-    const counted = await read(
-      printCountRead(def, exported.count),
-      signal,
-      "exact",
-    );
-    const refused = validateExportCount(exported, counted.count ?? 0);
-    if (refused) {
-      throw refused;
-    }
-    const response = await read<GridRow[]>(
-      printExportRead(def, exported),
-      signal,
-    );
-    return encodeCsv(exported.fields, response.data ?? []);
-  };
-
   const lane = options.changeLane;
   const { lanes } = options;
   const laneField = def.laneField;
@@ -494,8 +462,6 @@ export function createPostgrestSource(
       : {}),
     ...((def.totalFields ?? []).length > 0 ? { totals } : {}),
     groups,
-    export: ({ columns, ...query }, signal) =>
-      exportCsv(query, columns, signal),
     ...(lane !== undefined && laneField !== undefined
       ? {
           changeLane: (writes: MoveWrite[]) => move(lane, writes),

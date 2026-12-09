@@ -425,36 +425,12 @@ describe("the source", () => {
     ).toEqual([moved]);
   });
 
-  test("an export is one count and one read: a capped count refuses it before any row is read", async () => {
-    const all = Array.from({ length: 6 }, (_, at) => ({
-      id: at + 1,
-      name: `n${at}`,
-    }));
-    const { client, calls } = createFakeClient((call) => ({
-      data: all.slice(0, call.limit),
-      error: null,
-      count: all.length,
-    }));
+  test("supplies no export, which is the application's own function", () => {
+    const { client } = createFakeClient(() => ({ data: [], error: null }));
     const source = createPostgrestSource(DEF, client, {
       relation: "conformance_rows",
-      exportCeiling: 5,
     });
-    await expect(
-      source.export?.({ ...query({}), columns: ["name"] }, signal),
-    ).rejects.toMatchObject({ code: "export_too_large", params: { limit: 5 } });
-    expect(calls).toHaveLength(1);
-    expect(calls[0].limit).toBe(0);
-    const exact = createPostgrestSource(DEF, client, {
-      relation: "conformance_rows",
-      exportCeiling: 6,
-    });
-    const csv = await exact.export?.(
-      { ...query({}), columns: ["name"] },
-      signal,
-    );
-    expect(String(csv).trimEnd().split("\r\n")).toHaveLength(7);
-    expect(calls).toHaveLength(3);
-    expect(calls[2].limit).toBe(6);
+    expect(source.export).toBeUndefined();
   });
 
   test("an option lookup reads the known values in one read, a typed text past the minimum length, or the first options, in label order", async () => {

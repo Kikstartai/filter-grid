@@ -83,7 +83,7 @@ describe("the functions", () => {
     const { execute } = recordingExecutor([]);
     const bare = createSqlSource({ ...TEST_DEF, totalFields: [] }, execute);
     expect(bare.totals).toBeUndefined();
-    expect(bare.export).toBeFunction();
+    expect(bare.export).toBeUndefined();
     expect(bare.options).toBeFunction();
     expect(bare.saveEdits).toBeUndefined();
     expect(bare.changeLane).toBeUndefined();

@@ -17,7 +17,6 @@ import {
   type CompareOp,
   type Condition,
   type CountQuery,
-  type ExportQuery,
   type FieldType,
   type GridRow,
   type GroupsQuery,
@@ -377,15 +376,6 @@ export function printRowsSql(
   return printOrderedSql(def, rows, matchAny, rows.limit + 1);
 }
 
-// An export reads every row in one statement, after its count proved them within the ceiling.
-export function printExportSql(
-  def: SqlGridDef,
-  exported: ExportQuery,
-  matchAny = false,
-): SqlQuery {
-  return printOrderedSql(def, exported.rows, matchAny, exported.rows.limit);
-}
-
 export function buildPageSql(
   def: SqlGridDef,
   query: QueryState,
@@ -412,19 +402,6 @@ export function printCountSql(def: SqlGridDef, count: CountQuery): SqlQuery {
   const where = printWhere(def, count.where, params);
   return {
     text: `SELECT count(*)::float8 AS count FROM ${from(def)}${where}`,
-    values: params.values,
-  };
-}
-
-// An export counts one row past its limit, enough to know it is too large without counting every row.
-export function printExportCountSql(
-  def: SqlGridDef,
-  exported: ExportQuery,
-): SqlQuery {
-  const params = new Params();
-  const where = printWhere(def, exported.count.where, params);
-  return {
-    text: `SELECT count(*)::float8 AS count FROM (SELECT 1 FROM ${from(def)}${where} LIMIT ${exported.rows.limit + 1}) bounded`,
     values: params.values,
   };
 }

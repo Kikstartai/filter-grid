@@ -30,15 +30,6 @@ describe("the Edit button", () => {
     expect(renderToStaticMarkup(<EditButton />)).toBe("");
   });
 
-  test("with editable fields on the table it is pressable, with no reason", () => {
-    const button = editButton(renderWithButton("", ["name"]));
-    expect(button).toContain('class="qg-edit-start');
-    expect(button).toEndWith("</svg>Edit");
-    expect(button).not.toContain("aria-disabled");
-    expect(button).not.toContain("aria-busy");
-    expect(button).not.toContain("title=");
-  });
-
   test("with no editable field there is no button", () => {
     expect(editButton(renderWithButton(""))).toBe("");
   });

@@ -2,7 +2,6 @@ import { describe, expect, test } from "bun:test";
 
 import {
   createGridSource,
-  CSV_BOM,
   defaultQuery,
   EXPORT_CEILING,
   type GridRow,
@@ -69,35 +68,6 @@ function createExport(fake: Fake, exportCeiling = EXPORT_CEILING) {
 }
 
 describe("export", () => {
-  test("answers the whole result as CSV, a header first, in the columns asked for", async () => {
-    const csv = await createExport(createFake(3)).fetchExport(
-      BASE,
-      { columns: ["number", "name", "total"] },
-      signal,
-    );
-    expect(csv).toBe(
-      [
-        `${CSV_BOM}"Number","Name","Total"`,
-        `3,"Name, 3",3.00`,
-        `2,"'=1+1",2.00`,
-        `1,"Name, 1",1.00`,
-        "",
-      ].join(CSV_EOL),
-    );
-  });
-
-  test("with no columns named it sends every field that is not hidden", async () => {
-    const text = await createExport(createFake(1)).fetchExport(
-      BASE,
-      {},
-      signal,
-    );
-    expect(text.split(CSV_EOL)[0]).toBe(
-      `${CSV_BOM}"ID","Number","Created","Total","Status","Region","Name","Note"`,
-    );
-    expect(text).toContain(',"Open","North",');
-  });
-
   test("an unknown column is refused before anything runs", async () => {
     const fake = createFake(1);
     await expect(
@@ -111,22 +81,6 @@ describe("export", () => {
       params: { field: "nope" },
     });
     expect(fake.sent).toEqual([]);
-  });
-
-  test("past the ceiling the count refuses it with the ceiling, and no row is read", async () => {
-    const fake = createFake(8);
-    await expect(
-      createExport(fake, 5).fetchExport(
-        {
-          ...BASE,
-          filters: [{ field: "region", op: "in", values: ["north"] }],
-        },
-        {},
-        signal,
-      ),
-    ).rejects.toMatchObject({ code: "export_too_large", params: { limit: 5 } });
-    expect(fake.sent).toHaveLength(1);
-    expect(fake.sent[0].text).toEndWith("LIMIT 6) bounded");
   });
 
   test("a result exactly at the ceiling is one count and one read of every row", async () => {

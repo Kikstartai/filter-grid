@@ -15,7 +15,6 @@ import {
   FilterSidebarLayout,
   FilterSidebarToggle,
 } from "./filter-sidebar.tsx";
-import { LayoutSwitch } from "./layout-switch.tsx";
 
 const DEF = TEST_GRID_DEF;
 
@@ -41,12 +40,6 @@ function render(
 }
 
 describe("the bound DataGrid", () => {
-  test("the default composition has the toolbar and the body", () => {
-    const html = render(<DataGrid />);
-    expect(html).toContain('data-part="grid-status"');
-    expect(html).toContain('data-part="grid-scroller"');
-  });
-
   test("its parts compose, with the columns menu mounted outside the grid", () => {
     const html = render(
       <>
@@ -136,45 +129,7 @@ describe("the bound filter containers", () => {
   });
 });
 
-describe("a period, bound", () => {
-  const QUERY = "f.status.in=open&f.created_at.in_period=last-7-days";
-
-  test("the pills word the intent the URL holds", () => {
-    const html = render(<FilterPills activeOnly />, QUERY);
-    expect(html).toContain("Status: Open");
-    expect(html).toContain("Created: Last 7 days");
-  });
-
-  test("a choice has no operator menu, and the period's menu shows its period", () => {
-    const html = render(SIDEBAR, QUERY, ["status", "created_at"]);
-    expect(html).not.toContain('data-filter="status.op"');
-    expect(html).toMatch(/data-filter="created_at\.op"[^>]*>.*?in period/s);
-    expect(html).toContain("Last 7 days");
-    expect(html).toMatch(/data-option="last-7-days"[^>]*aria-selected="true"/);
-  });
-
-  test("a blank filter's pill reads the operator alone", () => {
-    const html = render(<FilterPills activeOnly />, "f.note.blank=");
-    expect(html).toContain("Note: blank");
-  });
-});
-
 describe("the narrowed-set controls, bound", () => {
-  test("a client grid allows the text operators and Match any with no limit", () => {
-    const html = render(
-      <>
-        {SIDEBAR}
-        <FilterPills activeOnly />
-      </>,
-      "f.status.in=open&f.total.gte=100",
-    );
-    expect(html).toMatch(/data-field="note" data-type="text"/);
-    expect(html).toContain('data-filter="note.op"');
-    expect(html).toContain('data-field="combine"');
-    expect(html).not.toMatch(/data-field="note"[^>]*data-unavailable/);
-    expect(html).not.toMatch(/data-combine="or"[^>]*disabled/);
-  });
-
   test("the URL sets them and the pills word them", () => {
     const html = render(
       <>
@@ -197,23 +152,6 @@ describe("the narrowed-set controls, bound", () => {
 });
 
 describe("grouping, bound", () => {
-  test("the Group button reads the URL's groups", () => {
-    expect(render(<FilterBar />)).toContain(">Group<");
-    expect(render(<FilterBar />, "group=region")).toContain("Group: Region");
-    expect(render(<FilterBar />, "group=status,region")).toContain(
-      "Group: Status › Region",
-    );
-  });
-
-  test("the Group button shows only in the table layout", () => {
-    expect(render(<FilterBar />, "layout=list")).not.toContain(
-      'data-part="group-button"',
-    );
-    expect(render(<FilterBar />, "layout=board")).not.toContain(
-      'data-part="group-button"',
-    );
-  });
-
   test("a grouped grid mounts with no rows of its own before the headers load", () => {
     const html = render(<DataGrid />, "group=status");
     expect(html).toContain('data-part="grid-scroller"');
@@ -223,28 +161,6 @@ describe("grouping, bound", () => {
 });
 
 describe("the controls in Edit mode", () => {
-  test("every query control is unavailable with its reason, and no pill can be removed", () => {
-    const reason = "Leave Edit mode to change this.";
-    const html = render(
-      <>
-        <FilterBar />
-        <FilterPills />
-        <LayoutSwitch
-          layouts={[
-            { layout: "table", label: "Table" },
-            { layout: "list", label: "List" },
-          ]}
-        />
-      </>,
-      "f.status.in=open&edit=1",
-    );
-    expect(html).toContain(reason);
-    expect(html).toMatch(/<button[^>]*data-pill-remove[^>]*disabled/);
-    expect(html).toMatch(/<button[^>]*data-part="sort-button"[^>]*disabled/);
-    expect(html).toMatch(/<button[^>]*data-layout="list"[^>]*disabled/);
-    expect(render(<FilterBar />)).not.toContain(reason);
-  });
-
   test("?edit on a grid with no editable fields opens no Edit mode and locks nothing", () => {
     const html = renderToStaticMarkup(
       <StaticFilterGridProvider

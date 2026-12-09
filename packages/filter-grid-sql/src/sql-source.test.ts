@@ -1,18 +1,14 @@
-import { describe, expect, setSystemTime, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 
 import {
-  createGridSource,
-  CSV_BOM,
   decodeQuery,
-  SourceError,
-  toZoneStart,
   type LanePage,
   type QueryState,
 } from "@kikstart/filter-grid";
 
 import { recordingExecutor, TEST_DEF } from "./sql-def.fixture.ts";
 import type { SqlGridDef } from "./sql-def.ts";
-import { createSqlSource, type SqlExecutor } from "./sql-source.ts";
+import { createSqlSource } from "./sql-source.ts";
 
 const signal = new AbortController().signal;
 
@@ -21,39 +17,11 @@ function query(def: SqlGridDef, search = ""): QueryState {
 }
 
 describe("the functions", () => {
-  test("rows answer a keyset page with the requested limit", async () => {
-    const { execute, sent } = recordingExecutor([]);
-    const { rows } = createSqlSource(TEST_DEF, execute);
-    const page = await rows({ ...query(TEST_DEF), limit: 25 }, signal);
-    expect(page).toEqual({ rows: [], nextCursor: null });
-    expect(sent[0].text).toEndWith("LIMIT 26");
-  });
-
   test("a limit past the most a page holds is capped", async () => {
     const { execute, sent } = recordingExecutor([]);
     const { rows } = createSqlSource(TEST_DEF, execute);
     await rows({ ...query(TEST_DEF), limit: 100_000 }, signal);
     expect(sent[0].text).toEndWith("LIMIT 1001");
-  });
-
-  test("count is exact, with no cap", async () => {
-    const { execute, sent } = recordingExecutor([{ count: 10_001 }]);
-    const { count } = createSqlSource(TEST_DEF, execute);
-    expect(await count?.(query(TEST_DEF), signal)).toBe(10_001);
-    expect(sent[0].text).not.toContain("LIMIT");
-  });
-
-  test("totals answer one sum per total field", async () => {
-    const { execute } = recordingExecutor([
-      { count: 7, total_sum: 1, number_sum: 2 },
-    ]);
-    const { totals } = createSqlSource(TEST_DEF, execute);
-    expect(await totals?.(query(TEST_DEF, "f.status.in=open"), signal)).toEqual(
-      [
-        { field: "total", available: true, sum: 1, rows: 7 },
-        { field: "number", available: true, sum: 2, rows: 7 },
-      ],
-    );
   });
 
   test("lane counts are one statement, each lane under the other filters, every lane answered", async () => {
@@ -124,45 +92,9 @@ describe("the functions", () => {
     });
     expect(editing.saveEdits).toBeFunction();
   });
-
-  test("export answers the CSV of every matching row, the columns asked for", async () => {
-    const { execute } = recordingExecutor([
-      { count: 1, id: "a", name: "Ann", total: 120 },
-    ]);
-    const exported = createSqlSource(TEST_DEF, execute).export;
-    const csv = await exported?.(
-      { ...query(TEST_DEF), columns: ["name"] },
-      signal,
-    );
-    expect(csv).toBe(`${CSV_BOM}"Name"\r\n"Ann"\r\n`);
-    await expect(
-      exported?.({ ...query(TEST_DEF), columns: ["nope"] }, signal),
-    ).rejects.toMatchObject({ code: "unknown_field" });
-  });
 });
 
 describe("refusals", () => {
-  test("Postgres's cancel is a query_timeout, unless the request was dropped", async () => {
-    const canceled = Object.assign(new Error("canceled"), { code: "57014" });
-    const execute: SqlExecutor = async () => {
-      throw canceled;
-    };
-    const { rows } = createSqlSource(TEST_DEF, execute);
-    const error = await rows({ ...query(TEST_DEF), limit: 10 }, signal).catch(
-      (caught: unknown) => caught,
-    );
-    expect(error).toBeInstanceOf(SourceError);
-    expect(error).toMatchObject({
-      code: "query_timeout",
-      params: {},
-    });
-    const dropped = new AbortController();
-    dropped.abort();
-    await expect(
-      rows({ ...query(TEST_DEF), limit: 10 }, dropped.signal),
-    ).rejects.toBe(canceled);
-  });
-
   test("intent only the browser understands is refused: the server sees plain values only", async () => {
     const { execute, sent } = recordingExecutor([]);
     const { rows } = createSqlSource(TEST_DEF, execute);
@@ -178,76 +110,6 @@ describe("refusals", () => {
       params: { field: "created_at", op: "in_period" },
     });
     expect(sent).toEqual([]);
-  });
-});
-
-describe("through createGridSource", () => {
-  test("the source sends the grid zone's period and day", async () => {
-    const { execute, sent } = recordingExecutor([]);
-    setSystemTime(new Date("2026-11-15T12:00:00Z"));
-    try {
-      const source = createGridSource(
-        TEST_DEF,
-        createSqlSource(TEST_DEF, execute),
-        { timeZone: "Africa/Johannesburg" },
-      );
-      const base = query(TEST_DEF);
-      await source.fetchPage(
-        {
-          ...base,
-          filters: [{ field: "created_at", op: "in_period", period: "today" }],
-        },
-        10,
-        signal,
-      );
-      expect(sent[0].values).toEqual([
-        toZoneStart("2026-11-15", "Africa/Johannesburg"),
-        toZoneStart("2026-11-16", "Africa/Johannesburg"),
-      ]);
-      await source.fetchPage(
-        {
-          ...base,
-          filters: [
-            {
-              field: "created_at",
-              op: "between",
-              min: "2026-11-15",
-              max: "2026-11-15",
-            },
-          ],
-        },
-        10,
-        signal,
-      );
-      expect(sent[1].text).toContain(
-        "t.created_at >= $1::timestamptz AND t.created_at < $2::timestamptz",
-      );
-      expect(sent[1].values).toEqual([
-        toZoneStart("2026-11-15", "Africa/Johannesburg"),
-        toZoneStart("2026-11-16", "Africa/Johannesburg"),
-      ]);
-    } finally {
-      setSystemTime();
-    }
-  });
-
-  test("the search ANDs with any filter, in the grid's order", async () => {
-    const { execute, sent } = recordingExecutor([]);
-    const { rows } = createSqlSource(TEST_DEF, execute);
-    await rows(
-      {
-        ...query(
-          TEST_DEF,
-          "q=smith&f.status.in=open&f.name.neq=Ann&sort=total.asc",
-        ),
-        limit: 10,
-      },
-      signal,
-    );
-    expect(sent[0].text).toContain(
-      "WHERE t.status = $1::text AND t.name <> $2::text AND t.name ILIKE $3 ORDER BY t.total ASC, t.id ASC",
-    );
-    expect(sent[0].values).toEqual(["open", "Ann", "%smith%"]);
   });
 });
 

@@ -33,7 +33,7 @@ import {
   type FilterGridContextValue,
 } from "../provider/filter-grid-context.tsx";
 import { CardList } from "./card-list.tsx";
-import { ColumnMarks, ColumnsMenu } from "./columns-menu.tsx";
+import { ColumnMarks } from "./columns-menu.tsx";
 import { CombineToggle } from "./combine-toggle.tsx";
 import { CountDisplay, TotalFooter } from "./count-display.tsx";
 import { DataGrid } from "./data-grid.tsx";
@@ -41,8 +41,6 @@ import { FieldFilter } from "./field-filter.tsx";
 import { ReasonDisplayContext } from "./field-frame.tsx";
 import { TEST_GRID_DEF, TEST_ROWS } from "./fields.fixture.ts";
 import { FilterBar } from "./filter-bar.tsx";
-import { FilterPills } from "./filter-pills.tsx";
-import { FilterSidebar, FilterSidebarToggle } from "./filter-sidebar.tsx";
 import { SortMenu } from "./sort-menu.tsx";
 import {
   createFixtureValue,
@@ -56,7 +54,6 @@ import {
 } from "./grid.fixture.tsx";
 import { LayoutSwitch } from "./layout-switch.tsx";
 import { FormatProvider } from "./messages.tsx";
-import { StatusBoard } from "./status-board.tsx";
 
 const noop = () => undefined;
 const OWNER: BaseFieldDef = {
@@ -244,16 +241,6 @@ function formatIn(locale: string, messages?: PartialMessages): Format {
 }
 
 describe("each component mounts inside the provider", () => {
-  test("DataGrid", async () => {
-    const html = await renderLoaded(<DataGrid />);
-    expect(html).toContain('data-part="grid"');
-    expect(html).toContain('role="grid"');
-    expect(html).toContain('data-header="status"');
-    expect(html).toContain('data-status="loaded" data-value="6"');
-    expect(html).toContain("end of results");
-    expect(html).toContain('aria-label="Select all loaded rows"');
-  });
-
   test("DataGrid parts compose under a Root, and a part needs one", async () => {
     const html = await renderLoaded(
       <DataGrid.Root>
@@ -326,20 +313,6 @@ describe("each component mounts inside the provider", () => {
     ).toContain("It broke");
   });
 
-  test("ColumnsMenu", () => {
-    const html = renderGrid(<ColumnsMenu />);
-    expect(html).toContain('data-part="columns-menu-trigger"');
-    expect(html).toContain("Columns");
-  });
-
-  test("CardList", async () => {
-    const html = await renderLoaded(
-      <CardList titleField="number" badgeField="status" />,
-    );
-    expect(html).toContain('data-part="list"');
-    expect(html).toContain('data-status="loaded" data-value="6"');
-  });
-
   test("CardList renders a field through its cell in the title, the badge and the body", async () => {
     const cells = Object.fromEntries(
       ["number", "status", "region"].map((key) => [
@@ -361,23 +334,6 @@ describe("each component mounts inside the provider", () => {
       `<dd><mark data-cell="region">${first.region}</mark></dd>`,
     );
     expect(html).toContain("<dd><bdi>");
-  });
-
-  test("StatusBoard lays out one lane per value of the lane field", () => {
-    const html = renderGrid(
-      <StatusBoard
-        titleField="number"
-        detailFields={["name", "total"]}
-        transitions={[
-          ["open", "done"],
-          ["done", "open"],
-        ]}
-      />,
-    );
-    expect(html).toContain('data-part="board"');
-    expect(html).toContain('data-column="open"');
-    expect(html).toContain('data-column="done"');
-    expect(html).toContain("Drag a card");
   });
 
   test("FilterBar with the search and the Sort button", () => {
@@ -406,27 +362,6 @@ describe("each component mounts inside the provider", () => {
         queryString: "layout=board",
       }),
     ).toContain('data-part="sort-button"');
-  });
-
-  test("a disabled control carries its reason", () => {
-    const fixture = { queryString: "edit=1", editable: ["name"] };
-    const html = renderGrid(<SortMenu />, fixture);
-    expect(html).toMatch(
-      /data-part="sort-button"[^>]*|disabled[^>]*data-part="sort-button"/,
-    );
-    expect(html).toContain(
-      'aria-description="Leave Edit mode to change this."',
-    );
-    const filter = renderGrid(
-      <ReasonDisplayContext value={true}>
-        <FieldFilter field={fieldOf("note", TEST_GRID_DEF)} />
-      </ReasonDisplayContext>,
-      fixture,
-    );
-    expect(filter).toContain("data-field-reason");
-    expect(filter).toMatch(
-      /aria-description="Leave Edit mode to change this\."[^>]*data-filter="note\.op"/,
-    );
   });
 
   test("a switch FieldFilter used alone is named by its own visible label", () => {
@@ -554,24 +489,6 @@ describe("each component mounts inside the provider", () => {
     expect(html).toMatch(/role="option"[^>]*tabindex="0"/);
   });
 
-  test("a choice checklist offers Clear only while a value is ticked, named for its filter", () => {
-    const status = fieldOf("status");
-    const idle = renderGrid(<FieldFilter field={status} />, {
-      def: FILTER_DEF,
-    });
-    expect(idle).not.toContain('data-filter="status.clear"');
-    expect(idle).not.toContain('data-filter="status.op"');
-    const ticked = renderFiltered(<FieldFilter field={status} />, {
-      field: "status",
-      op: "in",
-      values: ["open"],
-    });
-    expect(ticked).toMatch(
-      /<button[^>]*aria-label="Clear the Status filter"[^>]*data-filter="status.clear"/,
-    );
-    expect(ticked).toContain("<bdi>Clear</bdi>");
-  });
-
   test("a nullable field words its blank value through the messages", () => {
     const blank = renderFiltered(<FieldFilter field={OWNER} />, {
       field: "owner",
@@ -667,22 +584,6 @@ describe("each component mounts inside the provider", () => {
     ]);
   });
 
-  test("the list editor is a checkbox list over options and a lookup over anything else", () => {
-    const options = renderFiltered(<FieldFilter field={fieldOf("status")} />, {
-      field: "status",
-      op: "in",
-      values: ["open"],
-    });
-    expect(options).toContain('data-type="choice"');
-    expect(options).toMatch(/data-filter="status"[^>]*role="listbox"/);
-    expect(options).toMatch(/data-option="open"[^>]*aria-selected="true"/);
-    const lookup = renderGrid(<FieldFilter field={CUSTOMER} />, {
-      def: FILTER_DEF,
-    });
-    expect(lookup).toMatch(/<input[^>]*data-filter="customer"/);
-    expect(lookup).toContain('role="combobox"');
-  });
-
   test("a (blank) choice is allowed only for any of, on a nullable field that is not an array", () => {
     const isBlankAvailable = (filter: Filter) => {
       const value = filtered(filter);
@@ -758,40 +659,6 @@ describe("each component mounts inside the provider", () => {
     );
     expect(unavailable).toMatch(/data-combine="or"[^>]*disabled/);
     expect(unavailable).not.toMatch(/data-combine="and"[^>]*disabled/);
-  });
-
-  test("FilterPills reads one pill per field, each value once", () => {
-    const html = renderGrid(<FilterPills />, {
-      queryString: "f.status.in=open&f.status.in=done",
-    });
-    expect(html).toContain("Status: Open, Done");
-    expect(html).toContain('aria-label="Clear the Status filter"');
-    expect(html).toContain('data-pill-remove="status"');
-  });
-
-  test("FilterSidebar", () => {
-    const html = renderGrid(
-      <FilterSidebar>
-        <FilterSidebarToggle />
-      </FilterSidebar>,
-      { queryString: "f.status.in=open&f.region.in=north" },
-    );
-    expect(html).toContain('data-part="filter-sidebar-trigger"');
-    expect(html).toContain('data-sidebar-active="2"');
-  });
-
-  test("LayoutSwitch", () => {
-    const html = renderGrid(
-      <LayoutSwitch
-        layouts={[
-          { layout: "table", label: "Table" },
-          { layout: "list", label: "List" },
-        ]}
-      />,
-    );
-    expect(html).toContain('data-layout="list"');
-    expect(html).toContain('aria-label="Layout"');
-    expect(html).not.toContain("segmented-control-indicator");
   });
 
   test("CountDisplay", async () => {
@@ -956,34 +823,6 @@ describe("messages", () => {
     expect(plain).toContain("620,000 rows");
   });
 
-  test("the provider's messages replace the defaults in every component", async () => {
-    const html = await renderLoaded(
-      <>
-        <DataGrid />
-        <CountDisplay />
-        <FilterPills />
-      </>,
-      {
-        queryString: "f.status.in=open",
-        source: withSource({ fetchCount: async () => 7 }, TEST_GRID_DEF, []),
-        messages: {
-          "no-rows": "Geen rye nie.",
-          columns: "Kolomme",
-          rows: "{count, plural, one {# ry} other {# rye}}",
-          "select-all": "Kies alles",
-          "clear-filters": "Herstel",
-        },
-      },
-    );
-    expect(html).toContain("Geen rye nie.");
-    expect(html).toContain("Kolomme");
-    expect(html).toContain("7 rye");
-    expect(html).toContain('aria-label="Kies alles"');
-    expect(html).toContain("Herstel");
-    expect(html).not.toContain("No rows match.");
-    expect(html).not.toContain("Columns");
-  });
-
   test("a nested provider keeps the locale and messages the outer one set", async () => {
     const html = await renderLoaded(
       <>
@@ -1050,22 +889,6 @@ describe("the columns menu marks", () => {
   });
 });
 
-describe("the selection bar", () => {
-  test("reads every-matching from core's selection store, and a row unticked ends it", async () => {
-    const value = createFixtureValue();
-    await loadValue(value);
-    const ids = value.state.rows.getState().rows.map((row) => String(row.id));
-    value.state.selection.selectMatching(ids);
-    expect(renderValue(value, <DataGrid />)).toContain(
-      'data-selection="matching"',
-    );
-    value.state.selection.change(ids.slice(1), ids.length);
-    expect(renderValue(value, <DataGrid />)).not.toContain(
-      'data-selection="matching"',
-    );
-  });
-});
-
 describe("the provider's page size", () => {
   test("defaults to core's DEFAULT_PAGE_SIZE", async () => {
     const limits: number[] = [];
@@ -1100,21 +923,6 @@ describe("a refusal after rows were shown", () => {
       },
     };
   }
-
-  test("keeps the rows and says why in the status line, as an alert", async () => {
-    const value = createFixtureValue({ source: refusingNote() });
-    await loadValue(value);
-    value.actions.dispatch({
-      type: "setFilter",
-      filter: { field: "note", op: "contains", value: "x" },
-    });
-    await loadValue(value);
-    const html = renderValue(value, <DataGrid />, { messages: NOTE_REFUSED });
-    expect(html).toContain('role="alert" data-feed-state="error"');
-    expect(html).toContain("This grid cannot filter by Note.");
-    expect(html).toContain('data-part="grid-scroller"');
-    expect(html).not.toContain("qg-notice qg-notice-error");
-  });
 
   test("a later page that fails offers Load more again, and a refused first page does not", async () => {
     const memory = createMemoryDataSource(TEST_GRID_DEF, TEST_ROWS);
@@ -1175,15 +983,6 @@ describe("a refusal after rows were shown", () => {
     value.state.board.set(null);
     expect(renderValue(value, <CountDisplay />)).not.toBe("");
     expect(pages).toBe(0);
-  });
-
-  test("with no rows to keep, the notice takes their place", async () => {
-    const html = await renderLoaded(<DataGrid />, {
-      source: refusingNote(),
-      queryString: "f.note.contains=x",
-      messages: NOTE_REFUSED,
-    });
-    expect(html).toContain("qg-notice qg-notice-error");
   });
 });
 

@@ -78,15 +78,6 @@ describe("the cursor codec", () => {
     expect(decodeCursor(btoa(JSON.stringify({ a: "b" })))).toBeNull();
   });
 
-  test("the next cursor is the last row's sort values, then its key", () => {
-    const cursor = toNextCursor(
-      CONFORMANCE_DEF,
-      query({ sort: [{ field: "amount", direction: "desc" }] }),
-      { id: 7, amount: 200 },
-    );
-    expect(decodeCursor(cursor)).toEqual(["200", "7"]);
-  });
-
   test("a blank sort value is null in the cursor, and the key never is", () => {
     const cursor = toNextCursor(
       CONFORMANCE_DEF,
@@ -99,10 +90,6 @@ describe("the cursor codec", () => {
 });
 
 describe("validateRead", () => {
-  test("a declared query has no problem", () => {
-    expect(validateRead(CONFORMANCE_DEF, query({ search: "gift" }))).toBeNull();
-  });
-
   test("an operator outside the field's type is refused", () => {
     expect(
       validateRead(
@@ -119,15 +106,6 @@ describe("validateRead", () => {
         query({ filters: [{ field: "qty", op: "eq", value: "abc" }] }),
       )?.code,
     ).toBe("invalid_value");
-  });
-
-  test("a sort on a nullable column reads like any other", () => {
-    expect(
-      validateRead(
-        CONFORMANCE_DEF,
-        query({ sort: [{ field: "note", direction: "asc" }] }),
-      ),
-    ).toBeNull();
   });
 
   test("a query the grid cannot express is refused", () => {

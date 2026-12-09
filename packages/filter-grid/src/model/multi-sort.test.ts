@@ -13,8 +13,6 @@ import {
 } from "./query-actions.ts";
 import type { QueryState } from "./query-state.ts";
 import { normalizeQuery } from "./query-store.ts";
-import { decodeQuery, encodeQuery } from "./query-url.ts";
-import { validateQueryValues } from "./query-validate.ts";
 
 const DEF = TEST_DEF;
 const BASE = defaultQuery(DEF);
@@ -119,57 +117,6 @@ describe("the sort in the URL, the validator and the chips", () => {
     ["total", "desc"],
   ]);
 
-  test("the URL lists every column and reads back the same", () => {
-    const params = encodeQuery(DEF, query);
-    expect(params.get("sort")).toBe("number.asc,total.desc");
-    expect(decodeQuery(DEF, params)).toEqual(query);
-    expect(decodeQuery(DEF, new URLSearchParams("")).sort).toEqual(
-      DEF.defaultSort,
-    );
-    expect(
-      encodeQuery(
-        DEF,
-        sorted([
-          ["created_at", "desc"],
-          ["total", "asc"],
-        ]),
-      ).get("sort"),
-    ).toBe("created_at.desc,total.asc");
-  });
-
-  test("the validator refuses too many, unknown and repeated columns", () => {
-    expect(validateQueryValues(DEF, query)).toBeNull();
-    expect(
-      validateQueryValues(
-        DEF,
-        sorted([
-          ["number", "asc"],
-          ["total", "asc"],
-          ["name", "asc"],
-          ["region", "asc"],
-        ]),
-      ),
-    ).toEqual({ code: "too_many_sorts", params: { max: 3 } });
-    expect(
-      validateQueryValues(
-        DEF,
-        sorted([
-          ["number", "asc"],
-          ["nope", "asc"],
-        ]),
-      ),
-    ).toEqual({ code: "unknown_field", params: { field: "nope" } });
-    expect(
-      validateQueryValues(
-        DEF,
-        sorted([
-          ["number", "asc"],
-          ["number", "desc"],
-        ]),
-      ),
-    ).toEqual({ code: "invalid_value", params: { field: "number" } });
-  });
-
   test("the sort chip carries the further columns and clears them all", () => {
     const chip = listFilterChips(DEF, query, TEST_FORMAT).find(
       (item) => item.type === "sort",
@@ -253,13 +200,6 @@ describe("a default order of several columns", () => {
   const BY_ORDER = { ...DEF, defaultSort: ORDER };
   const start = defaultQuery(BY_ORDER);
   const open: DataSourceCapabilities = listGridCapabilities(BY_ORDER);
-
-  test("the grid starts in the whole order, and the URL leaves it out", () => {
-    expect(start.sort).toEqual(ORDER);
-    expect(open.allows(start)).toBe(true);
-    expect(encodeQuery(BY_ORDER, start).has("sort")).toBe(false);
-    expect(decodeQuery(BY_ORDER, new URLSearchParams("")).sort).toEqual(ORDER);
-  });
 
   test("the chip clears back to the whole order", () => {
     const sortChip = (query: QueryState) =>

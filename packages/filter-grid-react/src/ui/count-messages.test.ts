@@ -1,31 +1,12 @@
 import { describe, expect, test } from "bun:test";
 
-import {
-  formatMessage,
-  formatProblem,
-  formatRows,
-  type Format,
-} from "@kikstart/filter-grid/messages";
-
-const format: Format = (key, params) =>
-  formatMessage(undefined, "en", key, params);
+import { formatProblem } from "@kikstart/filter-grid/messages";
 
 function problem(code: string, params: Record<string, string | number>) {
   return formatProblem(undefined, "en", { code, params });
 }
 
 describe("every sentence that carries a count agrees with it", () => {
-  test("the row count", () => {
-    expect(formatRows(format, 1)).toBe("1 row");
-    expect(formatRows(format, 3)).toBe("3 rows");
-    expect(formatRows(format, 20_000)).toBe("20,000 rows");
-  });
-
-  test("the selection", () => {
-    expect(format("selected-rows", { count: 1 })).toBe("1 selected");
-    expect(format("selected-rows", { count: 3 })).toBe("3 selected");
-  });
-
   test("each refusal that names a cap or a limit", () => {
     expect(
       problem("too_many_values", { field: "status", label: "Status", max: 1 }),

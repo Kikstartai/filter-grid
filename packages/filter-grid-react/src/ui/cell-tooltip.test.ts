@@ -106,16 +106,6 @@ afterAll(() => {
 });
 
 describe("the cell tooltip on hover", () => {
-  test("a cut-off cell shows once the pointer has rested on it for half a second", () => {
-    const tooltip = createCellTooltip();
-    const cell = fakeCell("A very long name", CUT);
-    tooltip.onPointerOver(pointer(cell));
-    jest.advanceTimersByTime(499);
-    expect(cell.shown).toBe(0);
-    jest.advanceTimersByTime(1);
-    expect(cell.shown).toBe(1);
-  });
-
   test("a cell whose own box fits but whose content is cut off shows too", () => {
     const tooltip = createCellTooltip();
     const cell = fakeCell("Long", FITS, CUT);

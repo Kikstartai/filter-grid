@@ -288,6 +288,7 @@ test("customer picker", async ({ page }) => {
   const pill = pills(page).locator('[data-pill="customer_id"]');
   await expect(pill).toHaveText(/^Customer: [^,]+, [^,]+$/);
   await page.reload();
+  await expect(loaded(page)).toBeAttached();
   await expect(pill).toHaveText(/^Customer: [^,]+, [^,]+$/);
   const reopened = await openFilter(page, "customer_id");
   await expect(reopened.locator("[data-slot=combobox-chip]")).toHaveCount(2);

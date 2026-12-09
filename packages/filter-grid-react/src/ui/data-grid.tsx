@@ -875,6 +875,10 @@ const GROUP_CELL_STYLE = {
   alignItems: "center",
 };
 
+function toGroupIndent(depth: number): string {
+  return `calc(var(--ui-spacing) * ${2 + 6 * depth})`;
+}
+
 function GroupChevron({ expanded }: { expanded: boolean }) {
   if (expanded) {
     return <ChevronDownIcon />;
@@ -910,6 +914,7 @@ function GroupHeaderRow({ handle, item, start, group, layout }: GroupRowProps) {
           ...GROUP_COLUMN_STYLE,
           insetInlineStart: layout.lead,
           width: layout.groupWidth,
+          paddingInlineStart: toGroupIndent(group.depth),
         }}
       >
         <Button
@@ -1005,7 +1010,10 @@ function GroupMoreRow({
         className="qg-group-cell"
         role="gridcell"
         aria-colspan={layout.colspan}
-        style={GROUP_CELL_STYLE}
+        style={{
+          ...GROUP_CELL_STYLE,
+          paddingInlineStart: toGroupIndent(group.depth),
+        }}
       >
         <GroupMoreContent group={group} more={more} />
       </div>

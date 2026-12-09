@@ -617,21 +617,11 @@
   background: inherit;
 }
 
-:where(.qg-group-row[data-depth="1"], .qg-group-more[data-depth="1"])
-  :where(.qg-group-cell) {
-  padding-inline-start: calc(var(--ui-spacing) * 8);
-}
-
-:where(.qg-group-row[data-depth="2"], .qg-group-more[data-depth="2"])
-  :where(.qg-group-cell) {
-  padding-inline-start: calc(var(--ui-spacing) * 14);
-}
-
 :where(.qg-group-row[data-depth="1"]) {
   background: color-mix(in oklab, var(--ui-muted) 30%, var(--ui-background));
 }
 
-:where(.qg-group-row[data-depth="2"]) {
+:where(.qg-group-row:not([data-depth="0"], [data-depth="1"])) {
   background: color-mix(in oklab, var(--ui-muted) 15%, var(--ui-background));
 }
 

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "inputs": ["$TURBO_DEFAULT$", ".env*"],
+      "outputs": [".next/**", "!.next/cache/**"],
+      "env": [
+        "FILTER_GRID_DATABASE_URL",
+        "NEXT_PUBLIC_FILTER_GRID_DATA_API_URL",
+        "FILTER_GRID_JWT_PRIVATE_KEY"
+      ]
+    },
+    "test": {
+      "inputs": ["$TURBO_DEFAULT$", ".env*"],
+      "env": ["FC_RUNS", "FILTER_GRID_DATABASE_URL"]
+    }
+  }
+}

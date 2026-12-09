@@ -12,3 +12,4 @@ test-results/
 playwright-report/
 packages/*/LICENSE
 .claude/skills/
+.turbo

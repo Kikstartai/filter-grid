@@ -14,7 +14,7 @@ One framework-free core, one package per UI framework (`filter-grid-react`), one
 
 ## Commands
 
-Run from the repo root. Each one builds the packages first, core then the others, because they and the demo consume their `dist`.
+Run from the repo root. Each script runs its task in every workspace through Turborepo (`turbo.json`, plus `apps/demo/turbo.json` and `packages/filter-grid/turbo.json`). A task first builds the packages it depends on, core before the others, because they and the demo consume their `dist`; the order comes from the workspace dependencies. Turbo caches each task in `.turbo`, so a package unchanged since its last build is not built again, and an unchanged task replays its result. A new environment variable a task reads goes in that task's `env`, or Turbo's strict mode hides it from the task.
 
 ```bash
 bun run typecheck

@@ -247,7 +247,7 @@ bun run test
 bun run dev
 ```
 
-Each script builds the packages first, core then the others. The demo serves on port 3040 and needs `apps/demo/.env.local` (see `apps/demo/.env.example`). Its database scripts, browser suites and the Neon Data API settings it relies on are in `AGENTS.md` and `apps/demo/AGENTS.md`.
+Each script runs through Turborepo, which builds the packages a task needs first, core then the others, and caches every task. The demo serves on port 3040 and needs `apps/demo/.env.local` (see `apps/demo/.env.example`). Its database scripts, browser suites and the Neon Data API settings it relies on are in `AGENTS.md` and `apps/demo/AGENTS.md`.
 
 ## Releasing
 

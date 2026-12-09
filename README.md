@@ -39,7 +39,7 @@ The demo's [`/features`](https://query-grid.vercel.app/features) route walks thr
 
 - **Row sorting.** Sort by up to three columns.
 - **Filtering.** Each type gets its own operators, and filters combine with Match all or Match any.
-- **Quick filter (search).** One search box matches every typed word against the chosen fields.
+- **Search.** One search box matches every typed word against the chosen fields.
 - **Row grouping and aggregation.** Group by up to three fields, with counts, sums and a totals row.
 
 **Editing**

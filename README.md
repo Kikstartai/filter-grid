@@ -18,7 +18,7 @@ The demo's [`/features`](https://query-grid.vercel.app/features) route walks thr
 - **Row data: client and server.** A client grid works in the browser; a server grid calls your functions one page at a time.
 - **URL state and saved views.** The query (filters, search, sort, grouping, layout and the open row) lives in the URL, so Back undoes a change and a link shares it. A saved view keeps a query and its columns in the browser; the def can also preset views.
 - **Localisation and RTL.** All text comes from one replaceable catalogue, and the grid mirrors on right-to-left pages.
-- **Theming.** Styled by UI SDK design tokens, with stable `qg-` classes for anything more.
+- **Theming.** Styled by UI SDK design tokens, with stable `fg-` classes for anything more.
 - **CSV export.** Downloads the whole filtered result as a CSV file.
 
 **Rows**

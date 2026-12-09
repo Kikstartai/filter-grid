@@ -56,7 +56,7 @@ filter-grid composes a data grid, its filters and three layouts (table, list, bo
 ### Data source
 
 - **A client grid** is given `rows`, an array or a promise of one; `createMemorySource` runs the whole contract over it in the browser and supplies every function.
-- **A server grid** is given `GridFunctions`. `rows` is required; `row`, `count`, `laneCounts`, `laneRows`, `totals`, `options`, `groups`, `export`, `saveEdits`, `changeLane`, `reorderRow` and `transitions` each light up their feature only when supplied. Without `laneRows` there is no board.
+- **A server grid** is given `GridFunctions`. `rows` is required; `row`, `count`, `laneCounts`, `laneRows`, `totals`, `options`, `groups`, `export`, `saveEdits`, `changeLane`, `reorderRow` and `transitions` each light up their feature only when supplied. Without `laneRows` there is no board. `export` is the application's own: it is given the query, the columns and the file name, and makes the file itself, downloaded, streamed or queued.
 - **Ready-made functions.** `createSqlSource` writes parameterised SQL over one view and leaves running it to the application's executor; `createPostgrestSource` reads the same view through PostgREST, writing only through functions the application names.
 - **Search.** At most eight words; a row matches when every word matches some search field. Text and choice fields match by containment ignoring case (a choice by its stored value); a number field matches a word that parses as that number, by equality. It is part of the condition, printed one OR group per word, so each field's own index serves it.
 - **Refusals.** Any function may refuse by throwing or returning `{ code, params }`. The store keeps what it had and holds the problem, shown after the request, never predicted, because only the application knows what it will refuse.
@@ -191,8 +191,8 @@ Core decides each rule below and every source carries it out; the conformance ca
 - **Groups and totals:** one blank bucket (null or empty text); a total is the exact decimal sum.
 - **Lanes:** one grouped `laneCounts` aggregate for all lanes and one `laneRows` read for every lane's first page.
 - **Options:** ordered by label then value, matched by `foldCase`; known values resolve in one lookup per field.
-- **Export:** the whole filtered result in the visible columns, one bounded count and one read; over `EXPORT_CEILING` is `export_too_large`. UTF-8 with a BOM, CRLF, every text cell quoted, and a cell that starts like a formula led by an apostrophe.
-- **Limits:** core constants every source applies (`PAGE_LIMIT_MAX`, `EXPORT_CEILING`, `GROUP_LIMIT`, `OPTION_LIMIT`, `FILTER_MAX`, `DEFAULT_EDIT_LIMIT`, `MOVE_WRITES_MAX`). No source takes its own; one may lower the export ceiling, never raise it.
+- **Export:** the Export button calls the grid's `export` with the visible columns and shows a refusal; it never downloads by itself. A client grid's memory source builds the whole filtered result in those columns and downloads it, refusing past `EXPORT_CEILING` with `export_too_large`. A server grid's export is the application's, since its scale (streaming, a queue, a cap) is the application's knowledge; neither ready-made source supplies one. The CSV is UTF-8 with a BOM, CRLF, every text cell quoted, and a cell that starts like a formula led by an apostrophe; core's CSV encoding is there for an application's own file.
+- **Limits:** core constants every source applies (`PAGE_LIMIT_MAX`, `GROUP_LIMIT`, `OPTION_LIMIT`, `FILTER_MAX`, `DEFAULT_EDIT_LIMIT`, `MOVE_WRITES_MAX`). No source takes its own. `EXPORT_CEILING` is the memory source's alone, which may lower it, never raise it.
 - **Too expensive** is the database's statement timeout on every path; both ready-made sources refuse `57014` as `query_timeout` and keep no index list. A write that breaks a foreign key (`23503`) is refused as `not_an_option`, so a lookup the database checks refuses an unknown value. A public role is bounded by its timeout and the API's row cap, not by caps in the browser.
 - **Write checks** (`MOVE_CHECKS`, `EDIT_CHECKS`) are data in core: memory evaluates them, the SQL package prints them into its statements and into the database functions a PostgREST source calls.
 - **Moves** check their anchor and neighbour but write only rows that change, lock rows in key order, and are refused as `move_conflict` when stale.
@@ -211,7 +211,7 @@ Core decides each rule below and every source carries it out; the conformance ca
 ## Not planned
 
 - An ORM integration, auth or permissions in the sources (the application's functions enforce them).
-- Page numbers and pagination controls (the grid scrolls); Excel and PDF export, selected-ids or grouped export, a background export job.
+- Page numbers and pagination controls (the grid scrolls); Excel and PDF export, selected-ids or grouped export.
 - Row forms and dialogs (`onRowOpen` and `rowActions` are the seam); editing in the row panel, the list or the lanes.
 - Formulas, user-defined columns, adding or deleting rows, several separate ranges, a fill handle, editing every matching row.
 - Pinned rows (the totals row and group rows cover them), master/detail (the row panel covers it), pivoting and tree data.

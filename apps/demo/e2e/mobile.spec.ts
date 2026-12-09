@@ -356,7 +356,7 @@ test("a phone's table shows the handle on every row, beside the first value, unc
   await expectFirstCellsFit(page);
 });
 
-test("journey 6 of the composition: on /storefront, Filters opens the drawer with the sidebar's header and sections", async ({
+test("journey 6 of the composition: on /storefront, Filters opens the drawer with the sidebar's header, and an added filter's section shows in it", async ({
   page,
 }) => {
   await open(page, "/storefront");
@@ -365,6 +365,9 @@ test("journey 6 of the composition: on /storefront, Filters opens the drawer wit
   await expect(drawer).toBeVisible();
   await expect(drawer.locator(".qg-sidebar-head")).toContainText("Filters");
   await expect(drawer.locator("[data-sidebar-close]")).toBeVisible();
+  await expect(drawer.locator("[data-section]")).toHaveCount(0);
+  await drawer.locator("[data-part=sidebar-add]").click();
+  await page.locator('[data-add-filter="category"]').click();
   await expect(drawer.locator("[data-section]").first()).toBeVisible();
   const escapes = await drawer.evaluate((element) => {
     const box = element.getBoundingClientRect();

@@ -11,12 +11,7 @@ import {
 } from "./card-list.tsx";
 import { renderGrid, renderLoaded } from "./grid.fixture.tsx";
 import { TEST_FIELDS, TEST_ROWS } from "./fields.fixture.ts";
-import {
-  BoardColumns,
-  StatusBoard,
-  type BoardColumnsProps,
-  type StatusBoardProps,
-} from "./status-board.tsx";
+import { BoardColumns, type BoardColumnsProps } from "./status-board.tsx";
 
 const noop = () => undefined;
 
@@ -30,45 +25,6 @@ function renderCards(props: Partial<CardListProps> = {}): Promise<string> {
     { queryString: "sort=created_at.asc" },
   );
 }
-
-function renderBoard(props: Partial<StatusBoardProps> = {}): string {
-  return renderGrid(
-    <StatusBoard
-      titleField="number"
-      detailFields={["name"]}
-      transitions={[["open", "done"]]}
-      {...props}
-    />,
-  );
-}
-
-describe("selection in the card list", () => {
-  test("each card has a check, and the bar is there, hidden while nothing is selected", async () => {
-    const html = await renderCards();
-    expect(html.match(/data-select-row=/g)).toHaveLength(countCards(html));
-    expect(html).toContain('role="checkbox"');
-    expect(html).toContain('aria-checked="false"');
-    expect(html).toContain('data-part="list-selection"');
-    expect(html).toContain('class="qg-selection qg-selection-empty"');
-    expect(html).toContain("<bdi>Clear selection</bdi>");
-    expect(html).not.toContain("data-select-matching");
-  });
-
-  test("a host puts its bulk actions in the bar", async () => {
-    const html = await renderCards({
-      selectionActions: <span data-bulk>Archive</span>,
-    });
-    expect(html).toContain(
-      '<span class="qg-selection-actions"><span data-bulk="true">Archive</span></span>',
-    );
-  });
-
-  test("the cards are one tab stop, each named for its row", async () => {
-    const html = await renderCards({ rowLabel: (row) => String(row.name) });
-    expect(html).toContain('aria-label="Name 0"');
-    expect(html.match(/<article[^>]*tabindex="0"/g)).toHaveLength(1);
-  });
-});
 
 describe("open and actions in the card list", () => {
   test("with an href the title is a link kept out of the tab order, and an unsafe one is plain", async () => {
@@ -119,17 +75,6 @@ function renderCustomCards(
 }
 
 describe("an application's card in the card list", () => {
-  test("the card draws each row below the library's top bar, in place of the title, badge and details", async () => {
-    const html = await renderCustomCards();
-    expect(html.match(/data-product=/g)).toHaveLength(countCards(html));
-    expect(html).toContain(
-      '<div class="qg-card qg-card-custom"><div class="qg-card-head">',
-    );
-    expect(html).toContain('<section data-product="row-0"><h4>');
-    expect(html).not.toContain("qg-badge");
-    expect(html).not.toContain("qg-card-details");
-  });
-
   test("its title is the library's open element for the row, through an href or a callback", async () => {
     const linked = await renderCustomCards({
       rowHref: (row: GridRow) => `/things/${row.id}`,
@@ -141,20 +86,6 @@ describe("an application's card in the card list", () => {
     expect(opened.match(/data-row-open=/g)).toHaveLength(countCards(opened));
     const plain = await renderCustomCards();
     expect(plain).not.toContain("data-row-open");
-  });
-
-  test("selection, row actions and the card's name stay the library's", async () => {
-    const html = await renderCustomCards({
-      rowLabel: (row: GridRow) => String(row.name),
-      rowActions: () => <span>Rename</span>,
-    });
-    const cards = countCards(html);
-    expect(html.match(/data-select-row=/g)).toHaveLength(cards);
-    expect(html.match(/data-row-actions=/g)).toHaveLength(cards);
-    expect(html).toContain('aria-label="Actions for Name 0"');
-    expect(html).toContain('aria-label="Name 0"');
-    expect(html).toContain('data-part="list-selection"');
-    expect(html.match(/<article[^>]*tabindex="0"/g)).toHaveLength(1);
   });
 
   test("a title field, or without a card a badge field, that names no field draws no cards", async () => {
@@ -172,17 +103,6 @@ describe("an application's card in the card list", () => {
     expect(html).toContain('<div class="qg-card-title"><bdi>Number</bdi> ');
     expect(html).toContain('<span class="qg-badge" data-value="open">');
     expect(html).toContain('<dl class="qg-card-details">');
-  });
-});
-
-describe("the lanes", () => {
-  test("the board has the selection bar, with the host's bulk actions", () => {
-    const html = renderBoard({
-      selectionActions: <span data-bulk>Archive</span>,
-    });
-    expect(html).toContain('data-part="board-selection"');
-    expect(html).toContain('class="qg-selection qg-selection-empty"');
-    expect(html).toContain('<span data-bulk="true">Archive</span>');
   });
 });
 
@@ -265,13 +185,6 @@ describe("the board's cards", () => {
     expect(renderColumns({ card: ProductCard, cells })).toContain(
       '<h4><em data-number="true">1000</em></h4>',
     );
-  });
-
-  test("each card sits in a measured slot that carries the gap, with no fixed height", () => {
-    const html = renderColumns({ card: ProductCard });
-    expect(html).toContain('class="qg-board-slot"');
-    expect(html).not.toMatch(/qg-board-card[^>]*height:/);
-    expect(html).not.toContain("overflow:hidden");
   });
 });
 

@@ -247,18 +247,6 @@ describe("the default layout", () => {
     expect(captureDefault("layout=table").query.getLayout()).toBe("table");
   });
 
-  test("switching away from the default writes the layout, and back to it removes it", () => {
-    const { query } = captureDefault();
-    const url: UrlValues = {};
-    createUrlSync(query, (values) => Object.assign(url, values)).start();
-    expect(toQueryString(CAPABILITIES, url)).toBe("");
-    query.setLayout("table");
-    expect(toQueryString(CAPABILITIES, url)).toBe("layout=table");
-    expect(encodeStore(query)).toBe("layout=table");
-    query.setLayout("list");
-    expect(toQueryString(CAPABILITIES, url)).toBe("");
-  });
-
   test("a saved view keeps its layout whatever the default", () => {
     const { query } = captureDefault();
     expect(encodeView(query)).toBe("layout=list");

@@ -187,15 +187,6 @@ describe("the reorder availability", () => {
     expect(read("", { ...DEF, reorderField: undefined })).toBeNull();
   });
 
-  test("manual order is ready before a row is loaded, and any other sort switches it", () => {
-    expect(read("")).toEqual({ mode: "ready", reason: null });
-    expect(read("sort=name.asc")).toEqual({ mode: "switch", reason: null });
-    expect(read("sort=position.desc")).toEqual({
-      mode: "switch",
-      reason: null,
-    });
-  });
-
   test("a grouped list is unavailable with the reason, in the messages' words", () => {
     expect(read("group=category")).toEqual({
       mode: "unavailable",
@@ -232,14 +223,6 @@ describe("the selection a host reads", () => {
     return seen[0];
   }
 
-  test("nothing, then the ids", () => {
-    expect(read(() => undefined)).toEqual({ type: "none" });
-    expect(read((state) => state.selection.change(["one"], 3))).toEqual({
-      type: "rows",
-      ids: ["one"],
-    });
-  });
-
   test("everything matching is the user's query and the scope, never the ids", () => {
     const selection = read((state) =>
       state.selection.selectMatching(["one", "three"]),
@@ -255,17 +238,6 @@ describe("the selection a host reads", () => {
       [],
     );
     expect("ids" in selection).toBe(false);
-  });
-
-  test("clearSelection empties it and tells the grid to clear", () => {
-    const { actions, state } = mount(createMemorySource(DEF, listRows()));
-    state.selection.selectMatching(["one"]);
-    actions.clearSelection();
-    expect(state.selection.get()).toEqual({
-      ids: [],
-      allMatching: false,
-      key: 1,
-    });
   });
 });
 

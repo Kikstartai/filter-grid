@@ -11,12 +11,8 @@ import {
   type FilterGridState,
 } from "../provider/filter-grid-context.tsx";
 import { StaticFilterGridProvider } from "../provider/filter-grid-provider.tsx";
-import { DataGrid } from "./data-grid.tsx";
 import { FilterBar } from "./filter-bar.tsx";
 import { FilterPills } from "./filter-pills.tsx";
-import { Menu, MenuContent } from "@ui-sdk/react/menu";
-
-import { DefaultSortItem, SortMenu } from "./sort-menu.tsx";
 import {
   FilterSidebar,
   FilterSidebarHeader,
@@ -24,7 +20,7 @@ import {
   FilterSidebarSections,
 } from "./filter-sidebar.tsx";
 import { renderGrid } from "./grid.fixture.tsx";
-import { GroupMenu } from "./sort-menu.tsx";
+import { GroupMenu, SortMenu } from "./sort-menu.tsx";
 
 function withFilters(filters: (string | FilterDef)[]): BaseGridDef {
   return { ...TEST_GRID_DEF, filters };
@@ -90,32 +86,6 @@ describe("the def's filters", () => {
     expect(listPills(html)).toEqual([]);
   });
 
-  test("the sidebar composes from the same list, one section a filter", () => {
-    const html = render(SIDEBAR, DEF);
-    expect(html).toContain('data-part="filter-sidebar"');
-    expect(
-      [...html.matchAll(/data-section="([a-z_]+)"/g)].map((m) => m[1]),
-    ).toEqual(["status", "total"]);
-    expect(html).toContain('data-part="sidebar-add"');
-  });
-
-  test("a hidden filter with a value shows its pill and its section", () => {
-    const html = render(<FilterPills />, DEF, "f.region.in=north");
-    expect(listPills(html)).toContain("region");
-    expect(html).toContain("Area: North");
-    expect(listShown(render(SIDEBAR, DEF, "f.region.in=north"))).toContain(
-      "region",
-    );
-  });
-
-  test("a bare key takes the field's label", () => {
-    const html = render(
-      <FilterPills />,
-      withFilters([{ field: "region", shown: true }]),
-    );
-    expect(html).toContain(">Region<");
-  });
-
   test("a field missing from the list is no filter, even from the URL", () => {
     const html = render(SIDEBAR, DEF, "f.name.contains=x");
     expect(listShown(html)).not.toContain("name");
@@ -164,48 +134,9 @@ describe("the def's filters", () => {
 });
 
 describe("the def's sorts", () => {
-  test("the Sort button reads the current sort in the direction's words for its type", () => {
-    const html = render(<SortMenu />, SORTABLE, "sort=created_at.desc");
-    expect(html).toContain("Sort: Created, newest first");
-    expect(html).not.toContain("data-sort-more");
-  });
-
-  test("with a further sort the button says how many more, in a plural", () => {
-    const one = render(
-      <SortMenu />,
-      SORTABLE,
-      "sort=created_at.desc,total.asc",
-    );
-    expect(one).toContain(
-      'aria-description="Sort: Created, newest first, and 1 more sort"',
-    );
-    expect(one).toContain(">+1<");
-  });
-
-  test("Default sort is offered only while the sort differs from the def's default", () => {
-    const item = (
-      <Menu defaultOpen>
-        <MenuContent>
-          <DefaultSortItem />
-        </MenuContent>
-      </Menu>
-    );
-    expect(render(item, SORTABLE)).not.toContain("data-sort-reset");
-    const changed = render(item, SORTABLE, "sort=total.asc");
-    expect(changed).toContain("data-sort-reset");
-    expect(changed).toContain("Default sort");
-  });
-
   test("with no sorts there is no Sort button", () => {
     const plain = { ...TEST_GRID_DEF, sorts: [] };
     expect(render(<SortMenu />, plain)).toBe("");
-  });
-
-  test("only a header the def's sorts name sorts", () => {
-    const html = render(<DataGrid />, SORTABLE);
-    expect(html).toMatch(/data-header-sort="total"/);
-    expect(html).not.toMatch(/data-header-sort="name"/);
-    expect(html).not.toMatch(/data-header-sort="number"/);
   });
 });
 

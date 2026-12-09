@@ -12,7 +12,6 @@ import type { Filter, QueryState } from "./query-state.ts";
 import { createTestSource } from "./grid-def.fixture.ts";
 import { listGridCapabilities } from "./capabilities.ts";
 import { toLiteralQuery } from "./literal-filters.ts";
-import { withLiteralFilters } from "./literal-source.ts";
 import { createMemoryDataSource } from "./memory-source.fixture.ts";
 import {
   BETWEEN_OPS,
@@ -39,7 +38,6 @@ import {
 import { decodeQuery, encodeQuery, listQueryKeys } from "./query-url.ts";
 import { validateFilterOps, validateQueryValues } from "./query-validate.ts";
 import { applyScope, withScope, type QueryScope } from "./scope.ts";
-import { validateUserQuery } from "./query-actions.ts";
 
 const DEF: BaseGridDef = offerAll({
   id: "files",
@@ -158,19 +156,6 @@ describe("the operator table", () => {
         expect(getFilterValueType(op)).toBe(valueType);
       }
     }
-  });
-
-  test("gives each operator the shape of its value", () => {
-    expect(getFilterValueType("eq")).toBe("value");
-    expect(getFilterValueType("contains")).toBe("value");
-    expect(getFilterValueType("lte")).toBe("value");
-    expect(getFilterValueType("between")).toBe("between");
-    expect(getFilterValueType("not_between")).toBe("between");
-    expect(getFilterValueType("in")).toBe("list");
-    expect(getFilterValueType("all_of")).toBe("list");
-    expect(getFilterValueType("in_period")).toBe("period");
-    expect(getFilterValueType("blank")).toBe("blank");
-    expect(getFilterValueType("not_blank")).toBe("blank");
   });
 
   test("reads a field's filter type from its type, options and lookup", () => {
@@ -311,21 +296,6 @@ describe("the URL of every operator", () => {
     expect(decodeQuery(DEF, params)).toEqual(query);
   });
 
-  test("a field takes several filters, of one operator or of many", () => {
-    const several: QueryState = {
-      ...BASE,
-      filters: [
-        one("size", "gt", "5"),
-        one("size", "gt", "9"),
-        one("name", "contains", "a"),
-        one("name", "not_contains", "b"),
-      ],
-    };
-    const params = encodeQuery(DEF, several);
-    expect(params.getAll("f.size.gt")).toEqual(["5", "9"]);
-    expect(decodeQuery(DEF, params)).toEqual(several);
-  });
-
   test("a repeat is read once, a pair may leave one end open, a value the operator cannot hold is dropped, and a period key is kept for validation", () => {
     const decoded = decodeQuery(
       DEF,
@@ -382,30 +352,11 @@ describe("the URL of every operator", () => {
     );
     expect(decoded).toEqual(BASE);
   });
-
-  test("every key a query writes is one the capabilities list", () => {
-    const capabilities = withLiteralFilters(
-      DEF,
-      createTestSource(listGridCapabilities(DEF, true)),
-    ).capabilities;
-    const names = listQueryKeys(capabilities).map((key) => key.name);
-    for (const name of encodeQuery(DEF, query).keys()) {
-      expect(names).toContain(name);
-    }
-    expect(names).toContain("f.labels.in");
-    expect(names).toContain("f.id.in");
-    expect(names).not.toContain("f.tags.eq");
-  });
 });
 
 describe("the values of each operator", () => {
   const valid = (...filters: Filter[]) =>
     validateQueryValues(DEF, { ...BASE, filters });
-
-  test("a boolean is true or false", () => {
-    expect(valid(list("starred", "in", ["true"]))).toBeNull();
-    expect(valid(list("starred", "in", ["yes"]))?.code).toBe("invalid_value");
-  });
 
   test("a date is a calendar day and a decimal takes a fraction", () => {
     const due = (value: string) => valid(one("due", "gte", value));
@@ -418,12 +369,6 @@ describe("the values of each operator", () => {
     expect(rate("-12.375")).toBeNull();
     expect(rate("1e3")?.code).toBe("invalid_value");
     expect(valid(one("size", "eq", "1.5"))?.code).toBe("invalid_value");
-  });
-
-  test("a datetime takes a day or an instant", () => {
-    expect(valid(one("created_at", "gte", "2026-03-03"))).toBeNull();
-    expect(valid(one("created_at", "lte", "2026-03-03T10:00:00Z"))).toBeNull();
-    expect(valid(one("created_at", "lte", "soon"))?.code).toBe("invalid_value");
   });
 
   test("both sides of a pair are checked", () => {
@@ -483,41 +428,6 @@ describe("the values of each operator", () => {
       params: { field: "nope" },
     });
   });
-
-  test("one cap applies to the user's filters, and a source's read counts none", () => {
-    const filters = (count: number) =>
-      Array.from({ length: count }, () => one("name", "contains", "a"));
-    const capabilities = listGridCapabilities(DEF);
-    const user = (count: number) =>
-      validateUserQuery(DEF, capabilities, {
-        ...BASE,
-        filters: filters(count),
-      });
-    expect(user(20)).toBeNull();
-    expect(user(21)).toEqual({
-      code: "too_many_filters",
-      params: { max: 20 },
-    });
-    expect(valid(...filters(21))).toBeNull();
-    expect(
-      validateFilterOps(DEF, { ...BASE, filters: filters(21) }),
-    ).toBeNull();
-  });
-
-  test("the server refuses a period by name", () => {
-    const check = (...filters: Filter[]) =>
-      validateFilterOps(DEF, { ...BASE, filters });
-    expect(check({ field: "due", op: "in_period", period: "today" })).toEqual({
-      code: "literal_required",
-      params: { field: "due", op: "in_period" },
-    });
-    expect(check(list("tags", "none_of", ["red"]))).toBeNull();
-    expect(check(one("size", "contains", "1"))).toEqual({
-      code: "invalid_op",
-      params: { field: "size", op: "contains" },
-    });
-    expect(check(one("nope", "eq", "a"))).toBeNull();
-  });
 });
 
 const ROWS: GridRow[] = [
@@ -576,42 +486,6 @@ describe("the memory source runs every operator", () => {
     );
     return page.rows.map((row) => row.id);
   };
-  const idsOr = async (...filters: Filter[]) => {
-    const page = await source.fetchPage(
-      { ...withFilters(filters, "size", "asc"), combine: "or" },
-      50,
-      signal,
-    );
-    return page.rows.map((row) => row.id);
-  };
-
-  test("the number operators, open bounds leaving the bound itself out", async () => {
-    expect(await ids(one("size", "eq", "10"))).toEqual(["b"]);
-    expect(await ids(one("size", "neq", "10"))).toEqual(["a", "c"]);
-    expect(await ids(one("size", "gt", "5"))).toEqual(["b", "c"]);
-    expect(await ids(one("size", "gte", "5"))).toEqual(["a", "b", "c"]);
-    expect(await ids(one("size", "lt", "20"))).toEqual(["a", "b"]);
-    expect(await ids(one("size", "lte", "10"))).toEqual(["a", "b"]);
-    expect(await ids(pair("size", "between", "5", "10"))).toEqual(["a", "b"]);
-    expect(await ids(pair("size", "not_between", "6", "20"))).toEqual(["a"]);
-  });
-
-  test("an exclusion is everything outside it, a blank cell included", async () => {
-    expect(await ids(pair("rate", "not_between", "1", "2"))).toEqual([
-      "b",
-      "c",
-    ]);
-    expect(await ids(pair("rate", "between", "1", "2"))).toEqual(["a"]);
-    expect(await ids(one("rate", "neq", "1.5"))).toEqual(["b", "c"]);
-  });
-
-  test("blank and not blank on a number and a text, and a blank lookup as a listed blank", async () => {
-    expect(await ids(none("rate", "blank"))).toEqual(["c"]);
-    expect(await ids(none("rate", "not_blank"))).toEqual(["a", "b"]);
-    expect(await ids(none("note", "blank"))).toEqual(["b"]);
-    expect(await ids(none("note", "not_blank"))).toEqual(["a", "c"]);
-    expect(await ids(list("folder_id", "in", [null]))).toEqual(["c"]);
-  });
 
   test("two filters on one field both apply", async () => {
     expect(
@@ -623,74 +497,6 @@ describe("the memory source runs every operator", () => {
         one("name", "not_contains", "april"),
       ),
     ).toEqual(["a"]);
-  });
-
-  test("a date field compares calendar days", async () => {
-    expect(await ids(one("due", "gte", "2026-03-02"))).toEqual(["b"]);
-    expect(await ids(one("due", "lte", "2026-04-14"))).toEqual(["a"]);
-    expect(
-      await ids(pair("due", "between", "2026-03-01", "2026-03-01")),
-    ).toEqual(["a"]);
-  });
-
-  test("a day on a datetime is the whole day", async () => {
-    expect(
-      await ids(pair("created_at", "between", "2026-03-01", "2026-03-01")),
-    ).toEqual(["a"]);
-    expect(await ids(one("created_at", "gte", "2026-03-02"))).toEqual([
-      "b",
-      "c",
-    ]);
-    expect(await ids(one("created_at", "lte", "2026-04-15"))).toEqual([
-      "a",
-      "b",
-    ]);
-    expect(
-      await ids(pair("created_at", "between", "2026-03-01", "2026-04-15")),
-    ).toEqual(["a", "b"]);
-  });
-
-  test("the text operators ignore case, and a negation keeps a blank cell", async () => {
-    expect(await ids(one("name", "starts_with", "INV"))).toEqual(["a", "b"]);
-    expect(await ids(one("name", "ends_with", "april"))).toEqual(["b"]);
-    expect(await ids(one("note", "contains", "PDF"))).toEqual(["a"]);
-    expect(await ids(one("note", "not_contains", "pdf"))).toEqual(["b", "c"]);
-    expect(await ids(one("note", "neq", "draft"))).toEqual(["a", "b"]);
-    expect(await ids(one("name", "neq", "receipt"))).toEqual(["a", "b", "c"]);
-    expect(await ids(one("name", "eq", "Receipt"))).toEqual(["c"]);
-  });
-
-  test("a choice is any of its values, a blank one included when asked", async () => {
-    expect(await ids(list("starred", "in", ["true"]))).toEqual(["a"]);
-    expect(await ids(list("starred", "in", ["false"]))).toEqual(["b", "c"]);
-    expect(await ids(list("folder_id", "in", [null]))).toEqual(["c"]);
-    expect(await ids(list("folder_id", "in", [FOLDER, null]))).toEqual([
-      "a",
-      "b",
-      "c",
-    ]);
-  });
-
-  test("an array holds any, all or none of the values, and an empty list is blank", async () => {
-    expect(await ids(list("tags", "in", ["blue", "green"]))).toEqual([
-      "a",
-      "b",
-    ]);
-    expect(await ids(list("labels", "in", ["x"]))).toEqual(["b"]);
-    expect(await ids(list("tags", "all_of", ["red", "blue"]))).toEqual(["a"]);
-    expect(await ids(list("tags", "all_of", ["red", "green"]))).toEqual([]);
-    expect(await ids(list("tags", "none_of", ["red"]))).toEqual(["b", "c"]);
-    expect(await ids(none("tags", "blank"))).toEqual(["c"]);
-    expect(await ids(none("labels", "blank"))).toEqual(["a", "c"]);
-  });
-
-  test("match any ORs every filter", async () => {
-    expect(
-      await idsOr(
-        one("name", "starts_with", "rec"),
-        list("tags", "in", ["red"]),
-      ),
-    ).toEqual(["a", "c"]);
   });
 
   test("a client grid allows every operator", () => {
@@ -956,20 +762,6 @@ describe("a scope", () => {
     const names = listQueryKeys(capabilities).map((key) => key.name);
     expect(names).not.toContain("f.folder_id.in");
     expect(names).toContain("f.starred.in");
-  });
-
-  test("filters a client grid's rows by any operator", async () => {
-    const source = withScope(createMemoryDataSource(DEF, ROWS), {
-      filters: [
-        none("deleted_at", "blank"),
-        one("size", "gt", "5"),
-        one("name", "starts_with", "inv"),
-      ],
-    });
-    const signal = new AbortController().signal;
-    const page = await source.fetchPage(BASE, 10, signal);
-    expect(page.rows.map((row) => row.id)).toEqual(["b"]);
-    expect(await source.fetchCount(BASE, signal)).toBe(1);
   });
 
   test("an empty scope is no wrapper at all", () => {

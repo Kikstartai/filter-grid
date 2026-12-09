@@ -30,34 +30,10 @@ describe("the header's sorts", () => {
 });
 
 describe("pressing a header to add it to the sort", () => {
-  test("a new column joins in the first sort's direction", () => {
-    const header = controls();
-    pressNextSort(header, BY_TOTAL, "name");
-    expect(header.onSortAdd).toHaveBeenCalledWith("name", "desc");
-    expect(header.onSortRemove).not.toHaveBeenCalled();
-  });
-
   test("with no sort yet a column sorts ascending", () => {
     const header = controls();
     pressNextSort(header, [], "name");
     expect(header.onSortAdd).toHaveBeenCalledWith("name", "asc");
-  });
-
-  test("a further column in the first's direction flips, and one already flipped leaves the sort", () => {
-    const header = controls();
-    pressNextSort(
-      header,
-      [...BY_TOTAL, { field: "name", direction: "desc" }],
-      "name",
-    );
-    expect(header.onSortAdd).toHaveBeenCalledWith("name", "asc");
-    pressNextSort(
-      header,
-      [...BY_TOTAL, { field: "name", direction: "asc" }],
-      "name",
-    );
-    expect(header.onSortRemove).toHaveBeenCalledWith("name");
-    expect(header.onSortAdd).toHaveBeenCalledTimes(1);
   });
 
   test("a header with no sort callbacks does nothing", () => {

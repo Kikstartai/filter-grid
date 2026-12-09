@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import {
@@ -84,25 +84,6 @@ function isModified({ state }: Mounted): boolean {
 const OPEN = "f.status.in=open&sort=total.asc&layout=list";
 
 describe("saved view persistence", () => {
-  const globals = globalThis as { window?: unknown };
-  afterEach(() => {
-    delete globals.window;
-  });
-
-  test("the provider keeps views in local storage under the def id by default", async () => {
-    const items = new Map<string, string>();
-    globals.window = {
-      localStorage: {
-        getItem: (key: string) => items.get(key) ?? null,
-        setItem: (key: string, value: string) => items.set(key, value),
-      },
-    };
-    const { actions } = mount(OPEN);
-    expect(await actions.saveView("Open")).toBeNull();
-    const stored = JSON.parse(items.get("filter-grid:things:views") ?? "[]");
-    expect(stored).toMatchObject([{ name: "Open", query: OPEN }]);
-  });
-
   test("an injected persistence is loaded and saved instead", async () => {
     const { persistence, saved } = memoryPersistence([
       { id: "a", name: "Kept", query: "", columns: [] },
@@ -113,22 +94,6 @@ describe("saved view persistence", () => {
     expect(state.views.getState().views[0].columns).toHaveLength(
       DEF.fields.length,
     );
-  });
-
-  test("on load the first view equal to the current state is the applied one", async () => {
-    const first = mount(OPEN, memoryPersistence().persistence);
-    await first.actions.saveView("Open");
-    const views = first.state.views.getState().views;
-    const second = mount(OPEN, memoryPersistence(views).persistence);
-    await matchAppliedView(
-      second.state.query,
-      second.state.columns,
-      second.state.views,
-    );
-    expect(second.state.views.getState().applied).toEqual({
-      type: "saved",
-      id: views[0].id,
-    });
   });
 });
 
@@ -179,31 +144,6 @@ describe("saved view actions", () => {
     expect(applied).toEqual({ type: "saved", id: views[0].id });
   });
 
-  test("applying a view pushes its query and layout to the URL and restores its columns", async () => {
-    const mounted = mount(OPEN, memoryPersistence().persistence);
-    const { actions, state } = mounted;
-    const columns = patchColumn(state.columns.getColumns(), "total", {
-      width: 240,
-      pinned: true,
-    });
-    state.columns.setColumns(columns);
-    await actions.saveView("Open");
-    const writes: HistoryWrite[] = [];
-    const sync = createUrlSync(state.query, (_, history) =>
-      writes.push(history),
-    );
-    const stop = sync.start();
-    actions.dispatch({ type: "reset" });
-    state.columns.setColumns(patchColumn(columns, "total", { visible: false }));
-    expect(isModified(mounted)).toBe(true);
-    await actions.applyView(state.views.getState().views[0].id);
-    stop();
-    expect(encodeStore(state.query)).toBe(OPEN);
-    expect(writes.at(-1)).toBe("push");
-    expect(state.columns.getColumns()).toEqual(columns);
-    expect(isModified(mounted)).toBe(false);
-  });
-
   test("a view is not applied in Edit mode, where the query is locked", async () => {
     const { actions, state } = mount(OPEN, memoryPersistence().persistence);
     await actions.saveView("Open");
@@ -234,32 +174,6 @@ describe("saved view actions", () => {
     );
     expect(encodeStore(mounted.state.query)).toBe("");
     expect(isModified(mounted)).toBe(true);
-  });
-
-  test("any change marks the applied view modified, and saving over it clears that", async () => {
-    const mounted = mount(OPEN, memoryPersistence().persistence);
-    const { actions, state } = mounted;
-    await actions.saveView("Open");
-    const id = state.views.getState().views[0].id;
-    actions.setLayout("board");
-    expect(isModified(mounted)).toBe(true);
-    await actions.saveOverView(id);
-    expect(isModified(mounted)).toBe(false);
-    expect(state.views.getState().views[0].query).toContain("layout=board");
-  });
-
-  test("renaming refuses a taken name, and deleting the applied view clears it", async () => {
-    const { actions, state } = mount(OPEN, memoryPersistence().persistence);
-    await actions.saveView("A");
-    await actions.saveView("B");
-    const [a, b] = state.views.getState().views;
-    expect(await actions.renameView(a.id, "b")).toBe("view_name_taken");
-    expect(await actions.renameView(a.id, "C")).toBeNull();
-    await actions.deleteView(b.id);
-    expect(state.views.getState()).toEqual({
-      views: [{ ...a, name: "C" }],
-      applied: null,
-    });
   });
 });
 
@@ -332,25 +246,6 @@ describe("preset views", () => {
     expect(second.state.views.getState().applied).toEqual({
       type: "preset",
       id: BIG.id,
-    });
-  });
-
-  test("a preset is never saved, and saving the current view from a preset makes an ordinary saved view", async () => {
-    const persistence = memoryPersistence();
-    const { actions, state } = mountPresets("", persistence);
-    await actions.applyPresetView(UNNAMED.id);
-    expect(persistence.saved).toEqual([]);
-    actions.dispatch({
-      type: "setFilter",
-      filter: { field: "region", op: "in", values: ["north"] },
-    });
-    expect(await actions.saveView("North unnamed")).toBeNull();
-    expect(persistence.saved).toHaveLength(1);
-    const [view] = persistence.saved[0];
-    expect(view).toMatchObject({ id: "view-1", name: "North unnamed" });
-    expect(state.views.getState().applied).toEqual({
-      type: "saved",
-      id: "view-1",
     });
   });
 

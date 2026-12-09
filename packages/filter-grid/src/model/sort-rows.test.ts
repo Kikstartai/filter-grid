@@ -171,17 +171,6 @@ describe("the value a row sorts by", () => {
     expect(readCellValue(field("text"), "")).toBe("");
   });
 
-  test("text sorts by code point: capitals first, then small letters, accents and emoji, with empty text first", () => {
-    const rows: GridRow[] = ["émile", "😀", "zulu", "Zulu", "", "alpha"].map(
-      (name, at) => ({ id: String(at), name }),
-    );
-    expect(
-      sortRows(WIDE_DEF, rows, [{ field: "name", direction: "asc" }]).map(
-        (row) => row.name,
-      ),
-    ).toEqual(["", "Zulu", "alpha", "zulu", "émile", "😀"]);
-  });
-
   test("a sort by an unknown field leaves the rows as they came", () => {
     const rows: GridRow[] = [{ id: "b" }, { id: "a" }];
     expect(

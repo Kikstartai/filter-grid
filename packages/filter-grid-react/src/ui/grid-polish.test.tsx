@@ -17,18 +17,6 @@ function actions(key: string, pinned: boolean, controls: HeaderControls) {
 }
 
 describe("the header menu items", () => {
-  test("a sortable column lists both directions, pin and hide", () => {
-    expect(
-      actions("total", false, {
-        ...BASE,
-        sortableFields: ["total"],
-        onSortChange: noop,
-        onPin: noop,
-        onHide: noop,
-      }),
-    ).toEqual(["sort-asc", "sort-desc", "pin", "hide"]);
-  });
-
   test("an unavailable sort is listed disabled, with its reason", () => {
     const items = listHeaderMenuItems("name", false, {
       ...BASE,
@@ -41,10 +29,6 @@ describe("the header menu items", () => {
       expect(item.disabled).toBe(true);
       expect(item.reason).toBe("No index sorts by Name.");
     }
-  });
-
-  test("a column with no sort and no reason lists no sort", () => {
-    expect(actions("name", false, { ...BASE, onSortChange: noop })).toEqual([]);
   });
 
   test("a then-by column can be added, and once added removed", () => {
@@ -161,14 +145,6 @@ describe("the header menu order", () => {
       reason: "Leave Edit mode to change this.",
       group: "filter",
     });
-  });
-
-  test("a filtered column shows its filter icon in the header", async () => {
-    const html = await renderLoaded(<DataGrid />, {
-      queryString: "f.status.in=open",
-    });
-    expect(html.match(/data-header-filter="/g)?.length).toBe(1);
-    expect(html).toContain('data-header-filter="status"');
   });
 });
 

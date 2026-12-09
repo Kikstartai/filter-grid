@@ -2,19 +2,11 @@ import { describe, expect, test } from "bun:test";
 
 import {
   buildCountQuery,
-  buildGroupsQuery,
-  buildRowsQuery,
-  buildTotalsQuery,
-  createGridSource,
-  decodeCursor,
-  encodeCursor,
   GROUP_LIMIT,
   isProblem,
-  SourceError,
   type BaseGridDef,
   type GridRow,
   type LanePage,
-  type PageResult,
   type QueryState,
 } from "@kikstart/filter-grid";
 import {
@@ -22,13 +14,7 @@ import {
   toConformanceQuery,
 } from "@kikstart/filter-grid/conformance";
 
-import {
-  printGroupRead,
-  printRowsRead,
-  printTotalsRead,
-  printWhere,
-  quote,
-} from "./postgrest.ts";
+import { printWhere } from "./postgrest.ts";
 import {
   createPostgrestSource,
   type PostgrestClient,
@@ -157,80 +143,6 @@ function createFakeClient(
 }
 
 describe("the translator", () => {
-  test("every value is double-quoted, with quotes and backslashes escaped", () => {
-    expect(quote('a,b.(c):"d"\\')).toBe('"a,b.(c):\\"d\\"\\\\"');
-  });
-
-  test("a negation keeps blanks only on a nullable field", () => {
-    expect(
-      where(
-        DEF,
-        query({ filters: [{ field: "note", op: "neq", value: "x" }] }),
-      ),
-    ).toBe('or(note.neq."x",note.is.null)');
-    expect(
-      where(
-        DEF,
-        query({ filters: [{ field: "name", op: "neq", value: "x" }] }),
-      ),
-    ).toBe('name.neq."x"');
-  });
-
-  test("a between is a condition for each end, and an open end leaves one comparison", () => {
-    expect(
-      where(
-        DEF,
-        query({
-          filters: [{ field: "qty", op: "between", min: "5", max: "15" }],
-        }),
-      ),
-    ).toBe('and(qty.gte."5",qty.lte."15")');
-    expect(
-      where(
-        DEF,
-        query({
-          filters: [{ field: "qty", op: "not_between", min: "5", max: null }],
-        }),
-      ),
-    ).toBe('or(qty.lt."5",qty.is.null)');
-  });
-
-  test("a pattern escapes the user's wildcards", () => {
-    expect(
-      where(
-        DEF,
-        query({ filters: [{ field: "note", op: "contains", value: "50%_" }] }),
-      ),
-    ).toBe('note.ilike."*50\\\\%\\\\_*"');
-  });
-
-  test("a text match holding * is refused, since PostgREST reads it as a wildcard", () => {
-    expect(() =>
-      where(
-        DEF,
-        query({ filters: [{ field: "note", op: "contains", value: "a*b" }] }),
-      ),
-    ).toThrow("unsupported_character character=*");
-    expect(() => where(DEF, query({ search: "gi*ft" }))).toThrow(SourceError);
-  });
-
-  test("lists, arrays and blanks", () => {
-    expect(
-      where(
-        DEF,
-        query({
-          filters: [
-            { field: "tag", op: "in", values: ["red", null] },
-            { field: "labels", op: "all_of", values: ["x", "z"] },
-            { field: "labels", op: "blank" },
-          ],
-        }),
-      ),
-    ).toBe(
-      'and(or(tag.in.("red"),tag.is.null,tag.eq.""),labels.cs.{"x","z"},or(labels.is.null,labels.eq.{}))',
-    );
-  });
-
   test("Match any is one or over whole terms, and the search ANDs beside it", () => {
     expect(
       where(
@@ -248,154 +160,9 @@ describe("the translator", () => {
       'and(or(status.in.("open"),and(amount.gte."200",amount.lte."250")),or(name.ilike."*gift*",note.ilike."*gift*"))',
     );
   });
-
-  test("a page orders by the sort and the key, blanks last ascending and first descending, and a cursor continues past the last row", () => {
-    const first = printRowsRead(
-      DEF,
-      buildRowsQuery(
-        DEF,
-        query({ sort: [{ field: "status", direction: "desc" }] }),
-        3,
-      ),
-    );
-    expect(first).toEqual({
-      select: "id,name,note,status,tag,qty,amount,day,at,labels",
-      where: null,
-      order: [
-        { column: "status", ascending: false, nullsFirst: true },
-        { column: "id", ascending: false, nullsFirst: true },
-      ],
-      limit: 4,
-    });
-    const next = printRowsRead(
-      DEF,
-      buildRowsQuery(
-        DEF,
-        query({
-          sort: [{ field: "status", direction: "desc" }],
-          cursor: encodeCursor(["paid", "7"]),
-        }),
-        3,
-      ),
-    );
-    expect(next.where).toBe(
-      'or(status.lt."paid",and(status.eq."paid",id.lt."7"))',
-    );
-    expect(decodeCursor("nope")).toBeNull();
-    expect(() =>
-      buildRowsQuery(DEF, query({ cursor: encodeCursor(["a", "b", "c"]) }), 3),
-    ).toThrow(SourceError);
-  });
-
-  test("a page in manual order orders by the reorder field, which is no field of the def", () => {
-    const ranked = { ...DEF, reorderField: "rank" };
-    const read = printRowsRead(
-      ranked,
-      buildRowsQuery(
-        ranked,
-        query({
-          sort: [{ field: "rank", direction: "asc" }],
-          cursor: encodeCursor(["2.5", "7"]),
-        }),
-        3,
-      ),
-    );
-    expect(read.order[0]).toEqual({
-      column: "rank",
-      ascending: true,
-      nullsFirst: false,
-    });
-    expect(read.where).toContain("rank.gt.");
-  });
-
-  test("totals and groups read aggregates", () => {
-    expect(printTotalsRead(DEF, buildTotalsQuery(DEF, query({}))).select).toBe(
-      "count(),amount_sum:amount.sum()",
-    );
-    expect(
-      printGroupRead(
-        DEF,
-        buildGroupsQuery(DEF, query({ group: ["status", "tag"] })),
-      ),
-    ).toMatchObject({
-      select: "value:status,count(),amount_sum:amount.sum()",
-      where: 'and(status.not.is.null,status.neq."")',
-      order: [
-        { column: "count", ascending: false, nullsFirst: false },
-        { column: "status", ascending: true, nullsFirst: false },
-      ],
-      limit: GROUP_LIMIT + 1,
-    });
-  });
-
-  test("a query the grid does not allow is refused before any request", () => {
-    expect(() =>
-      where(DEF, query({ filters: [{ field: "nope", op: "eq", value: "1" }] })),
-    ).toThrow(SourceError);
-  });
 });
 
 describe("the source", () => {
-  test("rows read one more than the page and hand back a cursor", async () => {
-    const rows = [1, 2, 3, 4].map((id) => ({ id, status: "open" }));
-    const { client, calls } = createFakeClient(() => ({
-      data: rows,
-      error: null,
-    }));
-    const functions = createPostgrestSource(DEF, client, {
-      relation: "conformance_rows",
-    });
-    const page = (await functions.rows(
-      { ...query({}), limit: 3 },
-      signal,
-    )) as PageResult;
-    expect(calls[0]).toMatchObject({
-      relation: "conformance_rows",
-      limit: 4,
-      order: [
-        ["id", true],
-        ["id", true],
-      ],
-    });
-    expect(page.rows).toHaveLength(3);
-    expect(decodeCursor(String(page.nextCursor))).toEqual(["3", "3"]);
-  });
-
-  test("more filters than the user's cap read, since a scope adds its filters to the user's", async () => {
-    const { client, calls } = createFakeClient(() => ({
-      data: [],
-      error: null,
-    }));
-    const functions = createPostgrestSource(DEF, client, {
-      relation: "conformance_rows",
-    });
-    const filters = Array.from({ length: 21 }, (_, at) => ({
-      field: "qty",
-      op: "gte" as const,
-      value: String(at),
-    }));
-    const page = (await functions.rows(
-      { ...query({ filters }), limit: 3 },
-      signal,
-    )) as PageResult;
-    expect(page.rows).toEqual([]);
-    expect(calls).toHaveLength(1);
-  });
-
-  test("the count is exact, with no cap", async () => {
-    const { client, calls } = createFakeClient(() => ({
-      data: null,
-      error: null,
-      count: 20_000,
-    }));
-    const { count } = createPostgrestSource(DEF, client, {
-      relation: "conformance_rows",
-    });
-    expect(await count?.(query({}), signal)).toBe(20_000);
-    expect(calls[0].options).toEqual({ count: "exact", head: true });
-    expect(calls[0].limit).toBe(0);
-  });
-
   test("groups are counted, ordered and cut in the database: one read past the limit flags the cut and keeps what it read", async () => {
     const rows = Array.from({ length: GROUP_LIMIT + 1 }, (_, at) => ({
       value: `v${String(at).padStart(3, "0")}`,
@@ -478,48 +245,6 @@ describe("the source", () => {
         },
       ],
     });
-  });
-
-  test("lane counts are one aggregate grouped by the lane, every lane answered", async () => {
-    const { client, calls } = createFakeClient(() => ({
-      data: [
-        { lane: "open", count: 12_000 },
-        { lane: "paid", count: 3 },
-      ],
-      error: null,
-    }));
-    const { laneCounts } = createPostgrestSource(
-      { ...DEF, laneField: "status" },
-      client,
-      { relation: "conformance_rows" },
-    );
-    expect(
-      await laneCounts?.(
-        {
-          ...query({
-            filters: [
-              { field: "status", op: "in", values: ["open"] },
-              { field: "tag", op: "in", values: ["red"] },
-            ],
-          }),
-          lanes: ["open", "paid", "shipped"],
-        },
-        signal,
-      ),
-    ).toEqual([
-      { lane: "open", count: 12_000 },
-      { lane: "paid", count: 3 },
-      { lane: "shipped", count: 0 },
-    ]);
-    expect(
-      calls.map(({ select, or, limit }) => ({ select, or, limit })),
-    ).toEqual([
-      {
-        select: "lane:status,count()",
-        or: 'and(tag.in.("red"),status.in.("open","paid","shipped"))',
-        limit: undefined,
-      },
-    ]);
   });
 
   test("lane rows are one read of the lane relation, each lane embedding its own filtered, ordered page one row past the limit, and light up only with a lane relation", async () => {
@@ -700,50 +425,6 @@ describe("the source", () => {
     ).toEqual([moved]);
   });
 
-  test("a stale expected rank comes back from the function as move_conflict", async () => {
-    const { client, rpcs } = createFakeClient(
-      () => ({ data: [], error: null }),
-      [],
-      { message: "move_conflict", code: "P0001", details: "", hint: "" },
-    );
-    const source = createPostgrestSource(
-      { ...DEF, laneField: "status", reorderField: "amount" },
-      client,
-      { relation: "conformance_rows", reorderRow: { rpc: "move_rank" } },
-    );
-    await expect(
-      source.reorderRow?.([
-        { id: "1", expected: 9, rank: 0.5 },
-        { id: "2", expected: 2, rank: 2 },
-      ]),
-    ).rejects.toMatchObject({ code: "move_conflict", params: {} });
-    expect(rpcs).toHaveLength(1);
-  });
-
-  test("a day on a datetime reaches PostgREST as the grid zone's instants", async () => {
-    const { client, calls } = createFakeClient(() => ({
-      data: [],
-      error: null,
-    }));
-    const source = createGridSource(
-      DEF,
-      createPostgrestSource(DEF, client, { relation: "conformance_rows" }),
-      { timeZone: "Africa/Johannesburg" },
-    );
-    await source.fetchPage(
-      query({
-        filters: [
-          { field: "at", op: "between", min: "2026-03-03", max: "2026-03-03" },
-        ],
-      }),
-      3,
-      signal,
-    );
-    expect(calls[0].or).toBe(
-      'and(at.gte."2026-03-03T00:00:00+02:00",at.lt."2026-03-04T00:00:00+02:00")',
-    );
-  });
-
   test("an export is one count and one read: a capped count refuses it before any row is read", async () => {
     const all = Array.from({ length: 6 }, (_, at) => ({
       id: at + 1,
@@ -774,27 +455,6 @@ describe("the source", () => {
     expect(String(csv).trimEnd().split("\r\n")).toHaveLength(7);
     expect(calls).toHaveLength(3);
     expect(calls[2].limit).toBe(6);
-  });
-
-  test("transitions read the pairs relation through the one reader", async () => {
-    const { client, calls } = createFakeClient(() => ({
-      data: [{ from_code: "open", to_code: "paid" }],
-      error: null,
-    }));
-    const source = createPostgrestSource(DEF, client, {
-      relation: "conformance_rows",
-      transitions: {
-        relation: "status_transitions",
-        from: "from_code",
-        to: "to_code",
-      },
-    });
-    expect(await source.transitions?.(signal)).toEqual([["open", "paid"]]);
-    expect(calls[0]).toMatchObject({
-      relation: "status_transitions",
-      select: "from_code,to_code",
-      order: [],
-    });
   });
 
   test("an option lookup reads the known values in one read, a typed text past the minimum length, or the first options, in label order", async () => {

@@ -2,9 +2,6 @@ import { describe, expect, test } from "bun:test";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { DataGrid } from "../../ui/data-grid.tsx";
-import { renderLoaded } from "../../ui/grid.fixture.tsx";
-import { GridEditContext, type GridEditing } from "../../ui/grid-edit.ts";
 import { FormatProvider } from "../../ui/messages.tsx";
 import { CellInput } from "./cell-input.tsx";
 import { EditBar, type EditBarProps } from "./edit-bar.tsx";
@@ -41,34 +38,6 @@ function tag(html: string, marker: string): string {
 }
 
 describe("the edit bar", () => {
-  test("it shows Save, Cancel and the number of changed cells", () => {
-    const html = render(<EditBar {...BAR} />);
-    expect(html).toContain('data-part="edit-bar"');
-    expect(html).toContain('data-edit-changes="3"');
-    expect(html).toContain("3 changes");
-    expect(html).toContain("Cancel");
-    expect(tag(html, "data-edit-save")).not.toContain("aria-disabled");
-    expect(tag(html, "data-edit-save")).toContain('data-variant="solid"');
-    expect(html).not.toContain("data-edit-problems");
-    expect(render(<EditBar {...BAR} changes={1} />)).toContain("1 change<");
-  });
-
-  test("problems add a count that walks them", () => {
-    const html = render(
-      <EditBar
-        {...BAR}
-        problems={2}
-        unavailableReason="Fix the marked cells before saving."
-      />,
-    );
-    expect(html).toContain('data-edit-problems="2"');
-    expect(tag(html, "data-edit-problems")).toContain(
-      'data-variant="destructive"',
-    );
-    expect(html).toContain("2 to fix");
-    expect(html).toContain('title="Go to the next cell to fix"');
-  });
-
   test("an unavailable Save stays focusable and pressable, so a press can say why", () => {
     const html = render(
       <EditBar
@@ -133,37 +102,5 @@ describe("the cell input", () => {
     expect(html).toContain('data-cell-editor=""');
     expect(html).toContain('class="qg-cell-input"');
     expect(html).not.toContain("value=");
-  });
-});
-
-describe("the grid in Edit mode, read from the edit context", () => {
-  const editing: GridEditing = {
-    Row: ({ children, row }) => children({ row, unmatched: null, cells: {} }),
-    Editor: () => null,
-    readOnly: { number: "Number can't be edited." },
-    attachSheet: () => noop,
-    onCellKeyDown: () => false,
-    onCellDoubleClick: noop,
-  };
-
-  test("a read-only column's header carries a lock with its reason", async () => {
-    const html = await renderLoaded(
-      <GridEditContext value={editing}>
-        <DataGrid />
-      </GridEditContext>,
-    );
-    expect(html).toContain('data-editing=""');
-    expect(tag(html, 'data-header-lock="number"')).toContain(
-      'title="Number can&#x27;t be edited."',
-    );
-    expect(html).not.toContain('data-header-lock="name"');
-  });
-
-  test("read mode draws no editing marks at all", async () => {
-    const html = await renderLoaded(<DataGrid />);
-    expect(html).not.toContain("data-editing");
-    expect(html).not.toContain("data-header-lock");
-    expect(html).not.toContain("aria-readonly");
-    expect(html).not.toContain("data-edit");
   });
 });

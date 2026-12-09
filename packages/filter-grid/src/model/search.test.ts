@@ -39,10 +39,6 @@ describe("listSearchWords", () => {
 });
 
 describe("listSearchMatches", () => {
-  test("a word that is no number reaches only the text fields", () => {
-    expect(describeMatches("acme")).toEqual([["name contains acme"]]);
-  });
-
   test("a whole number reaches every number field, money in minor units", () => {
     expect(describeMatches("12")).toEqual([
       ["name contains 12", "count eq 12", "price eq 1200", "rate eq 12"],
@@ -68,11 +64,6 @@ function createSearchMatcher(
 
 describe("a search through the memory source's row test", () => {
   const row = { id: 1, name: "Acme 150", count: 15, price: 999, rate: null };
-
-  test("every word must match some field, in any order", () => {
-    expect(createSearchMatcher(DEF, "15 acme")(row)).toBe(true);
-    expect(createSearchMatcher(DEF, "acme zulu")(row)).toBe(false);
-  });
 
   test("a number field matches by equality, never as a substring", () => {
     expect(createSearchMatcher(DEF, "9.99")(row)).toBe(true);

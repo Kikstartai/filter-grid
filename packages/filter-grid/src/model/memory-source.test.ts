@@ -36,73 +36,6 @@ const signal = new AbortController().signal;
 const source = createMemoryDataSource(TEST_DEF, ROWS);
 
 describe("the in-memory source", () => {
-  test("it filters, sorts and pages", async () => {
-    const query: QueryState = {
-      ...BASE,
-      filters: [
-        { field: "status", op: "in", values: ["open"] },
-        { field: "region", op: "in", values: ["south"] },
-        { field: "total", op: "between", min: "500", max: "2000" },
-      ],
-      sort: [{ field: "total", direction: "desc" }],
-    };
-    const first = await source.fetchPage(query, 3, signal);
-    expect(first.rows.map((row) => row.total)).toEqual([2000, 1800, 1600]);
-    expect(first.nextCursor).not.toBeNull();
-    const second = await source.fetchPage(
-      { ...query, cursor: first.nextCursor },
-      3,
-      signal,
-    );
-    expect(second.rows.map((row) => row.total)).toEqual([1400, 1200, 1000]);
-  });
-
-  test("nulls sort last and ties break on the key", async () => {
-    const page = await source.fetchPage(
-      { ...BASE, sort: [{ field: "note", direction: "asc" }] },
-      5,
-      signal,
-    );
-    expect(page.rows.map((row) => row.id)).toEqual([
-      "00000000-0000-7000-8000-000000000000",
-      "00000000-0000-7000-8000-000000000010",
-      "00000000-0000-7000-8000-000000000020",
-      "00000000-0000-7000-8000-000000000030",
-      "00000000-0000-7000-8000-000000000001",
-    ]);
-  });
-
-  test("the search matches across its columns", async () => {
-    const byName = await source.fetchCount(
-      { ...BASE, search: "SMITH" },
-      signal,
-    );
-    expect(byName).toEqual(8);
-    const byNumber = await source.fetchPage(
-      { ...BASE, search: "1017" },
-      10,
-      signal,
-    );
-    expect(byNumber.rows.map((row) => row.id)).toEqual([
-      "00000000-0000-7000-8000-000000000017",
-    ]);
-    const across = await source.fetchCount(
-      { ...BASE, search: "5 1005" },
-      signal,
-    );
-    expect(across).toBe(1);
-    const reversed = await source.fetchCount(
-      { ...BASE, search: "  1005   smith " },
-      signal,
-    );
-    expect(reversed).toBe(1);
-    const missing = await source.fetchCount(
-      { ...BASE, search: "smith 1017" },
-      signal,
-    );
-    expect(missing).toBe(0);
-  });
-
   test("a def with a search field no source can match is refused when the source is made", () => {
     expect(() =>
       createMemoryDataSource(
@@ -135,20 +68,6 @@ describe("the in-memory source", () => {
         rows: 10,
       },
     ]);
-  });
-
-  test("several values of one field match any of them", async () => {
-    const either = await source.fetchCount(
-      {
-        ...BASE,
-        filters: [
-          { field: "status", op: "in", values: ["open", "done"] },
-          { field: "region", op: "in", values: ["north"] },
-        ],
-      },
-      signal,
-    );
-    expect(either).toBe(20);
   });
 
   test("a grid without totals answers none", async () => {

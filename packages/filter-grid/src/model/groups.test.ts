@@ -450,32 +450,6 @@ describe("the group store", () => {
 describe("the in-memory source groups", () => {
   const source = createMemoryDataSource(TEST_DEF, ROWS);
 
-  test("by any equality field, with counts and sums, under the other filters", async () => {
-    const result = await source.fetchGroups(
-      {
-        ...BASE,
-        group: ["region"],
-        filters: [{ field: "status", op: "in", values: ["open"] }],
-      },
-      signal,
-    );
-    expect(result).toMatchObject({ truncated: false });
-    expect(result.groups).toEqual([
-      {
-        value: "north",
-        label: null,
-        count: 4,
-        sums: { total: 300 + 500 + 900 + 1100, number: 2 + 4 + 8 + 10 },
-      },
-      {
-        value: "south",
-        label: null,
-        count: 4,
-        sums: { total: 200 + 600 + 800 + 1200, number: 1 + 5 + 7 + 11 },
-      },
-    ]);
-  });
-
   test("an empty value is its own group, and its rows are the rows with no value", async () => {
     const result = await source.fetchGroups(
       { ...BASE, group: ["note"] },

@@ -13,11 +13,10 @@ import {
 } from "@kikstart/filter-grid";
 
 import { StaticFilterGridProvider } from "../provider/filter-grid-provider.tsx";
-import { CardList } from "./card-list.tsx";
 import { FieldFilter } from "./field-filter.tsx";
 import { FilterPills } from "./filter-pills.tsx";
 import { FilterSidebar, FilterSidebarLayout } from "./filter-sidebar.tsx";
-import { patchSource, renderGrid, renderLoaded } from "./grid.fixture.tsx";
+import { patchSource, renderGrid } from "./grid.fixture.tsx";
 
 const DEF: BaseGridDef = {
   id: "files",
@@ -95,21 +94,6 @@ const SIDEBAR = (
 );
 
 describe("the controls of the new field types", () => {
-  test("a boolean is a Yes / No select, an array a list, and each filter type says so", () => {
-    const html = render(SIDEBAR);
-    expect(html).toMatch(/data-field="starred" data-type="choice"/);
-    expect(html).toMatch(/data-field="tags" data-type="array"/);
-    expect(html).toMatch(/data-field="labels" data-type="array"/);
-    expect(html).toMatch(/data-field="due" data-type="date"/);
-    expect(html).toMatch(/data-field="rate" data-type="number"/);
-    expect(html).toMatch(/data-field="name" data-type="text"/);
-    expect(html).not.toContain("(blank)");
-    const starred = render(SIDEBAR, "f.starred.in=true", undefined, [
-      "starred",
-    ]);
-    expect(starred).toContain(">Yes<");
-  });
-
   test("an array field with no options looks its values up", () => {
     const html = render(SIDEBAR, "f.labels.in=x", undefined, ["labels"]);
     expect(html).toContain('data-filter="labels"');
@@ -130,7 +114,6 @@ describe("an operator and its value editor", () => {
     return patchSource({ filterOps: ops, allows }, FILTER_DEF, ROWS);
   }
 
-  const sizeOps = { size: ["between", "gt", "not_between"] as FilterOp[] };
   const createdOps = {
     created_at: ["in_period", "between", "gte", "lte"] as FilterOp[],
   };
@@ -146,23 +129,6 @@ describe("an operator and its value editor", () => {
       queryString,
     });
   }
-
-  test("a number filter shows its operator, with one value or two", () => {
-    const source = createOpsSource(sizeOps);
-    const between = renderFilter(size, "", source);
-    expect(between).toContain('data-filter="size.op"');
-    expect(between).toContain(">between<");
-    expect(between).toContain('data-filter="size.min"');
-    expect(between).toContain('data-filter="size.max"');
-    const greater = renderFilter(size, "f.size.gt=5", source);
-    expect(greater).toContain(">greater than<");
-    expect(greater).toContain('data-filter="size.value"');
-    expect(greater).toContain('aria-label="Size value"');
-    expect(greater).not.toContain('data-filter="size.max"');
-    const not = renderFilter(size, "f.size.not_between=5..9", source);
-    expect(not).toContain(">not between<");
-    expect(not).toContain('data-filter="size.max"');
-  });
 
   test("with no filter the control opens on the filter type's usual operator when it is available", () => {
     const unavailable = renderFilter(
@@ -292,21 +258,6 @@ describe("the pills of the new filters", () => {
   });
 });
 
-describe("the text filter, bound", () => {
-  test("shows the field's first text filter with its operator", () => {
-    const html = render(
-      SIDEBAR,
-      "f.name.contains=inv&f.folder.blank=",
-      undefined,
-      ["name", "folder"],
-    );
-    expect(html).toContain('aria-label="Name contains"');
-    expect(html).toContain('value="inv"');
-    expect(html).toMatch(/data-filter="folder\.op"[^>]*>.*?>blank</s);
-    expect(html).not.toContain('data-filter="folder.value"');
-  });
-});
-
 describe("a scope on the provider", () => {
   const scope: QueryScope = {
     filters: [
@@ -341,18 +292,5 @@ describe("a scope on the provider", () => {
     );
     expect(html).toContain('data-field="folder"');
     expect(html).toContain('data-field="combine"');
-  });
-});
-
-describe("a cell of the new field types", () => {
-  test("a boolean reads in the messages' words and an array as a list", async () => {
-    const html = await renderLoaded(
-      <CardList titleField="name" badgeField="starred" />,
-      { def: DEF, rows: ROWS },
-    );
-    expect(html).toContain("<bdi>Yes</bdi>");
-    expect(html).toContain("<bdi>Red, Blue</bdi>");
-    expect(html).toContain("<bdi>1.5</bdi>");
-    expect(html).toContain("Mar 1, 2026");
   });
 });

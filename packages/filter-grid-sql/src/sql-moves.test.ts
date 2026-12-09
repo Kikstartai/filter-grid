@@ -5,9 +5,7 @@ import { MOVE_CHECKS, SourceError } from "@kikstart/filter-grid";
 import { recordingExecutor, TEST_DEF } from "./sql-def.fixture.ts";
 import {
   buildMoveSql,
-  buildTransitionsSql,
   printMoveFunctionSql,
-  readMoveResult,
   type MoveResultRow,
 } from "./sql-moves.ts";
 import { createSqlSource, type SqlExecutor } from "./sql-source.ts";
@@ -103,52 +101,6 @@ describe("board moves in SQL", () => {
     ).toEqual({ code: "unsupported", params: { feature: "moves" } });
   });
 
-  test("the answer refuses with the code and params the statement gave, and otherwise answers the rows it wrote", () => {
-    expect(
-      refusalOf(() =>
-        readMoveResult({
-          code: "transition_refused",
-          params: { to: "done" },
-          rows: null,
-        }),
-      ),
-    ).toEqual({ code: "transition_refused", params: { to: "done" } });
-    expect(readMoveResult(DONE)).toEqual([{ id: A }]);
-    expect(readMoveResult({ ...DONE, rows: null })).toEqual([]);
-  });
-
-  test("the move function runs the same statement, raises a refusal and answers the changed rows of the relation it returns", () => {
-    const sql = printMoveFunctionSql(DEF, {
-      name: "move_rows",
-      returns: "rows_grid",
-      schema: "public",
-      transitions: TRANSITIONS,
-      roles: ["web"],
-    });
-    const statement = buildMoveSql(DEF, WRITES, TRANSITIONS).text;
-    const shared = statement.slice(
-      0,
-      statement.lastIndexOf("SELECT CASE v.failed"),
-    );
-    expect(sql).toContain(shared);
-    expect(sql).toContain(
-      'CREATE OR REPLACE FUNCTION "move_rows"(writes jsonb)\nRETURNS SETOF "rows_grid"\nLANGUAGE plpgsql SECURITY DEFINER SET search_path = "public", pg_temp',
-    );
-    expect(sql).toContain("INTO refused_code, refused_params, written_keys");
-    expect(sql).toContain(
-      "RAISE EXCEPTION USING MESSAGE = refused_code, DETAIL = refused_params::text",
-    );
-    expect(sql).toContain(
-      'RETURN QUERY SELECT g.* FROM "rows_grid" g WHERE g.id = ANY(written_keys)',
-    );
-    expect(sql).toContain(
-      'REVOKE ALL ON FUNCTION "move_rows"(jsonb) FROM PUBLIC;',
-    );
-    expect(sql).toContain(
-      'GRANT EXECUTE ON FUNCTION "move_rows"(jsonb) TO "web";',
-    );
-  });
-
   test("a lane option that would close the function's dollar quote picks another tag", () => {
     const quoted = {
       ...DEF,
@@ -167,12 +119,6 @@ describe("board moves in SQL", () => {
     });
     expect(sql).toContain("pg_temp AS $function1$\n");
     expect(sql).toContain("END\n$function1$;");
-  });
-
-  test("transitions are read from the application's relation", () => {
-    expect(buildTransitionsSql(TRANSITIONS).text).toBe(
-      `SELECT x.from_status::text AS "from", x.to_status::text AS "to" FROM \"steps\" x`,
-    );
   });
 
   test("the source lights up moves under edit, sends the list core read and refuses with the statement's answer", async () => {

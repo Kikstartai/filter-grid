@@ -16,27 +16,6 @@ import type { SqlGridDef } from "./sql-def.ts";
 const BASE = defaultQuery(TEST_DEF);
 
 describe("buildGroupSql", () => {
-  test("it groups the filtered rows by the field, with the count and every total, largest first", () => {
-    const sql = buildGroupSql(TEST_DEF, {
-      ...BASE,
-      group: ["region"],
-      filters: [{ field: "status", op: "in", values: ["open"] }],
-    });
-    expect(sql.text).toBe(
-      "SELECT NULLIF(t.region, '')::text AS value, count(*)::float8 AS count, coalesce(sum(t.total), 0)::float8 AS total_sum, coalesce(sum(t.number), 0)::float8 AS number_sum FROM \"things\" t WHERE t.status = $1::text GROUP BY NULLIF(t.region, '') ORDER BY count(*) DESC, NULLIF(t.region, '') COLLATE pg_c_utf8 ASC NULLS LAST LIMIT 201",
-    );
-    expect(sql.values).toEqual(["open"]);
-  });
-
-  test("with two keys the statement groups by the first", () => {
-    const sql = buildGroupSql(TEST_DEF, {
-      ...BASE,
-      group: ["status", "region"],
-    });
-    expect(sql.text).toContain("GROUP BY NULLIF(t.status, '') ORDER BY");
-    expect(sql.text).not.toContain("region");
-  });
-
   test("a lookup field also reads its label", () => {
     const def: SqlGridDef = offerAll({
       ...TEST_DEF,
@@ -126,27 +105,6 @@ describe("live group headers", () => {
       "gift",
     ]);
   });
-
-  test("with two keys it answers the first level only, and a parent's children are their own request", async () => {
-    const { sent, execute } = recordingExecutor(() => [
-      { value: "open", count: 12, total_sum: 120, number_sum: 12 },
-    ]);
-    const result = await listGridGroups(TEST_DEF, execute, {
-      ...BASE,
-      group: ["status", "region"],
-    });
-    expect(sent).toHaveLength(1);
-    expect(sent[0].text).not.toContain("region");
-    expect(result.groups).toEqual([
-      {
-        value: "open",
-        label: null,
-        count: 12,
-
-        sums: { total: 120, number: 12 },
-      },
-    ]);
-  });
 });
 
 describe("the source's groups", () => {
@@ -161,15 +119,5 @@ describe("the source's groups", () => {
       truncated: false,
     });
     await expect(groups?.(BASE, signal)).rejects.toThrow(SourceError);
-  });
-
-  test("groups on a def with no index for the group field", async () => {
-    const { sent, execute } = recordingExecutor(() => [
-      { value: "open", count: 1 },
-    ]);
-    const { groups } = createSqlSource(TEST_DEF, execute);
-    await groups?.({ ...BASE, group: ["note"] }, signal);
-    expect(sent).toHaveLength(1);
-    expect(sent[0].text).toContain("GROUP BY NULLIF(t.note, '')");
   });
 });

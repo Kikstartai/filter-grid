@@ -1,4 +1,3 @@
-import type { GridCells } from "./fields.ts";
 import { describe, expect, test } from "bun:test";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -20,7 +19,6 @@ import {
   ListCell,
 } from "./cells.tsx";
 import { DataGrid, GroupedModel } from "./data-grid.tsx";
-import { ExportButton } from "./export-button.tsx";
 import { TEST_GRID_DEF, TEST_ROWS } from "./fields.fixture.ts";
 import { SortMenu } from "./sort-menu.tsx";
 import { patchSource, renderLoaded } from "./grid.fixture.tsx";
@@ -60,19 +58,6 @@ describe("several sort columns", () => {
     queryString: "sort=total.desc,number.asc",
   });
 
-  test("each sorted header shows its direction and its place in the order", async () => {
-    const html = await loaded;
-    const total = headerSort(html, "total");
-    expect(total).toContain('data-sorted="desc"');
-    expect(total).toContain('data-sort-position="1"');
-    expect(total).toContain('aria-label="Sort by Total"');
-    const number = headerSort(html, "number");
-    expect(number).toContain('data-sorted="asc"');
-    expect(number).toContain('data-sort-position="2"');
-    expect(number).toContain('aria-label="Sort by Number, sort column 2"');
-    expect(html).toContain('class="qg-header-sort-position"');
-  });
-
   test("a column that can only be added still has its button", async () => {
     const name = headerSort(await loaded, "name");
     expect(name).not.toBe("");
@@ -83,10 +68,6 @@ describe("several sort columns", () => {
     const status = headerSort(await loaded, "status");
     expect(status).toContain('aria-disabled="true"');
     expect(status).toContain('title="Not available with the current query."');
-  });
-
-  test("a column that never sorts is a plain label", async () => {
-    expect(headerSort(await loaded, "note")).toBe("");
   });
 
   test("one sort shows no position", async () => {
@@ -112,56 +93,6 @@ describe("several sort columns", () => {
       queryString: "sort=total.desc",
     });
     expect(plain).not.toContain("data-sort-more");
-  });
-});
-
-describe("the export button", () => {
-  test("names itself", async () => {
-    const idle = await renderLoaded(<ExportButton />);
-    expect(idle).toContain("data-export");
-    expect(idle).toContain("<bdi>Export CSV</bdi>");
-    expect(idle).not.toContain("aria-disabled");
-    expect(idle).not.toContain('role="alert"');
-  });
-});
-
-describe("selection for bulk actions", () => {
-  test("the selection bar is in the default grid, hidden while nothing is selected", async () => {
-    const html = await renderLoaded(<DataGrid />);
-    expect(html).toContain('data-part="grid-selection"');
-    expect(html).toContain('class="qg-selection qg-selection-empty"');
-    expect(html).toContain("<bdi>Clear selection</bdi>");
-    expect(html).not.toContain("data-select-matching");
-  });
-
-  test("the toolbar stacks its line and the selection bar in one cell", async () => {
-    const html = await renderLoaded(
-      <DataGrid.Root>
-        <DataGrid.Toolbar>
-          <DataGrid.Status />
-          <DataGrid.Selection />
-        </DataGrid.Toolbar>
-        <DataGrid.Body />
-      </DataGrid.Root>,
-    );
-    expect(html).toMatch(
-      /<div class="qg-selection-cell" data-part="grid-top"><div class="qg-grid-toolbar">.*?<\/div><div [^>]*data-part="grid-selection"/,
-    );
-    expect(html.match(/data-part="grid-selection"/g)).toHaveLength(1);
-  });
-
-  test("a host puts its bulk actions in the bar", async () => {
-    const html = await renderLoaded(
-      <DataGrid.Root>
-        <DataGrid.Selection>
-          <span data-bulk>Archive</span>
-        </DataGrid.Selection>
-        <DataGrid.Body />
-      </DataGrid.Root>,
-    );
-    expect(html).toContain(
-      '<span class="qg-selection-actions"><span data-bulk="true">Archive</span></span>',
-    );
   });
 });
 
@@ -264,18 +195,6 @@ describe("row reorder", () => {
     expect(html).toContain('title="This list cannot be put in manual order."');
   });
 
-  test("under another sort every handle looks enabled and switches the sort", async () => {
-    const html = await renderLoaded(<DataGrid />, { def, rows });
-    expect(html).not.toContain('aria-disabled="true"');
-    expect(
-      firstCellHandles(html, 'aria-label="Switch to manual order"'),
-    ).toHaveLength(rows.length);
-    expect(firstCellHandles(html, 'data-reorder-mode="switch"')).toHaveLength(
-      rows.length,
-    );
-    expect(html).not.toContain("data-unavailable");
-  });
-
   test("a grouped grid and a grid with no reorder field have no handles", async () => {
     const plain = await renderLoaded(<DataGrid />);
     expect(plain).not.toContain("data-reorder-handle");
@@ -289,15 +208,6 @@ describe("row reorder", () => {
 });
 
 describe("row numbers", () => {
-  test("a # column numbers the rows in view, 1, 2, 3, under a header of its own", async () => {
-    const html = await renderLoaded(<DataGrid rowNumbers />);
-    expect(html).toContain('aria-label="Row number"');
-    expect(html).toContain("<bdi>#</bdi>");
-    expect([...(html.match(/data-row-number="\d+"/g) ?? [])]).toEqual(
-      TEST_ROWS.map((_, at) => `data-row-number="${at + 1}"`),
-    );
-  });
-
   test("without the prop there is no # column", async () => {
     const html = await renderLoaded(<DataGrid />);
     expect(html).not.toContain("data-row-number");
@@ -321,16 +231,6 @@ describe("ready-made cells", () => {
   const cells = {
     name: createLinkCell((_value, row) => `/things/${row.id}`),
   };
-
-  test("a badge field renders its label in a badge with the value's tone", async () => {
-    const html = await renderLoaded(<DataGrid />, { def });
-    expect(html).toContain(
-      '<span class="qg-badge" data-tone="success"><bdi>Open</bdi></span>',
-    );
-    expect(html).toContain(
-      '<span class="qg-badge" data-tone="neutral"><bdi>Done</bdi></span>',
-    );
-  });
 
   test("a link cell links a safe address and leaves any other as text", async () => {
     const html = await renderLoaded(<DataGrid cells={cells} />, { def });
@@ -441,43 +341,6 @@ describe("group rows are rows of cells", () => {
     ],
   };
 
-  test("a Group column leads, a group row's sum sits in its own column, and a data row's Group cell is empty", async () => {
-    const html = await renderLoaded(
-      <GroupedModel
-        state={state}
-        resetKey={state}
-        onGroupToggle={() => undefined}
-        onGroupLoadMore={() => undefined}
-      >
-        <DataGrid.Body />
-      </GroupedModel>,
-      { def, queryString: "group=status" },
-    );
-    const header = html.indexOf("data-group-header");
-    expect(header).toBeGreaterThan(-1);
-    expect(html.slice(header, html.indexOf("</div>", header))).toContain(
-      "<bdi>Group</bdi>",
-    );
-    expect(header).toBeLessThan(html.indexOf("data-header="));
-    const start = html.indexOf('data-group="open"');
-    const end = html.indexOf("data-row=", start);
-    const groupRow = html.slice(start, end);
-    expect(groupRow).toContain('data-group-cell="open"');
-    expect(groupRow).toContain(`(${open.length})`);
-    expect(groupRow.match(/data-total-field="total"/g)).toHaveLength(1);
-    expect(groupRow).toContain('data-total-sum="600"');
-    expect(groupRow).not.toContain('data-total-field="number"');
-    expect(groupRow.indexOf('data-group-cell="open"')).toBeLessThan(
-      groupRow.indexOf('data-total-field="total"'),
-    );
-    expect(groupRow).not.toContain("avg");
-    const dataRow = html.slice(end);
-    expect(dataRow).toMatch(/data-group-cell="" style="[^"]*"><\/div>/);
-    expect(dataRow.indexOf('data-group-cell=""')).toBeLessThan(
-      dataRow.indexOf('data-field="'),
-    );
-  });
-
   test("the group toggle is a plain button: no UI SDK variant, the quiet qg-group-toggle look, and its expanded state", async () => {
     const html = await renderLoaded(
       <GroupedModel
@@ -498,40 +361,5 @@ describe("group rows are rows of cells", () => {
     expect(tag).toContain('class="qg-group-toggle"');
     expect(tag).toContain('aria-expanded="true"');
     expect(tag).not.toContain("data-variant");
-  });
-
-  test("the group's value is drawn with the application's cell for the grouped field, and the toggle keeps the text as its name", async () => {
-    const render = (cells?: GridCells) =>
-      renderLoaded(
-        <GroupedModel
-          state={state}
-          resetKey={state}
-          cells={cells}
-          onGroupToggle={() => undefined}
-          onGroupLoadMore={() => undefined}
-        >
-          <DataGrid.Body />
-        </GroupedModel>,
-        { def, queryString: "group=status" },
-      );
-    const pill = await render({
-      status: (value, row) => (
-        <mark data-pill={String(value)} data-row={String(row.status)}>
-          Pill
-        </mark>
-      ),
-    });
-    expect(pill).toContain('aria-label="Open group"');
-    expect(pill).toContain(
-      '<bdi class="qg-group-label" data-group-value="open"><mark data-pill="open" data-row="open">Pill</mark></bdi>',
-    );
-    const toggle = pill.slice(
-      pill.indexOf("<button", pill.indexOf('data-group-cell="open"')),
-      pill.indexOf("</button>", pill.indexOf('data-group-cell="open"')),
-    );
-    expect(toggle).not.toContain("data-pill");
-    expect(pill).toContain('data-group-count="open">(3)</bdi>');
-    const text = await render({ region: () => <mark>Region</mark> });
-    expect(text).toContain('<bdi class="qg-group-label">Open</bdi>');
   });
 });

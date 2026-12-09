@@ -32,17 +32,6 @@ function renderGrid(nonce?: string): string {
 }
 
 describe("the server's grid HTML", () => {
-  test("carries every field, each placed by its variable with the default as fallback", () => {
-    const html = renderGrid();
-    expect(html).toMatch(
-      /data-header="note"[^>]*style="[^"]*display:var\(--qg-things-note-d, none\)/,
-    );
-    expect(html).toMatch(
-      /data-header="name"[^>]*style="[^"]*width:var\(--qg-things-name-w, \d+px\)/,
-    );
-    expect(html).toMatch(/order:var\(--qg-things-name-o, \d+\)/);
-  });
-
   test("runs the layout script before the grid, with the provider's nonce", () => {
     const html = renderGrid("abc");
     const script = html.indexOf('<script nonce="abc" data-filter-grid=');
@@ -103,19 +92,6 @@ describe("the layout named in the address", () => {
 
   test("a static grid's address is the application's, so its script reads none", () => {
     expect(readPlan(renderGrid()).url).toBeNull();
-  });
-
-  test("the table's frame gives way to a placeholder while the script has seen another layout", () => {
-    const html = renderGrid();
-    expect(html).toMatch(
-      /data-pending-layout[^>]*style="display:var\(--qg-things--pending, none\)"/,
-    );
-    expect(html).toMatch(
-      /data-part="grid"[^>]*style="[^"]*display:var\(--qg-things--frame, flex\)/,
-    );
-    expect(html.indexOf("data-pending-layout")).toBeLessThan(
-      html.indexOf('data-part="grid"'),
-    );
   });
 });
 

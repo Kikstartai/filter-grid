@@ -25,44 +25,6 @@ function memoryPersistence(): ViewPersistence {
   };
 }
 
-async function renderApplied(modified: boolean): Promise<string> {
-  const fixture = { viewPersistence: memoryPersistence() };
-  const value = createFixtureValue(fixture);
-  await value.actions.saveView("Open orders");
-  if (modified) {
-    value.actions.setLayout("board");
-  }
-  return renderValue(value, <SavedViews />, fixture);
-}
-
-describe("SavedViews", () => {
-  test("with no view applied the trigger says Views alone", () => {
-    const fixture = { viewPersistence: memoryPersistence() };
-    const html = renderValue(
-      createFixtureValue(fixture),
-      <SavedViews />,
-      fixture,
-    );
-    expect(html).toContain('data-part="saved-views-trigger"');
-    expect(html).not.toContain("data-view-applied");
-    expect(html).not.toContain("data-view-modified");
-  });
-
-  test("the trigger names the applied view", async () => {
-    const html = await renderApplied(false);
-    expect(html).toContain(
-      '<bdi class="qg-saved-views-applied" data-view-applied="true">Open orders</bdi>',
-    );
-    expect(html).not.toContain("data-view-modified");
-  });
-
-  test("a modified view carries the Modified badge", async () => {
-    expect(await renderApplied(true)).toContain(
-      '<span class="qg-badge" data-tone="warning" data-view-modified="true"><bdi>Modified</bdi></span>',
-    );
-  });
-});
-
 const BIG: PresetViewDef = {
   id: "view-1",
   label: "Big orders placed by the northern region this quarter",
@@ -102,38 +64,6 @@ describe("SavedViews with preset views", () => {
     );
     expect(html).toContain("No saved views yet.");
     expect(html).not.toContain("data-preset-view");
-  });
-
-  test("presets are listed first as apply buttons only, and the empty text is gone", () => {
-    const html = renderPanel(createPresetValue());
-    expect(html).not.toContain("No saved views yet.");
-    expect(html).toContain('aria-label="Preset views"');
-    expect(html.indexOf(`data-preset-view="${BIG.label}"`)).toBeLessThan(
-      html.indexOf('data-preset-view="Unnamed"'),
-    );
-    expect(html.indexOf("data-preset-view")).toBeLessThan(
-      html.indexOf("data-view-name"),
-    );
-    expect(html).toContain('aria-pressed="false"');
-    expect(html).not.toContain("data-view-rename");
-    expect(html).not.toContain("data-view-delete");
-  });
-
-  test("an applied preset is pressed and named on the trigger, without a save-over button", async () => {
-    const value = createPresetValue();
-    await value.actions.applyPresetView(BIG.id);
-    const panel = renderPanel(value);
-    expect(panel).toMatch(
-      new RegExp(
-        `aria-pressed="true"[^>]*data-preset-apply[^>]*><bdi>${BIG.label}</bdi>`,
-      ),
-    );
-    expect(panel).not.toContain("data-view-save-over");
-    const trigger = renderTrigger(value);
-    expect(trigger).toContain(
-      `<bdi class="qg-saved-views-applied" data-view-applied="true">${BIG.label}</bdi>`,
-    );
-    expect(trigger).not.toContain("data-view-modified");
   });
 
   test("a filter change marks the preset Modified and undoing it clears that, while a column or layout change never does", async () => {

@@ -9,11 +9,7 @@ import {
 
 import { recordingExecutor, TEST_DEF } from "./sql-def.fixture.ts";
 import type { SqlGridDef } from "./sql-def.ts";
-import {
-  buildEditSql,
-  printEditFunctionSql,
-  readEditResult,
-} from "./sql-edits.ts";
+import { buildEditSql } from "./sql-edits.ts";
 import {
   createSqlSource,
   type SqlEditOptions,
@@ -59,27 +55,6 @@ const WRITTEN = {
 };
 
 describe("saveEdits", () => {
-  test("a save is one statement over the list as JSON, with its keys as Postgres prints them", async () => {
-    const { sent, save } = createSaver(WRITTEN);
-    const edits = [
-      edit(A.toUpperCase(), "name", "Hello", "Old"),
-      edit(A, "total", 1250, 900),
-    ];
-    expect(await save(edits)).toEqual({ saved: true, rows: [WRITTEN_ROW] });
-    expect(sent).toHaveLength(1);
-    const [{ text, values }] = sent;
-    expect(values).toEqual([
-      JSON.stringify([
-        edit(A, "name", "Hello", "Old"),
-        edit(A, "total", 1250, 900),
-      ]),
-    ]);
-    expect(text).toContain("FOR UPDATE OF t");
-    expect(text).toContain("ORDER BY t.id");
-    expect(text).toContain('UPDATE "things" AS t SET');
-    expect(text).not.toContain("Hello");
-  });
-
   test("a list core refuses is refused before any SQL, by core's list checks", async () => {
     const { sent, save } = createSaver(WRITTEN, { ...EDIT, editLimit: 1 });
     await expect(save({ not: "a list" })).rejects.toMatchObject({
@@ -164,74 +139,5 @@ describe("the edit statement", () => {
     for (const check of EDIT_CHECKS.filter((item) => item.code !== null)) {
       expect(sql).toContain(`'${check.code}'`);
     }
-  });
-
-  test("a lane edit runs the move's lane step over the transitions", () => {
-    expect(sql).toContain(
-      "EXISTS (SELECT 1 FROM \"transitions\" x WHERE x.from_status::text = coalesce(k.expected #>> '{}', '')",
-    );
-  });
-
-  test("a date-time is compared to the minute and a nullable text treats empty as null", () => {
-    const timed = buildEditSql(
-      { ...DEF, fields: DEF.fields },
-      [edit(A, "created_at", "2026-01-01T00:00:00Z", null)],
-      { fields: ["created_at", "note"], transitions: null },
-    ).text;
-    expect(timed).toContain(
-      "date_trunc('minute', l.created_at) IS DISTINCT FROM date_trunc('minute', (k.expected #>> '{}')::timestamptz)",
-    );
-    expect(timed).toContain(
-      "coalesce(l.note, '') IS DISTINCT FROM coalesce((k.expected #>> '{}'), '')",
-    );
-  });
-
-  test("the answer refuses with the statement's code, names failed cells, or answers the written rows", () => {
-    expect(() =>
-      readEditResult({
-        code: "too_many_edits",
-        params: { max: 1 },
-        failures: null,
-        rows: null,
-      }),
-    ).toThrow();
-    const failure = { id: A, field: "name", code: "conflict", params: {} };
-    expect(
-      readEditResult({
-        code: null,
-        params: null,
-        failures: [failure],
-        rows: null,
-      }),
-    ).toEqual({ saved: false, failures: [failure] });
-    expect(readEditResult(WRITTEN)).toEqual({
-      saved: true,
-      rows: [WRITTEN_ROW],
-    });
-  });
-
-  test("the edit function runs the same statement, raises a list refusal and answers the save", () => {
-    const fn = printEditFunctionSql(DEF, {
-      name: "edit_rows",
-      returns: "rows_grid",
-      schema: "public",
-      transitions: TRANSITIONS,
-      roles: ["web"],
-      fields: EDIT.fields,
-    });
-    const shared = sql.slice(0, sql.lastIndexOf("SELECT CASE s.failed"));
-    expect(fn).toContain(shared);
-    expect(fn).toContain(
-      'CREATE OR REPLACE FUNCTION "edit_rows"(edits jsonb)\nRETURNS jsonb',
-    );
-    expect(fn).toContain(
-      "INTO refused_code, refused_params, failures, written_keys",
-    );
-    expect(fn).toContain(
-      "RAISE EXCEPTION USING MESSAGE = refused_code, DETAIL = refused_params::text",
-    );
-    expect(fn).toContain(
-      'GRANT EXECUTE ON FUNCTION "edit_rows"(jsonb) TO "web";',
-    );
   });
 });

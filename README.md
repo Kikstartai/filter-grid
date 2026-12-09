@@ -13,26 +13,11 @@ The demo's [`/features`](https://query-grid.vercel.app/features) route walks thr
 
 ## Features
 
-One line per feature, in the order AG Grid's documentation lists its features.
-
-**Data and columns**
+**Grid**
 
 - **Row data: client and server.** A client grid works in the browser; a server grid calls your functions one page at a time.
-- **Column definitions.** One plain-data def sets the fields, their types and what each field can do.
-- **Column sizing, moving and pinning.** Users resize, reorder, hide and pin columns, and the grid remembers the layout with no flash on reload.
-- **Column menu.** Each header has a menu to sort, filter, group, pin or hide that column.
-
-**Sorting, filtering and search**
-
-- **Row sorting.** Sort by up to three columns.
-- **Filtering.** Each type gets its own operators, and filters combine with Match all or Match any.
-- **Filter UI.** Filters show as a pill bar or a sidebar, with a control suited to each type.
-- **Quick filter (search).** One search box matches every typed word against the chosen fields.
-
-**Grouping and layouts**
-
-- **Row grouping and aggregation.** Group by up to three fields, with counts, sums and a totals row.
 - **Layouts (table, list, board).** The same query shows as a table, a list or a board.
+- **Grid state and saved views.** The grid's state lives in the URL, and views can be saved or preset in the def.
 
 **Rows**
 
@@ -41,21 +26,37 @@ One line per feature, in the order AG Grid's documentation lists its features.
 - **Row actions and context menu.** Open a row from a link or a callback, and its actions from a button, a right click or the menu key.
 - **Row panel.** A side panel shows the open row, steps through rows and can edit one.
 
-**Cells**
+**Columns**
 
-- **Cell editing.** Edit text cells like a spreadsheet, then save every change at once.
+- **Column definitions.** One plain-data def sets the fields, their types and what each field can do.
+- **Column sizing, moving and pinning.** Users resize, reorder, hide and pin columns, and the grid remembers the layout with no flash on reload.
+- **Column menu.** Each header has a menu to sort, filter, group, pin or hide that column.
 - **Cell rendering and tooltips.** Values are formatted for the user's locale, can use custom renderers, and show in full in a tooltip when cut off.
 
-**Output, state and access**
+**Query: sorting, filtering, search and grouping**
 
+- **Row sorting.** Sort by up to three columns.
+- **Filtering.** Each type gets its own operators, and filters combine with Match all or Match any.
+- **Quick filter (search).** One search box matches every typed word against the chosen fields.
+- **Row grouping and aggregation.** Group by up to three fields, with counts, sums and a totals row.
+
+**Editing**
+
+- **Cell editing.** Edit text cells like a spreadsheet, then save every change at once.
+
+**Components**
+
+- **Filter UI.** Filters show as a pill bar or a sidebar, with a control suited to each type.
 - **Status bar.** Shows only load errors and when the next page is loading.
 - **CSV export.** Downloads the whole filtered result as a CSV file.
-- **Grid state and saved views.** The grid's state lives in the URL, and views can be saved or preset in the def.
+
+**Misc**
+
 - **Keyboard navigation and accessibility.** Everything works from the keyboard and is labelled for screen readers.
 - **Localisation and RTL.** All text comes from one replaceable catalogue, and the grid mirrors on right-to-left pages.
 - **Theming.** Styled by UI SDK design tokens, with stable `qg-` classes for anything more.
 
-**Planned**
+## Planned
 
 - **Live updates.** A change feed that patches the loaded rows.
 - **The other editors.** Number, date, lookup and other editors, plus copy and paste.

@@ -56,7 +56,7 @@ async function saveLongTitle(page: Page) {
   await page.keyboard.type(LONG_TITLE);
   await page.keyboard.press("ControlOrMeta+Enter");
   await expect(button(page, "edit")).toBeVisible();
-  await expect(page.locator(".qg-row-panel-title")).toHaveText(LONG_TITLE);
+  await expect(page.locator(".fg-row-panel-title")).toHaveText(LONG_TITLE);
 }
 
 function headerProblems(page: Page): Promise<string[]> {
@@ -82,7 +82,7 @@ function headerProblems(page: Page): Promise<string[]> {
         }
       });
     });
-    const title = head?.querySelector(".qg-row-panel-title");
+    const title = head?.querySelector(".fg-row-panel-title");
     if (title) {
       const box = title.getBoundingClientRect();
       if (title.scrollWidth > title.clientWidth + 1) {
@@ -134,7 +134,7 @@ test.describe("the row panel's header on /editing", () => {
   }) => {
     await openRow(page, "/editing?layout=table", 1);
     const shown = await panel(page).getAttribute("aria-label");
-    await page.locator(".qg-row-panel-title").click();
+    await page.locator(".fg-row-panel-title").click();
     for (const name of ["edit", ...ICONS]) {
       await page.keyboard.press("Tab");
       expect(await focusedHook(page)).toBe(name);
@@ -160,7 +160,7 @@ test.describe("the row panel's header on /editing", () => {
           message: name,
         })
         .not.toBe(CLEAR);
-      await page.locator(".qg-row-panel-title").hover();
+      await page.locator(".fg-row-panel-title").hover();
       await expect
         .poll(async () => (await look(page, name)).background, {
           message: name,
@@ -173,8 +173,8 @@ test.describe("the row panel's header on /editing", () => {
     page,
   }) => {
     await openRow(page, "/editing?layout=table", 1);
-    const steps = header(page).locator(".qg-row-panel-steps [data-row-panel]");
-    const group = header(page).locator(".qg-row-panel-window [data-row-panel]");
+    const steps = header(page).locator(".fg-row-panel-steps [data-row-panel]");
+    const group = header(page).locator(".fg-row-panel-window [data-row-panel]");
     await expect(steps).toHaveCount(2);
     expect(
       await steps.evaluateAll((els) => els.map((el) => el.dataset.rowPanel)),
@@ -210,7 +210,7 @@ test.describe("the row panel's header on /editing", () => {
     await openRow(page, "/editing?layout=table", 0);
     await expect(button(page, "expand")).toBeHidden();
     const group = header(page).locator(
-      ".qg-row-panel-window [data-row-panel]:not([hidden])",
+      ".fg-row-panel-window [data-row-panel]:not([hidden])",
     );
     expect(
       await group.evaluateAll((els) => els.map((el) => el.dataset.rowPanel)),
@@ -219,9 +219,9 @@ test.describe("the row panel's header on /editing", () => {
       await expect(button(page, name)).toBeVisible();
     }
     await saveLongTitle(page);
-    const title = (await page.locator(".qg-row-panel-title").boundingBox())!;
+    const title = (await page.locator(".fg-row-panel-title").boundingBox())!;
     const actions = (await header(page)
-      .locator(".qg-row-panel-actions")
+      .locator(".fg-row-panel-actions")
       .boundingBox())!;
     expect(title.height).toBeGreaterThan(30);
     expect(title.y + title.height).toBeLessThanOrEqual(actions.y + 1);
@@ -247,7 +247,7 @@ test("right to left: Tab walks previous, next, expand, close in order", async ({
   page,
 }) => {
   await openRow(page, "/rtl", 1);
-  await page.locator(".qg-row-panel-title").click();
+  await page.locator(".fg-row-panel-title").click();
   for (const name of ICONS) {
     await page.keyboard.press("Tab");
     expect(await focusedHook(page)).toBe(name);

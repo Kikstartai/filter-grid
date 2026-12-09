@@ -41,12 +41,12 @@ test.describe("grid features page", () => {
     await tab(page, "Selection").click();
     const readout = page.locator("[data-feature-selection]");
     await expect(readout).toHaveText("Selected now: nothing");
-    await page.locator(".qg-row .qg-select-cell").first().click();
+    await page.locator(".fg-row .fg-select-cell").first().click();
     await expect(readout).toHaveText(
       "Selected now: 1 by id, as the host receives them",
     );
     const link = page
-      .locator('.qg-row .qg-cell[data-field="assignee"] a')
+      .locator('.fg-row .fg-cell[data-field="assignee"] a')
       .first();
     await expect(link).toHaveAttribute("href", /^\/memory\?f\.assignee\.in=/);
   });
@@ -62,7 +62,7 @@ test.describe("localized page", () => {
     await expect(countValue(page)).toContainText("400 rye");
     await expect(header(page, "priority")).toContainText("Prioriteit");
     await expect(page.locator("[data-export]")).toHaveText("Voer CSV uit");
-    await expect(page.locator(".qg-row").first()).toContainText("Nee");
+    await expect(page.locator(".fg-row").first()).toContainText("Nee");
   });
 
   test("the language links switch the page and restore the document", async ({

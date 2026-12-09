@@ -89,7 +89,7 @@ test("several values per field", async ({ page }) => {
       [
         ...new Set(
           await attrs(
-            page.locator(".qg-cell[data-field=status_code] [data-value]"),
+            page.locator(".fg-cell[data-field=status_code] [data-value]"),
             "data-value",
           ),
         ),
@@ -128,7 +128,7 @@ test("several values restore from the URL and narrow the board", async ({
     ),
   );
   const regions = new Set(
-    await texts(page.locator(".qg-cell[data-field=region]")),
+    await texts(page.locator(".fg-cell[data-field=region]")),
   );
   expect([...regions].sort()).toEqual(["Gauteng", "Limpopo"]);
   await open(
@@ -208,7 +208,7 @@ test("search on the orders grid matches the customer name, and the server answer
   await expect
     .poll(async () => {
       const names = await texts(
-        page.locator(".qg-cell[data-field=customer_name]"),
+        page.locator(".fg-cell[data-field=customer_name]"),
       );
       return names.length > 0 && names.every((name) => /mokoena/i.test(name));
     })
@@ -228,7 +228,7 @@ test("search on the in-memory grid matches, sorts and counts exactly", async ({
   expect(matched).toBeLessThan(400);
   await expect(loaded(page)).toHaveAttribute("data-value", String(matched));
   for (const name of await texts(
-    page.locator(".qg-cell[data-field=assignee]"),
+    page.locator(".fg-cell[data-field=assignee]"),
   )) {
     expect(name).toBe("Lerato Mokoena");
   }
@@ -237,7 +237,7 @@ test("search on the in-memory grid matches, sorts and counts exactly", async ({
   await expect
     .poll(async () => {
       const budgets = await page
-        .locator(".qg-cell[data-field=budget]")
+        .locator(".fg-cell[data-field=budget]")
         .evaluateAll((cells) =>
           cells
             .slice(0, 6)
@@ -253,7 +253,7 @@ test("search on the in-memory grid matches, sorts and counts exactly", async ({
 
   await search(page, "123");
   await expect(countValue(page)).toHaveAttribute("data-count", "1");
-  await expect(page.locator(".qg-cell[data-field=number]")).toHaveText(["123"]);
+  await expect(page.locator(".fg-cell[data-field=number]")).toHaveText(["123"]);
   await expect(total(page).first()).toHaveAttribute("data-total", "live");
 });
 

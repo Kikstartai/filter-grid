@@ -84,7 +84,7 @@ function sidebarStyle(
 ): CSSProperties {
   const display = PERSISTED_LAYOUT.sidebarDisplay(open);
   return {
-    "--qg-sidebar-display": hydrating
+    "--fg-sidebar-display": hydrating
       ? readGridVariable(id, "sidebar", display)
       : display,
   } as CSSProperties;
@@ -102,7 +102,7 @@ export function FilterSidebar({
     <SidebarModeContext value={mode}>
       <Drawer side="start">
         <Collapsible
-          className="qg-sidebar-root"
+          className="fg-sidebar-root"
           style={sidebarStyle(def.id, sidebar.hydrating, open)}
           open={sidebar.hydrating || open}
           onOpenChange={(open: boolean) => sidebar.setOpen(open)}
@@ -121,7 +121,7 @@ function ActiveCount() {
     return null;
   }
   return (
-    <bdi className="qg-count-pill" data-sidebar-active={count}>
+    <bdi className="fg-count-pill" data-sidebar-active={count}>
       {count}
     </bdi>
   );
@@ -144,7 +144,7 @@ export function FilterSidebarToggle() {
   const query = useQueryState();
   const label = format("filters-active", { count: query.filters.length });
   const shared = {
-    className: "qg-toolbar-button qg-sidebar-toggle",
+    className: "fg-toolbar-button fg-sidebar-toggle",
     "aria-description": label,
     "data-part": "filter-sidebar-trigger",
     "data-active": query.filters.length > 0 ? "" : undefined,
@@ -169,7 +169,7 @@ interface SidebarSectionProps {
 
 function SectionBody({ children }: FilterBodyPartProps) {
   return (
-    <CollapsiblePanel className="qg-sidebar-section-panel">
+    <CollapsiblePanel className="fg-sidebar-section-panel">
       {children}
     </CollapsiblePanel>
   );
@@ -186,7 +186,7 @@ function SectionClear(props: SidebarSectionProps) {
 
 function toSectionMarkers({ filter, active }: ShownFilter) {
   return {
-    className: "qg-sidebar-section",
+    className: "fg-sidebar-section",
     "data-section": filter.field,
     "data-active": active ? "" : undefined,
   };
@@ -212,7 +212,7 @@ function SidebarSection(props: SidebarSectionProps) {
         def={filter}
         head={
           <CollapsibleTrigger
-            className="qg-sidebar-section-trigger"
+            className="fg-sidebar-section-trigger"
             data-section-toggle={filter.field}
           >
             <bdi>{filter.label}</bdi>
@@ -230,13 +230,13 @@ function SidebarTitle() {
   const mode = use(SidebarModeContext);
   if (mode === "drawer") {
     return (
-      <DrawerTitle className="qg-sidebar-title">
+      <DrawerTitle className="fg-sidebar-title">
         <bdi>{format("filters")}</bdi>
       </DrawerTitle>
     );
   }
   return (
-    <h2 className="qg-sidebar-title">
+    <h2 className="fg-sidebar-title">
       <bdi>{format("filters")}</bdi>
     </h2>
   );
@@ -264,7 +264,7 @@ export function FilterSidebarHeader() {
     return null;
   }
   return (
-    <header className="qg-sidebar-head">
+    <header className="fg-sidebar-head">
       <SidebarTitle />
       <AddFilterMenu
         hidden={shownFilters.hidden}
@@ -332,9 +332,9 @@ function SidebarPanel({ panel }: SidebarBodyProps) {
   if (mode === "drawer") {
     return (
       <>
-        <DrawerBackdrop className="qg-drawer-backdrop" />
+        <DrawerBackdrop className="fg-drawer-backdrop" />
         <DrawerContent
-          className="qg-drawer qg-sidebar"
+          className="fg-drawer fg-sidebar"
           data-part="filter-sidebar"
         >
           <SidebarBody panel={panel} />
@@ -344,7 +344,7 @@ function SidebarPanel({ panel }: SidebarBodyProps) {
   }
   return (
     <CollapsiblePanel
-      className="qg-sidebar"
+      className="fg-sidebar"
       render={<aside />}
       aria-label={format("filters")}
       data-part="filter-sidebar"
@@ -359,9 +359,9 @@ export function FilterSidebarLayout({
   children,
 }: FilterSidebarLayoutProps) {
   return (
-    <div className="qg-sidebar-layout">
+    <div className="fg-sidebar-layout">
       <SidebarPanel panel={panel} />
-      <div className="qg-sidebar-content">{children}</div>
+      <div className="fg-sidebar-content">{children}</div>
     </div>
   );
 }

@@ -61,8 +61,8 @@ describe("the paged list on the server", () => {
 describe("an application's card in the paged list", () => {
   test("without a card the default card is drawn", () => {
     const html = renderPage("", null);
-    expect(html).not.toContain("qg-card-custom");
-    expect(html).toContain('<h3 class="qg-card-title">');
-    expect(html).toContain('<span class="qg-badge" data-value="open">');
+    expect(html).not.toContain("fg-card-custom");
+    expect(html).toContain('<h3 class="fg-card-title">');
+    expect(html).toContain('<span class="fg-badge" data-value="open">');
   });
 });

@@ -197,14 +197,14 @@ test("parts composed by hand stand alone over a client grid", async ({
   await pick(page, "category", "fruit", "grain");
   await expect(countValue(page)).toHaveAttribute("data-count", "40");
   const categories = new Set(
-    await texts(page.locator(".qg-cell[data-field=category]")),
+    await texts(page.locator(".fg-cell[data-field=category]")),
   );
   expect([...categories].sort()).toEqual(["Fruit", "Grain"]);
   await page.locator('[data-header-sort="price"]').click();
   await expect
     .poll(async () => {
       const prices = await page
-        .locator(".qg-cell[data-field=price]")
+        .locator(".fg-cell[data-field=price]")
         .evaluateAll((cells) =>
           cells
             .slice(0, 5)

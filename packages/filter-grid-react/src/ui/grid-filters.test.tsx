@@ -113,7 +113,7 @@ describe("the def's filters", () => {
       SIDEBAR,
       withFilters([{ field: "status", shown: true }]),
     );
-    expect(list).toMatch(/class="qg-choice-list"[^>]*data-filter="status"/);
+    expect(list).toMatch(/class="fg-choice-list"[^>]*data-filter="status"/);
     expect(list).toContain('data-option="open"');
   });
 
@@ -256,7 +256,7 @@ describe("the filter sidebar's panel", () => {
     expect(html).toContain("data-panel-intro");
     expect(listSections(html)).toEqual(["status", "total"]);
     expect(html.indexOf('data-section="total"')).toBeLessThan(
-      html.indexOf('class="qg-sidebar-head"'),
+      html.indexOf('class="fg-sidebar-head"'),
     );
   });
 
@@ -271,7 +271,7 @@ describe("the filter sidebar's panel", () => {
     );
     expect(html).toContain("data-panel-only");
     expect(listSections(html)).toEqual([]);
-    expect(html).not.toContain("qg-sidebar-head");
+    expect(html).not.toContain("fg-sidebar-head");
   });
 
   test("the parts draw nothing outside the sidebar", () => {

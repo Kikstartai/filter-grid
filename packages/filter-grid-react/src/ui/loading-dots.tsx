@@ -8,14 +8,14 @@ interface LoadingDotsProps {
 export function LoadingDots({ label, size }: LoadingDotsProps) {
   return (
     <span
-      className="qg-loading"
+      className="fg-loading"
       role="status"
       aria-label={label}
       data-size={size}
     >
-      <span className="qg-loading-dot" />
-      <span className="qg-loading-dot" />
-      <span className="qg-loading-dot" />
+      <span className="fg-loading-dot" />
+      <span className="fg-loading-dot" />
+      <span className="fg-loading-dot" />
     </span>
   );
 }

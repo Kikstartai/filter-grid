@@ -118,7 +118,7 @@ test("the bar holds the search on its own row above Sort", async ({ page }) => {
         .map((field) => field.getAttribute("data-type")),
     );
   expect(shown).toEqual(["search"]);
-  await expect(bar.locator(".qg-filter-control")).toHaveCount(0);
+  await expect(bar.locator(".fg-filter-control")).toHaveCount(0);
   await expect(sortButton(page)).toBeVisible();
   await expect(bar.locator("[data-part=group-button]")).toHaveCount(0);
   const search = await box(page, "[data-part=filter-bar] [data-type=search]");
@@ -231,7 +231,7 @@ test("journey 6: a pill's filter fits the screen and applies, and the pill shows
 
 test("the board snaps one column at a time", async ({ page }) => {
   await open(page, "/orders?layout=board");
-  const columns = page.locator(".qg-board-columns");
+  const columns = page.locator(".fg-board-columns");
   await expect(columns).toBeVisible();
   expect(
     await columns.evaluate(
@@ -239,7 +239,7 @@ test("the board snaps one column at a time", async ({ page }) => {
     ),
   ).toContain("mandatory");
   const viewport = page.viewportSize();
-  const column = await box(page, ".qg-board-column");
+  const column = await box(page, ".fg-board-column");
   expect(column.width).toBeLessThan(viewport?.width ?? 0);
   await expectNoSidewaysScroll(page);
 });
@@ -350,7 +350,7 @@ test("a phone's table shows the handle on every row, beside the first value, unc
 }) => {
   await open(page, "/orders?sort=rank.asc&layout=table");
   await expect(page.locator("[data-status=loaded]")).toBeAttached();
-  const rows = await page.locator(".qg-row").count();
+  const rows = await page.locator(".fg-row").count();
   expect(rows).toBeGreaterThan(1);
   await expect.poll(async () => (await visibleHandles(page)).length).toBe(rows);
   await expectFirstCellsFit(page);
@@ -363,7 +363,7 @@ test("journey 6 of the composition: on /storefront, Filters opens the drawer wit
   await page.locator('[data-sidebar-toggle="drawer"]').click();
   const drawer = page.locator("[data-part=filter-sidebar]");
   await expect(drawer).toBeVisible();
-  await expect(drawer.locator(".qg-sidebar-head")).toContainText("Filters");
+  await expect(drawer.locator(".fg-sidebar-head")).toContainText("Filters");
   await expect(drawer.locator("[data-sidebar-close]")).toBeVisible();
   await expect(drawer.locator("[data-section]")).toHaveCount(0);
   await drawer.locator("[data-part=sidebar-add]").click();

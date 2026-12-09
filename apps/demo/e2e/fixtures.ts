@@ -286,13 +286,13 @@ export async function watchUrl(page: Page, rowsPath: string) {
         });
       };
     }
-    Object.assign(window, { qgWrites: writes });
+    Object.assign(window, { fgWrites: writes });
   });
   return {
     rows,
     changes: () =>
       page.evaluate(() =>
-        (window as unknown as { qgWrites: UrlWrite[] }).qgWrites.filter(
+        (window as unknown as { fgWrites: UrlWrite[] }).fgWrites.filter(
           (write) => write.method === "pushState" || write.from !== write.to,
         ),
       ),
@@ -326,11 +326,11 @@ export async function expectNoSidewaysScroll(page: Page) {
 }
 
 export async function markSamePage(page: Page) {
-  await page.evaluate(() => Object.assign(window, { qgSamePage: true }));
+  await page.evaluate(() => Object.assign(window, { fgSamePage: true }));
 }
 
 export async function isSamePage(page: Page): Promise<boolean> {
-  return page.evaluate(() => "qgSamePage" in window);
+  return page.evaluate(() => "fgSamePage" in window);
 }
 
 export const visibleHandles = (page: Page) =>
@@ -353,10 +353,10 @@ export const visibleHandles = (page: Page) =>
 export async function expectFirstCellsFit(page: Page) {
   const problems = await page.evaluate(() =>
     Array.from(
-      document.querySelectorAll<HTMLElement>(".qg-row .qg-cell[data-col='0']"),
+      document.querySelectorAll<HTMLElement>(".fg-row .fg-cell[data-col='0']"),
     ).flatMap((cell) => {
       const handle = cell.querySelector<HTMLElement>("[data-reorder-handle]");
-      const value = cell.querySelector<HTMLElement>(".qg-cell-value");
+      const value = cell.querySelector<HTMLElement>(".fg-cell-value");
       if (!handle || !value) {
         return [
           `row ${cell.closest<HTMLElement>("[data-row]")?.dataset.row}: no handle or value`,

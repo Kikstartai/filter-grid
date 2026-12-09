@@ -20,7 +20,7 @@ describe("the provider's link draws every row link", () => {
       { link: RouterLink },
     );
     expect(html).toBe(
-      '<a data-router-link="" class="qg-row-open" href="/things/row-3" tabindex="-1" data-row-open="row-3">Open</a>',
+      '<a data-router-link="" class="fg-row-open" href="/things/row-3" tabindex="-1" data-row-open="row-3">Open</a>',
     );
   });
 

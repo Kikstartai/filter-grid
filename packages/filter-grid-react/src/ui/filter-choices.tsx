@@ -72,7 +72,7 @@ function ChoiceItems({
   return (
     <Listbox
       multiple
-      className="qg-choice-list"
+      className="fg-choice-list"
       aria-label={format("field-filter", { label: field.label })}
       value={toChoices(values)}
       disabled={disabled}
@@ -84,15 +84,15 @@ function ChoiceItems({
           key={option.value}
           value={option.value}
           label={option.label}
-          className="qg-choice"
+          className="fg-choice"
           data-option={option.value === BLANK_CHOICE ? "_empty" : option.value}
         >
-          <span className="qg-choice-box" aria-hidden="true">
+          <span className="fg-choice-box" aria-hidden="true">
             <ListboxItemIndicator>
               <CheckIcon size={12} />
             </ListboxItemIndicator>
           </span>
-          <bdi className="qg-choice-label">{option.label}</bdi>
+          <bdi className="fg-choice-label">{option.label}</bdi>
         </ListboxItem>
       ))}
     </Listbox>
@@ -112,7 +112,7 @@ function ChoiceSearch({ field, text, onTextChange }: ChoiceSearchProps) {
   }
   return (
     <Input
-      className="qg-choice-search"
+      className="fg-choice-search"
       type="search"
       aria-label={format("search-values", { label: field.label })}
       placeholder={format("search-field", { label: field.label })}
@@ -146,7 +146,7 @@ function ChoiceClear({ field, values, disabled, onValuesChange }: ListProps) {
   }
   return (
     <Button
-      className="qg-choices-clear"
+      className="fg-choices-clear"
       aria-label={format("clear-filter", { label: field.label })}
       disabled={disabled}
       data-filter={`${field.key}.clear`}
@@ -164,7 +164,7 @@ export function ChoiceEditor(props: ListProps) {
   const all = listChoiceItems(field, blank, format("blank-value"));
   const items = text.trim() === "" ? all : listMatched(props, all, text);
   return (
-    <div className="qg-choices">
+    <div className="fg-choices">
       <ChoiceSearch field={field} text={text} onTextChange={setText} />
       <ChoiceItems {...props} items={items} />
       <ChoiceClear {...props} />
@@ -182,7 +182,7 @@ export function ToggleEditor({
   return (
     <ToggleGroup
       multiple
-      className="qg-toggles"
+      className="fg-toggles"
       aria-label={format("field-filter", { label: field.label })}
       value={values.filter((value): value is string => value !== null)}
       disabled={disabled}
@@ -193,7 +193,7 @@ export function ToggleEditor({
         <Toggle
           key={option.value}
           value={option.value}
-          className="qg-toggle"
+          className="fg-toggle"
           data-option={option.value}
         >
           <bdi>{option.label}</bdi>
@@ -241,14 +241,14 @@ function SwitchControl({
 export function SwitchEditor(props: SwitchEditorProps) {
   if (props.labelled) {
     return (
-      <div className="qg-switch-row">
+      <div className="fg-switch-row">
         <SwitchControl {...props} />
       </div>
     );
   }
   return (
-    <label className="qg-switch-row">
-      <bdi className="qg-filter-label">{props.field.label}</bdi>
+    <label className="fg-switch-row">
+      <bdi className="fg-filter-label">{props.field.label}</bdi>
       <SwitchControl {...props} />
     </label>
   );
@@ -304,7 +304,7 @@ export function SliderEditor({
   };
   return (
     <Slider
-      className="qg-slider"
+      className="fg-slider"
       aria-label={field.label}
       value={draft}
       min={low}
@@ -323,19 +323,19 @@ export function SliderEditor({
         commit(Array.isArray(next) ? next : [low, high])
       }
     >
-      <SliderValue className="qg-slider-value" />
-      <SliderControl className="qg-slider-control">
-        <SliderTrack className="qg-slider-track">
-          <SliderIndicator className="qg-slider-indicator" />
+      <SliderValue className="fg-slider-value" />
+      <SliderControl className="fg-slider-control">
+        <SliderTrack className="fg-slider-track">
+          <SliderIndicator className="fg-slider-indicator" />
           <SliderThumb
             index={0}
-            className="qg-slider-thumb"
+            className="fg-slider-thumb"
             aria-label={format("slider-min", { label: field.label })}
             data-filter={`${field.key}.min`}
           />
           <SliderThumb
             index={1}
-            className="qg-slider-thumb"
+            className="fg-slider-thumb"
             aria-label={format("slider-max", { label: field.label })}
             data-filter={`${field.key}.max`}
           />
@@ -365,7 +365,7 @@ function PeriodList({
   return (
     <Listbox
       deselectable
-      className="qg-periods"
+      className="fg-periods"
       aria-label={format("period-field", { label: field.label })}
       value={current}
       disabled={disabled}
@@ -382,7 +382,7 @@ function PeriodList({
         <ListboxItem
           key={period.key}
           value={period.key}
-          className="qg-period"
+          className="fg-period"
           data-option={period.key}
         >
           <bdi>{formatPeriod(format, period.key)}</bdi>
@@ -403,8 +403,8 @@ function BetweenDates(props: BetweenDatesProps) {
   const format = useFormat();
   const ranged = props.filter && "min" in props.filter ? props.filter : null;
   return (
-    <div className="qg-date-custom">
-      <bdi className="qg-date-custom-label">{format("date-custom")}</bdi>
+    <div className="fg-date-custom">
+      <bdi className="fg-date-custom-label">{format("date-custom")}</bdi>
       <DatePair {...props} op={ranged?.op ?? props.op} filter={ranged} />
     </div>
   );
@@ -415,7 +415,7 @@ export function DatePeriods({ between, ...props }: DatePeriodsProps) {
     return <PeriodList {...props} />;
   }
   return (
-    <div className="qg-date-filter">
+    <div className="fg-date-filter">
       <PeriodList {...props} />
       <BetweenDates {...props} op={between} />
     </div>

@@ -30,7 +30,7 @@ export function ShownFilterRemove({
   return (
     <Button
       {...marker}
-      className="qg-pill-remove"
+      className="fg-pill-remove"
       aria-label={format(active ? "clear-filter" : "remove-filter", {
         label: filter.label,
       })}
@@ -68,7 +68,7 @@ export function AddFilterMenu({
   return (
     <Menu onAction={onAdd}>
       <MenuTrigger
-        className="qg-add-filter"
+        className="fg-add-filter"
         shortcut={shortcut}
         disabled={reason !== null}
         focusableWhenDisabled

@@ -19,7 +19,7 @@ export function noteId(
   ...parts: string[]
 ): string {
   return [
-    "qg-edit",
+    "fg-edit",
     encodeIdPart(grid),
     noteType,
     ...parts.map(encodeIdPart),

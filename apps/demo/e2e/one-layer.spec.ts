@@ -17,7 +17,7 @@ import { toRaisedRefusal } from "./grid-oracle";
 
 async function readTotals(page: Page): Promise<number[]> {
   const texts = await page
-    .locator('.qg-row .qg-cell[data-field="total"]')
+    .locator('.fg-row .fg-cell[data-field="total"]')
     .allTextContents();
   return texts.map((text) => Number(text.replace(/[^\d.-]/g, "")));
 }

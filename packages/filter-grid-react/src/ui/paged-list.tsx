@@ -79,7 +79,7 @@ function PagedCardBadge({
     return null;
   }
   return (
-    <span className="qg-badge" data-value={String(row[badge.key] ?? "")}>
+    <span className="fg-badge" data-value={String(row[badge.key] ?? "")}>
       <CardValue field={badge} row={row} cells={cells} />
     </span>
   );
@@ -87,9 +87,9 @@ function PagedCardBadge({
 
 function PagedCard({ row, title, badge, details, cells }: PagedCardProps) {
   return (
-    <article className="qg-card">
-      <div className="qg-card-head">
-        <h3 className="qg-card-title">
+    <article className="fg-card">
+      <div className="fg-card-head">
+        <h3 className="fg-card-title">
           <CardValue field={title} row={row} cells={cells} />
         </h3>
         <PagedCardBadge row={row} badge={badge} cells={cells} />
@@ -109,7 +109,7 @@ function PagedCardChoice({ card: AppCard, ...props }: PagedCardChoiceProps) {
   }
   const { row, title, cells } = props;
   return (
-    <article className="qg-card qg-card-custom">
+    <article className="fg-card fg-card-custom">
       <AppCard
         row={row}
         title={<CardValue field={title} row={row} cells={cells} />}
@@ -138,7 +138,7 @@ function LoadMore({
     return null;
   }
   return (
-    <div className="qg-paged-more" ref={ref}>
+    <div className="fg-paged-more" ref={ref}>
       <Button
         data-load-more
         render={<a href={nextHref} rel="next" />}
@@ -226,8 +226,8 @@ export function PagedList({
   );
   const shownCells = cells ?? NO_CELLS;
   return (
-    <section className="qg-paged-list" data-part="paged-list">
-      <div className="qg-status">
+    <section className="fg-paged-list" data-part="paged-list">
+      <div className="fg-status">
         <LoadedStatus
           rows={rows}
           loading={feed.loading}
@@ -237,7 +237,7 @@ export function PagedList({
         <FeedError rows={rows} error={feed.error} />
       </div>
       <ul
-        className="qg-paged-items"
+        className="fg-paged-items"
         data-part="paged-items"
         style={toItemsStyle(maxColumns)}
       >

@@ -14,7 +14,7 @@ export function LayoutFrame(props: HTMLAttributes<HTMLDivElement>) {
   return (
     <>
       <div
-        className="qg-notice-loading"
+        className="fg-notice-loading"
         data-pending-layout
         style={{ display: readGridVariable(def.id, "pending", "none") }}
       >

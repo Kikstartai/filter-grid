@@ -32,7 +32,7 @@ test("a saved layout hydrates and navigates with no warning or mismatch", async 
     await open(page, path);
     await page.waitForLoadState("networkidle");
   }
-  await expect(page.locator("aside.qg-sidebar")).toHaveCount(0);
+  await expect(page.locator("aside.fg-sidebar")).toHaveCount(0);
   await open(page, "/memory");
   await expect(page.locator("[data-header=title]")).toHaveAttribute(
     "data-pinned",

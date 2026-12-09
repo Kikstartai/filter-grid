@@ -271,7 +271,7 @@ test.describe("row height on /orders", () => {
   test("every row in the first page is one line tall", async ({ page }) => {
     await openGrid(page, "/orders");
     const heights = await page.evaluate(() =>
-      [...document.querySelectorAll(".qg-row")].map(
+      [...document.querySelectorAll(".fg-row")].map(
         (row) => row.getBoundingClientRect().height,
       ),
     );
@@ -284,7 +284,7 @@ test.describe("row height on /orders", () => {
 
   test("a cut-off note shows its full text on hover", async ({ page }) => {
     await openGrid(page, "/orders");
-    const notes = page.locator('.qg-row [data-field="note"]');
+    const notes = page.locator('.fg-row [data-field="note"]');
     const index = await notes.evaluateAll((all) =>
       all.findIndex((el) =>
         [el, ...el.querySelectorAll("*")].some(
@@ -324,17 +324,17 @@ test.describe("the operator sits in the header corner", () => {
     await openGrid(page, "/orders");
     const panel = await openFilter(page, "created_at");
     const head = panel.locator("[data-filter-head]");
-    await expect(head.locator(".qg-popover-title")).toBeVisible();
-    await expect(head.locator(".qg-op")).toBeVisible();
+    await expect(head.locator(".fg-popover-title")).toBeVisible();
+    await expect(head.locator(".fg-op")).toBeVisible();
     expect(
       await sameRow(
         page,
-        ".qg-popover-filter .qg-popover-title",
-        ".qg-popover-filter .qg-op",
+        ".fg-popover-filter .fg-popover-title",
+        ".fg-popover-filter .fg-op",
       ),
     ).toBeLessThan(4);
     await expect(
-      panel.locator(".qg-filter-body").locator(firstFocusable).first(),
+      panel.locator(".fg-filter-body").locator(firstFocusable).first(),
     ).toHaveAttribute("data-option", "today");
   });
 
@@ -351,16 +351,16 @@ test.describe("the operator sits in the header corner", () => {
     );
     const head = section.locator("[data-filter-head]");
     await expect(head.locator("[data-section-toggle]")).toBeVisible();
-    await expect(head.locator(".qg-op")).toBeVisible();
+    await expect(head.locator(".fg-op")).toBeVisible();
     expect(
       await sameRow(
         page,
         '[data-part=filter-sidebar]:visible [data-section="created_at"] [data-section-toggle]',
-        '[data-part=filter-sidebar]:visible [data-section="created_at"] .qg-op',
+        '[data-part=filter-sidebar]:visible [data-section="created_at"] .fg-op',
       ),
     ).toBeLessThan(4);
     await expect(
-      section.locator(".qg-filter-body").locator(firstFocusable).first(),
+      section.locator(".fg-filter-body").locator(firstFocusable).first(),
     ).toHaveAttribute("data-option", "today");
   });
 });

@@ -31,8 +31,8 @@ async function panelWidth(page: Page): Promise<number> {
 function isFocusInGrid(page: Page): Promise<boolean> {
   return page.evaluate(
     () =>
-      document.activeElement?.closest(".qg-row") !== null &&
-      document.activeElement?.closest(".qg-row-panel") === null,
+      document.activeElement?.closest(".fg-row") !== null &&
+      document.activeElement?.closest(".fg-row-panel") === null,
   );
 }
 
@@ -135,7 +135,7 @@ test.describe("the row panel on /orders", () => {
     const focused = await page.evaluate(
       () =>
         document.activeElement
-          ?.closest(".qg-row")
+          ?.closest(".fg-row")
           ?.querySelector('[data-field="order_number"]')
           ?.textContent?.trim() ?? null,
     );

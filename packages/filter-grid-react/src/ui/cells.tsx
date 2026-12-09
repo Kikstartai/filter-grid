@@ -27,7 +27,7 @@ export function BadgeCell({ label, tone = "neutral" }: BadgeCellProps) {
     return null;
   }
   return (
-    <span className="qg-badge" data-tone={tone}>
+    <span className="fg-badge" data-tone={tone}>
       <bdi>{label}</bdi>
     </span>
   );
@@ -44,7 +44,7 @@ function ListMore({ count }: { count: number }) {
     return null;
   }
   return (
-    <span className="qg-list-more" data-list-more={count}>
+    <span className="fg-list-more" data-list-more={count}>
       <bdi>{format("more-items", { count })}</bdi>
     </span>
   );
@@ -54,9 +54,9 @@ export function ListCell({ items, max = LIST_MAX_ITEMS }: ListCellProps) {
   const locale = useLocale();
   const shown = items.slice(0, max);
   return (
-    <span className="qg-list-cell" title={formatList(locale, items, "unit")}>
+    <span className="fg-list-cell" title={formatList(locale, items, "unit")}>
       {shown.map((item) => (
-        <span key={item} className="qg-list-item">
+        <span key={item} className="fg-list-item">
           <bdi>{item}</bdi>
         </span>
       ))}
@@ -77,7 +77,7 @@ export function LinkCell({ href, external = false, children }: LinkCellProps) {
   }
   return (
     <a
-      className="qg-link-cell"
+      className="fg-link-cell"
       href={href}
       target={external ? "_blank" : undefined}
       rel={external ? "noopener noreferrer" : undefined}

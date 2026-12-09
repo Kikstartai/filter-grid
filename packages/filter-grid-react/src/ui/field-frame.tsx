@@ -39,7 +39,7 @@ export function FieldReason({ reason }: Pick<ControlState, "reason">) {
     return null;
   }
   return (
-    <p className="qg-field-reason" data-field-reason>
+    <p className="fg-field-reason" data-field-reason>
       <bdi>{reason}</bdi>
     </p>
   );
@@ -55,14 +55,14 @@ export function FieldFrame({
 }: FieldFrameProps) {
   return (
     <div
-      className="qg-field"
+      className="fg-field"
       data-field={name}
       data-type={type}
       data-unavailable={disabled ? "" : undefined}
       title={reason ?? undefined}
     >
-      <span className="qg-field-label">{label}</span>
-      <div className="qg-field-control">{children}</div>
+      <span className="fg-field-label">{label}</span>
+      <div className="fg-field-control">{children}</div>
       <FieldReason reason={reason} />
     </div>
   );

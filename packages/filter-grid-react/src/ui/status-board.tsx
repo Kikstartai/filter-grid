@@ -134,9 +134,9 @@ function DefaultBoardCardBody({
 }: BoardCardBodyProps) {
   return (
     <>
-      <div className="qg-board-card-head">
+      <div className="fg-board-card-head">
         <PickerCheckBox handle={features.picker} id={id} />
-        <div className="qg-board-card-title">
+        <div className="fg-board-card-title">
           <CardTitle id={id} row={row} features={features}>
             <bdi>{title.label}</bdi>{" "}
             <CardValue field={title} row={row} cells={cells} />
@@ -145,7 +145,7 @@ function DefaultBoardCardBody({
         <CardActions id={id} row={row} features={features} />
       </div>
       {details.map((field) => (
-        <div key={field.key} className="qg-board-card-detail">
+        <div key={field.key} className="fg-board-card-detail">
           <CardValue field={field} row={row} cells={cells} />
         </div>
       ))}
@@ -194,7 +194,7 @@ function BoardCard({
   return (
     <div
       ref={(el) => virtual.measure(index, el)}
-      className="qg-board-slot"
+      className="fg-board-slot"
       style={{
         position: "absolute",
         top: 0,
@@ -224,8 +224,8 @@ function BoardCardPart({ id, index, row, ...content }: BoardCardPartProps) {
       {
         role: "listitem",
         className: content.card
-          ? "qg-board-card qg-card-custom"
-          : "qg-board-card",
+          ? "fg-board-card fg-card-custom"
+          : "fg-board-card",
         "aria-label": row ? content.features.labelOf(row) : undefined,
         children: <BoardCardBody id={id} row={row} {...content} />,
       },
@@ -316,7 +316,7 @@ function BoardLaneColumn({
       {
         role: "list",
         "aria-label": lane.label,
-        className: "qg-board-list",
+        className: "fg-board-list",
         style: { minHeight: 0, flex: "1 1 0%", overflowY: "auto" as const },
         children: (state: { ids: string[] }) => (
           <LaneCards ids={state.ids} virtual={virtual} {...content} />
@@ -329,12 +329,12 @@ function BoardLaneColumn({
 
   return (
     <section
-      className="qg-board-column"
+      className="fg-board-column"
       style={{ display: "flex", flexDirection: "column", flexShrink: 0 }}
     >
-      <header className="qg-board-column-head">
+      <header className="fg-board-column-head">
         <span>{lane.label}</span>
-        <span className="qg-board-column-count" data-column-count={lane.id}>
+        <span className="fg-board-column-count" data-column-count={lane.id}>
           <LaneCount count={lane.count} />
         </span>
       </header>
@@ -446,10 +446,10 @@ export function BoardColumns(props: BoardColumnsProps) {
     : format("board-help");
   const features = createCardFeatures(props, title, picker.handle, menu, view);
   return (
-    <div className="qg-board" data-part="board" style={FILL_COLUMN_STYLE}>
+    <div className="fg-board" data-part="board" style={FILL_COLUMN_STYLE}>
       <SelectionCell part="board-top">
         <p
-          className="qg-board-message"
+          className="fg-board-message"
           data-board-message
           data-error={message ? "" : undefined}
         >
@@ -466,7 +466,7 @@ export function BoardColumns(props: BoardColumnsProps) {
       </SelectionCell>
       <div
         ref={columns}
-        className="qg-board-columns"
+        className="fg-board-columns"
         style={{
           display: "flex",
           minHeight: 0,
@@ -545,7 +545,7 @@ function BoardLanes({
 
   if (!state.transitions) {
     return (
-      <div className="qg-notice-loading" data-board-state="loading">
+      <div className="fg-notice-loading" data-board-state="loading">
         <LoadingDots label={format("loading")} />
       </div>
     );
@@ -600,7 +600,7 @@ function StatusBoardContent(given: StatusBoardProps) {
   const queries = getLaneQueries(def, query, source);
   if (!queries) {
     return (
-      <p className="qg-notice" data-board-state="unavailable">
+      <p className="fg-notice" data-board-state="unavailable">
         {format("board-unavailable")}
       </p>
     );

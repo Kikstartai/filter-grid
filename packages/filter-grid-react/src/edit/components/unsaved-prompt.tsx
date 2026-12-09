@@ -40,7 +40,7 @@ export function UnsavedPrompt({
       }}
     >
       <AlertDialogBackdrop />
-      <AlertDialogContent className="qg-edit-prompt" data-part="edit-prompt">
+      <AlertDialogContent className="fg-edit-prompt" data-part="edit-prompt">
         <div data-slot="stack">
           <AlertDialogTitle>
             <bdi>{format("edit-prompt-title", { count: changes })}</bdi>

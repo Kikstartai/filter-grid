@@ -17,17 +17,17 @@
   font-family: var(--ui-font-sans);
 }
 
-.restyled .qg-header-cell {
+.restyled .fg-header-cell {
   background: var(--ui-foreground);
   color: var(--ui-background);
   text-transform: uppercase;
 }
 
-.restyled .qg-row {
+.restyled .fg-row {
   border-bottom-style: dashed;
 }
 
-.restyled .qg-header-sort[data-sorted],
-.restyled .qg-header-sort[data-sorted] .qg-icon {
+.restyled .fg-header-sort[data-sorted],
+.restyled .fg-header-sort[data-sorted] .fg-icon {
   color: var(--ui-ring);
 }

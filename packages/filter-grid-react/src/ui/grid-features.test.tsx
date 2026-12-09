@@ -75,7 +75,7 @@ describe("several sort columns", () => {
       queryString: "sort=total.desc",
     });
     expect(single).toContain('data-sorted="desc"');
-    expect(single).not.toContain("qg-header-sort-position");
+    expect(single).not.toContain("fg-header-sort-position");
   });
 
   test("the Sort button reads the lead sort and counts the further ones", async () => {
@@ -102,7 +102,7 @@ describe("row open and row actions", () => {
       <DataGrid rowHref={(row) => `/things/${row.id}`} />,
     );
     expect(html).toContain(
-      '<a class="qg-row-open" href="/things/row-0" tabindex="-1" data-row-open="row-0">',
+      '<a class="fg-row-open" href="/things/row-0" tabindex="-1" data-row-open="row-0">',
     );
     expect(html.match(/data-row-open=/g)).toHaveLength(TEST_ROWS.length);
     const unsafe = await renderLoaded(
@@ -120,7 +120,7 @@ describe("row open and row actions", () => {
       />,
     );
     expect(html).toMatch(
-      /data-col="1" data-field="number" data-type="integer"[^>]*><a class="qg-row-open"/,
+      /data-col="1" data-field="number" data-type="integer"[^>]*><a class="fg-row-open"/,
     );
     expect(html).not.toMatch(/<a [^>]*><a /);
   });
@@ -143,7 +143,7 @@ describe("row open and row actions", () => {
     );
     expect(html.match(/data-row-actions=/g)).toHaveLength(TEST_ROWS.length);
     expect(html).toContain('aria-label="Actions for Name 0"');
-    expect(html.match(/qg-header-cell qg-actions-cell/g)).toHaveLength(1);
+    expect(html.match(/fg-header-cell fg-actions-cell/g)).toHaveLength(1);
     expect(html).toContain('role="columnheader" aria-label="Actions"');
     expect(html.match(/data-row-actions="[^"]*" tabindex="0"/g)).toHaveLength(
       1,
@@ -167,7 +167,7 @@ describe("row reorder", () => {
     expect(firstCellHandles(html, "data-reorder-handle=")).toHaveLength(
       rows.length,
     );
-    expect(html).not.toContain("qg-reorder-cell");
+    expect(html).not.toContain("fg-reorder-cell");
     expect(html).not.toContain('role="columnheader" aria-label="Order"');
     expect(html).toContain('aria-label="Reorder Name 0"');
     expect(html).toContain('title="Drag a row by its handle');
@@ -235,7 +235,7 @@ describe("ready-made cells", () => {
   test("a link cell links a safe address and leaves any other as text", async () => {
     const html = await renderLoaded(<DataGrid cells={cells} />, { def });
     expect(html).toContain(
-      '<a class="qg-link-cell" href="/things/row-0"><bdi>Name 0</bdi></a>',
+      '<a class="fg-link-cell" href="/things/row-0"><bdi>Name 0</bdi></a>',
     );
     const unsafe = createLinkCell(() => "javascript:alert(1)");
     expect(render(<>{unsafe("x", TEST_ROWS[0])}</>)).toBe("<bdi>x</bdi>");
@@ -289,10 +289,10 @@ describe("ready-made cells", () => {
 
   test("a list cell shows the first items and counts the rest", () => {
     const html = render(<ListCell items={["a", "b", "c", "d", "e"]} max={2} />);
-    expect(html.match(/qg-list-item/g)).toHaveLength(2);
+    expect(html.match(/fg-list-item/g)).toHaveLength(2);
     expect(html).toContain('data-list-more="3"');
     expect(html).toContain("<bdi>+3</bdi>");
-    expect(render(<ListCell items={["a"]} />)).not.toContain("qg-list-more");
+    expect(render(<ListCell items={["a"]} />)).not.toContain("fg-list-more");
     expect(render(<BadgeCell label="" />)).toBe("");
   });
 
@@ -341,7 +341,7 @@ describe("group rows are rows of cells", () => {
     ],
   };
 
-  test("the group toggle is a plain button: no UI SDK variant, the quiet qg-group-toggle look, and its expanded state", async () => {
+  test("the group toggle is a plain button: no UI SDK variant, the quiet fg-group-toggle look, and its expanded state", async () => {
     const html = await renderLoaded(
       <GroupedModel
         state={state}
@@ -358,7 +358,7 @@ describe("group rows are rows of cells", () => {
       html.lastIndexOf("<button", at),
       html.indexOf(">", at),
     );
-    expect(tag).toContain('class="qg-group-toggle"');
+    expect(tag).toContain('class="fg-group-toggle"');
     expect(tag).toContain('aria-expanded="true"');
     expect(tag).not.toContain("data-variant");
   });

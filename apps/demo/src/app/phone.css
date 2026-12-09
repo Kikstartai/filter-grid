@@ -79,19 +79,19 @@
     gap: 8px;
   }
 
-  .workspace-body .qg-pills,
+  .workspace-body .fg-pills,
   .skeleton-pills {
     flex-wrap: nowrap;
     overflow-x: auto;
     scrollbar-width: none;
   }
 
-  .workspace-body .qg-pills > *,
+  .workspace-body .fg-pills > *,
   .skeleton-pills > .skeleton-control {
     flex-shrink: 0;
   }
 
-  .workspace-body .qg-filter-bar > .qg-field[data-type="search"],
+  .workspace-body .fg-filter-bar > .fg-field[data-type="search"],
   .skeleton-filters > .skeleton-control[data-type="search"] {
     flex: 1 1 100%;
     width: auto;
@@ -99,14 +99,14 @@
   }
 
   .workspace-body
-    .qg-filter-bar
-    :is(.qg-field-control, .qg-search, .qg-search-group, .qg-search-input) {
+    .fg-filter-bar
+    :is(.fg-field-control, .fg-search, .fg-search-group, .fg-search-input) {
     flex: 1;
     width: 100%;
     min-width: 0;
   }
 
-  .workspace-body .qg-filter-bar .qg-search-input {
+  .workspace-body .fg-filter-bar .fg-search-input {
     text-overflow: ellipsis;
   }
 
@@ -125,13 +125,13 @@
     min-width: 0;
   }
 
-  .workspace-total .qg-total:not([data-total="unavailable"]) {
+  .workspace-total .fg-total:not([data-total="unavailable"]) {
     flex-wrap: wrap;
     min-width: 0;
     white-space: nowrap;
   }
 
-  .workspace-total .qg-total:not([data-total="unavailable"]) > * {
+  .workspace-total .fg-total:not([data-total="unavailable"]) > * {
     flex-shrink: 0;
   }
 

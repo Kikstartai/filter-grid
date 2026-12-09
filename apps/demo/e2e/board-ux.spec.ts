@@ -49,7 +49,7 @@ test("journey 2: a hard reload of a static page's board address never paints the
         seen.push("table selected");
       }
       const frame = getComputedStyle(document.documentElement)
-        .getPropertyValue("--qg-tasks--frame")
+        .getPropertyValue("--fg-tasks--frame")
         .trim();
       if (frame === "none" && !seen.includes("frame variable")) {
         seen.push("frame variable");
@@ -77,7 +77,7 @@ test("journey 2: a hard reload of a static page's board address never paints the
   expect(
     await page.evaluate(() =>
       getComputedStyle(document.documentElement).getPropertyValue(
-        "--qg-tasks--frame",
+        "--fg-tasks--frame",
       ),
     ),
   ).toBe("");
@@ -92,9 +92,9 @@ test("journey 2: the static HTML of a board address carries the script that read
   expect(script).toBeLessThan(html.indexOf('data-part="grid"'));
   expect(html).toContain("&quot;layoutName&quot;:&quot;layout&quot;");
   expect(html).toContain("listPendingVariables");
-  expect(html).toMatch(/data-pending-layout[^>]*--qg-tasks--pending, none/);
-  expect(html).toMatch(/data-part="grid"[^>]*--qg-tasks--frame, flex/);
-  expect(html).toMatch(/data-part="layout-switch"[^>]*--qg-tasks--switch/);
+  expect(html).toMatch(/data-pending-layout[^>]*--fg-tasks--pending, none/);
+  expect(html).toMatch(/data-part="grid"[^>]*--fg-tasks--frame, flex/);
+  expect(html).toMatch(/data-part="layout-switch"[^>]*--fg-tasks--switch/);
 });
 
 test("journey 2: a page that renders from its address serves the board selected, with no table frame", async ({
@@ -140,7 +140,7 @@ test("journey 4: while a Paid card is dragged, exactly the lanes it may not ente
   await expect(completed).toHaveAttribute("data-closed", "");
   expect(
     await page
-      .locator(".qg-board-column", {
+      .locator(".fg-board-column", {
         has: page.locator('[data-column="completed"]'),
       })
       .evaluate((element) => Number(getComputedStyle(element).opacity)),

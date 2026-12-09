@@ -40,7 +40,7 @@ import {
   listConformanceInserts,
 } from "./conformance-rows";
 
-const RELATION = "qg_cross_source";
+const RELATION = "fg_cross_source";
 const PAGE_SIZE = 3;
 const NUM_RUNS = Number(process.env.FC_RUNS) || 50;
 const SEED = Number(process.env.FC_SEED) || 20261207;

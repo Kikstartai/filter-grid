@@ -67,7 +67,7 @@ function PanelEditButton({ openKey }: PanelEditButtonProps) {
   const opening = state.mode === "opening";
   return (
     <Button
-      className="qg-row-panel-edit"
+      className="fg-row-panel-edit"
       data-row-panel="edit"
       disabled={opening}
       focusableWhenDisabled

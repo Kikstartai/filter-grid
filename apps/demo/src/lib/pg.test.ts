@@ -43,7 +43,7 @@ describe("createPgExecutor", () => {
     });
     expect(rows).toEqual([{ count: 3 }]);
     expect(calls.queries[0].text).toMatch(
-      /^\/\* qg:4242-\d+ \*\/ SELECT count\(\*\) FROM things WHERE id = \$1$/,
+      /^\/\* fg:4242-\d+ \*\/ SELECT count\(\*\) FROM things WHERE id = \$1$/,
     );
     expect(calls.queries[0].values).toEqual(["a"]);
     expect(calls.queries).toHaveLength(1);

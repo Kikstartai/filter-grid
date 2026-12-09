@@ -40,7 +40,7 @@ async function scrollToEnd(page: Page) {
 }
 
 async function cells(page: Page, field: string): Promise<string[]> {
-  return texts(page.locator(`.qg-cell[data-field=${field}]`));
+  return texts(page.locator(`.fg-cell[data-field=${field}]`));
 }
 
 async function countOf(page: Page, value: string): Promise<number> {
@@ -211,7 +211,7 @@ test.describe("grouping under right to left", () => {
       .locator("[data-group-toggle]")
       .first()
       .getAttribute("data-group-toggle");
-    const chevron = toggle(page, key!).locator(".qg-group-chevron");
+    const chevron = toggle(page, key!).locator(".fg-group-chevron");
     expect(
       await chevron.evaluate((element) => getComputedStyle(element).transform),
     ).toBe("matrix(-1, 0, 0, 1, 0, 0)");
@@ -430,8 +430,8 @@ test.describe("three group levels on the orders grid", () => {
       }
       const clipped = await page.locator("[data-group]").evaluateAll((rows) =>
         rows.flatMap((row) => {
-          const cell = row.querySelector<HTMLElement>(".qg-group-cell");
-          const count = cell?.querySelector(".qg-group-count");
+          const cell = row.querySelector<HTMLElement>(".fg-group-cell");
+          const count = cell?.querySelector(".fg-group-count");
           const frame = cell?.getBoundingClientRect();
           const end = count?.getBoundingClientRect();
           const groupCut =
@@ -446,12 +446,12 @@ test.describe("three group levels on the orders grid", () => {
       const cut = await scroller(page).evaluate((root) =>
         [
           ...root.querySelectorAll<HTMLElement>(
-            "[data-header] .qg-header-label, .qg-total-row [data-total-field], [data-total-field] .qg-total-value",
+            "[data-header] .fg-header-label, .fg-total-row [data-total-field], [data-total-field] .fg-total-value",
           ),
         ]
           .filter((element) => {
             const cell = element.closest<HTMLElement>(
-              "[data-header], .qg-cell",
+              "[data-header], .fg-cell",
             );
             const inner = element.getBoundingClientRect();
             const outer = cell?.getBoundingClientRect();

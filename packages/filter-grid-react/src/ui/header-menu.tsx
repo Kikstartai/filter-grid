@@ -177,7 +177,7 @@ export function HeaderFilterButton({
     <PopoverTrigger
       controller={menus.filter}
       payload={key}
-      className="qg-header-filter"
+      className="fg-header-filter"
       data-no-drag
       data-header-filter={key}
       aria-label={format("column-filtered", { label })}
@@ -202,7 +202,7 @@ export function HeaderMenuButton({ column, controls }: HeaderMenuButtonProps) {
     <MenuTrigger
       controller={menus.menu}
       payload={key}
-      className="qg-header-menu"
+      className="fg-header-menu"
       data-no-drag
       data-header-menu={key}
       data-active={active ? "" : undefined}
@@ -251,7 +251,7 @@ function HeaderMenuEntry({ item, label, separated }: HeaderMenuEntryProps) {
         title={item.reason}
         data-header-menu-item={item.action}
       >
-        <span className="qg-menu-item-text">
+        <span className="fg-menu-item-text">
           <bdi>{label}</bdi>
           <MenuItemReason reason={item.reason} />
         </span>
@@ -265,7 +265,7 @@ function MenuItemReason({ reason }: { reason: string | undefined }) {
     return null;
   }
   return (
-    <span className="qg-menu-reason">
+    <span className="fg-menu-reason">
       <bdi>{reason}</bdi>
     </span>
   );
@@ -350,7 +350,7 @@ export function HeaderMenu({
       </Menu>
       <Popover controller={menus.filter}>
         <PopoverContent<string>
-          className="qg-popover-filter"
+          className="fg-popover-filter"
           align="start"
           data-part="header-filter"
         >

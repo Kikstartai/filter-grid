@@ -24,7 +24,7 @@ const menuItem = (page: Page, action: string) =>
 
 async function listCells(page: Page, field: string): Promise<string[]> {
   return page
-    .locator(`.qg-row .qg-cell[data-field="${field}"]`)
+    .locator(`.fg-row .fg-cell[data-field="${field}"]`)
     .allTextContents();
 }
 
@@ -127,7 +127,7 @@ test.describe("the redesign's journeys on /orders", () => {
         "data-stale",
         "",
       );
-      await expect(page.locator(".qg-rows[data-stale]")).toHaveCSS(
+      await expect(page.locator(".fg-rows[data-stale]")).toHaveCSS(
         "opacity",
         "0.4",
       );

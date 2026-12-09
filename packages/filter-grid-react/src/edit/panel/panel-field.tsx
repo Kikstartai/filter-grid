@@ -44,7 +44,7 @@ interface LockedFieldProps {
 function LockedField({ field, reason, children }: LockedFieldProps) {
   return (
     <div
-      className="qg-row-panel-field"
+      className="fg-row-panel-field"
       data-panel-field={field.key}
       data-read-only=""
     >
@@ -69,7 +69,7 @@ function FieldNote({ field, draft }: FieldNoteProps) {
   }
   if (draft.type === "changed") {
     return (
-      <FieldDescription className="qg-muted">
+      <FieldDescription className="fg-muted">
         <bdi>{describeDraft(text, field, draft)}</bdi>
       </FieldDescription>
     );
@@ -137,7 +137,7 @@ function TextFieldRow({ session, row, field }: TextFieldRowProps) {
   };
   return (
     <Field
-      className="qg-row-panel-field"
+      className="fg-row-panel-field"
       data-panel-field={field.key}
       data-edit-mark={draft?.type}
       invalid={problem || undefined}
@@ -150,7 +150,7 @@ function TextFieldRow({ session, row, field }: TextFieldRowProps) {
       <dd>
         <Input
           controller={controller}
-          className="qg-row-panel-input"
+          className="fg-row-panel-input"
           defaultValue={initial}
           data-panel-editor={field.key}
           autoComplete="off"

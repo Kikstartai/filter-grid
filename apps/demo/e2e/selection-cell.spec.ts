@@ -35,8 +35,8 @@ const boxOf = async (page: Page) => {
 function readTopRow() {
   const cell = document
     .querySelector("[data-select-row]")
-    ?.closest(".qg-grid, .qg-list, .qg-board")
-    ?.querySelector<HTMLElement>(".qg-selection-cell");
+    ?.closest(".fg-grid, .fg-list, .fg-board")
+    ?.querySelector<HTMLElement>(".fg-selection-cell");
   if (!cell) {
     return "no selection cell";
   }
@@ -75,11 +75,11 @@ async function selectAndClear(page: Page, url: string) {
   await open(page, url);
   await expect(firstCheck(page)).toBeVisible();
   const grid = page
-    .locator(".qg-grid, .qg-list, .qg-board")
+    .locator(".fg-grid, .fg-list, .fg-board")
     .filter({ has: firstCheck(page) });
-  const cell = grid.locator(".qg-selection-cell");
-  const line = cell.locator(":scope > :not(.qg-selection)");
-  const bar = cell.locator(":scope > .qg-selection");
+  const cell = grid.locator(".fg-selection-cell");
+  const line = cell.locator(":scope > :not(.fg-selection)");
+  const bar = cell.locator(":scope > .fg-selection");
   const lineShown = () =>
     line.evaluate((element) => getComputedStyle(element).visibility);
   const before = await boxOf(page);

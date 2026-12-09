@@ -55,7 +55,7 @@ test.describe("the application's content in the library's frames", () => {
   }) => {
     const html = await (await request.get("/storefront")).text();
     expect(html.match(/data-product-card=/g)?.length).toBe(PAGE);
-    expect(html).toContain('class="qg-card qg-card-custom"');
+    expect(html).toContain('class="fg-card fg-card-custom"');
 
     await open(page, "/storefront");
     const cards = page.locator("[data-part=paged-items] [data-product-card]");
@@ -121,14 +121,14 @@ test.describe("the application's content in the library's frames", () => {
       await open(page, "/orders?layout=board&f.channel.in=phone");
       await expect(page.locator("[data-order-card]").first()).toBeVisible();
       const tall = await page
-        .locator(".qg-board-card")
+        .locator(".fg-board-card")
         .first()
         .evaluate((element) => element.getBoundingClientRect().height);
       expect(tall).toBeGreaterThan(90);
-      await expectWhole(page, ".qg-board-card");
+      await expectWhole(page, ".fg-board-card");
 
       await open(page, "/storefront");
-      await expectWhole(page, "[data-part=paged-items] .qg-card");
+      await expectWhole(page, "[data-part=paged-items] .fg-card");
       if (width >= 768) {
         await expectWhole(page, "[data-part=filter-sidebar]");
       }

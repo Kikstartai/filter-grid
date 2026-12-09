@@ -16,7 +16,7 @@ function FailureNote({ failure }: FailureNoteProps) {
     return null;
   }
   return (
-    <p className="qg-row-panel-note" role="alert" data-row-panel-failure="">
+    <p className="fg-row-panel-note" role="alert" data-row-panel-failure="">
       <bdi>{failure}</bdi>
     </p>
   );
@@ -33,7 +33,7 @@ function DiscardNote({ discarded, openKey }: DiscardNoteProps) {
     return null;
   }
   return (
-    <p className="qg-row-panel-note" role="status" data-row-panel-discarded="">
+    <p className="fg-row-panel-note" role="status" data-row-panel-discarded="">
       <bdi>{format("edit-discarded", { count: discarded.changes })}</bdi>
     </p>
   );

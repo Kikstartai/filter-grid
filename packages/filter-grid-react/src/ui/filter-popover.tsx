@@ -20,7 +20,7 @@ interface FilterPopoverTitleProps {
 function FilterPopoverTitle({ filter }: FilterPopoverTitleProps) {
   const format = useFormat();
   return (
-    <PopoverTitle className="qg-popover-title">
+    <PopoverTitle className="fg-popover-title">
       <bdi>{format("filter-field", { label: filter.label })}</bdi>
     </PopoverTitle>
   );

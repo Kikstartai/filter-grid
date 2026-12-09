@@ -136,7 +136,7 @@ for (const width of WIDTHS) {
       page,
     }) => {
       await open(page, "/orders?layout=board");
-      const head = page.locator(".qg-board-column-head").first();
+      const head = page.locator(".fg-board-column-head").first();
       await expect(head).toBeVisible();
       await expectWhole(
         page,
@@ -182,7 +182,7 @@ for (const width of WIDTHS) {
       await pill.click();
       await expectWhole(
         page,
-        page.locator("[data-part=pill-filter] .qg-choice-label"),
+        page.locator("[data-part=pill-filter] .fg-choice-label"),
         "a choice in the pill's list",
       );
     });
@@ -203,7 +203,7 @@ for (const width of WIDTHS) {
       );
       await expectWhole(
         page,
-        page.locator("[data-part=filter-pills] .qg-pill-trigger"),
+        page.locator("[data-part=filter-pills] .fg-pill-trigger"),
         "an active pill",
       );
     });

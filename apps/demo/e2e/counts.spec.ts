@@ -51,7 +51,7 @@ test("the totals row keeps each sum under its column while the grid scrolls side
 }) => {
   await openGrid(page, "/memory");
   const header = page.locator('[data-header="budget"]');
-  const sum = page.locator(".qg-total-row [data-total-field=budget]");
+  const sum = page.locator(".fg-total-row [data-total-field=budget]");
   await expect(sum.locator("[data-total-sum]")).toBeVisible();
   const startOf = async () => {
     const [head, cell] = await Promise.all([

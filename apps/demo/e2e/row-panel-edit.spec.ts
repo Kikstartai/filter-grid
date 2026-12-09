@@ -146,7 +146,7 @@ test.describe("the editable row panel on /editing", () => {
     await button(page, "save").click();
     await expect(editor(page, "title")).toHaveCount(0);
     await expect(
-      page.locator(".qg-card-slot[data-open-row]").first(),
+      page.locator(".fg-card-slot[data-open-row]").first(),
     ).toContainText("From the list");
 
     await page.getByRole("radio", { name: "Table" }).click();
@@ -294,7 +294,7 @@ for (const width of [1280, 800, 375]) {
         });
       });
       const texts = aside.querySelectorAll(
-        ".qg-row-panel-title, [data-row-panel] bdi, [data-panel-field] dt, [data-panel-problem], .qg-row-panel-changed",
+        ".fg-row-panel-title, [data-row-panel] bdi, [data-panel-field] dt, [data-panel-problem], .fg-row-panel-changed",
       );
       for (const el of texts) {
         if (el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0) {

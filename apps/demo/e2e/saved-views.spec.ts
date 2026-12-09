@@ -40,7 +40,7 @@ async function closePanel(page: Page) {
 
 async function saveAs(page: Page, name: string) {
   await openPanel(page);
-  const form = panel(page).locator(".qg-saved-views-save");
+  const form = panel(page).locator(".fg-saved-views-save");
   await form.locator("[data-view-name]").fill(name);
   await form.locator("[data-view-submit]").click();
 }
@@ -102,7 +102,7 @@ test("a column change marks the view modified", async ({ page }) => {
   await row(page, "All columns").locator("[data-view-apply]").click();
   await expect(modified(page)).toHaveCount(0);
   await expect(
-    page.locator('.qg-cell[data-field="customer_name"]').first(),
+    page.locator('.fg-cell[data-field="customer_name"]').first(),
   ).toBeVisible();
 });
 
@@ -111,15 +111,15 @@ test("rename, refuse a taken name, and delete", async ({ page }) => {
   await saveAs(page, "First");
   await saveAs(page, "Second");
   await saveAs(page, "second");
-  await expect(panel(page).locator(".qg-saved-views-problem")).toHaveText(
+  await expect(panel(page).locator(".fg-saved-views-problem")).toHaveText(
     "A view with that name already exists.",
   );
 
   await row(page, "First").locator("[data-view-rename]").click();
-  const rename = row(page, "First").locator(".qg-saved-view-rename");
+  const rename = row(page, "First").locator(".fg-saved-view-rename");
   await rename.locator("[data-view-name]").fill("SECOND");
   await rename.locator("[data-view-submit]").click();
-  await expect(rename.locator(".qg-saved-views-problem")).toBeVisible();
+  await expect(rename.locator(".fg-saved-views-problem")).toBeVisible();
   await rename.locator("[data-view-name]").fill("Renamed");
   await rename.locator("[data-view-submit]").click();
   await expect(row(page, "Renamed")).toBeVisible();
@@ -178,7 +178,7 @@ test("journey 1: the presets are listed above the saved views, and Large orders 
   await expect(page).toHaveURL(/sort=total\.desc/);
   await expect.poll(() => readCount(page)).toBeLessThan(all);
   await closePanel(page);
-  const first = page.locator('.qg-cell[data-field="total"]').first();
+  const first = page.locator('.fg-cell[data-field="total"]').first();
   await expect(first).toBeVisible();
   expect(digits((await first.textContent()) ?? "")).toBeGreaterThanOrEqual(
     50000,
@@ -247,7 +247,7 @@ test("journey 4: saving the current view from a modified preset makes an ordinar
   await expect(modified(page)).toBeVisible();
   await openPanel(page);
   await expect(panel(page).locator("[data-view-save-over]")).toHaveCount(0);
-  const name = panel(page).locator(".qg-saved-views-save [data-view-name]");
+  const name = panel(page).locator(".fg-saved-views-save [data-view-name]");
   await name.click();
   await page.keyboard.type("Big EU");
   await page.keyboard.press("Enter");

@@ -22,7 +22,7 @@ interface EditingActionsProps {
 function usePanelFocus() {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const aside = ref.current?.closest<HTMLElement>(".qg-row-panel") ?? null;
+    const aside = ref.current?.closest<HTMLElement>(".fg-row-panel") ?? null;
     aside?.querySelector<HTMLElement>("[data-panel-editor]")?.focus();
     // Leaving edit takes the focused editor or button away, so focus goes to the panel's Edit button instead of the page.
     return () => {
@@ -56,7 +56,7 @@ function EditingActions({ session }: EditingActionsProps) {
   return (
     <div
       ref={ref}
-      className="qg-row-panel-edit-actions"
+      className="fg-row-panel-edit-actions"
       data-part="row-panel-edit-actions"
     >
       <Button

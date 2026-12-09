@@ -29,7 +29,7 @@ async function fromRight(
 }
 
 async function expectPinnedLayout(page: Page) {
-  expect(await fromRight(page, ".qg-header-cell.qg-select-cell")).toEqual([
+  expect(await fromRight(page, ".fg-header-cell.fg-select-cell")).toEqual([
     1, 41,
   ]);
   expect(await fromRight(page, "[data-header=order_number]")).toEqual([
@@ -73,8 +73,8 @@ test("right to left mirrors the grid", async ({ page }) => {
     .toBe("order_number,created_at,customer_name,status_code,total,region");
   await dragTo(
     page,
-    page.locator('[data-header="region"] .qg-header-label'),
-    page.locator('[data-header="created_at"] .qg-header-label'),
+    page.locator('[data-header="region"] .fg-header-label'),
+    page.locator('[data-header="created_at"] .fg-header-label'),
   );
   await expect
     .poll(() => headers(page, 6))
@@ -105,7 +105,7 @@ test("right to left puts the sidebar at the start edge and mirrors the pills", a
       .querySelector("[data-part=filter-sidebar]")!
       .getBoundingClientRect();
     const content = document
-      .querySelector(".qg-sidebar-content")!
+      .querySelector(".fg-sidebar-content")!
       .getBoundingClientRect();
     return { asideRightOfContent: aside.left >= content.right - 1 };
   });

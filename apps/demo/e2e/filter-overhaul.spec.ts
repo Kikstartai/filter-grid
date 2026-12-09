@@ -110,7 +110,7 @@ test.describe("the filter overhaul's journeys on /orders", () => {
     await expect(inPanel(page, '[data-filter="status_code.op"]')).toHaveCount(
       0,
     );
-    await expect(inPanel(page, ".qg-choice-count")).toHaveCount(0);
+    await expect(inPanel(page, ".fg-choice-count")).toHaveCount(0);
     await expect(
       inPanel(page, '[data-filter="status_code.clear"]'),
     ).toHaveCount(0);
@@ -204,15 +204,15 @@ test.describe("the filter overhaul's journeys on /orders", () => {
       .first();
     await expect(first).toHaveText("Filter");
     await first.click();
-    const popover = page.locator(".qg-popover-filter");
-    await expect(popover.locator(".qg-choice-list")).toBeVisible();
+    const popover = page.locator(".fg-popover-filter");
+    await expect(popover.locator(".fg-choice-list")).toBeVisible();
     expect(await listInnerBorders(popover)).toEqual([]);
     await page.keyboard.press("Escape");
     await page.locator('[data-header-menu="created_at"]').click();
     await page
       .locator('[data-part=header-menu] [data-header-menu-item="filter"]')
       .click();
-    await expect(popover.locator(".qg-periods")).toBeVisible();
+    await expect(popover.locator(".fg-periods")).toBeVisible();
     expect(await listInnerBorders(popover)).toEqual([]);
   });
 
@@ -230,7 +230,7 @@ test.describe("the filter overhaul's journeys on /orders", () => {
       }
       expect({
         field,
-        boxes: await listInnerBorders(page.locator(".qg-popover-filter")),
+        boxes: await listInnerBorders(page.locator(".fg-popover-filter")),
       }).toEqual({ field, boxes: [] });
       await page.keyboard.press("Escape");
       await page.keyboard.press("Escape");
@@ -264,7 +264,7 @@ test("the storefront sidebar's Category list draws no border inside its section"
   const section = page.locator(
     "[data-part=filter-sidebar] [data-section=category]",
   );
-  await expect(section.locator(".qg-choice-list")).toBeVisible();
+  await expect(section.locator(".fg-choice-list")).toBeVisible();
   expect(await listInnerBorders(section)).toEqual([]);
 });
 
@@ -281,7 +281,7 @@ test.describe("at phone width", () => {
     const section = page.locator(
       "[data-part=filter-sidebar] [data-section=category]",
     );
-    await expect(section.locator(".qg-choice-list")).toBeVisible();
+    await expect(section.locator(".fg-choice-list")).toBeVisible();
     expect(await listInnerBorders(section)).toEqual([]);
   });
 });

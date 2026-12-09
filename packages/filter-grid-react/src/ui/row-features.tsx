@@ -62,7 +62,7 @@ export function RowOpen({
   if (isSafeHref(href)) {
     // The React Compiler's lint rejects JSX on a component read from context as one created in render.
     return createElement(link, {
-      className: "qg-row-open",
+      className: "fg-row-open",
       href,
       tabIndex: -1,
       "data-row-open": id,
@@ -80,7 +80,7 @@ export function RowOpen({
   }
   return (
     <Button
-      className="qg-row-open"
+      className="fg-row-open"
       tabIndex={-1}
       data-row-open={id}
       onClick={() => onRowOpen(row)}
@@ -110,7 +110,7 @@ export function RowActionsTrigger({
     <MenuTrigger
       controller={controller}
       payload={row}
-      className="qg-row-actions"
+      className="fg-row-actions"
       aria-label={format("row-actions", { label })}
       data-row-actions={id}
       tabIndex={tabIndex}
@@ -160,7 +160,7 @@ export function RowCheck({ id, checked, onPress }: RowCheckProps) {
   const format = useFormat();
   return (
     <span
-      className="qg-row-check"
+      className="fg-row-check"
       role="checkbox"
       aria-label={format("select-row")}
       aria-checked={checked}
@@ -239,7 +239,7 @@ export function SelectionBarContent(props: SelectionBarProps) {
       <Button data-selection-clear onClick={props.onClear}>
         <bdi>{format("clear-selection")}</bdi>
       </Button>
-      <span className="qg-selection-actions">{props.children}</span>
+      <span className="fg-selection-actions">{props.children}</span>
     </>
   );
 }
@@ -251,14 +251,14 @@ interface SelectionCellProps {
 
 export function SelectionCell({ part, children }: SelectionCellProps) {
   return (
-    <div className="qg-selection-cell" data-part={part}>
+    <div className="fg-selection-cell" data-part={part}>
       {children}
     </div>
   );
 }
 
 export function selectionBarClass(count: number): string {
-  return count > 0 ? "qg-selection" : "qg-selection qg-selection-empty";
+  return count > 0 ? "fg-selection" : "fg-selection fg-selection-empty";
 }
 
 export interface RowSelectionProps extends Partial<GridSelectionBinding> {
@@ -369,7 +369,7 @@ export function PickerCheckBox({ handle, id }: PickerCheckBoxProps) {
     { value: id },
     withData(
       {
-        className: "qg-row-check",
+        className: "fg-row-check",
         "aria-label": format("select-row"),
         children: <CheckIcon size={12} />,
       },

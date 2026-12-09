@@ -279,7 +279,7 @@ describe("each component mounts inside the provider", () => {
       /<button(?=[^>]*data-header-menu="status")(?=[^>]*data-active="")/,
     );
     expect(html).toMatch(
-      /data-header="note"[^>]*style="[^"]*display:var\(--qg-[\w-]+-note-d, none\)/,
+      /data-header="note"[^>]*style="[^"]*display:var\(--fg-[\w-]+-note-d, none\)/,
     );
   });
 
@@ -290,7 +290,7 @@ describe("each component mounts inside the provider", () => {
     const pending = withSource({ fetchPage: () => new Promise(noop) });
     const loading = await renderLoaded(<DataGrid />, { source: pending });
     expect(loading).toContain(
-      'class="qg-loading" role="status" aria-label="Loading…"',
+      'class="fg-loading" role="status" aria-label="Loading…"',
     );
     expect(loading).not.toContain(">Loading…<");
     expect(loading).not.toContain('data-status="loaded"');
@@ -328,7 +328,7 @@ describe("each component mounts inside the provider", () => {
       `<bdi>Number</bdi> <mark data-cell="number">${first.number}</mark>`,
     );
     expect(html).toContain(
-      `<span class="qg-badge" data-value="${first.status}"><mark data-cell="status">${first.status}</mark></span>`,
+      `<span class="fg-badge" data-value="${first.status}"><mark data-cell="status">${first.status}</mark></span>`,
     );
     expect(html).toContain(
       `<dd><mark data-cell="region">${first.region}</mark></dd>`,
@@ -380,7 +380,7 @@ describe("each component mounts inside the provider", () => {
       def,
     });
     expect(html).toMatch(
-      /<label[^>]*class="qg-switch-row"[^>]*><bdi class="qg-filter-label">In stock only<\/bdi><button[^>]*role="switch"/,
+      /<label[^>]*class="fg-switch-row"[^>]*><bdi class="fg-filter-label">In stock only<\/bdi><button[^>]*role="switch"/,
     );
     expect(html).not.toContain('aria-label="In stock only"');
     expect(html.match(/In stock only/g)).toHaveLength(1);
@@ -479,7 +479,7 @@ describe("each component mounts inside the provider", () => {
       },
     );
     expect(
-      [...html.matchAll(/class="qg-period" data-option="([a-z-]+)"/g)].map(
+      [...html.matchAll(/class="fg-period" data-option="([a-z-]+)"/g)].map(
         (match) => match[1],
       ),
     ).toEqual(["fy-to-date", "last-month", "launch"]);
@@ -720,9 +720,9 @@ describe("each component mounts inside the provider", () => {
     );
     expect(html).toContain("1,234.56");
     expect(html).toMatch(
-      /data-part="grid-total-caption".*display:var\(--qg-things-total-h, none\).*Total sum/,
+      /data-part="grid-total-caption".*display:var\(--fg-things-total-h, none\).*Total sum/,
     );
-    expect(html).toContain('class="qg-total-label">Total<');
+    expect(html).toContain('class="fg-total-label">Total<');
     const refused = await renderLoaded(<DataGrid />, {
       def,
       source: withTotals(
@@ -733,7 +733,7 @@ describe("each component mounts inside the provider", () => {
     });
     expect(refused).toContain("No total for this filter.");
     expect(refused).toMatch(
-      /display:var\(--qg-things-total-h, none\).*?data-total-reason="true">Too many<.*No total for this filter\.<\/bdi><bdi class="qg-muted" data-total-reason="true">Too many</,
+      /display:var\(--fg-things-total-h, none\).*?data-total-reason="true">Too many<.*No total for this filter\.<\/bdi><bdi class="fg-muted" data-total-reason="true">Too many</,
     );
     expect(refused).toContain('aria-description="Too many"');
     const pending = renderGrid(<DataGrid />, { def });
@@ -745,7 +745,7 @@ describe("each component mounts inside the provider", () => {
     await loadValue(hiddenValue);
     const hidden = renderValue(hiddenValue, <DataGrid />);
     expect(hidden).toMatch(
-      /data-part="grid-total-caption".*display:var\(--qg-things-total-h, flex\).*Total sum.*1,234\.56/,
+      /data-part="grid-total-caption".*display:var\(--fg-things-total-h, flex\).*Total sum.*1,234\.56/,
     );
     expect(await renderLoaded(<DataGrid />)).not.toContain("grid-totals");
   });

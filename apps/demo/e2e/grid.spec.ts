@@ -49,7 +49,7 @@ test("resize by mouse, never narrower than the header label", async ({
   await expectWidth(page, "customer_name", 200);
   await dragBy(page, page.locator(CUSTOMER), 100);
   await expectWidth(page, "customer_name", 300);
-  expect(await width(page, ".qg-cell[data-field=customer_name]")).toBe(300);
+  expect(await width(page, ".fg-cell[data-field=customer_name]")).toBe(300);
   await dragBy(page, page.locator(CUSTOMER), -180, { hold: true });
   await expectWidth(page, "customer_name", 140);
   await page.keyboard.press("Escape");
@@ -94,7 +94,7 @@ test("resize by keyboard, and it persists", async ({ page }) => {
   await page.reload();
   await expect(loaded(page)).toBeAttached();
   await expectWidth(page, "customer_name", 340);
-  expect(await width(page, ".qg-cell[data-field=customer_name]")).toBe(340);
+  expect(await width(page, ".fg-cell[data-field=customer_name]")).toBe(340);
 });
 
 test("resize while scrolled sideways keeps the pinned columns in place", async ({
@@ -108,11 +108,11 @@ test("resize while scrolled sideways keeps the pinned columns in place", async (
   await expectWidth(page, "region", 150);
   await dragBy(page, page.locator('[data-resize="region"]'), 80);
   await expectWidth(page, "region", 230);
-  expect(await offsets(page, ".qg-row .qg-select-cell")).toEqual([
+  expect(await offsets(page, ".fg-row .fg-select-cell")).toEqual([
     1,
     expect.any(Number),
   ]);
-  expect((await offsets(page, ".qg-row [data-field=order_number]"))[0]).toBe(
+  expect((await offsets(page, ".fg-row [data-field=order_number]"))[0]).toBe(
     41,
   );
   expect(await offsets(page, "[data-header=order_number]")).toEqual([41, 1]);
@@ -250,8 +250,8 @@ test("column reorder by keyboard and pointer", async ({ page }) => {
     );
   await dragTo(
     page,
-    page.locator('[data-header="region"] .qg-header-label'),
-    page.locator('[data-header="created_at"] .qg-header-label'),
+    page.locator('[data-header="region"] .fg-header-label'),
+    page.locator('[data-header="created_at"] .fg-header-label'),
   );
   await expect
     .poll(() => headers(page))

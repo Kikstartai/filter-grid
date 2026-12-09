@@ -39,7 +39,7 @@ export function ConflictPopover({ session }: ConflictPopoverProps) {
   return (
     <Popover controller={popover}>
       <PopoverContent<CellTip>
-        className="qg-edit-conflict"
+        className="fg-edit-conflict"
         data-part="edit-conflict"
         initialFocus="none"
         finalFocus="none"

@@ -51,7 +51,7 @@ function TotalColumnContent({
   const format = useFormat();
   if (cell?.reason) {
     return (
-      <bdi className="qg-muted" data-total-unavailable aria-hidden="true">
+      <bdi className="fg-muted" data-total-unavailable aria-hidden="true">
         —
       </bdi>
     );
@@ -63,7 +63,7 @@ function TotalColumnContent({
     return null;
   }
   if (labelled) {
-    return <bdi className="qg-total-label">{format("total-row")}</bdi>;
+    return <bdi className="fg-total-label">{format("total-row")}</bdi>;
   }
   return null;
 }
@@ -78,7 +78,7 @@ export function TotalColumnCell({
 }: TotalColumnCellProps) {
   return (
     <div
-      className="qg-cell"
+      className="fg-cell"
       role="gridcell"
       data-type={column.field.type}
       data-pinned={column.pinned ? "" : undefined}
@@ -102,7 +102,7 @@ export function LeadCells({ lead }: LeadCellsProps) {
   return (
     <>
       <div
-        className="qg-cell qg-select-cell"
+        className="fg-cell fg-select-cell"
         role="gridcell"
         style={{
           ...STICKY_CELL_STYLE,
@@ -112,7 +112,7 @@ export function LeadCells({ lead }: LeadCellsProps) {
       />
       {rowNumbers > 0 ? (
         <div
-          className="qg-cell qg-row-number-cell"
+          className="fg-cell fg-row-number-cell"
           role="gridcell"
           style={{
             ...STICKY_CELL_STYLE,
@@ -136,7 +136,7 @@ export function GroupSpacer({ lead, width }: GroupSpacerProps) {
   }
   return (
     <div
-      className="qg-cell qg-group-lead-cell"
+      className="fg-cell fg-group-lead-cell"
       role="gridcell"
       data-group-cell=""
       style={{ ...STICKY_CELL_STYLE, insetInlineStart: lead, width }}
@@ -150,7 +150,7 @@ export function TrailCell({ width }: { width: number }) {
   }
   return (
     <div
-      className="qg-cell qg-actions-cell"
+      className="fg-cell fg-actions-cell"
       role="gridcell"
       style={trailCellStyle(width)}
     />
@@ -171,7 +171,7 @@ function GridTotalCaption({ totals, hidden, paint }: GridTotalCaptionProps) {
   }
   return (
     <div
-      className="qg-total-caption"
+      className="fg-total-caption"
       data-part="grid-total-caption"
       style={{
         position: "sticky",
@@ -219,7 +219,7 @@ export function GridTotals({
     : totals.filter((cell) => !shown.has(cell.field.key));
   return (
     <div
-      className="qg-totals"
+      className="fg-totals"
       role="rowgroup"
       data-part="grid-totals"
       data-total={resolveTotalsState(totals)}
@@ -233,7 +233,7 @@ export function GridTotals({
       }}
     >
       <div
-        className="qg-total-row"
+        className="fg-total-row"
         role="row"
         aria-label={format("total-row")}
         style={{ display: "flex", height: TOTAL_ROW_HEIGHT }}

@@ -366,7 +366,7 @@ test.describe("the filter sidebar", () => {
     await page.goto("/storefront");
     await expect(page.locator(sidebar)).toBeVisible();
     const aside = await page.locator(sidebar).boundingBox();
-    const content = await page.locator(".qg-sidebar-content").boundingBox();
+    const content = await page.locator(".fg-sidebar-content").boundingBox();
     expect(content!.x).toBeGreaterThanOrEqual(aside!.x + aside!.width);
     await addSidebarFilter(page, "category");
     await page
@@ -451,7 +451,7 @@ test.describe("the filter sidebar", () => {
       await expect(values).toHaveCount(5);
       const list = await section.locator('[role="listbox"]').boundingBox();
       const body = await section
-        .locator(".qg-sidebar-section-panel")
+        .locator(".fg-sidebar-section-panel")
         .boundingBox();
       expect(Math.abs((list?.width ?? 0) - (body?.width ?? 0))).toBeLessThan(2);
     });
@@ -514,7 +514,7 @@ for (const size of [
             ),
           ].filter((element) => element.offsetParent !== null);
           Object.assign(window, {
-            qgToolbar: shown.map((element) => ({
+            fgToolbar: shown.map((element) => ({
               element,
               box: element.getBoundingClientRect().toJSON(),
             })),
@@ -527,9 +527,9 @@ for (const size of [
       const after = await page.evaluate(() =>
         (
           window as unknown as {
-            qgToolbar: { element: HTMLElement; box: DOMRect }[];
+            fgToolbar: { element: HTMLElement; box: DOMRect }[];
           }
-        ).qgToolbar.map(({ element, box }) => {
+        ).fgToolbar.map(({ element, box }) => {
           const now = element.getBoundingClientRect();
           return {
             part: element.dataset.part,

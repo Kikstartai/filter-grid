@@ -49,7 +49,7 @@ function NameProblem({ problem }: ProblemProps) {
     return null;
   }
   return (
-    <p className="qg-saved-views-problem" role="alert">
+    <p className="fg-saved-views-problem" role="alert">
       <bdi>{formatProblem({ code: problem, params: {} })}</bdi>
     </p>
   );
@@ -95,7 +95,7 @@ function NameForm({
   };
   return (
     <form className={className} onSubmit={(event) => void submit(event)}>
-      <div className="qg-saved-views-name">
+      <div className="fg-saved-views-name">
         <Input
           aria-label={label}
           aria-invalid={problem ? true : undefined}
@@ -134,7 +134,7 @@ function ViewApplyButton({
 }: ViewApplyButtonProps) {
   return (
     <Button
-      className="qg-saved-view-apply"
+      className="fg-saved-view-apply"
       aria-pressed={applied}
       aria-description={applyReason ?? undefined}
       disabled={applyReason !== null}
@@ -168,9 +168,9 @@ function ViewRow({
   const [renaming, setRenaming] = useState(false);
   if (renaming) {
     return (
-      <li className="qg-saved-view" data-saved-view={view.name}>
+      <li className="fg-saved-view" data-saved-view={view.name}>
         <NameForm
-          className="qg-saved-view-rename"
+          className="fg-saved-view-rename"
           label={format("rename-view", { name: view.name })}
           initial={view.name}
           submitLabel={format("save-view")}
@@ -187,7 +187,7 @@ function ViewRow({
     );
   }
   return (
-    <li className="qg-saved-view" data-saved-view={view.name}>
+    <li className="fg-saved-view" data-saved-view={view.name}>
       <ViewApplyButton
         name={view.name}
         applied={applied}
@@ -196,7 +196,7 @@ function ViewRow({
         data-view-apply
       />
       <Button
-        className="qg-pin"
+        className="fg-pin"
         aria-label={format("rename-view", { name: view.name })}
         data-view-rename
         onClick={() => setRenaming(true)}
@@ -204,7 +204,7 @@ function ViewRow({
         <PencilIcon size={12} />
       </Button>
       <Button
-        className="qg-pin"
+        className="fg-pin"
         aria-label={format("delete-view", { name: view.name })}
         data-view-delete
         onClick={() => onDelete(view.id)}
@@ -234,13 +234,13 @@ function PresetList({
   }
   return (
     <ul
-      className="qg-saved-views-list qg-preset-views"
+      className="fg-saved-views-list fg-preset-views"
       aria-label={format("preset-views")}
     >
       {presets.map((preset) => (
         <li
           key={preset.id}
-          className="qg-saved-view"
+          className="fg-saved-view"
           data-preset-view={preset.label}
         >
           <ViewApplyButton
@@ -281,13 +281,13 @@ function ViewList({
   }
   if (views.length === 0) {
     return (
-      <p className="qg-saved-views-empty">
+      <p className="fg-saved-views-empty">
         <bdi>{format("no-saved-views")}</bdi>
       </p>
     );
   }
   return (
-    <ul className="qg-saved-views-list" aria-label={format("saved-view-list")}>
+    <ul className="fg-saved-views-list" aria-label={format("saved-view-list")}>
       {views.map((view) => (
         <ViewRow
           key={view.id}
@@ -336,7 +336,7 @@ function ModifiedBadge({ modified }: ModifiedBadgeProps) {
     return null;
   }
   return (
-    <span className="qg-badge" data-tone="warning" data-view-modified>
+    <span className="fg-badge" data-tone="warning" data-view-modified>
       <bdi>{format("view-modified")}</bdi>
     </span>
   );
@@ -350,7 +350,7 @@ function TriggerLabel({ applied, modified }: TriggerLabelProps) {
   return (
     <>
       <bdi>{format("saved-views")}</bdi>
-      <bdi className="qg-saved-views-applied" data-view-applied>
+      <bdi className="fg-saved-views-applied" data-view-applied>
         {applied.name}
       </bdi>
       <ModifiedBadge modified={modified} />
@@ -403,7 +403,7 @@ export function SavedViewsPanel() {
         onSaveOver={(id) => void saveOverView(id).catch(ignoreFailure)}
       />
       <NameForm
-        className="qg-saved-views-save"
+        className="fg-saved-views-save"
         label={format("save-view-as")}
         initial=""
         submitLabel={format("save-view")}
@@ -418,14 +418,14 @@ export function SavedViews() {
   return (
     <Popover>
       <PopoverTrigger
-        className="qg-saved-views-trigger"
+        className="fg-saved-views-trigger"
         data-part="saved-views-trigger"
       >
         <BookmarkIcon />
         <TriggerLabel applied={applied} modified={modified} />
       </PopoverTrigger>
       <PopoverContent
-        className="qg-saved-views"
+        className="fg-saved-views"
         align="end"
         data-part="saved-views"
       >

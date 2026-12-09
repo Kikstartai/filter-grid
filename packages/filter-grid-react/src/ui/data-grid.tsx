@@ -197,7 +197,7 @@ function GroupText({ group, render }: GroupLabelProps) {
   if (render) {
     return null;
   }
-  return <bdi className="qg-group-label">{group.label}</bdi>;
+  return <bdi className="fg-group-label">{group.label}</bdi>;
 }
 
 // The cell sits beside the toggle, never inside it, because an application's cell may hold a link or a button.
@@ -207,7 +207,7 @@ function GroupCellValue({ group, render }: GroupLabelProps) {
   }
   const { field, value } = group.cell;
   return (
-    <bdi className="qg-group-label" data-group-value={group.key}>
+    <bdi className="fg-group-label" data-group-value={group.key}>
       {render(value, { [field]: value })}
     </bdi>
   );
@@ -328,7 +328,7 @@ function SelectCell({ row, view }: SelectCellProps) {
   const { handle, keyOf } = useDataGrid();
   return (
     <div
-      className="qg-cell qg-select-cell"
+      className="fg-cell fg-select-cell"
       role="gridcell"
       style={{
         ...STICKY_CELL_STYLE,
@@ -357,7 +357,7 @@ function useHandleProps({ row, reachable }: ReachableProps) {
   return withData(
     {
       type: "button" as const,
-      className: "qg-reorder-handle",
+      className: "fg-reorder-handle",
       "aria-label": switches
         ? format("reorder-switch")
         : format("reorder-row", { label: labelOf(row) }),
@@ -408,7 +408,7 @@ function CellHandle({ rail, column, col, row, reachable }: CellHandleProps) {
   const display = readColumnVariable(layout.paint, column.field.key, "g");
   if (col !== 0) {
     return (
-      <span className="qg-reorder-handle" aria-hidden style={{ display }} />
+      <span className="fg-reorder-handle" aria-hidden style={{ display }} />
     );
   }
   return <PaintHandle display={display} row={row} reachable={reachable} />;
@@ -426,7 +426,7 @@ function RowNumberCell({ index }: RowNumberCellProps) {
   }
   return (
     <div
-      className="qg-cell qg-row-number-cell"
+      className="fg-cell fg-row-number-cell"
       role="gridcell"
       data-row-number={index + 1}
       style={{
@@ -472,7 +472,7 @@ function ActionsCell({ row, reachable }: ReachableProps) {
   }
   return (
     <div
-      className="qg-cell qg-actions-cell"
+      className="fg-cell fg-actions-cell"
       role="gridcell"
       style={trailCellStyle(ACTIONS_COLUMN_WIDTH)}
     >
@@ -562,7 +562,7 @@ function CellValue({ col, reachable, rail, ...body }: CellValueProps) {
         row={body.row}
         reachable={reachable}
       />
-      <div className="qg-cell-value">
+      <div className="fg-cell-value">
         <CellBody {...body} />
       </div>
     </>
@@ -620,7 +620,7 @@ function CellList({ view, row, index, columns, edit }: CellListProps) {
         return (
           <div
             key={column.field.key}
-            className="qg-cell"
+            className="fg-cell"
             role="gridcell"
             data-col={col}
             data-field={column.field.key}
@@ -740,7 +740,7 @@ function GridRowPart({
     withData(
       {
         ref: (el: HTMLDivElement | null) => measureRow(handle, item, el),
-        className: "qg-row",
+        className: "fg-row",
         style: rowStyle(start, layout),
         onContextMenu: props.rowActions ? openMenu : undefined,
         children: (view: RowView) => (
@@ -884,7 +884,7 @@ function GroupChevron({ expanded }: { expanded: boolean }) {
     return <ChevronDownIcon />;
   }
   return (
-    <span className="qg-group-chevron">
+    <span className="fg-group-chevron">
       <ChevronRightIcon />
     </span>
   );
@@ -898,7 +898,7 @@ function GroupHeaderRow({ handle, item, start, group, layout }: GroupRowProps) {
   return (
     <div
       ref={(el) => handle.api.virtual.measure(item, el)}
-      className="qg-group-row"
+      className="fg-group-row"
       role="row"
       data-group={group.key}
       data-depth={group.depth}
@@ -907,7 +907,7 @@ function GroupHeaderRow({ handle, item, start, group, layout }: GroupRowProps) {
     >
       <LeadCells lead={layout.lead} />
       <div
-        className="qg-group-cell"
+        className="fg-group-cell"
         role="gridcell"
         data-group-cell={group.key}
         style={{
@@ -918,7 +918,7 @@ function GroupHeaderRow({ handle, item, start, group, layout }: GroupRowProps) {
         }}
       >
         <Button
-          className="qg-group-toggle"
+          className="fg-group-toggle"
           aria-expanded={group.expanded}
           aria-label={format("group-toggle", { label: group.label })}
           data-group-toggle={group.key}
@@ -928,7 +928,7 @@ function GroupHeaderRow({ handle, item, start, group, layout }: GroupRowProps) {
           <GroupText group={group} render={render} />
         </Button>
         <GroupCellValue group={group} render={render} />
-        <bdi className="qg-group-count" data-group-count={group.key}>
+        <bdi className="fg-group-count" data-group-count={group.key}>
           {format("group-count", { count: group.count })}
         </bdi>
       </div>
@@ -958,7 +958,7 @@ function GroupMoreContent({ group, more }: GroupMoreContentProps) {
   const format = useFormat();
   if (more === "error") {
     return (
-      <bdi className="qg-notice-error" data-group-error={group.key}>
+      <bdi className="fg-notice-error" data-group-error={group.key}>
         {group.error}
       </bdi>
     );
@@ -1001,13 +1001,13 @@ function GroupMoreRow({
   return (
     <div
       ref={(el) => handle.api.virtual.measure(item, el)}
-      className="qg-group-more"
+      className="fg-group-more"
       role="row"
       data-depth={group.depth}
       style={rowStyle(start, layout)}
     >
       <div
-        className="qg-group-cell"
+        className="fg-group-cell"
         role="gridcell"
         aria-colspan={layout.colspan}
         style={{
@@ -1079,7 +1079,7 @@ function RowsFrame({ mounted, size, grouped, children }: RowsFrameProps) {
   const { props, layout, rail } = useDataGrid();
   return (
     <div
-      className="qg-rows"
+      className="fg-rows"
       role="rowgroup"
       data-part="grid-rows"
       data-stale={props.error ? "" : undefined}
@@ -1220,7 +1220,7 @@ function ReorderError() {
     return null;
   }
   return (
-    <bdi className="qg-notice-error" role="alert" data-reorder-error>
+    <bdi className="fg-notice-error" role="alert" data-reorder-error>
       {error}
     </bdi>
   );
@@ -1464,7 +1464,7 @@ function GridFrame({ children, rail, keepRow, ...given }: GridFrameProps) {
 
   return (
     <LayoutFrame
-      className="qg-grid"
+      className="fg-grid"
       data-part="grid"
       data-editing={editing ? "" : undefined}
     >
@@ -1685,7 +1685,7 @@ function DataGridToolbar({ children }: DataGridToolbarProps) {
   const parts = Children.toArray(children);
   return (
     <SelectionCell part="grid-top">
-      <div className="qg-grid-toolbar">
+      <div className="fg-grid-toolbar">
         {parts.filter((child) => !isSelectionBar(child))}
       </div>
       {parts.filter(isSelectionBar)}
@@ -1701,10 +1701,10 @@ function DataGridStatus() {
     {},
     withData(
       {
-        className: "qg-status",
+        className: "fg-status",
         children: (status: SheetStatus) => (
           <>
-            <span className="qg-status-feed">
+            <span className="fg-status-feed">
               <LoadedStatus
                 rows={rows}
                 loading={props.loading}
@@ -1746,7 +1746,7 @@ function RowNumberHeaderCell() {
   }
   return (
     <div
-      className="qg-header-cell qg-row-number-cell"
+      className="fg-header-cell fg-row-number-cell"
       role="columnheader"
       aria-label={format("row-number-column")}
       data-row-number-header
@@ -1769,7 +1769,7 @@ function GroupHeaderCell() {
   }
   return (
     <div
-      className="qg-header-cell qg-group-header-cell"
+      className="fg-header-cell fg-group-header-cell"
       role="columnheader"
       data-group-header=""
       style={{
@@ -1792,7 +1792,7 @@ function ActionsHeaderCell() {
   }
   return (
     <div
-      className="qg-header-cell qg-actions-cell"
+      className="fg-header-cell fg-actions-cell"
       role="columnheader"
       aria-label={format("row-actions-column")}
       style={trailCellStyle(ACTIONS_COLUMN_WIDTH, HEADER_CELL_STYLE)}
@@ -1841,7 +1841,7 @@ function DataGridBody({ children }: DataGridBodyProps) {
     withData(
       {
         ref: setScroller,
-        className: "qg-grid-scroller",
+        className: "fg-grid-scroller",
         onPointerOver: tooltip.onPointerOver,
         onPointerOut: tooltip.onPointerOut,
         onFocus: tooltip.onFocus,

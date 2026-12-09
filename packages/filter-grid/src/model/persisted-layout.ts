@@ -234,7 +234,7 @@ export function createPersistedLayout() {
   }
 
   function toLayoutPrefix(id: string): string {
-    return `--qg-${toVariableName(id)}`;
+    return `--fg-${toVariableName(id)}`;
   }
 
   function columnVariable(

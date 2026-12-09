@@ -188,13 +188,13 @@ function LookupSingle(props: LookupFilterProps) {
       onValueChange={lookup.choose}
     >
       <ComboboxInput
-        className="qg-combobox-input"
+        className="fg-combobox-input"
         aria-label={format("field-filter", label)}
         placeholder={format("search-field", label)}
         data-filter={field.key}
       />
       <ComboboxClear
-        className="qg-clear"
+        className="fg-clear"
         aria-label={format("clear-field", label)}
         data-filter-clear={field.key}
       >
@@ -227,18 +227,18 @@ function LookupMultiple(props: LookupFilterProps) {
       onOpenChange={lookup.open}
       onValueChange={lookup.choose}
     >
-      <ComboboxChips className="qg-combobox-chips">
+      <ComboboxChips className="fg-combobox-chips">
         <ComboboxValue>
           {(state: LookupChipState) =>
             toList(state.value as string[]).map((value) => (
               <ComboboxChip
                 key={value}
                 value={value}
-                className="qg-combobox-chip"
+                className="fg-combobox-chip"
               >
                 <bdi>{lookup.labels[value] ?? value}</bdi>
                 <ComboboxChipRemove
-                  className="qg-chip-remove"
+                  className="fg-chip-remove"
                   aria-label={format("remove-chip", {
                     label: lookup.labels[value] ?? value,
                   })}
@@ -250,7 +250,7 @@ function LookupMultiple(props: LookupFilterProps) {
           }
         </ComboboxValue>
         <ComboboxInput
-          className="qg-combobox-input"
+          className="fg-combobox-input"
           aria-label={format("field-filter", label)}
           placeholder={format("search-field", label)}
           data-filter={field.key}
@@ -348,7 +348,7 @@ function DateOnePicker({
       disabled={disabled}
       onValueChange={change}
     >
-      <div className="qg-range">
+      <div className="fg-range">
         <DatePickerInput
           aria-label={format("range-value", label)}
           data-filter={`${field.key}.value`}
@@ -391,13 +391,13 @@ function DatePairPicker({
       disabled={disabled}
       onValueChange={change}
     >
-      <div className="qg-range">
+      <div className="fg-range">
         <DatePickerInput
           aria-label={format("range-from", label)}
           placeholder={format("from")}
           data-filter={`${field.key}.min`}
         />
-        <span className="qg-range-dash">–</span>
+        <span className="fg-range-dash">–</span>
         <DatePickerInput
           end
           placeholder={format("to")}
@@ -454,7 +454,7 @@ function NumberBound({
     >
       <NumberInputGroup>
         <NumberInputControl
-          className="qg-number-input"
+          className="fg-number-input"
           aria-label={names[part]}
           placeholder={format(part)}
           data-filter={`${field.key}.${part}`}
@@ -530,7 +530,7 @@ export function NumberPair(props: EditorProps) {
     }
   };
   return (
-    <div className="qg-range">
+    <div className="fg-range">
       <NumberBound
         field={field}
         part="min"
@@ -544,7 +544,7 @@ export function NumberPair(props: EditorProps) {
           timer.flush(() => commit(next, draft.high));
         }}
       />
-      <span className="qg-range-dash">–</span>
+      <span className="fg-range-dash">–</span>
       <NumberBound
         field={field}
         part="max"
@@ -592,10 +592,10 @@ export function TextOne(props: EditorProps) {
     timer.flush(() => apply(draft));
   };
   return (
-    <form className="qg-search" onSubmit={submit}>
-      <InputGroup className="qg-search-group">
+    <form className="fg-search" onSubmit={submit}>
+      <InputGroup className="fg-search-group">
         <Input
-          className="qg-search-input"
+          className="fg-search-input"
           type="search"
           aria-label={format("text-value", {
             label: field.label,
@@ -614,7 +614,7 @@ export function TextOne(props: EditorProps) {
           }}
         />
         <InputClear
-          className="qg-clear"
+          className="fg-clear"
           aria-label={format("clear-field", { label: field.label })}
           data-filter-clear={field.key}
           onClick={() => {

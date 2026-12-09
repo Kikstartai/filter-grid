@@ -70,7 +70,7 @@ function SortMore({ count }: SortMoreProps) {
     return null;
   }
   return (
-    <bdi className="qg-count-pill" data-sort-more={count}>
+    <bdi className="fg-count-pill" data-sort-more={count}>
       {format("sort-more", { count })}
     </bdi>
   );
@@ -101,7 +101,7 @@ function SortedList({ sorts }: SortedListProps) {
             })}
             data-sort-remove={sort.field}
           >
-            <bdi className="qg-menu-item-text">
+            <bdi className="fg-menu-item-text">
               {formatSortEntry(format, def, sort)}
             </bdi>
             <XIcon size={12} />
@@ -149,7 +149,7 @@ function SortChoices({ fields, sorts }: SortChoicesProps) {
               data-sort-entry={value}
             >
               <MenuItemIndicator />
-              <bdi className="qg-menu-item-text">
+              <bdi className="fg-menu-item-text">
                 {formatSortEntry(format, def, sort)}
               </bdi>
             </MenuRadioItem>
@@ -171,7 +171,7 @@ export function DefaultSortItem() {
     <>
       <MenuSeparator />
       <MenuItem value={RESET_SORT} data-sort-reset="">
-        <bdi className="qg-menu-item-text">{format("default-sort")}</bdi>
+        <bdi className="fg-menu-item-text">{format("default-sort")}</bdi>
       </MenuItem>
     </>
   );
@@ -206,7 +206,7 @@ function SortButton() {
   return (
     <Menu onAction={run}>
       <MenuTrigger
-        className="qg-toolbar-button"
+        className="fg-toolbar-button"
         disabled={reason !== null}
         focusableWhenDisabled
         aria-description={
@@ -218,7 +218,7 @@ function SortButton() {
         data-part="sort-button"
         style={{ display: readGridVariable(def.id, "sort", "inline-flex") }}
       >
-        <bdi className="qg-toolbar-button-text">
+        <bdi className="fg-toolbar-button-text">
           {format("sort-button", { entry })}
         </bdi>
         <SortMore count={extra} />
@@ -280,7 +280,7 @@ function GroupLevel({
         {...{ [marker]: "" }}
       >
         <MenuItemIndicator />
-        <bdi className="qg-menu-item-text">{format("group-none")}</bdi>
+        <bdi className="fg-menu-item-text">{format("group-none")}</bdi>
       </MenuRadioItem>
       {fields.map((key) => (
         <MenuRadioItem
@@ -292,7 +292,7 @@ function GroupLevel({
           {...{ [marker]: key }}
         >
           <MenuItemIndicator />
-          <bdi className="qg-menu-item-text">{getFieldLabel(def, key)}</bdi>
+          <bdi className="fg-menu-item-text">{getFieldLabel(def, key)}</bdi>
         </MenuRadioItem>
       ))}
     </MenuRadioGroup>
@@ -354,14 +354,14 @@ function GroupButton() {
   return (
     <Menu>
       <MenuTrigger
-        className="qg-toolbar-button"
+        className="fg-toolbar-button"
         disabled={reason !== null}
         focusableWhenDisabled
         aria-description={reason ?? undefined}
         data-part="group-button"
         data-active={lead === null ? undefined : ""}
       >
-        <bdi className="qg-toolbar-button-text">{text}</bdi>
+        <bdi className="fg-toolbar-button-text">{text}</bdi>
         <ChevronDownIcon size={12} />
       </MenuTrigger>
       <MenuContent align="start" data-part="group-menu">

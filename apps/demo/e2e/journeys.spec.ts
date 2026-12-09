@@ -45,7 +45,7 @@ test.describe("orders, with every operation running live", () => {
     await expectCount(page, rows);
     await expect(loaded(page)).toBeAttached();
     const statuses = await page
-      .locator(".qg-cell[data-field=status_code]")
+      .locator(".fg-cell[data-field=status_code]")
       .allTextContents();
     expect(statuses.length).toBeGreaterThan(5);
     expect(new Set(statuses.map((text) => text.trim()))).toEqual(

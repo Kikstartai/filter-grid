@@ -106,12 +106,12 @@ export function CardDetails({ row, fields, cells }: CardDetailsProps) {
   const format = useFormat();
   const view = useValueFormat();
   return (
-    <dl className="qg-card-details">
+    <dl className="fg-card-details">
       {fields.flatMap((field) => {
         const text = formatCell(format, field, row[field.key] ?? null, view);
         return text
           ? [
-              <div key={field.key} className="qg-card-detail">
+              <div key={field.key} className="fg-card-detail">
                 <dt>
                   <bdi>{field.label}:</bdi>
                 </dt>
@@ -157,7 +157,7 @@ function CardBadge({ field, row, cells }: CardBadgeProps) {
     return null;
   }
   return (
-    <span className="qg-badge" data-value={String(row[field.key] ?? "")}>
+    <span className="fg-badge" data-value={String(row[field.key] ?? "")}>
       <CardValue field={field} row={row} cells={cells} />
     </span>
   );
@@ -166,10 +166,10 @@ function CardBadge({ field, row, cells }: CardBadgeProps) {
 function CardBody({ id, row, fields, cells, features }: CardContentProps) {
   const { title, badge, details } = fields;
   return (
-    <div className="qg-card">
-      <div className="qg-card-head">
+    <div className="fg-card">
+      <div className="fg-card-head">
         <PickerCheckBox handle={features.picker} id={id} />
-        <div className="qg-card-title">
+        <div className="fg-card-title">
           <CardTitle id={id} row={row} features={features}>
             <bdi>{title.label}</bdi>{" "}
             <CardValue field={title} row={row} cells={cells} />
@@ -196,7 +196,7 @@ export function CustomCardFrame({
 }: CustomCardFrameProps) {
   return (
     <>
-      <div className="qg-card-head">
+      <div className="fg-card-head">
         <PickerCheckBox handle={features.picker} id={id} />
         <CardActions id={id} row={row} features={features} />
       </div>
@@ -225,7 +225,7 @@ function CustomCardBody({
   features,
 }: CustomCardBodyProps) {
   return (
-    <div className="qg-card qg-card-custom">
+    <div className="fg-card fg-card-custom">
       <CustomCardFrame id={id} row={row} card={card} features={features}>
         <CardValue field={fields.title} row={row} cells={cells} />
       </CustomCardFrame>
@@ -256,7 +256,7 @@ function Card({ index, id, row, fields, cells, card, features }: CardProps) {
     { value: id },
     withData(
       {
-        className: "qg-card-slot",
+        className: "fg-card-slot",
         "aria-label": features.labelOf(row),
         children: (
           <CardContent
@@ -310,7 +310,7 @@ function CardLine(props: CardLineProps) {
     <div
       // The ref reads the column count, so a line kept across a column change is measured again under the virtualizer's new key.
       ref={(el) => (columns > 0 ? virtual.measure(line, el) : undefined)}
-      className="qg-card-line"
+      className="fg-card-line"
       data-line={line}
       style={{
         position: "absolute",
@@ -429,9 +429,9 @@ export function CardList(host: CardListProps) {
   };
   const features = createCardFeatures(props, title, picker.handle, menu, view);
   return (
-    <LayoutFrame className="qg-list" data-part="list">
+    <LayoutFrame className="fg-list" data-part="list">
       <SelectionCell part="list-top">
-        <div className="qg-status">
+        <div className="fg-status">
           <LoadedStatus
             rows={rows}
             loading={props.loading}
@@ -450,7 +450,7 @@ export function CardList(host: CardListProps) {
         </PickerSelectionBar>
       </SelectionCell>
       <div
-        className="qg-list-scroller"
+        className="fg-list-scroller"
         data-part="list-scroller"
         data-stale={props.error ? "" : undefined}
         data-mounted={items.length}

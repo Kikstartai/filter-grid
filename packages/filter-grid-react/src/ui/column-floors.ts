@@ -2,16 +2,16 @@ import { estimateHeaderWidth, type BaseFieldDef } from "@kikstart/filter-grid";
 
 type Floors = Record<string, number>;
 
-const FLOOR_SCOPES = "[data-part=grid-header], .qg-total-row, .qg-group-row";
-const HEADER_CELLS = ["[data-header]", ".qg-header-label", "header"] as const;
+const FLOOR_SCOPES = "[data-part=grid-header], .fg-total-row, .fg-group-row";
+const HEADER_CELLS = ["[data-header]", ".fg-header-label", "header"] as const;
 const TOTAL_CELLS = [
-  ".qg-total-row .qg-cell[data-total-field]",
-  ".qg-total-value",
+  ".fg-total-row .fg-cell[data-total-field]",
+  ".fg-total-value",
   "totalField",
 ] as const;
 const GROUP_CELLS = [
-  ".qg-group-row .qg-cell[data-total-field]",
-  ".qg-total-value",
+  ".fg-group-row .fg-cell[data-total-field]",
+  ".fg-total-value",
   "totalField",
 ] as const;
 

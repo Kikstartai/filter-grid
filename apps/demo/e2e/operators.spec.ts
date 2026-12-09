@@ -40,7 +40,7 @@ function choice(page: Page, value: string) {
 }
 
 async function cells(page: Page, field: string): Promise<string[]> {
-  return texts(page.locator(`.qg-cell[data-field=${field}]`));
+  return texts(page.locator(`.fg-cell[data-field=${field}]`));
 }
 
 async function apiValues(query: string, field: string): Promise<unknown[]> {
@@ -81,7 +81,7 @@ test.describe("the operator select", () => {
       const panel = await openFilter(page, field);
       if (filterType) {
         await expect(
-          panel.locator(`.qg-filter-control[data-field="${field}"]`),
+          panel.locator(`.fg-filter-control[data-field="${field}"]`),
         ).toHaveAttribute("data-type", filterType);
       }
       await openOps(page, field);
@@ -131,7 +131,7 @@ test.describe("the operator select", () => {
     for (const field of ["status_code", "assignee", "customer_id"]) {
       const panel = await openFilter(page, field);
       await expect(
-        panel.locator(`.qg-filter-control[data-field="${field}"]`),
+        panel.locator(`.fg-filter-control[data-field="${field}"]`),
       ).toHaveAttribute("data-type", "choice");
       await expect(panel.locator(`[data-filter="${field}.op"]`)).toHaveCount(0);
       await closeFilter(page);
@@ -388,7 +388,7 @@ test.describe("search beside filters", () => {
     await expect
       .poll(async () => {
         const budgets = await page
-          .locator(".qg-cell[data-field=budget]")
+          .locator(".fg-cell[data-field=budget]")
           .evaluateAll((list) =>
             list.map((cell) =>
               Number(cell.textContent?.replace(/[^\d.]/g, "")),
@@ -416,7 +416,7 @@ test.describe("search beside filters", () => {
       .poll(async () => (await cells(page, "title")).length)
       .toBeGreaterThan(0);
     const labels = await attrs(
-      page.locator(".qg-cell[data-field=labels] .qg-list-cell"),
+      page.locator(".fg-cell[data-field=labels] .fg-list-cell"),
       "title",
     );
     expect(labels.some((label) => label.includes("Bug"))).toBe(false);
@@ -452,7 +452,7 @@ test.describe("search beside filters", () => {
 
 test.describe("what the orders grid answers", () => {
   const control = (page: Page, name: string) =>
-    filterPanel(page).locator(`.qg-filter-control[data-field="${name}"]`);
+    filterPanel(page).locator(`.fg-filter-control[data-field="${name}"]`);
 
   test("each filter is available on the whole table, a negation included", async ({
     page,

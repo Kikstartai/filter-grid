@@ -31,7 +31,7 @@ function inPanel(page: Page, selector: string) {
 }
 
 async function cells(page: Page, field: string): Promise<string[]> {
-  return texts(page.locator(`.qg-cell[data-field=${field}]`));
+  return texts(page.locator(`.fg-cell[data-field=${field}]`));
 }
 
 async function count(page: Page): Promise<number> {
@@ -58,7 +58,7 @@ test.describe("a text filter with an index of its own", () => {
     await openGrid(page, "/orders");
     await openFilter(page, "customer_name");
     await expect(
-      inPanel(page, '.qg-filter-control[data-field="customer_name"]'),
+      inPanel(page, '.fg-filter-control[data-field="customer_name"]'),
     ).toHaveAttribute("data-type", "text");
     await expect(
       inPanel(page, '[data-filter="customer_name.op"]'),
@@ -267,7 +267,7 @@ test.describe("the filter types, in memory", () => {
 
     await openFilter(page, "labels");
     await expect(
-      inPanel(page, '.qg-filter-control[data-field="labels"]'),
+      inPanel(page, '.fg-filter-control[data-field="labels"]'),
     ).toHaveAttribute("data-type", "array");
     await inPanel(page, '[data-option="bug"]').click();
     await expect(page).toHaveURL(/f\.labels\.in=bug/);
@@ -278,7 +278,7 @@ test.describe("the filter types, in memory", () => {
     await expect
       .poll(async () => {
         const labels = await attrs(
-          page.locator(".qg-cell[data-field=labels] .qg-list-cell"),
+          page.locator(".fg-cell[data-field=labels] .fg-list-cell"),
           "title",
         );
         return (
@@ -298,7 +298,7 @@ test.describe("the filter types, in memory", () => {
     await expect
       .poll(async () => {
         const labels = await attrs(
-          page.locator(".qg-cell[data-field=labels] .qg-list-cell"),
+          page.locator(".fg-cell[data-field=labels] .fg-list-cell"),
           "title",
         );
         return (

@@ -43,7 +43,7 @@ function watchLayout() {
       .sort((a, b) => (a[1] as number) - (b[1] as number));
     const started = Array.from(
       document.querySelectorAll(
-        ".qg-sidebar-content, .qg-row-panel-layout, [data-part=grid-header] [data-header]",
+        ".fg-sidebar-content, .fg-row-panel-layout, [data-part=grid-header] [data-header]",
       ),
     ).some((element) => element.getClientRects().length > 0);
     // While the HTML still streams in, a grid can stand half parsed or in a hidden Suspense template; neither is a frame.
@@ -52,8 +52,8 @@ function watchLayout() {
     }
     return JSON.stringify({
       headers,
-      sidebar: width("aside.qg-sidebar"),
-      panel: width(".qg-row-panel"),
+      sidebar: width("aside.fg-sidebar"),
+      panel: width(".fg-row-panel"),
     });
   };
   const take = () => {
@@ -85,7 +85,7 @@ function watchLayout() {
         const element =
           node instanceof Element ? node : (node?.parentElement ?? null);
         const owner = element?.closest(
-          ".qg-header-row, .qg-rows, .qg-totals, .qg-sidebar, .qg-row-panel",
+          ".fg-header-row, .fg-rows, .fg-totals, .fg-sidebar, .fg-row-panel",
         );
         if (owner) {
           const { previousRect: a, currentRect: b } = source;
@@ -236,7 +236,7 @@ test("a hard reload of /orders paints the saved order, and an opened row's panel
   expect(orders).toEqual(
     samples.map(() => ORDERS_COLUMNS.map((column) => column.key).join(",")),
   );
-  expect(shifts.filter((shift) => !shift.startsWith("qg-row-panel"))).toEqual(
+  expect(shifts.filter((shift) => !shift.startsWith("fg-row-panel"))).toEqual(
     [],
   );
 });
@@ -418,8 +418,8 @@ test("journey 2: a column dragged into place and the sidebar closed by hand stay
   await openGrid(page, "/orders");
   await dragTo(
     page,
-    page.locator('[data-header="region"] .qg-header-label'),
-    page.locator('[data-header="created_at"] .qg-header-label'),
+    page.locator('[data-header="region"] .fg-header-label'),
+    page.locator('[data-header="created_at"] .fg-header-label'),
   );
   await expect
     .poll(() => stored(page, "filter-grid:orders:columns"))
@@ -433,7 +433,7 @@ test("journey 2: a column dragged into place and the sidebar closed by hand stay
   ]);
   await page.goto("/parts/sidebar");
   await expect(page.locator("[data-skeleton]")).toHaveCount(0);
-  const wasOpen = (await page.locator("aside.qg-sidebar").count()) > 0;
+  const wasOpen = (await page.locator("aside.fg-sidebar").count()) > 0;
   await page.locator("[data-part=filter-sidebar-trigger]:visible").click();
   await expect
     .poll(() => stored(page, "filter-grid:orders:sidebar"))

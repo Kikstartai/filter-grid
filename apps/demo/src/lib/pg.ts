@@ -22,7 +22,7 @@ const counters = new WeakMap<ClientBase, number>();
 export function createStatementMarker(client: ClientBase): string {
   const count = (counters.get(client) ?? 0) + 1;
   counters.set(client, count);
-  return `/* qg:${(client as BackendClient).processID}-${count} */`;
+  return `/* fg:${(client as BackendClient).processID}-${count} */`;
 }
 
 // A cancel that arrives before the marked statement is active finds nothing, so it tries again until the statement has settled; the marker means it can never cancel another request's statement on a reused connection.

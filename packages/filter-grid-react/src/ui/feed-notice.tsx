@@ -20,7 +20,7 @@ export function FeedError({ rows, error, onRetry }: FeedErrorProps) {
   }
   return (
     <>
-      <bdi className="qg-notice-error" role="alert" data-feed-state="error">
+      <bdi className="fg-notice-error" role="alert" data-feed-state="error">
         {error}
       </bdi>
       <FeedRetry onRetry={onRetry} />
@@ -76,7 +76,7 @@ export function FeedNotice({ loading, error, pages }: NoticeProps) {
   if (error) {
     return (
       <p
-        className="qg-notice qg-notice-error"
+        className="fg-notice fg-notice-error"
         role="alert"
         data-feed-state="error"
       >
@@ -86,13 +86,13 @@ export function FeedNotice({ loading, error, pages }: NoticeProps) {
   }
   if (isWindowPending({ loading, pages })) {
     return (
-      <div className="qg-notice-loading" data-feed-state="loading">
+      <div className="fg-notice-loading" data-feed-state="loading">
         <LoadingDots label={format("loading")} />
       </div>
     );
   }
   return (
-    <p className="qg-notice" data-feed-state="empty">
+    <p className="fg-notice" data-feed-state="empty">
       <bdi>{format("no-rows")}</bdi>
     </p>
   );

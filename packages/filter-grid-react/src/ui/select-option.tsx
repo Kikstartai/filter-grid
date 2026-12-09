@@ -18,7 +18,7 @@ function OptionReason({
     return null;
   }
   return (
-    <span className="qg-option-reason" data-option-reason>
+    <span className="fg-option-reason" data-option-reason>
       <bdi>{reason}</bdi>
     </span>
   );

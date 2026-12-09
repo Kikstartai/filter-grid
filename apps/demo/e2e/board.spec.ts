@@ -277,7 +277,7 @@ test("journey 5: a card dragged by its title moves, and a title clicked without 
 }) => {
   await openBoard(page);
   const moving = await firstCard(page, "pending");
-  const title = page.locator(`[data-card="${moving}"] .qg-row-open`);
+  const title = page.locator(`[data-card="${moving}"] .fg-row-open`);
   const from = await center(title);
   const saved = savedMove(page);
   try {
@@ -291,7 +291,7 @@ test("journey 5: a card dragged by its title moves, and a title clicked without 
   }
 
   const other = await firstCard(page, "shipped");
-  await page.locator(`[data-card="${other}"] .qg-row-open`).click();
+  await page.locator(`[data-card="${other}"] .fg-row-open`).click();
   await expect(page.locator(`[data-card="${other}"]`)).toHaveAttribute(
     "data-open-row",
     "",

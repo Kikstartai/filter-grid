@@ -82,14 +82,14 @@ function Pill({ shown, popover, text, onRemove, reason }: PillProps) {
   const { filter, active } = shown;
   return (
     <span
-      className="qg-pill"
+      className="fg-pill"
       data-pill-field={filter.field}
       data-active={active ? "" : undefined}
     >
       <PopoverTrigger
         controller={popover}
         payload={filter.field}
-        className="qg-pill-trigger"
+        className="fg-pill-trigger"
         data-pill={filter.field}
       >
         <bdi>{text}</bdi>
@@ -117,7 +117,7 @@ function ClearFilters({ show, reason }: ClearFiltersProps) {
   }
   return (
     <Button
-      className="qg-pills-clear"
+      className="fg-pills-clear"
       aria-description={reason ?? undefined}
       disabled={reason !== null}
       focusableWhenDisabled
@@ -178,7 +178,7 @@ export function FilterPills({ activeOnly = false, label }: FilterPillsProps) {
   return (
     <div
       ref={bar}
-      className="qg-pills"
+      className="fg-pills"
       role="group"
       aria-label={label ?? format("filters")}
       data-part="filter-pills"
@@ -211,7 +211,7 @@ export function FilterPills({ activeOnly = false, label }: FilterPillsProps) {
       />
       <Popover controller={popover}>
         <PopoverContent<string>
-          className="qg-popover-filter"
+          className="fg-popover-filter"
           align="start"
           finalFocus={() => findPill(bar, popover.getPayload())}
           data-part="pill-filter"

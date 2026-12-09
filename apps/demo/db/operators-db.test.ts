@@ -33,7 +33,7 @@ import { createDemoPool } from "../src/lib/pg-executor";
 import { offerAll } from "./offer-all";
 
 // Each run owns its table, so two runs against the shared database never drop each other's rows; its name starts with when it was made, so a later run sweeps one a crashed run left.
-const TABLE_PREFIX = "qg_operator_files_";
+const TABLE_PREFIX = "fg_operator_files_";
 const TABLE = `${TABLE_PREFIX}${Date.now()}_${crypto.randomUUID().slice(0, 8)}`;
 const STALE_MS = 60 * 60 * 1000;
 const ROW_COUNT = 1500;

@@ -103,7 +103,7 @@ export function CellTooltipContent({ controller }: CellTooltipContentProps) {
   return (
     <Tooltip controller={controller}>
       <TooltipContent<string>
-        className="qg-cell-tooltip"
+        className="fg-cell-tooltip"
         data-part="cell-tooltip"
       >
         {(state) => <bdi>{state.payload}</bdi>}

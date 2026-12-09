@@ -223,7 +223,7 @@ function OpReason({ item }: { item: FilterOpOption }) {
     return null;
   }
   return (
-    <span className="qg-option-reason" data-option-reason>
+    <span className="fg-option-reason" data-option-reason>
       <bdi>{item.reason}</bdi>
     </span>
   );
@@ -238,7 +238,7 @@ function OpMenu({ field, ops, op, disabled, reason, onOpChange }: OpMenuProps) {
   return (
     <Menu>
       <MenuTrigger
-        className="qg-op"
+        className="fg-op"
         aria-label={format("filter-operator", {
           label: field.label,
           op: opLabel,
@@ -273,7 +273,7 @@ function OpMenu({ field, ops, op, disabled, reason, onOpChange }: OpMenuProps) {
               data-option={item.op}
             >
               <MenuItemIndicator />
-              <span className="qg-menu-item-text">
+              <span className="fg-menu-item-text">
                 <bdi>{formatOpLabel(format, field, item.op)}</bdi>
                 <OpReason item={item} />
               </span>
@@ -298,7 +298,7 @@ function FilterHeading({ head, editor }: FilterHeadingProps) {
     return <SwitchEditor {...editor} />;
   }
   return (
-    <bdi className="qg-filter-label" data-filter-label={editor.field.key}>
+    <bdi className="fg-filter-label" data-filter-label={editor.field.key}>
       {editor.field.label}
     </bdi>
   );
@@ -338,13 +338,13 @@ function FilterFrame(props: FilterFrameProps) {
   const BodyPart = props.Body ?? Fragment;
   return (
     <div
-      className="qg-filter-control"
+      className="fg-filter-control"
       data-field={field.key}
       data-type={resolveFilterType(field)}
       data-control={props.filterDef?.control}
       data-unavailable={disabled ? "" : undefined}
     >
-      <div className="qg-filter-head" data-filter-head={field.key}>
+      <div className="fg-filter-head" data-filter-head={field.key}>
         <FilterHeading head={props.head} editor={editor} />
         <OpMenu
           field={field}
@@ -357,7 +357,7 @@ function FilterFrame(props: FilterFrameProps) {
         {props.actions}
       </div>
       <BodyPart>
-        <div className="qg-filter-body" title={reason ?? undefined}>
+        <div className="fg-filter-body" title={reason ?? undefined}>
           <ValueEditor {...editor} />
         </div>
       </BodyPart>

@@ -215,24 +215,24 @@ describe("the inline layout script", () => {
     ).toEqual({});
     expect(
       runScript({ id: "tasks", fields, parts: ["sidebar"], url: null }, stored),
-    ).toEqual({ "--qg-tasks--sidebar": "none" });
+    ).toEqual({ "--fg-tasks--sidebar": "none" });
   });
 
   test("names a grid's variables apart from another grid's, whatever its id", () => {
     const { toLayoutPrefix } = PERSISTED_LAYOUT;
-    expect(toLayoutPrefix("tasks")).toBe("--qg-tasks");
+    expect(toLayoutPrefix("tasks")).toBe("--fg-tasks");
     expect(toLayoutPrefix("a.b")).not.toBe(toLayoutPrefix("a_b"));
-    expect(toLayoutPrefix("a b")).toMatch(/^--qg-[a-zA-Z0-9_-]+$/);
+    expect(toLayoutPrefix("a b")).toMatch(/^--fg-[a-zA-Z0-9_-]+$/);
   });
 
   test("names a column's variables safely, whatever its key", () => {
     const { columnVariable } = PERSISTED_LAYOUT;
-    expect(columnVariable("--qg-t", "title", "w")).toBe("--qg-t-title-w");
-    expect(columnVariable("--qg-t", "customer.name", "w")).toMatch(
-      /^--qg-t-[a-zA-Z0-9_-]+-w$/,
+    expect(columnVariable("--fg-t", "title", "w")).toBe("--fg-t-title-w");
+    expect(columnVariable("--fg-t", "customer.name", "w")).toMatch(
+      /^--fg-t-[a-zA-Z0-9_-]+-w$/,
     );
-    expect(columnVariable("--qg-t", "a.b", "w")).not.toBe(
-      columnVariable("--qg-t", "a_b", "w"),
+    expect(columnVariable("--fg-t", "a.b", "w")).not.toBe(
+      columnVariable("--fg-t", "a_b", "w"),
     );
   });
 
@@ -252,19 +252,19 @@ describe("the inline layout script", () => {
       },
     );
     expect(variables).toMatchObject({
-      "--qg-tasks-title-w": "390px",
-      "--qg-tasks-title-o": "1",
-      "--qg-tasks-title-p": "sticky",
-      "--qg-tasks-title-pin": "1",
-      "--qg-tasks-number-o": "2",
-      "--qg-tasks-number-p": "relative",
-      "--qg-tasks-team-d": "none",
-      "--qg-tasks-team-b": "none",
-      "--qg-tasks-title-g": "inline-flex",
-      "--qg-tasks-number-g": "none",
-      "--qg-tasks-team-g": "none",
-      "--qg-tasks--cols": "490px",
-      "--qg-tasks--pinned": "390px",
+      "--fg-tasks-title-w": "390px",
+      "--fg-tasks-title-o": "1",
+      "--fg-tasks-title-p": "sticky",
+      "--fg-tasks-title-pin": "1",
+      "--fg-tasks-number-o": "2",
+      "--fg-tasks-number-p": "relative",
+      "--fg-tasks-team-d": "none",
+      "--fg-tasks-team-b": "none",
+      "--fg-tasks-title-g": "inline-flex",
+      "--fg-tasks-number-g": "none",
+      "--fg-tasks-team-g": "none",
+      "--fg-tasks--cols": "490px",
+      "--fg-tasks--pinned": "390px",
     });
   });
 

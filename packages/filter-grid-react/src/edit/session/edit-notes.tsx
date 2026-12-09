@@ -76,7 +76,7 @@ export function ReasonTip({ session }: SessionProps) {
   return (
     <Tooltip controller={tip}>
       <TooltipContent<CellTip>
-        className="qg-cell-tooltip qg-edit-reason"
+        className="fg-cell-tooltip fg-edit-reason"
         data-part="edit-reason"
       >
         {(state) => <bdi>{state.payload?.reason}</bdi>}

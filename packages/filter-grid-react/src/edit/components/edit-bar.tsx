@@ -88,7 +88,7 @@ export function Note({ text, type }: NoteProps) {
     return null;
   }
   return (
-    <bdi className="qg-edit-note" data-edit-note={type}>
+    <bdi className="fg-edit-note" data-edit-note={type}>
       {text}
     </bdi>
   );
@@ -106,13 +106,13 @@ export function EditBar({ bind, ...props }: EditBarProps) {
   return (
     <div
       ref={bind}
-      className="qg-edit-bar"
+      className="fg-edit-bar"
       role="group"
       aria-label={format("edit-bar")}
       data-part="edit-bar"
       onKeyDown={leave}
     >
-      <bdi className="qg-edit-changes" data-edit-changes={props.changes}>
+      <bdi className="fg-edit-changes" data-edit-changes={props.changes}>
         {format("edit-changes", { count: props.changes })}
       </bdi>
       <Problems count={props.problems} onNextProblem={props.onNextProblem} />
@@ -132,7 +132,7 @@ export function EditBar({ bind, ...props }: EditBarProps) {
         onMine={props.onKeepAllMine}
         onTheirs={props.onTakeAllTheirs}
       />
-      <span className="qg-edit-spacer" />
+      <span className="fg-edit-spacer" />
       <Note
         text={props.changes > 0 ? props.unavailableReason : null}
         type="unavailable"

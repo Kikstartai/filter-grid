@@ -59,7 +59,7 @@ describe("the row panel", () => {
     expect(html).not.toContain('data-part="row-panel-section"');
     expect(html.match(/data-panel-field=/g)).toHaveLength(2);
     expect(html).toContain(
-      '<dl class="qg-row-panel-fields"><div class="qg-row-panel-field" data-panel-field="name"><dt><bdi>Name</bdi></dt><dd>',
+      '<dl class="fg-row-panel-fields"><div class="fg-row-panel-field" data-panel-field="name"><dt><bdi>Name</bdi></dt><dd>',
     );
     expect(html).toContain('<mark data-cell="true">done</mark>');
     expect(html).toContain('<span data-foot="true">row-1</span>');

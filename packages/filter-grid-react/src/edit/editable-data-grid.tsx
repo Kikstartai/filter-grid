@@ -173,7 +173,7 @@ export function EditButton() {
   const { state } = mode;
   return (
     <Button
-      className="qg-edit-start"
+      className="fg-edit-start"
       data-edit-start
       disabled={state === "grouped" || state === "held" || state === "opening"}
       focusableWhenDisabled
@@ -217,7 +217,7 @@ function DiscardNotice({ discarded }: DiscardNoticeProps) {
     return null;
   }
   return (
-    <p className="qg-notice" role="status" data-part="edit-discarded">
+    <p className="fg-notice" role="status" data-part="edit-discarded">
       <bdi>{format("edit-discarded", { count: discarded.changes })}</bdi>
     </p>
   );
@@ -286,7 +286,7 @@ export function EditableDataGrid({
   return (
     <EditModeContext value={mode}>
       <div
-        className="qg-editable"
+        className="fg-editable"
         data-part="editable-grid"
         style={FILL_COLUMN_STYLE}
       >

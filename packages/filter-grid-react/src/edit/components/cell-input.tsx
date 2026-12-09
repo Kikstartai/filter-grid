@@ -11,7 +11,7 @@ export function CellInput({ label, bind, onBlur }: CellInputProps) {
   return (
     <input
       ref={bind}
-      className="qg-cell-input"
+      className="fg-cell-input"
       type="text"
       data-cell-editor=""
       aria-label={label}

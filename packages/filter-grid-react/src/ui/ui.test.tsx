@@ -49,7 +49,7 @@ describe("the bound DataGrid", () => {
         </DataGrid.Root>
       </>,
     );
-    expect(html).not.toContain("qg-grid-toolbar");
+    expect(html).not.toContain("fg-grid-toolbar");
     expect(html).toContain('data-part="grid-scroller"');
     expect(html.match(/columns-menu-trigger/g)).toHaveLength(1);
   });

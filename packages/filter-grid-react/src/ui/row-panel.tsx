@@ -68,7 +68,7 @@ import { FILL_COLUMN_STYLE } from "./part-props.ts";
 import { LoadingDots } from "./loading-dots.tsx";
 import { RowPanelEditContext } from "./row-panel-edit.ts";
 
-const PANEL_ID = "qg-row-panel";
+const PANEL_ID = "fg-row-panel";
 // Resizable's own look pads its panels and frames the group, which would take the panel's width from what the def and the user set.
 const FLUSH_GROUP = { borderWidth: 0, borderRadius: 0, minBlockSize: 0 };
 const FLUSH_PANEL = { padding: 0 };
@@ -184,15 +184,15 @@ function PanelHeader({ panel, title, cover }: PanelHeaderProps) {
   const steps = useStepTargets(panel.open);
   const { expanded } = panel.size;
   return (
-    <div className="qg-row-panel-header" data-part="row-panel-header">
-      <h2 className="qg-row-panel-title">
+    <div className="fg-row-panel-header" data-part="row-panel-header">
+      <h2 className="fg-row-panel-title">
         <bdi>{title}</bdi>
       </h2>
-      <div className="qg-row-panel-actions">
+      <div className="fg-row-panel-actions">
         <EditActions open={panel.open} />
-        <div className="qg-row-panel-steps">
+        <div className="fg-row-panel-steps">
           <Button
-            className="qg-row-panel-icon"
+            className="fg-row-panel-icon"
             aria-label={format("row-panel-previous")}
             disabled={steps.previous === null}
             data-row-panel="previous"
@@ -201,7 +201,7 @@ function PanelHeader({ panel, title, cover }: PanelHeaderProps) {
             <ChevronUpIcon />
           </Button>
           <Button
-            className="qg-row-panel-icon"
+            className="fg-row-panel-icon"
             aria-label={format("row-panel-next")}
             disabled={steps.next === null}
             data-row-panel="next"
@@ -210,9 +210,9 @@ function PanelHeader({ panel, title, cover }: PanelHeaderProps) {
             <ChevronDownIcon />
           </Button>
         </div>
-        <div className="qg-row-panel-window">
+        <div className="fg-row-panel-window">
           <Button
-            className="qg-row-panel-icon"
+            className="fg-row-panel-icon"
             hidden={cover}
             aria-label={format(
               expanded ? "row-panel-collapse" : "row-panel-expand",
@@ -223,7 +223,7 @@ function PanelHeader({ panel, title, cover }: PanelHeaderProps) {
             {expanded ? <CollapseIcon /> : <ExpandIcon />}
           </Button>
           <Button
-            className="qg-row-panel-icon"
+            className="fg-row-panel-icon"
             aria-label={format("row-panel-close")}
             data-row-panel="close"
             onClick={panel.close}
@@ -246,15 +246,15 @@ function PanelSections({ row }: PanelSectionsProps) {
   return listPanelSections(def).map((section, index) => (
     <section
       key={section.label ?? index}
-      className="qg-row-panel-section"
+      className="fg-row-panel-section"
       data-part="row-panel-section"
     >
       {section.label ? (
-        <h3 className="qg-row-panel-section-title">
+        <h3 className="fg-row-panel-section-title">
           <bdi>{section.label}</bdi>
         </h3>
       ) : null}
-      <dl className="qg-row-panel-fields">
+      <dl className="fg-row-panel-fields">
         {section.fields.map((field) => (
           <PanelField
             key={field.key}
@@ -289,7 +289,7 @@ function PanelField({ row, field, cell }: PanelFieldProps) {
     );
   }
   return (
-    <div className="qg-row-panel-field" data-panel-field={field.key}>
+    <div className="fg-row-panel-field" data-panel-field={field.key}>
       <dt>
         <bdi>{field.label}</bdi>
       </dt>
@@ -318,7 +318,7 @@ export function RowPanelField({ field: key }: RowPanelFieldProps) {
     return null;
   }
   return (
-    <dl className="qg-row-panel-fields">
+    <dl className="fg-row-panel-fields">
       <PanelField row={row} field={field} cell={cells[field.key]} />
     </dl>
   );
@@ -353,7 +353,7 @@ function PanelBody({ open }: PanelBodyProps) {
   const formatProblem = useFormatProblem();
   if (open.status === "loading") {
     return (
-      <div className="qg-notice-loading" data-row-panel-state="loading">
+      <div className="fg-notice-loading" data-row-panel-state="loading">
         <LoadingDots label={format("row-panel-loading")} />
       </div>
     );
@@ -361,7 +361,7 @@ function PanelBody({ open }: PanelBodyProps) {
   if (open.problem) {
     return (
       <p
-        className="qg-row-panel-note"
+        className="fg-row-panel-note"
         data-row-panel-state="failed"
         role="alert"
       >
@@ -371,7 +371,7 @@ function PanelBody({ open }: PanelBodyProps) {
   }
   if (!open.row) {
     return (
-      <p className="qg-row-panel-note" data-row-panel-state="missing">
+      <p className="fg-row-panel-note" data-row-panel-state="missing">
         <bdi>{format("row-panel-missing")}</bdi>
       </p>
     );
@@ -391,7 +391,7 @@ function NotMatching({ open }: PanelBodyProps) {
     return null;
   }
   return (
-    <p className="qg-row-panel-note" data-row-panel-state="not-matching">
+    <p className="fg-row-panel-note" data-row-panel-state="not-matching">
       <bdi>{format("row-panel-not-matching")}</bdi>
     </p>
   );
@@ -407,7 +407,7 @@ function PanelFooter({ row }: PanelFooterProps) {
     return null;
   }
   return (
-    <div className="qg-row-panel-footer" data-part="row-panel-footer">
+    <div className="fg-row-panel-footer" data-part="row-panel-footer">
       {footer(row)}
     </div>
   );
@@ -438,14 +438,14 @@ function PanelAside({ panel, cover }: PanelAsideProps) {
     }
     event.preventDefault();
     const layout = event.currentTarget.closest<HTMLElement>(
-      ".qg-row-panel-layout",
+      ".fg-row-panel-layout",
     );
     panel.close();
     focusOpenRow(layout);
   };
   return (
     <aside
-      className="qg-row-panel"
+      className="fg-row-panel"
       aria-label={title}
       tabIndex={-1}
       data-part="row-panel"
@@ -454,8 +454,8 @@ function PanelAside({ panel, cover }: PanelAsideProps) {
       onKeyDown={closeFromPanel}
     >
       <PanelHeader panel={panel} title={title} cover={cover} />
-      <ScrollArea className="qg-row-panel-body">
-        <ScrollAreaViewport className="qg-row-panel-viewport">
+      <ScrollArea className="fg-row-panel-body">
+        <ScrollAreaViewport className="fg-row-panel-viewport">
           <ScrollAreaContent>
             <PanelBody open={panel.open} />
           </ScrollAreaContent>
@@ -486,13 +486,13 @@ function SidePanel({ panel, controller }: SidePanelProps) {
   return (
     <>
       <ResizableHandle
-        className="qg-row-panel-handle"
+        className="fg-row-panel-handle"
         aria-label={format("row-panel-resize")}
         data-part="row-panel-handle"
       />
       <ResizablePanel
         id={PANEL_ID}
-        className="qg-row-panel-slot"
+        className="fg-row-panel-slot"
         style={FLUSH_PANEL}
         defaultSize={`${width}px`}
         minSize={`${ROW_PANEL_MIN_WIDTH}px`}
@@ -524,7 +524,7 @@ function PanelStatus({ open, hidden }: PanelStatusProps) {
   const format = useFormat();
   const closed = hidden || open.status === "closed";
   return (
-    <bdi className="qg-row-panel-status" role="status">
+    <bdi className="fg-row-panel-status" role="status">
       {format(closed ? "row-panel-closed" : "row-panel-open")}
     </bdi>
   );
@@ -539,7 +539,7 @@ function moveRegion(event: ReactKeyboardEvent<HTMLElement>) {
     return;
   }
   const layout = event.currentTarget;
-  const aside = layout.querySelector<HTMLElement>(".qg-row-panel");
+  const aside = layout.querySelector<HTMLElement>(".fg-row-panel");
   if (!aside) {
     return;
   }
@@ -563,7 +563,7 @@ function layoutStyle(id: string, hydrating: boolean): CSSProperties {
   const saved = readGridVariable(id, "row-panel");
   return {
     ...FILL_COLUMN_STYLE,
-    "--qg-row-panel-width": `clamp(${ROW_PANEL_MIN_WIDTH}px, ${saved}, ${ROW_PANEL_MAX_SHARE * 100}%)`,
+    "--fg-row-panel-width": `clamp(${ROW_PANEL_MIN_WIDTH}px, ${saved}, ${ROW_PANEL_MAX_SHARE * 100}%)`,
   } as CSSProperties;
 }
 
@@ -584,14 +584,14 @@ export function RowPanelLayout({ children }: RowPanelLayoutProps) {
   return (
     <div
       ref={setLayout}
-      className="qg-row-panel-layout"
+      className="fg-row-panel-layout"
       data-part="row-panel-layout"
       data-cover={cover ? "" : undefined}
       style={layoutStyle(def.id, panel.hydrating)}
       onKeyDown={moveRegion}
     >
       <Resizable
-        className="qg-row-panel-group"
+        className="fg-row-panel-group"
         style={FLUSH_GROUP}
         controller={controller}
         onLayoutCommit={(
@@ -603,7 +603,7 @@ export function RowPanelLayout({ children }: RowPanelLayoutProps) {
           }
         }}
       >
-        <ResizablePanel className="qg-row-panel-content" style={FLUSH_PANEL}>
+        <ResizablePanel className="fg-row-panel-content" style={FLUSH_PANEL}>
           {children}
         </ResizablePanel>
         {cover || hidden ? null : (

@@ -77,7 +77,7 @@ function SortPosition({ position, count }: SortPositionProps) {
     return null;
   }
   return (
-    <bdi className="qg-header-sort-position" aria-hidden="true">
+    <bdi className="fg-header-sort-position" aria-hidden="true">
       {position + 1}
     </bdi>
   );
@@ -94,9 +94,9 @@ function UnavailableSort({
   const format = useFormat();
   return (
     <>
-      <span className="qg-header-label">{field.label}</span>
+      <span className="fg-header-label">{field.label}</span>
       <Button
-        className="qg-header-sort qg-header-sort-unavailable"
+        className="fg-header-sort fg-header-sort-unavailable"
         data-header-sort={field.key}
         data-sorted={direction ?? undefined}
         data-sort-position={position >= 0 ? position + 1 : undefined}
@@ -125,7 +125,7 @@ function HeaderLabel({ field, controls }: HeaderPartProps) {
   const reason = controls.sortReasons?.[field.key];
   const enabled = sortable || addable;
   if (!onSortPress || (!enabled && reason === undefined)) {
-    return <span className="qg-header-label">{field.label}</span>;
+    return <span className="fg-header-label">{field.label}</span>;
   }
   if (!enabled) {
     return (
@@ -141,7 +141,7 @@ function HeaderLabel({ field, controls }: HeaderPartProps) {
   const label = { label: field.label };
   return (
     <Button
-      className="qg-header-sort"
+      className="fg-header-sort"
       data-no-drag
       data-header-sort={field.key}
       data-sorted={direction ?? undefined}
@@ -159,7 +159,7 @@ function HeaderLabel({ field, controls }: HeaderPartProps) {
         onSortPress(field.key);
       }}
     >
-      <span className="qg-header-label">{field.label}</span>
+      <span className="fg-header-label">{field.label}</span>
       <SortIcon direction={direction} />
       <SortPosition position={position} count={sorts.length} />
     </Button>
@@ -182,7 +182,7 @@ function ResizeHandle({ column, controls }: HeaderCellProps) {
   useEffect(() => resizer.stop, [resizer]);
   return (
     <span
-      className="qg-resize-handle"
+      className="fg-resize-handle"
       data-no-drag
       data-resize={key}
       role="separator"
@@ -214,7 +214,7 @@ export function LockMark({ reason, ...data }: LockMarkProps) {
   const format = useFormat();
   return (
     <span
-      className="qg-header-lock"
+      className="fg-header-lock"
       role="img"
       aria-label={format("edit-locked")}
       title={reason}
@@ -275,7 +275,7 @@ function PlainHeaderCell({
 }: PlainHeaderCellProps) {
   return (
     <div
-      className="qg-header-cell"
+      className="fg-header-cell"
       role="columnheader"
       data-header={column.field.key}
       data-pinned={column.pinned ? "" : undefined}
@@ -293,7 +293,7 @@ function ReorderHeaderCell({ column, controls }: HeaderCellProps) {
     { value: column.field.key },
     withData(
       {
-        className: "qg-header-cell qg-header-cell-movable",
+        className: "fg-header-cell fg-header-cell-movable",
         style: {
           ...cellStyle(column, 0, null),
           transform: "translateX(var(--drag-x, 0px))",
@@ -412,7 +412,7 @@ export function GridHeader({
     <HeaderMenusContext value={menus}>
       <div
         ref={row}
-        className="qg-header-row"
+        className="fg-header-row"
         role="row"
         data-part="grid-header"
         style={{
@@ -426,7 +426,7 @@ export function GridHeader({
         }}
       >
         <div
-          className="qg-header-cell qg-select-cell"
+          className="fg-header-cell fg-select-cell"
           role="columnheader"
           style={{
             ...HEADER_CELL_STYLE,

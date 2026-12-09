@@ -34,21 +34,21 @@ function CountValueText() {
   const { status, result: count } = useCountState();
   if (status === "error") {
     return (
-      <div className="qg-count qg-count-error" data-part="count">
+      <div className="fg-count fg-count-error" data-part="count">
         {format("count-unavailable")}
       </div>
     );
   }
   if (count === null) {
     return (
-      <div className="qg-count qg-muted" data-part="count">
+      <div className="fg-count fg-muted" data-part="count">
         {format("counting")}
       </div>
     );
   }
   return (
-    <div className="qg-count" data-part="count">
-      <bdi className="qg-count-value" data-count={count}>
+    <div className="fg-count" data-part="count">
+      <bdi className="fg-count-value" data-count={count}>
         {formatRows(format, count)}
       </bdi>
     </div>
@@ -93,9 +93,9 @@ export function useTotalCells(): TotalCell[] {
 function TotalUnavailable({ reason }: { reason: string }) {
   const format = useFormat();
   return (
-    <div className="qg-total" data-part="total" data-total="unavailable">
-      <bdi className="qg-total-label">{format("no-total")}</bdi>
-      <bdi className="qg-muted" data-total-reason>
+    <div className="fg-total" data-part="total" data-total="unavailable">
+      <bdi className="fg-total-label">{format("no-total")}</bdi>
+      <bdi className="fg-muted" data-total-reason>
         {reason}
       </bdi>
     </div>
@@ -111,10 +111,10 @@ export function TotalCellValue({ cell }: TotalCellProps) {
   const locale = useLocale();
   const currency = useCurrency();
   if (!cell.value) {
-    return <bdi className="qg-muted">{format("totalling")}</bdi>;
+    return <bdi className="fg-muted">{format("totalling")}</bdi>;
   }
   return (
-    <bdi className="qg-total-value" data-total-sum={cell.value.sum}>
+    <bdi className="fg-total-value" data-total-sum={cell.value.sum}>
       {formatSum(cell.field, cell.value.sum, locale, currency)}
     </bdi>
   );
@@ -130,7 +130,7 @@ export function resolveCellState(cell: TotalCell): string {
 function TotalCellBody({ cell }: TotalCellProps) {
   if (cell.reason) {
     return (
-      <bdi className="qg-muted" data-total-reason>
+      <bdi className="fg-muted" data-total-reason>
         {cell.reason}
       </bdi>
     );
@@ -142,11 +142,11 @@ export function TotalCellView({ cell }: TotalCellProps) {
   const format = useFormat();
   return (
     <div
-      className="qg-total-cell"
+      className="fg-total-cell"
       data-total-field={cell.field.key}
       data-total={resolveCellState(cell)}
     >
-      <bdi className="qg-total-label">
+      <bdi className="fg-total-label">
         {format("total-sum", { label: cell.field.label })}
       </bdi>
       <TotalCellBody cell={cell} />
@@ -170,7 +170,7 @@ function NoTotal({ totals }: TotalsProps) {
   if (resolveTotalsState(totals) !== "unavailable") {
     return null;
   }
-  return <bdi className="qg-muted">{format("no-total")}</bdi>;
+  return <bdi className="fg-muted">{format("no-total")}</bdi>;
 }
 
 export function TotalCaption({ totals }: TotalsProps) {
@@ -178,7 +178,7 @@ export function TotalCaption({ totals }: TotalsProps) {
     <>
       <NoTotal totals={totals} />
       {listTotalReasons(totals).map((reason) => (
-        <bdi key={reason} className="qg-muted" data-total-reason>
+        <bdi key={reason} className="fg-muted" data-total-reason>
           {reason}
         </bdi>
       ))}
@@ -198,13 +198,13 @@ export function TotalFooter() {
   }
   if (state === "loading") {
     return (
-      <div className="qg-total qg-muted" data-part="total" data-total="loading">
+      <div className="fg-total fg-muted" data-part="total" data-total="loading">
         {format("totalling")}
       </div>
     );
   }
   return (
-    <div className="qg-total" data-part="total" data-total={state}>
+    <div className="fg-total" data-part="total" data-total={state}>
       {totals.map((cell) => (
         <TotalCellView key={cell.field.key} cell={cell} />
       ))}

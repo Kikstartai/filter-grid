@@ -100,7 +100,7 @@ describe("the cell input", () => {
     );
     expect(html).toContain('aria-label="Status, row 12"');
     expect(html).toContain('data-cell-editor=""');
-    expect(html).toContain('class="qg-cell-input"');
+    expect(html).toContain('class="fg-cell-input"');
     expect(html).not.toContain("value=");
   });
 });

@@ -137,7 +137,7 @@ const TIMEOUT_MS = 400;
 
 const SLEEPY_DEF: SqlGridDef = {
   id: "sleepy",
-  relation: "qg_sleepy",
+  relation: "fg_sleepy",
   sorts: ["id"],
   fields: [{ key: "id", label: "Id", type: "integer" }],
   defaultSort: [{ field: "id", direction: "asc" }],
@@ -159,7 +159,7 @@ describe("the grid's statement timeout", () => {
     pool.options.idleTimeoutMillis = 0;
     execute = createPgExecutor(pool);
     await execute({
-      text: "CREATE TEMPORARY VIEW qg_sleepy AS SELECT 1::bigint AS id FROM pg_sleep(20)",
+      text: "CREATE TEMPORARY VIEW fg_sleepy AS SELECT 1::bigint AS id FROM pg_sleep(20)",
       values: [],
     });
   });

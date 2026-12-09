@@ -37,7 +37,7 @@ function SearchHint({ show, min, max }: SearchHintProps) {
     return null;
   }
   return (
-    <span className="qg-search-hint" role="status" data-search-hint>
+    <span className="fg-search-hint" role="status" data-search-hint>
       {format("search-hint", { min, max })}
     </span>
   );
@@ -86,10 +86,10 @@ function SearchForm({ fields }: SearchFormProps) {
       disabled={disabled}
       reason={reason}
     >
-      <form className="qg-search" role="search" onSubmit={submit}>
-        <InputGroup className="qg-search-group">
+      <form className="fg-search" role="search" onSubmit={submit}>
+        <InputGroup className="fg-search-group">
           <Input
-            className="qg-search-input"
+            className="fg-search-input"
             type="search"
             aria-label={format("search-filter")}
             placeholder={format("search-placeholder", {
@@ -114,7 +114,7 @@ function SearchForm({ fields }: SearchFormProps) {
             }}
           />
           <InputClear
-            className="qg-clear"
+            className="fg-clear"
             aria-label={format("clear-search-filter")}
             data-filter-clear="search"
             onClick={() => {
@@ -170,7 +170,7 @@ export function FilterBar({ label, children }: FilterBarProps) {
   const format = useFormat();
   return (
     <div
-      className="qg-filter-bar"
+      className="fg-filter-bar"
       role="group"
       aria-label={label ?? format("filters")}
       data-part="filter-bar"

@@ -104,7 +104,7 @@ test.describe("an application's card in the card list", () => {
     const first = cards.first();
     await expect(first.locator("[data-catalog-card]")).toBeVisible();
     await expect(first.locator("[data-catalog-price]")).toHaveText(/^\$/);
-    await expect(first.locator(".qg-badge")).toHaveCount(0);
+    await expect(first.locator(".fg-badge")).toHaveCount(0);
     const label = await first.getAttribute("aria-label");
     await first.locator("[data-select-row]").click();
     await expect(

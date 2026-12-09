@@ -547,7 +547,7 @@ test("entering Edit mode draws the grid once, in the commit that shows the edit 
   await page.evaluate(() => {
     const grid = document.querySelector("[data-part=grid]");
     const commits: string[][] = [];
-    Object.assign(window, { qgGrid: grid, qgCommits: commits });
+    Object.assign(window, { fgGrid: grid, fgCommits: commits });
     const has = (node: Node, selector: string) =>
       node instanceof Element &&
       (node.matches(selector) || node.querySelector(selector) !== null);
@@ -584,12 +584,12 @@ test("entering Edit mode draws the grid once, in the commit that shows the edit 
   );
   const result = await page.evaluate(() => {
     const held = window as unknown as {
-      qgGrid: Element;
-      qgCommits: string[][];
+      fgGrid: Element;
+      fgCommits: string[][];
     };
     return {
-      same: held.qgGrid === document.querySelector("[data-part=grid]"),
-      commits: held.qgCommits,
+      same: held.fgGrid === document.querySelector("[data-part=grid]"),
+      commits: held.fgCommits,
     };
   });
   expect(result.same).toBe(true);

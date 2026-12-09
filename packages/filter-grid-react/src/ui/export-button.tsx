@@ -41,7 +41,7 @@ function ExportError({ problem }: Pick<ExportState, "problem">) {
     return null;
   }
   return (
-    <bdi className="qg-export-error" role="alert" data-export-error>
+    <bdi className="fg-export-error" role="alert" data-export-error>
       {formatGridProblem(problem)}
     </bdi>
   );
@@ -73,7 +73,7 @@ function ExportControl({ fileName, columns }: ExportButtonProps) {
     }
   };
   return (
-    <span className="qg-export" data-part="export">
+    <span className="fg-export" data-part="export">
       <Button
         data-export
         aria-busy={state.exporting || undefined}

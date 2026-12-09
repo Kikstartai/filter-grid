@@ -11,7 +11,7 @@ interface SvgProps extends IconProps {
 function Svg({ size = 14, children }: SvgProps) {
   return (
     <svg
-      className="qg-icon"
+      className="fg-icon"
       width={size}
       height={size}
       viewBox="0 0 24 24"

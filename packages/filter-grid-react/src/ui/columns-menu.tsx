@@ -45,7 +45,7 @@ export function ColumnMarks({ sortable, filterable }: ColumnMarksProps) {
     return null;
   }
   return (
-    <span className="qg-column-marks qg-muted">
+    <span className="fg-column-marks fg-muted">
       {sortable ? (
         <bdi data-column-mark="sortable">{format("column-sortable")}</bdi>
       ) : null}
@@ -65,8 +65,8 @@ function ColumnToggle({
 }: ColumnToggleProps) {
   const format = useFormat();
   return (
-    <div className="qg-column-row" data-column={column.key}>
-      <label className="qg-check-label">
+    <div className="fg-column-row" data-column={column.key}>
+      <label className="fg-check-label">
         <Checkbox
           checked={column.visible}
           data-column-toggle={column.key}
@@ -80,7 +80,7 @@ function ColumnToggle({
       </label>
       <ColumnMarks sortable={sortable} filterable={filterable} />
       <Button
-        className="qg-pin"
+        className="fg-pin"
         aria-label={format("pin-column", { label })}
         aria-pressed={column.pinned}
         data-column-pin={column.key}
@@ -119,12 +119,12 @@ function ColumnsPopover() {
         {format("columns")}
       </PopoverTrigger>
       <PopoverContent
-        className="qg-columns-menu"
+        className="fg-columns-menu"
         align="end"
         data-part="columns-menu"
       >
         <PopoverTitle>{format("columns")}</PopoverTitle>
-        <div className="qg-columns-list">
+        <div className="fg-columns-list">
           {columns.map((column) => (
             <ColumnToggle
               key={column.key}

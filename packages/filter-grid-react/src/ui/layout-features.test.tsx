@@ -30,7 +30,7 @@ describe("open and actions in the card list", () => {
   test("with an href the title is a link kept out of the tab order, and an unsafe one is plain", async () => {
     const html = await renderCards({ rowHref: (row) => `/things/${row.id}` });
     expect(html).toContain(
-      '<a class="qg-row-open" href="/things/row-0" tabindex="-1" data-row-open="row-0">',
+      '<a class="fg-row-open" href="/things/row-0" tabindex="-1" data-row-open="row-0">',
     );
     expect(html.match(/data-row-open=/g)).toHaveLength(countCards(html));
     const unsafe = await renderCards({ rowHref: () => "javascript:alert(1)" });
@@ -80,7 +80,7 @@ describe("an application's card in the card list", () => {
       rowHref: (row: GridRow) => `/things/${row.id}`,
     });
     expect(linked).toContain(
-      '<section data-product="row-0"><h4><a class="qg-row-open" href="/things/row-0" tabindex="-1" data-row-open="row-0">',
+      '<section data-product="row-0"><h4><a class="fg-row-open" href="/things/row-0" tabindex="-1" data-row-open="row-0">',
     );
     const opened = await renderCustomCards({ onRowOpen: noop });
     expect(opened.match(/data-row-open=/g)).toHaveLength(countCards(opened));
@@ -96,13 +96,13 @@ describe("an application's card in the card list", () => {
 
   test("without a card the default card is unchanged", async () => {
     const html = await renderCards();
-    expect(html).not.toContain("qg-card-custom");
+    expect(html).not.toContain("fg-card-custom");
     expect(html).toContain(
-      '<div class="qg-card"><div class="qg-card-head"><span class="qg-row-check"',
+      '<div class="fg-card"><div class="fg-card-head"><span class="fg-row-check"',
     );
-    expect(html).toContain('<div class="qg-card-title"><bdi>Number</bdi> ');
-    expect(html).toContain('<span class="qg-badge" data-value="open">');
-    expect(html).toContain('<dl class="qg-card-details">');
+    expect(html).toContain('<div class="fg-card-title"><bdi>Number</bdi> ');
+    expect(html).toContain('<span class="fg-badge" data-value="open">');
+    expect(html).toContain('<dl class="fg-card-details">');
   });
 });
 
@@ -138,14 +138,14 @@ describe("the board's cards", () => {
 
   test("without a card the default draws the title and one line per detail field", () => {
     const html = renderColumns({ onRowOpen: noop });
-    expect(html).not.toContain("qg-card-custom");
+    expect(html).not.toContain("fg-card-custom");
     expect(html).toContain(
-      '<div class="qg-board-card-head"><span class="qg-row-check"',
+      '<div class="fg-board-card-head"><span class="fg-row-check"',
     );
-    expect(html).toContain('<div class="qg-board-card-title">');
+    expect(html).toContain('<div class="fg-board-card-title">');
     expect(html).toContain("<bdi>Number</bdi> <bdi>1,000</bdi>");
     expect(html).toContain(
-      '<div class="qg-board-card-detail"><bdi>Name 0</bdi>',
+      '<div class="fg-board-card-detail"><bdi>Name 0</bdi>',
     );
   });
 
@@ -161,12 +161,12 @@ describe("the board's cards", () => {
     expect(html.match(/data-product=/g)).toHaveLength(cards);
     expect(html.match(/data-select-row=/g)).toHaveLength(cards);
     expect(html.match(/data-row-actions=/g)).toHaveLength(cards);
-    expect(html).toContain('class="qg-board-card qg-card-custom"');
+    expect(html).toContain('class="fg-board-card fg-card-custom"');
     expect(html).toContain('aria-label="Name 0"');
     expect(html).toContain(
-      '<section data-product="row-0"><h4><a class="qg-row-open" href="/things/row-0" tabindex="-1" data-row-open="row-0"><bdi>1,000</bdi></a></h4>',
+      '<section data-product="row-0"><h4><a class="fg-row-open" href="/things/row-0" tabindex="-1" data-row-open="row-0"><bdi>1,000</bdi></a></h4>',
     );
-    expect(html).not.toContain("qg-board-card-detail");
+    expect(html).not.toContain("fg-board-card-detail");
     expect(
       html.match(
         /role="listitem"[^>]*tabindex="0"|tabindex="0"[^>]*role="listitem"/g,

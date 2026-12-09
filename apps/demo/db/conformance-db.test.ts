@@ -36,11 +36,11 @@ import {
   listTransitionInserts,
 } from "./conformance-rows";
 
-const RELATION = "qg_conformance";
-const TRANSITIONS = "qg_conformance_transitions";
-const GROUP_RELATION = "qg_conformance_groups";
-const MOVE_FUNCTION = "qg_conformance_move";
-const EDIT_FUNCTION = "qg_conformance_edit";
+const RELATION = "fg_conformance";
+const TRANSITIONS = "fg_conformance_transitions";
+const GROUP_RELATION = "fg_conformance_groups";
+const MOVE_FUNCTION = "fg_conformance_move";
+const EDIT_FUNCTION = "fg_conformance_edit";
 
 const DEF: SqlGridDef = {
   ...CONFORMANCE_DEF,

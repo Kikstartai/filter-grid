@@ -17,7 +17,7 @@ export function ConflictActions({
 }: ConflictActionsProps) {
   const format = useFormat();
   return (
-    <div className="qg-edit-conflict-actions">
+    <div className="fg-edit-conflict-actions">
       <Button data-size="sm" data-edit-keep-mine={where} onClick={onKeepMine}>
         <bdi>{format("edit-keep-mine")}</bdi>
       </Button>
@@ -44,7 +44,7 @@ export function ConflictChoice({
   onTakeTheirs,
 }: ConflictChoiceProps) {
   return (
-    <div className="qg-edit-conflict-body">
+    <div className="fg-edit-conflict-body">
       <bdi data-edit-conflict-reason>{reason}</bdi>
       <ConflictActions
         where="popover"

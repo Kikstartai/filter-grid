@@ -9,6 +9,7 @@
   "scripts": {
     "build": "bun run build:package && bun run --filter demo build",
     "build:package": "bun run --filter @kikstart/filter-grid build && bun run --filter @kikstart/filter-grid-sql build && bun run --filter @kikstart/filter-grid-postgrest build && bun run --filter @kikstart/filter-grid-react build",
+    "check": "bun run build:package && bun run --filter \"*\" typecheck && bun run --filter \"*\" lint && bun run --filter \"*\" test",
     "dev": "bun run build:package && bun run --filter demo dev",
     "lint": "bun run --filter \"*\" lint",
     "release": "bun scripts/release.ts",

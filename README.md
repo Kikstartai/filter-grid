@@ -16,7 +16,7 @@ The demo's [`/features`](https://query-grid.vercel.app/features) route walks thr
 **Grid**
 
 - **Row data: client and server.** A client grid works in the browser; a server grid calls your functions one page at a time.
-- **Grid state and saved views.** The grid's state lives in the URL, and views can be saved or preset in the def.
+- **URL state and saved views.** The query (filters, search, sort, grouping, layout and the open row) lives in the URL, so Back undoes a change and a link shares it. A saved view keeps a query and its columns in the browser; the def can also preset views.
 - **Localisation and RTL.** All text comes from one replaceable catalogue, and the grid mirrors on right-to-left pages.
 - **Theming.** Styled by UI SDK design tokens, with stable `qg-` classes for anything more.
 - **CSV export.** Downloads the whole filtered result as a CSV file.
@@ -31,7 +31,7 @@ The demo's [`/features`](https://query-grid.vercel.app/features) route walks thr
 **Columns**
 
 - **Column definitions.** One plain-data def sets the fields, their types and what each field can do.
-- **Column sizing, moving and pinning.** Users resize, reorder, hide and pin columns; the layout is saved in the browser and applied by an inline script before the first paint.
+- **Column sizing, moving and pinning.** Users resize, reorder, hide and pin columns. This is a per-visitor preference, never in the URL: it is kept in the browser and applied by an inline script before the first paint.
 - **Column menu.** Each header has a menu to sort, filter, group, pin or hide that column.
 - **Cell rendering and tooltips.** Values are formatted for the user's locale and show in full in a tooltip when cut off.
 

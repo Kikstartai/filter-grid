@@ -1,7 +1,8 @@
 import type { Condition } from "./condition.ts";
 import { buildRowQuery } from "./row-query.ts";
-import { encodeCsv } from "./csv.ts";
+import { CSV_TYPE, encodeCsv, listExportFields } from "./csv.ts";
 import type { GridFunctions, GroupsResult } from "./data-source.ts";
+import { saveTextFile } from "./download.ts";
 import {
   addDecimal,
   toDecimal,
@@ -12,6 +13,7 @@ import {
 import {
   getField,
   getReorderField,
+  isManualOrderField,
   listReadFields,
   type FieldOption,
   type BaseGridDef,
@@ -20,6 +22,7 @@ import {
   resolveKeyField,
 } from "./grid-def.ts";
 import { validateGridDef } from "./grid-def-validate.ts";
+import { listOrderTerms } from "./paging.ts";
 import type { QueryState } from "./query-state.ts";
 import { DEFAULT_EDIT_LIMIT } from "./edits.ts";
 import { evaluateEditChecks, normalizeCellEdits } from "./edit-check.ts";
@@ -30,7 +33,6 @@ import { sameFilters } from "./load.ts";
 import { SourceError, type Problem } from "./problems.ts";
 import {
   buildCountQuery,
-  buildExportQuery,
   buildGroupsQuery,
   buildLaneCountsQuery,
   buildLaneRowsQuery,
@@ -44,7 +46,6 @@ import {
   toLanePages,
   toPageResult,
   toTotalResults,
-  validateExportCount,
   type BucketKey,
   type GroupsQuery,
   type OptionsQuery,
@@ -334,22 +335,15 @@ function createRowsFunctions(
       const grouped = buildGroupsQuery(def, query);
       return listMemoryGroups(def, grouped, matching(query, grouped.where));
     },
-    export: async ({ columns, ...query }) => {
-      const exported = buildExportQuery(
+    export: async ({ columns, fileName, ...query }) => {
+      const text = encodeMemoryExport(
         def,
+        rows,
         query,
         columns,
         options.exportCeiling,
       );
-      const refused = validateExportCount(
-        exported,
-        matching(query, exported.count.where).length,
-      );
-      if (refused) {
-        throw refused;
-      }
-      const found = select(query, exported.rows.where, exported.rows.order);
-      return encodeCsv(exported.fields, found.slice(0, exported.rows.limit));
+      saveTextFile(fileName, CSV_TYPE, text);
     },
     transitions: async () => transitions,
     changeLane: async (given) => applyWrites(given),
@@ -393,6 +387,34 @@ function createRowsFunctions(
       rows = rows.filter((row) => !dropped.has(readMoveRowKey(def, row)));
     },
   };
+}
+
+export const EXPORT_CEILING = 10_000;
+
+// The ceiling may be lowered, never raised, so a client grid never builds a file past EXPORT_CEILING rows.
+export function encodeMemoryExport(
+  def: BaseGridDef,
+  rows: GridRow[],
+  query: QueryState,
+  columns: string[],
+  ceiling: number = EXPORT_CEILING,
+): string {
+  const stray = columns.find(
+    (key) => !getField(def, key) && !isManualOrderField(def, key),
+  );
+  if (stray !== undefined || columns.length === 0) {
+    throw new SourceError("unknown_field", { field: stray ?? "columns" });
+  }
+  const limit = Math.max(0, Math.min(Math.trunc(ceiling), EXPORT_CEILING));
+  const { where } = buildCountQuery(def, query);
+  const found = rows.filter(createConditionTest(listReadFields(def), where));
+  if (found.length > limit) {
+    throw new SourceError("export_too_large", { limit });
+  }
+  return encodeCsv(
+    listExportFields(def, columns),
+    orderRows(def, found, listOrderTerms(def, query)),
+  );
 }
 
 // Rows still on their way give functions that each wait for them, so a grid can mount before its data arrives.

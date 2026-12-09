@@ -62,3 +62,30 @@ describe("entry points", () => {
     ]);
   });
 });
+
+describe("the core index", () => {
+  test("offers the CSV helpers for an application's export, and keeps the client grid's export internals to itself", async () => {
+    const core: Record<string, unknown> = await import("./index.ts");
+    for (const name of [
+      "encodeCsv",
+      "encodeCsvHeader",
+      "encodeCsvRows",
+      "encodeCsvRow",
+      "encodeCsvCell",
+      "listExportFields",
+      "CSV_TYPE",
+      "CSV_BOM",
+      "saveTextFile",
+    ]) {
+      expect(core[name]).toBeDefined();
+    }
+    for (const name of [
+      "buildExportQuery",
+      "validateExportCount",
+      "EXPORT_CEILING",
+      "encodeMemoryExport",
+    ]) {
+      expect(core[name]).toBeUndefined();
+    }
+  });
+});

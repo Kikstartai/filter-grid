@@ -17,10 +17,6 @@ const MONEY_DIGITS = 2;
 const FORMULA_START = /^(\s*[=+\-@＝＋－＠]|[\t\r])/;
 const NUMBER_TEXT = /^-?\d+(\.\d+)?(e[+-]?\d+)?$/i;
 
-export interface ExportRequest {
-  columns?: string[];
-}
-
 function formatOption(field: BaseFieldDef, value: string): string {
   return (
     field.options?.find((option) => option.value === value)?.label ?? value

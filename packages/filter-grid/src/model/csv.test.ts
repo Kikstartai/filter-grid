@@ -13,7 +13,8 @@ import {
 } from "./csv.ts";
 import { TEST_DEF } from "./grid-def.fixture.ts";
 import type { BaseFieldDef, BaseGridDef, GridRow } from "./grid-def.ts";
-import { createMemoryDataSource } from "./memory-source.fixture.ts";
+import { createGridSource } from "./data-source.ts";
+import { createMemorySource, encodeMemoryExport } from "./memory-source.ts";
 import { defaultQuery } from "./query-actions.ts";
 import { FC_PARAMS, FC_TIMEOUT } from "./query.fixture.ts";
 import { withScope } from "./scope.ts";
@@ -157,33 +158,49 @@ describe("the in-memory source exports what the query matches", () => {
     { id: "b", number: 1, total: 300, status: "done", name: "=y" },
     { id: "c", number: 3, total: 200, status: "open", name: "z" },
   ];
-  const source = createMemoryDataSource(TEST_DEF, rows);
   const signal = new AbortController().signal;
   const sorted = {
     ...defaultQuery(TEST_DEF),
     sort: [{ field: "number", direction: "asc" as const }],
   };
+  const files: string[] = [];
+  const source = createGridSource(
+    TEST_DEF,
+    {
+      ...createMemorySource(TEST_DEF, rows),
+      export: async ({ columns, fileName: _, ...query }) => {
+        files.push(encodeMemoryExport(TEST_DEF, rows, query, columns));
+      },
+    },
+    { holdsAllRows: true },
+  );
 
   test("every matching row, sorted as the grid is, in the columns asked for", async () => {
-    const csv = await source.fetchExport(
+    files.length = 0;
+    await source.fetchExport(
       {
         ...sorted,
         filters: [{ field: "status", op: "in", values: ["open"] }],
       },
-      { columns: ["number", "name", "total"] },
+      { columns: ["number", "name", "total"], fileName: "rows.csv" },
       signal,
     );
-    expect(csv).toBe(
+    expect(files).toEqual([
       `${CSV_BOM}"Number","Name","Total"\r\n2,"x",1.00\r\n3,"z",2.00\r\n`,
-    );
+    ]);
   });
 
   test("a scope narrows the export like every other read", async () => {
+    files.length = 0;
     const scoped = withScope(source, {
       filters: [{ field: "status", op: "in", values: ["done"] }],
     });
-    const csv = await scoped.fetchExport(sorted, { columns: ["name"] }, signal);
-    expect(csv).toBe(`${CSV_BOM}"Name"\r\n"'=y"\r\n`);
+    await scoped.fetchExport(
+      sorted,
+      { columns: ["name"], fileName: "rows.csv" },
+      signal,
+    );
+    expect(files).toEqual([`${CSV_BOM}"Name"\r\n"'=y"\r\n`]);
   });
 });
 

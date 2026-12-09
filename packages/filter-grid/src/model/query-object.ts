@@ -7,7 +7,6 @@ import {
   listOptionFields,
   type Condition,
 } from "./condition.ts";
-import { listExportFields } from "./csv.ts";
 import { createConditionTest } from "./match-row.ts";
 import type {
   LaneCount,
@@ -19,7 +18,6 @@ import type {
 import {
   getField,
   holdsText,
-  isManualOrderField,
   listTotalFields,
   type BaseFieldDef,
   type BaseGridDef,
@@ -41,7 +39,6 @@ import { compareText } from "./text-order.ts";
 
 export const PAGE_LIMIT_DEFAULT = 200;
 export const PAGE_LIMIT_MAX = 1000;
-export const EXPORT_CEILING = 10_000;
 export const GROUP_LIMIT = 200;
 export const OPTION_LIMIT = 20;
 export const OPTION_MIN_LENGTH = 2;
@@ -125,12 +122,6 @@ export interface OptionsQuery {
   order: OptionColumn[];
   fixed: FieldOption[] | null;
   limit: number;
-}
-
-export interface ExportQuery {
-  count: CountQuery;
-  rows: RowsQuery;
-  fields: BaseFieldDef[];
 }
 
 function readWhere(def: BaseGridDef, query: QueryState): Condition {
@@ -327,32 +318,6 @@ export function buildFieldOptionsQuery(
   };
 }
 
-export function buildExportQuery(
-  def: BaseGridDef,
-  query: QueryState,
-  columns: string[] | null,
-  ceiling: number = EXPORT_CEILING,
-): ExportQuery {
-  const stray = columns?.find(
-    (key) => !getField(def, key) && !isManualOrderField(def, key),
-  );
-  if (stray !== undefined || columns?.length === 0) {
-    throw new SourceError("unknown_field", { field: stray ?? "columns" });
-  }
-  const where = readWhere(def, query);
-  const kept = Math.max(0, Math.min(Math.trunc(ceiling), EXPORT_CEILING));
-  return {
-    count: { where },
-    rows: {
-      where,
-      order: listOrderTerms(def, query),
-      after: null,
-      limit: kept,
-    },
-    fields: listExportFields(def, columns ?? undefined),
-  };
-}
-
 // A source reads one row past the limit, so whether a next page exists is known without a count.
 export function toPageResult(
   def: BaseGridDef,
@@ -382,15 +347,6 @@ export function toTotalResults(
     sum: sums[field],
     rows,
   }));
-}
-
-export function validateExportCount(
-  query: ExportQuery,
-  counted: number,
-): SourceError | null {
-  return counted > query.rows.limit
-    ? new SourceError("export_too_large", { limit: query.rows.limit })
-    : null;
 }
 
 export function toBucketValue(

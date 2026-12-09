@@ -6,10 +6,14 @@ import type { GridRow } from "./grid-def.ts";
 import type { Filter, QueryState } from "./query-state.ts";
 import { TEST_DEF } from "./grid-def.fixture.ts";
 import { ALL_FEATURES, createGridSource } from "./data-source.ts";
-import { createMemorySource, filterRows } from "./memory-source.ts";
+import {
+  createMemorySource,
+  encodeMemoryExport,
+  EXPORT_CEILING,
+  filterRows,
+} from "./memory-source.ts";
 import { createMemoryDataSource } from "./memory-source.fixture.ts";
 import { defaultQuery } from "./query-actions.ts";
-import { buildExportQuery, EXPORT_CEILING } from "./query-object.ts";
 import {
   arbitraryFilter,
   arbitraryRows,
@@ -240,26 +244,19 @@ describe("the memory grid functions", () => {
     ]);
   });
 
-  test("an export past the ceiling is refused with it, and one at the ceiling is sent", async () => {
-    const lowered = createMemorySource(TEST_DEF, ROWS, { exportCeiling: 39 });
-    await expect(
-      lowered.export({ ...BASE, columns: ["number"] }, signal),
-    ).rejects.toMatchObject({
-      code: "export_too_large",
-      params: { limit: 39 },
-    });
-    const exact = createMemorySource(TEST_DEF, ROWS, { exportCeiling: 40 });
-    const csv = await exact.export({ ...BASE, columns: ["number"] }, signal);
-    expect(csv.trimEnd().split("\r\n")).toHaveLength(41);
-    const raised = createMemorySource(TEST_DEF, ROWS, {
-      exportCeiling: EXPORT_CEILING * 2,
-    });
-    expect(
-      buildExportQuery(TEST_DEF, BASE, null, EXPORT_CEILING * 2).rows.limit,
-    ).toBe(EXPORT_CEILING);
-    expect(await raised.export({ ...BASE, columns: ["number"] }, signal)).toBe(
-      csv,
+  test("an export past the ceiling is refused with it, and one at the ceiling is sent", () => {
+    const columns = ["number"];
+    expect(() => encodeMemoryExport(TEST_DEF, ROWS, BASE, columns, 39)).toThrow(
+      expect.objectContaining({
+        code: "export_too_large",
+        params: { limit: 39 },
+      }),
     );
+    const csv = encodeMemoryExport(TEST_DEF, ROWS, BASE, columns, 40);
+    expect(csv.trimEnd().split("\r\n")).toHaveLength(41);
+    expect(
+      encodeMemoryExport(TEST_DEF, ROWS, BASE, columns, EXPORT_CEILING * 2),
+    ).toBe(csv);
   });
 });
 

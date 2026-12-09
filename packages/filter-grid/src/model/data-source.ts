@@ -2,7 +2,6 @@ import {
   listGridCapabilities,
   type DataSourceCapabilities,
 } from "./capabilities.ts";
-import { CSV_BOM, type ExportRequest } from "./csv.ts";
 import type { CellEdit, SaveEditsResult } from "./edits.ts";
 import {
   getField,
@@ -77,7 +76,13 @@ export interface LaneRowsInput extends QueryState {
 }
 
 export interface ExportInput extends QueryState {
-  columns: string[] | null;
+  columns: string[];
+  fileName: string;
+}
+
+export interface ExportRequest {
+  columns: string[];
+  fileName: string;
 }
 
 type Answer<R> = Promise<R | Problem>;
@@ -98,7 +103,7 @@ export interface GridFunctions {
     signal: AbortSignal,
   ) => Answer<FieldOption[]>;
   groups?: (query: QueryState, signal: AbortSignal) => Answer<GroupsResult>;
-  export?: (query: ExportInput, signal: AbortSignal) => Answer<string>;
+  export?: (input: ExportInput, signal: AbortSignal) => Answer<void>;
   saveEdits?: (edits: CellEdit[]) => Answer<SaveEditsResult>;
   changeLane?: (writes: MoveWrite[]) => Answer<GridRow[]>;
   reorderRow?: (writes: MoveWrite[]) => Answer<GridRow[]>;
@@ -166,7 +171,7 @@ export interface DataSource {
     query: QueryState,
     request: ExportRequest,
     signal: AbortSignal,
-  ) => Promise<string>;
+  ) => Promise<void>;
   fetchTransitions: (signal: AbortSignal) => Promise<[string, string][]>;
   changeLane: (writes: MoveWrite[]) => Promise<GridRow[]>;
   reorderRow: (writes: MoveWrite[]) => Promise<GridRow[]>;
@@ -275,14 +280,10 @@ export function createGridSource(
         options ? answer(options(field, search, signal)) : missing("options"),
       fetchGroups: (query, signal) =>
         groups ? answer(groups(query, signal)) : missing("groups"),
-      fetchExport: async (query, request, signal) => {
-        if (!exported) {
-          return missing("export");
-        }
-        const columns = request.columns ?? null;
-        const text = await answer(exported({ ...query, columns }, signal));
-        return text.startsWith(CSV_BOM) ? text : `${CSV_BOM}${text}`;
-      },
+      fetchExport: (query, request, signal) =>
+        exported
+          ? answer(exported({ ...query, ...request }, signal))
+          : missing("export"),
       fetchTransitions: (signal) =>
         transitions ? answer(transitions(signal)) : missing("transitions"),
       changeLane: (writes) =>

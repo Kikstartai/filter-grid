@@ -30,7 +30,6 @@ export {
   encodeCsvRows,
   formatExportValue,
   listExportFields,
-  type ExportRequest,
 } from "./model/csv.ts";
 export {
   ALL_FEATURES,
@@ -41,6 +40,7 @@ export { mapSourceQueries, type QueryMapping } from "./model/source-queries.ts";
 export type {
   DataSource,
   ExportInput,
+  ExportRequest,
   GridFeature,
   LaneCount,
   LaneCountsInput,
@@ -367,7 +367,6 @@ export {
 } from "./model/paging.ts";
 export {
   buildCountQuery,
-  buildExportQuery,
   buildGroupsQuery,
   buildLaneCountsQuery,
   buildLaneRowsQuery,
@@ -376,7 +375,6 @@ export {
   buildTotalsQuery,
   clampPageLimit,
   compareBuckets,
-  EXPORT_CEILING,
   OPTION_LIMIT,
   OPTION_MAX_LENGTH,
   OPTION_MIN_LENGTH,
@@ -389,14 +387,12 @@ export {
   toTotalResults,
   toLanePages,
   toPageResult,
-  validateExportCount,
   type Bucket,
   type BucketKey,
   type BucketOrder,
   type CountOrder,
   type ValueOrder,
   type CountQuery,
-  type ExportQuery,
   type GroupsQuery,
   type LaneCountsQuery,
   type LaneRowsQuery,

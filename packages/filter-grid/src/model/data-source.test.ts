@@ -48,7 +48,7 @@ describe("mapping a source's queries", () => {
     await mapped.fetchCount(BASE, signal);
     await mapped.fetchTotals(BASE, signal);
     await mapped.fetchGroups(BASE, signal);
-    await mapped.fetchExport(BASE, {}, signal);
+    await mapped.fetchExport(BASE, { columns: [], fileName: "x.csv" }, signal);
     expect(seen).toEqual([
       "allows:check",
       "fetchPage:fetch",
@@ -96,10 +96,24 @@ describe("a server grid's functions", () => {
       count: async () => {
         throw { code: "query_timeout", params: {} };
       },
+      export: async () => ({
+        code: "export_too_large",
+        params: { limit: 5 },
+      }),
     });
     await expect(source.fetchPage(BASE, 10, signal)).rejects.toMatchObject({
       code: "filter_not_indexed",
       params: { field: "note" },
+    });
+    await expect(
+      source.fetchExport(
+        BASE,
+        { columns: ["total"], fileName: "x.csv" },
+        signal,
+      ),
+    ).rejects.toMatchObject({
+      code: "export_too_large",
+      params: { limit: 5 },
     });
     const thrown = await source
       .fetchCount(BASE, signal)
@@ -120,7 +134,6 @@ describe("a server grid's functions", () => {
       },
       export: async (query) => {
         queries.push(query);
-        return "a,b\r\n";
       },
     });
     const withPeriod: QueryState = {
@@ -130,9 +143,9 @@ describe("a server grid's functions", () => {
     await source.fetchPage(withPeriod, 10, signal);
     expect(queries[0].filters.map((filter) => filter.op)).toEqual(["between"]);
     expect(await source.fetchCount(BASE, signal)).toBe(1);
-    const csv = await source.fetchExport(BASE, { columns: ["total"] }, signal);
-    expect(csv.startsWith("﻿")).toBe(true);
-    expect(queries[2]).toMatchObject({ columns: ["total"] });
+    const request = { columns: ["total"], fileName: "rows.csv" };
+    await source.fetchExport(BASE, request, signal);
+    expect(queries[2]).toMatchObject(request);
     expect(source.features).toMatchObject({ count: true, export: true });
   });
 });

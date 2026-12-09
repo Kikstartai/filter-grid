@@ -14,11 +14,7 @@ One framework-free core, one package per UI framework (`filter-grid-react`), one
 
 ## Commands
 
-Run from the repo root. `check` builds the packages once, core then the others, because they and the demo consume their `dist`, then runs typecheck, lint and the unit tests against that build. `typecheck` and `test` each build the packages first on their own; `lint` does not.
-
-```bash
-bun run check
-```
+Run from the repo root. Each one builds the packages first, core then the others, because they and the demo consume their `dist`.
 
 ```bash
 bun run typecheck
@@ -52,14 +48,16 @@ bun run release --dry-run 0.5.0
 
 ## Checks
 
-| Suite         | Command                         | Needed when                                                                                                                                                                                                                                                                                      | Rough time |
-| ------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- |
-| fast checks   | `bun run check`                 | every change: typecheck, lint and unit tests on one package build                                                                                                                                                                                                                                | 35 s       |
-| database      | `bun run --filter demo test:db` | a change to `packages/filter-grid-sql`, `packages/filter-grid-postgrest`, core's query, condition or conformance code, or the demo's server functions, SQL, defs or `apps/demo/db`; needs `apps/demo/.env.local`                                                                                 | 6 min      |
-| build         | `bun run build`                 | before e2e or lag, and before a commit                                                                                                                                                                                                                                                           | 30 s       |
-| browser (e2e) | `bun run --filter demo e2e`     | the specs for the journeys a change touches, always; the whole suite for a change to `packages/filter-grid-react`, core's `./ui` or shared demo UI in `apps/demo/src`; needs a build; board moves write to the database, which limits running it beside `test:db`; `E2E_PORT` when 3040 is taken | 7 min      |
-| dev console   | `bun run --filter demo e2e:dev` | a change to a route, its segment config, Next.js, hydration or the layout script that runs before the first paint; starts `next dev` on 3041, and Next allows one per project, so `E2E_DEV_PORT` at yours when it runs                                                                           | 2 min      |
-| lag           | `bun run --filter demo lag`     | only a change to the editing session, the grid's row rendering or the requests the orders grid sends; never by default, since every run reads the Data API about 50 times against the Neon project's monthly egress; needs a build                                                               | 3–7 min    |
+| Suite         | Command                         | Needed when                                                                                                                                                                                                                        | Rough time |
+| ------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| unit          | `bun run test`                  | every change                                                                                                                                                                                                                       | 1 min      |
+| typecheck     | `bun run typecheck`             | every change                                                                                                                                                                                                                       | 1 min      |
+| lint          | `bun run lint`                  | every change                                                                                                                                                                                                                       | 1 min      |
+| database      | `bun run --filter demo test:db` | any change reaching the demo's server functions, its SQL, a def or `apps/demo/db`; needs `apps/demo/.env.local`                                                                                                                    | 6 min      |
+| build         | `bun run build`                 | before e2e and before a commit                                                                                                                                                                                                     | 2 min      |
+| browser (e2e) | `bun run --filter demo e2e`     | any change the demo renders; needs a build; board moves write to the database; `E2E_PORT` when 3040 is taken                                                                                                                       | 5 min      |
+| dev console   | `bun run --filter demo e2e:dev` | a change to a route, its segment config or Next.js; starts `next dev` on 3041, and Next allows one per project, so `E2E_DEV_PORT` at yours when it runs                                                                            | 2 min      |
+| lag           | `bun run --filter demo lag`     | only a change to the editing session, the grid's row rendering or the requests the orders grid sends; never by default, since every run reads the Data API about 50 times against the Neon project's monthly egress; needs a build | 3 min      |
 
 Property tests (fast-check) run 100 cases by default; `FC_RUNS=10000` runs a deep pass. New ones follow the kikstart plugin's `property-tests` skill, with `packages/filter-grid/src/model/query-url.test.ts` as the worked example.
 

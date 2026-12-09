@@ -2,7 +2,7 @@ import "server-only";
 
 import { SourceError, toProblem, type Problem } from "@kikstart/filter-grid";
 
-type StorefrontRead = (
+type GridRead = (
   params: URLSearchParams,
   signal: AbortSignal,
 ) => Promise<unknown>;
@@ -13,24 +13,28 @@ const SERVER_FAULTS: Record<string, number> = {
   query_timeout: 504,
 };
 
-function toStorefrontProblem(error: unknown): Problem {
+function toGridProblem(error: unknown): Problem {
   return error instanceof SourceError
     ? toProblem(error)
     : { code: "request_failed", params: {} };
 }
 
-export async function answerStorefrontRead(
+export function answerGridProblem(error: unknown): Response {
+  const problem = toGridProblem(error);
+  return Response.json(problem, {
+    status: SERVER_FAULTS[problem.code] ?? 400,
+  });
+}
+
+export async function answerGridRead(
   request: Request,
-  read: StorefrontRead,
+  read: GridRead,
 ): Promise<Response> {
   try {
     return Response.json(
       await read(new URL(request.url).searchParams, request.signal),
     );
   } catch (error) {
-    const problem = toStorefrontProblem(error);
-    return Response.json(problem, {
-      status: SERVER_FAULTS[problem.code] ?? 400,
-    });
+    return answerGridProblem(error);
   }
 }

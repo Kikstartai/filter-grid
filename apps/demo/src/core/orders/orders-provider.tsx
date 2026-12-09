@@ -2,11 +2,13 @@
 
 import { useState, type ReactNode } from "react";
 
+import type { GridFunctions } from "@kikstart/filter-grid";
 import { createPostgrestSource } from "@kikstart/filter-grid-postgrest";
 import { FilterGridProvider } from "@kikstart/filter-grid-react";
 
 import { createBrowserDataApiClient } from "@/lib/data-api-browser";
 
+import { exportOrders } from "./orders-export";
 import { ORDER_MESSAGES } from "./orders-messages";
 import {
   ORDERS_GRID_DEF,
@@ -18,26 +20,31 @@ import {
 
 const ORDERS_LOCALE = "en-ZA";
 
-function createOrdersFunctions() {
-  return createPostgrestSource(ORDERS_GRID_DEF, createBrowserDataApiClient(), {
-    relation: ORDERS_RELATION,
-    lanes: ORDERS_LANES,
-    changeLane: { rpc: ORDERS_MOVE_FUNCTION },
-    reorderRow: { rpc: ORDERS_MOVE_FUNCTION },
-    transitions: ORDERS_TRANSITIONS,
-    lookups: {
-      customer_id: {
-        relation: "order_customers",
-        value: "value",
-        label: "label",
-      },
-      assignee: {
-        relation: "order_assignees",
-        value: "value",
-        label: "label",
+function createOrdersFunctions(): GridFunctions {
+  const source = createPostgrestSource(
+    ORDERS_GRID_DEF,
+    createBrowserDataApiClient(),
+    {
+      relation: ORDERS_RELATION,
+      lanes: ORDERS_LANES,
+      changeLane: { rpc: ORDERS_MOVE_FUNCTION },
+      reorderRow: { rpc: ORDERS_MOVE_FUNCTION },
+      transitions: ORDERS_TRANSITIONS,
+      lookups: {
+        customer_id: {
+          relation: "order_customers",
+          value: "value",
+          label: "label",
+        },
+        assignee: {
+          relation: "order_assignees",
+          value: "value",
+          label: "label",
+        },
       },
     },
-  });
+  );
+  return { ...source, export: exportOrders };
 }
 
 interface OrdersQueryProviderProps {

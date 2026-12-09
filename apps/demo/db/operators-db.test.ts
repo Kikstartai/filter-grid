@@ -2,11 +2,8 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Client, type Pool } from "pg";
 
 import {
-  CSV_BOM,
   createGridSource,
   defaultQuery,
-  encodeQuery,
-  EXPORT_CEILING,
   getGroupQuery,
   type Combinator,
   type Filter,
@@ -19,7 +16,6 @@ import { createMemorySource } from "@kikstart/filter-grid/memory";
 
 import { ORDERS_SERVER_DEF } from "../src/core/orders/orders-server-def";
 import { type SqlGridDef } from "@kikstart/filter-grid-sql";
-import { callGrid } from "./grid-call";
 import {
   getGridCount,
   listGridGroups,
@@ -600,64 +596,6 @@ describe("a composite order on the orders table", () => {
       ).toBe(true);
     }
   }, 60_000);
-});
-
-describe("an export is the memory source's file", () => {
-  const read = async (def: SqlGridDef, query: QueryState, path = "") =>
-    callGrid(def, execute, `/export?${encodeQuery(def, query)}${path}`);
-
-  test("the same rows, order and cells, for a filter, a text filter and several sort columns", async () => {
-    const cases: Partial<QueryState>[] = [
-      {},
-      { filters: [anyOf("starred", "true")] },
-      { filters: [one("name", "contains", "invoice")] },
-      {
-        sort: [
-          { field: "size", direction: "desc" },
-          { field: "created_at", direction: "asc" },
-        ],
-      },
-    ];
-    for (const filters of cases) {
-      const query = { ...BASE, ...filters };
-      const response = await read(DEF, query);
-      expect(response.ok).toBe(true);
-      const text = response.ok ? String(response.value) : "";
-      const expected = await memory.fetchExport(query, {}, signal);
-      expect(text).toBe(expected);
-    }
-  }, 120_000);
-
-  test("on 620,000 orders the whole table is refused by its bounded count with no row read, and a small set is one count and one read", async () => {
-    const base = defaultQuery(ORDERS_SERVER_DEF);
-    calls.length = 0;
-    const refused = await read(ORDERS_SERVER_DEF, base);
-    expect(refused).toMatchObject({
-      ok: false,
-      code: "export_too_large",
-      params: { limit: EXPORT_CEILING },
-    });
-    expect(calls).toHaveLength(1);
-    expect(calls[0].text).toContain(`LIMIT ${EXPORT_CEILING + 1}) bounded`);
-    const small: QueryState = {
-      ...base,
-      filters: [anyOf("status_code", "failed"), anyOf("channel", "phone")],
-    };
-    const count = await getGridCount({ ...ORDERS_SERVER_DEF }, execute, small);
-    calls.length = 0;
-    const sent = await read(
-      ORDERS_SERVER_DEF,
-      small,
-      "&columns=order_number,total",
-    );
-    expect(calls).toHaveLength(2);
-    const lines = (sent.ok ? String(sent.value) : "").trimEnd().split("\r\n");
-    expect(lines[0]).toBe(`${CSV_BOM}"Order","Total"`);
-    expect(lines).toHaveLength(count + 1);
-    expect(new Set(lines.slice(1).map((line) => line.split(",")[0])).size).toBe(
-      count,
-    );
-  }, 120_000);
 });
 
 describe("the text index on the orders table", () => {

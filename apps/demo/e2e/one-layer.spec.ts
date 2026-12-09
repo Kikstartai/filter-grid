@@ -5,7 +5,6 @@ import {
   bar,
   countValue,
   expect,
-  isOrdersRead,
   loaded,
   openGrid,
   pick,
@@ -127,17 +126,14 @@ test.describe("the one component layer, driven by hand", () => {
     const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
-    await page.route(
-      (url) => isOrdersRead(url.href),
-      async (route) => {
-        await gate;
-        await route.fulfill({
-          status: 400,
-          contentType: "application/json",
-          body: toRaisedRefusal("export_too_large", { limit: 5 }),
-        });
-      },
-    );
+    await page.route("**/api/orders/export?**", async (route) => {
+      await gate;
+      await route.fulfill({
+        status: 400,
+        contentType: "application/json",
+        body: toRaisedRefusal("export_too_large", { limit: 5 }),
+      });
+    });
     const button = page.locator("[data-export]:visible");
     await button.click();
     await expect(button).toHaveAttribute("aria-busy", "true");

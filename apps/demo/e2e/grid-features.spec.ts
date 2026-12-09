@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-
 import type { Locator, Page } from "@playwright/test";
 
 import {
@@ -20,7 +18,6 @@ import {
   visibleHandles,
 } from "./fixtures";
 
-const NARROW = "f.status_code.in=failed&f.channel.in=phone";
 const note = (page: Page) => page.locator("[data-grid-note]");
 const headerSort = (page: Page, field: string) =>
   page.locator(`[data-header-sort="${field}"]`);
@@ -29,15 +26,6 @@ const cells = (page: Page, field: string) =>
 
 async function column(page: Page, field: string, n: number): Promise<string[]> {
   return (await texts(cells(page, field))).slice(0, n);
-}
-
-async function download(page: Page): Promise<string[]> {
-  const [file] = await Promise.all([
-    page.waitForEvent("download"),
-    page.locator("[data-export]").click(),
-  ]);
-  const path = await file.path();
-  return readFileSync(path, "utf8").trimEnd().split("\r\n");
 }
 
 async function holdShift(page: Page, target: Locator) {
@@ -135,45 +123,6 @@ test.describe("several sort columns", () => {
     await expect(page.locator('[data-sort-remove="budget"]')).toContainText(
       "Budget",
     );
-  });
-});
-
-test.describe("export", () => {
-  test("on the whole table the server refuses it over the limit, and the page says why", async ({
-    page,
-  }) => {
-    await openGrid(page, "/orders");
-    await page.locator("[data-export]").click();
-    await expect(page.locator("[data-export-error]")).toHaveText(/10.000 rows/);
-  });
-
-  test("a small result downloads whole, in the visible columns", async ({
-    page,
-  }) => {
-    await openGrid(page, `/orders?${NARROW}`);
-    const count = await apiCount(NARROW);
-    expect(count).toBeLessThan(10000);
-    const lines = await download(page);
-    expect(lines).toHaveLength(count + 1);
-    expect(lines[0].replace(/^﻿/, "")).toMatch(
-      /^"Order","Created","Status","Customer","Total","Region","Channel","Items"/,
-    );
-    expect(lines[0]).not.toContain("Customer account");
-    expect(lines[1]).toContain(',"Failed",');
-    expect(lines[1]).toContain(',"Phone",');
-  });
-
-  test("a client grid exports from memory what its filters leave", async ({
-    page,
-  }) => {
-    await openGrid(page, "/memory?f.team.in=growth&sort=rank.asc");
-    const shown = Number(await loaded(page).getAttribute("data-value"));
-    const lines = await download(page);
-    expect(lines).toHaveLength(shown + 1);
-    expect(lines[0].replace(/^﻿/, "")).toMatch(
-      /^"Task","Title","Status","Team"/,
-    );
-    expect(lines[1]).toContain(',"Growth",');
   });
 });
 

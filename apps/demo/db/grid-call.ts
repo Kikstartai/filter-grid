@@ -34,11 +34,6 @@ export async function callGrid(
       ),
     "/count": () => functions.count?.(query, signal),
     "/groups": () => functions.groups?.(query, signal),
-    "/export": () =>
-      functions.export?.(
-        { ...query, columns: params.get("columns")?.split(",") ?? null },
-        signal,
-      ),
   };
   const run = calls[name];
   if (!run) {

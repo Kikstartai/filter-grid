@@ -47,13 +47,10 @@ describe("listOrderKeys", () => {
 });
 
 describe("the cursor codec", () => {
-  test("round-trips any list of strings within the parts limit", () => {
+  test("round-trips any non-empty list of strings", () => {
     fc.assert(
       fc.property(
-        fc.array(fc.string({ unit: "grapheme" }), {
-          minLength: 1,
-          maxLength: 8,
-        }),
+        fc.array(fc.string({ unit: "grapheme" }), { minLength: 1 }),
         (values) => {
           expect(decodeCursor(encodeCursor(values))).toEqual(values);
         },
@@ -73,7 +70,6 @@ describe("the cursor codec", () => {
     expect(decodeCursor("nope")).toBeNull();
     expect(decodeCursor("%%%")).toBeNull();
     expect(decodeCursor(encodeCursor([]))).toBeNull();
-    expect(decodeCursor(encodeCursor(Array(9).fill("a")))).toBeNull();
     expect(decodeCursor(btoa(JSON.stringify([1, 2])))).toBeNull();
     expect(decodeCursor(btoa(JSON.stringify({ a: "b" })))).toBeNull();
   });

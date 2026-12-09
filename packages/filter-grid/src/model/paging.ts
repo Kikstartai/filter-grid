@@ -28,7 +28,6 @@ export interface OrderKey {
 
 export type CursorValue = string | null;
 
-const CURSOR_PARTS_MAX = 8;
 const CURSOR_TEXT_MAX = 2000;
 const CURSOR_NUMBER = /^-?\d{1,40}(\.\d{1,40})?(e[+-]?\d{1,3})?$/i;
 
@@ -125,7 +124,6 @@ export function decodeCursor(raw: string): CursorValue[] | null {
     if (
       !Array.isArray(parsed) ||
       parsed.length < 1 ||
-      parsed.length > CURSOR_PARTS_MAX ||
       !parsed.every((part) => typeof part === "string" || part === null) ||
       parsed[parsed.length - 1] === null
     ) {

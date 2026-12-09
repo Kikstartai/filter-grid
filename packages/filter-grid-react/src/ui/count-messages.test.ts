@@ -14,12 +14,6 @@ describe("every sentence that carries a count agrees with it", () => {
     expect(
       problem("too_many_values", { field: "status", label: "Status", max: 20 }),
     ).toBe("Status takes at most 20 values.");
-    expect(problem("too_many_sorts", { max: 1 })).toBe(
-      "A sort takes at most 1 column.",
-    );
-    expect(problem("too_many_sorts", { max: 3 })).toBe(
-      "A sort takes at most 3 columns.",
-    );
     expect(problem("too_many_filters", { max: 1 })).toBe(
       "At most 1 filter at once.",
     );

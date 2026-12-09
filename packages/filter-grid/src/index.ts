@@ -153,8 +153,6 @@ export {
   listFieldFilters,
   hasFilters,
   listFilteredFields,
-  GROUP_MAX,
-  SORT_MAX,
   TEXT_MAX_LENGTH,
   type Combinator,
   type Filter,

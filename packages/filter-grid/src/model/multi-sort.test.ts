@@ -6,11 +6,7 @@ import { TEST_DEF, TEST_FORMAT } from "./grid-def.fixture.ts";
 import type { GridRow } from "./grid-def.ts";
 import { listGridCapabilities } from "./capabilities.ts";
 import { createMemoryDataSource } from "./memory-source.fixture.ts";
-import {
-  applyAction,
-  defaultQuery,
-  explainUnavailable,
-} from "./query-actions.ts";
+import { applyAction, defaultQuery } from "./query-actions.ts";
 import type { QueryState } from "./query-state.ts";
 import { normalizeQuery } from "./query-store.ts";
 
@@ -30,7 +26,7 @@ function sorted(
 }
 
 describe("a further sort column", () => {
-  test("a repeated column or a fourth is refused", () => {
+  test("a repeated column is refused, and any number of distinct ones is allowed", () => {
     expect(
       CAPABILITIES.allows(
         sorted([
@@ -48,10 +44,10 @@ describe("a further sort column", () => {
           ["name", "asc"],
         ]),
       ),
-    ).toBe(false);
+    ).toBe(true);
   });
 
-  test("addSort appends, turns and is refused past the limit", () => {
+  test("addSort appends and turns", () => {
     const small = ON;
     const two = applyAction(
       DEF,
@@ -86,10 +82,7 @@ describe("a further sort column", () => {
       { type: "addSort", field: "region", direction: "asc" },
       small,
     );
-    expect(four).toBe(three);
-    expect(
-      explainUnavailable(three, { type: "thenBy", field: "region" }).code,
-    ).toBe("sort_limit");
+    expect(four.sort).toHaveLength(4);
   });
 
   test("removeSort drops one column, and the first promotes the next", () => {

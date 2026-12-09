@@ -234,10 +234,9 @@ export function useFeatures(): GridFeatures {
 
 export function useExplain(): (target: AvailabilityTarget) => string {
   const formatGridProblem = useFormatGridProblem();
-  const query = useQueryState();
   const editing = useEditMode();
   return (target) =>
-    formatReason(formatGridProblem, explainUnavailable(query, target, editing));
+    formatReason(formatGridProblem, explainUnavailable(target, editing));
 }
 
 export function useAvailabilityState(
@@ -434,7 +433,7 @@ export function useReorderAvailability(): ReorderAvailability | null {
     source.capabilities.sortFields.includes(field);
   if (sortable) {
     const target = { type: "sort" as const, field };
-    const reason = explainUnavailable(query, target);
+    const reason = explainUnavailable(target);
     return {
       mode: state.mode,
       reason: formatReason(formatGridProblem, reason),

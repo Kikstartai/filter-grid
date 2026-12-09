@@ -18,7 +18,7 @@ import {
   resolveGroupOp,
   type FilterOp,
 } from "./operators.ts";
-import { GROUP_MAX, SORT_MAX, type QueryState } from "./query-state.ts";
+import type { QueryState } from "./query-state.ts";
 
 export interface DataSourceCapabilities {
   holdsAllRows: boolean;
@@ -130,7 +130,6 @@ function hasValidSort(query: QueryState, thenBy: string[]): boolean {
   const keys = query.sort.map((sort) => sort.field);
   return (
     keys.length > 0 &&
-    keys.length <= SORT_MAX &&
     new Set(keys).size === keys.length &&
     keys.slice(1).every((key) => thenBy.includes(key))
   );
@@ -169,10 +168,7 @@ function hasFilterOps(
 }
 
 function isGroupShape(group: string[]): boolean {
-  return (
-    group.length <= GROUP_MAX &&
-    group.every((key, at) => group.indexOf(key) === at)
-  );
+  return group.every((key, at) => group.indexOf(key) === at);
 }
 
 const built = new WeakMap<BaseGridDef, DataSourceCapabilities>();

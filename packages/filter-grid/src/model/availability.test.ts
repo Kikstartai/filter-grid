@@ -135,17 +135,6 @@ describe("a server grid", () => {
       ],
     };
     expect(CAPABILITIES.allows(mixed)).toBe(true);
-    const full: QueryState = {
-      ...base,
-      sort: [
-        { field: "title", direction: "asc" },
-        { field: "amount", direction: "asc" },
-        { field: "created_at", direction: "asc" },
-      ],
-    };
-    expect(
-      explainUnavailable(full, { type: "thenBy", field: "code" }).code,
-    ).toBe("sort_limit");
   });
 
   test("a search keeps the sort", () => {
@@ -228,7 +217,7 @@ describe("Edit mode", () => {
       { type: "sort", field: TEST_DEF.defaultSort[0].field },
       { type: "combine" },
     ] as const) {
-      expect(explainUnavailable(query, target, true).code).toBe("edit_mode");
+      expect(explainUnavailable(target, true).code).toBe("edit_mode");
     }
   });
 });

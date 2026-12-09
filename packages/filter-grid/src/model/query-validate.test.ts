@@ -330,17 +330,6 @@ describe("the problem a query gets", () => {
     expectCode({ combine: "xor" as "or" }, "invalid_value");
     expectCode({ search: "ab" }, "search_length");
     expectCode(
-      {
-        sort: [
-          { field: "created_at", direction: "desc" },
-          { field: "total", direction: "asc" },
-          { field: "number", direction: "asc" },
-          { field: "name", direction: "asc" },
-        ],
-      },
-      "too_many_sorts",
-    );
-    expectCode(
       { sort: [{ field: "total", direction: "up" as "asc" }] },
       "invalid_sort_direction",
     );

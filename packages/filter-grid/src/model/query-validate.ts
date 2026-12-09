@@ -13,8 +13,6 @@ import {
 } from "./operators.ts";
 import {
   FILTER_MAX,
-  GROUP_MAX,
-  SORT_MAX,
   TEXT_MAX_LENGTH,
   type Filter,
   type QueryState,
@@ -231,9 +229,6 @@ function validateFilters(def: BaseGridDef, query: QueryState): Problem | null {
 }
 
 function validateSorts(def: BaseGridDef, query: QueryState): Problem | null {
-  if (query.sort.length > SORT_MAX) {
-    return { code: "too_many_sorts", params: { max: SORT_MAX } };
-  }
   for (const sort of query.sort) {
     if (sort.direction !== "asc" && sort.direction !== "desc") {
       return { code: "invalid_sort_direction", params: {} };
@@ -251,7 +246,7 @@ function validateSorts(def: BaseGridDef, query: QueryState): Problem | null {
 }
 
 function validateGroup(def: BaseGridDef, group: string[]): Problem | null {
-  if (!Array.isArray(group) || group.length > GROUP_MAX) {
+  if (!Array.isArray(group)) {
     return invalid("group");
   }
   const stray = group.find((key) => !getField(def, key));

@@ -162,26 +162,20 @@ describe("actions", () => {
 });
 
 describe("the reason a control is unavailable", () => {
-  const byTotal: QueryState = {
-    ...BASE,
-    filters: [{ field: "status", op: "in", values: ["open"] }],
-    sort: [{ field: "total", direction: "desc" }],
-  };
-
   test("it is a code with the field and operator, never a sentence", () => {
     expect(
-      explainUnavailable(byTotal, {
+      explainUnavailable({
         type: "filter",
         field: "region",
         op: "in",
       }),
     ).toEqual({ code: "unavailable", field: "region", op: "in" });
-    expect(
-      explainUnavailable(byTotal, { type: "sort", field: "name" }),
-    ).toEqual({ code: "unavailable", field: "name", op: null });
-    expect(explainUnavailable(byTotal, { type: "search" }).code).toBe(
-      "unavailable",
-    );
+    expect(explainUnavailable({ type: "sort", field: "name" })).toEqual({
+      code: "unavailable",
+      field: "name",
+      op: null,
+    });
+    expect(explainUnavailable({ type: "search" }).code).toBe("unavailable");
   });
 });
 

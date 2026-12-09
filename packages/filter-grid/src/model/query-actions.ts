@@ -8,10 +8,8 @@ import {
   type Sort,
 } from "./grid-def.ts";
 import {
-  GROUP_MAX,
   hasFilters,
   listFieldFilters,
-  SORT_MAX,
   type Combinator,
   type Filter,
   type QueryState,
@@ -55,7 +53,7 @@ export type QueryAction =
   | { type: "reset" }
   | { type: "batch"; actions: QueryAction[] };
 
-export type ReasonCode = "sort_limit" | "edit_mode" | "unavailable";
+export type ReasonCode = "edit_mode" | "unavailable";
 
 export interface UnavailableReason {
   code: ReasonCode;
@@ -277,9 +275,6 @@ function proposeAddSort(
     ];
   }
   const known = then.some((sort) => sort.field === field);
-  if (!known && query.sort.length >= SORT_MAX) {
-    return [];
-  }
   const sort = known
     ? query.sort.map((item) =>
         item.field === field ? { field, direction } : item,
@@ -309,10 +304,10 @@ function proposeGroup(query: QueryState, field: string | null): QueryState[] {
 }
 
 function isGroupLevelOpen(group: string[], level: number): boolean {
-  return level >= 1 && level < GROUP_MAX && group.length >= level;
+  return level >= 1 && group.length >= level;
 }
 
-// A level below the first exists only under a set parent, up to GROUP_MAX, and offers the group fields not used above it.
+// A level below the first exists only under a set parent and offers the group fields not used above it.
 export function listGroupLevelFields(
   groupFields: string[],
   group: string[],
@@ -532,22 +527,20 @@ function listCoreAvailability(
     groups: capabilities.groupFields.filter((field) =>
       isAvailable(def, query, { type: "setGroup", field }, capabilities),
     ),
-    subgroups: query.group
-      .slice(0, GROUP_MAX - 1)
-      .map((_, at) =>
-        listGroupLevelFields(
-          capabilities.groupFields,
-          query.group,
-          at + 1,
-        ).filter((field) =>
-          isAvailable(
-            def,
-            query,
-            { type: "setSubgroup", field, level: at + 1 },
-            capabilities,
-          ),
+    subgroups: query.group.map((_, at) =>
+      listGroupLevelFields(
+        capabilities.groupFields,
+        query.group,
+        at + 1,
+      ).filter((field) =>
+        isAvailable(
+          def,
+          query,
+          { type: "setSubgroup", field, level: at + 1 },
+          capabilities,
         ),
       ),
+    ),
     search:
       capabilities.searchFields.length > 0 &&
       isAvailable(def, query, SEARCH_PROBE, capabilities),
@@ -567,7 +560,7 @@ export function listAvailability(
       available,
       reason: available
         ? null
-        : explainUnavailable(query, { type: "filter", field: field.key, op }),
+        : explainUnavailable({ type: "filter", field: field.key, op }),
     };
     filters[field.key] = [...(filters[field.key] ?? []), entry];
   }
@@ -669,9 +662,8 @@ export function planHeaderSortPress(
   return { type: "resetSort" };
 }
 
-// The browser knows only two reasons for certain, the sort limit and Edit mode; anything else the def cannot express is plainly unavailable.
+// The browser knows one reason for certain, Edit mode; anything else the def cannot express is plainly unavailable.
 export function explainUnavailable(
-  query: QueryState,
   target: AvailabilityTarget,
   editing = false,
 ): UnavailableReason {
@@ -679,13 +671,6 @@ export function explainUnavailable(
   const op = target.type === "filter" ? target.op : null;
   if (editing) {
     return { code: "edit_mode", field, op };
-  }
-  const full =
-    target.type === "thenBy" &&
-    query.sort.length >= SORT_MAX &&
-    !query.sort.some((sort) => sort.field === target.field);
-  if (full) {
-    return { code: "sort_limit", field, op };
   }
   return { code: "unavailable", field, op };
 }

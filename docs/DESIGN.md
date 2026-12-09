@@ -46,7 +46,7 @@ filter-grid composes a data grid, its filters and three layouts (table, list, bo
 ## 2. Act
 
 - **Capabilities.** `listGridCapabilities(def)` says what the URL may hold and what an action may produce: operators per offered filter, sort and then-by fields, group fields (none on a server grid without `groups`), search fields, `combineOr` and `holdsAllRows`. `applyAction` refuses a result the contract cannot express.
-- **Availability.** `listAvailability` marks a control unavailable only for a reason the browser knows for certain (`sort_limit`, `edit_mode`, `unavailable`). A feature whose function is absent has no control at all.
+- **Availability.** `listAvailability` marks a control unavailable only for a reason the browser knows for certain (`edit_mode`, `unavailable`). A feature whose function is absent has no control at all.
 - **Scopes.** `withScope` ANDs fixed filters into every read, never into the query, URL or pills, withdraws Match any and drops the scoped fields from the filters and groups. A new scope is a new provider under a `key`. It is a convenience, not access control.
 - **Manual order.** Only core computes ranks: `planRowMove` plans a `MoveWrite[]` (the moved row first) halfway between neighbours, or spreads a two-unit window when there is no room, reading at most one more page. `reorderRow` and `changeLane` only write it under an expected-rank check.
 - **One move queue.** The table and the board save through one `MoveQueue`, so a move is planned only after the one before it is saved and patched in; a refusal or `move_conflict` reads the rows again.

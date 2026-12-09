@@ -58,27 +58,18 @@ describe("nested group levels", () => {
     ).toEqual(["status", "region"]);
   });
 
-  test("three levels round-trip through the URL and the store, and a fourth is refused", () => {
-    const three: QueryState = { ...BASE, group: ["status", "region", "name"] };
-    const params = encodeQuery(NESTED_DEF, three);
-    expect(params.get("group")).toBe("status,region,name");
-    expect(decodeQuery(NESTED_DEF, params)).toEqual(three);
-    expect(validateQueryValues(NESTED_DEF, three)).toBeNull();
-    expect(NESTED.allows(three)).toBe(true);
-    expect(
-      createQueryStore(NESTED_DEF, NESTED, three).getQuery().group,
-    ).toEqual(["status", "region", "name"]);
+  test("every group field nests as a level, through the URL and the store", () => {
     const four: QueryState = {
       ...BASE,
       group: ["status", "region", "name", "note"],
     };
-    expect(validateQueryValues(NESTED_DEF, four)).toEqual({
-      code: "invalid_value",
-      params: { field: "group" },
-    });
-    expect(NESTED.allows(four)).toBe(false);
+    const params = encodeQuery(NESTED_DEF, four);
+    expect(params.get("group")).toBe("status,region,name,note");
+    expect(decodeQuery(NESTED_DEF, params)).toEqual(four);
+    expect(validateQueryValues(NESTED_DEF, four)).toBeNull();
+    expect(NESTED.allows(four)).toBe(true);
     expect(createQueryStore(NESTED_DEF, NESTED, four).getQuery().group).toEqual(
-      [],
+      ["status", "region", "name", "note"],
     );
   });
 
@@ -340,7 +331,7 @@ describe("nested group levels", () => {
     expect(three.group).toEqual(["status", "region", "name"]);
     expect(
       listAvailability(NESTED_DEF, three, contextOf()).subgroups,
-    ).toHaveLength(2);
+    ).toHaveLength(3);
     expect(
       applyAction(
         NESTED_DEF,

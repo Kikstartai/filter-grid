@@ -19,7 +19,6 @@ import {
 } from "./operators.ts";
 import {
   FILTER_MAX,
-  SORT_MAX,
   TEXT_MAX_LENGTH,
   type Filter,
   type QueryState,
@@ -199,7 +198,6 @@ export const arbitrarySorts: fc.Arbitrary<Sort[]> = fc.uniqueArray(
   }),
   {
     minLength: 1,
-    maxLength: SORT_MAX,
     selector: (sort) => sort.field,
   },
 );

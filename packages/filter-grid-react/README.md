@@ -1,6 +1,6 @@
 # @kikstart/filter-grid-react
 
-React components for [filter-grid](https://github.com/Kikstartai/query-grid), built on [UI SDK](https://ui-sdk.dev): a data grid with filters in three layouts (table, list and board), composed around one query store. It does not own your data: give it rows, or your own functions.
+React components for [filter-grid](https://github.com/Kikstartai/filter-grid), built on [UI SDK](https://ui-sdk.dev): a data grid with filters in three layouts (table, list and board), composed around one query store. It does not own your data: give it rows, or your own functions.
 
 ```bash
 npm install @kikstart/filter-grid @kikstart/filter-grid-react @ui-sdk/core@beta @ui-sdk/react@beta
@@ -53,7 +53,7 @@ const ORDERS_FUNCTIONS: GridFunctions = {
 - Every component reads the grid from its provider; two grids on one page are two providers. For a UI of your own, use core's stores and `./ui` behaviours with this package's hooks.
 - `LayoutSwitch` moves between `table`, `list` and `board` and writes `?layout=`.
 
-The usage is in the [repository README](https://github.com/Kikstartai/query-grid#readme) and the design in [`docs/DESIGN.md`](https://github.com/Kikstartai/query-grid/blob/main/docs/DESIGN.md).
+The usage is in the [repository README](https://github.com/Kikstartai/filter-grid#readme) and the design in [`docs/DESIGN.md`](https://github.com/Kikstartai/filter-grid/blob/main/docs/DESIGN.md).
 
 ## Licence
 

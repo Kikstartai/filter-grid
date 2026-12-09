@@ -12,10 +12,10 @@
   "type": "module",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Kikstartai/query-grid.git",
+    "url": "git+https://github.com/Kikstartai/filter-grid.git",
     "directory": "packages/filter-grid-sql"
   },
-  "bugs": "https://github.com/Kikstartai/query-grid/issues",
+  "bugs": "https://github.com/Kikstartai/filter-grid/issues",
   "homepage": "https://query-grid.vercel.app",
   "sideEffects": false,
   "files": [

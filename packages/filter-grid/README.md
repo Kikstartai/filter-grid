@@ -1,6 +1,6 @@
 # @kikstart/filter-grid
 
-The core of [filter-grid](https://github.com/Kikstartai/query-grid): the query contract, the URL codec, validation, actions, and the stores behind a composed data grid with filters. Its one dependency is `intl-messageformat`, with `@ui-sdk/core` an optional peer for `./ui`. It is free of frameworks, not of the browser: it imports no React or database driver, and only `createBrowserUrl` and `saveTextFile` touch `window` and `document`. It owns no data access: the application gives it rows, or its own functions.
+The core of [filter-grid](https://github.com/Kikstartai/filter-grid): the query contract, the URL codec, validation, actions, and the stores behind a composed data grid with filters. Its one dependency is `intl-messageformat`, with `@ui-sdk/core` an optional peer for `./ui`. It is free of frameworks, not of the browser: it imports no React or database driver, and only `createBrowserUrl` and `saveTextFile` touch `window` and `document`. It owns no data access: the application gives it rows, or its own functions.
 
 ```bash
 npm install @kikstart/filter-grid
@@ -45,6 +45,6 @@ const page = await source.fetchPage(
 - **Stores.** `createQueryStore` holds the query, the layout (`table`, `list`, `board`) and history; `createRowStore`, the count, total and label stores, `createGroupStore` and `createBoardStore` follow it and call the source. A refused first page keeps the rows already shown.
 - **Codes, never sentences.** Problems and reasons are codes with params; the words are the UI's, in [`@kikstart/filter-grid-react`](https://www.npmjs.com/package/@kikstart/filter-grid-react).
 
-The usage is in the [repository README](https://github.com/Kikstartai/query-grid#readme) and the design in [`docs/DESIGN.md`](https://github.com/Kikstartai/query-grid/blob/main/docs/DESIGN.md). The four packages are released together at the same version.
+The usage is in the [repository README](https://github.com/Kikstartai/filter-grid#readme) and the design in [`docs/DESIGN.md`](https://github.com/Kikstartai/filter-grid/blob/main/docs/DESIGN.md). The four packages are released together at the same version.
 
 MIT licensed.

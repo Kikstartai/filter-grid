@@ -18,7 +18,7 @@ test("a saved layout hydrates and navigates with no warning or mismatch", async 
 }) => {
   const warnings: string[] = [];
   page.on("console", (message) => {
-    if (message.type() === "warning") {
+    if (message.type() === "warning" || message.type() === "error") {
       warnings.push(message.text());
     }
   });

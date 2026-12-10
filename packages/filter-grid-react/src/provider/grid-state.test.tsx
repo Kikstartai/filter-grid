@@ -141,7 +141,9 @@ describe("a grid with its own storage", () => {
           load: () => ({ layout: {}, views: [] }),
           save: () => undefined,
         }}
-      />,
+      >
+        {null}
+      </FilterGridProvider>,
     );
     expect([...items.keys()]).toEqual(["filter-grid:other:styles"]);
   });

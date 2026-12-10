@@ -241,6 +241,9 @@ describe("a field's value", () => {
     const half = calculated("[a] / 2", "integer");
     expect(getFieldValue(half, { a: 5 })).toBe(3);
     expect(getFieldValue(half, { a: -5 })).toBe(-3);
+    expect(
+      getFieldValue(calculated("[a] * 100", "integer"), { a: "0.285" }),
+    ).toBe(29);
   });
 
   test("keeps no float noise and no infinity, whatever the expression's shape", () => {

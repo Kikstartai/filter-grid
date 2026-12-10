@@ -222,9 +222,10 @@ export function getFieldValue(field: BaseFieldDef, row: GridRow): GridValue {
   if (value === null || !Number.isFinite(value)) {
     return null;
   }
+  const clean = Number(value.toPrecision(15));
   const shown =
     field.type === "integer"
-      ? Math.sign(value) * Math.round(Math.abs(value))
-      : Number(value.toPrecision(15));
+      ? Math.sign(clean) * Math.round(Math.abs(clean))
+      : clean;
   return shown + 0;
 }

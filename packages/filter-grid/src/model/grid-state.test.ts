@@ -78,6 +78,13 @@ describe("the grid state", () => {
     expect(handle.getState().query.cursor).toBeNull();
   });
 
+  test("a key passed as undefined keeps its value", () => {
+    const { handle } = createHandle();
+    handle.setState({ query: { search: "acme" } });
+    handle.setState({ query: { search: undefined, display: "list" } });
+    expect(handle.getState().query.search).toBe("acme");
+  });
+
   test("a query the def cannot hold is normalized as an address is", () => {
     const { handle } = createHandle();
     handle.setState({

@@ -13,7 +13,12 @@ export interface UrlSync {
   navigate: (queryString: string) => boolean;
 }
 
-export function createUrlSync(query: QueryStore, url: GridUrl): UrlSync {
+// An address holding none of the grid's keys stands for `emptyQuery`, so it means the same on load and on Back.
+export function createUrlSync(
+  query: QueryStore,
+  url: GridUrl,
+  emptyQuery = "",
+): UrlSync {
   const { def, capabilities, defaultDisplay } = query;
   let known = encodeStore(query);
   const flush = () => {
@@ -30,7 +35,12 @@ export function createUrlSync(query: QueryStore, url: GridUrl): UrlSync {
       return query.subscribe(flush);
     },
     navigate: (next) => {
-      const state = readUrlState(def, capabilities, next, defaultDisplay);
+      const state = readUrlState(
+        def,
+        capabilities,
+        next === "" ? emptyQuery : next,
+        defaultDisplay,
+      );
       const target = encodeUrlState(def, capabilities, state, defaultDisplay);
       if (target === known) {
         return false;

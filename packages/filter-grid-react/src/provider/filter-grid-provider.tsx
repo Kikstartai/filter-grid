@@ -43,6 +43,8 @@ import {
   createGridStateHandle,
   createLocalGridStorage,
   createStorageSync,
+  encodeStore,
+  listUserCapabilities,
   normalizeGridLayout,
   type GridLayout,
   normalizeGridState,
@@ -163,7 +165,7 @@ function createGridStores(
       return {
         layout: normalizeGridLayout(def.fields, value.layout),
         views: normalizeSavedViews(value.views, (saved) =>
-          normalizeGridState(def, capabilities, saved),
+          normalizeGridState(def, listUserCapabilities(def), saved),
         ),
       };
     },
@@ -287,7 +289,11 @@ export function createGridSession(
       meta,
     },
     storage,
-    sync: createUrlSync(state.query, url),
+    sync: createUrlSync(
+      state.query,
+      url,
+      props.initialState?.query ? encodeStore(state.query) : "",
+    ),
   };
 }
 
@@ -339,19 +345,11 @@ function useGridUrl(props: FilterGridProviderProps, source: DataSource) {
   return url;
 }
 
-// The address wins over the initial query, unless it holds none of the grid's keys and an initial query was given: then the grid keeps the initial query and leaves the address alone until the next change.
-function useUrlSession(
-  session: GridSession,
-  url: GridUrl,
-  initialQuery: boolean,
-): void {
+function useUrlSession(session: GridSession, url: GridUrl): void {
   const prefix = session.value.meta.urlPrefix;
   // A layout effect runs before any child's effect, so a child that acts on mount finds the real address in the store, not the server's.
   useLayoutEffect(() => {
-    const current = url.read();
-    if (current !== "" || !initialQuery) {
-      session.sync.navigate(current);
-    }
+    session.sync.navigate(url.read());
     clearPendingViews(prefix);
     const stopSync = session.sync.start();
     const stopUrl = url.subscribe(() => navigateSession(session, url.read()));
@@ -359,7 +357,7 @@ function useUrlSession(
       stopUrl();
       stopSync();
     };
-  }, [session, url, prefix, initialQuery]);
+  }, [session, url, prefix]);
 }
 
 function useSavedViewsRestore({ value, storage }: GridSession): void {
@@ -374,7 +372,7 @@ export function FilterGridProvider(props: FilterGridProviderProps) {
   const source = useScopedSource(props, timeZone);
   const url = useGridUrl(props, source);
   const [session] = useState(() => createGridSession(props, source, url));
-  useUrlSession(session, url, props.initialState?.query !== undefined);
+  useUrlSession(session, url);
   useSavedViewsRestore(session);
 
   return (

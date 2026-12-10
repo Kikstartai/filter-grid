@@ -287,7 +287,10 @@ export {
   type UnavailableReason,
   validateUserQuery,
 } from "./model/query-actions.ts";
-export { toLiteralQuery } from "./model/literal-filters.ts";
+export {
+  listUserCapabilities,
+  toLiteralQuery,
+} from "./model/literal-filters.ts";
 export { withLiteralFilters } from "./model/literal-source.ts";
 export {
   applyScope,
@@ -657,7 +660,6 @@ export {
   clearPendingViews,
   columnVariable,
   FILTER_GRID_SCRIPT,
-  fingerprintFields,
   gridVariable,
   listColumnVariables,
   listLayoutStyles,
@@ -678,10 +680,8 @@ export {
   normalizeGridState,
   readGridQuery,
   readStoreLayout,
-  readStoreQuery,
   resolveGridLayout,
   resolveUrlState,
-  toGridQuery,
   toUrlState,
   toViewSnapshot,
   type GridLayout,

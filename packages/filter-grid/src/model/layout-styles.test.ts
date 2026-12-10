@@ -162,17 +162,21 @@ describe("the def's fingerprint", () => {
 });
 
 describe("the view the address names, before the first paint", () => {
-  const hidden = (prefix: string, display: "table" | "list" | "board") => ({
+  const hidden = (
+    prefix: string,
+    display: "table" | "list" | "board",
+    sort = false,
+  ) => ({
     [viewVariable(prefix, display, "frame")]: "none",
     [viewVariable(prefix, display, "pending")]: "flex",
     [viewVariable(prefix, display, "switch")]: "hidden",
-    [viewVariable(prefix, display, "sort")]: "none",
+    ...(sort ? { [viewVariable(prefix, display, "sort")]: "none" } : {}),
   });
 
-  test("every other view hides its frame, its switch and its Sort and shows its placeholder", () => {
+  test("every other view hides its frame and its switch and shows its placeholder, and a board link hides Sort too", () => {
     expect(runScript({}, "?layout=board")).toEqual({
-      ...hidden("", "table"),
-      ...hidden("", "list"),
+      ...hidden("", "table", true),
+      ...hidden("", "list", true),
     });
   });
 

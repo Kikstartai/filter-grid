@@ -88,7 +88,6 @@ export async function matchAppliedView(
   }
 }
 
-// A saved view holds the query without Edit mode or the open row.
 function readViewState(gridState: GridStateHandle): GridState {
   const { query, layout } = gridState.getState();
   return { query: { ...query, edit: false, row: null }, layout };

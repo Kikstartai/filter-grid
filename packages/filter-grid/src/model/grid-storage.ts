@@ -57,7 +57,6 @@ function writeItem(key: string, value: unknown): void {
   }
 }
 
-// Each part keeps its own key, and `:styles` holds the variables FilterGridScript paints before the grid hydrates.
 export function createLocalGridStorage(def: LayoutDef): GridStorage {
   const key = (part: string) => `filter-grid:${def.id}:${part}`;
   const writeStyles = (layout: Partial<GridLayout>) => {
@@ -138,7 +137,8 @@ export function createStorageSync(
     stored = layout;
     stores.views.setViews(views, stores.views.getState().applied);
     loaded = true;
-    saved = JSON.stringify(snapshot());
+    saved = JSON.stringify({ layout, views });
+    save();
   };
   const first = ((): Promise<unknown> | StoredGrid | null => {
     if (typeof window === "undefined") {
@@ -172,7 +172,11 @@ export function createStorageSync(
     saved = text;
     void Promise.resolve()
       .then(() => storage.save(next))
-      .catch(ignoreFailure);
+      .catch(() => {
+        if (saved === text) {
+          saved = "";
+        }
+      });
   };
   const schedule = (part: LayoutPart | null, delay: number) => {
     if (applying) {

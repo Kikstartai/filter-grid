@@ -262,6 +262,23 @@ describe("an in-memory url adapter", () => {
     expect(url.entries).toEqual(["", "f.status.in=open&q=acme"]);
   });
 
+  test("Back to an address holding none of the grid's keys returns to the initial query it stands for", () => {
+    const url = createMemoryUrl();
+    const source = createMemoryDataSource(DEF, []);
+    const store = createQueryStore(DEF, source.capabilities, {
+      ...defaultQuery(DEF),
+      filters: [statusFilter(["open"])],
+    });
+    const sync = createUrlSync(store, url, encodeStore(store));
+    sync.navigate(url.read());
+    sync.start();
+    url.subscribe(() => sync.navigate(url.read()));
+    store.dispatch({ type: "setSearch", value: "acme" });
+    url.back();
+    expect(store.getQuery().filters).toEqual([statusFilter(["open"])]);
+    expect(store.getQuery().search).toBeNull();
+  });
+
   test("a change made outside the grid enters the store and is not written back", () => {
     const url = createMemoryUrl("f.status.in=done");
     const store = connect(url);

@@ -181,6 +181,52 @@ describe("a storage adapter", () => {
     expect(stores.rowPanel.get().width).toBe(500);
   });
 
+  test("a column hidden while an async load is out is saved once the load lands", async () => {
+    const saved: StoredGrid[] = [];
+    const stores = createStores();
+    const sync = createStorageSync(
+      {
+        load: async () => ({ layout: { sidebar: false }, views: [] }),
+        save: (stored) => void saved.push(stored),
+      },
+      stores,
+      normalize,
+    );
+    const columns = patchColumn(stores.columns.getColumns(), "note", {
+      visible: false,
+    });
+    stores.columns.setColumns(columns);
+    await sync.ready();
+    await wait(0);
+    expect(saved[0].layout).toEqual({ sidebar: false, columns });
+  });
+
+  test("a failed save is written again by the next change", async () => {
+    let fails = 1;
+    const saved: StoredGrid[] = [];
+    const stores = createStores();
+    const sync = createStorageSync(
+      {
+        load: () => ({ layout: {}, views: [] }),
+        save: (stored) => {
+          if (fails-- > 0) {
+            throw new Error("offline");
+          }
+          saved.push(stored);
+        },
+      },
+      stores,
+      normalize,
+    );
+    await sync.ready();
+    stores.sidebar.setOpen(false);
+    await wait(0);
+    stores.views.setViews([], null);
+    await wait(0);
+    expect(saved).toHaveLength(1);
+    expect(saved[0].layout).toEqual({ sidebar: false });
+  });
+
   test("on the server the storage is not read", async () => {
     delete (globalThis as { window?: unknown }).window;
     let loads = 0;

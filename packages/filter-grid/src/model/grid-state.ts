@@ -281,7 +281,15 @@ export function createGridStateHandle(
         const next = resolveUrlState(
           query.def,
           query.capabilities,
-          { ...current, ...(moves ? { cursor: null } : {}), ...patch.query },
+          {
+            ...current,
+            ...(moves ? { cursor: null } : {}),
+            ...Object.fromEntries(
+              Object.entries(patch.query).filter(
+                ([, value]) => value !== undefined,
+              ),
+            ),
+          },
           query.defaultDisplay,
         );
         query.replace(next.query, next.display, history, next.edit, next.row);

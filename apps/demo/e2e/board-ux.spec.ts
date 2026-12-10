@@ -29,7 +29,7 @@ const listClosed = (page: Page) =>
       elements.map((element) => (element as HTMLElement).dataset.column),
     );
 
-test("journey 2: a hard reload of a static page's board address never paints the table frame", async ({
+test("journey 2: a hard reload of a static page's fixed-order board address never paints the table frame or the Sort button", async ({
   page,
 }) => {
   await page.addInitScript(() => {
@@ -48,8 +48,11 @@ test("journey 2: a hard reload of a static page's board address never paints the
       if (shown(switcher) && table?.getAttribute("aria-checked") === "true") {
         seen.push("table selected");
       }
+      if (shown(document.querySelector("[data-part=sort-button]"))) {
+        seen.push("sort button");
+      }
       const frame = getComputedStyle(document.documentElement)
-        .getPropertyValue("--fg-tasks--frame")
+        .getPropertyValue("--fg-url__table-frame")
         .trim();
       if (frame === "none" && !seen.includes("frame variable")) {
         seen.push("frame variable");
@@ -70,6 +73,7 @@ test("journey 2: a hard reload of a static page's board address never paints the
   await expect(page.locator("[data-column]").first()).toBeVisible();
   await page.reload();
   await expect(page.locator("[data-card]").first()).toBeVisible();
+  await expect(sortButton(page)).toHaveCount(0);
   const seen = await page.evaluate(
     () => (window as unknown as { tableSeen: string[] }).tableSeen,
   );
@@ -77,7 +81,7 @@ test("journey 2: a hard reload of a static page's board address never paints the
   expect(
     await page.evaluate(() =>
       getComputedStyle(document.documentElement).getPropertyValue(
-        "--fg-tasks--frame",
+        "--fg-url__table-frame",
       ),
     ),
   ).toBe("");
@@ -87,14 +91,13 @@ test("journey 2: the static HTML of a board address carries the script that read
   request,
 }) => {
   const html = await (await request.get(STATIC_BOARD)).text();
-  const script = html.indexOf("data-filter-grid=");
+  const script = html.indexOf('".layout"');
   expect(script).toBeGreaterThan(0);
   expect(script).toBeLessThan(html.indexOf('data-part="grid"'));
-  expect(html).toContain("&quot;layoutName&quot;:&quot;layout&quot;");
-  expect(html).toContain("listPendingVariables");
-  expect(html).toMatch(/data-pending-layout[^>]*--fg-tasks--pending, none/);
-  expect(html).toMatch(/data-part="grid"[^>]*--fg-tasks--frame, flex/);
-  expect(html).toMatch(/data-part="layout-switch"[^>]*--fg-tasks--switch/);
+  expect(html).toMatch(/data-pending-layout[^>]*--fg-url__table-pending, none/);
+  expect(html).toMatch(/data-part="grid"[^>]*--fg-url__table-frame, flex/);
+  expect(html).toMatch(/data-part="layout-switch"[^>]*--fg-url__table-switch/);
+  expect(html).toMatch(/data-part="sort-button"[^>]*--fg-url__table-sort/);
 });
 
 test("journey 2: a page that renders from its address serves the board selected, with no table frame", async ({

@@ -134,12 +134,20 @@ function widthOf(sample: Sample, key: string): number {
   return sample.headers.find(([name]) => name === key)?.[2] ?? 0;
 }
 
+// Seeds a grid's stored layout as an older visit left it, then lets one load turn it into the styles the script paints from.
 async function save(page: Page, entries: Record<string, unknown>) {
-  await page.evaluate((values) => {
-    for (const [key, value] of Object.entries(values)) {
-      localStorage.setItem(key, JSON.stringify(value));
-    }
-  }, entries);
+  const styles = `${Object.keys(entries)[0].split(":").slice(0, 2).join(":")}:styles`;
+  await page.evaluate(
+    ({ values, key }) => {
+      for (const [name, value] of Object.entries(values)) {
+        localStorage.setItem(name, JSON.stringify(value));
+      }
+      localStorage.removeItem(key);
+    },
+    { values: entries, key: styles },
+  );
+  await page.reload();
+  await expect.poll(() => stored(page, styles)).not.toBe("");
 }
 
 async function pickTable(page: Page) {
@@ -311,12 +319,38 @@ test("the pages stay prerendered and the script runs before the grid", async ({
     const response = await request.get(path);
     expect(response.headers()["x-nextjs-prerender"]).toBeTruthy();
     const html = await response.text();
-    const script = html.indexOf("data-filter-grid=");
+    const script = html.indexOf('":styles"');
     expect(script).toBeGreaterThan(0);
     expect(script).toBeLessThan(html.indexOf('data-part="grid-header"'));
+    expect(html.split('":styles"')).toHaveLength(2);
   }
   await openGrid(page, "/memory");
-  await expect(page.locator("script[data-filter-grid]")).toHaveCount(0);
+  await expect(page.locator('script:text-matches("filter-grid:")')).toHaveCount(
+    1,
+  );
+});
+
+test("a stored entry written for other fields never paints, and the grid's own layout replaces it", async ({
+  page,
+}) => {
+  await page.addInitScript(watchLayout);
+  await pickTable(page);
+  await openGrid(page, "/memory");
+  await page.evaluate(() => {
+    localStorage.removeItem("filter-grid:tasks:columns");
+    localStorage.setItem(
+      "filter-grid:tasks:styles",
+      JSON.stringify({
+        "--fg-tasks-stale-title-w": "390px",
+        "--fg-tasks-stale-team-d": "none",
+      }),
+    );
+  });
+  await page.reload();
+  const settled = await expectStill(page);
+  expect(keys(settled)).toContain("team");
+  expect(widthOf(settled, "title")).not.toBe(390);
+  expect(await stored(page, "filter-grid:tasks:styles")).not.toContain("stale");
 });
 
 test("Tab moves through the header cells in the saved order", async ({
@@ -480,4 +514,23 @@ test("journey 4: columns arranged by hand show on arrival after going home and c
   const settled = await expectStill(page);
   expect(keys(settled)).not.toContain("team");
   expect(Math.abs(widthOf(settled, "title") - title)).toBeLessThanOrEqual(2);
+});
+
+test("journey 5: Customer widened by dragging on /orders paints at its new width from the first frame after a reload", async ({
+  page,
+}) => {
+  await page.addInitScript(watchLayout);
+  await openGrid(page, "/orders");
+  const before = await page
+    .locator("[data-header=customer_name]")
+    .evaluate((cell) => cell.getBoundingClientRect().width);
+  await dragBy(page, page.locator('[data-resize="customer_name"]'), 120);
+  await expect
+    .poll(() => stored(page, "filter-grid:orders:styles"))
+    .toContain(`"${Math.round(before) + 120}px"`);
+  await page.reload();
+  const settled = await expectStill(page);
+  expect(
+    Math.abs(widthOf(settled, "customer_name") - (Math.round(before) + 120)),
+  ).toBeLessThanOrEqual(2);
 });

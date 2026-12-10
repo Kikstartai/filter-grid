@@ -10,7 +10,7 @@ filter-grid composes a data grid, its filters and three layouts (table, list, bo
 ## Rules
 
 1. **Core decides every rule, once.** What a filter means, order, blanks, time, what may be edited or moved and which filters are offered are decided in core; the memory source and the React package only carry them out. A rule stated in two places in the library is a bug.
-2. **The library owns no data access.** A server grid's functions are the application's; `packages/` holds no SQL, PostgREST syntax, keyset condition or database error code. The demo's SQL and PostgREST functions are application code another app can copy, held to the memory source by the demo's conformance cases.
+2. **The library owns no data access.** A server grid's functions are the application's; `packages/` holds no SQL, PostgREST syntax, server keyset condition or database error code. The demo's SQL and PostgREST functions are application code another app can copy, held to the memory source by the demo's conformance cases.
 3. **One user action, a fixed few requests.** Never one per row, group, lane or selected value; if a backend cannot answer in one request, the design changes.
 
 ## What the grid owns

@@ -82,7 +82,7 @@ export function listAllTransitions(def: BaseGridDef): [string, string][] {
 }
 
 // Without a transitions function every lane may move to every other, as long as the application can move a row at all.
-async function transitions(
+async function fillTransitions(
   source: DataSource,
   def: BaseGridDef,
   load: TransitionLoad,
@@ -110,7 +110,7 @@ function loadTransitions(source: DataSource, def: BaseGridDef): TransitionLoad {
   }
   const load: TransitionLoad = { value: null, done: Promise.resolve() };
   transitionLoads.set(source, load);
-  load.done = transitions(source, def, load);
+  load.done = fillTransitions(source, def, load);
   return load;
 }
 

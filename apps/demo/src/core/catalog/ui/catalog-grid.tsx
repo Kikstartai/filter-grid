@@ -5,6 +5,7 @@ import { useState } from "react";
 import { FilterGridProvider } from "@kikstart/filter-grid-react";
 import {
   CountDisplay,
+  ExportButton,
   FilterPills,
   LayoutSwitch,
   SortMenu,
@@ -38,6 +39,7 @@ export function CatalogGrid() {
       <div className="workspace-tools">
         <CountDisplay />
         <span className="workspace-spacer" />
+        <ExportButton />
         <LayoutSwitch layouts={CATALOG_LAYOUTS} />
       </div>
       <div className="workspace-body">

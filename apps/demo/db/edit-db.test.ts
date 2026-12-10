@@ -231,7 +231,7 @@ describe("the edit statement on Postgres", () => {
     expect(plan).toContain("LockRows");
     expect(plan).toMatch(/Sort Key: t\.id|Index Scan using .*_pkey/);
     const { rows: locks } = await client.query<{ mode: string }>(
-      `SELECT mode FROM pg_locks WHERE pid = pg_backend_pid() AND table = '${TABLE}'::regclass`,
+      `SELECT mode FROM pg_locks WHERE pid = pg_backend_pid() AND relation = '${TABLE}'::regclass`,
     );
     expect(locks.map((lock) => lock.mode)).toContain("RowShareLock");
   });

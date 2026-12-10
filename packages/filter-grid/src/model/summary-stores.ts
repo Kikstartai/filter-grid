@@ -103,14 +103,13 @@ export function createSummaryStores(
     query: QueryState,
     signal: AbortSignal,
   ): Promise<Summary[K]> => {
-    const asked = part === "count" ? "count" : "totals";
     const held =
       last !== null &&
       last.epoch === epoch &&
       sameFilters(last.query, query) &&
-      last.want[asked] === true;
+      last.want[part] === true;
     if (!held) {
-      last = ask(query, { ...waiting(query), [asked]: true });
+      last = ask(query, { ...waiting(query), [part]: true });
     }
     const current = last as SummaryRead;
     join(current, signal);

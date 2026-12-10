@@ -48,9 +48,8 @@ export function createViewSlot<T>(
     }
     return entry;
   };
-  const get = () => (readers > 0 ? (read()?.store ?? null) : null);
   const follow = () => {
-    const next = get();
+    const next = readers > 0 ? (read()?.store ?? null) : null;
     if (next !== held) {
       held = next;
       watching.emit();
@@ -66,7 +65,7 @@ export function createViewSlot<T>(
 
   return {
     read,
-    get,
+    get: () => held,
     watch: watching.add,
     subscribe: (listener) => {
       const stop = reading.add(listener);

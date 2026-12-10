@@ -596,10 +596,11 @@ function resolveCellRow(
   cellEdit: EditCellView | null,
 ): GridRow {
   const drafted =
-    Boolean(cellEdit?.mark) ||
-    column.cell !== null ||
-    isCalculatedField(column.field);
-  return edit && drafted ? edit.row : row;
+    edit !== null &&
+    (Boolean(cellEdit?.mark) ||
+      column.cell !== null ||
+      isCalculatedField(column.field));
+  return drafted ? edit.row : row;
 }
 
 interface CellListProps extends RowCellsProps {

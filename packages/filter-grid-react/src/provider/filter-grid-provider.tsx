@@ -126,15 +126,6 @@ function createGridSession(
   };
 }
 
-// The rows, the functions and the scope are read once, like the def: a grid whose data or scope changes is a new grid, remounted under a key.
-function useGridSession(
-  props: FilterGridProviderProps,
-  timeZone: string,
-): GridSession {
-  const [session] = useState(() => createGridSession(props, timeZone));
-  return session;
-}
-
 // A navigation that moves the query lands on another entry, so the applied view follows it.
 function navigateSession({ sync, value }: GridSession, queryString: string) {
   if (sync.navigate(queryString)) {
@@ -201,7 +192,8 @@ function listLayoutParts(props: FilterGridProviderProps): LayoutPart[] {
 
 export function FilterGridProvider(props: FilterGridProviderProps) {
   const [timeZone] = useState(() => resolveTimeZone(props.timeZone));
-  const session = useGridSession(props, timeZone);
+  // The rows, the functions and the scope are read once, like the def: a grid whose data or scope changes is a new grid, remounted under a key.
+  const [session] = useState(() => createGridSession(props, timeZone));
   useUrlSession(session);
   useSavedViewsRestore(session);
 

@@ -1,4 +1,4 @@
-import type { DataSource, LaneCount, LanesAnswer } from "./data-source.ts";
+import type { DataSource, LaneAnswer } from "./data-source.ts";
 import type { Listener } from "./store.ts";
 import {
   getLaneField,
@@ -153,7 +153,7 @@ export function isBoardOrderFixed(
 }
 
 function readLaneCount(
-  counted: LaneCount[] | null,
+  counted: LaneAnswer[] | null,
   lane: string,
 ): number | null {
   return counted?.find((item) => item.lane === lane)?.count ?? null;
@@ -199,7 +199,7 @@ export function createBoardStore(
   const unwatch = new Map<string, () => void>();
   const begin = createAbortable();
   const beginRecount = createAbortable();
-  let counted: LaneCount[] | null = null;
+  let counted: LaneAnswer[] | null = null;
   const queue = createMoveQueue();
   let problem: Problem | null = null;
   let reading: string[] | null = null;
@@ -218,10 +218,6 @@ export function createBoardStore(
       }),
     );
   };
-  const toCounts = (answered: LanesAnswer): LaneCount[] =>
-    answered.lanes.flatMap((lane) =>
-      lane.count === undefined ? [] : [{ lane: lane.lane, count: lane.count }],
-    );
   // One request reads the first page of the lanes asked for and of every lane not read yet, with every lane's count when asked; each lane then pages on through its own row store.
   const loadLanes = async (asked: string[], counts = false) => {
     if (!firstStore) {
@@ -237,7 +233,7 @@ export function createBoardStore(
     try {
       const answered = await source.getLanes(
         withoutLaneFilter(def, firstStore.getQuery()),
-        counts ? lanes : wanted,
+        wanted,
         LANE_PAGE_SIZE,
         { counts, transitions: askTransitions },
         controller.signal,
@@ -260,7 +256,7 @@ export function createBoardStore(
         }
       }
       if (counts) {
-        counted = toCounts(answered);
+        counted = answered.lanes;
       }
       if (askTransitions) {
         knownTransitions.set(
@@ -297,7 +293,7 @@ export function createBoardStore(
       if (controller.signal.aborted || !started) {
         return;
       }
-      counted = toCounts(answered);
+      counted = answered.lanes;
       followLanes();
     } catch {
       return;

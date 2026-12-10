@@ -149,7 +149,7 @@ export function createRowStore(
       if (controller.signal.aborted) {
         return;
       }
-      if (first && (want.count || want.totals)) {
+      if (first) {
         carrier?.take(query, want, { count: page.count, totals: page.totals });
       }
       const fresh = page.rows.filter(

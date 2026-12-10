@@ -92,10 +92,7 @@ export interface LaneCountsQuery {
   lanes: string[];
 }
 
-export interface LaneRowsQuery {
-  where: Condition;
-  lane: string;
-  lanes: string[];
+export interface LaneRowsQuery extends LaneCountsQuery {
   order: OrderTerm[];
   limit: number;
 }
@@ -181,18 +178,12 @@ export function buildCountQuery(
   return { where: readWhere(def, query) };
 }
 
-interface LaneWhere {
-  where: Condition;
-  lane: string;
-  lanes: string[];
-}
-
 // The lanes asked for take the place of the query's own filter on the lane field and are ANDed with the rest, so one request answers every lane under the query's other filters, Match any among them included.
-function readLaneWhere(
+export function buildLaneCountsQuery(
   def: BaseGridDef,
   query: QueryState,
   lanes: string[],
-): LaneWhere {
+): LaneCountsQuery {
   const lane = def.laneField;
   if (lane === undefined || !getField(def, lane)) {
     throw new SourceError("unsupported", { feature: "getLanes" });
@@ -215,15 +206,6 @@ function readLaneWhere(
   };
 }
 
-// Every lane is counted in one request.
-export function buildLaneCountsQuery(
-  def: BaseGridDef,
-  query: QueryState,
-  lanes: string[],
-): LaneCountsQuery {
-  return readLaneWhere(def, query, lanes);
-}
-
 // Every lane's first page is read in one request, each lane ordered and cut as its own rows query would be.
 export function buildLaneRowsQuery(
   def: BaseGridDef,
@@ -232,7 +214,7 @@ export function buildLaneRowsQuery(
   limit: number,
 ): LaneRowsQuery {
   return {
-    ...readLaneWhere(def, query, lanes),
+    ...buildLaneCountsQuery(def, query, lanes),
     order: listOrderTerms(def, query),
     limit: clampPageLimit(limit),
   };

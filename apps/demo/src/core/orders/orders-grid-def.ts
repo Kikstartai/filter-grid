@@ -3,6 +3,7 @@ import type {
   BaseGridDef,
   FieldOption,
 } from "@kikstart/filter-grid";
+import type { GridPagination } from "@/lib/grid-query";
 
 import {
   ORDER_CHANNELS,
@@ -238,3 +239,18 @@ export const ORDERS_GRID_DEF = {
     { label: "Customer", fields: ["customer_name", "region"] },
   ],
 } satisfies BaseGridDef;
+
+export const ORDERS_PAGINATION: GridPagination = {
+  grid: ORDERS_GRID_DEF,
+  relation: ORDERS_RELATION,
+  lanes: ORDERS_LANES,
+  transitions: ORDERS_TRANSITIONS,
+  lookups: {
+    customer_id: {
+      relation: "order_customers",
+      value: "value",
+      label: "label",
+    },
+    assignee: { relation: "order_assignees", value: "value", label: "label" },
+  },
+};

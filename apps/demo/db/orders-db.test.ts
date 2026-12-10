@@ -13,7 +13,17 @@ import {
   type QueryState,
 } from "@kikstart/filter-grid";
 
-import { createPostgrestSource } from "../src/lib/grid-postgrest";
+import {
+  dataApiCount,
+  dataApiGroups,
+  dataApiLaneCounts,
+  dataApiLanes,
+  dataApiOptions,
+  dataApiPaginate,
+  dataApiRow,
+  dataApiTotals,
+} from "../src/lib/grid-postgrest";
+import type { GridPagination } from "../src/lib/grid-query";
 
 import {
   ORDERS_GRID_DEF,
@@ -21,16 +31,21 @@ import {
   ORDERS_LANES,
   ORDERS_RELATION,
 } from "../src/core/orders/orders-grid-def";
-import { ORDERS_SERVER_DEF } from "../src/core/orders/orders-server-def";
+import {
+  ORDERS_SERVER_DEF,
+  ORDERS_SERVER_PAGINATION,
+} from "../src/core/orders/orders-server-def";
 import { createDataApiClient } from "../src/lib/data-api";
 import { signAnonymousToken } from "../src/lib/data-api-token";
 import {
-  createSqlSource,
-  getGridCount,
-  listGridGroups,
-  listGridPage,
-  listGridTotals,
-  listLaneRows,
+  sqlCount,
+  sqlGroups,
+  sqlLaneCounts,
+  sqlLanes,
+  sqlOptions,
+  sqlPaginate,
+  sqlRow,
+  sqlTotals,
   type SqlExecutor,
   type SqlGridDef,
   type SqlQuery,
@@ -40,6 +55,11 @@ import { createPgExecutor } from "../src/lib/pg";
 import { createDemoPool } from "../src/lib/pg-executor";
 
 const OPEN: SqlGridDef = { ...ORDERS_SERVER_DEF };
+const OPEN_PAGINATION: GridPagination = { grid: OPEN, relation: OPEN.relation };
+const API_PAGINATION: GridPagination = {
+  grid: ORDERS_GRID_DEF,
+  relation: ORDERS_RELATION,
+};
 const BASE = defaultQuery(ORDERS_SERVER_DEF);
 const SLOW = 60_000;
 
@@ -97,14 +117,26 @@ describe("the count", () => {
       "status_code = 'refunded' AND shipped_at IS NULL",
     );
     expect(exact).toBeGreaterThan(10_000);
-    const viaSql = await getGridCount(sqlDef, execute, query);
+    const sqlPagination = { grid: sqlDef, relation: sqlDef.relation };
+    const apiPagination = { grid: apiDef, relation: ORDERS_RELATION };
+    const viaSql = await sqlCount(execute, sqlPagination, query);
     const { token } = await signAnonymousToken();
-    const viaApi = await createGridSource(
-      apiDef,
-      createPostgrestSource(apiDef, createDataApiClient(token), {
-        relation: ORDERS_RELATION,
-      }),
-    ).fetchCount(query, new AbortController().signal);
+    const dataApi = createDataApiClient(token);
+    const viaApi = await createGridSource(apiDef, {
+      rows: (request, signal) =>
+        dataApiPaginate(dataApi, apiPagination, request, signal),
+      row: (key, signal) => dataApiRow(dataApi, apiPagination, key, signal),
+      options: (field, search, signal) =>
+        dataApiOptions(dataApi, apiPagination, field, search, signal),
+      count: (query, signal) =>
+        dataApiCount(dataApi, apiPagination, query, signal),
+      laneCounts: (request, signal) =>
+        dataApiLaneCounts(dataApi, apiPagination, request, signal),
+      totals: (query, signal) =>
+        dataApiTotals(dataApi, apiPagination, query, signal),
+      groups: (query, signal) =>
+        dataApiGroups(dataApi, apiPagination, query, signal),
+    }).fetchCount(query, new AbortController().signal);
     expect(viaSql).toBe(exact);
     expect(viaApi).toBe(exact);
   });
@@ -132,15 +164,48 @@ describe("the board's lane rows", () => {
       const sorts = [...ORDERS_GRID_DEF.sorts, "shipped_at"];
       const sqlDef: SqlGridDef = { ...OPEN, sorts };
       const apiDef = { ...ORDERS_GRID_DEF, sorts };
-      const sql = createGridSource(sqlDef, createSqlSource(sqlDef, execute));
+      const sqlPagination = { grid: sqlDef, relation: sqlDef.relation };
+      const apiPagination = {
+        grid: apiDef,
+        relation: ORDERS_RELATION,
+        lanes: ORDERS_LANES,
+      };
+      const sql = createGridSource(sqlDef, {
+        rows: (request, signal) =>
+          sqlPaginate(execute, sqlPagination, request, signal),
+        row: (key, signal) => sqlRow(execute, sqlPagination, key, signal),
+        count: (query, signal) =>
+          sqlCount(execute, sqlPagination, query, signal),
+        laneCounts: (request, signal) =>
+          sqlLaneCounts(execute, sqlPagination, request, signal),
+        laneRows: (request, signal) =>
+          sqlLanes(execute, sqlPagination, request, signal),
+        totals: (query, signal) =>
+          sqlTotals(execute, sqlPagination, query, signal),
+        options: (field, search, signal) =>
+          sqlOptions(execute, sqlPagination, field, search, signal),
+        groups: (query, signal) =>
+          sqlGroups(execute, sqlPagination, query, signal),
+      });
       const { token } = await signAnonymousToken();
-      const api = createGridSource(
-        apiDef,
-        createPostgrestSource(apiDef, createDataApiClient(token), {
-          relation: ORDERS_RELATION,
-          lanes: ORDERS_LANES,
-        }),
-      );
+      const dataApi = createDataApiClient(token);
+      const api = createGridSource(apiDef, {
+        rows: (request, signal) =>
+          dataApiPaginate(dataApi, apiPagination, request, signal),
+        row: (key, signal) => dataApiRow(dataApi, apiPagination, key, signal),
+        options: (field, search, signal) =>
+          dataApiOptions(dataApi, apiPagination, field, search, signal),
+        count: (query, signal) =>
+          dataApiCount(dataApi, apiPagination, query, signal),
+        laneCounts: (request, signal) =>
+          dataApiLaneCounts(dataApi, apiPagination, request, signal),
+        laneRows: (request, signal) =>
+          dataApiLanes(dataApi, apiPagination, request, signal),
+        totals: (query, signal) =>
+          dataApiTotals(dataApi, apiPagination, query, signal),
+        groups: (query, signal) =>
+          dataApiGroups(dataApi, apiPagination, query, signal),
+      });
       const signal = new AbortController().signal;
       const readLanes = (source: DataSource, query: QueryState) =>
         Promise.all([
@@ -186,7 +251,11 @@ describe("the board's lane rows", () => {
 
   test("the lane rows statement reads each lane through an index and never scans the table", async () => {
     calls.length = 0;
-    await listLaneRows(OPEN, execute, { ...queries[0], lanes, limit: 51 });
+    await sqlLanes(execute, OPEN_PAGINATION, {
+      ...queries[0],
+      lanes,
+      limit: 51,
+    });
     const [sql] = calls;
     const { rows } = await client.query<{ "QUERY PLAN": string }>(
       `EXPLAIN ${sql.text}`,
@@ -203,7 +272,7 @@ describe("the plain migrations", () => {
     const counted: SqlQuery[] = [];
     for (const search of ["zanele mokoena", "zanele 1042"]) {
       calls.length = 0;
-      await getGridCount(OPEN, execute, { ...BASE, search });
+      await sqlCount(execute, OPEN_PAGINATION, { ...BASE, search });
       counted.push(calls[0]);
     }
     const viewed = {
@@ -230,15 +299,28 @@ describe("the plain migrations", () => {
     );
     const [order] = rows;
     const query: QueryState = { ...BASE, search: order.order_number };
-    const viaSql = await listGridPage(OPEN, execute, query, 50);
+    const viaSql = await sqlPaginate(execute, OPEN_PAGINATION, {
+      ...query,
+      limit: 50,
+    });
     expect(viaSql.rows.map((row) => row.id)).toContain(order.id);
     const { token } = await signAnonymousToken();
-    const viaApi = await createGridSource(
-      ORDERS_GRID_DEF,
-      createPostgrestSource(ORDERS_GRID_DEF, createDataApiClient(token), {
-        relation: ORDERS_RELATION,
-      }),
-    ).fetchPage(query, 50, new AbortController().signal);
+    const dataApi = createDataApiClient(token);
+    const viaApi = await createGridSource(ORDERS_GRID_DEF, {
+      rows: (request, signal) =>
+        dataApiPaginate(dataApi, API_PAGINATION, request, signal),
+      row: (key, signal) => dataApiRow(dataApi, API_PAGINATION, key, signal),
+      options: (field, search, signal) =>
+        dataApiOptions(dataApi, API_PAGINATION, field, search, signal),
+      count: (query, signal) =>
+        dataApiCount(dataApi, API_PAGINATION, query, signal),
+      laneCounts: (request, signal) =>
+        dataApiLaneCounts(dataApi, API_PAGINATION, request, signal),
+      totals: (query, signal) =>
+        dataApiTotals(dataApi, API_PAGINATION, query, signal),
+      groups: (query, signal) =>
+        dataApiGroups(dataApi, API_PAGINATION, query, signal),
+    }).fetchPage(query, 50, new AbortController().signal);
     expect(viaApi.rows.map((row) => row.id)).toContain(order.id);
   });
 });
@@ -260,20 +342,17 @@ describe("reads the demo route answers", () => {
             filters: [...filters],
             sort: [{ field, direction }],
           };
-          const whole = await listGridPage(
-            ORDERS_SERVER_DEF,
-            execute,
-            query,
-            150,
-          );
+          const whole = await sqlPaginate(execute, ORDERS_SERVER_PAGINATION, {
+            ...query,
+            limit: 150,
+          });
           const paged: string[] = [];
           let cursor: string | null = null;
           for (let page = 0; page < 3; page++) {
-            const result = await listGridPage(
-              ORDERS_SERVER_DEF,
+            const result = await sqlPaginate(
               execute,
-              { ...query, cursor },
-              50,
+              ORDERS_SERVER_PAGINATION,
+              { ...query, cursor, limit: 50 },
             );
             paged.push(...result.rows.map((row) => String(row.id)));
             cursor = result.nextCursor;
@@ -296,11 +375,14 @@ describe("reads the demo route answers", () => {
         ...BASE,
         filters: [anyOf("status_code", "paid")],
       };
-      const page = await listGridPage(ORDERS_SERVER_DEF, execute, query, 50);
+      const page = await sqlPaginate(execute, ORDERS_SERVER_PAGINATION, {
+        ...query,
+        limit: 50,
+      });
       const stamps = page.rows.map((row) => String(row.created_at));
       expect(page.rows.every((row) => row.status_code === "paid")).toBe(true);
       expect(stamps).toEqual([...stamps].sort().reverse());
-      const count = await getGridCount(ORDERS_SERVER_DEF, execute, query);
+      const count = await sqlCount(execute, ORDERS_SERVER_PAGINATION, query);
       expect(count).toBe(await countSql("status_code = 'paid'"));
     },
     SLOW,
@@ -317,7 +399,10 @@ describe("reads the demo route answers", () => {
         ],
         sort: [{ field: "total", direction: "desc" }],
       };
-      const page = await listGridPage(ORDERS_SERVER_DEF, execute, query, 20);
+      const page = await sqlPaginate(execute, ORDERS_SERVER_PAGINATION, {
+        ...query,
+        limit: 20,
+      });
       expect(page.rows.length).toBeGreaterThan(0);
       const totals = page.rows.map((row) => Number(row.total));
       expect(totals).toEqual([...totals].sort((a, b) => b - a));
@@ -376,11 +461,14 @@ describe("summaries run live", () => {
           { field: "note", op: "not_blank" },
         ],
       };
-      const count = await getGridCount(OPEN, execute, query);
+      const count = await sqlCount(execute, OPEN_PAGINATION, query);
       expect(count).toBe(
         await countSql("channel = 'phone' OR note IS NOT NULL"),
       );
-      const page = await listGridPage(OPEN, execute, query, 30);
+      const page = await sqlPaginate(execute, OPEN_PAGINATION, {
+        ...query,
+        limit: 30,
+      });
       expect(
         page.rows.every((row) => row.channel === "phone" || row.note !== null),
       ).toBe(true);
@@ -390,7 +478,7 @@ describe("summaries run live", () => {
         filters: [{ field: "customer_name", op: "not_contains", value: "mok" }],
         sort: [{ field: "total", direction: "asc" }],
       };
-      const exact = await getGridCount(OPEN, execute, searched);
+      const exact = await sqlCount(execute, OPEN_PAGINATION, searched);
       expect(exact).toBe(
         await countSql(
           "customer_name ILIKE '%zanele%' AND customer_name NOT ILIKE '%mok%'",
@@ -407,7 +495,7 @@ describe("summaries run live", () => {
         ...BASE,
         filters: [anyOf("channel", "phone")],
       };
-      const totals = await listGridTotals(OPEN, execute, query);
+      const totals = await sqlTotals(execute, OPEN_PAGINATION, query);
       const { rows } = await client.query<{
         total: number;
         items: number;
@@ -441,7 +529,7 @@ describe("summaries run live", () => {
         filters: [anyOf("region", "gauteng")],
         group: ["status_code", "channel"],
       };
-      const grouped = await listGridGroups(OPEN, execute, query);
+      const grouped = await sqlGroups(execute, OPEN_PAGINATION, query);
       const live = await client.query<{
         status: string;
         channel: string;
@@ -451,7 +539,7 @@ describe("summaries run live", () => {
       );
       const pairs: (string | number)[][] = [];
       for (const group of grouped.groups) {
-        const children = await listGridGroups(OPEN, execute, {
+        const children = await sqlGroups(execute, OPEN_PAGINATION, {
           ...getGroupQuery(OPEN, query, [group.value]),
           group: ["channel"],
         });
@@ -469,7 +557,7 @@ describe("summaries run live", () => {
       expect(pairs.sort()).toEqual(
         live.rows.map((row) => [row.status, row.channel, row.count]).sort(),
       );
-      const byAssignee = await listGridGroups(OPEN, execute, {
+      const byAssignee = await sqlGroups(execute, OPEN_PAGINATION, {
         ...BASE,
         filters: [anyOf("status_code", "failed")],
         group: ["assignee"],
@@ -485,11 +573,7 @@ describe("summaries run live", () => {
     "the Data API's groups equal the SQL source's, one level and two, the cut of a many-valued lookup field included",
     async () => {
       const { token } = await signAnonymousToken();
-      const viaApi = createPostgrestSource(
-        ORDERS_GRID_DEF,
-        createDataApiClient(token),
-        { relation: ORDERS_RELATION },
-      );
+      const dataApi = createDataApiClient(token);
       const cases: QueryState[] = [
         { ...BASE, group: ["status_code"] },
         { ...BASE, group: ["region"], filters: [anyOf("channel", "web")] },
@@ -503,8 +587,13 @@ describe("summaries run live", () => {
       ];
       for (const query of cases) {
         const [fromApi, fromSql] = await Promise.all([
-          viaApi.groups?.(query, new AbortController().signal),
-          listGridGroups(OPEN, execute, query),
+          dataApiGroups(
+            dataApi,
+            API_PAGINATION,
+            query,
+            new AbortController().signal,
+          ),
+          sqlGroups(execute, OPEN_PAGINATION, query),
         ]);
         expect([query.group, fromApi]).toEqual([query.group, fromSql]);
       }

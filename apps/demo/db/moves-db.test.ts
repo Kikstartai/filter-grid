@@ -8,24 +8,36 @@ import {
   planRowMove,
   SourceError,
   type DataSource,
+  type GridFunctions,
   type GridRow,
   type MoveWrite,
   type RowMove,
 } from "@kikstart/filter-grid";
-import { createPostgrestSource } from "../src/lib/grid-postgrest";
+import { dataApiMoveRows } from "../src/lib/grid-postgrest";
 import {
-  createSqlSource,
+  sqlCount,
+  sqlGroups,
+  sqlLaneCounts,
+  sqlLanes,
+  sqlMoveRows,
+  sqlOptions,
+  sqlPaginate,
+  sqlRow,
+  sqlSaveEdits,
+  sqlTotals,
+  sqlTransitions,
   type SqlExecutor,
   type SqlQuery,
 } from "../src/lib/grid-sql";
 
 import {
-  ORDERS_GRID_DEF,
   ORDERS_MOVE_FUNCTION,
-  ORDERS_RELATION,
-  ORDERS_TRANSITIONS,
+  ORDERS_PAGINATION,
 } from "../src/core/orders/orders-grid-def";
-import { ORDERS_SERVER_DEF } from "../src/core/orders/orders-server-def";
+import {
+  ORDERS_SERVER_DEF,
+  ORDERS_SERVER_PAGINATION,
+} from "../src/core/orders/orders-server-def";
 import { createDataApiClient } from "../src/lib/data-api";
 import { signAnonymousToken } from "../src/lib/data-api-token";
 
@@ -149,27 +161,14 @@ async function readApiRefusal(run: () => Promise<unknown> | undefined) {
   }
 }
 
-async function createOrdersApiSource() {
-  const { token } = await signAnonymousToken();
-  return createPostgrestSource(ORDERS_GRID_DEF, createDataApiClient(token), {
-    relation: ORDERS_RELATION,
-    reorderRow: { rpc: ORDERS_MOVE_FUNCTION },
-  });
-}
-
 function placeAfter(order: string[], id: string, anchor: string): string[] {
   const rest = order.filter((item) => item !== id);
   const at = rest.indexOf(anchor) + 1;
   return [...rest.slice(0, at), id, ...rest.slice(at)];
 }
 
-function createOrdersSqlSource() {
-  const execute: SqlExecutor = async <T extends object>(sql: SqlQuery) =>
-    (await client.query(sql.text, sql.values)).rows as T[];
-  return createSqlSource(ORDERS_SERVER_DEF, execute, {
-    edit: { fields: [], transitions: ORDERS_TRANSITIONS },
-  });
-}
+const execute: SqlExecutor = async <T extends object>(sql: SqlQuery) =>
+  (await client.query(sql.text, sql.values)).rows as T[];
 
 beforeAll(async () => {
   await client.connect();
@@ -389,7 +388,34 @@ describe("the orders' move function writes the list core planned", () => {
   test(
     "the SQL source writes a planned move and refuses as the orders' function does",
     async () => {
-      const source = createOrdersSqlSource();
+      const source: GridFunctions = {
+        rows: (request, signal) =>
+          sqlPaginate(execute, ORDERS_SERVER_PAGINATION, request, signal),
+        row: (key, signal) =>
+          sqlRow(execute, ORDERS_SERVER_PAGINATION, key, signal),
+        count: (query, signal) =>
+          sqlCount(execute, ORDERS_SERVER_PAGINATION, query, signal),
+        laneCounts: (request, signal) =>
+          sqlLaneCounts(execute, ORDERS_SERVER_PAGINATION, request, signal),
+        laneRows: (request, signal) =>
+          sqlLanes(execute, ORDERS_SERVER_PAGINATION, request, signal),
+        totals: (query, signal) =>
+          sqlTotals(execute, ORDERS_SERVER_PAGINATION, query, signal),
+        options: (field, search, signal) =>
+          sqlOptions(execute, ORDERS_SERVER_PAGINATION, field, search, signal),
+        groups: (query, signal) =>
+          sqlGroups(execute, ORDERS_SERVER_PAGINATION, query, signal),
+        saveEdits: (edits) =>
+          sqlSaveEdits(execute, ORDERS_SERVER_PAGINATION, edits, {
+            fields: [],
+          }),
+        changeLane: (writes) =>
+          sqlMoveRows(execute, ORDERS_SERVER_PAGINATION, writes),
+        transitions: (signal) =>
+          sqlTransitions(execute, ORDERS_SERVER_PAGINATION, signal),
+        reorderRow: (writes) =>
+          sqlMoveRows(execute, ORDERS_SERVER_PAGINATION, writes),
+      };
       const reader = createGridSource(ORDERS_SERVER_DEF, source);
       const [moving] = await listTop("pending");
       const shipped = await listTop("shipped");
@@ -472,10 +498,20 @@ describe("the orders' move function writes the list core planned", () => {
           byFunction.push(await readRefusal(() => moveOrders(writes)));
         }
       });
-      const api = await createOrdersApiSource();
+      const { token } = await signAnonymousToken();
+      const dataApi = createDataApiClient(token);
       const byApi: unknown[] = [];
       for (const writes of lists) {
-        byApi.push(await readApiRefusal(() => api.reorderRow?.(writes)));
+        byApi.push(
+          await readApiRefusal(() =>
+            dataApiMoveRows(
+              dataApi,
+              ORDERS_MOVE_FUNCTION,
+              ORDERS_PAGINATION,
+              writes,
+            ),
+          ),
+        );
       }
       expect(byApi).toEqual(bySource);
       expect(bySource).toEqual([

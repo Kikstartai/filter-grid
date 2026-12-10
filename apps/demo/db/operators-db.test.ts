@@ -14,12 +14,15 @@ import {
 } from "@kikstart/filter-grid";
 import { createMemorySource } from "@kikstart/filter-grid/memory";
 
-import { ORDERS_SERVER_DEF } from "../src/core/orders/orders-server-def";
 import {
-  getGridCount,
-  listGridGroups,
-  listGridPage,
-  listGridTotals,
+  ORDERS_SERVER_DEF,
+  ORDERS_SERVER_PAGINATION,
+} from "../src/core/orders/orders-server-def";
+import {
+  sqlCount,
+  sqlGroups,
+  sqlPaginate,
+  sqlTotals,
   type SqlExecutor,
   type SqlGridDef,
   type SqlQuery,
@@ -74,6 +77,8 @@ const DEF: SqlGridDef = offerAll({
     { key: "labels", label: "Labels", type: "array", nullable: true },
   ],
 });
+
+const PAGINATION = { grid: DEF, relation: DEF.relation };
 
 function createRandom(seed: number): () => number {
   let state = seed;
@@ -224,7 +229,10 @@ function toLiteral(query: QueryState): QueryState {
 
 function listFromPostgres(query: QueryState): Promise<string[]> {
   return walk(async (paged) => {
-    const page = await listGridPage(DEF, execute, toLiteral(paged), 400);
+    const page = await sqlPaginate(execute, PAGINATION, {
+      ...toLiteral(paged),
+      limit: 400,
+    });
     return {
       ids: page.rows.map((row) => String(row.id)),
       next: page.nextCursor,
@@ -252,7 +260,7 @@ async function expectSame(
     listFromMemory(query),
   ]);
   expect({ name, ids: fromPostgres }).toEqual({ name, ids: fromMemory });
-  const count = await getGridCount(DEF, execute, toLiteral(query));
+  const count = await sqlCount(execute, PAGINATION, toLiteral(query));
   expect({ name, count }).toEqual({
     name,
     count: fromMemory.length,
@@ -276,12 +284,11 @@ describe("the def and the rows", () => {
   test("the def is valid", () => {});
 
   test("a new type comes back in the row as the memory source holds it", async () => {
-    const page = await listGridPage(
-      DEF,
-      execute,
-      { ...BASE, sort: [{ field: "created_at", direction: "asc" }] },
-      50,
-    );
+    const page = await sqlPaginate(execute, PAGINATION, {
+      ...BASE,
+      sort: [{ field: "created_at", direction: "asc" }],
+      limit: 50,
+    });
     expect(page.rows).toEqual(
       [...ROWS]
         .sort((a, b) =>
@@ -445,7 +452,7 @@ describe("every operator answers as the memory source does", () => {
       ],
     };
     const [fromPostgres, fromMemory] = await Promise.all([
-      listGridTotals(DEF, execute, query),
+      sqlTotals(execute, PAGINATION, query),
       memory.fetchTotals(query, signal),
     ]);
     expect(fromPostgres).toMatchObject([{ field: "size", available: true }]);
@@ -480,7 +487,7 @@ describe("the rest answers as the memory source does", () => {
       group: ["category", "starred"],
     };
     const [fromPostgres, fromMemory] = await Promise.all([
-      listGridGroups(DEF, execute, query),
+      sqlGroups(execute, PAGINATION, query),
       memory.fetchGroups(query, signal),
     ]);
     const shape = (groups: { value: string; count: number }[]) =>
@@ -492,7 +499,7 @@ describe("the rest answers as the memory source does", () => {
         group: ["starred"],
       };
       const [children, memoryChildren] = await Promise.all([
-        listGridGroups(DEF, execute, within),
+        sqlGroups(execute, PAGINATION, within),
         memory.fetchGroups(within, signal),
       ]);
       expect(shape(children.groups)).toEqual(shape(memoryChildren.groups));
@@ -500,12 +507,12 @@ describe("the rest answers as the memory source does", () => {
         parent.count,
       );
     }
-    const flat = await listGridGroups(DEF, execute, {
+    const flat = await sqlGroups(execute, PAGINATION, {
       ...query,
       group: ["category"],
     });
     expect(flat.groups.reduce((sum, group) => sum + group.count, 0)).toBe(
-      await getGridCount(DEF, execute, { ...query, group: [] }),
+      await sqlCount(execute, PAGINATION, { ...query, group: [] }),
     );
   }, 60_000);
 });
@@ -572,18 +579,15 @@ describe("a composite order on the orders table", () => {
 
   test("pages in order by keyset at any table size, with one statement a page", async () => {
     calls.length = 0;
-    const first = await listGridPage(
-      ORDERS_SERVER_DEF,
-      execute,
-      composite,
-      200,
-    );
-    const second = await listGridPage(
-      ORDERS_SERVER_DEF,
-      execute,
-      { ...composite, cursor: first.nextCursor },
-      200,
-    );
+    const first = await sqlPaginate(execute, ORDERS_SERVER_PAGINATION, {
+      ...composite,
+      limit: 200,
+    });
+    const second = await sqlPaginate(execute, ORDERS_SERVER_PAGINATION, {
+      ...composite,
+      cursor: first.nextCursor,
+      limit: 200,
+    });
     expect(calls).toHaveLength(2);
     const rows = [...first.rows, ...second.rows];
     expect(new Set(rows.map((row) => row.id)).size).toBe(400);
@@ -607,7 +611,10 @@ describe("the text index on the orders table", () => {
       filters: [one("customer_name", "contains", "Mokoena")],
     };
     calls.length = 0;
-    const first = await listGridPage(ORDERS_SERVER_DEF, execute, query, 50);
+    const first = await sqlPaginate(execute, ORDERS_SERVER_PAGINATION, {
+      ...query,
+      limit: 50,
+    });
     expect(calls).toHaveLength(1);
     expect(first.rows).toHaveLength(50);
     for (const row of first.rows) {
@@ -615,12 +622,11 @@ describe("the text index on the orders table", () => {
     }
     const stamps = first.rows.map((row) => String(row.created_at));
     expect(stamps).toEqual([...stamps].sort().reverse());
-    const second = await listGridPage(
-      ORDERS_SERVER_DEF,
-      execute,
-      { ...query, cursor: first.nextCursor },
-      50,
-    );
+    const second = await sqlPaginate(execute, ORDERS_SERVER_PAGINATION, {
+      ...query,
+      cursor: first.nextCursor,
+      limit: 50,
+    });
     expect(second.rows[0].id).not.toBe(first.rows[49].id);
     expect(String(second.rows[0].created_at) <= stamps[49]).toBe(true);
   }, 60_000);
@@ -631,7 +637,10 @@ describe("the text index on the orders table", () => {
       one("customer_name", "ends_with", "ena"),
     ]) {
       const query: QueryState = { ...base, filters: [filter] };
-      const page = await listGridPage(ORDERS_SERVER_DEF, execute, query, 20);
+      const page = await sqlPaginate(execute, ORDERS_SERVER_PAGINATION, {
+        ...query,
+        limit: 20,
+      });
       expect(page.rows.length).toBeGreaterThan(0);
       for (const row of page.rows) {
         const name = String(row.customer_name).toLowerCase();
@@ -645,31 +654,29 @@ describe("the text index on the orders table", () => {
   }, 60_000);
 
   test("an open upper bound on the sort, as a day's rewrite sends it, leaves the bound's own row out", async () => {
-    const first = await listGridPage(ORDERS_SERVER_DEF, execute, base, 3);
+    const first = await sqlPaginate(execute, ORDERS_SERVER_PAGINATION, {
+      ...base,
+      limit: 3,
+    });
     const edge = String(first.rows[1].created_at);
-    const open = await listGridPage(
-      ORDERS_SERVER_DEF,
-      execute,
-      {
-        ...base,
-        filters: [
-          {
-            field: "created_at",
-            op: "between",
-            min: null,
-            max: edge,
-            maxOpen: true,
-          },
-        ],
-      },
-      3,
-    );
-    const closed = await listGridPage(
-      ORDERS_SERVER_DEF,
-      execute,
-      { ...base, filters: [one("created_at", "lte", edge)] },
-      3,
-    );
+    const open = await sqlPaginate(execute, ORDERS_SERVER_PAGINATION, {
+      ...base,
+      filters: [
+        {
+          field: "created_at",
+          op: "between",
+          min: null,
+          max: edge,
+          maxOpen: true,
+        },
+      ],
+      limit: 3,
+    });
+    const closed = await sqlPaginate(execute, ORDERS_SERVER_PAGINATION, {
+      ...base,
+      filters: [one("created_at", "lte", edge)],
+      limit: 3,
+    });
     expect(String(closed.rows[0].created_at)).toBe(edge);
     expect(String(open.rows[0].created_at) < edge).toBe(true);
     expect(calls.at(-1)?.text).toContain("t.created_at <= ");

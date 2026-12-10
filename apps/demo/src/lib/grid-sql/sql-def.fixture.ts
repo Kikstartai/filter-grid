@@ -1,7 +1,7 @@
 import { isGroupField } from "@kikstart/filter-grid";
 
 import type { SqlGridDef } from "./sql-def";
-import type { SqlExecutor } from "./sql-source";
+import type { SqlExecutor } from "./sql-reads";
 import type { SqlQuery } from "./sql";
 
 const PLAIN_DEF: SqlGridDef = {

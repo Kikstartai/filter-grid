@@ -2,8 +2,12 @@ import { offerAll, recordingExecutor } from "./sql-def.fixture";
 import { describe, expect, test } from "bun:test";
 
 import { type QueryState } from "@kikstart/filter-grid";
-import { buildRowQuery, decodeCursor } from "@/lib/grid-query";
-import { listGridPage } from "./sql-source";
+import {
+  buildRowQuery,
+  decodeCursor,
+  type GridPagination,
+} from "@/lib/grid-query";
+import { sqlPaginate } from "./sql-reads";
 import { buildPageSql, printRowSql } from "./sql";
 import type { SqlGridDef } from "./sql-def";
 
@@ -47,7 +51,11 @@ describe("a grid keyed on customer_no", () => {
       { customer_no: "c-3", rank: 3 },
     ];
     const { execute } = recordingExecutor(rows);
-    const page = await listGridPage(CUSTOMERS_DEF, execute, BASE, 2);
+    const config: GridPagination = {
+      grid: CUSTOMERS_DEF,
+      relation: CUSTOMERS_DEF.relation,
+    };
+    const page = await sqlPaginate(execute, config, { ...BASE, limit: 2 });
     expect(decodeCursor(page.nextCursor ?? "")).toEqual(["2", "c-2"]);
   });
 });

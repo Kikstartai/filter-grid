@@ -8,16 +8,22 @@ import {
   type LanePage,
   type QueryState,
 } from "@kikstart/filter-grid";
-import { buildCountQuery } from "@/lib/grid-query";
+import { buildCountQuery, type GridPagination } from "@/lib/grid-query";
 import { CONFORMANCE_DEF, toConformanceQuery } from "@/lib/grid-conformance";
 
 import { printWhere } from "./postgrest";
+import type {
+  PostgrestClient,
+  PostgrestFilterBuilder,
+  PostgrestResponse,
+} from "./data-api-client";
 import {
-  createPostgrestSource,
-  type PostgrestClient,
-  type PostgrestFilterBuilder,
-  type PostgrestResponse,
-} from "./postgrest-source";
+  dataApiGroups,
+  dataApiLanes,
+  dataApiOptions,
+  dataApiPaginate,
+} from "./data-api-reads";
+import { dataApiMoveRows, dataApiSaveEdits } from "./data-api-writes";
 
 const EDGE_FIELDS = new Set(["ref", "weight"]);
 const DEF: BaseGridDef = {
@@ -31,6 +37,11 @@ const DEF: BaseGridDef = {
   reorderField: undefined,
 };
 const signal = new AbortController().signal;
+const CONFIG: GridPagination = { grid: DEF, relation: "conformance_rows" };
+const LANED: GridPagination = {
+  ...CONFIG,
+  grid: { ...DEF, laneField: "status" },
+};
 
 function query(partial: Partial<QueryState>): QueryState {
   return toConformanceQuery(DEF, partial);
@@ -176,10 +187,12 @@ describe("the source", () => {
         field.key === "name" ? { ...field, digitGrouping: true } : field,
       ),
     };
-    const functions = createPostgrestSource(def, client, {
-      relation: "conformance_rows",
-    });
-    const result = await functions.groups?.(query({ group: ["name"] }), signal);
+    const result = await dataApiGroups(
+      client,
+      { ...CONFIG, grid: def },
+      query({ group: ["name"] }),
+      signal,
+    );
     expect(calls).toHaveLength(2);
     expect(calls[0]).toMatchObject({
       select: "value:name,count(),amount_sum:amount.sum()",
@@ -210,10 +223,9 @@ describe("the source", () => {
         : [{ count: 2, amount_sum: "0.10" }],
       error: null,
     }));
-    const functions = createPostgrestSource(DEF, client, {
-      relation: "conformance_rows",
-    });
-    const result = await functions.groups?.(
+    const result = await dataApiGroups(
+      client,
+      CONFIG,
       query({ group: ["tag", "status"] }),
       signal,
     );
@@ -244,7 +256,7 @@ describe("the source", () => {
     });
   });
 
-  test("lane rows are one read of the lane relation, each lane embedding its own filtered, ordered page one row past the limit, and light up only with a lane relation", async () => {
+  test("lane rows are one read of the lane relation, each lane embedding its own filtered, ordered page one row past the limit, and are unsupported without a lane relation", async () => {
     const { client, calls } = createFakeClient(() => ({
       data: [
         { lane: "open", rows: [{ id: 8 }, { id: 5 }] },
@@ -252,16 +264,20 @@ describe("the source", () => {
       ],
       error: null,
     }));
-    const laned = { ...DEF, laneField: "status" };
-    const bare = createPostgrestSource(laned, client, {
-      relation: "conformance_rows",
+    await expect(
+      dataApiLanes(
+        client,
+        LANED,
+        { ...query({}), lanes: ["open"], limit: 1 },
+        signal,
+      ),
+    ).rejects.toMatchObject({
+      code: "unsupported",
+      params: { feature: "laneRows" },
     });
-    expect(bare.laneRows).toBeUndefined();
-    const { laneRows } = createPostgrestSource(laned, client, {
-      relation: "conformance_rows",
-      lanes: { relation: "statuses", value: "code" },
-    });
-    const pages = (await laneRows?.(
+    const pages = (await dataApiLanes(
+      client,
+      { ...LANED, lanes: { relation: "statuses", value: "code" } },
       {
         ...query({
           filters: [
@@ -303,11 +319,13 @@ describe("the source", () => {
       data: null,
       error: { message: "canceling statement", code: "57014" },
     }));
-    const source = createPostgrestSource(DEF, timeout.client, {
-      relation: "conformance_rows",
-    });
     await expect(
-      source.rows({ ...query({}), limit: 3 }, signal),
+      dataApiPaginate(
+        timeout.client,
+        CONFIG,
+        { ...query({}), limit: 3 },
+        signal,
+      ),
     ).rejects.toMatchObject({ code: "query_timeout", params: {} });
     const raised = createFakeClient(() => ({
       data: null,
@@ -317,45 +335,36 @@ describe("the source", () => {
         details: '{"to":"open"}',
       },
     }));
-    const refusing = createPostgrestSource(DEF, raised.client, {
-      relation: "conformance_rows",
-    });
     await expect(
-      refusing.rows({ ...query({}), limit: 3 }, signal),
+      dataApiPaginate(
+        raised.client,
+        CONFIG,
+        { ...query({}), limit: 3 },
+        signal,
+      ),
     ).rejects.toMatchObject({
       code: "transition_refused",
       params: { to: "open" },
     });
   });
 
-  test("moves and edits light up only when the application names how they run", async () => {
+  test("moves and edits call the application's named function with the list core read", async () => {
     const { client, rpcs } = createFakeClient(() => ({
       data: [],
       error: null,
     }));
-    const bare = createPostgrestSource(DEF, client, {
-      relation: "conformance_rows",
-    });
-    expect(bare.changeLane).toBeUndefined();
-    expect(bare.reorderRow).toBeUndefined();
-    expect(bare.saveEdits).toBeUndefined();
-    const full = createPostgrestSource(
-      { ...DEF, laneField: "status" },
-      client,
-      {
-        relation: "conformance_rows",
-        changeLane: { rpc: "move_lane" },
-        reorderRow: { rpc: "move_rank" },
-        saveEdits: { rpc: "save_edits" },
-      },
-    );
-    await full.changeLane?.([{ id: "1", expected: 1, rank: 1, lane: "paid" }]);
-    await full.reorderRow?.([
+    await dataApiMoveRows(client, "move_lane", LANED, [
+      { id: "1", expected: 1, rank: 1, lane: "paid" },
+    ]);
+    await dataApiMoveRows(client, "move_rank", LANED, [
       { id: "01", expected: 1, rank: 0.5 },
       { id: "2", expected: 2, rank: 2 },
     ]);
-    expect(await full.saveEdits?.([])).toEqual({ saved: true, rows: [] });
-    await full.saveEdits?.([
+    expect(await dataApiSaveEdits(client, "save_edits", LANED, [])).toEqual({
+      saved: true,
+      rows: [],
+    });
+    await dataApiSaveEdits(client, "save_edits", LANED, [
       { id: "02", field: "name", value: "a", expected: "b" },
     ]);
     expect(rpcs).toEqual([
@@ -384,24 +393,23 @@ describe("the source", () => {
       data: [],
       error: null,
     }));
-    const source = createPostgrestSource(
-      { ...DEF, laneField: "status" },
-      client,
-      {
-        relation: "conformance_rows",
-        reorderRow: { rpc: "move_rank" },
-        saveEdits: { rpc: "save_edits", editLimit: 1 },
-      },
-    );
-    await expect(source.reorderRow?.([])).rejects.toMatchObject({
+    await expect(
+      dataApiMoveRows(client, "move_rank", LANED, []),
+    ).rejects.toMatchObject({
       code: "invalid_value",
       params: { field: "writes" },
     });
     await expect(
-      source.saveEdits?.([
-        { id: "1", field: "name", value: "a", expected: "b" },
-        { id: "2", field: "name", value: "a", expected: "b" },
-      ]),
+      dataApiSaveEdits(
+        client,
+        "save_edits",
+        LANED,
+        [
+          { id: "1", field: "name", value: "a", expected: "b" },
+          { id: "2", field: "name", value: "a", expected: "b" },
+        ],
+        1,
+      ),
     ).rejects.toMatchObject({ code: "too_many_edits", params: { max: 1 } });
     expect(rpcs).toEqual([]);
   });
@@ -412,22 +420,11 @@ describe("the source", () => {
       () => ({ data: [], error: null }),
       [moved],
     );
-    const { changeLane } = createPostgrestSource(
-      { ...DEF, laneField: "status" },
-      client,
-      { relation: "conformance_rows", changeLane: { rpc: "move_lane" } },
-    );
     expect(
-      await changeLane?.([{ id: "1", expected: 1, rank: 1, lane: "paid" }]),
+      await dataApiMoveRows(client, "move_lane", LANED, [
+        { id: "1", expected: 1, rank: 1, lane: "paid" },
+      ]),
     ).toEqual([moved]);
-  });
-
-  test("supplies no export, which is the application's own function", () => {
-    const { client } = createFakeClient(() => ({ data: [], error: null }));
-    const source = createPostgrestSource(DEF, client, {
-      relation: "conformance_rows",
-    });
-    expect(source.export).toBeUndefined();
   });
 
   test("an option lookup reads the known values in one read, a typed text past the minimum length, or the first options, in label order", async () => {
@@ -435,17 +432,23 @@ describe("the source", () => {
       data: [{ value: "c1", label: "Acme #1" }],
       error: null,
     }));
-    const { options } = createPostgrestSource(DEF, client, {
-      relation: "conformance_rows",
+    const looked: GridPagination = {
+      ...CONFIG,
       lookups: {
         name: { relation: "people", value: "pid", label: "full_name" },
       },
-    });
-    expect(await options?.("name", { query: "ac%" }, signal)).toEqual([
-      { value: "c1", label: "Acme #1" },
-    ]);
-    await options?.("name", { values: ["c1", "c2", "c1"] }, signal);
-    await options?.("name", { query: "a" }, signal);
+    };
+    expect(
+      await dataApiOptions(client, looked, "name", { query: "ac%" }, signal),
+    ).toEqual([{ value: "c1", label: "Acme #1" }]);
+    await dataApiOptions(
+      client,
+      looked,
+      "name",
+      { values: ["c1", "c2", "c1"] },
+      signal,
+    );
+    await dataApiOptions(client, looked, "name", { query: "a" }, signal);
     const present =
       'pid.not.is.null,pid.neq."",full_name.not.is.null,full_name.neq.""';
     const order: [string, boolean][] = [
@@ -484,7 +487,7 @@ describe("the source", () => {
       },
     ]);
     await expect(
-      options?.("name", { query: "a*" }, signal),
+      dataApiOptions(client, looked, "name", { query: "a*" }, signal),
     ).rejects.toMatchObject({ code: "unsupported_character" });
   });
 
@@ -493,12 +496,9 @@ describe("the source", () => {
       data: [{ value: "x", count: 2 }],
       error: null,
     }));
-    const { options } = createPostgrestSource(DEF, client, {
-      relation: "conformance_rows",
-    });
-    expect(await options?.("note", { query: "xy" }, signal)).toEqual([
-      { value: "x", label: "x" },
-    ]);
+    expect(
+      await dataApiOptions(client, CONFIG, "note", { query: "xy" }, signal),
+    ).toEqual([{ value: "x", label: "x" }]);
     expect(calls[0]).toMatchObject({
       relation: "conformance_rows",
       select: "value:note,count()",
@@ -506,7 +506,13 @@ describe("the source", () => {
       order: [["note", true]],
       limit: 20,
     });
-    const declared = await options?.("status", { query: "" }, signal);
+    const declared = await dataApiOptions(
+      client,
+      CONFIG,
+      "status",
+      { query: "" },
+      signal,
+    );
     expect(Array.isArray(declared) && declared.length > 0).toBe(true);
     expect(calls).toHaveLength(1);
   });

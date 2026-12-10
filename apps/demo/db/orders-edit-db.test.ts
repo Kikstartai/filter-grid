@@ -3,7 +3,7 @@ import { Client } from "pg";
 
 import { SourceError, type CellEdit } from "@kikstart/filter-grid";
 import {
-  createSqlSource,
+  sqlSaveEdits,
   type SqlExecutor,
   type SqlQuery,
 } from "../src/lib/grid-sql";
@@ -11,9 +11,8 @@ import {
 import {
   ORDERS_EDIT_FUNCTION,
   ORDERS_EDITABLE_FIELDS,
-  ORDERS_TRANSITIONS,
 } from "../src/core/orders/orders-grid-def";
-import { ORDERS_SERVER_DEF } from "../src/core/orders/orders-server-def";
+import { ORDERS_SERVER_PAGINATION } from "../src/core/orders/orders-server-def";
 
 const SLOW = 60_000;
 const UNKNOWN = "00000000-0000-7000-8000-000000000000";
@@ -52,13 +51,8 @@ async function readAnswer(run: () => Promise<unknown>): Promise<unknown> {
   }
 }
 
-function createOrdersSqlSource() {
-  const execute: SqlExecutor = async <T extends object>(sql: SqlQuery) =>
-    (await client.query(sql.text, sql.values)).rows as T[];
-  return createSqlSource(ORDERS_SERVER_DEF, execute, {
-    edit: { fields: ORDERS_EDITABLE_FIELDS, transitions: ORDERS_TRANSITIONS },
-  });
-}
+const execute: SqlExecutor = async <T extends object>(sql: SqlQuery) =>
+  (await client.query(sql.text, sql.values)).rows as T[];
 
 async function callFunction(edits: unknown): Promise<unknown> {
   const { rows } = await client.query<{ answer: unknown }>(
@@ -88,7 +82,6 @@ describe("the orders' edit function", () => {
   test(
     "it answers every save as the SQL source does, and only its owner may call it",
     async () => {
-      const source = createOrdersSqlSource();
       const [first, second] = await listFirst();
       const saves: unknown[] = [
         { not: "a list" },
@@ -133,7 +126,12 @@ describe("the orders' edit function", () => {
           bySource.push(
             withoutRows(
               await readAnswer(async () =>
-                source.saveEdits?.(edits as CellEdit[]),
+                sqlSaveEdits(
+                  execute,
+                  ORDERS_SERVER_PAGINATION,
+                  edits as CellEdit[],
+                  { fields: ORDERS_EDITABLE_FIELDS },
+                ),
               ),
             ),
           );

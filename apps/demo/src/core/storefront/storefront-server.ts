@@ -1,54 +1,57 @@
 import "server-only";
 
 import {
-  createGridSource,
   decodeQuery,
+  listGridCapabilities,
   normalizeQuery,
   SourceError,
+  toLiteralQuery,
+  toWireRows,
+  validateUserQuery,
   type GridRow,
   type PageResult,
   type QueryState,
-  validateUserQuery,
+  type RowsInput,
 } from "@kikstart/filter-grid";
-import { createSqlSource, type SqlGridDef } from "@/lib/grid-sql";
+import { sqlPaginate } from "@/lib/grid-sql";
 
 import { executeReaderSql } from "@/lib/pg-executor";
 
 import {
   STOREFRONT_GRID_DEF,
   STOREFRONT_PAGE_SIZE,
-  STOREFRONT_RELATION,
+  STOREFRONT_PAGINATION,
 } from "./storefront-grid-def";
 
-const STOREFRONT_SQL_DEF: SqlGridDef = {
-  ...STOREFRONT_GRID_DEF,
-  relation: STOREFRONT_RELATION,
-};
+const STOREFRONT_CAPABILITIES = listGridCapabilities(STOREFRONT_GRID_DEF);
 
-const source = createGridSource(
-  STOREFRONT_GRID_DEF,
-  createSqlSource(STOREFRONT_SQL_DEF, executeReaderSql),
-);
-
-// A server render has no request to drop, and only a signal that has not aborted lets the source name a timeout query_timeout.
-const NEVER = new AbortController().signal;
-
-function decodeStorefrontQuery(params: URLSearchParams): QueryState {
-  return decodeQuery(STOREFRONT_GRID_DEF, params);
+function toRowsInput(query: QueryState): RowsInput {
+  return {
+    ...toLiteralQuery(STOREFRONT_GRID_DEF, query, new Date()),
+    limit: STOREFRONT_PAGE_SIZE,
+  };
 }
 
-// A source holds a filter only to its field's filter type, so the route, where the user acts, holds the query to the def's filters and the filter cap.
-function readUserQuery(params: URLSearchParams): QueryState {
-  const query = decodeStorefrontQuery(params);
+// The route, where the user acts, holds the query to the def's filters and the filter cap before any SQL is printed.
+export function readStorefrontRequest(params: URLSearchParams): RowsInput {
+  const query = decodeQuery(STOREFRONT_GRID_DEF, params);
   const problem = validateUserQuery(
     STOREFRONT_GRID_DEF,
-    source.capabilities,
+    STOREFRONT_CAPABILITIES,
     query,
   );
   if (problem) {
     throw new SourceError(problem.code, problem.params);
   }
-  return query;
+  return toRowsInput(query);
+}
+
+export function toStorefrontPage(page: PageResult): PageResult {
+  return { ...page, rows: toWireRows(STOREFRONT_GRID_DEF, page.rows) };
+}
+
+export function toStorefrontRow(row: GridRow | null): GridRow | null {
+  return row ? toWireRows(STOREFRONT_GRID_DEF, [row])[0] : null;
 }
 
 export async function readFirstStorefrontPage(
@@ -56,22 +59,14 @@ export async function readFirstStorefrontPage(
 ): Promise<PageResult> {
   const query = normalizeQuery(
     STOREFRONT_GRID_DEF,
-    source.capabilities,
-    decodeStorefrontQuery(new URLSearchParams(queryString)),
+    STOREFRONT_CAPABILITIES,
+    decodeQuery(STOREFRONT_GRID_DEF, new URLSearchParams(queryString)),
   );
-  return source.fetchPage(query, STOREFRONT_PAGE_SIZE, NEVER);
-}
-
-export async function readStorefrontPage(
-  params: URLSearchParams,
-  signal: AbortSignal,
-): Promise<PageResult> {
-  return source.fetchPage(readUserQuery(params), STOREFRONT_PAGE_SIZE, signal);
-}
-
-export async function getStorefrontRow(
-  params: URLSearchParams,
-  signal: AbortSignal,
-): Promise<GridRow | null> {
-  return source.fetchRow(params.get("key") ?? "", signal);
+  return toStorefrontPage(
+    await sqlPaginate(
+      executeReaderSql,
+      STOREFRONT_PAGINATION,
+      toRowsInput(query),
+    ),
+  );
 }

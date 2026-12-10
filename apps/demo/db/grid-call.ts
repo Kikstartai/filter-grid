@@ -5,7 +5,9 @@ import {
   type Problem,
 } from "@kikstart/filter-grid";
 import {
-  createSqlSource,
+  sqlCount,
+  sqlGroups,
+  sqlPaginate,
   type SqlExecutor,
   type SqlGridDef,
 } from "../src/lib/grid-sql";
@@ -24,16 +26,18 @@ export async function callGrid(
   const query = timeZone
     ? toLiteralQuery(def, decoded, new Date(), timeZone)
     : decoded;
-  const functions = createSqlSource(def, execute);
+  const config = { grid: def, relation: def.relation };
   const signal = new AbortController().signal;
   const calls: Record<string, () => Promise<unknown> | unknown> = {
     "": () =>
-      functions.rows(
+      sqlPaginate(
+        execute,
+        config,
         { ...query, limit: Number(params.get("limit") ?? 50) },
         signal,
       ),
-    "/count": () => functions.count?.(query, signal),
-    "/groups": () => functions.groups?.(query, signal),
+    "/count": () => sqlCount(execute, config, query, signal),
+    "/groups": () => sqlGroups(execute, config, query, signal),
   };
   const run = calls[name];
   if (!run) {

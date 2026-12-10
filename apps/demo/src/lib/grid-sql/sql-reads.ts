@@ -1,16 +1,10 @@
 import {
-  DEFAULT_EDIT_LIMIT,
   getField,
-  getReorderField,
   isCombineOr,
   listAllTransitions,
-  normalizeCellEdits,
-  normalizeMoveWrites,
   SourceError,
   toGroupsResult,
-  type CellEdit,
   type FieldOption,
-  type GridFunctions,
   type GridRow,
   type GroupsResult,
   type LaneCount,
@@ -20,10 +14,8 @@ import {
   type OptionSearch,
   type PageResult,
   type QueryState,
-  type MoveWrite,
-  type SaveEditsResult,
+  type RowsInput,
   type TotalResult,
-  validateGridDef,
 } from "@kikstart/filter-grid";
 import {
   buildGroupsQuery,
@@ -35,17 +27,18 @@ import {
   buildTotalsQuery,
   selectOptions,
   toBucketValue,
+  toDatabaseProblem,
   toLaneCounts,
   toLanePages,
   toPageResult,
-  toDatabaseProblem,
   toTotalResults,
+  type GridPagination,
 } from "@/lib/grid-query";
 
 import {
   buildCountSql,
-  printGroupSql,
   groupLaneRows,
+  printGroupSql,
   printLaneCountsSql,
   printLaneRowsSql,
   printOptionsSql,
@@ -53,18 +46,10 @@ import {
   printRowsSql,
   printTotalsSql,
   sumColumn,
-  type SqlLookup,
   type SqlQuery,
 } from "./sql";
 import type { SqlGridDef } from "./sql-def";
-import { buildEditSql, readEditResult, type EditResultRow } from "./sql-edits";
-import {
-  buildMoveSql,
-  buildTransitionsSql,
-  readMoveResult,
-  type MoveResultRow,
-} from "./sql-moves";
-import type { SqlAuthorize, SqlTransitions, SqlWrite } from "./sql-write";
+import { buildTransitionsSql } from "./sql-moves";
 
 export type SqlExecutor = <T extends object>(
   sql: SqlQuery,
@@ -72,6 +57,27 @@ export type SqlExecutor = <T extends object>(
 ) => Promise<T[]>;
 
 type SummedRow = Record<string, string | number | null>;
+
+interface GroupRow extends SummedRow {
+  value: string | null;
+  count: number;
+}
+
+export function toSqlDef(config: GridPagination): SqlGridDef {
+  return { ...config.grid, relation: config.relation };
+}
+
+export async function runSql<T extends object>(
+  execute: SqlExecutor,
+  sql: SqlQuery,
+  signal?: AbortSignal,
+): Promise<T[]> {
+  try {
+    return await execute<T>(sql, signal);
+  } catch (error) {
+    throw toDatabaseProblem(error, signal?.aborted ?? false) ?? error;
+  }
+}
 
 function readSums(sums: string[], row: SummedRow): Record<string, number> {
   return Object.fromEntries(
@@ -83,87 +89,67 @@ function readLabel(value: string | number | null | undefined): string | null {
   return value === undefined || value === null ? null : String(value);
 }
 
-export async function listGridPage(
-  def: SqlGridDef,
+export async function sqlPaginate(
   execute: SqlExecutor,
-  query: QueryState,
-  limit: number,
+  config: GridPagination,
+  { limit, ...query }: RowsInput,
   signal?: AbortSignal,
 ): Promise<PageResult> {
-  const read = buildRowsQuery(def, query, limit);
-  const rows = await execute<GridRow>(
-    printRowsSql(def, read, isCombineOr(query)),
+  const def = toSqlDef(config);
+  const asked = buildRowsQuery(def, query, limit);
+  const rows = await runSql<GridRow>(
+    execute,
+    printRowsSql(def, asked, isCombineOr(query)),
     signal,
   );
-  return toPageResult(def, query, read, rows);
+  return toPageResult(def, query, asked, rows);
 }
 
-export async function getGridRow(
-  def: SqlGridDef,
+export async function sqlRow(
   execute: SqlExecutor,
+  config: GridPagination,
   key: string,
   signal?: AbortSignal,
 ): Promise<GridRow | null> {
-  const [row] = await execute<GridRow>(
+  const def = toSqlDef(config);
+  const [row] = await runSql<GridRow>(
+    execute,
     printRowSql(def, buildRowQuery(def, key)),
     signal,
   );
   return row ?? null;
 }
 
-export async function getGridCount(
-  def: SqlGridDef,
+export async function sqlCount(
   execute: SqlExecutor,
+  config: GridPagination,
   query: QueryState,
   signal?: AbortSignal,
 ): Promise<number> {
-  const [row] = await execute<{ count: number }>(
-    buildCountSql(def, query),
+  const [row] = await runSql<{ count: number }>(
+    execute,
+    buildCountSql(toSqlDef(config), query),
     signal,
   );
   return Number(row.count);
 }
 
-export async function listLaneCounts(
-  def: SqlGridDef,
+export async function sqlTotals(
   execute: SqlExecutor,
-  query: QueryState,
-  lanes: string[],
-  signal?: AbortSignal,
-): Promise<LaneCount[]> {
-  const counted = buildLaneCountsQuery(def, query, lanes);
-  const rows = await execute<{ lane: string; count: number }>(
-    printLaneCountsSql(def, counted),
-    signal,
-  );
-  return toLaneCounts(
-    counted,
-    new Map(rows.map((row) => [String(row.lane), Number(row.count)])),
-  );
-}
-
-export async function listLaneRows(
-  def: SqlGridDef,
-  execute: SqlExecutor,
-  { lanes, limit, ...query }: LaneRowsInput,
-  signal?: AbortSignal,
-): Promise<LanePage[]> {
-  const read = buildLaneRowsQuery(def, query, lanes, limit);
-  const rows = await execute<GridRow>(printLaneRowsSql(def, read), signal);
-  return toLanePages(def, query, read, groupLaneRows(rows));
-}
-
-export async function listGridTotals(
-  def: SqlGridDef,
-  execute: SqlExecutor,
+  config: GridPagination,
   query: QueryState,
   signal?: AbortSignal,
 ): Promise<TotalResult[]> {
+  const def = toSqlDef(config);
   const totalled = buildTotalsQuery(def, query);
   if (totalled.sums.length === 0) {
     return [];
   }
-  const [row] = await execute<SummedRow>(printTotalsSql(def, totalled), signal);
+  const [row] = await runSql<SummedRow>(
+    execute,
+    printTotalsSql(def, totalled),
+    signal,
+  );
   return toTotalResults(
     totalled,
     readSums(totalled.sums, row),
@@ -171,19 +157,19 @@ export async function listGridTotals(
   );
 }
 
-interface GroupRow extends SummedRow {
-  value: string | null;
-  count: number;
-}
-
-export async function listGridGroups(
-  def: SqlGridDef,
+export async function sqlGroups(
   execute: SqlExecutor,
+  config: GridPagination,
   query: QueryState,
   signal?: AbortSignal,
 ): Promise<GroupsResult> {
+  const def = toSqlDef(config);
   const grouped = buildGroupsQuery(def, query);
-  const rows = await execute<GroupRow>(printGroupSql(def, grouped), signal);
+  const rows = await runSql<GroupRow>(
+    execute,
+    printGroupSql(def, grouped),
+    signal,
+  );
   return toGroupsResult(
     grouped,
     getField(def, grouped.by.field),
@@ -197,20 +183,57 @@ export async function listGridGroups(
   );
 }
 
-export async function listGridOptions(
-  def: SqlGridDef,
+export async function sqlLaneCounts(
   execute: SqlExecutor,
+  config: GridPagination,
+  { lanes, ...query }: LaneCountsInput,
+  signal?: AbortSignal,
+): Promise<LaneCount[]> {
+  const def = toSqlDef(config);
+  const counted = buildLaneCountsQuery(def, query, lanes);
+  const rows = await runSql<{ lane: string; count: number }>(
+    execute,
+    printLaneCountsSql(def, counted),
+    signal,
+  );
+  return toLaneCounts(
+    counted,
+    new Map(rows.map((row) => [String(row.lane), Number(row.count)])),
+  );
+}
+
+export async function sqlLanes(
+  execute: SqlExecutor,
+  config: GridPagination,
+  { lanes, limit, ...query }: LaneRowsInput,
+  signal?: AbortSignal,
+): Promise<LanePage[]> {
+  const def = toSqlDef(config);
+  const paged = buildLaneRowsQuery(def, query, lanes, limit);
+  const rows = await runSql<GridRow>(
+    execute,
+    printLaneRowsSql(def, paged),
+    signal,
+  );
+  return toLanePages(def, query, paged, groupLaneRows(rows));
+}
+
+export async function sqlOptions(
+  execute: SqlExecutor,
+  config: GridPagination,
   field: string,
   search: OptionSearch,
-  lookups: Record<string, SqlLookup>,
   signal?: AbortSignal,
 ): Promise<FieldOption[]> {
+  const def = toSqlDef(config);
   const asked = buildOptionsQuery(def, field, search);
   if (asked.fixed) {
     return selectOptions(asked, asked.fixed);
   }
+  const lookups = config.lookups ?? {};
   const lookup = Object.hasOwn(lookups, field) ? lookups[field] : null;
-  const rows = await execute<FieldOption>(
+  const rows = await runSql<FieldOption>(
+    execute,
     printOptionsSql(def, asked, lookup),
     signal,
   );
@@ -220,143 +243,21 @@ export async function listGridOptions(
   }));
 }
 
-export interface SqlEditOptions {
-  fields: string[];
-  transitions?: SqlTransitions;
-  authorize?: SqlAuthorize;
-  editLimit?: number;
-}
-
-export interface SqlSourceOptions {
-  edit?: SqlEditOptions;
-  lookups?: Record<string, SqlLookup>;
-}
-
-function withDatabaseProblem(execute: SqlExecutor): SqlExecutor {
-  return async <T extends object>(sql: SqlQuery, signal?: AbortSignal) => {
-    try {
-      return await execute<T>(sql, signal);
-    } catch (error) {
-      throw toDatabaseProblem(error, signal?.aborted ?? false) ?? error;
-    }
-  };
-}
-
-async function listSqlTransitions(
-  def: SqlGridDef,
+export async function sqlTransitions(
   execute: SqlExecutor,
-  edit: SqlEditOptions,
-  signal: AbortSignal,
+  config: GridPagination,
+  signal?: AbortSignal,
 ): Promise<[string, string][]> {
-  if (!edit.transitions) {
-    return listAllTransitions(def);
+  if (config.grid.laneField === undefined) {
+    throw new SourceError("unsupported", { feature: "transitions" });
   }
-  const rows = await execute<{ from: string; to: string }>(
-    buildTransitionsSql(edit.transitions),
+  if (!config.transitions) {
+    return listAllTransitions(config.grid);
+  }
+  const rows = await runSql<{ from: string; to: string }>(
+    execute,
+    buildTransitionsSql(config.transitions),
     signal,
   );
   return rows.map((row) => [String(row.from), String(row.to)]);
-}
-
-// Every write, a save or a move, passes the application's one authorize hook once core has read its list, so a lane change is authorized alike whether it is an edit or a move.
-async function authorizeWrite(
-  edit: SqlEditOptions,
-  write: SqlWrite,
-): Promise<void> {
-  const refused = (await edit.authorize?.(write)) ?? null;
-  if (refused) {
-    throw new SourceError(refused.code, refused.params);
-  }
-}
-
-async function writeSqlMove(
-  def: SqlGridDef,
-  execute: SqlExecutor,
-  edit: SqlEditOptions,
-  given: MoveWrite[],
-): Promise<GridRow[]> {
-  const writes = normalizeMoveWrites(def, given);
-  await authorizeWrite(edit, { type: "move", writes });
-  const [result] = await execute<MoveResultRow>(
-    buildMoveSql(def, writes, edit.transitions ?? null),
-  );
-  return readMoveResult(result);
-}
-
-async function saveSqlEdits(
-  def: SqlGridDef,
-  execute: SqlExecutor,
-  edit: SqlEditOptions,
-  given: CellEdit[],
-): Promise<SaveEditsResult> {
-  const editLimit = edit.editLimit ?? DEFAULT_EDIT_LIMIT;
-  const edits = normalizeCellEdits(def, given, { editLimit });
-  if (edits.length === 0) {
-    return { saved: true, rows: [] };
-  }
-  await authorizeWrite(edit, { type: "edits", edits });
-  const [result] = await execute<EditResultRow>(
-    buildEditSql(def, edits, {
-      fields: edit.fields,
-      transitions: edit.transitions ?? null,
-      editLimit,
-    }),
-  );
-  return readEditResult(result);
-}
-
-// The application's executor runs each statement; the grid's functions read through it and never write, unless the application passes edit.
-export function createSqlSource(
-  def: SqlGridDef,
-  given: SqlExecutor,
-  { edit, lookups = {} }: SqlSourceOptions = {},
-): GridFunctions {
-  const problem = validateGridDef(def);
-  if (problem) {
-    throw new SourceError(problem.code, problem.params);
-  }
-  const execute = withDatabaseProblem(given);
-  const hasTotals = (def.totalFields ?? []).length > 0;
-  return {
-    rows: ({ limit, ...query }, signal) =>
-      listGridPage(def, execute, query, limit, signal),
-    row: (key, signal) => getGridRow(def, execute, key, signal),
-    count: (query, signal) => getGridCount(def, execute, query, signal),
-    ...(def.laneField !== undefined
-      ? {
-          laneCounts: (
-            { lanes, ...query }: LaneCountsInput,
-            signal: AbortSignal,
-          ) => listLaneCounts(def, execute, query, lanes, signal),
-          laneRows: (input: LaneRowsInput, signal: AbortSignal) =>
-            listLaneRows(def, execute, input, signal),
-        }
-      : {}),
-    ...(hasTotals
-      ? {
-          totals: (query, signal) =>
-            listGridTotals(def, execute, query, signal),
-        }
-      : {}),
-    options: (field, search, signal) =>
-      listGridOptions(def, execute, field, search, lookups, signal),
-    groups: (query, signal) => listGridGroups(def, execute, query, signal),
-    ...(edit
-      ? { saveEdits: (edits) => saveSqlEdits(def, execute, edit, edits) }
-      : {}),
-    ...(edit && def.laneField !== undefined
-      ? {
-          changeLane: (writes: MoveWrite[]) =>
-            writeSqlMove(def, execute, edit, writes),
-          transitions: (signal: AbortSignal) =>
-            listSqlTransitions(def, execute, edit, signal),
-        }
-      : {}),
-    ...(edit && getReorderField(def) !== null
-      ? {
-          reorderRow: (writes: MoveWrite[]) =>
-            writeSqlMove(def, execute, edit, writes),
-        }
-      : {}),
-  };
 }

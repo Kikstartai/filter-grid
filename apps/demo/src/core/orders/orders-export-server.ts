@@ -5,18 +5,20 @@ import {
   decodeQuery,
   encodeCsv,
   getField,
-  isProblem,
   listExportFields,
   listGridCapabilities,
   SourceError,
   validateUserQuery,
 } from "@kikstart/filter-grid";
 import { PAGE_LIMIT_MAX } from "@/lib/grid-query";
-import { createSqlSource, type SqlExecutor } from "@/lib/grid-sql";
+import { sqlPaginate, type SqlExecutor } from "@/lib/grid-sql";
 
 import { answerGridProblem } from "@/lib/grid-route";
 
-import { ORDERS_SERVER_DEF } from "./orders-server-def";
+import {
+  ORDERS_SERVER_DEF,
+  ORDERS_SERVER_PAGINATION,
+} from "./orders-server-def";
 
 export const ORDERS_EXPORT_LIMIT = PAGE_LIMIT_MAX;
 
@@ -40,13 +42,12 @@ async function exportOrdersCsv(
     throw new SourceError("unknown_field", { field: stray ?? "columns" });
   }
   const fields = listExportFields(ORDERS_SERVER_DEF, columns);
-  const page = await createSqlSource(ORDERS_SERVER_DEF, execute).rows(
+  const page = await sqlPaginate(
+    execute,
+    ORDERS_SERVER_PAGINATION,
     { ...query, cursor: null, limit: ORDERS_EXPORT_LIMIT },
     signal,
   );
-  if (isProblem(page)) {
-    throw new SourceError(page.code, page.params);
-  }
   if (page.nextCursor !== null) {
     throw new SourceError("export_too_large", { limit: ORDERS_EXPORT_LIMIT });
   }

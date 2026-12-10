@@ -7,20 +7,20 @@ import {
   type SaveEditsResult,
 } from "@kikstart/filter-grid";
 
+import type { GridPagination } from "@/lib/grid-query";
+
 import { recordingExecutor, TEST_DEF } from "./sql-def.fixture";
 import type { SqlGridDef } from "./sql-def";
 import { buildEditSql } from "./sql-edits";
-import {
-  createSqlSource,
-  type SqlEditOptions,
-  type SqlExecutor,
-} from "./sql-source";
+import type { SqlExecutor } from "./sql-reads";
+import { sqlMoveRows, sqlSaveEdits, type SqlEditRules } from "./sql-writes";
 import type { SqlWrite } from "./sql-write";
 import type { SqlQuery } from "./sql";
 
 const A = "018f4b5e-0000-7000-8000-000000000001";
 const DEF: SqlGridDef = { ...TEST_DEF, reorderField: "position" };
-const EDIT: SqlEditOptions = {
+const CONFIG: GridPagination = { grid: DEF, relation: DEF.relation };
+const EDIT: SqlEditRules = {
   fields: ["name", "note", "total", "status", "id", "position"],
 };
 const TRANSITIONS = {
@@ -33,17 +33,12 @@ function edit(id: string, field: string, value: unknown, expected: unknown) {
   return { id, field, value, expected } as CellEdit;
 }
 
-interface Saver {
-  sent: SqlQuery[];
-  save: (edits: unknown) => Promise<SaveEditsResult>;
-}
-
-function createSaver(answer: object, options: SqlEditOptions = EDIT): Saver {
-  const { execute, sent } = recordingExecutor([answer]);
-  const { saveEdits } = createSqlSource(DEF, execute, { edit: options });
-  const save = async (edits: unknown) =>
-    (await saveEdits?.(edits as CellEdit[])) as SaveEditsResult;
-  return { sent, save };
+function save(
+  execute: SqlExecutor,
+  edits: unknown,
+  rules: SqlEditRules = EDIT,
+): Promise<SaveEditsResult> {
+  return sqlSaveEdits(execute, CONFIG, edits as CellEdit[], rules);
 }
 
 const WRITTEN_ROW = { id: A, name: "Hello" };
@@ -56,26 +51,36 @@ const WRITTEN = {
 
 describe("saveEdits", () => {
   test("a list core refuses is refused before any SQL, by core's list checks", async () => {
-    const { sent, save } = createSaver(WRITTEN, { ...EDIT, editLimit: 1 });
-    await expect(save({ not: "a list" })).rejects.toMatchObject({
+    const { execute, sent } = recordingExecutor([WRITTEN]);
+    const limited = { ...EDIT, editLimit: 1 };
+    await expect(
+      save(execute, { not: "a list" }, limited),
+    ).rejects.toMatchObject({
       code: "invalid_value",
       params: { field: "edits" },
     });
     await expect(
-      save([edit(A, "name", "a", "b"), edit(A, "note", "a", "b")]),
+      save(
+        execute,
+        [edit(A, "name", "a", "b"), edit(A, "note", "a", "b")],
+        limited,
+      ),
     ).rejects.toMatchObject({ code: "too_many_edits", params: { max: 1 } });
-    await expect(save([edit("seven", "name", "a", "b")])).rejects.toMatchObject(
-      { code: "invalid_value", params: { field: "id" } },
-    );
-    await expect(save([edit(A, "name", "a\u0000", "b")])).rejects.toMatchObject(
-      { code: "invalid_value", params: { field: "edits" } },
-    );
+    await expect(
+      save(execute, [edit("seven", "name", "a", "b")], limited),
+    ).rejects.toMatchObject({ code: "invalid_value", params: { field: "id" } });
+    await expect(
+      save(execute, [edit(A, "name", "a\u0000", "b")], limited),
+    ).rejects.toMatchObject({
+      code: "invalid_value",
+      params: { field: "edits" },
+    });
     expect(sent).toHaveLength(0);
   });
 
   test("no edits is a save that touches nothing", async () => {
-    const { sent, save } = createSaver(WRITTEN);
-    expect(await save([])).toEqual({ saved: true, rows: [] });
+    const { execute, sent } = recordingExecutor([WRITTEN]);
+    expect(await save(execute, [])).toEqual({ saved: true, rows: [] });
     expect(sent).toHaveLength(0);
   });
 
@@ -86,23 +91,31 @@ describe("saveEdits", () => {
       sent.push({ text: "", values: [] });
       return [];
     };
-    const source = createSqlSource(DEF, execute, {
-      edit: {
+    const authorize = (write: SqlWrite) => {
+      seen.push(write);
+      return { code: "not_yours", params: {} };
+    };
+    await expect(
+      save(execute, [edit(A.toUpperCase(), "name", "x", "y")], {
         ...EDIT,
-        authorize: (write) => {
-          seen.push(write);
-          return { code: "not_yours", params: {} };
-        },
-      },
-    });
-    await expect(
-      source.saveEdits?.([edit(A.toUpperCase(), "name", "x", "y")]),
+        authorize,
+      }),
     ).rejects.toMatchObject({ code: "not_yours" });
     await expect(
-      source.changeLane?.([{ id: A, expected: 1, rank: 1, lane: "done" }]),
+      sqlMoveRows(
+        execute,
+        CONFIG,
+        [{ id: A, expected: 1, rank: 1, lane: "done" }],
+        authorize,
+      ),
     ).rejects.toMatchObject({ code: "not_yours" });
     await expect(
-      source.reorderRow?.([{ id: A, expected: 1, rank: 2 }]),
+      sqlMoveRows(
+        execute,
+        CONFIG,
+        [{ id: A, expected: 1, rank: 2 }],
+        authorize,
+      ),
     ).rejects.toMatchObject({ code: "not_yours" });
     expect(seen).toEqual([
       { type: "edits", edits: [edit(A, "name", "x", "y")] },

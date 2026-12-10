@@ -28,20 +28,22 @@ import {
   buildCountQuery,
   buildRowsQuery,
   escapeLike,
+  type GridPagination,
   type ReadCondition,
 } from "@/lib/grid-query";
 import { CONFORMANCE_DEF } from "@/lib/grid-conformance";
 
 import { selectColumns } from "./postgrest";
-import {
-  createPostgrestSource,
-  type PostgrestClient,
-  type PostgrestFilterBuilder,
-} from "./postgrest-source";
+import type {
+  PostgrestClient,
+  PostgrestFilterBuilder,
+} from "./data-api-client";
+import { dataApiCount, dataApiPaginate } from "./data-api-reads";
 
 const DEF = CONFORMANCE_DEF;
 const RANK = DEF.reorderField as string;
 const RELATION = "conformance";
+const CONFIG: GridPagination = { grid: DEF, relation: RELATION };
 const PAGE_SIZE = 3;
 const CAPABILITIES = listGridCapabilities(DEF);
 const signal = new AbortController().signal;
@@ -536,16 +538,22 @@ async function readTwoPages(
   rows: GridRow[],
 ): Promise<{ requests: Request[]; cursor: string | null }> {
   const { client, requests } = createRecordingClient(rows);
-  const functions = createPostgrestSource(DEF, client, { relation: RELATION });
-  const first = await functions.rows({ ...query, limit: PAGE_SIZE }, signal);
+  const first = await dataApiPaginate(
+    client,
+    CONFIG,
+    { ...query, limit: PAGE_SIZE },
+    signal,
+  );
   if (isProblem(first)) {
     throw new Error(first.code);
   }
-  await functions.rows(
+  await dataApiPaginate(
+    client,
+    CONFIG,
     { ...query, cursor: first.nextCursor, limit: PAGE_SIZE },
     signal,
   );
-  await functions.count?.(query, signal);
+  await dataApiCount(client, CONFIG, query, signal);
   return { requests, cursor: first.nextCursor };
 }
 
@@ -599,11 +607,13 @@ describe("every read the PostgREST source builds for a random query", () => {
     await fc.assert(
       fc.asyncProperty(arbitraryQuery, arbitraryRows, async (query, rows) => {
         const { client, requests } = createRecordingClient(rows);
-        const functions = createPostgrestSource(DEF, client, {
-          relation: RELATION,
-        });
         const read = Promise.resolve(
-          functions.rows({ ...query, limit: PAGE_SIZE }, signal),
+          dataApiPaginate(
+            client,
+            CONFIG,
+            { ...query, limit: PAGE_SIZE },
+            signal,
+          ),
         );
         if (hasStar(buildCountQuery(DEF, query).where)) {
           const refused = await read.then(

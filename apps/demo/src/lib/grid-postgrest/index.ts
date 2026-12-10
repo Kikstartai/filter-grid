@@ -1,5 +1,4 @@
 export {
-  createPostgrestSource,
   type PostgrestClient,
   type PostgrestCount,
   type PostgrestError,
@@ -7,9 +6,19 @@ export {
   type PostgrestQueryBuilder,
   type PostgrestReferenced,
   type PostgrestResponse,
-  type PostgrestSourceOptions,
-  type PostgrestTransitions,
-} from "./postgrest-source";
+} from "./data-api-client";
+export {
+  dataApiCount,
+  dataApiGroups,
+  dataApiLaneCounts,
+  dataApiLanes,
+  dataApiOptions,
+  dataApiPaginate,
+  dataApiRow,
+  dataApiTotals,
+  dataApiTransitions,
+} from "./data-api-reads";
+export { dataApiMoveRows, dataApiSaveEdits } from "./data-api-writes";
 export {
   printLaneRowsRead,
   printOptionsRead,

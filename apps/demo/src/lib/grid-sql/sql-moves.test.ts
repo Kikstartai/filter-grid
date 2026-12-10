@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { MOVE_CHECKS, SourceError } from "@kikstart/filter-grid";
+import type { GridPagination } from "@/lib/grid-query";
 
 import { recordingExecutor, TEST_DEF } from "./sql-def.fixture";
 import {
@@ -8,11 +9,13 @@ import {
   printMoveFunctionSql,
   type MoveResultRow,
 } from "./sql-moves";
-import { createSqlSource, type SqlExecutor } from "./sql-source";
+import { sqlTransitions } from "./sql-reads";
+import { sqlMoveRows } from "./sql-writes";
 
 const A = "018f4b5e-0000-7000-8000-000000000001";
 const B = "018f4b5e-0000-7000-8000-000000000002";
 const DEF = { ...TEST_DEF, reorderField: "position" };
+const CONFIG: GridPagination = { grid: DEF, relation: DEF.relation };
 const TRANSITIONS = { relation: "steps", from: "from_status", to: "to_status" };
 const DONE: MoveResultRow = { code: null, params: null, rows: [{ id: A }] };
 const WRITES = [
@@ -30,12 +33,6 @@ function refusalOf(run: () => unknown): { code: string; params: unknown } {
     throw error;
   }
   throw new Error("no refusal");
-}
-
-function createMover(answer: MoveResultRow) {
-  const { execute, sent } = recordingExecutor([answer]);
-  const source = createSqlSource(DEF, execute, { edit: { fields: [] } });
-  return { sent, source };
 }
 
 describe("board moves in SQL", () => {
@@ -121,33 +118,27 @@ describe("board moves in SQL", () => {
     expect(sql).toContain("END\n$function1$;");
   });
 
-  test("the source lights up moves under edit, sends the list core read and refuses with the statement's answer", async () => {
-    const { sent, source } = createMover(DONE);
+  test("a move sends the list core read, transitions default to the lane field's options, and a refusal is the statement's answer", async () => {
+    const { execute, sent } = recordingExecutor([DONE]);
     const given = [{ id: A.toUpperCase(), expected: 1, rank: 1, lane: "done" }];
-    expect(await source.changeLane?.(given)).toEqual([{ id: A }]);
+    expect(await sqlMoveRows(execute, CONFIG, given)).toEqual([{ id: A }]);
     expect(sent[0].values).toEqual([
       JSON.stringify([{ id: A, expected: 1, rank: 1, lane: "done" }]),
     ]);
-    expect(await source.transitions?.(new AbortController().signal)).toEqual([
+    expect(
+      await sqlTransitions(execute, CONFIG, new AbortController().signal),
+    ).toEqual([
       ["open", "done"],
       ["done", "open"],
     ]);
-    const refused = createMover({
-      code: "move_conflict",
-      params: {},
-      rows: null,
-    });
-    await expect(refused.source.reorderRow?.(WRITES)).rejects.toMatchObject({
+    const refused = recordingExecutor([
+      { code: "move_conflict", params: {}, rows: null },
+    ]);
+    await expect(
+      sqlMoveRows(refused.execute, CONFIG, WRITES),
+    ).rejects.toMatchObject({
       code: "move_conflict",
     });
     expect(refused.sent).toHaveLength(1);
-  });
-
-  test("without edit the source offers no moves", () => {
-    const execute: SqlExecutor = async () => [];
-    const source = createSqlSource(DEF, execute);
-    expect(source.changeLane).toBeUndefined();
-    expect(source.reorderRow).toBeUndefined();
-    expect(source.transitions).toBeUndefined();
   });
 });

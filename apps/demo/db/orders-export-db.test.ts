@@ -10,13 +10,16 @@ import {
 } from "@kikstart/filter-grid";
 import { createMemorySource } from "@kikstart/filter-grid/memory";
 import {
-  createSqlSource,
+  sqlPaginate,
   type SqlExecutor,
   type SqlQuery,
 } from "../src/lib/grid-sql";
 
 import { answerOrdersExport } from "../src/core/orders/orders-export-server";
-import { ORDERS_SERVER_DEF } from "../src/core/orders/orders-server-def";
+import {
+  ORDERS_SERVER_DEF,
+  ORDERS_SERVER_PAGINATION,
+} from "../src/core/orders/orders-server-def";
 import { executeReaderSql } from "../src/lib/pg-executor";
 
 const calls: SqlQuery[] = [];
@@ -86,7 +89,9 @@ describe("GET /api/orders/export", () => {
         anyOf("channel", "phone", "api"),
       ],
     };
-    const held = await createSqlSource(ORDERS_SERVER_DEF, execute).rows(
+    const held = await sqlPaginate(
+      execute,
+      ORDERS_SERVER_PAGINATION,
       { ...wider, limit: 1000 },
       signal,
     );

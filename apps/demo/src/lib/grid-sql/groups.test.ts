@@ -7,12 +7,15 @@ import {
 } from "@kikstart/filter-grid";
 import { describe, expect, test } from "bun:test";
 
+import type { GridPagination } from "@/lib/grid-query";
+
 import { TEST_DEF, offerAll, recordingExecutor } from "./sql-def.fixture";
-import { createSqlSource, listGridGroups } from "./sql-source";
+import { sqlGroups } from "./sql-reads";
 import { buildGroupSql } from "./sql";
 import type { SqlGridDef } from "./sql-def";
 
 const BASE = defaultQuery(TEST_DEF);
+const CONFIG: GridPagination = { grid: TEST_DEF, relation: TEST_DEF.relation };
 
 describe("buildGroupSql", () => {
   test("a lookup field also reads its label", () => {
@@ -54,7 +57,7 @@ describe("live group headers", () => {
       ],
       group: ["region"],
     };
-    const result = await listGridGroups(TEST_DEF, execute, query);
+    const result = await sqlGroups(execute, CONFIG, query);
     expect(sent).toHaveLength(1);
     expect(result).toEqual({
       groups: [
@@ -82,7 +85,7 @@ describe("live group headers", () => {
         count: 1,
       })),
     );
-    const result = await listGridGroups(TEST_DEF, execute, {
+    const result = await sqlGroups(execute, CONFIG, {
       ...BASE,
       group: ["name"],
     });
@@ -95,7 +98,7 @@ describe("live group headers", () => {
       { value: null, count: 3 },
       { value: "gift", count: 1 },
     ]);
-    const result = await listGridGroups(TEST_DEF, execute, {
+    const result = await sqlGroups(execute, CONFIG, {
       ...BASE,
       group: ["note"],
     });
@@ -111,12 +114,18 @@ describe("the source's groups", () => {
 
   test("answers the headers and refuses a query with no group", async () => {
     const { execute } = recordingExecutor(() => [{ value: "open", count: 1 }]);
-    const { groups } = createSqlSource(TEST_DEF, execute);
-    const result = await groups?.({ ...BASE, group: ["status"] }, signal);
+    const result = await sqlGroups(
+      execute,
+      CONFIG,
+      { ...BASE, group: ["status"] },
+      signal,
+    );
     expect(result).toMatchObject({
       groups: [{ value: "open", count: 1 }],
       truncated: false,
     });
-    await expect(groups?.(BASE, signal)).rejects.toThrow(SourceError);
+    await expect(sqlGroups(execute, CONFIG, BASE, signal)).rejects.toThrow(
+      SourceError,
+    );
   });
 });

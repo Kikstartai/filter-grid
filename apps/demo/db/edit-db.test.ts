@@ -8,7 +8,8 @@ import {
   type GridValue,
 } from "@kikstart/filter-grid";
 import {
-  createSqlSource,
+  sqlSaveEdits,
+  type SqlExecutor,
   type SqlGridDef,
   type SqlQuery,
 } from "../src/lib/grid-sql";
@@ -46,24 +47,18 @@ function edit(id: string, field: string, value: unknown, expected: unknown) {
 
 const sent: SqlQuery[] = [];
 
-const { saveEdits } = createSqlSource(
-  PROBE,
-  async <T extends object>(sql: SqlQuery) => {
-    sent.push(sql);
-    const { rows } = await client.query(sql.text, sql.values);
-    return rows as T[];
-  },
-  { edit: { fields: PROBE.fields.map((field) => field.key) } },
-);
+const PROBE_PAGINATION = { grid: PROBE, relation: PROBE.relation };
+
+const execute: SqlExecutor = async <T extends object>(sql: SqlQuery) => {
+  sent.push(sql);
+  const { rows } = await client.query(sql.text, sql.values);
+  return rows as T[];
+};
 
 async function save(edits: CellEdit[]) {
-  if (!saveEdits) {
-    throw new Error("the probe source offers no saveEdits");
-  }
-  const result = await saveEdits(edits);
-  if (!("saved" in result)) {
-    throw new Error(result.code);
-  }
+  const result = await sqlSaveEdits(execute, PROBE_PAGINATION, edits, {
+    fields: PROBE.fields.map((field) => field.key),
+  });
   return {
     rows: result.saved ? result.rows : ([] as GridRow[]),
     failures: result.saved ? [] : result.failures,

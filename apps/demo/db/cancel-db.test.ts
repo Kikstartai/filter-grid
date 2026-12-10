@@ -4,7 +4,7 @@ import { Client, type Pool } from "pg";
 import { defaultQuery } from "@kikstart/filter-grid";
 import { QUERY_CANCELED } from "../src/lib/grid-query";
 import {
-  createSqlSource,
+  sqlPaginate,
   type SqlExecutor,
   type SqlGridDef,
 } from "../src/lib/grid-sql";
@@ -142,9 +142,15 @@ const SLEEPY_DEF: SqlGridDef = {
   defaultSort: [{ field: "id", direction: "asc" }],
 };
 
+const SLEEPY_PAGINATION = { grid: SLEEPY_DEF, relation: SLEEPY_DEF.relation };
+
 function readSleepy(execute: SqlExecutor, signal: AbortSignal) {
-  const { rows } = createSqlSource(SLEEPY_DEF, execute);
-  return rows({ ...defaultQuery(SLEEPY_DEF), limit: 10 }, signal);
+  return sqlPaginate(
+    execute,
+    SLEEPY_PAGINATION,
+    { ...defaultQuery(SLEEPY_DEF), limit: 10 },
+    signal,
+  );
 }
 
 describe("the grid's statement timeout", () => {

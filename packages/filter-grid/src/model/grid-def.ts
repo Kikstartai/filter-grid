@@ -62,6 +62,17 @@ export interface BaseFieldDef {
   wrap?: boolean;
   render?: FieldRender;
   tones?: Record<string, FieldTone>;
+  expression?: string;
+}
+
+export interface CalculatedFieldDef extends BaseFieldDef {
+  expression: string;
+}
+
+export function isCalculatedField(
+  field: BaseFieldDef,
+): field is CalculatedFieldDef {
+  return field.expression !== undefined;
 }
 
 export const FILTER_CONTROLS = [
@@ -177,9 +188,11 @@ export function getReorderField(def: BaseGridDef): BaseFieldDef | null {
   return { key, label: key, type: "decimal", hidden: true };
 }
 
+// A calculated field is worked out in the browser from the row, so no source reads, matches or sorts it.
 export function listReadFields(def: BaseGridDef): BaseFieldDef[] {
+  const stored = def.fields.filter((field) => !isCalculatedField(field));
   const reorder = getReorderField(def);
-  return reorder ? [...def.fields, reorder] : def.fields;
+  return reorder ? [...stored, reorder] : stored;
 }
 
 export function isManualOrderField(def: BaseGridDef, key: string): boolean {

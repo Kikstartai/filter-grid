@@ -100,6 +100,7 @@ export {
   toZoneStart,
 } from "./model/time-zone.ts";
 export { validateGridDef } from "./model/grid-def-validate.ts";
+export { getFieldValue } from "./model/expression.ts";
 export {
   DEFAULT_MAX_VALUES,
   FIELD_RENDERS,
@@ -126,11 +127,13 @@ export {
   listTotalFields,
   getReorderField,
   listReadFields,
+  isCalculatedField,
   listPanelSections,
   getSortField,
   isManualOrderField,
   resolveMaxValues,
   type BaseFieldDef,
+  type CalculatedFieldDef,
   type FieldLookup,
   type FieldOption,
   type FieldRender,

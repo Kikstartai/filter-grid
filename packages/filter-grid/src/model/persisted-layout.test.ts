@@ -313,7 +313,7 @@ describe("the layout named in the address, before the first paint", () => {
     parts: [],
     url: {
       layoutName: "layout",
-      defaultLayout: "table",
+      defaultDisplay: "table",
       renderedLayout: "table",
       layouts: ["table", "list", "board"],
       fixedBoardOrder: true,
@@ -346,7 +346,7 @@ describe("the layout named in the address, before the first paint", () => {
     expect(runScript(planFor(), {}, "?layout=gallery")).toEqual({});
     expect(
       runScript(
-        planFor({ defaultLayout: "board", renderedLayout: "board" }),
+        planFor({ defaultDisplay: "board", renderedLayout: "board" }),
         {},
         "?layout=board",
       ),

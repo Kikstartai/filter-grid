@@ -1,5 +1,5 @@
 import type { BaseFieldDef } from "./grid-def.ts";
-import type { GridLayout } from "./query-store.ts";
+import type { GridDisplay } from "./query-store.ts";
 import type { ColumnState } from "./saved-views.ts";
 
 export type LayoutField = Pick<
@@ -24,9 +24,9 @@ export type LayoutPart = "columns" | "sidebar" | "row-panel";
 
 export interface LayoutUrl {
   layoutName: string;
-  defaultLayout: GridLayout;
-  renderedLayout: GridLayout;
-  layouts: readonly GridLayout[];
+  defaultDisplay: GridDisplay;
+  renderedLayout: GridDisplay;
+  layouts: readonly GridDisplay[];
   fixedBoardOrder: boolean;
 }
 
@@ -318,7 +318,7 @@ export function createPersistedLayout() {
     }
     const value = new URLSearchParams(search).get(url.layoutName);
     const layout =
-      url.layouts.find((item) => item === value) ?? url.defaultLayout;
+      url.layouts.find((item) => item === value) ?? url.defaultDisplay;
     if (layout === url.renderedLayout) {
       return {};
     }

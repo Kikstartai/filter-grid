@@ -57,7 +57,7 @@ describe("the layout named in the address", () => {
         def={TEST_GRID_DEF}
         rows={TEST_ROWS}
         urlPrefix="a"
-        defaultLayout="list"
+        defaultDisplay="list"
         columnPersistence={NO_STORE}
         sidebarPersistence={NO_STORE}
         rowPanelPersistence={NO_STORE}
@@ -69,7 +69,7 @@ describe("the layout named in the address", () => {
     expect(plan.parts).toEqual([]);
     expect(plan.url).toMatchObject({
       layoutName: "a.layout",
-      defaultLayout: "list",
+      defaultDisplay: "list",
       layouts: ["table", "list", "board"],
     });
   });
@@ -85,7 +85,7 @@ describe("the layout named in the address", () => {
       </FilterGridProvider>,
     );
     expect(readPlan(html).url).toMatchObject({
-      defaultLayout: "table",
+      defaultDisplay: "table",
       renderedLayout: "list",
     });
   });

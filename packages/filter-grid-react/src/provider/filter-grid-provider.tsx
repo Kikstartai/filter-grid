@@ -35,11 +35,11 @@ import {
   type QueryScope,
   type ViewPersistence,
   type BaseGridDef,
-  type GridLayout,
+  type GridDisplay,
   type LayoutPart,
   type LayoutUrl,
-  getLayoutUrlName,
-  GRID_LAYOUTS,
+  getDisplayUrlName,
+  GRID_DISPLAYS,
   isBoardOrderFixed,
   PERSISTED_LAYOUT,
 } from "@kikstart/filter-grid";
@@ -74,7 +74,7 @@ import {
 } from "./saved-view-actions.ts";
 import { ignoreFailure } from "../ui/ignore-failure.ts";
 import {
-  normalizeLayout,
+  normalizeDisplay,
   normalizeQueryString,
   readUrlState,
 } from "@kikstart/filter-grid";
@@ -88,7 +88,7 @@ interface GridProviderProps {
   def: BaseGridDef;
   scope?: QueryScope;
   pageSize?: number;
-  defaultLayout?: GridLayout;
+  defaultDisplay?: GridDisplay;
   editable?: string[];
   editLimit?: number;
   timeZone?: string;
@@ -140,22 +140,22 @@ function createGridStores(
   editable: string[],
 ): FilterGridState {
   const { def } = props;
-  const defaultLayout = normalizeLayout(props.defaultLayout);
+  const defaultDisplay = normalizeDisplay(props.defaultDisplay);
   const initial = readUrlState(
     def,
     source.capabilities,
     queryString,
-    defaultLayout,
+    defaultDisplay,
   );
   const query = createQueryStore(
     def,
     source.capabilities,
     initial.query,
-    initial.layout,
+    initial.display,
     initial.edit,
     completeRequired(props, source),
     editable.length > 0,
-    defaultLayout,
+    defaultDisplay,
     initial.row,
   );
   const { layoutStorageKey } = PERSISTED_LAYOUT;
@@ -220,7 +220,7 @@ function createGridActions(
     dispatch: query.dispatch,
     loadMore: rows.loadMore,
     retryMore: rows.retry,
-    setLayout: query.setLayout,
+    setDisplay: query.setDisplay,
     endSearchRun: query.endSearchRun,
     setEdit: query.setEdit,
     rememberLabel: label.remember,
@@ -339,10 +339,10 @@ function createLayoutUrl({ value }: GridSession): LayoutUrl {
   const { def, source, urlPrefix } = value.meta;
   const { query } = value.state;
   return {
-    layoutName: getLayoutUrlName(urlPrefix),
-    defaultLayout: query.defaultLayout,
-    renderedLayout: query.getLayout(),
-    layouts: GRID_LAYOUTS,
+    layoutName: getDisplayUrlName(urlPrefix),
+    defaultDisplay: query.defaultDisplay,
+    renderedLayout: query.getDisplay(),
+    layouts: GRID_DISPLAYS,
     fixedBoardOrder: isBoardOrderFixed(def, query.getQuery(), source),
   };
 }

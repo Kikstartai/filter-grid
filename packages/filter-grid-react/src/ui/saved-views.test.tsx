@@ -73,7 +73,7 @@ describe("SavedViews with preset views", () => {
     columns.setColumns(
       patchColumn(columns.getColumns(), "total", { width: 300, pinned: true }),
     );
-    value.actions.setLayout("list");
+    value.actions.setDisplay("list");
     expect(renderTrigger(value)).not.toContain("data-view-modified");
     value.actions.dispatch({
       type: "setFilter",

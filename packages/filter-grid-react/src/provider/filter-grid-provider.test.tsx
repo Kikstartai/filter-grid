@@ -27,7 +27,7 @@ import {
   type FilterGridState,
   type FilterGridActions,
 } from "./filter-grid-context.tsx";
-import { useGridLayout, useQueryState } from "./filter-grid-hooks.ts";
+import { useGridDisplay, useQueryState } from "./filter-grid-hooks.ts";
 import { useValueFormat } from "../ui/messages.tsx";
 import {
   FilterGridProvider,
@@ -59,7 +59,7 @@ function regionAnyOf(values: string[]): Filter {
 
 function Readout() {
   const query = useQueryState();
-  const layout = useGridLayout();
+  const layout = useGridDisplay();
   return <output>{JSON.stringify({ query, layout })}</output>;
 }
 
@@ -137,7 +137,7 @@ describe("the URL parsers", () => {
         ],
         sort: [{ field: "total", direction: "asc" as const }],
       },
-      layout: "list" as const,
+      display: "list" as const,
       edit: false,
       row: "7",
     };
@@ -232,7 +232,7 @@ describe("the default layout", () => {
       <FilterGridProvider
         def={DEF}
         rows={TEST_ROWS}
-        defaultLayout="list"
+        defaultDisplay="list"
         queryString={queryString}
         columnPersistence={NO_PERSISTENCE}
       >
@@ -243,8 +243,8 @@ describe("the default layout", () => {
   }
 
   test("with no layout in the URL the grid opens on the default, and the URL still wins", () => {
-    expect(captureDefault().query.getLayout()).toBe("list");
-    expect(captureDefault("layout=table").query.getLayout()).toBe("table");
+    expect(captureDefault().query.getDisplay()).toBe("list");
+    expect(captureDefault("layout=table").query.getDisplay()).toBe("table");
   });
 
   test("a saved view keeps its layout whatever the default", () => {
@@ -317,10 +317,10 @@ describe("two grids on one page", () => {
     const first = connectGrid(url, "a");
     const second = connectGrid(url, "b");
     first.store.dispatch({ type: "setSearch", value: "acme" });
-    first.store.setLayout("board");
+    first.store.setDisplay("board");
     second.sync.navigate(toQueryString(CAPABILITIES, url, "b"));
     expect(second.store.getQuery()).toEqual(BASE);
-    expect(second.store.getLayout()).toBe("table");
+    expect(second.store.getDisplay()).toBe("table");
     second.store.dispatch({ type: "setFilter", filter: statusAnyOf(["done"]) });
     first.sync.navigate(toQueryString(CAPABILITIES, url, "a"));
     expect(first.store.getQuery()).toEqual({ ...BASE, search: "acme" });

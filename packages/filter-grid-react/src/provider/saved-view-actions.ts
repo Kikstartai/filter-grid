@@ -45,7 +45,7 @@ function getMatchingPresetView(query: QueryStore): AppliedView | null {
     query.def,
     query.capabilities,
     encodeView(query),
-    query.getLayout(),
+    query.getDisplay(),
   );
   return preset ? { type: "preset", id: preset.id } : null;
 }
@@ -96,7 +96,7 @@ function validateName(
 }
 
 function applyQueryString(query: QueryStore, queryString: string): void {
-  const { query: nextQuery, layout } = readUrlState(
+  const { query: nextQuery, display: layout } = readUrlState(
     query.def,
     query.capabilities,
     queryString,
@@ -159,7 +159,7 @@ export function createSavedViewActions(
           query.def,
           query.capabilities,
           preset,
-          query.getLayout(),
+          query.getDisplay(),
         ),
       );
       views.setApplied({ type: "preset", id });

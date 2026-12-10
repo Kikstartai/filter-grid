@@ -5,12 +5,12 @@ import {
   type QueryKey,
 } from "./query-url.ts";
 import {
-  DEFAULT_LAYOUT,
-  EDIT_LAYOUT,
+  DEFAULT_DISPLAY,
+  EDIT_DISPLAY,
   normalizeEdit,
-  normalizeLayout,
+  normalizeDisplay,
   normalizeQuery,
-  type GridLayout,
+  type GridDisplay,
   type QueryStore,
 } from "./query-store.ts";
 import type { DataSourceCapabilities } from "./capabilities.ts";
@@ -26,7 +26,7 @@ export type UrlValues = Record<string, string | string[] | null>;
 
 export interface UrlState {
   query: QueryState;
-  layout: GridLayout;
+  display: GridDisplay;
   edit: boolean;
   row: string | null;
 }
@@ -39,7 +39,7 @@ function urlName(key: QueryKey, prefix: string): string {
   return prefix ? `${prefix}.${key.name}` : key.name;
 }
 
-export function getLayoutUrlName(prefix: string): string {
+export function getDisplayUrlName(prefix: string): string {
   return urlName(LAYOUT_KEY, prefix);
 }
 
@@ -101,18 +101,18 @@ export function readUrlState(
   def: BaseGridDef,
   capabilities: DataSourceCapabilities,
   queryString: string,
-  defaultLayout: GridLayout = DEFAULT_LAYOUT,
+  defaultDisplay: GridDisplay = DEFAULT_DISPLAY,
 ): UrlState {
   const params = new URLSearchParams(queryString);
   const edit = params.get(EDIT_KEY.name) === EDIT_ON;
-  // An edit link that names no layout opens the one layout Edit mode runs on, whatever the default.
-  const layout = normalizeLayout(
+  // An edit link that names no view opens the one view Edit mode runs on, whatever the default.
+  const display = normalizeDisplay(
     params.get(LAYOUT_KEY.name),
-    edit ? EDIT_LAYOUT : defaultLayout,
+    edit ? EDIT_DISPLAY : defaultDisplay,
   );
   const query = normalizeQuery(def, capabilities, decodeQuery(def, params));
   const row = params.get(ROW_KEY.name) || null;
-  return normalizeEdit({ query, layout, edit, row });
+  return normalizeEdit({ query, display, edit, row });
 }
 
 export function toUrlValues(
@@ -120,11 +120,11 @@ export function toUrlValues(
   capabilities: DataSourceCapabilities,
   state: UrlState,
   prefix = "",
-  defaultLayout: GridLayout = DEFAULT_LAYOUT,
+  defaultDisplay: GridDisplay = DEFAULT_DISPLAY,
 ): UrlValues {
   const params = encodeQuery(def, state.query);
-  if (state.layout !== defaultLayout) {
-    params.set(LAYOUT_KEY.name, state.layout);
+  if (state.display !== defaultDisplay) {
+    params.set(LAYOUT_KEY.name, state.display);
   }
   if (state.edit) {
     params.set(EDIT_KEY.name, EDIT_ON);
@@ -144,35 +144,35 @@ export function encodeUrlState(
   def: BaseGridDef,
   capabilities: DataSourceCapabilities,
   state: UrlState,
-  defaultLayout: GridLayout = DEFAULT_LAYOUT,
+  defaultDisplay: GridDisplay = DEFAULT_DISPLAY,
 ): string {
   return toQueryString(
     capabilities,
-    toUrlValues(def, capabilities, state, "", defaultLayout),
+    toUrlValues(def, capabilities, state, "", defaultDisplay),
   );
 }
 
 export function readStoreState(query: QueryStore): UrlState {
   return {
     query: query.getQuery(),
-    layout: query.getLayout(),
+    display: query.getDisplay(),
     edit: query.getEdit(),
     row: query.getOpenRow(),
   };
 }
 
-// What a saved view holds: the query and the layout, never Edit mode or the open row, against the fixed default so a view keeps its layout when the application's default changes.
+// What a saved view holds: the query and the display, never Edit mode or the open row, against the fixed default so a view keeps its display when the application's default changes.
 export function encodeViewState(
   def: BaseGridDef,
   capabilities: DataSourceCapabilities,
   query: QueryState,
-  layout: GridLayout,
+  display: GridDisplay,
 ): string {
   return encodeUrlState(
     def,
     capabilities,
-    { query, layout, edit: false, row: null },
-    DEFAULT_LAYOUT,
+    { query, display, edit: false, row: null },
+    DEFAULT_DISPLAY,
   );
 }
 
@@ -181,7 +181,7 @@ export function encodeView(query: QueryStore): string {
     query.def,
     query.capabilities,
     query.getQuery(),
-    query.getLayout(),
+    query.getDisplay(),
   );
 }
 
@@ -195,7 +195,7 @@ export function toStoreUrlValues(
     query.capabilities,
     state,
     prefix,
-    query.defaultLayout,
+    query.defaultDisplay,
   );
 }
 

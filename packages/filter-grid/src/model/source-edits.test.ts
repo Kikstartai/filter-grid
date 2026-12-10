@@ -212,7 +212,7 @@ describe("edit mode on the query store", () => {
     expect(store.getEdit()).toBe(true);
     expect(store.getHistoryWrite()).toBe("push");
     store.setEdit(false);
-    store.setLayout("list");
+    store.setDisplay("list");
     store.setEdit(true);
     expect(store.getEdit()).toBe(false);
     expect(createStore("list", true).getEdit()).toBe(false);
@@ -264,17 +264,17 @@ describe("edit mode on the query store", () => {
 
   test("edit availability: no fields or another layout is unavailable, a grouped table is grouped", () => {
     expect(
-      resolveEditAvailability({ query: BASE, layout: "table" }, true),
+      resolveEditAvailability({ query: BASE, display: "table" }, true),
     ).toBe("available");
     expect(
-      resolveEditAvailability({ query: BASE, layout: "table" }, false),
+      resolveEditAvailability({ query: BASE, display: "table" }, false),
     ).toBe("unavailable");
     expect(
-      resolveEditAvailability({ query: BASE, layout: "board" }, true),
+      resolveEditAvailability({ query: BASE, display: "board" }, true),
     ).toBe("unavailable");
     expect(
       resolveEditAvailability(
-        { query: { ...BASE, group: ["status"] }, layout: "table" },
+        { query: { ...BASE, group: ["status"] }, display: "table" },
         true,
       ),
     ).toBe("grouped");
@@ -304,10 +304,10 @@ describe("edit mode on the query store", () => {
       heard += 1;
     });
     store.dispatch({ type: "setSearch", value: "abc" });
-    store.setLayout("list");
+    store.setDisplay("list");
     expect(heard).toBe(0);
     expect(store.getQuery().search).toBeNull();
-    expect(store.getLayout()).toBe("table");
+    expect(store.getDisplay()).toBe("table");
     store.replace({ ...BASE, search: "abc" }, "table", "replace", false);
     expect(store.getQuery().search).toBe("abc");
     expect(store.getEdit()).toBe(false);

@@ -986,11 +986,11 @@ describe("a refusal after rows were shown", () => {
   });
 });
 
-describe("the layout switch's onLayoutChange", () => {
+describe("the layout switch's onDisplayChange", () => {
   const LAYOUTS = [
-    { layout: "table" as const, label: "Table" },
-    { layout: "list" as const, label: "List" },
-    { layout: "board" as const, label: "Board" },
+    { display: "table" as const, label: "Table" },
+    { display: "list" as const, label: "List" },
+    { display: "board" as const, label: "Board" },
   ];
 
   function runPick(fixture: GridFixture, layout: string) {
@@ -999,15 +999,15 @@ describe("the layout switch's onLayoutChange", () => {
     const control = renderShallow(
       <LayoutSwitch
         layouts={LAYOUTS}
-        onLayoutChange={(next) => calls.push(next)}
+        onDisplayChange={(next) => calls.push(next)}
       />,
       value,
     );
     (control.props.onValueChange as (next: string | null) => void)(layout);
-    return { calls, layout: value.state.query.getLayout() };
+    return { calls, layout: value.state.query.getDisplay() };
   }
 
-  test("picking a layout sets it and calls onLayoutChange once with it", () => {
+  test("picking a layout sets it and calls onDisplayChange once with it", () => {
     expect(runPick({}, "list")).toEqual({ calls: ["list"], layout: "list" });
   });
 
@@ -1030,15 +1030,15 @@ describe("the layout switch's onLayoutChange", () => {
     renderShallow(
       <LayoutSwitch
         layouts={LAYOUTS}
-        onLayoutChange={(next) => calls.push(next)}
+        onDisplayChange={(next) => calls.push(next)}
       />,
       value,
     );
     const { query } = value.state;
-    query.setLayout("board");
+    query.setDisplay("board");
     query.replace(query.getQuery(), "list");
-    value.actions.setLayout("table");
-    expect(query.getLayout()).toBe("table");
+    value.actions.setDisplay("table");
+    expect(query.getDisplay()).toBe("table");
     expect(calls).toEqual([]);
   });
 });

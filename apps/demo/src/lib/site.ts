@@ -6,9 +6,9 @@ export const PACKAGE_NAME = "@kikstart/filter-grid";
 export const INSTALL_LINE = `npm install ${PACKAGE_NAME} ${PACKAGE_NAME}-react @ui-sdk/core@beta @ui-sdk/react@beta`;
 
 export const LAYOUTS: LayoutOption[] = [
-  { layout: "table", label: "Table" },
-  { layout: "list", label: "List" },
-  { layout: "board", label: "Board" },
+  { display: "table", label: "Table" },
+  { display: "list", label: "List" },
+  { display: "board", label: "Board" },
 ];
 
 interface DemoLink {

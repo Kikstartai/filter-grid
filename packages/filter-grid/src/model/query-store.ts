@@ -11,31 +11,31 @@ import { sameJson } from "./load.ts";
 import { normalizeOpenRowKey } from "./open-row.ts";
 import { createStore } from "./store.ts";
 
-export type GridLayout = "table" | "list" | "board";
+export type GridDisplay = "table" | "list" | "board";
 
 export type HistoryWrite = "push" | "replace";
 
 export type LastWrite = "search" | "other";
 
-export const GRID_LAYOUTS: readonly GridLayout[] = ["table", "list", "board"];
+export const GRID_DISPLAYS: readonly GridDisplay[] = ["table", "list", "board"];
 
-export const DEFAULT_LAYOUT: GridLayout = "table";
+export const DEFAULT_DISPLAY: GridDisplay = "table";
 
-export const EDIT_LAYOUT: GridLayout = "table";
+export const EDIT_DISPLAY: GridDisplay = "table";
 
-export function normalizeLayout(
+export function normalizeDisplay(
   value: string | null | undefined,
-  fallback: GridLayout = DEFAULT_LAYOUT,
-): GridLayout {
-  return GRID_LAYOUTS.find((item) => item === value) ?? fallback;
+  fallback: GridDisplay = DEFAULT_DISPLAY,
+): GridDisplay {
+  return GRID_DISPLAYS.find((item) => item === value) ?? fallback;
 }
 
 export interface QueryStore {
   def: BaseGridDef;
   capabilities: DataSourceCapabilities;
-  defaultLayout: GridLayout;
+  defaultDisplay: GridDisplay;
   getQuery: () => QueryState;
-  getLayout: () => GridLayout;
+  getDisplay: () => GridDisplay;
   getHistoryWrite: () => HistoryWrite;
   getEdit: () => boolean;
   setEdit: (edit: boolean) => void;
@@ -43,11 +43,11 @@ export interface QueryStore {
   setOpenRow: (row: string | null, historyWrite?: HistoryWrite) => void;
   subscribe: (listener: () => void) => () => void;
   dispatch: (action: QueryAction) => void;
-  setLayout: (layout: GridLayout, historyWrite?: HistoryWrite) => void;
+  setDisplay: (display: GridDisplay, historyWrite?: HistoryWrite) => void;
   endSearchRun: () => void;
   replace: (
     query: QueryState,
-    layout?: GridLayout,
+    display?: GridDisplay,
     historyWrite?: HistoryWrite,
     edit?: boolean,
     row?: string | null,
@@ -86,17 +86,17 @@ interface QueryStoreState extends EditModeState {
 
 export interface EditModeState {
   query: QueryState;
-  layout: GridLayout;
+  display: GridDisplay;
   edit: boolean;
 }
 
 export type EditAvailability = "unavailable" | "grouped" | "available";
 
 export function resolveEditAvailability(
-  state: Pick<EditModeState, "query" | "layout">,
+  state: Pick<EditModeState, "query" | "display">,
   editable: boolean,
 ): EditAvailability {
-  if (!editable || state.layout !== EDIT_LAYOUT) {
+  if (!editable || state.display !== EDIT_DISPLAY) {
     return "unavailable";
   }
   return state.query.group.length > 0 ? "grouped" : "available";
@@ -134,11 +134,11 @@ export function createQueryStore(
   def: BaseGridDef,
   capabilities: DataSourceCapabilities,
   initial: QueryState,
-  initialLayout: GridLayout = DEFAULT_LAYOUT,
+  initialDisplay: GridDisplay = DEFAULT_DISPLAY,
   initialEdit = false,
   complete: QueryCompletion = keepQuery,
   editable = true,
-  defaultLayout: GridLayout = DEFAULT_LAYOUT,
+  defaultDisplay: GridDisplay = DEFAULT_DISPLAY,
   initialRow: string | null = null,
 ): QueryStore {
   let lastWrite: LastWrite = "other";
@@ -151,7 +151,7 @@ export function createQueryStore(
     normalizeEdit(
       {
         query: complete(normalizeQuery(def, capabilities, initial)),
-        layout: initialLayout,
+        display: initialDisplay,
         historyWrite: "replace",
         edit: initialEdit,
         row: normalizeRow(initialRow),
@@ -168,7 +168,7 @@ export function createQueryStore(
     const next = normalizeEdit({ ...current, ...completed }, editable);
     const same =
       next.query === current.query &&
-      next.layout === current.layout &&
+      next.display === current.display &&
       next.edit === current.edit &&
       next.row === current.row;
     if (!same) {
@@ -178,9 +178,9 @@ export function createQueryStore(
   return {
     def,
     capabilities,
-    defaultLayout,
+    defaultDisplay,
     getQuery: () => store.get().query,
-    getLayout: () => store.get().layout,
+    getDisplay: () => store.get().display,
     getHistoryWrite: () => store.get().historyWrite,
     getEdit: () => store.get().edit,
     setEdit: (edit) => {
@@ -209,17 +209,17 @@ export function createQueryStore(
         change({ query: next, historyWrite });
       }
     },
-    setLayout: (layout, historyWrite = "push") => {
+    setDisplay: (display, historyWrite = "push") => {
       const current = store.get();
-      if (!current.edit && layout !== current.layout) {
+      if (!current.edit && display !== current.display) {
         endRun();
-        change({ layout, historyWrite });
+        change({ display, historyWrite });
       }
     },
     endSearchRun: endRun,
     replace: (
       next,
-      layout = store.get().layout,
+      display = store.get().display,
       historyWrite = "replace",
       edit = store.get().edit,
       row = store.get().row,
@@ -230,7 +230,7 @@ export function createQueryStore(
           store.get().query,
           normalizeQuery(def, capabilities, next),
         ),
-        layout,
+        display,
         historyWrite,
         edit,
         row: normalizeRow(row),

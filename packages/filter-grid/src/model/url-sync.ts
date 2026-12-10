@@ -20,7 +20,7 @@ export function createUrlSync(
   write: UrlWriter,
   prefix = "",
 ): UrlSync {
-  const { def, capabilities, defaultLayout } = query;
+  const { def, capabilities, defaultDisplay } = query;
   const encode = (values: UrlValues) =>
     toQueryString(capabilities, values, prefix);
   let known = encode(toStoreUrlValues(query, prefix));
@@ -39,8 +39,8 @@ export function createUrlSync(
       return query.subscribe(flush);
     },
     navigate: (next) => {
-      const state = readUrlState(def, capabilities, next, defaultLayout);
-      const target = encodeUrlState(def, capabilities, state, defaultLayout);
+      const state = readUrlState(def, capabilities, next, defaultDisplay);
+      const target = encodeUrlState(def, capabilities, state, defaultDisplay);
       if (target === known) {
         return false;
       }
@@ -50,7 +50,7 @@ export function createUrlSync(
       }
       query.replace(
         state.query,
-        state.layout,
+        state.display,
         "replace",
         state.edit,
         state.row,

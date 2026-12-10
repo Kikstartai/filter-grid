@@ -150,7 +150,7 @@ describe("saved view actions", () => {
     const id = state.views.getState().views[0].id;
     actions.dispatch({ type: "reset" });
     state.views.setApplied(null);
-    state.query.setLayout("table");
+    state.query.setDisplay("table");
     state.query.setEdit(true);
     expect(state.query.getEdit()).toBe(true);
     const before = encodeStore(state.query);

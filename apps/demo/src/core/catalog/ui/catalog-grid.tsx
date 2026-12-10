@@ -21,8 +21,8 @@ import {
 import { CatalogLayouts } from "./catalog-layouts";
 
 const CATALOG_LAYOUTS: LayoutOption[] = [
-  { layout: "table", label: "Table" },
-  { layout: "list", label: "List" },
+  { display: "table", label: "Table" },
+  { display: "list", label: "List" },
 ];
 
 export function CatalogGrid() {

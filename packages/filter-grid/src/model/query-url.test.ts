@@ -8,10 +8,10 @@ import { FILTER_OPS } from "./operators.ts";
 import { defaultQuery } from "./query-actions.ts";
 import type { QueryState } from "./query-state.ts";
 import {
-  GRID_LAYOUTS,
-  normalizeLayout,
+  GRID_DISPLAYS,
+  normalizeDisplay,
   normalizeQuery,
-  type GridLayout,
+  type GridDisplay,
 } from "./query-store.ts";
 import { decodeQuery, encodeQuery, listQueryKeys } from "./query-url.ts";
 import { validateQueryValues } from "./query-validate.ts";
@@ -163,36 +163,39 @@ describe("query url examples", () => {
 describe("layout default", () => {
   const query = defaultQuery(DEF);
 
-  function writeLayout(layout: GridLayout, defaultLayout: GridLayout): string {
+  function writeLayout(
+    layout: GridDisplay,
+    defaultDisplay: GridDisplay,
+  ): string {
     return encodeUrlState(
       DEF,
       CAPABILITIES,
-      { query, layout, edit: false, row: null },
-      defaultLayout,
+      { query, display: layout, edit: false, row: null },
+      defaultDisplay,
     );
   }
 
   test("with no layout in the url the default is the layout", () => {
-    for (const defaultLayout of GRID_LAYOUTS) {
-      expect(readUrlState(DEF, CAPABILITIES, "", defaultLayout).layout).toBe(
-        defaultLayout,
+    for (const defaultDisplay of GRID_DISPLAYS) {
+      expect(readUrlState(DEF, CAPABILITIES, "", defaultDisplay).display).toBe(
+        defaultDisplay,
       );
     }
-    expect(readUrlState(DEF, CAPABILITIES, "").layout).toBe("table");
+    expect(readUrlState(DEF, CAPABILITIES, "").display).toBe("table");
   });
 
   test("a valid layout in the url wins over the default, and an invalid one falls back to it", () => {
-    expect(readUrlState(DEF, CAPABILITIES, "layout=table", "list").layout).toBe(
-      "table",
-    );
-    expect(readUrlState(DEF, CAPABILITIES, "layout=grid", "list").layout).toBe(
+    expect(
+      readUrlState(DEF, CAPABILITIES, "layout=table", "list").display,
+    ).toBe("table");
+    expect(readUrlState(DEF, CAPABILITIES, "layout=grid", "list").display).toBe(
       "list",
     );
   });
 
   test("an edit link with no layout opens the table in Edit mode whatever the default", () => {
     const state = readUrlState(DEF, CAPABILITIES, "edit=1", "list");
-    expect(state).toMatchObject({ layout: "table", edit: true });
+    expect(state).toMatchObject({ display: "table", edit: true });
     expect(encodeUrlState(DEF, CAPABILITIES, state, "list")).toBe(
       "layout=table&edit=1",
     );
@@ -206,9 +209,9 @@ describe("layout default", () => {
   });
 
   test("a default the grid has no layout for falls back to table", () => {
-    expect(normalizeLayout("grid")).toBe("table");
-    expect(normalizeLayout(undefined)).toBe("table");
-    expect(normalizeLayout("list")).toBe("list");
+    expect(normalizeDisplay("grid")).toBe("table");
+    expect(normalizeDisplay(undefined)).toBe("table");
+    expect(normalizeDisplay("list")).toBe("list");
   });
 });
 
@@ -216,24 +219,24 @@ describe("query url properties", () => {
   test(
     "every layout survives the round trip under every default",
     () => {
-      const layout = fc.constantFrom(...GRID_LAYOUTS);
+      const layout = fc.constantFrom(...GRID_DISPLAYS);
       fc.assert(
         fc.property(
           arbitraryQuery,
           layout,
           layout,
-          (query, current, defaultLayout) => {
+          (query, current, defaultDisplay) => {
             const url = encodeUrlState(
               DEF,
               CAPABILITIES,
-              { query, layout: current, edit: false, row: null },
-              defaultLayout,
+              { query, display: current, edit: false, row: null },
+              defaultDisplay,
             );
             expect(new URLSearchParams(url).has("layout")).toBe(
-              current !== defaultLayout,
+              current !== defaultDisplay,
             );
             expect(
-              readUrlState(DEF, CAPABILITIES, url, defaultLayout).layout,
+              readUrlState(DEF, CAPABILITIES, url, defaultDisplay).display,
             ).toBe(current);
           },
         ),

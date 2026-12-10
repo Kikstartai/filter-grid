@@ -16,7 +16,7 @@ import {
   type PresetViewDef,
 } from "./preset-views.ts";
 import type { QueryState } from "./query-state.ts";
-import { GRID_LAYOUTS, type GridLayout } from "./query-store.ts";
+import { GRID_DISPLAYS, type GridDisplay } from "./query-store.ts";
 import {
   arbitraryQuery,
   FC_PARAMS,
@@ -39,7 +39,7 @@ describe("preset views", () => {
   test("a preset encodes to its query in the current layout, its sort falling back to the def's default", () => {
     const encoded = encodePresetView(DEF, CAPABILITIES, BIG, "board");
     const read = readUrlState(DEF, CAPABILITIES, encoded);
-    expect(read.layout).toBe("board");
+    expect(read.display).toBe("board");
     expect(read.query).toEqual({
       filters: BIG.filters ?? [],
       combine: "and",
@@ -52,9 +52,9 @@ describe("preset views", () => {
 
   test("a preset is modified by a query change and never by a layout change", () => {
     const query = toPresetQuery(DEF, CAPABILITIES, BIG);
-    const encode = (state: QueryState, layout: GridLayout) =>
+    const encode = (state: QueryState, layout: GridDisplay) =>
       encodeViewState(DEF, CAPABILITIES, state, layout);
-    for (const layout of GRID_LAYOUTS) {
+    for (const layout of GRID_DISPLAYS) {
       expect(
         isPresetModified(DEF, CAPABILITIES, BIG, encode(query, layout), layout),
       ).toBe(false);
@@ -127,8 +127,8 @@ describe("preset views", () => {
   const listFilterKeys = (query: QueryState): string[] =>
     query.filters.map((filter) => JSON.stringify(filter)).sort();
 
-  const arbitraryLayout: fc.Arbitrary<GridLayout> = fc.constantFrom(
-    ...GRID_LAYOUTS,
+  const arbitraryLayout: fc.Arbitrary<GridDisplay> = fc.constantFrom(
+    ...GRID_DISPLAYS,
   );
 
   test(
@@ -143,7 +143,7 @@ describe("preset views", () => {
             WIDE_CAPABILITIES,
             encodePresetView(def, WIDE_CAPABILITIES, preset, layout),
           );
-          expect(read.layout).toBe(layout);
+          expect(read.display).toBe(layout);
           expect(read.query).toEqual(
             toPresetQuery(def, WIDE_CAPABILITIES, preset),
           );

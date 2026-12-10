@@ -10,7 +10,7 @@ import type {
   RowStore,
   FieldOption,
   GridRow,
-  GridLayout,
+  GridDisplay,
   GroupStore,
   HistoryWrite,
   LabelStore,
@@ -54,7 +54,7 @@ export interface FilterGridActions {
   dispatch: (action: QueryAction) => void;
   loadMore: () => void;
   retryMore: () => void;
-  setLayout: (layout: GridLayout, historyWrite?: HistoryWrite) => void;
+  setDisplay: (layout: GridDisplay, historyWrite?: HistoryWrite) => void;
   endSearchRun: () => void;
   setEdit: (edit: boolean) => void;
   rememberLabel: (field: string, value: string, label: string) => void;

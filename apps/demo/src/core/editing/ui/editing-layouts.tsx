@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import type { GridRow } from "@kikstart/filter-grid";
-import { useGridLayout } from "@kikstart/filter-grid-react";
+import { useGridDisplay } from "@kikstart/filter-grid-react";
 import {
   EditableDataGrid,
   EditableRowPanel,
@@ -94,7 +94,7 @@ export function EditingLayouts() {
 }
 
 function EditingLayout() {
-  const layout = useGridLayout();
+  const layout = useGridDisplay();
   if (layout === "list") {
     return (
       <DemoCardList

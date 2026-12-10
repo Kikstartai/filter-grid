@@ -7,34 +7,34 @@ import {
 
 import type { CSSProperties } from "react";
 
-import type { GridLayout } from "@kikstart/filter-grid";
+import type { GridDisplay } from "@kikstart/filter-grid";
 
 import {
   useFilterGridActions,
   useFilterGridMeta,
   useFilterGridState,
 } from "../provider/filter-grid-context.tsx";
-import { useEditLock, useGridLayout } from "../provider/filter-grid-hooks.ts";
+import { useEditLock, useGridDisplay } from "../provider/filter-grid-hooks.ts";
 import { readGridVariable } from "./layout-paint.ts";
 import { useFormat } from "./messages.tsx";
 import { MountedIndicator } from "./mounted-indicator.tsx";
 
 export interface LayoutOption {
-  layout: GridLayout;
+  display: GridDisplay;
   label: string;
 }
 
 export interface LayoutSwitchProps {
   layouts: LayoutOption[];
-  onLayoutChange?: (layout: GridLayout) => void;
+  onDisplayChange?: (display: GridDisplay) => void;
 }
 
-export function LayoutSwitch({ layouts, onLayoutChange }: LayoutSwitchProps) {
+export function LayoutSwitch({ layouts, onDisplayChange }: LayoutSwitchProps) {
   const format = useFormat();
-  const { setLayout } = useFilterGridActions();
+  const { setDisplay } = useFilterGridActions();
   const { query } = useFilterGridState();
   const { def } = useFilterGridMeta();
-  const value = useGridLayout();
+  const value = useGridDisplay();
   const reason = useEditLock();
   const disabled = reason !== null;
   return (
@@ -51,24 +51,24 @@ export function LayoutSwitch({ layouts, onLayoutChange }: LayoutSwitchProps) {
       }}
       value={value}
       onValueChange={(next: string | null) => {
-        const option = layouts.find((item) => item.layout === next);
+        const option = layouts.find((item) => item.display === next);
         if (!option) {
           return;
         }
-        const previous = query.getLayout();
-        setLayout(option.layout);
-        if (query.getLayout() !== previous) {
-          onLayoutChange?.(option.layout);
+        const previous = query.getDisplay();
+        setDisplay(option.display);
+        if (query.getDisplay() !== previous) {
+          onDisplayChange?.(option.display);
         }
       }}
     >
       <MountedIndicator />
-      {layouts.map(({ layout, label }) => (
+      {layouts.map(({ display, label }) => (
         <SegmentedControlItem
-          key={layout}
-          value={layout}
-          data-layout={layout}
-          disabled={disabled && layout !== value}
+          key={display}
+          value={display}
+          data-layout={display}
+          disabled={disabled && display !== value}
         >
           {label}
         </SegmentedControlItem>

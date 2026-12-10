@@ -20,7 +20,7 @@ export {
   useLabelState,
   useFilterChips,
   useFeatures,
-  useGridLayout,
+  useGridDisplay,
   useAvailability,
   useAvailabilityState,
   useCapabilities,

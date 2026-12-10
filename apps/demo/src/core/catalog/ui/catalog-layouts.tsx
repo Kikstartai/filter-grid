@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { useGridLayout } from "@kikstart/filter-grid-react";
+import { useGridDisplay } from "@kikstart/filter-grid-react";
 import { CardList, DataGrid } from "@kikstart/filter-grid-react/ui";
 
 import { createDemoRowFeatures } from "@/lib/demo-row-features";
@@ -34,7 +34,7 @@ function CatalogCards() {
 }
 
 export function CatalogLayouts() {
-  const layout = useGridLayout();
+  const layout = useGridDisplay();
   if (layout === "list") {
     return <CatalogCards />;
   }

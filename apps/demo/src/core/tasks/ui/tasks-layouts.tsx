@@ -14,14 +14,18 @@ import { createDemoRowFeatures } from "@/lib/demo-row-features";
 import { TASK_TRANSITIONS, TASKS_GRID_DEF } from "../tasks-grid-def";
 import { TaskCard } from "./task-card";
 
-interface TaskLayoutProps {
-  def?: BaseGridDef;
+interface TaskCardListProps {
+  def: BaseGridDef;
   cells?: GridCells;
 }
 
-export function TaskCardList({ def = TASKS_GRID_DEF, cells }: TaskLayoutProps) {
+interface TaskBoardProps {
+  def: BaseGridDef;
+}
+
+export function TaskCardList({ def, cells }: TaskCardListProps) {
   const [note, setNote] = useState("");
-  const features = createDemoRowFeatures(TASKS_GRID_DEF, "title", setNote);
+  const features = createDemoRowFeatures(def, "title", setNote);
   return (
     <div className="demo-layout">
       <output className="grid-note" data-grid-note>
@@ -39,9 +43,9 @@ export function TaskCardList({ def = TASKS_GRID_DEF, cells }: TaskLayoutProps) {
   );
 }
 
-export function TaskBoard({ def = TASKS_GRID_DEF }: TaskLayoutProps) {
+export function TaskBoard({ def }: TaskBoardProps) {
   const [note, setNote] = useState("");
-  const features = createDemoRowFeatures(TASKS_GRID_DEF, "title", setNote);
+  const features = createDemoRowFeatures(def, "title", setNote);
   return (
     <div className="demo-layout">
       <output className="grid-note" data-grid-note>
@@ -62,10 +66,10 @@ export function TaskBoard({ def = TASKS_GRID_DEF }: TaskLayoutProps) {
 export function TasksLayouts() {
   const layout = useGridLayout();
   if (layout === "list") {
-    return <TaskCardList />;
+    return <TaskCardList def={TASKS_GRID_DEF} />;
   }
   if (layout === "board") {
-    return <TaskBoard />;
+    return <TaskBoard def={TASKS_GRID_DEF} />;
   }
   return <DemoGrid def={TASKS_GRID_DEF} labelField="title" rowNumbers />;
 }

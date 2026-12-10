@@ -21,7 +21,7 @@ import {
   type FilterGridState,
 } from "./filter-grid-context.tsx";
 import { StaticFilterGridProvider } from "./filter-grid-provider.tsx";
-import { matchAppliedView, readViewSnapshot } from "./saved-view-actions.ts";
+import { matchAppliedView, readViewSnapshot } from "@kikstart/filter-grid";
 import { encodeStore, readUrlState } from "@kikstart/filter-grid";
 import { createUrlSync } from "@kikstart/filter-grid";
 

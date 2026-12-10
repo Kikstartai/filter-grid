@@ -167,7 +167,10 @@ describe("the refusal the summaries read", () => {
     const query = createQueryStore(TEST_DEF, CAPABILITIES, BASE, "board");
     const rows = createRowStore(query, source, 500);
     const slot = createStore<BoardStore | null>(null);
-    const refusal = createRefusalStore(query, rows, slot);
+    const refusal = createRefusalStore(query, rows, {
+      get: slot.get,
+      watch: slot.subscribe,
+    });
     let heard = 0;
     refusal.subscribe(() => {
       heard += 1;
@@ -196,11 +199,11 @@ describe("the refusal the summaries read", () => {
       }),
       50,
     );
-    const refusal = createRefusalStore(
-      query,
-      rows,
-      createStore<BoardStore | null>(null),
-    );
+    const empty = createStore<BoardStore | null>(null);
+    const refusal = createRefusalStore(query, rows, {
+      get: empty.get,
+      watch: empty.subscribe,
+    });
     refusal.subscribe(never);
     await settle();
     expect(calls.pages).toBe(0);

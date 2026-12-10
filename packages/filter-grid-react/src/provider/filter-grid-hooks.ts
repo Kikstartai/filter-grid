@@ -1,7 +1,5 @@
 "use client";
 
-import { useEffect } from "react";
-
 import {
   explainUnavailable,
   isTargetAvailable,
@@ -17,9 +15,6 @@ import {
   resolveReorderState,
   type Problem,
   type BaseGridDef,
-  type BoardStore,
-  type GroupStore,
-  type Store,
   type CountState,
   type RowsState,
   type FilterChip,
@@ -191,26 +186,6 @@ export function useRowsState(): RowsState {
 export function useRowsRefused(): boolean {
   const { refusal } = useFilterGridState();
   return useStoreValue(refusal.subscribe, refusal.get);
-}
-
-function useSlot<T>(slot: Store<T | null>, value: T): void {
-  useEffect(() => {
-    slot.set(value);
-    return () => {
-      if (slot.get() === value) {
-        slot.set(null);
-      }
-    };
-  }, [slot, value]);
-}
-
-// The board hands its store to the provider while mounted, so the summaries read the board's refusal and never start the table's rows.
-export function useBoardSlot(board: BoardStore): void {
-  useSlot(useFilterGridState().board, board);
-}
-
-export function useGroupSlot(groups: GroupStore): void {
-  useSlot(useFilterGridState().groups, groups);
 }
 
 export function useCountState(): CountState {

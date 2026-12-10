@@ -6,7 +6,7 @@ import type { BaseGridDef } from "@kikstart/filter-grid";
 import type { PartialMessages } from "@kikstart/filter-grid/messages";
 import { FilterGridProvider } from "@kikstart/filter-grid-react";
 
-import { listTaskRows } from "../tasks/tasks-grid-def";
+import { listTaskRows, TASK_TRANSITIONS } from "../tasks/tasks-grid-def";
 import AF from "./af.json";
 import type { Language, LanguageCode } from "./languages";
 
@@ -49,6 +49,7 @@ export function LocalizedQueryProvider({
     <FilterGridProvider
       def={def}
       rows={rows}
+      transitions={TASK_TRANSITIONS}
       locale={language.locale}
       currency="USD"
       messages={MESSAGES[language.code]}

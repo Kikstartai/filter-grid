@@ -1,37 +1,36 @@
+import type { ColumnStore } from "./column-state.ts";
 import {
-  addSavedView,
   encodePresetView,
   getMatchingPreset,
-  getMatchingView,
   getPresetView,
-  getSavedView,
   isSameAppliedView,
   listPresetViews,
+  validatePresetName,
+  type AppliedView,
+} from "./preset-views.ts";
+import type { QueryStore } from "./query-store.ts";
+import type { SavedViewStore } from "./saved-view-store.ts";
+import {
+  addSavedView,
+  getMatchingView,
+  getSavedView,
   overwriteSavedView,
   removeSavedView,
   renameSavedView,
-  validatePresetName,
   validateViewName,
-  type AppliedView,
-  type QueryStore,
   type ViewNameProblem,
   type ViewSnapshot,
-} from "@kikstart/filter-grid";
+} from "./saved-views.ts";
+import { encodeView, readUrlState } from "./url-state.ts";
 
-import type { ColumnStore } from "@kikstart/filter-grid";
-import type { SavedViewStore } from "@kikstart/filter-grid";
-import type { FilterGridActions } from "./filter-grid-context.tsx";
-import { encodeView, readUrlState } from "@kikstart/filter-grid";
-
-export type SavedViewActions = Pick<
-  FilterGridActions,
-  | "saveView"
-  | "applyView"
-  | "applyPresetView"
-  | "renameView"
-  | "deleteView"
-  | "saveOverView"
->;
+export interface SavedViewActions {
+  saveView: (name: string) => Promise<ViewNameProblem | null>;
+  applyView: (id: string) => Promise<void>;
+  applyPresetView: (id: string) => Promise<void>;
+  renameView: (id: string, name: string) => Promise<ViewNameProblem | null>;
+  deleteView: (id: string) => Promise<void>;
+  saveOverView: (id: string) => Promise<void>;
+}
 
 export function readViewSnapshot(
   query: QueryStore,

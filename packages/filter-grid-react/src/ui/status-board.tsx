@@ -10,27 +10,24 @@ import {
 import { useEffect, useRef, useState } from "react";
 
 import {
-  createBoardStore,
   formatValue,
   getLaneField,
-  getLaneQueries,
   readRowKey,
   resolveKeyField,
   toProblem,
   formatCount,
   type BaseFieldDef,
+  type BoardStore,
   type GridRow,
-  type QueryState,
 } from "@kikstart/filter-grid";
 
 import {
   useFilterGridActions,
   useFilterGridMeta,
+  useFilterGridState,
 } from "../provider/filter-grid-context.tsx";
 import {
-  useBoardSlot,
   useFormatGridProblem,
-  useQueryState,
   useIsOpenRow,
   useRowOpener,
 } from "../provider/filter-grid-hooks.ts";
@@ -502,7 +499,6 @@ export function BoardColumns(props: BoardColumnsProps) {
 interface StatusBoardBaseProps extends RowFeatureProps {
   titleField: string;
   cells?: GridCells;
-  transitions?: [string, string][];
   selectionActions?: RowSelectionProps["selectionActions"];
 }
 
@@ -519,25 +515,20 @@ interface CustomStatusBoardProps extends StatusBoardBaseProps {
 export type StatusBoardProps = DefaultStatusBoardProps | CustomStatusBoardProps;
 
 type BoardLanesProps = StatusBoardProps & {
-  queries: Map<string, QueryState>;
+  boardStore: BoardStore;
 };
 
 function BoardLanes({
-  queries,
+  boardStore,
   titleField,
   detailFields,
-  transitions,
   ...features
 }: BoardLanesProps) {
-  const { def, source } = useFilterGridMeta();
+  const { def } = useFilterGridMeta();
   const { moveRow } = useFilterGridActions();
   const format = useFormat();
   const formatGridProblem = useFormatGridProblem();
   const view = useValueFormat();
-  const [boardStore] = useState(() =>
-    createBoardStore(def, source, queries, transitions ?? null),
-  );
-  useBoardSlot(boardStore);
   const state = useStoreValue(boardStore.subscribe, boardStore.getState);
   const [error, setError] = useState<string | null>(null);
   const laneField = getLaneField(def);
@@ -594,24 +585,17 @@ function BoardLanes({
 
 function StatusBoardContent(given: StatusBoardProps) {
   const props = { ...given, onRowOpen: useRowOpener(given.onRowOpen) };
-  const { def, source } = useFilterGridMeta();
+  const { board } = useFilterGridState();
   const format = useFormat();
-  const query = useQueryState();
-  const queries = getLaneQueries(def, query, source);
-  if (!queries) {
+  const entry = useStoreValue(board.subscribe, board.read);
+  if (!entry) {
     return (
       <p className="fg-notice" data-board-state="unavailable">
         {format("board-unavailable")}
       </p>
     );
   }
-  return (
-    <BoardLanes
-      key={JSON.stringify([...queries.values()])}
-      queries={queries}
-      {...props}
-    />
-  );
+  return <BoardLanes key={entry.key} boardStore={entry.store} {...props} />;
 }
 
 export function StatusBoard(props: StatusBoardProps) {

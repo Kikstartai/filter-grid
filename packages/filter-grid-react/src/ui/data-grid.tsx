@@ -27,8 +27,6 @@ import {
   normalizeOpenRowKey,
   BLANK_GROUP,
   canSelectMatching,
-  createGroupStore,
-  encodeQuery,
   formatCount,
   formatValue,
   getField,
@@ -48,6 +46,7 @@ import {
   type GroupLayout,
   type GroupMore,
   type GroupNode,
+  type GroupStore,
   type GroupStoreState,
   type Problem,
   type QueryState,
@@ -86,7 +85,6 @@ import {
   useEditLock,
   useExplain,
   useFormatGridProblem,
-  useGroupSlot,
   useShownOpenRowKey,
   useQueryState,
   useReorderAvailability,
@@ -2130,19 +2128,19 @@ function toGroupedRows(layout: GroupLayout, context: GroupFormat): GroupedRows {
   };
 }
 
-function GroupedRoot({ children, ...host }: DataGridRootProps) {
-  const { def, source } = useFilterGridMeta();
-  const query = useQueryState();
-  const [groupStore] = useState(() => createGroupStore(def, source, query));
-  useGroupSlot(groupStore);
-  const state = useStoreValue(groupStore.subscribe, groupStore.getState);
+interface GroupedRootProps extends DataGridRootProps {
+  store: GroupStore;
+}
+
+function GroupedRoot({ store, children, ...host }: GroupedRootProps) {
+  const state = useStoreValue(store.subscribe, store.getState);
   return (
     <GroupedModel
       {...host}
       state={state}
-      resetKey={groupStore}
-      onGroupToggle={groupStore.toggle}
-      onGroupLoadMore={groupStore.loadMore}
+      resetKey={store}
+      onGroupToggle={store.toggle}
+      onGroupLoadMore={store.loadMore}
     >
       {children}
     </GroupedModel>
@@ -2204,14 +2202,13 @@ export function GroupedModel({
 }
 
 function DataGridRoot({ children, ...host }: DataGridRootProps) {
-  const { def } = useFilterGridMeta();
-  const query = useQueryState();
-  if (query.group.length === 0) {
+  const { groups } = useFilterGridState();
+  const entry = useStoreValue(groups.subscribe, groups.read);
+  if (!entry) {
     return <FlatRoot {...host}>{children}</FlatRoot>;
   }
-  const key = encodeQuery(def, { ...query, cursor: null }).toString();
   return (
-    <GroupedRoot key={key} {...host}>
+    <GroupedRoot key={entry.key} store={entry.store} {...host}>
       {children}
     </GroupedRoot>
   );

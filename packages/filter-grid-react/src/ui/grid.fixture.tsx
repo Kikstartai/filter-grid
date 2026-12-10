@@ -3,8 +3,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import {
   createGridSource,
+  createSourceGridStores,
   NO_PERSISTENCE,
-  withScope,
   type BaseGridDef,
   type DataSource,
   type DataSourceCapabilities,
@@ -21,7 +21,6 @@ import {
   FilterGridContext,
   type FilterGridContextValue,
 } from "../provider/filter-grid-context.tsx";
-import { createGridValue } from "../provider/filter-grid-provider.tsx";
 import { TEST_GRID_DEF, TEST_ROWS } from "./fields.fixture.ts";
 import { GridLinkProvider, type GridLink } from "./grid-link.tsx";
 import { FormatProvider } from "./messages.tsx";
@@ -73,22 +72,14 @@ export function createFixtureValue(
   fixture: GridFixture = {},
 ): FilterGridContextValue {
   const def = fixture.def ?? TEST_GRID_DEF;
-  const source = withScope(
-    fixture.source ?? createMemoryDataSource(def, fixture.rows ?? TEST_ROWS),
-    {},
-  );
-  return createGridValue(
-    {
-      def,
-      rows: [],
-      editable: fixture.editable,
-      columnPersistence: NO_PERSISTENCE,
-      viewPersistence: fixture.viewPersistence ?? NO_PERSISTENCE,
-      children: null,
-    },
-    source,
-    fixture.queryString ?? "",
-  );
+  const source =
+    fixture.source ?? createMemoryDataSource(def, fixture.rows ?? TEST_ROWS);
+  return createSourceGridStores(def, source, {
+    queryString: fixture.queryString ?? "",
+    editable: fixture.editable,
+    columnPersistence: NO_PERSISTENCE,
+    viewPersistence: fixture.viewPersistence ?? NO_PERSISTENCE,
+  });
 }
 
 export function renderValue(

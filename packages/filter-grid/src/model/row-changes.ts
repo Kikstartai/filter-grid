@@ -5,15 +5,15 @@ import type { GroupStore } from "./groups.ts";
 import type { QueryStore } from "./query-store.ts";
 import { patchSavedRows, type RowStore } from "./row-store.ts";
 import type { SelectionStore } from "./selection.ts";
-import type { Store } from "./store.ts";
 import { reloadSummaries, type SummaryStores } from "./summary-stores.ts";
+import type { ViewSlot } from "./view-slot.ts";
 
 export interface RowChangeStores extends SummaryStores {
   query: QueryStore;
   rows: RowStore;
   selection: SelectionStore;
-  board: Store<BoardStore | null>;
-  groups: Store<GroupStore | null>;
+  board: Pick<ViewSlot<BoardStore>, "get">;
+  groups: Pick<ViewSlot<GroupStore>, "get">;
 }
 
 export interface RowChangeActions {

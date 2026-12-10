@@ -11,6 +11,29 @@ export {
 } from "./model/board.ts";
 export { createRefusalStore, type RefusalStore } from "./model/refusal.ts";
 export {
+  createGridStores,
+  createSourceGridStores,
+  type GridActions,
+  type GridMeta,
+  type GridState,
+  type GridStores,
+  type GridStoresOptions,
+  type SourceGridStoresOptions,
+} from "./model/grid-stores.ts";
+export {
+  createBoardSlot,
+  createGroupSlot,
+  createViewSlot,
+  type ViewEntry,
+  type ViewSlot,
+} from "./model/view-slot.ts";
+export {
+  createSavedViewActions,
+  matchAppliedView,
+  readViewSnapshot,
+  type SavedViewActions,
+} from "./model/saved-view-actions.ts";
+export {
   listFilterChips,
   type ChipValue,
   type CombineChip,

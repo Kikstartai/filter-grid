@@ -11,7 +11,7 @@ import { DemoCardList } from "@/lib/demo-card-list";
 import { DemoGrid } from "@/lib/demo-grid";
 import { createDemoRowFeatures } from "@/lib/demo-row-features";
 
-import { TASK_TRANSITIONS, TASKS_GRID_DEF } from "../tasks-grid-def";
+import { TASKS_GRID_DEF } from "../tasks-grid-def";
 import { TaskCard } from "./task-card";
 
 interface TaskLayoutsProps {
@@ -48,12 +48,7 @@ function TaskCards({ def, layout, onNote, cells }: TaskCardsProps) {
   }
   return (
     <CardDefProvider def={def}>
-      <StatusBoard
-        {...features}
-        titleField="title"
-        card={TaskCard}
-        transitions={TASK_TRANSITIONS}
-      />
+      <StatusBoard {...features} titleField="title" card={TaskCard} />
     </CardDefProvider>
   );
 }

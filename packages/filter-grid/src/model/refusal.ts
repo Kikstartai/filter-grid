@@ -1,7 +1,10 @@
 import type { BoardStore } from "./board.ts";
 import type { QueryStore } from "./query-store.ts";
 import type { RowStore } from "./row-store.ts";
-import type { Listener, Store } from "./store.ts";
+import type { Listener } from "./store.ts";
+import type { ViewSlot } from "./view-slot.ts";
+
+type BoardWatch = Pick<ViewSlot<BoardStore>, "get" | "watch">;
 
 export interface RefusalStore {
   get: () => boolean;
@@ -11,7 +14,7 @@ export interface RefusalStore {
 function isRefused(
   query: QueryStore,
   rows: RowStore,
-  board: Store<BoardStore | null>,
+  board: BoardWatch,
 ): boolean {
   if (query.getLayout() === "board") {
     return board.get()?.getState().problem != null;
@@ -23,7 +26,7 @@ function isRefused(
 export function createRefusalStore(
   query: QueryStore,
   rows: RowStore,
-  board: Store<BoardStore | null>,
+  board: BoardWatch,
 ): RefusalStore {
   return {
     get: () => isRefused(query, rows, board),
@@ -31,7 +34,7 @@ export function createRefusalStore(
       let unwatchBoard = board.get()?.watch(listener) ?? null;
       const stopQuery = query.subscribe(listener);
       const stopRows = rows.watch(listener);
-      const stopBoard = board.subscribe(() => {
+      const stopBoard = board.watch(() => {
         unwatchBoard?.();
         unwatchBoard = board.get()?.watch(listener) ?? null;
         listener();

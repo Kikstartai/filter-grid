@@ -4,9 +4,7 @@ import { Children, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import {
-  createBoardStore,
   DEFAULT_PAGE_SIZE,
-  getLaneQueries,
   getField,
   listGridFilters,
   SourceError,
@@ -971,18 +969,12 @@ describe("a refusal after rows were shown", () => {
       },
     };
     const value = createFixtureValue({ source, queryString: "layout=board" });
-    const lanes = getLaneQueries(
-      TEST_GRID_DEF,
-      value.state.query.getQuery(),
-      source,
-    );
-    const board = createBoardStore(TEST_GRID_DEF, source, lanes ?? new Map());
-    board.subscribe(() => undefined);
-    value.state.board.set(board);
+    const leave = value.state.board.subscribe(() => undefined);
+    value.state.board.read()?.store.subscribe(() => undefined);
     await new Promise((resolve) => setTimeout(resolve, 10));
     expect(value.state.refusal.get()).toBe(true);
     expect(renderValue(value, <CountDisplay />)).toBe("");
-    value.state.board.set(null);
+    leave();
     expect(renderValue(value, <CountDisplay />)).not.toBe("");
     expect(pages).toBe(0);
   });

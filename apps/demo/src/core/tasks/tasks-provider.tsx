@@ -4,7 +4,11 @@ import { useState, type ReactNode } from "react";
 
 import { FilterGridProvider } from "@kikstart/filter-grid-react";
 
-import { listTaskRows, TASKS_GRID_DEF } from "./tasks-grid-def";
+import {
+  listTaskRows,
+  TASK_TRANSITIONS,
+  TASKS_GRID_DEF,
+} from "./tasks-grid-def";
 
 interface TasksQueryProviderProps {
   children: ReactNode;
@@ -18,6 +22,7 @@ export function TasksQueryProvider({ children }: TasksQueryProviderProps) {
       currency="USD"
       def={TASKS_GRID_DEF}
       rows={rows}
+      transitions={TASK_TRANSITIONS}
     >
       {children}
     </FilterGridProvider>

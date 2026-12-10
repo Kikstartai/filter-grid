@@ -7,8 +7,6 @@ import "@kikstart/filter-grid-react/styles.css";
 import "./globals.css";
 import "./phone.css";
 
-import { FilterGridScript } from "@kikstart/filter-grid-react";
-
 import { THEME_SCRIPT } from "@/lib/theme";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
@@ -32,7 +30,6 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
-        <FilterGridScript />
       </head>
       <body>{children}</body>
     </html>

@@ -5,7 +5,11 @@ import {
   type GridLayout,
   type GridStateStores,
 } from "./grid-state.ts";
-import { listLayoutStyles, type LayoutDef } from "./layout-styles.ts";
+import {
+  PERSISTED_LAYOUT,
+  type LayoutPart as StoragePart,
+  type LayoutPlan,
+} from "./persisted-layout.ts";
 import type { SavedViewStore } from "./saved-view-store.ts";
 import type { SavedView } from "./saved-views.ts";
 
@@ -57,20 +61,12 @@ function writeItem(key: string, value: unknown): void {
   }
 }
 
-// A grid given its own storage drops the local styles, or FilterGridScript would keep painting the local layout over the application's.
-export function clearLocalStyles(id: string): void {
-  try {
-    window.localStorage.removeItem(`filter-grid:${id}:styles`);
-  } catch {
-    return;
-  }
-}
-
-export function createLocalGridStorage(def: LayoutDef): GridStorage {
-  const key = (part: string) => `filter-grid:${def.id}:${part}`;
-  const writeStyles = (layout: Partial<GridLayout>) => {
-    writeItem(key("styles"), listLayoutStyles(def, layout));
-  };
+export function createLocalGridStorage(
+  def: Pick<LayoutPlan, "id" | "fields">,
+): GridStorage {
+  const key = (part: StoragePart) =>
+    PERSISTED_LAYOUT.layoutStorageKey(def.id, part);
+  const viewsKey = `filter-grid:${def.id}:views`;
   return {
     load: () => {
       if (typeof window === "undefined") {
@@ -79,9 +75,10 @@ export function createLocalGridStorage(def: LayoutDef): GridStorage {
       const raw = Object.fromEntries(
         LAYOUT_PARTS.map(([part, name]) => [part, readItem(key(name))]),
       );
-      const layout = normalizeGridLayout(def.fields, raw);
-      writeStyles(layout);
-      return { layout, views: (readItem(key("views")) ?? []) as SavedView[] };
+      return {
+        layout: normalizeGridLayout(def.fields, raw),
+        views: (readItem(viewsKey) ?? []) as SavedView[],
+      };
     },
     save: ({ layout, views }) => {
       for (const [part, name] of LAYOUT_PARTS) {
@@ -89,8 +86,7 @@ export function createLocalGridStorage(def: LayoutDef): GridStorage {
           writeItem(key(name), layout[part]);
         }
       }
-      writeItem(key("views"), views);
-      writeStyles(layout);
+      writeItem(viewsKey, views);
     },
   };
 }

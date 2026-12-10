@@ -1,12 +1,13 @@
+import { PERSISTED_LAYOUT, type RowPanelSize } from "./persisted-layout.ts";
 import { createStore } from "./store.ts";
 
-export interface RowPanelSize {
-  width: number | null;
-  expanded: boolean;
-}
-
-export const ROW_PANEL_WIDTH = 420;
-export const ROW_PANEL_WIDE_WIDTH = 720;
+export type { RowPanelSize };
+export const {
+  ROW_PANEL_WIDTH,
+  ROW_PANEL_WIDE_WIDTH,
+  normalizeRowPanelSize,
+  resolveRowPanelWidth,
+} = PERSISTED_LAYOUT;
 export const ROW_PANEL_MIN_WIDTH = 320;
 export const ROW_PANEL_MAX_SHARE = 0.7;
 
@@ -39,26 +40,6 @@ export const DEFAULT_ROW_PANEL_SIZE: RowPanelSize = {
   width: null,
   expanded: false,
 };
-
-export function normalizeRowPanelSize(value: unknown): RowPanelSize | null {
-  if (typeof value !== "object" || value === null) {
-    return null;
-  }
-  const { width, expanded } = value as Record<string, unknown>;
-  const sized =
-    width === null || (typeof width === "number" && Number.isFinite(width));
-  if (!sized || typeof expanded !== "boolean") {
-    return null;
-  }
-  return { width: width as number | null, expanded };
-}
-
-export function resolveRowPanelWidth(size: RowPanelSize): number {
-  if (size.width !== null) {
-    return size.width;
-  }
-  return size.expanded ? ROW_PANEL_WIDE_WIDTH : ROW_PANEL_WIDTH;
-}
 
 export function createRowPanelStore(
   initial: RowPanelSize = DEFAULT_ROW_PANEL_SIZE,

@@ -1,23 +1,14 @@
 import type { CSSProperties } from "react";
 
 import {
-  COLUMN_MIN_WIDTH,
-  columnVariable,
-  gridVariable,
-  layoutColumns,
-  listColumnVariables,
-  toColumnPrefix,
-  toLayoutPrefix,
-  viewVariable,
+  PERSISTED_LAYOUT,
   type BaseFieldDef,
   type BaseGridDef,
   type ColumnVariable,
   type ColumnState,
   type GridColumn,
-  type GridDisplay,
   type GridVariable,
   type LayoutVariables,
-  type ViewVariable,
 } from "@kikstart/filter-grid";
 
 export interface LayoutPaint {
@@ -59,8 +50,15 @@ export function createLayoutPaint(
   def: BaseGridDef,
   columns: ColumnState[],
 ): LayoutPaint {
-  const prefix = toColumnPrefix(def);
-  return { prefix, fallback: listColumnVariables(prefix, def.fields, columns) };
+  const { listLayoutVariables, toLayoutPrefix } = PERSISTED_LAYOUT;
+  return {
+    prefix: toLayoutPrefix(def.id),
+    fallback: listLayoutVariables(def, {
+      columns,
+      sidebar: null,
+      rowPanel: null,
+    }),
+  };
 }
 
 function toCssVariable(name: string, fallback?: string): string {
@@ -77,6 +75,7 @@ export function listPaintColumns(
   columns: ColumnState[],
   floors: Record<string, number>,
 ): GridColumn[] {
+  const { layoutColumns, COLUMN_MIN_WIDTH } = PERSISTED_LAYOUT;
   const rest = columns.flatMap((column) => {
     const field = fields.find((item) => item.key === column.key);
     if (!field || column.visible) {
@@ -132,16 +131,8 @@ export function readGridVariable(
   name: GridVariable,
   fallback?: string,
 ): string {
+  const { gridVariable, toLayoutPrefix } = PERSISTED_LAYOUT;
   return toCssVariable(gridVariable(toLayoutPrefix(id), name), fallback);
-}
-
-export function readViewVariable(
-  urlPrefix: string,
-  display: GridDisplay,
-  name: ViewVariable,
-  fallback: string,
-): string {
-  return toCssVariable(viewVariable(urlPrefix, display, name), fallback);
 }
 
 export function hiddenTotalDisplay(
@@ -159,7 +150,10 @@ export function readColumnVariable(
   key: string,
   name: ColumnVariable,
 ): string {
-  return readVariable(paint, columnVariable(paint.prefix, key, name));
+  return readVariable(
+    paint,
+    PERSISTED_LAYOUT.columnVariable(paint.prefix, key, name),
+  );
 }
 
 export function resolveColumnsEnd(
@@ -169,7 +163,7 @@ export function resolveColumnsEnd(
   paint: LayoutPaint | null,
 ): number | string {
   if (paint) {
-    const name = gridVariable(paint.prefix, part);
+    const name = PERSISTED_LAYOUT.gridVariable(paint.prefix, part);
     return `calc(${start}px + ${readVariable(paint, name)})`;
   }
   const counted =

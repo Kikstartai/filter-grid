@@ -33,6 +33,7 @@ const SORTABLE: BaseGridDef = {
   filters: ["status"],
 };
 
+// The grid's own layout script is left out, so a part that draws nothing renders as empty.
 function render(element: ReactElement, def: BaseGridDef, query = ""): string {
   return renderToStaticMarkup(
     <FilterGridProvider
@@ -44,7 +45,7 @@ function render(element: ReactElement, def: BaseGridDef, query = ""): string {
     >
       {element}
     </FilterGridProvider>,
-  );
+  ).replace(/<script data-filter-grid=[^]*?<\/script>/, "");
 }
 
 function listShown(html: string): string[] {

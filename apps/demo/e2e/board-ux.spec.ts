@@ -52,7 +52,7 @@ test("journey 2: a hard reload of a static page's fixed-order board address neve
         seen.push("sort button");
       }
       const frame = getComputedStyle(document.documentElement)
-        .getPropertyValue("--fg-url__table-frame")
+        .getPropertyValue("--fg-tasks--frame")
         .trim();
       if (frame === "none" && !seen.includes("frame variable")) {
         seen.push("frame variable");
@@ -81,23 +81,64 @@ test("journey 2: a hard reload of a static page's fixed-order board address neve
   expect(
     await page.evaluate(() =>
       getComputedStyle(document.documentElement).getPropertyValue(
-        "--fg-url__table-frame",
+        "--fg-tasks--frame",
       ),
     ),
   ).toBe("");
+});
+
+test("journey 2: a cold list address keeps the Sort button in every frame it shows the list", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const missing: string[] = [];
+    (window as unknown as { sortMissing: string[] }).sortMissing = missing;
+    const take = () => {
+      const list = document.querySelector("[data-part=list]");
+      const sort = document.querySelector("[data-part=sort-button]");
+      if (
+        list &&
+        list.getBoundingClientRect().width > 0 &&
+        (!sort || sort.getBoundingClientRect().width === 0)
+      ) {
+        missing.push("sort button");
+      }
+    };
+    new MutationObserver(take).observe(document, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+    });
+    const frame = () => {
+      take();
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  });
+  await open(page, "/memory?layout=list");
+  await page.reload();
+  await expect(sortButton(page)).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { sortMissing: string[] }).sortMissing,
+    ),
+  ).toEqual([]);
 });
 
 test("journey 2: the static HTML of a board address carries the script that reads the layout before the first paint", async ({
   request,
 }) => {
   const html = await (await request.get(STATIC_BOARD)).text();
-  const script = html.indexOf('".layout"');
+  const script = html.indexOf("data-filter-grid=");
   expect(script).toBeGreaterThan(0);
   expect(script).toBeLessThan(html.indexOf('data-part="grid"'));
-  expect(html).toMatch(/data-pending-layout[^>]*--fg-url__table-pending, none/);
-  expect(html).toMatch(/data-part="grid"[^>]*--fg-url__table-frame, flex/);
-  expect(html).toMatch(/data-part="layout-switch"[^>]*--fg-url__table-switch/);
-  expect(html).toMatch(/data-part="sort-button"[^>]*--fg-url__table-sort/);
+  expect(html).toContain("&quot;displayName&quot;:&quot;layout&quot;");
+  expect(html).toContain("&quot;fixedBoardOrder&quot;:true");
+  expect(html).toContain("listPendingVariables");
+  expect(html).toMatch(/data-pending-layout[^>]*--fg-tasks--pending, none/);
+  expect(html).toMatch(/data-part="grid"[^>]*--fg-tasks--frame, flex/);
+  expect(html).toMatch(/data-part="layout-switch"[^>]*--fg-tasks--switch/);
+  expect(html).toMatch(/data-part="sort-button"[^>]*--fg-tasks--sort/);
 });
 
 test("journey 2: a page that renders from its address serves the board selected, with no table frame", async ({

@@ -40,7 +40,7 @@ import {
   useQueryState,
 } from "../provider/filter-grid-hooks.ts";
 import { ChevronDownIcon, XIcon } from "./icons.tsx";
-import { readViewVariable } from "./layout-paint.ts";
+import { readGridVariable } from "./layout-paint.ts";
 import { useFormat } from "./messages.tsx";
 
 const DIRECTIONS: SortDirection[] = ["asc", "desc"];
@@ -179,8 +179,7 @@ export function DefaultSortItem() {
 
 function SortButton() {
   const format = useFormat();
-  const { def, urlPrefix } = useFilterGridMeta();
-  const display = useGridDisplay();
+  const { def } = useFilterGridMeta();
   const query = useQueryState();
   const capabilities = useCapabilities();
   const reason = useEditLock();
@@ -217,9 +216,7 @@ function SortButton() {
             : undefined)
         }
         data-part="sort-button"
-        style={{
-          display: readViewVariable(urlPrefix, display, "sort", "inline-flex"),
-        }}
+        style={{ display: readGridVariable(def.id, "sort", "inline-flex") }}
       >
         <bdi className="fg-toolbar-button-text">
           {format("sort-button", { entry })}

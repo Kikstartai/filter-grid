@@ -66,11 +66,12 @@ export function CardPair({ field, row }: CardFieldProps) {
 }
 
 export function CardPill({ field, row }: CardFieldProps) {
+  const value = getFieldValue(useCardField(field), row);
   return (
     <span
       className="demo-card-pill"
       data-card-field={field}
-      data-value={String(row[field] ?? "")}
+      data-value={String(value ?? "")}
     >
       <CardText field={field} row={row} />
     </span>
@@ -85,14 +86,15 @@ interface CardFlagProps {
 
 export function CardFlag({ field, row, when }: CardFlagProps) {
   const text = useCardText(field, row);
-  if (!text || row[field] !== when) {
+  const value = getFieldValue(useCardField(field), row);
+  if (!text || value !== when) {
     return null;
   }
   return (
     <span
       className="demo-card-flag"
       data-card-field={field}
-      data-value={String(row[field])}
+      data-value={String(value)}
     >
       <bdi>{text}</bdi>
     </span>

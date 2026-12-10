@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 
-import { FilterGridProvider } from "@kikstart/filter-grid-react";
+import { FilterGridProvider, useGridLayout } from "@kikstart/filter-grid-react";
 import {
   CountDisplay,
+  DataGrid,
   FilterPills,
   LayoutSwitch,
   SortMenu,
@@ -17,13 +18,22 @@ import {
   CATALOG_FORMAT,
   CATALOG_GRID_DEF,
   listCatalogRows,
+  toCatalogHref,
 } from "../catalog-grid-def";
-import { CatalogLayouts } from "./catalog-layouts";
+import { CatalogCards } from "./catalog-cards";
 
 const CATALOG_LAYOUTS: LayoutOption[] = [
   { layout: "table", label: "Table" },
   { layout: "list", label: "List" },
 ];
+
+function CatalogLayout() {
+  const layout = useGridLayout();
+  if (layout === "list") {
+    return <CatalogCards />;
+  }
+  return <DataGrid rowHref={toCatalogHref} />;
+}
 
 export function CatalogGrid() {
   const [rows] = useState(listCatalogRows);
@@ -44,7 +54,7 @@ export function CatalogGrid() {
         <SortMenu />
         <FilterPills />
         <div className="workspace-main">
-          <CatalogLayouts />
+          <CatalogLayout />
         </div>
       </div>
     </FilterGridProvider>

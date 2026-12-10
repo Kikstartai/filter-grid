@@ -9,6 +9,7 @@ import {
   type PageResult,
   type Problem,
 } from "@kikstart/filter-grid";
+import { GRID_SERVER_MESSAGES } from "@/lib/grid-messages";
 import { FilterGridProvider } from "@kikstart/filter-grid-react";
 
 import {
@@ -58,6 +59,7 @@ export function StorefrontProvider({
       currency="ZAR"
       def={STOREFRONT_GRID_DEF}
       server={STOREFRONT_FUNCTIONS}
+      messages={GRID_SERVER_MESSAGES}
       queryString={queryString}
       initialPage={initialPage}
       pageSize={STOREFRONT_PAGE_SIZE}

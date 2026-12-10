@@ -152,8 +152,14 @@ export function isBoardOrderFixed(
   return resolveLaneQueries(def, query, source)?.manual === true;
 }
 
+type LaneCount = Pick<LaneAnswer, "lane" | "count">;
+
+function listLaneCounts(answers: LaneAnswer[]): LaneCount[] {
+  return answers.map(({ lane, count }) => ({ lane, count }));
+}
+
 function readLaneCount(
-  counted: LaneAnswer[] | null,
+  counted: LaneCount[] | null,
   lane: string,
 ): number | null {
   return counted?.find((item) => item.lane === lane)?.count ?? null;
@@ -199,7 +205,8 @@ export function createBoardStore(
   const unwatch = new Map<string, () => void>();
   const begin = createAbortable();
   const beginRecount = createAbortable();
-  let counted: LaneAnswer[] | null = null;
+  let counted: LaneCount[] | null = null;
+  let countsStale = false;
   const queue = createMoveQueue();
   let problem: Problem | null = null;
   let reading: string[] | null = null;
@@ -229,6 +236,7 @@ export function createBoardStore(
     const askTransitions =
       transitions === null && resolveTransitions(source) === null;
     const controller = begin();
+    const counting = counts ? beginRecount() : null;
     reading = wanted;
     try {
       const answered = await source.getLanes(
@@ -255,8 +263,9 @@ export function createBoardStore(
           unwatch.set(page.lane, rowStore.watch(followLanes));
         }
       }
-      if (counts) {
-        counted = answered.lanes;
+      if (counting && !counting.signal.aborted) {
+        counted = listLaneCounts(answered.lanes);
+        countsStale = false;
       }
       if (askTransitions) {
         knownTransitions.set(
@@ -282,6 +291,7 @@ export function createBoardStore(
       return;
     }
     const controller = beginRecount();
+    countsStale = true;
     try {
       const answered = await source.getLanes(
         withoutLaneFilter(def, firstStore.getQuery()),
@@ -293,7 +303,8 @@ export function createBoardStore(
       if (controller.signal.aborted || !started) {
         return;
       }
-      counted = answered.lanes;
+      counted = listLaneCounts(answered.lanes);
+      countsStale = false;
       followLanes();
     } catch {
       return;
@@ -325,12 +336,14 @@ export function createBoardStore(
     }
   };
 
-  // The lanes and their counts are read once while the board is read, and again only when the last reader left a read mid-way.
+  // The lanes and their counts are read once while the board is read, and again only when the last reader left a read or a recount mid-way.
   const start = () => {
     started = true;
     if (!loaded || reading) {
       loaded = true;
       void loadLanes(lanes, true);
+    } else if (countsStale) {
+      void recount();
     }
     return () => {
       started = false;

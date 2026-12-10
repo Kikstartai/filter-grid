@@ -428,4 +428,41 @@ describe("lane counts", () => {
     await settle();
     expect(readCounts(board)).toEqual([1, 1]);
   });
+
+  test("a recount the board stopped mid-way is read again when the board starts again", async () => {
+    const pending: PendingCount[] = [];
+    const source = recountSource(pending);
+    const queries = getLaneQueries(TEST_DEF, BASE, source);
+    const board = createBoardStore(TEST_DEF, source, queries ?? new Map());
+    const stop = board.subscribe(() => undefined);
+    await settle();
+    await board.move({ id: "a", from: "open", to: "done", index: 0 });
+    await settle();
+    stop();
+    await settle();
+    board.subscribe(() => undefined);
+    await settle();
+    expect(pending).toHaveLength(2);
+    pending[1].answer(4);
+    await settle();
+    expect(readCounts(board)).toEqual([4, 4]);
+  });
+
+  test("a reload's counts supersede a recount still in flight", async () => {
+    const pending: PendingCount[] = [];
+    const source = recountSource(pending);
+    const queries = getLaneQueries(TEST_DEF, BASE, source);
+    const board = createBoardStore(TEST_DEF, source, queries ?? new Map());
+    board.subscribe(() => undefined);
+    await settle();
+    await board.move({ id: "a", from: "open", to: "done", index: 0 });
+    await settle();
+    expect(pending).toHaveLength(1);
+    board.reload();
+    await settle();
+    expect(pending[0].signal.aborted).toBe(true);
+    pending[0].answer(3);
+    await settle();
+    expect(readCounts(board)).toEqual([1, 1]);
+  });
 });

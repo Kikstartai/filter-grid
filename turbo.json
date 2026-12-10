@@ -15,6 +15,11 @@
       "dependsOn": ["^build"],
       "env": ["FC_RUNS"]
     },
+    "test:browser": {
+      "dependsOn": ["^build"],
+      "cache": false,
+      "env": ["BROWSER_PORT", "CI"]
+    },
     "dev": {
       "dependsOn": ["^build"],
       "cache": false,

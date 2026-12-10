@@ -18,6 +18,7 @@
     "lint": "turbo run lint",
     "release": "bun scripts/release.ts",
     "test": "turbo run test",
+    "test:browser": "turbo run test:browser",
     "typecheck": "turbo run typecheck"
   },
   "devDependencies": {

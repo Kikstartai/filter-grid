@@ -1,0 +1,7 @@
+{
+  "name": "filter-grid-react-browser-harness",
+  "private": true,
+  "description": "The browser harness's own package scope: Bun drops an HTML entry's script when the enclosing package.json lists sideEffects as an array, as the React package's does.",
+  "type": "module",
+  "sideEffects": true
+}

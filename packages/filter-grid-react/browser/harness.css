@@ -1,0 +1,35 @@
+@import "@ui-sdk/core/web.css";
+@import "../src/styles.css";
+
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+}
+
+.harness {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  block-size: 100dvh;
+  padding: 0.75rem;
+  box-sizing: border-box;
+}
+
+.harness-head,
+.harness-aside {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.harness-head {
+  justify-content: space-between;
+}
+
+.harness-main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-block-size: 0;
+  gap: 0.5rem;
+}

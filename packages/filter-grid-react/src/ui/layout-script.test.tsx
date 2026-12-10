@@ -65,7 +65,6 @@ describe("the server's grid HTML", () => {
         <FilterGridProvider
           def={TEST_GRID_DEF}
           rows={TEST_ROWS}
-          url={createStillUrl()}
           storage={NO_STORAGE}
         >
           <DataGrid />
@@ -84,7 +83,6 @@ describe("the view named in the address", () => {
         <FilterGridProvider
           def={TEST_GRID_DEF}
           rows={TEST_ROWS}
-          url={createStillUrl()}
           urlPrefix="a"
           defaultDisplay="list"
         >
@@ -104,7 +102,6 @@ describe("the view named in the address", () => {
       <FilterGridProvider
         def={TEST_GRID_DEF}
         rows={TEST_ROWS}
-        url={createStillUrl()}
         initialState={{ query: { display: "list" } }}
       >
         <DataGrid />
@@ -113,7 +110,23 @@ describe("the view named in the address", () => {
     expect(readPlan(html).url).toMatchObject({
       defaultDisplay: "table",
       renderedDisplay: "list",
+      emptyDisplay: "list",
     });
+  });
+
+  test("a grid given its own url adapter reads no address", () => {
+    const plan = readPlan(
+      renderToString(
+        <FilterGridProvider
+          def={TEST_GRID_DEF}
+          rows={TEST_ROWS}
+          url={createStillUrl()}
+        >
+          <DataGrid />
+        </FilterGridProvider>,
+      ),
+    );
+    expect(plan.url).toBeNull();
   });
 });
 
@@ -121,7 +134,7 @@ describe("Sort before the first paint", () => {
   function readFixed(def: BaseGridDef): boolean {
     return readPlan(
       renderToString(
-        <FilterGridProvider def={def} rows={TEST_ROWS} url={createStillUrl()}>
+        <FilterGridProvider def={def} rows={TEST_ROWS}>
           <DataGrid />
         </FilterGridProvider>,
       ),

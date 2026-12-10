@@ -52,6 +52,7 @@ import {
   resolveUrlState,
   getDisplayUrlName,
   GRID_DISPLAYS,
+  listUrlNames,
   isBoardOrderFixed,
   PERSISTED_LAYOUT,
   type LayoutPart,
@@ -374,7 +375,14 @@ function useSavedViewsRestore({ value, storage }: GridSession): void {
   }, [storage, query, columns, views]);
 }
 
-function createLayoutUrl({ value }: GridSession): LayoutUrl {
+// A grid given its own `url` adapter has an address the script cannot read, so it reads none.
+function createLayoutUrl(
+  props: FilterGridProviderProps,
+  { value }: GridSession,
+): LayoutUrl | null {
+  if (props.url) {
+    return null;
+  }
   const { def, source, urlPrefix } = value.meta;
   const { query } = value.state;
   return {
@@ -382,6 +390,10 @@ function createLayoutUrl({ value }: GridSession): LayoutUrl {
     defaultDisplay: query.defaultDisplay,
     renderedDisplay: query.getDisplay(),
     displays: GRID_DISPLAYS,
+    emptyDisplay: props.initialState?.query
+      ? query.getDisplay()
+      : query.defaultDisplay,
+    names: listUrlNames(source.capabilities, urlPrefix),
     fixedBoardOrder: isBoardOrderFixed(def, query.getQuery(), source),
   };
 }
@@ -412,7 +424,7 @@ export function FilterGridProvider(props: FilterGridProviderProps) {
             plan={createLayoutPlan(
               props.def,
               listLayoutParts(props),
-              createLayoutUrl(session),
+              createLayoutUrl(props, session),
             )}
             nonce={props.nonce}
           />

@@ -70,7 +70,10 @@ function readStores(plan: LayoutPlan, stored: Stored): LayoutVariables {
   const { listLayoutVariables, resolveRowPanelWidth } = PERSISTED_LAYOUT;
   const loaded = createLocalGridStorage(plan).load() as StoredGrid;
   const layout = resolveGridLayout(plan.fields, loaded.layout);
-  const variables = listLayoutVariables(plan, layout);
+  const variables = listLayoutVariables(plan, {
+    ...layout,
+    columns: loaded.layout.columns ?? null,
+  });
   const width = resolveRowPanelWidth(layout.rowPanel);
   return { ...variables, [rowPanelName(plan)]: `${width}px` };
 }
@@ -300,6 +303,8 @@ describe("the layout named in the address, before the first paint", () => {
       defaultDisplay: "table",
       renderedDisplay: "table",
       displays: ["table", "list", "board"],
+      emptyDisplay: "table",
+      names: ["layout", "q", "sort"],
       fixedBoardOrder: true,
       ...url,
     },
@@ -343,8 +348,28 @@ describe("the layout named in the address, before the first paint", () => {
     expect(runScript(rendered, {}, "?layout=list")).toEqual({});
   });
 
+  test("an address with none of the grid's keys stands for the initial view, one with any for the default", () => {
+    const initial = planFor({
+      renderedDisplay: "board",
+      emptyDisplay: "board",
+    });
+    expect(runScript(initial, {}, "")).toEqual({});
+    expect(runScript(initial, {}, "?other=1")).toEqual({});
+    expect(runScript(initial, {}, "?q=acme")).toEqual(pending);
+  });
+
+  test("with nothing stored the script leaves the columns to the server's HTML", () => {
+    const fields: LayoutField[] = [{ key: "title", label: "Title" }];
+    expect(
+      runScript(
+        { id: "tasks", fields, parts: ["columns", "sidebar"], url: null },
+        { "filter-grid:tasks:sidebar": "false" },
+      ),
+    ).toEqual({ "--fg-tasks--sidebar": "none" });
+  });
+
   test("a prefixed grid reads only its own key", () => {
-    const plan = planFor({ displayName: "a.layout" });
+    const plan = planFor({ displayName: "a.layout", names: ["a.layout"] });
     expect(runScript(plan, {}, "?layout=list")).toEqual({});
     expect(runScript(plan, {}, "?layout=table&a.layout=list")).toEqual(pending);
   });

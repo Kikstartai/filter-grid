@@ -115,7 +115,7 @@ describe("the initial state", () => {
 });
 
 describe("a grid with its own storage", () => {
-  test("paints initialState.layout in the server's HTML, and its script reads no stored layout", () => {
+  test("paints initialState.layout in the server's HTML with no script", () => {
     const html = renderToString(
       <FilterGridProvider
         def={DEF}
@@ -144,7 +144,6 @@ describe("a grid with its own storage", () => {
     expect(html).toContain(
       "--fg-sidebar-display:var(--fg-things--sidebar, none)",
     );
-    const plan = /data-filter-grid="([^"]*)"/.exec(html)?.[1] ?? "";
-    expect(plan.replaceAll("&quot;", '"')).toContain('"parts":[]');
+    expect(html).not.toContain("<script");
   });
 });

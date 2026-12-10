@@ -27,6 +27,8 @@ export interface LayoutUrl {
   defaultDisplay: GridDisplay;
   renderedDisplay: GridDisplay;
   displays: readonly GridDisplay[];
+  emptyDisplay: GridDisplay;
+  names: string[];
   fixedBoardOrder: boolean;
 }
 
@@ -316,9 +318,12 @@ export function createPersistedLayout() {
     if (!url) {
       return {};
     }
-    const value = new URLSearchParams(search).get(url.displayName);
-    const display =
-      url.displays.find((item) => item === value) ?? url.defaultDisplay;
+    const params = new URLSearchParams(search);
+    const value = params.get(url.displayName);
+    const fallback = url.names.some((name) => params.has(name))
+      ? url.defaultDisplay
+      : url.emptyDisplay;
+    const display = url.displays.find((item) => item === value) ?? fallback;
     if (display === url.renderedDisplay) {
       return {};
     }
@@ -347,9 +352,7 @@ export function createPersistedLayout() {
         ? readStoredValue(layoutStorageKey(plan.id, part))
         : null;
     return {
-      columns: plan.parts.includes("columns")
-        ? resolveSavedColumns(plan.fields, stored("columns"))
-        : null,
+      columns: normalizeColumns(plan.fields, stored("columns")),
       sidebar: normalizeSidebarOpen(stored("sidebar")),
       rowPanel: normalizeRowPanelSize(stored("row-panel")),
     };

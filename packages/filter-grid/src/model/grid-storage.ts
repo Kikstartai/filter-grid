@@ -1,0 +1,187 @@
+import {
+  applyGridLayout,
+  normalizeGridLayout,
+  readStoreLayout,
+  type GridLayout,
+  type GridStateStores,
+} from "./grid-state.ts";
+import { listLayoutStyles, type LayoutDef } from "./layout-styles.ts";
+import type { SavedViewStore } from "./saved-view-store.ts";
+import type { SavedView } from "./saved-views.ts";
+
+export interface StoredGrid {
+  layout: Partial<GridLayout>;
+  views: SavedView[];
+}
+
+export interface GridStorage {
+  load: () => StoredGrid | Promise<StoredGrid>;
+  save: (stored: StoredGrid) => void | Promise<void>;
+}
+
+export interface StorageStores extends Omit<GridStateStores, "query"> {
+  views: SavedViewStore;
+}
+
+export interface StorageSync {
+  ready: () => Promise<void>;
+}
+
+export interface LoadedGrid {
+  layout: Partial<GridLayout>;
+  views: SavedView[];
+}
+
+export const NO_STORAGE: GridStorage = {
+  load: () => ({ layout: {}, views: [] }),
+  save: () => undefined,
+};
+
+const COLUMN_SAVE_DELAY_MS = 200;
+
+const LAYOUT_PARTS = [
+  ["columns", "columns"],
+  ["sidebar", "sidebar"],
+  ["rowPanel", "row-panel"],
+] as const;
+
+function readItem(key: string): unknown {
+  try {
+    const raw = window.localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as unknown) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function writeItem(key: string, value: unknown): void {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    return;
+  }
+}
+
+// Each part keeps its own key, and `:styles` holds the variables FilterGridScript paints before the grid hydrates.
+export function createLocalGridStorage(def: LayoutDef): GridStorage {
+  const key = (part: string) => `filter-grid:${def.id}:${part}`;
+  const writeStyles = (layout: Partial<GridLayout>) => {
+    writeItem(key("styles"), listLayoutStyles(def, layout));
+  };
+  return {
+    load: () => {
+      if (typeof window === "undefined") {
+        return NO_STORAGE.load() as StoredGrid;
+      }
+      const raw = Object.fromEntries(
+        LAYOUT_PARTS.map(([part, name]) => [part, readItem(key(name))]),
+      );
+      const layout = normalizeGridLayout(def.fields, raw);
+      writeStyles(layout);
+      return { layout, views: (readItem(key("views")) ?? []) as SavedView[] };
+    },
+    save: ({ layout, views }) => {
+      for (const [part, name] of LAYOUT_PARTS) {
+        if (layout[part] !== undefined && layout[part] !== null) {
+          writeItem(key(name), layout[part]);
+        }
+      }
+      writeItem(key("views"), views);
+      writeStyles(layout);
+    },
+  };
+}
+
+function ignoreFailure(): void {
+  return;
+}
+
+// The storage is read once: a layout read synchronously is in the stores before the first render, and the saved views and an async layout arrive on the first `ready`; nothing is saved before then.
+export function createStorageSync(
+  storage: GridStorage,
+  stores: StorageStores,
+  normalize: (stored: unknown) => LoadedGrid,
+): StorageSync {
+  let loaded = false;
+  let saved = "";
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const snapshot = (): StoredGrid => ({
+    layout: readStoreLayout(stores),
+    views: stores.views.getState().views,
+  });
+  const apply = ({ layout, views }: LoadedGrid, applyLayout: boolean) => {
+    if (applyLayout) {
+      applyGridLayout(stores, layout);
+    }
+    stores.views.setViews(views, stores.views.getState().applied);
+    loaded = true;
+    saved = JSON.stringify(snapshot());
+  };
+  const first = (() => {
+    try {
+      const value = storage.load();
+      if (value instanceof Promise) {
+        value.catch(ignoreFailure);
+        return value;
+      }
+      const result = normalize(value);
+      applyGridLayout(stores, result.layout);
+      return result;
+    } catch (error) {
+      return Promise.reject(error);
+    }
+  })();
+  let pending: Promise<unknown> | LoadedGrid | null = first;
+  let restoring: Promise<void> | null = null;
+  const save = () => {
+    if (timer) {
+      clearTimeout(timer);
+      timer = null;
+    }
+    const next = snapshot();
+    const text = JSON.stringify(next);
+    if (!loaded || text === saved) {
+      return;
+    }
+    saved = text;
+    void Promise.resolve()
+      .then(() => storage.save(next))
+      .catch(ignoreFailure);
+  };
+  const schedule = (delay: number) => {
+    if (!loaded) {
+      return;
+    }
+    if (delay === 0) {
+      save();
+      return;
+    }
+    if (timer) {
+      clearTimeout(timer);
+    }
+    timer = setTimeout(save, delay);
+  };
+  stores.columns.subscribe(() => schedule(COLUMN_SAVE_DELAY_MS));
+  stores.sidebar.subscribe(() => schedule(0));
+  stores.rowPanel.subscribe(() => schedule(0));
+  stores.views.subscribe(() => schedule(0));
+  return {
+    // A failed load is retried by the next call rather than read as nothing, which a save would then write over what is stored.
+    ready: () => {
+      restoring ??= (async () => {
+        const given = pending;
+        pending = null;
+        if (given !== null && !(given instanceof Promise)) {
+          apply(given, false);
+          return;
+        }
+        const value = await (given ?? storage.load());
+        apply(normalize(value), true);
+      })().catch((error: unknown) => {
+        restoring = null;
+        throw error;
+      });
+      return restoring;
+    },
+  };
+}

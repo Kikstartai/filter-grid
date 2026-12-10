@@ -1,3 +1,5 @@
+import { createStillUrl } from "../ui/grid.fixture.tsx";
+import { readGridQuery, NO_STORAGE } from "@kikstart/filter-grid";
 import { describe, expect, test } from "bun:test";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -18,7 +20,6 @@ import {
 } from "@kikstart/filter-grid";
 import { createMemorySource } from "@kikstart/filter-grid/memory";
 
-import { NO_PERSISTENCE } from "@kikstart/filter-grid";
 import { TEST_GRID_DEF, TEST_ROWS } from "../ui/fields.fixture.ts";
 import { createMemoryDataSource } from "../ui/grid.fixture.tsx";
 import {
@@ -29,13 +30,11 @@ import {
 } from "./filter-grid-context.tsx";
 import { useGridDisplay, useQueryState } from "./filter-grid-hooks.ts";
 import { useValueFormat } from "../ui/messages.tsx";
-import {
-  FilterGridProvider,
-  StaticFilterGridProvider,
-} from "./filter-grid-provider.tsx";
+import { FilterGridProvider } from "./filter-grid-provider.tsx";
 import {
   listUrlNames,
   readUrlState,
+  toPrefixedValues,
   toQueryString,
   toUrlValues,
   type UrlValues,
@@ -82,10 +81,10 @@ function read(element: ReactElement): Shown {
 function renderAt(search: string) {
   return read(
     <FilterGridProvider
+      storage={NO_STORAGE}
       def={DEF}
       rows={TEST_ROWS}
-      queryString={search}
-      columnPersistence={NO_PERSISTENCE}
+      initialState={{ query: readGridQuery(DEF, search) }}
     >
       <Readout />
     </FilterGridProvider>,
@@ -206,14 +205,10 @@ describe("the provider on the server", () => {
     });
   });
 
-  test("without a queryString it is the default query", () => {
+  test("without an initial state it is the default query", () => {
     expect(
       read(
-        <FilterGridProvider
-          def={DEF}
-          rows={TEST_ROWS}
-          columnPersistence={NO_PERSISTENCE}
-        >
+        <FilterGridProvider storage={NO_STORAGE} def={DEF} rows={TEST_ROWS}>
           <Readout />
         </FilterGridProvider>,
       ),
@@ -230,11 +225,11 @@ describe("the default layout", () => {
     }
     renderToStaticMarkup(
       <FilterGridProvider
+        storage={NO_STORAGE}
         def={DEF}
         rows={TEST_ROWS}
         defaultDisplay="list"
-        queryString={queryString}
-        columnPersistence={NO_PERSISTENCE}
+        initialState={{ query: readGridQuery(DEF, queryString ?? "") }}
       >
         <Capture />
       </FilterGridProvider>,
@@ -260,11 +255,11 @@ interface PrefixedGrid {
 
 function connectGrid(url: UrlValues, prefix: string): PrefixedGrid {
   const store = createQueryStore(DEF, source.capabilities, BASE);
-  const sync = createUrlSync(
-    store,
-    (values) => Object.assign(url, values),
-    prefix,
-  );
+  const sync = createUrlSync(store, {
+    ...createStillUrl(),
+    write: (queryString) =>
+      Object.assign(url, toPrefixedValues(CAPABILITIES, queryString, prefix)),
+  });
   sync.start();
   return { store, sync };
 }
@@ -283,20 +278,20 @@ describe("two grids on one page", () => {
     const [first, second] = readAll(
       <>
         <FilterGridProvider
+          storage={NO_STORAGE}
           def={DEF}
           rows={TEST_ROWS}
           urlPrefix="a"
-          queryString={TWO_GRIDS}
-          columnPersistence={NO_PERSISTENCE}
+          initialState={{ query: readGridQuery(DEF, TWO_GRIDS, "a") }}
         >
           <Readout />
         </FilterGridProvider>
         <FilterGridProvider
+          storage={NO_STORAGE}
           def={DEF}
           rows={TEST_ROWS}
           urlPrefix="b"
-          queryString={TWO_GRIDS}
-          columnPersistence={NO_PERSISTENCE}
+          initialState={{ query: readGridQuery(DEF, TWO_GRIDS, "b") }}
         >
           <Readout />
         </FilterGridProvider>
@@ -359,14 +354,15 @@ describe("the actions", () => {
       return null;
     }
     renderToStaticMarkup(
-      <StaticFilterGridProvider
+      <FilterGridProvider
+        url={createStillUrl()}
+        storage={NO_STORAGE}
         def={DEF}
         server={counting}
-        queryString=""
-        columnPersistence={NO_PERSISTENCE}
+        initialState={{ query: readGridQuery(DEF, "") }}
       >
         <Capture />
-      </StaticFilterGridProvider>,
+      </FilterGridProvider>,
     );
     const grid = createGridSource(DEF, counting);
     const lanes = getLaneQueries(DEF, BASE, grid);
@@ -404,15 +400,16 @@ describe("the grid's time zone", () => {
   test("is the application's, else the viewer's, and every cell reads it", () => {
     const render = (timeZone?: string) =>
       renderToStaticMarkup(
-        <StaticFilterGridProvider
+        <FilterGridProvider
+          url={createStillUrl()}
+          storage={NO_STORAGE}
           def={DEF}
           rows={TEST_ROWS}
-          queryString=""
+          initialState={{ query: readGridQuery(DEF, "") }}
           timeZone={timeZone}
-          columnPersistence={NO_PERSISTENCE}
         >
           <Zoned />
-        </StaticFilterGridProvider>,
+        </FilterGridProvider>,
       );
     expect(render("Asia/Tokyo")).toContain(
       "<span>Asia/Tokyo|Jan 2, 2026, 5:00 AM</span>",
@@ -422,19 +419,26 @@ describe("the grid's time zone", () => {
   });
 });
 
-describe("the static provider", () => {
-  test("under a prefix it reads its own keys of the search prop", () => {
+describe("the initial state", () => {
+  test("under a prefix a query read from an address holds only its own keys", () => {
     expect(
       read(
-        <StaticFilterGridProvider
+        <FilterGridProvider
+          url={createStillUrl()}
+          storage={NO_STORAGE}
           def={DEF}
           rows={TEST_ROWS}
           urlPrefix="b"
-          queryString="f.region.in=north&b.f.region.in=south&b.layout=list"
-          columnPersistence={NO_PERSISTENCE}
+          initialState={{
+            query: readGridQuery(
+              DEF,
+              "f.region.in=north&b.f.region.in=south&b.layout=list",
+              "b",
+            ),
+          }}
         >
           <Readout />
-        </StaticFilterGridProvider>,
+        </FilterGridProvider>,
       ),
     ).toEqual({
       query: { ...BASE, filters: [regionAnyOf(["south"])] },
@@ -442,17 +446,20 @@ describe("the static provider", () => {
     });
   });
 
-  test("it needs no adapter and starts from the search prop", () => {
+  test("the grid starts from it on the server", () => {
     expect(
       read(
-        <StaticFilterGridProvider
+        <FilterGridProvider
+          url={createStillUrl()}
+          storage={NO_STORAGE}
           def={DEF}
           rows={TEST_ROWS}
-          queryString="f.region.in=south&layout=list"
-          columnPersistence={NO_PERSISTENCE}
+          initialState={{
+            query: readGridQuery(DEF, "f.region.in=south&layout=list"),
+          }}
         >
           <Readout />
-        </StaticFilterGridProvider>,
+        </FilterGridProvider>,
       ),
     ).toEqual({
       query: { ...BASE, filters: [regionAnyOf(["south"])] },

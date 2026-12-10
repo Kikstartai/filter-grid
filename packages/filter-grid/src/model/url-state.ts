@@ -82,6 +82,20 @@ export function toQueryString(
   return params.toString();
 }
 
+export function toPrefixedValues(
+  capabilities: DataSourceCapabilities,
+  queryString: string,
+  prefix: string,
+): UrlValues {
+  const params = new URLSearchParams(queryString);
+  return Object.fromEntries(
+    listUrlKeys(capabilities).map((key) => [
+      urlName(key, prefix),
+      key.repeated ? params.getAll(key.name) : params.get(key.name),
+    ]),
+  );
+}
+
 export function normalizeQueryString(
   capabilities: DataSourceCapabilities,
   queryString: string,

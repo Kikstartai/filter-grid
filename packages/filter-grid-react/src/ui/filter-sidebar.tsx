@@ -22,7 +22,7 @@ import {
   type ReactNode,
 } from "react";
 
-import { PERSISTED_LAYOUT } from "@kikstart/filter-grid";
+import { sidebarDisplay } from "@kikstart/filter-grid";
 import { readGridVariable } from "./layout-paint.ts";
 
 import { useFilterGridMeta } from "../provider/filter-grid-context.tsx";
@@ -76,13 +76,13 @@ export interface FilterSidebarProps {
   children: ReactNode;
 }
 
-// While the page hydrates the panel is drawn open and the layout script's variable shows or hides it, so a sidebar saved either way paints as saved.
+// While the page hydrates the panel is drawn open and FilterGridScript's variable shows or hides it, so a sidebar saved either way paints as saved.
 function sidebarStyle(
   id: string,
   hydrating: boolean,
   open: boolean,
 ): CSSProperties {
-  const display = PERSISTED_LAYOUT.sidebarDisplay(open);
+  const display = sidebarDisplay(open);
   return {
     "--fg-sidebar-display": hydrating
       ? readGridVariable(id, "sidebar", display)

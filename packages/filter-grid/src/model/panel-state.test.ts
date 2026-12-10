@@ -1,32 +1,18 @@
 import { describe, expect, test } from "bun:test";
 
-import { createPanelStore, type PanelPersistence } from "./panel-state.ts";
-
-function memory(initial: unknown): PanelPersistence & { saved: boolean[] } {
-  const saved: boolean[] = [];
-  return { saved, load: () => initial, save: (open) => void saved.push(open) };
-}
+import { createPanelStore, normalizeSidebarOpen } from "./panel-state.ts";
 
 describe("a panel's open state", () => {
-  test("is unknown until restored, then holds the stored value", async () => {
-    const store = createPanelStore(memory(false));
+  test("is unknown until set, then holds the value", () => {
+    const store = createPanelStore();
     expect(store.getOpen()).toBeNull();
-    await store.restore();
-    expect(store.getOpen()).toBe(false);
-  });
-
-  test("a stored value that is no yes or no is ignored", async () => {
-    const store = createPanelStore(memory("open"));
-    await store.restore();
-    expect(store.getOpen()).toBeNull();
-  });
-
-  test("a change is saved, and a late restore does not undo it", async () => {
-    const persistence = memory(true);
-    const store = createPanelStore(persistence);
     store.setOpen(false);
-    await store.restore();
     expect(store.getOpen()).toBe(false);
-    expect(persistence.saved).toEqual([false]);
+    expect(createPanelStore(true).getOpen()).toBe(true);
+  });
+
+  test("a stored value that is no yes or no is ignored", () => {
+    expect(normalizeSidebarOpen("open")).toBeNull();
+    expect(normalizeSidebarOpen(false)).toBe(false);
   });
 });

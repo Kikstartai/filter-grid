@@ -720,7 +720,7 @@ describe("each component mounts inside the provider", () => {
     );
     expect(html).toContain("1,234.56");
     expect(html).toMatch(
-      /data-part="grid-total-caption".*display:var\(--fg-things-total-h, none\).*Total sum/,
+      /data-part="grid-total-caption".*display:var\(--fg-things-[a-z0-9]+-total-h, none\).*Total sum/,
     );
     expect(html).toContain('class="fg-total-label">Total<');
     const refused = await renderLoaded(<DataGrid />, {
@@ -733,7 +733,7 @@ describe("each component mounts inside the provider", () => {
     });
     expect(refused).toContain("No total for this filter.");
     expect(refused).toMatch(
-      /display:var\(--fg-things-total-h, none\).*?data-total-reason="true">Too many<.*No total for this filter\.<\/bdi><bdi class="fg-muted" data-total-reason="true">Too many</,
+      /display:var\(--fg-things-[a-z0-9]+-total-h, none\).*?data-total-reason="true">Too many<.*No total for this filter\.<\/bdi><bdi class="fg-muted" data-total-reason="true">Too many</,
     );
     expect(refused).toContain('aria-description="Too many"');
     const pending = renderGrid(<DataGrid />, { def });
@@ -745,7 +745,7 @@ describe("each component mounts inside the provider", () => {
     await loadValue(hiddenValue);
     const hidden = renderValue(hiddenValue, <DataGrid />);
     expect(hidden).toMatch(
-      /data-part="grid-total-caption".*display:var\(--fg-things-total-h, flex\).*Total sum.*1,234\.56/,
+      /data-part="grid-total-caption".*display:var\(--fg-things-[a-z0-9]+-total-h, flex\).*Total sum.*1,234\.56/,
     );
     expect(await renderLoaded(<DataGrid />)).not.toContain("grid-totals");
   });

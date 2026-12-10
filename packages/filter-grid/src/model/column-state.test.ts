@@ -5,11 +5,9 @@ import {
   cancelResize,
   COLUMN_MAX_WIDTH,
   COLUMN_MIN_WIDTH,
-  createColumnStore,
   defaultColumns,
   layoutColumns,
   normalizeColumns,
-  patchColumn,
   reorderColumns,
   resizeWidth,
   stepWidth,
@@ -160,49 +158,5 @@ describe("column state", () => {
       width: COLUMN_MAX_WIDTH,
       minWidth: COLUMN_MAX_WIDTH,
     });
-  });
-
-  test("the store saves through the host function after a restore", async () => {
-    const saved: ColumnState[][] = [];
-    const store = createColumnStore(TEST_FIELDS, {
-      load: async () => [{ key: "name", width: 222 }],
-      save: (state) => {
-        saved.push(state);
-      },
-    });
-    store.setColumns(patchColumn(store.getColumns(), "total", { width: 300 }));
-    await store.restore();
-    expect(store.getColumns()[0]).toMatchObject({ key: "name", width: 222 });
-    store.setColumns(patchColumn(store.getColumns(), "name", { width: 60 }));
-    store.setColumns(
-      patchColumn(store.getColumns(), "note", { visible: false }),
-    );
-    await new Promise((resolve) => setTimeout(resolve, 260));
-    expect(saved).toHaveLength(1);
-    expect(saved[0][0]).toMatchObject({ key: "name", width: 60 });
-    expect(saved[0].find((column) => column.key === "note")?.visible).toBe(
-      false,
-    );
-  });
-
-  test("restores asked for together load once, and a failed load is tried again", async () => {
-    let loads = 0;
-    const store = createColumnStore(TEST_FIELDS, {
-      load: async () => {
-        loads += 1;
-        if (loads === 1) {
-          throw new Error("offline");
-        }
-        return [{ key: "name", width: 222 }];
-      },
-      save: () => undefined,
-    });
-    await expect(
-      Promise.all([store.restore(), store.restore()]),
-    ).rejects.toThrow("offline");
-    expect(loads).toBe(1);
-    await Promise.all([store.restore(), store.restore()]);
-    expect(loads).toBe(2);
-    expect(store.getColumns()[0]).toMatchObject({ key: "name", width: 222 });
   });
 });

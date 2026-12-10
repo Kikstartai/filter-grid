@@ -3,13 +3,15 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import {
   createGridSource,
-  NO_PERSISTENCE,
+  NO_STORAGE,
+  readGridQuery,
   withScope,
   type BaseGridDef,
   type DataSource,
   type DataSourceCapabilities,
   type GridRow,
-  type ViewPersistence,
+  type GridStorage,
+  type GridUrl,
 } from "@kikstart/filter-grid";
 import type { PartialMessages } from "@kikstart/filter-grid/messages";
 import {
@@ -21,7 +23,7 @@ import {
   FilterGridContext,
   type FilterGridContextValue,
 } from "../provider/filter-grid-context.tsx";
-import { createGridValue } from "../provider/filter-grid-provider.tsx";
+import { createGridSession } from "../provider/filter-grid-provider.tsx";
 import { TEST_GRID_DEF, TEST_ROWS } from "./fields.fixture.ts";
 import { GridLinkProvider, type GridLink } from "./grid-link.tsx";
 import { FormatProvider } from "./messages.tsx";
@@ -32,7 +34,7 @@ export interface GridFixture {
   source?: DataSource;
   queryString?: string;
   editable?: string[];
-  viewPersistence?: ViewPersistence;
+  storage?: GridStorage;
   locale?: string;
   currency?: string;
   messages?: PartialMessages;
@@ -77,18 +79,27 @@ export function createFixtureValue(
     fixture.source ?? createMemoryDataSource(def, fixture.rows ?? TEST_ROWS),
     {},
   );
-  return createGridValue(
+  return createGridSession(
     {
       def,
       rows: [],
       editable: fixture.editable,
-      columnPersistence: NO_PERSISTENCE,
-      viewPersistence: fixture.viewPersistence ?? NO_PERSISTENCE,
+      initialState: { query: readGridQuery(def, fixture.queryString ?? "") },
+      storage: fixture.storage ?? NO_STORAGE,
       children: null,
     },
     source,
-    fixture.queryString ?? "",
-  );
+    createStillUrl(),
+  ).value;
+}
+
+// An address that never changes and takes no writes, for a grid that follows only its initial state.
+export function createStillUrl(): GridUrl {
+  return {
+    read: () => "",
+    write: () => undefined,
+    subscribe: () => () => undefined,
+  };
 }
 
 export function renderValue(

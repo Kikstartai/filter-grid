@@ -33,39 +33,40 @@ import {
   type GridRow,
   type PageResult,
   type QueryScope,
-  type ViewPersistence,
   type BaseGridDef,
   type GridDisplay,
-  type LayoutPart,
-  type LayoutUrl,
-  getDisplayUrlName,
-  GRID_DISPLAYS,
-  isBoardOrderFixed,
-  PERSISTED_LAYOUT,
+  type GridStatePatch,
+  type GridStorage,
+  type GridUrl,
+  type StorageSync,
+  clearPendingViews,
+  createGridStateHandle,
+  createLocalGridStorage,
+  createStorageSync,
+  normalizeGridLayout,
+  normalizeGridState,
+  normalizeSavedViews,
+  resolveGridLayout,
+  resolveUrlState,
 } from "@kikstart/filter-grid";
 import type { PartialMessages } from "@kikstart/filter-grid/messages";
 import { createMemorySource } from "@kikstart/filter-grid/memory";
 
 import {
   createColumnStore,
-  createLocalStoragePersistence,
   createOpenRowStore,
   createPanelStore,
   createRowPanelStore,
-  type ColumnPersistence,
-  type PanelPersistence,
-  type RowPanelPersistence,
-  type RowPanelSize,
 } from "@kikstart/filter-grid";
 import { FormatProvider } from "../ui/messages.tsx";
 import { GridLinkProvider, type GridLink } from "../ui/grid-link.tsx";
-import { createLayoutPlan, LayoutScript } from "../ui/layout-script.tsx";
 import { createSavedViewStore } from "@kikstart/filter-grid";
 import { createBrowserUrl } from "@kikstart/filter-grid";
 import {
   FilterGridContext,
   type FilterGridActions,
   type FilterGridContextValue,
+  type FilterGridMeta,
   type FilterGridState,
 } from "./filter-grid-context.tsx";
 import {
@@ -73,16 +74,8 @@ import {
   matchAppliedView,
 } from "./saved-view-actions.ts";
 import { ignoreFailure } from "../ui/ignore-failure.ts";
-import {
-  normalizeDisplay,
-  normalizeQueryString,
-  readUrlState,
-} from "@kikstart/filter-grid";
-import {
-  createUrlSync,
-  type UrlSync,
-  type UrlWriter,
-} from "@kikstart/filter-grid";
+import { normalizeDisplay } from "@kikstart/filter-grid";
+import { createUrlSync, type UrlSync } from "@kikstart/filter-grid";
 
 interface GridProviderProps {
   def: BaseGridDef;
@@ -93,17 +86,14 @@ interface GridProviderProps {
   editLimit?: number;
   timeZone?: string;
   urlPrefix?: string;
-  queryString?: string;
+  initialState?: GridStatePatch;
   initialPage?: PageResult;
-  columnPersistence?: ColumnPersistence;
-  viewPersistence?: ViewPersistence;
-  sidebarPersistence?: PanelPersistence;
-  rowPanelPersistence?: RowPanelPersistence;
+  url?: GridUrl;
+  storage?: GridStorage;
   messages?: PartialMessages;
   link?: GridLink;
   locale?: string;
   currency?: string;
-  nonce?: string;
   children: ReactNode;
 }
 
@@ -119,10 +109,6 @@ export interface ServerGridProps extends GridProviderProps {
 
 export type FilterGridProviderProps = ClientGridProps | ServerGridProps;
 
-export type StaticFilterGridProviderProps = FilterGridProviderProps & {
-  queryString: string;
-};
-
 function completeRequired(
   props: FilterGridProviderProps,
   source: DataSource,
@@ -133,23 +119,28 @@ function completeRequired(
   return (query) => withRequiredFilters(props.def, query, source.capabilities);
 }
 
+interface GridStores {
+  state: FilterGridState;
+  storage: StorageSync;
+}
+
 function createGridStores(
   props: FilterGridProviderProps,
   source: DataSource,
-  queryString: string,
   editable: string[],
-): FilterGridState {
+): GridStores {
   const { def } = props;
+  const { capabilities } = source;
   const defaultDisplay = normalizeDisplay(props.defaultDisplay);
-  const initial = readUrlState(
+  const initial = resolveUrlState(
     def,
-    source.capabilities,
-    queryString,
+    capabilities,
+    props.initialState?.query ?? {},
     defaultDisplay,
   );
   const query = createQueryStore(
     def,
-    source.capabilities,
+    capabilities,
     initial.query,
     initial.display,
     initial.edit,
@@ -158,15 +149,23 @@ function createGridStores(
     defaultDisplay,
     initial.row,
   );
-  const { layoutStorageKey } = PERSISTED_LAYOUT;
-  const persistence =
-    props.columnPersistence ??
-    createLocalStoragePersistence(layoutStorageKey(def.id, "columns"));
-  const columns = createColumnStore(def.fields, persistence);
-  const views = createSavedViewStore(
-    def.fields,
-    props.viewPersistence ??
-      createLocalStoragePersistence(`filter-grid:${def.id}:views`),
+  const layout = resolveInitialLayout(props);
+  const columns = createColumnStore(def.fields, layout.columns);
+  const views = createSavedViewStore();
+  const sidebar = createPanelStore(layout.sidebar);
+  const rowPanel = createRowPanelStore(layout.rowPanel);
+  const storage = createStorageSync(
+    props.storage ?? createLocalGridStorage(def),
+    { columns, sidebar, rowPanel, views },
+    (stored) => {
+      const value = (stored ?? {}) as Record<string, unknown>;
+      return {
+        layout: normalizeGridLayout(def.fields, value.layout),
+        views: normalizeSavedViews(value.views, (saved) =>
+          normalizeGridState(def, capabilities, saved),
+        ),
+      };
+    },
   );
   const rows = createRowStore(
     query,
@@ -175,47 +174,55 @@ function createGridStores(
     props.initialPage,
   );
   // Only a server grid's summaries wait for the rows: in memory there is nothing to contend for, and waiting would only make them arrive late.
-  const after = source.capabilities.holdsAllRows ? undefined : rows.settled;
+  const after = capabilities.holdsAllRows ? undefined : rows.settled;
   const board = createStore<BoardStore | null>(null);
-  const rowPanel = createRowPanelStore(
-    props.rowPanelPersistence ??
-      createLocalStoragePersistence<RowPanelSize>(
-        layoutStorageKey(def.id, "row-panel"),
-      ),
-  );
   return {
-    board,
-    groups: createStore<GroupStore | null>(null),
-    refusal: createRefusalStore(query, rows, board),
-    query,
-    rows,
-    count: createCountStore(query, source, after),
-    total: createTotalStore(query, source, after),
-    label: createLabelStore(query, source),
-    columns,
-    floors: createStore<Record<string, number>>({}),
-    views,
-    selection: createSelectionStore(),
-    sidebar: createPanelStore(
-      props.sidebarPersistence ??
-        createLocalStoragePersistence<boolean>(
-          layoutStorageKey(def.id, "sidebar"),
-        ),
-    ),
-    rowPanel,
-    openRow: createOpenRowStore(query, rows, source, rowPanel),
+    storage,
+    state: {
+      board,
+      groups: createStore<GroupStore | null>(null),
+      refusal: createRefusalStore(query, rows, board),
+      query,
+      rows,
+      count: createCountStore(query, source, after),
+      total: createTotalStore(query, source, after),
+      label: createLabelStore(query, source),
+      columns,
+      floors: createStore<Record<string, number>>({}),
+      views,
+      selection: createSelectionStore(),
+      sidebar,
+      rowPanel,
+      openRow: createOpenRowStore(query, rows, source, rowPanel),
+    },
   };
+}
+
+function resolveInitialLayout(props: FilterGridProviderProps) {
+  const { fields } = props.def;
+  return resolveGridLayout(
+    fields,
+    normalizeGridLayout(fields, props.initialState?.layout),
+  );
 }
 
 function createGridActions(
   state: FilterGridState,
   source: DataSource,
   def: BaseGridDef,
+  meta: Pick<FilterGridMeta, "gridState">,
+  storage: StorageSync,
 ): FilterGridActions {
   const { query, rows, label, columns, views, selection } = state;
   const queue = createMoveQueue();
   return {
-    ...createSavedViewActions(query, columns, views),
+    ...createSavedViewActions(
+      query,
+      columns,
+      views,
+      meta.gridState,
+      storage.ready,
+    ),
     ...createRowChangeActions(def, source, state),
     dispatch: query.dispatch,
     loadMore: rows.loadMore,
@@ -243,35 +250,43 @@ function createGridActions(
   };
 }
 
-export function createGridValue(
+interface GridSession {
+  value: FilterGridContextValue;
+  storage: StorageSync;
+  sync: UrlSync;
+}
+
+export function createGridSession(
   props: FilterGridProviderProps,
   source: DataSource,
-  queryString: string,
-): FilterGridContextValue {
+  url: GridUrl,
+): GridSession {
   const { def, scope } = props;
   const editable = listGridEditableFields(
     def,
     props.editable ?? [],
     source.features,
   );
-  const state = createGridStores(props, source, queryString, editable);
-  return {
-    state,
-    actions: createGridActions(state, source, def),
-    meta: {
-      def,
-      source,
-      scope: scope && !isScopeEmpty(scope) ? scope : null,
-      editable,
-      editLimit: props.editLimit ?? DEFAULT_EDIT_LIMIT,
-      urlPrefix: props.urlPrefix ?? "",
-    },
+  const { state, storage } = createGridStores(props, source, editable);
+  const meta: FilterGridMeta = {
+    def,
+    source,
+    scope: scope && !isScopeEmpty(scope) ? scope : null,
+    editable,
+    editLimit: props.editLimit ?? DEFAULT_EDIT_LIMIT,
+    urlPrefix: props.urlPrefix ?? "",
+    initialLayout: resolveInitialLayout(props),
+    gridState: createGridStateHandle(state),
   };
-}
-
-interface GridSession {
-  value: FilterGridContextValue;
-  sync: UrlSync;
+  return {
+    value: {
+      state,
+      actions: createGridActions(state, source, def, meta, storage),
+      meta,
+    },
+    storage,
+    sync: createUrlSync(state.query, url),
+  };
 }
 
 function createSource(
@@ -304,119 +319,60 @@ function useScopedSource(
   return source;
 }
 
-function useGridSession(
-  props: FilterGridProviderProps,
-  source: DataSource,
-  queryString: string,
-  write: UrlWriter,
-): GridSession {
-  const [value] = useState(() => createGridValue(props, source, queryString));
-  const [sync] = useState(() =>
-    createUrlSync(value.state.query, write, props.urlPrefix ?? ""),
-  );
-  return { value, sync };
-}
-
 // A navigation that moves the query lands on another entry, so the applied view follows it.
-function navigateSession({ sync, value }: GridSession, queryString: string) {
-  if (sync.navigate(queryString)) {
-    const { query, columns, views } = value.state;
-    matchAppliedView(query, columns, views).catch(ignoreFailure);
+function navigateSession(session: GridSession, queryString: string) {
+  if (session.sync.navigate(queryString)) {
+    const { query, columns, views } = session.value.state;
+    matchAppliedView(query, columns, views, session.storage.ready).catch(
+      ignoreFailure,
+    );
   }
 }
 
-function useSavedViewsRestore({ value }: GridSession): void {
-  const { columns, views, query, sidebar, rowPanel } = value.state;
-
-  useEffect(() => {
-    matchAppliedView(query, columns, views).catch(ignoreFailure);
-    sidebar.restore().catch(ignoreFailure);
-    rowPanel.restore().catch(ignoreFailure);
-  }, [query, columns, views, sidebar, rowPanel]);
-}
-
-function createLayoutUrl({ value }: GridSession): LayoutUrl {
-  const { def, source, urlPrefix } = value.meta;
-  const { query } = value.state;
-  return {
-    layoutName: getDisplayUrlName(urlPrefix),
-    defaultDisplay: query.defaultDisplay,
-    renderedLayout: query.getDisplay(),
-    layouts: GRID_DISPLAYS,
-    fixedBoardOrder: isBoardOrderFixed(def, query.getQuery(), source),
-  };
-}
-
-function listLayoutParts(props: FilterGridProviderProps): LayoutPart[] {
-  const local: [LayoutPart, unknown][] = [
-    ["columns", props.columnPersistence],
-    ["sidebar", props.sidebarPersistence],
-    ["row-panel", props.rowPanelPersistence],
-  ];
-  return local.flatMap(([part, given]) => (given ? [] : [part]));
-}
-
-export function FilterGridProvider(props: FilterGridProviderProps) {
-  const prefix = props.urlPrefix ?? "";
-  const [timeZone] = useState(() => resolveTimeZone(props.timeZone));
-  const source = useScopedSource(props, timeZone);
-  const { capabilities } = source;
-  const [url] = useState(() => createBrowserUrl(capabilities, prefix));
-  const [serverQueryString] = useState(() =>
-    normalizeQueryString(capabilities, props.queryString ?? "", prefix),
+function useGridUrl(props: FilterGridProviderProps, source: DataSource) {
+  const [url] = useState(
+    () =>
+      props.url ?? createBrowserUrl(source.capabilities, props.urlPrefix ?? ""),
   );
-  const session = useGridSession(props, source, serverQueryString, url.write);
+  return url;
+}
 
+// The address wins over the initial query, unless it holds none of the grid's keys and an initial query was given: then the initial query is written to it.
+function useUrlSession(
+  session: GridSession,
+  url: GridUrl,
+  initialQuery: boolean,
+): void {
+  const prefix = session.value.meta.urlPrefix;
   // A layout effect runs before any child's effect, so a child that acts on mount finds the real address in the store, not the server's.
   useLayoutEffect(() => {
-    const { sync } = session;
-    sync.navigate(url.read());
-    PERSISTED_LAYOUT.clearPendingLayout(props.def.id);
-    const stopSync = sync.start();
+    const current = url.read();
+    if (current !== "" || !initialQuery) {
+      session.sync.navigate(current);
+    }
+    clearPendingViews(prefix);
+    const stopSync = session.sync.start();
     const stopUrl = url.subscribe(() => navigateSession(session, url.read()));
     return () => {
       stopUrl();
       stopSync();
     };
-  }, [session, url, props.def.id]);
-  useSavedViewsRestore(session);
-
-  return (
-    <FilterGridContext value={session.value}>
-      <FormatProvider
-        messages={props.messages}
-        locale={props.locale}
-        currency={props.currency}
-        timeZone={timeZone}
-      >
-        <GridLinkProvider link={props.link}>
-          <LayoutScript
-            plan={createLayoutPlan(
-              props.def,
-              listLayoutParts(props),
-              createLayoutUrl(session),
-            )}
-            nonce={props.nonce}
-          />
-          {props.children}
-        </GridLinkProvider>
-      </FormatProvider>
-    </FilterGridContext>
-  );
+  }, [session, url, prefix, initialQuery]);
 }
 
-export function StaticFilterGridProvider(props: StaticFilterGridProviderProps) {
+function useSavedViewsRestore({ value, storage }: GridSession): void {
+  const { columns, views, query } = value.state;
+  useEffect(() => {
+    matchAppliedView(query, columns, views, storage.ready).catch(ignoreFailure);
+  }, [storage, query, columns, views]);
+}
+
+export function FilterGridProvider(props: FilterGridProviderProps) {
   const [timeZone] = useState(() => resolveTimeZone(props.timeZone));
   const source = useScopedSource(props, timeZone);
-  const queryString = normalizeQueryString(
-    source.capabilities,
-    props.queryString,
-    props.urlPrefix ?? "",
-  );
-  const session = useGridSession(props, source, queryString, ignoreFailure);
-  useEffect(() => {
-    navigateSession(session, queryString);
-  }, [session, queryString]);
+  const url = useGridUrl(props, source);
+  const [session] = useState(() => createGridSession(props, source, url));
+  useUrlSession(session, url, props.initialState?.query !== undefined);
   useSavedViewsRestore(session);
 
   return (
@@ -427,13 +383,7 @@ export function StaticFilterGridProvider(props: StaticFilterGridProviderProps) {
         currency={props.currency}
         timeZone={timeZone}
       >
-        <GridLinkProvider link={props.link}>
-          <LayoutScript
-            plan={createLayoutPlan(props.def, listLayoutParts(props), null)}
-            nonce={props.nonce}
-          />
-          {props.children}
-        </GridLinkProvider>
+        <GridLinkProvider link={props.link}>{props.children}</GridLinkProvider>
       </FormatProvider>
     </FilterGridContext>
   );

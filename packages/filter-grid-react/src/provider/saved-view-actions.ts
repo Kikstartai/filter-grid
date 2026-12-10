@@ -12,10 +12,16 @@ import {
   renameSavedView,
   validatePresetName,
   validateViewName,
+  resolveSavedColumns,
+  toUrlState,
+  toViewSnapshot,
   type AppliedView,
+  type GridState,
+  type GridStateHandle,
   type QueryStore,
   type ViewNameProblem,
   type ViewSnapshot,
+  type ViewSnapshotReader,
 } from "@kikstart/filter-grid";
 
 import type { ColumnStore } from "@kikstart/filter-grid";
@@ -50,6 +56,10 @@ function getMatchingPresetView(query: QueryStore): AppliedView | null {
   return preset ? { type: "preset", id: preset.id } : null;
 }
 
+function createSnapshotReader(query: QueryStore): ViewSnapshotReader {
+  return (state) => toViewSnapshot(query.def, query.capabilities, state);
+}
+
 function getMatchingSavedView(
   query: QueryStore,
   columns: ColumnStore,
@@ -58,29 +68,30 @@ function getMatchingSavedView(
   const saved = getMatchingView(
     views.getState().views,
     readViewSnapshot(query, columns),
+    createSnapshotReader(query),
   );
   return saved ? { type: "saved", id: saved.id } : null;
 }
 
-function restoreStores(
-  columns: ColumnStore,
-  views: SavedViewStore,
-): Promise<unknown> {
-  return Promise.all([columns.restore(), views.restore()]);
-}
-
-// Presets are the def's, so one matches at once; the columns and saved views are always restored, and a saved view is matched after that only if no view was applied meanwhile.
+// Presets are the def's, so one matches at once; the saved views arrive with the storage, and one is matched after that only if no view was applied meanwhile.
 export async function matchAppliedView(
   query: QueryStore,
   columns: ColumnStore,
   views: SavedViewStore,
+  ready: () => Promise<void>,
 ): Promise<void> {
   const preset = getMatchingPresetView(query);
   views.setApplied(preset);
-  await restoreStores(columns, views);
+  await ready();
   if (preset === null && views.getState().applied === null) {
     views.setApplied(getMatchingSavedView(query, columns, views));
   }
+}
+
+// A saved view holds the query without Edit mode or the open row.
+function readViewState(gridState: GridStateHandle): GridState {
+  const { query, layout } = gridState.getState();
+  return { query: { ...query, edit: false, row: null }, layout };
 }
 
 function validateName(
@@ -117,8 +128,9 @@ export function createSavedViewActions(
   query: QueryStore,
   columns: ColumnStore,
   views: SavedViewStore,
+  gridState: GridStateHandle,
+  ready: () => Promise<void>,
 ): SavedViewActions {
-  const ready = () => restoreStores(columns, views);
   return {
     saveView: async (name): Promise<ViewNameProblem | null> => {
       await ready();
@@ -127,11 +139,7 @@ export function createSavedViewActions(
         return problem;
       }
       const state = views.getState();
-      const next = addSavedView(
-        state.views,
-        name,
-        readViewSnapshot(query, columns),
-      );
+      const next = addSavedView(state.views, name, readViewState(gridState));
       views.setViews(next, { type: "saved", id: next[next.length - 1].id });
       return null;
     },
@@ -141,8 +149,11 @@ export function createSavedViewActions(
       if (!view || query.getEdit()) {
         return;
       }
-      applyQueryString(query, view.query);
-      columns.setColumns(view.columns);
+      const saved = toUrlState(view.state.query);
+      query.replace(saved.query, saved.display, "push");
+      columns.setColumns(
+        resolveSavedColumns(query.def.fields, view.state.layout.columns),
+      );
       views.setApplied({ type: "saved", id });
     },
     applyPresetView: async (id) => {
@@ -186,7 +197,7 @@ export function createSavedViewActions(
       await ready();
       const state = views.getState();
       views.setViews(
-        overwriteSavedView(state.views, id, readViewSnapshot(query, columns)),
+        overwriteSavedView(state.views, id, readViewState(gridState)),
         { type: "saved", id },
       );
     },

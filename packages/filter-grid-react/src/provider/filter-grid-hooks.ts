@@ -42,10 +42,11 @@ import {
   type RowPanelState,
   normalizeOpenRowKey,
   readRowKey,
+  toViewSnapshot,
+  type GridStateHandle,
 } from "@kikstart/filter-grid";
 
 import {
-  defaultColumns,
   layoutColumns,
   type ColumnState,
   type ColumnStore,
@@ -260,14 +261,14 @@ export function useFilterChips(): LabelledChip[] {
 }
 
 export function useColumns(): ColumnsModel {
-  const { def } = useFilterGridMeta();
+  const { def, initialLayout } = useFilterGridMeta();
   const { columns, floors } = useFilterGridState();
   const hydrating = useHydrating();
   const state = useStoreValue(columns.subscribe, columns.getColumns);
   const measured = useStoreValue(floors.subscribe, floors.get);
   const resolved = resolveColumnFloors(def.fields, measured);
   if (hydrating) {
-    const drawn = defaultColumns(def.fields);
+    const drawn = initialLayout.columns;
     return {
       state: drawn,
       layout: listPaintColumns(def.fields, drawn, resolved),
@@ -319,7 +320,9 @@ function readAppliedView(
   if (view) {
     return {
       applied: { type: "saved", id: view.id, name: view.name },
-      modified: isViewModified(view, snapshot),
+      modified: isViewModified(view, snapshot, (saved) =>
+        toViewSnapshot(def, capabilities, saved),
+      ),
     };
   }
   return NONE_APPLIED;
@@ -453,9 +456,14 @@ export interface SidebarState {
 
 export function useSidebarState(): SidebarState {
   const { sidebar } = useFilterGridState();
+  const { initialLayout } = useFilterGridMeta();
   const hydrating = useHydrating();
   const open = useStoreValue(sidebar.subscribe, sidebar.getOpen);
-  return { open: hydrating ? null : open, hydrating, setOpen: sidebar.setOpen };
+  return {
+    open: hydrating ? initialLayout.sidebar : open,
+    hydrating,
+    setOpen: sidebar.setOpen,
+  };
 }
 
 export interface RowPanelModel {
@@ -470,11 +478,12 @@ export interface RowPanelModel {
 
 export function useRowPanel(): RowPanelModel {
   const { rowPanel, openRow, query } = useFilterGridState();
+  const { initialLayout } = useFilterGridMeta();
   const hydrating = useHydrating();
   const size = useStoreValue(rowPanel.subscribe, rowPanel.get);
   const open = useStoreValue(openRow.subscribe, openRow.getState);
   return {
-    size: hydrating ? { ...size, width: null, expanded: false } : size,
+    size: hydrating ? { ...size, ...initialLayout.rowPanel } : size,
     hydrating,
     open,
     followRow: (key) => rowPanel.leave(() => query.setOpenRow(key, "replace")),
@@ -526,4 +535,8 @@ export function useIsOpenRow(key: string): boolean {
     () => !query.getEdit() && query.getOpenRow() === wanted,
   );
   return mounted && open;
+}
+
+export function useGridState(): GridStateHandle {
+  return useFilterGridMeta().gridState;
 }

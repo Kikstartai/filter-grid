@@ -38,10 +38,7 @@ async function setup(
   const rows = createRowStore(query, source, 50);
   rows.subscribe(() => undefined);
   await settle();
-  const panel = createRowPanelStore({
-    load: () => null,
-    save: () => undefined,
-  });
+  const panel = createRowPanelStore();
   const announced: string[] = [];
   const edit = createRowEdit({
     def: DEF,

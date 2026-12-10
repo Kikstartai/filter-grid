@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 
-import type { GridFunctions } from "@kikstart/filter-grid";
+import { readGridQuery, type GridFunctions } from "@kikstart/filter-grid";
 import { createPostgrestSource } from "@kikstart/filter-grid-postgrest";
 import { FilterGridProvider } from "@kikstart/filter-grid-react";
 
@@ -64,7 +64,7 @@ export function OrdersQueryProvider({
       messages={ORDER_MESSAGES}
       def={ORDERS_GRID_DEF}
       server={server}
-      queryString={queryString}
+      initialState={{ query: readGridQuery(ORDERS_GRID_DEF, queryString) }}
     >
       {children}
     </FilterGridProvider>

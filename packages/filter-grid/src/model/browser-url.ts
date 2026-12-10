@@ -1,9 +1,11 @@
 import type { DataSourceCapabilities } from "./capabilities.ts";
 import type { HistoryWrite } from "./query-store.ts";
 
+import type { GridUrl } from "./url-sync.ts";
 import {
   normalizeQueryString,
   replaceUrlValues,
+  toPrefixedValues,
   type UrlValues,
 } from "./url-state.ts";
 
@@ -20,12 +22,6 @@ export interface UrlWindow {
   removeEventListener: (type: "popstate", listener: () => void) => void;
 }
 
-export interface BrowserUrl {
-  read: () => string;
-  subscribe: (onChange: () => void) => () => void;
-  write: (values: UrlValues, history: HistoryWrite) => void;
-}
-
 interface EntryChange extends Event {
   navigationType?: string | null;
 }
@@ -39,7 +35,7 @@ export function createBrowserUrl(
   capabilities: DataSourceCapabilities,
   prefix: string,
   getWindow: () => UrlWindow = readWindow,
-): BrowserUrl {
+): GridUrl {
   let snapshot: string | null = null;
   let pending: UrlValues | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -158,7 +154,8 @@ export function createBrowserUrl(
         view.removeEventListener("popstate", onPop);
       };
     },
-    write: (values, history) => {
+    write: (queryString, history) => {
+      const values = toPrefixedValues(capabilities, queryString, prefix);
       if (history === "push") {
         pending = null;
         commit(values, "push");

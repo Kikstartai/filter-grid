@@ -11,6 +11,8 @@ import type {
   FieldOption,
   GridRow,
   GridDisplay,
+  GridLayout,
+  GridStateHandle,
   GroupStore,
   HistoryWrite,
   LabelStore,
@@ -86,6 +88,8 @@ export interface FilterGridMeta {
   editable: string[];
   editLimit: number;
   urlPrefix: string;
+  initialLayout: GridLayout;
+  gridState: GridStateHandle;
 }
 
 export interface FilterGridContextValue {

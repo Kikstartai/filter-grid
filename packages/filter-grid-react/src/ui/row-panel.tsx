@@ -555,7 +555,7 @@ export interface RowPanelLayoutProps {
   children: ReactNode;
 }
 
-// While the page hydrates, the layout script's saved width reaches the side panel through the stylesheet, clamped as the resizable group clamps it.
+// While the page hydrates, FilterGridScript's saved width reaches the side panel through the stylesheet, clamped as the resizable group clamps it.
 function layoutStyle(id: string, hydrating: boolean): CSSProperties {
   if (!hydrating) {
     return FILL_COLUMN_STYLE;

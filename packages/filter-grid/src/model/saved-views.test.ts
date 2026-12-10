@@ -1,6 +1,17 @@
 import { describe, expect, test } from "bun:test";
 import fc from "fast-check";
 
+import { TEST_GRID_DEF } from "./fields.fixture.ts";
+import {
+  normalizeGridState,
+  readGridQuery,
+  resolveGridLayout,
+  resolveUrlState,
+  toGridQuery,
+  toViewSnapshot,
+  type GridState,
+} from "./grid-state.ts";
+import { createMemoryDataSource } from "./memory-source.fixture.ts";
 import { FC_PARAMS, FC_TIMEOUT } from "./query.fixture.ts";
 import {
   addSavedView,
@@ -18,16 +29,38 @@ import {
   type ViewSnapshot,
 } from "./saved-views.ts";
 
-const COLUMNS: ColumnState[] = [
-  { key: "name", width: 200, visible: true, pinned: true },
-  { key: "status", width: 120, visible: false, pinned: false },
-];
+const DEF = TEST_GRID_DEF;
+const CAPABILITIES = createMemoryDataSource(DEF, []).capabilities;
 
-const SNAPSHOT: ViewSnapshot = { query: "sort=name.asc", columns: COLUMNS };
+const COLUMNS: ColumnState[] = resolveGridLayout(DEF.fields).columns.map(
+  (column) =>
+    column.key === "name" ? { ...column, width: 200, pinned: true } : column,
+);
+
+function stateAt(queryString: string, columns = COLUMNS): GridState {
+  const query = toGridQuery(
+    resolveUrlState(
+      DEF,
+      CAPABILITIES,
+      readGridQuery(DEF, queryString),
+      "table",
+    ),
+  );
+  return { query, layout: { ...resolveGridLayout(DEF.fields), columns } };
+}
+
+const STATE = stateAt("sort=name.asc");
+
+const read = (state: GridState) => toViewSnapshot(DEF, CAPABILITIES, state);
+
+const normalizeState = (stored: unknown) =>
+  normalizeGridState(DEF, CAPABILITIES, stored);
+
+const SNAPSHOT: ViewSnapshot = read(STATE);
 
 function withViews(...names: string[]): SavedView[] {
   return names.reduce<SavedView[]>(
-    (views, name) => addSavedView(views, name, SNAPSHOT),
+    (views, name) => addSavedView(views, name, STATE),
     [],
   );
 }
@@ -58,12 +91,12 @@ describe("saved view list", () => {
     const views = withViews("A", "B");
     expect(views.map((view) => view.name)).toEqual(["A", "B"]);
     expect(new Set(views.map((view) => view.id)).size).toBe(2);
-    expect(views[0]).toMatchObject(SNAPSHOT);
+    expect(views[0].state).toEqual(STATE);
   });
 
   test("an add with a refused name changes nothing", () => {
     const views = withViews("A");
-    expect(addSavedView(views, "a", SNAPSHOT)).toBe(views);
+    expect(addSavedView(views, "a", STATE)).toBe(views);
   });
 
   test("a new id never repeats one left after a delete", () => {
@@ -84,65 +117,93 @@ describe("saved view list", () => {
     ).toEqual(["B"]);
   });
 
-  test("saving over a view replaces its query and columns, not its name", () => {
+  test("saving over a view replaces its state, not its name", () => {
     const views = withViews("A");
-    const next: ViewSnapshot = { query: "view=list", columns: [] };
+    const next = stateAt("layout=list");
     expect(overwriteSavedView(views, views[0].id, next)[0]).toEqual({
       id: views[0].id,
       name: "A",
-      ...next,
+      state: next,
     });
   });
 });
+
+function patch(
+  columns: ColumnState[],
+  at: number,
+  change: Partial<ColumnState>,
+): ColumnState[] {
+  return columns.map((column, index) =>
+    index === at ? { ...column, ...change } : column,
+  );
+}
 
 describe("modified", () => {
   const [view] = withViews("A");
 
   test("an equal snapshot is not modified", () => {
     expect(
-      isViewModified(view, { query: SNAPSHOT.query, columns: [...COLUMNS] }),
+      isViewModified(
+        view,
+        { query: SNAPSHOT.query, columns: [...SNAPSHOT.columns] },
+        read,
+      ),
     ).toBe(false);
   });
 
   test.each([
     ["the query", { ...SNAPSHOT, query: "sort=name.desc" }],
-    ["the view", { ...SNAPSHOT, query: `${SNAPSHOT.query}&view=list` }],
-    ["the column order", { ...SNAPSHOT, columns: [...COLUMNS].reverse() }],
+    ["the view", { ...SNAPSHOT, query: `${SNAPSHOT.query}&layout=list` }],
+    [
+      "the column order",
+      { ...SNAPSHOT, columns: [...SNAPSHOT.columns].reverse() },
+    ],
     [
       "a width",
-      { ...SNAPSHOT, columns: [{ ...COLUMNS[0], width: 210 }, COLUMNS[1]] },
+      { ...SNAPSHOT, columns: patch(SNAPSHOT.columns, 0, { width: 210 }) },
     ],
     [
       "the visibility",
-      { ...SNAPSHOT, columns: [COLUMNS[0], { ...COLUMNS[1], visible: true }] },
+      { ...SNAPSHOT, columns: patch(SNAPSHOT.columns, 1, { visible: false }) },
     ],
     [
       "a pin",
-      { ...SNAPSHOT, columns: [{ ...COLUMNS[0], pinned: false }, COLUMNS[1]] },
+      { ...SNAPSHOT, columns: patch(SNAPSHOT.columns, 0, { pinned: true }) },
     ],
   ])("a change to %s is modified", (_, snapshot) => {
-    expect(isViewModified(view, snapshot)).toBe(true);
+    expect(isViewModified(view, snapshot, read)).toBe(true);
   });
 
   test("the first matching view is the one applied", () => {
-    const views = addSavedView(withViews("A"), "B", SNAPSHOT);
-    expect(getMatchingView(views, SNAPSHOT)?.name).toBe("A");
-    expect(getMatchingView(views, { ...SNAPSHOT, query: "" })).toBeNull();
+    const views = addSavedView(withViews("A"), "B", STATE);
+    expect(getMatchingView(views, SNAPSHOT, read)?.name).toBe("A");
+    expect(getMatchingView(views, { ...SNAPSHOT, query: "" }, read)).toBeNull();
   });
 });
 
 const columnArb = fc.record({
-  key: fc.string({ maxLength: 4 }),
+  key: fc.constantFrom("name", "status", "x"),
   width: fc.double(),
   visible: fc.boolean(),
   pinned: fc.boolean(),
 });
 
+const stateArb = fc.record({
+  query: fc.oneof(
+    fc.record({ search: fc.string({ maxLength: 6 }) }),
+    fc.record({ display: fc.constantFrom("table", "list", "board", "grid") }),
+    fc.anything(),
+  ),
+  layout: fc.oneof(
+    fc.record({ columns: fc.array(columnArb, { maxLength: 4 }) }),
+    fc.anything(),
+  ),
+});
+
 const viewArb = fc.record({
   id: fc.string({ maxLength: 3 }),
   name: fc.string({ maxLength: 6 }),
-  query: fc.string({ maxLength: 10 }),
-  columns: fc.array(fc.oneof(columnArb, fc.anything()), { maxLength: 4 }),
+  state: fc.oneof(stateArb, fc.anything()),
 });
 
 const storedArb = fc.oneof(
@@ -152,46 +213,54 @@ const storedArb = fc.oneof(
 
 describe("normalizeSavedViews", () => {
   test("drops anything that is not a list of views", () => {
-    expect(normalizeSavedViews(null)).toEqual([]);
-    expect(normalizeSavedViews({ views: [] })).toEqual([]);
+    expect(normalizeSavedViews(null, normalizeState)).toEqual([]);
+    expect(normalizeSavedViews({ views: [] }, normalizeState)).toEqual([]);
     expect(
-      normalizeSavedViews([
-        { id: "a", name: " ", query: "", columns: [] },
-        { id: "b", name: "B", query: 1, columns: [] },
-        { id: "c", name: "C", query: "", columns: [{ key: "x" }] },
-      ]),
-    ).toEqual([{ id: "c", name: "C", query: "", columns: [] }]);
+      normalizeSavedViews(
+        [
+          { id: "a", name: " ", state: STATE },
+          { id: "b", name: "B", state: { query: 1 } },
+          { id: "c", name: "C", state: STATE },
+        ],
+        normalizeState,
+      ),
+    ).toEqual([{ id: "c", name: "C", state: STATE }]);
   });
 
-  test("drops a column whose width is not a whole positive number", () => {
-    const column = { key: "name", visible: true, pinned: false };
-    expect(
-      normalizeSavedViews([
+  test("a stored query is normalized as an address is, and Edit mode and the open row are dropped", () => {
+    const [view] = normalizeSavedViews(
+      [
         {
           id: "a",
           name: "A",
-          query: "",
-          columns: [
-            { ...column, width: -0 },
-            { ...column, width: -50 },
-            { ...column, width: 12.5 },
-            { ...column, width: 120 },
-          ],
+          state: {
+            query: { ...STATE.query, display: "grid", edit: true, row: "7" },
+            layout: { columns: [{ key: "name", width: -50 }] },
+          },
         },
-      ]),
-    ).toEqual([
-      { id: "a", name: "A", query: "", columns: [{ ...column, width: 120 }] },
-    ]);
+      ],
+      normalizeState,
+    );
+    expect(view.state.query).toMatchObject({
+      display: "table",
+      edit: false,
+      row: null,
+    });
+    expect(view.state.layout.columns[0]).toMatchObject({ key: "name" });
+    expect(view.state.layout.columns).toHaveLength(DEF.fields.length);
   });
 
   test("keeps the first of a repeated id or name", () => {
     expect(
-      normalizeSavedViews([
-        { id: "a", name: "A", query: "1", columns: [] },
-        { id: "a", name: "B", query: "2", columns: [] },
-        { id: "c", name: " a ", query: "3", columns: [] },
-      ]).map((view) => view.query),
-    ).toEqual(["1"]);
+      normalizeSavedViews(
+        [
+          { id: "a", name: "A", state: stateAt("q=one") },
+          { id: "a", name: "B", state: stateAt("q=two") },
+          { id: "c", name: " a ", state: stateAt("q=three") },
+        ],
+        normalizeState,
+      ).map((view) => view.state.query.search),
+    ).toEqual(["one"]);
   });
 
   test(
@@ -199,11 +268,14 @@ describe("normalizeSavedViews", () => {
     () => {
       fc.assert(
         fc.property(storedArb, (stored) => {
-          const once = normalizeSavedViews(stored);
-          expect(normalizeSavedViews(once)).toEqual(once);
-          expect(normalizeSavedViews(JSON.parse(JSON.stringify(once)))).toEqual(
-            once,
-          );
+          const once = normalizeSavedViews(stored, normalizeState);
+          expect(normalizeSavedViews(once, normalizeState)).toEqual(once);
+          expect(
+            normalizeSavedViews(
+              JSON.parse(JSON.stringify(once)),
+              normalizeState,
+            ),
+          ).toEqual(once);
         }),
         FC_PARAMS,
       );
@@ -216,7 +288,7 @@ describe("normalizeSavedViews", () => {
     () => {
       fc.assert(
         fc.property(storedArb, (stored) => {
-          const views = normalizeSavedViews(stored);
+          const views = normalizeSavedViews(stored, normalizeState);
           expect(new Set(views.map((view) => view.id)).size).toBe(views.length);
           views.forEach((view, index) => {
             expect(
@@ -238,10 +310,10 @@ describe("normalizeSavedViews", () => {
           fc.array(fc.string({ maxLength: 5 }), { maxLength: 6 }),
           (names) => {
             const views = names.reduce<SavedView[]>(
-              (list, name) => addSavedView(list, name, SNAPSHOT),
+              (list, name) => addSavedView(list, name, STATE),
               [],
             );
-            expect(normalizeSavedViews(views)).toEqual(views);
+            expect(normalizeSavedViews(views, normalizeState)).toEqual(views);
           },
         ),
         FC_PARAMS,

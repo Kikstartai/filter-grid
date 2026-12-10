@@ -1,3 +1,5 @@
+import type { GridState } from "./grid-state.ts";
+
 export interface ColumnState {
   key: string;
   width: number;
@@ -8,8 +10,7 @@ export interface ColumnState {
 export interface SavedView {
   id: string;
   name: string;
-  query: string;
-  columns: ColumnState[];
+  state: GridState;
 }
 
 export interface ViewSnapshot {
@@ -17,10 +18,7 @@ export interface ViewSnapshot {
   columns: ColumnState[];
 }
 
-export interface ViewPersistence {
-  load: () => unknown | Promise<unknown>;
-  save: (views: SavedView[]) => void | Promise<void>;
-}
+export type ViewSnapshotReader = (state: GridState) => ViewSnapshot;
 
 export type ViewNameProblem = "view_name_blank" | "view_name_taken";
 
@@ -64,7 +62,7 @@ export function createViewId(views: SavedView[]): string {
 export function addSavedView(
   views: SavedView[],
   name: string,
-  snapshot: ViewSnapshot,
+  state: GridState,
 ): SavedView[] {
   if (validateViewName(views, name) !== null) {
     return views;
@@ -74,8 +72,7 @@ export function addSavedView(
     {
       id: createViewId(views),
       name: normalizeViewName(name),
-      query: snapshot.query,
-      columns: snapshot.columns,
+      state,
     },
   ];
 }
@@ -100,13 +97,9 @@ export function removeSavedView(views: SavedView[], id: string): SavedView[] {
 export function overwriteSavedView(
   views: SavedView[],
   id: string,
-  snapshot: ViewSnapshot,
+  state: GridState,
 ): SavedView[] {
-  return views.map((view) =>
-    view.id === id
-      ? { ...view, query: snapshot.query, columns: snapshot.columns }
-      : view,
-  );
+  return views.map((view) => (view.id === id ? { ...view, state } : view));
 }
 
 export function getSavedView(
@@ -132,76 +125,55 @@ function sameColumns(a: ColumnState[], b: ColumnState[]): boolean {
 export function isViewModified(
   view: SavedView,
   snapshot: ViewSnapshot,
+  read: ViewSnapshotReader,
 ): boolean {
+  const saved = read(view.state);
   return (
-    view.query !== snapshot.query ||
-    !sameColumns(view.columns, snapshot.columns)
+    saved.query !== snapshot.query ||
+    !sameColumns(saved.columns, snapshot.columns)
   );
 }
 
 export function getMatchingView(
   views: SavedView[],
   snapshot: ViewSnapshot,
+  read: ViewSnapshotReader,
 ): SavedView | null {
-  return views.find((view) => !isViewModified(view, snapshot)) ?? null;
+  return views.find((view) => !isViewModified(view, snapshot, read)) ?? null;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-function normalizeColumnState(value: unknown): ColumnState | null {
-  if (
-    !isRecord(value) ||
-    typeof value.key !== "string" ||
-    typeof value.width !== "number" ||
-    !Number.isInteger(value.width) ||
-    value.width <= 0 ||
-    typeof value.visible !== "boolean" ||
-    typeof value.pinned !== "boolean"
-  ) {
-    return null;
-  }
-  return {
-    key: value.key,
-    width: value.width,
-    visible: value.visible,
-    pinned: value.pinned,
-  };
-}
-
-function normalizeSavedView(value: unknown): SavedView | null {
+function normalizeSavedView(
+  value: unknown,
+  normalizeState: (stored: unknown) => GridState | null,
+): SavedView | null {
   if (
     !isRecord(value) ||
     typeof value.id !== "string" ||
     value.id === "" ||
     typeof value.name !== "string" ||
-    normalizeViewName(value.name) === "" ||
-    typeof value.query !== "string" ||
-    !Array.isArray(value.columns)
+    normalizeViewName(value.name) === ""
   ) {
     return null;
   }
-  const columns = value.columns.flatMap(
-    (column: unknown) => normalizeColumnState(column) ?? [],
-  );
-  return {
-    id: value.id,
-    name: normalizeViewName(value.name),
-    query: value.query,
-    columns: columns.filter(
-      (column, index) =>
-        columns.findIndex((other) => other.key === column.key) === index,
-    ),
-  };
+  const state = normalizeState(value.state);
+  return state
+    ? { id: value.id, name: normalizeViewName(value.name), state }
+    : null;
 }
 
-export function normalizeSavedViews(stored: unknown): SavedView[] {
+export function normalizeSavedViews(
+  stored: unknown,
+  normalizeState: (stored: unknown) => GridState | null,
+): SavedView[] {
   if (!Array.isArray(stored)) {
     return [];
   }
   return stored.reduce<SavedView[]>((views, item: unknown) => {
-    const view = normalizeSavedView(item);
+    const view = normalizeSavedView(item, normalizeState);
     if (
       !view ||
       views.some((other) => other.id === view.id) ||

@@ -1,3 +1,5 @@
+import { createStillUrl } from "../ui/grid.fixture.tsx";
+import { readGridQuery, NO_STORAGE } from "@kikstart/filter-grid";
 import { describe, expect, test } from "bun:test";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -11,7 +13,6 @@ import {
 } from "@kikstart/filter-grid";
 import { createMemorySource } from "@kikstart/filter-grid/memory";
 
-import { NO_PERSISTENCE } from "@kikstart/filter-grid";
 import {
   useFilterGridActions,
   useFilterGridState,
@@ -24,7 +25,7 @@ import {
   type ReorderAvailability,
   type RowSelection,
 } from "./filter-grid-hooks.ts";
-import { StaticFilterGridProvider } from "./filter-grid-provider.tsx";
+import { FilterGridProvider } from "./filter-grid-provider.tsx";
 
 const DEF: BaseGridDef = {
   id: "stages",
@@ -76,16 +77,17 @@ function mount(
     return null;
   }
   const html = renderToStaticMarkup(
-    <StaticFilterGridProvider
+    <FilterGridProvider
+      url={createStillUrl()}
+      storage={NO_STORAGE}
       def={DEF}
       server={functions}
       scope={{ filters: [] }}
-      queryString={queryString}
-      columnPersistence={NO_PERSISTENCE}
+      initialState={{ query: readGridQuery(DEF, queryString) }}
     >
       <Capture />
       {child}
-    </StaticFilterGridProvider>,
+    </FilterGridProvider>,
   );
   return { ...captured[0], html };
 }
@@ -171,14 +173,15 @@ describe("the reorder availability", () => {
       return null;
     }
     renderToStaticMarkup(
-      <StaticFilterGridProvider
+      <FilterGridProvider
+        url={createStillUrl()}
+        storage={NO_STORAGE}
         def={def}
         rows={listRows()}
-        queryString={queryString}
-        columnPersistence={NO_PERSISTENCE}
+        initialState={{ query: readGridQuery(def, queryString) }}
       >
         <Readout />
-      </StaticFilterGridProvider>,
+      </FilterGridProvider>,
     );
     return seen[0];
   }
@@ -207,18 +210,19 @@ describe("the selection a host reads", () => {
       return null;
     }
     renderToStaticMarkup(
-      <StaticFilterGridProvider
+      <FilterGridProvider
+        url={createStillUrl()}
+        storage={NO_STORAGE}
         def={DEF}
         rows={listRows()}
         scope={{
           filters: [{ field: "category", op: "in", values: ["a"] }],
         }}
-        queryString="sort=name.asc"
-        columnPersistence={NO_PERSISTENCE}
+        initialState={{ query: readGridQuery(DEF, "sort=name.asc") }}
       >
         <Prepare />
         <Readout />
-      </StaticFilterGridProvider>,
+      </FilterGridProvider>,
     );
     return seen[0];
   }

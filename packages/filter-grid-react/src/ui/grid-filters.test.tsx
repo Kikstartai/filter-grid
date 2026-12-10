@@ -1,16 +1,17 @@
+import { createStillUrl } from "./grid.fixture.tsx";
+import { readGridQuery, NO_STORAGE } from "@kikstart/filter-grid";
 import { describe, expect, test } from "bun:test";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import type { BaseGridDef, FilterDef } from "@kikstart/filter-grid";
 
-import { NO_PERSISTENCE } from "@kikstart/filter-grid";
 import { TEST_GRID_DEF, TEST_ROWS } from "./fields.fixture.ts";
 import {
   useFilterGridState,
   type FilterGridState,
 } from "../provider/filter-grid-context.tsx";
-import { StaticFilterGridProvider } from "../provider/filter-grid-provider.tsx";
+import { FilterGridProvider } from "../provider/filter-grid-provider.tsx";
 import { FilterBar } from "./filter-bar.tsx";
 import { FilterPills } from "./filter-pills.tsx";
 import {
@@ -34,16 +35,15 @@ const SORTABLE: BaseGridDef = {
 
 function render(element: ReactElement, def: BaseGridDef, query = ""): string {
   return renderToStaticMarkup(
-    <StaticFilterGridProvider
+    <FilterGridProvider
+      url={createStillUrl()}
+      storage={NO_STORAGE}
       def={def}
       rows={TEST_ROWS}
-      queryString={query}
-      columnPersistence={NO_PERSISTENCE}
-      sidebarPersistence={NO_PERSISTENCE}
-      rowPanelPersistence={NO_PERSISTENCE}
+      initialState={{ query: readGridQuery(def, query) }}
     >
       {element}
-    </StaticFilterGridProvider>,
+    </FilterGridProvider>,
   );
 }
 
@@ -148,16 +148,16 @@ describe("a required filter in the def", () => {
       return null;
     }
     renderToStaticMarkup(
-      <StaticFilterGridProvider
+      <FilterGridProvider
+        url={createStillUrl()}
+        storage={NO_STORAGE}
         def={withFilters([
           { field: "region", required: true, initialValues: ["north"] },
         ])}
         rows={TEST_ROWS}
-        queryString=""
-        columnPersistence={NO_PERSISTENCE}
       >
         <Capture />
-      </StaticFilterGridProvider>,
+      </FilterGridProvider>,
     );
     const { query } = captured[0];
     const region = () =>

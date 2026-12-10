@@ -1,46 +1,147 @@
-import { createStore, loadImmediate } from "./store.ts";
 import type { BaseFieldDef } from "./grid-def.ts";
-import type { PanelPersistence } from "./panel-state.ts";
-import type { RowPanelPersistence } from "./row-panel-state.ts";
-import type { ColumnState, ViewPersistence } from "./saved-views.ts";
-import { PERSISTED_LAYOUT } from "./persisted-layout.ts";
+import type { ColumnState } from "./saved-views.ts";
+import { createStore } from "./store.ts";
 
 export type { ColumnState };
-export type { GridColumn } from "./persisted-layout.ts";
 
-export const {
-  COLUMN_MIN_WIDTH,
-  COLUMN_MAX_WIDTH,
-  COLUMN_DEFAULT_WIDTH,
-  estimateHeaderWidth,
-  clampWidth,
-  defaultColumns,
-  normalizeColumns,
-  resolveSavedColumns,
-  layoutColumns,
-} = PERSISTED_LAYOUT;
+export type LayoutField = Pick<
+  BaseFieldDef,
+  "key" | "label" | "width" | "hidden" | "pinned"
+>;
+
+export interface GridColumn<F extends LayoutField = BaseFieldDef> {
+  field: F;
+  width: number;
+  minWidth: number;
+  pinned: boolean;
+  start: number;
+}
+
+export const COLUMN_MIN_WIDTH = 60;
+export const COLUMN_MAX_WIDTH = 600;
+export const COLUMN_DEFAULT_WIDTH = 150;
+const HEADER_LABEL_CHAR_WIDTH = 10;
+const HEADER_CHROME_WIDTH = 60;
+
+export function estimateHeaderWidth(field: Pick<LayoutField, "label">): number {
+  return Math.ceil(
+    field.label.length * HEADER_LABEL_CHAR_WIDTH + HEADER_CHROME_WIDTH,
+  );
+}
+
+export function listEstimatedFloors(
+  fields: LayoutField[],
+): Record<string, number> {
+  return Object.fromEntries(
+    fields.map((field) => [field.key, estimateHeaderWidth(field)]),
+  );
+}
+
+export function clampWidth(width: number): number {
+  return Math.min(
+    COLUMN_MAX_WIDTH,
+    Math.max(COLUMN_MIN_WIDTH, Math.round(width)),
+  );
+}
+
+export function defaultColumns(fields: LayoutField[]): ColumnState[] {
+  return fields.map((field) => ({
+    key: field.key,
+    width: clampWidth(field.width ?? COLUMN_DEFAULT_WIDTH),
+    visible: !field.hidden,
+    pinned: field.pinned === true,
+  }));
+}
+
+function normalizeColumn(
+  fallback: ColumnState,
+  stored: Partial<ColumnState>,
+): ColumnState {
+  return {
+    key: fallback.key,
+    width:
+      typeof stored.width === "number" && Number.isFinite(stored.width)
+        ? clampWidth(stored.width)
+        : fallback.width,
+    visible:
+      typeof stored.visible === "boolean" ? stored.visible : fallback.visible,
+    pinned:
+      typeof stored.pinned === "boolean" ? stored.pinned : fallback.pinned,
+  };
+}
+
+export function normalizeColumns(
+  fields: LayoutField[],
+  stored: unknown,
+): ColumnState[] | null {
+  if (!Array.isArray(stored)) {
+    return null;
+  }
+  const defaults = defaultColumns(fields);
+  const known = stored.flatMap((item: unknown) => {
+    const candidate = (
+      typeof item === "object" && item !== null ? item : {}
+    ) as Partial<ColumnState>;
+    const fallback = defaults.find((column) => column.key === candidate.key);
+    return fallback ? [normalizeColumn(fallback, candidate)] : [];
+  });
+  const unique = known.filter(
+    (column, index) =>
+      known.findIndex((other) => other.key === column.key) === index,
+  );
+  return [
+    ...unique,
+    ...defaults.filter(
+      (column) => !unique.some((other) => other.key === column.key),
+    ),
+  ];
+}
+
+export function resolveSavedColumns(
+  fields: LayoutField[],
+  stored: unknown,
+): ColumnState[] {
+  return normalizeColumns(fields, stored) ?? defaultColumns(fields);
+}
+
+export function layoutColumns<F extends LayoutField>(
+  fields: F[],
+  columns: ColumnState[],
+  floors: Record<string, number> = {},
+): GridColumn<F>[] {
+  const visible = columns.filter((column) => column.visible);
+  const ordered = [
+    ...visible.filter((column) => column.pinned),
+    ...visible.filter((column) => !column.pinned),
+  ];
+  let start = 0;
+  return ordered.flatMap((column) => {
+    const field = fields.find((item) => item.key === column.key);
+    if (!field) {
+      return [];
+    }
+    const floor = Math.min(floors[column.key] ?? 0, COLUMN_MAX_WIDTH);
+    const minWidth = Math.max(COLUMN_MIN_WIDTH, floor);
+    const width = Math.max(column.width, minWidth);
+    const placed = {
+      field,
+      width,
+      minWidth,
+      pinned: column.pinned,
+      start: column.pinned ? start : 0,
+    };
+    start += column.pinned ? width : 0;
+    return [placed];
+  });
+}
+
 export const RESIZE_STEP = 10;
 export const RESIZE_LARGE_STEP = 50;
-const COLUMN_SAVE_DELAY_MS = 200;
 
 export interface ResizeSession {
   key: string;
   startWidth: number;
 }
-
-export interface ColumnPersistence {
-  load: () => unknown | Promise<unknown>;
-  save: (columns: ColumnState[]) => void | Promise<void>;
-  immediate?: boolean;
-}
-
-export const NO_PERSISTENCE: ColumnPersistence &
-  ViewPersistence &
-  PanelPersistence &
-  RowPanelPersistence = {
-  load: () => null,
-  save: () => undefined,
-};
 
 export type ColumnUpdate = (columns: ColumnState[]) => ColumnState[];
 
@@ -100,80 +201,20 @@ export function reorderColumns(
   );
 }
 
-export interface LocalStoragePersistence<T> {
-  load: () => unknown;
-  save: (value: T) => void;
-  immediate: true;
-}
-
-export function createLocalStoragePersistence<T = ColumnState[]>(
-  storageKey: string,
-): LocalStoragePersistence<T> {
-  return {
-    immediate: true,
-    load: () => PERSISTED_LAYOUT.readStoredValue(storageKey),
-    save: (value) => {
-      try {
-        window.localStorage.setItem(storageKey, JSON.stringify(value));
-      } catch {
-        return;
-      }
-    },
-  };
-}
-
 export interface ColumnStore {
   getColumns: () => ColumnState[];
   subscribe: (listener: () => void) => () => void;
   setColumns: (columns: ColumnState[]) => void;
-  restore: () => Promise<void>;
 }
 
 export function createColumnStore(
-  fields: BaseFieldDef[],
-  persistence: ColumnPersistence,
+  fields: LayoutField[],
+  initial: ColumnState[] = defaultColumns(fields),
 ): ColumnStore {
-  const { loaded, load } = loadImmediate(persistence);
-  const store = createStore(
-    loaded ? resolveSavedColumns(fields, loaded.value) : defaultColumns(fields),
-  );
-  let restored = loaded !== null;
-  let restoring: Promise<void> | null = loaded ? Promise.resolve() : null;
-  let timer: ReturnType<typeof setTimeout> | null = null;
-  const set = (next: ColumnState[]) => {
-    store.set(next);
-    if (!restored) {
-      return;
-    }
-    if (timer) {
-      clearTimeout(timer);
-    }
-    timer = setTimeout(
-      () => void persistence.save(store.get()),
-      COLUMN_SAVE_DELAY_MS,
-    );
-  };
+  const store = createStore(initial);
   return {
     getColumns: store.get,
     subscribe: store.subscribe,
-    setColumns: set,
-    restore: () => {
-      restoring ??= Promise.resolve()
-        .then(load)
-        .then(
-          (loaded) => {
-            restored = true;
-            const stored = normalizeColumns(fields, loaded);
-            if (stored) {
-              set(stored);
-            }
-          },
-          (error: unknown) => {
-            restoring = null;
-            throw error;
-          },
-        );
-      return restoring;
-    },
+    setColumns: store.set,
   };
 }

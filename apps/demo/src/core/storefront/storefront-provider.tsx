@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 
 import {
+  readGridQuery,
   encodeQuery,
   type GridRow,
   type GridFunctions,
@@ -58,7 +59,7 @@ export function StorefrontProvider({
       currency="ZAR"
       def={STOREFRONT_GRID_DEF}
       server={STOREFRONT_FUNCTIONS}
-      queryString={queryString}
+      initialState={{ query: readGridQuery(STOREFRONT_GRID_DEF, queryString) }}
       initialPage={initialPage}
       pageSize={STOREFRONT_PAGE_SIZE}
     >

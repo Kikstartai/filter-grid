@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 
-import type { BaseGridDef } from "@kikstart/filter-grid";
+import { readGridQuery, type BaseGridDef } from "@kikstart/filter-grid";
 import type { PartialMessages } from "@kikstart/filter-grid/messages";
 import { FilterGridProvider } from "@kikstart/filter-grid-react";
 
@@ -52,7 +52,7 @@ export function LocalizedQueryProvider({
       locale={language.locale}
       currency="USD"
       messages={MESSAGES[language.code]}
-      queryString={queryString}
+      initialState={{ query: readGridQuery(def, queryString) }}
     >
       {children}
     </FilterGridProvider>

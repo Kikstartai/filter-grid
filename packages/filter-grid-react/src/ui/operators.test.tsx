@@ -1,9 +1,10 @@
+import { createStillUrl } from "./grid.fixture.tsx";
+import { NO_STORAGE, readGridQuery } from "@kikstart/filter-grid";
 import { describe, expect, test } from "bun:test";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import {
-  NO_PERSISTENCE,
   type BaseGridDef,
   type DataSource,
   type FilterOp,
@@ -12,7 +13,7 @@ import {
   type QueryState,
 } from "@kikstart/filter-grid";
 
-import { StaticFilterGridProvider } from "../provider/filter-grid-provider.tsx";
+import { FilterGridProvider } from "../provider/filter-grid-provider.tsx";
 import { FieldFilter } from "./field-filter.tsx";
 import { FilterPills } from "./filter-pills.tsx";
 import { FilterSidebar, FilterSidebarLayout } from "./filter-sidebar.tsx";
@@ -65,19 +66,21 @@ function render(
   scope?: QueryScope,
   filters: string[] = DEF.fields.map((field) => field.key),
 ): string {
+  const def = {
+    ...DEF,
+    filters: filters.map((field) => ({ field, shown: true })),
+  };
   return renderToStaticMarkup(
-    <StaticFilterGridProvider
-      def={{
-        ...DEF,
-        filters: filters.map((field) => ({ field, shown: true })),
-      }}
+    <FilterGridProvider
+      url={createStillUrl()}
+      storage={NO_STORAGE}
+      def={def}
       rows={ROWS}
       scope={scope}
-      queryString={queryString}
-      columnPersistence={NO_PERSISTENCE}
+      initialState={{ query: readGridQuery(def, queryString) }}
     >
       {element}
-    </StaticFilterGridProvider>,
+    </FilterGridProvider>,
   );
 }
 
@@ -235,11 +238,17 @@ describe("the pills of the new filters", () => {
 
   test("the words are the host's to change", () => {
     const html = renderToStaticMarkup(
-      <StaticFilterGridProvider
+      <FilterGridProvider
+        url={createStillUrl()}
+        storage={NO_STORAGE}
         def={{ ...DEF, filters: DEF.fields.map((field) => field.key) }}
         rows={ROWS}
-        queryString="f.size.gt=5&f.name.starts_with=inv&f.starred.in=true&f.rate.neq=2"
-        columnPersistence={NO_PERSISTENCE}
+        initialState={{
+          query: readGridQuery(
+            { ...DEF, filters: DEF.fields.map((field) => field.key) },
+            "f.size.gt=5&f.name.starts_with=inv&f.starred.in=true&f.rate.neq=2",
+          ),
+        }}
         messages={{
           ops: { number: { gt: "over" } },
           "chip-text": "«{value}»",
@@ -247,7 +256,7 @@ describe("the pills of the new filters", () => {
         }}
       >
         <FilterPills activeOnly />
-      </StaticFilterGridProvider>,
+      </FilterGridProvider>,
     );
     expect(listPills(html)).toEqual([
       "Name: starts with «inv»",

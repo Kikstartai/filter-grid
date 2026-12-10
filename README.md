@@ -31,7 +31,7 @@ The demo's [`/features`](https://query-grid.vercel.app/features) route walks thr
 **Columns**
 
 - **Column definitions.** One plain-data def sets the fields, their types and what each field can do.
-- **Column sizing, moving and pinning.** Users resize, reorder, hide and pin columns. This is a per-visitor preference, never in the URL: it is kept in the browser and applied by an inline script before the first paint.
+- **Column sizing, moving and pinning.** Users resize, reorder, hide and pin columns. This is a per-visitor preference, never in the URL: it is kept in the browser and applied by `FilterGridScript` before the first paint.
 - **Column menu.** Each header has a menu to sort, filter, group, pin or hide that column.
 - **Cell rendering and tooltips.** Values are formatted for the user's locale and show in full in a tooltip when cut off.
 
@@ -90,6 +90,16 @@ import "@kikstart/filter-grid-react/styles.css";
 ```
 
 `web.css` sits in `@layer ui-sdk`; put `@layer ui-sdk;` at the top of your global stylesheet so your own rules win.
+
+Then place `FilterGridScript` once in the root layout's `<head>`. It paints each grid's saved layout and a linked `?layout=` view before the first paint; the grid renders no script of its own. Under a content security policy, pass it the request's nonce:
+
+```tsx
+import { FilterGridScript } from "@kikstart/filter-grid-react";
+
+<head>
+  <FilterGridScript nonce={nonce} />
+</head>;
+```
 
 ## Quick start
 
@@ -212,14 +222,6 @@ function RowLink(props: GridLinkProps) {
 </FilterGridProvider>;
 ```
 
-### Content security policy
-
-The grid renders a small inline script that applies a saved layout before the first paint. If your policy allows scripts by nonce, pass the request's nonce to the provider:
-
-```tsx
-<FilterGridProvider def={TASKS_GRID_DEF} rows={rows} nonce={nonce}>
-```
-
 ## Concepts
 
 **The def.** One plain-data def per grid, a `BaseGridDef` constant ending in `_GRID_DEF`: its fields and their types, the row key, the default sort, and the grid-wide choices. Its `filters`, `sorts` and `groups` are the one place a field becomes filterable, sortable or groupable, in the order the controls show them; a field's type decides which operators its filter offers. Sources refuse a def they cannot serve when they are made.
@@ -232,7 +234,37 @@ The grid renders a small inline script that applies a saved layout before the fi
 
 **Refusals.** Any function may refuse by throwing a `SourceError(code, params)` or returning `{ code, params }`. The user sees the `errors.<code>` message where the result would have been, after the request; nothing is disabled in advance. Every sentence comes from core's `./messages` catalogue (English built in) or the provider's `messages`, which may override any key and add the application's own codes; `locale` and `currency` format every number, sum and date.
 
-**The URL.** Filters, search, sort, grouping, layout, Edit mode and the open row live in the URL, which the provider reads and writes itself, with no router dependency. A deliberate change is a history entry, so Back undoes it; a link shares the grid as it is. Pass the request's query string as `queryString` (and the first page as `initialPage`) and the server renders the same grid. Change the query only through the grid's actions, never by writing its URL keys.
+**Grid state.** The provider holds one `GridState`, `{ query, layout }`: the query is the filters, search, sort, grouping, display (table, list or board), Edit mode and the open row; the layout is the columns, the sidebar's open state and the row panel's width. `useGridState()` reads, sets and watches it. `initialState` seeds it, so the server and the hydrating client render the same grid, and `initialPage` gives the first page. Two adapters decide where it lives.
+
+**The URL.** The `url` adapter holds the query. By default it is the address bar, read and written on the History and Navigation APIs with no router dependency: a deliberate change is a history entry, so Back undoes it, and a link shares the grid as it is. On the server, turn the request's query string into the first state with core's `readGridQuery`. Change the query only through the grid's actions, never by writing its URL keys. A grid that must not touch the address bar passes its own `GridUrl`:
+
+```ts
+import type { GridUrl } from "@kikstart/filter-grid";
+
+function createMemoryUrl(initial = ""): GridUrl {
+  let current = initial;
+  const listeners = new Set<() => void>();
+  return {
+    read: () => current,
+    write: (query) => {
+      current = query;
+    },
+    subscribe: (onChange) => {
+      listeners.add(onChange);
+      return () => listeners.delete(onChange);
+    },
+  };
+}
+
+<FilterGridProvider
+  def={TASKS_GRID_DEF}
+  rows={rows}
+  url={createMemoryUrl()}
+  initialState={{ query: readGridQuery(TASKS_GRID_DEF, queryString) }}
+>
+```
+
+**Storage.** The `storage` adapter holds the layout and the saved views, never the query: `load()` returns them (or a promise of them) once, and `save()` is called on each change. The default keeps them in local storage and also writes each grid's styles under `filter-grid:<id>:styles`, which `FilterGridScript` paints before the first paint. A storage on your server loads after the first render, so its layout arrives once loaded; to paint it before the first paint too, write the same styles (core's `listLayoutStyles`) under that key when you load them.
 
 ## Develop
 

@@ -4,6 +4,7 @@ import {
   CSV_TYPE,
   decodeQuery,
   encodeCsv,
+  getField,
   isProblem,
   listExportFields,
   listGridCapabilities,
@@ -19,7 +20,6 @@ import { ORDERS_SERVER_DEF } from "./orders-server-def";
 
 export const ORDERS_EXPORT_LIMIT = PAGE_LIMIT_MAX;
 
-// The demo caps an export at one page, so one press is one request and one statement; a larger export is the application's to stream or queue.
 async function exportOrdersCsv(
   params: URLSearchParams,
   execute: SqlExecutor,
@@ -34,13 +34,12 @@ async function exportOrdersCsv(
   if (problem) {
     throw new SourceError(problem.code, problem.params);
   }
-  const fields = listExportFields(
-    ORDERS_SERVER_DEF,
-    (params.get("columns") ?? "").split(","),
-  );
-  if (fields.length === 0) {
-    throw new SourceError("unknown_field", { field: "columns" });
+  const columns = (params.get("columns") ?? "").split(",");
+  const stray = columns.find((key) => !getField(ORDERS_SERVER_DEF, key));
+  if (stray !== undefined) {
+    throw new SourceError("unknown_field", { field: stray });
   }
+  const fields = listExportFields(ORDERS_SERVER_DEF, columns);
   const page = await createSqlSource(ORDERS_SERVER_DEF, execute).rows(
     { ...query, cursor: null, limit: ORDERS_EXPORT_LIMIT },
     signal,

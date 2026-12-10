@@ -123,13 +123,13 @@ describe("GET /api/orders/export", () => {
     });
   }, 60_000);
 
-  test("columns that name no field are refused", async () => {
+  test("a column that names no field is refused", async () => {
     calls.length = 0;
-    const response = await getExport(BASE, ["nothing"]);
+    const response = await getExport(BASE, ["order_number", "nothing"]);
     expect(calls).toHaveLength(0);
     expect(await response.json()).toEqual({
       code: "unknown_field",
-      params: { field: "columns" },
+      params: { field: "nothing" },
     });
   });
 });

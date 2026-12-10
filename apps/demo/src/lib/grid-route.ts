@@ -13,14 +13,11 @@ const SERVER_FAULTS: Record<string, number> = {
   query_timeout: 504,
 };
 
-function toGridProblem(error: unknown): Problem {
-  return error instanceof SourceError
-    ? toProblem(error)
-    : { code: "request_failed", params: {} };
-}
-
 export function answerGridProblem(error: unknown): Response {
-  const problem = toGridProblem(error);
+  const problem: Problem =
+    error instanceof SourceError
+      ? toProblem(error)
+      : { code: "request_failed", params: {} };
   return Response.json(problem, {
     status: SERVER_FAULTS[problem.code] ?? 400,
   });

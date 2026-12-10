@@ -75,15 +75,12 @@ export interface LaneRowsInput extends QueryState {
   limit: number;
 }
 
-export interface ExportInput extends QueryState {
-  columns: string[];
-  fileName: string;
-}
-
 export interface ExportRequest {
   columns: string[];
   fileName: string;
 }
+
+export interface ExportInput extends QueryState, ExportRequest {}
 
 type Answer<R> = Promise<R | Problem>;
 

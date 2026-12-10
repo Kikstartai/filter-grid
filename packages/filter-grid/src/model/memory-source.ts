@@ -391,7 +391,6 @@ function createRowsFunctions(
 
 export const EXPORT_CEILING = 10_000;
 
-// The ceiling may be lowered, never raised, so a client grid never builds a file past EXPORT_CEILING rows.
 export function encodeMemoryExport(
   def: BaseGridDef,
   rows: GridRow[],
@@ -405,7 +404,8 @@ export function encodeMemoryExport(
   if (stray !== undefined || columns.length === 0) {
     throw new SourceError("unknown_field", { field: stray ?? "columns" });
   }
-  const limit = Math.max(0, Math.min(Math.trunc(ceiling), EXPORT_CEILING));
+  const given = Number.isFinite(ceiling) ? Math.trunc(ceiling) : EXPORT_CEILING;
+  const limit = Math.max(0, Math.min(given, EXPORT_CEILING));
   const { where } = buildCountQuery(def, query);
   const found = rows.filter(createConditionTest(listReadFields(def), where));
   if (found.length > limit) {

@@ -95,7 +95,7 @@ describe("the catalog's text order", () => {
 });
 
 describe("the grid_reader role", () => {
-  test("reads the catalog and none of the orders views", async () => {
+  test("reads the catalog and the orders table, and none of the orders views", async () => {
     const client = new Client({
       connectionString: process.env.FILTER_GRID_DATABASE_URL,
       options: "-c role=grid_reader",
@@ -106,6 +106,8 @@ describe("the grid_reader role", () => {
         "SELECT count(*)::int AS n FROM catalog_products",
       );
       expect(catalog.rows[0].n).toBeGreaterThan(0);
+      const orders = await client.query("SELECT 1 FROM orders LIMIT 1");
+      expect(orders.rows).toHaveLength(1);
       for (const relation of [
         "orders_grid",
         "order_assignees",

@@ -34,10 +34,10 @@ async function exportOrdersCsv(
   if (problem) {
     throw new SourceError(problem.code, problem.params);
   }
-  const columns = (params.get("columns") ?? "").split(",");
+  const columns = (params.get("columns") ?? "").split(",").filter(Boolean);
   const stray = columns.find((key) => !getField(ORDERS_SERVER_DEF, key));
-  if (stray !== undefined) {
-    throw new SourceError("unknown_field", { field: stray });
+  if (stray !== undefined || columns.length === 0) {
+    throw new SourceError("unknown_field", { field: stray ?? "columns" });
   }
   const fields = listExportFields(ORDERS_SERVER_DEF, columns);
   const page = await createSqlSource(ORDERS_SERVER_DEF, execute).rows(

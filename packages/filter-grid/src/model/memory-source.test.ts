@@ -260,6 +260,9 @@ describe("the memory grid functions", () => {
     expect(encodeMemoryExport(TEST_DEF, ROWS, BASE, columns, Number.NaN)).toBe(
       csv,
     );
+    expect(() =>
+      encodeMemoryExport(TEST_DEF, ROWS, BASE, columns, -Infinity),
+    ).toThrow(expect.objectContaining({ params: { limit: 0 } }));
   });
 });
 

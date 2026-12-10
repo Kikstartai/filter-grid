@@ -131,5 +131,10 @@ describe("GET /api/orders/export", () => {
       code: "unknown_field",
       params: { field: "nothing" },
     });
+    const empty = await getExport(BASE, []);
+    expect(await empty.json()).toEqual({
+      code: "unknown_field",
+      params: { field: "columns" },
+    });
   });
 });

@@ -404,7 +404,7 @@ export function encodeMemoryExport(
   if (stray !== undefined || columns.length === 0) {
     throw new SourceError("unknown_field", { field: stray ?? "columns" });
   }
-  const given = Number.isFinite(ceiling) ? Math.trunc(ceiling) : EXPORT_CEILING;
+  const given = Number.isNaN(ceiling) ? EXPORT_CEILING : Math.trunc(ceiling);
   const limit = Math.max(0, Math.min(given, EXPORT_CEILING));
   const { where } = buildCountQuery(def, query);
   const found = rows.filter(createConditionTest(listReadFields(def), where));

@@ -136,7 +136,6 @@ export function parseExpression(text: string): ExpressionNode | null {
   return tokens ? new Parser(tokens).parse() : null;
 }
 
-// A field's tree is worked out once and every row reuses it; it is let go with the def.
 const parsed = new WeakMap<BaseFieldDef, ExpressionNode | null>();
 
 function getFieldExpression(field: CalculatedFieldDef): ExpressionNode | null {
@@ -199,7 +198,7 @@ export function evaluateExpression(
   }
 }
 
-// Every operand is a stored number field, which the def's check makes sure of, so each reads as the decimal its text holds.
+// Every operand is a stored number field, which the def's check makes sure of, so each reads as a decimal whatever its own type.
 const OPERAND: BaseFieldDef = { key: "", label: "", type: "decimal" };
 
 function readOperand(cell: GridValue | undefined): number | null {
@@ -209,7 +208,7 @@ function readOperand(cell: GridValue | undefined): number | null {
     : null;
 }
 
-// A calculated field's value is worked out from the stored fields of the same row; a blank operand, a division by zero or a result too large to hold is no value. An integer rounds half away from zero as Postgres does, any other result keeps 15 significant digits so float noise never shows, and adding 0 turns a negative zero into the zero a reader expects.
+// Float noise is cleared before an integer rounds, so 0.285 × 100 rounds to 29, not 28.
 export function getFieldValue(field: BaseFieldDef, row: GridRow): GridValue {
   if (!isCalculatedField(field)) {
     return row[field.key] ?? null;

@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import EN from "../messages/en.json" with { type: "json" };
 import { listEditableFields } from "./edits.ts";
+import { getFieldValue } from "./expression.ts";
 import { TEST_DEF } from "./grid-def.fixture.ts";
 import { validateGridDef } from "./grid-def-validate.ts";
 import {
@@ -129,13 +130,14 @@ describe("a calculated field in a def", () => {
     );
   });
 
-  test("is only a field whose expression is text", () => {
-    const def = withField({
-      expression: null as unknown as string,
-      key: "plain",
-    });
-    expect(validateGridDef(def)).toBeNull();
-    expect(listReadFields(def).map((field) => field.key)).toContain("plain");
+  test("is refused when its expression is not text, and never read as one", () => {
+    for (const expression of [null, 42, ["[total]"]]) {
+      const def = withField({ expression: expression as unknown as string });
+      expect(validateGridDef(def)).toEqual(problemOf("invalid_expression"));
+      expect(() =>
+        getFieldValue(def.fields.at(-1)!, { total: 1 }),
+      ).not.toThrow();
+    }
   });
 
   test("has a message for each refusal", () => {

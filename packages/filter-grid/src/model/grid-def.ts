@@ -188,7 +188,6 @@ export function getReorderField(def: BaseGridDef): BaseFieldDef | null {
   return { key, label: key, type: "decimal", hidden: true };
 }
 
-// A calculated field is worked out in the browser from the row, so no source reads, matches or sorts it.
 export function listReadFields(def: BaseGridDef): BaseFieldDef[] {
   const stored = def.fields.filter((field) => !isCalculatedField(field));
   const reorder = getReorderField(def);

@@ -329,7 +329,7 @@
     "no_periods": "Die {label}-filter bied in tydperk aan sonder tydperke om te kies.",
     "invalid_expression": "{label} word bereken, so dit het 'n getaltipe en rekenkunde op kolomme tussen hakies nodig.",
     "invalid_expression_field": "{label} word bereken uit {operand}, wat nie 'n gestoorde getalkolom is nie.",
-    "invalid_calculated_field": "{label} word in die blaaier bereken, so dit kan nie gefiltreer, gesorteer, gegroepeer, opgetel, deursoek of as sleutel gebruik word nie.",
+    "invalid_calculated_field": "{label} word in die blaaier bereken, so dit kan nie gefiltreer, gesorteer, gegroepeer, opgetel of deursoek word, as sleutel, bordbaan of handmatige volgorde dien, of in 'n voorafgestelde aansig genoem word nie.",
     "invalid_year_start": "Die jaar begin in 'n maand van 1 tot 12.",
     "invalid_view": "Die {view}-aansig is nie 'n navraag wat hierdie rooster kan beantwoord nie.",
     "query_timeout": "Die navraag het te lank geneem. Vernou die filters en probeer weer.",

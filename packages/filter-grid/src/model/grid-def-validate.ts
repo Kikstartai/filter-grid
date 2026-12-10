@@ -262,8 +262,13 @@ function listQueriedKeys(def: BaseGridDef): string[] {
   ];
 }
 
-// A calculated field is arithmetic on the stored number fields of its row, worked out in the browser, so it is a number, names only stored number fields, and is never queried.
 function validateCalculatedFields(def: BaseGridDef): Problem | null {
+  const untyped = def.fields.find(
+    (field) => field.expression !== undefined && !isCalculatedField(field),
+  );
+  if (untyped) {
+    return toFieldProblem(def, "invalid_expression", untyped.key);
+  }
   const calculated = def.fields.filter(isCalculatedField);
   const invalid = getFirstProblem(calculated, (field) =>
     validateExpression(def, field),

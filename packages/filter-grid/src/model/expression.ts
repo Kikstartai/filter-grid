@@ -36,19 +36,19 @@ export type ExpressionNode = NumberNode | FieldNode | NegateNode | BinaryNode;
 
 const TOKEN = /\s*(?:(\d+(?:\.\d+)?)|\[([a-z_][a-z0-9_]*)\]|([-+*/()]))/y;
 
-type Token =
-  | { type: "number"; value: number }
-  | { type: "field"; key: string }
-  | { type: "symbol"; symbol: string };
+interface SymbolToken {
+  type: "symbol";
+  symbol: string;
+}
+
+type Token = NumberNode | FieldNode | SymbolToken;
 
 function tokenize(text: string): Token[] | null {
+  const source = text.trim();
   const tokens: Token[] = [];
   TOKEN.lastIndex = 0;
-  while (TOKEN.lastIndex < text.length) {
-    if (text.slice(TOKEN.lastIndex).trim() === "") {
-      return tokens;
-    }
-    const match = TOKEN.exec(text);
+  while (TOKEN.lastIndex < source.length) {
+    const match = TOKEN.exec(source);
     if (!match) {
       return null;
     }

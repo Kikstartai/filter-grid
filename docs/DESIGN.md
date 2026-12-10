@@ -154,15 +154,6 @@ Kikstart's grid UI is the bar this UI is measured against.
 - Every key follows Excel, Google Sheets or Airtable; ranges, Ctrl+A and paste stop at the last loaded row.
 - The editors are built one at a time, each approved by the user in the running demo before the next.
 
-**Still to build**, in order:
-
-1. The edit bar, Save, Cancel and the unsaved-changes prompt, refined.
-2. The look of read-only cells.
-3. Keys and text editing, refined, with long text.
-4. The other editors: number and money, Yes/No, single option, several options, lookup, then date and date-time.
-5. Copy, cut and paste.
-6. Range edits: fill down and right, Ctrl+Enter, Delete.
-
 ## Row panel
 
 - `RowPanel` and `RowPanelLayout` show one row beside any layout, view-only. The open row is `row=` in the URL, never part of a saved view; in the table the panel follows the active row. Placing `RowPanel` is the switch; while mounted it takes over row open.
@@ -207,13 +198,3 @@ Core decides each rule below and every source carries it out; the conformance ca
 - **Theming.** The library reads the application's `--ui-*` tokens and defines none. The small-screen layout is opt-in (`container: fg-layout / inline-size`); the filter drawer fills the screen under 40rem.
 - **Scale.** A client grid filters its whole array on every change, fine to a few thousand rows; a server grid costs what its functions cost.
 - **React.** The package is compiled with the React Compiler and ships no `useMemo`. React unit tests render statically; what sits behind a popup, click or focus is tested in Playwright.
-
-## Not planned
-
-- An ORM integration, auth or permissions in the sources (the application's functions enforce them).
-- Page numbers and pagination controls (the grid scrolls); Excel and PDF export, selected-ids or grouped export.
-- Row forms and dialogs (`onRowOpen` and `rowActions` are the seam); editing in the row panel, the list or the lanes.
-- Formulas, user-defined columns, adding or deleting rows, several separate ranges, a fill handle, editing every matching row.
-- Pinned rows (the totals row and group rows cover them), master/detail (the row panel covers it), pivoting and tree data.
-- Four or more group levels, reorder inside a group, select-everything in a grouped grid.
-- Full-text or vector search, case-insensitive equality, mixed currencies in one field, translations beyond English.

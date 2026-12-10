@@ -39,6 +39,7 @@ import {
   type GridStorage,
   type GridUrl,
   type StorageSync,
+  clearLocalStyles,
   clearPendingViews,
   createGridStateHandle,
   createLocalGridStorage,
@@ -157,6 +158,9 @@ function createGridStores(
   const views = createSavedViewStore();
   const sidebar = createPanelStore(layout.sidebar);
   const rowPanel = createRowPanelStore(layout.rowPanel);
+  if (props.storage && typeof window !== "undefined") {
+    clearLocalStyles(def.id);
+  }
   const storage = createStorageSync(
     props.storage ?? createLocalGridStorage(def),
     { columns, sidebar, rowPanel, views },

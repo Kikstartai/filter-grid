@@ -57,6 +57,15 @@ function writeItem(key: string, value: unknown): void {
   }
 }
 
+// A grid given its own storage drops the local styles, or FilterGridScript would keep painting the local layout over the application's.
+export function clearLocalStyles(id: string): void {
+  try {
+    window.localStorage.removeItem(`filter-grid:${id}:styles`);
+  } catch {
+    return;
+  }
+}
+
 export function createLocalGridStorage(def: LayoutDef): GridStorage {
   const key = (part: string) => `filter-grid:${def.id}:${part}`;
   const writeStyles = (layout: Partial<GridLayout>) => {

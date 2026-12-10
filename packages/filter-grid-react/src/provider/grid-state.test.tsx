@@ -116,6 +116,37 @@ describe("the initial state", () => {
   });
 });
 
+describe("a grid with its own storage", () => {
+  test("removes the local styles key, so FilterGridScript never paints the local layout again", () => {
+    const items = new Map([
+      [
+        "filter-grid:things:styles",
+        JSON.stringify({ "--fg-things--sidebar": "none" }),
+      ],
+      ["filter-grid:other:styles", "{}"],
+    ]);
+    (globalThis as { window?: unknown }).window = {
+      localStorage: {
+        getItem: (key: string) => items.get(key) ?? null,
+        setItem: (key: string, value: string) => items.set(key, value),
+        removeItem: (key: string) => items.delete(key),
+      },
+    };
+    renderToString(
+      <FilterGridProvider
+        def={DEF}
+        rows={TEST_ROWS}
+        url={createStillUrl()}
+        storage={{
+          load: () => ({ layout: {}, views: [] }),
+          save: () => undefined,
+        }}
+      />,
+    );
+    expect([...items.keys()]).toEqual(["filter-grid:other:styles"]);
+  });
+});
+
 describe("FilterGridScript", () => {
   test("renders the one fixed script with the application's nonce", () => {
     const html = renderToString(<FilterGridScript nonce="abc" />);

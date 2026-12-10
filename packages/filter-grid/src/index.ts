@@ -692,6 +692,7 @@ export {
   type GridStateStores,
 } from "./model/grid-state.ts";
 export {
+  clearLocalStyles,
   createLocalGridStorage,
   createStorageSync,
   NO_STORAGE,

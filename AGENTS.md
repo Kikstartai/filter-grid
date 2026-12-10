@@ -78,7 +78,7 @@ Before using ui-sdk, follow the ui-sdk skill (`.agents/skills/ui-sdk`), and read
 - Settle the design before building: one agreed design, with every open point tested, before code. Never work a design out by building it.
 - Check claims against the code before agreeing: a summary from another session, a doc or a report is a lead, not a fact.
 - Fixed request count: one user action makes a fixed, small number of requests, never one per row, group or item (the N+1 query problem). If a backend cannot answer in one request, change the design (load on demand, a database function); never loop.
-- Preferences before paint: a per-visitor preference that changes how a page looks (layout, columns, a panel's open state or width, theme) lives in the browser. A small inline script applies it before the first paint over static HTML that carries the defaults, and hydration renders the defaults then switches before paint. Never read a preference from the request (a cookie or a header): it takes the page out of its static shell. Never apply it in an effect after paint: it flashes. A design states its cost to the static shell and to the first paint.
+- Preferences before paint: a per-visitor preference that changes how a page looks (layout, columns, a panel's open state or width, theme) lives in the browser. A small inline script applies it before the first paint over static HTML that carries the defaults, and hydration renders the defaults then switches before paint. Never read a preference from the request (a cookie or a header), even inside `<Suspense>`: it paints the right layout first only by rendering per request, so the page loses its static shell. Never apply it in an effect after paint: it flashes. This is the pattern in Next.js's "How to prevent flash before hydration" guide. A design states its cost to the static shell and to the first paint.
 
 ## Library rules
 
@@ -94,7 +94,7 @@ Before using ui-sdk, follow the ui-sdk skill (`.agents/skills/ui-sdk`), and read
 - A display is `table`, `list` or `board` (`LayoutSwitch`, `setDisplay`, `?layout=`). A view is a saved view or a def's preset view (`views`).
 - A scope is a wrapper around a data source (`withScope`), never part of the query, the URL or the pills, and it withdraws Match any.
 - Intent the browser alone understands (`in_period`) stays in the query and the URL and is turned into literal filters by `withLiteralFilters` before a grid function sees it.
-- A grid's saved layout (column state, the sidebar's open state, the row panel's width) follows Preferences before paint: the application places `FilterGridScript` once in its root layout, which applies every stored layout's styles and the address's `?layout=` view before the first paint; the grid renders no script. The provider's `storage` adapter (default local storage) holds the layout and the saved views, never the query.
+- A grid's saved layout follows Preferences before paint through `FilterGridScript`: see "Saved layout before paint" and "Persistence" in `docs/DESIGN.md`.
 - What the browser needs to bound itself (`pageSize`, `editLimit`, the `editable` fields) is a plain provider prop with a default. Every other limit is the application's, inside its functions.
 - One def per grid. Core's `BaseGridDef` and `BaseFieldDef` are the def; it is plain data in a `.ts` file, and a cell renderer lives in a browser-only `GridCells` map passed as `cells` to the layout. A grid def constant ends in `_GRID_DEF`.
 - There is one query contract, in core. The React package imports it and never copies it.

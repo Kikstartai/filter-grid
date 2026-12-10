@@ -116,6 +116,28 @@ describe("a calculated field in a def", () => {
     ).toBeNull();
   });
 
+  test("is refused as the row key the def falls back to", () => {
+    const def: BaseGridDef = {
+      ...DEF,
+      fields: [
+        ...TEST_DEF.fields.filter((field) => field.key !== "id"),
+        { ...VALUE, key: "id" },
+      ],
+    };
+    expect(validateGridDef(def)).toEqual(
+      problemOf("invalid_calculated_field", "id"),
+    );
+  });
+
+  test("is only a field whose expression is text", () => {
+    const def = withField({
+      expression: null as unknown as string,
+      key: "plain",
+    });
+    expect(validateGridDef(def)).toBeNull();
+    expect(listReadFields(def).map((field) => field.key)).toContain("plain");
+  });
+
   test("has a message for each refusal", () => {
     for (const code of [
       "invalid_expression",

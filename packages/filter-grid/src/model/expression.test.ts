@@ -237,6 +237,20 @@ describe("a field's value", () => {
     ).toBeTrue();
   });
 
+  test("rounds an integer half away from zero, as Postgres does", () => {
+    const half = calculated("[a] / 2", "integer");
+    expect(getFieldValue(half, { a: 5 })).toBe(3);
+    expect(getFieldValue(half, { a: -5 })).toBe(-3);
+  });
+
+  test("keeps no float noise and no infinity, whatever the expression's shape", () => {
+    expect(getFieldValue(calculated("[a] * 3", "decimal"), { a: "0.1" })).toBe(
+      0.3,
+    );
+    expect(getFieldValue(calculated("-[a]"), { a: "1e400" })).toBeNull();
+    expect(getFieldValue(calculated("[a]"), { a: "1e400" })).toBeNull();
+  });
+
   test("follows the row it is given, so a drafted row shows its drafted result", () => {
     const value = calculated("[price] * [stock]");
     const loaded = { price: 2, stock: 10 };

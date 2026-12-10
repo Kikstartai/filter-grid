@@ -3,6 +3,7 @@ import { toDecimalNumber } from "./decimal.ts";
 import {
   isCalculatedField,
   type BaseFieldDef,
+  type CalculatedFieldDef,
   type GridRow,
   type GridValue,
 } from "./grid-def.ts";
@@ -130,15 +131,19 @@ class Parser {
   }
 }
 
-const parsed = new Map<string, ExpressionNode | null>();
-
-// An expression is a field's plain data, so its tree is worked out once per text and every row reuses it.
 export function parseExpression(text: string): ExpressionNode | null {
-  if (!parsed.has(text)) {
-    const tokens = tokenize(text);
-    parsed.set(text, tokens ? new Parser(tokens).parse() : null);
+  const tokens = tokenize(text);
+  return tokens ? new Parser(tokens).parse() : null;
+}
+
+// A field's tree is worked out once and every row reuses it; it is let go with the def.
+const parsed = new WeakMap<BaseFieldDef, ExpressionNode | null>();
+
+function getFieldExpression(field: CalculatedFieldDef): ExpressionNode | null {
+  if (!parsed.has(field)) {
+    parsed.set(field, parseExpression(field.expression));
   }
-  return parsed.get(text) ?? null;
+  return parsed.get(field) ?? null;
 }
 
 export function listExpressionFields(node: ExpressionNode): string[] {
@@ -189,8 +194,7 @@ export function evaluateExpression(
       if (left === null || right === null) {
         return null;
       }
-      const value = apply(node.op, left, right);
-      return Number.isFinite(value) ? value : null;
+      return apply(node.op, left, right);
     }
   }
 }
@@ -205,18 +209,22 @@ function readOperand(cell: GridValue | undefined): number | null {
     : null;
 }
 
-// A calculated field's value is worked out from the stored fields of the same row; a blank operand, a division by zero or a result too large to hold is no value, and adding 0 turns a negative zero into the zero a reader expects.
+// A calculated field's value is worked out from the stored fields of the same row; a blank operand, a division by zero or a result too large to hold is no value. An integer rounds half away from zero as Postgres does, any other result keeps 15 significant digits so float noise never shows, and adding 0 turns a negative zero into the zero a reader expects.
 export function getFieldValue(field: BaseFieldDef, row: GridRow): GridValue {
   if (!isCalculatedField(field)) {
     return row[field.key] ?? null;
   }
-  const node = parseExpression(field.expression);
+  const node = getFieldExpression(field);
   if (!node) {
     return null;
   }
   const value = evaluateExpression(node, (key) => readOperand(row[key]));
-  if (value === null) {
+  if (value === null || !Number.isFinite(value)) {
     return null;
   }
-  return (field.type === "integer" ? Math.round(value) : value) + 0;
+  const shown =
+    field.type === "integer"
+      ? Math.sign(value) * Math.round(Math.abs(value))
+      : Number(value.toPrecision(15));
+  return shown + 0;
 }

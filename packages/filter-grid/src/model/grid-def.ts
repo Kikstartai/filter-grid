@@ -72,7 +72,7 @@ export interface CalculatedFieldDef extends BaseFieldDef {
 export function isCalculatedField(
   field: BaseFieldDef,
 ): field is CalculatedFieldDef {
-  return field.expression !== undefined;
+  return typeof field.expression === "string";
 }
 
 export const FILTER_CONTROLS = [

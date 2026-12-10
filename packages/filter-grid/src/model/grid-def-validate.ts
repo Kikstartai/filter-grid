@@ -8,6 +8,7 @@ import {
   isFieldKey,
   isNumberType,
   listSearchFields,
+  resolveKeyField,
   type BaseFieldDef,
   type BaseGridDef,
   type FieldType,
@@ -243,7 +244,7 @@ function validateExpression(
 }
 
 function listQueriedKeys(def: BaseGridDef): string[] {
-  const optional = [def.laneField, def.reorderField, def.key];
+  const optional = [def.laneField, def.reorderField, resolveKeyField(def)];
   return [
     ...(def.filters ?? []).map((entry) =>
       typeof entry === "string" ? entry : entry.field,

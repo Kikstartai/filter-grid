@@ -42,7 +42,7 @@ function isWaiting<R>(resource: QueryResource<R>, query: QueryState): boolean {
   return state.status === "loading" && sameFilters(state.query, query);
 }
 
-function listCarried(want: RowsWant, summary: Summary): RowsWant {
+function resolveCarried(want: RowsWant, summary: Summary): RowsWant {
   return {
     count: want.count === true && summary.count !== undefined,
     totals: want.totals === true && summary.totals !== undefined,
@@ -123,10 +123,10 @@ export function createSummaryStores(
     }
   };
   rows?.carrySummaries({
-    want: waiting,
-    take: (query, want, answer) => {
-      const carried = listCarried(want, answer);
-      if (!carried.count && !carried.totals) {
+    want: (query) => ({ want: waiting(query), epoch }),
+    take: (query, asked, answer) => {
+      const carried = resolveCarried(asked.want, answer);
+      if (asked.epoch !== epoch || (!carried.count && !carried.totals)) {
         return;
       }
       last = {

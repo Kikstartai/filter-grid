@@ -33,9 +33,14 @@ export type RowChange =
   | { type: "patched"; patches: Map<string, Partial<GridRow>> }
   | { type: "reloaded" };
 
+export interface CarriedAsk {
+  want: RowsWant;
+  epoch: number;
+}
+
 export interface SummaryCarrier {
-  want: (query: QueryState) => RowsWant;
-  take: (query: QueryState, want: RowsWant, summary: Summary) => void;
+  want: (query: QueryState) => CarriedAsk;
+  take: (query: QueryState, asked: CarriedAsk, summary: Summary) => void;
 }
 
 export interface RowStore {
@@ -139,18 +144,18 @@ export function createRowStore(
       const first = base.pages === 0;
       // The summaries that start on the same change set themselves loading in this task, so the first page asks for them a microtask later.
       await Promise.resolve();
-      const want = first && carrier ? carrier.want(query) : {};
+      const asked = first && carrier ? carrier.want(query) : null;
       const page = await source.listRows(
         { ...query, cursor: first ? query.cursor : base.nextCursor },
         pageSize,
         controller.signal,
-        want,
+        asked?.want ?? {},
       );
       if (controller.signal.aborted) {
         return;
       }
-      if (first) {
-        carrier?.take(query, want, { count: page.count, totals: page.totals });
+      if (asked) {
+        carrier?.take(query, asked, { count: page.count, totals: page.totals });
       }
       const fresh = page.rows.filter(
         (row) => !insertedIds.has(readRowKey(def, row)),

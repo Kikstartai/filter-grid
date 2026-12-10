@@ -176,3 +176,42 @@ describe("the summary stores' requests", () => {
     expect(count.getState().result).toBe(2);
   });
 });
+
+describe("the summary stores' carried part", () => {
+  test("a count the first page carries is dropped when the summaries were invalidated while the page was asked", async () => {
+    const asked: RowsRequest[] = [];
+    let release: () => void = () => undefined;
+    const { query, count, invalidate } = openSummaries(
+      async (request, signal, memory) => {
+        asked.push(request);
+        const answer = await memory.getRows(request, signal);
+        if (request.limit === 0 || !("rows" in answer)) {
+          return answer;
+        }
+        await new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        return { ...answer, count: 999 };
+      },
+      true,
+    );
+    count.subscribe(() => undefined);
+    await settle();
+    release();
+    await settle();
+    asked.length = 0;
+    query.dispatch({
+      type: "setFilter",
+      filter: { field: "status", op: "in", values: ["open"] },
+    });
+    await settle();
+    invalidate();
+    release();
+    await settle();
+    expect(asked.map((request) => [request.limit, request.want])).toEqual([
+      [50, { count: true, totals: false }],
+      [0, { count: true, totals: false }],
+    ]);
+    expect(count.getState().result).toBe(2);
+  });
+});

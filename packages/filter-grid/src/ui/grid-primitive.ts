@@ -11,7 +11,7 @@ import {
   type GridCell,
 } from "@ui-sdk/core";
 
-import { getFieldValue } from "../model/expression.ts";
+import { getFieldValue } from "../model/field-value.ts";
 import { formatValue, type ValueFormat } from "../model/format.ts";
 import {
   readRowKey,

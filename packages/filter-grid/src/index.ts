@@ -100,7 +100,7 @@ export {
   toZoneStart,
 } from "./model/time-zone.ts";
 export { validateGridDef } from "./model/grid-def-validate.ts";
-export { getFieldValue } from "./model/expression.ts";
+export { getFieldValue } from "./model/field-value.ts";
 export {
   DEFAULT_MAX_VALUES,
   FIELD_RENDERS,

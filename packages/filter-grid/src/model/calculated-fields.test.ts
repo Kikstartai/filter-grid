@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import EN from "../messages/en.json" with { type: "json" };
 import { listEditableFields } from "./edits.ts";
-import { getFieldValue } from "./expression.ts";
+import { getFieldValue } from "./field-value.ts";
 import { TEST_DEF } from "./grid-def.fixture.ts";
 import { validateGridDef } from "./grid-def-validate.ts";
 import {

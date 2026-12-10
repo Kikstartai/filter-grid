@@ -2,11 +2,11 @@ import { describe, expect, test } from "bun:test";
 import fc from "fast-check";
 
 import {
-  getFieldValue,
   parseExpression,
   type ExpressionNode,
   type ExpressionOp,
 } from "./expression.ts";
+import { getFieldValue } from "./field-value.ts";
 import type { BaseFieldDef } from "./grid-def.ts";
 import { FC_PARAMS, FC_TIMEOUT } from "./query.fixture.ts";
 

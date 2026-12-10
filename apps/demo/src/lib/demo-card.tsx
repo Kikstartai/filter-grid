@@ -4,6 +4,7 @@ import { createContext, use, type ReactNode } from "react";
 
 import {
   getField,
+  getFieldValue,
   type BaseFieldDef,
   type BaseGridDef,
   type GridRow,
@@ -35,7 +36,7 @@ function useCardText(key: string, row: GridRow): string {
   const field = useCardField(key);
   const format = useFormat();
   const view = useValueFormat();
-  return formatCell(format, field, row[key] ?? null, view);
+  return formatCell(format, field, getFieldValue(field, row), view);
 }
 
 export function useCardLabel(key: string): string {

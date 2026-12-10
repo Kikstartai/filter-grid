@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 import type { Page } from "@playwright/test";
 
-import { digits, expect, open, openGrid, test } from "./fixtures";
+import { digits, expect, openGrid, test } from "./fixtures";
 
 const USD = new Intl.NumberFormat("en-US", {
   style: "currency",
@@ -136,7 +136,7 @@ test.describe("calculated columns at phone width", () => {
   test("journey 1: the catalog's Stock value column shows price × stock as US dollars on every row", async ({
     page,
   }) => {
-    await open(page, "/components");
+    await openGrid(page, "/components");
     await expectStockValues(page);
   });
 });

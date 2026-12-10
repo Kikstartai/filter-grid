@@ -50,8 +50,8 @@ test("journey 3: a view saved with a Status filter and a hidden column brings bo
   await page.keyboard.press("Escape");
   await expect(customerCell(page)).toBeVisible();
   await expect(
-    viewsTrigger(page).locator("[data-view-applied]"),
-  ).not.toHaveText("Mine");
+    viewsTrigger(page).locator("[data-view-modified]"),
+  ).toBeVisible();
 
   await viewsTrigger(page).click();
   await viewsPanel(page)
@@ -93,12 +93,12 @@ test.describe("without script", () => {
   }) => {
     await page.goto("/storefront?f.category.in=kitchen");
     const categories = await page
-      .locator("[data-part=paged-items] > li [data-field=category]")
-      .allTextContents();
+      .locator("[data-part=paged-items] > li [data-card-field=category]")
+      .evaluateAll((elements) =>
+        elements.map((element) => element.getAttribute("data-value")),
+      );
     expect(categories.length).toBeGreaterThan(0);
-    expect(new Set(categories.map((text) => text.trim()))).toEqual(
-      new Set(["Kitchen"]),
-    );
+    expect(new Set(categories)).toEqual(new Set(["kitchen"]));
   });
 });
 

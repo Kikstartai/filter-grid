@@ -14,7 +14,6 @@ export const REPLACE_THROTTLE_MS = 250;
 export interface UrlWindow {
   location: { pathname: string; search: string; hash: string };
   history: {
-    state?: unknown;
     pushState: (data: unknown, unused: string, url: string) => void;
     replaceState: (data: unknown, unused: string, url: string) => void;
   };
@@ -52,12 +51,11 @@ export function createBrowserUrl(
     const url = `${pathname}${next ? `?${next}` : ""}${hash}`;
     committing = true;
     try {
-      // A replace keeps the entry's state, which a router may have written to it before the grid's first write.
-      if (history === "push") {
-        view.history.pushState(null, "", url);
-      } else {
-        view.history.replaceState(view.history.state, "", url);
-      }
+      view.history[history === "push" ? "pushState" : "replaceState"](
+        null,
+        "",
+        url,
+      );
     } finally {
       committing = false;
     }

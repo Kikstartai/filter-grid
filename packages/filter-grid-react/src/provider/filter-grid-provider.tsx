@@ -339,7 +339,7 @@ function useGridUrl(props: FilterGridProviderProps, source: DataSource) {
   return url;
 }
 
-// The address wins over the initial query, unless it holds none of the grid's keys and an initial query was given: then the initial query is written to it.
+// The address wins over the initial query, unless it holds none of the grid's keys and an initial query was given: then the grid keeps the initial query and leaves the address alone until the next change.
 function useUrlSession(
   session: GridSession,
   url: GridUrl,

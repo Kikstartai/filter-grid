@@ -325,9 +325,15 @@ test("the pages stay prerendered and the script runs before the grid", async ({
     expect(html.split('":styles"')).toHaveLength(2);
   }
   await openGrid(page, "/memory");
-  await expect(page.locator('script:text-matches("filter-grid:")')).toHaveCount(
-    1,
-  );
+  expect(
+    await page
+      .locator("script")
+      .evaluateAll(
+        (scripts) =>
+          scripts.filter((script) => script.textContent?.includes('":styles"'))
+            .length,
+      ),
+  ).toBe(1);
 });
 
 test("a stored entry written for other fields never paints, and the grid's own layout replaces it", async ({

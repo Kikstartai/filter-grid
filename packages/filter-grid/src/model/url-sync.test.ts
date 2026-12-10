@@ -249,7 +249,7 @@ describe("an in-memory url adapter", () => {
     expect(store.getQuery().search).toBeNull();
   });
 
-  test("an initial query given to a grid whose address holds none of its keys is written to the address", () => {
+  test("an initial query given to a grid whose address holds none of its keys is left out of the address until the next change", () => {
     const url = createMemoryUrl();
     const source = createMemoryDataSource(DEF, []);
     const store = createQueryStore(DEF, source.capabilities, {
@@ -257,7 +257,9 @@ describe("an in-memory url adapter", () => {
       filters: [statusFilter(["open"])],
     });
     createUrlSync(store, url).start();
-    expect(url.entries).toEqual(["f.status.in=open"]);
+    expect(url.entries).toEqual([""]);
+    store.dispatch({ type: "setSearch", value: "acme" });
+    expect(url.entries).toEqual(["", "f.status.in=open&q=acme"]);
   });
 
   test("a change made outside the grid enters the store and is not written back", () => {

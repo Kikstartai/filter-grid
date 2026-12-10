@@ -35,7 +35,7 @@ A client grid takes rows:
 </FilterGridProvider>
 ```
 
-A server grid takes your functions; `getRows` is required, answering rows or a group level with the count and totals it is asked for, and each of `getLanes`, `getOptions`, `getRow`, `export`, `saveEdits`, `changeLane` and `reorderRow` lights up its feature when you supply it:
+A server grid takes your functions; `getRows` is required, answering rows or a group level with the count and totals it is asked for, and each of `getLanes`, `getOptions`, `getRow`, `export`, `saveEdits` and `moveRow` lights up its feature when you supply it (`moveRow` is given the row, its new lane, the rows it lands between and the ranks core planned):
 
 ```tsx
 const ORDERS_FUNCTIONS: GridFunctions = {

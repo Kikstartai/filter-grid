@@ -28,7 +28,7 @@ function readBoolean(cell: GridValue): number | null {
   return cell === false || cell === "false" ? 0 : null;
 }
 
-// A row in the browser is loose data, so an empty text in a field of another type, or a value that does not read as its type, is no value; each type reads as the value Postgres compares.
+// A row in the browser is loose data, so an empty text in a field of another type, or a value that does not read as its type, is no value; each type reads as the value every source compares.
 export function readCellValue(
   field: BaseFieldDef,
   cell: GridValue | undefined,

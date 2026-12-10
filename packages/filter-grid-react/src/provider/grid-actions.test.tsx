@@ -115,7 +115,7 @@ describe("reorderRow", () => {
   test("a save that fails reloads the rows and rejects with the source's code", async () => {
     const source: GridFunctions = {
       ...createMemorySource(DEF, listRows()),
-      reorderRow: async () => {
+      moveRow: async () => {
         throw new SourceError("order_locked");
       },
     };
@@ -133,10 +133,10 @@ describe("reorderRow", () => {
     const memory = createMemorySource(DEF, listRows());
     const source: GridFunctions = {
       ...memory,
-      reorderRow: async (writes) => {
-        seen.push(`start ${writes[0].id}`);
-        const changed = await memory.reorderRow(writes);
-        seen.push(`end ${writes[0].id}`);
+      moveRow: async (intent) => {
+        seen.push(`start ${intent.key}`);
+        const changed = await memory.moveRow(intent);
+        seen.push(`end ${intent.key}`);
         return changed;
       },
     };

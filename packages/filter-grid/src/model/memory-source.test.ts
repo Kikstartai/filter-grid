@@ -96,14 +96,20 @@ describe("the in-memory source", () => {
 
   test("a status change is kept", async () => {
     const mutable = createMemoryDataSource(TEST_DEF, ROWS);
-    const [updated] = await mutable.changeLane([
-      {
-        id: "00000000-0000-7000-8000-000000000001",
-        expected: null,
-        rank: null,
-        lane: "done",
-      },
-    ]);
+    const [updated] = await mutable.moveRow({
+      key: "00000000-0000-7000-8000-000000000001",
+      lane: "done",
+      after: null,
+      before: null,
+      writes: [
+        {
+          id: "00000000-0000-7000-8000-000000000001",
+          expected: null,
+          rank: null,
+          lane: "done",
+        },
+      ],
+    });
     expect(updated.status).toBe("done");
     const { count } = await mutable.fetchSummary(
       {

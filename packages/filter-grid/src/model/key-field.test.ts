@@ -85,21 +85,34 @@ describe("the key field", () => {
 
   test("a memory source changes and reorders rows found by the key", async () => {
     const source = createMemoryDataSource(CUSTOMERS_DEF, listRows());
-    const updated = await source.changeLane([
-      { id: "c-1", expected: 2, rank: 2, lane: "done" },
-    ]);
+    const updated = await source.moveRow({
+      key: "c-1",
+      lane: "done",
+      after: null,
+      before: null,
+      writes: [{ id: "c-1", expected: 2, rank: 2, lane: "done" }],
+    });
     expect(updated).toEqual([{ customer_no: "c-1", status: "done", rank: 2 }]);
-    const changed = await source.reorderRow([
-      { id: "c-2", expected: 3, rank: 0 },
-      { id: "c-3", expected: 1, rank: 1 },
-    ]);
+    const changed = await source.moveRow({
+      key: "c-2",
+      after: null,
+      before: "c-3",
+      writes: [
+        { id: "c-2", expected: 3, rank: 0 },
+        { id: "c-3", expected: 1, rank: 1 },
+      ],
+    });
     expect(changed.map((row) => [row.customer_no, row.rank])).toEqual([
       ["c-2", 0],
     ]);
     await expect(
-      source.changeLane([
-        { id: "missing", expected: 1, rank: 1, lane: "done" },
-      ]),
+      source.moveRow({
+        key: "missing",
+        lane: "done",
+        after: null,
+        before: null,
+        writes: [{ id: "missing", expected: 1, rank: 1, lane: "done" }],
+      }),
     ).rejects.toThrow();
   });
 

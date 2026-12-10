@@ -82,7 +82,7 @@ function readOptionText(row: GridRow, key: string): string | null {
   return String(value);
 }
 
-// The options a source reads off its rows: each value once, from the rows whose label matches, labelled by the smallest of those labels in text order, as Postgres's min() picks.
+// The options a source reads off its rows: each value once, from the rows whose label matches, labelled by the smallest of those labels in text order, as a SQL min() picks.
 function listRowOptions(query: OptionsQuery, rows: GridRow[]): FieldOption[] {
   const isKept = createOptionTest(query);
   const labels = new Map<string, string>();
@@ -372,8 +372,7 @@ function createRowsFunctions(
       );
       saveTextFile(fileName, CSV_TYPE, text);
     },
-    changeLane: async (given) => applyWrites(given),
-    reorderRow: async (given) => applyWrites(given),
+    moveRow: async (intent) => applyWrites(intent.writes),
     saveEdits: async (given) => {
       const edits = normalizeCellEdits(def, given, { editLimit });
       const byId = new Map(rows.map((row) => [readMoveRowKey(def, row), row]));
@@ -458,8 +457,7 @@ function createPendingFunctions(
     getOptions: async (...args) => (await ready).getOptions(...args),
     export: async (...args) => (await ready).export(...args),
     saveEdits: async (...args) => (await ready).saveEdits(...args),
-    changeLane: async (...args) => (await ready).changeLane(...args),
-    reorderRow: async (...args) => (await ready).reorderRow(...args),
+    moveRow: async (...args) => (await ready).moveRow(...args),
     writeRows: async (...args) => (await ready).writeRows(...args),
     deleteRows: async (...args) => (await ready).deleteRows(...args),
   };

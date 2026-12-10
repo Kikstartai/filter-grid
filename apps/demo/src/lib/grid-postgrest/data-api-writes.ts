@@ -1,25 +1,24 @@
 import {
   DEFAULT_EDIT_LIMIT,
-  normalizeCellEdits,
-  normalizeMoveWrites,
   type BaseGridDef,
   type CellEdit,
   type GridRow,
-  type MoveWrite,
+  type MoveIntent,
   type SaveEditsResult,
 } from "@kikstart/filter-grid";
 
+import { normalizeCellEdits, normalizeMoveWrites } from "@/lib/grid-query";
 import { callFunction, type PostgrestClient } from "./data-api-client";
 
-// Core reads the list first; the database function, generated from the same def, runs every check again, since the role may call it directly.
-export async function dataApiMoveRows(
+// The list is read here first; the database function, generated from the same def, runs every check again, since the role may call it directly.
+export async function dataApiMoveRow(
   dataApi: PostgrestClient,
   fn: string,
   def: BaseGridDef,
-  writes: MoveWrite[],
+  intent: MoveIntent,
 ): Promise<GridRow[]> {
   return callFunction<GridRow[]>(dataApi, fn, {
-    writes: normalizeMoveWrites(def, writes),
+    writes: normalizeMoveWrites(def, intent.writes),
   });
 }
 

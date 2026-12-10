@@ -33,7 +33,7 @@ function refusalOf(run: () => unknown): { code: string; params: unknown } {
 }
 
 describe("row moves", () => {
-  test("a key takes the spelling Postgres prints", () => {
+  test("a key takes its one spelling", () => {
     expect(normalizeRowKey(TEST_DEF, A)).toBe(A.toLowerCase());
     expect(normalizeRowKey(BY_NUMBER, "007")).toBe("7");
   });
@@ -160,7 +160,7 @@ describe("the move policy", () => {
       patchRows: () => undefined,
     } as unknown as RowStore;
     const source = {
-      reorderRow: () => Promise.reject(new SourceError("move_conflict")),
+      moveRow: () => Promise.reject(new SourceError("move_conflict")),
     } as unknown as DataSource;
     await expect(
       reorderHeldRow(TEST_DEF, source, rows, createMoveQueue(), {

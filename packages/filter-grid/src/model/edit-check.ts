@@ -18,7 +18,7 @@ import {
 import { isMoveKey, normalizeRowKey, readRequest } from "./move-check.ts";
 import { SourceError, type ProblemParams } from "./problems.ts";
 
-export type EditTest =
+type EditTest =
   | "list"
   | "limit"
   | "key"
@@ -31,14 +31,14 @@ export type EditTest =
   | "held";
 
 // A list check refuses the whole save; a cell check and a rows check refuse the cell, each cell by the first that fails, and nothing is written while any cell fails.
-export interface EditCheck {
+interface EditCheck {
   test: EditTest;
   phase: "list" | "cell" | "rows";
   code: string | null;
 }
 
-// The checks of a save, in order, in every source: the list's shape, its size, its keys, a cell named twice and each expected value's shape refuse the whole save; then each cell's field, value and lane step, and, with its row locked, the row and the value it holds. The value check's code is the first cell check its value fails.
-export const EDIT_CHECKS: readonly EditCheck[] = [
+// The checks of a save, in order: the list's shape, its size, its keys, a cell named twice and each expected value's shape refuse the whole save; then each cell's field, value and lane step, and, with its row locked, the row and the value it holds. The value check's code is the first cell check its value fails.
+const EDIT_CHECKS: readonly EditCheck[] = [
   { test: "list", phase: "list", code: "invalid_value" },
   { test: "limit", phase: "list", code: "too_many_edits" },
   { test: "key", phase: "list", code: "invalid_value" },
@@ -74,7 +74,7 @@ function isCellEdit(value: unknown): value is CellEdit {
 }
 
 // The params of a list refusal: the list itself, the limit, the key field, or the field of the cell that failed.
-export function toEditListParams(
+function toEditListParams(
   def: BaseGridDef,
   test: EditTest,
   limits: EditLimits,
@@ -129,7 +129,7 @@ function findListFailure(
   }
 }
 
-// Every source reads a save first through this: the list as JSON, the form every source receives it in, refused whole by the first list check that fails, with each key as Postgres prints it. Postgres's jsonb holds no NUL and no lone surrogate, so a list holding one is refused here, before it is sent.
+// The memory source reads a save first through this: the list as JSON, the form any source receives it in, refused whole by the first list check that fails, with each key in its one spelling.
 export function normalizeCellEdits(
   def: BaseGridDef,
   given: unknown,

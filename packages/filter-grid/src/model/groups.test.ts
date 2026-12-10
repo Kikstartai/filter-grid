@@ -541,7 +541,7 @@ describe("group properties", () => {
 
 const EVERY_FIELD_INDEXED = WIDE_DEF;
 
-// A server reads each group value as Postgres writes it as text, which never puts a number in exponent form.
+// A server reads each group value as a database writes it as text, which never puts a number in exponent form.
 function arbitraryServerCell(field: BaseFieldDef): fc.Arbitrary<GridValue> {
   return field.type === "decimal"
     ? fc.option(arbitraryDecimal)

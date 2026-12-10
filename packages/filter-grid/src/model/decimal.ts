@@ -88,7 +88,7 @@ export function toSumNumbers(sums: DecimalSums): Record<string, number> {
   );
 }
 
-// Half away from zero, as Postgres rounds a numeric.
+// Half away from zero, as every source rounds a decimal.
 function roundToScale(value: Decimal, scale: number): Decimal {
   if (scale >= value.scale) {
     return value;
@@ -135,7 +135,7 @@ export function decimalOf(whole: number): Decimal {
   return { coefficient: BigInt(whole), scale: 0 };
 }
 
-// A quotient truncated to a fixed number of decimal places, which Postgres reproduces exactly with div() and a multiplication.
+// A quotient truncated to a fixed number of decimal places, which a SQL source reproduces exactly with an integer division and a multiplication.
 export function divideTruncated(
   dividend: bigint,
   divisor: bigint,

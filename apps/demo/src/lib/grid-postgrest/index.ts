@@ -15,7 +15,7 @@ export {
   type DataApiLanes,
   type DataApiTransitions,
 } from "./data-api-reads";
-export { dataApiMoveRows, dataApiSaveEdits } from "./data-api-writes";
+export { dataApiMoveRow, dataApiSaveEdits } from "./data-api-writes";
 export {
   printLaneRowsRead,
   printOptionsRead,

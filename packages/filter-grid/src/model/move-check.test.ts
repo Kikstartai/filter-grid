@@ -40,12 +40,12 @@ function refusal(given: unknown, def = RANKED) {
 }
 
 describe("move checks", () => {
-  test("a key takes the spelling Postgres prints", () => {
+  test("a key takes its one spelling", () => {
     expect(normalizeRowKey(TEST_DEF, A)).toBe(A.toLowerCase());
     expect(normalizeRowKey({ ...TEST_DEF, key: "number" }, "007")).toBe("7");
   });
 
-  test("a list that holds every check comes back in order with its keys as Postgres prints them", () => {
+  test("a list that holds every check comes back in order with its keys in their one spelling", () => {
     expect(
       evaluateMoveChecks(
         RANKED,

@@ -140,6 +140,7 @@ export interface GridStoresOptions {
   defaultLayout?: GridLayout;
   editable?: string[];
   editLimit?: number;
+  transitions?: [string, string][];
   urlPrefix?: string;
   columnPersistence?: ColumnPersistence;
   viewPersistence?: ViewPersistence;
@@ -212,7 +213,7 @@ function createState(
     source,
     source.capabilities.holdsAllRows ? null : rows,
   );
-  const board = createBoardSlot(def, source, query);
+  const board = createBoardSlot(def, source, query, options.transitions);
   const rowPanel = createRowPanelStore(
     options.rowPanelPersistence ??
       createLocalStoragePersistence<RowPanelSize>(

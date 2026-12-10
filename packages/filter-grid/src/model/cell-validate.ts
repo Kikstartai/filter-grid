@@ -8,7 +8,7 @@ import { isCalendarDay, NUL, UUID } from "./query-validate.ts";
 
 export const CELL_TEXT_MAX_LENGTH = 2000;
 
-// ASCII digits and in-range hours, minutes, seconds and offsets, so Postgres, which takes 24:00, a leap second and any digit script, accepts exactly what these do.
+// ASCII digits and in-range hours, minutes, seconds and offsets only, never 24:00, a leap second or another digit script, so every source accepts exactly what these do.
 export const CELL_DAY = /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/;
 export const CELL_INSTANT =
   /^[0-9]{4}-[0-9]{2}-[0-9]{2}T([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9](\.[0-9]{1,9})?)?(Z|[+-](0[0-9]|1[0-5]):[0-5][0-9])$/;
@@ -99,7 +99,7 @@ export function listCellShapeChecks(field: BaseFieldDef): CellCheck[] {
   return listCellChecks(field).slice(0, 1);
 }
 
-// A text's length is counted in characters, as Postgres's length() counts them.
+// A text's length is counted in code points, not UTF-16 units, as every source counts it.
 function countCharacters(text: string): number {
   let count = 0;
   for (const _ of text) {

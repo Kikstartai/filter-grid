@@ -113,6 +113,7 @@ function createGridValue(
     defaultLayout: props.defaultLayout,
     editable: props.editable,
     editLimit: props.editLimit,
+    transitions: props.transitions,
     urlPrefix: props.urlPrefix,
     columnPersistence: props.columnPersistence,
     viewPersistence: props.viewPersistence,

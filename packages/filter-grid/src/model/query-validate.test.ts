@@ -31,7 +31,7 @@ const DEF: BaseGridDef = {
   fields: [...TEST_DEF.fields, { key: "due", label: "Due", type: "date" }],
 };
 
-describe("a value Postgres would refuse never reaches it", () => {
+describe("a value a database would refuse never reaches a source", () => {
   test("an instant is an ISO date with an optional time and zone", () => {
     const valid = [
       "2026-03-01",
@@ -56,7 +56,7 @@ describe("a value Postgres would refuse never reaches it", () => {
     }
   });
 
-  test("a day is a real day in a year Postgres has", () => {
+  test("a day is a real day in a year from 1 on", () => {
     expect(isValidFieldValue(DEF, "due", "2026-03-01")).toBe(true);
     expect(isValidFieldValue(DEF, "due", "0000-01-01")).toBe(false);
     expect(isValidFieldValue(DEF, "due", "2026-02-31")).toBe(false);

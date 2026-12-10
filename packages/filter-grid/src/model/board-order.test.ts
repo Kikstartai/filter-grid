@@ -6,12 +6,19 @@ import {
   isBoardOrderFixed,
   type BoardStore,
 } from "./board.ts";
-import { ALL_FEATURES, type DataSource } from "./data-source.ts";
+import {
+  ALL_FEATURES,
+  type DataSource,
+  type MoveIntent,
+} from "./data-source.ts";
 import type { BaseGridDef, GridRow } from "./grid-def.ts";
 import { settle, TEST_DEF } from "./grid-def.fixture.ts";
 import { listGridCapabilities } from "./capabilities.ts";
 import { createMemoryDataSource } from "./memory-source.fixture.ts";
 import { defaultQuery } from "./query-actions.ts";
+import { createQueryStore } from "./query-store.ts";
+import { createMoveQueue, reorderHeldRow } from "./row-move.ts";
+import { createRowStore } from "./row-store.ts";
 
 const DEF: BaseGridDef = {
   ...TEST_DEF,
@@ -212,15 +219,21 @@ describe("manual order in lanes", () => {
     const memory = createMemoryDataSource(DEF, ROWS);
     const source: DataSource = {
       ...memory,
-      reorderRow: async ([moved]) => {
-        await memory.changeLane([
-          {
-            id: moved.id,
-            expected: moved.expected,
-            rank: moved.expected,
-            lane: "done",
-          },
-        ]);
+      moveRow: async ({ key, writes: [moved] }) => {
+        await memory.moveRow({
+          key,
+          lane: "done",
+          after: null,
+          before: null,
+          writes: [
+            {
+              id: moved.id,
+              expected: moved.expected,
+              rank: moved.expected,
+              lane: "done",
+            },
+          ],
+        });
         throw new Error("move_conflict");
       },
     };
@@ -286,5 +299,111 @@ describe("manual order in lanes", () => {
     const board = await openBoard(source);
     await board.move({ id: "a", from: "open", to: "done", index: 0 });
     expect(await reopen(source)).toEqual({ open: ["b", "c"], done: ["a"] });
+  });
+});
+
+function recordMoves(source: DataSource): {
+  source: DataSource;
+  intents: MoveIntent[];
+} {
+  const intents: MoveIntent[] = [];
+  return {
+    intents,
+    source: {
+      ...source,
+      moveRow: (intent) => {
+        intents.push(intent);
+        return source.moveRow(intent);
+      },
+    },
+  };
+}
+
+describe("a move reports its intent in one call", () => {
+  test("a drag to another lane names the row, its new lane, its neighbours and the planned ranks", async () => {
+    const recorded = recordMoves(createMemoryDataSource(DEF, ROWS));
+    const board = await openBoard(recorded.source);
+    await board.move({
+      id: "a",
+      from: "open",
+      to: "done",
+      index: 1,
+      after: "d",
+      before: "e",
+    });
+    expect(recorded.intents).toEqual([
+      {
+        key: "a",
+        lane: "done",
+        after: "d",
+        before: "e",
+        writes: [
+          { id: "a", expected: 1, rank: 4.5, lane: "done" },
+          { id: "d", expected: 4, rank: 4 },
+          { id: "e", expected: 5, rank: 5 },
+        ],
+      },
+    ]);
+  });
+
+  test("a reorder within a lane carries no lane", async () => {
+    const recorded = recordMoves(createMemoryDataSource(DEF, ROWS));
+    const board = await openBoard(recorded.source);
+    await board.move({
+      id: "c",
+      from: "open",
+      to: "open",
+      index: 0,
+      after: null,
+      before: "a",
+    });
+    expect(recorded.intents).toEqual([
+      {
+        key: "c",
+        after: null,
+        before: "a",
+        writes: [
+          { id: "c", expected: 3, rank: 0 },
+          { id: "a", expected: 1, rank: 1 },
+        ],
+      },
+    ]);
+  });
+
+  test("a table row-rail drag names the row, its neighbours and the planned ranks", async () => {
+    const recorded = recordMoves(createMemoryDataSource(DEF, ROWS));
+    const manual = {
+      ...BASE,
+      sort: [{ field: "rank", direction: "asc" as const }],
+    };
+    const query = createQueryStore(DEF, recorded.source.capabilities, manual);
+    const rows = createRowStore(query, recorded.source, 50);
+    rows.subscribe(() => undefined);
+    await settle();
+    await reorderHeldRow(DEF, recorded.source, rows, createMoveQueue(), {
+      id: "e",
+      index: 1,
+      after: "a",
+      before: "b",
+    });
+    expect(recorded.intents).toEqual([
+      {
+        key: "e",
+        after: "a",
+        before: "b",
+        writes: [
+          { id: "e", expected: 5, rank: 1.5 },
+          { id: "a", expected: 1, rank: 1 },
+          { id: "b", expected: 2, rank: 2 },
+        ],
+      },
+    ]);
+    expect(rows.getState().rows.map((row) => row.id)).toEqual([
+      "a",
+      "e",
+      "b",
+      "c",
+      "d",
+    ]);
   });
 });

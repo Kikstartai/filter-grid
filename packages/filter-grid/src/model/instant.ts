@@ -44,7 +44,7 @@ function readOffsetMinutes(offset: string | null): number {
   return offset.startsWith("-") ? -minutes : minutes;
 }
 
-// Postgres keeps microseconds and rounds a finer fraction half to even.
+// An instant keeps microseconds, a finer fraction rounded half to even, as every source stores it.
 function readMicros(fraction: string): bigint {
   const kept = BigInt(
     fraction.slice(0, MICRO_DIGITS).padEnd(MICRO_DIGITS, "0"),

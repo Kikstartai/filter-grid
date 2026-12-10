@@ -13,10 +13,10 @@ import {
   type MoveWrite,
   type RowMove,
 } from "@kikstart/filter-grid";
-import { dataApiMoveRows } from "../src/lib/grid-postgrest";
+import { dataApiMoveRow } from "../src/lib/grid-postgrest";
 import {
   sqlLanes,
-  sqlMoveRows,
+  sqlMoveRow,
   sqlOptions,
   sqlRow,
   sqlRows,
@@ -408,12 +408,8 @@ describe("the orders' move function writes the list core planned", () => {
             fields: [],
             transitions: ORDERS_TRANSITIONS,
           }),
-        changeLane: (writes) =>
-          sqlMoveRows(execute, TABLE, ORDERS_GRID_DEF, writes, {
-            transitions: ORDERS_TRANSITIONS,
-          }),
-        reorderRow: (writes) =>
-          sqlMoveRows(execute, TABLE, ORDERS_GRID_DEF, writes, {
+        moveRow: (intent) =>
+          sqlMoveRow(execute, TABLE, ORDERS_GRID_DEF, intent, {
             transitions: ORDERS_TRANSITIONS,
           }),
       };
@@ -468,12 +464,25 @@ describe("the orders' move function writes the list core planned", () => {
       try {
         for (const writes of lists.slice(0, -1)) {
           bySource.push(
-            await readSourceRefusal(() => source.reorderRow?.(writes)),
+            await readSourceRefusal(() =>
+              source.moveRow?.({
+                key: writes[0]?.id ?? "",
+                after: null,
+                before: null,
+                writes,
+              }),
+            ),
           );
         }
         bySource.push(
           await readSourceRefusal(() =>
-            source.changeLane?.(lists[lists.length - 1]),
+            source.moveRow?.({
+              key: moving.id,
+              lane: "shipped",
+              after: null,
+              before: null,
+              writes: lists[lists.length - 1],
+            }),
           ),
         );
         const writes = await planRowMove(
@@ -487,7 +496,12 @@ describe("the orders' move function writes the list core planned", () => {
             before: null,
           },
         );
-        const written = await reader.reorderRow(writes);
+        const written = await reader.moveRow({
+          key: top[findGap(top) + 4].id,
+          after: top[findGap(top)].id,
+          before: null,
+          writes,
+        });
         expect(written.map((row) => [row.id, row.rank])).toEqual([
           [top[findGap(top) + 4].id, writes[0].rank],
         ]);
@@ -505,7 +519,12 @@ describe("the orders' move function writes the list core planned", () => {
       for (const writes of lists) {
         byApi.push(
           await readApiRefusal(() =>
-            dataApiMoveRows(dataApi, "move_orders", ORDERS_GRID_DEF, writes),
+            dataApiMoveRow(dataApi, "move_orders", ORDERS_GRID_DEF, {
+              key: writes[0]?.id ?? "",
+              after: null,
+              before: null,
+              writes,
+            }),
           ),
         );
       }

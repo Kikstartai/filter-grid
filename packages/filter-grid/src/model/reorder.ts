@@ -104,7 +104,7 @@ export function resolveReorderState(
   };
 }
 
-// A spread rank is truncated to this many decimal places before it is rounded, a quotient Postgres reproduces exactly with div().
+// A spread rank is truncated to this many decimal places before it is rounded, a quotient a SQL source reproduces exactly with an integer division.
 export const SPREAD_SCALE = 20;
 
 function toRank(value: number): Decimal {

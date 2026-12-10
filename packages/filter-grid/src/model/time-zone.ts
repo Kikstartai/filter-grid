@@ -128,7 +128,7 @@ export function addMonths(day: string, months: number): string {
   );
 }
 
-// A wall time a zone skips takes the offset from before the change, as Postgres reads it, so it lands just after the gap and never before it.
+// A wall time a zone skips takes the offset from before the change, as a database reads it, so it lands just after the gap and never before it.
 function resolveWallOffset(wall: number, timeZone: string): number {
   const first = readOffsetMinutes(wall, timeZone);
   const offset = readOffsetMinutes(wall - first * MINUTE_MS, timeZone);

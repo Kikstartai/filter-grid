@@ -3,7 +3,6 @@ import {
   CELL_INSTANT,
   CELL_TEXT_MAX_LENGTH,
   DEFAULT_EDIT_LIMIT,
-  EDIT_CHECKS,
   getField,
   getLaneField,
   listCellChecks,
@@ -14,18 +13,17 @@ import {
   resolveMaxValues,
   resolveMoveKeyType,
   SourceError,
-  toEditListParams,
   UUID,
   type BaseFieldDef,
   type CellCheck,
   type CellEdit,
   type CellTest,
   type EditFailure,
-  type EditTest,
   type GridRow,
   type ProblemParams,
   type SaveEditsResult,
 } from "@kikstart/filter-grid";
+import { EDIT_CHECKS, toEditListParams, type EditTest } from "@/lib/grid-query";
 
 import {
   identifier,

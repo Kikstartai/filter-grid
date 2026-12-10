@@ -64,7 +64,7 @@ export interface OrderTerm {
   nulls: NullsPlacement;
 }
 
-// Ascending puts blanks last and descending puts them first: Postgres's default, the placement one btree serves both ways.
+// Ascending puts blanks last and descending puts them first: the SQL default, the placement one index serves both ways.
 export function toOrderTerm(key: OrderKey): OrderTerm {
   return {
     field: key.field.key,

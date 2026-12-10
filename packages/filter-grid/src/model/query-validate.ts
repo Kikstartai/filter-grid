@@ -40,7 +40,7 @@ function isValidText(value: string): boolean {
   );
 }
 
-// Date.parse rolls 02-31 over into March and takes a year 0, both of which Postgres refuses, so a day counts only when it reads back as itself in a year Postgres has.
+// Date.parse rolls 02-31 over into March and takes a year 0, both of which a database refuses, so a day counts only when it reads back as itself in a year from 1 on.
 export function isCalendarDay(value: string): boolean {
   const time = Date.parse(value);
   return (

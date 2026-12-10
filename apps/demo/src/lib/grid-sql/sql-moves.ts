@@ -2,20 +2,22 @@ import {
   getField,
   getLaneField,
   getReorderField,
-  MOVE_CHECKS,
   MOVE_WRITES_MAX,
-  RANK_MAGNITUDE_MAX,
-  RANK_MAGNITUDE_MIN,
   resolveKeyField,
   resolveMoveKeyType,
   type MoveKeyType,
   SourceError,
   type BaseFieldDef,
   type GridRow,
-  type MoveCheck,
-  type MoveTest,
   type ProblemParams,
 } from "@kikstart/filter-grid";
+import {
+  MOVE_CHECKS,
+  RANK_MAGNITUDE_MAX,
+  RANK_MAGNITUDE_MIN,
+  type MoveCheck,
+  type MoveTest,
+} from "@/lib/grid-query";
 
 import {
   identifier,
@@ -133,7 +135,7 @@ function printMoveTest(test: MoveTest, columns: MoveColumns): PrintedTest {
   }
 }
 
-// One phase's checks in core's order, as aggregates over every write, so reading them reads (and locks) every row.
+// One phase's checks in MOVE_CHECKS order, as aggregates over every write, so reading them reads (and locks) every row.
 function printVerdict(
   columns: MoveColumns,
   phase: MoveCheck["phase"],
@@ -174,7 +176,7 @@ function printLaneSet(lane: BaseFieldDef): string {
   return `${quoteName(lane.key)} = ${cast === "text" ? value : `(${value})::${cast}`}`;
 }
 
-// The checks are core's MOVE_CHECKS printed in their order; every cast waits on the test that makes it safe, so any input is answered with a refusal and never a database error, and rows are locked only once the list itself holds.
+// The checks are MOVE_CHECKS printed in their order; every cast waits on the test that makes it safe, so any input is answered with a refusal and never a database error, and rows are locked only once the list itself holds.
 function printMoveStatement(
   columns: MoveColumns,
   answer: string,

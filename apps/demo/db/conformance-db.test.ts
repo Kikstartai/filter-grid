@@ -18,7 +18,7 @@ import {
   runConformanceCase,
 } from "../src/lib/grid-conformance";
 import {
-  dataApiMoveRows,
+  dataApiMoveRow,
   dataApiSaveEdits,
   type PostgrestClient,
   type PostgrestResponse,
@@ -27,7 +27,7 @@ import {
   printEditFunctionSql,
   printMoveFunctionSql,
   sqlLanes,
-  sqlMoveRows,
+  sqlMoveRow,
   sqlOptions,
   sqlRow,
   sqlRows,
@@ -166,12 +166,8 @@ beforeAll(async () => {
         fields: CONFORMANCE_EDITABLE,
         transitions: TRANSITION_COLUMNS,
       }),
-    changeLane: (writes) =>
-      sqlMoveRows(execute, TABLE, CONFORMANCE_DEF, writes, {
-        transitions: TRANSITION_COLUMNS,
-      }),
-    reorderRow: (writes) =>
-      sqlMoveRows(execute, TABLE, CONFORMANCE_DEF, writes, {
+    moveRow: (intent) =>
+      sqlMoveRow(execute, TABLE, CONFORMANCE_DEF, intent, {
         transitions: TRANSITION_COLUMNS,
       }),
   };
@@ -183,10 +179,8 @@ beforeAll(async () => {
     DEF,
     {
       ...functions,
-      changeLane: (writes) =>
-        dataApiMoveRows(called, MOVE_FUNCTION, CONFORMANCE_DEF, writes),
-      reorderRow: (writes) =>
-        dataApiMoveRows(called, MOVE_FUNCTION, CONFORMANCE_DEF, writes),
+      moveRow: (intent) =>
+        dataApiMoveRow(called, MOVE_FUNCTION, CONFORMANCE_DEF, intent),
       saveEdits: (edits) =>
         dataApiSaveEdits(called, EDIT_FUNCTION, CONFORMANCE_DEF, edits),
     },

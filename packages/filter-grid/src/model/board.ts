@@ -80,7 +80,7 @@ export function listAllTransitions(def: BaseGridDef): [string, string][] {
 // Without moves no lane may move; otherwise the transitions come with the first lanes read, every lane to every other when the application answers none.
 function resolveTransitions(source: DataSource): [string, string][] | null {
   const { features } = source;
-  if (!features.changeLane && !features.reorderRow) {
+  if (!features.moveRow) {
     return [];
   }
   return knownTransitions.get(source) ?? null;
@@ -307,9 +307,7 @@ export function createBoardStore(
   let loaded = false;
   const [first] = laneQueries.values();
   const reorderable =
-    source.features.reorderRow &&
-    first !== undefined &&
-    isManualOrder(def, first);
+    source.features.moveRow && first !== undefined && isManualOrder(def, first);
 
   const followLanes = () => {
     const next = readLanes();
@@ -377,25 +375,25 @@ export function createBoardStore(
     if (!row || !target) {
       throw new SourceError("unknown_row", { id });
     }
+    const lane = from === to ? undefined : to;
     let changed: GridRow[];
     try {
-      changed = ordered
-        ? await source.reorderRow(
-            await planRowMove(
-              def,
-              source,
-              target.getState(),
-              {
-                id,
-                index,
-                after,
-                before,
-                lane: from === to ? undefined : to,
-              },
-              [row],
-            ),
+      const writes = ordered
+        ? await planRowMove(
+            def,
+            source,
+            target.getState(),
+            { id, index, after, before, lane },
+            [row],
           )
-        : await source.changeLane(listLaneWrites(def, row, to));
+        : listLaneWrites(def, row, to);
+      changed = await source.moveRow({
+        key: id,
+        ...(lane === undefined ? {} : { lane }),
+        after,
+        before,
+        writes,
+      });
     } catch (error) {
       if (isStaleAfterRefusal(ordered, error)) {
         void loadLanes([from, to]);

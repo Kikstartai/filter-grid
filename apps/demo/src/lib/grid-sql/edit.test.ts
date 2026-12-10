@@ -1,17 +1,17 @@
 import { describe, expect, test } from "bun:test";
 
 import {
-  EDIT_CHECKS,
   listCellChecks,
   type CellEdit,
   type SaveEditsResult,
 } from "@kikstart/filter-grid";
+import { EDIT_CHECKS } from "@/lib/grid-query";
 
 import { recordingExecutor, TEST_DEF } from "./sql-def.fixture";
 import type { SqlGridDef } from "./sql-def";
 import { buildEditSql } from "./sql-edits";
 import type { SqlExecutor } from "./sql-reads";
-import { sqlMoveRows, sqlSaveEdits, type SqlEditRules } from "./sql-writes";
+import { sqlMoveRow, sqlSaveEdits, type SqlEditRules } from "./sql-writes";
 import type { SqlWrite } from "./sql-write";
 import type { SqlQuery } from "./sql";
 
@@ -99,18 +99,33 @@ describe("saveEdits", () => {
       }),
     ).rejects.toMatchObject({ code: "not_yours" });
     await expect(
-      sqlMoveRows(
+      sqlMoveRow(
         execute,
         DEF.table,
         DEF,
-        [{ id: A, expected: 1, rank: 1, lane: "done" }],
+        {
+          key: A,
+          lane: "done",
+          after: null,
+          before: null,
+          writes: [{ id: A, expected: 1, rank: 1, lane: "done" }],
+        },
         { authorize },
       ),
     ).rejects.toMatchObject({ code: "not_yours" });
     await expect(
-      sqlMoveRows(execute, DEF.table, DEF, [{ id: A, expected: 1, rank: 2 }], {
-        authorize,
-      }),
+      sqlMoveRow(
+        execute,
+        DEF.table,
+        DEF,
+        {
+          key: A,
+          after: null,
+          before: null,
+          writes: [{ id: A, expected: 1, rank: 2 }],
+        },
+        { authorize },
+      ),
     ).rejects.toMatchObject({ code: "not_yours" });
     expect(seen).toEqual([
       { type: "edits", edits: [edit(A, "name", "x", "y")] },

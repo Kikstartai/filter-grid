@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import type { GridFunctions } from "@kikstart/filter-grid";
 import {
   dataApiLanes,
-  dataApiMoveRows,
+  dataApiMoveRow,
   dataApiOptions,
   dataApiRow,
   dataApiRows,
@@ -56,10 +56,8 @@ export function OrdersQueryProvider({
     getRow: (key, signal) =>
       dataApiRow(dataApi, "orders_grid", ORDERS_GRID_DEF, key, signal),
     export: exportOrders,
-    changeLane: (writes) =>
-      dataApiMoveRows(dataApi, "move_orders", ORDERS_GRID_DEF, writes),
-    reorderRow: (writes) =>
-      dataApiMoveRows(dataApi, "move_orders", ORDERS_GRID_DEF, writes),
+    moveRow: (intent) =>
+      dataApiMoveRow(dataApi, "move_orders", ORDERS_GRID_DEF, intent),
   };
   return (
     <FilterGridProvider

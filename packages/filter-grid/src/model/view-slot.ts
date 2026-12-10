@@ -113,6 +113,7 @@ export function createBoardSlot(
   def: BaseGridDef,
   source: DataSource,
   query: QueryStore,
+  transitions: [string, string][] | null = null,
 ): ViewSlot<BoardStore> {
   return createViewSlot(query, (state) => {
     const queries = getLaneQueries(def, state, source);
@@ -121,7 +122,7 @@ export function createBoardSlot(
     }
     return {
       key: JSON.stringify([...queries.values()]),
-      create: () => createBoardStore(def, source, queries),
+      create: () => createBoardStore(def, source, queries, transitions),
     };
   });
 }

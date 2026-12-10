@@ -429,7 +429,12 @@ describe("core plans a move and the in-memory source writes it", () => {
       { id: "e", expected: 5, rank: 0 },
       { id: "a", expected: 1, rank: 1 },
     ]);
-    const changed = await source.reorderRow(writes);
+    const changed = await source.moveRow({
+      key: "e",
+      after: null,
+      before: "a",
+      writes,
+    });
     expect(changed).toEqual([{ id: "e", position: 0, status: "open" }]);
     const page = await source.fetchPage(MANUAL, 10, SIGNAL);
     expect(page.rows.map((row) => row.id)).toEqual(["e", "a", "b", "c", "d"]);
@@ -444,14 +449,17 @@ describe("core plans a move and the in-memory source writes it", () => {
     expect(source.capabilities.thenByFields).not.toContain("position");
     const first = await source.fetchPage(MANUAL, 2, SIGNAL);
     expect(first.rows.map((row) => row.position)).toEqual([1, 2]);
-    await source.reorderRow(
-      await planRowMove(DEF, source, await holdRows(source, 10), {
+    await source.moveRow({
+      key: "e",
+      after: "a",
+      before: "b",
+      writes: await planRowMove(DEF, source, await holdRows(source, 10), {
         id: "e",
         index: 1,
         after: "a",
         before: "b",
       }),
-    );
+    });
     const page = await source.fetchPage(MANUAL, 10, SIGNAL);
     expect(page.rows.map((row) => row.id)).toEqual(["a", "e", "b", "c", "d"]);
   });
@@ -549,10 +557,15 @@ describe("core plans a move and the in-memory source writes it", () => {
   test("a stale expected rank is refused as move_conflict and writes nothing", async () => {
     const source = createMemoryDataSource(DEF, rows());
     await expect(
-      source.reorderRow([
-        { id: "e", expected: 5, rank: 0.5 },
-        { id: "a", expected: 1.5, rank: 1 },
-      ]),
+      source.moveRow({
+        key: "e",
+        after: null,
+        before: "a",
+        writes: [
+          { id: "e", expected: 5, rank: 0.5 },
+          { id: "a", expected: 1.5, rank: 1 },
+        ],
+      }),
     ).rejects.toMatchObject({ code: "move_conflict" });
     const page = await source.fetchPage(MANUAL, 10, SIGNAL);
     expect(page.rows.map((row) => [row.id, row.position])).toEqual([
@@ -567,7 +580,12 @@ describe("core plans a move and the in-memory source writes it", () => {
   test("an unknown moved row is refused as unknown_row", async () => {
     const source = createMemoryDataSource(DEF, rows());
     await expect(
-      source.reorderRow([{ id: "nope", expected: 1, rank: 2 }]),
+      source.moveRow({
+        key: "nope",
+        after: null,
+        before: null,
+        writes: [{ id: "nope", expected: 1, rank: 2 }],
+      }),
     ).rejects.toMatchObject({ code: "unknown_row", params: { id: "nope" } });
   });
 
@@ -604,7 +622,12 @@ describe("core plans a move and the in-memory source writes it", () => {
         ).catch(() => null);
         fc.pre(writes !== null);
         expect(isPlannedMove(writes)).toBe(true);
-        await source.reorderRow(writes);
+        await source.moveRow({
+          key: step.id,
+          after: step.after ? step.anchor : null,
+          before: step.after ? null : step.anchor,
+          writes,
+        });
       }),
     );
   });

@@ -17,7 +17,7 @@ import type {
   PostgrestResponse,
 } from "./data-api-client";
 import { dataApiLanes, dataApiOptions, dataApiRows } from "./data-api-reads";
-import { dataApiMoveRows, dataApiSaveEdits } from "./data-api-writes";
+import { dataApiMoveRow, dataApiSaveEdits } from "./data-api-writes";
 
 const EDGE_FIELDS = new Set(["ref", "weight"]);
 const DEF: BaseGridDef = {
@@ -342,13 +342,22 @@ describe("the source", () => {
       data: [],
       error: null,
     }));
-    await dataApiMoveRows(client, "move_lane", LANED, [
-      { id: "1", expected: 1, rank: 1, lane: "paid" },
-    ]);
-    await dataApiMoveRows(client, "move_rank", LANED, [
-      { id: "01", expected: 1, rank: 0.5 },
-      { id: "2", expected: 2, rank: 2 },
-    ]);
+    await dataApiMoveRow(client, "move_lane", LANED, {
+      key: "1",
+      lane: "paid",
+      after: null,
+      before: null,
+      writes: [{ id: "1", expected: 1, rank: 1, lane: "paid" }],
+    });
+    await dataApiMoveRow(client, "move_rank", LANED, {
+      key: "01",
+      after: null,
+      before: "2",
+      writes: [
+        { id: "01", expected: 1, rank: 0.5 },
+        { id: "2", expected: 2, rank: 2 },
+      ],
+    });
     expect(await dataApiSaveEdits(client, "save_edits", LANED, [])).toEqual({
       saved: true,
       rows: [],
@@ -383,7 +392,12 @@ describe("the source", () => {
       error: null,
     }));
     await expect(
-      dataApiMoveRows(client, "move_rank", LANED, []),
+      dataApiMoveRow(client, "move_rank", LANED, {
+        key: "1",
+        after: null,
+        before: null,
+        writes: [],
+      }),
     ).rejects.toMatchObject({
       code: "invalid_value",
       params: { field: "writes" },
@@ -410,9 +424,13 @@ describe("the source", () => {
       [moved],
     );
     expect(
-      await dataApiMoveRows(client, "move_lane", LANED, [
-        { id: "1", expected: 1, rank: 1, lane: "paid" },
-      ]),
+      await dataApiMoveRow(client, "move_lane", LANED, {
+        key: "1",
+        lane: "paid",
+        after: null,
+        before: null,
+        writes: [{ id: "1", expected: 1, rank: 1, lane: "paid" }],
+      }),
     ).toEqual([moved]);
   });
 

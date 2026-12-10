@@ -53,7 +53,7 @@ describe("decimals", () => {
     ).toBe(1);
   });
 
-  test("round to significant digits half away from zero, as Postgres's round does", () => {
+  test("round to significant digits half away from zero", () => {
     expect(
       formatDecimal(roundSignificant(read("1.0000000000000005"), 15)),
     ).toBe("1");

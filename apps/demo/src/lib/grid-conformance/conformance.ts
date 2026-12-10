@@ -1295,10 +1295,21 @@ async function runMove(
 ): Promise<ConformanceResult> {
   try {
     if (item.move) {
-      await source.reorderRow(item.move);
+      await source.moveRow({
+        key: item.move[0]?.id ?? "",
+        after: null,
+        before: null,
+        writes: item.move,
+      });
     }
     if (item.laneChange) {
-      await source.changeLane(item.laneChange);
+      await source.moveRow({
+        key: item.laneChange[0]?.id ?? "",
+        lane: item.laneChange[0]?.lane,
+        after: null,
+        before: null,
+        writes: item.laneChange,
+      });
     }
     return { held: await listHeld(source, signal) };
   } catch (error) {

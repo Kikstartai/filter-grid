@@ -55,7 +55,7 @@ function compareKeyed(
   return 0;
 }
 
-// The order every source gives: each type compared as Postgres compares it, text by code point, an empty text as ordinary text, and blanks where the order term puts them.
+// The order every source gives: each type compared as a SQL database compares it, text by code point, an empty text as ordinary text, and blanks where the order term puts them.
 export function orderRows(
   def: BaseGridDef,
   rows: GridRow[],

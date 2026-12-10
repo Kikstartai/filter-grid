@@ -72,6 +72,7 @@ export type {
   LanesAnswer,
   LanesRequest,
   LanesWant,
+  MoveIntent,
   GridFeatures,
   GridFunctions,
   GridSourceOptions,
@@ -477,26 +478,13 @@ export {
   type MoveQueue,
 } from "./model/row-move.ts";
 export {
-  evaluateMoveChecks,
-  isPlannedMove,
-  isRequestText,
-  normalizeMoveWrites,
-  readRequest,
   isMoveKey,
-  isMoveWriteChange,
-  isPlannedRank,
-  MOVE_CHECKS,
   MOVE_WRITES_MAX,
   normalizeRowKey,
-  RANK_MAGNITUDE_MAX,
-  RANK_MAGNITUDE_MIN,
   getMoveKeyType,
   getRowKey,
   resolveMoveKeyType,
-  toMoveProblem,
-  type MoveCheck,
   type MoveKeyType,
-  type MoveTest,
 } from "./model/move-check.ts";
 export { orderRows, sortRows } from "./model/sort-rows.ts";
 export {
@@ -540,16 +528,6 @@ export {
   type EditFailure,
   type SaveEditsResult,
 } from "./model/edits.ts";
-export {
-  EDIT_CHECKS,
-  evaluateEditChecks,
-  normalizeCellEdits,
-  toEditListParams,
-  type EditCheck,
-  type EditLimits,
-  type EditRules,
-  type EditTest,
-} from "./model/edit-check.ts";
 export {
   CELL_DAY,
   CELL_INSTANT,

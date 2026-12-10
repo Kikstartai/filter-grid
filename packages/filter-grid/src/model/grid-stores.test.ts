@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { NO_PERSISTENCE } from "./column-state.ts";
+import { settle } from "./grid-def.fixture.ts";
 import { createGridStores } from "./grid-stores.ts";
 import { createMemorySource } from "./memory-source.ts";
 import { SAMPLE_DEF, SAMPLE_ROWS } from "./sample.fixture.ts";
@@ -70,5 +71,41 @@ describe("the group slot", () => {
     actions.dispatch({ type: "setGroup", field: null });
     expect(heard).toBe(2);
     expect(groups.get()).toBeNull();
+  });
+});
+
+describe("the board slot", () => {
+  test("a client grid's transitions seed its board, so it knows them before any read and never asks for them", async () => {
+    const memory = createMemorySource(SAMPLE_DEF, SAMPLE_ROWS);
+    const asked: boolean[] = [];
+    const transitions: [string, string][] = [["open", "paid"]];
+    const { state, actions } = createGridStores(
+      SAMPLE_DEF,
+      {
+        ...memory,
+        getLanes: (request, signal) => {
+          asked.push(request.want.transitions === true);
+          return memory.getLanes(request, signal);
+        },
+      },
+      {
+        queryString: "",
+        timeZone: "UTC",
+        holdsAllRows: true,
+        transitions,
+        columnPersistence: NO_PERSISTENCE,
+        viewPersistence: NO_PERSISTENCE,
+        sidebarPersistence: NO_PERSISTENCE,
+        rowPanelPersistence: NO_PERSISTENCE,
+      },
+    );
+    actions.setLayout("board");
+    const board = state.board.read()?.store;
+    expect(board?.getState().transitions).toEqual(transitions);
+    board?.subscribe(() => undefined);
+    await settle();
+    expect(asked.length).toBeGreaterThan(0);
+    expect(asked).not.toContain(true);
+    expect(board?.getState().transitions).toEqual(transitions);
   });
 });

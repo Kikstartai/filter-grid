@@ -3,9 +3,9 @@ import { describe, expect, test } from "bun:test";
 import {
   defaultQuery,
   listAllTransitions,
-  MOVE_CHECKS,
   SourceError,
 } from "@kikstart/filter-grid";
+import { MOVE_CHECKS } from "@/lib/grid-query";
 
 import { recordingExecutor, TEST_DEF } from "./sql-def.fixture";
 import {
@@ -14,7 +14,7 @@ import {
   type MoveResultRow,
 } from "./sql-moves";
 import { sqlLanes } from "./sql-reads";
-import { sqlMoveRows } from "./sql-writes";
+import { sqlMoveRow } from "./sql-writes";
 
 const A = "018f4b5e-0000-7000-8000-000000000001";
 const B = "018f4b5e-0000-7000-8000-000000000002";
@@ -124,9 +124,15 @@ describe("board moves in SQL", () => {
   test("a move sends the list core read, transitions default to the lane field's options, and a refusal is the statement's answer", async () => {
     const { execute, sent } = recordingExecutor([DONE]);
     const given = [{ id: A.toUpperCase(), expected: 1, rank: 1, lane: "done" }];
-    expect(await sqlMoveRows(execute, DEF.table, DEF, given)).toEqual([
-      { id: A },
-    ]);
+    expect(
+      await sqlMoveRow(execute, DEF.table, DEF, {
+        key: A.toUpperCase(),
+        lane: "done",
+        after: null,
+        before: null,
+        writes: given,
+      }),
+    ).toEqual([{ id: A }]);
     expect(sent[0].values).toEqual([
       JSON.stringify([{ id: A, expected: 1, rank: 1, lane: "done" }]),
     ]);
@@ -153,7 +159,13 @@ describe("board moves in SQL", () => {
       { code: "move_conflict", params: {}, rows: null },
     ]);
     await expect(
-      sqlMoveRows(refused.execute, DEF.table, DEF, WRITES),
+      sqlMoveRow(refused.execute, DEF.table, DEF, {
+        key: WRITES[0].id,
+        lane: "done",
+        after: null,
+        before: null,
+        writes: WRITES,
+      }),
     ).rejects.toMatchObject({
       code: "move_conflict",
     });

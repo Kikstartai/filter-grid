@@ -9,7 +9,7 @@ export {
   type SqlLanes,
 } from "./sql-reads";
 export {
-  sqlMoveRows,
+  sqlMoveRow,
   sqlSaveEdits,
   type SqlEditRules,
   type SqlMoveRules,

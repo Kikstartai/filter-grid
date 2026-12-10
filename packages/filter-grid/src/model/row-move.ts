@@ -148,7 +148,7 @@ export async function planRowMove(
 ): Promise<MoveWrite[]> {
   const field = getReorderField(def)?.key;
   if (field === undefined) {
-    throw new SourceError("unsupported", { feature: "reorderRow" });
+    throw new SourceError("unsupported", { feature: "moveRow" });
   }
   const move = normalizeRowMove(def, given);
   const known = new Set(held.rows.map((row) => readMoveRowKey(def, row)));
@@ -255,7 +255,12 @@ export async function reorderHeldRow(
   let changed: GridRow[];
   try {
     changed = await queue(async () =>
-      source.reorderRow(await planRowMove(def, source, rows.getState(), move)),
+      source.moveRow({
+        key: move.id,
+        after: move.after,
+        before: move.before,
+        writes: await planRowMove(def, source, rows.getState(), move),
+      }),
     );
   } catch (error) {
     rows.reload();

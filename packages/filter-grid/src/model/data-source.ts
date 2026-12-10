@@ -120,6 +120,14 @@ export interface ExportInput extends QueryState, ExportRequest {}
 
 type Answer<R> = Promise<R | Problem>;
 
+export interface MoveIntent {
+  key: string;
+  lane?: string;
+  after: string | null;
+  before: string | null;
+  writes: MoveWrite[];
+}
+
 export interface GridFunctions {
   getRows: (request: RowsRequest, signal: AbortSignal) => Answer<RowsAnswer>;
   getLanes?: (
@@ -134,8 +142,7 @@ export interface GridFunctions {
   getRow?: (key: string, signal: AbortSignal) => Answer<GridRow | null>;
   export?: (input: ExportInput, signal: AbortSignal) => Answer<void>;
   saveEdits?: (edits: CellEdit[]) => Answer<SaveEditsResult>;
-  changeLane?: (writes: MoveWrite[]) => Answer<GridRow[]>;
-  reorderRow?: (writes: MoveWrite[]) => Answer<GridRow[]>;
+  moveRow?: (intent: MoveIntent) => Answer<GridRow[]>;
 }
 
 export type GridFeature = Exclude<keyof GridFunctions, "getRows">;
@@ -148,8 +155,7 @@ export const GRID_FEATURES: readonly GridFeature[] = [
   "getRow",
   "export",
   "saveEdits",
-  "changeLane",
-  "reorderRow",
+  "moveRow",
 ];
 
 export const ALL_FEATURES: GridFeatures = Object.fromEntries(
@@ -192,8 +198,7 @@ export interface DataSource {
     request: ExportRequest,
     signal: AbortSignal,
   ) => Promise<void>;
-  changeLane: (writes: MoveWrite[]) => Promise<GridRow[]>;
-  reorderRow: (writes: MoveWrite[]) => Promise<GridRow[]>;
+  moveRow: (intent: MoveIntent) => Promise<GridRow[]>;
   saveEdits: (edits: CellEdit[]) => Promise<SaveEditsResult>;
   matchesRow: (query: QueryState, row: GridRow) => boolean;
 }
@@ -276,7 +281,7 @@ export function createGridSource(
     GRID_FEATURES.map((feature) => [feature, functions[feature] !== undefined]),
   ) as GridFeatures;
   const { getRows, getLanes, getOptions, getRow } = functions;
-  const { saveEdits, changeLane, reorderRow } = functions;
+  const { saveEdits, moveRow } = functions;
   const exported = functions.export;
   const rows = (request: RowsRequest, signal: AbortSignal) =>
     answer(getRows(request, signal));
@@ -331,14 +336,10 @@ export function createGridSource(
         exported
           ? answer(exported({ ...query, ...request }, signal))
           : missing("export"),
-      changeLane: (writes) =>
-        changeLane
-          ? answer(changeLane(writes)).then((rows) => toWireRows(def, rows))
-          : missing("changeLane"),
-      reorderRow: (writes) =>
-        reorderRow
-          ? answer(reorderRow(writes)).then((rows) => toWireRows(def, rows))
-          : missing("reorderRow"),
+      moveRow: (intent) =>
+        moveRow
+          ? answer(moveRow(intent)).then((rows) => toWireRows(def, rows))
+          : missing("moveRow"),
       saveEdits: (edits) =>
         saveEdits
           ? answer(saveEdits(edits)).then((result) => toWireSave(def, result))

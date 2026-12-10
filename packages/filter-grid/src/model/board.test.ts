@@ -50,7 +50,7 @@ function createSource(calls: Calls): DataSource {
           : {}),
       };
     },
-    changeLane: async ([{ id, lane = "" }]) => {
+    moveRow: async ({ writes: [{ id, lane = "" }] }) => {
       calls.moves.push([id, lane]);
       if (lane === "open") {
         throw new SourceError("invalid_transition", {});
@@ -222,12 +222,12 @@ describe("the board", () => {
     const plain = createSource(calls);
     const source: DataSource = {
       ...plain,
-      changeLane: async (writes) => {
+      moveRow: async (intent) => {
         open += 1;
         most = Math.max(most, open);
         await settle();
         open -= 1;
-        return plain.changeLane(writes);
+        return plain.moveRow(intent);
       },
     };
     const board = await openBoard(source);
@@ -251,7 +251,7 @@ describe("the board", () => {
     const calls: Calls = { transitions: 0, moves: [], laneRows: [] };
     const source = {
       ...createSource(calls),
-      changeLane: async () => {
+      moveRow: async () => {
         throw new SourceError("move_conflict");
       },
     };
@@ -321,7 +321,9 @@ describe("lane counts", () => {
           })),
         };
       },
-      changeLane: async ([{ id, lane }]) => [{ id, status: lane ?? null }],
+      moveRow: async ({ writes: [{ id, lane }] }) => [
+        { id, status: lane ?? null },
+      ],
       fetchSummary: async () => {
         calls.counts += 1;
         return { count: 0 };

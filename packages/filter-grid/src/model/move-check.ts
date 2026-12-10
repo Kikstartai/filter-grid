@@ -18,10 +18,10 @@ import { ORDER_DIGITS, readRowRank, type MoveWrite } from "./reorder.ts";
 export const MOVE_WRITES_MAX = PAGE_LIMIT_MAX;
 
 // A rank this close to zero or this large stays a normal double, so its 15 significant digits print back exactly in every source.
-export const RANK_MAGNITUDE_MIN = 1e-307;
-export const RANK_MAGNITUDE_MAX = 1e308;
+const RANK_MAGNITUDE_MIN = 1e-307;
+const RANK_MAGNITUDE_MAX = 1e308;
 
-export type MoveTest =
+type MoveTest =
   | "list"
   | "lane_field"
   | "first_key"
@@ -32,7 +32,7 @@ export type MoveTest =
   | "held"
   | "step";
 
-export interface MoveCheck {
+interface MoveCheck {
   test: MoveTest;
   phase: "list" | "rows";
   code: string;
@@ -40,8 +40,8 @@ export interface MoveCheck {
   param: "id" | "to" | null;
 }
 
-// A move is refused by the first check that fails, in this order, in every source: the list's shape and keys and whether it is one planned move, then, with the named rows locked in key order, the moved row, every row's expected rank and every lane step.
-export const MOVE_CHECKS: readonly MoveCheck[] = [
+// A move is refused by the first check that fails, in this order: the list's shape and keys and whether it is one planned move, then, with the named rows locked in key order, the moved row, every row's expected rank and every lane step.
+const MOVE_CHECKS: readonly MoveCheck[] = [
   {
     test: "list",
     phase: "list",
@@ -107,7 +107,7 @@ export const MOVE_CHECKS: readonly MoveCheck[] = [
   },
 ];
 
-export function toMoveProblem(check: MoveCheck, value: string): SourceError {
+function toMoveProblem(check: MoveCheck, value: string): SourceError {
   return new SourceError(check.code, {
     ...check.params,
     ...(check.param === null ? {} : { [check.param]: value }),
@@ -146,7 +146,7 @@ export function isMoveKey(def: BaseGridDef, value: string): boolean {
   }
 }
 
-// A key is kept in the form Postgres prints it, so two spellings of one row are one row in every source.
+// A key is kept in one spelling, so two spellings of one row are one row in every source.
 export function normalizeRowKey(def: BaseGridDef, value: string): string {
   const field = getField(def, resolveKeyField(def));
   if (!field) {
@@ -338,8 +338,8 @@ export function isPlannedMove(writes: MoveWrite[]): boolean {
 const LONE_SURROGATE =
   /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
 
-// Postgres's jsonb holds no NUL and no lone surrogate, so a request holding either never reaches a database and is refused before it is sent.
-export function isRequestText(value: unknown): boolean {
+// A request holding a NUL or a lone surrogate is refused, as a source that stores text without them must refuse it, so the memory source answers as any source would.
+function isRequestText(value: unknown): boolean {
   if (typeof value === "string") {
     return !value.includes(NUL) && !LONE_SURROGATE.test(value);
   }
@@ -393,14 +393,6 @@ function readMoveContext(
 function withKeys(context: MoveContext): MoveWrite[] {
   const keys = listKeys(context);
   return context.writes.map((write, at) => ({ ...write, id: keys[at] }));
-}
-
-// Every source reads a move first through this: refused by the first list check that fails, with each key as Postgres prints it.
-export function normalizeMoveWrites(
-  def: BaseGridDef,
-  given: unknown,
-): MoveWrite[] {
-  return withKeys(readMoveContext(def, given, new Map(), []));
 }
 
 // The memory source's evaluation of the move checks over its rows by key: the list checks, then the rows checks, the first that fails refusing the move.

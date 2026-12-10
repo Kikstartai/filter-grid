@@ -347,7 +347,7 @@ describe("the actions", () => {
         }
         return memory.getRows(request, signal);
       },
-      changeLane: async ([{ id, lane }]) => {
+      moveRow: async ({ writes: [{ id, lane }] }) => {
         calls.push(`move ${id} ${lane}`);
         return [{ ...TEST_ROWS[0], id, status: lane ?? null }];
       },

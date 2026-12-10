@@ -11,6 +11,7 @@ import {
   type GridCell,
 } from "@ui-sdk/core";
 
+import { getFieldValue } from "../model/expression.ts";
 import { formatValue, type ValueFormat } from "../model/format.ts";
 import {
   readRowKey,
@@ -180,7 +181,11 @@ export const sheet = definePrimitive({
       const field = columns()[cell.col];
       const row = rows()[cell.row];
       return field && row
-        ? formatValue(field, row[field.key] ?? null, context.options().format)
+        ? formatValue(
+            field,
+            getFieldValue(field, row),
+            context.options().format,
+          )
         : "";
     };
     const virtual = createVirtualizer({

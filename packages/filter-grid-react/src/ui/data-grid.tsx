@@ -58,6 +58,8 @@ import {
   type RowMove,
   type SortDirection,
   type BaseFieldDef,
+  getFieldValue,
+  isCalculatedField,
 } from "@kikstart/filter-grid";
 import { formatCell, type Format } from "@kikstart/filter-grid/messages";
 
@@ -504,7 +506,7 @@ interface CellContentProps extends RowCellProps {
 }
 
 function CellContent({ column, row, opens }: CellContentProps) {
-  const value = row[column.field.key] ?? null;
+  const value = getFieldValue(column.field, row);
   if (!opens) {
     return (
       <FieldCell
@@ -588,17 +590,18 @@ function RowCells(props: RowCellsProps) {
   );
 }
 
-// Only a drafted cell or the application's own cell needs the row with drafts laid over it; every other cell keeps the loaded row, so its drawing is reused.
+// Only a drafted cell, the application's own cell or a calculated cell needs the row with drafts laid over it; every other cell keeps the loaded row, so its drawing is reused.
 function resolveCellRow(
   column: Column,
   row: GridRow,
   edit: EditRowView | null,
   cellEdit: EditCellView | null,
 ): GridRow {
-  if (!edit || (!cellEdit?.mark && !column.cell)) {
-    return row;
-  }
-  return edit.row;
+  const drafted =
+    Boolean(cellEdit?.mark) ||
+    column.cell !== null ||
+    isCalculatedField(column.field);
+  return edit && drafted ? edit.row : row;
 }
 
 interface CellListProps extends RowCellsProps {
@@ -1599,7 +1602,7 @@ function formatRowLabel(
     return props.rowLabel(row);
   }
   return first
-    ? formatValue(first, row[first.key] ?? null, view)
+    ? formatValue(first, getFieldValue(first, row), view)
     : readRowKey({ key: props.keyField }, row);
 }
 

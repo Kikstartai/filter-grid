@@ -100,3 +100,54 @@ describe("the export button", () => {
     expect(await renderLoaded(<ExportButton />, { source })).toBe("");
   });
 });
+
+describe("a calculated column", () => {
+  const def = {
+    ...TEST_GRID_DEF,
+    fields: [
+      ...TEST_GRID_DEF.fields,
+      {
+        key: "sum",
+        label: "Sum",
+        type: "integer" as const,
+        expression: "[total] + [number]",
+      },
+    ],
+  };
+  const editing: GridEditing = {
+    Row: ({ children, row }) =>
+      children(
+        row.id === "row-0"
+          ? {
+              row: { ...row, total: 5 },
+              unmatched: null,
+              cells: { total: { ...PLAIN, mark: "changed" } },
+            }
+          : { row, unmatched: null, cells: {} },
+      ),
+    Editor: () => null,
+    readOnly: {},
+    attachSheet: () => noop,
+    onCellKeyDown: () => false,
+    onCellDoubleClick: noop,
+  };
+
+  test("shows its value worked out from the row", async () => {
+    const html = await renderLoaded(<DataGrid />, {
+      def,
+      queryString: "sort=id.asc",
+    });
+    expect(cellTag(html, "row-1", "sum")).toContain("<bdi>1,201</bdi>");
+  });
+
+  test("is worked out from the row with its drafts laid over it", async () => {
+    const html = await renderLoaded(
+      <GridEditContext value={editing}>
+        <DataGrid />
+      </GridEditContext>,
+      { def, queryString: "sort=id.asc" },
+    );
+    expect(cellTag(html, "row-0", "sum")).toContain("<bdi>1,005</bdi>");
+    expect(cellTag(html, "row-1", "sum")).toContain("<bdi>1,201</bdi>");
+  });
+});

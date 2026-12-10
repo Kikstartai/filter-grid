@@ -31,7 +31,7 @@ The demo's [`/features`](https://query-grid.vercel.app/features) route walks thr
 **Columns**
 
 - **Column definitions.** One plain-data def sets the fields, their types and what each field can do.
-- **Column sizing, moving and pinning.** Users resize, reorder, hide and pin columns. This is a per-visitor preference, never in the URL: it is kept in the browser and applied by `FilterGridScript` before the first paint.
+- **Column sizing, moving and pinning.** Users resize, reorder, hide and pin columns. This is a per-visitor preference, never in the URL: it is kept in the browser and applied by an inline script before the first paint.
 - **Column menu.** Each header has a menu to sort, filter, group, pin or hide that column.
 - **Cell rendering and tooltips.** Values are formatted for the user's locale and show in full in a tooltip when cut off.
 - **Calculated columns.** A column can show arithmetic on other columns of the same row, written as an expression in the def. It is display-only.
@@ -91,16 +91,6 @@ import "@kikstart/filter-grid-react/styles.css";
 ```
 
 `web.css` sits in `@layer ui-sdk`; put `@layer ui-sdk;` at the top of your global stylesheet so your own rules win.
-
-Then place `FilterGridScript` once in the root layout's `<head>`. It paints each grid's saved layout and a linked `?layout=` view before the first paint; the grid renders no script of its own. Under a content security policy, pass it the request's nonce:
-
-```tsx
-import { FilterGridScript } from "@kikstart/filter-grid-react";
-
-<head>
-  <FilterGridScript nonce={nonce} />
-</head>;
-```
 
 ## Quick start
 
@@ -223,6 +213,14 @@ function RowLink(props: GridLinkProps) {
 </FilterGridProvider>;
 ```
 
+### Content security policy
+
+The grid renders a small inline script that applies a saved layout before the first paint. If your policy allows scripts by nonce, pass the request's nonce to the provider:
+
+```tsx
+<FilterGridProvider def={TASKS_GRID_DEF} rows={rows} nonce={nonce}>
+```
+
 ## Concepts
 
 **The def.** One plain-data def per grid, a `BaseGridDef` constant ending in `_GRID_DEF`: its fields and their types, the row key, the default sort, and the grid-wide choices. Its `filters`, `sorts` and `groups` are the one place a field becomes filterable, sortable or groupable, in the order the controls show them; a field's type decides which operators its filter offers. Sources refuse a def they cannot serve when they are made.
@@ -265,7 +263,15 @@ function createMemoryUrl(initial = ""): GridUrl {
 >
 ```
 
-**Storage.** The `storage` adapter holds the layout and the saved views, never the query: `load()` returns them (or a promise of them) once, and `save()` is called on each change. The default keeps them in local storage and also writes each grid's styles under `filter-grid:<id>:styles`, which `FilterGridScript` paints before the first paint. A storage on your server loads after the first render, so its layout arrives once loaded; to paint it before the first paint too, write the same styles (core's `listLayoutStyles`) under that key when you load them.
+**Storage.** The `storage` adapter holds the layout and the saved views, never the query: `load()` returns them (or a promise of them) once, and `save()` is called on each change.
+
+**Browser storage (the default):** each grid includes a small script in the page's HTML, which the browser runs before anything appears on screen.
+
+- It turns the saved layout into CSS custom properties: column widths, order, visibility and pinning, the sidebar's state and the panel width.
+- It reads the view from the address bar, showing a placeholder instead of the wrong view and hiding Sort on a fixed-order board.
+- The grid's styles read those properties, so the page first appears in the visitor's layout and nothing moves.
+
+**Server storage:** the application reads the saved layout on the server and passes it to the grid, so the page's HTML already has it. The cost is that the page isn't static.
 
 ## Develop
 

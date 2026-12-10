@@ -65,19 +65,6 @@ The demo's [`/features`](https://query-grid.vercel.app/features) route walks thr
 - **Context menu.** A row's actions open from a right click or the menu key.
 - **Custom renderers.** A cell, a card or the row panel's body can be the application's own component.
 
-## Planned
-
-- **Live updates.** A change feed that patches the loaded rows.
-- **The other editors.** Number, date, lookup and other editors, plus copy and paste.
-
-**Not planned**
-
-- **Pinned rows.** The totals row and group rows already cover this.
-- **Pivoting and tree data.** They don't fit a grid built for finding rows.
-- **Excel export.** The CSV opens in every spreadsheet.
-- **Master/detail.** The row panel covers this.
-- **Pagination controls.** The grid scrolls endlessly instead.
-
 ## Packages
 
 Four packages, released together at one version, so an application installs only what it runs:

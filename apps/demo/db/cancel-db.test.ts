@@ -1,14 +1,13 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { Client } from "pg";
+import { Client, type Pool } from "pg";
 
-import type { Pool } from "pg";
-
-import { defaultQuery, QUERY_CANCELED } from "@kikstart/filter-grid";
+import { defaultQuery } from "@kikstart/filter-grid";
+import { QUERY_CANCELED } from "../src/lib/grid-query";
 import {
   createSqlSource,
   type SqlExecutor,
   type SqlGridDef,
-} from "@kikstart/filter-grid-sql";
+} from "../src/lib/grid-sql";
 import { createPgExecutor, createStatementMarker } from "../src/lib/pg";
 import { createDemoPool } from "../src/lib/pg-executor";
 

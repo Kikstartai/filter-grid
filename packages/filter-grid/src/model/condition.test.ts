@@ -3,7 +3,7 @@ import fc from "fast-check";
 
 import {
   buildFilterCondition,
-  buildKeysetCondition,
+  buildCursorCondition,
   buildQueryCondition,
 } from "./condition.ts";
 import type { BaseFieldDef, BaseGridDef, GridRow } from "./grid-def.ts";
@@ -43,80 +43,26 @@ function sorted(sort: QueryState["sort"], cursor: string | null): QueryState {
   return { ...defaultQuery(DEF), sort, cursor };
 }
 
-describe("the keyset condition", () => {
+describe("the cursor condition", () => {
   test("is none without a cursor", () => {
     expect(
-      buildKeysetCondition(
+      buildCursorCondition(
         DEF,
         sorted([{ field: "a", direction: "asc" }], null),
       ),
     ).toBeNull();
   });
 
-  test("keys that run one way compare as a row, ending on the key", () => {
-    const query = sorted(
-      [{ field: "a", direction: "desc" }],
-      encodeCursor(["5", "9"]),
-    );
-    expect(buildKeysetCondition(DEF, query)).toEqual({
-      type: "row",
-      fields: ["a", "id"],
-      op: "lt",
-      values: ["5", "9"],
-    });
-  });
-
-  test("mixed directions are spelled out behind a bound on the first key", () => {
-    const query = sorted(
-      [
-        { field: "a", direction: "asc" },
-        { field: "b", direction: "desc" },
-      ],
-      encodeCursor(["5", "7", "9"]),
-    );
-    expect(buildKeysetCondition(DEF, query)).toEqual({
-      type: "and",
-      conditions: [
-        { type: "compare", field: "a", op: "gte", value: "5" },
-        {
-          type: "or",
-          conditions: [
-            { type: "compare", field: "a", op: "gt", value: "5" },
-            {
-              type: "and",
-              conditions: [
-                { type: "compare", field: "a", op: "eq", value: "5" },
-                {
-                  type: "or",
-                  conditions: [
-                    { type: "compare", field: "b", op: "lt", value: "7" },
-                    {
-                      type: "and",
-                      conditions: [
-                        { type: "compare", field: "b", op: "eq", value: "7" },
-                        { type: "compare", field: "id", op: "gt", value: "9" },
-                      ],
-                    },
-                  ],
-                },
-              ],
-            },
-          ],
-        },
-      ],
-    });
-  });
-
   test("a cursor with the wrong number of parts, or a part the source refuses, is invalid", () => {
     const sort: QueryState["sort"] = [{ field: "a", direction: "asc" }];
     expect(() =>
-      buildKeysetCondition(DEF, sorted(sort, encodeCursor(["5"]))),
+      buildCursorCondition(DEF, sorted(sort, encodeCursor(["5"]))),
     ).toThrow("invalid_cursor");
     expect(() =>
-      buildKeysetCondition(DEF, sorted(sort, encodeCursor(["five", "9"]))),
+      buildCursorCondition(DEF, sorted(sort, encodeCursor(["five", "9"]))),
     ).toThrow("invalid_cursor");
     expect(() =>
-      buildKeysetCondition(DEF, sorted(sort, encodeCursor([null, "9"]))),
+      buildCursorCondition(DEF, sorted(sort, encodeCursor([null, "9"]))),
     ).toThrow("invalid_cursor");
   });
 
@@ -147,7 +93,7 @@ describe("the keyset condition", () => {
           const index = at % rows.length;
           const query = sorted(sort, null);
           const cursor = toNextCursor(DEF, query, rows[index]);
-          const keyset = buildKeysetCondition(DEF, { ...query, cursor });
+          const keyset = buildCursorCondition(DEF, { ...query, cursor });
           const test = createConditionTest(DEF.fields, keyset!);
           expect(rows.filter(test)).toEqual(rows.slice(index + 1));
         }),

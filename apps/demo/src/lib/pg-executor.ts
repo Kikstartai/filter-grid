@@ -1,6 +1,6 @@
 import { Client, Pool } from "pg";
 
-import type { SqlExecutor } from "@kikstart/filter-grid-sql";
+import type { SqlExecutor } from "@/lib/grid-sql";
 
 import { createPgExecutor } from "./pg";
 

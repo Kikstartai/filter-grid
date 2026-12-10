@@ -9,8 +9,8 @@ filter-grid composes a data grid, its filters and three layouts (table, list, bo
 
 ## Rules
 
-1. **Core decides every rule, once.** What a filter means, order, blanks, time, limits, what may be edited or moved and which filters are offered are decided in core; the sources and the React package only carry them out. A rule stated in two places is a bug.
-2. **Every source gives the same answer.** Memory, SQL and PostgREST answer every query and refusal alike; a difference is a bug, and the conformance cases hold it.
+1. **Core decides every rule, once.** What a filter means, order, blanks, time, what may be edited or moved and which filters are offered are decided in core; the memory source and the React package only carry them out. A rule stated in two places in the library is a bug.
+2. **The library owns no data access.** A server grid's functions are the application's; `packages/` holds no SQL, PostgREST syntax, server cursor or database error code. The demo's SQL and PostgREST functions are application code another app can copy, held to the memory source by the demo's conformance cases.
 3. **One user action, a fixed few requests.** Never one per row, group, lane or selected value; if a backend cannot answer in one request, the design changes.
 
 ## What the grid owns
@@ -21,16 +21,16 @@ filter-grid composes a data grid, its filters and three layouts (table, list, bo
 
 ## Packages
 
-- Four packages, released together at one version: core (`@kikstart/filter-grid`), `-react`, `-sql` and `-postgrest`. One framework-free core, one package per UI framework and one per backend, so each is added and left out on its own.
+- Two packages, released together at one version: core (`@kikstart/filter-grid`) and `-react`. One framework-free core and one package per UI framework, so each is added and left out on its own. A backend is the application's, never a package.
 - One query contract lives in core; the others import it and never copy it. The library has no domain names.
-- Core, the SQL source and the PostgREST source import no React or `pg` (each package's `purity.test.ts`). Core is free of frameworks, not of the browser: `./ui` builds on `@ui-sdk/core`, and `createBrowserUrl` and `saveTextFile` touch `window`.
+- Core imports no React or `pg` (`purity.test.ts`). Core is free of frameworks, not of the browser: `./ui` builds on `@ui-sdk/core`, and `createBrowserUrl` and `saveTextFile` touch `window`.
 
 ## 1. Define
 
 - **The def.** `BaseGridDef` holds `id`, `key` (default `id`), `fields`, `defaultSort`, `laneField`, `totalFields`, `searchFields`, `filters`, `sorts`, `groups`, `reorderField`, `panel` and `yearStart`. `validateGridDef` refuses a def a source cannot serve when the source is made.
 - **One list per kind.** The def's `filters` is the one place a field becomes filterable, `sorts` sortable and `groups` groupable, in the order the controls show them; a column is not a filter or a sort.
 - **Groups are listed, not derived.** `groups` names only fields `isGroupField` accepts (choice or text, a lookup `id`, never an `array`), else `invalid_group_field`; absent, nothing groups. Because the def's author knows which columns group cheaply, and the statement timeout alone would guard an expensive GROUP BY.
-- **Field keys.** One lowercase name of at most 59 characters (`FIELD_KEY`), so `<key>_sum` fits Postgres's 63; else `invalid_field_key`.
+- **Field keys.** One lowercase name (`FIELD_KEY`), since it is a URL key; else `invalid_field_key`.
 - **Operators.** `FILTER_VALUE_TYPES` gives each op its value shape (`value`, `between`, `period`, `list`, `blank`), `OPERATORS` each filter type its ops; a field's filter type follows from its def. `blank` and `not_blank` need `nullable`.
 - **Default operators.** A date offers in period, between, on or after, on or before and the blanks; a choice offers only `in`, with blank as a "(blank)" item in the list when the field is nullable; a list field keeps `in`, `none_of`, `all_of` and `blank`. A filter def's `operators` narrows its field's list to an ordered subset, and that list alone drives the capabilities, the operator menu and the URL check; the operator menu shows only with two or more.
 - **Filter defs.** A filter is hidden until added unless its def says `shown: true`; a required or active filter always shows.
@@ -38,7 +38,7 @@ filter-grid composes a data grid, its filters and three layouts (table, list, bo
 - **The query.** `QueryState` is `filters`, `combine` (`and`, `or` for Match any), `search`, `sort` (1 to 3), `group` (0 to 3) and `cursor`. Values travel as strings; `null` in a list means blank; a list holds at most the field's `maxValues` (default 20).
 - **Blanks and text.** Not equals, not between, not contains and none of keep a blank cell unless blank is listed. `contains`, `starts_with` and `ends_with` ignore case; `eq` and `neq` compare exactly. On a `datetime` field a day means the whole day.
 - **Literal filters.** `in_period` becomes a `between` on the grid's calendar before a grid function sees it, so a period moves with today.
-- **One condition.** `buildQueryCondition` (filters, Match any, search) and `buildKeysetCondition` (where the next page starts) build a `Condition` tree; each source only executes it, with an exhaustive switch over the node types. A source never decides what a filter means, because that is how sources drift apart.
+- **One condition.** `buildQueryCondition` (filters, Match any, search) builds a `Condition` tree; the memory source evaluates it, and an application may print it, as the demo's SQL and PostgREST functions do, with an exhaustive switch over the node types, so it never decides what a filter means itself.
 - **Conditions read as SQL.** A test of a missing value is unknown, and a row is kept only when its condition is true.
 - **Validation.** `validateFilterOps` and `validateQueryValues` return a `Problem` (`{ code, params }`), never English; an abort is never a problem. The browser falls back to the default query on a URL that fails them, including an operator or period key the filter does not offer.
 - **The URL codec.** `encodeQuery` and `decodeQuery`: `f.<field>.<op>=<value>` (repeated per list value, `_empty` for blank, `min..max` for a pair), then `match=any`, `q`, `sort`, `group`, `cursor`; defaults are left out. Decoding is forgiving and validation decides. The URL state (`url-state`) adds `layout`, `edit` and `row` beside them.
@@ -57,11 +57,11 @@ filter-grid composes a data grid, its filters and three layouts (table, list, bo
 
 - **A client grid** is given `rows`, an array or a promise of one; `createMemorySource` runs the whole contract over it in the browser and supplies every function.
 - **A server grid** is given `GridFunctions`. `rows` is required; `row`, `count`, `laneCounts`, `laneRows`, `totals`, `options`, `groups`, `export`, `saveEdits`, `changeLane`, `reorderRow` and `transitions` each light up their feature only when supplied. Without `laneRows` there is no board. `export` is the application's own: it is given the query, the columns and the file name, and makes the file itself, downloaded, streamed or queued.
-- **Ready-made functions.** `createSqlSource` writes parameterised SQL over one view and leaves running it to the application's executor; `createPostgrestSource` reads the same view through PostgREST, writing only through functions the application names.
+- **The cursor is opaque.** A server grid's `rows` returns its next cursor as a string and the grid hands it back unread; core never builds or reads a server cursor. The memory source keeps its own.
 - **Search.** At most eight words; a row matches when every word matches some search field. Text and choice fields match by containment ignoring case (a choice by its stored value); a number field matches a word that parses as that number, by equality. It is part of the condition, printed one OR group per word, so each field's own index serves it.
 - **Refusals.** Any function may refuse by throwing or returning `{ code, params }`. The store keeps what it had and holds the problem, shown after the request, never predicted, because only the application knows what it will refuse.
-- **Groups are cut in the database.** Past `GROUP_LIMIT` every source keeps the groups `GROUP_KEEP_ORDER` picks (largest first, ties in the field's own sort order, blank after an equal count), because grouping a free-text field in the browser downloads every row. `sortGroups` only orders the kept ones for display.
-- **The count has no policy.** The library shows the number `count` answers: no cap, no estimate. A count too slow is the statement timeout's `query_timeout`, shown as "Count unavailable"; the statement timeout is the one rule for what is too expensive.
+- **Groups are cut by the source.** Past `GROUP_LIMIT` a `groups` answer keeps the groups `GROUP_KEEP_ORDER` picks (largest first, ties in the field's own sort order, blank after an equal count), because grouping a free-text field in the browser downloads every row. `sortGroups` only orders the kept ones for display.
+- **The count has no policy.** The library shows the number `count` answers: no cap, no estimate. A refused count shows as "Count unavailable".
 - **Browser bounds.** `pageSize` (default 500), `editLimit` (default 500) and `editable` are provider props; every other limit is a core constant or the application's.
 
 ### Store
@@ -171,25 +171,24 @@ Kikstart's grid UI is the bar this UI is measured against.
 
 ## Sources
 
-Core decides each rule below and every source carries it out; the conformance cases run through memory in unit tests and through SQL and the Data API in `test:db`.
+Core decides each rule below and the memory source carries it out; the demo's SQL and PostgREST functions carry out the same rules, held to the memory source by its conformance cases (unit tests, and `test:db` against the database and the Data API).
 
 - **Text order:** Unicode code point (`pg_c_utf8`), not ICU, because the browser's and the server's ICU versions differ.
 - **Blanks in a sort:** last ascending, first descending; empty text is ordinary text. A list field never sorts.
 - **Case:** Unicode simple lowercase (`foldCase`), as ILIKE under `pg_c_utf8`.
 - **Time:** one zone per grid (`resolveTimeZone`), passed to literal filters, formatting and edit text; the sources never see a zone. Instants compare to the microsecond; export writes UTC.
 - **Wire form:** one per value type, converted in core (`toWireRow`); ids are lowercase UUIDs.
-- **Paging:** keyset after the last row's sort tuple, the key last, in every source with one cursor form.
+- **Paging:** keyset after the last row's sort tuple, the key last; the demo's server functions page the same way under their own cursor.
 - **Groups and totals:** one blank bucket (null or empty text); a total is the exact decimal sum.
 - **Lanes:** one grouped `laneCounts` aggregate for all lanes and one `laneRows` read for every lane's first page.
 - **Options:** ordered by label then value, matched by `foldCase`; known values resolve in one lookup per field.
 - **Export:** the Export button calls the grid's `export` with the visible columns and shows a refusal; it never downloads by itself. A client grid's memory source builds the whole filtered result in those columns and downloads it in the browser, refusing past `EXPORT_CEILING` with `export_too_large`. A server grid's export is the application's, since its scale (streaming, a queue, a cap) is the application's knowledge; neither ready-made source supplies one. The CSV is UTF-8 with a BOM, CRLF, every text cell quoted, and a cell that starts like a formula led by an apostrophe; core's CSV encoding is there for an application's own file.
-- **Limits:** core constants every source applies (`PAGE_LIMIT_MAX`, `GROUP_LIMIT`, `OPTION_LIMIT`, `FILTER_MAX`, `DEFAULT_EDIT_LIMIT`, `MOVE_WRITES_MAX`). No source takes its own. `EXPORT_CEILING` is the memory source's alone, which may lower it, never raise it.
-- **Too expensive** is the database's statement timeout on every path; both ready-made sources refuse `57014` as `query_timeout` and keep no index list. A write that breaks a foreign key (`23503`) is refused as `not_an_option`, so a lookup the database checks refuses an unknown value. A public role is bounded by its timeout and the API's row cap, not by caps in the browser.
-- **Write checks** (`MOVE_CHECKS`, `EDIT_CHECKS`) are data in core: memory evaluates them, the SQL package prints them into its statements and into the database functions a PostgREST source calls.
+- **Limits:** core constants the grid and the memory source apply (`GROUP_LIMIT`, `OPTION_LIMIT`, `FILTER_MAX`, `DEFAULT_EDIT_LIMIT`, `MOVE_WRITES_MAX`). `EXPORT_CEILING` is the memory source's alone, which may lower it, never raise it. A server grid's other limits are the application's.
+- **Too expensive** is the application's to decide. The library shows whatever refusal a function answers, such as the demo's `query_timeout` for its statement timeout; it keeps no index list.
+- **Write checks** (`MOVE_CHECKS`, `EDIT_CHECKS`) are data in core: memory evaluates them, and the demo prints them into its statements and its database functions.
 - **Moves** check their anchor and neighbour but write only rows that change, lock rows in key order, and are refused as `move_conflict` when stale.
-- **Write permissions:** a lane step is allowed when `transitions` holds it, any step without transitions; the SQL source's one `edit.authorize` hook sees every write.
-- **PostgREST's gaps** are met in the source or the schema: sortable text columns declared `COLLATE pg_c_utf8`, a `*` in a text match refused as `unsupported_character`, a field labelled by another column needing a lookup relation (`no_option_lookup`), and moves only through the application's function.
-- Sources hold each filter to its field's filter type; the user's query is held to `def.filters` and `FILTER_MAX` before a scope joins it.
+- **Write permissions:** a lane step is allowed when `transitions` holds it, any step without transitions.
+- The user's query is held to `def.filters` and `FILTER_MAX` before a scope joins it.
 
 ## Cross-cutting
 

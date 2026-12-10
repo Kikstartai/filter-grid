@@ -204,8 +204,8 @@ export function listSearchFields(def: BaseGridDef): string[] {
   return def.searchFields ?? [];
 }
 
-// A field key is a URL key, a PostgREST column and, with `_sum`, a Postgres alias of at most 63 bytes, so it is one plain lowercase name.
-export const FIELD_KEY = /^[a-z_][a-z0-9_]{0,58}$/;
+// A field key is a URL key, so it is one plain lowercase name.
+export const FIELD_KEY = /^[a-z_][a-z0-9_]*$/;
 
 export function isFieldKey(name: string): boolean {
   return FIELD_KEY.test(name);

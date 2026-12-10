@@ -8,7 +8,7 @@ import {
   createSqlSource,
   type SqlExecutor,
   type SqlGridDef,
-} from "@kikstart/filter-grid-sql";
+} from "../src/lib/grid-sql";
 
 export type GridCall = { ok: true; value: unknown } | ({ ok: false } & Problem);
 

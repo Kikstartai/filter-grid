@@ -14,6 +14,10 @@ const eslintConfig = defineConfig([
     rules: {
       curly: ["error", "all"],
       "@typescript-eslint/consistent-type-definitions": ["error", "interface"],
+      "@typescript-eslint/no-unused-vars": [
+        "error",
+        { argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
+      ],
     },
   },
   globalIgnores([".next/**", "next-env.d.ts"]),

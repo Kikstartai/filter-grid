@@ -20,9 +20,7 @@
   },
   "dependencies": {
     "@kikstart/filter-grid": "workspace:*",
-    "@kikstart/filter-grid-postgrest": "workspace:*",
     "@kikstart/filter-grid-react": "workspace:*",
-    "@kikstart/filter-grid-sql": "workspace:*",
     "@supabase/postgrest-js": "^2.120.0",
     "@ui-sdk/core": "0.1.0-beta.17",
     "@ui-sdk/react": "0.1.0-beta.17",

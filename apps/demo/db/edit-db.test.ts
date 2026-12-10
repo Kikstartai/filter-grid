@@ -11,7 +11,7 @@ import {
   createSqlSource,
   type SqlGridDef,
   type SqlQuery,
-} from "@kikstart/filter-grid-sql";
+} from "../src/lib/grid-sql";
 import { offerAll } from "./offer-all";
 
 const TABLE = "filter_grid_edit_probe";

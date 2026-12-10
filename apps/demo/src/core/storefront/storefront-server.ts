@@ -10,7 +10,7 @@ import {
   type QueryState,
   validateUserQuery,
 } from "@kikstart/filter-grid";
-import { createSqlSource, type SqlGridDef } from "@kikstart/filter-grid-sql";
+import { createSqlSource, type SqlGridDef } from "@/lib/grid-sql";
 
 import { executeReaderSql } from "@/lib/pg-executor";
 

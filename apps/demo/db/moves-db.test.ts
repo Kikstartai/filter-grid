@@ -12,12 +12,12 @@ import {
   type MoveWrite,
   type RowMove,
 } from "@kikstart/filter-grid";
-import { createPostgrestSource } from "@kikstart/filter-grid-postgrest";
+import { createPostgrestSource } from "../src/lib/grid-postgrest";
 import {
   createSqlSource,
   type SqlExecutor,
   type SqlQuery,
-} from "@kikstart/filter-grid-sql";
+} from "../src/lib/grid-sql";
 
 import {
   ORDERS_GRID_DEF,

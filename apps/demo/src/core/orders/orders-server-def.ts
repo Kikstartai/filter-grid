@@ -1,4 +1,4 @@
-import type { SqlGridDef } from "@kikstart/filter-grid-sql";
+import type { SqlGridDef } from "@/lib/grid-sql";
 
 import { ORDERS_GRID_DEF } from "./orders-grid-def";
 

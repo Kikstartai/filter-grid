@@ -25,13 +25,13 @@ import {
   CONFORMANCE_DEF,
   CONFORMANCE_ROWS,
   CONFORMANCE_TIME_ZONE,
-} from "@kikstart/filter-grid/conformance";
+} from "../src/lib/grid-conformance";
 import { createMemorySource } from "@kikstart/filter-grid/memory";
 import {
   createSqlSource,
   type SqlExecutor,
   type SqlGridDef,
-} from "@kikstart/filter-grid-sql";
+} from "../src/lib/grid-sql";
 
 import { createPgExecutor } from "../src/lib/pg";
 import { createDemoPool } from "../src/lib/pg-executor";

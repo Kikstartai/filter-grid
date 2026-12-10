@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 
 import type { GridFunctions } from "@kikstart/filter-grid";
-import { createPostgrestSource } from "@kikstart/filter-grid-postgrest";
+import { createPostgrestSource } from "@/lib/grid-postgrest";
 import { FilterGridProvider } from "@kikstart/filter-grid-react";
 
 import { createBrowserDataApiClient } from "@/lib/data-api-browser";

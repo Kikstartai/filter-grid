@@ -14,9 +14,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@kikstart/filter-grid": "workspace:*",
-        "@kikstart/filter-grid-postgrest": "workspace:*",
         "@kikstart/filter-grid-react": "workspace:*",
-        "@kikstart/filter-grid-sql": "workspace:*",
         "@supabase/postgrest-js": "^2.120.0",
         "@ui-sdk/core": "0.1.0-beta.17",
         "@ui-sdk/react": "0.1.0-beta.17",
@@ -64,21 +62,6 @@
         "@ui-sdk/core",
       ],
     },
-    "packages/filter-grid-postgrest": {
-      "name": "@kikstart/filter-grid-postgrest",
-      "version": "0.4.0",
-      "dependencies": {
-        "@kikstart/filter-grid": "0.4.0",
-      },
-      "devDependencies": {
-        "@types/bun": "latest",
-        "@types/node": "^22",
-        "eslint": "^9",
-        "fast-check": "4.10.3",
-        "typescript": "^6.0.3",
-        "typescript-eslint": "^8.46.0",
-      },
-    },
     "packages/filter-grid-react": {
       "name": "@kikstart/filter-grid-react",
       "version": "0.4.0",
@@ -109,21 +92,6 @@
         "@ui-sdk/react": ">=0.1.0-beta.1",
         "react": "^19.0.0",
         "react-dom": "^19.0.0",
-      },
-    },
-    "packages/filter-grid-sql": {
-      "name": "@kikstart/filter-grid-sql",
-      "version": "0.4.0",
-      "dependencies": {
-        "@kikstart/filter-grid": "0.4.0",
-      },
-      "devDependencies": {
-        "@types/bun": "latest",
-        "@types/node": "^22",
-        "eslint": "^9",
-        "fast-check": "4.10.3",
-        "typescript": "^6.0.3",
-        "typescript-eslint": "^8.46.0",
       },
     },
   },
@@ -322,11 +290,7 @@
 
     "@kikstart/filter-grid": ["@kikstart/filter-grid@workspace:packages/filter-grid"],
 
-    "@kikstart/filter-grid-postgrest": ["@kikstart/filter-grid-postgrest@workspace:packages/filter-grid-postgrest"],
-
     "@kikstart/filter-grid-react": ["@kikstart/filter-grid-react@workspace:packages/filter-grid-react"],
-
-    "@kikstart/filter-grid-sql": ["@kikstart/filter-grid-sql@workspace:packages/filter-grid-sql"],
 
     "@next/env": ["@next/env@16.5.0", "", {}, "sha512-OjJ76ZNpTqioAHu8DI2MEx5J0hmHwaRHq/rN7KHb0HkjNiryFwvcQ+6hg3WrrFaIBrA7CyyeYm0Sbsy2FQw5uA=="],
 

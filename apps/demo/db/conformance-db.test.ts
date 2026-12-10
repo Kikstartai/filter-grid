@@ -12,19 +12,19 @@ import {
   isWriteCase,
   resolveConformanceResult,
   runConformanceCase,
-} from "@kikstart/filter-grid/conformance";
+} from "../src/lib/grid-conformance";
 import {
   createPostgrestSource,
   type PostgrestClient,
   type PostgrestResponse,
-} from "@kikstart/filter-grid-postgrest";
+} from "../src/lib/grid-postgrest";
 import {
   createSqlSource,
   printEditFunctionSql,
   printMoveFunctionSql,
   type SqlExecutor,
   type SqlGridDef,
-} from "@kikstart/filter-grid-sql";
+} from "../src/lib/grid-sql";
 
 import { createPgExecutor } from "../src/lib/pg";
 import { createDemoPool } from "../src/lib/pg-executor";

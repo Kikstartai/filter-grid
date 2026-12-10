@@ -67,14 +67,12 @@ The demo's [`/features`](https://query-grid.vercel.app/features) route walks thr
 
 ## Packages
 
-Four packages, released together at one version, so an application installs only what it runs:
+Two packages, released together at one version, so an application installs only what it runs:
 
 - **`@kikstart/filter-grid`**, the framework-free core: the def and query types, the stores, URL sync and the messages. Use it alone under another framework.
 - **`@kikstart/filter-grid-react`**, the React provider, hooks and components.
-- **`@kikstart/filter-grid-sql`**, ready-made grid functions as parameterised SQL, run by the application's own executor.
-- **`@kikstart/filter-grid-postgrest`**, ready-made grid functions over PostgREST, through any client of the right shape.
 
-Core also has `/memory`, `/edit`, `/ui`, `/messages` and `/conformance`; the React package has `/ui`, `/edit` and `styles.css`.
+Core also has `/memory`, `/edit`, `/ui` and `/messages`; the React package has `/ui`, `/edit` and `styles.css`.
 
 ## Install
 
@@ -193,7 +191,7 @@ export function Orders() {
 }
 ```
 
-Each route decodes the query with `decodeQuery`, holds it to the def with `validateUserQuery`, and answers from a source such as `createSqlSource`: a page and the cursor of the next, or a problem `{ code, params }`. The demo's `/storefront` (`apps/demo/src/core/storefront`) is the worked example. Keep the functions object a module constant: functions cannot cross from a server component to a client one.
+Each route decodes the query with `decodeQuery`, holds it to the def with `validateUserQuery`, and answers from its own data access: a page and the cursor of the next, or a problem `{ code, params }`. The demo's `/storefront` (`apps/demo/src/core/storefront`) is the worked example. Keep the functions object a module constant: functions cannot cross from a server component to a client one.
 
 ### Row links
 
@@ -228,7 +226,7 @@ The grid renders a small inline script that applies a saved layout before the fi
 
 **The components.** `@kikstart/filter-grid-react/ui` holds the grid's parts: the table, list and board layouts, the filter bar, pills and sidebar, the count, totals, export and saved views. Each reads its grid from the provider, so you place only the ones you want, where you want them. For a UI of your own, use the hooks with core's stores and `./ui` behaviours.
 
-**Sources.** A source is `GridFunctions`. The memory source (`/memory`) is what the provider runs over `rows`. `createSqlSource` writes parameterised SQL over one view for your executor to run, on the server. `createPostgrestSource` reads the same view through PostgREST, from the browser or the server. Or write your own, calling whatever backend you have. Every source gives the same answer, held by core's conformance cases.
+**Sources.** A source is `GridFunctions`. The memory source (`/memory`) is what the provider runs over `rows`. A server grid's functions are the application's own, calling whatever backend it has: each is given the grid's request and answers rows and an opaque next cursor, a count, groups and so on, or a problem. The library ships no data access; the demo's SQL and PostgREST functions (`apps/demo/src/lib/grid-sql`, `grid-postgrest`) are application code to copy.
 
 **Refusals.** Any function may refuse by throwing a `SourceError(code, params)` or returning `{ code, params }`. The user sees the `errors.<code>` message where the result would have been, after the request; nothing is disabled in advance. Every sentence comes from core's `./messages` catalogue (English built in) or the provider's `messages`, which may override any key and add the application's own codes; `locale` and `currency` format every number, sum and date.
 
@@ -248,7 +246,7 @@ Each script runs through Turborepo, which builds the packages a task needs first
 
 ## Releasing
 
-The four packages are released together at one version by `bun run release <version>` (`scripts/release.ts`). It refuses a dirty tree, a branch other than `main`, a version that is not plain `x.y.z` or one already tagged; runs `typecheck`, `lint` and `test`; sets the version in all four packages and core's exact pin in the other three; and publishes with `npm publish --access public` in dependency order: core, then `-react`, `-sql` and `-postgrest`. A real run then commits `Release <version>` and tags `v<version>` (push them yourself); `--dry-run` runs every step except the upload and puts the bumped files back. If a step fails after the bump, it names what was published and what was not.
+The two packages are released together at one version by `bun run release <version>` (`scripts/release.ts`). It refuses a dirty tree, a branch other than `main`, a version that is not plain `x.y.z` or one already tagged; runs `typecheck`, `lint` and `test`; sets the version in both packages and core's exact pin in `-react`; and publishes with `npm publish --access public` in dependency order: core, then `-react`. A real run then commits `Release <version>` and tags `v<version>` (push them yourself); `--dry-run` runs every step except the upload and puts the bumped files back. If a step fails after the bump, it names what was published and what was not.
 
 1. Run the slower checks: `bun run --filter demo test:db`, `bun run build` and `bun run --filter demo e2e`.
 2. Log in with `npm login`, and check `npm whoami` and that the `@kikstart` scope belongs to that account.

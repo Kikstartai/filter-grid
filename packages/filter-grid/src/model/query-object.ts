@@ -1,7 +1,7 @@
 import { compareCellValues, readCellValue } from "./cell-value.ts";
 import {
   all,
-  buildKeysetCondition,
+  buildCursorCondition,
   buildOptionCondition,
   buildQueryCondition,
   listOptionFields,
@@ -163,7 +163,7 @@ export function buildRowsQuery(
   return {
     where: readWhere(def, query),
     order: listOrderTerms(def, query),
-    after: buildKeysetCondition(def, query),
+    after: buildCursorCondition(def, query),
     limit: clampPageLimit(limit),
   };
 }

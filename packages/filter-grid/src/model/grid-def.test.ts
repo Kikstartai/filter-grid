@@ -308,14 +308,8 @@ describe("the parts of a grid def", () => {
     }
   });
 
-  test("a field key that is not one plain lowercase name a Postgres alias can hold is refused", () => {
-    for (const key of [
-      "Name",
-      "first name",
-      "order-id",
-      "1st",
-      "a".repeat(60),
-    ]) {
+  test("a field key that is not one plain lowercase name is refused", () => {
+    for (const key of ["Name", "first name", "order-id", "1st"]) {
       expect(
         validateGridDef({
           ...TEST_DEF,
@@ -326,7 +320,7 @@ describe("the parts of a grid def", () => {
         params: { grid: "things", field: key },
       });
     }
-    expect(isFieldKey("a".repeat(59))).toBe(true);
+    expect(isFieldKey("a".repeat(80))).toBe(true);
     expect(isFieldKey("_order")).toBe(true);
   });
 

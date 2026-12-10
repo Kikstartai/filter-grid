@@ -13,7 +13,7 @@ import {
   type QueryState,
 } from "@kikstart/filter-grid";
 
-import { createPostgrestSource } from "@kikstart/filter-grid-postgrest";
+import { createPostgrestSource } from "../src/lib/grid-postgrest";
 
 import {
   ORDERS_GRID_DEF,
@@ -24,18 +24,18 @@ import {
 import { ORDERS_SERVER_DEF } from "../src/core/orders/orders-server-def";
 import { createDataApiClient } from "../src/lib/data-api";
 import { signAnonymousToken } from "../src/lib/data-api-token";
-import { type SqlGridDef } from "@kikstart/filter-grid-sql";
-import { callGrid } from "./grid-call";
 import {
   createSqlSource,
   getGridCount,
-  listLaneRows,
   listGridGroups,
   listGridPage,
   listGridTotals,
+  listLaneRows,
   type SqlExecutor,
-} from "@kikstart/filter-grid-sql";
-import { type SqlQuery } from "@kikstart/filter-grid-sql";
+  type SqlGridDef,
+  type SqlQuery,
+} from "../src/lib/grid-sql";
+import { callGrid } from "./grid-call";
 import { createPgExecutor } from "../src/lib/pg";
 import { createDemoPool } from "../src/lib/pg-executor";
 

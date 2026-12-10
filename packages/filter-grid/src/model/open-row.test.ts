@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { CONFORMANCE_DEF, CONFORMANCE_ROWS } from "./conformance.ts";
+import { SAMPLE_DEF, SAMPLE_ROWS } from "./sample.fixture.ts";
 import { settle } from "./grid-def.fixture.ts";
 import { createMemoryDataSource } from "./memory-source.fixture.ts";
 import { createOpenRowStore } from "./open-row.ts";
@@ -20,7 +20,7 @@ function createMountedPanel() {
 }
 
 function createHarness(features = true, fail = false) {
-  const memory = createMemoryDataSource(CONFORMANCE_DEF, CONFORMANCE_ROWS);
+  const memory = createMemoryDataSource(SAMPLE_DEF, SAMPLE_ROWS);
   const asked: string[] = [];
   const source = {
     ...memory,
@@ -34,9 +34,9 @@ function createHarness(features = true, fail = false) {
     },
   };
   const query = createQueryStore(
-    CONFORMANCE_DEF,
+    SAMPLE_DEF,
     source.capabilities,
-    defaultQuery(CONFORMANCE_DEF),
+    defaultQuery(SAMPLE_DEF),
   );
   const rows = createRowStore(query, source, 3);
   const panel = createRowPanelStore({
@@ -150,10 +150,10 @@ describe("the open row", () => {
 
   test("a grid whose key cannot move still opens a loaded row", async () => {
     const def = {
-      ...CONFORMANCE_DEF,
+      ...SAMPLE_DEF,
       key: "status",
     };
-    const memory = createMemoryDataSource(def, CONFORMANCE_ROWS);
+    const memory = createMemoryDataSource(def, SAMPLE_ROWS);
     const query = createQueryStore(def, memory.capabilities, defaultQuery(def));
     const rows = createRowStore(query, memory, 3);
     rows.subscribe(() => undefined);

@@ -6,14 +6,13 @@ The core of [filter-grid](https://github.com/Kikstartai/filter-grid): the query 
 npm install @kikstart/filter-grid
 ```
 
-| Entry point                         | Holds                                                                                                                                                                                          |
-| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@kikstart/filter-grid`             | Field and query types, `OPERATORS`, filter and sort defs, the URL codec, validation, actions and availability, the stores, chips, formatting, problems, `GridFunctions` and `createGridSource` |
-| `@kikstart/filter-grid/memory`      | `createMemorySource`, grid functions answering the whole contract from an array or a promise of one                                                                                            |
-| `@kikstart/filter-grid/edit`        | `validateCellValue`, `parseCellText`, `formatCellText`, `createDraftStore` and the edit session                                                                                                |
-| `@kikstart/filter-grid/conformance` | `CONFORMANCE_DEF`, its rows and cases: the suite every source runs                                                                                                                             |
-| `@kikstart/filter-grid/ui`          | the grid, board, row-picker, row-rail and editor behaviour built on `@ui-sdk/core`                                                                                                             |
-| `@kikstart/filter-grid/messages`    | the English ICU catalogue (`en.json`, also at `./messages/en.json`), `formatMessage`, `formatProblem`, `formatChip`, `formatReason` and the message types                                      |
+| Entry point                      | Holds                                                                                                                                                                                          |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@kikstart/filter-grid`          | Field and query types, `OPERATORS`, filter and sort defs, the URL codec, validation, actions and availability, the stores, chips, formatting, problems, `GridFunctions` and `createGridSource` |
+| `@kikstart/filter-grid/memory`   | `createMemorySource`, grid functions answering the whole contract from an array or a promise of one                                                                                            |
+| `@kikstart/filter-grid/edit`     | `validateCellValue`, `parseCellText`, `formatCellText`, `createDraftStore` and the edit session                                                                                                |
+| `@kikstart/filter-grid/ui`       | the grid, board, row-picker, row-rail and editor behaviour built on `@ui-sdk/core`                                                                                                             |
+| `@kikstart/filter-grid/messages` | the English ICU catalogue (`en.json`, also at `./messages/en.json`), `formatMessage`, `formatProblem`, `formatChip`, `formatReason` and the message types                                      |
 
 ```ts
 import {
@@ -35,7 +34,7 @@ const page = await source.fetchPage(
 ```
 
 - **Two operator tables.** A filter is `{ field, op, … }` in `QueryState.filters`; `FILTER_VALUE_TYPES` gives each op the shape of its value (`value`, `between`, `period`, `list`, `blank`), and `OPERATORS` gives each filter type its ops. A field's filter type (`text`, `number`, `date`, `choice`, `array`) follows from its def and picks its operators.
-- **One condition.** `buildQueryCondition(def, query)` and `buildKeysetCondition(def, query)` turn a query into a `Condition`, a tree of plain nodes that reads as SQL does. The memory source evaluates it and the SQL and PostgREST sources print it, so a filter means the same in each.
+- **One condition.** `buildQueryCondition(def, query)` turns a query into a `Condition`, a tree of plain nodes that reads as SQL does. The memory source evaluates it, and an application's own functions may print it, so a filter means the same in each.
 - **Grid functions.** `rows` is required; `count`, `laneCounts`, `laneRows`, `totals`, `options`, `groups`, `export`, `saveEdits`, `changeLane`, `reorderRow` and `transitions` are optional, and `source.features` says which were supplied. `export` is given the query, the columns and a file name, and makes the file itself; the memory source's export builds the CSV and downloads it, and the CSV encoders are there for an application's own. Each may refuse by throwing or returning `{ code, params }`, which reaches the caller as a `SourceError`.
 - **Capabilities.** `listGridCapabilities(def)` says what the def can express: every operator of the filter type of each field the def's `filters` offers, every field the def's `sorts` or `defaultSort` names as a sort, every field the def's `groups` names as a group. It decides what a URL may hold, never whether a query runs.
 - **Availability.** `listAvailability(def, query, capabilities)` says which controls are available next, with a reason code for each unavailable one; `applyAction` applies an action only when the result is a query the def can express.
@@ -45,6 +44,6 @@ const page = await source.fetchPage(
 - **Stores.** `createQueryStore` holds the query, the layout (`table`, `list`, `board`) and history; `createRowStore`, the count, total and label stores, `createGroupStore` and `createBoardStore` follow it and call the source. A refused first page keeps the rows already shown.
 - **Codes, never sentences.** Problems and reasons are codes with params; the words are the UI's, in [`@kikstart/filter-grid-react`](https://www.npmjs.com/package/@kikstart/filter-grid-react).
 
-The usage is in the [repository README](https://github.com/Kikstartai/filter-grid#readme) and the design in [`docs/DESIGN.md`](https://github.com/Kikstartai/filter-grid/blob/main/docs/DESIGN.md). The four packages are released together at the same version.
+The usage is in the [repository README](https://github.com/Kikstartai/filter-grid#readme) and the design in [`docs/DESIGN.md`](https://github.com/Kikstartai/filter-grid/blob/main/docs/DESIGN.md). The two packages are released together at the same version.
 
 MIT licensed.

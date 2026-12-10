@@ -8,11 +8,11 @@ import {
   isProblem,
   listExportFields,
   listGridCapabilities,
-  PAGE_LIMIT_MAX,
   SourceError,
   validateUserQuery,
 } from "@kikstart/filter-grid";
-import { createSqlSource, type SqlExecutor } from "@kikstart/filter-grid-sql";
+import { PAGE_LIMIT_MAX } from "@/lib/grid-query";
+import { createSqlSource, type SqlExecutor } from "@/lib/grid-sql";
 
 import { answerGridProblem } from "@/lib/grid-route";
 

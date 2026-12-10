@@ -11,8 +11,8 @@ import {
   isWriteCase,
   resolveConformanceResult,
   runConformanceCase,
-} from "@kikstart/filter-grid/conformance";
-import { createPostgrestSource } from "@kikstart/filter-grid-postgrest";
+} from "../src/lib/grid-conformance";
+import { createPostgrestSource } from "../src/lib/grid-postgrest";
 
 import { createDataApiClient } from "../src/lib/data-api";
 import { signAnonymousToken } from "../src/lib/data-api-token";

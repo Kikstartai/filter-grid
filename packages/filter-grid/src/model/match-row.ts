@@ -2,7 +2,6 @@ import { compareCellValues, readCellValue } from "./cell-value.ts";
 import {
   buildFilterCondition,
   buildQueryCondition,
-  expandRow,
   type CompareOp,
   type Condition,
   type TextCondition,
@@ -136,8 +135,6 @@ function compile(
           : test(compareCellValues(value, target));
       };
     }
-    case "row":
-      return compile(fields, expandRow(condition));
     case "null": {
       const field = fields.get(condition.field);
       if (!field) {

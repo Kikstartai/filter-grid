@@ -1,6 +1,6 @@
 import { PostgrestClient } from "@supabase/postgrest-js";
 
-import type { PostgrestClient as GridPostgrestClient } from "@kikstart/filter-grid-postgrest";
+import type { PostgrestClient as GridPostgrestClient } from "@/lib/grid-postgrest";
 
 export function readDataApiUrl(): string {
   const url = process.env.NEXT_PUBLIC_FILTER_GRID_DATA_API_URL;

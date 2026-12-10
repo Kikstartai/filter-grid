@@ -6,7 +6,7 @@ import {
   createSqlSource,
   type SqlExecutor,
   type SqlQuery,
-} from "@kikstart/filter-grid-sql";
+} from "../src/lib/grid-sql";
 
 import {
   ORDERS_EDIT_FUNCTION,

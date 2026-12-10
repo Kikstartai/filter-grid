@@ -2,7 +2,7 @@ import { setTimeout as delay } from "node:timers/promises";
 
 import type { ClientBase, Pool, PoolClient, QueryResultRow } from "pg";
 
-import type { SqlExecutor } from "@kikstart/filter-grid-sql";
+import type { SqlExecutor } from "@/lib/grid-sql";
 
 const CANCEL_RETRY_MS = 25;
 const CANCEL_SQL =

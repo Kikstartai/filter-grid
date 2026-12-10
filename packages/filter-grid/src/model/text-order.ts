@@ -26,7 +26,7 @@ export function compareText(a: string, b: string): number {
   return a.length < b.length ? -1 : 1;
 }
 
-// Unicode's simple lowercase mapping, the one pg_c_utf8 applies: one code point at a time, so İ is i and Σ is σ wherever it stands.
+// Unicode's simple lowercase mapping: one code point at a time, so İ is i and Σ is σ wherever it stands.
 export function foldCase(text: string): string {
   if (ASCII.test(text)) {
     return text.toLowerCase();

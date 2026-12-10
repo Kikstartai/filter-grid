@@ -13,7 +13,7 @@ import {
   createSqlSource,
   type SqlExecutor,
   type SqlQuery,
-} from "@kikstart/filter-grid-sql";
+} from "../src/lib/grid-sql";
 
 import { answerOrdersExport } from "../src/core/orders/orders-export-server";
 import { ORDERS_SERVER_DEF } from "../src/core/orders/orders-server-def";

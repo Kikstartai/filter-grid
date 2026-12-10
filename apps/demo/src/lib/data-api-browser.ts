@@ -2,7 +2,7 @@
 
 import { PostgrestClient } from "@supabase/postgrest-js";
 
-import type { PostgrestClient as GridPostgrestClient } from "@kikstart/filter-grid-postgrest";
+import type { PostgrestClient as GridPostgrestClient } from "@/lib/grid-postgrest";
 
 import { readDataApiUrl } from "./data-api";
 import type { DataApiToken } from "./data-api-token";

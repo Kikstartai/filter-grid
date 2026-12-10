@@ -1,0 +1,487 @@
+import {
+  DEFAULT_EDIT_LIMIT,
+  getField,
+  normalizeCellEdits,
+  normalizeMoveWrites,
+  SourceError,
+  toDecimal,
+  toGroupsResult,
+  toSumNumbers,
+  toProblem,
+  ZERO,
+  type BaseGridDef,
+  type CellEdit,
+  type DecimalSums,
+  type FieldOption,
+  type GridFunctions,
+  type GridRow,
+  type GroupBucket,
+  type GroupsResult,
+  type LaneCount,
+  type LaneCountsInput,
+  type LanePage,
+  type LaneRowsInput,
+  type OptionSearch,
+  type PageResult,
+  type QueryState,
+  type MoveWrite,
+  type SaveEditsResult,
+  type TotalResult,
+  validateGridDef,
+} from "@kikstart/filter-grid";
+import {
+  buildCountQuery,
+  buildGroupsQuery,
+  buildLaneCountsQuery,
+  buildLaneRowsQuery,
+  buildOptionsQuery,
+  buildRowQuery,
+  buildRowsQuery,
+  buildTotalsQuery,
+  selectOptions,
+  toBucketValue,
+  toLaneCounts,
+  toLanePages,
+  toPageResult,
+  toDatabaseProblem,
+  toTotalResults,
+} from "@/lib/grid-query";
+
+import {
+  column,
+  printBlankGroupRead,
+  printCountRead,
+  printGroupRead,
+  printLaneCountsRead,
+  printLaneRowsRead,
+  printOptionsRead,
+  printRowRead,
+  printRowsRead,
+  printTotalsRead,
+  sumAlias,
+  type PostgrestLanes,
+  type PostgrestLookup,
+  type PostgrestRead,
+} from "./postgrest";
+
+export interface PostgrestError {
+  message: string;
+  code?: string;
+  details?: string | null;
+  hint?: string | null;
+}
+
+export interface PostgrestResponse<T> {
+  data: T | null;
+  error: PostgrestError | null;
+  count?: number | null;
+}
+
+export type PostgrestCount = "exact" | "planned" | "estimated";
+
+export interface PostgrestReferenced {
+  referencedTable?: string;
+}
+
+export interface PostgrestFilterBuilder<T> extends PromiseLike<
+  PostgrestResponse<T>
+> {
+  or(filters: string, options?: PostgrestReferenced): PostgrestFilterBuilder<T>;
+  filter(
+    column: string,
+    operator: string,
+    value: unknown,
+  ): PostgrestFilterBuilder<T>;
+  order(
+    column: string,
+    options?: PostgrestReferenced & {
+      ascending?: boolean;
+      nullsFirst?: boolean;
+    },
+  ): PostgrestFilterBuilder<T>;
+  limit(
+    count: number,
+    options?: PostgrestReferenced,
+  ): PostgrestFilterBuilder<T>;
+  abortSignal(signal: AbortSignal): PostgrestFilterBuilder<T>;
+  select(columns?: string): PostgrestFilterBuilder<T>;
+}
+
+export interface PostgrestQueryBuilder {
+  select(
+    columns?: string,
+    options?: { count?: PostgrestCount; head?: boolean },
+  ): PostgrestFilterBuilder<GridRow[]>;
+  update(values: Record<string, unknown>): PostgrestFilterBuilder<GridRow[]>;
+}
+
+export interface PostgrestClient {
+  from(relation: string): PostgrestQueryBuilder;
+  rpc(
+    fn: string,
+    args?: Record<string, unknown>,
+  ): PromiseLike<PostgrestResponse<unknown>>;
+}
+
+export interface PostgrestTransitions {
+  relation: string;
+  from: string;
+  to: string;
+}
+
+export interface PostgrestSourceOptions {
+  relation: string;
+  changeLane?: { rpc: string };
+  reorderRow?: { rpc: string };
+  saveEdits?: { rpc: string; editLimit?: number };
+  transitions?: PostgrestTransitions;
+  lookups?: Record<string, PostgrestLookup>;
+  lanes?: PostgrestLanes;
+}
+
+const RAISED = "P0001";
+const CODE = /^[a-z][a-z0-9_]*$/;
+
+function parseDetails(details: string | null | undefined): unknown {
+  try {
+    return JSON.parse(details ?? "{}");
+  } catch {
+    return {};
+  }
+}
+
+// A function that refuses raises its code as the message and its params as JSON in the detail.
+function toSourceError(error: PostgrestError): SourceError {
+  const problem = toDatabaseProblem(error, false);
+  if (problem) {
+    return problem;
+  }
+  if (error.code === RAISED && CODE.test(error.message)) {
+    const problem = toProblem({
+      code: error.message,
+      params: parseDetails(error.details),
+    });
+    return new SourceError(problem.code, problem.params);
+  }
+  return new SourceError("request_failed");
+}
+
+interface Reader {
+  read: <T>(
+    read: PostgrestRead,
+    signal: AbortSignal,
+    count?: PostgrestCount,
+  ) => Promise<PostgrestResponse<T>>;
+  answer: <T>(response: PostgrestResponse<T>) => T;
+}
+
+type Clauses = Pick<PostgrestRead, "where" | "order" | "limit">;
+
+function applyClauses<T>(
+  given: PostgrestFilterBuilder<T>,
+  clauses: Clauses,
+  referencedTable?: string,
+): PostgrestFilterBuilder<T> {
+  const options =
+    referencedTable === undefined ? undefined : { referencedTable };
+  let builder = given;
+  if (clauses.where !== null) {
+    builder = builder.or(clauses.where, options);
+  }
+  for (const order of clauses.order) {
+    builder = builder.order(order.column, {
+      ascending: order.ascending,
+      nullsFirst: order.nullsFirst,
+      ...options,
+    });
+  }
+  if (clauses.limit !== null) {
+    builder = builder.limit(clauses.limit, options);
+  }
+  return builder;
+}
+
+function createReader(client: PostgrestClient, relation: string): Reader {
+  const answer = <T>(response: PostgrestResponse<T>): T => {
+    if (response.error) {
+      throw toSourceError(response.error);
+    }
+    return response.data as T;
+  };
+  const read = async <T>(
+    request: PostgrestRead,
+    signal: AbortSignal,
+    count?: PostgrestCount,
+  ): Promise<PostgrestResponse<T>> => {
+    const builder = client
+      .from(column(request.relation ?? relation))
+      .select(request.select, count ? { count, head: true } : undefined)
+      .abortSignal(signal);
+    const read = applyClauses(builder, request);
+    const response = (await (request.embed
+      ? applyClauses(read, request.embed, request.embed.name)
+      : read)) as PostgrestResponse<T>;
+    answer(response);
+    return response;
+  };
+  return { read, answer };
+}
+
+type AggregateRow = Record<string, string | number | boolean | null | string[]>;
+
+interface LaneRowsRow {
+  lane: string;
+  rows: GridRow[] | null;
+}
+
+function readSums(sums: string[], row: AggregateRow): DecimalSums {
+  return Object.fromEntries(
+    sums.map((field) => [field, toDecimal(row[sumAlias(field)]) ?? ZERO]),
+  );
+}
+
+function readLabel(value: unknown): string | null {
+  return value === undefined || value === null ? null : String(value);
+}
+
+interface Bucket extends Omit<GroupBucket, "sums"> {
+  sums: DecimalSums;
+}
+
+function toBucket(
+  key: Parameters<typeof toBucketValue>[0],
+  sums: string[],
+  row: AggregateRow,
+): Bucket {
+  return {
+    value: toBucketValue(key, row.value),
+    raw: row.value,
+    label: readLabel(row.label),
+    count: Number(row.count),
+    sums: readSums(sums, row),
+  };
+}
+
+export function createPostgrestSource(
+  def: BaseGridDef,
+  client: PostgrestClient,
+  options: PostgrestSourceOptions,
+): GridFunctions {
+  const problem = validateGridDef(def);
+  if (problem) {
+    throw new SourceError(problem.code, problem.params);
+  }
+  const { read, answer } = createReader(client, options.relation);
+  const call = async <T>(fn: string, args: Record<string, unknown>) =>
+    answer((await client.rpc(fn, args)) as PostgrestResponse<T>);
+
+  const rows = async (
+    query: QueryState,
+    limit: number,
+    signal: AbortSignal,
+  ): Promise<PageResult> => {
+    const asked = buildRowsQuery(def, query, limit);
+    const response = await read<GridRow[]>(printRowsRead(def, asked), signal);
+    return toPageResult(def, query, asked, response.data ?? []);
+  };
+
+  const row = async (
+    key: string,
+    signal: AbortSignal,
+  ): Promise<GridRow | null> => {
+    const asked = buildRowQuery(def, key);
+    const response = await read<GridRow[]>(printRowRead(def, asked), signal);
+    return response.data?.[0] ?? null;
+  };
+
+  // A planned estimate can be far from the true count, so the count is exact; the statement timeout bounds it.
+  const count = async (
+    query: QueryState,
+    signal: AbortSignal,
+  ): Promise<number> => {
+    const counted = buildCountQuery(def, query);
+    const response = await read(printCountRead(def, counted), signal, "exact");
+    return response.count ?? 0;
+  };
+
+  const laneCounts = async (
+    { lanes, ...query }: LaneCountsInput,
+    signal: AbortSignal,
+  ): Promise<LaneCount[]> => {
+    const counted = buildLaneCountsQuery(def, query, lanes);
+    const response = await read<AggregateRow[]>(
+      printLaneCountsRead(def, counted),
+      signal,
+    );
+    return toLaneCounts(
+      counted,
+      new Map(
+        (response.data ?? []).map((row) => [
+          String(row.lane),
+          Number(row.count),
+        ]),
+      ),
+    );
+  };
+
+  const laneRows = async (
+    lanes: PostgrestLanes,
+    { lanes: asked, limit, ...query }: LaneRowsInput,
+    signal: AbortSignal,
+  ): Promise<LanePage[]> => {
+    const paged = buildLaneRowsQuery(def, query, asked, limit);
+    const response = await read<LaneRowsRow[]>(
+      printLaneRowsRead(def, paged, lanes, options.relation),
+      signal,
+    );
+    return toLanePages(
+      def,
+      query,
+      paged,
+      new Map(
+        (response.data ?? []).map((row) => [String(row.lane), row.rows ?? []]),
+      ),
+    );
+  };
+
+  const totals = async (
+    query: QueryState,
+    signal: AbortSignal,
+  ): Promise<TotalResult[]> => {
+    const totalled = buildTotalsQuery(def, query);
+    const response = await read<AggregateRow[]>(
+      printTotalsRead(def, totalled),
+      signal,
+    );
+    const [row = { count: 0 }] = response.data ?? [];
+    return toTotalResults(
+      totalled,
+      toSumNumbers(readSums(totalled.sums, row)),
+      Number(row.count),
+    );
+  };
+
+  const groups = async (
+    query: QueryState,
+    signal: AbortSignal,
+  ): Promise<GroupsResult> => {
+    const grouped = buildGroupsQuery(def, query);
+    const field = getField(def, grouped.by.field);
+    const [present, blank] = await Promise.all([
+      read<AggregateRow[]>(printGroupRead(def, grouped), signal),
+      grouped.by.emptyIsBlank || field?.nullable
+        ? read<AggregateRow[]>(printBlankGroupRead(def, grouped), signal)
+        : null,
+    ]);
+    const buckets = (present.data ?? []).map((row) =>
+      toBucket(grouped.by, grouped.sums, row),
+    );
+    const [blankRow] = blank?.data ?? [];
+    if (blankRow && Number(blankRow.count) > 0) {
+      buckets.push(
+        toBucket(grouped.by, grouped.sums, { ...blankRow, value: null }),
+      );
+    }
+    return toGroupsResult(
+      grouped,
+      field,
+      buckets.map((bucket) => ({ ...bucket, sums: toSumNumbers(bucket.sums) })),
+    );
+  };
+
+  const lane = options.changeLane;
+  const { lanes } = options;
+  const laneField = def.laneField;
+  // Core reads the list first, as every source does; the application's function, printed by the SQL package, runs every check again, since the role may call it directly.
+  const move = async (spec: { rpc: string }, given: MoveWrite[]) =>
+    call<GridRow[]>(spec.rpc, { writes: normalizeMoveWrites(def, given) });
+  const save = async (
+    spec: { rpc: string; editLimit?: number },
+    given: CellEdit[],
+  ): Promise<SaveEditsResult> => {
+    const edits = normalizeCellEdits(def, given, {
+      editLimit: spec.editLimit ?? DEFAULT_EDIT_LIMIT,
+    });
+    if (edits.length === 0) {
+      return { saved: true, rows: [] };
+    }
+    return call<SaveEditsResult>(spec.rpc, { edits });
+  };
+
+  const { reorderRow, saveEdits, transitions } = options;
+  const listTransitions = async (
+    spec: PostgrestTransitions,
+    signal: AbortSignal,
+  ): Promise<[string, string][]> => {
+    const response = await read<GridRow[]>(
+      {
+        relation: spec.relation,
+        select: `${column(spec.from)},${column(spec.to)}`,
+        where: null,
+        order: [],
+        limit: null,
+      },
+      signal,
+    );
+    return (response.data ?? []).map((row) => [
+      String(row[spec.from]),
+      String(row[spec.to]),
+    ]);
+  };
+
+  const lookups = options.lookups ?? {};
+  const listOptions = async (
+    field: string,
+    search: OptionSearch,
+    signal: AbortSignal,
+  ): Promise<FieldOption[]> => {
+    const asked = buildOptionsQuery(def, field, search);
+    if (asked.fixed) {
+      return selectOptions(asked, asked.fixed);
+    }
+    const lookup = Object.hasOwn(lookups, field) ? lookups[field] : null;
+    const response = await read<GridRow[]>(
+      printOptionsRead(def, asked, lookup),
+      signal,
+    );
+    return (response.data ?? []).map((row) => ({
+      value: String(row.value),
+      label: String(row.label ?? row.value),
+    }));
+  };
+
+  return {
+    rows: ({ limit, ...query }, signal) => rows(query, limit, signal),
+    row,
+    options: listOptions,
+    count,
+    ...(laneField !== undefined ? { laneCounts } : {}),
+    ...(laneField !== undefined && lanes !== undefined
+      ? {
+          laneRows: (input: LaneRowsInput, signal: AbortSignal) =>
+            laneRows(lanes, input, signal),
+        }
+      : {}),
+    ...((def.totalFields ?? []).length > 0 ? { totals } : {}),
+    groups,
+    ...(lane !== undefined && laneField !== undefined
+      ? {
+          changeLane: (writes: MoveWrite[]) => move(lane, writes),
+        }
+      : {}),
+    ...(reorderRow
+      ? { reorderRow: (writes: MoveWrite[]) => move(reorderRow, writes) }
+      : {}),
+    ...(saveEdits
+      ? {
+          saveEdits: (edits: CellEdit[]) => save(saveEdits, edits),
+        }
+      : {}),
+    ...(transitions
+      ? {
+          transitions: (signal: AbortSignal) =>
+            listTransitions(transitions, signal),
+        }
+      : {}),
+  };
+}

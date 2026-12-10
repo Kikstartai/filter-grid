@@ -15,15 +15,15 @@ import {
 import { createMemorySource } from "@kikstart/filter-grid/memory";
 
 import { ORDERS_SERVER_DEF } from "../src/core/orders/orders-server-def";
-import { type SqlGridDef } from "@kikstart/filter-grid-sql";
 import {
   getGridCount,
   listGridGroups,
   listGridPage,
   listGridTotals,
   type SqlExecutor,
-} from "@kikstart/filter-grid-sql";
-import { type SqlQuery } from "@kikstart/filter-grid-sql";
+  type SqlGridDef,
+  type SqlQuery,
+} from "../src/lib/grid-sql";
 import { createPgExecutor } from "../src/lib/pg";
 import { createDemoPool } from "../src/lib/pg-executor";
 import { offerAll } from "./offer-all";

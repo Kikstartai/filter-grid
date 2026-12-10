@@ -1,7 +1,4 @@
-import {
-  printEditFunctionSql,
-  printMoveFunctionSql,
-} from "@kikstart/filter-grid-sql";
+import { printEditFunctionSql, printMoveFunctionSql } from "@/lib/grid-sql";
 
 import {
   ORDERS_EDIT_FUNCTION,

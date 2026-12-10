@@ -2,8 +2,8 @@ import {
   CONFORMANCE_GROUP_ROWS,
   CONFORMANCE_ROWS,
   CONFORMANCE_TRANSITIONS,
-} from "@kikstart/filter-grid/conformance";
-import type { SqlQuery } from "@kikstart/filter-grid-sql";
+} from "../src/lib/grid-conformance";
+import type { SqlQuery } from "../src/lib/grid-sql";
 
 export const CONFORMANCE_COLUMNS = [
   "id bigint PRIMARY KEY",

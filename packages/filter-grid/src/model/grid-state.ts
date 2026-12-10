@@ -250,17 +250,25 @@ export function createGridStateHandle(
   const { query } = stores;
   const sources = [query, stores.columns, stores.sidebar, stores.rowPanel];
   let last: GridState | null = null;
+  let dirty = true;
   for (const source of sources) {
     source.subscribe(() => {
-      last = null;
+      dirty = true;
     });
   }
+  // A store also announces what is not grid state (the row panel mounting), so an equal state keeps its object.
   const getState = (): GridState => {
-    last ??= {
-      query: readStoreQuery(query),
-      layout: readStoreLayout(stores),
-    };
-    return last;
+    if (dirty) {
+      dirty = false;
+      const next = {
+        query: readStoreQuery(query),
+        layout: readStoreLayout(stores),
+      };
+      if (!last || JSON.stringify(last) !== JSON.stringify(next)) {
+        last = next;
+      }
+    }
+    return last as GridState;
   };
   return {
     getState,

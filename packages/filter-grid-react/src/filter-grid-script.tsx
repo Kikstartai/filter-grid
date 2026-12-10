@@ -6,6 +6,7 @@ export interface FilterGridScriptProps {
 
 // The application places this once in its root layout, so saved layouts and a linked view paint before the grid hydrates.
 export function FilterGridScript({ nonce }: FilterGridScriptProps) {
+  "use no memo";
   return (
     <script
       nonce={nonce}

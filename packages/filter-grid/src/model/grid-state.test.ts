@@ -61,6 +61,8 @@ describe("the grid state", () => {
     const { handle, stores } = createHandle();
     const first = handle.getState();
     expect(handle.getState()).toBe(first);
+    stores.rowPanel.attach();
+    expect(handle.getState()).toBe(first);
     stores.sidebar.setOpen(false);
     expect(handle.getState()).not.toBe(first);
   });

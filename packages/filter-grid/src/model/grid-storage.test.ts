@@ -163,6 +163,24 @@ describe("a storage adapter", () => {
     expect(saved[0].layout).toEqual({ sidebar: false });
   });
 
+  test("the row panel mounting while an async load is out is no change, so the stored width is applied", async () => {
+    const stores = createStores();
+    const sync = createStorageSync(
+      {
+        load: async () => ({
+          layout: { rowPanel: { width: 500, expanded: false } },
+          views: [],
+        }),
+        save: () => undefined,
+      },
+      stores,
+      normalize,
+    );
+    stores.rowPanel.attach();
+    await sync.ready();
+    expect(stores.rowPanel.get().width).toBe(500);
+  });
+
   test("on the server the storage is not read", async () => {
     delete (globalThis as { window?: unknown }).window;
     let loads = 0;

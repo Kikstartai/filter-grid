@@ -105,6 +105,11 @@ export function createStorageSync(
   let stored: Partial<GridLayout> = {};
   let timer: ReturnType<typeof setTimeout> | null = null;
   const changed = new Set<LayoutPart>();
+  let seen = readStoreLayout(stores);
+  // A store also announces what is not layout (the row panel mounting or holding an edit), which is no change of the user's.
+  const hasChanged = (part: LayoutPart) =>
+    JSON.stringify(readStoreLayout(stores)[part]) !==
+    JSON.stringify(seen[part]);
   const snapshot = (): StoredGrid => {
     const current = readStoreLayout(stores);
     const layout: Partial<GridLayout> = { ...stored };
@@ -124,6 +129,7 @@ export function createStorageSync(
       ),
     );
     applying = false;
+    seen = readStoreLayout(stores);
   };
   const apply = ({ layout, views }: StoredGrid, withLayout: boolean) => {
     if (withLayout) {
@@ -173,7 +179,11 @@ export function createStorageSync(
       return;
     }
     if (part) {
+      if (!hasChanged(part)) {
+        return;
+      }
       changed.add(part);
+      seen = readStoreLayout(stores);
     }
     if (!loaded) {
       return;

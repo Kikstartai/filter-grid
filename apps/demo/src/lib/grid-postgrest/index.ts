@@ -8,15 +8,12 @@ export {
   type PostgrestResponse,
 } from "./data-api-client";
 export {
-  dataApiCount,
-  dataApiGroups,
-  dataApiLaneCounts,
   dataApiLanes,
   dataApiOptions,
-  dataApiPaginate,
   dataApiRow,
-  dataApiTotals,
-  dataApiTransitions,
+  dataApiRows,
+  type DataApiLanes,
+  type DataApiTransitions,
 } from "./data-api-reads";
 export { dataApiMoveRows, dataApiSaveEdits } from "./data-api-writes";
 export {

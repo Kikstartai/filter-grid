@@ -38,19 +38,19 @@ export function isLookupField(
 // A search box with nothing to search has no place: without an options function a field with no values of its own is no filter, in the bar, Add filter or a header.
 export function isFilterOffered(
   field: BaseFieldDef,
-  features: Pick<GridFeatures, "options">,
+  features: Pick<GridFeatures, "getOptions">,
   filter?: GridFilter,
 ): boolean {
   const own = filter ? resolveFilterField(field, filter) : field;
   return (
     !isLookupField(own, filter?.control) ||
-    features.options ||
+    features.getOptions ||
     hasFixedValues(own)
   );
 }
 
 export interface FilterSource {
-  features: Pick<GridFeatures, "options">;
+  features: Pick<GridFeatures, "getOptions">;
   capabilities: DataSourceCapabilities;
 }
 

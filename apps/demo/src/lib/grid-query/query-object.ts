@@ -25,6 +25,7 @@ import {
   type GridValue,
   type LaneCount,
   type LanePage,
+  type LanesAnswer,
   type OptionSearch,
   type PageResult,
   type QueryState,
@@ -162,11 +163,10 @@ function readLaneWhere(
   def: BaseGridDef,
   query: QueryState,
   lanes: string[],
-  feature: "laneCounts" | "laneRows",
 ): LaneWhere {
   const lane = def.laneField;
   if (lane === undefined || !getField(def, lane)) {
-    throw new SourceError("unsupported", { feature });
+    throw new SourceError("unsupported", { feature: "getLanes" });
   }
   const asked = [...new Set(lanes)];
   return {
@@ -192,7 +192,7 @@ export function buildLaneCountsQuery(
   query: QueryState,
   lanes: string[],
 ): LaneCountsQuery {
-  return readLaneWhere(def, query, lanes, "laneCounts");
+  return readLaneWhere(def, query, lanes);
 }
 
 // Every lane's first page is read in one request, each lane ordered and cut as its own rows query would be.
@@ -203,7 +203,7 @@ export function buildLaneRowsQuery(
   limit: number,
 ): LaneRowsQuery {
   return {
-    ...readLaneWhere(def, query, lanes, "laneRows"),
+    ...readLaneWhere(def, query, lanes),
     order: listOrderTerms(def, query),
     limit: clampPageLimit(limit),
   };
@@ -220,6 +220,28 @@ export function toLanePages(
     lane,
     ...toPageResult(def, query, laneRows, fetched.get(lane) ?? []),
   }));
+}
+
+// One lanes answer from a lane read, a count read and the transitions, each only when asked for: every lane asked for appears, with no rows when none were read.
+export function toLanesAnswer(
+  lanes: string[],
+  pages: LanePage[],
+  counts: LaneCount[] | null,
+  transitions: [string, string][] | null,
+): LanesAnswer {
+  return {
+    lanes: lanes.map((lane) => {
+      const page = pages.find((item) => item.lane === lane);
+      const count = counts?.find((item) => item.lane === lane)?.count;
+      return {
+        lane,
+        rows: page?.rows ?? [],
+        nextCursor: page?.nextCursor ?? null,
+        ...(count === undefined ? {} : { count }),
+      };
+    }),
+    ...(transitions === null ? {} : { transitions }),
+  };
 }
 
 // A source answers every lane asked for, a lane with no rows as zero.

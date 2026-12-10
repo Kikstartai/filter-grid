@@ -36,8 +36,8 @@ describe("the label store", () => {
   test("twenty selected values make one option request per field, and a known label is not asked again", async () => {
     const calls: [string, OptionSearch][] = [];
     const source = createGridSource(DEF, {
-      rows: async () => ({ rows: [], nextCursor: null }),
-      options: async (field, search) => {
+      getRows: async () => ({ rows: [], nextCursor: null }),
+      getOptions: async (field, search) => {
         calls.push([field, search]);
         return (search.values ?? []).map((value) => ({
           value,

@@ -23,21 +23,15 @@ import {
   type PostgrestClient,
   type PostgrestResponse,
 } from "../src/lib/grid-postgrest";
-import type { GridPagination } from "../src/lib/grid-query";
 import {
   printEditFunctionSql,
   printMoveFunctionSql,
-  sqlCount,
-  sqlGroups,
-  sqlLaneCounts,
   sqlLanes,
   sqlMoveRows,
   sqlOptions,
-  sqlPaginate,
   sqlRow,
+  sqlRows,
   sqlSaveEdits,
-  sqlTotals,
-  sqlTransitions,
   type SqlExecutor,
   type SqlGridDef,
 } from "../src/lib/grid-sql";
@@ -69,16 +63,7 @@ const TRANSITION_COLUMNS = {
   to: "to_status",
 };
 
-const PAGINATION: GridPagination = {
-  grid: CONFORMANCE_DEF,
-  relation: RELATION,
-  transitions: TRANSITION_COLUMNS,
-};
-
-const GROUP_PAGINATION: GridPagination = {
-  grid: CONFORMANCE_GROUP_DEF,
-  relation: GROUP_RELATION,
-};
+const LANES = { transitions: TRANSITION_COLUMNS };
 
 let pool: Pool;
 let execute: SqlExecutor;
@@ -168,25 +153,27 @@ beforeAll(async () => {
     }),
   );
   const functions: GridFunctions = {
-    rows: (request, signal) =>
-      sqlPaginate(execute, PAGINATION, request, signal),
-    row: (key, signal) => sqlRow(execute, PAGINATION, key, signal),
-    count: (query, signal) => sqlCount(execute, PAGINATION, query, signal),
-    laneCounts: (request, signal) =>
-      sqlLaneCounts(execute, PAGINATION, request, signal),
-    laneRows: (request, signal) =>
-      sqlLanes(execute, PAGINATION, request, signal),
-    totals: (query, signal) => sqlTotals(execute, PAGINATION, query, signal),
-    options: (field, search, signal) =>
-      sqlOptions(execute, PAGINATION, field, search, signal),
-    groups: (query, signal) => sqlGroups(execute, PAGINATION, query, signal),
+    getRows: (request, signal) =>
+      sqlRows(execute, RELATION, CONFORMANCE_DEF, request, signal),
+    getRow: (key, signal) =>
+      sqlRow(execute, RELATION, CONFORMANCE_DEF, key, signal),
+    getLanes: (request, signal) =>
+      sqlLanes(execute, RELATION, CONFORMANCE_DEF, LANES, request, signal),
+    getOptions: (field, search, signal) =>
+      sqlOptions(execute, RELATION, CONFORMANCE_DEF, {}, field, search, signal),
     saveEdits: (edits) =>
-      sqlSaveEdits(execute, PAGINATION, edits, {
+      sqlSaveEdits(execute, RELATION, CONFORMANCE_DEF, edits, {
         fields: CONFORMANCE_EDITABLE,
+        transitions: TRANSITION_COLUMNS,
       }),
-    changeLane: (writes) => sqlMoveRows(execute, PAGINATION, writes),
-    transitions: (signal) => sqlTransitions(execute, PAGINATION, signal),
-    reorderRow: (writes) => sqlMoveRows(execute, PAGINATION, writes),
+    changeLane: (writes) =>
+      sqlMoveRows(execute, RELATION, CONFORMANCE_DEF, writes, {
+        transitions: TRANSITION_COLUMNS,
+      }),
+    reorderRow: (writes) =>
+      sqlMoveRows(execute, RELATION, CONFORMANCE_DEF, writes, {
+        transitions: TRANSITION_COLUMNS,
+      }),
   };
   source = createGridSource(DEF, functions, {
     timeZone: CONFORMANCE_TIME_ZONE,
@@ -197,11 +184,11 @@ beforeAll(async () => {
     {
       ...functions,
       changeLane: (writes) =>
-        dataApiMoveRows(called, MOVE_FUNCTION, PAGINATION, writes),
+        dataApiMoveRows(called, MOVE_FUNCTION, CONFORMANCE_DEF, writes),
       reorderRow: (writes) =>
-        dataApiMoveRows(called, MOVE_FUNCTION, PAGINATION, writes),
+        dataApiMoveRows(called, MOVE_FUNCTION, CONFORMANCE_DEF, writes),
       saveEdits: (edits) =>
-        dataApiSaveEdits(called, EDIT_FUNCTION, PAGINATION, edits),
+        dataApiSaveEdits(called, EDIT_FUNCTION, CONFORMANCE_DEF, edits),
     },
     { timeZone: CONFORMANCE_TIME_ZONE },
   );
@@ -210,17 +197,20 @@ beforeAll(async () => {
     relation: GROUP_RELATION,
   };
   grouped = createGridSource(groupDef, {
-    rows: (request, signal) =>
-      sqlPaginate(execute, GROUP_PAGINATION, request, signal),
-    row: (key, signal) => sqlRow(execute, GROUP_PAGINATION, key, signal),
-    count: (query, signal) =>
-      sqlCount(execute, GROUP_PAGINATION, query, signal),
-    totals: (query, signal) =>
-      sqlTotals(execute, GROUP_PAGINATION, query, signal),
-    options: (field, search, signal) =>
-      sqlOptions(execute, GROUP_PAGINATION, field, search, signal),
-    groups: (query, signal) =>
-      sqlGroups(execute, GROUP_PAGINATION, query, signal),
+    getRows: (request, signal) =>
+      sqlRows(execute, GROUP_RELATION, CONFORMANCE_GROUP_DEF, request, signal),
+    getRow: (key, signal) =>
+      sqlRow(execute, GROUP_RELATION, CONFORMANCE_GROUP_DEF, key, signal),
+    getOptions: (field, search, signal) =>
+      sqlOptions(
+        execute,
+        GROUP_RELATION,
+        CONFORMANCE_GROUP_DEF,
+        {},
+        field,
+        search,
+        signal,
+      ),
   });
 }, 60_000);
 

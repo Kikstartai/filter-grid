@@ -6,10 +6,10 @@ import {
   type Filter,
   type QueryState,
 } from "@kikstart/filter-grid";
-import { encodeCursor, type GridPagination } from "@/lib/grid-query";
+import { encodeCursor } from "@/lib/grid-query";
 
 import { TEST_DEF, offerAll, recordingExecutor } from "./sql-def.fixture";
-import { sqlTotals } from "./sql-reads";
+import { sqlRows } from "./sql-reads";
 import {
   buildCountSql,
   buildGroupSql,
@@ -118,11 +118,13 @@ describe("buildPageSql", () => {
 describe("counts and totals", () => {
   test("a grid without totals answers none and reads nothing", async () => {
     const { execute, sent } = recordingExecutor([]);
-    const bare: GridPagination = {
-      grid: { ...TEST_DEF, totalFields: undefined },
-      relation: TEST_DEF.relation,
-    };
-    expect(await sqlTotals(execute, bare, BASE)).toEqual([]);
+    const bare = { ...TEST_DEF, totalFields: undefined };
+    const answer = await sqlRows(execute, TEST_DEF.relation, bare, {
+      ...BASE,
+      limit: 0,
+      want: { totals: true },
+    });
+    expect(answer.totals).toEqual([]);
     expect(sent).toEqual([]);
   });
 });

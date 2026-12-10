@@ -24,7 +24,7 @@ function createHarness(features = true, fail = false) {
   const asked: string[] = [];
   const source = {
     ...memory,
-    features: { ...memory.features, row: features },
+    features: { ...memory.features, getRow: features },
     fetchRow: (key: string, signal: AbortSignal) => {
       asked.push(key);
       if (fail) {

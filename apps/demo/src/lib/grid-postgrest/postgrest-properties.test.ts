@@ -28,7 +28,6 @@ import {
   buildCountQuery,
   buildRowsQuery,
   escapeLike,
-  type GridPagination,
   type ReadCondition,
 } from "@/lib/grid-query";
 import { CONFORMANCE_DEF } from "@/lib/grid-conformance";
@@ -38,12 +37,11 @@ import type {
   PostgrestClient,
   PostgrestFilterBuilder,
 } from "./data-api-client";
-import { dataApiCount, dataApiPaginate } from "./data-api-reads";
+import { dataApiRows } from "./data-api-reads";
 
 const DEF = CONFORMANCE_DEF;
 const RANK = DEF.reorderField as string;
 const RELATION = "conformance";
-const CONFIG: GridPagination = { grid: DEF, relation: RELATION };
 const PAGE_SIZE = 3;
 const CAPABILITIES = listGridCapabilities(DEF);
 const signal = new AbortController().signal;
@@ -538,22 +536,33 @@ async function readTwoPages(
   rows: GridRow[],
 ): Promise<{ requests: Request[]; cursor: string | null }> {
   const { client, requests } = createRecordingClient(rows);
-  const first = await dataApiPaginate(
+  const first = await dataApiRows(
     client,
-    CONFIG,
-    { ...query, limit: PAGE_SIZE },
+    RELATION,
+    DEF,
+    { ...query, limit: PAGE_SIZE, want: {} },
     signal,
   );
   if (isProblem(first)) {
     throw new Error(first.code);
   }
-  await dataApiPaginate(
+  if (!("rows" in first)) {
+    throw new Error("expected a page of rows");
+  }
+  await dataApiRows(
     client,
-    CONFIG,
-    { ...query, cursor: first.nextCursor, limit: PAGE_SIZE },
+    RELATION,
+    DEF,
+    { ...query, cursor: first.nextCursor, limit: PAGE_SIZE, want: {} },
     signal,
   );
-  await dataApiCount(client, CONFIG, query, signal);
+  await dataApiRows(
+    client,
+    RELATION,
+    DEF,
+    { ...query, limit: 0, want: { count: true } },
+    signal,
+  );
   return { requests, cursor: first.nextCursor };
 }
 
@@ -608,10 +617,11 @@ describe("every read the PostgREST source builds for a random query", () => {
       fc.asyncProperty(arbitraryQuery, arbitraryRows, async (query, rows) => {
         const { client, requests } = createRecordingClient(rows);
         const read = Promise.resolve(
-          dataApiPaginate(
+          dataApiRows(
             client,
-            CONFIG,
-            { ...query, limit: PAGE_SIZE },
+            RELATION,
+            DEF,
+            { ...query, limit: PAGE_SIZE, want: {} },
             signal,
           ),
         );

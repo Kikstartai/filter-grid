@@ -11,8 +11,9 @@ import {
 import {
   ORDERS_EDIT_FUNCTION,
   ORDERS_EDITABLE_FIELDS,
+  ORDERS_TRANSITIONS,
 } from "../src/core/orders/orders-grid-def";
-import { ORDERS_SERVER_PAGINATION } from "../src/core/orders/orders-server-def";
+import { ORDERS_SERVER_DEF } from "../src/core/orders/orders-server-def";
 
 const SLOW = 60_000;
 const UNKNOWN = "00000000-0000-7000-8000-000000000000";
@@ -128,9 +129,13 @@ describe("the orders' edit function", () => {
               await readAnswer(async () =>
                 sqlSaveEdits(
                   execute,
-                  ORDERS_SERVER_PAGINATION,
+                  ORDERS_SERVER_DEF.relation,
+                  ORDERS_SERVER_DEF,
                   edits as CellEdit[],
-                  { fields: ORDERS_EDITABLE_FIELDS },
+                  {
+                    fields: ORDERS_EDITABLE_FIELDS,
+                    transitions: ORDERS_TRANSITIONS,
+                  },
                 ),
               ),
             ),

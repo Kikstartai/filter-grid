@@ -12,7 +12,7 @@ import { createRowChangeActions } from "./row-changes.ts";
 import { createRowStore } from "./row-store.ts";
 import { createSelectionStore } from "./selection.ts";
 import { createStore } from "./store.ts";
-import { createCountStore, createTotalStore } from "./summary-stores.ts";
+import { createSummaryStores } from "./summary-stores.ts";
 
 const DEF: BaseGridDef = {
   id: "changes",
@@ -52,53 +52,30 @@ function listRows(): GridRow[] {
   }));
 }
 
-type Recorded =
-  | "rows"
-  | "count"
-  | "totals"
-  | "groups"
-  | "laneRows"
-  | "laneCounts";
+type Recorded = "rows" | "summaries" | "groups" | "lanes";
 
 type Calls = Record<Recorded, number>;
 
 function listNoCalls(): Calls {
-  return {
-    rows: 0,
-    count: 0,
-    totals: 0,
-    groups: 0,
-    laneRows: 0,
-    laneCounts: 0,
-  };
+  return { rows: 0, summaries: 0, groups: 0, lanes: 0 };
 }
 
 function record(memory: MemoryFunctions, calls: Calls): GridFunctions {
   return {
     ...memory,
-    rows: async (...args) => {
-      calls.rows += 1;
-      return memory.rows(...args);
+    getRows: async (request, signal) => {
+      if (request.group.length > 0) {
+        calls.groups += 1;
+      } else if (request.limit === 0) {
+        calls.summaries += 1;
+      } else {
+        calls.rows += 1;
+      }
+      return memory.getRows(request, signal);
     },
-    count: async (...args) => {
-      calls.count += 1;
-      return memory.count(...args);
-    },
-    totals: async (...args) => {
-      calls.totals += 1;
-      return memory.totals(...args);
-    },
-    groups: async (...args) => {
-      calls.groups += 1;
-      return memory.groups(...args);
-    },
-    laneRows: async (...args) => {
-      calls.laneRows += 1;
-      return memory.laneRows(...args);
-    },
-    laneCounts: async (...args) => {
-      calls.laneCounts += 1;
-      return memory.laneCounts(...args);
+    getLanes: async (request, signal) => {
+      calls.lanes += 1;
+      return memory.getLanes(request, signal);
     },
   };
 }
@@ -128,12 +105,10 @@ async function mount(holdsAllRows: boolean, reader: Reader = "rows") {
     "table",
   );
   const rows = createRowStore(query, source, 50);
-  const after = holdsAllRows ? undefined : rows.settled;
   const stores = {
     query,
     rows,
-    count: createCountStore(query, source, after),
-    total: createTotalStore(query, source, after),
+    ...createSummaryStores(query, source, holdsAllRows ? null : rows),
     selection: createSelectionStore(),
     board: createStore<BoardStore | null>(null),
     groups: createStore<GroupStore | null>(null),
@@ -165,18 +140,18 @@ async function mount(holdsAllRows: boolean, reader: Reader = "rows") {
 
 const names = (rows: GridRow[]) => rows.map((row) => row.name);
 
-const SUMMARIES_ONLY: Calls = {
-  ...listNoCalls(),
-  count: 1,
-  totals: 1,
-};
+const SUMMARIES_ONLY: Calls = { ...listNoCalls(), summaries: 1 };
 
 for (const [path, holdsAllRows] of [
   ["the memory source", true],
   ["a recording server source", false],
 ] as const) {
   describe(`outside row changes over ${path}`, () => {
-    test("refresh reads the first page and the summaries again, once each, and shows a row created elsewhere", async () => {
+    const refreshed: Calls = holdsAllRows
+      ? { ...SUMMARIES_ONLY, rows: 1 }
+      : { ...listNoCalls(), rows: 1 };
+
+    test("refresh reads the first page and the summaries again, in one request on a server and once each in memory, and shows a row created elsewhere", async () => {
       const { memory, calls, actions, stores } = await mount(holdsAllRows);
       await memory.writeRows([
         { id: "e", name: "e", status: "open", points: 5 },
@@ -191,7 +166,7 @@ for (const [path, holdsAllRows] of [
         "e",
       ]);
       expect(stores.count.getState().result).toBe(5);
-      expect(calls).toEqual({ ...SUMMARIES_ONLY, rows: 1 });
+      expect(calls).toEqual(refreshed);
     });
 
     test("patchRows replaces the held rows in place by key and reads only the summaries", async () => {
@@ -257,7 +232,7 @@ for (const [path, holdsAllRows] of [
       expect(names(stores.rows.getState().rows)).toEqual(["a", "b", "c", "d"]);
       stores.query.setEdit(false);
       await flush();
-      expect(calls).toEqual({ ...SUMMARIES_ONLY, rows: 1 });
+      expect(calls).toEqual(refreshed);
       expect(
         stores.rows.getState().rows.map((row) => [row.name, row.points]),
       ).toEqual([
@@ -307,11 +282,7 @@ for (const [path, holdsAllRows] of [
           actions.removeRows(["a"]);
         }
         await flush();
-        expect(calls).toEqual({
-          ...SUMMARIES_ONLY,
-          laneRows: 1,
-          laneCounts: 1,
-        });
+        expect(calls).toEqual({ ...SUMMARIES_ONLY, lanes: 1 });
         const lanes = stores.board.get()?.getState().lanes;
         expect(names(lanes?.get("open")?.rows ?? [])).toEqual(["c"]);
       }

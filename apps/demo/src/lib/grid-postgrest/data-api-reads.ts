@@ -1,6 +1,5 @@
 import {
   getField,
-  SourceError,
   toDecimal,
   toGroupsResult,
   toSumNumbers,
@@ -10,14 +9,18 @@ import {
   type GridRow,
   type GroupBucket,
   type GroupsResult,
+  type BaseGridDef,
   type LaneCount,
-  type LaneCountsInput,
   type LanePage,
-  type LaneRowsInput,
+  type LanesAnswer,
+  type LanesRequest,
   type OptionSearch,
   type PageResult,
   type QueryState,
-  type RowsInput,
+  type RowsAnswer,
+  type RowsRequest,
+  type RowsWant,
+  type Summary,
   type TotalResult,
 } from "@kikstart/filter-grid";
 import {
@@ -34,9 +37,9 @@ import {
   toLaneCounts,
   toLanePages,
   toPageResult,
+  toLanesAnswer,
   toTotalResults,
   type BucketKey,
-  type GridPagination,
 } from "@/lib/grid-query";
 
 import { runRead, type PostgrestClient } from "./data-api-client";
@@ -52,6 +55,8 @@ import {
   printRowsRead,
   printTotalsRead,
   sumAlias,
+  type PostgrestLanes,
+  type PostgrestLookup,
 } from "./postgrest";
 
 type AggregateRow = Record<string, string | number | boolean | null | string[]>;
@@ -85,50 +90,48 @@ function toBucket(key: BucketKey, sums: string[], row: AggregateRow): Bucket {
   };
 }
 
-export async function dataApiPaginate(
+export interface DataApiTransitions {
+  relation: string;
+  from: string;
+  to: string;
+}
+
+export interface DataApiLanes extends PostgrestLanes {
+  transitions?: DataApiTransitions;
+}
+
+async function readPage(
   dataApi: PostgrestClient,
-  config: GridPagination,
-  { limit, ...query }: RowsInput,
+  table: string,
+  def: BaseGridDef,
+  query: QueryState,
+  limit: number,
   signal: AbortSignal,
 ): Promise<PageResult> {
-  const def = config.grid;
+  if (limit === 0) {
+    return { rows: [], nextCursor: null };
+  }
   const asked = buildRowsQuery(def, query, limit);
   const response = await runRead<GridRow[]>(
     dataApi,
-    config.relation,
+    table,
     printRowsRead(def, asked),
     signal,
   );
   return toPageResult(def, query, asked, response.data ?? []);
 }
 
-export async function dataApiRow(
-  dataApi: PostgrestClient,
-  config: GridPagination,
-  key: string,
-  signal: AbortSignal,
-): Promise<GridRow | null> {
-  const def = config.grid;
-  const response = await runRead<GridRow[]>(
-    dataApi,
-    config.relation,
-    printRowRead(def, buildRowQuery(def, key)),
-    signal,
-  );
-  return response.data?.[0] ?? null;
-}
-
 // A planned estimate can be far from the true count, so the count is exact; the statement timeout bounds it.
-export async function dataApiCount(
+async function readCount(
   dataApi: PostgrestClient,
-  config: GridPagination,
+  table: string,
+  def: BaseGridDef,
   query: QueryState,
   signal: AbortSignal,
 ): Promise<number> {
-  const def = config.grid;
   const response = await runRead(
     dataApi,
-    config.relation,
+    table,
     printCountRead(def, buildCountQuery(def, query)),
     signal,
     "exact",
@@ -136,17 +139,17 @@ export async function dataApiCount(
   return response.count ?? 0;
 }
 
-export async function dataApiTotals(
+async function readTotals(
   dataApi: PostgrestClient,
-  config: GridPagination,
+  table: string,
+  def: BaseGridDef,
   query: QueryState,
   signal: AbortSignal,
 ): Promise<TotalResult[]> {
-  const def = config.grid;
   const totalled = buildTotalsQuery(def, query);
   const response = await runRead<AggregateRow[]>(
     dataApi,
-    config.relation,
+    table,
     printTotalsRead(def, totalled),
     signal,
   );
@@ -158,27 +161,45 @@ export async function dataApiTotals(
   );
 }
 
-// PostgREST cannot group nulls with empty text, so the blank bucket is a second read beside the grouped one.
-export async function dataApiGroups(
+async function readSummary(
   dataApi: PostgrestClient,
-  config: GridPagination,
+  table: string,
+  def: BaseGridDef,
+  query: QueryState,
+  want: RowsWant,
+  signal: AbortSignal,
+): Promise<Summary> {
+  const [count, totals] = await Promise.all([
+    want.count ? readCount(dataApi, table, def, query, signal) : undefined,
+    want.totals ? readTotals(dataApi, table, def, query, signal) : undefined,
+  ]);
+  return {
+    ...(count === undefined ? {} : { count }),
+    ...(totals === undefined ? {} : { totals }),
+  };
+}
+
+// PostgREST cannot group nulls with empty text, so the blank bucket is a second read beside the grouped one.
+async function readGroups(
+  dataApi: PostgrestClient,
+  table: string,
+  def: BaseGridDef,
   query: QueryState,
   signal: AbortSignal,
 ): Promise<GroupsResult> {
-  const def = config.grid;
   const grouped = buildGroupsQuery(def, query);
   const field = getField(def, grouped.by.field);
   const [present, blank] = await Promise.all([
     runRead<AggregateRow[]>(
       dataApi,
-      config.relation,
+      table,
       printGroupRead(def, grouped),
       signal,
     ),
     grouped.by.emptyIsBlank || field?.nullable
       ? runRead<AggregateRow[]>(
           dataApi,
-          config.relation,
+          table,
           printBlankGroupRead(def, grouped),
           signal,
         )
@@ -200,17 +221,51 @@ export async function dataApiGroups(
   );
 }
 
-export async function dataApiLaneCounts(
+// The rows or the group level the request asks for, and beside it, in parallel, the count and totals it wants.
+export async function dataApiRows(
   dataApi: PostgrestClient,
-  config: GridPagination,
-  { lanes, ...query }: LaneCountsInput,
+  table: string,
+  def: BaseGridDef,
+  { limit, want, ...query }: RowsRequest,
+  signal: AbortSignal,
+): Promise<RowsAnswer> {
+  const [answer, summary] = await Promise.all([
+    query.group.length > 0
+      ? readGroups(dataApi, table, def, query, signal)
+      : readPage(dataApi, table, def, query, limit, signal),
+    readSummary(dataApi, table, def, query, want, signal),
+  ]);
+  return { ...answer, ...summary };
+}
+
+export async function dataApiRow(
+  dataApi: PostgrestClient,
+  table: string,
+  def: BaseGridDef,
+  key: string,
+  signal: AbortSignal,
+): Promise<GridRow | null> {
+  const response = await runRead<GridRow[]>(
+    dataApi,
+    table,
+    printRowRead(def, buildRowQuery(def, key)),
+    signal,
+  );
+  return response.data?.[0] ?? null;
+}
+
+async function readLaneCounts(
+  dataApi: PostgrestClient,
+  table: string,
+  def: BaseGridDef,
+  query: QueryState,
+  lanes: string[],
   signal: AbortSignal,
 ): Promise<LaneCount[]> {
-  const def = config.grid;
   const counted = buildLaneCountsQuery(def, query, lanes);
   const response = await runRead<AggregateRow[]>(
     dataApi,
-    config.relation,
+    table,
     printLaneCountsRead(def, counted),
     signal,
   );
@@ -222,21 +277,21 @@ export async function dataApiLaneCounts(
   );
 }
 
-export async function dataApiLanes(
+async function readLaneRows(
   dataApi: PostgrestClient,
-  config: GridPagination,
-  { lanes, limit, ...query }: LaneRowsInput,
+  table: string,
+  def: BaseGridDef,
+  lanes: DataApiLanes,
+  query: QueryState,
+  asked: string[],
+  limit: number,
   signal: AbortSignal,
 ): Promise<LanePage[]> {
-  if (!config.lanes) {
-    throw new SourceError("unsupported", { feature: "laneRows" });
-  }
-  const def = config.grid;
-  const paged = buildLaneRowsQuery(def, query, lanes, limit);
+  const paged = buildLaneRowsQuery(def, query, asked, limit);
   const response = await runRead<LaneRowsRow[]>(
     dataApi,
-    config.relation,
-    printLaneRowsRead(def, paged, config.lanes, config.relation),
+    table,
+    printLaneRowsRead(def, paged, lanes, table),
     signal,
   );
   return toLanePages(
@@ -249,41 +304,11 @@ export async function dataApiLanes(
   );
 }
 
-export async function dataApiOptions(
+async function readTransitions(
   dataApi: PostgrestClient,
-  config: GridPagination,
-  field: string,
-  search: OptionSearch,
-  signal: AbortSignal,
-): Promise<FieldOption[]> {
-  const def = config.grid;
-  const asked = buildOptionsQuery(def, field, search);
-  if (asked.fixed) {
-    return selectOptions(asked, asked.fixed);
-  }
-  const lookups = config.lookups ?? {};
-  const lookup = Object.hasOwn(lookups, field) ? lookups[field] : null;
-  const response = await runRead<GridRow[]>(
-    dataApi,
-    config.relation,
-    printOptionsRead(def, asked, lookup),
-    signal,
-  );
-  return (response.data ?? []).map((row) => ({
-    value: String(row.value),
-    label: String(row.label ?? row.value),
-  }));
-}
-
-export async function dataApiTransitions(
-  dataApi: PostgrestClient,
-  config: GridPagination,
+  transitions: DataApiTransitions,
   signal: AbortSignal,
 ): Promise<[string, string][]> {
-  const { transitions } = config;
-  if (!transitions) {
-    throw new SourceError("unsupported", { feature: "transitions" });
-  }
   const response = await runRead<GridRow[]>(
     dataApi,
     transitions.relation,
@@ -299,4 +324,53 @@ export async function dataApiTransitions(
     String(row[transitions.from]),
     String(row[transitions.to]),
   ]);
+}
+
+// Every lane's first page is one read with the grid embedded under the lane relation; the counts and the transitions, when asked, are read beside it.
+export async function dataApiLanes(
+  dataApi: PostgrestClient,
+  table: string,
+  def: BaseGridDef,
+  lanes: DataApiLanes,
+  { lanes: asked, limit, want, ...query }: LanesRequest,
+  signal: AbortSignal,
+): Promise<LanesAnswer> {
+  const [pages, counts, transitions] = await Promise.all([
+    limit === 0
+      ? []
+      : readLaneRows(dataApi, table, def, lanes, query, asked, limit, signal),
+    want.counts
+      ? readLaneCounts(dataApi, table, def, query, asked, signal)
+      : null,
+    want.transitions && lanes.transitions
+      ? readTransitions(dataApi, lanes.transitions, signal)
+      : null,
+  ]);
+  return toLanesAnswer(asked, pages, counts, transitions);
+}
+
+export async function dataApiOptions(
+  dataApi: PostgrestClient,
+  table: string,
+  def: BaseGridDef,
+  lookups: Record<string, PostgrestLookup>,
+  field: string,
+  search: OptionSearch,
+  signal: AbortSignal,
+): Promise<FieldOption[]> {
+  const asked = buildOptionsQuery(def, field, search);
+  if (asked.fixed) {
+    return selectOptions(asked, asked.fixed);
+  }
+  const lookup = Object.hasOwn(lookups, field) ? lookups[field] : null;
+  const response = await runRead<GridRow[]>(
+    dataApi,
+    table,
+    printOptionsRead(def, asked, lookup),
+    signal,
+  );
+  return (response.data ?? []).map((row) => ({
+    value: String(row.value),
+    label: String(row.label ?? row.value),
+  }));
 }

@@ -39,11 +39,11 @@ export function useEditingSource(): MemoryFunctions {
 export async function changeFirstTitle(
   source: MemoryFunctions,
 ): Promise<string> {
-  const page = await source.rows(
-    { ...defaultQuery(EDITING_GRID_DEF), limit: 1 },
+  const page = await source.getRows(
+    { ...defaultQuery(EDITING_GRID_DEF), limit: 1, want: {} },
     new AbortController().signal,
   );
-  const [row] = page.rows;
+  const [row] = "rows" in page ? page.rows : [];
   const title = `${String(row.title)} (changed elsewhere)`;
   await source.saveEdits([
     { id: String(row.id), field: "title", value: title, expected: row.title },
@@ -59,15 +59,17 @@ export interface TaskDraft {
 }
 
 async function readNextNumber(source: MemoryFunctions): Promise<number> {
-  const page = await source.rows(
+  const page = await source.getRows(
     {
       ...defaultQuery(EDITING_GRID_DEF),
       sort: [{ field: "number", direction: "desc" }],
       limit: 1,
+      want: {},
     },
     new AbortController().signal,
   );
-  return Number(page.rows[0]?.number ?? 0) + 1;
+  const [last] = "rows" in page ? page.rows : [];
+  return Number(last?.number ?? 0) + 1;
 }
 
 export async function writeTask(

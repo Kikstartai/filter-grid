@@ -4,7 +4,7 @@ import { Client, type Pool } from "pg";
 import { defaultQuery } from "@kikstart/filter-grid";
 import { QUERY_CANCELED } from "../src/lib/grid-query";
 import {
-  sqlPaginate,
+  sqlRows,
   type SqlExecutor,
   type SqlGridDef,
 } from "../src/lib/grid-sql";
@@ -142,13 +142,12 @@ const SLEEPY_DEF: SqlGridDef = {
   defaultSort: [{ field: "id", direction: "asc" }],
 };
 
-const SLEEPY_PAGINATION = { grid: SLEEPY_DEF, relation: SLEEPY_DEF.relation };
-
 function readSleepy(execute: SqlExecutor, signal: AbortSignal) {
-  return sqlPaginate(
+  return sqlRows(
     execute,
-    SLEEPY_PAGINATION,
-    { ...defaultQuery(SLEEPY_DEF), limit: 10 },
+    SLEEPY_DEF.relation,
+    SLEEPY_DEF,
+    { ...defaultQuery(SLEEPY_DEF), limit: 10, want: {} },
     signal,
   );
 }

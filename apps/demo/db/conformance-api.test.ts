@@ -13,15 +13,11 @@ import {
   runConformanceCase,
 } from "../src/lib/grid-conformance";
 import {
-  dataApiCount,
-  dataApiGroups,
-  dataApiLaneCounts,
+  dataApiLanes,
   dataApiOptions,
-  dataApiPaginate,
   dataApiRow,
-  dataApiTotals,
+  dataApiRows,
 } from "../src/lib/grid-postgrest";
-import type { GridPagination } from "../src/lib/grid-query";
 
 import { createDataApiClient } from "../src/lib/data-api";
 import { signAnonymousToken } from "../src/lib/data-api-token";
@@ -31,15 +27,9 @@ import {
   listConformanceInserts,
 } from "./conformance-rows";
 
-const PAGINATION: GridPagination = {
-  grid: CONFORMANCE_DEF,
-  relation: "conformance_rows",
-};
-
-const GROUP_PAGINATION: GridPagination = {
-  grid: CONFORMANCE_GROUP_DEF,
-  relation: "conformance_group_rows",
-};
+const RELATION = "conformance_rows";
+const GROUP_RELATION = "conformance_group_rows";
+const LANE_COUNTS_ONLY = { relation: "", value: "" };
 
 let pool: Pool;
 let source: DataSource;
@@ -66,36 +56,60 @@ beforeAll(async () => {
   source = createGridSource(
     CONFORMANCE_DEF,
     {
-      rows: (request, signal) =>
-        dataApiPaginate(dataApi, PAGINATION, request, signal),
-      row: (key, signal) => dataApiRow(dataApi, PAGINATION, key, signal),
-      options: (field, search, signal) =>
-        dataApiOptions(dataApi, PAGINATION, field, search, signal),
-      count: (query, signal) =>
-        dataApiCount(dataApi, PAGINATION, query, signal),
-      laneCounts: (request, signal) =>
-        dataApiLaneCounts(dataApi, PAGINATION, request, signal),
-      totals: (query, signal) =>
-        dataApiTotals(dataApi, PAGINATION, query, signal),
-      groups: (query, signal) =>
-        dataApiGroups(dataApi, PAGINATION, query, signal),
+      getRows: (request, signal) =>
+        dataApiRows(dataApi, RELATION, CONFORMANCE_DEF, request, signal),
+      getRow: (key, signal) =>
+        dataApiRow(dataApi, RELATION, CONFORMANCE_DEF, key, signal),
+      getOptions: (field, search, signal) =>
+        dataApiOptions(
+          dataApi,
+          RELATION,
+          CONFORMANCE_DEF,
+          {},
+          field,
+          search,
+          signal,
+        ),
+      getLanes: (request, signal) =>
+        dataApiLanes(
+          dataApi,
+          RELATION,
+          CONFORMANCE_DEF,
+          LANE_COUNTS_ONLY,
+          request,
+          signal,
+        ),
     },
     { timeZone: CONFORMANCE_TIME_ZONE },
   );
   const groupDataApi = createDataApiClient(token);
   grouped = createGridSource(CONFORMANCE_GROUP_DEF, {
-    rows: (request, signal) =>
-      dataApiPaginate(groupDataApi, GROUP_PAGINATION, request, signal),
-    row: (key, signal) =>
-      dataApiRow(groupDataApi, GROUP_PAGINATION, key, signal),
-    options: (field, search, signal) =>
-      dataApiOptions(groupDataApi, GROUP_PAGINATION, field, search, signal),
-    count: (query, signal) =>
-      dataApiCount(groupDataApi, GROUP_PAGINATION, query, signal),
-    totals: (query, signal) =>
-      dataApiTotals(groupDataApi, GROUP_PAGINATION, query, signal),
-    groups: (query, signal) =>
-      dataApiGroups(groupDataApi, GROUP_PAGINATION, query, signal),
+    getRows: (request, signal) =>
+      dataApiRows(
+        groupDataApi,
+        GROUP_RELATION,
+        CONFORMANCE_GROUP_DEF,
+        request,
+        signal,
+      ),
+    getRow: (key, signal) =>
+      dataApiRow(
+        groupDataApi,
+        GROUP_RELATION,
+        CONFORMANCE_GROUP_DEF,
+        key,
+        signal,
+      ),
+    getOptions: (field, search, signal) =>
+      dataApiOptions(
+        groupDataApi,
+        GROUP_RELATION,
+        CONFORMANCE_GROUP_DEF,
+        {},
+        field,
+        search,
+        signal,
+      ),
   });
 });
 

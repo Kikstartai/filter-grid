@@ -11,14 +11,12 @@ import {
   validateUserQuery,
 } from "@kikstart/filter-grid";
 import { PAGE_LIMIT_MAX } from "@/lib/grid-query";
-import { sqlPaginate, type SqlExecutor } from "@/lib/grid-sql";
+import { sqlRows, type SqlExecutor } from "@/lib/grid-sql";
 
 import { answerGridProblem } from "@/lib/grid-route";
 
-import {
-  ORDERS_SERVER_DEF,
-  ORDERS_SERVER_PAGINATION,
-} from "./orders-server-def";
+import { ORDERS_GRID_DEF } from "./orders-grid-def";
+import { ORDERS_SERVER_DEF } from "./orders-server-def";
 
 export const ORDERS_EXPORT_LIMIT = PAGE_LIMIT_MAX;
 
@@ -42,12 +40,16 @@ async function exportOrdersCsv(
     throw new SourceError("unknown_field", { field: stray ?? "columns" });
   }
   const fields = listExportFields(ORDERS_SERVER_DEF, columns);
-  const page = await sqlPaginate(
+  const page = await sqlRows(
     execute,
-    ORDERS_SERVER_PAGINATION,
-    { ...query, cursor: null, limit: ORDERS_EXPORT_LIMIT },
+    ORDERS_SERVER_DEF.relation,
+    ORDERS_GRID_DEF,
+    { ...query, group: [], cursor: null, limit: ORDERS_EXPORT_LIMIT, want: {} },
     signal,
   );
+  if (!("rows" in page)) {
+    throw new Error("the export reads rows, never a group level");
+  }
   if (page.nextCursor !== null) {
     throw new SourceError("export_too_large", { limit: ORDERS_EXPORT_LIMIT });
   }

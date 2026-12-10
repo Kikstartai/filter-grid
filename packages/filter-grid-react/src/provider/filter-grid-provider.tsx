@@ -3,15 +3,14 @@
 import { useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 
 import {
-  createCountStore,
   createRowStore,
+  createSummaryStores,
   createLabelStore,
   createRefusalStore,
   createSelectionStore,
   createQueryStore,
   createGridSource,
   createStore,
-  createTotalStore,
   DEFAULT_EDIT_LIMIT,
   DEFAULT_PAGE_SIZE,
   hasRequiredFilters,
@@ -174,8 +173,12 @@ function createGridStores(
     props.pageSize ?? DEFAULT_PAGE_SIZE,
     props.initialPage,
   );
-  // Only a server grid's summaries wait for the rows: in memory there is nothing to contend for, and waiting would only make them arrive late.
-  const after = source.capabilities.holdsAllRows ? undefined : rows.settled;
+  // Only a server grid's summaries ride on the first page: in memory there is nothing to contend for, and waiting would only make them arrive late.
+  const summaries = createSummaryStores(
+    query,
+    source,
+    source.capabilities.holdsAllRows ? null : rows,
+  );
   const board = createStore<BoardStore | null>(null);
   const rowPanel = createRowPanelStore(
     props.rowPanelPersistence ??
@@ -189,8 +192,7 @@ function createGridStores(
     refusal: createRefusalStore(query, rows, board),
     query,
     rows,
-    count: createCountStore(query, source, after),
-    total: createTotalStore(query, source, after),
+    ...summaries,
     label: createLabelStore(query, source),
     columns,
     floors: createStore<Record<string, number>>({}),

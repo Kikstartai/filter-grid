@@ -2,12 +2,12 @@ import {
   DEFAULT_EDIT_LIMIT,
   normalizeCellEdits,
   normalizeMoveWrites,
+  type BaseGridDef,
   type CellEdit,
   type GridRow,
   type MoveWrite,
   type SaveEditsResult,
 } from "@kikstart/filter-grid";
-import type { GridPagination } from "@/lib/grid-query";
 
 import { callFunction, type PostgrestClient } from "./data-api-client";
 
@@ -15,22 +15,22 @@ import { callFunction, type PostgrestClient } from "./data-api-client";
 export async function dataApiMoveRows(
   dataApi: PostgrestClient,
   fn: string,
-  config: GridPagination,
+  def: BaseGridDef,
   writes: MoveWrite[],
 ): Promise<GridRow[]> {
   return callFunction<GridRow[]>(dataApi, fn, {
-    writes: normalizeMoveWrites(config.grid, writes),
+    writes: normalizeMoveWrites(def, writes),
   });
 }
 
 export async function dataApiSaveEdits(
   dataApi: PostgrestClient,
   fn: string,
-  config: GridPagination,
+  def: BaseGridDef,
   given: CellEdit[],
   editLimit = DEFAULT_EDIT_LIMIT,
 ): Promise<SaveEditsResult> {
-  const edits = normalizeCellEdits(config.grid, given, { editLimit });
+  const edits = normalizeCellEdits(def, given, { editLimit });
   if (edits.length === 0) {
     return { saved: true, rows: [] };
   }

@@ -674,13 +674,13 @@ describe("a scope", () => {
           await record(query);
           return { rows: [], nextCursor: null };
         },
-        fetchCount: async (query) => {
+        fetchSummary: async (query) => {
           await record(query);
-          return 0;
+          return { count: 0, totals: [] };
         },
-        fetchTotals: async (query) => {
+        fetchLanes: async (query) => {
           await record(query);
-          return [];
+          return { lanes: [] };
         },
         fetchGroups: async (query) => {
           await record(query);
@@ -693,8 +693,8 @@ describe("a scope", () => {
     const own = list("starred", "in", ["true"]);
     const user: QueryState = { ...BASE, filters: [own] };
     await source.fetchPage(user, 10, signal);
-    await source.fetchCount(user, signal);
-    await source.fetchTotals(user, signal);
+    await source.fetchSummary(user, { count: true, totals: true }, signal);
+    await source.fetchLanes(user, ["open"], 0, { counts: true }, signal);
     await source.fetchGroups(user, signal);
     expect(seen).toHaveLength(4);
     for (const query of seen) {

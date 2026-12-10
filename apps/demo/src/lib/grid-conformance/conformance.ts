@@ -1320,14 +1320,15 @@ async function listLaneRows(
 ): Promise<ConformanceLane[]> {
   const lane = CONFORMANCE_DEF.laneField as string;
   const others = query.filters.filter((filter) => filter.field !== lane);
-  const pages = await source.fetchLaneRows(
+  const answered = await source.fetchLanes(
     query,
     asked.lanes.map((item) => item.lane),
     asked.limit,
+    {},
     signal,
   );
   return Promise.all(
-    pages.map(async (page) => ({
+    answered.lanes.map(async (page) => ({
       lane: page.lane,
       first: page.rows.map((row) => Number(row.id)),
       rest:
@@ -1382,12 +1383,18 @@ async function runRead(
     return { ids: found ? [Number(found.id)] : [] };
   }
   if (item.laneCounts) {
+    const answered = await source.fetchLanes(
+      query,
+      item.laneCounts.map((count) => count.lane),
+      0,
+      { counts: true },
+      signal,
+    );
     return {
-      laneCounts: await source.fetchLaneCounts(
-        query,
-        item.laneCounts.map((count) => count.lane),
-        signal,
-      ),
+      laneCounts: answered.lanes.map((lane) => ({
+        lane: lane.lane,
+        count: lane.count ?? 0,
+      })),
     };
   }
   if (item.laneRows) {
@@ -1401,11 +1408,12 @@ async function runRead(
       groups: result.groups.map(toConformanceGroup),
     });
   }
-  const [ids, count, totals] = await Promise.all([
+  const [ids, summary] = await Promise.all([
     listAllIds(source, query, signal),
-    source.fetchCount(query, signal),
-    source.fetchTotals(query, signal),
+    source.fetchSummary(query, { count: true, totals: true }, signal),
   ]);
+  const count = summary.count ?? 0;
+  const totals = summary.totals ?? [];
   const amount = totals.find((total) => total.field === "amount");
   const weight = totals.find((total) => total.field === "weight");
   return {

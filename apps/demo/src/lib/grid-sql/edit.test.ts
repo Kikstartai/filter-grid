@@ -7,8 +7,6 @@ import {
   type SaveEditsResult,
 } from "@kikstart/filter-grid";
 
-import type { GridPagination } from "@/lib/grid-query";
-
 import { recordingExecutor, TEST_DEF } from "./sql-def.fixture";
 import type { SqlGridDef } from "./sql-def";
 import { buildEditSql } from "./sql-edits";
@@ -19,7 +17,6 @@ import type { SqlQuery } from "./sql";
 
 const A = "018f4b5e-0000-7000-8000-000000000001";
 const DEF: SqlGridDef = { ...TEST_DEF, reorderField: "position" };
-const CONFIG: GridPagination = { grid: DEF, relation: DEF.relation };
 const EDIT: SqlEditRules = {
   fields: ["name", "note", "total", "status", "id", "position"],
 };
@@ -38,7 +35,7 @@ function save(
   edits: unknown,
   rules: SqlEditRules = EDIT,
 ): Promise<SaveEditsResult> {
-  return sqlSaveEdits(execute, CONFIG, edits as CellEdit[], rules);
+  return sqlSaveEdits(execute, DEF.relation, DEF, edits as CellEdit[], rules);
 }
 
 const WRITTEN_ROW = { id: A, name: "Hello" };
@@ -104,17 +101,19 @@ describe("saveEdits", () => {
     await expect(
       sqlMoveRows(
         execute,
-        CONFIG,
+        DEF.relation,
+        DEF,
         [{ id: A, expected: 1, rank: 1, lane: "done" }],
-        authorize,
+        { authorize },
       ),
     ).rejects.toMatchObject({ code: "not_yours" });
     await expect(
       sqlMoveRows(
         execute,
-        CONFIG,
+        DEF.relation,
+        DEF,
         [{ id: A, expected: 1, rank: 2 }],
-        authorize,
+        { authorize },
       ),
     ).rejects.toMatchObject({ code: "not_yours" });
     expect(seen).toEqual([

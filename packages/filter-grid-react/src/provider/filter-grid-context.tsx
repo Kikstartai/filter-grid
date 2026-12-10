@@ -37,6 +37,7 @@ export interface FilterGridState {
   rows: RowStore;
   count: CountStore;
   total: TotalStore;
+  invalidate: () => void;
   label: LabelStore;
   columns: ColumnStore;
   floors: Store<Record<string, number>>;

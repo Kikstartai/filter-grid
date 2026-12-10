@@ -27,16 +27,11 @@ import {
   CONFORMANCE_TIME_ZONE,
 } from "../src/lib/grid-conformance";
 import { createMemorySource } from "@kikstart/filter-grid/memory";
-import type { GridPagination } from "../src/lib/grid-query";
 import {
-  sqlCount,
-  sqlGroups,
-  sqlLaneCounts,
   sqlLanes,
   sqlOptions,
-  sqlPaginate,
   sqlRow,
-  sqlTotals,
+  sqlRows,
   type SqlExecutor,
   type SqlGridDef,
 } from "../src/lib/grid-sql";
@@ -54,10 +49,6 @@ const NUM_RUNS = Number(process.env.FC_RUNS) || 50;
 const SEED = Number(process.env.FC_SEED) || 20261207;
 
 const DEF: SqlGridDef = { ...CONFORMANCE_DEF, relation: RELATION };
-const PAGINATION: GridPagination = {
-  grid: CONFORMANCE_DEF,
-  relation: RELATION,
-};
 
 // The rows are read as the SQL source reads them, so the two sources start from the same values.
 const READ_ALL = `SELECT id::float8 AS id, name, note, status, tag, qty::float8 AS qty, amount::float8 AS amount, to_char(day, 'YYYY-MM-DD') AS day, to_char(at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS at, labels, ref, weight::float8 AS weight, rank::float8 AS rank FROM ${RELATION}`;
@@ -88,18 +79,22 @@ beforeAll(async () => {
   sql = createGridSource(
     DEF,
     {
-      rows: (request, signal) =>
-        sqlPaginate(execute, PAGINATION, request, signal),
-      row: (key, signal) => sqlRow(execute, PAGINATION, key, signal),
-      count: (query, signal) => sqlCount(execute, PAGINATION, query, signal),
-      laneCounts: (request, signal) =>
-        sqlLaneCounts(execute, PAGINATION, request, signal),
-      laneRows: (request, signal) =>
-        sqlLanes(execute, PAGINATION, request, signal),
-      totals: (query, signal) => sqlTotals(execute, PAGINATION, query, signal),
-      options: (field, search, signal) =>
-        sqlOptions(execute, PAGINATION, field, search, signal),
-      groups: (query, signal) => sqlGroups(execute, PAGINATION, query, signal),
+      getRows: (request, signal) =>
+        sqlRows(execute, RELATION, CONFORMANCE_DEF, request, signal),
+      getRow: (key, signal) =>
+        sqlRow(execute, RELATION, CONFORMANCE_DEF, key, signal),
+      getLanes: (request, signal) =>
+        sqlLanes(execute, RELATION, CONFORMANCE_DEF, {}, request, signal),
+      getOptions: (field, search, signal) =>
+        sqlOptions(
+          execute,
+          RELATION,
+          CONFORMANCE_DEF,
+          {},
+          field,
+          search,
+          signal,
+        ),
     },
     { timeZone: CONFORMANCE_TIME_ZONE },
   );
@@ -299,7 +294,7 @@ function arbitraryQuery(source: DataSource): fc.Arbitrary<QueryState> {
 
 interface Answer {
   pages: GridRow[][];
-  count: number;
+  count: number | undefined;
 }
 
 // One page, the page its cursor points to, and the count: at most three requests for each query.
@@ -318,7 +313,8 @@ async function readAnswer(
     );
     pages.push(next.rows);
   }
-  return { pages, count: await source.fetchCount(query, signal) };
+  const summary = await source.fetchSummary(query, { count: true }, signal);
+  return { pages, count: summary.count };
 }
 
 describe("the SQL source answers a random query as the memory source does", () => {

@@ -12,7 +12,7 @@ const NO_ROW: Condition = { type: "or", conditions: [] };
 // A key that cannot name a row matches none, so a hand-typed link reads as not found rather than as a refusal.
 export function buildRowQuery(def: BaseGridDef, key: string): RowQuery {
   if (getMoveKeyType(def) === null) {
-    throw new SourceError("unsupported", { feature: "row" });
+    throw new SourceError("unsupported", { feature: "getRow" });
   }
   const value = getRowKey(def, key);
   if (value === null) {

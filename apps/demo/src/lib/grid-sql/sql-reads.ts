@@ -1,20 +1,22 @@
 import {
   getField,
   isCombineOr,
-  listAllTransitions,
-  SourceError,
   toGroupsResult,
+  type BaseGridDef,
   type FieldOption,
   type GridRow,
   type GroupsResult,
   type LaneCount,
-  type LaneCountsInput,
   type LanePage,
-  type LaneRowsInput,
+  type LanesAnswer,
+  type LanesRequest,
   type OptionSearch,
   type PageResult,
   type QueryState,
-  type RowsInput,
+  type RowsAnswer,
+  type RowsRequest,
+  type RowsWant,
+  type Summary,
   type TotalResult,
 } from "@kikstart/filter-grid";
 import {
@@ -31,8 +33,8 @@ import {
   toLaneCounts,
   toLanePages,
   toPageResult,
+  toLanesAnswer,
   toTotalResults,
-  type GridPagination,
 } from "@/lib/grid-query";
 
 import {
@@ -46,10 +48,12 @@ import {
   printRowsSql,
   printTotalsSql,
   sumColumn,
+  type SqlLookup,
   type SqlQuery,
 } from "./sql";
 import type { SqlGridDef } from "./sql-def";
 import { buildTransitionsSql } from "./sql-moves";
+import type { SqlTransitions } from "./sql-write";
 
 export type SqlExecutor = <T extends object>(
   sql: SqlQuery,
@@ -63,8 +67,8 @@ interface GroupRow extends SummedRow {
   count: number;
 }
 
-export function toSqlDef(config: GridPagination): SqlGridDef {
-  return { ...config.grid, relation: config.relation };
+export function toSqlDef(table: string, def: BaseGridDef): SqlGridDef {
+  return { ...def, relation: table };
 }
 
 export async function runSql<T extends object>(
@@ -89,13 +93,20 @@ function readLabel(value: string | number | null | undefined): string | null {
   return value === undefined || value === null ? null : String(value);
 }
 
-export async function sqlPaginate(
+export interface SqlLanes {
+  transitions?: SqlTransitions;
+}
+
+async function readPage(
   execute: SqlExecutor,
-  config: GridPagination,
-  { limit, ...query }: RowsInput,
+  def: SqlGridDef,
+  query: QueryState,
+  limit: number,
   signal?: AbortSignal,
 ): Promise<PageResult> {
-  const def = toSqlDef(config);
+  if (limit === 0) {
+    return { rows: [], nextCursor: null };
+  }
   const asked = buildRowsQuery(def, query, limit);
   const rows = await runSql<GridRow>(
     execute,
@@ -105,42 +116,26 @@ export async function sqlPaginate(
   return toPageResult(def, query, asked, rows);
 }
 
-export async function sqlRow(
+async function readCount(
   execute: SqlExecutor,
-  config: GridPagination,
-  key: string,
-  signal?: AbortSignal,
-): Promise<GridRow | null> {
-  const def = toSqlDef(config);
-  const [row] = await runSql<GridRow>(
-    execute,
-    printRowSql(def, buildRowQuery(def, key)),
-    signal,
-  );
-  return row ?? null;
-}
-
-export async function sqlCount(
-  execute: SqlExecutor,
-  config: GridPagination,
+  def: SqlGridDef,
   query: QueryState,
   signal?: AbortSignal,
 ): Promise<number> {
   const [row] = await runSql<{ count: number }>(
     execute,
-    buildCountSql(toSqlDef(config), query),
+    buildCountSql(def, query),
     signal,
   );
   return Number(row.count);
 }
 
-export async function sqlTotals(
+async function readTotals(
   execute: SqlExecutor,
-  config: GridPagination,
+  def: SqlGridDef,
   query: QueryState,
   signal?: AbortSignal,
 ): Promise<TotalResult[]> {
-  const def = toSqlDef(config);
   const totalled = buildTotalsQuery(def, query);
   if (totalled.sums.length === 0) {
     return [];
@@ -157,13 +152,29 @@ export async function sqlTotals(
   );
 }
 
-export async function sqlGroups(
+async function readSummary(
   execute: SqlExecutor,
-  config: GridPagination,
+  def: SqlGridDef,
+  query: QueryState,
+  want: RowsWant,
+  signal?: AbortSignal,
+): Promise<Summary> {
+  const [count, totals] = await Promise.all([
+    want.count ? readCount(execute, def, query, signal) : undefined,
+    want.totals ? readTotals(execute, def, query, signal) : undefined,
+  ]);
+  return {
+    ...(count === undefined ? {} : { count }),
+    ...(totals === undefined ? {} : { totals }),
+  };
+}
+
+async function readGroups(
+  execute: SqlExecutor,
+  def: SqlGridDef,
   query: QueryState,
   signal?: AbortSignal,
 ): Promise<GroupsResult> {
-  const def = toSqlDef(config);
   const grouped = buildGroupsQuery(def, query);
   const rows = await runSql<GroupRow>(
     execute,
@@ -183,13 +194,47 @@ export async function sqlGroups(
   );
 }
 
-export async function sqlLaneCounts(
+// The rows or the group level the request asks for, and beside it, in parallel, the count and totals it wants.
+export async function sqlRows(
   execute: SqlExecutor,
-  config: GridPagination,
-  { lanes, ...query }: LaneCountsInput,
+  table: string,
+  given: BaseGridDef,
+  { limit, want, ...query }: RowsRequest,
+  signal?: AbortSignal,
+): Promise<RowsAnswer> {
+  const def = toSqlDef(table, given);
+  const [answer, summary] = await Promise.all([
+    query.group.length > 0
+      ? readGroups(execute, def, query, signal)
+      : readPage(execute, def, query, limit, signal),
+    readSummary(execute, def, query, want, signal),
+  ]);
+  return { ...answer, ...summary };
+}
+
+export async function sqlRow(
+  execute: SqlExecutor,
+  table: string,
+  given: BaseGridDef,
+  key: string,
+  signal?: AbortSignal,
+): Promise<GridRow | null> {
+  const def = toSqlDef(table, given);
+  const [row] = await runSql<GridRow>(
+    execute,
+    printRowSql(def, buildRowQuery(def, key)),
+    signal,
+  );
+  return row ?? null;
+}
+
+async function readLaneCounts(
+  execute: SqlExecutor,
+  def: SqlGridDef,
+  query: QueryState,
+  lanes: string[],
   signal?: AbortSignal,
 ): Promise<LaneCount[]> {
-  const def = toSqlDef(config);
   const counted = buildLaneCountsQuery(def, query, lanes);
   const rows = await runSql<{ lane: string; count: number }>(
     execute,
@@ -202,13 +247,14 @@ export async function sqlLaneCounts(
   );
 }
 
-export async function sqlLanes(
+async function readLaneRows(
   execute: SqlExecutor,
-  config: GridPagination,
-  { lanes, limit, ...query }: LaneRowsInput,
+  def: SqlGridDef,
+  query: QueryState,
+  lanes: string[],
+  limit: number,
   signal?: AbortSignal,
 ): Promise<LanePage[]> {
-  const def = toSqlDef(config);
   const paged = buildLaneRowsQuery(def, query, lanes, limit);
   const rows = await runSql<GridRow>(
     execute,
@@ -218,19 +264,52 @@ export async function sqlLanes(
   return toLanePages(def, query, paged, groupLaneRows(rows));
 }
 
+async function readTransitions(
+  execute: SqlExecutor,
+  transitions: SqlTransitions,
+  signal?: AbortSignal,
+): Promise<[string, string][]> {
+  const rows = await runSql<{ from: string; to: string }>(
+    execute,
+    buildTransitionsSql(transitions),
+    signal,
+  );
+  return rows.map((row) => [String(row.from), String(row.to)]);
+}
+
+export async function sqlLanes(
+  execute: SqlExecutor,
+  table: string,
+  given: BaseGridDef,
+  lanes: SqlLanes,
+  { lanes: asked, limit, want, ...query }: LanesRequest,
+  signal?: AbortSignal,
+): Promise<LanesAnswer> {
+  const def = toSqlDef(table, given);
+  const [pages, counts, transitions] = await Promise.all([
+    limit === 0 ? [] : readLaneRows(execute, def, query, asked, limit, signal),
+    want.counts ? readLaneCounts(execute, def, query, asked, signal) : null,
+    want.transitions && lanes.transitions
+      ? readTransitions(execute, lanes.transitions, signal)
+      : null,
+  ]);
+  return toLanesAnswer(asked, pages, counts, transitions);
+}
+
 export async function sqlOptions(
   execute: SqlExecutor,
-  config: GridPagination,
+  table: string,
+  given: BaseGridDef,
+  lookups: Record<string, SqlLookup>,
   field: string,
   search: OptionSearch,
   signal?: AbortSignal,
 ): Promise<FieldOption[]> {
-  const def = toSqlDef(config);
+  const def = toSqlDef(table, given);
   const asked = buildOptionsQuery(def, field, search);
   if (asked.fixed) {
     return selectOptions(asked, asked.fixed);
   }
-  const lookups = config.lookups ?? {};
   const lookup = Object.hasOwn(lookups, field) ? lookups[field] : null;
   const rows = await runSql<FieldOption>(
     execute,
@@ -241,23 +320,4 @@ export async function sqlOptions(
     value: String(row.value),
     label: String(row.label),
   }));
-}
-
-export async function sqlTransitions(
-  execute: SqlExecutor,
-  config: GridPagination,
-  signal?: AbortSignal,
-): Promise<[string, string][]> {
-  if (config.grid.laneField === undefined) {
-    throw new SourceError("unsupported", { feature: "transitions" });
-  }
-  if (!config.transitions) {
-    return listAllTransitions(config.grid);
-  }
-  const rows = await runSql<{ from: string; to: string }>(
-    execute,
-    buildTransitionsSql(config.transitions),
-    signal,
-  );
-  return rows.map((row) => [String(row.from), String(row.to)]);
 }

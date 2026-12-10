@@ -1,5 +1,7 @@
 "use client";
 
+import { useState } from "react";
+
 import { PostgrestClient } from "@supabase/postgrest-js";
 
 import type { PostgrestClient as GridPostgrestClient } from "@/lib/grid-postgrest";
@@ -59,4 +61,9 @@ export function createBrowserDataApiClient(): GridPostgrestClient {
   }
   // Bun's types add preconnect to the global fetch, which a wrapper has no use for in a browser.
   return new PostgrestClient(url, { fetch: fetchWithToken as typeof fetch });
+}
+
+export function useDataApi(): GridPostgrestClient {
+  const [dataApi] = useState(createBrowserDataApiClient);
+  return dataApi;
 }

@@ -32,17 +32,23 @@ function createSource(calls: Calls): DataSource {
     fetchPage: async () => {
       throw new Error("a lane read its first page alone");
     },
-    fetchLaneRows: async (_query, lanes) => {
-      calls.laneRows?.push(lanes);
-      return lanes.map((lane) => ({
-        lane,
-        rows: ROWS.filter((row) => row.status === lane),
-        nextCursor: null,
-      }));
-    },
-    fetchTransitions: async () => {
-      calls.transitions += 1;
-      return [["open", "done"]];
+    fetchLanes: async (_query, lanes, limit, want) => {
+      if (limit > 0) {
+        calls.laneRows?.push(lanes);
+      }
+      if (want.transitions) {
+        calls.transitions += 1;
+      }
+      return {
+        lanes: lanes.map((lane) => ({
+          lane,
+          rows: limit > 0 ? ROWS.filter((row) => row.status === lane) : [],
+          nextCursor: null,
+        })),
+        ...(want.transitions
+          ? { transitions: [["open", "done"]] as [string, string][] }
+          : {}),
+      };
     },
     changeLane: async ([{ id, lane = "" }]) => {
       calls.moves.push([id, lane]);
@@ -134,11 +140,11 @@ describe("lane queries", () => {
     ).not.toBeNull();
   });
 
-  test("a source without laneRows leaves no board, rather than a request per lane", () => {
+  test("a source without getLanes leaves no board, rather than a request per lane", () => {
     expect(
       getLaneQueries(TEST_DEF, BASE, {
         capabilities: CAPABILITIES,
-        features: { ...ALL_FEATURES, laneRows: false },
+        features: { ...ALL_FEATURES, getLanes: false },
       }),
     ).toBeNull();
   });
@@ -161,7 +167,7 @@ describe("the board", () => {
   test("a refused lane read reaches the board as its problem, and its lanes ask for nothing more", async () => {
     const source = {
       ...createSource({ transitions: 0, moves: [] }),
-      fetchLaneRows: async () => {
+      fetchLanes: async () => {
         throw new SourceError("query_timeout");
       },
     };
@@ -263,12 +269,13 @@ describe("the board", () => {
   test("load more pages one lane on from the cursor its first page carried", async () => {
     const pages: (string | null)[] = [];
     const source = createTestSource(CAPABILITIES, {
-      fetchLaneRows: async (_query, lanes) =>
-        lanes.map((lane) => ({
+      fetchLanes: async (_query, lanes) => ({
+        lanes: lanes.map((lane) => ({
           lane,
           rows: ROWS.filter((row) => row.status === lane).slice(0, 1),
           nextCursor: lane === "open" ? "after-a" : null,
         })),
+      }),
       fetchPage: async (query) => {
         pages.push(query.cursor);
         return { rows: [ROWS[1]], nextCursor: null };
@@ -290,26 +297,37 @@ describe("lane counts", () => {
     counts: number;
   }
 
-  const countSource = (calls: CountCalls, features = ALL_FEATURES) => ({
-    ...createTestSource(CAPABILITIES, {
-      fetchTransitions: async () => [["open", "done"]],
-      fetchLaneRows: createSource({ transitions: 0, moves: [] }).fetchLaneRows,
-      changeLane: async ([{ id, lane }]) => [{ id, status: lane ?? null }],
-      fetchCount: async () => {
-        calls.counts += 1;
-        return 0;
-      },
-      fetchLaneCounts: async (query, lanes) => {
+  const countSource = (calls: CountCalls) => {
+    const plain = createSource({ transitions: 0, moves: [] });
+    return createTestSource(CAPABILITIES, {
+      fetchLanes: async (query, lanes, limit, want, signal) => {
+        const answered = await plain.fetchLanes(
+          query,
+          lanes,
+          limit,
+          want,
+          signal,
+        );
+        if (!want.counts) {
+          return answered;
+        }
         calls.lanes.push(lanes);
         calls.filters.push(query.filters);
-        return lanes.map((lane) => ({
-          lane,
-          count: ROWS.filter((row) => row.status === lane).length,
-        }));
+        return {
+          ...answered,
+          lanes: answered.lanes.map((lane) => ({
+            ...lane,
+            count: ROWS.filter((row) => row.status === lane.lane).length,
+          })),
+        };
       },
-    }),
-    features,
-  });
+      changeLane: async ([{ id, lane }]) => [{ id, status: lane ?? null }],
+      fetchSummary: async () => {
+        calls.counts += 1;
+        return { count: 0 };
+      },
+    });
+  };
 
   test("one grouped count answers every lane, with no count per lane, and a move between lanes recounts with that one request", async () => {
     const calls: CountCalls = { lanes: [], filters: [], counts: 0 };
@@ -335,16 +353,5 @@ describe("lane counts", () => {
       ["open", "done"],
     ]);
     expect(calls.counts).toBe(0);
-  });
-
-  test("are absent without a laneCounts function", async () => {
-    const calls: CountCalls = { lanes: [], filters: [], counts: 0 };
-    const source = countSource(calls, { ...ALL_FEATURES, laneCounts: false });
-    const queries = getLaneQueries(TEST_DEF, BASE, source);
-    const board = createBoardStore(TEST_DEF, source, queries ?? new Map());
-    board.subscribe(() => undefined);
-    await settle();
-    expect(calls).toEqual({ lanes: [], filters: [], counts: 0 });
-    expect(board.getState().lanes.get("open")?.count).toBeNull();
   });
 });

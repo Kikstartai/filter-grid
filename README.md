@@ -155,7 +155,7 @@ export function Tasks({ rows }: { rows: GridRow[] }) {
 
 ### A server grid
 
-Give the provider your functions instead. `rows` is required; every other function lights up its feature only when supplied. Here each one calls a GET route with the query in the page URL's own format:
+Give the provider your functions instead. `getRows` is required: it answers rows, or a group level when the request groups, with the count and totals its `want` asks for. `getLanes`, `getOptions`, `getRow`, `export` and the writes each light up their feature only when supplied. Here `getRows` calls a GET route with the query in the page URL's own format:
 
 ```tsx
 "use client";
@@ -177,8 +177,7 @@ async function getJson(path: string, query: QueryState, signal: AbortSignal) {
 }
 
 const ORDERS_FUNCTIONS: GridFunctions = {
-  rows: (query, signal) => getJson("/api/orders/rows", query, signal),
-  count: (query, signal) => getJson("/api/orders/count", query, signal),
+  getRows: (request, signal) => getJson("/api/orders/rows", request, signal),
 };
 
 export function Orders() {
@@ -226,7 +225,7 @@ The grid renders a small inline script that applies a saved layout before the fi
 
 **The components.** `@kikstart/filter-grid-react/ui` holds the grid's parts: the table, list and board layouts, the filter bar, pills and sidebar, the count, totals, export and saved views. Each reads its grid from the provider, so you place only the ones you want, where you want them. For a UI of your own, use the hooks with core's stores and `./ui` behaviours.
 
-**Sources.** A source is `GridFunctions`. The memory source (`/memory`) is what the provider runs over `rows`. A server grid's functions are the application's own, calling whatever backend it has: each is given the grid's request and answers rows and an opaque next cursor, a count, groups and so on, or a problem. The library ships no data access; the demo's SQL and PostgREST functions (`apps/demo/src/lib/grid-sql`, `grid-postgrest`) are application code to copy.
+**Sources.** A source is `GridFunctions`. The memory source (`/memory`) is what the provider runs over `rows`. A server grid's functions are the application's own, calling whatever backend it has: each is given the grid's request and answers rows and an opaque next cursor, a group level, the count and totals it was asked for, every lane's first page, or a problem. The library ships no data access; the demo's SQL and PostgREST functions (`apps/demo/src/lib/grid-sql`, `grid-postgrest`) are application code to copy.
 
 **Refusals.** Any function may refuse by throwing a `SourceError(code, params)` or returning `{ code, params }`. The user sees the `errors.<code>` message where the result would have been, after the request; nothing is disabled in advance. Every sentence comes from core's `./messages` catalogue (English built in) or the provider's `messages`, which may override any key and add the application's own codes; `locale` and `currency` format every number, sum and date.
 

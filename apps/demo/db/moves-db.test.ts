@@ -15,33 +15,27 @@ import {
 } from "@kikstart/filter-grid";
 import { dataApiMoveRows } from "../src/lib/grid-postgrest";
 import {
-  sqlCount,
-  sqlGroups,
-  sqlLaneCounts,
   sqlLanes,
   sqlMoveRows,
   sqlOptions,
-  sqlPaginate,
   sqlRow,
+  sqlRows,
   sqlSaveEdits,
-  sqlTotals,
-  sqlTransitions,
   type SqlExecutor,
   type SqlQuery,
 } from "../src/lib/grid-sql";
 
 import {
+  ORDERS_GRID_DEF,
   ORDERS_MOVE_FUNCTION,
-  ORDERS_PAGINATION,
+  ORDERS_TRANSITIONS,
 } from "../src/core/orders/orders-grid-def";
-import {
-  ORDERS_SERVER_DEF,
-  ORDERS_SERVER_PAGINATION,
-} from "../src/core/orders/orders-server-def";
+import { ORDERS_SERVER_DEF } from "../src/core/orders/orders-server-def";
 import { createDataApiClient } from "../src/lib/data-api";
 import { signAnonymousToken } from "../src/lib/data-api-token";
 
 const SLOW = 60_000;
+const TABLE = ORDERS_SERVER_DEF.relation;
 const TOP = 120;
 const UNKNOWN = "00000000-0000-7000-8000-000000000000";
 const MANUAL = {
@@ -389,32 +383,42 @@ describe("the orders' move function writes the list core planned", () => {
     "the SQL source writes a planned move and refuses as the orders' function does",
     async () => {
       const source: GridFunctions = {
-        rows: (request, signal) =>
-          sqlPaginate(execute, ORDERS_SERVER_PAGINATION, request, signal),
-        row: (key, signal) =>
-          sqlRow(execute, ORDERS_SERVER_PAGINATION, key, signal),
-        count: (query, signal) =>
-          sqlCount(execute, ORDERS_SERVER_PAGINATION, query, signal),
-        laneCounts: (request, signal) =>
-          sqlLaneCounts(execute, ORDERS_SERVER_PAGINATION, request, signal),
-        laneRows: (request, signal) =>
-          sqlLanes(execute, ORDERS_SERVER_PAGINATION, request, signal),
-        totals: (query, signal) =>
-          sqlTotals(execute, ORDERS_SERVER_PAGINATION, query, signal),
-        options: (field, search, signal) =>
-          sqlOptions(execute, ORDERS_SERVER_PAGINATION, field, search, signal),
-        groups: (query, signal) =>
-          sqlGroups(execute, ORDERS_SERVER_PAGINATION, query, signal),
+        getRows: (request, signal) =>
+          sqlRows(execute, TABLE, ORDERS_GRID_DEF, request, signal),
+        getRow: (key, signal) =>
+          sqlRow(execute, TABLE, ORDERS_GRID_DEF, key, signal),
+        getLanes: (request, signal) =>
+          sqlLanes(
+            execute,
+            TABLE,
+            ORDERS_GRID_DEF,
+            { transitions: ORDERS_TRANSITIONS },
+            request,
+            signal,
+          ),
+        getOptions: (field, search, signal) =>
+          sqlOptions(
+            execute,
+            TABLE,
+            ORDERS_GRID_DEF,
+            {},
+            field,
+            search,
+            signal,
+          ),
         saveEdits: (edits) =>
-          sqlSaveEdits(execute, ORDERS_SERVER_PAGINATION, edits, {
+          sqlSaveEdits(execute, TABLE, ORDERS_GRID_DEF, edits, {
             fields: [],
+            transitions: ORDERS_TRANSITIONS,
           }),
         changeLane: (writes) =>
-          sqlMoveRows(execute, ORDERS_SERVER_PAGINATION, writes),
-        transitions: (signal) =>
-          sqlTransitions(execute, ORDERS_SERVER_PAGINATION, signal),
+          sqlMoveRows(execute, TABLE, ORDERS_GRID_DEF, writes, {
+            transitions: ORDERS_TRANSITIONS,
+          }),
         reorderRow: (writes) =>
-          sqlMoveRows(execute, ORDERS_SERVER_PAGINATION, writes),
+          sqlMoveRows(execute, TABLE, ORDERS_GRID_DEF, writes, {
+            transitions: ORDERS_TRANSITIONS,
+          }),
       };
       const reader = createGridSource(ORDERS_SERVER_DEF, source);
       const [moving] = await listTop("pending");
@@ -507,7 +511,7 @@ describe("the orders' move function writes the list core planned", () => {
             dataApiMoveRows(
               dataApi,
               ORDERS_MOVE_FUNCTION,
-              ORDERS_PAGINATION,
+              ORDERS_GRID_DEF,
               writes,
             ),
           ),

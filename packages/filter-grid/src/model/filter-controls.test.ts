@@ -134,7 +134,7 @@ describe("the offered filters", () => {
   test("a lookup with no options function and no values of its own is not offered", () => {
     const keys = (options: boolean) =>
       listOfferedFilters(DEF, {
-        features: { options },
+        features: { getOptions: options },
         capabilities: CAPABILITIES,
       }).map((item) => item.field);
     expect(keys(true)).toContain("customer");
@@ -143,7 +143,7 @@ describe("the offered filters", () => {
     expect(isLookupField(fieldOf("customer"))).toBe(true);
     expect(isLookupField(fieldOf("status"))).toBe(false);
     expect(isLookupField(fieldOf("status"), "combobox")).toBe(true);
-    expect(isFilterOffered(fieldOf("customer"), { options: false })).toBe(
+    expect(isFilterOffered(fieldOf("customer"), { getOptions: false })).toBe(
       false,
     );
   });

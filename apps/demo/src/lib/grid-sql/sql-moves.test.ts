@@ -1,7 +1,11 @@
 import { describe, expect, test } from "bun:test";
 
-import { MOVE_CHECKS, SourceError } from "@kikstart/filter-grid";
-import type { GridPagination } from "@/lib/grid-query";
+import {
+  defaultQuery,
+  listAllTransitions,
+  MOVE_CHECKS,
+  SourceError,
+} from "@kikstart/filter-grid";
 
 import { recordingExecutor, TEST_DEF } from "./sql-def.fixture";
 import {
@@ -9,13 +13,12 @@ import {
   printMoveFunctionSql,
   type MoveResultRow,
 } from "./sql-moves";
-import { sqlTransitions } from "./sql-reads";
+import { sqlLanes } from "./sql-reads";
 import { sqlMoveRows } from "./sql-writes";
 
 const A = "018f4b5e-0000-7000-8000-000000000001";
 const B = "018f4b5e-0000-7000-8000-000000000002";
 const DEF = { ...TEST_DEF, reorderField: "position" };
-const CONFIG: GridPagination = { grid: DEF, relation: DEF.relation };
 const TRANSITIONS = { relation: "steps", from: "from_status", to: "to_status" };
 const DONE: MoveResultRow = { code: null, params: null, rows: [{ id: A }] };
 const WRITES = [
@@ -121,13 +124,28 @@ describe("board moves in SQL", () => {
   test("a move sends the list core read, transitions default to the lane field's options, and a refusal is the statement's answer", async () => {
     const { execute, sent } = recordingExecutor([DONE]);
     const given = [{ id: A.toUpperCase(), expected: 1, rank: 1, lane: "done" }];
-    expect(await sqlMoveRows(execute, CONFIG, given)).toEqual([{ id: A }]);
+    expect(await sqlMoveRows(execute, DEF.relation, DEF, given)).toEqual([
+      { id: A },
+    ]);
     expect(sent[0].values).toEqual([
       JSON.stringify([{ id: A, expected: 1, rank: 1, lane: "done" }]),
     ]);
-    expect(
-      await sqlTransitions(execute, CONFIG, new AbortController().signal),
-    ).toEqual([
+    const answer = await sqlLanes(
+      execute,
+      DEF.relation,
+      DEF,
+      {},
+      {
+        ...defaultQuery(DEF),
+        lanes: [],
+        limit: 0,
+        want: { transitions: true },
+      },
+      new AbortController().signal,
+    );
+    expect(answer.transitions).toBeUndefined();
+    expect(sent).toHaveLength(1);
+    expect(listAllTransitions(DEF)).toEqual([
       ["open", "done"],
       ["done", "open"],
     ]);
@@ -135,7 +153,7 @@ describe("board moves in SQL", () => {
       { code: "move_conflict", params: {}, rows: null },
     ]);
     await expect(
-      sqlMoveRows(refused.execute, CONFIG, WRITES),
+      sqlMoveRows(refused.execute, DEF.relation, DEF, WRITES),
     ).rejects.toMatchObject({
       code: "move_conflict",
     });

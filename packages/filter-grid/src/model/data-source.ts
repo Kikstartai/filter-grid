@@ -13,6 +13,11 @@ import { validateGridDef } from "./grid-def-validate.ts";
 import { withLiteralFilters } from "./literal-source.ts";
 import { createRowMatch } from "./match-row.ts";
 import { isProblem, SourceError, type Problem } from "./problems.ts";
+import {
+  buildOptionsQuery,
+  GROUP_LIMIT,
+  selectOptions,
+} from "./query-object.ts";
 import type { QueryState } from "./query-state.ts";
 import type { MoveWrite } from "./reorder.ts";
 import { toWireRows, toWireValue } from "./wire-value.ts";
@@ -62,17 +67,48 @@ export interface OptionSearch {
   values?: string[];
 }
 
-export interface RowsInput extends QueryState {
-  limit: number;
+export interface RowsWant {
+  count?: boolean;
+  totals?: boolean;
 }
 
-export interface LaneCountsInput extends QueryState {
-  lanes: string[];
+export interface Summary {
+  count?: number;
+  totals?: TotalResult[];
 }
 
-export interface LaneRowsInput extends QueryState {
+// A request whose group is not empty asks for that group level; a limit of 0 asks for no rows, only what want names.
+export interface RowsRequest extends QueryState {
+  limit: number;
+  want: RowsWant;
+}
+
+export interface RowsPage extends PageResult, Summary {}
+
+export interface GroupLevel extends GroupsResult, Summary {}
+
+export type RowsAnswer = RowsPage | GroupLevel;
+
+export interface LanesWant {
+  counts?: boolean;
+  transitions?: boolean;
+}
+
+// The query holds no lane's filter: one request answers every lane asked for, and a limit of 0 asks for no rows.
+export interface LanesRequest extends QueryState {
   lanes: string[];
   limit: number;
+  want: LanesWant;
+}
+
+export interface LaneAnswer extends PageResult {
+  lane: string;
+  count?: number;
+}
+
+export interface LanesAnswer {
+  lanes: LaneAnswer[];
+  transitions?: [string, string][];
 }
 
 export interface ExportRequest {
@@ -85,45 +121,35 @@ export interface ExportInput extends QueryState, ExportRequest {}
 type Answer<R> = Promise<R | Problem>;
 
 export interface GridFunctions {
-  rows: (query: RowsInput, signal: AbortSignal) => Answer<PageResult>;
-  row?: (key: string, signal: AbortSignal) => Answer<GridRow | null>;
-  count?: (query: QueryState, signal: AbortSignal) => Answer<number>;
-  laneCounts?: (
-    query: LaneCountsInput,
+  getRows: (request: RowsRequest, signal: AbortSignal) => Answer<RowsAnswer>;
+  getLanes?: (
+    request: LanesRequest,
     signal: AbortSignal,
-  ) => Answer<LaneCount[]>;
-  laneRows?: (query: LaneRowsInput, signal: AbortSignal) => Answer<LanePage[]>;
-  totals?: (query: QueryState, signal: AbortSignal) => Answer<TotalResult[]>;
-  options?: (
+  ) => Answer<LanesAnswer>;
+  getOptions?: (
     field: string,
     search: OptionSearch,
     signal: AbortSignal,
   ) => Answer<FieldOption[]>;
-  groups?: (query: QueryState, signal: AbortSignal) => Answer<GroupsResult>;
+  getRow?: (key: string, signal: AbortSignal) => Answer<GridRow | null>;
   export?: (input: ExportInput, signal: AbortSignal) => Answer<void>;
   saveEdits?: (edits: CellEdit[]) => Answer<SaveEditsResult>;
   changeLane?: (writes: MoveWrite[]) => Answer<GridRow[]>;
   reorderRow?: (writes: MoveWrite[]) => Answer<GridRow[]>;
-  transitions?: (signal: AbortSignal) => Answer<[string, string][]>;
 }
 
-export type GridFeature = Exclude<keyof GridFunctions, "rows">;
+export type GridFeature = Exclude<keyof GridFunctions, "getRows">;
 
 export type GridFeatures = Record<GridFeature, boolean>;
 
 export const GRID_FEATURES: readonly GridFeature[] = [
-  "row",
-  "count",
-  "laneCounts",
-  "laneRows",
-  "totals",
-  "options",
-  "groups",
+  "getLanes",
+  "getOptions",
+  "getRow",
   "export",
   "saveEdits",
   "changeLane",
   "reorderRow",
-  "transitions",
 ];
 
 export const ALL_FEATURES: GridFeatures = Object.fromEntries(
@@ -137,39 +163,35 @@ export interface DataSource {
     query: QueryState,
     limit: number,
     signal: AbortSignal,
-  ) => Promise<PageResult>;
-  fetchRow: (key: string, signal: AbortSignal) => Promise<GridRow | null>;
-  fetchCount: (query: QueryState, signal: AbortSignal) => Promise<number>;
-  fetchLaneCounts: (
+    want?: RowsWant,
+  ) => Promise<RowsPage>;
+  fetchSummary: (
     query: QueryState,
-    lanes: string[],
+    want: RowsWant,
     signal: AbortSignal,
-  ) => Promise<LaneCount[]>;
-  fetchLaneRows: (
+  ) => Promise<Summary>;
+  fetchGroups: (
+    query: QueryState,
+    signal: AbortSignal,
+  ) => Promise<GroupsResult>;
+  fetchLanes: (
     query: QueryState,
     lanes: string[],
     limit: number,
+    want: LanesWant,
     signal: AbortSignal,
-  ) => Promise<LanePage[]>;
-  fetchTotals: (
-    query: QueryState,
-    signal: AbortSignal,
-  ) => Promise<TotalResult[]>;
+  ) => Promise<LanesAnswer>;
+  fetchRow: (key: string, signal: AbortSignal) => Promise<GridRow | null>;
   fetchOptions: (
     field: string,
     search: OptionSearch,
     signal: AbortSignal,
   ) => Promise<FieldOption[]>;
-  fetchGroups: (
-    query: QueryState,
-    signal: AbortSignal,
-  ) => Promise<GroupsResult>;
   fetchExport: (
     query: QueryState,
     request: ExportRequest,
     signal: AbortSignal,
   ) => Promise<void>;
-  fetchTransitions: (signal: AbortSignal) => Promise<[string, string][]>;
   changeLane: (writes: MoveWrite[]) => Promise<GridRow[]>;
   reorderRow: (writes: MoveWrite[]) => Promise<GridRow[]>;
   saveEdits: (edits: CellEdit[]) => Promise<SaveEditsResult>;
@@ -216,6 +238,31 @@ export interface GridSourceOptions {
   timeZone?: string;
 }
 
+function isGroupLevel(answer: RowsAnswer): answer is GroupLevel {
+  return "groups" in answer;
+}
+
+function toRowsPage(def: BaseGridDef, answer: RowsAnswer): RowsPage {
+  if (isGroupLevel(answer)) {
+    throw new Error("getRows answered a group level for a rows request");
+  }
+  return toWirePage(def, answer);
+}
+
+function toGroupLevel(answer: RowsAnswer): GroupLevel {
+  if (!isGroupLevel(answer)) {
+    throw new Error("getRows answered rows for a group level request");
+  }
+  return answer;
+}
+
+function toSummary({ count, totals }: Summary): Summary {
+  return {
+    ...(count === undefined ? {} : { count }),
+    ...(totals === undefined ? {} : { totals }),
+  };
+}
+
 export function createGridSource(
   def: BaseGridDef,
   functions: GridFunctions,
@@ -228,61 +275,62 @@ export function createGridSource(
   const features = Object.fromEntries(
     GRID_FEATURES.map((feature) => [feature, functions[feature] !== undefined]),
   ) as GridFeatures;
-  const { row, count, laneCounts, laneRows, totals, options, groups } =
-    functions;
-  const { transitions } = functions;
+  const { getRows, getLanes, getOptions, getRow } = functions;
   const { saveEdits, changeLane, reorderRow } = functions;
   const exported = functions.export;
-  const all = listGridCapabilities(def, holdsAllRows);
-  const capabilities = features.groups
-    ? all
-    : {
-        ...all,
-        groupFields: [],
-        allows: (query: QueryState) =>
-          query.group.length === 0 && all.allows(query),
-      };
+  const rows = (request: RowsRequest, signal: AbortSignal) =>
+    answer(getRows(request, signal));
   return withLiteralFilters(
     def,
     {
-      capabilities,
+      capabilities: listGridCapabilities(def, holdsAllRows),
       features,
-      fetchPage: async (query, limit, signal) =>
-        toWirePage(
-          def,
-          await answer(functions.rows({ ...query, limit }, signal)),
+      fetchPage: async (query, limit, signal, want = {}) =>
+        toRowsPage(def, await rows({ ...query, limit, want }, signal)),
+      fetchSummary: async (query, want, signal) =>
+        toSummary(
+          await rows(
+            { ...query, group: [], cursor: null, limit: 0, want },
+            signal,
+          ),
         ),
-      fetchRow: async (key, signal) => {
-        if (!row) {
-          return missing("row");
+      fetchGroups: async (query, signal) =>
+        toGroupLevel(
+          await rows({ ...query, limit: GROUP_LIMIT, want: {} }, signal),
+        ),
+      fetchLanes: async (query, lanes, limit, want, signal) => {
+        if (!getLanes) {
+          return missing("getLanes");
         }
-        const found = await answer(row(key, signal));
+        const answered = await answer(
+          getLanes({ ...query, lanes, limit, want }, signal),
+        );
+        return {
+          ...answered,
+          lanes: answered.lanes.map((lane) => toWirePage(def, lane)),
+        };
+      },
+      fetchRow: async (key, signal) => {
+        if (!getRow) {
+          return missing("getRow");
+        }
+        const found = await answer(getRow(key, signal));
         return found ? toWireRows(def, [found])[0] : null;
       },
-      fetchCount: (query, signal) =>
-        count ? answer(count(query, signal)) : missing("count"),
-      fetchLaneCounts: (query, lanes, signal) =>
-        laneCounts
-          ? answer(laneCounts({ ...query, lanes }, signal))
-          : missing("laneCounts"),
-      fetchLaneRows: (query, lanes, limit, signal) =>
-        laneRows
-          ? answer(laneRows({ ...query, lanes, limit }, signal)).then((pages) =>
-              pages.map((page) => toWirePage(def, page)),
-            )
-          : missing("laneRows"),
-      fetchTotals: (query, signal) =>
-        totals ? answer(totals(query, signal)) : missing("totals"),
-      fetchOptions: (field, search, signal) =>
-        options ? answer(options(field, search, signal)) : missing("options"),
-      fetchGroups: (query, signal) =>
-        groups ? answer(groups(query, signal)) : missing("groups"),
+      // A field's declared options are the def's, so only a field the def leaves open reaches the application.
+      fetchOptions: async (field, search, signal) => {
+        const asked = buildOptionsQuery(def, field, search);
+        if (asked.fixed) {
+          return selectOptions(asked, asked.fixed);
+        }
+        return getOptions
+          ? answer(getOptions(field, search, signal))
+          : missing("getOptions");
+      },
       fetchExport: (query, request, signal) =>
         exported
           ? answer(exported({ ...query, ...request }, signal))
           : missing("export"),
-      fetchTransitions: (signal) =>
-        transitions ? answer(transitions(signal)) : missing("transitions"),
       changeLane: (writes) =>
         changeLane
           ? answer(changeLane(writes)).then((rows) => toWireRows(def, rows))

@@ -292,13 +292,14 @@ describe("outside row changes", () => {
     let counts = 0;
     const { actions, state } = mount({
       ...memory,
-      rows: async (...args) => {
-        pages += 1;
-        return memory.rows(...args);
-      },
-      count: async (...args) => {
-        counts += 1;
-        return memory.count(...args);
+      getRows: async (request, signal) => {
+        if (request.limit > 0) {
+          pages += 1;
+        }
+        if (request.want.count) {
+          counts += 1;
+        }
+        return memory.getRows(request, signal);
       },
     });
     state.count.subscribe(() => undefined);

@@ -11,7 +11,6 @@ import { formatRows } from "@kikstart/filter-grid/messages";
 import { useFilterGridMeta } from "../provider/filter-grid-context.tsx";
 import {
   useCountState,
-  useFeatures,
   useFormatGridProblem,
   useRowsRefused,
   useTotalState,
@@ -20,9 +19,6 @@ import { useCurrency, useLocale, useFormat } from "./messages.tsx";
 
 export function CountDisplay() {
   const refused = useRowsRefused();
-  if (!useFeatures().count) {
-    return null;
-  }
   if (refused) {
     return null;
   }
@@ -31,13 +27,16 @@ export function CountDisplay() {
 
 function CountValueText() {
   const format = useFormat();
-  const { status, result: count } = useCountState();
+  const { status, result: count, loaded } = useCountState();
   if (status === "error") {
     return (
       <div className="fg-count fg-count-error" data-part="count">
         {format("count-unavailable")}
       </div>
     );
+  }
+  if (count === null && loaded) {
+    return null;
   }
   if (count === null) {
     return (
@@ -72,9 +71,6 @@ export function useTotalCells(): TotalCell[] {
   const formatGridProblem = useFormatGridProblem();
   const state = useTotalState();
   const refused = useRowsRefused();
-  if (!useFeatures().totals) {
-    return [];
-  }
   if (refused) {
     return [];
   }

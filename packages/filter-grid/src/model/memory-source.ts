@@ -1,7 +1,12 @@
 import type { Condition } from "./condition.ts";
 import { buildRowQuery } from "./row-query.ts";
 import { CSV_TYPE, encodeCsv, listExportFields } from "./csv.ts";
-import type { GridFunctions, GroupsResult } from "./data-source.ts";
+import type {
+  GridFunctions,
+  GroupsResult,
+  RowsWant,
+  Summary,
+} from "./data-source.ts";
 import { saveTextFile } from "./download.ts";
 import {
   addDecimal,
@@ -44,6 +49,7 @@ import {
   toBucketValue,
   toLaneCounts,
   toLanePages,
+  toLanesAnswer,
   toPageResult,
   toTotalResults,
   type BucketKey,
@@ -284,56 +290,77 @@ function createRowsFunctions(
     rows = rows.map((row) => replaced.get(row) ?? row);
     return [...replaced.values()];
   };
+  const readPage = (query: QueryState, limit: number) => {
+    const read = buildRowsQuery(def, query, limit);
+    const found = select(query, read.where, read.order);
+    const after = read.after && createConditionTest(readFields, read.after);
+    const start = after ? findFirstAfter(found, after) : 0;
+    const page = found.slice(start, start + read.limit + 1);
+    return toPageResult(def, query, read, page);
+  };
+  const readSummary = (query: QueryState, want: RowsWant): Summary => {
+    const totalled = buildTotalsQuery(def, query);
+    const found = matching(query, totalled.where);
+    return {
+      ...(want.count ? { count: found.length } : {}),
+      ...(want.totals
+        ? {
+            totals: toTotalResults(
+              totalled,
+              toSumNumbers(sumRows(totalled.sums, found)),
+              found.length,
+            ),
+          }
+        : {}),
+    };
+  };
+  const readLaneCounts = (query: QueryState, lanes: string[]) => {
+    const counted = buildLaneCountsQuery(def, query, lanes);
+    const tally = new Map<string, number>();
+    for (const row of keep(counted.where)) {
+      const lane = String(row[counted.lane] ?? "");
+      tally.set(lane, (tally.get(lane) ?? 0) + 1);
+    }
+    return toLaneCounts(counted, tally);
+  };
+  const readLaneRows = (query: QueryState, lanes: string[], limit: number) => {
+    const read = buildLaneRowsQuery(def, query, lanes, limit);
+    const byLane = new Map<string, GridRow[]>();
+    for (const row of orderRows(def, keep(read.where), read.order)) {
+      const lane = String(row[read.lane] ?? "");
+      const held = byLane.get(lane) ?? [];
+      if (held.length <= read.limit) {
+        held.push(row);
+        byLane.set(lane, held);
+      }
+    }
+    return toLanePages(def, query, read, byLane);
+  };
   return {
-    rows: async ({ limit, ...query }) => {
-      const read = buildRowsQuery(def, query, limit);
-      const found = select(query, read.where, read.order);
-      const after = read.after && createConditionTest(readFields, read.after);
-      const start = after ? findFirstAfter(found, after) : 0;
-      const page = found.slice(start, start + read.limit + 1);
-      return toPageResult(def, query, read, page);
-    },
-    row: async (key) => keep(buildRowQuery(def, key).where)[0] ?? null,
-    count: async (query) =>
-      matching(query, buildCountQuery(def, query).where).length,
-    laneCounts: async ({ lanes, ...query }) => {
-      const counted = buildLaneCountsQuery(def, query, lanes);
-      const tally = new Map<string, number>();
-      for (const row of keep(counted.where)) {
-        const lane = String(row[counted.lane] ?? "");
-        tally.set(lane, (tally.get(lane) ?? 0) + 1);
+    getRows: async ({ limit, want, ...query }) => {
+      const summary = readSummary(query, want);
+      if (query.group.length > 0) {
+        const grouped = buildGroupsQuery(def, query);
+        return {
+          ...listMemoryGroups(def, grouped, matching(query, grouped.where)),
+          ...summary,
+        };
       }
-      return toLaneCounts(counted, tally);
+      const page =
+        limit === 0 ? { rows: [], nextCursor: null } : readPage(query, limit);
+      return { ...page, ...summary };
     },
-    laneRows: async ({ lanes, limit, ...query }) => {
-      const read = buildLaneRowsQuery(def, query, lanes, limit);
-      const byLane = new Map<string, GridRow[]>();
-      for (const row of orderRows(def, keep(read.where), read.order)) {
-        const lane = String(row[read.lane] ?? "");
-        const held = byLane.get(lane) ?? [];
-        if (held.length <= read.limit) {
-          held.push(row);
-          byLane.set(lane, held);
-        }
-      }
-      return toLanePages(def, query, read, byLane);
-    },
-    totals: async (query) => {
-      const totalled = buildTotalsQuery(def, query);
-      const found = matching(query, totalled.where);
-      return toTotalResults(
-        totalled,
-        toSumNumbers(sumRows(totalled.sums, found)),
-        found.length,
-      );
-    },
-    options: async (key, search) => {
+    getLanes: async ({ lanes, limit, want, ...query }) =>
+      toLanesAnswer(
+        lanes,
+        limit === 0 ? [] : readLaneRows(query, lanes, limit),
+        want.counts ? readLaneCounts(query, lanes) : null,
+        want.transitions ? transitions : null,
+      ),
+    getRow: async (key) => keep(buildRowQuery(def, key).where)[0] ?? null,
+    getOptions: async (key, search) => {
       const asked = buildOptionsQuery(def, key, search);
       return selectOptions(asked, asked.fixed ?? listRowOptions(asked, rows));
-    },
-    groups: async (query) => {
-      const grouped = buildGroupsQuery(def, query);
-      return listMemoryGroups(def, grouped, matching(query, grouped.where));
     },
     export: async ({ columns, fileName, ...query }) => {
       const text = encodeMemoryExport(
@@ -345,7 +372,6 @@ function createRowsFunctions(
       );
       saveTextFile(fileName, CSV_TYPE, text);
     },
-    transitions: async () => transitions,
     changeLane: async (given) => applyWrites(given),
     reorderRow: async (given) => applyWrites(given),
     saveEdits: async (given) => {
@@ -426,19 +452,14 @@ function createPendingFunctions(
   const ready = pending.then((rows) => createRowsFunctions(def, rows, options));
   ready.catch(() => undefined);
   return {
-    rows: async (...args) => (await ready).rows(...args),
-    row: async (...args) => (await ready).row(...args),
-    count: async (...args) => (await ready).count(...args),
-    laneCounts: async (...args) => (await ready).laneCounts(...args),
-    laneRows: async (...args) => (await ready).laneRows(...args),
-    totals: async (...args) => (await ready).totals(...args),
-    options: async (...args) => (await ready).options(...args),
-    groups: async (...args) => (await ready).groups(...args),
+    getRows: async (...args) => (await ready).getRows(...args),
+    getLanes: async (...args) => (await ready).getLanes(...args),
+    getRow: async (...args) => (await ready).getRow(...args),
+    getOptions: async (...args) => (await ready).getOptions(...args),
     export: async (...args) => (await ready).export(...args),
     saveEdits: async (...args) => (await ready).saveEdits(...args),
     changeLane: async (...args) => (await ready).changeLane(...args),
     reorderRow: async (...args) => (await ready).reorderRow(...args),
-    transitions: async (...args) => (await ready).transitions(...args),
     writeRows: async (...args) => (await ready).writeRows(...args),
     deleteRows: async (...args) => (await ready).deleteRows(...args),
   };

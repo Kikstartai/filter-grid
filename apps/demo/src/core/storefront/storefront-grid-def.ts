@@ -1,5 +1,4 @@
 import type { BaseGridDef, FieldOption } from "@kikstart/filter-grid";
-import type { GridPagination } from "@/lib/grid-query";
 
 export const STOREFRONT_RELATION = "catalog_products";
 export const STOREFRONT_PAGE_SIZE = 48;
@@ -40,9 +39,4 @@ export const STOREFRONT_GRID_DEF: BaseGridDef = {
     { field: "in_stock", label: "In stock only", control: "switch" },
   ],
   defaultSort: [{ field: "name", direction: "asc" }],
-};
-
-export const STOREFRONT_PAGINATION: GridPagination = {
-  grid: STOREFRONT_GRID_DEF,
-  relation: STOREFRONT_RELATION,
 };

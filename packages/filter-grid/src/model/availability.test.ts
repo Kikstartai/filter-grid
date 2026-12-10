@@ -152,21 +152,22 @@ describe("a server grid", () => {
     expect(searched.sort).toEqual(sorted.sort);
   });
 
-  test("without a groups function grouping is absent, and a grouped URL falls back", () => {
+  test("with only getRows, grouping follows the def's groups and every optional feature is absent", () => {
     const rowsOnly = createGridSource(DEF, {
-      rows: async () => ({ rows: [], nextCursor: null }),
+      getRows: async () => ({ rows: [], nextCursor: null }),
     });
-    expect(rowsOnly.capabilities.groupFields).toEqual([]);
-    expect(listAvailability(DEF, base, rowsOnly.capabilities).groups).toEqual(
-      [],
-    );
+    expect(rowsOnly.capabilities.groupFields).toEqual([
+      "title",
+      "code",
+      "status",
+    ]);
     expect(rowsOnly.capabilities.allows({ ...base, group: ["status"] })).toBe(
-      false,
+      true,
     );
     expect(rowsOnly.features).toMatchObject({
-      count: false,
-      totals: false,
-      groups: false,
+      getLanes: false,
+      getOptions: false,
+      getRow: false,
       export: false,
     });
   });

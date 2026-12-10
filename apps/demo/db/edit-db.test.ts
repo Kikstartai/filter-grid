@@ -47,8 +47,6 @@ function edit(id: string, field: string, value: unknown, expected: unknown) {
 
 const sent: SqlQuery[] = [];
 
-const PROBE_PAGINATION = { grid: PROBE, relation: PROBE.relation };
-
 const execute: SqlExecutor = async <T extends object>(sql: SqlQuery) => {
   sent.push(sql);
   const { rows } = await client.query(sql.text, sql.values);
@@ -56,7 +54,7 @@ const execute: SqlExecutor = async <T extends object>(sql: SqlQuery) => {
 };
 
 async function save(edits: CellEdit[]) {
-  const result = await sqlSaveEdits(execute, PROBE_PAGINATION, edits, {
+  const result = await sqlSaveEdits(execute, PROBE.relation, PROBE, edits, {
     fields: PROBE.fields.map((field) => field.key),
   });
   return {

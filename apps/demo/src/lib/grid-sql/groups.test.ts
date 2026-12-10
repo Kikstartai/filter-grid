@@ -2,20 +2,27 @@ import {
   BLANK_GROUP,
   defaultQuery,
   GROUP_LIMIT,
+  type GroupLevel,
   type QueryState,
+  type RowsAnswer,
   SourceError,
 } from "@kikstart/filter-grid";
 import { describe, expect, test } from "bun:test";
 
-import type { GridPagination } from "@/lib/grid-query";
-
 import { TEST_DEF, offerAll, recordingExecutor } from "./sql-def.fixture";
-import { sqlGroups } from "./sql-reads";
+import { sqlRows } from "./sql-reads";
 import { buildGroupSql } from "./sql";
 import type { SqlGridDef } from "./sql-def";
 
 const BASE = defaultQuery(TEST_DEF);
-const CONFIG: GridPagination = { grid: TEST_DEF, relation: TEST_DEF.relation };
+const TABLE = TEST_DEF.relation;
+
+function toGroupLevel(answer: RowsAnswer): GroupLevel {
+  if (!("groups" in answer)) {
+    throw new Error("expected a group level");
+  }
+  return answer;
+}
 
 describe("buildGroupSql", () => {
   test("a lookup field also reads its label", () => {
@@ -57,7 +64,11 @@ describe("live group headers", () => {
       ],
       group: ["region"],
     };
-    const result = await sqlGroups(execute, CONFIG, query);
+    const result = await sqlRows(execute, TABLE, TEST_DEF, {
+      ...query,
+      limit: 0,
+      want: {},
+    });
     expect(sent).toHaveLength(1);
     expect(result).toEqual({
       groups: [
@@ -85,10 +96,14 @@ describe("live group headers", () => {
         count: 1,
       })),
     );
-    const result = await sqlGroups(execute, CONFIG, {
-      ...BASE,
-      group: ["name"],
-    });
+    const result = toGroupLevel(
+      await sqlRows(execute, TABLE, TEST_DEF, {
+        ...BASE,
+        group: ["name"],
+        limit: 0,
+        want: {},
+      }),
+    );
     expect(result.groups).toHaveLength(GROUP_LIMIT);
     expect(result.truncated).toBe(true);
   });
@@ -98,10 +113,14 @@ describe("live group headers", () => {
       { value: null, count: 3 },
       { value: "gift", count: 1 },
     ]);
-    const result = await sqlGroups(execute, CONFIG, {
-      ...BASE,
-      group: ["note"],
-    });
+    const result = toGroupLevel(
+      await sqlRows(execute, TABLE, TEST_DEF, {
+        ...BASE,
+        group: ["note"],
+        limit: 0,
+        want: {},
+      }),
+    );
     expect(result.groups.map((group) => group.value)).toEqual([
       BLANK_GROUP,
       "gift",
@@ -112,20 +131,26 @@ describe("live group headers", () => {
 describe("the source's groups", () => {
   const signal = new AbortController().signal;
 
-  test("answers the headers and refuses a query with no group", async () => {
+  test("answers the headers, and a query with no group answers rows", async () => {
     const { execute } = recordingExecutor(() => [{ value: "open", count: 1 }]);
-    const result = await sqlGroups(
+    const result = await sqlRows(
       execute,
-      CONFIG,
-      { ...BASE, group: ["status"] },
+      TABLE,
+      TEST_DEF,
+      { ...BASE, group: ["status"], limit: 0, want: {} },
       signal,
     );
     expect(result).toMatchObject({
       groups: [{ value: "open", count: 1 }],
       truncated: false,
     });
-    await expect(sqlGroups(execute, CONFIG, BASE, signal)).rejects.toThrow(
-      SourceError,
+    const rows = await sqlRows(
+      execute,
+      TABLE,
+      TEST_DEF,
+      { ...BASE, limit: 10, want: {} },
+      signal,
     );
+    expect("groups" in rows).toBe(false);
   });
 });

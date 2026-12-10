@@ -31,13 +31,13 @@ async function readStorefront<T>(
 }
 
 const STOREFRONT_FUNCTIONS: GridFunctions = {
-  rows: (query, signal) =>
+  getRows: (request, signal) =>
     readStorefront<PageResult>(
       "rows",
-      encodeQuery(STOREFRONT_GRID_DEF, query),
+      encodeQuery(STOREFRONT_GRID_DEF, request),
       signal,
     ),
-  row: (key, signal) =>
+  getRow: (key, signal) =>
     readStorefront<GridRow | null>("row", new URLSearchParams({ key }), signal),
 };
 

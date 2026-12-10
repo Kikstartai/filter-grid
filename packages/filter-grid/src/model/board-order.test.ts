@@ -96,7 +96,7 @@ describe("manual order in lanes", () => {
     expect(
       isBoardOrderFixed(DEF, BASE, {
         ...source,
-        features: { ...ALL_FEATURES, laneRows: false },
+        features: { ...ALL_FEATURES, getLanes: false },
       }),
     ).toBe(false);
   });

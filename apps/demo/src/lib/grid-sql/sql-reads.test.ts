@@ -1,20 +1,14 @@
 import { describe, expect, test } from "bun:test";
 
-import {
-  decodeQuery,
-  type LanePage,
-  type QueryState,
-} from "@kikstart/filter-grid";
-
-import type { GridPagination } from "@/lib/grid-query";
+import { decodeQuery, type QueryState } from "@kikstart/filter-grid";
 
 import { recordingExecutor, TEST_DEF } from "./sql-def.fixture";
 import type { SqlGridDef } from "./sql-def";
-import { sqlLaneCounts, sqlLanes, sqlOptions, sqlPaginate } from "./sql-reads";
+import { sqlLanes, sqlOptions, sqlRows } from "./sql-reads";
 
 const signal = new AbortController().signal;
 
-const CONFIG: GridPagination = { grid: TEST_DEF, relation: TEST_DEF.relation };
+const TABLE = TEST_DEF.relation;
 
 function query(def: SqlGridDef, search = ""): QueryState {
   return decodeQuery(def, new URLSearchParams(search));
@@ -23,10 +17,11 @@ function query(def: SqlGridDef, search = ""): QueryState {
 describe("the functions", () => {
   test("a limit past the most a page holds is capped", async () => {
     const { execute, sent } = recordingExecutor([]);
-    await sqlPaginate(
+    await sqlRows(
       execute,
-      CONFIG,
-      { ...query(TEST_DEF), limit: 100_000 },
+      TABLE,
+      TEST_DEF,
+      { ...query(TEST_DEF), limit: 100_000, want: {} },
       signal,
     );
     expect(sent[0].text).toEndWith("LIMIT 1001");
@@ -36,17 +31,20 @@ describe("the functions", () => {
     const { execute, sent } = recordingExecutor([
       { lane: "open", count: 10_001 },
     ]);
-    expect(
-      await sqlLaneCounts(
-        execute,
-        CONFIG,
-        {
-          ...query(TEST_DEF, "f.status.in=done&f.region.in=north"),
-          lanes: ["open", "done"],
-        },
-        signal,
-      ),
-    ).toEqual([
+    const answer = await sqlLanes(
+      execute,
+      TABLE,
+      TEST_DEF,
+      {},
+      {
+        ...query(TEST_DEF, "f.status.in=done&f.region.in=north"),
+        lanes: ["open", "done"],
+        limit: 0,
+        want: { counts: true },
+      },
+      signal,
+    );
+    expect(answer.lanes.map(({ lane, count }) => ({ lane, count }))).toEqual([
       { lane: "open", count: 10_001 },
       { lane: "done", count: 0 },
     ]);
@@ -62,16 +60,19 @@ describe("the functions", () => {
       { "lane#": "open", "at#": 1, id: "a" },
       { "lane#": "open", "at#": 2, id: "b" },
     ]);
-    const pages = (await sqlLanes(
+    const { lanes: pages } = await sqlLanes(
       execute,
-      CONFIG,
+      TABLE,
+      TEST_DEF,
+      {},
       {
         ...query(TEST_DEF, "f.status.in=done&f.region.in=north"),
         lanes: ["open", "done"],
         limit: 1,
+        want: {},
       },
       signal,
-    )) as LanePage[];
+    );
     expect(pages.map(({ lane, rows }) => [lane, rows])).toEqual([
       ["open", [{ id: "a" }]],
       ["done", []],
@@ -99,9 +100,10 @@ describe("refusals", () => {
         { field: "created_at", op: "in_period" as const, period: "today" },
       ],
       limit: 10,
+      want: {},
     };
     await expect(
-      sqlPaginate(execute, CONFIG, plain, signal),
+      sqlRows(execute, TABLE, TEST_DEF, plain, signal),
     ).rejects.toMatchObject({
       code: "literal_required",
       params: { field: "created_at", op: "in_period" },
@@ -116,25 +118,42 @@ describe("options", () => {
       { value: "Acme", label: "Acme" },
     ]);
     expect(
-      await sqlOptions(execute, CONFIG, "name", { query: "ac" }, signal),
+      await sqlOptions(
+        execute,
+        TABLE,
+        TEST_DEF,
+        {},
+        "name",
+        { query: "ac" },
+        signal,
+      ),
     ).toEqual([{ value: "Acme", label: "Acme" }]);
     expect(sent[0]).toEqual({
       text: "SELECT * FROM (SELECT t.value::text AS value, min(t.label COLLATE pg_c_utf8) AS label FROM (SELECT o.name AS value, o.name::text AS label FROM \"things\" o) t WHERE t.value IS NOT NULL AND t.value <> '' AND t.label IS NOT NULL AND t.label <> '' AND t.label ILIKE $1 GROUP BY t.value) options ORDER BY options.label COLLATE pg_c_utf8, options.value COLLATE pg_c_utf8 LIMIT 20",
       values: ["%ac%"],
     });
-    await sqlOptions(execute, CONFIG, "name", { query: "a" }, signal);
+    await sqlOptions(
+      execute,
+      TABLE,
+      TEST_DEF,
+      {},
+      "name",
+      { query: "a" },
+      signal,
+    );
     expect(sent[1].text).not.toContain("ILIKE");
   });
 
   test("a lookup reads another relation, a list of values asks for those options in one read, and declared options never reach the database", async () => {
     const { execute, sent } = recordingExecutor([]);
-    const looked: GridPagination = {
-      ...CONFIG,
-      lookups: { name: { relation: "people", value: "name", label: "title" } },
+    const lookups = {
+      name: { relation: "people", value: "name", label: "title" },
     };
     await sqlOptions(
       execute,
-      looked,
+      TABLE,
+      TEST_DEF,
+      lookups,
       "name",
       { values: ["Ann", "Bo", "Ann"] },
       signal,
@@ -146,7 +165,9 @@ describe("options", () => {
     expect(sent[0].values).toEqual([["Ann", "Bo"]]);
     const declared = await sqlOptions(
       execute,
-      looked,
+      TABLE,
+      TEST_DEF,
+      lookups,
       "status",
       { query: "op" },
       signal,

@@ -1,18 +1,19 @@
 export {
   runSql,
-  sqlCount,
-  sqlGroups,
-  sqlLaneCounts,
   sqlLanes,
   sqlOptions,
-  sqlPaginate,
   sqlRow,
-  sqlTotals,
-  sqlTransitions,
+  sqlRows,
   toSqlDef,
   type SqlExecutor,
+  type SqlLanes,
 } from "./sql-reads";
-export { sqlMoveRows, sqlSaveEdits, type SqlEditRules } from "./sql-writes";
+export {
+  sqlMoveRows,
+  sqlSaveEdits,
+  type SqlEditRules,
+  type SqlMoveRules,
+} from "./sql-writes";
 export { type SqlGridDef } from "./sql-def";
 export {
   buildMoveSql,

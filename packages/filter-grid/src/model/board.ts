@@ -1,4 +1,4 @@
-import type { DataSource, LaneCount } from "./data-source.ts";
+import type { DataSource, LaneCount, LanesAnswer } from "./data-source.ts";
 import type { Listener } from "./store.ts";
 import {
   getLaneField,
@@ -12,8 +12,7 @@ import { createAbortable } from "./load.ts";
 import { listKeptValues } from "./match-row.ts";
 import { isCombineOr } from "./capabilities.ts";
 import { listFixedValues } from "./operators.ts";
-import { createQueryResource, type QueryResource } from "./query-resource.ts";
-import { createQueryStore, type QueryStore } from "./query-store.ts";
+import { createQueryStore } from "./query-store.ts";
 import { isManualOrder, listManualOrder } from "./reorder.ts";
 import {
   createMoveQueue,
@@ -30,6 +29,8 @@ import { toWireKey } from "./wire-value.ts";
 export const LANE_PAGE_SIZE = 50;
 
 const NO_ROWS: GridRow[] = [];
+
+const NO_TRANSITIONS: [string, string][] = [];
 
 export interface BoardMove {
   id: string;
@@ -63,12 +64,7 @@ export interface BoardStore {
   reload: () => void;
 }
 
-interface TransitionLoad {
-  value: [string, string][] | null;
-  done: Promise<void>;
-}
-
-const transitionLoads = new WeakMap<DataSource, TransitionLoad>();
+const knownTransitions = new WeakMap<DataSource, [string, string][]>();
 
 export function listAllTransitions(def: BaseGridDef): [string, string][] {
   const values = (getLaneField(def)?.options ?? []).map(
@@ -81,37 +77,13 @@ export function listAllTransitions(def: BaseGridDef): [string, string][] {
   );
 }
 
-// Without a transitions function every lane may move to every other, as long as the application can move a row at all.
-async function fetchTransitions(
-  source: DataSource,
-  def: BaseGridDef,
-  load: TransitionLoad,
-): Promise<void> {
+// Without moves no lane may move; otherwise the transitions come with the first lanes read, every lane to every other when the application answers none.
+function resolveTransitions(source: DataSource): [string, string][] | null {
   const { features } = source;
   if (!features.changeLane && !features.reorderRow) {
-    load.value = [];
-    return;
+    return [];
   }
-  if (!features.transitions) {
-    load.value = listAllTransitions(def);
-    return;
-  }
-  try {
-    load.value = await source.fetchTransitions(new AbortController().signal);
-  } catch {
-    transitionLoads.delete(source);
-  }
-}
-
-function loadTransitions(source: DataSource, def: BaseGridDef): TransitionLoad {
-  const known = transitionLoads.get(source);
-  if (known) {
-    return known;
-  }
-  const load: TransitionLoad = { value: null, done: Promise.resolve() };
-  transitionLoads.set(source, load);
-  load.done = fetchTransitions(source, def, load);
-  return load;
+  return knownTransitions.get(source) ?? null;
 }
 
 interface LaneQueries {
@@ -119,14 +91,14 @@ interface LaneQueries {
   manual: boolean;
 }
 
-// A board reads every lane's first rows in one request, so without a laneRows function it is unavailable rather than one request per lane.
+// A board reads every lane's first rows in one request, so without a getLanes function it is unavailable rather than one request per lane.
 function resolveLaneQueries(
   def: BaseGridDef,
   query: QueryState,
   source: Pick<DataSource, "capabilities" | "features">,
 ): LaneQueries | null {
   const field = getLaneField(def);
-  if (!field?.options || !source.features.laneRows) {
+  if (!field?.options || !source.features.getLanes) {
     return null;
   }
   const { capabilities } = source;
@@ -195,24 +167,6 @@ function withoutLaneFilter(def: BaseGridDef, query: QueryState): QueryState {
   };
 }
 
-// One count grouped by the lane field answers every lane, so the board asks once per change however many lanes it shows.
-function createLaneCounts(
-  def: BaseGridDef,
-  source: DataSource,
-  laneStore: QueryStore | undefined,
-  lanes: string[],
-): QueryResource<LaneCount[] | null> | null {
-  if (!source.features.laneCounts || !laneStore) {
-    return null;
-  }
-  return createQueryResource<LaneCount[] | null>(
-    laneStore,
-    (query, signal) =>
-      source.fetchLaneCounts(withoutLaneFilter(def, query), lanes, signal),
-    { initial: null, keepResult: true },
-  );
-}
-
 function sameLanes(
   current: Map<string, BoardLaneState>,
   next: Map<string, BoardLaneState>,
@@ -244,12 +198,11 @@ export function createBoardStore(
   const rowStores = new Map<string, RowStore>();
   const unwatch = new Map<string, () => void>();
   const begin = createAbortable();
-  const counts = createLaneCounts(def, source, firstStore, lanes);
+  let counted: LaneCount[] | null = null;
   const queue = createMoveQueue();
   let problem: Problem | null = null;
   let reading: string[] | null = null;
   const readLanes = () => {
-    const counted = counts?.getState().result ?? null;
     return new Map<string, BoardLaneState>(
       lanes.map((lane) => {
         const held = rowStores.get(lane)?.getState();
@@ -264,29 +217,36 @@ export function createBoardStore(
       }),
     );
   };
-  // One request reads the first page of the lanes asked for and of every lane not read yet; each lane then pages on through its own row store.
-  const loadLanes = async (asked: string[]) => {
+  const toCounts = (answered: LanesAnswer): LaneCount[] =>
+    answered.lanes.flatMap((lane) =>
+      lane.count === undefined ? [] : [{ lane: lane.lane, count: lane.count }],
+    );
+  // One request reads the first page of the lanes asked for and of every lane not read yet, with every lane's count when asked; each lane then pages on through its own row store.
+  const loadLanes = async (asked: string[], counts = false) => {
     if (!firstStore) {
       return;
     }
     const wanted = lanes.filter(
       (lane) => asked.includes(lane) || !rowStores.has(lane),
     );
+    const askTransitions =
+      transitions === null && resolveTransitions(source) === null;
     const controller = begin();
     reading = wanted;
     try {
-      const pages = await source.fetchLaneRows(
+      const answered = await source.fetchLanes(
         withoutLaneFilter(def, firstStore.getQuery()),
-        wanted,
+        counts ? lanes : wanted,
         LANE_PAGE_SIZE,
+        { counts, transitions: askTransitions },
         controller.signal,
       );
       if (controller.signal.aborted) {
         return;
       }
-      for (const page of pages) {
+      for (const page of answered.lanes) {
         const laneStore = laneStores.get(page.lane);
-        if (laneStore) {
+        if (laneStore && wanted.includes(page.lane)) {
           const rowStore = createRowStore(
             laneStore,
             source,
@@ -297,6 +257,15 @@ export function createBoardStore(
           rowStores.set(page.lane, rowStore);
           unwatch.set(page.lane, rowStore.watch(followLanes));
         }
+      }
+      if (counts) {
+        counted = toCounts(answered);
+      }
+      if (askTransitions) {
+        knownTransitions.set(
+          source,
+          answered.transitions ?? listAllTransitions(def),
+        );
       }
       problem = null;
     } catch (error) {
@@ -311,14 +280,27 @@ export function createBoardStore(
     }
     followLanes();
   };
-  const recount = () => {
-    if (started) {
-      counts?.reload();
+  const recount = async () => {
+    if (!started || !firstStore) {
+      return;
+    }
+    try {
+      const answered = await source.fetchLanes(
+        withoutLaneFilter(def, firstStore.getQuery()),
+        lanes,
+        0,
+        { counts: true },
+        new AbortController().signal,
+      );
+      counted = toCounts(answered);
+      followLanes();
+    } catch {
+      return;
     }
   };
   const store = createStore<BoardState>({
     lanes: readLanes(),
-    transitions: transitions ?? transitionLoads.get(source)?.value ?? null,
+    transitions: transitions ?? resolveTransitions(source),
     problem: null,
   });
   let started = false;
@@ -331,36 +313,28 @@ export function createBoardStore(
 
   const followLanes = () => {
     const next = readLanes();
+    const known =
+      transitions ??
+      resolveTransitions(source) ??
+      (problem === null ? null : NO_TRANSITIONS);
     if (
       !sameLanes(store.get().lanes, next) ||
-      store.get().problem !== problem
+      store.get().problem !== problem ||
+      store.get().transitions !== known
     ) {
-      store.set({ ...store.get(), lanes: next, problem });
+      store.set({ lanes: next, problem, transitions: known });
     }
   };
 
-  const followTransitions = async () => {
-    const load = loadTransitions(source, def);
-    await load.done;
-    if (load.value && store.get().transitions !== load.value) {
-      store.set({ ...store.get(), transitions: load.value });
-    }
-  };
-
-  // The lanes are read once while the board is read, and again only when the last reader left a read mid-way.
+  // The lanes and their counts are read once while the board is read, and again only when the last reader left a read mid-way.
   const start = () => {
     started = true;
     if (!loaded || reading) {
       loaded = true;
-      void loadLanes(lanes);
-    }
-    const stopCounts = counts?.subscribe(followLanes);
-    if (!transitions) {
-      void followTransitions();
+      void loadLanes(lanes, true);
     }
     return () => {
       started = false;
-      stopCounts?.();
       if (reading) {
         begin();
       }
@@ -377,9 +351,8 @@ export function createBoardStore(
     reorderable,
     move: (move) => queue(() => moveNow(move)),
     reload: () => {
-      counts?.reload();
       if (started) {
-        void loadLanes(lanes);
+        void loadLanes(lanes, true);
       } else {
         loaded = false;
       }
@@ -426,7 +399,7 @@ export function createBoardStore(
     } catch (error) {
       if (isStaleAfterRefusal(ordered, error)) {
         void loadLanes([from, to]);
-        recount();
+        void recount();
       }
       throw error;
     }
@@ -451,7 +424,7 @@ export function createBoardStore(
       void loadLanes([...(reading ?? []), from, to]);
     }
     if (from !== to) {
-      recount();
+      void recount();
     }
     return updated;
   }

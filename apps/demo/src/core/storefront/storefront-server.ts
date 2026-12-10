@@ -11,29 +11,31 @@ import {
   type GridRow,
   type PageResult,
   type QueryState,
-  type RowsInput,
+  type RowsAnswer,
+  type RowsRequest,
 } from "@kikstart/filter-grid";
-import { sqlPaginate } from "@/lib/grid-sql";
+import { sqlRows } from "@/lib/grid-sql";
 
 import { executeReaderSql } from "@/lib/pg-executor";
 
 import {
   STOREFRONT_GRID_DEF,
   STOREFRONT_PAGE_SIZE,
-  STOREFRONT_PAGINATION,
+  STOREFRONT_RELATION,
 } from "./storefront-grid-def";
 
 const STOREFRONT_CAPABILITIES = listGridCapabilities(STOREFRONT_GRID_DEF);
 
-function toRowsInput(query: QueryState): RowsInput {
+function toRowsRequest(query: QueryState): RowsRequest {
   return {
     ...toLiteralQuery(STOREFRONT_GRID_DEF, query, new Date()),
     limit: STOREFRONT_PAGE_SIZE,
+    want: {},
   };
 }
 
 // The route, where the user acts, holds the query to the def's filters and the filter cap before any SQL is printed.
-export function readStorefrontRequest(params: URLSearchParams): RowsInput {
+export function readStorefrontRequest(params: URLSearchParams): RowsRequest {
   const query = decodeQuery(STOREFRONT_GRID_DEF, params);
   const problem = validateUserQuery(
     STOREFRONT_GRID_DEF,
@@ -43,11 +45,17 @@ export function readStorefrontRequest(params: URLSearchParams): RowsInput {
   if (problem) {
     throw new SourceError(problem.code, problem.params);
   }
-  return toRowsInput(query);
+  return toRowsRequest(query);
 }
 
-export function toStorefrontPage(page: PageResult): PageResult {
-  return { ...page, rows: toWireRows(STOREFRONT_GRID_DEF, page.rows) };
+export function toStorefrontPage(answer: RowsAnswer): PageResult {
+  if (!("rows" in answer)) {
+    throw new Error("the storefront reads rows, never a group level");
+  }
+  return {
+    rows: toWireRows(STOREFRONT_GRID_DEF, answer.rows),
+    nextCursor: answer.nextCursor,
+  };
 }
 
 export function toStorefrontRow(row: GridRow | null): GridRow | null {
@@ -63,10 +71,11 @@ export async function readFirstStorefrontPage(
     decodeQuery(STOREFRONT_GRID_DEF, new URLSearchParams(queryString)),
   );
   return toStorefrontPage(
-    await sqlPaginate(
+    await sqlRows(
       executeReaderSql,
-      STOREFRONT_PAGINATION,
-      toRowsInput(query),
+      STOREFRONT_RELATION,
+      STOREFRONT_GRID_DEF,
+      toRowsRequest(query),
     ),
   );
 }

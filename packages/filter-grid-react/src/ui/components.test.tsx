@@ -129,11 +129,11 @@ function withOps(
 }
 
 function withTotals(totals: TotalResult[], def = TOTALS_DEF): DataSource {
-  return withSource({ fetchTotals: async () => totals }, def);
+  return withSource({ fetchSummary: async () => ({ totals }) }, def);
 }
 
 function withCount(count: number): DataSource {
-  return withSource({ fetchCount: async () => count });
+  return withSource({ fetchSummary: async () => ({ count }) });
 }
 
 function filtered(filter: Filter, fixture: GridFixture = {}) {
@@ -793,12 +793,14 @@ describe("messages", () => {
     const rows = [{ ...TEST_ROWS[0], fee: 250000, levy: 0 }];
     const source = withSource(
       {
-        fetchCount: async () => 620000,
-        fetchTotals: async () => [
-          { field: "levy", available: true, sum: 123456, rows: 1200 },
-          { field: "fee", available: true, sum: 123456, rows: 1200 },
-          { field: "number", available: true, sum: 2001, rows: 1200 },
-        ],
+        fetchSummary: async () => ({
+          count: 620000,
+          totals: [
+            { field: "levy", available: true, sum: 123456, rows: 1200 },
+            { field: "fee", available: true, sum: 123456, rows: 1200 },
+            { field: "number", available: true, sum: 2001, rows: 1200 },
+          ],
+        }),
       },
       def,
       rows,
@@ -960,11 +962,11 @@ describe("a refusal after rows were shown", () => {
     const memory = createMemoryDataSource(TEST_GRID_DEF, TEST_ROWS);
     const source: DataSource = {
       ...memory,
-      fetchPage: async (query, limit, signal) => {
+      fetchPage: async (query, limit, signal, want) => {
         pages += 1;
-        return memory.fetchPage(query, limit, signal);
+        return memory.fetchPage(query, limit, signal, want);
       },
-      fetchLaneRows: async () => {
+      fetchLanes: async () => {
         throw new SourceError("no_note");
       },
     };

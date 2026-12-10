@@ -9,17 +9,10 @@ import {
   type QueryState,
 } from "@kikstart/filter-grid";
 import { createMemorySource } from "@kikstart/filter-grid/memory";
-import {
-  sqlPaginate,
-  type SqlExecutor,
-  type SqlQuery,
-} from "../src/lib/grid-sql";
+import { sqlRows, type SqlExecutor, type SqlQuery } from "../src/lib/grid-sql";
 
 import { answerOrdersExport } from "../src/core/orders/orders-export-server";
-import {
-  ORDERS_SERVER_DEF,
-  ORDERS_SERVER_PAGINATION,
-} from "../src/core/orders/orders-server-def";
+import { ORDERS_SERVER_DEF } from "../src/core/orders/orders-server-def";
 import { executeReaderSql } from "../src/lib/pg-executor";
 
 const calls: SqlQuery[] = [];
@@ -89,10 +82,11 @@ describe("GET /api/orders/export", () => {
         anyOf("channel", "phone", "api"),
       ],
     };
-    const held = await sqlPaginate(
+    const held = await sqlRows(
       execute,
-      ORDERS_SERVER_PAGINATION,
-      { ...wider, limit: 1000 },
+      ORDERS_SERVER_DEF.relation,
+      ORDERS_SERVER_DEF,
+      { ...wider, limit: 1000, want: {} },
       signal,
     );
     const rows = "rows" in held ? held.rows : [];

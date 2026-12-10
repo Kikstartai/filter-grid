@@ -1,4 +1,9 @@
-import type { DataSource, PageResult } from "./data-source.ts";
+import type {
+  DataSource,
+  PageResult,
+  RowsWant,
+  Summary,
+} from "./data-source.ts";
 import type { Listener } from "./store.ts";
 import { readRowKey, type BaseGridDef, type GridRow } from "./grid-def.ts";
 import type { QueryState } from "./query-state.ts";
@@ -28,6 +33,11 @@ export type RowChange =
   | { type: "patched"; patches: Map<string, Partial<GridRow>> }
   | { type: "reloaded" };
 
+export interface SummaryCarrier {
+  want: (query: QueryState) => RowsWant;
+  take: (query: QueryState, want: RowsWant, summary: Summary) => void;
+}
+
 export interface RowStore {
   getState: () => RowsState;
   subscribe: (listener: Listener) => () => void;
@@ -45,6 +55,7 @@ export interface RowStore {
   reload: () => void;
   settled: () => Promise<boolean>;
   watchChanges: (listener: (change: RowChange) => void) => () => void;
+  carrySummaries: (carrier: SummaryCarrier) => void;
 }
 
 export function canLoadMore(state: RowsState): boolean {
@@ -95,6 +106,7 @@ export function createRowStore(
   const insertedIds = new Set<string>();
   let following = false;
   let stale = !initialPage;
+  let carrier: SummaryCarrier | null = null;
 
   const set = (patch: Partial<RowsState>) =>
     store.set({ ...store.get(), ...patch });
@@ -124,13 +136,21 @@ export function createRowStore(
     const controller = begin();
     store.set({ ...base, status: "loading", error: null });
     try {
+      const first = base.pages === 0;
+      // The summaries that start on the same change set themselves loading in this task, so the first page asks for them a microtask later.
+      await Promise.resolve();
+      const want = first && carrier ? carrier.want(query) : {};
       const page = await source.fetchPage(
-        { ...query, cursor: base.pages === 0 ? query.cursor : base.nextCursor },
+        { ...query, cursor: first ? query.cursor : base.nextCursor },
         pageSize,
         controller.signal,
+        want,
       );
       if (controller.signal.aborted) {
         return;
+      }
+      if (first && (want.count || want.totals)) {
+        carrier?.take(query, want, { count: page.count, totals: page.totals });
       }
       const fresh = page.rows.filter(
         (row) => !insertedIds.has(readRowKey(def, row)),
@@ -293,6 +313,9 @@ export function createRowStore(
       return () => {
         changes.delete(listener);
       };
+    },
+    carrySummaries: (given) => {
+      carrier = given;
     },
   };
 }

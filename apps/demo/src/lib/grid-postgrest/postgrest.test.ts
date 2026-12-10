@@ -5,10 +5,9 @@ import {
   isProblem,
   type BaseGridDef,
   type GridRow,
-  type LanePage,
   type QueryState,
 } from "@kikstart/filter-grid";
-import { buildCountQuery, type GridPagination } from "@/lib/grid-query";
+import { buildCountQuery } from "@/lib/grid-query";
 import { CONFORMANCE_DEF, toConformanceQuery } from "@/lib/grid-conformance";
 
 import { printWhere } from "./postgrest";
@@ -17,12 +16,7 @@ import type {
   PostgrestFilterBuilder,
   PostgrestResponse,
 } from "./data-api-client";
-import {
-  dataApiGroups,
-  dataApiLanes,
-  dataApiOptions,
-  dataApiPaginate,
-} from "./data-api-reads";
+import { dataApiLanes, dataApiOptions, dataApiRows } from "./data-api-reads";
 import { dataApiMoveRows, dataApiSaveEdits } from "./data-api-writes";
 
 const EDGE_FIELDS = new Set(["ref", "weight"]);
@@ -37,11 +31,8 @@ const DEF: BaseGridDef = {
   reorderField: undefined,
 };
 const signal = new AbortController().signal;
-const CONFIG: GridPagination = { grid: DEF, relation: "conformance_rows" };
-const LANED: GridPagination = {
-  ...CONFIG,
-  grid: { ...DEF, laneField: "status" },
-};
+const TABLE = "conformance_rows";
+const LANED: BaseGridDef = { ...DEF, laneField: "status" };
 
 function query(partial: Partial<QueryState>): QueryState {
   return toConformanceQuery(DEF, partial);
@@ -187,10 +178,11 @@ describe("the source", () => {
         field.key === "name" ? { ...field, digitGrouping: true } : field,
       ),
     };
-    const result = await dataApiGroups(
+    const result = await dataApiRows(
       client,
-      { ...CONFIG, grid: def },
-      query({ group: ["name"] }),
+      TABLE,
+      def,
+      { ...query({ group: ["name"] }), limit: 0, want: {} },
       signal,
     );
     expect(calls).toHaveLength(2);
@@ -209,7 +201,9 @@ describe("the source", () => {
     });
     expect(result).toMatchObject({ truncated: true });
     expect(
-      isProblem(result) ? [] : result?.groups.map((group) => group.value),
+      isProblem(result) || !("groups" in result)
+        ? []
+        : result.groups.map((group) => group.value),
     ).toEqual(rows.slice(0, GROUP_LIMIT).map((row) => row.value));
   });
 
@@ -223,10 +217,11 @@ describe("the source", () => {
         : [{ count: 2, amount_sum: "0.10" }],
       error: null,
     }));
-    const result = await dataApiGroups(
+    const result = await dataApiRows(
       client,
-      CONFIG,
-      query({ group: ["tag", "status"] }),
+      TABLE,
+      DEF,
+      { ...query({ group: ["tag", "status"] }), limit: 0, want: {} },
       signal,
     );
     expect(calls).toHaveLength(2);
@@ -256,7 +251,7 @@ describe("the source", () => {
     });
   });
 
-  test("lane rows are one read of the lane relation, each lane embedding its own filtered, ordered page one row past the limit, and are unsupported without a lane relation", async () => {
+  test("lane rows are one read of the lane relation, each lane embedding its own filtered, ordered page one row past the limit", async () => {
     const { client, calls } = createFakeClient(() => ({
       data: [
         { lane: "open", rows: [{ id: 8 }, { id: 5 }] },
@@ -264,20 +259,11 @@ describe("the source", () => {
       ],
       error: null,
     }));
-    await expect(
-      dataApiLanes(
-        client,
-        LANED,
-        { ...query({}), lanes: ["open"], limit: 1 },
-        signal,
-      ),
-    ).rejects.toMatchObject({
-      code: "unsupported",
-      params: { feature: "laneRows" },
-    });
-    const pages = (await dataApiLanes(
+    const { lanes: pages } = await dataApiLanes(
       client,
-      { ...LANED, lanes: { relation: "statuses", value: "code" } },
+      TABLE,
+      LANED,
+      { relation: "statuses", value: "code" },
       {
         ...query({
           filters: [
@@ -288,9 +274,10 @@ describe("the source", () => {
         }),
         lanes: ["open", "paid", "shipped"],
         limit: 1,
+        want: {},
       },
       signal,
-    )) as LanePage[];
+    );
     expect(pages.map(({ lane, rows }) => [lane, rows])).toEqual([
       ["open", [{ id: 8 }]],
       ["paid", [{ id: 2 }]],
@@ -320,10 +307,11 @@ describe("the source", () => {
       error: { message: "canceling statement", code: "57014" },
     }));
     await expect(
-      dataApiPaginate(
+      dataApiRows(
         timeout.client,
-        CONFIG,
-        { ...query({}), limit: 3 },
+        TABLE,
+        DEF,
+        { ...query({}), limit: 3, want: {} },
         signal,
       ),
     ).rejects.toMatchObject({ code: "query_timeout", params: {} });
@@ -336,10 +324,11 @@ describe("the source", () => {
       },
     }));
     await expect(
-      dataApiPaginate(
+      dataApiRows(
         raised.client,
-        CONFIG,
-        { ...query({}), limit: 3 },
+        TABLE,
+        DEF,
+        { ...query({}), limit: 3, want: {} },
         signal,
       ),
     ).rejects.toMatchObject({
@@ -432,23 +421,38 @@ describe("the source", () => {
       data: [{ value: "c1", label: "Acme #1" }],
       error: null,
     }));
-    const looked: GridPagination = {
-      ...CONFIG,
-      lookups: {
-        name: { relation: "people", value: "pid", label: "full_name" },
-      },
+    const lookups = {
+      name: { relation: "people", value: "pid", label: "full_name" },
     };
     expect(
-      await dataApiOptions(client, looked, "name", { query: "ac%" }, signal),
+      await dataApiOptions(
+        client,
+        TABLE,
+        DEF,
+        lookups,
+        "name",
+        { query: "ac%" },
+        signal,
+      ),
     ).toEqual([{ value: "c1", label: "Acme #1" }]);
     await dataApiOptions(
       client,
-      looked,
+      TABLE,
+      DEF,
+      lookups,
       "name",
       { values: ["c1", "c2", "c1"] },
       signal,
     );
-    await dataApiOptions(client, looked, "name", { query: "a" }, signal);
+    await dataApiOptions(
+      client,
+      TABLE,
+      DEF,
+      lookups,
+      "name",
+      { query: "a" },
+      signal,
+    );
     const present =
       'pid.not.is.null,pid.neq."",full_name.not.is.null,full_name.neq.""';
     const order: [string, boolean][] = [
@@ -487,7 +491,15 @@ describe("the source", () => {
       },
     ]);
     await expect(
-      dataApiOptions(client, looked, "name", { query: "a*" }, signal),
+      dataApiOptions(
+        client,
+        TABLE,
+        DEF,
+        lookups,
+        "name",
+        { query: "a*" },
+        signal,
+      ),
     ).rejects.toMatchObject({ code: "unsupported_character" });
   });
 
@@ -497,7 +509,15 @@ describe("the source", () => {
       error: null,
     }));
     expect(
-      await dataApiOptions(client, CONFIG, "note", { query: "xy" }, signal),
+      await dataApiOptions(
+        client,
+        TABLE,
+        DEF,
+        {},
+        "note",
+        { query: "xy" },
+        signal,
+      ),
     ).toEqual([{ value: "x", label: "x" }]);
     expect(calls[0]).toMatchObject({
       relation: "conformance_rows",
@@ -508,7 +528,9 @@ describe("the source", () => {
     });
     const declared = await dataApiOptions(
       client,
-      CONFIG,
+      TABLE,
+      DEF,
+      {},
       "status",
       { query: "" },
       signal,

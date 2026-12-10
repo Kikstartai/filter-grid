@@ -35,12 +35,11 @@ A client grid takes rows:
 </FilterGridProvider>
 ```
 
-A server grid takes your functions; `rows` is required and each of `count`, `laneCounts`, `laneRows`, `totals`, `options`, `groups`, `export`, `saveEdits`, `changeLane`, `reorderRow` and `transitions` lights up its feature when you supply it:
+A server grid takes your functions; `getRows` is required, answering rows or a group level with the count and totals it is asked for, and each of `getLanes`, `getOptions`, `getRow`, `export`, `saveEdits`, `changeLane` and `reorderRow` lights up its feature when you supply it:
 
 ```tsx
 const ORDERS_FUNCTIONS: GridFunctions = {
-  rows: (query, signal) => fetchOrders(query, signal),
-  count: (query, signal) => countOrders(query, signal),
+  getRows: (request, signal) => fetchOrders(request, signal),
 };
 
 <FilterGridProvider def={ORDERS_GRID_DEF} server={ORDERS_FUNCTIONS}>

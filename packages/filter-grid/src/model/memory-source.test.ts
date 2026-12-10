@@ -11,6 +11,7 @@ import {
   encodeMemoryExport,
   EXPORT_CEILING,
   filterRows,
+  type MemoryFunctions,
 } from "./memory-source.ts";
 import { createMemoryDataSource } from "./memory-source.fixture.ts";
 import { defaultQuery } from "./query-actions.ts";
@@ -37,6 +38,14 @@ const ROWS: GridRow[] = Array.from({ length: 40 }, (_, index) => ({
 
 const BASE = defaultQuery(TEST_DEF);
 const signal = new AbortController().signal;
+
+async function countRows(memory: MemoryFunctions): Promise<number | null> {
+  const answer = await memory.getRows(
+    { ...BASE, limit: 0, want: { count: true } },
+    signal,
+  );
+  return "count" in answer ? (answer.count ?? null) : null;
+}
 const source = createMemoryDataSource(TEST_DEF, ROWS);
 
 describe("the in-memory source", () => {
@@ -50,11 +59,12 @@ describe("the in-memory source", () => {
   });
 
   test("each total is the sum of the filtered rows", async () => {
-    const totals = await source.fetchTotals(
+    const { totals } = await source.fetchSummary(
       {
         ...BASE,
         filters: [{ field: "status", op: "in", values: ["done"] }],
       },
+      { totals: true },
       signal,
     );
     const done = [0, 4, 8, 12, 16, 20, 24, 28, 32, 36];
@@ -79,7 +89,9 @@ describe("the in-memory source", () => {
       { ...TEST_DEF, totalFields: undefined },
       ROWS,
     );
-    expect(await bare.fetchTotals(BASE, signal)).toEqual([]);
+    expect(await bare.fetchSummary(BASE, { totals: true }, signal)).toEqual({
+      totals: [],
+    });
   });
 
   test("a status change is kept", async () => {
@@ -93,15 +105,23 @@ describe("the in-memory source", () => {
       },
     ]);
     expect(updated.status).toBe("done");
-    const count = await mutable.fetchCount(
+    const { count } = await mutable.fetchSummary(
       {
         ...BASE,
         filters: [{ field: "status", op: "in", values: ["done"] }],
       },
+      { count: true },
       signal,
     );
     expect(count).toBe(11);
-    expect(await mutable.fetchTransitions(signal)).toEqual([
+    const answered = await mutable.fetchLanes(
+      BASE,
+      ["open"],
+      0,
+      { transitions: true },
+      signal,
+    );
+    expect(answered.transitions).toEqual([
       ["open", "done"],
       ["done", "open"],
     ]);
@@ -206,10 +226,14 @@ describe("rows still on their way", () => {
     });
     const source = createMemoryDataSource(TEST_DEF, pending);
     const page = source.fetchPage(defaultQuery(TEST_DEF), 10, signal);
-    const count = source.fetchCount(defaultQuery(TEST_DEF), signal);
+    const summary = source.fetchSummary(
+      defaultQuery(TEST_DEF),
+      { count: true },
+      signal,
+    );
     resolve([{ id: "a", total: 1 }]);
     expect((await page).rows).toEqual([{ id: "a", total: 1 }]);
-    expect(await count).toEqual(1);
+    expect(await summary).toEqual({ count: 1 });
     expect(source.capabilities.holdsAllRows).toBe(true);
   });
 });
@@ -230,9 +254,9 @@ describe("the memory grid functions", () => {
     const seen: Filter[][] = [];
     const grid = createGridSource(TEST_DEF, {
       ...functions,
-      rows: (query, abort) => {
-        seen.push(query.filters);
-        return functions.rows(query, abort);
+      getRows: (request, abort) => {
+        seen.push(request.filters);
+        return functions.getRows(request, abort);
       },
     });
     const filters: Filter[] = [
@@ -284,9 +308,16 @@ describe("lane reads under Match any", () => {
         row.status === "open" &&
         (row.region === "north" || String(row.name).startsWith("Smith")),
     ).length;
-    const [counted] = await source.fetchLaneCounts(query, ["open"], signal);
-    expect(counted.count).toBe(expected);
-    const [page] = await source.fetchLaneRows(query, ["open"], 1000, signal);
+    const {
+      lanes: [page],
+    } = await source.fetchLanes(
+      query,
+      ["open"],
+      1000,
+      { counts: true },
+      signal,
+    );
+    expect(page.count).toBe(expected);
     expect(page.rows).toHaveLength(expected);
   });
 });
@@ -308,27 +339,27 @@ describe("the application's writes to a memory source", () => {
       { id: "b", status: "open", rank: 2 },
       { id: "c", status: "open", rank: 3 },
     ]);
-    expect(await memory.count(BASE, signal)).toBe(3);
+    expect(await countRows(memory)).toBe(3);
   });
 
   test("writeRows and deleteRows find a row by its key in any spelling, and one new key given twice is added once", async () => {
     const id = "0193abcd-0000-7000-8000-000000000001";
     const memory = createMemorySource(TEST_DEF, [{ id, status: "open" }]);
     await memory.writeRows([{ id: id.toUpperCase(), status: "done" }]);
-    expect(await memory.count(BASE, signal)).toBe(1);
+    expect(await countRows(memory)).toBe(1);
     const fresh = "0193abcd-0000-7000-8000-000000000002";
     await memory.writeRows([
       { id: fresh, status: "open" },
       { id: fresh, status: "done" },
     ]);
-    expect(await memory.count(BASE, signal)).toBe(2);
+    expect(await countRows(memory)).toBe(2);
     await memory.deleteRows([id.toUpperCase()]);
-    expect(await memory.count(BASE, signal)).toBe(1);
+    expect(await countRows(memory)).toBe(1);
   });
 
   test("deleteRows removes the rows with the given keys", async () => {
     const memory = createMemorySource(RANKED, held());
     await memory.deleteRows(["a"]);
-    expect(await memory.count(BASE, signal)).toBe(1);
+    expect(await countRows(memory)).toBe(1);
   });
 });

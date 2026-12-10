@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { ALL_FEATURES, type DataSource } from "./data-source.ts";
+import type { DataSource } from "./data-source.ts";
 import type { GridRow } from "./grid-def.ts";
 import type { QueryState } from "./query-state.ts";
 import type { DataSourceCapabilities } from "./capabilities.ts";
@@ -15,7 +15,7 @@ import { defaultQuery } from "./query-actions.ts";
 import { SourceError } from "./problems.ts";
 import { createQueryStore } from "./query-store.ts";
 import { createRowStore } from "./row-store.ts";
-import { createCountStore } from "./summary-stores.ts";
+import { createSummaryStores } from "./summary-stores.ts";
 
 const SERVER: DataSourceCapabilities = {
   ...UNTIERED,
@@ -39,13 +39,17 @@ interface Calls {
 
 function createSource(calls: Calls): DataSource {
   return createTestSource(SERVER, {
-    fetchPage: async (query) => {
+    fetchPage: async (query, _limit, _signal, want) => {
       calls.pages.push(query);
+      if (want?.count) {
+        calls.counts.push(query);
+        return { rows: ROWS, nextCursor: null, count: 3 };
+      }
       return { rows: ROWS, nextCursor: null };
     },
-    fetchCount: async (query) => {
+    fetchSummary: async (query, want) => {
       calls.counts.push(query);
-      return 3;
+      return want.count ? { count: 3 } : {};
     },
   });
 }
@@ -160,7 +164,11 @@ describe("the count store on the shared resource", () => {
   test("it loads on the first subscriber and follows the filters, not the sort", async () => {
     const calls: Calls = { pages: [], counts: [] };
     const store = createQueryStore(TEST_DEF, SERVER, defaultQuery(TEST_DEF));
-    const counts = createCountStore(store, createSource(calls));
+    const { count: counts } = createSummaryStores(
+      store,
+      createSource(calls),
+      null,
+    );
     expect(calls.counts).toEqual([]);
     expect(counts.getState().loaded).toBe(false);
     counts.subscribe(() => undefined);
@@ -177,19 +185,6 @@ describe("the count store on the shared resource", () => {
     expect(counts.getState().result).toBeNull();
     await settle();
     expect(calls.counts).toHaveLength(2);
-  });
-
-  test("without a count function the count asks for nothing", async () => {
-    const calls: Calls = { pages: [], counts: [] };
-    const store = createQueryStore(TEST_DEF, SERVER, defaultQuery(TEST_DEF));
-    const counts = createCountStore(store, {
-      ...createSource(calls),
-      features: { ...ALL_FEATURES, count: false },
-    });
-    counts.subscribe(() => undefined);
-    await settle();
-    expect(calls.counts).toEqual([]);
-    expect(counts.getState().result).toBeNull();
   });
 });
 
@@ -223,21 +218,25 @@ describe("the summaries' gate", () => {
     const calls: Calls = { pages: [], counts: [] };
     let refuse = false;
     const source = createTestSource(SERVER, {
-      fetchPage: async () => {
+      fetchPage: async (query, _limit, _signal, want) => {
         if (refuse) {
           throw new SourceError("filter_not_indexed", { field: "note" });
         }
+        if (want?.count) {
+          calls.counts.push(query);
+          return { rows: ROWS, nextCursor: null, count: 3 };
+        }
         return { rows: ROWS, nextCursor: null };
       },
-      fetchCount: async (query) => {
+      fetchSummary: async (query) => {
         calls.counts.push(query);
-        return 3;
+        return { count: 3 };
       },
     });
     const store = createQueryStore(TEST_DEF, SERVER, defaultQuery(TEST_DEF));
     const rowStore = createRowStore(store, source, 50);
     rowStore.subscribe(() => undefined);
-    const counts = createCountStore(store, source, rowStore.settled);
+    const { count: counts } = createSummaryStores(store, source, rowStore);
     counts.subscribe(() => undefined);
     await new Promise((resolve) => setTimeout(resolve, 5));
     expect(counts.getState().result).toEqual(3);

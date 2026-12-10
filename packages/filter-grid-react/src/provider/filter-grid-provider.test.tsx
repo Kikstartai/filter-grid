@@ -333,18 +333,19 @@ describe("two grids on one page", () => {
 });
 
 describe("the actions", () => {
-  test("moveRow moves through the board, then reloads the count and the total while they are read", async () => {
+  test("moveRow moves through the board, then reloads the count and the total in one request while they are read", async () => {
     const calls: string[] = [];
     const memory = createMemorySource(DEF, TEST_ROWS);
     const counting: GridFunctions = {
       ...memory,
-      count: (query, signal) => {
-        calls.push("count");
-        return memory.count(query, signal);
-      },
-      totals: (query, signal) => {
-        calls.push("total");
-        return memory.totals(query, signal);
+      getRows: (request, signal) => {
+        if (request.limit === 0) {
+          const { count, totals } = request.want;
+          calls.push(
+            `summary count:${count === true} totals:${totals === true}`,
+          );
+        }
+        return memory.getRows(request, signal);
       },
       changeLane: async ([{ id, lane }]) => {
         calls.push(`move ${id} ${lane}`);
@@ -385,7 +386,10 @@ describe("the actions", () => {
     });
     expect(moved.status).toBe("done");
     await new Promise((resolve) => setTimeout(resolve, 10));
-    expect(calls).toEqual([`move ${id} done`, "count", "total"]);
+    expect(calls).toEqual([
+      `move ${id} done`,
+      "summary count:true totals:true",
+    ]);
   });
 });
 

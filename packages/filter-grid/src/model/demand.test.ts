@@ -11,7 +11,7 @@ import { createQueryStore } from "./query-store.ts";
 import { createRefusalStore } from "./refusal.ts";
 import { createRowStore } from "./row-store.ts";
 import { createStore } from "./store.ts";
-import { createCountStore } from "./summary-stores.ts";
+import { createSummaryStores } from "./summary-stores.ts";
 
 const CAPABILITIES = listGridCapabilities(TEST_DEF);
 const BASE = defaultQuery(TEST_DEF);
@@ -36,16 +36,18 @@ function createSource(calls: Calls, refuseLanes = false): DataSource {
       calls.pages += 1;
       return { rows: ROWS, nextCursor: null };
     },
-    fetchCount: async () => {
+    fetchSummary: async () => {
       calls.counts += 1;
-      return ROWS.length;
+      return { count: ROWS.length };
     },
-    fetchLaneRows: async (_query, lanes) => {
+    fetchLanes: async (_query, lanes) => {
       calls.lanes += 1;
       if (refuseLanes) {
         throw new SourceError("query_timeout");
       }
-      return lanes.map((lane) => ({ lane, rows: [], nextCursor: null }));
+      return {
+        lanes: lanes.map((lane) => ({ lane, rows: [], nextCursor: null })),
+      };
     },
   });
 }
@@ -130,7 +132,7 @@ describe("a summary", () => {
   test("loads only while read, and finds its answer again where the query has not moved", async () => {
     const calls: Calls = { pages: 0, counts: 0, lanes: 0 };
     const query = createQueryStore(TEST_DEF, CAPABILITIES, BASE);
-    const count = createCountStore(query, createSource(calls));
+    const { count } = createSummaryStores(query, createSource(calls), null);
     const leave = count.subscribe(never);
     await settle();
     expect(calls.counts).toBe(1);

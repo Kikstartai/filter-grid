@@ -77,7 +77,7 @@ export function createLabelStore(
     }
   };
   const requestSelected = () => {
-    if (!source.features.options) {
+    if (!source.features.getOptions) {
       return;
     }
     for (const filter of store.getQuery().filters) {

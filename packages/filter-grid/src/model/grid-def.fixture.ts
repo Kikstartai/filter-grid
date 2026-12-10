@@ -77,16 +77,22 @@ export function createTestSource(
     features: ALL_FEATURES,
     fetchPage: async () => ({ rows: [], nextCursor: null }),
     fetchRow: async () => null,
-    fetchCount: async () => 0,
-    fetchLaneCounts: async (_query, lanes) =>
-      lanes.map((lane) => ({ lane, count: 0 })),
-    fetchLaneRows: async (_query, lanes) =>
-      lanes.map((lane) => ({ lane, rows: [], nextCursor: null })),
-    fetchTotals: none,
+    fetchSummary: async (_query, want) => ({
+      ...(want.count ? { count: 0 } : {}),
+      ...(want.totals ? { totals: [] } : {}),
+    }),
+    fetchLanes: async (_query, lanes, _limit, want) => ({
+      lanes: lanes.map((lane) => ({
+        lane,
+        rows: [],
+        nextCursor: null,
+        ...(want.counts ? { count: 0 } : {}),
+      })),
+      ...(want.transitions ? { transitions: [] } : {}),
+    }),
     fetchOptions: none,
     fetchGroups: async () => ({ groups: [], truncated: false }),
     fetchExport: async () => undefined,
-    fetchTransitions: none,
     changeLane: async (writes) => writes.map(({ id }) => ({ id })),
     reorderRow: none,
     saveEdits: async () => ({ saved: true, rows: [] }),

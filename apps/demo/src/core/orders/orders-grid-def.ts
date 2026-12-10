@@ -3,7 +3,6 @@ import type {
   BaseGridDef,
   FieldOption,
 } from "@kikstart/filter-grid";
-import type { GridPagination } from "@/lib/grid-query";
 
 import {
   ORDER_CHANNELS,
@@ -15,7 +14,6 @@ import {
 
 export const ORDERS_RELATION = "orders_grid";
 export const ORDERS_LANE_FIELD = "status_code";
-export const ORDERS_LANES = { relation: "order_statuses", value: "code" };
 export const ORDERS_MOVE_FUNCTION = "move_orders";
 export const ORDERS_EDIT_FUNCTION = "edit_orders";
 export const ORDERS_EDITABLE_FIELDS = [
@@ -29,6 +27,15 @@ export const ORDERS_TRANSITIONS = {
   relation: "order_status_transitions",
   from: "from_code",
   to: "to_code",
+};
+export const ORDERS_LANES = {
+  relation: "order_statuses",
+  value: "code",
+  transitions: ORDERS_TRANSITIONS,
+};
+export const ORDERS_LOOKUPS = {
+  customer_id: { relation: "order_customers", value: "value", label: "label" },
+  assignee: { relation: "order_assignees", value: "value", label: "label" },
 };
 
 function toOptions(options: WeightedOption[]): FieldOption[] {
@@ -239,18 +246,3 @@ export const ORDERS_GRID_DEF = {
     { label: "Customer", fields: ["customer_name", "region"] },
   ],
 } satisfies BaseGridDef;
-
-export const ORDERS_PAGINATION: GridPagination = {
-  grid: ORDERS_GRID_DEF,
-  relation: ORDERS_RELATION,
-  lanes: ORDERS_LANES,
-  transitions: ORDERS_TRANSITIONS,
-  lookups: {
-    customer_id: {
-      relation: "order_customers",
-      value: "value",
-      label: "label",
-    },
-    assignee: { relation: "order_assignees", value: "value", label: "label" },
-  },
-};

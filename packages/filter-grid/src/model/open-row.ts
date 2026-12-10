@@ -154,7 +154,7 @@ export function createOpenRowStore(
     if (fetched?.key === key) {
       return resolveFetched(key, fetched);
     }
-    if (!source.features.row) {
+    if (!source.features.getRow) {
       return kept ? show(key, kept.row) : { ...CLOSED, key, status: "missing" };
     }
     // A row key in the URL of a grid with no panel mounted is never read.

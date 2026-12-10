@@ -144,11 +144,12 @@ describe("date periods", () => {
     });
     const page = await source.fetchPage(query, 10, signal);
     expect(page.rows.map((row) => row.id)).toEqual(["new"]);
-    const month = await source.fetchCount(
+    const month = await source.fetchSummary(
       { ...query, filters: [inPeriod("created_at", "this-month")] },
+      { count: true },
       signal,
     );
-    expect(month).toBe(2);
+    expect(month.count).toBe(2);
   });
 
   test("the resolved parts keep their identity from one fetch to the next", async () => {

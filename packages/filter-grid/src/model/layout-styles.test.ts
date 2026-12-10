@@ -16,6 +16,7 @@ import {
   type LayoutVariables,
 } from "./layout-styles.ts";
 import { FC_PARAMS, FC_TIMEOUT } from "./query.fixture.ts";
+import { getDisplayUrlName } from "./url-state.ts";
 
 const DEF = TEST_GRID_DEF;
 
@@ -176,7 +177,7 @@ describe("the view the address names, before the first paint", () => {
   });
 
   test("a prefixed grid's view is keyed by its prefix", () => {
-    expect(runScript({}, "?q=x&o.l.layout=list")).toEqual({
+    expect(runScript({}, `?q=x&${getDisplayUrlName("o.l")}=list`)).toEqual({
       ...hidden("o.l", "table"),
       ...hidden("o.l", "board"),
     });

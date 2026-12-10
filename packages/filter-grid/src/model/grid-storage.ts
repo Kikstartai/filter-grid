@@ -27,11 +27,6 @@ export interface StorageSync {
   ready: () => Promise<void>;
 }
 
-export interface LoadedGrid {
-  layout: Partial<GridLayout>;
-  views: SavedView[];
-}
-
 export const NO_STORAGE: GridStorage = {
   load: () => ({ layout: {}, views: [] }),
   save: () => undefined,
@@ -96,28 +91,53 @@ function ignoreFailure(): void {
   return;
 }
 
-// The storage is read once: a layout read synchronously is in the stores before the first render, and the saved views and an async layout arrive on the first `ready`; nothing is saved before then.
+type LayoutPart = keyof GridLayout;
+
+// The storage is read once, in the browser: a layout read synchronously is in the stores before the first render, and the saved views and an async layout arrive on the first `ready`; nothing is saved before then, and a save writes only the parts the user changed over what was stored.
 export function createStorageSync(
   storage: GridStorage,
   stores: StorageStores,
-  normalize: (stored: unknown) => LoadedGrid,
+  normalize: (stored: unknown) => StoredGrid,
 ): StorageSync {
   let loaded = false;
+  let applying = false;
   let saved = "";
+  let stored: Partial<GridLayout> = {};
   let timer: ReturnType<typeof setTimeout> | null = null;
-  const snapshot = (): StoredGrid => ({
-    layout: readStoreLayout(stores),
-    views: stores.views.getState().views,
-  });
-  const apply = ({ layout, views }: LoadedGrid, applyLayout: boolean) => {
-    if (applyLayout) {
-      applyGridLayout(stores, layout);
+  const changed = new Set<LayoutPart>();
+  const snapshot = (): StoredGrid => {
+    const current = readStoreLayout(stores);
+    const layout: Partial<GridLayout> = { ...stored };
+    for (const part of changed) {
+      Object.assign(layout, { [part]: current[part] });
     }
+    return { layout, views: stores.views.getState().views };
+  };
+  const applyLayout = (layout: Partial<GridLayout>) => {
+    applying = true;
+    applyGridLayout(
+      stores,
+      Object.fromEntries(
+        Object.entries(layout).filter(
+          ([part]) => !changed.has(part as LayoutPart),
+        ),
+      ),
+    );
+    applying = false;
+  };
+  const apply = ({ layout, views }: StoredGrid, withLayout: boolean) => {
+    if (withLayout) {
+      applyLayout(layout);
+    }
+    stored = layout;
     stores.views.setViews(views, stores.views.getState().applied);
     loaded = true;
     saved = JSON.stringify(snapshot());
   };
-  const first = (() => {
+  const first = ((): Promise<unknown> | StoredGrid | null => {
+    if (typeof window === "undefined") {
+      return null;
+    }
     try {
       const value = storage.load();
       if (value instanceof Promise) {
@@ -125,13 +145,13 @@ export function createStorageSync(
         return value;
       }
       const result = normalize(value);
-      applyGridLayout(stores, result.layout);
+      applyLayout(result.layout);
       return result;
-    } catch (error) {
-      return Promise.reject(error);
+    } catch {
+      return null;
     }
   })();
-  let pending: Promise<unknown> | LoadedGrid | null = first;
+  let pending = first;
   let restoring: Promise<void> | null = null;
   const save = () => {
     if (timer) {
@@ -148,7 +168,13 @@ export function createStorageSync(
       .then(() => storage.save(next))
       .catch(ignoreFailure);
   };
-  const schedule = (delay: number) => {
+  const schedule = (part: LayoutPart | null, delay: number) => {
+    if (applying) {
+      return;
+    }
+    if (part) {
+      changed.add(part);
+    }
     if (!loaded) {
       return;
     }
@@ -161,10 +187,10 @@ export function createStorageSync(
     }
     timer = setTimeout(save, delay);
   };
-  stores.columns.subscribe(() => schedule(COLUMN_SAVE_DELAY_MS));
-  stores.sidebar.subscribe(() => schedule(0));
-  stores.rowPanel.subscribe(() => schedule(0));
-  stores.views.subscribe(() => schedule(0));
+  stores.columns.subscribe(() => schedule("columns", COLUMN_SAVE_DELAY_MS));
+  stores.sidebar.subscribe(() => schedule("sidebar", 0));
+  stores.rowPanel.subscribe(() => schedule("rowPanel", 0));
+  stores.views.subscribe(() => schedule(null, 0));
   return {
     // A failed load is retried by the next call rather than read as nothing, which a save would then write over what is stored.
     ready: () => {

@@ -159,7 +159,9 @@ function normalizeSavedView(
   ) {
     return null;
   }
-  const state = normalizeState(value.state);
+  const state = normalizeState(
+    value.state ?? { query: value.query, layout: { columns: value.columns } },
+  );
   return state
     ? { id: value.id, name: normalizeViewName(value.name), state }
     : null;

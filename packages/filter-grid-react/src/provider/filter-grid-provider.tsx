@@ -44,6 +44,7 @@ import {
   createLocalGridStorage,
   createStorageSync,
   normalizeGridLayout,
+  type GridLayout,
   normalizeGridState,
   normalizeSavedViews,
   resolveGridLayout,
@@ -128,6 +129,7 @@ function createGridStores(
   props: FilterGridProviderProps,
   source: DataSource,
   editable: string[],
+  layout: GridLayout,
 ): GridStores {
   const { def } = props;
   const { capabilities } = source;
@@ -149,7 +151,6 @@ function createGridStores(
     defaultDisplay,
     initial.row,
   );
-  const layout = resolveInitialLayout(props);
   const columns = createColumnStore(def.fields, layout.columns);
   const views = createSavedViewStore();
   const sidebar = createPanelStore(layout.sidebar);
@@ -267,7 +268,8 @@ export function createGridSession(
     props.editable ?? [],
     source.features,
   );
-  const { state, storage } = createGridStores(props, source, editable);
+  const layout = resolveInitialLayout(props);
+  const { state, storage } = createGridStores(props, source, editable, layout);
   const meta: FilterGridMeta = {
     def,
     source,
@@ -275,7 +277,7 @@ export function createGridSession(
     editable,
     editLimit: props.editLimit ?? DEFAULT_EDIT_LIMIT,
     urlPrefix: props.urlPrefix ?? "",
-    initialLayout: resolveInitialLayout(props),
+    initialLayout: layout,
     gridState: createGridStateHandle(state),
   };
   return {

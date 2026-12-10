@@ -254,6 +254,7 @@ describe("preset views", () => {
     const writes: HistoryWrite[] = [];
     const sync = createUrlSync(state.query, {
       ...createStillUrl(),
+      read: () => before,
       write: (_, history) => {
         writes.push(history);
       },

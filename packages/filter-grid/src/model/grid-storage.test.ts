@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
 import {
   createColumnStore,
@@ -91,6 +91,10 @@ afterEach(() => {
 });
 
 describe("a storage adapter", () => {
+  beforeEach(() => {
+    (globalThis as { window?: unknown }).window = {};
+  });
+
   test("an async storage restores the layout and the views on ready, and saves only after", async () => {
     const saved: StoredGrid[] = [];
     const columns = patchColumn(defaultColumns(DEF.fields), "name", {
@@ -107,7 +111,6 @@ describe("a storage adapter", () => {
     };
     const stores = createStores();
     const sync = createStorageSync(storage, stores, normalize);
-    stores.sidebar.setOpen(true);
     expect(saved).toEqual([]);
     await sync.ready();
     expect(stores.columns.getColumns()).toEqual(columns);
@@ -117,7 +120,77 @@ describe("a storage adapter", () => {
     stores.sidebar.setOpen(true);
     await wait(0);
     expect(saved).toHaveLength(1);
-    expect(saved[0].layout.sidebar).toBe(true);
+    expect(saved[0].layout).toEqual({ columns, sidebar: true });
+  });
+
+  test("a part the user changes while an async load is out keeps the user's value, and is saved", async () => {
+    const saved: StoredGrid[] = [];
+    const storage: GridStorage = {
+      load: async () => ({
+        layout: { sidebar: false, rowPanel: { width: 500, expanded: false } },
+        views: [],
+      }),
+      save: (stored) => void saved.push(stored),
+    };
+    const stores = createStores();
+    const sync = createStorageSync(storage, stores, normalize);
+    stores.sidebar.setOpen(true);
+    await sync.ready();
+    expect(stores.sidebar.getOpen()).toBe(true);
+    expect(stores.rowPanel.get().width).toBe(500);
+    stores.views.setViews([MINE], null);
+    await wait(0);
+    expect(saved[0].layout).toEqual({
+      sidebar: true,
+      rowPanel: { width: 500, expanded: false },
+    });
+  });
+
+  test("a save writes only the parts the user changed, so the defaults of the rest are never frozen", async () => {
+    const saved: StoredGrid[] = [];
+    const stores = createStores();
+    const sync = createStorageSync(
+      {
+        load: () => ({ layout: {}, views: [] }),
+        save: (stored) => void saved.push(stored),
+      },
+      stores,
+      normalize,
+    );
+    await sync.ready();
+    stores.sidebar.setOpen(false);
+    await wait(0);
+    expect(saved[0].layout).toEqual({ sidebar: false });
+  });
+
+  test("on the server the storage is not read", async () => {
+    delete (globalThis as { window?: unknown }).window;
+    let loads = 0;
+    createStorageSync(
+      {
+        load: () => {
+          loads += 1;
+          throw new Error("no window");
+        },
+        save: () => undefined,
+      },
+      createStores(),
+      normalize,
+    );
+    expect(loads).toBe(0);
+  });
+
+  test("a view saved before views held a state is read from its query string and columns", () => {
+    const columns = patchColumn(defaultColumns(DEF.fields), "note", {
+      visible: false,
+    });
+    const [view] = normalize({
+      views: [
+        { id: "view-1", name: "Mine", query: "f.status.in=open", columns },
+      ],
+    }).views;
+    expect(view.state.query.filters).toEqual(MINE.state.query.filters);
+    expect(view.state.layout.columns).toEqual(columns);
   });
 
   test("a synchronous storage fills the layout before the first render, and the views on ready", async () => {

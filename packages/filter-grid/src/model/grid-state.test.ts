@@ -57,11 +57,23 @@ describe("the grid state", () => {
     expect(changes).toBe(3);
   });
 
-  test("the state read twice without a change is the same object", () => {
+  test("the state read twice without a change is the same object, and a change gives a new one", () => {
     const { handle, stores } = createHandle();
     const first = handle.getState();
-    stores.rowPanel.attach();
     expect(handle.getState()).toBe(first);
+    stores.sidebar.setOpen(false);
+    expect(handle.getState()).not.toBe(first);
+  });
+
+  test("a patch that changes the rows starts at the first page, and one that only changes the view keeps the page", () => {
+    const { handle } = createHandle();
+    handle.setState({ query: { cursor: "abc" } });
+    handle.setState({ query: { display: "list" } });
+    expect(handle.getState().query.cursor).toBe("abc");
+    handle.setState({
+      query: { filters: [{ field: "status", op: "in", values: ["open"] }] },
+    });
+    expect(handle.getState().query.cursor).toBeNull();
   });
 
   test("a query the def cannot hold is normalized as an address is", () => {

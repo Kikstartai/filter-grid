@@ -26,6 +26,8 @@ export function createUrlSync(query: QueryStore, url: GridUrl): UrlSync {
   };
   return {
     start: () => {
+      const state = readUrlState(def, capabilities, url.read(), defaultDisplay);
+      known = encodeUrlState(def, capabilities, state, defaultDisplay);
       flush();
       return query.subscribe(flush);
     },

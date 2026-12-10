@@ -10,7 +10,7 @@ import type { Filter } from "./query-state.ts";
 import { createMemoryDataSource } from "./memory-source.fixture.ts";
 
 import { TEST_GRID_DEF } from "./fields.fixture.ts";
-import { encodeView } from "./url-state.ts";
+import { encodeStore, encodeView } from "./url-state.ts";
 import { createUrlSync, type GridUrl } from "./url-sync.ts";
 
 const DEF = TEST_GRID_DEF;
@@ -51,8 +51,9 @@ function createHarness(edit = false): Harness {
     replaces += 1;
     replace(...args);
   };
+  const address = encodeStore(store);
   const sync = createUrlSync(store, {
-    read: () => "",
+    read: () => address,
     subscribe: () => () => undefined,
     write: (queryString, history) => {
       written.push({ queryString, history });
@@ -246,6 +247,17 @@ describe("an in-memory url adapter", () => {
     url.back();
     expect(store.getQuery().filters).toEqual([statusFilter(["open"])]);
     expect(store.getQuery().search).toBeNull();
+  });
+
+  test("an initial query given to a grid whose address holds none of its keys is written to the address", () => {
+    const url = createMemoryUrl();
+    const source = createMemoryDataSource(DEF, []);
+    const store = createQueryStore(DEF, source.capabilities, {
+      ...defaultQuery(DEF),
+      filters: [statusFilter(["open"])],
+    });
+    createUrlSync(store, url).start();
+    expect(url.entries).toEqual(["f.status.in=open"]);
   });
 
   test("a change made outside the grid enters the store and is not written back", () => {

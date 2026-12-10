@@ -26,6 +26,7 @@ import type { ColumnState, ViewSnapshot } from "./saved-views.ts";
 import {
   encodeUrlState,
   encodeViewState,
+  getDisplayUrlName,
   normalizeQueryString,
   readUrlState,
   type UrlState,
@@ -129,7 +130,10 @@ export function resolveUrlState(
     defaultDisplay,
   );
   // An edit link that names no view opens the table, so a view given with Edit mode is named even when it is the default.
-  const named = patch.display === undefined ? "" : `&layout=${patch.display}`;
+  const named =
+    patch.display === undefined
+      ? ""
+      : `&${getDisplayUrlName("")}=${patch.display}`;
   return readUrlState(
     def,
     capabilities,
@@ -148,7 +152,9 @@ export function readGridQuery(
   const { display, ...rest } = toGridQuery(
     readUrlState(def, capabilities, own),
   );
-  return new URLSearchParams(own).has("layout") ? { ...rest, display } : rest;
+  return new URLSearchParams(own).has(getDisplayUrlName(""))
+    ? { ...rest, display }
+    : rest;
 }
 
 export function normalizeGridLayout(
@@ -208,17 +214,20 @@ export function normalizeGridState(
   capabilities: DataSourceCapabilities,
   stored: unknown,
 ): GridState | null {
-  if (!isRecord(stored) || !isRecord(stored.query)) {
+  if (!isRecord(stored)) {
+    return null;
+  }
+  // A view saved before views held a state keeps its query as a query string.
+  const given =
+    typeof stored.query === "string"
+      ? readGridQuery(def, stored.query)
+      : stored.query;
+  if (!isRecord(given)) {
     return null;
   }
   try {
     const query = toGridQuery(
-      resolveUrlState(
-        def,
-        capabilities,
-        stored.query as Partial<GridQuery>,
-        "table",
-      ),
+      resolveUrlState(def, capabilities, given as Partial<GridQuery>, "table"),
     );
     return {
       query: { ...query, edit: false, row: null },
@@ -232,32 +241,39 @@ export function normalizeGridState(
   }
 }
 
+// Like every query action, a patch that changes what the rows are starts again at the first page.
+const VIEW_ONLY_KEYS = new Set(["display", "edit", "row", "cursor"]);
+
 export function createGridStateHandle(
   stores: GridStateStores,
 ): GridStateHandle {
   const { query } = stores;
   const sources = [query, stores.columns, stores.sidebar, stores.rowPanel];
   let last: GridState | null = null;
+  for (const source of sources) {
+    source.subscribe(() => {
+      last = null;
+    });
+  }
   const getState = (): GridState => {
-    const next = {
+    last ??= {
       query: readStoreQuery(query),
       layout: readStoreLayout(stores),
     };
-    if (last && JSON.stringify(last) === JSON.stringify(next)) {
-      return last;
-    }
-    last = next;
-    return next;
+    return last;
   };
   return {
     getState,
     setState: (patch, history = "push") => {
       if (patch.query) {
         const current = readStoreQuery(query);
+        const moves = Object.keys(patch.query).some(
+          (key) => !VIEW_ONLY_KEYS.has(key),
+        );
         const next = resolveUrlState(
           query.def,
           query.capabilities,
-          { ...current, ...patch.query },
+          { ...current, ...(moves ? { cursor: null } : {}), ...patch.query },
           query.defaultDisplay,
         );
         query.replace(next.query, next.display, history, next.edit, next.row);

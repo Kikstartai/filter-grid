@@ -696,7 +696,6 @@ export {
   createStorageSync,
   NO_STORAGE,
   type GridStorage,
-  type LoadedGrid,
   type StorageStores,
   type StorageSync,
   type StoredGrid,

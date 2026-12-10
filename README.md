@@ -32,6 +32,7 @@ The demo's [`/features`](https://query-grid.vercel.app/features) route walks thr
 
 - **Column definitions.** One plain-data def sets the fields, their types and what each field can do.
 - **Column sizing, moving and pinning.** Users resize, reorder, hide and pin columns. This is a per-visitor preference, never in the URL: it is kept in the browser and applied by an inline script before the first paint.
+- **Calculated columns.** A column can show arithmetic on other columns of the same row, written as plain data in the def. It is display-only: never sorted, filtered, grouped or totalled.
 - **Column menu.** Each header has a menu to sort, filter, group, pin or hide that column.
 - **Cell rendering and tooltips.** Values are formatted for the user's locale and show in full in a tooltip when cut off.
 

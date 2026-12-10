@@ -43,6 +43,10 @@ export function getDisplayUrlName(prefix: string): string {
   return urlName(LAYOUT_KEY, prefix);
 }
 
+export function getEditUrlParam(prefix: string): [string, string] {
+  return [urlName(EDIT_KEY, prefix), EDIT_ON];
+}
+
 export function listUrlNames(
   capabilities: DataSourceCapabilities,
   prefix = "",

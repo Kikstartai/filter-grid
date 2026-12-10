@@ -333,6 +333,7 @@ export {
 } from "./model/preset-views.ts";
 export {
   createQueryStore,
+  EDIT_DISPLAY,
   GRID_DISPLAYS,
   normalizeEdit,
   normalizeDisplay,
@@ -617,6 +618,7 @@ export {
   encodeView,
   encodeViewState,
   getDisplayUrlName,
+  getEditUrlParam,
   listUrlNames,
   normalizeQueryString,
   readUrlState,

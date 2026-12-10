@@ -304,7 +304,9 @@ describe("the layout named in the address, before the first paint", () => {
       renderedDisplay: "table",
       displays: ["table", "list", "board"],
       emptyDisplay: "table",
-      names: ["layout", "q", "sort"],
+      editParam: ["edit", "1"],
+      editDisplay: "table",
+      names: ["layout", "q", "sort", "edit"],
       fixedBoardOrder: true,
       ...url,
     },
@@ -356,6 +358,12 @@ describe("the layout named in the address, before the first paint", () => {
     expect(runScript(initial, {}, "")).toEqual({});
     expect(runScript(initial, {}, "?other=1")).toEqual({});
     expect(runScript(initial, {}, "?q=acme")).toEqual(pending);
+  });
+
+  test("an edit link that names no view stands for the table, as the URL sync reads it", () => {
+    const list = planFor({ defaultDisplay: "list", renderedDisplay: "list" });
+    expect(runScript(list, {}, "?edit=1")).toEqual(pending);
+    expect(runScript(list, {}, "?edit=1&layout=list")).toEqual({});
   });
 
   test("with nothing stored the script leaves the columns to the server's HTML", () => {

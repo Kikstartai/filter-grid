@@ -28,6 +28,8 @@ export interface LayoutUrl {
   renderedDisplay: GridDisplay;
   displays: readonly GridDisplay[];
   emptyDisplay: GridDisplay;
+  editParam: [string, string];
+  editDisplay: GridDisplay;
   names: string[];
   fixedBoardOrder: boolean;
 }
@@ -320,9 +322,13 @@ export function createPersistedLayout() {
     }
     const params = new URLSearchParams(search);
     const value = params.get(url.displayName);
-    const fallback = url.names.some((name) => params.has(name))
-      ? url.defaultDisplay
-      : url.emptyDisplay;
+    const [editName, editOn] = url.editParam;
+    const named = url.names.some((name) => params.has(name));
+    const editing = params.get(editName) === editOn;
+    let fallback = url.emptyDisplay;
+    if (named) {
+      fallback = editing ? url.editDisplay : url.defaultDisplay;
+    }
     const display = url.displays.find((item) => item === value) ?? fallback;
     if (display === url.renderedDisplay) {
       return {};

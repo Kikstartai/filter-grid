@@ -51,6 +51,8 @@ import {
   resolveGridLayout,
   resolveUrlState,
   getDisplayUrlName,
+  getEditUrlParam,
+  EDIT_DISPLAY,
   GRID_DISPLAYS,
   listUrlNames,
   isBoardOrderFixed,
@@ -393,6 +395,8 @@ function createLayoutUrl(
     emptyDisplay: props.initialState?.query
       ? query.getDisplay()
       : query.defaultDisplay,
+    editParam: getEditUrlParam(urlPrefix),
+    editDisplay: EDIT_DISPLAY,
     names: listUrlNames(source.capabilities, urlPrefix),
     fixedBoardOrder: isBoardOrderFixed(def, query.getQuery(), source),
   };

@@ -46,7 +46,3 @@ export {
   FilterGridProvider,
   type FilterGridProviderProps,
 } from "./provider/filter-grid-provider.tsx";
-export {
-  FilterGridScript,
-  type FilterGridScriptProps,
-} from "./filter-grid-script.tsx";

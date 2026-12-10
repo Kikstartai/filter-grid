@@ -660,22 +660,15 @@ export {
   stepWidth,
 } from "./model/column-state.ts";
 export {
-  clearPendingViews,
-  columnVariable,
-  FILTER_GRID_SCRIPT,
-  gridVariable,
-  listColumnVariables,
-  listLayoutStyles,
-  sidebarDisplay,
-  toColumnPrefix,
-  toLayoutPrefix,
-  viewVariable,
+  PERSISTED_LAYOUT,
+  PERSISTED_LAYOUT_SCRIPT,
   type ColumnVariable,
   type GridVariable,
-  type LayoutDef,
+  type LayoutPart,
+  type LayoutPlan,
+  type LayoutUrl,
   type LayoutVariables,
-  type ViewVariable,
-} from "./model/layout-styles.ts";
+} from "./model/persisted-layout.ts";
 export {
   applyGridLayout,
   createGridStateHandle,
@@ -695,7 +688,6 @@ export {
   type GridStateStores,
 } from "./model/grid-state.ts";
 export {
-  clearLocalStyles,
   createLocalGridStorage,
   createStorageSync,
   NO_STORAGE,

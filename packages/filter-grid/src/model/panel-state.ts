@@ -1,3 +1,4 @@
+import { PERSISTED_LAYOUT } from "./persisted-layout.ts";
 import { createStore } from "./store.ts";
 
 export interface PanelStore {
@@ -6,9 +7,7 @@ export interface PanelStore {
   setOpen: (open: boolean | null) => void;
 }
 
-export function normalizeSidebarOpen(value: unknown): boolean | null {
-  return typeof value === "boolean" ? value : null;
-}
+export const { normalizeSidebarOpen } = PERSISTED_LAYOUT;
 
 export function createPanelStore(initial: boolean | null = null): PanelStore {
   const store = createStore<boolean | null>(initial);

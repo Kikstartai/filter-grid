@@ -39,8 +39,6 @@ import {
   type GridStorage,
   type GridUrl,
   type StorageSync,
-  clearLocalStyles,
-  clearPendingViews,
   createGridStateHandle,
   createLocalGridStorage,
   createStorageSync,
@@ -52,6 +50,12 @@ import {
   normalizeSavedViews,
   resolveGridLayout,
   resolveUrlState,
+  getDisplayUrlName,
+  GRID_DISPLAYS,
+  isBoardOrderFixed,
+  PERSISTED_LAYOUT,
+  type LayoutPart,
+  type LayoutUrl,
 } from "@kikstart/filter-grid";
 import type { PartialMessages } from "@kikstart/filter-grid/messages";
 import { createMemorySource } from "@kikstart/filter-grid/memory";
@@ -64,6 +68,7 @@ import {
 } from "@kikstart/filter-grid";
 import { FormatProvider } from "../ui/messages.tsx";
 import { GridLinkProvider, type GridLink } from "../ui/grid-link.tsx";
+import { createLayoutPlan, LayoutScript } from "../ui/layout-script.tsx";
 import { createSavedViewStore } from "@kikstart/filter-grid";
 import { createBrowserUrl } from "@kikstart/filter-grid";
 import {
@@ -98,6 +103,7 @@ interface GridProviderProps {
   link?: GridLink;
   locale?: string;
   currency?: string;
+  nonce?: string;
   children: ReactNode;
 }
 
@@ -158,9 +164,6 @@ function createGridStores(
   const views = createSavedViewStore();
   const sidebar = createPanelStore(layout.sidebar);
   const rowPanel = createRowPanelStore(layout.rowPanel);
-  if (props.storage && typeof window !== "undefined") {
-    clearLocalStyles(def.id);
-  }
   const storage = createStorageSync(
     props.storage ?? createLocalGridStorage(def),
     { columns, sidebar, rowPanel, views },
@@ -350,18 +353,18 @@ function useGridUrl(props: FilterGridProviderProps, source: DataSource) {
 }
 
 function useUrlSession(session: GridSession, url: GridUrl): void {
-  const prefix = session.value.meta.urlPrefix;
+  const { id } = session.value.meta.def;
   // A layout effect runs before any child's effect, so a child that acts on mount finds the real address in the store, not the server's.
   useLayoutEffect(() => {
     session.sync.navigate(url.read());
-    clearPendingViews(prefix);
+    PERSISTED_LAYOUT.clearPendingLayout(id);
     const stopSync = session.sync.start();
     const stopUrl = url.subscribe(() => navigateSession(session, url.read()));
     return () => {
       stopUrl();
       stopSync();
     };
-  }, [session, url, prefix]);
+  }, [session, url, id]);
 }
 
 function useSavedViewsRestore({ value, storage }: GridSession): void {
@@ -369,6 +372,23 @@ function useSavedViewsRestore({ value, storage }: GridSession): void {
   useEffect(() => {
     matchAppliedView(query, columns, views, storage.ready).catch(ignoreFailure);
   }, [storage, query, columns, views]);
+}
+
+function createLayoutUrl({ value }: GridSession): LayoutUrl {
+  const { def, source, urlPrefix } = value.meta;
+  const { query } = value.state;
+  return {
+    displayName: getDisplayUrlName(urlPrefix),
+    defaultDisplay: query.defaultDisplay,
+    renderedDisplay: query.getDisplay(),
+    displays: GRID_DISPLAYS,
+    fixedBoardOrder: isBoardOrderFixed(def, query.getQuery(), source),
+  };
+}
+
+// The script reads only the default local storage: an application's own storage passes its layout as `initialState.layout`.
+function listLayoutParts(props: FilterGridProviderProps): LayoutPart[] {
+  return props.storage ? [] : ["columns", "sidebar", "row-panel"];
 }
 
 export function FilterGridProvider(props: FilterGridProviderProps) {
@@ -387,7 +407,17 @@ export function FilterGridProvider(props: FilterGridProviderProps) {
         currency={props.currency}
         timeZone={timeZone}
       >
-        <GridLinkProvider link={props.link}>{props.children}</GridLinkProvider>
+        <GridLinkProvider link={props.link}>
+          <LayoutScript
+            plan={createLayoutPlan(
+              props.def,
+              listLayoutParts(props),
+              createLayoutUrl(session),
+            )}
+            nonce={props.nonce}
+          />
+          {props.children}
+        </GridLinkProvider>
       </FormatProvider>
     </FilterGridContext>
   );

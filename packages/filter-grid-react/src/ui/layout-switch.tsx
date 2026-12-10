@@ -15,7 +15,7 @@ import {
   useFilterGridState,
 } from "../provider/filter-grid-context.tsx";
 import { useEditLock, useGridDisplay } from "../provider/filter-grid-hooks.ts";
-import { readViewVariable } from "./layout-paint.ts";
+import { readGridVariable } from "./layout-paint.ts";
 import { useFormat } from "./messages.tsx";
 import { MountedIndicator } from "./mounted-indicator.tsx";
 
@@ -33,7 +33,7 @@ export function LayoutSwitch({ layouts, onDisplayChange }: LayoutSwitchProps) {
   const format = useFormat();
   const { setDisplay } = useFilterGridActions();
   const { query } = useFilterGridState();
-  const { urlPrefix } = useFilterGridMeta();
+  const { def } = useFilterGridMeta();
   const value = useGridDisplay();
   const reason = useEditLock();
   const disabled = reason !== null;
@@ -43,9 +43,8 @@ export function LayoutSwitch({ layouts, onDisplayChange }: LayoutSwitchProps) {
       aria-description={disabled ? reason : undefined}
       data-part="layout-switch"
       style={{
-        visibility: readViewVariable(
-          urlPrefix,
-          value,
+        visibility: readGridVariable(
+          def.id,
           "switch",
           "visible",
         ) as CSSProperties["visibility"],

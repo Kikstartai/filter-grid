@@ -3,13 +3,11 @@ import { renderToString } from "react-dom/server";
 
 import {
   defaultColumns,
-  FILTER_GRID_SCRIPT,
   NO_STORAGE,
   patchColumn,
   type GridStateHandle,
 } from "@kikstart/filter-grid";
 
-import { FilterGridScript } from "../filter-grid-script.tsx";
 import { TEST_GRID_DEF, TEST_ROWS } from "../ui/fields.fixture.ts";
 import { createStillUrl } from "../ui/grid.fixture.tsx";
 import { DataGrid } from "../ui/data-grid.tsx";
@@ -117,22 +115,8 @@ describe("the initial state", () => {
 });
 
 describe("a grid with its own storage", () => {
-  test("removes the local styles key, so FilterGridScript never paints the local layout again", () => {
-    const items = new Map([
-      [
-        "filter-grid:things:styles",
-        JSON.stringify({ "--fg-things--sidebar": "none" }),
-      ],
-      ["filter-grid:other:styles", "{}"],
-    ]);
-    (globalThis as { window?: unknown }).window = {
-      localStorage: {
-        getItem: (key: string) => items.get(key) ?? null,
-        setItem: (key: string, value: string) => items.set(key, value),
-        removeItem: (key: string) => items.delete(key),
-      },
-    };
-    renderToString(
+  test("paints initialState.layout in the server's HTML, and its script reads no stored layout", () => {
+    const html = renderToString(
       <FilterGridProvider
         def={DEF}
         rows={TEST_ROWS}
@@ -141,21 +125,26 @@ describe("a grid with its own storage", () => {
           load: () => ({ layout: {}, views: [] }),
           save: () => undefined,
         }}
+        initialState={{
+          layout: {
+            columns: patchColumn(defaultColumns(DEF.fields), "name", {
+              width: 280,
+            }),
+            sidebar: false,
+          },
+        }}
       >
-        {null}
+        <FilterSidebar>
+          <span />
+        </FilterSidebar>
+        <DataGrid />
       </FilterGridProvider>,
     );
-    expect([...items.keys()]).toEqual(["filter-grid:other:styles"]);
-  });
-});
-
-describe("FilterGridScript", () => {
-  test("renders the one fixed script with the application's nonce", () => {
-    const html = renderToString(<FilterGridScript nonce="abc" />);
-    expect(html).toContain('nonce="abc"');
+    expect(html).toContain("280px");
     expect(html).toContain(
-      FILTER_GRID_SCRIPT.replaceAll('"', "&quot;").slice(0, 40),
+      "--fg-sidebar-display:var(--fg-things--sidebar, none)",
     );
-    expect(html.match(/<script/g)).toHaveLength(1);
+    const plan = /data-filter-grid="([^"]*)"/.exec(html)?.[1] ?? "";
+    expect(plan.replaceAll("&quot;", '"')).toContain('"parts":[]');
   });
 });

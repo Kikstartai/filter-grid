@@ -5,7 +5,11 @@ import {
   type GridLayout,
   type GridStateStores,
 } from "./grid-state.ts";
-import { listLayoutStyles, type LayoutDef } from "./layout-styles.ts";
+import {
+  PERSISTED_LAYOUT,
+  type LayoutPart,
+  type LayoutPlan,
+} from "./persisted-layout.ts";
 import type { SavedViewStore } from "./saved-view-store.ts";
 import type { SavedView } from "./saved-views.ts";
 
@@ -57,20 +61,12 @@ function writeItem(key: string, value: unknown): void {
   }
 }
 
-// A grid given its own storage drops the local styles, or FilterGridScript would keep painting the local layout over the application's.
-export function clearLocalStyles(id: string): void {
-  try {
-    window.localStorage.removeItem(`filter-grid:${id}:styles`);
-  } catch {
-    return;
-  }
-}
-
-export function createLocalGridStorage(def: LayoutDef): GridStorage {
-  const key = (part: string) => `filter-grid:${def.id}:${part}`;
-  const writeStyles = (layout: Partial<GridLayout>) => {
-    writeItem(key("styles"), listLayoutStyles(def, layout));
-  };
+export function createLocalGridStorage(
+  def: Pick<LayoutPlan, "id" | "fields">,
+): GridStorage {
+  const key = (part: LayoutPart) =>
+    PERSISTED_LAYOUT.layoutStorageKey(def.id, part);
+  const viewsKey = `filter-grid:${def.id}:views`;
   return {
     load: () => {
       if (typeof window === "undefined") {
@@ -79,9 +75,10 @@ export function createLocalGridStorage(def: LayoutDef): GridStorage {
       const raw = Object.fromEntries(
         LAYOUT_PARTS.map(([part, name]) => [part, readItem(key(name))]),
       );
-      const layout = normalizeGridLayout(def.fields, raw);
-      writeStyles(layout);
-      return { layout, views: (readItem(key("views")) ?? []) as SavedView[] };
+      return {
+        layout: normalizeGridLayout(def.fields, raw),
+        views: (readItem(viewsKey) ?? []) as SavedView[],
+      };
     },
     save: ({ layout, views }) => {
       for (const [part, name] of LAYOUT_PARTS) {
@@ -89,8 +86,7 @@ export function createLocalGridStorage(def: LayoutDef): GridStorage {
           writeItem(key(name), layout[part]);
         }
       }
-      writeItem(key("views"), views);
-      writeStyles(layout);
+      writeItem(viewsKey, views);
     },
   };
 }
@@ -99,7 +95,7 @@ function ignoreFailure(): void {
   return;
 }
 
-type LayoutPart = keyof GridLayout;
+type GridLayoutPart = keyof GridLayout;
 
 // The storage is read once, in the browser: a layout read synchronously is in the stores before the first render, and the saved views and an async layout arrive on the first `ready`; nothing is saved before then, and a save writes only the parts the user changed over what was stored.
 export function createStorageSync(
@@ -112,10 +108,10 @@ export function createStorageSync(
   let saved = "";
   let stored: Partial<GridLayout> = {};
   let timer: ReturnType<typeof setTimeout> | null = null;
-  const changed = new Set<LayoutPart>();
+  const changed = new Set<GridLayoutPart>();
   let seen = readStoreLayout(stores);
   // A store also announces what is not layout (the row panel mounting or holding an edit), which is no change of the user's.
-  const hasChanged = (part: LayoutPart) =>
+  const hasChanged = (part: GridLayoutPart) =>
     JSON.stringify(readStoreLayout(stores)[part]) !==
     JSON.stringify(seen[part]);
   const snapshot = (): StoredGrid => {
@@ -132,7 +128,7 @@ export function createStorageSync(
       stores,
       Object.fromEntries(
         Object.entries(layout).filter(
-          ([part]) => !changed.has(part as LayoutPart),
+          ([part]) => !changed.has(part as GridLayoutPart),
         ),
       ),
     );
@@ -187,7 +183,7 @@ export function createStorageSync(
         }
       });
   };
-  const schedule = (part: LayoutPart | null, delay: number) => {
+  const schedule = (part: GridLayoutPart | null, delay: number) => {
     if (applying) {
       return;
     }

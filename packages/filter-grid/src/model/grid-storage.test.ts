@@ -22,7 +22,6 @@ import {
   toGridQuery,
   type GridState,
 } from "./grid-state.ts";
-import { listLayoutStyles } from "./layout-styles.ts";
 import { createMemoryDataSource } from "./memory-source.fixture.ts";
 import { createPanelStore } from "./panel-state.ts";
 import { createRowPanelStore } from "./row-panel-state.ts";
@@ -327,7 +326,7 @@ describe("a storage adapter", () => {
 });
 
 describe("the default local storage", () => {
-  test("round-trips the layout and the views, writes the styles, and never writes the query", async () => {
+  test("round-trips the layout and the views under the keys the layout script reads, and never writes the query", async () => {
     const items = installLocalStorage();
     const storage = createLocalGridStorage(DEF);
     const layout = {
@@ -342,25 +341,11 @@ describe("the default local storage", () => {
       "filter-grid:things:columns",
       "filter-grid:things:row-panel",
       "filter-grid:things:sidebar",
-      "filter-grid:things:styles",
       "filter-grid:things:views",
     ]);
-    expect(JSON.parse(items.get("filter-grid:things:styles") ?? "")).toEqual(
-      listLayoutStyles(DEF, layout),
-    );
     const loaded = normalize(await storage.load());
     expect(loaded.layout).toEqual(layout);
     expect(loaded.views).toEqual([MINE]);
-  });
-
-  test("loading rewrites the styles for the def it now has", async () => {
-    const items = installLocalStorage();
-    items.set("filter-grid:things:sidebar", "false");
-    items.set("filter-grid:things:styles", JSON.stringify({ "--fg-old": "1" }));
-    await createLocalGridStorage(DEF).load();
-    expect(JSON.parse(items.get("filter-grid:things:styles") ?? "")).toEqual(
-      listLayoutStyles(DEF, { sidebar: false }),
-    );
   });
 
   test("on the server it loads nothing", async () => {

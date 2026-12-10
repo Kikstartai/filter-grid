@@ -89,6 +89,19 @@ describe("a server grid's functions", () => {
     });
   });
 
+  test("a page of rows asks with no group, so a list under a grouped address still reads rows", async () => {
+    const seen: QueryState[] = [];
+    const source = createGridSource(TEST_DEF, {
+      getRows: async (query) => {
+        seen.push(query);
+        return { rows, nextCursor: null };
+      },
+    });
+    const grouped = { ...BASE, group: [TEST_DEF.groups![0]] };
+    expect((await source.listRows(grouped, 25, signal)).rows).toEqual(rows);
+    expect(seen[0].group).toEqual([]);
+  });
+
   test("a returned problem and a thrown one both reach the caller as a code with params", async () => {
     const source = createGridSource(TEST_DEF, {
       getRows: async () => ({

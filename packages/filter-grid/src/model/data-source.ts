@@ -288,7 +288,10 @@ export function createGridSource(
       capabilities: listGridCapabilities(def, holdsAllRows),
       features,
       listRows: async (query, limit, signal, want = {}) =>
-        toRowsPage(def, await rows({ ...query, limit, want }, signal)),
+        toRowsPage(
+          def,
+          await rows({ ...query, group: [], limit, want }, signal),
+        ),
       getSummary: async (query, want, signal) =>
         toSummary(
           await rows(

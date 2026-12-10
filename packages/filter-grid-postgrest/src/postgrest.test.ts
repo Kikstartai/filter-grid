@@ -514,3 +514,31 @@ describe("the source", () => {
     expect(calls).toHaveLength(1);
   });
 });
+
+describe("a calculated field", () => {
+  test("is never selected, so the Data API is never asked for a column it does not have", async () => {
+    const { client, calls } = createFakeClient(() => ({
+      data: [],
+      error: null,
+    }));
+    const def: BaseGridDef = {
+      ...DEF,
+      fields: [
+        ...DEF.fields,
+        {
+          key: "doubled",
+          label: "Doubled",
+          type: "money",
+          expression: "[amount] * 2",
+        },
+      ],
+    };
+    const functions = createPostgrestSource(def, client, {
+      relation: "conformance_rows",
+    });
+    await functions.rows({ ...query({}), limit: 10 }, signal);
+    expect(calls[0].select).toBeDefined();
+    expect(calls[0].select?.split(",")).toContain("amount");
+    expect(calls[0].select).not.toContain("doubled");
+  });
+});

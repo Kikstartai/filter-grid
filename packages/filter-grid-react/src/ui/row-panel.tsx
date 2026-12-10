@@ -41,6 +41,7 @@ import {
   type BaseGridDef,
   type GridRow,
   type OpenRowState,
+  getFieldValue,
 } from "@kikstart/filter-grid";
 
 import { readGridVariable } from "./layout-paint.ts";
@@ -134,7 +135,7 @@ function usePanelTitle(row: GridRow | null): string {
   if (!row || !field) {
     return fallback;
   }
-  return formatValue(field, row[field.key] ?? null, view) || fallback;
+  return formatValue(field, getFieldValue(field, row), view) || fallback;
 }
 
 interface StepTargets {
@@ -281,7 +282,7 @@ function PanelField({ row, field, cell }: PanelFieldProps) {
       <FieldRow row={row} field={field}>
         <FieldCell
           field={field}
-          value={row[field.key] ?? null}
+          value={getFieldValue(field, row)}
           row={row}
           cell={cell}
         />
@@ -296,7 +297,7 @@ function PanelField({ row, field, cell }: PanelFieldProps) {
       <dd>
         <FieldCell
           field={field}
-          value={row[field.key] ?? null}
+          value={getFieldValue(field, row)}
           row={row}
           cell={cell}
         />

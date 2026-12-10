@@ -20,6 +20,7 @@ import {
   type BaseFieldDef,
   type GridRow,
   type ValueFormat,
+  getFieldValue,
 } from "@kikstart/filter-grid";
 
 import { useGridLink } from "./grid-link.tsx";
@@ -399,7 +400,8 @@ export function createCardFeatures(
     picker,
     menu,
     labelOf: (row) =>
-      props.rowLabel?.(row) ?? formatValue(title, row[title.key] ?? null, view),
+      props.rowLabel?.(row) ??
+      formatValue(title, getFieldValue(title, row), view),
     onRowOpen: props.onRowOpen,
     rowHref: props.rowHref,
     rowActions: props.rowActions,

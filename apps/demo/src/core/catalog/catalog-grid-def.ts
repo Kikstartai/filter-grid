@@ -54,6 +54,14 @@ export const CATALOG_GRID_DEF: BaseGridDef = {
       type: "integer",
       width: 100,
     },
+    {
+      key: "stock_value",
+      label: "Stock value",
+      type: "money",
+      currency: "USD",
+      expression: "[price] * [stock]",
+      width: 130,
+    },
     { key: "id", label: "ID", type: "id", hidden: true },
   ],
 };

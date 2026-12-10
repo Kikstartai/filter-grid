@@ -15,6 +15,7 @@ import {
   type QueryStore,
   type GridRow,
   type RowsState,
+  getFieldValue,
 } from "@kikstart/filter-grid";
 
 import {
@@ -79,7 +80,10 @@ function PagedCardBadge({
     return null;
   }
   return (
-    <span className="fg-badge" data-value={String(row[badge.key] ?? "")}>
+    <span
+      className="fg-badge"
+      data-value={String(getFieldValue(badge, row) ?? "")}
+    >
       <CardValue field={badge} row={row} cells={cells} />
     </span>
   );

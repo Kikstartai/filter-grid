@@ -1,3 +1,4 @@
+import { getFieldValue } from "./field-value.ts";
 import {
   getField,
   isNumberType,
@@ -80,7 +81,7 @@ export function encodeCsvRows(fields: BaseFieldDef[], rows: GridRow[]): string {
     .map((row) =>
       encodeCsvRow(
         fields.map((field) => {
-          const text = formatExportValue(field, row[field.key] ?? null);
+          const text = formatExportValue(field, getFieldValue(field, row));
           return encodeCsvCell(text, isNumberCell(field, text));
         }),
       ),

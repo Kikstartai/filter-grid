@@ -1,6 +1,7 @@
 import {
   getField,
   getLaneField,
+  isCalculatedField,
   resolveKeyField,
   type BaseFieldDef,
   type BaseGridDef,
@@ -103,9 +104,12 @@ export function sameCellValue(
 
 export function listEditableFields(def: BaseGridDef, keys: string[]): string[] {
   const reserved = [resolveKeyField(def), def.reorderField];
-  return keys.filter(
-    (key) => getField(def, key) !== null && !reserved.includes(key),
-  );
+  return keys.filter((key) => {
+    const field = getField(def, key);
+    return (
+      field !== null && !isCalculatedField(field) && !reserved.includes(key)
+    );
+  });
 }
 
 // The fields the grid lets the user edit: the application's list, only where it can save, so Edit mode is allowed exactly when this is not empty.

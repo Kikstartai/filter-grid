@@ -4,6 +4,7 @@ import { createContext, use, type ReactNode } from "react";
 
 import {
   getField,
+  getFieldValue,
   type BaseFieldDef,
   type BaseGridDef,
   type GridRow,
@@ -35,7 +36,7 @@ function useCardText(key: string, row: GridRow): string {
   const field = useCardField(key);
   const format = useFormat();
   const view = useValueFormat();
-  return formatCell(format, field, row[key] ?? null, view);
+  return formatCell(format, field, getFieldValue(field, row), view);
 }
 
 export function useCardLabel(key: string): string {
@@ -65,11 +66,12 @@ export function CardPair({ field, row }: CardFieldProps) {
 }
 
 export function CardPill({ field, row }: CardFieldProps) {
+  const value = getFieldValue(useCardField(field), row);
   return (
     <span
       className="demo-card-pill"
       data-card-field={field}
-      data-value={String(row[field] ?? "")}
+      data-value={String(value ?? "")}
     >
       <CardText field={field} row={row} />
     </span>
@@ -84,14 +86,15 @@ interface CardFlagProps {
 
 export function CardFlag({ field, row, when }: CardFlagProps) {
   const text = useCardText(field, row);
-  if (!text || row[field] !== when) {
+  const value = getFieldValue(useCardField(field), row);
+  if (!text || value !== when) {
     return null;
   }
   return (
     <span
       className="demo-card-flag"
       data-card-field={field}
-      data-value={String(row[field])}
+      data-value={String(value)}
     >
       <bdi>{text}</bdi>
     </span>

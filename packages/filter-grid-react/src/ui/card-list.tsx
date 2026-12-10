@@ -23,6 +23,7 @@ import {
   resolveKeyField,
   type GridRow,
   type BaseFieldDef,
+  getFieldValue,
 } from "@kikstart/filter-grid";
 import { formatCell } from "@kikstart/filter-grid/messages";
 
@@ -74,7 +75,7 @@ interface CardValueProps {
 export function CardValue({ field, row, cells }: CardValueProps) {
   const format = useFormat();
   const view = useValueFormat();
-  const value = row[field.key] ?? null;
+  const value = getFieldValue(field, row);
   const cell = cells[field.key];
   if (cell) {
     return cell(value, row);
@@ -108,7 +109,7 @@ export function CardDetails({ row, fields, cells }: CardDetailsProps) {
   return (
     <dl className="fg-card-details">
       {fields.flatMap((field) => {
-        const text = formatCell(format, field, row[field.key] ?? null, view);
+        const text = formatCell(format, field, getFieldValue(field, row), view);
         return text
           ? [
               <div key={field.key} className="fg-card-detail">
@@ -157,7 +158,10 @@ function CardBadge({ field, row, cells }: CardBadgeProps) {
     return null;
   }
   return (
-    <span className="fg-badge" data-value={String(row[field.key] ?? "")}>
+    <span
+      className="fg-badge"
+      data-value={String(getFieldValue(field, row) ?? "")}
+    >
       <CardValue field={field} row={row} cells={cells} />
     </span>
   );

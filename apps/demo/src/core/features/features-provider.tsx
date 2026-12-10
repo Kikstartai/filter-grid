@@ -2,10 +2,15 @@
 
 import { useState, type ReactNode } from "react";
 
-import { FilterGridProvider } from "@kikstart/filter-grid-react";
+import {
+  FilterGridProvider,
+  useGridDisplay,
+} from "@kikstart/filter-grid-react";
+
+import { DemoGrid } from "@/lib/demo-grid";
 
 import { listTaskRows } from "../tasks/tasks-grid-def";
-import { TasksLayouts } from "../tasks/ui/tasks-layouts";
+import { TaskBoard, TaskCardList } from "../tasks/ui/tasks-layouts";
 import { FEATURES_CELLS } from "./features-cells";
 import { FEATURES_GRID_DEF } from "./features-grid-def";
 
@@ -30,5 +35,19 @@ export function FeaturesQueryProvider({
 }
 
 export function FeaturesView() {
-  return <TasksLayouts def={FEATURES_GRID_DEF} cells={FEATURES_CELLS} />;
+  const layout = useGridDisplay();
+  if (layout === "list") {
+    return <TaskCardList def={FEATURES_GRID_DEF} cells={FEATURES_CELLS} />;
+  }
+  if (layout === "board") {
+    return <TaskBoard def={FEATURES_GRID_DEF} />;
+  }
+  return (
+    <DemoGrid
+      def={FEATURES_GRID_DEF}
+      labelField="title"
+      rowNumbers
+      cells={FEATURES_CELLS}
+    />
+  );
 }

@@ -148,3 +148,35 @@ describe("options", () => {
     expect(sent).toHaveLength(1);
   });
 });
+
+describe("a calculated field", () => {
+  const def: SqlGridDef = {
+    ...TEST_DEF,
+    fields: [
+      ...TEST_DEF.fields,
+      {
+        key: "line_value",
+        label: "Line value",
+        type: "money",
+        expression: "[total] * [number]",
+      },
+    ],
+  };
+
+  test("is never selected, with or without Match any", async () => {
+    const { execute, sent } = recordingExecutor([]);
+    const { rows } = createSqlSource(def, execute);
+    await rows({ ...query(def), limit: 10 }, signal);
+    await rows(
+      {
+        ...query(def, "match=any&f.status.in=open&f.region.in=north"),
+        limit: 10,
+      },
+      signal,
+    );
+    expect(sent).toHaveLength(2);
+    expect(sent[0].text).toContain("total");
+    expect(sent[1].text).toContain("OFFSET 0");
+    expect(sent.every((sql) => !sql.text.includes("line_value"))).toBe(true);
+  });
+});

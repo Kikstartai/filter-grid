@@ -540,3 +540,38 @@ test("journey 5: Customer widened by dragging on /orders paints at its new width
     Math.abs(widthOf(settled, "customer_name") - (Math.round(before) + 120)),
   ).toBeLessThanOrEqual(2);
 });
+
+test("calculated columns journey 4: Avg. item hidden, then shown and dragged into place, stays so through each reload from the first frame", async ({
+  page,
+}) => {
+  await page.addInitScript(watchLayout);
+  await openGrid(page, "/orders");
+  await page.locator("[data-part=columns-menu-trigger]").click();
+  await page.locator('[data-column-toggle="average_item"]').click();
+  await page.keyboard.press("Escape");
+  await expect(page.locator('[data-header="average_item"]')).toHaveCount(0);
+  await expect
+    .poll(() => stored(page, "filter-grid:orders:columns"))
+    .toMatch(/"key":"average_item"[^}]*"visible":false/);
+  await page.reload();
+  const hidden = await expectStill(page);
+  expect(keys(hidden)).not.toContain("average_item");
+  await page.locator("[data-part=columns-menu-trigger]").click();
+  await page.locator('[data-column-toggle="average_item"]').click();
+  await page.keyboard.press("Escape");
+  await dragTo(
+    page,
+    page.locator('[data-header="average_item"] .fg-header-label'),
+    page.locator('[data-header="created_at"] .fg-header-label'),
+  );
+  await expect
+    .poll(() => stored(page, "filter-grid:orders:columns"))
+    .toMatch(/"key":"order_number".*"key":"average_item".*"key":"created_at"/);
+  await page.reload();
+  const moved = await expectStill(page);
+  expect(keys(moved).slice(0, 3)).toEqual([
+    "order_number",
+    "average_item",
+    "created_at",
+  ]);
+});

@@ -2,14 +2,14 @@ import { useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { Button } from "@ui-sdk/react/button";
 
-import { defaultQuery, type GridLayout } from "@kikstart/filter-grid";
+import { defaultQuery, type GridDisplay } from "@kikstart/filter-grid";
 import {
   createMemorySource,
   type MemoryFunctions,
 } from "@kikstart/filter-grid/memory";
 
 import { EditableDataGrid, EditButton } from "../src/edit/index.ts";
-import { FilterGridProvider, useGridLayout } from "../src/index.ts";
+import { FilterGridProvider, useGridDisplay } from "../src/index.ts";
 import {
   CardList,
   CountDisplay,
@@ -37,7 +37,7 @@ interface WorkspaceProps {
 }
 
 interface ReadGridProps {
-  layout: GridLayout;
+  display: GridDisplay;
 }
 
 interface ChangeElsewhereProps {
@@ -45,9 +45,9 @@ interface ChangeElsewhereProps {
 }
 
 const LAYOUTS = [
-  { layout: "table" as const, label: "Table" },
-  { layout: "list" as const, label: "List" },
-  { layout: "board" as const, label: "Board" },
+  { display: "table" as const, label: "Table" },
+  { display: "list" as const, label: "List" },
+  { display: "board" as const, label: "Board" },
 ];
 
 function Workspace({ children }: WorkspaceProps) {
@@ -73,18 +73,18 @@ function Workspace({ children }: WorkspaceProps) {
   );
 }
 
-function ReadLayout() {
-  const layout = useGridLayout();
-  if (layout === "list") {
+function ReadDisplay() {
+  const display = useGridDisplay();
+  if (display === "list") {
     return <CardList titleField="title" badgeField="status" />;
   }
-  if (layout === "board") {
+  if (display === "board") {
     return <StatusBoard titleField="title" detailFields={["team", "points"]} />;
   }
   return <DataGrid rowNumbers />;
 }
 
-function ReadGrid({ layout }: ReadGridProps) {
+function ReadGrid({ display }: ReadGridProps) {
   const [rows] = useState(listHarnessRows);
   return (
     <FilterGridProvider
@@ -92,10 +92,10 @@ function ReadGrid({ layout }: ReadGridProps) {
       def={HARNESS_GRID_DEF}
       rows={rows}
       transitions={TRANSITIONS}
-      defaultLayout={layout}
+      defaultDisplay={display}
     >
       <Workspace>
-        <ReadLayout />
+        <ReadDisplay />
       </Workspace>
     </FilterGridProvider>
   );
@@ -165,9 +165,9 @@ function Harness() {
     return <EditGrid />;
   }
   if (scenario === "list" || scenario === "board") {
-    return <ReadGrid layout={scenario} />;
+    return <ReadGrid display={scenario} />;
   }
-  return <ReadGrid layout="table" />;
+  return <ReadGrid display="table" />;
 }
 
 const root = document.getElementById("root");

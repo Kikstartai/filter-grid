@@ -5,7 +5,7 @@ import { listUserCapabilities } from "./literal-filters.ts";
 import type { Problem } from "./problems.ts";
 import { defaultQuery, validateUserQuery } from "./query-actions.ts";
 import type { Combinator, Filter, QueryState } from "./query-state.ts";
-import { DEFAULT_LAYOUT, type GridLayout } from "./query-store.ts";
+import { DEFAULT_DISPLAY, type GridDisplay } from "./query-store.ts";
 import { isSameViewName, type ViewNameProblem } from "./saved-views.ts";
 import { encodeViewState, readUrlState } from "./url-state.ts";
 
@@ -72,7 +72,7 @@ export function toPresetQuery(
   return readUrlState(
     def,
     capabilities,
-    encodeViewState(def, capabilities, raw, DEFAULT_LAYOUT),
+    encodeViewState(def, capabilities, raw, DEFAULT_DISPLAY),
   ).query;
 }
 
@@ -92,18 +92,18 @@ export function getPresetView(
   return presets.find((preset) => preset.id === id) ?? null;
 }
 
-// The current layout is encoded on both sides, so applying a preset keeps the layout and a layout change alone never marks it modified.
+// The current display is encoded on both sides, so applying a preset keeps the display and a display change alone never marks it modified.
 export function encodePresetView(
   def: BaseGridDef,
   capabilities: DataSourceCapabilities,
   preset: PresetViewDef,
-  layout: GridLayout,
+  display: GridDisplay,
 ): string {
   return encodeViewState(
     def,
     capabilities,
     toPresetQuery(def, capabilities, preset),
-    layout,
+    display,
   );
 }
 
@@ -112,20 +112,21 @@ export function isPresetModified(
   capabilities: DataSourceCapabilities,
   preset: PresetViewDef,
   current: string,
-  layout: GridLayout,
+  display: GridDisplay,
 ): boolean {
-  return encodePresetView(def, capabilities, preset, layout) !== current;
+  return encodePresetView(def, capabilities, preset, display) !== current;
 }
 
 export function getMatchingPreset(
   def: BaseGridDef,
   capabilities: DataSourceCapabilities,
   current: string,
-  layout: GridLayout,
+  display: GridDisplay,
 ): PresetViewDef | null {
   return (
     listPresetViews(def, capabilities).find(
-      (preset) => !isPresetModified(def, capabilities, preset, current, layout),
+      (preset) =>
+        !isPresetModified(def, capabilities, preset, current, display),
     ) ?? null
   );
 }

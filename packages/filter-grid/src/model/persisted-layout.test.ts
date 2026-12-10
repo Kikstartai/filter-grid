@@ -1,10 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import fc from "fast-check";
 
-import {
-  createColumnStore,
-  createLocalStoragePersistence,
-} from "./column-state.ts";
+import { resolveGridLayout } from "./grid-state.ts";
+import { createLocalGridStorage, type StoredGrid } from "./grid-storage.ts";
 import {
   PERSISTED_LAYOUT,
   PERSISTED_LAYOUT_SCRIPT,
@@ -13,9 +11,8 @@ import {
   type LayoutPlan,
   type LayoutVariables,
 } from "./persisted-layout.ts";
-import { createPanelStore } from "./panel-state.ts";
 import { FC_PARAMS, FC_TIMEOUT } from "./query.fixture.ts";
-import { createRowPanelStore, type RowPanelSize } from "./row-panel-state.ts";
+import type { RowPanelSize } from "./row-panel-state.ts";
 
 const PARTS: LayoutPart[] = ["columns", "sidebar", "row-panel"];
 const KEYS = ["number", "title", "status", "team", "due_at"];
@@ -70,25 +67,14 @@ function runScript(
 
 function readStores(plan: LayoutPlan, stored: Stored): LayoutVariables {
   installStorage(stored);
-  const { layoutStorageKey, listLayoutVariables, resolveRowPanelWidth } =
-    PERSISTED_LAYOUT;
-  const key = (part: LayoutPart) => layoutStorageKey(plan.id, part);
-  const columns = createColumnStore(
-    plan.fields.map((field) => ({ ...field, type: "text" as const })),
-    createLocalStoragePersistence(key("columns")),
-  );
-  const sidebar = createPanelStore(
-    createLocalStoragePersistence<boolean>(key("sidebar")),
-  );
-  const rowPanel = createRowPanelStore(
-    createLocalStoragePersistence<RowPanelSize>(key("row-panel")),
-  );
+  const { listLayoutVariables, resolveRowPanelWidth } = PERSISTED_LAYOUT;
+  const loaded = createLocalGridStorage(plan).load() as StoredGrid;
+  const layout = resolveGridLayout(plan.fields, loaded.layout);
   const variables = listLayoutVariables(plan, {
-    columns: columns.getColumns(),
-    sidebar: sidebar.getOpen(),
-    rowPanel: rowPanel.get(),
+    ...layout,
+    columns: loaded.layout.columns ?? null,
   });
-  const width = resolveRowPanelWidth(rowPanel.get());
+  const width = resolveRowPanelWidth(layout.rowPanel);
   return { ...variables, [rowPanelName(plan)]: `${width}px` };
 }
 
@@ -268,35 +254,36 @@ describe("the inline layout script", () => {
     });
   });
 
-  test("an immediate persistence whose load is async restores like any other, from its one load", async () => {
-    const fields = [{ key: "title", label: "Title", type: "text" as const }];
-    let loads = 0;
-    const columns = createColumnStore(fields, {
-      immediate: true,
-      load: async () => {
-        loads += 1;
-        return [{ key: "title", width: 300 }];
+  test("a layout saved before a field was added and another removed paints the def's fields, the new one at its default", () => {
+    const fields: LayoutField[] = [
+      { key: "number", label: "#", width: 100 },
+      { key: "title", label: "Title", width: 240 },
+      { key: "team", label: "Team", width: 180 },
+    ];
+    const variables = runScript(
+      { id: "tasks", fields, parts: ["columns"], url: null },
+      {
+        "filter-grid:tasks:columns": JSON.stringify([
+          { key: "title", width: 390, visible: true, pinned: true },
+          { key: "removed", width: 500, visible: true, pinned: true },
+          { key: "number", width: 120, visible: false, pinned: false },
+        ]),
       },
-      save: () => undefined,
+    );
+    expect(variables).toMatchObject({
+      "--fg-tasks-title-w": "390px",
+      "--fg-tasks-title-o": "1",
+      "--fg-tasks-title-s": "0px",
+      "--fg-tasks-number-d": "none",
+      "--fg-tasks-team-w": "180px",
+      "--fg-tasks-team-o": "2",
+      "--fg-tasks-team-d": "flex",
+      "--fg-tasks--cols": "570px",
+      "--fg-tasks--pinned": "390px",
     });
-    expect(columns.getColumns()[0].width).not.toBe(300);
-    await columns.restore();
-    expect(columns.getColumns()[0].width).toBe(300);
-    expect(loads).toBe(1);
-  });
-
-  test("an immediate async load that fails is the restore's failure, read once", async () => {
-    let loads = 0;
-    const panel = createPanelStore({
-      immediate: true,
-      load: () => {
-        loads += 1;
-        return Promise.reject(new Error("unavailable"));
-      },
-      save: () => undefined,
-    });
-    await expect(panel.restore()).rejects.toThrow("unavailable");
-    expect(loads).toBe(1);
+    expect(
+      Object.keys(variables).some((name) => name.includes("removed")),
+    ).toBe(false);
   });
 });
 
@@ -312,10 +299,14 @@ describe("the layout named in the address, before the first paint", () => {
     fields,
     parts: [],
     url: {
-      layoutName: "layout",
-      defaultLayout: "table",
-      renderedLayout: "table",
-      layouts: ["table", "list", "board"],
+      displayName: "layout",
+      defaultDisplay: "table",
+      renderedDisplay: "table",
+      displays: ["table", "list", "board"],
+      emptyDisplay: "table",
+      editParam: ["edit", "1"],
+      editDisplay: "table",
+      names: ["layout", "q", "sort", "edit"],
       fixedBoardOrder: true,
       ...url,
     },
@@ -346,7 +337,7 @@ describe("the layout named in the address, before the first paint", () => {
     expect(runScript(planFor(), {}, "?layout=gallery")).toEqual({});
     expect(
       runScript(
-        planFor({ defaultLayout: "board", renderedLayout: "board" }),
+        planFor({ defaultDisplay: "board", renderedDisplay: "board" }),
         {},
         "?layout=board",
       ),
@@ -354,13 +345,39 @@ describe("the layout named in the address, before the first paint", () => {
   });
 
   test("a server that rendered another layout than the address names hides it, a missing key naming the default", () => {
-    const rendered = planFor({ renderedLayout: "list" });
+    const rendered = planFor({ renderedDisplay: "list" });
     expect(runScript(rendered, {}, "")).toEqual(pending);
     expect(runScript(rendered, {}, "?layout=list")).toEqual({});
   });
 
+  test("an address with none of the grid's keys stands for the initial view, one with any for the default", () => {
+    const initial = planFor({
+      renderedDisplay: "board",
+      emptyDisplay: "board",
+    });
+    expect(runScript(initial, {}, "")).toEqual({});
+    expect(runScript(initial, {}, "?other=1")).toEqual({});
+    expect(runScript(initial, {}, "?q=acme")).toEqual(pending);
+  });
+
+  test("an edit link that names no view stands for the table, as the URL sync reads it", () => {
+    const list = planFor({ defaultDisplay: "list", renderedDisplay: "list" });
+    expect(runScript(list, {}, "?edit=1")).toEqual(pending);
+    expect(runScript(list, {}, "?edit=1&layout=list")).toEqual({});
+  });
+
+  test("with nothing stored the script leaves the columns to the server's HTML", () => {
+    const fields: LayoutField[] = [{ key: "title", label: "Title" }];
+    expect(
+      runScript(
+        { id: "tasks", fields, parts: ["columns", "sidebar"], url: null },
+        { "filter-grid:tasks:sidebar": "false" },
+      ),
+    ).toEqual({ "--fg-tasks--sidebar": "none" });
+  });
+
   test("a prefixed grid reads only its own key", () => {
-    const plan = planFor({ layoutName: "a.layout" });
+    const plan = planFor({ displayName: "a.layout", names: ["a.layout"] });
     expect(runScript(plan, {}, "?layout=list")).toEqual({});
     expect(runScript(plan, {}, "?layout=table&a.layout=list")).toEqual(pending);
   });

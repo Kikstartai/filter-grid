@@ -11,10 +11,11 @@ import {
   resolveKeyField,
   toStoreUrlValues,
   type BaseFieldDef,
-  type GridLayout,
+  type GridDisplay,
   type QueryStore,
   type GridRow,
   type RowsState,
+  getFieldValue,
 } from "@kikstart/filter-grid";
 
 import {
@@ -24,7 +25,7 @@ import {
 } from "../provider/filter-grid-context.tsx";
 import {
   useFormatGridProblem,
-  useGridLayout,
+  useGridDisplay,
   useRowsState,
 } from "../provider/filter-grid-hooks.ts";
 import {
@@ -79,7 +80,10 @@ function PagedCardBadge({
     return null;
   }
   return (
-    <span className="fg-badge" data-value={String(row[badge.key] ?? "")}>
+    <span
+      className="fg-badge"
+      data-value={String(getFieldValue(badge, row) ?? "")}
+    >
       <CardValue field={badge} row={row} cells={cells} />
     </span>
   );
@@ -160,7 +164,7 @@ interface NextHrefInput {
   query: QueryStore;
   urlPrefix: string;
   state: RowsState;
-  layout: GridLayout;
+  layout: GridDisplay;
 }
 
 function toNextHref({
@@ -178,7 +182,7 @@ function toNextHref({
     urlPrefix,
     toStoreUrlValues(query, urlPrefix, {
       query: { ...state.query, cursor: state.nextCursor },
-      layout,
+      display: layout,
       edit: false,
       row: null,
     }),
@@ -207,7 +211,7 @@ export function PagedList({
   const { loadMore, retryMore } = useFilterGridActions();
   const formatGridProblem = useFormatGridProblem();
   const state = useRowsState();
-  const layout = useGridLayout();
+  const layout = useGridDisplay();
   const { query } = useFilterGridState();
   const nextHref = toNextHref({ query, urlPrefix, state, layout });
   const feed = toRowWindow(state, loadMore, formatGridProblem, retryMore);

@@ -1,17 +1,15 @@
 import { PERSISTED_LAYOUT, type RowPanelSize } from "./persisted-layout.ts";
-import { createStore, loadImmediate } from "./store.ts";
+import { createStore } from "./store.ts";
 
 export type { RowPanelSize };
-export const { ROW_PANEL_WIDTH, ROW_PANEL_WIDE_WIDTH, resolveRowPanelWidth } =
-  PERSISTED_LAYOUT;
+export const {
+  ROW_PANEL_WIDTH,
+  ROW_PANEL_WIDE_WIDTH,
+  normalizeRowPanelSize,
+  resolveRowPanelWidth,
+} = PERSISTED_LAYOUT;
 export const ROW_PANEL_MIN_WIDTH = 320;
 export const ROW_PANEL_MAX_SHARE = 0.7;
-
-export interface RowPanelPersistence {
-  load: () => unknown | Promise<unknown>;
-  save: (size: RowPanelSize) => void | Promise<void>;
-  immediate?: boolean;
-}
 
 export interface RowPanelState extends RowPanelSize {
   mounted: number;
@@ -25,10 +23,10 @@ export interface RowPanelStore {
   subscribe: (listener: () => void) => () => void;
   setWidth: (width: number) => void;
   setExpanded: (expanded: boolean) => void;
+  setSize: (size: RowPanelSize) => void;
   attach: () => () => void;
   hold: (guard: RowPanelGuard) => () => void;
   leave: (go: () => void) => void;
-  restore: () => Promise<void>;
 }
 
 const INITIAL: RowPanelState = {
@@ -38,26 +36,25 @@ const INITIAL: RowPanelState = {
   holding: false,
 };
 
+export const DEFAULT_ROW_PANEL_SIZE: RowPanelSize = {
+  width: null,
+  expanded: false,
+};
+
 export function createRowPanelStore(
-  persistence: RowPanelPersistence,
+  initial: RowPanelSize = DEFAULT_ROW_PANEL_SIZE,
 ): RowPanelStore {
-  const { loaded, load } = loadImmediate(persistence);
-  const saved = loaded
-    ? PERSISTED_LAYOUT.normalizeRowPanelSize(loaded.value)
-    : null;
-  const store = createStore<RowPanelState>({ ...INITIAL, ...saved });
-  let touched = false;
+  const store = createStore<RowPanelState>({ ...INITIAL, ...initial });
   let guard: RowPanelGuard | null = null;
   const resize = (size: RowPanelSize) => {
-    touched = true;
     store.set({ ...store.get(), ...size });
-    void persistence.save(size);
   };
   return {
     get: store.get,
     subscribe: store.subscribe,
     setWidth: (width) => resize({ width: Math.round(width), expanded: false }),
     setExpanded: (expanded) => resize({ width: null, expanded }),
+    setSize: (size) => resize({ width: size.width, expanded: size.expanded }),
     attach: () => {
       store.set({ ...store.get(), mounted: store.get().mounted + 1 });
       return () => {
@@ -77,15 +74,6 @@ export function createRowPanelStore(
     leave: (go) => {
       if (!guard?.(go)) {
         go();
-      }
-    },
-    restore: async () => {
-      if (loaded) {
-        return;
-      }
-      const stored = PERSISTED_LAYOUT.normalizeRowPanelSize(await load());
-      if (stored && !touched) {
-        store.set({ ...store.get(), ...stored });
       }
     },
   };

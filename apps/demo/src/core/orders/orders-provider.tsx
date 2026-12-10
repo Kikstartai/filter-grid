@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react";
 
-import type { GridFunctions } from "@kikstart/filter-grid";
+import { readGridQuery, type GridFunctions } from "@kikstart/filter-grid";
 import {
   dataApiLanes,
   dataApiMoveRow,
@@ -66,7 +66,7 @@ export function OrdersQueryProvider({
       messages={ORDER_MESSAGES}
       def={ORDERS_GRID_DEF}
       server={server}
-      queryString={queryString}
+      initialState={{ query: readGridQuery(ORDERS_GRID_DEF, queryString) }}
     >
       {children}
     </FilterGridProvider>

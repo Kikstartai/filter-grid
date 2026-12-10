@@ -295,17 +295,17 @@ async function readAnswer(
   query: QueryState,
 ): Promise<Answer> {
   const signal = new AbortController().signal;
-  const first = await source.fetchPage(query, PAGE_SIZE, signal);
+  const first = await source.listRows(query, PAGE_SIZE, signal);
   const pages = [first.rows];
   if (first.nextCursor !== null) {
-    const next = await source.fetchPage(
+    const next = await source.listRows(
       { ...query, cursor: first.nextCursor },
       PAGE_SIZE,
       signal,
     );
     pages.push(next.rows);
   }
-  const summary = await source.fetchSummary(query, { count: true }, signal);
+  const summary = await source.getSummary(query, { count: true }, signal);
   return { pages, count: summary.count };
 }
 

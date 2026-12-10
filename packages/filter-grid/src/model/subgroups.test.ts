@@ -184,10 +184,10 @@ describe("nested group levels", () => {
   test("a parent loads its children with one request on expand, keeps them collapsed, and a leaf loads its own rows", async () => {
     const source = createMemoryDataSource(NESTED_DEF, ROWS);
     const asked: QueryState[] = [];
-    const fetchGroups = source.fetchGroups;
-    source.fetchGroups = (query, signal) => {
+    const groups = source.listGroups;
+    source.listGroups = (query, signal) => {
       asked.push(query);
-      return fetchGroups(query, signal);
+      return groups(query, signal);
     };
     const groupStore = createGroupStore(NESTED_DEF, source, {
       ...BASE,
@@ -238,10 +238,10 @@ describe("nested group levels", () => {
   test("collapsing and reopening a parent while its children load asks once", async () => {
     const source = createMemoryDataSource(NESTED_DEF, ROWS);
     const asked: QueryState[] = [];
-    const fetchGroups = source.fetchGroups;
-    source.fetchGroups = (query, signal) => {
+    const groups = source.listGroups;
+    source.listGroups = (query, signal) => {
       asked.push(query);
-      return fetchGroups(query, signal);
+      return groups(query, signal);
     };
     const groupStore = createGroupStore(NESTED_DEF, source, {
       ...BASE,
@@ -263,10 +263,10 @@ describe("nested group levels", () => {
   test("a parent whose child request was dropped with its last reader asks again on the next open", async () => {
     const source = createMemoryDataSource(NESTED_DEF, ROWS);
     const asked: QueryState[] = [];
-    const fetchGroups = source.fetchGroups;
-    source.fetchGroups = (query, signal) => {
+    const groups = source.listGroups;
+    source.listGroups = (query, signal) => {
       asked.push(query);
-      return fetchGroups(query, signal);
+      return groups(query, signal);
     };
     const groupStore = createGroupStore(NESTED_DEF, source, {
       ...BASE,
@@ -288,12 +288,12 @@ describe("nested group levels", () => {
 
   test("a child level carries its own truncation, and a refused expand shows on the parent", async () => {
     const source = createMemoryDataSource(NESTED_DEF, ROWS);
-    const fetchGroups = source.fetchGroups;
-    source.fetchGroups = async (query, signal) => {
+    const groups = source.listGroups;
+    source.listGroups = async (query, signal) => {
       if (query.group[0] === "region") {
         return { groups: [], truncated: true };
       }
-      return fetchGroups(query, signal);
+      return groups(query, signal);
     };
     const groupStore = createGroupStore(NESTED_DEF, source, {
       ...BASE,
@@ -305,7 +305,7 @@ describe("nested group levels", () => {
     await settle();
     expect(groupStore.getState().groups[0].truncated).toBe(true);
     expect(groupStore.getState().truncated).toBe(false);
-    source.fetchGroups = async () => {
+    source.listGroups = async () => {
       throw new SourceError("query_timeout");
     };
     groupStore.toggle(toGroupKey(["done"], 2));
@@ -366,16 +366,16 @@ describe("nested group levels", () => {
   test("three levels expand one request at a time down to a leaf's rows", async () => {
     const source = createMemoryDataSource(NESTED_DEF, ROWS);
     const asked: QueryState[] = [];
-    const fetchGroups = source.fetchGroups;
-    source.fetchGroups = (query, signal) => {
+    const groups = source.listGroups;
+    source.listGroups = (query, signal) => {
       asked.push(query);
-      return fetchGroups(query, signal);
+      return groups(query, signal);
     };
     const pages: QueryState[] = [];
-    const fetchPage = source.fetchPage;
-    source.fetchPage = (query, size, signal) => {
+    const rows = source.listRows;
+    source.listRows = (query, size, signal) => {
       pages.push(query);
-      return fetchPage(query, size, signal);
+      return rows(query, size, signal);
     };
     const groupStore = createGroupStore(NESTED_DEF, source, {
       ...BASE,

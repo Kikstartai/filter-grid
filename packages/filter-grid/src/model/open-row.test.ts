@@ -11,10 +11,7 @@ import { createRowPanelStore } from "./row-panel-state.ts";
 import { SourceError } from "./problems.ts";
 
 function createMountedPanel() {
-  const panel = createRowPanelStore({
-    load: () => null,
-    save: () => undefined,
-  });
+  const panel = createRowPanelStore();
   panel.attach();
   return panel;
 }
@@ -25,12 +22,12 @@ function createHarness(features = true, fail = false) {
   const source = {
     ...memory,
     features: { ...memory.features, getRow: features },
-    fetchRow: (key: string, signal: AbortSignal) => {
+    getRow: (key: string, signal: AbortSignal) => {
       asked.push(key);
       if (fail) {
         return Promise.reject(new SourceError("query_timeout", {}));
       }
-      return memory.fetchRow(key, signal);
+      return memory.getRow(key, signal);
     },
   };
   const query = createQueryStore(
@@ -39,10 +36,7 @@ function createHarness(features = true, fail = false) {
     defaultQuery(SAMPLE_DEF),
   );
   const rows = createRowStore(query, source, 3);
-  const panel = createRowPanelStore({
-    load: () => null,
-    save: () => undefined,
-  });
+  const panel = createRowPanelStore();
   const unmount = panel.attach();
   const open = createOpenRowStore(query, rows, source, panel);
   rows.subscribe(() => undefined);

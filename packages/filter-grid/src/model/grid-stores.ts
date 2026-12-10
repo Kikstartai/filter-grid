@@ -1,10 +1,5 @@
 import type { BoardMove, BoardStore } from "./board.ts";
-import {
-  createColumnStore,
-  createLocalStoragePersistence,
-  type ColumnPersistence,
-  type ColumnStore,
-} from "./column-state.ts";
+import { createColumnStore, type ColumnStore } from "./column-state.ts";
 import {
   createGridSource,
   type DataSource,
@@ -14,20 +9,32 @@ import {
 import { DEFAULT_EDIT_LIMIT, listGridEditableFields } from "./edits.ts";
 import type { BaseGridDef, FieldOption, GridRow } from "./grid-def.ts";
 import { hasRequiredFilters, withRequiredFilters } from "./grid-filters.ts";
+import {
+  createGridStateHandle,
+  normalizeGridLayout,
+  normalizeGridState,
+  resolveGridLayout,
+  resolveUrlState,
+  type GridLayout,
+  type GridStateHandle,
+  type GridStatePatch,
+} from "./grid-state.ts";
+import {
+  createLocalGridStorage,
+  createStorageSync,
+  type GridStorage,
+  type StorageSync,
+} from "./grid-storage.ts";
 import type { GroupStore } from "./groups.ts";
 import { createLabelStore, type LabelStore } from "./label-store.ts";
+import { listUserCapabilities } from "./literal-filters.ts";
 import { createOpenRowStore, type OpenRowStore } from "./open-row.ts";
-import {
-  createPanelStore,
-  type PanelPersistence,
-  type PanelStore,
-} from "./panel-state.ts";
-import { PERSISTED_LAYOUT } from "./persisted-layout.ts";
+import { createPanelStore, type PanelStore } from "./panel-state.ts";
 import type { QueryAction } from "./query-actions.ts";
 import {
   createQueryStore,
-  normalizeLayout,
-  type GridLayout,
+  normalizeDisplay,
+  type GridDisplay,
   type HistoryWrite,
   type QueryCompletion,
   type QueryStore,
@@ -36,12 +43,7 @@ import { createRefusalStore, type RefusalStore } from "./refusal.ts";
 import type { RowMove } from "./reorder.ts";
 import { createRowChangeActions } from "./row-changes.ts";
 import { createMoveQueue, reorderHeldRow } from "./row-move.ts";
-import {
-  createRowPanelStore,
-  type RowPanelPersistence,
-  type RowPanelSize,
-  type RowPanelStore,
-} from "./row-panel-state.ts";
+import { createRowPanelStore, type RowPanelStore } from "./row-panel-state.ts";
 import {
   createRowStore,
   DEFAULT_PAGE_SIZE,
@@ -56,7 +58,7 @@ import {
   createSavedViewStore,
   type SavedViewStore,
 } from "./saved-view-store.ts";
-import type { ViewPersistence } from "./saved-views.ts";
+import { normalizeSavedViews } from "./saved-views.ts";
 import { isScopeEmpty, withScope, type QueryScope } from "./scope.ts";
 import { createSelectionStore, type SelectionStore } from "./selection.ts";
 import { createStore, type Store } from "./store.ts";
@@ -66,14 +68,13 @@ import {
   type CountStore,
   type TotalStore,
 } from "./summary-stores.ts";
-import { normalizeQueryString, readUrlState } from "./url-state.ts";
 import {
   createBoardSlot,
   createGroupSlot,
   type ViewSlot,
 } from "./view-slot.ts";
 
-export interface GridState {
+export interface GridStoreState {
   query: QueryStore;
   rows: RowStore;
   count: CountStore;
@@ -96,7 +97,7 @@ export interface GridActions extends SavedViewActions {
   dispatch: (action: QueryAction) => void;
   loadMore: () => void;
   retryMore: () => void;
-  setLayout: (layout: GridLayout, historyWrite?: HistoryWrite) => void;
+  setDisplay: (display: GridDisplay, historyWrite?: HistoryWrite) => void;
   endSearchRun: () => void;
   setEdit: (edit: boolean) => void;
   rememberLabel: (field: string, value: string, label: string) => void;
@@ -106,7 +107,7 @@ export interface GridActions extends SavedViewActions {
     signal: AbortSignal,
   ) => Promise<FieldOption[]>;
   moveRow: (board: BoardStore, move: BoardMove) => Promise<GridRow>;
-  fetchExport: (columns: string[], fileName: string) => Promise<void>;
+  exportRows: (columns: string[], fileName: string) => Promise<void>;
   clearSelection: () => void;
   reorderRow: (move: RowMove) => Promise<void>;
   refresh: () => void;
@@ -122,30 +123,30 @@ export interface GridMeta {
   editable: string[];
   editLimit: number;
   urlPrefix: string;
+  initialLayout: GridLayout;
+  gridState: GridStateHandle;
 }
 
 export interface GridStores {
-  state: GridState;
+  state: GridStoreState;
   actions: GridActions;
   meta: GridMeta;
+  storage: StorageSync;
 }
 
 export interface GridStoresOptions {
-  queryString: string;
   timeZone: string;
   holdsAllRows?: boolean;
   scope?: QueryScope;
   pageSize?: number;
   initialPage?: PageResult;
-  defaultLayout?: GridLayout;
+  initialState?: GridStatePatch;
+  defaultDisplay?: GridDisplay;
   editable?: string[];
   editLimit?: number;
   transitions?: [string, string][];
   urlPrefix?: string;
-  columnPersistence?: ColumnPersistence;
-  viewPersistence?: ViewPersistence;
-  sidebarPersistence?: PanelPersistence;
-  rowPanelPersistence?: RowPanelPersistence;
+  storage?: GridStorage;
 }
 
 export type SourceGridStoresOptions = Omit<
@@ -163,43 +164,52 @@ function completeRequired(
   return (query) => withRequiredFilters(def, query, source.capabilities);
 }
 
+function createStorage(
+  def: BaseGridDef,
+  storage: GridStorage | undefined,
+  state: GridStoreState,
+): StorageSync {
+  const { columns, sidebar, rowPanel, views } = state;
+  return createStorageSync(
+    storage ?? createLocalGridStorage(def),
+    { columns, sidebar, rowPanel, views },
+    (stored) => {
+      const value = (stored ?? {}) as Record<string, unknown>;
+      return {
+        layout: normalizeGridLayout(def.fields, value.layout),
+        views: normalizeSavedViews(value.views, (saved) =>
+          normalizeGridState(def, listUserCapabilities(def), saved),
+        ),
+      };
+    },
+  );
+}
+
 function createState(
   def: BaseGridDef,
   source: DataSource,
   options: SourceGridStoresOptions,
   editable: string[],
-): GridState {
-  const defaultLayout = normalizeLayout(options.defaultLayout);
-  const initial = readUrlState(
+  layout: GridLayout,
+): GridStoreState {
+  const { capabilities } = source;
+  const defaultDisplay = normalizeDisplay(options.defaultDisplay);
+  const initial = resolveUrlState(
     def,
-    source.capabilities,
-    normalizeQueryString(
-      source.capabilities,
-      options.queryString,
-      options.urlPrefix ?? "",
-    ),
-    defaultLayout,
+    capabilities,
+    options.initialState?.query ?? {},
+    defaultDisplay,
   );
   const query = createQueryStore(
     def,
-    source.capabilities,
+    capabilities,
     initial.query,
-    initial.layout,
+    initial.display,
     initial.edit,
     completeRequired(def, source),
     editable.length > 0,
-    defaultLayout,
+    defaultDisplay,
     initial.row,
-  );
-  const { layoutStorageKey } = PERSISTED_LAYOUT;
-  const persistence =
-    options.columnPersistence ??
-    createLocalStoragePersistence(layoutStorageKey(def.id, "columns"));
-  const columns = createColumnStore(def.fields, persistence);
-  const views = createSavedViewStore(
-    def.fields,
-    options.viewPersistence ??
-      createLocalStoragePersistence(`filter-grid:${def.id}:views`),
   );
   const rows = createRowStore(
     query,
@@ -211,15 +221,10 @@ function createState(
   const summaries = createSummaryStores(
     query,
     source,
-    source.capabilities.holdsAllRows ? null : rows,
+    capabilities.holdsAllRows ? null : rows,
   );
   const board = createBoardSlot(def, source, query, options.transitions);
-  const rowPanel = createRowPanelStore(
-    options.rowPanelPersistence ??
-      createLocalStoragePersistence<RowPanelSize>(
-        layoutStorageKey(def.id, "row-panel"),
-      ),
-  );
+  const rowPanel = createRowPanelStore(layout.rowPanel);
   return {
     board,
     groups: createGroupSlot(def, source, query),
@@ -228,48 +233,45 @@ function createState(
     rows,
     ...summaries,
     label: createLabelStore(query, source),
-    columns,
+    columns: createColumnStore(def.fields, layout.columns),
     floors: createStore<Record<string, number>>({}),
-    views,
+    views: createSavedViewStore(),
     selection: createSelectionStore(),
-    sidebar: createPanelStore(
-      options.sidebarPersistence ??
-        createLocalStoragePersistence<boolean>(
-          layoutStorageKey(def.id, "sidebar"),
-        ),
-    ),
+    sidebar: createPanelStore(layout.sidebar),
     rowPanel,
     openRow: createOpenRowStore(query, rows, source, rowPanel),
   };
 }
 
 function createActions(
-  state: GridState,
+  state: GridStoreState,
   source: DataSource,
   def: BaseGridDef,
+  gridState: GridStateHandle,
+  storage: StorageSync,
 ): GridActions {
   const { query, rows, label, columns, views, selection } = state;
   const queue = createMoveQueue();
   return {
-    ...createSavedViewActions(query, columns, views),
+    ...createSavedViewActions(query, columns, views, gridState, storage.ready),
     ...createRowChangeActions(def, source, state),
     dispatch: query.dispatch,
     loadMore: rows.loadMore,
     retryMore: rows.retry,
-    setLayout: query.setLayout,
+    setDisplay: query.setDisplay,
     endSearchRun: query.endSearchRun,
     setEdit: query.setEdit,
     rememberLabel: label.remember,
     loadOptions: (field, text, signal) =>
-      source.fetchOptions(field, { query: text }, signal),
+      source.getOptions(field, { query: text }, signal),
     moveRow: async (board, move) => {
       const updated = await board.move(move);
       patchSavedRows(def, source, rows, [updated]);
       reloadSummaries(state);
       return updated;
     },
-    fetchExport: (columns, fileName) =>
-      source.fetchExport(
+    exportRows: (columns, fileName) =>
+      source.export(
         query.getQuery(),
         { columns, fileName },
         new AbortController().signal,
@@ -290,10 +292,16 @@ export function createSourceGridStores(
     options.editable ?? [],
     source.features,
   );
-  const state = createState(def, source, options, editable);
+  const layout = resolveGridLayout(
+    def.fields,
+    normalizeGridLayout(def.fields, options.initialState?.layout),
+  );
+  const state = createState(def, source, options, editable, layout);
+  const storage = createStorage(def, options.storage, state);
+  const gridState = createGridStateHandle(state);
   return {
     state,
-    actions: createActions(state, source, def),
+    actions: createActions(state, source, def, gridState, storage),
     meta: {
       def,
       source,
@@ -301,7 +309,10 @@ export function createSourceGridStores(
       editable,
       editLimit: options.editLimit ?? DEFAULT_EDIT_LIMIT,
       urlPrefix: options.urlPrefix ?? "",
+      initialLayout: layout,
+      gridState,
     },
+    storage,
   };
 }
 

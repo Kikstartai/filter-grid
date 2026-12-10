@@ -177,7 +177,7 @@ describe("the in-memory source exports what the query matches", () => {
 
   test("every matching row, sorted as the grid is, in the columns asked for", async () => {
     files.length = 0;
-    await source.fetchExport(
+    await source.export(
       {
         ...sorted,
         filters: [{ field: "status", op: "in", values: ["open"] }],
@@ -195,7 +195,7 @@ describe("the in-memory source exports what the query matches", () => {
     const scoped = withScope(source, {
       filters: [{ field: "status", op: "in", values: ["done"] }],
     });
-    await scoped.fetchExport(
+    await scoped.export(
       sorted,
       { columns: ["name"], fileName: "rows.csv" },
       signal,

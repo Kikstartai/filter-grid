@@ -75,13 +75,13 @@ export function createTestSource(
   return {
     capabilities,
     features: ALL_FEATURES,
-    fetchPage: async () => ({ rows: [], nextCursor: null }),
-    fetchRow: async () => null,
-    fetchSummary: async (_query, want) => ({
+    listRows: async () => ({ rows: [], nextCursor: null }),
+    getRow: async () => null,
+    getSummary: async (_query, want) => ({
       ...(want.count ? { count: 0 } : {}),
       ...(want.totals ? { totals: [] } : {}),
     }),
-    fetchLanes: async (_query, lanes, _limit, want) => ({
+    getLanes: async (_query, lanes, _limit, want) => ({
       lanes: lanes.map((lane) => ({
         lane,
         rows: [],
@@ -90,9 +90,9 @@ export function createTestSource(
       })),
       ...(want.transitions ? { transitions: [] } : {}),
     }),
-    fetchOptions: none,
-    fetchGroups: async () => ({ groups: [], truncated: false }),
-    fetchExport: async () => undefined,
+    getOptions: none,
+    listGroups: async () => ({ groups: [], truncated: false }),
+    export: async () => undefined,
     moveRow: async ({ writes }) => writes.map(({ id }) => ({ id })),
     saveEdits: async () => ({ saved: true, rows: [] }),
     matchesRow: () => true,

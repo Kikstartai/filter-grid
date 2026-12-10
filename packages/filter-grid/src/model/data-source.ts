@@ -165,35 +165,32 @@ export const ALL_FEATURES: GridFeatures = Object.fromEntries(
 export interface DataSource {
   capabilities: DataSourceCapabilities;
   features: GridFeatures;
-  fetchPage: (
+  listRows: (
     query: QueryState,
     limit: number,
     signal: AbortSignal,
     want?: RowsWant,
   ) => Promise<RowsPage>;
-  fetchSummary: (
+  getSummary: (
     query: QueryState,
     want: RowsWant,
     signal: AbortSignal,
   ) => Promise<Summary>;
-  fetchGroups: (
-    query: QueryState,
-    signal: AbortSignal,
-  ) => Promise<GroupsResult>;
-  fetchLanes: (
+  listGroups: (query: QueryState, signal: AbortSignal) => Promise<GroupsResult>;
+  getLanes: (
     query: QueryState,
     lanes: string[],
     limit: number,
     want: LanesWant,
     signal: AbortSignal,
   ) => Promise<LanesAnswer>;
-  fetchRow: (key: string, signal: AbortSignal) => Promise<GridRow | null>;
-  fetchOptions: (
+  getRow: (key: string, signal: AbortSignal) => Promise<GridRow | null>;
+  getOptions: (
     field: string,
     search: OptionSearch,
     signal: AbortSignal,
   ) => Promise<FieldOption[]>;
-  fetchExport: (
+  export: (
     query: QueryState,
     request: ExportRequest,
     signal: AbortSignal,
@@ -290,20 +287,20 @@ export function createGridSource(
     {
       capabilities: listGridCapabilities(def, holdsAllRows),
       features,
-      fetchPage: async (query, limit, signal, want = {}) =>
+      listRows: async (query, limit, signal, want = {}) =>
         toRowsPage(def, await rows({ ...query, limit, want }, signal)),
-      fetchSummary: async (query, want, signal) =>
+      getSummary: async (query, want, signal) =>
         toSummary(
           await rows(
             { ...query, group: [], cursor: null, limit: 0, want },
             signal,
           ),
         ),
-      fetchGroups: async (query, signal) =>
+      listGroups: async (query, signal) =>
         toGroupLevel(
           await rows({ ...query, limit: GROUP_LIMIT, want: {} }, signal),
         ),
-      fetchLanes: async (query, lanes, limit, want, signal) => {
+      getLanes: async (query, lanes, limit, want, signal) => {
         if (!getLanes) {
           return missing("getLanes");
         }
@@ -315,7 +312,7 @@ export function createGridSource(
           lanes: answered.lanes.map((lane) => toWirePage(def, lane)),
         };
       },
-      fetchRow: async (key, signal) => {
+      getRow: async (key, signal) => {
         if (!getRow) {
           return missing("getRow");
         }
@@ -323,7 +320,7 @@ export function createGridSource(
         return found ? toWireRows(def, [found])[0] : null;
       },
       // A field's declared options are the def's, so only a field the def leaves open reaches the application.
-      fetchOptions: async (field, search, signal) => {
+      getOptions: async (field, search, signal) => {
         const asked = buildOptionsQuery(def, field, search);
         if (asked.fixed) {
           return selectOptions(asked, asked.fixed);
@@ -332,7 +329,7 @@ export function createGridSource(
           ? answer(getOptions(field, search, signal))
           : missing("getOptions");
       },
-      fetchExport: (query, request, signal) =>
+      export: (query, request, signal) =>
         exported
           ? answer(exported({ ...query, ...request }, signal))
           : missing("export"),

@@ -4,12 +4,14 @@ import { renderToStaticMarkup } from "react-dom/server";
 import {
   createGridSource,
   createSourceGridStores,
-  NO_PERSISTENCE,
+  NO_STORAGE,
+  readGridQuery,
   type BaseGridDef,
   type DataSource,
   type DataSourceCapabilities,
   type GridRow,
-  type ViewPersistence,
+  type GridStorage,
+  type GridUrl,
 } from "@kikstart/filter-grid";
 import type { PartialMessages } from "@kikstart/filter-grid/messages";
 import {
@@ -31,7 +33,7 @@ export interface GridFixture {
   source?: DataSource;
   queryString?: string;
   editable?: string[];
-  viewPersistence?: ViewPersistence;
+  storage?: GridStorage;
   locale?: string;
   currency?: string;
   messages?: PartialMessages;
@@ -75,11 +77,19 @@ export function createFixtureValue(
   const source =
     fixture.source ?? createMemoryDataSource(def, fixture.rows ?? TEST_ROWS);
   return createSourceGridStores(def, source, {
-    queryString: fixture.queryString ?? "",
     editable: fixture.editable,
-    columnPersistence: NO_PERSISTENCE,
-    viewPersistence: fixture.viewPersistence ?? NO_PERSISTENCE,
+    initialState: { query: readGridQuery(def, fixture.queryString ?? "") },
+    storage: fixture.storage ?? NO_STORAGE,
   });
+}
+
+// An address that never changes and takes no writes, for a grid that follows only its initial state.
+export function createStillUrl(): GridUrl {
+  return {
+    read: () => "",
+    write: () => undefined,
+    subscribe: () => () => undefined,
+  };
 }
 
 export function renderValue(

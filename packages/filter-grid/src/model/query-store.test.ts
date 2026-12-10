@@ -65,7 +65,7 @@ describe("the store and browser history", () => {
     expect(store.getHistoryWrite()).toBe("push");
     store.dispatch({ type: "setSearch", value: "abc" });
     expect(store.getHistoryWrite()).toBe("push");
-    store.setLayout("list");
+    store.setDisplay("list");
     expect(store.getHistoryWrite()).toBe("push");
     store.dispatch({ type: "clearSearch" });
     expect(store.getHistoryWrite()).toBe("push");
@@ -113,7 +113,7 @@ describe("the store and browser history", () => {
     expect(store.getHistoryWrite()).toBe("push");
     store.dispatch({ type: "setSearch", value: "mokini mandla" });
     expect(store.getHistoryWrite()).toBe("replace");
-    store.setLayout("list");
+    store.setDisplay("list");
     store.dispatch({ type: "setSearch", value: "lerato" });
     expect(store.getHistoryWrite()).toBe("push");
     store.replace({ ...BASE, search: "abc" });
@@ -172,17 +172,17 @@ describe("the store and browser history", () => {
     store.subscribe(() => {
       emitted += 1;
     });
-    store.setLayout("board");
+    store.setDisplay("board");
     const next: QueryState = {
       ...BASE,
       filters: [{ field: "region", op: "in", values: ["north"] }],
     };
     store.replace(next, "list");
     expect(store.getQuery()).toEqual(next);
-    expect(store.getLayout()).toBe("list");
+    expect(store.getDisplay()).toBe("list");
     expect(store.getHistoryWrite()).toBe("replace");
     store.replace(BASE);
-    expect(store.getLayout()).toBe("list");
+    expect(store.getDisplay()).toBe("list");
     expect(emitted).toBe(3);
   });
 
@@ -198,7 +198,7 @@ describe("the store and browser history", () => {
     ];
     store.replace({ ...before, filters: listOpen() }, "board");
     expect(store.getQuery()).toBe(before);
-    expect(store.getLayout()).toBe("board");
+    expect(store.getDisplay()).toBe("board");
     store.replace({
       ...before,
       filters: listOpen(),

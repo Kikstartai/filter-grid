@@ -16,7 +16,7 @@ function isRefused(
   rows: RowStore,
   board: BoardWatch,
 ): boolean {
-  if (query.getLayout() === "board") {
+  if (query.getDisplay() === "board") {
     return board.get()?.getState().problem != null;
   }
   return rows.getState().status === "error";

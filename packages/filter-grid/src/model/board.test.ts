@@ -29,10 +29,10 @@ interface Calls {
 
 function createSource(calls: Calls): DataSource {
   return createTestSource(CAPABILITIES, {
-    fetchPage: async () => {
+    listRows: async () => {
       throw new Error("a lane read its first page alone");
     },
-    fetchLanes: async (_query, lanes, limit, want) => {
+    getLanes: async (_query, lanes, limit, want) => {
       if (limit > 0) {
         calls.laneRows?.push(lanes);
       }
@@ -167,7 +167,7 @@ describe("the board", () => {
   test("a refused lane read reaches the board as its problem, and its lanes ask for nothing more", async () => {
     const source = {
       ...createSource({ transitions: 0, moves: [] }),
-      fetchLanes: async () => {
+      getLanes: async () => {
         throw new SourceError("query_timeout");
       },
     };
@@ -269,14 +269,14 @@ describe("the board", () => {
   test("load more pages one lane on from the cursor its first page carried", async () => {
     const pages: (string | null)[] = [];
     const source = createTestSource(CAPABILITIES, {
-      fetchLanes: async (_query, lanes) => ({
+      getLanes: async (_query, lanes) => ({
         lanes: lanes.map((lane) => ({
           lane,
           rows: ROWS.filter((row) => row.status === lane).slice(0, 1),
           nextCursor: lane === "open" ? "after-a" : null,
         })),
       }),
-      fetchPage: async (query) => {
+      listRows: async (query) => {
         pages.push(query.cursor);
         return { rows: [ROWS[1]], nextCursor: null };
       },
@@ -300,8 +300,8 @@ describe("lane counts", () => {
   const countSource = (calls: CountCalls) => {
     const plain = createSource({ transitions: 0, moves: [] });
     return createTestSource(CAPABILITIES, {
-      fetchLanes: async (query, lanes, limit, want, signal) => {
-        const answered = await plain.fetchLanes(
+      getLanes: async (query, lanes, limit, want, signal) => {
+        const answered = await plain.getLanes(
           query,
           lanes,
           limit,
@@ -324,7 +324,7 @@ describe("lane counts", () => {
       moveRow: async ({ writes: [{ id, lane }] }) => [
         { id, status: lane ?? null },
       ],
-      fetchSummary: async () => {
+      getSummary: async () => {
         calls.counts += 1;
         return { count: 0 };
       },

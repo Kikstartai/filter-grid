@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import type { GridLayout } from "@kikstart/filter-grid";
+import type { GridDisplay } from "@kikstart/filter-grid";
 
 import {
   FilterBar,
@@ -24,7 +24,7 @@ import { WorkspaceTotal } from "./workspace-total";
 interface WorkspacePartsProps {
   filters?: "pills" | "sidebar";
   layouts?: LayoutOption[];
-  phoneLayout?: GridLayout | null;
+  phoneLayout?: GridDisplay | null;
   gridTools?: boolean;
   children: ReactNode;
 }
@@ -89,7 +89,7 @@ export function WorkspaceParts({
   gridTools = true,
   children,
 }: WorkspacePartsProps) {
-  const phoneDefault = layouts.some((option) => option.layout === phoneLayout)
+  const phoneDefault = layouts.some((option) => option.display === phoneLayout)
     ? phoneLayout
     : null;
   return (
@@ -100,7 +100,7 @@ export function WorkspaceParts({
         <SavedViews />
         <LayoutSwitch
           layouts={layouts}
-          onLayoutChange={phoneDefault ? savePickedLayout : undefined}
+          onDisplayChange={phoneDefault ? savePickedLayout : undefined}
         />
       </div>
       <div className="workspace-body">

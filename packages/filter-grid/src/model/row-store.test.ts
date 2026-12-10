@@ -39,7 +39,7 @@ interface Calls {
 
 function createSource(calls: Calls): DataSource {
   return createTestSource(SERVER, {
-    fetchPage: async (query, _limit, _signal, want) => {
+    listRows: async (query, _limit, _signal, want) => {
       calls.pages.push(query);
       if (want?.count) {
         calls.counts.push(query);
@@ -47,7 +47,7 @@ function createSource(calls: Calls): DataSource {
       }
       return { rows: ROWS, nextCursor: null };
     },
-    fetchSummary: async (query, want) => {
+    getSummary: async (query, want) => {
       calls.counts.push(query);
       return want.count ? { count: 3 } : {};
     },
@@ -58,7 +58,7 @@ describe("the row store", () => {
   test("a refused first page keeps the rows already shown and holds the problem; an abort holds nothing", async () => {
     let refuse = false;
     const source = createTestSource(SERVER, {
-      fetchPage: async (_query, _limit, signal) => {
+      listRows: async (_query, _limit, signal) => {
         if (refuse) {
           return Promise.reject(
             new SourceError("filter_not_indexed", { field: "note" }),
@@ -91,7 +91,7 @@ describe("the row store", () => {
 
   test("a request the next change aborts never shows a problem, whatever it throws", async () => {
     const source = createTestSource(SERVER, {
-      fetchPage: (_query, _limit, signal) =>
+      listRows: (_query, _limit, signal) =>
         new Promise((_resolve, reject) => {
           signal.addEventListener("abort", () =>
             reject(new SourceError("request_failed", { status: 499 })),
@@ -192,7 +192,7 @@ describe("the summaries' gate", () => {
   test("settled waits for the first page, and answers at once when nothing reads rows", async () => {
     let release: () => void = () => undefined;
     const source = createTestSource(SERVER, {
-      fetchPage: () =>
+      listRows: () =>
         new Promise((resolve) => {
           release = () => resolve({ rows: ROWS, nextCursor: null });
         }),
@@ -218,7 +218,7 @@ describe("the summaries' gate", () => {
     const calls: Calls = { pages: [], counts: [] };
     let refuse = false;
     const source = createTestSource(SERVER, {
-      fetchPage: async (query, _limit, _signal, want) => {
+      listRows: async (query, _limit, _signal, want) => {
         if (refuse) {
           throw new SourceError("filter_not_indexed", { field: "note" });
         }
@@ -228,7 +228,7 @@ describe("the summaries' gate", () => {
         }
         return { rows: ROWS, nextCursor: null };
       },
-      fetchSummary: async (query) => {
+      getSummary: async (query) => {
         calls.counts.push(query);
         return { count: 3 };
       },
@@ -261,7 +261,7 @@ describe("the rows a refusal keeps", () => {
   test("are the last answered query's, even when it answered none", async () => {
     let answer: "rows" | "none" | "refuse" = "rows";
     const source = createTestSource(SERVER, {
-      fetchPage: async () => {
+      listRows: async () => {
         if (answer === "refuse") {
           throw new SourceError("filter_not_indexed", { field: "note" });
         }
@@ -320,7 +320,7 @@ describe("a row store given the server's first page", () => {
     let refuse = true;
     const query = createQueryStore(TEST_DEF, SERVER, defaultQuery(TEST_DEF));
     const source = createTestSource(SERVER, {
-      fetchPage: async (state) => {
+      listRows: async (state) => {
         calls.pages.push(state);
         if (refuse) {
           throw new SourceError("query_timeout", {});

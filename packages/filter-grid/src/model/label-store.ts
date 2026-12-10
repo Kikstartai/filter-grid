@@ -37,7 +37,7 @@ export function createLabelStore(
   };
   const resolve = async (field: string, values: string[]) => {
     try {
-      const options = await source.fetchOptions(
+      const options = await source.getOptions(
         field,
         { values },
         new AbortController().signal,

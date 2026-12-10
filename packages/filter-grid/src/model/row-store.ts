@@ -140,7 +140,7 @@ export function createRowStore(
       // The summaries that start on the same change set themselves loading in this task, so the first page asks for them a microtask later.
       await Promise.resolve();
       const want = first && carrier ? carrier.want(query) : {};
-      const page = await source.fetchPage(
+      const page = await source.listRows(
         { ...query, cursor: first ? query.cursor : base.nextCursor },
         pageSize,
         controller.signal,

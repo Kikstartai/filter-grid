@@ -62,6 +62,17 @@ export interface BaseFieldDef {
   wrap?: boolean;
   render?: FieldRender;
   tones?: Record<string, FieldTone>;
+  expression?: string;
+}
+
+export interface CalculatedFieldDef extends BaseFieldDef {
+  expression: string;
+}
+
+export function isCalculatedField(
+  field: BaseFieldDef,
+): field is CalculatedFieldDef {
+  return typeof field.expression === "string";
 }
 
 export const FILTER_CONTROLS = [
@@ -178,8 +189,9 @@ export function getReorderField(def: BaseGridDef): BaseFieldDef | null {
 }
 
 export function listReadFields(def: BaseGridDef): BaseFieldDef[] {
+  const stored = def.fields.filter((field) => !isCalculatedField(field));
   const reorder = getReorderField(def);
-  return reorder ? [...def.fields, reorder] : def.fields;
+  return reorder ? [...stored, reorder] : stored;
 }
 
 export function isManualOrderField(def: BaseGridDef, key: string): boolean {

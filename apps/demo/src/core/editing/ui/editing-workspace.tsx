@@ -13,8 +13,8 @@ import { EditingQueryProvider } from "../editing-provider";
 import { EditingLayouts } from "./editing-layouts";
 
 const EDITING_LAYOUTS: LayoutOption[] = [
-  { layout: "table", label: "Table" },
-  { layout: "list", label: "List" },
+  { display: "table", label: "Table" },
+  { display: "list", label: "List" },
 ];
 
 const EDITING_TITLE = "Editing, in memory";

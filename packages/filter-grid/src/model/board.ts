@@ -234,7 +234,7 @@ export function createBoardStore(
     const controller = begin();
     reading = wanted;
     try {
-      const answered = await source.fetchLanes(
+      const answered = await source.getLanes(
         withoutLaneFilter(def, firstStore.getQuery()),
         counts ? lanes : wanted,
         LANE_PAGE_SIZE,
@@ -285,7 +285,7 @@ export function createBoardStore(
       return;
     }
     try {
-      const answered = await source.fetchLanes(
+      const answered = await source.getLanes(
         withoutLaneFilter(def, firstStore.getQuery()),
         lanes,
         0,

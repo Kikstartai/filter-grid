@@ -22,11 +22,11 @@ import {
 } from "@kikstart/filter-grid";
 
 const functions: GridFunctions = {
-  getRows: async (request, signal) => fetchPage(request, signal),
+  getRows: async (request, signal) => listOrders(request, signal),
 };
 
 const source = createGridSource(ORDERS_GRID_DEF, functions);
-const page = await source.fetchPage(
+const page = await source.listRows(
   defaultQuery(ORDERS_GRID_DEF),
   50,
   new AbortController().signal,
@@ -41,7 +41,7 @@ const page = await source.fetchPage(
 - **Intent.** `in_period` and `none_of` on fixed values stay in the query and the URL; `withLiteralFilters` turns them into `between` and `in` the rest before a function sees them.
 - **The URL.** `f.<field>.<op>=<value>`, repeated per list value, `_empty` for blank in a list, `min..max` for a pair.
 - **Scopes.** `withScope(source, scope)` ANDs fixed filters into every read and keeps them out of the query, the URL and the chips.
-- **Stores.** `createGridStores` builds a grid's every store, its actions and its meta from the def and the grid functions. `createQueryStore` holds the query, the layout (`table`, `list`, `board`) and history; `createRowStore`, the count, total and label stores, `createGroupStore` and `createBoardStore` follow it and call the source. A refused first page keeps the rows already shown.
+- **Stores.** `createGridStores` builds a grid's every store, its actions, its meta and its storage sync from the def and the grid functions. `createQueryStore` holds the query, the display (`table`, `list`, `board`) and history; `createRowStore`, the count, total and label stores, `createGroupStore` and `createBoardStore` follow it and call the source. A refused first page keeps the rows already shown.
 - **Codes, never sentences.** Problems and reasons are codes with params; the words are the UI's, in [`@kikstart/filter-grid-react`](https://www.npmjs.com/package/@kikstart/filter-grid-react).
 
 The usage is in the [repository README](https://github.com/Kikstartai/filter-grid#readme) and the design in [`docs/DESIGN.md`](https://github.com/Kikstartai/filter-grid/blob/main/docs/DESIGN.md). The two packages are released together at the same version.

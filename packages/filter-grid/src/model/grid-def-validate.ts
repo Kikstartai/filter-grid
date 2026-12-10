@@ -1,10 +1,14 @@
 import { isGroupField } from "./capabilities.ts";
+import { listExpressionFields, parseExpression } from "./expression.ts";
 import {
   CONTROL_OPS,
   getField,
   hasFixedValues,
+  isCalculatedField,
   isFieldKey,
+  isNumberType,
   listSearchFields,
+  resolveKeyField,
   type BaseFieldDef,
   type BaseGridDef,
   type FieldType,
@@ -217,11 +221,78 @@ function validateFilterDefs(def: BaseGridDef): Problem | null {
   });
 }
 
-// Every source checks its def here once, when it is made: each field key against the one rule, then the search fields, whose every word a source matches against one field at a time, by contains on text and by equality on a number, then the group fields, then the panel's fields, then each filter's control, operators and periods, then the year's start, then the preset views.
+function isStoredNumberField(field: BaseFieldDef): boolean {
+  return isNumberType(field.type) && !isCalculatedField(field);
+}
+
+function validateExpression(
+  def: BaseGridDef,
+  field: BaseFieldDef & { expression: string },
+): Problem | null {
+  const node = parseExpression(field.expression);
+  if (!node || !isNumberType(field.type)) {
+    return toFieldProblem(def, "invalid_expression", field.key);
+  }
+  const operand = findInvalidKey(
+    def,
+    listExpressionFields(node),
+    isStoredNumberField,
+  );
+  return operand === undefined
+    ? null
+    : toFieldProblem(def, "invalid_expression_field", field.key, { operand });
+}
+
+function listQueriedKeys(def: BaseGridDef): string[] {
+  const optional = [def.laneField, def.reorderField, resolveKeyField(def)];
+  return [
+    ...(def.filters ?? []).map((entry) =>
+      typeof entry === "string" ? entry : entry.field,
+    ),
+    ...(def.sorts ?? []),
+    ...(def.groups ?? []),
+    ...(def.totalFields ?? []),
+    ...listSearchFields(def),
+    ...def.defaultSort.map((sort) => sort.field),
+    ...optional.flatMap((key) => (key === undefined ? [] : [key])),
+    ...(def.views ?? []).flatMap((view) => [
+      ...(view.filters ?? []).map((filter) => filter.field),
+      ...(view.sort ?? []).map((sort) => sort.field),
+    ]),
+  ];
+}
+
+function validateCalculatedFields(def: BaseGridDef): Problem | null {
+  const untyped = def.fields.find(
+    (field) => field.expression !== undefined && !isCalculatedField(field),
+  );
+  if (untyped) {
+    return toFieldProblem(def, "invalid_expression", untyped.key);
+  }
+  const calculated = def.fields.filter(isCalculatedField);
+  const invalid = getFirstProblem(calculated, (field) =>
+    validateExpression(def, field),
+  );
+  if (invalid) {
+    return invalid;
+  }
+  const queried = listQueriedKeys(def).find((key) =>
+    calculated.some((field) => field.key === key),
+  );
+  return queried === undefined
+    ? null
+    : toFieldProblem(def, "invalid_calculated_field", queried);
+}
+
+// Every source checks its def here once, when it is made: each field key against the one rule, then the calculated fields, then the search fields, whose every word a source matches against one field at a time, by contains on text and by equality on a number, then the group fields, then the panel's fields, then each filter's control, operators and periods, then the year's start, then the preset views.
 export function validateGridDef(def: BaseGridDef): Problem | null {
   const named = def.fields.find((field) => !isFieldKey(field.key));
   if (named) {
     return toFieldProblem(def, "invalid_field_key", named.key);
+  }
+  const miscalculated = validateCalculatedFields(def);
+  if (miscalculated) {
+    return miscalculated;
   }
   const unsearchable = findInvalidKey(
     def,

@@ -29,6 +29,7 @@ export function OrderPanelBody({ row }: RowPanelBodyProps) {
         <DemoPanelGroup label="Order">
           <RowPanelField field="created_at" />
           <RowPanelField field="item_count" />
+          <RowPanelField field="average_item" />
           <RowPanelField field="channel" />
           <RowPanelField field="priority" />
           <RowPanelField field="assignee" />

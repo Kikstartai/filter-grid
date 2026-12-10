@@ -1,9 +1,9 @@
+import { readGridQuery, NO_STORAGE } from "@kikstart/filter-grid";
 import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 
 import { createMemorySource } from "@kikstart/filter-grid/memory";
 
-import { NO_PERSISTENCE } from "@kikstart/filter-grid";
 import { TEST_GRID_DEF, TEST_ROWS } from "./fields.fixture.ts";
 import { FilterGridProvider } from "../provider/filter-grid-provider.tsx";
 import { PagedList, type PagedListProps } from "./paged-list.tsx";
@@ -18,13 +18,15 @@ function renderPage(
 ) {
   return renderToStaticMarkup(
     <FilterGridProvider
+      storage={NO_STORAGE}
       def={TEST_GRID_DEF}
       server={server}
-      queryString={queryString}
+      initialState={{
+        query: readGridQuery(TEST_GRID_DEF, queryString, "shop"),
+      }}
       initialPage={{ rows: TEST_ROWS.slice(0, 2), nextCursor }}
       pageSize={2}
       urlPrefix="shop"
-      columnPersistence={NO_PERSISTENCE}
     >
       <PagedList
         titleField="name"

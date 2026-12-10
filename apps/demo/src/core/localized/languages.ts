@@ -13,7 +13,7 @@ export interface Language {
   name: string;
   title: string;
   languagesLabel: string;
-  layouts: Record<LayoutOption["layout"], string>;
+  layouts: Record<LayoutOption["display"], string>;
   fields: Record<string, string>;
   options: Record<string, Record<string, string>>;
   views: Record<string, string>;
@@ -90,9 +90,9 @@ export function getLanguage(code: string): Language | null {
 
 export function listLayouts(language: Language): LayoutOption[] {
   return [
-    { layout: "table", label: language.layouts.table },
-    { layout: "list", label: language.layouts.list },
-    { layout: "board", label: language.layouts.board },
+    { display: "table", label: language.layouts.table },
+    { display: "list", label: language.layouts.list },
+    { display: "board", label: language.layouts.board },
   ];
 }
 

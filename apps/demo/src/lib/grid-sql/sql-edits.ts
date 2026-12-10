@@ -5,6 +5,7 @@ import {
   DEFAULT_EDIT_LIMIT,
   getField,
   getLaneField,
+  isCalculatedField,
   listCellChecks,
   listCellShapeChecks,
   listEditableFields,
@@ -85,7 +86,7 @@ function readColumns(
   return {
     def,
     key: getField(def, resolveKeyField(def)) as BaseFieldDef,
-    fields: def.fields,
+    fields: def.fields.filter((field) => !isCalculatedField(field)),
     editable,
     lane: lane !== null && editable.includes(lane) ? lane : null,
     transitions: options.transitions,

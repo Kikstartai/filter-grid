@@ -22,7 +22,14 @@ const execute: SqlExecutor = (sql, signal) => {
 };
 const signal = new AbortController().signal;
 const BASE = defaultQuery(ORDERS_SERVER_DEF);
-const COLUMNS = ["order_number", "customer_name", "total", "created_at"];
+const COLUMNS = [
+  "total",
+  "item_count",
+  "average_item",
+  "order_number",
+  "customer_name",
+  "created_at",
+];
 
 function anyOf(field: string, ...values: string[]): Filter {
   return { field, op: "in", values };
@@ -107,7 +114,13 @@ describe("GET /api/orders/export", () => {
       await response.arrayBuffer(),
     );
     expect(text.startsWith(CSV_BOM)).toBe(true);
-    expect(text.trimEnd().split("\r\n").length).toBeGreaterThan(1);
+    const lines = text.trimEnd().split("\r\n");
+    expect(lines.length).toBeGreaterThan(1);
+    expect(lines[0]).toBe(
+      `${CSV_BOM}"Total","Items","Avg. item","Order","Customer","Created"`,
+    );
+    const [total, items, average] = lines[1].split(",");
+    expect(Number(average)).toBeCloseTo(Number(total) / Number(items), 2);
     expect(text).toBe(await readMemoryExport(rows, small, COLUMNS));
   }, 60_000);
 

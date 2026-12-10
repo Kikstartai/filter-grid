@@ -1,5 +1,5 @@
 import type { BaseFieldDef } from "./grid-def.ts";
-import type { GridLayout } from "./query-store.ts";
+import type { GridDisplay } from "./query-store.ts";
 import type { ColumnState } from "./saved-views.ts";
 
 export type LayoutField = Pick<
@@ -23,10 +23,14 @@ export interface RowPanelSize {
 export type LayoutPart = "columns" | "sidebar" | "row-panel";
 
 export interface LayoutUrl {
-  layoutName: string;
-  defaultLayout: GridLayout;
-  renderedLayout: GridLayout;
-  layouts: readonly GridLayout[];
+  displayName: string;
+  defaultDisplay: GridDisplay;
+  renderedDisplay: GridDisplay;
+  displays: readonly GridDisplay[];
+  emptyDisplay: GridDisplay;
+  editParam: [string, string];
+  editDisplay: GridDisplay;
+  names: string[];
   fixedBoardOrder: boolean;
 }
 
@@ -316,10 +320,17 @@ export function createPersistedLayout() {
     if (!url) {
       return {};
     }
-    const value = new URLSearchParams(search).get(url.layoutName);
-    const layout =
-      url.layouts.find((item) => item === value) ?? url.defaultLayout;
-    if (layout === url.renderedLayout) {
+    const params = new URLSearchParams(search);
+    const value = params.get(url.displayName);
+    const [editName, editOn] = url.editParam;
+    const named = url.names.some((name) => params.has(name));
+    const editing = params.get(editName) === editOn;
+    let fallback = url.emptyDisplay;
+    if (named) {
+      fallback = editing ? url.editDisplay : url.defaultDisplay;
+    }
+    const display = url.displays.find((item) => item === value) ?? fallback;
+    if (display === url.renderedDisplay) {
       return {};
     }
     const prefix = toLayoutPrefix(id);
@@ -328,7 +339,7 @@ export function createPersistedLayout() {
       [gridVariable(prefix, "pending")]: "flex",
       [gridVariable(prefix, "switch")]: "hidden",
     };
-    if (layout === "board" && url.fixedBoardOrder) {
+    if (display === "board" && url.fixedBoardOrder) {
       variables[gridVariable(prefix, "sort")] = "none";
     }
     return variables;
@@ -347,9 +358,7 @@ export function createPersistedLayout() {
         ? readStoredValue(layoutStorageKey(plan.id, part))
         : null;
     return {
-      columns: plan.parts.includes("columns")
-        ? resolveSavedColumns(plan.fields, stored("columns"))
-        : null,
+      columns: normalizeColumns(plan.fields, stored("columns")),
       sidebar: normalizeSidebarOpen(stored("sidebar")),
       rowPanel: normalizeRowPanelSize(stored("row-panel")),
     };
@@ -384,6 +393,7 @@ export function createPersistedLayout() {
     normalizeColumns,
     resolveSavedColumns,
     layoutColumns,
+    listEstimatedFloors,
     normalizeSidebarOpen,
     normalizeRowPanelSize,
     resolveRowPanelWidth,

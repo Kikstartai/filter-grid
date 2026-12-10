@@ -92,7 +92,7 @@ async function moveOrders(writes: unknown): Promise<RankRow[]> {
 
 // The top of the order is held as the browser holds a loaded page; a move that reaches past it would read more, which none of these do.
 const HELD_ONLY = {
-  fetchPage: async () => {
+  rows: async () => {
     throw new Error("the move read past the rows held");
   },
 } as unknown as DataSource;

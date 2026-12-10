@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
-import { NO_PERSISTENCE } from "./column-state.ts";
 import { settle } from "./grid-def.fixture.ts";
+import { NO_STORAGE } from "./grid-storage.ts";
 import { createGridStores } from "./grid-stores.ts";
 import { createMemorySource } from "./memory-source.ts";
 import { SAMPLE_DEF, SAMPLE_ROWS } from "./sample.fixture.ts";
@@ -11,13 +11,9 @@ function createStores() {
     SAMPLE_DEF,
     createMemorySource(SAMPLE_DEF, SAMPLE_ROWS),
     {
-      queryString: "",
       timeZone: "UTC",
       holdsAllRows: true,
-      columnPersistence: NO_PERSISTENCE,
-      viewPersistence: NO_PERSISTENCE,
-      sidebarPersistence: NO_PERSISTENCE,
-      rowPanelPersistence: NO_PERSISTENCE,
+      storage: NO_STORAGE,
     },
   );
 }
@@ -89,17 +85,13 @@ describe("the board slot", () => {
         },
       },
       {
-        queryString: "",
         timeZone: "UTC",
         holdsAllRows: true,
         transitions,
-        columnPersistence: NO_PERSISTENCE,
-        viewPersistence: NO_PERSISTENCE,
-        sidebarPersistence: NO_PERSISTENCE,
-        rowPanelPersistence: NO_PERSISTENCE,
+        storage: NO_STORAGE,
       },
     );
-    actions.setLayout("board");
+    actions.setDisplay("board");
     const board = state.board.read()?.store;
     expect(board?.getState().transitions).toEqual(transitions);
     board?.subscribe(() => undefined);

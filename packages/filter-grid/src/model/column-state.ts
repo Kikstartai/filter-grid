@@ -1,46 +1,30 @@
-import { createStore, loadImmediate } from "./store.ts";
-import type { BaseFieldDef } from "./grid-def.ts";
-import type { PanelPersistence } from "./panel-state.ts";
-import type { RowPanelPersistence } from "./row-panel-state.ts";
-import type { ColumnState, ViewPersistence } from "./saved-views.ts";
-import { PERSISTED_LAYOUT } from "./persisted-layout.ts";
+import { PERSISTED_LAYOUT, type LayoutField } from "./persisted-layout.ts";
+import type { ColumnState } from "./saved-views.ts";
+import { createStore } from "./store.ts";
 
 export type { ColumnState };
-export type { GridColumn } from "./persisted-layout.ts";
+export type { GridColumn, LayoutField } from "./persisted-layout.ts";
 
 export const {
   COLUMN_MIN_WIDTH,
   COLUMN_MAX_WIDTH,
   COLUMN_DEFAULT_WIDTH,
   estimateHeaderWidth,
+  listEstimatedFloors,
   clampWidth,
   defaultColumns,
   normalizeColumns,
   resolveSavedColumns,
   layoutColumns,
 } = PERSISTED_LAYOUT;
+
 export const RESIZE_STEP = 10;
 export const RESIZE_LARGE_STEP = 50;
-const COLUMN_SAVE_DELAY_MS = 200;
 
 export interface ResizeSession {
   key: string;
   startWidth: number;
 }
-
-export interface ColumnPersistence {
-  load: () => unknown | Promise<unknown>;
-  save: (columns: ColumnState[]) => void | Promise<void>;
-  immediate?: boolean;
-}
-
-export const NO_PERSISTENCE: ColumnPersistence &
-  ViewPersistence &
-  PanelPersistence &
-  RowPanelPersistence = {
-  load: () => null,
-  save: () => undefined,
-};
 
 export type ColumnUpdate = (columns: ColumnState[]) => ColumnState[];
 
@@ -100,80 +84,20 @@ export function reorderColumns(
   );
 }
 
-export interface LocalStoragePersistence<T> {
-  load: () => unknown;
-  save: (value: T) => void;
-  immediate: true;
-}
-
-export function createLocalStoragePersistence<T = ColumnState[]>(
-  storageKey: string,
-): LocalStoragePersistence<T> {
-  return {
-    immediate: true,
-    load: () => PERSISTED_LAYOUT.readStoredValue(storageKey),
-    save: (value) => {
-      try {
-        window.localStorage.setItem(storageKey, JSON.stringify(value));
-      } catch {
-        return;
-      }
-    },
-  };
-}
-
 export interface ColumnStore {
   getColumns: () => ColumnState[];
   subscribe: (listener: () => void) => () => void;
   setColumns: (columns: ColumnState[]) => void;
-  restore: () => Promise<void>;
 }
 
 export function createColumnStore(
-  fields: BaseFieldDef[],
-  persistence: ColumnPersistence,
+  fields: LayoutField[],
+  initial: ColumnState[] = defaultColumns(fields),
 ): ColumnStore {
-  const { loaded, load } = loadImmediate(persistence);
-  const store = createStore(
-    loaded ? resolveSavedColumns(fields, loaded.value) : defaultColumns(fields),
-  );
-  let restored = loaded !== null;
-  let restoring: Promise<void> | null = loaded ? Promise.resolve() : null;
-  let timer: ReturnType<typeof setTimeout> | null = null;
-  const set = (next: ColumnState[]) => {
-    store.set(next);
-    if (!restored) {
-      return;
-    }
-    if (timer) {
-      clearTimeout(timer);
-    }
-    timer = setTimeout(
-      () => void persistence.save(store.get()),
-      COLUMN_SAVE_DELAY_MS,
-    );
-  };
+  const store = createStore(initial);
   return {
     getColumns: store.get,
     subscribe: store.subscribe,
-    setColumns: set,
-    restore: () => {
-      restoring ??= Promise.resolve()
-        .then(load)
-        .then(
-          (loaded) => {
-            restored = true;
-            const stored = normalizeColumns(fields, loaded);
-            if (stored) {
-              set(stored);
-            }
-          },
-          (error: unknown) => {
-            restoring = null;
-            throw error;
-          },
-        );
-      return restoring;
-    },
+    setColumns: store.set,
   };
 }

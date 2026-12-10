@@ -606,9 +606,9 @@ describe("unsaved changes", () => {
     session.leaving.watchQuery();
     session.drafts.setValue({ id: "a", field: "title" }, "x", "Title a");
     query.dispatch({ type: "setSearch", value: "abc" });
-    query.setLayout("list");
+    query.setDisplay("list");
     expect(query.getQuery().search).toBeNull();
-    expect(query.getLayout()).toBe("table");
+    expect(query.getDisplay()).toBe("table");
     expect(session.drafts.getSummary().changes).toBe(1);
     expect(discarded).toEqual([]);
   });

@@ -105,9 +105,9 @@ function setup(start: string, prefix = "") {
 describe("the browser URL", () => {
   test("it writes only the grid's keys, keeping every other parameter and the hash", () => {
     const { view, url } = setup("/orders?utm=mail&q=old#top");
-    url.write({ q: "acme", "f.status.in": ["open", "done"] }, "push");
+    url.write("f.status.in=open&f.status.in=done&q=acme", "push");
     expect(view.writes).toEqual([
-      "push /orders?utm=mail&q=acme&f.status.in=open&f.status.in=done#top",
+      "push /orders?utm=mail&f.status.in=open&f.status.in=done&q=acme#top",
     ]);
     expect(url.read()).toBe("f.status.in=open&f.status.in=done&q=acme");
   });
@@ -115,15 +115,15 @@ describe("the browser URL", () => {
   test("under a prefix it reads and writes only its own names", () => {
     const { view, url } = setup("/?q=stray&a.q=mine", "a");
     expect(url.read()).toBe("q=mine");
-    url.write({ "a.q": null, "a.layout": "list" }, "push");
+    url.write("layout=list", "push");
     expect(view.location.search).toBe("?q=stray&a.layout=list");
   });
 
   test("replaces are throttled, the last one landing after the pause", async () => {
     const { view, url } = setup("/");
-    url.write({ q: "a" }, "replace");
-    url.write({ q: "ac" }, "replace");
-    url.write({ q: "acm" }, "replace");
+    url.write("q=a", "replace");
+    url.write("q=ac", "replace");
+    url.write("q=acm", "replace");
     expect(view.writes).toEqual(["replace /?q=a"]);
     await wait(REPLACE_THROTTLE_MS + 50);
     expect(view.writes).toEqual(["replace /?q=a", "replace /?q=acm"]);
@@ -131,18 +131,18 @@ describe("the browser URL", () => {
 
   test("a push drops a waiting replace, since it carries the newer state", async () => {
     const { view, url } = setup("/");
-    url.write({ q: "a" }, "replace");
-    url.write({ q: "ab" }, "replace");
-    url.write({ q: "ab", sort: "name.asc" }, "push");
+    url.write("q=a", "replace");
+    url.write("q=ab", "replace");
+    url.write("q=ab&sort=name.asc", "push");
     await wait(REPLACE_THROTTLE_MS + 50);
     expect(view.writes).toEqual(["replace /?q=a", "push /?q=ab&sort=name.asc"]);
   });
 
   test("Back drops a waiting replace and reports the entry it lands on", async () => {
     const { view, url, seen } = setup("/");
-    url.write({ "f.status.in": ["open"] }, "push");
-    url.write({ "f.status.in": ["open"], q: "a" }, "replace");
-    url.write({ "f.status.in": ["open"], q: "ab" }, "replace");
+    url.write("f.status.in=open", "push");
+    url.write("f.status.in=open&q=a", "replace");
+    url.write("f.status.in=open&q=ab", "replace");
     view.back();
     await wait(REPLACE_THROTTLE_MS + 50);
     expect(view.entries.map((entry) => entry.url)).toEqual([
@@ -154,8 +154,8 @@ describe("the browser URL", () => {
 
   test("another script's pushState keeps the grid's keys, and a waiting replace lands on the new entry", async () => {
     const { view, url, seen } = setup("/orders?f.status.in=open");
-    url.write({ "f.status.in": ["open"], q: "a" }, "replace");
-    url.write({ "f.status.in": ["open"], q: "ab" }, "replace");
+    url.write("f.status.in=open&q=a", "replace");
+    url.write("f.status.in=open&q=ab", "replace");
     view.go({ url: "/orders?f.status.in=open&q=a&panel=help" }, "push");
     await settle();
     expect(view.location.search).toBe("?panel=help&f.status.in=open&q=ab");
@@ -175,7 +175,7 @@ describe("the browser URL", () => {
     const url = createBrowserUrl(CAPABILITIES, "", () => view);
     const seen: string[] = [];
     url.subscribe(() => seen.push(url.read()));
-    url.write({ q: "b" }, "push");
+    url.write("q=b", "push");
     expect(url.read()).toBe("q=b");
     view.back();
     await settle();
@@ -184,8 +184,8 @@ describe("the browser URL", () => {
 
   test("another writer's push gets no write and no change from the grid until it returns, then carries a waiting replace", async () => {
     const { view, url, seen, changeDepths } = setup("/orders");
-    url.write({ q: "a" }, "replace");
-    url.write({ q: "ab" }, "replace");
+    url.write("q=a", "replace");
+    url.write("q=ab", "replace");
     view.writes = [];
     view.writeDepths = [];
     view.history.pushState(null, "", "/orders?q=a&router=1");
@@ -203,8 +203,8 @@ describe("the browser URL", () => {
 
   test("another writer's replace leaves a waiting replace on its tick and reports no stale state", async () => {
     const { view, url, seen, changeDepths } = setup("/orders");
-    url.write({ q: "a" }, "replace");
-    url.write({ q: "ab" }, "replace");
+    url.write("q=a", "replace");
+    url.write("q=ab", "replace");
     view.writes = [];
     view.history.replaceState(null, "", "/orders?q=a&router=1");
     expect(seen).toEqual([]);
@@ -221,8 +221,8 @@ describe("the browser URL", () => {
 
   test("another writer's replace of the grid's keys supersedes a waiting replace", async () => {
     const { view, url, seen } = setup("/orders");
-    url.write({ q: "a" }, "replace");
-    url.write({ q: "ab" }, "replace");
+    url.write("q=a", "replace");
+    url.write("q=ab", "replace");
     view.history.replaceState(null, "", "/orders?q=x");
     await settle();
     expect(seen).toEqual(["q=x"]);
@@ -239,12 +239,12 @@ describe("the browser URL", () => {
 
   test("a push that carries a waiting replace starts a fresh interval", async () => {
     const { view, url } = setup("/");
-    url.write({ q: "a" }, "replace");
+    url.write("q=a", "replace");
     await wait(REPLACE_THROTTLE_MS - 50);
-    url.write({ q: "ab" }, "replace");
+    url.write("q=ab", "replace");
     view.history.pushState(null, "", "/?q=a&panel=help");
     await settle();
-    url.write({ q: "abc" }, "replace");
+    url.write("q=abc", "replace");
     await wait(100);
     expect(view.location.search).toBe("?panel=help&q=ab");
     await wait(REPLACE_THROTTLE_MS);
@@ -253,8 +253,8 @@ describe("the browser URL", () => {
 
   test("two replaces in one task stay throttled while the grid listens", async () => {
     const { view, url, seen } = setup("/");
-    url.write({ q: "a" }, "replace");
-    url.write({ q: "ab" }, "replace");
+    url.write("q=a", "replace");
+    url.write("q=ab", "replace");
     await settle();
     expect(view.writes).toEqual(["replace /?q=a"]);
     expect(seen).toEqual([]);
@@ -264,7 +264,7 @@ describe("the browser URL", () => {
 
   test("a burst of entry changes is answered once", async () => {
     const { view, url, seen } = setup("/");
-    url.write({ q: "a" }, "push");
+    url.write("q=a", "push");
     await settle();
     seen.length = 0;
     view.back();
@@ -276,9 +276,9 @@ describe("the browser URL", () => {
 
   test("a push after Back in the same burst carries a waiting replace", async () => {
     const { view, url, seen } = setup("/");
-    url.write({ q: "a" }, "push");
-    url.write({ q: "ab" }, "replace");
-    url.write({ q: "abc" }, "replace");
+    url.write("q=a", "push");
+    url.write("q=ab", "replace");
+    url.write("q=abc", "replace");
     view.back();
     view.go({ url: "/?panel=help" }, "push");
     await settle();
@@ -288,9 +288,9 @@ describe("the browser URL", () => {
 
   test("a replace after Back in the same burst does not bring a waiting replace back", async () => {
     const { view, url, seen } = setup("/");
-    url.write({ q: "a" }, "push");
-    url.write({ q: "ab" }, "replace");
-    url.write({ q: "abc" }, "replace");
+    url.write("q=a", "push");
+    url.write("q=ab", "replace");
+    url.write("q=abc", "replace");
     view.back();
     view.history.replaceState(null, "", "/?router=1");
     await settle();
@@ -311,8 +311,8 @@ describe("the browser URL", () => {
     const view = new FakeWindow("/?q=a");
     const url = createBrowserUrl(CAPABILITIES, "", () => view);
     const stop = url.subscribe(() => undefined);
-    url.write({ q: "b" }, "replace");
-    url.write({ q: "c" }, "replace");
+    url.write("q=b", "replace");
+    url.write("q=c", "replace");
     stop();
     view.go({ url: "/memory" }, "push");
     await wait(REPLACE_THROTTLE_MS + 50);

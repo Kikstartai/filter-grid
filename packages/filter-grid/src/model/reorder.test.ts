@@ -395,7 +395,7 @@ describe("the order values after a move", () => {
 const SIGNAL = new AbortController().signal;
 
 async function holdRows(source: DataSource, limit: number) {
-  const page = await source.fetchPage(MANUAL, limit, SIGNAL);
+  const page = await source.listRows(MANUAL, limit, SIGNAL);
   return { query: MANUAL, rows: page.rows, nextCursor: page.nextCursor };
 }
 
@@ -408,9 +408,9 @@ function countReads(source: DataSource): {
     reads,
     source: {
       ...source,
-      fetchPage: (query, limit, signal) => {
+      listRows: (query, limit, signal) => {
         reads.push(limit);
-        return source.fetchPage(query, limit, signal);
+        return source.listRows(query, limit, signal);
       },
     },
   };
@@ -436,7 +436,7 @@ describe("core plans a move and the in-memory source writes it", () => {
       writes,
     });
     expect(changed).toEqual([{ id: "e", position: 0, status: "open" }]);
-    const page = await source.fetchPage(MANUAL, 10, SIGNAL);
+    const page = await source.listRows(MANUAL, 10, SIGNAL);
     expect(page.rows.map((row) => row.id)).toEqual(["e", "a", "b", "c", "d"]);
   });
 
@@ -447,7 +447,7 @@ describe("core plans a move and the in-memory source writes it", () => {
     );
     expect(source.capabilities.sortFields).toContain("position");
     expect(source.capabilities.thenByFields).not.toContain("position");
-    const first = await source.fetchPage(MANUAL, 2, SIGNAL);
+    const first = await source.listRows(MANUAL, 2, SIGNAL);
     expect(first.rows.map((row) => row.position)).toEqual([1, 2]);
     await source.moveRow({
       key: "e",
@@ -460,7 +460,7 @@ describe("core plans a move and the in-memory source writes it", () => {
         before: "b",
       }),
     });
-    const page = await source.fetchPage(MANUAL, 10, SIGNAL);
+    const page = await source.listRows(MANUAL, 10, SIGNAL);
     expect(page.rows.map((row) => row.id)).toEqual(["a", "e", "b", "c", "d"]);
   });
 
@@ -567,7 +567,7 @@ describe("core plans a move and the in-memory source writes it", () => {
         ],
       }),
     ).rejects.toMatchObject({ code: "move_conflict" });
-    const page = await source.fetchPage(MANUAL, 10, SIGNAL);
+    const page = await source.listRows(MANUAL, 10, SIGNAL);
     expect(page.rows.map((row) => [row.id, row.position])).toEqual([
       ["a", 1],
       ["b", 2],

@@ -1,75 +1,80 @@
 import { describe, expect, test } from "bun:test";
-import { renderToStaticMarkup } from "react-dom/server";
 
 import {
+  createSourceGridStores,
+  createUrlSync,
+  encodeStore,
+  matchAppliedView,
+  readViewSnapshot,
   isViewModified,
+  patchColumn,
+  readGridQuery,
+  readUrlState,
+  toViewSnapshot,
   type BaseGridDef,
-  type ColumnPersistence,
+  type ColumnState,
+  type GridStorage,
   type HistoryWrite,
   type PresetViewDef,
   type SavedView,
-  type ViewPersistence,
 } from "@kikstart/filter-grid";
 
-import { NO_PERSISTENCE, patchColumn } from "@kikstart/filter-grid";
 import { TEST_GRID_DEF, TEST_ROWS } from "../ui/fields.fixture.ts";
-import { createMemoryDataSource } from "../ui/grid.fixture.tsx";
-import {
-  useFilterGridActions,
-  useFilterGridState,
-  type FilterGridActions,
-  type FilterGridState,
+import { createMemoryDataSource, createStillUrl } from "../ui/grid.fixture.tsx";
+import type {
+  FilterGridActions,
+  FilterGridState,
 } from "./filter-grid-context.tsx";
-import { StaticFilterGridProvider } from "./filter-grid-provider.tsx";
-import { matchAppliedView, readViewSnapshot } from "@kikstart/filter-grid";
-import { encodeStore, readUrlState } from "@kikstart/filter-grid";
-import { createUrlSync } from "@kikstart/filter-grid";
 
 const DEF = TEST_GRID_DEF;
 
 interface Mounted {
   actions: FilterGridActions;
   state: FilterGridState;
+  ready: () => Promise<void>;
 }
 
 function mount(
   queryString: string,
-  viewPersistence?: ViewPersistence,
+  storage: GridStorage = memoryStorage().storage,
   def: BaseGridDef = DEF,
-  columnPersistence: ColumnPersistence = NO_PERSISTENCE,
 ): Mounted {
-  const captured: Mounted[] = [];
-  function Capture() {
-    captured.push({
-      actions: useFilterGridActions(),
-      state: useFilterGridState(),
-    });
-    return null;
-  }
-  renderToStaticMarkup(
-    <StaticFilterGridProvider
-      def={def}
-      rows={TEST_ROWS}
-      editable={["name"]}
-      queryString={queryString}
-      columnPersistence={columnPersistence}
-      viewPersistence={viewPersistence}
-    >
-      <Capture />
-    </StaticFilterGridProvider>,
-  );
-  return captured[0];
+  const {
+    actions,
+    state,
+    storage: sync,
+  } = createSourceGridStores(def, createMemoryDataSource(def, TEST_ROWS), {
+    editable: ["name"],
+    initialState: { query: readGridQuery(def, queryString) },
+    storage,
+  });
+  return { actions, state, ready: sync.ready };
 }
 
-function memoryPersistence(initial: unknown = null) {
+function memoryStorage(views: unknown = [], columns?: ColumnState[]) {
   const saved: SavedView[][] = [];
-  const persistence: ViewPersistence = {
-    load: () => initial,
-    save: (views) => {
-      saved.push(views);
+  const storage: GridStorage = {
+    load: () => ({
+      layout: columns ? { columns } : {},
+      views: views as SavedView[],
+    }),
+    save: (stored) => {
+      saved.push(stored.views);
     },
   };
-  return { persistence, saved };
+  return { storage, saved };
+}
+
+function storedView(id: string, name: string, queryString: string) {
+  return {
+    id,
+    name,
+    state: { query: readGridQuery(DEF, queryString), layout: {} },
+  };
+}
+
+function settle(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
 function isModified({ state }: Mounted): boolean {
@@ -78,28 +83,51 @@ function isModified({ state }: Mounted): boolean {
   if (!view) {
     throw new Error("no view applied");
   }
-  return isViewModified(view, readViewSnapshot(state.query, state.columns));
+  const { def, capabilities } = state.query;
+  return isViewModified(
+    view,
+    readViewSnapshot(state.query, state.columns),
+    (saved) => toViewSnapshot(def, capabilities, saved),
+  );
 }
 
 const OPEN = "f.status.in=open&sort=total.asc&layout=list";
 
-describe("saved view persistence", () => {
-  test("an injected persistence is loaded and saved instead", async () => {
-    const { persistence, saved } = memoryPersistence([
-      { id: "a", name: "Kept", query: "", columns: [] },
-    ]);
-    const { actions, state } = mount(OPEN, persistence);
+describe("saved view storage", () => {
+  test("an injected storage is loaded and saved instead", async () => {
+    const { storage, saved } = memoryStorage([storedView("a", "Kept", "")]);
+    const { actions, state } = mount(OPEN, storage);
     await actions.saveView("Open");
+    await settle();
     expect(saved.at(-1)?.map((view) => view.name)).toEqual(["Kept", "Open"]);
-    expect(state.views.getState().views[0].columns).toHaveLength(
+    expect(state.views.getState().views[0].state.layout.columns).toHaveLength(
       DEF.fields.length,
     );
+  });
+
+  test("a saved view holds the query, without Edit mode or the open row, and the layout", async () => {
+    const { actions, state } = mount(`${OPEN}&row=1`);
+    state.columns.setColumns(
+      patchColumn(state.columns.getColumns(), "note", { visible: false }),
+    );
+    await actions.saveView("Open");
+    const [view] = state.views.getState().views;
+    expect(view.state.query).toMatchObject({
+      filters: [{ field: "status", op: "in", values: ["open"] }],
+      display: "list",
+      edit: false,
+      row: null,
+    });
+    expect(
+      view.state.layout.columns.find((column) => column.key === "note")
+        ?.visible,
+    ).toBe(false);
   });
 });
 
 describe("saved view safety", () => {
   test("two quick saves of one name keep one view", async () => {
-    const { actions, state } = mount(OPEN, memoryPersistence().persistence);
+    const { actions, state } = mount(OPEN);
     const results = await Promise.all([
       actions.saveView("Open"),
       actions.saveView("open"),
@@ -116,10 +144,13 @@ describe("saved view safety", () => {
         if (fail) {
           throw new Error("offline");
         }
-        return [{ id: "a", name: "Kept", query: "", columns: [] }];
+        return {
+          layout: {},
+          views: [storedView("a", "Kept", "") as SavedView],
+        };
       },
-      save: (views) => {
-        saved.push(views);
+      save: (stored) => {
+        saved.push(stored.views);
       },
     });
     await expect(actions.saveView("Open")).rejects.toThrow("offline");
@@ -135,7 +166,7 @@ describe("saved view safety", () => {
 
 describe("saved view actions", () => {
   test("saving names and applies the view, and refuses a taken or blank name", async () => {
-    const { actions, state } = mount(OPEN, memoryPersistence().persistence);
+    const { actions, state } = mount(OPEN);
     expect(await actions.saveView("  Open  ")).toBeNull();
     expect(await actions.saveView("open")).toBe("view_name_taken");
     expect(await actions.saveView(" ")).toBe("view_name_blank");
@@ -145,12 +176,12 @@ describe("saved view actions", () => {
   });
 
   test("a view is not applied in Edit mode, where the query is locked", async () => {
-    const { actions, state } = mount(OPEN, memoryPersistence().persistence);
+    const { actions, state } = mount(OPEN);
     await actions.saveView("Open");
     const id = state.views.getState().views[0].id;
     actions.dispatch({ type: "reset" });
     state.views.setApplied(null);
-    state.query.setLayout("table");
+    state.query.setDisplay("table");
     state.query.setEdit(true);
     expect(state.query.getEdit()).toBe(true);
     const before = encodeStore(state.query);
@@ -164,16 +195,28 @@ describe("saved view actions", () => {
     const stored = "f.gone.in=north&f.status.in=open";
     const mounted = mount(
       "",
-      memoryPersistence([
-        { id: "a", name: "North", query: stored, columns: [] },
-      ]).persistence,
+      memoryStorage([
+        {
+          id: "a",
+          name: "North",
+          state: {
+            query: {
+              filters: [
+                { field: "gone", op: "in", values: ["north"] },
+                { field: "status", op: "in", values: ["open"] },
+              ],
+            },
+            layout: {},
+          },
+        },
+      ]).storage,
     );
     await mounted.actions.applyView("a");
     expect(mounted.state.query.getQuery()).toEqual(
       readUrlState(DEF, source.capabilities, stored).query,
     );
     expect(encodeStore(mounted.state.query)).toBe("");
-    expect(isModified(mounted)).toBe(true);
+    expect(isModified(mounted)).toBe(false);
   });
 });
 
@@ -191,22 +234,28 @@ const UNNAMED: PresetViewDef = {
 const PRESET_DEF: BaseGridDef = { ...DEF, views: [BIG, UNNAMED] };
 const BIG_QUERY = "f.total.gte=100";
 
-function mountPresets(queryString = "", persistence = memoryPersistence()) {
-  return mount(queryString, persistence.persistence, PRESET_DEF);
+function mountPresets(queryString = "", storage = memoryStorage()) {
+  return mount(queryString, storage.storage, PRESET_DEF);
 }
 
 describe("preset views", () => {
   test("applying a preset pushes its query, keeps the layout and the columns, and Back returns to the state before it", async () => {
-    const { actions, state } = mountPresets("layout=list&f.status.in=open");
+    const { actions, state, ready } = mountPresets(
+      "layout=list&f.status.in=open",
+    );
     const before = encodeStore(state.query);
     const columns = patchColumn(state.columns.getColumns(), "total", {
       width: 240,
     });
     state.columns.setColumns(columns);
     const writes: HistoryWrite[] = [];
-    const sync = createUrlSync(state.query, (_, history) =>
-      writes.push(history),
-    );
+    const sync = createUrlSync(state.query, {
+      ...createStillUrl(),
+      read: () => before,
+      write: (_, history) => {
+        writes.push(history);
+      },
+    });
     const stop = sync.start();
     await actions.applyPresetView(BIG.id);
     expect(encodeStore(state.query)).toBe(`${BIG_QUERY}&layout=list`);
@@ -217,7 +266,7 @@ describe("preset views", () => {
       id: BIG.id,
     });
     expect(sync.navigate(before)).toBe(true);
-    await matchAppliedView(state.query, state.columns, state.views);
+    await matchAppliedView(state.query, state.columns, state.views, ready);
     stop();
     expect(encodeStore(state.query)).toBe(before);
     expect(state.views.getState().applied).toBeNull();
@@ -237,11 +286,12 @@ describe("preset views", () => {
     const first = mountPresets(BIG_QUERY);
     await first.actions.saveView("Mine");
     const views = first.state.views.getState().views;
-    const second = mountPresets(BIG_QUERY, memoryPersistence(views));
+    const second = mountPresets(BIG_QUERY, memoryStorage(views));
     await matchAppliedView(
       second.state.query,
       second.state.columns,
       second.state.views,
+      second.ready,
     );
     expect(second.state.views.getState().applied).toEqual({
       type: "preset",
@@ -275,13 +325,13 @@ describe("preset views", () => {
   });
 
   test("presets apply and match while the saved views cannot load", async () => {
-    const offline: ViewPersistence = {
+    const offline: GridStorage = {
       load: () => Promise.reject(new Error("offline")),
       save: () => undefined,
     };
-    const { actions, state } = mount(BIG_QUERY, offline, PRESET_DEF);
+    const { actions, state, ready } = mount(BIG_QUERY, offline, PRESET_DEF);
     await expect(
-      matchAppliedView(state.query, state.columns, state.views),
+      matchAppliedView(state.query, state.columns, state.views, ready),
     ).rejects.toThrow("offline");
     expect(state.views.getState().applied).toEqual({
       type: "preset",
@@ -303,29 +353,34 @@ describe("preset views", () => {
       [BIG_QUERY, { type: "preset", id: BIG.id }],
       [OPEN, { type: "saved", id: views[0].id }],
     ] as const) {
-      const { state } = mountPresets("", memoryPersistence(views));
-      await matchAppliedView(state.query, state.columns, state.views);
+      const { state, ready } = mountPresets("", memoryStorage(views));
+      await matchAppliedView(state.query, state.columns, state.views, ready);
       expect(state.views.getState().applied).toBeNull();
-      const sync = createUrlSync(state.query, () => undefined);
+      const sync = createUrlSync(state.query, createStillUrl());
       expect(sync.navigate(url)).toBe(true);
-      await matchAppliedView(state.query, state.columns, state.views);
+      await matchAppliedView(state.query, state.columns, state.views, ready);
       expect(state.views.getState().applied).toEqual(expected);
     }
   });
 
   test("a preset applied while the saved views are still loading stays applied", async () => {
-    let finish: (views: unknown) => void = () => undefined;
-    const slow: ViewPersistence = {
+    let finish: () => void = () => undefined;
+    const slow: GridStorage = {
       load: () =>
         new Promise((resolve) => {
-          finish = resolve;
+          finish = () => resolve({ layout: {}, views: [] });
         }),
       save: () => undefined,
     };
-    const { actions, state } = mount(OPEN, slow, PRESET_DEF);
-    const matching = matchAppliedView(state.query, state.columns, state.views);
+    const { actions, state, ready } = mount(OPEN, slow, PRESET_DEF);
+    const matching = matchAppliedView(
+      state.query,
+      state.columns,
+      state.views,
+      ready,
+    );
     await actions.applyPresetView(UNNAMED.id);
-    finish([]);
+    finish();
     await matching;
     expect(state.views.getState().applied).toEqual({
       type: "preset",
@@ -340,17 +395,12 @@ describe("preset views", () => {
     const columns = patchColumn(first.state.columns.getColumns(), "total", {
       width: 240,
     });
-    const stored: ColumnPersistence = {
-      load: () => columns,
-      save: () => undefined,
-    };
-    const { state } = mount(
+    const { state, ready } = mount(
       BIG_QUERY,
-      memoryPersistence(views).persistence,
+      memoryStorage(views, columns).storage,
       PRESET_DEF,
-      stored,
     );
-    await matchAppliedView(state.query, state.columns, state.views);
+    await matchAppliedView(state.query, state.columns, state.views, ready);
     expect(state.views.getState().applied).toEqual({
       type: "preset",
       id: BIG.id,

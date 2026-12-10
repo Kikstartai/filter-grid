@@ -72,8 +72,8 @@ export function withScope(source: DataSource, scope: QueryScope): DataSource {
     query.filters.every((filter) => !scoped.includes(filter.field));
   return {
     ...mapped,
-    fetchRow: async (key, signal) => {
-      const row = await mapped.fetchRow(key, signal);
+    getRow: async (key, signal) => {
+      const row = await mapped.getRow(key, signal);
       return row && mapped.matchesRow(UNFILTERED, row) ? row : null;
     },
     capabilities: {

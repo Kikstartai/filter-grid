@@ -142,9 +142,9 @@ describe("date periods", () => {
       period: "last-7-days",
       operands: [],
     });
-    const page = await source.fetchPage(query, 10, signal);
+    const page = await source.listRows(query, 10, signal);
     expect(page.rows.map((row) => row.id)).toEqual(["new"]);
-    const month = await source.fetchSummary(
+    const month = await source.getSummary(
       { ...query, filters: [inPeriod("created_at", "this-month")] },
       { count: true },
       signal,
@@ -157,7 +157,7 @@ describe("date periods", () => {
     const inner = createMemoryDataSource(TEST_DEF, []);
     const source = withLiteralFilters(TEST_DEF, {
       ...inner,
-      fetchPage: async (query) => {
+      listRows: async (query) => {
         seen.push(query);
         return { rows: [], nextCursor: null };
       },
@@ -169,15 +169,15 @@ describe("date periods", () => {
         inPeriod("created_at", "today"),
       ],
     };
-    await source.fetchPage(query, 10, signal);
-    await source.fetchPage({ ...query, cursor: "10" }, 10, signal);
+    await source.listRows(query, 10, signal);
+    await source.listRows({ ...query, cursor: "10" }, 10, signal);
     expect(seen[0].filters).toBe(seen[1].filters);
     expect(seen[0].filters.map((filter) => filter.op)).toEqual([
       "in",
       "between",
     ]);
     expect(seen[1].cursor).toBe("10");
-    await source.fetchPage(BASE, 10, signal);
+    await source.listRows(BASE, 10, signal);
     expect(seen[2]).toBe(BASE);
   });
 });
@@ -341,7 +341,7 @@ describe("a day on a datetime", () => {
       { id: "before", created_at: "2026-03-02T21:59:59Z" },
     ];
     const source = createMemoryDataSource(TEST_DEF, rows, { timeZone: ZONE });
-    const page = await source.fetchPage(
+    const page = await source.listRows(
       {
         ...BASE,
         filters: [

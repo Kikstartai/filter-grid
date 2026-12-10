@@ -319,6 +319,32 @@ test("the pages stay prerendered and the script runs before the grid", async ({
   await expect(page.locator("script[data-filter-grid]")).toHaveCount(0);
 });
 
+test("a layout saved before one field was added and another removed paints the def's fields from the first frame", async ({
+  page,
+}) => {
+  await page.addInitScript(watchLayout);
+  await pickTable(page);
+  await openGrid(page, "/memory");
+  const assignee = await page
+    .locator("[data-header=assignee]")
+    .evaluate((cell) => Math.round(cell.getBoundingClientRect().width));
+  await save(page, {
+    "filter-grid:tasks:columns": [
+      { key: "number", width: 100, visible: true, pinned: true },
+      { key: "retired", width: 500, visible: true, pinned: true },
+      { key: "title", width: 390, visible: true, pinned: true },
+      { key: "status", width: 200, visible: true, pinned: false },
+    ],
+  });
+  await page.reload();
+  const settled = await expectStill(page);
+  expect(keys(settled)).not.toContain("retired");
+  expect(keys(settled).slice(0, 3)).toEqual(["number", "title", "status"]);
+  expect(widthOf(settled, "title")).toBe(390);
+  expect(keys(settled)).toContain("assignee");
+  expect(widthOf(settled, "assignee")).toBe(assignee);
+});
+
 test("Tab moves through the header cells in the saved order", async ({
   page,
 }) => {
@@ -480,4 +506,59 @@ test("journey 4: columns arranged by hand show on arrival after going home and c
   const settled = await expectStill(page);
   expect(keys(settled)).not.toContain("team");
   expect(Math.abs(widthOf(settled, "title") - title)).toBeLessThanOrEqual(2);
+});
+
+test("journey 5: Customer widened by dragging on /orders paints at its new width from the first frame after a reload", async ({
+  page,
+}) => {
+  await page.addInitScript(watchLayout);
+  await openGrid(page, "/orders");
+  const before = await page
+    .locator("[data-header=customer_name]")
+    .evaluate((cell) => cell.getBoundingClientRect().width);
+  await dragBy(page, page.locator('[data-resize="customer_name"]'), 120);
+  const width = Math.round(before) + 120;
+  await expect
+    .poll(() => stored(page, "filter-grid:orders:columns"))
+    .toMatch(new RegExp(`"key":"customer_name","width":${width}`));
+  await page.reload();
+  const settled = await expectStill(page);
+  expect(
+    Math.abs(widthOf(settled, "customer_name") - width),
+  ).toBeLessThanOrEqual(2);
+});
+
+test("calculated columns journey 4: Avg. item hidden, then shown and dragged into place, stays so through each reload from the first frame", async ({
+  page,
+}) => {
+  await page.addInitScript(watchLayout);
+  await openGrid(page, "/orders");
+  await page.locator("[data-part=columns-menu-trigger]").click();
+  await page.locator('[data-column-toggle="average_item"]').click();
+  await page.keyboard.press("Escape");
+  await expect(page.locator('[data-header="average_item"]')).toHaveCount(0);
+  await expect
+    .poll(() => stored(page, "filter-grid:orders:columns"))
+    .toMatch(/"key":"average_item"[^}]*"visible":false/);
+  await page.reload();
+  const hidden = await expectStill(page);
+  expect(keys(hidden)).not.toContain("average_item");
+  await page.locator("[data-part=columns-menu-trigger]").click();
+  await page.locator('[data-column-toggle="average_item"]').click();
+  await page.keyboard.press("Escape");
+  await dragTo(
+    page,
+    page.locator('[data-header="average_item"] .fg-header-label'),
+    page.locator('[data-header="created_at"] .fg-header-label'),
+  );
+  await expect
+    .poll(() => stored(page, "filter-grid:orders:columns"))
+    .toMatch(/"key":"order_number".*"key":"average_item".*"key":"created_at"/);
+  await page.reload();
+  const moved = await expectStill(page);
+  expect(keys(moved).slice(0, 3)).toEqual([
+    "order_number",
+    "average_item",
+    "created_at",
+  ]);
 });

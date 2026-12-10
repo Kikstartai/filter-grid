@@ -20,11 +20,12 @@ export {
   useLabelState,
   useFilterChips,
   useFeatures,
-  useGridLayout,
+  useGridDisplay,
   useAvailability,
   useAvailabilityState,
   useCapabilities,
   useEditMode,
+  useGridState,
   useQueryState,
   useReorderAvailability,
   useRowPanel,
@@ -43,7 +44,5 @@ export {
 export type { GridLink, GridLinkProps } from "./ui/grid-link.tsx";
 export {
   FilterGridProvider,
-  StaticFilterGridProvider,
   type FilterGridProviderProps,
-  type StaticFilterGridProviderProps,
 } from "./provider/filter-grid-provider.tsx";

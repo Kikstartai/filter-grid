@@ -6,8 +6,8 @@ import {
   patchColumn,
   type BaseGridDef,
   type PresetViewDef,
-  type SavedView,
-  type ViewPersistence,
+  type GridStorage,
+  type StoredGrid,
 } from "@kikstart/filter-grid";
 
 import type { FilterGridContextValue } from "../provider/filter-grid-context.tsx";
@@ -15,12 +15,12 @@ import { TEST_GRID_DEF } from "./fields.fixture.ts";
 import { createFixtureValue, renderValue } from "./grid.fixture.tsx";
 import { SavedViews, SavedViewsPanel } from "./saved-views.tsx";
 
-function memoryPersistence(): ViewPersistence {
-  let views: SavedView[] = [];
+function memoryStorage(): GridStorage {
+  let stored: StoredGrid = { layout: {}, views: [] };
   return {
-    load: () => views,
+    load: () => stored,
     save: (next) => {
-      views = next;
+      stored = next;
     },
   };
 }
@@ -40,7 +40,7 @@ const PRESET_DEF: BaseGridDef = { ...TEST_GRID_DEF, views: [BIG, UNNAMED] };
 function createPresetValue(): FilterGridContextValue {
   return createFixtureValue({
     def: PRESET_DEF,
-    viewPersistence: memoryPersistence(),
+    storage: memoryStorage(),
   });
 }
 
@@ -59,9 +59,7 @@ function renderTrigger(value: FilterGridContextValue): string {
 
 describe("SavedViews with preset views", () => {
   test("with no presets and no saved views the panel says there are none", () => {
-    const html = renderPanel(
-      createFixtureValue({ viewPersistence: memoryPersistence() }),
-    );
+    const html = renderPanel(createFixtureValue({ storage: memoryStorage() }));
     expect(html).toContain("No saved views yet.");
     expect(html).not.toContain("data-preset-view");
   });
@@ -73,7 +71,7 @@ describe("SavedViews with preset views", () => {
     columns.setColumns(
       patchColumn(columns.getColumns(), "total", { width: 300, pinned: true }),
     );
-    value.actions.setLayout("list");
+    value.actions.setDisplay("list");
     expect(renderTrigger(value)).not.toContain("data-view-modified");
     value.actions.dispatch({
       type: "setFilter",

@@ -36,7 +36,7 @@ import {
   useAvailability,
   useCapabilities,
   useEditLock,
-  useGridLayout,
+  useGridDisplay,
   useQueryState,
 } from "../provider/filter-grid-hooks.ts";
 import { ChevronDownIcon, XIcon } from "./icons.tsx";
@@ -384,7 +384,7 @@ function GroupButton() {
 export function SortMenu() {
   const { def, source } = useFilterGridMeta();
   const query = useQueryState();
-  const layout = useGridLayout();
+  const layout = useGridDisplay();
   if (layout === "board" && isBoardOrderFixed(def, query, source)) {
     return null;
   }
@@ -393,7 +393,7 @@ export function SortMenu() {
 
 export function GroupMenu() {
   const capabilities = useCapabilities();
-  const layout = useGridLayout();
+  const layout = useGridDisplay();
   if (capabilities.groupFields.length === 0 || layout !== "table") {
     return null;
   }

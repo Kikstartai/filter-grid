@@ -83,6 +83,14 @@ const ORDER_FIELDS: BaseFieldDef[] = [
     width: 80,
   },
   {
+    key: "average_item",
+    label: "Avg. item",
+    type: "money",
+    currency: "ZAR",
+    expression: "[total] / [item_count]",
+    width: 120,
+  },
+  {
     key: "currency",
     label: "Currency",
     type: "text",
@@ -217,6 +225,7 @@ export const ORDERS_GRID_DEF = {
         "created_at",
         "total",
         "item_count",
+        "average_item",
         "channel",
         "priority",
         "assignee_name",

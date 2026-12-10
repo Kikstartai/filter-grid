@@ -127,11 +127,11 @@ function withOps(
 }
 
 function withTotals(totals: TotalResult[], def = TOTALS_DEF): DataSource {
-  return withSource({ fetchSummary: async () => ({ totals }) }, def);
+  return withSource({ getSummary: async () => ({ totals }) }, def);
 }
 
 function withCount(count: number): DataSource {
-  return withSource({ fetchSummary: async () => ({ count }) });
+  return withSource({ getSummary: async () => ({ count }) });
 }
 
 function filtered(filter: Filter, fixture: GridFixture = {}) {
@@ -285,7 +285,7 @@ describe("each component mounts inside the provider", () => {
     expect(await renderLoaded(<DataGrid />, { rows: [] })).toContain(
       "No rows match.",
     );
-    const pending = withSource({ fetchPage: () => new Promise(noop) });
+    const pending = withSource({ listRows: () => new Promise(noop) });
     const loading = await renderLoaded(<DataGrid />, { source: pending });
     expect(loading).toContain(
       'class="fg-loading" role="status" aria-label="Loading…"',
@@ -299,7 +299,7 @@ describe("each component mounts inside the provider", () => {
       'data-status="loaded"',
     );
     const broken = withSource({
-      fetchPage: async () => {
+      listRows: async () => {
         throw new SourceError("broke");
       },
     });
@@ -791,7 +791,7 @@ describe("messages", () => {
     const rows = [{ ...TEST_ROWS[0], fee: 250000, levy: 0 }];
     const source = withSource(
       {
-        fetchSummary: async () => ({
+        getSummary: async () => ({
           count: 620000,
           totals: [
             { field: "levy", available: true, sum: 123456, rows: 1200 },
@@ -895,9 +895,9 @@ describe("the provider's page size", () => {
     const memory = createMemoryDataSource(TEST_GRID_DEF, TEST_ROWS);
     const source: DataSource = {
       ...memory,
-      fetchPage: async (query, limit, signal) => {
+      listRows: async (query, limit, signal) => {
         limits.push(limit);
-        return memory.fetchPage(query, limit, signal);
+        return memory.listRows(query, limit, signal);
       },
     };
     const value = createFixtureValue({ source });
@@ -915,11 +915,11 @@ describe("a refusal after rows were shown", () => {
     const source = createMemoryDataSource(TEST_GRID_DEF, rows);
     return {
       ...source,
-      fetchPage: async (query, limit, signal) => {
+      listRows: async (query, limit, signal) => {
         if (query.filters.some((filter) => filter.field === "note")) {
           throw new SourceError("no_note");
         }
-        return source.fetchPage(query, limit, signal);
+        return source.listRows(query, limit, signal);
       },
     };
   }
@@ -929,11 +929,11 @@ describe("a refusal after rows were shown", () => {
     const value = createFixtureValue({
       source: {
         ...memory,
-        fetchPage: async (query, _limit, signal) => {
+        listRows: async (query, _limit, signal) => {
           if (query.cursor) {
             throw new SourceError("no_note");
           }
-          return memory.fetchPage(query, 2, signal);
+          return memory.listRows(query, 2, signal);
         },
       },
     });
@@ -960,11 +960,11 @@ describe("a refusal after rows were shown", () => {
     const memory = createMemoryDataSource(TEST_GRID_DEF, TEST_ROWS);
     const source: DataSource = {
       ...memory,
-      fetchPage: async (query, limit, signal, want) => {
+      listRows: async (query, limit, signal, want) => {
         pages += 1;
-        return memory.fetchPage(query, limit, signal, want);
+        return memory.listRows(query, limit, signal, want);
       },
-      fetchLanes: async () => {
+      getLanes: async () => {
         throw new SourceError("no_note");
       },
     };
@@ -980,11 +980,11 @@ describe("a refusal after rows were shown", () => {
   });
 });
 
-describe("the layout switch's onLayoutChange", () => {
+describe("the layout switch's onDisplayChange", () => {
   const LAYOUTS = [
-    { layout: "table" as const, label: "Table" },
-    { layout: "list" as const, label: "List" },
-    { layout: "board" as const, label: "Board" },
+    { display: "table" as const, label: "Table" },
+    { display: "list" as const, label: "List" },
+    { display: "board" as const, label: "Board" },
   ];
 
   function runPick(fixture: GridFixture, layout: string) {
@@ -993,15 +993,15 @@ describe("the layout switch's onLayoutChange", () => {
     const control = renderShallow(
       <LayoutSwitch
         layouts={LAYOUTS}
-        onLayoutChange={(next) => calls.push(next)}
+        onDisplayChange={(next) => calls.push(next)}
       />,
       value,
     );
     (control.props.onValueChange as (next: string | null) => void)(layout);
-    return { calls, layout: value.state.query.getLayout() };
+    return { calls, layout: value.state.query.getDisplay() };
   }
 
-  test("picking a layout sets it and calls onLayoutChange once with it", () => {
+  test("picking a layout sets it and calls onDisplayChange once with it", () => {
     expect(runPick({}, "list")).toEqual({ calls: ["list"], layout: "list" });
   });
 
@@ -1024,15 +1024,15 @@ describe("the layout switch's onLayoutChange", () => {
     renderShallow(
       <LayoutSwitch
         layouts={LAYOUTS}
-        onLayoutChange={(next) => calls.push(next)}
+        onDisplayChange={(next) => calls.push(next)}
       />,
       value,
     );
     const { query } = value.state;
-    query.setLayout("board");
+    query.setDisplay("board");
     query.replace(query.getQuery(), "list");
-    value.actions.setLayout("table");
-    expect(query.getLayout()).toBe("table");
+    value.actions.setDisplay("table");
+    expect(query.getDisplay()).toBe("table");
     expect(calls).toEqual([]);
   });
 });

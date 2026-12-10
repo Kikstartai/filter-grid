@@ -32,7 +32,7 @@ import {
 } from "../provider/filter-grid-context.tsx";
 import {
   useEditMode,
-  useGridLayout,
+  useGridDisplay,
   useQueryState,
 } from "../provider/filter-grid-hooks.ts";
 import { DataGrid, type DataGridProps } from "../ui/data-grid.tsx";
@@ -69,10 +69,13 @@ const editing = createLazyModule<EditingModule>(
 
 function useEditAvailability(): EditAvailability {
   const { query } = useFilterGridState();
-  const layout = useGridLayout();
+  const layout = useGridDisplay();
   const editable = useEditable().length > 0;
   return useStoreValue(query.subscribe, () =>
-    resolveEditAvailability({ query: query.getQuery(), layout }, editable),
+    resolveEditAvailability(
+      { query: query.getQuery(), display: layout },
+      editable,
+    ),
   );
 }
 

@@ -34,6 +34,7 @@ The demo's [`/features`](https://query-grid.vercel.app/features) route walks thr
 - **Column sizing, moving and pinning.** Users resize, reorder, hide and pin columns. This is a per-visitor preference, never in the URL: it is kept in the browser and applied by an inline script before the first paint.
 - **Column menu.** Each header has a menu to sort, filter, group, pin or hide that column.
 - **Cell rendering and tooltips.** Values are formatted for the user's locale and show in full in a tooltip when cut off.
+- **Calculated columns.** A column can show arithmetic on other columns of the same row, written as an expression in the def. It is display-only.
 
 **Query: sorting, filtering, search and grouping**
 
@@ -229,7 +230,45 @@ The grid renders a small inline script that applies a saved layout before the fi
 
 **Refusals.** Any function may refuse by throwing a `SourceError(code, params)` or returning `{ code, params }`. The user sees the `errors.<code>` message where the result would have been, after the request; nothing is disabled in advance. Every sentence comes from core's `./messages` catalogue (English built in) or the provider's `messages`, which may override any key and add the application's own codes; `locale` and `currency` format every number, sum and date.
 
-**The URL.** Filters, search, sort, grouping, layout, Edit mode and the open row live in the URL, which the provider reads and writes itself, with no router dependency. A deliberate change is a history entry, so Back undoes it; a link shares the grid as it is. Pass the request's query string as `queryString` (and the first page as `initialPage`) and the server renders the same grid. Change the query only through the grid's actions, never by writing its URL keys.
+**Grid state.** The provider holds one `GridState`, `{ query, layout }`: the query is the filters, search, sort, grouping, display (table, list or board), Edit mode and the open row; the layout is the columns, the sidebar's open state and the row panel's width. `useGridState()` reads, sets and watches it. `initialState` seeds it, so the server and the hydrating client render the same grid, and `initialPage` gives the first page. Two adapters decide where it lives.
+
+**The URL.** The `url` adapter holds the query. By default it is the address bar, read and written on the History and Navigation APIs with no router dependency: a deliberate change is a history entry, so Back undoes it, and a link shares the grid as it is. On the server, turn the request's query string into the first state with core's `readGridQuery`. Change the query only through the grid's actions, never by writing its URL keys. A grid that must not touch the address bar passes its own `GridUrl`:
+
+```ts
+import type { GridUrl } from "@kikstart/filter-grid";
+
+function createMemoryUrl(initial = ""): GridUrl {
+  let current = initial;
+  const listeners = new Set<() => void>();
+  return {
+    read: () => current,
+    write: (query) => {
+      current = query;
+    },
+    subscribe: (onChange) => {
+      listeners.add(onChange);
+      return () => listeners.delete(onChange);
+    },
+  };
+}
+
+<FilterGridProvider
+  def={TASKS_GRID_DEF}
+  rows={rows}
+  url={createMemoryUrl()}
+  initialState={{ query: readGridQuery(TASKS_GRID_DEF, queryString) }}
+>
+```
+
+**Storage.** The `storage` adapter holds the layout and the saved views, never the query: `load()` returns them (or a promise of them) once, and `save()` is called on each change.
+
+**Browser storage (the default):** each grid includes a small script in the page's HTML, which the browser runs before anything appears on screen.
+
+- It turns the saved layout into CSS custom properties: column widths, order, visibility and pinning, the sidebar's state and the panel width.
+- It reads the view from the address bar, showing a placeholder instead of the wrong view and hiding Sort on a fixed-order board.
+- The grid's styles read those properties, so the page first appears in the visitor's layout and nothing moves.
+
+**Server storage:** the application reads the saved layout on the server and passes it to the grid, so the page's HTML already has it. The cost is that the page isn't static.
 
 ## Develop
 

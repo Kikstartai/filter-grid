@@ -10,8 +10,8 @@ import type { Filter } from "./query-state.ts";
 import { createMemoryDataSource } from "./memory-source.fixture.ts";
 
 import { TEST_GRID_DEF } from "./fields.fixture.ts";
-import { encodeView, toQueryString, type UrlValues } from "./url-state.ts";
-import { createUrlSync } from "./url-sync.ts";
+import { encodeStore, encodeView } from "./url-state.ts";
+import { createUrlSync, type GridUrl } from "./url-sync.ts";
 
 const DEF = TEST_GRID_DEF;
 
@@ -51,12 +51,14 @@ function createHarness(edit = false): Harness {
     replaces += 1;
     replace(...args);
   };
-  const sync = createUrlSync(store, (values: UrlValues, history) =>
-    written.push({
-      queryString: toQueryString(source.capabilities, values),
-      history,
-    }),
-  );
+  const address = encodeStore(store);
+  const sync = createUrlSync(store, {
+    read: () => address,
+    subscribe: () => () => undefined,
+    write: (queryString, history) => {
+      written.push({ queryString, history });
+    },
+  });
   sync.start();
   return { store, written, replaced: () => replaces, sync };
 }
@@ -138,7 +140,7 @@ describe("createUrlSync", () => {
     expect(written).toHaveLength(0);
   });
 
-  test("on the static provider, the given value is followed", () => {
+  test("a navigation to a given value is followed", () => {
     const { store, replaced, sync } = createHarness();
     sync.navigate("f.status.in=done");
     expect(replaced()).toBe(1);
@@ -179,5 +181,111 @@ describe("the open row in the URL", () => {
     const { store } = createHarness(true);
     store.setOpenRow("7");
     expect(store.getOpenRow()).toBe("7");
+  });
+});
+
+interface MemoryUrl extends GridUrl {
+  entries: string[];
+  at: number;
+  back: () => void;
+  set: (queryString: string) => void;
+}
+
+function createMemoryUrl(initial = ""): MemoryUrl {
+  const listeners = new Set<() => void>();
+  const url: MemoryUrl = {
+    entries: [initial],
+    at: 0,
+    read: () => url.entries[url.at],
+    write: (queryString, history) => {
+      if (history === "push") {
+        url.entries = [...url.entries.slice(0, url.at + 1), queryString];
+        url.at += 1;
+      } else {
+        url.entries[url.at] = queryString;
+      }
+    },
+    subscribe: (onChange) => {
+      listeners.add(onChange);
+      return () => listeners.delete(onChange);
+    },
+    back: () => {
+      url.at -= 1;
+      listeners.forEach((listener) => listener());
+    },
+    set: (queryString) => {
+      url.entries[url.at] = queryString;
+      listeners.forEach((listener) => listener());
+    },
+  };
+  return url;
+}
+
+describe("an in-memory url adapter", () => {
+  function connect(url: MemoryUrl) {
+    const source = createMemoryDataSource(DEF, []);
+    const store = createQueryStore(DEF, source.capabilities, defaultQuery(DEF));
+    const sync = createUrlSync(store, url);
+    sync.navigate(url.read());
+    sync.start();
+    url.subscribe(() => sync.navigate(url.read()));
+    return store;
+  }
+
+  test("a filter pushes an entry, a typing run replaces it, and Back lands on the entry before", () => {
+    const url = createMemoryUrl();
+    const store = connect(url);
+    store.dispatch(setStatus(["open"]));
+    expect(url.entries).toEqual(["", "f.status.in=open"]);
+    store.dispatch({ type: "setSearch", value: "acme" });
+    store.dispatch({ type: "setSearch", value: "acme co" });
+    expect(url.entries).toEqual([
+      "",
+      "f.status.in=open",
+      "f.status.in=open&q=acme+co",
+    ]);
+    url.back();
+    expect(store.getQuery().filters).toEqual([statusFilter(["open"])]);
+    expect(store.getQuery().search).toBeNull();
+  });
+
+  test("an initial query given to a grid whose address holds none of its keys is left out of the address until the next change", () => {
+    const url = createMemoryUrl();
+    const source = createMemoryDataSource(DEF, []);
+    const store = createQueryStore(DEF, source.capabilities, {
+      ...defaultQuery(DEF),
+      filters: [statusFilter(["open"])],
+    });
+    createUrlSync(store, url).start();
+    expect(url.entries).toEqual([""]);
+    store.dispatch({ type: "setSearch", value: "acme" });
+    expect(url.entries).toEqual(["", "f.status.in=open&q=acme"]);
+  });
+
+  test("Back to an address holding none of the grid's keys returns to the initial query it stands for", () => {
+    const url = createMemoryUrl();
+    const source = createMemoryDataSource(DEF, []);
+    const store = createQueryStore(DEF, source.capabilities, {
+      ...defaultQuery(DEF),
+      filters: [statusFilter(["open"])],
+    });
+    const sync = createUrlSync(store, url, encodeStore(store));
+    sync.navigate(url.read());
+    sync.start();
+    url.subscribe(() => sync.navigate(url.read()));
+    store.dispatch({ type: "setSearch", value: "acme" });
+    url.back();
+    expect(store.getQuery().filters).toEqual([statusFilter(["open"])]);
+    expect(store.getQuery().search).toBeNull();
+  });
+
+  test("a change made outside the grid enters the store and is not written back", () => {
+    const url = createMemoryUrl("f.status.in=done");
+    const store = connect(url);
+    expect(store.getQuery().filters).toEqual([statusFilter(["done"])]);
+    url.set("layout=board");
+    expect(store.getDisplay()).toBe("board");
+    expect(store.getQuery().filters).toEqual([]);
+    expect(url.entries).toEqual(["layout=board"]);
   });
 });

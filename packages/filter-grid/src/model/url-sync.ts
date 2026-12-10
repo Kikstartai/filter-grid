@@ -1,37 +1,33 @@
 import type { HistoryWrite, QueryStore } from "./query-store.ts";
 
-import {
-  encodeUrlState,
-  readUrlState,
-  toQueryString,
-  toStoreUrlValues,
-  type UrlValues,
-} from "./url-state.ts";
+import { encodeStore, encodeUrlState, readUrlState } from "./url-state.ts";
 
-export type UrlWriter = (values: UrlValues, history: HistoryWrite) => void;
+export interface GridUrl {
+  read: () => string;
+  write: (query: string, history: HistoryWrite) => void;
+  subscribe: (onChange: () => void) => () => void;
+}
 
 export interface UrlSync {
   start: () => () => void;
   navigate: (queryString: string) => boolean;
 }
 
+// An address holding none of the grid's keys stands for `emptyQuery`, so it means the same on load and on Back.
 export function createUrlSync(
   query: QueryStore,
-  write: UrlWriter,
-  prefix = "",
+  url: GridUrl,
+  emptyQuery = "",
 ): UrlSync {
-  const { def, capabilities, defaultLayout } = query;
-  const encode = (values: UrlValues) =>
-    toQueryString(capabilities, values, prefix);
-  let known = encode(toStoreUrlValues(query, prefix));
+  const { def, capabilities, defaultDisplay } = query;
+  let known = encodeStore(query);
   const flush = () => {
-    const values = toStoreUrlValues(query, prefix);
-    const target = encode(values);
+    const target = encodeStore(query);
     if (target === known) {
       return;
     }
     known = target;
-    write(values, query.getHistoryWrite());
+    url.write(target, query.getHistoryWrite());
   };
   return {
     start: () => {
@@ -39,18 +35,23 @@ export function createUrlSync(
       return query.subscribe(flush);
     },
     navigate: (next) => {
-      const state = readUrlState(def, capabilities, next, defaultLayout);
-      const target = encodeUrlState(def, capabilities, state, defaultLayout);
+      const state = readUrlState(
+        def,
+        capabilities,
+        next === "" ? emptyQuery : next,
+        defaultDisplay,
+      );
+      const target = encodeUrlState(def, capabilities, state, defaultDisplay);
       if (target === known) {
         return false;
       }
       known = target;
-      if (target === encode(toStoreUrlValues(query, prefix))) {
+      if (target === encodeStore(query)) {
         return false;
       }
       query.replace(
         state.query,
-        state.layout,
+        state.display,
         "replace",
         state.edit,
         state.row,

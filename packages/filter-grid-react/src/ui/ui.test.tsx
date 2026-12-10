@@ -1,11 +1,12 @@
+import { createStillUrl } from "./grid.fixture.tsx";
+import { readGridQuery, NO_STORAGE } from "@kikstart/filter-grid";
 import { describe, expect, test } from "bun:test";
 import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
-import { NO_PERSISTENCE } from "@kikstart/filter-grid";
 import { TEST_GRID_DEF, TEST_ROWS } from "./fields.fixture.ts";
 import { EditableDataGrid } from "../edit/editable-data-grid.tsx";
-import { StaticFilterGridProvider } from "../provider/filter-grid-provider.tsx";
+import { FilterGridProvider } from "../provider/filter-grid-provider.tsx";
 import { ColumnsMenu } from "./columns-menu.tsx";
 import { DataGrid } from "./data-grid.tsx";
 import { FilterBar } from "./filter-bar.tsx";
@@ -23,19 +24,21 @@ function render(
   queryString = "",
   filters: string[] = DEF.fields.map((field) => field.key),
 ): string {
+  const def = {
+    ...DEF,
+    filters: filters.map((field) => ({ field, shown: true })),
+  };
   return renderToStaticMarkup(
-    <StaticFilterGridProvider
-      def={{
-        ...DEF,
-        filters: filters.map((field) => ({ field, shown: true })),
-      }}
+    <FilterGridProvider
+      url={createStillUrl()}
+      storage={NO_STORAGE}
+      def={def}
       rows={TEST_ROWS}
       editable={["name"]}
-      queryString={queryString}
-      columnPersistence={NO_PERSISTENCE}
+      initialState={{ query: readGridQuery(def, queryString) }}
     >
       {element}
-    </StaticFilterGridProvider>,
+    </FilterGridProvider>,
   );
 }
 
@@ -163,15 +166,16 @@ describe("grouping, bound", () => {
 describe("the controls in Edit mode", () => {
   test("?edit on a grid with no editable fields opens no Edit mode and locks nothing", () => {
     const html = renderToStaticMarkup(
-      <StaticFilterGridProvider
+      <FilterGridProvider
+        url={createStillUrl()}
+        storage={NO_STORAGE}
         def={DEF}
         rows={TEST_ROWS}
-        queryString="f.status.in=open&edit=1"
-        columnPersistence={NO_PERSISTENCE}
+        initialState={{ query: readGridQuery(DEF, "f.status.in=open&edit=1") }}
       >
         <FilterPills />
         <EditableDataGrid />
-      </StaticFilterGridProvider>,
+      </FilterGridProvider>,
     );
     expect(html).not.toContain("Leave Edit mode to change this.");
     expect(html).not.toMatch(/<button[^>]*data-pill-remove[^>]*disabled/);

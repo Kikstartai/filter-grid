@@ -1,14 +1,12 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
 import { renderToString } from "react-dom/server";
 
-import type { BaseGridDef } from "@kikstart/filter-grid";
+import { NO_STORAGE, type BaseGridDef } from "@kikstart/filter-grid";
 
-import {
-  FilterGridProvider,
-  StaticFilterGridProvider,
-} from "../provider/filter-grid-provider.tsx";
+import { FilterGridProvider } from "../provider/filter-grid-provider.tsx";
 import { DataGrid } from "./data-grid.tsx";
 import { TEST_GRID_DEF, TEST_ROWS } from "./fields.fixture.ts";
+import { createStillUrl } from "./grid.fixture.tsx";
 import { warnMissingNonce } from "./layout-script.tsx";
 
 const HIDDEN_NOTE: BaseGridDef = {
@@ -18,80 +16,134 @@ const HIDDEN_NOTE: BaseGridDef = {
   ),
 };
 
-function renderGrid(nonce?: string): string {
-  return renderToString(
-    <StaticFilterGridProvider
-      def={HIDDEN_NOTE}
-      rows={TEST_ROWS}
-      queryString=""
-      nonce={nonce}
-    >
-      <DataGrid />
-    </StaticFilterGridProvider>,
-  );
-}
-
-describe("the server's grid HTML", () => {
-  test("runs the layout script before the grid, with the provider's nonce", () => {
-    const html = renderGrid("abc");
-    const script = html.indexOf('<script nonce="abc" data-filter-grid=');
-    expect(script).toBeGreaterThan(-1);
-    expect(script).toBeLessThan(html.indexOf('data-part="grid-header"'));
-  });
-});
-
 function readPlan(html: string) {
   const data = /data-filter-grid="([^"]*)"/.exec(html)?.[1] ?? "";
   return JSON.parse(data.replaceAll("&quot;", '"').replaceAll("&amp;", "&"));
 }
 
-const NO_STORE = {
-  load: () => Promise.resolve(null),
-  save: () => Promise.resolve(),
-};
-
-describe("the layout named in the address", () => {
-  test("the script reads the grid's own layout key, with its prefix and default, even with no saved layout part", () => {
+describe("the server's grid HTML", () => {
+  test("runs the layout script before the grid, with the provider's nonce", () => {
     const html = renderToString(
       <FilterGridProvider
-        def={TEST_GRID_DEF}
+        def={HIDDEN_NOTE}
         rows={TEST_ROWS}
-        urlPrefix="a"
-        defaultLayout="list"
-        columnPersistence={NO_STORE}
-        sidebarPersistence={NO_STORE}
-        rowPanelPersistence={NO_STORE}
+        url={createStillUrl()}
+        nonce="abc"
       >
         <DataGrid />
       </FilterGridProvider>,
     );
-    const plan = readPlan(html);
-    expect(plan.parts).toEqual([]);
-    expect(plan.url).toMatchObject({
-      layoutName: "a.layout",
-      defaultLayout: "list",
-      layouts: ["table", "list", "board"],
+    const script = html.indexOf('<script nonce="abc" data-filter-grid=');
+    expect(script).toBeGreaterThan(-1);
+    expect(script).toBeLessThan(html.indexOf('data-part="grid-header"'));
+  });
+
+  test("with the default storage the script reads every layout part, for the def's fields", () => {
+    const plan = readPlan(
+      renderToString(
+        <FilterGridProvider
+          def={HIDDEN_NOTE}
+          rows={TEST_ROWS}
+          url={createStillUrl()}
+        >
+          <DataGrid />
+        </FilterGridProvider>,
+      ),
+    );
+    expect(plan.id).toBe(HIDDEN_NOTE.id);
+    expect(plan.parts).toEqual(["columns", "sidebar", "row-panel"]);
+    expect(plan.fields).toContainEqual({
+      key: "note",
+      label: "Note",
+      hidden: true,
     });
   });
 
-  test("the layout the server rendered is the one the address is compared with", () => {
+  test("with the application's own storage the script reads no layout part, only the address", () => {
+    const plan = readPlan(
+      renderToString(
+        <FilterGridProvider
+          def={TEST_GRID_DEF}
+          rows={TEST_ROWS}
+          storage={NO_STORAGE}
+        >
+          <DataGrid />
+        </FilterGridProvider>,
+      ),
+    );
+    expect(plan.parts).toEqual([]);
+    expect(plan.url).toMatchObject({ displayName: "layout" });
+  });
+});
+
+describe("the view named in the address", () => {
+  test("the script reads the grid's own key, with its prefix and default", () => {
+    const plan = readPlan(
+      renderToString(
+        <FilterGridProvider
+          def={TEST_GRID_DEF}
+          rows={TEST_ROWS}
+          urlPrefix="a"
+          defaultDisplay="list"
+        >
+          <DataGrid />
+        </FilterGridProvider>,
+      ),
+    );
+    expect(plan.url).toMatchObject({
+      displayName: "a.layout",
+      defaultDisplay: "list",
+      displays: ["table", "list", "board"],
+    });
+  });
+
+  test("the view the server rendered is the one the address is compared with", () => {
     const html = renderToString(
       <FilterGridProvider
         def={TEST_GRID_DEF}
         rows={TEST_ROWS}
-        queryString="layout=list"
+        initialState={{ query: { display: "list" } }}
       >
         <DataGrid />
       </FilterGridProvider>,
     );
     expect(readPlan(html).url).toMatchObject({
-      defaultLayout: "table",
-      renderedLayout: "list",
+      defaultDisplay: "table",
+      renderedDisplay: "list",
+      emptyDisplay: "list",
     });
   });
 
-  test("a static grid's address is the application's, so its script reads none", () => {
-    expect(readPlan(renderGrid()).url).toBeNull();
+  test("a grid given its own url adapter reads no address", () => {
+    const plan = readPlan(
+      renderToString(
+        <FilterGridProvider
+          def={TEST_GRID_DEF}
+          rows={TEST_ROWS}
+          url={createStillUrl()}
+        >
+          <DataGrid />
+        </FilterGridProvider>,
+      ),
+    );
+    expect(plan.url).toBeNull();
+  });
+});
+
+describe("Sort before the first paint", () => {
+  function readFixed(def: BaseGridDef): boolean {
+    return readPlan(
+      renderToString(
+        <FilterGridProvider def={def} rows={TEST_ROWS}>
+          <DataGrid />
+        </FilterGridProvider>,
+      ),
+    ).url.fixedBoardOrder;
+  }
+
+  test("only a board in a fixed order tells the script to hide Sort", () => {
+    expect(readFixed(TEST_GRID_DEF)).toBe(false);
+    expect(readFixed({ ...TEST_GRID_DEF, reorderField: "rank" })).toBe(true);
   });
 });
 

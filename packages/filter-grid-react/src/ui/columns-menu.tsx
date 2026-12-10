@@ -20,7 +20,7 @@ import { useFilterGridMeta } from "../provider/filter-grid-context.tsx";
 import {
   useCapabilities,
   useColumns,
-  useGridLayout,
+  useGridDisplay,
 } from "../provider/filter-grid-hooks.ts";
 import { useOfferedFilters } from "./field-filter.tsx";
 import { ColumnsIcon, PinIcon } from "./icons.tsx";
@@ -93,7 +93,7 @@ function ColumnToggle({
 }
 
 export function ColumnsMenu() {
-  const layout = useGridLayout();
+  const layout = useGridDisplay();
   if (layout !== "table") {
     return null;
   }

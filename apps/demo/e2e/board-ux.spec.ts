@@ -29,7 +29,7 @@ const listClosed = (page: Page) =>
       elements.map((element) => (element as HTMLElement).dataset.column),
     );
 
-test("journey 2: a hard reload of a static page's board address never paints the table frame", async ({
+test("journey 2: a hard reload of a static page's fixed-order board address never paints the table frame or the Sort button", async ({
   page,
 }) => {
   await page.addInitScript(() => {
@@ -47,6 +47,9 @@ test("journey 2: a hard reload of a static page's board address never paints the
       const table = switcher?.querySelector('[data-layout="table"]');
       if (shown(switcher) && table?.getAttribute("aria-checked") === "true") {
         seen.push("table selected");
+      }
+      if (shown(document.querySelector("[data-part=sort-button]"))) {
+        seen.push("sort button");
       }
       const frame = getComputedStyle(document.documentElement)
         .getPropertyValue("--fg-tasks--frame")
@@ -70,6 +73,7 @@ test("journey 2: a hard reload of a static page's board address never paints the
   await expect(page.locator("[data-column]").first()).toBeVisible();
   await page.reload();
   await expect(page.locator("[data-card]").first()).toBeVisible();
+  await expect(sortButton(page)).toHaveCount(0);
   const seen = await page.evaluate(
     () => (window as unknown as { tableSeen: string[] }).tableSeen,
   );
@@ -83,6 +87,44 @@ test("journey 2: a hard reload of a static page's board address never paints the
   ).toBe("");
 });
 
+test("journey 2: a cold list address keeps the Sort button in every frame it shows the list", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const missing: string[] = [];
+    (window as unknown as { sortMissing: string[] }).sortMissing = missing;
+    const take = () => {
+      const list = document.querySelector("[data-part=list]");
+      const sort = document.querySelector("[data-part=sort-button]");
+      if (
+        list &&
+        list.getBoundingClientRect().width > 0 &&
+        (!sort || sort.getBoundingClientRect().width === 0)
+      ) {
+        missing.push("sort button");
+      }
+    };
+    new MutationObserver(take).observe(document, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+    });
+    const frame = () => {
+      take();
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  });
+  await open(page, "/memory?layout=list");
+  await page.reload();
+  await expect(sortButton(page)).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { sortMissing: string[] }).sortMissing,
+    ),
+  ).toEqual([]);
+});
+
 test("journey 2: the static HTML of a board address carries the script that reads the layout before the first paint", async ({
   request,
 }) => {
@@ -90,11 +132,13 @@ test("journey 2: the static HTML of a board address carries the script that read
   const script = html.indexOf("data-filter-grid=");
   expect(script).toBeGreaterThan(0);
   expect(script).toBeLessThan(html.indexOf('data-part="grid"'));
-  expect(html).toContain("&quot;layoutName&quot;:&quot;layout&quot;");
+  expect(html).toContain("&quot;displayName&quot;:&quot;layout&quot;");
+  expect(html).toContain("&quot;fixedBoardOrder&quot;:true");
   expect(html).toContain("listPendingVariables");
   expect(html).toMatch(/data-pending-layout[^>]*--fg-tasks--pending, none/);
   expect(html).toMatch(/data-part="grid"[^>]*--fg-tasks--frame, flex/);
   expect(html).toMatch(/data-part="layout-switch"[^>]*--fg-tasks--switch/);
+  expect(html).toMatch(/data-part="sort-button"[^>]*--fg-tasks--sort/);
 });
 
 test("journey 2: a page that renders from its address serves the board selected, with no table frame", async ({

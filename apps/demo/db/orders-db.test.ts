@@ -131,7 +131,7 @@ describe("the count", () => {
             request,
             signal,
           ),
-      }).fetchSummary(query, { count: true }, new AbortController().signal),
+      }).getSummary(query, { count: true }, new AbortController().signal),
     );
     expect(viaSql).toBe(exact);
     expect(viaApi).toBe(exact);
@@ -201,12 +201,12 @@ describe("the board's lane rows", () => {
       const readLanes = (source: DataSource, query: QueryState) =>
         Promise.all([
           source
-            .fetchLanes(query, lanes, 20, {}, signal)
+            .getLanes(query, lanes, 20, {}, signal)
             .then((answer) => answer.lanes),
           Promise.all(
             lanes.map(async (lane) => ({
               lane,
-              ...(await source.fetchPage(
+              ...(await source.listRows(
                 {
                   ...query,
                   filters: [
@@ -335,7 +335,7 @@ describe("the plain migrations", () => {
           request,
           signal,
         ),
-    }).fetchPage(query, 50, new AbortController().signal);
+    }).listRows(query, 50, new AbortController().signal);
     expect(viaApi.rows.map((row) => row.id)).toContain(order.id);
   });
 });

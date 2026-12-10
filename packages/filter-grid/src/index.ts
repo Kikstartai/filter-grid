@@ -15,7 +15,7 @@ export {
   createSourceGridStores,
   type GridActions,
   type GridMeta,
-  type GridState,
+  type GridStoreState,
   type GridStores,
   type GridStoresOptions,
   type SourceGridStoresOptions,
@@ -131,6 +131,7 @@ export {
   toZoneStart,
 } from "./model/time-zone.ts";
 export { validateGridDef } from "./model/grid-def-validate.ts";
+export { getFieldValue } from "./model/field-value.ts";
 export {
   DEFAULT_MAX_VALUES,
   FIELD_RENDERS,
@@ -157,11 +158,13 @@ export {
   listTotalFields,
   getReorderField,
   listReadFields,
+  isCalculatedField,
   listPanelSections,
   getSortField,
   isManualOrderField,
   resolveMaxValues,
   type BaseFieldDef,
+  type CalculatedFieldDef,
   type FieldLookup,
   type FieldOption,
   type FieldRender,
@@ -315,7 +318,10 @@ export {
   type UnavailableReason,
   validateUserQuery,
 } from "./model/query-actions.ts";
-export { toLiteralQuery } from "./model/literal-filters.ts";
+export {
+  listUserCapabilities,
+  toLiteralQuery,
+} from "./model/literal-filters.ts";
 export { withLiteralFilters } from "./model/literal-source.ts";
 export {
   applyScope,
@@ -338,8 +344,8 @@ export {
   type ColumnState,
   type SavedView,
   type ViewNameProblem,
-  type ViewPersistence,
   type ViewSnapshot,
+  type ViewSnapshotReader,
 } from "./model/saved-views.ts";
 export {
   encodePresetView,
@@ -355,14 +361,15 @@ export {
 } from "./model/preset-views.ts";
 export {
   createQueryStore,
-  GRID_LAYOUTS,
+  EDIT_DISPLAY,
+  GRID_DISPLAYS,
   normalizeEdit,
-  normalizeLayout,
+  normalizeDisplay,
   normalizeQuery,
   resolveEditAvailability,
   type EditAvailability,
   type EditModeState,
-  type GridLayout,
+  type GridDisplay,
   type HistoryWrite,
   type QueryCompletion,
   type QueryStore,
@@ -576,24 +583,21 @@ export {
   encodeUrlState,
   encodeView,
   encodeViewState,
-  getLayoutUrlName,
+  getDisplayUrlName,
+  getEditUrlParam,
   listUrlNames,
   normalizeQueryString,
   readUrlState,
   replaceUrlValues,
+  toPrefixedValues,
   toQueryString,
   toStoreUrlValues,
   toUrlValues,
   type UrlState,
   type UrlValues,
 } from "./model/url-state.ts";
+export { createUrlSync, type GridUrl, type UrlSync } from "./model/url-sync.ts";
 export {
-  createUrlSync,
-  type UrlSync,
-  type UrlWriter,
-} from "./model/url-sync.ts";
-export {
-  type BrowserUrl,
   createBrowserUrl,
   REPLACE_THROTTLE_MS,
   type UrlWindow,
@@ -607,17 +611,16 @@ export {
   COLUMN_MAX_WIDTH,
   COLUMN_MIN_WIDTH,
   estimateHeaderWidth,
-  type ColumnPersistence,
   type ColumnStore,
   type ColumnUpdate,
   createColumnStore,
-  createLocalStoragePersistence,
   defaultColumns,
   type GridColumn,
+  type LayoutField,
   layoutColumns,
-  type LocalStoragePersistence,
-  NO_PERSISTENCE,
+  listEstimatedFloors,
   normalizeColumns,
+  resolveSavedColumns,
   patchColumn,
   reorderColumns,
   type ResizeSession,
@@ -627,27 +630,54 @@ export {
 export {
   PERSISTED_LAYOUT,
   PERSISTED_LAYOUT_SCRIPT,
-  type LayoutField,
+  type ColumnVariable,
+  type GridVariable,
   type LayoutPart,
   type LayoutPlan,
   type LayoutUrl,
   type LayoutVariables,
-  type ColumnVariable,
-  type GridVariable,
 } from "./model/persisted-layout.ts";
 export {
+  applyGridLayout,
+  createGridStateHandle,
+  normalizeGridLayout,
+  normalizeGridState,
+  readGridQuery,
+  readStoreLayout,
+  resolveGridLayout,
+  resolveUrlState,
+  toUrlState,
+  toViewSnapshot,
+  type GridLayout,
+  type GridQuery,
+  type GridState,
+  type GridStateHandle,
+  type GridStatePatch,
+  type GridStateStores,
+} from "./model/grid-state.ts";
+export {
+  createLocalGridStorage,
+  createStorageSync,
+  NO_STORAGE,
+  type GridStorage,
+  type StorageStores,
+  type StorageSync,
+  type StoredGrid,
+} from "./model/grid-storage.ts";
+export {
   createPanelStore,
-  type PanelPersistence,
+  normalizeSidebarOpen,
   type PanelStore,
 } from "./model/panel-state.ts";
 export {
   createRowPanelStore,
+  DEFAULT_ROW_PANEL_SIZE,
+  normalizeRowPanelSize,
   resolveRowPanelWidth,
   ROW_PANEL_MAX_SHARE,
   ROW_PANEL_MIN_WIDTH,
   ROW_PANEL_WIDE_WIDTH,
   ROW_PANEL_WIDTH,
-  type RowPanelPersistence,
   type RowPanelSize,
   type RowPanelState,
   type RowPanelStore,

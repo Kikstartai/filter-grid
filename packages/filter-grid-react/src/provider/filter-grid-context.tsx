@@ -5,11 +5,11 @@ import { createContext, use } from "react";
 import type {
   GridActions,
   GridMeta,
-  GridState,
+  GridStoreState,
   GridStores,
 } from "@kikstart/filter-grid";
 
-export type FilterGridState = GridState;
+export type FilterGridState = GridStoreState;
 
 export type FilterGridActions = GridActions;
 

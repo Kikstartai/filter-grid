@@ -68,7 +68,7 @@ export function createSummaryStores(
         query,
         want,
         epoch,
-        answer: source.fetchSummary(query, want, new AbortController().signal),
+        answer: source.getSummary(query, want, new AbortController().signal),
       };
     }
     return (await (last as SummaryRead).answer)[part];

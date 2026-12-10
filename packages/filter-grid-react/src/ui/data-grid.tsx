@@ -57,6 +57,8 @@ import {
   type RowMove,
   type SortDirection,
   type BaseFieldDef,
+  getFieldValue,
+  isCalculatedField,
 } from "@kikstart/filter-grid";
 import { formatCell, type Format } from "@kikstart/filter-grid/messages";
 
@@ -258,7 +260,7 @@ interface GridTotalsRowProps {
   totals: TotalCell[];
 }
 
-interface GridLayout {
+interface GridDisplay {
   columns: Column[];
   totalWidth: number | string;
   pinEnd: number | string;
@@ -300,7 +302,7 @@ interface DataGridContextValue {
   openRowId: string | null;
   switchOrder: (row: GridRow) => void;
   update: (change: ColumnUpdate) => void;
-  layout: GridLayout;
+  layout: GridDisplay;
   setScroller: (element: HTMLDivElement | null) => void;
 }
 
@@ -502,7 +504,7 @@ interface CellContentProps extends RowCellProps {
 }
 
 function CellContent({ column, row, opens }: CellContentProps) {
-  const value = row[column.field.key] ?? null;
+  const value = getFieldValue(column.field, row);
   if (!opens) {
     return (
       <FieldCell
@@ -586,17 +588,18 @@ function RowCells(props: RowCellsProps) {
   );
 }
 
-// Only a drafted cell or the application's own cell needs the row with drafts laid over it; every other cell keeps the loaded row, so its drawing is reused.
+// Only a drafted cell, the application's own cell or a calculated cell needs the row with drafts laid over it; every other cell keeps the loaded row, so its drawing is reused.
 function resolveCellRow(
   column: Column,
   row: GridRow,
   edit: EditRowView | null,
   cellEdit: EditCellView | null,
 ): GridRow {
-  if (!edit || (!cellEdit?.mark && !column.cell)) {
-    return row;
-  }
-  return edit.row;
+  const drafted =
+    Boolean(cellEdit?.mark) ||
+    column.cell !== null ||
+    isCalculatedField(column.field);
+  return edit && drafted ? edit.row : row;
 }
 
 interface CellListProps extends RowCellsProps {
@@ -672,7 +675,7 @@ interface GridRowPartProps {
   index: number;
   start: number;
   row: GridRow;
-  layout: GridLayout;
+  layout: GridDisplay;
 }
 
 interface MeasuredRow {
@@ -852,10 +855,10 @@ interface GroupRowProps {
   item: number;
   start: number;
   group: GridGroup;
-  layout: GridLayout;
+  layout: GridDisplay;
 }
 
-function rowStyle(start: number, layout: GridLayout) {
+function rowStyle(start: number, layout: GridDisplay) {
   return {
     position: "absolute" as const,
     top: 0,
@@ -1350,7 +1353,7 @@ function GridFrame({ children, rail, keepRow, ...given }: GridFrameProps) {
   const lead =
     SELECT_COLUMN_WIDTH + (props.rowNumbers ? ROW_NUMBER_COLUMN_WIDTH : 0);
   const trail = props.rowActions ? ACTIONS_COLUMN_WIDTH : 0;
-  const layout: GridLayout = {
+  const layout: GridDisplay = {
     columns,
     totalWidth: resolveColumnsEnd(
       lead + groupWidth + trail,
@@ -1597,7 +1600,7 @@ function formatRowLabel(
     return props.rowLabel(row);
   }
   return first
-    ? formatValue(first, row[first.key] ?? null, view)
+    ? formatValue(first, getFieldValue(first, row), view)
     : readRowKey({ key: props.keyField }, row);
 }
 

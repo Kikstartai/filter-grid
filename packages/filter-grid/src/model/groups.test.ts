@@ -242,11 +242,11 @@ describe("the group store", () => {
   test("the headers load once, and a collapsed group loads no rows", async () => {
     const pages: QueryState[] = [];
     const source = createTestSource(CAPABILITIES, {
-      fetchGroups: async () => ({
+      listGroups: async () => ({
         groups: [header("done", 4), header("open", 8)],
         truncated: false,
       }),
-      fetchPage: async (query) => {
+      listRows: async (query) => {
         pages.push(query);
         return {
           rows: ROWS.filter((row) =>
@@ -317,7 +317,7 @@ describe("the group store", () => {
 
   test("a failed header load is an error with its code", async () => {
     const source = createTestSource(CAPABILITIES, {
-      fetchGroups: async () => {
+      listGroups: async () => {
         throw new Error("down");
       },
     });
@@ -341,11 +341,11 @@ describe("the group store", () => {
       allows: (query: QueryState) => query.group.length > 0,
     };
     const source = createTestSource(headersOnly, {
-      fetchGroups: async () => ({
+      listGroups: async () => ({
         groups: [header("nowhere", 1)],
         truncated: false,
       }),
-      fetchPage: async () => {
+      listRows: async () => {
         pages += 1;
         return { rows: [], nextCursor: null };
       },
@@ -369,7 +369,7 @@ describe("the group store", () => {
   test("the header load stops with its last reader and starts again for the next", async () => {
     const signals: AbortSignal[] = [];
     const source = createTestSource(CAPABILITIES, {
-      fetchGroups: (_query, given) => {
+      listGroups: (_query, given) => {
         signals.push(given);
         return new Promise((resolve) =>
           setTimeout(
@@ -408,12 +408,12 @@ describe("the blank group", () => {
       { id: "b", status: "open", name: "B", note: "x" },
     ];
     const source = createMemoryDataSource(TEST_DEF, rows);
-    const byName = await source.fetchGroups(
+    const byName = await source.listGroups(
       { ...BASE, group: ["name"] },
       signal,
     );
     expect(byName.groups.map((group) => group.value)).toEqual(["B"]);
-    const byNote = await source.fetchGroups(
+    const byNote = await source.listGroups(
       { ...BASE, group: ["note"] },
       signal,
     );
@@ -431,14 +431,14 @@ describe("the blank group", () => {
     ];
     const source = createMemoryDataSource(TEST_DEF, rows);
     const query: QueryState = { ...BASE, group: ["note"] };
-    const { groups } = await source.fetchGroups(query, signal);
+    const { groups } = await source.listGroups(query, signal);
     const blank = groups.find((group) => group.value === BLANK_GROUP);
     expect(groups.map((group) => group.value).sort()).toEqual([
       BLANK_GROUP,
       "x",
     ]);
     expect(blank?.count).toBe(2);
-    const page = await source.fetchPage(
+    const page = await source.listRows(
       getGroupQuery(TEST_DEF, query, [BLANK_GROUP]),
       10,
       signal,
@@ -478,7 +478,7 @@ describe("the main row store and a group change", () => {
   test("setting or clearing the group does not reload the rows", async () => {
     let pages = 0;
     const source = createTestSource(CAPABILITIES, {
-      fetchPage: async () => {
+      listRows: async () => {
         pages += 1;
         return { rows: ROWS.slice(0, 2), nextCursor: null };
       },

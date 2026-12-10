@@ -16,13 +16,8 @@ import { useDataApi } from "@/lib/data-api-browser";
 
 import { exportOrders } from "./orders-export";
 import { ORDER_MESSAGES } from "./orders-messages";
-import {
-  ORDERS_GRID_DEF,
-  ORDERS_LANES,
-  ORDERS_LOOKUPS,
-  ORDERS_MOVE_FUNCTION,
-  ORDERS_RELATION,
-} from "./orders-grid-def";
+import { ORDERS_GRID_DEF } from "./orders-grid-def";
+import { ORDERS_LANES, ORDERS_LOOKUPS } from "./orders-tables";
 
 const ORDERS_LOCALE = "en-ZA";
 
@@ -38,11 +33,11 @@ export function OrdersQueryProvider({
   const dataApi = useDataApi();
   const server: GridFunctions = {
     getRows: (request, signal) =>
-      dataApiRows(dataApi, ORDERS_RELATION, ORDERS_GRID_DEF, request, signal),
+      dataApiRows(dataApi, "orders_grid", ORDERS_GRID_DEF, request, signal),
     getLanes: (request, signal) =>
       dataApiLanes(
         dataApi,
-        ORDERS_RELATION,
+        "orders_grid",
         ORDERS_GRID_DEF,
         ORDERS_LANES,
         request,
@@ -51,7 +46,7 @@ export function OrdersQueryProvider({
     getOptions: (field, search, signal) =>
       dataApiOptions(
         dataApi,
-        ORDERS_RELATION,
+        "orders_grid",
         ORDERS_GRID_DEF,
         ORDERS_LOOKUPS,
         field,
@@ -59,12 +54,12 @@ export function OrdersQueryProvider({
         signal,
       ),
     getRow: (key, signal) =>
-      dataApiRow(dataApi, ORDERS_RELATION, ORDERS_GRID_DEF, key, signal),
+      dataApiRow(dataApi, "orders_grid", ORDERS_GRID_DEF, key, signal),
     export: exportOrders,
     changeLane: (writes) =>
-      dataApiMoveRows(dataApi, ORDERS_MOVE_FUNCTION, ORDERS_GRID_DEF, writes),
+      dataApiMoveRows(dataApi, "move_orders", ORDERS_GRID_DEF, writes),
     reorderRow: (writes) =>
-      dataApiMoveRows(dataApi, ORDERS_MOVE_FUNCTION, ORDERS_GRID_DEF, writes),
+      dataApiMoveRows(dataApi, "move_orders", ORDERS_GRID_DEF, writes),
   };
   return (
     <FilterGridProvider

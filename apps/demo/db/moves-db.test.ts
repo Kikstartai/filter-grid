@@ -25,17 +25,14 @@ import {
   type SqlQuery,
 } from "../src/lib/grid-sql";
 
-import {
-  ORDERS_GRID_DEF,
-  ORDERS_MOVE_FUNCTION,
-  ORDERS_TRANSITIONS,
-} from "../src/core/orders/orders-grid-def";
+import { ORDERS_GRID_DEF } from "../src/core/orders/orders-grid-def";
 import { ORDERS_SERVER_DEF } from "../src/core/orders/orders-server-def";
 import { createDataApiClient } from "../src/lib/data-api";
 import { signAnonymousToken } from "../src/lib/data-api-token";
+import { ORDERS_TRANSITIONS } from "../src/core/orders/orders-tables";
 
 const SLOW = 60_000;
-const TABLE = ORDERS_SERVER_DEF.relation;
+const TABLE = ORDERS_SERVER_DEF.table;
 const TOP = 120;
 const UNKNOWN = "00000000-0000-7000-8000-000000000000";
 const MANUAL = {
@@ -508,12 +505,7 @@ describe("the orders' move function writes the list core planned", () => {
       for (const writes of lists) {
         byApi.push(
           await readApiRefusal(() =>
-            dataApiMoveRows(
-              dataApi,
-              ORDERS_MOVE_FUNCTION,
-              ORDERS_GRID_DEF,
-              writes,
-            ),
+            dataApiMoveRows(dataApi, "move_orders", ORDERS_GRID_DEF, writes),
           ),
         );
       }

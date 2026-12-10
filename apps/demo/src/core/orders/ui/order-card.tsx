@@ -11,7 +11,6 @@ import {
 } from "@/lib/demo-card";
 
 import { OrderStatus } from "../orders-cells";
-import { ORDERS_LANE_FIELD } from "../orders-grid-def";
 
 export function OrderCard({ row, title }: GridCardProps) {
   return (
@@ -22,7 +21,7 @@ export function OrderCard({ row, title }: GridCardProps) {
         </span>
         <CardFlag field="priority" row={row} when="high" />
         <span className="demo-card-pill">
-          <OrderStatus value={row[ORDERS_LANE_FIELD] ?? null} />
+          <OrderStatus value={row["status_code"] ?? null} />
         </span>
       </div>
       <div className="demo-card-main">

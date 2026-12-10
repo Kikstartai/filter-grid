@@ -9,7 +9,7 @@ import type { SqlGridDef } from "./sql-def";
 
 const CUSTOMERS_DEF: SqlGridDef = offerAll({
   id: "customers",
-  relation: "customers",
+  table: "customers",
   key: "customer_no",
   defaultSort: [{ field: "rank", direction: "asc" }],
   fields: [
@@ -47,7 +47,7 @@ describe("a grid keyed on customer_no", () => {
       { customer_no: "c-3", rank: 3 },
     ];
     const { execute } = recordingExecutor(rows);
-    const page = await sqlRows(execute, CUSTOMERS_DEF.relation, CUSTOMERS_DEF, {
+    const page = await sqlRows(execute, CUSTOMERS_DEF.table, CUSTOMERS_DEF, {
       ...BASE,
       limit: 2,
       want: {},

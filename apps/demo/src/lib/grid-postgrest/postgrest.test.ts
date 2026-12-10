@@ -43,7 +43,7 @@ function where(def: BaseGridDef, asked: QueryState): string | null {
 }
 
 interface Call {
-  relation: string;
+  table: string;
   select?: string;
   options?: unknown;
   or?: string;
@@ -113,10 +113,10 @@ function createFakeClient(
     return self;
   };
   const client: PostgrestClient = {
-    from: (relation) => ({
+    from: (table) => ({
       select: (select, options) => {
         const call: Call = {
-          relation,
+          table,
           select,
           options,
           order: [],
@@ -126,7 +126,7 @@ function createFakeClient(
         return builder(call);
       },
       update: (values) => {
-        const call: Call = { relation, update: values, order: [], filters: [] };
+        const call: Call = { table, update: values, order: [], filters: [] };
         calls.push(call);
         return builder(call);
       },
@@ -251,7 +251,7 @@ describe("the source", () => {
     });
   });
 
-  test("lane rows are one read of the lane relation, each lane embedding its own filtered, ordered page one row past the limit", async () => {
+  test("lane rows are one read of the lane table, each lane embedding its own filtered, ordered page one row past the limit", async () => {
     const { client, calls } = createFakeClient(() => ({
       data: [
         { lane: "open", rows: [{ id: 8 }, { id: 5 }] },
@@ -263,7 +263,7 @@ describe("the source", () => {
       client,
       TABLE,
       LANED,
-      { relation: "statuses", value: "code" },
+      { table: "statuses", value: "code" },
       {
         ...query({
           filters: [
@@ -289,7 +289,7 @@ describe("the source", () => {
       false,
     ]);
     expect(calls).toHaveLength(1);
-    expect(calls[0].relation).toBe("statuses");
+    expect(calls[0].table).toBe("statuses");
     expect(calls[0].select).toStartWith("lane:code,rows:conformance_rows(id,");
     expect(calls[0].or).toBe('code.in.("open","paid","shipped")');
     expect(calls[0].embedded).toEqual({
@@ -422,7 +422,7 @@ describe("the source", () => {
       error: null,
     }));
     const lookups = {
-      name: { relation: "people", value: "pid", label: "full_name" },
+      name: { table: "people", value: "pid", label: "full_name" },
     };
     expect(
       await dataApiOptions(
@@ -460,8 +460,8 @@ describe("the source", () => {
       ["pid", true],
     ];
     expect(
-      calls.map(({ relation, select, or, order, limit }) => ({
-        relation,
+      calls.map(({ table, select, or, order, limit }) => ({
+        table,
         select,
         or,
         order,
@@ -469,21 +469,21 @@ describe("the source", () => {
       })),
     ).toEqual([
       {
-        relation: "people",
+        table: "people",
         select: "value:pid,label:full_name",
         or: `and(${present},full_name.ilike."*ac\\\\%*")`,
         order,
         limit: 20,
       },
       {
-        relation: "people",
+        table: "people",
         select: "value:pid,label:full_name",
         or: `and(${present},pid.in.("c1","c2"))`,
         order,
         limit: 2,
       },
       {
-        relation: "people",
+        table: "people",
         select: "value:pid,label:full_name",
         or: `and(${present})`,
         order,
@@ -503,7 +503,7 @@ describe("the source", () => {
     ).rejects.toMatchObject({ code: "unsupported_character" });
   });
 
-  test("with no lookup a field's options are its distinct values from the grid relation, and declared options never reach it", async () => {
+  test("with no lookup a field's options are its distinct values from the grid table, and declared options never reach it", async () => {
     const { client, calls } = createFakeClient(() => ({
       data: [{ value: "x", count: 2 }],
       error: null,
@@ -520,7 +520,7 @@ describe("the source", () => {
       ),
     ).toEqual([{ value: "x", label: "x" }]);
     expect(calls[0]).toMatchObject({
-      relation: "conformance_rows",
+      table: "conformance_rows",
       select: "value:note,count()",
       or: 'and(note.not.is.null,note.neq."",note.ilike."*xy*")',
       order: [["note", true]],

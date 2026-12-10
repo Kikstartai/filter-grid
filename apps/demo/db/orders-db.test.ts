@@ -20,12 +20,7 @@ import {
   dataApiRows,
 } from "../src/lib/grid-postgrest";
 
-import {
-  ORDERS_GRID_DEF,
-  ORDERS_LANE_FIELD,
-  ORDERS_LANES,
-  ORDERS_RELATION,
-} from "../src/core/orders/orders-grid-def";
+import { ORDERS_GRID_DEF } from "../src/core/orders/orders-grid-def";
 import { ORDERS_SERVER_DEF } from "../src/core/orders/orders-server-def";
 import { createDataApiClient } from "../src/lib/data-api";
 import { signAnonymousToken } from "../src/lib/data-api-token";
@@ -42,6 +37,7 @@ import { callGrid } from "./grid-call";
 import { toCount, toGroupLevel, toRowsPage, toTotals } from "./rows-answer";
 import { createPgExecutor } from "../src/lib/pg";
 import { createDemoPool } from "../src/lib/pg-executor";
+import { ORDERS_LANES } from "../src/core/orders/orders-tables";
 
 const OPEN: SqlGridDef = { ...ORDERS_SERVER_DEF };
 const BASE = defaultQuery(ORDERS_SERVER_DEF);
@@ -93,7 +89,7 @@ describe("the count", () => {
     const query: QueryState = {
       ...BASE,
       filters: [
-        anyOf(ORDERS_LANE_FIELD, "refunded"),
+        anyOf("status_code", "refunded"),
         { field: "shipped_at", op: "blank" },
       ],
     };
@@ -102,7 +98,7 @@ describe("the count", () => {
     );
     expect(exact).toBeGreaterThan(10_000);
     const viaSql = toCount(
-      await sqlRows(execute, sqlDef.relation, sqlDef, {
+      await sqlRows(execute, sqlDef.table, sqlDef, {
         ...query,
         limit: 0,
         want: { count: true },
@@ -113,13 +109,13 @@ describe("the count", () => {
     const viaApi = toCount(
       await createGridSource(apiDef, {
         getRows: (request, signal) =>
-          dataApiRows(dataApi, ORDERS_RELATION, apiDef, request, signal),
+          dataApiRows(dataApi, "orders_grid", apiDef, request, signal),
         getRow: (key, signal) =>
-          dataApiRow(dataApi, ORDERS_RELATION, apiDef, key, signal),
+          dataApiRow(dataApi, "orders_grid", apiDef, key, signal),
         getOptions: (field, search, signal) =>
           dataApiOptions(
             dataApi,
-            ORDERS_RELATION,
+            "orders_grid",
             apiDef,
             {},
             field,
@@ -129,7 +125,7 @@ describe("the count", () => {
         getLanes: (request, signal) =>
           dataApiLanes(
             dataApi,
-            ORDERS_RELATION,
+            "orders_grid",
             apiDef,
             ORDERS_LANES,
             request,
@@ -148,7 +144,7 @@ describe("the board's lane rows", () => {
     { ...BASE, sort: [{ field: "rank", direction: "asc" }] },
     {
       ...BASE,
-      filters: [anyOf("region", "gauteng"), anyOf(ORDERS_LANE_FIELD, "paid")],
+      filters: [anyOf("region", "gauteng"), anyOf("status_code", "paid")],
       sort: [{ field: "shipped_at", direction: "desc" }],
     },
     {
@@ -166,33 +162,25 @@ describe("the board's lane rows", () => {
       const apiDef = { ...ORDERS_GRID_DEF, sorts };
       const sql = createGridSource(sqlDef, {
         getRows: (request, signal) =>
-          sqlRows(execute, sqlDef.relation, sqlDef, request, signal),
+          sqlRows(execute, sqlDef.table, sqlDef, request, signal),
         getRow: (key, signal) =>
-          sqlRow(execute, sqlDef.relation, sqlDef, key, signal),
+          sqlRow(execute, sqlDef.table, sqlDef, key, signal),
         getLanes: (request, signal) =>
-          sqlLanes(execute, sqlDef.relation, sqlDef, {}, request, signal),
+          sqlLanes(execute, sqlDef.table, sqlDef, {}, request, signal),
         getOptions: (field, search, signal) =>
-          sqlOptions(
-            execute,
-            sqlDef.relation,
-            sqlDef,
-            {},
-            field,
-            search,
-            signal,
-          ),
+          sqlOptions(execute, sqlDef.table, sqlDef, {}, field, search, signal),
       });
       const { token } = await signAnonymousToken();
       const dataApi = createDataApiClient(token);
       const api = createGridSource(apiDef, {
         getRows: (request, signal) =>
-          dataApiRows(dataApi, ORDERS_RELATION, apiDef, request, signal),
+          dataApiRows(dataApi, "orders_grid", apiDef, request, signal),
         getRow: (key, signal) =>
-          dataApiRow(dataApi, ORDERS_RELATION, apiDef, key, signal),
+          dataApiRow(dataApi, "orders_grid", apiDef, key, signal),
         getOptions: (field, search, signal) =>
           dataApiOptions(
             dataApi,
-            ORDERS_RELATION,
+            "orders_grid",
             apiDef,
             {},
             field,
@@ -202,7 +190,7 @@ describe("the board's lane rows", () => {
         getLanes: (request, signal) =>
           dataApiLanes(
             dataApi,
-            ORDERS_RELATION,
+            "orders_grid",
             apiDef,
             ORDERS_LANES,
             request,
@@ -223,9 +211,9 @@ describe("the board's lane rows", () => {
                   ...query,
                   filters: [
                     ...query.filters.filter(
-                      (filter) => filter.field !== ORDERS_LANE_FIELD,
+                      (filter) => filter.field !== "status_code",
                     ),
-                    anyOf(ORDERS_LANE_FIELD, lane),
+                    anyOf("status_code", lane),
                   ],
                 },
                 20,
@@ -258,7 +246,7 @@ describe("the board's lane rows", () => {
     calls.length = 0;
     await sqlLanes(
       execute,
-      OPEN.relation,
+      OPEN.table,
       OPEN,
       {},
       { ...queries[0], lanes, limit: 51, want: {} },
@@ -280,7 +268,7 @@ describe("the plain migrations", () => {
     for (const search of ["zanele mokoena", "zanele 1042"]) {
       calls.length = 0;
       toCount(
-        await sqlRows(execute, OPEN.relation, OPEN, {
+        await sqlRows(execute, OPEN.table, OPEN, {
           ...BASE,
           search,
           limit: 0,
@@ -314,7 +302,7 @@ describe("the plain migrations", () => {
     const [order] = rows;
     const query: QueryState = { ...BASE, search: order.order_number };
     const viaSql = toRowsPage(
-      await sqlRows(execute, OPEN.relation, OPEN, {
+      await sqlRows(execute, OPEN.table, OPEN, {
         ...query,
         limit: 50,
         want: {},
@@ -325,13 +313,13 @@ describe("the plain migrations", () => {
     const dataApi = createDataApiClient(token);
     const viaApi = await createGridSource(ORDERS_GRID_DEF, {
       getRows: (request, signal) =>
-        dataApiRows(dataApi, ORDERS_RELATION, ORDERS_GRID_DEF, request, signal),
+        dataApiRows(dataApi, "orders_grid", ORDERS_GRID_DEF, request, signal),
       getRow: (key, signal) =>
-        dataApiRow(dataApi, ORDERS_RELATION, ORDERS_GRID_DEF, key, signal),
+        dataApiRow(dataApi, "orders_grid", ORDERS_GRID_DEF, key, signal),
       getOptions: (field, search, signal) =>
         dataApiOptions(
           dataApi,
-          ORDERS_RELATION,
+          "orders_grid",
           ORDERS_GRID_DEF,
           {},
           field,
@@ -341,7 +329,7 @@ describe("the plain migrations", () => {
       getLanes: (request, signal) =>
         dataApiLanes(
           dataApi,
-          ORDERS_RELATION,
+          "orders_grid",
           ORDERS_GRID_DEF,
           ORDERS_LANES,
           request,
@@ -370,12 +358,11 @@ describe("reads the demo route answers", () => {
             sort: [{ field, direction }],
           };
           const whole = toRowsPage(
-            await sqlRows(
-              execute,
-              ORDERS_SERVER_DEF.relation,
-              ORDERS_SERVER_DEF,
-              { ...query, limit: 150, want: {} },
-            ),
+            await sqlRows(execute, ORDERS_SERVER_DEF.table, ORDERS_SERVER_DEF, {
+              ...query,
+              limit: 150,
+              want: {},
+            }),
           );
           const paged: string[] = [];
           let cursor: string | null = null;
@@ -383,7 +370,7 @@ describe("reads the demo route answers", () => {
             const result = toRowsPage(
               await sqlRows(
                 execute,
-                ORDERS_SERVER_DEF.relation,
+                ORDERS_SERVER_DEF.table,
                 ORDERS_SERVER_DEF,
                 { ...query, cursor, limit: 50, want: {} },
               ),
@@ -410,7 +397,7 @@ describe("reads the demo route answers", () => {
         filters: [anyOf("status_code", "paid")],
       };
       const page = toRowsPage(
-        await sqlRows(execute, ORDERS_SERVER_DEF.relation, ORDERS_SERVER_DEF, {
+        await sqlRows(execute, ORDERS_SERVER_DEF.table, ORDERS_SERVER_DEF, {
           ...query,
           limit: 50,
           want: {},
@@ -420,7 +407,7 @@ describe("reads the demo route answers", () => {
       expect(page.rows.every((row) => row.status_code === "paid")).toBe(true);
       expect(stamps).toEqual([...stamps].sort().reverse());
       const count = toCount(
-        await sqlRows(execute, ORDERS_SERVER_DEF.relation, ORDERS_SERVER_DEF, {
+        await sqlRows(execute, ORDERS_SERVER_DEF.table, ORDERS_SERVER_DEF, {
           ...query,
           limit: 0,
           want: { count: true },
@@ -443,7 +430,7 @@ describe("reads the demo route answers", () => {
         sort: [{ field: "total", direction: "desc" }],
       };
       const page = toRowsPage(
-        await sqlRows(execute, ORDERS_SERVER_DEF.relation, ORDERS_SERVER_DEF, {
+        await sqlRows(execute, ORDERS_SERVER_DEF.table, ORDERS_SERVER_DEF, {
           ...query,
           limit: 20,
           want: {},
@@ -508,7 +495,7 @@ describe("summaries run live", () => {
         ],
       };
       const count = toCount(
-        await sqlRows(execute, OPEN.relation, OPEN, {
+        await sqlRows(execute, OPEN.table, OPEN, {
           ...query,
           limit: 0,
           want: { count: true },
@@ -518,7 +505,7 @@ describe("summaries run live", () => {
         await countSql("channel = 'phone' OR note IS NOT NULL"),
       );
       const page = toRowsPage(
-        await sqlRows(execute, OPEN.relation, OPEN, {
+        await sqlRows(execute, OPEN.table, OPEN, {
           ...query,
           limit: 30,
           want: {},
@@ -534,7 +521,7 @@ describe("summaries run live", () => {
         sort: [{ field: "total", direction: "asc" }],
       };
       const exact = toCount(
-        await sqlRows(execute, OPEN.relation, OPEN, {
+        await sqlRows(execute, OPEN.table, OPEN, {
           ...searched,
           limit: 0,
           want: { count: true },
@@ -557,7 +544,7 @@ describe("summaries run live", () => {
         filters: [anyOf("channel", "phone")],
       };
       const totals = toTotals(
-        await sqlRows(execute, OPEN.relation, OPEN, {
+        await sqlRows(execute, OPEN.table, OPEN, {
           ...query,
           limit: 0,
           want: { totals: true },
@@ -597,7 +584,7 @@ describe("summaries run live", () => {
         group: ["status_code", "channel"],
       };
       const grouped = toGroupLevel(
-        await sqlRows(execute, OPEN.relation, OPEN, {
+        await sqlRows(execute, OPEN.table, OPEN, {
           ...query,
           limit: 0,
           want: {},
@@ -613,7 +600,7 @@ describe("summaries run live", () => {
       const pairs: (string | number)[][] = [];
       for (const group of grouped.groups) {
         const children = toGroupLevel(
-          await sqlRows(execute, OPEN.relation, OPEN, {
+          await sqlRows(execute, OPEN.table, OPEN, {
             ...getGroupQuery(OPEN, query, [group.value]),
             group: ["channel"],
             limit: 0,
@@ -635,7 +622,7 @@ describe("summaries run live", () => {
         live.rows.map((row) => [row.status, row.channel, row.count]).sort(),
       );
       const byAssignee = toGroupLevel(
-        await sqlRows(execute, OPEN.relation, OPEN, {
+        await sqlRows(execute, OPEN.table, OPEN, {
           ...BASE,
           filters: [anyOf("status_code", "failed")],
           group: ["assignee"],
@@ -670,12 +657,12 @@ describe("summaries run live", () => {
         const [fromApi, fromSql] = await Promise.all([
           dataApiRows(
             dataApi,
-            ORDERS_RELATION,
+            "orders_grid",
             ORDERS_GRID_DEF,
             { ...query, limit: 0, want: {} },
             new AbortController().signal,
           ).then(toGroupLevel),
-          sqlRows(execute, OPEN.relation, OPEN, {
+          sqlRows(execute, OPEN.table, OPEN, {
             ...query,
             limit: 0,
             want: {},

@@ -43,7 +43,7 @@ const TAGS = ["red", "green", "blue", "amber"];
 
 const DEF: SqlGridDef = offerAll({
   id: "operator-files",
-  relation: TABLE,
+  table: TABLE,
   defaultSort: [{ field: "created_at", direction: "desc" }],
   totalFields: ["size"],
   searchFields: ["name"],
@@ -604,14 +604,14 @@ describe("a composite order on the orders table", () => {
   test("pages in order by keyset at any table size, with one statement a page", async () => {
     calls.length = 0;
     const first = toRowsPage(
-      await sqlRows(execute, ORDERS_SERVER_DEF.relation, ORDERS_SERVER_DEF, {
+      await sqlRows(execute, ORDERS_SERVER_DEF.table, ORDERS_SERVER_DEF, {
         ...composite,
         limit: 200,
         want: {},
       }),
     );
     const second = toRowsPage(
-      await sqlRows(execute, ORDERS_SERVER_DEF.relation, ORDERS_SERVER_DEF, {
+      await sqlRows(execute, ORDERS_SERVER_DEF.table, ORDERS_SERVER_DEF, {
         ...composite,
         cursor: first.nextCursor,
         limit: 200,
@@ -642,7 +642,7 @@ describe("the text index on the orders table", () => {
     };
     calls.length = 0;
     const first = toRowsPage(
-      await sqlRows(execute, ORDERS_SERVER_DEF.relation, ORDERS_SERVER_DEF, {
+      await sqlRows(execute, ORDERS_SERVER_DEF.table, ORDERS_SERVER_DEF, {
         ...query,
         limit: 50,
         want: {},
@@ -656,7 +656,7 @@ describe("the text index on the orders table", () => {
     const stamps = first.rows.map((row) => String(row.created_at));
     expect(stamps).toEqual([...stamps].sort().reverse());
     const second = toRowsPage(
-      await sqlRows(execute, ORDERS_SERVER_DEF.relation, ORDERS_SERVER_DEF, {
+      await sqlRows(execute, ORDERS_SERVER_DEF.table, ORDERS_SERVER_DEF, {
         ...query,
         cursor: first.nextCursor,
         limit: 50,
@@ -674,7 +674,7 @@ describe("the text index on the orders table", () => {
     ]) {
       const query: QueryState = { ...base, filters: [filter] };
       const page = toRowsPage(
-        await sqlRows(execute, ORDERS_SERVER_DEF.relation, ORDERS_SERVER_DEF, {
+        await sqlRows(execute, ORDERS_SERVER_DEF.table, ORDERS_SERVER_DEF, {
           ...query,
           limit: 20,
           want: {},
@@ -694,7 +694,7 @@ describe("the text index on the orders table", () => {
 
   test("an open upper bound on the sort, as a day's rewrite sends it, leaves the bound's own row out", async () => {
     const first = toRowsPage(
-      await sqlRows(execute, ORDERS_SERVER_DEF.relation, ORDERS_SERVER_DEF, {
+      await sqlRows(execute, ORDERS_SERVER_DEF.table, ORDERS_SERVER_DEF, {
         ...base,
         limit: 3,
         want: {},
@@ -702,7 +702,7 @@ describe("the text index on the orders table", () => {
     );
     const edge = String(first.rows[1].created_at);
     const open = toRowsPage(
-      await sqlRows(execute, ORDERS_SERVER_DEF.relation, ORDERS_SERVER_DEF, {
+      await sqlRows(execute, ORDERS_SERVER_DEF.table, ORDERS_SERVER_DEF, {
         ...base,
         filters: [
           {
@@ -718,7 +718,7 @@ describe("the text index on the orders table", () => {
       }),
     );
     const closed = toRowsPage(
-      await sqlRows(execute, ORDERS_SERVER_DEF.relation, ORDERS_SERVER_DEF, {
+      await sqlRows(execute, ORDERS_SERVER_DEF.table, ORDERS_SERVER_DEF, {
         ...base,
         filters: [one("created_at", "lte", edge)],
         limit: 3,

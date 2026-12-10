@@ -22,7 +22,7 @@ const GHOST = "018f4b5e-0000-7000-8000-0000000000ff";
 
 const PROBE: SqlGridDef = offerAll({
   id: "edit-probe",
-  relation: TABLE,
+  table: TABLE,
   defaultSort: [{ field: "seen_at", direction: "desc" }],
   fields: [
     { key: "id", label: "ID", type: "id" },
@@ -54,7 +54,7 @@ const execute: SqlExecutor = async <T extends object>(sql: SqlQuery) => {
 };
 
 async function save(edits: CellEdit[]) {
-  const result = await sqlSaveEdits(execute, PROBE.relation, PROBE, edits, {
+  const result = await sqlSaveEdits(execute, PROBE.table, PROBE, edits, {
     fields: PROBE.fields.map((field) => field.key),
   });
   return {
@@ -231,7 +231,7 @@ describe("the edit statement on Postgres", () => {
     expect(plan).toContain("LockRows");
     expect(plan).toMatch(/Sort Key: t\.id|Index Scan using .*_pkey/);
     const { rows: locks } = await client.query<{ mode: string }>(
-      `SELECT mode FROM pg_locks WHERE pid = pg_backend_pid() AND relation = '${TABLE}'::regclass`,
+      `SELECT mode FROM pg_locks WHERE pid = pg_backend_pid() AND table = '${TABLE}'::regclass`,
     );
     expect(locks.map((lock) => lock.mode)).toContain("RowShareLock");
   });

@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { PostgrestClient } from "@supabase/postgrest-js";
 
-import { ORDERS_RELATION } from "../src/core/orders/orders-grid-def";
 import { readDataApiUrl } from "../src/lib/data-api";
 import { signAnonymousToken } from "../src/lib/data-api-token";
 
@@ -19,7 +18,7 @@ describe("the Data API as the anonymous role", () => {
       });
       const started = Date.now();
       const response = await client
-        .from(ORDERS_RELATION)
+        .from("orders_grid")
         .select("count()")
         .filter("note", "imatch", SLOW_PATTERN);
       expect(response.error?.code).toBe("57014");

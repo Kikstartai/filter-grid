@@ -181,7 +181,7 @@ function printMoveStatement(
   into: string,
 ): string {
   const { def, key, rank, lane } = columns;
-  const table = quoteName(def.relation);
+  const table = quoteName(def.table);
   const keyColumn = identifier(key.key);
   const rankColumn = rank === null ? null : identifier(rank);
   const laneColumn = lane === null ? null : identifier(lane.key);
@@ -268,7 +268,7 @@ export function readMoveResult(result: MoveResultRow | undefined): GridRow[] {
   return result?.rows ?? [];
 }
 
-// The same statement as a database function for a source that can only call one, such as PostgREST: it raises a refusal as its code with the params as JSON in the detail, and answers the changed rows of the relation it returns.
+// The same statement as a database function for a source that can only call one, such as PostgREST: it raises a refusal as its code with the params as JSON in the detail, and answers the changed rows of the table it returns.
 export function printMoveFunctionSql(
   def: SqlGridDef,
   options: WriteFunctionOptions,
@@ -304,7 +304,7 @@ ${printGrants(name, options.roles)}`;
 
 export function buildTransitionsSql(transitions: SqlTransitions): SqlQuery {
   return {
-    text: `SELECT x.${identifier(transitions.from)}::text AS "from", x.${identifier(transitions.to)}::text AS "to" FROM ${quoteName(transitions.relation)} x`,
+    text: `SELECT x.${identifier(transitions.from)}::text AS "from", x.${identifier(transitions.to)}::text AS "to" FROM ${quoteName(transitions.table)} x`,
     values: [],
   };
 }

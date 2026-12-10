@@ -282,7 +282,7 @@ const LITERALS = new Set([
   "'YYYY-MM-DD'",
 ]);
 
-const NAMES = new Set([`"${TEST_DEF.relation}"`]);
+const NAMES = new Set([`"${TEST_DEF.table}"`]);
 
 const WORDS = new Set([
   ...TEST_DEF.fields.map((field) => field.key),

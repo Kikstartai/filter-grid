@@ -42,7 +42,7 @@ async function exportOrdersCsv(
   const fields = listExportFields(ORDERS_SERVER_DEF, columns);
   const page = await sqlRows(
     execute,
-    ORDERS_SERVER_DEF.relation,
+    ORDERS_SERVER_DEF.table,
     ORDERS_GRID_DEF,
     { ...query, group: [], cursor: null, limit: ORDERS_EXPORT_LIMIT, want: {} },
     signal,

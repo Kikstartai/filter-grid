@@ -2,11 +2,10 @@ import { expect } from "@playwright/test";
 import type { GridRow, PageResult } from "@kikstart/filter-grid";
 
 import { callGrid } from "../db/grid-call";
-import { ORDERS_RELATION } from "../src/core/orders/orders-grid-def";
 import { ORDERS_SERVER_DEF } from "../src/core/orders/orders-server-def";
 import { getSqlExecutor } from "../src/lib/pg-executor";
 
-export const ORDERS_ROWS_PATH = `${new URL(process.env.NEXT_PUBLIC_FILTER_GRID_DATA_API_URL ?? "http://data.api/rest/v1").pathname}/${ORDERS_RELATION}`;
+export const ORDERS_ROWS_PATH = `${new URL(process.env.NEXT_PUBLIC_FILTER_GRID_DATA_API_URL ?? "http://data.api/rest/v1").pathname}/${"orders_grid"}`;
 
 // The browser reads the orders from the Data API; a test checks it against the SQL source on the same table, on a pool with a longer timeout.
 async function call(path: string): Promise<unknown> {

@@ -55,7 +55,7 @@ export interface PostgrestQueryBuilder {
 }
 
 export interface PostgrestClient {
-  from(relation: string): PostgrestQueryBuilder;
+  from(table: string): PostgrestQueryBuilder;
   rpc(
     fn: string,
     args?: Record<string, unknown>,
@@ -115,16 +115,16 @@ export function applyClauses<T>(
   return builder;
 }
 
-// One read: the relation, its select, then its where, order and limit, and the same for an embedded relation.
+// One read: the table, its select, then its where, order and limit, and the same for an embedded table.
 export async function runRead<T>(
   dataApi: PostgrestClient,
-  relation: string,
+  table: string,
   read: PostgrestRead,
   signal: AbortSignal,
   count?: PostgrestCount,
 ): Promise<PostgrestResponse<T>> {
   let q = dataApi
-    .from(column(read.relation ?? relation))
+    .from(column(read.table ?? table))
     .select(read.select, count ? { count, head: true } : undefined)
     .abortSignal(signal);
   q = applyClauses(q, read);

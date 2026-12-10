@@ -90,7 +90,7 @@ export type OptionColumn = "label" | "value";
 // Option rows are ordered by label, then value, each as text in text order.
 export const OPTION_ORDER: OptionColumn[] = ["label", "value"];
 
-// An option row's columns are value and label, read off the field and its label column (or a lookup relation's), and where and order name only those.
+// An option row's columns are value and label, read off the field and its label column (or a lookup table's), and where and order name only those.
 export interface OptionsQuery {
   field: string;
   label: string;

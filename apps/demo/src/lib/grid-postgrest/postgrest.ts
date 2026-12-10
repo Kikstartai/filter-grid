@@ -43,7 +43,7 @@ export interface PostgrestEmbed {
 }
 
 export interface PostgrestRead {
-  relation?: string;
+  table?: string;
   select: string;
   where: string | null;
   order: PostgrestOrder[];
@@ -52,7 +52,7 @@ export interface PostgrestRead {
 }
 
 export interface PostgrestLanes {
-  relation: string;
+  table: string;
   value: string;
 }
 
@@ -231,18 +231,18 @@ export function printRowsRead(
 
 const LANE_ROWS = "rows";
 
-// PostgREST limits rows per parent only in an embedded resource, so every lane's page is one read of the lane relation, each lane embedding its own ordered page of the grid relation through the lane column's foreign key.
+// PostgREST limits rows per parent only in an embedded resource, so every lane's page is one read of the lane table, each lane embedding its own ordered page of the grid table through the lane column's foreign key.
 export function printLaneRowsRead(
   def: BaseGridDef,
   laneRows: LaneRowsQuery,
   lanes: PostgrestLanes,
-  relation: string,
+  table: string,
 ): PostgrestRead {
   const rows = printRowsRead(def, { ...laneRows, after: null });
   const value = column(lanes.value);
   return {
-    relation: lanes.relation,
-    select: `lane:${value},${LANE_ROWS}:${column(relation)}(${rows.select})`,
+    table: lanes.table,
+    select: `lane:${value},${LANE_ROWS}:${column(table)}(${rows.select})`,
     where: `${value}.in.${list(laneRows.lanes)}`,
     order: [],
     limit: null,
@@ -379,12 +379,12 @@ export function printBlankGroupRead(
 }
 
 export interface PostgrestLookup {
-  relation: string;
+  table: string;
   value: string;
   label: string;
 }
 
-// PostgREST cannot order by a min() label, so a field labelled by another column reads its options from a lookup relation with one row per value.
+// PostgREST cannot order by a min() label, so a field labelled by another column reads its options from a lookup table with one row per value.
 export function printOptionsRead(
   def: BaseGridDef,
   options: OptionsQuery,
@@ -399,7 +399,7 @@ export function printOptionsRead(
   };
   const columns = [...new Set(options.order.map((name) => names[name]))];
   return {
-    relation: lookup?.relation,
+    table: lookup?.table,
     select:
       lookup === null
         ? `value:${names.value},count()`

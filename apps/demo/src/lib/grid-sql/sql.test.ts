@@ -119,7 +119,7 @@ describe("counts and totals", () => {
   test("a grid without totals answers none and reads nothing", async () => {
     const { execute, sent } = recordingExecutor([]);
     const bare = { ...TEST_DEF, totalFields: undefined };
-    const answer = await sqlRows(execute, TEST_DEF.relation, bare, {
+    const answer = await sqlRows(execute, TEST_DEF.table, bare, {
       ...BASE,
       limit: 0,
       want: { totals: true },

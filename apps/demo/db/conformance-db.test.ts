@@ -46,7 +46,7 @@ import {
   listTransitionInserts,
 } from "./conformance-rows";
 
-const RELATION = "fg_conformance";
+const TABLE = "fg_conformance";
 const TRANSITIONS = "fg_conformance_transitions";
 const GROUP_RELATION = "fg_conformance_groups";
 const MOVE_FUNCTION = "fg_conformance_move";
@@ -54,11 +54,11 @@ const EDIT_FUNCTION = "fg_conformance_edit";
 
 const DEF: SqlGridDef = {
   ...CONFORMANCE_DEF,
-  relation: RELATION,
+  table: TABLE,
 };
 
 const TRANSITION_COLUMNS = {
-  relation: TRANSITIONS,
+  table: TRANSITIONS,
   from: "from_status",
   to: "to_status",
 };
@@ -118,7 +118,7 @@ beforeAll(async () => {
   pool.options.idleTimeoutMillis = 0;
   execute = createPgExecutor(pool);
   await execute({
-    text: `CREATE TEMPORARY TABLE ${RELATION} (${CONFORMANCE_COLUMNS.join(", ")})`,
+    text: `CREATE TEMPORARY TABLE ${TABLE} (${CONFORMANCE_COLUMNS.join(", ")})`,
     values: [],
   });
   await execute({
@@ -130,14 +130,14 @@ beforeAll(async () => {
     values: [],
   });
   for (const insert of [
-    ...listConformanceInserts(RELATION),
+    ...listConformanceInserts(TABLE),
     ...listTransitionInserts(TRANSITIONS),
     buildConformanceGroupInsert(GROUP_RELATION),
   ]) {
     await execute(insert);
   }
   const written = {
-    returns: RELATION,
+    returns: TABLE,
     schema: "pg_temp",
     transitions: TRANSITION_COLUMNS,
     roles: [],
@@ -154,24 +154,24 @@ beforeAll(async () => {
   );
   const functions: GridFunctions = {
     getRows: (request, signal) =>
-      sqlRows(execute, RELATION, CONFORMANCE_DEF, request, signal),
+      sqlRows(execute, TABLE, CONFORMANCE_DEF, request, signal),
     getRow: (key, signal) =>
-      sqlRow(execute, RELATION, CONFORMANCE_DEF, key, signal),
+      sqlRow(execute, TABLE, CONFORMANCE_DEF, key, signal),
     getLanes: (request, signal) =>
-      sqlLanes(execute, RELATION, CONFORMANCE_DEF, LANES, request, signal),
+      sqlLanes(execute, TABLE, CONFORMANCE_DEF, LANES, request, signal),
     getOptions: (field, search, signal) =>
-      sqlOptions(execute, RELATION, CONFORMANCE_DEF, {}, field, search, signal),
+      sqlOptions(execute, TABLE, CONFORMANCE_DEF, {}, field, search, signal),
     saveEdits: (edits) =>
-      sqlSaveEdits(execute, RELATION, CONFORMANCE_DEF, edits, {
+      sqlSaveEdits(execute, TABLE, CONFORMANCE_DEF, edits, {
         fields: CONFORMANCE_EDITABLE,
         transitions: TRANSITION_COLUMNS,
       }),
     changeLane: (writes) =>
-      sqlMoveRows(execute, RELATION, CONFORMANCE_DEF, writes, {
+      sqlMoveRows(execute, TABLE, CONFORMANCE_DEF, writes, {
         transitions: TRANSITION_COLUMNS,
       }),
     reorderRow: (writes) =>
-      sqlMoveRows(execute, RELATION, CONFORMANCE_DEF, writes, {
+      sqlMoveRows(execute, TABLE, CONFORMANCE_DEF, writes, {
         transitions: TRANSITION_COLUMNS,
       }),
   };
@@ -194,7 +194,7 @@ beforeAll(async () => {
   );
   const groupDef: SqlGridDef = {
     ...CONFORMANCE_GROUP_DEF,
-    relation: GROUP_RELATION,
+    table: GROUP_RELATION,
   };
   grouped = createGridSource(groupDef, {
     getRows: (request, signal) =>

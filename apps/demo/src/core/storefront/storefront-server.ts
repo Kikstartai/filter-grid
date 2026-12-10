@@ -21,7 +21,6 @@ import { executeReaderSql } from "@/lib/pg-executor";
 import {
   STOREFRONT_GRID_DEF,
   STOREFRONT_PAGE_SIZE,
-  STOREFRONT_RELATION,
 } from "./storefront-grid-def";
 
 const STOREFRONT_CAPABILITIES = listGridCapabilities(STOREFRONT_GRID_DEF);
@@ -73,7 +72,7 @@ export async function readFirstStorefrontPage(
   return toStorefrontPage(
     await sqlRows(
       executeReaderSql,
-      STOREFRONT_RELATION,
+      "catalog_products",
       STOREFRONT_GRID_DEF,
       toRowsRequest(query),
     ),

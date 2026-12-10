@@ -91,7 +91,7 @@ function toBucket(key: BucketKey, sums: string[], row: AggregateRow): Bucket {
 }
 
 export interface DataApiTransitions {
-  relation: string;
+  table: string;
   from: string;
   to: string;
 }
@@ -311,7 +311,7 @@ async function readTransitions(
 ): Promise<[string, string][]> {
   const response = await runRead<GridRow[]>(
     dataApi,
-    transitions.relation,
+    transitions.table,
     {
       select: `${column(transitions.from)},${column(transitions.to)}`,
       where: null,
@@ -326,7 +326,7 @@ async function readTransitions(
   ]);
 }
 
-// Every lane's first page is one read with the grid embedded under the lane relation; the counts and the transitions, when asked, are read beside it.
+// Every lane's first page is one read with the grid embedded under the lane table; the counts and the transitions, when asked, are read beside it.
 export async function dataApiLanes(
   dataApi: PostgrestClient,
   table: string,

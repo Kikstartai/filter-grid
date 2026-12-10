@@ -10,7 +10,7 @@ describe("orders grid def", () => {
       ORDERS_GRID_DEF,
     );
     expect("table" in ORDERS_GRID_DEF).toBe(false);
-    expect("relation" in ORDERS_GRID_DEF).toBe(false);
+    expect("table" in ORDERS_GRID_DEF).toBe(false);
   });
 
   test("every filter entry names a field of the grid", () => {

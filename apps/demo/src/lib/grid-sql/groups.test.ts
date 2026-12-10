@@ -15,7 +15,7 @@ import { buildGroupSql } from "./sql";
 import type { SqlGridDef } from "./sql-def";
 
 const BASE = defaultQuery(TEST_DEF);
-const TABLE = TEST_DEF.relation;
+const TABLE = TEST_DEF.table;
 
 function toGroupLevel(answer: RowsAnswer): GroupLevel {
   if (!("groups" in answer)) {

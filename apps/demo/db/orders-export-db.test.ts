@@ -84,7 +84,7 @@ describe("GET /api/orders/export", () => {
     };
     const held = await sqlRows(
       execute,
-      ORDERS_SERVER_DEF.relation,
+      ORDERS_SERVER_DEF.table,
       ORDERS_SERVER_DEF,
       { ...wider, limit: 1000, want: {} },
       signal,

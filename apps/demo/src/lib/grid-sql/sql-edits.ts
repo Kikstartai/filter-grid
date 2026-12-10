@@ -364,7 +364,7 @@ function printEditStatement(
   into: string,
 ): string {
   const { def, key, fields, editable } = columns;
-  const table = quoteName(def.relation);
+  const table = quoteName(def.table);
   const keyColumn = identifier(key.key);
   const refusal = printRefusal(columns);
   const cell = printCellFailure(columns);

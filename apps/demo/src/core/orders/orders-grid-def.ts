@@ -12,10 +12,6 @@ import {
   type WeightedOption,
 } from "./orders-reference";
 
-export const ORDERS_RELATION = "orders_grid";
-export const ORDERS_LANE_FIELD = "status_code";
-export const ORDERS_MOVE_FUNCTION = "move_orders";
-export const ORDERS_EDIT_FUNCTION = "edit_orders";
 export const ORDERS_EDITABLE_FIELDS = [
   "status_code",
   "priority",
@@ -23,27 +19,13 @@ export const ORDERS_EDITABLE_FIELDS = [
   "item_count",
   "note",
 ];
-export const ORDERS_TRANSITIONS = {
-  relation: "order_status_transitions",
-  from: "from_code",
-  to: "to_code",
-};
-export const ORDERS_LANES = {
-  relation: "order_statuses",
-  value: "code",
-  transitions: ORDERS_TRANSITIONS,
-};
-export const ORDERS_LOOKUPS = {
-  customer_id: { relation: "order_customers", value: "value", label: "label" },
-  assignee: { relation: "order_assignees", value: "value", label: "label" },
-};
 
 function toOptions(options: WeightedOption[]): FieldOption[] {
   return options.map(({ value, label }) => ({ value, label }));
 }
 
 export const ORDER_STATUS_FIELD: BaseFieldDef = {
-  key: ORDERS_LANE_FIELD,
+  key: "status_code",
   label: "Status",
   type: "enum",
   options: toOptions(ORDER_STATUSES),
@@ -178,7 +160,7 @@ export const ORDERS_GRID_DEF = {
   fields: ORDER_FIELDS,
   sorts: ["created_at", "total", "item_count"],
   groups: [
-    ORDERS_LANE_FIELD,
+    "status_code",
     "region",
     "channel",
     "priority",
@@ -186,7 +168,7 @@ export const ORDERS_GRID_DEF = {
     "customer_id",
   ],
   filters: [
-    ORDERS_LANE_FIELD,
+    "status_code",
     { field: "customer_id", label: "Customer", control: "combobox" },
     "region",
     "channel",
@@ -211,7 +193,7 @@ export const ORDERS_GRID_DEF = {
   ],
   defaultSort: [{ field: "created_at", direction: "desc" }],
   yearStart: 3,
-  laneField: ORDERS_LANE_FIELD,
+  laneField: "status_code",
   reorderField: "rank",
   totalFields: ["total", "item_count"],
   searchFields: ["customer_name", "order_number"],
@@ -231,7 +213,7 @@ export const ORDERS_GRID_DEF = {
   panel: [
     {
       fields: [
-        ORDERS_LANE_FIELD,
+        "status_code",
         "created_at",
         "total",
         "item_count",

@@ -27,9 +27,9 @@ import {
   listConformanceInserts,
 } from "./conformance-rows";
 
-const RELATION = "conformance_rows";
+const TABLE = "conformance_rows";
 const GROUP_RELATION = "conformance_group_rows";
-const LANE_COUNTS_ONLY = { relation: "", value: "" };
+const LANE_COUNTS_ONLY = { table: "", value: "" };
 
 let pool: Pool;
 let source: DataSource;
@@ -57,13 +57,13 @@ beforeAll(async () => {
     CONFORMANCE_DEF,
     {
       getRows: (request, signal) =>
-        dataApiRows(dataApi, RELATION, CONFORMANCE_DEF, request, signal),
+        dataApiRows(dataApi, TABLE, CONFORMANCE_DEF, request, signal),
       getRow: (key, signal) =>
-        dataApiRow(dataApi, RELATION, CONFORMANCE_DEF, key, signal),
+        dataApiRow(dataApi, TABLE, CONFORMANCE_DEF, key, signal),
       getOptions: (field, search, signal) =>
         dataApiOptions(
           dataApi,
-          RELATION,
+          TABLE,
           CONFORMANCE_DEF,
           {},
           field,
@@ -73,7 +73,7 @@ beforeAll(async () => {
       getLanes: (request, signal) =>
         dataApiLanes(
           dataApi,
-          RELATION,
+          TABLE,
           CONFORMANCE_DEF,
           LANE_COUNTS_ONLY,
           request,
@@ -117,7 +117,7 @@ afterAll(async () => {
   await pool.end();
 });
 
-// A move or a save through PostgREST is the application's function, so the write cases run through the functions the SQL package prints in conformance-db.test.ts and on the orders' move function in moves-db.test.ts, and the anonymous role writes nothing here; lane rows embed the grid under a lane relation, which the conformance rows have none of, so they run on the orders in orders-db.test.ts.
+// A move or a save through PostgREST is the application's function, so the write cases run through the functions the SQL package prints in conformance-db.test.ts and on the orders' move function in moves-db.test.ts, and the anonymous role writes nothing here; lane rows embed the grid under a lane table, which the conformance rows have none of, so they run on the orders in orders-db.test.ts.
 describe("the PostgREST source conforms through the Data API", () => {
   for (const item of CONFORMANCE_CASES.filter(
     (item) => !isWriteCase(item) && item.laneRows === undefined,

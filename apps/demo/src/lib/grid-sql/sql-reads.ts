@@ -68,7 +68,7 @@ interface GroupRow extends SummedRow {
 }
 
 export function toSqlDef(table: string, def: BaseGridDef): SqlGridDef {
-  return { ...def, relation: table };
+  return { ...def, table };
 }
 
 export async function runSql<T extends object>(

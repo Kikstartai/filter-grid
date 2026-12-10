@@ -1,13 +1,8 @@
 import { printEditFunctionSql, printMoveFunctionSql } from "@/lib/grid-sql";
 
-import {
-  ORDERS_EDIT_FUNCTION,
-  ORDERS_EDITABLE_FIELDS,
-  ORDERS_MOVE_FUNCTION,
-  ORDERS_RELATION,
-  ORDERS_TRANSITIONS,
-} from "./orders-grid-def";
+import { ORDERS_EDITABLE_FIELDS } from "./orders-grid-def";
 import { ORDERS_SERVER_DEF } from "./orders-server-def";
+import { ORDERS_TRANSITIONS } from "./orders-tables";
 
 const HEADER =
   "-- Generated from ORDERS_SERVER_DEF by the SQL package (bun run db:write-functions): change the def or the SQL package and regenerate, never this file.";
@@ -25,8 +20,8 @@ export const ORDERS_EDIT_MIGRATION = new URL(
 export function printOrdersMoveMigration(): string {
   return `${HEADER}
 ${printMoveFunctionSql(ORDERS_SERVER_DEF, {
-  name: ORDERS_MOVE_FUNCTION,
-  returns: ORDERS_RELATION,
+  name: "move_orders",
+  returns: "orders_grid",
   schema: "public",
   transitions: ORDERS_TRANSITIONS,
   roles: ["anonymous"],
@@ -36,8 +31,8 @@ ${printMoveFunctionSql(ORDERS_SERVER_DEF, {
 export function printOrdersEditMigration(): string {
   return `${HEADER}
 ${printEditFunctionSql(ORDERS_SERVER_DEF, {
-  name: ORDERS_EDIT_FUNCTION,
-  returns: ORDERS_RELATION,
+  name: "edit_orders",
+  returns: "orders_grid",
   schema: "public",
   transitions: ORDERS_TRANSITIONS,
   roles: [],

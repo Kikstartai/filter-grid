@@ -6,7 +6,7 @@ import type { SqlQuery } from "./sql";
 
 const PLAIN_DEF: SqlGridDef = {
   id: "things",
-  relation: "things",
+  table: "things",
   defaultSort: [{ field: "created_at", direction: "desc" }],
   laneField: "status",
   totalFields: ["total", "number"],

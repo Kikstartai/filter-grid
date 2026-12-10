@@ -21,7 +21,7 @@ const EDIT: SqlEditRules = {
   fields: ["name", "note", "total", "status", "id", "position"],
 };
 const TRANSITIONS = {
-  relation: "transitions",
+  table: "transitions",
   from: "from_status",
   to: "to_status",
 };
@@ -35,7 +35,7 @@ function save(
   edits: unknown,
   rules: SqlEditRules = EDIT,
 ): Promise<SaveEditsResult> {
-  return sqlSaveEdits(execute, DEF.relation, DEF, edits as CellEdit[], rules);
+  return sqlSaveEdits(execute, DEF.table, DEF, edits as CellEdit[], rules);
 }
 
 const WRITTEN_ROW = { id: A, name: "Hello" };
@@ -101,20 +101,16 @@ describe("saveEdits", () => {
     await expect(
       sqlMoveRows(
         execute,
-        DEF.relation,
+        DEF.table,
         DEF,
         [{ id: A, expected: 1, rank: 1, lane: "done" }],
         { authorize },
       ),
     ).rejects.toMatchObject({ code: "not_yours" });
     await expect(
-      sqlMoveRows(
-        execute,
-        DEF.relation,
-        DEF,
-        [{ id: A, expected: 1, rank: 2 }],
-        { authorize },
-      ),
+      sqlMoveRows(execute, DEF.table, DEF, [{ id: A, expected: 1, rank: 2 }], {
+        authorize,
+      }),
     ).rejects.toMatchObject({ code: "not_yours" });
     expect(seen).toEqual([
       { type: "edits", edits: [edit(A, "name", "x", "y")] },

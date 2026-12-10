@@ -9,7 +9,7 @@ import { CardDefProvider, CardText } from "@/lib/demo-card";
 import { DemoPanelGroup } from "@/lib/demo-panel-group";
 
 import { OrderStatus } from "../orders-cells";
-import { ORDERS_GRID_DEF, ORDERS_LANE_FIELD } from "../orders-grid-def";
+import { ORDERS_GRID_DEF } from "../orders-grid-def";
 
 export function OrderPanelBody({ row }: RowPanelBodyProps) {
   return (
@@ -20,7 +20,7 @@ export function OrderPanelBody({ row }: RowPanelBodyProps) {
             <CardText field="customer_name" row={row} />
           </span>
           <span className="demo-card-pill">
-            <OrderStatus value={row[ORDERS_LANE_FIELD] ?? null} />
+            <OrderStatus value={row["status_code"] ?? null} />
           </span>
           <strong className="demo-card-figure" data-card-figure>
             <CardText field="total" row={row} />

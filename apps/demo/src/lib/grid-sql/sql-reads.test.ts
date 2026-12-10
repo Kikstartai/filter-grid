@@ -8,7 +8,7 @@ import { sqlLanes, sqlOptions, sqlRows } from "./sql-reads";
 
 const signal = new AbortController().signal;
 
-const TABLE = TEST_DEF.relation;
+const TABLE = TEST_DEF.table;
 
 function query(def: SqlGridDef, search = ""): QueryState {
   return decodeQuery(def, new URLSearchParams(search));
@@ -144,10 +144,10 @@ describe("options", () => {
     expect(sent[1].text).not.toContain("ILIKE");
   });
 
-  test("a lookup reads another relation, a list of values asks for those options in one read, and declared options never reach the database", async () => {
+  test("a lookup reads another table, a list of values asks for those options in one read, and declared options never reach the database", async () => {
     const { execute, sent } = recordingExecutor([]);
     const lookups = {
-      name: { relation: "people", value: "name", label: "title" },
+      name: { table: "people", value: "name", label: "title" },
     };
     await sqlOptions(
       execute,

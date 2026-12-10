@@ -19,7 +19,7 @@ import { sqlMoveRows } from "./sql-writes";
 const A = "018f4b5e-0000-7000-8000-000000000001";
 const B = "018f4b5e-0000-7000-8000-000000000002";
 const DEF = { ...TEST_DEF, reorderField: "position" };
-const TRANSITIONS = { relation: "steps", from: "from_status", to: "to_status" };
+const TRANSITIONS = { table: "steps", from: "from_status", to: "to_status" };
 const DONE: MoveResultRow = { code: null, params: null, rows: [{ id: A }] };
 const WRITES = [
   { id: A, expected: 3, rank: 1.5, lane: "done" },
@@ -124,7 +124,7 @@ describe("board moves in SQL", () => {
   test("a move sends the list core read, transitions default to the lane field's options, and a refusal is the statement's answer", async () => {
     const { execute, sent } = recordingExecutor([DONE]);
     const given = [{ id: A.toUpperCase(), expected: 1, rank: 1, lane: "done" }];
-    expect(await sqlMoveRows(execute, DEF.relation, DEF, given)).toEqual([
+    expect(await sqlMoveRows(execute, DEF.table, DEF, given)).toEqual([
       { id: A },
     ]);
     expect(sent[0].values).toEqual([
@@ -132,7 +132,7 @@ describe("board moves in SQL", () => {
     ]);
     const answer = await sqlLanes(
       execute,
-      DEF.relation,
+      DEF.table,
       DEF,
       {},
       {
@@ -153,7 +153,7 @@ describe("board moves in SQL", () => {
       { code: "move_conflict", params: {}, rows: null },
     ]);
     await expect(
-      sqlMoveRows(refused.execute, DEF.relation, DEF, WRITES),
+      sqlMoveRows(refused.execute, DEF.table, DEF, WRITES),
     ).rejects.toMatchObject({
       code: "move_conflict",
     });

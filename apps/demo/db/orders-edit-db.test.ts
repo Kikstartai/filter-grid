@@ -8,12 +8,9 @@ import {
   type SqlQuery,
 } from "../src/lib/grid-sql";
 
-import {
-  ORDERS_EDIT_FUNCTION,
-  ORDERS_EDITABLE_FIELDS,
-  ORDERS_TRANSITIONS,
-} from "../src/core/orders/orders-grid-def";
+import { ORDERS_EDITABLE_FIELDS } from "../src/core/orders/orders-grid-def";
 import { ORDERS_SERVER_DEF } from "../src/core/orders/orders-server-def";
+import { ORDERS_TRANSITIONS } from "../src/core/orders/orders-tables";
 
 const SLOW = 60_000;
 const UNKNOWN = "00000000-0000-7000-8000-000000000000";
@@ -57,7 +54,7 @@ const execute: SqlExecutor = async <T extends object>(sql: SqlQuery) =>
 
 async function callFunction(edits: unknown): Promise<unknown> {
   const { rows } = await client.query<{ answer: unknown }>(
-    `SELECT ${ORDERS_EDIT_FUNCTION}($1::jsonb) AS answer`,
+    `SELECT ${"edit_orders"}($1::jsonb) AS answer`,
     [JSON.stringify(edits)],
   );
   return rows[0].answer;
@@ -129,7 +126,7 @@ describe("the orders' edit function", () => {
               await readAnswer(async () =>
                 sqlSaveEdits(
                   execute,
-                  ORDERS_SERVER_DEF.relation,
+                  ORDERS_SERVER_DEF.table,
                   ORDERS_SERVER_DEF,
                   edits as CellEdit[],
                   {
@@ -149,7 +146,7 @@ describe("the orders' edit function", () => {
           return callFunction([]);
         });
         expect(refused).toMatchObject({
-          code: `permission denied for function ${ORDERS_EDIT_FUNCTION}`,
+          code: `permission denied for function ${"edit_orders"}`,
         });
       } finally {
         await client.query("ROLLBACK");

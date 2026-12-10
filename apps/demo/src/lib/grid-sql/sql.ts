@@ -102,7 +102,7 @@ function column(name: string): string {
 }
 
 function from(def: SqlGridDef): string {
-  return `${quoteName(def.relation)} ${TABLE_ALIAS}`;
+  return `${quoteName(def.table)} ${TABLE_ALIAS}`;
 }
 
 export function readExpression(field: BaseFieldDef, name: string): string {
@@ -541,21 +541,21 @@ export function buildGroupSql(def: SqlGridDef, query: QueryState): SqlQuery {
 }
 
 export interface SqlLookup {
-  relation: string;
+  table: string;
   value: string;
   label: string;
 }
 
-// The option row's two columns are read off the lookup relation or the grid's own, under the names core's condition gives them; Postgres flattens the subquery, so each column keeps its index.
+// The option row's two columns are read off the lookup table or the grid's own, under the names core's condition gives them; Postgres flattens the subquery, so each column keeps its index.
 export function printOptionsSql(
   def: SqlGridDef,
   options: OptionsQuery,
   lookup: SqlLookup | null,
 ): SqlQuery {
-  const relation = quoteName(lookup?.relation ?? def.relation);
+  const table = quoteName(lookup?.table ?? def.table);
   const value = `o.${identifier(lookup?.value ?? options.field)}`;
   const label = `o.${identifier(lookup?.label ?? options.label)}`;
-  const rows = `(SELECT ${value} AS value, ${label}::text AS label FROM ${relation} o) ${TABLE_ALIAS}`;
+  const rows = `(SELECT ${value} AS value, ${label}::text AS label FROM ${table} o) ${TABLE_ALIAS}`;
   const params = new Params();
   const where = printWhere(
     { ...def, fields: options.columns },

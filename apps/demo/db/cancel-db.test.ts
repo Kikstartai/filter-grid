@@ -136,7 +136,7 @@ const TIMEOUT_MS = 400;
 
 const SLEEPY_DEF: SqlGridDef = {
   id: "sleepy",
-  relation: "fg_sleepy",
+  table: "fg_sleepy",
   sorts: ["id"],
   fields: [{ key: "id", label: "Id", type: "integer" }],
   defaultSort: [{ field: "id", direction: "asc" }],
@@ -145,7 +145,7 @@ const SLEEPY_DEF: SqlGridDef = {
 function readSleepy(execute: SqlExecutor, signal: AbortSignal) {
   return sqlRows(
     execute,
-    SLEEPY_DEF.relation,
+    SLEEPY_DEF.table,
     SLEEPY_DEF,
     { ...defaultQuery(SLEEPY_DEF), limit: 10, want: {} },
     signal,

@@ -11,7 +11,7 @@ import {
 import { identifier, quoteName } from "./sql";
 
 export interface SqlTransitions {
-  relation: string;
+  table: string;
   from: string;
   to: string;
 }
@@ -85,10 +85,10 @@ export function printLaneStep(
     const list = textArray((lane.options ?? []).map((option) => option.value));
     return `(${from} = ${to} OR (${from} = ANY(${list}) AND ${to} = ANY(${list})))`;
   }
-  const relation = quoteName(transitions.relation);
+  const table = quoteName(transitions.table);
   const before = identifier(transitions.from);
   const after = identifier(transitions.to);
-  return `(${from} = ${to} OR EXISTS (SELECT 1 FROM ${relation} x WHERE x.${before}::text = ${from} AND x.${after}::text = ${to}))`;
+  return `(${from} = ${to} OR EXISTS (SELECT 1 FROM ${table} x WHERE x.${before}::text = ${from} AND x.${after}::text = ${to}))`;
 }
 
 export function printGrants(name: string, roles: string[]): string {

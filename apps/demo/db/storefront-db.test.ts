@@ -108,7 +108,7 @@ describe("the grid_reader role", () => {
       expect(catalog.rows[0].n).toBeGreaterThan(0);
       const orders = await client.query("SELECT 1 FROM orders LIMIT 1");
       expect(orders.rows).toHaveLength(1);
-      for (const relation of [
+      for (const table of [
         "orders_grid",
         "order_assignees",
         "order_customers",
@@ -116,12 +116,12 @@ describe("the grid_reader role", () => {
         "conformance_rows",
       ]) {
         const refused = await client
-          .query(`SELECT 1 FROM ${relation} LIMIT 1`)
+          .query(`SELECT 1 FROM ${table} LIMIT 1`)
           .then(
             () => null,
             (error: { code?: string }) => error.code,
           );
-        expect({ relation, refused }).toEqual({ relation, refused: "42501" });
+        expect({ table, refused }).toEqual({ table, refused: "42501" });
       }
     } finally {
       await client.end();

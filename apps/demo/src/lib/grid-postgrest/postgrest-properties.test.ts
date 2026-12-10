@@ -41,7 +41,7 @@ import { dataApiRows } from "./data-api-reads";
 
 const DEF = CONFORMANCE_DEF;
 const RANK = DEF.reorderField as string;
-const RELATION = "conformance";
+const TABLE = "conformance";
 const PAGE_SIZE = 3;
 const CAPABILITIES = listGridCapabilities(DEF);
 const signal = new AbortController().signal;
@@ -218,7 +218,7 @@ const arbitraryRows: fc.Arbitrary<GridRow[]> = fc.array(
 );
 
 interface Request {
-  relation: string;
+  table: string;
   select?: string;
   options?: unknown;
   or: string[];
@@ -257,10 +257,10 @@ function createRecordingClient(rows: GridRow[]) {
     return self;
   };
   const client: PostgrestClient = {
-    from: (relation) => ({
+    from: (table) => ({
       select: (select, options) => {
         const request: Request = {
-          relation,
+          table,
           select,
           options,
           or: [],
@@ -538,7 +538,7 @@ async function readTwoPages(
   const { client, requests } = createRecordingClient(rows);
   const first = await dataApiRows(
     client,
-    RELATION,
+    TABLE,
     DEF,
     { ...query, limit: PAGE_SIZE, want: {} },
     signal,
@@ -551,14 +551,14 @@ async function readTwoPages(
   }
   await dataApiRows(
     client,
-    RELATION,
+    TABLE,
     DEF,
     { ...query, cursor: first.nextCursor, limit: PAGE_SIZE, want: {} },
     signal,
   );
   await dataApiRows(
     client,
-    RELATION,
+    TABLE,
     DEF,
     { ...query, limit: 0, want: { count: true } },
     signal,
@@ -567,7 +567,7 @@ async function readTwoPages(
 }
 
 describe("every read the PostgREST source builds for a random query", () => {
-  test("is one well-formed request per page and count, on the relation, its columns, its order and one row past the page", async () => {
+  test("is one well-formed request per page and count, on the table, its columns, its order and one row past the page", async () => {
     await fc.assert(
       fc.asyncProperty(arbitraryQuery, arbitraryRows, async (query, rows) => {
         if (hasStar(buildCountQuery(DEF, query).where)) {
@@ -577,7 +577,7 @@ describe("every read the PostgREST source builds for a random query", () => {
         expect(requests).toHaveLength(3);
         const [first, second, counted] = requests;
         for (const page of [first, second]) {
-          expect(page.relation).toBe(RELATION);
+          expect(page.table).toBe(TABLE);
           expect(page.select).toBe(selectColumns(DEF));
           expect(page.limit).toEqual([PAGE_SIZE + 1]);
           expect(page.order).toEqual(
@@ -619,7 +619,7 @@ describe("every read the PostgREST source builds for a random query", () => {
         const read = Promise.resolve(
           dataApiRows(
             client,
-            RELATION,
+            TABLE,
             DEF,
             { ...query, limit: PAGE_SIZE, want: {} },
             signal,

@@ -29,7 +29,7 @@ export async function callGrid(
     "": () =>
       sqlRows(
         execute,
-        def.relation,
+        def.table,
         def,
         { ...query, limit: Number(params.get("limit") ?? 50), want: {} },
         signal,
@@ -38,7 +38,7 @@ export async function callGrid(
       (
         await sqlRows(
           execute,
-          def.relation,
+          def.table,
           def,
           { ...query, limit: 0, want: { count: true } },
           signal,
@@ -47,7 +47,7 @@ export async function callGrid(
     "/groups": () =>
       sqlRows(
         execute,
-        def.relation,
+        def.table,
         def,
         { ...query, limit: 0, want: {} },
         signal,

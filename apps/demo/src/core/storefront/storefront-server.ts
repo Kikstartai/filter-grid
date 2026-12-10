@@ -5,7 +5,6 @@ import {
   listGridCapabilities,
   normalizeQuery,
   SourceError,
-  toLiteralQuery,
   toWireRows,
   validateUserQuery,
   type GridRow,
@@ -27,7 +26,7 @@ const STOREFRONT_CAPABILITIES = listGridCapabilities(STOREFRONT_GRID_DEF);
 
 function toRowsRequest(query: QueryState): RowsRequest {
   return {
-    ...toLiteralQuery(STOREFRONT_GRID_DEF, query, new Date()),
+    ...query,
     limit: STOREFRONT_PAGE_SIZE,
     want: {},
   };

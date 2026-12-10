@@ -7,7 +7,7 @@ import {
 } from "./grid-state.ts";
 import {
   PERSISTED_LAYOUT,
-  type LayoutPart,
+  type LayoutPart as StoragePart,
   type LayoutPlan,
 } from "./persisted-layout.ts";
 import type { SavedViewStore } from "./saved-view-store.ts";
@@ -64,7 +64,7 @@ function writeItem(key: string, value: unknown): void {
 export function createLocalGridStorage(
   def: Pick<LayoutPlan, "id" | "fields">,
 ): GridStorage {
-  const key = (part: LayoutPart) =>
+  const key = (part: StoragePart) =>
     PERSISTED_LAYOUT.layoutStorageKey(def.id, part);
   const viewsKey = `filter-grid:${def.id}:views`;
   return {
@@ -95,7 +95,7 @@ function ignoreFailure(): void {
   return;
 }
 
-type GridLayoutPart = keyof GridLayout;
+type LayoutPart = keyof GridLayout;
 
 // The storage is read once, in the browser: a layout read synchronously is in the stores before the first render, and the saved views and an async layout arrive on the first `ready`; nothing is saved before then, and a save writes only the parts the user changed over what was stored.
 export function createStorageSync(
@@ -108,10 +108,10 @@ export function createStorageSync(
   let saved = "";
   let stored: Partial<GridLayout> = {};
   let timer: ReturnType<typeof setTimeout> | null = null;
-  const changed = new Set<GridLayoutPart>();
+  const changed = new Set<LayoutPart>();
   let seen = readStoreLayout(stores);
   // A store also announces what is not layout (the row panel mounting or holding an edit), which is no change of the user's.
-  const hasChanged = (part: GridLayoutPart) =>
+  const hasChanged = (part: LayoutPart) =>
     JSON.stringify(readStoreLayout(stores)[part]) !==
     JSON.stringify(seen[part]);
   const snapshot = (): StoredGrid => {
@@ -128,7 +128,7 @@ export function createStorageSync(
       stores,
       Object.fromEntries(
         Object.entries(layout).filter(
-          ([part]) => !changed.has(part as GridLayoutPart),
+          ([part]) => !changed.has(part as LayoutPart),
         ),
       ),
     );
@@ -183,7 +183,7 @@ export function createStorageSync(
         }
       });
   };
-  const schedule = (part: GridLayoutPart | null, delay: number) => {
+  const schedule = (part: LayoutPart | null, delay: number) => {
     if (applying) {
       return;
     }

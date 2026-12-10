@@ -50,7 +50,7 @@ describe("the in-memory source", () => {
   });
 
   test("each total is the sum of the filtered rows", async () => {
-    const totals = await source.fetchTotals(
+    const totals = await source.totals(
       {
         ...BASE,
         filters: [{ field: "status", op: "in", values: ["done"] }],
@@ -79,7 +79,7 @@ describe("the in-memory source", () => {
       { ...TEST_DEF, totalFields: undefined },
       ROWS,
     );
-    expect(await bare.fetchTotals(BASE, signal)).toEqual([]);
+    expect(await bare.totals(BASE, signal)).toEqual([]);
   });
 
   test("a status change is kept", async () => {
@@ -93,7 +93,7 @@ describe("the in-memory source", () => {
       },
     ]);
     expect(updated.status).toBe("done");
-    const count = await mutable.fetchCount(
+    const count = await mutable.count(
       {
         ...BASE,
         filters: [{ field: "status", op: "in", values: ["done"] }],
@@ -101,21 +101,17 @@ describe("the in-memory source", () => {
       signal,
     );
     expect(count).toBe(11);
-    expect(await mutable.fetchTransitions(signal)).toEqual([
+    expect(await mutable.transitions(signal)).toEqual([
       ["open", "done"],
       ["done", "open"],
     ]);
   });
 
   test("options come from the def or from the rows", async () => {
-    expect(
-      await source.fetchOptions("status", { query: "do" }, signal),
-    ).toEqual([{ value: "done", label: "Done" }]);
-    const names = await source.fetchOptions(
-      "name",
-      { query: "smith 1" },
-      signal,
-    );
+    expect(await source.options("status", { query: "do" }, signal)).toEqual([
+      { value: "done", label: "Done" },
+    ]);
+    const names = await source.options("name", { query: "smith 1" }, signal);
     expect(names.map((option) => option.value)).toEqual([
       "Smith 10",
       "Smith 15",
@@ -205,8 +201,8 @@ describe("rows still on their way", () => {
       resolve = done;
     });
     const source = createMemoryDataSource(TEST_DEF, pending);
-    const page = source.fetchPage(defaultQuery(TEST_DEF), 10, signal);
-    const count = source.fetchCount(defaultQuery(TEST_DEF), signal);
+    const page = source.rows(defaultQuery(TEST_DEF), 10, signal);
+    const count = source.count(defaultQuery(TEST_DEF), signal);
     resolve([{ id: "a", total: 1 }]);
     expect((await page).rows).toEqual([{ id: "a", total: 1 }]);
     expect(await count).toEqual(1);
@@ -238,7 +234,7 @@ describe("the memory grid functions", () => {
     const filters: Filter[] = [
       { field: "created_at", op: "in_period", period: "today" },
     ];
-    await grid.fetchPage({ ...BASE, filters }, 50, signal);
+    await grid.rows({ ...BASE, filters }, 50, signal);
     expect(seen.map((list) => list.map((filter) => filter.op))).toEqual([
       ["between"],
     ]);
@@ -284,9 +280,9 @@ describe("lane reads under Match any", () => {
         row.status === "open" &&
         (row.region === "north" || String(row.name).startsWith("Smith")),
     ).length;
-    const [counted] = await source.fetchLaneCounts(query, ["open"], signal);
+    const [counted] = await source.laneCounts(query, ["open"], signal);
     expect(counted.count).toBe(expected);
-    const [page] = await source.fetchLaneRows(query, ["open"], 1000, signal);
+    const [page] = await source.laneRows(query, ["open"], 1000, signal);
     expect(page.rows).toHaveLength(expected);
   });
 });

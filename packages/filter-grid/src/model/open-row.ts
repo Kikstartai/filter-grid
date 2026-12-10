@@ -101,7 +101,7 @@ export function createOpenRowStore(
   const ask = (key: string) => {
     asking = key;
     const controller = begin();
-    source.fetchRow(key, controller.signal).then(
+    source.row(key, controller.signal).then(
       (row) => {
         if (asking === key) {
           asking = null;

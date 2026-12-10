@@ -166,7 +166,7 @@ export async function planRowMove(
   if (first.complete || held.nextCursor === null) {
     return validateWriteLimit(first.writes);
   }
-  const page = await source.fetchPage(
+  const page = await source.rows(
     { ...held.query, cursor: held.nextCursor },
     PAGE_LIMIT_MAX,
     signal,

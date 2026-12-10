@@ -32,15 +32,15 @@ interface Calls {
 
 function createSource(calls: Calls, refuseLanes = false): DataSource {
   return createTestSource(CAPABILITIES, {
-    fetchPage: async () => {
+    rows: async () => {
       calls.pages += 1;
       return { rows: ROWS, nextCursor: null };
     },
-    fetchCount: async () => {
+    count: async () => {
       calls.counts += 1;
       return ROWS.length;
     },
-    fetchLaneRows: async (_query, lanes) => {
+    laneRows: async (_query, lanes) => {
       calls.lanes += 1;
       if (refuseLanes) {
         throw new SourceError("query_timeout");
@@ -81,7 +81,7 @@ describe("a row store", () => {
     let aborted = 0;
     let asked = 0;
     const source = createTestSource(CAPABILITIES, {
-      fetchPage: (_query, _limit, signal) => {
+      rows: (_query, _limit, signal) => {
         asked += 1;
         return new Promise((_resolve, reject) => {
           signal.addEventListener("abort", () => {
@@ -106,7 +106,7 @@ describe("a row store", () => {
     let aborted = 0;
     let asked = 0;
     const source = createTestSource(CAPABILITIES, {
-      fetchPage: (_query, _limit, signal) => {
+      rows: (_query, _limit, signal) => {
         asked += 1;
         return new Promise((_resolve, reject) => {
           signal.addEventListener("abort", () => {
@@ -187,7 +187,7 @@ describe("the refusal the summaries read", () => {
     const rows = createRowStore(
       query,
       createTestSource(CAPABILITIES, {
-        fetchPage: async () => {
+        rows: async () => {
           calls.pages += 1;
           throw new SourceError("query_timeout");
         },

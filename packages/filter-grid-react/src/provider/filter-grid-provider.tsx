@@ -245,15 +245,15 @@ function createGridActions(
     setEdit: query.setEdit,
     rememberLabel: label.remember,
     loadOptions: (field, text, signal) =>
-      source.fetchOptions(field, { query: text }, signal),
+      source.options(field, { query: text }, signal),
     moveRow: async (board, move) => {
       const updated = await board.move(move);
       patchSavedRows(def, source, rows, [updated]);
       reloadSummaries(state);
       return updated;
     },
-    fetchExport: (columns, fileName) =>
-      source.fetchExport(
+    exportRows: (columns, fileName) =>
+      source.export(
         query.getQuery(),
         { columns, fileName },
         new AbortController().signal,

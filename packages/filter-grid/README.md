@@ -23,11 +23,11 @@ import {
 } from "@kikstart/filter-grid";
 
 const functions: GridFunctions = {
-  rows: async (query, signal) => fetchPage(query, signal),
+  rows: async (query, signal) => listOrders(query, signal),
 };
 
 const source = createGridSource(ORDERS_GRID_DEF, functions);
-const page = await source.fetchPage(
+const page = await source.rows(
   defaultQuery(ORDERS_GRID_DEF),
   50,
   new AbortController().signal,

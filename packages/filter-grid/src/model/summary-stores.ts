@@ -38,7 +38,7 @@ export function createCountStore(
   return createFeatureResource<number | null>(
     store,
     source.features.count,
-    source.fetchCount,
+    source.count,
     null,
     after,
   );
@@ -52,7 +52,7 @@ export function createTotalStore(
   return createFeatureResource(
     store,
     source.features.totals,
-    source.fetchTotals,
+    source.totals,
     [],
     after,
   );

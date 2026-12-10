@@ -234,7 +234,7 @@ function listFromPostgres(query: QueryState): Promise<string[]> {
 
 function listFromMemory(query: QueryState): Promise<string[]> {
   return walk(async (paged) => {
-    const page = await memory.fetchPage(paged, 400, signal);
+    const page = await memory.rows(paged, 400, signal);
     return {
       ids: page.rows.map((row) => String(row.id)),
       next: page.nextCursor,
@@ -446,7 +446,7 @@ describe("every operator answers as the memory source does", () => {
     };
     const [fromPostgres, fromMemory] = await Promise.all([
       listGridTotals(DEF, execute, query),
-      memory.fetchTotals(query, signal),
+      memory.totals(query, signal),
     ]);
     expect(fromPostgres).toMatchObject([{ field: "size", available: true }]);
     expect(fromPostgres[0]).toMatchObject({
@@ -481,7 +481,7 @@ describe("the rest answers as the memory source does", () => {
     };
     const [fromPostgres, fromMemory] = await Promise.all([
       listGridGroups(DEF, execute, query),
-      memory.fetchGroups(query, signal),
+      memory.groups(query, signal),
     ]);
     const shape = (groups: { value: string; count: number }[]) =>
       groups.map((group) => [group.value, group.count]).sort();
@@ -493,7 +493,7 @@ describe("the rest answers as the memory source does", () => {
       };
       const [children, memoryChildren] = await Promise.all([
         listGridGroups(DEF, execute, within),
-        memory.fetchGroups(within, signal),
+        memory.groups(within, signal),
       ]);
       expect(shape(children.groups)).toEqual(shape(memoryChildren.groups));
       expect(children.groups.reduce((sum, child) => sum + child.count, 0)).toBe(

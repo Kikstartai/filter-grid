@@ -49,7 +49,7 @@ function edit(id: string, field: string, value: unknown, expected: unknown) {
 }
 
 async function titles(source: ReturnType<typeof createSource>) {
-  const page = await source.fetchPage(BASE, 10, signal);
+  const page = await source.rows(BASE, 10, signal);
   return page.rows.map((item) => item.title);
 }
 
@@ -80,7 +80,7 @@ describe("editing the memory source", () => {
       edit(B, "title", "Bye", "Beta"),
     ]);
     expect(result.saved).toBe(true);
-    const page = await source.fetchPage(BASE, 10, signal);
+    const page = await source.rows(BASE, 10, signal);
     expect(page.rows[1]).toMatchObject({ title: "Hello", note: "World" });
     expect(await titles(source)).toEqual(["Bye", "Hello"]);
   });

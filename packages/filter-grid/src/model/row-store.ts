@@ -124,7 +124,7 @@ export function createRowStore(
     const controller = begin();
     store.set({ ...base, status: "loading", error: null });
     try {
-      const page = await source.fetchPage(
+      const page = await source.rows(
         { ...query, cursor: base.pages === 0 ? query.cursor : base.nextCursor },
         pageSize,
         controller.signal,

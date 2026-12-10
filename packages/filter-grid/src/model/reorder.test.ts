@@ -395,7 +395,7 @@ describe("the order values after a move", () => {
 const SIGNAL = new AbortController().signal;
 
 async function holdRows(source: DataSource, limit: number) {
-  const page = await source.fetchPage(MANUAL, limit, SIGNAL);
+  const page = await source.rows(MANUAL, limit, SIGNAL);
   return { query: MANUAL, rows: page.rows, nextCursor: page.nextCursor };
 }
 
@@ -408,9 +408,9 @@ function countReads(source: DataSource): {
     reads,
     source: {
       ...source,
-      fetchPage: (query, limit, signal) => {
+      rows: (query, limit, signal) => {
         reads.push(limit);
-        return source.fetchPage(query, limit, signal);
+        return source.rows(query, limit, signal);
       },
     },
   };
@@ -431,7 +431,7 @@ describe("core plans a move and the in-memory source writes it", () => {
     ]);
     const changed = await source.reorderRow(writes);
     expect(changed).toEqual([{ id: "e", position: 0, status: "open" }]);
-    const page = await source.fetchPage(MANUAL, 10, SIGNAL);
+    const page = await source.rows(MANUAL, 10, SIGNAL);
     expect(page.rows.map((row) => row.id)).toEqual(["e", "a", "b", "c", "d"]);
   });
 
@@ -442,7 +442,7 @@ describe("core plans a move and the in-memory source writes it", () => {
     );
     expect(source.capabilities.sortFields).toContain("position");
     expect(source.capabilities.thenByFields).not.toContain("position");
-    const first = await source.fetchPage(MANUAL, 2, SIGNAL);
+    const first = await source.rows(MANUAL, 2, SIGNAL);
     expect(first.rows.map((row) => row.position)).toEqual([1, 2]);
     await source.reorderRow(
       await planRowMove(DEF, source, await holdRows(source, 10), {
@@ -452,7 +452,7 @@ describe("core plans a move and the in-memory source writes it", () => {
         before: "b",
       }),
     );
-    const page = await source.fetchPage(MANUAL, 10, SIGNAL);
+    const page = await source.rows(MANUAL, 10, SIGNAL);
     expect(page.rows.map((row) => row.id)).toEqual(["a", "e", "b", "c", "d"]);
   });
 
@@ -554,7 +554,7 @@ describe("core plans a move and the in-memory source writes it", () => {
         { id: "a", expected: 1.5, rank: 1 },
       ]),
     ).rejects.toMatchObject({ code: "move_conflict" });
-    const page = await source.fetchPage(MANUAL, 10, SIGNAL);
+    const page = await source.rows(MANUAL, 10, SIGNAL);
     expect(page.rows.map((row) => [row.id, row.position])).toEqual([
       ["a", 1],
       ["b", 2],

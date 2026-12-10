@@ -20,17 +20,16 @@ export function mapSourceQueries(
       ...capabilities,
       allows: (query) => capabilities.allows(check(query)),
     },
-    fetchPage: (query, limit, signal) =>
-      source.fetchPage(fetch(query), limit, signal),
-    fetchCount: (query, signal) => source.fetchCount(fetch(query), signal),
-    fetchLaneCounts: (query, lanes, signal) =>
-      source.fetchLaneCounts(fetch(query), lanes, signal),
-    fetchLaneRows: (query, lanes, limit, signal) =>
-      source.fetchLaneRows(fetch(query), lanes, limit, signal),
-    fetchTotals: (query, signal) => source.fetchTotals(fetch(query), signal),
-    fetchGroups: (query, signal) => source.fetchGroups(fetch(query), signal),
-    fetchExport: (query, request, signal) =>
-      source.fetchExport(fetch(query), request, signal),
+    rows: (query, limit, signal) => source.rows(fetch(query), limit, signal),
+    count: (query, signal) => source.count(fetch(query), signal),
+    laneCounts: (query, lanes, signal) =>
+      source.laneCounts(fetch(query), lanes, signal),
+    laneRows: (query, lanes, limit, signal) =>
+      source.laneRows(fetch(query), lanes, limit, signal),
+    totals: (query, signal) => source.totals(fetch(query), signal),
+    groups: (query, signal) => source.groups(fetch(query), signal),
+    export: (query, request, signal) =>
+      source.export(fetch(query), request, signal),
     matchesRow: (query, row) => {
       const fetched = matched.get(query) ?? fetch(query);
       matched.set(query, fetched);

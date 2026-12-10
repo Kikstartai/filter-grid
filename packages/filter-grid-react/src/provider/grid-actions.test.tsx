@@ -245,7 +245,7 @@ describe("the selection a host reads", () => {
   });
 });
 
-describe("fetchExport", () => {
+describe("exportRows", () => {
   test("hands the application's export the current query, the columns and the file name", async () => {
     const inputs: ExportInput[] = [];
     const { actions } = mount(
@@ -257,7 +257,7 @@ describe("fetchExport", () => {
       },
       "f.category.in=a&sort=position.desc",
     );
-    await actions.fetchExport(["name"], "rows.csv");
+    await actions.exportRows(["name"], "rows.csv");
     expect(inputs).toHaveLength(1);
     expect(inputs[0]).toMatchObject({
       columns: ["name"],
@@ -276,7 +276,7 @@ describe("fetchExport", () => {
       }),
     });
     await expect(
-      actions.fetchExport(["name"], "rows.csv"),
+      actions.exportRows(["name"], "rows.csv"),
     ).rejects.toMatchObject({
       code: "export_too_large",
       params: { limit: 5 },

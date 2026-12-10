@@ -33,8 +33,8 @@ describe("a scope on a field the def does not offer as a filter", () => {
     const own = toConformanceQuery(CONFORMANCE_DEF, {
       filters: [{ field: "status", op: "in", values: ["paid"] }],
     });
-    const page = await source.fetchPage(own, 20, SIGNAL);
-    const count = await source.fetchCount(own, SIGNAL);
+    const page = await source.rows(own, 20, SIGNAL);
+    const count = await source.count(own, SIGNAL);
     expect(page.rows.map((row) => row.id)).toEqual([2, 10]);
     expect(count).toBe(2);
   });
@@ -50,7 +50,7 @@ describe("a scope on a field the def does not offer as a filter", () => {
     expect(
       validateUserQuery(CONFORMANCE_DEF, source.capabilities, own),
     ).toBeNull();
-    const page = await source.fetchPage(own, 20, SIGNAL);
+    const page = await source.rows(own, 20, SIGNAL);
     expect(page.rows.map((row) => row.id)).toEqual([2, 10]);
     const over = { ...own, filters: [...own.filters, own.filters[0]] };
     expect(
@@ -86,10 +86,10 @@ describe("one row read through a scope", () => {
   );
 
   test("finds a row the scope holds", async () => {
-    expect((await source.fetchRow("2", SIGNAL))?.id).toBe(2);
+    expect((await source.row("2", SIGNAL))?.id).toBe(2);
   });
 
   test("answers null for a row outside the scope", async () => {
-    expect(await source.fetchRow("1", SIGNAL)).toBeNull();
+    expect(await source.row("1", SIGNAL)).toBeNull();
   });
 });

@@ -22,12 +22,12 @@ function createHarness(features = true, fail = false) {
   const source = {
     ...memory,
     features: { ...memory.features, row: features },
-    fetchRow: (key: string, signal: AbortSignal) => {
+    row: (key: string, signal: AbortSignal) => {
       asked.push(key);
       if (fail) {
         return Promise.reject(new SourceError("query_timeout", {}));
       }
-      return memory.fetchRow(key, signal);
+      return memory.row(key, signal);
     },
   };
   const query = createQueryStore(

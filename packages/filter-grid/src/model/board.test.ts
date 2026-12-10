@@ -29,10 +29,10 @@ interface Calls {
 
 function createSource(calls: Calls): DataSource {
   return createTestSource(CAPABILITIES, {
-    fetchPage: async () => {
+    rows: async () => {
       throw new Error("a lane read its first page alone");
     },
-    fetchLaneRows: async (_query, lanes) => {
+    laneRows: async (_query, lanes) => {
       calls.laneRows?.push(lanes);
       return lanes.map((lane) => ({
         lane,
@@ -40,7 +40,7 @@ function createSource(calls: Calls): DataSource {
         nextCursor: null,
       }));
     },
-    fetchTransitions: async () => {
+    transitions: async () => {
       calls.transitions += 1;
       return [["open", "done"]];
     },
@@ -161,7 +161,7 @@ describe("the board", () => {
   test("a refused lane read reaches the board as its problem, and its lanes ask for nothing more", async () => {
     const source = {
       ...createSource({ transitions: 0, moves: [] }),
-      fetchLaneRows: async () => {
+      laneRows: async () => {
         throw new SourceError("query_timeout");
       },
     };
@@ -263,13 +263,13 @@ describe("the board", () => {
   test("load more pages one lane on from the cursor its first page carried", async () => {
     const pages: (string | null)[] = [];
     const source = createTestSource(CAPABILITIES, {
-      fetchLaneRows: async (_query, lanes) =>
+      laneRows: async (_query, lanes) =>
         lanes.map((lane) => ({
           lane,
           rows: ROWS.filter((row) => row.status === lane).slice(0, 1),
           nextCursor: lane === "open" ? "after-a" : null,
         })),
-      fetchPage: async (query) => {
+      rows: async (query) => {
         pages.push(query.cursor);
         return { rows: [ROWS[1]], nextCursor: null };
       },
@@ -292,14 +292,14 @@ describe("lane counts", () => {
 
   const countSource = (calls: CountCalls, features = ALL_FEATURES) => ({
     ...createTestSource(CAPABILITIES, {
-      fetchTransitions: async () => [["open", "done"]],
-      fetchLaneRows: createSource({ transitions: 0, moves: [] }).fetchLaneRows,
+      transitions: async () => [["open", "done"]],
+      laneRows: createSource({ transitions: 0, moves: [] }).laneRows,
       changeLane: async ([{ id, lane }]) => [{ id, status: lane ?? null }],
-      fetchCount: async () => {
+      count: async () => {
         calls.counts += 1;
         return 0;
       },
-      fetchLaneCounts: async (query, lanes) => {
+      laneCounts: async (query, lanes) => {
         calls.lanes.push(lanes);
         calls.filters.push(query.filters);
         return lanes.map((lane) => ({

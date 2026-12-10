@@ -66,7 +66,7 @@ export interface FilterGridActions {
     signal: AbortSignal,
   ) => Promise<FieldOption[]>;
   moveRow: (board: BoardStore, move: BoardMove) => Promise<GridRow>;
-  fetchExport: (columns: string[], fileName: string) => Promise<void>;
+  exportRows: (columns: string[], fileName: string) => Promise<void>;
   clearSelection: () => void;
   reorderRow: (move: RowMove) => Promise<void>;
   saveView: (name: string) => Promise<ViewNameProblem | null>;

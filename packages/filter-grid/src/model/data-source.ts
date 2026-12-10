@@ -133,43 +133,37 @@ export const ALL_FEATURES: GridFeatures = Object.fromEntries(
 export interface DataSource {
   capabilities: DataSourceCapabilities;
   features: GridFeatures;
-  fetchPage: (
+  rows: (
     query: QueryState,
     limit: number,
     signal: AbortSignal,
   ) => Promise<PageResult>;
-  fetchRow: (key: string, signal: AbortSignal) => Promise<GridRow | null>;
-  fetchCount: (query: QueryState, signal: AbortSignal) => Promise<number>;
-  fetchLaneCounts: (
+  row: (key: string, signal: AbortSignal) => Promise<GridRow | null>;
+  count: (query: QueryState, signal: AbortSignal) => Promise<number>;
+  laneCounts: (
     query: QueryState,
     lanes: string[],
     signal: AbortSignal,
   ) => Promise<LaneCount[]>;
-  fetchLaneRows: (
+  laneRows: (
     query: QueryState,
     lanes: string[],
     limit: number,
     signal: AbortSignal,
   ) => Promise<LanePage[]>;
-  fetchTotals: (
-    query: QueryState,
-    signal: AbortSignal,
-  ) => Promise<TotalResult[]>;
-  fetchOptions: (
+  totals: (query: QueryState, signal: AbortSignal) => Promise<TotalResult[]>;
+  options: (
     field: string,
     search: OptionSearch,
     signal: AbortSignal,
   ) => Promise<FieldOption[]>;
-  fetchGroups: (
-    query: QueryState,
-    signal: AbortSignal,
-  ) => Promise<GroupsResult>;
-  fetchExport: (
+  groups: (query: QueryState, signal: AbortSignal) => Promise<GroupsResult>;
+  export: (
     query: QueryState,
     request: ExportRequest,
     signal: AbortSignal,
   ) => Promise<void>;
-  fetchTransitions: (signal: AbortSignal) => Promise<[string, string][]>;
+  transitions: (signal: AbortSignal) => Promise<[string, string][]>;
   changeLane: (writes: MoveWrite[]) => Promise<GridRow[]>;
   reorderRow: (writes: MoveWrite[]) => Promise<GridRow[]>;
   saveEdits: (edits: CellEdit[]) => Promise<SaveEditsResult>;
@@ -247,41 +241,41 @@ export function createGridSource(
     {
       capabilities,
       features,
-      fetchPage: async (query, limit, signal) =>
+      rows: async (query, limit, signal) =>
         toWirePage(
           def,
           await answer(functions.rows({ ...query, limit }, signal)),
         ),
-      fetchRow: async (key, signal) => {
+      row: async (key, signal) => {
         if (!row) {
           return missing("row");
         }
         const found = await answer(row(key, signal));
         return found ? toWireRows(def, [found])[0] : null;
       },
-      fetchCount: (query, signal) =>
+      count: (query, signal) =>
         count ? answer(count(query, signal)) : missing("count"),
-      fetchLaneCounts: (query, lanes, signal) =>
+      laneCounts: (query, lanes, signal) =>
         laneCounts
           ? answer(laneCounts({ ...query, lanes }, signal))
           : missing("laneCounts"),
-      fetchLaneRows: (query, lanes, limit, signal) =>
+      laneRows: (query, lanes, limit, signal) =>
         laneRows
           ? answer(laneRows({ ...query, lanes, limit }, signal)).then((pages) =>
               pages.map((page) => toWirePage(def, page)),
             )
           : missing("laneRows"),
-      fetchTotals: (query, signal) =>
+      totals: (query, signal) =>
         totals ? answer(totals(query, signal)) : missing("totals"),
-      fetchOptions: (field, search, signal) =>
+      options: (field, search, signal) =>
         options ? answer(options(field, search, signal)) : missing("options"),
-      fetchGroups: (query, signal) =>
+      groups: (query, signal) =>
         groups ? answer(groups(query, signal)) : missing("groups"),
-      fetchExport: (query, request, signal) =>
+      export: (query, request, signal) =>
         exported
           ? answer(exported({ ...query, ...request }, signal))
           : missing("export"),
-      fetchTransitions: (signal) =>
+      transitions: (signal) =>
         transitions ? answer(transitions(signal)) : missing("transitions"),
       changeLane: (writes) =>
         changeLane

@@ -59,19 +59,19 @@ export async function readFirstStorefrontPage(
     source.capabilities,
     decodeStorefrontQuery(new URLSearchParams(queryString)),
   );
-  return source.fetchPage(query, STOREFRONT_PAGE_SIZE, NEVER);
+  return source.rows(query, STOREFRONT_PAGE_SIZE, NEVER);
 }
 
 export async function readStorefrontPage(
   params: URLSearchParams,
   signal: AbortSignal,
 ): Promise<PageResult> {
-  return source.fetchPage(readUserQuery(params), STOREFRONT_PAGE_SIZE, signal);
+  return source.rows(readUserQuery(params), STOREFRONT_PAGE_SIZE, signal);
 }
 
 export async function getStorefrontRow(
   params: URLSearchParams,
   signal: AbortSignal,
 ): Promise<GridRow | null> {
-  return source.fetchRow(params.get("key") ?? "", signal);
+  return source.row(params.get("key") ?? "", signal);
 }

@@ -52,13 +52,13 @@ export function ExportButton(props: ExportButtonProps) {
 function ExportControl({ fileName, columns }: ExportButtonProps) {
   const format = useFormat();
   const { def } = useFilterGridMeta();
-  const { fetchExport } = useFilterGridActions();
+  const { exportRows } = useFilterGridActions();
   const { layout } = useColumns();
   const [state, setState] = useState(IDLE);
   const run = async () => {
     setState({ exporting: true, problem: null });
     try {
-      await fetchExport(
+      await exportRows(
         columns ?? layout.map((column) => column.field.key),
         fileName ?? `${def.id}.csv`,
       );

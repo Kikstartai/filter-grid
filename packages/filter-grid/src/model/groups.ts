@@ -308,7 +308,7 @@ export function createGroupStore(
     pending = controller;
     store.set({ ...store.get(), status: "loading", error: null });
     try {
-      const result = await source.fetchGroups(query, controller.signal);
+      const result = await source.groups(query, controller.signal);
       if (controller.signal.aborted) {
         return;
       }
@@ -340,7 +340,7 @@ export function createGroupStore(
       group: query.group.slice(group.path.length),
     };
     try {
-      const result = await source.fetchGroups(childQuery, controller.signal);
+      const result = await source.groups(childQuery, controller.signal);
       if (controller.signal.aborted) {
         return;
       }

@@ -281,17 +281,17 @@ async function readAnswer(
   query: QueryState,
 ): Promise<Answer> {
   const signal = new AbortController().signal;
-  const first = await source.fetchPage(query, PAGE_SIZE, signal);
+  const first = await source.rows(query, PAGE_SIZE, signal);
   const pages = [first.rows];
   if (first.nextCursor !== null) {
-    const next = await source.fetchPage(
+    const next = await source.rows(
       { ...query, cursor: first.nextCursor },
       PAGE_SIZE,
       signal,
     );
     pages.push(next.rows);
   }
-  return { pages, count: await source.fetchCount(query, signal) };
+  return { pages, count: await source.count(query, signal) };
 }
 
 describe("the SQL source answers a random query as the memory source does", () => {

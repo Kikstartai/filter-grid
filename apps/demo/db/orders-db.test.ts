@@ -104,7 +104,7 @@ describe("the count", () => {
       createPostgrestSource(apiDef, createDataApiClient(token), {
         relation: ORDERS_RELATION,
       }),
-    ).fetchCount(query, new AbortController().signal);
+    ).count(query, new AbortController().signal);
     expect(viaSql).toBe(exact);
     expect(viaApi).toBe(exact);
   });
@@ -144,11 +144,11 @@ describe("the board's lane rows", () => {
       const signal = new AbortController().signal;
       const readLanes = (source: DataSource, query: QueryState) =>
         Promise.all([
-          source.fetchLaneRows(query, lanes, 20, signal),
+          source.laneRows(query, lanes, 20, signal),
           Promise.all(
             lanes.map(async (lane) => ({
               lane,
-              ...(await source.fetchPage(
+              ...(await source.rows(
                 {
                   ...query,
                   filters: [
@@ -238,7 +238,7 @@ describe("the plain migrations", () => {
       createPostgrestSource(ORDERS_GRID_DEF, createDataApiClient(token), {
         relation: ORDERS_RELATION,
       }),
-    ).fetchPage(query, 50, new AbortController().signal);
+    ).rows(query, 50, new AbortController().signal);
     expect(viaApi.rows.map((row) => row.id)).toContain(order.id);
   });
 });

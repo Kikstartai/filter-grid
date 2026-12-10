@@ -141,7 +141,7 @@ describe("the in-memory source sorts by several columns", () => {
   const source = createMemoryDataSource(TEST_DEF, rows);
   const signal = new AbortController().signal;
   const ids = async (query: QueryState) =>
-    (await source.fetchPage(query, 10, signal)).rows.map((row) => row.id);
+    (await source.rows(query, 10, signal)).rows.map((row) => row.id);
 
   test("each column keeps its own direction and the key breaks ties the first column's way", async () => {
     expect(

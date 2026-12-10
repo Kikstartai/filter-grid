@@ -441,7 +441,7 @@ describe("the memory source runs every operator", () => {
   const source = createMemoryDataSource(DEF, ROWS);
   const signal = new AbortController().signal;
   const ids = async (...filters: Filter[]) => {
-    const page = await source.fetchPage(
+    const page = await source.rows(
       withFilters(filters, "size", "asc"),
       50,
       signal,
@@ -670,19 +670,19 @@ describe("a scope", () => {
     };
     const source = withScope(
       createTestSource(CAPABILITIES, {
-        fetchPage: async (query) => {
+        rows: async (query) => {
           await record(query);
           return { rows: [], nextCursor: null };
         },
-        fetchCount: async (query) => {
+        count: async (query) => {
           await record(query);
           return 0;
         },
-        fetchTotals: async (query) => {
+        totals: async (query) => {
           await record(query);
           return [];
         },
-        fetchGroups: async (query) => {
+        groups: async (query) => {
           await record(query);
           return { groups: [], truncated: false };
         },
@@ -692,10 +692,10 @@ describe("a scope", () => {
     const signal = new AbortController().signal;
     const own = list("starred", "in", ["true"]);
     const user: QueryState = { ...BASE, filters: [own] };
-    await source.fetchPage(user, 10, signal);
-    await source.fetchCount(user, signal);
-    await source.fetchTotals(user, signal);
-    await source.fetchGroups(user, signal);
+    await source.rows(user, 10, signal);
+    await source.count(user, signal);
+    await source.totals(user, signal);
+    await source.groups(user, signal);
     expect(seen).toHaveLength(4);
     for (const query of seen) {
       expect(query.filters).toEqual([...(scope.filters ?? []), own]);

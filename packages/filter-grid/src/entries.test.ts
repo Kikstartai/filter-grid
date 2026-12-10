@@ -63,6 +63,36 @@ describe("entry points", () => {
 });
 
 describe("the core index", () => {
+  test("offers the read builders and paging a server source shares with the memory source", async () => {
+    const core: Record<string, unknown> = await import("./index.ts");
+    for (const name of [
+      "buildRowsQuery",
+      "buildCountQuery",
+      "buildTotalsQuery",
+      "buildGroupsQuery",
+      "buildLaneCountsQuery",
+      "buildLaneRowsQuery",
+      "buildOptionsQuery",
+      "buildRowQuery",
+      "toPageResult",
+      "toLanePages",
+      "toLaneCounts",
+      "toLanesAnswer",
+      "toTotalResults",
+      "toBucketValue",
+      "selectOptions",
+      "PAGE_LIMIT_MAX",
+      "listOrderKeys",
+      "validateRead",
+      "encodeCursor",
+      "decodeCursor",
+      "isCursorValue",
+      "toNextCursor",
+    ]) {
+      expect(core[name]).toBeDefined();
+    }
+  });
+
   test("offers the CSV helpers for an application's export, and keeps the client grid's export internals to itself", async () => {
     const core: Record<string, unknown> = await import("./index.ts");
     for (const name of [

@@ -5,8 +5,8 @@ import {
   SourceError,
   type Filter,
   type QueryState,
+  encodeCursor,
 } from "@kikstart/filter-grid";
-import { encodeCursor } from "@/lib/grid-query";
 
 import { TEST_DEF, offerAll, recordingExecutor } from "./sql-def.fixture";
 import { sqlRows } from "./sql-reads";

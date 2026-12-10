@@ -23,10 +23,11 @@ import {
   type GridRow,
   type GridValue,
   type QueryState,
-} from "@kikstart/filter-grid";
-import {
   buildCountQuery,
   buildRowsQuery,
+} from "@kikstart/filter-grid";
+import {
+  buildKeysetCondition,
   escapeLike,
   type ReadCondition,
 } from "@/lib/grid-query";
@@ -581,9 +582,12 @@ describe("every read the PostgREST source builds for a random query", () => {
           expect(page.select).toBe(selectColumns(DEF));
           expect(page.limit).toEqual([PAGE_SIZE + 1]);
           expect(page.order).toEqual(
-            buildRowsQuery(DEF, query, PAGE_SIZE).order.map(
-              (term) => term.field,
-            ),
+            buildRowsQuery(
+              DEF,
+              query,
+              PAGE_SIZE,
+              buildKeysetCondition,
+            ).order.map((term) => term.field),
           );
         }
         expect(counted.options).toEqual({ count: "exact", head: true });
@@ -600,8 +604,18 @@ describe("every read the PostgREST source builds for a random query", () => {
           return;
         }
         const { requests, cursor } = await readTwoPages(query, rows);
-        const first = buildRowsQuery(DEF, query, PAGE_SIZE);
-        const next = buildRowsQuery(DEF, { ...query, cursor }, PAGE_SIZE);
+        const first = buildRowsQuery(
+          DEF,
+          query,
+          PAGE_SIZE,
+          buildKeysetCondition,
+        );
+        const next = buildRowsQuery(
+          DEF,
+          { ...query, cursor },
+          PAGE_SIZE,
+          buildKeysetCondition,
+        );
         expectRoundTrip(requests[0], listConditionValues(first.where));
         expectRoundTrip(requests[1], [
           ...listConditionValues(next.where),

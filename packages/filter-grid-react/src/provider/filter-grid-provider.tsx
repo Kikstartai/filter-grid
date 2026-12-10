@@ -82,7 +82,7 @@ interface GridSession {
   sync: UrlSync;
 }
 
-function listGridFunctions(props: FilterGridProviderProps): GridFunctions {
+function resolveGridFunctions(props: FilterGridProviderProps): GridFunctions {
   if (props.server) {
     return props.server;
   }
@@ -97,7 +97,7 @@ function createGridSession(
   props: FilterGridProviderProps,
   timeZone: string,
 ): GridSession {
-  const value = createGridStores(props.def, listGridFunctions(props), {
+  const value = createGridStores(props.def, resolveGridFunctions(props), {
     timeZone,
     holdsAllRows: !props.server,
     scope: props.scope,

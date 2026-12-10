@@ -32,11 +32,21 @@ interface SummaryRead {
   want: RowsWant;
   epoch: number;
   answer: Promise<Summary>;
+  controller: AbortController | null;
+  readers: number;
+  settled: boolean;
 }
 
 function isWaiting<R>(resource: QueryResource<R>, query: QueryState): boolean {
   const state = resource.getState();
   return state.status === "loading" && sameFilters(state.query, query);
+}
+
+function listCarried(want: RowsWant, summary: Summary): RowsWant {
+  return {
+    count: want.count === true && summary.count !== undefined,
+    totals: want.totals === true && summary.totals !== undefined,
+  };
 }
 
 // The first page carries the count and totals the shown summaries wait for, so a change of filters is one request; a summary the page did not carry, or one read again after a write, asks on its own, both parts in one request.
@@ -52,9 +62,46 @@ export function createSummaryStores(
     count: stores.count ? isWaiting(stores.count, query) : false,
     totals: stores.total ? isWaiting(stores.total, query) : false,
   });
+  const forget = (read: SummaryRead) => {
+    if (last === read) {
+      last = null;
+    }
+  };
+  const ask = (query: QueryState, want: RowsWant): SummaryRead => {
+    const controller = new AbortController();
+    return {
+      query,
+      want,
+      epoch,
+      answer: source.getSummary(query, want, controller.signal),
+      controller,
+      readers: 0,
+      settled: false,
+    };
+  };
+  // One request may answer both summaries, so it is aborted only once every summary waiting on it has stopped waiting.
+  const join = (read: SummaryRead, signal: AbortSignal) => {
+    if (read.settled) {
+      return;
+    }
+    read.readers += 1;
+    const leave = () => {
+      read.readers -= 1;
+      if (read.readers === 0 && !read.settled) {
+        forget(read);
+        read.controller?.abort();
+      }
+    };
+    if (signal.aborted) {
+      leave();
+      return;
+    }
+    signal.addEventListener("abort", leave, { once: true });
+  };
   const read = async <K extends keyof Summary>(
     part: K,
     query: QueryState,
+    signal: AbortSignal,
   ): Promise<Summary[K]> => {
     const asked = part === "count" ? "count" : "totals";
     const held =
@@ -63,31 +110,46 @@ export function createSummaryStores(
       sameFilters(last.query, query) &&
       last.want[asked] === true;
     if (!held) {
-      const want = { ...waiting(query), [asked]: true };
-      last = {
-        query,
-        want,
-        epoch,
-        answer: source.getSummary(query, want, new AbortController().signal),
-      };
+      last = ask(query, { ...waiting(query), [asked]: true });
     }
-    return (await (last as SummaryRead).answer)[part];
+    const current = last as SummaryRead;
+    join(current, signal);
+    try {
+      return (await current.answer)[part];
+    } catch (error) {
+      forget(current);
+      throw error;
+    } finally {
+      current.settled = true;
+    }
   };
   rows?.carrySummaries({
     want: waiting,
     take: (query, want, answer) => {
-      last = { query, want, epoch, answer: Promise.resolve(answer) };
+      const carried = listCarried(want, answer);
+      if (!carried.count && !carried.totals) {
+        return;
+      }
+      last = {
+        query,
+        want: carried,
+        epoch,
+        answer: Promise.resolve(answer),
+        controller: null,
+        readers: 0,
+        settled: true,
+      };
     },
   });
   const after = rows ? rows.settled : undefined;
   stores.count = createQueryResource<number | null>(
     store,
-    async (query) => (await read("count", query)) ?? null,
+    async (query, signal) => (await read("count", query, signal)) ?? null,
     { initial: null, after },
   );
   stores.total = createQueryResource<TotalResult[]>(
     store,
-    async (query) => (await read("totals", query)) ?? [],
+    async (query, signal) => (await read("totals", query, signal)) ?? [],
     { initial: [], after },
   );
   return {

@@ -1,4 +1,4 @@
-import type { Condition } from "./condition.ts";
+import { buildCursorCondition, type Condition } from "./condition.ts";
 import { buildRowQuery } from "./row-query.ts";
 import { CSV_TYPE, encodeCsv, listExportFields } from "./csv.ts";
 import type {
@@ -291,7 +291,7 @@ function createRowsFunctions(
     return [...replaced.values()];
   };
   const readPage = (query: QueryState, limit: number) => {
-    const read = buildRowsQuery(def, query, limit);
+    const read = buildRowsQuery(def, query, limit, buildCursorCondition);
     const found = select(query, read.where, read.order);
     const after = read.after && createConditionTest(readFields, read.after);
     const start = after ? findFirstAfter(found, after) : 0;

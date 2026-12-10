@@ -8,9 +8,11 @@ import {
   type BaseGridDef,
   type GridRow,
   type QueryState,
+  buildRowsQuery,
+  encodeCursor,
+  toNextCursor,
 } from "@kikstart/filter-grid";
 import { buildKeysetCondition, expandRow } from "./keyset";
-import { encodeCursor, toNextCursor } from "./paging";
 
 const FC_RUNS = Number(process.env.FC_RUNS ?? 0);
 const FC_PARAMS = FC_RUNS > 0 ? { numRuns: FC_RUNS } : {};
@@ -32,6 +34,16 @@ function sorted(sort: QueryState["sort"], cursor: string | null): QueryState {
 }
 
 describe("the keyset condition", () => {
+  test("is the cursor condition of core's rows query on a server grid", () => {
+    const query = sorted(
+      [{ field: "a", direction: "asc" }],
+      encodeCursor(["5", "9"]),
+    );
+    const read = buildRowsQuery(DEF, query, 10, buildKeysetCondition);
+    expect(read.after).toEqual(buildKeysetCondition(DEF, query));
+    expect(read.after).toMatchObject({ type: "row", fields: ["a", "id"] });
+  });
+
   test("is none without a cursor", () => {
     expect(
       buildKeysetCondition(

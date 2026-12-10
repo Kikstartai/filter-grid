@@ -1,8 +1,11 @@
 import { offerAll, recordingExecutor } from "./sql-def.fixture";
 import { describe, expect, test } from "bun:test";
 
-import { type QueryState } from "@kikstart/filter-grid";
-import { buildRowQuery, decodeCursor } from "@/lib/grid-query";
+import {
+  type QueryState,
+  buildRowQuery,
+  decodeCursor,
+} from "@kikstart/filter-grid";
 import { sqlRows } from "./sql-reads";
 import { buildPageSql, printRowSql } from "./sql";
 import type { SqlGridDef } from "./sql-def";

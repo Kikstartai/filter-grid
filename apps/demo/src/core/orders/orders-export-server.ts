@@ -9,8 +9,8 @@ import {
   listGridCapabilities,
   SourceError,
   validateUserQuery,
+  PAGE_LIMIT_MAX,
 } from "@kikstart/filter-grid";
-import { PAGE_LIMIT_MAX } from "@/lib/grid-query";
 import { sqlRows, type SqlExecutor } from "@/lib/grid-sql";
 
 import { answerGridProblem } from "@/lib/grid-route";

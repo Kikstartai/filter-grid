@@ -237,7 +237,7 @@ describe("a field's value", () => {
     ).toBeTrue();
   });
 
-  test("rounds an integer half away from zero, as Postgres does", () => {
+  test("rounds an integer half away from zero", () => {
     const half = calculated("[a] / 2", "integer");
     expect(getFieldValue(half, { a: 5 })).toBe(3);
     expect(getFieldValue(half, { a: -5 })).toBe(-3);

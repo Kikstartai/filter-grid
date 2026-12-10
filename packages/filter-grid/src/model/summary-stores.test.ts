@@ -56,3 +56,123 @@ describe("the summary stores on a server source", () => {
     ]);
   });
 });
+
+interface Asked {
+  request: RowsRequest;
+  signal: AbortSignal;
+}
+
+function hang(signal: AbortSignal): Promise<never> {
+  return new Promise((_, reject) => {
+    signal.addEventListener("abort", () =>
+      reject(new DOMException("aborted", "AbortError")),
+    );
+  });
+}
+
+function openSummaries(
+  getRows: (
+    request: RowsRequest,
+    signal: AbortSignal,
+    memory: ReturnType<typeof createMemorySource>,
+  ) => ReturnType<ReturnType<typeof createMemorySource>["getRows"]>,
+  withRows: boolean,
+) {
+  const memory = createMemorySource(TEST_DEF, ROWS);
+  const source = createGridSource(TEST_DEF, {
+    ...memory,
+    getRows: (request, signal) => getRows(request, signal, memory),
+  });
+  const query = createQueryStore(
+    TEST_DEF,
+    source.capabilities,
+    defaultQuery(TEST_DEF),
+  );
+  const rows = withRows ? createRowStore(query, source, 50) : null;
+  rows?.subscribe(() => undefined);
+  return { query, ...createSummaryStores(query, source, rows) };
+}
+
+describe("the summary stores' requests", () => {
+  test("a summary read the filters moved past is aborted", async () => {
+    const asked: Asked[] = [];
+    const { query, count, total } = openSummaries((request, signal) => {
+      asked.push({ request, signal });
+      return hang(signal);
+    }, false);
+    count.subscribe(() => undefined);
+    total.subscribe(() => undefined);
+    await settle();
+    expect(asked).toHaveLength(1);
+    expect(asked[0].request.want).toEqual({ count: true, totals: true });
+    query.dispatch({
+      type: "setFilter",
+      filter: { field: "status", op: "in", values: ["open"] },
+    });
+    await settle();
+    expect(asked).toHaveLength(2);
+    expect(asked[0].signal.aborted).toBe(true);
+    expect(asked[1].signal.aborted).toBe(false);
+  });
+
+  test("a request both summaries share is aborted only when both stop waiting", async () => {
+    const asked: Asked[] = [];
+    const { count, total } = openSummaries((request, signal) => {
+      asked.push({ request, signal });
+      return hang(signal);
+    }, false);
+    const leaveCount = count.subscribe(() => undefined);
+    const leaveTotal = total.subscribe(() => undefined);
+    await settle();
+    expect(asked).toHaveLength(1);
+    leaveCount();
+    await settle();
+    expect(asked[0].signal.aborted).toBe(false);
+    leaveTotal();
+    await settle();
+    expect(asked[0].signal.aborted).toBe(true);
+  });
+
+  test("a refused summary is asked again on the next read, not answered from the refusal", async () => {
+    let calls = 0;
+    const { count } = openSummaries((request, signal, memory) => {
+      calls += 1;
+      if (calls === 1) {
+        return Promise.reject(new Error("down"));
+      }
+      return memory.getRows(request, signal);
+    }, false);
+    count.subscribe(() => undefined);
+    await settle();
+    expect(count.getState().status).toBe("error");
+    count.reload();
+    await settle();
+    expect(calls).toBe(2);
+    expect(count.getState().result).toBe(3);
+  });
+
+  test("a first page that leaves out the count it was asked for falls back to the summary's own read", async () => {
+    const asked: RowsRequest[] = [];
+    const { query, count } = openSummaries(async (request, signal, memory) => {
+      asked.push(request);
+      const answer = await memory.getRows(request, signal);
+      if (request.limit === 0 || !("rows" in answer)) {
+        return answer;
+      }
+      return { rows: answer.rows, nextCursor: answer.nextCursor };
+    }, true);
+    count.subscribe(() => undefined);
+    await settle();
+    asked.length = 0;
+    query.dispatch({
+      type: "setFilter",
+      filter: { field: "status", op: "in", values: ["open"] },
+    });
+    await settle();
+    expect(asked.map((request) => [request.limit, request.want])).toEqual([
+      [50, { count: true, totals: false }],
+      [0, { count: true, totals: false }],
+    ]);
+    expect(count.getState().result).toBe(2);
+  });
+});

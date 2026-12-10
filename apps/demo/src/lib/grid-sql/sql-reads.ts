@@ -18,8 +18,6 @@ import {
   type RowsWant,
   type Summary,
   type TotalResult,
-} from "@kikstart/filter-grid";
-import {
   buildGroupsQuery,
   buildLaneCountsQuery,
   buildLaneRowsQuery,
@@ -29,12 +27,16 @@ import {
   buildTotalsQuery,
   selectOptions,
   toBucketValue,
-  toDatabaseProblem,
   toLaneCounts,
   toLanePages,
   toPageResult,
   toLanesAnswer,
   toTotalResults,
+} from "@kikstart/filter-grid";
+import {
+  buildKeysetCondition,
+  sumColumn,
+  toDatabaseProblem,
 } from "@/lib/grid-query";
 
 import {
@@ -47,7 +49,6 @@ import {
   printRowSql,
   printRowsSql,
   printTotalsSql,
-  sumColumn,
   type SqlLookup,
   type SqlQuery,
 } from "./sql";
@@ -107,7 +108,7 @@ async function readPage(
   if (limit === 0) {
     return { rows: [], nextCursor: null };
   }
-  const asked = buildRowsQuery(def, query, limit);
+  const asked = buildRowsQuery(def, query, limit, buildKeysetCondition);
   const rows = await runSql<GridRow>(
     execute,
     printRowsSql(def, asked, isCombineOr(query)),

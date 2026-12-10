@@ -14,13 +14,10 @@ import {
   type GridRow,
   type QueryState,
   type TextCondition,
-} from "@kikstart/filter-grid";
-import {
   buildCountQuery,
   buildGroupsQuery,
   buildRowsQuery,
   buildTotalsQuery,
-  escapeLike,
   type BucketKey,
   type CountQuery,
   type GroupsQuery,
@@ -31,6 +28,11 @@ import {
   type RowQuery,
   type RowsQuery,
   type TotalsQuery,
+} from "@kikstart/filter-grid";
+import {
+  buildKeysetCondition,
+  escapeLike,
+  sumColumn,
   type ReadCondition,
 } from "@/lib/grid-query";
 
@@ -42,10 +44,6 @@ export interface SqlQuery {
   text: string;
   values: SqlValue[];
 }
-
-const IDENTIFIER_MAX_LENGTH = 63;
-
-const HASH_LENGTH = 8;
 
 const TEXT_ORDER = "COLLATE pg_c_utf8";
 
@@ -74,27 +72,6 @@ export function quoteName(name: string): string {
 // A column after a table alias or AS may be any keyword in Postgres, so only a name that is not plain needs quoting there.
 export function identifier(name: string): string {
   return PLAIN_NAME.test(name) ? name : quoteName(name);
-}
-
-function hashName(name: string): string {
-  let hash = 0x811c9dc5;
-  for (let index = 0; index < name.length; index++) {
-    hash ^= name.charCodeAt(index);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  return (hash >>> 0).toString(16).padStart(HASH_LENGTH, "0");
-}
-
-function shortenIdentifier(name: string): string {
-  if (name.length <= IDENTIFIER_MAX_LENGTH) {
-    return name;
-  }
-  const kept = IDENTIFIER_MAX_LENGTH - HASH_LENGTH - 1;
-  return `${name.slice(0, kept)}_${hashName(name)}`;
-}
-
-export function sumColumn(field: string): string {
-  return shortenIdentifier(`${field}_sum`);
 }
 
 function column(name: string): string {
@@ -348,7 +325,7 @@ function orderBy(def: SqlGridDef, order: OrderTerm[]): string {
 // An OR across fields has no index that also gives the order, so under Match any the rows are read first, behind OFFSET 0, and sorted after: an ordered walk of the sort index would not stop when few rows match.
 function printOrderedSql(
   def: SqlGridDef,
-  rows: RowsQuery,
+  rows: RowsQuery<ReadCondition>,
   matchAny: boolean,
   limit: number,
 ): SqlQuery {
@@ -373,7 +350,7 @@ function printOrderedSql(
 
 export function printRowsSql(
   def: SqlGridDef,
-  rows: RowsQuery,
+  rows: RowsQuery<ReadCondition>,
   matchAny = false,
 ): SqlQuery {
   return printOrderedSql(def, rows, matchAny, rows.limit + 1);
@@ -386,7 +363,7 @@ export function buildPageSql(
 ): SqlQuery {
   return printRowsSql(
     def,
-    buildRowsQuery(def, query, limit),
+    buildRowsQuery(def, query, limit, buildKeysetCondition),
     isCombineOr(query),
   );
 }

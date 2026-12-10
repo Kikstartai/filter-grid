@@ -4,8 +4,8 @@ import {
   defaultQuery,
   type QueryState,
   type SortDirection,
+  encodeCursor,
 } from "@kikstart/filter-grid";
-import { encodeCursor } from "@/lib/grid-query";
 
 import { TEST_DEF, offerAll } from "./sql-def.fixture";
 import { buildPageSql } from "./sql";

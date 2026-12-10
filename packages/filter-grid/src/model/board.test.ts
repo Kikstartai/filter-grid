@@ -356,4 +356,76 @@ describe("lane counts", () => {
     ]);
     expect(calls.counts).toBe(0);
   });
+
+  interface PendingCount {
+    signal: AbortSignal;
+    answer: (count: number) => void;
+  }
+
+  const recountSource = (pending: PendingCount[]) => {
+    const plain = createSource({ transitions: 0, moves: [] });
+    return createTestSource(CAPABILITIES, {
+      getLanes: async (query, lanes, limit, want, signal) => {
+        const answered = await plain.getLanes(
+          query,
+          lanes,
+          limit,
+          want,
+          signal,
+        );
+        const count = await new Promise<number>((resolve) => {
+          if (limit > 0) {
+            resolve(1);
+            return;
+          }
+          pending.push({ signal, answer: resolve });
+        });
+        return {
+          ...answered,
+          lanes: answered.lanes.map((lane) => ({ ...lane, count })),
+        };
+      },
+      moveRow: async ({ key, lane }) => [{ id: key, status: lane ?? null }],
+    });
+  };
+
+  const readCounts = (board: BoardStore) =>
+    [...board.getState().lanes.values()].map((state) => state.count);
+
+  test("only the latest recount writes the lane counts, and a superseded one is aborted", async () => {
+    const pending: PendingCount[] = [];
+    const source = recountSource(pending);
+    const queries = getLaneQueries(TEST_DEF, BASE, source);
+    const board = createBoardStore(TEST_DEF, source, queries ?? new Map());
+    board.subscribe(() => undefined);
+    await settle();
+    await board.move({ id: "a", from: "open", to: "done", index: 0 });
+    await board.move({ id: "b", from: "open", to: "done", index: 0 });
+    await settle();
+    expect(pending).toHaveLength(2);
+    expect(pending[0].signal.aborted).toBe(true);
+    pending[1].answer(7);
+    await settle();
+    pending[0].answer(3);
+    await settle();
+    expect(readCounts(board)).toEqual([7, 7]);
+  });
+
+  test("a recount that answers after the board stopped writes nothing", async () => {
+    const pending: PendingCount[] = [];
+    const source = recountSource(pending);
+    const queries = getLaneQueries(TEST_DEF, BASE, source);
+    const board = createBoardStore(TEST_DEF, source, queries ?? new Map());
+    const stop = board.subscribe(() => undefined);
+    await settle();
+    await board.move({ id: "a", from: "open", to: "done", index: 0 });
+    await settle();
+    expect(pending).toHaveLength(1);
+    stop();
+    await settle();
+    expect(pending[0].signal.aborted).toBe(true);
+    pending[0].answer(9);
+    await settle();
+    expect(readCounts(board)).toEqual([1, 1]);
+  });
 });

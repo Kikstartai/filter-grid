@@ -20,8 +20,8 @@ import {
   type GridRow,
   type GridValue,
   type QueryState,
+  toNextCursor,
 } from "@kikstart/filter-grid";
-import { toNextCursor } from "@/lib/grid-query";
 
 import { TEST_DEF } from "./sql-def.fixture";
 import {

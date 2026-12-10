@@ -12,10 +12,6 @@ import {
   type NotCondition,
   type OrCondition,
   type TextCondition,
-} from "@kikstart/filter-grid";
-import {
-  escapeLike,
-  expandRow,
   type BucketKey,
   type CountQuery,
   type GroupsQuery,
@@ -23,10 +19,15 @@ import {
   type LaneRowsQuery,
   type OptionColumn,
   type OptionsQuery,
-  type ReadCondition,
   type RowQuery,
   type RowsQuery,
   type TotalsQuery,
+} from "@kikstart/filter-grid";
+import {
+  escapeLike,
+  expandRow,
+  sumColumn,
+  type ReadCondition,
 } from "@/lib/grid-query";
 
 export interface PostgrestOrder {
@@ -207,7 +208,7 @@ export function selectColumns(def: BaseGridDef): string {
 // A text column orders by its own collation, which PostgREST cannot override, so the application declares a sortable text column COLLATE pg_c_utf8.
 function printOrderedRead(
   def: BaseGridDef,
-  rows: RowsQuery,
+  rows: RowsQuery<ReadCondition>,
   limit: number,
 ): PostgrestRead {
   return {
@@ -224,7 +225,7 @@ function printOrderedRead(
 
 export function printRowsRead(
   def: BaseGridDef,
-  rows: RowsQuery,
+  rows: RowsQuery<ReadCondition>,
 ): PostgrestRead {
   return printOrderedRead(def, rows, rows.limit + 1);
 }
@@ -277,7 +278,7 @@ export function printCountRead(
 }
 
 export function sumAlias(field: string): string {
-  return `${column(field)}_sum`;
+  return sumColumn(column(field));
 }
 
 function sumList(sums: string[]): string[] {

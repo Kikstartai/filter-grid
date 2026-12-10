@@ -22,8 +22,6 @@ import {
   type RowsWant,
   type Summary,
   type TotalResult,
-} from "@kikstart/filter-grid";
-import {
   buildCountQuery,
   buildGroupsQuery,
   buildLaneCountsQuery,
@@ -40,7 +38,8 @@ import {
   toLanesAnswer,
   toTotalResults,
   type BucketKey,
-} from "@/lib/grid-query";
+} from "@kikstart/filter-grid";
+import { buildKeysetCondition } from "@/lib/grid-query";
 
 import { runRead, type PostgrestClient } from "./data-api-client";
 import {
@@ -111,7 +110,7 @@ async function readPage(
   if (limit === 0) {
     return { rows: [], nextCursor: null };
   }
-  const asked = buildRowsQuery(def, query, limit);
+  const asked = buildRowsQuery(def, query, limit, buildKeysetCondition);
   const response = await runRead<GridRow[]>(
     dataApi,
     table,

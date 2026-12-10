@@ -1,7 +1,6 @@
 import { compareCellValues, readCellValue } from "./cell-value.ts";
 import {
   all,
-  buildCursorCondition,
   buildOptionCondition,
   buildQueryCondition,
   listOptionFields,
@@ -71,12 +70,17 @@ export interface BucketKey {
   emptyIsBlank: boolean;
 }
 
-export interface RowsQuery {
+export interface RowsQuery<After = Condition> {
   where: Condition;
   order: OrderTerm[];
-  after: Condition | null;
+  after: After | null;
   limit: number;
 }
+
+export type CursorConditionBuilder<After> = (
+  def: BaseGridDef,
+  query: QueryState,
+) => After | null;
 
 export interface CountQuery {
   where: Condition;
@@ -156,15 +160,16 @@ export function clampPageLimit(limit: number): number {
   return Math.min(Math.floor(limit), PAGE_LIMIT_MAX);
 }
 
-export function buildRowsQuery(
+export function buildRowsQuery<After>(
   def: BaseGridDef,
   query: QueryState,
   limit: number,
-): RowsQuery {
+  buildAfter: CursorConditionBuilder<After>,
+): RowsQuery<After> {
   return {
     where: readWhere(def, query),
     order: listOrderTerms(def, query),
-    after: buildCursorCondition(def, query),
+    after: buildAfter(def, query),
     limit: clampPageLimit(limit),
   };
 }

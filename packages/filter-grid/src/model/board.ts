@@ -198,6 +198,7 @@ export function createBoardStore(
   const rowStores = new Map<string, RowStore>();
   const unwatch = new Map<string, () => void>();
   const begin = createAbortable();
+  const beginRecount = createAbortable();
   let counted: LaneCount[] | null = null;
   const queue = createMoveQueue();
   let problem: Problem | null = null;
@@ -284,14 +285,18 @@ export function createBoardStore(
     if (!started || !firstStore) {
       return;
     }
+    const controller = beginRecount();
     try {
       const answered = await source.getLanes(
         withoutLaneFilter(def, firstStore.getQuery()),
         lanes,
         0,
         { counts: true },
-        new AbortController().signal,
+        controller.signal,
       );
+      if (controller.signal.aborted || !started) {
+        return;
+      }
       counted = toCounts(answered);
       followLanes();
     } catch {
@@ -333,6 +338,7 @@ export function createBoardStore(
     }
     return () => {
       started = false;
+      beginRecount();
       if (reading) {
         begin();
       }

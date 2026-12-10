@@ -1,14 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import fc from "fast-check";
 
-import { CONFORMANCE_DEF, toConformanceQuery } from "@/lib/grid-conformance";
 import {
   decodeCursor,
   encodeCursor,
   listOrderKeys,
   toNextCursor,
   validateRead,
-} from "./paging";
+} from "@kikstart/filter-grid";
+import { CONFORMANCE_DEF, toConformanceQuery } from "@/lib/grid-conformance";
 
 function query(partial: Parameters<typeof toConformanceQuery>[1] = {}) {
   return toConformanceQuery(CONFORMANCE_DEF, partial);

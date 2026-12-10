@@ -6,8 +6,8 @@ import {
   type BaseGridDef,
   type GridRow,
   type QueryState,
+  buildCountQuery,
 } from "@kikstart/filter-grid";
-import { buildCountQuery } from "@/lib/grid-query";
 import { CONFORMANCE_DEF, toConformanceQuery } from "@/lib/grid-conformance";
 
 import { printWhere } from "./postgrest";
@@ -162,6 +162,48 @@ describe("the translator", () => {
 });
 
 describe("the source", () => {
+  test("a total on a field key past Postgres's name limit is read back under the alias it asked for", async () => {
+    const key = `amount_${"x".repeat(60)}`;
+    const def: BaseGridDef = {
+      ...DEF,
+      fields: DEF.fields.map((field) =>
+        field.key === "amount" ? { ...field, key } : field,
+      ),
+      filters: [],
+      sorts: ["id"],
+      groups: [],
+      totalFields: [key],
+    };
+    const { client, calls } = createFakeClient((call) => ({
+      data: [
+        Object.fromEntries([
+          ["count", 2],
+          ...(call.select ?? "")
+            .split(",")
+            .filter((term) => term.endsWith(".sum()"))
+            .map((term) => [term.split(":")[0].slice(0, 63), "12.5"]),
+        ]),
+      ],
+      error: null,
+    }));
+    const result = await dataApiRows(
+      client,
+      TABLE,
+      def,
+      {
+        ...toConformanceQuery(def, {}),
+        limit: 0,
+        want: { totals: true },
+      },
+      signal,
+    );
+    expect(calls).toHaveLength(1);
+    expect(calls[0].select?.split(",")[1].split(":")[0].length).toBe(63);
+    expect(result).toMatchObject({
+      totals: [{ field: key, available: true, sum: 12.5, rows: 2 }],
+    });
+  });
+
   test("groups are counted, ordered and cut in the database: one read past the limit flags the cut and keeps what it read", async () => {
     const rows = Array.from({ length: GROUP_LIMIT + 1 }, (_, at) => ({
       value: `v${String(at).padStart(3, "0")}`,

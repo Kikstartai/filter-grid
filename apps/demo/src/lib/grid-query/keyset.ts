@@ -7,13 +7,11 @@ import {
   type CompareOp,
   type Condition,
   type QueryState,
-} from "@kikstart/filter-grid";
-import {
   decodeCursor,
   isCursorValue,
   listOrderKeys,
   type CursorValue,
-} from "./paging";
+} from "@kikstart/filter-grid";
 
 // The fields' values, read left to right, come after (gt) or before (lt) the values.
 export interface RowCondition {

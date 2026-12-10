@@ -210,6 +210,7 @@ export function createBoardStore(
   const queue = createMoveQueue();
   let problem: Problem | null = null;
   let reading: string[] | null = null;
+  let readingCounts = false;
   const readLanes = () => {
     return new Map<string, BoardLaneState>(
       lanes.map((lane) => {
@@ -238,6 +239,7 @@ export function createBoardStore(
     const controller = begin();
     const counting = counts ? beginRecount() : null;
     reading = wanted;
+    readingCounts = counts;
     try {
       const answered = await source.getLanes(
         withoutLaneFilter(def, firstStore.getQuery()),
@@ -434,7 +436,10 @@ export function createBoardStore(
     });
     rowStores.get(to)?.insertRow(index, updated);
     if (reading || stale) {
-      void loadLanes([...(reading ?? []), from, to]);
+      void loadLanes(
+        [...(reading ?? []), from, to],
+        reading !== null && readingCounts,
+      );
     }
     if (from !== to) {
       void recount();

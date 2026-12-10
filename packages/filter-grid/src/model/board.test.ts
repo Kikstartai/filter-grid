@@ -448,6 +448,52 @@ describe("lane counts", () => {
     expect(readCounts(board)).toEqual([4, 4]);
   });
 
+  test("an in-lane reorder while a counting lane read is in flight still brings the lane counts", async () => {
+    const plain = createSource({ transitions: 0, moves: [] });
+    const gates: (() => void)[] = [];
+    let counted = 0;
+    const source = createTestSource(CAPABILITIES, {
+      getLanes: async (query, lanes, limit, want, signal) => {
+        const count = want.counts ? (counted += 1) : undefined;
+        await new Promise<void>((resolve) => gates.push(resolve));
+        const answered = await plain.getLanes(
+          query,
+          lanes,
+          limit,
+          want,
+          signal,
+        );
+        return {
+          ...answered,
+          lanes: answered.lanes.map((lane) => ({
+            ...lane,
+            count,
+          })),
+        };
+      },
+      moveRow: async ({ key, lane }) => [{ id: key, status: lane ?? "open" }],
+    });
+    const queries = getLaneQueries(TEST_DEF, BASE, source);
+    const board = createBoardStore(TEST_DEF, source, queries ?? new Map());
+    board.subscribe(() => undefined);
+    await settle();
+    gates.shift()?.();
+    await settle();
+    board.reload();
+    await settle();
+    expect(gates).toHaveLength(1);
+    const moved = board.move({ id: "a", from: "open", to: "open", index: 1 });
+    await settle();
+    while (gates.length > 0) {
+      gates.shift()?.();
+      await settle();
+    }
+    await moved.catch(() => undefined);
+    await settle();
+    expect(counted).toBeGreaterThan(1);
+    expect(readCounts(board)).toEqual([counted, counted]);
+  });
+
   test("a reload's counts supersede a recount still in flight", async () => {
     const pending: PendingCount[] = [];
     const source = recountSource(pending);

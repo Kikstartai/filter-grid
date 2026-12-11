@@ -306,9 +306,12 @@ test("several customers in the URL read their labels in one option request", asy
   const lookups: string[] = [];
   page.on("request", (request) => {
     const url = new URL(request.url());
-    const search = decodeURIComponent(url.search);
-    if (url.pathname.endsWith("/order_customers") && search.includes(".in.(")) {
-      lookups.push(search);
+    if (
+      url.pathname === "/api/orders/options" &&
+      url.searchParams.get("field") === "customer_id" &&
+      url.searchParams.has("values")
+    ) {
+      lookups.push(decodeURIComponent(url.search));
     }
   });
   await openGrid(

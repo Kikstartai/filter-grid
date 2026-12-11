@@ -48,12 +48,11 @@ async function apiValues(query: string, field: string): Promise<unknown[]> {
   return [...new Set(rows.map((row) => row[field]))].sort();
 }
 
+// A period reaches the rows route as a between whose upper bound is left out, written "min..<max".
 function listSentInstants(url: string, column: string): number[] {
-  const text = decodeURIComponent(url);
-  return ["gte", "lt"].map((op) => {
-    const found = text.match(new RegExp(`${column}\\.${op}\\."([^"]+)"`));
-    return new Date(found?.[1] ?? "").getTime();
-  });
+  const pair = new URL(url).searchParams.get(`f.${column}.between`) ?? "";
+  const [min, max] = pair.split("..");
+  return [min, max.replace(/^</, "")].map((at) => new Date(at).getTime());
 }
 
 async function openOps(page: Page, field: string) {
@@ -271,7 +270,7 @@ test.describe("in period", () => {
     const bounded = page.waitForRequest(
       (request) =>
         isOrdersRead(request.url()) &&
-        decodeURIComponent(request.url()).includes("created_at.gte."),
+        decodeURIComponent(request.url()).includes("f.created_at.between="),
     );
     await openFilter(page, "created_at");
     await pickPeriod(page, "created_at", "last-7-days");
@@ -534,7 +533,7 @@ test.describe("what the orders grid answers", () => {
     await openGrid(page, "/orders");
     await timeOutFilter(page, "note");
     const answer = page.waitForResponse(
-      (response) => isOrdersRead(response.url()) && response.status() === 500,
+      (response) => isOrdersRead(response.url()) && response.status() === 504,
     );
     await openFilter(page, "note");
     const input = filterPanel(page).locator('[data-filter="note.value"]');

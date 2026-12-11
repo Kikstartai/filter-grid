@@ -48,7 +48,11 @@ function listInnerBorders(container: Locator): Promise<string[]> {
 }
 
 function isAssigneeRead(url: string): boolean {
-  return new URL(url).pathname.endsWith("/order_assignees");
+  const read = new URL(url);
+  return (
+    read.pathname === "/api/orders/options" &&
+    read.searchParams.get("field") === "assignee"
+  );
 }
 
 test("a link with a filter paints the Status pill and the narrowed count with no layout shift", async ({

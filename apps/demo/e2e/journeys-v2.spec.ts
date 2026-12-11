@@ -46,7 +46,7 @@ test.describe("the redesign's journeys on /orders", () => {
       .toEqual(["Paid"]);
     await page.waitForLoadState("networkidle");
     expect(watched.rows).toHaveLength(1);
-    expect(watched.rows[0]).toContain('status_code.in.("paid")');
+    expect(watched.rows[0]).toContain("f.status_code.in=paid");
   });
 
   test("journey 2: a header sort and Back each take one rows request, and Back writes nothing", async ({

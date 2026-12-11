@@ -10,7 +10,6 @@ import {
   type GridFunctions,
   type GridRow,
   type LanesAnswer,
-  type PageResult,
   type RowsAnswer,
   writeOptionsRequestToUrl,
 } from "@kikstart/filter-grid";
@@ -56,13 +55,11 @@ const ORDERS_FUNCTIONS: GridFunctions = {
 
 interface OrdersQueryProviderProps {
   queryString: string;
-  initialPage?: PageResult;
   children: ReactNode;
 }
 
 export function OrdersQueryProvider({
   queryString,
-  initialPage,
   children,
 }: OrdersQueryProviderProps) {
   return (
@@ -73,7 +70,6 @@ export function OrdersQueryProvider({
       def={ORDERS_GRID_DEF}
       server={ORDERS_FUNCTIONS}
       initialState={{ query: readGridQuery(ORDERS_GRID_DEF, queryString) }}
-      initialPage={initialPage}
     >
       {children}
     </FilterGridProvider>

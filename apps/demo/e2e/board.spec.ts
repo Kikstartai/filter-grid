@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 
 import { createDemoPool } from "../src/lib/db/pool";
 import { center, dragTo, expect, open, test } from "./fixtures";
+import { readSentRequest } from "./grid-oracle";
 
 const BOARD = "/orders?view-type=board&f.channel.in=phone";
 
@@ -158,14 +159,14 @@ test("journey 7: the view type switch reads every lane's first page in one reque
   page.on("request", (request) => {
     const url = new URL(request.url());
     if (url.pathname === "/api/orders/lanes") {
-      lanes.push(url.search);
+      lanes.push(url.href);
     }
-    // The toolbar's count (limit=0) waits for the table's rows, not the scroll, so it may land at any point here.
+    // The toolbar's count (a limit of 0) waits for the table's rows, not the scroll, so it may land at any point here.
     if (
       url.pathname === "/api/orders/rows" &&
-      url.searchParams.get("limit") !== "0"
+      readSentRequest(url.href)?.limit !== 0
     ) {
-      pages.push(decodeURIComponent(url.search));
+      pages.push(url.href);
     }
   });
   await open(page, "/orders?f.channel.in=phone");
@@ -187,7 +188,11 @@ test("journey 7: the view type switch reads every lane's first page in one reque
     .toBeGreaterThan(0);
   expect(lanes).toHaveLength(1);
   expect(pages).toHaveLength(1);
-  expect(pages[0]).toContain("f.status_code.in=pending");
+  expect(readSentRequest(pages[0])?.filters).toContainEqual({
+    field: "status_code",
+    op: "in",
+    values: ["pending"],
+  });
   await expect.poll(() => cards.count()).toBeGreaterThan(first);
 });
 

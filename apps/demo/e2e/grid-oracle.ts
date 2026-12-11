@@ -28,6 +28,22 @@ async function call(path: string): Promise<unknown> {
   return answer.ok ? answer.value : null;
 }
 
+export interface SentRequest {
+  filters: { field: string; op: string; [key: string]: unknown }[];
+  sort: { field: string; direction: string }[];
+  group: string[];
+  cursor: string | null;
+  limit: number;
+  field?: string;
+  search?: { query?: string; values?: string[] };
+}
+
+// The browser sends each grid read as one JSON value in the request parameter.
+export function readSentRequest(url: string): SentRequest | null {
+  const sent = new URL(url).searchParams.get("request");
+  return sent === null ? null : (JSON.parse(sent) as SentRequest);
+}
+
 export function isOrdersRead(url: string): boolean {
   return new URL(url).pathname.startsWith("/api/orders/");
 }

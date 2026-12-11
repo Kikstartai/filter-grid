@@ -9,10 +9,6 @@ import {
   watchUrl,
 } from "./fixtures";
 
-function readFilter(search: string): string {
-  return search;
-}
-
 test("Back and Forward restore the query with one rows request each, and write nothing back", async ({
   page,
 }) => {
@@ -29,13 +25,19 @@ test("Back and Forward restore the query with one rows request each, and write n
   await page.waitForLoadState("networkidle");
   expect(await urlPath(page)).toBe("/orders");
   expect(watched.rows).toHaveLength(1);
-  expect(readFilter(watched.rows[0])).not.toContain("f.status_code.in=");
+  expect(
+    watched.rows[0].filters.some((filter) => filter.field === "status_code"),
+  ).toBe(false);
 
   await page.goForward();
   await expect(pill).toBeVisible();
   await page.waitForLoadState("networkidle");
   expect(await urlPath(page)).toBe("/orders?f.status_code.in=paid");
   expect(watched.rows).toHaveLength(2);
-  expect(readFilter(watched.rows[1])).toContain("f.status_code.in=paid");
+  expect(watched.rows[1].filters).toContainEqual({
+    field: "status_code",
+    op: "in",
+    values: ["paid"],
+  });
   expect(await watched.changes()).toEqual([]);
 });

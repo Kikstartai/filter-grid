@@ -11,6 +11,7 @@ import {
   pills,
   test,
 } from "./fixtures";
+import { readSentRequest } from "./grid-oracle";
 import { cumulativeLayoutShift } from "./theme";
 
 const pill = (page: Page, field: string) =>
@@ -48,10 +49,9 @@ function listInnerBorders(container: Locator): Promise<string[]> {
 }
 
 function isAssigneeRead(url: string): boolean {
-  const read = new URL(url);
   return (
-    read.pathname === "/api/orders/options" &&
-    read.searchParams.get("field") === "assignee"
+    new URL(url).pathname === "/api/orders/options" &&
+    readSentRequest(url)?.field === "assignee"
   );
 }
 

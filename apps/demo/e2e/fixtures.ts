@@ -7,7 +7,7 @@ import {
   type Page,
 } from "@playwright/test";
 
-import { isOrdersRead } from "./grid-oracle";
+import { isOrdersRead, readSentRequest, type SentRequest } from "./grid-oracle";
 
 interface Fixtures {
   pageErrors: string[];
@@ -57,6 +57,8 @@ export {
   apiRows,
   isOrdersRead,
   ORDERS_ROWS_PATH,
+  readSentRequest,
+  type SentRequest,
 } from "./grid-oracle";
 
 // A filter too slow for the database comes back as the route answers a cancelled statement.
@@ -64,7 +66,9 @@ export async function timeOutFilter(page: Page, column: string) {
   await page.route(
     (url) =>
       isOrdersRead(url.href) &&
-      decodeURIComponent(url.search).includes(`${column}.`),
+      (readSentRequest(url.href)?.filters ?? []).some(
+        (filter) => filter.field === column,
+      ),
     (route) =>
       route.fulfill({
         status: 504,
@@ -255,15 +259,20 @@ interface UrlWrite {
   at: number;
 }
 
-// A count or a total asks for no rows (limit=0), so only a GET that asks for rows counts as a rows read.
+// A count or a total asks for no rows (a limit of 0), so only a GET that asks for rows counts as a rows read.
 // Next may replace an entry with the same URL, so only a push or a replace that moves the URL counts as a write.
 export async function watchUrl(page: Page, rowsPath: string) {
-  const rows: string[] = [];
+  const rows: SentRequest[] = [];
   page.on("request", (request) => {
     const url = new URL(request.url());
-    const aggregate = url.searchParams.get("limit") === "0";
-    if (url.pathname === rowsPath && request.method() === "GET" && !aggregate) {
-      rows.push(decodeURIComponent(url.search));
+    const sent = readSentRequest(url.href);
+    if (
+      url.pathname === rowsPath &&
+      request.method() === "GET" &&
+      sent !== null &&
+      sent.limit !== 0
+    ) {
+      rows.push(sent);
     }
   });
   await page.evaluate(() => {

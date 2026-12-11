@@ -11,7 +11,11 @@ import {
   test,
   texts,
 } from "./fixtures";
-import { ORDERS_ROWS_PATH } from "./grid-oracle";
+import {
+  ORDERS_ROWS_PATH,
+  readSentRequest,
+  type SentRequest,
+} from "./grid-oracle";
 
 const group = (page: Page, value: string) =>
   page.locator(`[data-group='${value}']`);
@@ -75,27 +79,23 @@ test.describe("grouping on the orders grid", () => {
   test("a typed URL with two levels nests region under status, the children read only when a parent opens", async ({
     page,
   }) => {
-    const groupReads: string[] = [];
+    const groupReads: SentRequest[] = [];
     page.on("request", (request) => {
-      const url = decodeURIComponent(request.url());
-      if (
-        url.includes(ORDERS_ROWS_PATH) &&
-        url.includes("count()") &&
-        url.includes("limit=")
-      ) {
-        groupReads.push(url);
+      const sent = readSentRequest(request.url());
+      if (request.url().includes(ORDERS_ROWS_PATH) && sent?.group.length) {
+        groupReads.push(sent);
       }
     });
     await openGrid(page, "/orders?group=status_code,region");
     await expect(page.locator('[data-group][data-depth="0"]')).toHaveCount(7);
     await expect(page.locator('[data-group][data-depth="1"]')).toHaveCount(0);
-    expect(groupReads.some((url) => url.includes("value:region"))).toBe(false);
+    expect(groupReads.some((sent) => sent.group[0] === "region")).toBe(false);
     await toggle(page, '["paid"]').click();
     await expect
       .poll(() => page.locator('[data-group][data-depth="1"]').count())
       .toBeGreaterThan(1);
     expect(
-      groupReads.filter((url) => url.includes("value:region")),
+      groupReads.filter((sent) => sent.group[0] === "region"),
     ).toHaveLength(1);
     const groups = await apiGroups("group=region&f.status_code.in=paid");
     const leaf = '["paid","gauteng"]';
@@ -297,17 +297,17 @@ test.describe("three group levels on the orders grid", () => {
   test("Status › Channel › Region expands one groups request per level down to a leaf, which loads its rows", async ({
     page,
   }) => {
-    const groupReads: string[] = [];
-    const rowReads: string[] = [];
+    const groupReads: SentRequest[] = [];
+    const rowReads: SentRequest[] = [];
     page.on("request", (request) => {
-      const url = decodeURIComponent(request.url());
-      if (!url.includes(ORDERS_ROWS_PATH)) {
+      const sent = readSentRequest(request.url());
+      if (!request.url().includes(ORDERS_ROWS_PATH) || sent === null) {
         return;
       }
-      if (url.includes("count()") && url.includes("limit=")) {
-        groupReads.push(url);
-      } else if (!url.includes("count()")) {
-        rowReads.push(url);
+      if (sent.group.length > 0) {
+        groupReads.push(sent);
+      } else if (sent.limit > 0) {
+        rowReads.push(sent);
       }
     });
     await openGrid(page, "/orders");
@@ -348,7 +348,7 @@ test.describe("three group levels on the orders grid", () => {
       .toBeGreaterThan(0);
     await page.waitForLoadState("networkidle");
     expect(groupReads.length - middle).toBe(1);
-    expect(groupReads.at(-1)).toContain("region");
+    expect(groupReads.at(-1)?.group[0]).toBe("region");
 
     const leaf = page.locator('[data-group][data-depth="2"]').first();
     const leafKey = await leaf.getAttribute("data-group");

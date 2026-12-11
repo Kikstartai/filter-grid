@@ -146,16 +146,16 @@ test.describe("the one component layer, driven by hand", () => {
     await expect(button).not.toHaveAttribute("aria-busy");
   });
 
-  test("a row move the application refuses is put back and said in the status", async ({
+  // A move is the server action moveOrders, so the failure is its POST failing; the codes it maps are held by moves-db.
+  test("a row move whose server action fails is put back and said in the status", async ({
     page,
   }) => {
     await openGrid(page, "/orders?sort=rank.asc");
-    await page.route("**/rpc/move_orders", (route) =>
-      route.fulfill({
-        status: 400,
-        contentType: "application/json",
-        body: toRaisedRefusal("order_locked", {}),
-      }),
+    await page.route("**/orders**", (route) =>
+      route.request().method() === "POST" &&
+      route.request().headers()["next-action"] !== undefined
+        ? route.fulfill({ status: 500, body: "" })
+        : route.fallback(),
     );
     const handles = page.locator("[data-reorder-handle]");
     await expect(handles.first()).not.toHaveAttribute("aria-disabled");

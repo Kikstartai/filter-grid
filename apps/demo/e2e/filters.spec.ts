@@ -23,6 +23,7 @@ import {
   total,
   urlPath,
 } from "./fixtures";
+import { readSentRequest } from "./grid-oracle";
 
 test("a pill's filter and the Sort menu", async ({ page }) => {
   await openGrid(page, "/orders?f.status_code.in=paid&sort=total.desc");
@@ -306,12 +307,13 @@ test("several customers in the URL read their labels in one option request", asy
   const lookups: string[] = [];
   page.on("request", (request) => {
     const url = new URL(request.url());
+    const sent = readSentRequest(url.href);
     if (
       url.pathname === "/api/orders/options" &&
-      url.searchParams.get("field") === "customer_id" &&
-      url.searchParams.has("values")
+      sent?.field === "customer_id" &&
+      sent.search?.values !== undefined
     ) {
-      lookups.push(decodeURIComponent(url.search));
+      lookups.push(url.search);
     }
   });
   await openGrid(

@@ -9,6 +9,7 @@ import {
   test,
   total,
 } from "./fixtures";
+import { readSentRequest } from "./grid-oracle";
 
 const JOURNEY = "/orders?q=son&group=status_code&sort=total.asc";
 
@@ -73,7 +74,8 @@ function listReads(page: Page, requests: Request[]): string[] {
 function isPage(request: Request): boolean {
   const url = new URL(request.url());
   return (
-    url.pathname === "/api/orders/rows" && url.searchParams.get("limit") !== "0"
+    url.pathname === "/api/orders/rows" &&
+    readSentRequest(url.href)?.limit !== 0
   );
 }
 
@@ -125,7 +127,7 @@ test.describe("journey 1: the orders read over the demo's own GET routes", () =>
       .toBeGreaterThan(0);
     const next = new URL(pages()[0].url());
     expect(next.pathname).toBe("/api/orders/rows");
-    expect(next.searchParams.get("cursor")).toBeTruthy();
+    expect(readSentRequest(next.href)?.cursor).toBeTruthy();
     expect(new Set(listReads(page, requests))).toEqual(
       new Set(["/api/orders/rows"]),
     );

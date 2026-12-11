@@ -22,6 +22,7 @@ import {
   test,
   texts,
 } from "./fixtures";
+import { readSentRequest } from "./grid-oracle";
 
 function pill(page: Page, field: string) {
   return pills(page).locator(`[data-pill="${field}"]`);
@@ -48,11 +49,12 @@ async function apiValues(query: string, field: string): Promise<unknown[]> {
   return [...new Set(rows.map((row) => row[field]))].sort();
 }
 
-// A period reaches the rows route as a between whose upper bound is left out, written "min..<max".
+// A period reaches the rows route as a between whose upper bound is left out.
 function listSentInstants(url: string, column: string): number[] {
-  const pair = new URL(url).searchParams.get(`f.${column}.between`) ?? "";
-  const [min, max] = pair.split("..");
-  return [min, max.replace(/^</, "")].map((at) => new Date(at).getTime());
+  const filter = readSentRequest(url)?.filters.find(
+    (sent) => sent.field === column && sent.op === "between",
+  );
+  return [filter?.min, filter?.max].map((at) => new Date(String(at)).getTime());
 }
 
 async function openOps(page: Page, field: string) {
@@ -270,7 +272,9 @@ test.describe("in period", () => {
     const bounded = page.waitForRequest(
       (request) =>
         isOrdersRead(request.url()) &&
-        decodeURIComponent(request.url()).includes("f.created_at.between="),
+        (readSentRequest(request.url())?.filters ?? []).some(
+          (filter) => filter.field === "created_at" && filter.op === "between",
+        ),
     );
     await openFilter(page, "created_at");
     await pickPeriod(page, "created_at", "last-7-days");

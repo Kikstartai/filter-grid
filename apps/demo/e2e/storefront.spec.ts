@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 
 import { STOREFRONT_PAGE_SIZE as PAGE } from "../src/core/storefront/storefront-grid-def";
 import { expect, loaded, scrollToEnd, test } from "./fixtures";
+import { readSentRequest } from "./grid-oracle";
 
 const items = "[data-part=paged-items] > li";
 const titles = `${items} .demo-card-primary`;
@@ -96,7 +97,7 @@ test("with script, scrolling the wheel to the bottom appends the next page from 
   );
   await scrollToEnd(page);
   await expect(page.locator(items).nth(PAGE)).toBeAttached();
-  expect(new URL((await reads).url()).searchParams.get("cursor")).toBeTruthy();
+  expect(readSentRequest((await reads).url())?.cursor).toBeTruthy();
   await page.waitForLoadState("networkidle");
   expect((await page.locator(items).count()) % PAGE).toBe(0);
   await expectStatusAgrees(page);
@@ -222,8 +223,7 @@ test.describe("at 1600 by 2400", () => {
     const shown = await page.locator(items).count();
     expect(shown).toBe(PAGE * (1 + reads().length));
     expect(
-      new Set(reads().map((url) => new URL(url).searchParams.get("cursor")))
-        .size,
+      new Set(reads().map((url) => readSentRequest(url)?.cursor)).size,
     ).toBe(reads().length);
     const [last] = (await listBoxes(page, items)).slice(-1);
     expect(last.y + last.height).toBeGreaterThan(2400);

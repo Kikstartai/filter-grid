@@ -9,7 +9,7 @@ exports[`drizzleLanes, drizzleOptions and drizzleRow each lane reads its own pag
 
 exports[`drizzleLanes, drizzleOptions and drizzleRow a field's options group its values, least label first, and a typed text matches the label 1`] = `
 [
-  "select "note"::text, min("things"."note"::text collate "pg_c_utf8") collate "pg_c_utf8" from "things" where (("things"."note" is not null and "things"."note" <> $1) and ("things"."note" is not null and "things"."note" <> $2) and "things"."note" ilike $3) group by "things"."note" order by min("things"."note"::text collate "pg_c_utf8") collate "pg_c_utf8" asc, "things"."note"::text collate "pg_c_utf8" asc limit $4",
+  "select "note"::text, min("things"."note"::text collate "pg_c_utf8") collate "pg_c_utf8" from "things" where (("things"."note" is not null and "things"."note" <> $1) and ("things"."note" is not null and "things"."note" <> $2) and "things"."note"::text ilike $3) group by "things"."note" order by min("things"."note"::text collate "pg_c_utf8") collate "pg_c_utf8" asc, "things"."note"::text collate "pg_c_utf8" asc limit $4",
 ]
 `;
 

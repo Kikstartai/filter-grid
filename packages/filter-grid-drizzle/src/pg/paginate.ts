@@ -95,7 +95,9 @@ async function readGroups(
     .select({
       value: sql<string | null>`${bucket}::text`,
       label: labelField
-        ? sql<string | null>`min(${requireColumn(table, labelField)})::text`
+        ? sql<
+            string | null
+          >`min(nullif(${requireColumn(table, labelField)}::text, '') collate "pg_c_utf8")`
         : sql<null>`null`,
       count: count(),
       sums: listSums(def, table),

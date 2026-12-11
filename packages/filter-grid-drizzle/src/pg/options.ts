@@ -1,15 +1,17 @@
 import {
   normalizeOptionRequest,
   selectOptions,
+  type BaseFieldDef,
   type BaseGridDef,
   type FieldOption,
+  type Filter,
   type OptionSearch,
 } from "@kikstart/filter-grid";
-import { and, asc, sql, type SQL } from "drizzle-orm";
-import type { PgTable } from "drizzle-orm/pg-core";
+import { and, asc, ilike, sql, type SQL } from "drizzle-orm";
+import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 
 import { requireColumn } from "./columns.ts";
-import { buildFilter } from "./filters.ts";
+import { buildFilter, likePattern } from "./filters.ts";
 import type { GridDatabase } from "./paginate.ts";
 
 // A lookup is a table or view with a value and a label column; a field with none reads its options off the grid's own table.
@@ -50,7 +52,7 @@ export async function drizzleOptions(
         ...asked.filters.map((filter) =>
           filter.field === "value"
             ? buildFilter(value, asked.valueDef, filter)
-            : buildFilter(label, asked.labelDef, filter),
+            : buildLabelFilter(label, asked.labelDef, filter),
         ),
       ),
     )
@@ -61,4 +63,15 @@ export async function drizzleOptions(
     value: String(row.value),
     label: String(row.label),
   }));
+}
+
+// A label the application leaves on the value column may be a number or a uuid, so the typed text is matched against its text, as the memory source does.
+function buildLabelFilter(
+  label: PgColumn,
+  labelDef: BaseFieldDef,
+  filter: Filter,
+): SQL {
+  return filter.op === "contains"
+    ? ilike(sql`${label}::text`, likePattern(filter.value, true, true))
+    : buildFilter(label, labelDef, filter);
 }

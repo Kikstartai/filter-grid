@@ -32,16 +32,17 @@ async function readLaneRows(
   const page = db
     .select({
       ...getTableColumns(table),
-      at: sql<number>`row_number() over (order by ${sql.join(sorts, sql`, `)})`.as(
-        "lane#at",
-      ),
+      "lane#at":
+        sql<number>`row_number() over (order by ${sql.join(sorts, sql`, `)})`.as(
+          "lane#at",
+        ),
     })
     .from(table)
     .where(and(where, sql`${lane} = l.lane`))
     .orderBy(...sorts)
     .limit(limit + 1)
     .as("p");
-  const { at, ...columns } = page._.selectedFields;
+  const { "lane#at": at, ...columns } = page._.selectedFields;
   const rows = await db
     .select({ lane: sql<string>`l.lane`, row: columns })
     .from(

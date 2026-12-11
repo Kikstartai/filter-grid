@@ -167,7 +167,11 @@ function escapeLike(value: string): string {
   return value.replace(/[\\%_]/g, (match) => `\\${match}`);
 }
 
-function likePattern(value: string, before: boolean, after: boolean): SQL {
+export function likePattern(
+  value: string,
+  before: boolean,
+  after: boolean,
+): SQL {
   const text = escapeLike(value.trim());
   return param(`${before ? "%" : ""}${text}${after ? "%" : ""}`);
 }

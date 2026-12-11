@@ -6,6 +6,7 @@ const CORE = "@kikstart/filter-grid";
 const PACKAGES = [
   "packages/filter-grid",
   "packages/filter-grid-react",
+  "packages/filter-grid-drizzle",
 ];
 const BUMPED = PACKAGES.map((dir) => `${dir}/package.json`);
 

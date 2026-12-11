@@ -1,0 +1,35 @@
+# @kikstart/filter-grid-drizzle
+
+Drizzle builders for a filter-grid server grid. Each builder takes the grid's def, the application's columns (a Drizzle table whose column properties are named by field key, or a map of them) and the grid request, and returns Drizzle conditions or order terms. The application runs the query: the package holds no connection, select, table, auth or route.
+
+```ts
+import { and } from "drizzle-orm";
+import {
+  buildCursor,
+  buildFilters,
+  buildSearch,
+  buildSorts,
+  normalizePageLimit,
+  toPage,
+} from "@kikstart/filter-grid-drizzle/pg";
+
+const limit = normalizePageLimit(request.limit);
+const rows = await db
+  .select()
+  .from(orders)
+  .where(
+    and(
+      buildFilters(ORDERS_GRID_DEF, orders, request),
+      buildSearch(ORDERS_GRID_DEF, orders, request),
+      buildCursor(ORDERS_GRID_DEF, orders, request),
+    ),
+  )
+  .orderBy(...buildSorts(ORDERS_GRID_DEF, orders, request))
+  .limit(limit + 1);
+return toPage(ORDERS_GRID_DEF, request, rows, limit);
+```
+
+- `buildFilters` refuses a request the def cannot answer (an unknown field, an operator its field does not take, a value past a cap, a period not yet literal) with a `SourceError`, and builds the filters, joined by OR under Match any.
+- `buildSearch` matches each word against the def's search fields; `buildSorts` orders by the sort and then the row key; `buildCursor` reads the cursor `toPage` wrote, blanks included.
+- A text column the grid sorts by needs a code-point collation (`COLLATE pg_c_utf8` or `"C"`), the order the memory source sorts by.
+- The builders and core's memory source are held to the same answers by the conformance cases in the demo.

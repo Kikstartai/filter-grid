@@ -1,6 +1,7 @@
 import type { LanesRequest, OptionSearch, RowsRequest } from "./data-source.ts";
-import type { BaseGridDef } from "./grid-def.ts";
-import type { QueryState } from "./query-state.ts";
+import { getField, type BaseGridDef } from "./grid-def.ts";
+import { listFilterDefOps, listGridFilters } from "./grid-filters.ts";
+import type { Filter, QueryState } from "./query-state.ts";
 import { SourceError } from "./problems.ts";
 import { validateRead } from "./paging.ts";
 import { decodeQuery, encodeQuery } from "./query-url.ts";
@@ -41,7 +42,25 @@ function readRequestQuery(
   if (problem) {
     throw new SourceError(problem.code, problem.params);
   }
+  if (!query.filters.every((filter) => isOfferedFilter(def, filter))) {
+    throw new SourceError("invalid_query", {});
+  }
   return query;
+}
+
+// A period or a day reaches a source as the between the browser resolved it to, and a group's filter names a group field.
+function isOfferedFilter(def: BaseGridDef, filter: Filter): boolean {
+  const offered = listGridFilters(def).find(
+    ({ field }) => field === filter.field,
+  );
+  const field = getField(def, filter.field);
+  if (offered && field) {
+    return (
+      filter.op === "between" ||
+      listFilterDefOps(field, offered).includes(filter.op)
+    );
+  }
+  return (def.groups ?? []).includes(filter.field);
 }
 
 function readLimit(params: URLSearchParams): number {

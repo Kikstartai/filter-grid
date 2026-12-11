@@ -10,7 +10,7 @@ filter-grid composes a data grid, its filters and three view types (table, list,
 ## Rules
 
 1. **Core decides every rule, once.** What a filter means, order, blanks, time, what may be edited or moved and which filters are offered are decided in core; the memory source and the React package only carry them out. A rule stated in two places in the library is a bug.
-2. **The library owns no data access.** A server grid's functions are the application's; `packages/` runs no query and holds no connection, auth, route or database error code. `filter-grid-drizzle` builds a request's filters, search, sort and cursor as Drizzle conditions and order terms, and the application runs them.
+2. **The library owns no data access.** A server grid's functions are the application's; `packages/` opens no connection and holds no write, auth, route or database error code. `filter-grid-drizzle` builds a request's filters, search, sort and cursor as Drizzle conditions and order terms, and its reads run them on the database and table the application passes.
 3. **One user action, a fixed few requests.** Never one per row, group, lane or selected value; if a backend cannot answer in one request, the design changes.
 
 ## What the grid owns

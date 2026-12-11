@@ -1,5 +1,6 @@
 import {
   bigint,
+  boolean,
   date,
   integer,
   numeric,
@@ -33,7 +34,7 @@ export const orders = pgTable("orders", {
   note: text("note"),
   assignee: text("assignee"),
   assignee_name: text("assignee_name"),
-  rank: numeric("rank").notNull(),
+  rank: numeric("rank", { mode: "number" }).notNull(),
 });
 
 export const conformance = pgTable("fg_conformance", {
@@ -49,5 +50,41 @@ export const conformance = pgTable("fg_conformance", {
   labels: text("labels").array(),
   ref: uuid("ref"),
   weight: numeric("weight"),
-  rank: numeric("rank"),
+  rank: numeric("rank", { mode: "number" }),
+});
+
+export const orderCustomers = pgTable("order_customers", {
+  value: uuid("value").notNull(),
+  label: text("label").notNull(),
+});
+
+export const orderAssignees = pgTable("order_assignees", {
+  value: text("value").notNull(),
+  label: text("label").notNull(),
+});
+
+export const orderStatusTransitions = pgTable("order_status_transitions", {
+  from: text("from_code").notNull(),
+  to: text("to_code").notNull(),
+});
+
+export const catalogProducts = pgTable("catalog_products", {
+  id: integer("id").primaryKey(),
+  name: text("name").notNull(),
+  category: text("category").notNull(),
+  price: bigint("price", { mode: "number" }).notNull(),
+  stock: integer("stock").notNull(),
+  in_stock: boolean("in_stock").notNull(),
+  added_on: date("added_on", { mode: "string" }).notNull(),
+});
+
+export const conformanceTransitions = pgTable("fg_conformance_transitions", {
+  from: text("from_status").notNull(),
+  to: text("to_status").notNull(),
+});
+
+export const conformanceGroups = pgTable("fg_conformance_groups", {
+  id: bigint("id", { mode: "number" }).primaryKey(),
+  size: bigint("size", { mode: "number" }).notNull(),
+  amount: bigint("amount", { mode: "number" }).notNull(),
 });

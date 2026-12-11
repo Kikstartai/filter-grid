@@ -4,14 +4,12 @@ import {
   decodeQuery,
   listGridCapabilities,
   normalizeQuery,
-  toWireRows,
-  type GridRow,
   type PageResult,
-  type RowsAnswer,
 } from "@kikstart/filter-grid";
-import { sqlRows } from "@/lib/grid-sql";
+import { drizzlePaginate } from "@kikstart/filter-grid-drizzle/pg";
 
-import { executeReaderSql } from "@/lib/pg-executor";
+import { getReaderDb } from "@/lib/db/drizzle";
+import { catalogProducts } from "@/lib/db/schema";
 
 import {
   STOREFRONT_GRID_DEF,
@@ -19,20 +17,6 @@ import {
 } from "./storefront-grid-def";
 
 const STOREFRONT_CAPABILITIES = listGridCapabilities(STOREFRONT_GRID_DEF);
-
-export function toStorefrontPage(answer: RowsAnswer): PageResult {
-  if (!("rows" in answer)) {
-    throw new Error("the storefront reads rows, never a group level");
-  }
-  return {
-    rows: toWireRows(STOREFRONT_GRID_DEF, answer.rows),
-    nextCursor: answer.nextCursor,
-  };
-}
-
-export function toStorefrontRow(row: GridRow | null): GridRow | null {
-  return row ? toWireRows(STOREFRONT_GRID_DEF, [row])[0] : null;
-}
 
 export async function readFirstStorefrontPage(
   queryString: string,
@@ -42,10 +26,13 @@ export async function readFirstStorefrontPage(
     STOREFRONT_CAPABILITIES,
     decodeQuery(STOREFRONT_GRID_DEF, new URLSearchParams(queryString)),
   );
-  return toStorefrontPage(
-    await sqlRows(executeReaderSql, "catalog_products", STOREFRONT_GRID_DEF, {
-      ...query,
-      limit: STOREFRONT_PAGE_SIZE,
-    }),
+  const answer = await drizzlePaginate(
+    getReaderDb(),
+    catalogProducts,
+    STOREFRONT_GRID_DEF,
+    { ...query, group: [], limit: STOREFRONT_PAGE_SIZE },
   );
+  return "rows" in answer
+    ? { rows: answer.rows, nextCursor: answer.nextCursor }
+    : { rows: [], nextCursor: null };
 }

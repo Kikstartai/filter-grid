@@ -381,6 +381,10 @@ export {
   type QueryKey,
 } from "./model/query-url.ts";
 export {
+  readRowsRequestFromUrl,
+  writeRowsRequestToUrl,
+} from "./model/request-url.ts";
+export {
   listSearchMatches,
   listSearchWords,
   SEARCH_WORD_MAX,

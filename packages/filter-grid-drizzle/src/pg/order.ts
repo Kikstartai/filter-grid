@@ -4,6 +4,7 @@ import {
   type BaseGridDef,
   type CursorValue,
   type QueryState,
+  decodeRowCursor,
 } from "@kikstart/filter-grid";
 import {
   and,
@@ -24,7 +25,6 @@ import {
   type GridColumns,
 } from "./columns.ts";
 import { compare } from "./filters.ts";
-import { decodeCursor } from "./page.ts";
 
 // The sort columns, then the row key in the first sort's direction; ascending puts blanks last and descending first, the SQL default, so one index serves both ways.
 export function buildSorts(
@@ -83,7 +83,7 @@ export function buildCursor(
   if (!query.cursor) {
     return undefined;
   }
-  const values = decodeCursor(def, query, query.cursor);
+  const values = decodeRowCursor(def, query, query.cursor);
   const steps = listOrderKeys(def, query).map(
     (key, at): KeysetStep => ({
       column: requireColumn(columns, key.field.key),

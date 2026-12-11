@@ -7,6 +7,7 @@ import {
   type Filter,
   type QueryState,
   normalizePageLimit,
+  encodeRowCursor,
 } from "@kikstart/filter-grid";
 import { and, type SQL } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
@@ -30,7 +31,6 @@ import {
   drizzleRow,
   toPage,
 } from "./pg.ts";
-import { encodeCursor } from "./pg/page.ts";
 
 const things = pgTable("things", {
   id: uuid("id").primaryKey(),
@@ -212,7 +212,10 @@ describe("buildSorts and buildCursor", () => {
   test("keys that are never blank and run one way compare as a row", () => {
     const sql = read({
       ...BASE,
-      cursor: encodeCursor(["2026-01-01T00:00:00Z", ID]),
+      cursor: encodeRowCursor(DEF, BASE, {
+        created_at: "2026-01-01T00:00:00Z",
+        id: ID,
+      }),
     });
     expect(sql.sql).toContain(
       `("things"."created_at", "things"."id") < (cast($1 as timestamp with time zone), cast($2 as uuid))`,
@@ -220,10 +223,13 @@ describe("buildSorts and buildCursor", () => {
   });
 
   test("a blank sort value pages on past the blanks", () => {
-    const query: QueryState = {
+    const sorted: QueryState = {
       ...BASE,
       sort: [{ field: "rate", direction: "asc" }],
-      cursor: encodeCursor(["1.5", ID]),
+    };
+    const query: QueryState = {
+      ...sorted,
+      cursor: encodeRowCursor(DEF, sorted, { rate: 1.5, id: ID }),
     };
     expect(read(query).sql).toContain(
       `(("things"."rate" > $1 or "things"."rate" is null) or ("things"."rate" = $2 and "things"."id" > $3))`,
@@ -235,7 +241,13 @@ describe("buildSorts and buildCursor", () => {
       "invalid_cursor",
     );
     expect(() =>
-      read({ ...BASE, cursor: encodeCursor(["not a date", ID]) }),
+      read({
+        ...BASE,
+        cursor: encodeRowCursor(DEF, BASE, {
+          created_at: "not a date",
+          id: ID,
+        }),
+      }),
     ).toThrow("invalid_cursor");
   });
 });
@@ -307,6 +319,20 @@ describe("drizzlePaginate", () => {
       truncated: false,
       count: 7,
       totals: [{ field: "total", available: true, sum: 520, rows: 7 }],
+    });
+  });
+
+  test("a def with no totals groups with no sums", async () => {
+    const { db: grouping } = recording(() => [["note a", null, 5]]);
+    const answer = await drizzlePaginate(
+      grouping,
+      things,
+      { ...SUMMED, totalFields: [] },
+      { ...BASE, group: ["note"], limit: 50 },
+    );
+    expect(answer).toEqual({
+      groups: [{ value: "note a", label: null, count: 5, sums: {} }],
+      truncated: false,
     });
   });
 

@@ -27,8 +27,8 @@ function decodeBase64Url(raw: string): string {
   );
 }
 
-// The memory source's cursor is the last row's sort values and key, as JSON in base64url; a blank sort value is null, the key never is.
-export function encodeMemoryCursor(
+// A keyset cursor, the memory source's and filter-grid-drizzle's, is the last row's sort values and key, as JSON in base64url; a blank sort value is null, the key never is.
+export function encodeRowCursor(
   def: BaseGridDef,
   query: QueryState,
   row: GridRow,
@@ -49,7 +49,7 @@ function parseCursor(raw: string): unknown {
   }
 }
 
-export function decodeMemoryCursor(
+export function decodeRowCursor(
   def: BaseGridDef,
   query: QueryState,
   raw: string,

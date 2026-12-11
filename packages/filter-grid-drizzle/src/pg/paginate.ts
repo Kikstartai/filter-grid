@@ -54,9 +54,10 @@ function listSums(
   );
 }
 
-function readSums(sums: Record<string, string | null>) {
+// Drizzle leaves an empty nested selection out of the row, so a def with no totals reads no sums.
+function readSums(sums: Record<string, string | null> | undefined) {
   return Object.fromEntries(
-    Object.entries(sums).map(([key, value]) => [key, Number(value ?? 0)]),
+    Object.entries(sums ?? {}).map(([key, value]) => [key, Number(value ?? 0)]),
   );
 }
 
@@ -138,8 +139,7 @@ async function readSummary(
     .select({ count: count(), sums })
     .from(table)
     .where(buildWhere(def, table, query));
-  // Drizzle leaves an empty nested selection out of the row.
-  const summed = readSums((row.sums as typeof row.sums | undefined) ?? {});
+  const summed = readSums(row.sums);
   return {
     ...(includeCount ? { count: row.count } : {}),
     ...(includeTotals

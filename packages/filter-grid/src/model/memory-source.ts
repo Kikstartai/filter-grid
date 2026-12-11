@@ -58,7 +58,7 @@ import {
 } from "./move-check.ts";
 import { numberRows, type MoveWrite } from "./reorder.ts";
 import { createAfterTest, orderRows } from "./sort-rows.ts";
-import { decodeMemoryCursor, encodeMemoryCursor } from "./memory-cursor.ts";
+import { decodeRowCursor, encodeRowCursor } from "./row-cursor.ts";
 import { compareText } from "./text-order.ts";
 
 export function filterRows(
@@ -314,7 +314,7 @@ function createRowsFunctions(
           createAfterTest(
             def,
             listOrderTerms(def, query),
-            decodeMemoryCursor(def, query, query.cursor),
+            decodeRowCursor(def, query, query.cursor),
           ),
         )
       : 0;
@@ -324,7 +324,7 @@ function createRowsFunctions(
       rows: page,
       nextCursor:
         start + size < found.length && last
-          ? encodeMemoryCursor(def, query, last)
+          ? encodeRowCursor(def, query, last)
           : null,
     };
   };
@@ -390,7 +390,7 @@ function createRowsFunctions(
           rows: page,
           nextCursor:
             inLane.length > size && last
-              ? encodeMemoryCursor(def, query, last)
+              ? encodeRowCursor(def, query, last)
               : null,
           ...(includeCounts ? { count } : {}),
         };

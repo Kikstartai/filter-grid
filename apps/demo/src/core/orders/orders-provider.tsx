@@ -28,13 +28,13 @@ const ORDERS_FUNCTIONS: GridFunctions = {
   getRows: (request, signal) =>
     fetchGridRead<RowsAnswer>(
       "/api/orders/rows",
-      writeRowsRequestToUrl(ORDERS_GRID_DEF, request),
+      writeRowsRequestToUrl(request),
       signal,
     ),
   getLanes: (request, signal) =>
     fetchGridRead<LanesAnswer>(
       "/api/orders/lanes",
-      writeLanesRequestToUrl(ORDERS_GRID_DEF, request),
+      writeLanesRequestToUrl(request),
       signal,
     ),
   getOptions: (field, search, signal) =>

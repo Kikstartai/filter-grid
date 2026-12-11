@@ -22,7 +22,7 @@ const STOREFRONT_FUNCTIONS: GridFunctions = {
   getRows: (request, signal) =>
     fetchGridRead<PageResult>(
       "/api/storefront/rows",
-      writeRowsRequestToUrl(STOREFRONT_GRID_DEF, request),
+      writeRowsRequestToUrl(request),
       signal,
     ),
   getRow: (key, signal) =>

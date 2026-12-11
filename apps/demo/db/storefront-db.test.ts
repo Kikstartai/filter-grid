@@ -1,11 +1,20 @@
 import { describe, expect, test } from "bun:test";
 import { Client } from "pg";
 
-import type { PageResult, Problem } from "@kikstart/filter-grid";
+import {
+  defaultQuery,
+  writeRowsRequestToUrl,
+  type PageResult,
+  type Problem,
+  type RowsRequest,
+} from "@kikstart/filter-grid";
 
 import { GET as getRow } from "../src/app/api/storefront/row/route";
 import { GET as getRows } from "../src/app/api/storefront/rows/route";
-import { STOREFRONT_PAGE_SIZE } from "../src/core/storefront/storefront-grid-def";
+import {
+  STOREFRONT_GRID_DEF,
+  STOREFRONT_PAGE_SIZE,
+} from "../src/core/storefront/storefront-grid-def";
 
 const ROUTES = { rows: getRows, row: getRow };
 
@@ -19,16 +28,24 @@ async function getStorefront(
   return { status: response.status, body: await response.json() };
 }
 
+function rowsRequest(patch: Partial<RowsRequest> = {}): string {
+  return writeRowsRequestToUrl({
+    ...defaultQuery(STOREFRONT_GRID_DEF),
+    limit: STOREFRONT_PAGE_SIZE,
+    ...patch,
+  }).toString();
+}
+
 describe("GET /api/storefront", () => {
   test("rows answers the first page and a cursor that continues it", async () => {
-    const first = await getStorefront("rows", "");
+    const first = await getStorefront("rows", rowsRequest());
     expect(first.status).toBe(200);
     const page = first.body as PageResult;
     expect(page.rows).toHaveLength(STOREFRONT_PAGE_SIZE);
     expect(page.nextCursor).not.toBeNull();
     const next = await getStorefront(
       "rows",
-      new URLSearchParams({ cursor: String(page.nextCursor) }).toString(),
+      rowsRequest({ cursor: page.nextCursor }),
     );
     expect(next.status).toBe(200);
     const ids = new Set(page.rows.map((row) => row.id));
@@ -40,7 +57,9 @@ describe("GET /api/storefront", () => {
   test("rows keeps a category filter", async () => {
     const { status, body } = await getStorefront(
       "rows",
-      "f.category.in=lighting",
+      rowsRequest({
+        filters: [{ field: "category", op: "in", values: ["lighting"] }],
+      }),
     );
     expect(status).toBe(200);
     const categories = new Set(
@@ -50,7 +69,14 @@ describe("GET /api/storefront", () => {
   });
 
   test("a query the storefront cannot run answers 400 with a problem", async () => {
-    for (const search of ["f.stock.gt=1", "f.category.in=nope", "q=lamp"]) {
+    for (const search of [
+      rowsRequest({ filters: [{ field: "stock", op: "gt", value: "1" }] }),
+      rowsRequest({
+        filters: [{ field: "category", op: "in", values: ["nope"] }],
+      }),
+      rowsRequest({ search: "lamp" }),
+      "request=not-json",
+    ]) {
       const { status, body } = await getStorefront("rows", search);
       expect({ search, status }).toEqual({ search, status: 400 });
       expect((body as Problem).code).toBeString();
@@ -58,7 +84,8 @@ describe("GET /api/storefront", () => {
   });
 
   test("row answers one item by its key, and null for a key no item holds", async () => {
-    const first = (await getStorefront("rows", "")).body as PageResult;
+    const first = (await getStorefront("rows", rowsRequest()))
+      .body as PageResult;
     const wanted = first.rows[3];
     const found = await getStorefront("row", `key=${wanted.id}`);
     expect(found).toEqual({ status: 200, body: wanted });
@@ -69,7 +96,10 @@ describe("GET /api/storefront", () => {
   });
 
   test("an unreadable cursor answers 400 with invalid_cursor", async () => {
-    const { status, body } = await getStorefront("rows", "cursor=bogus");
+    const { status, body } = await getStorefront(
+      "rows",
+      rowsRequest({ cursor: "bogus" }),
+    );
     expect(status).toBe(400);
     expect((body as Problem).code).toBe("invalid_cursor");
   });

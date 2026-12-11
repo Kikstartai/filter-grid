@@ -1,8 +1,17 @@
 import { describe, expect, test } from "bun:test";
+import fc from "fast-check";
 
-import type { RowsRequest } from "./data-source.ts";
+import type { LanesRequest, RowsRequest } from "./data-source.ts";
+import { getFilterValueType } from "./operators.ts";
 import { SourceError } from "./problems.ts";
-import { defaultQuery } from "./query-actions.ts";
+import type { QueryState } from "./query-state.ts";
+import {
+  arbitraryQuery,
+  arbitraryText,
+  FC_PARAMS,
+  FC_TIMEOUT,
+  WIDE_DEF,
+} from "./query.fixture.ts";
 import {
   readLanesRequestFromUrl,
   readOptionsRequestFromUrl,
@@ -11,84 +20,177 @@ import {
   writeOptionsRequestToUrl,
   writeRowsRequestToUrl,
 } from "./request-url.ts";
-import { TEST_DEF } from "./grid-def.fixture.ts";
 
-describe("a getRows request in a URL", () => {
-  test("reads back as it was written", () => {
-    const request = {
-      ...defaultQuery(TEST_DEF),
-      search: "acme",
+const BASE: QueryState = {
+  filters: [],
+  combine: "and",
+  search: null,
+  sort: [{ field: "created_at", direction: "desc" }],
+  group: [],
+  cursor: null,
+};
+
+// A request reaches a source with its periods already resolved, so the round trip is over literal queries.
+const arbitraryLiteralQuery = arbitraryQuery.map((query) => ({
+  ...query,
+  filters: query.filters.filter(
+    (filter) => getFilterValueType(filter.op) !== "period",
+  ),
+}));
+
+const arbitraryLimit = fc.integer({ min: 0, max: 1000 });
+
+const arbitraryRowsRequest: fc.Arbitrary<RowsRequest> = fc
+  .record(
+    {
+      query: arbitraryLiteralQuery,
+      limit: arbitraryLimit,
+      includeCount: fc.boolean(),
+      includeTotals: fc.boolean(),
+    },
+    { requiredKeys: ["query", "limit"] },
+  )
+  .map(({ query, ...rest }) => ({ ...query, ...rest }));
+
+const arbitraryLanesRequest: fc.Arbitrary<LanesRequest> = fc
+  .record(
+    {
+      query: arbitraryLiteralQuery,
+      lanes: fc.array(arbitraryText),
+      limit: arbitraryLimit,
+      includeCounts: fc.boolean(),
+      includeTransitions: fc.boolean(),
+    },
+    { requiredKeys: ["query", "lanes", "limit"] },
+  )
+  .map(({ query, ...rest }) => ({ ...query, ...rest }));
+
+const arbitraryOptionsRequest = fc.record({
+  field: arbitraryText,
+  search: fc.record(
+    { query: arbitraryText, values: fc.array(arbitraryText) },
+    { requiredKeys: [] },
+  ),
+});
+
+describe("a request in a URL", () => {
+  test(
+    "a getRows request reads back as it was written",
+    () => {
+      fc.assert(
+        fc.property(arbitraryRowsRequest, (request) => {
+          expect(
+            readRowsRequestFromUrl(WIDE_DEF, writeRowsRequestToUrl(request)),
+          ).toStrictEqual(request);
+        }),
+        FC_PARAMS,
+      );
+    },
+    FC_TIMEOUT,
+  );
+
+  test(
+    "a getLanes request reads back as it was written",
+    () => {
+      fc.assert(
+        fc.property(arbitraryLanesRequest, (request) => {
+          expect(
+            readLanesRequestFromUrl(WIDE_DEF, writeLanesRequestToUrl(request)),
+          ).toStrictEqual(request);
+        }),
+        FC_PARAMS,
+      );
+    },
+    FC_TIMEOUT,
+  );
+
+  test(
+    "a getOptions request reads back as it was written",
+    () => {
+      fc.assert(
+        fc.property(arbitraryOptionsRequest, (request) => {
+          expect(
+            readOptionsRequestFromUrl(writeOptionsRequestToUrl(request)),
+          ).toStrictEqual(request);
+        }),
+        FC_PARAMS,
+      );
+    },
+    FC_TIMEOUT,
+  );
+
+  test("two lists on one field read back as two", () => {
+    const request: RowsRequest = {
+      ...BASE,
+      filters: [
+        { field: "status", op: "in", values: ["open", "done"] },
+        { field: "status", op: "in", values: ["open"] },
+      ],
       limit: 50,
-      includeCount: true,
-      includeTotals: false,
     };
-    const params = writeRowsRequestToUrl(TEST_DEF, request);
-    expect(params.get("totals")).toBeNull();
-    expect(readRowsRequestFromUrl(TEST_DEF, params)).toEqual(request);
+    expect(
+      readRowsRequestFromUrl(WIDE_DEF, writeRowsRequestToUrl(request)),
+    ).toStrictEqual(request);
   });
 
   test("a literal period's open upper bound reads back open", () => {
     const request: RowsRequest = {
-      ...defaultQuery(TEST_DEF),
+      ...BASE,
       filters: [
         {
           field: "created_at",
-          op: "between" as const,
+          op: "between",
           min: "2026-11-01T00:00:00Z",
           max: "2026-12-01T00:00:00Z",
           maxOpen: true,
         },
       ],
       limit: 50,
-      includeCount: false,
-      includeTotals: false,
     };
     expect(
-      readRowsRequestFromUrl(
-        TEST_DEF,
-        writeRowsRequestToUrl(TEST_DEF, request),
-      ),
-    ).toEqual(request);
+      readRowsRequestFromUrl(WIDE_DEF, writeRowsRequestToUrl(request)),
+    ).toStrictEqual(request);
   });
 
-  test("a query past the def's filters is refused with its code", () => {
-    expect(() =>
-      readRowsRequestFromUrl(
-        TEST_DEF,
-        new URLSearchParams("f.nowhere.in=x&limit=10"),
-      ),
-    ).toThrow(SourceError);
-  });
-});
-
-describe("a getLanes request in a URL", () => {
-  test("reads back as it was written, every lane in its order", () => {
-    const request = {
-      ...defaultQuery(TEST_DEF),
-      lanes: ["b", "a"],
-      limit: 20,
-      includeCounts: true,
-      includeTransitions: true,
-    };
-    expect(
-      readLanesRequestFromUrl(
-        TEST_DEF,
-        writeLanesRequestToUrl(TEST_DEF, request),
-      ),
-    ).toEqual(request);
-  });
-});
-
-describe("a getOptions request in a URL", () => {
-  test("reads back as it was written, an empty list of values still a list", () => {
-    for (const request of [
-      { field: "status", search: { query: "op" } },
-      { field: "status", search: { values: [] } },
-      { field: "status", search: { values: ["open", "done"] } },
+  test("a request that is not the shape of one, or that a source cannot read (an empty sort or an empty list among them), is refused", () => {
+    for (const raw of [
+      "",
+      "not json",
+      "[]",
+      JSON.stringify({ ...BASE, sort: [], limit: 1 }),
+      JSON.stringify({
+        ...BASE,
+        filters: [{ field: "region", op: "in", values: [] }],
+        limit: 1,
+      }),
+      JSON.stringify({ ...BASE, limit: -1 }),
+      JSON.stringify({ ...BASE, limit: 1.5 }),
+      JSON.stringify({ ...BASE, combine: "xor", limit: 1 }),
+      JSON.stringify({
+        ...BASE,
+        filters: [{ field: "status", op: "nope" }],
+        limit: 1,
+      }),
+      JSON.stringify({
+        ...BASE,
+        filters: [{ field: "status", op: "in", values: "paid" }],
+        limit: 1,
+      }),
+      JSON.stringify({
+        ...BASE,
+        filters: [{ field: "nowhere", op: "blank" }],
+        limit: 1,
+      }),
+      JSON.stringify({
+        ...BASE,
+        filters: [{ field: "created_at", op: "in_period", period: "today" }],
+        limit: 1,
+      }),
+      JSON.stringify({ ...BASE, includeCount: "yes", limit: 1 }),
     ]) {
-      expect(
-        readOptionsRequestFromUrl(writeOptionsRequestToUrl(request)),
-      ).toEqual(request);
+      expect(() =>
+        readRowsRequestFromUrl(WIDE_DEF, new URLSearchParams({ request: raw })),
+      ).toThrow(SourceError);
     }
   });
 });

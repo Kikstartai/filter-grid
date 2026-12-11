@@ -2,6 +2,8 @@ import "server-only";
 
 import { SourceError, toProblem, type Problem } from "@kikstart/filter-grid";
 
+import { toDatabaseProblem } from "@/lib/grid-query";
+
 type GridRead = (
   params: URLSearchParams,
   signal: AbortSignal,
@@ -13,11 +15,15 @@ const SERVER_FAULTS: Record<string, number> = {
   query_timeout: 504,
 };
 
-export function answerGridProblem(error: unknown): Response {
-  const problem: Problem =
+// A Drizzle query error carries the database's own error as its cause.
+export function answerGridProblem(error: unknown, aborted = false): Response {
+  const known =
     error instanceof SourceError
-      ? toProblem(error)
-      : { code: "request_failed", params: {} };
+      ? error
+      : toDatabaseProblem((error as Error | null)?.cause ?? error, aborted);
+  const problem: Problem = known
+    ? toProblem(known)
+    : { code: "request_failed", params: {} };
   return Response.json(problem, {
     status: SERVER_FAULTS[problem.code] ?? 400,
   });
@@ -32,6 +38,6 @@ export async function answerGridRead(
       await read(new URL(request.url).searchParams, request.signal),
     );
   } catch (error) {
-    return answerGridProblem(error);
+    return answerGridProblem(error, request.signal.aborted);
   }
 }

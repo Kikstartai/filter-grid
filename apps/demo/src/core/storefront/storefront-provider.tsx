@@ -4,10 +4,10 @@ import type { ReactNode } from "react";
 
 import {
   readGridQuery,
-  encodeQuery,
   type GridRow,
   type GridFunctions,
   type PageResult,
+  writeRowsRequestToUrl,
 } from "@kikstart/filter-grid";
 import { fetchGridRead } from "@/lib/grid-fetch";
 import { GRID_SERVER_MESSAGES } from "@/lib/grid-messages";
@@ -22,7 +22,7 @@ const STOREFRONT_FUNCTIONS: GridFunctions = {
   getRows: (request, signal) =>
     fetchGridRead<PageResult>(
       "/api/storefront/rows",
-      encodeQuery(STOREFRONT_GRID_DEF, request),
+      writeRowsRequestToUrl(STOREFRONT_GRID_DEF, request),
       signal,
     ),
   getRow: (key, signal) =>

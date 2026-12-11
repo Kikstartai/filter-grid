@@ -3,12 +3,11 @@
 import type { ReactNode } from "react";
 
 import {
-  encodeQuery,
   readGridQuery,
+  writeRowsRequestToUrl,
   type GridFunctions,
   type PageResult,
   type RowsAnswer,
-  type RowsRequest,
 } from "@kikstart/filter-grid";
 import {
   dataApiLanes,
@@ -28,23 +27,6 @@ import { ORDERS_LANES, ORDERS_LOOKUPS } from "./orders-tables";
 
 const ORDERS_LOCALE = "en-ZA";
 
-function toRowsParams({
-  limit,
-  includeCount,
-  includeTotals,
-  ...query
-}: RowsRequest): URLSearchParams {
-  const params = encodeQuery(ORDERS_GRID_DEF, query);
-  params.set("limit", String(limit));
-  if (includeCount) {
-    params.set("count", "1");
-  }
-  if (includeTotals) {
-    params.set("totals", "1");
-  }
-  return params;
-}
-
 interface OrdersQueryProviderProps {
   queryString: string;
   initialPage?: PageResult;
@@ -61,7 +43,7 @@ export function OrdersQueryProvider({
     getRows: (request, signal) =>
       fetchGridRead<RowsAnswer>(
         "/api/orders/rows",
-        toRowsParams(request),
+        writeRowsRequestToUrl(ORDERS_GRID_DEF, request),
         signal,
       ),
     getLanes: (request, signal) =>

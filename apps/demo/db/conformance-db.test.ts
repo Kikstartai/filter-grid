@@ -39,7 +39,7 @@ import {
 } from "../src/lib/grid-sql";
 
 import { conformance } from "../src/lib/db/schema";
-import { drizzleRows } from "../src/lib/grid-drizzle/drizzle-rows";
+import { drizzlePaginate } from "@kikstart/filter-grid-drizzle/pg";
 import { createPgExecutor } from "../src/lib/pg";
 import { createDemoPool } from "../src/lib/pg-executor";
 import {
@@ -185,7 +185,7 @@ beforeAll(async () => {
     {
       ...functions,
       getRows: (request) =>
-        drizzleRows(db, conformance, CONFORMANCE_DEF, request),
+        drizzlePaginate(db, conformance, CONFORMANCE_DEF, request),
     },
     { timeZone: CONFORMANCE_TIME_ZONE },
   );
@@ -227,7 +227,7 @@ afterAll(async () => {
   await pool.end();
 });
 
-// A rows case reads pages, the count and the totals, with no group, lane, option, single row or write.
+// A rows case reads pages, a group level, the count and the totals, with no lane, option, single row or write.
 function isRowsCase(item: ConformanceCase): boolean {
   return (
     !isWriteCase(item) &&
@@ -235,12 +235,11 @@ function isRowsCase(item: ConformanceCase): boolean {
     !item.row &&
     item.key === undefined &&
     !item.laneCounts &&
-    !item.laneRows &&
-    !item.groups
+    !item.laneRows
   );
 }
 
-describe("the Drizzle path conforms on rows", () => {
+describe("the Drizzle path conforms on rows and groups", () => {
   for (const item of CONFORMANCE_CASES.filter(isRowsCase)) {
     test(item.name, async () => {
       expect(await runConformanceCase(viaDrizzle, item)).toEqual(

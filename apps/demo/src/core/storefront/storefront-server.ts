@@ -4,14 +4,10 @@ import {
   decodeQuery,
   listGridCapabilities,
   normalizeQuery,
-  SourceError,
   toWireRows,
-  validateUserQuery,
   type GridRow,
   type PageResult,
-  type QueryState,
   type RowsAnswer,
-  type RowsRequest,
 } from "@kikstart/filter-grid";
 import { sqlRows } from "@/lib/grid-sql";
 
@@ -23,27 +19,6 @@ import {
 } from "./storefront-grid-def";
 
 const STOREFRONT_CAPABILITIES = listGridCapabilities(STOREFRONT_GRID_DEF);
-
-function toRowsRequest(query: QueryState): RowsRequest {
-  return {
-    ...query,
-    limit: STOREFRONT_PAGE_SIZE,
-  };
-}
-
-// The route, where the user acts, holds the query to the def's filters and the filter cap before any SQL is printed.
-export function readStorefrontRequest(params: URLSearchParams): RowsRequest {
-  const query = decodeQuery(STOREFRONT_GRID_DEF, params);
-  const problem = validateUserQuery(
-    STOREFRONT_GRID_DEF,
-    STOREFRONT_CAPABILITIES,
-    query,
-  );
-  if (problem) {
-    throw new SourceError(problem.code, problem.params);
-  }
-  return toRowsRequest(query);
-}
 
 export function toStorefrontPage(answer: RowsAnswer): PageResult {
   if (!("rows" in answer)) {
@@ -68,11 +43,9 @@ export async function readFirstStorefrontPage(
     decodeQuery(STOREFRONT_GRID_DEF, new URLSearchParams(queryString)),
   );
   return toStorefrontPage(
-    await sqlRows(
-      executeReaderSql,
-      "catalog_products",
-      STOREFRONT_GRID_DEF,
-      toRowsRequest(query),
-    ),
+    await sqlRows(executeReaderSql, "catalog_products", STOREFRONT_GRID_DEF, {
+      ...query,
+      limit: STOREFRONT_PAGE_SIZE,
+    }),
   );
 }

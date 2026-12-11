@@ -9,15 +9,15 @@ import {
   encodeStore,
   matchAppliedView,
   resolveTimeZone,
-  getDisplayUrlName,
+  getViewTypeUrlName,
   getEditUrlParam,
-  EDIT_DISPLAY,
-  GRID_DISPLAYS,
+  EDIT_VIEW_TYPE,
+  GRID_VIEW_TYPES,
   listUrlNames,
   isBoardOrderFixed,
   PERSISTED_LAYOUT,
   type BaseGridDef,
-  type GridDisplay,
+  type GridViewType,
   type GridFunctions,
   type GridRow,
   type GridStatePatch,
@@ -45,7 +45,7 @@ interface GridProviderProps {
   def: BaseGridDef;
   scope?: QueryScope;
   pageSize?: number;
-  defaultDisplay?: GridDisplay;
+  defaultViewType?: GridViewType;
   editable?: string[];
   editLimit?: number;
   timeZone?: string;
@@ -104,7 +104,7 @@ function createGridSession(
     pageSize: props.pageSize,
     initialPage: props.initialPage,
     initialState: props.initialState,
-    defaultDisplay: props.defaultDisplay,
+    defaultViewType: props.defaultViewType,
     editable: props.editable,
     editLimit: props.editLimit,
     transitions: props.transitions,
@@ -171,15 +171,15 @@ function createLayoutUrl(
   const { def, source, urlPrefix } = value.meta;
   const { query } = value.state;
   return {
-    displayName: getDisplayUrlName(urlPrefix),
-    defaultDisplay: query.defaultDisplay,
-    renderedDisplay: query.getDisplay(),
-    displays: GRID_DISPLAYS,
-    emptyDisplay: props.initialState?.query
-      ? query.getDisplay()
-      : query.defaultDisplay,
+    viewTypeName: getViewTypeUrlName(urlPrefix),
+    defaultViewType: query.defaultViewType,
+    renderedViewType: query.getViewType(),
+    viewTypes: GRID_VIEW_TYPES,
+    emptyViewType: props.initialState?.query
+      ? query.getViewType()
+      : query.defaultViewType,
     editParam: getEditUrlParam(urlPrefix),
-    editDisplay: EDIT_DISPLAY,
+    editViewType: EDIT_VIEW_TYPE,
     names: listUrlNames(source.capabilities, urlPrefix),
     fixedBoardOrder: isBoardOrderFixed(def, query.getQuery(), source),
   };

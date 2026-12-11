@@ -287,7 +287,7 @@ describe("the inline layout script", () => {
   });
 });
 
-describe("the layout named in the address, before the first paint", () => {
+describe("the view type named in the address, before the first paint", () => {
   const fields: LayoutField[] = [{ key: "title", label: "Title" }];
   const { gridVariable, toLayoutPrefix } = PERSISTED_LAYOUT;
   const name = (variable: "frame" | "pending" | "switch" | "sort") =>
@@ -299,14 +299,14 @@ describe("the layout named in the address, before the first paint", () => {
     fields,
     parts: [],
     url: {
-      displayName: "layout",
-      defaultDisplay: "table",
-      renderedDisplay: "table",
-      displays: ["table", "list", "board"],
-      emptyDisplay: "table",
+      viewTypeName: "view-type",
+      defaultViewType: "table",
+      renderedViewType: "table",
+      viewTypes: ["table", "list", "board"],
+      emptyViewType: "table",
       editParam: ["edit", "1"],
-      editDisplay: "table",
-      names: ["layout", "q", "sort", "edit"],
+      editViewType: "table",
+      names: ["view-type", "q", "sort", "edit"],
       fixedBoardOrder: true,
       ...url,
     },
@@ -317,43 +317,43 @@ describe("the layout named in the address, before the first paint", () => {
     [name("switch")]: "hidden",
   };
 
-  test("a layout other than the default hides the frame and the switch and shows the placeholder", () => {
-    expect(runScript(planFor(), {}, "?layout=list")).toEqual(pending);
+  test("a view type other than the default hides the frame and the switch and shows the placeholder", () => {
+    expect(runScript(planFor(), {}, "?view-type=list")).toEqual(pending);
   });
 
   test("the board in a fixed order also hides the Sort button", () => {
-    expect(runScript(planFor(), {}, "?layout=board")).toEqual({
+    expect(runScript(planFor(), {}, "?view-type=board")).toEqual({
       ...pending,
       [name("sort")]: "none",
     });
     expect(
-      runScript(planFor({ fixedBoardOrder: false }), {}, "?layout=board"),
+      runScript(planFor({ fixedBoardOrder: false }), {}, "?view-type=board"),
     ).toEqual(pending);
   });
 
-  test("the default layout, no layout and an unknown layout change nothing", () => {
-    expect(runScript(planFor(), {}, "?layout=table")).toEqual({});
+  test("the default view type, no view type and an unknown view type change nothing", () => {
+    expect(runScript(planFor(), {}, "?view-type=table")).toEqual({});
     expect(runScript(planFor(), {}, "")).toEqual({});
-    expect(runScript(planFor(), {}, "?layout=gallery")).toEqual({});
+    expect(runScript(planFor(), {}, "?view-type=gallery")).toEqual({});
     expect(
       runScript(
-        planFor({ defaultDisplay: "board", renderedDisplay: "board" }),
+        planFor({ defaultViewType: "board", renderedViewType: "board" }),
         {},
-        "?layout=board",
+        "?view-type=board",
       ),
     ).toEqual({});
   });
 
-  test("a server that rendered another layout than the address names hides it, a missing key naming the default", () => {
-    const rendered = planFor({ renderedDisplay: "list" });
+  test("a server that rendered another view type than the address names hides it, a missing key naming the default", () => {
+    const rendered = planFor({ renderedViewType: "list" });
     expect(runScript(rendered, {}, "")).toEqual(pending);
-    expect(runScript(rendered, {}, "?layout=list")).toEqual({});
+    expect(runScript(rendered, {}, "?view-type=list")).toEqual({});
   });
 
   test("an address with none of the grid's keys stands for the initial view, one with any for the default", () => {
     const initial = planFor({
-      renderedDisplay: "board",
-      emptyDisplay: "board",
+      renderedViewType: "board",
+      emptyViewType: "board",
     });
     expect(runScript(initial, {}, "")).toEqual({});
     expect(runScript(initial, {}, "?other=1")).toEqual({});
@@ -361,9 +361,9 @@ describe("the layout named in the address, before the first paint", () => {
   });
 
   test("an edit link that names no view stands for the table, as the URL sync reads it", () => {
-    const list = planFor({ defaultDisplay: "list", renderedDisplay: "list" });
+    const list = planFor({ defaultViewType: "list", renderedViewType: "list" });
     expect(runScript(list, {}, "?edit=1")).toEqual(pending);
-    expect(runScript(list, {}, "?edit=1&layout=list")).toEqual({});
+    expect(runScript(list, {}, "?edit=1&view-type=list")).toEqual({});
   });
 
   test("with nothing stored the script leaves the columns to the server's HTML", () => {
@@ -377,14 +377,19 @@ describe("the layout named in the address, before the first paint", () => {
   });
 
   test("a prefixed grid reads only its own key", () => {
-    const plan = planFor({ displayName: "a.layout", names: ["a.layout"] });
-    expect(runScript(plan, {}, "?layout=list")).toEqual({});
-    expect(runScript(plan, {}, "?layout=table&a.layout=list")).toEqual(pending);
+    const plan = planFor({
+      viewTypeName: "a.view-type",
+      names: ["a.view-type"],
+    });
+    expect(runScript(plan, {}, "?view-type=list")).toEqual({});
+    expect(runScript(plan, {}, "?view-type=table&a.view-type=list")).toEqual(
+      pending,
+    );
   });
 
   test("a grid whose address is not its own reads none", () => {
-    expect(runScript({ ...planFor(), url: null }, {}, "?layout=board")).toEqual(
-      {},
-    );
+    expect(
+      runScript({ ...planFor(), url: null }, {}, "?view-type=board"),
+    ).toEqual({});
   });
 });

@@ -12,7 +12,7 @@ import { defaultQuery } from "./query-actions.ts";
 import type { QueryState } from "./query-state.ts";
 import {
   normalizeQuery,
-  type GridDisplay,
+  type GridViewType,
   type HistoryWrite,
   type QueryStore,
 } from "./query-store.ts";
@@ -26,14 +26,14 @@ import type { ColumnState, ViewSnapshot } from "./saved-views.ts";
 import {
   encodeUrlState,
   encodeViewState,
-  getDisplayUrlName,
+  getViewTypeUrlName,
   normalizeQueryString,
   readUrlState,
   type UrlState,
 } from "./url-state.ts";
 
 export interface GridQuery extends QueryState {
-  display: GridDisplay;
+  viewType: GridViewType;
   edit: boolean;
   row: string | null;
 }
@@ -72,27 +72,27 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export function toUrlState({
-  display,
+  viewType,
   edit,
   row,
   ...query
 }: GridQuery): UrlState {
-  return { query, display, edit, row };
+  return { query, viewType, edit, row };
 }
 
 export function toGridQuery({
   query,
-  display,
+  viewType,
   edit,
   row,
 }: UrlState): GridQuery {
-  return { ...query, display, edit, row };
+  return { ...query, viewType, edit, row };
 }
 
 export function readStoreQuery(query: QueryStore): GridQuery {
   return {
     ...query.getQuery(),
-    display: query.getDisplay(),
+    viewType: query.getViewType(),
     edit: query.getEdit(),
     row: query.getOpenRow(),
   };
@@ -115,7 +115,7 @@ export function resolveUrlState(
   def: BaseGridDef,
   capabilities: DataSourceCapabilities,
   patch: Partial<GridQuery>,
-  defaultDisplay: GridDisplay,
+  defaultViewType: GridViewType,
 ): UrlState {
   const everything = listUserCapabilities(def);
   const queryString = encodeUrlState(
@@ -123,22 +123,22 @@ export function resolveUrlState(
     everything,
     {
       query: normalizeQuery(def, everything, pickQuery(def, patch)),
-      display: patch.display ?? defaultDisplay,
+      viewType: patch.viewType ?? defaultViewType,
       edit: patch.edit ?? false,
       row: patch.row ?? null,
     },
-    defaultDisplay,
+    defaultViewType,
   );
   // An edit link that names no view opens the table, so a view given with Edit mode is named even when it is the default.
   const named =
-    patch.display === undefined
+    patch.viewType === undefined
       ? ""
-      : `&${getDisplayUrlName("")}=${patch.display}`;
+      : `&${getViewTypeUrlName("")}=${patch.viewType}`;
   return readUrlState(
     def,
     capabilities,
     normalizeQueryString(capabilities, `${queryString}${named}`, ""),
-    defaultDisplay,
+    defaultViewType,
   );
 }
 
@@ -149,11 +149,11 @@ export function readGridQuery(
 ): Partial<GridQuery> {
   const capabilities = listUserCapabilities(def);
   const own = normalizeQueryString(capabilities, queryString, prefix);
-  const { display, ...rest } = toGridQuery(
+  const { viewType, ...rest } = toGridQuery(
     readUrlState(def, capabilities, own),
   );
-  return new URLSearchParams(own).has(getDisplayUrlName(""))
-    ? { ...rest, display }
+  return new URLSearchParams(own).has(getViewTypeUrlName(""))
+    ? { ...rest, viewType }
     : rest;
 }
 
@@ -242,7 +242,7 @@ export function normalizeGridState(
 }
 
 // Like every query action, a patch that changes what the rows are starts again at the first page.
-const VIEW_ONLY_KEYS = new Set(["display", "edit", "row", "cursor"]);
+const VIEW_ONLY_KEYS = new Set(["viewType", "edit", "row", "cursor"]);
 
 export function createGridStateHandle(
   stores: GridStateStores,
@@ -290,9 +290,9 @@ export function createGridStateHandle(
               ),
             ),
           },
-          query.defaultDisplay,
+          query.defaultViewType,
         );
-        query.replace(next.query, next.display, history, next.edit, next.row);
+        query.replace(next.query, next.viewType, history, next.edit, next.row);
       }
       if (patch.layout) {
         applyGridLayout(stores, {
@@ -320,9 +320,9 @@ export function toViewSnapshot(
   capabilities: DataSourceCapabilities,
   state: GridState,
 ): ViewSnapshot {
-  const { query, display } = toUrlState(state.query);
+  const { query, viewType } = toUrlState(state.query);
   return {
-    query: encodeViewState(def, capabilities, query, display),
+    query: encodeViewState(def, capabilities, query, viewType),
     columns: resolveSavedColumns(def.fields, state.layout.columns),
   };
 }

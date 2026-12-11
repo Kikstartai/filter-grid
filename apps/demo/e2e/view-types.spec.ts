@@ -71,7 +71,7 @@ test("the in-memory route filters, sorts and totals with no request", async ({
   await expect(pills(page).locator('[data-pill="team"]')).toHaveText(
     "Team: Growth, Platform",
   );
-  await page.locator("[data-layout=board]").click();
+  await page.locator("[data-view-type=board]").click();
   await expect(page.locator("[data-column]").first()).toBeVisible();
   const lanes = await attrs(page.locator("[data-column]"), "data-loaded");
   expect(lanes.reduce((sum, n) => sum + Number(n), 0)).toBe(11);
@@ -101,14 +101,14 @@ test.describe("parts mount alone", () => {
 test("table, list and board keep the query", async ({ page }) => {
   await openGrid(page, "/orders");
   await pick(page, "region", "gauteng");
-  await page.locator("[data-layout=list]").click();
+  await page.locator("[data-view-type=list]").click();
   await expect(page).toHaveURL(
-    /f\.region\.in=gauteng.*layout=list|layout=list.*f\.region\.in=gauteng/,
+    /f\.region\.in=gauteng.*view-type=list|view-type=list.*f\.region\.in=gauteng/,
   );
   await expect(activePill(page, "region")).toBeVisible();
   await expect(page.locator("[data-card]").first()).toBeVisible();
-  await page.locator("[data-layout=board]").click();
-  await expect(page).toHaveURL(/layout=board/);
+  await page.locator("[data-view-type=board]").click();
+  await expect(page).toHaveURL(/view-type=board/);
   await expect(page.locator("[data-column]")).toHaveCount(7);
   await expect(page.locator("[data-column] [data-card]").first()).toBeVisible();
   await expect
@@ -119,8 +119,8 @@ test("table, list and board keep the query", async ({ page }) => {
     )
     .toBe(true);
   await expect(activePill(page, "region")).toBeVisible();
-  await page.locator("[data-layout=table]").click();
-  await expect(page).not.toHaveURL(/layout=/);
+  await page.locator("[data-view-type=table]").click();
+  await expect(page).not.toHaveURL(/view-type=/);
   await expect(page).toHaveURL(/f\.region\.in=gauteng/);
   await expect(activePill(page, "region")).toBeVisible();
 });
@@ -128,7 +128,7 @@ test("table, list and board keep the query", async ({ page }) => {
 test("URL round-trip", async ({ page }) => {
   await open(
     page,
-    "/orders?f.status_code.in=shipped&f.region.in=gauteng&sort=created_at.asc&layout=list",
+    "/orders?f.status_code.in=shipped&f.region.in=gauteng&sort=created_at.asc&view-type=list",
   );
   await expect(page.locator("[data-part=list]")).toBeVisible();
   await expect(
@@ -136,7 +136,7 @@ test("URL round-trip", async ({ page }) => {
   ).toHaveCount(2);
   await expect(sortButton(page)).toHaveText(/Sort: Created, oldest first/);
   expect(await urlPath(page)).toBe(
-    "/orders?f.status_code.in=shipped&f.region.in=gauteng&sort=created_at.asc&layout=list",
+    "/orders?f.status_code.in=shipped&f.region.in=gauteng&sort=created_at.asc&view-type=list",
   );
   await openGrid(page, "/orders?f.total.neq=100000");
   await expect(
@@ -152,7 +152,7 @@ test("URL round-trip", async ({ page }) => {
 test("the card list fills the width and follows its most cards per row", async ({
   page,
 }) => {
-  await open(page, "/orders?layout=list");
+  await open(page, "/orders?view-type=list");
   const scroller = page.locator("[data-part=list-scroller]");
   const main = page.locator(".workspace-main");
   await expect(scroller.locator("[data-card]").first()).toBeVisible();
@@ -171,7 +171,7 @@ test("the card list fills the width and follows its most cards per row", async (
 });
 
 test("virtualised board columns page by 50", async ({ page }) => {
-  await open(page, "/orders?layout=board");
+  await open(page, "/orders?view-type=board");
   const completed = page.locator("[data-column=completed]");
   await expect(completed).toHaveAttribute("data-loaded", "50");
   for (let n = 100; n <= 350; n += 50) {

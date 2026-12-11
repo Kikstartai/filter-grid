@@ -47,12 +47,12 @@ describe("useGridState", () => {
       visible: false,
     });
     grid.setState({
-      query: { search: "acme", display: "list" },
+      query: { search: "acme", viewType: "list" },
       layout: { columns, sidebar: false },
     });
     expect(grid.getState().query).toMatchObject({
       search: "acme",
-      display: "list",
+      viewType: "list",
     });
     expect(grid.getState().layout).toMatchObject({ columns, sidebar: false });
     expect(changes).toBeGreaterThan(0);

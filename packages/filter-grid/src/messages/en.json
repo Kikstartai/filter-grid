@@ -2,7 +2,7 @@
   "loading": "Loading…",
   "no-rows": "No rows match.",
   "rows": "{count, plural, one {# row} other {# rows}}",
-  "layout": "Layout",
+  "viewType": "View type",
   "count-unavailable": "Count unavailable",
   "counting": "Counting…",
   "no-total": "No total for this filter.",

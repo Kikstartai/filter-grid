@@ -28,7 +28,7 @@ import {
   type FilterGridState,
   type FilterGridActions,
 } from "./filter-grid-context.tsx";
-import { useGridDisplay, useQueryState } from "./filter-grid-hooks.ts";
+import { useGridViewType, useQueryState } from "./filter-grid-hooks.ts";
 import { useValueFormat } from "../ui/messages.tsx";
 import { FilterGridProvider } from "./filter-grid-provider.tsx";
 import {
@@ -58,13 +58,13 @@ function regionAnyOf(values: string[]): Filter {
 
 function Readout() {
   const query = useQueryState();
-  const layout = useGridDisplay();
-  return <output>{JSON.stringify({ query, layout })}</output>;
+  const viewType = useGridViewType();
+  return <output>{JSON.stringify({ query, viewType })}</output>;
 }
 
 interface Shown {
   query: QueryState;
-  layout: string;
+  viewType: string;
 }
 
 function readAll(element: ReactElement): Shown[] {
@@ -92,9 +92,9 @@ function renderAt(search: string) {
 }
 
 describe("edit mode in the URL", () => {
-  test("it is read and written as edit=1, only on the table layout, and never in a saved view", () => {
+  test("it is read and written as edit=1, only on the table view type, and never in a saved view", () => {
     expect(readUrlState(DEF, CAPABILITIES, "edit=1").edit).toBe(true);
-    expect(readUrlState(DEF, CAPABILITIES, "layout=list&edit=1").edit).toBe(
+    expect(readUrlState(DEF, CAPABILITIES, "view-type=list&edit=1").edit).toBe(
       false,
     );
     const store = createQueryStore(DEF, CAPABILITIES, BASE, "table", true);
@@ -115,7 +115,7 @@ describe("the URL parsers", () => {
       "q",
       "sort",
       "cursor",
-      "layout",
+      "view-type",
       "edit",
       "row",
     ]);
@@ -136,7 +136,7 @@ describe("the URL parsers", () => {
         ],
         sort: [{ field: "total", direction: "asc" as const }],
       },
-      display: "list" as const,
+      viewType: "list" as const,
       edit: false,
       row: "7",
     };
@@ -155,7 +155,7 @@ describe("the URL parsers", () => {
       q: null,
       sort: "total.asc",
       cursor: null,
-      layout: "list",
+      "view-type": "list",
       edit: null,
       row: "7",
     });
@@ -172,10 +172,10 @@ describe("the URL parsers", () => {
 });
 
 describe("the provider on the server", () => {
-  test("it starts from the queryString prop, with several values, a sort and a layout", () => {
+  test("it starts from the queryString prop, with several values, a sort and a view type", () => {
     expect(
       renderAt(
-        "?f.status.in=open&f.status.in=done&sort=total.asc&layout=board",
+        "?f.status.in=open&f.status.in=done&sort=total.asc&view-type=board",
       ),
     ).toEqual({
       query: {
@@ -183,12 +183,12 @@ describe("the provider on the server", () => {
         filters: [statusAnyOf(["open", "done"])],
         sort: [{ field: "total", direction: "asc" }],
       },
-      layout: "board",
+      viewType: "board",
     });
   });
 
-  test("an empty URL is the default query in the table layout", () => {
-    expect(renderAt("")).toEqual({ query: BASE, layout: "table" });
+  test("an empty URL is the default query in the table view type", () => {
+    expect(renderAt("")).toEqual({ query: BASE, viewType: "table" });
   });
 
   test("a URL nothing answers falls back to the default query", () => {
@@ -212,11 +212,11 @@ describe("the provider on the server", () => {
           <Readout />
         </FilterGridProvider>,
       ),
-    ).toEqual({ query: BASE, layout: "table" });
+    ).toEqual({ query: BASE, viewType: "table" });
   });
 });
 
-describe("the default layout", () => {
+describe("the default view type", () => {
   function captureDefault(queryString?: string): FilterGridState {
     const states: FilterGridState[] = [];
     function Capture() {
@@ -228,7 +228,7 @@ describe("the default layout", () => {
         storage={NO_STORAGE}
         def={DEF}
         rows={TEST_ROWS}
-        defaultDisplay="list"
+        defaultViewType="list"
         initialState={{ query: readGridQuery(DEF, queryString ?? "") }}
       >
         <Capture />
@@ -237,14 +237,14 @@ describe("the default layout", () => {
     return states[0];
   }
 
-  test("with no layout in the URL the grid opens on the default, and the URL still wins", () => {
-    expect(captureDefault().query.getDisplay()).toBe("list");
-    expect(captureDefault("layout=table").query.getDisplay()).toBe("table");
+  test("with no view type in the URL the grid opens on the default, and the URL still wins", () => {
+    expect(captureDefault().query.getViewType()).toBe("list");
+    expect(captureDefault("view-type=table").query.getViewType()).toBe("table");
   });
 
-  test("a saved view keeps its layout whatever the default", () => {
+  test("a saved view keeps its view type whatever the default", () => {
     const { query } = captureDefault();
-    expect(encodeView(query)).toBe("layout=list");
+    expect(encodeView(query)).toBe("view-type=list");
   });
 });
 
@@ -265,7 +265,7 @@ function connectGrid(url: UrlValues, prefix: string): PrefixedGrid {
 }
 
 const TWO_GRIDS =
-  "?a.f.status.in=open&a.q=acme&b.f.status.in=done&b.layout=list&q=stray";
+  "?a.f.status.in=open&a.q=acme&b.f.status.in=done&b.view-type=list&q=stray";
 
 describe("two grids on one page", () => {
   test("a prefix puts every key of a grid under its own name", () => {
@@ -299,11 +299,11 @@ describe("two grids on one page", () => {
     );
     expect(first).toEqual({
       query: { ...BASE, filters: [statusAnyOf(["open"])], search: "acme" },
-      layout: "table",
+      viewType: "table",
     });
     expect(second).toEqual({
       query: { ...BASE, filters: [statusAnyOf(["done"])] },
-      layout: "list",
+      viewType: "list",
     });
   });
 
@@ -312,14 +312,16 @@ describe("two grids on one page", () => {
     const first = connectGrid(url, "a");
     const second = connectGrid(url, "b");
     first.store.dispatch({ type: "setSearch", value: "acme" });
-    first.store.setDisplay("board");
+    first.store.setViewType("board");
     second.sync.navigate(toQueryString(CAPABILITIES, url, "b"));
     expect(second.store.getQuery()).toEqual(BASE);
-    expect(second.store.getDisplay()).toBe("table");
+    expect(second.store.getViewType()).toBe("table");
     second.store.dispatch({ type: "setFilter", filter: statusAnyOf(["done"]) });
     first.sync.navigate(toQueryString(CAPABILITIES, url, "a"));
     expect(first.store.getQuery()).toEqual({ ...BASE, search: "acme" });
-    expect(toQueryString(CAPABILITIES, url, "a")).toBe("q=acme&layout=board");
+    expect(toQueryString(CAPABILITIES, url, "a")).toBe(
+      "q=acme&view-type=board",
+    );
     expect(toQueryString(CAPABILITIES, url, "b")).toBe("f.status.in=done");
     expect(url["a.q"]).toBe("acme");
     expect(url["b.f.status.in"]).toEqual(["done"]);
@@ -436,7 +438,7 @@ describe("the initial state", () => {
           initialState={{
             query: readGridQuery(
               DEF,
-              "f.region.in=north&b.f.region.in=south&b.layout=list",
+              "f.region.in=north&b.f.region.in=south&b.view-type=list",
               "b",
             ),
           }}
@@ -446,7 +448,7 @@ describe("the initial state", () => {
       ),
     ).toEqual({
       query: { ...BASE, filters: [regionAnyOf(["south"])] },
-      layout: "list",
+      viewType: "list",
     });
   });
 
@@ -459,7 +461,7 @@ describe("the initial state", () => {
           def={DEF}
           rows={TEST_ROWS}
           initialState={{
-            query: readGridQuery(DEF, "f.region.in=south&layout=list"),
+            query: readGridQuery(DEF, "f.region.in=south&view-type=list"),
           }}
         >
           <Readout />
@@ -467,7 +469,7 @@ describe("the initial state", () => {
       ),
     ).toEqual({
       query: { ...BASE, filters: [regionAnyOf(["south"])] },
-      layout: "list",
+      viewType: "list",
     });
   });
 });

@@ -8,10 +8,10 @@ import { FILTER_OPS } from "./operators.ts";
 import { defaultQuery } from "./query-actions.ts";
 import type { QueryState } from "./query-state.ts";
 import {
-  GRID_DISPLAYS,
-  normalizeDisplay,
+  GRID_VIEW_TYPES,
+  normalizeViewType,
   normalizeQuery,
-  type GridDisplay,
+  type GridViewType,
 } from "./query-store.ts";
 import { decodeQuery, encodeQuery, listQueryKeys } from "./query-url.ts";
 import { validateQueryValues } from "./query-validate.ts";
@@ -160,83 +160,83 @@ describe("query url examples", () => {
   });
 });
 
-describe("layout default", () => {
+describe("view type default", () => {
   const query = defaultQuery(DEF);
 
-  function writeLayout(
-    layout: GridDisplay,
-    defaultDisplay: GridDisplay,
+  function writeViewType(
+    viewType: GridViewType,
+    defaultViewType: GridViewType,
   ): string {
     return encodeUrlState(
       DEF,
       CAPABILITIES,
-      { query, display: layout, edit: false, row: null },
-      defaultDisplay,
+      { query, viewType: viewType, edit: false, row: null },
+      defaultViewType,
     );
   }
 
-  test("with no layout in the url the default is the layout", () => {
-    for (const defaultDisplay of GRID_DISPLAYS) {
-      expect(readUrlState(DEF, CAPABILITIES, "", defaultDisplay).display).toBe(
-        defaultDisplay,
-      );
+  test("with no view type in the url the default is the view type", () => {
+    for (const defaultViewType of GRID_VIEW_TYPES) {
+      expect(
+        readUrlState(DEF, CAPABILITIES, "", defaultViewType).viewType,
+      ).toBe(defaultViewType);
     }
-    expect(readUrlState(DEF, CAPABILITIES, "").display).toBe("table");
+    expect(readUrlState(DEF, CAPABILITIES, "").viewType).toBe("table");
   });
 
-  test("a valid layout in the url wins over the default, and an invalid one falls back to it", () => {
+  test("a valid view type in the url wins over the default, and an invalid one falls back to it", () => {
     expect(
-      readUrlState(DEF, CAPABILITIES, "layout=table", "list").display,
+      readUrlState(DEF, CAPABILITIES, "view-type=table", "list").viewType,
     ).toBe("table");
-    expect(readUrlState(DEF, CAPABILITIES, "layout=grid", "list").display).toBe(
-      "list",
-    );
+    expect(
+      readUrlState(DEF, CAPABILITIES, "view-type=grid", "list").viewType,
+    ).toBe("list");
   });
 
-  test("an edit link with no layout opens the table in Edit mode whatever the default", () => {
+  test("an edit link with no view type opens the table in Edit mode whatever the default", () => {
     const state = readUrlState(DEF, CAPABILITIES, "edit=1", "list");
-    expect(state).toMatchObject({ display: "table", edit: true });
+    expect(state).toMatchObject({ viewType: "table", edit: true });
     expect(encodeUrlState(DEF, CAPABILITIES, state, "list")).toBe(
-      "layout=table&edit=1",
+      "view-type=table&edit=1",
     );
   });
 
-  test("the layout is written only when it differs from the default", () => {
-    expect(writeLayout("list", "list")).toBe("");
-    expect(writeLayout("table", "list")).toBe("layout=table");
-    expect(writeLayout("table", "table")).toBe("");
-    expect(writeLayout("board", "table")).toBe("layout=board");
+  test("the view type is written only when it differs from the default", () => {
+    expect(writeViewType("list", "list")).toBe("");
+    expect(writeViewType("table", "list")).toBe("view-type=table");
+    expect(writeViewType("table", "table")).toBe("");
+    expect(writeViewType("board", "table")).toBe("view-type=board");
   });
 
-  test("a default the grid has no layout for falls back to table", () => {
-    expect(normalizeDisplay("grid")).toBe("table");
-    expect(normalizeDisplay(undefined)).toBe("table");
-    expect(normalizeDisplay("list")).toBe("list");
+  test("a default the grid has no view type for falls back to table", () => {
+    expect(normalizeViewType("grid")).toBe("table");
+    expect(normalizeViewType(undefined)).toBe("table");
+    expect(normalizeViewType("list")).toBe("list");
   });
 });
 
 describe("query url properties", () => {
   test(
-    "every layout survives the round trip under every default",
+    "every view type survives the round trip under every default",
     () => {
-      const layout = fc.constantFrom(...GRID_DISPLAYS);
+      const viewType = fc.constantFrom(...GRID_VIEW_TYPES);
       fc.assert(
         fc.property(
           arbitraryQuery,
-          layout,
-          layout,
-          (query, current, defaultDisplay) => {
+          viewType,
+          viewType,
+          (query, current, defaultViewType) => {
             const url = encodeUrlState(
               DEF,
               CAPABILITIES,
-              { query, display: current, edit: false, row: null },
-              defaultDisplay,
+              { query, viewType: current, edit: false, row: null },
+              defaultViewType,
             );
-            expect(new URLSearchParams(url).has("layout")).toBe(
-              current !== defaultDisplay,
+            expect(new URLSearchParams(url).has("view-type")).toBe(
+              current !== defaultViewType,
             );
             expect(
-              readUrlState(DEF, CAPABILITIES, url, defaultDisplay).display,
+              readUrlState(DEF, CAPABILITIES, url, defaultViewType).viewType,
             ).toBe(current);
           },
         ),

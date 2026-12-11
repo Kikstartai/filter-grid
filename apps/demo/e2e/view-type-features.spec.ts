@@ -24,21 +24,21 @@ async function laneLabels(page: Page, lane: string): Promise<string[]> {
 }
 
 async function openList(page: Page) {
-  await open(page, "/memory?layout=list");
+  await open(page, "/memory?view-type=list");
   await expect(
     page.locator("[data-part=list] [data-card]").first(),
   ).toBeVisible();
 }
 
 async function openBoard(page: Page) {
-  await open(page, "/memory?layout=board");
+  await open(page, "/memory?view-type=board");
   await expect(laneCards(page, "todo").first()).toBeVisible();
 }
 
-async function switchLayout(page: Page, layout: string) {
+async function switchViewType(page: Page, viewType: string) {
   await page
-    .getByRole("radiogroup", { name: "Layout" })
-    .getByRole("radio", { name: layout })
+    .getByRole("radiogroup", { name: "View type" })
+    .getByRole("radio", { name: viewType })
     .click();
 }
 
@@ -98,8 +98,8 @@ test.describe("an application's card in the card list", () => {
     page,
   }) => {
     await open(page, "/components");
-    await switchLayout(page, "List");
-    await expect(page).toHaveURL(/layout=list/);
+    await switchViewType(page, "List");
+    await expect(page).toHaveURL(/view-type=list/);
     const cards = page.locator("[data-part=list] [data-card]");
     const first = cards.first();
     await expect(first.locator("[data-catalog-card]")).toBeVisible();
@@ -167,8 +167,8 @@ test.describe("row features in the lanes", () => {
     await expect
       .poll(() => laneLabels(page, "todo"))
       .toEqual([second, first, third]);
-    await switchLayout(page, "List");
-    await switchLayout(page, "Board");
+    await switchViewType(page, "List");
+    await switchViewType(page, "Board");
     await expect
       .poll(() => laneLabels(page, "todo"))
       .toEqual([second, first, third]);
@@ -206,8 +206,8 @@ test.describe("row features in the lanes", () => {
     await page.keyboard.press("Space");
     const expected = [doingFirst, moving, doingSecond];
     await expect.poll(() => laneLabels(page, "doing")).toEqual(expected);
-    await switchLayout(page, "List");
-    await switchLayout(page, "Board");
+    await switchViewType(page, "List");
+    await switchViewType(page, "Board");
     await expect.poll(() => laneLabels(page, "doing")).toEqual(expected);
     expect(await laneLabels(page, "todo")).not.toContain(moving);
   });

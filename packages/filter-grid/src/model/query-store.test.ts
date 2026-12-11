@@ -55,7 +55,7 @@ describe("the query store", () => {
 });
 
 describe("the store and browser history", () => {
-  test("a filter, search, sort or layout change asks for a new history entry", () => {
+  test("a filter, search, sort or view type change asks for a new history entry", () => {
     const store = createQueryStore(TEST_DEF, MEMORY, BASE);
     expect(store.getHistoryWrite()).toBe("replace");
     store.dispatch({
@@ -65,7 +65,7 @@ describe("the store and browser history", () => {
     expect(store.getHistoryWrite()).toBe("push");
     store.dispatch({ type: "setSearch", value: "abc" });
     expect(store.getHistoryWrite()).toBe("push");
-    store.setDisplay("list");
+    store.setViewType("list");
     expect(store.getHistoryWrite()).toBe("push");
     store.dispatch({ type: "clearSearch" });
     expect(store.getHistoryWrite()).toBe("push");
@@ -113,7 +113,7 @@ describe("the store and browser history", () => {
     expect(store.getHistoryWrite()).toBe("push");
     store.dispatch({ type: "setSearch", value: "mokini mandla" });
     expect(store.getHistoryWrite()).toBe("replace");
-    store.setDisplay("list");
+    store.setViewType("list");
     store.dispatch({ type: "setSearch", value: "lerato" });
     expect(store.getHistoryWrite()).toBe("push");
     store.replace({ ...BASE, search: "abc" });
@@ -166,23 +166,23 @@ describe("the store and browser history", () => {
     expect(emitted).toBe(2);
   });
 
-  test("replace loads a query and a layout from the URL without a new entry", () => {
+  test("replace loads a query and a view type from the URL without a new entry", () => {
     const store = createQueryStore(TEST_DEF, MEMORY, BASE);
     let emitted = 0;
     store.subscribe(() => {
       emitted += 1;
     });
-    store.setDisplay("board");
+    store.setViewType("board");
     const next: QueryState = {
       ...BASE,
       filters: [{ field: "region", op: "in", values: ["north"] }],
     };
     store.replace(next, "list");
     expect(store.getQuery()).toEqual(next);
-    expect(store.getDisplay()).toBe("list");
+    expect(store.getViewType()).toBe("list");
     expect(store.getHistoryWrite()).toBe("replace");
     store.replace(BASE);
-    expect(store.getDisplay()).toBe("list");
+    expect(store.getViewType()).toBe("list");
     expect(emitted).toBe(3);
   });
 
@@ -198,7 +198,7 @@ describe("the store and browser history", () => {
     ];
     store.replace({ ...before, filters: listOpen() }, "board");
     expect(store.getQuery()).toBe(before);
-    expect(store.getDisplay()).toBe("board");
+    expect(store.getViewType()).toBe("board");
     store.replace({
       ...before,
       filters: listOpen(),

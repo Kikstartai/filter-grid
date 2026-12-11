@@ -9,7 +9,7 @@ import { WorkspaceSkeleton } from "@/lib/workspace-skeleton";
 
 import { TASKS_GRID_DEF } from "../tasks-grid-def";
 import { TasksQueryProvider } from "../tasks-provider";
-import { TasksLayouts } from "./tasks-layouts";
+import { TasksViewTypes } from "./tasks-view-types";
 
 const TASKS_TITLE = "Tasks, in memory";
 
@@ -30,7 +30,7 @@ export function TasksWorkspace() {
         <TasksQueryProvider>
           <WorkspaceHead title={TASKS_TITLE} />
           <WorkspaceParts>
-            <TasksLayouts />
+            <TasksViewTypes />
           </WorkspaceParts>
         </TasksQueryProvider>
       </Suspense>

@@ -33,7 +33,7 @@ export function FeaturesWorkspace() {
         <FeaturesQueryProvider>
           <WorkspaceHead title={FEATURES_TITLE} />
           <FeatureGuide />
-          <WorkspaceParts phoneLayout={null}>
+          <WorkspaceParts phoneViewType={null}>
             <FeaturesView />
           </WorkspaceParts>
         </FeaturesQueryProvider>

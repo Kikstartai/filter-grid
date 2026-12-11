@@ -70,8 +70,10 @@ test("a card dragged to an allowed lane moves, the counts follow, and the memory
     "data-error",
   );
 
-  await page.locator('[data-part=layout-switch] [data-layout="table"]').click();
-  await expect(page).not.toHaveURL(/layout=board/);
+  await page
+    .locator('[data-part=view-type-switch] [data-view-type="table"]')
+    .click();
+  await expect(page).not.toHaveURL(/view-type=board/);
   await page.locator("[data-filter=search]").fill(title);
   await page.locator("[data-filter=search]").press("Enter");
   await expectCount(page, 1);

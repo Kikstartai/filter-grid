@@ -260,7 +260,7 @@ interface GridTotalsRowProps {
   totals: TotalCell[];
 }
 
-interface GridDisplay {
+interface GridViewType {
   columns: Column[];
   totalWidth: number | string;
   pinEnd: number | string;
@@ -302,7 +302,7 @@ interface DataGridContextValue {
   openRowId: string | null;
   switchOrder: (row: GridRow) => void;
   update: (change: ColumnUpdate) => void;
-  layout: GridDisplay;
+  layout: GridViewType;
   setScroller: (element: HTMLDivElement | null) => void;
 }
 
@@ -676,7 +676,7 @@ interface GridRowPartProps {
   index: number;
   start: number;
   row: GridRow;
-  layout: GridDisplay;
+  layout: GridViewType;
 }
 
 interface MeasuredRow {
@@ -856,10 +856,10 @@ interface GroupRowProps {
   item: number;
   start: number;
   group: GridGroup;
-  layout: GridDisplay;
+  layout: GridViewType;
 }
 
-function rowStyle(start: number, layout: GridDisplay) {
+function rowStyle(start: number, layout: GridViewType) {
   return {
     position: "absolute" as const,
     top: 0,
@@ -1354,7 +1354,7 @@ function GridFrame({ children, rail, keepRow, ...given }: GridFrameProps) {
   const lead =
     SELECT_COLUMN_WIDTH + (props.rowNumbers ? ROW_NUMBER_COLUMN_WIDTH : 0);
   const trail = props.rowActions ? ACTIONS_COLUMN_WIDTH : 0;
-  const layout: GridDisplay = {
+  const layout: GridViewType = {
     columns,
     totalWidth: resolveColumnsEnd(
       lead + groupWidth + trail,

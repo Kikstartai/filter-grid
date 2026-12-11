@@ -145,7 +145,7 @@ async function save(page: Page, entries: Record<string, unknown>) {
 async function pickTable(page: Page) {
   await page.addInitScript(() =>
     localStorage.setItem(
-      "filter-grid-demo:/memory:layout",
+      "filter-grid-demo:/memory:view-type",
       JSON.stringify("table"),
     ),
   );

@@ -7,41 +7,44 @@ import {
 
 import type { CSSProperties } from "react";
 
-import type { GridDisplay } from "@kikstart/filter-grid";
+import type { GridViewType } from "@kikstart/filter-grid";
 
 import {
   useFilterGridActions,
   useFilterGridMeta,
   useFilterGridState,
 } from "../provider/filter-grid-context.tsx";
-import { useEditLock, useGridDisplay } from "../provider/filter-grid-hooks.ts";
+import { useEditLock, useGridViewType } from "../provider/filter-grid-hooks.ts";
 import { readGridVariable } from "./layout-paint.ts";
 import { useFormat } from "./messages.tsx";
 import { MountedIndicator } from "./mounted-indicator.tsx";
 
-export interface LayoutOption {
-  display: GridDisplay;
+export interface ViewTypeOption {
+  viewType: GridViewType;
   label: string;
 }
 
-export interface LayoutSwitchProps {
-  layouts: LayoutOption[];
-  onDisplayChange?: (display: GridDisplay) => void;
+export interface ViewTypeSwitchProps {
+  viewTypes: ViewTypeOption[];
+  onViewTypeChange?: (viewType: GridViewType) => void;
 }
 
-export function LayoutSwitch({ layouts, onDisplayChange }: LayoutSwitchProps) {
+export function ViewTypeSwitch({
+  viewTypes,
+  onViewTypeChange,
+}: ViewTypeSwitchProps) {
   const format = useFormat();
-  const { setDisplay } = useFilterGridActions();
+  const { setViewType } = useFilterGridActions();
   const { query } = useFilterGridState();
   const { def } = useFilterGridMeta();
-  const value = useGridDisplay();
+  const value = useGridViewType();
   const reason = useEditLock();
   const disabled = reason !== null;
   return (
     <SegmentedControl
-      aria-label={format("layout")}
+      aria-label={format("viewType")}
       aria-description={disabled ? reason : undefined}
-      data-part="layout-switch"
+      data-part="view-type-switch"
       style={{
         visibility: readGridVariable(
           def.id,
@@ -51,24 +54,24 @@ export function LayoutSwitch({ layouts, onDisplayChange }: LayoutSwitchProps) {
       }}
       value={value}
       onValueChange={(next: string | null) => {
-        const option = layouts.find((item) => item.display === next);
+        const option = viewTypes.find((item) => item.viewType === next);
         if (!option) {
           return;
         }
-        const previous = query.getDisplay();
-        setDisplay(option.display);
-        if (query.getDisplay() !== previous) {
-          onDisplayChange?.(option.display);
+        const previous = query.getViewType();
+        setViewType(option.viewType);
+        if (query.getViewType() !== previous) {
+          onViewTypeChange?.(option.viewType);
         }
       }}
     >
       <MountedIndicator />
-      {layouts.map(({ display, label }) => (
+      {viewTypes.map(({ viewType, label }) => (
         <SegmentedControlItem
-          key={display}
-          value={display}
-          data-layout={display}
-          disabled={disabled && display !== value}
+          key={viewType}
+          value={viewType}
+          data-view-type={viewType}
+          disabled={disabled && viewType !== value}
         >
           {label}
         </SegmentedControlItem>

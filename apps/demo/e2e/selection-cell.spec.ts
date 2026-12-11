@@ -4,24 +4,24 @@ import { expect, open, test } from "./fixtures";
 
 interface Case {
   path: string;
-  layouts: string[];
+  viewTypes: string[];
 }
 
 const PAGES: Case[] = [
-  { path: "/orders?f.channel.in=phone", layouts: ["table", "list", "board"] },
-  { path: "/rtl?f.channel.in=phone", layouts: ["table", "list", "board"] },
-  { path: "/restyled", layouts: ["table"] },
-  { path: "/memory", layouts: ["table", "list", "board"] },
-  { path: "/localized/en", layouts: ["table", "list", "board"] },
-  { path: "/editing", layouts: ["table", "list"] },
-  { path: "/features", layouts: ["table"] },
-  { path: "/components", layouts: ["table", "list"] },
+  { path: "/orders?f.channel.in=phone", viewTypes: ["table", "list", "board"] },
+  { path: "/rtl?f.channel.in=phone", viewTypes: ["table", "list", "board"] },
+  { path: "/restyled", viewTypes: ["table"] },
+  { path: "/memory", viewTypes: ["table", "list", "board"] },
+  { path: "/localized/en", viewTypes: ["table", "list", "board"] },
+  { path: "/editing", viewTypes: ["table", "list"] },
+  { path: "/features", viewTypes: ["table"] },
+  { path: "/components", viewTypes: ["table", "list"] },
 ];
 
 const WIDTHS = [1500, 800, 375];
 
-function withLayout(path: string, layout: string): string {
-  return `${path}${path.includes("?") ? "&" : "?"}layout=${layout}`;
+function withViewType(path: string, viewType: string): string {
+  return `${path}${path.includes("?") ? "&" : "?"}view-type=${viewType}`;
 }
 
 const firstCheck = (page: Page) => page.locator("[data-select-row]").first();
@@ -99,25 +99,25 @@ async function selectAndClear(page: Page, url: string) {
   expect(await boxOf(page)).toEqual(before);
 }
 
-for (const { path, layouts } of PAGES) {
-  for (const layout of layouts) {
-    test(`journey 1 on ${path} in the ${layout}: selecting and clearing a row moves nothing`, async ({
+for (const { path, viewTypes } of PAGES) {
+  for (const viewType of viewTypes) {
+    test(`journey 1 on ${path} in the ${viewType}: selecting and clearing a row moves nothing`, async ({
       page,
     }) => {
-      await selectAndClear(page, withLayout(path, layout));
+      await selectAndClear(page, withViewType(path, viewType));
     });
   }
 }
 
 for (const width of WIDTHS) {
-  for (const layout of ["table", "list", "board"]) {
-    test(`journey 1 at ${width}px in the ${layout}: the top row is never clipped, with or without a selection`, async ({
+  for (const viewType of ["table", "list", "board"]) {
+    test(`journey 1 at ${width}px in the ${viewType}: the top row is never clipped, with or without a selection`, async ({
       page,
     }) => {
       await page.setViewportSize({ width, height: 900 });
       await selectAndClear(
         page,
-        withLayout("/orders?f.channel.in=phone", layout),
+        withViewType("/orders?f.channel.in=phone", viewType),
       );
     });
   }

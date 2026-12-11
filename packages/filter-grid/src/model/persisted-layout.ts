@@ -1,5 +1,5 @@
 import type { BaseFieldDef } from "./grid-def.ts";
-import type { GridDisplay } from "./query-store.ts";
+import type { GridViewType } from "./query-store.ts";
 import type { ColumnState } from "./saved-views.ts";
 
 export type LayoutField = Pick<
@@ -23,13 +23,13 @@ export interface RowPanelSize {
 export type LayoutPart = "columns" | "sidebar" | "row-panel";
 
 export interface LayoutUrl {
-  displayName: string;
-  defaultDisplay: GridDisplay;
-  renderedDisplay: GridDisplay;
-  displays: readonly GridDisplay[];
-  emptyDisplay: GridDisplay;
+  viewTypeName: string;
+  defaultViewType: GridViewType;
+  renderedViewType: GridViewType;
+  viewTypes: readonly GridViewType[];
+  emptyViewType: GridViewType;
   editParam: [string, string];
-  editDisplay: GridDisplay;
+  editViewType: GridViewType;
   names: string[];
   fixedBoardOrder: boolean;
 }
@@ -321,16 +321,16 @@ export function createPersistedLayout() {
       return {};
     }
     const params = new URLSearchParams(search);
-    const value = params.get(url.displayName);
+    const value = params.get(url.viewTypeName);
     const [editName, editOn] = url.editParam;
     const named = url.names.some((name) => params.has(name));
     const editing = params.get(editName) === editOn;
-    let fallback = url.emptyDisplay;
+    let fallback = url.emptyViewType;
     if (named) {
-      fallback = editing ? url.editDisplay : url.defaultDisplay;
+      fallback = editing ? url.editViewType : url.defaultViewType;
     }
-    const display = url.displays.find((item) => item === value) ?? fallback;
-    if (display === url.renderedDisplay) {
+    const viewType = url.viewTypes.find((item) => item === value) ?? fallback;
+    if (viewType === url.renderedViewType) {
       return {};
     }
     const prefix = toLayoutPrefix(id);
@@ -339,7 +339,7 @@ export function createPersistedLayout() {
       [gridVariable(prefix, "pending")]: "flex",
       [gridVariable(prefix, "switch")]: "hidden",
     };
-    if (display === "board" && url.fixedBoardOrder) {
+    if (viewType === "board" && url.fixedBoardOrder) {
       variables[gridVariable(prefix, "sort")] = "none";
     }
     return variables;

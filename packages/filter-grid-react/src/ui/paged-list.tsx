@@ -11,7 +11,7 @@ import {
   resolveKeyField,
   toStoreUrlValues,
   type BaseFieldDef,
-  type GridDisplay,
+  type GridViewType,
   type QueryStore,
   type GridRow,
   type RowsState,
@@ -25,7 +25,7 @@ import {
 } from "../provider/filter-grid-context.tsx";
 import {
   useFormatGridProblem,
-  useGridDisplay,
+  useGridViewType,
   useRowsState,
 } from "../provider/filter-grid-hooks.ts";
 import {
@@ -164,14 +164,14 @@ interface NextHrefInput {
   query: QueryStore;
   urlPrefix: string;
   state: RowsState;
-  layout: GridDisplay;
+  viewType: GridViewType;
 }
 
 function toNextHref({
   query,
   urlPrefix,
   state,
-  layout,
+  viewType,
 }: NextHrefInput): string | null {
   if (state.nextCursor === null) {
     return null;
@@ -182,7 +182,7 @@ function toNextHref({
     urlPrefix,
     toStoreUrlValues(query, urlPrefix, {
       query: { ...state.query, cursor: state.nextCursor },
-      display: layout,
+      viewType,
       edit: false,
       row: null,
     }),
@@ -211,9 +211,9 @@ export function PagedList({
   const { loadMore, retryMore } = useFilterGridActions();
   const formatGridProblem = useFormatGridProblem();
   const state = useRowsState();
-  const layout = useGridDisplay();
+  const viewType = useGridViewType();
   const { query } = useFilterGridState();
-  const nextHref = toNextHref({ query, urlPrefix, state, layout });
+  const nextHref = toNextHref({ query, urlPrefix, state, viewType });
   const feed = toRowWindow(state, loadMore, formatGridProblem, retryMore);
   const more = useRef<HTMLDivElement | null>(null);
   useLoadNearEnd(more, canLoadMore(state) ? state.pages : null, loadMore);

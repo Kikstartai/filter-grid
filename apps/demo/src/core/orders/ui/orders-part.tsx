@@ -17,7 +17,7 @@ import {
   OrdersCardList,
   OrdersFilterBar,
   OrdersFilterSidebar,
-} from "./orders-layouts";
+} from "./orders-view-types";
 import { QueryReadout } from "./query-readout";
 
 const PARTS: Record<PartName, ComponentType> = {

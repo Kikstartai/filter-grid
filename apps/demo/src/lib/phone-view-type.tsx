@@ -2,13 +2,13 @@
 
 import { useEffect } from "react";
 
-import { GRID_DISPLAYS, type GridDisplay } from "@kikstart/filter-grid";
+import { GRID_VIEW_TYPES, type GridViewType } from "@kikstart/filter-grid";
 import { useFilterGridActions } from "@kikstart/filter-grid-react";
 
 const PHONE_QUERY = "(max-width: 640px)";
 
 function getPickKey(): string {
-  return `filter-grid-demo:${window.location.pathname}:layout`;
+  return `filter-grid-demo:${window.location.pathname}:view-type`;
 }
 
 function readPicked(): unknown {
@@ -19,32 +19,32 @@ function readPicked(): unknown {
   }
 }
 
-function isGridDisplay(value: unknown): value is GridDisplay {
-  return GRID_DISPLAYS.some((layout) => layout === value);
+function isGridViewType(value: unknown): value is GridViewType {
+  return GRID_VIEW_TYPES.some((viewType) => viewType === value);
 }
 
-// A layout the user picks is remembered, because Table is the default and leaves no `layout` in the URL to say it was chosen.
-export function savePickedLayout(layout: GridDisplay) {
+// A view type the user picks is remembered, because Table is the default and leaves no `view-type` in the URL to say it was chosen.
+export function savePickedViewType(viewType: GridViewType) {
   try {
-    window.localStorage.setItem(getPickKey(), JSON.stringify(layout));
+    window.localStorage.setItem(getPickKey(), JSON.stringify(viewType));
   } catch {
     return;
   }
 }
 
-interface PhoneDefaultLayoutProps {
-  layout: GridDisplay;
+interface PhoneDefaultViewTypeProps {
+  viewType: GridViewType;
 }
 
-export function PhoneDefaultLayout({ layout }: PhoneDefaultLayoutProps) {
-  const { setDisplay } = useFilterGridActions();
+export function PhoneDefaultViewType({ viewType }: PhoneDefaultViewTypeProps) {
+  const { setViewType } = useFilterGridActions();
   useEffect(() => {
-    const inUrl = new URLSearchParams(window.location.search).has("layout");
+    const inUrl = new URLSearchParams(window.location.search).has("view-type");
     const picked = readPicked();
     if (inUrl || !matchMedia(PHONE_QUERY).matches) {
       return;
     }
-    setDisplay(isGridDisplay(picked) ? picked : layout, "replace");
-  }, [setDisplay, layout]);
+    setViewType(isGridViewType(picked) ? picked : viewType, "replace");
+  }, [setViewType, viewType]);
   return null;
 }

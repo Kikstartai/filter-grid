@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 import { executeSql } from "../src/lib/pg-executor";
 import { center, dragTo, expect, open, test } from "./fixtures";
 
-const BOARD = "/orders?layout=board&f.channel.in=phone";
+const BOARD = "/orders?view-type=board&f.channel.in=phone";
 
 async function laneCounts(page: Page): Promise<Record<string, number>> {
   return page.locator("[data-column-count]").evaluateAll((elements) =>
@@ -150,7 +150,7 @@ test("the board refuses a move the transitions do not allow", async ({
   expect(await laneCounts(page)).toEqual(before);
 });
 
-test("journey 7: the layout switch reads every lane's first page in one request, and scrolling one lane to its end reads only that lane's next page", async ({
+test("journey 7: the view type switch reads every lane's first page in one request, and scrolling one lane to its end reads only that lane's next page", async ({
   page,
 }) => {
   const lanes: string[] = [];
@@ -166,7 +166,9 @@ test("journey 7: the layout switch reads every lane's first page in one request,
     }
   });
   await open(page, "/orders?f.channel.in=phone");
-  await page.locator('[data-part=layout-switch] [data-layout="board"]').click();
+  await page
+    .locator('[data-part=view-type-switch] [data-view-type="board"]')
+    .click();
   await expect(page.locator("[data-column]")).toHaveCount(7);
   const cards = page.locator('[data-column="pending"] [data-card]');
   await expect(cards.first()).toBeVisible();
@@ -186,12 +188,14 @@ test("journey 7: the layout switch reads every lane's first page in one request,
   await expect.poll(() => cards.count()).toBeGreaterThan(first);
 });
 
-test("journey 4: the layout switch opens the board, and a card dragged to another lane stays there after a reload", async ({
+test("journey 4: the view type switch opens the board, and a card dragged to another lane stays there after a reload", async ({
   page,
 }) => {
   await open(page, "/orders?f.channel.in=phone");
-  await page.locator('[data-part=layout-switch] [data-layout="board"]').click();
-  await expect(page).toHaveURL(/layout=board/);
+  await page
+    .locator('[data-part=view-type-switch] [data-view-type="board"]')
+    .click();
+  await expect(page).toHaveURL(/view-type=board/);
   await expect(page.locator("[data-column]")).toHaveCount(7);
   const moving = await firstCard(page, "pending");
   const target = page.locator('[data-column="failed"] [data-card]').first();

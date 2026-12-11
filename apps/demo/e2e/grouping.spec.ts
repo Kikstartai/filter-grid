@@ -370,7 +370,7 @@ test.describe("three group levels on the orders grid", () => {
     page,
   }) => {
     await page.setViewportSize({ width: 800, height: 900 });
-    await openGrid(page, "/orders?layout=table&group=status_code");
+    await openGrid(page, "/orders?view-type=table&group=status_code");
     await expect(toggle(page, "paid")).toBeVisible();
     await scroller(page).evaluate((element) =>
       element.scrollTo({ left: element.scrollWidth }),
@@ -395,7 +395,7 @@ test.describe("three group levels on the orders grid", () => {
       await page.setViewportSize({ width, height: 900 });
       await openGrid(
         page,
-        "/orders?layout=table&group=status_code,channel,region",
+        "/orders?view-type=table&group=status_code,channel,region",
       );
       await expect(page.locator('[data-group][data-depth="0"]')).toHaveCount(7);
       await toggle(page, '["paid"]').click();

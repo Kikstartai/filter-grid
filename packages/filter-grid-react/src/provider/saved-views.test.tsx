@@ -91,7 +91,7 @@ function isModified({ state }: Mounted): boolean {
   );
 }
 
-const OPEN = "f.status.in=open&sort=total.asc&layout=list";
+const OPEN = "f.status.in=open&sort=total.asc&view-type=list";
 
 describe("saved view storage", () => {
   test("an injected storage is loaded and saved instead", async () => {
@@ -105,7 +105,7 @@ describe("saved view storage", () => {
     );
   });
 
-  test("a saved view holds the query, without Edit mode or the open row, and the layout", async () => {
+  test("a saved view holds the query, without Edit mode or the open row, and the view type", async () => {
     const { actions, state } = mount(`${OPEN}&row=1`);
     state.columns.setColumns(
       patchColumn(state.columns.getColumns(), "note", { visible: false }),
@@ -114,7 +114,7 @@ describe("saved view storage", () => {
     const [view] = state.views.getState().views;
     expect(view.state.query).toMatchObject({
       filters: [{ field: "status", op: "in", values: ["open"] }],
-      display: "list",
+      viewType: "list",
       edit: false,
       row: null,
     });
@@ -181,7 +181,7 @@ describe("saved view actions", () => {
     const id = state.views.getState().views[0].id;
     actions.dispatch({ type: "reset" });
     state.views.setApplied(null);
-    state.query.setDisplay("table");
+    state.query.setViewType("table");
     state.query.setEdit(true);
     expect(state.query.getEdit()).toBe(true);
     const before = encodeStore(state.query);
@@ -239,9 +239,9 @@ function mountPresets(queryString = "", storage = memoryStorage()) {
 }
 
 describe("preset views", () => {
-  test("applying a preset pushes its query, keeps the layout and the columns, and Back returns to the state before it", async () => {
+  test("applying a preset pushes its query, keeps the view type and the columns, and Back returns to the state before it", async () => {
     const { actions, state, ready } = mountPresets(
-      "layout=list&f.status.in=open",
+      "view-type=list&f.status.in=open",
     );
     const before = encodeStore(state.query);
     const columns = patchColumn(state.columns.getColumns(), "total", {
@@ -258,7 +258,7 @@ describe("preset views", () => {
     });
     const stop = sync.start();
     await actions.applyPresetView(BIG.id);
-    expect(encodeStore(state.query)).toBe(`${BIG_QUERY}&layout=list`);
+    expect(encodeStore(state.query)).toBe(`${BIG_QUERY}&view-type=list`);
     expect(writes).toEqual(["push"]);
     expect(state.columns.getColumns()).toEqual(columns);
     expect(state.views.getState().applied).toEqual({

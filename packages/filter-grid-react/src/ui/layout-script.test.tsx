@@ -72,7 +72,7 @@ describe("the server's grid HTML", () => {
       ),
     );
     expect(plan.parts).toEqual([]);
-    expect(plan.url).toMatchObject({ displayName: "layout" });
+    expect(plan.url).toMatchObject({ viewTypeName: "view-type" });
   });
 });
 
@@ -84,16 +84,16 @@ describe("the view named in the address", () => {
           def={TEST_GRID_DEF}
           rows={TEST_ROWS}
           urlPrefix="a"
-          defaultDisplay="list"
+          defaultViewType="list"
         >
           <DataGrid />
         </FilterGridProvider>,
       ),
     );
     expect(plan.url).toMatchObject({
-      displayName: "a.layout",
-      defaultDisplay: "list",
-      displays: ["table", "list", "board"],
+      viewTypeName: "a.view-type",
+      defaultViewType: "list",
+      viewTypes: ["table", "list", "board"],
     });
   });
 
@@ -102,15 +102,15 @@ describe("the view named in the address", () => {
       <FilterGridProvider
         def={TEST_GRID_DEF}
         rows={TEST_ROWS}
-        initialState={{ query: { display: "list" } }}
+        initialState={{ query: { viewType: "list" } }}
       >
         <DataGrid />
       </FilterGridProvider>,
     );
     expect(readPlan(html).url).toMatchObject({
-      defaultDisplay: "table",
-      renderedDisplay: "list",
-      emptyDisplay: "list",
+      defaultViewType: "table",
+      renderedViewType: "list",
+      emptyViewType: "list",
     });
   });
 

@@ -50,7 +50,7 @@ import {
   renderValue,
   type GridFixture,
 } from "./grid.fixture.tsx";
-import { LayoutSwitch } from "./layout-switch.tsx";
+import { ViewTypeSwitch } from "./view-type-switch.tsx";
 import { FormatProvider } from "./messages.tsx";
 
 const noop = () => undefined;
@@ -348,8 +348,8 @@ describe("each component mounts inside the provider", () => {
       sorts: ["total"],
       reorderField: "position",
     };
-    const sortButton = (layout: string) =>
-      renderGrid(<SortMenu />, { def, queryString: `layout=${layout}` });
+    const sortButton = (viewType: string) =>
+      renderGrid(<SortMenu />, { def, queryString: `view-type=${viewType}` });
     expect(sortButton("board")).not.toContain('data-part="sort-button"');
     expect(sortButton("table")).toContain('data-part="sort-button"');
     expect(sortButton("list")).toContain('data-part="sort-button"');
@@ -357,7 +357,7 @@ describe("each component mounts inside the provider", () => {
     expect(
       renderGrid(<SortMenu />, {
         def: unordered,
-        queryString: "layout=board",
+        queryString: "view-type=board",
       }),
     ).toContain('data-part="sort-button"');
   });
@@ -968,7 +968,10 @@ describe("a refusal after rows were shown", () => {
         throw new SourceError("no_note");
       },
     };
-    const value = createFixtureValue({ source, queryString: "layout=board" });
+    const value = createFixtureValue({
+      source,
+      queryString: "view-type=board",
+    });
     const leave = value.state.board.subscribe(() => undefined);
     value.state.board.read()?.store.subscribe(() => undefined);
     await new Promise((resolve) => setTimeout(resolve, 10));
@@ -980,59 +983,71 @@ describe("a refusal after rows were shown", () => {
   });
 });
 
-describe("the layout switch's onDisplayChange", () => {
-  const LAYOUTS = [
-    { display: "table" as const, label: "Table" },
-    { display: "list" as const, label: "List" },
-    { display: "board" as const, label: "Board" },
+describe("the view type switch's onViewTypeChange", () => {
+  const VIEW_TYPES = [
+    { viewType: "table" as const, label: "Table" },
+    { viewType: "list" as const, label: "List" },
+    { viewType: "board" as const, label: "Board" },
   ];
 
-  function runPick(fixture: GridFixture, layout: string) {
+  function runPick(fixture: GridFixture, viewType: string) {
     const value = createFixtureValue(fixture);
     const calls: string[] = [];
     const control = renderShallow(
-      <LayoutSwitch
-        layouts={LAYOUTS}
-        onDisplayChange={(next) => calls.push(next)}
+      <ViewTypeSwitch
+        viewTypes={VIEW_TYPES}
+        onViewTypeChange={(next) => calls.push(next)}
       />,
       value,
     );
-    (control.props.onValueChange as (next: string | null) => void)(layout);
-    return { calls, layout: value.state.query.getDisplay() };
+    (control.props.onValueChange as (next: string | null) => void)(viewType);
+    return { calls, viewType: value.state.query.getViewType() };
   }
 
-  test("picking a layout sets it and calls onDisplayChange once with it", () => {
-    expect(runPick({}, "list")).toEqual({ calls: ["list"], layout: "list" });
+  test("it is named View type and each option reads its label", () => {
+    const html = renderGrid(<ViewTypeSwitch viewTypes={VIEW_TYPES} />);
+    expect(html).toMatch(
+      /data-part="view-type-switch"[^>]*aria-label="View type"|aria-label="View type"[^>]*data-part="view-type-switch"/,
+    );
+    for (const { viewType, label } of VIEW_TYPES) {
+      expect(html).toMatch(
+        new RegExp(`data-view-type="${viewType}"[^>]*>(?:<[^>]+>)*${label}`),
+      );
+    }
   });
 
-  test("picking the current layout does not call it", () => {
-    expect(runPick({ queryString: "layout=board" }, "board")).toEqual({
+  test("picking a view type sets it and calls onViewTypeChange once with it", () => {
+    expect(runPick({}, "list")).toEqual({ calls: ["list"], viewType: "list" });
+  });
+
+  test("picking the current view type does not call it", () => {
+    expect(runPick({ queryString: "view-type=board" }, "board")).toEqual({
       calls: [],
-      layout: "board",
+      viewType: "board",
     });
   });
 
   test("a pick Edit mode refuses does not call it", () => {
     expect(
       runPick({ queryString: "edit=1", editable: ["name"] }, "list"),
-    ).toEqual({ calls: [], layout: "table" });
+    ).toEqual({ calls: [], viewType: "table" });
   });
 
-  test("a layout set through the store or a navigation does not call it", () => {
+  test("a view type set through the store or a navigation does not call it", () => {
     const value = createFixtureValue();
     const calls: string[] = [];
     renderShallow(
-      <LayoutSwitch
-        layouts={LAYOUTS}
-        onDisplayChange={(next) => calls.push(next)}
+      <ViewTypeSwitch
+        viewTypes={VIEW_TYPES}
+        onViewTypeChange={(next) => calls.push(next)}
       />,
       value,
     );
     const { query } = value.state;
-    query.setDisplay("board");
+    query.setViewType("board");
     query.replace(query.getQuery(), "list");
-    value.actions.setDisplay("table");
-    expect(query.getDisplay()).toBe("table");
+    value.actions.setViewType("table");
+    expect(query.getViewType()).toBe("table");
     expect(calls).toEqual([]);
   });
 });

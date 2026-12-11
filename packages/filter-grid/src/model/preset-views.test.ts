@@ -16,7 +16,7 @@ import {
   type PresetViewDef,
 } from "./preset-views.ts";
 import type { QueryState } from "./query-state.ts";
-import { GRID_DISPLAYS, type GridDisplay } from "./query-store.ts";
+import { GRID_VIEW_TYPES, type GridViewType } from "./query-store.ts";
 import {
   arbitraryQuery,
   FC_PARAMS,
@@ -36,10 +36,10 @@ const DEF: BaseGridDef = { ...TEST_DEF, views: [BIG] };
 const CAPABILITIES = createMemoryDataSource(DEF, []).capabilities;
 
 describe("preset views", () => {
-  test("a preset encodes to its query in the current layout, its sort falling back to the def's default", () => {
+  test("a preset encodes to its query in the current view type, its sort falling back to the def's default", () => {
     const encoded = encodePresetView(DEF, CAPABILITIES, BIG, "board");
     const read = readUrlState(DEF, CAPABILITIES, encoded);
-    expect(read.display).toBe("board");
+    expect(read.viewType).toBe("board");
     expect(read.query).toEqual({
       filters: BIG.filters ?? [],
       combine: "and",
@@ -50,13 +50,19 @@ describe("preset views", () => {
     });
   });
 
-  test("a preset is modified by a query change and never by a layout change", () => {
+  test("a preset is modified by a query change and never by a view type change", () => {
     const query = toPresetQuery(DEF, CAPABILITIES, BIG);
-    const encode = (state: QueryState, layout: GridDisplay) =>
-      encodeViewState(DEF, CAPABILITIES, state, layout);
-    for (const layout of GRID_DISPLAYS) {
+    const encode = (state: QueryState, viewType: GridViewType) =>
+      encodeViewState(DEF, CAPABILITIES, state, viewType);
+    for (const viewType of GRID_VIEW_TYPES) {
       expect(
-        isPresetModified(DEF, CAPABILITIES, BIG, encode(query, layout), layout),
+        isPresetModified(
+          DEF,
+          CAPABILITIES,
+          BIG,
+          encode(query, viewType),
+          viewType,
+        ),
       ).toBe(false);
     }
     const changed = encode({ ...query, filters: [] }, "list");
@@ -127,23 +133,23 @@ describe("preset views", () => {
   const listFilterKeys = (query: QueryState): string[] =>
     query.filters.map((filter) => JSON.stringify(filter)).sort();
 
-  const arbitraryLayout: fc.Arbitrary<GridDisplay> = fc.constantFrom(
-    ...GRID_DISPLAYS,
+  const arbitraryViewType: fc.Arbitrary<GridViewType> = fc.constantFrom(
+    ...GRID_VIEW_TYPES,
   );
 
   test(
-    "any valid preset round-trips through the URL reader to its query, in the layout it was encoded with",
+    "any valid preset round-trips through the URL reader to its query, in the view type it was encoded with",
     () => {
       fc.assert(
-        fc.property(arbitraryPreset, arbitraryLayout, (preset, layout) => {
+        fc.property(arbitraryPreset, arbitraryViewType, (preset, viewType) => {
           const def = { ...WIDE_DEF, views: [preset] };
           expect(validatePresetViews(def)).toBeNull();
           const read = readUrlState(
             def,
             WIDE_CAPABILITIES,
-            encodePresetView(def, WIDE_CAPABILITIES, preset, layout),
+            encodePresetView(def, WIDE_CAPABILITIES, preset, viewType),
           );
-          expect(read.display).toBe(layout);
+          expect(read.viewType).toBe(viewType);
           expect(read.query).toEqual(
             toPresetQuery(def, WIDE_CAPABILITIES, preset),
           );
@@ -152,8 +158,8 @@ describe("preset views", () => {
           );
           expect(read.query.sort).toEqual(preset.sort ?? def.defaultSort);
           expect(
-            encodeViewState(def, WIDE_CAPABILITIES, read.query, layout),
-          ).toBe(encodePresetView(def, WIDE_CAPABILITIES, preset, layout));
+            encodeViewState(def, WIDE_CAPABILITIES, read.query, viewType),
+          ).toBe(encodePresetView(def, WIDE_CAPABILITIES, preset, viewType));
         }),
         FC_PARAMS,
       );

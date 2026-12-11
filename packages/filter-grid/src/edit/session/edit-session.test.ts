@@ -601,14 +601,14 @@ describe("saving", () => {
 });
 
 describe("unsaved changes", () => {
-  test("the query and the layout are locked while editing", async () => {
+  test("the query and the view type are locked while editing", async () => {
     const { session, query, discarded } = await setup();
     session.leaving.watchQuery();
     session.drafts.setValue({ id: "a", field: "title" }, "x", "Title a");
     query.dispatch({ type: "setSearch", value: "abc" });
-    query.setDisplay("list");
+    query.setViewType("list");
     expect(query.getQuery().search).toBeNull();
-    expect(query.getDisplay()).toBe("table");
+    expect(query.getViewType()).toBe("table");
     expect(session.drafts.getSummary().changes).toBe(1);
     expect(discarded).toEqual([]);
   });

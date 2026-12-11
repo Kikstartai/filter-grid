@@ -81,7 +81,7 @@ for (const width of WIDTHS) {
     test("the board's totals strip shows every sum without scrolling", async ({
       page,
     }) => {
-      await open(page, "/orders?f.channel.in=phone&layout=board");
+      await open(page, "/orders?f.channel.in=phone&view-type=board");
       const sums = total(page).locator("[data-total-sum]");
       await expect(sums).toHaveCount(2);
       await expectWhole(page, sums, "a board total's sum");
@@ -135,7 +135,7 @@ for (const width of WIDTHS) {
     test("each lane's label and count sit side by side, whole", async ({
       page,
     }) => {
-      await open(page, "/orders?layout=board");
+      await open(page, "/orders?view-type=board");
       const head = page.locator(".fg-board-column-head").first();
       await expect(head).toBeVisible();
       await expectWhole(
@@ -163,7 +163,7 @@ for (const width of WIDTHS) {
     }) => {
       await openGrid(
         page,
-        "/orders?f.status_code.in=paid&f.status_code.in=shipped&sort=created_at.desc,total.asc&group=status_code,region&layout=table",
+        "/orders?f.status_code.in=paid&f.status_code.in=shipped&sort=created_at.desc,total.asc&group=status_code,region&view-type=table",
       );
       const bar = page.locator("[data-part=filter-bar]");
       await expectWhole(

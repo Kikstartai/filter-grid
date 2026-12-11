@@ -2,14 +2,14 @@ import { useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { Button } from "@ui-sdk/react/button";
 
-import { defaultQuery, type GridDisplay } from "@kikstart/filter-grid";
+import { defaultQuery, type GridViewType } from "@kikstart/filter-grid";
 import {
   createMemorySource,
   type MemoryFunctions,
 } from "@kikstart/filter-grid/memory";
 
 import { EditableDataGrid, EditButton } from "../src/edit/index.ts";
-import { FilterGridProvider, useGridDisplay } from "../src/index.ts";
+import { FilterGridProvider, useGridViewType } from "../src/index.ts";
 import {
   CardList,
   CountDisplay,
@@ -20,7 +20,7 @@ import {
   FilterSidebarLayout,
   FilterSidebarToggle,
   GroupMenu,
-  LayoutSwitch,
+  ViewTypeSwitch,
   SearchFilter,
   SortMenu,
   StatusBoard,
@@ -37,17 +37,17 @@ interface WorkspaceProps {
 }
 
 interface ReadGridProps {
-  display: GridDisplay;
+  viewType: GridViewType;
 }
 
 interface ChangeElsewhereProps {
   source: MemoryFunctions;
 }
 
-const LAYOUTS = [
-  { display: "table" as const, label: "Table" },
-  { display: "list" as const, label: "List" },
-  { display: "board" as const, label: "Board" },
+const VIEW_TYPES = [
+  { viewType: "table" as const, label: "Table" },
+  { viewType: "list" as const, label: "List" },
+  { viewType: "board" as const, label: "Board" },
 ];
 
 function Workspace({ children }: WorkspaceProps) {
@@ -55,7 +55,7 @@ function Workspace({ children }: WorkspaceProps) {
     <main className="harness">
       <header className="harness-head">
         <CountDisplay />
-        <LayoutSwitch layouts={LAYOUTS} />
+        <ViewTypeSwitch viewTypes={VIEW_TYPES} />
       </header>
       <FilterSidebar defaultOpen={false}>
         <FilterBar>
@@ -74,17 +74,17 @@ function Workspace({ children }: WorkspaceProps) {
 }
 
 function ReadDisplay() {
-  const display = useGridDisplay();
-  if (display === "list") {
+  const viewType = useGridViewType();
+  if (viewType === "list") {
     return <CardList titleField="title" badgeField="status" />;
   }
-  if (display === "board") {
+  if (viewType === "board") {
     return <StatusBoard titleField="title" detailFields={["team", "points"]} />;
   }
   return <DataGrid rowNumbers />;
 }
 
-function ReadGrid({ display }: ReadGridProps) {
+function ReadGrid({ viewType }: ReadGridProps) {
   const [rows] = useState(listHarnessRows);
   return (
     <FilterGridProvider
@@ -92,7 +92,7 @@ function ReadGrid({ display }: ReadGridProps) {
       def={HARNESS_GRID_DEF}
       rows={rows}
       transitions={TRANSITIONS}
-      defaultDisplay={display}
+      defaultViewType={viewType}
     >
       <Workspace>
         <ReadDisplay />
@@ -165,9 +165,9 @@ function Harness() {
     return <EditGrid />;
   }
   if (scenario === "list" || scenario === "board") {
-    return <ReadGrid display={scenario} />;
+    return <ReadGrid viewType={scenario} />;
   }
-  return <ReadGrid display="table" />;
+  return <ReadGrid viewType="table" />;
 }
 
 const root = document.getElementById("root");

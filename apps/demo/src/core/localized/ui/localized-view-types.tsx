@@ -1,21 +1,21 @@
 "use client";
 
 import type { BaseGridDef } from "@kikstart/filter-grid";
-import { useGridDisplay } from "@kikstart/filter-grid-react";
+import { useGridViewType } from "@kikstart/filter-grid-react";
 import { DataGrid } from "@kikstart/filter-grid-react/ui";
 
-import { TaskBoard, TaskCardList } from "../../tasks/ui/tasks-layouts";
+import { TaskBoard, TaskCardList } from "../../tasks/ui/tasks-view-types";
 
 interface LocalizedLayoutsProps {
   def: BaseGridDef;
 }
 
-export function LocalizedLayouts({ def }: LocalizedLayoutsProps) {
-  const layout = useGridDisplay();
-  if (layout === "list") {
+export function LocalizedViewTypes({ def }: LocalizedLayoutsProps) {
+  const viewType = useGridViewType();
+  if (viewType === "list") {
     return <TaskCardList def={def} />;
   }
-  if (layout === "board") {
+  if (viewType === "board") {
     return <TaskBoard def={def} />;
   }
   return (

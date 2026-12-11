@@ -64,14 +64,14 @@ describe("SavedViews with preset views", () => {
     expect(html).not.toContain("data-preset-view");
   });
 
-  test("a filter change marks the preset Modified and undoing it clears that, while a column or layout change never does", async () => {
+  test("a filter change marks the preset Modified and undoing it clears that, while a column or view type change never does", async () => {
     const value = createPresetValue();
     await value.actions.applyPresetView(BIG.id);
     const { columns } = value.state;
     columns.setColumns(
       patchColumn(columns.getColumns(), "total", { width: 300, pinned: true }),
     );
-    value.actions.setDisplay("list");
+    value.actions.setViewType("list");
     expect(renderTrigger(value)).not.toContain("data-view-modified");
     value.actions.dispatch({
       type: "setFilter",

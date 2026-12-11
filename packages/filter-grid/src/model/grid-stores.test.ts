@@ -91,7 +91,7 @@ describe("the board slot", () => {
         storage: NO_STORAGE,
       },
     );
-    actions.setDisplay("board");
+    actions.setViewType("board");
     const board = state.board.read()?.store;
     expect(board?.getState().transitions).toEqual(transitions);
     board?.subscribe(() => undefined);

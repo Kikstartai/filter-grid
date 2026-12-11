@@ -115,8 +115,8 @@ describe("the browser URL", () => {
   test("under a prefix it reads and writes only its own names", () => {
     const { view, url } = setup("/?q=stray&a.q=mine", "a");
     expect(url.read()).toBe("q=mine");
-    url.write("layout=list", "push");
-    expect(view.location.search).toBe("?q=stray&a.layout=list");
+    url.write("view-type=list", "push");
+    expect(view.location.search).toBe("?q=stray&a.view-type=list");
   });
 
   test("replaces are throttled, the last one landing after the pause", async () => {
@@ -324,7 +324,7 @@ test("an address a router writes after the first render is read when the grid li
   const view = new FakeWindow("/");
   const url = createBrowserUrl(CAPABILITIES, "", () => view);
   expect(url.read()).toBe("");
-  view.entries[0] = { url: "/?layout=board" };
+  view.entries[0] = { url: "/?view-type=board" };
   url.subscribe(() => undefined);
-  expect(url.read()).toBe("layout=board");
+  expect(url.read()).toBe("view-type=board");
 });

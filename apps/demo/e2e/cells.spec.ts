@@ -5,7 +5,7 @@ test("the application's cells, kept apart from the def, draw in the grid, the ca
 }) => {
   await openGrid(page, "/orders");
   await expect(page.locator(".fg-cell .order-status").first()).toBeVisible();
-  await openGrid(page, "/orders?layout=list");
+  await openGrid(page, "/orders?view-type=list");
   await expect(page.locator("[data-card] .order-status").first()).toBeVisible();
   await openGrid(page, "/restyled");
   await expect(page.locator(".fg-cell .order-status").first()).toBeVisible();

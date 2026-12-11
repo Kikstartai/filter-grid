@@ -14,7 +14,7 @@ import {
 } from "@/lib/workspace-skeleton";
 
 import { ORDERS_GRID_DEF } from "../orders-grid-def";
-import { OrdersFilterBar, OrdersGrid } from "./orders-layouts";
+import { OrdersFilterBar, OrdersGrid } from "./orders-view-types";
 import { OrdersQueryProvider } from "../orders-provider";
 
 function RestyledSkeleton() {

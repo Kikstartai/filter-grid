@@ -125,7 +125,7 @@ describe("createUrlSync", () => {
   test("a URL the def cannot hold seeds the store and is not rewritten", () => {
     const { store, written, sync } = createHarness();
     store.dispatch(setStatus(["open"]));
-    sync.navigate("f.nope=1&layout=sideways");
+    sync.navigate("f.nope=1&view-type=sideways");
     expect(store.getQuery()).toEqual(defaultQuery(DEF));
     expect(written).toHaveLength(1);
   });
@@ -283,9 +283,9 @@ describe("an in-memory url adapter", () => {
     const url = createMemoryUrl("f.status.in=done");
     const store = connect(url);
     expect(store.getQuery().filters).toEqual([statusFilter(["done"])]);
-    url.set("layout=board");
-    expect(store.getDisplay()).toBe("board");
+    url.set("view-type=board");
+    expect(store.getViewType()).toBe("board");
     expect(store.getQuery().filters).toEqual([]);
-    expect(url.entries).toEqual(["layout=board"]);
+    expect(url.entries).toEqual(["view-type=board"]);
   });
 });

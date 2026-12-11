@@ -57,22 +57,26 @@ test("save, change, save over and apply a view", async ({ page }) => {
   await expect(modified(page)).toHaveCount(0);
   await closePanel(page);
 
-  await page.locator("[data-part=layout-switch] [data-layout=list]").click();
-  await expect(page).toHaveURL(/layout=list/);
+  await page
+    .locator("[data-part=view-type-switch] [data-view-type=list]")
+    .click();
+  await expect(page).toHaveURL(/view-type=list/);
   await expect(modified(page)).toBeVisible();
   await openPanel(page);
   await panel(page).locator("[data-view-save-over]").click();
   await expect(modified(page)).toHaveCount(0);
   await closePanel(page);
 
-  await page.locator("[data-part=layout-switch] [data-layout=table]").click();
-  await expect(page).not.toHaveURL(/layout=list/);
+  await page
+    .locator("[data-part=view-type-switch] [data-view-type=table]")
+    .click();
+  await expect(page).not.toHaveURL(/view-type=list/);
   await saveAs(page, "Table");
   await expect(trigger(page).locator("[data-view-applied]")).toHaveText(
     "Table",
   );
   await row(page, "Lists").locator("[data-view-apply]").click();
-  await expect(page).toHaveURL(/layout=list/);
+  await expect(page).toHaveURL(/view-type=list/);
   await expect(trigger(page).locator("[data-view-applied]")).toHaveText(
     "Lists",
   );
@@ -82,7 +86,7 @@ test("save, change, save over and apply a view", async ({ page }) => {
   );
 
   await page.goBack();
-  await expect(page).not.toHaveURL(/layout=list/);
+  await expect(page).not.toHaveURL(/view-type=list/);
 
   await page.reload();
   await expect(trigger(page).locator("[data-view-applied]")).toHaveText(

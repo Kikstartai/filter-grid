@@ -2,7 +2,7 @@
   "loading": "Laai…",
   "no-rows": "Geen rye pas nie.",
   "rows": "{count, plural, one {# ry} other {# rye}}",
-  "layout": "Uitleg",
+  "viewType": "Aansigtipe",
   "count-unavailable": "Telling nie beskikbaar nie",
   "counting": "Tel…",
   "no-total": "Geen totaal vir hierdie filter nie.",

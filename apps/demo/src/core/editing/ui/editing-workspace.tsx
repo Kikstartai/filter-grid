@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 
 import { listGridCapabilities } from "@kikstart/filter-grid";
-import type { LayoutOption } from "@kikstart/filter-grid-react/ui";
+import type { ViewTypeOption } from "@kikstart/filter-grid-react/ui";
 
 import { ByKikstart } from "@/lib/site-brand";
 import { SkeletonHead, WorkspaceHead } from "@/lib/workspace-head";
@@ -10,11 +10,11 @@ import { WorkspaceSkeleton } from "@/lib/workspace-skeleton";
 
 import { EDITING_GRID_DEF } from "../editing-grid-def";
 import { EditingQueryProvider } from "../editing-provider";
-import { EditingLayouts } from "./editing-layouts";
+import { EditingViewTypes } from "./editing-view-types";
 
-const EDITING_LAYOUTS: LayoutOption[] = [
-  { display: "table", label: "Table" },
-  { display: "list", label: "List" },
+const EDITING_VIEW_TYPES: ViewTypeOption[] = [
+  { viewType: "table", label: "Table" },
+  { viewType: "list", label: "List" },
 ];
 
 const EDITING_TITLE = "Editing, in memory";
@@ -37,10 +37,10 @@ export function EditingWorkspace() {
           <WorkspaceHead title={EDITING_TITLE} />
           <WorkspaceParts
             gridTools={false}
-            layouts={EDITING_LAYOUTS}
-            phoneLayout={null}
+            viewTypes={EDITING_VIEW_TYPES}
+            phoneViewType={null}
           >
-            <EditingLayouts />
+            <EditingViewTypes />
           </WorkspaceParts>
         </EditingQueryProvider>
       </Suspense>

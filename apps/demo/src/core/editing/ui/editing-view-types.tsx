@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import type { GridRow } from "@kikstart/filter-grid";
-import { useGridDisplay } from "@kikstart/filter-grid-react";
+import { useGridViewType } from "@kikstart/filter-grid-react";
 import {
   EditableDataGrid,
   EditableRowPanel,
@@ -83,19 +83,19 @@ function TaskGrid() {
   );
 }
 
-export function EditingLayouts() {
+export function EditingViewTypes() {
   return (
     <EditableRowPanel titleField="title" body={EditingPanelBody}>
       <RowPanelLayout>
-        <EditingLayout />
+        <EditingViewType />
       </RowPanelLayout>
     </EditableRowPanel>
   );
 }
 
-function EditingLayout() {
-  const layout = useGridDisplay();
-  if (layout === "list") {
+function EditingViewType() {
+  const viewType = useGridViewType();
+  if (viewType === "list") {
     return (
       <DemoCardList
         def={EDITING_GRID_DEF}

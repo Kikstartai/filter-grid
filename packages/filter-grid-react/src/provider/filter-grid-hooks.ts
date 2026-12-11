@@ -19,7 +19,7 @@ import {
   type RowsState,
   type FilterChip,
   type GridFeatures,
-  type GridDisplay,
+  type GridViewType,
   type DataSourceCapabilities,
   type Availability,
   type AvailabilityTarget,
@@ -106,9 +106,9 @@ export function useQueryState(): QueryState {
   return useStoreValue(query.subscribe, query.getQuery);
 }
 
-export function useGridDisplay(): GridDisplay {
+export function useGridViewType(): GridViewType {
   const { query } = useFilterGridState();
-  return useStoreValue(query.subscribe, query.getDisplay);
+  return useStoreValue(query.subscribe, query.getViewType);
 }
 
 export function useEditMode(): boolean {
@@ -274,7 +274,7 @@ function readAppliedView(
   capabilities: DataSourceCapabilities,
   { presets, views, applied }: ViewChoices,
   snapshot: ViewSnapshot,
-  layout: GridDisplay,
+  viewType: GridViewType,
 ): AppliedViewState {
   const preset =
     applied?.type === "preset" ? getPresetView(presets, applied.id) : null;
@@ -286,7 +286,7 @@ function readAppliedView(
         capabilities,
         preset,
         snapshot.query,
-        layout,
+        viewType,
       ),
     };
   }
@@ -309,11 +309,11 @@ export function useSavedViews(): SavedViewsModel {
   const state = useStoreValue(views.subscribe, views.getState);
   const columnState = useStoreValue(columns.subscribe, columns.getColumns);
   const query = useQueryState();
-  const layout = useGridDisplay();
+  const viewType = useGridViewType();
   const { capabilities } = source;
   const presets = listPresetViews(def, capabilities);
   const snapshot = {
-    query: encodeViewState(def, capabilities, query, layout),
+    query: encodeViewState(def, capabilities, query, viewType),
     columns: columnState,
   };
   return {
@@ -324,7 +324,7 @@ export function useSavedViews(): SavedViewsModel {
       capabilities,
       { presets, views: state.views, applied: state.applied },
       snapshot,
-      layout,
+      viewType,
     ),
   };
 }

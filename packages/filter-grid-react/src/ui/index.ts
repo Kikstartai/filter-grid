@@ -43,10 +43,10 @@ export {
 } from "./filter-sidebar.tsx";
 export { GroupMenu, SortMenu } from "./sort-menu.tsx";
 export {
-  LayoutSwitch,
-  type LayoutOption,
-  type LayoutSwitchProps,
-} from "./layout-switch.tsx";
+  ViewTypeSwitch,
+  type ViewTypeOption,
+  type ViewTypeSwitchProps,
+} from "./view-type-switch.tsx";
 export { PagedList, type PagedListProps } from "./paged-list.tsx";
 export {
   RowPanel,

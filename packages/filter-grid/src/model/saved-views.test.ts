@@ -119,7 +119,7 @@ describe("saved view list", () => {
 
   test("saving over a view replaces its state, not its name", () => {
     const views = withViews("A");
-    const next = stateAt("layout=list");
+    const next = stateAt("view-type=list");
     expect(overwriteSavedView(views, views[0].id, next)[0]).toEqual({
       id: views[0].id,
       name: "A",
@@ -153,7 +153,7 @@ describe("modified", () => {
 
   test.each([
     ["the query", { ...SNAPSHOT, query: "sort=name.desc" }],
-    ["the view", { ...SNAPSHOT, query: `${SNAPSHOT.query}&layout=list` }],
+    ["the view", { ...SNAPSHOT, query: `${SNAPSHOT.query}&view-type=list` }],
     [
       "the column order",
       { ...SNAPSHOT, columns: [...SNAPSHOT.columns].reverse() },
@@ -191,7 +191,7 @@ const columnArb = fc.record({
 const stateArb = fc.record({
   query: fc.oneof(
     fc.record({ search: fc.string({ maxLength: 6 }) }),
-    fc.record({ display: fc.constantFrom("table", "list", "board", "grid") }),
+    fc.record({ viewType: fc.constantFrom("table", "list", "board", "grid") }),
     fc.anything(),
   ),
   layout: fc.oneof(
@@ -234,7 +234,7 @@ describe("normalizeSavedViews", () => {
           id: "a",
           name: "A",
           state: {
-            query: { ...STATE.query, display: "grid", edit: true, row: "7" },
+            query: { ...STATE.query, viewType: "grid", edit: true, row: "7" },
             layout: { columns: [{ key: "name", width: -50 }] },
           },
         },
@@ -242,7 +242,7 @@ describe("normalizeSavedViews", () => {
       normalizeState,
     );
     expect(view.state.query).toMatchObject({
-      display: "table",
+      viewType: "table",
       edit: false,
       row: null,
     });

@@ -10,7 +10,7 @@ import { WorkspaceSkeleton } from "@/lib/workspace-skeleton";
 
 import { ORDERS_GRID_DEF } from "../orders-grid-def";
 import { OrdersQueryProvider } from "../orders-provider";
-import { OrdersLayouts } from "./orders-layouts";
+import { OrdersViewTypes } from "./orders-view-types";
 
 interface OrdersWorkspaceProps {
   title: string;
@@ -23,7 +23,7 @@ async function OrdersGrid({ title, searchParams, dir }: OrdersWorkspaceProps) {
     <OrdersQueryProvider queryString={toQueryString(await searchParams)}>
       <WorkspaceHead title={title} />
       <WorkspaceParts filters={dir === "rtl" ? "sidebar" : "pills"}>
-        <OrdersLayouts />
+        <OrdersViewTypes />
       </WorkspaceParts>
     </OrdersQueryProvider>
   );

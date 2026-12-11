@@ -193,7 +193,7 @@ test.describe("Default sort", () => {
       await page.setViewportSize({ width, height: 800 });
       await openGrid(
         page,
-        "/orders?layout=table&sort=created_at.desc,total.asc",
+        "/orders?view-type=table&sort=created_at.desc,total.asc",
       );
       await sortButton(page).click();
       const item = page.locator("[data-sort-reset]");
@@ -209,7 +209,7 @@ test.describe("Default sort", () => {
 });
 
 test.describe("the Group button", () => {
-  test("journey 4: group by Status, then by Region, and the List layout has no Group button", async ({
+  test("journey 4: group by Status, then by Region, and the List view type has no Group button", async ({
     page,
   }) => {
     await openGrid(page, "/orders");

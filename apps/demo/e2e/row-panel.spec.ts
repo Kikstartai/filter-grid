@@ -194,7 +194,7 @@ test.describe("the row panel on /orders", () => {
     page,
   }) => {
     await page.setViewportSize({ width: 375, height: 812 });
-    await openGrid(page, "/orders?layout=table");
+    await openGrid(page, "/orders?view-type=table");
     const order = await openFirstRow(page);
     await expect(panel(page)).toHaveAttribute("data-cover", "");
     expect(
@@ -219,7 +219,7 @@ test.describe("the row panel on /orders", () => {
   test("in the list, Escape from the panel gives focus back to the open card", async ({
     page,
   }) => {
-    await openGrid(page, "/orders?layout=list");
+    await openGrid(page, "/orders?view-type=list");
     await page.locator("[data-row-open]").first().click();
     await expect(panel(page)).toBeVisible();
     await page.keyboard.press("F6");

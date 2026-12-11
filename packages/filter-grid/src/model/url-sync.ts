@@ -19,7 +19,7 @@ export function createUrlSync(
   url: GridUrl,
   emptyQuery = "",
 ): UrlSync {
-  const { def, capabilities, defaultDisplay } = query;
+  const { def, capabilities, defaultViewType } = query;
   let known = encodeStore(query);
   const flush = () => {
     const target = encodeStore(query);
@@ -39,9 +39,9 @@ export function createUrlSync(
         def,
         capabilities,
         next === "" ? emptyQuery : next,
-        defaultDisplay,
+        defaultViewType,
       );
-      const target = encodeUrlState(def, capabilities, state, defaultDisplay);
+      const target = encodeUrlState(def, capabilities, state, defaultViewType);
       if (target === known) {
         return false;
       }
@@ -51,7 +51,7 @@ export function createUrlSync(
       }
       query.replace(
         state.query,
-        state.display,
+        state.viewType,
         "replace",
         state.edit,
         state.row,

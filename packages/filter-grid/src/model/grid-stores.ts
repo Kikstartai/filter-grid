@@ -33,8 +33,8 @@ import { createPanelStore, type PanelStore } from "./panel-state.ts";
 import type { QueryAction } from "./query-actions.ts";
 import {
   createQueryStore,
-  normalizeDisplay,
-  type GridDisplay,
+  normalizeViewType,
+  type GridViewType,
   type HistoryWrite,
   type QueryCompletion,
   type QueryStore,
@@ -97,7 +97,7 @@ export interface GridActions extends SavedViewActions {
   dispatch: (action: QueryAction) => void;
   loadMore: () => void;
   retryMore: () => void;
-  setDisplay: (display: GridDisplay, historyWrite?: HistoryWrite) => void;
+  setViewType: (viewType: GridViewType, historyWrite?: HistoryWrite) => void;
   endSearchRun: () => void;
   setEdit: (edit: boolean) => void;
   rememberLabel: (field: string, value: string, label: string) => void;
@@ -141,7 +141,7 @@ export interface GridStoresOptions {
   pageSize?: number;
   initialPage?: PageResult;
   initialState?: GridStatePatch;
-  defaultDisplay?: GridDisplay;
+  defaultViewType?: GridViewType;
   editable?: string[];
   editLimit?: number;
   transitions?: [string, string][];
@@ -193,22 +193,22 @@ function createState(
   layout: GridLayout,
 ): GridStoreState {
   const { capabilities } = source;
-  const defaultDisplay = normalizeDisplay(options.defaultDisplay);
+  const defaultViewType = normalizeViewType(options.defaultViewType);
   const initial = resolveUrlState(
     def,
     capabilities,
     options.initialState?.query ?? {},
-    defaultDisplay,
+    defaultViewType,
   );
   const query = createQueryStore(
     def,
     capabilities,
     initial.query,
-    initial.display,
+    initial.viewType,
     initial.edit,
     completeRequired(def, source),
     editable.length > 0,
-    defaultDisplay,
+    defaultViewType,
     initial.row,
   );
   const rows = createRowStore(
@@ -258,7 +258,7 @@ function createActions(
     dispatch: query.dispatch,
     loadMore: rows.loadMore,
     retryMore: rows.retry,
-    setDisplay: query.setDisplay,
+    setViewType: query.setViewType,
     endSearchRun: query.endSearchRun,
     setEdit: query.setEdit,
     rememberLabel: label.remember,

@@ -18,7 +18,7 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "filter-grid: a data grid with filters, in table, list and board",
   description:
-    "A composable data grid with filters in three layouts, built on UI SDK. Give it rows, or your own functions: the library owns no data access.",
+    "A composable data grid with filters in three view types, built on UI SDK. Give it rows, or your own functions: the library owns no data access.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

@@ -78,7 +78,7 @@ for (const width of WIDTHS) {
     test("the header menu of a sortable column reads whole", async ({
       page,
     }) => {
-      await openGrid(page, "/orders?layout=table");
+      await openGrid(page, "/orders?view-type=table");
       await page.locator('[data-header="total"]').hover();
       await page.locator('[data-header-menu="total"]').click();
       await expectWhole(
@@ -88,11 +88,15 @@ for (const width of WIDTHS) {
       );
     });
 
-    test("the layout switch and the columns menu marks read whole", async ({
+    test("the view type switch and the columns menu marks read whole", async ({
       page,
     }) => {
       await openGrid(page, "/orders");
-      await expectWhole(page, page.locator("[data-layout]"), "layout option");
+      await expectWhole(
+        page,
+        page.locator("[data-view-type]"),
+        "view type option",
+      );
       const trigger = page.locator("[data-part=columns-menu-trigger]");
       if (await trigger.isVisible()) {
         await trigger.click();

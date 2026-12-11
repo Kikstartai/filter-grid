@@ -205,14 +205,14 @@ describe("edit mode on the query store", () => {
     );
   }
 
-  test("edit mode turns on and off, and only the table layout holds it", () => {
+  test("edit mode turns on and off, and only the table view type holds it", () => {
     const store = createStore();
     expect(store.getEdit()).toBe(false);
     store.setEdit(true);
     expect(store.getEdit()).toBe(true);
     expect(store.getHistoryWrite()).toBe("push");
     store.setEdit(false);
-    store.setDisplay("list");
+    store.setViewType("list");
     store.setEdit(true);
     expect(store.getEdit()).toBe(false);
     expect(createStore("list", true).getEdit()).toBe(false);
@@ -264,17 +264,17 @@ describe("edit mode on the query store", () => {
 
   test("edit availability: no fields or another layout is unavailable, a grouped table is grouped", () => {
     expect(
-      resolveEditAvailability({ query: BASE, display: "table" }, true),
+      resolveEditAvailability({ query: BASE, viewType: "table" }, true),
     ).toBe("available");
     expect(
-      resolveEditAvailability({ query: BASE, display: "table" }, false),
+      resolveEditAvailability({ query: BASE, viewType: "table" }, false),
     ).toBe("unavailable");
     expect(
-      resolveEditAvailability({ query: BASE, display: "board" }, true),
+      resolveEditAvailability({ query: BASE, viewType: "board" }, true),
     ).toBe("unavailable");
     expect(
       resolveEditAvailability(
-        { query: { ...BASE, group: ["status"] }, display: "table" },
+        { query: { ...BASE, group: ["status"] }, viewType: "table" },
         true,
       ),
     ).toBe("grouped");
@@ -304,10 +304,10 @@ describe("edit mode on the query store", () => {
       heard += 1;
     });
     store.dispatch({ type: "setSearch", value: "abc" });
-    store.setDisplay("list");
+    store.setViewType("list");
     expect(heard).toBe(0);
     expect(store.getQuery().search).toBeNull();
-    expect(store.getDisplay()).toBe("table");
+    expect(store.getViewType()).toBe("table");
     store.replace({ ...BASE, search: "abc" }, "table", "replace", false);
     expect(store.getQuery().search).toBe("abc");
     expect(store.getEdit()).toBe(false);

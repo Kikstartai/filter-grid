@@ -3,7 +3,7 @@
 import type { BaseGridDef } from "@kikstart/filter-grid";
 import { useState } from "react";
 
-import { useGridDisplay } from "@kikstart/filter-grid-react";
+import { useGridViewType } from "@kikstart/filter-grid-react";
 import { StatusBoard, type GridCells } from "@kikstart/filter-grid-react/ui";
 
 import { CardDefProvider } from "@/lib/demo-card";
@@ -58,12 +58,12 @@ export function TaskBoard({ def }: TaskBoardProps) {
   );
 }
 
-export function TasksLayouts() {
-  const layout = useGridDisplay();
-  if (layout === "list") {
+export function TasksViewTypes() {
+  const viewType = useGridViewType();
+  if (viewType === "list") {
     return <TaskCardList def={TASKS_GRID_DEF} />;
   }
-  if (layout === "board") {
+  if (viewType === "board") {
     return <TaskBoard def={TASKS_GRID_DEF} />;
   }
   return <DemoGrid def={TASKS_GRID_DEF} labelField="title" rowNumbers />;

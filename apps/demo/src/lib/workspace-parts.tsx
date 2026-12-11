@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-import type { GridDisplay } from "@kikstart/filter-grid";
+import type { GridViewType } from "@kikstart/filter-grid";
 
 import {
   FilterBar,
@@ -12,19 +12,19 @@ import {
   SavedViews,
   SearchFilter,
   SortMenu,
-  LayoutSwitch,
-  type LayoutOption,
+  ViewTypeSwitch,
+  type ViewTypeOption,
 } from "@kikstart/filter-grid-react/ui";
 
 import { GridTools } from "./demo-grid";
-import { PhoneDefaultLayout, savePickedLayout } from "./phone-layout";
-import { LAYOUTS } from "./site";
+import { PhoneDefaultViewType, savePickedViewType } from "./phone-view-type";
+import { VIEW_TYPES } from "./site";
 import { WorkspaceTotal } from "./workspace-total";
 
 interface WorkspacePartsProps {
   filters?: "pills" | "sidebar";
-  layouts?: LayoutOption[];
-  phoneLayout?: GridDisplay | null;
+  viewTypes?: ViewTypeOption[];
+  phoneViewType?: GridViewType | null;
   gridTools?: boolean;
   children: ReactNode;
 }
@@ -84,23 +84,25 @@ function WorkspaceFilters({
 
 export function WorkspaceParts({
   filters = "pills",
-  layouts = LAYOUTS,
-  phoneLayout = "list",
+  viewTypes = VIEW_TYPES,
+  phoneViewType = "list",
   gridTools = true,
   children,
 }: WorkspacePartsProps) {
-  const phoneDefault = layouts.some((option) => option.display === phoneLayout)
-    ? phoneLayout
+  const phoneDefault = viewTypes.some(
+    (option) => option.viewType === phoneViewType,
+  )
+    ? phoneViewType
     : null;
   return (
     <>
-      {phoneDefault ? <PhoneDefaultLayout layout={phoneDefault} /> : null}
+      {phoneDefault ? <PhoneDefaultViewType viewType={phoneDefault} /> : null}
       <div className="workspace-tools">
         <span className="workspace-spacer" />
         <SavedViews />
-        <LayoutSwitch
-          layouts={layouts}
-          onDisplayChange={phoneDefault ? savePickedLayout : undefined}
+        <ViewTypeSwitch
+          viewTypes={viewTypes}
+          onViewTypeChange={phoneDefault ? savePickedViewType : undefined}
         />
       </div>
       <div className="workspace-body">

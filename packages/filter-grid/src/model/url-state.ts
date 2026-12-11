@@ -5,19 +5,19 @@ import {
   type QueryKey,
 } from "./query-url.ts";
 import {
-  DEFAULT_DISPLAY,
-  EDIT_DISPLAY,
+  DEFAULT_VIEW_TYPE,
+  EDIT_VIEW_TYPE,
   normalizeEdit,
-  normalizeDisplay,
+  normalizeViewType,
   normalizeQuery,
-  type GridDisplay,
+  type GridViewType,
   type QueryStore,
 } from "./query-store.ts";
 import type { DataSourceCapabilities } from "./capabilities.ts";
 import type { BaseGridDef } from "./grid-def.ts";
 import type { QueryState } from "./query-state.ts";
 
-const LAYOUT_KEY: QueryKey = { name: "layout", repeated: false };
+const VIEW_TYPE_KEY: QueryKey = { name: "view-type", repeated: false };
 const EDIT_KEY: QueryKey = { name: "edit", repeated: false };
 const ROW_KEY: QueryKey = { name: "row", repeated: false };
 const EDIT_ON = "1";
@@ -26,21 +26,21 @@ export type UrlValues = Record<string, string | string[] | null>;
 
 export interface UrlState {
   query: QueryState;
-  display: GridDisplay;
+  viewType: GridViewType;
   edit: boolean;
   row: string | null;
 }
 
 function listUrlKeys(capabilities: DataSourceCapabilities): QueryKey[] {
-  return [...listQueryKeys(capabilities), LAYOUT_KEY, EDIT_KEY, ROW_KEY];
+  return [...listQueryKeys(capabilities), VIEW_TYPE_KEY, EDIT_KEY, ROW_KEY];
 }
 
 function urlName(key: QueryKey, prefix: string): string {
   return prefix ? `${prefix}.${key.name}` : key.name;
 }
 
-export function getDisplayUrlName(prefix: string): string {
-  return urlName(LAYOUT_KEY, prefix);
+export function getViewTypeUrlName(prefix: string): string {
+  return urlName(VIEW_TYPE_KEY, prefix);
 }
 
 export function getEditUrlParam(prefix: string): [string, string] {
@@ -119,18 +119,18 @@ export function readUrlState(
   def: BaseGridDef,
   capabilities: DataSourceCapabilities,
   queryString: string,
-  defaultDisplay: GridDisplay = DEFAULT_DISPLAY,
+  defaultViewType: GridViewType = DEFAULT_VIEW_TYPE,
 ): UrlState {
   const params = new URLSearchParams(queryString);
   const edit = params.get(EDIT_KEY.name) === EDIT_ON;
   // An edit link that names no view opens the one view Edit mode runs on, whatever the default.
-  const display = normalizeDisplay(
-    params.get(LAYOUT_KEY.name),
-    edit ? EDIT_DISPLAY : defaultDisplay,
+  const viewType = normalizeViewType(
+    params.get(VIEW_TYPE_KEY.name),
+    edit ? EDIT_VIEW_TYPE : defaultViewType,
   );
   const query = normalizeQuery(def, capabilities, decodeQuery(def, params));
   const row = params.get(ROW_KEY.name) || null;
-  return normalizeEdit({ query, display, edit, row });
+  return normalizeEdit({ query, viewType, edit, row });
 }
 
 export function toUrlValues(
@@ -138,11 +138,11 @@ export function toUrlValues(
   capabilities: DataSourceCapabilities,
   state: UrlState,
   prefix = "",
-  defaultDisplay: GridDisplay = DEFAULT_DISPLAY,
+  defaultViewType: GridViewType = DEFAULT_VIEW_TYPE,
 ): UrlValues {
   const params = encodeQuery(def, state.query);
-  if (state.display !== defaultDisplay) {
-    params.set(LAYOUT_KEY.name, state.display);
+  if (state.viewType !== defaultViewType) {
+    params.set(VIEW_TYPE_KEY.name, state.viewType);
   }
   if (state.edit) {
     params.set(EDIT_KEY.name, EDIT_ON);
@@ -162,35 +162,35 @@ export function encodeUrlState(
   def: BaseGridDef,
   capabilities: DataSourceCapabilities,
   state: UrlState,
-  defaultDisplay: GridDisplay = DEFAULT_DISPLAY,
+  defaultViewType: GridViewType = DEFAULT_VIEW_TYPE,
 ): string {
   return toQueryString(
     capabilities,
-    toUrlValues(def, capabilities, state, "", defaultDisplay),
+    toUrlValues(def, capabilities, state, "", defaultViewType),
   );
 }
 
 export function readStoreState(query: QueryStore): UrlState {
   return {
     query: query.getQuery(),
-    display: query.getDisplay(),
+    viewType: query.getViewType(),
     edit: query.getEdit(),
     row: query.getOpenRow(),
   };
 }
 
-// What a saved view holds: the query and the display, never Edit mode or the open row, against the fixed default so a view keeps its display when the application's default changes.
+// What a saved view holds: the query and the view type, never Edit mode or the open row, against the fixed default so a view keeps its view type when the application's default changes.
 export function encodeViewState(
   def: BaseGridDef,
   capabilities: DataSourceCapabilities,
   query: QueryState,
-  display: GridDisplay,
+  viewType: GridViewType,
 ): string {
   return encodeUrlState(
     def,
     capabilities,
-    { query, display, edit: false, row: null },
-    DEFAULT_DISPLAY,
+    { query, viewType, edit: false, row: null },
+    DEFAULT_VIEW_TYPE,
   );
 }
 
@@ -199,7 +199,7 @@ export function encodeView(query: QueryStore): string {
     query.def,
     query.capabilities,
     query.getQuery(),
-    query.getDisplay(),
+    query.getViewType(),
   );
 }
 
@@ -213,7 +213,7 @@ export function toStoreUrlValues(
     query.capabilities,
     state,
     prefix,
-    query.defaultDisplay,
+    query.defaultViewType,
   );
 }
 

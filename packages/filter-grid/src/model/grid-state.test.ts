@@ -40,7 +40,7 @@ describe("the grid state", () => {
     handle.setState({
       query: {
         filters: [{ field: "status", op: "in", values: ["open"] }],
-        display: "board",
+        viewType: "board",
       },
       layout: { columns, sidebar: false },
     });
@@ -48,7 +48,7 @@ describe("the grid state", () => {
     expect(state.query.filters).toEqual([
       { field: "status", op: "in", values: ["open"] },
     ]);
-    expect(state.query.display).toBe("board");
+    expect(state.query.viewType).toBe("board");
     expect(state.layout.columns).toEqual(columns);
     expect(state.layout.sidebar).toBe(false);
     expect(changes).toBe(3);
@@ -70,7 +70,7 @@ describe("the grid state", () => {
   test("a patch that changes the rows starts at the first page, and one that only changes the view keeps the page", () => {
     const { handle } = createHandle();
     handle.setState({ query: { cursor: "abc" } });
-    handle.setState({ query: { display: "list" } });
+    handle.setState({ query: { viewType: "list" } });
     expect(handle.getState().query.cursor).toBe("abc");
     handle.setState({
       query: { filters: [{ field: "status", op: "in", values: ["open"] }] },
@@ -81,7 +81,7 @@ describe("the grid state", () => {
   test("a key passed as undefined keeps its value", () => {
     const { handle } = createHandle();
     handle.setState({ query: { search: "acme" } });
-    handle.setState({ query: { search: undefined, display: "list" } });
+    handle.setState({ query: { search: undefined, viewType: "list" } });
     expect(handle.getState().query.search).toBe("acme");
   });
 
@@ -96,10 +96,10 @@ describe("the grid state", () => {
 
 describe("a query read from an address", () => {
   test("names the view only when the address does", () => {
-    expect(readGridQuery(DEF, "layout=list")).toMatchObject({
-      display: "list",
+    expect(readGridQuery(DEF, "view-type=list")).toMatchObject({
+      viewType: "list",
     });
-    expect("display" in readGridQuery(DEF, "")).toBe(false);
+    expect("viewType" in readGridQuery(DEF, "")).toBe(false);
   });
 
   test("a prefixed grid reads only its own keys", () => {
@@ -113,12 +113,12 @@ describe("a query read from an address", () => {
       resolveUrlState(
         DEF,
         CAPABILITIES,
-        { edit: true, display: "board" },
+        { edit: true, viewType: "board" },
         "board",
       ),
-    ).toMatchObject({ display: "board", edit: false });
+    ).toMatchObject({ viewType: "board", edit: false });
     expect(
       resolveUrlState(DEF, CAPABILITIES, { edit: true }, "board"),
-    ).toMatchObject({ display: "table", edit: true });
+    ).toMatchObject({ viewType: "table", edit: true });
   });
 });

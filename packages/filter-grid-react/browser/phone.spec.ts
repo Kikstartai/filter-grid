@@ -46,7 +46,7 @@ async function overlaps(items: Locator): Promise<string[]> {
   });
 }
 
-test("on a phone the table, its toolbar and the layout switch fit the screen without overlapping", async ({
+test("on a phone the table, its toolbar and the view type switch fit the screen without overlapping", async ({
   page,
 }) => {
   await openGrid(page, "/table");
@@ -58,7 +58,7 @@ test("on a phone the table, its toolbar and the layout switch fit the screen wit
   expect(
     await overlaps(
       page.locator(
-        "[data-part=filter-bar], [data-part=filter-pills], [data-part=layout-switch], [data-part=grid]",
+        "[data-part=filter-bar], [data-part=filter-pills], [data-part=view-type-switch], [data-part=grid]",
       ),
     ),
   ).toEqual([]);

@@ -1,14 +1,14 @@
-import type { LayoutOption } from "@kikstart/filter-grid-react/ui";
+import type { ViewTypeOption } from "@kikstart/filter-grid-react/ui";
 
 export const KIKSTART_URL = "https://kikstart.ai";
 export const REPO_URL = "https://github.com/Kikstartai/filter-grid";
 export const PACKAGE_NAME = "@kikstart/filter-grid";
 export const INSTALL_LINE = `npm install ${PACKAGE_NAME} ${PACKAGE_NAME}-react @ui-sdk/core@beta @ui-sdk/react@beta`;
 
-export const LAYOUTS: LayoutOption[] = [
-  { display: "table", label: "Table" },
-  { display: "list", label: "List" },
-  { display: "board", label: "Board" },
+export const VIEW_TYPES: ViewTypeOption[] = [
+  { viewType: "table", label: "Table" },
+  { viewType: "list", label: "List" },
+  { viewType: "board", label: "Board" },
 ];
 
 interface DemoLink {
@@ -24,12 +24,12 @@ export const DEMO_LINKS: DemoLink[] = [
     note: "620,000 orders on Postgres: filters, counts, totals and keyset paging",
   },
   {
-    href: "/orders?layout=list",
+    href: "/orders?view-type=list",
     label: "List",
     note: "the same query as a virtualised card list",
   },
   {
-    href: "/orders?layout=board",
+    href: "/orders?view-type=board",
     label: "Board",
     note: "one keyset feed per status, with server-checked moves",
   },

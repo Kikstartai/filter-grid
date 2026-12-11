@@ -7,24 +7,24 @@ import {
   test,
 } from "./fixtures";
 
-test("the table layout has no serious accessibility violations", async ({
+test("the table view type has no serious accessibility violations", async ({
   page,
 }) => {
-  await openGrid(page, "/orders?layout=table");
+  await openGrid(page, "/orders?view-type=table");
   await expectAccessible(page);
 });
 
-test("the list layout has no serious accessibility violations", async ({
+test("the list view type has no serious accessibility violations", async ({
   page,
 }) => {
-  await openGrid(page, "/orders?layout=list");
+  await openGrid(page, "/orders?view-type=list");
   await expectAccessible(page);
 });
 
-test("the board layout has no serious accessibility violations", async ({
+test("the board view type has no serious accessibility violations", async ({
   page,
 }) => {
-  await open(page, "/orders?layout=board");
+  await open(page, "/orders?view-type=board");
   await expect(page.locator("[data-column] [data-card]").first()).toBeVisible();
   await expectAccessible(page);
 });
@@ -32,7 +32,7 @@ test("the board layout has no serious accessibility violations", async ({
 test("an open field filter menu has no serious accessibility violations", async ({
   page,
 }) => {
-  await openGrid(page, "/orders?layout=list");
+  await openGrid(page, "/orders?view-type=list");
   await openFilter(page, "status_code");
   await expect(page.locator("[data-option=paid]")).toBeVisible();
   await expectAccessible(page);

@@ -118,7 +118,7 @@ test.describe("the application's content in the library's frames", () => {
       page,
     }) => {
       await page.setViewportSize({ width, height: 900 });
-      await open(page, "/orders?layout=board&f.channel.in=phone");
+      await open(page, "/orders?view-type=board&f.channel.in=phone");
       await expect(page.locator("[data-order-card]").first()).toBeVisible();
       const tall = await page
         .locator(".fg-board-card")
@@ -133,7 +133,7 @@ test.describe("the application's content in the library's frames", () => {
         await expectWhole(page, "[data-part=filter-sidebar]");
       }
 
-      await open(page, "/orders?layout=table");
+      await open(page, "/orders?view-type=table");
       await page.locator("[data-row-open]").first().click();
       await expectWhole(page, ".demo-panel-body");
     });

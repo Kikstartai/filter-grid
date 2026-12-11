@@ -34,7 +34,7 @@ async function box(page: Page, selector: string) {
 
 test("a phone opens the orders in the card list", async ({ page }) => {
   await openList(page, "/orders");
-  await expect(page).toHaveURL(/layout=list/);
+  await expect(page).toHaveURL(/view-type=list/);
   await expect(list(page)).toBeVisible();
   await expectNoSidewaysScroll(page);
 });
@@ -45,11 +45,11 @@ test("a phone keeps the Table the user picked across a reload", async ({
   await openList(page, "/orders");
   await page.getByRole("radio", { name: "Table" }).click();
   await expect(page.locator("[data-part=grid]")).toBeVisible();
-  await expect(page).not.toHaveURL(/layout=/);
+  await expect(page).not.toHaveURL(/view-type=/);
   await page.reload();
   await expect(page.locator("[data-part=grid]")).toBeVisible();
   await expect(list(page)).toHaveCount(0);
-  await expect(page).not.toHaveURL(/layout=list/);
+  await expect(page).not.toHaveURL(/view-type=list/);
 });
 
 test("a phone with nothing picked still opens the orders in the card list", async ({
@@ -58,7 +58,7 @@ test("a phone with nothing picked still opens the orders in the card list", asyn
   await page.goto("/orders");
   await page.evaluate(() => window.localStorage.clear());
   await openList(page, "/orders");
-  await expect(page).toHaveURL(/layout=list/);
+  await expect(page).toHaveURL(/view-type=list/);
 });
 
 test("a shared link to the Table is not remembered as the user's pick", async ({
@@ -66,10 +66,10 @@ test("a shared link to the Table is not remembered as the user's pick", async ({
 }) => {
   await page.goto("/orders");
   await page.evaluate(() => window.localStorage.clear());
-  await open(page, "/orders?layout=table");
+  await open(page, "/orders?view-type=table");
   await expect(page.locator("[data-part=grid]")).toBeVisible();
   await openList(page, "/orders");
-  await expect(page).toHaveURL(/layout=list/);
+  await expect(page).toHaveURL(/view-type=list/);
 });
 
 test("a phone keeps the filters of a shared URL in the card list", async ({
@@ -79,7 +79,7 @@ test("a phone keeps the filters of a shared URL in the card list", async ({
     page,
     "/orders?f.status_code.in=paid&f.status_code.in=shipped",
   );
-  await expect(page).toHaveURL(/layout=list/);
+  await expect(page).toHaveURL(/view-type=list/);
   await expect(page).toHaveURL(
     /f\.status_code\.in=paid&f\.status_code\.in=shipped/,
   );
@@ -91,13 +91,13 @@ test("the grid features page stays in the grid on a phone", async ({
   await open(page, "/features");
   await expect(page.locator("[data-part=grid]")).toBeVisible();
   await page.waitForTimeout(500);
-  await expect(page).not.toHaveURL(/layout=/);
+  await expect(page).not.toHaveURL(/view-type=/);
 });
 
-test("a layout named in the URL is kept", async ({ page }) => {
-  await open(page, "/orders?layout=board");
+test("a view type named in the URL is kept", async ({ page }) => {
+  await open(page, "/orders?view-type=board");
   await expect(page.locator("[data-part=board]")).toBeVisible();
-  await expect(page).toHaveURL(/layout=board/);
+  await expect(page).toHaveURL(/view-type=board/);
 });
 
 test("the results take at least half the screen", async ({ page }) => {
@@ -230,7 +230,7 @@ test("journey 6: a pill's filter fits the screen and applies, and the pill shows
 });
 
 test("the board snaps one column at a time", async ({ page }) => {
-  await open(page, "/orders?layout=board");
+  await open(page, "/orders?view-type=board");
   const columns = page.locator(".fg-board-columns");
   await expect(columns).toBeVisible();
   expect(
@@ -348,7 +348,7 @@ test("journey 6: by keyboard on a phone, Views opens and Large orders applies wi
 test("a phone's table shows the handle on every row, beside the first value, unclipped", async ({
   page,
 }) => {
-  await open(page, "/orders?sort=rank.asc&layout=table");
+  await open(page, "/orders?sort=rank.asc&view-type=table");
   await expect(page.locator("[data-status=loaded]")).toBeAttached();
   const rows = await page.locator(".fg-row").count();
   expect(rows).toBeGreaterThan(1);

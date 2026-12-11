@@ -104,12 +104,14 @@ test("the arrow keys move the focused cell", async ({ page }) => {
   await expect(page.locator('[data-row="1"] [data-col="1"]')).toBeFocused();
 });
 
-test("the layout switch moves the same rows into the card list", async ({
+test("the view type switch moves the same rows into the card list", async ({
   page,
 }) => {
   await openGrid(page, "/table");
-  await page.locator('[data-part=layout-switch] [data-layout="list"]').click();
-  await expect(page).toHaveURL(/layout=list/);
+  await page
+    .locator('[data-part=view-type-switch] [data-view-type="list"]')
+    .click();
+  await expect(page).toHaveURL(/view-type=list/);
   await expect(page.locator("[data-part=list]")).toBeVisible();
   await expect(page.locator("[data-card]").first()).toContainText("Apple 1");
   await expectCount(page, 40);

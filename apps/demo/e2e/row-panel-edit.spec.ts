@@ -138,7 +138,7 @@ test.describe("the editable row panel on /editing", () => {
   }) => {
     await openGrid(page, "/editing");
     await page.getByRole("radio", { name: "List" }).click();
-    await expect(page).toHaveURL(/layout=list/);
+    await expect(page).toHaveURL(/view-type=list/);
     await page.locator("[data-row-open]").first().click();
     await expect(panel(page)).toBeVisible();
     await startPanelEdit(page);
@@ -192,7 +192,7 @@ test.describe("the editable row panel on /editing", () => {
     page,
   }) => {
     await page.setViewportSize({ width: 375, height: 812 });
-    await openGrid(page, "/editing?layout=table");
+    await openGrid(page, "/editing?view-type=table");
     await openFirstRow(page);
     await expect(panel(page)).toHaveAttribute("data-cover", "");
     await startPanelEdit(page);
@@ -262,7 +262,7 @@ for (const width of [1280, 800, 375]) {
     page,
   }) => {
     await page.setViewportSize({ width, height: 900 });
-    await openGrid(page, "/editing?layout=table");
+    await openGrid(page, "/editing?view-type=table");
     await openFirstRow(page);
     await startPanelEdit(page);
     await retypeTitle(page, "");

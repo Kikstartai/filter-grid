@@ -104,7 +104,7 @@ describe("a row store", () => {
     expect(asked).toBe(2);
   });
 
-  test("a reader handed over in the same tick, as one layout replaces another, keeps the load in flight", async () => {
+  test("a reader handed over in the same tick, as one view type replaces another, keeps the load in flight", async () => {
     let aborted = 0;
     let asked = 0;
     const source = createTestSource(CAPABILITIES, {

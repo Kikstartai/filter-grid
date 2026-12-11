@@ -65,7 +65,7 @@ test.describe("row links on /components", () => {
   }) => {
     await openGrid(page, "/components");
     await page
-      .getByRole("radiogroup", { name: "Layout" })
+      .getByRole("radiogroup", { name: "View type" })
       .getByRole("radio", { name: "List" })
       .click();
     const first = page.locator("[data-part=list] [data-card]").first();
@@ -155,7 +155,7 @@ test.describe("the catalog's row menu", () => {
   test("Open in a card's menu goes to the same page as its title", async ({
     page,
   }) => {
-    await openGrid(page, "/components?layout=list");
+    await openGrid(page, "/components?view-type=list");
     const first = page.locator("[data-part=list] [data-card]").first();
     const name = (await first.getAttribute("aria-label")) ?? "";
     await markSamePage(page);

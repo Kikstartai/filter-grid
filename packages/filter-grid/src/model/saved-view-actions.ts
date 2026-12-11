@@ -51,7 +51,7 @@ function getMatchingPresetView(query: QueryStore): AppliedView | null {
     query.def,
     query.capabilities,
     encodeView(query),
-    query.getDisplay(),
+    query.getViewType(),
   );
   return preset ? { type: "preset", id: preset.id } : null;
 }
@@ -106,12 +106,12 @@ function validateName(
 }
 
 function applyQueryString(query: QueryStore, queryString: string): void {
-  const { query: nextQuery, display: layout } = readUrlState(
+  const { query: nextQuery, viewType } = readUrlState(
     query.def,
     query.capabilities,
     queryString,
   );
-  query.replace(nextQuery, layout, "push");
+  query.replace(nextQuery, viewType, "push");
 }
 
 function keepApplied(
@@ -149,7 +149,7 @@ export function createSavedViewActions(
         return;
       }
       const saved = toUrlState(view.state.query);
-      query.replace(saved.query, saved.display, "push");
+      query.replace(saved.query, saved.viewType, "push");
       columns.setColumns(
         resolveSavedColumns(query.def.fields, view.state.layout.columns),
       );
@@ -169,7 +169,7 @@ export function createSavedViewActions(
           query.def,
           query.capabilities,
           preset,
-          query.getDisplay(),
+          query.getViewType(),
         ),
       );
       views.setApplied({ type: "preset", id });

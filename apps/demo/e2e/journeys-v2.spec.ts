@@ -167,17 +167,17 @@ test.describe("the redesign's journeys on /orders", () => {
       .toBe(true);
   });
 
-  test("journey 5: the layout switch goes table, list and board, and the URL says so", async ({
+  test("journey 5: the view type switch goes table, list and board, and the URL says so", async ({
     page,
   }) => {
     await openGrid(page, "/orders");
-    await page.locator("[data-layout=list]").click();
-    await expect(page).toHaveURL(/layout=list/);
+    await page.locator("[data-view-type=list]").click();
+    await expect(page).toHaveURL(/view-type=list/);
     await expect(page.locator("[data-card]").first()).toBeVisible();
-    await page.locator("[data-layout=board]").click();
-    await expect(page).toHaveURL(/layout=board/);
+    await page.locator("[data-view-type=board]").click();
+    await expect(page).toHaveURL(/view-type=board/);
     await expect(page.locator("[data-column]").first()).toBeVisible();
-    await page.locator("[data-layout=table]").click();
-    await expect(page).not.toHaveURL(/layout=/);
+    await page.locator("[data-view-type=table]").click();
+    await expect(page).not.toHaveURL(/view-type=/);
   });
 });

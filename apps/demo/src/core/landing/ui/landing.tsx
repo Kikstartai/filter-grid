@@ -26,9 +26,9 @@ export function LandingHero() {
       <p className="landing-kicker">{PACKAGE_NAME}</p>
       <h1>A data grid with filters, in table, list and board</h1>
       <p className="landing-lead">
-        A composable grid, its filters and three layouts around one query, built
-        on UI SDK. Give it rows, or your own functions: the orders grid here
-        reads 620,000 rows in Postgres through the Neon Data API.
+        A composable grid, its filters and three view types around one query,
+        built on UI SDK. Give it rows, or your own functions: the orders grid
+        here reads 620,000 rows in Postgres through the Neon Data API.
       </p>
       <pre className="landing-install" data-install>
         <code>{INSTALL_LINE}</code>

@@ -372,6 +372,9 @@ export {
   readRowsRequestFromUrl,
   writeLanesRequestToUrl,
   writeRowsRequestToUrl,
+  readOptionsRequestFromUrl,
+  writeOptionsRequestToUrl,
+  type OptionsRequest,
 } from "./model/request-url.ts";
 export {
   listSearchMatches,
@@ -379,6 +382,7 @@ export {
   SEARCH_WORD_MAX,
   type SearchMatch,
 } from "./model/search.ts";
+export { decodeRowCursor, encodeRowCursor } from "./model/row-cursor.ts";
 export {
   isCursorValue,
   listOrderKeys,

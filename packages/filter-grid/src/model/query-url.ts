@@ -18,6 +18,7 @@ const SORT_PARAM = "sort";
 const CURSOR_PARAM = "cursor";
 const SORT_SEPARATOR = ",";
 const PAIR_SEPARATOR = "..";
+const OPEN_MARK = "<";
 
 export interface QueryKey {
   name: string;
@@ -52,7 +53,8 @@ function listEncodedValues(filter: Filter): string[] {
     return [filter.value];
   }
   if ("min" in filter) {
-    return [`${filter.min ?? ""}${PAIR_SEPARATOR}${filter.max ?? ""}`];
+    const open = filter.maxOpen && filter.max !== null ? OPEN_MARK : "";
+    return [`${filter.min ?? ""}${PAIR_SEPARATOR}${open}${filter.max ?? ""}`];
   }
   if ("period" in filter) {
     return [filter.period];
@@ -129,15 +131,26 @@ function readFilterKey(name: string): FilterKey | null {
   return { field: rest.slice(0, at), op };
 }
 
-// Either end may be left empty, so "100.." is from 100 up; an empty pair is no filter.
-function decodePair(raw: string): [string | null, string | null] | null {
+interface Pair {
+  min: string | null;
+  max: string | null;
+  maxOpen: boolean;
+}
+
+// Either end may be left empty, so "100.." is from 100 up, and "1..<5" leaves 5 out, as a period's literal bound does; an empty pair is no filter.
+function decodePair(raw: string): Pair | null {
   const at = raw.indexOf(PAIR_SEPARATOR);
   if (at < 0) {
     return null;
   }
   const min = raw.slice(0, at) || null;
-  const max = raw.slice(at + PAIR_SEPARATOR.length) || null;
-  return min === null && max === null ? null : [min, max];
+  const rest = raw.slice(at + PAIR_SEPARATOR.length);
+  const maxOpen = rest.startsWith(OPEN_MARK);
+  const max = (maxOpen ? rest.slice(OPEN_MARK.length) : rest) || null;
+  if (min === null && max === null) {
+    return null;
+  }
+  return { min, max, maxOpen: maxOpen && max !== null };
 }
 
 function decodeFilter({ field, op }: FilterKey, raw: string): Filter | null {
@@ -146,9 +159,13 @@ function decodeFilter({ field, op }: FilterKey, raw: string): Filter | null {
       return raw ? ({ field, op, value: raw } as Filter) : null;
     case "between": {
       const pair = decodePair(raw);
-      return pair
-        ? ({ field, op, min: pair[0], max: pair[1] } as Filter)
-        : null;
+      if (!pair) {
+        return null;
+      }
+      const { min, max, maxOpen } = pair;
+      return (
+        maxOpen ? { field, op, min, max, maxOpen } : { field, op, min, max }
+      ) as Filter;
     }
     case "period":
       return isPeriodKey(raw) ? { field, op: "in_period", period: raw } : null;

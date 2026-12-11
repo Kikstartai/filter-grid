@@ -12,11 +12,11 @@ import {
   type LanesAnswer,
   type PageResult,
   type RowsAnswer,
+  writeOptionsRequestToUrl,
 } from "@kikstart/filter-grid";
 import { FilterGridProvider } from "@kikstart/filter-grid-react";
 
 import { fetchGridRead } from "@/lib/grid-fetch";
-import { writeOptionSearchToUrl } from "@/lib/option-search-url";
 
 import { moveOrders } from "./orders-actions";
 import { exportOrders } from "./orders-export";
@@ -41,7 +41,7 @@ const ORDERS_FUNCTIONS: GridFunctions = {
   getOptions: (field, search, signal) =>
     fetchGridRead<FieldOption[]>(
       "/api/orders/options",
-      writeOptionSearchToUrl(field, search),
+      writeOptionsRequestToUrl({ field, search }),
       signal,
     ),
   getRow: (key, signal) =>

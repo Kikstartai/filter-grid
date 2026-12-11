@@ -82,3 +82,19 @@ export function sortRows(
   }
   return orderRows(def, rows, listOrderTerms(def, { sort: known }));
 }
+
+// The rows past a cursor in an order are those that sort after the cursor's values, so a page starts where the last one stopped.
+export function createAfterTest(
+  def: BaseGridDef,
+  order: OrderTerm[],
+  values: (string | null)[],
+): (row: GridRow) => boolean {
+  const keys = toSortKeys(def, order);
+  const cursor = keys.map((key, at) => readCellValue(key.field, values[at]));
+  return (row) =>
+    compareKeyed(
+      keys,
+      keys.map((key) => readCellValue(key.field, row[key.field.key])),
+      cursor,
+    ) > 0;
+}

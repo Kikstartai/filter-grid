@@ -1,9 +1,10 @@
-import { buildCursorCondition, type Condition } from "./condition.ts";
+import type { Condition } from "./condition.ts";
 import { buildRowQuery } from "./row-query.ts";
 import { CSV_TYPE, encodeCsv, listExportFields } from "./csv.ts";
 import type {
   GridFunctions,
   GroupsResult,
+  PageResult,
   Summary,
   SummaryIncludes,
 } from "./data-source.ts";
@@ -24,10 +25,11 @@ import {
   type BaseGridDef,
   type GridRow,
   type GridValue,
+  listTotalFields,
   resolveKeyField,
 } from "./grid-def.ts";
 import { validateGridDef } from "./grid-def-validate.ts";
-import { listOrderTerms } from "./paging.ts";
+import { listOrderTerms, validateRead } from "./paging.ts";
 import type { QueryState } from "./query-state.ts";
 import { DEFAULT_EDIT_LIMIT } from "./edits.ts";
 import { evaluateEditChecks, normalizeCellEdits } from "./edit-check.ts";
@@ -42,16 +44,13 @@ import {
   buildLaneCountsQuery,
   buildLaneRowsQuery,
   buildOptionsQuery,
-  buildRowsQuery,
-  buildTotalsQuery,
+  clampPageLimit,
   selectOptions,
   createOptionTest,
   toBucketValue,
   toLaneCounts,
   toLanePages,
   toLanesAnswer,
-  toPageResult,
-  toTotalResults,
   type BucketKey,
   type GroupsQuery,
   type OptionsQuery,
@@ -63,7 +62,8 @@ import {
   readMoveRowKey,
 } from "./move-check.ts";
 import { numberRows, type MoveWrite } from "./reorder.ts";
-import { orderRows } from "./sort-rows.ts";
+import { createAfterTest, orderRows } from "./sort-rows.ts";
+import { decodeMemoryCursor, encodeMemoryCursor } from "./memory-cursor.ts";
 import { compareText } from "./text-order.ts";
 
 export function filterRows(
@@ -169,7 +169,7 @@ function listMemoryGroups(
   );
 }
 
-// The rows are in the order the cursor was read from, so the keyset test is false and then true over them, and its first true row is found by halving.
+// The rows are in the cursor's order, so the test is false and then true over them, and its first true row is found by halving.
 function findFirstAfter(
   rows: GridRow[],
   after: (row: GridRow) => boolean,
@@ -236,22 +236,28 @@ function createRowsFunctions(
   let matched: Selection | null = null;
   const keep = (where: Condition, from: GridRow[] = rows) =>
     from.filter(createConditionTest(readFields, where));
+  const requireReadable = (query: QueryState) => {
+    const refused = validateRead(def, query);
+    if (refused) {
+      throw new SourceError(refused.code, refused.params);
+    }
+  };
   // Count, totals, groups and the ordered page all read one pass over the rows per query.
-  const matching = (query: QueryState, where: Condition) => {
+  const matching = (query: QueryState) => {
     const fresh =
       matched !== null &&
       matched.source === rows &&
       sameFilters(matched.query, query);
     if (!fresh) {
-      matched = { source: rows, query, rows: keep(where) };
+      matched = {
+        source: rows,
+        query,
+        rows: rows.filter(createRowMatcher(def, query)),
+      };
     }
     return (matched as Selection).rows;
   };
-  const select = (
-    query: QueryState,
-    where: Condition,
-    order: Parameters<typeof orderRows>[2],
-  ) => {
+  const select = (query: QueryState) => {
     const fresh =
       selected !== null &&
       selected.source === rows &&
@@ -261,7 +267,7 @@ function createRowsFunctions(
       selected = {
         source: rows,
         query,
-        rows: orderRows(def, matching(query, where), order),
+        rows: orderRows(def, matching(query), listOrderTerms(def, query)),
       };
     }
     return (selected as Selection).rows;
@@ -290,29 +296,46 @@ function createRowsFunctions(
     rows = rows.map((row) => replaced.get(row) ?? row);
     return [...replaced.values()];
   };
-  const readPage = (query: QueryState, limit: number) => {
-    const read = buildRowsQuery(def, query, limit, buildCursorCondition);
-    const found = select(query, read.where, read.order);
-    const after = read.after && createConditionTest(readFields, read.after);
-    const start = after ? findFirstAfter(found, after) : 0;
-    const page = found.slice(start, start + read.limit + 1);
-    return toPageResult(def, query, read, page);
+  const readPage = (query: QueryState, limit: number): PageResult => {
+    const size = clampPageLimit(limit);
+    const found = select(query);
+    const start = query.cursor
+      ? findFirstAfter(
+          found,
+          createAfterTest(
+            def,
+            listOrderTerms(def, query),
+            decodeMemoryCursor(def, query, query.cursor),
+          ),
+        )
+      : 0;
+    const page = found.slice(start, start + size);
+    const last = page[page.length - 1];
+    return {
+      rows: page,
+      nextCursor:
+        start + size < found.length && last
+          ? encodeMemoryCursor(def, query, last)
+          : null,
+    };
   };
   const readSummary = (
     query: QueryState,
     { includeCount, includeTotals }: SummaryIncludes,
   ): Summary => {
-    const totalled = buildTotalsQuery(def, query);
-    const found = matching(query, totalled.where);
+    const found = matching(query);
+    const sums = listTotalFields(def).map((field) => field.key);
+    const summed = toSumNumbers(sumRows(sums, found));
     return {
       ...(includeCount ? { count: found.length } : {}),
       ...(includeTotals
         ? {
-            totals: toTotalResults(
-              totalled,
-              toSumNumbers(sumRows(totalled.sums, found)),
-              found.length,
-            ),
+            totals: sums.map((field) => ({
+              field,
+              available: true as const,
+              sum: summed[field],
+              rows: found.length,
+            })),
           }
         : {}),
     };
@@ -341,11 +364,12 @@ function createRowsFunctions(
   };
   return {
     getRows: async ({ limit, includeCount, includeTotals, ...query }) => {
+      requireReadable(query);
       const summary = readSummary(query, { includeCount, includeTotals });
       if (query.group.length > 0) {
         const grouped = buildGroupsQuery(def, query);
         return {
-          ...listMemoryGroups(def, grouped, matching(query, grouped.where)),
+          ...listMemoryGroups(def, grouped, matching(query)),
           ...summary,
         };
       }
